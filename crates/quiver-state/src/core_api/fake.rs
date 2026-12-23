@@ -7,7 +7,8 @@ use async_trait::async_trait;
 use serde_json::Value;
 use tokio::sync::{mpsc, Notify};
 
-use super::{ApiError, ApiResult, CloseInfo, CoreApi, CoreStream, Method, StreamEvent};
+use super::fake_stream::{FakeStream, FakeStreamHandle};
+use super::{ApiError, ApiResult, CoreApi, CoreStream, Method};
 
 type Reply = Result<ApiResult<Option<Value>>, ApiError>;
 type Responder =
@@ -21,62 +22,50 @@ pub struct Call {
     pub body: Option<Value>,
 }
 
-/// The test side of a stream the code under test opened.
-#[derive(Clone)]
-pub struct FakeStreamHandle {
-    tx: mpsc::UnboundedSender<StreamEvent>,
-}
-
-impl FakeStreamHandle {
-    pub fn send_text(
-        &self,
-        text: impl Into<String>,
-    ) {
-        let _ = self.tx.send(StreamEvent::Message(text.into()));
-    }
-
-    pub fn send_json(
-        &self,
-        value: Value,
-    ) {
-        self.send_text(value.to_string());
-    }
-
-    pub fn close(
-        &self,
-        info: Option<(u16, &str)>,
-    ) {
-        let info = info.map(|(code, reason)| CloseInfo {
-            code,
-            reason: reason.into(),
-        });
-        let _ = self.tx.send(StreamEvent::Closed(info));
-    }
-
-    /// Whether the consumer dropped (closed) its end.
-    pub fn is_dropped(&self) -> bool {
-        self.tx.is_closed()
-    }
-}
-
-struct FakeStream {
-    rx: mpsc::UnboundedReceiver<StreamEvent>,
-}
-
-#[async_trait]
-impl CoreStream for FakeStream {
-    async fn next(&mut self) -> StreamEvent {
-        self.rx.recv().await.unwrap_or(StreamEvent::Closed(None))
-    }
-}
-
 #[derive(Default)]
 struct Inner {
     routes: HashMap<(Method, String), Responder>,
     calls: Vec<Call>,
     streams: Vec<(String, FakeStreamHandle)>,
     failing_opens: HashMap<String, u32>,
+    greetings: HashMap<String, String>,
     reachable: bool,
+}
+
+impl Inner {
+    fn responder(
+        &self,
+        method: Method,
+        path: &str,
+    ) -> Option<Responder> {
+        let route = path.split('?').next().unwrap_or(path);
+        self.routes
+            .get(&(method, path.to_string()))
+            .or_else(|| self.routes.get(&(method, route.to_string())))
+            .cloned()
+    }
+
+    fn take_refusal(
+        &mut self,
+        path: &str,
+    ) -> bool {
+        let Some(left) = self.failing_opens.get_mut(path).filter(|left| **left > 0) else {
+            return false;
+        };
+        *left -= 1;
+        true
+    }
+
+    fn record_stream(
+        &mut self,
+        path: &str,
+        handle: FakeStreamHandle,
+    ) {
+        if let Some(text) = self.greetings.get(path) {
+            handle.send_text(text.clone());
+        }
+        self.streams.push((path.to_string(), handle));
+    }
 }
 
 /// In-memory [`CoreApi`] for tests: canned routes, a call log, and streams the test drives by hand.
@@ -166,6 +155,14 @@ impl FakeCoreApi {
         self.lock().failing_opens.insert(path.into(), count);
     }
 
+    pub fn greet(
+        &self,
+        path: &str,
+        text: &str,
+    ) {
+        self.lock().greetings.insert(path.into(), text.into());
+    }
+
     pub fn calls(&self) -> Vec<Call> {
         self.lock().calls.clone()
     }
@@ -238,7 +235,7 @@ impl CoreApi for FakeCoreApi {
                 path: path.to_string(),
                 body: body.clone(),
             });
-            inner.routes.get(&(method, path.to_string())).cloned()
+            inner.responder(method, path)
         };
         match responder {
             Some(r) => r(body).await,
@@ -251,25 +248,13 @@ impl CoreApi for FakeCoreApi {
         path: &str,
     ) -> Result<Box<dyn CoreStream>, ApiError> {
         let (tx, rx) = mpsc::unbounded_channel();
-        {
-            let mut inner = self.lock();
-            if let Some(n) = inner.failing_opens.get_mut(path) {
-                if *n > 0 {
-                    *n -= 1;
-                    inner
-                        .streams
-                        .push((path.to_string(), FakeStreamHandle { tx }));
-                    drop(inner);
-                    self.opened.notify_waiters();
-                    return Err(ApiError::transport("connection refused"));
-                }
-            }
-            inner
-                .streams
-                .push((path.to_string(), FakeStreamHandle { tx }));
-        }
+        let refused = self.lock().take_refusal(path);
+        self.lock().record_stream(path, FakeStreamHandle::new(tx));
         self.opened.notify_waiters();
-        Ok(Box::new(FakeStream { rx }))
+        if refused {
+            return Err(ApiError::transport("connection refused"));
+        }
+        Ok(Box::new(FakeStream::new(rx)))
     }
 
     async fn is_reachable(&self) -> bool {
@@ -280,7 +265,7 @@ impl CoreApi for FakeCoreApi {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core_api::CoreApiExt;
+    use crate::core_api::{CloseInfo, CoreApiExt, StreamEvent};
 
     #[tokio::test]
     async fn routes_answer_and_calls_are_logged() {
@@ -290,8 +275,12 @@ mod tests {
             api.get_json("/v0/x").await.unwrap(),
             serde_json::json!({"a": 1})
         );
+        assert_eq!(
+            api.get_json("/v0/x?limit=1").await.unwrap(),
+            serde_json::json!({"a": 1})
+        );
         assert_eq!(api.get_json("/v0/missing").await.unwrap_err().status, 404);
-        assert_eq!(api.calls().len(), 2);
+        assert_eq!(api.calls().len(), 3);
     }
 
     #[tokio::test]

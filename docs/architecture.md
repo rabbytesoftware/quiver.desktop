@@ -58,6 +58,13 @@ search, settings, shell, sidebar.
 - Only a `GET` is retried, and only on a 502 or 504 that Desktop's own proxy marked.
 - A body that isn't an envelope reads as no body. A 202 with an envelope keeps its data, such as a job's id.
 
+### Contract examples
+
+`crates/quiver-state/tests/fixtures/contract/` holds quiver.core's example of every body and live message, byte for
+byte, and `source.txt` names the commit they come from. `tests/contract.rs` reads each one, and fails for a file it
+has no reader for. The examples change in quiver.core first and are then copied again.
+`FakeCoreApi::with_examples` answers with the same files.
+
 ## Arrow apps
 
 Arrow apps render in a wry child webview embedded over the main window's pane body
