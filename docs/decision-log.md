@@ -101,3 +101,17 @@ Asset names stay selectable by `quiver-release`: `Quiver_<v>_<arch>.AppImage`, `
 - **Installed names** follow `ARROW.md` and the sidecar lookup: `quiverdesktop[.exe]` and the
   quiver.core sidecar as `quiver[.exe]`.
 - **Removal of the Tauri tree** is its own commit; the old sources are reachable in git history (`git show b599652^:src-tauri/...`).
+
+## 2026-12-23 — The theme's colour maths comes from Zen Browser, through Crowbar
+
+Crowbar already ships the Manual theme (dots on a colour field, strength, texture) as two crates it ported from
+Zen Browser 1.24.3b. Quiver takes that working code with its tests instead of writing its own.
+
+- **Licence.** Those two crates are MPL-2.0 and Quiver is GPL-3.0. MPL-2.0 allows that mix as long as the files stay
+  under MPL-2.0. Our code carries no file headers, so each folder that comes from them holds the licence text and
+  Zen's notice: `crates/quiver-theme/src/gradient/` (maths, presets and the texture images) and
+  `crates/quiver-ui/src/theme_picker/` (the four Manual controls). Code that is ours never goes in those folders,
+  and code taken from them never leaves them.
+- **Kept close to its source.** The names and the split into files are Crowbar's, so a fix there can be carried here.
+- `deny.toml` already allowed MPL-2.0; the two crates now say `MIT AND MPL-2.0`.
+- `quiver-theme` is built optimised in the dev profile: it works through every pixel of a picture.

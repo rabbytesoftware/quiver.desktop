@@ -3,7 +3,10 @@
 //! Pure data: no GPUI. `quiver-ui` converts these into GPUI colours; views never hard-code a colour,
 //! they read it from [`Tokens`].
 
+#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
+
 mod color;
+pub mod gradient;
 mod layout;
 mod palette;
 mod tokens;

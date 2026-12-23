@@ -5606,6 +5606,12 @@ dependencies = [
 [[package]]
 name = "quiver-theme"
 version = "0.1.0"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
+]
 
 [[package]]
 name = "quiver-ui"
