@@ -1,5 +1,6 @@
 use serde::Deserialize;
 
+use super::extension::{AcceptedTypeDto, ExtendsDto};
 use crate::domain::{CollectionArrow, CollectionDetail, CollectionListItem, CollectionMedia};
 use crate::namespace::split_namespace;
 
@@ -23,6 +24,10 @@ pub struct CollectionArrowDto {
     /// The member's own media; both fields are empty strings when it declares none.
     #[serde(default)]
     pub media: Option<CollectionMediaDto>,
+    #[serde(flatten)]
+    pub extends: Option<ExtendsDto>,
+    #[serde(default)]
+    pub accepts: Option<Vec<AcceptedTypeDto>>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

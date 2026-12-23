@@ -170,6 +170,7 @@ fn the_live_run_becomes_run_facts() {
             step_type: "fetch".into(),
             error: None,
             note: None,
+            output: None,
         }],
         surface: None,
     });
@@ -187,6 +188,7 @@ fn a_failed_last_run_reports_the_failed_steps_error() {
         step_type: "run".into(),
         error: error.map(Into::into),
         note: None,
+        output: None,
     };
     d.last_return = Some(LastReturnDetail {
         method: "execute".into(),

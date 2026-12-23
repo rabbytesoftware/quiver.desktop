@@ -1,14 +1,25 @@
+use indexmap::IndexMap;
 use serde::Deserialize;
 
+use super::extension::{AcceptedTypeDto, ExtendsDto};
 use super::manifest::{to_arrow_dependencies, to_targets, ArrowDependencyDto, ArrowManifestDto};
+use super::methods::MethodDto;
 use super::runtime::{to_active_run, ActiveRunDto};
 use super::search::MediaDto;
+use super::usage::UsageDto;
 use crate::domain::{
     parse_arrow_origin, parse_inference_confidence, parse_selector_kind, ArrowChannel, ArrowDetail,
     ArrowMedia, ArrowState, AvailableVersion, LastReturnDetail, RuntimeUpdate,
 };
 use crate::namespace::selector_of;
 use crate::persistence::ArrowCatalogRecord;
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct PlatformInferenceDto {
+    pub confidence: String,
+    #[serde(default)]
+    pub warnings: Option<Vec<String>>,
+}
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct InferenceDto {
@@ -18,6 +29,10 @@ pub struct InferenceDto {
     pub confidence: Option<String>,
     #[serde(default)]
     pub warnings: Option<Vec<String>>,
+    #[serde(default)]
+    pub platforms: Option<IndexMap<String, PlatformInferenceDto>>,
+    #[serde(default)]
+    pub general_warnings: Option<Vec<String>>,
 }
 
 /// One catalog row of an arrow. `ref` is the identity selector the row is filed under (`stable`,
@@ -59,6 +74,28 @@ pub struct ArrowListResponseItemDto {
     /// Omitted unless the arrow is inferred.
     #[serde(default)]
     pub confidence: Option<String>,
+    #[serde(flatten)]
+    pub extends: Option<ExtendsDto>,
+    #[serde(default)]
+    pub accepts: Option<Vec<AcceptedTypeDto>>,
+    #[serde(default)]
+    pub parent: Option<String>,
+    #[serde(default)]
+    pub compatible_os: Option<Vec<String>>,
+    #[serde(default)]
+    pub stars: Option<u64>,
+    #[serde(default)]
+    pub host_confidence: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ArrowEventDto {
+    pub event: String,
+    pub namespace: String,
+    #[serde(default)]
+    pub replaces: Option<String>,
+    #[serde(default)]
+    pub stars: Option<u64>,
 }
 
 /// `GET /v0/arrow/:ns`. `namespace` is the catalog identity, `bare@selector`, always -- an
@@ -103,6 +140,18 @@ pub struct ArrowDetailDto {
     pub origin: Option<String>,
     #[serde(default)]
     pub inference: Option<InferenceDto>,
+    #[serde(flatten)]
+    pub extends: Option<ExtendsDto>,
+    #[serde(default)]
+    pub accepts: Option<Vec<AcceptedTypeDto>>,
+    #[serde(default)]
+    pub parent: Option<String>,
+    #[serde(default)]
+    pub stars: Option<u64>,
+    #[serde(default)]
+    pub methods: Option<Vec<MethodDto>>,
+    #[serde(default)]
+    pub usage: Option<UsageDto>,
 }
 
 pub fn to_arrow_catalog_records(

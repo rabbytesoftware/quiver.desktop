@@ -1,8 +1,9 @@
 //! Wire types for the two search lanes. Both lanes carry the same result shape: core builds one
 //! model and hands it to one mapper, so `GET /v0/search` and the discovery stream cannot drift.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
+use super::extension::{AcceptedTypeDto, ExtendsDto};
 use crate::domain::{
     parse_arrow_origin, parse_inference_confidence, DiscoveryProvider, DiscoverySummary,
     SearchEntry, SearchProvenance,
@@ -49,6 +50,21 @@ pub struct SearchResultDto {
     pub origin: Option<String>,
     #[serde(default)]
     pub confidence: Option<String>,
+    #[serde(flatten)]
+    pub extends: Option<ExtendsDto>,
+    #[serde(default)]
+    pub accepts: Option<Vec<AcceptedTypeDto>>,
+    #[serde(default)]
+    pub host_confidence: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DiscoverRequestDto {
+    pub q: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub extends: Option<String>,
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    pub extension_type: Option<String>,
 }
 
 /// The answer to `POST /v0/search/discover`, returned before any provider has been asked.

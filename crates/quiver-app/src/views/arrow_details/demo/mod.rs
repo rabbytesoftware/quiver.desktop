@@ -303,6 +303,7 @@ fn progress(
                 step_type: step_type.into(),
                 error: None,
                 note: None,
+                output: None,
             }
         })
         .collect()

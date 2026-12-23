@@ -41,6 +41,8 @@ pub struct StepProgress {
     /// Why a completed step did nothing (e.g. an `auto` expose that found nothing). Not a failure.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,6 +79,7 @@ pub enum Outcome {
     Success,
     Failed,
     Cancelled,
+    Unknown,
 }
 
 /// The reactive, WS-driven shape: quiver.core's runtime-update frame omits `steps` here (a push on
