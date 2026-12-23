@@ -4,9 +4,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use serde::Deserialize;
 use serde_json::Value;
 
+use super::envelope::Envelope;
 use crate::core_api::{ApiError, ApiResult, Method};
 
 /// Header the shell's proxy sets when ITS upstream is down (as opposed to the daemon answering 502).
@@ -82,18 +82,6 @@ impl Default for RetryConfig {
     }
 }
 
-#[derive(Deserialize)]
-struct Envelope {
-    #[serde(default)]
-    success: bool,
-    #[serde(default)]
-    error: Option<String>,
-    #[serde(default)]
-    data: Option<Value>,
-}
-
-/// `apiFetch` with the response status kept beside the data. Only an idempotent read (GET) is ever
-/// retried, and only on a proxy-marked 502/504.
 pub async fn api_request(
     raw: &dyn RawFetch,
     method: Method,
@@ -120,19 +108,13 @@ pub async fn api_request(
             }
             return Err(ApiError::new(res.body, res.status));
         }
-        // A body that is not an envelope (or not JSON at all) reads as no body.
-        let envelope: Option<Envelope> = serde_json::from_str::<Option<Envelope>>(&res.body)
-            .ok()
-            .flatten();
+        let envelope = Envelope::parse(&res.body);
         if res.is_ok() && (res.status == 204 || envelope.is_none()) {
             return Ok(ApiResult {
                 status: res.status,
                 data: None,
             });
         }
-        // A 202 may carry an envelope -- POST /v0/search/discover answers with the job ticket
-        // before any provider has been asked, and the caller needs it. A 202 carrying anything
-        // else is a bare acknowledgement.
         let success = envelope.as_ref().is_some_and(|e| e.success);
         if res.status == 202 && !success {
             return Ok(ApiResult {
@@ -141,10 +123,11 @@ pub async fn api_request(
             });
         }
         if !res.is_ok() || !success {
-            let message = envelope
-                .and_then(|e| e.error)
-                .unwrap_or_else(|| format!("{} {}", res.status, res.status_text));
-            return Err(ApiError::new(message, res.status));
+            let status_line = format!("{} {}", res.status, res.status_text);
+            return Err(match envelope {
+                Some(envelope) => envelope.into_error(res.status, status_line),
+                None => ApiError::new(status_line, res.status),
+            });
         }
         return Ok(ApiResult {
             status: res.status,

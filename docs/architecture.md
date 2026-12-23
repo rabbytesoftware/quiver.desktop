@@ -48,6 +48,16 @@ The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`,
 Features: arrow-app, arrow-details, collection, collections, console, home, library, recommended, remote,
 search, settings, shell, sidebar.
 
+## Answers from quiver.core
+
+`quiver-state::transport::api` reads every answer, `transport/envelope.rs` holds the envelope: `success`, `error`,
+`code`, `detail`, `data`.
+
+- A failure becomes an `ApiError` with the status, `code` and `detail`. `error` is for people and never decides
+  anything. A status of 0 means no answer came. An older quiver.core sends no `code`.
+- Only a `GET` is retried, and only on a 502 or 504 that Desktop's own proxy marked.
+- A body that isn't an envelope reads as no body. A 202 with an envelope keeps its data, such as a job's id.
+
 ## Arrow apps
 
 Arrow apps render in a wry child webview embedded over the main window's pane body

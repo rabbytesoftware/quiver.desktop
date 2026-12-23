@@ -3,4 +3,5 @@
 //! bytes themselves move in `quiver-core-client`.
 
 pub mod api;
+mod envelope;
 pub mod ws_manager;

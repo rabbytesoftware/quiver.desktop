@@ -12,13 +12,13 @@ mod fake;
 #[cfg(any(test, feature = "testing"))]
 pub use fake::{FakeCoreApi, FakeStreamHandle};
 
-/// A failed daemon call: the HTTP status (0 when the request never got an answer) and the message
-/// from the envelope's `error` (or the status line).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct ApiError {
     pub status: u16,
     pub message: String,
+    pub code: Option<String>,
+    pub detail: Option<Box<Value>>,
 }
 
 impl ApiError {
@@ -29,6 +29,8 @@ impl ApiError {
         Self {
             message: message.into(),
             status,
+            code: None,
+            detail: None,
         }
     }
 
