@@ -99,3 +99,7 @@ Then FINISHED with the hash.
 23. A removal is under way until its row says so: from the yes until the row uninstalls, is gone or is at rest again after a failure; a refusal by Core ends it at once. Then no question can come between Core's answer and the row's new state. A lost connection or a change of host ends it too, so that nothing stays blocked.
 24. `remove_from`: a removal that needs no question looks at the same record, so a second press sends nothing.
 Each with a test on signals, one of them for an answer that arrives before the row's state and one for the other order. One owner for the record. Then FINISHED with the hash.
+
+## 19:49Z
+The review of 476339eb agrees with everything. One small thing to go with 23 and 24:
+25. `a_bare_name_in_other_capitals_removes_its_row` hangs instead of failing when the fix is lost. Assert that the removal is recorded for the row right after it is sent, before `core.wait_call`, in the form the record has after 23.
