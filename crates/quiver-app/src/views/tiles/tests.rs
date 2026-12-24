@@ -1,6 +1,5 @@
 use std::time::Duration;
 
-use gpui::prelude::*;
 use gpui::{
     div, point, px, Context, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext,
     Window,
