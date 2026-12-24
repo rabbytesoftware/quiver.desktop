@@ -1,6 +1,6 @@
 use crate::gradient::backdrop::{nominal_under, Conditions, SidebarSide};
 use crate::gradient::fill::fill;
-use crate::gradient::rgb::{contrast_ratio, Rgb, Rgba, CHANNELS};
+use crate::gradient::rgb::{contrast_ratio, mean, Rgb, Rgba};
 use crate::gradient::space_theme::SpaceTheme;
 
 const WINDOW: [f64; 2] = [1440.0, 900.0];
@@ -59,14 +59,6 @@ impl Painted {
             samples.min_by(|&a, &b| contrast_ratio(text, a).total_cmp(&contrast_ratio(text, b)));
         worst.unwrap_or(text)
     }
-}
-
-fn mean(colors: impl Iterator<Item = Rgb>) -> Rgb {
-    let (sum, count) = colors.fold(([0.0; CHANNELS], 0.0), |(sum, count), color| {
-        let [r, g, b] = color.exact();
-        ([sum[0] + r, sum[1] + g, sum[2] + b], count + 1.0)
-    });
-    Rgb::rounded(sum.map(|channel| channel / f64::max(count, 1.0)))
 }
 
 #[cfg(test)]

@@ -97,6 +97,14 @@ fn encode(value: f64) -> f64 {
     (curved.copysign(value) * BYTE_SCALE).clamp(0.0, BYTE_SCALE)
 }
 
+pub(crate) fn mean(colors: impl Iterator<Item = Rgb>) -> Rgb {
+    let (sum, count) = colors.fold(([0.0; CHANNELS], 0.0), |(sum, count), color| {
+        let [r, g, b] = color.exact();
+        ([sum[0] + r, sum[1] + g, sum[2] + b], count + 1.0)
+    });
+    Rgb::rounded(sum.map(|channel| channel / f64::max(count, 1.0)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

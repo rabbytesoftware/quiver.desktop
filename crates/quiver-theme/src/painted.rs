@@ -103,7 +103,8 @@ fn color_of(color: Rgba) -> Color {
 mod tests {
     use super::*;
     use crate::contrast::contrast;
-    use crate::gradient::{fill, pages, Preset, SidebarSide};
+    use crate::gradient::test_support::{blended, every_preset};
+    use crate::gradient::{fill, pages, SidebarSide};
 
     const MODES: [Mode; 2] = [Mode::Light, Mode::Dark];
     const STRENGTHS: [f64; 3] = [0.25, 0.55, 0.8];
@@ -111,20 +112,8 @@ mod tests {
     const PAGE_TEXT: f32 = 4.5;
     const PAGE_MUTED: f32 = 3.0;
 
-    fn worn(
-        preset: &Preset,
-        strength: f64,
-    ) -> SpaceTheme {
-        let mut theme = SpaceTheme::default();
-        theme.field_mut().apply(preset);
-        theme.set_opacity(strength);
-        theme
-    }
-
     fn cases() -> impl Iterator<Item = (SpaceTheme, Mode)> {
-        let presets = pages().iter().flatten();
-        let themes = presets.flat_map(|preset| STRENGTHS.map(|strength| worn(preset, strength)));
-        themes.flat_map(|theme| MODES.map(|mode| (theme.clone(), mode)))
+        every_preset(STRENGTHS).flat_map(|theme| MODES.map(|mode| (theme.clone(), mode)))
     }
 
     fn painted_at(
@@ -178,7 +167,7 @@ mod tests {
 
     #[test]
     fn only_a_see_through_window_lets_a_strong_theme_thin_the_page() {
-        let theme = worn(&pages()[0][0], 0.8);
+        let theme = blended(&pages()[0][0], 0.8);
         for (backing, alpha) in [(Backing::Opaque, 1.0), (Backing::Translucent, 0.9)] {
             let pane = painted_tokens(&theme, conditions(Mode::Light, backing)).pane;
             assert!((pane.a - alpha).abs() < 1e-4, "{backing:?}: {pane:?}");
@@ -202,7 +191,7 @@ mod tests {
             .iter()
             .flatten()
             .find(|preset| preset.swatch().len() == 3);
-        let theme = worn(preset.expect("a triple"), 0.8);
+        let theme = blended(preset.expect("a triple"), 0.8);
         let [left, right] = [SidebarSide::Left, SidebarSide::Right].map(|side| {
             painted_tokens(
                 &theme,

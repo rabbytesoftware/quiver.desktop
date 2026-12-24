@@ -125,9 +125,9 @@ mod tests {
     use super::*;
     use crate::gradient::backdrop::{Backing, SidebarSide};
     use crate::gradient::color_dot::Point;
-    use crate::gradient::presets::{pages, Preset};
+    use crate::gradient::presets::pages;
     use crate::gradient::rgb::contrast_ratio;
-    use crate::gradient::test_support::{near, theme};
+    use crate::gradient::test_support::{blended, every_preset, near, theme};
 
     type Chrome = ([u8; 3], f64, [Scheme; 4]);
 
@@ -297,16 +297,6 @@ mod tests {
         );
     }
 
-    fn blended(
-        preset: &Preset,
-        opacity: f64,
-    ) -> SpaceTheme {
-        let mut theme = SpaceTheme::default();
-        theme.field_mut().apply(preset);
-        theme.set_opacity(opacity);
-        theme
-    }
-
     fn two_far_colours() -> SpaceTheme {
         let mut theme = SpaceTheme::default();
         theme.field_mut().place(Point::new(121.0, 84.0));
@@ -317,8 +307,7 @@ mod tests {
 
     #[test]
     fn a_blend_of_colours_reads_as_well_as_one_ink_can_make_it_beside_either_edge() {
-        let presets = pages().iter().flatten();
-        let themes = presets.flat_map(|preset| OPACITIES.map(|opacity| blended(preset, opacity)));
+        let themes = every_preset(OPACITIES);
         let cases = everywhere(themes.chain([two_far_colours()])).flat_map(beside_either_edge);
         for (theme, conditions) in cases {
             assert_as_readable_as_one_ink_can_be(&theme, conditions);

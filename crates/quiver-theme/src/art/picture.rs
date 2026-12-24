@@ -1,4 +1,5 @@
 use crate::color::Color;
+use crate::gradient::{self, Rgb};
 
 const PIXEL: usize = 4;
 const SEEN: u8 = 128;
@@ -48,12 +49,9 @@ impl<'a> Picture<'a> {
 }
 
 pub(crate) fn mean(colors: impl Iterator<Item = [u8; 3]>) -> Option<Color> {
-    let (sum, count) = colors.fold(([0.0_f64; 3], 0.0_f64), |(sum, count), color| {
-        let [r, g, b] = color.map(f64::from);
-        ([sum[0] + r, sum[1] + g, sum[2] + b], count + 1.0)
-    });
-    let byte = |channel: f64| (channel / count).round() as u8;
-    (count > 0.0).then(|| Color::from_bytes(sum.map(byte)))
+    let mut colors = colors.map(Rgb::from).peekable();
+    colors.peek()?;
+    Some(Color::from_bytes(gradient::mean(colors).channels()))
 }
 
 #[cfg(test)]
