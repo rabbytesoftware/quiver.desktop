@@ -11,7 +11,6 @@ use crate::views::settings::SettingsView;
 
 const PATH: &str = "settings.engine.path";
 const SET_UP: &str = "settings.engine.path.setup";
-const BETWEEN: &str = " · ";
 const STATE: &str = "settings.engine.path.state";
 
 pub(super) fn command_line(
@@ -50,7 +49,7 @@ fn path_row(
         path.setup_error.clone(),
     ];
     let words = words.into_iter().flatten().collect::<Vec<_>>();
-    let row = blank.described(words.join(BETWEEN));
+    let row = blank.described(words.join(" "));
     let label = match state {
         PathState::Setup => {
             let core = view.core.clone();

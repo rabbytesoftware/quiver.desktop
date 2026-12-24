@@ -763,7 +763,6 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 - Every control of the theme's editor is a stop for Tab, except for the colours in the field: they are placed with the
   pointer, and with the presets and the buttons below it. The texture's knob takes the arrow keys for a notch and Enter
   for the next texture.
-- Escape empties the search, as its button does, which is no stop for Tab.
 - A check that found nothing new says so in a toast, once every part that was checked has answered. It names Quiver only
   when both parts were checked, and otherwise the part that was.
 - "Updates" in General checks both parts of Quiver at once. Quiver Desktop offers its update only while this computer

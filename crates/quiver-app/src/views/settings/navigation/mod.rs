@@ -121,12 +121,8 @@ pub(super) fn strip(
 }
 
 fn search(view: &SettingsView) -> SearchInput {
-    let words = view.navigation.search.clone();
     SearchInput::new(SEARCH, &view.navigation.search)
         .on_page()
-        .on_escape(move |window, cx| {
-            words.update(cx, |words, cx| words.set_value("", window, cx));
-        })
         .probes(SEARCH, CLEAR)
 }
 
