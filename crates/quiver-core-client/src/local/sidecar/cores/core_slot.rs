@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::HeldCore;
-use crate::local::sidecar::hearing::{KnownCore, Phase};
+use crate::local::sidecar::hearing::{KnownCore, Phase, Starter};
 
 #[derive(Clone, Default)]
 pub(in crate::local::sidecar) struct CoreSlot {
@@ -33,6 +33,14 @@ impl CoreSlot {
     pub fn phase(&self) -> Phase {
         let known = self.known();
         known.map_or(Phase::Closing, |core| core.phase())
+    }
+
+    pub fn may_be_asked(
+        &self,
+        named: Starter,
+    ) -> bool {
+        let core = self.lock();
+        core.as_ref().is_some_and(|core| core.may_be_asked(named))
     }
 
     pub fn close(&self) {

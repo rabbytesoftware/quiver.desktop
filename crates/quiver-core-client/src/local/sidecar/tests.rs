@@ -8,6 +8,7 @@ use std::time::Duration;
 
 mod one_core_at_a_time;
 mod starting_core;
+mod waiting;
 mod whose_core;
 
 enum Peer {

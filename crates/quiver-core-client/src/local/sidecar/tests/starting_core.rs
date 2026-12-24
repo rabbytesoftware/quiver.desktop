@@ -1,13 +1,14 @@
-use std::future::Future;
-use std::pin::{pin, Pin};
+use std::pin::pin;
 
 use tokio::time::Instant;
 
+use super::waiting::{goes_on_until, still_waits_after};
 use super::*;
 use crate::local::sidecar::testing::{Computer, Socket};
 
-const A_LONG_MIGRATION: Duration = Duration::from_secs(3600);
-const CORE_WAITS_FOR_ITS_FOLDER: Duration = Duration::from_secs(54);
+const LOOKS_OF_AN_HOUR: usize = 5 * 3600;
+const LOOKS_WHILE_THE_FOLDER_IS_HELD: usize = 5 * 54;
+const LOOKS_OF_LESS_THAN_A_MINUTE: usize = 5 * 50;
 
 fn that_names_us(computer: Computer) -> (Arc<Computer>, SidecarManager) {
     computer.names(&computer.starter);
@@ -16,17 +17,11 @@ fn that_names_us(computer: Computer) -> (Arc<Computer>, SidecarManager) {
     (computer, sidecar)
 }
 
-async fn while_it_starts(sidecar: &SidecarManager) {
-    let starting = pin!(sidecar.ensure_running());
-    let ended = tokio::time::timeout(A_LONG_MIGRATION, starting).await;
-    assert!(ended.is_err(), "{ended:?}");
-}
-
 #[tokio::test(start_paused = true)]
 async fn a_core_is_waited_for_as_long_as_it_says_that_it_starts() {
     for says in [Socket::Starts, Socket::WaitsForFolder] {
         let (computer, sidecar) = that_names_us(Computer::whose_core_starts_as(says));
-        while_it_starts(&sidecar).await;
+        still_waits_after(LOOKS_OF_AN_HOUR, &computer, &sidecar).await;
         computer.now(Socket::Answers);
         sidecar.ensure_running().await.unwrap();
         assert_eq!((computer.counted(), computer.ours().kills()), ([1, 0], 0));
@@ -36,36 +31,19 @@ async fn a_core_is_waited_for_as_long_as_it_says_that_it_starts() {
 #[tokio::test(start_paused = true)]
 async fn a_core_that_starts_is_asked_to_stop_once_and_never_killed() {
     let (computer, sidecar) = that_names_us(Computer::whose_core_starts_as(Socket::Starts));
-    while_it_starts(&sidecar).await;
+    still_waits_after(LOOKS_OF_AN_HOUR, &computer, &sidecar).await;
     let begun = Instant::now();
     sidecar.quit().await;
     assert_eq!(begun.elapsed(), Duration::ZERO);
-    while_it_starts(&sidecar).await;
+    still_waits_after(LOOKS_OF_AN_HOUR, &computer, &sidecar).await;
     assert_eq!((computer.counted(), computer.ours().kills()), ([1, 1], 0));
 
     computer.now(Socket::Refuses);
-    while_it_closes(&sidecar).await;
+    still_waits_after(LOOKS_OF_LESS_THAN_A_MINUTE, &computer, &sidecar).await;
     computer.ours_ends();
     computer.next_starts_as(Socket::Answers);
     sidecar.ensure_running().await.unwrap();
     assert_eq!((computer.counted()[0], computer.ours().kills()), (2, 0));
-}
-
-async fn while_it_closes(sidecar: &SidecarManager) {
-    let less_than_a_minute = Duration::from_secs(50);
-    let ended = tokio::time::timeout(less_than_a_minute, sidecar.ensure_running()).await;
-    assert!(ended.is_err(), "{ended:?}");
-}
-
-async fn until_one_has_begun<T: std::fmt::Debug>(
-    computer: &Computer,
-    starting: &mut Pin<&mut impl Future<Output = T>>,
-) {
-    tokio::select! {
-        biased;
-        ended = starting => panic!("{ended:?}"),
-        () = computer.has_begun() => {}
-    }
 }
 
 #[tokio::test(start_paused = true)]
@@ -73,9 +51,9 @@ async fn a_core_that_was_refused_the_folder_is_started_again() {
     let (computer, sidecar) = that_names_us(Computer::whose_core_starts_as(Socket::WaitsForFolder));
     let mut starting = pin!(sidecar.ensure_running());
     for started in 1..=3 {
-        until_one_has_begun(&computer, &mut starting).await;
-        let waited = tokio::time::timeout(CORE_WAITS_FOR_ITS_FOLDER, &mut starting).await;
-        assert!(waited.is_err(), "{waited:?}");
+        goes_on_until(computer.has_begun(), &mut starting).await;
+        let looked = computer.is_looked_at(LOOKS_WHILE_THE_FOLDER_IS_HELD);
+        goes_on_until(looked, &mut starting).await;
         assert_eq!(computer.counted(), [started, 0]);
         computer.now(Socket::Refuses);
         computer.ours_ends();
@@ -89,9 +67,9 @@ async fn a_core_that_was_refused_the_folder_is_started_again() {
 async fn a_core_that_fails_while_it_starts_is_a_failure() {
     let (computer, sidecar) = that_names_us(Computer::whose_core_starts_as(Socket::Starts));
     let mut starting = pin!(sidecar.ensure_running());
-    until_one_has_begun(&computer, &mut starting).await;
-    let waited = tokio::time::timeout(A_LONG_MIGRATION, &mut starting).await;
-    assert!(waited.is_err(), "{waited:?}");
+    goes_on_until(computer.has_begun(), &mut starting).await;
+    let looked = computer.is_looked_at(LOOKS_OF_AN_HOUR);
+    goes_on_until(looked, &mut starting).await;
     computer.now(Socket::Refuses);
     computer.ours_ends();
     assert!(starting.await.is_err());

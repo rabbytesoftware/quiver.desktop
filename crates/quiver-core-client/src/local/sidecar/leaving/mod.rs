@@ -7,7 +7,7 @@ use tokio::time::{sleep, timeout};
 
 use self::farewell::Farewell;
 use super::cores::{CoreSlot, HeldCore};
-use super::hearing::{Overheard, Reply};
+use super::hearing::{Heard, Overheard, Reply};
 use super::LOOK_AGAIN;
 
 const QUITS_WITHIN: Duration = Duration::from_secs(10);
@@ -55,11 +55,14 @@ impl Leaving {
         if !self.is_request_due() {
             return None;
         }
-        let heard = self.socket.health().await.reply;
+        let Heard {
+            reply: heard,
+            starter,
+        } = self.socket.health().await;
         if !self.is_request_due() {
             return None;
         }
-        if !heard.is_from_somebody() {
+        if !heard.is_from_somebody() || !self.core.may_be_asked(starter) {
             return Some(heard);
         }
         let reply = self.socket.request_shutdown().await;

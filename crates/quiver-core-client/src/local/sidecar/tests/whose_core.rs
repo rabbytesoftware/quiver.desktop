@@ -1,6 +1,8 @@
+use super::waiting::still_waits_after;
 use super::*;
 use crate::local::sidecar::testing::{Computer, Socket};
 
+const LOOKS_OF_SOME_SECONDS: usize = 25;
 const STRANGER: &str = "a-run-before-this-one";
 
 async fn with_a_core_that_names_us() -> (Arc<Computer>, SidecarManager) {
@@ -69,11 +71,19 @@ async fn no_core_is_started_before_the_one_that_replaced_ours_has_closed() {
     computer.ours_ends();
     sidecar.reap().await;
     assert_eq!(computer.counted(), [1, 1]);
-    let closing = tokio::time::timeout(Duration::from_secs(5), sidecar.ensure_running()).await;
-    assert!(closing.is_err(), "it still answers");
+    still_waits_after(LOOKS_OF_SOME_SECONDS, &computer, &sidecar).await;
 
     computer.now(Socket::Refuses);
 
     sidecar.ensure_running().await.unwrap();
     assert_eq!(computer.counted(), [2, 1]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_successor_is_asked_to_stop_only_while_it_says_that_it_is_ours() {
+    let (computer, sidecar) = with_a_core_that_names_us().await;
+    computer.ours_ends();
+    sidecar.let_ours_go().await;
+    computer.now(Socket::Silent);
+    assert_eq!(asked_to_stop(&computer, &sidecar).await, 0);
 }

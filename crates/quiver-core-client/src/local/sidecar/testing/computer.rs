@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use ::http::{Request, Response};
 use serde_json::json;
-use tokio::sync::Notify;
+use tokio::sync::{watch, Notify};
 
 use super::{Socket, StandIn};
 use crate::local::sidecar::cores::{CoreProcess, StartsCore};
@@ -27,6 +27,7 @@ pub struct Computer {
     started: AtomicUsize,
     begun: Notify,
     asked: Notify,
+    looks: watch::Sender<usize>,
     ours: Mutex<StandIn>,
 }
 
@@ -50,6 +51,8 @@ impl Transport for Computer {
         if is_a_request {
             self.asked_to_stop.fetch_add(1, Ordering::SeqCst);
             self.asked.notify_one();
+        } else {
+            self.looks.send_modify(|looks| *looks += 1);
         }
         let socket = *self.socket.lock().unwrap();
         match socket {
@@ -83,6 +86,7 @@ impl Computer {
             started: AtomicUsize::default(),
             begun: Notify::new(),
             asked: Notify::new(),
+            looks: watch::Sender::new(0),
             ours: Mutex::default(),
         }
     }
@@ -130,6 +134,15 @@ impl Computer {
 
     pub async fn has_begun(&self) {
         self.begun.notified().await;
+    }
+
+    pub async fn is_looked_at(
+        &self,
+        times: usize,
+    ) {
+        let mut looks = self.looks.subscribe();
+        let wanted = *looks.borrow() + times;
+        looks.wait_for(|looks| *looks >= wanted).await.unwrap();
     }
 
     pub async fn is_asked_to_stop(&self) {
