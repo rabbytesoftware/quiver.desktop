@@ -130,3 +130,6 @@ Ready too: claude/atlantis-shell at 0be02c42, reviewed. Take it after the consol
 - notice/of_job.rs and run_failure.rs stay as the page has them. `keep_the_run_of_the_job` goes when the page's listener of last returns gives Settings the reason of a failed dependency; a test in Settings shows that it does.
 - A few rare mends of the same card follow in a later small hash; don't wait for them.
 Windows comes next; it has motion at 89513f4e in it already.
+
+## 21:37Z
+J39. For after the merges of console and Settings: on an arrow that is `detached`, a Stop that Core couldn't carry out (the run `_stop` failed, the state is `detached` again) shows nothing new. crates/quiver-state/src/arrow_details/page/notice/mod.rs, `notice`: `has_lost_track` answers before `of_run`, so the line stays "lost track" and the reason in the last return is never told. A failed stop that isn't closed by the person goes before the standing line; closed, the standing line is back. The same for a stop that failed on a row that keeps running. Tests with the last return Core writes for it (docs/spec/runtime.md of Core, "Stop asks once more whose the number is", `ErrNotRecognised`), and the text a person reads names the arrow and that its program couldn't be told for sure.
