@@ -60,6 +60,10 @@ fn http_method(method: Method) -> http::Method {
     }
 }
 
+fn without_query(path: &str) -> &str {
+    path.split_once('?').map_or(path, |(path, _)| path)
+}
+
 fn proxy_failure(
     status: u16,
     body: String,
@@ -88,7 +92,9 @@ impl RawFetch for TransportCoreApi {
         }
         let request = builder
             .body(body.unwrap_or_default().into_bytes())
-            .map_err(|e| ApiError::transport(format!("bad request {path}: {e}")))?;
+            .map_err(|e| {
+                ApiError::transport(format!("bad request {}: {e}", without_query(path)))
+            })?;
 
         let call = async { self.route.transport().await.request(request).await };
         match tokio::time::timeout(self.timeout, call).await {
@@ -131,7 +137,7 @@ impl CoreApi for TransportCoreApi {
         let socket = transport
             .open_ws(path)
             .await
-            .map_err(|e| ApiError::transport(format!("open {path}: {e}")))?;
+            .map_err(|e| ApiError::transport(format!("open {}: {e}", without_query(path))))?;
         Ok(Box::new(WsCoreStream::new(socket)))
     }
 

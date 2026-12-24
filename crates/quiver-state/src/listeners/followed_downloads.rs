@@ -1,3 +1,4 @@
+use quiver_core_client::malformed;
 use serde_json::Value;
 
 use super::library_keeper::LibraryKeeper;
@@ -22,7 +23,10 @@ fn on_message(
         Ok(DownloadMessageDto::Progress(progress)) => {
             downloads.set_progress(keeper.host(), to_download_progress(progress));
         }
-        Err(_) => log::warn!("downloads: ignoring a malformed message"),
+        Err(err) => log::warn!(
+            "downloads: ignoring a malformed message: {}",
+            malformed(&err)
+        ),
     }
 }
 

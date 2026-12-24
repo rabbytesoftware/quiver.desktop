@@ -71,6 +71,11 @@ pub fn answered(status: u16) -> String {
     format!("quiver.core answered {status}")
 }
 
+pub fn malformed(error: &serde_json::Error) -> String {
+    let (kind, line, column) = (error.classify(), error.line(), error.column());
+    format!("{kind:?} at line {line}, column {column}")
+}
+
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[cfg(test)]
@@ -99,5 +104,11 @@ mod tests {
         ] {
             assert_eq!(error.without_what_core_said(), line);
         }
+    }
+
+    #[test]
+    fn a_malformed_answer_is_placed_and_not_quoted() {
+        let wrong = serde_json::from_str::<u8>(r#""hunter2""#).unwrap_err();
+        assert_eq!(malformed(&wrong), "Data at line 1, column 9");
     }
 }

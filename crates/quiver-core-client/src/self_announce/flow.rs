@@ -169,10 +169,8 @@ async fn listed_channels(transport: &dyn Transport) -> Option<Vec<String>> {
     match fetch::<ChannelList>(transport, &path).await {
         Ok(list) => Some(list.channels.into_iter().map(|c| c.name).collect()),
         Err(err) => {
-            log::error!(
-                "core-store: could not read quiver.desktop channels; announcing refless: {}",
-                err.without_what_core_said()
-            );
+            let reason = err.without_what_core_said();
+            log::error!("core-store: no channels of quiver.desktop, announcing refless: {reason}");
             None
         }
     }
@@ -191,10 +189,8 @@ async fn adopt(
             status: status @ (400 | 404),
             ..
         }) => {
-            log::debug!(
-				"core-store: {tag} is not a release {identity} can adopt; leaving the plain registration: {}",
-answered(status)
-			);
+            let reason = answered(status);
+            log::debug!("core-store: {identity} stays registered without {tag}: {reason}");
             false
         }
         Err(err) => {
@@ -225,10 +221,8 @@ async fn known_rows(transport: &dyn Transport) -> Option<HashMap<String, String>
             )
         }
         Err(err) => {
-            log::error!(
-                "core-store: could not list the catalog; leaving any stale quiver.desktop rows: {}",
-                err.without_what_core_said()
-            );
+            let reason = err.without_what_core_said();
+            log::error!("core-store: the catalog could not be listed, stale rows stay: {reason}");
             None
         }
     }
@@ -253,10 +247,12 @@ async fn forget_earlier_announces(
         let path = format!("/v0/arrow/{}", namespace_segment(identity));
         match call(transport, "DELETE", &path, None).await {
             Ok(_) | Err(Error::Api { status: 404, .. }) => record.drop_identity(identity),
-            Err(err) => log::error!(
-				"core-store: could not remove the stale {identity} row; retrying on the next announce: {}",
-err.without_what_core_said()
-			),
+            Err(err) => {
+                let reason = err.without_what_core_said();
+                log::error!(
+                    "core-store: the stale row {identity} stays until the next announce: {reason}"
+                );
+            }
         }
     }))
     .await;

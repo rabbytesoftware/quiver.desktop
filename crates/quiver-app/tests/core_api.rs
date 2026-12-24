@@ -81,6 +81,7 @@ async fn an_unreachable_daemon_is_a_proxy_marked_502_so_reads_retry_and_writes_d
         .await
         .unwrap_err();
     assert_eq!(write.status, 502);
+    assert_eq!(write.without_what_core_said(), write.message);
     assert!(
         sleeper.0.lock().unwrap().is_empty(),
         "a write is never retried"
@@ -104,6 +105,8 @@ async fn a_daemon_that_never_answers_is_a_marked_504_after_the_timeout() {
         .await
         .unwrap_err();
     assert_eq!(err.status, 504);
+    let reason = "quiver.core did not answer in time";
+    assert_eq!(err.without_what_core_said(), reason);
 }
 
 #[tokio::test]
@@ -199,11 +202,13 @@ async fn opening_a_stream_on_a_dead_daemon_is_a_transport_failure() {
     let setup = LocalSetup::new();
     let (manager, _) = setup.manager();
     let err = TransportCoreApi::new(manager)
-        .open_stream("/v0/arrow")
+        .open_stream("/v0/search?q=hunter2")
         .await
         .err()
         .unwrap();
     assert_eq!(err.status, 0);
+    assert!(err.message.starts_with("open /v0/search: "), "{err}");
+    assert!(!err.message.contains("hunter2"), "{err}");
 }
 
 #[tokio::test]

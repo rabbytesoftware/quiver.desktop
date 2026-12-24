@@ -78,6 +78,10 @@ mod tests {
             ),
             (Error::Api(ApiError::transport("refused")), "refused"),
             (
+                Error::Api(ApiError::unanswered("no socket", 502)),
+                "no socket",
+            ),
+            (
                 Error::Decode {
                     what: "arrow",
                     message: "hunter2".into(),

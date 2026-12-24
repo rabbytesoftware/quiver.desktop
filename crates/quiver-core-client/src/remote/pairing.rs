@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::{checked_address, HttpsOnly};
 use crate::transport::http::{named, HttpTransport};
 use crate::transport::Transport;
-use crate::{Error, Result};
+use crate::{malformed, Error, Result};
 
 pub(crate) async fn pair(
     address: &str,
@@ -75,7 +75,7 @@ pub async fn redeem_pairing_code(
     }
 
     let envelope: RedeemEnvelope = serde_json::from_slice(resp.body())
-        .map_err(|_| Error::Pairing("pairing: malformed response".into()))?;
+        .map_err(|e| Error::Pairing(format!("pairing: malformed response: {}", malformed(&e))))?;
 
     envelope
         .data

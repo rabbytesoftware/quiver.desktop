@@ -31,7 +31,7 @@ pub mod stores;
 pub mod transport;
 pub mod types;
 
-pub use error::{answered, Error, Result};
+pub use error::{answered, malformed, Error, Result};
 pub use local::{LocalConfig, LocalConnection, LocalHost};
 pub use manager::{ActiveConnection, ConnectionManager, ManagerDeps, Sight};
 pub use remote::{

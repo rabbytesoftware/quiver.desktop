@@ -225,8 +225,9 @@ file:
   `token` or `password`, tokens, values that an error quotes, and the content of a page. It is a net under the rule and
   not the rule. A line must not name a token, a variable's value, an address as a person typed it, or a page's content.
 - An error of a request is logged through `Error::without_what_core_said`, which `quiver-core-client` and `quiver-state`
-  both have. It keeps the status and leaves out what Core
-  answered. What a person typed into a search isn't named either.
+  both have. It keeps the status and leaves out what Core answered. When no answer came (`ApiError::is_unanswered`), the
+  transport's own words are kept, also with the 502 or 504 that it uses itself. `malformed` says of an answer that can't
+  be read what kind of mistake it has and where, and quotes nothing. What a person typed into a search isn't named.
 - A type that holds one of these doesn't show it in `Debug`: `AddSubmission`, `PairingCode`, `ActiveRun`, `LastReturn`,
   `SwitchRequestDto`, `FormField`, `RawResponse` and `Headers`. A new one follows them.
 - The E2E bridge hears the same cleaned lines through `e2e_bridge::logged`, which does nothing in a release.
@@ -329,7 +330,8 @@ them with their X, the second one after the first.
 
 Toasts are shown one at a time (`model/toasts`). A `ToastLifetime` is `Auto`, which ends after 2.6 seconds or when
 another toast is shown, or `Pinned`. An `Auto` one covers a pinned one, which is there again afterwards. When the X
-had the keyboard and goes, `ToastKeyboard` gives the keyboard back to where it was.
+had the keyboard and goes, `ToastKeyboard` gives the keyboard back to where it was. It
+leaves out what a dialog had meanwhile, because that is gone with the dialog.
 
 The clean-up never deletes a secret that a kept copy names, so its account waits on the list until the copy is gone. The
 file, its backup and the kept copies are for the person's own account only.
