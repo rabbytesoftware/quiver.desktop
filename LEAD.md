@@ -46,3 +46,8 @@ From the design review of 79092683; with J20 to J22 this is all of it. It found 
 J23. `navigate`, `back` and `replace` fly home without a look at where they go (model/app_model.rs:143, 184, 198); only `forward` leaves an arrow page out (:212). So the banner of one arrow drops into a card on another arrow's page. All four follow one rule: no flight when the next page is an arrow's.
 J24. A page reached without a card (a row of the sidebar, the menu's Settings, Return in the search, the link of an extension) never flies home, because `fly_home` knows only the card of the history (card_flight.rs:57-65). It flies from the banner to the card of that arrow on the next page, however the page was reached, when one is wholly in view.
 J25, for the day claude/atlantis-motion is merged: with Reduce Motion there is no flight. Read `WantedMotion` for it, as every other movement does. With a test.
+
+## 19:18Z
+Both reviews of 58b1376e are read. J20 to J24 and the split are right; one small thing is left, then the lists are done.
+J26. model/card_opening/card_flight.rs, `place_of_card`, and quiver-ui/src/motion/flights/place.rs, `is_like`: a card that writes the arrow in other capitals isn't found, though the app takes the two as one arrow (`is_same_arrow`). Compare the kind without capitals, leave the exact name as written. Test with a card in other capitals.
+Then the full checks, STATUS `WORKING lists done <hash>` with their numbers and the word on J17 and J22. J18 and J25 wait for their merges.
