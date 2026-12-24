@@ -1,28 +1,14 @@
-/// Which overlay the Remote feature has open. Opening the command palette (the global, always-reachable
-/// switcher) must not leave a dialog or a row menu stacked underneath it.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct RemoteOverlays {
     pub add_open: bool,
     pub rename_id: Option<String>,
     pub remove_id: Option<String>,
-    pub open_menu_id: Option<String>,
     pub cmd_open: bool,
     pub cmd_query: String,
     pub cmd_index: usize,
 }
 
 impl RemoteOverlays {
-    pub fn toggle_menu(
-        &mut self,
-        id: &str,
-    ) {
-        self.open_menu_id = if self.open_menu_id.as_deref() == Some(id) {
-            None
-        } else {
-            Some(id.to_owned())
-        };
-    }
-
     pub fn open_cmd(&mut self) {
         if self.cmd_open {
             return;
@@ -30,7 +16,6 @@ impl RemoteOverlays {
         self.add_open = false;
         self.rename_id = None;
         self.remove_id = None;
-        self.open_menu_id = None;
         self.cmd_open = true;
         self.cmd_query.clear();
         self.cmd_index = 0;
@@ -40,7 +25,6 @@ impl RemoteOverlays {
         self.cmd_open = false;
     }
 
-    /// A new query resets the highlighted row.
     pub fn set_cmd_query(
         &mut self,
         query: &str,
@@ -60,19 +44,13 @@ mod tests {
             add_open: true,
             rename_id: Some("a".into()),
             remove_id: Some("b".into()),
-            open_menu_id: Some("c".into()),
             cmd_query: "old".into(),
             cmd_index: 3,
             ..RemoteOverlays::default()
         };
         ui.open_cmd();
         assert!(ui.cmd_open);
-        assert!(
-            !ui.add_open
-                && ui.rename_id.is_none()
-                && ui.remove_id.is_none()
-                && ui.open_menu_id.is_none()
-        );
+        assert!(!ui.add_open && ui.rename_id.is_none() && ui.remove_id.is_none());
         assert_eq!((ui.cmd_query.as_str(), ui.cmd_index), ("", 0));
     }
 
@@ -88,18 +66,12 @@ mod tests {
     }
 
     #[test]
-    fn a_new_query_resets_the_highlight_and_the_menu_toggles() {
+    fn a_new_query_resets_the_highlight() {
         let mut ui = RemoteOverlays {
             cmd_index: 4,
             ..RemoteOverlays::default()
         };
         ui.set_cmd_query("x");
         assert_eq!(ui.cmd_index, 0);
-        ui.toggle_menu("a");
-        assert_eq!(ui.open_menu_id.as_deref(), Some("a"));
-        ui.toggle_menu("b");
-        assert_eq!(ui.open_menu_id.as_deref(), Some("b"));
-        ui.toggle_menu("b");
-        assert_eq!(ui.open_menu_id, None);
     }
 }
