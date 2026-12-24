@@ -63,7 +63,11 @@ impl PageDownloads {
         match self.with_places(|places| places.promise(&name)) {
             Ok(place) => {
                 let written = place.written.clone();
-                self.under_way().begin(StartedDownload { from, place });
+                self.under_way().begin(StartedDownload {
+                    from,
+                    place,
+                    is_told: false,
+                });
                 Some(written)
             }
             Err(error) => {

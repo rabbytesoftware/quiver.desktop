@@ -99,10 +99,7 @@ impl UnderWay {
         let tallies = std::mem::take(&mut self.tallies);
         let told = tallies
             .iter()
-            .flat_map(|(from, tally)| {
-                let running: Vec<_> = self.places_from(from).collect();
-                running.into_iter().take(tally.held(self.count(from)))
-            })
+            .flat_map(|(from, tally)| self.held(from, *tally))
             .collect();
         Ends {
             whole: None,
@@ -139,7 +136,7 @@ impl UnderWay {
         &mut self,
         at: usize,
     ) -> DownloadPlace {
-        let StartedDownload { from, place } = self.started.remove(at);
+        let StartedDownload { from, place, .. } = self.started.remove(at);
         if !self.runs(&from) {
             self.tallies.remove(&from);
         }
@@ -150,25 +147,22 @@ impl UnderWay {
         &self,
         from: &str,
     ) -> bool {
-        self.count(from) > 0
+        self.started.iter().any(|one| one.from == from)
     }
 
-    fn count(
+    fn held(
         &self,
         from: &str,
-    ) -> usize {
-        self.places_from(from).count()
-    }
-
-    fn places_from(
-        &self,
-        from: &str,
-    ) -> impl DoubleEndedIterator<Item = DownloadPlace> + '_ {
-        let from = from.to_owned();
-        self.started
+        tally: Tally,
+    ) -> Vec<DownloadPlace> {
+        let (told, untold): (Vec<_>, Vec<_>) = self
+            .started
             .iter()
-            .filter(move |one| one.from == from)
-            .map(|one| one.place.clone())
+            .filter(|one| one.from == from)
+            .partition(|one| one.is_told);
+        let held = (tally.excused + tally.failed).saturating_sub(told.len());
+        let held = untold.into_iter().take(held);
+        held.map(|one| one.place.clone()).collect()
     }
 
     fn fail(
@@ -193,18 +187,21 @@ impl UnderWay {
         &mut self,
         from: &str,
     ) -> Ends {
-        let tally = self.tallies.get(from).copied().unwrap_or_default();
-        let running: Vec<_> = self.places_from(from).collect();
-        if tally.failed < running.len() {
+        let failed = self.tallies.get(from).map_or(0, |tally| tally.failed);
+        let running = self.started.iter().filter(|one| one.from == from);
+        if failed < running.count() {
             return Ends::default();
         }
         self.tallies.remove(from);
-        self.started.retain(|one| one.from != from);
-        let told = running.iter().take(tally.held(running.len())).cloned();
+        let taken: Vec<_> = self
+            .started
+            .extract_if(.., |one| one.from == from)
+            .collect();
+        let untold = taken.iter().filter(|one| !one.is_told);
         Ends {
             whole: None,
-            told: told.collect(),
-            discarded: running,
+            told: untold.map(|one| one.place.clone()).collect(),
+            discarded: taken.into_iter().map(|one| one.place).collect(),
         }
     }
 
@@ -212,14 +209,20 @@ impl UnderWay {
         &mut self,
         from: &str,
     ) -> Ends {
-        let tally = self.tallies.get(from).copied().unwrap_or_default();
-        if tally.excused == 0 {
+        let is_in_doubt = self
+            .tallies
+            .get(from)
+            .is_some_and(|tally| tally.excused > 0);
+        let mut untold = self
+            .started
+            .iter_mut()
+            .filter(|one| one.from == from && !one.is_told);
+        let Some(newest) = untold.next_back().filter(|_| is_in_doubt) else {
             return Ends::default();
-        }
-        let newest = self.places_from(from).nth_back(tally.told);
-        self.tallies.entry(from.to_owned()).or_default().told += 1;
+        };
+        newest.is_told = true;
         Ends {
-            told: newest.into_iter().collect(),
+            told: vec![newest.place.clone()],
             ..Ends::default()
         }
     }
@@ -230,251 +233,4 @@ fn length_of(file: &Path) -> u64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::path::PathBuf;
-
-    use super::*;
-
-    const FILE: &str = "blob:arrow-app://0123abcd.localhost/7f";
-
-    fn place(
-        folder: &Path,
-        name: &str,
-    ) -> DownloadPlace {
-        DownloadPlace {
-            written: folder.join(format!("{name}.part")),
-            file: folder.join(name),
-        }
-    }
-
-    fn with_two(folder: &Path) -> (UnderWay, [DownloadPlace; 2]) {
-        let mut under_way = UnderWay::default();
-        let places = ["a", "a (1)"].map(|name| place(folder, name));
-        for place in &places {
-            under_way.begin(StartedDownload {
-                from: FILE.to_owned(),
-                place: place.clone(),
-            });
-        }
-        (under_way, places)
-    }
-
-    fn ended(
-        written: Option<PathBuf>,
-        is_whole: bool,
-    ) -> EndedDownload {
-        EndedDownload {
-            from: FILE.to_owned(),
-            written,
-            is_whole,
-        }
-    }
-
-    fn ends(
-        whole: Option<&DownloadPlace>,
-        failed: &[&DownloadPlace],
-    ) -> Ends {
-        Ends {
-            whole: whole.cloned(),
-            discarded: failed.iter().copied().cloned().collect(),
-            told: failed.iter().copied().cloned().collect(),
-        }
-    }
-
-    #[test]
-    fn a_file_that_is_named_is_the_one_that_ended() {
-        let (mut under_way, [first, second]) = with_two(Path::new("/d"));
-        let named = |place: &DownloadPlace| Some(place.written.clone());
-        let end = under_way.end(&ended(named(&second), true));
-        assert_eq!(end, ends(Some(&second), &[]));
-        let end = under_way.end(&ended(named(&second), true));
-        assert_eq!(end, ends(None, &[]));
-        let end = under_way.end(&ended(named(&first), false));
-        assert_eq!(end, ends(None, &[&first]));
-    }
-
-    #[test]
-    fn of_two_with_one_address_the_whole_one_is_the_longest() {
-        let folder = tempfile::tempdir().unwrap();
-        let (mut under_way, [first, second]) = with_two(folder.path());
-        std::fs::write(&first.written, "half").unwrap();
-        std::fs::write(&second.written, "the whole").unwrap();
-        assert_eq!(under_way.end(&ended(None, true)), ends(Some(&second), &[]));
-        assert_eq!(under_way.end(&ended(None, true)), ends(Some(&first), &[]));
-        assert_eq!(under_way.end(&ended(None, true)), ends(None, &[]));
-    }
-
-    #[test]
-    fn a_failure_waits_until_it_is_sure_which_one_failed() {
-        let folder = tempfile::tempdir().unwrap();
-        let (mut under_way, [first, second]) = with_two(folder.path());
-        std::fs::write(&first.written, "half").unwrap();
-        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
-        std::fs::write(&second.written, "the whole").unwrap();
-        assert_eq!(
-            under_way.end(&ended(None, true)),
-            ends(Some(&second), &[&first])
-        );
-
-        let (mut under_way, [first, second]) = with_two(folder.path());
-        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
-        assert_eq!(
-            under_way.end(&ended(None, false)),
-            ends(None, &[&first, &second])
-        );
-    }
-
-    fn with_one(refusals: usize) -> (UnderWay, DownloadPlace) {
-        let mut under_way = UnderWay::default();
-        let place = place(Path::new("/d"), "a");
-        under_way.begin(StartedDownload {
-            from: FILE.to_owned(),
-            place: place.clone(),
-        });
-        for _ in 0..refusals {
-            under_way.refuse(FILE);
-        }
-        (under_way, place)
-    }
-
-    fn held_and_saved_again(folder: &Path) -> (UnderWay, [DownloadPlace; 2]) {
-        let mut under_way = UnderWay::default();
-        let [first, second] = ["a", "a (1)"].map(|name| place(folder, name));
-        std::fs::write(&first.written, "half").unwrap();
-        std::fs::write(&second.written, "the whole").unwrap();
-        under_way.begin(StartedDownload {
-            from: FILE.to_owned(),
-            place: first.clone(),
-        });
-        under_way.refuse(FILE);
-        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
-        under_way.begin(StartedDownload {
-            from: FILE.to_owned(),
-            place: second.clone(),
-        });
-        (under_way, [first, second])
-    }
-
-    #[test]
-    fn a_refusal_that_is_reported_is_not_the_end_of_the_one_that_runs() {
-        let (mut under_way, running) = with_one(1);
-        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
-        assert_eq!(under_way.end(&ended(None, true)), ends(Some(&running), &[]));
-    }
-
-    #[test]
-    fn a_refusal_that_is_not_reported_is_forgotten_with_the_one_that_ran() {
-        let (mut under_way, running) = with_one(1);
-        assert_eq!(under_way.end(&ended(None, true)), ends(Some(&running), &[]));
-        under_way.begin(StartedDownload {
-            from: FILE.to_owned(),
-            place: running.clone(),
-        });
-        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[&running]));
-    }
-
-    #[test]
-    fn a_failure_after_a_refusal_counts_from_the_second_one_or_when_the_page_closes() {
-        let (mut under_way, running) = with_one(1);
-        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
-        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[&running]));
-
-        let (mut under_way, running) = with_one(1);
-        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
-        assert_eq!(under_way.take_what_is_left(), ends(None, &[&running]));
-    }
-
-    #[test]
-    fn a_second_save_does_not_wait_behind_a_failure_that_is_held() {
-        let folder = tempfile::tempdir().unwrap();
-        let (mut under_way, [first, second]) = held_and_saved_again(folder.path());
-        let only_told = Ends {
-            told: vec![second.clone()],
-            ..Ends::default()
-        };
-        assert_eq!(under_way.end(&ended(None, false)), only_told);
-        let left = Ends {
-            whole: None,
-            discarded: vec![first.clone(), second.clone()],
-            told: vec![first],
-        };
-        assert_eq!(under_way.take_what_is_left(), left);
-    }
-
-    #[test]
-    fn a_second_save_is_kept_while_a_failure_is_held_and_that_is_told_at_the_end() {
-        let folder = tempfile::tempdir().unwrap();
-        let (mut under_way, [first, second]) = held_and_saved_again(folder.path());
-        assert_eq!(under_way.end(&ended(None, true)), ends(Some(&second), &[]));
-        assert_eq!(under_way.take_what_is_left(), ends(None, &[&first]));
-    }
-
-    #[test]
-    fn of_two_that_run_the_one_that_goes_on_is_kept_and_one_failure_is_told_once() {
-        let folder = tempfile::tempdir().unwrap();
-        let (mut under_way, [first, second]) = held_and_saved_again(folder.path());
-        assert_eq!(under_way.end(&ended(None, false)).discarded, []);
-        let kept = Ends {
-            whole: Some(second),
-            discarded: vec![first],
-            told: Vec::new(),
-        };
-        assert_eq!(under_way.end(&ended(None, true)), kept);
-    }
-
-    #[test]
-    fn each_of_two_refusals_may_be_reported() {
-        let (mut under_way, running) = with_one(2);
-        for _ in 0..2 {
-            assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
-        }
-        assert_eq!(under_way.end(&ended(None, true)), ends(Some(&running), &[]));
-
-        let (mut under_way, running) = with_one(2);
-        for _ in 0..2 {
-            assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
-        }
-        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[&running]));
-    }
-
-    #[test]
-    fn a_refusal_while_nothing_runs_excuses_nobody() {
-        let mut under_way = UnderWay::default();
-        under_way.refuse(FILE);
-        let place = place(Path::new("/d"), "a");
-        under_way.begin(StartedDownload {
-            from: FILE.to_owned(),
-            place: place.clone(),
-        });
-        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[&place]));
-    }
-
-    #[test]
-    fn what_never_started_leaves_nothing_behind_for_the_next() {
-        let folder = Path::new("/d");
-        let mut under_way = UnderWay::default();
-        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
-        let place = place(folder, "a");
-        under_way.begin(StartedDownload {
-            from: FILE.to_owned(),
-            place: place.clone(),
-        });
-        assert_eq!(under_way.end(&ended(None, true)), ends(Some(&place), &[]));
-    }
-
-    #[test]
-    fn everything_or_one_file_is_taken_out_at_once() {
-        let (mut under_way, [first, second]) = with_two(Path::new("/d"));
-        assert_eq!(under_way.take_file(&first.written), Some(first));
-        assert!(!under_way.is_over());
-        under_way.close();
-        assert!(under_way.is_over());
-        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
-        let left = Ends {
-            discarded: vec![second],
-            ..Ends::default()
-        };
-        assert_eq!(under_way.take_what_is_left(), left);
-        assert_eq!(under_way.take_what_is_left(), Ends::default());
-    }
-}
+mod tests;
