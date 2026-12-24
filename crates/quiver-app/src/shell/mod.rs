@@ -68,6 +68,18 @@ impl AppShell {
         }
     }
 
+    fn time_toast(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let is_active = window.is_window_active();
+        self.app.update(cx, |app, cx| match is_active {
+            true => app.toast_is_shown(cx),
+            false => app.toast_is_out_of_sight(),
+        });
+    }
+
     fn read_window_buttons(
         &mut self,
         window: &mut Window,
@@ -133,7 +145,7 @@ impl Render for AppShell {
         let page = self.page(window, cx);
         self.follow_keyboard(window, cx);
         let frame = self.frame(page, window, cx);
-        self.app.update(cx, |app, cx| app.toast_is_shown(cx));
+        self.time_toast(window, cx);
         let app = self.app.read(cx);
         let root = div()
             .size_full()

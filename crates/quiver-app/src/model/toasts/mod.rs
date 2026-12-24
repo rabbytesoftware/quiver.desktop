@@ -52,6 +52,12 @@ impl AppModel {
         }));
     }
 
+    pub fn toast_is_out_of_sight(&mut self) {
+        if let Some(toast) = &mut self.toast {
+            toast.end = None;
+        }
+    }
+
     fn end_toast(
         &mut self,
         cx: &mut Context<Self>,
@@ -161,6 +167,10 @@ mod tests {
         cx.run_until_parked();
         let unseen = Some((ToastKind::Error, "unseen".into()));
         assert_eq!(app.read_with(cx, |app, _| app.toast()), unseen);
+        assert_eq!(shown_after(2000, &app, cx), unseen);
+        app.update(cx, |app, _| app.toast_is_out_of_sight());
+        cx.executor().advance_clock(SHOWN_FOR);
+        cx.run_until_parked();
         assert_eq!(shown_after(2000, &app, cx), unseen);
         assert_eq!(shown_after(600, &app, cx), None);
     }
