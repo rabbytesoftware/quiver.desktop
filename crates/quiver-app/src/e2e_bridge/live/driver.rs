@@ -7,6 +7,8 @@ use serde_json::Value;
 use std::time::Duration;
 use tokio::sync::{mpsc::UnboundedSender, oneshot, watch};
 
+pub(super) const ENTER: &str = "enter";
+const RETURN: &str = "Return";
 const ANSWER_WITHIN: Duration = Duration::from_secs(5);
 const FRAMES_UNTIL_SHOWN: usize = 2;
 
@@ -14,6 +16,7 @@ pub struct GpuiDriver {
     commands: UnboundedSender<Command>,
     state: StateSnapshot,
     frames: watch::Receiver<u64>,
+    enters: watch::Receiver<u64>,
 }
 
 fn has_focus(id: &str) -> bool {
@@ -25,11 +28,13 @@ impl GpuiDriver {
         commands: UnboundedSender<Command>,
         state: StateSnapshot,
         frames: watch::Receiver<u64>,
+        enters: watch::Receiver<u64>,
     ) -> Self {
         Self {
             commands,
             state,
             frames,
+            enters,
         }
     }
 
@@ -65,6 +70,16 @@ impl GpuiDriver {
             .map_err(|_| format!("{id:?} never took the keyboard"))?
             .map_err(|_| "the app is shutting down".to_owned())?;
         self.next_frame().await
+    }
+
+    async fn enter(&self) -> Result<(), String> {
+        let mut enters = self.enters.clone();
+        enters.mark_unchanged();
+        self.os_key(RETURN).await?;
+        tokio::time::timeout(ANSWER_WITHIN, enters.changed())
+            .await
+            .map_err(|_| "Quiver never got the Return key".to_owned())?
+            .map_err(|_| "the app is shutting down".to_owned())
     }
 
     async fn ask(
@@ -158,8 +173,15 @@ impl Driver for GpuiDriver {
         &self,
         keys: &str,
     ) -> Result<(), String> {
-        let keys = keys.to_string();
-        self.ask(|reply| Command::Key { keys, reply }).await
+        for chord in keys.split_whitespace() {
+            if chord == ENTER {
+                self.enter().await?;
+                continue;
+            }
+            let chord = chord.to_owned();
+            self.ask(|reply| Command::Key { chord, reply }).await?;
+        }
+        Ok(())
     }
 
     async fn scroll(

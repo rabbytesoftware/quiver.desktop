@@ -26,7 +26,7 @@ pub enum Command {
         reply: Reply,
     },
     Key {
-        keys: String,
+        chord: String,
         reply: Reply,
     },
     Scroll {
@@ -66,7 +66,7 @@ fn execute(
         Command::RightClick { id, reply } => (input::right_click(&id), reply),
         Command::Type { text, reply } => (input::type_text(cx, window, &text), reply),
         Command::NextFrame { reply } => return input::on_next_frame(cx, window, reply),
-        Command::Key { keys, reply } => (input::press(cx, window, &keys), reply),
+        Command::Key { chord, reply } => (input::press(cx, window, &chord), reply),
         Command::Scroll { id, dx, dy, reply } => (input::scroll(&id, dx, dy), reply),
         Command::Resize {
             width,

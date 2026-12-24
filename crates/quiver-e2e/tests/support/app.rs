@@ -212,7 +212,7 @@ impl App {
         text: &str,
     ) {
         self.type_into(id, text).await;
-        self.bridge.os_key("Return").await.expect("press Return");
+        self.bridge.key("enter").await.expect("press Enter");
     }
 
     pub async fn shot(

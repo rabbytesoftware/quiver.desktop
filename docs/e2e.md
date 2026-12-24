@@ -152,7 +152,7 @@ Source of truth: `crates/quiver-e2e/src/protocol.rs` and `server.rs`.
 | `ui.find` | `{id}` | the node or `null` |
 | `ui.click` / `ui.double_click` / `ui.hover` | `{id}` | `{}` |
 | `ui.type` | `{id?, text}` | focuses `id` when given, types `text` |
-| `ui.key` | `{keys}` | presses a chord: `enter`, `cmd-k`, `ctrl-shift-p` |
+| `ui.key` | `{keys}` | presses a chord: `enter`, `cmd-k`, `ctrl-shift-p`. `enter` is the real Return key, and the answer comes once Quiver got it |
 | `ui.scroll` | `{id, dx, dy}` | logical pixels |
 | `wait.signal` | `{signal, timeout_ms}` | waits for a named, latched app signal. Never a sleep; error `-32001` on timeout |
 | `wait.node` | `{id? , prefix?, label_contains?, state_contains?, y_lt?, y_gt?, enabled?, present, timeout_ms}` | waits for an element matching the filter to appear (or, with `present: false`, for none to match); returns the node |

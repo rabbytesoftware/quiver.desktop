@@ -14,6 +14,7 @@ use quiver_e2e::server::{serve, BridgeHandles};
 use quiver_ui::inspect;
 use serde_json::Value;
 use std::sync::{Arc, LazyLock};
+use tokio::sync::watch;
 
 pub use attach::attach;
 pub use logs::install_logger;
@@ -59,6 +60,17 @@ pub fn settle_marker() -> impl IntoElement {
     deferred(settle.absolute().size(px(0.))).with_priority(usize::MAX)
 }
 
+fn enters(cx: &mut App) -> watch::Receiver<u64> {
+    let (heard, enters) = watch::channel(0);
+    cx.intercept_keystrokes(move |event, _, _| {
+        if event.keystroke.key == driver::ENTER {
+            heard.send_modify(|count| *count += 1);
+        }
+    })
+    .detach();
+    enters
+}
+
 pub(crate) fn start(
     cx: &mut App,
     window: AnyWindowHandle,
@@ -76,6 +88,7 @@ pub(crate) fn start(
         tx,
         state,
         HANDLES.frames.subscribe(),
+        enters(cx),
     ));
     runtime.spawn(async move {
         if let Err(e) = serve(port, driver, HANDLES.clone()).await {
