@@ -1,3 +1,5 @@
+use crate::downloads::CardJob;
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum TileBadgeKind {
     Running,
@@ -9,5 +11,6 @@ pub enum TileBadgeKind {
     Update,
     Installed,
     NotInstalled,
+    Job(CardJob),
     Custom(String),
 }

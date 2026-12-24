@@ -24,10 +24,7 @@ pub fn tile(
     app: &Entity<AppModel>,
     cx: &App,
 ) -> Tile {
-    let card = TileInput {
-        host_platform: app.read(cx).services.host.platform(),
-        ..card
-    };
+    let card = as_it_stands(card, app, cx);
     let tile = face_of(screen, &card, width, app, cx);
     let (opens, page) = (app.clone(), page_of(&card));
     let tile = tile.on_click(move |_, _, cx| {
@@ -37,6 +34,20 @@ pub fn tile(
     match card.kind {
         TileKind::Arrow => handled(tile, card, app, cx),
         TileKind::Collection => tile,
+    }
+}
+
+pub fn as_it_stands(
+    card: TileInput,
+    app: &Entity<AppModel>,
+    cx: &App,
+) -> TileInput {
+    let services = &app.read(cx).services;
+    let host = services.host.id();
+    TileInput {
+        host_platform: services.host.platform(),
+        job: services.downloads.card_job(&host, &card.namespace),
+        ..card
     }
 }
 

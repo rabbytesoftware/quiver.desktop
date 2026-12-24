@@ -1,3 +1,5 @@
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
@@ -7,15 +9,15 @@ use gpui::{
 use quiver_state::arrow_details::ArrowActionKind;
 use quiver_state::arrow_details::RunState;
 use quiver_state::core_api::Method;
-use quiver_state::domain::{ArrowEntry, Extends};
+use quiver_state::domain::{ArrowEntry, DownloadJob, DownloadQueue, Extends, LOCAL_CONNECTION_ID};
 use quiver_state::sidebar::MenuCommand;
 use quiver_state::tile::{BadgePolicy, Marks};
-use quiver_ui::install_menu;
+use quiver_ui::{install_menu, MenuLine, PickFn, SystemMenu};
 use serde_json::json;
 
 use super::*;
 use crate::views::consent::CONSENT_MODAL;
-use crate::views::showing::{click, point_at, right_click, show, PicksFromTheMenu};
+use crate::views::showing::{click, is_shown, point_at, right_click, show, PicksFromTheMenu};
 use crate::views::starting::testing::{core_app, wait_for, GAME, STOP_GAME};
 
 const WIDTH: f32 = 300.0;
@@ -150,6 +152,54 @@ async fn a_method_of_the_arrow_runs_from_the_menu_of_its_card(cx: &mut TestAppCo
     let (_, window) = show(cx, |_| OneCard { app, card });
     right_click(window, CARD);
     core.wait_call(Method::Post, BACKUP).await;
+}
+
+struct KeepsTheMenu(Rc<RefCell<Vec<MenuLine>>>);
+
+impl SystemMenu for KeepsTheMenu {
+    fn open(
+        &self,
+        lines: Vec<MenuLine>,
+        _: PickFn,
+        _: &mut Window,
+        _: &mut App,
+    ) {
+        self.0.replace(lines);
+    }
+}
+
+#[gpui::test]
+fn a_card_whose_arrow_is_in_the_queue_does_not_offer_it_again(cx: &mut TestAppContext) {
+    const FOUND: &str = "page.tile.github.com/acme/game";
+    const GET: &str = "tile.github.com/acme/game.start";
+    let (app, _core) = core_app(cx);
+    let lines = Rc::new(RefCell::new(Vec::new()));
+    let kept = KeepsTheMenu(lines.clone());
+    cx.update(|cx| install_menu(cx, kept));
+    let card = TileInput {
+        state: Some(RunState::Absent),
+        policy: BadgePolicy::WithLibraryState,
+        ..TileInput::arrow("github.com/acme/game", "Game")
+    };
+    let shown = app.clone();
+    let (view, window) = show(cx, |_| OneCard { app: shown, card });
+    point_at(window, FOUND);
+    assert!(is_shown(window, GET));
+    let queue = DownloadQueue {
+        paused: false,
+        jobs: vec![DownloadJob {
+            namespace: GAME.into(),
+            ..DownloadJob::default()
+        }],
+    };
+    app.read_with(window, |app, _| {
+        app.services.downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+    });
+    right_click(window, FOUND);
+    assert_eq!(*lines.borrow(), [MenuLine::item("Open")]);
+    view.update(window, |_, cx| cx.notify());
+    window.run_until_parked();
+    assert!(!is_shown(window, GET));
 }
 
 #[gpui::test]

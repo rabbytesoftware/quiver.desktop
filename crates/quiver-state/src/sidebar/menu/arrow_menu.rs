@@ -37,6 +37,10 @@ impl ArrowMenu<'_> {
         ])
     }
 
+    pub fn of_card_at_work() -> Vec<MenuLine> {
+        vec![MenuLine::named(arrow::ACTION_OPEN, MenuCommand::OpenPage)]
+    }
+
     pub fn of_first_launch() -> Vec<MenuLine> {
         MenuLine::separated([
             vec![MenuLine::named(arrow::ACTION_OPEN, MenuCommand::OpenPage)],

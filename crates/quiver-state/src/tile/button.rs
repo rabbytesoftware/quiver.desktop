@@ -3,6 +3,7 @@ use super::Interface;
 use crate::arrow_details::banner::Action;
 use crate::arrow_details::{ArrowActionKind, RunState};
 use crate::domain::is_quiver_own_component;
+use crate::downloads::CardJob;
 use crate::extensions::button_of;
 use crate::i18n::{
     en::{arrow, design},
@@ -49,10 +50,21 @@ impl CardButton {
             Some(state) if input.user_installed => state,
             _ => RunState::Absent,
         };
-        match input.page_of {
+        let button = match input.page_of {
             Some(_) => Self::on_app_page(input, state),
             None => Self::in_a_list(input, state),
-        }
+        };
+        button.filter(|button| button.is_left_by(input.job))
+    }
+
+    fn is_left_by(
+        self,
+        job: Option<CardJob>,
+    ) -> bool {
+        let (Some(job), Some(kind)) = (job, self.action()) else {
+            return true;
+        };
+        job.allows(kind)
     }
 
     fn on_app_page(
@@ -86,6 +98,8 @@ impl CardButton {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::DownloadVerb;
+    use crate::downloads::CardStage;
 
     fn card(state: RunState) -> TileInput {
         TileInput {
@@ -171,6 +185,63 @@ mod tests {
                 (in_a_list, on_app_page),
                 "{input:?}"
             );
+        }
+    }
+
+    #[test]
+    fn a_card_never_offers_what_a_job_of_its_arrow_already_does() {
+        use DownloadVerb::{Install, Switch, Update};
+        let (get, start) = (Some(CardButton::Get), Some(CardButton::Start));
+        for (state, stage, verb, alone, beside_the_job) in [
+            (
+                RunState::Absent,
+                CardStage::Waiting,
+                Install,
+                (get, Some(CardButton::Install)),
+                (None, None),
+            ),
+            (
+                RunState::Outdated,
+                CardStage::Downloading,
+                Update,
+                (None, Some(CardButton::Update)),
+                (None, None),
+            ),
+            (
+                RunState::Ready,
+                CardStage::Waiting,
+                Update,
+                (start, None),
+                (start, None),
+            ),
+            (
+                RunState::Ready,
+                CardStage::Waiting,
+                Switch,
+                (start, None),
+                (None, None),
+            ),
+            (
+                RunState::Ready,
+                CardStage::Installing,
+                Update,
+                (start, None),
+                (None, None),
+            ),
+            (
+                RunState::Detached,
+                CardStage::Paused,
+                Switch,
+                (Some(CardButton::Stop), None),
+                (Some(CardButton::Stop), None),
+            ),
+        ] {
+            let with_job = TileInput {
+                job: Some(CardJob { stage, verb }),
+                ..card(state)
+            };
+            assert_eq!(in_both_places(&card(state)), alone, "{state:?}");
+            assert_eq!(in_both_places(&with_job), beside_the_job, "{with_job:?}");
         }
     }
 

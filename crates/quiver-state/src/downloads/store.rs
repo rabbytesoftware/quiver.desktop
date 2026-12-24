@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use super::{HostDownloads, PendingMove};
+use super::{CardJob, HostDownloads, PendingMove};
 use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage};
 use crate::observable::Store;
 
@@ -51,6 +51,15 @@ impl DownloadStore {
     ) -> Option<f32> {
         self.store
             .read(|hosts| hosts.get(host)?.arrow_share(namespace))
+    }
+
+    pub fn card_job(
+        &self,
+        host: &str,
+        namespace: &str,
+    ) -> Option<CardJob> {
+        self.store
+            .read(|hosts| hosts.get(host)?.card_job(namespace))
     }
 
     fn change(

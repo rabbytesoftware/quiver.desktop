@@ -1,5 +1,6 @@
 use super::TileKind;
 use crate::arrow_details::RunState;
+use crate::downloads::CardJob;
 use crate::namespace::bare_namespace;
 use crate::tile::{BadgePolicy, Interface, Marks};
 
@@ -22,6 +23,7 @@ pub struct TileInput {
     pub marks: Marks,
     pub interface: Interface,
     pub steps_done: Option<f32>,
+    pub job: Option<CardJob>,
     pub page_of: Option<String>,
     pub host_platform: Option<String>,
 }
@@ -49,6 +51,7 @@ impl TileInput {
             marks: Marks::default(),
             interface: Interface::None,
             steps_done: None,
+            job: None,
             page_of: None,
             host_platform: None,
         }

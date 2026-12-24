@@ -22,10 +22,7 @@ impl JobTile {
         app: &Entity<AppModel>,
         cx: &App,
     ) -> Tile {
-        let card = TileInput {
-            host_platform: app.read(cx).services.host.platform(),
-            ..self.card
-        };
+        let card = tiles::as_it_stands(self.card, app, cx);
         let shown = build_tile(&card);
         let id = format!("downloads.tile.{}", self.job_id);
         let probe = format!("downloads.tile.{}", bare_namespace(&card.namespace));

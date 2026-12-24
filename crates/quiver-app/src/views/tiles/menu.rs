@@ -10,6 +10,7 @@ use quiver_ui::{open_menu, MenuLine as SystemLine};
 
 use crate::model::{AppModel, Route};
 use crate::views::starting;
+use crate::views::tiles::as_it_stands;
 
 pub(super) fn open(
     card: &TileInput,
@@ -18,7 +19,7 @@ pub(super) fn open(
     cx: &mut App,
 ) {
     if !card.user_installed {
-        return show(card.menu(None), card, app, window, cx);
+        return show(None, card, app, window, cx);
     }
     let services = app.read(cx).services.clone();
     let (host, api) = (services.host.id(), services.api.clone());
@@ -30,8 +31,8 @@ pub(super) fn open(
         let Ok(detail) = read.await else {
             return;
         };
-        let lines = card.menu(detail.as_ref());
-        let opened = cx.update(|window, cx| show_on(&host, lines, &card, &app, window, cx));
+        let detail = detail.as_ref();
+        let opened = cx.update(|window, cx| show_on(&host, detail, &card, &app, window, cx));
         if opened.is_err() {
             log::debug!("the window closed before the menu of {}", card.namespace);
         }
@@ -41,14 +42,14 @@ pub(super) fn open(
 
 fn show_on(
     host: &str,
-    lines: Vec<MenuLine>,
+    detail: Option<&ArrowDetail>,
     card: &TileInput,
     app: &Entity<AppModel>,
     window: &mut Window,
     cx: &mut App,
 ) {
     if app.read(cx).services.host.id() == host {
-        show(lines, card, app, window, cx);
+        show(detail, card, app, window, cx);
     }
 }
 
@@ -63,12 +64,14 @@ async fn read(
 }
 
 fn show(
-    lines: Vec<MenuLine>,
+    detail: Option<&ArrowDetail>,
     card: &TileInput,
     app: &Entity<AppModel>,
     window: &mut Window,
     cx: &mut App,
 ) {
+    let card = as_it_stands(card.clone(), app, cx);
+    let lines = card.menu(detail);
     let translator = app.read(cx).translator;
     let entries = lines
         .iter()
@@ -77,7 +80,7 @@ fn show(
             _ => SystemLine::Separator,
         })
         .collect();
-    let (card, app) = (card.clone(), app.clone());
+    let app = app.clone();
     let pick = move |index: usize, _: &mut Window, cx: &mut App| {
         if let Some(MenuLine::Item(item)) = lines.get(index) {
             carry_out(&item.command, &card, &app, cx);

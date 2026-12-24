@@ -20,6 +20,7 @@ impl TileBadge {
             TileBadgeKind::Update => design::TILE_UPDATE,
             TileBadgeKind::Installed => design::TILE_INSTALLED,
             TileBadgeKind::NotInstalled => design::TILE_NOT_INSTALLED,
+            TileBadgeKind::Job(job) => job.label(),
             TileBadgeKind::Custom(_) => return None,
         })
     }
