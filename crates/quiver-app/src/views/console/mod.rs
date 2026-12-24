@@ -17,8 +17,7 @@ use std::sync::Arc;
 
 use gpui::prelude::*;
 use gpui::{
-    div, AnyWindowHandle, Context, Entity, Focusable, Pixels, Render, Subscription, Task,
-    WeakFocusHandle, Window,
+    div, AnyWindowHandle, Context, Entity, Focusable, Pixels, Render, Subscription, Task, Window,
 };
 use quiver_core_client::console::ConsoleExecManager;
 use quiver_state::console::{
@@ -26,7 +25,7 @@ use quiver_state::console::{
 };
 use quiver_state::domain::ConnectionStatus;
 use quiver_state::i18n::en::console as words;
-use quiver_ui::{ConsolePanel, DrawnLines, InputState};
+use quiver_ui::{CameFrom, ConsolePanel, DrawnLines, InputState};
 
 use crate::bridge::follow_store;
 use crate::model::AppModel;
@@ -53,7 +52,7 @@ pub struct ConsoleDock {
     streams: HashMap<u64, Task<()>>,
     timers: HashMap<TimerKind, Task<()>>,
     now_ms: Rc<dyn Fn() -> i64>,
-    keyboard_before: Option<WeakFocusHandle>,
+    came_from: Option<CameFrom>,
     _subscriptions: [Subscription; 4],
 }
 
@@ -105,7 +104,7 @@ impl ConsoleDock {
             streams: HashMap::new(),
             timers: HashMap::new(),
             now_ms,
-            keyboard_before: None,
+            came_from: None,
             _subscriptions: subscriptions,
         };
         dock.sync_connection(cx);
@@ -150,18 +149,16 @@ impl ConsoleDock {
         cx: &mut Context<Self>,
     ) {
         if self.controller.state.open {
-            self.keyboard_before = window.focused(cx).map(|had_it| had_it.downgrade());
+            self.came_from = CameFrom::now(window, cx);
             return self.input.update(cx, |input, cx| input.focus(window, cx));
         }
-        let before = self
-            .keyboard_before
-            .take()
-            .and_then(|had_it| had_it.upgrade());
+        let came_from = self.came_from.take();
         if !self.input.read(cx).focus_handle(cx).is_focused(window) {
             return;
         }
-        match before {
-            Some(had_it) => window.focus(&had_it),
+        let left = came_from.and_then(|came_from| came_from.what_is_left(window, cx));
+        match left {
+            Some(left) => window.focus(&left),
             None => window.blur(),
         }
     }

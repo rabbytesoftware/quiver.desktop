@@ -5,7 +5,7 @@ use tokio::sync::oneshot;
 
 use super::channels::Channels;
 use super::reconnect_sentinel;
-use crate::core_api::{CoreApi, CoreStream, StreamEvent};
+use crate::core_api::{ApiError, CoreApi, CoreStream, StreamEvent};
 use crate::transport::backoff::Backoff;
 
 pub(super) struct SharedStream {
@@ -43,7 +43,11 @@ impl SharedStream {
 
     async fn open(&self) -> Option<Box<dyn CoreStream>> {
         let opened = self.api.open_stream(&self.endpoint).await;
-        let failed = |err: &_| log::debug!("ws-manager: could not open {}: {err}", self.endpoint);
+        let failed = |err: &ApiError| {
+            let path = self.endpoint.split('?').next().unwrap_or_default();
+            let reason = err.without_what_core_said();
+            log::debug!("ws-manager: could not open {path}: {reason}");
+        };
         opened.inspect_err(failed).ok()
     }
 

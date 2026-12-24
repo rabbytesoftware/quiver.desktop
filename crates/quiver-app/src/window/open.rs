@@ -14,20 +14,23 @@ use super::placing::{Opening, Standing};
 use super::window_buttons::centred_in;
 use super::window_care::WindowCare;
 use super::{ClosedBy, WindowPlan};
-use crate::services::Arrival;
+use crate::services::PagesGone;
+#[cfg(target_os = "linux")]
+use crate::services::X11Windows;
 
 pub fn open_window<V: Render>(
     plan: WindowPlan,
     cx: &mut App,
-    on_close: impl Fn(ClosedBy, &mut App) + 'static,
+    on_close: impl Fn(ClosedBy, &mut App) -> Option<PagesGone> + 'static,
     build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
 ) -> anyhow::Result<AnyWindowHandle> {
     let opening = Opening::of(plan.memory.read().as_ref(), sizes_of(plan.spec), cx);
     let returns_to = opening.returns_to;
     let options = options_of(&plan, opening);
-    let arrival = Arrival::expected();
     let opened = cx.open_window(options, |window, cx| {
-        let standing = Rc::new(Standing::of(arrival));
+        #[cfg(target_os = "linux")]
+        X11Windows::remember(window.window_handle(), cx);
+        let standing = Rc::new(Standing::of(window, cx));
         if let Some(origin) = returns_to {
             standing.stand_at(origin, window);
         }

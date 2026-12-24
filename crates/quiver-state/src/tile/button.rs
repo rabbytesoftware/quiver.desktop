@@ -88,7 +88,7 @@ mod tests {
     }
 
     fn in_both_places(input: TileInput) -> (Option<CardButton>, Option<CardButton>) {
-        let input = input.with_downloads(&HostDownloads::default());
+        let input = input.with_downloads(&HostDownloads::default(), str::to_owned);
         let on_app_page = TileInput {
             page_of: Some("github.com/char2cs/crowbar".into()),
             ..input.clone()

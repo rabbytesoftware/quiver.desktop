@@ -26,8 +26,6 @@ pub(crate) async fn drain_request<S: AsyncRead + Unpin>(sock: &mut S) -> Vec<u8>
     }
 }
 
-/// How many body bytes the request's head says follow it — zero when it says
-/// nothing, which is what every GET says.
 fn announced_body_len(head: &[u8]) -> usize {
     String::from_utf8_lossy(head)
         .lines()

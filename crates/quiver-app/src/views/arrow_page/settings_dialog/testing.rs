@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use gpui::Entity;
 use quiver_state::arrow_details::variable_form::SecretState;
+use quiver_state::domain::{ArrowState, RuntimeUpdate};
 
 use super::{open, SettingsDialog, SettingsSection, SETTINGS};
 use crate::views::arrow_page::testing::Rig;
@@ -66,6 +67,20 @@ pub fn saved(
         let saved = model.services.saved.of(HOST, GAME);
         saved.values.get(name).cloned()
     })
+}
+
+pub fn becomes(
+    rig: &Rig<'_>,
+    state: ArrowState,
+) {
+    rig.app.read_with(rig.window, |model, _| {
+        let update = RuntimeUpdate {
+            namespace: GAME.into(),
+            state,
+            ..RuntimeUpdate::default()
+        };
+        model.services.arrows.apply_runtime_update(update);
+    });
 }
 
 pub async fn save(rig: &mut Rig<'_>) {

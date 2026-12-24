@@ -4,10 +4,12 @@ mod result;
 pub use clock::Clock;
 pub use result::FinishedResult;
 
-use super::tile::tile_of;
+use super::tile::{entry_of, tile_of};
 use crate::arrow_details::banner::Action;
 use crate::arrow_details::invoke::StartRequest;
+use crate::arrow_details::job_failure::JobReason;
 use crate::domain::{ArrowEntry, DownloadJob, DownloadVerb};
+use crate::downloads::HostDownloads;
 use crate::namespace::selector_of;
 use crate::tile::TileInput;
 
@@ -21,11 +23,14 @@ pub struct FinishedDownload {
 impl FinishedDownload {
     pub fn of(
         job: &DownloadJob,
-        entry: Option<&ArrowEntry>,
+        downloads: &HostDownloads,
+        row: impl Fn(&str) -> Option<ArrowEntry>,
     ) -> Option<Self> {
+        let name_of = |namespace: &str| row(namespace).map(|entry| entry.name);
+        let reason = || JobReason::of(job, downloads, name_of);
         Some(Self {
-            result: FinishedResult::of(job)?,
-            tile: tile_of(job, entry),
+            result: FinishedResult::of(job, reason)?,
+            tile: tile_of(job, entry_of(job, &row).as_ref()),
             job: job.clone(),
         })
     }
@@ -34,7 +39,7 @@ impl FinishedDownload {
         &self,
         host: &str,
     ) -> Option<StartRequest> {
-        if !matches!(self.result, FinishedResult::Failed { .. }) {
+        if !matches!(self.result, FinishedResult::Failed(_)) {
             return None;
         }
         let action = match self.job.verb {

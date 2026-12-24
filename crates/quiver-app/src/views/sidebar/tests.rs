@@ -7,9 +7,14 @@ use gpui::{
 };
 
 use quiver_state::domain::ConnectionStatus;
+use quiver_state::shell::SidebarPresence;
+use quiver_ui::HostPanes;
 
 use super::testing::open;
+use crate::views::menus::testing::{right_click, MenuInHand};
 use crate::window::{WindowGrip, WindowPull};
+
+const ANOTHER_HOST: &str = "lab";
 
 fn drag(
     from: Point<Pixels>,
@@ -21,9 +26,15 @@ fn drag(
     cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
 }
 
+fn let_it_arrive(cx: &mut VisualTestContext) {
+    cx.executor().advance_clock(HostPanes::SLIDE);
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+}
+
 #[gpui::test]
-fn only_the_empty_places_of_the_sidebar_move_the_window(cx: &mut TestAppContext) {
-    let (_, sidebar, cx) = open(cx);
+async fn only_the_empty_places_of_the_sidebar_move_the_window(cx: &mut TestAppContext) {
+    let (_, sidebar, cx) = open(cx).await;
     let pulls: Rc<RefCell<Vec<WindowPull>>> = Rc::default();
     let seen = pulls.clone();
     sidebar.update(cx, |sidebar, _| {
@@ -56,8 +67,35 @@ fn only_the_empty_places_of_the_sidebar_move_the_window(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-fn the_list_says_at_once_that_its_host_is_away(cx: &mut TestAppContext) {
-    let (app, _, cx) = open(cx);
+async fn a_list_that_stands_still_is_an_empty_place_too(cx: &mut TestAppContext) {
+    let menu = cx.update(MenuInHand::install);
+    let (app, sidebar, cx) = open(cx).await;
+    let pulls: Rc<RefCell<Vec<WindowPull>>> = Rc::default();
+    let seen = pulls.clone();
+    sidebar.update(cx, |sidebar, _| {
+        sidebar.grip = WindowGrip::pulling(move |pull, _| seen.borrow_mut().push(pull));
+    });
+    app.read_with(cx, |app, _| {
+        app.crossing
+            .update(|crossing| crossing.moved_to(ANOTHER_HOST));
+    });
+    cx.run_until_parked();
+    let_it_arrive(cx);
+    let slot = cx
+        .debug_bounds("sidebar.empty")
+        .expect("an empty list says so");
+    drag(slot.center(), cx);
+    assert_eq!(pulls.take(), [WindowPull::Move]);
+    right_click("sidebar.empty", cx);
+    assert!(menu.is_off("New folder"));
+    menu.pick("Hide Sidebar", cx);
+    let shell = app.read_with(cx, |app, _| app.shell);
+    assert_eq!(shell.sidebar, SidebarPresence::Hidden);
+}
+
+#[gpui::test]
+async fn the_list_says_at_once_that_its_host_is_away(cx: &mut TestAppContext) {
+    let (app, _, cx) = open(cx).await;
     assert!(cx.debug_bounds("sidebar.notice.retry").is_none());
     app.read_with(cx, |app, _| {
         let status = &app.services.status;

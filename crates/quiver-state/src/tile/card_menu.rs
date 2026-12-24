@@ -32,9 +32,11 @@ impl TileInput {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrow_details::banner::example_game::{game, job, GAME, PLATFORM};
+    use crate::arrow_details::banner::example_game::{game, job, run, GAME, PLATFORM};
     use crate::arrow_details::banner::Action;
-    use crate::domain::{ArrowState, DownloadStage, DownloadVerb};
+    use crate::domain::{
+        ActiveRun, ArrowEntry, ArrowState, ArrowSurface, DownloadStage, DownloadVerb, SurfaceMode,
+    };
     use crate::downloads::HostDownloads;
     use crate::library::fixtures::plain;
     use crate::sidebar::MenuCommand;
@@ -82,6 +84,52 @@ mod tests {
             };
             assert_eq!(offered(&card(namespace, false), &now), expected);
         }
+    }
+
+    #[test]
+    fn a_method_beside_a_run_leaves_the_card_its_page_its_stop_and_its_window() {
+        let surface = ArrowSurface {
+            mode: SurfaceMode::Listen,
+            path: "/".into(),
+            ready: true,
+        };
+        let row = ArrowEntry {
+            state: ArrowState::Running,
+            active_run: Some(ActiveRun {
+                surface: Some(surface),
+                ..run("_execute")
+            }),
+            side_run: Some(run("backup")),
+            ..plain(GAME)
+        };
+        let read = ArrowDetail {
+            side_run: Some(run("backup")),
+            ..game(ArrowState::Running)
+        };
+        let now = ArrowNow {
+            read: Some(&read),
+            row: Some(&row),
+            downloads: &HostDownloads::default(),
+            platform: PLATFORM,
+        };
+        let commands: Vec<MenuCommand> = card(GAME, true)
+            .menu(&now)
+            .into_iter()
+            .filter_map(|line| match line {
+                MenuLine::Item(item) => Some(item.command),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            commands,
+            [
+                MenuCommand::OpenPage,
+                MenuCommand::Act(Action::Stop),
+                MenuCommand::OpenWindow,
+                MenuCommand::ArrowSettings,
+                MenuCommand::Inspect,
+            ]
+        );
     }
 
     #[test]

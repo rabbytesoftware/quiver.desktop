@@ -2,11 +2,11 @@ use std::collections::BTreeMap;
 
 use super::*;
 use crate::arrow_details::banner::example_game::*;
-use crate::arrow_details::banner::{action_row, Action};
+use crate::arrow_details::banner::Action;
 use crate::arrow_details::channel::{ChannelFacts, ChannelKind, ChannelSelection};
 use crate::arrow_details::page::NoticeAction;
 use crate::arrow_details::removal::Removal;
-use crate::arrow_details::tries::{Tried, Tries, TryFailure};
+use crate::arrow_details::tries::{Tried, Tries, TryEnd, TryFailure};
 use crate::arrow_details::version::SwitchAffordance;
 use crate::domain::{
     AcceptedType, ArrowDependency, ArrowDetail, ArrowEntry, ArrowState, DependencyType,
@@ -69,6 +69,11 @@ fn a_section_is_there_only_when_it_has_something_to_show() {
         user_installed: false,
         ..game(S::Ready)
     };
+    let needed_and_behind = |state| ArrowDetail {
+        user_installed: false,
+        ..with_update(state)
+    };
+    let with_version = vec![T::General, T::Variables, T::Version];
     let own = ArrowDetail {
         namespace: "github.com/rabbytesoftware/quiver.core@stable".into(),
         ..plain.clone()
@@ -78,6 +83,9 @@ fn a_section_is_there_only_when_it_has_something_to_show() {
         (plain, &library[..1], vec![T::General, T::Version]),
         (browsed, &[][..], vec![T::Variables]),
         (needed, &[][..], vec![T::General, T::Variables]),
+        (needed_and_behind(S::Running), &[][..], with_version.clone()),
+        (needed_and_behind(S::Outdated), &[][..], with_version),
+        (needed_and_behind(S::Absent), &[][..], vec![T::Variables]),
         (own, &[][..], vec![T::General]),
         (ArrowDetail::default(), &[][..], vec![]),
     ] {
@@ -188,6 +196,8 @@ fn lines(
         tries,
         dependents: &dependents,
         has_allowed: false,
+        is_leaving: false,
+        removals: &BTreeMap::new(),
     };
     SettingsModel::of(&input, &Translator::default()).extensions
 }
@@ -224,7 +234,7 @@ fn an_extension_offers_what_its_state_allows() {
             entry: row.clone(),
             button,
             uninstall,
-            state,
+            state: state.map(|state| Translator::default().t(state)),
             notice: None,
         };
         let read = lines(row, &HostDownloads::default(), &Tries::default(), &[]);
@@ -251,7 +261,9 @@ fn a_refused_extension_offers_the_next_step_of_the_banner() {
     let tries = Tries::default();
     let install = Tried::Action(Action::Install);
     let turn = tries.begin(HOST, &row.namespace, install).unwrap();
-    turn.end(Some(TryFailure::OtherPlatform("linux/amd64".into())));
+    turn.end(TryEnd::Failed(TryFailure::OtherPlatform(
+        "linux/amd64".into(),
+    )));
     let read = lines(row.clone(), &HostDownloads::default(), &tries, &[]);
     let next = read[0]
         .notice
@@ -276,12 +288,21 @@ fn an_extension_with_a_job_says_where_it_is_and_offers_nothing() {
             entry: theme(S::Outdated),
             button: None,
             uninstall: None,
-            state: Some(state),
+            state: Some(Translator::default().t(state)),
             notice: None,
         };
         let read = lines(theme(S::Outdated), &queue, &Tries::default(), &[]);
         assert_eq!(read, [expected], "{stage:?}");
     }
+}
+
+#[test]
+fn an_extension_whose_job_waits_for_its_app_says_so() {
+    let mut queue = with_job(theme(S::Outdated), DownloadStage::Installing);
+    queue.queue.jobs[0].waiting_for = Some(theme(S::Outdated).namespace);
+    let read = lines(theme(S::Outdated), &queue, &Tries::default(), &[]);
+    let name = theme(S::Outdated).name;
+    assert_eq!(read[0].state, Some(format!("Waiting for {name} to close")));
 }
 
 fn with_job(
@@ -309,7 +330,9 @@ fn an_extension_says_in_its_row_what_core_refused() {
     let row = theme(S::Outdated);
     let tries = Tries::default();
     let turn = tries.begin(HOST, &row.namespace, Tried::Uninstall).unwrap();
-    turn.end(Some(TryFailure::Refused("another arrow needs it".into())));
+    turn.end(TryEnd::Failed(TryFailure::Refused(
+        "another arrow needs it".into(),
+    )));
     let nothing = HostDownloads::default();
     let failed = with_job(row.clone(), DownloadStage::Failed);
     for (downloads, tries, refusal) in [
@@ -348,6 +371,8 @@ fn the_stored_size_shows_until_the_fresh_one_is_read() {
             tries: &Tries::default(),
             dependents: &BTreeMap::new(),
             has_allowed: false,
+            is_leaving: false,
+            removals: &BTreeMap::new(),
         };
         let model = SettingsModel::of(&input, &Translator::default());
         let size = model.info.iter().find(|line| line.label == keys::SIZE);
@@ -378,22 +403,6 @@ fn dependencies_are_named_as_the_library_names_them() {
     let used_by = DependencyLine::used_by(&docker, &[entry(GAME, "Game", S::Ready)]);
     assert_eq!(used_by[0].name, "Game");
     assert_eq!(used_by[0].kind, None);
-}
-
-#[test]
-fn an_update_is_offered_only_while_the_banner_offers_it() {
-    let downloads = HostDownloads::default();
-    for (detail, label, can_update) in [
-        (game(S::Ready), keys::UP_TO_DATE, false),
-        (with_update(S::Outdated), keys::UPDATE_AVAILABLE, true),
-        (with_update(S::Running), keys::UPDATE_AVAILABLE, false),
-    ] {
-        let row = action_row(&detail, &downloads, PLATFORM, &Translator::default());
-        assert_eq!(
-            UpdateStatus::of(&detail, &row),
-            UpdateStatus { label, can_update }
-        );
-    }
 }
 
 fn channels() -> Vec<ChannelFacts> {
@@ -439,4 +448,35 @@ fn a_switch_says_what_becomes_what_and_warns_of_older_data() {
             ..same
         }
     );
+}
+
+#[test]
+fn nothing_that_is_being_removed_offers_its_removal() {
+    let theme = theme(S::Ready);
+    let detail = game(S::Ready);
+    let entries = [entry(GAME, "Game", S::Ready), theme.clone()];
+    for (removal, state) in [
+        (Removal::Uninstall, Some(arrow::STATE_UNINSTALLING)),
+        (Removal::RemoveFromLibrary, None),
+    ] {
+        let input = SettingsInput {
+            host: HOST,
+            detail: &detail,
+            fresh_usage: None,
+            entries: &entries,
+            downloads: &HostDownloads::default(),
+            tries: &Tries::default(),
+            dependents: &BTreeMap::new(),
+            has_allowed: false,
+            is_leaving: true,
+            removals: &BTreeMap::from([(theme.namespace.clone(), removal)]),
+        };
+        let model = SettingsModel::of(&input, &Translator::default());
+        assert_eq!(model.management, []);
+        let line = &model.extensions[0];
+        assert_eq!(
+            (line.uninstall, line.state.clone()),
+            (None, state.map(|state| Translator::default().t(state)))
+        );
+    }
 }

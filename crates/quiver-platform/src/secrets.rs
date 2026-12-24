@@ -100,8 +100,7 @@ impl SecretStore for KeyringStore {
     }
 }
 
-/// For tests, and for hosts with no keyring.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct MemorySecretStore {
     secrets: Mutex<HashMap<String, String>>,
 }

@@ -15,7 +15,6 @@ pub fn attach(
     window: AnyWindowHandle,
     model: &Entity<AppModel>,
 ) {
-    super::logs::install_logger();
     let services = model.read(cx).services.clone();
     let runtime = model.read(cx).handle().clone();
     let shown = services.clone();

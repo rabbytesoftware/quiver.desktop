@@ -5,13 +5,14 @@ mod of_job;
 mod of_run;
 mod of_try;
 mod page_notice;
+mod said;
 
 pub use notice_action::NoticeAction;
 pub use notice_source::NoticeSource;
 pub use page_notice::PageNotice;
 
 use self::of_job::of_job;
-use self::of_run::of_run;
+use self::of_run::{of_main_run, of_run};
 use self::of_try::of_try;
 use super::PageInput;
 use crate::arrow_details::banner::EXECUTE;
@@ -37,14 +38,16 @@ fn standing(
     source: NoticeSource,
     tr: &Translator,
 ) -> PageNotice {
+    let line = tr.t(line);
     PageNotice {
-        line: tr.t(line),
+        short: line.clone(),
+        line,
         source,
         action: None,
     }
 }
 
-fn failed_job<'a>(
+pub fn failed_job<'a>(
     downloads: &'a HostDownloads,
     namespace: &str,
 ) -> Option<&'a DownloadJob> {
@@ -56,14 +59,14 @@ pub(in crate::arrow_details) fn notice_of_a_row(
     entry: &ArrowEntry,
     failed: Option<&FailedTry>,
     downloads: &HostDownloads,
+    entries: &[ArrowEntry],
     tr: &Translator,
 ) -> Option<PageNotice> {
     if let Some(failed) = failed {
         return Some(of_try(failed, &entry.name, tr));
     }
     let job = failed_job(downloads, &entry.namespace)?;
-    let last = entry.last_return.as_ref();
-    Some(of_job(job, &entry.name, last, tr))
+    Some(of_job(job, &entry.name, downloads, entries, tr))
 }
 
 pub(super) fn notice(
@@ -79,11 +82,11 @@ pub(super) fn notice(
         return Some(of_try(failed, &detail.name, tr));
     }
     if let Some(job) = failed_job(downloads, &detail.namespace) {
-        let last = detail.last_return.as_ref();
-        return Some(of_job(job, &detail.name, last, tr));
+        return Some(of_job(job, &detail.name, downloads, input.entries, tr));
     }
     if has_lost_track(detail) {
-        return Some(standing(page::LOST_TRACK, NoticeSource::LostTrack, tr));
+        let lost = || standing(page::LOST_TRACK, NoticeSource::LostTrack, tr);
+        return of_main_run(detail, input.closed_runs, tr).or_else(|| Some(lost()));
     }
     if downloads.active_job(&detail.namespace).is_some() {
         return None;

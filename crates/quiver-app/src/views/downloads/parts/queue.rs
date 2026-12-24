@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, App, Context, Div, Entity};
+use gpui::{div, px, App, Context, Div, ElementId, Entity, SharedString};
 use quiver_state::downloads::{share_of, DownloadCard, DropTarget, JobButton};
 use quiver_state::i18n::en::arrow_page::downloads as text;
 use quiver_state::namespace::bare_namespace;
@@ -30,9 +30,14 @@ pub(in crate::views::downloads) fn queue(
     let shown = cx.entity();
     let height = |width| Tile::height(width, true);
     let count = page.waiting.len();
+    let own = page.clone();
     let grid = CardGrid::new(count, COLUMNS, height, move |index, width, _, cx| {
         let (card, place) = (&page.waiting[index], places[index].clone());
         slot(&shown, card, place, width, cx).into_any_element()
+    });
+    let grid = grid.recognising(move |holder, index| {
+        let id = JobTile::id(&own.waiting[index].job_id);
+        *holder == ElementId::from(SharedString::from(id))
     });
     Some(div().child(heading(title, None, cx)).child(grid))
 }

@@ -1,44 +1,107 @@
-use gpui::{TestAppContext, VisualTestContext};
-use quiver_state::settings::SettingsTab;
+mod leaving;
+mod pressing_twice;
+mod settings_in_the_shell;
+mod walk;
+mod walking;
 
-use super::SettingsView;
-use crate::model::Route;
-use crate::shell::testing::tap;
-use crate::views::menus::testing::MenuInHand;
-use crate::views::remote::testing::{app_with_lab, arrived};
-use crate::window::testing::rooted;
+use gpui::TestAppContext;
+use quiver_state::core_api::Method;
+use quiver_state::settings::preferences::load_locale;
+use quiver_state::settings::{QuiverPart, SettingsTab};
+use quiver_state::shell::SidebarSide;
+use quiver_state::theme::{ManualTheme, Scheme, ThemeChoice, ThemeMode};
+use quiver_theme::gradient::{pages, SpaceTheme};
 
-const TABS_BEFORE_REMOTE: usize = 3;
-const PRESSES_TO_THE_MENU_OF_LAB: usize = 4;
+use super::core::testing::{check_of, stable, update_of, with_two_versions};
+use super::testing::OpenSettings;
 
-fn press_times(
-    key: &str,
-    times: usize,
-    cx: &mut VisualTestContext,
-) {
-    for _ in 0..times {
-        tap(key, cx);
+fn saved_theme(open: &OpenSettings) -> ThemeChoice {
+    open.app(|app| ThemeChoice::load(app.services.key_value.as_ref()))
+}
+
+fn saved_language(open: &OpenSettings) -> String {
+    let language = open.app(|app| load_locale(app.services.key_value.as_ref()));
+    language.as_stored().to_owned()
+}
+
+#[gpui::test]
+async fn the_language_picked_is_kept(cx: &mut TestAppContext) {
+    let mut open = OpenSettings::on(SettingsTab::General, cx).await;
+    assert_eq!(saved_language(&open), "system");
+    open.pick("settings.language", "English");
+    assert_eq!(saved_language(&open), "en");
+}
+
+#[gpui::test]
+async fn one_press_checks_both_parts_of_quiver(cx: &mut TestAppContext) {
+    let (app, api) = with_two_versions(cx).await;
+    let mut open = OpenSettings::of(app, api, SettingsTab::General, cx);
+    open.press("settings.about.check");
+    for part in QuiverPart::ALL {
+        open.api.wait_call(Method::Patch, &check_of(part)).await;
     }
 }
 
 #[gpui::test]
-async fn a_person_reaches_the_hosts_and_switches_with_the_keyboard_alone(cx: &mut TestAppContext) {
-    let menu = cx.update(MenuInHand::install);
-    cx.update(crate::menu::install);
-    let (app, backend) = app_with_lab(cx);
-    let model = app.clone();
-    app.update(cx, |app, cx| {
-        let tab = SettingsTab::General;
-        app.navigate(Route::Settings { tab }, cx);
-    });
-    let (view, cx) = rooted(cx, |_, cx| SettingsView::new(model, cx));
-    cx.update(|window, _| window.activate_window());
-    press_times("tab", TABS_BEFORE_REMOTE, cx);
-    tap("enter", cx);
-    view.read_with(cx, |view, _| assert_eq!(view.tab, SettingsTab::Remote));
-    press_times("tab", PRESSES_TO_THE_MENU_OF_LAB, cx);
-    tap("enter", cx);
-    menu.pick("Switch to this connection", cx);
-    arrived(&app, cx).await;
-    assert_eq!(backend.call_count("switch_connection lab"), 1);
+async fn a_newer_version_is_installed_from_the_row_of_its_part(cx: &mut TestAppContext) {
+    let (app, api) = with_two_versions(cx).await;
+    let mut open = OpenSettings::of(app, api, SettingsTab::General, cx);
+    for (part, button, namespace) in [
+        (QuiverPart::Core, "settings.about.core.update", stable()),
+        (
+            QuiverPart::Desktop,
+            "settings.about.desktop.update",
+            QuiverPart::Desktop.namespace().to_owned(),
+        ),
+    ] {
+        open.find_a_release(part);
+        open.press(button);
+        let update = update_of(&namespace);
+        open.api.wait_call(Method::Post, &update).await;
+    }
+}
+
+#[gpui::test]
+async fn a_check_that_failed_is_made_again(cx: &mut TestAppContext) {
+    let (app, api) = with_two_versions(cx).await;
+    let mut open = OpenSettings::of(app, api, SettingsTab::General, cx);
+    for (part, button) in [
+        (QuiverPart::Core, "settings.about.core.retry"),
+        (QuiverPart::Desktop, "settings.about.desktop.retry"),
+    ] {
+        open.fail_the_check(part);
+        open.press(button);
+        open.api.wait_call(Method::Patch, &check_of(part)).await;
+    }
+}
+
+#[gpui::test]
+async fn the_editor_shows_in_manual_and_what_it_makes_is_kept(cx: &mut TestAppContext) {
+    let mut open = OpenSettings::on(SettingsTab::Appearance, cx).await;
+    assert!(open.window.debug_bounds("theme-field").is_none(), "in Auto");
+    open.press("settings.theme.manual");
+    open.press("theme-swatch-0-0");
+    open.press("theme-scheme-dark");
+    let mut look = SpaceTheme::default();
+    look.field_mut().apply(&pages()[0][0]);
+    let wanted = ThemeChoice {
+        mode: ThemeMode::Manual,
+        manual: ManualTheme {
+            look,
+            scheme: Scheme::Dark,
+        },
+    };
+    assert_eq!(saved_theme(&open), wanted);
+    open.press("settings.theme.auto");
+    assert_eq!(saved_theme(&open).manual, wanted.manual, "kept while Auto");
+}
+
+#[gpui::test]
+async fn the_side_picked_moves_the_sidebar(cx: &mut TestAppContext) {
+    let mut open = OpenSettings::on(SettingsTab::Appearance, cx).await;
+    let side = |open: &OpenSettings| open.app(|app| app.shell.sidebar_side);
+    open.press("settings.side.right");
+    assert_eq!(side(&open), SidebarSide::Right);
+    open.press("settings.side.left");
+    assert_eq!(side(&open), SidebarSide::Left);
 }

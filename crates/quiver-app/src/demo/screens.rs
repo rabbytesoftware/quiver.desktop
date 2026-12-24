@@ -47,7 +47,7 @@ pub fn seed(model: &AppModel) {
         namespace: RUNNING_APP.into(),
         state: ArrowState::Running,
         active_run: Some(ActiveRun {
-            method: "run".into(),
+            method: "execute".into(),
             pid: Some(4242),
             variables: Default::default(),
             steps: vec![],

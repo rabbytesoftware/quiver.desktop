@@ -1,20 +1,29 @@
+use std::rc::Rc;
+
 use gpui::prelude::*;
 use gpui::{
-    black, div, px, relative, white, AnyElement, App, Div, ElementId, Interactivity, SharedString,
-    Stateful, StatefulInteractiveElement, Window,
+    black, div, px, relative, white, AnyElement, App, ClickEvent, Div, ElementId, Interactivity,
+    SharedString, Stateful, StatefulInteractiveElement, Window,
 };
 use quiver_theme::Radius;
 
 use crate::badges::badge::Badge;
 use crate::inspect::{probe, Kind};
+use crate::motion::flights::perch::Perch;
+use crate::motion::flights::perched::Perched;
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
+use crate::presses::{clicked, forget_a_press_on};
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
+use crate::style::pressable::ClickFn;
 use crate::style::reveal::revealed;
+use crate::style::tab_place::keeps_place::KeepsPlace;
+use crate::style::tab_place::keyboard_holder::note_the_holder;
 use crate::tiles::caption_words::CaptionWords;
+use crate::tiles::flying::flying_art::FlyingArt;
 use crate::tiles::tile_action::TileAction;
 use crate::tiles::tile_art::TileArt;
 use crate::tiles::tile_caption::TileCaption;
@@ -43,7 +52,9 @@ pub struct Tile {
     progress: Option<f32>,
     caption: CaptionWords,
     is_dragged: bool,
+    perch: Option<Perch>,
     probe: Option<(SharedString, SharedString)>,
+    on_click: Option<ClickFn>,
 }
 
 impl Tile {
@@ -67,7 +78,9 @@ impl Tile {
             progress: None,
             caption: CaptionWords::default(),
             is_dragged: false,
+            perch: None,
             probe: None,
+            on_click: None,
         }
     }
 
@@ -135,6 +148,14 @@ impl Tile {
         self
     }
 
+    pub fn perch(
+        mut self,
+        perch: Perch,
+    ) -> Self {
+        self.perch = Some(perch);
+        self
+    }
+
     pub fn probe(
         mut self,
         id: impl Into<SharedString>,
@@ -144,28 +165,19 @@ impl Tile {
         self
     }
 
+    pub fn on_click(
+        mut self,
+        act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_click = Some(Rc::new(act));
+        self
+    }
+
     pub fn height(
         width: f32,
         has_heading: bool,
     ) -> f32 {
         width / 2.0 + TileCaption::height(has_heading)
-    }
-
-    fn corner(
-        badge: Option<Badge>,
-        actions: Vec<TileAction>,
-        is_raised: bool,
-    ) -> Option<Div> {
-        let corner = div()
-            .absolute()
-            .right(px(CORNER))
-            .top(px(CORNER))
-            .flex()
-            .gap(px(ACTIONS_GAP));
-        if is_raised {
-            return (!actions.is_empty()).then(|| corner.children(actions));
-        }
-        badge.map(|badge| corner.child(badge))
     }
 }
 
@@ -194,6 +206,10 @@ impl RenderOnce for Tile {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let focus = keyed_focus(&self.id, window, cx);
+        note_the_holder(&self.id, &focus, window, cx);
+        if !focus.is_focused(window) {
+            forget_a_press_on(&focus, cx);
+        }
         let hovered = window.use_keyed_state(child_id(&self.id, "hovered"), cx, |_, _| false);
         let is_raised = *hovered.read(cx) || focus.contains_focused(window, cx);
         let lift = lifted(child_id(&self.id, "lift"), is_raised, window, cx);
@@ -201,19 +217,27 @@ impl RenderOnce for Tile {
             let id = child_id(&self.id, "bar");
             art_bar(glided(id, fraction, BAR_PACE, window, cx))
         });
+        let has_actions = is_raised && !self.actions.is_empty();
+        let actions = has_actions.then(|| corner().children(self.actions));
+        let badge = self.badge.filter(|_| !is_raised);
+        let overlay = overlay(&self.id, badge, bar);
         let ring = focus.is_focused(window).then(|| {
             let ring = FocusRing::around(palette.tint, Radius::BADGE, 0.0);
             ring.element().child(revealed(&self.id, window, cx))
         });
+        let flying = self.art.clone();
+        let in_flight =
+            move |looks, share, size| FlyingArt::new(flying.clone(), looks, share, size);
         let art = div()
+            .keeps_place(child_id(&self.id, "actions"), window, cx)
             .absolute()
             .left_0()
             .top(px(-lift))
             .size_full()
             .overflow_hidden()
             .child(self.art.naming(is_raised.then_some(self.source)))
-            .children(Self::corner(self.badge, self.actions, is_raised))
-            .children(bar);
+            .children(actions);
+        let art = Perched::new(art, self.perch, in_flight).overlay(overlay);
         let picture = div()
             .relative()
             .w_full()
@@ -241,6 +265,7 @@ impl RenderOnce for Tile {
             .track_focus(&focus)
             .tab_stop(true)
             .no_pointer_focus()
+            .when_some(self.on_click, |tile, act| clicked(tile, &focus, act))
             .on_hover(move |is_hovered, _, cx| {
                 hovered.update(cx, |hovered, cx| {
                     *hovered = *is_hovered;
@@ -255,7 +280,36 @@ impl RenderOnce for Tile {
     }
 }
 
-fn art_bar(fraction: f32) -> impl IntoElement {
+fn corner() -> Div {
+    div()
+        .absolute()
+        .right(px(CORNER))
+        .top(px(CORNER))
+        .flex()
+        .gap(px(ACTIONS_GAP))
+}
+
+fn overlay(
+    id: &ElementId,
+    badge: Option<Badge>,
+    bar: Option<Div>,
+) -> Option<Div> {
+    if badge.is_none() && bar.is_none() {
+        return None;
+    }
+    let selector = format!("{id}.overlay");
+    let overlay = div()
+        .debug_selector(move || selector)
+        .absolute()
+        .left_0()
+        .top_0()
+        .size_full()
+        .children(badge.map(|badge| corner().left(px(CORNER)).justify_end().child(badge)))
+        .children(bar);
+    Some(overlay)
+}
+
+fn art_bar(fraction: f32) -> Div {
     div()
         .absolute()
         .left_0()

@@ -16,8 +16,8 @@ const OVER_THE_LOG: f32 = 600.0;
 const ONE_STEP_MS: u64 = 32;
 
 #[gpui::test]
-fn a_part_of_one_line_is_copied_as_it_is_seen(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![out("alpha beta gamma")], cx);
+async fn a_part_of_one_line_is_copied_as_it_is_seen(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha beta gamma")], cx).await;
     let from = rig.on_line(0, MESSAGE + 45.0);
     let to = rig.on_line(0, HEAD);
     rig.drag(from, to);
@@ -25,12 +25,12 @@ fn a_part_of_one_line_is_copied_as_it_is_seen(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn several_lines_are_copied_with_all_their_columns_and_their_json(cx: &mut TestAppContext) {
+async fn several_lines_are_copied_with_all_their_columns_and_their_json(cx: &mut TestAppContext) {
     let command = NewEntry::Note {
         tone: Tone::Error,
         note: Note::Text("no way".into()),
     };
-    let mut rig = with_only(vec![record("hello"), out("done"), command], cx);
+    let mut rig = with_only(vec![record("hello"), out("done"), command], cx).await;
     rig.press_line(0);
     let (from, to) = (rig.on_line(2, END), rig.above_the_log(0.0));
     rig.drag(from, to);
@@ -49,8 +49,8 @@ fn several_lines_are_copied_with_all_their_columns_and_their_json(cx: &mut TestA
 }
 
 #[gpui::test]
-fn a_selection_goes_over_lines_that_are_not_drawn(cx: &mut TestAppContext) {
-    let mut rig = with_only(numbered(0..LINES), cx);
+async fn a_selection_goes_over_lines_that_are_not_drawn(cx: &mut TestAppContext) {
+    let mut rig = with_only(numbered(0..LINES), cx).await;
     rig.scroll_to(3);
     let first = rig.on_line(3, HEAD);
     rig.press(first, 1, Modifiers::none());
@@ -65,8 +65,8 @@ fn a_selection_goes_over_lines_that_are_not_drawn(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_selection_stays_while_lines_arrive_and_the_log_stays_with_it(cx: &mut TestAppContext) {
-    let mut rig = with_only(numbered(0..LINES), cx);
+async fn a_selection_stays_while_lines_arrive_and_the_log_stays_with_it(cx: &mut TestAppContext) {
+    let mut rig = with_only(numbered(0..LINES), cx).await;
     let (from, to) = (rig.on_line(LINES - 3, HEAD), rig.on_line(LINES - 2, END));
     rig.hold(from);
     rig.pull(to);
@@ -81,10 +81,10 @@ fn a_selection_stays_while_lines_arrive_and_the_log_stays_with_it(cx: &mut TestA
 }
 
 #[gpui::test]
-fn a_drag_over_a_record_leaves_it_closed_and_a_click_opens_it_and_ends_the_selection(
+async fn a_drag_over_a_record_leaves_it_closed_and_a_click_opens_it_and_ends_the_selection(
     cx: &mut TestAppContext
 ) {
-    let mut rig = with_only(vec![record("hello"), out("done")], cx);
+    let mut rig = with_only(vec![record("hello"), out("done")], cx).await;
     let (from, to) = (rig.on_line(0, MESSAGE), rig.on_line(0, END));
     rig.drag(from, to);
     assert_eq!(rig.expanded(), None);
@@ -95,10 +95,10 @@ fn a_drag_over_a_record_leaves_it_closed_and_a_click_opens_it_and_ends_the_selec
 }
 
 #[gpui::test]
-fn a_double_click_selects_a_word_and_leaves_its_record_as_it_was(cx: &mut TestAppContext) {
+async fn a_double_click_selects_a_word_and_leaves_its_record_as_it_was(cx: &mut TestAppContext) {
     let mut lines = numbered(0..LINES);
     lines.push(record("alpha beta"));
-    let mut rig = with_only(lines, cx);
+    let mut rig = with_only(lines, cx).await;
     let on_beta = rig.on_line(LINES, MESSAGE + 50.0);
     rig.click_times(2, on_beta);
     assert_eq!(rig.expanded(), None);
@@ -106,8 +106,8 @@ fn a_double_click_selects_a_word_and_leaves_its_record_as_it_was(cx: &mut TestAp
 }
 
 #[gpui::test]
-fn a_drag_past_the_edge_scrolls_until_it_is_let_go(cx: &mut TestAppContext) {
-    let mut rig = with_only(numbered(0..LINES), cx);
+async fn a_drag_past_the_edge_scrolls_until_it_is_let_go(cx: &mut TestAppContext) {
+    let mut rig = with_only(numbered(0..LINES), cx).await;
     let (from, above) = (rig.on_line(LINES - 1, END), rig.above_the_log(200.0));
     rig.hold(from);
     rig.pull(above);
@@ -128,8 +128,8 @@ fn a_drag_past_the_edge_scrolls_until_it_is_let_go(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_drag_past_the_foot_scrolls_to_the_newest_line_and_no_further(cx: &mut TestAppContext) {
-    let mut rig = with_only(numbered(0..LINES), cx);
+async fn a_drag_past_the_foot_scrolls_to_the_newest_line_and_no_further(cx: &mut TestAppContext) {
+    let mut rig = with_only(numbered(0..LINES), cx).await;
     rig.scroll_to(LINES - 30);
     let (from, below) = (rig.on_line(LINES - 30, HEAD), rig.past_the_foot(2000.0));
     rig.hold(from);
@@ -146,8 +146,8 @@ fn a_drag_past_the_foot_scrolls_to_the_newest_line_and_no_further(cx: &mut TestA
 }
 
 #[gpui::test]
-fn a_double_click_keeps_its_word_when_the_pointer_moves(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![out("alpha beta gamma")], cx);
+async fn a_double_click_keeps_its_word_when_the_pointer_moves(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha beta gamma")], cx).await;
     let on_beta = rig.on_line(0, MESSAGE + 60.0);
     rig.click_times(2, on_beta);
     for (x, wanted) in [
@@ -167,13 +167,14 @@ fn a_double_click_keeps_its_word_when_the_pointer_moves(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-fn the_presses_after_the_first_select_a_word_and_then_the_line_and_open_nothing(
+async fn the_presses_after_the_first_select_a_word_and_then_the_line_and_open_nothing(
     cx: &mut TestAppContext
 ) {
     let mut rig = with_only(
         vec![record("alpha beta"), record("gamma"), out("one two")],
         cx,
-    );
+    )
+    .await;
     rig.press_line(1);
     let open = rig.expanded();
     let last = rig.count() - 1;
@@ -191,8 +192,10 @@ fn the_presses_after_the_first_select_a_word_and_then_the_line_and_open_nothing(
 }
 
 #[gpui::test]
-fn a_selection_that_was_taken_away_while_dragging_does_not_come_back(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![out("alpha"), out("beta")], cx);
+async fn a_selection_that_was_taken_away_while_dragging_does_not_come_back(
+    cx: &mut TestAppContext
+) {
+    let mut rig = with_only(vec![out("alpha"), out("beta")], cx).await;
     let (from, to) = (rig.on_line(0, HEAD), rig.on_line(1, END));
     rig.hold(from);
     rig.pull(to);
@@ -209,7 +212,7 @@ fn a_selection_that_was_taken_away_while_dragging_does_not_come_back(cx: &mut Te
 }
 
 #[gpui::test]
-fn a_double_click_far_down_in_a_record_leaves_the_log_where_it_was(cx: &mut TestAppContext) {
+async fn a_double_click_far_down_in_a_record_leaves_the_log_where_it_was(cx: &mut TestAppContext) {
     let mut tall = record("hello");
     if let NewEntry::Log(record) = &mut tall {
         record.fields = (0..40).map(field).collect();
@@ -217,7 +220,7 @@ fn a_double_click_far_down_in_a_record_leaves_the_log_where_it_was(cx: &mut Test
     let mut lines = numbered(0..LINES);
     lines.push(tall);
     lines.extend(numbered(0..LINES));
-    let mut rig = with_only(lines, cx);
+    let mut rig = with_only(lines, cx).await;
     rig.scroll_to(LINES);
     rig.press_line(LINES);
     rig.turn_the_wheel(OVER_THE_LOG, -300.0);
@@ -230,16 +233,12 @@ fn a_double_click_far_down_in_a_record_leaves_the_log_where_it_was(cx: &mut Test
 }
 
 #[gpui::test]
-fn another_host_ends_a_drag(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![out("alpha")], cx);
+async fn another_host_ends_a_drag(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha")], cx).await;
     let (from, to) = (rig.on_line(0, HEAD), rig.on_line(0, END));
     rig.hold(from);
     rig.pull(to);
-    rig.app.read_with(rig.cx, |model, _| {
-        let connections = &model.services.connections;
-        connections.set_from_event(connections.snapshot().connections, "mock-home-lab");
-    });
-    rig.cx.run_until_parked();
+    rig.go_to_another_host();
     rig.says(vec![out("beta")]);
     rig.pull(from);
     rig.pull(to);
@@ -247,8 +246,8 @@ fn another_host_ends_a_drag(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn presses_where_no_letter_stands_select_nothing(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![record("alpha"), out("beta")], cx);
+async fn presses_where_no_letter_stands_select_nothing(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![record("alpha"), out("beta")], cx).await;
     rig.press_line(0);
     let (record, output) = (rig.on_line(0, END), rig.on_line(1, HEAD));
     let beside = rig.on_line(1, END);
@@ -260,8 +259,8 @@ fn presses_where_no_letter_stands_select_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn shift_and_a_click_keep_the_word_whichever_way_it_grows(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![out("alpha beta gamma delta")], cx);
+async fn shift_and_a_click_keep_the_word_whichever_way_it_grows(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha beta gamma delta")], cx).await;
     let on_beta = rig.on_line(0, BETA);
     for (x, wanted) in [(ALPHA, "alpha beta"), (GAMMA, "beta gamma")] {
         rig.click_times(2, on_beta);
@@ -273,8 +272,8 @@ fn shift_and_a_click_keep_the_word_whichever_way_it_grows(cx: &mut TestAppContex
 }
 
 #[gpui::test]
-fn a_drag_after_three_presses_grows_line_by_line(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![out("one"), out("two two"), out("three")], cx);
+async fn a_drag_after_three_presses_grows_line_by_line(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("one"), out("two two"), out("three")], cx).await;
     let on_two = rig.on_line(1, MESSAGE + 5.0);
     for (index, wanted) in [(0, "one\ntwo two"), (2, "two two\nthree")] {
         rig.click_times(2, on_two);
@@ -287,10 +286,10 @@ fn a_drag_after_three_presses_grows_line_by_line(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_core_that_starts_again_leaves_a_selection_in_sight(cx: &mut TestAppContext) {
+async fn a_core_that_starts_again_leaves_a_selection_in_sight(cx: &mut TestAppContext) {
     let mut lines = vec![record("before")];
     lines.extend(numbered(0..LINES));
-    let mut rig = with_only(lines, cx);
+    let mut rig = with_only(lines, cx).await;
     rig.scroll_to(50);
     let at = rig.on_line(52, MESSAGE + 5.0);
     rig.click_times(3, at);
@@ -308,8 +307,10 @@ fn a_core_that_starts_again_leaves_a_selection_in_sight(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-fn a_window_that_loses_the_focus_ends_a_drag_and_keeps_what_was_selected(cx: &mut TestAppContext) {
-    let mut rig = with_only(numbered(0..LINES), cx);
+async fn a_window_that_loses_the_focus_ends_a_drag_and_keeps_what_was_selected(
+    cx: &mut TestAppContext
+) {
+    let mut rig = with_only(numbered(0..LINES), cx).await;
     let (from, above) = (rig.on_line(LINES - 1, END), rig.above_the_log(200.0));
     rig.hold(from);
     rig.pull(above);
@@ -324,8 +325,8 @@ fn a_window_that_loses_the_focus_ends_a_drag_and_keeps_what_was_selected(cx: &mu
 }
 
 #[gpui::test]
-fn a_drag_out_of_the_lines_still_takes_whole_words_and_lines(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![out("one two"), out("three four")], cx);
+async fn a_drag_out_of_the_lines_still_takes_whole_words_and_lines(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("one two"), out("three four")], cx).await;
     let on_one = rig.on_line(0, MESSAGE + 5.0);
     let below = rig.on_line(1, MESSAGE + 10.0) + point(px(0.0), px(80.0));
     let above = rig.above_the_log(30.0) + point(px(MESSAGE + 10.0), px(0.0));
@@ -347,8 +348,8 @@ fn a_drag_out_of_the_lines_still_takes_whole_words_and_lines(cx: &mut TestAppCon
 }
 
 #[gpui::test]
-fn a_double_press_where_no_letter_stands_begins_a_drag_where_it_was(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![out("one two"), out("three four")], cx);
+async fn a_double_press_where_no_letter_stands_begins_a_drag_where_it_was(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("one two"), out("three four")], cx).await;
     let beside = rig.on_line(0, END);
     let below = rig.on_line(1, HEAD) + point(px(END), px(60.0));
     let under_three = rig.on_line(1, MESSAGE + 20.0) + point(px(0.0), px(60.0));
@@ -371,8 +372,8 @@ fn a_double_press_where_no_letter_stands_begins_a_drag_where_it_was(cx: &mut Tes
 }
 
 #[gpui::test]
-fn a_second_press_after_one_at_another_place_is_a_first_one(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![record("alpha"), record("beta")], cx);
+async fn a_second_press_after_one_at_another_place_is_a_first_one(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![record("alpha"), record("beta")], cx).await;
     rig.press_line(0);
     let first = rig.expanded();
     let on_beta = rig.on_line(1, MESSAGE + 5.0);

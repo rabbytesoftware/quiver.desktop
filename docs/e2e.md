@@ -98,9 +98,14 @@ freshly seeded stand-in, and `QUIVER_E2E_TEST_NAME`). Ids the views report are l
 `sidebar.build` (state: `core <build>; app <build>`), `console.line.<n>` (label: the row text, state: `log:<level>`,
 `cmd`, `out:stdout|stderr`, `note:<tone>`), `consent` (the dialog that asks for permissions, label: its title) with
 `consent.confirm`, `consent.cancel` and `consent.port.<port>` (state: the service that opens it, empty for the arrow
-itself), `tile.<namespace>.badge` (label: the badge text) and the `[focused]`
-suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `connection.ready:<id>`, `connection.announced:<id>` (after a switch: announcing Quiver to that Core is over, or was left out),
+itself), `remote.toast` (label: what it says) with `remote.toast.close` while it is pinned,
+`tile.<namespace>.badge` (label: the badge text) and the `[focused]`
+suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `connection.ready:<id>`,
+`connection.announced:<id>` (after a switch: announcing Quiver to that Core is over, or was left out),
 `route:<path>`.
+
+The tabs of the sidebar are `sidebar.mode.{discover,library,downloads}` (state `selected`). Only the page of a
+tab lights it.
 
 ### Ids of the list pages
 
@@ -114,9 +119,23 @@ suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `c
 | `library` | `library.filter.{all,running,updates}`, `library.filtered-empty`, `library.empty`, `library.empty.search` |
 | `recommended` | `recommended.chip.all`, `recommended.chip.<tag>`, `recommended.empty` |
 | `collections` | `collections.empty` |
-| `collection` | `collection.follow` (state `checked`), `collection.unresolved.<ns>` |
+| `collection` | `collection.follow`, `collection.unfollow` (state `checked`), `collection.unresolved.<ns>` |
 | `search` (also an app's extensions) | `search.count`, `search.sort.{relevance,name,stars}`, `search.for.field`, `search.for.clear`, `search.for.<ns>`, `search.facet.{type,tag,host}.<value>`, `search.facets.clear`, `search.shelf.{vault,network}`, `search.sources`, `search.inspector`, `search.empty`, `search.error`, `search.error.retry` |
 | `downloads` | `downloads.current.banner`, `downloads.{pause,resume,now,cancel}`, `downloads.progress`, `downloads.now.<ns>`, `downloads.cancel.<ns>`, `downloads.again.<job>`, `downloads.clear`, `downloads.empty` |
+
+### Ids of Settings and Remote control
+
+A row reports `<row>.row`, `<row>.description` when it has one, and `<row>.reset` when it can go back to its default.
+A row that shows a value has it as the label of `<row>.value`.
+
+| Tab | Ids |
+| --- | --- |
+| All of them | `screen.settings`, `settings.tab.{general,appearance,remote,engine,developer}`, `settings.search`, `settings.search.clear` |
+| General | `settings.language`, `settings.about.{desktop,core}` (`.update`, `.retry`), `settings.about.updates`, `settings.about.check` |
+| Appearance | `settings.theme.{auto,manual}`, `theme-*` (the editor), `settings.side.{left,right}` |
+| Remote control | `remote.control` (state `checked`), `remote.row.<host>` (`.switch`, `.remove`), `remote.add`, `remote.add.{name,url,code,continue,back,cancel,submit}`, `remote.rename.{name,save,cancel}` |
+| Engine | `settings.engine.{port-start,port-end}`, `settings.engine.{logs-disk,logs-level}`, `settings.engine.channel-select`, `settings.engine.channel.retry`, `settings.engine.path.setup`, `settings.engine.retry`, `settings.core.{installed,available,actions}`, `settings.core.{check,update,retry}` |
+| Developer | `settings.autoregister`, `settings.config.<option>`, `settings.indicator`, `settings.own-components`, `settings.console.open` |
 
 ### Ids of an arrow's page
 
@@ -127,7 +146,7 @@ suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `c
 | Under the banner | `arrow.open-settings`, `arrow.open-inspect`, `arrow.parent`, `arrow.auto-made`, `arrow.link.<link>` |
 | Side card | `arrow.version.{channel,version}` (before the arrow is in the library), `arrow.own-versions`, `arrow.build-match`, `arrow.runs-on`, `arrow.requirements`, `arrow.network`, `arrow.maintainers` |
 | Extensions | `arrow.extensions`, `arrow.extensions.search`, `arrow.extensions.kind.<kind>`, `arrow.extensions.open-in-search`, `arrow.extensions.none` |
-| Settings | `arrow.settings`, `arrow.settings.{general,variables,version,extensions,dependencies}` (state `selected`), `arrow.settings.value.<variable>` (state `value=<value>`, empty for a secret), `arrow.settings.version.{channel,version}`, `arrow.settings.{apply,cancel,close,update,uninstall,remove,ask-again}` |
+| Settings | `arrow.settings`, `arrow.settings.{general,variables,version,extensions,dependencies}` (state `selected`), `arrow.settings.value.<variable>` (state `value=<value>`, empty for a secret), `arrow.settings.version.{channel,version}`, `arrow.settings.{apply,cancel,close,update,uninstall,remove,ask-again}`, for an extension `arrow.settings.<action>.<ns>`, `arrow.settings.uninstall.<ns>` and what it offers after a refusal, `arrow.settings.<action>-anyway.<ns>` or `arrow.settings.configure.<ns>` |
 | Inspect | `arrow.inspect`, `arrow.inspect.{what-it-does,manifest}` (state `selected`), `arrow.inspect.platform`, `arrow.inspect.close` |
 
 ### Ids of an arrow's own window
@@ -163,7 +182,7 @@ Source of truth: `crates/quiver-e2e/src/protocol.rs` and `server.rs`.
 | `wait.node` | `{id? , prefix?, label_contains?, state_contains?, y_lt?, y_gt?, enabled?, present, timeout_ms}` | waits for an element matching the filter to appear (or, with `present: false`, for none to match); returns the node |
 | `state.dump` | | JSON snapshot of the app state |
 | `wait.state` | `{after, timeout_ms}` | `{revision, state}`: the same snapshot, once its number is above `after` (`0` answers at once). Error `-32001` on timeout |
-| `logs.recent` | `{n}` | last `n` log lines |
+| `logs.recent` | `{n}` | last `n` lines of the app's log, as they are in its file |
 | `window.screenshot` | | `{png_base64}` |
 | `window.resize` | `{width, height}` | `{}` |
 
@@ -218,7 +237,8 @@ home. On Linux without a display run it under `xvfb-run -a` with `ZED_ALLOW_EMUL
 
 | Variable | Values |
 | --- | --- |
-| `QUIVER_DEMO_ROUTE` | `recommended`, `library`, `downloads`, `collections`, `collection:<namespace>`, `search:<query>`, `extensions:<namespace>` (an app's extensions), `settings[:appearance\|engine\|developer]`, `remote`, `arrow:<namespace>[:settings\|variables\|inspect]` (with a dialog open; an unknown namespace is the 404 state, `arrow:error` the load error) |
+| `QUIVER_DEMO_ROUTE` | `first-launch` (its card), `first-launch:arrow` (the page of that card), `recommended`, `library`, `downloads`, `collections`, `collection:<namespace>`, `search:<query>`, `extensions:<namespace>` (an app's extensions), `settings[:appearance\|engine\|developer]`, `remote`, `arrow:<namespace>[:settings\|variables\|inspect]` (`settings` opens Settings at General, `variables` at its variables, `inspect` opens Inspect; an unknown namespace is the 404 state) |
 | `QUIVER_DEMO_THEME` | `light`, `dark`: the Manual theme in that scheme |
 | `QUIVER_DEMO_SIDEBAR` | `left\|right[:<width>]` |
+| `QUIVER_DEMO_FOLDER` | The name of a folder of the library, which gets its first three arrows |
 | `QUIVER_DEMO_CONSOLE` | any value: the console is open |

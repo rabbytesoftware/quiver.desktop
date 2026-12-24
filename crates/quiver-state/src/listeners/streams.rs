@@ -7,6 +7,7 @@ use super::announce::{announce_if_local, SelfAnnounceHook};
 use super::catalog_stream::open_catalog;
 use super::download_stream::{open_downloads, DownloadStream};
 use super::host_link::HostLink;
+use super::last_returns::LastReturns;
 use super::library_keeper::LibraryKeeper;
 use super::runtime_stream::open_runtime;
 use super::tree_follower::TreeFollower;
@@ -49,6 +50,13 @@ struct Streams {
     _runtime: Subscription,
     _downloads: DownloadStream,
     _refresh: Option<Subscription>,
+    last_returns: JoinHandle<()>,
+}
+
+impl Drop for Streams {
+    fn drop(&mut self) {
+        self.last_returns.abort();
+    }
 }
 
 #[derive(Default)]
@@ -182,6 +190,7 @@ impl Inner {
         }
         self.turn.fetch_add(1, Ordering::SeqCst);
         let problem = self.deps.backend.problem();
+        self.deps.arrows.forget_removals();
         self.deps.status.set_problem(problem);
         self.deps.status.set_status(status);
         if status == ConnectionStatus::Starting {
@@ -263,8 +272,15 @@ impl Inner {
                 deps.ws.clone(),
                 deps.host.clone(),
                 deps.downloads.clone(),
-                keeper,
+                keeper.clone(),
             ),
+            last_returns: LastReturns {
+                api: deps.api.clone(),
+                arrows: deps.arrows.clone(),
+                downloads: deps.downloads.clone(),
+                keeper,
+            }
+            .open(),
         };
         self.lifecycle().streams = Some(streams);
     }

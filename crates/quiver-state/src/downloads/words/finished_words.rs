@@ -16,8 +16,8 @@ impl FinishedDownload {
         clock: &Clock,
         translator: &Translator,
     ) -> String {
-        if let FinishedResult::Failed { message } = &self.result {
-            return on_one_line(message);
+        if let FinishedResult::Failed(reason) = &self.result {
+            return on_one_line(&reason.text(translator));
         }
         let size = size_text(self.job.total.unwrap_or(self.job.received));
         let finished_at = self.job.finished_at.as_deref().and_then(parse_rfc3339_ms);
@@ -37,6 +37,7 @@ fn on_one_line(message: &str) -> String {
 mod tests {
     use super::*;
     use crate::domain::{DownloadFailure, DownloadJob, DownloadStage};
+    use crate::downloads::HostDownloads;
 
     const FIVE_MINUTES_LATER: Clock = Clock {
         now_ms: 1_772_721_300_000,
@@ -58,7 +59,8 @@ mod tests {
             }),
             ..DownloadJob::default()
         };
-        FinishedDownload::of(&job, None).expect("a job that has ended")
+        FinishedDownload::of(&job, &HostDownloads::default(), |_| None)
+            .expect("a job that has ended")
     }
 
     #[test]

@@ -15,6 +15,7 @@ use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::pressable::ClickFn;
 use crate::text::tracked_text::TrackedText;
+use crate::text::wrapped_text::wrapping_box;
 use crate::tiles::large::ground::ground;
 use crate::tiles::large::large_art::LargeArt;
 use crate::tiles::large::large_card::{naming, LargeCard};
@@ -111,7 +112,7 @@ impl RenderOnce for ArtHeader {
     ) -> impl IntoElement {
         let fit = LargeCardFit::header(self.art_width);
         let ink = LargeCard::ink(self.surface.as_ref());
-        let is_drawn = self.art.banner.is_none();
+        let is_drawn = self.art.is_drawn(cx);
         let (palette, corner) = (cx.quiver().palette, Radius::CONTROL);
         let ground = ground(self.surface.as_ref(), is_drawn, fit, corner, &palette);
         let title = self.title(fit.title, ink);
@@ -131,8 +132,13 @@ impl RenderOnce for ArtHeader {
             .px(px(fit.padding_x))
             .py(px(fit.padding_y))
             .gap(px(fit.gap))
-            .child(div().w_full().mb_auto().child(naming(self.source, ink)))
-            .child(div().w_full().child(title))
+            .child(
+                wrapping_box()
+                    .w_full()
+                    .mb_auto()
+                    .child(naming(self.source, ink)),
+            )
+            .child(wrapping_box().w_full().child(title))
             .children(self.controls)
             .child(div().mt_auto());
         let picture = div()

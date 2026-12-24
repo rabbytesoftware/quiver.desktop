@@ -107,7 +107,7 @@ impl Rig {
         variable: &ArrowVariable,
         value: &str,
     ) -> crate::Result<SaveOutcome> {
-        self.wait(self.saved.save(host, arrow, variable, value))
+        self.wait(self.saved.start_saving(host, arrow).save(variable, value))
     }
 
     pub(crate) fn wait<T>(

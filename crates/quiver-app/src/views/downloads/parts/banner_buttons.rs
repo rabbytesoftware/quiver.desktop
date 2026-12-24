@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{AnyElement, Context};
+use gpui::{div, AnyElement, Context, SharedString};
 use quiver_state::downloads::{DownloadCard, JobButton};
 use quiver_state::i18n::en::arrow_page::downloads as text;
 use quiver_ui::{BannerRole, IconName};
@@ -16,6 +16,7 @@ pub(super) fn banner_button(
 ) -> AnyElement {
     let app = view.app.read(cx);
     let job = card.job_id.clone();
+    let of_the_job = div().id(SharedString::from(job.clone())).flex_none();
     let press = cx.listener(move |view: &mut DownloadsView, _, _, cx| {
         view.press(job.clone(), button, cx);
     });
@@ -26,11 +27,11 @@ pub(super) fn banner_button(
         JobButton::Cancel => {
             let label = app.t(text::CANCEL_DOWNLOAD);
             let cancel = controls.icon_only("downloads.cancel", IconName::X, label);
-            return cancel.on_click(press).into_any_element();
+            return of_the_job.child(cancel.on_click(press)).into_any_element();
         }
     };
-    controls
+    let button = controls
         .labelled(id, BannerRole::Main, Some(icon), app.t(button.label()))
-        .on_click(press)
-        .into_any_element()
+        .on_click(press);
+    of_the_job.child(button).into_any_element()
 }

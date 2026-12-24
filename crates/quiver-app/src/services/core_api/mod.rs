@@ -9,7 +9,7 @@ use http::{header, Request};
 use quiver_core_client::ConnectionManager;
 use quiver_state::core_api::{ApiError, ApiResult, CoreApi, CoreStream, Method, PinnedApi};
 use quiver_state::transport::api::{
-    api_request, core_is_reachable, RawFetch, RawResponse, RetryConfig, PROXY_ERROR_HEADER,
+    api_request, core_is_reachable, RawFetch, RawResponse, RetryConfig,
 };
 use serde_json::Value;
 
@@ -60,6 +60,10 @@ fn http_method(method: Method) -> http::Method {
     }
 }
 
+fn without_query(path: &str) -> &str {
+    path.split_once('?').map_or(path, |(path, _)| path)
+}
+
 fn proxy_failure(
     status: u16,
     body: String,
@@ -88,7 +92,9 @@ impl RawFetch for TransportCoreApi {
         }
         let request = builder
             .body(body.unwrap_or_default().into_bytes())
-            .map_err(|e| ApiError::transport(format!("bad request {path}: {e}")))?;
+            .map_err(|e| {
+                ApiError::transport(format!("bad request {}: {e}", without_query(path)))
+            })?;
 
         let call = async { self.route.transport().await.request(request).await };
         match tokio::time::timeout(self.timeout, call).await {
@@ -99,7 +105,7 @@ impl RawFetch for TransportCoreApi {
                     .canonical_reason()
                     .unwrap_or_default()
                     .to_string(),
-                proxy_error: resp.headers().contains_key(PROXY_ERROR_HEADER),
+                proxy_error: false,
                 body: String::from_utf8_lossy(resp.body()).into_owned(),
             }),
             Ok(Err(e)) => Ok(proxy_failure(502, format!("quiver proxy: {e}"))),
@@ -131,19 +137,22 @@ impl CoreApi for TransportCoreApi {
         let socket = transport
             .open_ws(path)
             .await
-            .map_err(|e| ApiError::transport(format!("open {path}: {e}")))?;
+            .map_err(|e| ApiError::transport(format!("open {}: {e}", without_query(path))))?;
         Ok(Box::new(WsCoreStream::new(socket)))
     }
 
     async fn pin(&self) -> PinnedApi {
         let connection = self.route.connection().await;
+        let host = connection.id.clone();
+        let pinned = Arc::new(Self {
+            route: Route::Fixed(connection),
+            retry: self.retry.clone(),
+            timeout: self.timeout,
+        });
         PinnedApi {
-            host: connection.id.clone(),
-            api: Arc::new(Self {
-                route: Route::Fixed(connection),
-                retry: self.retry.clone(),
-                timeout: self.timeout,
-            }),
+            host,
+            api: pinned.clone(),
+            raw: pinned,
         }
     }
 

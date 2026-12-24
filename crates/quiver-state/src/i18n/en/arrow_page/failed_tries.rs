@@ -11,7 +11,19 @@ pub const ADD: Key = Key::new("tries.failed.add");
 pub const RUN: Key = Key::new("tries.failed.run");
 pub const UNINSTALL: Key = Key::new("tries.failed.uninstall");
 pub const REMOVE: Key = Key::new("tries.failed.remove");
+pub const INSTALL_SHORT: Key = Key::new("tries.failed.short.install");
+pub const REINSTALL_SHORT: Key = Key::new("tries.failed.short.reinstall");
+pub const UPDATE_SHORT: Key = Key::new("tries.failed.short.update");
+pub const SWITCH_SHORT: Key = Key::new("tries.failed.short.switch");
+pub const START_SHORT: Key = Key::new("tries.failed.short.start");
+pub const STOP_SHORT: Key = Key::new("tries.failed.short.stop");
+pub const RESTART_SHORT: Key = Key::new("tries.failed.short.restart");
+pub const ADD_SHORT: Key = Key::new("tries.failed.short.add");
+pub const RUN_SHORT: Key = Key::new("tries.failed.short.run");
+pub const UNINSTALL_SHORT: Key = Key::new("tries.failed.short.uninstall");
+pub const REMOVE_SHORT: Key = Key::new("tries.failed.short.remove");
 pub const EXTENSION_STAYS: Key = Key::new("tries.failed.extensionStays");
+pub const DEPENDENCY: Key = Key::new("tries.failed.dependency");
 pub const ANOTHER_HOST: Key = Key::new("tries.failed.anotherHost");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
@@ -29,10 +41,25 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
         REMOVE,
         Message::Text("Couldn't remove {name} from your library"),
     ),
+    (INSTALL_SHORT, Message::Text("Couldn't install")),
+    (REINSTALL_SHORT, Message::Text("Couldn't reinstall")),
+    (UPDATE_SHORT, Message::Text("Couldn't update")),
+    (SWITCH_SHORT, Message::Text("Couldn't switch")),
+    (START_SHORT, Message::Text("Couldn't start")),
+    (STOP_SHORT, Message::Text("Couldn't stop")),
+    (RESTART_SHORT, Message::Text("Couldn't restart")),
+    (ADD_SHORT, Message::Text("Couldn't add to your library")),
+    (RUN_SHORT, Message::Text("Couldn't run {method}")),
+    (UNINSTALL_SHORT, Message::Text("Couldn't uninstall")),
+    (
+        REMOVE_SHORT,
+        Message::Text("Couldn't remove from your library"),
+    ),
     (
         EXTENSION_STAYS,
         Message::Text("{extensions} couldn't be removed"),
     ),
+    (DEPENDENCY, Message::Text("{name} couldn't be installed")),
     (
         ANOTHER_HOST,
         Message::Text("{line}: another host is in use"),

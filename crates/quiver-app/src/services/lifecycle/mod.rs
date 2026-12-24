@@ -1,3 +1,4 @@
+mod data_folder;
 mod no_pages;
 mod services_config;
 
@@ -19,11 +20,13 @@ use quiver_state::connection::{
 };
 use quiver_state::core_api::CoreApi;
 use quiver_state::downloads::DownloadStore;
+use quiver_state::first_launch::DataFolder;
 use quiver_state::library::LibraryStore;
 use quiver_state::listeners::{setup_listeners, ListenerDeps, Listeners};
 use quiver_state::persistence::{EntityCache, KeyValueStore};
 use quiver_state::queries::{Host, QueryClient};
 use quiver_state::saved_settings::SavedSettings;
+use quiver_state::settings::ConfigQueues;
 use quiver_state::store::{ArrowStore, StatusStore};
 use quiver_state::transport::ws_manager::WsManager;
 use tokio::runtime::{Handle, Runtime};
@@ -58,10 +61,12 @@ pub struct AppServices {
     pub downloads: DownloadStore,
     pub saved: SavedSettings,
     pub starts: Starts,
+    pub core_config: ConfigQueues,
     pub connections: ConnectionStore,
     pub queries: QueryClient,
     pub cache: Arc<EntityCache>,
     pub key_value: Arc<dyn KeyValueStore>,
+    pub data_folder: DataFolder,
     pub arrow_windows: ArrowWindows,
     pub pages: Option<Arc<EmbeddedPages>>,
     pub release: Arc<dyn ReleaseSource>,
@@ -94,6 +99,7 @@ impl AppServices {
     }
 
     pub async fn build(config: ServicesConfig) -> Self {
+        let data_folder = data_folder::look_into(&config.data_dir);
         let events = Arc::new(ChannelEvents::new());
         let settings = Arc::new(FileSettings::new(&config.data_dir));
         let key_value: Arc<dyn KeyValueStore> =
@@ -182,6 +188,7 @@ impl AppServices {
             Arc::new(ReleaseOfThisApp::new(config.release.clone())),
             KeychainLimits::default(),
         );
+        let core_config = ConfigQueues::new(api.clone(), Handle::current());
         let arrow_windows = ArrowWindows::new(launcher, Arc::new(ArrowHosts::new()), upstream);
 
         Self {
@@ -197,10 +204,12 @@ impl AppServices {
             downloads,
             saved,
             starts,
+            core_config,
             connections,
             queries,
             cache,
             key_value,
+            data_folder,
             arrow_windows,
             pages: config.pages,
             release: config.release,
@@ -214,16 +223,15 @@ impl AppServices {
 
     pub fn watch_returns(&self) -> Option<Returns> {
         let manager = self.manager.clone();
-        let watched = self.presence.watch(move |comeback| match comeback {
-            Comeback::Awake => manager.computer_woke(),
-            Comeback::InSight => manager.window_shown(),
-        });
+        let watched = self
+            .presence
+            .watch(move |comeback| tell(&manager, comeback));
         watched.inspect_err(|error| log::warn!("{error}")).ok()
     }
 
-    pub fn on_shown(&self) -> Rc<dyn Fn()> {
+    pub fn on_comeback(&self) -> Rc<dyn Fn(Comeback)> {
         let manager = self.manager.clone();
-        Rc::new(move || manager.window_shown())
+        Rc::new(move |comeback| tell(&manager, comeback))
     }
 
     pub fn handle(&self) -> &Handle {
@@ -248,6 +256,17 @@ impl AppServices {
 
     pub fn shutdown(&self) {
         self.handle.block_on(self.shutdown_async());
+    }
+}
+
+fn tell(
+    manager: &ConnectionManager,
+    comeback: Comeback,
+) {
+    match comeback {
+        Comeback::Awake => manager.computer_woke(),
+        Comeback::InSight => manager.window_shown(),
+        Comeback::Focused => manager.window_focused(),
     }
 }
 

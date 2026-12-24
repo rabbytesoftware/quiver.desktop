@@ -18,7 +18,7 @@ impl TileInput {
             icon: entry.icon.clone(),
             banner: entry.banner.clone(),
             version: entry.version.clone(),
-            state: Some(entry.state),
+            state: (!entry.awaits_state).then_some(entry.state),
             user_installed: true,
             can_start: entry.can_start(),
             interface: Interface::from(entry),
@@ -83,7 +83,7 @@ mod tests {
     use crate::tile::{build_tile, CardButton, TileBadgeKind};
 
     fn button_of(card: TileInput) -> Option<CardButton> {
-        build_tile(&card.with_downloads(&HostDownloads::default())).button
+        build_tile(&card.with_downloads(&HostDownloads::default(), str::to_owned)).button
     }
 
     fn search(installed: bool) -> SearchEntry {

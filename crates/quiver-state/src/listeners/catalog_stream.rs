@@ -34,6 +34,7 @@ struct Catalog {
     seeded: Mutex<Vec<RuntimeUpdate>>,
     listed: Mutex<Option<BTreeSet<String>>>,
     reseeder: Mutex<Option<Reseeder>>,
+    read: AtomicU64,
 }
 
 impl Catalog {
@@ -46,6 +47,7 @@ impl Catalog {
         if pinned.host != self.connection_id {
             return Err(Error::HostChanged);
         }
+        let read = self.arrows.begin_read();
         let items: Vec<ArrowListResponseItemDto> = pinned.api.get(LIBRARY).await?;
         let records = to_arrow_catalog_records(&items, &self.connection_id);
         *self.seeded.lock().unwrap_or_else(PoisonError::into_inner) =
@@ -56,6 +58,7 @@ impl Catalog {
                 .map(|record| record.namespace.clone())
                 .collect(),
         );
+        self.read.store(read, Ordering::SeqCst);
         Ok(records)
     }
 
@@ -94,6 +97,8 @@ impl Catalog {
             Some(library) => self.keeper.library_was_read(library),
             None => self.keeper.library_changed(),
         }
+        let read = self.read.load(Ordering::SeqCst);
+        self.arrows.answer_read(&self.connection_id, read);
     }
 
     fn seed_failed(&self) {
@@ -111,9 +116,25 @@ impl Catalog {
 
     fn unversioned(&self) {
         self.reseed();
+        self.details_are_old();
+    }
+
+    fn details_are_old(&self) {
         if let Some(queries) = &self.queries {
             queries.invalidate(&arrow_detail_prefix());
         }
+    }
+
+    fn removed(
+        &self,
+        arrow: &str,
+    ) {
+        if self.is_current() {
+            self.arrows
+                .show_rows(&self.cache.arrows_for(&self.connection_id));
+        }
+        self.keeper.removed(arrow);
+        self.details_are_old();
     }
 
     fn reconnected(&self) {
@@ -140,7 +161,7 @@ impl Catalog {
         let (seed, read, changed, failed) =
             (self.clone(), self.clone(), self.clone(), self.clone());
         let (unversioned, reconnected, replaced) = (self.clone(), self.clone(), self.clone());
-        let keeper = self.keeper.clone();
+        let removed = self.clone();
         SubscribeArrowStreamOptions {
             connection_id: self.connection_id.clone(),
             seed: Arc::new(move || {
@@ -153,7 +174,7 @@ impl Catalog {
             on_unversioned_upsert: Some(Arc::new(move |_| unversioned.unversioned())),
             on_reconnect: Some(Arc::new(move || reconnected.reconnected())),
             on_replaced: Some(Arc::new(move |old, new| replaced.replaced(old, new))),
-            on_removed: Some(Arc::new(move |arrow| keeper.removed(arrow))),
+            on_removed: Some(Arc::new(move |arrow| removed.removed(arrow))),
         }
     }
 }
@@ -177,6 +198,7 @@ pub(super) fn open_catalog(
         seeded: Mutex::default(),
         listed: Mutex::default(),
         reseeder: Mutex::default(),
+        read: AtomicU64::default(),
     });
     let stream = subscribe_arrow_stream(&deps.ws, deps.cache.clone(), catalog.options());
     let reseeder = stream.reseeder();

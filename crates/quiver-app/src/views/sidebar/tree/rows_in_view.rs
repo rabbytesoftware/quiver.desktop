@@ -2,6 +2,8 @@ use gpui::prelude::*;
 use gpui::{div, px, AnyElement, ScrollHandle, Window};
 use quiver_ui::TreeRow;
 
+pub(super) type Band = (f32, f32);
+
 const BEYOND_THE_EDGE: f32 = 240.0;
 
 pub(super) struct RowsInView {
@@ -10,11 +12,13 @@ pub(super) struct RowsInView {
     at: f32,
     skipped: f32,
     drawn: Vec<AnyElement>,
+    always_drawn: [Option<Band>; 3],
 }
 
 impl RowsInView {
     pub(super) fn new(
         scroll: &ScrollHandle,
+        always_drawn: [Option<Band>; 3],
         window: &Window,
     ) -> Self {
         let from = -f32::from(scroll.offset().y);
@@ -28,6 +32,7 @@ impl RowsInView {
             at: 0.0,
             skipped: 0.0,
             drawn: Vec::new(),
+            always_drawn,
         }
     }
 
@@ -46,7 +51,11 @@ impl RowsInView {
     ) {
         let (top, height) = (self.at, count as f32 * TreeRow::PITCH);
         self.at += height;
-        if self.at < self.from || top > self.to {
+        let bottom = self.at;
+        let is_in = |(from, to): &Band| bottom > *from && top < *to;
+        let is_always_drawn = self.always_drawn.iter().flatten().any(is_in);
+        let is_out_of_view = self.at < self.from || top > self.to;
+        if is_out_of_view && !is_always_drawn {
             self.skipped += height;
             return;
         }
@@ -90,6 +99,7 @@ mod tests {
     fn drawn_between(
         from: f32,
         to: f32,
+        around_the_holder: Option<Band>,
     ) -> (Vec<usize>, usize) {
         let mut rows = RowsInView {
             from,
@@ -97,6 +107,7 @@ mod tests {
             at: 0.0,
             skipped: 0.0,
             drawn: Vec::new(),
+            always_drawn: [around_the_holder, None, None],
         };
         let drawn = RefCell::new(Vec::new());
         for row in 0..ROWS {
@@ -112,9 +123,21 @@ mod tests {
     fn only_the_rows_in_view_are_drawn_and_the_others_keep_their_room() {
         let pitch = TreeRow::PITCH;
         assert_eq!(
-            drawn_between(10.5 * pitch, 12.5 * pitch),
+            drawn_between(10.5 * pitch, 12.5 * pitch, None),
             (vec![10, 11, 12], 5)
         );
-        assert_eq!(drawn_between(-pitch, 0.5 * pitch), (vec![0], 2));
+        assert_eq!(drawn_between(-pitch, 0.5 * pitch, None), (vec![0], 2));
+    }
+
+    #[test]
+    fn the_holder_and_the_rows_beside_it_are_drawn_in_their_order() {
+        let pitch = TreeRow::PITCH;
+        let around = |row: f32| Some(((row - 0.5) * pitch, (row + 1.5) * pitch));
+        let (from, to) = (10.5 * pitch, 11.5 * pitch);
+        assert_eq!(drawn_between(from, to, around(3.0)).0, [2, 3, 4, 10, 11]);
+        assert_eq!(
+            drawn_between(from, to, around(50.0)).0,
+            [10, 11, 49, 50, 51]
+        );
     }
 }

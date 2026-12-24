@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{
-    div, font, px, App, Div, ElementId, Entity, Font, FontWeight, Hsla, Pixels, Stateful,
+    div, font, px, App, Div, ElementId, Entity, Focusable, Font, FontWeight, Hsla, Stateful,
     StyleRefinement, TextRun, Window,
 };
 use gpui_component::input::{Copy as CopyText, Cut as CutText, Input as Editor, SelectAll};
@@ -9,8 +9,8 @@ use quiver_theme::{FontFamily, Radius};
 
 use crate::fields::input_look::InputLook;
 use crate::fields::one_line::one_line;
+use crate::fields::shown_in_focus::shown_in_focus;
 use crate::style::active_quiver::ActiveQuiver;
-use crate::style::focus::keyed_container_focus;
 use crate::style::palette::Palette;
 use crate::style::pressable::DISABLED_OPACITY;
 use crate::style::style_merge;
@@ -19,7 +19,8 @@ const TEXT: f32 = 13.0;
 const BORDER: f32 = 1.0;
 const SETTING_WIDTH: f32 = 96.0;
 const ROW_WIDTH: f32 = 220.0;
-const CARET_ROOM: Pixels = px(4.0);
+const CARET_ROOM: f32 = 4.0;
+const EDITOR_ROOM: f32 = 10.0;
 
 #[derive(IntoElement)]
 pub struct Input {
@@ -85,7 +86,12 @@ impl Input {
     fn line(
         &self,
         palette: &Palette,
+        window: &Window,
+        cx: &App,
     ) -> Hsla {
+        if self.state.focus_handle(cx).is_focused(window) {
+            return palette.foreground;
+        }
         if self.is_invalid {
             return palette.destructive;
         }
@@ -116,12 +122,13 @@ impl RenderOnce for Input {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let within = keyed_container_focus(&self.id, window, cx);
-        let (line, editor) = (self.line(&palette), self.editor());
+        let (line, editor) = (self.line(&palette, window, cx), self.editor());
         let selector = self.id.to_string();
+        let shown = shown_in_focus(&self.id, &self.state, BORDER, window, cx);
         let field = one_line(div().id(self.id))
             .debug_selector(move || selector)
-            .track_focus(&within)
+            .relative()
+            .children(shown)
             .flex()
             .items_center()
             .min_w_0()
@@ -132,14 +139,13 @@ impl RenderOnce for Input {
             .border_color(line)
             .text_size(px(TEXT))
             .text_color(palette.foreground)
-            .in_focus(move |style| style.border_color(palette.foreground))
             .when(self.is_disabled, |field| field.opacity(DISABLED_OPACITY))
             .when(self.is_masked, never_copied);
         let mut field = match self.look {
             InputLook::Dialog => field.w_full().bg(palette.solid).child(editor),
             InputLook::Row => mono(field).w(px(ROW_WIDTH)).child(editor),
             InputLook::Setting | InputLook::RowNumber => {
-                against_the_right(field, editor, &self.state, window, cx)
+                against_the_right(field, editor, &self.state, self.look, window, cx)
             }
         };
         style_merge::apply(field.style(), &self.style);
@@ -163,6 +169,7 @@ fn against_the_right(
     field: Stateful<Div>,
     editor: Editor,
     state: &Entity<InputState>,
+    look: InputLook,
     window: &Window,
     cx: &App,
 ) -> Stateful<Div> {
@@ -183,13 +190,15 @@ fn against_the_right(
         .text_system()
         .shape_line(value, px(TEXT), &[run], None);
     let focused = state.clone();
+    let past_the_padding = EDITOR_ROOM - CARET_ROOM;
     mono(field)
         .w(px(SETTING_WIDTH))
+        .pr(px(look.padding() - BORDER - past_the_padding))
         .justify_end()
         .on_click(move |_, window, cx| focused.update(cx, |state, cx| state.focus(window, cx)))
         .child(
             div()
-                .w(line.width + CARET_ROOM)
+                .w(line.width + px(EDITOR_ROOM))
                 .max_w_full()
                 .h_full()
                 .child(editor),
@@ -201,4 +210,42 @@ pub fn select_focused_text(
     cx: &mut App,
 ) {
     window.dispatch_action(Box::new(SelectAll), cx);
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use gpui::TestAppContext;
+    use gpui_component::Root;
+    use quiver_theme::gradient::Backing;
+    use quiver_theme::{Mode, Tokens};
+
+    use super::*;
+
+    #[gpui::test]
+    fn the_line_is_strong_while_the_field_has_the_keyboard(cx: &mut TestAppContext) {
+        let tokens = Tokens::neutral(Mode::Light, Backing::Opaque);
+        cx.update(|cx| crate::install(cx, Mode::Light, Backing::Opaque, &tokens));
+        let palette = Palette::of(&tokens);
+        let slot = Rc::new(RefCell::new(None));
+        let built = slot.clone();
+        let (_, cx) = cx.add_window_view(move |window, cx| {
+            let state = cx.new(|cx| InputState::new(window, cx));
+            built.replace(Some(state.clone()));
+            Root::new(state, window, cx)
+        });
+        let state = slot.take().unwrap();
+        let line = |is_invalid, window: &Window, cx: &App| {
+            let field = Input::new("field", &state).invalid(is_invalid);
+            field.line(&palette, window, cx)
+        };
+        let usual = InputLook::default().line(&palette);
+        let lines = cx.update(|window, cx| [false, true].map(|it| line(it, window, cx)));
+        assert_eq!(lines, [usual, palette.destructive]);
+        cx.update(|window, cx| window.focus(&state.focus_handle(cx)));
+        let lines = cx.update(|window, cx| [false, true].map(|it| line(it, window, cx)));
+        assert_eq!(lines, [palette.foreground; 2]);
+    }
 }

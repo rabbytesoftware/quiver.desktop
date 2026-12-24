@@ -65,7 +65,7 @@ fn the_pill_slides_under_the_picked_mode(cx: &mut TestAppContext) {
     let (host, cx) = open(cx, |_, _| host(Some(0)));
     let start = cx.debug_bounds("mode-pill").unwrap();
     assert_eq!(start.origin.x, px(2.0));
-    let third = centre(cx, "bar-2");
+    let third = centre(cx, "third");
     cx.simulate_click(third, Modifiers::none());
     let_it_move(cx);
     assert_eq!(host.read_with(cx, |host, _| host.place), Some(2));

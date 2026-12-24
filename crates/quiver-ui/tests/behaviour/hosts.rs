@@ -42,7 +42,7 @@ impl Host {
             .on_click(cx.listener(move |host, _, _, _| host.opened.push(row.clone())))
             .into_any_element()
         });
-        RowTree::new(name, scroll, rows.collect()).still(is_still)
+        RowTree::new(name, scroll, rows.collect()).covered(is_still.then(div))
     }
 }
 

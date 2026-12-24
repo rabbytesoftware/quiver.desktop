@@ -3,6 +3,7 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use gpui::{div, App, ClickEvent, Div, ElementId, FocusHandle, Stateful, Window};
 
+use crate::presses::{clicked, forget_a_press_on};
 use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::focus_ring::FocusRing;
 use crate::style::reveal::revealed;
@@ -49,27 +50,27 @@ impl Pressable {
             .debug_selector(move || selector)
             .relative()
             .flex_none();
-        if !self.enabled {
-            return (element, None);
+        let element = in_order(element, focus, self.enabled);
+        if !self.enabled || !focus.is_focused(window) {
+            forget_a_press_on(focus, cx);
         }
         let ring = focus.is_focused(window).then(|| {
             let revealed = revealed(&key, window, cx);
             self.ring.element().child(revealed)
         });
-        let element = reachable(element, focus).when_some(self.on_click, |element, act| {
-            element.on_click(move |event, window, cx| act(event, window, cx))
-        });
+        let act = self.on_click.filter(|_| self.enabled);
+        let element = element.when_some(act, |element, act| clicked(element, focus, act));
         (element, ring)
     }
 }
 
-fn reachable(
+fn in_order(
     element: Stateful<Div>,
     focus: &FocusHandle,
+    is_stop: bool,
 ) -> Stateful<Div> {
     element
-        .cursor_pointer()
-        .track_focus(focus)
-        .tab_stop(true)
+        .track_focus(&focus.clone().tab_stop(is_stop))
         .no_pointer_focus()
+        .when(is_stop, Styled::cursor_pointer)
 }

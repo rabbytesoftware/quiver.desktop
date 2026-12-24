@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use futures_util::future::join_all;
 
 use crate::core_api::{CoreApi, CoreApiExt};
-use crate::domain::{ArrowChannel, ArrowDependency, ArrowDetail};
+use crate::domain::{ArrowChannel, ArrowDependency, ArrowDetail, LastReturn};
 use crate::dto::arrow::{to_arrow_detail, ArrowDetailDto};
 use crate::dto::manifest::{
     to_arrow_channels, to_arrow_dependencies, ArrowDependenciesDto, ArrowDependentsDto,
@@ -86,12 +86,22 @@ pub async fn fetch_dependents_of(
         match fetch_dependents(api, &arrow).await {
             Ok(dependents) => Some((arrow, dependents)),
             Err(err) => {
-                log::warn!("{arrow}: what needs it could not be read: {err}");
+                let reason = err.without_what_core_said();
+                log::warn!("{arrow}: what needs it could not be read: {reason}");
                 None
             }
         }
     });
     join_all(reads).await.into_iter().flatten().collect()
+}
+
+pub async fn fetch_last_return(
+    api: &dyn CoreApi,
+    namespace: &str,
+) -> Result<Option<LastReturn>> {
+    let path = format!("/v0/arrow/{}", namespace_segment(namespace));
+    let detail = api.get::<ArrowDetailDto>(&path).await?;
+    Ok(detail.last_return)
 }
 
 pub async fn fetch_arrow_detail(

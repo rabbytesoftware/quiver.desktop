@@ -23,10 +23,30 @@ pub(super) fn ground(
         .size_full()
         .rounded_t(px(corner))
         .bg(palette.block);
-    let Some(surface) = surface else {
-        let dots = || DotPattern::Art.in_color(white().opacity(DOT_OPACITY));
-        return whole.children(is_drawn.then(dots));
+    let colored = match surface {
+        Some(surface) => colored(whole, surface, fit, corner),
+        None => whole,
     };
+    colored.children(is_drawn.then(dots))
+}
+
+fn dots() -> Div {
+    let ink = white().opacity(DOT_OPACITY);
+    div()
+        .debug_selector(|| "large-ground-dots".into())
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .child(DotPattern::Art.in_color(ink))
+}
+
+fn colored(
+    whole: Div,
+    surface: &Surface,
+    fit: LargeCardFit,
+    corner: f32,
+) -> Div {
     if fit.is_stacked {
         return whole.bg(hsla(surface.bottom()));
     }

@@ -12,8 +12,8 @@ const SOURCE: f32 = 162.0;
 const IN_THE_PROMPT: f32 = 5.0;
 
 #[gpui::test]
-fn ctrl_c_copies_a_selection_and_ends_a_command_only_without_one(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![out("alpha")], cx);
+async fn ctrl_c_copies_a_selection_and_ends_a_command_only_without_one(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha")], cx).await;
     run_a_command(&mut rig);
     let (from, to) = (rig.on_line(0, HEAD), rig.on_line(0, END));
     rig.drag(from, to);
@@ -27,8 +27,8 @@ fn ctrl_c_copies_a_selection_and_ends_a_command_only_without_one(cx: &mut TestAp
 }
 
 #[gpui::test]
-fn the_menu_copies_the_selection_and_the_prompt_takes_it_away(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![out("alpha")], cx);
+async fn the_menu_copies_the_selection_and_the_prompt_takes_it_away(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha")], cx).await;
     let (from, to) = (rig.on_line(0, HEAD), rig.on_line(0, END));
     rig.drag(from, to);
     rig.cx.dispatch_action(crate::menu::Copy);
@@ -41,8 +41,8 @@ fn the_menu_copies_the_selection_and_the_prompt_takes_it_away(cx: &mut TestAppCo
 }
 
 #[gpui::test]
-fn what_is_written_in_the_prompt_is_copied_from_it(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![out("alpha")], cx);
+async fn what_is_written_in_the_prompt_is_copied_from_it(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha")], cx).await;
     let (from, to) = (rig.on_line(0, HEAD), rig.on_line(0, END));
     rig.drag(from, to);
     rig.write("list");
@@ -56,12 +56,12 @@ fn what_is_written_in_the_prompt_is_copied_from_it(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_source_that_is_cut_is_copied_whole(cx: &mut TestAppContext) {
+async fn a_source_that_is_cut_is_copied_whole(cx: &mut TestAppContext) {
     let mut named = record("hello");
     if let NewEntry::Log(record) = &mut named {
         record.component = "a_source_longer_than_its_cell".into();
     }
-    let mut rig = with_only(vec![named], cx);
+    let mut rig = with_only(vec![named], cx).await;
     let (from, to) = (rig.on_line(0, SOURCE), rig.on_line(0, MESSAGE - 1.0));
     rig.drag(from, to);
     let whole = Some("a_source_longer_than_its_cell".into());
@@ -69,8 +69,8 @@ fn a_source_that_is_cut_is_copied_whole(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_command_brought_back_takes_the_selection_away(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![out("alpha")], cx);
+async fn a_command_brought_back_takes_the_selection_away(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha")], cx).await;
     rig.dock.update(rig.cx, |dock, _| {
         dock.controller.state.remember("list");
     });
@@ -82,8 +82,8 @@ fn a_command_brought_back_takes_the_selection_away(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_copy_key_without_a_letter_selected_still_ends_what_runs(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![out("alpha beta")], cx);
+async fn a_copy_key_without_a_letter_selected_still_ends_what_runs(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha beta")], cx).await;
     run_a_command(&mut rig);
     let beside = rig.on_line(0, END);
     rig.click_times(2, beside);
@@ -92,8 +92,10 @@ fn a_copy_key_without_a_letter_selected_still_ends_what_runs(cx: &mut TestAppCon
 }
 
 #[gpui::test]
-fn there_is_one_selection_and_the_copy_key_copies_it_while_a_command_runs(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![out("alpha")], cx);
+async fn there_is_one_selection_and_the_copy_key_copies_it_while_a_command_runs(
+    cx: &mut TestAppContext
+) {
+    let mut rig = with_only(vec![out("alpha")], cx).await;
     run_a_command(&mut rig);
     rig.write("list");
     let before = rig.count();
@@ -115,8 +117,8 @@ fn there_is_one_selection_and_the_copy_key_copies_it_while_a_command_runs(cx: &m
 }
 
 #[gpui::test]
-fn a_press_beside_the_field_of_the_prompt_takes_the_selection_away(cx: &mut TestAppContext) {
-    let mut rig = with_only(vec![out("alpha")], cx);
+async fn a_press_beside_the_field_of_the_prompt_takes_the_selection_away(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha")], cx).await;
     let (from, to) = (rig.on_line(0, HEAD), rig.on_line(0, END));
     rig.drag(from, to);
     let beside = rig.past_the_foot(IN_THE_PROMPT) - point(px(1.0), px(0.0));
@@ -125,9 +127,9 @@ fn a_press_beside_the_field_of_the_prompt_takes_the_selection_away(cx: &mut Test
 }
 
 #[gpui::test]
-fn a_letter_made_of_several_signs_is_never_cut(cx: &mut TestAppContext) {
+async fn a_letter_made_of_several_signs_is_never_cut(cx: &mut TestAppContext) {
     for letter in ["e\u{301}", "⚠\u{fe0f}", "👨\u{200d}👩\u{200d}👧"] {
-        let mut rig = with_only(vec![out(format!("{letter}x"))], cx);
+        let mut rig = with_only(vec![out(format!("{letter}x"))], cx).await;
         let from = rig.on_line(0, HEAD);
         let mut seen = Vec::new();
         for step in 0..60_u8 {

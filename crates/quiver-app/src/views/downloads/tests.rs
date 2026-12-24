@@ -15,7 +15,7 @@ use crate::demo::downloads::seed;
 use crate::views::showing::{
     click, is_shown, point_at, right_click, show_in_window, PicksFromTheMenu,
 };
-use crate::views::starting::testing::{core_app, wait_for, GAME};
+use crate::views::starting::testing::{core_app, press_key, wait_for, GAME};
 
 const ACCEPTED: u16 = 202;
 const MOVE_POSTGRES: &str = "/v0/download/postgres/move";
@@ -24,8 +24,8 @@ const DAY_MS: i64 = 24 * 60 * MINUTE_MS;
 const MIDNIGHT: i64 = 20_000 * DAY_MS;
 const PAST_THE_DRAG_THRESHOLD: f32 = 12.0;
 
-fn with_downloads(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
-    let (app, core) = core_app(cx);
+async fn with_downloads(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
+    let (app, core) = core_app(cx).await;
     app.update(cx, |app, cx| {
         seed(app);
         app.navigate(Route::Downloads, cx);
@@ -40,10 +40,10 @@ fn open(
     show_in_window(cx, |window, cx| DownloadsView::new(app, window, cx))
 }
 
-fn open_an_hour_before_midnight(
+async fn open_an_hour_before_midnight(
     cx: &mut TestAppContext
 ) -> (Entity<DownloadsView>, Rc<Cell<i64>>, &mut VisualTestContext) {
-    let (app, _) = with_downloads(cx);
+    let (app, _) = with_downloads(cx).await;
     let now = Rc::new(Cell::new(MIDNIGHT - 60 * MINUTE_MS));
     let told = now.clone();
     let clock = Rc::new(move || Clock {
@@ -88,7 +88,7 @@ fn carry(
 
 #[gpui::test]
 async fn each_button_asks_core_and_the_card_waits_for_the_answer(cx: &mut TestAppContext) {
-    let (app, core) = with_downloads(cx);
+    let (app, core) = with_downloads(cx).await;
     let (view, window) = open(cx, app);
     for (tile, button, method, path) in [
         (
@@ -134,7 +134,7 @@ async fn each_button_asks_core_and_the_card_waits_for_the_answer(cx: &mut TestAp
 #[gpui::test]
 async fn a_paused_download_is_resumed(cx: &mut TestAppContext) {
     const RESUME: &str = "/v0/download/caddy/resume";
-    let (app, core) = with_downloads(cx);
+    let (app, core) = with_downloads(cx).await;
     core.route_status(Method::Post, RESUME, ACCEPTED, None);
     app.read_with(cx, |app, _| {
         let downloads = &app.services.downloads;
@@ -150,8 +150,40 @@ async fn a_paused_download_is_resumed(cx: &mut TestAppContext) {
     core.wait_call(Method::Post, RESUME).await;
 }
 
-fn with_a_failed_update(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
-    let (app, core) = with_downloads(cx);
+#[gpui::test]
+async fn the_keyboard_on_cancel_is_not_on_the_cancel_of_the_next_job(cx: &mut TestAppContext) {
+    const PLACE_OF_CANCEL: usize = 2;
+    const CANCEL: &str = "/v0/download/caddy";
+    const START_THE_NEXT: &str = "/v0/download/minecraft/move";
+    let (app, core) = with_downloads(cx).await;
+    core.route_status(Method::Delete, CANCEL, ACCEPTED, None);
+    core.route_status(Method::Post, START_THE_NEXT, ACCEPTED, None);
+    let shown = app.clone();
+    let (_, window) = open(cx, shown);
+    window.update(|window, _| window.activate_window());
+    (0..PLACE_OF_CANCEL).for_each(|_| window.update(|window, _| window.focus_next()));
+    window.run_until_parked();
+    let on_cancel = window.update(|window, cx| window.focused(cx));
+    press_key(window, "enter");
+    core.wait_call(Method::Delete, CANCEL).await;
+    app.read_with(window, |app, _| {
+        let downloads = &app.services.downloads;
+        let mut queue = downloads.of(LOCAL_CONNECTION_ID).queue;
+        queue.jobs.retain(|job| job.id == "minecraft");
+        queue.jobs[0].stage = DownloadStage::Downloading;
+        downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+    });
+    window.run_until_parked();
+    let left_on = window.update(|window, cx| window.focused(cx));
+    assert!(left_on.is_some() && left_on != on_cancel);
+    window.update(|window, _| window.focus_next());
+    window.run_until_parked();
+    press_key(window, "enter");
+    core.wait_call(Method::Post, START_THE_NEXT).await;
+}
+
+async fn with_a_failed_update(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
+    let (app, core) = with_downloads(cx).await;
     let failed = DownloadJob {
         id: "game".into(),
         namespace: GAME.into(),
@@ -173,7 +205,7 @@ fn with_a_failed_update(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreA
 #[gpui::test]
 async fn a_failed_job_is_tried_again(cx: &mut TestAppContext) {
     const UPDATE: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/update";
-    let (app, core) = with_a_failed_update(cx);
+    let (app, core) = with_a_failed_update(cx).await;
     let detail = json!({
         "namespace": GAME, "name": "Game", "description": "", "state": "outdated",
         "user_installed": true
@@ -188,8 +220,8 @@ async fn a_failed_job_is_tried_again(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_card_opens_the_version_its_job_names(cx: &mut TestAppContext) {
-    let (app, _core) = with_a_failed_update(cx);
+async fn a_card_opens_the_version_its_job_names(cx: &mut TestAppContext) {
+    let (app, _core) = with_a_failed_update(cx).await;
     let shown = app.clone();
     let (_, window) = open(cx, shown);
     click(window, "downloads.tile.game");
@@ -197,8 +229,23 @@ fn a_card_opens_the_version_its_job_names(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_cards_of_both_grids_have_the_menu_of_their_arrow(cx: &mut TestAppContext) {
-    let (app, _) = with_downloads(cx);
+async fn the_place_of_the_large_card_belongs_to_its_arrow(cx: &mut TestAppContext) {
+    let (app, _) = with_downloads(cx).await;
+    let shown = app.clone();
+    let (view, window) = open(cx, shown);
+    let current = view.read_with(window, |view, _| view.page.current.clone());
+    let place = format!("downloads.current:{}", current.expect("a job").namespace);
+    click(window, "downloads.current.banner");
+    app.read_with(window, |app, _| {
+        assert!(app.flight.place_of(&place).is_some());
+        let opened = app.opened_card().map(|card| card.place.clone());
+        assert_eq!(opened, Some(place.into()));
+    });
+}
+
+#[gpui::test]
+async fn the_cards_of_both_grids_have_the_menu_of_their_arrow(cx: &mut TestAppContext) {
+    let (app, _) = with_downloads(cx).await;
     cx.update(|cx| install_menu(cx, PicksFromTheMenu("Open")));
     let shown = app.clone();
     let (_, window) = open(cx, shown);
@@ -212,8 +259,8 @@ fn the_cards_of_both_grids_have_the_menu_of_their_arrow(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-fn the_page_is_drawn_again_when_the_day_changes(cx: &mut TestAppContext) {
-    let (view, now, window) = open_an_hour_before_midnight(cx);
+async fn the_page_is_drawn_again_when_the_day_changes(cx: &mut TestAppContext) {
+    let (view, now, window) = open_an_hour_before_midnight(cx).await;
     let drawn = Rc::new(Cell::new(0));
     let counted = drawn.clone();
     let _watching =
@@ -238,8 +285,8 @@ fn the_page_is_drawn_again_when_the_day_changes(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_time_is_asked_again_when_the_window_becomes_active(cx: &mut TestAppContext) {
-    let (view, now, window) = open_an_hour_before_midnight(cx);
+async fn the_time_is_asked_again_when_the_window_becomes_active(cx: &mut TestAppContext) {
+    let (view, now, window) = open_an_hour_before_midnight(cx).await;
     let after_a_sleep = MIDNIGHT + DAY_MS;
     window.deactivate_window();
     now.set(after_a_sleep);
@@ -252,7 +299,7 @@ fn the_time_is_asked_again_when_the_window_becomes_active(cx: &mut TestAppContex
 
 #[gpui::test]
 async fn a_card_dropped_beside_another_takes_its_place_in_the_queue(cx: &mut TestAppContext) {
-    let (app, core) = with_downloads(cx);
+    let (app, core) = with_downloads(cx).await;
     core.route_status(Method::Post, MOVE_POSTGRES, ACCEPTED, None);
     let (view, window) = open(cx, app);
     let other = window.debug_bounds("downloads.tile.minecraft").unwrap();
@@ -270,10 +317,10 @@ async fn a_card_dropped_beside_another_takes_its_place_in_the_queue(cx: &mut Tes
 }
 
 #[gpui::test]
-fn a_card_over_the_large_one_would_be_downloaded_now_and_over_itself_stays(
+async fn a_card_over_the_large_one_would_be_downloaded_now_and_over_itself_stays(
     cx: &mut TestAppContext
 ) {
-    let (app, _) = with_downloads(cx);
+    let (app, _) = with_downloads(cx).await;
     let (view, window) = open(cx, app);
     let large = center(window, "downloads.current");
     let itself = center(window, "downloads.tile.postgres");
@@ -287,7 +334,7 @@ fn a_card_over_the_large_one_would_be_downloaded_now_and_over_itself_stays(
 
 #[gpui::test]
 async fn a_refused_request_is_told(cx: &mut TestAppContext) {
-    let (app, core) = with_downloads(cx);
+    let (app, core) = with_downloads(cx).await;
     core.route_fn(Method::Post, "/v0/download/caddy/pause", |_| async {
         Err(ApiError::new("its steps have started", 422))
     });
@@ -302,8 +349,8 @@ async fn a_refused_request_is_told(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_card_and_the_large_banner_open_their_arrow(cx: &mut TestAppContext) {
-    let (app, _) = with_downloads(cx);
+async fn a_card_and_the_large_banner_open_their_arrow(cx: &mut TestAppContext) {
+    let (app, _) = with_downloads(cx).await;
     let shown = app.clone();
     let (_, window) = open(cx, shown);
     for (pressed, arrow) in [
@@ -317,8 +364,8 @@ fn a_card_and_the_large_banner_open_their_arrow(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_page_takes_the_colours_of_the_download_at_the_front(cx: &mut TestAppContext) {
-    let (app, _) = with_downloads(cx);
+async fn the_page_takes_the_colours_of_the_download_at_the_front(cx: &mut TestAppContext) {
+    let (app, _) = with_downloads(cx).await;
     let shown = app.clone();
     let (_, window) = open(cx, shown);
     let art = app.read_with(window, |app, _| app.named_art());
@@ -329,8 +376,8 @@ fn the_page_takes_the_colours_of_the_download_at_the_front(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn a_queue_with_nothing_in_it_says_so(cx: &mut TestAppContext) {
-    let (app, _) = with_downloads(cx);
+async fn a_queue_with_nothing_in_it_says_so(cx: &mut TestAppContext) {
+    let (app, _) = with_downloads(cx).await;
     app.read_with(cx, |app, _| {
         let nothing = DownloadQueue::default();
         app.services
@@ -345,11 +392,45 @@ fn a_queue_with_nothing_in_it_says_so(cx: &mut TestAppContext) {
 
 #[gpui::test]
 async fn a_host_without_downloads_leads_to_discover(cx: &mut TestAppContext) {
-    let (app, _) = with_downloads(cx);
+    let (app, _) = with_downloads(cx).await;
     let host = app.read_with(cx, |app, _| app.services.host.clone());
     let unknown = async { Err::<(), _>(ApiError::new("404 page not found", 404).into()) };
     host.ask(NewRoute::Downloads, unknown).await.unwrap_err();
     let shown = app.clone();
     let (_, window) = open(cx, shown);
     assert_eq!(route(&app, window), Route::Home);
+}
+
+#[gpui::test]
+async fn nothing_moves_when_a_job_waits_for_an_app_and_goes_on(cx: &mut TestAppContext) {
+    let mut before = None;
+    for waiting_for in [None, Some(GAME.to_owned()), None] {
+        let (app, _) = core_app(cx).await;
+        let job = |id: &str| DownloadJob {
+            id: id.into(),
+            namespace: GAME.into(),
+            stage: DownloadStage::Installing,
+            total: Some(1),
+            received: 1,
+            waiting_for: waiting_for.clone(),
+            ..DownloadJob::default()
+        };
+        let queue = DownloadQueue {
+            jobs: vec![job("now"), job("then")],
+            ..DownloadQueue::default()
+        };
+        app.read_with(cx, |app, _| {
+            let downloads = &app.services.downloads;
+            downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+        });
+        let (_, window) = open(cx, app);
+        window.run_until_parked();
+        let places = [
+            "downloads.current",
+            "downloads.progress",
+            "downloads.tile.then",
+        ]
+        .map(|part| window.debug_bounds(part).expect(part));
+        assert_eq!(*before.get_or_insert(places), places);
+    }
 }

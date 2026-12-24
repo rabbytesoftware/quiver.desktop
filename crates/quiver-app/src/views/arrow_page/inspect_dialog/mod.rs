@@ -72,7 +72,7 @@ impl InspectDialog {
         follow_store(cx, host.store(), Self::read_again);
         let banner = arrow.read(cx).banner().clone();
         let following = [
-            cx.observe(&arrow, |dialog, _, cx| dialog.read_again(cx)),
+            cx.observe(&arrow, |dialog, _, cx| dialog.follow_the_arrow(cx)),
             cx.observe(&banner, |_, _, cx| cx.notify()),
         ];
         let mut dialog = Self {
@@ -85,6 +85,17 @@ impl InspectDialog {
         };
         dialog.read_again(cx);
         dialog
+    }
+
+    fn follow_the_arrow(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let arrow = self.arrow.read(cx);
+        if arrow.detail().is_none() {
+            return close(&arrow.app().clone(), cx);
+        }
+        self.read_again(cx);
     }
 
     fn read_again(

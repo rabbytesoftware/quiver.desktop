@@ -1,0 +1,327 @@
+use std::rc::Rc;
+
+use gpui::{App, Context, Entity, WeakEntity};
+use quiver_state::arrow_details::banner::Action;
+use quiver_state::arrow_details::invoke::{StartAnswer, StartRequest};
+use quiver_state::arrow_details::tries::ClosedRun;
+use quiver_state::settings::{QuiverPart, UpdateCard};
+use quiver_state::Result;
+
+use super::CoreSettings;
+use crate::model::AppModel;
+use crate::views::starting::{self, Asked, AskedFrom};
+
+impl CoreSettings {
+    pub(super) fn update_part(
+        &mut self,
+        part: QuiverPart,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(entry) = &self.updates.card(part).entry else {
+            return;
+        };
+        let host = self.app.read(cx).services.host.id();
+        let request = StartRequest::new(&host, &entry.namespace, Action::Update);
+        self.send_update(part, request, cx);
+    }
+
+    fn send_update(
+        &mut self,
+        part: QuiverPart,
+        request: StartRequest,
+        cx: &mut Context<Self>,
+    ) {
+        let card = self.updates.card_mut(part);
+        card.begin_update();
+        let before = card.clone();
+        let (app, settings) = (self.app.clone(), cx.weak_entity());
+        let model = app.read(cx);
+        let (starts, from) = (model.services.starts.clone(), AskedFrom::page_of(model));
+        let sent = request.clone();
+        let answer = model
+            .handle()
+            .spawn(async move { starts.start(&sent).await });
+        cx.spawn(async move |_, cx| {
+            let Ok(answer) = answer.await else {
+                return;
+            };
+            let asked = Asked { request, from };
+            cx.update(|cx| {
+                if UpdateCard::has_begun(&answer) {
+                    close_what_failed(&before, &asked.request, app.read(cx));
+                }
+                tell(&app, &settings, part, asked, answer, cx);
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn update_answered(
+        &mut self,
+        part: QuiverPart,
+        asked: Asked,
+        answer: Result<StartAnswer>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.app.read(cx).services.host.id() != asked.request.host {
+            return;
+        }
+        self.updates.card_mut(part).answered(&answer);
+        self.read_jobs(cx);
+        cx.notify();
+        if UpdateCard::is_all_told(&answer) {
+            return;
+        }
+        self.hand_over(part, asked, answer, cx);
+    }
+
+    fn hand_over(
+        &mut self,
+        part: QuiverPart,
+        asked: Asked,
+        answer: Result<StartAnswer>,
+        cx: &mut Context<Self>,
+    ) {
+        let (app, settings) = (self.app.clone(), cx.weak_entity());
+        let on_yes = Rc::new(move |allowed: StartRequest, cx: &mut App| {
+            let Some(settings) = showing(&settings, part, &allowed, cx) else {
+                return starting::start(&app, allowed, cx);
+            };
+            settings.update(cx, |settings, cx| settings.send_update(part, allowed, cx));
+        });
+        self.app.update(cx, |model, cx| {
+            starting::answered(model, asked, answer, on_yes, cx);
+        });
+    }
+}
+
+fn close_what_failed(
+    before: &UpdateCard,
+    request: &StartRequest,
+    app: &AppModel,
+) {
+    if let Some(failed) = before.newest_job.failed_update() {
+        app.services
+            .downloads
+            .close_failure(&request.host, &failed.job);
+    }
+    if let Some(last) = before.failed_run() {
+        let run = ClosedRun::of(last);
+        let tries = app.services.starts.tries();
+        tries.close_run(&request.host, &request.namespace, &run);
+    }
+}
+
+fn showing(
+    settings: &WeakEntity<CoreSettings>,
+    part: QuiverPart,
+    request: &StartRequest,
+    cx: &App,
+) -> Option<Entity<CoreSettings>> {
+    settings.upgrade().filter(|settings| {
+        let card = settings.read(cx).updates.card(part);
+        card.is_for(&request.namespace)
+    })
+}
+
+fn tell(
+    app: &Entity<AppModel>,
+    settings: &WeakEntity<CoreSettings>,
+    part: QuiverPart,
+    asked: Asked,
+    answer: Result<StartAnswer>,
+    cx: &mut App,
+) {
+    let Some(settings) = showing(settings, part, &asked.request, cx) else {
+        return app.update(cx, |model, cx| starting::finish(model, asked, answer, cx));
+    };
+    settings.update(cx, |settings, cx| {
+        settings.update_answered(part, asked, answer, cx);
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+    use quiver_state::arrow_details::invoke::ActionFailure;
+    use quiver_state::consent::ConsentQuestion;
+    use quiver_state::core_api::{ApiError, Method};
+    use quiver_state::domain::ConnectionStatus;
+    use quiver_state::settings::{Release, SettingsTab, UpdateStep};
+    use quiver_state::Error;
+
+    use super::*;
+    use crate::model::Route;
+    use crate::views::consent::{CONFIRM, CONSENT_MODAL};
+    use crate::views::settings::core::testing::{
+        core_settings, know, nightly, stable, update_of, with_two_versions,
+    };
+    use crate::views::starting::testing::{core_app, press, wait_for, ModalsOf};
+
+    const CORE: QuiverPart = QuiverPart::Core;
+
+    fn asked() -> Asked {
+        Asked {
+            request: StartRequest::new("local", &stable(), Action::Update),
+            from: AskedFrom::Page(Route::Home),
+        }
+    }
+
+    fn question() -> StartAnswer {
+        StartAnswer::AskConsent(ConsentQuestion {
+            arrow: "Quiver Core".into(),
+            action: Action::Update,
+            groups: Vec::new(),
+            permissions: Vec::new(),
+        })
+    }
+
+    fn sent_card() -> UpdateCard {
+        let mut card = UpdateCard::default();
+        card.available = Some(Release::named("v2"));
+        card.begin_update();
+        card
+    }
+
+    fn engine_page() -> Route {
+        Route::Settings {
+            tab: SettingsTab::Engine,
+        }
+    }
+
+    #[gpui::test]
+    async fn the_update_is_sent_for_the_version_that_is_used(cx: &mut TestAppContext) {
+        let (app, core) = with_two_versions(cx).await;
+        let settings = core_settings(app, cx);
+        settings.update(cx, |settings, cx| {
+            settings.take(UpdateStep::Update, CORE, cx);
+        });
+        core.wait_call(Method::Post, &update_of(&stable())).await;
+        assert_eq!(core.calls_to(Method::Post, &update_of(&nightly())), 0);
+    }
+
+    #[gpui::test]
+    async fn an_answer_the_card_tells_opens_nothing_else(cx: &mut TestAppContext) {
+        let (app, _core) = core_app(cx).await;
+        app.update(cx, |model, cx| model.navigate(engine_page(), cx));
+        let settings = core_settings(app.clone(), cx);
+        settings.update(cx, |settings, cx| {
+            *settings.updates.card_mut(CORE) = sent_card();
+            settings.update_answered(CORE, asked(), Err(Error::HostChanged), cx);
+            let mut wanted = sent_card();
+            wanted.answered(&Err(Error::HostChanged));
+            assert_eq!(settings.updates.card(CORE), &wanted);
+        });
+        app.read_with(cx, |model, _| {
+            assert_eq!((model.route(), model.toast()), (&engine_page(), None));
+        });
+    }
+
+    #[gpui::test]
+    async fn an_answer_of_another_host_is_dropped(cx: &mut TestAppContext) {
+        let (app, _core) = core_app(cx).await;
+        app.update(cx, |model, _| model.services.host.enter("home-lab"));
+        let settings = core_settings(app, cx);
+        settings.update(cx, |settings, cx| {
+            *settings.updates.card_mut(CORE) = sent_card();
+            settings.update_answered(CORE, asked(), Ok(StartAnswer::UpToDate), cx);
+            assert_eq!(settings.updates.card(CORE), &sent_card());
+        });
+    }
+
+    #[gpui::test]
+    async fn an_answer_for_a_row_that_is_not_shown_any_more_is_told_elsewhere(
+        cx: &mut TestAppContext
+    ) {
+        let (app, _core) = with_two_versions(cx).await;
+        let settings = core_settings(app.clone(), cx);
+        let before = settings.read_with(cx, |settings, _| settings.updates.clone());
+        let asked = Asked {
+            request: StartRequest::new("local", &nightly(), Action::Update),
+            from: AskedFrom::Page(engine_page()),
+        };
+        let shown = settings.downgrade();
+        let refused = Error::Api(ApiError::new("no room left", 422));
+        cx.update(|cx| tell(&app, &shown, CORE, asked, Err(refused), cx));
+        settings.read_with(cx, |settings, _| assert_eq!(settings.updates, before));
+        assert!(app.read_with(cx, |model, _| model.toast()).is_some());
+    }
+
+    #[gpui::test]
+    async fn a_yes_for_a_row_that_is_not_shown_any_more_leaves_the_card_alone(
+        cx: &mut TestAppContext
+    ) {
+        let (app, core) = with_two_versions(cx).await;
+        know(&core, &nightly());
+        core.route_status(Method::Post, &update_of(&nightly()), 202, None);
+        app.update(cx, |model, cx| {
+            model.services.status.set_status(ConnectionStatus::Ready);
+            model.navigate(engine_page(), cx);
+        });
+        let settings = core_settings(app.clone(), cx);
+        let asked = Asked {
+            request: StartRequest::new("local", &nightly(), Action::Update),
+            from: AskedFrom::Page(engine_page()),
+        };
+        settings.update(cx, |settings, cx| {
+            settings.update_answered(CORE, asked, Ok(question()), cx);
+        });
+        let shown = app.clone();
+        let (_, window) = cx.add_window_view(move |_, _| ModalsOf(shown));
+        window.run_until_parked();
+        press(window, CONFIRM);
+        settings.read_with(window, |settings, _| {
+            assert!(!settings.updates.card(CORE).is_update_sent);
+        });
+        core.wait_call(Method::Post, &update_of(&nightly())).await;
+    }
+
+    #[gpui::test]
+    async fn a_failure_after_a_yes_shows_on_the_card_and_leaves_the_page_open(
+        cx: &mut TestAppContext
+    ) {
+        let (app, core) = with_two_versions(cx).await;
+        core.route_error(Method::Post, &update_of(&stable()), 422, "no room left");
+        app.update(cx, |model, cx| model.navigate(engine_page(), cx));
+        let settings = core_settings(app.clone(), cx);
+        settings.update(cx, |settings, cx| {
+            settings.update_answered(CORE, asked(), Ok(question()), cx);
+        });
+        let shown = app.clone();
+        let (_, window) = cx.add_window_view(move |_, _| ModalsOf(shown));
+        window.run_until_parked();
+        press(window, CONFIRM);
+        wait_for(&settings, window, |settings| {
+            settings.updates.card(CORE).update_error.is_some()
+        })
+        .await;
+        settings.read_with(window, |settings, _| {
+            let refused = ActionFailure {
+                status: Some(422),
+                message: "no room left".into(),
+            };
+            assert_eq!(settings.updates.card(CORE).update_error, Some(refused));
+        });
+        app.read_with(window, |model, _| {
+            assert_eq!(model.route(), &engine_page());
+            assert!(!model.modals.is_open(CONSENT_MODAL));
+        });
+    }
+
+    #[gpui::test]
+    async fn what_core_refused_is_told_when_the_settings_are_closed(cx: &mut TestAppContext) {
+        let (app, core) = with_two_versions(cx).await;
+        core.route_error(Method::Post, &update_of(&stable()), 422, "no room left");
+        app.update(cx, |model, cx| model.navigate(engine_page(), cx));
+        let settings = core_settings(app.clone(), cx);
+        settings.update(cx, |settings, cx| {
+            settings.take(UpdateStep::Update, CORE, cx);
+        });
+        drop(settings);
+        app.update(cx, |model, cx| model.navigate(Route::Library, cx));
+        wait_for(&app, cx, |model| model.toast().is_some()).await;
+        app.read_with(cx, |model, _| assert_eq!(model.route(), &Route::Library));
+    }
+}

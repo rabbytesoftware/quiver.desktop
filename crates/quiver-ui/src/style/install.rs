@@ -4,7 +4,9 @@ use gpui_component::Root;
 use quiver_theme::gradient::Backing;
 use quiver_theme::{FontFamily, Mode, Radius, Tokens};
 
+use crate::presses::forget_unfinished_presses;
 use crate::style::quiver_theme::QuiverTheme;
+use crate::surfaces::alerts::alert_guard::AlertGuard;
 use crate::surfaces::modals::tab_keys::bind_tab_keys;
 
 const SELECTION_OPACITY: f32 = 0.3;
@@ -20,6 +22,7 @@ pub fn install(
     if !cx.has_global::<Theme>() {
         gpui_component::init(cx);
         bind_tab_keys(cx);
+        forget_unfinished_presses(cx);
     }
     let quiver = QuiverTheme::new(mode, backing, tokens);
     cx.set_global(quiver);
@@ -76,7 +79,9 @@ pub fn window_root(
     window: &mut Window,
     cx: &mut App,
 ) -> Entity<Root> {
-    cx.new(|cx| Root::new(view, window, cx))
+    let view = view.into();
+    let guarded = cx.new(|cx| AlertGuard::around(view, window, cx));
+    cx.new(|cx| Root::new(guarded, window, cx))
 }
 
 #[cfg(test)]

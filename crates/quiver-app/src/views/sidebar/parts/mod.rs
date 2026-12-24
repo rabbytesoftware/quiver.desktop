@@ -1,3 +1,2 @@
-mod tabs;
-
-pub(super) use tabs::tabs;
+pub(super) mod drag;
+mod first_launch;

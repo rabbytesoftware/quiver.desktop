@@ -39,7 +39,7 @@ async fn the_window_closes_with_the_run_that_serves_it_and_start_opens_it_again(
     assert_eq!(status, 503);
     app.shot("short-ended").await;
 
-    app.click("sidebar.tab.home").await;
+    app.click("sidebar.mode.discover").await;
     let (recent, library) = (
         format!("home.recents.tile.{ns}"),
         format!("home.library.tile.{ns}"),

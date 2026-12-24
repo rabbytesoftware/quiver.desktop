@@ -90,7 +90,7 @@ mod tests {
 
     fn service() -> (ProtocolService, String) {
         let hosts = Arc::new(ArrowHosts::new());
-        let host = hosts.register("github.com/user/chat");
+        let host = hosts.register("local", "github.com/user/chat");
         (ProtocolService::new(hosts, Arc::new(Echo)), host)
     }
 

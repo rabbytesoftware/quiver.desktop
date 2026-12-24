@@ -1,6 +1,7 @@
 use super::notice::notice;
 use super::{Hero, MetaRow, PageInput, PageNotice, Requirement, SideCard};
 use crate::arrow_details::banner::{action_row, ActionRow};
+use crate::downloads::named_among;
 use crate::extensions::{extensions_section, ExtensionsSection};
 use crate::i18n::Translator;
 
@@ -30,7 +31,13 @@ impl ArrowPage {
         };
         Self {
             hero: Hero::of(detail),
-            row: action_row(detail, input.downloads, input.platform, tr),
+            row: action_row(
+                detail,
+                input.downloads,
+                input.platform,
+                named_among(input.entries),
+                tr,
+            ),
             notice: notice(input, tr),
             meta: MetaRow::of(input),
             extensions: extensions_section(detail, input.entries),

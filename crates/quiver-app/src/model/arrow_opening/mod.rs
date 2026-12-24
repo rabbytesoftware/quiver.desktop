@@ -61,8 +61,8 @@ mod tests {
     const SETTINGS: Option<ArrowDialog> = Some(ArrowDialog::Settings);
 
     #[gpui::test]
-    fn the_page_of_the_version_that_is_named_opens(cx: &mut TestAppContext) {
-        let (app, _core) = core_app(cx);
+    async fn the_page_of_the_version_that_is_named_opens(cx: &mut TestAppContext) {
+        let (app, _core) = core_app(cx).await;
         app.update(cx, |model, cx| {
             for (kept, from, named, expected) in [
                 (&[GAME, NIGHTLY][..], Route::Home, NIGHTLY, NIGHTLY),
@@ -80,8 +80,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_dialog_is_given_once_and_to_its_own_arrow_only(cx: &mut TestAppContext) {
-        let (app, _core) = core_app(cx);
+    async fn a_dialog_is_given_once_and_to_its_own_arrow_only(cx: &mut TestAppContext) {
+        let (app, _core) = core_app(cx).await;
         app.update(cx, |model, cx| {
             keep(model, &[(GAME, None), (NIGHTLY, None)]);
             for from in [Route::Home, Route::arrow(GAME)] {
@@ -95,8 +95,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_dialog_is_forgotten_when_its_page_is_left(cx: &mut TestAppContext) {
-        let (app, _core) = core_app(cx);
+    async fn a_dialog_is_forgotten_when_its_page_is_left(cx: &mut TestAppContext) {
+        let (app, _core) = core_app(cx).await;
         app.update(cx, |model, cx| {
             let leaves: [fn(&mut AppModel, &mut Context<AppModel>); 4] = [
                 |model, cx| model.back(cx),
@@ -114,8 +114,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_dialog_asked_on_one_host_does_not_open_on_another(cx: &mut TestAppContext) {
-        let (app, _core) = core_app(cx);
+    async fn a_dialog_asked_on_one_host_does_not_open_on_another(cx: &mut TestAppContext) {
+        let (app, _core) = core_app(cx).await;
         app.update(cx, |model, cx| {
             model.open_arrow(GAME, SETTINGS, cx);
             model.services.host.enter("studio");

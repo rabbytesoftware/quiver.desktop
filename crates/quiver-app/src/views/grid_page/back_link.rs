@@ -47,7 +47,7 @@ fn shown(
         (picture.into_any_element(), app.t(key))
     };
     match page {
-        Route::Home => named(IconName::Compass, nav::DISCOVER),
+        Route::Home | Route::FirstLaunch => named(IconName::Compass, nav::DISCOVER),
         Route::Downloads => named(IconName::ArrowLineDown, nav::DOWNLOADS),
         Route::Library => named(IconName::Books, home::LIBRARY),
         Route::Recommended => named(IconName::ListBullets, design::POPULAR_TITLE),

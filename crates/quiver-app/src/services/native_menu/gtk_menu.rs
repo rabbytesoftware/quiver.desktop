@@ -109,10 +109,10 @@ fn add(
     answer: &Answer,
 ) {
     match line {
-        MenuLine::Heading(label) => {
-            let heading = gtk::MenuItem::with_label(label);
-            heading.set_sensitive(false);
-            menu.append(&heading);
+        MenuLine::Heading(label) | MenuLine::Off(label) => {
+            let inert = gtk::MenuItem::with_label(label);
+            inert.set_sensitive(false);
+            menu.append(&inert);
         }
         MenuLine::Item(label) => {
             append(menu, position, &gtk::MenuItem::with_label(label), answer);

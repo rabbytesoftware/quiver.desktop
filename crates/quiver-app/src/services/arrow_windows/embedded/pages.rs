@@ -6,6 +6,8 @@ use quiver_arrow_host::WindowToHost;
 use super::page::look::PageLook;
 use super::page::{Page, PageWork};
 use super::page_job::PageJob;
+#[cfg(target_os = "linux")]
+use crate::services::gtk_thread;
 
 #[derive(Default)]
 pub(crate) struct Pages {
@@ -30,10 +32,14 @@ impl Pages {
             PageJob::Load(id, url) => self.with_page(id, |page| page.load(&url)),
             PageJob::Wear(look) => self.wear(look),
             PageJob::Rescale(window, scale) => self.rescale(window, scale),
-            #[cfg(target_os = "linux")]
-            PageJob::Settle(done) => {
-                done.send(()).ok();
+            PageJob::SaveTo(id, download, written) => {
+                self.with_page(id, |page| page.save_to(download, written));
             }
+            PageJob::EndAll => self.open.clear(),
+            #[cfg(target_os = "linux")]
+            PageJob::Settle(done) => gtk_thread::after_what_was_queued(move || {
+                done.send(()).ok();
+            }),
         }
     }
 
@@ -46,14 +52,16 @@ impl Pages {
         let outcome = match Page::open(work, self.look) {
             Ok(page) => {
                 self.open.insert(id, page);
-                WindowToHost::Ready
+                vec![WindowToHost::Ready]
             }
             Err(error) => {
                 log::error!("could not open the page of {name}: {error}");
-                WindowToHost::Failed
+                vec![WindowToHost::Failed, WindowToHost::Gone]
             }
         };
-        events.send(outcome).ok();
+        for message in outcome {
+            events.send(message).ok();
+        }
     }
 
     fn with_page(
@@ -100,6 +108,7 @@ mod tests {
     use tokio::sync::mpsc::unbounded_channel;
 
     use super::*;
+    use crate::services::arrow_windows::embedded::files_thread::FilesThread;
     use crate::services::arrow_windows::embedded::parent::ParentHandle;
     use crate::services::arrow_windows::embedded::thread::FakeThread;
 
@@ -112,13 +121,15 @@ mod tests {
             parent: ParentHandle::nowhere(),
             speaker: PageSpeaker::default(),
             places: Default::default(),
+            files: FilesThread::start().unwrap(),
             events,
             asks: unbounded_channel().0,
             thread: Arc::new(FakeThread::new().0),
         };
         let mut pages = Pages::default();
         pages.run(PageJob::Open(Box::new(work)));
-        assert_eq!(heard.try_recv(), Ok(WindowToHost::Failed));
+        let said = [heard.try_recv(), heard.try_recv()];
+        assert_eq!(said, [Ok(WindowToHost::Failed), Ok(WindowToHost::Gone)]);
         assert!(pages.open.is_empty());
     }
 }

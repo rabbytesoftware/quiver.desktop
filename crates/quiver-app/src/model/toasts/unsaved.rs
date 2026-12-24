@@ -40,12 +40,11 @@ mod tests {
     const A_TOAST: Duration = Duration::from_millis(2600);
 
     #[gpui::test]
-    fn every_edit_of_a_library_that_cannot_be_saved_is_told(cx: &mut TestAppContext) {
-        let runtime = Box::leak(Box::new(tokio::runtime::Runtime::new().unwrap()));
+    async fn every_edit_of_a_library_that_cannot_be_saved_is_told(cx: &mut TestAppContext) {
         let folder = tempfile::tempdir().unwrap();
         let library = LibraryStore::new(Arc::new(LibraryFile::open(folder.path())));
         library.enter(HOST);
-        let mut services = demo_services(runtime, cx);
+        let mut services = demo_services(cx).await;
         Arc::get_mut(&mut services).unwrap().library = library.clone();
         let app = cx.update(|cx| AppModel::install(cx, services, true));
         app.update(cx, |app, cx| app.tell_every_unsaved_edit(cx));
@@ -55,6 +54,7 @@ mod tests {
             let shown = app.read_with(cx, |app, _| app.toast());
             let line = "Library couldn't be saved";
             assert_eq!(shown, Some((ToastKind::Error, line.into())));
+            app.update(cx, |app, cx| app.toast_is_shown(cx));
             cx.executor().advance_clock(A_TOAST);
             cx.run_until_parked();
             assert_eq!(app.read_with(cx, |app, _| app.toast()), None);

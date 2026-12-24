@@ -9,6 +9,7 @@ use quiver_theme::gradient::Backing;
 use quiver_theme::Tokens;
 use quiver_ui::{install, QuiverTheme};
 
+use super::closing::quitting::LONGEST_WAIT_FOR_PAGES;
 use super::closing::{close_all_but, forget_closed, quitting, remember_all};
 use super::{open_window, page_look, quit_soon, WindowMemory, WindowPlan, MAIN_HEADER};
 use crate::model::app_model;
@@ -38,12 +39,15 @@ pub fn open_main_window(
         memory: WindowMemory::of_main(services.key_value.clone()),
         backing,
         pages: services.pages.clone(),
-        on_shown: services.on_shown(),
+        on_comeback: services.on_comeback(),
     };
     let opened = open_window(
         plan,
         cx,
-        |_, cx| close_the_others(cx),
+        |_, cx| {
+            close_the_others(cx);
+            None
+        },
         |window, cx| cx.new(|cx| AppShell::new(app, window, cx)),
     );
     let main = match opened {
@@ -59,12 +63,12 @@ pub fn open_main_window(
     Some(main)
 }
 
-pub fn bring_main_forward(cx: &mut App) {
+pub fn bring_main_forward(cx: &mut App) -> bool {
     let Some(&MainWindow(main)) = cx.try_global::<MainWindow>() else {
-        return;
+        return false;
     };
     main.update(cx, |_, window, _| window.activate_window())
-        .ok();
+        .is_ok()
 }
 
 fn dress(
@@ -93,11 +97,29 @@ fn end_with(
     quitting::prepare_dialogs_for_quitting();
     quitting::when_closed(main, cx, quit_soon);
     quitting::when_told(termination::asked_to_end(services.handle()), cx, quit_soon);
+    clean_up_with(services, cx);
+}
+
+fn clean_up_with(
+    services: Arc<AppServices>,
+    cx: &App,
+) {
     quitting::clean_up_first(cx, move |cx| {
         remember_all(cx);
         close_the_others(cx);
         services.shutdown();
+        end_pages(&services);
     });
+}
+
+fn end_pages(services: &AppServices) {
+    let Some(pages) = &services.pages else {
+        return;
+    };
+    pages.end_all();
+    if let Some(gone) = pages.all_gone_and_their_files_done() {
+        quitting::wait_for_pages(gone, LONGEST_WAIT_FOR_PAGES, services.handle());
+    }
 }
 
 fn close_the_others(cx: &mut App) {
@@ -108,10 +130,13 @@ fn close_the_others(cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use gpui::{Empty, TestAppContext};
     use quiver_state::i18n::Locale;
 
     use super::*;
+    use crate::demo::testing::demo_services;
 
     #[test]
     fn a_page_s_dialog_has_the_words_of_the_language_in_use() {
@@ -129,11 +154,35 @@ mod tests {
         arrow
             .update(cx, |_, window, _| window.activate_window())
             .unwrap();
-        cx.update(bring_main_forward);
+        assert!(!cx.update(bring_main_forward));
         assert!(cx.update(|cx| cx.active_window()) == Some(arrow));
 
         cx.update(|cx| cx.set_global(MainWindow(main)));
-        cx.update(bring_main_forward);
+        assert!(cx.update(bring_main_forward));
         assert!(cx.update(|cx| cx.active_window()) == Some(main));
+
+        main.update(cx, |_, window, _| window.remove_window())
+            .unwrap();
+        assert!(!cx.update(bring_main_forward));
+    }
+
+    #[gpui::test]
+    async fn quiver_has_not_ended_before_the_files_of_its_pages_are_done(cx: &mut TestAppContext) {
+        let (pages, inbox) = EmbeddedPages::with_files_done_by_hand();
+        let mut services = demo_services(cx).await;
+        Arc::get_mut(&mut services).unwrap().pages = Some(Arc::new(pages));
+        cx.update(|cx| clean_up_with(services, cx));
+
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let done = seen.clone();
+        let files = std::thread::spawn(move || {
+            let somebody_waits = inbox.recv().unwrap();
+            done.lock().unwrap().push("the files are done");
+            somebody_waits();
+        });
+        cx.update(|cx| cx.shutdown());
+        seen.lock().unwrap().push("Quiver ends");
+        assert_eq!(*seen.lock().unwrap(), ["the files are done", "Quiver ends"]);
+        files.join().unwrap();
     }
 }

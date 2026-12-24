@@ -112,15 +112,12 @@ mod tests {
     #[test]
     fn labels_resolve_through_the_catalogue() {
         let badge = badge_for(ArrowState::Updating, true, BadgePolicy::ActivityOnly).unwrap();
-        assert_eq!(
-            crate::i18n::Translator::default().t(badge.label().unwrap()),
-            "Updating…"
-        );
-        assert!(TileBadge {
+        let words = crate::i18n::Translator::default();
+        let custom = TileBadge {
             kind: TileBadgeKind::Custom("3 arrows".into()),
-            glyph: None
-        }
-        .label()
-        .is_none());
+            glyph: None,
+        };
+        assert_eq!(badge.text(&words), "Updating…");
+        assert_eq!(custom.text(&words), "3 arrows");
     }
 }

@@ -9,6 +9,7 @@ use crate::buttons::button_tone::ButtonTone;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::surfaces::tooltips::tip::Tip;
 use crate::surfaces::tooltips::tip_ext::TipExt;
+use crate::text::cut_text::CutText;
 
 const HEIGHT: f32 = 44.0;
 const WIDTH: f32 = 180.0;
@@ -99,15 +100,19 @@ impl RenderOnce for ProgressBlock {
     ) -> impl IntoElement {
         let tone = ButtonTone::Banner(BannerRole::Main, self.ink);
         let face = tone.look(&cx.quiver().palette).rest;
-        let step = div()
-            .truncate()
-            .text_size(px(STEP_TEXT))
-            .opacity(STEP_OPACITY)
-            .child(self.step);
+        let is_one_line = self.step.is_empty();
+        let step = (!is_one_line).then(|| {
+            div()
+                .debug_selector(|| "progress-step".into())
+                .text_size(px(STEP_TEXT))
+                .opacity(STEP_OPACITY)
+                .child(CutText::new(self.step))
+        });
         let verb = div()
-            .truncate()
+            .debug_selector(|| "progress-verb".into())
+            .max_w_full()
             .font_weight(FontWeight::SEMIBOLD)
-            .child(self.verb);
+            .child(CutText::new(self.verb));
         let bar = div()
             .absolute()
             .left_0()
@@ -129,6 +134,7 @@ impl RenderOnce for ProgressBlock {
             .flex_none()
             .flex_col()
             .justify_center()
+            .when(is_one_line, |block| block.items_center())
             .overflow_hidden()
             .w(px(self.width))
             .h(px(self.height))
@@ -139,7 +145,7 @@ impl RenderOnce for ProgressBlock {
             .text_size(px(TEXT))
             .line_height(relative(LINE))
             .child(verb)
-            .child(step)
+            .children(step)
             .child(bar)
             .children(self.children);
         match self.tooltip {

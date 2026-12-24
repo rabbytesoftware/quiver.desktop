@@ -15,13 +15,14 @@ pub struct ActionRow {
 fn shown_block(
     detail: &ArrowDetail,
     downloads: &HostDownloads,
+    name_of: impl Fn(&str) -> String,
     tr: &Translator,
 ) -> Option<ProgressBlock> {
     let job = downloads.active_job(&detail.namespace);
     let (state, run) = (detail.state, detail.active_run.as_ref());
     match (Situation::of(detail, job), job) {
         (Situation::MethodBeside, _) => Some(run_block(detail.side_run.as_ref(), state, tr)),
-        (_, Some(job)) => Some(job_block(job, downloads, run, tr)),
+        (_, Some(job)) => Some(job_block(job, downloads, run, name_of, tr)),
         (Situation::Working, None) => Some(run_block(run, state, tr)),
         _ => None,
     }
@@ -31,6 +32,7 @@ pub fn action_row(
     detail: &ArrowDetail,
     downloads: &HostDownloads,
     platform: &str,
+    name_of: impl Fn(&str) -> String,
     tr: &Translator,
 ) -> ActionRow {
     let Offer { main, icons, menu } = Offer::of(detail, downloads, platform);
@@ -38,7 +40,7 @@ pub fn action_row(
         info: main
             .as_ref()
             .and_then(|action| StepPreview::of(detail, platform, action, tr)),
-        block: shown_block(detail, downloads, tr),
+        block: shown_block(detail, downloads, name_of, tr),
         main,
         icons,
         menu,

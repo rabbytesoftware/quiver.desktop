@@ -3,6 +3,7 @@ use gpui::{
     Pixels, Window,
 };
 
+use crate::surfaces::layers::ids_around::IdsAround;
 use crate::surfaces::layers::late::Late;
 use crate::surfaces::layers::layer_content::LayerContent;
 use crate::surfaces::layers::nesting;
@@ -79,6 +80,7 @@ impl Element for Layer {
             element,
             offset: window.element_offset(),
             priority: self.priority,
+            around: IdsAround::here(window),
         };
         if let Some(late) = nesting::hold(late) {
             window.defer_draw(late.element, late.offset, late.priority);

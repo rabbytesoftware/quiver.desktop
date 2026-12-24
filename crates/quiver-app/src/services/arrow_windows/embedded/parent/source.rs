@@ -26,6 +26,6 @@ impl HasWindowHandle for Source {
 }
 
 #[cfg(target_os = "linux")]
-pub(super) fn xlib(id: std::ffi::c_ulong) -> RawWindowHandle {
-    RawWindowHandle::Xlib(raw_window_handle::XlibWindowHandle::new(id))
+pub(super) fn xlib(id: u32) -> RawWindowHandle {
+    RawWindowHandle::Xlib(raw_window_handle::XlibWindowHandle::new(id.into()))
 }

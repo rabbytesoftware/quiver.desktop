@@ -26,6 +26,7 @@ pub struct BuildReadout {
     id: ElementId,
     label: SharedString,
     lines: Vec<(SharedString, SharedString)>,
+    is_still: bool,
     on_click: Option<ClickFn>,
 }
 
@@ -38,6 +39,7 @@ impl BuildReadout {
             id: id.into(),
             label: label.into(),
             lines: Vec::new(),
+            is_still: false,
             on_click: None,
         }
     }
@@ -48,6 +50,14 @@ impl BuildReadout {
         build: impl Into<SharedString>,
     ) -> Self {
         self.lines.push((name.into(), build.into()));
+        self
+    }
+
+    pub fn still(
+        mut self,
+        is_still: bool,
+    ) -> Self {
+        self.is_still = is_still;
         self
     }
 
@@ -86,7 +96,7 @@ impl RenderOnce for BuildReadout {
         );
         let button = Pressable {
             id: self.id,
-            enabled: true,
+            enabled: !self.is_still,
             ring: FocusRing::around(palette.tint, RADIUS, 0.0),
             on_click: self.on_click,
         };
@@ -104,10 +114,13 @@ impl RenderOnce for BuildReadout {
             .line_height(px(LINE))
             .whitespace_nowrap()
             .text_color(palette.sidebar_muted_foreground)
-            .hover(move |style| style.bg(wash).text_color(ink))
             .children(self.lines.into_iter().map(line))
             .child(reported)
-            .tip(tooltip(self.label))
+            .when(!self.is_still, |button| {
+                button
+                    .hover(move |style| style.bg(wash).text_color(ink))
+                    .tip(tooltip(self.label))
+            })
     }
 }
 

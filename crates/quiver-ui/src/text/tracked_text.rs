@@ -115,6 +115,14 @@ impl TrackedText {
         }
     }
 
+    pub(crate) fn drawn_width(
+        &self,
+        window: &Window,
+    ) -> Pixels {
+        let shaped = ShapedText::of(self.words(), &self.look(window), window);
+        shaped.width().max(px(0.0)).ceil()
+    }
+
     pub(crate) fn is_cut_at(
         &self,
         width: f32,
@@ -148,8 +156,7 @@ impl RenderOnce for TrackedText {
             return WrappedText(self).into_any_element();
         }
         let height = px(self.line_height);
-        let shaped = ShapedText::of(self.words(), &self.look(window), window);
-        let width = shaped.width().max(px(0.0)).ceil();
+        let width = self.drawn_width(window);
         let line = canvas(
             |_, _, _| (),
             move |bounds, (), window, _| self.paint(bounds, window),

@@ -8,8 +8,8 @@ use crate::shell::testing::tap;
 use crate::views::console::ConsoleDock;
 
 #[gpui::test]
-fn an_opened_console_has_the_keyboard_and_escape_closes_it(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn an_opened_console_has_the_keyboard_and_escape_closes_it(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     assert!(!rig.has_keyboard());
     rig.open();
     assert!(rig.has_keyboard());
@@ -19,8 +19,8 @@ fn an_opened_console_has_the_keyboard_and_escape_closes_it(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn a_closed_console_gives_the_keyboard_back_to_what_had_it(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn a_closed_console_gives_the_keyboard_back_to_what_had_it(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     let page = rig.page.read_with(rig.cx, |page, _| page.focus.clone());
     rig.cx.update(|window, _| window.focus(&page));
     rig.open();
@@ -30,8 +30,8 @@ fn a_closed_console_gives_the_keyboard_back_to_what_had_it(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn a_closed_console_leaves_the_keyboard_where_someone_took_it(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn a_closed_console_leaves_the_keyboard_where_someone_took_it(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     let page = rig.page.read_with(rig.cx, |page, _| page.focus.clone());
     rig.open();
     rig.cx.update(|window, _| window.focus(&page));
@@ -42,8 +42,8 @@ fn a_closed_console_leaves_the_keyboard_where_someone_took_it(cx: &mut TestAppCo
 }
 
 #[gpui::test]
-fn enter_runs_what_is_written_and_the_arrow_keys_bring_it_back(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn enter_runs_what_is_written_and_the_arrow_keys_bring_it_back(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     for command in ["clear", "help"] {
         rig.write(command);
@@ -71,8 +71,8 @@ fn enter_runs_what_is_written_and_the_arrow_keys_bring_it_back(cx: &mut TestAppC
 }
 
 #[gpui::test]
-fn a_command_brought_back_and_changed_is_kept_like_any_other_draft(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn a_command_brought_back_and_changed_is_kept_like_any_other_draft(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     for command in ["clear", "help"] {
         rig.write(command);
@@ -92,8 +92,8 @@ fn a_command_brought_back_and_changed_is_kept_like_any_other_draft(cx: &mut Test
 }
 
 #[gpui::test]
-fn a_core_without_a_console_leaves_the_line_in_the_prompt(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn a_core_without_a_console_leaves_the_line_in_the_prompt(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     let before = rig.count();
     rig.dock.update(rig.cx, |dock, _| {
@@ -105,16 +105,11 @@ fn a_core_without_a_console_leaves_the_line_in_the_prompt(cx: &mut TestAppContex
 }
 
 #[gpui::test]
-fn another_host_never_gets_what_was_written_for_the_one_before(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn another_host_never_gets_what_was_written_for_the_one_before(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     rig.write("arrow remove");
-    let switch = |model: &AppModel, _: &gpui::App| {
-        let connections = &model.services.connections;
-        connections.set_from_event(connections.snapshot().connections, "mock-home-lab");
-    };
-    rig.app.read_with(rig.cx, switch);
-    rig.cx.run_until_parked();
+    rig.go_to_another_host();
     assert_eq!(rig.written(), "");
     tap("up", rig.cx);
     assert_eq!(rig.written(), "");
@@ -122,8 +117,8 @@ fn another_host_never_gets_what_was_written_for_the_one_before(cx: &mut TestAppC
 }
 
 #[gpui::test]
-fn tab_completes_a_command_and_keeps_the_keyboard(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn tab_completes_a_command_and_keeps_the_keyboard(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     let table = vec![ConsoleCommand {
         path: vec!["install".into()],
@@ -142,8 +137,8 @@ fn tab_completes_a_command_and_keeps_the_keyboard(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn ctrl_c_ends_what_runs_and_says_nothing_when_nothing_does(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn ctrl_c_ends_what_runs_and_says_nothing_when_nothing_does(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     let before = rig.count();
     tap(CANCEL, rig.cx);
@@ -166,8 +161,8 @@ fn ctrl_c_ends_what_runs_and_says_nothing_when_nothing_does(cx: &mut TestAppCont
 }
 
 #[gpui::test]
-fn an_arrow_key_with_nowhere_to_go_leaves_the_caret_where_it_is(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn an_arrow_key_with_nowhere_to_go_leaves_the_caret_where_it_is(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     rig.write("list");
     tap("enter", rig.cx);

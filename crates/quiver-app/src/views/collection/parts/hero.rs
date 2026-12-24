@@ -15,6 +15,9 @@ use crate::views::collection::CollectionView;
 use crate::views::grid_page::content_width;
 use crate::views::tiles;
 
+const FOLLOW: &str = "collection.follow";
+const UNFOLLOW: &str = "collection.unfollow";
+
 pub(in crate::views::collection) fn hero(
     view: &CollectionView,
     detail: &CollectionDetail,
@@ -60,19 +63,13 @@ fn follow_button(
     cx: &Context<CollectionView>,
 ) -> Button {
     let label = view.app.read(cx).t(follow_label(is_followed));
-    let (icon, state) = match is_followed {
-        true => (IconName::Check, "checked"),
-        false => (IconName::Plus, ""),
+    let (id, icon, state) = match is_followed {
+        true => (UNFOLLOW, IconName::Check, "checked"),
+        false => (FOLLOW, IconName::Plus, ""),
     };
     let is_free = !view.is_follow_pending;
-    let reported = probe(
-        "collection.follow",
-        Kind::Button,
-        label.clone(),
-        is_free,
-        state,
-    );
-    Button::new("collection.follow")
+    let reported = probe(id, Kind::Button, label.clone(), is_free, state);
+    Button::new(id)
         .tone(ButtonTone::Banner(BannerRole::Main, ink))
         .size(ButtonSize::Large)
         .height(height)
@@ -89,12 +86,13 @@ mod tests {
     use quiver_state::core_api::Method;
     use quiver_ui::ToastKind;
 
+    use super::{FOLLOW, UNFOLLOW};
     use crate::views::collection::tests::GAMES;
     use crate::views::collection::CollectionView;
     use crate::views::showing::{click, show};
     use crate::views::starting::testing::{core_app, wait_for};
 
-    const FOLLOW: &str = "/v0/collection/github.com%2Frabbyte%2Fgame-servers/follow";
+    const FOLLOWING: &str = "/v0/collection/github.com%2Frabbyte%2Fgame-servers/follow";
 
     fn is_followed(
         view: &Entity<CollectionView>,
@@ -107,19 +105,34 @@ mod tests {
 
     #[gpui::test]
     async fn a_follow_that_fails_is_told(cx: &mut TestAppContext) {
-        let (app, core) = core_app(cx);
+        let (app, core) = core_app(cx).await;
         let shown = app.clone();
         let (view, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
-        let refused = ("Couldn't unfollow Game Servers", ToastKind::Error, true);
-        let left = ("Unfollowed Game Servers", ToastKind::Success, false);
-        let lost = ("Couldn't follow Game Servers", ToastKind::Error, false);
-        core.route_error(Method::Delete, FOLLOW, 503, "no answer");
-        core.route_error(Method::Post, FOLLOW, 503, "no answer");
-        for (line, kind, expected) in [refused, left, lost] {
+        let refused = (
+            UNFOLLOW,
+            "Couldn't unfollow Game Servers",
+            ToastKind::Error,
+            true,
+        );
+        let left = (
+            UNFOLLOW,
+            "Unfollowed Game Servers",
+            ToastKind::Success,
+            false,
+        );
+        let lost = (
+            FOLLOW,
+            "Couldn't follow Game Servers",
+            ToastKind::Error,
+            false,
+        );
+        core.route_error(Method::Delete, FOLLOWING, 503, "no answer");
+        core.route_error(Method::Post, FOLLOWING, 503, "no answer");
+        for (button, line, kind, expected) in [refused, left, lost] {
             if kind == ToastKind::Success {
-                core.route_status(Method::Delete, FOLLOW, 204, None);
+                core.route_status(Method::Delete, FOLLOWING, 204, None);
             }
-            click(window, "collection.follow");
+            click(window, button);
             let told = Some((kind, line.into()));
             wait_for(&app, window, |app| app.toast() == told).await;
             window.run_until_parked();
@@ -129,11 +142,11 @@ mod tests {
 
     #[gpui::test]
     async fn follow_flips_and_says_so(cx: &mut TestAppContext) {
-        let (app, core) = core_app(cx);
+        let (app, core) = core_app(cx).await;
         let shown = app.clone();
         let (view, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
-        core.route_status(Method::Delete, FOLLOW, 204, None);
-        click(window, "collection.follow");
+        core.route_status(Method::Delete, FOLLOWING, 204, None);
+        click(window, UNFOLLOW);
         wait_for(&app, window, |app| app.toast().is_some()).await;
         let toast = app.read_with(window, |app, _| app.toast());
         assert_eq!(

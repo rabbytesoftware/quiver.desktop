@@ -33,7 +33,7 @@ fn request(uri: &str) -> ArrowRequest {
 
 fn setup() -> (ArrowHosts, String) {
     let hosts = ArrowHosts::new();
-    let host = hosts.register("github.com/user/chat");
+    let host = hosts.register("local", "github.com/user/chat");
     (hosts, host)
 }
 
@@ -103,7 +103,7 @@ async fn windows_style_host_resolves() {
 #[tokio::test]
 async fn windows_localhost_form_resolves_and_the_bare_label_does_not() {
     let (hosts, _) = setup();
-    let label = crate::hosts::host_label("github.com/user/chat");
+    let label = crate::hosts::host_label("local", "github.com/user/chat");
     let stub = Stub::new(ok("x", "text/plain"));
     let resp = get(
         stub.clone(),

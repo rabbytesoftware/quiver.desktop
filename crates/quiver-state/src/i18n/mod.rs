@@ -3,12 +3,14 @@
 //! `t(key)` / `t_with(key, params)` resolve against the locale in force; a key missing from a
 //! non-source locale falls back to the source locale (English).
 
+mod civil_time;
 pub mod detect;
 pub mod en;
 pub mod format;
 mod message;
 mod preference;
 
+pub use civil_time::CivilTime;
 pub use detect::{detect_locale, locale_forced, match_locale};
 pub use message::{Key, Message, Param, Params};
 pub use preference::{normalise_preference, LocalePreference};

@@ -10,13 +10,18 @@ use quiver_theme::FontFamily;
 
 use crate::buttons::round_button::RoundButton;
 use crate::inspect::{probe, Kind};
+use crate::motion::flights::perch::Perch;
+use crate::motion::flights::perched::Perched;
 use crate::pictures::arrow_icon::ArrowIcon;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
 use crate::style::palette::hsla;
 use crate::style::pressable::{ClickFn, Pressable};
+use crate::style::tab_place::keeps_place::KeepsPlace;
 use crate::text::tracked_text::TrackedText;
+use crate::text::wrapped_text::wrapping_box;
+use crate::tiles::flying::flying_art::FlyingArt;
 use crate::tiles::large::banner_notice::BannerNotice;
 use crate::tiles::large::ground::ground;
 use crate::tiles::large::large_art::LargeArt;
@@ -54,6 +59,7 @@ pub struct LargeCard {
     actions: Vec<AnyElement>,
     details: Option<RoundButton>,
     on_banner: Option<ClickFn>,
+    perch: Option<Perch>,
 }
 
 impl LargeCard {
@@ -76,6 +82,7 @@ impl LargeCard {
             actions: Vec::new(),
             details: None,
             on_banner: None,
+            perch: None,
         }
     }
 
@@ -131,6 +138,14 @@ impl LargeCard {
         self
     }
 
+    pub fn perch(
+        mut self,
+        perch: Perch,
+    ) -> Self {
+        self.perch = Some(perch);
+        self
+    }
+
     pub fn on_banner(
         mut self,
         act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -158,13 +173,19 @@ impl LargeCard {
             .items_center()
             .gap(px(TITLE_ICON_GAP * size))
             .children(icon)
-            .child(marked(&self.id, "name").min_w_0().child(name))
+            .child(marked(&self.id, "name").child(name))
     }
 
-    fn words(self) -> Div {
+    fn words(
+        self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Div {
         let (fit, ink) = (self.fit, Self::ink(self.surface.as_ref()));
         let title = self.title(ink);
         let id = self.id.clone();
+        let acting = acting(self.actions, self.details);
+        let acting = acting.keeps_place(child_id(&self.id, "actions"), window, cx);
         let description = match self.notice {
             Some(notice) => notice.into_any_element(),
             None => describing(self.description, fit.description, ink).into_any_element(),
@@ -190,13 +211,13 @@ impl LargeCard {
                     .child(description),
             )
             .children(self.notes)
-            .child(acting(self.actions, self.details))
+            .child(acting)
             .child(div().mt_auto())
     }
 
     fn still(
         &self,
-        art: LargeArt,
+        art: AnyElement,
     ) -> Div {
         let place = format!("{}.banner", self.id);
         let selector = place.clone();
@@ -216,10 +237,14 @@ impl LargeCard {
         cx: &mut App,
     ) -> AnyElement {
         let (width, height) = (self.fit.banner_width, self.fit.banner_height());
+        let flying = self.art.clone();
+        let in_flight =
+            move |looks, share, size| FlyingArt::new(flying.clone(), looks, share, size);
         let art = LargeArt {
             art: self.art.clone(),
             corners: Corners::default(),
         };
+        let art = Perched::new(art, self.perch.clone(), in_flight).into_any_element();
         let Some(act) = self.on_banner.clone() else {
             return self.still(art).into_any_element();
         };
@@ -262,7 +287,7 @@ impl RenderOnce for LargeCard {
     ) -> impl IntoElement {
         let (selector, fit) = (self.id.to_string(), self.fit);
         let banner = self.banner(window, cx);
-        let is_drawn = self.art.banner.is_none();
+        let is_drawn = self.art.is_drawn(cx);
         let ground = ground(
             self.surface.as_ref(),
             is_drawn,
@@ -277,7 +302,7 @@ impl RenderOnce for LargeCard {
             .flex()
             .w_full()
             .child(ground);
-        let words = self.words();
+        let words = self.words(window, cx);
         if fit.is_stacked {
             return card.flex_col().child(banner).child(words);
         }
@@ -291,7 +316,7 @@ fn marked(
     part: &'static str,
 ) -> Div {
     let selector = format!("{id}.{part}");
-    div().debug_selector(move || selector)
+    wrapping_box().debug_selector(move || selector)
 }
 
 pub(super) fn naming(

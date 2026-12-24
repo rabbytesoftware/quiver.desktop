@@ -1,5 +1,6 @@
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui::{AnyWindowHandle, TestAppContext, VisualTestContext};
 use quiver_arrow_host::{HostToWindow, WindowToHost};
@@ -18,6 +19,7 @@ use super::super::OwnWindowsDeps;
 use super::*;
 use crate::model::Route;
 use crate::services::{ArrowWindows, ParentHandle};
+use crate::views::alert_in_hand::AlertInHand;
 use crate::views::consent::{CONFIRM, CONSENT_MODAL};
 use crate::views::starting::testing::{
     core_app, press, wait_for, ModalsOf, GAME, START_GAME, STOP_GAME,
@@ -25,6 +27,8 @@ use crate::views::starting::testing::{
 
 const DETAILS: &str = "arrow-window.github.com/acme/game.details";
 const STOP: &str = "arrow-window.github.com/acme/game.stop";
+
+const A_TOAST: Duration = Duration::from_millis(2600);
 
 struct Setup {
     app: Entity<AppModel>,
@@ -34,8 +38,8 @@ struct Setup {
 }
 
 impl Setup {
-    fn new(cx: &mut TestAppContext) -> Self {
-        let (app, core) = core_app(cx);
+    async fn new(cx: &mut TestAppContext) -> Self {
+        let (app, core) = core_app(cx).await;
         let (windows, launcher) = fake_windows();
         cx.update(|cx| {
             let services = &app.read(cx).services;
@@ -47,7 +51,7 @@ impl Setup {
             services.status.set_status(ConnectionStatus::Ready);
             let deps = OwnWindowsDeps {
                 windows: windows.clone(),
-                expect_window: Rc::new(|| Box::new(|_| Some(ParentHandle::nowhere()))),
+                find_parent: Rc::new(|_, _| Some(ParentHandle::nowhere())),
                 ..OwnWindowsDeps::of(&app, Backing::Opaque, cx)
             };
             OwnWindows::install(deps, cx);
@@ -111,8 +115,8 @@ impl Setup {
         cx.run_until_parked();
     }
 
-    fn opened(cx: &mut TestAppContext) -> (Self, AnyWindowHandle) {
-        let setup = Self::new(cx);
+    async fn opened(cx: &mut TestAppContext) -> (Self, AnyWindowHandle) {
+        let setup = Self::new(cx).await;
         setup.ask(Action::Start, cx);
         setup.becomes(ArrowState::Running, Some(true), cx);
         let window = own_window(cx).unwrap();
@@ -145,7 +149,7 @@ fn own_window(cx: &mut TestAppContext) -> Option<AnyWindowHandle> {
 
 #[gpui::test]
 async fn an_allowed_start_opens_the_window_once_the_interface_answers(cx: &mut TestAppContext) {
-    let setup = Setup::new(cx);
+    let setup = Setup::new(cx).await;
     cx.update(|cx| starting::act(&setup.app, GAME, Action::Start, cx));
     wait_for(&setup.app, cx, |model| model.modals.is_open(CONSENT_MODAL)).await;
     let shown = setup.app.clone();
@@ -162,7 +166,7 @@ async fn an_allowed_start_opens_the_window_once_the_interface_answers(cx: &mut T
 
 #[gpui::test]
 async fn stop_in_the_window_closes_it_and_stops_the_arrow(cx: &mut TestAppContext) {
-    let (setup, window) = Setup::opened(cx);
+    let (setup, window) = Setup::opened(cx).await;
     let mut shown = VisualTestContext::from_window(window, cx);
     shown.run_until_parked();
     press(&mut shown, STOP);
@@ -172,8 +176,10 @@ async fn stop_in_the_window_closes_it_and_stops_the_arrow(cx: &mut TestAppContex
 }
 
 #[gpui::test]
-fn a_running_arrow_is_opened_in_its_own_window_and_then_brought_forward(cx: &mut TestAppContext) {
-    let setup = Setup::new(cx);
+async fn a_running_arrow_is_opened_in_its_own_window_and_then_brought_forward(
+    cx: &mut TestAppContext
+) {
+    let setup = Setup::new(cx).await;
     setup.becomes(ArrowState::Running, Some(true), cx);
     assert!(own_window(cx).is_none());
     setup.open_own_window(cx);
@@ -192,8 +198,8 @@ fn a_running_arrow_is_opened_in_its_own_window_and_then_brought_forward(cx: &mut
 }
 
 #[gpui::test]
-fn details_shows_the_arrows_page_and_leaves_the_window_open(cx: &mut TestAppContext) {
-    let (setup, window) = Setup::opened(cx);
+async fn details_shows_the_arrows_page_and_leaves_the_window_open(cx: &mut TestAppContext) {
+    let (setup, window) = Setup::opened(cx).await;
     let mut shown = VisualTestContext::from_window(window, cx);
     shown.run_until_parked();
     press(&mut shown, DETAILS);
@@ -203,16 +209,16 @@ fn details_shows_the_arrows_page_and_leaves_the_window_open(cx: &mut TestAppCont
 }
 
 #[gpui::test]
-fn an_arrow_that_stops_by_itself_closes_its_window(cx: &mut TestAppContext) {
-    let (setup, _) = Setup::opened(cx);
+async fn an_arrow_that_stops_by_itself_closes_its_window(cx: &mut TestAppContext) {
+    let (setup, _) = Setup::opened(cx).await;
     setup.becomes(ArrowState::Ready, None, cx);
     assert!(cx.windows().is_empty());
     assert_eq!(setup.stops(), 0);
 }
 
 #[gpui::test]
-fn a_restart_keeps_the_window_and_loads_its_page_again(cx: &mut TestAppContext) {
-    let (setup, window) = Setup::opened(cx);
+async fn a_restart_keeps_the_window_and_loads_its_page_again(cx: &mut TestAppContext) {
+    let (setup, window) = Setup::opened(cx).await;
     setup.ask(Action::Restart, cx);
     setup.launcher.told();
     setup.becomes(ArrowState::Stopping, None, cx);
@@ -227,7 +233,7 @@ fn a_restart_keeps_the_window_and_loads_its_page_again(cx: &mut TestAppContext) 
 
 #[gpui::test]
 async fn a_page_that_cannot_be_made_is_told_and_stops_nothing(cx: &mut TestAppContext) {
-    let (setup, _) = Setup::opened(cx);
+    let (setup, _) = Setup::opened(cx).await;
     let mut events = setup.windows.subscribe();
     setup.launcher.page_says(WindowToHost::Failed);
     events.recv().await.unwrap();
@@ -239,4 +245,32 @@ async fn a_page_that_cannot_be_made_is_told_and_stops_nothing(cx: &mut TestAppCo
         assert_eq!(model.toast(), Some((ToastKind::Error, line.into())));
         assert!(model.hosting.is_empty());
     });
+}
+
+#[gpui::test]
+async fn a_file_a_page_could_not_save_is_told_in_its_window(cx: &mut TestAppContext) {
+    let (setup, _) = Setup::opened(cx).await;
+    let alert = cx.update(AlertInHand::install);
+    let mut events = setup.windows.subscribe();
+    let name = "a.txt".to_owned();
+    setup.launcher.page_says(WindowToHost::NotSaved { name });
+    events.recv().await.unwrap();
+    cx.run_until_parked();
+    assert_eq!(cx.windows().len(), 1);
+    let notice = AlertNotice {
+        line: "Couldn't save a.txt".into(),
+        agree: "OK".into(),
+    };
+    assert_eq!(alert.notice(), Some(notice));
+    assert_eq!(setup.app.read_with(cx, |model, _| model.toast()), None);
+
+    cx.update(|cx| OwnWindows::close(cx, GAME));
+    cx.update(|cx| OwnWindows::not_saved(GAME, "b.txt".to_owned(), cx));
+    for line in ["Couldn't save a.txt", "Couldn't save b.txt"] {
+        let toast = setup.app.read_with(cx, |model, _| model.toast());
+        assert_eq!(toast, Some((ToastKind::Error, line.into())));
+        setup.app.update(cx, |model, cx| model.toast_is_shown(cx));
+        cx.executor().advance_clock(A_TOAST);
+        cx.run_until_parked();
+    }
 }

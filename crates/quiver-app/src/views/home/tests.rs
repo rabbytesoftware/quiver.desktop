@@ -3,13 +3,13 @@ use gpui::{TestAppContext, VisualTestContext};
 use quiver_state::domain::Home;
 
 use super::*;
-use crate::demo::apply_scenario;
 use crate::demo::testing::fill_library;
+use crate::demo::{apply_scenario, Scenario};
 use crate::views::showing::{app_of_the_boards, click, show};
 
 #[gpui::test]
-fn every_link_of_discover_goes_to_its_page(cx: &mut TestAppContext) {
-    let app = app_of_the_boards(cx);
+async fn every_link_of_discover_goes_to_its_page(cx: &mut TestAppContext) {
+    let app = app_of_the_boards(cx).await;
     let shown = app.clone();
     let (_, window) = show(cx, |cx| HomeView::new(shown, cx));
     for (link, page) in [
@@ -28,8 +28,8 @@ fn every_link_of_discover_goes_to_its_page(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_tag_narrows_popular_and_leaves_the_large_card(cx: &mut TestAppContext) {
-    let app = app_of_the_boards(cx);
+async fn a_tag_narrows_popular_and_leaves_the_large_card(cx: &mut TestAppContext) {
+    let app = app_of_the_boards(cx).await;
     let (view, window) = show(cx, |cx| HomeView::new(app, cx));
     let large = |window: &mut VisualTestContext| {
         view.read_with(window, |view, _| {
@@ -51,8 +51,8 @@ fn a_tag_narrows_popular_and_leaves_the_large_card(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn discover_names_the_featured_arrow_for_its_colours(cx: &mut TestAppContext) {
-    let app = app_of_the_boards(cx);
+async fn discover_names_the_featured_arrow_for_its_colours(cx: &mut TestAppContext) {
+    let app = app_of_the_boards(cx).await;
     let shown = app.clone();
     let (view, window) = show(cx, |cx| HomeView::new(shown, cx));
     let featured = view.read_with(window, |view, _| view.model.art());
@@ -61,10 +61,10 @@ fn discover_names_the_featured_arrow_for_its_colours(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_device_with_nothing_yet_leads_to_the_search(cx: &mut TestAppContext) {
-    let app = app_of_the_boards(cx);
+async fn a_device_with_nothing_yet_leads_to_the_search(cx: &mut TestAppContext) {
+    let app = app_of_the_boards(cx).await;
     app.read_with(cx, |app, _| {
-        apply_scenario(app, "empty");
+        apply_scenario(app, Scenario::Empty);
         app.home
             .store()
             .update(|home| home.data = Some(Home::default()));
@@ -83,8 +83,8 @@ fn a_device_with_nothing_yet_leads_to_the_search(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn discover_follows_the_library_without_being_opened_again(cx: &mut TestAppContext) {
-    let app = app_of_the_boards(cx);
+async fn discover_follows_the_library_without_being_opened_again(cx: &mut TestAppContext) {
+    let app = app_of_the_boards(cx).await;
     let shown = app.clone();
     let (view, window) = show(cx, |cx| HomeView::new(shown, cx));
     let first = |window: &mut VisualTestContext| {

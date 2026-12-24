@@ -1,4 +1,8 @@
-use gpui::{Entity, TestAppContext};
+mod failed_read;
+mod waiting_job;
+mod where_the_keyboard_goes;
+
+use gpui::{Entity, TestAppContext, VisualTestContext};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::page::{NoticeAction, NoticeSource, PageNotice};
 use quiver_state::arrow_details::reading::ReadFailure;
@@ -10,6 +14,7 @@ use quiver_state::domain::{
 };
 use quiver_state::extensions::ExtensionsSection;
 use quiver_state::namespace::namespace_segment;
+use quiver_state::queries::keys::arrow_detail_key;
 use quiver_ui::install_menu;
 use serde_json::json;
 
@@ -18,7 +23,7 @@ use crate::model::{AppModel, ArrowDialog, Route};
 use crate::views::arrow_page::inspect_dialog::INSPECT;
 use crate::views::arrow_page::settings_dialog::SETTINGS;
 use crate::views::starting::testing::{
-    core_app, press, wait_for, PicksTheLast, GAME, START_GAME, STOP_GAME,
+    core_app, press, press_key, wait_for, PicksTheLast, GAME, START_GAME, STOP_GAME,
 };
 
 const HOST: &str = "local";
@@ -32,14 +37,22 @@ fn turn_to(
     rig: &mut PageRig<'_>,
     state: ArrowState,
 ) {
-    rig.app.update(rig.window, |model, _| {
+    turn(&rig.app, state, rig.window);
+}
+
+fn turn(
+    app: &Entity<AppModel>,
+    state: ArrowState,
+    window: &mut VisualTestContext,
+) {
+    app.read_with(window, |model, _| {
         model.services.arrows.apply_runtime_update(RuntimeUpdate {
             namespace: GAME.into(),
             state,
             ..RuntimeUpdate::default()
         });
     });
-    rig.window.run_until_parked();
+    window.run_until_parked();
 }
 
 fn is_open(
@@ -132,6 +145,9 @@ async fn the_dialogs_open_from_the_row_below_the_banner(cx: &mut TestAppContext)
         assert!(!is_open(&rig, dialog), "{dialog}");
         press(rig.window, button);
         assert!(is_open(&rig, dialog), "{dialog}");
+        rig.app
+            .update(rig.window, |model, cx| model.close_modal(dialog, cx));
+        rig.window.run_until_parked();
     }
 }
 
@@ -314,7 +330,7 @@ async fn an_arrow_that_was_read_stays_while_core_is_away(cx: &mut TestAppContext
 
 #[gpui::test]
 async fn an_arrow_never_read_is_read_when_core_is_back(cx: &mut TestAppContext) {
-    let (app, core) = core_app(cx);
+    let (app, core) = core_app(cx).await;
     serve(&core, GAME, json!({}));
     app.update(cx, |model, _| model.demo = false);
     set_status(&app, ConnectionStatus::Disconnected, cx);
@@ -328,6 +344,32 @@ async fn an_arrow_never_read_is_read_when_core_is_back(cx: &mut TestAppContext) 
     assert!(matches!(route(&rig), Route::Settings { .. }));
     set_status(&rig.app, ConnectionStatus::Ready, rig.window);
     wait_for(&rig.arrow(), rig.window, |arrow| arrow.page().is_some()).await;
+}
+
+#[gpui::test]
+async fn an_arrow_that_vanished_closes_its_dialog_and_leaves_the_keyboard_to_the_page(
+    cx: &mut TestAppContext
+) {
+    for (opener, dialog) in [
+        ("arrow.open-settings", SETTINGS),
+        ("arrow.open-inspect", INSPECT),
+    ] {
+        let rig = page_shown(&ALONE, json!({}), cx).await;
+        press(rig.window, opener);
+        assert!(is_open(&rig, dialog), "{dialog}");
+        rig.core
+            .route_error(Method::Get, &path_of(GAME), 404, "no such arrow");
+        let key = arrow_detail_key(GAME);
+        rig.app
+            .read_with(rig.window, |app, _| app.services.queries.invalidate(&key));
+        wait_for(&rig.arrow(), rig.window, |arrow| arrow.detail().is_none()).await;
+        rig.window.run_until_parked();
+        assert!(!is_open(&rig, dialog), "{dialog}");
+        rig.window.update(|window, _| window.focus_next());
+        rig.window.run_until_parked();
+        press_key(rig.window, "enter");
+        assert_eq!(route(&rig), Route::Home, "{dialog}");
+    }
 }
 
 #[gpui::test]
@@ -352,16 +394,16 @@ async fn the_longest_row_of_buttons_stays_beside_the_art_and_on_the_card(cx: &mu
         "arrow.job.pause",
         "arrow.job.cancel",
     ];
-    let mut rig = page_shown(&ALONE, json!({}), cx).await;
-    turn_to(&mut rig, ArrowState::Running);
-    queue(&mut rig, DownloadStage::Downloading);
     for (width, is_stacked) in [
         (1440.0, false),
         (1200.0, false),
         (1100.0, true),
         (800.0, true),
     ] {
+        let mut rig = page_shown(&ALONE, json!({}), cx).await;
         rig.in_a_window_of(width);
+        turn_to(&mut rig, ArrowState::Running);
+        queue(&mut rig, DownloadStage::Downloading);
         let mut bounds = |id| rig.window.debug_bounds(id).unwrap();
         let (card, art) = (bounds("arrow.hero"), bounds("arrow.hero.banner"));
         assert_eq!(art.origin == card.origin, is_stacked, "{width}");
@@ -428,40 +470,4 @@ async fn a_link_opens_in_the_browser(cx: &mut TestAppContext) {
 async fn an_arrow_that_accepts_nothing_has_no_extensions(cx: &mut TestAppContext) {
     let rig = page_shown(&ALONE, json!({}), cx).await;
     assert_eq!(rig.shown().extensions, ExtensionsSection::Nothing);
-}
-
-async fn failed(
-    status: u16,
-    cx: &mut TestAppContext,
-) -> PageRig<'_> {
-    let (app, core) = core_app(cx);
-    core.route_error(Method::Get, &path_of(GAME), status, "not today");
-    app.update(cx, |model, _| {
-        model.demo = false;
-        let status = quiver_state::domain::ConnectionStatus::Ready;
-        model.services.status.set_status(status);
-    });
-    let rig = page_of(app, core, GAME, cx);
-    wait_for(&rig.arrow(), rig.window, |arrow| arrow.failure().is_some()).await;
-    rig.window.run_until_parked();
-    rig
-}
-
-#[gpui::test]
-async fn an_arrow_nobody_knows_leads_to_discover(cx: &mut TestAppContext) {
-    let rig = failed(404, cx).await;
-    press(rig.window, "arrow.missing.discover");
-    assert_eq!(route(&rig), Route::Home);
-}
-
-#[gpui::test]
-async fn a_refused_read_can_be_tried_again(cx: &mut TestAppContext) {
-    let rig = failed(500, cx).await;
-    let failure = rig
-        .arrow()
-        .read_with(rig.window, |arrow, _| arrow.failure());
-    assert_eq!(failure, Some(ReadFailure::Refused));
-    serve(&rig.core, GAME, json!({}));
-    press(rig.window, "arrow.error.retry");
-    wait_for(&rig.arrow(), rig.window, |arrow| arrow.page().is_some()).await;
 }

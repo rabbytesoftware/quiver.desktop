@@ -3,6 +3,7 @@ use super::{NoticeAction, NoticeSource};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageNotice {
     pub line: String,
+    pub short: String,
     pub source: NoticeSource,
     pub action: Option<NoticeAction>,
 }

@@ -6,6 +6,7 @@ use quiver_platform::links::{LinkRule, LinkTarget};
 use quiver_platform::PageSpeaker;
 use wry::http::Request;
 
+use super::choice::Choice;
 use super::pace::Pace;
 use super::reply::PageReply;
 use super::waiting::Waiting;
@@ -58,19 +59,33 @@ impl PageGate {
     }
 
     #[must_use]
-    pub fn stays(
+    pub fn choice(
         &self,
+        link: &str,
+    ) -> Choice {
+        if self.is_a_file_of_the_page(link) {
+            return Choice::Download;
+        }
+        match self.rule.decide(link) {
+            LinkTarget::Page | LinkTarget::Frame => Choice::Stay,
+            LinkTarget::SystemBrowser => Choice::Browser,
+            LinkTarget::Refuse => Choice::Ignore,
+        }
+    }
+
+    pub fn acts_on(
+        &self,
+        choice: Choice,
         link: String,
         now: Instant,
-    ) -> bool {
-        match self.rule.decide(&link) {
-            LinkTarget::Page | LinkTarget::Frame => return true,
-            LinkTarget::SystemBrowser => self.leaves_for(link, now),
-            LinkTarget::Refuse => {
+    ) {
+        match choice {
+            Choice::Stay | Choice::Download => {}
+            Choice::Browser => self.leaves_for(link, now),
+            Choice::Ignore => {
                 log::warn!("an arrow's page asked for an address Quiver does not open");
             }
         }
-        false
     }
 
     pub fn opens(
@@ -97,8 +112,8 @@ impl PageGate {
         }
     }
 
-    #[cfg(target_os = "linux")]
-    pub fn made_the_file(
+    #[must_use]
+    pub fn is_a_file_of_the_page(
         &self,
         link: &str,
     ) -> bool {
@@ -118,7 +133,7 @@ impl PageGate {
         self.work.events.send(WindowToHost::Closed).ok();
     }
 
-    #[cfg_attr(target_os = "macos", expect(dead_code))]
+    #[cfg(any(test, not(target_os = "macos")))]
     pub fn presses(
         &self,
         chord: &'static str,
@@ -161,6 +176,7 @@ mod tests {
     use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
     use super::*;
+    use crate::services::arrow_windows::embedded::files_thread::FilesThread;
     use crate::services::arrow_windows::embedded::parent::ParentHandle;
     use crate::services::arrow_windows::embedded::thread::FakeThread;
 
@@ -186,6 +202,7 @@ mod tests {
                 parent: ParentHandle::nowhere(),
                 speaker: PageSpeaker::default(),
                 places: Default::default(),
+                files: FilesThread::start().unwrap(),
                 events: sent,
                 asks,
                 thread: Arc::new(thread),
@@ -234,21 +251,23 @@ mod tests {
     #[test]
     fn a_page_goes_only_where_the_rule_lets_it() {
         let site = "https://example.com/";
-        for (link, stays, asks) in [
-            (format!("{PAGE}next"), true, vec![]),
-            ("about:blank".to_owned(), true, vec![]),
+        for (link, wanted, asks) in [
+            (format!("{PAGE}next"), Choice::Stay, vec![]),
+            ("about:blank".to_owned(), Choice::Stay, vec![]),
             (
                 site.to_owned(),
-                false,
+                Choice::Browser,
                 vec![PageAsk::OpenLink(site.to_owned())],
             ),
-            (format!("blob:{PAGE}7f"), false, vec![]),
-            ("data:text/html,a".to_owned(), false, vec![]),
-            ("file:///etc/passwd".to_owned(), false, vec![]),
+            (format!("blob:{PAGE}7f"), Choice::Download, vec![]),
+            ("blob:null/7f".to_owned(), Choice::Ignore, vec![]),
+            ("data:text/html,a".to_owned(), Choice::Ignore, vec![]),
+            ("file:///etc/passwd".to_owned(), Choice::Ignore, vec![]),
         ] {
             let mut setup = Setup::new();
-            let now = Instant::now();
-            assert_eq!(setup.gate.stays(link.clone(), now), stays, "{link}");
+            assert_eq!(setup.gate.choice(&link), wanted, "{link}");
+            assert!(setup.asked().is_empty(), "{link}");
+            setup.gate.acts_on(wanted, link.clone(), Instant::now());
             assert!(setup.asked() == asks, "{link}");
         }
     }
@@ -274,9 +293,9 @@ mod tests {
         let (mut one, mut other) = (Setup::new(), Setup::new());
         let now = Instant::now();
         let link = |name: &str| format!("https://example.com/{name}");
-        assert!(!one.gate.stays(link("first"), now));
+        one.gate.acts_on(Choice::Browser, link("first"), now);
         one.gate.opens(link("second"), now);
-        assert!(!other.gate.stays(link("third"), now));
+        other.gate.acts_on(Choice::Browser, link("third"), now);
         assert!(one.asked() == [PageAsk::OpenLink(link("first"))]);
         assert!(other.asked() == [PageAsk::OpenLink(link("third"))]);
     }

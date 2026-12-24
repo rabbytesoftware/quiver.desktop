@@ -1,12 +1,16 @@
+use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::motion::moment::Moment;
 use crate::pictures::icon_name::IconName;
 use gpui::{
-    canvas, div, point, px, BoxShadow, Context, Div, InteractiveElement, IntoElement,
-    ParentElement, RenderImage, Stateful, StatefulInteractiveElement, Styled, Window,
+    canvas, div, point, px, BoxShadow, Context, Div, IntoElement, ParentElement, RenderImage,
+    SharedString, Stateful, Styled, Window,
 };
 use quiver_theme::gradient::{pages, Preset};
 
+use crate::style::focus_ring::FocusRing;
+use crate::style::pressable::Pressable;
 use crate::theme_picker::controls::picker_button::PickerButton;
 use crate::theme_picker::look::{color_of, Look, CARET_SIDE, FIELD_SIDE, SWATCH_SHADOW};
 use crate::theme_picker::picker::ThemePicker;
@@ -15,6 +19,7 @@ use crate::theme_picker::swatch_page::page_turn::PageTurn;
 
 const SWATCH: f32 = 26.0;
 const PAGE_MARGIN: f32 = 10.0;
+const RING_INSIDE: f32 = -1.0;
 const HAIRLINE: f32 = 0.5;
 const SHADOW_ROOM: f32 = 2.0;
 const PAGE_WIDTH: f32 = FIELD_SIDE - 2.0 * (CARET_SIDE + PAGE_MARGIN);
@@ -33,7 +38,7 @@ impl ThemePicker {
             .mx(px(PAGE_MARGIN))
             .py(px(SHADOW_ROOM))
             .overflow_hidden()
-            .child(strip(self, look, cx));
+            .child(strip(self, look, (window, cx)));
         div()
             .flex()
             .items_center()
@@ -65,7 +70,7 @@ fn caret(
     PickerButton::new(selector, label.clone(), icon, state)
         .side(CARET_SIDE)
         .on_press(cx.listener(move |picker, _, _, cx| {
-            let now = cx.background_executor().now();
+            let now = Moment::of(cx);
             picker.swatches.turn(turn, now);
             cx.notify();
         }))
@@ -74,15 +79,15 @@ fn caret(
 fn strip(
     picker: &ThemePicker,
     look: &Look,
-    cx: &mut Context<ThemePicker>,
+    (window, cx): (&mut Window, &mut Context<ThemePicker>),
 ) -> Div {
-    let now = cx.background_executor().now();
+    let now = Moment::of(cx);
     let offset = picker.swatches.slide.value(now);
     let sheets = pages().iter().enumerate().map(|(number, presets)| {
         let swatches = presets
             .iter()
             .enumerate()
-            .map(|(index, preset)| swatch(picker, (number, index), (preset, look), cx));
+            .map(|(index, preset)| swatch(picker, (number, index), (preset, look), (window, cx)));
         div()
             .flex()
             .flex_none()
@@ -98,24 +103,26 @@ fn swatch(
     picker: &ThemePicker,
     place: (usize, usize),
     drawn: (&'static Preset, &Look),
-    cx: &mut Context<ThemePicker>,
+    (window, cx): (&mut Window, &mut Context<ThemePicker>),
 ) -> Stateful<Div> {
     let ((page, index), (preset, look)) = (place, drawn);
     let number = page * pages()[0].len() + index;
     let art = picker.swatches.art.image(number);
     let flat = preset.swatch().first().filter(|_| art.is_none());
-    let face = div()
-        .id(("theme-swatch", number))
-        .relative()
-        .flex_none()
+    let press = cx.listener(move |picker: &mut ThemePicker, _, _, cx| {
+        picker.edit(|theme| theme.field_mut().apply(preset), cx);
+    });
+    let pressable = Pressable {
+        id: SharedString::from(format!("theme-swatch-{page}-{index}")).into(),
+        enabled: page == picker.swatches.page,
+        ring: FocusRing::around(look.palette().tint, SWATCH / 2.0, RING_INSIDE),
+        on_click: Some(Rc::new(press)),
+    };
+    let face = pressable
+        .element(window, cx)
         .size(px(SWATCH))
         .rounded_full()
-        .shadow(vec![hairline(look)])
-        .cursor_pointer()
-        .debug_selector(move || format!("theme-swatch-{page}-{index}"))
-        .on_click(cx.listener(move |picker, _, _, cx| {
-            picker.edit(|theme| theme.field_mut().apply(preset), cx);
-        }));
+        .shadow(vec![hairline(look)]);
     let face = flat
         .into_iter()
         .fold(face, |face, &color| face.bg(color_of(color)));
@@ -145,7 +152,7 @@ fn glows(image: Arc<RenderImage>) -> impl IntoElement {
 #[cfg(test)]
 mod tests {
     use gpui::TestAppContext;
-    use quiver_theme::gradient::SpaceTheme;
+    use quiver_theme::gradient::{pages, SpaceTheme};
 
     use crate::theme_picker::test_support::open;
 
@@ -165,5 +172,34 @@ mod tests {
             (f32::from(first.size.width) - 26.0).abs() < 0.5,
             "{first:?}"
         );
+    }
+
+    #[gpui::test]
+    fn a_swatch_is_taken_with_enter_and_with_space(cx: &mut TestAppContext) {
+        const AFTER_THE_SCHEMES: usize = 4;
+        for (key, index) in [("enter", 1), ("space", 2)] {
+            let mut editor = open(cx, SpaceTheme::default());
+            editor.walk_to(AFTER_THE_SCHEMES + index);
+            editor.tap(key);
+            let mut wanted = SpaceTheme::default();
+            wanted.field_mut().apply(&pages()[0][index]);
+            assert_eq!(editor.theme(), wanted, "{key}");
+        }
+    }
+    #[gpui::test]
+    fn the_keyboard_stays_at_a_caret_that_is_pressed_to_its_last_page(cx: &mut TestAppContext) {
+        const CARET: usize = 13;
+        let mut editor = open(cx, SpaceTheme::default());
+        let turns = pages().len() - 1;
+        editor.walk_to(CARET);
+        let forward = editor.focused();
+        assert!(editor.has_reached("theme-page-right-focused"));
+        for _ in 0..turns {
+            editor.tap("enter");
+            editor.settle();
+        }
+        assert_eq!(editor.focused(), forward);
+        editor.walk_to(1);
+        assert!(editor.has_reached("theme-knob-focused"));
     }
 }

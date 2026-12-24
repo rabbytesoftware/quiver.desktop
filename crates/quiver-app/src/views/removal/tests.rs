@@ -2,6 +2,7 @@ use gpui::{Empty, TestAppContext, VisualTestContext};
 use quiver_state::arrow_details::removal::Removal;
 use quiver_state::core_api::{FakeCoreApi, Method};
 use quiver_ui::{AlertAnswer, AlertRequest, AlertRole, ToastKind};
+use serde_json::json;
 
 use super::*;
 use crate::views::alert_in_hand::AlertInHand;
@@ -22,12 +23,12 @@ struct Asking<'a> {
     window: &'a mut VisualTestContext,
 }
 
-fn asking<'a>(
+async fn asking<'a>(
     rows: &[(&str, Option<&str>)],
     removal: Removal,
     cx: &'a mut TestAppContext,
 ) -> Asking<'a> {
-    let (app, core) = core_app(cx);
+    let (app, core) = core_app(cx).await;
     let alert = cx.update(AlertInHand::install);
     app.update(cx, |model, _| keep(model, rows));
     let (_, asked) = cx.add_window_view(|_, _| Empty);
@@ -63,7 +64,7 @@ impl Asking<'_> {
 
 #[gpui::test]
 async fn an_app_with_extensions_is_uninstalled_only_after_a_yes(cx: &mut TestAppContext) {
-    let asked = asking(WITH_MAPS, Removal::Uninstall, cx);
+    let asked = asking(WITH_MAPS, Removal::Uninstall, cx).await;
     assert_eq!((asked.has_dialog(), asked.alert.question()), (true, None));
     assert_eq!(asked.core.calls(), []);
     press(asked.window, CONFIRM);
@@ -73,7 +74,7 @@ async fn an_app_with_extensions_is_uninstalled_only_after_a_yes(cx: &mut TestApp
 
 #[gpui::test]
 async fn an_app_with_extensions_leaves_the_library_only_after_a_yes(cx: &mut TestAppContext) {
-    let asked = asking(WITH_MAPS, Removal::RemoveFromLibrary, cx);
+    let asked = asking(WITH_MAPS, Removal::RemoveFromLibrary, cx).await;
     is_not_installed(&asked.core);
     assert_eq!((asked.has_dialog(), asked.alert.question()), (true, None));
     assert_eq!(asked.core.calls(), []);
@@ -83,8 +84,8 @@ async fn an_app_with_extensions_leaves_the_library_only_after_a_yes(cx: &mut Tes
 }
 
 #[gpui::test]
-fn cancel_uninstalls_nothing(cx: &mut TestAppContext) {
-    let asked = asking(WITH_MAPS, Removal::Uninstall, cx);
+async fn cancel_uninstalls_nothing(cx: &mut TestAppContext) {
+    let asked = asking(WITH_MAPS, Removal::Uninstall, cx).await;
     press(asked.window, CANCEL);
     assert!(!asked.has_dialog());
     assert_eq!(asked.core.calls(), []);
@@ -92,7 +93,7 @@ fn cancel_uninstalls_nothing(cx: &mut TestAppContext) {
 
 #[gpui::test]
 async fn the_system_asks_before_an_arrow_leaves_the_library(cx: &mut TestAppContext) {
-    let asked = asking(ALONE, Removal::RemoveFromLibrary, cx);
+    let asked = asking(ALONE, Removal::RemoveFromLibrary, cx).await;
     is_not_installed(&asked.core);
     let question = AlertRequest {
         title: "Remove game?".into(),
@@ -109,15 +110,15 @@ async fn the_system_asks_before_an_arrow_leaves_the_library(cx: &mut TestAppCont
 }
 
 #[gpui::test]
-fn without_a_yes_the_arrow_stays(cx: &mut TestAppContext) {
-    let asked = asking(ALONE, Removal::RemoveFromLibrary, cx);
+async fn without_a_yes_the_arrow_stays(cx: &mut TestAppContext) {
+    let asked = asking(ALONE, Removal::RemoveFromLibrary, cx).await;
     asked.alert.answer(AlertAnswer::Cancel, asked.window);
     assert_eq!(asked.core.calls(), []);
 }
 
 #[gpui::test]
-fn a_yes_after_the_host_changed_removes_nothing_and_says_so(cx: &mut TestAppContext) {
-    let asked = asking(ALONE, Removal::RemoveFromLibrary, cx);
+async fn a_yes_after_the_host_changed_removes_nothing_and_says_so(cx: &mut TestAppContext) {
+    let asked = asking(ALONE, Removal::RemoveFromLibrary, cx).await;
     asked.go_to(OTHER_HOST);
     asked.alert.answer(AlertAnswer::Go, asked.window);
     asked.window.run_until_parked();
@@ -128,13 +129,118 @@ fn a_yes_after_the_host_changed_removes_nothing_and_says_so(cx: &mut TestAppCont
     });
 }
 
+impl Asking<'_> {
+    fn is_asked(&self) -> bool {
+        self.alert.question().is_some() || self.has_dialog()
+    }
+
+    fn list(
+        &self,
+        rows: &[(&str, Option<&str>)],
+    ) {
+        self.app
+            .read_with(self.window, |model, _| keep(model, rows));
+    }
+
+    async fn until_nothing_is_asked(&self) {
+        let window = &mut self.window.clone();
+        let alert = self.alert.clone();
+        wait_for(&self.app, window, |model| {
+            alert.question().is_none() && !model.modals.is_open(REMOVAL_MODAL)
+        })
+        .await;
+    }
+}
+
+#[gpui::test]
+async fn the_question_goes_away_with_its_arrow_and_not_with_another(cx: &mut TestAppContext) {
+    for rows in [ALONE, WITH_MAPS] {
+        let asked = asking(rows, Removal::RemoveFromLibrary, cx).await;
+        asked
+            .core
+            .route_error(Method::Get, GAME_PATH, 404, "no such arrow");
+        asked.list(ALONE);
+        asked.window.run_until_parked();
+        assert!(asked.is_asked());
+        asked.list(&[(MAPS, None)]);
+        asked.until_nothing_is_asked().await;
+        assert_eq!(asked.core.calls_to(Method::Delete, GAME_PATH), 0);
+    }
+}
+
+#[gpui::test]
+async fn a_question_asked_before_the_library_was_read_goes_away_as_well(cx: &mut TestAppContext) {
+    let asked = asking(&[], Removal::RemoveFromLibrary, cx).await;
+    asked
+        .core
+        .route_error(Method::Get, GAME_PATH, 404, "no such arrow");
+    asked.list(ALONE);
+    asked.window.run_until_parked();
+    assert!(asked.is_asked());
+    asked.list(&[]);
+    asked.until_nothing_is_asked().await;
+}
+
+#[gpui::test]
+async fn the_question_stays_while_core_says_the_arrow_is_installed(cx: &mut TestAppContext) {
+    let asked = asking(ALONE, Removal::RemoveFromLibrary, cx).await;
+    let detail = |state: &str| {
+        json!({
+            "namespace": GAME, "name": "Game", "state": state, "user_installed": false
+        })
+    };
+    asked.core.route(Method::Get, GAME_PATH, detail("ready"));
+    for (rows, asked_before) in [(&[][..], 0), (&[(MAPS, None)], 1)] {
+        asked.list(rows);
+        let core = asked.core.clone();
+        wait_for(&asked.app, asked.window, |_| {
+            core.calls_to(Method::Get, GAME_PATH) > asked_before
+        })
+        .await;
+    }
+    assert!(asked.is_asked());
+    asked.core.route(Method::Get, GAME_PATH, detail("absent"));
+    asked.list(&[]);
+    asked.until_nothing_is_asked().await;
+}
+
 #[gpui::test]
 async fn the_question_goes_away_with_the_host_it_was_asked_on(cx: &mut TestAppContext) {
-    let asked = asking(WITH_MAPS, Removal::Uninstall, cx);
+    let asked = asking(WITH_MAPS, Removal::Uninstall, cx).await;
     asked.go_to(OTHER_HOST);
     wait_for(&asked.app, asked.window, |model| {
         !model.modals.is_open(REMOVAL_MODAL)
     })
     .await;
     assert_eq!(asked.core.calls(), []);
+}
+
+#[gpui::test]
+async fn a_withdrawn_question_is_left_out_and_the_next_one_comes(cx: &mut TestAppContext) {
+    const ATLAS: &str = "github.com/acme/atlas@stable";
+    let asked = asking(ALONE, Removal::RemoveFromLibrary, cx).await;
+    asked.list(&[(GAME, None), (MAPS, None), (ATLAS, None)]);
+    let app = asked.app.clone();
+    let waiting = asked.window.update(|window, cx| {
+        [MAPS, ATLAS].map(|arrow| {
+            let from = AskedFrom::page_of(app.read(cx));
+            let removal = Removal::RemoveFromLibrary;
+            remove_from(&app, arrow, removal, from, window, cx).unwrap()
+        })
+    });
+    asked
+        .window
+        .update(|_, cx| waiting[0].withdraw(&asked.app, cx));
+    asked
+        .core
+        .route_error(Method::Get, GAME_PATH, 404, "no such arrow");
+    let title = |alert: &AlertInHand| alert.question().map(|question| question.title);
+    assert_eq!(title(&asked.alert), Some("Remove game?".into()));
+    asked.list(&[(MAPS, None), (ATLAS, None)]);
+    let alert = asked.alert.clone();
+    wait_for(&asked.app, asked.window, |_| {
+        title(&alert) == Some("Remove atlas?".into())
+    })
+    .await;
+    assert_eq!(waiting.map(|asked| asked.is_open()), [false, true]);
 }

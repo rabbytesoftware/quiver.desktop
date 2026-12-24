@@ -3,14 +3,13 @@ use std::sync::Arc;
 use tokio::time::Instant;
 
 use super::attempt::Attempt;
-use super::leaving::check_it_can_leave;
+use super::leaving::{check_it_can_leave, still_there};
 use super::{KeychainLimits, OwnRelease, StartAnswer, StartRequest};
 use crate::arrow_details::banner::UNINSTALL;
-use crate::arrow_details::tries::{Tried, Tries, TryFailure, Turn};
+use crate::arrow_details::tries::{Tried, Tries, TryEnd, Turn};
 use crate::core_api::CoreApi;
 use crate::domain::ArrowDetail;
 use crate::extensions::{removal_answer, RemovalAnswer};
-use crate::queries::arrow::fetch_arrow_detail;
 use crate::queries::keys::arrow_detail_prefix;
 use crate::queries::mutations::{Mutations, Variables};
 use crate::queries::{Host, QueryClient};
@@ -89,7 +88,8 @@ impl Starts {
             .values_to_end(host, namespace, &detail.variables, until)
             .await
             .unwrap_or_else(|err| {
-                log::warn!("{namespace}: ending without its values: {err}");
+                let reason = err.without_what_core_said();
+                log::warn!("{namespace}: ending without its values: {reason}");
                 Variables::new()
             })
     }
@@ -119,8 +119,18 @@ impl Starts {
         };
         let turn = turn.shown_on(&request.shown_on);
         let answer = self.attempt(request, &turn).await;
-        turn.end(TryFailure::of_start(&answer));
+        turn.end(TryEnd::of_start(&answer));
         answer
+    }
+
+    pub async fn has_left(
+        &self,
+        host: &str,
+        namespace: &str,
+    ) -> Result<bool> {
+        let api = self.pinned_to(host).await?;
+        let found = still_there(api.as_ref(), namespace).await?;
+        Ok(found.is_none())
     }
 
     async fn remove(
@@ -129,7 +139,10 @@ impl Starts {
         namespace: &str,
     ) -> Result<RemovalAnswer> {
         let api = self.pinned_to(host).await?;
-        let detail = fetch_arrow_detail(api.as_ref(), namespace).await?;
+        let Some(detail) = still_there(api.as_ref(), namespace).await? else {
+            self.queries.invalidate(&arrow_detail_prefix());
+            return Ok(RemovalAnswer::Gone);
+        };
         if Tried::Uninstall.is_running_in(&detail) {
             return Ok(RemovalAnswer::UnderWay);
         }
@@ -153,7 +166,7 @@ impl Starts {
             return Ok(RemovalAnswer::UnderWay);
         };
         let answer = self.remove(host, namespace).await;
-        turn.end(TryFailure::of_removal(&answer));
+        turn.end(TryEnd::of_removal(&answer));
         answer
     }
 
@@ -163,11 +176,17 @@ impl Starts {
         namespace: &str,
     ) -> Result<()> {
         let api = self.pinned_to(host).await?;
-        check_it_can_leave(api.as_ref(), &self.host, namespace).await?;
+        let Some(detail) = still_there(api.as_ref(), namespace).await? else {
+            self.queries.invalidate(&arrow_detail_prefix());
+            return Ok(());
+        };
+        check_it_can_leave(api.as_ref(), &self.host, &detail).await?;
         self.still_on(host)?;
         Mutations::new(api, self.queries.clone())
             .remove_arrow(namespace)
-            .await
+            .await?;
+        self.queries.invalidate(&arrow_detail_prefix());
+        Ok(())
     }
 
     pub async fn remove_from_library(
@@ -180,11 +199,10 @@ impl Starts {
             return Ok(());
         };
         let answer = self.leave(host, namespace).await;
-        turn.end(TryFailure::of_leaving(&answer));
+        turn.end(TryEnd::of_leaving(&answer));
         answer
     }
 }
 
 #[cfg(test)]
-#[path = "starts_tests/mod.rs"]
 mod tests;

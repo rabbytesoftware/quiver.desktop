@@ -1,6 +1,5 @@
 use gpui::{
-    px, size, App, Context, Entity, Modifiers, MouseButton, MouseDownEvent, Render, TestAppContext,
-    VisualTestContext, Window,
+    px, size, App, Context, Entity, Modifiers, Render, TestAppContext, VisualTestContext, Window,
 };
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
@@ -8,11 +7,12 @@ use quiver_ui::{MenuLine, MenuPlace, PickFn, SystemMenu};
 
 use crate::demo::testing::demo_app;
 use crate::model::AppModel;
+use crate::views::menus;
 
 const WINDOW: (f32, f32) = (1440.0, 3200.0);
 
-pub fn app_of_the_boards(cx: &mut TestAppContext) -> Entity<AppModel> {
-    let app = demo_app(cx);
+pub async fn app_of_the_boards(cx: &mut TestAppContext) -> Entity<AppModel> {
+    let app = demo_app(cx).await;
     cx.update(|cx| {
         let (mode, backing) = (Mode::Light, Backing::Opaque);
         quiver_ui::install(cx, mode, backing, &Tokens::neutral(mode, backing));
@@ -87,15 +87,7 @@ pub fn right_click(
     window: &mut VisualTestContext,
     selector: &str,
 ) {
-    let bounds = window.debug_bounds(kept(selector));
-    let at = bounds.unwrap_or_else(|| panic!("{selector} is not on the page"));
-    window.simulate_event(MouseDownEvent {
-        button: MouseButton::Right,
-        position: at.center(),
-        click_count: 1,
-        ..MouseDownEvent::default()
-    });
-    window.run_until_parked();
+    menus::testing::right_click(kept(selector), window);
 }
 
 fn kept(selector: &str) -> &'static str {

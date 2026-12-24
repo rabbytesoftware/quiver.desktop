@@ -61,8 +61,8 @@ fn field(
 }
 
 #[gpui::test]
-fn typing_on_the_page_of_an_apps_extensions_stays_in_the_app(cx: &mut TestAppContext) {
-    let (app, sidebar, cx) = open(cx);
+async fn typing_on_the_page_of_an_apps_extensions_stays_in_the_app(cx: &mut TestAppContext) {
+    let (app, sidebar, cx) = open(cx).await;
     go_to(Route::results(SearchPath::in_app(brave(), "")), &app, cx);
     press("sidebar.search", cx);
     type_words("dark", cx);
@@ -74,8 +74,10 @@ fn typing_on_the_page_of_an_apps_extensions_stays_in_the_app(cx: &mut TestAppCon
 }
 
 #[gpui::test]
-fn backspace_and_the_clear_button_empty_the_words_and_then_leave_the_app(cx: &mut TestAppContext) {
-    let (app, sidebar, cx) = open(cx);
+async fn backspace_and_the_clear_button_empty_the_words_and_then_leave_the_app(
+    cx: &mut TestAppContext
+) {
+    let (app, sidebar, cx) = open(cx).await;
     let in_brave = |words: &str| Route::results(SearchPath::in_app(brave(), words));
     go_to(in_brave("d"), &app, cx);
     press("sidebar.search", cx);
@@ -94,8 +96,8 @@ fn backspace_and_the_clear_button_empty_the_words_and_then_leave_the_app(cx: &mu
 }
 
 #[gpui::test]
-fn a_general_search_opens_its_page_and_emptying_it_stays_there(cx: &mut TestAppContext) {
-    let (app, sidebar, cx) = open(cx);
+async fn a_general_search_opens_its_page_and_emptying_it_stays_there(cx: &mut TestAppContext) {
+    let (app, sidebar, cx) = open(cx).await;
     press("sidebar.search", cx);
     type_words("git", cx);
     let results = Route::results(SearchPath::everything("git"));
@@ -108,10 +110,10 @@ fn a_general_search_opens_its_page_and_emptying_it_stays_there(cx: &mut TestAppC
 }
 
 #[gpui::test]
-fn leaving_an_apps_page_empties_the_field_and_a_general_search_keeps_its_words(
+async fn leaving_an_apps_page_empties_the_field_and_a_general_search_keeps_its_words(
     cx: &mut TestAppContext
 ) {
-    let (app, sidebar, cx) = open(cx);
+    let (app, sidebar, cx) = open(cx).await;
     let general = SearchPath::everything("git");
     for (path, kept) in [
         (SearchPath::in_app(brave(), "dark"), SearchPath::default()),
@@ -143,8 +145,10 @@ fn shows_hosts(
 }
 
 #[gpui::test]
-fn the_field_is_ready_when_the_hosts_open_and_a_search_leaves_them_open(cx: &mut TestAppContext) {
-    let (app, sidebar, cx) = open(cx);
+async fn the_field_is_ready_when_the_hosts_open_and_a_search_leaves_them_open(
+    cx: &mut TestAppContext
+) {
+    let (app, sidebar, cx) = open(cx).await;
     show_hosts(&app, cx);
     type_words("git", cx);
     let results = Route::results(SearchPath::everything("git"));
@@ -161,8 +165,8 @@ fn the_field_is_ready_when_the_hosts_open_and_a_search_leaves_them_open(cx: &mut
 }
 
 #[gpui::test]
-fn closing_the_hosts_empties_the_field_before_it_searches(cx: &mut TestAppContext) {
-    let (app, sidebar, cx) = open(cx);
+async fn closing_the_hosts_empties_the_field_before_it_searches(cx: &mut TestAppContext) {
+    let (app, sidebar, cx) = open(cx).await;
     show_hosts(&app, cx);
     cx.simulate_input("git");
     app.update(cx, |app, cx| app.turn_overview(OverviewEvent::Back, cx));
@@ -173,7 +177,7 @@ fn closing_the_hosts_empties_the_field_before_it_searches(cx: &mut TestAppContex
 
 #[gpui::test]
 async fn enter_opens_the_arrow_that_was_named(cx: &mut TestAppContext) {
-    let (core, sidebar, cx) = open_with_core(cx);
+    let (core, sidebar, cx) = open_with_core(cx).await;
     let encoded = PLACE.replace('/', "%2F");
     let missing = format!("/v0/collection/{encoded}");
     core.route_error(Method::Get, &missing, 404, "not found");

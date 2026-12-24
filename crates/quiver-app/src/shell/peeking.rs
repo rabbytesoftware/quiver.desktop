@@ -3,18 +3,16 @@ use gpui::{
     canvas, App, Context, DispatchPhase, MouseExitEvent, MouseMoveEvent, Pixels, Point, Window,
 };
 use quiver_state::shell::{KeyboardPlace, PeekZone};
+use quiver_ui::is_behind_an_alert;
 
 use super::frame::number;
+use super::pointer_watch::PointerWatch;
 use super::AppShell;
 
 const OUTSIDE: (f64, f64) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
 
 fn place_of(at: Point<Pixels>) -> (f64, f64) {
     (number(at.x), number(at.y))
-}
-
-fn is_seen_leaving(window: &Window) -> bool {
-    cfg!(windows) && !window.is_window_hovered()
 }
 
 impl AppShell {
@@ -32,8 +30,11 @@ impl AppShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if is_behind_an_alert(window, cx) {
+            return;
+        }
         let focused = window.focused(cx);
-        if focused == self.focused && !is_seen_leaving(window) {
+        if focused == self.focused && !PointerWatch::has_seen_it_leave(window, cx) {
             return;
         }
         self.focused = focused;
@@ -57,7 +58,7 @@ impl AppShell {
         canvas(|_, _, _| {}, listen).absolute().size_0()
     }
 
-    pub(super) fn keyboard(
+    pub(super) fn keyboard_place(
         &self,
         window: &Window,
         cx: &App,
@@ -78,7 +79,8 @@ impl AppShell {
         if self.resizing.is_some() {
             return;
         }
-        let keyboard = self.keyboard(window, cx);
+        self.look_where_the_keyboard_is(window, cx);
+        let keyboard = self.keyboard;
         let zone = self.peek_zone(window, cx);
         self.app.update(cx, |app, cx| {
             app.pointer_at(&zone, place_of(at), keyboard, cx);
@@ -90,14 +92,25 @@ impl AppShell {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        let keyboard = self.keyboard(window, cx);
+        self.look_where_the_keyboard_is(window, cx);
+        let keyboard = self.keyboard;
         let zone = self.peek_zone(window, cx);
-        let at = match is_seen_leaving(window) {
+        let at = match PointerWatch::has_seen_it_leave(window, cx) {
             true => OUTSIDE,
             false => place_of(window.mouse_position()),
         };
         self.app
             .update(cx, |app, cx| app.keyboard_at(&zone, at, keyboard, cx));
+    }
+
+    fn look_where_the_keyboard_is(
+        &mut self,
+        window: &Window,
+        cx: &App,
+    ) {
+        if !is_behind_an_alert(window, cx) {
+            self.keyboard = self.keyboard_place(window, cx);
+        }
     }
 
     fn peek_zone(

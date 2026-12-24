@@ -5,6 +5,8 @@ use quiver_ui::{select_focused_text, InputEvent, InputState};
 use super::super::Sidebar;
 use super::NamedRow;
 
+const RENAMING_CLICK: usize = 2;
+
 pub(in crate::views::sidebar) struct FolderNaming {
     pub folder: String,
     pub input: Entity<InputState>,
@@ -48,6 +50,19 @@ impl Sidebar {
         }
         let id = self.new_folder(cx);
         self.name_folder(&id, window, cx);
+    }
+
+    pub(in crate::views::sidebar) fn press_folder(
+        &mut self,
+        id: &str,
+        times: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.edit_library(|tree| tree.toggle_folder(id), cx);
+        if times == RENAMING_CLICK {
+            self.name_folder(id, window, cx);
+        }
     }
 
     pub(in crate::views::sidebar) fn name_folder(

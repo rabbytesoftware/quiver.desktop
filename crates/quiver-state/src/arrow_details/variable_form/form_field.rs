@@ -1,15 +1,40 @@
+use std::fmt;
+
 use super::{field_kind, validate, FieldError, FieldKind, SecretState};
 use crate::arrow_details::release_variables::RELEASE_VARIABLE_NAMES;
 use crate::domain::{ArrowDetail, ArrowState, ArrowVariable};
+use crate::hidden::Hidden;
 use crate::saved_settings::{is_sensitive, SavedArrow, SavedSettings, SecretName};
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct FormField {
     pub variable: ArrowVariable,
     pub kind: FieldKind,
     pub value: String,
     pub secret: Option<SecretState>,
     pub error: Option<FieldError>,
+}
+
+impl fmt::Debug for FormField {
+    fn fmt(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+    ) -> fmt::Result {
+        let Self {
+            variable,
+            kind,
+            value: _,
+            secret,
+            error,
+        } = self;
+        f.debug_struct("FormField")
+            .field("variable", variable)
+            .field("kind", kind)
+            .field("value", &Hidden)
+            .field("secret", secret)
+            .field("error", error)
+            .finish()
+    }
 }
 
 fn secret_state(
@@ -107,6 +132,25 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_field_does_not_tell_its_value() {
+        let variable = variable("PORT", VariableType::String, None, false);
+        let field = FormField {
+            kind: FieldKind::Text,
+            value: "hunter2".into(),
+            secret: None,
+            error: None,
+            variable: variable.clone(),
+        };
+        assert_eq!(
+            format!("{field:?}"),
+            format!(
+                "FormField {{ variable: {variable:?}, kind: Text, value: [hidden], secret: None, \
+                 error: None }}"
+            )
+        );
+    }
+
     #[tokio::test]
     async fn the_form_starts_from_what_is_saved_and_never_shows_a_secret() {
         let secrets = MemorySecrets::default();
@@ -118,12 +162,28 @@ mod tests {
         let key = variable("KEY", VariableType::String, None, true);
         let pin = variable("PIN", VariableType::Number, None, true);
         let was_ordinary = variable("SEED", VariableType::String, None, false);
-        saved.save(HOST, GAME, &was_ordinary, "1").await.unwrap();
+        saved
+            .start_saving(HOST, GAME)
+            .save(&was_ordinary, "1")
+            .await
+            .unwrap();
         let seed = variable("SEED", VariableType::String, None, true);
-        saved.save(HOST, GAME, &slots, "8").await.unwrap();
-        saved.save(HOST, GAME, &token, "hunter2").await.unwrap();
+        saved
+            .start_saving(HOST, GAME)
+            .save(&slots, "8")
+            .await
+            .unwrap();
+        saved
+            .start_saving(HOST, GAME)
+            .save(&token, "hunter2")
+            .await
+            .unwrap();
         secrets.refuse();
-        saved.save(HOST, GAME, &key, "hunter3").await.unwrap();
+        saved
+            .start_saving(HOST, GAME)
+            .save(&key, "hunter3")
+            .await
+            .unwrap();
         let detail = ArrowDetail {
             namespace: GAME.into(),
             variables: vec![
@@ -162,11 +222,19 @@ mod tests {
         let open = |file| SavedSettings::new(Arc::new(file), Arc::new(secrets.clone()));
         let saved = open(file.clone());
         let token = variable("TOKEN", VariableType::String, None, true);
-        saved.save(HOST, GAME, &token, "one").await.unwrap();
+        saved
+            .start_saving(HOST, GAME)
+            .save(&token, "one")
+            .await
+            .unwrap();
         let (tell, told) = std::sync::mpsc::channel();
         let written = file.clone();
         secrets.before_next_use(move || tell.send(written.lock().clone()).unwrap());
-        saved.save(HOST, GAME, &token, "typed last").await.unwrap();
+        saved
+            .start_saving(HOST, GAME)
+            .save(&token, "typed last")
+            .await
+            .unwrap();
         let closed_in_between = told.recv().unwrap();
         assert!(!format!("{closed_in_between:?}").contains("typed last"));
 
@@ -181,7 +249,10 @@ mod tests {
         let state = || form_fields(HOST, &detail, &next)[0].secret;
         assert_eq!(state(), Some(SecretState::NotSaved));
         assert_eq!(SecretState::NotSaved.label(), Some(settings::NOT_SAVED));
-        next.save(HOST, GAME, &token, "again").await.unwrap();
+        next.start_saving(HOST, GAME)
+            .save(&token, "again")
+            .await
+            .unwrap();
         assert_eq!(state(), Some(SecretState::Saved));
     }
 

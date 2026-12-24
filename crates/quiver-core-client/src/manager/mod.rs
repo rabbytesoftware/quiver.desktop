@@ -142,6 +142,10 @@ impl ConnectionManager {
         self.status.window_shown();
     }
 
+    pub fn window_focused(&self) {
+        self.status.window_focused();
+    }
+
     pub fn computer_woke(&self) {
         self.status.computer_woke();
     }

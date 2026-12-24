@@ -18,8 +18,8 @@ fn with_a_console(core: &FakeCoreApi) {
     core.route(Method::Get, "/v0/console/commands", json!({"commands": []}));
 }
 
-fn connected(cx: &mut TestAppContext) -> (Rig<'_>, FakeCoreApi) {
-    let (app, core) = core_app(cx);
+async fn connected(cx: &mut TestAppContext) -> (Rig<'_>, FakeCoreApi) {
+    let (app, core) = core_app(cx).await;
     with_a_console(&core);
     app.read_with(cx, |model, _| {
         model.services.status.set_status(ConnectionStatus::Ready);
@@ -41,7 +41,7 @@ fn ready(seq: u64) -> Value {
 
 #[gpui::test]
 async fn a_connection_that_comes_back_shows_every_line_once(cx: &mut TestAppContext) {
-    let (mut rig, core) = connected(cx);
+    let (mut rig, core) = connected(cx).await;
     let stream = core.wait_stream(LOGS, 0).await;
     for frame in [log(1), log(2), ready(2)] {
         stream.send_json(frame);
@@ -72,7 +72,7 @@ async fn a_connection_that_comes_back_shows_every_line_once(cx: &mut TestAppCont
 
 #[gpui::test]
 async fn a_stream_that_ends_at_once_is_followed_by_one_that_gives_lines(cx: &mut TestAppContext) {
-    let (mut rig, core) = connected(cx);
+    let (mut rig, core) = connected(cx).await;
     core.wait_stream(LOGS, 0).await.close(None);
     rig.wait_for(|dock| dock.controller.state.stream == StreamState::Reconnecting)
         .await;
@@ -88,7 +88,7 @@ async fn a_stream_that_ends_at_once_is_followed_by_one_that_gives_lines(cx: &mut
 
 #[gpui::test]
 async fn lines_that_come_after_the_log_was_read_are_added_to_it(cx: &mut TestAppContext) {
-    let (mut rig, core) = connected(cx);
+    let (mut rig, core) = connected(cx).await;
     let stream = core.wait_stream(LOGS, 0).await;
     stream.send_json(log(1));
     stream.send_json(ready(1));
@@ -100,7 +100,7 @@ async fn lines_that_come_after_the_log_was_read_are_added_to_it(cx: &mut TestApp
 
 #[gpui::test]
 async fn a_command_says_that_the_core_is_away(cx: &mut TestAppContext) {
-    let (app, _core) = core_app(cx);
+    let (app, _core) = core_app(cx).await;
     let mut rig = Rig::of(app, cx);
     rig.open();
     rig.write("list");

@@ -25,6 +25,9 @@ the working agreement. `make gate` is what CI enforces.
 - `cargo deny`, `cargo audit`, `cargo machete`.
 - Tests sit next to the code (`#[cfg(test)]`); integration tests in each crate's `tests/`.
   No sleeps: wait on a signal.
+- On Linux some tests open a window. `xvfb-run` leaves `WAYLAND_DISPLAY` set, so under Wayland that window would open on
+  your own desktop. Run them with `env -u WAYLAND_DISPLAY xvfb-run -a cargo test --workspace`. `make test` takes the
+  variable away too.
 
 ## End-to-end tests
 

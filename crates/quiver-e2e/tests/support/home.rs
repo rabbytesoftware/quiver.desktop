@@ -29,17 +29,21 @@ impl Home {
             )
             .expect("write config.yaml");
         }
+        home.prefer(r#"{"quiver.firstLaunchSeen":"true"}"#);
         home
     }
 
     pub fn show_own_components(&self) {
+        self.prefer(r#"{"quiver.firstLaunchSeen":"true","quiver.catalogVisibility":"true"}"#);
+    }
+
+    fn prefer(
+        &self,
+        preferences: &str,
+    ) {
         let data = self.root.join(".local/share/com.rabbytesoftware.quiver");
         std::fs::create_dir_all(&data).expect("create the app data dir");
-        std::fs::write(
-            data.join("state.json"),
-            r#"{"quiver.catalogVisibility":"true"}"#,
-        )
-        .expect("seed the preference");
+        std::fs::write(data.join("state.json"), preferences).expect("seed the preferences");
     }
 
     pub async fn until<T, F, Fut>(

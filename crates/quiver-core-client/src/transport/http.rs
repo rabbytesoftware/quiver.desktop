@@ -1,9 +1,3 @@
-//! The TCP transport, for a remote quiver.core over https with a bearer token.
-//!
-//! The local daemon does not come through here: it is reached over a unix
-//! socket (`super::unix`) or, on Windows, a named pipe (`super::pipe`), both of
-//! which only the current user can open.
-
 mod certificate;
 mod failure;
 pub(crate) mod limits;
@@ -31,23 +25,7 @@ pub(crate) use web_client::web_client;
 
 use super::{AsyncReadWrite, Error, StreamResponse, Transport, WsStream, STREAM_BUFFER};
 
-/// The TCP address to dial for a WebSocket request: the host, and the port the
-/// URI names — or the scheme's default when it names none.
-///
-/// This function exists because the obvious spelling is wrong.
-/// `TcpStream::connect(authority)` looks like it works, and does for
-/// `ws://127.0.0.1:5555`, but `ToSocketAddrs for &str` REQUIRES a `:port`: a
-/// remote configured as `https://core.example.com` produces the authority
-/// `core.example.com`, which fails at address parsing before a packet is sent —
-/// so `wss://` never even reached the TLS it also was not doing.
-///
-/// Brackets come off an IPv6 literal host: they are URI syntax, not part of the
-/// address, and `("[::1]", 443)` does not resolve.
 fn ws_target(uri: &http::Uri) -> Result<(String, u16), Error> {
-    // `into_client_request` (the only caller's only source of URIs) already
-    // rejects a URI with no host — tungstenite's `IntoClientRequest` returns
-    // `Error::Url(UrlError::NoHostName)` — so this arm has no reachable failure
-    // path through the public API, the way unix.rs documents its own.
     let host = uri
         .host()
         .ok_or_else(|| Error::Protocol("ws url has no host".into()))?;

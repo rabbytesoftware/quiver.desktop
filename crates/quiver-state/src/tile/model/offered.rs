@@ -13,9 +13,10 @@ impl TileInput {
     pub fn with_downloads(
         self,
         downloads: &HostDownloads,
+        name_of: impl Fn(&str) -> String,
     ) -> Self {
         Self {
-            job: downloads.card_job(&self.namespace),
+            job: downloads.card_job(&self.namespace, name_of),
             offered: self.offered_beside(downloads),
             ..self
         }
@@ -39,6 +40,7 @@ impl TileInput {
         ArrowDetail {
             namespace: self.namespace.clone(),
             state: self.state.unwrap_or_default(),
+            awaits_state: self.state.is_none(),
             user_installed: self.user_installed,
             startable: Some(self.can_start),
             active_run: self.runs_a_method.then(ActiveRun::default),
@@ -79,7 +81,9 @@ mod tests {
             (Detached, Switch, Queued, stop(), stop()),
             (Ready, Switch, Failed, start(), start()),
         ] {
-            let offered = |downloads: &HostDownloads| card(state).with_downloads(downloads).offered;
+            let offered = |downloads: &HostDownloads| {
+                card(state).with_downloads(downloads, str::to_owned).offered
+            };
             let case = format!("{state:?} {verb:?} {stage:?}");
             assert_eq!(offered(&HostDownloads::default()), alone, "{case}");
             assert_eq!(
@@ -104,8 +108,14 @@ mod tests {
             kind: TileKind::Collection,
             ..card(ArrowState::Ready)
         };
-        for input in [working, nothing_to_run, collection] {
-            let offered = input.with_downloads(&HostDownloads::default()).offered;
+        let untold = TileInput {
+            state: None,
+            ..card(ArrowState::Ready)
+        };
+        for input in [working, nothing_to_run, collection, untold] {
+            let offered = input
+                .with_downloads(&HostDownloads::default(), str::to_owned)
+                .offered;
             assert_eq!(offered, []);
         }
     }

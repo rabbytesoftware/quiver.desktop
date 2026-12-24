@@ -36,7 +36,12 @@ pub(super) fn search(
     let field = &sidebar.search;
     let app = field.path.app.as_ref().map(app_part);
     let (clearing, leaving, escaping) = (cx.entity(), cx.entity(), cx.entity());
+    let hint = field.path.placeholder();
+    let still_hint = hint
+        .filter(|_| sidebar.is_resting(cx))
+        .map(|key| sidebar.app.read(cx).t(key).into());
     let input = SearchInput::new(FIELD, &field.input)
+        .still(still_hint)
         .path(app.into_iter().collect())
         .probes(FIELD, CLEAR)
         .on_clear(move |window, cx| {
@@ -76,7 +81,7 @@ impl Sidebar {
         let app = self.app.read(cx);
         let (route, overview) = (app.route().clone(), app.overview);
         let turned = self.search.turned_to(overview);
-        if turned == Some(Overview::Open) {
+        if turned == Some(Overview::Open) && !self.hosts.is_reached_by_key(window) {
             self.focus_search(window, cx);
         }
         if !self.search.is_left_behind_by(&route) {
@@ -171,7 +176,8 @@ impl Sidebar {
                 return;
             }
             let place = place.unwrap_or_else(|error| {
-                log::warn!("could not look {} up: {error}", path.words);
+                let reason = error.without_what_core_said();
+                log::warn!("a place could not be looked up: {reason}");
                 None
             });
             sidebar.finish_search(&path, place, cx);

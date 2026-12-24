@@ -1,10 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{SavedHost, SavedSettings};
+use super::{hold, SavedHost, SavedSettings};
 use crate::domain::DownloadJob;
 use crate::namespace::bare_namespace;
 use crate::version_switch::{
-    bare_names, finished_ids, guessed_switch, shown_ids, switching, unseen_switch, versions_of,
+    bare_names, finished_ids, guessed_switch, still_counted, switching, unseen_switch, versions_of,
 };
 
 impl SavedSettings {
@@ -24,7 +24,9 @@ impl SavedSettings {
         bare: &str,
     ) -> crate::Result<()> {
         let is_version = |arrow: &str| bare_namespace(arrow) == bare;
-        self.change(host, |saved, unsaved| {
+        let writing = hold(&self.writing);
+        self.departures.count(host, bare);
+        self.change_if_listed(&writing, host, |saved, unsaved| {
             unsaved.forget(|name| name.host == host && is_version(&name.arrow));
             let (gone, kept) = std::mem::take(&mut saved.arrows)
                 .into_iter()
@@ -36,6 +38,17 @@ impl SavedSettings {
                 saved.discard(host, arrow);
             }
         })
+    }
+
+    fn count_departures(
+        &self,
+        host: &str,
+        gone: &BTreeSet<String>,
+    ) {
+        let _writing = hold(&self.writing);
+        for arrow in gone {
+            self.departures.count(host, arrow);
+        }
     }
 
     fn hold_what_has_values(
@@ -111,10 +124,8 @@ impl SavedSettings {
         host: &str,
         jobs: &[DownloadJob],
     ) -> crate::Result<()> {
-        let finished = finished_ids(jobs);
         self.change_host(host, |saved| {
-            let counted = &saved.finished_switches & &finished;
-            saved.finished_switches = &counted | &shown_ids(&saved.library, jobs);
+            saved.finished_switches = still_counted(&saved.finished_switches, &saved.library, jobs);
         })
     }
 
@@ -129,6 +140,7 @@ impl SavedSettings {
         }
         let missing = &self.read_host(host)?.library - library;
         let waiting = &missing & &switching(jobs);
+        self.count_departures(host, &(&missing - &waiting));
         self.follow_missing(host, library, jobs, &waiting)?;
         self.change_host(host, |saved| {
             saved.held = &saved.held - library;

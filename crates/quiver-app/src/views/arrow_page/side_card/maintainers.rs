@@ -1,12 +1,12 @@
 use gpui::prelude::*;
-use gpui::{div, px, App, Div, FontWeight, SharedString};
+use gpui::{div, px, App, Div, FontWeight};
 use quiver_state::arrow_details::page::SideCard;
 use quiver_state::i18n::en::arrow_page::page as text;
 use quiver_state::i18n::Translator;
 use quiver_state::tile::initial_of;
 use quiver_theme::Radius;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::ActiveQuiver;
+use quiver_ui::{ActiveQuiver, CutText};
 
 use super::{section, ROW_TEXT};
 
@@ -38,12 +38,7 @@ fn maintainer(
         .text_size(px(ROW_TEXT))
         .font_weight(FontWeight::SEMIBOLD)
         .child(initial)
-        .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .child(SharedString::from(name.to_owned())),
-        )
+        .child(div().min_w_0().child(CutText::new(name.to_owned())))
 }
 
 pub(super) fn maintainers(

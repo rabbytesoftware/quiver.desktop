@@ -19,6 +19,9 @@ impl Offer {
         platform: &str,
     ) -> Self {
         let job = downloads.active_job(&detail.namespace);
+        if detail.awaits_state && job.is_none() {
+            return Self::default();
+        }
         let failed = downloads.failed_job(&detail.namespace);
         let situation = Situation::of(detail, job);
         let main = main_action(situation, job.or(failed));

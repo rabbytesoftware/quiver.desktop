@@ -27,6 +27,7 @@ use super::dialog_header::dialog_header;
 use super::shown_arrow::ShownArrow;
 use crate::bridge::{follow_store, spawn_action};
 use crate::model::AppModel;
+use crate::views::removal::AskedRemoval;
 
 pub const SETTINGS: &str = "arrow.settings";
 const BODY: &str = "arrow.settings.body";
@@ -42,12 +43,13 @@ pub struct SettingsDialog {
     arrow: Entity<ShownArrow>,
     host: String,
     asked: SettingsSection,
+    asked_removals: Vec<AskedRemoval>,
     usage: Option<Usage>,
     dependents: Dependents,
     model: Rc<SettingsModel>,
     variables: Entity<VariablesSection>,
     version: Entity<VersionSection>,
-    _following: [Subscription; 4],
+    _following: [Subscription; 5],
 }
 
 pub fn open(
@@ -58,10 +60,16 @@ pub fn open(
 ) {
     let app = arrow.read(cx).app().clone();
     let host = app.read(cx).services.host.id();
-    let still = kept.take().filter(|dialog| dialog.read(cx).host == host);
+    let still = kept.take().filter(|dialog| {
+        let dialog = dialog.read(cx);
+        dialog.host == host && !dialog.variables.read(cx).has_left(cx)
+    });
     let dialog = still.unwrap_or_else(|| cx.new(|cx| SettingsDialog::new(arrow.clone(), host, cx)));
     dialog.update(cx, |dialog, cx| dialog.opened_at(section, cx));
     *kept = Some(dialog.clone());
+    if dialog.read(cx).model.sections.is_empty() {
+        return;
+    }
     app.update(cx, |model, cx| {
         model.open_modal_of_this_host(SETTINGS, dialog.into(), cx)
     });
@@ -95,12 +103,13 @@ impl SettingsDialog {
         let variables = cx.new(|cx| VariablesSection::new(arrow.clone(), host.clone(), cx));
         let version = cx.new(|cx| VersionSection::new(arrow.clone(), host.clone(), cx));
         let banner = arrow.read(cx).banner().clone();
+        let app = arrow.read(cx).app().clone();
         let following = [
-            cx.observe(&banner, |_, _, cx| cx.notify()),
-            cx.observe(&arrow, |dialog, _, cx| {
-                dialog.read_again(cx);
-                cx.notify();
+            cx.observe(&app, |dialog, app, cx| {
+                dialog.withdraw_once_closed(&app, cx)
             }),
+            cx.observe(&banner, |_, _, cx| cx.notify()),
+            cx.observe(&arrow, |dialog, _, cx| dialog.follow_the_arrow(cx)),
             cx.observe(&variables, |_, _, cx| cx.notify()),
             cx.observe(&version, |_, _, cx| cx.notify()),
         ];
@@ -108,6 +117,7 @@ impl SettingsDialog {
             arrow,
             host,
             asked: SettingsSection::General,
+            asked_removals: Vec::new(),
             usage: None,
             dependents: Dependents::default(),
             model: Rc::default(),
@@ -142,6 +152,9 @@ impl SettingsDialog {
         let Some(detail) = arrow.detail() else {
             return SettingsModel::default();
         };
+        let row = services.arrows.row_of_card(&detail.namespace);
+        let listed = row.as_ref().map_or(&detail.namespace, |row| &row.namespace);
+        let removals = services.arrows.removals_under_way();
         let input = SettingsInput {
             host: &self.host,
             detail,
@@ -150,23 +163,61 @@ impl SettingsDialog {
             downloads: &services.downloads.of(&self.host),
             tries: services.starts.tries(),
             dependents: self.dependents.read(),
+            is_leaving: removals.contains_key(listed),
+            removals: &removals,
             has_allowed: services.saved.has_allowed(&self.host, &detail.namespace),
         };
         SettingsModel::of(&input, &model.translator)
+    }
+
+    fn follow_the_arrow(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.read_again(cx);
+        cx.notify();
     }
 
     fn read_again(
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        if is_open(self.arrow.read(cx).app(), cx) {
+        let is_open = is_open(self.arrow.read(cx).app(), cx);
+        if is_open {
             self.read_dependents(cx);
         }
         let model = self.model_of(cx);
+        let has_left = self.variables.read(cx).has_left(cx);
+        if has_left || (is_open && model.sections.is_empty()) {
+            self.leave(cx);
+        }
         if model != *self.model {
             self.model = Rc::new(model);
             cx.notify();
         }
+    }
+
+    fn withdraw_once_closed(
+        &mut self,
+        app: &Entity<AppModel>,
+        cx: &mut Context<Self>,
+    ) {
+        if is_open(app, cx) {
+            return;
+        }
+        for asked in self.asked_removals.drain(..) {
+            asked.withdraw(app, cx);
+        }
+    }
+
+    fn leave(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let app = self.arrow.read(cx).app().clone();
+        self.variables
+            .update(cx, |variables, cx| variables.cancel(cx));
+        close(&app, cx);
     }
 
     fn measure(
@@ -191,7 +242,10 @@ impl SettingsDialog {
                 dialog.usage = usage;
                 dialog.read_again(cx);
             }
-            Err(err) => log::warn!("the size of an arrow could not be read: {err}"),
+            Err(err) => log::warn!(
+                "the size of an arrow could not be read: {}",
+                err.without_what_core_said()
+            ),
         });
     }
 
@@ -268,6 +322,8 @@ impl Render for SettingsDialog {
     }
 }
 
+#[cfg(test)]
+mod leaving_tests;
 #[cfg(test)]
 mod testing;
 #[cfg(test)]

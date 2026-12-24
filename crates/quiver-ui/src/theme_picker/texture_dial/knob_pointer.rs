@@ -74,7 +74,7 @@ impl ThemePicker {
         self.cycle_texture(Turn::Next, cx);
     }
 
-    fn cycle_texture(
+    pub(super) fn cycle_texture(
         &mut self,
         turn: Turn,
         cx: &mut Context<Self>,

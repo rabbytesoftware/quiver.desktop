@@ -7,6 +7,7 @@ use gpui::{
     TestAppContext, TouchPhase, VisualTestContext,
 };
 use quiver_state::console::{ConsoleEffect, ConsoleEntry, NewEntry, TimerKind, FLUSH_MS};
+use quiver_state::settings::RemoteControl;
 use quiver_theme::Mode;
 
 use super::page::Page;
@@ -28,8 +29,8 @@ pub(super) struct Rig<'a> {
 }
 
 impl<'a> Rig<'a> {
-    pub(super) fn new(cx: &'a mut TestAppContext) -> Self {
-        let app = demo_app(cx);
+    pub(super) async fn new(cx: &'a mut TestAppContext) -> Self {
+        let app = demo_app(cx).await;
         cx.update(|cx| wear(cx, Mode::Light));
         Self::of(app, cx)
     }
@@ -54,6 +55,15 @@ impl<'a> Rig<'a> {
             page,
             cx,
         }
+    }
+
+    pub(super) fn go_to_another_host(&mut self) {
+        self.app.update(self.cx, |model, _| {
+            model.remote_control = RemoteControl::On;
+            let connections = &model.services.connections;
+            connections.set_from_event(connections.snapshot().connections, "mock-home-lab");
+        });
+        self.cx.run_until_parked();
     }
 
     pub(super) fn open(&mut self) {
@@ -248,11 +258,11 @@ impl<'a> Rig<'a> {
     }
 }
 
-pub(super) fn with_only(
+pub(super) async fn with_only(
     entries: Vec<NewEntry>,
     cx: &mut TestAppContext,
 ) -> Rig<'_> {
-    let mut rig = Rig::new(cx);
+    let mut rig = Rig::new(cx).await;
     rig.open();
     rig.dock
         .update(rig.cx, |dock, _| dock.controller.state.clear());

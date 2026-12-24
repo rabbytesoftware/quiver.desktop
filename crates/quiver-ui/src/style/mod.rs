@@ -10,4 +10,5 @@ pub(crate) mod pressable;
 pub(crate) mod quiver_theme;
 pub(crate) mod reveal;
 pub(crate) mod style_merge;
+pub(crate) mod tab_place;
 pub(crate) mod tint_glide;

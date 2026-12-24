@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, App, Context, Div, Entity, SharedString};
+use gpui::{div, px, App, Context, Div, ElementId, Entity, SharedString};
 use quiver_state::collection::{CollectionPage, MemberCard};
 use quiver_state::i18n::en::{design, sidebar};
 use quiver_state::queries::keys::collection_key;
@@ -7,7 +7,7 @@ use quiver_ui::{CardGrid, SectionHeader, Tile, UnloadedTile};
 
 use crate::model::AppModel;
 use crate::views::collection::{CollectionView, COLUMNS, SCREEN};
-use crate::views::tiles::tile;
+use crate::views::tiles::{tile, tile_id};
 
 const ABOVE: f32 = 40.0;
 
@@ -19,6 +19,7 @@ pub(in crate::views::collection) fn members(
     let title = view.app.read(cx).t(sidebar::ARROWS);
     let (app, id, page) = (view.app.clone(), view.id.clone(), view.page.clone());
     let height = |width| Tile::height(width, false);
+    let own = page.clone();
     let grid = CardGrid::new(count, COLUMNS, height, move |index, width, _, cx| {
         let CollectionPage::Shown { members, .. } = page.as_ref() else {
             return div().into_any_element();
@@ -32,10 +33,24 @@ pub(in crate::views::collection) fn members(
             }
         }
     });
+    let grid = grid.recognising(move |holder, index| {
+        let CollectionPage::Shown { members, .. } = own.as_ref() else {
+            return false;
+        };
+        let id = match &members[index] {
+            MemberCard::Arrow(card) => tile_id(SCREEN, &card.namespace),
+            MemberCard::Unresolved { route, .. } => unresolved_id(route),
+        };
+        *holder == ElementId::from(SharedString::from(id))
+    });
     div()
         .mt(px(ABOVE))
         .child(SectionHeader::new("collection-arrows", title))
         .child(grid)
+}
+
+fn unresolved_id(route: &str) -> String {
+    format!("collection.unresolved.{route}")
 }
 
 fn unresolved(
@@ -51,7 +66,7 @@ fn unresolved(
     let retry = model.t(design::COLLECTION_UNRESOLVED_RETRY);
     let queries = model.services.queries.clone();
     let key = collection_key(collection);
-    let id = SharedString::from(format!("collection.unresolved.{route}"));
+    let id = SharedString::from(unresolved_id(route));
     UnloadedTile::new(id, width, name.to_owned(), failed, retry, move |_, _, _| {
         queries.invalidate(&key);
     })
@@ -66,8 +81,10 @@ mod tests {
     use crate::views::showing::{app_of_the_boards, is_shown, show};
 
     #[gpui::test]
-    fn a_member_that_did_not_resolve_keeps_its_place_among_the_cards(cx: &mut TestAppContext) {
-        let app = app_of_the_boards(cx);
+    async fn a_member_that_did_not_resolve_keeps_its_place_among_the_cards(
+        cx: &mut TestAppContext
+    ) {
+        let app = app_of_the_boards(cx).await;
         let shown = app.clone();
         let (_, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
         for cell in [

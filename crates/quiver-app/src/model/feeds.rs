@@ -1,6 +1,3 @@
-//! Background loops that keep app-wide queries fresh. They run on the tokio runtime and only write
-//! to `quiver-state` stores; views see the result through `observe_store`.
-
 use std::sync::Arc;
 
 use quiver_state::console::{parse_versions, CoreVersions};
@@ -13,8 +10,6 @@ use quiver_state::queries::Query;
 
 use crate::services::AppServices;
 
-/// Reads `GET /v0/home` once the connection is ready, again while Core says a refresh is in flight
-/// (`refetch_interval`), and whenever something invalidates the home query.
 pub fn start_home_feed(
     services: &Arc<AppServices>,
     query: Query<Home>,
@@ -57,8 +52,6 @@ pub fn start_home_feed(
     });
 }
 
-/// Reads the daemon's build (`GET /versions`) each time the connection becomes ready, for the build
-/// indicator. A daemon that does not answer leaves the indicator on the app line alone.
 pub fn start_versions_feed(
     services: &Arc<AppServices>,
     versions: Store<Option<CoreVersions>>,
@@ -67,8 +60,6 @@ pub fn start_versions_feed(
     let status = services.status.store().clone();
     services.handle().spawn(async move {
         let mut changes = status.subscribe();
-        // A core self-update swaps the daemon behind a connection that may never leave Ready; the swap
-        // invalidates the arrow queries, so any invalidation re-reads the build too.
         let mut invalidations = queries.subscribe();
         loop {
             if status.snapshot() == ConnectionStatus::Ready {

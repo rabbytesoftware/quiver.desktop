@@ -18,7 +18,7 @@ use std::sync::{Arc, LazyLock};
 use tokio::sync::watch;
 
 pub use attach::attach;
-pub use logs::install_logger;
+pub use logs::logged;
 
 pub type StateSnapshot = Arc<dyn Fn() -> Value + Send + Sync>;
 

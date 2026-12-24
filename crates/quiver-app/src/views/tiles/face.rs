@@ -1,8 +1,7 @@
 use gpui::{ParentElement, SharedString};
 use quiver_state::domain::InferenceConfidence;
 use quiver_state::tile::{
-    build_tile, PlatformFamily, PlatformMark, TileArt, TileBadge, TileBadgeKind, TileInput,
-    TileModel,
+    build_tile, PlatformFamily, PlatformMark, TileArt, TileBadgeKind, TileInput, TileModel,
 };
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ArrowIcon, Badge, BadgeTone, GlyphKind, Level, System, TileArt as Art};
@@ -33,7 +32,7 @@ pub(super) fn badge(
     app: &AppModel,
 ) -> Option<Badge> {
     let shown = model.badge.as_ref()?;
-    let label = words(shown, app);
+    let label = shown.text(&app.translator);
     let id = format!("tile.{page}.badge");
     let reported = probe(id.clone(), Kind::Other, label.clone(), true, "");
     let badge = Badge::new(label).child(reported);
@@ -46,16 +45,6 @@ pub(super) fn badge(
     };
     let glyph_id = SharedString::from(format!("{id}-glyph"));
     Some(badge.tone(tone).glyph(glyph_id, glyph))
-}
-
-fn words(
-    badge: &TileBadge,
-    app: &AppModel,
-) -> String {
-    match &badge.kind {
-        TileBadgeKind::Custom(text) => text.clone(),
-        _ => badge.label().map(|key| app.t(key)).unwrap_or_default(),
-    }
 }
 
 fn glyph(kind: &TileBadgeKind) -> Option<GlyphKind> {

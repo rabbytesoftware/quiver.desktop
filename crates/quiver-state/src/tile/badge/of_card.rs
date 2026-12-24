@@ -9,16 +9,26 @@ pub(in crate::tile) fn badge_of(card: &TileInput) -> Option<TileBadge> {
         return Some(still(TileBadgeKind::Custom(label.clone())));
     }
     let state = card.state?;
-    let job = card.job.filter(|_| is_at_rest(card, state));
+    let job = card.job.as_ref().filter(|job| tells_of(job, card, state));
     match job {
+        Some(job) if job.waits_for.is_some() => Some(still(TileBadgeKind::Job(job.clone()))),
         Some(job) if job.has_started() => Some(busy(steps_of(job))),
         _ if card.runs_a_method => Some(busy(TileBadgeKind::Working)),
-        Some(job) => Some(still(TileBadgeKind::Job(job))),
+        Some(job) => Some(still(TileBadgeKind::Job(job.clone()))),
         None => badge_for(state, card.user_installed, card.policy),
     }
 }
 
-fn steps_of(job: CardJob) -> TileBadgeKind {
+fn tells_of(
+    job: &CardJob,
+    card: &TileInput,
+    state: ArrowState,
+) -> bool {
+    let is_in_its_steps = matches!(state, ArrowState::Installing | ArrowState::Updating);
+    is_at_rest(card, state) || (is_in_its_steps && job.waits_for.is_some())
+}
+
+fn steps_of(job: &CardJob) -> TileBadgeKind {
     match job.verb {
         DownloadVerb::Install | DownloadVerb::Switch => TileBadgeKind::Installing,
         DownloadVerb::Update => TileBadgeKind::Updating,
@@ -51,6 +61,7 @@ fn is_at_rest(
 mod tests {
     use super::*;
     use crate::downloads::CardStage;
+    use crate::i18n::Translator;
 
     fn card(
         state: ArrowState,
@@ -83,12 +94,17 @@ mod tests {
                 ),
                 (CardStage::Installing, Update, Some(TileBadgeKind::Updating)),
             ] {
-                let job = CardJob { stage, verb };
-                let expected = steps.map_or_else(|| still(TileBadgeKind::Job(job)), busy);
+                let job = CardJob {
+                    stage,
+                    verb,
+                    waits_for: None,
+                };
+                let of_the_job = TileBadgeKind::Job(job.clone());
+                let expected = steps.map_or_else(|| still(of_the_job), busy);
                 for state in [ArrowState::Absent, ArrowState::Ready, ArrowState::Outdated] {
                     let card = TileInput {
                         user_installed,
-                        ..card(state, Some(job))
+                        ..card(state, Some(job.clone()))
                     };
                     assert_eq!(badge_of(&card), Some(expected.clone()), "{card:?}");
                 }
@@ -101,6 +117,7 @@ mod tests {
         let job = CardJob {
             stage: CardStage::Waiting,
             verb: DownloadVerb::Update,
+            waits_for: None,
         };
         for state in [
             ArrowState::Running,
@@ -108,7 +125,11 @@ mod tests {
             ArrowState::Updating,
         ] {
             let alone = badge_of(&card(state, None));
-            assert_eq!(badge_of(&card(state, Some(job))), alone, "{state:?}");
+            assert_eq!(
+                badge_of(&card(state, Some(job.clone()))),
+                alone,
+                "{state:?}"
+            );
         }
     }
 
@@ -117,6 +138,7 @@ mod tests {
         let job = |stage| CardJob {
             stage,
             verb: DownloadVerb::Update,
+            waits_for: None,
         };
         for (job, kind) in [
             (None, TileBadgeKind::Working),
@@ -125,9 +147,32 @@ mod tests {
         ] {
             let working = TileInput {
                 runs_a_method: true,
-                ..card(ArrowState::Ready, job)
+                ..card(ArrowState::Ready, job.clone())
             };
             assert_eq!(badge_of(&working), Some(busy(kind)), "{job:?}");
         }
+    }
+
+    #[test]
+    fn a_job_that_waits_for_an_app_to_close_says_so_with_nothing_that_moves() {
+        let job = CardJob {
+            stage: CardStage::Installing,
+            verb: DownloadVerb::Switch,
+            waits_for: Some("Game".into()),
+        };
+        let waiting = still(TileBadgeKind::Job(job.clone()));
+        for state in [
+            ArrowState::Ready,
+            ArrowState::Outdated,
+            ArrowState::Installing,
+            ArrowState::Updating,
+        ] {
+            let badge = badge_of(&card(state, Some(job.clone())));
+            assert_eq!(badge, Some(waiting.clone()), "{state:?}");
+        }
+        let running = badge_of(&card(ArrowState::Running, Some(job)));
+        assert_eq!(running, badge_of(&card(ArrowState::Running, None)));
+        let said = waiting.text(&Translator::default());
+        assert_eq!(said, "Waiting for Game to close");
     }
 }

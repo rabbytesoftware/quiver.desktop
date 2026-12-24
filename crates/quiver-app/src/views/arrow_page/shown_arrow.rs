@@ -67,7 +67,12 @@ impl ShownArrow {
         follow_store(cx, services.status.store(), Self::look_again);
         follow_store(cx, services.starts.tries().store(), Self::look_again);
         follow_store(cx, services.starts.tries().closed_runs(), Self::look_again);
-        let reading = (!is_demo).then(|| {
+        let is_first_launch = !app.read(cx).first_launch.is_over();
+        if is_first_launch {
+            cx.observe(&app, |arrow, _, cx| arrow.look_again(cx))
+                .detach();
+        }
+        let reading = (!is_demo && !is_first_launch).then(|| {
             let work = reader.follow(asked.clone(), read.clone());
             services.handle().spawn(work).abort_handle()
         });
@@ -80,6 +85,7 @@ impl ShownArrow {
             picked: ChannelSelection::default(),
             banner: cx.new(|_| MeasuredBanner::default()),
         };
+        arrow.follow_the_banner(cx);
         arrow.look_again(cx);
         arrow
     }
@@ -161,8 +167,13 @@ impl ShownArrow {
         &self,
         cx: &mut Context<Self>,
     ) {
-        let shown = self.shown.page.as_ref();
-        let url = shown.and_then(|page| page.hero.banner.clone());
+        let url = match self.shown.page.as_ref() {
+            Some(page) => page.hero.banner.clone(),
+            None => {
+                let card = self.app.read(cx).opened_card();
+                card.and_then(|card| card.banner.clone())
+            }
+        };
         self.banner
             .update(cx, |banner, cx| banner.follow(url.as_deref(), cx));
     }

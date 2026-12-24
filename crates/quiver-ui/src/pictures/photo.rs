@@ -1,17 +1,21 @@
 use gpui::prelude::*;
 use gpui::{
     canvas, div, px, AnyElement, App, Bounds, Corners, DevicePixels, ImageSource, Pixels,
-    RenderImage, Resource, Window,
+    RenderImage, Resource, Size, Window,
 };
 use std::sync::Arc;
 
 use crate::pictures::rasters::raster_cache::RasterCache;
+
+type RasterFn =
+    fn(&Resource, Size<DevicePixels>, &mut Window, &mut App) -> Option<Arc<RenderImage>>;
 
 #[derive(IntoElement)]
 pub struct Photo {
     source: Option<Resource>,
     corners: Corners<Pixels>,
     stand_in: Option<AnyElement>,
+    raster: RasterFn,
 }
 
 impl Photo {
@@ -24,7 +28,16 @@ impl Photo {
             source,
             corners: Corners::default(),
             stand_in: None,
+            raster: RasterCache::picture,
         }
+    }
+
+    pub(crate) fn is_loaded(
+        &self,
+        cx: &mut App,
+    ) -> bool {
+        let source = self.source.as_ref();
+        source.is_some_and(|source| RasterCache::holds(source, cx))
     }
 
     pub fn radius(
@@ -39,6 +52,11 @@ impl Photo {
         corners: Corners<Pixels>,
     ) -> Self {
         self.corners = corners;
+        self
+    }
+
+    pub(crate) fn only_moved(mut self) -> Self {
+        self.raster = |source, _, _, cx| RasterCache::latest(source, cx);
         self
     }
 
@@ -57,17 +75,14 @@ impl RenderOnce for Photo {
         _: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let corners = self.corners;
-        let is_shown = self
-            .source
-            .as_ref()
-            .is_some_and(|source| RasterCache::holds(source, cx));
+        let (corners, raster) = (self.corners, self.raster);
+        let is_shown = self.is_loaded(cx);
         let picture = self.source.map(|source| {
             canvas(
                 move |bounds, window, cx| {
                     let scale = window.scale_factor();
                     let frame = bounds.size.map(|side| on_the_card(side, scale));
-                    RasterCache::picture(&source, frame, window, cx)
+                    raster(&source, frame, window, cx)
                 },
                 move |bounds, picture, window, _| {
                     let Some(picture) = picture else { return };

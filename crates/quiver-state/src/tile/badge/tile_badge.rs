@@ -1,6 +1,6 @@
 use super::TileBadgeKind;
 use crate::arrow_details::StatusGlyph;
-use crate::i18n::{en::design, Key};
+use crate::i18n::{en::design, Translator};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct TileBadge {
@@ -9,8 +9,11 @@ pub struct TileBadge {
 }
 
 impl TileBadge {
-    pub fn label(&self) -> Option<Key> {
-        Some(match self.kind {
+    pub fn text(
+        &self,
+        tr: &Translator,
+    ) -> String {
+        let label = match &self.kind {
             TileBadgeKind::Running => design::TILE_RUNNING,
             TileBadgeKind::NeedsAttention => design::TILE_NEEDS_ATTENTION,
             TileBadgeKind::Updating => design::TILE_UPDATING,
@@ -21,8 +24,9 @@ impl TileBadge {
             TileBadgeKind::Update => design::TILE_UPDATE,
             TileBadgeKind::Installed => design::TILE_INSTALLED,
             TileBadgeKind::NotInstalled => design::TILE_NOT_INSTALLED,
-            TileBadgeKind::Job(job) => job.label(),
-            TileBadgeKind::Custom(_) => return None,
-        })
+            TileBadgeKind::Job(job) => return job.text(tr),
+            TileBadgeKind::Custom(text) => return text.clone(),
+        };
+        tr.t(label)
     }
 }

@@ -52,12 +52,9 @@ fn submit(
 
 #[gpui::test]
 async fn a_command_cancelled_before_it_started_never_reaches_the_core(cx: &mut TestAppContext) {
-    let in_their_order = Builder::new_multi_thread()
-        .worker_threads(1)
-        .enable_all()
-        .build();
-    let runtime = in_their_order.unwrap();
-    let (app, _core) = core_app_on(runtime, in_memory_settings(), cx);
+    let mut in_their_order = Builder::new_multi_thread();
+    in_their_order.worker_threads(1);
+    let (app, _core) = core_app_on(in_their_order, in_memory_settings(), cx).await;
     let socket = local_socket(cx);
     let runtime = app.read_with(cx, |model, _| model.handle().clone());
     let mut asked = {

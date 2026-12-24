@@ -1,4 +1,5 @@
 pub(crate) mod back_link;
+pub(crate) mod cut_text;
 pub(crate) mod page_header;
 pub(crate) mod ruled_label;
 pub(crate) mod section_header;
@@ -7,4 +8,4 @@ pub(crate) mod tabular;
 mod text_look;
 mod text_row;
 pub(crate) mod tracked_text;
-mod wrapped_text;
+pub(crate) mod wrapped_text;

@@ -1,22 +1,52 @@
 use std::time::Duration;
 
 use gpui::{
-    point, px, size, Entity, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext,
+    point, px, size, App, Entity, FocusHandle, KeyUpEvent, Keystroke, Modifiers, TestAppContext,
+    VisualTestContext, Window,
 };
+use quiver_state::settings::SettingsTab;
 use quiver_state::shell::ShellSettings;
 use quiver_theme::Mode;
+use quiver_ui::CameFrom;
 
 use super::AppShell;
 use crate::demo::testing::demo_app;
-use crate::model::AppModel;
+use crate::model::{AppModel, Route};
+use crate::views::sidebar::Sidebar;
 use crate::window::testing::{rooted, wear};
 
 pub(super) const WIDTH: f32 = 1200.0;
 pub(super) const HEIGHT: f32 = 800.0;
 const SLIDE: Duration = Duration::from_millis(200);
 
-pub(super) fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
-    let app = demo_app(cx);
+impl AppShell {
+    pub(crate) fn sidebar(&self) -> Entity<Sidebar> {
+        self.sidebar.clone()
+    }
+
+    pub(crate) fn has_keyboard_in_the_sidebar(
+        &self,
+        window: &Window,
+        cx: &App,
+    ) -> bool {
+        self.sidebar_focus.contains_focused(window, cx)
+    }
+
+    pub(crate) fn shown<V: 'static>(&self) -> Option<Entity<V>> {
+        let (_, page) = self.page.as_ref()?;
+        page.clone().downcast().ok()
+    }
+}
+
+pub(super) async fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
+    let app = demo_app(cx).await;
+    open_with(app, cx)
+}
+
+pub(super) fn open_with(
+    app: Entity<AppModel>,
+    cx: &mut TestAppContext,
+) -> (Entity<AppModel>, &mut VisualTestContext) {
     cx.update(|cx| wear(cx, Mode::Light));
     let model = app.clone();
     let (_, cx) = rooted(cx, |window, cx| AppShell::new(model, window, cx));
@@ -37,6 +67,19 @@ pub(super) fn press(
     let at = cx.debug_bounds(selector).expect(selector).center();
     cx.simulate_click(at, Modifiers::none());
     cx.run_until_parked();
+}
+
+pub(crate) fn place_around_the_window(
+    app: &Entity<AppModel>,
+    cx: &mut VisualTestContext,
+) -> FocusHandle {
+    let tab = SettingsTab::General;
+    app.update(cx, |app, cx| app.navigate(Route::Settings { tab }, cx));
+    cx.run_until_parked();
+    press("settings.search", cx);
+    tap("shift-tab", cx);
+    let around_the_grip = cx.update(|window, cx| CameFrom::now(window, cx)?.place(cx));
+    around_the_grip.expect("the grip of the sidebar stands in the window alone")
 }
 
 pub(crate) fn tap(

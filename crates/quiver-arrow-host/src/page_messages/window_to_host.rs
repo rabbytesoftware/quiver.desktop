@@ -5,6 +5,8 @@ pub enum WindowToHost {
     Ready,
     Closed,
     Failed,
+    Gone,
     ProtocolRequest(ProtocolRequest),
     Shim { json: String },
+    NotSaved { name: String },
 }

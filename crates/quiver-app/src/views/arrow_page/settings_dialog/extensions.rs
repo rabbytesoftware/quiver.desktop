@@ -28,7 +28,7 @@ impl SettingsDialog {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let namespace = line.entry.namespace.clone();
-        let id = format!("{SETTINGS}.start.{namespace}");
+        let id = format!("{SETTINGS}.{}.{namespace}", action.id());
         RowButton::OfAnArrow
             .drawn(id, action.label(tr), None)
             .on_click(cx.listener(move |dialog, _, _, cx| {
@@ -53,7 +53,7 @@ impl SettingsDialog {
             .disabled(!management.is_possible())
             .on_click(cx.listener(move |dialog, _, window, cx| {
                 let app = dialog.arrow.read(cx).app().clone();
-                starting::remove_from(
+                let asked = starting::remove_from(
                     &app,
                     &namespace,
                     Removal::Uninstall,
@@ -61,6 +61,7 @@ impl SettingsDialog {
                     window,
                     cx,
                 );
+                dialog.asked_removals.extend(asked);
             }))
             .into_any_element()
     }
@@ -78,7 +79,10 @@ impl SettingsDialog {
         let Some(action) = notice.action.clone() else {
             return message;
         };
-        let (id, extension) = (format!("{SETTINGS}.next.{extension}"), extension.to_owned());
+        let (id, extension) = (
+            format!("{SETTINGS}.{}.{extension}", action.id()),
+            extension.to_owned(),
+        );
         let next = RowButton::NextStep
             .drawn(id, action.label(tr), None)
             .on_click(cx.listener(move |dialog, _, _, cx| {
@@ -126,7 +130,8 @@ impl SettingsDialog {
         let entry = &line.entry;
         let state = line
             .state
-            .map(|state| mono_value(tr.t(state), palette).into_any_element());
+            .clone()
+            .map(|state| mono_value(state, palette).into_any_element());
         let start = line
             .button
             .clone()

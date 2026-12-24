@@ -74,16 +74,8 @@ impl ArrowAsked {
         if !self.is_on_its_host(cx) {
             return on_close(None, window, cx);
         }
+        let lines = self.look_at(read, lines, cx);
         let model = self.app.read(cx);
-        let services = &model.services;
-        let row = services.arrows.row_named(&self.arrow);
-        let now = ArrowNow {
-            read,
-            row: row.as_ref(),
-            downloads: &services.downloads.of(&self.host),
-            platform: &services.host.platform().unwrap_or_default(),
-        };
-        let lines = lines(&now, model);
         let translator = model.translator;
         let place = self.place;
         let on_close = move |picked: Option<MenuCommand>, window: &mut Window, cx: &mut App| {
@@ -93,7 +85,7 @@ impl ArrowAsked {
         show(place, &lines, &translator, on_close, window, cx);
     }
 
-    fn read(
+    pub fn read(
         &self,
         cx: &App,
     ) -> impl Future<Output = Option<ArrowDetail>> {
@@ -111,7 +103,8 @@ impl ArrowAsked {
             match tokio::time::timeout(LONGEST_WAIT, detail).await {
                 Ok(Ok(detail)) => Some(detail),
                 Ok(Err(error)) => {
-                    log::warn!("the menu of {arrow} has no methods: {error}");
+                    let reason = error.without_what_core_said();
+                    log::warn!("the menu of {arrow} has no methods: {reason}");
                     None
                 }
                 Err(_) => {
@@ -123,7 +116,25 @@ impl ArrowAsked {
         async move { reading.await.ok().flatten() }
     }
 
-    fn is_on_its_host(
+    pub fn look_at<T>(
+        &self,
+        read: Option<&ArrowDetail>,
+        look: impl FnOnce(&ArrowNow<'_>, &AppModel) -> T,
+        cx: &App,
+    ) -> T {
+        let model = self.app.read(cx);
+        let services = &model.services;
+        let row = services.arrows.row_named(&self.arrow);
+        let now = ArrowNow {
+            read,
+            row: row.as_ref(),
+            downloads: &services.downloads.of(&self.host),
+            platform: &services.host.platform().unwrap_or_default(),
+        };
+        look(&now, model)
+    }
+
+    pub fn is_on_its_host(
         &self,
         cx: &App,
     ) -> bool {
@@ -205,9 +216,9 @@ mod tests {
     }
 
     impl<'a> Asking<'a> {
-        fn new(cx: &'a mut TestAppContext) -> Self {
+        async fn new(cx: &'a mut TestAppContext) -> Self {
             let menu = cx.update(MenuInHand::install);
-            let (app, core) = core_app(cx);
+            let (app, core) = core_app(cx).await;
             app.update(cx, |app, _| app.demo = false);
             let (_, cx) = show_view(cx, |_| gpui::Empty);
             Self {
@@ -250,7 +261,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_command_runs_on_the_host_and_the_rest_is_handed_on(cx: &mut TestAppContext) {
-        let mut asking = Asking::new(cx);
+        let mut asking = Asking::new(cx).await;
         asking.core.route(Method::Get, DETAIL, running());
         asking.ask().await;
         assert_eq!(asking.menu.labels(), ["Open", "Stop", "Settings…"]);
@@ -264,7 +275,7 @@ mod tests {
 
     #[gpui::test]
     async fn an_answer_that_comes_after_the_host_changed_opens_nothing(cx: &mut TestAppContext) {
-        let mut asking = Asking::new(cx);
+        let mut asking = Asking::new(cx).await;
         let answers = Arc::new(Notify::new());
         let held = answers.clone();
         asking.core.route_fn(Method::Get, DETAIL, move |_| {
@@ -286,7 +297,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_pick_after_the_host_changed_does_nothing(cx: &mut TestAppContext) {
-        let mut asking = Asking::new(cx);
+        let mut asking = Asking::new(cx).await;
         asking.core.route(Method::Get, DETAIL, running());
         for label in ["Stop", "Open"] {
             asking.go_to(LOCAL_CONNECTION_ID);
@@ -321,7 +332,7 @@ mod tests {
 
     #[gpui::test]
     async fn the_window_of_an_interface_that_answers_opens_from_the_menu(cx: &mut TestAppContext) {
-        let mut asking = Asking::new(cx);
+        let mut asking = Asking::new(cx).await;
         asking.app.read_with(asking.cx, |app, _| {
             app.services.status.set_status(ConnectionStatus::Ready);
             shows_its_interface(app);

@@ -7,6 +7,7 @@ use gpui::{
 use crate::style::ids::child_id;
 use crate::style::reveal::revealing;
 use crate::style::style_merge;
+use crate::style::tab_place::keeps_place::KeepsPlace;
 use crate::surfaces::scrolling::scroll_drag::ScrollDrag;
 use crate::surfaces::scrolling::scroll_thumb::ScrollThumb;
 
@@ -74,6 +75,7 @@ impl RenderOnce for ScrollArea {
         };
         let (down, across) = (thumb(Axis::Vertical), thumb(Axis::Horizontal));
         let content = div()
+            .keeps_place(self.id.clone(), window, cx)
             .min_w_0()
             .when(!self.is_horizontal, |content| content.w_full())
             .when(self.is_horizontal, |content| content.min_w(relative(1.0)))
@@ -82,14 +84,16 @@ impl RenderOnce for ScrollArea {
             .when(self.is_horizontal, |viewport| viewport.overflow_x_scroll())
             .child(content);
         let selector = self.id.to_string();
+        let [before, after] = revealing(handle.clone());
         let mut area = div()
             .relative()
             .size_full()
             .min_h_0()
             .group(group)
             .debug_selector(move || selector)
+            .child(before)
             .child(viewport)
-            .child(revealing(handle.clone()))
+            .child(after)
             .child(dragging(drag, handle))
             .child(down)
             .when(self.is_horizontal, |area| area.child(across));

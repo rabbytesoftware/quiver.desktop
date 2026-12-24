@@ -3,6 +3,7 @@ mod header;
 mod hosts;
 mod library;
 mod menus;
+mod modes;
 mod parts;
 mod search;
 #[cfg(test)]
@@ -12,13 +13,16 @@ mod tests;
 mod tree;
 
 use gpui::prelude::*;
-use gpui::{div, App, Context, Div, Entity, MouseButton, Render, Subscription, Task, Window};
+use gpui::{
+    div, App, Context, Div, Entity, MouseButton, MouseDownEvent, Render, Subscription, Task, Window,
+};
 use quiver_state::library::tree::LibraryTree;
-use quiver_ui::{ActiveQuiver, MenuPlace};
+use quiver_ui::{ActiveQuiver, KeepsPlace, MenuPlace};
 
 use self::hosts::Hosts;
 use self::library::Library;
 use self::menus::MenuSubject;
+use self::parts::drag::{end_listener, Drag};
 use self::search::SearchField;
 use self::tree::{FolderNaming, NamedRow};
 use crate::bridge::{follow_store, observe_store};
@@ -26,7 +30,13 @@ use crate::model::AppModel;
 use crate::views::menus::AsksForMenu;
 use crate::window::WindowGrip;
 
+pub(in crate::views) use self::hosts::icon_of;
 pub use self::hosts::HostsRail;
+
+const HEADER: &str = "sidebar.header";
+const SEARCH: &str = "sidebar.searching";
+const MODES: &str = "sidebar.modes";
+const FOOTER: &str = "sidebar.footer";
 
 pub struct Sidebar {
     pub(super) app: Entity<AppModel>,
@@ -38,6 +48,7 @@ pub struct Sidebar {
     menu_open_on: Option<MenuSubject>,
     reading_menu: Option<Task<()>>,
     grip: WindowGrip,
+    drag: Drag,
     _following: Subscription,
 }
 
@@ -53,6 +64,8 @@ impl Sidebar {
         let core_versions = app.read(cx).core_versions.clone();
         observe_store(cx, &core_versions);
         follow_store(cx, services.status.store(), Self::read_library);
+        observe_store(cx, services.downloads.store());
+        observe_store(cx, services.host.store());
         observe_store(cx, services.connections.store());
         let crossing = app.read(cx).crossing.clone();
         follow_store(cx, &crossing, Self::follow_crossing);
@@ -70,6 +83,7 @@ impl Sidebar {
             menu_open_on: None,
             reading_menu: None,
             grip: WindowGrip::default(),
+            drag: Drag::new(window, cx),
             _following: following,
         }
     }
@@ -114,13 +128,35 @@ impl Sidebar {
         window: &Window,
         cx: &Context<Self>,
     ) -> Div {
-        div()
-            .relative()
-            .flex_1()
-            .min_h_0()
+        let area = div().relative().flex_1().min_h_0();
+        Self::takes_what_is_dropped(area, cx)
             .child(hosts::panes(self, window, cx))
             .child(hosts::wheel_listener(cx.entity()))
+            .child(end_listener(cx.entity()))
     }
+}
+
+fn moving_the_window(
+    area: Div,
+    cx: &Context<Sidebar>,
+) -> Div {
+    area.on_mouse_down(
+        MouseButton::Left,
+        cx.listener(|sidebar, event, window, _| sidebar.grip.press(event, window)),
+    )
+    .on_mouse_move(cx.listener(|sidebar, event, window, _| sidebar.grip.travel(event, window)))
+}
+
+fn empty_place(
+    area: Div,
+    cx: &Context<Sidebar>,
+) -> Div {
+    let view = cx.entity();
+    moving_the_window(area, cx).on_right_click(move |window, cx| {
+        view.update(cx, |sidebar, cx| {
+            sidebar.open_sidebar_menu(MenuPlace::AtPointer, window, cx);
+        });
+    })
 }
 
 impl Render for Sidebar {
@@ -129,31 +165,32 @@ impl Render for Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        self.aim(window);
+        let app = self.app.clone();
+        self.hosts.follow_tabs(app.read(cx), cx);
         let ink = cx.quiver().palette.sidebar_foreground;
-        let view = cx.entity();
-        div()
+        let area = div()
             .size_full()
             .flex()
             .flex_col()
             .overflow_hidden()
             .text_color(ink)
-            .capture_any_mouse_down(cx.listener(|sidebar, _, _, _| sidebar.grip.let_go()))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|sidebar, event, window, _| sidebar.grip.press(event, window)),
-            )
-            .on_mouse_move(
-                cx.listener(|sidebar, event, window, _| sidebar.grip.travel(event, window)),
-            )
-            .on_right_click(move |window, cx| {
-                view.update(cx, |sidebar, cx| {
-                    sidebar.open_sidebar_menu(MenuPlace::AtPointer, window, cx);
-                });
-            })
-            .child(header::header(self, window, cx))
-            .child(search::search(self, cx))
-            .child(parts::tabs(self, cx))
+            .capture_any_mouse_down(cx.listener(|sidebar, event: &MouseDownEvent, _, _| {
+                sidebar.grip.let_go();
+                sidebar.press(event);
+            }));
+        if self.is_resting(cx) {
+            return self.at_first_launch(moving_the_window(area, cx), window, cx);
+        }
+        let header = header::header(self, window, cx).keeps_place(HEADER, window, cx);
+        let search = search::search(self, cx).keeps_place(SEARCH, window, cx);
+        let modes = modes::modes(self, window, cx).keeps_place(MODES, window, cx);
+        let footer = footer::footer(self, window, cx).keeps_place(FOOTER, window, cx);
+        empty_place(area, cx)
+            .child(header)
+            .child(search)
+            .child(modes)
             .child(self.tree_area(window, cx))
-            .child(footer::footer(self, window, cx))
+            .child(footer)
     }
 }

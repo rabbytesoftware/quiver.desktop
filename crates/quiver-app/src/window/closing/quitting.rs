@@ -1,10 +1,16 @@
 use std::future::Future;
+use std::time::Duration;
 
 use gpui::{AnyWindowHandle, App};
+use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
+use tokio::time::timeout;
 
 use super::open_windows::close_all;
 use crate::model::app_model;
+use crate::services::PagesGone;
+
+pub(in super::super) const LONGEST_WAIT_FOR_PAGES: Duration = Duration::from_secs(3);
 
 pub fn quit_soon(cx: &mut App) {
     let services = app_model(cx).read(cx).services.clone();
@@ -28,6 +34,17 @@ fn leave_after(
     .detach();
 }
 
+pub(in super::super) fn wait_for_pages(
+    gone: PagesGone,
+    limit: Duration,
+    runtime: &Handle,
+) {
+    let waited = runtime.block_on(async { timeout(limit, gone).await });
+    if waited.is_err() {
+        log::warn!("Quiver quits though the page of an arrow or its files aren't done yet");
+    }
+}
+
 #[cfg(target_os = "macos")]
 pub(in super::super) fn prepare_dialogs_for_quitting() {
     if !quiver_platform::macos::end_dialogs_before_quitting() {
@@ -49,10 +66,14 @@ fn end_dialogs_now() {}
 pub(in super::super) fn when_closed(
     main: AnyWindowHandle,
     cx: &App,
-    quit: impl Fn(&mut App) + 'static,
+    quit: impl FnOnce(&mut App) + 'static,
 ) {
+    let mut quit = Some(quit);
     cx.on_window_closed(move |cx| {
-        if !cx.windows().contains(&main) {
+        if cx.windows().contains(&main) {
+            return;
+        }
+        if let Some(quit) = quit.take() {
             quit(cx);
         }
     })
@@ -88,6 +109,11 @@ mod tests {
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;
 
+    #[cfg(target_os = "linux")]
+    use std::sync::{Arc, Mutex};
+
+    #[cfg(target_os = "linux")]
+    use gpui::{AppContext as _, WindowOptions};
     use gpui::{Empty, TestAppContext};
     use tokio::sync::mpsc::unbounded_channel;
     use tokio::sync::oneshot;
@@ -95,7 +121,9 @@ mod tests {
     use super::*;
 
     #[gpui::test]
-    fn closing_the_main_window_quits_though_an_arrow_s_window_is_open(cx: &mut TestAppContext) {
+    fn closing_the_main_window_quits_once_though_an_arrow_s_window_is_open(
+        cx: &mut TestAppContext
+    ) {
         let main = cx.add_window(|_, _| Empty).into();
         let arrow = cx.add_window(|_, _| Empty);
         let other = cx.add_window(|_, _| Empty);
@@ -114,6 +142,11 @@ mod tests {
             .unwrap();
         assert_eq!(quits.get(), 1);
         assert!(other.update(cx, |_, _, _| ()).is_ok());
+
+        other
+            .update(cx, |_, window, _| window.remove_window())
+            .unwrap();
+        assert_eq!(quits.get(), 1);
     }
 
     #[gpui::test]
@@ -128,6 +161,44 @@ mod tests {
 
         end.send(()).unwrap();
         left.await.unwrap();
+    }
+
+    #[test]
+    fn the_pages_are_waited_for_but_not_for_ever() {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let (gone, page) = oneshot::channel::<()>();
+        let done = Rc::new(Cell::new(false));
+        let told = done.clone();
+        let pages = Box::pin(async move {
+            page.await.unwrap();
+            told.set(true);
+        });
+        runtime.spawn(async { gone.send(()).unwrap() });
+        wait_for_pages(pages, Duration::MAX, runtime.handle());
+        assert!(done.get());
+        let hangs = Box::pin(std::future::pending());
+        wait_for_pages(hangs, Duration::ZERO, runtime.handle());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_pages_are_waited_for_though_the_last_window_ended_the_loop() {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let (loop_s, clean_up, on) = (seen.clone(), seen.clone(), runtime.handle().clone());
+        gpui::Application::new().run(move |cx| {
+            cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Empty))
+                .unwrap();
+            clean_up_first(cx, move |_| {
+                let done = clean_up.clone();
+                let gone = async move { done.lock().unwrap().push("the pages are gone") };
+                wait_for_pages(Box::pin(gone), LONGEST_WAIT_FOR_PAGES, &on);
+            });
+            let ending = std::future::pending::<()>();
+            leave_after(ending, |_| {}, cx);
+        });
+        loop_s.lock().unwrap().push("Quiver ends");
+        assert_eq!(*seen.lock().unwrap(), ["the pages are gone", "Quiver ends"]);
     }
 
     #[gpui::test]

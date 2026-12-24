@@ -232,14 +232,36 @@ impl FakeCoreApi {
             .count()
     }
 
+    pub fn bodies(
+        &self,
+        method: Method,
+        path: &str,
+    ) -> Vec<Value> {
+        let calls = self.calls().into_iter();
+        let is_wanted = |call: &Call| call.method == method && call.path == path;
+        calls
+            .filter(is_wanted)
+            .filter_map(|call| call.body)
+            .collect()
+    }
+
     pub async fn wait_call(
         &self,
         method: Method,
         path: &str,
     ) {
+        self.wait_calls(method, path, 1).await;
+    }
+
+    pub async fn wait_calls(
+        &self,
+        method: Method,
+        path: &str,
+        count: usize,
+    ) {
         loop {
             let called = self.called.notified();
-            if self.calls_to(method, path) > 0 {
+            if self.calls_to(method, path) >= count {
                 return;
             }
             called.await;
@@ -326,12 +348,14 @@ impl CoreApi for FakeCoreApi {
 
     async fn pin(&self) -> PinnedApi {
         let host = self.lock().active_host.clone();
+        let pinned = Arc::new(Self {
+            pinned: Some(host.clone()),
+            ..self.clone()
+        });
         PinnedApi {
-            api: Arc::new(Self {
-                pinned: Some(host.clone()),
-                ..self.clone()
-            }),
             host,
+            api: pinned.clone(),
+            raw: pinned,
         }
     }
 

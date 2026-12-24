@@ -24,10 +24,14 @@ impl SettingsModel {
         let (detail, entries) = (input.detail, input.entries);
         let job = input.downloads.active_job(&detail.namespace);
         let usage = freshest(detail.usage.as_ref(), input.fresh_usage);
+        let management = match input.is_leaving {
+            true => Vec::new(),
+            false => Management::all_of(detail, job, entries),
+        };
         Self {
             sections: settings_sections(detail, entries),
             info: InfoLine::all_of(detail, usage),
-            management: Management::all_of(detail, job, entries),
+            management,
             has_allowed: input.has_allowed,
             extensions: ExtensionLine::all_of(input, tr),
             used_by: DependencyLine::used_by(detail, entries),

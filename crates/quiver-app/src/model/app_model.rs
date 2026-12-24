@@ -1,11 +1,13 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use gpui::{AnyView, App, AppContext, Context, Entity, SharedString};
+use gpui::{AnyView, App, AppContext, Context, Entity, SharedString, Task};
 use quiver_state::arrow_app::ArrowWindowsState;
 use quiver_state::console::CoreVersions;
 use quiver_state::domain::Home;
+use quiver_state::first_launch::{CardPointer, FirstLaunch};
 use quiver_state::i18n::{Key, Locale, Translator};
+use quiver_state::library::placement::AwaitedLandings;
 use quiver_state::observable::Store;
 use quiver_state::queries::Query;
 use quiver_state::settings::preferences::{load_remote_control, load_show_self_components};
@@ -13,24 +15,27 @@ use quiver_state::settings::RemoteControl;
 use quiver_state::shell::{ShellSettings, WindowButtons, WindowTheme};
 use quiver_state::sidebar::{HostCrossing, Overview, OverviewEvent};
 use quiver_state::theme::NamedArt;
-use quiver_ui::ToastKind;
+use quiver_ui::{Flight, ToastKind};
 use tokio::runtime::Handle;
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, Semaphore};
 
 use super::app_handle::AppHandle;
 use super::arrow_opening::AskedDialog;
+use super::card_opening::Visit;
 use super::history::History;
 use super::modals::ModalStack;
 use super::route::Route;
-use super::toasts::Toast;
-use super::{feeds, hosts, shell_state};
+use super::{feeds, first_launch, hosts, shell_state};
 use crate::bridge::follow_store;
 use crate::services::AppServices;
+
+const REMOVALS_ASKED_AT_ONCE: usize = 1;
 
 pub struct AppModel {
     pub services: Arc<AppServices>,
     pub translator: Translator,
     pub history: History,
+    pub flight: Flight,
     pub modals: ModalStack,
     pub home: Query<Home>,
     pub core_versions: Store<Option<CoreVersions>>,
@@ -44,10 +49,17 @@ pub struct AppModel {
     pub crossing: Store<HostCrossing>,
     pub(super) host_asked: Option<oneshot::Receiver<()>>,
     pub hosting: ArrowWindowsState,
+    pub landings: AwaitedLandings,
+    pub removal_turns: Arc<Semaphore>,
     pub console_open: bool,
-    pub(super) toast: Option<Toast>,
+    pub(super) passing_toast: Option<(ToastKind, SharedString)>,
     pub(super) asked_dialog: Option<AskedDialog>,
-    pub(super) waiting_toasts: VecDeque<(ToastKind, SharedString)>,
+    pub(super) unsaved_files: VecDeque<SharedString>,
+    pub(super) end_of_toast: Option<Task<()>>,
+    pub(super) pinned_toasts: VecDeque<(ToastKind, SharedString)>,
+    pub first_launch: FirstLaunch,
+    pub card_pointer: CardPointer,
+    pub(super) install_step: Option<Task<()>>,
     pub demo: bool,
 }
 
@@ -56,6 +68,17 @@ impl AppModel {
         services: Arc<AppServices>,
         demo: bool,
     ) -> Self {
+        let first_launch = match demo {
+            true => FirstLaunch::Over,
+            false => FirstLaunch::load(services.key_value.as_ref(), services.data_folder),
+        };
+        let history = match first_launch.is_over() {
+            true => History::default(),
+            false => History::from(Route::FirstLaunch),
+        };
+        if !first_launch.is_over() {
+            first_launch::save_begun(&services);
+        }
         let home = Query::default();
         let core_versions = Store::new(None);
         if !demo {
@@ -69,7 +92,8 @@ impl AppModel {
         Self {
             services,
             translator: Translator::new(Locale::En),
-            history: History::default(),
+            history,
+            flight: Flight::default(),
             modals: ModalStack::default(),
             home,
             core_versions,
@@ -83,10 +107,17 @@ impl AppModel {
             crossing,
             host_asked: None,
             hosting: ArrowWindowsState::default(),
+            landings: AwaitedLandings::default(),
+            removal_turns: Arc::new(Semaphore::new(REMOVALS_ASKED_AT_ONCE)),
             console_open: false,
-            toast: None,
+            passing_toast: None,
             asked_dialog: None,
-            waiting_toasts: VecDeque::new(),
+            unsaved_files: VecDeque::new(),
+            end_of_toast: None,
+            pinned_toasts: VecDeque::new(),
+            first_launch,
+            card_pointer: CardPointer::Away,
+            install_step: None,
             demo,
         }
     }
@@ -121,11 +152,15 @@ impl AppModel {
         self.services.handle()
     }
 
-    fn turned(
+    fn turned_from(
         &mut self,
+        left: &Route,
         cx: &mut Context<Self>,
     ) {
         self.asked_dialog = None;
+        self.card_pointer = CardPointer::Away;
+        self.flight.end();
+        self.fly_home(left);
         cx.notify();
     }
 
@@ -134,10 +169,24 @@ impl AppModel {
         route: Route,
         cx: &mut Context<Self>,
     ) {
-        self.turn_overview(arrival_at(&route), cx);
-        if self.history.push(route) {
-            self.turned(cx);
+        if !self.is_open_to(&route) {
+            return;
         }
+        self.turn_overview(arrival_at(&route), cx);
+        if *self.route() == route {
+            return;
+        }
+        self.visit(route, cx);
+    }
+
+    pub(super) fn visit(
+        &mut self,
+        visit: impl Into<Visit>,
+        cx: &mut Context<Self>,
+    ) {
+        let left = self.route().clone();
+        self.history.push(visit);
+        self.turned_from(&left, cx);
     }
 
     pub fn set_console_open(
@@ -155,6 +204,9 @@ impl AppModel {
         &mut self,
         cx: &mut Context<Self>,
     ) {
+        if !self.first_launch.is_over() {
+            return;
+        }
         self.set_console_open(!self.console_open, cx);
     }
 
@@ -164,9 +216,10 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) {
         let event = arrival_at(&route);
+        let left = self.route().clone();
         if self.history.replace(route) {
             self.turn_overview(event, cx);
-            self.turned(cx);
+            self.turned_from(&left, cx);
         }
     }
 
@@ -174,20 +227,24 @@ impl AppModel {
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        if self.history.back() {
-            self.turn_overview(OverviewEvent::Navigated, cx);
-            self.turned(cx);
+        let left = self.route().clone();
+        if !self.history.back() {
+            return;
         }
+        self.turn_overview(OverviewEvent::Navigated, cx);
+        self.turned_from(&left, cx);
     }
 
     pub fn forward(
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        if self.history.forward() {
-            self.turn_overview(OverviewEvent::Navigated, cx);
-            self.turned(cx);
+        let left = self.route().clone();
+        if !self.history.forward() {
+            return;
         }
+        self.turn_overview(OverviewEvent::Navigated, cx);
+        self.turned_from(&left, cx);
     }
 
     pub fn open_modal(
@@ -231,7 +288,7 @@ impl AppModel {
     }
 }
 
-fn arrival_at(route: &Route) -> OverviewEvent {
+pub(super) fn arrival_at(route: &Route) -> OverviewEvent {
     match route.is_results() {
         true => OverviewEvent::SearchTyped,
         false => OverviewEvent::Navigated,

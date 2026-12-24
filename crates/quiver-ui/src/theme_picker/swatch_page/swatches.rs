@@ -1,9 +1,10 @@
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::motion::cubic_bezier::CubicBezier;
 use crate::motion::easing::Easing;
 use crate::motion::glide::Glide;
+use crate::motion::moment::Moment;
 use crate::motion::pace::Pace;
 use gpui::RenderImage;
 use quiver_theme::gradient::pages;
@@ -35,7 +36,7 @@ impl Swatches {
 
     pub(crate) fn is_running(
         &self,
-        now: Instant,
+        now: Moment,
     ) -> bool {
         self.slide.is_running(now)
     }
@@ -47,7 +48,7 @@ impl Swatches {
     pub(super) fn turn(
         &mut self,
         turn: PageTurn,
-        now: Instant,
+        now: Moment,
     ) {
         self.page = turn.land(self.page, pages().len());
         self.slide.go_to(offset(self.page), SLIDE, now);

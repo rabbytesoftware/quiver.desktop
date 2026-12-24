@@ -15,3 +15,6 @@ pub fn frame_painted(
 
 #[inline(always)]
 pub fn window_closed(_window: WindowId) {}
+
+#[inline(always)]
+pub fn logged(_line: &str) {}

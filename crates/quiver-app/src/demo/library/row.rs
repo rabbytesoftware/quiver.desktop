@@ -34,7 +34,9 @@ pub const fn row(
 const fn tags_of(slug: &str) -> &'static [&'static str] {
     match slug.as_bytes() {
         b"minecraft" => &["game", "server", "java"],
-        b"valheim" | b"factorio" | b"terraria" => &["game", "server"],
+        b"valheim" | b"factorio" | b"terraria" | b"rust-dedicated" | b"satisfactory" => {
+            &["game", "server"]
+        }
         b"pixelmon-assets" => &["assets", "package"],
         b"postgres" | b"redis" => &["database", "service"],
         b"caddy" | b"nats" => &["network", "service"],

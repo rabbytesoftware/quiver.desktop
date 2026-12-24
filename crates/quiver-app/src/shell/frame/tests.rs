@@ -1,3 +1,6 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gpui::{
     point, px, size, Entity, Modifiers, MouseButton, MouseExitEvent, Pixels, Point, TestAppContext,
     VisualTestContext,
@@ -5,9 +8,12 @@ use gpui::{
 use quiver_state::settings::RemoteControl;
 use quiver_state::shell::{SidebarPresence, SidebarSide};
 use quiver_state::sidebar::OverviewEvent;
+use quiver_ui::{tell_in_alert, AlertNotice, AlertSight};
 
 use crate::model::{AppModel, Route};
 use crate::shell::testing::{let_it_slide, move_to, open, press, shell_of, tap, HEIGHT, WIDTH};
+use crate::shell::PointerWatch;
+use crate::views::alert_in_hand::AlertInHand;
 
 const MOST_TAB_STOPS: usize = 100;
 
@@ -53,10 +59,10 @@ fn step(
 }
 
 #[gpui::test]
-fn hiding_gives_the_page_the_window_and_the_edge_brings_the_sidebar_over_it(
+async fn hiding_gives_the_page_the_window_and_the_edge_brings_the_sidebar_over_it(
     cx: &mut TestAppContext
 ) {
-    let (app, cx) = open(cx);
+    let (app, cx) = open(cx).await;
     assert_eq!(cx.debug_bounds("page").unwrap().left(), px(294.0));
 
     press("sidebar.toggle", cx);
@@ -83,8 +89,8 @@ fn hiding_gives_the_page_the_window_and_the_edge_brings_the_sidebar_over_it(
 }
 
 #[gpui::test]
-fn the_edge_resizes_closes_and_opens_the_sidebar(cx: &mut TestAppContext) {
-    let (app, cx) = open(cx);
+async fn the_edge_resizes_closes_and_opens_the_sidebar(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
     let grip = cx.debug_bounds("sidebar.resize").unwrap().center();
     drag(grip, &[320.0, 394.0], cx);
     let moved = f64::from(f32::from(px(394.0) - grip.x));
@@ -96,8 +102,8 @@ fn the_edge_resizes_closes_and_opens_the_sidebar(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_keyboard_resizes_hides_and_shows_the_sidebar(cx: &mut TestAppContext) {
-    let (app, cx) = open(cx);
+async fn the_keyboard_resizes_hides_and_shows_the_sidebar(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
     let is_wider = (0..MOST_TAB_STOPS).any(|_| {
         cx.update(|window, _| window.focus_next());
         cx.simulate_keystrokes("right");
@@ -111,8 +117,8 @@ fn the_keyboard_resizes_hides_and_shows_the_sidebar(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn on_the_right_everything_is_mirrored(cx: &mut TestAppContext) {
-    let (app, cx) = open(cx);
+async fn on_the_right_everything_is_mirrored(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
     app.update(cx, |app, cx| app.put_sidebar_on(SidebarSide::Right, cx));
     cx.run_until_parked();
     let left_of =
@@ -123,8 +129,8 @@ fn on_the_right_everything_is_mirrored(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_keyboard_alone_brings_a_hidden_sidebar_back_from_the_page(cx: &mut TestAppContext) {
-    let (app, cx) = open(cx);
+async fn the_keyboard_alone_brings_a_hidden_sidebar_back_from_the_page(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
     hide_and_leave(&app, cx);
     step(gpui::Window::focus_prev, cx);
     assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Hidden);
@@ -140,10 +146,10 @@ fn the_keyboard_alone_brings_a_hidden_sidebar_back_from_the_page(cx: &mut TestAp
 }
 
 #[gpui::test]
-fn a_press_on_the_page_and_a_pointer_that_leaves_the_window_send_the_card_away(
+async fn a_press_on_the_page_and_a_pointer_that_leaves_the_window_send_the_card_away(
     cx: &mut TestAppContext
 ) {
-    let (app, cx) = open(cx);
+    let (app, cx) = open(cx).await;
     hide_and_leave(&app, cx);
     peek(&app, cx);
     cx.simulate_click(point(px(700.0), px(300.0)), Modifiers::none());
@@ -163,8 +169,29 @@ fn a_press_on_the_page_and_a_pointer_that_leaves_the_window_send_the_card_away(
 }
 
 #[gpui::test]
-fn a_press_in_the_console_is_none_on_the_page(cx: &mut TestAppContext) {
-    let (app, cx) = open(cx);
+async fn a_peeking_sidebar_stays_while_the_pointer_is_seen_in_the_window_and_goes_with_it(
+    cx: &mut TestAppContext
+) {
+    let is_inside = Rc::new(Cell::new(true));
+    let seen = is_inside.clone();
+    cx.update(|cx| PointerWatch::install(cx, move |_| seen.get()));
+    let (app, cx) = open(cx).await;
+    hide_and_leave(&app, cx);
+    peek(&app, cx);
+    for (inside, expected) in [
+        (true, SidebarPresence::Peeking),
+        (false, SidebarPresence::Hidden),
+    ] {
+        is_inside.set(inside);
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        assert_eq!(shell_of(&app, cx).sidebar, expected);
+    }
+}
+
+#[gpui::test]
+async fn a_press_in_the_console_is_none_on_the_page(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
     hide_and_leave(&app, cx);
     app.update(cx, |app, cx| app.set_console_open(true, cx));
     cx.run_until_parked();
@@ -178,8 +205,8 @@ fn a_press_in_the_console_is_none_on_the_page(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_press_in_the_console_leaves_the_hosts_open(cx: &mut TestAppContext) {
-    let (app, cx) = open(cx);
+async fn a_press_in_the_console_leaves_the_hosts_open(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
     app.update(cx, |app, cx| {
         app.remote_control = RemoteControl::On;
         app.set_console_open(true, cx);
@@ -192,4 +219,30 @@ fn a_press_in_the_console_leaves_the_hosts_open(cx: &mut TestAppContext) {
     let page = cx.debug_bounds("page").unwrap();
     cx.simulate_click(page.origin + point(px(300.0), px(300.0)), Modifiers::none());
     assert!(!is_open(cx));
+}
+
+#[gpui::test]
+async fn the_sidebar_the_keyboard_brought_stays_while_its_window_has_an_alert(
+    cx: &mut TestAppContext
+) {
+    let (app, cx) = open(cx).await;
+    let alert = cx.update(|_, cx| AlertInHand::install(cx));
+    hide_and_leave(&app, cx);
+    step(gpui::Window::focus_next, cx);
+    let focused = cx.update(|window, cx| window.focused(cx));
+    assert!(focused.is_some());
+
+    let notice = AlertNotice {
+        line: "not saved a.txt".into(),
+        agree: "OK".into(),
+    };
+    cx.update(|window, cx| tell_in_alert(notice, |_, _, _| {}, window, cx));
+    cx.run_until_parked();
+    move_to(700.0, 300.0, cx);
+    assert_eq!(cx.update(|window, cx| window.focused(cx)), None);
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Peeking);
+
+    alert.sight(AlertSight::Seen, cx);
+    assert_eq!(cx.update(|window, cx| window.focused(cx)), focused);
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Peeking);
 }

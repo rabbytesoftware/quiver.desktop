@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{div, App, Context, Div, Entity, IntoElement, Render, Subscription, Window};
-use quiver_state::arrow_details::reading::became;
+use quiver_state::arrow_details::reading::{became, Stay};
 use quiver_state::arrow_details::variable_form::{
     applies_from_next_start, form_fields, FormField, VariableDraft,
 };
@@ -17,7 +17,7 @@ use quiver_theme::FontFamily;
 use quiver_ui::{ActiveQuiver, Palette};
 
 use self::text_field::TextField;
-use super::rows::{failed_line, first_heading, value, SettingRow};
+use super::rows::{failed_line, first_heading, line_above_rows, SettingRow};
 use crate::bridge::follow_store;
 use crate::views::arrow_page::shown_arrow::ShownArrow;
 
@@ -25,6 +25,7 @@ pub struct VariablesSection {
     arrow: Entity<ShownArrow>,
     host: String,
     version: String,
+    stay: Stay,
     pub(super) draft: VariableDraft,
     fields: Rc<Vec<FormField>>,
     pub(super) texts: BTreeMap<String, TextField>,
@@ -47,13 +48,18 @@ impl VariablesSection {
         host: String,
         cx: &mut Context<Self>,
     ) -> Self {
-        let saved = arrow.read(cx).app().read(cx).services.saved.clone();
-        follow_store(cx, saved.store(), Self::read_again);
+        let services = arrow.read(cx).app().read(cx).services.clone();
+        let stay = Stay::of(services.arrows.clone(), arrow.read(cx).asked());
+        follow_store(cx, services.saved.store(), Self::read_again);
+        follow_store(cx, services.arrows.store(), |section, _| {
+            section.stay.look_again();
+        });
         let following = cx.observe(&arrow, |section, _, cx| section.read_again(cx));
         let mut section = Self {
             arrow,
             host,
             version: String::new(),
+            stay,
             draft: VariableDraft::default(),
             fields: Rc::default(),
             texts: BTreeMap::new(),
@@ -75,6 +81,15 @@ impl VariablesSection {
         arrow
             .detail()
             .map_or_else(Vec::new, |detail| form_fields(&self.host, detail, saved))
+    }
+
+    pub fn has_left(
+        &self,
+        cx: &App,
+    ) -> bool {
+        let detail = self.arrow.read(cx).detail();
+        let is_nowhere = detail.is_none_or(|detail| detail.state.is_nowhere());
+        self.stay.is_over() && is_nowhere
     }
 
     fn read_again(
@@ -184,7 +199,7 @@ impl VariablesSection {
     ) -> Option<Div> {
         let detail = self.arrow.read(cx).detail()?;
         let note = tr.t(settings::FROM_NEXT_START);
-        applies_from_next_start(detail.state).then(|| value(note, palette))
+        applies_from_next_start(detail.state).then(|| line_above_rows(note, palette))
     }
 }
 

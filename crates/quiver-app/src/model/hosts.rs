@@ -25,9 +25,8 @@ pub(super) fn follow_connections(
 ) {
     model.update(cx, |model, cx| {
         let connections = model.services.connections.clone();
-        follow_store(cx, connections.store(), |model, _| {
-            model.follow_active_host();
-        });
+        follow_store(cx, connections.store(), AppModel::follow_active_host);
+        model.keep_to_the_host_in_use(cx);
     });
 }
 
@@ -73,7 +72,7 @@ impl AppModel {
         }
     }
 
-    fn name_of_host(
+    pub(super) fn name_of_host(
         &self,
         host: &str,
     ) -> Option<String> {
@@ -125,20 +124,31 @@ impl AppModel {
         if answer == SwitchAnswer::Awaited {
             self.report_connection(outcome, name, cx);
         }
-        self.follow_active_host();
+        self.follow_active_host(cx);
     }
 
-    fn follow_active_host(&self) {
+    fn follow_active_host(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        if self.moves_to_the_active_host() {
+            self.keep_to_the_host_in_use(cx);
+        }
+    }
+
+    fn moves_to_the_active_host(&self) -> bool {
         let connections = self.services.connections.snapshot();
         if connections.connections.is_empty() {
-            return;
+            return false;
         }
         let before = self.crossing.snapshot();
         let mut after = before.clone();
         after.moved_to(&connections.active_id);
-        if after != before {
+        let has_moved = after != before;
+        if has_moved {
             self.crossing.set(after);
         }
+        has_moved
     }
 }
 
@@ -160,6 +170,14 @@ mod tests {
     type Answers = UnboundedSender<Result<(), Error>>;
 
     fn answered_by_hand(backend: &FakeBackend) -> [Answers; 3] {
+        let (tell, _) = unbounded_channel();
+        told_and_answered_by_hand(backend, tell)
+    }
+
+    fn told_and_answered_by_hand(
+        backend: &FakeBackend,
+        tell: UnboundedSender<String>,
+    ) -> [Answers; 3] {
         let (senders, waiting): (Vec<_>, Vec<_>) = (0..3).map(|_| unbounded_channel()).unzip();
         let waiting: Vec<_> = waiting
             .into_iter()
@@ -168,6 +186,7 @@ mod tests {
         backend.answer_switches_with(move |host| {
             let place = [HERE, LAB, NAS].iter().position(|known| *known == host);
             let answers = waiting[place.unwrap()].clone();
+            tell.send(host).ok();
             async move { answers.lock().await.recv().await.unwrap() }
         });
         senders.try_into().unwrap()
@@ -201,7 +220,7 @@ mod tests {
 
     #[gpui::test]
     async fn back_while_the_switch_runs_goes_back_and_says_nothing(cx: &mut TestAppContext) {
-        let (app, backend) = app_with_lab(cx);
+        let (app, backend) = app_with_lab(cx).await;
         let [here, lab, _] = answered_by_hand(&backend);
         go(&app, LAB, cx);
         go(&app, HERE, cx);
@@ -217,7 +236,7 @@ mod tests {
 
     #[gpui::test]
     async fn an_answer_to_the_first_press_that_comes_last_undoes_nothing(cx: &mut TestAppContext) {
-        let (app, backend) = app_with_lab(cx);
+        let (app, backend) = app_with_lab(cx).await;
         let (tell, mut asked) = unbounded_channel();
         backend.answer_switches_with(move |_| {
             let (answer, waits) = oneshot::channel();
@@ -244,16 +263,23 @@ mod tests {
 
     #[gpui::test]
     async fn the_last_host_that_was_chosen_wins(cx: &mut TestAppContext) {
-        let (app, backend) = app_with_lab(cx);
-        let [_, lab, nas] = answered_by_hand(&backend);
+        let (app, backend) = app_with_lab(cx).await;
+        let (tell, mut asked) = unbounded_channel();
+        let [_, lab, nas] = told_and_answered_by_hand(&backend, tell);
         for host in [LAB, NAS, NAS] {
             go(&app, host, cx);
         }
+        let mut hosts = [asked.recv().await, asked.recv().await];
+        hosts.sort();
+        assert_eq!(hosts, [Some(LAB.to_owned()), Some(NAS.to_owned())]);
+        let mut changes = app.read_with(cx, |app, _| app.crossing.subscribe());
         lab.send(Err(Error::Certificate { host: LAB.into() }))
             .unwrap();
+        changes.changed().await.unwrap();
+        let shown = app.read_with(cx, |app, _| app.crossing.snapshot());
+        assert_eq!((shown.shown(), shown.is_under_way()), (NAS, true));
         nas.send(Ok(())).unwrap();
         is_settled(&app, cx).await;
-        cx.run_until_parked();
         assert_eq!(told(&app, cx), (NAS.into(), None));
         let asked = [LAB, NAS].map(|host| format!("switch_connection {host}"));
         assert_eq!(backend.calls(), asked);
@@ -261,7 +287,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_host_that_does_not_answer_is_still_the_one_in_use(cx: &mut TestAppContext) {
-        let (app, _) = app_with_lab(cx);
+        let (app, _) = app_with_lab(cx).await;
         app.read_with(cx, |app, _| {
             app.services
                 .status
@@ -275,7 +301,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_switch_that_is_refused_goes_back(cx: &mut TestAppContext) {
-        let (app, backend) = app_with_lab(cx);
+        let (app, backend) = app_with_lab(cx).await;
         for (answer, said) in [
             (Error::HostRemoved, None),
             (
@@ -293,7 +319,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_lost_host_is_asked_again_where_it_is(cx: &mut TestAppContext) {
-        let (app, backend) = app_with_lab(cx);
+        let (app, backend) = app_with_lab(cx).await;
         app.update(cx, |app, cx| app.retry_host(cx));
         assert_eq!(backend.call_count("switch_connection local"), 0);
         app.update(cx, |app, cx| {
@@ -312,7 +338,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_host_that_became_active_elsewhere_is_followed(cx: &mut TestAppContext) {
-        let (app, backend) = app_with_lab(cx);
+        let (app, backend) = app_with_lab(cx).await;
         go(&app, "gone", cx);
         assert_eq!(backend.calls(), Vec::<String>::new());
         app.read_with(cx, |app, _| {
@@ -325,9 +351,9 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_sign_of_a_toast_says_how_it_went(cx: &mut TestAppContext) {
+    async fn the_sign_of_a_toast_says_how_it_went(cx: &mut TestAppContext) {
         use ConnectionOutcome as O;
-        let (app, _) = app_with_lab(cx);
+        let (app, _) = app_with_lab(cx).await;
         let lost = O::Connected {
             status: ConnectionStatus::Disconnected,
         };

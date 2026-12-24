@@ -4,6 +4,8 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum Error {
     #[error("cannot hear when the computer wakes: {0}")]
     Waking(String),
+    #[error("cannot hear how much motion is wanted: {0}")]
+    Motion(String),
     #[error("settings file {path}: {source}")]
     Io {
         path: std::path::PathBuf,
@@ -27,10 +29,12 @@ pub enum Error {
     Blur(String),
     #[error("the keyboard focus: {0}")]
     KeyboardFocus(String),
+    #[error("the X server: {0}")]
+    XServer(String),
+    #[error("a question of the system: {0}")]
+    Question(String),
     #[error("the window's place: {0}")]
     WindowPlace(String),
-    #[error("the windows of this process: {0}")]
-    ProcessWindows(String),
     #[error("no home directory could be determined for this user")]
     NoHome,
 }

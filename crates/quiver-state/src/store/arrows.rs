@@ -1,11 +1,14 @@
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use super::answered_read::AnsweredRead;
 use super::arrows_state::ArrowsState;
 use super::catalog_status::CatalogStatus;
+use crate::arrow_details::removal::Removal;
 use crate::domain::{ArrowEntry, ArrowState, RuntimeUpdate};
 use crate::library::rows::row_named;
-use crate::namespace::is_row_of;
 use crate::namespace::name_in;
+use crate::namespace::{bare_namespace, is_row_of, is_same_arrow};
 use crate::observable::Store;
 use crate::persistence::ArrowCatalogRecord;
 
@@ -38,15 +41,42 @@ impl ArrowStore {
         self.store.read(|s| s.arrows.get(namespace).cloned())
     }
 
+    pub fn row_of_card(
+        &self,
+        namespace: &str,
+    ) -> Option<ArrowEntry> {
+        self.row_named(namespace)
+            .or_else(|| self.row_in_any_case(namespace))
+            .or_else(|| self.row_named(&self.spelling_of_rows(namespace)?))
+    }
+
+    fn spelling_of_rows(
+        &self,
+        bare: &str,
+    ) -> Option<String> {
+        let rows = self.entries();
+        let mut names = rows.iter().map(|row| bare_namespace(&row.namespace));
+        names.find(|name| is_same_arrow(name, bare)).map(Into::into)
+    }
+
+    fn row_in_any_case(
+        &self,
+        namespace: &str,
+    ) -> Option<ArrowEntry> {
+        let same = self.store.read(|s| {
+            let mut rows = s.arrows.values();
+            rows.find(|row| is_same_arrow(&row.namespace, namespace))
+                .cloned()
+        });
+        self.entry(namespace).or(same)
+    }
+
     pub fn row_named(
         &self,
         namespace: &str,
     ) -> Option<ArrowEntry> {
-        let versions: Vec<ArrowEntry> = self.store.read(|s| {
-            let rows = s.arrows.values();
-            let named = rows.filter(|row| is_row_of(&row.namespace, namespace));
-            named.cloned().collect()
-        });
+        let mut versions = self.entries();
+        versions.retain(|row| is_row_of(&row.namespace, namespace));
         row_named(&versions, namespace).cloned()
     }
 
@@ -78,8 +108,18 @@ impl ArrowStore {
         self.store.read(|s| s.catalog)
     }
 
+    pub fn is_without(
+        &self,
+        namespace: &str,
+    ) -> bool {
+        self.store.read(|s| s.is_without(namespace))
+    }
+
     pub fn set_catalog_error(&self) {
-        self.store.update(|s| s.catalog = CatalogStatus::Error);
+        self.store.update(|s| {
+            s.catalog = CatalogStatus::Error;
+            s.removals.read_ended(s.reads_begun);
+        });
     }
 
     pub fn set_catalog(
@@ -131,7 +171,77 @@ impl ArrowStore {
     }
 
     pub fn reset(&self) {
-        self.store.set(ArrowsState::default());
+        self.store.update(ArrowsState::reset);
+    }
+
+    pub fn reads_begun(&self) -> u64 {
+        self.store.read(|s| s.reads_begun)
+    }
+
+    pub fn read_answered_by(
+        &self,
+        host: &str,
+    ) -> Option<u64> {
+        self.store.read(|s| {
+            let read = s.read_answered.as_ref()?;
+            (read.host == host).then_some(read.number)
+        })
+    }
+
+    pub fn begin_read(&self) -> u64 {
+        self.store.update_quiet(|s| {
+            s.reads_begun += 1;
+            s.reads_begun
+        })
+    }
+
+    pub fn answer_read(
+        &self,
+        host: &str,
+        number: u64,
+    ) {
+        let host = host.to_owned();
+        self.store.update(|s| {
+            s.removals.read_ended(number);
+            s.read_answered = Some(AnsweredRead { host, number });
+        });
+    }
+
+    pub fn is_being_removed(
+        &self,
+        arrow: &str,
+    ) -> bool {
+        self.store.read(|s| s.removals.holds(arrow))
+    }
+
+    pub fn removals_under_way(&self) -> BTreeMap<String, Removal> {
+        self.store.read(|s| s.removals.by_arrow())
+    }
+
+    pub fn begin_removal(
+        &self,
+        arrow: &str,
+        removal: Removal,
+    ) -> Option<u64> {
+        self.store.update(|s| s.begin_removal(arrow, removal))
+    }
+
+    pub fn removal_accepted(
+        &self,
+        number: u64,
+    ) {
+        self.store.update(|s| s.removal_accepted(number));
+    }
+
+    pub fn removal_refused(
+        &self,
+        number: u64,
+    ) {
+        self.store.update(|s| s.removals.end(number));
+    }
+
+    pub fn forget_removals(&self) {
+        self.store.update(|s| s.removals.forget_all());
     }
 
     pub fn refresh_catalog(&self) {

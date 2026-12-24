@@ -16,7 +16,7 @@ pub type OnYes = Rc<dyn Fn(StartRequest, &mut App)>;
 
 pub const CONSENT_MODAL: &str = "consent";
 pub const CONFIRM: &str = "consent.confirm";
-const CANCEL: &str = "consent.cancel";
+pub const CANCEL: &str = "consent.cancel";
 
 struct ConsentDialog {
     app: Entity<AppModel>,

@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use crate::domain::ArrowVariable;
-use crate::saved_settings::{SaveOutcome, SavedSettings};
+use crate::saved_settings::{SaveOutcome, Saving};
+use crate::Error;
 
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct SavedChanges {
@@ -11,15 +12,26 @@ pub struct SavedChanges {
 }
 
 impl SavedChanges {
+    pub fn refused(
+        changes: Vec<(ArrowVariable, String)>,
+        why: &Error,
+    ) -> Self {
+        let failed = changes.into_iter();
+        Self {
+            failed: failed
+                .map(|(variable, _)| (variable.name, why.without_what_core_said()))
+                .collect(),
+            ..Self::default()
+        }
+    }
+
     pub async fn write(
-        settings: &SavedSettings,
-        host: &str,
-        arrow: &str,
+        saving: &Saving,
         changes: Vec<(ArrowVariable, String)>,
     ) -> Self {
         let mut written = Self::default();
         for (variable, value) in changes {
-            match settings.save(host, arrow, &variable, &value).await {
+            match saving.save(&variable, &value).await {
                 Ok(outcome) => {
                     if outcome == SaveOutcome::ForNextRun {
                         written.only_for_now.push(variable.name.clone());
@@ -49,7 +61,9 @@ mod tests {
     use crate::domain::VariableType;
     use std::sync::Arc;
 
-    use crate::saved_settings::{in_memory_settings, MemorySecrets, MemorySettingsFile};
+    use crate::saved_settings::{
+        in_memory_settings, MemorySecrets, MemorySettingsFile, SavedArrow, SavedSettings,
+    };
 
     fn number(name: &str) -> ArrowVariable {
         ArrowVariable {
@@ -71,7 +85,8 @@ mod tests {
             (number("PLAYERS"), "80".to_string()),
             (number("SLOTS"), "8".to_string()),
         ];
-        let written = SavedChanges::write(&settings, "local", "game@stable", changes).await;
+        let written =
+            SavedChanges::write(&settings.start_saving("local", "game@stable"), changes).await;
         assert_eq!(written.done, [("SLOTS".to_string(), "8".to_string())]);
         assert_eq!(written.not_saved(), ["PLAYERS"]);
         let saved = settings.of("local", "game@stable");
@@ -79,6 +94,30 @@ mod tests {
             saved.values.into_iter().collect::<Vec<_>>(),
             [("SLOTS".to_string(), "8".to_string())]
         );
+    }
+
+    #[tokio::test]
+    async fn an_arrow_removed_between_two_values_leaves_nothing() {
+        let secrets = MemorySecrets::default();
+        let settings = SavedSettings::new(
+            Arc::new(MemorySettingsFile::default()),
+            Arc::new(secrets.clone()),
+        );
+        let token = ArrowVariable {
+            sensitive: Some(true),
+            var_type: VariableType::String,
+            ..number("TOKEN")
+        };
+        let removing = settings.clone();
+        secrets.before_next_use(move || removing.forget("local", "game@stable").unwrap());
+        let changes = vec![
+            (token, "hunter2".to_string()),
+            (number("SLOTS"), "8".to_string()),
+        ];
+        let saving = settings.start_saving("local", "game@stable");
+        let written = SavedChanges::write(&saving, changes).await;
+        assert_eq!(written.not_saved(), ["SLOTS"]);
+        assert_eq!(settings.of("local", "game@stable"), SavedArrow::default());
     }
 
     #[tokio::test]
@@ -93,7 +132,8 @@ mod tests {
             ..number("TOKEN")
         };
         let changes = vec![(token, "hunter2".to_string())];
-        let written = SavedChanges::write(&settings, "local", "game@stable", changes).await;
+        let written =
+            SavedChanges::write(&settings.start_saving("local", "game@stable"), changes).await;
         assert_eq!(written.not_saved(), ["TOKEN"]);
         assert_eq!(written.failed, BTreeMap::new());
     }

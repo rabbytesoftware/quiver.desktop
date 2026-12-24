@@ -106,6 +106,29 @@ fn an_arrow_whose_stop_failed_after_its_window_closed_is_opened_again() {
 }
 
 #[test]
+fn open_while_the_closed_windows_arrow_still_answers_opens_it_until_the_arrow_stops() {
+    let mut windows = opened();
+    windows.closed_by_person(HOST, &answering(), "doom");
+    assert!(windows.open_own_window(HOST, &answering(), "doom"));
+    assert_eq!(windows.follow(HOST, &answering()), [Open("doom".into())]);
+    let sent = Ok(StartAnswer::Sent);
+    windows.start_answered(&request("doom", Action::Stop), &sent);
+    assert_eq!(windows.follow(HOST, &answering()), []);
+    let core = doom(ArrowState::Stopping, None);
+    assert_eq!(windows.follow(HOST, &core), [Close("doom".into())]);
+    assert_eq!(windows, ArrowWindowsState::default());
+}
+
+#[test]
+fn open_once_the_closed_windows_arrow_is_stopping_brings_no_window() {
+    let mut windows = opened();
+    windows.closed_by_person(HOST, &answering(), "doom");
+    let core = doom(ArrowState::Stopping, None);
+    assert!(!windows.open_own_window(HOST, &core, "doom"));
+    assert_eq!(windows.follow(HOST, &core), []);
+}
+
+#[test]
 fn a_start_that_fails_or_ends_early_opens_nothing_later() {
     let mut failed = ArrowWindowsState::default();
     failed.start_asked(&start("doom"), None);

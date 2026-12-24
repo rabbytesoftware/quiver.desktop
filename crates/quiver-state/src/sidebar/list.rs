@@ -1,7 +1,9 @@
 mod arrow_row;
+mod drop_mark;
 mod folder_row;
 mod host_lists;
 mod list_input;
+mod marking;
 mod sidebar_list;
 mod sidebar_row;
 
@@ -13,6 +15,7 @@ use crate::library::tree::{Folder, TreeNode};
 use crate::store::CatalogStatus;
 
 pub use arrow_row::ArrowRow;
+pub use drop_mark::DropMark;
 pub use folder_row::FolderRow;
 pub use host_lists::HostLists;
 use list_input::ListInput;

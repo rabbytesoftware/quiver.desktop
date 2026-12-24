@@ -15,8 +15,11 @@ fn told<T>(
     part: &str,
     read: Result<T>,
 ) -> Option<T> {
-    read.inspect_err(|err| log::warn!("arrow page: {part} could not be read: {err}"))
-        .ok()
+    read.inspect_err(|err| {
+        let reason = err.without_what_core_said();
+        log::warn!("arrow page: {part} could not be read: {reason}");
+    })
+    .ok()
 }
 
 impl SlowParts {

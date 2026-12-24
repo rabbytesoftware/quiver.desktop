@@ -40,7 +40,7 @@ pub fn finished_ids(jobs: &[DownloadJob]) -> BTreeSet<String> {
         .collect()
 }
 
-pub fn shown_ids(
+fn shown_ids(
     library: &BTreeSet<String>,
     jobs: &[DownloadJob],
 ) -> BTreeSet<String> {
@@ -48,6 +48,15 @@ pub fn shown_ids(
         .filter(|job| finished_switch(job).is_some_and(|(from, to)| is_shown(from, to, library)))
         .map(|job| job.id.clone())
         .collect()
+}
+
+pub fn still_counted(
+    counted: &BTreeSet<String>,
+    library: &BTreeSet<String>,
+    jobs: &[DownloadJob],
+) -> BTreeSet<String> {
+    let still_listed = counted & &finished_ids(jobs);
+    &still_listed | &shown_ids(library, jobs)
 }
 
 pub(super) fn installed(jobs: &[DownloadJob]) -> BTreeSet<String> {
@@ -151,6 +160,26 @@ mod tests {
                 expected,
                 "{job:?}"
             );
+        }
+    }
+
+    #[test]
+    fn a_counted_switch_stays_counted_while_its_job_is_listed() {
+        let named = |id: &str| DownloadJob {
+            id: id.into(),
+            ..switch(Done)
+        };
+        let (new, old) = (arrows(&["a@v2"]), arrows(&["a@v1"]));
+        let (nothing, seen) = (arrows(&[]), arrows(&["seen"]));
+        for (counted, library, jobs, expected) in [
+            (&seen, &old, vec![named("seen")], arrows(&["seen"])),
+            (&seen, &old, vec![], arrows(&[])),
+            (&nothing, &new, vec![named("new")], arrows(&["new"])),
+            (&nothing, &old, vec![named("new")], arrows(&[])),
+            (&seen, &new, vec![named("new")], arrows(&["new"])),
+        ] {
+            let found = still_counted(counted, library, &jobs);
+            assert_eq!(found, expected, "{counted:?} {library:?} {jobs:?}");
         }
     }
 

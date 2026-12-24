@@ -38,6 +38,7 @@ fn to_download_job(dto: DownloadJobDto) -> Option<DownloadJob> {
         switch_to: dto.switch_to,
         failure: dto.failure.map(to_download_failure),
         finished_at: dto.finished_at,
+        waiting_for: dto.waiting_for,
     })
 }
 
@@ -102,8 +103,23 @@ mod tests {
                     })),
                 }),
                 finished_at: Some("2026-12-23T13:46:05Z".into()),
+                waiting_for: None,
             }
         );
+    }
+
+    #[test]
+    fn a_job_says_what_it_waits_for_only_while_core_does() {
+        let mut job = json!({
+            "id": "1", "namespace": "github.com/a/game@v1", "verb": "switch", "stage": "installing"
+        });
+        let waits_for = |job: &serde_json::Value| {
+            let queue = read_queue(json!({"event": "queue", "paused": false, "jobs": [job]}));
+            queue.jobs[0].waiting_for.clone()
+        };
+        assert_eq!(waits_for(&job), None);
+        job["waiting_for"] = json!("github.com/a/game@v1");
+        assert_eq!(waits_for(&job), Some("github.com/a/game@v1".into()));
     }
 
     #[test]

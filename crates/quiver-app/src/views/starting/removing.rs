@@ -1,24 +1,27 @@
 use std::future::Future;
 
-use gpui::{App, Context, Entity, Window};
+use gpui::{App, Context, Entity, Task, Window};
 use quiver_state::arrow_details::invoke::Starts;
-use quiver_state::arrow_details::removal::Removal as Kind;
-use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
+use quiver_state::arrow_details::removal::{can_still_go, is_still_offered, Removal as Kind};
+use quiver_state::arrow_details::tries::{FailedTry, Tried, TryEnd};
+use quiver_state::domain::{ArrowDetail, ArrowEntry};
 use quiver_state::extensions::removal_question;
 use quiver_state::i18n::en::arrow_page::failed_tries::ANOTHER_HOST;
 use quiver_state::i18n::Params;
+use quiver_state::store::ArrowStore;
 use quiver_ui::ToastKind;
 
 use super::answers::{show_failure, tell_when_core_is_away};
-use super::AskedFrom;
+use super::{AskedFrom, RemovalAsked};
 use crate::bridge::spawn_action;
 use crate::model::AppModel;
-use crate::views::removal;
+use crate::views::removal::{self, AskedRemoval, Asking};
 
 #[derive(Clone)]
 struct Removal {
     host: String,
     arrow: String,
+    row: Option<ArrowEntry>,
     name: String,
     kind: Kind,
     from: AskedFrom,
@@ -31,27 +34,83 @@ impl Removal {
         kind: Kind,
         from: AskedFrom,
     ) -> Self {
+        let arrows = &model.services.arrows;
+        let row = arrows.row_of_card(namespace);
+        let arrow = row.as_ref().map_or(namespace, |row| &row.namespace);
         Self {
             host: model.services.host.id(),
-            arrow: namespace.into(),
-            name: model.services.arrows.name_of(namespace),
+            arrow: arrow.into(),
+            name: arrows.name_of(arrow),
+            row,
             kind,
             from,
         }
     }
 
+    fn is_overtaken_since(
+        &self,
+        asked_about: &ArrowDetail,
+        model: &AppModel,
+    ) -> bool {
+        let services = &model.services;
+        if services.host.id() != self.host {
+            return false;
+        }
+        let row = services.arrows.row_of_card(&self.arrow);
+        let listed = row.as_ref().map_or(&self.arrow, |row| &row.namespace);
+        let downloads = services.downloads.of(&self.host);
+        let job = downloads.active_job(listed);
+        !is_still_offered(self.kind, asked_about, row.as_ref(), job)
+    }
+
+    fn can_still_be_asked(
+        &self,
+        model: &AppModel,
+    ) -> bool {
+        let arrows = &model.services.arrows;
+        if model.services.host.id() != self.host || arrows.is_being_removed(&self.arrow) {
+            return false;
+        }
+        let row = arrows.row_of_card(&self.arrow);
+        can_still_go(self.kind, self.row.as_ref(), row.as_ref())
+    }
+
+    fn asking(
+        self,
+        app: Entity<AppModel>,
+        cx: &App,
+    ) -> Option<Asking> {
+        let model = app.read(cx);
+        if !self.can_still_be_asked(model) {
+            log::info!("{} can no longer be removed", self.arrow);
+            return None;
+        }
+        let question = removal_question(&model.services.arrows.entries(), &self.arrow, self.kind);
+        let arrow = self.arrow.clone();
+        let on_yes = Box::new(move |cx: &mut App| {
+            let removal = self.clone();
+            app.update(cx, |model, cx| removal.go(model, cx));
+        });
+        Some(Asking {
+            arrow,
+            question,
+            on_yes,
+        })
+    }
+
     fn send<W>(
         self,
+        number: u64,
         model: &AppModel,
         remove: impl FnOnce(Starts, String, String) -> W,
         cx: &mut Context<AppModel>,
     ) where
-        W: Future<Output = Option<TryFailure>> + Send + 'static,
+        W: Future<Output = TryEnd> + Send + 'static,
     {
         let starts = model.services.starts.clone();
         let work = remove(starts, self.host.clone(), self.arrow.clone());
-        spawn_action(cx, model.handle(), work, move |model, failure, cx| {
-            self.ended(model, failure, cx);
+        spawn_action(cx, model.handle(), work, move |model, end, cx| {
+            self.ended(number, model, end, cx);
         });
     }
 
@@ -67,21 +126,40 @@ impl Removal {
         if tell_when_core_is_away(model, cx) {
             return;
         }
+        let begun = model.services.arrows.begin_removal(&self.arrow, self.kind);
+        let Some(number) = begun else {
+            return log::info!("{} is being removed already", self.arrow);
+        };
         self.from.close_its_dialog(model, cx);
+        model.landings.forget(&self.host, &self.arrow);
         match self.kind {
             Kind::Uninstall => {
                 let remove = |starts: Starts, host: String, arrow: String| async move {
-                    TryFailure::of_removal(&starts.uninstall(&host, &arrow).await)
+                    let answer = starts.uninstall(&host, &arrow).await;
+                    TryEnd::of_removal(&answer)
                 };
-                self.send(model, remove, cx);
+                self.send(number, model, remove, cx);
             }
             Kind::RemoveFromLibrary => {
                 let remove = |starts: Starts, host: String, arrow: String| async move {
-                    TryFailure::of_leaving(&starts.remove_from_library(&host, &arrow).await)
+                    let answer = starts.remove_from_library(&host, &arrow).await;
+                    TryEnd::of_leaving(&answer)
                 };
-                self.send(model, remove, cx);
+                self.send(number, model, remove, cx);
             }
         }
+    }
+
+    fn go_if_still_offered(
+        self,
+        asked_about: &ArrowDetail,
+        model: &mut AppModel,
+        cx: &mut Context<AppModel>,
+    ) {
+        if self.is_overtaken_since(asked_about, model) {
+            return log::info!("{} no longer allows its removal", self.arrow);
+        }
+        self.go(model, cx);
     }
 
     fn tried(&self) -> Tried {
@@ -102,15 +180,32 @@ impl Removal {
         model.show_toast(ToastKind::Error, told, cx);
     }
 
+    fn accepted(
+        &self,
+        number: u64,
+        arrows: &ArrowStore,
+    ) {
+        arrows.removal_accepted(number);
+        if arrows.is_being_removed(&self.arrow) {
+            arrows.refresh_catalog();
+        }
+    }
+
     fn ended(
         self,
+        number: u64,
         model: &mut AppModel,
-        failure: Option<TryFailure>,
+        end: TryEnd,
         cx: &mut Context<AppModel>,
     ) {
-        let Some(failure) = failure else {
-            return;
+        cx.notify();
+        let arrows = &model.services.arrows;
+        let failure = match end {
+            TryEnd::Taken => return self.accepted(number, arrows),
+            TryEnd::NotTaken => return arrows.removal_refused(number),
+            TryEnd::Failed(failure) => failure,
         };
+        arrows.removal_refused(number);
         let failed = FailedTry {
             tried: self.tried(),
             shown_on: self.arrow.clone(),
@@ -130,100 +225,67 @@ pub fn remove_from(
     from: AskedFrom,
     window: &mut Window,
     cx: &mut App,
-) {
+) -> Option<AskedRemoval> {
     if app.update(cx, tell_when_core_is_away) {
-        return;
+        return None;
     }
     let model = app.read(cx);
     let removal = Removal::new(model, namespace, kind, from);
-    let question = removal_question(&model.services.arrows.entries(), namespace, kind);
-    let on = app.clone();
-    let go = move |cx: &mut App| on.update(cx, |model, cx| removal.clone().go(model, cx));
+    let question = removal_question(&model.services.arrows.entries(), &removal.arrow, kind);
     if !question.is_needed() {
-        return go(cx);
+        app.update(cx, |model, cx| removal.go(model, cx));
+        return None;
     }
-    removal::ask(app, question, go, window, cx);
+    let (on, asked) = (app.clone(), AskedRemoval::default());
+    let at_its_turn = move |cx: &mut App| removal.asking(on, cx);
+    removal::ask(app, asked.clone(), at_its_turn, window, cx).detach();
+    Some(asked)
+}
+
+pub fn ask_and_remove(
+    app: &Entity<AppModel>,
+    at_its_turn: impl FnOnce(&App) -> Option<RemovalAsked> + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) -> Task<()> {
+    let on = app.clone();
+    let asking = move |cx: &mut App| asking_about(on, at_its_turn(cx)?, cx);
+    removal::ask(app, AskedRemoval::default(), asking, window, cx)
+}
+
+fn asking_about(
+    app: Entity<AppModel>,
+    asked: RemovalAsked,
+    cx: &mut App,
+) -> Option<Asking> {
+    if app.update(cx, tell_when_core_is_away) {
+        return None;
+    }
+    let model = app.read(cx);
+    let arrows = &model.services.arrows;
+    let Some(row) = arrows.row_of_card(&asked.detail.namespace) else {
+        let gone = &asked.detail.namespace;
+        log::warn!("{gone} left the library before it was asked about");
+        return None;
+    };
+    let question = removal_question(&arrows.entries(), &row.namespace, asked.kind);
+    let removal = Removal::new(model, &row.namespace, asked.kind, asked.from);
+    if arrows.is_being_removed(&removal.arrow) {
+        log::info!("{} is being removed already", removal.arrow);
+        return None;
+    }
+    let on_yes = Box::new(move |cx: &mut App| {
+        let removal = removal.clone();
+        app.update(cx, |model, cx| {
+            removal.go_if_still_offered(&asked.detail, model, cx);
+        });
+    });
+    Some(Asking {
+        arrow: row.namespace,
+        question,
+        on_yes,
+    })
 }
 
 #[cfg(test)]
-mod tests {
-    use gpui::{Empty, TestAppContext};
-    use quiver_state::core_api::Method;
-    use quiver_state::domain::ConnectionStatus;
-
-    use super::*;
-    use crate::model::Route;
-    use crate::views::starting::testing::{
-        core_app, is_not_installed, wait_for, GAME, GAME_PATH, UNINSTALL_GAME,
-    };
-
-    #[gpui::test]
-    async fn uninstalling_is_sent_for_an_arrow_without_extensions(cx: &mut TestAppContext) {
-        let (app, core) = core_app(cx);
-        let (_, window) = cx.add_window_view(|_, _| Empty);
-        window.update(|window, cx| {
-            let from = AskedFrom::page_of(app.read(cx));
-            remove_from(&app, GAME, Kind::Uninstall, from, window, cx);
-        });
-        core.wait_call(Method::Post, UNINSTALL_GAME).await;
-    }
-
-    #[gpui::test]
-    async fn a_removal_core_refuses_opens_the_page_of_the_arrow(cx: &mut TestAppContext) {
-        let (app, core) = core_app(cx);
-        is_not_installed(&core);
-        let page = Route::arrow(GAME);
-        let refusal = TryFailure::Refused("another arrow needs it".into());
-        for (kind, method, path) in [
-            (Kind::Uninstall, Method::Post, UNINSTALL_GAME),
-            (Kind::RemoveFromLibrary, Method::Delete, GAME_PATH),
-        ] {
-            core.route_error(method, path, 422, "another arrow needs it");
-            app.update(cx, |model, cx| model.navigate(Route::Home, cx));
-            app.update(cx, |model, cx| {
-                Removal::new(model, GAME, kind, AskedFrom::page_of(model)).go(model, cx);
-            });
-            wait_for(&app, cx, |model| model.route() == &page).await;
-            app.read_with(cx, |model, _| {
-                let failed = model.services.starts.tries().failed("local", GAME);
-                let failure = failed.map(|failed| failed.failure);
-                assert_eq!(failure.as_ref(), Some(&refusal), "{path}");
-            });
-        }
-    }
-
-    #[gpui::test]
-    fn another_host_is_named_as_the_reason_before_a_core_that_is_away(cx: &mut TestAppContext) {
-        let (app, core) = core_app(cx);
-        app.update(cx, |model, cx| {
-            model
-                .services
-                .status
-                .set_status(ConnectionStatus::Disconnected);
-            let removal = Removal {
-                host: "another".into(),
-                ..Removal::new(model, GAME, Kind::Uninstall, AskedFrom::page_of(model))
-            };
-            let line = Tried::Uninstall.failed_line(&removal.name, &model.translator);
-            let told = Params::new().with("line", line);
-            let told = model.translator.t_with(ANOTHER_HOST, &told);
-            removal.go(model, cx);
-            assert_eq!(model.toast(), Some((ToastKind::Error, told.into())));
-        });
-        assert_eq!(core.calls_to(Method::Post, UNINSTALL_GAME), 0);
-    }
-
-    #[gpui::test]
-    fn what_a_host_refused_opens_nothing_once_another_is_shown(cx: &mut TestAppContext) {
-        let (app, _core) = core_app(cx);
-        app.update(cx, |model, cx| {
-            let refused = Some(TryFailure::Refused("no".into()));
-            let removal = Removal {
-                host: "another".into(),
-                ..Removal::new(model, GAME, Kind::Uninstall, AskedFrom::page_of(model))
-            };
-            removal.ended(model, refused, cx);
-            assert_eq!(model.route(), &Route::Home);
-        });
-    }
-}
+mod tests;

@@ -3,6 +3,7 @@ pub enum RemovalAnswer {
     Started,
     UnderWay,
     StillGoing,
+    Gone,
     ExtensionStays {
         extensions: Vec<String>,
         message: String,

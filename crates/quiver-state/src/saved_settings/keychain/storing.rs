@@ -3,7 +3,7 @@ use std::sync::MutexGuard;
 use super::{refused, SecretName};
 use crate::saved_settings::unsaved_values::UnsavedValues;
 use crate::saved_settings::writing::Writing;
-use crate::saved_settings::{hold, SaveOutcome, SavedHost, SavedSettings, NOTHING};
+use crate::saved_settings::{hold, SaveOutcome, SavedHost, SavedSettings, Saving, NOTHING};
 use crate::Error;
 
 impl SavedSettings {
@@ -83,13 +83,26 @@ impl SavedSettings {
         Ok(outcome)
     }
 
+    fn begin_saving(
+        &self,
+        saving: &Saving,
+        name: &SecretName,
+        value: &str,
+    ) -> crate::Result<SecretName> {
+        let mut writing = hold(&self.writing);
+        saving.check(&writing)?;
+        self.begin(&mut writing, name, value, |saved| {
+            saved.mark_not_saved(name);
+        })
+    }
+
     pub(in crate::saved_settings) async fn store_secret(
         &self,
+        saving: &Saving,
         name: &SecretName,
         value: &str,
     ) -> crate::Result<SaveOutcome> {
-        let mark = |saved: &mut SavedHost| saved.mark_not_saved(name);
-        let account = self.begin(&mut hold(&self.writing), name, value, mark)?;
+        let account = self.begin_saving(saving, name, value)?;
         let (saved, value) = (self.clone(), value.to_string());
         tokio::task::spawn_blocking(move || saved.write(&account, &value))
             .await

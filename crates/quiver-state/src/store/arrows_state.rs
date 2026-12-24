@@ -2,8 +2,11 @@ use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexMap;
 
+use super::answered_read::AnsweredRead;
 use super::catalog_status::CatalogStatus;
 use super::live_overlay::{patch_overlay, resolve_overlay, to_entry};
+use super::removals_under_way::RemovalsUnderWay;
+use crate::arrow_details::removal::Removal;
 use crate::domain::{ArrowEntry, ArrowState, RuntimeUpdate};
 use crate::persistence::ArrowCatalogRecord;
 
@@ -12,6 +15,11 @@ const MAX_PENDING_RUNTIME: usize = 256;
 pub struct ArrowsState {
     pub arrows: IndexMap<String, ArrowEntry>,
     pub catalog: CatalogStatus,
+    was_read: bool,
+    known: HashSet<String>,
+    pub(super) reads_begun: u64,
+    pub(super) read_answered: Option<AnsweredRead>,
+    pub(super) removals: RemovalsUnderWay,
     runtime: IndexMap<String, RuntimeUpdate>,
     live_namespaces: HashSet<String>,
     pending_runtime: IndexMap<String, RuntimeUpdate>,
@@ -23,6 +31,11 @@ impl Default for ArrowsState {
         Self {
             arrows: IndexMap::new(),
             catalog: CatalogStatus::Loading,
+            was_read: false,
+            known: HashSet::new(),
+            reads_begun: 0,
+            read_answered: None,
+            removals: RemovalsUnderWay::default(),
             runtime: IndexMap::new(),
             live_namespaces: HashSet::new(),
             pending_runtime: IndexMap::new(),
@@ -32,6 +45,15 @@ impl Default for ArrowsState {
 }
 
 impl ArrowsState {
+    pub(super) fn reset(&mut self) {
+        self.removals.forget_all();
+        *self = Self {
+            reads_begun: self.reads_begun,
+            removals: std::mem::take(&mut self.removals),
+            ..Self::default()
+        };
+    }
+
     pub(super) fn follow_replacement(
         &mut self,
         replaced: &str,
@@ -60,7 +82,10 @@ impl ArrowsState {
         &self,
         namespace: &str,
     ) -> Option<ArrowState> {
-        let known = self.arrows.get(namespace).map(|entry| entry.state);
+        let row = self.arrows.get(namespace);
+        let known = row
+            .filter(|entry| !entry.awaits_state)
+            .map(|entry| entry.state);
         let pending = self.pending_runtime.get(namespace);
         known.or_else(|| pending.map(|update| update.state))
     }
@@ -74,6 +99,7 @@ impl ArrowsState {
 
     pub(super) fn forget_live_state(&mut self) {
         self.live_namespaces.clear();
+        self.removals.forget_all();
     }
 
     fn adopt_pending(
@@ -106,7 +132,33 @@ impl ArrowsState {
             .retain(|namespace, _| arrows.contains_key(namespace));
         self.live_namespaces
             .retain(|namespace| arrows.contains_key(namespace));
+        self.known.extend(arrows.keys().cloned());
         self.arrows = arrows;
+        self.removals.follow(&self.arrows);
+    }
+
+    pub(super) fn begin_removal(
+        &mut self,
+        arrow: &str,
+        removal: Removal,
+    ) -> Option<u64> {
+        self.removals.begin(arrow, removal, self.arrows.get(arrow))
+    }
+
+    pub(super) fn removal_accepted(
+        &mut self,
+        number: u64,
+    ) {
+        self.removals
+            .accepted(number, self.reads_begun, &self.arrows);
+    }
+
+    pub(super) fn is_without(
+        &self,
+        namespace: &str,
+    ) -> bool {
+        let is_known = self.was_read || self.known.contains(namespace);
+        is_known && !self.arrows.contains_key(namespace)
     }
 
     pub(super) fn set_catalog(
@@ -115,6 +167,7 @@ impl ArrowsState {
     ) {
         self.show_rows(records);
         self.catalog = CatalogStatus::Ready;
+        self.was_read = true;
     }
 
     fn keep_pending(
@@ -137,6 +190,7 @@ impl ArrowsState {
             patch_overlay(entry, &overlay);
         }
         self.runtime.insert(overlay.namespace.clone(), overlay);
+        self.removals.follow(&self.arrows);
     }
 
     pub(super) fn apply_runtime_update(
@@ -148,6 +202,7 @@ impl ArrowsState {
             return;
         };
         let resolved = resolve_overlay(existing, &update);
+        self.removals.note_frame(&update.namespace);
         self.live_namespaces.insert(update.namespace);
         self.lay_over(resolved);
     }
@@ -159,7 +214,9 @@ impl ArrowsState {
         let Some(existing) = self.arrows.get(&update.namespace) else {
             return;
         };
-        if self.live_namespaces.contains(&update.namespace) {
+        let tells_of_the_removal = update.state == ArrowState::Uninstalling
+            && self.removals.waits_for_a_frame(&update.namespace);
+        if self.live_namespaces.contains(&update.namespace) && !tells_of_the_removal {
             return;
         }
         let mut resolved = resolve_overlay(existing, update);

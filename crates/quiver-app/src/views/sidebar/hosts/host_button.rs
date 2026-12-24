@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, App, Context, Div, Window};
+use gpui::{div, App, ClickEvent, Context, Div, Window};
 use quiver_state::i18n::en::sidebar as keys;
 use quiver_state::sidebar::{host_tabs, HostTab, OverviewEvent};
 use quiver_ui::inspect::{probe, Kind};
@@ -20,18 +20,31 @@ pub(in crate::views::sidebar) fn host_button(
     let host = hosts_of(model).into_iter().find(HostTab::is_current)?;
     let status = host.status?;
     let label = model.t(keys::HOSTS);
-    let app = sidebar.app.clone();
+    let is_resting = sidebar.is_resting(cx);
+    let (app, tab) = (
+        sidebar.app.clone(),
+        sidebar.hosts.tabs.of(&host.id).cloned(),
+    );
     let button = IconButton::new(HOSTS, icon_of(host.kind))
         .look(IconButtonLook::Sidebar)
+        .still(is_resting)
         .status(status_of(status))
         .selected(model.overview.is_open())
         .focus_through(&sidebar.hosts.button)
-        .on_click(move |_, _, cx| {
-            app.update(cx, |app, cx| {
-                app.turn_overview(OverviewEvent::HostButton, cx)
+        .on_click(move |event, window, cx| {
+            let is_open = app.update(cx, |app, cx| {
+                app.turn_overview(OverviewEvent::HostButton, cx);
+                app.overview.is_open()
             });
+            let is_opened_by_key = is_open && matches!(event, ClickEvent::Keyboard(_));
+            if let Some(tab) = tab.as_ref().filter(|_| is_opened_by_key) {
+                window.focus(tab);
+            }
         })
-        .child(probe(HOSTS, Kind::Button, label, true, said(status)));
+        .child(probe(HOSTS, Kind::Button, label, !is_resting, said(status)));
+    if is_resting {
+        return Some(div().flex_none().child(button));
+    }
     let view = cx.entity();
     let menu = move |place: MenuPlace, window: &mut Window, cx: &mut App| {
         view.update(cx, |sidebar, cx| sidebar.open_host_menu(place, window, cx));

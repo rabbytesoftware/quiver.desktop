@@ -1,5 +1,6 @@
 //! Listener lifecycle: restarts, refreshes, cache wipes and teardown.
 
+use crate::arrow_details::removal::Removal;
 use tokio::sync::Semaphore;
 
 use super::*;
@@ -72,11 +73,7 @@ async fn a_ready_superseded_by_starting_while_connections_were_in_flight_is_drop
     rig.wait_status(ConnectionStatus::Starting).await;
     parked.answer().await;
     assert_eq!(rig.status.status(), ConnectionStatus::Starting);
-    assert_eq!(
-        rig.api.open_count("/v0/runtime"),
-        1,
-        "only the boot adoption's stream was ever opened"
-    );
+    assert_eq!(rig.api.open_count("/v0/runtime"), 1);
 }
 
 #[tokio::test]
@@ -215,4 +212,32 @@ async fn dropping_the_listeners_closes_the_streams() {
     let runtime = rig.api.wait_stream("/v0/runtime", 0).await;
     drop(listeners);
     wait_dropped(&runtime).await;
+}
+
+#[tokio::test]
+async fn a_lost_connection_ends_the_removals_that_wait() {
+    let rig = rig();
+    let _l = rig.ready().await;
+    rig.arrows
+        .begin_removal("a@v1", Removal::Uninstall)
+        .unwrap();
+    rig.backend.emit_status(ConnectionStatus::Disconnected);
+    rig.wait_status(ConnectionStatus::Disconnected).await;
+    assert!(!rig.arrows.is_being_removed("a@v1"));
+}
+
+#[tokio::test]
+async fn another_host_ends_the_removals_that_wait() {
+    let rig = rig();
+    let _l = rig.ready().await;
+    rig.arrows
+        .begin_removal("a@v1", Removal::Uninstall)
+        .unwrap();
+    rig.backend.emit_connections(ConnectionsSnapshot {
+        connections: vec![local_connection()],
+        active_id: "lab".into(),
+    });
+    rig.wait_arrows(|arrows| arrows.entry("a@v1").is_none())
+        .await;
+    assert!(!rig.arrows.is_being_removed("a@v1"));
 }

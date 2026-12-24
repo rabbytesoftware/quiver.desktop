@@ -26,6 +26,10 @@ impl UiThread {
         }
     }
 
+    pub fn run_now(job: PageJob) {
+        PAGES.with(|pages| pages.borrow_mut().run(job));
+    }
+
     pub fn pump(
         &self,
         cx: &App,
@@ -35,7 +39,7 @@ impl UiThread {
         };
         cx.spawn(async move |_| {
             while let Some(job) = inbox.recv().await {
-                PAGES.with(|pages| pages.borrow_mut().run(job));
+                Self::run_now(job);
             }
         })
         .detach();

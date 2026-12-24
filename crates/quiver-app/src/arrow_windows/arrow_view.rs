@@ -1,6 +1,7 @@
 use gpui::prelude::*;
-use gpui::{canvas, div, px, AnyView, Bounds, Context, FocusHandle, Pixels, Render, Window};
+use gpui::{canvas, div, px, AnyView, App, Bounds, Context, FocusHandle, Pixels, Render, Window};
 use quiver_arrow_host::PageBounds;
+use quiver_ui::{has_an_alert, is_behind_an_alert, observe_alerts};
 
 use crate::menu::{CloseWindow, FocusPage, ReloadPage, ARROW_WINDOW};
 use crate::services::ArrowWindows;
@@ -12,6 +13,7 @@ pub(super) struct ArrowView {
     windows: ArrowWindows,
     header: AnyView,
     focus: FocusHandle,
+    has_an_alert: bool,
 }
 
 impl ArrowView {
@@ -25,13 +27,21 @@ impl ArrowView {
     ) -> Self {
         let focus = cx.focus_handle();
         focus.focus(window);
-        cx.observe_window_activation(window, |view, window, _| {
-            if window.is_window_active() {
+        cx.observe_window_activation(window, |view, window, cx| {
+            let id = window.window_handle().window_id();
+            if window.is_window_active() && !has_an_alert(id, cx) {
                 view.windows.focus(&view.arrow);
             }
         })
         .detach();
+        observe_alerts(window, cx, |view, window, cx| {
+            view.follow_alerts(window, cx);
+        })
+        .detach();
         cx.on_focus_lost(window, |view, window, cx| {
+            if is_behind_an_alert(window, cx) {
+                return;
+            }
             let focus = view.focus.clone();
             window.defer(cx, move |window, _| window.focus(&focus));
         })
@@ -45,6 +55,20 @@ impl ArrowView {
             windows,
             header,
             focus,
+            has_an_alert: false,
+        }
+    }
+
+    fn follow_alerts(
+        &mut self,
+        window: &Window,
+        cx: &App,
+    ) {
+        let had_an_alert = self.has_an_alert;
+        self.has_an_alert = has_an_alert(window.window_handle().window_id(), cx);
+        let has_ended = had_an_alert && !self.has_an_alert;
+        if has_ended && window.is_window_active() {
+            self.windows.focus(&self.arrow);
         }
     }
 

@@ -31,6 +31,10 @@ impl SettingsTab {
         }
     }
 
+    pub fn reads_config(self) -> bool {
+        matches!(self, Self::Engine | Self::Developer)
+    }
+
     pub fn group(self) -> SettingsGroup {
         match self {
             Self::General | Self::Appearance | Self::Remote => SettingsGroup::Client,

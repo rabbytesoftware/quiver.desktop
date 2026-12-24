@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Bounds, Context, Pixels, TestAppContext, Window};
-use quiver_ui::{Badge, DropLine, GlyphKind, NoticeRow, ProgressBlock};
+use quiver_ui::{Badge, BarNumbers, DotBar, DropLine, GlyphKind, NoticeRow, ProgressBlock};
 
 use crate::open;
 
@@ -51,11 +51,58 @@ fn the_progress_bar_is_as_long_as_what_is_done(cx: &mut TestAppContext) {
     }
 }
 
+fn bar(width: f32) -> AnyElement {
+    let numbers = BarNumbers {
+        percent: Some("100%".into()),
+        stage: "Downloading".into(),
+        step: Some("2/4 - Unpacking the files".into()),
+        speed: Some("3.4 MB/s".into()),
+        time_left: Some("39 s left".into()),
+        size: Some("47.2 MB of 176.2 MB".into()),
+    };
+    DotBar::new("bar", width, numbers).into_any_element()
+}
+
+#[gpui::test]
+fn the_percentage_is_as_wide_in_a_narrow_bar(cx: &mut TestAppContext) {
+    let selectors = ["bar", "dot-bar-percent"];
+    let [wide, percent] = bounds_of(cx, || bar(900.0), selectors);
+    let [narrow, still] = bounds_of(cx, || bar(200.0), selectors);
+    assert_eq!(
+        [wide, narrow].map(|bar| bar.size.width),
+        [px(900.0), px(200.0)]
+    );
+    assert_eq!(percent.size, still.size);
+    assert!(percent.size.width > px(0.0));
+}
+
+#[gpui::test]
+fn a_verb_without_a_step_stands_alone_in_the_middle(cx: &mut TestAppContext) {
+    let alone = || ProgressBlock::new("Working", "", 0.0).into_any_element();
+    let [block, verb] = bounds_of(cx, alone, ["progress-block", "progress-verb"]);
+    assert_eq!(verb.center(), block.center());
+    let stepped = || ProgressBlock::new("Working", "Unpacking", 0.0).into_any_element();
+    let both = ["progress-block", "progress-verb", "progress-step"];
+    let [block, verb, step] = bounds_of(cx, stepped, both);
+    assert_eq!(
+        (verb.left(), step.left()),
+        (block.left() + px(16.0), verb.left())
+    );
+    assert_eq!(verb.bottom(), step.top());
+}
+
 #[gpui::test]
 fn the_drop_line_stands_between_rows_and_in_the_tail(cx: &mut TestAppContext) {
     let above = || row(DropLine::above_a_row());
+    let below = || row(DropLine::below_a_row());
+    let between = || row(DropLine::between_rows());
     let tail = || row(DropLine::after_the_last_row());
-    let builds: [(Build, f32, f32); 2] = [(above, -4.0, 1.0), (tail, 6.0, 8.0)];
+    let builds: [(Build, f32, f32); 4] = [
+        (above, -4.0, 1.0),
+        (below, 36.0, 1.0),
+        (between, -1.0, 8.0),
+        (tail, 6.0, 8.0),
+    ];
     for (build, top, inset) in builds {
         let [held, line] = bounds_of(cx, build, ["held", "drop-line"]);
         assert_eq!(line.top() - held.top(), px(top));

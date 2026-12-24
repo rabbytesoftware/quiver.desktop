@@ -1,12 +1,10 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use gpui::{
-    App, AppContext as _, Context, Entity, Render, TestAppContext, VisualTestContext, Window,
+    App, AppContext as _, Bounds, Context, Entity, Render, TestAppContext, VisualTestContext,
+    Window, WindowBounds, WindowOptions,
 };
-use gpui_component::Root;
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
+use quiver_ui::window_root;
 
 pub fn wear(
     cx: &mut App,
@@ -20,13 +18,22 @@ pub fn rooted<V: Render + 'static>(
     cx: &mut TestAppContext,
     build: impl FnOnce(&mut Window, &mut Context<V>) -> V + 'static,
 ) -> (Entity<V>, &mut VisualTestContext) {
-    let slot: Rc<RefCell<Option<Entity<V>>>> = Rc::default();
-    let built = slot.clone();
-    let (_, cx) = cx.add_window_view(move |window, cx| {
-        let view = cx.new(|cx| build(window, cx));
-        built.borrow_mut().replace(view.clone());
-        Root::new(view, window, cx)
+    let bounds = cx.update(|cx| Bounds::maximized(None, cx));
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        ..WindowOptions::default()
+    };
+    let (view, window) = cx.update(|cx| {
+        let mut built = None;
+        let root = |window: &mut Window, cx: &mut App| {
+            let view = cx.new(|cx| build(window, cx));
+            built = Some(view.clone());
+            window_root(view, window, cx)
+        };
+        let window = cx.open_window(options, root).unwrap();
+        (built.unwrap(), window)
     });
-    let view = slot.borrow_mut().take().unwrap();
+    let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
+    cx.run_until_parked();
     (view, cx)
 }

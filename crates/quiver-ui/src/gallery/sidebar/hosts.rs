@@ -68,7 +68,7 @@ fn two_lists(
     stage: SlideStage,
     cx: &Context<Gallery>,
 ) -> AnyElement {
-    let here = list(&format!("g-here-{name}"), HERE).still(true);
+    let here = list(&format!("g-here-{name}"), HERE).covered(Some(div()));
     let nas = list(&format!("g-nas-{name}"), NAS);
     let leaving = LeavingPane::new("here-nas", here, SlideTowards::Next, stage);
     let panes = HostPanes::new(gid(format!("g-panes-{name}")), nas).leaving(Some(leaving));

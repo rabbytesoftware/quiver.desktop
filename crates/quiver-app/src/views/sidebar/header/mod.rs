@@ -60,12 +60,14 @@ fn toggle_button(
     };
     let label = sidebar.app.read(cx).t(label);
     let app = sidebar.app.clone();
+    let is_resting = sidebar.is_resting(cx);
     IconButton::new(TOGGLE, IconName::SidebarSimple)
         .look(IconButtonLook::Sidebar)
+        .still(is_resting)
         .mirrored(shell.sidebar_side == SidebarSide::Right)
         .tooltip(tooltip(label.clone()))
         .on_click(move |_, _, cx| app.update(cx, AppModel::toggle_sidebar))
-        .child(probe(TOGGLE, Kind::Button, label, true, ""))
+        .child(probe(TOGGLE, Kind::Button, label, !is_resting, ""))
 }
 
 fn history_button(
@@ -74,13 +76,15 @@ fn history_button(
     cx: &Context<Sidebar>,
 ) -> IconButton {
     let model = sidebar.app.read(cx);
-    let is_enabled = step.is_open(&model.history);
+    let is_resting = sidebar.is_resting(cx);
+    let is_enabled = step.is_open(&model.history) && !is_resting;
     let label = model.t(step.label());
     let id = step.id();
     let app = sidebar.app.clone();
     IconButton::new(id, step.icon())
         .look(IconButtonLook::Sidebar)
-        .disabled(!is_enabled)
+        .disabled(!is_enabled && !is_resting)
+        .still(is_resting)
         .tooltip(tooltip(label.clone()))
         .on_click(move |_, _, cx| app.update(cx, |app, cx| step.take(app, cx)))
         .child(probe(id, Kind::Button, label, is_enabled, ""))

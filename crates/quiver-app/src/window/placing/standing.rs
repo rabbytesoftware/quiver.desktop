@@ -1,8 +1,9 @@
-use gpui::{Pixels, Point, Window};
+use gpui::{App, Pixels, Point, Window};
 #[cfg(target_os = "linux")]
 use quiver_platform::linux::WindowPlace;
 
-use crate::services::Arrival;
+#[cfg(target_os = "linux")]
+use crate::services::X11Windows;
 
 pub(in super::super) struct Standing {
     #[cfg(target_os = "linux")]
@@ -11,8 +12,12 @@ pub(in super::super) struct Standing {
 
 #[cfg(target_os = "linux")]
 impl Standing {
-    pub fn of(arrival: Arrival) -> Self {
-        let place = arrival.id().and_then(|window| {
+    pub fn of(
+        window: &Window,
+        cx: &App,
+    ) -> Self {
+        let id = X11Windows::of(window.window_handle().window_id(), cx);
+        let place = id.and_then(|window| {
             let place = WindowPlace::of(window);
             place
                 .map_err(|error| log::warn!("could not follow a window: {error}"))
@@ -60,7 +65,10 @@ impl Standing {
 
 #[cfg(not(target_os = "linux"))]
 impl Standing {
-    pub fn of(_: Arrival) -> Self {
+    pub fn of(
+        _: &Window,
+        _: &App,
+    ) -> Self {
         Self {}
     }
 

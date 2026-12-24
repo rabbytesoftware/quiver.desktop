@@ -76,7 +76,11 @@ impl Attempt<'_> {
             }
             match fetch_arrow_detail(self.api.as_ref(), &permission.arrow).await {
                 Ok(service) => arrows.push(ConsentArrow::of(&service)),
-                Err(err) => log::warn!("consent: {} could not be read: {err}", permission.arrow),
+                Err(err) => log::warn!(
+                    "consent: {} could not be read: {}",
+                    permission.arrow,
+                    err.without_what_core_said()
+                ),
             }
         }
         arrows

@@ -6,10 +6,11 @@ use crate::namespace::bare_namespace;
 use crate::observable::Store;
 
 type OnHost = (String, String);
+pub(super) type FailedTries = BTreeMap<OnHost, FailedTry>;
 
 #[derive(Clone, Default)]
 pub struct Tries {
-    failed: Store<BTreeMap<OnHost, FailedTry>>,
+    failed: Store<FailedTries>,
     closed_runs: Store<BTreeMap<OnHost, BTreeSet<ClosedRun>>>,
     clicks: Clicks,
 }
@@ -21,8 +22,23 @@ fn on_host(
     (host.into(), arrow.into())
 }
 
+fn is_told_on(
+    failed: &FailedTry,
+    arrow: &str,
+) -> bool {
+    let names = [arrow, bare_namespace(arrow)];
+    names.contains(&failed.shown_on.as_str()) || failed.acts_on == arrow
+}
+
+fn take_out(
+    kept: &mut FailedTries,
+    earlier: &FailedTries,
+) {
+    kept.retain(|on, failed| earlier.get(on) != Some(failed));
+}
+
 impl Tries {
-    pub fn store(&self) -> &Store<BTreeMap<OnHost, FailedTry>> {
+    pub fn store(&self) -> &Store<FailedTries> {
         &self.failed
     }
 
@@ -43,20 +59,35 @@ impl Tries {
         })
     }
 
+    pub(super) fn failed_before(
+        &self,
+        host: &str,
+        arrow: &str,
+    ) -> FailedTries {
+        self.failed.read(|failed| {
+            let failed = failed.iter();
+            let told = failed.filter(|(on, failed)| on.0 == host && is_told_on(failed, arrow));
+            told.map(|(on, failed)| (on.clone(), failed.clone()))
+                .collect()
+        })
+    }
+
+    pub(super) fn let_go(
+        &self,
+        earlier: &FailedTries,
+    ) {
+        if earlier.is_empty() {
+            return;
+        }
+        self.failed.update(|kept| take_out(kept, earlier));
+    }
+
     pub fn close(
         &self,
         host: &str,
         arrow: &str,
     ) {
-        if self.failed(host, arrow).is_some() {
-            self.failed.update(|failed| {
-                let names = [on_host(host, arrow), on_host(host, bare_namespace(arrow))];
-                failed.retain(|key, failed| {
-                    let is_of_the_arrow = key.0 == host && failed.acts_on == arrow;
-                    !is_of_the_arrow && !names.contains(key)
-                });
-            });
-        }
+        self.let_go(&self.failed_before(host, arrow));
     }
 
     pub fn closed_runs(&self) -> &Store<BTreeMap<OnHost, BTreeSet<ClosedRun>>> {
@@ -86,13 +117,16 @@ impl Tries {
         });
     }
 
-    pub(super) fn keep(
+    pub(super) fn keep_instead(
         &self,
         host: &str,
+        earlier: &FailedTries,
         failed: FailedTry,
     ) {
-        let key = on_host(host, &failed.shown_on);
-        self.failed.update(|kept| kept.insert(key, failed));
+        self.failed.update(|kept| {
+            take_out(kept, earlier);
+            kept.insert(on_host(host, &failed.shown_on), failed)
+        });
     }
 
     pub(in crate::arrow_details) fn begin(
@@ -102,8 +136,8 @@ impl Tries {
         tried: Tried,
     ) -> Option<Turn> {
         let later = self.clicks.begin(host, arrow, &tried)?;
-        self.close(host, arrow);
         Some(Turn {
+            earlier: self.failed_before(host, arrow),
             tries: self.clone(),
             host: host.into(),
             shown_on: arrow.into(),
@@ -125,7 +159,7 @@ impl Tries {
 mod tests {
     use super::*;
     use crate::arrow_details::banner::Action;
-    use crate::arrow_details::tries::TryFailure;
+    use crate::arrow_details::tries::{TryEnd, TryFailure};
     use crate::domain::LastReturn;
 
     const STABLE: &str = "game@stable";
@@ -142,7 +176,7 @@ mod tests {
     fn after_a_failed_start() -> Tries {
         let tries = Tries::default();
         let turn = tries.begin("local", STABLE, start()).unwrap();
-        turn.end(Some(refusal()));
+        turn.end(TryEnd::Failed(refusal()));
         tries
     }
 
@@ -166,25 +200,55 @@ mod tests {
     }
 
     #[test]
-    fn closing_it_a_new_try_and_a_success_all_clear_it() {
-        let closed = after_a_failed_start();
-        closed.close("local", STABLE);
-        assert_eq!(closed.failed("local", STABLE), None);
+    fn an_earlier_failure_goes_when_it_is_closed_or_the_next_try_ends_it() {
+        let later = TryFailure::OtherPlatform("linux/arm64".into());
+        let kept = |tried: Tried, failure: TryFailure| {
+            Some(FailedTry {
+                shown_on: STABLE.into(),
+                acts_on: STABLE.into(),
+                tried,
+                failure,
+            })
+        };
+        for (end, expected) in [
+            (TryEnd::Taken, None),
+            (TryEnd::NotTaken, kept(start(), refusal())),
+            (
+                TryEnd::Failed(later.clone()),
+                kept(Tried::Uninstall, later.clone()),
+            ),
+        ] {
+            let tries = after_a_failed_start();
+            let turn = tries.begin("local", STABLE, Tried::Uninstall).unwrap();
+            assert_eq!(tries.failed("local", STABLE), kept(start(), refusal()));
+            turn.end(end);
+            assert_eq!(tries.failed("local", STABLE), expected);
+            tries.close("local", STABLE);
+            assert_eq!(tries.failed("local", STABLE), None);
+        }
+    }
 
-        let again = after_a_failed_start();
-        let turn = again.begin("local", STABLE, Tried::Uninstall).unwrap();
-        assert_eq!(again.failed("local", STABLE), None);
-        turn.end(None);
-        assert_eq!(again.failed("local", STABLE), None);
+    #[test]
+    fn a_try_that_is_taken_leaves_a_failure_that_came_meanwhile() {
+        let tries = after_a_failed_start();
+        let stop = Tried::Action(Action::Stop);
+        let turn = tries.begin("local", STABLE, stop).unwrap();
+        let later = TryFailure::Refused("not now".into());
+        let again = tries.begin("local", STABLE, start()).unwrap();
+        again.end(TryEnd::Failed(later.clone()));
+        turn.end(TryEnd::Taken);
+        let kept = tries.failed("local", STABLE).map(|failed| failed.failure);
+        assert_eq!(kept, Some(later));
     }
 
     #[test]
     fn a_try_that_named_no_version_is_told_on_the_version_that_is_shown() {
         let tries = Tries::default();
         let turn = tries.begin("local", "game", start()).unwrap();
-        turn.end(Some(refusal()));
+        turn.end(TryEnd::Failed(refusal()));
         assert!(tries.failed("local", STABLE).is_some());
-        drop(tries.begin("local", STABLE, start()).unwrap());
+        let again = tries.begin("local", STABLE, start()).unwrap();
+        again.end(TryEnd::Taken);
         for arrow in ["game", STABLE] {
             assert_eq!(tries.failed("local", arrow), None);
         }
@@ -195,7 +259,7 @@ mod tests {
         let after_a_picked_one_failed = || {
             let tries = Tries::default();
             let turn = tries.begin("local", NIGHTLY, start()).unwrap();
-            turn.shown_on(STABLE).end(Some(refusal()));
+            turn.shown_on(STABLE).end(TryEnd::Failed(refusal()));
             tries
         };
         let kept = Some(FailedTry {
@@ -216,6 +280,10 @@ mod tests {
         for arrow in [STABLE, NIGHTLY] {
             let tries = after_a_picked_one_failed();
             tries.close("local", arrow);
+            assert_eq!(tries.failed("local", STABLE), None, "{arrow}");
+            let tries = after_a_picked_one_failed();
+            let turn = tries.begin("local", "game@beta", start()).unwrap();
+            turn.shown_on(arrow).end(TryEnd::Taken);
             assert_eq!(tries.failed("local", STABLE), None, "{arrow}");
         }
     }
@@ -263,8 +331,8 @@ mod tests {
         first.later.mark_sent();
         drop(tries.begin("local", STABLE, Tried::Action(Action::Stop)));
         let second = tries.begin("local", STABLE, start()).unwrap();
-        second.end(None);
-        first.end(Some(refusal()));
+        second.end(TryEnd::Taken);
+        first.end(TryEnd::Failed(refusal()));
         assert_eq!(tries.failed("local", STABLE), None);
     }
 }

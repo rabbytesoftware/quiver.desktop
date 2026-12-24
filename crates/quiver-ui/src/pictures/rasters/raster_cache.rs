@@ -27,6 +27,13 @@ impl RasterCache {
         cx.default_global::<Self>().latest.contains_key(source)
     }
 
+    pub(crate) fn latest(
+        source: &Resource,
+        cx: &mut App,
+    ) -> Option<Arc<RenderImage>> {
+        cx.default_global::<Self>().latest.get(source).cloned()
+    }
+
     pub(crate) fn picture(
         source: &Resource,
         frame: Size<DevicePixels>,
@@ -112,8 +119,21 @@ impl RasterCache {
         let latest = self.latest.get(&key.0);
         if latest.is_some_and(|latest| Arc::ptr_eq(latest, &image)) {
             self.latest.remove(&key.0);
+            let another = self.drawn_of(&key.0);
+            self.latest
+                .extend(another.map(|another| (key.0.clone(), another)));
         }
         Some(image)
+    }
+
+    fn drawn_of(
+        &self,
+        source: &Resource,
+    ) -> Option<Arc<RenderImage>> {
+        self.states.iter().find_map(|((of, _), state)| match state {
+            RasterState::Drawn(image) if of == source => Some(image.clone()),
+            _ => None,
+        })
     }
 }
 
@@ -281,6 +301,21 @@ mod tests {
     }
 
     #[gpui::test]
+    fn the_latest_picture_is_given_without_asking_for_another(cx: &mut TestAppContext) {
+        let folder = tempfile::tempdir().unwrap();
+        let source = drawing(&folder);
+        let unknown = Resource::Path(Arc::from(Path::new("unknown")));
+        let (_, cx) = open(source.clone(), cx);
+        let side = |source: &Resource, cx: &mut VisualTestContext| {
+            let latest = cx.update(|_, cx| RasterCache::latest(source, cx));
+            latest.map(|picture| picture.size(0).width.0)
+        };
+        assert_eq!(side(&source, cx), Some(14));
+        assert_eq!(side(&unknown, cx), None);
+        assert_eq!(sides_kept(cx), [14]);
+    }
+
+    #[gpui::test]
     fn the_oldest_sizes_make_room_while_the_window_is_resized(cx: &mut TestAppContext) {
         let folder = tempfile::tempdir().unwrap();
         let (host, cx) = open(drawing(&folder), cx);
@@ -295,6 +330,22 @@ mod tests {
         assert_eq!(weight, room);
         let shown = host.read_with(cx, |host, _| host.shown.last().copied());
         assert_eq!(shown, Some(Some(30)));
+    }
+
+    #[gpui::test]
+    fn a_picture_is_held_as_long_as_one_of_its_sizes_is(cx: &mut TestAppContext) {
+        let folder = tempfile::tempdir().unwrap();
+        let source = drawing(&folder);
+        let (host, cx) = open(source.clone(), cx);
+        resize(&host, 28, cx);
+        let raster = |side| Held::Raster((source.clone(), square(side)));
+        let held = [28, 14].map(|side| {
+            cx.update(|_, cx| {
+                forget(&raster(side), None, cx);
+                RasterCache::holds(&source, cx)
+            })
+        });
+        assert_eq!(held, [true, false]);
     }
 
     #[gpui::test]

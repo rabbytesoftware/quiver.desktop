@@ -4,10 +4,12 @@ use gpui::{div, px, AnyElement, Context};
 use super::layout::{gid, row, section};
 use super::state::Gallery;
 use crate::{
-    Chip, Input, InputLook, NumberField, Select, SelectLook, SelectOption, Slider, Switch,
+    Chip, CodeField, Input, InputLook, NumberField, Select, SelectLook, SelectOption, Slider,
+    Switch,
 };
 
 const FIELD: f32 = 260.0;
+const CODE_LENGTH: usize = 6;
 const CHOICES: [&str; 3] = ["Auto", "Manual", "Running"];
 const LOOKS: [SelectLook; 3] = [SelectLook::Setting, SelectLook::Dialog, SelectLook::Version];
 
@@ -48,6 +50,7 @@ fn inputs(gallery: &Gallery) -> Vec<AnyElement> {
         Input::new("g-input-row-number", &gallery.text)
             .look(InputLook::RowNumber)
             .into_any_element(),
+        CodeField::new("g-code", &gallery.code, CODE_LENGTH).into_any_element(),
     ]
 }
 

@@ -20,6 +20,7 @@ impl Featured {
     pub fn of(
         listed: &ListedArrow,
         downloads: &HostDownloads,
+        name_of: impl Fn(&str) -> String,
         translator: &Translator,
     ) -> Self {
         let Some(row) = &listed.row else {
@@ -30,18 +31,19 @@ impl Featured {
             };
             return Self {
                 namespace: at_version(&listed.found.namespace, version),
-                ..Self::from_detail(&absent, downloads, translator)
+                ..Self::from_detail(&absent, downloads, name_of, translator)
             };
         };
-        Self::from_detail(&known_by_row(row), downloads, translator)
+        Self::from_detail(&known_by_row(row), downloads, name_of, translator)
     }
 
     fn from_detail(
         detail: &ArrowDetail,
         downloads: &HostDownloads,
+        name_of: impl Fn(&str) -> String,
         translator: &Translator,
     ) -> Self {
-        let row = action_row(detail, downloads, NO_PLATFORM, translator);
+        let row = action_row(detail, downloads, NO_PLATFORM, name_of, translator);
         Self {
             namespace: detail.namespace.clone(),
             main: row.main,
@@ -83,7 +85,7 @@ mod tests {
         listed: &ListedArrow,
         downloads: &HostDownloads,
     ) -> Featured {
-        Featured::of(listed, downloads, &Translator::default())
+        Featured::of(listed, downloads, str::to_owned, &Translator::default())
     }
 
     #[test]

@@ -5,15 +5,14 @@ use quiver_state::arrow_details::invoke::StartRequest;
 use quiver_state::home::Featured;
 use quiver_state::i18n::en::home as text;
 use quiver_state::library::ListedArrow;
-use quiver_state::namespace::bare_namespace;
 use quiver_state::tile::{build_tile, TileInput};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    tooltip, BannerRole, Button, IconButton, IconName, LargeCard, LargeCardFit, ProgressBlock,
-    RoundButton,
+    tooltip, ArtLook, BannerRole, Button, IconButton, IconName, LargeCard, LargeCardFit,
+    ProgressBlock, RoundButton,
 };
 
-use crate::model::Route;
+use crate::model::OpenedCard;
 use crate::views::banner_controls::{action_icon, BannerControls};
 use crate::views::grid_page::content_width;
 use crate::views::home::HomeView;
@@ -30,7 +29,8 @@ pub(super) fn card(
 ) -> LargeCard {
     let app = view.app.read(cx);
     let downloads = app.services.downloads.of(&app.services.host.id());
-    let featured = Featured::of(listed, &downloads, &app.translator);
+    let name_of = |namespace: &str| app.services.arrows.name_of(namespace);
+    let featured = Featured::of(listed, &downloads, name_of, &app.translator);
     let fit = LargeCardFit::page(content_width(app, window));
     let surface = view.banner.read(cx).surface();
     let controls = BannerControls {
@@ -40,7 +40,11 @@ pub(super) fn card(
     let input = TileInput::from_listed(listed);
     let art = tiles::art(&build_tile(&input));
     let (main, beside) = (featured.main.as_ref(), featured.beside.as_ref());
+    let place = format!("{ID}:{}", input.opens);
+    let host = app.services.host.id();
+    let opened = tiles::opened(&host, &input, place, ArtLook::Banner);
     LargeCard::new(ID, fit, art, surface)
+        .perch(app.perch_of(&opened))
         .source(featured.namespace.clone())
         .description(input.description)
         .children(
@@ -51,7 +55,7 @@ pub(super) fn card(
         )
         .children(main.map(|action| main_button(view, action, &featured, controls, cx)))
         .children(beside.and_then(|action| icon_button(view, action, &featured, controls, cx)))
-        .details(details(view, listed, controls, cx))
+        .details(details(view, opened, controls, cx))
 }
 
 fn progress(
@@ -102,15 +106,14 @@ fn icon_button(
 
 fn details(
     view: &HomeView,
-    listed: &ListedArrow,
+    opened: OpenedCard,
     controls: BannerControls,
     cx: &Context<HomeView>,
 ) -> RoundButton {
     let label = view.app.read(cx).t(text::OPEN_DETAILS);
-    let page = Route::arrow(bare_namespace(&listed.found.namespace));
     let app = view.app.clone();
     let open = move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
-        app.update(cx, |model, cx| model.navigate(page.clone(), cx));
+        app.update(cx, |model, cx| model.open_card(opened.clone(), cx));
     };
     let (id, icon) = ("home.featured.details", IconName::ArrowUpRight);
     RoundButton::new(id, icon, label, controls.ink, controls.height, open)
@@ -147,7 +150,7 @@ mod tests {
     #[gpui::test]
     async fn both_buttons_of_the_large_card_ask_core(cx: &mut TestAppContext) {
         const FEATURED: &str = "github.com%2Faetherforge%2Fterraria-server%40v1";
-        let (app, core) = core_app(cx);
+        let (app, core) = core_app(cx).await;
         app.read_with(cx, |app, _| crate::demo::seed(app));
         let paths = [
             format!("/v0/arrow/{FEATURED}"),

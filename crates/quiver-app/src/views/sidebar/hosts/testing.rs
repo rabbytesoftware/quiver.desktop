@@ -7,6 +7,7 @@ use quiver_state::connection::FakeBackend;
 use crate::model::{AppModel, Route};
 use crate::shell::AppShell;
 use crate::views::remote::testing::{app_with_lab, arrived};
+use crate::views::sidebar::Sidebar;
 use crate::window::testing::rooted;
 
 pub(super) use crate::views::remote::testing::LAB;
@@ -16,17 +17,18 @@ pub(super) const OF_LAB: &str = "lab-things";
 pub(super) const OF_HERE: &str = "here-things";
 pub(super) const HEIGHT: f32 = 800.0;
 const WIDTH: f32 = 1200.0;
-const OPENING: Duration = Duration::from_millis(460);
+pub(super) const OPENING: Duration = Duration::from_millis(460);
 
 pub(super) struct Opened<'a> {
     pub app: Entity<AppModel>,
     pub backend: Arc<FakeBackend>,
+    pub sidebar: Entity<Sidebar>,
     pub cx: &'a mut VisualTestContext,
 }
 
 impl<'a> Opened<'a> {
-    pub(super) fn new(cx: &'a mut TestAppContext) -> Self {
-        let (app, backend) = app_with_lab(cx);
+    pub(super) async fn new(cx: &'a mut TestAppContext) -> Self {
+        let (app, backend) = app_with_lab(cx).await;
         app.read_with(cx, |app, _| {
             let library = &app.services.library;
             for (host, folder) in [(LAB, OF_LAB), (HERE, OF_HERE)] {
@@ -35,10 +37,16 @@ impl<'a> Opened<'a> {
             }
         });
         let model = app.clone();
-        let (_, cx) = rooted(cx, |window, cx| AppShell::new(model, window, cx));
+        let (shell, cx) = rooted(cx, |window, cx| AppShell::new(model, window, cx));
         cx.update(|window, _| window.activate_window());
         cx.simulate_resize(size(px(WIDTH), px(HEIGHT)));
-        Self { app, backend, cx }
+        let sidebar = shell.read_with(cx, |shell, _| shell.sidebar());
+        Self {
+            app,
+            backend,
+            sidebar,
+            cx,
+        }
     }
 
     pub(super) fn after(
@@ -52,6 +60,11 @@ impl<'a> Opened<'a> {
 
     pub(super) fn open_overview(&mut self) {
         crate::views::starting::testing::press(self.cx, "sidebar.hosts");
+        self.settled();
+        assert!(self.is_open());
+    }
+
+    pub(super) fn settled(&mut self) {
         self.after(OPENING);
         self.after(OPENING);
     }
@@ -93,6 +106,11 @@ impl<'a> Opened<'a> {
 
     pub(super) fn route(&self) -> Route {
         self.app.read_with(self.cx, |app, _| app.route().clone())
+    }
+
+    pub(super) fn asks_for_a_host(&self) -> bool {
+        self.app
+            .read_with(self.cx, |app, _| app.modals.is_open("remote.adding"))
     }
 
     pub(super) async fn arrived(&self) {

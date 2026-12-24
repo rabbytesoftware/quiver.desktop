@@ -53,4 +53,20 @@ mod tests {
         let across = f32::from(remove.x - field.center().x);
         assert!(across.abs() < 0.5, "centred: {across}");
     }
+    #[gpui::test]
+    fn the_keyboard_stays_at_a_button_that_is_pressed_to_its_limit(cx: &mut TestAppContext) {
+        for (colors, stop, button, next) in [
+            (2, 4, "theme-add-focused", "theme-remove-focused"),
+            (1, 5, "theme-remove-focused", "theme-swatch-0-0-focused"),
+        ] {
+            let mut editor = open(cx, dots(colors));
+            editor.walk_to(stop);
+            assert!(editor.has_reached(button), "{button}");
+            assert!(!editor.has_reached(next), "{next}");
+            editor.tap("enter");
+            editor.settle();
+            editor.walk_to(1);
+            assert!(editor.has_reached(next), "{next}");
+        }
+    }
 }

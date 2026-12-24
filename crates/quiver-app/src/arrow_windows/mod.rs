@@ -2,8 +2,12 @@ mod arrow_view;
 mod deps;
 mod hosting;
 mod own_window;
+mod telling;
 #[cfg(test)]
 mod testing;
+#[cfg(test)]
+mod tests;
+mod unsaved_files;
 mod window_header;
 
 use std::collections::HashMap;
@@ -11,12 +15,13 @@ use std::collections::HashMap;
 use gpui::{AnyView, AnyWindowHandle, App, AppContext as _, Global, Window};
 use quiver_platform::window::ARROW_WINDOW;
 
-use crate::services::{Error, WindowEvent};
+use crate::services::{Error, PagesGone, WindowEvent};
 use crate::window::{close_window, open_window, ClosedBy, WindowMemory, WindowPlan, ARROW_HEADER};
 use arrow_view::ArrowView;
 pub use deps::{FindParent, OwnWindowsDeps};
 pub use hosting::host_arrows;
 use own_window::OwnWindow;
+use unsaved_files::UnsavedFiles;
 
 pub struct OwnWindows {
     deps: OwnWindowsDeps,
@@ -45,6 +50,7 @@ impl OwnWindows {
 
     pub fn open(
         cx: &mut App,
+        host: &str,
         arrow: &str,
         title: &str,
         header: impl FnOnce(&mut Window, &mut App) -> AnyView,
@@ -54,7 +60,6 @@ impl OwnWindows {
             return;
         }
         let deps = cx.global::<Self>().deps.clone();
-        let find_parent = (deps.expect_window)();
         let window = match open_for(&deps, arrow, title, header, cx) {
             Ok(window) => window,
             Err(error) => {
@@ -64,16 +69,17 @@ impl OwnWindows {
         };
         let own = OwnWindow {
             window,
+            unsaved: UnsavedFiles::default(),
             on_failure: Box::new(on_failure),
         };
         cx.global_mut::<Self>().open.insert(arrow.to_owned(), own);
         let parent = window
-            .update(cx, |_, window, _| find_parent(window))
+            .update(cx, |_, window, cx| (deps.find_parent)(window, cx))
             .ok()
             .flatten();
         let shown = parent
             .ok_or_else(|| Error::Page("the arrow's window has no handle".to_owned()))
-            .and_then(|parent| deps.windows.open_in(arrow, title, parent));
+            .and_then(|parent| deps.windows.open_in(host, arrow, title, parent));
         if let Err(error) = shown {
             log::error!("could not show {arrow} in its window: {error}");
             Self::failed(arrow, cx);
@@ -96,7 +102,7 @@ impl OwnWindows {
         cx: &mut App,
         arrow: &str,
     ) {
-        if let Some(own) = cx.global_mut::<Self>().open.remove(arrow) {
+        if let Some(own) = Self::take(arrow, cx) {
             close_by(own.window, ClosedBy::Quiver, cx);
         }
     }
@@ -115,6 +121,9 @@ impl OwnWindows {
         match event {
             WindowEvent::Failed { namespace } => Self::failed(&namespace, cx),
             WindowEvent::Closed { namespace } => Self::closed_itself(&namespace, cx),
+            WindowEvent::NotSaved { namespace, name } => {
+                Self::not_saved(&namespace, name, cx);
+            }
         }
     }
 
@@ -122,7 +131,7 @@ impl OwnWindows {
         arrow: &str,
         cx: &mut App,
     ) {
-        let Some(own) = cx.global_mut::<Self>().open.remove(arrow) else {
+        let Some(own) = Self::take(arrow, cx) else {
             return;
         };
         close_by(own.window, ClosedBy::Quiver, cx);
@@ -139,18 +148,19 @@ impl OwnWindows {
         }
     }
 
-    fn gone(
+    fn leaves(
         deps: &OwnWindowsDeps,
         arrow: &str,
         by: ClosedBy,
         cx: &mut App,
-    ) {
+    ) -> Option<PagesGone> {
         deps.windows.stop(arrow);
-        (deps.wait_for_page_to_go)();
-        cx.global_mut::<Self>().open.remove(arrow);
+        let page_gone = (deps.page_gone)();
+        Self::take(arrow, cx);
         if by == ClosedBy::Person {
             (deps.closed_by_person)(arrow, cx);
         }
+        page_gone
     }
 }
 
@@ -178,217 +188,17 @@ fn open_for(
         memory: WindowMemory::of_arrow(deps.store.clone(), arrow),
         backing: deps.backing,
         pages: deps.pages.clone(),
-        on_shown: deps.on_shown.clone(),
+        on_comeback: deps.on_comeback.clone(),
     };
     let (closing, closed) = (deps.clone(), arrow.to_owned());
     let (windows, shown, named) = (deps.windows.clone(), arrow.to_owned(), title.to_owned());
     open_window(
         plan,
         cx,
-        move |by, cx| OwnWindows::gone(&closing, &closed, by, cx),
+        move |by, cx| OwnWindows::leaves(&closing, &closed, by, cx),
         |window, cx| {
             let header = header(window, cx);
             cx.new(|cx| ArrowView::new(windows, shown, named, header, window, cx))
         },
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use std::cell::RefCell;
-    use std::rc::Rc;
-    use std::sync::Arc;
-
-    use gpui::prelude::*;
-    use gpui::{div, TestAppContext, VisualTestContext};
-    use quiver_arrow_host::{HostToWindow, WindowToHost};
-    use quiver_state::persistence::InMemoryKeyValueStore;
-    use quiver_theme::gradient::Backing;
-    use quiver_theme::Mode;
-    use tokio::sync::mpsc::UnboundedReceiver;
-
-    use super::testing::{fake_windows, FakeLauncher};
-    use super::*;
-    use crate::menu::{CloseWindow, ReloadPage};
-    use crate::services::ParentHandle;
-    use crate::window::testing::wear;
-
-    struct OneButton;
-
-    impl Render for OneButton {
-        fn render(
-            &mut self,
-            _: &mut Window,
-            _: &mut Context<Self>,
-        ) -> impl IntoElement {
-            div().id("button").tab_index(0)
-        }
-    }
-
-    const DOOM: &str = "github.com/id/doom";
-    const NAME: &str = "DOOM";
-
-    struct Setup {
-        launcher: Arc<FakeLauncher>,
-        seen: Rc<RefCell<Vec<String>>>,
-        runtime: tokio::runtime::Runtime,
-        events: UnboundedReceiver<WindowEvent>,
-    }
-
-    impl Setup {
-        fn new(cx: &mut TestAppContext) -> Self {
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .build()
-                .unwrap();
-            let (windows, launcher) = fake_windows();
-            let seen = Rc::new(RefCell::new(Vec::new()));
-            let (waited, stopped) = (seen.clone(), seen.clone());
-            let deps = OwnWindowsDeps {
-                windows: windows.clone(),
-                pages: None,
-                store: Arc::new(InMemoryKeyValueStore::default()),
-                backing: Backing::Opaque,
-                on_shown: Rc::new(|| {}),
-                expect_window: Rc::new(|| Box::new(|_| Some(ParentHandle::nowhere()))),
-                wait_for_page_to_go: Rc::new(move || {
-                    waited.borrow_mut().push("page gone".to_owned())
-                }),
-                closed_by_person: Rc::new(move |arrow, _| {
-                    stopped.borrow_mut().push(format!("stop {arrow}"))
-                }),
-            };
-            cx.update(|cx| {
-                wear(cx, Mode::Light);
-                crate::menu::install(cx);
-                OwnWindows::install(deps, cx);
-            });
-            Self {
-                events: windows.subscribe(),
-                launcher,
-                seen,
-                runtime,
-            }
-        }
-
-        fn open(
-            &self,
-            cx: &mut TestAppContext,
-        ) -> AnyWindowHandle {
-            let _in_runtime = self.runtime.enter();
-            let failed = self.seen.clone();
-            cx.update(|cx| {
-                let header = |_: &mut Window, cx: &mut App| cx.new(|_| OneButton).into();
-                OwnWindows::open(cx, DOOM, NAME, header, move |_| {
-                    failed.borrow_mut().push("failed".to_owned());
-                });
-            });
-            cx.windows()[0]
-        }
-
-        fn page_says(
-            &mut self,
-            message: WindowToHost,
-            cx: &mut TestAppContext,
-        ) {
-            self.launcher.page_says(message);
-            self.runtime.block_on(self.events.recv());
-            cx.run_until_parked();
-        }
-    }
-
-    #[gpui::test]
-    fn an_arrow_opens_in_a_window_of_its_own_that_has_the_keyboard(cx: &mut TestAppContext) {
-        let setup = Setup::new(cx);
-        setup.open(cx);
-
-        assert_eq!(setup.launcher.titles(), [NAME]);
-        let told = setup.launcher.told();
-        assert_eq!(told.first(), Some(&HostToWindow::Focus));
-    }
-
-    #[gpui::test]
-    fn opening_it_again_brings_the_same_window_forward(cx: &mut TestAppContext) {
-        let setup = Setup::new(cx);
-        let window = setup.open(cx);
-        assert!(setup.open(cx) == window);
-        assert_eq!(cx.windows().len(), 1);
-        assert_eq!(setup.launcher.titles(), [NAME]);
-    }
-
-    #[gpui::test]
-    fn its_close_button_and_the_shortcut_both_stop_the_arrow_once_its_page_is_gone(
-        cx: &mut TestAppContext
-    ) {
-        let setup = Setup::new(cx);
-        let stopped = ["page gone".to_owned(), format!("stop {DOOM}")];
-
-        let window = setup.open(cx);
-        assert!(VisualTestContext::from_window(window, cx).simulate_close());
-        assert_eq!(setup.seen.take(), stopped);
-        window
-            .update(cx, |_, window, _| window.remove_window())
-            .unwrap();
-
-        let window = setup.open(cx);
-        cx.dispatch_action(window, CloseWindow);
-        assert_eq!(setup.seen.take(), stopped);
-        assert!(cx.windows().is_empty());
-    }
-
-    #[gpui::test]
-    fn quiver_closing_the_window_itself_stops_no_arrow(cx: &mut TestAppContext) {
-        let setup = Setup::new(cx);
-        setup.open(cx);
-        cx.update(|cx| OwnWindows::close(cx, DOOM));
-        assert_eq!(setup.seen.take(), ["page gone"]);
-        assert!(cx.windows().is_empty());
-    }
-
-    #[gpui::test]
-    fn a_page_that_cannot_be_made_is_a_start_that_failed_and_no_stop(cx: &mut TestAppContext) {
-        let mut setup = Setup::new(cx);
-        setup.open(cx);
-        setup.page_says(WindowToHost::Failed, cx);
-        assert_eq!(setup.seen.take(), ["page gone", "failed"]);
-        assert!(cx.windows().is_empty());
-    }
-
-    #[gpui::test]
-    fn a_page_that_closes_itself_closes_its_window_as_the_person_would(cx: &mut TestAppContext) {
-        let mut setup = Setup::new(cx);
-        setup.open(cx);
-        setup.page_says(WindowToHost::Closed, cx);
-        assert_eq!(
-            setup.seen.take(),
-            ["page gone".to_owned(), format!("stop {DOOM}")]
-        );
-        assert!(cx.windows().is_empty());
-    }
-
-    #[gpui::test]
-    fn reload_reaches_the_page_of_that_window(cx: &mut TestAppContext) {
-        let setup = Setup::new(cx);
-        let window = setup.open(cx);
-        setup.launcher.told();
-        cx.dispatch_action(window, ReloadPage);
-        assert!(setup.launcher.told().contains(&HostToWindow::Reload));
-    }
-
-    #[gpui::test]
-    fn tab_belongs_to_the_page_and_not_to_the_buttons_above_it(cx: &mut TestAppContext) {
-        let setup = Setup::new(cx);
-        let window = setup.open(cx);
-        let cx = &mut VisualTestContext::from_window(window, cx);
-        cx.run_until_parked();
-        for keys in ["tab", "shift-tab"] {
-            cx.update(|window, _| window.blur());
-            cx.run_until_parked();
-            let before = cx.update(|window, cx| window.focused(cx));
-            assert!(before.is_some(), "the window keeps the keyboard");
-            setup.launcher.told();
-            cx.simulate_keystrokes(keys);
-            assert_eq!(setup.launcher.told(), [HostToWindow::Focus], "{keys}");
-            assert_eq!(cx.update(|window, cx| window.focused(cx)), before);
-        }
-    }
 }

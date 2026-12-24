@@ -1,4 +1,4 @@
-use crate::downloads::{CardStage, DownloadsPage};
+use crate::downloads::DownloadsPage;
 use crate::i18n::en::arrow_page::downloads;
 use crate::i18n::format::format_ordinal;
 use crate::i18n::Translator;
@@ -12,8 +12,8 @@ impl DownloadsPage {
         self.waiting
             .iter()
             .map(|card| {
-                if card.stage == CardStage::Installing {
-                    return translator.t(card.stage.label(card.verb));
+                if card.job.has_started() {
+                    return card.job.text(translator);
                 }
                 place += 1;
                 match place {

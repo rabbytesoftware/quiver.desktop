@@ -1,5 +1,6 @@
 mod modals_of;
 mod no_release;
+mod page_and_modals;
 mod picks_last;
 
 use std::sync::Arc;
@@ -13,15 +14,18 @@ use quiver_state::namespace::{bare_namespace, name_in};
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::queries::Host;
 use quiver_state::saved_settings::{in_memory_settings, SavedSettings};
+use quiver_state::settings::ConfigQueues;
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
 use serde_json::json;
-use tokio::sync::mpsc;
+use tokio::runtime::Builder;
 
 use self::no_release::NoRelease;
+use crate::demo::testing::{demo_services_on, TestWaker};
 use crate::model::AppModel;
 
 pub use self::modals_of::ModalsOf;
+pub use self::page_and_modals::PageAndModals;
 pub use self::picks_last::PicksTheLast;
 
 pub const GAME: &str = "github.com/acme/game@stable";
@@ -52,25 +56,24 @@ fn core_with_the_game() -> FakeCoreApi {
     core
 }
 
-pub fn core_app(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
-    core_app_saving(in_memory_settings(), cx)
+pub async fn core_app(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
+    core_app_saving(in_memory_settings(), cx).await
 }
 
-pub fn core_app_saving(
+pub async fn core_app_saving(
     saved: SavedSettings,
     cx: &mut TestAppContext,
 ) -> (Entity<AppModel>, FakeCoreApi) {
-    core_app_on(tokio::runtime::Runtime::new().unwrap(), saved, cx)
+    core_app_on(Builder::new_multi_thread(), saved, cx).await
 }
 
-pub fn core_app_on(
-    runtime: tokio::runtime::Runtime,
+pub async fn core_app_on(
+    builder: Builder,
     saved: SavedSettings,
     cx: &mut TestAppContext,
 ) -> (Entity<AppModel>, FakeCoreApi) {
     cx.executor().allow_parking();
-    let runtime = Box::leak(Box::new(runtime));
-    let mut services = crate::demo::testing::demo_services(runtime, cx);
+    let mut services = demo_services_on(builder, cx).await;
     let core = core_with_the_game();
     let api: Arc<dyn CoreApi> = Arc::new(core.clone());
     let wired = Arc::get_mut(&mut services).unwrap();
@@ -85,6 +88,7 @@ pub fn core_app_on(
         Arc::new(NoRelease),
         KeychainLimits::default(),
     );
+    wired.core_config = ConfigQueues::new(api.clone(), wired.handle().clone());
     wired.api = api;
     let app = cx.update(|cx| {
         let (mode, backing) = (Mode::Light, Backing::Opaque);
@@ -156,13 +160,13 @@ pub async fn wait_for<T: 'static>(
     cx: &mut TestAppContext,
     wanted: impl Fn(&T) -> bool,
 ) {
-    let (tell, mut changes) = mpsc::unbounded_channel();
-    let _watching = cx.update(|cx| {
-        cx.observe(entity, move |_, _| {
-            tell.send(()).ok();
-        })
-    });
-    while !entity.read_with(cx, |state, _| wanted(state)) {
-        changes.recv().await.unwrap();
+    let mut rests = cx.update(TestWaker::of).rests();
+    loop {
+        rests.borrow_and_update();
+        cx.run_until_parked();
+        if entity.read_with(cx, |state, _| wanted(state)) {
+            return;
+        }
+        rests.changed().await.unwrap();
     }
 }

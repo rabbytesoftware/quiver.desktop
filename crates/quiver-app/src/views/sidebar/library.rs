@@ -1,5 +1,5 @@
 use gpui::{Context, ScrollHandle};
-use quiver_state::sidebar::{HostLists, SidebarList};
+use quiver_state::sidebar::{HostLists, ListState, SidebarList};
 
 use crate::model::AppModel;
 
@@ -28,6 +28,13 @@ impl Library {
 
     pub(super) fn host(&self) -> &str {
         &self.host
+    }
+
+    pub(super) fn state(&self) -> ListState {
+        match self.is_still {
+            true => ListState::Still,
+            false => ListState::InUse,
+        }
     }
 
     pub(super) fn read(
@@ -70,7 +77,9 @@ impl super::Sidebar {
         &mut self,
         cx: &mut Context<Self>,
     ) {
+        self.land_what_came(cx);
         self.library.read(self.app.read(cx));
+        self.follow_new_rows(cx);
         cx.notify();
     }
 }

@@ -96,7 +96,7 @@ mod tests {
         let MemberCard::Arrow(card) = MemberCard::of(member, library) else {
             panic!("a member that resolved has a card");
         };
-        let tile = build_tile(&card.with_downloads(&HostDownloads::default()));
+        let tile = build_tile(&card.with_downloads(&HostDownloads::default(), str::to_owned));
         let badge = tile.badge.map(|badge| badge.kind);
         (tile.namespace, tile.version, badge.unwrap(), tile.button)
     }

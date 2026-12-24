@@ -1,8 +1,10 @@
 use std::time::Duration;
 
 use gpui::prelude::*;
-use gpui::{div, px, Animation, AnimationExt, App, Div, ElementId, Hsla, Window};
+use gpui::{div, px, App, Div, ElementId, Hsla, Window};
 
+use crate::motion::repeated::Repeated;
+use crate::motion::repeating::repeating;
 use crate::spinners::dot_grid::{dot_grid, dots_from_bits, Dots};
 use crate::spinners::flicker_spinner::FlickerSpinner;
 use crate::spinners::glyph_dots::{running_dots, ARROW_UP, BANG, RUN_PERIOD};
@@ -52,7 +54,7 @@ impl RenderOnce for StatusGlyph {
     fn render(
         self,
         _: &mut Window,
-        _: &mut App,
+        cx: &mut App,
     ) -> impl IntoElement {
         let (size, color) = (self.size, self.color);
         match self.kind {
@@ -66,13 +68,14 @@ impl RenderOnce for StatusGlyph {
             GlyphKind::UpdateAvailable => {
                 still(dots_from_bits(&ARROW_UP), size, color).into_any_element()
             }
-            GlyphKind::Running => still(running_dots(0.0), size, color)
-                .with_animation(
-                    self.id,
-                    Animation::new(Duration::from_secs_f32(RUN_PERIOD)).repeat(),
-                    move |_, shown| still(running_dots(shown * RUN_PERIOD), size, color),
-                )
-                .into_any_element(),
+            GlyphKind::Running => repeating(
+                Repeated::RunningDots,
+                still(running_dots(0.0), size, color),
+                self.id,
+                Duration::from_secs_f32(RUN_PERIOD),
+                move |_, shown| still(running_dots(shown * RUN_PERIOD), size, color),
+                cx,
+            ),
         }
     }
 }

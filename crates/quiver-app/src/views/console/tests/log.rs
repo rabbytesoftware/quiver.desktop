@@ -47,8 +47,8 @@ fn lines() -> Vec<NewEntry> {
 }
 
 #[gpui::test]
-fn a_press_on_a_line_of_the_log_opens_it_and_another_closes_it(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn a_press_on_a_line_of_the_log_opens_it_and_another_closes_it(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     rig.says(lines());
     let (above, below) = (rig.count() - 9, rig.count() - 8);
@@ -74,8 +74,8 @@ fn a_press_on_a_line_of_the_log_opens_it_and_another_closes_it(cx: &mut TestAppC
 }
 
 #[gpui::test]
-fn a_line_opened_at_the_foot_comes_into_view(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn a_line_opened_at_the_foot_comes_into_view(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     rig.says(lines());
     let opened = rig.count() - 2;
@@ -87,8 +87,8 @@ fn a_line_opened_at_the_foot_comes_into_view(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_line_opened_at_the_head_comes_into_view_from_its_start(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn a_line_opened_at_the_head_comes_into_view_from_its_start(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     rig.says(lines());
     rig.turn_the_wheel(OVER_THE_LOG, 210.0);
@@ -99,8 +99,8 @@ fn a_line_opened_at_the_head_comes_into_view_from_its_start(cx: &mut TestAppCont
 }
 
 #[gpui::test]
-fn a_line_taller_than_the_log_is_shown_from_its_start(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn a_line_taller_than_the_log_is_shown_from_its_start(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     rig.says(lines());
     rig.says(vec![tall_line(LINES)]);
@@ -111,8 +111,8 @@ fn a_line_taller_than_the_log_is_shown_from_its_start(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_tall_line_that_is_closed_from_its_middle_begins_at_the_top(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn a_tall_line_that_is_closed_from_its_middle_begins_at_the_top(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     rig.says(vec![tall_line(LINES)]);
     let tall = rig.count() - 1;
@@ -127,8 +127,8 @@ fn a_tall_line_that_is_closed_from_its_middle_begins_at_the_top(cx: &mut TestApp
 }
 
 #[gpui::test]
-fn a_line_pressed_while_the_top_one_is_open_stays_under_the_pointer(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn a_line_pressed_while_the_top_one_is_open_stays_under_the_pointer(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     rig.says(lines());
     let top = 50;
@@ -146,8 +146,8 @@ fn a_line_pressed_while_the_top_one_is_open_stays_under_the_pointer(cx: &mut Tes
 }
 
 #[gpui::test]
-fn the_space_around_the_lines_scrolls_with_them(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn the_space_around_the_lines_scrolls_with_them(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     rig.write("clear");
     tap("enter", rig.cx);
@@ -157,8 +157,8 @@ fn the_space_around_the_lines_scrolls_with_them(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_log_stays_at_its_newest_line_until_someone_scrolls_away(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn the_log_stays_at_its_newest_line_until_someone_scrolls_away(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     rig.says(lines());
     assert!(rig.is_at_newest());
@@ -183,8 +183,8 @@ fn the_log_stays_at_its_newest_line_until_someone_scrolls_away(cx: &mut TestAppC
 }
 
 #[gpui::test]
-fn the_wheel_over_the_console_leaves_the_page_where_it_is(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn the_wheel_over_the_console_leaves_the_page_where_it_is(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     rig.turn_the_wheel(OVER_THE_LOG, -120.0);
     assert_eq!(rig.page_moved_by(), 0.0);
@@ -193,10 +193,10 @@ fn the_wheel_over_the_console_leaves_the_page_where_it_is(cx: &mut TestAppContex
 }
 
 #[gpui::test]
-fn a_far_turn_of_the_wheel_that_stops_short_of_the_newest_line_stays_there(
+async fn a_far_turn_of_the_wheel_that_stops_short_of_the_newest_line_stays_there(
     cx: &mut TestAppContext
 ) {
-    let mut rig = Rig::new(cx);
+    let mut rig = Rig::new(cx).await;
     rig.open();
     rig.says(lines());
     rig.turn_the_wheel(OVER_THE_LOG, 200.0);
@@ -209,8 +209,8 @@ fn a_far_turn_of_the_wheel_that_stops_short_of_the_newest_line_stays_there(
 }
 
 #[gpui::test]
-fn of_thousands_of_lines_only_those_in_sight_are_drawn(cx: &mut TestAppContext) {
-    let mut rig = Rig::new(cx);
+async fn of_thousands_of_lines_only_those_in_sight_are_drawn(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx).await;
     rig.open();
     let more_than_kept = BUFFER_CAP as u64 + LINES;
     rig.says((0..more_than_kept).map(line).collect());

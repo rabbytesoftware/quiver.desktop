@@ -54,6 +54,7 @@ fn waiting_jobs() -> Vec<DownloadJobDto> {
             switch_to: None,
             failure: None,
             finished_at: None,
+            waiting_for: None,
         },
         DownloadJobDto {
             id: BLENDER_JOB.into(),
@@ -69,6 +70,7 @@ fn waiting_jobs() -> Vec<DownloadJobDto> {
             switch_to: None,
             failure: None,
             finished_at: None,
+            waiting_for: None,
         },
     ]
 }
@@ -97,6 +99,7 @@ fn installed_site() -> DownloadJobDto {
         switch_to: None,
         failure: None,
         finished_at: Some("2026-12-23T13:41:17Z".into()),
+        waiting_for: None,
     }
 }
 
@@ -120,6 +123,7 @@ fn mismatched_switch() -> DownloadJobDto {
             detail: Some(json!({ "url": url })),
         }),
         finished_at: Some("2026-12-23T13:46:05Z".into()),
+        waiting_for: None,
     }
 }
 
@@ -142,6 +146,7 @@ fn failed_update() -> DownloadJobDto {
             detail: None,
         }),
         finished_at: Some("2026-12-23T13:51:12Z".into()),
+        waiting_for: None,
     }
 }
 
@@ -160,6 +165,7 @@ fn cancelled_install() -> DownloadJobDto {
         switch_to: None,
         failure: None,
         finished_at: Some("2026-12-23T13:55:41Z".into()),
+        waiting_for: None,
     }
 }
 

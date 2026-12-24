@@ -7,6 +7,7 @@ use quiver_state::saved_settings::in_memory_settings;
 use quiver_state::shell::{SidebarPresence, SIDEBAR_DEFAULT};
 use serde_json::Value;
 
+use super::page_and_modals::PageAndModals;
 use super::{app_with, is_read};
 use crate::model::{AppModel, Route};
 use crate::views::arrow_page::shown_arrow::ShownArrow;
@@ -58,9 +59,10 @@ pub fn page_of<'a>(
     });
     let mut kept = None;
     let (_, window) = cx.add_window_view(|window, cx| {
-        let page = cx.new(|cx| ArrowPageView::new(shown, namespace, window, cx));
+        let page = cx.new(|cx| ArrowPageView::new(shown.clone(), namespace, window, cx));
         kept = Some(page.clone());
-        Root::new(page, window, cx)
+        let whole = cx.new(|_| PageAndModals { app: shown, page });
+        Root::new(whole, window, cx)
     });
     let mut rig = PageRig {
         app,
