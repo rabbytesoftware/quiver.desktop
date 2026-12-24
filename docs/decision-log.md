@@ -791,12 +791,13 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 - What Core answers of a row is read when the row changes, when one of its jobs fails, after a check that found nothing and
   each time Core is back. A read that failed waits for one of these too. Only the answer of the newest read counts, and
   none of an earlier visit to the same host does. A check that found nothing says so when that answer is there. What a
-  check found goes when the commit changes. When another row of the part is shown, only an update on its way is kept, and
-  its answer is told like one that comes after Settings was closed.
+  check found goes when the commit changes. When another row of the part is shown, only an update on its way is kept.
+  A failure of it is told in a toast then, and the page of Settings stays.
 - A refused update or check is told until the row updates, has a newer job, another version or another commit. An answer
   that was lost, so one without a status, isn't told when the job is there; a refusal is.
-- Which job is the newest is told by the order in which Quiver heard of them, for the clock of Core can be set back; its
-  time counts only among jobs that are heard at once. A job that is still going on when the newest has left or ended is the
+- Which job of a row is the newest is kept with the downloads of the host, and the page of an arrow and Settings both ask
+  there. It is told by the order in which Quiver heard of the jobs, for the clock of Core can be set back; its time
+  counts only among jobs that are heard at once. A job that is still going on when the newest has left or ended is the
   newest again once it ends. One that had ended before is told no more. A job that had ended before the queue was first
   read is no newer one.
 - While an update is asked for, what failed before is hidden. The job and the last run are closed, on the page of the arrow
@@ -807,7 +808,8 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   no such run, for the row and the queue are read at the same time. When a read was asked says nothing either. When
   nothing can tell, the run is shown.
 - An update on its way is kept for its row and its host, so it isn't offered again when another row or another host was
-  shown in between. That holds too for one that was allowed while another row or host was shown.
+  shown in between. That holds too for one that was allowed while another row or host was shown. With
+  Core away such a yes sends nothing, and a toast says that Core is away.
 - "Updates" in General checks both parts of Quiver at once. Quiver Desktop offers its update only while this computer
   is in use, for Core installs it, and the Core of another host would install it there.
 - What was typed or sent for one Core is dropped when another host is shown.
