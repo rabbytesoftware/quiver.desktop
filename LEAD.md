@@ -70,3 +70,9 @@ From a last look at a8e2fcf3; points 6 to 9 are fixed, one fault came with them.
 10. quiver-ui/src/style/tab_place.rs:44-61, `take_from`, with views/settings/engine/updates.rs:125-128 and general.rs `part_row`: Enter on Retry takes the button away while the other control of the row is disabled. The row is still drawn but has no stop, so the page takes the keyboard and scrolls to its top; on General the Language select gets it, and the next Enter opens its menu. A row that is still drawn keeps the place: a disabled control of it holds the keyboard, as in point 4, and Tab goes on from there. Test a row whose only control left is disabled.
 11. tab_place.rs:18: a control that goes while Quiver's window is in the background loses the place, because GPUI tells no focus-out then. Look for a lost place when the window becomes active again. Test it with a window that isn't active.
 Then FINISHED with the new hash.
+
+## 19:06Z
+On 5cc80fd6; 10 and 11 are mended.
+12. A double Enter on Retry starts an update: a failed check keeps `available`, so when Retry goes, `pass_on` (quiver-ui/src/style/tab_place.rs:110-119) gives the keyboard to Update, and the second Enter presses it. Space does the same. In general, a control that goes never hands the keyboard by itself to one that does something on Enter. What takes it is a disabled control of the same row, or else the row itself, where Enter and Space do nothing and Tab goes on to the row's first control. This holds for a reset too, where a second Enter could turn the switch back, and it replaces what point 8 said on this. Tests: a failed check with a newer version known, Enter twice; a reset, Enter twice; in Engine and in General.
+13. tab_place.rs:47-64: two controls that go one after the other while the window is in the background: the second one isn't noticed, and Tab starts at the top. Keep the memory until the window is active again.
+Put both in the decision log. Then FINISHED with the new hash.
