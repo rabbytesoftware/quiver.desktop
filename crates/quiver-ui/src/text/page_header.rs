@@ -3,8 +3,8 @@ use gpui::{div, px, AnyElement, App, FontWeight, SharedString, Window};
 
 use quiver_theme::FontFamily;
 
-use crate::style::theme::ActiveQuiver;
-use crate::text::tracked::TrackedText;
+use crate::style::active_quiver::ActiveQuiver;
+use crate::text::tracked_text::TrackedText;
 
 #[derive(IntoElement)]
 pub struct PageHeader {

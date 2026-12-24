@@ -3,8 +3,8 @@ use gpui::{div, px, AnyElement, App, FontWeight, SharedString, Window};
 use quiver_theme::{FontFamily, Radius};
 
 use crate::badges::tag_tone::TagTone;
-use crate::style::theme::ActiveQuiver;
-use crate::text::tracked::TrackedText;
+use crate::style::active_quiver::ActiveQuiver;
+use crate::text::tracked_text::TrackedText;
 
 const HEIGHT: f32 = 20.0;
 const PADDING: f32 = 7.0;

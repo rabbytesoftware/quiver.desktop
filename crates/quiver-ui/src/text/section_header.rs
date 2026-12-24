@@ -6,8 +6,8 @@ use gpui::{div, px, App, ClickEvent, CursorStyle, ElementId, FontWeight, SharedS
 use quiver_theme::FontFamily;
 
 use crate::inspect::{probe, Kind};
-use crate::style::theme::ActiveQuiver;
-use crate::text::tracked::TrackedText;
+use crate::style::active_quiver::ActiveQuiver;
+use crate::text::tracked_text::TrackedText;
 
 type ClickFn = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 

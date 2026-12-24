@@ -1,0 +1,180 @@
+use std::ops::Range;
+
+use gpui::{point, px, FontId, Pixels, Point, ShapedGlyph, SharedString, Window};
+
+use crate::text::text_look::TextLook;
+use crate::text::text_row::TextRow;
+
+const ELLIPSIS: &str = "…";
+
+pub(super) struct ShapedText {
+    glyphs: Vec<(FontId, ShapedGlyph)>,
+    advance: Vec<Pixels>,
+    spaces: Vec<bool>,
+    baseline: Pixels,
+}
+
+impl ShapedText {
+    pub(super) fn of(
+        text: SharedString,
+        look: &TextLook,
+        window: &Window,
+    ) -> Self {
+        let run = look.style.to_run(text.len());
+        let line = window
+            .text_system()
+            .shape_line(text.clone(), look.size, &[run], None);
+        let glyphs: Vec<_> = line
+            .runs
+            .iter()
+            .flat_map(|run| run.glyphs.iter().map(|glyph| (run.font_id, glyph.clone())))
+            .collect();
+        let places = glyphs.iter().map(|(_, glyph)| glyph.position.x);
+        let advance = places
+            .chain([line.width])
+            .enumerate()
+            .map(|(index, place)| place + look.tracking * index as f32)
+            .collect();
+        let is_space = |glyph: &ShapedGlyph| {
+            let rest = text.get(glyph.index..);
+            rest.is_some_and(|rest| rest.starts_with(' '))
+        };
+        let spaces = glyphs.iter().map(|(_, glyph)| is_space(glyph)).collect();
+        let above = (look.line_height - line.ascent - line.descent) / 2.0;
+        Self {
+            glyphs,
+            advance,
+            spaces,
+            baseline: above + line.ascent,
+        }
+    }
+
+    pub(super) fn ellipsis(
+        look: &TextLook,
+        window: &Window,
+    ) -> Self {
+        Self::of(ELLIPSIS.into(), look, window)
+    }
+
+    pub(super) fn width(&self) -> Pixels {
+        self.width_of(&self.whole())
+    }
+
+    pub(super) fn width_of(
+        &self,
+        span: &Range<usize>,
+    ) -> Pixels {
+        self.advance[span.end] - self.advance[span.start]
+    }
+
+    pub(super) fn on_one_row(
+        &self,
+        width: Pixels,
+        ellipsis: Pixels,
+    ) -> TextRow {
+        if self.width() <= width {
+            return TextRow::whole(self.whole());
+        }
+        TextRow::cut(0..self.last_that_fits(0, width - ellipsis))
+    }
+
+    pub(super) fn rows(
+        &self,
+        width: Option<Pixels>,
+    ) -> Vec<Range<usize>> {
+        let mut rows = Vec::new();
+        for word in self.words() {
+            self.flow(word, width, &mut rows);
+        }
+        rows
+    }
+
+    pub(super) fn cut_from(
+        &self,
+        from: usize,
+        room: Pixels,
+    ) -> TextRow {
+        let end = self.last_that_fits(from, room);
+        let written = (from..end).rev().find(|index| !self.spaces[*index]);
+        TextRow::cut(from..written.map_or(from, |index| index + 1))
+    }
+
+    pub(super) fn paint(
+        &self,
+        span: Range<usize>,
+        corner: Point<Pixels>,
+        look: &TextLook,
+        window: &mut Window,
+    ) {
+        let start = corner.x - self.advance[span.start];
+        for index in span {
+            let (font, glyph) = &self.glyphs[index];
+            if glyph.is_emoji {
+                continue;
+            }
+            let place = point(start + self.advance[index], corner.y + self.baseline);
+            window
+                .paint_glyph(place, *font, glyph.id, look.size, look.style.color)
+                .ok();
+        }
+    }
+
+    pub(super) fn paint_row(
+        &self,
+        row: TextRow,
+        corner: Point<Pixels>,
+        look: &TextLook,
+        window: &mut Window,
+    ) {
+        let end = corner + point(self.width_of(&row.span), px(0.0));
+        self.paint(row.span, corner, look, window);
+        if row.is_cut {
+            let ellipsis = Self::ellipsis(look, window);
+            ellipsis.paint(ellipsis.whole(), end, look, window);
+        }
+    }
+
+    fn whole(&self) -> Range<usize> {
+        0..self.glyphs.len()
+    }
+
+    fn last_that_fits(
+        &self,
+        from: usize,
+        room: Pixels,
+    ) -> usize {
+        (from..=self.glyphs.len())
+            .rev()
+            .find(|end| self.width_of(&(from..*end)) <= room)
+            .unwrap_or(from)
+    }
+
+    fn words(&self) -> Vec<Range<usize>> {
+        let count = self.spaces.len();
+        let mut words = Vec::new();
+        let mut read = 0;
+        while let Some(start) = (read..count).find(|index| !self.spaces[*index]) {
+            read = (start..count)
+                .find(|index| self.spaces[*index])
+                .unwrap_or(count);
+            words.push(start..read);
+        }
+        words
+    }
+
+    fn flow(
+        &self,
+        word: Range<usize>,
+        width: Option<Pixels>,
+        rows: &mut Vec<Range<usize>>,
+    ) {
+        let fits = |row: &Range<usize>| {
+            let grown = self.width_of(&(row.start..word.end));
+            width.is_none_or(|width| grown <= width)
+        };
+        match rows.last_mut().filter(|row| fits(row)) {
+            Some(row) => row.end = word.end,
+            None => rows.push(word),
+        }
+    }
+}

@@ -1,7 +1,7 @@
 use gpui::{white, FontWeight, Hsla, SharedString};
 use quiver_theme::FontFamily;
 
-use crate::text::tracked::TrackedText;
+use crate::text::tracked_text::TrackedText;
 
 const OWNER_TEXT: f32 = 10.0;
 const OWNER_TRACKING: f32 = 0.1 * OWNER_TEXT;

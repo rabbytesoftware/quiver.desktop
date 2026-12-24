@@ -1,17 +1,20 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, px, App, ElementId, KeyDownEvent, SharedString, Window};
+use gpui::{div, px, App, Div, ElementId, Hsla, KeyDownEvent, SharedString, Stateful, Window};
 use quiver_theme::Radius;
 
 use crate::choices::select_look::SelectLook;
 use crate::choices::select_option::SelectOption;
+use crate::choices::select_shape::SelectShape;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
-use crate::style::pressable::{FocusRing, Pressable, DISABLED_OPACITY};
-use crate::style::theme::ActiveQuiver;
-use crate::surfaces::menu_line::MenuLine;
-use crate::surfaces::system_menu::open_menu;
+use crate::style::active_quiver::ActiveQuiver;
+use crate::style::focus_ring::FocusRing;
+use crate::style::palette::Palette;
+use crate::style::pressable::{ClickFn, Pressable, DISABLED_OPACITY};
+use crate::surfaces::menus::installed_menu::open_menu;
+use crate::surfaces::menus::menu_line::MenuLine;
 
 const CARET: f32 = 12.0;
 const BORDER: f32 = 1.0;
@@ -108,28 +111,31 @@ impl Select {
             .map_or(self.placeholder.clone(), |option| option.label.clone())
     }
 
+    fn lines(&self) -> Vec<MenuLine> {
+        let is_chosen = |option: &SelectOption| Some(&option.value) == self.value.as_ref();
+        self.options
+            .iter()
+            .map(|option| MenuLine::choice(option.label.clone(), is_chosen(option)))
+            .collect()
+    }
+
     fn opener(&self) -> OpenFn {
-        let (options, current) = (self.options.clone(), self.value.clone());
+        let (lines, options) = (self.lines(), self.options.clone());
         let change = self.on_change.clone();
         Rc::new(move |window, cx| {
-            let lines = options
-                .iter()
-                .map(|option| {
-                    MenuLine::choice(
-                        option.label.clone(),
-                        Some(&option.value) == current.as_ref(),
-                    )
-                })
-                .collect();
-            let (options, change) = (options.clone(), change.clone());
-            let pick = move |index: usize, window: &mut Window, cx: &mut App| {
-                let Some((option, change)) = options.get(index).zip(change) else {
-                    return;
-                };
-                change(option.value.clone(), window, cx);
-            };
-            open_menu(lines, pick, window, cx);
+            let pick = picking(options.clone(), change.clone());
+            open_menu(lines.clone(), pick, window, cx);
         })
+    }
+
+    fn line(
+        &self,
+        palette: &Palette,
+    ) -> Hsla {
+        if self.is_invalid {
+            return palette.destructive;
+        }
+        palette.line
     }
 }
 
@@ -141,67 +147,78 @@ impl RenderOnce for Select {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let shape = self.look.shape();
-        let (label, open) = (self.shown(), self.opener());
-        let open_by_key = open.clone();
-        let line = if self.is_invalid {
-            palette.destructive
-        } else {
-            palette.line
-        };
-        let hover = palette.soft;
-        let is_enabled = !self.is_disabled;
+        let (label, line, open) = (self.shown(), self.line(&palette), self.opener());
+        let caret = caret(shape.caret);
         let pressable = Pressable {
             id: self.id,
-            enabled: is_enabled,
-            ring: FocusRing {
-                color: palette.tint,
-                radius: Radius::CONTROL,
-                border: BORDER,
-            },
-            on_click: Some(Rc::new(move |_, window, cx| open(window, cx))),
+            enabled: !self.is_disabled,
+            ring: FocusRing::over_the_border(palette.foreground, Radius::CONTROL, BORDER),
+            on_click: Some(clicking(open.clone())),
         };
-        pressable
-            .element(window, cx)
-            .flex()
-            .items_center()
-            .h(px(shape.height))
-            .min_w(px(shape.min_width))
-            .max_w_full()
-            .pl(px(shape.left - BORDER))
-            .pr(px(shape.right - BORDER))
-            .rounded(px(Radius::CONTROL))
-            .border_1()
+        let trigger = dressed(pressable.element(window, cx), shape)
             .border_color(line)
-            .text_size(px(shape.text))
-            .font_weight(shape.weight)
-            .font_family(shape.family.family())
             .text_color(palette.foreground)
-            .when(is_enabled, |trigger| {
-                trigger
-                    .hover(move |style| style.bg(hover))
-                    .on_key_down(move |event, window, cx| {
-                        if !opens(event) {
-                            return;
-                        }
-                        cx.stop_propagation();
-                        open_by_key(window, cx);
-                    })
-            })
-            .when(self.is_disabled, |trigger| {
-                trigger.opacity(DISABLED_OPACITY)
-            })
             .child(div().flex_1().min_w_0().truncate().child(label))
-            .child(
-                div()
-                    .absolute()
-                    .right(px(shape.caret - BORDER))
-                    .top_0()
-                    .bottom_0()
-                    .flex()
-                    .items_center()
-                    .child(Icon::new(IconName::CaretDown).size(CARET)),
-            )
+            .child(caret);
+        if self.is_disabled {
+            return trigger.opacity(DISABLED_OPACITY);
+        }
+        trigger
+            .hover(move |style| style.bg(palette.soft))
+            .on_key_down(move |event, window, cx| {
+                if !opens(event) {
+                    return;
+                }
+                cx.stop_propagation();
+                open(window, cx);
+            })
     }
+}
+
+fn picking(
+    options: Vec<SelectOption>,
+    change: Option<ChangeFn>,
+) -> impl FnOnce(usize, &mut Window, &mut App) {
+    move |index, window, cx| {
+        let Some((option, change)) = options.get(index).zip(change) else {
+            return;
+        };
+        change(option.value.clone(), window, cx);
+    }
+}
+
+fn clicking(open: OpenFn) -> ClickFn {
+    Rc::new(move |_, window, cx| open(window, cx))
+}
+
+fn dressed(
+    trigger: Stateful<Div>,
+    shape: SelectShape,
+) -> Stateful<Div> {
+    trigger
+        .flex()
+        .items_center()
+        .h(px(shape.height))
+        .min_w(px(shape.min_width))
+        .max_w_full()
+        .pl(px(shape.left - BORDER))
+        .pr(px(shape.right - BORDER))
+        .rounded(px(Radius::CONTROL))
+        .border(px(BORDER))
+        .text_size(px(shape.text))
+        .font_weight(shape.weight)
+        .font_family(shape.family.family())
+}
+
+fn caret(right: f32) -> Div {
+    div()
+        .absolute()
+        .right(px(right - BORDER))
+        .top_0()
+        .bottom_0()
+        .flex()
+        .items_center()
+        .child(Icon::new(IconName::CaretDown).size(CARET))
 }
 
 fn opens(event: &KeyDownEvent) -> bool {

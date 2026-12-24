@@ -7,8 +7,9 @@ use quiver_theme::Radius;
 use crate::inspect::{probe, Kind};
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
-use crate::style::pressable::{ClickFn, FocusRing, Pressable};
-use crate::style::theme::ActiveQuiver;
+use crate::style::active_quiver::ActiveQuiver;
+use crate::style::focus_ring::FocusRing;
+use crate::style::pressable::{ClickFn, Pressable};
 
 const HEIGHT: f32 = 28.0;
 const PADDING: f32 = 12.0;
@@ -83,11 +84,7 @@ impl RenderOnce for Chip {
         let base = Pressable {
             id: self.id,
             enabled: true,
-            ring: FocusRing {
-                color: palette.tint,
-                radius: Radius::CONTROL,
-                border: 0.0,
-            },
+            ring: FocusRing::around(palette.tint, Radius::CONTROL, 0.0),
             on_click: self.on_click,
         };
         let chip = base

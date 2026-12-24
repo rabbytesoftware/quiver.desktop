@@ -2,8 +2,9 @@ use gpui::prelude::*;
 use gpui::{div, px, relative, white, AnyElement, App, FontWeight, Hsla, SharedString, Window};
 use quiver_theme::Radius;
 
-use crate::buttons::button_look::{BannerRole, ButtonTone};
-use crate::style::theme::ActiveQuiver;
+use crate::buttons::banner_role::BannerRole;
+use crate::buttons::button_tone::ButtonTone;
+use crate::style::active_quiver::ActiveQuiver;
 
 const HEIGHT: f32 = 44.0;
 const WIDTH: f32 = 180.0;
@@ -89,8 +90,15 @@ impl RenderOnce for ProgressBlock {
             .bottom_0()
             .h(px(BAR_HEIGHT))
             .bg(face.text.opacity(TRACK_OPACITY))
-            .child(div().h_full().w(relative(self.fraction)).bg(face.text));
+            .child(
+                div()
+                    .debug_selector(|| "progress-done".into())
+                    .h_full()
+                    .w(relative(self.fraction))
+                    .bg(face.text),
+            );
         div()
+            .debug_selector(|| "progress-block".into())
             .relative()
             .flex()
             .flex_none()

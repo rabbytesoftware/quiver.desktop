@@ -54,6 +54,13 @@ pub fn carried(line: Hsla) -> Vec<BoxShadow> {
     ]
 }
 
+pub fn toast(line: Hsla) -> Vec<BoxShadow> {
+    vec![
+        shadow(black().opacity(1.0 / 3.0), 10.0, 30.0, 0.0),
+        outline(line, 1.0),
+    ]
+}
+
 pub fn popover(line: Hsla) -> Vec<BoxShadow> {
     vec![
         shadow(black().opacity(0.6), 18.0, 50.0, -12.0),

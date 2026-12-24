@@ -9,7 +9,7 @@ use gpui::{
 use quiver_theme::gradient::{Backing, SpaceTheme};
 use quiver_theme::{Mode, Tokens};
 
-use crate::style::theme::install;
+use crate::style::install::install;
 use crate::theme_picker::picker::ThemePicker;
 use crate::theme_picker::picker_event::PickerEvent;
 use crate::theme_picker::picker_words::PickerWords;

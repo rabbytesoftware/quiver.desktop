@@ -2,77 +2,23 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, transparent_black, AnyElement, App, ClickEvent, Corners, Div, ElementId, Hsla, Pixels,
-    Stateful, Window,
+    div, px, AnyElement, App, ClickEvent, Corners, Div, ElementId, Pixels, Stateful, Window,
 };
-use quiver_theme::Radius;
 
-use crate::buttons::button_look::{BannerRole, ButtonTone, Face};
+use crate::buttons::banner_role::BannerRole;
+use crate::buttons::icon_button_look::IconButtonLook;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
+use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
-use crate::style::palette::Palette;
-use crate::style::pressable::{ClickFn, FocusRing, Pressable};
-use crate::style::theme::ActiveQuiver;
-use crate::surfaces::tooltip::Tip;
+use crate::style::focus_ring::FocusRing;
+use crate::style::pressable::{ClickFn, Pressable};
+use crate::surfaces::tooltips::tip::Tip;
+use crate::surfaces::tooltips::tip_ext::TipExt;
 
 const OFF_OPACITY: f32 = 0.3;
 const SEAM: Pixels = px(1.0);
 const SEAM_OPACITY: f32 = 0.14;
-
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub enum IconButtonLook {
-    #[default]
-    Header,
-    Dialog,
-    Corner,
-    Banner(BannerRole, Hsla),
-}
-
-struct Shape {
-    side: f32,
-    icon: f32,
-    radius: f32,
-    border: f32,
-}
-
-impl IconButtonLook {
-    fn shape(self) -> Shape {
-        let [side, icon, radius, border] = match self {
-            Self::Header => [28.0, 16.0, Radius::ROW, 0.0],
-            Self::Dialog => [28.0, 16.0, Radius::CONTROL, 0.0],
-            Self::Corner => [24.0, 12.0, Radius::BADGE, 0.0],
-            Self::Banner(..) => [44.0, 18.0, Radius::CONTROL, 1.0],
-        };
-        Shape {
-            side,
-            icon,
-            radius,
-            border,
-        }
-    }
-
-    fn faces(
-        self,
-        palette: &Palette,
-    ) -> (Face, Face) {
-        let rest = Face {
-            background: transparent_black(),
-            text: palette.foreground,
-            line: transparent_black(),
-        };
-        let filled = |background| Face { background, ..rest };
-        match self {
-            Self::Header => (rest, filled(palette.soft_strong)),
-            Self::Dialog => (rest, rest),
-            Self::Corner => (filled(palette.card), filled(palette.card)),
-            Self::Banner(role, ink) => {
-                let look = ButtonTone::Banner(role, ink).look(palette);
-                (look.rest, look.hover)
-            }
-        }
-    }
-}
 
 #[derive(IntoElement)]
 pub struct IconButton {
@@ -155,12 +101,13 @@ impl IconButton {
         radius: f32,
     ) -> Corners<Pixels> {
         let right = px(radius);
-        let left = if self.is_attached { px(0.0) } else { right };
+        if !self.is_attached {
+            return Corners::all(right);
+        }
         Corners {
-            top_left: left,
-            bottom_left: left,
             top_right: right,
             bottom_right: right,
+            ..Corners::all(px(0.0))
         }
     }
 }
@@ -187,11 +134,7 @@ impl RenderOnce for IconButton {
         let pressable = Pressable {
             id: self.id,
             enabled: !self.is_disabled,
-            ring: FocusRing {
-                color: palette.tint,
-                radius: shape.radius,
-                border: shape.border,
-            },
+            ring: FocusRing::around(palette.tint, shape.radius, shape.border),
             on_click: self.on_click,
         };
         let element = pressable
@@ -215,8 +158,8 @@ impl RenderOnce for IconButton {
             })
             .child(Icon::new(self.icon).size(shape.icon))
             .children(self.children);
-        let element = worn_by(self.look, self.is_attached, element);
-        with_tip(element, self.tooltip)
+        worn_by(self.look, self.is_attached, element)
+            .when_some(self.tooltip, |element, tip| element.tip(tip))
     }
 }
 
@@ -241,14 +184,4 @@ fn seam() -> Div {
         .bottom_0()
         .w(SEAM)
         .bg(gpui::black().opacity(SEAM_OPACITY))
-}
-
-fn with_tip(
-    element: Stateful<Div>,
-    tip: Option<Tip>,
-) -> Stateful<Div> {
-    let Some(tip) = tip else {
-        return element;
-    };
-    element.child(tip.probe()).tooltip(tip.builder())
 }

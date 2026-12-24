@@ -1,9 +1,10 @@
 use gpui::prelude::*;
-use gpui::{div, px, App, Div, FontWeight, SharedString, Window};
+use gpui::{div, px, App, Div, FontWeight, Hsla, SharedString, Window};
 use quiver_theme::FontFamily;
 
-use crate::style::theme::ActiveQuiver;
-use crate::text::tracked::TrackedText;
+use crate::style::active_quiver::ActiveQuiver;
+use crate::style::palette::Palette;
+use crate::text::tracked_text::TrackedText;
 use crate::tiles::level::Level;
 
 const BAR_HEIGHT: f32 = 8.0;
@@ -45,15 +46,7 @@ impl RenderOnce for LevelMeter {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let filled = self.level.color(&palette);
-        let empty = palette.foreground.opacity(EMPTY_OPACITY);
-        let colors = (0..Level::STEPS).map(|step| {
-            if step < self.level.filled() {
-                filled
-            } else {
-                empty
-            }
-        });
+        let colors = steps(self.level, &palette).into_iter();
         let Some(word) = self.word else {
             let bar = |color| div().size(px(SMALL_BAR)).bg(color);
             return row(SMALL_GAP).flex_none().children(colors.map(bar));
@@ -74,6 +67,37 @@ impl RenderOnce for LevelMeter {
     }
 }
 
+fn steps(
+    level: Level,
+    palette: &Palette,
+) -> [Hsla; Level::STEPS] {
+    let mut steps = [palette.foreground.opacity(EMPTY_OPACITY); Level::STEPS];
+    steps[..level.filled()].fill(level.color(palette));
+    steps
+}
+
 fn row(gap: f32) -> Div {
     div().flex().items_center().gap(px(gap))
+}
+
+#[cfg(test)]
+mod tests {
+    use quiver_theme::gradient::Backing;
+    use quiver_theme::{Mode, Tokens};
+
+    use super::*;
+
+    #[test]
+    fn a_level_fills_its_steps_in_its_own_colour() {
+        let palette = Palette::of(&Tokens::neutral(Mode::Light, Backing::Opaque));
+        let empty = palette.foreground.opacity(EMPTY_OPACITY);
+        let [low, medium, high] = [palette.level_low, palette.level_medium, palette.level_high];
+        for (level, wanted) in [
+            (Level::Low, [low, empty, empty]),
+            (Level::Medium, [medium, medium, empty]),
+            (Level::High, [high; 3]),
+        ] {
+            assert_eq!(steps(level, &palette), wanted, "{level:?}");
+        }
+    }
 }

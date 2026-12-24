@@ -5,7 +5,7 @@ use gpui::{
 };
 use std::sync::Arc;
 
-use crate::pictures::raster_cache::RasterCache;
+use crate::pictures::rasters::raster_cache::RasterCache;
 
 #[derive(IntoElement)]
 pub struct Photo {

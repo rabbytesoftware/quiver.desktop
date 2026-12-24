@@ -1,55 +1,11 @@
-//! The gallery's mutable demo state.
-
 use gpui::{AppContext, Context, Entity, SharedString, Window};
 use quiver_theme::gradient::{Backing, SpaceTheme};
-use quiver_theme::{window_backing, Mode, Tokens};
+use quiver_theme::{Mode, Tokens};
 
+use super::page::Page;
 use super::theme::words;
-use crate::style::theme::install;
+use crate::style::install::install;
 use crate::{InputState, PickerEvent, ThemePicker};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Page {
-    Actions,
-    Pictures,
-    Forms,
-    Navigation,
-    Overlays,
-    Progress,
-    Sidebar,
-    Theme,
-    Tiles,
-}
-
-impl Page {
-    pub const ALL: [(Page, &'static str); 9] = [
-        (Page::Actions, "actions"),
-        (Page::Pictures, "pictures"),
-        (Page::Forms, "forms"),
-        (Page::Navigation, "navigation"),
-        (Page::Overlays, "overlays"),
-        (Page::Progress, "progress"),
-        (Page::Sidebar, "sidebar"),
-        (Page::Theme, "theme"),
-        (Page::Tiles, "tiles"),
-    ];
-
-    pub fn name(self) -> &'static str {
-        Self::ALL
-            .iter()
-            .find(|(page, _)| *page == self)
-            .map_or("", |(_, name)| name)
-    }
-
-    pub fn from_env() -> Page {
-        let want = std::env::var("QUIVER_GALLERY_PAGE").unwrap_or_default();
-        Self::ALL
-            .iter()
-            .find(|(_, n)| *n == want)
-            .map(|(p, _)| *p)
-            .unwrap_or(Page::Actions)
-    }
-}
 
 pub(super) struct Gallery {
     pub mode: Mode,
@@ -121,8 +77,8 @@ impl Gallery {
         install(
             cx,
             mode,
-            window_backing(),
-            &Tokens::neutral(mode, window_backing()),
+            Backing::Opaque,
+            &Tokens::neutral(mode, Backing::Opaque),
         );
         cx.refresh_windows();
     }

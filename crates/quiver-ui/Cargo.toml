@@ -1,6 +1,6 @@
 [package]
 name = "quiver-ui"
-description = "GPUI components, one file per Coss component, plus the gallery."
+description = "GPUI components in folders by subject, plus the gallery."
 version.workspace = true
 edition.workspace = true
 license = "MIT AND MPL-2.0"

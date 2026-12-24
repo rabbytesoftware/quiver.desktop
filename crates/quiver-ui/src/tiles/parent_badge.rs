@@ -7,8 +7,8 @@ use quiver_theme::{FontFamily, Radius};
 use crate::pictures::arrow_icon::ArrowIcon;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
+use crate::style::active_quiver::ActiveQuiver;
 use crate::style::pressable::ClickFn;
-use crate::style::theme::ActiveQuiver;
 
 const HEIGHT: f32 = 18.0;
 const LEFT: f32 = 5.0;

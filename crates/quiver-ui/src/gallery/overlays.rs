@@ -38,7 +38,7 @@ pub(super) fn page(
         .on_dismiss(g_dismiss(cx, |this| this.dialog_open = false))
         .child(
             DialogHeader::new()
-                .child(DialogTitle::new().child("Remove connection"))
+                .child(DialogTitle::new("Remove connection"))
                 .child(
                     DialogDescription::new()
                         .child("This removes the saved connection. The daemon keeps running."),

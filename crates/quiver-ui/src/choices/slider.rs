@@ -1,59 +1,32 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{
-    canvas, div, px, App, Bounds, ElementId, Hsla, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, StyleRefinement, Window,
-};
+use gpui::{div, px, App, Div, ElementId, MouseButton, Pixels, Stateful, StyleRefinement, Window};
 
+use crate::choices::slider_drag::SliderDrag;
+use crate::choices::slider_scale::{travel, SliderScale, THUMB_WIDTH};
+use crate::style::active_quiver::ActiveQuiver;
+use crate::style::elevation;
 use crate::style::focus::{keyed_focus, ring, FocusableExt};
-use crate::style::theme::ActiveQuiver;
+use crate::style::ids::child_id;
+use crate::style::palette::Palette;
+use crate::style::style_merge;
 
-const THUMB_W: f32 = 6.0;
-const THUMB_H: f32 = 16.0;
-const TRACK_H: f32 = 6.0;
+const HEIGHT: f32 = 16.0;
+const TRACK_HEIGHT: f32 = 6.0;
+const TRACK_OPACITY: f32 = 0.3;
+const RING_WIDTH: f32 = 4.0;
+const RING_OPACITY: f32 = 0.5;
+const DISABLED_OPACITY: f32 = 0.5;
 
-#[derive(Default)]
-struct DragState {
-    bounds: Bounds<Pixels>,
-    dragging: bool,
-}
-
-pub(crate) fn value_at(
-    x: f32,
-    left: f32,
-    width: f32,
-    min: f32,
-    max: f32,
-    step: f32,
-) -> f32 {
-    let travel = (width - THUMB_W).max(1.0);
-    let t = ((x - left - THUMB_W / 2.0) / travel).clamp(0.0, 1.0);
-    snap(min + t * (max - min), min, max, step)
-}
-
-pub(crate) fn snap(
-    v: f32,
-    min: f32,
-    max: f32,
-    step: f32,
-) -> f32 {
-    if step <= 0.0 {
-        return v.clamp(min, max);
-    }
-    (min + ((v - min) / step).round() * step).clamp(min, max)
-}
-
-type ChangeFn = Rc<dyn Fn(f32, &mut Window, &mut App)>;
+pub(crate) type ChangeFn = Rc<dyn Fn(f32, &mut Window, &mut App)>;
 
 #[derive(IntoElement)]
 pub struct Slider {
     id: ElementId,
     value: f32,
-    min: f32,
-    max: f32,
-    step: f32,
-    disabled: bool,
+    scale: SliderScale,
+    is_disabled: bool,
     on_change: Option<ChangeFn>,
     style: StyleRefinement,
 }
@@ -63,10 +36,8 @@ impl Slider {
         Self {
             id: id.into(),
             value: 0.0,
-            min: 0.0,
-            max: 100.0,
-            step: 1.0,
-            disabled: false,
+            scale: SliderScale::default(),
+            is_disabled: false,
             on_change: None,
             style: StyleRefinement::default(),
         }
@@ -74,9 +45,9 @@ impl Slider {
 
     pub fn value(
         mut self,
-        v: f32,
+        value: f32,
     ) -> Self {
-        self.value = v;
+        self.value = value;
         self
     }
 
@@ -85,8 +56,11 @@ impl Slider {
         min: f32,
         max: f32,
     ) -> Self {
-        self.min = min;
-        self.max = max;
+        self.scale = SliderScale {
+            min,
+            max,
+            ..self.scale
+        };
         self
     }
 
@@ -94,23 +68,23 @@ impl Slider {
         mut self,
         step: f32,
     ) -> Self {
-        self.step = step;
+        self.scale.step = step;
         self
     }
 
     pub fn disabled(
         mut self,
-        disabled: bool,
+        is_disabled: bool,
     ) -> Self {
-        self.disabled = disabled;
+        self.is_disabled = is_disabled;
         self
     }
 
     pub fn on_change(
         mut self,
-        f: impl Fn(f32, &mut Window, &mut App) + 'static,
+        act: impl Fn(f32, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.on_change = Some(Rc::new(f));
+        self.on_change = Some(Rc::new(act));
         self
     }
 }
@@ -121,202 +95,90 @@ impl Styled for Slider {
     }
 }
 
-fn key_value(
-    key: &str,
-    v: f32,
-    min: f32,
-    max: f32,
-    step: f32,
-) -> Option<f32> {
-    let big = step * 10.0;
-    let next = match key {
-        "right" | "up" => v + step,
-        "left" | "down" => v - step,
-        "pageup" => v + big,
-        "pagedown" => v - big,
-        "home" => min,
-        "end" => max,
-        _ => return None,
-    };
-    Some(snap(next, min, max, step))
-}
-
 impl RenderOnce for Slider {
     fn render(
         self,
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
-        let state =
-            window.use_keyed_state(ElementId::from((self.id.clone(), "drag")), cx, |_, _| {
-                DragState::default()
-            });
+        let palette = cx.quiver().palette;
         let focus = keyed_focus(&self.id, window, cx);
-        let (min, max, step) = (self.min, self.max, self.step);
-        let fraction = if max > min {
-            ((self.value - min) / (max - min)).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        let bounds = state.read(cx).bounds;
-        let travel = (f32::from(bounds.size.width) - THUMB_W).max(0.0);
-        let thumb_left = fraction * travel;
-        let fill_w = thumb_left + THUMB_W / 2.0;
-        let key = self.id.to_string();
-        let thumb_ring = ring(p.foreground.opacity(0.5), 4.0);
-        let thumb_hover = thumb_ring.clone();
-        let disabled = self.disabled;
-        let report = {
-            let on_change = self.on_change.clone();
-            move |v: f32, window: &mut Window, cx: &mut App| {
-                if let Some(f) = &on_change {
-                    f(v, window, cx);
-                }
-            }
-        };
-        let (down_state, down_report) = (state.clone(), report.clone());
-        let (key_value_now, key_report) = (self.value, report.clone());
-        let mut el = div()
+        let drag =
+            window.use_keyed_state(child_id(&self.id, "drag"), cx, |_, _| SliderDrag::default());
+        let along = self.scale.fraction(self.value) * travel(drag.read(cx).track);
+        let (scale, value, key) = (self.scale, self.value, self.id.to_string());
+        let report = self.on_change.unwrap_or_else(|| Rc::new(|_, _, _| {}));
+        let mut slider = div()
             .id(self.id)
             .debug_selector(move || key)
             .relative()
             .w_full()
-            .h(px(THUMB_H))
+            .h(px(HEIGHT))
             .flex()
             .items_center()
-            .when(disabled, |d| d.opacity(0.5))
-            .child(
-                canvas(
-                    {
-                        let state = state.clone();
-                        move |b, _, cx| state.update(cx, |s, _| s.bounds = b)
-                    },
-                    {
-                        let state = state.clone();
-                        let report = report.clone();
-                        move |_, _, window: &mut Window, _: &mut App| {
-                            let (s2, r2) = (state.clone(), report.clone());
-                            window.on_mouse_event(move |e: &MouseMoveEvent, _, window, cx| {
-                                let (dragging, b) = {
-                                    let s = s2.read(cx);
-                                    (s.dragging, s.bounds)
-                                };
-                                if dragging {
-                                    r2(
-                                        value_at(
-                                            f32::from(e.position.x),
-                                            f32::from(b.origin.x),
-                                            f32::from(b.size.width),
-                                            min,
-                                            max,
-                                            step,
-                                        ),
-                                        window,
-                                        cx,
-                                    );
-                                }
-                            });
-                            let s3 = state.clone();
-                            window.on_mouse_event(move |_: &MouseUpEvent, _, _, cx| {
-                                s3.update(cx, |s, _| s.dragging = false)
-                            });
-                        }
-                    },
-                )
-                .absolute()
-                .size_full(),
-            )
-            .child(
-                div()
-                    .w_full()
-                    .h(px(TRACK_H))
-                    .overflow_hidden()
-                    .bg(p.muted_foreground.opacity(0.3))
-                    .child(div().h_full().w(px(fill_w)).bg(p.foreground)),
-            )
-            .child(thumb(
-                p.foreground,
-                thumb_left,
-                &focus,
-                thumb_ring,
-                thumb_hover,
-                disabled,
-                min,
-                max,
-                step,
-                key_value_now,
-                key_report,
-            ));
-        if !disabled {
-            el = el.cursor_pointer().no_pointer_focus().on_mouse_down(
-                MouseButton::Left,
-                move |e: &MouseDownEvent, window, cx| {
-                    let b = down_state.update(cx, |s, _| {
-                        s.dragging = true;
-                        s.bounds
-                    });
-                    down_report(
-                        value_at(
-                            f32::from(e.position.x),
-                            f32::from(b.origin.x),
-                            f32::from(b.size.width),
-                            min,
-                            max,
-                            step,
-                        ),
-                        window,
-                        cx,
-                    );
-                },
-            );
+            .child(SliderDrag::follow(&drag, scale, report.clone()))
+            .child(track(px(along + THUMB_WIDTH / 2.0), &palette));
+        style_merge::apply(slider.style(), &self.style);
+        let thumb = thumb(px(along), &palette);
+        if self.is_disabled {
+            return slider.opacity(DISABLED_OPACITY).child(thumb);
         }
-        crate::style::style_merge::apply(el.style(), &self.style);
-        el
+        let report_key = report.clone();
+        let thumb =
+            reachable(thumb, &palette)
+                .track_focus(&focus)
+                .on_key_down(move |event, window, cx| {
+                    let Some(next) = scale.after_key(&event.keystroke.key, value) else {
+                        return;
+                    };
+                    report_key(next, window, cx);
+                    cx.stop_propagation();
+                });
+        slider
+            .cursor_pointer()
+            .no_pointer_focus()
+            .on_mouse_down(MouseButton::Left, SliderDrag::start(drag, scale, report))
+            .child(thumb)
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+fn track(
+    filled: Pixels,
+    palette: &Palette,
+) -> Div {
+    div()
+        .w_full()
+        .h(px(TRACK_HEIGHT))
+        .overflow_hidden()
+        .bg(palette.muted_foreground.opacity(TRACK_OPACITY))
+        .child(div().h_full().w(filled).bg(palette.foreground))
+}
+
 fn thumb(
-    color: Hsla,
-    left: f32,
-    focus: &gpui::FocusHandle,
-    focus_ring: gpui::BoxShadow,
-    hover_ring: gpui::BoxShadow,
-    disabled: bool,
-    min: f32,
-    max: f32,
-    step: f32,
-    value: f32,
-    report: impl Fn(f32, &mut Window, &mut App) + 'static,
-) -> impl IntoElement {
+    left: Pixels,
+    palette: &Palette,
+) -> Stateful<Div> {
     div()
         .id("thumb")
         .absolute()
-        .top(px(0.))
-        .left(px(left))
-        .w(px(THUMB_W))
-        .h(px(THUMB_H))
+        .top_0()
+        .left(left)
+        .w(px(THUMB_WIDTH))
+        .h(px(HEIGHT))
         .border_1()
-        .border_color(color)
-        .bg(color)
-        .shadow(crate::style::elevation::knob())
-        .when(!disabled, |d| {
-            d.track_focus(focus)
-                .tab_stop(true)
-                .hover(move |mut s| {
-                    s.box_shadow = Some(vec![hover_ring]);
-                    s
-                })
-                .focus(move |mut s| {
-                    s.box_shadow = Some(vec![focus_ring]);
-                    s
-                })
-                .on_key_down(move |e: &KeyDownEvent, window, cx| {
-                    if let Some(v) = key_value(&e.keystroke.key, value, min, max, step) {
-                        report(v, window, cx);
-                        cx.stop_propagation();
-                    }
-                })
-        })
+        .border_color(palette.foreground)
+        .bg(palette.foreground)
+        .shadow(elevation::knob())
+}
+
+fn reachable(
+    thumb: Stateful<Div>,
+    palette: &Palette,
+) -> Stateful<Div> {
+    let ring = vec![ring(palette.foreground.opacity(RING_OPACITY), RING_WIDTH)];
+    let focused = ring.clone();
+    thumb
+        .tab_stop(true)
+        .hover(move |style| style.shadow(ring))
+        .focus(move |style| style.shadow(focused))
 }

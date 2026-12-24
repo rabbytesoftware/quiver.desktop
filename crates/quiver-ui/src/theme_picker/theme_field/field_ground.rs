@@ -59,7 +59,7 @@ mod tests {
     use quiver_theme::Tokens;
 
     use super::*;
-    use crate::style::theme::install;
+    use crate::style::install::install;
     use crate::theme_picker::test_support::{open, Opened};
 
     #[test]

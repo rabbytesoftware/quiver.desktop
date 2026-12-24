@@ -11,6 +11,7 @@ static FONTS: LazyLock<Arc<Database>> = LazyLock::new(|| {
     Arc::new(fonts)
 });
 const WRITING: &[u8] = b"<text";
+const LONGEST_SIDE: f32 = 4096.0;
 
 pub(crate) struct Drawing {
     tree: Tree,
@@ -47,6 +48,8 @@ impl Drawing {
         scale: f32,
     ) -> Option<RgbaImage> {
         let own = self.tree.size();
+        let longest = own.width().max(own.height());
+        let scale = scale.min(LONGEST_SIDE / longest);
         let [width, height] =
             [own.width(), own.height()].map(|side| (side * scale).round().max(1.0) as u32);
         let mut pixels = Pixmap::new(width, height)?;
@@ -73,6 +76,20 @@ mod tests {
         assert_eq!(drawing.over((14, 14)).unwrap().dimensions(), (28, 14));
         assert_eq!(drawing.over((40, 14)).unwrap().dimensions(), (40, 20));
         assert_eq!(drawing.at_its_own_size().unwrap().dimensions(), (100, 50));
+    }
+
+    #[test]
+    fn a_drawing_of_any_size_is_drawn_within_the_longest_side() {
+        let huge = WIDE.replace("viewBox", r#"width="30000" height="30000" viewBox"#);
+        let drawing = Drawing::read(huge.as_bytes()).unwrap();
+        assert_eq!(
+            drawing.at_its_own_size().unwrap().dimensions(),
+            (4096, 4096)
+        );
+        assert_eq!(drawing.over((14, 14)).unwrap().dimensions(), (14, 14));
+        let strip = WIDE.replace("0 0 100 50", "0 0 100000 1");
+        let drawing = Drawing::read(strip.as_bytes()).unwrap();
+        assert_eq!(drawing.over((14, 14)).unwrap().dimensions(), (4096, 1));
     }
 
     #[test]

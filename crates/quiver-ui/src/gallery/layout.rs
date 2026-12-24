@@ -3,7 +3,7 @@
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, App, FontWeight, SharedString};
 
-use crate::style::theme::ActiveQuiver;
+use crate::style::active_quiver::ActiveQuiver;
 
 /// A titled block of rows.
 pub fn section(

@@ -1,4 +1,5 @@
-use gpui::{App, ImageSource, Task};
+use futures_util::FutureExt;
+use gpui::{App, ImageSource, Resource, Task};
 use quiver_theme::art::Picture;
 
 use crate::pictures::decode::whole;
@@ -12,6 +13,9 @@ pub fn measured<T: Send + 'static>(
     let ImageSource::Resource(source) = source.into() else {
         return Task::ready(None);
     };
+    if is_failed(&source, cx) {
+        cx.remove_asset::<PictureFile>(&source);
+    }
     let (file, _) = cx.fetch_asset::<PictureFile>(&source);
     cx.background_executor().spawn(async move {
         let pixels = whole(&file.await?)?;
@@ -20,10 +24,18 @@ pub fn measured<T: Send + 'static>(
     })
 }
 
+fn is_failed(
+    source: &Resource,
+    cx: &mut App,
+) -> bool {
+    let (file, _) = cx.fetch_asset::<PictureFile>(source);
+    matches!(file.now_or_never(), Some(None))
+}
+
 #[cfg(test)]
 mod tests {
     use gpui::TestAppContext;
-    use quiver_theme::art::covering_color;
+    use quiver_theme::art::dominant_color;
     use quiver_theme::Color;
 
     use super::*;
@@ -32,7 +44,7 @@ mod tests {
 
     fn seen(picture: &Picture) -> ((usize, usize), Option<Color>) {
         let size = (picture.width(), picture.height());
-        (size, covering_color(picture))
+        (size, dominant_color(picture))
     }
 
     #[gpui::test]
@@ -49,5 +61,16 @@ mod tests {
         let absent = std::env::temp_dir().join("quiver-measured-absent.png");
         let found = cx.update(|cx| measured(absent, seen, cx)).await;
         assert_eq!(found, None);
+    }
+
+    #[gpui::test]
+    async fn a_picture_that_could_not_be_read_is_read_when_asked_again(cx: &mut TestAppContext) {
+        let path = std::env::temp_dir().join(format!("quiver-late-{}.svg", std::process::id()));
+        let early = cx.update(|cx| measured(path.clone(), seen, cx)).await;
+        assert_eq!(early, None);
+        std::fs::write(&path, RED).unwrap();
+        let found = cx.update(|cx| measured(path, seen, cx)).await;
+        let red = Color::from_bytes([255, 0, 0]);
+        assert_eq!(found, Some(((20, 10), Some(red))));
     }
 }

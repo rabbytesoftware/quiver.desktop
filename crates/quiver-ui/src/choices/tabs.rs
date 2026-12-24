@@ -8,11 +8,12 @@ use gpui::{
 use quiver_theme::FontFamily;
 
 use crate::choices::tab_item::TabItem;
+use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::keyed_focus;
+use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
 use crate::style::palette::Palette;
-use crate::style::pressable::{FocusRing, Pressable};
-use crate::style::theme::ActiveQuiver;
+use crate::style::pressable::{ClickFn, Pressable};
 
 const GAP: f32 = 18.0;
 const TEXT: f32 = 13.0;
@@ -78,39 +79,40 @@ impl RenderOnce for Tabs {
             .map(|index| child_id(&self.id, index.to_string()))
             .collect();
         let handles: Rc<[FocusHandle]> = ids.iter().map(|id| keyed_focus(id, window, cx)).collect();
-        let (selected, change) = (self.selected, self.on_change);
-        let tabs = self.tabs.into_iter().zip(ids).enumerate();
-        let tabs: Vec<_> = tabs
-            .map(|(index, (tab, id))| {
-                let change = change.clone();
-                let pressable = Pressable {
-                    id,
-                    enabled: true,
-                    ring: FocusRing {
-                        color: palette.tint,
-                        radius: 0.0,
-                        border: 0.0,
-                    },
-                    on_click: change.map(|change| {
-                        Rc::new(move |_: &_, window: &mut Window, cx: &mut App| {
-                            change(index, window, cx)
-                        }) as _
-                    }),
-                };
-                let handles = handles.clone();
-                pressable
-                    .element(window, cx)
-                    .on_key_down(move |event, window, cx| {
-                        let Some(next) = moved_to(event, index, handles.len()) else {
-                            return;
-                        };
-                        window.focus(&handles[next]);
-                        cx.stop_propagation();
-                    })
-                    .map(|element| face(element, tab, index == selected, &palette))
-            })
-            .collect();
-        div().flex().gap(px(GAP)).text_size(px(TEXT)).children(tabs)
+        let mut row = div().flex().gap(px(GAP)).text_size(px(TEXT));
+        for (index, (tab, id)) in self.tabs.into_iter().zip(ids).enumerate() {
+            let pressable = Pressable {
+                id,
+                enabled: true,
+                ring: FocusRing::around(palette.tint, 0.0, 0.0),
+                on_click: self.on_change.clone().map(|act| picking(act, index)),
+            };
+            let element = pressable
+                .element(window, cx)
+                .on_key_down(walking(handles.clone(), index));
+            row = row.child(face(element, tab, index == self.selected, &palette));
+        }
+        row
+    }
+}
+
+fn picking(
+    change: ChangeFn,
+    index: usize,
+) -> ClickFn {
+    Rc::new(move |_, window, cx| change(index, window, cx))
+}
+
+fn walking(
+    handles: Rc<[FocusHandle]>,
+    from: usize,
+) -> impl Fn(&KeyDownEvent, &mut Window, &mut App) {
+    move |event, window, cx| {
+        let Some(next) = moved_to(event, from, handles.len()) else {
+            return;
+        };
+        window.focus(&handles[next]);
+        cx.stop_propagation();
     }
 }
 

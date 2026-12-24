@@ -4,7 +4,7 @@ use gpui::{
 };
 
 use crate::pictures::photo::Photo;
-use crate::style::theme::ActiveQuiver;
+use crate::style::active_quiver::ActiveQuiver;
 
 #[derive(IntoElement)]
 pub struct Avatar {

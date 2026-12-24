@@ -7,6 +7,7 @@ mod forms;
 mod layout;
 mod navigation;
 mod overlays;
+mod page;
 mod pictures;
 mod progress;
 mod sidebar;
@@ -16,16 +17,19 @@ mod theme;
 mod tiles;
 
 use layout::gid;
-use state::{Gallery, Page};
+use page::Page;
+use state::Gallery;
 
 use gpui::prelude::*;
 use gpui::{
     div, px, size, App, AppContext, Application, Bounds, Context, FontWeight, Window, WindowBounds,
     WindowOptions,
 };
-use quiver_theme::{window_backing, FontFamily, Mode, Tokens, TypeScale};
+use quiver_theme::gradient::Backing;
+use quiver_theme::{FontFamily, Mode, Tokens, TypeScale};
 
-use crate::style::theme::{install, window_root, ActiveQuiver};
+use crate::style::active_quiver::ActiveQuiver;
+use crate::style::install::{install, window_root};
 use crate::{assets, install_menu, Button, ButtonSize};
 use steps_through::StepsThrough;
 
@@ -128,7 +132,6 @@ pub fn load_fonts(
     }
 }
 
-/// Opens the gallery window and runs the app loop until it closes. `fonts` are registered first.
 pub fn run_gallery(fonts: Vec<std::borrow::Cow<'static, [u8]>>) {
     let mode = if std::env::var("QUIVER_GALLERY_MODE").is_ok_and(|m| m == "dark") {
         Mode::Dark
@@ -142,8 +145,8 @@ pub fn run_gallery(fonts: Vec<std::borrow::Cow<'static, [u8]>>) {
             install(
                 cx,
                 mode,
-                window_backing(),
-                &Tokens::neutral(mode, window_backing()),
+                Backing::Opaque,
+                &Tokens::neutral(mode, Backing::Opaque),
             );
             install_menu(cx, StepsThrough);
             cx.activate(true);
@@ -177,8 +180,8 @@ mod tests {
                 install(
                     cx,
                     mode,
-                    window_backing(),
-                    &Tokens::neutral(mode, window_backing()),
+                    Backing::Opaque,
+                    &Tokens::neutral(mode, Backing::Opaque),
                 )
             });
             let (gallery, cx) = cx.add_window_view(|window, cx| Gallery::new(mode, window, cx));

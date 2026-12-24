@@ -1,6 +1,8 @@
 pub(crate) mod dot_grid;
 pub(crate) mod dot_mask;
 pub(crate) mod flicker_spinner;
+pub(crate) mod glyph_dots;
+pub(crate) mod glyph_kind;
 mod markup;
 mod playback;
 mod spinner_clock;

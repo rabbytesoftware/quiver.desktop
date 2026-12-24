@@ -30,7 +30,7 @@ macro_rules! part {
 
         impl gpui::RenderOnce for $name {
             fn render(self, _: &mut gpui::Window, cx: &mut gpui::App) -> impl gpui::IntoElement {
-                let $q: $crate::QuiverTheme = *$crate::style::theme::ActiveQuiver::quiver(cx);
+                let $q: $crate::QuiverTheme = *$crate::style::active_quiver::ActiveQuiver::quiver(cx);
                 let $p: $crate::Palette = $q.palette;
                 let $d = gpui::div();
                 let mut el = gpui::ParentElement::children($body, self.children);

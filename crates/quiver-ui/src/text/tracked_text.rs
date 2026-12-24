@@ -1,0 +1,157 @@
+use gpui::prelude::*;
+use gpui::{canvas, div, px, App, Bounds, FontWeight, Hsla, Pixels, SharedString, Window};
+
+use crate::text::shaped_text::ShapedText;
+use crate::text::text_look::TextLook;
+use crate::text::wrapped_text::WrappedText;
+
+#[derive(IntoElement, Clone)]
+pub struct TrackedText {
+    text: SharedString,
+    size: f32,
+    line_height: f32,
+    tracking: f32,
+    color: Option<Hsla>,
+    weight: FontWeight,
+    family: Option<SharedString>,
+    wrap: bool,
+    max_lines: Option<usize>,
+}
+
+impl TrackedText {
+    pub fn new(
+        text: impl Into<SharedString>,
+        size: f32,
+        line_height: f32,
+        tracking: f32,
+        color: Hsla,
+    ) -> Self {
+        Self {
+            text: text.into(),
+            size,
+            line_height,
+            tracking,
+            color: Some(color),
+            weight: FontWeight::NORMAL,
+            family: None,
+            wrap: false,
+            max_lines: None,
+        }
+    }
+
+    pub fn inherit_color(
+        text: impl Into<SharedString>,
+        size: f32,
+        line_height: f32,
+        tracking: f32,
+    ) -> Self {
+        Self {
+            text: text.into(),
+            size,
+            line_height,
+            tracking,
+            color: None,
+            weight: FontWeight::NORMAL,
+            family: None,
+            wrap: false,
+            max_lines: None,
+        }
+    }
+
+    pub fn weight(
+        mut self,
+        weight: FontWeight,
+    ) -> Self {
+        self.weight = weight;
+        self
+    }
+
+    pub fn family(
+        mut self,
+        family: impl Into<SharedString>,
+    ) -> Self {
+        self.family = Some(family.into());
+        self
+    }
+
+    pub fn wrap(mut self) -> Self {
+        self.wrap = true;
+        self
+    }
+
+    pub fn max_lines(
+        mut self,
+        lines: usize,
+    ) -> Self {
+        self.wrap = true;
+        self.max_lines = Some(lines.max(1));
+        self
+    }
+
+    pub(super) fn words(&self) -> SharedString {
+        self.text.clone()
+    }
+
+    pub(super) fn most_rows(
+        &self,
+        rows: usize,
+    ) -> usize {
+        self.max_lines.map_or(rows, |most| rows.min(most))
+    }
+
+    pub(super) fn look(
+        &self,
+        window: &Window,
+    ) -> TextLook {
+        let mut style = window.text_style();
+        style.font_family = self.family.clone().unwrap_or(style.font_family);
+        style.font_weight = self.weight;
+        style.color = self.color.unwrap_or(style.color);
+        TextLook {
+            style,
+            size: px(self.size),
+            line_height: px(self.line_height),
+            tracking: px(self.tracking),
+        }
+    }
+
+    fn paint(
+        &self,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+    ) {
+        let look = self.look(window);
+        let shaped = ShapedText::of(self.words(), &look, window);
+        let ellipsis = ShapedText::ellipsis(&look, window).width();
+        let row = shaped.on_one_row(bounds.size.width, ellipsis);
+        shaped.paint_row(row, bounds.origin, &look, window);
+    }
+}
+
+impl RenderOnce for TrackedText {
+    fn render(
+        self,
+        window: &mut Window,
+        _: &mut App,
+    ) -> impl IntoElement {
+        if self.wrap {
+            return WrappedText(self).into_any_element();
+        }
+        let height = px(self.line_height);
+        let shaped = ShapedText::of(self.words(), &self.look(window), window);
+        let width = shaped.width().max(px(0.0)).ceil();
+        let line = canvas(
+            |_, _, _| (),
+            move |bounds, (), window, _| self.paint(bounds, window),
+        );
+        div()
+            .relative()
+            .flex_shrink()
+            .min_w_0()
+            .w(width)
+            .max_w_full()
+            .h(height)
+            .child(line.size_full())
+            .into_any_element()
+    }
+}

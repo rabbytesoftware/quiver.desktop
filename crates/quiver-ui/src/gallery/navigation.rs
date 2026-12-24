@@ -5,7 +5,7 @@ use super::layout::{row, section};
 use super::state::Gallery;
 use crate::{
     tooltip, IconButton, IconName, PageHeader, PathPart, ScrollArea, SearchInput, SectionHeader,
-    TabItem, Tabs,
+    TabItem, Tabs, Toast,
 };
 use crate::{ActiveQuiver, ArrowIcon};
 
@@ -35,6 +35,15 @@ pub(super) fn page(
         section(
             "Tooltip",
             vec![row("on hover", vec![tip.into_any_element()], cx)],
+            cx,
+        ),
+        section(
+            "Toast",
+            vec![row(
+                "after an action",
+                vec![Toast::new("Brave is installed.").into_any_element()],
+                cx,
+            )],
             cx,
         ),
         section(

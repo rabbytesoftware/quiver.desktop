@@ -22,3 +22,23 @@ impl TagTone {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use quiver_theme::gradient::Backing;
+    use quiver_theme::{Mode, Tokens};
+
+    use super::*;
+
+    #[test]
+    fn each_tone_writes_in_its_own_colour() {
+        let palette = Palette::of(&Tokens::neutral(Mode::Dark, Backing::Opaque));
+        for (tone, wanted) in [
+            (TagTone::Muted, palette.muted_foreground),
+            (TagTone::Positive, palette.positive),
+            (TagTone::Negative, palette.negative),
+        ] {
+            assert_eq!(tone.text(&palette), wanted, "{tone:?}");
+        }
+    }
+}

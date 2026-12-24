@@ -2,51 +2,27 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, AnyElement, App, ClickEvent, ElementId, FontWeight, SharedString, StyleRefinement,
-    Window,
+    div, px, AnyElement, App, ClickEvent, Div, ElementId, FontWeight, SharedString, Stateful,
+    StyleRefinement, Window,
 };
 use quiver_theme::Radius;
 
-use crate::buttons::button_look::ButtonTone;
+use crate::buttons::button_look::ButtonLook;
+use crate::buttons::button_metrics::ButtonMetrics;
+use crate::buttons::button_size::ButtonSize;
+use crate::buttons::button_tone::ButtonTone;
 use crate::spinners::flicker_spinner::FlickerSpinner;
-use crate::style::pressable::{ClickFn, FocusRing, Pressable, DISABLED_OPACITY};
+use crate::style::active_quiver::ActiveQuiver;
+use crate::style::focus_ring::FocusRing;
+use crate::style::pressable::{ClickFn, Pressable, DISABLED_OPACITY};
 use crate::style::style_merge;
-use crate::style::theme::ActiveQuiver;
-use crate::surfaces::tooltip::Tip;
+use crate::surfaces::tooltips::tip::Tip;
+use crate::surfaces::tooltips::tip_ext::TipExt;
 
 const BORDER: f32 = 1.0;
 const GAP: f32 = 8.0;
 const BANNER_WIDTH: f32 = 180.0;
 const BANNER_PADDING: f32 = 16.0;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ButtonSize {
-    Small,
-    #[default]
-    Medium,
-    Large,
-}
-
-struct Metrics {
-    height: f32,
-    padding: f32,
-    text: f32,
-}
-
-impl ButtonSize {
-    fn metrics(self) -> Metrics {
-        let [height, padding, text] = match self {
-            Self::Small => [28.0, 11.0, 12.0],
-            Self::Medium => [36.0, 16.0, 13.0],
-            Self::Large => [44.0, 22.0, 14.0],
-        };
-        Metrics {
-            height,
-            padding,
-            text,
-        }
-    }
-}
 
 #[derive(IntoElement)]
 pub struct Button {
@@ -134,6 +110,17 @@ impl Button {
     fn is_on_a_banner(&self) -> bool {
         matches!(self.tone, ButtonTone::Banner(..)) && self.size == ButtonSize::Large
     }
+
+    fn metrics(&self) -> ButtonMetrics {
+        let metrics = self.size.metrics();
+        if !self.is_on_a_banner() {
+            return metrics;
+        }
+        ButtonMetrics {
+            padding: BANNER_PADDING,
+            ..metrics
+        }
+    }
 }
 
 impl Styled for Button {
@@ -158,13 +145,7 @@ impl RenderOnce for Button {
         cx: &mut App,
     ) -> impl IntoElement {
         let look = self.tone.look(&cx.quiver().palette);
-        let metrics = self.size.metrics();
-        let is_banner = self.is_on_a_banner();
-        let padding = if is_banner {
-            BANNER_PADDING
-        } else {
-            metrics.padding
-        };
+        let (metrics, is_banner) = (self.metrics(), self.is_on_a_banner());
         let is_enabled = !self.is_disabled && !self.is_loading;
         let spinner = self
             .is_loading
@@ -172,48 +153,54 @@ impl RenderOnce for Button {
         let pressable = Pressable {
             id: self.id,
             enabled: is_enabled,
-            ring: FocusRing {
-                color: look.ring,
-                radius: Radius::CONTROL,
-                border: BORDER,
-            },
+            ring: FocusRing::around(look.ring, Radius::CONTROL, BORDER),
             on_click: self.on_click,
         };
-        let mut element = pressable
-            .element(window, cx)
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap(px(GAP))
-            .h(px(metrics.height))
-            .px(px(padding - BORDER))
+        let mut element = dressed(pressable.element(window, cx), look, metrics)
             .when(is_banner, |element| element.w(px(BANNER_WIDTH)))
-            .rounded(px(Radius::CONTROL))
-            .border_1()
-            .border_color(look.rest.line)
-            .bg(look.rest.background)
-            .text_color(look.rest.text)
-            .text_size(px(metrics.text))
-            .font_weight(FontWeight::SEMIBOLD)
-            .whitespace_nowrap()
             .when(self.is_disabled, |element| {
                 element.opacity(DISABLED_OPACITY)
             })
-            .when(is_enabled, |element| {
-                element.hover(move |style| {
-                    style
-                        .bg(look.hover.background)
-                        .text_color(look.hover.text)
-                        .border_color(look.hover.line)
-                })
-            })
-            .when_some(self.tooltip, |element, tip| {
-                element.child(tip.probe()).tooltip(tip.builder())
-            })
+            .when(is_enabled, |element| under_the_pointer(element, look))
+            .when_some(self.tooltip, |element, tip| element.tip(tip))
             .child(content(self.children, spinner));
         style_merge::apply(element.style(), &self.style);
         element
     }
+}
+
+fn dressed(
+    element: Stateful<Div>,
+    look: ButtonLook,
+    metrics: ButtonMetrics,
+) -> Stateful<Div> {
+    element
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap(px(GAP))
+        .h(px(metrics.height))
+        .px(px(metrics.padding - BORDER))
+        .rounded(px(Radius::CONTROL))
+        .border_1()
+        .border_color(look.rest.line)
+        .bg(look.rest.background)
+        .text_color(look.rest.text)
+        .text_size(px(metrics.text))
+        .font_weight(FontWeight::SEMIBOLD)
+        .whitespace_nowrap()
+}
+
+fn under_the_pointer(
+    element: Stateful<Div>,
+    look: ButtonLook,
+) -> Stateful<Div> {
+    element.hover(move |style| {
+        style
+            .bg(look.hover.background)
+            .text_color(look.hover.text)
+            .border_color(look.hover.line)
+    })
 }
 
 fn content(

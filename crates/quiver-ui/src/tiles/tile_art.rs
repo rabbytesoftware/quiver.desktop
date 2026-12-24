@@ -8,8 +8,8 @@ use quiver_theme::{Mode, Oklch, Radius};
 use crate::pictures::arrow_icon::ArrowIcon;
 use crate::pictures::dot_pattern::DotPattern;
 use crate::pictures::photo::Photo;
+use crate::style::active_quiver::ActiveQuiver;
 use crate::style::palette::hsla;
-use crate::style::theme::ActiveQuiver;
 use crate::tiles::art_text;
 
 const PATTERN_OPACITY: f32 = 0.16;

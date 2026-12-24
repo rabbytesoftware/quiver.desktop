@@ -1,113 +1,18 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{
-    div, px, App, Context, ElementId, Entity, Focusable, FontWeight, KeyDownEvent, SharedString,
-    Subscription, Window,
-};
+use gpui::{div, px, App, ElementId, FontWeight, SharedString, Window};
 use quiver_theme::FontFamily;
 
-use crate::fields::input::{Input, InputEvent, InputLook, InputState};
-use crate::fields::number_text::{read, step_of, written, Bounds};
+use crate::fields::input::Input;
+use crate::fields::input_look::InputLook;
+use crate::fields::number_editing::{ChangeFn, NumberEditing};
+use crate::fields::number_text::Bounds;
+use crate::style::active_quiver::ActiveQuiver;
 use crate::style::ids::child_id;
-use crate::style::theme::ActiveQuiver;
 
 const HINT_TEXT: f32 = 11.0;
 const HINT_GAP: f32 = 10.0;
-
-type ChangeFn = Rc<dyn Fn(Option<f64>, &mut Window, &mut App)>;
-
-struct Editing {
-    input: Entity<InputState>,
-    bounds: Bounds,
-    on_change: Option<ChangeFn>,
-    _committed: Subscription,
-}
-
-impl Editing {
-    fn new(
-        value: Option<f64>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        let text = value.map(written).unwrap_or_default();
-        let input = cx.new(|cx| InputState::new(window, cx).default_value(text));
-        let committed = cx.subscribe_in(&input, window, |this, _, event, window, cx| {
-            if matches!(event, InputEvent::Blur | InputEvent::PressEnter { .. }) {
-                this.set(this.read(cx), window, cx);
-            }
-        });
-        Self {
-            input,
-            bounds: Bounds::default(),
-            on_change: None,
-            _committed: committed,
-        }
-    }
-
-    fn read(
-        &self,
-        cx: &App,
-    ) -> Option<f64> {
-        read(self.input.read(cx).value().as_ref())
-    }
-
-    fn set(
-        &mut self,
-        value: Option<f64>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let value = value.map(|value| self.bounds.hold(value));
-        self.show(value, window, cx);
-        if let Some(change) = self.on_change.clone() {
-            change(value, window, cx);
-        }
-    }
-
-    fn show(
-        &self,
-        value: Option<f64>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let text = value.map(written).unwrap_or_default();
-        if self.input.read(cx).value().as_ref() == text {
-            return;
-        }
-        self.input
-            .update(cx, |input, cx| input.set_value(text, window, cx));
-    }
-
-    fn mirror(
-        &self,
-        value: Option<f64>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let focus = self.input.read(cx).focus_handle(cx);
-        if focus.contains_focused(window, cx) {
-            return;
-        }
-        self.show(value, window, cx);
-    }
-
-    fn press(
-        &mut self,
-        event: &KeyDownEvent,
-        step: f64,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let (key, modifiers) = (&event.keystroke.key, event.keystroke.modifiers);
-        let Some(delta) = step_of(key, modifiers, step) else {
-            return;
-        };
-        let shown = self.read(cx).unwrap_or_default();
-        self.set(Some(shown + delta), window, cx);
-        cx.stop_propagation();
-    }
-}
 
 #[derive(IntoElement)]
 pub struct NumberField {
@@ -195,13 +100,10 @@ impl RenderOnce for NumberField {
         let muted = cx.quiver().palette.muted_foreground;
         let (value, bounds, step) = (self.value, self.bounds, self.step);
         let editing = window.use_keyed_state(child_id(&self.id, "state"), cx, |window, cx| {
-            Editing::new(value, window, cx)
+            NumberEditing::new(value, window, cx)
         });
         let input = editing.update(cx, |editing, cx| {
-            editing.bounds = bounds;
-            editing.on_change = self.on_change;
-            editing.mirror(value, window, cx);
-            editing.input.clone()
+            editing.dressed(value, bounds, self.on_change, window, cx)
         });
         let hint = self.hint.map(|hint| {
             div()

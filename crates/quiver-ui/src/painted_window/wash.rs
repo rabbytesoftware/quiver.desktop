@@ -4,14 +4,10 @@ use gpui::{point, size, Bounds, Corners, Pixels, RenderImage, Rgba, Window};
 use image::{Frame, RgbaImage};
 use quiver_theme::gradient::{self, Fill, Raster};
 
+use crate::painted_window::drawn::Drawn;
+
 const ROWS_PER_SHAPE: u32 = 8;
 const CHANNEL_MAX: f64 = 255.0;
-
-struct Drawn {
-    fill: Fill,
-    shape: u32,
-    image: Arc<RenderImage>,
-}
 
 #[derive(Default)]
 pub(super) struct Wash {

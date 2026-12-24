@@ -7,23 +7,18 @@ use gpui_component::input::Input as Editor;
 pub use gpui_component::input::{InputEvent, InputState};
 use quiver_theme::{FontFamily, Radius};
 
+use crate::fields::input_look::InputLook;
+use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::keyed_container_focus;
+use crate::style::palette::Palette;
 use crate::style::pressable::DISABLED_OPACITY;
 use crate::style::style_merge;
-use crate::style::theme::ActiveQuiver;
 
 const HEIGHT: f32 = 36.0;
 const TEXT: f32 = 13.0;
 const BORDER: f32 = 1.0;
 const SETTING_WIDTH: f32 = 96.0;
 const CARET_ROOM: Pixels = px(4.0);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum InputLook {
-    #[default]
-    Dialog,
-    Setting,
-}
 
 #[derive(IntoElement)]
 pub struct Input {
@@ -75,6 +70,28 @@ impl Input {
     }
 }
 
+impl Input {
+    fn line(
+        &self,
+        palette: &Palette,
+    ) -> Hsla {
+        if self.is_invalid {
+            return palette.destructive;
+        }
+        self.look.line(palette)
+    }
+
+    fn editor(&self) -> Editor {
+        Editor::new(&self.state)
+            .appearance(false)
+            .bordered(false)
+            .focus_bordered(false)
+            .disabled(self.is_disabled)
+            .px_0()
+            .h_full()
+    }
+}
+
 impl Styled for Input {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
@@ -89,25 +106,9 @@ impl RenderOnce for Input {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let within = keyed_container_focus(&self.id, window, cx);
+        let (line, editor) = (self.line(&palette), self.editor());
         let selector = self.id.to_string();
-        let focused_line = palette.foreground;
-        let (line, padding) = match self.look {
-            InputLook::Dialog => (palette.foreground.opacity(0.12), 10.0),
-            InputLook::Setting => (palette.line, 12.0),
-        };
-        let line = if self.is_invalid {
-            palette.destructive
-        } else {
-            line
-        };
-        let editor = Editor::new(&self.state)
-            .appearance(false)
-            .bordered(false)
-            .focus_bordered(false)
-            .disabled(self.is_disabled)
-            .px_0()
-            .h_full();
-        let mut field = div()
+        let field = div()
             .id(self.id)
             .debug_selector(move || selector)
             .track_focus(&within)
@@ -115,18 +116,18 @@ impl RenderOnce for Input {
             .items_center()
             .min_w_0()
             .h(px(HEIGHT))
+            .px(px(self.look.padding() - BORDER))
             .rounded(px(Radius::CONTROL))
-            .border_1()
+            .border(px(BORDER))
             .border_color(line)
             .text_size(px(TEXT))
             .text_color(palette.foreground)
-            .in_focus(move |style| style.border_color(focused_line))
-            .when(self.is_disabled, |field| field.opacity(DISABLED_OPACITY))
-            .px(px(padding - BORDER))
-            .map(|field| match self.look {
-                InputLook::Dialog => field.w_full().bg(palette.solid).child(editor),
-                InputLook::Setting => against_the_right(field, editor, &self.state, window, cx),
-            });
+            .in_focus(move |style| style.border_color(palette.foreground))
+            .when(self.is_disabled, |field| field.opacity(DISABLED_OPACITY));
+        let mut field = match self.look {
+            InputLook::Dialog => field.w_full().bg(palette.solid).child(editor),
+            InputLook::Setting => against_the_right(field, editor, &self.state, window, cx),
+        };
         style_merge::apply(field.style(), &self.style);
         field
     }

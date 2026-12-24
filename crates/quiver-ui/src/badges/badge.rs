@@ -3,9 +3,10 @@ use gpui::{div, px, AnyElement, App, ElementId, FontWeight, SharedString, Window
 use quiver_theme::Radius;
 
 use crate::badges::badge_tone::BadgeTone;
-use crate::spinners::status_glyph::{GlyphKind, StatusGlyph};
+use crate::spinners::glyph_kind::GlyphKind;
+use crate::spinners::status_glyph::StatusGlyph;
+use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
-use crate::style::theme::ActiveQuiver;
 
 const HEIGHT: f32 = 22.0;
 const PADDING: f32 = 8.0;

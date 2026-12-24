@@ -5,9 +5,10 @@ use gpui::{div, px, white, App, ClickEvent, ElementId, KeyboardButton, Window};
 
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
+use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
-use crate::style::pressable::{FocusRing, Pressable, DISABLED_OPACITY};
-use crate::style::theme::ActiveQuiver;
+use crate::style::focus_ring::FocusRing;
+use crate::style::pressable::{Pressable, DISABLED_OPACITY};
 
 const WIDTH: f32 = 34.0;
 const HEIGHT: f32 = 20.0;
@@ -71,20 +72,15 @@ impl RenderOnce for Switch {
         let position = f32::from(u8::from(self.is_on));
         let slide = (self.id.clone(), "slide");
         let shown = glided(slide, position, SLIDE, window, cx);
-        let track = if self.is_on {
-            palette.tint
-        } else {
-            palette.soft_strong
+        let track = match self.is_on {
+            true => palette.tint,
+            false => palette.soft_strong,
         };
         let next = !self.is_on;
         let pressable = Pressable {
             id: self.id,
             enabled: !self.is_disabled,
-            ring: FocusRing {
-                color: palette.tint,
-                radius: HEIGHT / 2.0,
-                border: 0.0,
-            },
+            ring: FocusRing::around(palette.tint, HEIGHT / 2.0, 0.0),
             on_click: self.on_change.map(|change| toggling(change, next)),
         };
         pressable

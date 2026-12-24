@@ -6,9 +6,9 @@ use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
 use crate::pictures::dot_pattern::DotPattern;
 use crate::progress::split::Split;
-use crate::style::theme::ActiveQuiver;
+use crate::style::active_quiver::ActiveQuiver;
 use crate::text::tabular::Tabular;
-use crate::text::tracked::TrackedText;
+use crate::text::tracked_text::TrackedText;
 
 const HEIGHT: f32 = 52.0;
 const DOT_PITCH: f32 = 4.0;
@@ -107,10 +107,9 @@ impl RenderOnce for DotBar {
         let palette = cx.quiver().palette;
         let reached = self.fraction.unwrap_or_default();
         let fraction = glided(self.id.clone(), reached, PACE, window, cx);
-        let (fill, dots) = if self.is_paused {
-            (dulled(palette.tint), dulled(white()))
-        } else {
-            (palette.tint, white())
+        let (fill, dots) = match self.is_paused {
+            true => (dulled(palette.tint), dulled(white())),
+            false => (palette.tint, white()),
         };
         let filled = layer()
             .bg(fill)

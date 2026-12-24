@@ -11,14 +11,17 @@ pub(crate) type Dots = [[f32; SIDE]; SIDE];
 type Layer = (f32, DotMask);
 
 pub(crate) fn dots_from_bits(rows: &[u8; SIDE]) -> Dots {
-    rows.map(|bits| {
-        std::array::from_fn(|column| {
-            if bits >> (ROW_BITS - column) & 1 == 1 {
-                return 1.0;
-            }
-            DIM
-        })
-    })
+    rows.map(|bits| std::array::from_fn(|column| dot_of(bits, column)))
+}
+
+fn dot_of(
+    bits: u8,
+    column: usize,
+) -> f32 {
+    if bits >> (ROW_BITS - column) & 1 == 1 {
+        return 1.0;
+    }
+    DIM
 }
 
 pub(crate) fn dot_grid(
@@ -54,10 +57,8 @@ fn paint(
 
 fn layers(dots: &Dots) -> Vec<Layer> {
     let mut layers: Vec<Layer> = Vec::new();
-    for (row, columns) in dots.iter().enumerate() {
-        for (column, opacity) in columns.iter().enumerate() {
-            layer_of(&mut layers, *opacity).add(row, column);
-        }
+    for (index, opacity) in dots.as_flattened().iter().enumerate() {
+        layer_of(&mut layers, *opacity).add(index / SIDE, index % SIDE);
     }
     layers
 }

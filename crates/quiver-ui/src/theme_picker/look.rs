@@ -2,8 +2,8 @@ use gpui::{rgba, App, Pixels, Rgba};
 use quiver_theme::gradient::Rgb;
 use quiver_theme::Mode;
 
+use crate::style::active_quiver::ActiveQuiver;
 use crate::style::palette::Palette;
-use crate::style::theme::ActiveQuiver;
 
 const BYTE: f32 = 255.0;
 
@@ -79,7 +79,7 @@ mod tests {
     use quiver_theme::Tokens;
 
     use super::*;
-    use crate::style::theme::install;
+    use crate::style::install::install;
 
     #[gpui::test]
     fn each_mode_takes_its_own_tone(cx: &mut TestAppContext) {

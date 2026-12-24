@@ -124,7 +124,7 @@ mod tests {
     use quiver_theme::{Mode, Tokens};
 
     use super::*;
-    use crate::style::theme::install;
+    use crate::style::install::install;
 
     struct Host {
         state: ButtonState,
