@@ -99,7 +99,7 @@ fn time_ink(palette: &Palette) -> Hsla {
 }
 
 fn cell(width: f32) -> Div {
-    div().flex_none().w(px(width)).overflow_hidden()
+    div().flex_none().w(px(width)).truncate()
 }
 
 impl RenderOnce for ConsoleLine {
