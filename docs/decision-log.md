@@ -693,3 +693,13 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 - Unfinished: the task dialog on Windows is titled "Warning", because GPUI has no way to say otherwise.
 - A question that lists the extensions which go with an app is a dialog of Quiver's own, because the system's has no
   room for a list.
+
+## 2026-12-24 — "Open" after the window of an arrow was closed
+
+Closing the window asks the arrow to stop, and "Open" can be pressed before it has.
+
+- While Core still says that the interface answers, a new window opens. The stop goes on, so that window closes as
+  soon as Core says that the arrow is stopping. When Core refuses the stop, it stays.
+- Once Core says that the arrow is stopping, no window opens. "Open" then shows the arrow's page.
+
+The stop is never taken back: Core may have ended the arrow already, and nobody asked for a new start.
