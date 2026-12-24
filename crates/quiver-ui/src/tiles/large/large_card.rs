@@ -159,7 +159,9 @@ impl LargeCard {
             on_click: Some(act),
         };
         let (banner, ring) = pressable.apart(window, cx);
+        let selector = format!("{}.banner", self.id);
         banner
+            .debug_selector(move || selector)
             .w(px(width))
             .h(px(height))
             .child(art)
