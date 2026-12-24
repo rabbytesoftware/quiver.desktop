@@ -7,7 +7,7 @@ use crate::presence::{one_is_in_sight, Comeback};
 use crate::{Error, Result};
 
 #[derive(Clone, Debug, Default)]
-pub struct Presence;
+pub struct Presence {}
 
 impl Presence {
     #[must_use]
