@@ -85,3 +85,11 @@ Then FINISHED with the new hash.
 
 ## 19:36Z
 To the question at e71cdc1c: leave it as it is. The card of an extension isn't dragged into the library, so there is no line to show; the test that proves it stays. With that 12 is closed. Write FINISHED with the hash.
+
+## 19:39Z
+From both reviews of e71cdc1c; 13 to 18 are mended. Paths under crates/.
+19. quiver-app/src/views/starting/removing.rs:66 (`Removal::asking`) looks the row up with `row_in_any_case`, and without a row nothing happens at all: no question, no removal, no message. A page opened from a card spelled `GitHub.com/Acme/X` keeps that spelling without a version, so its "Remove from library" and its uninstall do nothing for the row `github.com/acme/x@stable`. Look it up with `row_of_card`, at :218 too, and pass the row's namespace to `go`. When there is truly no row, the question is asked with what the page knows, as it was before the check. Tests: a bare name in other capitals, and an arrow without a row.
+20. quiver-app/src/views/sidebar/parts/drag/tests/cards.rs:436-438 and :259-261: "no dialog yet" can be true only because the answer hasn't arrived, so both tests pass without the turn. Wait for a signal that the second question reached `removal::ask`, then assert that it isn't shown.
+21. quiver-app/src/views/sidebar/parts/drag.rs:65-73 (`is_lifted`): when the shown host changes while a card is held, a row of the other host dims, though the drop does nothing. Compare the card's host with the shown one.
+22. quiver-app/src/views/removal/mod.rs:73-74: the turn is free as soon as the yes is sent, and nothing says yet that the removal is under way, so a waiting question for the same arrow is asked again. `can_still_go` has to know the removals that were said yes to and have no answer from Core yet.
+Then FINISHED with the hash.
