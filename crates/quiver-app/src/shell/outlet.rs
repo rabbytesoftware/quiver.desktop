@@ -7,6 +7,7 @@ use crate::views::arrow_page::ArrowPageView;
 use crate::views::collection::CollectionView;
 use crate::views::collections::CollectionsView;
 use crate::views::downloads::DownloadsView;
+use crate::views::first_launch::FirstLaunchView;
 use crate::views::home::HomeView;
 use crate::views::library::LibraryView;
 use crate::views::recommended::RecommendedView;
@@ -21,6 +22,7 @@ pub(super) fn page_for(
 ) -> AnyView {
     match route {
         Route::Home => cx.new(|cx| HomeView::new(app.clone(), cx)).into(),
+        Route::FirstLaunch => cx.new(|_| FirstLaunchView::new(app.clone())).into(),
         Route::Arrow { namespace } => cx
             .new(|cx| ArrowPageView::new(app.clone(), namespace.clone(), window, cx))
             .into(),

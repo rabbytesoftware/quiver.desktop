@@ -161,6 +161,12 @@ row under the pointer and ends the drag. What is in the person's hand is a `Carr
 a page or from the sidebar, or a `CarriedFolder`. A `CarriedJob` of the downloads is neither, so the sidebar doesn't take
 it.
 
+## The first launch
+
+`FirstLaunch` has its stages, their times and what the library's place in the sidebar shows. `AppModel` turns it
+(`model/first_launch.rs`), `views/first_launch` draws the card and that place, and `sidebar/parts/first_launch.rs` the
+resting controls. Until it is over the page of an arrow reads nothing: `Shown::of` takes Quiver's own.
+
 ## Notes for the views
 
 - A card acts on the version it shows. `TileInput::from_listed` and `from_arrow_entry` have the namespace of the row,

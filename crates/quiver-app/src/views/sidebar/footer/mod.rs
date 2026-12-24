@@ -66,10 +66,14 @@ fn usual(
     cx: &Context<Sidebar>,
 ) -> Div {
     let side = sidebar.app.read(cx).shell.sidebar_side;
+    let host = match sidebar.is_resting(cx) {
+        true => None,
+        false => host_button(sidebar, cx),
+    };
     strip()
         .when(side == SidebarSide::Right, Styled::flex_row_reverse)
         .child(settings_button(sidebar, cx))
-        .children(host_button(sidebar, cx))
+        .children(host)
         .child(div().flex_1())
         .children(builds::readout(sidebar, cx))
 }
@@ -92,9 +96,16 @@ fn settings_button(
     IconButton::new(SETTINGS, IconName::Gear)
         .look(IconButtonLook::Sidebar)
         .selected(is_shown)
+        .still(sidebar.is_resting(cx))
         .tooltip(tooltip(label.clone()))
         .on_click(move |_, _, cx| {
             app.update(cx, |model, cx| model.navigate(page.clone(), cx));
         })
-        .child(probe(SETTINGS, Kind::Button, label, true, state))
+        .child(probe(
+            SETTINGS,
+            Kind::Button,
+            label,
+            !sidebar.is_resting(cx),
+            state,
+        ))
 }

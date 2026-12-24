@@ -1,10 +1,11 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use gpui::{AnyView, App, AppContext, Context, Entity, SharedString};
+use gpui::{AnyView, App, AppContext, Context, Entity, SharedString, Task};
 use quiver_state::arrow_app::ArrowWindowsState;
 use quiver_state::console::CoreVersions;
 use quiver_state::domain::Home;
+use quiver_state::first_launch::{CardPointer, FirstLaunch};
 use quiver_state::i18n::{Key, Locale, Translator};
 use quiver_state::observable::Store;
 use quiver_state::queries::Query;
@@ -22,7 +23,7 @@ use super::history::History;
 use super::modals::ModalStack;
 use super::route::Route;
 use super::toasts::Toast;
-use super::{feeds, hosts, shell_state};
+use super::{feeds, first_launch, hosts, shell_state};
 use crate::bridge::follow_store;
 use crate::services::AppServices;
 
@@ -46,6 +47,9 @@ pub struct AppModel {
     pub(super) toast: Option<Toast>,
     pub(super) asked_dialog: Option<AskedDialog>,
     pub(super) waiting_toasts: VecDeque<(ToastKind, SharedString)>,
+    pub first_launch: FirstLaunch,
+    pub card_pointer: CardPointer,
+    pub(super) install_step: Option<Task<()>>,
     pub demo: bool,
 }
 
@@ -54,6 +58,14 @@ impl AppModel {
         services: Arc<AppServices>,
         demo: bool,
     ) -> Self {
+        let first_launch = match demo {
+            true => FirstLaunch::Over,
+            false => first_launch::load(&services),
+        };
+        let history = match first_launch.is_over() {
+            true => History::default(),
+            false => History::from(Route::FirstLaunch),
+        };
         let home = Query::default();
         let core_versions = Store::new(None);
         if !demo {
@@ -67,7 +79,7 @@ impl AppModel {
         Self {
             services,
             translator: Translator::new(Locale::En),
-            history: History::default(),
+            history,
             modals: ModalStack::default(),
             home,
             core_versions,
@@ -84,6 +96,9 @@ impl AppModel {
             toast: None,
             asked_dialog: None,
             waiting_toasts: VecDeque::new(),
+            first_launch,
+            card_pointer: CardPointer::Away,
+            install_step: None,
             demo,
         }
     }
@@ -123,6 +138,7 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) {
         self.asked_dialog = None;
+        self.card_pointer = CardPointer::Away;
         cx.notify();
     }
 
@@ -131,6 +147,9 @@ impl AppModel {
         route: Route,
         cx: &mut Context<Self>,
     ) {
+        if !self.is_open_to(&route) {
+            return;
+        }
         self.turn_overview(arrival_at(&route), cx);
         if self.history.push(route) {
             self.turned(cx);
@@ -152,6 +171,9 @@ impl AppModel {
         &mut self,
         cx: &mut Context<Self>,
     ) {
+        if !self.first_launch.is_over() {
+            return;
+        }
         self.set_console_open(!self.console_open, cx);
     }
 

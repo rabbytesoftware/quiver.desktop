@@ -36,7 +36,12 @@ pub(super) fn search(
     let field = &sidebar.search;
     let app = field.path.app.as_ref().map(app_part);
     let (clearing, leaving, escaping) = (cx.entity(), cx.entity(), cx.entity());
+    let hint = field.path.placeholder();
+    let still_hint = hint
+        .filter(|_| sidebar.is_resting(cx))
+        .map(|key| sidebar.app.read(cx).t(key).into());
     let input = SearchInput::new(FIELD, &field.input)
+        .still(still_hint)
         .path(app.into_iter().collect())
         .probes(FIELD, CLEAR)
         .on_clear(move |window, cx| {

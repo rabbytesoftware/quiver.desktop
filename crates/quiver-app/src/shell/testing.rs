@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use gpui::{
-    point, px, size, Entity, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext,
+    point, px, size, App, Entity, KeyUpEvent, Keystroke, Modifiers, TestAppContext,
+    VisualTestContext, Window,
 };
 use quiver_state::shell::ShellSettings;
 use quiver_theme::Mode;
@@ -19,6 +20,14 @@ const SLIDE: Duration = Duration::from_millis(200);
 impl AppShell {
     pub(crate) fn sidebar(&self) -> Entity<Sidebar> {
         self.sidebar.clone()
+    }
+
+    pub(crate) fn has_keyboard_in_the_sidebar(
+        &self,
+        window: &Window,
+        cx: &App,
+    ) -> bool {
+        self.sidebar_focus.contains_focused(window, cx)
     }
 }
 

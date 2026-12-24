@@ -128,17 +128,23 @@ impl Sidebar {
     }
 }
 
-fn empty_place(
+fn moving_the_window(
     area: Div,
     cx: &Context<Sidebar>,
 ) -> Div {
-    let view = cx.entity();
     area.on_mouse_down(
         MouseButton::Left,
         cx.listener(|sidebar, event, window, _| sidebar.grip.press(event, window)),
     )
     .on_mouse_move(cx.listener(|sidebar, event, window, _| sidebar.grip.travel(event, window)))
-    .on_right_click(move |window, cx| {
+}
+
+fn empty_place(
+    area: Div,
+    cx: &Context<Sidebar>,
+) -> Div {
+    let view = cx.entity();
+    moving_the_window(area, cx).on_right_click(move |window, cx| {
         view.update(cx, |sidebar, cx| {
             sidebar.open_sidebar_menu(MenuPlace::AtPointer, window, cx);
         });
@@ -160,6 +166,9 @@ impl Render for Sidebar {
             .overflow_hidden()
             .text_color(ink)
             .capture_any_mouse_down(cx.listener(|sidebar, _, _, _| sidebar.grip.let_go()));
+        if self.is_resting(cx) {
+            return self.at_first_launch(moving_the_window(area, cx), window, cx);
+        }
         empty_place(area, cx)
             .child(header::header(self, window, cx))
             .child(search::search(self, cx))

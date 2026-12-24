@@ -92,6 +92,9 @@ fn wear_environment(model: &mut AppModel) {
         model.theme.choice.mode = ThemeMode::Manual;
         model.theme.choice.manual.scheme = scheme;
     }
+    if route::asks_for_first_launch() {
+        model.begin_first_launch();
+    }
     if let Some(name) = route::folder_from_environment() {
         put_into_folder(model, &name);
     }

@@ -17,6 +17,7 @@ views/tiles/                  the arrow card: `tiles::Cards { screen, count, col
 views/grid_page/              what list pages share: the page, the way back, chips, placeholders, a failed read
 views/banner_controls.rs      the buttons that stand on a banner
 views/measured_banner.rs      the colours of a banner, read off the window's thread
+views/first_launch/           the card of the first launch and the library's place beside it
 views/carried_arrow/          an arrow in the person's hand (`CarriedArrow` is the drag's type)
 views/caption.rs              the small capitals over a group
 ```

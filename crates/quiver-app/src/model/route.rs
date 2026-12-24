@@ -5,6 +5,7 @@ use quiver_state::settings::SettingsTab;
 pub enum Route {
     #[default]
     Home,
+    FirstLaunch,
     Recommended,
     Search {
         query: String,
@@ -47,6 +48,7 @@ impl Route {
     pub fn path(&self) -> String {
         match self {
             Self::Home => "/".into(),
+            Self::FirstLaunch => "/first-launch".into(),
             Self::Recommended => "/recommended".into(),
             Self::Search { .. } | Self::Extensions { .. } => "/search".into(),
             Self::Downloads => "/downloads".into(),
@@ -74,6 +76,7 @@ impl Route {
     pub fn screen(&self) -> &'static str {
         match self {
             Self::Home => "home",
+            Self::FirstLaunch => "first-launch",
             Self::Recommended => "recommended",
             Self::Search { .. } | Self::Extensions { .. } => "search",
             Self::Downloads => "downloads",

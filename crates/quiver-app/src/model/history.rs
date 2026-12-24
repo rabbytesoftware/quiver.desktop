@@ -7,8 +7,14 @@ pub struct History {
 
 impl Default for History {
     fn default() -> Self {
+        Self::from(Route::Home)
+    }
+}
+
+impl From<Route> for History {
+    fn from(route: Route) -> Self {
         Self {
-            entries: vec![Route::Home],
+            entries: vec![route],
             index: 0,
         }
     }

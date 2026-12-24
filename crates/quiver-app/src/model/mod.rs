@@ -2,6 +2,7 @@ mod app_handle;
 mod app_model;
 mod arrow_opening;
 mod feeds;
+mod first_launch;
 mod frame;
 mod history;
 mod host_changes;

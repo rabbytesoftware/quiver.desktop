@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, App, Div, Window};
+use gpui::{div, px, App, Context, Div, Window};
 use quiver_state::downloads::current_share;
 use quiver_state::sidebar::Mode;
 use quiver_ui::{IconName, ModeBar, ModeTab};
@@ -20,6 +20,9 @@ fn route_of(mode: Mode) -> Route {
 }
 
 fn downloading(app: &AppModel) -> Option<f32> {
+    if !app.first_launch.is_over() {
+        return None;
+    }
     let services = &app.services;
     services.downloads.read(&services.host.id(), current_share)
 }
@@ -57,7 +60,7 @@ fn tab_of(
 pub(super) fn modes(
     sidebar: &Sidebar,
     window: &Window,
-    cx: &App,
+    cx: &Context<Sidebar>,
 ) -> Div {
     let model = sidebar.app.read(cx);
     let lit = Mode::lit_at(&model.route().path());
@@ -77,6 +80,7 @@ pub(super) fn modes(
             app.update(cx, |app, cx| app.navigate(route_of(*mode), cx));
         },
     )
+    .still(sidebar.is_resting(cx))
     .selected(Mode::ALL.iter().position(|mode| Some(*mode) == lit));
     div().flex_none().px(px(MARGIN_X)).pb(px(BELOW)).child(bar)
 }

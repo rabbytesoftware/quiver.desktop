@@ -62,7 +62,7 @@ pub fn page_of(card: &TileInput) -> Route {
     }
 }
 
-fn face_of(
+pub fn face_of(
     screen: &str,
     card: &TileInput,
     width: f32,

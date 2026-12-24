@@ -736,3 +736,12 @@ dashed place of an empty library.
   while the arrow still allows that removal.
 - The way back to a drag that nobody ended is the next move without a pressed button: a release outside the window isn't
   told on every system.
+
+## 2026-12-24 — The first launch
+
+- It belongs to a new data folder. An empty or missing one is new, so nobody who has used Quiver before sees it after an
+  update. `quiver.firstLaunchSeen` is `false` from the moment it begins, because the folder isn't empty at the next start.
+- The page of the card is drawn from what Quiver knows itself, not from quiver.core. So no answer can be missing.
+- It is a route of its own. When it ends, the history starts again at Discover, so nothing leads back to it.
+- `AppModel::navigate` opens only the card and its page until then, because a menu command or a key could lead elsewhere.
+- The scenarios of the end-to-end tests start in a home that says it was seen.
