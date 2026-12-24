@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, Context, Div, SharedString};
+use gpui::{div, Context, Div, ScrollHandle, SharedString};
 use quiver_state::library::placement::{Dragged, DropTarget};
 use quiver_state::sidebar::{ArrowRow, DropMark, FolderRow};
 use quiver_ui::{ArrowIcon, DropLine, IconName, RowFold, RowLook, RowTree, TreeRow};
@@ -62,8 +62,9 @@ impl Drag {
     pub fn on_tail(
         &self,
         rows: RowTree,
+        scroll: &ScrollHandle,
     ) -> RowTree {
-        let rows = rows.tail(self.places.note_tail());
+        let rows = rows.tail(self.places.note_tail(scroll));
         match self.mark {
             Some(DropMark::AfterTheRows) => rows.tail(DropLine::after_the_last_row()),
             _ => rows,

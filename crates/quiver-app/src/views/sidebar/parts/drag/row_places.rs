@@ -2,7 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{canvas, px, Bounds, Pixels};
+use gpui::{canvas, px, Bounds, Pixels, ScrollHandle};
 use quiver_state::library::placement::DropTarget;
 use quiver_ui::TreeRow;
 
@@ -14,12 +14,14 @@ const ROW_BORDER: f32 = 1.0;
 pub(super) struct RowPlaces {
     rows: Rc<RefCell<Vec<RowPlace>>>,
     tail: Rc<Cell<Option<f32>>>,
+    drawn_at: Rc<Cell<Option<Pixels>>>,
 }
 
 impl RowPlaces {
     pub fn forget(&self) {
         self.rows.borrow_mut().clear();
         self.tail.set(None);
+        self.drawn_at.set(None);
     }
 
     pub fn note_row(
@@ -47,10 +49,21 @@ impl RowPlaces {
         .inset(px(-ROW_BORDER))
     }
 
-    pub fn note_tail(&self) -> impl IntoElement {
-        let tail = self.tail.clone();
+    pub fn drawn_at(&self) -> Option<Pixels> {
+        self.drawn_at.get()
+    }
+
+    pub fn note_tail(
+        &self,
+        scroll: &ScrollHandle,
+    ) -> impl IntoElement {
+        let (tail, drawn_at) = (self.tail.clone(), self.drawn_at.clone());
+        let scroll = scroll.clone();
         canvas(
-            move |bounds, _, _| tail.set(Some(bounds.top().into())),
+            move |bounds, _, _| {
+                tail.set(Some(bounds.top().into()));
+                drawn_at.set(Some(scroll.offset().y));
+            },
             |_, (), _, _| {},
         )
         .absolute()

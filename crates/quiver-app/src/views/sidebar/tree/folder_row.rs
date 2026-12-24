@@ -16,7 +16,6 @@ use super::rows_in_view::RowsInView;
 use super::Drawn;
 use crate::views::menus::AsksForMenu;
 
-const RENAMING_CLICK: usize = 2;
 const FIELD: &str = "sidebar.folder.name";
 const LEAVES: &str = "escape";
 const REMOVE: &str = "sidebar.folder.remove";
@@ -92,10 +91,7 @@ fn shown_row(
     };
     let id = folder.id.clone();
     let press = cx.listener(move |sidebar, event: &ClickEvent, window, cx| {
-        sidebar.edit_library(|tree| tree.toggle_folder(&id), cx);
-        if event.click_count() == RENAMING_CLICK {
-            sidebar.name_folder(&id, window, cx);
-        }
+        sidebar.press_folder(&id, event.click_count(), window, cx);
     });
     let subject = MenuSubject::Folder(folder.id.clone());
     let look = match sidebar.menu_open_on == Some(subject) {

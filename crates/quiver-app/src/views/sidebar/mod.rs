@@ -169,7 +169,7 @@ impl Render for Sidebar {
             .text_color(ink)
             .capture_any_mouse_down(cx.listener(|sidebar, event: &MouseDownEvent, _, _| {
                 sidebar.grip.let_go();
-                sidebar.press(event.position);
+                sidebar.press(event);
             }));
         if self.is_resting(cx) {
             return self.at_first_launch(moving_the_window(area, cx), window, cx);

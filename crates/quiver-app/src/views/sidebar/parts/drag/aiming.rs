@@ -1,4 +1,4 @@
-use gpui::{px, DragMoveEvent, Pixels, Point, Window};
+use gpui::{px, DragMoveEvent, MouseDownEvent, Pixels, Point, Window};
 use quiver_state::library::placement::{landing_at, Landing};
 use quiver_state::sidebar::EdgeScroll;
 
@@ -8,9 +8,10 @@ use crate::views::sidebar::Sidebar;
 impl Sidebar {
     pub(in crate::views::sidebar) fn press(
         &mut self,
-        at: Point<Pixels>,
+        event: &MouseDownEvent,
     ) {
-        self.drag.pressed_at = at;
+        self.drag.pressed_at = event.position;
+        self.drag.pressed_times = event.click_count;
     }
 
     pub(super) fn take_up(
@@ -55,8 +56,18 @@ impl Sidebar {
         if carried.host != self.library.host() || !self.is_over_the_list(held.at) {
             return None;
         }
-        let (target, along) = self.drag.places.at(held.at.y.into())?;
+        let (target, along) = self
+            .drag
+            .places
+            .at((held.at.y - self.scrolled_since_drawn()).into())?;
         landing_at(&carried.dragged, &target, along)
+    }
+
+    fn scrolled_since_drawn(&self) -> Pixels {
+        let drawn_at = self.drag.places.drawn_at();
+        drawn_at.map_or(px(0.0), |drawn_at| {
+            self.library.scroll.offset().y - drawn_at
+        })
     }
 
     fn edge_pull(&self) -> f32 {
@@ -93,7 +104,7 @@ impl Sidebar {
         &mut self,
         window: &Window,
     ) {
-        let landing = self.landing();
+        let (landing, scrolled) = (self.landing(), self.scrolled_since_drawn());
         self.drag.mark = landing.and_then(|landing| {
             let held = self.drag.held.as_ref()?;
             self.library.list.mark_of(&held.carried.dragged, &landing)
@@ -102,7 +113,8 @@ impl Sidebar {
         if !self.drag.is_held() {
             return;
         }
-        if std::mem::take(&mut self.drag.has_new_rows) {
+        let has_new_rows = std::mem::take(&mut self.drag.has_new_rows);
+        if has_new_rows || scrolled != px(0.0) {
             window.request_animation_frame();
         }
         self.scroll_at_the_edge(window);

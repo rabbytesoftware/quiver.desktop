@@ -19,7 +19,7 @@ use quiver_ui::ActiveQuiver;
 
 use crate::demo::Scenario;
 use crate::model::{AppModel, Route};
-use crate::views::carried_arrow::{CarriedArrow, LeftOnPage};
+use crate::views::carried_arrow::CarriedArrow;
 use crate::views::console::ConsoleDock;
 use crate::views::sidebar::{HostsRail, Sidebar};
 use crate::window::buttons_of;
@@ -39,7 +39,6 @@ pub struct AppShell {
     focused: Option<FocusHandle>,
     page: Option<(Route, AnyView)>,
     resizing: Option<ResizeDrag>,
-    left_on_page: LeftOnPage,
 }
 
 impl AppShell {
@@ -67,7 +66,6 @@ impl AppShell {
             focused: None,
             page: None,
             resizing: None,
-            left_on_page: LeftOnPage::default(),
         }
     }
 
@@ -108,7 +106,9 @@ impl AppShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.left_on_page.take(arrow, &self.app, window, cx);
+        self.sidebar.update(cx, |sidebar, cx| {
+            sidebar.leave_on_page(arrow, window, cx);
+        });
     }
 
     fn page_column(

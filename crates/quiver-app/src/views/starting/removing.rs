@@ -86,6 +86,7 @@ impl Removal {
             return;
         }
         self.from.close_its_dialog(model, cx);
+        model.landings.forget(&self.host, &self.arrow);
         match self.kind {
             Kind::Uninstall => {
                 let remove = |starts: Starts, host: String, arrow: String| async move {

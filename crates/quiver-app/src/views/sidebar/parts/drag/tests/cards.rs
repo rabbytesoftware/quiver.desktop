@@ -1,6 +1,9 @@
 use std::sync::Arc;
+use std::time::Duration;
 
-use gpui::{point, px, TestAppContext};
+use gpui::{point, px, Modifiers, MouseButton, TestAppContext};
+use quiver_state::arrow_details::banner::Action;
+use quiver_state::arrow_details::invoke::StartRequest;
 use quiver_state::core_api::{ApiError, ApiResult, Method};
 use quiver_state::domain::{ArrowState, LOCAL_CONNECTION_ID};
 use quiver_state::library::tree::{Folder, TreeNode};
@@ -15,10 +18,12 @@ use crate::model::AppModel;
 use crate::views::alert_in_hand::AlertInHand;
 use crate::views::removal::REMOVAL_MODAL;
 use crate::views::sidebar::testing::record;
+use crate::views::starting::start;
 use crate::views::starting::testing::{
     is_not_installed, wait_for, GAME, GAME_PATH, UNINSTALL_GAME,
 };
 
+const ROWS_ARRIVE: Duration = Duration::from_millis(320);
 const NEW: &str = "github.com/acme/new";
 const NEW_ROW: &str = "github.com/acme/new@stable";
 const ROW_OF_NEW: &str = "sidebar.row.github.com/acme/new@stable";
@@ -39,8 +44,7 @@ fn folder(arrows: &[&str]) -> TreeNode {
     })
 }
 
-#[gpui::test]
-async fn a_card_adds_its_arrow_where_it_is_dropped(cx: &mut TestAppContext) {
+async fn added_to_the_folder(cx: &mut TestAppContext) -> Rig<'_> {
     let mut rig = Rig::new(NEW, "New", cx);
     let detail = json!({
         "namespace": NEW, "name": "New", "description": "", "tags": null,
@@ -57,6 +61,53 @@ async fn a_card_adds_its_arrow_where_it_is_dropped(cx: &mut TestAppContext) {
     rig.core.wait_call(Method::Post, NEW_PATH).await;
     let app = rig.app.clone();
     wait_for(&app, rig.cx, |app| app.toast().is_some()).await;
+    rig
+}
+
+#[gpui::test]
+async fn a_newer_get_takes_the_place_of_a_drop_that_still_waits(cx: &mut TestAppContext) {
+    let rig = added_to_the_folder(cx).await;
+    let request = StartRequest::new(LOCAL_CONNECTION_ID, NEW, Action::Install);
+    let app = rig.app.clone();
+    rig.cx.update(|_, cx| start(&app, request, cx));
+    rig.app
+        .read_with(rig.cx, |app, _| catalog(app, &[GAME, NEW_ROW]));
+    rig.cx.run_until_parked();
+    assert_eq!(
+        rig.nodes(),
+        [folder(&[]), TreeNode::arrow(GAME), TreeNode::arrow(NEW_ROW)]
+    );
+}
+
+#[gpui::test]
+async fn a_row_that_was_never_lifted_is_not_asked_about(cx: &mut TestAppContext) {
+    let alert = cx.update(AlertInHand::install);
+    let mut rig = Rig::new(NEW, "New", cx);
+    rig.lists(&[(GAME, None), (NEW_ROW, None)]);
+    rig.cx.executor().advance_clock(ROWS_ARRIVE);
+    rig.cx.update(|window, _| window.refresh());
+    rig.cx.run_until_parked();
+    let edge = rig.cx.debug_bounds(ROW_OF_GAME).unwrap();
+    let from = point(edge.right() - px(0.5), edge.center().y);
+    let to = from + point(px(7.0), px(0.0));
+    assert_eq!(
+        rig.cx.debug_bounds(PAGE).unwrap().left(),
+        edge.right() + px(6.0)
+    );
+    rig.cx
+        .simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    super::hand::move_to(to, rig.cx);
+    let_go(to, rig.cx);
+    rig.leave_on_the_page(ROW_OF_NEW);
+    alert.asked().await;
+    let asked = alert.question().map(|question| question.title);
+    assert_eq!(asked, Some("Uninstall new?".into()));
+    assert_eq!(rig.core.calls_to(Method::Get, GAME_PATH), 0);
+}
+
+#[gpui::test]
+async fn a_card_adds_its_arrow_where_it_is_dropped(cx: &mut TestAppContext) {
+    let rig = added_to_the_folder(cx).await;
     assert_eq!(rig.toast().as_deref(), Some("Added New to your Library."));
     assert_eq!(rig.nodes(), [folder(&[]), TreeNode::arrow(GAME)]);
     rig.app.read_with(rig.cx, |app, _| {

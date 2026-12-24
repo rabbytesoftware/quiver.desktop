@@ -1,12 +1,14 @@
 use gpui::{
-    point, px, size, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext,
+    point, px, size, Entity, Modifiers, MouseButton, MouseDownEvent, Pixels, Point, ScrollDelta,
+    ScrollWheelEvent, TestAppContext, VisualTestContext,
 };
 use quiver_state::domain::LOCAL_CONNECTION_ID;
 use quiver_state::library::tree::{Folder, TreeNode};
 use quiver_state::sidebar::DropMark;
+use quiver_ui::TreeRow;
 
 use super::hand::{at, carry, is_at_rest, let_go, mark_in, move_to};
-use crate::model::Route;
+use crate::model::{AppModel, Route};
 use crate::views::sidebar::testing::{
     let_it_fold, open, record, tree_of, APP, FOLDER, OLD_FOLDER, OTHER,
 };
@@ -15,6 +17,7 @@ const APP_ROW: &str = "sidebar.row.github.com/acme/app";
 const THEME_ROW: &str = "sidebar.row.github.com/acme/dark";
 const OTHER_ROW: &str = "sidebar.row.github.com/acme/other";
 const FOLDER_ROW: &str = "sidebar.folder.folder-1";
+const FIRST_OF_MANY: &str = "sidebar.row.github.com/long/0";
 const LONG: usize = 60;
 const FRAMES_TO_THE_END: usize = 400;
 
@@ -166,9 +169,10 @@ fn draw_frames(
     }
 }
 
-#[gpui::test]
-fn near_an_edge_the_list_scrolls_and_the_mark_stays_under_the_pointer(cx: &mut TestAppContext) {
-    let (app, sidebar, cx) = open(cx);
+fn fill(
+    app: &Entity<AppModel>,
+    cx: &mut VisualTestContext,
+) {
     cx.simulate_resize(size(px(300.0), px(500.0)));
     let names: Vec<String> = (0..LONG)
         .map(|row| format!("github.com/long/{row}"))
@@ -181,10 +185,68 @@ fn near_an_edge_the_list_scrolls_and_the_mark_stays_under_the_pointer(cx: &mut T
         });
     });
     cx.run_until_parked();
+}
+
+#[gpui::test]
+fn the_line_and_the_drop_agree_when_the_list_moved_under_the_pointer(cx: &mut TestAppContext) {
+    let (app, sidebar, cx) = open(cx);
+    fill(&app, cx);
+    let over = at("sidebar.row.github.com/long/4", 0.2, cx);
+    carry(at(FIRST_OF_MANY, 0.5, cx), over, cx);
+    let above = |row: usize| Some(DropMark::Above(format!("github.com/long/{row}")));
+    cx.simulate_event(ScrollWheelEvent {
+        position: over,
+        delta: ScrollDelta::Pixels(point(px(0.0), px(-80.0))),
+        ..ScrollWheelEvent::default()
+    });
+    cx.run_until_parked();
+    assert_eq!(mark_in(&sidebar, cx), above(4), "the wheel is locked");
+    let moved = point(px(0.0), px(-2.0 * TreeRow::PITCH));
+    sidebar.read_with(cx, |sidebar, _| sidebar.library.scroll.set_offset(moved));
+    draw_frames(1, cx);
+    assert_eq!(mark_in(&sidebar, cx), above(6));
+    let_go(over, cx);
+    let place = |app: &AppModel| {
+        let nodes = app.services.library.store().snapshot().nodes;
+        nodes
+            .iter()
+            .position(|node| *node == TreeNode::arrow("github.com/long/0"))
+    };
+    assert_eq!(app.read_with(cx, |app, _| place(app)), Some(5));
+}
+
+#[gpui::test]
+fn a_double_click_that_moves_a_little_still_names_the_folder(cx: &mut TestAppContext) {
+    let (app, sidebar, cx) = open(cx);
+    let from = at(FOLDER_ROW, 0.5, cx);
+    let to = from + point(px(5.0), px(0.0));
+    for click_count in [1, 2] {
+        cx.simulate_event(MouseDownEvent {
+            position: from,
+            click_count,
+            ..MouseDownEvent::default()
+        });
+        move_to(to, cx);
+        let_go(to, cx);
+    }
+    let named = sidebar.read_with(cx, |sidebar, _| {
+        sidebar.naming.as_ref().map(|naming| naming.folder.clone())
+    });
+    assert_eq!(named, Some(FOLDER.into()));
+    assert_eq!(
+        tree_of(&app, cx).nodes,
+        [folder(&[APP]), TreeNode::arrow(OTHER)]
+    );
+}
+
+#[gpui::test]
+fn near_an_edge_the_list_scrolls_and_the_mark_stays_under_the_pointer(cx: &mut TestAppContext) {
+    let (app, sidebar, cx) = open(cx);
+    fill(&app, cx);
     let list = sidebar.read_with(cx, |sidebar, _| sidebar.library.scroll.bounds());
     let bottom = point(list.center().x, list.bottom() - px(2.0));
     let top = point(list.center().x, list.top() + px(2.0));
-    carry(at("sidebar.row.github.com/long/0", 0.5, cx), bottom, cx);
+    carry(at(FIRST_OF_MANY, 0.5, cx), bottom, cx);
     draw_frames(FRAMES_TO_THE_END, cx);
     let scrolled = |cx: &mut VisualTestContext| {
         sidebar.read_with(cx, |sidebar, _| {

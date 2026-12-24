@@ -51,7 +51,7 @@ pub(super) fn tree(
         .covered(library.is_still.then(|| empty_place(div(), cx)))
         .settled(sidebar.hosts.has_moved);
     list_of(library)
-        .child(sidebar.drag.on_tail(rows))
+        .child(sidebar.drag.on_tail(rows, &library.scroll))
         .child(probe(LIST, Kind::Other, label, true, ""))
 }
 

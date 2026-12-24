@@ -729,11 +729,14 @@ dashed place of an empty library.
 - A press that moves less than 8 points is still a click, as in Crowbar. A card has no such limit: it has already
   travelled from the page.
 - The list scrolls at its edges only while the pointer is over its width.
-- The arrow of a card is in the library only when quiver.core lists it. Until then `AwaitedLanding` keeps the place. If
-  that place is gone by then, the arrow stays at the end, where new ones come.
+- The arrow of a card is in the library only when quiver.core lists it. Until then `AwaitedLandings` keeps the place. It
+  is forgotten when a read of the library that began after the add doesn't list the arrow, when the arrow is asked for or
+  removed again, and when the place is gone. The arrow then stays at the end, where new ones come.
 - A row dropped on the page is always asked about, also for an uninstall that Settings doesn't ask about, because a drop
   is easily made by accident. After an uninstall that failed, the question is the uninstall again. A yes counts only
   while the arrow still allows that removal.
+- The places of the rows are those of the last frame. When the list was scrolled since, the pointer is moved by as much
+  before it is compared with them.
 - A press of another button ends a drag, and the release of that button does nothing, or it would open a menu.
 - A card whose arrow is in the library already moves its row to where it is dropped, and the toast says that it was there.
 - A card of an extension that is in the library moves nothing and shows no line, because the extension stays with its app.

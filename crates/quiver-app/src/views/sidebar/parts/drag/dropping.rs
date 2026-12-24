@@ -63,7 +63,7 @@ impl Sidebar {
     ) {
         self.hold_at(window.mouse_position());
         if !self.is_lifted() {
-            return self.edit_library(|tree| tree.toggle_folder(&folder.id), cx);
+            return self.press_folder(&folder.id, self.drag.pressed_times, window, cx);
         }
         self.put_down(Carried::from(folder), cx);
     }
@@ -85,7 +85,7 @@ impl Sidebar {
         }
     }
 
-    fn hold_at(
+    pub(super) fn hold_at(
         &mut self,
         at: Point<Pixels>,
     ) {
@@ -94,7 +94,7 @@ impl Sidebar {
         }
     }
 
-    fn is_lifted(&self) -> bool {
+    pub(super) fn is_lifted(&self) -> bool {
         self.drag.held.as_ref().is_some_and(|held| held.is_lifted)
     }
 
@@ -147,10 +147,15 @@ impl Sidebar {
         cx: &mut Context<Self>,
     ) {
         self.tell(keys::ADDED, arrow, cx);
-        self.drag.awaited.push(AwaitedLanding {
-            host: arrow.host.clone(),
-            arrow: arrow.namespace.clone(),
-            landing,
+        self.app.update(cx, |app, _| {
+            let arrows = &app.services.arrows;
+            app.landings.expect(AwaitedLanding {
+                host: arrow.host.clone(),
+                arrow: arrow.namespace.clone(),
+                landing,
+                asked_after_read: arrows.reads_begun(),
+            });
+            arrows.refresh_catalog();
         });
         self.read_library(cx);
     }
@@ -169,27 +174,13 @@ impl Sidebar {
     }
 
     pub(in crate::views::sidebar) fn land_what_came(
-        &mut self,
-        cx: &Context<Self>,
+        &self,
+        cx: &mut Context<Self>,
     ) {
-        let host = self.library.host().to_owned();
-        let services = &self.app.read(cx).services;
-        self.drag.awaited.retain(|awaited| {
-            if awaited.host != host || !services.library.is_of(&host) {
-                return true;
-            }
-            let row = services.arrows.row_of_card(&awaited.arrow);
-            let placed = row.filter(|row| {
-                let tree = services.library.store();
-                tree.read(|tree| tree.holds(&row.namespace))
-            });
-            let Some(row) = placed else {
-                return true;
-            };
-            services
-                .library
-                .edit_of(&host, |tree| awaited.put_into(tree, &row.namespace));
-            false
+        let host = self.library.host();
+        self.app.update(cx, |app, _| {
+            let (arrows, library) = (&app.services.arrows, &app.services.library);
+            app.landings.land(host, arrows, library);
         });
     }
 

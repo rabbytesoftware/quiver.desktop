@@ -9,7 +9,6 @@ use serde_json::json;
 use super::card_beside::{CardBeside, CARD, PAGE};
 use super::hand::{at, carry, is_at_rest, let_go};
 use crate::model::AppModel;
-use crate::views::carried_arrow::LeftOnPage;
 use crate::views::sidebar::testing::record;
 use crate::views::sidebar::Sidebar;
 use crate::views::starting::testing::{core_app, keep, GAME, GAME_PATH};
@@ -57,8 +56,6 @@ impl<'a> Rig<'a> {
         let model = app.clone();
         let (beside, cx) = rooted(cx, move |window, cx| CardBeside {
             sidebar: cx.new(|cx| Sidebar::new(model.clone(), window, cx)),
-            app: model,
-            left: LeftOnPage::default(),
             arrow,
             name,
         });

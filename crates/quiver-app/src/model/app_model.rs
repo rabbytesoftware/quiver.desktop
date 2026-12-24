@@ -7,6 +7,7 @@ use quiver_state::console::CoreVersions;
 use quiver_state::domain::Home;
 use quiver_state::first_launch::{CardPointer, FirstLaunch};
 use quiver_state::i18n::{Key, Locale, Translator};
+use quiver_state::library::placement::AwaitedLandings;
 use quiver_state::observable::Store;
 use quiver_state::queries::Query;
 use quiver_state::settings::preferences::{load_remote_control, load_show_self_components};
@@ -43,6 +44,7 @@ pub struct AppModel {
     pub overview: Overview,
     pub crossing: Store<HostCrossing>,
     pub hosting: ArrowWindowsState,
+    pub landings: AwaitedLandings,
     pub console_open: bool,
     pub(super) toast: Option<Toast>,
     pub(super) asked_dialog: Option<AskedDialog>,
@@ -95,6 +97,7 @@ impl AppModel {
             overview: Overview::Closed,
             crossing,
             hosting: ArrowWindowsState::default(),
+            landings: AwaitedLandings::default(),
             console_open: false,
             toast: None,
             asked_dialog: None,
