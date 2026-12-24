@@ -37,15 +37,9 @@ async fn a_preflight_is_answered_locally_without_dialling_the_transport() {
     );
 }
 
-/// Without `Access-Control-Expose-Headers`, `x-quiver-proxy` is invisible to
-/// the page — `res.headers.get(...)` reads `null` — so `isProxyFailure`
-/// never fires and the whole cold-start retry path in
-/// `src/lib/transport/api.ts` is dead. It is read on ERROR responses, so an
-/// error that omits the expose header is exactly as dead as one that omits
-/// the marker: every response has to carry it.
 #[tokio::test]
 async fn every_response_exposes_the_proxy_marker_to_the_page() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let ok = serving("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}").await;
     let daemon_404 = serving("HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\n\r\n{}").await;
@@ -89,13 +83,9 @@ async fn every_response_exposes_the_proxy_marker_to_the_page() {
     }
 }
 
-/// A daemon that sets its own `Access-Control-Allow-Origin` must not leave
-/// the response with two of them — a browser rejects a duplicated
-/// allow-origin outright, which would break exactly the responses that were
-/// working before.
 #[tokio::test]
 async fn a_daemons_own_allow_origin_is_replaced_not_appended() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let t = serving(
 			"HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: https://elsewhere.example\r\nContent-Length: 2\r\n\r\n{}",
@@ -202,10 +192,9 @@ async fn quiver_scheme_refuses_navigations_by_fetch_metadata() {
     }
 }
 
-/// What the shell's own `fetch` sends when the engine adds Fetch Metadata.
 #[tokio::test]
 async fn the_shells_fetch_metadata_still_passes() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let t = Arc::new(serving("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}").await);
     for host in HOSTS {
@@ -230,15 +219,9 @@ async fn quiver_scheme_refuses_a_foreign_preflight_too() {
     assert_eq!(resp.status(), 403);
 }
 
-/// An arrow page can navigate its own iframe to a `quiver://` URL: CSP
-/// governs fetches, not a frame navigating itself. Rendered there, the page
-/// would run as `quiver://localhost`. That navigation and the document's
-/// same-origin GETs carry no Origin and are refused; on engines that honour
-/// them, both framing headers stop it rendering at all, so every response
-/// kind still carries them. WebKitGTK ignores them on custom schemes.
 #[tokio::test]
 async fn every_response_refuses_to_render_inside_a_frame() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let ok = serving("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}").await;
     let daemon_404 = serving("HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\n\r\n{}").await;
@@ -287,11 +270,9 @@ async fn every_response_refuses_to_render_inside_a_frame() {
     }
 }
 
-/// A daemon response that sets its own framing headers must not keep them:
-/// a looser `frame-ancestors` from upstream would undo the guard.
 #[tokio::test]
 async fn a_daemons_own_framing_headers_are_replaced() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let t = serving(
 			"HTTP/1.1 200 OK\r\nContent-Security-Policy: frame-ancestors *\r\nX-Frame-Options: ALLOWALL\r\nContent-Length: 2\r\n\r\n{}",

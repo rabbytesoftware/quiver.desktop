@@ -1,6 +1,10 @@
 mod arrow_view;
 mod deps;
+mod hosting;
 mod own_window;
+#[cfg(test)]
+mod testing;
+mod window_header;
 
 use std::collections::HashMap;
 
@@ -11,6 +15,7 @@ use crate::services::{Error, WindowEvent};
 use crate::window::{close_window, open_window, ClosedBy, WindowMemory, WindowPlan, ARROW_HEADER};
 use arrow_view::ArrowView;
 pub use deps::{FindParent, OwnWindowsDeps};
+pub use hosting::host_arrows;
 use own_window::OwnWindow;
 
 pub struct OwnWindows {
@@ -96,6 +101,13 @@ impl OwnWindows {
         }
     }
 
+    pub fn reload(
+        cx: &App,
+        arrow: &str,
+    ) {
+        cx.global::<Self>().deps.windows.reload(arrow);
+    }
+
     fn hear(
         event: WindowEvent,
         cx: &mut App,
@@ -138,7 +150,7 @@ impl OwnWindows {
         (deps.wait_for_page_to_go)();
         cx.global_mut::<Self>().open.remove(arrow);
         if by == ClosedBy::Person {
-            (deps.stop_arrow)(arrow);
+            (deps.closed_by_person)(arrow, cx);
         }
     }
 }
@@ -185,90 +197,26 @@ fn open_for(
 mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
 
-    use async_trait::async_trait;
     use gpui::{Empty, TestAppContext, VisualTestContext};
-    use quiver_arrow_host::{
-        ArrowHosts, ArrowRequest, ArrowResponse, ArrowUpstream, HostToWindow, WindowToHost, WsRelay,
-    };
+    use quiver_arrow_host::{HostToWindow, WindowToHost};
     use quiver_state::persistence::InMemoryKeyValueStore;
+    use quiver_theme::gradient::Backing;
     use quiver_theme::Mode;
-    use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
+    use tokio::sync::mpsc::UnboundedReceiver;
 
+    use super::testing::{fake_windows, FakeLauncher};
     use super::*;
     use crate::menu::{CloseWindow, ReloadPage};
-    use crate::services::{
-        ArrowWindows, HelperArgs, HelperLauncher, HelperLink, PageHome, ParentHandle,
-    };
-    use crate::window::Backing;
+    use crate::services::{ArrowWindows, PageHome, ParentHandle};
+    use crate::window::testing::wear;
 
     const DOOM: &str = "github.com/id/doom";
     const NAME: &str = "DOOM";
 
-    #[derive(Default)]
-    struct Launched {
-        args: Vec<HelperArgs>,
-        told: Vec<UnboundedReceiver<HostToWindow>>,
-        pages: Vec<UnboundedSender<WindowToHost>>,
-    }
-
-    #[derive(Default)]
-    struct FakeLauncher(Mutex<Launched>);
-
-    impl FakeLauncher {
-        fn homes(&self) -> Vec<PageHome> {
-            let launched = self.0.lock().unwrap();
-            launched.args.iter().map(|args| args.home.clone()).collect()
-        }
-
-        fn told(&self) -> Vec<HostToWindow> {
-            let mut launched = self.0.lock().unwrap();
-            std::iter::from_fn(|| launched.told[0].try_recv().ok())
-                .filter(|message| !matches!(message, HostToWindow::Bounds(_)))
-                .collect()
-        }
-    }
-
-    impl HelperLauncher for FakeLauncher {
-        fn launch(
-            &self,
-            args: &HelperArgs,
-        ) -> crate::services::Result<HelperLink> {
-            let (to_helper, told) = unbounded_channel();
-            let (page, from_helper) = unbounded_channel();
-            let mut launched = self.0.lock().unwrap();
-            launched.args.push(args.clone());
-            launched.told.push(told);
-            launched.pages.push(page);
-            Ok(HelperLink {
-                to_helper,
-                from_helper,
-                guard: Box::new(()),
-            })
-        }
-    }
-
-    struct NoUpstream;
-
-    #[async_trait]
-    impl ArrowUpstream for NoUpstream {
-        async fn request(
-            &self,
-            _: ArrowRequest,
-        ) -> quiver_arrow_host::Result<ArrowResponse> {
-            Err(quiver_arrow_host::Error::Upstream("unused".into()))
-        }
-
-        async fn open_ws(
-            &self,
-            _: &str,
-        ) -> quiver_arrow_host::Result<Box<dyn WsRelay>> {
-            Err(quiver_arrow_host::Error::Upstream("unused".into()))
-        }
-    }
-
     struct Setup {
+        windows: ArrowWindows,
         launcher: Arc<FakeLauncher>,
         seen: Rc<RefCell<Vec<String>>>,
         runtime: tokio::runtime::Runtime,
@@ -280,14 +228,9 @@ mod tests {
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .build()
                 .unwrap();
-            let launcher = Arc::new(FakeLauncher::default());
+            let (windows, launcher) = fake_windows();
             let seen = Rc::new(RefCell::new(Vec::new()));
             let (waited, stopped) = (seen.clone(), seen.clone());
-            let windows = ArrowWindows::new(
-                launcher.clone(),
-                Arc::new(ArrowHosts::new()),
-                Arc::new(NoUpstream),
-            );
             let deps = OwnWindowsDeps {
                 windows: windows.clone(),
                 pages: None,
@@ -297,20 +240,21 @@ mod tests {
                 wait_for_page_to_go: Rc::new(move || {
                     waited.borrow_mut().push("page gone".to_owned())
                 }),
-                stop_arrow: Rc::new(move |arrow| {
+                closed_by_person: Rc::new(move |arrow, _| {
                     stopped.borrow_mut().push(format!("stop {arrow}"))
                 }),
             };
             cx.update(|cx| {
-                quiver_ui::install(cx, Mode::Light);
+                wear(cx, Mode::Light);
                 crate::menu::install(cx);
                 OwnWindows::install(deps, cx);
             });
             Self {
+                events: windows.subscribe(),
+                windows,
                 launcher,
                 seen,
                 runtime,
-                events: windows.subscribe(),
             }
         }
 
@@ -334,9 +278,7 @@ mod tests {
             message: WindowToHost,
             cx: &mut TestAppContext,
         ) {
-            self.launcher.0.lock().unwrap().pages[0]
-                .send(message)
-                .unwrap();
+            self.launcher.page_says(message);
             self.runtime.block_on(self.events.recv());
             cx.run_until_parked();
         }
@@ -420,5 +362,16 @@ mod tests {
         setup.launcher.told();
         cx.dispatch_action(window, ReloadPage);
         assert!(setup.launcher.told().contains(&HostToWindow::Reload));
+    }
+
+    #[gpui::test]
+    fn an_arrow_shown_in_the_main_window_moves_to_its_own(cx: &mut TestAppContext) {
+        let setup = Setup::new(cx);
+        let shown = setup.runtime.block_on(setup.windows.show(DOOM, NAME));
+        shown.unwrap();
+        assert_eq!(setup.windows.visible().as_deref(), Some(DOOM));
+        setup.open(cx);
+        assert_eq!(setup.windows.visible(), None);
+        assert!(setup.windows.open_apps().is_empty());
     }
 }

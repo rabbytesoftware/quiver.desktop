@@ -5,16 +5,30 @@ pub mod arrow;
 pub mod collection;
 pub mod connection;
 pub mod detail;
+pub mod download;
+#[cfg(test)]
+mod example_step;
+pub mod extension;
 pub mod home;
+pub mod method;
+pub mod platform_inference;
 pub mod release;
 pub mod search;
 pub mod step;
+pub mod usage;
 
 pub use arrow::*;
 pub use collection::*;
 pub use connection::*;
 pub use detail::*;
+pub use download::*;
+#[cfg(test)]
+pub(crate) use example_step::*;
+pub use extension::*;
 pub use home::*;
+pub use method::*;
+pub use platform_inference::*;
 pub use release::*;
 pub use search::*;
 pub use step::*;
+pub use usage::*;

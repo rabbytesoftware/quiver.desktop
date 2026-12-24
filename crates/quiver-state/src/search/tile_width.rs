@@ -1,7 +1,3 @@
-//! The one number a native grid needs from [`column_rule`](super::column_rule): the width of a tile.
-//! `repeat(auto-fill, minmax(max(MIN_TILE, (100% - gaps) / cap), 1fr))` fills a row with as many
-//! columns as fit at that minimum, then stretches them; this does the same sum for a known width.
-
 use super::columns::{column_cap, COLUMN_GAP, MIN_TILE};
 
 /// Width of each tile when the answer holds `total` arrows and the grid is `available` px wide.

@@ -1,12 +1,8 @@
 use super::*;
 
-/// The bridge's actual job. Frames are forwarded RAW because the frontend
-/// parses the whole DTO itself, so a sink that sees anything but the exact
-/// bytes the daemon sent is a broken bridge. A non-text frame is not a DTO:
-/// it must be skipped, and must NOT be mistaken for the stream ending.
 #[tokio::test]
 async fn text_frames_reach_the_sink_verbatim_and_other_frames_are_skipped() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     const FRAME: &str = r#"{"id":"a","name":"arrow"}"#;
 
@@ -63,13 +59,9 @@ async fn text_frames_reach_the_sink_verbatim_and_other_frames_are_skipped() {
     );
 }
 
-/// The webview → daemon leg (`ws_send`). Asserting on what the daemon
-/// RECEIVED, rather than on `send` returning `Ok`, is the only way to tell a
-/// delivered frame from one that was merely queued for a writer task that
-/// never wrote it.
 #[tokio::test]
 async fn a_frame_sent_by_the_webview_reaches_the_daemon_verbatim() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     const FRAME: &str = r#"{"op":"subscribe","id":"a"}"#;
 
@@ -143,15 +135,11 @@ fn sending_over_a_connection_whose_writer_has_ended_is_an_error() {
     assert_eq!(err.to_string(), "ws connection c1 is closed");
 }
 
-/// A dial that fails must fail the open, with an error naming the route and
-/// the cause — and must leave nothing behind: an entry for a connection that
-/// never existed would accept `ws_send` calls forever and never deliver one.
 #[tokio::test]
 async fn a_dial_that_fails_leaves_no_connection_behind() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
-    let (listener, transport) = listening().await;
-    drop(listener); // the port is now both free and known-unused
+    let transport = HttpTransport::new("http://127.0.0.1:0".to_string(), None);
 
     let manager = WsBridgeManager::new();
     let err = open_bridge(
@@ -174,40 +162,14 @@ async fn a_dial_that_fails_leaves_no_connection_behind() {
     );
 }
 
-/// A writer whose socket has died must stop draining. The reader awaits the
-/// writer, so a writer that will not stop is a reader that never finishes —
-/// and a descriptor that never comes back, which is the whole failure this
-/// file exists to prevent. The connection's channel is deliberately still
-/// open here (this test holds a sender), so nothing BUT the failed write can
-/// end the writer.
 #[tokio::test]
 async fn a_writer_whose_socket_died_stops_draining() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let (listener, transport) = listening().await;
-    // The peer resets only when told to. It has to complete the upgrade
-    // first, and the RST has to come after WE have finished reading the
-    // upgrade's response: an RST does not merely close the connection, it
-    // also empties the receiving side's buffer, and on Windows that is
-    // enforced to the byte — the 101 the peer had already sent is thrown
-    // away with it and `open_bridge` fails at the handshake with
-    // WSAECONNRESET, before this test reaches the writer it is about. (Unix
-    // hands over bytes it has already buffered regardless, which is why the
-    // unsynchronised version only ever failed on the Windows runner.) The
-    // signal below is sent once `open_bridge` has returned, i.e. once the
-    // handshake is entirely in our hands and the only thing left for the
-    // socket to carry is the reset itself.
     let (kill, killed) = oneshot::channel::<()>();
     tokio::spawn(async move {
         let (stream, _) = listener.accept().await.expect("accept");
-        // tokio deprecates `set_linger` because a NON-ZERO linger blocks the
-        // thread when the socket drops. Zero is the opposite: close returns
-        // immediately and sends the RST instead of a FIN, which is the only
-        // deterministic way to make our next write fail. A clean FIN would
-        // not do — writing to a half-closed socket succeeds, and the writer
-        // would never learn. The alternative — closing with unread data
-        // queued — depends on that data arriving first, which nothing here
-        // can observe.
         #[allow(deprecated)]
         stream
             .set_linger(Some(Duration::ZERO))
@@ -230,9 +192,6 @@ async fn a_writer_whose_socket_died_stops_draining() {
     .await
     .unwrap();
 
-    // The upgrade is complete on both sides, so nothing is left in flight
-    // for the reset to destroy: from here it can only mean what this test
-    // says it means, which is that the socket is dead.
     kill.send(())
         .expect("the peer must still be holding the socket open");
 
@@ -240,8 +199,6 @@ async fn a_writer_whose_socket_died_stops_draining() {
         .sender("c1")
         .expect("a live connection has a sender");
 
-    // The reader retires the entry the moment it sees the reset, so an empty
-    // map means the RST has been processed and the socket is unwritable.
     tokio::time::timeout(Duration::from_secs(5), async {
         while !manager.connections.lock().unwrap().is_empty() {
             tokio::time::sleep(Duration::from_millis(1)).await;

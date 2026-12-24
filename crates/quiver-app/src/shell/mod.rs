@@ -1,8 +1,8 @@
-//! The root view: the sidebar, the page the router points at (with the mock footer under it in demo
-//! mode), and on top the modal layer, the command palette and the toasts.
-
 mod mock_indicator;
 mod outlet;
+mod toast;
+mod window_look;
+mod worn;
 
 use gpui::prelude::*;
 use gpui::{div, px, AnyView, Context, Entity, Render, Window};
@@ -12,16 +12,20 @@ use quiver_ui::ActiveQuiver;
 
 use crate::model::{AppModel, Route};
 use crate::views::console::ConsoleDock;
-use crate::views::remote::{toasts, CommandPalette};
+use crate::views::remote::CommandPalette;
 use crate::views::settings::DevMock;
 use crate::views::sidebar::Sidebar;
 
+use toast::toast;
+
+pub use window_look::{system_mode, WindowLook};
+
 pub struct AppShell {
     app: Entity<AppModel>,
+    look: Entity<WindowLook>,
     sidebar: Entity<Sidebar>,
     console: Entity<ConsoleDock>,
     palette: Entity<CommandPalette>,
-    /// The page view and the route it was built for.
     page: Option<(Route, AnyView)>,
 }
 
@@ -31,19 +35,61 @@ impl AppShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let look = cx.new(|cx| WindowLook::new(app.clone(), window, cx));
         let sidebar = cx.new(|cx| Sidebar::new(app.clone(), window, cx));
         let console = cx.new(|cx| ConsoleDock::new(app.clone(), window, cx));
         let palette = cx.new(|cx| CommandPalette::new(app.clone(), window, cx));
         cx.observe(&app, |_, _, cx| cx.notify()).detach();
-        // The mock footer names the applied scenario, which the Developer tab's Apply changes.
         cx.observe_global::<DevMock>(|_, cx| cx.notify()).detach();
         Self {
             app,
+            look,
             sidebar,
             console,
             palette,
             page: None,
         }
+    }
+
+    fn page(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyView {
+        let route = self.app.read(cx).route().clone();
+        if let Some((_, view)) = self.page.as_ref().filter(|(shown, _)| *shown == route) {
+            return view.clone();
+        }
+        if !matches!(route, Route::Search { .. }) {
+            window.blur();
+        }
+        let view = outlet::page_for(&route, &self.app, window, cx);
+        self.page = Some((route, view.clone()));
+        view
+    }
+
+    fn page_column(
+        &self,
+        page: AnyView,
+        cx: &Context<Self>,
+    ) -> impl IntoElement {
+        let app = self.app.read(cx);
+        div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .flex_col()
+            .bg(cx.quiver().palette.pane)
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .pt(px(app.titlebar_inset()))
+                    .child(page),
+            )
+            .children(mock_indicator::mock_indicator(app, cx))
+            .child(self.console.clone())
     }
 }
 
@@ -54,57 +100,27 @@ impl Render for AppShell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         crate::e2e_bridge::frame_painted();
-        let p = cx.quiver().palette;
-        let route = self.app.read(cx).route().clone();
         #[cfg(feature = "e2e-bridge")]
-        crate::e2e_bridge::signal(&format!("route:{}", route.path()));
-        let side = self.app.read(cx).shell.sidebar_side;
-        let page = match &self.page {
-            Some((built_for, view)) if *built_for == route => view.clone(),
-            _ => {
-                // A new page takes the keyboard from whatever had it (a browser moves focus to what was clicked;
-                // GPUI leaves it where it was, so typing after clicking a sidebar row still went into the search
-                // field). Search itself is reached by typing in that field, which keeps it.
-                if !matches!(route, crate::model::Route::Search { .. }) {
-                    window.blur();
-                }
-                let view = outlet::page_for(&route, &self.app, window, cx);
-                self.page = Some((route, view.clone()));
-                view
-            }
-        };
-        let content = div()
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    // Clear the traffic lights when the sidebar is not under them (see `titlebar_inset`).
-                    .pt(px(self.app.read(cx).titlebar_inset()))
-                    .child(page),
-            )
-            .children(mock_indicator::mock_indicator(self.app.read(cx), cx))
-            .child(self.console.clone());
-        let rail = self.sidebar.clone();
+        crate::e2e_bridge::signal(&format!("route:{}", self.app.read(cx).route().path()));
+        let page = self.page(window, cx);
+        let column = self.page_column(page, cx);
+        let app = self.app.read(cx);
         let root = div()
             .size_full()
             .flex()
-            .when(side == SidebarSide::Right, |d| d.flex_row_reverse())
-            .text_color(p.foreground)
+            .when(app.shell.sidebar_side == SidebarSide::Right, |root| {
+                root.flex_row_reverse()
+            })
+            .relative()
+            .text_color(cx.quiver().palette.foreground)
             .font_family(FontFamily::Sans.family())
             .text_size(px(TypeScale::BODY))
-            .child(rail)
-            .child(content)
-            .children(self.app.read(cx).modals.views().cloned())
+            .children(self.look.read(cx).paint())
+            .child(self.sidebar.clone())
+            .child(column)
+            .children(app.modals.views().cloned())
             .child(self.palette.clone())
-            .when(!self.app.read(cx).toasts.toasts().is_empty(), |d| {
-                d.child(toasts(&self.app.read(cx).toasts, window, cx))
-            });
-        // The last thing painted in a frame: tells the e2e bridge the frame is complete.
+            .children(app.toast().map(|(kind, text)| toast(kind, text, window)));
         #[cfg(feature = "e2e-bridge")]
         let root = root.child(crate::e2e_bridge::settle_marker());
         root

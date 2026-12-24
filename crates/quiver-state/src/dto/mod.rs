@@ -21,3 +21,5 @@ pub mod usage;
 
 #[cfg(test)]
 mod arrow_tests;
+#[cfg(test)]
+mod contract_tests;

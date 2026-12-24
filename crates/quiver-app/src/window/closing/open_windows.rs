@@ -93,11 +93,13 @@ mod tests {
     use gpui::{px, size, AppContext as _, Empty, TestAppContext, VisualTestContext};
     use quiver_platform::window::ARROW_WINDOW;
     use quiver_state::persistence::InMemoryKeyValueStore;
+    use quiver_theme::gradient::Backing;
     use quiver_theme::Mode;
 
     use super::*;
+    use crate::window::testing::wear;
     use crate::window::window_care::WindowCare;
-    use crate::window::{Backing, WindowMemory, WindowPlan, ARROW_HEADER};
+    use crate::window::{WindowMemory, WindowPlan, ARROW_HEADER};
 
     #[derive(Default)]
     struct Setup {
@@ -118,7 +120,7 @@ mod tests {
             cx: &mut TestAppContext,
             name: &'static str,
         ) -> AnyWindowHandle {
-            cx.update(|cx| quiver_ui::install(cx, Mode::Light));
+            cx.update(|cx| wear(cx, Mode::Light));
             let window: AnyWindowHandle = cx.add_window(|_, _| Empty).into();
             let plan = WindowPlan {
                 spec: &ARROW_WINDOW,

@@ -3,7 +3,7 @@ use gpui::{div, px, App, Entity, FontWeight, IntoElement, SharedString};
 use quiver_state::i18n::en::{app, sidebar};
 use quiver_state::queries::keys::QueryKey;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Button, ButtonVariant};
+use quiver_ui::{ActiveQuiver, Button};
 
 use crate::model::AppModel;
 
@@ -40,7 +40,6 @@ pub fn notice(
         .child(probe(id.clone(), Kind::Other, id, true, ""))
 }
 
-/// The error state of a Core read: the same words as Home, a retry that invalidates `key`.
 pub fn error_state(
     screen: &str,
     app_model: &Entity<AppModel>,
@@ -56,14 +55,12 @@ pub fn error_state(
     let queries = a.services.queries.clone();
     let id = format!("{screen}.error.retry");
     let action = Button::new(SharedString::from(id.clone()))
-        .variant(ButtonVariant::Outline)
         .label(retry.clone())
         .child(probe(id, Kind::Button, retry, true, ""))
         .on_click(move |_, _, _| queries.invalidate(&key));
     notice(format!("{screen}.error"), title, body, Some(action), cx)
 }
 
-/// `count` placeholder tiles of `width` while the first read is in flight.
 pub fn skeleton(
     screen: &str,
     count: usize,
@@ -78,13 +75,13 @@ pub fn skeleton(
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(div().h(px(width / 2.)).rounded(px(12.)).bg(p.muted))
+            .child(div().h(px(width / 2.)).rounded(px(12.)).bg(p.soft_strong))
             .child(
                 div()
                     .h(px(12.))
                     .w(px(width * 0.7))
                     .rounded(px(4.))
-                    .bg(p.muted),
+                    .bg(p.soft_strong),
             )
     };
     let id = format!("{screen}.skeleton");

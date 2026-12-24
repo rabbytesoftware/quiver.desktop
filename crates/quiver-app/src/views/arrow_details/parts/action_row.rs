@@ -1,16 +1,14 @@
-//! The single action row (`ArrowRunningAfter`): 40 px buttons each with an attached ⓘ, the running
-//! action as a `ProgressButton`, and Settings / Methods as ghost icons at the end.
-
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context, IntoElement, SharedString, Styled};
-use quiver_state::arrow_details::{ActionButton, ActionSlot, ArrowActionKind, ArrowActionVariant};
+use quiver_state::arrow_details::old_page::action_row::{ActionButton, ActionSlot};
+use quiver_state::arrow_details::old_page::actions::{ArrowActionKind, ArrowActionVariant};
 use quiver_state::i18n::en::{arrow, design};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    icon, tooltip, ActiveQuiver, Button, ButtonSize, ButtonVariant, Glyph, Palette, ProgressButton,
+    tooltip, Button, ButtonSize, ButtonTone, Icon, IconButton, IconButtonLook, IconName,
+    ProgressBlock,
 };
 
-use super::icons::{pict, Pict};
 use crate::views::arrow_details::page::Page;
 use crate::views::arrow_details::ArrowDetailsView;
 
@@ -36,53 +34,28 @@ fn name_of(
 fn picture(
     kind: ArrowActionKind,
     opens_app: bool,
-) -> Option<Pict> {
+) -> Option<IconName> {
     Some(match kind {
-        ArrowActionKind::AddToLibrary => Pict::Plus,
-        ArrowActionKind::Install => Pict::Download,
-        ArrowActionKind::Execute if opens_app => Pict::External,
-        ArrowActionKind::Execute => Pict::Play,
+        ArrowActionKind::AddToLibrary => IconName::Plus,
+        ArrowActionKind::Install => IconName::DownloadSimple,
+        ArrowActionKind::Execute if opens_app => IconName::ArrowSquareOut,
+        ArrowActionKind::Execute => IconName::PlayFill,
         ArrowActionKind::Update | ArrowActionKind::Reinstall | ArrowActionKind::Restart => {
-            Pict::Refresh
+            IconName::ArrowClockwise
         }
-        ArrowActionKind::Uninstall => Pict::Trash,
-        ArrowActionKind::Stop => Pict::Stop,
+        ArrowActionKind::Uninstall => IconName::Trash,
+        ArrowActionKind::Stop => IconName::Stop,
         ArrowActionKind::RemoveFromLibrary => return None,
     })
 }
 
-fn variant(v: ArrowActionVariant) -> ButtonVariant {
-    match v {
-        ArrowActionVariant::Default => ButtonVariant::Default,
-        ArrowActionVariant::Outline => ButtonVariant::Outline,
-        ArrowActionVariant::Destructive => ButtonVariant::Destructive,
-        ArrowActionVariant::DestructiveOutline => ButtonVariant::DestructiveOutline,
+fn tone(variant: ArrowActionVariant) -> ButtonTone {
+    match variant {
+        ArrowActionVariant::Default | ArrowActionVariant::Outline => ButtonTone::Plain,
+        ArrowActionVariant::Destructive | ArrowActionVariant::DestructiveOutline => {
+            ButtonTone::Destructive
+        }
     }
-}
-
-fn foreground(
-    v: ArrowActionVariant,
-    p: &Palette,
-) -> gpui::Hsla {
-    match v {
-        ArrowActionVariant::Default => p.primary_foreground,
-        ArrowActionVariant::Destructive => gpui::white(),
-        ArrowActionVariant::Outline => p.foreground,
-        ArrowActionVariant::DestructiveOutline => p.destructive,
-    }
-}
-
-fn corners<S: Styled>(
-    mut el: S,
-    left: f32,
-    right: f32,
-) -> S {
-    let radii = &mut el.style().corner_radii;
-    radii.top_left = Some(px(left).into());
-    radii.bottom_left = Some(px(left).into());
-    radii.top_right = Some(px(right).into());
-    radii.bottom_right = Some(px(right).into());
-    el
 }
 
 fn split_button(
@@ -93,25 +66,22 @@ fn split_button(
     tip: &str,
     cx: &mut Context<ArrowDetailsView>,
 ) -> AnyElement {
-    let p = cx.quiver().palette;
     let name = name_of(button.kind, opens_app);
     let id = format!("arrow.action.{name}");
     let kind = button.kind;
-    let fg = foreground(button.variant, &p);
     let main = Button::new(SharedString::from(id.clone()))
-        .variant(variant(button.variant))
-        .size(ButtonSize::Xl)
-        .text_size(px(15.))
+        .tone(tone(button.variant))
+        .size(ButtonSize::Large)
         .disabled(!button.enabled && !button.busy)
         .loading(button.busy)
         .on_click(cx.listener(move |this, _, _, cx| this.invoke_action(kind, false, cx)))
         .children(match kind {
             ArrowActionKind::Execute if !opens_app => {
-                Some(icon(Glyph::Play, 16., fg).into_any_element())
+                Some(Icon::new(IconName::PlayFill).size(18.).into_any_element())
             }
-            _ => picture(kind, opens_app).map(|pic| pict(pic, 16., fg).into_any_element()),
+            _ => picture(kind, opens_app).map(|pic| Icon::new(pic).size(18.).into_any_element()),
         })
-        .child(div().text_color(fg).child(label.clone()))
+        .label(label.clone())
         .child(probe(id.clone(), Kind::Button, label, button.enabled, ""));
     let info_open = info_open == Some(kind);
     // The ⓘ is a direct child of the group with its own fixed width and no left border (the main
@@ -121,26 +91,20 @@ fn split_button(
     let info = button.info.as_ref().map(|_| {
         let info_id = format!("{id}.info");
         let tip = tip.to_owned();
-        let button = Button::new(SharedString::from(info_id.clone()))
-            .variant(variant(button.variant))
-            .size(ButtonSize::Xl)
-            .w(px(35.))
-            .px(px(0.))
-            .border_l_0()
-            .pressed(info_open)
+        IconButton::new(SharedString::from(info_id.clone()), IconName::Info)
+            .look(IconButtonLook::Dialog)
+            .selected(info_open)
             .tooltip(tooltip(tip.clone()))
-            .child(pict(Pict::Info, 17., fg))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.toggle_card(crate::views::arrow_details::Card::Info(kind), cx)
             }))
-            .child(probe(info_id, Kind::Button, tip, true, ""));
-        corners(button, 0., 11.)
+            .child(probe(info_id, Kind::Button, tip, true, ""))
     });
-    let has_info = info.is_some();
     div()
         .flex()
         .flex_none()
-        .child(corners(main, 11., if has_info { 0. } else { 11. }))
+        .items_center()
+        .child(main)
         .children(info)
         .into_any_element()
 }
@@ -157,16 +121,11 @@ fn progress(
     Some(
         div()
             .relative()
-            .child(
-                ProgressButton::new("arrow.progress")
-                    .title(tr.t(control.verb))
-                    .detail(control.step_line(&tr))
-                    .progress(fraction)
-                    .steps_open(view.steps_open)
-                    .on_steps(cx.listener(|this, _, _, cx| {
-                        this.toggle_card(crate::views::arrow_details::Card::Steps, cx)
-                    })),
-            )
+            .child(ProgressBlock::new(
+                tr.t(control.verb),
+                control.step_line(&tr),
+                fraction,
+            ))
             .child(probe(
                 "arrow.progress",
                 Kind::Other,
@@ -174,15 +133,11 @@ fn progress(
                 true,
                 format!("fraction={fraction:.2}"),
             ))
-            .child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .right_0()
-                    .w(px(36.))
-                    .h(px(40.))
-                    .child(probe("arrow.steps", Kind::Button, steps_tip, true, "")),
-            )
+            .id("arrow-steps")
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.toggle_card(crate::views::arrow_details::Card::Steps, cx)
+            }))
+            .child(probe("arrow.steps", Kind::Button, steps_tip, true, ""))
             .into_any_element(),
     )
 }
@@ -190,14 +145,12 @@ fn progress(
 fn ghost(
     id: &'static str,
     tip: String,
-    glyph: AnyElement,
+    icon: IconName,
     on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
 ) -> impl IntoElement {
-    Button::new(id)
-        .variant(ButtonVariant::Ghost)
-        .size(ButtonSize::Icon)
+    IconButton::new(id, icon)
+        .look(IconButtonLook::Dialog)
         .tooltip(tooltip(tip.clone()))
-        .child(glyph)
         .on_click(on_click)
         .child(probe(id, Kind::Button, tip, true, ""))
 }
@@ -207,7 +160,6 @@ pub fn action_row(
     page: &Page,
     cx: &mut Context<ArrowDetailsView>,
 ) -> impl IntoElement {
-    let p = cx.quiver().palette;
     let tr = view.app.read(cx).translator;
     let opens_app = page.facts.lifecycle.as_ref().is_some_and(|_| {
         quiver_state::arrow_details::actions::launch_label(page.facts.lifecycle.as_ref())
@@ -234,7 +186,7 @@ pub fn action_row(
         ghost(
             "arrow.settings.open",
             tr.t(design::SETTINGS_OPEN),
-            icon(Glyph::Settings, 16., p.muted_foreground).into_any_element(),
+            IconName::Gear,
             cx.listener(|this, _, _, cx| this.open_settings(cx)),
         )
     });
@@ -242,7 +194,7 @@ pub fn action_row(
         ghost(
             "arrow.methods.open",
             tr.t(design::METHODS_INSPECT_ONLY),
-            pict(Pict::Methods, 16., p.muted_foreground).into_any_element(),
+            IconName::ListBullets,
             cx.listener(|this, _, _, cx| this.open_methods(cx)),
         )
     });

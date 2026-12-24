@@ -113,7 +113,7 @@ fn expose_header(resp: &Response<Vec<u8>>) -> Option<&str> {
 
 #[tokio::test]
 async fn relays_a_successful_response_untouched() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let t = serving("HTTP/1.1 200 OK\r\nContent-Length: 15\r\n\r\n{\"status\":\"ok\"}").await;
     let resp = proxy_once(resolved(t), get("/v0/health")).await;
@@ -121,12 +121,9 @@ async fn relays_a_successful_response_untouched() {
     assert_eq!(resp.body(), br#"{"status":"ok"}"#);
 }
 
-/// A status the DAEMON produced must arrive unmarked. The marker is what
-/// tells apiFetch a failure is ours and therefore retryable; marking a real
-/// daemon 404 would make the frontend retry something that will never change.
 #[tokio::test]
 async fn a_daemon_status_is_relayed_without_the_proxy_marker() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let t = serving("HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\n\r\n{}").await;
     let resp = proxy_once(resolved(t), get("/v0/arrow/nope")).await;
@@ -137,11 +134,9 @@ async fn a_daemon_status_is_relayed_without_the_proxy_marker() {
     );
 }
 
-/// A dead socket becomes a 502 that IS marked, because the request never
-/// reached the daemon and retrying is the right response.
 #[tokio::test]
 async fn a_connect_failure_becomes_a_marked_502() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let resp = proxy_once(resolved(dead().await), get("/v0/health")).await;
     assert_eq!(resp.status(), 502);
@@ -153,7 +148,7 @@ async fn a_connect_failure_becomes_a_marked_502() {
 
 #[tokio::test]
 async fn the_502_body_names_the_cause() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let resp = proxy_once(resolved(dead().await), get("/v0/health")).await;
     let body = String::from_utf8(resp.body().clone()).unwrap();

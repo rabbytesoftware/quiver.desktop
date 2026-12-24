@@ -1,7 +1,3 @@
-//! Search results (`SearchAfter`): "N results", the source line and sort at the top, then the
-//! "In your vault" and "From the network" shelves of the one tile. The query comes from the route (the
-//! sidebar field commits it); the pass itself runs in `quiver_state::store::search_pass`.
-
 mod parts;
 pub mod session;
 
@@ -12,7 +8,6 @@ use gpui::{div, px, Context, Entity, Render, Window};
 use quiver_state::search::{
     build_results, tile_width, ResultsInput, Selection, SortKey, DEFAULT_SORT,
 };
-use quiver_ui::ActiveQuiver;
 
 use self::session::SearchSession;
 use crate::bridge::observe_store;
@@ -73,13 +68,15 @@ impl Render for SearchView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
         let state = self.session.store.snapshot();
-        let show_self = self.app.read(cx).show_self_components;
-        // The store may still hold the previous query's answer for a frame after the route changed.
+        let app = self.app.read(cx);
+        let show_self = app.show_self_components;
+        let library = app.services.arrows.entries();
         let current = state.query == self.query;
         let model = build_results(&ResultsInput {
             query: &self.query,
+            app_page: None,
+            library: &library,
             phase: state.phase,
             local: if current { &state.local } else { &[] },
             streamed: if current { &state.streamed } else { &[] },
@@ -104,15 +101,13 @@ impl Render for SearchView {
             )
             .into_any_element()
         } else if model.total == 0 && model.discovering {
-            // Placeholders only while the network is being asked (the old grid's rule): before that, the
-            // header's count is all there is to say.
             skeleton("search", 4, width, cx).into_any_element()
         } else if model.total == 0 {
             div().into_any_element()
         } else {
             parts::shelves(self, &model, width, cx).into_any_element()
         };
-        let facets = parts::facet_row(self, &model.answer, cx);
+        let facets = parts::facet_row(self, &model.facets, cx);
         let header = model
             .show_header
             .then(|| parts::header(self, &model, facets, cx));
@@ -121,10 +116,8 @@ impl Render for SearchView {
             .id("search")
             .relative()
             .size_full()
-            .bg(p.background)
             .child(page(
                 "search.scroll",
-                p.background,
                 div()
                     .flex()
                     .flex_col()
@@ -140,7 +133,7 @@ impl Render for SearchView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::views::grid_page::testing::demo_app;
+    use crate::demo::testing::demo_app;
 
     #[gpui::test]
     fn the_demo_answer_for_rust_has_one_vault_hit_one_network_hit_and_a_refusal(
@@ -152,6 +145,8 @@ mod tests {
             let state = v.session.store.snapshot();
             build_results(&ResultsInput {
                 query: "rust",
+                app_page: None,
+                library: &[],
                 phase: state.phase,
                 local: &state.local,
                 streamed: &state.streamed,

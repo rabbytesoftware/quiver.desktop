@@ -48,7 +48,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_failed_handshake_is_told_from_a_failed_connection() {
-        let _serialised = crate::FD_TESTS.lock().await;
+        let _serialised = crate::SOCKET_TESTS.lock().await;
         let stranger = TwoWayCore::start(&TestAuthority::new(), |_| ok("{}")).await;
         let tls = failure_at(&stranger.address("https")).await;
         let wanted = stranger.port();

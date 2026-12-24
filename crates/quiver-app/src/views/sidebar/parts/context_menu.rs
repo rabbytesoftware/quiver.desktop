@@ -1,65 +1,32 @@
-//! Right-click on a sidebar arrow row (`use-arrow-context-menu.ts`): the OS's own context menu offering
-//! what the arrow's details page offers, without opening the page. "Open details" comes first; an action
-//! that needs input (variables) is routed to the page instead of guessed at. The items are built from the
-//! arrow's detail, fetched first as the Tauri app did, so they match the page exactly.
-//!
-//! On Linux, when no native menu can be shown (no GTK on this display), the same items appear as an in-app
-//! menu. On macOS and Windows there is no in-app menu: the OS's own is the only one.
-
-use gpui::{Context, IntoElement, Pixels, Point};
+use gpui::Context;
 use quiver_platform::platform_key;
-use quiver_state::arrow_details::{facts_from_detail, ArrowActionKind, ArrowFacts, RunState};
+use quiver_state::arrow_details::{facts_from_detail, ArrowFacts, RunState};
 use quiver_state::i18n::en::arrow;
+use quiver_state::i18n::Translator;
 use quiver_state::namespace::bare_namespace;
 use quiver_state::queries::arrow::fetch_arrow_detail;
-use quiver_state::queries::mutations::{Mutations, Variables};
 use quiver_state::sidebar::{arrow_menu_items, ArrowMenuItem};
-use quiver_ui::{ActiveQuiver as _, ContextMenu, MenuItem};
+use quiver_ui::ActiveQuiver as _;
 
 use super::super::Sidebar;
-use crate::bridge::spawn_detached;
 use crate::model::{AppModel, Route};
 use crate::services::native_menu::{popup, MenuAnchor, MenuEntry, Picked};
 use crate::services::tone_of;
+use crate::views::starting;
 
-/// How long the menu waits for the arrow's detail before it opens from the row's own facts.
 const DETAIL_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
-/// The open menu's arrow, its items and (for the in-app fallback) where it opens.
-#[derive(Clone)]
-pub struct RowMenu {
-    pub namespace: String,
-    pub items: Vec<ArrowMenuItem>,
-    pub position: Point<Pixels>,
-}
-
-fn run(
-    model: &AppModel,
-    namespace: String,
+fn menu_label(
     item: &ArrowMenuItem,
-) {
-    let mutations = Mutations::new(model.services.api.clone(), model.services.queries.clone());
-    let kind = item.kind;
-    spawn_detached(model.handle(), async move {
-        let vars = Variables::new();
-        let outcome = match kind {
-            ArrowActionKind::Execute => mutations.execute_arrow(&namespace, &vars).await,
-            ArrowActionKind::Stop => mutations.stop(&namespace, &vars).await,
-            ArrowActionKind::Install | ArrowActionKind::Reinstall => {
-                mutations.install(&namespace, &vars).await
-            }
-            ArrowActionKind::Update => mutations.update(&namespace, &vars).await.map(drop),
-            ArrowActionKind::Uninstall => mutations.uninstall(&namespace, &vars).await,
-            ArrowActionKind::RemoveFromLibrary => mutations.remove_arrow(&namespace).await,
-            _ => Ok(()),
-        };
-        if let Err(err) = outcome {
-            log::warn!("{kind:?} on {namespace} failed: {err}");
-        }
-    });
+    tr: &Translator,
+) -> String {
+    let label = tr.t(item.label);
+    match item.via_details {
+        true => format!("{label}…"),
+        false => label,
+    }
 }
 
-/// "Open details", or an item that needs input: the arrow's page. Anything else runs from here.
 fn choose(
     app: &gpui::Entity<AppModel>,
     namespace: &str,
@@ -67,11 +34,9 @@ fn choose(
     cx: &mut gpui::App,
 ) {
     match item {
-        Some(item) if !item.via_details => run(app.read(cx), namespace.to_owned(), item),
+        Some(item) if !item.via_details => starting::run(app, namespace, item.kind, cx),
         _ => {
-            let route = Route::Arrow {
-                namespace: namespace.to_owned(),
-            };
+            let route = Route::arrow(bare_namespace(namespace));
             app.update(cx, |m, cx| m.navigate(route, cx));
         }
     }
@@ -81,7 +46,6 @@ impl Sidebar {
     pub(in crate::views::sidebar) fn open_row_menu(
         &mut self,
         namespace: String,
-        position: Point<Pixels>,
         anchor: MenuAnchor,
         cx: &mut Context<Self>,
     ) {
@@ -94,7 +58,7 @@ impl Sidebar {
             .arrows
             .entries()
             .into_iter()
-            .find(|a| bare_namespace(&a.namespace) == namespace)
+            .find(|a| a.namespace == namespace)
         else {
             return;
         };
@@ -134,14 +98,11 @@ impl Sidebar {
                 MenuEntry::Item(tr.t(arrow::MENU_DETAILS)),
                 MenuEntry::Separator,
             ];
-            entries.extend(items.iter().map(|item| {
-                let label = tr.t(item.label);
-                MenuEntry::Item(if item.via_details {
-                    format!("{label}…")
-                } else {
-                    label
-                })
-            }));
+            entries.extend(
+                items
+                    .iter()
+                    .map(|item| MenuEntry::Item(menu_label(item, &tr))),
+            );
             let picked = popup(anchor, entries, tone, cx).await;
             this.update(cx, |sidebar, cx| {
                 sidebar.menu_busy = false;
@@ -149,14 +110,6 @@ impl Sidebar {
                     Picked::Item(0) => choose(&app, &namespace, None, cx),
                     Picked::Item(ix) => choose(&app, &namespace, items.get(ix - 2), cx),
                     Picked::Dismissed => {}
-                    Picked::Unavailable if cfg!(target_os = "linux") => {
-                        sidebar.context = Some(RowMenu {
-                            namespace,
-                            items,
-                            position,
-                        });
-                        cx.notify();
-                    }
                     Picked::Unavailable => {
                         log::warn!("the native context menu could not be shown for {namespace}");
                     }
@@ -168,45 +121,45 @@ impl Sidebar {
     }
 }
 
-/// The in-app menu, only when the OS one could not be shown.
-pub fn context_menu(
-    sidebar: &Sidebar,
-    cx: &mut Context<Sidebar>,
-) -> Option<impl IntoElement> {
-    let RowMenu {
-        namespace,
-        items,
-        position,
-    } = sidebar.context.clone()?;
-    let app = sidebar.app.clone();
-    let this = cx.entity();
-    let tr = app.read(cx).translator;
-    let details = {
-        let (app, namespace) = (app.clone(), namespace.clone());
-        MenuItem::new(tr.t(arrow::MENU_DETAILS))
-            .on_select(move |_, cx| choose(&app, &namespace, None, cx))
-    };
-    let mut menu = ContextMenu::new("sidebar-row-menu", position)
-        .probes("sidebar.menu")
-        .on_dismiss(move |_, cx| {
-            this.update(cx, |s, cx| {
-                s.context = None;
-                cx.notify();
-            })
-        })
-        .item(details)
-        .separator();
-    for item in items {
-        let label = tr.t(item.label);
-        let label = if item.via_details {
-            format!("{label}…")
-        } else {
-            label
-        };
-        let (app, namespace) = (app.clone(), namespace.clone());
-        menu = menu.item(
-            MenuItem::new(label).on_select(move |_, cx| choose(&app, &namespace, Some(&item), cx)),
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+    use quiver_state::arrow_details::ArrowActionKind;
+    use quiver_state::core_api::Method;
+
+    use super::*;
+    use crate::views::starting::testing::{core_app, GAME, STOP_GAME};
+
+    fn stop(via_details: bool) -> ArrowMenuItem {
+        ArrowMenuItem {
+            kind: ArrowActionKind::Stop,
+            label: arrow::ACTION_STOP,
+            via_details,
+        }
+    }
+
+    #[gpui::test]
+    async fn an_item_runs_on_the_version_of_its_own_row(cx: &mut TestAppContext) {
+        let (app, core) = core_app(cx);
+        cx.update(|cx| choose(&app, GAME, Some(&stop(false)), cx));
+        core.wait_call(Method::Post, STOP_GAME).await;
+        assert_eq!(
+            app.read_with(cx, |model, _| model.route().clone()),
+            Route::Home
         );
     }
-    Some(menu)
+
+    #[gpui::test]
+    fn details_and_an_item_that_needs_input_open_the_page(cx: &mut TestAppContext) {
+        let (app, core) = core_app(cx);
+        for item in [None, Some(stop(true))] {
+            app.update(cx, |model, cx| model.navigate(Route::Home, cx));
+            cx.update(|cx| choose(&app, GAME, item.as_ref(), cx));
+            assert_eq!(
+                app.read_with(cx, |model, _| model.route().clone()),
+                Route::arrow(bare_namespace(GAME))
+            );
+        }
+        assert_eq!(core.calls(), []);
+    }
 }

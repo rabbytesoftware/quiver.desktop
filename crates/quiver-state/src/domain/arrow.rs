@@ -2,9 +2,12 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+use super::extension::{AcceptedType, Extends};
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ArrowState {
+    #[default]
     Absent,
     Installing,
     Updating,
@@ -29,7 +32,7 @@ pub enum StepStatus {
 
 /// `type` stays a bare `String`: it comes off the wire from live/historical runs, and existing
 /// fixtures emit values outside the manifest step kinds (`"exec"`), so callers must not assume membership.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StepProgress {
     pub index: u32,
     pub title: String,
@@ -59,7 +62,7 @@ pub struct ArrowSurface {
     pub ready: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActiveRun {
     pub method: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -73,28 +76,20 @@ pub struct ActiveRun {
     pub surface: Option<ArrowSurface>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Outcome {
     Success,
     Failed,
     Cancelled,
+    #[default]
     Unknown,
 }
 
-/// The reactive, WS-driven shape: quiver.core's runtime-update frame omits `steps` here (a push on
-/// every transition carrying full step history would be wasteful), so do not widen it to match
-/// [`LastReturnDetail`], which only the one-time detail fetch can provide.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LastReturn {
-    pub method: String,
-    pub outcome: Outcome,
-}
-
-/// The detail endpoint's richer `last_return`: `variables`/`steps` let the UI show exactly *why* a
-/// run failed (the failed step's own `error`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct LastReturnDetail {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub execution_id: Option<String>,
     pub method: String,
     pub outcome: Outcome,
     #[serde(default)]
@@ -144,7 +139,7 @@ pub fn is_inferred(origin: Option<ArrowOrigin>) -> bool {
     origin == Some(ArrowOrigin::Inferred)
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ArrowEntry {
     pub namespace: String,
     pub name: String,
@@ -156,18 +151,27 @@ pub struct ArrowEntry {
     pub state: ArrowState,
     pub active_run: Option<ActiveRun>,
     pub last_return: Option<LastReturn>,
-    /// When this arrow's `execute` last completed successfully; `None` is the "never used" case.
+    pub side_run: Option<ActiveRun>,
+    pub last_side_return: Option<LastReturn>,
     pub last_used_at: Option<String>,
     pub origin: Option<ArrowOrigin>,
     pub confidence: Option<InferenceConfidence>,
+    pub host_confidence: Option<InferenceConfidence>,
+    pub extends: Option<Extends>,
+    pub accepts: Vec<AcceptedType>,
+    pub parent: Option<String>,
+    pub compatible_os: Vec<String>,
+    pub stars: Option<u64>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct RuntimeUpdate {
     pub namespace: String,
     pub state: ArrowState,
     pub active_run: Option<ActiveRun>,
     pub last_return: Option<LastReturn>,
+    pub side_run: Option<ActiveRun>,
+    pub last_side_return: Option<LastReturn>,
 }
 
 #[cfg(test)]

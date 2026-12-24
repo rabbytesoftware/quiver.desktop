@@ -6,8 +6,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{AppContext as _, Context};
-use quiver_state::arrow_details::invoke::{
-    needs_platform_check, needs_release, ActionFailure, UpdateOutcome as Outcome, UP_TO_DATE_MS,
+use quiver_state::arrow_details::invoke::ActionFailure;
+use quiver_state::arrow_details::old_page::invoke::{
+    needs_platform_check, needs_release, UpdateOutcome as Outcome, UP_TO_DATE_MS,
 };
 use quiver_state::arrow_details::release_variables::{
     install_tag_for, update_target, ReleaseFailure,
@@ -173,12 +174,7 @@ impl ArrowDetailsView {
             if ok && moved {
                 let app = this.app.clone();
                 app.update(cx, |m, cx| {
-                    m.navigate(
-                        crate::model::Route::Arrow {
-                            namespace: identity.clone(),
-                        },
-                        cx,
-                    )
+                    m.navigate(crate::model::Route::arrow(identity.clone()), cx)
                 });
             }
         });
@@ -237,6 +233,8 @@ impl ArrowDetailsView {
         &mut self,
         cx: &mut Context<Self>,
     ) {
+        self.show_art(cx);
+        cx.observe_self(|view, cx| view.show_art(cx)).detach();
         let mut revisions = self.app.read(cx).services.arrows.store().subscribe();
         cx.spawn(async move |view, cx| {
             while revisions.changed().await.is_ok() {
@@ -304,7 +302,7 @@ impl ArrowDetailsView {
             &detail,
             &quiver_platform::platform_key(),
         );
-        let model = quiver_state::arrow_details::methods::build_methods(&facts);
+        let model = quiver_state::arrow_details::old_page::methods::build_methods(&facts);
         let app = self.app.clone();
         let view = cx.new(|cx| super::methods_modal::MethodsModal::new(app, model, cx));
         open_modal(cx, "arrow-methods", view.into());

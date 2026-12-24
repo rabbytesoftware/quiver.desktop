@@ -1,101 +1,167 @@
-//! Keeping the arrow app's window in step with the pane (the native half of `ArrowAppView`'s
-//! `show`/`hide` effect). The page renders in its own OS window (docs/decision-log.md), so "the visible
-//! app" is the one whose pane the user is looking at; leaving the pane hides it, never closes it.
+mod hosted;
+mod phase;
+mod place;
+mod seen;
 
-/// What the pane asks of the window supervisor after a change of route or readiness.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum HostStep {
-    /// `show(namespace)`: make this the visible app, opening its window when it has none.
-    Show,
-    /// `hide()`: nothing is visible any more; the window stays alive.
-    Hide,
-    Keep,
+use std::collections::BTreeMap;
+
+use self::hosted::Hosted;
+use self::phase::Phase;
+use self::place::Place;
+use self::seen::answers;
+use super::{ClosedWindow, CoreView, WindowCommand};
+use crate::arrow_details::banner::{Action, EXECUTE};
+use crate::arrow_details::invoke::{StartAnswer, StartRequest};
+use crate::domain::{ArrowEntry, ArrowState};
+use crate::Result;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ArrowWindowsState {
+    arrows: BTreeMap<Place, Hosted>,
 }
 
-/// `route_namespace` is the app the pane is showing (`None` on any other route). The window opens only
-/// once the surface answers: a frame loaded earlier would sit on the daemon's 502 page.
-pub fn host_step(
-    route_namespace: Option<&str>,
-    ready: bool,
-    visible: Option<&str>,
-) -> HostStep {
-    let wanted = route_namespace.filter(|_| ready);
-    match (wanted, visible) {
-        (Some(want), Some(now)) if want == now => HostStep::Keep,
-        (Some(_), _) => HostStep::Show,
-        (None, Some(_)) => HostStep::Hide,
-        (None, None) => HostStep::Keep,
+fn opens_a_window(request: &StartRequest) -> bool {
+    request.action.method() == Some(EXECUTE)
+}
+
+impl ArrowWindowsState {
+    pub fn is_empty(&self) -> bool {
+        self.arrows.is_empty()
     }
-}
 
-/// What the pane's body says about the window.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum PaneBody {
-    /// The surface is not ready: a spinner and "Starting...".
-    Starting,
-    /// The window is open.
-    Open,
-    /// Ready, but there is no window: the user closed it, the cap evicted it, or it could not start.
-    Closed,
-}
-
-pub fn pane_body(
-    ready: bool,
-    window_open: bool,
-) -> PaneBody {
-    match (ready, window_open) {
-        (false, _) => PaneBody::Starting,
-        (true, true) => PaneBody::Open,
-        (true, false) => PaneBody::Closed,
+    pub fn holds(
+        &self,
+        host: &str,
+        arrow: &str,
+    ) -> bool {
+        self.arrows.contains_key(&Place::new(host, arrow))
     }
-}
 
-/// Which open apps lost their window to the cap, as the names to tell the user about. The names come
-/// from the arrow store; an arrow it does not hold is named by its namespace.
-pub fn eviction_name(
-    namespace: &str,
-    name: Option<&str>,
-) -> String {
-    name.filter(|n| !n.is_empty())
-        .unwrap_or(namespace)
-        .to_owned()
+    pub fn start_asked(
+        &mut self,
+        request: &StartRequest,
+        entry: Option<&ArrowEntry>,
+    ) {
+        if !opens_a_window(request) {
+            return;
+        }
+        let place = Place::of(request);
+        let hosted = self
+            .arrows
+            .entry(place)
+            .or_insert_with(|| Hosted::asked(entry));
+        if request.action == Action::Restart {
+            hosted.restart(entry);
+        }
+    }
+
+    pub fn start_answered(
+        &mut self,
+        request: &StartRequest,
+        answer: &Result<StartAnswer>,
+    ) {
+        let place = Place::of(request);
+        let Some(hosted) = self
+            .arrows
+            .get_mut(&place)
+            .filter(|_| opens_a_window(request))
+        else {
+            return;
+        };
+        match answer {
+            Ok(StartAnswer::Sent) => hosted.sent(),
+            Ok(StartAnswer::UnderWay) => {}
+            _ if hosted.has_window => hosted.phase = Phase::Open,
+            _ if hosted.phase == Phase::Closed => {}
+            _ => drop(self.arrows.remove(&place)),
+        }
+    }
+
+    pub fn open_own_window(
+        &mut self,
+        host: &str,
+        core: &CoreView,
+        arrow: &str,
+    ) -> Option<WindowCommand> {
+        let place = Place::new(host, arrow);
+        if self
+            .arrows
+            .get(&place)
+            .is_some_and(|hosted| hosted.has_window)
+        {
+            return Some(WindowCommand::BringForward(arrow.into()));
+        }
+        if !core.entry(arrow).is_some_and(answers) {
+            return None;
+        }
+        self.arrows.insert(place, Hosted::open());
+        Some(WindowCommand::Open(arrow.into()))
+    }
+
+    pub fn follow(
+        &mut self,
+        host: &str,
+        core: &CoreView,
+    ) -> Vec<WindowCommand> {
+        let mut commands = self.leave_other_hosts(host);
+        if *core == CoreView::Away {
+            return commands;
+        }
+        self.arrows.retain(|place, hosted| {
+            let after = hosted.after(core.entry(&place.arrow));
+            commands.extend(hosted.command(&place.arrow, after.as_ref()));
+            let is_kept = after.is_some();
+            *hosted = after.unwrap_or_else(|| hosted.clone());
+            is_kept
+        });
+        commands
+    }
+
+    fn leave_other_hosts(
+        &mut self,
+        host: &str,
+    ) -> Vec<WindowCommand> {
+        let arrows = std::mem::take(&mut self.arrows);
+        let (here, left): (BTreeMap<_, _>, BTreeMap<_, _>) = arrows
+            .into_iter()
+            .partition(|(place, _)| place.host == host);
+        self.arrows = here;
+        left.into_iter()
+            .filter(|(_, hosted)| hosted.has_window)
+            .map(|(place, _)| WindowCommand::Close(place.arrow))
+            .collect()
+    }
+
+    pub fn closed_by_person(
+        &mut self,
+        host: &str,
+        core: &CoreView,
+        arrow: &str,
+    ) -> ClosedWindow {
+        let place = Place::new(host, arrow);
+        let is_running = core
+            .entry(arrow)
+            .is_some_and(|entry| entry.state == ArrowState::Running);
+        let Some(hosted) = self.arrows.get_mut(&place) else {
+            return ClosedWindow::OnlyClosed;
+        };
+        let is_starting = *core != CoreView::Away && hosted.phase.is_starting();
+        if !is_running && !is_starting {
+            self.arrows.remove(&place);
+            return ClosedWindow::OnlyClosed;
+        }
+        hosted.lose_window();
+        ClosedWindow::StopArrow
+    }
+
+    pub fn window_failed(
+        &mut self,
+        host: &str,
+        arrow: &str,
+    ) {
+        self.arrows.remove(&Place::new(host, arrow));
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_ready_app_is_shown_once_and_then_left_alone() {
-        assert_eq!(host_step(Some("a"), true, None), HostStep::Show);
-        assert_eq!(host_step(Some("a"), true, Some("a")), HostStep::Keep);
-        assert_eq!(host_step(Some("b"), true, Some("a")), HostStep::Show);
-    }
-
-    #[test]
-    fn nothing_opens_before_the_surface_answers() {
-        assert_eq!(host_step(Some("a"), false, None), HostStep::Keep);
-        assert_eq!(host_step(Some("a"), false, Some("a")), HostStep::Hide);
-    }
-
-    #[test]
-    fn leaving_the_pane_hides_what_was_visible() {
-        assert_eq!(host_step(None, true, Some("a")), HostStep::Hide);
-        assert_eq!(host_step(None, true, None), HostStep::Keep);
-    }
-
-    #[test]
-    fn the_body_follows_readiness_then_the_window() {
-        assert_eq!(pane_body(false, false), PaneBody::Starting);
-        assert_eq!(pane_body(false, true), PaneBody::Starting);
-        assert_eq!(pane_body(true, true), PaneBody::Open);
-        assert_eq!(pane_body(true, false), PaneBody::Closed);
-    }
-
-    #[test]
-    fn an_unknown_arrow_is_named_by_its_namespace() {
-        assert_eq!(eviction_name("github.com/x/y", None), "github.com/x/y");
-        assert_eq!(eviction_name("github.com/x/y", Some("")), "github.com/x/y");
-        assert_eq!(eviction_name("github.com/x/y", Some("Chat")), "Chat");
-    }
-}
+mod tests;

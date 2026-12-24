@@ -66,42 +66,6 @@ pub fn submit_action(
     }
 }
 
-/// The field's draft. Authoritative from the URL while it names a query: a back button or a deep link
-/// overwrites the draft. Off the results route the URL names nothing, and syncing there would blank the
-/// field on the way out; the field lives in the sidebar and outlives the route, so does the query.
-#[derive(Clone, PartialEq, Eq, Debug, Default)]
-pub struct SearchField {
-    pub draft: String,
-}
-
-impl SearchField {
-    pub fn sync_from_url(
-        &mut self,
-        url_query: &str,
-        showing_results: bool,
-    ) {
-        if showing_results {
-            self.draft = url_query.to_owned();
-        }
-    }
-
-    pub fn change(
-        &mut self,
-        next: &str,
-    ) {
-        self.draft = next.to_owned();
-    }
-
-    /// The clear button of the new design's field.
-    pub fn clear(&mut self) {
-        self.draft.clear();
-    }
-
-    pub fn has_text(&self) -> bool {
-        !self.draft.is_empty()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::resolve::TargetKind;
@@ -124,20 +88,6 @@ mod tests {
                 replace: true
             }
         );
-    }
-
-    #[test]
-    fn the_url_wins_only_while_it_names_a_query() {
-        let mut field = SearchField {
-            draft: "typed".into(),
-        };
-        field.sync_from_url("", false);
-        assert_eq!(
-            field.draft, "typed",
-            "leaving the route must not blank the field"
-        );
-        field.sync_from_url("from-url", true);
-        assert_eq!(field.draft, "from-url");
     }
 
     #[test]
@@ -180,15 +130,5 @@ mod tests {
     fn only_namespace_shaped_drafts_are_looked_up() {
         assert!(needs_namespace_lookup("github.com/a/b"));
         assert!(!needs_namespace_lookup("rust"));
-    }
-
-    #[test]
-    fn the_clear_button_empties_the_field() {
-        let mut field = SearchField::default();
-        assert!(!field.has_text());
-        field.change("x");
-        assert!(field.has_text());
-        field.clear();
-        assert!(!field.has_text());
     }
 }

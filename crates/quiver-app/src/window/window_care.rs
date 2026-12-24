@@ -25,7 +25,8 @@ impl WindowCare {
             pages,
             ..
         } = plan;
-        blur_behind(window, backing, tone_of(cx.quiver().mode));
+        let mut tone = tone_of(cx.quiver().mode);
+        blur_behind(window, backing, tone);
         let mut scale = window.scale_factor();
         let moved = cx.observe_window_bounds(window, move |care, window, cx| {
             care.place = after(care.place.take(), window, cx);
@@ -38,8 +39,12 @@ impl WindowCare {
             }
         });
         let recoloured = cx.observe_global_in::<QuiverTheme>(window, move |_, window, cx| {
-            blur_behind(window, backing, tone_of(cx.quiver().mode));
             window.refresh();
+            if tone == tone_of(cx.quiver().mode) {
+                return;
+            }
+            tone = tone_of(cx.quiver().mode);
+            blur_behind(window, backing, tone);
         });
         Self {
             place: memory.read(),
@@ -67,10 +72,12 @@ mod tests {
     use quiver_platform::placement::{Frame, SavedWindow};
     use quiver_platform::window::ARROW_WINDOW;
     use quiver_state::persistence::InMemoryKeyValueStore;
+    use quiver_theme::gradient::Backing;
     use quiver_theme::Mode;
 
     use super::*;
-    use crate::window::{Backing, ARROW_HEADER};
+    use crate::window::testing::wear;
+    use crate::window::ARROW_HEADER;
 
     struct Painted(Rc<Cell<usize>>);
 
@@ -98,7 +105,7 @@ mod tests {
 
     #[gpui::test]
     fn a_window_paints_again_in_new_colours(cx: &mut TestAppContext) {
-        cx.update(|cx| quiver_ui::install(cx, Mode::Light));
+        cx.update(|cx| wear(cx, Mode::Light));
         let memory = WindowMemory::of_main(Arc::new(InMemoryKeyValueStore::default()));
         let times = Rc::new(Cell::new(0));
         let painted = times.clone();
@@ -111,7 +118,7 @@ mod tests {
         cx.run_until_parked();
         let before = times.get();
 
-        cx.update(|cx| quiver_ui::install(cx, Mode::Dark));
+        cx.update(|cx| wear(cx, Mode::Dark));
         cx.run_until_parked();
 
         assert_eq!(times.get(), before + 1);
@@ -119,7 +126,7 @@ mod tests {
 
     #[gpui::test]
     fn a_window_remembers_the_size_it_had(cx: &mut TestAppContext) {
-        cx.update(|cx| quiver_ui::install(cx, Mode::Light));
+        cx.update(|cx| wear(cx, Mode::Light));
         let memory = WindowMemory::of_main(Arc::new(InMemoryKeyValueStore::default()));
         let window = cx.add_window(|_, _| Empty);
         let care = window

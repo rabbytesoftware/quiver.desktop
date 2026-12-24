@@ -10,12 +10,11 @@ mod parts;
 
 use gpui::prelude::*;
 use gpui::{div, Context, Entity, Render, Task, Window};
-use quiver_state::arrow_app::hosting::{host_step, HostStep};
+use quiver_state::arrow_app::old_pane::{host_step, HostStep};
 use quiver_state::arrow_app::surface_namespaces;
 use quiver_state::i18n::en::screens;
 use quiver_state::i18n::Params;
 use quiver_state::namespace::bare_namespace;
-use quiver_ui::ActiveQuiver;
 use quiver_ui::Dialog;
 
 use crate::bridge::spawn_action;
@@ -98,7 +97,7 @@ impl ArrowAppView {
     ) {
         if let WindowEvent::Evicted { namespace } = event {
             let m = self.app.read(cx);
-            let name = quiver_state::arrow_app::hosting::eviction_name(
+            let name = quiver_state::arrow_app::old_pane::eviction_name(
                 &namespace,
                 m.services
                     .arrows
@@ -237,7 +236,6 @@ impl Render for ArrowAppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
         let this = cx.entity();
         let height = f32::from(window.viewport_size().height) * 0.9;
         let room =
@@ -248,7 +246,6 @@ impl Render for ArrowAppView {
             .size_full()
             .flex()
             .flex_col()
-            .bg(p.background)
             .child(parts::header(self, room < parts::HEADER_COMPACT_BELOW, cx))
             .child(parts::body(self, cx))
             .child(

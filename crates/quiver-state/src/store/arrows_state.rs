@@ -1,0 +1,172 @@
+use std::collections::{HashMap, HashSet};
+
+use indexmap::IndexMap;
+
+use super::catalog_status::CatalogStatus;
+use super::live_overlay::{patch_overlay, resolve_overlay, to_entry};
+use crate::domain::{ArrowEntry, ArrowState, RuntimeUpdate};
+use crate::persistence::ArrowCatalogRecord;
+
+const MAX_PENDING_RUNTIME: usize = 256;
+
+pub struct ArrowsState {
+    pub arrows: IndexMap<String, ArrowEntry>,
+    pub catalog: CatalogStatus,
+    runtime: IndexMap<String, RuntimeUpdate>,
+    live_namespaces: HashSet<String>,
+    pending_runtime: IndexMap<String, RuntimeUpdate>,
+    successors: HashMap<String, String>,
+}
+
+impl Default for ArrowsState {
+    fn default() -> Self {
+        Self {
+            arrows: IndexMap::new(),
+            catalog: CatalogStatus::Loading,
+            runtime: IndexMap::new(),
+            live_namespaces: HashSet::new(),
+            pending_runtime: IndexMap::new(),
+            successors: HashMap::new(),
+        }
+    }
+}
+
+impl ArrowsState {
+    pub(super) fn follow_replacement(
+        &mut self,
+        replaced: &str,
+        namespace: &str,
+    ) {
+        self.successors.remove(namespace);
+        self.successors
+            .insert(replaced.to_string(), namespace.to_string());
+        self.live_namespaces.remove(replaced);
+        let Some(overlay) = self.runtime.shift_remove(replaced) else {
+            return;
+        };
+        if self.pending_runtime.contains_key(namespace) {
+            return;
+        }
+        self.runtime.insert(
+            namespace.to_string(),
+            RuntimeUpdate {
+                namespace: namespace.to_string(),
+                ..overlay
+            },
+        );
+    }
+
+    pub(super) fn live_state(
+        &self,
+        namespace: &str,
+    ) -> Option<ArrowState> {
+        let known = self.arrows.get(namespace).map(|entry| entry.state);
+        let pending = self.pending_runtime.get(namespace);
+        known.or_else(|| pending.map(|update| update.state))
+    }
+
+    pub(super) fn successor(
+        &self,
+        namespace: &str,
+    ) -> Option<String> {
+        self.successors.get(namespace).cloned()
+    }
+
+    pub(super) fn forget_live_state(&mut self) {
+        self.live_namespaces.clear();
+    }
+
+    fn adopt_pending(
+        &mut self,
+        namespace: &str,
+    ) {
+        if self.arrows.contains_key(namespace) || self.runtime.contains_key(namespace) {
+            return;
+        }
+        let Some(pending) = self.pending_runtime.shift_remove(namespace) else {
+            return;
+        };
+        self.runtime.insert(namespace.to_string(), pending);
+        self.live_namespaces.insert(namespace.to_string());
+    }
+
+    pub(super) fn show_rows(
+        &mut self,
+        records: &[ArrowCatalogRecord],
+    ) {
+        for record in records {
+            self.adopt_pending(&record.namespace);
+        }
+        let row = |record: &ArrowCatalogRecord| {
+            let overlay = self.runtime.get(&record.namespace);
+            (record.namespace.clone(), to_entry(record, overlay))
+        };
+        let arrows: IndexMap<String, ArrowEntry> = records.iter().map(row).collect();
+        self.runtime
+            .retain(|namespace, _| arrows.contains_key(namespace));
+        self.live_namespaces
+            .retain(|namespace| arrows.contains_key(namespace));
+        self.arrows = arrows;
+    }
+
+    pub(super) fn set_catalog(
+        &mut self,
+        records: &[ArrowCatalogRecord],
+    ) {
+        self.show_rows(records);
+        self.catalog = CatalogStatus::Ready;
+    }
+
+    fn keep_pending(
+        &mut self,
+        update: RuntimeUpdate,
+    ) {
+        self.pending_runtime.shift_remove(&update.namespace);
+        if self.pending_runtime.len() >= MAX_PENDING_RUNTIME {
+            self.pending_runtime.shift_remove_index(0);
+        }
+        self.pending_runtime
+            .insert(update.namespace.clone(), update);
+    }
+
+    fn lay_over(
+        &mut self,
+        overlay: RuntimeUpdate,
+    ) {
+        if let Some(entry) = self.arrows.get_mut(&overlay.namespace) {
+            patch_overlay(entry, &overlay);
+        }
+        self.runtime.insert(overlay.namespace.clone(), overlay);
+    }
+
+    pub(super) fn apply_runtime_update(
+        &mut self,
+        update: RuntimeUpdate,
+    ) {
+        let Some(existing) = self.arrows.get(&update.namespace) else {
+            self.keep_pending(update);
+            return;
+        };
+        let resolved = resolve_overlay(existing, &update);
+        self.live_namespaces.insert(update.namespace);
+        self.lay_over(resolved);
+    }
+
+    pub(super) fn seed_initial_state(
+        &mut self,
+        update: &RuntimeUpdate,
+    ) {
+        let Some(existing) = self.arrows.get(&update.namespace) else {
+            return;
+        };
+        if self.live_namespaces.contains(&update.namespace) {
+            return;
+        }
+        let mut resolved = resolve_overlay(existing, update);
+        if existing.state == update.state && update.active_run.is_none() {
+            resolved.active_run = existing.active_run.clone();
+            resolved.side_run = existing.side_run.clone();
+        }
+        self.lay_over(resolved);
+    }
+}

@@ -8,8 +8,8 @@ use quiver_state::dto::config::to_config_display_rows;
 use quiver_state::i18n::en::search as keys;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    ActiveQuiver, Button, ButtonVariant, Sheet, SheetDescription, SheetFooter, SheetHeader,
-    SheetPanel, SheetTitle, TrackedText,
+    ActiveQuiver, Button, Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel,
+    SheetTitle, TrackedText,
 };
 
 use crate::bridge::spawn_action;
@@ -264,7 +264,6 @@ pub fn inspector(
             .child(
                 SheetFooter::new().child(
                     Button::new("search.inspector.close")
-                        .variant(ButtonVariant::Outline)
                         .label(tr.t(keys::INSPECTOR_CLOSE))
                         .on_click(cx.listener(|this, _, _, cx| this.close_inspector(cx))),
                 ),

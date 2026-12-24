@@ -15,10 +15,7 @@ use quiver_state::i18n::en::arrow;
 use quiver_state::i18n::{Params, Translator};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{
-    ActiveQuiver, Avatar, Badge, BadgeSize, BadgeVariant, CardArt, GlyphKind, Palette,
-    StatusGlyph as GlyphWidget,
-};
+use quiver_ui::{ActiveQuiver, Avatar, Badge, GlyphKind, Palette, TileArt};
 
 use super::banner::app_icon_sized;
 use crate::views::arrow_details::page::Page;
@@ -145,27 +142,21 @@ fn dependency_row(
         StatusGlyph::UpdateAvailable => Some(GlyphKind::UpdateAvailable),
         StatusGlyph::Ready | StatusGlyph::Inactive => None,
     };
-    let variant = match status.glyph {
-        StatusGlyph::Running => BadgeVariant::Default,
-        StatusGlyph::Busy | StatusGlyph::Ready => BadgeVariant::Secondary,
-        StatusGlyph::NeedsAttention => BadgeVariant::Error,
-        StatusGlyph::UpdateAvailable | StatusGlyph::Inactive => BadgeVariant::Outline,
-    };
     let label = tr.t(status.label);
     let namespace = row.namespace.clone();
     let app = view_app(cx);
-    let card = CardArt {
-        initial: row
-            .name
+    let card = TileArt::new(
+        row.name.clone(),
+        SharedString::default(),
+        row.name
             .chars()
             .next()
             .map(|c| c.to_uppercase().collect::<String>())
-            .unwrap_or_else(|| "?".into())
-            .into(),
-        name: row.name.clone().into(),
-        publisher: SharedString::default(),
-        hue: quiver_state::tile::hue_for(quiver_state::namespace::bare_namespace(&row.namespace)),
-    };
+            .unwrap_or_else(|| "?".into()),
+        f32::from(quiver_state::tile::hue_for(
+            quiver_state::namespace::bare_namespace(&row.namespace),
+        )),
+    );
     div()
         .id(SharedString::from(id.replace('.', "-")))
         .relative()
@@ -177,11 +168,9 @@ fn dependency_row(
         .items_center()
         .gap(px(10.))
         .cursor_pointer()
-        .hover(|s| s.bg(p.muted))
+        .hover(|s| s.bg(p.soft_strong))
         .on_click(move |_, _, cx| {
-            let route = Route::Arrow {
-                namespace: namespace.clone(),
-            };
+            let route = Route::arrow(namespace.clone());
             app.update(cx, |m, cx| m.navigate(route, cx));
         })
         .child(app_icon_sized(&card, 20., row.icon.as_deref()))
@@ -193,15 +182,10 @@ fn dependency_row(
                 .text_size(px(14.))
                 .child(row.name.clone()),
         )
-        .child(
-            Badge::new()
-                .variant(variant)
-                .size(BadgeSize::Sm)
-                .children(
-                    glyph.map(|kind| GlyphWidget::new("arrow.dependency.glyph", kind).size(12.)),
-                )
-                .child(label.clone()),
-        )
+        .child(match glyph {
+            Some(kind) => Badge::new(label.clone()).glyph("arrow.dependency.glyph", kind),
+            None => Badge::new(label.clone()),
+        })
         .child(probe(id, Kind::Button, row.name.clone(), true, label))
         .into_any_element()
 }
@@ -412,7 +396,7 @@ pub fn details(
             div()
                 .py(px(16.))
                 .when(i == 0, |d| d.pt(px(19.)).pb(px(24.)))
-                .when(i + 1 < count, |d| d.border_b_1().border_color(p.border))
+                .when(i + 1 < count, |d| d.border_b_1().border_color(p.line))
                 .child(s)
         })
         .collect();
@@ -423,7 +407,7 @@ pub fn details(
         .p(px(5.))
         .pt(px(19.))
         .rounded(px(16.))
-        .bg(p.muted)
+        .bg(p.soft_strong)
         .child(
             div()
                 .px(px(17.))

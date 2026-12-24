@@ -14,12 +14,10 @@ use quiver_state::domain::{ArrowDetail, ArrowVariable};
 use quiver_state::i18n::en::arrow as keys;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    ActiveQuiver, Button, ButtonSize, ButtonVariant, Dialog, DialogDescription, DialogFooter,
-    DialogHeader, DialogPanel, DialogTitle, Input, InputEvent, InputState, NumberField, Select,
-    SelectOption, Switch,
+    ActiveQuiver, Button, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel,
+    DialogTitle, InputEvent, InputState,
 };
 
-use super::parts::icons::{pict, Pict};
 use super::values::FormValues;
 use crate::model::{close_modal, AppModel};
 
@@ -124,7 +122,7 @@ impl SettingsModal {
             .gap(px(4.))
             .py(px(12.))
             .border_b_1()
-            .border_color(p.border)
+            .border_color(p.line)
             .child(
                 div()
                     .flex()
@@ -195,7 +193,7 @@ impl Render for SettingsModal {
             .on_dismiss(|_, cx| close_modal(cx, ID))
             .child(
                 DialogHeader::new()
-                    .child(DialogTitle::new().child(title))
+                    .child(DialogTitle::new(title))
                     .child(DialogDescription::new().child(subtitle)),
             )
             .child(

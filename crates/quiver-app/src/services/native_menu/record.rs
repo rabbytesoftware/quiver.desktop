@@ -40,7 +40,22 @@ pub(super) fn closed() {
 
 fn label_of(entry: &MenuEntry) -> String {
     match entry {
-        MenuEntry::Item(label) => label.clone(),
+        MenuEntry::Item(label) | MenuEntry::Checked(label) => label.clone(),
         MenuEntry::Separator => SEPARATOR.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_record_names_every_entry_as_the_menu_shows_it() {
+        let entries = [
+            MenuEntry::Item("Open".into()),
+            MenuEntry::Separator,
+            MenuEntry::Checked("Dark".into()),
+        ];
+        assert_eq!(entries.each_ref().map(label_of), ["Open", "-", "Dark"]);
     }
 }

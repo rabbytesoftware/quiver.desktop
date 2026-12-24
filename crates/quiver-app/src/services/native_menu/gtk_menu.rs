@@ -69,14 +69,28 @@ fn add(
     entry: &MenuEntry,
     answer: &Answer,
 ) {
-    let MenuEntry::Item(label) = entry else {
-        menu.append(&gtk::SeparatorMenuItem::new());
-        return;
-    };
-    let item = gtk::MenuItem::with_label(label);
+    match entry {
+        MenuEntry::Item(label) => {
+            append(menu, position, &gtk::MenuItem::with_label(label), answer);
+        }
+        MenuEntry::Checked(label) => {
+            let item = gtk::CheckMenuItem::with_label(label);
+            item.set_active(true);
+            append(menu, position, &item, answer);
+        }
+        MenuEntry::Separator => menu.append(&gtk::SeparatorMenuItem::new()),
+    }
+}
+
+fn append(
+    menu: &gtk::Menu,
+    position: usize,
+    item: &impl IsA<gtk::MenuItem>,
+    answer: &Answer,
+) {
     let answer = answer.clone();
     item.connect_activate(move |_| answer(Picked::Item(position)));
-    menu.append(&item);
+    menu.append(item);
 }
 
 fn dismissed(answer: &Answer) {

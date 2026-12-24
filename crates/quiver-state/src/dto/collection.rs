@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use super::extension::{AcceptedTypeDto, ExtendsDto};
+use super::extension::{to_accepted_types, to_extends, AcceptedTypeDto, ExtendsDto};
 use crate::domain::{CollectionArrow, CollectionDetail, CollectionListItem, CollectionMedia};
 use crate::namespace::split_namespace;
 
@@ -68,8 +68,6 @@ fn non_empty(value: Option<String>) -> Option<String> {
     value.filter(|v| !v.is_empty())
 }
 
-/// Core folds the version into `namespace` as `owner/repo@version`; this splits it back apart with
-/// the same rule the sidebar's namespace rows use.
 pub fn to_collection_arrow(dto: CollectionArrowDto) -> CollectionArrow {
     let parts = split_namespace(&dto.namespace);
     let (namespace, version) = (
@@ -85,6 +83,8 @@ pub fn to_collection_arrow(dto: CollectionArrowDto) -> CollectionArrow {
         description: dto.description,
         icon: non_empty(media.icon),
         banner: non_empty(media.banner),
+        extends: dto.extends.map(to_extends),
+        accepts: to_accepted_types(dto.accepts),
     }
 }
 

@@ -5,14 +5,15 @@ use quiver_platform::window::MAIN_WINDOW;
 use quiver_platform::DialogWords;
 use quiver_state::i18n::en::arrowapp;
 use quiver_state::i18n::Translator;
+use quiver_theme::gradient::Backing;
+use quiver_theme::Tokens;
 use quiver_ui::{install, QuiverTheme};
 
 use super::closing::{close_all_but, forget_closed, quitting, remember_all};
-use super::{mode, page_look};
-use super::{open_window, quit_soon, Backing, WindowMemory, WindowPlan, MAIN_HEADER};
+use super::{open_window, page_look, quit_soon, WindowMemory, WindowPlan, MAIN_HEADER};
 use crate::model::app_model;
 use crate::services::{termination, AppServices, EmbeddedPages};
-use crate::shell::AppShell;
+use crate::shell::{system_mode, AppShell};
 
 struct MainWindow(AnyWindowHandle);
 
@@ -23,8 +24,9 @@ pub fn open_main_window(
     backing: Backing,
 ) -> Option<AnyWindowHandle> {
     let app = app_model(cx);
-    let mode = mode::mode_of(app.read(cx).theme, cx.window_appearance());
-    install(cx, mode);
+    let system = system_mode(cx.window_appearance());
+    let mode = app.read(cx).theme.choice.light_or_dark(system);
+    install(cx, mode, backing, &Tokens::neutral(mode, backing));
     let services = app.read(cx).services.clone();
     if let Some(pages) = services.pages.clone() {
         dress(pages, cx);
@@ -46,9 +48,6 @@ pub fn open_main_window(
             if let Some(pages) = &services.pages {
                 pages.attach(window);
             }
-            window
-                .observe_window_appearance(|window, cx| mode::follow_system(window, cx))
-                .detach();
             cx.new(|cx| AppShell::new(app, window, cx))
         },
     );

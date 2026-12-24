@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::arrow::{ArrowOrigin, InferenceConfidence};
+use super::extension::{AcceptedType, Extends};
 
 /// `None` on a [`SearchEntry`] when the server cannot say, not when there is none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -12,9 +13,8 @@ pub enum SearchProvenance {
     Seen,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct SearchEntry {
-    /// Bare, without a ref, unlike `ArrowEntry.namespace`. `versions` carries the refs.
     pub namespace: String,
     pub name: String,
     pub description: String,
@@ -24,14 +24,15 @@ pub struct SearchEntry {
     pub versions: Vec<String>,
     pub compatible_os: Vec<String>,
     pub provenance: Option<SearchProvenance>,
-    /// The catalog holds it. Narrower than `known` and never implied by it.
     pub installed: bool,
-    /// The catalog or the vault holds it. Browsing is not having.
     pub known: bool,
-    pub stars: u64,
+    pub stars: Option<u64>,
     pub source: Option<String>,
     pub origin: Option<ArrowOrigin>,
     pub confidence: Option<InferenceConfidence>,
+    pub host_confidence: Option<InferenceConfidence>,
+    pub extends: Option<Extends>,
+    pub accepts: Vec<AcceptedType>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,10 +87,11 @@ mod tests {
             provenance,
             installed,
             known: true,
-            stars: 0,
+            stars: None,
             source: None,
             origin: None,
             confidence: None,
+            ..SearchEntry::default()
         }
     }
 

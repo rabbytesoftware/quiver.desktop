@@ -78,7 +78,8 @@ Per-test isolation comes from `run-native.sh` (it runs every test alone with `--
 freshly seeded stand-in, and `QUIVER_E2E_TEST_NAME`). Ids the views report are listed in
 `crates/quiver-app/src/views/README.md`; the ones the scenarios rely on beyond the screen/tile/sidebar ones are
 `sidebar.build` (state: `core <build>; app <build>`), `console.line.<n>` (label: the row text, state: `log:<level>`,
-`cmd`, `out:stdout|stderr`, `note:<tone>`), `tile.<namespace>.badge` (label: the badge text) and the `[focused]`
+`cmd`, `out:stdout|stderr`, `note:<tone>`), `consent` (the dialog that asks for permissions, label: its title) with
+`consent.confirm` and `consent.cancel`, `tile.<namespace>.badge` (label: the badge text) and the `[focused]`
 suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `connection.ready:<id>`,
 `route:<path>`.
 
@@ -133,3 +134,13 @@ cargo build -p quiver-e2e --bin quiver-mcp
 
 Then ask the agent to `app_launch` with `binary` set to `target/debug/quiverdesktop` and an optional `env` such as `{"QUIVER_HOME": "/tmp/quiver-agent"}` to keep it away from your real
 home. On Linux without a display run it under `xvfb-run -a` with `ZED_ALLOW_EMULATED_GPU=1`, or inside the box.
+
+## The demo's screens
+
+`--demo` reads these variables:
+
+| Variable | Values |
+| --- | --- |
+| `QUIVER_DEMO_ROUTE` | `recommended`, `library`, `collections`, `collection:<namespace>`, `search:<query>`, `settings[:appearance\|engine\|developer]`, `remote`, `arrow-app`, `arrow:<namespace>[:settings\|:methods]` (an unknown namespace is the 404 state, `arrow:error` the load error) |
+| `QUIVER_DEMO_THEME` | `light`, `dark`: the Manual theme in that scheme |
+| `QUIVER_DEMO_SIDEBAR` | `left\|right[:<width>]` |

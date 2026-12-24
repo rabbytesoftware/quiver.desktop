@@ -1,32 +1,11 @@
 use gpui::WindowBackgroundAppearance;
+use quiver_theme::gradient::Backing;
+use quiver_theme::system_backing;
 
 use super::presenting::{presenting, Presenting};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Backing {
-    Translucent,
-    Untinted,
-    Opaque,
-}
-
-impl Backing {
-    pub const fn is_see_through(self) -> bool {
-        !matches!(self, Self::Opaque)
-    }
-}
-
 pub fn backing() -> Backing {
     backing_under(presenting(), system_backing())
-}
-
-const fn system_backing() -> Backing {
-    if cfg!(target_os = "macos") {
-        return Backing::Translucent;
-    }
-    if cfg!(target_os = "windows") {
-        return Backing::Untinted;
-    }
-    Backing::Opaque
 }
 
 fn backing_under(

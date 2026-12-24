@@ -1,0 +1,180 @@
+use std::collections::HashMap;
+
+use super::{HostDownloads, PendingMove};
+use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage};
+use crate::observable::Store;
+
+#[derive(Clone, Default)]
+pub struct DownloadStore {
+    store: Store<HashMap<String, HostDownloads>>,
+}
+
+fn refreshed(
+    progress: DownloadProgress,
+    job: &DownloadJob,
+) -> DownloadProgress {
+    DownloadProgress {
+        received: job.received,
+        total: job.total,
+        ..progress
+    }
+}
+
+fn progress_after(
+    queue: &DownloadQueue,
+    progress: DownloadProgress,
+) -> Option<DownloadProgress> {
+    let job = queue
+        .jobs
+        .iter()
+        .find(|job| job.stage == DownloadStage::Downloading && job.id == progress.job_id)?;
+    Some(refreshed(progress, job))
+}
+
+impl DownloadStore {
+    pub fn store(&self) -> &Store<HashMap<String, HostDownloads>> {
+        &self.store
+    }
+
+    pub fn of(
+        &self,
+        host: &str,
+    ) -> HostDownloads {
+        self.store
+            .read(|hosts| hosts.get(host).cloned().unwrap_or_default())
+    }
+
+    fn change(
+        &self,
+        host: &str,
+        change: impl FnOnce(&mut HostDownloads),
+    ) {
+        self.store
+            .update(|hosts| change(hosts.entry(host.to_string()).or_default()));
+    }
+
+    pub fn set_queue(
+        &self,
+        host: &str,
+        queue: DownloadQueue,
+    ) {
+        self.change(host, |downloads| {
+            let progress = downloads.progress.take();
+            downloads.progress = progress.and_then(|progress| progress_after(&queue, progress));
+            downloads.moving = None;
+            downloads.queue = queue;
+        });
+    }
+
+    pub fn set_progress(
+        &self,
+        host: &str,
+        progress: DownloadProgress,
+    ) {
+        self.change(host, |downloads| downloads.progress = Some(progress));
+    }
+
+    pub fn begin_move(
+        &self,
+        host: &str,
+        moving: PendingMove,
+    ) {
+        self.change(host, |downloads| downloads.moving = Some(moving));
+    }
+
+    pub fn refuse_move(
+        &self,
+        host: &str,
+        refused: &PendingMove,
+    ) {
+        self.change(host, |downloads| {
+            downloads.moving = downloads.moving.take().filter(|moving| moving != refused);
+        });
+    }
+
+    pub fn close_failure(
+        &self,
+        host: &str,
+        job_id: &str,
+    ) {
+        self.change(host, |downloads| {
+            downloads.closed_failures.insert(job_id.to_string());
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HOST: &str = "local";
+
+    fn queue(received: u64) -> DownloadQueue {
+        DownloadQueue {
+            paused: false,
+            jobs: vec![DownloadJob {
+                id: "1".into(),
+                stage: DownloadStage::Downloading,
+                position: Some(0),
+                received,
+                total: Some(100),
+                ..DownloadJob::default()
+            }],
+        }
+    }
+
+    fn progress(received: u64) -> DownloadProgress {
+        DownloadProgress {
+            job_id: "1".into(),
+            received,
+            total: Some(100),
+            rate: 7,
+            eta_seconds: Some(3),
+        }
+    }
+
+    #[test]
+    fn each_host_keeps_its_own_queue() {
+        let store = DownloadStore::default();
+        store.set_queue(HOST, queue(1));
+        assert_eq!(
+            store.of(HOST),
+            HostDownloads {
+                queue: queue(1),
+                ..HostDownloads::default()
+            }
+        );
+        assert_eq!(store.of("conn-1"), HostDownloads::default());
+    }
+
+    #[test]
+    fn the_newest_message_says_how_much_there_is() {
+        let store = DownloadStore::default();
+        store.set_queue(HOST, queue(1));
+        store.set_progress(HOST, progress(40));
+        assert_eq!(store.of(HOST).progress, Some(progress(40)));
+        store.set_queue(HOST, queue(10));
+        assert_eq!(store.of(HOST).progress, Some(progress(10)));
+        store.set_queue(HOST, DownloadQueue::default());
+        assert_eq!(store.of(HOST).progress, None);
+    }
+
+    #[test]
+    fn a_dropped_card_waits_for_the_next_queue_or_the_refusal() {
+        let store = DownloadStore::default();
+        let to = |position| PendingMove {
+            job_id: "2".into(),
+            position,
+        };
+        store.begin_move(HOST, to(0));
+        assert_eq!(store.of(HOST).moving, Some(to(0)));
+        store.refuse_move(HOST, &to(0));
+        assert_eq!(store.of(HOST).moving, None);
+
+        store.begin_move(HOST, to(1));
+        store.refuse_move(HOST, &to(0));
+        assert_eq!(store.of(HOST).moving, Some(to(1)));
+        store.set_queue(HOST, queue(1));
+        assert_eq!(store.of(HOST).moving, None);
+    }
+}

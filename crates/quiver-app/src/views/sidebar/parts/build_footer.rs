@@ -59,7 +59,7 @@ pub fn build_footer(
             .px(px(6.))
             .py(px(4.))
             .border_t_1()
-            .border_color(p.sidebar_border)
+            .border_color(p.sidebar_line)
             .child(
                 div()
                     .id("sidebar-build")
@@ -73,8 +73,8 @@ pub fn build_footer(
                     .px(px(6.))
                     .rounded(px(6.))
                     .cursor_pointer()
-                    .text_color(p.muted_foreground)
-                    .hover(|s| s.bg(p.sidebar_element_hover).text_color(p.foreground))
+                    .text_color(p.sidebar_muted_foreground)
+                    .hover(|s| s.bg(p.sidebar_soft_strong).text_color(p.sidebar_foreground))
                     .on_click(move |_, _, cx| {
                         console_app.update(cx, |m, cx| {
                             let open = !m.console_open;

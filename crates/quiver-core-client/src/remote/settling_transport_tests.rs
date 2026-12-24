@@ -61,7 +61,7 @@ fn with_token(scheme: &'static str) -> Told {
 
 #[tokio::test]
 async fn a_core_that_was_down_is_used_over_http_once_it_answers_there() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let asking = Asking::a_computer_that_is_down().await;
     assert!(asking.ask().await.is_err());
     assert!(asking.ask().await.is_err());
@@ -83,7 +83,7 @@ async fn a_core_that_was_down_is_used_over_http_once_it_answers_there() {
 
 #[tokio::test]
 async fn a_core_that_was_down_is_used_over_https_once_it_redirects_there() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let asking = Asking::a_computer_that_is_down().await;
     assert!(asking.ask().await.is_err());
 
@@ -104,7 +104,7 @@ async fn a_core_that_was_down_is_used_over_https_once_it_redirects_there() {
 
 #[tokio::test]
 async fn a_core_that_begins_to_redirect_gets_the_next_token_over_https() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let asking = Asking::a_core_over_http().await;
     asking.computer.redirects_to_https();
     assert_eq!(asking.ask().await.unwrap(), 200);
@@ -124,7 +124,7 @@ async fn a_core_that_begins_to_redirect_gets_the_next_token_over_https() {
 
 #[tokio::test]
 async fn what_changes_something_is_not_sent_twice_when_the_core_begins_to_redirect() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let asking = Asking::a_core_over_http().await;
     asking.computer.redirects_to_https();
     let refused = asking.transport.request(arrows("POST")).await;
@@ -146,7 +146,7 @@ fn moved_after_one_refusal(path: &str) -> [Told; 6] {
 
 #[tokio::test]
 async fn a_stream_that_is_redirected_settles_the_address_again() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let asking = Asking::a_core_over_http().await;
     asking.computer.redirects_to_https();
     let refused = asking.transport.request_stream(arrows("POST"), A_WHILE);
@@ -157,7 +157,7 @@ async fn a_stream_that_is_redirected_settles_the_address_again() {
 
 #[tokio::test]
 async fn a_refused_websocket_settles_the_address_again() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let asking = Asking::a_core_over_http().await;
     asking.computer.redirects_to_https();
     assert!(asking.transport.open_ws("/v0/ws").await.is_err());
@@ -167,7 +167,7 @@ async fn a_refused_websocket_settles_the_address_again() {
 
 #[tokio::test]
 async fn requests_that_come_together_settle_the_address_once() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let asking = Asking::a_computer_that_is_down().await;
     asking.computer.serves_over_http();
     let answers = join_all([asking.ask(), asking.ask(), asking.ask()]).await;

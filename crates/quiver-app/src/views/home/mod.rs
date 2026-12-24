@@ -1,7 +1,3 @@
-//! Home (`HomeAfter` / `HomeLowerAfter`): Recents, Library, then Popular with category chips and
-//! every tile its shelf holds, then a preview of the collections you follow. The decisions come from `quiver_state::home::build_home` and
-//! `quiver_state::recommended::build_recommended`.
-
 mod parts;
 
 use gpui::prelude::*;
@@ -12,7 +8,7 @@ use quiver_state::queries::collection::fetch_followed_collections;
 use quiver_state::queries::keys::followed_collections_key;
 use quiver_state::queries::Query;
 use quiver_state::store::CatalogStatus;
-use quiver_ui::{ActiveQuiver, ScrollArea};
+use quiver_ui::ScrollArea;
 
 use crate::bridge::observe_store;
 use crate::model::AppModel;
@@ -22,7 +18,6 @@ use crate::views::screen_probe;
 pub struct HomeView {
     pub(super) app: Entity<AppModel>,
     pub(super) category: Option<String>,
-    /// The collections you follow: Home previews four of them and links to the Collections page.
     followed: Query<Vec<CollectionListItem>>,
     _followed_feed: Option<Feed>,
 }
@@ -37,9 +32,9 @@ impl HomeView {
         let home = app.read(cx).home.store().clone();
         observe_store(cx, &home);
         observe_store(cx, services.status.store());
+        observe_store(cx, services.connections.store());
         let followed = Query::default();
         observe_store(cx, followed.store());
-        // The demo has no daemon: it is seeded, never fetched.
         let feed = if app.read(cx).demo {
             crate::demo::collections::seed_followed(&followed);
             None
@@ -66,27 +61,24 @@ impl Render for HomeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
-        // The sections' width outright (the main area inside the 24px + 40px padding): GPUI leaves a column's
-        // children at their content width here, so a shelf with one tile shrank and its header's link sat
-        // against the title.
         let sidebar = self.app.read(cx).shell.sidebar_width as f32;
         let content = (f32::from(window.viewport_size().width) - sidebar - 64.).max(0.);
         let app = self.app.read(cx);
-        let (arrows, catalog) = app
-            .services
-            .arrows
-            .store()
-            .read(|s| (s.arrows.values().cloned().collect::<Vec<_>>(), s.catalog));
+        let (catalog, arrows) = app.services.arrows.with_status();
         let home = app.home.snapshot();
         let followed = self.followed.snapshot();
+        let connections = app.services.connections.snapshot();
         let connected = app.services.status.status() == ConnectionStatus::Ready;
         let model = build_home(&HomeInput {
             arrows: &arrows,
             collections: followed.data.as_deref().unwrap_or_default(),
             home: home.data.as_ref(),
+            category: self.category.as_deref(),
+            remote: app.remote_control,
+            host_name: connections
+                .active()
+                .map_or("", |connection| connection.name.as_str()),
             catalog_loading: catalog == CatalogStatus::Loading,
-            // Until the first answer or error, so Home does not flash its empty state before the list lands.
             collections_loading: followed.data.is_none() && followed.error.is_none(),
             home_loading: home.loading && home.data.is_none(),
             show_self_components: app.show_self_components,
@@ -104,19 +96,16 @@ impl Render for HomeView {
             .id("home")
             .relative()
             .size_full()
-            .bg(p.background)
             .child(
-                ScrollArea::new("home.scroll")
-                    .fade_color(p.background)
-                    .child(
-                        div()
-                            .w_full()
-                            .px(px(40.))
-                            .pl(px(24.))
-                            .pt(px(24.))
-                            .pb(px(32.))
-                            .child(body),
-                    ),
+                ScrollArea::new("home.scroll").child(
+                    div()
+                        .w_full()
+                        .px(px(40.))
+                        .pl(px(24.))
+                        .pt(px(24.))
+                        .pb(px(32.))
+                        .child(body),
+                ),
             )
             .child(screen_probe("home"))
     }
@@ -125,11 +114,10 @@ impl Render for HomeView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::views::grid_page::testing::demo_app;
+    use crate::demo::testing::demo_app;
     use quiver_state::home::HomeSection;
+    use quiver_state::settings::RemoteControl;
 
-    /// Home lost its Collections section once: the view fed `build_home` an empty list. The followed
-    /// collections must reach the model, in name order, so the section and its "View all" link exist.
     #[gpui::test]
     fn home_previews_the_followed_collections(cx: &mut gpui::TestAppContext) {
         let app = demo_app(cx);
@@ -140,17 +128,16 @@ mod tests {
                 arrows: &[],
                 collections: &followed,
                 home: None,
+                category: None,
+                remote: RemoteControl::default(),
+                host_name: "",
                 catalog_loading: false,
                 collections_loading: false,
                 home_loading: false,
                 show_self_components: false,
             });
-            let names: Vec<String> = model
-                .collections_preview
-                .iter()
-                .map(|c| c.name.clone())
-                .collect();
-            (model.sections, names, model.collections_total)
+            let names: Vec<String> = model.collections.iter().map(|c| c.name.clone()).collect();
+            (model.sections, names, model.collections.len())
         });
         assert!(sections.contains(&HomeSection::Collections));
         assert_eq!(names, ["Game Servers", "Monitoring Stack"]);

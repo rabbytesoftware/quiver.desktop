@@ -12,13 +12,9 @@ fn post(
         .unwrap()
 }
 
-/// The point of `request_stream`: a chunk the daemon has written reaches the
-/// caller BEFORE the daemon finishes the response. A transport that collected
-/// the body first would deadlock here, since the server only finishes once
-/// the client has acknowledged the first chunk.
 #[tokio::test]
 async fn request_stream_delivers_chunks_before_the_response_ends() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let sock = test_socket("stream");
     let listener = serve(&sock);
@@ -51,11 +47,9 @@ async fn request_stream_delivers_chunks_before_the_response_ends() {
     let _ = std::fs::remove_file(&sock);
 }
 
-/// Dropping the receiver abandons the request: the daemon must see the
-/// connection close, because that is what cancels the command it is running.
 #[tokio::test]
 async fn dropping_the_stream_closes_the_connection() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let sock = test_socket("stream-drop");
     let listener = serve(&sock);
@@ -70,7 +64,6 @@ async fn dropping_the_stream_closes_the_connection() {
             .await
             .unwrap();
         first_tx.send(()).unwrap();
-        // The client hanging up shows as EOF (or a reset) on read.
         let closed = tokio::time::timeout(Duration::from_secs(3), async {
             loop {
                 match s.read(&mut buf).await {
@@ -103,11 +96,9 @@ async fn collect(mut resp: StreamResponse) -> Vec<Result<Vec<u8>, Error>> {
     items
 }
 
-/// The daemon hanging up mid-body is an error the consumer must hear about, after
-/// what did arrive -- not a quiet end that reads as a finished command.
 #[tokio::test]
 async fn a_body_cut_short_is_reported_after_what_arrived() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let sock = test_socket("stream-cut");
     let listener = serve(&sock);
@@ -138,11 +129,9 @@ async fn a_body_cut_short_is_reported_after_what_arrived() {
     let _ = std::fs::remove_file(&sock);
 }
 
-/// A command that goes quiet for longer than its deadline ends the stream with a
-/// timeout error rather than holding the connection for ever.
 #[tokio::test]
 async fn a_body_that_stalls_past_the_deadline_ends_in_a_timeout() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let sock = test_socket("stream-stall");
     let listener = serve(&sock);
@@ -155,7 +144,6 @@ async fn a_body_that_stalls_past_the_deadline_ends_in_a_timeout() {
         s.write_all(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n")
             .await
             .unwrap();
-        // Say nothing more until the client has given up.
         let _ = tokio::time::timeout(Duration::from_secs(3), s.read(&mut buf)).await;
     };
     let client = async {
@@ -176,10 +164,9 @@ async fn a_body_that_stalls_past_the_deadline_ends_in_a_timeout() {
     let _ = std::fs::remove_file(&sock);
 }
 
-/// A daemon that accepts the request and never answers is cut off at the deadline too.
 #[tokio::test]
 async fn a_daemon_that_never_answers_is_a_timeout_before_the_status() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let sock = test_socket("stream-silent");
     let listener = serve(&sock);
@@ -207,10 +194,9 @@ async fn a_daemon_that_never_answers_is_a_timeout_before_the_status() {
     let _ = std::fs::remove_file(&sock);
 }
 
-/// Trailers carry nothing this app reads: they are skipped, and the body still ends cleanly.
 #[tokio::test]
 async fn trailers_are_skipped_and_the_body_still_ends_cleanly() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let sock = test_socket("stream-trailers");
     let listener = serve(&sock);
@@ -243,7 +229,7 @@ async fn trailers_are_skipped_and_the_body_still_ends_cleanly() {
 
 #[tokio::test]
 async fn request_stream_on_a_missing_socket_is_a_connect_error() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let t = UnixTransport::new("/tmp/qvx-definitely-not-here.sock");
     let err = t

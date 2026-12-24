@@ -87,7 +87,7 @@ fn real_plural_keys_pick_the_right_form() {
     let t = Translator::default();
     assert_eq!(t.t_count(search::RESULTS_COUNT, 1), "1 result");
     assert_eq!(t.t_count(search::RESULTS_COUNT, 1234), "1,234 results");
-    assert_eq!(t.t_count(home::VIEW_ALL_RECOMMENDED, 1), "View 1 arrow");
+    assert_eq!(t.t_count(home::VIEW_ALL_ARROWS, 1), "View 1 arrow");
 }
 
 #[test]

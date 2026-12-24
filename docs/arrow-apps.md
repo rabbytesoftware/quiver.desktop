@@ -6,7 +6,7 @@ An arrow can ship a web interface. The daemon serves it under `/v0/ui/<namespace
 
 ## In the shell
 
-The arrow page (`/arrow/<namespace>`) decides what to show from the run's surface. While the arrow's active run has a `ui` surface, even before it answers, the page is the app view: a header (the arrow's icon, name, version, Running or Starting..., a Reload button, Details and Stop) over the app. Until the surface is ready the content area shows a spinner and the Starting... label. Otherwise the page is the arrow details page. There is no Open button and no separate app route: stopping the arrow removes the surface and the page returns to its details by itself.
+The arrow page (`/arrow/<namespace>`) decides what to show from the run's surface. An arrow started from the sidebar or a card opens in a window of its own (see below), and its page stays the details page. For any other run the page still shows the app: while the active run has a `ui` surface, even before it answers, it is the app view: a header (the arrow's icon, name, version, Running or Starting..., a Reload button, Details and Stop) over the app. Until the surface is ready the content area shows a spinner and the Starting... label. Otherwise the page is the arrow details page. There is no Open button and no separate app route: stopping the arrow removes the surface and the page returns to its details by itself.
 
 The frames live in one host mounted above the router, so leaving the page (sidebar, library, anywhere) and coming back shows the same iframe, document and sockets as the user left them. The app view only marks its arrow as the visible one.
 
@@ -19,11 +19,15 @@ brings the window forward. The close button and Cmd or Ctrl+W do the same thing:
 the arrow stops. A page that calls `window.close()` closes its window the same way. Quitting Quiver, or closing its
 main window, closes these windows without a Stop.
 
-No screen opens these windows yet. The screens connect them in a later part, and until then a page shows in the main
-window as described above.
+The header has the arrow's icon, name, state and version, Details and Stop. Details brings Quiver's main window forward
+on the arrow's page and leaves this window open. Stop does what the close button does.
+
+A start or a restart from the sidebar or a card opens the window when the interface answers. The old arrow page starts
+arrows by itself and shows them in the main window as described above, until it is replaced. "The window of a started
+arrow" in `docs/architecture.md` has the rules.
 
 - **When a page can't be made** (no WebView2 on the machine, for example) the window closes without a Stop, and the
-  `on_failure` given to `OwnWindows::open` runs. The screen shows it as a start that failed.
+  `on_failure` given to `OwnWindows::open` runs: a toast says that the window couldn't be opened.
 - **Keys.** The page gets the keyboard when its window opens and each time the window becomes active. On macOS the
   page sees every key first, and only what it doesn't use, with Cmd or Control, reaches Quiver. On Windows a page
   gives nothing back, so a native handler on the webview takes Ctrl+Q, Ctrl+W and Ctrl+R and nothing else. The code

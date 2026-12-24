@@ -3,6 +3,7 @@
 /// Never below this, whatever the answer size or the window. Spec 9.4.
 pub const MIN_TILE: u32 = 190;
 pub const COLUMN_GAP: u32 = 12;
+pub const SEARCH_COLUMNS: usize = 3;
 
 /// Expressed as a cap rather than a per-answer tile width: picking a floor and letting `auto-fill`
 /// divide made the outcome depend on the exact grid width (the division lands either side of a whole
@@ -16,11 +17,13 @@ pub fn column_cap(total: usize) -> u32 {
     }
 }
 
-/// The CSS `grid-template-columns` rule (kept as text: it is the one place the cap and the minimum meet).
-pub fn column_rule(total: usize) -> String {
-    let cap = column_cap(total);
-    let gaps = (cap - 1) * COLUMN_GAP;
-    format!("repeat(auto-fill, minmax(max({MIN_TILE}px, calc((100% - {gaps}px) / {cap})), 1fr))")
+pub fn columns_that_fit(
+    wanted: usize,
+    available: f32,
+) -> usize {
+    let (tile, gap) = (MIN_TILE as f32, COLUMN_GAP as f32);
+    let fit = ((available + gap) / (tile + gap)).floor() as usize;
+    fit.clamp(1, wanted.max(1))
 }
 
 #[cfg(test)]
@@ -42,22 +45,13 @@ mod tests {
     }
 
     #[test]
-    fn the_rule_caps_the_count_rather_than_fixing_a_width() {
-        assert_eq!(
-            column_rule(12),
-            "repeat(auto-fill, minmax(max(190px, calc((100% - 48px) / 5)), 1fr))"
-        );
-        assert_eq!(
-            column_rule(2),
-            "repeat(auto-fill, minmax(max(190px, calc((100% - 12px) / 2)), 1fr))"
-        );
-    }
-
-    #[test]
-    fn a_tile_never_goes_below_the_minimum_and_the_gaps_are_exact() {
-        for total in [1, 4, 9, 40] {
-            assert!(column_rule(total).contains("max(190px,"));
+    fn a_narrow_page_drops_columns_before_the_tiles_get_too_small() {
+        for (available, expected) in [(900., 3), (594., 3), (593., 2), (200., 1), (10., 1)] {
+            assert_eq!(
+                columns_that_fit(SEARCH_COLUMNS, available),
+                expected,
+                "{available}"
+            );
         }
-        assert!(column_rule(6).contains("100% - 36px"));
     }
 }

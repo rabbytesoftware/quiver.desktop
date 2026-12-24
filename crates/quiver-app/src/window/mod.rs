@@ -2,16 +2,17 @@ mod backing;
 mod blur;
 mod closing;
 mod main_window;
-mod mode;
 mod open;
 mod page_look;
 mod placing;
 mod presenting;
+#[cfg(test)]
+pub(crate) mod testing;
 mod window_buttons;
 mod window_care;
 mod window_plan;
 
-pub use backing::{backing, Backing};
+pub use backing::backing;
 pub use closing::quitting::quit_soon;
 pub use closing::{close_window, ClosedBy};
 pub use main_window::{bring_main_forward, open_main_window};

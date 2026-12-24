@@ -1,16 +1,15 @@
 use gpui::{TestAppContext, VisualTestContext};
-use quiver_state::arrow_details::{
-    build_action_row, facts_from_detail, ActionSlot, ArrowActionKind, RunState,
-};
+use quiver_state::arrow_details::old_page::action_row::{build_action_row, ActionSlot};
+use quiver_state::arrow_details::{facts_from_detail, ArrowActionKind, RunState};
 use quiver_state::domain::ArrowState;
-use quiver_theme::Mode;
+use quiver_theme::gradient::Backing;
+use quiver_theme::{Mode, Tokens};
 
 use super::*;
 use crate::model::Route;
 
 const PLATFORM: &str = "linux/amd64";
 
-/// The model under test: demo services (a scratch dir, no daemon) with the demo library seeded.
 fn boot(cx: &mut TestAppContext) -> Entity<AppModel> {
     let runtime: &'static tokio::runtime::Runtime = Box::leak(Box::new(
         tokio::runtime::Builder::new_multi_thread()
@@ -20,7 +19,12 @@ fn boot(cx: &mut TestAppContext) -> Entity<AppModel> {
     ));
     let services = crate::demo::services(runtime).unwrap();
     cx.update(|cx| {
-        quiver_ui::install(cx, Mode::Light);
+        quiver_ui::install(
+            cx,
+            Mode::Light,
+            Backing::Opaque,
+            &Tokens::neutral(Mode::Light, Backing::Opaque),
+        );
         let model = AppModel::install(cx, services, true);
         crate::demo::seed(model.read(cx));
         model

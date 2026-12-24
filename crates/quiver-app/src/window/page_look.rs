@@ -7,7 +7,7 @@ use crate::services::{tone_of, PageLook};
 pub(super) fn look(cx: &App) -> PageLook {
     PageLook {
         tone: tone_of(cx.quiver().mode),
-        before_it_draws: colour_of(cx.quiver().palette.background),
+        before_it_draws: colour_of(cx.quiver().palette.solid),
     }
 }
 

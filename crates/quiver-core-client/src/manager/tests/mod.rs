@@ -96,18 +96,19 @@ impl QuiverConnection for StubConnection {
     }
 }
 
-/// Collects what the manager tells the host.
 #[derive(Default)]
 struct RecordingEvents {
     changed: Notify,
     changes: Mutex<Vec<ConnectionsState>>,
+    told: Mutex<Vec<String>>,
 }
 
 impl EventSink for RecordingEvents {
     fn emit_core_status(
         &self,
-        _status: CoreStatus,
+        status: CoreStatus,
     ) {
+        self.told.lock().unwrap().push(format!("{status:?}"));
     }
 
     fn emit_connection_changed(
@@ -115,6 +116,7 @@ impl EventSink for RecordingEvents {
         state: &ConnectionsState,
     ) {
         self.changes.lock().unwrap().push(state.clone());
+        self.told.lock().unwrap().push(state.active_id.clone());
         self.changed.notify_one();
     }
 }

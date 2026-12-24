@@ -2,9 +2,10 @@
 
 use quiver_state::arrow_details::details::DetailsFacts;
 use quiver_state::arrow_details::glance::{body_plan, BodyPlan};
+use quiver_state::arrow_details::old_page::action_row::{build_action_row, ActionRow};
 use quiver_state::arrow_details::{
-    build_action_row, build_header, details_facts, facts_from_detail, last_run_facts, ActionRow,
-    ArrowFacts, HeaderContext, HeaderModel,
+    build_header, details_facts, facts_from_detail, last_run_facts, ArrowFacts, HeaderContext,
+    HeaderModel,
 };
 use quiver_state::domain::ArrowDetail;
 
@@ -30,11 +31,10 @@ impl Page {
             &facts,
             &HeaderContext {
                 platform: &platform,
-                // The native side knows its own platform: no user-agent guess to wait out.
                 platform_resolved: true,
                 has_channels: !detail.channels.is_empty(),
                 channels_loading: view.load.read(|l| l.channels_loading),
-                last_run: last_run_facts(detail),
+                last_run: detail.last_return.as_ref().map(last_run_facts),
                 switching: view.switch_pending,
                 selector: &detail.selector,
             },

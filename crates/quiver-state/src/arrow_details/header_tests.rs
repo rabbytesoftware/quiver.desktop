@@ -2,6 +2,7 @@ use super::facts::fixtures::{discovered, installed};
 use super::facts::*;
 use super::header::*;
 use super::status::{ArrowProblem, LastRunFacts, RunState, StatusGlyph};
+use crate::domain::Outcome;
 use crate::i18n::{en::arrow, en::design, Translator};
 
 fn cx() -> HeaderContext<'static> {
@@ -140,8 +141,9 @@ fn a_detached_arrow_or_a_failed_run_adds_the_problem_chip() {
     assert_eq!(header.status.label, design::STATUS_NEEDS_ATTENTION);
     let failed = HeaderContext {
         last_run: Some(LastRunFacts {
-            failed: true,
+            outcome: Outcome::Failed,
             failed_step_error: Some("exit 2".into()),
+            ..LastRunFacts::default()
         }),
         ..cx()
     };

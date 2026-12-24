@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
 use super::{Backend, ConnectionsSnapshot};
-use crate::domain::{local_connection, ConnectionConfig, ConnectionStatus};
+use crate::domain::{local_connection, ConnectionConfig, ConnectionStatus, LOCAL_CONNECTION_ID};
 use crate::{Error, Result};
 
 type SnapshotFuture = Pin<Box<dyn Future<Output = Result<ConnectionsSnapshot>> + Send>>;
@@ -192,7 +192,10 @@ impl Backend for FakeBackend {
         id: &str,
     ) -> Result<()> {
         self.record(format!("remove_connection {id}"));
-        Ok(())
+        match id == LOCAL_CONNECTION_ID {
+            true => Err(Error::Backend("the local connection stays".into())),
+            false => Ok(()),
+        }
     }
 
     async fn switch_connection(

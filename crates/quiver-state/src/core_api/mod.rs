@@ -10,15 +10,27 @@ use serde_json::Value;
 #[cfg(any(test, feature = "testing"))]
 mod fake;
 #[cfg(any(test, feature = "testing"))]
+mod fake_change;
+#[cfg(any(test, feature = "testing"))]
+mod fake_downloads;
+#[cfg(any(test, feature = "testing"))]
 pub mod fake_examples;
+#[cfg(any(test, feature = "testing"))]
+mod fake_queue;
 #[cfg(any(test, feature = "testing"))]
 mod fake_stream;
 #[cfg(any(test, feature = "testing"))]
 mod fake_stream_handle;
 #[cfg(any(test, feature = "testing"))]
-pub use fake::FakeCoreApi;
+mod fake_update;
+#[cfg(any(test, feature = "testing"))]
+pub use fake::{Call, FakeCoreApi};
 #[cfg(any(test, feature = "testing"))]
 pub use fake_stream_handle::FakeStreamHandle;
+
+mod pinned_api;
+
+pub use pinned_api::PinnedApi;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
@@ -107,8 +119,6 @@ pub trait CoreStream: Send {
 
 #[async_trait]
 pub trait CoreApi: Send + Sync {
-    /// One daemon call, envelope already unwrapped (see `transport::api::api_request`). `data` is
-    /// `None` for a 204 or a bare acknowledgement.
     async fn request(
         &self,
         method: Method,
@@ -116,13 +126,13 @@ pub trait CoreApi: Send + Sync {
         body: Option<Value>,
     ) -> Result<ApiResult<Option<Value>>, ApiError>;
 
-    /// Opens the stream at `path` (e.g. `/v0/arrow`). An `Err` means the connection could not be made.
     async fn open_stream(
         &self,
         path: &str,
     ) -> Result<Box<dyn CoreStream>, ApiError>;
 
-    /// `GET /v0/health` answered 2xx. Probed once, never retried.
+    async fn pin(&self) -> PinnedApi;
+
     async fn is_reachable(&self) -> bool;
 }
 

@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use muda::{ContextMenu, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
+use muda::{
+    CheckMenuItem, ContextMenu, IsMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem,
+};
 use quiver_platform::Tone;
 use raw_window_handle::RawWindowHandle;
 
@@ -40,27 +42,33 @@ pub async fn popup(
 fn fill(
     menu: &Menu,
     entries: &[MenuEntry],
-) -> Vec<Option<MenuId>> {
+) -> Vec<MenuId> {
     entries.iter().map(|entry| add(menu, entry)).collect()
 }
 
 fn add(
     menu: &Menu,
     entry: &MenuEntry,
-) -> Option<MenuId> {
-    let MenuEntry::Item(label) = entry else {
-        menu.append(&PredefinedMenuItem::separator()).ok();
-        return None;
-    };
-    let item = MenuItem::new(label, true, None);
-    menu.append(&item).ok();
-    Some(item.id().clone())
+) -> MenuId {
+    match entry {
+        MenuEntry::Item(label) => append(menu, &MenuItem::new(label, true, None)),
+        MenuEntry::Checked(label) => append(menu, &CheckMenuItem::new(label, true, true, None)),
+        MenuEntry::Separator => append(menu, &PredefinedMenuItem::separator()),
+    }
 }
 
-fn chosen(ids: &[Option<MenuId>]) -> Option<usize> {
+fn append(
+    menu: &Menu,
+    item: &impl IsMenuItem,
+) -> MenuId {
+    menu.append(item).ok();
+    item.id().clone()
+}
+
+fn chosen(ids: &[MenuId]) -> Option<usize> {
     MenuEvent::receiver()
         .try_iter()
-        .find_map(|event| ids.iter().position(|id| id.as_ref() == Some(&event.id)))
+        .find_map(|event| ids.iter().position(|id| *id == event.id))
 }
 
 fn show(

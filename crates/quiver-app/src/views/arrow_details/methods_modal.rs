@@ -5,17 +5,16 @@ use std::collections::HashSet;
 
 use gpui::prelude::*;
 use gpui::{div, px, Context, Entity, FontWeight, Render, SharedString, Window};
-use quiver_state::arrow_details::methods::{MethodName, MethodRow, MethodsModel};
+use quiver_state::arrow_details::old_page::methods::{MethodName, MethodRow, MethodsModel};
 use quiver_state::arrow_details::StepSpec;
 use quiver_state::i18n::en::{arrow, design};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    ActiveQuiver, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Dialog,
-    DialogDescription, DialogHeader, DialogPanel, DialogTitle, TrackedText,
+    ActiveQuiver, Dialog, DialogDescription, DialogHeader, DialogPanel, DialogTitle, IconButton,
+    IconButtonLook, IconName, Tag, TrackedText,
 };
 
-use super::parts::icons::{pict, Pict};
 use crate::model::{close_modal, AppModel};
 
 const ID: &str = "arrow-methods";
@@ -90,7 +89,7 @@ impl MethodsModal {
             .relative()
             .py(px(10.))
             .border_b_1()
-            .border_color(p.border)
+            .border_color(p.line)
             .child(
                 div()
                     .flex()
@@ -123,24 +122,25 @@ impl MethodsModal {
                             .children(row.description.clone()),
                     )
                     .child(
-                        Button::new(SharedString::from(format!("{id}.inspect")))
-                            .variant(ButtonVariant::Ghost)
-                            .size(ButtonSize::IconSm)
-                            .pressed(open)
-                            .child(pict(Pict::Info, 16., p.muted_foreground))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if !this.open.remove(&toggle_name) {
-                                    this.open.insert(toggle_name.clone());
-                                }
-                                cx.notify();
-                            }))
-                            .child(probe(
-                                format!("{id}.inspect"),
-                                Kind::Button,
-                                name.clone(),
-                                true,
-                                "",
-                            )),
+                        IconButton::new(
+                            SharedString::from(format!("{id}.inspect")),
+                            IconName::Info,
+                        )
+                        .look(IconButtonLook::Dialog)
+                        .selected(open)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if !this.open.remove(&toggle_name) {
+                                this.open.insert(toggle_name.clone());
+                            }
+                            cx.notify();
+                        }))
+                        .child(probe(
+                            format!("{id}.inspect"),
+                            Kind::Button,
+                            name.clone(),
+                            true,
+                            "",
+                        )),
                     ),
             )
             .when(open, |d| {
@@ -150,8 +150,8 @@ impl MethodsModal {
                         .p(px(10.))
                         .rounded(px(8.))
                         .border_1()
-                        .border_color(p.border)
-                        .bg(p.muted)
+                        .border_color(p.line)
+                        .bg(p.soft_strong)
                         .font_family(FontFamily::Mono.family())
                         .text_size(px(11.5))
                         .line_height(px(17.))
@@ -178,7 +178,7 @@ impl MethodsModal {
         div()
             .mt(px(16.))
             .child(
-                div().pb(px(8.)).border_b_1().border_color(p.border).child(
+                div().pb(px(8.)).border_b_1().border_color(p.line).child(
                     // Board ArrowMethodsAfter: 600 10.5px, letter-spacing 0.7px.
                     TrackedText::new(
                         label.to_uppercase(),
@@ -221,8 +221,8 @@ impl Render for MethodsModal {
                             .flex()
                             .items_center()
                             .gap(px(8.))
-                            .child(DialogTitle::new().text_size(px(16.)).child(title))
-                            .child(Badge::new().variant(BadgeVariant::Secondary).child(count)),
+                            .child(DialogTitle::new(title))
+                            .child(Tag::new(count)),
                     )
                     .child(DialogDescription::new().text_size(px(12.5)).child(note)),
             )

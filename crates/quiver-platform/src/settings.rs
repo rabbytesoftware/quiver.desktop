@@ -7,6 +7,8 @@
 //! a new one.
 
 use std::collections::BTreeMap;
+use std::fs::File;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -19,10 +21,19 @@ use crate::{Error, Result};
 /// File names the Tauri app used, under [`crate::AppPaths::data_dir`].
 pub const CONNECTIONS_FILE: &str = "connections.json";
 pub const DEVICE_FILE: &str = "device.json";
-/// Key of the saved remote connections inside [`CONNECTIONS_FILE`].
-pub const CONNECTIONS_KEY: &str = "connections";
+pub const LIBRARY_FILE: &str = "library.json";
+pub const ARROW_SETTINGS_FILE: &str = "arrow-settings.json";
 /// Key of this installation's pairing id inside [`DEVICE_FILE`].
 pub const DEVICE_ID_KEY: &str = "device_id";
+
+fn write_to_disk(
+    path: &Path,
+    text: &str,
+) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()
+}
 
 #[derive(Debug)]
 pub struct SettingsStore {
@@ -85,7 +96,21 @@ impl SettingsStore {
         self.get(key).ok().flatten()
     }
 
-    /// Sets `key` and writes the file.
+    pub fn update(
+        &self,
+        change: impl FnOnce(&mut BTreeMap<String, Value>),
+    ) -> Result<()> {
+        let mut entries = self.lock();
+        let mut changed = entries.clone();
+        change(&mut changed);
+        if changed == *entries {
+            return Ok(());
+        }
+        self.write(&changed)?;
+        *entries = changed;
+        Ok(())
+    }
+
     pub fn set<T: Serialize>(
         &self,
         key: &str,
@@ -95,22 +120,31 @@ impl SettingsStore {
             key: key.to_owned(),
             source,
         })?;
-        let mut entries = self.lock();
-        entries.insert(key.to_owned(), value);
-        self.write(&entries)
+        self.update(|entries| drop(entries.insert(key.to_owned(), value)))
     }
 
-    /// Removes `key` and writes the file. Returns whether it existed.
+    pub fn entries(&self) -> BTreeMap<String, Value> {
+        self.lock().clone()
+    }
+
+    pub fn keys(&self) -> Vec<String> {
+        self.lock().keys().cloned().collect()
+    }
+
     pub fn remove(
         &self,
         key: &str,
     ) -> Result<bool> {
-        let mut entries = self.lock();
-        let existed = entries.remove(key).is_some();
-        if existed {
-            self.write(&entries)?;
-        }
+        let existed = self.contains(key);
+        self.update(|entries| drop(entries.remove(key)))?;
         Ok(existed)
+    }
+
+    pub fn contains(
+        &self,
+        key: &str,
+    ) -> bool {
+        self.lock().contains_key(key)
     }
 
     fn write(
@@ -130,8 +164,7 @@ impl SettingsStore {
         })?;
         let mut tmp = self.path.clone().into_os_string();
         tmp.push(".tmp");
-        let tmp = PathBuf::from(tmp);
-        std::fs::write(&tmp, text).map_err(io)?;
+        write_to_disk(Path::new(&tmp), &text).map_err(io)?;
         std::fs::rename(&tmp, &self.path).map_err(io)
     }
 }
@@ -204,11 +237,50 @@ mod tests {
     }
 
     #[test]
+    fn the_library_file_keeps_one_value_for_each_host() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(LIBRARY_FILE);
+        let store = SettingsStore::open(&path).unwrap();
+        store.set("local", &"a").unwrap();
+        store.set("home-lab", &"b").unwrap();
+
+        let written: BTreeMap<String, String> =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(
+            written,
+            BTreeMap::from([
+                ("local".to_owned(), "a".to_owned()),
+                ("home-lab".to_owned(), "b".to_owned()),
+            ])
+        );
+    }
+
+    #[test]
+    fn a_value_that_could_not_be_written_is_written_the_next_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(LIBRARY_FILE);
+        let store = SettingsStore::open(&path).unwrap();
+        store.set("local", &"a").unwrap();
+        let in_the_way = dir.path().join("library.json.tmp");
+        std::fs::create_dir(&in_the_way).unwrap();
+        assert!(matches!(store.set("local", &"b"), Err(Error::Io { .. })));
+        assert_eq!(store.get::<String>("local").unwrap().as_deref(), Some("a"));
+        std::fs::remove_dir(&in_the_way).unwrap();
+        store.set("local", &"b").unwrap();
+        let written = SettingsStore::open(&path).unwrap();
+        assert_eq!(
+            written.entries(),
+            BTreeMap::from([("local".to_owned(), "b".into())])
+        );
+    }
+
+    #[test]
     fn remove_deletes_the_key_from_the_file() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("s.json");
         let store = SettingsStore::open(&path).unwrap();
         store.set("a", &1).unwrap();
+        assert_eq!(store.keys(), ["a"]);
         assert!(store.remove("a").unwrap());
         assert!(!store.remove("a").unwrap());
         assert_eq!(

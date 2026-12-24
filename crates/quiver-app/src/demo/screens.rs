@@ -1,7 +1,7 @@
 //! Demo data for Remote, the Arrow-app pane and the console: two saved connections, a running app whose
 //! page answers, and a few console lines.
 
-use quiver_state::console::{CoreVersions, NewEntry, Note, Stream, Support, Tone};
+use quiver_state::console::{CoreVersions, NewEntry, Note, Stream, Tone};
 use quiver_state::domain::{
     local_connection, ActiveRun, ArrowState, ArrowSurface, ConnectionConfig, ConnectionKind,
     ConnectionStatus, RuntimeUpdate, SurfaceMode,
@@ -62,6 +62,7 @@ pub fn seed(model: &AppModel) {
             }),
         }),
         last_return: None,
+        ..RuntimeUpdate::default()
     });
 }
 
@@ -181,5 +182,3 @@ pub fn console_entries() -> Vec<NewEntry> {
         },
     ]
 }
-
-pub const SUPPORT: Support = Support::Supported;

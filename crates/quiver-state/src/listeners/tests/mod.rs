@@ -9,16 +9,33 @@ use super::SelfAnnounceHook;
 use crate::connection::{ConnectionsSnapshot, FakeBackend};
 use crate::core_api::{FakeCoreApi, FakeStreamHandle, Method};
 use crate::domain::{
-    local_connection, ArrowState, ConnectionConfig, ConnectionKind, ConnectionStatus, Outcome,
+    local_connection, ArrowState, ArrowVariable, ConnectionConfig, ConnectionKind,
+    ConnectionStatus, Outcome, VariableType,
 };
+use crate::downloads::DownloadStore;
+use crate::library::LibraryStore;
 use crate::persistence::version::{CACHE_VERSION_KEY, QUIVER_CACHE_VERSION};
 use crate::persistence::{EntityCache, InMemoryKeyValueStore, KeyValueStore};
 use crate::queries::keys::{arrow_detail_key, collection_key, followed_collections_key, home_key};
-use crate::queries::QueryClient;
+use crate::queries::{Host, QueryClient};
+use crate::saved_settings::{in_memory_settings, SavedSettings};
 use crate::store::{ArrowStore, StatusStore};
 use crate::transport::ws_manager::WsManager;
 
 const LIST: &str = "/v0/arrow?user_installed=true";
+
+fn port() -> ArrowVariable {
+    ArrowVariable {
+        name: "PORT".into(),
+        description: String::new(),
+        var_type: VariableType::Number,
+        default: None,
+        values: None,
+        min: None,
+        max: None,
+        sensitive: None,
+    }
+}
 
 struct Hook {
     announced: mpsc::UnboundedSender<()>,
@@ -42,7 +59,11 @@ struct Rig {
     cache: Arc<EntityCache>,
     kv: Arc<InMemoryKeyValueStore>,
     arrows: ArrowStore,
+    library: LibraryStore,
     status: StatusStore,
+    host: Host,
+    downloads: DownloadStore,
+    saved: SavedSettings,
     queries: QueryClient,
     announced: mpsc::UnboundedReceiver<()>,
     announced_tx: mpsc::UnboundedSender<()>,
@@ -60,13 +81,17 @@ fn rig() -> Rig {
     let kv = Arc::new(InMemoryKeyValueStore::new());
     kv.set(CACHE_VERSION_KEY, QUIVER_CACHE_VERSION).unwrap();
     Rig {
-        api,
         backend: Arc::new(FakeBackend::new()),
         cache: Arc::new(EntityCache::in_memory()),
         kv,
         arrows: ArrowStore::default(),
+        library: LibraryStore::new(Arc::new(InMemoryKeyValueStore::new())),
         status: StatusStore::default(),
+        host: Host::new(Arc::new(api.clone()), Arc::default()),
+        downloads: DownloadStore::default(),
+        saved: in_memory_settings(),
         queries: QueryClient::new(),
+        api,
         announced,
         announced_tx,
     }
@@ -85,7 +110,11 @@ impl Rig {
             cache: self.cache.clone(),
             key_value: self.kv.clone(),
             arrows: self.arrows.clone(),
+            library: self.library.clone(),
             status: self.status.clone(),
+            host: self.host.clone(),
+            downloads: self.downloads.clone(),
+            saved: self.saved.clone(),
             queries: with_queries.then(|| self.queries.clone()),
             announce: Arc::new(Hook {
                 announced: self.announced_tx.clone(),
@@ -115,13 +144,20 @@ impl Rig {
         }
     }
 
-    /// Boots with the core not up yet, so the one start comes from the `ready` event alone.
     async fn ready(&self) -> Listeners {
+        self.ready_with("a@v1").await
+    }
+
+    async fn ready_with(
+        &self,
+        arrow: &str,
+    ) -> Listeners {
         self.api.set_reachable(false);
         let listeners = self.setup(None, true).await;
         self.backend.emit_status(ConnectionStatus::Ready);
         self.wait_status(ConnectionStatus::Ready).await;
-        self.wait_arrows(|a| a.entry("a@v1").is_some()).await;
+        self.wait_arrows(|arrows| arrows.entry(arrow).is_some())
+            .await;
         listeners
     }
 }
@@ -205,6 +241,7 @@ async fn adopts_the_connection_the_backend_reports_active() {
         connections: vec![local_connection(), remote],
         active_id: "remote-1".into(),
     });
+    rig.api.set_active_host("remote-1");
     let _l = rig.setup(None, true).await;
     rig.wait_arrows(|a| a.entry("a@v1").is_some()).await;
     assert_eq!(rig.cache.arrows_for("remote-1").len(), 1);
@@ -375,31 +412,6 @@ async fn a_successful_update_run_ending_re_reads_the_catalog() {
     );
 }
 
-#[test]
-fn only_a_successful_update_outcome_counts() {
-    use crate::domain::LastReturn;
-    let lr = |method: &str, outcome| {
-        Some(LastReturn {
-            method: method.into(),
-            outcome,
-        })
-    };
-    assert!(super::streams::is_successful_update(
-        lr("update", Outcome::Success).as_ref()
-    ));
-    assert!(super::streams::is_successful_update(
-        lr("_update", Outcome::Success).as_ref()
-    ));
-    assert!(!super::streams::is_successful_update(
-        lr("update", Outcome::Failed).as_ref()
-    ));
-    assert!(!super::streams::is_successful_update(
-        lr("update", Outcome::Cancelled).as_ref()
-    ));
-    assert!(!super::streams::is_successful_update(
-        lr("install", Outcome::Success).as_ref()
-    ));
-    assert!(!super::streams::is_successful_update(None));
-}
-
+mod hosts;
+mod library;
 mod lifecycle;

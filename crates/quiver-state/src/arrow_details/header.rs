@@ -2,9 +2,9 @@
 //! description, banner slot. The page has no tabs: header, then README left and Details right.
 
 use super::facts::ArrowFacts;
+use super::old_page::switch::can_switch;
 use super::platform::platform_supported_notice;
 use super::status::{compute_status, problem_message, ArrowProblem, ArrowStatus, LastRunFacts};
-use super::switch::can_switch;
 use crate::i18n::{Key, Params, Translator};
 
 /// What sits at the right of the namespace.

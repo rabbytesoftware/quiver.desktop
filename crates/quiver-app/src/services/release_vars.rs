@@ -84,17 +84,10 @@ impl ReleaseSource for NativeReleaseSource {
     }
 }
 
-/// The `QUIVER_RELEASE_*` variables an install or update of `namespace` must carry: none for any
-/// other arrow, the resolved asset's URL and checksum for Quiver's own row, or why they cannot be
-/// had (no network, no published checksum, ...).
-pub async fn resolve_release_variables(
+pub async fn asset_variables(
     source: &dyn ReleaseSource,
-    namespace: &str,
     tag: Option<&str>,
 ) -> Result<Vec<(String, String)>, ReleaseFailure> {
-    if !is_self_arrow(namespace) {
-        return Ok(Vec::new());
-    }
     let asset = source
         .resolve_release_asset(tag)
         .await
@@ -108,6 +101,17 @@ pub async fn resolve_release_variables(
         &asset.url,
         asset.checksum.as_deref().unwrap_or_default(),
     )
+}
+
+pub async fn resolve_release_variables(
+    source: &dyn ReleaseSource,
+    namespace: &str,
+    tag: Option<&str>,
+) -> Result<Vec<(String, String)>, ReleaseFailure> {
+    if !is_self_arrow(namespace) {
+        return Ok(Vec::new());
+    }
+    asset_variables(source, tag).await
 }
 
 #[cfg(test)]

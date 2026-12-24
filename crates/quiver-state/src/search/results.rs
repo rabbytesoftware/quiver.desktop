@@ -1,416 +1,306 @@
-//! The results screen model: what to show, in which shelf, and what to say when there is nothing.
-//! The sort and narrowing are view-level (they belong to the mount, and a new query is a new answer
-//! whose facets are not the old one's).
+mod answer;
+mod empty_state;
+mod results_input;
+mod results_model;
+mod shelves;
+mod source_line;
 
-use super::narrow::{apply_selection, Selection};
-use super::relevance::relevant_local;
-use super::sort::{sort_entries, SortKey};
-use crate::domain::{is_held, is_quiver_own_component, DiscoverySummary, SearchEntry};
-use crate::i18n::{en::design, en::search, Key, Params, Translator};
+use self::answer::whole_answer;
+use self::shelves::Shelves;
+use super::narrow::{apply_selection, is_narrowed};
+use super::offered::{offered_facets, FacetColumn};
+use super::sort::sort_entries;
+use crate::domain::SearchEntry;
+use crate::i18n::{en::search as text, Key};
 use crate::store::SearchPhase;
 
-pub struct ResultsInput<'a> {
-    pub query: &'a str,
-    pub phase: SearchPhase,
-    /// Lane A, ranked.
-    pub local: &'a [SearchEntry],
-    /// Lane B, arrival order.
-    pub streamed: &'a [SearchEntry],
-    pub summary: Option<&'a DiscoverySummary>,
-    pub local_error: bool,
-    pub pass_failed: bool,
-    pub show_self_components: bool,
-    pub selection: &'a Selection,
-    pub sort: SortKey,
-}
-
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub enum EmptyState {
-    /// Core is not reachable.
-    Unreachable,
-    /// Nothing has been asked for.
-    Idle,
-    /// The pass ended with refusals: says what happened without claiming every host answered.
-    WithRefusal,
-    EmptyEverywhere,
-}
-
-/// "Searched 2 sources · 1 unavailable" (plain words; the old "2 hosts · 1 refused").
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct SourceLine {
-    pub sources: usize,
-    pub unavailable: usize,
-}
-
-impl SourceLine {
-    pub fn text(
-        &self,
-        tr: &Translator,
-    ) -> String {
-        match self.unavailable_part(tr) {
-            None => self.sources_part(tr),
-            Some(unavailable) => format!("{} · {unavailable}", self.sources_part(tr)),
-        }
-    }
-
-    /// "Searched 2 sources": the pill's emphasised part (the old `font-medium text-foreground` span).
-    pub fn sources_part(
-        &self,
-        tr: &Translator,
-    ) -> String {
-        tr.t_count(design::SEARCH_SOURCES, self.sources)
-    }
-
-    /// "1 unavailable", only when a source refused.
-    pub fn unavailable_part(
-        &self,
-        tr: &Translator,
-    ) -> Option<String> {
-        (self.unavailable > 0)
-            .then(|| tr.t_with(design::SEARCH_UNAVAILABLE, &Params::count(self.unavailable)))
-    }
-}
-
-#[derive(Clone, PartialEq, Debug)]
-pub struct ResultsModel {
-    /// Shown count in the header ("2 results").
-    pub count: usize,
-    /// Shelf "In your vault": held arrows, ranked rows first.
-    pub vault: Vec<SearchEntry>,
-    /// Shelf "From the network".
-    pub network: Vec<SearchEntry>,
-    /// Network shelf still filling: shows skeleton tiles and "N so far".
-    pub discovering: bool,
-    /// The size of the whole answer before narrowing. The column cap is measured against this so
-    /// selecting a facet never resizes every tile under the cursor.
-    pub total: usize,
-    pub narrowed_to_nothing: bool,
-    /// The header is hidden for a blank query.
-    pub show_header: bool,
-    pub searching: bool,
-    pub pass_failed: bool,
-    /// Reordering a list that is still arriving would move cards out from under the cursor.
-    pub sortable: bool,
-    pub source_line: Option<SourceLine>,
-    pub empty: Option<EmptyState>,
-    /// The facet row is built from this: the whole answer, not the narrowed one (a facet that
-    /// disappears when selected cannot be unselected).
-    pub answer: Vec<SearchEntry>,
-}
+pub use empty_state::EmptyState;
+pub use results_input::ResultsInput;
+pub use results_model::ResultsModel;
+pub use source_line::SourceLine;
 
 pub fn build_results(input: &ResultsInput<'_>) -> ResultsModel {
-    // The local lane is narrowed to the query; a streamed result is a network hit and stays whole. One the
-    // local lane also holds shows only when that local copy was narrowed away, so an arrow is never on
-    // screen twice or lost.
-    let relevant = relevant_local(input.local, input.query);
-    let shown_namespaces: Vec<&str> = relevant.iter().map(|e| e.namespace.as_str()).collect();
-    let visible =
-        |e: &SearchEntry| input.show_self_components || !is_quiver_own_component(&e.namespace);
-    let answer: Vec<SearchEntry> = relevant
-        .iter()
-        .cloned()
-        .chain(
-            input
-                .streamed
-                .iter()
-                .filter(|e| !shown_namespaces.contains(&e.namespace.as_str()))
-                .cloned(),
-        )
-        .filter(visible)
-        .collect();
-    let shown = sort_entries(&apply_selection(&answer, input.selection), input.sort);
-
-    // Keyed on the entry, never on the lane: a discovered arrow the catalog already holds streams with
-    // `installed: true`, so the streamed band is not "things you lack".
-    let (vault, network): (Vec<_>, Vec<_>) = shown.iter().cloned().partition(is_held);
-    let refused = input
-        .summary
-        .map_or(0, |s| s.providers.iter().filter(|p| !p.ok).count());
+    let extensions = input.extensions();
+    let answer = whole_answer(input, &extensions);
+    let narrowed = apply_selection(&answer, input.selection);
+    let shown = sort_entries(&narrowed, input.sort);
+    let count = shown.len();
+    let Shelves { vault, network } = Shelves::of(input, shown, &extensions);
     let discovering = input.phase == SearchPhase::Discovering;
-
     ResultsModel {
-        count: shown.len(),
+        count,
+        count_label: count_label(input),
         vault,
+        vault_title: vault_title(input),
         network,
         discovering,
         total: answer.len(),
-        narrowed_to_nothing: shown.is_empty() && !answer.is_empty(),
-        show_header: !input.query.is_empty(),
+        narrowed_to_nothing: count == 0 && !answer.is_empty(),
+        show_header: !input.query.is_empty() || input.app_page.is_some(),
         searching: discovering,
         pass_failed: input.pass_failed,
-        sortable: matches!(input.phase, SearchPhase::Settled | SearchPhase::Local),
-        source_line: input.summary.map(|s| SourceLine {
-            sources: s.providers.len(),
-            unavailable: refused,
-        }),
-        empty: empty_state(input, !answer.is_empty(), refused),
+        sortable: is_settled(input),
+        source_line: input.summary.map(SourceLine::of),
+        empty: EmptyState::of(input, &answer),
+        facets: facets(input, &answer),
         answer,
     }
 }
 
-fn empty_state(
-    input: &ResultsInput<'_>,
-    has_results: bool,
-    refused: usize,
-) -> Option<EmptyState> {
-    if has_results {
-        return None;
-    }
-    if input.local_error {
-        return Some(EmptyState::Unreachable);
-    }
-    // Nothing asked for: gated on the query rather than on `Idle`, because `setQuery` empties the store
-    // before Lane A answers and a real query passes through `Idle` on its way in.
-    if input.query.trim().is_empty() {
-        return Some(EmptyState::Idle);
-    }
-    // The local window: Lane A answered but no host has been asked yet; "every host answered" would
-    // claim a network pass that has not started.
-    if matches!(
-        input.phase,
-        SearchPhase::Idle | SearchPhase::Local | SearchPhase::Discovering
-    ) {
-        return None;
-    }
-    // A timeout is a claim the network never got to make (spec 10.2); the header already states the failure.
-    if input.pass_failed {
-        return None;
-    }
-    if refused > 0 {
-        Some(EmptyState::WithRefusal)
-    } else {
-        Some(EmptyState::EmptyEverywhere)
+fn count_label(input: &ResultsInput<'_>) -> Key {
+    let is_whole_page = input.has_no_words() && !is_narrowed(input.selection);
+    match input.app_page {
+        Some(_) if is_whole_page => text::EXTENSIONS_COUNT,
+        _ => text::RESULTS_COUNT,
     }
 }
 
-impl EmptyState {
-    pub fn text(&self) -> Key {
-        match self {
-            Self::Unreachable => search::RESULTS_UNREACHABLE,
-            Self::Idle => search::RESULTS_IDLE,
-            Self::WithRefusal => search::RESULTS_EMPTY_WITH_REFUSAL,
-            Self::EmptyEverywhere => search::RESULTS_EMPTY_EVERYWHERE,
-        }
+fn vault_title(input: &ResultsInput<'_>) -> Key {
+    match input.app_page {
+        Some(_) => text::SHELF_INSTALLED,
+        None => text::SHELF_VAULT,
     }
+}
+
+fn is_settled(input: &ResultsInput<'_>) -> bool {
+    let has_only_installed = input.app_page.is_some() && input.has_no_words();
+    has_only_installed || matches!(input.phase, SearchPhase::Settled | SearchPhase::Local)
+}
+
+fn facets(
+    input: &ResultsInput<'_>,
+    answer: &[SearchEntry],
+) -> FacetColumn {
+    let accepts = input.app_page.map_or(&[][..], |page| page.accepts);
+    let asked: Vec<&str> = input
+        .summary
+        .map(|summary| {
+            let hosts = summary.providers.iter();
+            hosts.map(|provider| provider.host.as_str()).collect()
+        })
+        .unwrap_or_default();
+    offered_facets(answer, accepts, &asked, input.selection)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::relevance::fixtures::entry;
+    use super::results_input::fixtures::{held, network, settled, summary};
     use super::*;
-    use crate::domain::DiscoveryProvider;
+    use crate::domain::AcceptedType;
+    use crate::library::fixtures::{extension, plain};
+    use crate::library::ListedArrow;
+    use crate::search::narrow::{Facet, Selection};
+    use crate::search::AppPage;
 
-    fn held(
-        namespace: &str,
-        name: &str,
-    ) -> SearchEntry {
-        SearchEntry {
-            installed: true,
-            ..entry(namespace, name)
-        }
-    }
+    const APP: &str = "github.com/x/app@stable";
 
-    fn net(
-        namespace: &str,
-        name: &str,
-    ) -> SearchEntry {
-        SearchEntry {
-            provenance: None,
-            ..entry(namespace, name)
-        }
-    }
-
-    fn summary(ok: &[bool]) -> DiscoverySummary {
-        DiscoverySummary {
-            job_id: "j".into(),
-            query: "q".into(),
-            found: 0,
-            verified: 0,
-            skipped: 0,
-            providers: ok
-                .iter()
-                .map(|ok| DiscoveryProvider {
-                    host: "h".into(),
-                    ok: *ok,
-                    returned: 0,
-                    reason: None,
-                    retry_after: None,
-                })
-                .collect(),
-        }
-    }
-
-    fn input<'a>(
-        local: &'a [SearchEntry],
-        streamed: &'a [SearchEntry],
-        selection: &'a Selection,
-    ) -> ResultsInput<'a> {
-        ResultsInput {
-            query: "rust",
-            phase: SearchPhase::Settled,
-            local,
-            streamed,
-            summary: None,
-            local_error: false,
+    fn nothing_found() -> ResultsModel {
+        ResultsModel {
+            count: 0,
+            count_label: text::RESULTS_COUNT,
+            vault: vec![],
+            vault_title: text::SHELF_VAULT,
+            network: vec![],
+            discovering: false,
+            total: 0,
+            narrowed_to_nothing: false,
+            show_header: true,
+            searching: false,
             pass_failed: false,
-            show_self_components: true,
-            selection,
-            sort: SortKey::Relevance,
+            sortable: true,
+            source_line: None,
+            empty: None,
+            facets: FacetColumn::default(),
+            answer: vec![],
+        }
+    }
+
+    fn without_row(found: &SearchEntry) -> ListedArrow {
+        ListedArrow {
+            found: found.clone(),
+            row: None,
         }
     }
 
     #[test]
-    fn held_arrows_go_to_the_vault_shelf_whichever_lane_they_came_from() {
-        let local = [held("github.com/a/rust-one", "rust one")];
-        let streamed = [
-            held("github.com/b/rust-two", "rust two"),
-            net("github.com/c/rust-three", "rust three"),
-        ];
-        let none = Selection::default();
-        let model = build_results(&input(&local, &streamed, &none));
-        assert_eq!(model.vault.len(), 2);
-        assert_eq!(model.network.len(), 1);
-        assert_eq!(model.count, 3);
+    fn a_general_search_has_the_vault_then_the_network() {
+        let mine = held("github.com/a/rust-one", "rust one");
+        let new = network("github.com/c/rust-two", "rust two");
+        let asked = summary(&[true, false]);
+        let input = ResultsInput {
+            local: std::slice::from_ref(&mine),
+            streamed: std::slice::from_ref(&new),
+            summary: Some(&asked),
+            ..settled("rust")
+        };
+        let answer = vec![mine.clone(), new.clone()];
+        assert_eq!(
+            build_results(&input),
+            ResultsModel {
+                count: 2,
+                total: 2,
+                vault: vec![without_row(&mine)],
+                network: vec![without_row(&new)],
+                source_line: Some(SourceLine {
+                    sources: 2,
+                    unavailable: 1,
+                }),
+                facets: offered_facets(
+                    &answer,
+                    &[],
+                    &["github.com", "github.com"],
+                    &Selection::default()
+                ),
+                answer,
+                ..nothing_found()
+            }
+        );
     }
 
     #[test]
-    fn the_local_lane_is_narrowed_to_the_query_but_the_network_stays_whole() {
-        let local = [
-            held("github.com/a/rust-one", "rust one"),
-            held("github.com/a/unrelated", "unrelated"),
-        ];
-        let streamed = [net("github.com/c/other", "other")];
-        let none = Selection::default();
-        let model = build_results(&input(&local, &streamed, &none));
-        assert_eq!(model.count, 2);
-        assert_eq!(model.vault[0].name, "rust one");
-        assert_eq!(model.network[0].name, "other");
-    }
-
-    #[test]
-    fn an_arrow_is_never_on_screen_twice() {
-        let a = held("github.com/a/rust-one", "rust one");
-        let local = [a.clone()];
-        let streamed = [a];
-        let none = Selection::default();
-        assert_eq!(build_results(&input(&local, &streamed, &none)).count, 1);
-    }
-
-    #[test]
-    fn a_streamed_copy_shows_when_the_local_one_was_narrowed_away() {
-        let local = [held("github.com/a/unrelated", "unrelated")];
-        let streamed = [held("github.com/a/unrelated", "unrelated")];
-        let none = Selection::default();
-        assert_eq!(build_results(&input(&local, &streamed, &none)).count, 1);
-    }
-
-    #[test]
-    fn quivers_own_components_hide_when_asked() {
-        let streamed = [
-            net("github.com/rabbytesoftware/quiver.core", "rust core"),
-            net("github.com/x/rust", "rust"),
-        ];
-        let none = Selection::default();
-        let mut i = input(&[], &streamed, &none);
-        assert_eq!(build_results(&i).count, 2);
-        i.show_self_components = false;
-        assert_eq!(build_results(&i).count, 1);
-    }
-
-    #[test]
-    fn narrowing_to_nothing_is_said_not_silently_ignored_and_total_ignores_the_selection() {
-        let streamed = [net("github.com/x/rust", "rust")];
+    fn narrowing_to_nothing_is_not_an_empty_answer() {
+        let new = network("github.com/x/rust", "rust");
         let selection = Selection {
             host: vec!["codeberg.org".into()],
-            tag: vec![],
+            ..Selection::default()
         };
-        let model = build_results(&input(&[], &streamed, &selection));
-        assert!(model.narrowed_to_nothing);
-        assert_eq!((model.count, model.total), (0, 1));
-        assert!(model.empty.is_none());
+        let input = ResultsInput {
+            streamed: std::slice::from_ref(&new),
+            selection: &selection,
+            ..settled("rust")
+        };
+        let answer = vec![new.clone()];
+        assert_eq!(
+            build_results(&input),
+            ResultsModel {
+                total: 1,
+                narrowed_to_nothing: true,
+                facets: offered_facets(&answer, &[], &[], &selection),
+                answer,
+                ..nothing_found()
+            }
+        );
     }
 
     #[test]
-    fn the_header_hides_for_a_blank_query_and_the_idle_line_shows() {
-        let none = Selection::default();
-        let mut i = input(&[], &[], &none);
-        i.query = "";
-        let model = build_results(&i);
-        assert!(!model.show_header);
-        assert_eq!(model.empty, Some(EmptyState::Idle));
-    }
-
-    #[test]
-    fn empty_states_follow_the_phase_and_the_refusals() {
-        let none = Selection::default();
-        let mut i = input(&[], &[], &none);
-        i.local_error = true;
-        assert_eq!(build_results(&i).empty, Some(EmptyState::Unreachable));
-        i.local_error = false;
-        for early in [
-            SearchPhase::Idle,
-            SearchPhase::Local,
-            SearchPhase::Discovering,
-        ] {
-            i.phase = early;
-            assert_eq!(build_results(&i).empty, None, "{early:?}");
-        }
-        i.phase = SearchPhase::Settled;
-        assert_eq!(build_results(&i).empty, Some(EmptyState::EmptyEverywhere));
-        let refused = summary(&[true, false]);
-        i.summary = Some(&refused);
-        assert_eq!(build_results(&i).empty, Some(EmptyState::WithRefusal));
-        i.pass_failed = true;
-        assert_eq!(build_results(&i).empty, None);
+    fn a_blank_search_has_no_header() {
+        assert_eq!(
+            build_results(&settled("")),
+            ResultsModel {
+                show_header: false,
+                empty: Some(EmptyState::Idle),
+                ..nothing_found()
+            }
+        );
     }
 
     #[test]
     fn sorting_waits_for_the_answer_to_stop_moving() {
-        let none = Selection::default();
-        let mut i = input(&[], &[], &none);
-        for (phase, sortable) in [
-            (SearchPhase::Settled, true),
-            (SearchPhase::Local, true),
-            (SearchPhase::Discovering, false),
-            (SearchPhase::Settling, false),
+        for (phase, sortable, discovering) in [
+            (SearchPhase::Local, true, false),
+            (SearchPhase::Discovering, false, true),
+            (SearchPhase::Settling, false, false),
         ] {
-            i.phase = phase;
-            assert_eq!(build_results(&i).sortable, sortable, "{phase:?}");
+            let input = ResultsInput {
+                phase,
+                pass_failed: true,
+                ..settled("rust")
+            };
+            assert_eq!(
+                build_results(&input),
+                ResultsModel {
+                    sortable,
+                    discovering,
+                    searching: discovering,
+                    pass_failed: true,
+                    ..nothing_found()
+                },
+                "{phase:?}"
+            );
         }
-        i.phase = SearchPhase::Discovering;
-        let model = build_results(&i);
-        assert!(model.discovering && model.searching);
     }
 
     #[test]
-    fn the_source_line_says_it_in_plain_words() {
-        let tr = Translator::default();
-        assert_eq!(
-            SourceLine {
-                sources: 2,
-                unavailable: 1
-            }
-            .text(&tr),
-            "Searched 2 sources · 1 unavailable"
-        );
-        assert_eq!(
-            SourceLine {
-                sources: 1,
-                unavailable: 0
-            }
-            .text(&tr),
-            "Searched 1 source"
-        );
-        let s = summary(&[true, true, false]);
-        let none = Selection::default();
-        let mut i = input(&[], &[], &none);
-        i.summary = Some(&s);
-        assert_eq!(
-            build_results(&i).source_line,
-            Some(SourceLine {
-                sources: 3,
-                unavailable: 1
-            })
-        );
+    fn an_apps_page_shows_what_is_installed_until_something_is_typed() {
+        let library = [
+            plain(APP),
+            extension("github.com/a/lint@v1", "github.com/x/app", Some(APP)),
+            extension("github.com/a/rust-tool@v1", "github.com/x/app", Some(APP)),
+        ];
+        let accepts = [AcceptedType {
+            key: "theme".into(),
+            label: "Theme".into(),
+            plural: "Themes".into(),
+        }];
+        let page = AppPage {
+            namespace: APP,
+            accepts: &accepts,
+        };
+        let new = network("github.com/b/rust-new", "rust new");
+        let streamed = [new.clone()];
+        let installed = super::super::app_page::installed_in(&library[1..]);
+        let listed = |number: usize| ListedArrow {
+            found: installed[number].clone(),
+            row: Some(library[number + 1].clone()),
+        };
+        let nothing_typed = ResultsInput {
+            phase: SearchPhase::Idle,
+            app_page: Some(&page),
+            library: &library,
+            ..settled("")
+        };
+        let typed = ResultsInput {
+            app_page: Some(&page),
+            library: &library,
+            streamed: &streamed,
+            ..settled("rust")
+        };
+        for (input, count_label, vault, network, answer, themes) in [
+            (
+                nothing_typed,
+                text::EXTENSIONS_COUNT,
+                vec![listed(0), listed(1)],
+                vec![],
+                installed.clone(),
+                2,
+            ),
+            (
+                typed,
+                text::RESULTS_COUNT,
+                vec![listed(1)],
+                vec![without_row(&new)],
+                vec![installed[1].clone(), new.clone()],
+                1,
+            ),
+        ] {
+            assert_eq!(
+                build_results(&input),
+                ResultsModel {
+                    count: answer.len(),
+                    total: answer.len(),
+                    count_label,
+                    vault,
+                    vault_title: text::SHELF_INSTALLED,
+                    network,
+                    facets: FacetColumn {
+                        types: vec![Facet {
+                            value: "theme".into(),
+                            label: "Themes".into(),
+                            count: themes,
+                            is_chosen: false,
+                        }],
+                        hosts: vec![Facet {
+                            value: "github.com".into(),
+                            label: "github.com".into(),
+                            count: answer.len(),
+                            is_chosen: false,
+                        }],
+                        ..FacetColumn::default()
+                    },
+                    answer,
+                    ..nothing_found()
+                }
+            );
+        }
     }
 }

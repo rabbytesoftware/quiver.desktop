@@ -1,0 +1,127 @@
+use super::*;
+
+pub(super) struct Rig {
+    pub(super) api: FakeCoreApi,
+    pub(super) arrows: ArrowStore,
+    pub(super) saved: SavedSettings,
+    pub(super) host: Host,
+    pub(super) starts: Starts,
+    pub(super) release: FakeRelease,
+}
+
+pub(super) fn rig() -> Rig {
+    rig_with(in_memory_settings())
+}
+
+pub(super) fn rig_with(saved: SavedSettings) -> Rig {
+    rig_with_limits(saved, KeychainLimits::default())
+}
+
+pub(super) fn rig_with_limits(
+    saved: SavedSettings,
+    limits: KeychainLimits,
+) -> Rig {
+    let api = FakeCoreApi::with_examples().unwrap();
+    api.route(Method::Get, &format!("{PATH}/manifest"), manifest());
+    for method in ["install", "execute", "stop", "backup", "uninstall"] {
+        api.route_status(Method::Post, &format!("{RUN}/{method}"), 202, None);
+    }
+    api.route_status(Method::Post, PATH, 201, None);
+    let core: Arc<dyn CoreApi> = Arc::new(api.clone());
+    let host = Host::new(core.clone(), Arc::default());
+    let release = FakeRelease::default();
+    let arrows = ArrowStore::default();
+    let starts = Starts::new(
+        core,
+        host.clone(),
+        arrows.clone(),
+        saved.clone(),
+        QueryClient::new(),
+        Arc::new(release.clone()),
+        limits,
+    );
+    Rig {
+        api,
+        arrows,
+        saved,
+        host,
+        starts,
+        release,
+    }
+}
+
+impl Rig {
+    pub(super) async fn save(
+        &self,
+        arrow: &str,
+        variable: &ArrowVariable,
+        value: &str,
+    ) {
+        self.saved
+            .save(LOCAL_CONNECTION_ID, arrow, variable, value)
+            .await
+            .unwrap();
+    }
+
+    pub(super) async fn ask(
+        &self,
+        action: Action,
+    ) -> StartAnswer {
+        let request = StartRequest::new(LOCAL_CONNECTION_ID, GAME, action);
+        self.starts.start(&request).await.unwrap()
+    }
+
+    pub(super) async fn agree(
+        &self,
+        action: Action,
+        permissions: Vec<ConsentPermission>,
+    ) -> StartAnswer {
+        let request = StartRequest {
+            allowed: permissions,
+            ..StartRequest::new(LOCAL_CONNECTION_ID, GAME, action)
+        };
+        self.starts.start(&request).await.unwrap()
+    }
+
+    pub(super) fn posts(&self) -> Vec<(String, Option<Value>)> {
+        self.api
+            .calls()
+            .into_iter()
+            .filter(|call| call.method == Method::Post)
+            .map(|call| (call.path, call.body))
+            .collect()
+    }
+
+    pub(super) fn change_detail(
+        &self,
+        change: impl FnOnce(&mut Value),
+    ) {
+        let mut detail: Value = serde_json::from_str(ARROW_DETAIL).unwrap();
+        change(&mut detail);
+        self.api.route(Method::Get, PATH, detail);
+    }
+
+    pub(super) fn in_library(
+        &self,
+        state: ArrowState,
+    ) {
+        let record = ArrowCatalogRecord {
+            namespace: GAME.into(),
+            name: "Game".into(),
+            ..ArrowCatalogRecord::default()
+        };
+        self.arrows.set_catalog(&[record]);
+        self.becomes(state);
+    }
+
+    pub(super) fn becomes(
+        &self,
+        state: ArrowState,
+    ) {
+        self.arrows.apply_runtime_update(RuntimeUpdate {
+            namespace: GAME.into(),
+            state,
+            ..RuntimeUpdate::default()
+        });
+    }
+}

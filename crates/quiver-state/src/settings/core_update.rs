@@ -68,15 +68,18 @@ pub enum CoreUpdateNote {
     None,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CoreUpdateStep {
+    Check,
+    Update,
+}
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct CoreUpdateRows {
     pub installed: Option<String>,
-    /// `None` reads as "up to date".
     pub available: Option<String>,
     pub note: CoreUpdateNote,
-    pub show_retry: bool,
-    /// Retry reruns the update when the update itself failed, else the check.
-    pub retry_is_update: bool,
+    pub retry: Option<CoreUpdateStep>,
     pub check_enabled: bool,
     pub show_update: bool,
     pub update_enabled: bool,
@@ -107,37 +110,43 @@ fn same_release(
     !resolved.is_empty() && (available == resolved || bare(available) == bare(resolved))
 }
 
-pub fn build_core_update(input: &CoreUpdateInput<'_>) -> CoreUpdateRows {
-    // A release the daemon already runs (it just swapped to it) is not an update.
-    let available_ref = input
-        .available_ref
-        .filter(|a| !same_release(a, input.resolved_ref));
-    let updating = input.state == RunState::Updating || input.update_pending;
-    let failure = input.update_error.or(input.recheck_error);
-    let failed_run = match input.problem {
-        Some(ArrowProblem::Failed { detail }) if !updating && failure.is_none() => {
-            Some(detail.clone())
+fn what_failed<'a>(input: &CoreUpdateInput<'a>) -> Option<(CoreUpdateStep, &'a ActionFailure)> {
+    let update = input.update_error.map(|err| (CoreUpdateStep::Update, err));
+    let check = input.recheck_error.map(|err| (CoreUpdateStep::Check, err));
+    update.or(check)
+}
+
+fn note(
+    failure: Option<&ActionFailure>,
+    is_updating: bool,
+    problem: Option<&ArrowProblem>,
+) -> CoreUpdateNote {
+    match (failure, is_updating, problem) {
+        (Some(failure), ..) => CoreUpdateNote::Failure(failure.message.clone()),
+        (None, true, _) => CoreUpdateNote::Restarts,
+        (None, false, Some(ArrowProblem::Failed { detail })) => {
+            CoreUpdateNote::FailedRun(detail.clone())
         }
-        _ => None,
-    };
-    let note = if let Some(f) = failure {
-        CoreUpdateNote::Failure(f.message.clone())
-    } else if updating {
-        CoreUpdateNote::Restarts
-    } else if let Some(detail) = failed_run {
-        CoreUpdateNote::FailedRun(detail)
-    } else {
-        CoreUpdateNote::None
-    };
+        (None, false, _) => CoreUpdateNote::None,
+    }
+}
+
+pub fn build_core_update(input: &CoreUpdateInput<'_>) -> CoreUpdateRows {
+    let available = input
+        .available_ref
+        .filter(|available| !same_release(available, input.resolved_ref));
+    let is_updating = input.state == RunState::Updating || input.update_pending;
+    let failed = what_failed(input);
     CoreUpdateRows {
         installed: (!input.resolved_ref.is_empty()).then(|| input.resolved_ref.to_owned()),
-        available: available_ref.map(str::to_owned),
-        note,
-        show_retry: failure.is_some_and(is_retryable),
-        retry_is_update: input.update_error.is_some(),
-        check_enabled: !(updating || input.recheck_pending),
-        show_update: available_ref.is_some(),
-        update_enabled: !updating,
+        available: available.map(str::to_owned),
+        note: note(failed.map(|(_, err)| err), is_updating, input.problem),
+        retry: failed
+            .filter(|(_, err)| is_retryable(err))
+            .map(|(step, _)| step),
+        check_enabled: !(is_updating || input.recheck_pending),
+        show_update: available.is_some(),
+        update_enabled: !is_updating,
     }
 }
 
@@ -227,27 +236,23 @@ mod tests {
     }
 
     #[test]
-    fn a_failure_wins_and_retry_reruns_what_failed() {
-        let err = fail(Some(500));
-        let rows = build_core_update(&CoreUpdateInput {
-            update_error: Some(&err),
-            ..input()
-        });
-        assert_eq!(rows.note, CoreUpdateNote::Failure("nope".into()));
-        assert!(rows.show_retry && rows.retry_is_update);
-        let rows = build_core_update(&CoreUpdateInput {
-            recheck_error: Some(&err),
-            ..input()
-        });
-        assert!(rows.show_retry && !rows.retry_is_update);
-        let refused = fail(Some(422));
-        assert!(
-            !build_core_update(&CoreUpdateInput {
-                update_error: Some(&refused),
+    fn a_failure_wins_and_retry_repeats_what_failed() {
+        let (busy, refused) = (fail(Some(500)), fail(Some(422)));
+        for (update_error, recheck_error, retry) in [
+            (Some(&busy), None, Some(CoreUpdateStep::Update)),
+            (None, Some(&busy), Some(CoreUpdateStep::Check)),
+            (Some(&busy), Some(&busy), Some(CoreUpdateStep::Update)),
+            (Some(&refused), None, None),
+            (None, Some(&refused), None),
+        ] {
+            let rows = build_core_update(&CoreUpdateInput {
+                update_error,
+                recheck_error,
                 ..input()
-            })
-            .show_retry
-        );
+            });
+            let expected = (CoreUpdateNote::Failure("nope".into()), retry);
+            assert_eq!((rows.note, rows.retry), expected);
+        }
     }
 
     #[test]

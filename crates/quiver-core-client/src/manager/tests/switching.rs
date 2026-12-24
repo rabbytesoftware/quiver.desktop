@@ -3,23 +3,15 @@ use crate::bridge::open_bridge;
 use std::time::Duration;
 use tokio::net::TcpListener;
 
-/// A switch leaves every stream of the outgoing connection behind unless it
-/// retires them: their ids address a peer the app has just left, and their
-/// JS will never call `ws_close` for them because it reopens fresh ids
-/// against the new connection instead. Nothing else can end them — the peer
-/// here never reacts, which is exactly what a wedged or remote daemon looks
-/// like — so the reader finishing IS the proof that the switch retired it,
-/// and with it that the socket came back.
 #[tokio::test]
 async fn a_switch_retires_the_outgoing_connections_streams() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let addr = listener.local_addr().expect("addr");
     tokio::spawn(async move {
         if let Ok((stream, _)) = listener.accept().await {
             if let Ok(_ws) = tokio_tungstenite::accept_async(stream).await {
-                // Upgraded, then never polled again.
                 std::future::pending::<()>().await;
             }
         }
@@ -43,8 +35,6 @@ async fn a_switch_retires_the_outgoing_connections_streams() {
 
     retire_streams_and_teardown(&bridge, &outgoing).await;
 
-    // A timeout rather than a plain await: without the retirement this hangs
-    // forever, and a hung suite is a worse signal than a failed assertion.
     tokio::time::timeout(Duration::from_secs(5), reader)
         .await
         .expect(
@@ -58,9 +48,6 @@ async fn a_switch_retires_the_outgoing_connections_streams() {
         torn_down.load(Ordering::Relaxed),
         "the outgoing connection must still be torn down"
     );
-    // Cloned out of the mutex before asserting: `assert!` evaluates its format
-    // arguments while the condition's temporary guard is still alive, and
-    // locking a std `Mutex` twice on one thread deadlocks.
     let announced = announced.lock().unwrap().clone();
     assert!(
         announced.is_empty(),
@@ -116,13 +103,9 @@ async fn a_switch_that_never_finishes_preparing_still_leaves_the_app_readable() 
     switching.abort();
 }
 
-/// A switch that cannot be completed must leave the previous connection —
-/// and its streams — exactly as they were. `switch_to` must not touch
-/// `active` until `prepare` has succeeded, which is why the build and start
-/// halves live inside `prepare` rather than around it.
 #[tokio::test]
 async fn a_switch_whose_preparation_fails_changes_nothing() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let addr = listener.local_addr().expect("addr");
@@ -170,6 +153,35 @@ async fn a_switch_whose_preparation_fails_changes_nothing() {
 
     bridge.close_all();
     let _ = tokio::time::timeout(Duration::from_secs(5), reader).await;
+}
+
+#[tokio::test]
+async fn a_switch_tells_who_is_active_before_it_tells_how_it_went() {
+    for status in [CoreStatus::Ready, CoreStatus::Disconnected] {
+        let h = harness(
+            StubConnection::boxed("local", Arc::new(AtomicBool::new(false))),
+            None,
+        );
+        let held = held_outcome::HeldOutcome::new(h.events.clone());
+        h.manager
+            .switch_to(async move {
+                held.emit_core_status(CoreStatus::Starting);
+                held.emit_core_status(status);
+                let remote = StubConnection::boxed_of_kind("remote-1", ConnectionKind::Remote);
+                Ok((remote, status))
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            *h.events.told.lock().unwrap(),
+            [
+                "Starting".to_string(),
+                "remote-1".into(),
+                format!("{status:?}")
+            ]
+        );
+        assert_eq!(h.manager.active_connection().await.id, "remote-1");
+    }
 }
 
 /// A successful switch installs the new connection and retires the outgoing

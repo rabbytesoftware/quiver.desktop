@@ -7,9 +7,9 @@ use std::collections::BTreeMap;
 use quiver_state::domain::{
     ActiveRun, ArrowChannel, ArrowCredit, ArrowDependency, ArrowDetail, ArrowEntry, ArrowLifecycle,
     ArrowMedia, ArrowMethod, ArrowPort, ArrowRequirement, ArrowState, ArrowStepDefinition,
-    ArrowTarget, ArrowVariable, AvailableVersion, ChannelKind, DependencyType, LastReturnDetail,
-    Outcome, Overridable, PortProtocol, SelectorKind, SignalKind, StepBase, StepProgress,
-    StepStatus, VariableType,
+    ArrowTarget, ArrowVariable, AvailableVersion, ChannelKind, DependencyType, LastReturn, Outcome,
+    Overridable, PortProtocol, SelectorKind, SignalKind, StepBase, StepProgress, StepStatus,
+    VariableType,
 };
 use quiver_state::namespace::bare_namespace;
 
@@ -370,6 +370,7 @@ fn generic(
         readme: None,
         dependencies: vec![],
         dependents: vec![],
+        ..ArrowDetail::default()
     }
 }
 
@@ -388,12 +389,12 @@ fn last_return(
     method: &str,
     outcome: Outcome,
     steps: Vec<StepProgress>,
-) -> LastReturnDetail {
-    LastReturnDetail {
+) -> LastReturn {
+    LastReturn {
         method: method.into(),
         outcome,
-        variables: BTreeMap::new(),
         steps,
+        ..LastReturn::default()
     }
 }
 

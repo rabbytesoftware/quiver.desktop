@@ -1,13 +1,11 @@
-//! The two shelves ("In your vault", "From the network") and the empty state.
-
 use gpui::prelude::*;
 use gpui::{div, px, Context, IntoElement};
-use quiver_state::domain::SearchEntry;
 use quiver_state::i18n::en::{app, search as keys};
+use quiver_state::library::ListedArrow;
 use quiver_state::search::{EmptyState, ResultsModel};
 use quiver_state::tile::TileInput;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Button, ButtonVariant, TrackedText};
+use quiver_ui::{ActiveQuiver, Button, TrackedText};
 
 use crate::views::grid_page::{notice, skeleton, tile_grid};
 use crate::views::search::SearchView;
@@ -45,21 +43,21 @@ fn shelf_label(
                 .text_color(p.muted_foreground)
                 .child(count.clone()),
         )
-        .child(div().flex_1().h(px(1.)).bg(p.border))
+        .child(div().flex_1().h(px(1.)).bg(p.line))
         .child(probe(id, Kind::Other, label, true, count))
 }
 
 fn tiles(
     view: &SearchView,
-    entries: &[SearchEntry],
+    listed: &[ListedArrow],
     width: f32,
     cx: &Context<SearchView>,
 ) -> gpui::Div {
-    tile_grid(entries.iter().map(|entry| {
+    tile_grid(listed.iter().map(|arrow| {
         tile(
             "search",
-            &TileInput::from_search_entry(entry),
-            quiver_ui::TileSize::Custom(width),
+            &TileInput::from_listed(arrow),
+            width,
             &view.app,
             cx,
         )
@@ -75,7 +73,7 @@ pub fn shelves(
 ) -> impl IntoElement {
     let a = view.app.read(cx);
     let (vault, network, so_far) = (
-        a.t(keys::SHELF_VAULT),
+        a.t(model.vault_title),
         a.t(keys::SHELF_NETWORK),
         a.translator.t_with(
             keys::SHELF_SO_FAR,
@@ -136,7 +134,6 @@ pub fn empty(
         let query = view.query.clone();
         let session = view.session.clone();
         Button::new("search.error.retry")
-            .variant(ButtonVariant::Outline)
             .label(retry.clone())
             .child(probe("search.error.retry", Kind::Button, retry, true, ""))
             .on_click(move |_, _, _| session.restart(&query))

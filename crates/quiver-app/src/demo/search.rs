@@ -19,17 +19,17 @@ fn entry(
         description: description.into(),
         tags: tags.iter().map(|t| (*t).into()).collect(),
         icon: None,
-        // The library's Minecraft row has the banner (the old mock's only one), so its search card does too.
         banner: (namespace == "github.com/rabbyte/minecraft").then(|| "demo".into()),
         versions: vec!["v1".into()],
         compatible_os: vec![],
         provenance: None,
         installed: held,
         known: true,
-        stars,
+        stars: Some(stars),
         source: Some("github.com".into()),
         origin: None,
         confidence: None,
+        ..SearchEntry::default()
     }
 }
 
@@ -126,7 +126,6 @@ fn pool() -> Vec<SearchEntry> {
     ]
 }
 
-/// What the store holds after a finished pass for `query` (nothing for a blank one).
 pub fn seed(
     store: &SearchStore,
     query: &str,

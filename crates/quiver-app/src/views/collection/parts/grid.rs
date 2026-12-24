@@ -6,15 +6,16 @@ use quiver_state::arrow_details::RunState;
 use quiver_state::collection::{grid_items, is_member_installed, GridItem, MemberTile};
 use quiver_state::domain::CollectionDetail;
 use quiver_state::i18n::en::design;
+use quiver_state::namespace::name_in;
 use quiver_state::queries::keys::collection_key;
 use quiver_state::tile::{BadgePolicy, TileInput};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, TileSize};
+use quiver_ui::ActiveQuiver;
 
 use crate::model::Route;
 use crate::views::collection::CollectionView;
 use crate::views::grid_page::tile_grid;
-use crate::views::tiles::tile;
+use crate::views::tiles::{tile, COMPACT_WIDTH};
 
 fn input(
     member: &MemberTile,
@@ -35,7 +36,6 @@ fn input(
     }
 }
 
-/// A member that did not resolve: same width as a tile, tap to read the collection again.
 fn unresolved(
     view: &CollectionView,
     route: &str,
@@ -50,16 +50,11 @@ fn unresolved(
     let queries = a.services.queries.clone();
     let key = collection_key(&view.id);
     let id = format!("collection.unresolved.{route}");
-    let name = route
-        .split('@')
-        .next()
-        .and_then(|bare| bare.rsplit('/').next())
-        .unwrap_or(route)
-        .to_owned();
+    let name = name_in(route).to_owned();
     div()
         .id(gpui::SharedString::from(id.replace('.', "-")))
         .relative()
-        .w(px(TileSize::Compact.width()))
+        .w(px(COMPACT_WIDTH))
         .flex()
         .flex_col()
         .gap(px(8.))
@@ -67,11 +62,11 @@ fn unresolved(
         .on_click(move |_, _, _| queries.invalidate(&key))
         .child(
             div()
-                .h(px(TileSize::Compact.width() / 2.))
+                .h(px(COMPACT_WIDTH / 2.))
                 .rounded(px(12.))
                 .border_1()
                 .border_dashed()
-                .border_color(p.border)
+                .border_color(p.line)
                 .flex()
                 .flex_col()
                 .justify_center()
@@ -108,13 +103,7 @@ pub fn members(
 ) -> impl IntoElement {
     let width =
         crate::views::grid_page::grid_tile_width(&view.app, window, detail.arrows.len(), cx);
-    let library: Vec<String> = view
-        .app
-        .read(cx)
-        .services
-        .arrows
-        .store()
-        .read(|s| s.arrows.keys().cloned().collect());
+    let library = view.app.read(cx).services.arrows.entries();
     let cells = grid_items(&detail.arrows)
         .into_iter()
         .zip(&detail.arrows)
@@ -123,20 +112,12 @@ pub fn members(
                 let held = is_member_installed(arrow, &library);
                 let go = view.app.clone();
                 let route = member.route.clone();
-                tile(
-                    "collection",
-                    &input(&member, held),
-                    TileSize::Custom(width),
-                    &view.app,
-                    cx,
-                )
-                .on_click(move |_, _, cx| {
-                    let route = Route::Arrow {
-                        namespace: route.clone(),
-                    };
-                    go.update(cx, |m, cx| m.navigate(route, cx));
-                })
-                .into_any_element()
+                tile("collection", &input(&member, held), width, &view.app, cx)
+                    .on_click(move |_, _, cx| {
+                        let route = Route::arrow(route.clone());
+                        go.update(cx, |m, cx| m.navigate(route, cx));
+                    })
+                    .into_any_element()
             }
             GridItem::Unresolved { route } => unresolved(view, &route, cx).into_any_element(),
         })

@@ -9,7 +9,7 @@ use gpui::{Context, Entity, Render, Window};
 use quiver_state::arrow_details::channel::{
     ChannelFacts, ChannelKind as FactsKind, ChannelSelection,
 };
-use quiver_state::arrow_details::switch::{
+use quiver_state::arrow_details::old_page::switch::{
     SwitchFailure, SwitchPlan, SwitchStep, UninstallProgress, UninstallWatch,
 };
 use quiver_state::arrow_details::RunState;
@@ -20,9 +20,7 @@ use quiver_state::namespace::with_selector;
 use quiver_state::queries::keys::arrow_detail_prefix;
 use quiver_state::queries::mutations::{Mutations, Variables};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{
-    Button, ButtonVariant, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-};
+use quiver_ui::{Button, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle};
 
 use super::ArrowDetailsView;
 use crate::bridge::spawn_action;
@@ -134,7 +132,6 @@ impl Render for SwitchFailedModal {
         if f.step != SwitchStep::Install {
             buttons.push(
                 Button::new("arrow.switch-failed.dismiss")
-                    .variant(ButtonVariant::Outline)
                     .label(tr.t(arrow::SELECTOR_DISMISS))
                     .on_click(|_, _, cx| close_modal(cx, FAILED_ID)),
             );
@@ -143,12 +140,7 @@ impl Render for SwitchFailedModal {
                     .label(tr.t(arrow::SELECTOR_OPEN_OLD))
                     .on_click(move |_, _, cx| {
                         close_modal(cx, FAILED_ID);
-                        navigate(
-                            cx,
-                            Route::Arrow {
-                                namespace: from.clone(),
-                            },
-                        );
+                        navigate(cx, Route::arrow(from.clone()));
                     }),
             );
         } else {
@@ -163,7 +155,7 @@ impl Render for SwitchFailedModal {
             .on_dismiss(|_, cx| close_modal(cx, FAILED_ID))
             .child(
                 DialogHeader::new()
-                    .child(DialogTitle::new().child(tr.t(arrow::SELECTOR_SWITCH_FAILED)))
+                    .child(DialogTitle::new(tr.t(arrow::SELECTOR_SWITCH_FAILED)))
                     .child(DialogDescription::new().child(body)),
             )
             .child(DialogFooter::new().children(buttons))
@@ -272,14 +264,7 @@ impl ArrowDetailsView {
                         this.switch_selection = None;
                         arrows.refresh_catalog();
                         let app = this.app.clone();
-                        app.update(cx, |m, cx| {
-                            m.navigate(
-                                Route::Arrow {
-                                    namespace: plan.to.clone(),
-                                },
-                                cx,
-                            )
-                        });
+                        app.update(cx, |m, cx| m.navigate(Route::arrow(plan.to.clone()), cx));
                         let join =
                             handle.spawn(replace(mutations, arrows.clone(), plan, variables));
                         cx.spawn(async move |_, cx| {

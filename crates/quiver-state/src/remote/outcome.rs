@@ -16,12 +16,6 @@ pub enum ConnectionOutcome {
     RemoveFailed,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Toast {
-    pub id: u64,
-    pub message: String,
-}
-
 pub fn toast_key(outcome: &ConnectionOutcome) -> Key {
     match outcome {
         ConnectionOutcome::Connected {
@@ -58,6 +52,18 @@ impl ConnectionOutcome {
         match error {
             Error::Certificate { host } => Self::CertificateRefused { host },
             _ => otherwise,
+        }
+    }
+
+    pub fn has_failed(&self) -> bool {
+        match self {
+            Self::Connected { status } => *status == ConnectionStatus::Disconnected,
+            Self::Added | Self::Renamed | Self::Removed => false,
+            Self::ConnectFailed
+            | Self::CertificateRefused { .. }
+            | Self::AddFailed
+            | Self::RenameFailed
+            | Self::RemoveFailed => true,
         }
     }
 

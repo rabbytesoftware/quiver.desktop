@@ -1,7 +1,6 @@
 use gpui::Window;
 use quiver_platform::Tone;
-
-use super::backing::Backing;
+use quiver_theme::gradient::Backing;
 
 #[cfg(target_os = "macos")]
 pub(super) fn blur_behind(

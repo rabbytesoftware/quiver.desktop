@@ -7,6 +7,7 @@ pub mod arrow_page;
 pub mod card_dismiss;
 pub mod collection;
 pub mod collections;
+pub mod consent;
 pub mod console;
 pub mod grid_page;
 pub mod hero_fit;
@@ -17,6 +18,7 @@ pub mod remote;
 pub mod search;
 pub mod settings;
 pub mod sidebar;
+pub mod starting;
 pub mod tiles;
 
 use gpui::{IntoElement, SharedString};

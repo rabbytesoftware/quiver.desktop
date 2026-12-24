@@ -1,0 +1,93 @@
+mod modals_of;
+mod no_release;
+
+use std::sync::Arc;
+
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+use quiver_state::arrow_details::invoke::{KeychainLimits, Starts};
+use quiver_state::core_api::{CoreApi, FakeCoreApi, Method};
+use quiver_state::saved_settings::in_memory_settings;
+use quiver_theme::gradient::Backing;
+use quiver_theme::{Mode, Tokens};
+use serde_json::json;
+use tokio::sync::mpsc;
+
+use self::no_release::NoRelease;
+use crate::model::AppModel;
+
+pub use self::modals_of::ModalsOf;
+
+pub const GAME: &str = "github.com/acme/game@stable";
+pub const START_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/execute";
+pub const STOP_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/stop";
+pub const UNINSTALL_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/uninstall";
+const GAME_MANIFEST: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable/manifest";
+const ACCEPTED: u16 = 202;
+
+fn core_with_the_game() -> FakeCoreApi {
+    let core = FakeCoreApi::with_examples().unwrap();
+    core.route(
+        Method::Get,
+        GAME_MANIFEST,
+        json!({
+            "namespace": "github.com/acme/game", "name": "Game", "tags": null,
+            "variables": [], "targets": {},
+            "manifest": {"netbridge": [
+                {"name": "GAME_PORT", "protocol": "udp", "default": 1, "required": true}
+            ]}
+        }),
+    );
+    for path in [START_GAME, STOP_GAME, UNINSTALL_GAME] {
+        core.route_status(Method::Post, path, ACCEPTED, None);
+    }
+    core
+}
+
+pub fn core_app(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
+    cx.executor().allow_parking();
+    let runtime = Box::leak(Box::new(tokio::runtime::Runtime::new().unwrap()));
+    let mut services = crate::demo::services(runtime).unwrap();
+    let core = core_with_the_game();
+    let api: Arc<dyn CoreApi> = Arc::new(core.clone());
+    let wired = Arc::get_mut(&mut services).unwrap();
+    wired.starts = Starts::new(
+        api.clone(),
+        wired.host.clone(),
+        wired.arrows.clone(),
+        in_memory_settings(),
+        wired.queries.clone(),
+        Arc::new(NoRelease),
+        KeychainLimits::default(),
+    );
+    wired.api = api;
+    let app = cx.update(|cx| {
+        let (mode, backing) = (Mode::Light, Backing::Opaque);
+        quiver_ui::install(cx, mode, backing, &Tokens::neutral(mode, backing));
+        AppModel::install(cx, services, true)
+    });
+    (app, core)
+}
+
+pub fn press(
+    window: &mut VisualTestContext,
+    button: &'static str,
+) {
+    let bounds = window.debug_bounds(button).unwrap();
+    window.simulate_click(bounds.center(), Modifiers::none());
+}
+
+pub async fn wait_for<T: 'static>(
+    entity: &Entity<T>,
+    cx: &mut TestAppContext,
+    wanted: impl Fn(&T) -> bool,
+) {
+    let (tell, mut changes) = mpsc::unbounded_channel();
+    let _watching = cx.update(|cx| {
+        cx.observe(entity, move |_, _| {
+            tell.send(()).ok();
+        })
+    });
+    while !entity.read_with(cx, |state, _| wanted(state)) {
+        changes.recv().await.unwrap();
+    }
+}

@@ -3,15 +3,12 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
 
 use serde_json::{json, Value};
 use tokio::sync::watch;
 
-use crate::core_api::{CoreApi, StreamEvent};
-
-const INITIAL_DELAY: Duration = Duration::from_millis(1000);
-const MAX_DELAY: Duration = Duration::from_millis(30_000);
+use super::backoff::Backoff;
+use crate::core_api::{CoreApi, CoreStream, StreamEvent};
 
 /// Delivered to every subscriber after a reconnect, in place of a frame.
 pub fn reconnect_sentinel() -> Value {
@@ -156,71 +153,66 @@ fn has_subscribers(subscribers: &Mutex<Subscribers>) -> bool {
     !lock(subscribers).list.is_empty()
 }
 
+async fn open(
+    api: &dyn CoreApi,
+    endpoint: &str,
+) -> Option<Box<dyn CoreStream>> {
+    match api.open_stream(endpoint).await {
+        Ok(stream) => Some(stream),
+        Err(err) => {
+            log::debug!("ws-manager: could not open {endpoint}: {err}");
+            None
+        }
+    }
+}
+
+async fn deliver(
+    mut stream: Box<dyn CoreStream>,
+    subscribers: &Mutex<Subscribers>,
+) {
+    while let StreamEvent::Message(text) = stream.next().await {
+        let parsed = serde_json::from_str::<Value>(&text).unwrap_or(Value::String(text));
+        dispatch(subscribers, &parsed);
+    }
+}
+
+async fn keep_open(
+    api: &dyn CoreApi,
+    endpoint: &str,
+    subscribers: &Mutex<Subscribers>,
+) {
+    let mut backoff = Backoff::default();
+    let mut opened = open(api, endpoint).await;
+    while has_subscribers(subscribers) {
+        if let Some(stream) = opened {
+            backoff.reset();
+            deliver(stream, subscribers).await;
+        }
+        backoff.wait().await;
+        if !has_subscribers(subscribers) {
+            return;
+        }
+        opened = open(api, endpoint).await;
+        dispatch(subscribers, &reconnect_sentinel());
+    }
+}
+
 async fn run_channel(
     api: Arc<dyn CoreApi>,
     endpoint: String,
     subscribers: Arc<Mutex<Subscribers>>,
     mut cancelled: watch::Receiver<bool>,
 ) {
-    // `delay` is the wait after the next close; it doubles per consecutive failure and resets once
-    // a stream actually opens.
-    let mut delay = INITIAL_DELAY;
-    let mut first = true;
-    loop {
-        if !first {
-            let wait = delay;
-            delay = (delay * 2).min(MAX_DELAY);
-            tokio::select! {
-                () = tokio::time::sleep(wait) => {}
-                _ = cancelled.changed() => return,
-            }
-            if !has_subscribers(&subscribers) {
-                return;
-            }
-        }
-        let opened = tokio::select! {
-            r = api.open_stream(&endpoint) => r,
-            _ = cancelled.changed() => return,
-        };
-        let mut stream = match opened {
-            Ok(stream) => {
-                delay = INITIAL_DELAY;
-                Some(stream)
-            }
-            Err(err) => {
-                log::debug!("ws-manager: could not open {endpoint}: {err}");
-                None
-            }
-        };
-        if !first {
-            dispatch(&subscribers, &reconnect_sentinel());
-        }
-        first = false;
-        let Some(stream) = stream.as_mut() else {
-            continue;
-        };
-        loop {
-            let event = tokio::select! {
-                e = stream.next() => e,
-                _ = cancelled.changed() => return,
-            };
-            match event {
-                StreamEvent::Message(text) => {
-                    let parsed =
-                        serde_json::from_str::<Value>(&text).unwrap_or(Value::String(text));
-                    dispatch(&subscribers, &parsed);
-                }
-                StreamEvent::Closed(_) => break,
-            }
-        }
-        if !has_subscribers(&subscribers) {
-            return;
-        }
+    tokio::select! {
+        () = keep_open(api.as_ref(), &endpoint, &subscribers) => {}
+        _ = cancelled.changed() => {}
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use tokio::sync::mpsc;
 
     use super::*;

@@ -118,6 +118,7 @@ impl ArrowWindows {
             title: title.to_string(),
             home: PageHome::Own(parent),
         };
+        state.registry.stop(namespace);
         state.close_window(namespace);
         self.launch(&mut state, namespace, &args)?;
         state.tell(namespace, HostToWindow::Visible { visible: true });

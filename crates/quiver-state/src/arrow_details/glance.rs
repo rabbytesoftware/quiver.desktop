@@ -2,7 +2,7 @@
 //! manifest (methods, settings, platforms, source).
 
 use super::facts::ArrowFacts;
-use super::methods::build_methods;
+use super::old_page::methods::build_methods;
 use super::platform::runs_on;
 
 /// What fills the left column of the body.
@@ -22,8 +22,6 @@ pub struct Glance {
     pub source: String,
 }
 
-/// A README wins; without one the glance is built from the manifest. `readme` is `None` when core
-/// answered 404 for it (the arrow shipped a bare `arrow.yaml`).
 pub fn body_plan(
     facts: &ArrowFacts,
     readme: Option<&str>,
@@ -37,8 +35,8 @@ pub fn body_plan(
     let mut names: Vec<String> = Vec::new();
     for row in methods.lifecycle.iter().chain(methods.custom.iter()) {
         names.push(match &row.name {
-            super::methods::MethodName::Lifecycle(key) => verb(*key).to_lowercase(),
-            super::methods::MethodName::Custom(name) => name.clone(),
+            super::old_page::methods::MethodName::Lifecycle(key) => verb(*key).to_lowercase(),
+            super::old_page::methods::MethodName::Custom(name) => name.clone(),
         });
     }
     BodyPlan::Glance(Glance {

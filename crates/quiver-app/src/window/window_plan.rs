@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
 use quiver_platform::window::WindowSpec;
+use quiver_theme::gradient::Backing;
 
-use super::{Backing, WindowMemory};
+use super::WindowMemory;
 use crate::services::EmbeddedPages;
 
 pub struct WindowPlan {

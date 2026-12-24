@@ -60,11 +60,10 @@ pub fn badge_for(
 ) -> Option<TileBadge> {
     use TileBadgeKind as K;
     let busy = Some(StatusGlyph::Busy);
+    let at_rest =
+        |kind| (policy == BadgePolicy::WithLibraryState).then_some(TileBadge { kind, glyph: None });
     if !user_installed {
-        return (policy == BadgePolicy::WithLibraryState).then_some(TileBadge {
-            kind: K::NotInstalled,
-            glyph: None,
-        });
+        return at_rest(K::NotInstalled);
     }
     let (kind, glyph) = match state {
         RunState::Running => (K::Running, Some(StatusGlyph::Running)),
@@ -75,13 +74,9 @@ pub fn badge_for(
         RunState::Installing => (K::Installing, busy),
         RunState::Outdated => (K::Update, Some(StatusGlyph::UpdateAvailable)),
         RunState::Ready if update_ahead => (K::Update, Some(StatusGlyph::UpdateAvailable)),
-        RunState::Ready | RunState::Absent | RunState::Removed => {
-            return (policy == BadgePolicy::WithLibraryState && state == RunState::Ready)
-                .then_some(TileBadge {
-                    kind: K::Installed,
-                    glyph: None,
-                });
-        }
+        RunState::Ready => return at_rest(K::Installed),
+        RunState::Absent => return at_rest(K::NotInstalled),
+        RunState::Removed => return None,
     };
     Some(TileBadge { kind, glyph })
 }
@@ -135,7 +130,11 @@ mod tests {
             kind(RunState::Absent, false, false, mixed),
             Some(TileBadgeKind::NotInstalled)
         );
-        assert_eq!(kind(RunState::Absent, true, false, mixed), None);
+        assert_eq!(
+            kind(RunState::Absent, true, false, mixed),
+            Some(TileBadgeKind::NotInstalled)
+        );
+        assert_eq!(kind(RunState::Removed, true, false, mixed), None);
     }
 
     #[test]

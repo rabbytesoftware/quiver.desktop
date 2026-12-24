@@ -1,141 +1,93 @@
-//! Gallery page: the arrow tile in every state, search input, section and page headers.
-
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, Context};
+use gpui::{div, px, AnyElement, App, Div};
 
-use super::layout::{row, section};
-use super::state::Gallery;
-use crate::tile_art::TileArtKind;
+use super::layout::{gid, row, section};
 use crate::{
-    CardArt, PageHeader, SearchInput, SectionHeader, Tile, TileBadge, TileSize, TileStart,
-    TileStatus,
+    ArrowIcon, Badge, BadgeTone, GlyphKind, Level, LevelMeter, ParentBadge, System, Tile,
+    TileAction, TileArt, TileStrip,
 };
 
-fn card(
-    name: &str,
-    hue: u16,
-) -> CardArt {
-    CardArt {
-        initial: name[..1].to_string().into(),
-        name: name.to_string().into(),
-        publisher: "rabbyte".into(),
-        hue,
-    }
+const WIDTH: f32 = 288.0;
+const COLUMN_GAP: f32 = 14.0;
+const METER_WIDTH: f32 = 240.0;
+const EVERY_SYSTEM: [System; 3] = [System::Linux, System::MacOs, System::Windows];
+const LEVELS: [(&str, Level); 3] = [
+    ("Low", Level::Low),
+    ("Medium", Level::Medium),
+    ("High", Level::High),
+];
+
+pub(super) fn page(cx: &App) -> Vec<AnyElement> {
+    let states = vec![
+        tile("PostgreSQL", 255.0)
+            .action(Some(TileAction::new("Start", |_, _, _| {})))
+            .into_any_element(),
+        tile("Caddy", 145.0)
+            .progress(Some(0.4))
+            .badge(Some(
+                Badge::new("Updating").glyph("g-tile-busy", GlyphKind::Busy),
+            ))
+            .into_any_element(),
+        tile("Syncthing", 200.0)
+            .badge(Some(
+                Badge::new("Needs attention")
+                    .tone(BadgeTone::Attention)
+                    .glyph("g-tile-attention", GlyphKind::NeedsAttention),
+            ))
+            .into_any_element(),
+    ];
+    let strips = vec![
+        strip(plain_strip()),
+        strip(plain_strip().auto_made(Some(Level::Medium))),
+        strip(plain_strip().parent(Some(parent()))),
+    ];
+    let meters = LEVELS.map(|(word, level)| {
+        div()
+            .w(px(METER_WIDTH))
+            .child(LevelMeter::new(level, word))
+            .into_any_element()
+    });
+    vec![
+        section("Tile", vec![side_by_side(states)], cx),
+        section("Tile strip", vec![side_by_side(strips)], cx),
+        section("Level meter", vec![row("levels", meters.into(), cx)], cx),
+    ]
 }
 
-fn drawn(
-    name: &str,
-    hue: u16,
-) -> TileArtKind {
-    TileArtKind::Drawn(card(name, hue))
+fn side_by_side(tiles: Vec<AnyElement>) -> AnyElement {
+    row_of(tiles).into_any_element()
+}
+
+fn row_of(tiles: Vec<AnyElement>) -> Div {
+    div().flex().gap(px(COLUMN_GAP)).children(tiles)
 }
 
 fn tile(
-    id: &'static str,
-    name: &str,
-    hue: u16,
-    status: Option<(TileStatus, &str)>,
+    name: &'static str,
+    hue: f32,
 ) -> Tile {
-    Tile::new(id, id, drawn(name, hue))
-        .size(TileSize::Compact)
-        .caption("Automatic-HTTPS reverse proxy with a second line of text that wraps and is cut.")
-        .badge(status.map(|(s, l)| TileBadge::new(s, l.to_string())))
+    let art = TileArt::new(name, "rabbytesoftware", name[..1].to_owned(), hue);
+    let source = format!("github.com/rabbytesoftware/{name}");
+    Tile::new(gid(format!("g-tile-{name}")), source, WIDTH, art)
+        .strip(plain_strip())
+        .caption("PostgreSQL 17 with the timescale extension preinstalled.")
 }
 
-pub(super) fn page(
-    g: &mut Gallery,
-    cx: &mut Context<Gallery>,
-) -> Vec<AnyElement> {
-    let banner = Tile::new(
-        "t-mc",
-        "t-mc",
-        TileArtKind::Banner(card("Minecraft Server", 62)),
-    )
-    .caption("Vanilla Minecraft dedicated server with automatic world backups.")
-    .badge(Some(TileBadge::new(TileStatus::Running, "Running")))
-    .hover(
-        "Minecraft Server",
-        vec!["game".into(), "server".into(), "java".into()],
-    );
-    let start = Tile::new("t-pg", "t-pg", drawn("PostgreSQL", 255))
-        .caption("PostgreSQL 17 with the timescale extension preinstalled.")
-        .start(Some(TileStart::new("Start", |_, _, _| {})));
-    let attention = Tile::new("t-st", "t-st", drawn("Syncthing", 110))
-        .caption("Running, but the daemon lost track of the process it started.")
-        .badge(Some(TileBadge::new(
-            TileStatus::Detached,
-            "Needs attention",
-        )));
-    let states = vec![
-        tile(
-            "t-a",
-            "Caddy",
-            330,
-            Some((TileStatus::Updating, "Updating…")),
-        ),
-        tile(
-            "t-b",
-            "Grafana",
-            225,
-            Some((TileStatus::Stopping, "Stopping…")),
-        ),
-        tile(
-            "t-c",
-            "Terraria",
-            345,
-            Some((TileStatus::UpdateAvailable, "Update")),
-        ),
-        tile(
-            "t-d",
-            "Valheim",
-            80,
-            Some((TileStatus::Installed, "Installed")),
-        ),
-        tile(
-            "t-e",
-            "Redis",
-            70,
-            Some((TileStatus::NotInstalled, "Not installed")),
-        ),
-    ];
-    vec![
-        section(
-            "Tile",
-            vec![
-                div()
-                    .flex()
-                    .gap(px(12.))
-                    .child(banner)
-                    .child(start)
-                    .child(attention)
-                    .into_any_element(),
-                div()
-                    .flex()
-                    .gap(px(12.))
-                    .children(states)
-                    .into_any_element(),
-            ],
-            cx,
-        ),
-        section(
-            "Search input and headers",
-            vec![
-                row(
-                    "SearchInput",
-                    vec![div()
-                        .w(px(230.))
-                        .child(SearchInput::new("g-search", &g.search))
-                        .into_any_element()],
-                    cx,
-                ),
-                SectionHeader::new("g-sec", "Library")
-                    .link("View all 13 →", "g.sec.link", |_, _, _| {})
-                    .into_any_element(),
-                PageHeader::new("Library")
-                    .description("13 installed arrows")
-                    .into_any_element(),
-            ],
-            cx,
-        ),
-    ]
+fn plain_strip() -> TileStrip {
+    TileStrip::new(ArrowIcon::new("P", 255.0), "17.2.0")
+        .systems(EVERY_SYSTEM.into(), Some(System::MacOs))
+        .stars(Some("1.2K".into()))
+}
+
+fn parent() -> ParentBadge {
+    ParentBadge::new("g-parent", "Brave", ArrowIcon::new("B", 30.0))
+}
+
+fn strip(strip: TileStrip) -> AnyElement {
+    div()
+        .relative()
+        .w(px(WIDTH))
+        .h(px(30.))
+        .child(strip)
+        .into_any_element()
 }

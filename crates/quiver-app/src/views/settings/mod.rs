@@ -1,21 +1,19 @@
-//! Settings (`SettingsAfter` / `SettingsEngineAfter`): General, Engine and, in debug builds, Developer.
-//! Every decision is `quiver_state::settings`'; this view holds the loaded engine state, the update
-//! cards and the scroll position.
-
 mod parts;
 
 use gpui::prelude::*;
 use gpui::{div, px, Context, Entity, Render, Window};
 use quiver_state::arrow_details::invoke::ActionFailure;
 use quiver_state::domain::ArrowChannel;
-use quiver_state::settings::{EngineState, PathStore, SettingsTab};
-use quiver_ui::{ActiveQuiver, ScrollArea};
+use quiver_state::settings::{EngineState, PathStore, SettingsTab, UpdateCard};
+use quiver_ui::{ScrollArea, ThemePicker};
 
 use crate::bridge::observe_store;
 use crate::model::AppModel;
 use crate::views::screen_probe;
 
-pub use parts::{applied_scenario_label, DevMock, UpdateCard};
+const PAGE_WIDTH: f32 = 792.0;
+
+pub use parts::{applied_scenario_label, DevMock};
 
 pub struct SettingsView {
     pub(super) app: Entity<AppModel>,
@@ -27,6 +25,7 @@ pub struct SettingsView {
     pub(super) core: UpdateCard,
     pub(super) ports: Option<parts::PortInputs>,
     pub(super) core_inputs: parts::CoreInputs,
+    pub(super) picker: Option<Entity<ThemePicker>>,
     loaded: bool,
 }
 
@@ -38,6 +37,7 @@ impl SettingsView {
     ) -> Self {
         let services = app.read(cx).services.clone();
         observe_store(cx, services.arrows.store());
+        observe_store(cx, services.host.store());
         let mut view = Self {
             app,
             tab,
@@ -47,6 +47,7 @@ impl SettingsView {
             core: UpdateCard::default(),
             ports: None,
             core_inputs: parts::CoreInputs::default(),
+            picker: None,
             loaded: false,
         };
         view.ensure_loaded(cx);
@@ -69,7 +70,8 @@ impl SettingsView {
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        if self.loaded || self.tab == SettingsTab::General {
+        let reads_config = matches!(self.tab, SettingsTab::Engine | SettingsTab::Developer);
+        if self.loaded || !reads_config {
             return;
         }
         self.loaded = true;
@@ -119,9 +121,11 @@ impl Render for SettingsView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
         let body = match self.tab {
-            SettingsTab::General => parts::general(self, cx).into_any_element(),
+            SettingsTab::General | SettingsTab::Remote => {
+                parts::general(self, cx).into_any_element()
+            }
+            SettingsTab::Appearance => parts::appearance(self, cx).into_any_element(),
             SettingsTab::Engine => parts::engine(self, window, cx).into_any_element(),
             SettingsTab::Developer => parts::developer(self, window, cx).into_any_element(),
         };
@@ -131,13 +135,11 @@ impl Render for SettingsView {
             .size_full()
             .flex()
             .flex_col()
-            .bg(p.background)
             .child(parts::tabs_bar(self, cx))
             .child(
                 div().relative().flex_1().min_h_0().child(
                     ScrollArea::new("settings.scroll")
-                        .fade_color(p.background)
-                        .child(div().p(px(16.)).child(body)),
+                        .child(div().max_w(px(PAGE_WIDTH)).p(px(16.)).child(body)),
                 ),
             )
             .child(screen_probe("settings"))

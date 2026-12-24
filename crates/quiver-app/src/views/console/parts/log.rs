@@ -2,26 +2,16 @@
 //! and opens as JSON on click; a typed command, its output and the console's own notes are plain lines.
 
 use gpui::prelude::*;
-use gpui::{div, px, Context, FontWeight, Hsla, IntoElement, Rgba};
+use gpui::{div, px, Context, FontWeight, Hsla, IntoElement};
 use quiver_state::console::entries::{ConsoleEntry, NewEntry, Stream, Tone};
 use quiver_state::console::frames::{format_log_time, json_lines, FieldKind, LogLevel, LogRecord};
 use quiver_state::console::Support;
 use quiver_state::i18n::en::console;
-use quiver_theme::{Color, FontFamily, Tokens};
+use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, TrackedText};
+use quiver_ui::{ActiveQuiver, Palette, TrackedText};
 
 use crate::views::console::ConsoleDock;
-
-fn hsla(c: Color) -> Hsla {
-    Rgba {
-        r: c.r,
-        g: c.g,
-        b: c.b,
-        a: c.a,
-    }
-    .into()
-}
 
 pub struct Colors {
     pub surface: Hsla,
@@ -42,23 +32,23 @@ pub struct Colors {
 }
 
 impl Colors {
-    pub fn of(t: &Tokens) -> Self {
+    pub fn of(palette: &Palette) -> Self {
         Self {
-            surface: hsla(t.console),
-            foreground: hsla(t.console_foreground),
-            dim: hsla(t.console_dim),
-            hover: hsla(t.console_row_hover),
-            open: hsla(t.console_row_open),
-            debug: hsla(t.log_debug),
-            info: hsla(t.log_info),
-            warn: hsla(t.log_warn),
-            error: hsla(t.log_error),
-            warn_text: hsla(t.log_warn_text),
-            error_text: hsla(t.log_error_text),
-            number: hsla(t.log_number),
-            bool: hsla(t.log_bool),
-            path: hsla(t.log_path),
-            field_error: hsla(t.log_field_error),
+            surface: palette.console,
+            foreground: palette.foreground,
+            dim: palette.muted_foreground,
+            hover: palette.soft,
+            open: palette.soft_strong,
+            debug: palette.muted_foreground,
+            info: palette.tint,
+            warn: palette.warning,
+            error: palette.attention,
+            warn_text: palette.warning,
+            error_text: palette.attention,
+            number: palette.foreground,
+            bool: palette.foreground,
+            path: palette.muted_foreground,
+            field_error: palette.attention,
         }
     }
 
@@ -300,8 +290,7 @@ pub fn log(
     dock: &mut ConsoleDock,
     cx: &mut Context<ConsoleDock>,
 ) -> impl IntoElement {
-    let theme = cx.quiver();
-    let c = Colors::of(&Tokens::for_mode(theme.mode));
+    let c = Colors::of(&cx.quiver().palette);
     let this = cx.entity();
     let state = &dock.controller.state;
     let unsupported = state.support == Support::Unsupported;

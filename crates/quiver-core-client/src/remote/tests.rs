@@ -132,7 +132,7 @@ async fn a_stalled_peer_ends_at_the_health_deadline_rather_than_never() {
 
 #[tokio::test]
 async fn finding_out_about_a_certificate_has_a_limit_of_its_own() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let stranger = TwoWayCore::start(&TestAuthority::new(), |_| ok("{}")).await;
     let refused = StubTransport {
         mode: StubMode::BadCertificate(stranger.port()),

@@ -2,19 +2,21 @@
 //! soon as a query is committed) and Lane B (a provider discovery pass, started after stillness or
 //! on Enter and streamed back), merged into the [`SearchStore`].
 
+mod control;
+mod local_lane;
+mod network_lane;
+
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use serde_json::json;
-use tokio::task::AbortHandle;
 
+use self::control::Control;
 use super::search::{SearchJob, SearchStore};
-use crate::core_api::{CloseInfo, CoreApi, CoreApiExt, Method, StreamEvent};
-use crate::dto::search::{
-    to_discovery_summary, to_search_entry, DiscoveryJobDto, DiscoveryJobStartedDto, SearchResultDto,
-};
+use crate::core_api::{CloseInfo, CoreApi, CoreApiExt};
+use crate::dto::search::{to_discovery_summary, DiscoveryJobDto};
 use crate::namespace::encode_uri_component;
+use crate::search::SearchAsk;
 
 /// Stillness before a provider pass. Measured from the committed query -- spec 2.2.1.
 pub const IDLE_BEFORE_PASS: Duration = Duration::from_millis(600);
@@ -36,21 +38,6 @@ pub trait PlatformSource: Send + Sync {
 /// Neither lane is ever called with a blank query -- core 400s on Lane A, and the mock trims first.
 fn is_blank(q: &str) -> bool {
     q.trim().is_empty()
-}
-
-#[derive(Default)]
-struct Control {
-    query: String,
-    idle: Option<AbortHandle>,
-    safety: Option<AbortHandle>,
-    socket: Option<(u64, AbortHandle)>,
-    next_socket: u64,
-    // Two lifetimes, two counters: a query change invalidates the local fetch AND the pass, but
-    // submit invalidates only the pass -- collapsing these into one counter is what let submit
-    // discard a local fetch still wanted.
-    query_generation: u64,
-    pass_generation: u64,
-    disposed: bool,
 }
 
 struct Shared {
@@ -83,25 +70,17 @@ impl SearchController {
         }
     }
 
-    /// Called with a committed (URL) query -- already debounced by the field. `discover: false`
-    /// when the screen is being restored rather than asked for: Lane A still runs, because the
-    /// vault holds what the last pass found.
     pub fn set_query(
         &self,
-        next: &str,
+        next: impl Into<SearchAsk>,
         discover: bool,
     ) {
-        let query_generation = {
-            let mut c = self.shared.ctl();
-            if c.disposed || c.query.as_str() == next {
-                return;
-            }
-            c.query = next.to_string();
-            c.cancel_all();
-            c.query_generation
+        let next = next.into();
+        let Some(query_generation) = self.shared.take_ask(&next) else {
+            return;
         };
-        self.shared.store.set_query(next);
-        if is_blank(next) {
+        self.shared.store.set_query(next.clone());
+        if is_blank(&next.words) {
             return;
         }
         let shared = self.shared.clone();
@@ -111,11 +90,10 @@ impl SearchController {
         }
     }
 
-    /// Enter: fire the pass now.
     pub fn submit(&self) {
         let generation = {
             let mut c = self.shared.ctl();
-            if c.disposed || is_blank(&c.query) {
+            if c.disposed || is_blank(&c.ask.words) {
                 return;
             }
             c.cancel_pass();
@@ -135,49 +113,26 @@ impl SearchController {
     }
 }
 
-impl Control {
-    fn clear_idle(&mut self) {
-        if let Some(h) = self.idle.take() {
-            h.abort();
-        }
-    }
-
-    /// Closing the socket is the cancel -- there is no cancel endpoint (spec 1.3).
-    fn stop_pass(&mut self) {
-        if let Some(h) = self.safety.take() {
-            h.abort();
-        }
-        if let Some((_, h)) = self.socket.take() {
-            h.abort();
-        }
-    }
-
-    fn cancel_pass(&mut self) {
-        self.pass_generation += 1;
-        self.clear_idle();
-        self.stop_pass();
-    }
-
-    fn cancel_all(&mut self) {
-        self.query_generation += 1;
-        self.cancel_pass();
-    }
-
-    fn is_current(
-        &self,
-        generation: u64,
-    ) -> bool {
-        !self.disposed && self.pass_generation == generation
-    }
-}
-
 impl Shared {
     fn ctl(&self) -> MutexGuard<'_, Control> {
         self.control.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn query(&self) -> String {
-        self.ctl().query.clone()
+    fn ask(&self) -> SearchAsk {
+        self.ctl().ask.clone()
+    }
+
+    fn take_ask(
+        &self,
+        next: &SearchAsk,
+    ) -> Option<u64> {
+        let mut control = self.ctl();
+        if control.disposed || control.ask == *next {
+            return None;
+        }
+        control.ask = next.clone();
+        control.cancel_all();
+        Some(control.query_generation)
     }
 
     fn is_current(
@@ -201,61 +156,11 @@ impl Shared {
             .await
     }
 
-    /// Sorting and narrowing (spec 9.6) act on the answer the client is holding, so the answer has
-    /// to be the whole answer. Core defaults `limit` to 25 and caps it at 100; asking for the cap
-    /// makes the set complete for any query that does not match more arrows than exist on the
-    /// machine plus one pass.
-    async fn local_path(&self) -> String {
-        let os = encode_uri_component(self.platform().await);
-        format!(
-            "/v0/search?q={}&limit={SEARCH_LIMIT}&os={os}",
-            encode_uri_component(&self.query())
-        )
-    }
-
-    async fn run_local(
-        self: Arc<Self>,
-        generation: u64,
-    ) {
-        if is_blank(&self.query()) {
-            return;
-        }
-        let path = self.local_path().await;
-        let result = self.api.get::<Vec<SearchResultDto>>(&path).await;
-        if !self.query_is_current(generation) {
-            return;
-        }
-        match result {
-            Ok(dtos) => self
-                .store
-                .set_local(dtos.into_iter().map(to_search_entry).collect()),
-            Err(_) => self.store.set_local_error(),
-        }
-    }
-
-    /// Streamed results are unranked (spec 3); Lane A now sees the vault the pass just filled.
-    async fn requery(
-        self: Arc<Self>,
-        generation: u64,
-    ) {
-        let path = self.local_path().await;
-        let result = self.api.get::<Vec<SearchResultDto>>(&path).await;
-        if !self.is_current(generation) {
-            return;
-        }
-        match result {
-            Ok(dtos) => self
-                .store
-                .settle(dtos.into_iter().map(to_search_entry).collect()),
-            Err(_) => self.store.settle_failed(),
-        }
-    }
-
     fn arm(self: &Arc<Self>) {
         let (generation, blank) = {
             let mut c = self.ctl();
             c.clear_idle();
-            (c.pass_generation, is_blank(&c.query))
+            (c.pass_generation, is_blank(&c.ask.words))
         };
         if blank {
             return;
@@ -274,22 +179,11 @@ impl Shared {
         self: Arc<Self>,
         generation: u64,
     ) {
-        let query = self.query();
-        if is_blank(&query) {
+        let ask = self.ask();
+        if is_blank(&ask.words) {
             return;
         }
-        let started = self
-            .api
-            .request(
-                Method::Post,
-                "/v0/search/discover",
-                Some(json!({ "q": query })),
-            )
-            .await;
-        let started = started
-            .ok()
-            .and_then(|r| r.data)
-            .and_then(|v| serde_json::from_value::<DiscoveryJobStartedDto>(v).ok());
+        let started = self.ask_the_network(ask).await;
         let Some(started) = started else { return };
         if !self.is_current(generation) {
             return;
@@ -334,27 +228,11 @@ impl Shared {
         os: String,
         reconnects: u32,
     ) {
-        let mut close = None;
-        match self.api.open_stream(&format!("{path}?os={os}")).await {
-            Err(_) => {}
-            Ok(mut stream) => loop {
-                match stream.next().await {
-                    StreamEvent::Message(text) => {
-                        if !self.is_current(generation) {
-                            continue;
-                        }
-                        // A frame we cannot parse is not worth tearing the pass down for.
-                        if let Ok(dto) = serde_json::from_str::<SearchResultDto>(&text) {
-                            self.store.receive(to_search_entry(dto));
-                        }
-                    }
-                    StreamEvent::Closed(info) => {
-                        close = info;
-                        break;
-                    }
-                }
-            },
-        }
+        let stream = self.api.open_stream(&format!("{path}?os={os}")).await;
+        let close = match stream {
+            Ok(stream) => self.read_until_closed(generation, stream).await,
+            Err(_) => None,
+        };
         self.on_close(generation, id, path, os, reconnects, close)
             .await;
     }

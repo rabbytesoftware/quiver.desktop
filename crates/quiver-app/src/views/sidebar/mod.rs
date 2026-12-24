@@ -23,8 +23,6 @@ pub struct Sidebar {
     pub(super) app: Entity<AppModel>,
     pub(super) search: Entity<InputState>,
     pub(super) list_scroll: UniformListScrollHandle,
-    /// The in-app row menu, shown only when the OS's own could not be (see `parts::context_menu`).
-    pub(super) context: Option<parts::RowMenu>,
     /// A native row menu is up.
     pub(super) menu_busy: bool,
     debounce: Option<Task<()>>,
@@ -40,6 +38,7 @@ impl Sidebar {
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search Arrows"));
         let services = app.read(cx).services.clone();
         observe_store(cx, services.arrows.store());
+        observe_store(cx, services.library.store());
         observe_store(cx, services.status.store());
         observe_store(cx, services.connections.store());
         let core_versions = app.read(cx).core_versions.clone();
@@ -52,7 +51,6 @@ impl Sidebar {
             app,
             search,
             list_scroll: UniformListScrollHandle::new(),
-            context: None,
             menu_busy: false,
             debounce: None,
             _subscriptions: subscriptions,
@@ -110,9 +108,7 @@ impl Sidebar {
         match submit_action(text, resolved, self.showing_results(cx)) {
             SubmitAction::GoTo(target) => {
                 let route = match target.kind {
-                    TargetKind::Arrow => Route::Arrow {
-                        namespace: target.namespace,
-                    },
+                    TargetKind::Arrow => Route::arrow(target.namespace),
                     TargetKind::Collection => Route::Collection {
                         id: target.namespace,
                     },
@@ -207,16 +203,14 @@ impl Render for Sidebar {
             .flex()
             .flex_col()
             .overflow_hidden()
-            .bg(p.sidebar)
             .text_color(p.sidebar_foreground)
             .when(side == SidebarSide::Left, |d| d.border_r_1())
             .when(side == SidebarSide::Right, |d| d.border_l_1())
-            .border_color(p.sidebar_border)
+            .border_color(p.sidebar_line)
             .child(parts::top_row(self, cx))
             .child(parts::search_and_tabs(self, cx))
             .child(parts::arrow_list(self, window, cx))
             .children(parts::build_footer(self, cx))
             .child(parts::resize_handle(self, cx))
-            .children(parts::context_menu(self, cx))
     }
 }

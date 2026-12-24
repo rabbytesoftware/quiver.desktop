@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use super::*;
 use crate::domain::{
     ArrowLifecycle, ArrowMedia, ArrowPort, ArrowRequirement, ArrowState, ArrowTarget,
-    AvailableVersion, LastReturnDetail, PortProtocol, SelectorKind, StepBase, StepProgress,
+    AvailableVersion, LastReturn, Outcome, PortProtocol, SelectorKind, StepBase, StepProgress,
 };
 
 fn run_step(
@@ -87,6 +87,7 @@ fn detail() -> ArrowDetail {
         readme: None,
         dependencies: vec![],
         dependents: vec!["a@1".into()],
+        ..ArrowDetail::default()
     }
 }
 
@@ -179,31 +180,32 @@ fn the_live_run_becomes_run_facts() {
 }
 
 #[test]
-fn a_failed_last_run_reports_the_failed_steps_error() {
-    let mut d = detail();
-    let step = |status, error: Option<&str>| StepProgress {
-        index: 0,
-        title: "s".into(),
-        status,
-        step_type: "run".into(),
-        error: error.map(Into::into),
-        note: None,
-        output: None,
-    };
-    d.last_return = Some(LastReturnDetail {
-        method: "execute".into(),
-        outcome: Outcome::Failed,
-        variables: BTreeMap::new(),
-        steps: vec![
-            step(WireStepStatus::Completed, None),
-            step(WireStepStatus::Failed, Some("exit 1")),
-        ],
-    });
-    let last = last_run_facts(&d).unwrap();
-    assert!(last.failed);
-    assert_eq!(last.failed_step_error.as_deref(), Some("exit 1"));
-    d.last_return = None;
-    assert!(last_run_facts(&d).is_none());
+fn the_last_run_keeps_its_outcome_and_the_failed_steps_error_and_output() {
+    let failed: LastReturn = serde_json::from_str(include_str!(
+        "../../tests/fixtures/contract/return_failed_step.json"
+    ))
+    .unwrap();
+    assert_eq!(
+        last_run_facts(&failed),
+        LastRunFacts {
+            method: "_install".into(),
+            outcome: Outcome::Failed,
+            failed_step_error: Some("exit status 1".into()),
+            failed_step_output: Some("Unpacking files\nNo space left on device\n".into()),
+        }
+    );
+    let unknown: LastReturn = serde_json::from_str(include_str!(
+        "../../tests/fixtures/contract/return_unknown.json"
+    ))
+    .unwrap();
+    assert_eq!(
+        last_run_facts(&unknown),
+        LastRunFacts {
+            method: "_execute".into(),
+            outcome: Outcome::Unknown,
+            ..LastRunFacts::default()
+        }
+    );
 }
 
 #[test]

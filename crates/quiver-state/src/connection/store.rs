@@ -7,6 +7,14 @@ pub struct ConnectionState {
     pub active_id: String,
 }
 
+impl ConnectionState {
+    pub fn active(&self) -> Option<&ConnectionConfig> {
+        self.connections
+            .iter()
+            .find(|connection| connection.id == self.active_id)
+    }
+}
+
 impl Default for ConnectionState {
     fn default() -> Self {
         Self {
@@ -69,6 +77,7 @@ mod tests {
         let store = ConnectionStore::default();
         store.set_from_event(vec![remote()], "conn-1");
         let s = store.snapshot();
+        assert_eq!(s.active(), Some(&remote()));
         assert_eq!(
             (s.connections, s.active_id.as_str()),
             (vec![remote()], "conn-1")
@@ -83,5 +92,6 @@ mod tests {
         let s = store.snapshot();
         assert!(s.connections.is_empty());
         assert_eq!(s.active_id, "local");
+        assert_eq!(s.active(), None);
     }
 }

@@ -18,20 +18,8 @@ pub fn arrow_detail_key(namespace: &str) -> QueryKey {
     key(&[ARROW_DETAIL_PREFIX, namespace])
 }
 
-pub fn arrow_channels_key(namespace: &str) -> QueryKey {
-    key(&[ARROW_DETAIL_PREFIX, namespace, "channels"])
-}
-
-pub fn arrow_readme_key(namespace: &str) -> QueryKey {
-    key(&[ARROW_DETAIL_PREFIX, namespace, "readme"])
-}
-
-pub fn arrow_dependencies_key(namespace: &str) -> QueryKey {
-    key(&[ARROW_DETAIL_PREFIX, namespace, "dependencies"])
-}
-
-pub fn arrow_dependents_key(namespace: &str) -> QueryKey {
-    key(&[ARROW_DETAIL_PREFIX, namespace, "dependents"])
+pub fn arrow_usage_key(namespace: &str) -> QueryKey {
+    key(&[ARROW_DETAIL_PREFIX, namespace, "usage"])
 }
 
 pub fn collection_prefix() -> QueryKey {
@@ -55,17 +43,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn builds_a_stable_key_from_the_namespace_for_each_of_the_five_arrow_queries() {
+    fn builds_a_stable_key_from_the_namespace_for_each_arrow_query() {
         let ns = "github.com/a/b@stable";
         assert_eq!(arrow_detail_key(ns), vec!["arrow", ns]);
-        assert_eq!(arrow_channels_key(ns), vec!["arrow", ns, "channels"]);
-        assert_eq!(arrow_readme_key(ns), vec!["arrow", ns, "readme"]);
-        assert_eq!(
-            arrow_dependencies_key(ns),
-            vec!["arrow", ns, "dependencies"]
-        );
-        assert_eq!(arrow_dependents_key(ns), vec!["arrow", ns, "dependents"]);
-        assert!(arrow_channels_key(ns).starts_with(&arrow_detail_prefix()));
+        assert_eq!(arrow_usage_key(ns), vec!["arrow", ns, "usage"]);
+        assert!(arrow_usage_key(ns).starts_with(&arrow_detail_prefix()));
         assert!(collection_key("c").starts_with(&collection_prefix()));
     }
 }

@@ -101,7 +101,7 @@ async fn switching_to_an_unknown_connection_changes_nothing() {
 
 #[tokio::test]
 async fn adding_a_connection_redeems_the_code_and_stores_the_token_apart() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/v0/health"))
@@ -140,7 +140,7 @@ async fn adding_a_connection_redeems_the_code_and_stores_the_token_apart() {
 
 #[tokio::test]
 async fn a_refused_pairing_code_saves_nothing() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/v0/health"))
@@ -191,7 +191,7 @@ fn told_over_http(core: &TwoWayCore) -> bool {
 
 #[tokio::test]
 async fn a_code_and_a_token_go_only_to_the_https_address_a_core_moved_to() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let core = TwoWayCore::start(&KNOWN, core_behind_https).await;
     let h = local_harness();
 
@@ -220,13 +220,12 @@ async fn a_code_and_a_token_go_only_to_the_https_address_a_core_moved_to() {
 
 #[tokio::test]
 async fn a_saved_http_remote_that_moved_is_saved_and_reached_over_https_from_then_on() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let core = TwoWayCore::start(&KNOWN, core_behind_https).await;
     let h = local_harness();
     let old = saved_remote(&h, core.address("http"));
 
     h.manager.switch_connection(&old.id).await.unwrap();
-    h.events.changed.notified().await;
     h.manager.switch_connection(&old.id).await.unwrap();
 
     let moved = ConnectionConfig {
@@ -235,8 +234,12 @@ async fn a_saved_http_remote_that_moved_is_saved_and_reached_over_https_from_the
     };
     assert_eq!(h.manager.remotes.all(), vec![moved.clone()]);
     let told = h.events.changes.lock().unwrap().clone();
-    assert_eq!(told.len(), 1);
-    assert!(told[0].connections.contains(&moved));
+    let has_moved = |state: &ConnectionsState| state.connections.contains(&moved);
+    let two_switches_and_the_move = vec![true; 3];
+    assert_eq!(
+        told.iter().map(has_moved).collect::<Vec<_>>(),
+        two_switches_and_the_move
+    );
     let over_http = asked(&core).into_iter().filter(|(way, _)| *way == "http");
     assert_eq!(over_http.count(), 1);
     assert!(!told_over_http(&core));
@@ -244,7 +247,7 @@ async fn a_saved_http_remote_that_moved_is_saved_and_reached_over_https_from_the
 
 #[tokio::test]
 async fn a_saved_http_remote_that_is_down_is_switched_to_and_reached_when_it_is_back() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let computer = DownOrUp::down().await;
     let h = local_harness();
     let old = saved_remote(&h, computer.core.address("http"));
@@ -271,7 +274,7 @@ async fn a_saved_http_remote_that_is_down_is_switched_to_and_reached_when_it_is_
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_remote_removed_while_a_switch_to_it_settles_is_not_installed() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let h = Arc::new(local_harness());
     let (asked, mut is_asked) = mpsc::unbounded_channel();
     let removed = Arc::new(Mutex::new(None::<oneshot::Receiver<()>>));
@@ -304,7 +307,7 @@ async fn a_remote_removed_while_a_switch_to_it_settles_is_not_installed() {
 
 #[tokio::test]
 async fn a_core_nobody_vouches_for_gets_no_code_and_no_token() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let core = TwoWayCore::start(&TestAuthority::new(), core_behind_https).await;
     let h = local_harness();
     let old = saved_remote(&h, core.address("http"));

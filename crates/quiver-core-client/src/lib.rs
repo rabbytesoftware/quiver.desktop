@@ -33,9 +33,10 @@ pub mod types;
 
 pub use error::{Error, Result};
 pub use local::{LocalConfig, LocalConnection, LocalHost};
-pub use manager::{ConnectionManager, ManagerDeps};
+pub use manager::{ActiveConnection, ConnectionManager, ManagerDeps};
 pub use remote::{
-    check_remote_health, probe_health, redeem_pairing_code, AddressBook, RemoteConnection,
+    check_remote_health, probe_health, redeem_pairing_code, AddressBook, MissingRoutes, NewRoute,
+    RemoteConnection,
 };
 pub use self_announce::{AnnouncedRows, SelfAnnounce, SelfAnnounceConfig};
 pub use transport::Transport;
@@ -44,19 +45,5 @@ pub use types::{
     EventSink, QuiverConnection,
 };
 
-/// Serialises every test in this crate that opens a socket.
-///
-/// `bridge`'s descriptor-leak regression test counts this process's open file
-/// descriptors, which is process-wide state: a listener stood up by any other
-/// test lands in the same count — in its baseline as well as in its final read.
-/// That is not hypothetical. With the guard scoped to `bridge` alone, a
-/// deliberately reintroduced 19-descriptor leak went UNDETECTED in 4 of 20
-/// parallel runs, because the baseline was taken while a dozen of the transport
-/// tests' sockets were open and the leak fitted inside that noise. So every test
-/// that opens a socket takes this.
-///
-/// It lives in the crate root because that is the one module every test module
-/// can name. `tokio::sync::Mutex` because the holders are all `async`, and
-/// because it cannot be poisoned by a test that fails while holding it.
 #[cfg(test)]
-pub(crate) static FD_TESTS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+pub(crate) static SOCKET_TESTS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());

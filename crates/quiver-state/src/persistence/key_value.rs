@@ -18,7 +18,7 @@ pub trait KeyValueStore: Send + Sync {
 
 #[derive(Default)]
 pub struct InMemoryKeyValueStore {
-    map: Mutex<HashMap<String, String>>,
+    pub(super) map: Mutex<HashMap<String, String>>,
 }
 
 impl InMemoryKeyValueStore {

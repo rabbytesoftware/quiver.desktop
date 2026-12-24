@@ -30,6 +30,13 @@ pub fn selector_of(ns: &str) -> &str {
     split_namespace(ns).tail.get(1..).unwrap_or("")
 }
 
+pub fn is_row_of(
+    row: &str,
+    route: &str,
+) -> bool {
+    row == route || (!route.contains('@') && bare_namespace(row) == route)
+}
+
 pub fn with_selector(
     ns: &str,
     selector: &str,
@@ -70,7 +77,11 @@ pub fn namespace_segment(ns: &str) -> String {
     encode_uri_component(ns)
 }
 
-/// `github.com/rabbyte/minecraft` -> `rabbyte`; the host is already the source.
+pub fn name_in(namespace: &str) -> &str {
+    let bare = bare_namespace(namespace);
+    bare.rsplit('/').next().unwrap_or(bare)
+}
+
 pub fn owner_of(namespace: &str) -> &str {
     let parts: Vec<&str> = namespace.split('/').collect();
     if parts.len() > 2 {
@@ -83,6 +94,12 @@ pub fn owner_of(namespace: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_name_is_the_last_part_without_the_selector() {
+        assert_eq!(name_in("github.com/acme/game@feat/x"), "game");
+        assert_eq!(name_in("game"), "game");
+    }
 
     #[test]
     fn splits_at_the_first_at() {
@@ -130,5 +147,18 @@ mod tests {
     fn owner() {
         assert_eq!(owner_of("github.com/rabbyte/minecraft"), "rabbyte");
         assert_eq!(owner_of("solo"), "solo");
+    }
+
+    #[test]
+    fn a_route_names_its_own_row_and_a_bare_one_any_version() {
+        let row = "github.com/a/b@stable";
+        for (route, named) in [
+            ("github.com/a/b@stable", true),
+            ("github.com/a/b", true),
+            ("github.com/a/b@v2", false),
+            ("github.com/a", false),
+        ] {
+            assert_eq!(is_row_of(row, route), named, "{route}");
+        }
     }
 }

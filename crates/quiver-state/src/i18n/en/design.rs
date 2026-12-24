@@ -51,7 +51,6 @@ pub const POPULAR_TITLE: Key = Key::new("popular.title");
 pub const POPULAR_LOADED: Key = Key::new("popular.loaded");
 pub const POPULAR_ALL: Key = Key::new("popular.all");
 pub const COLLECTION_ARROWS: Key = Key::new("collection.arrowCount");
-pub const COLLECTION_ALL_INSTALLED: Key = Key::new("collection.allInstalled");
 pub const COLLECTION_UNRESOLVED_TITLE: Key = Key::new("collection.unresolved.title");
 pub const COLLECTION_UNRESOLVED_RETRY: Key = Key::new("collection.unresolved.retry");
 pub const COLLECTION_FOLLOWING: Key = Key::new("collection.following");
@@ -63,6 +62,7 @@ pub const APP_MENU_SETTINGS: Key = Key::new("arrowApp.menu.settings");
 pub const APP_MENU_METHODS: Key = Key::new("arrowApp.menu.methods");
 pub const APP_MENU_OPEN_PAGE: Key = Key::new("arrowApp.menu.openPage");
 pub const APP_MENU_UNINSTALL: Key = Key::new("arrowApp.menu.uninstall");
+pub const TILE_GET: Key = Key::new("tile.get");
 
 pub(super) const MESSAGES: &[(Key, Message)] = &[
     (STEP_OF, Message::Text("{title} · {index} of {total}")),
@@ -154,10 +154,6 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
         },
     ),
     (
-        COLLECTION_ALL_INSTALLED,
-        Message::Text("{count} arrows · all installed"),
-    ),
-    (
         COLLECTION_UNRESOLVED_TITLE,
         Message::Text("Couldn't be loaded"),
     ),
@@ -174,4 +170,5 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
     (APP_MENU_METHODS, Message::Text("Methods")),
     (APP_MENU_OPEN_PAGE, Message::Text("Open arrow page")),
     (APP_MENU_UNINSTALL, Message::Text("Uninstall…")),
+    (TILE_GET, Message::Text("Get")),
 ];

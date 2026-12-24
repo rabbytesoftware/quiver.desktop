@@ -60,7 +60,7 @@ mod tests {
         [("Velocity", 12), ("Paper", 900), ("geyser", 40)]
             .into_iter()
             .map(|(name, stars)| SearchEntry {
-                stars,
+                stars: Some(stars),
                 ..entry(&format!("github.com/x/{name}"), name)
             })
             .collect()
@@ -87,12 +87,27 @@ mod tests {
     }
 
     #[test]
+    fn an_arrow_without_known_stars_comes_after_one_that_has_none() {
+        let entries: Vec<SearchEntry> = [("unknown", None), ("zero", Some(0)), ("one", Some(1))]
+            .into_iter()
+            .map(|(name, stars)| SearchEntry {
+                stars,
+                ..entry(name, name)
+            })
+            .collect();
+        assert_eq!(
+            names(&sort_entries(&entries, SortKey::Stars)),
+            ["one", "zero", "unknown"]
+        );
+    }
+
+    #[test]
     fn stars_sort_descending_and_do_not_mutate_the_input() {
         let input = entries();
         let sorted = sort_entries(&input, SortKey::Stars);
         assert_eq!(
             sorted.iter().map(|e| e.stars).collect::<Vec<_>>(),
-            [900, 40, 12]
+            [Some(900), Some(40), Some(12)]
         );
         assert_eq!(names(&input), ["Velocity", "Paper", "geyser"]);
     }

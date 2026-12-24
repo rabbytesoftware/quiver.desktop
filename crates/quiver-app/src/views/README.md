@@ -9,7 +9,9 @@ come from `cx.quiver().palette`, components from `quiver_ui`, strings from the t
 ```
 views/<feature>/mod.rs        the view struct + `impl Render`, short
 views/<feature>/parts/*.rs    one file per section/row/state (< 300 lines each)
-views/tiles/                  THE arrow tile mapping (`tiles::tile(screen, &TileInput, TileSize, &app, cx)`)
+views/starting/               every start of a method, and what its answer opens
+views/consent/                the consent dialog
+views/tiles/                  THE arrow tile mapping (`tiles::tile(screen, &TileInput, width, &app, cx)`)
 ```
 
 Register the module in `views/mod.rs`, then add the route arm in `shell/outlet.rs` (`page_for`).
@@ -24,9 +26,9 @@ let m = app.read(cx);
 m.services      // Arc<AppServices>: arrows, status, connections, queries, api, backend, console, ...
 m.t(KEY)        // translator: `quiver_state::i18n::en::<ns>::KEY`; plurals: m.translator.t_count(KEY, n)
 m.route()       // &Route (Home, Recommended, Search{query}, Library, Collections, Collection{id},
-                //          Arrow{namespace}, ArrowApp{namespace}, Remote, Settings{tab})
+                //          Arrow{namespace}, Remote, Settings{tab})
 m.home          // Query<Home> (`GET /v0/home`, kept fresh by a feed)
-m.show_self_components, m.shell (rail width/side), m.theme, m.console_open (dock, not a route)
+m.remote_control, m.hosting (the arrow windows started here), m.show_self_components, m.shell (rail width/side), m.theme, m.console_open (dock, not a route)
 ```
 
 ## Reading state
@@ -35,7 +37,7 @@ Stores are `quiver_state::observable::Store<T>`. Subscribe once in `new`, read i
 
 ```rust
 observe_store(cx, services.arrows.store());          // crate::bridge: re-render on every change
-let (arrows, catalog) = services.arrows.store().read(|s| (s.arrows.values().cloned().collect::<Vec<_>>(), s.catalog));
+let (catalog, arrows) = services.arrows.with_status();
 ```
 
 `QueryState<T> { data, error, loading }` (`Query::snapshot()`) is the shape of every server read: render
@@ -51,8 +53,12 @@ spawn_action(cx, m.handle(), async move { mutations.stop(&ns, &vars).await },
 spawn_detached(m.handle(), async move { ... });       // outcome reaches views through the stores
 ```
 
-Build mutations with `Mutations::new(m.services.api.clone(), m.services.queries.clone())`. Navigate with
-`navigate(cx, Route::Arrow { namespace })` or `app.update(cx, |m, cx| m.navigate(route, cx))`;
+Every start of a method goes through `starting::run(&app, namespace, kind, cx)`, with the namespace of the row and its
+version. It asks for consent, and opens the arrow's page when something is missing or failed, or says it in a toast when
+the person left the page they clicked on. Never call `Mutations` for that.
+
+Build other mutations with `Mutations::new(m.services.api.clone(), m.services.queries.clone())`. Navigate with
+`navigate(cx, Route::arrow(namespace))` or `app.update(cx, |m, cx| m.navigate(route, cx))`;
 `m.replace(route, cx)` replaces the current entry (typing in search); `m.back(cx)` / `m.forward(cx)`.
 
 ## Modals
@@ -76,5 +82,5 @@ Convention `<screen>.<element>[.<key>]`, lower-case, dashes: `sidebar.search`, `
 Screens: `views::screen_probe("home")` as the last child of the page root (id `screen.home`). `state` carries
 `"selected"`, `"checked"`, `"value=..."`. Ids are part of the contract with the e2e driver: never rename one
 without telling it. The shell calls `inspect::begin_frame()` once per root render; views do not.
-`quiver_ui` components that take ids: `Tile::probe`, `SearchInput::probes`, `SectionHeader::link`,
-`ContextMenu::probes`; for `Button`/`Switch`/... add a `probe(..)` child yourself.
+`quiver_ui` components that take ids: `Tile::probe`, `SearchInput::probes`, `SectionHeader::link`;
+for `Button`/`Switch`/... add a `probe(..)` child yourself.

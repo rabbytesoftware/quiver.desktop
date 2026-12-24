@@ -1,11 +1,7 @@
-//! The saved choices that views outside Settings also depend on: whether the build indicator is shown
-//! and whether Quiver's own components are listed.
-
 use quiver_state::console::build_info::{
     describe_desktop, BuildChannel, BuildIndicatorSetting, DesktopStamp,
 };
-use quiver_state::persistence::KeyValueStore;
-use quiver_state::settings::preferences::{load_build_indicator, load_show_self_components};
+use quiver_state::settings::preferences::load_build_indicator;
 
 use super::AppModel;
 use crate::services::AppServices;
@@ -27,9 +23,4 @@ pub fn build_indicator(model: &AppModel) -> BuildIndicatorSetting {
         model.services.key_value.as_ref(),
         desktop_channel(&model.services),
     )
-}
-
-/// Quiver's own components show in lists only when the person asked for them.
-pub fn initial_show_self_components(store: &dyn KeyValueStore) -> bool {
-    load_show_self_components(store).unwrap_or(false)
 }

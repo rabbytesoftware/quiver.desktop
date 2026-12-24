@@ -87,7 +87,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_certificate_nobody_vouches_for_is_named() {
-        let _serialised = crate::FD_TESTS.lock().await;
+        let _serialised = crate::SOCKET_TESTS.lock().await;
         let stranger = TwoWayCore::start(&TestAuthority::new(), |_| ok("{}")).await;
         let error = named_at(stranger.port()).await;
         assert!(
@@ -99,7 +99,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_handshake_that_failed_for_another_reason_is_not_the_certificate() {
-        let _serialised = crate::FD_TESTS.lock().await;
+        let _serialised = crate::SOCKET_TESTS.lock().await;
         let known = TwoWayCore::start(&KNOWN, |_| ok("{}")).await;
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let hangs_up = listener.local_addr().unwrap().port();

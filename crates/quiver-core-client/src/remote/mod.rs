@@ -2,6 +2,8 @@
 
 mod address;
 mod address_book;
+mod missing_routes;
+mod new_route;
 mod pairing;
 mod probe;
 mod settling_transport;
@@ -20,6 +22,8 @@ use crate::Result;
 
 pub(crate) use address::checked_address;
 pub use address_book::AddressBook;
+pub use missing_routes::MissingRoutes;
+pub use new_route::NewRoute;
 pub use pairing::redeem_pairing_code;
 pub use probe::{check_remote_health, probe_health};
 use settling_transport::SettlingTransport;

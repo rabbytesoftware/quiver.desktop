@@ -5,7 +5,7 @@ use gpui::{div, px, Context, FontWeight, IntoElement};
 use quiver_state::i18n::en::{app, home as keys, sidebar};
 use quiver_state::queries::keys::home_key;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Button, ButtonVariant, TrackedText};
+use quiver_ui::{ActiveQuiver, Button, TrackedText};
 
 use crate::model::Route;
 use crate::views::home::HomeView;
@@ -26,7 +26,6 @@ fn notice(
         .gap(px(8.))
         .py(px(96.))
         .child(
-            // Old empty-home title: semibold, tracking -0.2px (line box kept at the default 1.618).
             TrackedText::new(title, 18., 18. * 1.618, -0.2, p.foreground)
                 .weight(FontWeight::SEMIBOLD),
         )
@@ -79,7 +78,6 @@ pub fn error_state(
     );
     let queries = a.services.queries.clone();
     let action = Button::new("home.error.retry")
-        .variant(ButtonVariant::Outline)
         .label(retry.clone())
         .child(probe("home.error.retry", Kind::Button, retry, true, ""))
         .on_click(move |_, _, _| queries.invalidate(&home_key()));

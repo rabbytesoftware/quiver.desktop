@@ -137,7 +137,7 @@ mod tests {
 
     #[tokio::test]
     async fn each_kind_of_redirect_to_https_is_taken_once() {
-        let _serialised = crate::FD_TESTS.lock().await;
+        let _serialised = crate::SOCKET_TESTS.lock().await;
         for status in [301, 302, 307, 308] {
             let core = TwoWayCore::start(&KNOWN, move |seen| match seen.scheme {
                 PLAIN => moved_to_https(status, seen),
@@ -153,7 +153,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_core_that_answers_over_http_stays_there_and_https_is_never_tried() {
-        let _serialised = crate::FD_TESTS.lock().await;
+        let _serialised = crate::SOCKET_TESTS.lock().await;
         let core = TwoWayCore::start(&KNOWN, |_| ok("{}")).await;
         let plain = core.address(PLAIN);
         assert_eq!(settled_address(&plain).await.unwrap(), plain);
@@ -162,7 +162,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_https_address_is_settled_without_a_question() {
-        let _serialised = crate::FD_TESTS.lock().await;
+        let _serialised = crate::SOCKET_TESTS.lock().await;
         let core = TwoWayCore::start(&KNOWN, |_| ok("{}")).await;
         let secure = core.address(SECURE);
         assert_eq!(settled_address(&secure).await.unwrap(), secure);
@@ -173,7 +173,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_name_and_password_in_the_address_are_not_sent() {
-        let _serialised = crate::FD_TESTS.lock().await;
+        let _serialised = crate::SOCKET_TESTS.lock().await;
         let core = TwoWayCore::start(&KNOWN, |_| ok("{}")).await;
         let address = core.address(PLAIN).replace("://", "://me:pw@");
         assert_eq!(settled_address(&address).await.unwrap(), address);
@@ -182,7 +182,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_address_that_leads_nowhere_safe_is_never_settled() {
-        let _serialised = crate::FD_TESTS.lock().await;
+        let _serialised = crate::SOCKET_TESTS.lock().await;
         let answers: [fn(&Seen) -> String; 4] = [
             |_| redirect(302, "https://example.invalid/v0/health"),
             |seen| moved_to_https(303, seen),
@@ -201,7 +201,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_certificate_nobody_vouches_for_ends_it() {
-        let _serialised = crate::FD_TESTS.lock().await;
+        let _serialised = crate::SOCKET_TESTS.lock().await;
         let stranger = TestAuthority::new();
         let core = TwoWayCore::start(&stranger, |seen| moved_to_https(301, seen)).await;
         let settled = checked_address(&core.address(PLAIN)).await;

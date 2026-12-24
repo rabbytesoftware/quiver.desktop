@@ -5,7 +5,7 @@ use gpui::{div, px, Context, FontWeight, IntoElement};
 use quiver_state::i18n::en::{remote, screens};
 use quiver_state::remote::ConnectionRowView;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{icon, ActiveQuiver, Button, ButtonVariant, Glyph, TrackedText};
+use quiver_ui::{ActiveQuiver, Button, Icon, IconName, TrackedText};
 
 use super::add_modal::open_add;
 use super::row::connection_row;
@@ -33,7 +33,7 @@ pub fn header(
         .mb(px(4.))
         .pb(px(14.))
         .border_b_1()
-        .border_color(p.border)
+        .border_color(p.line)
         .child(
             div()
                 .flex()
@@ -53,8 +53,7 @@ pub fn header(
         )
         .child(
             Button::new("remote-add")
-                .variant(ButtonVariant::Default)
-                .child(icon(Glyph::Plus, 16., p.primary_foreground))
+                .child(Icon::new(IconName::Plus).size(16.).color(p.solid))
                 .label(add.clone())
                 .on_click(move |_, window, cx| open_add(this.clone(), window, cx))
                 .child(probe("remote.add", Kind::Button, add, true, "")),
@@ -63,7 +62,13 @@ pub fn header(
 
 pub fn loading(cx: &Context<RemoteView>) -> impl IntoElement {
     let p = cx.quiver().palette;
-    let line = move |width: f32| div().h(px(10.)).w(px(width)).rounded(px(2.)).bg(p.muted);
+    let line = move |width: f32| {
+        div()
+            .h(px(10.))
+            .w(px(width))
+            .rounded(px(2.))
+            .bg(p.soft_strong)
+    };
     div()
         .flex()
         .flex_col()
@@ -77,8 +82,14 @@ pub fn loading(cx: &Context<RemoteView>) -> impl IntoElement {
                         .items_center()
                         .gap(px(16.))
                         .py(px(12.))
-                        .when(i < 2, |d| d.border_b_1().border_color(p.border))
-                        .child(div().flex_none().size(px(28.)).rounded(px(7.)).bg(p.muted))
+                        .when(i < 2, |d| d.border_b_1().border_color(p.line))
+                        .child(
+                            div()
+                                .flex_none()
+                                .size(px(28.))
+                                .rounded(px(7.))
+                                .bg(p.soft_strong),
+                        )
                         .child(
                             div()
                                 .flex_1()
@@ -121,12 +132,16 @@ pub fn empty(
                 .size(px(44.))
                 .rounded(px(12.))
                 .border_1()
-                .border_color(p.border)
-                .bg(p.muted)
+                .border_color(p.line)
+                .bg(p.soft_strong)
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(icon(Glyph::Globe, 20., p.muted_foreground)),
+                .child(
+                    Icon::new(IconName::Globe)
+                        .size(20.)
+                        .color(p.muted_foreground),
+                ),
         )
         .child(
             div()
@@ -146,7 +161,6 @@ pub fn empty(
         )
         .child(
             Button::new("remote-empty-add")
-                .variant(ButtonVariant::Outline)
                 .label(add.clone())
                 .on_click(move |_, window, cx| open_add(this.clone(), window, cx))
                 .child(probe("remote.empty.add", Kind::Button, add, true, "")),

@@ -1,23 +1,36 @@
-use crate::domain::{is_held, Home, HomeShelf};
+mod popular_shelf;
 
-/// The shelves with held arrows dropped, and any shelf left empty removed.
-pub fn visible_shelves(home: Option<&Home>) -> Vec<HomeShelf> {
-    home.map(|h| h.shelves.as_slice())
-        .unwrap_or_default()
+use crate::domain::{ArrowEntry, Home};
+use crate::library::ListedArrow;
+use crate::recommended::build_recommended;
+
+pub use popular_shelf::PopularShelf;
+
+const POPULAR_PREVIEW: usize = 6;
+
+pub(super) fn popular_shelf(
+    home: Option<&Home>,
+    library: &[ArrowEntry],
+    category: Option<&str>,
+) -> PopularShelf {
+    let popular = build_recommended(home, library, category);
+    PopularShelf {
+        hero: first_arrow(home, library),
+        preview: popular.arrows.into_iter().take(POPULAR_PREVIEW).collect(),
+        loaded: popular.loaded,
+        categories: popular.categories,
+    }
+}
+
+fn first_arrow(
+    home: Option<&Home>,
+    library: &[ArrowEntry],
+) -> Option<ListedArrow> {
+    let first = home?
+        .shelves
         .iter()
-        .filter_map(|shelf| {
-            let arrows: Vec<_> = shelf
-                .arrows
-                .iter()
-                .filter(|a| !is_held(a))
-                .cloned()
-                .collect();
-            (!arrows.is_empty()).then(|| HomeShelf {
-                arrows,
-                ..shelf.clone()
-            })
-        })
-        .collect()
+        .find_map(|shelf| shelf.arrows.first())?;
+    Some(ListedArrow::of(first.clone(), library))
 }
 
 /// True when the snapshot holds no arrow at all, held or not.
@@ -28,11 +41,13 @@ pub fn is_snapshot_empty(home: Option<&Home>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::{HomeShelf, SearchEntry};
+    use crate::library::fixtures::plain;
     use crate::search::relevance::fixtures::entry;
 
     fn shelf(
         id: &str,
-        arrows: Vec<crate::domain::SearchEntry>,
+        arrows: Vec<SearchEntry>,
     ) -> HomeShelf {
         HomeShelf {
             id: id.into(),
@@ -42,30 +57,11 @@ mod tests {
         }
     }
 
-    fn open(ns: &str) -> crate::domain::SearchEntry {
-        crate::domain::SearchEntry {
+    fn open(ns: &str) -> SearchEntry {
+        SearchEntry {
             provenance: None,
             ..entry(ns, ns)
         }
-    }
-
-    #[test]
-    fn held_arrows_drop_and_a_shelf_left_empty_goes_with_them() {
-        let held = crate::domain::SearchEntry {
-            installed: true,
-            ..entry("h", "h")
-        };
-        let home = Home {
-            shelves: vec![
-                shelf("a", vec![held.clone(), open("x")]),
-                shelf("b", vec![held]),
-            ],
-            refreshing: false,
-        };
-        let shown = visible_shelves(Some(&home));
-        assert_eq!(shown.len(), 1);
-        assert_eq!(shown[0].arrows.len(), 1);
-        assert!(visible_shelves(None).is_empty());
     }
 
     #[test]
@@ -79,5 +75,36 @@ mod tests {
             shelves: vec![shelf("a", vec![open("x")])],
             refreshing: false
         })));
+    }
+
+    #[test]
+    fn popular_shows_six_of_a_category_and_the_first_arrow_stays_on_top() {
+        let tagged = |number: usize| SearchEntry {
+            tags: vec![["chat", "game"][number % 2].into()],
+            ..open(&format!("n{number:02}"))
+        };
+        let library = [plain("n00@stable"), plain("n03@stable")];
+        let home = Home {
+            shelves: vec![
+                shelf("empty", vec![]),
+                shelf("popular", (0..16).map(tagged).collect()),
+            ],
+            refreshing: false,
+        };
+        let listed = |number: usize| ListedArrow::of(tagged(number), &library);
+        for (category, preview, loaded) in [
+            (None, [0, 1, 2, 3, 4, 5], 16),
+            (Some("game"), [1, 3, 5, 7, 9, 11], 8),
+        ] {
+            assert_eq!(
+                popular_shelf(Some(&home), &library, category),
+                PopularShelf {
+                    hero: Some(listed(0)),
+                    preview: preview.map(listed).to_vec(),
+                    loaded,
+                    categories: vec!["chat".into(), "game".into()],
+                }
+            );
+        }
     }
 }

@@ -1,10 +1,7 @@
-//! The 5px drag handle on the rail's inner edge. Drags use `quiver_state::sidebar::width_after`;
-//! arrow keys nudge by 8px (`nudge_for_key`).
-
 use gpui::prelude::*;
 use gpui::{div, px, Context, CursorStyle, DragMoveEvent, IntoElement, Render, Window};
 use quiver_state::shell::SidebarSide;
-use quiver_state::sidebar::{nudge_for_key, width_after};
+use quiver_state::sidebar::{KeyStep, ResizeDrag, ResizeKey};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::ActiveQuiver;
 
@@ -47,31 +44,37 @@ pub fn resize_handle(
         .when(side == SidebarSide::Right, |d| d.left(px(-2.)))
         .w(px(5.))
         .cursor(CursorStyle::ResizeLeftRight)
-        .hover(|s| s.bg(p.ring.opacity(0.4)))
+        .hover(|s| s.bg(p.foreground.opacity(0.4)))
         .focusable()
         .on_drag(RailDrag { from }, |_, _, _, cx| cx.new(|_| Invisible))
         .on_drag_move(move |e: &DragMoveEvent<RailDrag>, window, cx| {
             let from = e.drag(cx).from;
             let pointer = f64::from(f32::from(e.event.position.x));
             let window_w = f64::from(f32::from(window.viewport_size().width));
-            let edge = if side == SidebarSide::Left {
-                from
-            } else {
-                window_w - from
+            let press_x = match side {
+                SidebarSide::Left => from,
+                SidebarSide::Right => window_w - from,
             };
-            let width = width_after(side, pointer - edge, from);
+            let width = ResizeDrag {
+                start_width: from,
+                press_x,
+                side,
+                window_width: window_w,
+            }
+            .width_at(pointer);
             app_drag.update(cx, |m, cx| m.set_sidebar_width(width, cx));
         })
-        .on_key_down(move |e, _, cx| {
-            let key = match e.keystroke.key.as_str() {
-                "left" => "ArrowLeft",
-                "right" => "ArrowRight",
-                other => other,
+        .on_key_down(move |e, window, cx| {
+            let Some(key) = ResizeKey::read(&e.keystroke.key) else {
+                return;
             };
-            if let Some(dx) = nudge_for_key(key) {
-                let width = width_after(side, dx, from);
-                app_key.update(cx, |m, cx| m.set_sidebar_width(width, cx));
-            }
+            let step = match e.keystroke.modifiers.shift {
+                true => KeyStep::Coarse,
+                false => KeyStep::Fine,
+            };
+            let window_w = f64::from(f32::from(window.viewport_size().width));
+            let width = key.width_after(step, &shell, window_w);
+            app_key.update(cx, |m, cx| m.set_sidebar_width(width, cx));
         })
         .child(probe(
             "sidebar.resize",

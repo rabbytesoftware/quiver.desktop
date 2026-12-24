@@ -6,9 +6,7 @@ use gpui::{AnyElement, Context, IntoElement, SharedString};
 use quiver_state::arrow_details::ArrowActionKind;
 use quiver_state::i18n::{en::arrow, Params};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{
-    Button, ButtonVariant, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-};
+use quiver_ui::{Button, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle};
 
 use crate::views::arrow_details::ArrowDetailsView;
 
@@ -17,20 +15,17 @@ type Run = Box<dyn Fn(&mut ArrowDetailsView, &mut Context<ArrowDetailsView>)>;
 struct Choice {
     id: &'static str,
     label: String,
-    primary: bool,
     run: Run,
 }
 
 fn choice(
     id: &'static str,
     label: String,
-    primary: bool,
     run: impl Fn(&mut ArrowDetailsView, &mut Context<ArrowDetailsView>) + 'static,
 ) -> Choice {
     Choice {
         id,
         label,
-        primary,
         run: Box::new(run),
     }
 }
@@ -48,11 +43,6 @@ fn dialog(
         .map(|c| {
             let run = c.run;
             Button::new(c.id)
-                .variant(if c.primary {
-                    ButtonVariant::Default
-                } else {
-                    ButtonVariant::Outline
-                })
                 .label(c.label.clone())
                 .on_click(cx.listener(move |this, _, _, cx| {
                     run(this, cx);
@@ -74,7 +64,7 @@ fn dialog(
         })
         .child(
             DialogHeader::new()
-                .child(DialogTitle::new().child(title))
+                .child(DialogTitle::new(title))
                 .child(DialogDescription::new().child(body)),
         )
         .child(DialogFooter::new().children(buttons))
@@ -97,7 +87,6 @@ pub fn dialogs(
             vec![choice(
                 "arrow.problem.dismiss",
                 tr.t(arrow::UPDATE_DISMISS),
-                true,
                 |t, _| {
                     t.problem_open = false;
                 },
@@ -118,7 +107,6 @@ pub fn dialogs(
             choices.push(choice(
                 "arrow.error.try-again",
                 tr.t(arrow::UPDATE_RETRY),
-                true,
                 move |t, cx| {
                     t.invoke.dismiss_action_error();
                     t.invoke_action(kind, false, cx);
@@ -128,7 +116,6 @@ pub fn dialogs(
         choices.push(choice(
             "arrow.error.dismiss",
             tr.t(arrow::UPDATE_DISMISS),
-            retry.is_none(),
             |t, _| {
                 t.invoke.dismiss_action_error();
             },
@@ -151,7 +138,6 @@ pub fn dialogs(
             vec![choice(
                 "arrow.release-error.dismiss",
                 tr.t(arrow::UPDATE_DISMISS),
-                true,
                 |t, _| {
                     t.invoke.dismiss_release_error();
                 },
@@ -173,7 +159,6 @@ pub fn dialogs(
                 choice(
                     "arrow.platform-warning.cancel",
                     tr.t(arrow::PLATFORM_WARNING_CANCEL),
-                    false,
                     |t, _| {
                         t.invoke.dismiss_platform_warning();
                     },
@@ -181,7 +166,6 @@ pub fn dialogs(
                 choice(
                     "arrow.platform-warning.confirm",
                     tr.t(arrow::PLATFORM_WARNING_CONFIRM),
-                    true,
                     |t, cx| {
                         t.invoke.dismiss_platform_warning();
                         t.invoke_action(ArrowActionKind::AddToLibrary, true, cx);
