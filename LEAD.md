@@ -97,3 +97,15 @@ The merge of the sidebar at 07d419bc and 7f4b5b1d was compared with both sides: 
 ## 20:35Z
 The sidebar has small commits after 75f44a7d: merge claude/atlantis-sidebar at 4f331935 now, before motion. Only tests changed, and a `derive(Debug, PartialEq)` on `RemovalEnd`. `RemovalEnd` is `TryEnd` with you, so its test of all three outcomes goes there.
 Its builder also saw `inspect_dialog::tests::the_manifest_is_read_when_it_is_first_looked_at` hang, once in a run of everything and once in 240 runs by itself, and thinks it is the lost wake-up that you have mended for the tests of the app. Show it: run that test at least 1,000 times on your branch, eight at a time, and write the figures in STATUS.md. If it still hangs, find why and mend it.
+
+## 20:42Z
+The next part, once the sidebar's last commits are in and its checks are through: motion, claude/atlantis-motion at 6fda2fe6, reviewed. It holds Settings (claude/atlantis-shell) up to 654ac610; the newer commits of Settings are named later. Two commits with tests only follow on motion.
+- One owner for the place of the keyboard in the whole app: quiver-ui/src/style/tab_place.rs. Every other mend goes, the sidebar's `keeps_place.rs` and what the page and the lists have of their own, and their tests stay and pass with the one owner. When a control goes, the place around it holds the keyboard. Look above all at rows and buttons that change under the keyboard: the page's main button, the actions of a download, Remove host.
+- One key down allows one release (quiver-ui/src/presses.rs). It holds for every control that the other parts brought: go through them.
+- The first and the last card of a grid, and the first and the last row of the tree, are always drawn, besides those in view and the one with the keyboard with its neighbours. That stays with the flight of a card and with the name on a tile. A picture that is out of view mustn't start a flight or stand in for one.
+- The flight of a card follows Reduce Motion now, by motion's own way of asking, as do the other movements that came with the lists and the page (J25).
+- views/settings comes new from here. arrow_page/notice/of_job.rs stays as the page has it; `keep_the_run_of_the_job` of Settings goes when the page's listener gives a failed dependency its reason in Settings too, with a test that shows it. `run_failure.rs` is the page's.
+- `TreeRow::new` takes `impl Into<RowTitle>`, `CutShort` is gone, and the old `truncate()` in what the page and the lists brought becomes `CutText`.
+- `wrapping_box` is the page's.
+- An app window is built through `window_root`, also those that other parts open.
+Then the full checks, the scan for tests that pass on an old frame, a type check for Windows, and STATUS `WORKING joined motion <hash>` with what you decided in the conflicts.
