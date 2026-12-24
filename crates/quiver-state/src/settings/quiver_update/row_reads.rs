@@ -17,6 +17,7 @@ pub struct RowReads {
     read_as: u64,
     click: Option<Click>,
     newest_job: Option<String>,
+    heard: Option<Click>,
 }
 
 impl RowReads {
@@ -70,6 +71,7 @@ impl RowReads {
         self.read_as = self.newest;
         self.end_run_of(failed);
         self.end_run_before_the_click();
+        self.end_run_before_the_job();
     }
 
     pub fn click(
@@ -95,13 +97,17 @@ impl RowReads {
         job: &str,
     ) {
         self.newest_job = Some(job.to_owned());
+        self.heard = Some(self.click(self.last_run()));
+        self.end_run_before_the_job();
     }
 
     pub fn is_over(
         &self,
         run: &LastReturn,
     ) -> bool {
-        let is_of_an_older_job = self.newest_job.as_ref().is_some_and(|job| !run.is_of(job));
+        let names_a_job = run.job_id.is_some();
+        let is_of_an_older_job =
+            names_a_job && self.newest_job.is_some() && run.job_id != self.newest_job;
         is_of_an_older_job || self.run_that_is_over.as_ref() == Some(run)
     }
 
@@ -125,6 +131,15 @@ impl RowReads {
             return;
         };
         if click.is_after(run, self.read_as) {
+            self.run_that_is_over = Some(run.clone());
+        }
+    }
+
+    fn end_run_before_the_job(&mut self) {
+        let (Some(heard), Some(run)) = (&self.heard, self.last_run()) else {
+            return;
+        };
+        if run.job_id.is_none() && heard.is_after(run, self.read_as) {
             self.run_that_is_over = Some(run.clone());
         }
     }

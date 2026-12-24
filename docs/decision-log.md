@@ -800,8 +800,9 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 - While an update is asked for, what failed before is hidden. The job and the last run are closed, on the page of the arrow
   too, once Core has taken the update, and are back when nothing began: after a "no" to the question of consent, or a
   request that didn't arrive. A failure that was closed stays closed when its job has left the queue and the last run
-  still tells of it. A last run that isn't the newest job's is over. Without a job, a run is the older one only when the row
-  told of it before the click, or when the read that brought it was asked before. When nothing can tell, it is shown.
+  still tells of it. A last run that names another job than the newest is over. One that names no job
+  is over when it was known before the newest job was heard or before the click, or when the read that brought it was
+  asked before. When nothing can tell, it is shown.
 - "Updates" in General checks both parts of Quiver at once. Quiver Desktop offers its update only while this computer
   is in use, for Core installs it, and the Core of another host would install it there.
 - What was typed or sent for one Core is dropped when another host is shown.

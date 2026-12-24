@@ -110,3 +110,27 @@ fn a_newer_job_ends_the_run_of_an_older_one_also_when_it_made_none() {
         }
     }
 }
+
+#[test]
+fn a_run_without_a_job_is_over_only_when_it_was_there_before_the_newer_job() {
+    let of_no_job = |execution: &str| LastReturn {
+        execution_id: Some(execution.into()),
+        job_id: None,
+        ..failed_run("1")
+    };
+    for (known, later, wanted) in [
+        (Some("a"), "a", None),
+        (Some("a"), "b", Some("exit 1".to_owned())),
+        (None, "b", Some("exit 1".to_owned())),
+    ] {
+        let mut card = shown_card();
+        card.hears(vec![]);
+        card.read_anew(detail("a1", known.map(of_no_job)));
+        card.hears(vec![failed_job(2)]);
+        card.hears(vec![]);
+        for _ in 0..2 {
+            card.read_anew(detail("a1", Some(of_no_job(later))));
+            assert_eq!(problem(&card), wanted, "{known:?} {later}");
+        }
+    }
+}
