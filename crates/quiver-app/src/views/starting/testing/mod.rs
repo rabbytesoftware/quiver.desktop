@@ -1,14 +1,17 @@
 mod modals_of;
 mod no_release;
+mod picks_last;
 
 use std::sync::Arc;
 
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+use quiver_core_client::MissingRoutes;
 use quiver_state::arrow_details::invoke::{KeychainLimits, Starts};
 use quiver_state::core_api::{CoreApi, FakeCoreApi, Method};
 use quiver_state::domain::{ArrowState, Extends, RuntimeUpdate};
 use quiver_state::namespace::{bare_namespace, name_in};
 use quiver_state::persistence::ArrowCatalogRecord;
+use quiver_state::queries::Host;
 use quiver_state::saved_settings::in_memory_settings;
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
@@ -19,6 +22,7 @@ use self::no_release::NoRelease;
 use crate::model::AppModel;
 
 pub use self::modals_of::ModalsOf;
+pub use self::picks_last::PicksTheLast;
 
 pub const GAME: &str = "github.com/acme/game@stable";
 pub const START_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/execute";
@@ -55,6 +59,7 @@ pub fn core_app(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
     let api: Arc<dyn CoreApi> = Arc::new(core.clone());
     let wired = Arc::get_mut(&mut services).unwrap();
     wired.saved = in_memory_settings();
+    wired.host = Host::new(api.clone(), Arc::new(MissingRoutes::default()));
     wired.starts = Starts::new(
         api.clone(),
         wired.host.clone(),

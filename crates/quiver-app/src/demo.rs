@@ -1,3 +1,4 @@
+pub mod arrow;
 pub mod collections;
 pub mod downloads;
 mod extensions;

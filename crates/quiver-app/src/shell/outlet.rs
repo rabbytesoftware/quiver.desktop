@@ -23,7 +23,7 @@ pub(super) fn page_for(
     match route {
         Route::Home => cx.new(|cx| HomeView::new(app.clone(), cx)).into(),
         Route::Arrow { namespace } => cx
-            .new(|cx| ArrowPageView::new(app.clone(), namespace.clone(), cx))
+            .new(|cx| ArrowPageView::new(app.clone(), namespace.clone(), window, cx))
             .into(),
         Route::Recommended => cx.new(|cx| RecommendedView::new(app.clone(), cx)).into(),
         Route::Search { query } => {

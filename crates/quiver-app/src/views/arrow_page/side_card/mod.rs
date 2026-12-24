@@ -1,0 +1,111 @@
+mod build_match;
+mod links;
+mod maintainers;
+mod network;
+mod runs_on;
+mod versions;
+
+use gpui::prelude::*;
+use gpui::{div, px, AnyElement, App, Context, Div, FontWeight};
+use quiver_state::arrow_details::page::SideCard;
+use quiver_state::i18n::{Key, Translator};
+use quiver_theme::FontFamily;
+use quiver_ui::{ActiveQuiver, Palette};
+
+use super::ArrowPageView;
+use crate::views::caption::caption;
+
+const PADDING_Y: f32 = 4.0;
+const SECTION_PADDING_Y: f32 = 16.0;
+const SECTION_PADDING_X: f32 = 20.0;
+const ROW_HEIGHT: f32 = 28.0;
+const ROW_GAP: f32 = 12.0;
+const ROW_TEXT: f32 = 13.0;
+const VALUE_TEXT: f32 = 12.0;
+const LABEL_BELOW: f32 = 8.0;
+
+fn section(
+    label: Key,
+    tr: &Translator,
+    cx: &App,
+) -> Div {
+    div().child(div().mb(px(LABEL_BELOW)).child(caption(&tr.t(label), cx)))
+}
+
+fn row(
+    label: impl IntoElement,
+    value: impl IntoElement,
+) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(ROW_GAP))
+        .min_h(px(ROW_HEIGHT))
+        .text_size(px(ROW_TEXT))
+        .child(label)
+        .child(value)
+}
+
+fn mono(
+    words: impl Into<gpui::SharedString>,
+    palette: &Palette,
+) -> Div {
+    div()
+        .min_w_0()
+        .truncate()
+        .font_family(FontFamily::Mono.family())
+        .text_size(px(VALUE_TEXT))
+        .text_color(palette.muted_foreground)
+        .child(words.into())
+}
+
+fn named(words: impl Into<gpui::SharedString>) -> Div {
+    div()
+        .min_w_0()
+        .truncate()
+        .font_family(FontFamily::Mono.family())
+        .font_weight(FontWeight::MEDIUM)
+        .child(words.into())
+}
+
+pub(super) fn side_card(
+    view: &ArrowPageView,
+    side: &SideCard,
+    cx: &mut Context<ArrowPageView>,
+) -> Option<Div> {
+    let palette = cx.quiver().palette;
+    let tr = view.app.read(cx).translator;
+    let sections: Vec<AnyElement> = [
+        versions::pickers(view, side, &tr, cx),
+        versions::own(view, side, &tr, &palette, cx),
+        build_match::build_match(side, &tr, &palette, cx),
+        maintainers::maintainers(side, &tr, cx),
+        network::network(side, &tr, &palette, cx),
+        runs_on::runs_on(side, &tr, &palette, cx),
+        links::links(side, &tr, cx),
+    ]
+    .into_iter()
+    .flatten()
+    .enumerate()
+    .map(|(index, section)| {
+        let section = section.px(px(SECTION_PADDING_X)).py(px(SECTION_PADDING_Y));
+        match index {
+            0 => section.into_any_element(),
+            _ => section
+                .border_t_1()
+                .border_color(palette.line)
+                .into_any_element(),
+        }
+    })
+    .collect();
+    if sections.is_empty() {
+        return None;
+    }
+    let card = div()
+        .py(px(PADDING_Y))
+        .bg(palette.card)
+        .text_color(palette.foreground)
+        .children(sections);
+    Some(card)
+}

@@ -73,9 +73,7 @@ impl Sidebar {
             resolved_ref: entry.version.clone(),
             ..ArrowFacts::default()
         };
-        let demo = model
-            .demo
-            .then(|| crate::views::arrow_details::demo::detail(&entry));
+        let demo = model.demo.then(|| crate::demo::arrow::detail(&entry));
         let api = model.services.api.clone();
         let full = entry.namespace.clone();
         let detail = model.handle().spawn(async move {
