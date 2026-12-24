@@ -181,6 +181,9 @@ These used to be comments in `quiver-ui`:
 
 - **Layers.** GPUI aborts the process when a deferred element draws another one, and a dropdown inside a dialog is that.
   `surfaces/layers/` hands a nested layer to the one around it, which draws it after its own content.
+- **Dialogs over each other.** Only the one on top has the keyboard, which is the one that was drawn last. When it
+  goes, the one below gets the keyboard back at the field where it was. If each open dialog took it, they would take it
+  from each other on every draw without an end.
 - **Dialog width** is in pixels: a percentage width measured a wrapping description as one line and squeezed the
   footer out.
 - **Scrolled content** is at least as wide as its viewport, so a page with one tile does not shrink its headers.
@@ -311,6 +314,7 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - `macos/quitting.rs`: the class is the one of the live delegate, asked on the main thread. `class_addMethod` adds and
   never replaces, so a GPUI that brings the method itself keeps its own, and Quiver says so in the log. The function has
   the signature AppKit declares for `applicationShouldTerminate:`, and `Q@:@` is its encoding on 64-bit systems.
+  AppKit passes the running application, and a null pointer is taken for none.
 - `macos/finished_download.rs`: posting a notification needs a name and a text, and both outlive the call.
 - `macos/kept_view.rs`: the view is retained on the main thread. The value may go to another thread, where nothing
   touches the view: it is used and released on the main thread only, and dropped elsewhere it stays retained.
@@ -618,8 +622,8 @@ beside the old one and puts it in place at the end. A newer wish drops an older 
   start that comes after a switch does nothing.
 - The streams of the old connection are closed before it is torn down. A reader that saw its Core end would announce a
   lost stream, and the page would connect again.
-- Nobody waits for the old connection to end. The new one is in place and told before the old one is torn down, and
-  no lock on the active connection is held while a Core is asked something.
+- The status doesn't wait for the old connection to end: the new one is in place and told before the old one is torn
+  down. The next switch does wait for it. No lock on the active connection is held while a Core is asked something.
 - The name of a remote is read from the saved ones, so a rename changes one place.
 - `HostCrossing` numbers its asks. An answer to an older one never undoes a later press on the same host.
 
@@ -628,9 +632,32 @@ beside the old one and puts it in place at the end. A newer wish drops an older 
 There is one `SidecarManager` for the local Core, whichever connection uses it. It ends only the Core it started: one
 that already answered belongs to somebody else.
 
-- A Core that was asked to shut down can answer `/v0/health` a little longer. Coming back to this computer waits until
-  its process has ended and its socket is silent, because after its own update another process answers there. After
-  10 seconds a Core that still answers is killed. One that is silent is left to finish what it saves.
+- No Core is started before the one that is leaving has ended. A Core that shuts down closes its socket first and then
+  saves, for almost a minute in the worst case, and two of them would use the same databases. After 60 seconds it is
+  killed. The minute runs from the request, whoever waits, and once more from the moment the Core begins to close, for
+  only then it saves. A newer wish or quitting ends the wait and not the Core.
+- One rule, `Phase`, tells a Core that closes from one that hangs, for Retry, for a switch and for quitting. A socket
+  that refuses after its Core had answered means that the Core is closing, whoever asked it to: Quiver, its own update
+  or `quiver` on the command line. It is waited for and never killed for that. A Core that had answered and is silent
+  now hangs. Only then it is replaced after 25 questions, or killed after 10 seconds at quitting.
+- A Core opens its socket before it migrates its databases, and until it serves it is silent. One that never answered
+  is therefore never killed at quitting. The request to stop is left with it, once, and it reads it when it serves.
+  Retry and a switch end it only after the whole minute.
+- A Core that never opened its socket refuses because it is still starting. It is asked again until it can take the
+  request.
+- Every question to the local Core feeds that rule, whoever asks it: `Overheard` is the only way to its socket. A
+  question that is dropped before its answer counts as silence, for a socket that is closed refuses at once. A pipe
+  that is busy on Windows is held by somebody, so it is silent too.
+- Nobody is asked to shut down again after a refusal. Whoever answers then may be somebody else's.
+- Something that answers is never a reason to kill. When ours has ended, whoever answers is adopted.
+- Whether ours still runs is looked at before it is asked to shut down. After a crash, or after its own update, the
+  one that answers isn't our child, and it goes on when Quiver leaves. An error of that look isn't an end.
+- A Core that another host replaces is seen to in the background until it has ended. One that was still starting is
+  asked as soon as it opens its socket, and one that hangs is killed after a minute.
+- Quitting sees to the local Core whichever host is in use. The windows are gone at once, and the wait for the Core is
+  in a task. GPUI ends with its last window on Linux and Windows, so there the main thread waits for that task with
+  nothing left on the screen. When macOS ends Quiver by itself, from the Dock or at a log out, no task can run any
+  more: the windows are taken off the screen first, and then the main thread waits.
 - A question about health has 2 seconds. A Core opens its socket before it can answer, so silence counts as one try of
   25 and not as a failure.
 - The exit of the process is collected by asking for it. Its pipes say nothing about it, for the programs it started
@@ -652,8 +679,8 @@ slides. The host rail, the Remote page and a swipe all ask `AppModel::go_to_host
 A menu opens at the pointer, or under what has the focus when a key asked for it. GPUI gives a key no place, so
 `OpenerBounds` keeps the bounds that were painted last. On macOS and Windows `muda` turns them into a place on the
 screen. On Linux GTK wants pixels of the whole screen divided by its own scale, which is a whole number, while GPUI's
-scale needn't be. Wayland tells no window where it is on the screen. GPUI says zero there, so the place is right only for a
-window in the corner of the screen, and what the compositor makes of it is only seen on a real one.
+scale needn't be. Wayland tells no window where it is on the screen. GPUI says zero there, so the place is right only
+for a window in the corner of the screen, and what the compositor makes of it is only seen on a real one.
 
 ## 2026-12-24 — A question before something is lost
 
@@ -661,9 +688,8 @@ window in the corner of the screen, and what the compositor makes of it is only 
 on Windows. The kit has the request and `ask_first`, the app installs `NativeAlert`, and tests install one that records.
 
 - Escape, closing it and an alert that can't be shown all mean Cancel. Without an installed alert nothing goes ahead.
-- On Linux Return means Cancel when something is lost. On macOS the button that removes is marked as destructive, and
-  the system decides how it takes Return.
-- On Windows GPUI opens the task dialog. It is titled "Warning", and its first button, the one that goes ahead, takes
-  Return. GPUI has no way to say otherwise.
+- Return never goes ahead when something is lost. On Linux it means Cancel, and on macOS the button that removes has no
+  key. On Windows GPUI gives Return to the first button, so Cancel stands first there.
+- Unfinished: the task dialog on Windows is titled "Warning", because GPUI has no way to say otherwise.
 - A question that lists the extensions which go with an app is a dialog of Quiver's own, because the system's has no
   room for a list.

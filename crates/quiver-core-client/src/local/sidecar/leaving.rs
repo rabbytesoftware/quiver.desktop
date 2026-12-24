@@ -1,68 +1,115 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use tokio::process::Child;
 use tokio::time::{sleep, timeout};
 
-use super::process::{health_ok, kill, reap_when_exited, take_spawned};
+use super::core_slot::CoreSlot;
+use super::farewell::Farewell;
+use super::hearing::Reply;
+use super::held_core::HeldCore;
+use super::phase::Phase;
+use super::process::{health, request_shutdown};
+use super::LOOK_AGAIN;
 use crate::transport::Transport;
 
-const GONE_WITHIN: Duration = Duration::from_secs(10);
-const LOOK_AGAIN: Duration = Duration::from_millis(200);
+const QUITS_WITHIN: Duration = Duration::from_secs(10);
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub(super) struct Leaving {
-    core: Arc<Mutex<Option<Child>>>,
+    core: CoreSlot,
+    transport: Arc<dyn Transport>,
+    farewell: Arc<Mutex<Farewell>>,
+    asking: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl Leaving {
-    pub fn watch(
-        &self,
-        core: Child,
-    ) {
-        *self.lock() = Some(core);
-        tokio::spawn(reap_when_exited(Arc::clone(&self.core)));
+    pub fn of(
+        core: CoreSlot,
+        transport: Arc<dyn Transport>,
+    ) -> Self {
+        Self {
+            core,
+            transport,
+            farewell: Arc::new(Mutex::new(Farewell::begun_now())),
+            asking: Arc::default(),
+        }
     }
 
-    pub async fn finish(
+    pub fn begin(
         &self,
-        transport: &dyn Transport,
+        core: HeldCore,
     ) {
-        if self.lock().is_none() {
-            return;
-        }
-        let gone = timeout(GONE_WITHIN, self.until_gone(transport)).await;
-        let stays = gone.is_err() && health_ok(transport).await;
-        let Some(mut core) = take_spawned(&self.core) else {
-            return;
-        };
-        if !stays {
-            return;
-        }
-        log::warn!("[local] the last quiver.core did not leave in {GONE_WITHIN:?}");
-        kill(&mut core);
-        core.wait().await.ok();
+        self.core.put(core);
+        *self.farewell() = Farewell::begun_now();
     }
 
-    async fn until_gone(
-        &self,
-        transport: &dyn Transport,
-    ) {
-        while self.is_running() || health_ok(transport).await {
+    pub fn kill(&self) {
+        self.core.kill();
+        *self.farewell() = Farewell::begun_now();
+    }
+
+    pub async fn ask(&self) -> Option<Reply> {
+        let _asking = self.asking.lock().await;
+        if !self.is_request_due() {
+            return None;
+        }
+        let reply = request_shutdown(&*self.transport).await;
+        log::debug!("[local] asked quiver.core to shut down: {reply:?}");
+        self.farewell().asked(reply);
+        if reply == Reply::Good {
+            log::info!("[local] quiver.core shuts down");
+            self.core.close();
+        }
+        self.is_request_due().then_some(reply)
+    }
+
+    pub async fn finish(&self) {
+        while self.core.is_running() {
+            self.ask().await;
+            if self.core.phase() == Phase::Migrating {
+                health(&*self.transport).await;
+            }
+            self.kill_if_overdue();
             sleep(LOOK_AGAIN).await;
         }
     }
 
-    fn is_running(&self) -> bool {
-        let mut core = self.lock();
-        core.as_mut()
-            .is_some_and(|core| matches!(core.try_wait(), Ok(None)))
+    pub async fn quit(&self) {
+        let mut last = Reply::Silent;
+        let telling = async {
+            while self.core.is_running() {
+                let Some(reply) = self.ask().await else {
+                    return;
+                };
+                last = reply;
+                sleep(LOOK_AGAIN).await;
+            }
+        };
+        if timeout(QUITS_WITHIN, telling).await.is_ok() {
+            return;
+        }
+        if !self.core.phase().hangs_with(last) {
+            return log::warn!("[local] quiver.core is left running, it said {last:?}");
+        }
+        log::warn!("[local] quiver.core answers no more and is killed");
+        self.kill();
     }
 
-    fn lock(&self) -> MutexGuard<'_, Option<Child>> {
-        self.core.lock().unwrap_or_else(PoisonError::into_inner)
+    fn is_request_due(&self) -> bool {
+        let phase = self.core.phase();
+        let mut farewell = self.farewell();
+        farewell.seen_in(phase);
+        farewell.is_request_due(phase)
+    }
+
+    fn kill_if_overdue(&self) {
+        if self.farewell().is_overdue() {
+            log::warn!("[local] quiver.core did not end in time and is killed");
+            self.kill();
+        }
+    }
+
+    fn farewell(&self) -> MutexGuard<'_, Farewell> {
+        self.farewell.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
-
-#[cfg(all(test, unix))]
-mod tests;

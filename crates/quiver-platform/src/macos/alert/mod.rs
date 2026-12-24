@@ -15,6 +15,7 @@ use crate::Tone;
 pub use question::Question;
 
 const ESCAPE: &str = "\u{1b}";
+const NO_KEY: &str = "";
 
 #[must_use]
 pub fn ask_over(
@@ -52,7 +53,10 @@ fn alert_for(
     alert.setInformativeText(&NSString::from_str(&question.message));
     alert.setAlertStyle(NSAlertStyle::Warning);
     let go = alert.addButtonWithTitle(&NSString::from_str(&question.go));
-    go.setHasDestructiveAction(question.is_destructive);
+    if question.is_destructive {
+        go.setHasDestructiveAction(true);
+        go.setKeyEquivalent(&NSString::from_str(NO_KEY));
+    }
     let cancel = alert.addButtonWithTitle(&NSString::from_str(&question.cancel));
     cancel.setKeyEquivalent(&NSString::from_str(ESCAPE));
     alert

@@ -165,6 +165,7 @@ impl RenderOnce for Sheet {
             inset,
             popup: entering.into_any_element(),
             dismissal: self.dismissal,
+            first: None,
         };
         layer.into_element(window, cx)
     }

@@ -23,7 +23,9 @@ use crate::local::LocalConnection;
 use crate::remote::{check_remote_health, HttpsOnly};
 use crate::self_announce::SelfAnnounce;
 use crate::transport::Transport;
-use crate::types::{should_announce_self, ConnectionsState, CoreStatus, QuiverConnection};
+use crate::types::{
+    should_announce_self, ConnectionKind, ConnectionsState, CoreStatus, QuiverConnection,
+};
 use crate::{Error, Result};
 
 pub use active_connection::ActiveConnection;
@@ -174,7 +176,11 @@ impl ConnectionManager {
         self.wishes.close();
         let _switching = self.switching.lock().await;
         self.status.end();
-        self.in_place().await.teardown().await;
+        let active = self.in_place().await;
+        active.quit().await;
+        if active.config().kind != ConnectionKind::Local {
+            self.local.quit().await;
+        }
     }
 }
 

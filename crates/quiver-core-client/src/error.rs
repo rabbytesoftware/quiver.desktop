@@ -2,6 +2,8 @@
 pub enum Error {
     #[error("connect failed: {0}")]
     Connect(String),
+    #[error("connect failed: {0}")]
+    Busy(String),
     #[error("protocol error: {0}")]
     Protocol(String),
     #[error("{0}")]

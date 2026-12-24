@@ -1,41 +1,22 @@
-use std::sync::{Arc, Mutex};
+use std::process::ExitStatus;
 use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncReadExt};
-use tokio::process::{Child, ChildStderr, ChildStdout};
+use tokio::process::{ChildStderr, ChildStdout};
 use tokio::sync::mpsc;
 
+use super::hearing::Reply;
 use crate::transport::Transport;
 
-pub(super) fn take_spawned<C>(slot: &Mutex<Option<C>>) -> Option<C> {
-    slot.lock().unwrap_or_else(|e| e.into_inner()).take()
+const ANSWERS_WITHIN: Duration = Duration::from_secs(2);
+const TAKES_WITHIN: Duration = Duration::from_secs(3);
+
+pub(super) async fn request_shutdown(transport: &dyn Transport) -> Reply {
+    Reply::to("POST", "/v0/system/shutdown", TAKES_WITHIN, transport).await
 }
 
-pub(super) fn kill(child: &mut Child) {
-    let pid = child
-        .id()
-        .map_or_else(|| "?".to_string(), |p| p.to_string());
-    match child.start_kill() {
-        Ok(()) => log::info!("[local] killed the quiver.core we spawned (pid {pid})"),
-        Err(e) => log::warn!("[local] could not kill quiver.core (pid {pid}): {e}"),
-    }
-}
-
-pub(super) async fn request_shutdown(
-    transport: &dyn Transport,
-    timeout: Duration,
-) -> bool {
-    let Ok(req) = ::http::Request::builder()
-        .method("POST")
-        .uri("quiver://localhost/v0/system/shutdown")
-        .body(Vec::new())
-    else {
-        return false;
-    };
-    matches!(
-        tokio::time::timeout(timeout, transport.request(req)).await,
-        Ok(Ok(resp)) if resp.status().is_success()
-    )
+pub(super) async fn health(transport: &dyn Transport) -> Reply {
+    Reply::to("GET", "/v0/health", ANSWERS_WITHIN, transport).await
 }
 
 #[derive(Debug)]
@@ -49,63 +30,31 @@ pub(super) enum CoreEvent {
     },
 }
 
-pub(super) fn spawn_supervisor(
-    slot: Arc<Mutex<Option<Child>>>,
+pub(super) fn log_output(
     stdout: Option<ChildStdout>,
     stderr: Option<ChildStderr>,
 ) {
     let (tx, rx) = mpsc::channel(32);
-    tokio::spawn(reap_when_exited(Arc::clone(&slot)));
-    tokio::spawn(async move {
-        let pump = tokio::spawn(pump_events(rx));
-        tokio::join!(
-            read_stream(stdout, tx.clone(), CoreEvent::Stdout),
-            read_stream(stderr, tx.clone(), CoreEvent::Stderr),
-        );
-        let status = slot
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .as_mut()
-            .and_then(|child| child.try_wait().ok().flatten());
-        if let Some(status) = status {
-            let _ = tx
-                .send(CoreEvent::Terminated {
-                    code: status.code(),
-                    signal: signal_of(&status),
-                })
-                .await;
-        }
-        drop(tx);
-        let _ = pump.await;
-    });
+    tokio::spawn(read_stream(stdout, tx.clone(), CoreEvent::Stdout));
+    tokio::spawn(read_stream(stderr, tx, CoreEvent::Stderr));
+    tokio::spawn(pump_events(rx));
 }
 
-const ANSWERS_WITHIN: Duration = Duration::from_secs(2);
-const REAP_POLL: Duration = Duration::from_millis(200);
-
-pub(super) async fn reap_when_exited(slot: Arc<Mutex<Option<Child>>>) {
-    loop {
-        {
-            let mut guard = slot.lock().unwrap_or_else(|e| e.into_inner());
-            match guard.as_mut() {
-                None => return,
-                Some(child) => match child.try_wait() {
-                    Ok(None) => {}
-                    Ok(Some(_)) | Err(_) => return,
-                },
-            }
-        }
-        tokio::time::sleep(REAP_POLL).await;
-    }
+pub(super) fn log_end(status: &ExitStatus) {
+    let (level, line) = describe_event(&CoreEvent::Terminated {
+        code: status.code(),
+        signal: signal_of(status),
+    });
+    log::log!(level, "{line}");
 }
 
 #[cfg(unix)]
-fn signal_of(status: &std::process::ExitStatus) -> Option<i32> {
+fn signal_of(status: &ExitStatus) -> Option<i32> {
     std::os::unix::process::ExitStatusExt::signal(status)
 }
 
 #[cfg(not(unix))]
-fn signal_of(_status: &std::process::ExitStatus) -> Option<i32> {
+fn signal_of(_status: &ExitStatus) -> Option<i32> {
     None
 }
 
@@ -144,37 +93,27 @@ pub(super) async fn read_stream<R>(
 
 pub(super) async fn pump_events(mut events: mpsc::Receiver<CoreEvent>) {
     while let Some(event) = events.recv().await {
-        if let Some((level, line)) = describe_event(&event) {
-            log::log!(level, "{line}");
-        }
+        let (level, line) = describe_event(&event);
+        log::log!(level, "{line}");
     }
 }
 
-pub(super) fn describe_event(event: &CoreEvent) -> Option<(log::Level, String)> {
+pub(super) fn describe_event(event: &CoreEvent) -> (log::Level, String) {
     match event {
-        CoreEvent::Stdout(bytes) => Some((log::Level::Debug, core_line(bytes))),
-        CoreEvent::Stderr(bytes) => Some((log::Level::Warn, core_line(bytes))),
-        CoreEvent::Error(e) => Some((log::Level::Error, format!("[core] {e}"))),
-        CoreEvent::Terminated { code, signal } => Some((
-            log::Level::Warn,
-            format!("[core] daemon exited — code: {code:?}, signal: {signal:?}"),
-        )),
+        CoreEvent::Stdout(bytes) => (log::Level::Debug, core_line(bytes)),
+        CoreEvent::Stderr(bytes) => (log::Level::Warn, core_line(bytes)),
+        CoreEvent::Error(e) => (log::Level::Error, format!("[core] {e}")),
+        CoreEvent::Terminated { code, signal } => {
+            let level = match code {
+                Some(0) => log::Level::Info,
+                _ => log::Level::Warn,
+            };
+            let how = format!("code: {code:?}, signal: {signal:?}");
+            (level, format!("[core] daemon exited — {how}"))
+        }
     }
 }
 
 fn core_line(bytes: &[u8]) -> String {
     format!("[core] {}", String::from_utf8_lossy(bytes).trim_end())
-}
-
-pub(super) async fn health_ok(transport: &dyn Transport) -> bool {
-    let req = match ::http::Request::builder()
-        .method("GET")
-        .uri("quiver://localhost/v0/health")
-        .body(Vec::new())
-    {
-        Ok(r) => r,
-        Err(_) => return false,
-    };
-    let answer = tokio::time::timeout(ANSWERS_WITHIN, transport.request(req)).await;
-    matches!(answer, Ok(Ok(answer)) if answer.status().is_success())
 }

@@ -1,20 +1,13 @@
+use super::process::request_shutdown;
 use super::process::{describe_event, pump_events, read_stream, CoreEvent};
-use super::process::{health_ok, request_shutdown, take_spawned};
 use super::*;
-use crate::local::LocalHost;
 use crate::transport::WsStream;
 use crate::Error;
 use ::http::{Request, Response};
 use std::result::Result;
-use std::sync::Mutex;
 use std::time::Duration;
 
-fn test_host() -> LocalHost {
-    #[cfg(unix)]
-    return LocalHost::Unix("/tmp/quiver-test.sock".into());
-    #[cfg(windows)]
-    return LocalHost::Pipe("quiver-test".into());
-}
+mod one_core_at_a_time;
 
 enum Peer {
     Healthy,
@@ -50,88 +43,22 @@ impl Transport for StubTransport {
     }
 }
 
-#[tokio::test]
-async fn a_daemon_that_answers_health_is_reported_running() {
-    assert!(health_ok(&StubTransport(Peer::Healthy)).await);
-}
-
-#[tokio::test]
-async fn an_unreachable_address_is_not_reported_running() {
-    assert!(!health_ok(&StubTransport(Peer::Absent)).await);
-}
-
 #[tokio::test(start_paused = true)]
-async fn a_daemon_that_accepts_and_never_answers_is_not_waited_for() {
-    assert!(!health_ok(&StubTransport(Peer::Hung)).await);
-}
-
-#[tokio::test]
-async fn a_process_that_is_not_quiver_core_is_not_reported_running() {
-    assert!(!health_ok(&StubTransport(Peer::AStranger)).await);
-}
-
-#[derive(Debug, PartialEq)]
-struct FakeChild(u32);
-
-#[test]
-fn a_spawned_child_is_taken_exactly_once() {
-    let slot = Mutex::new(Some(FakeChild(4242)));
-    assert_eq!(take_spawned(&slot), Some(FakeChild(4242)));
-    assert_eq!(
-        take_spawned(&slot),
-        None,
-        "the second reap must find nothing: both exit events fire, and a \
-			 re-kill targets a pid that is no longer ours"
-    );
-}
-
-#[test]
-fn the_lock_is_free_once_the_child_is_out_of_it() {
-    let slot = Mutex::new(Some(FakeChild(1)));
-    let child = take_spawned(&slot);
-    assert!(child.is_some(), "the child must come out");
-    assert!(
-        slot.try_lock().is_ok(),
-        "the kill runs after this point, so the lock must already be released"
-    );
-}
-
-#[tokio::test]
-async fn a_daemon_this_app_did_not_spawn_is_left_alone() {
-    let manager = SidecarManager::new(LocalConfig {
-        host: test_host(),
-        dev_home: None,
-        bundled_binary: None,
-    });
-
-    manager.reap(&StubTransport(Peer::Healthy)).await;
-
-    assert!(
-        manager
-            .child
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .is_none(),
-        "only `spawn` may fill this slot"
-    );
-}
-
-const TICK: Duration = Duration::from_millis(50);
-
-#[tokio::test]
-async fn a_daemon_that_accepts_shutdown_is_not_killed() {
-    assert!(request_shutdown(&StubTransport(Peer::Healthy), TICK).await);
-}
-
-#[tokio::test]
-async fn a_refused_or_unreachable_or_hung_shutdown_reports_failure() {
-    assert!(!request_shutdown(&StubTransport(Peer::AStranger), TICK).await);
-    assert!(!request_shutdown(&StubTransport(Peer::Absent), TICK).await);
-    assert!(!request_shutdown(&StubTransport(Peer::Hung), TICK).await);
+async fn what_a_core_says_is_told_from_a_refusal_and_from_silence() {
+    for (peer, reply) in [
+        (Peer::Healthy, Reply::Good),
+        (Peer::AStranger, Reply::Bad),
+        (Peer::Absent, Reply::Refused),
+        (Peer::Hung, Reply::Silent),
+    ] {
+        let peer = StubTransport(peer);
+        assert_eq!(health(&peer).await, reply);
+        assert_eq!(request_shutdown(&peer).await, reply);
+    }
 }
 
 fn described(event: CoreEvent) -> (log::Level, String) {
-    describe_event(&event).expect("this event must reach the log")
+    describe_event(&event)
 }
 
 #[test]
@@ -168,6 +95,11 @@ fn a_terminated_daemon_names_its_exit_code_and_signal() {
     assert_eq!(level, log::Level::Warn);
     assert!(line.contains("code: Some(1)"), "got {line:?}");
     assert!(line.contains("signal: None"), "got {line:?}");
+    let asked = CoreEvent::Terminated {
+        code: Some(0),
+        signal: None,
+    };
+    assert_eq!(described(asked).0, log::Level::Info);
 }
 
 #[tokio::test]
@@ -211,28 +143,4 @@ async fn a_missing_stream_ends_at_once() {
     let (tx, mut rx) = tokio::sync::mpsc::channel(1);
     read_stream(None::<tokio::io::DuplexStream>, tx, CoreEvent::Stderr).await;
     assert!(rx.recv().await.is_none());
-}
-
-#[cfg(unix)]
-#[tokio::test]
-async fn a_daemon_that_exited_is_collected_even_while_its_pipes_stay_open() {
-    use std::process::Stdio;
-    use std::sync::{Arc, Mutex};
-
-    let mut child = tokio::process::Command::new("sh")
-        .args(["-c", "sleep 30 & exit 0"])
-        .stdout(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()
-        .expect("spawn sh");
-    let pid = child.id().expect("pid");
-    let _stdout = child.stdout.take();
-    let slot = Arc::new(Mutex::new(Some(child)));
-    super::process::reap_when_exited(Arc::clone(&slot)).await;
-    assert!(
-        !std::path::Path::new(&format!("/proc/{pid}")).exists(),
-        "the exited daemon was left as a zombie"
-    );
-    let status = slot.lock().unwrap().as_mut().unwrap().try_wait().unwrap();
-    assert!(status.is_some_and(|s| s.success()));
 }

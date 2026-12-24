@@ -14,7 +14,7 @@ pub(super) fn remember(dialogs: &Rc<Dialogs>) {
     });
 }
 
-pub(in super::super) fn end_every_dialog() {
+pub fn end_every_dialog() {
     let every = EVERY.with_borrow(Clone::clone);
     for dialogs in every.iter().filter_map(Weak::upgrade) {
         dialogs.end();
