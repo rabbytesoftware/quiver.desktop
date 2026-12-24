@@ -722,3 +722,11 @@ saying yes while any size of the picture is left, because that size may be the o
 `gpui-component` keeps 10 px free after the caret of a field, and scrolls the text to the left when they aren't there. A
 field that stands against the right is as wide as its text, so the kit gives it these 10 px. 6 of them lie in the padding,
 and the number stands where it stood.
+
+## 2026-12-24 — The box a wrapped text stands in
+
+Taffy, which lays out for GPUI, measures a text in a row at the width of its longest word as well, and can keep that
+width while the height is that of the full width. The second line of a name then lay over the description. A column
+stretches the text to its own width, so the texts of the large card and of a dialog's header stand in `wrapping_box`.
+The page of an arrow gives its README the width in pixels when the side card stands below it, because the lists of
+`gpui-component` lost their text to the same measurement.
