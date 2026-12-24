@@ -83,7 +83,7 @@ pub fn search_reveal(entry: &SearchEntry) -> RevealFacts {
         text: entry.versions.last().cloned().unwrap_or_default(),
         held_as,
         os: (!held).then(|| os_families(&entry.compatible_os)),
-        stars: Some(entry.stars),
+        stars: entry.stars,
     }
 }
 
@@ -106,10 +106,11 @@ mod tests {
             provenance: Some(SearchProvenance::Seen),
             installed,
             known: true,
-            stars: 0,
+            stars: Some(0),
             source: None,
             origin: None,
             confidence: None,
+            ..SearchEntry::default()
         }
     }
 
@@ -141,6 +142,7 @@ mod tests {
             last_used_at: None,
             origin: None,
             confidence: None,
+            ..ArrowEntry::default()
         };
         let tile = build_tile(&TileInput::from_arrow_entry(&entry));
         assert_eq!(tile.badge.unwrap().kind, TileBadgeKind::Running);

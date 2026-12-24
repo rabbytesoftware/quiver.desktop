@@ -34,7 +34,7 @@ impl Page {
                 platform_resolved: true,
                 has_channels: !detail.channels.is_empty(),
                 channels_loading: view.load.read(|l| l.channels_loading),
-                last_run: last_run_facts(detail),
+                last_run: detail.last_return.as_ref().map(last_run_facts),
                 switching: view.switch_pending,
                 selector: &detail.selector,
             },

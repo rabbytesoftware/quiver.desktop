@@ -26,10 +26,11 @@ fn entry(
         provenance: None,
         installed: held,
         known: true,
-        stars,
+        stars: Some(stars),
         source: Some("github.com".into()),
         origin: None,
         confidence: None,
+        ..SearchEntry::default()
     }
 }
 

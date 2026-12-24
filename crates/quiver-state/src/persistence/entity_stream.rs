@@ -10,15 +10,17 @@ use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 
 use super::entity_cache::EntityCache;
+use super::live_record::{live_record, text};
 use super::schemas::ArrowCatalogRecord;
-use crate::domain::{parse_arrow_origin, parse_inference_confidence, ArrowOrigin};
 use crate::transport::ws_manager::{is_reconnect_sentinel, Subscription, WsManager};
 
 const ARROW_ENDPOINT: &str = "/v0/arrow";
+const REMOVED: &str = "removed";
 
 pub type ChangeFn = Arc<dyn Fn() + Send + Sync>;
 pub type SeedErrorFn = Arc<dyn Fn(&crate::Error) + Send + Sync>;
 pub type UpsertFn = Arc<dyn Fn(&str) + Send + Sync>;
+pub type ReplacedFn = Arc<dyn Fn(&str, &str) + Send + Sync>;
 
 pub type SeedFn =
     Arc<dyn Fn() -> BoxFuture<'static, crate::Result<Vec<ArrowCatalogRecord>>> + Send + Sync>;
@@ -36,6 +38,8 @@ pub struct SubscribeArrowStreamOptions {
     /// while the stream was down (a swap restarts it) is unknown, so the re-read must be able to
     /// repaint state the live frames had established.
     pub on_reconnect: Option<ChangeFn>,
+    pub on_replaced: Option<ReplacedFn>,
+    pub on_removed: Option<UpsertFn>,
 }
 
 enum Cmd {
@@ -145,13 +149,6 @@ impl Drop for ArrowStream {
     }
 }
 
-fn text(
-    frame: &Value,
-    key: &str,
-) -> Option<String> {
-    frame.get(key).and_then(Value::as_str).map(str::to_string)
-}
-
 impl Inner {
     fn is_disposed(&self) -> bool {
         self.disposed.load(Ordering::SeqCst)
@@ -219,6 +216,52 @@ impl Inner {
         }
     }
 
+    fn should_ask_for(
+        &self,
+        namespace: &str,
+    ) -> bool {
+        let mut asked = self.asked.lock().unwrap_or_else(PoisonError::into_inner);
+        if asked.unlisted.contains(namespace) {
+            return false;
+        }
+        asked.asked_for.insert(namespace.to_string());
+        true
+    }
+
+    fn ask_for_version(
+        &self,
+        frame: &Value,
+        namespace: &str,
+    ) {
+        let outside_library = frame.get("user_installed").and_then(Value::as_bool) == Some(false);
+        if outside_library || text(frame, "version").is_some() {
+            return;
+        }
+        let Some(ask) = &self.opts.on_unversioned_upsert else {
+            return;
+        };
+        if self.should_ask_for(namespace) {
+            ask(namespace);
+        }
+    }
+
+    fn take_replaced(
+        &self,
+        frame: &Value,
+        namespace: &str,
+    ) -> Option<ArrowCatalogRecord> {
+        let replaced = text(frame, "replaces")?;
+        let record = self.cache.arrow(&self.opts.connection_id, &replaced);
+        self.cache.remove(&self.opts.connection_id, &replaced);
+        if let Some(cb) = &self.opts.on_replaced {
+            cb(&replaced, namespace);
+        }
+        record.map(|record| ArrowCatalogRecord {
+            version: String::new(),
+            ..record
+        })
+    }
+
     fn apply_frame(
         &self,
         frame: &Value,
@@ -227,84 +270,31 @@ impl Inner {
         let Some(namespace) = text(frame, "namespace") else {
             return;
         };
-        if frame.get("event").and_then(Value::as_str) == Some("removed") {
+        if text(frame, "event").as_deref() == Some(REMOVED) {
             self.cache.remove(connection_id, &namespace);
+            self.removed(&namespace);
             return;
         }
-        // quiver.core's catalog frames carry no version (the resolved ref is row state, re-read
-        // from `GET /v0/arrow`), so a frame must not erase the one the last seed recorded. Each
-        // still asks for that re-read: an update's advance reaches this client only as such a
-        // frame, after the runtime already reported the run ended. Likewise a frame that omits
-        // origin/inference (an older core) must not erase what the seed recorded; a declared arrow
-        // never carries a confidence.
-        let cached = self.cache.arrow(connection_id, &namespace);
-        let frame_version = text(frame, "version");
-        let version = frame_version
-            .clone()
-            .or_else(|| cached.as_ref().map(|c| c.version.clone()))
-            .unwrap_or_default();
-        let user_installed = frame.get("user_installed").and_then(Value::as_bool);
-        if frame_version.is_none() && user_installed != Some(false) {
-            let ask = {
-                let mut asked = self.asked.lock().unwrap_or_else(PoisonError::into_inner);
-                let ask = !asked.unlisted.contains(&namespace);
-                if ask {
-                    asked.asked_for.insert(namespace.clone());
-                }
-                ask
-            };
-            if ask {
-                if let Some(cb) = &self.opts.on_unversioned_upsert {
-                    cb(&namespace);
-                }
-            }
+        let replaced = self.take_replaced(frame, &namespace);
+        let known = self
+            .cache
+            .arrow(connection_id, &namespace)
+            .or(replaced)
+            .unwrap_or_else(|| ArrowCatalogRecord {
+                connection_id: connection_id.clone(),
+                ..ArrowCatalogRecord::default()
+            });
+        self.ask_for_version(frame, &namespace);
+        self.cache.upsert(live_record(frame, &namespace, known));
+    }
+
+    fn removed(
+        &self,
+        namespace: &str,
+    ) {
+        if let Some(cb) = &self.opts.on_removed {
+            cb(namespace);
         }
-        let origin = match text(frame, "origin") {
-            None => cached
-                .as_ref()
-                .and_then(|c| c.origin)
-                .unwrap_or(ArrowOrigin::Declared),
-            Some(wire) => parse_arrow_origin(Some(&wire)),
-        };
-        let confidence = if origin == ArrowOrigin::Declared {
-            None
-        } else {
-            match frame
-                .pointer("/inference/confidence")
-                .and_then(Value::as_str)
-            {
-                None => cached.as_ref().and_then(|c| c.confidence),
-                Some(wire) => parse_inference_confidence(Some(wire)),
-            }
-        };
-        let media = |key: &str| {
-            frame
-                .pointer(&format!("/media/{key}"))
-                .and_then(Value::as_str)
-                .map(str::to_string)
-        };
-        self.cache.upsert(ArrowCatalogRecord {
-            connection_id: connection_id.clone(),
-            namespace,
-            name: text(frame, "name").unwrap_or_default(),
-            description: text(frame, "description").unwrap_or_default(),
-            tags: frame
-                .get("tags")
-                .and_then(Value::as_array)
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|t| t.as_str().map(str::to_string))
-                        .collect()
-                })
-                .unwrap_or_default(),
-            icon: media("icon").or_else(|| text(frame, "icon")),
-            banner: media("banner").or_else(|| text(frame, "banner")),
-            version,
-            last_used_at: text(frame, "last_used_at")
-                .or_else(|| cached.and_then(|c| c.last_used_at)),
-            origin: Some(origin),
-            confidence,
-        });
     }
 
     async fn apply_seed(

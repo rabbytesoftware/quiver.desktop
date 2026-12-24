@@ -21,6 +21,7 @@ fn update(
         state,
         active_run: None,
         last_return: None,
+        ..RuntimeUpdate::default()
     }
 }
 
@@ -45,6 +46,7 @@ fn success(method: &str) -> LastReturn {
     LastReturn {
         method: method.into(),
         outcome: Outcome::Success,
+        ..LastReturn::default()
     }
 }
 
@@ -299,4 +301,51 @@ fn reset_clears_the_projection_and_keeps_catalog_order() {
     );
     store.reset();
     assert!(store.entries().is_empty());
+}
+
+#[test]
+fn a_run_beside_the_arrow_shows_and_its_return_stays_after_it_ends() {
+    let store = ArrowStore::default();
+    store.set_catalog(&[record("a@1")]);
+    store.apply_runtime_update(RuntimeUpdate {
+        side_run: Some(run("backup")),
+        ..update("a@1", ArrowState::Running)
+    });
+    assert_eq!(store.entry("a@1").unwrap().side_run, Some(run("backup")));
+    store.apply_runtime_update(RuntimeUpdate {
+        last_side_return: Some(success("backup")),
+        ..update("a@1", ArrowState::Running)
+    });
+    store.apply_runtime_update(update("a@1", ArrowState::Running));
+    let entry = store.entry("a@1").unwrap();
+    assert_eq!(
+        (entry.side_run, entry.last_side_return),
+        (None, Some(success("backup")))
+    );
+}
+
+#[test]
+fn a_row_that_replaces_another_keeps_its_state_and_can_be_found_from_the_old_name() {
+    let store = ArrowStore::default();
+    store.set_catalog(&[record("a@stable")]);
+    store.apply_runtime_update(update("a@stable", ArrowState::Ready));
+    store.follow_replacement("a@stable", "a@nightly");
+    store.set_catalog(&[record("a@nightly")]);
+    assert_eq!(state_of(&store, "a@nightly"), Some(ArrowState::Ready));
+    assert_eq!(store.successor("a@stable").as_deref(), Some("a@nightly"));
+
+    store.follow_replacement("a@nightly", "a@stable");
+    assert_eq!(store.successor("a@stable"), None);
+    assert_eq!(store.successor("a@nightly").as_deref(), Some("a@stable"));
+}
+
+#[test]
+fn a_state_that_came_before_the_new_row_wins_over_the_old_rows() {
+    let store = ArrowStore::default();
+    store.set_catalog(&[record("a@stable")]);
+    store.apply_runtime_update(update("a@stable", ArrowState::Updating));
+    store.apply_runtime_update(update("a@nightly", ArrowState::Ready));
+    store.follow_replacement("a@stable", "a@nightly");
+    store.set_catalog(&[record("a@nightly")]);
+    assert_eq!(state_of(&store, "a@nightly"), Some(ArrowState::Ready));
 }

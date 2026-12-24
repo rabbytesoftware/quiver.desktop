@@ -60,7 +60,7 @@ mod tests {
         [("Velocity", 12), ("Paper", 900), ("geyser", 40)]
             .into_iter()
             .map(|(name, stars)| SearchEntry {
-                stars,
+                stars: Some(stars),
                 ..entry(&format!("github.com/x/{name}"), name)
             })
             .collect()
@@ -92,7 +92,7 @@ mod tests {
         let sorted = sort_entries(&input, SortKey::Stars);
         assert_eq!(
             sorted.iter().map(|e| e.stars).collect::<Vec<_>>(),
-            [900, 40, 12]
+            [Some(900), Some(40), Some(12)]
         );
         assert_eq!(names(&input), ["Velocity", "Paper", "geyser"]);
     }

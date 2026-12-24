@@ -1,4 +1,4 @@
-use quiver_state::domain::{LastReturn, LastReturnDetail, Outcome};
+use quiver_state::domain::{LastReturn, Outcome};
 use quiver_state::dto::runtime::RuntimeUpdateDto;
 use serde_json::{json, Value};
 
@@ -26,7 +26,7 @@ fn a_return_reads_an_unknown_outcome_and_a_failed_steps_output() {
         read::<LastReturn>("return_unknown.json").outcome,
         Outcome::Unknown
     );
-    let failed: LastReturnDetail = read("return_failed_step.json");
+    let failed: LastReturn = read("return_failed_step.json");
     assert_eq!(failed.steps[0].output, None);
     assert_eq!(
         failed.steps[1].output.as_deref(),

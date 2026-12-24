@@ -4,6 +4,7 @@
 pub mod entity_cache;
 pub mod entity_stream;
 pub mod key_value;
+mod live_record;
 pub mod schemas;
 pub mod version;
 

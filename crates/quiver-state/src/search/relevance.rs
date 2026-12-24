@@ -76,10 +76,11 @@ pub(crate) mod fixtures {
             provenance: Some(SearchProvenance::Collection),
             installed: false,
             known: true,
-            stars: 0,
+            stars: Some(0),
             source: None,
             origin: None,
             confidence: None,
+            ..SearchEntry::default()
         }
     }
 }

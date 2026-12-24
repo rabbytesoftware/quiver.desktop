@@ -212,10 +212,11 @@ fn popular(
         provenance: None,
         installed: false,
         known: true,
-        stars: 0,
+        stars: Some(0),
         source: None,
         origin: None,
         confidence: None,
+        ..SearchEntry::default()
     }
 }
 
@@ -242,6 +243,7 @@ fn generated_records(count: usize) -> Vec<ArrowCatalogRecord> {
             last_used_at: None,
             origin: None,
             confidence: None,
+            ..ArrowCatalogRecord::default()
         })
         .collect()
 }
@@ -260,6 +262,7 @@ fn library_records(rows: &[Row]) -> Vec<ArrowCatalogRecord> {
             last_used_at: r.used.map(Into::into),
             origin: None,
             confidence: None,
+            ..ArrowCatalogRecord::default()
         })
         .collect()
 }
@@ -290,6 +293,7 @@ pub fn apply_scenario(
             state,
             active_run: None,
             last_return: None,
+            ..RuntimeUpdate::default()
         });
     }
 }
@@ -311,6 +315,7 @@ pub fn seed(model: &AppModel) {
             state: ArrowState::Ready,
             active_run: None,
             last_return: None,
+            ..RuntimeUpdate::default()
         });
     }
     for (r, record) in rows.iter().zip(&records) {
@@ -319,6 +324,7 @@ pub fn seed(model: &AppModel) {
             state: if calm { ArrowState::Ready } else { r.state },
             active_run: None,
             last_return: None,
+            ..RuntimeUpdate::default()
         });
     }
     if calm {
@@ -327,6 +333,7 @@ pub fn seed(model: &AppModel) {
             state: ArrowState::Ready,
             active_run: None,
             last_return: None,
+            ..RuntimeUpdate::default()
         });
     }
     let shelf = HomeShelf {

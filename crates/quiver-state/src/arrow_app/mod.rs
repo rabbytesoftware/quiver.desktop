@@ -124,6 +124,7 @@ mod tests {
             last_used_at: None,
             origin: None,
             confidence: None,
+            ..ArrowEntry::default()
         }
     }
 

@@ -4,6 +4,8 @@
 
 mod announce;
 mod announced_rows;
+mod catalog_stream;
+mod runtime_stream;
 mod streams;
 
 pub use announce::{active_connection_kind, should_announce, SelfAnnounceHook};

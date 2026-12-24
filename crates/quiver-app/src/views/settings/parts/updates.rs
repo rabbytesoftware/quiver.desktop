@@ -78,7 +78,7 @@ impl SettingsView {
             async move { fetch_arrow_detail(api.as_ref(), &identity).await },
             move |this: &mut Self, result, cx| {
                 if let Ok(detail) = result {
-                    this.card(which).last_run = last_run_facts(&detail);
+                    this.card(which).last_run = detail.last_return.as_ref().map(last_run_facts);
                     cx.notify();
                 }
             },

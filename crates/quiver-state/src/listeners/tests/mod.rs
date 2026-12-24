@@ -375,31 +375,4 @@ async fn a_successful_update_run_ending_re_reads_the_catalog() {
     );
 }
 
-#[test]
-fn only_a_successful_update_outcome_counts() {
-    use crate::domain::LastReturn;
-    let lr = |method: &str, outcome| {
-        Some(LastReturn {
-            method: method.into(),
-            outcome,
-        })
-    };
-    assert!(super::streams::is_successful_update(
-        lr("update", Outcome::Success).as_ref()
-    ));
-    assert!(super::streams::is_successful_update(
-        lr("_update", Outcome::Success).as_ref()
-    ));
-    assert!(!super::streams::is_successful_update(
-        lr("update", Outcome::Failed).as_ref()
-    ));
-    assert!(!super::streams::is_successful_update(
-        lr("update", Outcome::Cancelled).as_ref()
-    ));
-    assert!(!super::streams::is_successful_update(
-        lr("install", Outcome::Success).as_ref()
-    ));
-    assert!(!super::streams::is_successful_update(None));
-}
-
 mod lifecycle;

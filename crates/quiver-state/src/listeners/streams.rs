@@ -1,20 +1,15 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use serde_json::Value;
 use tokio::task::JoinHandle;
 
 use super::announce::{announce_if_local, SelfAnnounceHook};
+use super::catalog_stream::open_catalog;
+use super::runtime_stream::open_runtime;
 use crate::connection::Backend;
-use crate::core_api::{CoreApi, CoreApiExt};
-use crate::domain::{ConnectionStatus, LastReturn, Outcome, RuntimeUpdate};
-use crate::dto::arrow::{
-    to_arrow_catalog_records, to_initial_runtime_updates, ArrowListResponseItemDto,
-};
-use crate::dto::runtime::{to_runtime_update, RuntimeUpdateDto};
-use crate::persistence::entity_stream::{
-    subscribe_arrow_stream, ArrowStream, Reseeder, SubscribeArrowStreamOptions,
-};
+use crate::core_api::CoreApi;
+use crate::domain::ConnectionStatus;
+use crate::persistence::entity_stream::ArrowStream;
 use crate::persistence::version::maybe_wipe_on_version_change;
 use crate::persistence::{EntityCache, KeyValueStore};
 use crate::queries::keys::{
@@ -24,7 +19,6 @@ use crate::queries::QueryClient;
 use crate::store::{ArrowStore, StatusStore};
 use crate::transport::ws_manager::{is_reconnect_sentinel, Subscription, WsManager};
 
-const RUNTIME_ENDPOINT: &str = "/v0/runtime";
 /// Arrows that are not in the library: core pushes one here when it refreshes a manifest it had
 /// served from an expired cache, so a screen that showed the old one re-reads. The library stream
 /// (`user_installed` defaulting to true) never carries these.
@@ -42,12 +36,6 @@ pub struct ListenerDeps {
     /// Absent when nothing renders arrow details or collections, so there is nothing to refresh.
     pub queries: Option<QueryClient>,
     pub announce: Arc<dyn SelfAnnounceHook>,
-}
-
-pub(super) fn is_successful_update(last_return: Option<&LastReturn>) -> bool {
-    last_return.is_some_and(|r| {
-        r.outcome == Outcome::Success && r.method.strip_prefix('_').unwrap_or(&r.method) == "update"
-    })
 }
 
 /// Everything one connection's streams hold open. Dropping it closes them.
@@ -230,158 +218,29 @@ impl Inner {
     ) {
         self.stop_streams();
         let deps = &self.deps;
-        let stream_generation = self.generation();
-        let pending_initial: Arc<Mutex<Vec<RuntimeUpdate>>> = Arc::default();
-        let reseeder: Arc<Mutex<Option<Reseeder>>> = Arc::default();
-
-        let seed = {
-            let (api, pending, connection_id) = (
-                deps.api.clone(),
-                pending_initial.clone(),
-                connection_id.to_string(),
-            );
-            Arc::new(move || {
-                let (api, pending, connection_id) =
-                    (api.clone(), pending.clone(), connection_id.clone());
-                Box::pin(async move {
-                    let items = api
-                        .get::<Vec<ArrowListResponseItemDto>>("/v0/arrow?user_installed=true")
-                        .await?;
-                    *pending.lock().unwrap_or_else(PoisonError::into_inner) =
-                        to_initial_runtime_updates(&items);
-                    Ok(to_arrow_catalog_records(&items, &connection_id))
-                }) as futures_util::future::BoxFuture<'static, _>
-            })
+        let streams = Streams {
+            _arrow: open_catalog(deps, &self.generation, connection_id),
+            _refresh: deps
+                .queries
+                .as_ref()
+                .map(|queries| open_refreshed(&deps.ws, queries)),
+            _runtime: open_runtime(&deps.ws, &deps.arrows),
         };
-        let on_change = {
-            let (cache, arrows, generation, pending, connection_id) = (
-                deps.cache.clone(),
-                deps.arrows.clone(),
-                self.generation.clone(),
-                pending_initial.clone(),
-                connection_id.to_string(),
-            );
-            Arc::new(move || {
-                let records = cache.arrows_for(&connection_id);
-                if generation.load(Ordering::SeqCst) != stream_generation {
-                    return;
-                }
-                arrows.set_catalog(&records);
-                let batch =
-                    std::mem::take(&mut *pending.lock().unwrap_or_else(PoisonError::into_inner));
-                let visible: std::collections::HashSet<&str> =
-                    records.iter().map(|r| r.namespace.as_str()).collect();
-                for update in batch {
-                    if visible.contains(update.namespace.as_str()) {
-                        arrows.seed_initial_state(update);
-                    }
-                }
-            })
-        };
-        let on_seed_error = {
-            let (arrows, generation) = (deps.arrows.clone(), self.generation.clone());
-            Arc::new(move |_: &crate::Error| {
-                if generation.load(Ordering::SeqCst) == stream_generation {
-                    arrows.set_catalog_error();
-                }
-            })
-        };
-        let on_unversioned_upsert = {
-            let (reseeder, queries) = (reseeder.clone(), deps.queries.clone());
-            Arc::new(move |_: &str| {
-                if let Some(r) = reseeder
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .as_ref()
-                {
-                    r.reseed();
-                }
-                // An update's commit runs after its run has ended, so the detail the run-end
-                // refetch read can still carry the old `available`. This frame is core announcing
-                // the commit; no runtime frame follows it, so only a re-read here can drop the
-                // update button.
-                if let Some(queries) = &queries {
-                    queries.invalidate(&arrow_detail_prefix());
-                }
-            })
-        };
-        // The daemon may have been replaced while the socket was down (a self-update swap): the
-        // runtime stream does not replay, so the state the live frames painted ("updating",
-        // "running") is stale and the re-read that follows must overwrite it.
-        let on_reconnect = {
-            let (arrows, generation) = (deps.arrows.clone(), self.generation.clone());
-            Arc::new(move || {
-                if generation.load(Ordering::SeqCst) == stream_generation {
-                    arrows.forget_live_state();
-                }
-            })
-        };
-        let arrow_stream = subscribe_arrow_stream(
-            &deps.ws,
-            deps.cache.clone(),
-            SubscribeArrowStreamOptions {
-                connection_id: connection_id.to_string(),
-                seed,
-                on_change: Some(on_change),
-                on_seed_error: Some(on_seed_error),
-                on_unversioned_upsert: Some(on_unversioned_upsert),
-                on_reconnect: Some(on_reconnect),
-            },
-        );
-        let handle = arrow_stream.reseeder();
-        *reseeder.lock().unwrap_or_else(PoisonError::into_inner) = Some(handle.clone());
-        deps.arrows.set_catalog_refresh(move || handle.reseed());
-
-        // A reconnect may have dropped frames, so the sentinel re-reads too. It also means the daemon may
-        // be another one (a self-update swap or a respawn leaves the status at ready, so nothing else
-        // says so): every read that daemon answered per connection is stale, not just the open details.
-        let refresh = deps.queries.clone().map(|queries| {
-            deps.ws.subscribe(REFRESHED_ENDPOINT, move |data| {
-                if is_reconnect_sentinel(data) {
-                    queries.invalidate(&home_key());
-                    queries.invalidate(&followed_collections_key());
-                }
-                queries.invalidate(&arrow_detail_prefix());
-                queries.invalidate(&collection_prefix());
-            })
-        });
-
-        let arrows = deps.arrows.clone();
-        let runtime = deps.ws.subscribe(RUNTIME_ENDPOINT, move |data| {
-            on_runtime_frame(&arrows, data)
-        });
-        self.lifecycle().streams = Some(Streams {
-            _arrow: arrow_stream,
-            _runtime: runtime,
-            _refresh: refresh,
-        });
+        self.lifecycle().streams = Some(streams);
     }
 }
 
-fn on_runtime_frame(
-    arrows: &ArrowStore,
-    data: &Value,
-) {
-    if is_reconnect_sentinel(data) {
-        return;
-    }
-    let update = match serde_json::from_value::<RuntimeUpdateDto>(data.clone()) {
-        Ok(dto) => to_runtime_update(dto),
-        Err(err) => {
-            log::warn!("core-store: ignoring a malformed runtime frame: {err}");
-            return;
+fn open_refreshed(
+    ws: &WsManager,
+    queries: &QueryClient,
+) -> Subscription {
+    let queries = queries.clone();
+    ws.subscribe(REFRESHED_ENDPOINT, move |data| {
+        if is_reconnect_sentinel(data) {
+            queries.invalidate(&home_key());
+            queries.invalidate(&followed_collections_key());
         }
-    };
-    let was_running = arrows
-        .entry(&update.namespace)
-        .is_some_and(|e| e.active_run.is_some());
-    let finished_update = was_running
-        && update.active_run.is_none()
-        && is_successful_update(update.last_return.as_ref());
-    arrows.apply_runtime_update(update);
-    // A successful update moves the row's resolved ref, which only the catalog read carries;
-    // whatever page is open, the sidebar follows.
-    if finished_update {
-        arrows.refresh_catalog();
-    }
+        queries.invalidate(&arrow_detail_prefix());
+        queries.invalidate(&collection_prefix());
+    })
 }

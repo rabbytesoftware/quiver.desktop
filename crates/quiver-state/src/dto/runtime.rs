@@ -30,6 +30,8 @@ pub fn to_runtime_update(dto: RuntimeUpdateDto) -> RuntimeUpdate {
         state: dto.state,
         active_run: to_active_run(dto.active_run),
         last_return: dto.last_return,
+        side_run: to_active_run(dto.side_run),
+        last_side_return: dto.last_side_return,
     }
 }
 

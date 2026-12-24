@@ -135,6 +135,7 @@ mod tests {
             description: None,
             icon: None,
             banner: None,
+            ..CollectionArrow::default()
         }
     }
 

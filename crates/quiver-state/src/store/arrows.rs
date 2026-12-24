@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use indexmap::IndexMap;
@@ -38,6 +38,7 @@ pub struct ArrowsState {
     /// before `set_catalog` gets a chance to consume it. Drained (never pruned) on first sight of
     /// the namespace in `set_catalog`, or wholesale on reset.
     pending_runtime: IndexMap<String, RuntimeUpdate>,
+    successors: HashMap<String, String>,
 }
 
 impl Default for ArrowsState {
@@ -48,7 +49,34 @@ impl Default for ArrowsState {
             runtime: IndexMap::new(),
             live_namespaces: HashSet::new(),
             pending_runtime: IndexMap::new(),
+            successors: HashMap::new(),
         }
+    }
+}
+
+impl ArrowsState {
+    fn follow_replacement(
+        &mut self,
+        replaced: &str,
+        namespace: &str,
+    ) {
+        self.successors.remove(namespace);
+        self.successors
+            .insert(replaced.to_string(), namespace.to_string());
+        self.live_namespaces.remove(replaced);
+        let Some(overlay) = self.runtime.shift_remove(replaced) else {
+            return;
+        };
+        if self.pending_runtime.contains_key(namespace) {
+            return;
+        }
+        self.runtime.insert(
+            namespace.to_string(),
+            RuntimeUpdate {
+                namespace: namespace.to_string(),
+                ..overlay
+            },
+        );
     }
 }
 
@@ -69,13 +97,20 @@ fn to_entry(
         state: overlay.map_or(NEUTRAL_STATE, |o| o.state),
         active_run: overlay.and_then(|o| o.active_run.clone()),
         last_return: overlay.and_then(|o| o.last_return.clone()),
+        side_run: overlay.and_then(|o| o.side_run.clone()),
+        last_side_return: overlay.and_then(|o| o.last_side_return.clone()),
         last_used_at: record.last_used_at.clone(),
         origin: record.origin,
         confidence: record.confidence,
+        host_confidence: record.host_confidence,
+        extends: record.extends.clone(),
+        accepts: record.accepts.clone(),
+        parent: record.parent.clone(),
+        compatible_os: record.compatible_os.clone(),
+        stars: record.stars,
     }
 }
 
-/// A frame that omits the outcome keeps the last known one.
 fn resolve_overlay(
     existing: &ArrowEntry,
     update: &RuntimeUpdate,
@@ -88,6 +123,11 @@ fn resolve_overlay(
             .last_return
             .clone()
             .or_else(|| existing.last_return.clone()),
+        side_run: update.side_run.clone(),
+        last_side_return: update
+            .last_side_return
+            .clone()
+            .or_else(|| existing.last_side_return.clone()),
     }
 }
 
@@ -98,6 +138,8 @@ fn patch_overlay(
     existing.state = overlay.state;
     existing.active_run = overlay.active_run.clone();
     existing.last_return = overlay.last_return.clone();
+    existing.side_run = overlay.side_run.clone();
+    existing.last_side_return = overlay.last_side_return.clone();
 }
 
 #[derive(Clone)]
@@ -198,8 +240,6 @@ impl ArrowStore {
         });
     }
 
-    /// Paints the initial state from the catalog list (neither stream pushes on connect), unless a
-    /// live runtime frame already established the overlay.
     pub fn seed_initial_state(
         &self,
         update: RuntimeUpdate,
@@ -212,15 +252,31 @@ impl ArrowStore {
                 return;
             }
             let mut resolved = resolve_overlay(existing, &update);
-            // The list carries no run: a row still in the same state keeps the one it has.
             if existing.state == update.state && update.active_run.is_none() {
                 resolved.active_run = existing.active_run.clone();
+                resolved.side_run = existing.side_run.clone();
             }
             s.runtime.insert(update.namespace.clone(), resolved.clone());
             if let Some(entry) = s.arrows.get_mut(&update.namespace) {
                 patch_overlay(entry, &resolved);
             }
         });
+    }
+
+    pub fn follow_replacement(
+        &self,
+        replaced: &str,
+        namespace: &str,
+    ) {
+        self.store
+            .update(|s| s.follow_replacement(replaced, namespace));
+    }
+
+    pub fn successor(
+        &self,
+        namespace: &str,
+    ) -> Option<String> {
+        self.store.read(|s| s.successors.get(namespace).cloned())
     }
 
     /// After a reconnect the overlay painted by live frames can no longer be trusted: lets the next

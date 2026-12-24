@@ -56,6 +56,8 @@ impl Rig {
             on_seed_error: None,
             on_unversioned_upsert: None,
             on_reconnect: None,
+            on_replaced: None,
+            on_removed: None,
         }
     }
 
@@ -157,6 +159,7 @@ async fn merges_a_live_upsert_frame_with_defaults() {
             last_used_at: None,
             origin: Some(ArrowOrigin::Declared),
             confidence: None,
+            ..ArrowCatalogRecord::default()
         }]
     );
 }
@@ -403,4 +406,37 @@ async fn a_reseed_requested_from_a_thread_outside_the_runtime_still_runs() {
     rig.changed.recv().await.unwrap();
     assert!(reads.load(Ordering::SeqCst) >= 2);
     drop(stream);
+}
+
+#[tokio::test]
+async fn a_row_that_replaces_another_takes_its_place_and_says_so() {
+    let mut rig = rig();
+    let (told_tx, mut told) = mpsc::unbounded_channel();
+    let removed_tx = told_tx.clone();
+    let mut opts = rig.opts(seed_of(vec![rec("local", "a@stable")]));
+    opts.on_replaced = Some(Arc::new(move |old, new| {
+        drop(told_tx.send(format!("{old} -> {new}")));
+    }));
+    opts.on_removed = Some(Arc::new(move |ns| drop(removed_tx.send(ns.to_string()))));
+    let _s = subscribe_arrow_stream(&rig.ws, rig.cache.clone(), opts);
+    rig.changed.recv().await.unwrap();
+    let h = rig.api.wait_stream("/v0/arrow", 0).await;
+    h.send_json(json!({
+        "event": "upserted", "namespace": "a@nightly", "name": "A", "replaces": "a@stable"
+    }));
+    rig.changed.recv().await.unwrap();
+    assert_eq!(
+        rig.cache.arrows_for("local"),
+        vec![ArrowCatalogRecord {
+            namespace: "a@nightly".into(),
+            name: "A".into(),
+            version: String::new(),
+            origin: Some(ArrowOrigin::Declared),
+            ..rec("local", "a@stable")
+        }]
+    );
+    h.send_json(json!({"event": "removed", "namespace": "a@stable"}));
+    rig.changed.recv().await.unwrap();
+    assert_eq!(told.recv().await.unwrap(), "a@stable -> a@nightly");
+    assert_eq!(told.recv().await.unwrap(), "a@stable");
 }
