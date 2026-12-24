@@ -1,25 +1,15 @@
-QUESTION
-2026-12-24T19:35:36Z
+FINISHED e71cdc1c
+2026-12-24T19:37:49Z
 
 # Report
 
 Both pieces are built, on claude/atlantis-sidebar up to e71cdc1c (27 commits after e5ae777f).
-Points 13 to 18 are done. Point 12 is a question.
-
-## Question: point 12, the card of an extension that isn't in the library
-
-`quiver-state/src/tile/model/carrying.rs:5` lets no card be picked up whose `extends` is known, and its test in the base
-says so. Every card in the Extensions section has it (`arrow_details/page/shelf/extension_shelf.rs`, both lists), and so
-have those of search and collections. So a drag never starts there, and no line shows. A new test in
-`views/arrow_page/extensions/tests.rs` presses and pulls such a card; it fails when `can_be_carried` lets it go.
-The line that was found needs a `CarriedArrow` made by hand, or a card whose `extends` nobody told us. For the second,
-nothing can be known before the drop, and point 13 now forgets its place once the row is listed with its app.
-
-May a card of an extension be dragged into the library? I'd leave it as it is: extensions aren't dragged. If it may,
-`CarriedArrow` has to carry `extends`, the drop adds without a place, and that test turns around.
+Points 12 to 18 are closed.
 
 ## Since b86a3ee0, by the points of the notes
 
+12. Answered: a card of an extension isn't dragged into the library, so there is no line to show. No card is picked up
+    whose `extends` is known (`quiver-state/src/tile/model/carrying.rs`). A test in the Extensions section holds it.
 13. A place is forgotten once its row is listed with its app.
 14. An answered read is kept with its host and is gone after a reset, so a read of another host ends no wait.
 15. The turn belongs to `removal::ask`. The question is made when its turn comes, and left out when the host changed or
