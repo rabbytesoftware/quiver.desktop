@@ -4,6 +4,7 @@ use quiver_core_client::NewRoute;
 use serde_json::Value;
 use tokio::task::JoinHandle;
 
+use super::settings_keeper::SettingsKeeper;
 use crate::core_api::{CoreApi, CoreApiExt};
 use crate::downloads::DownloadStore;
 use crate::dto::download::{
@@ -25,7 +26,7 @@ impl Drop for DownloadStream {
 
 fn on_message(
     downloads: &DownloadStore,
-    host: &str,
+    keeper: &SettingsKeeper,
     data: &Value,
 ) {
     if is_reconnect_sentinel(data) {
@@ -33,10 +34,11 @@ fn on_message(
     }
     match serde_json::from_value(data.clone()) {
         Ok(DownloadMessageDto::Queue(queue)) => {
-            downloads.set_queue(host, to_download_queue(queue));
+            downloads.set_queue(keeper.host(), to_download_queue(queue));
+            keeper.follow_switches();
         }
         Ok(DownloadMessageDto::Progress(progress)) => {
-            downloads.set_progress(host, to_download_progress(progress));
+            downloads.set_progress(keeper.host(), to_download_progress(progress));
         }
         Err(err) => log::warn!("downloads: ignoring a malformed message: {err}"),
     }
@@ -45,11 +47,11 @@ fn on_message(
 fn subscribe(
     ws: &WsManager,
     downloads: &DownloadStore,
-    host: &str,
+    keeper: SettingsKeeper,
 ) -> Subscription {
-    let (downloads, host) = (downloads.clone(), host.to_string());
+    let downloads = downloads.clone();
     ws.subscribe(DOWNLOADS_PATH, move |data| {
-        on_message(&downloads, &host, data)
+        on_message(&downloads, &keeper, data)
     })
 }
 
@@ -75,10 +77,11 @@ pub(super) fn open_downloads(
     ws: WsManager,
     host: Host,
     downloads: DownloadStore,
+    keeper: SettingsKeeper,
 ) -> DownloadStream {
     let task = tokio::spawn(async move {
         wait_for_downloads(api.as_ref(), &host).await;
-        let _open = subscribe(&ws, &downloads, &host.id());
+        let _open = subscribe(&ws, &downloads, keeper);
         std::future::pending::<()>().await;
     });
     DownloadStream { task }
@@ -91,6 +94,8 @@ mod tests {
     use crate::core_api::{FakeCoreApi, Method};
     use crate::domain::LOCAL_CONNECTION_ID;
     use crate::downloads::HostDownloads;
+    use crate::saved_settings::in_memory_settings;
+    use crate::store::ArrowStore;
 
     struct Rig {
         api: FakeCoreApi,
@@ -104,7 +109,13 @@ mod tests {
         let host = Host::new(core.clone(), Arc::default());
         let downloads = DownloadStore::default();
         let ws = WsManager::new(core.clone());
-        let stream = open_downloads(core, ws, host.clone(), downloads.clone());
+        let keeper = SettingsKeeper::new(
+            in_memory_settings(),
+            ArrowStore::default(),
+            downloads.clone(),
+            LOCAL_CONNECTION_ID,
+        );
+        let stream = open_downloads(core, ws, host.clone(), downloads.clone(), keeper);
         Rig {
             api,
             host,

@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::host_link::HostLink;
+use super::settings_keeper::SettingsKeeper;
 use super::streams::ListenerDeps;
 use crate::core_api::{CoreApi, CoreApiExt};
 use crate::domain::RuntimeUpdate;
@@ -28,6 +29,7 @@ struct Catalog {
     opened_in: u64,
     connection_id: String,
     link: Option<HostLink>,
+    keeper: SettingsKeeper,
     seeded: Mutex<Vec<RuntimeUpdate>>,
     reseeder: Mutex<Option<Reseeder>>,
 }
@@ -59,6 +61,7 @@ impl Catalog {
             .into_iter()
             .filter(|update| visible.contains(update.namespace.as_str()))
             .for_each(|update| self.arrows.seed_initial_state(update));
+        self.keeper.follow_switches();
     }
 
     fn seed_failed(&self) {
@@ -99,11 +102,13 @@ impl Catalog {
         if self.is_current() {
             self.arrows.follow_replacement(replaced, namespace);
         }
+        self.keeper.replaced(replaced, namespace);
     }
 
     fn options(self: &Arc<Self>) -> SubscribeArrowStreamOptions {
         let (seed, changed, failed) = (self.clone(), self.clone(), self.clone());
         let (unversioned, reconnected, replaced) = (self.clone(), self.clone(), self.clone());
+        let keeper = self.keeper.clone();
         SubscribeArrowStreamOptions {
             connection_id: self.connection_id.clone(),
             seed: Arc::new(move || {
@@ -115,7 +120,7 @@ impl Catalog {
             on_unversioned_upsert: Some(Arc::new(move |_| unversioned.unversioned())),
             on_reconnect: Some(Arc::new(move || reconnected.reconnected())),
             on_replaced: Some(Arc::new(move |old, new| replaced.replaced(old, new))),
-            on_removed: None,
+            on_removed: Some(Arc::new(move |arrow| keeper.removed(arrow))),
         }
     }
 }
@@ -123,8 +128,8 @@ impl Catalog {
 pub(super) fn open_catalog(
     deps: &ListenerDeps,
     generation: &Arc<AtomicU64>,
-    connection_id: &str,
     link: Option<HostLink>,
+    keeper: SettingsKeeper,
 ) -> ArrowStream {
     let catalog = Arc::new(Catalog {
         api: deps.api.clone(),
@@ -133,8 +138,9 @@ pub(super) fn open_catalog(
         queries: deps.queries.clone(),
         generation: generation.clone(),
         opened_in: generation.load(Ordering::SeqCst),
-        connection_id: connection_id.to_string(),
+        connection_id: keeper.host().to_string(),
         link,
+        keeper,
         seeded: Mutex::default(),
         reseeder: Mutex::default(),
     });

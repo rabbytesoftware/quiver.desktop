@@ -19,5 +19,7 @@ pub use error::{Error, Result};
 pub use menu::{macos_menu, MenuAction, MenuItemSpec, MenuSpec, SubmenuSpec};
 pub use paths::{AppPaths, PathEnv, APP_IDENTIFIER};
 pub use platform_key::{go_platform, platform_key};
-pub use secrets::{KeyringStore, MemorySecretStore, SecretStore, KEYRING_SERVICE};
-pub use settings::SettingsStore;
+pub use secrets::{
+    arrow_secret_account, KeyringStore, MemorySecretStore, SecretStore, KEYRING_SERVICE,
+};
+pub use settings::{SettingsStore, ARROW_SETTINGS_FILE};

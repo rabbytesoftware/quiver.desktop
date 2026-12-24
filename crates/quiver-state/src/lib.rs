@@ -22,6 +22,7 @@ pub mod persistence;
 pub mod queries;
 pub mod recommended;
 pub mod remote;
+pub mod saved_settings;
 pub mod search;
 pub mod settings;
 pub mod shell;

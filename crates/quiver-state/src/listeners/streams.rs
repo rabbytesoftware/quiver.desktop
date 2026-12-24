@@ -8,6 +8,7 @@ use super::catalog_stream::open_catalog;
 use super::download_stream::{open_downloads, DownloadStream};
 use super::host_link::HostLink;
 use super::runtime_stream::open_runtime;
+use super::settings_keeper::SettingsKeeper;
 use crate::connection::{Backend, ConnectionsSnapshot};
 use crate::core_api::CoreApi;
 use crate::domain::ConnectionStatus;
@@ -19,6 +20,7 @@ use crate::queries::keys::{
     arrow_detail_prefix, collection_prefix, followed_collections_key, home_key,
 };
 use crate::queries::{Host, QueryClient};
+use crate::saved_settings::SavedSettings;
 use crate::store::{ArrowStore, StatusStore};
 use crate::transport::ws_manager::{is_reconnect_sentinel, Subscription, WsManager};
 
@@ -38,6 +40,7 @@ pub struct ListenerDeps {
     pub status: StatusStore,
     pub host: Host,
     pub downloads: DownloadStore,
+    pub saved: SavedSettings,
     /// Absent when nothing renders arrow details or collections, so there is nothing to refresh.
     pub queries: Option<QueryClient>,
     pub announce: Arc<dyn SelfAnnounceHook>,
@@ -229,8 +232,15 @@ impl Inner {
             Some(link) => link.connect(),
             None => deps.host.connect(&snapshot.active_id),
         }
+        let keeper = SettingsKeeper::new(
+            deps.saved.clone(),
+            deps.arrows.clone(),
+            deps.downloads.clone(),
+            &snapshot.active_id,
+        );
+        keeper.settle();
         let streams = Streams {
-            _arrow: open_catalog(deps, &self.generation, &snapshot.active_id, link),
+            _arrow: open_catalog(deps, &self.generation, link, keeper.clone()),
             _refresh: deps
                 .queries
                 .as_ref()
@@ -241,6 +251,7 @@ impl Inner {
                 deps.ws.clone(),
                 deps.host.clone(),
                 deps.downloads.clone(),
+                keeper,
             ),
         };
         self.lifecycle().streams = Some(streams);

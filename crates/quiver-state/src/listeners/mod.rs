@@ -8,6 +8,7 @@ mod catalog_stream;
 mod download_stream;
 mod host_link;
 mod runtime_stream;
+mod settings_keeper;
 mod streams;
 
 pub use announce::{active_connection_kind, should_announce, SelfAnnounceHook};

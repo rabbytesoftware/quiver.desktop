@@ -20,6 +20,7 @@ use quiver_state::downloads::DownloadStore;
 use quiver_state::listeners::{setup_listeners, ListenerDeps, Listeners};
 use quiver_state::persistence::{EntityCache, KeyValueStore};
 use quiver_state::queries::{Host, QueryClient};
+use quiver_state::saved_settings::{SavedSettings, Secrets};
 use quiver_state::store::{ArrowStore, StatusStore};
 use quiver_state::transport::ws_manager::WsManager;
 use tokio::runtime::{Handle, Runtime};
@@ -45,6 +46,7 @@ pub struct ServicesConfig {
     pub data_dir: PathBuf,
     pub local: LocalConfig,
     pub secrets: Arc<dyn SecretStore>,
+    pub arrow_secrets: Arc<dyn Secrets>,
     /// Where arrow apps' pages are made. `None` (tests, the demo): arrow apps fail to open, nothing else.
     pub pages: Option<Arc<EmbeddedPages>>,
     pub release: Arc<dyn ReleaseSource>,
@@ -67,6 +69,7 @@ impl ServicesConfig {
                 LocalConfig::bundled_next_to_current_exe(),
             ),
             secrets: Arc::new(KeyringSecrets::keyring()),
+            arrow_secrets: Arc::new(KeyringSecrets::keyring()),
             pages: Some(Arc::new(EmbeddedPages::new())),
             release: Arc::new(NativeReleaseSource::new()),
             platform: platform_key(),
@@ -101,6 +104,7 @@ pub struct AppServices {
     pub status: StatusStore,
     pub host: Host,
     pub downloads: DownloadStore,
+    pub saved: SavedSettings,
     pub connections: ConnectionStore,
     pub queries: QueryClient,
     pub cache: Arc<EntityCache>,
@@ -168,7 +172,7 @@ impl AppServices {
 
         let manager = Arc::new(ConnectionManager::new(ManagerDeps {
             local: config.local,
-            settings,
+            settings: settings.clone(),
             secrets: config.secrets,
             events: events.clone(),
             bridge: Arc::new(WsBridgeManager::new()),
@@ -188,6 +192,7 @@ impl AppServices {
         let ws = WsManager::new(api.clone());
         let host = Host::new(api.clone(), Arc::new(MissingRoutes::default()));
         let downloads = DownloadStore::default();
+        let saved = SavedSettings::new(settings, config.arrow_secrets);
 
         // Subscribe before the connection starts so no status event is missed.
         let connection_listeners =
@@ -202,6 +207,7 @@ impl AppServices {
             status: status.clone(),
             host: host.clone(),
             downloads: downloads.clone(),
+            saved: saved.clone(),
             queries: Some(queries.clone()),
             announce: Arc::new(NoAnnounce),
         })
@@ -228,6 +234,7 @@ impl AppServices {
             status,
             host,
             downloads,
+            saved,
             connections,
             queries,
             cache,

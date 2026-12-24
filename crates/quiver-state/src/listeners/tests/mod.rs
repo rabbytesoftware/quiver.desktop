@@ -16,6 +16,7 @@ use crate::persistence::version::{CACHE_VERSION_KEY, QUIVER_CACHE_VERSION};
 use crate::persistence::{EntityCache, InMemoryKeyValueStore, KeyValueStore};
 use crate::queries::keys::{arrow_detail_key, collection_key, followed_collections_key, home_key};
 use crate::queries::{Host, QueryClient};
+use crate::saved_settings::{in_memory_settings, SavedSettings};
 use crate::store::{ArrowStore, StatusStore};
 use crate::transport::ws_manager::WsManager;
 
@@ -46,6 +47,7 @@ struct Rig {
     status: StatusStore,
     host: Host,
     downloads: DownloadStore,
+    saved: SavedSettings,
     queries: QueryClient,
     announced: mpsc::UnboundedReceiver<()>,
     announced_tx: mpsc::UnboundedSender<()>,
@@ -70,6 +72,7 @@ fn rig() -> Rig {
         status: StatusStore::default(),
         host: Host::new(Arc::new(api.clone()), Arc::default()),
         downloads: DownloadStore::default(),
+        saved: in_memory_settings(),
         queries: QueryClient::new(),
         api,
         announced,
@@ -93,6 +96,7 @@ impl Rig {
             status: self.status.clone(),
             host: self.host.clone(),
             downloads: self.downloads.clone(),
+            saved: self.saved.clone(),
             queries: with_queries.then(|| self.queries.clone()),
             announce: Arc::new(Hook {
                 announced: self.announced_tx.clone(),

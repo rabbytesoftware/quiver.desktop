@@ -14,7 +14,7 @@ pub mod screens;
 pub mod search;
 
 use crate::model::AppModel;
-use crate::services::{AppServices, NativeReleaseSource, ServicesConfig};
+use crate::services::{AppServices, KeyringSecrets, NativeReleaseSource, ServicesConfig};
 
 /// Services for the demo: a scratch data dir, an in-memory keyring, no helper process. The daemon
 /// is not found, so the connection simply stays down.
@@ -28,6 +28,9 @@ pub fn services(
         data_dir: scratch.clone(),
         local: LocalConfig::new(scratch.to_str(), None),
         secrets: Arc::new(MemorySecretStore::default()),
+        arrow_secrets: Arc::new(KeyringSecrets::new(Arc::new(
+            quiver_platform::MemorySecretStore::new(),
+        ))),
         pages: None,
         release: Arc::new(NativeReleaseSource::new()),
         platform: quiver_platform::platform_key(),
