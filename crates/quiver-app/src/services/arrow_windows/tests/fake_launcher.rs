@@ -32,7 +32,7 @@ impl PageLauncher for FakeLauncher {
         args: &PageArgs,
     ) -> Result<PageChannels> {
         if *self.fail.lock().unwrap() {
-            return Err(Error::Page("no helper binary".into()));
+            return Err(Error::Page("no web view".into()));
         }
         let (to_page, from_host) = unbounded_channel();
         let (to_host, from_page) = unbounded_channel();
