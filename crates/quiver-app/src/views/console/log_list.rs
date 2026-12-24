@@ -60,7 +60,7 @@ impl LogList {
         self.place = Place::Settling;
     }
 
-    pub(super) fn from_the_head(
+    pub(super) fn below_the_head(
         &self,
         index: usize,
     ) -> Option<Pixels> {
@@ -84,7 +84,7 @@ impl LogList {
         wanted: impl Fn(Pixels) -> Pixels,
     ) {
         let (Some(row), Some(stands)) =
-            (self.list.bounds_for_item(index), self.from_the_head(index))
+            (self.list.bounds_for_item(index), self.below_the_head(index))
         else {
             return;
         };

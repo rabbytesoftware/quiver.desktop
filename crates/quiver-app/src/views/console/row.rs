@@ -132,7 +132,7 @@ impl ConsoleDock {
         let Some(index) = state.index_of(id) else {
             return;
         };
-        let stood = self.log.from_the_head(index).unwrap_or_default();
+        let stood = self.log.below_the_head(index).unwrap_or_default();
         let open_before = state.expanded_id.filter(|open| *open != id);
         state.toggle_expanded(id);
         if let Some(before) = open_before.and_then(|open| state.index_of(open)) {
