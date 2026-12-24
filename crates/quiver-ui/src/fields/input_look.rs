@@ -9,6 +9,8 @@ pub enum InputLook {
     #[default]
     Dialog,
     Setting,
+    Row,
+    RowNumber,
 }
 
 impl InputLook {
@@ -18,14 +20,21 @@ impl InputLook {
     ) -> Hsla {
         match self {
             Self::Dialog => palette.foreground.opacity(DIALOG_LINE_OPACITY),
-            Self::Setting => palette.line,
+            Self::Setting | Self::Row | Self::RowNumber => palette.line,
+        }
+    }
+
+    pub(crate) fn height(self) -> f32 {
+        match self {
+            Self::Dialog | Self::Setting => 36.0,
+            Self::Row | Self::RowNumber => 32.0,
         }
     }
 
     pub(crate) fn padding(self) -> f32 {
         match self {
             Self::Dialog => 10.0,
-            Self::Setting => 12.0,
+            Self::Setting | Self::Row | Self::RowNumber => 12.0,
         }
     }
 }

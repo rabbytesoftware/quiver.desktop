@@ -31,6 +31,7 @@ pub struct Button {
     size: ButtonSize,
     is_loading: bool,
     is_disabled: bool,
+    width: Option<f32>,
     on_click: Option<ClickFn>,
     tooltip: Option<Tip>,
     children: Vec<AnyElement>,
@@ -44,6 +45,7 @@ impl Button {
             size: ButtonSize::default(),
             is_loading: false,
             is_disabled: false,
+            width: None,
             on_click: None,
             tooltip: None,
             children: Vec::new(),
@@ -79,6 +81,14 @@ impl Button {
         is_disabled: bool,
     ) -> Self {
         self.is_disabled = is_disabled;
+        self
+    }
+
+    pub fn width(
+        mut self,
+        width: f32,
+    ) -> Self {
+        self.width = Some(width);
         self
     }
 
@@ -159,6 +169,7 @@ impl RenderOnce for Button {
         };
         dressed(plate.under(element), look, metrics)
             .when(is_banner, |element| element.w(px(BANNER_WIDTH)))
+            .when_some(self.width, |element, width| element.w(px(width)).px_0())
             .when(self.is_disabled, |element| {
                 element.opacity(DISABLED_OPACITY)
             })

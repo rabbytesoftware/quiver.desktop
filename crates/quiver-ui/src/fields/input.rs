@@ -14,10 +14,10 @@ use crate::style::palette::Palette;
 use crate::style::pressable::DISABLED_OPACITY;
 use crate::style::style_merge;
 
-const HEIGHT: f32 = 36.0;
 const TEXT: f32 = 13.0;
 const BORDER: f32 = 1.0;
 const SETTING_WIDTH: f32 = 96.0;
+const ROW_WIDTH: f32 = 220.0;
 const CARET_ROOM: Pixels = px(4.0);
 
 #[derive(IntoElement)]
@@ -115,7 +115,7 @@ impl RenderOnce for Input {
             .flex()
             .items_center()
             .min_w_0()
-            .h(px(HEIGHT))
+            .h(px(self.look.height()))
             .px(px(self.look.padding() - BORDER))
             .rounded(px(Radius::CONTROL))
             .border(px(BORDER))
@@ -126,11 +126,20 @@ impl RenderOnce for Input {
             .when(self.is_disabled, |field| field.opacity(DISABLED_OPACITY));
         let mut field = match self.look {
             InputLook::Dialog => field.w_full().bg(palette.solid).child(editor),
-            InputLook::Setting => against_the_right(field, editor, &self.state, window, cx),
+            InputLook::Row => mono(field).w(px(ROW_WIDTH)).child(editor),
+            InputLook::Setting | InputLook::RowNumber => {
+                against_the_right(field, editor, &self.state, window, cx)
+            }
         };
         style_merge::apply(field.style(), &self.style);
         field
     }
+}
+
+fn mono(field: Stateful<Div>) -> Stateful<Div> {
+    field
+        .font_weight(FontWeight::MEDIUM)
+        .font_family(FontFamily::Mono.family())
 }
 
 fn against_the_right(
@@ -157,11 +166,9 @@ fn against_the_right(
         .text_system()
         .shape_line(value, px(TEXT), &[run], None);
     let focused = state.clone();
-    field
+    mono(field)
         .w(px(SETTING_WIDTH))
         .justify_end()
-        .font_weight(FontWeight::MEDIUM)
-        .font_family(FontFamily::Mono.family())
         .on_click(move |_, window, cx| focused.update(cx, |state, cx| state.focus(window, cx)))
         .child(
             div()
