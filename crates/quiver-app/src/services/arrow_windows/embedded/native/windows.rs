@@ -1,11 +1,12 @@
 use std::cell::Cell;
 
 use quiver_platform::{Colour, Tone};
-use webview2_com::AcceleratorKeyPressedEventHandler;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    ICoreWebView2AcceleratorKeyPressedEventArgs, COREWEBVIEW2_KEY_EVENT_KIND,
-    COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
+    ICoreWebView2AcceleratorKeyPressedEventArgs, ICoreWebView2WebMessageReceivedEventArgs,
+    COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
 };
+use webview2_com::{take_pwstr, AcceleratorKeyPressedEventHandler, WebMessageReceivedEventHandler};
+use windows::core::PWSTR;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_MENU, VK_SHIFT,
 };
@@ -41,7 +42,8 @@ impl NativePage {
             })
             .build_as_child(parent)
             .map_err(|error| error.to_string())?;
-        hear_chords(&view, gate);
+        hear_chords(&view, gate.clone());
+        hear_messages(&view, gate);
         let page = Self {
             view,
             drawn: Cell::new(false),
@@ -160,6 +162,36 @@ fn pressed_chord(
         return Ok(None);
     }
     Ok(char::from_u32(key).and_then(|key| chord(key, held())))
+}
+
+fn hear_messages(
+    view: &WebView,
+    gate: PageGate,
+) {
+    let handler = WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
+        if let Some(args) = args {
+            let (from, json) = message_of(&args)?;
+            gate.hears(&from, json);
+        }
+        Ok(())
+    }));
+    let mut token = 0;
+    let heard = unsafe { view.webview().add_WebMessageReceived(&handler, &mut token) };
+    if let Err(error) = heard {
+        log::warn!("Quiver does not hear an arrow's page: {error}");
+    }
+}
+
+fn message_of(
+    args: &ICoreWebView2WebMessageReceivedEventArgs
+) -> windows::core::Result<(String, String)> {
+    let mut from = PWSTR::null();
+    let mut json = PWSTR::null();
+    unsafe {
+        args.Source(&mut from)?;
+        args.TryGetWebMessageAsString(&mut json)?;
+    }
+    Ok((take_pwstr(from), take_pwstr(json)))
 }
 
 fn held() -> Held {

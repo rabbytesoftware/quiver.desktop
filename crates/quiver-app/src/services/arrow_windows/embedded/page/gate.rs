@@ -40,14 +40,14 @@ impl PageGate {
         }
     }
 
-    pub(super) fn hears(
+    pub fn hears(
         &self,
-        message: &Request<String>,
+        from: &str,
+        json: String,
     ) {
-        if self.rule.decide(&message.uri().to_string()) != LinkTarget::Page {
+        if self.rule.decide(from) != LinkTarget::Page {
             return;
         }
-        let json = message.body().clone();
         self.work.events.send(WindowToHost::Shim { json }).ok();
     }
 
@@ -138,6 +138,7 @@ mod tests {
 
     const PAGE: &str = "arrow-app://0123abcd.localhost/";
     const ID: u64 = 7;
+    const LONGER_THAN_HTTP_READS: usize = 65_535;
 
     struct Setup {
         gate: PageGate,
@@ -176,25 +177,28 @@ mod tests {
         }
     }
 
-    fn message(from: &str) -> Request<String> {
-        Request::builder()
-            .uri(from)
-            .body("{\"a\":1}".to_owned())
-            .unwrap()
-    }
-
     #[test]
     fn a_message_of_another_document_is_dropped() {
         let mut setup = Setup::new();
-        setup.gate.hears(&message("https://example.com/"));
-        setup.gate.hears(&message("about:blank"));
+        let json = "{\"a\":1}".to_owned();
+        for from in [
+            "https://example.com/",
+            "about:blank",
+            "blob:arrow-app://0123abcd.localhost/7f",
+            "",
+        ] {
+            setup.gate.hears(from, json.clone());
+        }
         assert_eq!(setup.events(), []);
 
-        setup.gate.hears(&message(PAGE));
-        let heard = WindowToHost::Shim {
-            json: "{\"a\":1}".to_owned(),
-        };
-        assert_eq!(setup.events(), [heard]);
+        let heard = [
+            WindowToHost::Shim { json: json.clone() },
+            WindowToHost::Shim { json: json.clone() },
+        ];
+        setup.gate.hears(PAGE, json.clone());
+        let long = format!("{PAGE}#{}", "a".repeat(LONGER_THAN_HTTP_READS));
+        setup.gate.hears(&long, json);
+        assert_eq!(setup.events(), heard);
     }
 
     #[test]

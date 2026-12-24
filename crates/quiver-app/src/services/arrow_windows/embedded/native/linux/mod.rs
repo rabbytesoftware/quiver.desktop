@@ -8,7 +8,7 @@ use gtk::gdk;
 use gtk::glib::prelude::{ObjectExt as _, ToValue as _};
 use gtk::glib::Value;
 use quiver_platform::Colour;
-use webkit2gtk::WebViewExt as _;
+use webkit2gtk::{UserContentManagerExt as _, WebViewExt as _};
 use wry::dpi::{PhysicalPosition, PhysicalSize};
 use wry::{Rect, WebView, WebViewBuilder, WebViewExtUnix as _};
 
@@ -21,6 +21,7 @@ use crate::services::gtk_thread;
 use keyboard::Keyboard;
 
 const KEY_PRESSED: &str = "key-press-event";
+const MESSAGES: &str = "ipc";
 
 pub(in super::super) struct NativePage {
     view: WebView,
@@ -47,9 +48,10 @@ impl NativePage {
             .map_err(|error| error.to_string())?;
         let web = view.webview();
         let keyboard = gate.own_window().and_then(|window| {
-            hear_chords(&web, gate, window);
+            hear_chords(&web, gate.clone(), window);
             Keyboard::of(&web)
         });
+        hear_messages(&web, gate);
         let page = Self {
             view,
             drawn: Cell::new(false),
@@ -125,6 +127,23 @@ fn log_failure(
     if let Err(error) = outcome {
         log::warn!("an arrow's page could not be {done}: {error}");
     }
+}
+
+fn hear_messages(
+    view: &webkit2gtk::WebView,
+    gate: PageGate,
+) {
+    let Some(manager) = view.user_content_manager() else {
+        log::warn!("Quiver does not hear an arrow's page: it has no messages");
+        return;
+    };
+    let page = view.downgrade();
+    manager.connect_script_message_received(Some(MESSAGES), move |_, message| {
+        let from = page.upgrade().and_then(|page| page.uri());
+        if let (Some(from), Some(json)) = (from, message.js_value()) {
+            gate.hears(&from, json.to_string());
+        }
+    });
 }
 
 fn hear_chords(

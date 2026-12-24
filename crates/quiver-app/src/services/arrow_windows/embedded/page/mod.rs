@@ -106,13 +106,11 @@ fn guarded<'a>(
     builder: WebViewBuilder<'a>,
     gate: &PageGate,
 ) -> WebViewBuilder<'a> {
-    let (server, listener) = (gate.clone(), gate.clone());
-    let (navigation, windows) = (gate.clone(), gate.clone());
+    let (server, navigation, windows) = (gate.clone(), gate.clone(), gate.clone());
     builder
         .with_asynchronous_custom_protocol(SCHEME.to_owned(), move |_, request, responder| {
             server.serves(request, PageReply::to(responder));
         })
-        .with_ipc_handler(move |message| listener.hears(&message))
         .with_navigation_handler(move |link| navigation.stays(link))
         .with_new_window_req_handler(move |link, _| {
             windows.opens(link);

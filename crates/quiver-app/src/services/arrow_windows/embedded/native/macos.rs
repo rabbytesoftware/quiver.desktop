@@ -27,7 +27,11 @@ impl NativePage {
         let holder = HostView::of(parent)
             .and_then(PageHolder::inside)
             .ok_or("the window has no view for a page")?;
+        let listener = gate.clone();
         let view = builder
+            .with_ipc_handler(move |message| {
+                listener.hears(&message.uri().to_string(), message.into_body());
+            })
             .with_visible(false)
             .with_focused(false)
             .build_as_child(&holder)
