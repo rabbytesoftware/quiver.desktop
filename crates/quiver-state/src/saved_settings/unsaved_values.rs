@@ -89,10 +89,10 @@ impl UnsavedValues {
 
     pub(super) fn use_up(
         &mut self,
-        was_read: impl Fn(&SecretName) -> bool,
+        was_used: impl Fn(&SecretName, &str) -> bool,
     ) {
         self.values
-            .retain(|name, kept| kept.written_to.is_some() || !was_read(name));
+            .retain(|name, kept| kept.written_to.is_some() || !was_used(name, &kept.value));
     }
 
     pub(super) fn carry(

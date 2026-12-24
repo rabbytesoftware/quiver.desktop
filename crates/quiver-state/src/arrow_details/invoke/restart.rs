@@ -91,7 +91,7 @@ impl Attempt<'_> {
     pub(super) async fn restart(
         &self,
         detail: &ArrowDetail,
-        values: &RunValues,
+        values: &mut RunValues,
     ) -> Result<StartAnswer> {
         let namespace = &self.request.namespace;
         let arrows = &self.starts.arrows;
@@ -105,8 +105,8 @@ impl Attempt<'_> {
                 namespace: namespace.clone(),
             });
         }
-        let variables = self.values_to_start(detail, values).await?;
-        let invalid = invalid_fields(&detail.variables, &variables);
+        values.variables = self.values_to_start(detail, values).await?;
+        let invalid = invalid_fields(&detail.variables, &values.variables);
         if !invalid.is_empty() {
             return Ok(StartAnswer::FixValues(invalid));
         }
@@ -116,7 +116,9 @@ impl Attempt<'_> {
                 namespace: namespace.clone(),
             });
         }
-        self.mutations.execute_arrow(namespace, &variables).await?;
+        self.mutations
+            .execute_arrow(namespace, &values.variables)
+            .await?;
         Ok(StartAnswer::Sent)
     }
 }

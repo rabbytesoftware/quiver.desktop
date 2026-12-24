@@ -24,11 +24,14 @@ impl SavedSettings {
         host: &str,
         arrow: &str,
         read: &[String],
+        sent: &BTreeMap<String, String>,
     ) {
-        let was_read =
-            |name: &SecretName| name.belongs_to(host, arrow) && read.contains(&name.variable);
+        let was_used = |name: &SecretName, value: &str| {
+            let was_sent = sent.get(&name.variable).map(String::as_str) == Some(value);
+            was_sent && name.belongs_to(host, arrow) && read.contains(&name.variable)
+        };
         let _writing = hold(&self.writing);
-        self.unsaved.update(|unsaved| unsaved.use_up(was_read));
+        self.unsaved.update(|unsaved| unsaved.use_up(was_used));
     }
 
     fn plan(

@@ -63,9 +63,13 @@ fn a_refused_keychain_keeps_the_value_for_the_next_run_and_out_of_the_file() {
         rig.for_run(GAME, &[token()]),
         Ok(values(&[("TOKEN", "hunter2")]))
     );
-    rig.saved.run_accepted(HOST, GAME, &[]);
+    let sent = values(&[("TOKEN", "hunter2")]);
+    rig.saved.run_accepted(HOST, GAME, &[], &sent);
+    let other = values(&[("TOKEN", "older")]);
+    rig.saved
+        .run_accepted(HOST, GAME, &["TOKEN".into()], &other);
     assert!(rig.saved.is_for_next_run(&secret(GAME, "TOKEN")));
-    rig.saved.run_accepted(HOST, GAME, &["TOKEN".into()]);
+    rig.saved.run_accepted(HOST, GAME, &["TOKEN".into()], &sent);
     assert_eq!(rig.for_run(GAME, &[token()]), Ok(values(&[])));
 }
 
@@ -76,7 +80,8 @@ fn a_new_secret_the_keychain_refuses_replaces_the_old_one_for_good() {
     rig.secrets.refuse();
     assert_eq!(rig.save(&token(), "new"), Ok(SaveOutcome::ForNextRun));
     assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
-    rig.saved.run_accepted(HOST, GAME, &["TOKEN".into()]);
+    let sent = values(&[("TOKEN", "new")]);
+    rig.saved.run_accepted(HOST, GAME, &["TOKEN".into()], &sent);
     rig.secrets.accept();
     assert_eq!(rig.for_run(GAME, &[token()]), Ok(values(&[])));
     assert_eq!(rig.kept_secrets(), BTreeMap::new());
