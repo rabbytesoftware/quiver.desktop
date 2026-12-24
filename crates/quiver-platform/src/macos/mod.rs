@@ -9,7 +9,6 @@ mod page_holder;
 mod page_keys;
 mod page_ui;
 mod tone;
-mod window_buttons;
 
 pub use about_panel::show_about_panel;
 pub use frost::frost_window;
@@ -19,4 +18,3 @@ pub use load_watch::{LoadWatch, Watching};
 pub use page_holder::PageHolder;
 pub use page_ui::{PageUi, WatchingUi};
 pub use tone::wear_menu;
-pub use window_buttons::place_window_buttons;
