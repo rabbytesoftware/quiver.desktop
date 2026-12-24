@@ -141,7 +141,7 @@ impl ConsoleState {
 
     fn forget_the_log(&mut self) {
         self.entries
-            .retain(|entry| !matches!(entry.body, NewEntry::Log(_)));
+            .retain(|entry| !matches!(entry.body, NewEntry::Log(_) | NewEntry::Raw(_)));
         self.cursor = None;
         self.raw_lines.cursor_moved();
         self.expanded_id = None;

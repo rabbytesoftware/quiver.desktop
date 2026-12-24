@@ -135,7 +135,10 @@ impl ExecOutput {
                 }
             }
             ExecFrame::Raw(text) => ExecStep {
-                entries: vec![NewEntry::Raw(text)],
+                entries: vec![NewEntry::Out {
+                    stream: Stream::Stdout,
+                    text,
+                }],
                 ended: false,
             },
         }
@@ -311,11 +314,11 @@ mod tests {
     }
 
     #[test]
-    fn an_undecodable_frame_is_shown_raw_and_frames_after_the_end_are_ignored() {
+    fn an_undecodable_frame_is_shown_as_it_came_and_frames_after_the_end_are_ignored() {
         let mut run = ExecOutput::default();
         assert_eq!(
             run.on_frame("garbage").entries,
-            [NewEntry::Raw("garbage".into())]
+            [out(Stream::Stdout, "garbage")]
         );
         run.on_frame(r#"{"type":"exit","code":0}"#);
         assert_eq!(

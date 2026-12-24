@@ -207,3 +207,28 @@ fn it_is_reconnecting_from_the_loss_of_the_core_until_it_is_back() {
     }
     assert_eq!(seen, [false, true, true, false, true, false, false]);
 }
+
+#[test]
+fn a_restart_takes_the_unreadable_lines_of_the_log_and_leaves_those_of_a_command() {
+    let mut rig = live();
+    rig.deliver(0, log(40, "old"));
+    rig.deliver(0, json!({"type": "gap"}));
+    rig.deliver(0, ready(40));
+    rig.flush();
+    rig.submit("list");
+    rig.exec(0, json!({"type": "odd"}));
+    rig.drop_socket(0);
+    rig.backoff();
+    rig.deliver(1, json!({"type": "gap", "from": "new"}));
+    rig.deliver(1, json!({"type": "ready", "seq": 1, "reset": true}));
+    rig.flush();
+    assert_eq!(
+        rig.texts(),
+        [
+            "$ list",
+            r#"{"type":"odd"}"#,
+            "Restarted",
+            r#"raw:{"type":"gap","from":"new"}"#
+        ]
+    );
+}
