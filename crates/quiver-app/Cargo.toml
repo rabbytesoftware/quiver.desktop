@@ -50,7 +50,6 @@ wry = "0.53"
 gdkx11 = "0.18"
 gtk = "0.18"
 webkit2gtk = "2.0"
-x11-dl = "2"
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 muda = { version = "0.17", default-features = false }

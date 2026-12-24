@@ -327,8 +327,6 @@ Supersedes 2026-11-10. From the RFC of the new look:
   go after its window, because closing only queues that. On macOS `KeptView` keeps the view alive until then. On
   Windows the system destroys a child window with its parent, and what wry then does with the old handle fails and is
   ignored.
-- `embedded/parent/x11_lookup.rs`: the connection is opened, used and closed by one `Server`, and each list the X server
-  returns is copied and freed at once.
 - `embedded/native/windows.rs`: the calls are WebView2's own COM methods on the thread that made the web view, with
   pointers to live local values. The texts they return are the caller's to free, and `take_pwstr` copies and frees
   each once. `GetKeyState` has no precondition.
@@ -787,8 +785,9 @@ for a window in the corner of the screen, and what the compositor makes of it is
 on Windows. The kit has the request and `ask_first`, the app installs `NativeAlert`, and tests install one that records.
 
 - GPUI 0.2.2 can't say which X11 window is its own: asking for the handle ends Quiver. So on Linux every window's X11 id
-  is looked up when it opens, as for an arrow's page, and `AlertParents` keeps it for the alerts. A window whose id
-  isn't found gets an alert that doesn't lie over it.
+  is looked up when it opens, as for an arrow's page, and `AlertParents` keeps it for the alerts. The lookup goes
+  through `x11rb` and not Xlib, whose own answer to a window that closes meanwhile is to end the process. A window whose
+  id isn't found gets an alert that doesn't lie over it.
 - Escape, closing it and an alert that can't be shown all mean Cancel. Without an installed alert nothing goes ahead.
 - Return never goes ahead when something is lost. On Linux it means Cancel, and on macOS the button that removes has no
   key. On Windows GPUI gives Return to the first button, so Cancel stands first there.

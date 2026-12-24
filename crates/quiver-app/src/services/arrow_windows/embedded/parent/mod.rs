@@ -1,7 +1,5 @@
 mod arrival;
 mod source;
-#[cfg(target_os = "linux")]
-mod x11_lookup;
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;

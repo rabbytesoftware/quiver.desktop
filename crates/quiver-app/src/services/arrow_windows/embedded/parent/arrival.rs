@@ -1,21 +1,21 @@
 use gpui::Window;
+#[cfg(target_os = "linux")]
+use quiver_platform::linux::{biggest_window_except, windows_of_this_process};
 
 #[cfg(target_os = "linux")]
 use super::source::{xlib, Source};
-#[cfg(target_os = "linux")]
-use super::x11_lookup;
 use super::ParentHandle;
 
 pub(crate) struct Arrival {
     #[cfg(target_os = "linux")]
-    before: Vec<std::ffi::c_ulong>,
+    before: Vec<u32>,
 }
 
 impl Arrival {
     #[cfg(target_os = "linux")]
     pub fn expected() -> Self {
         Self {
-            before: x11_lookup::of_this_process(),
+            before: windows_of_this_process(),
         }
     }
 
@@ -29,7 +29,7 @@ impl Arrival {
         self,
         window: &Window,
     ) -> Option<ParentHandle> {
-        let id = x11_lookup::biggest_except(&self.before)?;
+        let id = biggest_window_except(&self.before)?;
         Some(ParentHandle::new(Source::Known(xlib(id)), window))
     }
 

@@ -26,7 +26,7 @@ fn with_two(folder: &Path) -> (UnderWay, [DownloadPlace; 2]) {
     let mut under_way = UnderWay::default();
     let places = ["a", "a (1)"].map(|name| place(folder, name));
     for place in &places {
-        under_way.begin(started(&place));
+        under_way.begin(started(place));
     }
     (under_way, places)
 }
@@ -237,9 +237,15 @@ fn each_save_that_fails_behind_a_held_failure_is_told_once() {
     let folder = tempfile::tempdir().unwrap();
     let (mut under_way, [first, second]) = held_and_saved_again(folder.path());
     let third = place(folder.path(), "a (2)");
-    assert_eq!(under_way.end(&ended(None, false)).told, [second.clone()]);
+    assert_eq!(
+        under_way.end(&ended(None, false)).told,
+        std::slice::from_ref(&second)
+    );
     under_way.begin(started(&third));
-    assert_eq!(under_way.end(&ended(None, false)).told, [third.clone()]);
+    assert_eq!(
+        under_way.end(&ended(None, false)).told,
+        std::slice::from_ref(&third)
+    );
     let left = Ends {
         whole: None,
         discarded: vec![first.clone(), second, third],
