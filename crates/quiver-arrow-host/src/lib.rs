@@ -35,6 +35,7 @@ pub use ipc::{
 };
 pub use message::{ArrowRequest, ArrowResponse, Headers};
 pub use protocol::ProtocolService;
+pub use redirects::PageAnswers;
 pub use registry::{admit, ArrowAppRegistry, Shown, MAX_OPEN_APPS};
 pub use upstream::{ArrowUpstream, WsRelay};
 pub use uri::{app_url, daemon_path, encode_namespace, host_of, is_safe_ws_path};

@@ -142,8 +142,10 @@ impl ArrowWindows {
         let generation = state.next_generation;
         state.next_generation += 1;
         let (deliveries, to_page) = unbounded_channel();
+        let host = self.inner.hosts.register(namespace);
+        let answers = self.inner.protocol.answers_of_page(host.clone());
         let sockets = WsSession::new(
-            self.inner.hosts.register(namespace),
+            host,
             self.inner.hosts.clone(),
             self.inner.upstream.clone(),
             deliveries,
@@ -165,6 +167,7 @@ impl ArrowWindows {
         let window = Window {
             generation,
             to_helper: link.to_helper,
+            _answers: answers,
             pump,
             _guard: link.guard,
         };

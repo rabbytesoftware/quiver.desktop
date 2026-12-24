@@ -7,14 +7,14 @@ use crate::handler::handle_request;
 use crate::hosts::ArrowHosts;
 use crate::ipc::{ProtocolRequest, ProtocolResponse};
 use crate::message::ArrowRequest;
-use crate::redirects::HeldAnswers;
+use crate::redirects::{HeldAnswers, PageAnswers};
 use crate::upstream::ArrowUpstream;
 
 #[derive(Clone)]
 pub struct ProtocolService {
     hosts: Arc<ArrowHosts>,
     upstream: Arc<dyn ArrowUpstream>,
-    held: Arc<HeldAnswers>,
+    held: HeldAnswers,
 }
 
 impl ProtocolService {
@@ -25,8 +25,16 @@ impl ProtocolService {
         Self {
             hosts,
             upstream,
-            held: Arc::default(),
+            held: HeldAnswers::default(),
         }
+    }
+
+    #[must_use]
+    pub fn answers_of_page(
+        &self,
+        host: String,
+    ) -> PageAnswers {
+        PageAnswers::of(self.held.clone(), host)
     }
 
     pub async fn answer(
