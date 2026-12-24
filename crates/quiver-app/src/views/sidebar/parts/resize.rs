@@ -44,7 +44,7 @@ pub fn resize_handle(
         .when(side == SidebarSide::Right, |d| d.left(px(-2.)))
         .w(px(5.))
         .cursor(CursorStyle::ResizeLeftRight)
-        .hover(|s| s.bg(p.ring.opacity(0.4)))
+        .hover(|s| s.bg(p.foreground.opacity(0.4)))
         .focusable()
         .on_drag(RailDrag { from }, |_, _, _, cx| cx.new(|_| Invisible))
         .on_drag_move(move |e: &DragMoveEvent<RailDrag>, window, cx| {

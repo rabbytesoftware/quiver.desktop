@@ -6,7 +6,7 @@ use gpui::{div, px, AnyElement, Context, IntoElement, SharedString};
 use quiver_state::i18n::en::{screens, settings as keys};
 use quiver_state::settings::{build_engine_model, normalise_level, EngineModel};
 use quiver_ui::inspect::Kind;
-use quiver_ui::{ActiveQuiver, ButtonVariant, Select, SelectOption, Switch};
+use quiver_ui::{ActiveQuiver, ButtonTone, Select, SelectOption, Switch};
 use serde_json::json;
 
 use super::notices::{banner, failure};
@@ -145,7 +145,7 @@ fn channel_row(
             let retry = small_button(
                 "settings.engine.channel.retry",
                 m.t(keys::ENGINE_CHANNEL_RETRY),
-                ButtonVariant::Outline,
+                ButtonTone::Plain,
                 true,
                 move |_, cx| this.update(cx, |v, cx| v.load_channels(cx)),
             );
@@ -242,7 +242,7 @@ pub fn engine(
             small_button(
                 "settings.engine.retry",
                 retry_label,
-                ButtonVariant::Outline,
+                ButtonTone::Plain,
                 true,
                 move |_, cx| this.update(cx, |v, cx| v.load_engine(cx)),
             )
@@ -273,7 +273,7 @@ pub fn engine(
             .text_size(px(12.))
             .text_color(p.muted_foreground)
             .child(
-                quiver_ui::Spinner::new("settings.engine.loading")
+                quiver_ui::FlickerSpinner::new("settings.engine.loading")
                     .size(16.)
                     .color(p.muted_foreground),
             )
@@ -301,11 +301,10 @@ pub fn engine(
         .child(section(
             &p,
             "",
-            true,
             vec![super::engine_ports::ports_row(view, &model, cx)],
         ))
-        .child(section(&p, logs_title, false, logs(view, &model, cx)))
-        .child(section(&p, updates_title, false, updates))
-        .child(section(&p, path_title, false, command_line))
+        .child(section(&p, logs_title, logs(view, &model, cx)))
+        .child(section(&p, updates_title, updates))
+        .child(section(&p, path_title, command_line))
         .into_any_element()
 }

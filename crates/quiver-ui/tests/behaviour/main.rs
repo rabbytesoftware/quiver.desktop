@@ -3,9 +3,14 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod button;
+mod measures;
+mod modals;
 mod number_field;
 mod photo;
+mod presses;
+mod search_input;
 mod select;
+mod sidebar;
 mod slider;
 mod switch;
 mod tabs;
@@ -13,14 +18,21 @@ mod tile;
 
 use gpui::{AppContext, Entity, TestAppContext, VisualTestContext};
 use gpui_component::Root;
-use quiver_theme::Mode;
+use quiver_theme::gradient::Backing;
+use quiver_theme::{Mode, Tokens};
 
-/// Opens a test window whose root is gpui-component's `Root` around `build`'s view.
 pub fn open<V: gpui::Render + 'static>(
     cx: &mut TestAppContext,
     build: impl FnOnce(&mut gpui::Window, &mut gpui::Context<V>) -> V + 'static,
 ) -> (Entity<V>, &mut VisualTestContext) {
-    cx.update(|cx| quiver_ui::install(cx, Mode::Light));
+    cx.update(|cx| {
+        quiver_ui::install(
+            cx,
+            Mode::Light,
+            Backing::Opaque,
+            &Tokens::neutral(Mode::Light, Backing::Opaque),
+        )
+    });
     let slot: std::rc::Rc<std::cell::RefCell<Option<Entity<V>>>> = Default::default();
     let out = slot.clone();
     let (_, vcx) = cx.add_window_view(move |window, cx| {

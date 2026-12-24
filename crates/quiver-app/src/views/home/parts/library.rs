@@ -4,7 +4,7 @@ use quiver_state::home::HomeModel;
 use quiver_state::i18n::en::home as keys;
 use quiver_state::search::tile_width;
 use quiver_state::tile::TileInput;
-use quiver_ui::{SectionHeader, TileSize};
+use quiver_ui::SectionHeader;
 
 use crate::model::Route;
 use crate::views::home::HomeView;
@@ -27,13 +27,8 @@ pub fn library(
         )
     };
     let tiles = model.library_preview.iter().map(|entry| {
-        tile(
-            "home.library",
-            &TileInput::from_arrow_entry(entry),
-            TileSize::Custom(width),
-            &app,
-            cx,
-        )
+        let input = TileInput::from_arrow_entry(entry);
+        tile("home.library", &input, width, &app, cx)
     });
     let go = app.clone();
     div()

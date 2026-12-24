@@ -15,7 +15,9 @@ use quiver_state::i18n::Params;
 use quiver_state::remote::{clamp_index, filter_connections};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{icon, ActiveQuiver, Dialog, Glyph, InputEvent, InputState, Palette, TrackedText};
+use quiver_ui::{
+    ActiveQuiver, Dialog, Icon, IconName, InputEvent, InputState, Palette, TrackedText,
+};
 
 use super::actions::{connect_to, DIALOGS};
 use crate::model::{app_model, close_modal, AppModel};
@@ -154,8 +156,6 @@ impl CommandPalette {
     }
 }
 
-/// `KBD`: `inline-flex h-4.5 min-w-4.5 items-center justify-center rounded border border-border px-1
-/// font-mono text-[10px] text-muted-foreground`.
 fn kbd(
     text: &'static str,
     p: &Palette,
@@ -170,7 +170,7 @@ fn kbd(
         .px(px(4.))
         .rounded(px(4.))
         .border_1()
-        .border_color(p.border)
+        .border_color(p.line)
         .font_family(FontFamily::Mono.family())
         .text_size(px(10.))
         .line_height(px(15.))
@@ -209,8 +209,8 @@ impl CommandPalette {
     ) -> AnyElement {
         let p = cx.quiver().palette;
         let glyph = match connection.kind {
-            ConnectionKind::Local => Glyph::Monitor,
-            ConnectionKind::Remote => Glyph::Globe,
+            ConnectionKind::Local => IconName::Desktop,
+            ConnectionKind::Remote => IconName::Globe,
         };
         let subtitle = match connection.kind {
             ConnectionKind::Local => local_subtitle.to_owned(),
@@ -234,11 +234,11 @@ impl CommandPalette {
             .w_full()
             .items_center()
             .gap(px(10.))
-            .rounded(px(quiver_theme::Radius::MD))
+            .rounded(px(quiver_theme::Radius::CONTROL))
             .px(px(8.))
             .py(px(8.))
             .cursor_pointer()
-            .when(highlighted, |d| d.bg(p.accent))
+            .when(highlighted, |d| d.bg(p.soft))
             .on_click(move |_, _, cx| {
                 let (id, name) = (id.clone(), name.clone());
                 this.update(cx, |v, cx| v.select(id, name, cx));
@@ -250,9 +250,9 @@ impl CommandPalette {
                     .items_center()
                     .justify_center()
                     .size(px(26.))
-                    .rounded(px(quiver_theme::Radius::SM))
-                    .bg(p.muted)
-                    .child(icon(glyph, 14., p.muted_foreground)),
+                    .rounded(px(quiver_theme::Radius::CONTROL))
+                    .bg(p.soft_strong)
+                    .child(Icon::new(glyph).size(14.).color(p.muted_foreground)),
             )
             .child(
                 div()
@@ -334,10 +334,14 @@ impl Render for CommandPalette {
             .items_center()
             .gap(px(10.))
             .border_b_1()
-            .border_color(p.border)
+            .border_color(p.line)
             .px(px(16.))
             .py(px(12.))
-            .child(icon(Glyph::Search, 16., p.muted_foreground))
+            .child(
+                Icon::new(IconName::MagnifyingGlass)
+                    .size(16.)
+                    .color(p.muted_foreground),
+            )
             .child(
                 div()
                     .relative()
@@ -383,7 +387,6 @@ impl Render for CommandPalette {
         } else {
             list.child(
                 div().px(px(8.)).pt(px(4.)).pb(px(6.)).child(
-                    // `text-[11px] font-semibold tracking-wide uppercase`: 0.025em is 0.275px at 11px.
                     TrackedText::new(
                         group_label.to_uppercase(),
                         11.,
@@ -411,8 +414,8 @@ impl Render for CommandPalette {
             .items_center()
             .gap(px(16.))
             .border_t_1()
-            .border_color(p.border)
-            .bg(p.muted.opacity(0.55))
+            .border_color(p.line)
+            .bg(p.soft_strong.opacity(0.55))
             .px(px(16.))
             .py(px(10.))
             .child(hint(&["↑", "↓"], navigate, &p))
@@ -424,7 +427,6 @@ impl Render for CommandPalette {
             .open(true)
             .show_close(false)
             .width(480.)
-            // `top-[18%] translate-y-0`: a relative offset of 18% of the grid row, which is the popup's own height.
             .top(relative(0.18))
             .on_dismiss(move |_, cx| app.update(cx, |m, cx| m.close_cmd(cx)))
             .child(header)

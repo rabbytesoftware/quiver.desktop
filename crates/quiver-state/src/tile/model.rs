@@ -1,7 +1,4 @@
-//! Everything a tile needs: art, badge, caption, hover content and hover action.
-
 mod drawn_art;
-mod hover_content;
 mod reveal_facts;
 mod tile_action;
 mod tile_art;
@@ -17,7 +14,6 @@ use crate::i18n::en::arrow;
 use crate::namespace::{bare_namespace, owner_of};
 
 pub use drawn_art::DrawnArt;
-pub use hover_content::HoverContent;
 pub use reveal_facts::{os_families, RevealFacts};
 pub use tile_action::TileAction;
 pub use tile_art::TileArt;
@@ -31,7 +27,6 @@ pub struct TileModel {
     pub art: TileArt,
     pub badge: Option<TileBadge>,
     pub caption: String,
-    pub hover: Option<HoverContent>,
     pub hover_action: Option<TileAction>,
     pub button: Option<CardButton>,
     pub corner: TileCorner,
@@ -79,15 +74,10 @@ fn hover_action(input: &TileInput) -> Option<TileAction> {
 }
 
 pub fn build_tile(input: &TileInput) -> TileModel {
-    let banner = input.banner.clone().filter(|url| !url.is_empty());
     TileModel {
         namespace: input.namespace.clone(),
         kind: input.kind,
-        hover: banner.is_some().then(|| HoverContent {
-            title: input.name.clone(),
-            tags: input.tags.clone(),
-        }),
-        art: art(input, banner),
+        art: art(input),
         badge: badge(input),
         caption: input.description.clone(),
         hover_action: hover_action(input),
@@ -101,10 +91,7 @@ pub fn build_tile(input: &TileInput) -> TileModel {
     }
 }
 
-fn art(
-    input: &TileInput,
-    banner: Option<String>,
-) -> TileArt {
+fn art(input: &TileInput) -> TileArt {
     let initial = input.name.chars().next();
     let drawn = DrawnArt {
         initial: initial.map_or_else(|| "?".into(), |letter| letter.to_uppercase().collect()),
@@ -113,7 +100,7 @@ fn art(
         publisher: owner_of(bare_namespace(&input.namespace)).to_owned(),
         hue: hue_for(&input.namespace),
     };
-    match banner {
+    match input.banner.clone().filter(|url| !url.is_empty()) {
         Some(url) => TileArt::Banner { url, drawn },
         None => TileArt::Drawn(drawn),
     }
@@ -159,10 +146,9 @@ mod tests {
     }
 
     #[test]
-    fn a_banner_tile_shows_title_and_tags_on_hover() {
+    fn a_banner_tile_shows_its_banner() {
         let input = TileInput {
             banner: Some("https://x/b.png".into()),
-            tags: vec!["db".into(), "sql".into()],
             ..installed(RunState::Ready)
         };
         let tile = build_tile(&input);
@@ -170,17 +156,10 @@ mod tests {
             &tile.art,
             TileArt::Banner { url, drawn } if url == "https://x/b.png" && drawn.name == "PostgreSQL"
         ));
-        assert_eq!(
-            tile.hover,
-            Some(HoverContent {
-                title: "PostgreSQL".into(),
-                tags: vec!["db".into(), "sql".into()]
-            })
-        );
     }
 
     #[test]
-    fn a_tile_without_a_banner_draws_itself_and_has_no_hover_card() {
+    fn a_tile_without_a_banner_draws_itself() {
         let tile = build_tile(&installed(RunState::Ready));
         let TileArt::Drawn(DrawnArt {
             initial,
@@ -195,7 +174,6 @@ mod tests {
             (initial.as_str(), publisher.as_str(), name.as_str()),
             ("P", "rabbyte", "PostgreSQL")
         );
-        assert!(tile.hover.is_none());
         let empty = TileInput {
             banner: Some(String::new()),
             ..installed(RunState::Ready)

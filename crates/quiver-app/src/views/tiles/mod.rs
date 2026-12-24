@@ -6,26 +6,38 @@ use quiver_state::namespace::bare_namespace;
 use quiver_state::tile::{
     build_tile, RevealFacts, TileArt, TileBadgeKind, TileInput, TileKind, TileModel,
 };
-use quiver_ui::{
-    CardArt, Tile, TileArtKind, TileBadge, TileReveal, TileSize, TileStart, TileStatus,
-};
+use quiver_ui::{Badge, BadgeTone, GlyphKind, System, Tile, TileAction, TileArt as Art, TileStrip};
 
 use crate::model::{AppModel, Route};
 use crate::views::starting;
 
-fn status(kind: &TileBadgeKind) -> TileStatus {
-    match kind {
-        TileBadgeKind::Running => TileStatus::Running,
-        TileBadgeKind::NeedsAttention => TileStatus::Detached,
-        TileBadgeKind::Updating => TileStatus::Updating,
-        TileBadgeKind::Stopping => TileStatus::Stopping,
-        TileBadgeKind::Uninstalling => TileStatus::Uninstalling,
-        TileBadgeKind::Installing => TileStatus::Installing,
-        TileBadgeKind::Update => TileStatus::UpdateAvailable,
-        TileBadgeKind::Installed => TileStatus::Installed,
-        TileBadgeKind::NotInstalled => TileStatus::NotInstalled,
-        TileBadgeKind::Custom(_) => TileStatus::Custom,
-    }
+pub const COMPACT_WIDTH: f32 = 213.0;
+
+fn badge(
+    kind: &TileBadgeKind,
+    id: &str,
+    label: String,
+) -> Badge {
+    let badge = Badge::new(label);
+    let glyph = match kind {
+        TileBadgeKind::Running => GlyphKind::Running,
+        TileBadgeKind::NeedsAttention => GlyphKind::NeedsAttention,
+        TileBadgeKind::Update => GlyphKind::UpdateAvailable,
+        TileBadgeKind::Updating
+        | TileBadgeKind::Stopping
+        | TileBadgeKind::Uninstalling
+        | TileBadgeKind::Installing => GlyphKind::Busy,
+        TileBadgeKind::Installed | TileBadgeKind::NotInstalled | TileBadgeKind::Custom(_) => {
+            return badge;
+        }
+    };
+    let tone = match glyph {
+        GlyphKind::NeedsAttention => BadgeTone::Attention,
+        _ => BadgeTone::Plain,
+    };
+    badge
+        .tone(tone)
+        .glyph(gpui::SharedString::from(format!("{id}-glyph")), glyph)
 }
 
 pub fn shelf_input(listed: &ListedArrow) -> TileInput {
@@ -55,30 +67,54 @@ fn with_known_start(
 pub fn tile(
     screen: &str,
     input: &TileInput,
-    size: TileSize,
+    width: f32,
     app: &Entity<AppModel>,
     cx: &App,
 ) -> Tile {
     let model = build_tile(&with_known_start(input, app, cx));
-    let reveal = reveal(&input.reveal, app, cx);
-    tile_from_model(screen, &model, &input.name, size, app, cx).reveal(reveal)
+    let tile = tile_from_model(screen, &model, &input.name, width, app, cx);
+    tile.strip(strip(&model, &input.reveal, app, cx))
 }
 
-fn reveal(
+fn strip(
+    model: &TileModel,
     facts: &RevealFacts,
     app: &Entity<AppModel>,
     cx: &App,
-) -> TileReveal {
+) -> TileStrip {
     let text = match facts.held_as {
         Some(key) if !facts.text.is_empty() => format!("{} · {}", app.read(cx).t(key), facts.text),
         Some(key) => app.read(cx).t(key),
         None => facts.text.clone(),
     };
-    TileReveal {
-        text: text.into(),
-        os: facts.os,
-        stars: facts.stars.map(|n| compact(n).into()),
-    }
+    let stars = facts.stars.map(|count| compact(count).into());
+    TileStrip::new(art(model).arrow_icon(), text)
+        .systems(systems(facts), None)
+        .stars(stars)
+}
+
+fn systems(facts: &RevealFacts) -> Vec<System> {
+    let supported = facts.os.unwrap_or_default();
+    [System::Linux, System::MacOs, System::Windows]
+        .into_iter()
+        .zip(supported)
+        .filter_map(|(system, is_supported)| is_supported.then_some(system))
+        .collect()
+}
+
+fn art(model: &TileModel) -> Art {
+    let (drawn, banner) = match &model.art {
+        TileArt::Banner { url, drawn } => (drawn, Some(url.clone().into())),
+        TileArt::Drawn(drawn) => (drawn, None),
+    };
+    Art::new(
+        drawn.name.clone(),
+        drawn.publisher.clone(),
+        drawn.initial.clone(),
+        f32::from(drawn.hue),
+    )
+    .banner(banner)
+    .icon(model.icon.clone().map(Into::into))
 }
 
 fn compact(n: u64) -> String {
@@ -102,50 +138,33 @@ fn tile_from_model(
     screen: &str,
     model: &TileModel,
     name: &str,
-    size: TileSize,
+    width: f32,
     app: &Entity<AppModel>,
     cx: &App,
 ) -> Tile {
     let t = |key| app.read(cx).t(key);
-    let card = |drawn: &quiver_state::tile::DrawnArt| CardArt {
-        initial: drawn.initial.clone().into(),
-        name: drawn.name.clone().into(),
-        publisher: drawn.publisher.clone().into(),
-        hue: drawn.hue,
-    };
-    let art = match &model.art {
-        TileArt::Banner { drawn, .. } => TileArtKind::Banner(card(drawn)),
-        TileArt::Drawn(drawn) => TileArtKind::Drawn(card(drawn)),
-    };
+    let namespace = model.namespace.clone();
+    let page = bare_namespace(&namespace).to_owned();
+    let id = format!("{screen}-tile-{namespace}");
     let badge = model.badge.as_ref().map(|b| {
         let label = match &b.kind {
             TileBadgeKind::Custom(text) => text.clone(),
             _ => b.label().map(t).unwrap_or_default(),
         };
-        TileBadge::new(status(&b.kind), label)
+        badge(&b.kind, &id, label)
     });
-    let namespace = model.namespace.clone();
-    let id = format!("{screen}-tile-{namespace}");
-    let banner = match &model.art {
-        TileArt::Banner { url, .. } => Some(gpui::SharedString::from(url.clone())),
-        TileArt::Drawn(_) => None,
-    };
-    let page = bare_namespace(&namespace).to_owned();
-    let mut tile = Tile::new(gpui::SharedString::from(id), page.clone(), art)
-        .media(banner, model.icon.clone().map(Into::into))
-        .size(size)
-        .caption(model.caption.clone())
-        .badge(badge)
-        .probe(format!("{screen}.tile.{page}"), name.to_owned());
-    if let Some(hover) = &model.hover {
-        tile = tile.hover(
-            hover.title.clone(),
-            hover.tags.iter().cloned().map(Into::into).collect(),
-        );
-    }
+    let mut tile = Tile::new(
+        gpui::SharedString::from(id),
+        page.clone(),
+        width,
+        art(model),
+    )
+    .caption(model.caption.clone())
+    .badge(badge)
+    .probe(format!("{screen}.tile.{page}"), name.to_owned());
     if let Some(action) = model.hover_action {
         let app = app.clone();
-        tile = tile.start(Some(TileStart::new(t(action.label), move |_, _, cx| {
+        tile = tile.action(Some(TileAction::new(t(action.label), move |_, _, cx| {
             starting::run(&app, &namespace, action.kind, cx);
         })));
     }
@@ -183,7 +202,7 @@ mod tests {
                 state: Some(RunState::Detached),
                 ..TileInput::arrow(GAME, "Game")
             };
-            tile("test", &input, TileSize::Custom(WIDTH), &self.app, cx)
+            tile("test", &input, WIDTH, &self.app, cx)
         }
     }
 
@@ -195,7 +214,10 @@ mod tests {
         let shown = app.clone();
         let (_, window) = cx.add_window_view(move |_, _| OneTile { app: shown });
         window.run_until_parked();
-        window.simulate_click(point(px(WIDTH - 30.), px(22.)), Modifiers::none());
+        window.simulate_mouse_move(point(px(30.), px(60.)), None, Modifiers::none());
+        let action = format!("test-tile-{GAME}-action");
+        let button = window.debug_bounds(action.leak()).expect("the button");
+        window.simulate_click(button.center(), Modifiers::none());
         core.wait_call(Method::Post, STOP_GAME).await;
         let route = |window: &gpui::VisualTestContext| {
             app.read_with(window, |model, _| model.route().clone())

@@ -19,12 +19,12 @@ fn notice(
         .border_color(if destructive {
             p.destructive.opacity(0.4)
         } else {
-            p.border
+            p.line
         })
         .bg(if destructive {
             p.destructive.opacity(0.1)
         } else {
-            p.muted.opacity(0.45)
+            p.soft_strong.opacity(0.45)
         })
         .text_size(px(12.))
         .line_height(px(19.5))

@@ -7,7 +7,7 @@ use quiver_state::i18n::en::{design, home as keys};
 use quiver_state::recommended::build_recommended;
 use quiver_state::search::tile_width;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, SectionHeader, TileSize};
+use quiver_ui::{ActiveQuiver, SectionHeader};
 
 use crate::model::Route;
 use crate::views::home::HomeView;
@@ -33,10 +33,9 @@ fn chip(
         .text_size(px(12.5))
         .font_weight(FontWeight::MEDIUM)
         .cursor(CursorStyle::PointingHand)
-        .when(active, |d| d.bg(p.primary).text_color(p.primary_foreground))
+        .when(active, |d| d.bg(p.foreground).text_color(p.solid))
         .when(!active, |d| {
-            d.bg(p.background)
-                .text_color(p.foreground)
+            d.text_color(p.foreground)
                 .border_1()
                 .border_color(p.foreground.opacity(0.17))
         })
@@ -96,15 +95,10 @@ pub fn popular(
         ));
     }
     let width = tile_width(recommended.arrows.len(), content);
-    let tiles = recommended.arrows.iter().map(|listed| {
-        tile(
-            "home.popular",
-            &shelf_input(listed),
-            TileSize::Custom(width),
-            &app,
-            cx,
-        )
-    });
+    let tiles = recommended
+        .arrows
+        .iter()
+        .map(|listed| tile("home.popular", &shelf_input(listed), width, &app, cx));
     div()
         .child(SectionHeader::new("home-popular", title).link(
             link,

@@ -1,12 +1,42 @@
-use gpui::prelude::*;
-use gpui::{div, px, Context, Modifiers, SharedString, TestAppContext, Window};
-use quiver_ui::{Select, SelectOption};
+use std::cell::RefCell;
+use std::rc::Rc;
 
-use crate::{centre, focus_first, open, tap};
+use gpui::prelude::*;
+use gpui::{div, px, App, Context, Modifiers, SharedString, TestAppContext, Window};
+use quiver_ui::{install_menu, MenuLine, PickFn, Select, SelectOption, SystemMenu};
+
+use crate::{centre, focus_first, open};
+
+type Shown = Rc<RefCell<Vec<Vec<MenuLine>>>>;
+
+struct PicksTheLast(Shown);
+
+impl SystemMenu for PicksTheLast {
+    fn open(
+        &self,
+        lines: Vec<MenuLine>,
+        on_pick: PickFn,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let last = lines.len() - 1;
+        self.0.borrow_mut().push(lines);
+        on_pick(last, window, cx);
+    }
+}
 
 struct Host {
-    value: Option<SharedString>,
-    open: bool,
+    value: SharedString,
+    is_disabled: bool,
+}
+
+impl Host {
+    fn enabled() -> Self {
+        Self {
+            value: "a".into(),
+            is_disabled: false,
+        }
+    }
 }
 
 impl Render for Host {
@@ -19,87 +49,56 @@ impl Render for Host {
             Select::new("sel")
                 .options(vec![
                     SelectOption::new("a", "Alpha"),
-                    SelectOption::new("b", "Beta").disabled(true),
-                    SelectOption::new("c", "Gamma"),
+                    SelectOption::new("b", "Beta"),
                 ])
-                .value(self.value.clone())
-                .on_open_change(cx.processor(|this, open, _, _| this.open = open))
-                .on_change(cx.processor(|this, v, _, cx| {
-                    this.value = Some(v);
+                .value(Some(self.value.clone()))
+                .disabled(self.is_disabled)
+                .on_change(cx.processor(|this, value, _, cx| {
+                    this.value = value;
                     cx.notify();
                 })),
         )
     }
 }
 
-#[gpui::test]
-fn click_opens_and_picking_an_option_selects_and_closes(cx: &mut TestAppContext) {
-    let (host, cx) = open(cx, |_, _| Host {
-        value: None,
-        open: false,
-    });
-    assert!(!host.read_with(cx, |h, _| h.open), "closed at first");
-    let trigger = centre(cx, "sel");
-    cx.simulate_click(trigger, Modifiers::none());
-    assert!(host.read_with(cx, |h, _| h.open), "open after a click");
-    assert!(
-        cx.debug_bounds("sel-option-0").is_some(),
-        "the options are laid out"
-    );
-    let option = centre(cx, "sel-option-2");
-    cx.simulate_click(option, Modifiers::none());
-    assert_eq!(host.read_with(cx, |h, _| h.value.clone()), Some("c".into()));
-    assert!(!host.read_with(cx, |h, _| h.open), "closed after choosing");
+fn menu(cx: &mut TestAppContext) -> Shown {
+    let shown = Shown::default();
+    let menu = PicksTheLast(shown.clone());
+    cx.update(|cx| install_menu(cx, menu));
+    shown
 }
 
 #[gpui::test]
-fn clicking_the_trigger_again_closes(cx: &mut TestAppContext) {
-    let (host, cx) = open(cx, |_, _| Host {
-        value: None,
-        open: false,
-    });
+fn a_click_opens_the_system_menu_with_the_current_choice_checked(cx: &mut TestAppContext) {
+    let shown = menu(cx);
+    let (host, cx) = open(cx, |_, _| Host::enabled());
     let trigger = centre(cx, "sel");
     cx.simulate_click(trigger, Modifiers::none());
-    cx.simulate_click(trigger, Modifiers::none());
-    assert!(!host.read_with(cx, |h, _| h.open));
+    let lines = vec![
+        MenuLine::Checked("Alpha".into()),
+        MenuLine::Item("Beta".into()),
+    ];
+    assert_eq!(*shown.borrow(), vec![lines]);
+    assert_eq!(host.read_with(cx, |host, _| host.value.clone()), "b");
 }
 
 #[gpui::test]
-fn escape_closes_without_choosing(cx: &mut TestAppContext) {
-    let (host, cx) = open(cx, |_, _| Host {
-        value: None,
-        open: false,
-    });
+fn down_opens_the_menu_from_the_keyboard(cx: &mut TestAppContext) {
+    let shown = menu(cx);
+    let (_host, cx) = open(cx, |_, _| Host::enabled());
     focus_first(cx);
     cx.simulate_keystrokes("down");
-    assert!(host.read_with(cx, |h, _| h.open), "Down opens");
-    cx.simulate_keystrokes("escape");
-    assert!(!host.read_with(cx, |h, _| h.open));
-    assert_eq!(host.read_with(cx, |h, _| h.value.clone()), None);
+    assert_eq!(shown.borrow().len(), 1);
 }
 
 #[gpui::test]
-fn keyboard_skips_disabled_options_and_enter_chooses(cx: &mut TestAppContext) {
-    let (host, cx) = open(cx, |_, _| Host {
-        value: None,
-        open: false,
-    });
-    focus_first(cx);
-    cx.simulate_keystrokes("down down down");
-    tap(cx, "enter");
-    // Down opens with nothing lit; then Alpha, (Beta is disabled) Gamma.
-    assert_eq!(host.read_with(cx, |h, _| h.value.clone()), Some("c".into()));
-}
-
-#[gpui::test]
-fn disabled_option_cannot_be_clicked(cx: &mut TestAppContext) {
-    let (host, cx) = open(cx, |_, _| Host {
-        value: None,
-        open: false,
+fn a_disabled_select_opens_nothing(cx: &mut TestAppContext) {
+    let shown = menu(cx);
+    let (_host, cx) = open(cx, |_, _| Host {
+        is_disabled: true,
+        ..Host::enabled()
     });
     let trigger = centre(cx, "sel");
     cx.simulate_click(trigger, Modifiers::none());
-    let option = centre(cx, "sel-option-1");
-    cx.simulate_click(option, Modifiers::none());
-    assert_eq!(host.read_with(cx, |h, _| h.value.clone()), None);
+    assert!(shown.borrow().is_empty());
 }

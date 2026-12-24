@@ -30,6 +30,13 @@ pub fn selector_of(ns: &str) -> &str {
     split_namespace(ns).tail.get(1..).unwrap_or("")
 }
 
+pub fn is_row_of(
+    row: &str,
+    route: &str,
+) -> bool {
+    row == route || (!route.contains('@') && bare_namespace(row) == route)
+}
+
 pub fn with_selector(
     ns: &str,
     selector: &str,
@@ -140,5 +147,18 @@ mod tests {
     fn owner() {
         assert_eq!(owner_of("github.com/rabbyte/minecraft"), "rabbyte");
         assert_eq!(owner_of("solo"), "solo");
+    }
+
+    #[test]
+    fn a_route_names_its_own_row_and_a_bare_one_any_version() {
+        let row = "github.com/a/b@stable";
+        for (route, named) in [
+            ("github.com/a/b@stable", true),
+            ("github.com/a/b", true),
+            ("github.com/a/b@v2", false),
+            ("github.com/a", false),
+        ] {
+            assert_eq!(is_row_of(row, route), named, "{route}");
+        }
     }
 }

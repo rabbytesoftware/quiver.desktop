@@ -7,7 +7,6 @@ use quiver_state::i18n::en::{design, recommended as keys};
 use quiver_state::i18n::Params;
 use quiver_state::queries::keys::home_key;
 use quiver_state::recommended::build_recommended;
-use quiver_ui::{ActiveQuiver, TileSize};
 
 use crate::bridge::observe_store;
 use crate::model::AppModel;
@@ -15,7 +14,7 @@ use crate::views::grid_page::{
     chip, error_state, grid_tile_width, notice, page, page_header, skeleton, tile_grid,
 };
 use crate::views::screen_probe;
-use crate::views::tiles::{shelf_input, tile};
+use crate::views::tiles::{shelf_input, tile, COMPACT_WIDTH};
 
 pub struct RecommendedView {
     app: Entity<AppModel>,
@@ -53,7 +52,6 @@ impl Render for RecommendedView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
         let app = self.app.clone();
         let home = app.read(cx).home.snapshot();
         let library = app.read(cx).services.arrows.entries();
@@ -72,7 +70,7 @@ impl Render for RecommendedView {
         let body = if home.error.is_some() && home.data.is_none() {
             error_state("recommended", &app, home_key(), cx).into_any_element()
         } else if first_load || model.show_skeleton {
-            skeleton("recommended", 8, TileSize::Compact.width(), cx).into_any_element()
+            skeleton("recommended", 8, COMPACT_WIDTH, cx).into_any_element()
         } else if model.total == 0 {
             let empty = app.read(cx).t(keys::EMPTY);
             notice("recommended.empty", empty, String::new(), None, cx).into_any_element()
@@ -97,14 +95,7 @@ impl Render for RecommendedView {
             }
             let width = grid_tile_width(&app, window, model.arrows.len(), cx);
             let tiles = model.arrows.iter().map(|listed| {
-                tile(
-                    "recommended",
-                    &shelf_input(listed),
-                    TileSize::Custom(width),
-                    &app,
-                    cx,
-                )
-                .into_any_element()
+                tile("recommended", &shelf_input(listed), width, &app, cx).into_any_element()
             });
             div()
                 .child(chips)
@@ -115,10 +106,8 @@ impl Render for RecommendedView {
             .id("recommended")
             .relative()
             .size_full()
-            .bg(p.background)
             .child(page(
                 "recommended.scroll",
-                p.background,
                 div().flex().flex_col().child(header).child(body),
             ))
             .child(screen_probe("recommended"))
@@ -128,7 +117,7 @@ impl Render for RecommendedView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::views::grid_page::testing::demo_app;
+    use crate::demo::testing::demo_app;
 
     #[gpui::test]
     fn a_chip_narrows_the_grid_to_its_tag(cx: &mut gpui::TestAppContext) {

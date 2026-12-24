@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use std::time::Duration;
 
 use gpui::{AnyView, App, AppContext, Context, Entity, SharedString};
 use quiver_platform::window::{MAIN_WINDOW, TITLEBAR_ROW};
@@ -9,16 +8,18 @@ use quiver_state::domain::Home;
 use quiver_state::i18n::{Key, Locale, Translator};
 use quiver_state::observable::Store;
 use quiver_state::queries::Query;
-use quiver_state::remote::{RemoteOverlays, ToastStack, TOAST_DURATION_MS};
+use quiver_state::remote::RemoteOverlays;
 use quiver_state::settings::preferences::{load_remote_control, load_show_self_components};
 use quiver_state::settings::RemoteControl;
-use quiver_state::shell::{ShellSettings, SidebarSide, ThemePreference};
+use quiver_state::shell::{ShellSettings, SidebarSide, WindowTheme};
+use quiver_state::theme::NamedArt;
 use tokio::runtime::Handle;
 
 use super::app_handle::AppHandle;
 use super::history::History;
 use super::modals::ModalStack;
 use super::route::Route;
+use super::toast::Toast;
 use super::{feeds, shell_state};
 use crate::services::AppServices;
 
@@ -30,13 +31,14 @@ pub struct AppModel {
     pub home: Query<Home>,
     pub core_versions: Store<Option<CoreVersions>>,
     pub shell: ShellSettings,
-    pub theme: ThemePreference,
+    pub theme: WindowTheme,
+    pub(super) page_art: Option<(Route, NamedArt)>,
     pub show_self_components: bool,
     pub remote_control: RemoteControl,
     pub hosting: ArrowWindowsState,
     pub console_open: bool,
     pub remote: RemoteOverlays,
-    pub toasts: ToastStack,
+    pub(super) toast: Option<Toast>,
     pub demo: bool,
 }
 
@@ -63,12 +65,13 @@ impl AppModel {
             core_versions,
             shell,
             theme,
+            page_art: None,
             show_self_components,
             remote_control,
             hosting: ArrowWindowsState::default(),
             console_open: false,
             remote: RemoteOverlays::default(),
-            toasts: ToastStack::default(),
+            toast: None,
             demo,
         }
     }
@@ -165,31 +168,6 @@ impl AppModel {
         if self.modals.close(id) {
             cx.notify();
         }
-    }
-
-    pub fn push_toast(
-        &mut self,
-        message: String,
-        cx: &mut Context<Self>,
-    ) {
-        let id = self.toasts.push(message);
-        cx.spawn(async move |model, cx| {
-            cx.background_executor()
-                .timer(Duration::from_millis(TOAST_DURATION_MS))
-                .await;
-            model.update(cx, |model, cx| model.end_toast(id, cx)).ok();
-        })
-        .detach();
-        cx.notify();
-    }
-
-    fn end_toast(
-        &mut self,
-        id: u64,
-        cx: &mut Context<Self>,
-    ) {
-        self.toasts.dismiss(id);
-        cx.notify();
     }
 
     pub fn open_cmd(

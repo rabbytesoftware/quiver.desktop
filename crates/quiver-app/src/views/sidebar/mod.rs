@@ -23,8 +23,6 @@ pub struct Sidebar {
     pub(super) app: Entity<AppModel>,
     pub(super) search: Entity<InputState>,
     pub(super) list_scroll: UniformListScrollHandle,
-    /// The in-app row menu, shown only when the OS's own could not be (see `parts::context_menu`).
-    pub(super) context: Option<parts::RowMenu>,
     /// A native row menu is up.
     pub(super) menu_busy: bool,
     debounce: Option<Task<()>>,
@@ -53,7 +51,6 @@ impl Sidebar {
             app,
             search,
             list_scroll: UniformListScrollHandle::new(),
-            context: None,
             menu_busy: false,
             debounce: None,
             _subscriptions: subscriptions,
@@ -206,16 +203,14 @@ impl Render for Sidebar {
             .flex()
             .flex_col()
             .overflow_hidden()
-            .bg(p.sidebar)
             .text_color(p.sidebar_foreground)
             .when(side == SidebarSide::Left, |d| d.border_r_1())
             .when(side == SidebarSide::Right, |d| d.border_l_1())
-            .border_color(p.sidebar_border)
+            .border_color(p.sidebar_line)
             .child(parts::top_row(self, cx))
             .child(parts::search_and_tabs(self, cx))
             .child(parts::arrow_list(self, window, cx))
             .children(parts::build_footer(self, cx))
             .child(parts::resize_handle(self, cx))
-            .children(parts::context_menu(self, cx))
     }
 }

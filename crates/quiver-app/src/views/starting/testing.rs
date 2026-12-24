@@ -7,7 +7,8 @@ use quiver_state::arrow_details::invoke::{OwnRelease, Starts};
 use quiver_state::arrow_details::release_variables::ReleaseFailure;
 use quiver_state::core_api::{CoreApi, FakeCoreApi, Method};
 use quiver_state::saved_settings::in_memory_settings;
-use quiver_theme::Mode;
+use quiver_theme::gradient::Backing;
+use quiver_theme::{Mode, Tokens};
 use serde_json::json;
 use tokio::sync::mpsc;
 
@@ -68,7 +69,8 @@ pub fn core_app(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
     );
     wired.api = api;
     let app = cx.update(|cx| {
-        quiver_ui::install(cx, Mode::Light);
+        let (mode, backing) = (Mode::Light, Backing::Opaque);
+        quiver_ui::install(cx, mode, backing, &Tokens::neutral(mode, backing));
         AppModel::install(cx, services, true)
     });
     (app, core)

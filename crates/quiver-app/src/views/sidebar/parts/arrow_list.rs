@@ -56,8 +56,12 @@ pub fn arrow_list(
             .px(px(8.))
             .py(px(10.))
             .text_size(px(13.))
-            .text_color(p.muted_foreground)
-            .child(FlickerSpinner::new("sidebar-loading").size(16.))
+            .text_color(p.sidebar_muted_foreground)
+            .child(
+                FlickerSpinner::new("sidebar-loading")
+                    .size(16.)
+                    .color(p.sidebar_foreground),
+            )
             .child(app.t(keys::ARROWS_LOADING))
             .into_any_element(),
         (true, Some(ListNotice::Unreachable)) => notice(
@@ -94,11 +98,14 @@ fn notice(
         .gap(px(4.))
         .px(px(10.))
         .py(px(10.))
-        .child(TrackedText::new(title, 13., 21., -0.1, p.foreground).weight(FontWeight::MEDIUM))
+        .child(
+            TrackedText::new(title, 13., 21., -0.1, p.sidebar_foreground)
+                .weight(FontWeight::MEDIUM),
+        )
         .child(
             div()
                 .text_size(px(12.))
-                .text_color(p.muted_foreground)
+                .text_color(p.sidebar_muted_foreground)
                 .child(body),
         )
         .child(probe("sidebar.notice", Kind::Text, "Notice", true, ""))

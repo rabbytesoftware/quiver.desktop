@@ -3,6 +3,9 @@
 
 mod mock_indicator;
 mod outlet;
+mod toast;
+mod window_look;
+mod worn;
 
 use gpui::prelude::*;
 use gpui::{div, px, AnyView, Context, Entity, Render, Window};
@@ -12,12 +15,17 @@ use quiver_ui::ActiveQuiver;
 
 use crate::model::{AppModel, Route};
 use crate::views::console::ConsoleDock;
-use crate::views::remote::{toasts, CommandPalette};
+use crate::views::remote::CommandPalette;
 use crate::views::settings::DevMock;
 use crate::views::sidebar::Sidebar;
 
+use toast::toast;
+
+pub use window_look::{system_mode, WindowLook};
+
 pub struct AppShell {
     app: Entity<AppModel>,
+    look: Entity<WindowLook>,
     sidebar: Entity<Sidebar>,
     console: Entity<ConsoleDock>,
     palette: Entity<CommandPalette>,
@@ -31,6 +39,7 @@ impl AppShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let look = cx.new(|cx| WindowLook::new(app.clone(), window, cx));
         let sidebar = cx.new(|cx| Sidebar::new(app.clone(), window, cx));
         let console = cx.new(|cx| ConsoleDock::new(app.clone(), window, cx));
         let palette = cx.new(|cx| CommandPalette::new(app.clone(), window, cx));
@@ -39,6 +48,7 @@ impl AppShell {
         cx.observe_global::<DevMock>(|_, cx| cx.notify()).detach();
         Self {
             app,
+            look,
             sidebar,
             console,
             palette,
@@ -79,6 +89,7 @@ impl Render for AppShell {
             .h_full()
             .flex()
             .flex_col()
+            .bg(p.pane)
             .child(
                 div()
                     .flex_1()
@@ -94,17 +105,16 @@ impl Render for AppShell {
             .size_full()
             .flex()
             .when(side == SidebarSide::Right, |d| d.flex_row_reverse())
-            .bg(p.background)
+            .relative()
             .text_color(p.foreground)
             .font_family(FontFamily::Sans.family())
             .text_size(px(TypeScale::BODY))
+            .children(self.look.read(cx).paint())
             .child(rail)
             .child(content)
             .children(self.app.read(cx).modals.views().cloned())
             .child(self.palette.clone())
-            .when(!self.app.read(cx).toasts.toasts().is_empty(), |d| {
-                d.child(toasts(&self.app.read(cx).toasts, window, cx))
-            });
+            .children(self.app.read(cx).toast().map(|text| toast(text, window)));
         // The last thing painted in a frame: tells the e2e bridge the frame is complete.
         #[cfg(feature = "e2e-bridge")]
         let root = root.child(crate::e2e_bridge::settle_marker());

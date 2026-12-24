@@ -5,7 +5,7 @@ use quiver_state::i18n::en::{arrow, settings as keys};
 use quiver_state::i18n::Translator;
 use quiver_state::settings::core_update::{CoreUpdateNote, CoreUpdateRows};
 use quiver_ui::inspect::Kind;
-use quiver_ui::{ActiveQuiver, ButtonVariant, Palette};
+use quiver_ui::{ActiveQuiver, ButtonTone, Palette};
 
 use super::Which;
 use crate::views::settings::parts::rows::{probed, row, small_button};
@@ -24,7 +24,6 @@ impl Shown {
         &self,
         name: &str,
         label: String,
-        variant: ButtonVariant,
         is_enabled: bool,
         press: fn(&mut SettingsView, Which, &mut Context<SettingsView>),
     ) -> AnyElement {
@@ -32,7 +31,7 @@ impl Shown {
         small_button(
             &format!("{}.{name}", which.id()),
             label,
-            variant,
+            ButtonTone::Plain,
             is_enabled,
             move |_: &mut Window, cx: &mut App| view.update(cx, |view, cx| press(view, which, cx)),
         )
@@ -46,14 +45,13 @@ impl Shown {
         let label = self.tr.t(arrow::UPDATE_RETRY);
         self.rows
             .show_retry
-            .then(|| self.button("retry", label, ButtonVariant::Outline, true, press))
+            .then(|| self.button("retry", label, true, press))
     }
 
     fn check_button(&self) -> AnyElement {
         self.button(
             "check",
             self.tr.t(keys::ENGINE_SELF_UPDATE_CHECK),
-            ButtonVariant::Outline,
             self.rows.check_enabled,
             SettingsView::recheck,
         )
@@ -68,7 +66,7 @@ impl Shown {
         let press = SettingsView::run_update;
         self.rows
             .show_update
-            .then(|| self.button("update", label, ButtonVariant::Default, is_enabled, press))
+            .then(|| self.button("update", label, is_enabled, press))
     }
 
     fn note(&self) -> Option<String> {

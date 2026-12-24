@@ -3,9 +3,11 @@ mod app_model;
 mod feeds;
 mod history;
 mod modals;
+mod named_art;
 mod preferences;
 mod route;
 mod shell_state;
+mod toast;
 
 use gpui::{AnyView, App, Entity, SharedString};
 use tokio::runtime::Handle;
@@ -17,7 +19,7 @@ pub use history::History;
 pub use modals::ModalStack;
 pub use preferences::{build_indicator, desktop_channel};
 pub use route::Route;
-pub use shell_state::save_shell;
+pub use shell_state::{save_shell, save_theme};
 
 pub fn app_model(cx: &App) -> Entity<AppModel> {
     cx.global::<AppHandle>().0.clone()

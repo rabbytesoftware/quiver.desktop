@@ -1,8 +1,4 @@
-//! `QUIVER_DEMO_ROUTE=<route>` opens the demo on another screen (screenshots of screens Home does not
-//! link to): `recommended`, `library`, `collections`, `collection:<namespace>`, `search:<query>`,
-//! `settings[:engine|developer]`, `remote`, `arrow-app`, `arrow:<namespace>[:settings|:methods]` (the
-//! suffix opens that modal once the page has loaded; an unknown namespace is the 404 state, `arrow:error`
-//! the load-error state). `QUIVER_DEMO_THEME=dark|light` picks the theme.
+use quiver_state::theme::Scheme;
 
 use crate::model::Route;
 
@@ -16,6 +12,7 @@ pub fn parse(spec: &str) -> Option<Route> {
         "search" => Route::Search { query: rest.into() },
         "settings" => Route::Settings {
             tab: match rest {
+                "appearance" => quiver_state::settings::SettingsTab::Appearance,
                 "engine" => quiver_state::settings::SettingsTab::Engine,
                 "developer" => quiver_state::settings::SettingsTab::Developer,
                 _ => quiver_state::settings::SettingsTab::General,
@@ -46,11 +43,10 @@ pub fn arrow_modal_from_environment() -> Option<&'static str> {
     }
 }
 
-/// `QUIVER_DEMO_THEME` (`dark` / `light`), for screenshots of both modes.
-pub fn theme_from_environment() -> Option<quiver_state::shell::ThemePreference> {
+pub fn scheme_from_environment() -> Option<Scheme> {
     match std::env::var("QUIVER_DEMO_THEME").ok()?.as_str() {
-        "dark" => Some(quiver_state::shell::ThemePreference::Dark),
-        "light" => Some(quiver_state::shell::ThemePreference::Light),
+        "dark" => Some(Scheme::Dark),
+        "light" => Some(Scheme::Light),
         _ => None,
     }
 }

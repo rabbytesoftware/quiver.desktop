@@ -5,7 +5,7 @@ use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context};
 use quiver_state::i18n::en::settings as keys;
 use quiver_state::settings::{path_state, PathState};
-use quiver_ui::{ActiveQuiver, ButtonVariant};
+use quiver_ui::{ActiveQuiver, ButtonTone};
 
 use super::rows::{row, small_button};
 use crate::views::settings::SettingsView;
@@ -20,7 +20,6 @@ pub fn command_line(
     let this = cx.entity();
     let status = &view.path;
     let Some(info) = &status.status else {
-        // 404: a daemon that predates the route. Nothing to offer, so nothing is drawn.
         if status.unavailable {
             return vec![];
         }
@@ -59,7 +58,7 @@ pub fn command_line(
         PathState::Setup => small_button(
             "settings.engine.path.setup",
             m.t(keys::ENGINE_PATH_SETUP),
-            ButtonVariant::Outline,
+            ButtonTone::Plain,
             !status.setting_up,
             move |_, cx| this.update(cx, |v, cx| v.run_setup_path(cx)),
         ),

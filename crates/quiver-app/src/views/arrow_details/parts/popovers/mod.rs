@@ -9,7 +9,7 @@ use quiver_state::arrow_details::old_page::progress::plain_text_for;
 use quiver_state::i18n::en::arrow;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::layer;
-use quiver_ui::{ActiveQuiver, Button, ButtonSize, ButtonVariant, Palette};
+use quiver_ui::{ActiveQuiver, Button, ButtonSize, Palette};
 
 use crate::views::arrow_details::page::Page;
 use crate::views::arrow_details::ArrowDetailsView;
@@ -31,8 +31,8 @@ pub(super) fn card(
         .top(px(TOP))
         .w(px(380.))
         .rounded(px(12.))
-        .bg(p.popover)
-        .text_color(p.popover_foreground)
+        .bg(p.card)
+        .text_color(p.foreground)
         .shadow(vec![
             gpui::BoxShadow {
                 color: black().opacity(0.18),
@@ -131,8 +131,7 @@ fn info_card(
                     .child(text)
                     .child(
                         Button::new("arrow.info.configure")
-                            .variant(ButtonVariant::Link)
-                            .size(ButtonSize::Xs)
+                            .size(ButtonSize::Small)
                             .label(configure.clone())
                             .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx)))
                             .child(probe(

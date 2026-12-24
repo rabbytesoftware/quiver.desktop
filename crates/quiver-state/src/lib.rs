@@ -31,6 +31,7 @@ pub mod settings;
 pub mod shell;
 pub mod sidebar;
 pub mod store;
+pub mod theme;
 pub mod tile;
 pub mod transport;
 pub mod version_switch;

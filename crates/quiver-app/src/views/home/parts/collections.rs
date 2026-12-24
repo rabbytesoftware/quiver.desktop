@@ -8,7 +8,7 @@ use quiver_state::home::HomeModel;
 use quiver_state::i18n::en::home as keys;
 use quiver_state::search::{tile_width, COLUMN_GAP};
 use quiver_state::tile::TileInput;
-use quiver_ui::{SectionHeader, TileSize};
+use quiver_ui::SectionHeader;
 
 use crate::model::Route;
 use crate::views::home::HomeView;
@@ -31,14 +31,7 @@ pub fn collections(
         let input = TileInput::from_collection_item(item, label);
         let go = app.clone();
         let id = item.namespace.clone();
-        tile(
-            "home.collections",
-            &input,
-            TileSize::Custom(width),
-            &app,
-            cx,
-        )
-        .on_click(move |_, _, cx| {
+        tile("home.collections", &input, width, &app, cx).on_click(move |_, _, cx| {
             let route = Route::Collection { id: id.clone() };
             go.update(cx, |m, cx| m.navigate(route, cx));
         })

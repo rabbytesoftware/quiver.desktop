@@ -4,7 +4,7 @@ use gpui::prelude::*;
 use gpui::{div, px, Context, FontWeight, IntoElement};
 use quiver_state::i18n::en::{console, screens};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{icon, ActiveQuiver, Button, ButtonSize, ButtonVariant, Glyph};
+use quiver_ui::{ActiveQuiver, Button, ButtonSize, IconName, IconButton};
 
 use crate::views::console::ConsoleDock;
 
@@ -31,8 +31,7 @@ pub fn header(
                 .relative()
                 .child(
                     Button::new(id)
-                        .variant(ButtonVariant::Ghost)
-                        .size(ButtonSize::Sm)
+                        .size(ButtonSize::Small)
                         .disabled(!enabled)
                         .label(label.clone())
                         .on_click(move |_, _, cx| this.update(cx, |d, cx| f(d, cx))),
@@ -48,7 +47,7 @@ pub fn header(
         .h(px(34.))
         .px(px(12.))
         .border_b_1()
-        .border_color(p.border)
+        .border_color(p.line)
         .child(
             div()
                 .text_size(px(12.))
@@ -85,10 +84,7 @@ pub fn header(
             div()
                 .relative()
                 .child(
-                    Button::new("console-close")
-                        .variant(ButtonVariant::Ghost)
-                        .size(ButtonSize::IconSm)
-                        .child(icon(Glyph::Close, 14., p.muted_foreground))
+                    IconButton::new("console-close", IconName::X)
                         .on_click({
                             let this = this.clone();
                             move |_, _, cx| this.update(cx, |d, cx| d.close(cx))

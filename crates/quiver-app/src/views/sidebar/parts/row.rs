@@ -6,7 +6,7 @@ use quiver_state::namespace::{bare_namespace, selector_of};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 
-use quiver_ui::{inner_highlight, shadow_xs, ActiveQuiver, GlyphKind, StatusGlyph, TrackedText};
+use quiver_ui::{ActiveQuiver, ArrowIcon, GlyphKind, StatusGlyph, TrackedText};
 
 use super::super::Sidebar;
 use crate::model::Route;
@@ -49,15 +49,15 @@ pub fn arrow_row(
     let color = match glyph {
         Some(GlyphKind::NeedsAttention) if active => p.destructive.opacity(0.7),
         Some(GlyphKind::NeedsAttention) => p.destructive,
-        Some(GlyphKind::Busy) if !active => p.muted_foreground,
-        _ if active => p.primary_foreground,
-        _ => p.primary,
+        Some(GlyphKind::Busy) if !active => p.sidebar_muted_foreground,
+        _ if active => p.solid,
+        _ => p.sidebar_foreground,
     };
     let (fg, mono) = (
         if active {
-            p.primary_foreground
+            p.solid
         } else {
-            p.foreground
+            p.sidebar_foreground
         },
         FontFamily::Mono.family(),
     );
@@ -80,18 +80,14 @@ pub fn arrow_row(
             .rounded(px(8.))
             .border_1()
             .border_color(if active {
-                p.primary
+                p.foreground
             } else {
                 gpui::transparent_black()
             })
             .text_color(fg)
             .cursor_pointer()
-            .when(active, |d| {
-                d.bg(p.primary)
-                    .shadow(shadow_xs(gpui::black().opacity(0.10)))
-                    .child(inner_highlight(8., p.selected_edge))
-            })
-            .when(!active, |d| d.hover(|s| s.bg(p.accent)))
+            .when(active, |d| d.bg(p.foreground))
+            .when(!active, |d| d.hover(|s| s.bg(p.sidebar_soft)))
             .on_click(move |_, _, cx| {
                 let namespace = ns_click.clone();
                 let route = Route::arrow(namespace);
@@ -99,19 +95,19 @@ pub fn arrow_row(
             })
             .on_mouse_down(MouseButton::Right, {
                 let (ns, state) = (ns_menu.clone(), menu_state.clone());
-                move |e, window, cx| {
+                move |_, window, cx| {
                     if cfg!(target_os = "macos") {
                         let anchor = MenuAnchor::of(window);
-                        let (ns, at) = (ns.clone(), e.position);
-                        state.update(cx, |s, cx| s.open_row_menu(ns, at, anchor, cx));
+                        let ns = ns.clone();
+                        state.update(cx, |s, cx| s.open_row_menu(ns, anchor, cx));
                     }
                 }
             })
-            .on_mouse_up(MouseButton::Right, move |e, window, cx| {
+            .on_mouse_up(MouseButton::Right, move |_, window, cx| {
                 if !cfg!(target_os = "macos") {
                     let anchor = MenuAnchor::of(window);
-                    let (ns, at) = (ns_menu.clone(), e.position);
-                    menu_state.update(cx, |s, cx| s.open_row_menu(ns, at, anchor, cx));
+                    let ns = ns_menu.clone();
+                    menu_state.update(cx, |s, cx| s.open_row_menu(ns, anchor, cx));
                 }
             })
             .child({
@@ -122,24 +118,11 @@ pub fn arrow_row(
                     .map(|c| c.to_uppercase().collect::<String>())
                     .unwrap_or_else(|| "?".into())
                     .into();
-                let chip = quiver_ui::monogram(
-                    quiver_state::tile::hue_for(&entry.namespace),
-                    20.,
-                    4.,
-                    &initial,
-                );
-                div()
-                    .relative()
-                    .flex_none()
-                    .size(px(20.))
-                    .rounded(px(4.))
-                    .child(match icon_url.clone() {
-                        Some(url) => quiver_ui::Photo::new(url)
-                            .radius(4.)
-                            .stand_in(chip)
-                            .into_any_element(),
-                        None => chip.into_any_element(),
-                    })
+                ArrowIcon::new(
+                    initial,
+                    f32::from(quiver_state::tile::hue_for(&entry.namespace)),
+                )
+                .picture(icon_url.clone())
             })
             .child(
                 div()
@@ -155,7 +138,7 @@ pub fn arrow_row(
                             .weight(FontWeight::MEDIUM),
                     )
                     .when(active, |d| {
-                        let meta = p.primary_foreground.opacity(0.6);
+                        let meta = p.solid.opacity(0.6);
                         d.child(
                             div()
                                 .flex()

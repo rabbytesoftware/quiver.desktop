@@ -9,7 +9,7 @@ use quiver_state::remote::flows::is_reachable;
 use quiver_state::remote::{AddConnectionForm, AddStage, PairingCode};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    ActiveQuiver, Button, ButtonVariant, Dialog, DialogDescription, DialogFooter, DialogHeader,
+    ActiveQuiver, Button, ButtonTone, Dialog, DialogDescription, DialogFooter, DialogHeader,
     DialogPanel, DialogTitle, Input, InputEvent, InputState,
 };
 
@@ -175,12 +175,12 @@ fn labelled(
 fn button(
     id: &'static str,
     label: String,
-    variant: ButtonVariant,
+    tone: ButtonTone,
     enabled: bool,
     on_click: impl Fn(&mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
     Button::new(gpui::SharedString::from(id.replace('.', "-")))
-        .variant(variant)
+        .tone(tone)
         .disabled(!enabled)
         .label(label.clone())
         .on_click(move |_, window, cx| on_click(window, cx))
@@ -211,9 +211,9 @@ impl AddModal {
                 .rounded(px(6.))
                 .border_1()
                 .border_color(if focused && i == active {
-                    p.ring
+                    p.foreground
                 } else {
-                    p.input
+                    p.line
                 })
                 .font_family(quiver_theme::FontFamily::Mono.family())
                 .text_size(px(18.))
@@ -297,7 +297,7 @@ impl Render for AddModal {
                     .child(button(
                         "remote.add.back",
                         t(remote::ADD_BACK),
-                        ButtonVariant::Outline,
+                        ButtonTone::Plain,
                         !busy,
                         move |_, cx| {
                             back.update(cx, |v, cx| {
@@ -313,7 +313,7 @@ impl Render for AddModal {
                         } else {
                             remote::ADD_SUBMIT
                         }),
-                        ButtonVariant::Default,
+                        ButtonTone::Plain,
                         self.form.can_submit(busy),
                         move |_, cx| submit.update(cx, |v, cx| v.submit(cx)),
                     ))
@@ -352,7 +352,7 @@ impl Render for AddModal {
                     .child(button(
                         "remote.add.cancel",
                         t(remote::ADD_CANCEL),
-                        ButtonVariant::Outline,
+                        ButtonTone::Plain,
                         true,
                         |_, cx| close_modal(cx, ADD_MODAL),
                     ))
@@ -363,7 +363,7 @@ impl Render for AddModal {
                         } else {
                             remote::ADD_CONTINUE
                         }),
-                        ButtonVariant::Default,
+                        ButtonTone::Plain,
                         self.form.can_continue(),
                         move |_, cx| go.update(cx, |v, cx| v.check(cx)),
                     ))
@@ -375,7 +375,7 @@ impl Render for AddModal {
             .on_dismiss(|_, cx| close_modal(cx, ADD_MODAL))
             .child(
                 DialogHeader::new()
-                    .child(DialogTitle::new().child(t(remote::ADD_TITLE)))
+                    .child(DialogTitle::new(t(remote::ADD_TITLE)))
                     .child(DialogDescription::new().child(t(if pairing {
                         remote::ADD_DESCRIPTION_PAIRING
                     } else {

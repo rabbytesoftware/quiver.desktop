@@ -11,7 +11,7 @@ views/<feature>/mod.rs        the view struct + `impl Render`, short
 views/<feature>/parts/*.rs    one file per section/row/state (< 300 lines each)
 views/starting/               every start of a method, and what its answer opens
 views/consent/                the consent dialog
-views/tiles/                  THE arrow tile mapping (`tiles::tile(screen, &TileInput, TileSize, &app, cx)`)
+views/tiles/                  THE arrow tile mapping (`tiles::tile(screen, &TileInput, width, &app, cx)`)
 ```
 
 Register the module in `views/mod.rs`, then add the route arm in `shell/outlet.rs` (`page_for`).
@@ -81,5 +81,5 @@ Convention `<screen>.<element>[.<key>]`, lower-case, dashes: `sidebar.search`, `
 Screens: `views::screen_probe("home")` as the last child of the page root (id `screen.home`). `state` carries
 `"selected"`, `"checked"`, `"value=..."`. Ids are part of the contract with the e2e driver: never rename one
 without telling it. The shell calls `inspect::begin_frame()` once per root render; views do not.
-`quiver_ui` components that take ids: `Tile::probe`, `SearchInput::probes`, `SectionHeader::link`,
-`ContextMenu::probes`; for `Button`/`Switch`/... add a `probe(..)` child yourself.
+`quiver_ui` components that take ids: `Tile::probe`, `SearchInput::probes`, `SectionHeader::link`;
+for `Button`/`Switch`/... add a `probe(..)` child yourself.

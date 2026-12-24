@@ -62,25 +62,24 @@ impl Render for ArrowPageView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let page: AnyElement = if self.has_surface(cx) {
-            let (app, namespace, details) = (
-                self.app.clone(),
-                self.namespace.clone(),
-                self.details.clone(),
-            );
-            // Shown in the pane's Details dialog: the page takes the dialog's inner corner.
-            details.update(cx, |d, _| {
-                d.corner = Some(quiver_theme::Radius::XXL - 1.);
-            });
-            self.app_view
-                .get_or_insert_with(|| cx.new(|cx| ArrowAppView::new(app, namespace, details, cx)))
-                .clone()
-                .into_any_element()
-        } else {
+        div().size_full().child(self.page(cx))
+    }
+}
+
+impl ArrowPageView {
+    fn page(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if !self.has_surface(cx) {
             self.app_view = None;
-            self.details.update(cx, |d, _| d.corner = None);
-            self.details.clone().into_any_element()
-        };
-        div().size_full().child(page)
+            return self.details.clone().into_any_element();
+        }
+        let (app, namespace) = (self.app.clone(), self.namespace.clone());
+        let details = self.details.clone();
+        self.app_view
+            .get_or_insert_with(|| cx.new(|cx| ArrowAppView::new(app, namespace, details, cx)))
+            .clone()
+            .into_any_element()
     }
 }

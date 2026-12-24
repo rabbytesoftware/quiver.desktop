@@ -28,7 +28,7 @@ pub(super) fn mock_indicator(
             .t_with(keys::STATUS, &Params::new().with("scenario", label)),
         app.t(keys::TURN_OFF),
     );
-    let fg = p.primary_foreground;
+    let fg = p.solid;
     Some(
         div()
             .relative()
@@ -39,11 +39,10 @@ pub(super) fn mock_indicator(
             .gap(px(8.))
             .h(px(22.))
             .px(px(12.))
-            .bg(p.primary)
+            .bg(p.foreground)
             .text_color(fg)
             .text_size(px(11.))
             .line_height(px(16.5))
-            // `text-[11px] font-medium uppercase tracking-[0.12em]`: 0.12em is 1.32px at 11px.
             .child(
                 TrackedText::new(badge.to_uppercase(), 11., 16.5, 1.32, fg)
                     .weight(FontWeight::MEDIUM),

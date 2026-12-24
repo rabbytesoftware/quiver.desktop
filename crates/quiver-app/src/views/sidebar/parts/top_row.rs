@@ -5,7 +5,7 @@ use gpui::{div, px, Context, FontWeight, IntoElement};
 use quiver_state::domain::ConnectionStatus;
 use quiver_state::shell::{rail_owns_controls, WindowButtons};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{icon, ActiveQuiver, Glyph, TrackedText};
+use quiver_ui::{ActiveQuiver, Icon, IconName, TrackedText};
 
 use super::super::Sidebar;
 use crate::model::AppModel;
@@ -13,7 +13,7 @@ use crate::model::AppModel;
 fn nav_button(
     id: &'static str,
     probe_id: &'static str,
-    glyph: Glyph,
+    glyph: IconName,
     enabled: bool,
     app: gpui::Entity<AppModel>,
     cx: &Context<Sidebar>,
@@ -37,10 +37,10 @@ fn nav_button(
         .rounded(px(4.))
         .when(enabled, |d| {
             d.cursor_pointer()
-                .hover(|s| s.bg(p.sidebar_element_hover))
+                .hover(|s| s.bg(p.sidebar_soft_strong))
                 .on_click(move |_, _, cx| app.update(cx, |m, cx| on_click(m, cx)))
         })
-        .child(icon(glyph, 16., color))
+        .child(Icon::new(glyph).size(16.).color(color))
         .child(probe(probe_id, Kind::Button, id, enabled, ""))
 }
 
@@ -66,7 +66,7 @@ pub fn top_row(
         let dot = div().flex_none().size(px(6.)).rounded_full();
         let dot = match status {
             ConnectionStatus::Ready => dot.bg(p.foreground),
-            ConnectionStatus::Starting => dot.bg(p.foreground_subtle),
+            ConnectionStatus::Starting => dot.bg(p.muted_foreground),
             ConnectionStatus::Disconnected => dot.border_1().border_color(p.destructive),
         };
         div()
@@ -84,7 +84,7 @@ pub fn top_row(
             .cursor_pointer()
             .text_size(px(11.5))
             .font_weight(FontWeight::MEDIUM)
-            .hover(|s| s.bg(p.sidebar_element_hover))
+            .hover(|s| s.bg(p.sidebar_soft_strong))
             .on_click(|_, _, cx| crate::views::remote::open_palette(cx))
             .child(dot)
             .child(
@@ -104,7 +104,7 @@ pub fn top_row(
         .child(nav_button(
             "sidebar-back",
             "sidebar.back",
-            Glyph::ArrowLeft,
+            IconName::ArrowLeft,
             can_back,
             sidebar.app.clone(),
             cx,
@@ -113,7 +113,7 @@ pub fn top_row(
         .child(nav_button(
             "sidebar-forward",
             "sidebar.forward",
-            Glyph::ArrowRight,
+            IconName::ArrowRight,
             can_forward,
             sidebar.app.clone(),
             cx,

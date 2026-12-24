@@ -11,12 +11,11 @@ use quiver_state::namespace::{bare_namespace, with_selector};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    icon, ActiveQuiver, Badge, BadgeVariant, CardArt, Glyph, GlyphKind, StatusGlyph, TrackedText,
+    ActiveQuiver, Badge, BadgeTone, GlyphKind, Icon, IconName, Tag, TileArt, TrackedText,
 };
 
 use super::action_row::action_row;
 use super::banner::app_icon;
-use super::icons::{pict, Pict};
 use super::popovers::popovers;
 use crate::views::arrow_details::page::Page;
 use crate::views::arrow_details::ArrowDetailsView;
@@ -35,25 +34,17 @@ pub(super) fn glyph_kind(glyph: StateGlyph) -> Option<GlyphKind> {
 fn status_badge(
     page: &Page,
     label: String,
-    cx: &Context<ArrowDetailsView>,
 ) -> impl IntoElement {
-    let p = cx.quiver().palette;
     let glyph = page.header.status.glyph;
-    let (variant, fg) = match glyph {
-        StateGlyph::Running => (BadgeVariant::Default, p.primary_foreground),
-        StateGlyph::Busy | StateGlyph::Ready => (BadgeVariant::Secondary, p.secondary_foreground),
-        StateGlyph::NeedsAttention => (BadgeVariant::Error, p.destructive),
-        StateGlyph::UpdateAvailable | StateGlyph::Inactive => (BadgeVariant::Outline, p.foreground),
+    let badge = match glyph {
+        StateGlyph::NeedsAttention => Badge::new(label.clone()).tone(BadgeTone::Attention),
+        _ => Badge::new(label.clone()),
     };
-    Badge::new()
-        .variant(variant)
-        .children(glyph_kind(glyph).map(|kind| {
-            StatusGlyph::new("arrow.status.glyph", kind)
-                .size(12.)
-                .color(fg)
-        }))
-        .child(label.clone())
-        .child(probe("arrow.status", Kind::Text, label, true, ""))
+    let badge = match glyph_kind(glyph) {
+        Some(kind) => badge.glyph("arrow.status.glyph", kind),
+        None => badge,
+    };
+    badge.child(probe("arrow.status", Kind::Text, label, true, ""))
 }
 
 /// The version the picked channel resolves to: the version picked, else the channel's newest.
@@ -124,17 +115,17 @@ fn version_chip(
             .items_center()
             .gap(px(3.))
             .rounded(px(5.))
-            .bg(p.muted)
+            .bg(p.soft_strong)
             .font_family(FontFamily::Mono.family())
             .text_size(px(11.))
             .when(switch == SwitchAffordance::Disabled, |d| d.opacity(0.5))
             .when(switch == SwitchAffordance::Enabled, |d| {
-                d.cursor_pointer().hover(|s| s.bg(p.accent)).on_click(
+                d.cursor_pointer().hover(|s| s.bg(p.soft)).on_click(
                     cx.listener(move |this, _, _, cx| this.open_switch(&selector, &channels, cx)),
                 )
             })
             .child(version.clone())
-            .children(picker.then(|| icon(Glyph::ChevronDown, 11., p.foreground)))
+            .children(picker.then(|| Icon::new(IconName::CaretDown).size(11.).color(p.foreground)))
             .child(probe(
                 "arrow.version",
                 Kind::Button,
@@ -162,18 +153,16 @@ pub fn header(
     let h = &page.header;
     let namespace = shown_namespace(view, page);
     let bare = quiver_state::namespace::bare_namespace(&h.namespace);
-    let card = CardArt {
-        initial: h
-            .name
+    let card = TileArt::new(
+        h.name.clone(),
+        quiver_state::namespace::owner_of(bare).to_owned(),
+        h.name
             .chars()
             .next()
             .map(|c| c.to_uppercase().collect::<String>())
-            .unwrap_or_else(|| "?".into())
-            .into(),
-        name: h.name.clone().into(),
-        publisher: quiver_state::namespace::owner_of(bare).to_owned().into(),
-        hue: quiver_state::tile::hue_for(bare),
-    };
+            .unwrap_or_else(|| "?".into()),
+        f32::from(quiver_state::tile::hue_for(bare)),
+    );
     let icon_url = h
         .icon
         .clone()
@@ -188,24 +177,20 @@ pub fn header(
         .tags
         .iter()
         .map(|t| {
-            Badge::new()
-                .variant(BadgeVariant::Outline)
-                .child(t.clone())
-                .child(probe(
-                    format!("arrow.tag.{t}"),
-                    Kind::Text,
-                    t.clone(),
-                    true,
-                    "",
-                ))
+            Tag::new(t.clone()).child(probe(
+                format!("arrow.tag.{t}"),
+                Kind::Text,
+                t.clone(),
+                true,
+                "",
+            ))
         })
         .collect();
     let problem_badge = problem.map(|label| {
-        Badge::new()
+        div()
             .id("arrow.problem")
-            .variant(BadgeVariant::Error)
-            .child(pict(Pict::Alert, 11., p.destructive))
-            .child(label.clone())
+            .cursor_pointer()
+            .child(Badge::new(label.clone()).tone(BadgeTone::Attention))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.problem_open = true;
                 cx.notify();
@@ -309,19 +294,14 @@ pub fn header(
                         .flex_wrap()
                         .items_center()
                         .gap(px(8.))
-                        .child(status_badge(page, status_label, cx))
+                        .child(status_badge(page, status_label))
                         .children(problem_badge)
                         .children(platform.map(|text| {
-                            Badge::new()
-                                .variant(BadgeVariant::Error)
-                                .child(pict(Pict::Alert, 11., p.destructive))
-                                .child(text.clone())
+                            Badge::new(text.clone())
+                                .tone(BadgeTone::Attention)
                                 .child(probe("arrow.platform-badge", Kind::Text, text, true, ""))
                         }))
-                        .children(
-                            inferred
-                                .map(|text| Badge::new().variant(BadgeVariant::Info).child(text)),
-                        )
+                        .children(inferred.map(Tag::new))
                         .children(tags),
                 )
                 .child(
@@ -366,7 +346,6 @@ pub fn header(
                 BANNER_W,
                 h.banner.as_deref(),
                 icon_url.as_ref(),
-                cx,
             )
         }))
         .children(popovers(view, page, cx));
@@ -382,7 +361,6 @@ pub fn header(
                 fit.content,
                 h.banner.as_deref(),
                 icon_url.as_ref(),
-                cx,
             ))
             .child(text)
             .into_any_element()

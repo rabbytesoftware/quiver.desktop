@@ -4,6 +4,8 @@ mod popular;
 pub mod route;
 pub mod screens;
 pub mod search;
+#[cfg(test)]
+pub mod testing;
 
 use std::sync::Arc;
 

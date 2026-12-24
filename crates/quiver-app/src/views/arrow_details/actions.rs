@@ -233,6 +233,8 @@ impl ArrowDetailsView {
         &mut self,
         cx: &mut Context<Self>,
     ) {
+        self.show_art(cx);
+        cx.observe_self(|view, cx| view.show_art(cx)).detach();
         let mut revisions = self.app.read(cx).services.arrows.store().subscribe();
         cx.spawn(async move |view, cx| {
             while revisions.changed().await.is_ok() {

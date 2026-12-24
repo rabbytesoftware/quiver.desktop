@@ -9,7 +9,7 @@ use quiver_arrow_host::PageBounds;
 use quiver_state::arrow_app::old_pane::{pane_body, PaneBody};
 use quiver_state::i18n::en::{arrowapp, screens};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Spinner};
+use quiver_ui::{ActiveQuiver, FlickerSpinner};
 
 use crate::views::arrow_app::ArrowAppView;
 
@@ -76,7 +76,7 @@ pub fn body(
         .gap(px(10.))
         .text_color(p.muted_foreground)
         .when(state == PaneBody::Starting, |d| {
-            d.child(Spinner::new("arrow-app-body-spinner").size(18.))
+            d.child(FlickerSpinner::new("arrow-app-body-spinner").size(18.))
         })
         .child(
             div()
@@ -90,7 +90,7 @@ pub fn body(
                 .relative()
                 .mt(px(8.))
                 .text_size(px(12.5))
-                .text_color(p.warning)
+                .text_color(p.dot_warn)
                 .child(n.clone())
                 .child(probe("arrow-app.notice", Kind::Text, n, true, ""))
         }))

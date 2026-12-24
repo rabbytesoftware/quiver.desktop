@@ -4,7 +4,7 @@ use quiver_state::home::HomeModel;
 use quiver_state::i18n::en::home as keys;
 use quiver_state::search::{equal_columns_width, COLUMN_GAP};
 use quiver_state::tile::TileInput;
-use quiver_ui::{SectionHeader, TileSize};
+use quiver_ui::SectionHeader;
 
 const RECENTS_COLUMNS: usize = 3;
 
@@ -22,7 +22,7 @@ pub fn recents(
     let width = equal_columns_width(RECENTS_COLUMNS, content);
     let tiles = model.recents.iter().map(|entry| {
         let input = TileInput::from_arrow_entry(entry);
-        tile("home.recents", &input, TileSize::Custom(width), &app, cx)
+        tile("home.recents", &input, width, &app, cx)
     });
     div()
         .child(SectionHeader::new("home-recents", title))

@@ -47,8 +47,10 @@ hyper-util = { version = "0.1", features = ["client", "client-legacy", "http1", 
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
 libc = "0.2"
 log = "0.4"
+resvg = { version = "0.45", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
 reqwest = { version = "0.12", features = ["json"] }
 serde = { version = "1", features = ["derive"] }
+lyon = { version = "1.0", default-features = false }
 png = "0.17"
 serde_json = "1"
 sha2 = "0.10"
@@ -83,4 +85,7 @@ strip = true
 # the frame budget (a 35-card page drew at ~18 fps). Dependencies are optimized, our own crates stay
 # quick to rebuild.
 [profile.dev.package."*"]
+opt-level = 3
+
+[profile.dev.package.quiver-theme]
 opt-level = 3

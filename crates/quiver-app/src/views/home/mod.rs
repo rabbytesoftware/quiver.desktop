@@ -8,7 +8,7 @@ use quiver_state::queries::collection::fetch_followed_collections;
 use quiver_state::queries::keys::followed_collections_key;
 use quiver_state::queries::Query;
 use quiver_state::store::CatalogStatus;
-use quiver_ui::{ActiveQuiver, ScrollArea};
+use quiver_ui::ScrollArea;
 
 use crate::bridge::observe_store;
 use crate::model::AppModel;
@@ -61,7 +61,6 @@ impl Render for HomeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
         let sidebar = self.app.read(cx).shell.sidebar_width as f32;
         let content = (f32::from(window.viewport_size().width) - sidebar - 64.).max(0.);
         let app = self.app.read(cx);
@@ -97,19 +96,16 @@ impl Render for HomeView {
             .id("home")
             .relative()
             .size_full()
-            .bg(p.background)
             .child(
-                ScrollArea::new("home.scroll")
-                    .fade_color(p.background)
-                    .child(
-                        div()
-                            .w_full()
-                            .px(px(40.))
-                            .pl(px(24.))
-                            .pt(px(24.))
-                            .pb(px(32.))
-                            .child(body),
-                    ),
+                ScrollArea::new("home.scroll").child(
+                    div()
+                        .w_full()
+                        .px(px(40.))
+                        .pl(px(24.))
+                        .pt(px(24.))
+                        .pb(px(32.))
+                        .child(body),
+                ),
             )
             .child(screen_probe("home"))
     }
@@ -118,7 +114,7 @@ impl Render for HomeView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::views::grid_page::testing::demo_app;
+    use crate::demo::testing::demo_app;
     use quiver_state::home::HomeSection;
     use quiver_state::settings::RemoteControl;
 

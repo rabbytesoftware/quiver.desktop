@@ -1,0 +1,226 @@
+use std::rc::Rc;
+
+use gpui::prelude::*;
+use gpui::{div, px, App, Div, ElementId, Hsla, KeyDownEvent, SharedString, Stateful, Window};
+use quiver_theme::Radius;
+
+use crate::choices::select_look::SelectLook;
+use crate::choices::select_option::SelectOption;
+use crate::choices::select_shape::SelectShape;
+use crate::pictures::icon::Icon;
+use crate::pictures::icon_name::IconName;
+use crate::style::active_quiver::ActiveQuiver;
+use crate::style::focus_ring::FocusRing;
+use crate::style::palette::Palette;
+use crate::style::pressable::{ClickFn, Pressable, DISABLED_OPACITY};
+use crate::surfaces::menus::installed_menu::open_menu;
+use crate::surfaces::menus::menu_line::MenuLine;
+
+const CARET: f32 = 12.0;
+const BORDER: f32 = 1.0;
+
+type ChangeFn = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
+type OpenFn = Rc<dyn Fn(&mut Window, &mut App)>;
+
+#[derive(IntoElement)]
+pub struct Select {
+    id: ElementId,
+    options: Vec<SelectOption>,
+    value: Option<SharedString>,
+    placeholder: SharedString,
+    look: SelectLook,
+    is_disabled: bool,
+    is_invalid: bool,
+    on_change: Option<ChangeFn>,
+}
+
+impl Select {
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        Self {
+            id: id.into(),
+            options: Vec::new(),
+            value: None,
+            placeholder: SharedString::default(),
+            look: SelectLook::default(),
+            is_disabled: false,
+            is_invalid: false,
+            on_change: None,
+        }
+    }
+
+    pub fn options(
+        mut self,
+        options: Vec<SelectOption>,
+    ) -> Self {
+        self.options = options;
+        self
+    }
+
+    pub fn value(
+        mut self,
+        value: Option<SharedString>,
+    ) -> Self {
+        self.value = value;
+        self
+    }
+
+    pub fn placeholder(
+        mut self,
+        text: impl Into<SharedString>,
+    ) -> Self {
+        self.placeholder = text.into();
+        self
+    }
+
+    pub fn look(
+        mut self,
+        look: SelectLook,
+    ) -> Self {
+        self.look = look;
+        self
+    }
+
+    pub fn disabled(
+        mut self,
+        is_disabled: bool,
+    ) -> Self {
+        self.is_disabled = is_disabled;
+        self
+    }
+
+    pub fn invalid(
+        mut self,
+        is_invalid: bool,
+    ) -> Self {
+        self.is_invalid = is_invalid;
+        self
+    }
+
+    pub fn on_change(
+        mut self,
+        act: impl Fn(SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_change = Some(Rc::new(act));
+        self
+    }
+
+    fn shown(&self) -> SharedString {
+        self.options
+            .iter()
+            .find(|option| Some(&option.value) == self.value.as_ref())
+            .map_or(self.placeholder.clone(), |option| option.label.clone())
+    }
+
+    fn lines(&self) -> Vec<MenuLine> {
+        let is_chosen = |option: &SelectOption| Some(&option.value) == self.value.as_ref();
+        self.options
+            .iter()
+            .map(|option| MenuLine::choice(option.label.clone(), is_chosen(option)))
+            .collect()
+    }
+
+    fn opener(&self) -> OpenFn {
+        let (lines, options) = (self.lines(), self.options.clone());
+        let change = self.on_change.clone();
+        Rc::new(move |window, cx| {
+            let pick = picking(options.clone(), change.clone());
+            open_menu(lines.clone(), pick, window, cx);
+        })
+    }
+
+    fn line(
+        &self,
+        palette: &Palette,
+    ) -> Hsla {
+        if self.is_invalid {
+            return palette.destructive;
+        }
+        palette.line
+    }
+}
+
+impl RenderOnce for Select {
+    fn render(
+        self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> impl IntoElement {
+        let palette = cx.quiver().palette;
+        let shape = self.look.shape();
+        let (label, line, open) = (self.shown(), self.line(&palette), self.opener());
+        let caret = caret(shape.caret);
+        let pressable = Pressable {
+            id: self.id,
+            enabled: !self.is_disabled,
+            ring: FocusRing::over_the_border(palette.foreground, Radius::CONTROL, BORDER),
+            on_click: Some(clicking(open.clone())),
+        };
+        let trigger = dressed(pressable.element(window, cx), shape)
+            .border_color(line)
+            .text_color(palette.foreground)
+            .child(div().flex_1().min_w_0().truncate().child(label))
+            .child(caret);
+        if self.is_disabled {
+            return trigger.opacity(DISABLED_OPACITY);
+        }
+        trigger
+            .hover(move |style| style.bg(palette.soft))
+            .on_key_down(move |event, window, cx| {
+                if !opens(event) {
+                    return;
+                }
+                cx.stop_propagation();
+                open(window, cx);
+            })
+    }
+}
+
+fn picking(
+    options: Vec<SelectOption>,
+    change: Option<ChangeFn>,
+) -> impl FnOnce(usize, &mut Window, &mut App) {
+    move |index, window, cx| {
+        let Some((option, change)) = options.get(index).zip(change) else {
+            return;
+        };
+        change(option.value.clone(), window, cx);
+    }
+}
+
+fn clicking(open: OpenFn) -> ClickFn {
+    Rc::new(move |_, window, cx| open(window, cx))
+}
+
+fn dressed(
+    trigger: Stateful<Div>,
+    shape: SelectShape,
+) -> Stateful<Div> {
+    trigger
+        .flex()
+        .items_center()
+        .h(px(shape.height))
+        .min_w(px(shape.min_width))
+        .max_w_full()
+        .pl(px(shape.left - BORDER))
+        .pr(px(shape.right - BORDER))
+        .rounded(px(Radius::CONTROL))
+        .border(px(BORDER))
+        .text_size(px(shape.text))
+        .font_weight(shape.weight)
+        .font_family(shape.family.family())
+}
+
+fn caret(right: f32) -> Div {
+    div()
+        .absolute()
+        .right(px(right - BORDER))
+        .top_0()
+        .bottom_0()
+        .flex()
+        .items_center()
+        .child(Icon::new(IconName::CaretDown).size(CARET))
+}
+
+fn opens(event: &KeyDownEvent) -> bool {
+    matches!(event.keystroke.key.as_str(), "up" | "down")
+}

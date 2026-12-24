@@ -10,12 +10,12 @@ use quiver_state::namespace::name_in;
 use quiver_state::queries::keys::collection_key;
 use quiver_state::tile::{BadgePolicy, TileInput};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, TileSize};
+use quiver_ui::ActiveQuiver;
 
 use crate::model::Route;
 use crate::views::collection::CollectionView;
 use crate::views::grid_page::tile_grid;
-use crate::views::tiles::tile;
+use crate::views::tiles::{tile, COMPACT_WIDTH};
 
 fn input(
     member: &MemberTile,
@@ -54,7 +54,7 @@ fn unresolved(
     div()
         .id(gpui::SharedString::from(id.replace('.', "-")))
         .relative()
-        .w(px(TileSize::Compact.width()))
+        .w(px(COMPACT_WIDTH))
         .flex()
         .flex_col()
         .gap(px(8.))
@@ -62,11 +62,11 @@ fn unresolved(
         .on_click(move |_, _, _| queries.invalidate(&key))
         .child(
             div()
-                .h(px(TileSize::Compact.width() / 2.))
+                .h(px(COMPACT_WIDTH / 2.))
                 .rounded(px(12.))
                 .border_1()
                 .border_dashed()
-                .border_color(p.border)
+                .border_color(p.line)
                 .flex()
                 .flex_col()
                 .justify_center()
@@ -112,18 +112,12 @@ pub fn members(
                 let held = is_member_installed(arrow, &library);
                 let go = view.app.clone();
                 let route = member.route.clone();
-                tile(
-                    "collection",
-                    &input(&member, held),
-                    TileSize::Custom(width),
-                    &view.app,
-                    cx,
-                )
-                .on_click(move |_, _, cx| {
-                    let route = Route::arrow(route.clone());
-                    go.update(cx, |m, cx| m.navigate(route, cx));
-                })
-                .into_any_element()
+                tile("collection", &input(&member, held), width, &view.app, cx)
+                    .on_click(move |_, _, cx| {
+                        let route = Route::arrow(route.clone());
+                        go.update(cx, |m, cx| m.navigate(route, cx));
+                    })
+                    .into_any_element()
             }
             GridItem::Unresolved { route } => unresolved(view, &route, cx).into_any_element(),
         })

@@ -8,7 +8,6 @@ use gpui::{div, px, Context, Entity, Render, Window};
 use quiver_state::search::{
     build_results, tile_width, ResultsInput, Selection, SortKey, DEFAULT_SORT,
 };
-use quiver_ui::ActiveQuiver;
 
 use self::session::SearchSession;
 use crate::bridge::observe_store;
@@ -69,7 +68,6 @@ impl Render for SearchView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
         let state = self.session.store.snapshot();
         let app = self.app.read(cx);
         let show_self = app.show_self_components;
@@ -118,10 +116,8 @@ impl Render for SearchView {
             .id("search")
             .relative()
             .size_full()
-            .bg(p.background)
             .child(page(
                 "search.scroll",
-                p.background,
                 div()
                     .flex()
                     .flex_col()
@@ -137,7 +133,7 @@ impl Render for SearchView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::views::grid_page::testing::demo_app;
+    use crate::demo::testing::demo_app;
 
     #[gpui::test]
     fn the_demo_answer_for_rust_has_one_vault_hit_one_network_hit_and_a_refusal(

@@ -28,41 +28,6 @@ impl Render for Host {
 }
 
 #[gpui::test]
-fn buttons_step_by_the_step(cx: &mut TestAppContext) {
-    let (host, cx) = open(cx, |_, _| Host { value: Some(50.0) });
-    let inc = centre(cx, "num-inc");
-    cx.simulate_click(inc, Modifiers::none());
-    assert_eq!(host.read_with(cx, |h, _| h.value), Some(55.0));
-    let dec = centre(cx, "num-dec");
-    cx.simulate_click(dec, Modifiers::none());
-    cx.simulate_click(dec, Modifiers::none());
-    assert_eq!(host.read_with(cx, |h, _| h.value), Some(45.0));
-}
-
-#[gpui::test]
-fn increment_clamps_at_max_and_decrement_at_min(cx: &mut TestAppContext) {
-    let (host, cx) = open(cx, |_, _| Host { value: Some(98.0) });
-    let inc = centre(cx, "num-inc");
-    cx.simulate_click(inc, Modifiers::none());
-    assert_eq!(
-        host.read_with(cx, |h, _| h.value),
-        Some(100.0),
-        "98 + 5 clamps to the max"
-    );
-    cx.simulate_click(inc, Modifiers::none());
-    assert_eq!(
-        host.read_with(cx, |h, _| h.value),
-        Some(100.0),
-        "already at max: the button is inert"
-    );
-
-    let (host, cx) = open(cx, |_, _| Host { value: Some(2.0) });
-    let dec = centre(cx, "num-dec");
-    cx.simulate_click(dec, Modifiers::none());
-    assert_eq!(host.read_with(cx, |h, _| h.value), Some(0.0));
-}
-
-#[gpui::test]
 fn typed_text_is_clamped_on_enter(cx: &mut TestAppContext) {
     let (host, cx) = open(cx, |_, _| Host { value: Some(10.0) });
     let field = centre(cx, "num");
@@ -87,4 +52,15 @@ fn arrow_up_steps_from_the_keyboard(cx: &mut TestAppContext) {
     assert_eq!(host.read_with(cx, |h, _| h.value), Some(20.0));
     cx.simulate_keystrokes("shift-up");
     assert_eq!(host.read_with(cx, |h, _| h.value), Some(70.0));
+}
+
+#[gpui::test]
+fn stepping_stops_at_the_bounds(cx: &mut TestAppContext) {
+    let (host, cx) = open(cx, |_, _| Host { value: Some(98.0) });
+    let field = centre(cx, "num");
+    cx.simulate_click(field, Modifiers::none());
+    cx.simulate_keystrokes("up up");
+    assert_eq!(host.read_with(cx, |h, _| h.value), Some(100.0));
+    cx.simulate_keystrokes("shift-down shift-down shift-down");
+    assert_eq!(host.read_with(cx, |h, _| h.value), Some(0.0));
 }

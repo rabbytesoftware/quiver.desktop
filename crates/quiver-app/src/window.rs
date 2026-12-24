@@ -6,25 +6,17 @@ use gpui::{
     WindowBounds, WindowOptions,
 };
 use quiver_platform::window::MAIN_WINDOW;
-use quiver_theme::Mode;
+use quiver_theme::{system_backing, Mode, Tokens};
 use quiver_ui::{install, window_root};
 
 use crate::model::AppModel;
-use crate::shell::AppShell;
+use crate::shell::{system_mode, AppShell};
 
 fn mode_of(
     model: &AppModel,
     appearance: WindowAppearance,
 ) -> Mode {
-    let system_dark = matches!(
-        appearance,
-        WindowAppearance::Dark | WindowAppearance::VibrantDark
-    );
-    if model.theme.is_dark(system_dark) {
-        Mode::Dark
-    } else {
-        Mode::Light
-    }
+    model.theme.choice.light_or_dark(system_mode(appearance))
 }
 
 /// Opens the main window. Closing it shuts the services down (the local daemon this app started stops)
@@ -32,7 +24,8 @@ fn mode_of(
 pub fn open_main_window(cx: &mut App) -> Option<gpui::AnyWindowHandle> {
     let app = crate::model::app_model(cx);
     let mode = mode_of(app.read(cx), cx.window_appearance());
-    install(cx, mode);
+    let backing = system_backing();
+    install(cx, mode, backing, &Tokens::neutral(mode, backing));
     let spec = MAIN_WINDOW;
     let bounds = Bounds::centered(
         None,

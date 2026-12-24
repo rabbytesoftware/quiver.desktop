@@ -8,9 +8,7 @@ use quiver_state::arrow_details::invoke::StartRequest;
 use quiver_state::consent::ConsentQuestion;
 use quiver_state::i18n::en::arrow_page::consent as keys;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{
-    Button, ButtonVariant, Dialog, DialogFooter, DialogHeader, DialogPanel, DialogTitle,
-};
+use quiver_ui::{Button, Dialog, DialogFooter, DialogHeader, DialogPanel, DialogTitle};
 
 use crate::bridge::follow_store;
 use crate::model::AppModel;
@@ -63,11 +61,9 @@ fn close(
 fn button(
     id: &'static str,
     label: String,
-    variant: ButtonVariant,
     on_click: impl Fn(&mut App) + 'static,
 ) -> impl IntoElement {
     Button::new(id)
-        .variant(variant)
         .label(label.clone())
         .on_click(move |_, _, cx| on_click(cx))
         .child(probe(id, Kind::Button, label, true, ""))
@@ -95,7 +91,7 @@ impl ConsentDialog {
         label: String,
     ) -> impl IntoElement {
         let app = self.app.clone();
-        button(CANCEL, label, ButtonVariant::Outline, move |cx| {
+        button(CANCEL, label, move |cx| {
             close(&app, cx);
         })
     }
@@ -106,7 +102,7 @@ impl ConsentDialog {
     ) -> impl IntoElement {
         let (app, request) = (self.app.clone(), self.allowed_request());
         let on_yes = self.on_yes.clone();
-        button(CONFIRM, label, ButtonVariant::Default, move |cx| {
+        button(CONFIRM, label, move |cx| {
             close(&app, cx);
             on_yes(request.clone(), cx);
         })
@@ -125,7 +121,7 @@ impl Render for ConsentDialog {
         Dialog::new(CONSENT_MODAL)
             .open(true)
             .on_dismiss(move |_, cx| close(&app, cx))
-            .child(DialogHeader::new().child(DialogTitle::new().child(title.clone())))
+            .child(DialogHeader::new().child(DialogTitle::new(title.clone())))
             .child(DialogPanel::new().child(permission_list::permission_list(
                 &self.question.groups,
                 &tr,

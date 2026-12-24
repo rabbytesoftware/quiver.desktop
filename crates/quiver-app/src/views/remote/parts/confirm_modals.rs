@@ -6,7 +6,7 @@ use quiver_state::i18n::en::remote;
 use quiver_state::i18n::Params;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    Button, ButtonVariant, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel,
+    Button, ButtonTone, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel,
     DialogTitle, Input, InputEvent, InputState,
 };
 
@@ -44,12 +44,12 @@ pub fn open_remove(
 fn footer_button(
     id: &'static str,
     label: String,
-    variant: ButtonVariant,
+    tone: ButtonTone,
     enabled: bool,
     on_click: impl Fn(&mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
     Button::new(gpui::SharedString::from(id.replace('.', "-")))
-        .variant(variant)
+        .tone(tone)
         .disabled(!enabled)
         .label(label.clone())
         .on_click(move |_, window, cx| on_click(window, cx))
@@ -116,7 +116,7 @@ impl Render for RenameModal {
         Dialog::new("remote-rename-dialog")
             .open(true)
             .on_dismiss(|_, cx| close_modal(cx, RENAME_MODAL))
-            .child(DialogHeader::new().child(DialogTitle::new().child(title)))
+            .child(DialogHeader::new().child(DialogTitle::new(title)))
             .child(
                 DialogPanel::new().pb(px(20.)).child(
                     div()
@@ -139,14 +139,14 @@ impl Render for RenameModal {
                     .child(footer_button(
                         "remote.rename.cancel",
                         cancel,
-                        ButtonVariant::Outline,
+                        ButtonTone::Plain,
                         true,
                         |_, cx| close_modal(cx, RENAME_MODAL),
                     ))
                     .child(footer_button(
                         "remote.rename.save",
                         save,
-                        ButtonVariant::Default,
+                        ButtonTone::Plain,
                         enabled,
                         move |_, cx| this.update(cx, |v, cx| v.save(cx)),
                     )),
@@ -184,7 +184,7 @@ impl Render for RemoveModal {
             .on_dismiss(|_, cx| close_modal(cx, REMOVE_MODAL))
             .child(
                 DialogHeader::new()
-                    .child(DialogTitle::new().child(title))
+                    .child(DialogTitle::new(title))
                     .child(DialogDescription::new().child(description))
                     .when(self.active, |d| {
                         d.child(DialogDescription::new().child(warning))
@@ -195,14 +195,14 @@ impl Render for RemoveModal {
                     .child(footer_button(
                         "remote.remove.cancel",
                         cancel,
-                        ButtonVariant::Outline,
+                        ButtonTone::Plain,
                         true,
                         |_, cx| close_modal(cx, REMOVE_MODAL),
                     ))
                     .child(footer_button(
                         "remote.remove.confirm",
                         submit,
-                        ButtonVariant::Destructive,
+                        ButtonTone::Destructive,
                         true,
                         move |_, cx| {
                             let (id, name) = (id.clone(), name.clone());

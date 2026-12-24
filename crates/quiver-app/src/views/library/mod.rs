@@ -9,7 +9,7 @@ use quiver_state::library::{build_library, LibraryFilter};
 use quiver_state::store::CatalogStatus;
 use quiver_state::tile::TileInput;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Button, ButtonVariant, TileSize};
+use quiver_ui::Button;
 
 use crate::bridge::observe_store;
 use crate::model::{AppModel, Route};
@@ -17,7 +17,7 @@ use crate::views::grid_page::{
     chip, grid_tile_width, notice, page, page_header, skeleton, tile_grid,
 };
 use crate::views::screen_probe;
-use crate::views::tiles::tile;
+use crate::views::tiles::{tile, COMPACT_WIDTH};
 
 pub struct LibraryView {
     app: Entity<AppModel>,
@@ -52,7 +52,6 @@ impl Render for LibraryView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
         let app = self.app.clone();
         let (catalog, arrows) = app.read(cx).services.arrows.with_status();
         let updates: Vec<String> = arrows
@@ -71,7 +70,7 @@ impl Render for LibraryView {
         };
         let header = page_header(&app, "library", title, Some(subtitle), vec![], cx);
         let body = if catalog == CatalogStatus::Loading && arrows.is_empty() {
-            skeleton("library", 8, TileSize::Compact.width(), cx).into_any_element()
+            skeleton("library", 8, COMPACT_WIDTH, cx).into_any_element()
         } else if catalog == CatalogStatus::Error && arrows.is_empty() {
             let a = app.read(cx);
             let (title, body, retry) = (
@@ -81,7 +80,6 @@ impl Render for LibraryView {
             );
             let services = a.services.clone();
             let action = Button::new("library.error.retry")
-                .variant(ButtonVariant::Outline)
                 .label(retry.clone())
                 .child(probe("library.error.retry", Kind::Button, retry, true, ""))
                 .on_click(move |_, _, _| services.arrows.refresh_catalog());
@@ -130,14 +128,8 @@ impl Render for LibraryView {
             } else {
                 let width = grid_tile_width(&app, window, model.shown.len(), cx);
                 let tiles = model.shown.iter().map(|entry| {
-                    tile(
-                        "library",
-                        &TileInput::from_arrow_entry(entry),
-                        TileSize::Custom(width),
-                        &app,
-                        cx,
-                    )
-                    .into_any_element()
+                    let input = TileInput::from_arrow_entry(entry);
+                    tile("library", &input, width, &app, cx).into_any_element()
                 });
                 tile_grid(tiles).into_any_element()
             };
@@ -147,10 +139,8 @@ impl Render for LibraryView {
             .id("library")
             .relative()
             .size_full()
-            .bg(p.background)
             .child(page(
                 "library.scroll",
-                p.background,
                 div().flex().flex_col().child(header).child(body),
             ))
             .child(screen_probe("library"))
@@ -160,7 +150,7 @@ impl Render for LibraryView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::views::grid_page::testing::demo_app;
+    use crate::demo::testing::demo_app;
 
     #[gpui::test]
     fn the_view_starts_on_all_and_each_chip_has_its_own_e2e_key(cx: &mut gpui::TestAppContext) {

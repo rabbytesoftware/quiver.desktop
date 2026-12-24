@@ -12,5 +12,5 @@ pub use store::{
     normalise_side, normalise_width, settled_width, widest_in, ShellSettings, SHELL_STORAGE_KEY,
     SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN,
 };
-pub use theme::{normalise_theme_preference, ThemePreference, THEME_STORAGE_KEY};
+pub use theme::WindowTheme;
 pub use window_buttons::WindowButtons;

@@ -6,13 +6,13 @@ enforces it (CI runs it) and `cargo xtask check-layout` enforces the file-size a
 ## Crate graph
 
 ```
-quiver-theme      (tokens, no deps)
+quiver-theme      (tokens, contrast, the colours of art, what is painted behind the window; no internal deps)
 quiver-platform   (paths, settings files, keyring, fd limit, menu/window specs)
 quiver-core-client(transports, sidecar, remote, ConnectionManager, proxy, WS bridge, console exec, self-announce)
 quiver-arrow-host (arrow-app:// protocol, hosts, CSP, injection, registry, helper IPC)  -> core-client
 quiver-release    (release resolution, build stamp)                                    -> core-client, platform
-quiver-state      (stores, queries, listeners, feature view-models, i18n)              -> core-client, release, arrow-host, platform
-quiver-ui         (GPUI Coss component kit + gallery)                                  -> theme, gpui
+quiver-state      (stores, queries, listeners, feature view-models, i18n)              -> core-client, release, arrow-host, platform, theme
+quiver-ui         (GPUI component kit + gallery)                                       -> theme, gpui
 quiver-e2e        (debug control bridge protocol/server/client/MCP)                    -> no app crates
 quiver-app        (views, services glue, binaries)                                     -> everything above
 xtask             (check-deps, check-layout, gate)
@@ -46,7 +46,7 @@ The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`,
 | `e2e/*` (WebdriverIO) | `quiver-e2e` bridge + `quiver-e2e/tests` |
 
 Features: arrow-app, arrow-details, collection, collections, console, first-launch, home, library, recommended,
-remote, search, settings, shell, sidebar.
+remote, search, settings, shell, sidebar, theme.
 
 ## Answers from quiver.core
 

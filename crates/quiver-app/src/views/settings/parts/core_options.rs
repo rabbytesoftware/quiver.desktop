@@ -123,7 +123,7 @@ fn option_row(
         }
         OptionValue::Text(text) => match view.core_inputs.fields.get(option.id) {
             Some((input, _)) => {
-                let surface = (!cx.quiver().is_dark()).then_some(p.background);
+                let surface = (!cx.quiver().is_dark()).then_some(p.solid);
                 probed(
                     div().w(px(96.)).child(
                         Input::new(
@@ -170,7 +170,6 @@ fn option_row(
     )
 }
 
-/// The sections, once the daemon's config has loaded (nothing until then: Fletcher's row shows the loading line).
 pub fn core_sections(
     view: &mut SettingsView,
     window: &mut Window,
@@ -193,7 +192,7 @@ pub fn core_sections(
                 .iter()
                 .map(|row| option_row(view, row, window, cx))
                 .collect();
-            section(&p, title, false, rows).into_any_element()
+            section(&p, title, rows).into_any_element()
         })
         .collect()
 }

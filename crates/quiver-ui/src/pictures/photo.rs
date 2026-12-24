@@ -1,0 +1,109 @@
+use gpui::prelude::*;
+use gpui::{
+    canvas, div, px, AnyElement, App, Bounds, Corners, DevicePixels, ImageSource, Pixels,
+    RenderImage, Resource, Window,
+};
+use std::sync::Arc;
+
+use crate::pictures::rasters::raster_cache::RasterCache;
+
+#[derive(IntoElement)]
+pub struct Photo {
+    source: Option<Resource>,
+    radius: f32,
+    stand_in: Option<AnyElement>,
+}
+
+impl Photo {
+    pub fn new(source: impl Into<ImageSource>) -> Self {
+        let source = match source.into() {
+            ImageSource::Resource(resource) => Some(resource),
+            _ => None,
+        };
+        Self {
+            source,
+            radius: 0.0,
+            stand_in: None,
+        }
+    }
+
+    pub fn radius(
+        mut self,
+        radius: f32,
+    ) -> Self {
+        self.radius = radius;
+        self
+    }
+
+    pub fn stand_in(
+        mut self,
+        stand_in: impl IntoElement,
+    ) -> Self {
+        self.stand_in = Some(stand_in.into_any_element());
+        self
+    }
+}
+
+impl RenderOnce for Photo {
+    fn render(
+        self,
+        _: &mut Window,
+        cx: &mut App,
+    ) -> impl IntoElement {
+        let radius = self.radius;
+        let is_shown = self
+            .source
+            .as_ref()
+            .is_some_and(|source| RasterCache::holds(source, cx));
+        let picture = self.source.map(|source| {
+            canvas(
+                move |bounds, window, cx| {
+                    let scale = window.scale_factor();
+                    let frame = bounds.size.map(|side| on_the_card(side, scale));
+                    RasterCache::picture(&source, frame, window, cx)
+                },
+                move |bounds, picture, window, _| {
+                    let Some(picture) = picture else { return };
+                    paint_exact(picture, bounds, radius, window);
+                },
+            )
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+        });
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .when(!is_shown, |layer| layer.children(self.stand_in))
+            .children(picture)
+    }
+}
+
+fn paint_exact(
+    picture: Arc<RenderImage>,
+    bounds: Bounds<Pixels>,
+    radius: f32,
+    window: &mut Window,
+) {
+    let scale = window.scale_factor();
+    let snapped = |place: Pixels| px(on_the_card(place, scale).0 as f32 / scale);
+    let frame = Bounds {
+        origin: bounds.origin.map(snapped),
+        size: bounds.size.map(snapped),
+    };
+    let corners = Corners::all(px(radius)).clamp_radii_for_quad_size(frame.size);
+    let painted = window.paint_image(frame, corners, picture, 0, false);
+    if let Err(error) = painted {
+        log::warn!("a picture could not be painted: {error}");
+    }
+}
+
+fn on_the_card(
+    length: Pixels,
+    scale: f32,
+) -> DevicePixels {
+    DevicePixels((f32::from(length) * scale).round() as i32)
+}

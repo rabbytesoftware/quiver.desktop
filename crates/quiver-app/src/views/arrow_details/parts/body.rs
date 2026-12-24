@@ -262,7 +262,7 @@ fn glance_card(
                 .flex()
                 .items_center()
                 .justify_between()
-                .when(i != last, |d| d.border_b_1().border_color(p.border))
+                .when(i != last, |d| d.border_b_1().border_color(p.line))
                 .child(
                     // The text gives way to the link: a long methods list ends in "…" inside the card.
                     div()
@@ -311,7 +311,7 @@ fn glance_card(
                 .rounded(px(12.))
                 .bg(p.card)
                 .border_1()
-                .border_color(p.border)
+                .border_color(p.line)
                 .children(rows),
         )
         .child(probe("arrow.glance", Kind::Other, "At a glance", true, ""))

@@ -9,14 +9,16 @@ use quiver_state::domain::CollectionDetail;
 use quiver_state::queries::collection::fetch_collection_detail;
 use quiver_state::queries::keys::collection_key;
 use quiver_state::queries::Query;
-use quiver_ui::{ActiveQuiver, TileSize, TrackedText};
+use quiver_state::theme::NamedArt;
+use quiver_ui::{ActiveQuiver, TrackedText};
 
 use crate::bridge::observe_store;
-use crate::model::AppModel;
+use crate::model::{AppModel, Route};
 use crate::views::card_dismiss::CardDismiss;
 use crate::views::grid_page::{error_state, page, skeleton, start_feed, Feed};
 use crate::views::hero_fit::Fit;
 use crate::views::screen_probe;
+use crate::views::tiles::COMPACT_WIDTH;
 
 pub struct CollectionView {
     pub(super) app: Entity<AppModel>,
@@ -41,12 +43,12 @@ impl CollectionView {
     ) -> Self {
         let detail = Query::default();
         observe_store(cx, detail.store());
+        cx.observe_self(|view, cx| view.show_art(cx)).detach();
         let (services, demo) = {
             let a = app.read(cx);
             (a.services.clone(), a.demo)
         };
         observe_store(cx, services.arrows.store());
-        // The demo has no daemon: it is seeded, never fetched.
         let feed = if demo {
             crate::demo::collections::seed_detail(&detail, &id);
             None
@@ -85,6 +87,22 @@ impl CollectionView {
 }
 
 impl CollectionView {
+    fn show_art(
+        &self,
+        cx: &mut Context<Self>,
+    ) {
+        let read = self.detail.snapshot();
+        if read.data.is_none() && read.error.is_none() {
+            return;
+        }
+        let banner = read.data.and_then(|detail| detail.media.banner);
+        let art = NamedArt::of_collection(&self.id, banner.as_deref());
+        let page = Route::Collection {
+            id: self.id.clone(),
+        };
+        self.app.update(cx, |app, cx| app.name_art(page, art, cx));
+    }
+
     pub(super) fn set_info(
         &mut self,
         open: bool,
@@ -122,7 +140,7 @@ impl Render for CollectionView {
             None if state.error.is_some() => {
                 error_state("collection", &app, collection_key(&self.id), cx).into_any_element()
             }
-            None => skeleton("collection", 4, TileSize::Compact.width(), cx).into_any_element(),
+            None => skeleton("collection", 4, COMPACT_WIDTH, cx).into_any_element(),
             Some(detail) => div()
                 .flex()
                 .flex_col()
@@ -137,7 +155,7 @@ impl Render for CollectionView {
                             TrackedText::new("Arrows", 18., 22., -0.3, p.foreground)
                                 .weight(FontWeight::SEMIBOLD),
                         )
-                        .child(div().h(px(1.)).bg(p.border))
+                        .child(div().h(px(1.)).bg(p.line))
                         .child(parts::members(self, detail, window, cx)),
                 )
                 .into_any_element(),
@@ -160,10 +178,8 @@ impl Render for CollectionView {
                 }
             }))
             .size_full()
-            .bg(p.background)
             .child(page(
                 "collection.scroll",
-                p.background,
                 div().flex().flex_col().gap(px(8.)).child(body),
             ))
             .child(screen_probe("collection"))
@@ -175,7 +191,20 @@ mod tests {
     use quiver_state::collection::{grid_items, GridItem};
 
     use super::*;
-    use crate::views::grid_page::testing::demo_app;
+    use crate::demo::testing::demo_app;
+
+    #[gpui::test]
+    fn a_collection_names_its_banner_once_it_is_read(cx: &mut gpui::TestAppContext) {
+        let app = demo_app(cx);
+        let id = "github.com/rabbyte/game-servers";
+        let page = Route::Collection { id: id.into() };
+        app.update(cx, |app, cx| app.navigate(page, cx));
+        assert_eq!(app.read_with(cx, |app, _| app.named_art()), None);
+        let _view = cx.new(|cx| CollectionView::new(app.clone(), id.into(), cx));
+        cx.run_until_parked();
+        let named = app.read_with(cx, |app, _| app.named_art());
+        assert_eq!(named, Some(NamedArt::of_collection(id, Some("demo"))));
+    }
 
     #[gpui::test]
     fn the_demo_collection_has_an_unresolved_member_in_the_grid_and_follow_flips(

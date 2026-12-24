@@ -19,12 +19,6 @@ pub enum ConnectionOutcome {
     RemoveFailed,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Toast {
-    pub id: u64,
-    pub message: String,
-}
-
 pub fn toast_key(outcome: ConnectionOutcome) -> Key {
     match outcome {
         ConnectionOutcome::Connected {

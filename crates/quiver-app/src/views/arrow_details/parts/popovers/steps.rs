@@ -7,11 +7,10 @@ use quiver_state::arrow_details::old_page::progress::{ProgressControl, ProgressS
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    icon, ActiveQuiver, Button, ButtonSize, ButtonVariant, FlickerSpinner, Glyph, Palette,
+    ActiveQuiver, FlickerSpinner, Icon, IconButton, IconButtonLook, IconName, Palette,
 };
 
 use super::card;
-use crate::views::arrow_details::parts::icons::{pict, Pict};
 use crate::views::arrow_details::ArrowDetailsView;
 
 fn marker(
@@ -23,11 +22,11 @@ fn marker(
             .flex_none()
             .size(px(18.))
             .rounded_full()
-            .bg(p.primary)
+            .bg(p.foreground)
             .flex()
             .items_center()
             .justify_center()
-            .child(icon(Glyph::Check, 11., p.primary_foreground))
+            .child(Icon::new(IconName::Check).size(11.).color(p.solid))
             .into_any_element(),
         StepState::Running => div()
             .flex_none()
@@ -46,7 +45,7 @@ fn marker(
             .size(px(18.))
             .rounded_full()
             .border_2()
-            .border_color(p.border)
+            .border_color(p.line)
             .into_any_element(),
         StepState::Failed => div()
             .flex_none()
@@ -56,7 +55,7 @@ fn marker(
             .flex()
             .items_center()
             .justify_center()
-            .child(icon(Glyph::Close, 11., gpui::white()))
+            .child(Icon::new(IconName::X).size(11.).color(gpui::white()))
             .into_any_element(),
     }
 }
@@ -81,7 +80,7 @@ fn step_row(
         .flex()
         .items_center()
         .gap(px(12.))
-        .when(step.state == StepState::Running, |d| d.bg(p.muted))
+        .when(step.state == StepState::Running, |d| d.bg(p.soft_strong))
         .child(marker(step.state, p))
         .child(
             div()
@@ -94,10 +93,8 @@ fn step_row(
                 .child(step.title.clone()),
         )
         .child(
-            Button::new(SharedString::from(format!("{id}.inspect")))
-                .variant(ButtonVariant::Ghost)
-                .size(ButtonSize::IconSm)
-                .child(pict(Pict::Info, 16., p.muted_foreground))
+            IconButton::new(SharedString::from(format!("{id}.inspect")), IconName::Info)
+                .look(IconButtonLook::Dialog)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.inspected_step = Some(index);
                     cx.notify();
@@ -142,7 +139,7 @@ pub(super) fn steps_card(
             .unwrap_or_else(|| tr.t(plain_text_for(&step.step_type)));
         div()
             .border_t_1()
-            .border_color(p.border)
+            .border_color(p.line)
             .mx(px(16.))
             .pt(px(12.))
             .pb(px(16.))
@@ -162,8 +159,8 @@ pub(super) fn steps_card(
                         .p(px(10.))
                         .rounded(px(8.))
                         .border_1()
-                        .border_color(p.border)
-                        .bg(p.muted)
+                        .border_color(p.line)
+                        .bg(p.soft_strong)
                         .font_family(FontFamily::Mono.family())
                         .text_size(px(11.5))
                         .line_height(px(17.))

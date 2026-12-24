@@ -1,5 +1,3 @@
-//! Filling a [`TileInput`] from the records each screen holds.
-
 use super::badge::BadgePolicy;
 use super::model::{os_families, RevealFacts, TileInput, TileKind};
 use super::Marks;
@@ -14,7 +12,6 @@ impl TileInput {
             description: entry.description.clone(),
             icon: entry.icon.clone(),
             banner: entry.banner.clone(),
-            tags: entry.tags.clone(),
             state: Some(entry.state.into()),
             user_installed: true,
             start_label: Some(arrow::ACTION_START),
@@ -48,7 +45,6 @@ impl TileInput {
             description: entry.description.clone(),
             icon: entry.icon.clone(),
             banner: entry.banner.clone(),
-            tags: entry.tags.clone(),
             state: Some(state),
             user_installed: entry.installed,
             policy: BadgePolicy::WithLibraryState,
@@ -58,7 +54,6 @@ impl TileInput {
         }
     }
 
-    /// A collection tile: the badge is its arrow count.
     pub fn from_collection_item(
         item: &CollectionListItem,
         count_label: String,
@@ -66,7 +61,6 @@ impl TileInput {
         Self {
             kind: TileKind::Collection,
             description: item.description.clone(),
-            tags: item.tags.clone(),
             reveal: RevealFacts {
                 text: count_label.clone(),
                 ..RevealFacts::default()

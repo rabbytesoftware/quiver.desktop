@@ -20,9 +20,7 @@ use quiver_state::namespace::with_selector;
 use quiver_state::queries::keys::arrow_detail_prefix;
 use quiver_state::queries::mutations::{Mutations, Variables};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{
-    Button, ButtonVariant, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-};
+use quiver_ui::{Button, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle};
 
 use super::ArrowDetailsView;
 use crate::bridge::spawn_action;
@@ -134,7 +132,6 @@ impl Render for SwitchFailedModal {
         if f.step != SwitchStep::Install {
             buttons.push(
                 Button::new("arrow.switch-failed.dismiss")
-                    .variant(ButtonVariant::Outline)
                     .label(tr.t(arrow::SELECTOR_DISMISS))
                     .on_click(|_, _, cx| close_modal(cx, FAILED_ID)),
             );
@@ -158,7 +155,7 @@ impl Render for SwitchFailedModal {
             .on_dismiss(|_, cx| close_modal(cx, FAILED_ID))
             .child(
                 DialogHeader::new()
-                    .child(DialogTitle::new().child(tr.t(arrow::SELECTOR_SWITCH_FAILED)))
+                    .child(DialogTitle::new(tr.t(arrow::SELECTOR_SWITCH_FAILED)))
                     .child(DialogDescription::new().child(body)),
             )
             .child(DialogFooter::new().children(buttons))

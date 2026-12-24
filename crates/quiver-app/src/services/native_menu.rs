@@ -27,7 +27,6 @@ pub fn record() -> MenuRecord {
     RECORD.lock().map(|r| r.clone()).unwrap_or_default()
 }
 
-/// Also raises `menu.native.open.<n>` and `menu.native.closed.<n>` (the n-th menu shown) for the e2e bridge.
 fn opened(entries: &[MenuEntry]) {
     if let Ok(mut r) = RECORD.lock() {
         r.shown += 1;
@@ -36,7 +35,7 @@ fn opened(entries: &[MenuEntry]) {
         r.items = entries
             .iter()
             .map(|e| match e {
-                MenuEntry::Item(label) => label.clone(),
+                MenuEntry::Item(label) | MenuEntry::Checked(label) => label.clone(),
                 MenuEntry::Separator => "-".to_owned(),
             })
             .collect();
@@ -53,6 +52,7 @@ fn closed() {
 #[derive(Clone)]
 pub enum MenuEntry {
     Item(String),
+    Checked(String),
     Separator,
 }
 
@@ -153,11 +153,16 @@ mod imp {
                     item.connect_activate(move |_| answer(Picked::Item(ix)));
                     menu.append(&item);
                 }
+                MenuEntry::Checked(label) => {
+                    let item = gtk::CheckMenuItem::with_label(&label);
+                    item.set_active(true);
+                    let answer = answer.clone();
+                    item.connect_activate(move |_| answer(Picked::Item(ix)));
+                    menu.append(&item);
+                }
             }
         }
         menu.connect_deactivate(move |_| {
-            // GTK closes the menu before it activates the chosen item: "dismissed" waits a turn, so a
-            // choice answers first.
             let answer = answer.clone();
             glib::idle_add_local_once(move || {
                 answer(Picked::Dismissed);
@@ -166,7 +171,6 @@ mod imp {
             });
         });
         menu.show_all();
-        // The pointer-anchored popup with no trigger event of GTK's own (the click went to GPUI's window).
         #[allow(deprecated)]
         menu.popup_easy(3, gtk::current_event_time());
         OPEN.with(|open| *open.borrow_mut() = Some(menu));
@@ -178,7 +182,7 @@ mod imp {
 mod imp {
     use std::time::Duration;
 
-    use muda::{ContextMenu, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+    use muda::{CheckMenuItem, ContextMenu, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
     use raw_window_handle::RawWindowHandle;
 
     use super::{MenuAnchor, MenuEntry, Picked};
@@ -200,15 +204,18 @@ mod imp {
                     ids.push((item.id().clone(), ix));
                     let _ = menu.append(&item);
                 }
+                MenuEntry::Checked(label) => {
+                    let item = CheckMenuItem::new(label, true, true, None);
+                    ids.push((item.id().clone(), ix));
+                    let _ = menu.append(&item);
+                }
                 MenuEntry::Separator => {
                     let _ = menu.append(&PredefinedMenuItem::separator());
                 }
             }
         }
-        // A choice from an earlier menu that nobody read.
         while MenuEvent::receiver().try_recv().is_ok() {}
         super::opened(&entries);
-        // SAFETY: the handle is the main window's, taken on this (the UI) thread while it is open.
         let shown = unsafe {
             match raw {
                 #[cfg(target_os = "macos")]
@@ -224,8 +231,6 @@ mod imp {
         if !shown {
             return Picked::Unavailable;
         }
-        // macOS answers while the menu is still up; Windows posts the command to the window, so it lands a
-        // moment after the menu closes.
         for _ in 0..20 {
             while let Ok(event) = MenuEvent::receiver().try_recv() {
                 if let Some((_, ix)) = ids.iter().find(|(id, _)| *id == event.id) {

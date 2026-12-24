@@ -16,8 +16,14 @@ pub fn skeleton(cx: &mut Context<HomeView>) -> impl IntoElement {
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(div().h(px(219.5)).rounded(px(12.)).bg(p.muted))
-            .child(div().h(px(12.)).w(px(300.)).rounded(px(4.)).bg(p.muted))
+            .child(div().h(px(219.5)).rounded(px(12.)).bg(p.soft_strong))
+            .child(
+                div()
+                    .h(px(12.))
+                    .w(px(300.))
+                    .rounded(px(4.))
+                    .bg(p.soft_strong),
+            )
     };
     div()
         .relative()
@@ -27,7 +33,7 @@ pub fn skeleton(cx: &mut Context<HomeView>) -> impl IntoElement {
                 .w(px(110.))
                 .mb(px(28.))
                 .rounded(px(4.))
-                .bg(p.muted),
+                .bg(p.soft_strong),
         )
         .child(div().flex().gap(px(12.)).children((0..2).map(block)))
         .child(probe("home.skeleton", Kind::Other, "Loading", true, ""))

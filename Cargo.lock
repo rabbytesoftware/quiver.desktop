@@ -5598,6 +5598,7 @@ dependencies = [
  "indexmap",
  "log",
  "quiver-core-client",
+ "quiver-theme",
  "serde",
  "serde_json",
  "thiserror 1.0.69",
@@ -5607,17 +5608,26 @@ dependencies = [
 [[package]]
 name = "quiver-theme"
 version = "0.1.0"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
+]
 
 [[package]]
 name = "quiver-ui"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
  "gpui",
  "gpui-component",
  "image",
- "lyon_tessellation",
+ "log",
+ "lyon",
  "quiver-theme",
- "thiserror 1.0.69",
+ "resvg",
+ "tempfile",
 ]
 
 [[package]]

@@ -16,8 +16,6 @@ pub(super) const REMOVE_MODAL: &str = "remote-remove";
 /// The Remote dialogs the command palette closes when it opens (`CLOSE_OTHER_OVERLAYS`).
 pub(super) const DIALOGS: [&str; 3] = [ADD_MODAL, RENAME_MODAL, REMOVE_MODAL];
 
-/// Switches to connection `id` and toasts what the status became (or that the switch failed). Shared by
-/// the Remote rows and the command palette, so "switch and toast" is written once.
 pub(crate) fn connect_to(
     app: &Entity<AppModel>,
     id: String,
@@ -37,7 +35,7 @@ pub(crate) fn connect_to(
             async move { connect(backend.as_ref(), &connections, &id, || status.status()).await },
             move |m: &mut AppModel, outcome, cx| {
                 let message = toast_for(&m.translator, outcome, &name);
-                m.push_toast(message, cx);
+                m.show_toast(message, cx);
             },
         );
     });
@@ -56,7 +54,7 @@ impl RemoteView {
         }
         self.app.update(cx, |m, cx| {
             let message = toast_for(&m.translator, outcome, name);
-            m.push_toast(message, cx);
+            m.show_toast(message, cx);
         });
         cx.notify();
     }

@@ -11,7 +11,7 @@ mod rows;
 
 pub use add_form::{AddConnectionForm, AddStage, AddSubmission};
 pub use filter::{clamp_index, filter_connections};
-pub use outcome::{toast_for, ConnectionOutcome, Toast};
-pub use overlays::{RemoteOverlays, ToastStack, TOAST_DURATION_MS};
+pub use outcome::{toast_for, ConnectionOutcome};
+pub use overlays::RemoteOverlays;
 pub use pairing_code::{PairingCode, PAIRING_CODE_LENGTH};
 pub use rows::{connection_rows, ConnectionRowView};

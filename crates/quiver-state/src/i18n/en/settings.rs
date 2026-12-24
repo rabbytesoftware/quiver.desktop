@@ -4,9 +4,30 @@ use crate::i18n::message::{Key, Message};
 
 pub const TITLE: Key = Key::new("settings.title");
 pub const TAB_GENERAL: Key = Key::new("settings.tab.general");
+pub const TAB_APPEARANCE: Key = Key::new("settings.tab.appearance");
+pub const APPEARANCE_THEME_TITLE: Key = Key::new("settings.appearance.theme.title");
+pub const APPEARANCE_COLOR_THEME: Key = Key::new("settings.appearance.theme.label");
+pub const APPEARANCE_AUTO: Key = Key::new("settings.appearance.theme.auto");
+pub const APPEARANCE_MANUAL: Key = Key::new("settings.appearance.theme.manual");
+pub const APPEARANCE_PRESETS: Key = Key::new("settings.appearance.theme.presets");
+pub const APPEARANCE_STRENGTH: Key = Key::new("settings.appearance.theme.strength");
+pub const APPEARANCE_TEXTURE: Key = Key::new("settings.appearance.theme.texture");
+pub const APPEARANCE_FOLLOW_SYSTEM: Key = Key::new("settings.appearance.theme.followSystem");
+pub const APPEARANCE_LIGHT: Key = Key::new("settings.appearance.theme.light");
+pub const APPEARANCE_DARK: Key = Key::new("settings.appearance.theme.dark");
+pub const APPEARANCE_ADD_COLOR: Key = Key::new("settings.appearance.theme.addColor");
+pub const APPEARANCE_REMOVE_COLOR: Key = Key::new("settings.appearance.theme.removeColor");
+pub const APPEARANCE_CHANGE_HARMONY: Key = Key::new("settings.appearance.theme.changeHarmony");
+pub const APPEARANCE_PREVIOUS_PRESETS: Key = Key::new("settings.appearance.theme.previousPresets");
+pub const APPEARANCE_MORE_PRESETS: Key = Key::new("settings.appearance.theme.morePresets");
+pub const APPEARANCE_LAYOUT_TITLE: Key = Key::new("settings.appearance.layout.title");
+pub const APPEARANCE_SIDEBAR_SIDE: Key = Key::new("settings.appearance.sidebar.label");
+pub const APPEARANCE_SIDEBAR_SIDE_DESCRIPTION: Key =
+    Key::new("settings.appearance.sidebar.description");
+pub const APPEARANCE_LEFT: Key = Key::new("settings.appearance.sidebar.left");
+pub const APPEARANCE_RIGHT: Key = Key::new("settings.appearance.sidebar.right");
 pub const TAB_ENGINE: Key = Key::new("settings.tab.engine");
 pub const TAB_DEVELOPER: Key = Key::new("settings.tab.developer");
-pub const TAB_APPEARANCE: Key = Key::new("settings.tab.appearance");
 pub const TAB_REMOTE: Key = Key::new("settings.tab.remote");
 pub const TAB_GENERAL_CONTENTS: Key = Key::new("settings.tab.general.contents");
 pub const TAB_APPEARANCE_CONTENTS: Key = Key::new("settings.tab.appearance.contents");
@@ -18,16 +39,6 @@ pub const GROUP_ENGINE: Key = Key::new("settings.group.engine");
 pub const GROUP_DEVELOPER: Key = Key::new("settings.group.developer");
 pub const SEARCH_NONE: Key = Key::new("settings.search.none");
 pub const ROW_RESET: Key = Key::new("settings.row.reset");
-pub const GENERAL_APPEARANCE_TITLE: Key = Key::new("settings.general.appearance.title");
-pub const GENERAL_THEME_LABEL: Key = Key::new("settings.general.theme.label");
-pub const GENERAL_THEME_DESCRIPTION: Key = Key::new("settings.general.theme.description");
-pub const GENERAL_THEME_SYSTEM: Key = Key::new("settings.general.theme.system");
-pub const GENERAL_THEME_LIGHT: Key = Key::new("settings.general.theme.light");
-pub const GENERAL_THEME_DARK: Key = Key::new("settings.general.theme.dark");
-pub const GENERAL_SIDEBAR_LABEL: Key = Key::new("settings.general.sidebar.label");
-pub const GENERAL_SIDEBAR_DESCRIPTION: Key = Key::new("settings.general.sidebar.description");
-pub const GENERAL_SIDEBAR_LEFT: Key = Key::new("settings.general.sidebar.left");
-pub const GENERAL_SIDEBAR_RIGHT: Key = Key::new("settings.general.sidebar.right");
 pub const GENERAL_LANGUAGE_TITLE: Key = Key::new("settings.general.language.title");
 pub const GENERAL_LANGUAGE_LABEL: Key = Key::new("settings.general.language.label");
 pub const GENERAL_LANGUAGE_HINT: Key = Key::new("settings.general.language.hint");
@@ -165,9 +176,29 @@ pub const ENGINE_PATH_DESCRIPTION_READY: Key = Key::new("settings.engine.path.de
 pub(super) const MESSAGES: &[(Key, Message)] = &[
     (TITLE, Message::Text("Settings")),
     (TAB_GENERAL, Message::Text("General")),
+    (TAB_APPEARANCE, Message::Text("Appearance")),
+    (APPEARANCE_THEME_TITLE, Message::Text("Theme")),
+    (APPEARANCE_COLOR_THEME, Message::Text("Color theme")),
+    (APPEARANCE_AUTO, Message::Text("Auto")),
+    (APPEARANCE_MANUAL, Message::Text("Manual")),
+    (APPEARANCE_PRESETS, Message::Text("Presets")),
+    (APPEARANCE_STRENGTH, Message::Text("Strength")),
+    (APPEARANCE_TEXTURE, Message::Text("Texture")),
+    (APPEARANCE_FOLLOW_SYSTEM, Message::Text("Follow the system's light or dark")),
+    (APPEARANCE_LIGHT, Message::Text("Light")),
+    (APPEARANCE_DARK, Message::Text("Dark")),
+    (APPEARANCE_ADD_COLOR, Message::Text("Add a color")),
+    (APPEARANCE_REMOVE_COLOR, Message::Text("Remove a color")),
+    (APPEARANCE_CHANGE_HARMONY, Message::Text("Change the harmony")),
+    (APPEARANCE_PREVIOUS_PRESETS, Message::Text("Previous presets")),
+    (APPEARANCE_MORE_PRESETS, Message::Text("More presets")),
+    (APPEARANCE_LAYOUT_TITLE, Message::Text("Layout")),
+    (APPEARANCE_SIDEBAR_SIDE, Message::Text("Sidebar side")),
+    (APPEARANCE_SIDEBAR_SIDE_DESCRIPTION, Message::Text("Which side the sidebar appears on")),
+    (APPEARANCE_LEFT, Message::Text("Left")),
+    (APPEARANCE_RIGHT, Message::Text("Right")),
     (TAB_ENGINE, Message::Text("Engine")),
     (TAB_DEVELOPER, Message::Text("Developer")),
-    (TAB_APPEARANCE, Message::Text("Appearance")),
     (TAB_REMOTE, Message::Text("Remote control")),
     (TAB_GENERAL_CONTENTS, Message::Text("language about updates version")),
     (TAB_APPEARANCE_CONTENTS, Message::Text("theme color light dark auto presets strength texture gradient sidebar side layout")),
@@ -179,16 +210,6 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
     (GROUP_DEVELOPER, Message::Text("Developer")),
     (SEARCH_NONE, Message::Text("No settings match")),
     (ROW_RESET, Message::Text("Reset {setting}")),
-    (GENERAL_APPEARANCE_TITLE, Message::Text("Appearance")),
-    (GENERAL_THEME_LABEL, Message::Text("Theme")),
-    (GENERAL_THEME_DESCRIPTION, Message::Text("Use light, dark, or follow system preference")),
-    (GENERAL_THEME_SYSTEM, Message::Text("System")),
-    (GENERAL_THEME_LIGHT, Message::Text("Light")),
-    (GENERAL_THEME_DARK, Message::Text("Dark")),
-    (GENERAL_SIDEBAR_LABEL, Message::Text("Sidebar side")),
-    (GENERAL_SIDEBAR_DESCRIPTION, Message::Text("Which side the sidebar appears on")),
-    (GENERAL_SIDEBAR_LEFT, Message::Text("Left")),
-    (GENERAL_SIDEBAR_RIGHT, Message::Text("Right")),
     (GENERAL_LANGUAGE_TITLE, Message::Text("Language")),
     (GENERAL_LANGUAGE_LABEL, Message::Text("Display language")),
     (GENERAL_LANGUAGE_HINT, Message::Text("Language for Quiver’s interface")),

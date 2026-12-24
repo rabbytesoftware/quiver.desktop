@@ -10,7 +10,7 @@ use crate::views::arrow_details::ArrowDetailsView;
 
 pub fn skeleton(cx: &mut Context<ArrowDetailsView>) -> impl IntoElement {
     let p = cx.quiver().palette;
-    let bar = |w: f32, h: f32| div().w(px(w)).h(px(h)).rounded(px(5.)).bg(p.muted);
+    let bar = |w: f32, h: f32| div().w(px(w)).h(px(h)).rounded(px(5.)).bg(p.soft_strong);
     div()
         .relative()
         .w_full()
@@ -29,7 +29,7 @@ pub fn skeleton(cx: &mut Context<ArrowDetailsView>) -> impl IntoElement {
                     div()
                         .flex()
                         .gap(px(16.))
-                        .child(div().size(px(44.)).rounded(px(10.)).bg(p.muted))
+                        .child(div().size(px(44.)).rounded(px(10.)).bg(p.soft_strong))
                         .child(
                             div()
                                 .flex()
@@ -43,7 +43,13 @@ pub fn skeleton(cx: &mut Context<ArrowDetailsView>) -> impl IntoElement {
                 .child(bar(360., 16.))
                 .child(div().mt(px(40.)).child(bar(250., 40.))),
         )
-        .child(div().w(px(440.)).h(px(218.)).rounded(px(12.)).bg(p.muted))
+        .child(
+            div()
+                .w(px(440.))
+                .h(px(218.))
+                .rounded(px(12.))
+                .bg(p.soft_strong),
+        )
         .child(probe("arrow.skeleton", Kind::Other, "Loading", true, ""))
 }
 

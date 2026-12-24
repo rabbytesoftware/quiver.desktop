@@ -1,0 +1,55 @@
+use gpui::{transparent_black, Hsla};
+use quiver_theme::Radius;
+
+use crate::buttons::banner_role::BannerRole;
+use crate::buttons::button_tone::ButtonTone;
+use crate::buttons::face::Face;
+use crate::buttons::icon_button_shape::IconButtonShape;
+use crate::style::palette::Palette;
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum IconButtonLook {
+    #[default]
+    Header,
+    Dialog,
+    Corner,
+    Banner(BannerRole, Hsla),
+}
+
+impl IconButtonLook {
+    pub(crate) fn shape(self) -> IconButtonShape {
+        let [side, icon, radius, border] = match self {
+            Self::Header => [28.0, 16.0, Radius::ROW, 0.0],
+            Self::Dialog => [28.0, 16.0, Radius::CONTROL, 0.0],
+            Self::Corner => [24.0, 12.0, Radius::BADGE, 0.0],
+            Self::Banner(..) => [44.0, 18.0, Radius::CONTROL, 1.0],
+        };
+        IconButtonShape {
+            side,
+            icon,
+            radius,
+            border,
+        }
+    }
+
+    pub(crate) fn faces(
+        self,
+        palette: &Palette,
+    ) -> (Face, Face) {
+        let rest = Face {
+            background: transparent_black(),
+            text: palette.foreground,
+            line: transparent_black(),
+        };
+        let filled = |background| Face { background, ..rest };
+        match self {
+            Self::Header => (rest, filled(palette.soft_strong)),
+            Self::Dialog => (rest, rest),
+            Self::Corner => (filled(palette.card), filled(palette.card)),
+            Self::Banner(role, ink) => {
+                let look = ButtonTone::Banner(role, ink).look(palette);
+                (look.rest, look.hover)
+            }
+        }
+    }
+}
