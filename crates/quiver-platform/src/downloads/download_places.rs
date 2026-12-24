@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::fs::{create_dir_all, remove_file, rename};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use super::download_name::{units, DownloadName};
 use super::download_place::DownloadPlace;
 use super::free_space::free_space;
+use super::promised_name::PromisedName;
 use crate::paths::Os;
 
 const FOLDER: &str = "Downloads";
@@ -16,7 +17,7 @@ const SEPARATOR_AND_END: usize = 2;
 
 pub struct DownloadPlaces {
     folder: PathBuf,
-    promised: HashSet<String>,
+    promised: HashMap<String, PromisedName>,
     os: Os,
     free_space: fn(&Path) -> io::Result<u64>,
 }
@@ -31,7 +32,7 @@ impl DownloadPlaces {
     pub fn inside(folder: PathBuf) -> Self {
         Self {
             folder,
-            promised: HashSet::new(),
+            promised: HashMap::new(),
             os: Os::current(),
             free_space,
         }
@@ -49,11 +50,12 @@ impl DownloadPlaces {
         suggested: &str,
     ) -> io::Result<DownloadPlace> {
         create_dir_all(&self.folder)?;
-        let name = self.free_name(suggested)?;
+        let first = PromisedName::first(DownloadName::of(suggested, self.os));
+        let (name, promised) = self.free_name(first)?;
         if (self.free_space)(&self.folder)? < LEAST_FREE {
             return Err(ErrorKind::StorageFull.into());
         }
-        self.promised.insert(name.to_lowercase());
+        self.promised.insert(name.to_lowercase(), promised);
         Ok(DownloadPlace {
             written: self.folder.join(self.while_written(&name)),
             file: self.folder.join(name),
@@ -95,12 +97,24 @@ impl DownloadPlaces {
         if place.written == place.file {
             return Ok(place.file.clone());
         }
-        let file = match is_on_the_disk(&place.file)? {
-            true => self.folder.join(self.free_name(&name_of(&place.file))?),
-            false => place.file.clone(),
-        };
+        let file = self.file_for(place)?;
         rename(&place.written, &file)?;
         Ok(file)
+    }
+
+    fn file_for(
+        &self,
+        place: &DownloadPlace,
+    ) -> io::Result<PathBuf> {
+        if !is_on_the_disk(&place.file)? {
+            return Ok(place.file.clone());
+        }
+        let promised = self
+            .promised
+            .get(&name_of(&place.file).to_lowercase())
+            .ok_or(ErrorKind::NotFound)?;
+        let (name, _) = self.free_name(promised.next())?;
+        Ok(self.folder.join(name))
     }
 
     fn release(
@@ -112,18 +126,17 @@ impl DownloadPlaces {
 
     fn free_name(
         &self,
-        suggested: &str,
-    ) -> io::Result<String> {
-        let wanted = DownloadName::of(suggested, self.os);
+        first: PromisedName,
+    ) -> io::Result<(String, PromisedName)> {
         let room = self.room_for_a_name();
-        let no_room = || io::Error::from(ErrorKind::InvalidFilename);
-        let mut name = wanted.first(room).ok_or_else(no_room)?;
-        let mut number = 0;
-        while !self.is_free(&name)? {
-            number += 1;
-            name = wanted.numbered(number, room).ok_or_else(no_room)?;
+        let mut tried = first;
+        loop {
+            let name = tried.within(room).ok_or(ErrorKind::InvalidFilename)?;
+            if self.is_free(&name)? {
+                return Ok((name, tried));
+            }
+            tried = tried.next();
         }
-        Ok(name)
     }
 
     fn room_for_a_name(&self) -> usize {
@@ -148,7 +161,7 @@ impl DownloadPlaces {
         &self,
         name: &str,
     ) -> io::Result<bool> {
-        let is_taken = self.promised.contains(&name.to_lowercase())
+        let is_taken = self.promised.contains_key(&name.to_lowercase())
             || is_on_the_disk(&self.folder.join(name))?
             || is_on_the_disk(&self.folder.join(self.while_written(name)))?;
         Ok(!is_taken)
@@ -269,6 +282,24 @@ mod tests {
         assert_eq!(places.keep(&place).unwrap(), folder.join("a (1).txt"));
         assert_eq!(read_to_string(folder.join("a.txt")).unwrap(), "somebody's");
         assert_eq!(read_to_string(folder.join("a (1).txt")).unwrap(), "new");
+    }
+
+    #[test]
+    fn a_numbered_name_somebody_took_meanwhile_becomes_the_next_number() {
+        let home = tempfile::tempdir().unwrap();
+        let folder = home.path();
+        let mut places = on(Os::Linux, folder);
+        write(folder.join("a.txt"), "first").unwrap();
+        for (suggested, taken, wanted) in [
+            ("a.txt", "a (1).txt", "a (2).txt"),
+            ("b (1).txt", "b (1).txt", "b (1) (1).txt"),
+        ] {
+            let place = places.promise(suggested).unwrap();
+            assert_eq!(place.file, folder.join(taken));
+            write(&place.written, "new").unwrap();
+            write(&place.file, "somebody's").unwrap();
+            assert_eq!(places.keep(&place).unwrap(), folder.join(wanted));
+        }
     }
 
     #[test]
