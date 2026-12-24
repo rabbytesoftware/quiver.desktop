@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use gpui::{App, Bounds, Pixels, SharedString, Window};
+use gpui::{AnyElement, App, Bounds, Div, IntoElement, Pixels, SharedString, Window};
 
 use crate::motion::flights::aloft::Aloft;
 use crate::motion::flights::flight_state::FlightState;
@@ -70,6 +70,17 @@ impl Flight {
         place: &str,
     ) -> bool {
         self.0.borrow().is_awaited_at(place)
+    }
+
+    pub(super) fn lay_over(
+        &self,
+        overlay: Option<Div>,
+    ) {
+        self.0.borrow_mut().overlay = overlay.map(IntoElement::into_any_element);
+    }
+
+    pub(super) fn take_overlay(&self) -> Option<AnyElement> {
+        self.0.borrow_mut().overlay.take()
     }
 
     pub(super) fn aloft(&self) -> Option<Aloft> {

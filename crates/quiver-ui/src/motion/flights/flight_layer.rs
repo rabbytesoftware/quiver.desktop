@@ -1,6 +1,7 @@
+use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, AvailableSpace, Bounds, ContentMask, Element, ElementId, GlobalElementId,
-    InspectorElementId, IntoElement, LayoutId, Pixels, Position, Style, Window,
+    div, AnyElement, App, AvailableSpace, Bounds, ContentMask, Element, ElementId, GlobalElementId,
+    InspectorElementId, LayoutId, Pixels, Position, Style, Window,
 };
 
 use crate::motion::flights::flight::Flight;
@@ -65,7 +66,11 @@ impl Element for FlightLayer {
         let mask = ContentMask { bounds: aloft.view };
         let Bounds { origin, size } = aloft.bounds;
         let room = size.map(AvailableSpace::Definite);
-        let mut picture = (aloft.draw)(aloft.share, size);
+        let mut picture = div()
+            .size_full()
+            .child((aloft.draw)(aloft.share, size))
+            .children(self.flight.take_overlay())
+            .into_any_element();
         window.with_content_mask(Some(mask.clone()), |window| {
             picture.prepaint_as_root(origin, room, window, cx)
         });

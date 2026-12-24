@@ -7,7 +7,7 @@ use quiver_theme::Radius;
 
 use crate::badges::badge::Badge;
 use crate::inspect::{probe, Kind};
-use crate::motion::flights::perch::{perched, Perch};
+use crate::motion::flights::perch::{perched_with, Perch};
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
 use crate::style::active_quiver::ActiveQuiver;
@@ -161,23 +161,6 @@ impl Tile {
     ) -> f32 {
         width / 2.0 + TileCaption::height(has_heading)
     }
-
-    fn corner(
-        badge: Option<Badge>,
-        actions: Vec<TileAction>,
-        is_raised: bool,
-    ) -> Option<Div> {
-        let corner = div()
-            .absolute()
-            .right(px(CORNER))
-            .top(px(CORNER))
-            .flex()
-            .gap(px(ACTIONS_GAP));
-        if is_raised {
-            return (!actions.is_empty()).then(|| corner.children(actions));
-        }
-        badge.map(|badge| corner.child(badge))
-    }
 }
 
 impl InteractiveElement for Tile {
@@ -212,6 +195,10 @@ impl RenderOnce for Tile {
             let id = child_id(&self.id, "bar");
             art_bar(glided(id, fraction, BAR_PACE, window, cx))
         });
+        let has_actions = is_raised && !self.actions.is_empty();
+        let actions = has_actions.then(|| corner().children(self.actions));
+        let badge = self.badge.filter(|_| !is_raised);
+        let overlay = overlay(badge, bar);
         let ring = focus.is_focused(window).then(|| {
             let ring = FocusRing::around(palette.tint, Radius::BADGE, 0.0);
             ring.element().child(revealed(&self.id, window, cx))
@@ -223,9 +210,8 @@ impl RenderOnce for Tile {
             .size_full()
             .overflow_hidden()
             .child(self.art.naming(is_raised.then_some(self.source)))
-            .children(Self::corner(self.badge, self.actions, is_raised))
-            .children(bar);
-        let art = perched(art, self.perch);
+            .children(actions);
+        let art = perched_with(overlay, art, self.perch);
         let picture = div()
             .relative()
             .w_full()
@@ -267,7 +253,34 @@ impl RenderOnce for Tile {
     }
 }
 
-fn art_bar(fraction: f32) -> impl IntoElement {
+fn corner() -> Div {
+    div()
+        .absolute()
+        .right(px(CORNER))
+        .top(px(CORNER))
+        .flex()
+        .gap(px(ACTIONS_GAP))
+}
+
+fn overlay(
+    badge: Option<Badge>,
+    bar: Option<Div>,
+) -> Option<Div> {
+    if badge.is_none() && bar.is_none() {
+        return None;
+    }
+    let overlay = div()
+        .debug_selector(|| "tile-overlay".into())
+        .absolute()
+        .left_0()
+        .top_0()
+        .size_full()
+        .children(badge.map(|badge| corner().child(badge)))
+        .children(bar);
+    Some(overlay)
+}
+
+fn art_bar(fraction: f32) -> Div {
     div()
         .absolute()
         .left_0()

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::time::Instant;
 
-use gpui::{Bounds, Pixels, SharedString, Size};
+use gpui::{AnyElement, Bounds, Pixels, SharedString, Size};
 
 use crate::motion::flights::aloft::Aloft;
 use crate::motion::flights::landing::Landing;
@@ -12,6 +12,7 @@ use crate::motion::flights::under_way::UnderWay;
 pub(super) struct FlightState {
     places: BTreeMap<SharedString, Bounds<Pixels>>,
     under_way: Option<UnderWay>,
+    pub overlay: Option<AnyElement>,
 }
 
 impl FlightState {
@@ -43,6 +44,7 @@ impl FlightState {
         window: Size<Pixels>,
     ) {
         self.places.clear();
+        self.overlay = None;
         self.under_way = self
             .under_way
             .take()

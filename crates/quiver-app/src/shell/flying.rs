@@ -27,12 +27,15 @@ mod tests {
         VisualTestContext,
     };
 
+    use quiver_state::domain::{ArrowState, RuntimeUpdate};
+
     use super::super::testing::{move_to, open, press, HEIGHT, WIDTH};
     use crate::model::{AppModel, OpenedCard, Route};
 
     const CARD: &str = "library.tile.github.com/rabbyte/factorio";
     const BANNER: &str = "arrow.hero.banner";
     const PICTURE: &str = "flying-art";
+    const OVERLAY: &str = "tile-overlay";
     const HALFWAY: Duration = Duration::from_millis(200);
     const OUTWARD: Duration = Duration::from_millis(460);
     const BACK: Duration = Duration::from_millis(400);
@@ -121,6 +124,28 @@ mod tests {
             app.read_with(cx, |app, _| app.route().clone()),
             Route::Library
         );
+    }
+
+    #[gpui::test]
+    fn what_a_card_shows_by_now_flies_back_with_its_picture(cx: &mut TestAppContext) {
+        let (app, cx) = pressed(cx);
+        draw_after(OUTWARD, cx);
+        move_to(0.0, 0.0, cx);
+        app.read_with(cx, |app, _| {
+            app.services.arrows.apply_runtime_update(RuntimeUpdate {
+                namespace: "github.com/rabbyte/factorio".into(),
+                state: ArrowState::Running,
+                ..RuntimeUpdate::default()
+            });
+        });
+        cx.run_until_parked();
+        go_back(&app, cx);
+        assert_eq!(bounds(OVERLAY, cx), bounds(PICTURE, cx));
+        draw_after(HALFWAY, cx);
+        assert_eq!(bounds(OVERLAY, cx), bounds(PICTURE, cx));
+        draw_after(BACK - HALFWAY, cx);
+        assert!(!is_flying(&app, cx));
+        assert_ne!(bounds(OVERLAY, cx), bounds(PICTURE, cx));
     }
 
     #[gpui::test]

@@ -1,4 +1,4 @@
-use gpui::{AnyElement, IntoElement, SharedString};
+use gpui::{AnyElement, Div, IntoElement, ParentElement, SharedString};
 
 use crate::motion::flights::flight::Flight;
 use crate::motion::flights::perched::Perched;
@@ -7,6 +7,12 @@ use crate::motion::flights::perched::Perched;
 pub struct Perch {
     pub(super) flight: Flight,
     pub(super) place: SharedString,
+}
+
+impl Perch {
+    fn is_awaited(&self) -> bool {
+        self.flight.is_awaited_at(&self.place)
+    }
 }
 
 pub(crate) fn perched(
@@ -18,4 +24,16 @@ pub(crate) fn perched(
         Some(perch) => Perched { perch, picture }.into_any_element(),
         None => picture,
     }
+}
+
+pub(crate) fn perched_with(
+    overlay: Option<Div>,
+    picture: Div,
+    perch: Option<Perch>,
+) -> AnyElement {
+    let Some(awaiting) = perch.as_ref().filter(|perch| perch.is_awaited()) else {
+        return perched(picture.children(overlay), perch);
+    };
+    awaiting.flight.lay_over(overlay);
+    perched(picture, perch)
 }
