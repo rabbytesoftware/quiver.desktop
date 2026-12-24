@@ -1,8 +1,15 @@
+mod fake_release;
+mod hosts;
+mod own_release;
+mod rig;
+mod secrets;
+
 use std::sync::Mutex;
 
-use async_trait::async_trait;
 use serde_json::{json, Value};
 
+use self::fake_release::FakeRelease;
+use self::rig::{rig, rig_with, Rig};
 use super::*;
 use crate::arrow_details::banner::Action;
 use crate::arrow_details::invoke::PlatformCheck;
@@ -25,35 +32,6 @@ const GAME: &str = "github.com/acme/game@stable";
 const PATH: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
 const RUN: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable";
 
-struct Rig {
-    api: FakeCoreApi,
-    arrows: ArrowStore,
-    saved: SavedSettings,
-    host: Host,
-    starts: Starts,
-    release: FakeRelease,
-}
-
-#[derive(Clone, Default)]
-struct FakeRelease {
-    asked: Arc<Mutex<Vec<Option<String>>>>,
-    failure: Arc<Mutex<Option<ReleaseFailure>>>,
-}
-
-#[async_trait]
-impl OwnRelease for FakeRelease {
-    async fn variables(
-        &self,
-        tag: Option<&str>,
-    ) -> std::result::Result<Vec<(String, String)>, ReleaseFailure> {
-        self.asked.lock().unwrap().push(tag.map(str::to_string));
-        if let Some(failure) = self.failure.lock().unwrap().clone() {
-            return Err(failure);
-        }
-        release_variables("q.tgz", "v2", "https://example.test/q.tgz", "ab12")
-    }
-}
-
 fn manifest() -> Value {
     json!({
         "namespace": "github.com/acme/game", "name": "Game", "tags": null,
@@ -67,39 +45,6 @@ fn manifest() -> Value {
             {"name": "QUERY_PORT", "protocol": "tcp", "default": 2, "required": true}
         ]}
     })
-}
-
-fn rig() -> Rig {
-    rig_with(in_memory_settings())
-}
-
-fn rig_with(saved: SavedSettings) -> Rig {
-    let api = FakeCoreApi::with_examples().unwrap();
-    api.route(Method::Get, &format!("{PATH}/manifest"), manifest());
-    for method in ["install", "execute", "stop", "backup", "uninstall"] {
-        api.route_status(Method::Post, &format!("{RUN}/{method}"), 202, None);
-    }
-    api.route_status(Method::Post, PATH, 201, None);
-    let core: Arc<dyn CoreApi> = Arc::new(api.clone());
-    let host = Host::new(core.clone(), Arc::default());
-    let release = FakeRelease::default();
-    let arrows = ArrowStore::default();
-    let starts = Starts::new(
-        core,
-        host.clone(),
-        arrows.clone(),
-        saved.clone(),
-        QueryClient::new(),
-        Arc::new(release.clone()),
-    );
-    Rig {
-        api,
-        arrows,
-        saved,
-        host,
-        starts,
-        release,
-    }
 }
 
 fn token() -> ArrowVariable {
@@ -133,70 +78,6 @@ fn question(
         }],
         permissions,
     })
-}
-
-impl Rig {
-    async fn ask(
-        &self,
-        action: Action,
-    ) -> StartAnswer {
-        let request = StartRequest::new(LOCAL_CONNECTION_ID, GAME, action);
-        self.starts.start(&request).await.unwrap()
-    }
-
-    async fn agree(
-        &self,
-        action: Action,
-        permissions: Vec<ConsentPermission>,
-    ) -> StartAnswer {
-        let request = StartRequest {
-            allowed: permissions,
-            ..StartRequest::new(LOCAL_CONNECTION_ID, GAME, action)
-        };
-        self.starts.start(&request).await.unwrap()
-    }
-
-    fn posts(&self) -> Vec<(String, Option<Value>)> {
-        self.api
-            .calls()
-            .into_iter()
-            .filter(|call| call.method == Method::Post)
-            .map(|call| (call.path, call.body))
-            .collect()
-    }
-
-    fn change_detail(
-        &self,
-        change: impl FnOnce(&mut Value),
-    ) {
-        let mut detail: Value = serde_json::from_str(ARROW_DETAIL).unwrap();
-        change(&mut detail);
-        self.api.route(Method::Get, PATH, detail);
-    }
-
-    fn in_library(
-        &self,
-        state: ArrowState,
-    ) {
-        let record = ArrowCatalogRecord {
-            namespace: GAME.into(),
-            name: "Game".into(),
-            ..ArrowCatalogRecord::default()
-        };
-        self.arrows.set_catalog(&[record]);
-        self.becomes(state);
-    }
-
-    fn becomes(
-        &self,
-        state: ArrowState,
-    ) {
-        self.arrows.apply_runtime_update(RuntimeUpdate {
-            namespace: GAME.into(),
-            state,
-            ..RuntimeUpdate::default()
-        });
-    }
 }
 
 fn values(pairs: Value) -> Option<Value> {
@@ -408,7 +289,3 @@ async fn an_uninstall_is_sent_once_and_says_how_it_went() {
         [(format!("{RUN}/uninstall"), values(json!({})))]
     );
 }
-
-mod hosts;
-mod own_release;
-mod secrets;
