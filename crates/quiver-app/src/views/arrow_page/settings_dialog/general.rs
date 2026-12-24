@@ -36,7 +36,8 @@ impl SettingsDialog {
         };
         let (app, namespace) = (arrow.app().clone(), detail.namespace.clone());
         let from = AskedFrom::dialog_of_the_arrow(app.read(cx), SETTINGS);
-        self.asked_removal = starting::remove_from(&app, &namespace, removal, from, window, cx);
+        let asked = starting::remove_from(&app, &namespace, removal, from, window, cx);
+        self.asked_removal = asked.or(self.asked_removal.take());
     }
 
     fn ask_again(

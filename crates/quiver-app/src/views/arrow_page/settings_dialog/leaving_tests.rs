@@ -46,6 +46,10 @@ async fn an_arrow_that_leaves_elsewhere_takes_settings_and_its_question_along(
         let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
         press(rig.window, REMOVE);
         rig.window.run_until_parked();
+        if let Some(button) = rig.window.debug_bounds(REMOVE).filter(|_| rows.len() == 1) {
+            rig.window
+                .simulate_click(button.center(), gpui::Modifiers::none());
+        }
         let asks = |rig: &Rig<'_>| {
             let has_dialog = |model: &AppModel, _: &App| model.modals.is_open(REMOVAL_MODAL);
             (

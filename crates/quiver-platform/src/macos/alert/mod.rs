@@ -25,9 +25,7 @@ pub fn ask_over(
     tone: Tone,
     answer: impl FnOnce(bool) + 'static,
 ) -> Option<OpenSheet> {
-    let Some((window, main)) = parent.window().zip(MainThreadMarker::new()) else {
-        return None;
-    };
+    let (window, main) = parent.window().zip(MainThreadMarker::new())?;
     let alert = alert_for(question, main);
     let sheet = alert.window();
     objc2_app_kit::NSAppearanceCustomization::setAppearance(
