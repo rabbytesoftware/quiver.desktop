@@ -329,7 +329,7 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - `macos/host_view.rs`: the pointer is the live window's view, taken on the main thread and retained at once.
 - `macos/page_keys.rs`, `method_swap.rs`: the replacements have the signatures AppKit declares for those two methods,
   and the old methods stay on the class under the names the replacements call.
-- `macos/load_watch.rs`, `page_ui/mod.rs`: wry's delegate is retained as long as ours. The web view holds its delegate
+- `macos/load/load_watch.rs`, `page_ui/mod.rs`: wry's delegate is retained as long as ours. The web view holds its delegate
   weakly, so the page keeps ours. The methods have the signatures WebKit declares, and WebKit calls them on the main
   thread. The text a `prompt` answers with outlives the call that hands it over.
 - `macos/quitting.rs`: the class is the one of the live delegate, asked on the main thread. `class_addMethod` adds and
@@ -839,3 +839,14 @@ These used to be comments:
 - A Core that replaced itself may never have left `Ready`. The arrow queries are thrown away then, so the feed of the
   build reads `/versions` again after each of those.
 - `Store::update_quiet` is for a caller that compares first: what looks the same draws nothing.
+
+## 2026-12-24 — Where the keyboard goes
+
+- When a dialog or a toast closes and its opener is still there, the opener has the keyboard again. So a second Enter
+  presses it, which is what a person expects of the button they came from.
+- One key that goes down allows one release. GPUI clicks when the key comes up, on whatever has the keyboard then, and
+  the answer to a question of the system comes up in Quiver's window.
+- A key that is held repeats nothing, except on X11: GPUI 0.2.2 doesn't say there that a key repeats, so a held Enter
+  counts as new presses.
+- A list that draws only what is in view also draws the row or card with the keyboard and the ones beside it, in the
+  order of the list. So it keeps the keyboard while the list scrolls, and Tab goes on from it.

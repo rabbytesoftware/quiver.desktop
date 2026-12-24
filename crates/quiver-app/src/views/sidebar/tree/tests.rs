@@ -10,6 +10,7 @@ use super::super::testing::{
 };
 use crate::model::{AppModel, Route};
 use crate::shell::testing::tap;
+use crate::views::sidebar::Sidebar;
 
 #[gpui::test]
 fn a_row_opens_the_page_of_its_arrow(cx: &mut TestAppContext) {
@@ -202,38 +203,52 @@ fn a_row_that_is_gone_leaves_the_keyboard_to_the_list(cx: &mut TestAppContext) {
     app.read_with(cx, |app, _| assert_eq!(app.route(), &first));
 }
 
+fn scroll(
+    by: f32,
+    sidebar: &Entity<Sidebar>,
+    cx: &mut VisualTestContext,
+) {
+    let offset = |cx: &VisualTestContext| {
+        sidebar.read_with(cx, |sidebar, _| sidebar.library.scroll.offset().y)
+    };
+    let before = offset(cx);
+    cx.simulate_event(ScrollWheelEvent {
+        position: point(px(100.0), px(300.0)),
+        delta: ScrollDelta::Pixels(point(px(0.0), px(by))),
+        ..ScrollWheelEvent::default()
+    });
+    cx.run_until_parked();
+    assert_eq!(f32::from(offset(cx) - before), by);
+}
+
 #[gpui::test]
-fn a_row_that_is_scrolled_out_of_view_keeps_the_keyboard(cx: &mut TestAppContext) {
+fn a_row_that_is_scrolled_out_of_view_keeps_its_place_in_the_order(cx: &mut TestAppContext) {
     const ROWS: usize = 200;
+    const AWAY: f32 = 4000.0;
     cx.update(crate::menu::install);
-    let (app, sidebar, cx) = open(cx);
-    cx.simulate_resize(size(px(300.0), px(500.0)));
     let names: Vec<String> = (0..ROWS)
         .map(|row| format!("github.com/long/{row}"))
         .collect();
-    with_rows(&app, &names, cx);
-    cx.update(|window, cx| {
-        sidebar.update(cx, |sidebar, cx| sidebar.name_folder(FOLDER, window, cx));
-    });
-    cx.run_until_parked();
-    tap("enter", cx);
-    tap("tab", cx);
-    let row = cx.update(|window, cx| window.focused(cx));
-    for by in [-4000.0, 4000.0] {
-        let before = sidebar.read_with(cx, |sidebar, _| sidebar.library.scroll.offset().y);
-        cx.simulate_event(ScrollWheelEvent {
-            position: point(px(100.0), px(300.0)),
-            delta: ScrollDelta::Pixels(point(px(0.0), px(by))),
-            ..ScrollWheelEvent::default()
-        });
-        cx.run_until_parked();
-        let after = sidebar.read_with(cx, |sidebar, _| sidebar.library.scroll.offset().y);
-        assert_eq!(f32::from(after - before), by);
-        assert_eq!(cx.update(|window, cx| window.focused(cx)), row, "{by}");
+    for (row, by) in [(1, -AWAY), (ROWS - 2, AWAY)] {
+        for (keys, reached) in [("", row), ("tab", row + 1), ("shift-tab", row - 1)] {
+            let (app, sidebar, cx) = open(cx);
+            cx.simulate_resize(size(px(300.0), px(500.0)));
+            with_rows(&app, &names, cx);
+            cx.update(|window, cx| {
+                sidebar.update(cx, |sidebar, cx| sidebar.name_folder(FOLDER, window, cx));
+            });
+            cx.run_until_parked();
+            tap("enter", cx);
+            (0..=row).for_each(|_| tap("tab", cx));
+            let had_it = cx.update(|window, cx| window.focused(cx));
+            scroll(by, &sidebar, cx);
+            assert_eq!(cx.update(|window, cx| window.focused(cx)), had_it);
+            keys.split_whitespace().for_each(|key| tap(key, cx));
+            tap("enter", cx);
+            let page = Route::arrow(&names[reached]);
+            app.read_with(cx, |app, _| assert_eq!(app.route(), &page, "{by} {keys}"));
+        }
     }
-    tap("enter", cx);
-    let first = Route::arrow(&names[0]);
-    app.read_with(cx, |app, _| assert_eq!(app.route(), &first));
 }
 
 fn is_open(

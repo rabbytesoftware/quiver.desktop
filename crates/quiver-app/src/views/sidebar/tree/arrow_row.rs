@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, SharedString};
+use gpui::{AnyElement, App, Context, SharedString};
 use quiver_state::i18n::en::sidebar as keys;
 use quiver_state::i18n::Params;
 use quiver_state::namespace::bare_namespace;
@@ -24,12 +24,15 @@ pub(super) fn add_arrow_rows(
     arrow: &ArrowRow,
     cx: &Context<Sidebar>,
 ) {
-    let draw = || arrow_rows(drawn, arrow, cx);
+    rows.add(arrow.rows(), || arrow_rows(drawn, arrow, cx));
+}
+
+pub(super) fn has_the_keyboard(
+    arrow: &ArrowRow,
+    cx: &App,
+) -> bool {
     let mut own = std::iter::once(arrow).chain(&arrow.extensions);
-    match own.any(|row| is_the_holder(&row_id(&row.entry.namespace).into(), cx)) {
-        true => rows.add_whether_in_view_or_not(arrow.rows(), draw),
-        false => rows.add(arrow.rows(), draw),
-    }
+    own.any(|row| is_the_holder(&row_id(&row.entry.namespace).into(), cx))
 }
 
 fn row_id(namespace: &str) -> SharedString {

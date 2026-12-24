@@ -131,3 +131,32 @@ fn a_card_that_is_scrolled_out_of_view_keeps_the_keyboard(cx: &mut TestAppContex
         }
     }
 }
+
+#[gpui::test]
+fn a_card_out_of_view_keeps_its_place_in_the_order_of_tab(cx: &mut TestAppContext) {
+    const AWAY: f32 = 9000.0;
+    let steps: [fn(&mut Window); 2] = [Window::focus_next, Window::focus_prev];
+    for (card, by) in [(6, -AWAY), (200, AWAY)] {
+        for (step, back) in [(steps[0], steps[1]), (steps[1], steps[0])] {
+            let (host, cx) = open(cx, |_, _| Host::default());
+            cx.update(|window, _| window.activate_window());
+            focus_first(cx);
+            for _ in 0..card {
+                cx.update(|window, _| window.focus_next());
+                cx.run_until_parked();
+            }
+            cx.update(|window, _| step(window));
+            cx.run_until_parked();
+            let beside = cx.update(|window, cx| window.focused(cx));
+            cx.update(|window, _| back(window));
+            cx.run_until_parked();
+            scroll(by, cx);
+            let built = host.read_with(cx, |host, _| host.built.borrow().clone());
+            let row = card / COLUMNS * COLUMNS;
+            assert!(!built.contains(&(row + 2 * COLUMNS)), "{built:?}");
+            cx.update(|window, _| step(window));
+            let reached = cx.update(|window, cx| window.focused(cx));
+            assert_eq!(reached, beside, "{card}");
+        }
+    }
+}

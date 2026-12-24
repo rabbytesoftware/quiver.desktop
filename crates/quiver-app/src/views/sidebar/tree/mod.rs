@@ -9,15 +9,15 @@ mod rows_in_view;
 mod tests;
 
 use gpui::prelude::*;
-use gpui::{div, AnyElement, Context, Div, SharedString, Stateful, Window};
+use gpui::{div, AnyElement, App, Context, Div, SharedString, Stateful, Window};
 use quiver_state::i18n::en::{home, sidebar as keys};
-use quiver_state::sidebar::SidebarRow;
+use quiver_state::sidebar::{ArrowRow, SidebarRow};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{Icon, IconName, NoticeRow, RowLook, RowTree, SmallButton, TreeRow};
+use quiver_ui::{is_the_holder, Icon, IconName, NoticeRow, RowLook, RowTree, SmallButton, TreeRow};
 
 use self::arrow_row::add_arrow_rows;
 use self::folder_row::add_folder_rows;
-use self::rows_in_view::RowsInView;
+use self::rows_in_view::{Band, RowsInView};
 use super::library::Library;
 use super::{empty_place, Sidebar};
 
@@ -29,6 +29,7 @@ const BESIDE: &str = "sidebar.beside";
 const LIST: &str = "sidebar.list";
 const EMPTY: &str = "sidebar.empty";
 const NOTICE: &str = "sidebar.notice";
+const HALF_A_ROW: f32 = TreeRow::PITCH / 2.0;
 const RETRY: &str = "sidebar.notice.retry";
 
 pub(super) struct Drawn<'a> {
@@ -81,7 +82,7 @@ fn rows_of(
     window: &Window,
     cx: &Context<Sidebar>,
 ) -> Vec<AnyElement> {
-    let mut rows = RowsInView::new(&library.scroll, window);
+    let mut rows = RowsInView::new(&library.scroll, around_the_holder(library, cx), window);
     if library.list.is_unreachable {
         rows.add(1, || vec![unreachable(drawn, cx).into_any_element()]);
     }
@@ -92,6 +93,41 @@ fn rows_of(
         add_rows(&mut rows, drawn, row, cx);
     }
     rows.finish()
+}
+
+fn around_the_holder(
+    library: &Library,
+    cx: &App,
+) -> Option<Band> {
+    let mut top = match library.list.is_unreachable {
+        true => TreeRow::PITCH,
+        false => 0.0,
+    };
+    let rows = library.list.rows.iter();
+    for (has_the_keyboard, count) in rows.flat_map(|row| holders_in(row, cx)) {
+        let bottom = top + count as f32 * TreeRow::PITCH;
+        if has_the_keyboard {
+            return Some((top - HALF_A_ROW, bottom + HALF_A_ROW));
+        }
+        top = bottom;
+    }
+    None
+}
+
+fn holders_in(
+    row: &SidebarRow,
+    cx: &App,
+) -> Vec<(bool, usize)> {
+    let of_arrow = |arrow: &ArrowRow| (arrow_row::has_the_keyboard(arrow, cx), arrow.rows());
+    let folder = match row {
+        SidebarRow::Arrow(arrow) => return vec![of_arrow(arrow)],
+        SidebarRow::Folder(folder) => folder,
+    };
+    let inside = folder.arrows.iter().filter(|_| folder.is_open);
+    let id = folder_row::row_id(&folder.id).into();
+    std::iter::once((is_the_holder(&id, cx), 1))
+        .chain(inside.map(of_arrow))
+        .collect()
 }
 
 fn empty_slot(

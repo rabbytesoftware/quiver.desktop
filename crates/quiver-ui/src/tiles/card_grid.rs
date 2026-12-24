@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use gpui::{
@@ -11,6 +12,7 @@ use crate::style::tab_place::keyboard_holder::the_holder;
 const COLUMN_GAP: f32 = 14.0;
 const ROW_GAP: f32 = 22.0;
 const ROWS_AROUND: usize = 1;
+const BESIDE_THE_HOLDER: usize = 1;
 const NARROWEST_CARD: f32 = 190.0;
 
 type BuildFn = Box<dyn Fn(usize, f32, &mut Window, &mut App) -> AnyElement>;
@@ -68,26 +70,27 @@ impl CardGrid {
         columns: usize,
         pitch: f32,
         cx: &App,
-    ) -> Vec<usize> {
+    ) -> BTreeSet<usize> {
         let row_at = |place: Pixels| (f32::from(place - bounds.top()) / pitch).max(0.0) as usize;
         let first = row_at(view.top()).saturating_sub(ROWS_AROUND);
         let last = row_at(view.bottom()) + ROWS_AROUND;
         let end = self.count.min((last + 1) * columns);
-        let mut cards: Vec<usize> = ((first * columns).min(end)..end).collect();
-        cards.extend(self.holder_beyond(&cards, cx));
+        let mut cards: BTreeSet<usize> = ((first * columns).min(end)..end).collect();
+        if let Some(holder) = self.holder(&cards, cx) {
+            let after = self.count.min(holder + BESIDE_THE_HOLDER + 1);
+            cards.extend(holder.saturating_sub(BESIDE_THE_HOLDER)..after);
+        }
         cards
     }
 
-    fn holder_beyond(
+    fn holder(
         &self,
-        in_view: &[usize],
+        in_view: &BTreeSet<usize>,
         cx: &App,
     ) -> Option<usize> {
         let (is_it, holder) = (self.is_it.as_ref()?, the_holder(cx)?);
-        if in_view.iter().any(|card| is_it(holder, *card)) {
-            return None;
-        }
-        (0..self.count).find(|card| is_it(holder, *card))
+        let nearest_first = in_view.iter().copied().chain(0..self.count);
+        nearest_first.into_iter().find(|card| is_it(holder, *card))
     }
 }
 

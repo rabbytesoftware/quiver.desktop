@@ -4,8 +4,7 @@ use quiver_state::i18n::en::sidebar as keys;
 use quiver_state::sidebar::FolderRow;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    is_the_holder, Icon, IconName, RowField, RowFold, RowLook, SmallButton, SmallButtonLook,
-    TreeRow,
+    Icon, IconName, RowField, RowFold, RowLook, SmallButton, SmallButtonLook, TreeRow,
 };
 
 use super::super::menus::MenuSubject;
@@ -27,11 +26,7 @@ pub(super) fn add_folder_rows(
     folder: &FolderRow,
     cx: &Context<Sidebar>,
 ) {
-    let row = || vec![folder_row(drawn, folder, cx).into_any_element()];
-    match is_the_holder(&row_id(&folder.id).into(), cx) {
-        true => rows.add_whether_in_view_or_not(1, row),
-        false => rows.add(1, row),
-    }
+    rows.add(1, || vec![folder_row(drawn, folder, cx).into_any_element()]);
     let mut inside = rows.inside();
     for arrow in &folder.arrows {
         add_arrow_rows(&mut inside, drawn, arrow, cx);
@@ -64,7 +59,7 @@ fn folder_row(
     }
 }
 
-fn row_id(folder: &str) -> SharedString {
+pub(super) fn row_id(folder: &str) -> SharedString {
     format!("sidebar.folder.{folder}").into()
 }
 
