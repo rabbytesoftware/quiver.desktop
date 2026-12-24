@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{validate, FormField, SecretState};
 use crate::domain::ArrowVariable;
@@ -38,13 +38,22 @@ impl VariableDraft {
         &mut self,
         saved: Vec<FormField>,
     ) {
+        let secrets: BTreeSet<String> = self
+            .saved
+            .iter()
+            .filter(|field| field.secret.is_some())
+            .map(|field| field.variable.name.clone())
+            .collect();
         self.saved = saved;
         let edits = std::mem::take(&mut self.edits);
         self.edits = edits
             .into_iter()
             .filter(|(name, value)| {
                 let field = self.saved_field(name);
-                field.is_some_and(|field| field.secret.is_some() || is_change(field, value))
+                field.is_some_and(|field| match field.secret {
+                    Some(_) => true,
+                    None => !secrets.contains(name) && is_change(field, value),
+                })
             })
             .collect();
     }
@@ -240,6 +249,16 @@ mod tests {
         );
         draft.read_again(vec![slots("8")]);
         assert!(!draft.is_changed());
+    }
+
+    #[test]
+    fn a_typed_secret_goes_when_its_variable_is_no_longer_one() {
+        let mut draft = draft();
+        draft.set("SLOTS", "8");
+        draft.set("TOKEN", "hunter2");
+        let ordinary = field("TOKEN", VariableType::String, "", None);
+        draft.read_again(vec![slots("4"), ordinary]);
+        assert_eq!(named(&draft), [("SLOTS".to_string(), "8".to_string())]);
     }
 
     #[test]
