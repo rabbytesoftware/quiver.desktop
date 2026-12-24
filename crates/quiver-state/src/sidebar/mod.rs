@@ -1,10 +1,12 @@
+mod dragging;
 mod list;
 mod menu;
 mod nav;
 mod overview;
 mod resize;
 
-pub use list::{ArrowRow, FolderRow, HostLists, SidebarList, SidebarRow};
+pub use dragging::{EdgeScroll, Travel};
+pub use list::{ArrowRow, DropMark, FolderRow, HostLists, SidebarList, SidebarRow};
 pub use menu::{
     drop_on_page_menu, folder_menu, host_menu, sidebar_menu, ArrowMenu, ArrowNow, ListState,
     MenuCommand, MenuItem, MenuLabel, MenuLine,

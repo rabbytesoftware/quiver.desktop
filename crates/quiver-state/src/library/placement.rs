@@ -1,9 +1,11 @@
+mod awaited_landing;
 mod dragged;
 mod drop_target;
 mod landing;
 
 use super::tree::{LibraryTree, TreeNode};
 
+pub use awaited_landing::AwaitedLanding;
 pub use dragged::Dragged;
 pub use drop_target::DropTarget;
 pub use landing::Landing;
@@ -57,6 +59,23 @@ fn beside_or_into(
 }
 
 impl LibraryTree {
+    pub fn has_place_for(
+        &self,
+        dragged: &Dragged,
+        landing: &Landing,
+    ) -> bool {
+        match (dragged, landing) {
+            (_, Landing::End) => true,
+            (Dragged::Arrow(_), Landing::Into(id)) => self.folders().any(|folder| &folder.id == id),
+            (Dragged::Folder(_), Landing::Into(_)) => false,
+            (_, Landing::Before(over) | Landing::After(over)) => {
+                let is_foldered = || self.folder_of(over).is_some();
+                self.position(over).is_some()
+                    || matches!(dragged, Dragged::Arrow(_)) && is_foldered()
+            }
+        }
+    }
+
     pub fn drop_at(
         &mut self,
         dragged: &Dragged,
@@ -282,6 +301,24 @@ mod tests {
             let mut changed = sample();
             changed.drop_at(&arrow(dragged), &landing);
             assert_eq!(changed, tree(expected), "{dragged} {landing:?}");
+        }
+    }
+
+    #[test]
+    fn a_place_that_is_gone_takes_nothing() {
+        for (dragged, landing, expected) in [
+            (arrow("a"), Landing::End, true),
+            (arrow("a"), before("d"), true),
+            (arrow("a"), after("b"), true),
+            (arrow("a"), into("f"), true),
+            (arrow("a"), before("gone"), false),
+            (arrow("a"), into("gone"), false),
+            (whole_folder("f"), after("d"), true),
+            (whole_folder("f"), after("b"), false),
+            (whole_folder("f"), into("f"), false),
+        ] {
+            let has_place = sample().has_place_for(&dragged, &landing);
+            assert_eq!(has_place, expected, "{dragged:?} {landing:?}");
         }
     }
 

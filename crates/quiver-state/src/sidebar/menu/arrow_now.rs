@@ -1,3 +1,4 @@
+use super::{drop_on_page_menu, MenuLine};
 use crate::arrow_details::banner::Offer;
 use crate::arrow_details::live::known_by_row;
 use crate::domain::{ArrowDetail, ArrowEntry};
@@ -29,6 +30,14 @@ impl ArrowNow<'_> {
         detail: &ArrowDetail,
     ) -> Offer {
         Offer::of(detail, self.downloads, self.platform)
+    }
+
+    pub fn dropped_on_page(&self) -> Vec<MenuLine> {
+        let Some(detail) = self.detail() else {
+            return Vec::new();
+        };
+        let job = self.downloads.active_job(&detail.namespace);
+        drop_on_page_menu(&detail, job).unwrap_or_default()
     }
 
     pub fn interface(&self) -> Interface {
@@ -96,6 +105,25 @@ mod tests {
         };
         let methods = ["wipe", "restore", "map"].map(|name| Action::Run(name.into()));
         assert_eq!(offered(Some(&read), &row), methods);
+    }
+
+    #[test]
+    fn a_dropped_row_offers_its_removals_or_nothing() {
+        let offered = |state| {
+            let (read, row) = (game(state), plain(GAME));
+            let now = ArrowNow {
+                read: Some(&read),
+                row: Some(&row),
+                downloads: &HostDownloads::default(),
+                platform: PLATFORM,
+            };
+            now.dropped_on_page()
+        };
+        for state in [ArrowState::Ready, ArrowState::Running] {
+            let expected = drop_on_page_menu(&game(state), None).unwrap_or_default();
+            assert_eq!(offered(state), expected, "{state:?}");
+        }
+        assert_eq!(offered(ArrowState::Running), []);
     }
 
     #[test]

@@ -4,6 +4,8 @@ use crate::library::placement::DropTarget;
 use crate::namespace::bare_namespace;
 use crate::tile::runs_a_method_at_rest;
 
+const TOP_OF_A_ROW: f32 = 0.0;
+const UNDER_A_ROW: f32 = 1.0;
 const REPOSITORY_SEGMENT: usize = 2;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -46,6 +48,13 @@ impl ArrowRow {
         match self.folder {
             Some(_) => DropTarget::FolderedRow(row),
             None => DropTarget::TopRow(row),
+        }
+    }
+
+    pub fn earliest_landing(&self) -> f32 {
+        match self.app {
+            Some(_) => UNDER_A_ROW,
+            None => TOP_OF_A_ROW,
         }
     }
 
@@ -149,7 +158,7 @@ mod tests {
     }
 
     #[test]
-    fn a_drop_on_an_extension_counts_for_the_row_of_its_app() {
+    fn a_drop_on_an_extension_lands_after_its_app() {
         let foldered = ArrowRow {
             folder: Some("f".into()),
             ..row("a")
@@ -158,12 +167,17 @@ mod tests {
             app: Some("app".into()),
             ..row("x")
         };
-        for (row, target, draggable) in [
-            (row("a"), DropTarget::TopRow("a".into()), true),
-            (foldered, DropTarget::FolderedRow("a".into()), true),
-            (extension, DropTarget::TopRow("app".into()), false),
+        for (row, target, draggable, earliest) in [
+            (row("a"), DropTarget::TopRow("a".into()), true, 0.0),
+            (foldered, DropTarget::FolderedRow("a".into()), true, 0.0),
+            (extension, DropTarget::TopRow("app".into()), false, 1.0),
         ] {
-            assert_eq!((row.drop_target(), row.is_draggable()), (target, draggable));
+            let told = (
+                row.drop_target(),
+                row.is_draggable(),
+                row.earliest_landing(),
+            );
+            assert_eq!(told, (target, draggable, earliest));
         }
     }
 }
