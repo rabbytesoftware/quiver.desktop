@@ -1,5 +1,5 @@
-WORKING last checks of a3a072dd
-2026-12-24T20:07:51Z
+FINISHED a3a072dd40870dc58b487174939c11b9e4b5a3f6
+2026-12-24T20:10:13Z
 
 # Report
 
@@ -50,22 +50,24 @@ What was written for 13 (`cb4e350a`) and for the way of 19:07Z (`3ad157bc`) is o
 - 25, 26 (`5bda7778`): the toast uses `CameFrom` too; a row removed after the system's question leaves the keyboard to its list.
 - 27, 28 (`788ea58f`): a place is now a thin node around its container and tracks nothing on it, so a control keeps its handle and a click on empty space goes to what is around.
 - 29 (`788ea58f`): tested with the dialog inside the page and outside every place.
-- 30 (`788ea58f`): `RowTree` and `CardGrid` also draw the row or card with the keyboard when it is out of view. Tested with a long list and a long grid, scrolled away and back. `CardGrid` has an id for it.
+- 30 (`788ea58f`): `RowTree` and `CardGrid` also draw the row or card with the keyboard when it is out of view. Tested with a long list and a long grid, scrolled away and back. `a3a072dd`: the grid knows the card by its name and not by its place, so a list that changes meanwhile keeps it. Cost, not measured: while that card is out of view, the grid looks for it through the list on every frame; far down a list of a thousand cards that builds the data of hundreds of them.
 - 31 (`788ea58f`): in an arrow's settings the button of an extension has an id for each action. The cards, those of Downloads and the notice on the arrow's page keep their id, because the end-to-end tests use it; their focus goes by their label. `collection.follow` still turns from Follow to Unfollow with the same id; it wasn't on the list.
 - In the merge: the line "its answer was ..." in `settings/core/calls.rs` printed Core's words into the log. It now says only whether the change was refused.
 - Tests, each with Enter twice and then Tab: a sidebar row, Remove host in the middle, last and only, Start that became Stop, a card, a dialog over a dialog, a toast over a button that has gone, a dialog whose opener goes before it is drawn. After an uninstall the opener, Settings, is still there, so it has the keyboard again and Install isn't pressed.
 
-## Checks on 788ea58f
+## Checks on a3a072dd
 - `cargo fmt --all --check`: passed
-- `xvfb-run -a cargo test --workspace --no-fail-fast`: 2626 passed, 0 failed, 2 ignored
+- `xvfb-run -a cargo test --workspace --no-fail-fast`: 2759 passed, 0 failed, 1 ignored
 - `cargo clippy --workspace --all-targets -- -D warnings`: passed
 - `cargo xtask check-layout`, `check-deps`, `check-ids`: passed
 - `cargo check --workspace --tests --target x86_64-pc-windows-msvc`, with stand-ins for the C tools: passed
-- Two separate readings of the diff, both before e049a18; what came later was not read by anyone else.
+- 23 to 31 were read by somebody who wrote nothing. Mended after it: the card known by its place in the list, and a type in a file with another name. A second reading of that change found no fault.
+- At `5bda7778` `check-layout` failed (a test file over 500 lines); it is mended since `788ea58f`.
 
 ## Not checked
-- macOS: compiled and tested by you at e049a18; its files have not changed since, but `services/motion/mod.rs`, which uses them, has.
-- Windows only compiles; its test has not run.
+- macOS: not compiled since e049a18. Behind it now are the merge (`quiver-platform/src/macos/alert.rs`, `services/native_alert/sheet.rs`) and `services/motion/mod.rs`.
+- Windows only compiles; its tests have not run.
+- A held key on a real X11 session.
 - The end-to-end scenarios were not run, and nobody looked at the toast or the X on a screen.
 
 ## Chosen
@@ -75,5 +77,5 @@ What was written for 13 (`cb4e350a`) and for the way of 19:07Z (`3ad157bc`) is o
 - On Linux GTK now starts with Quiver and not with the first menu. The window doesn't wait for it.
 - Dialogs fade with the kit's own glide, not GPUI's `with_animation`.
 
-## A flaky test that was there before
-`quiver-state/src/arrow_details/invoke/starts_tests/silent_keychain.rs:448`, `a_start_after_a_stop_is_not_lost_with_the_start_before_it`, sometimes gets `UnderWay` instead of `Sent`: 2 of 700 runs at e049a18, 2 of 150 later, and once in a full run. That code is the same as at 42ba5067, so it was left alone. It may be a race in how starts are handled and not only a weak test.
+## The flaky test that was there before
+`a_start_after_a_stop_is_not_lost_with_the_start_before_it` in quiver-state is mended by claude/atlantis-shell (`d45c39fc`), which is now merged.
