@@ -52,7 +52,7 @@ impl CoreSettings {
             return;
         }
         if card.has_failed_since(&before) {
-            self.read_detail(part, |_, _| {}, cx);
+            self.read_detail(part, cx);
         }
         cx.notify();
     }
@@ -63,7 +63,8 @@ mod tests {
     use gpui::{Entity, TestAppContext};
     use quiver_state::core_api::Method;
     use quiver_state::domain::{
-        ConnectionStatus, DownloadFailure, DownloadJob, DownloadQueue, DownloadStage, DownloadVerb,
+        ArrowDetail, ConnectionStatus, DownloadFailure, DownloadJob, DownloadQueue, DownloadStage,
+        DownloadVerb,
     };
     use quiver_state::downloads::HostDownloads;
     use quiver_state::settings::{AvailableVersion, UpdateStep};
@@ -306,5 +307,46 @@ mod tests {
         });
         let toast = app.read_with(cx, |app, _| app.toast());
         assert_eq!(toast.unwrap().1.as_ref(), "Quiver Core is up to date");
+    }
+
+    fn row_at(commit: &str) -> ArrowDetail {
+        ArrowDetail {
+            installed_commit: commit.into(),
+            ..ArrowDetail::default()
+        }
+    }
+
+    #[gpui::test]
+    async fn an_answer_from_an_earlier_visit_of_the_host_is_dropped(cx: &mut TestAppContext) {
+        let (app, _core) = with_two_versions(cx);
+        let settings = core_settings(app.clone(), cx);
+        let host = app.read_with(cx, |app, _| app.services.host.clone());
+        for id in ["lab", HOST] {
+            host.enter(id);
+            wait_for(&settings, cx, |settings| settings.host == id).await;
+        }
+        let first_of_all = 1;
+        settings.update(cx, |settings, cx| {
+            settings.row_answered(CORE, first_of_all, Ok(row_at("old")), cx);
+        });
+        let commit = settings.read_with(cx, |settings, _| commit_of(settings));
+        assert_ne!(commit.as_deref(), Some("old"));
+    }
+
+    #[gpui::test]
+    fn nothing_new_is_told_only_when_the_newest_read_is_there(cx: &mut TestAppContext) {
+        let (app, _core) = with_two_versions(cx);
+        let settings = core_settings(app.clone(), cx);
+        settings.update(cx, |settings, cx| {
+            settings.updates.begin_check(CORE);
+            let card = settings.updates.card_mut(CORE);
+            card.found_nothing();
+            let [older, newest] = [(); 2].map(|()| card.reads.begin());
+            for (number, is_waiting) in [(older, true), (newest, false)] {
+                settings.row_answered(CORE, number, Ok(row_at("a1")), cx);
+                assert_eq!(settings.updates.card(CORE).is_check_sent, is_waiting);
+            }
+        });
+        assert!(app.read_with(cx, |app, _| app.toast()).is_some());
     }
 }

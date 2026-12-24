@@ -9,6 +9,8 @@ use crate::downloads::HostDownloads;
 use crate::i18n::Translator;
 use crate::{Error, Result};
 
+const UPDATE_RUN: &str = "_update";
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct UpdateCard {
     pub entry: Option<ArrowEntry>,
@@ -23,9 +25,20 @@ pub struct UpdateCard {
     newest_id: Option<String>,
     is_run_closed: bool,
     read_for: Option<(ArrowState, String)>,
+    seen_version: String,
+    has_found_nothing: bool,
+    has_job_since_click: bool,
+    was_unread_at_click: bool,
 }
 
 impl UpdateCard {
+    pub fn of_another_visit(&self) -> Self {
+        Self {
+            reads: self.reads.of_another_visit(),
+            ..Self::default()
+        }
+    }
+
     pub fn show(
         &mut self,
         entry: Option<ArrowEntry>,
@@ -37,15 +50,28 @@ impl UpdateCard {
         if seen == self.read_for {
             return None;
         }
-        let before = self.read_for.as_ref().map(|(_, version)| version);
-        let (state, version) = seen.clone().unzip();
-        let has_another_version =
-            before.is_some() && version.is_some() && before != version.as_ref();
-        if has_another_version || state == Some(ArrowState::Updating) {
-            self.forget_errors();
-        }
+        self.end_what_the_row_outlived();
         self.read_for = seen;
         self.entry.as_ref().map(|entry| entry.namespace.clone())
+    }
+
+    fn end_what_the_row_outlived(&mut self) {
+        let Some(entry) = &self.entry else {
+            return;
+        };
+        let is_updating = entry.state == ArrowState::Updating;
+        let seen = &self.seen_version;
+        let has_another_version =
+            !seen.is_empty() && !entry.version.is_empty() && *seen != entry.version;
+        if !entry.version.is_empty() {
+            self.seen_version = entry.version.clone();
+        }
+        if is_updating {
+            self.reads.expect_a_run();
+        }
+        if is_updating || has_another_version {
+            self.forget_errors();
+        }
     }
 
     pub fn hear(
@@ -64,13 +90,18 @@ impl UpdateCard {
             .filter(|job| job.concerns(&entry.namespace))
             .max_by_key(|job| parse_rfc3339_ms(&job.queued_at));
         let newest_id = newest.map(|job| job.id.clone());
+        let is_active = newest.is_some_and(|job| job.stage.is_active());
+        let is_another = newest_id.is_some() && newest_id != self.newest_id;
+        let has_newer_job = is_another && (is_active || self.newest_id.is_some());
         self.newest_job = NewestJob::of(entry, downloads, name_of, tr);
         self.is_run_closed = self.last_run().is_some_and(|last| {
             let job = last.job_id.as_ref();
             let is_job_closed = job.is_some_and(|job| downloads.closed_failures.contains(job));
             is_job_closed || closed_runs.contains(&ClosedRun::of(last))
         });
-        if newest_id.is_some() && newest_id != self.newest_id {
+        if has_newer_job {
+            self.has_job_since_click = true;
+            self.reads.expect_a_run();
             self.forget_errors();
         }
         self.newest_id = newest_id;
@@ -116,11 +147,22 @@ impl UpdateCard {
 
     pub fn begin_update(&mut self) {
         self.is_update_sent = true;
+        self.has_job_since_click = false;
+        self.was_unread_at_click = self.reads.row().is_none();
     }
 
     pub fn begin_check(&mut self) {
         self.is_check_sent = true;
+        self.has_found_nothing = false;
         self.forget_errors();
+    }
+
+    pub fn found_nothing(&mut self) {
+        self.has_found_nothing = true;
+    }
+
+    pub fn has_found_nothing(&self) -> bool {
+        self.has_found_nothing
     }
 
     pub fn checked(
@@ -128,6 +170,7 @@ impl UpdateCard {
         found: std::result::Result<Option<Release>, ActionFailure>,
     ) {
         self.is_check_sent = false;
+        self.has_found_nothing = false;
         match found {
             Ok(available) => {
                 self.available = available;
@@ -147,19 +190,27 @@ impl UpdateCard {
         if Self::has_begun(answer) || is_told_here {
             self.forget_errors();
         }
+        if Self::has_begun(answer) && self.was_unread_at_click && !self.has_job_since_click {
+            self.reads.end_run();
+        }
+        self.update_error = match self.has_job_since_click {
+            true => None,
+            false => Self::error_of(answer).or(self.update_error.take()),
+        };
+        if matches!(answer, Ok(StartAnswer::UpToDate)) {
+            self.available = None;
+            self.is_checked = true;
+        }
+    }
+
+    fn error_of(answer: &Result<StartAnswer>) -> Option<ActionFailure> {
         match answer {
-            Ok(StartAnswer::UpToDate) => {
-                self.available = None;
-                self.is_checked = true;
-            }
-            Ok(StartAnswer::ReleaseFailed(failure)) => {
-                self.update_error = Some(ActionFailure {
-                    status: None,
-                    message: failure.detail.clone(),
-                });
-            }
-            Ok(_) | Err(Error::Replaced { .. }) => {}
-            Err(error) => self.update_error = Some(error.into()),
+            Ok(StartAnswer::ReleaseFailed(failure)) => Some(ActionFailure {
+                status: None,
+                message: failure.detail.clone(),
+            }),
+            Ok(_) | Err(Error::Replaced { .. }) => None,
+            Err(error) => Some(error.into()),
         }
     }
 
@@ -189,17 +240,16 @@ impl UpdateCard {
             update_error: self.update_error.as_ref(),
             check_error: self.check_error.as_ref(),
             newest_job: &self.newest_job,
-            failed_run: self.failed_run(entry.state),
+            failed_run: self.failed_run(),
         }))
     }
 
-    fn failed_run(
-        &self,
-        state: ArrowState,
-    ) -> Option<&LastReturn> {
-        let last = self.last_run().filter(|_| !self.is_run_closed)?;
-        let has_failed = last.outcome == Outcome::Failed && state != ArrowState::Detached;
-        has_failed.then_some(last)
+    pub fn failed_run(&self) -> Option<&LastReturn> {
+        let is_detached = self.entry.as_ref()?.state == ArrowState::Detached;
+        let last = self.last_run()?;
+        let is_over = self.is_run_closed || self.reads.is_over(last);
+        let has_failed = last.outcome == Outcome::Failed && last.method == UPDATE_RUN;
+        (has_failed && !is_over && !is_detached).then_some(last)
     }
 
     fn forget_errors(&mut self) {

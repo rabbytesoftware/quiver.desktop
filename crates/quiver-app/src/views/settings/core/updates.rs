@@ -4,7 +4,7 @@ use gpui::{App, Context, Entity, WeakEntity};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::{ActionFailure, StartAnswer, StartRequest};
 use quiver_state::arrow_details::tries::ClosedRun;
-use quiver_state::domain::{ConnectionStatus, Outcome};
+use quiver_state::domain::{ArrowDetail, ConnectionStatus};
 use quiver_state::extensions::version_shown;
 use quiver_state::i18n::en::{screens, settings as keys};
 use quiver_state::i18n::{Params, Translator};
@@ -29,7 +29,7 @@ impl CoreSettings {
                 .filter(|_| part.is_updated_by(&self.host))
                 .cloned();
             if self.updates.card_mut(part).show(entry).is_some() {
-                self.read_detail(part, |_, _| {}, cx);
+                self.read_detail(part, cx);
             }
         }
         self.read_jobs(cx);
@@ -44,32 +44,56 @@ impl CoreSettings {
             return;
         }
         for part in QuiverPart::ALL {
-            self.read_detail(part, |_, _| {}, cx);
+            self.read_detail(part, cx);
         }
     }
 
     pub(super) fn read_detail(
         &mut self,
         part: QuiverPart,
-        and_then: impl FnOnce(&mut Self, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
         let card = self.updates.card_mut(part);
         let Some(entry) = &card.entry else {
-            return and_then(self, cx);
+            return self.tell_nothing_found(part, cx);
         };
         let (namespace, number) = (entry.namespace.clone(), card.reads.begin());
         let api = self.app.read(cx).services.api.clone();
         self.ask(
             async move { fetch_arrow_detail(api.as_ref(), &namespace).await },
-            move |settings, detail, cx| {
-                settings.updates.card_mut(part).read(number, detail.ok());
-                settings.keep_the_run_of_the_job(part, cx);
-                settings.read_jobs(cx);
-                and_then(settings, cx);
-            },
+            move |settings, detail, cx| settings.row_answered(part, number, detail, cx),
             cx,
         );
+    }
+
+    pub(super) fn row_answered(
+        &mut self,
+        part: QuiverPart,
+        number: u64,
+        detail: Result<ArrowDetail>,
+        cx: &mut Context<Self>,
+    ) {
+        let card = self.updates.card_mut(part);
+        if !card.reads.is_newest(number) {
+            return;
+        }
+        if let Err(error) = &detail {
+            log::warn!("a part of Quiver could not be read: {error}");
+        }
+        card.read(number, detail.ok());
+        self.keep_the_run_of_the_job(part, cx);
+        self.read_jobs(cx);
+        self.tell_nothing_found(part, cx);
+    }
+
+    fn tell_nothing_found(
+        &mut self,
+        part: QuiverPart,
+        cx: &mut Context<Self>,
+    ) {
+        if self.updates.card(part).has_found_nothing() {
+            self.checked(part, Ok(None), cx);
+        }
     }
 
     pub fn take(
@@ -103,10 +127,8 @@ impl CoreSettings {
                 if found != Ok(None) {
                     return settings.checked(part, found, cx);
                 }
-                let tell = move |settings: &mut Self, cx: &mut Context<Self>| {
-                    settings.checked(part, found, cx);
-                };
-                settings.read_detail(part, tell, cx);
+                settings.updates.card_mut(part).found_nothing();
+                settings.read_detail(part, cx);
             },
             cx,
         );
@@ -225,8 +247,7 @@ fn close_what_failed(
             .downloads
             .close_failure(&request.host, &failed.job);
     }
-    let last = before.last_run();
-    if let Some(last) = last.filter(|last| last.outcome == Outcome::Failed) {
+    if let Some(last) = before.failed_run() {
         let run = ClosedRun::of(last);
         let tries = app.services.starts.tries();
         tries.close_run(&request.host, &request.namespace, &run);

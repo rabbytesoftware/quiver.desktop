@@ -8,6 +8,14 @@ pub struct QuiverUpdates {
 }
 
 impl QuiverUpdates {
+    pub fn of_another_visit(&self) -> Self {
+        Self {
+            desktop: self.desktop.of_another_visit(),
+            core: self.core.of_another_visit(),
+            round: Vec::new(),
+        }
+    }
+
     pub fn card(
         &self,
         part: QuiverPart,

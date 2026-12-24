@@ -40,13 +40,14 @@ fn update_rows(facts: &UpdateFacts<'_>) -> UpdateRows {
     let failed = what_failed(facts).filter(|_| !is_updating);
     let before = failed_before(facts).filter(|_| !is_updating);
     let answer = failed.map(|(_, error)| error.message.clone());
+    let problem = answer.or(before);
     UpdateRows {
         installed: Some(facts.installed.name.clone()).filter(|name| !name.is_empty()),
         available: match available_version(facts) {
-            AvailableVersion::UpToDate if before.is_some() => AvailableVersion::Unknown,
+            AvailableVersion::UpToDate if problem.is_some() => AvailableVersion::Unknown,
             available => available,
         },
-        problem: answer.or(before),
+        problem,
         retry: failed
             .filter(|(_, error)| is_retryable(error))
             .map(|(step, _)| step),

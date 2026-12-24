@@ -176,11 +176,12 @@ fn a_run_that_failed_is_told_once_nothing_else_goes_on() {
 }
 
 #[test]
-fn what_is_available_is_unknown_until_a_check_succeeded() {
+fn what_is_available_is_unknown_until_the_last_check_succeeded() {
     let refused = failure(None);
     for (is_checked, check_error, wanted) in [
         (false, None, AvailableVersion::Unknown),
         (false, Some(&refused), AvailableVersion::Unknown),
+        (true, Some(&refused), AvailableVersion::Unknown),
         (true, None, AvailableVersion::UpToDate),
     ] {
         let rows = update_rows(&UpdateFacts {

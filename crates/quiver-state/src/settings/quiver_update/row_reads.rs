@@ -1,6 +1,7 @@
 mod read_row;
 
 use super::FailedUpdate;
+use crate::domain::LastReturn;
 
 pub use read_row::ReadRow;
 
@@ -10,9 +11,18 @@ pub struct RowReads {
     row: Option<ReadRow>,
     has_failed: bool,
     at_failure: Option<(String, String)>,
+    run_that_is_over: Option<LastReturn>,
+    is_next_run_over: bool,
 }
 
 impl RowReads {
+    pub fn of_another_visit(&self) -> Self {
+        Self {
+            newest: self.newest,
+            ..Self::default()
+        }
+    }
+
     pub fn begin(&mut self) -> u64 {
         self.newest += 1;
         self.newest
@@ -51,7 +61,53 @@ impl RowReads {
                 false => Some((failed.job.clone(), commit)),
             };
         }
+        self.end_older_run(&row);
         self.row = Some(row);
+        self.end_run_of(failed);
+    }
+
+    pub fn end_run(&mut self) {
+        match &self.row {
+            Some(row) => self.run_that_is_over = row.last_run.clone(),
+            None => self.is_next_run_over = true,
+        }
+    }
+
+    pub fn expect_a_run(&mut self) {
+        self.is_next_run_over = false;
+    }
+
+    pub fn is_over(
+        &self,
+        run: &LastReturn,
+    ) -> bool {
+        self.run_that_is_over.as_ref() == Some(run)
+    }
+
+    fn end_older_run(
+        &mut self,
+        row: &ReadRow,
+    ) {
+        if std::mem::take(&mut self.is_next_run_over) {
+            self.run_that_is_over = row.last_run.clone();
+        }
+        let before = self.row.as_ref();
+        if let Some(before) = before.filter(|before| row.has_moved_from(&before.commit)) {
+            self.run_that_is_over = before.last_run.clone();
+        }
+    }
+
+    fn end_run_of(
+        &mut self,
+        failed: Option<&FailedUpdate>,
+    ) {
+        let Some(failed) = failed.filter(|failed| self.was_updated_since(failed)) else {
+            return;
+        };
+        let run = self.row.as_ref().and_then(|row| row.last_run.as_ref());
+        if let Some(run) = run.filter(|run| run.is_of(&failed.job)) {
+            self.run_that_is_over = Some(run.clone());
+        }
     }
 
     pub fn was_updated_since(

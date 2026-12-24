@@ -87,7 +87,11 @@ impl CoreSettings {
             return;
         }
         let was_wanted = self.is_config_wanted;
-        *self = Self::of_host(self.app.clone(), cx);
+        let updates = self.updates.of_another_visit();
+        *self = Self {
+            updates,
+            ..Self::of_host(self.app.clone(), cx)
+        };
         self.read_parts(cx);
         if was_wanted {
             self.want_config(cx);
