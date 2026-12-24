@@ -14,8 +14,8 @@ use crate::model::AppModel;
 use crate::views::starting;
 
 pub const CONSENT_MODAL: &str = "consent";
-const CONFIRM: &str = "consent-confirm";
-const CANCEL: &str = "consent-cancel";
+const CONFIRM: &str = "consent.confirm";
+const CANCEL: &str = "consent.cancel";
 
 struct ConsentDialog {
     app: Entity<AppModel>,

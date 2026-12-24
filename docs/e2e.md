@@ -78,7 +78,8 @@ Per-test isolation comes from `run-native.sh` (it runs every test alone with `--
 freshly seeded stand-in, and `QUIVER_E2E_TEST_NAME`). Ids the views report are listed in
 `crates/quiver-app/src/views/README.md`; the ones the scenarios rely on beyond the screen/tile/sidebar ones are
 `sidebar.build` (state: `core <build>; app <build>`), `console.line.<n>` (label: the row text, state: `log:<level>`,
-`cmd`, `out:stdout|stderr`, `note:<tone>`), `tile.<namespace>.badge` (label: the badge text) and the `[focused]`
+`cmd`, `out:stdout|stderr`, `note:<tone>`), `consent` (the dialog that asks for permissions, label: its title) with
+`consent.confirm` and `consent.cancel`, `tile.<namespace>.badge` (label: the badge text) and the `[focused]`
 suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `connection.ready:<id>`,
 `route:<path>`.
 
