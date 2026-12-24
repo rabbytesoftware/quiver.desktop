@@ -123,7 +123,7 @@ impl RenderOnce for Input {
         let palette = cx.quiver().palette;
         let (line, editor) = (self.line(&palette, window, cx), self.editor());
         let selector = self.id.to_string();
-        let shown = shown_in_focus(&self.id, &self.state, window, cx);
+        let shown = shown_in_focus(&self.id, &self.state, BORDER, window, cx);
         let field = one_line(div().id(self.id))
             .debug_selector(move || selector)
             .relative()

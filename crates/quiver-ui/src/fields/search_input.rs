@@ -19,6 +19,7 @@ use crate::style::ids::child_id;
 use crate::style::palette::Palette;
 
 const HEIGHT: f32 = 34.0;
+const NO_BORDER: f32 = 0.0;
 const LEFT: f32 = 10.0;
 const RIGHT: f32 = 5.0;
 const GAP: f32 = 8.0;
@@ -167,7 +168,7 @@ impl RenderOnce for SearchInput {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let shown = shown_in_focus(&self.id, &self.state, window, cx);
+        let shown = shown_in_focus(&self.id, &self.state, NO_BORDER, window, cx);
         let state = self.state.read(cx);
         let value = state.value();
         let is_focused = state.focus_handle(cx).is_focused(window);

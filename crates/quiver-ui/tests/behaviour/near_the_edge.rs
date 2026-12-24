@@ -2,7 +2,7 @@ use gpui::prelude::*;
 use gpui::{
     div, point, px, Context, Entity, Modifiers, Pixels, TestAppContext, VisualTestContext, Window,
 };
-use quiver_ui::{Input, InputState, ScrollArea};
+use quiver_ui::{Input, InputLook, InputState, ScrollArea};
 
 use crate::{focus_first, open};
 
@@ -22,7 +22,7 @@ impl Render for NearTheEdge {
     ) -> impl IntoElement {
         let page = div()
             .child(div().h(px(self.above)))
-            .child(Input::new("field", &self.field))
+            .child(Input::new("field", &self.field).look(InputLook::Setting))
             .child(div().h(px(BELOW)));
         div()
             .size(px(VIEW))
@@ -45,10 +45,12 @@ fn moved_by(
     before - cx.debug_bounds("field").unwrap().top()
 }
 
-fn click_the_top(cx: &mut VisualTestContext) {
+fn click_below_the_top(
+    down: f32,
+    cx: &mut VisualTestContext,
+) {
     let top = cx.debug_bounds("field").unwrap().origin;
-    let just_inside = point(px(30.0), px(4.0));
-    cx.simulate_click(top + just_inside, Modifiers::none());
+    cx.simulate_click(top + point(px(30.0), px(down)), Modifiers::none());
     assert!(cx.update(|window, cx| window.focused(cx).is_some()));
 }
 
@@ -56,7 +58,12 @@ fn click_the_top(cx: &mut VisualTestContext) {
 fn a_click_moves_only_a_field_that_is_cut(cx: &mut TestAppContext) {
     const CLOSE: f32 = 150.0;
     const CUT: f32 = 185.0;
-    assert_eq!(moved_by(CLOSE, cx, click_the_top), px(0.0));
+    const ON_THE_BORDER: f32 = 0.5;
+    const INSIDE: f32 = 4.0;
+    for down in [ON_THE_BORDER, INSIDE] {
+        let moved = moved_by(CLOSE, cx, |cx| click_below_the_top(down, cx));
+        assert_eq!(moved, px(0.0), "{down}");
+    }
     assert!(moved_by(CLOSE, cx, focus_first) > px(0.0));
-    assert!(moved_by(CUT, cx, click_the_top) > px(0.0));
+    assert!(moved_by(CUT, cx, |cx| click_below_the_top(INSIDE, cx)) > px(0.0));
 }
