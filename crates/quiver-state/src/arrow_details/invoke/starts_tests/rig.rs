@@ -14,6 +14,13 @@ pub(super) fn rig() -> Rig {
 }
 
 pub(super) fn rig_with(saved: SavedSettings) -> Rig {
+    rig_with_limits(saved, KeychainLimits::default())
+}
+
+pub(super) fn rig_with_limits(
+    saved: SavedSettings,
+    limits: KeychainLimits,
+) -> Rig {
     let api = FakeCoreApi::with_examples().unwrap();
     api.route(Method::Get, &format!("{PATH}/manifest"), manifest());
     for method in ["install", "execute", "stop", "backup", "uninstall"] {
@@ -31,6 +38,7 @@ pub(super) fn rig_with(saved: SavedSettings) -> Rig {
         saved.clone(),
         QueryClient::new(),
         Arc::new(release.clone()),
+        limits,
     );
     Rig {
         api,

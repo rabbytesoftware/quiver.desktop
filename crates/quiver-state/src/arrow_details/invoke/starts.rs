@@ -1,7 +1,11 @@
 use std::sync::Arc;
 
+use futures_util::future::FutureExt;
+use tokio::time::Instant;
+
 use super::attempt::Attempt;
-use super::{OwnRelease, StartAnswer, StartRequest};
+use super::clicks::Clicks;
+use super::{KeychainLimits, OwnRelease, StartAnswer, StartRequest};
 use crate::arrow_details::banner::UNINSTALL;
 use crate::core_api::CoreApi;
 use crate::domain::ArrowDetail;
@@ -22,6 +26,8 @@ pub struct Starts {
     pub(super) saved: SavedSettings,
     pub(super) queries: QueryClient,
     pub(super) release: Arc<dyn OwnRelease>,
+    pub(super) limits: KeychainLimits,
+    clicks: Clicks,
 }
 
 impl Starts {
@@ -32,6 +38,7 @@ impl Starts {
         saved: SavedSettings,
         queries: QueryClient,
         release: Arc<dyn OwnRelease>,
+        limits: KeychainLimits,
     ) -> Self {
         Self {
             api,
@@ -40,6 +47,8 @@ impl Starts {
             saved,
             queries,
             release,
+            limits,
+            clicks: Clicks::default(),
         }
     }
 
@@ -65,25 +74,20 @@ impl Starts {
         }
     }
 
-    pub(super) async fn saved_values(
-        &self,
-        host: &str,
-        detail: &ArrowDetail,
-    ) -> Result<Variables> {
-        self.saved
-            .values_for_run(host, &detail.namespace, &detail.variables)
-            .await
-    }
-
     pub(super) async fn values_to_end(
         &self,
         host: &str,
         detail: &ArrowDetail,
+        until: Instant,
     ) -> Variables {
-        self.saved_values(host, detail).await.unwrap_or_else(|err| {
-            log::warn!("{}: ending without its values: {err}", detail.namespace);
-            Variables::new()
-        })
+        let namespace = &detail.namespace;
+        self.saved
+            .values_to_end(host, namespace, &detail.variables, until)
+            .await
+            .unwrap_or_else(|err| {
+                log::warn!("{namespace}: ending without its values: {err}");
+                Variables::new()
+            })
     }
 
     pub(super) fn read_library_again(&self) {
@@ -95,8 +99,15 @@ impl Starts {
         &self,
         request: &StartRequest,
     ) -> Result<StartAnswer> {
-        let api = self.pinned_to(&request.host).await?;
-        Attempt::new(self, request, api).run().await
+        let (starts, sent) = (self.clone(), request.clone());
+        let begin = |replaced| {
+            let answer = async move {
+                let api = starts.pinned_to(&sent.host).await?;
+                Attempt::new(&starts, &sent, api, replaced).run().await
+            };
+            answer.boxed()
+        };
+        self.clicks.answer_to(request, begin).await
     }
 
     pub async fn uninstall(
@@ -104,9 +115,11 @@ impl Starts {
         host: &str,
         namespace: &str,
     ) -> Result<RemovalAnswer> {
+        self.clicks.replace(host, namespace);
         let api = self.pinned_to(host).await?;
         let detail = fetch_arrow_detail(api.as_ref(), namespace).await?;
-        let variables = self.values_to_end(host, &detail).await;
+        let until = Instant::now() + self.limits.to_end;
+        let variables = self.values_to_end(host, &detail, until).await;
         self.still_on(host)?;
         let answer = Mutations::new(api, self.queries.clone())
             .execute(namespace, UNINSTALL, &variables)

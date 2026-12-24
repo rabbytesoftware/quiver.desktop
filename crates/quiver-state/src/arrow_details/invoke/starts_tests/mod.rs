@@ -3,6 +3,7 @@ mod hosts;
 mod own_release;
 mod rig;
 mod secrets;
+mod silent_keychain;
 
 use std::sync::Mutex;
 

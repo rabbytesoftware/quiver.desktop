@@ -159,12 +159,19 @@ from the list. From the moment a host is removed nothing is saved for it.
 
 The system can show a question for the keychain and keep it open for minutes. Only what needs that very secret waits:
 
-- A run reads the secrets of its own arrow, and the ones it doesn't have are asked for once, however many runs wait.
+- A run reads only the secrets of its own arrow. Each is asked for once, however many runs wait for it.
+- Stop and Uninstall wait at most 3 seconds, and are then sent without the secrets that didn't come. A restart stops the
+  arrow in the same way, and starts it when the secrets are there. When the keychain refuses at once, a restart says so
+  and stops nothing.
+- A run waits at most 60 seconds, says that the keychain didn't answer, and is never sent later. `KeychainLimits` has both
+  times.
+- The same click on an arrow, while the first is under way, gets the answer of the first. Another click replaces a run
+  that waits for a secret. A stop is never replaced.
 - A run reads the file again after the keychain answered. When its accounts changed meanwhile, it asks for the new ones.
 
 Locks are taken in this order, and none is held while one before it is taken: `seen` of a host's messages, `writing`,
 and last the ones inside a store, the file, the keychain, or the list of secrets being read. None is held while the
-keychain is asked.
+keychain is asked. `seen` is held until a message was followed, so a removal never overtakes the switch before it.
 
 ### Hosts without the new routes
 

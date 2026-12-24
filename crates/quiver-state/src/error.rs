@@ -15,6 +15,10 @@ pub enum Error {
     SettingsFile(String),
     #[error("{variable}: {message}")]
     Keychain { variable: String, message: String },
+    #[error("the keychain did not answer for {namespace}")]
+    KeychainSilent { namespace: String },
+    #[error("another action on {namespace} came after this one")]
+    Replaced { namespace: String },
     #[error("{namespace} did not stop")]
     NotStopped { namespace: String },
     #[error("Quiver is connected to another host now")]

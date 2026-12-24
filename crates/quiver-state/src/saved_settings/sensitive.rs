@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use tokio::time::{timeout_at, Instant};
+
 use super::keychain::{refused, Reading};
 use super::run_plan::RunPlan;
 use super::{hold, SavedSettings, SecretName};
@@ -103,5 +105,27 @@ impl SavedSettings {
                 return values;
             }
         }
+    }
+
+    pub async fn values_to_end(
+        &self,
+        host: &str,
+        arrow: &str,
+        variables: &[ArrowVariable],
+        until: Instant,
+    ) -> crate::Result<BTreeMap<String, String>> {
+        self.fit(host, arrow, variables)?;
+        let plan = self.plan(host, arrow, variables)?;
+        let readings = self.ask_for(&plan);
+        let mut values = plan.known;
+        for (account, reading) in readings {
+            match timeout_at(until, reading).await {
+                Ok(Ok(answer)) => {
+                    values.extend(answer.map(|value| (account.variable, value)));
+                }
+                _ => log::warn!("{arrow}: ending without {}", account.variable),
+            }
+        }
+        Ok(values)
     }
 }

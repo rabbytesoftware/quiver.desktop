@@ -1,0 +1,267 @@
+use std::sync::mpsc;
+use std::time::Duration;
+
+use tokio::sync::oneshot;
+
+use self::rig::rig_with_limits;
+use super::*;
+
+const OTHER: &str = "github.com/acme/other@stable";
+const LONG: Duration = Duration::from_secs(3600);
+
+const NOT_AT_ALL: KeychainLimits = KeychainLimits {
+    to_end: Duration::ZERO,
+    to_run: Duration::ZERO,
+};
+
+const ONLY_TO_RUN: KeychainLimits = KeychainLimits {
+    to_end: Duration::ZERO,
+    to_run: LONG,
+};
+
+struct Question {
+    is_open: oneshot::Receiver<()>,
+    answer: mpsc::Sender<()>,
+}
+
+fn next_question(secrets: &MemorySecrets) -> Question {
+    let (open, is_open) = oneshot::channel();
+    let (answer, answered) = mpsc::channel();
+    secrets.before_next_use(move || {
+        open.send(()).unwrap();
+        answered.recv().ok();
+    });
+    Question { is_open, answer }
+}
+
+fn silent_rig(limits: KeychainLimits) -> (Rig, MemorySecrets) {
+    let secrets = MemorySecrets::default();
+    let file = Arc::new(MemorySettingsFile::default());
+    let saved = SavedSettings::new(file, Arc::new(secrets.clone()));
+    (rig_with_limits(saved, limits), secrets)
+}
+
+async fn filled_rig(limits: KeychainLimits) -> (Rig, MemorySecrets) {
+    let (rig, secrets) = silent_rig(limits);
+    let port = variable("GAME_PORT", "number", false);
+    rig.save(GAME, &port, "25565").await;
+    rig.save(GAME, &token(), "hunter2").await;
+    (rig, secrets)
+}
+
+fn request(action: Action) -> StartRequest {
+    StartRequest {
+        allowed: internet(&["GAME_PORT"]),
+        ..StartRequest::new(LOCAL_CONNECTION_ID, GAME, action)
+    }
+}
+
+fn backup() -> StartRequest {
+    request(Action::Run("backup".into()))
+}
+
+fn sent(
+    method: &str,
+    pairs: Value,
+) -> (String, Option<Value>) {
+    (format!("{RUN}/{method}"), values(pairs))
+}
+
+fn stops_when_asked(
+    rig: &Rig,
+    then: impl Fn() + Send + Sync + 'static,
+) {
+    rig.in_library(ArrowState::Running);
+    let arrows = rig.arrows.clone();
+    rig.api
+        .route_fn(Method::Post, &format!("{RUN}/stop"), move |_| {
+            arrows.apply_runtime_update(RuntimeUpdate {
+                namespace: GAME.into(),
+                state: ArrowState::Ready,
+                ..RuntimeUpdate::default()
+            });
+            then();
+            async {
+                Ok(ApiResult {
+                    status: 202,
+                    data: None,
+                })
+            }
+        });
+}
+
+async fn uninstall(rig: &Rig) {
+    rig.starts
+        .uninstall(LOCAL_CONNECTION_ID, GAME)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn an_open_question_about_another_arrow_delays_nothing() {
+    let (rig, secrets) = silent_rig(KeychainLimits::default());
+    rig.save(OTHER, &token(), "one").await;
+    let question = next_question(&secrets);
+    let saved = rig.saved.clone();
+    let other = tokio::spawn(async move {
+        let variables = [token()];
+        saved
+            .values_for_run(LOCAL_CONNECTION_ID, OTHER, &variables)
+            .await
+    });
+    question.is_open.await.unwrap();
+    rig.starts.start(&backup()).await.unwrap();
+    rig.save(GAME, &token(), "hunter2").await;
+    rig.starts.start(&backup()).await.unwrap();
+    rig.ask(Action::Stop).await;
+    uninstall(&rig).await;
+    let with_token = || json!({"TOKEN": "hunter2"});
+    assert_eq!(
+        rig.posts(),
+        [
+            sent("backup", json!({})),
+            sent("backup", with_token()),
+            sent("stop", with_token()),
+            sent("uninstall", with_token()),
+        ]
+    );
+    question.answer.send(()).unwrap();
+    let expected = [("TOKEN".to_string(), "one".to_string())].into();
+    assert_eq!(other.await.unwrap(), Ok(expected));
+}
+
+#[tokio::test]
+async fn an_open_question_of_the_clean_up_delays_nothing() {
+    let (rig, secrets) = filled_rig(KeychainLimits::default()).await;
+    rig.save(OTHER, &token(), "one").await;
+    rig.saved.clean_up(LOCAL_CONNECTION_ID).await.unwrap();
+    let question = next_question(&secrets);
+    rig.saved.forget(LOCAL_CONNECTION_ID, OTHER).unwrap();
+    let cleaned = rig.saved.clean_up(LOCAL_CONNECTION_ID);
+    question.is_open.await.unwrap();
+    rig.starts.start(&backup()).await.unwrap();
+    rig.ask(Action::Stop).await;
+    let all = || json!({"GAME_PORT": "25565", "TOKEN": "hunter2"});
+    assert_eq!(rig.posts(), [sent("backup", all()), sent("stop", all())]);
+    question.answer.send(()).unwrap();
+    cleaned.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_stop_and_an_uninstall_go_without_a_secret_that_does_not_come() {
+    let (rig, secrets) = filled_rig(NOT_AT_ALL).await;
+    let question = next_question(&secrets);
+    rig.ask(Action::Stop).await;
+    uninstall(&rig).await;
+    let ordinary = || json!({"GAME_PORT": "25565"});
+    let without = [sent("stop", ordinary()), sent("uninstall", ordinary())];
+    assert_eq!(rig.posts(), without);
+    question.answer.send(()).unwrap();
+}
+
+#[tokio::test]
+async fn a_run_whose_secret_does_not_come_says_so_and_is_never_sent_later() {
+    let (rig, secrets) = filled_rig(NOT_AT_ALL).await;
+    let question = next_question(&secrets);
+    let silent = Error::KeychainSilent {
+        namespace: GAME.into(),
+    };
+    assert_eq!(rig.starts.start(&backup()).await, Err(silent));
+    question.answer.send(()).unwrap();
+    let variables = [token()];
+    let answered = rig
+        .saved
+        .values_for_run(LOCAL_CONNECTION_ID, GAME, &variables)
+        .await;
+    let expected = [("TOKEN".to_string(), "hunter2".to_string())].into();
+    assert_eq!(answered, Ok(expected));
+    assert_eq!(rig.posts(), []);
+}
+
+#[tokio::test]
+async fn a_restart_stops_at_once_and_starts_with_the_secret_when_it_comes() {
+    let (rig, secrets) = filled_rig(ONLY_TO_RUN).await;
+    let question = next_question(&secrets);
+    stops_when_asked(&rig, move || question.answer.send(()).unwrap());
+    let answer = rig.starts.start(&request(Action::Restart)).await;
+    assert_eq!(answer, Ok(StartAnswer::Sent));
+    assert_eq!(
+        rig.posts(),
+        [
+            sent("stop", json!({"GAME_PORT": "25565"})),
+            sent("execute", json!({"GAME_PORT": "25565", "TOKEN": "hunter2"})),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_restart_never_starts_with_a_value_that_became_invalid_meanwhile() {
+    let (rig, secrets) = filled_rig(ONLY_TO_RUN).await;
+    let question = next_question(&secrets);
+    let saved = rig.saved.clone();
+    stops_when_asked(&rig, move || {
+        let loose = variable("GAME_PORT", "string", false);
+        let save = saved.save(LOCAL_CONNECTION_ID, GAME, &loose, "70000");
+        save.now_or_never().unwrap().unwrap();
+        question.answer.send(()).unwrap();
+    });
+    let answer = rig.starts.start(&request(Action::Restart)).await;
+    let invalid = vec![("GAME_PORT".into(), FieldError::AboveMax(65535.0))];
+    assert_eq!(answer, Ok(StartAnswer::FixValues(invalid)));
+    let stop = sent("stop", json!({"GAME_PORT": "25565"}));
+    assert_eq!(rig.posts(), [stop]);
+}
+
+#[tokio::test]
+async fn a_restart_whose_secret_does_not_come_only_stops() {
+    let (rig, secrets) = filled_rig(NOT_AT_ALL).await;
+    let question = next_question(&secrets);
+    stops_when_asked(&rig, || ());
+    let silent = Error::KeychainSilent {
+        namespace: GAME.into(),
+    };
+    let answer = rig.starts.start(&request(Action::Restart)).await;
+    assert_eq!(answer, Err(silent));
+    let stop = sent("stop", json!({"GAME_PORT": "25565"}));
+    assert_eq!(rig.posts(), [stop]);
+    question.answer.send(()).unwrap();
+}
+
+#[tokio::test]
+async fn the_same_click_while_a_run_waits_is_one_request() {
+    let (rig, secrets) = filled_rig(ONLY_TO_RUN).await;
+    let question = next_question(&secrets);
+    let click = backup();
+    let answers = tokio::join!(rig.starts.start(&click), rig.starts.start(&click), async {
+        question.is_open.await.unwrap();
+        question.answer.send(()).unwrap();
+    });
+    let both = (Ok(StartAnswer::Sent), Ok(StartAnswer::Sent));
+    assert_eq!((answers.0, answers.1), both);
+    let all = json!({"GAME_PORT": "25565", "TOKEN": "hunter2"});
+    assert_eq!(rig.posts(), [sent("backup", all)]);
+}
+
+#[tokio::test]
+async fn another_click_replaces_a_run_that_waits() {
+    for (action, method) in [(Some(Action::Stop), "stop"), (None, "uninstall")] {
+        let (rig, secrets) = filled_rig(ONLY_TO_RUN).await;
+        let question = next_question(&secrets);
+        let click = backup();
+        let then = async {
+            question.is_open.await.unwrap();
+            match action {
+                Some(action) => drop(rig.ask(action).await),
+                None => uninstall(&rig).await,
+            }
+            question.answer.send(()).unwrap();
+        };
+        let (answer, ()) = tokio::join!(rig.starts.start(&click), then);
+        let replaced = Error::Replaced {
+            namespace: GAME.into(),
+        };
+        assert_eq!(answer, Err(replaced));
+        let only = sent(method, json!({"GAME_PORT": "25565"}));
+        assert_eq!(rig.posts(), [only]);
+    }
+}
