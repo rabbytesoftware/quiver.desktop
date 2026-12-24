@@ -1,2 +1,5 @@
 ## 16:27Z
 A change to the protocol. STATUS.md may have more than two lines: after a blank line, the text of an open question (file and line, what you'd choose and why), and at the end the report. Only about the code, in your own words, nothing from the brief. That is where questions and reports are read; answers come here. A question that is answered goes out of the file, and line 1 is WORKING again as long as you have other work.
+
+## 16:37Z
+Yes: as you'd choose. The type in quiver-platform, the Linux reading beside the GTK thread in quiver-app/src/services, listed in docs/architecture.md with the others, no new dependency. It also hears of a change while Quiver runs (the setting's notify signal). Since the portal isn't read, the clock's 12 or 24 hours stays as it is.
