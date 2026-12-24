@@ -1,39 +1,23 @@
 use std::collections::BTreeMap;
 
-use super::{hold, SaveOutcome, SavedArrow, SavedSettings, SecretName};
+use super::keychain::refused;
+use super::{hold, SaveOutcome, SavedArrow, SavedSettings, SecretName, NOTHING};
 use crate::domain::ArrowVariable;
-use crate::Error;
-
-const NOTHING: &str = "";
-const ACCOUNT_IN_USE: &str = "its account still has the secret of another version";
 
 pub fn is_sensitive(variable: &ArrowVariable) -> bool {
     variable.sensitive == Some(true)
 }
 
-fn refused(
-    name: &SecretName,
-    message: String,
-) -> Error {
-    Error::Keychain {
-        variable: name.variable.clone(),
-        message,
-    }
-}
-
 impl SavedSettings {
-    fn write_secret(
+    fn keep_for_next_run(
         &self,
         name: &SecretName,
         value: &str,
     ) -> crate::Result<()> {
-        self.rename_moved(&name.host)?;
-        if self.read_host(&name.host)?.is_used_by_another(name) {
-            return Err(refused(name, ACCOUNT_IN_USE.into()));
-        }
-        self.secrets
-            .set(name, value)
-            .map_err(|message| refused(name, message))
+        self.save_ordinary(name, NOTHING)?;
+        self.for_next_run
+            .update(|kept| kept.insert(name.clone(), value.into()));
+        Ok(())
     }
 
     pub(super) fn save_sensitive(
@@ -44,35 +28,13 @@ impl SavedSettings {
         let using = hold(&self.using_keychain);
         if let Err(err) = self.write_secret(name, value) {
             log::warn!("saved settings: {err}");
-            self.for_next_run
-                .update(|kept| kept.insert(name.clone(), value.into()));
-            self.save_ordinary(name, NOTHING)?;
+            self.keep_for_next_run(name, value)?;
             return Ok(SaveOutcome::ForNextRun);
         }
-        self.record_in_keychain(name)?;
         self.drop_for_next_run(|kept| kept == name);
         drop(using);
         self.settle(&name.host);
         Ok(SaveOutcome::Saved)
-    }
-
-    fn record_in_keychain(
-        &self,
-        name: &SecretName,
-    ) -> crate::Result<()> {
-        self.change_host(&name.host, |saved| {
-            saved.to_delete.remove(name);
-            let arrow = saved.arrows.entry(name.arrow.clone()).or_default();
-            arrow.values.remove(&name.variable);
-            let before = arrow
-                .keychain
-                .insert(name.variable.clone(), name.arrow.clone());
-            let Some(owner) = before.filter(|owner| *owner != name.arrow) else {
-                return;
-            };
-            let owned = SecretName::new(&name.host, &owner, &name.variable);
-            saved.to_delete.insert(owned);
-        })
     }
 
     pub(super) fn protect(
@@ -153,67 +115,5 @@ impl SavedSettings {
             values.insert(name.variable, value);
         }
         Ok(values)
-    }
-
-    fn delete_leftovers(
-        &self,
-        host: &str,
-    ) -> crate::Result<()> {
-        let saved = self.read_host(host)?;
-        let unused = saved.to_delete.iter().filter(|name| !saved.is_used(name));
-        for name in unused {
-            self.secrets
-                .delete(name)
-                .map_err(|message| refused(name, message))?;
-            self.change_host(host, |saved| {
-                saved.to_delete.remove(name);
-            })?;
-        }
-        Ok(())
-    }
-
-    fn rename_secret(
-        &self,
-        from: &SecretName,
-        to: &SecretName,
-    ) -> crate::Result<()> {
-        let value = self
-            .secrets
-            .get(from)
-            .map_err(|message| refused(from, message))?;
-        let written = match value {
-            Some(value) => self.secrets.set(to, &value),
-            None => self.secrets.delete(to),
-        };
-        written.map_err(|message| refused(to, message))?;
-        self.record_in_keychain(to)
-    }
-
-    fn rename_moved(
-        &self,
-        host: &str,
-    ) -> crate::Result<()> {
-        while let Some((from, to)) = self.read_host(host)?.next_rename(host) {
-            self.rename_secret(&from, &to)?;
-        }
-        Ok(())
-    }
-
-    fn try_to_settle(
-        &self,
-        host: &str,
-    ) -> crate::Result<()> {
-        self.rename_moved(host)?;
-        self.delete_leftovers(host)
-    }
-
-    pub fn settle(
-        &self,
-        host: &str,
-    ) {
-        let _using = hold(&self.using_keychain);
-        if let Err(err) = self.try_to_settle(host) {
-            log::warn!("saved settings: the keychain is behind: {err}");
-        }
     }
 }

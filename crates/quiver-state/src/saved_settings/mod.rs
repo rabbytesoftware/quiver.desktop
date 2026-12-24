@@ -29,6 +29,8 @@ use crate::domain::ArrowVariable;
 use crate::observable::Store;
 use crate::Error;
 
+const NOTHING: &str = "";
+
 #[derive(Clone)]
 pub struct SavedSettings {
     file: Arc<dyn SettingsFile>,

@@ -11,6 +11,7 @@ pub(crate) const GAME: &str = "game@stable";
 pub(crate) const NIGHTLY: &str = "game@nightly";
 pub(crate) const BETA: &str = "game@beta";
 pub(crate) const OTHER: &str = "other@stable";
+pub(crate) const UNRELATED: &str = "unrelated@stable";
 
 pub(crate) struct Rig {
     pub(crate) file: MemorySettingsFile,
