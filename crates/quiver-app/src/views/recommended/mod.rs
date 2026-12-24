@@ -8,7 +8,6 @@ use quiver_state::i18n::Params;
 use quiver_state::queries::keys::home_key;
 use quiver_state::recommended::build_recommended;
 use quiver_state::tile::BadgePolicy;
-use quiver_ui::ActiveQuiver;
 
 use crate::bridge::observe_store;
 use crate::model::AppModel;
@@ -53,7 +52,6 @@ impl Render for RecommendedView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
         let app = self.app.clone();
         let home = app.read(cx).home.snapshot();
         let model = build_recommended(home.data.as_ref(), self.category.as_deref());
@@ -108,7 +106,6 @@ impl Render for RecommendedView {
             .id("recommended")
             .relative()
             .size_full()
-            .bg(p.pane)
             .child(page(
                 "recommended.scroll",
                 div().flex().flex_col().child(header).child(body),

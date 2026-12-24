@@ -29,6 +29,7 @@ const ALLOWED_INTERNAL: &[(&str, &[&str])] = &[
             "quiver-release",
             "quiver-arrow-host",
             "quiver-platform",
+            "quiver-theme",
         ],
     ),
 ];

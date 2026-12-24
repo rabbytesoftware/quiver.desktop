@@ -1,0 +1,283 @@
+use gpui::prelude::*;
+use gpui::{App, Context, Entity, Window, WindowAppearance};
+use quiver_state::namespace::bare_namespace;
+use quiver_state::shell::SidebarSide;
+use quiver_state::theme::{PageArt, ShownArt};
+use quiver_theme::gradient::{Conditions, SidebarSide as PaintedSide};
+use quiver_theme::{conditions, window_backing, Mode, Tokens, WindowCoat};
+use quiver_ui::{TintGlide, WindowPaint};
+
+use crate::model::{AppModel, Route};
+use crate::services::ArtReader;
+
+#[derive(Clone, PartialEq)]
+struct Worn {
+    mode: Mode,
+    tokens: Tokens,
+    coat: WindowCoat,
+}
+
+pub struct WindowLook {
+    app: Entity<AppModel>,
+    art: Entity<ArtReader>,
+    system: Mode,
+    glide: TintGlide,
+    worn: Option<Worn>,
+    is_stepping: bool,
+}
+
+pub fn system_mode(appearance: WindowAppearance) -> Mode {
+    match appearance {
+        WindowAppearance::Dark | WindowAppearance::VibrantDark => Mode::Dark,
+        WindowAppearance::Light | WindowAppearance::VibrantLight => Mode::Light,
+    }
+}
+
+impl WindowLook {
+    pub fn new(
+        app: Entity<AppModel>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let art = cx.new(|_| ArtReader::default());
+        cx.observe_in(&app, window, |look, _, window, cx| look.dress(window, cx))
+            .detach();
+        cx.observe_in(&art, window, |look, _, window, cx| look.dress(window, cx))
+            .detach();
+        cx.observe_window_appearance(window, |look, window, cx| {
+            look.system = system_mode(window.appearance());
+            look.dress(window, cx);
+        })
+        .detach();
+        let glide = TintGlide::resting(app.read(cx).theme.tint());
+        let mut look = Self {
+            app,
+            art,
+            system: system_mode(window.appearance()),
+            glide,
+            worn: None,
+            is_stepping: false,
+        };
+        look.dress(window, cx);
+        look
+    }
+
+    pub fn paint(&self) -> Option<WindowPaint> {
+        let worn = self.worn.as_ref()?;
+        Some(WindowPaint::new("window-paint", worn.coat.clone()))
+    }
+
+    fn mode(
+        &self,
+        cx: &App,
+    ) -> Mode {
+        self.app.read(cx).theme.choice.light_or_dark(self.system)
+    }
+
+    fn conditions(
+        &self,
+        cx: &App,
+    ) -> Conditions {
+        let shell = self.app.read(cx).shell;
+        let side = match shell.sidebar_side {
+            SidebarSide::Left => PaintedSide::Left,
+            SidebarSide::Right => PaintedSide::Right,
+        };
+        conditions(self.mode(cx), window_backing())
+            .with_sidebar(side)
+            .with_sidebar_width(shell.sidebar_width as f32)
+    }
+
+    fn dress(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(shown) = self.shown_art(cx) {
+            self.app.update(cx, |app, _| app.theme.wear(shown));
+        }
+        let now = cx.background_executor().now();
+        self.glide.turn_to(self.app.read(cx).theme.tint(), now);
+        self.show(window, cx);
+    }
+
+    fn shown_art(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> Option<ShownArt> {
+        let app = self.app.read(cx);
+        let Route::Arrow { namespace } = app.route() else {
+            return Some(ShownArt::Nothing);
+        };
+        let art = art_of(app, namespace)?;
+        self.art.update(cx, |reader, cx| reader.shown(&art, cx))
+    }
+
+    fn show(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let now = cx.background_executor().now();
+        let mode = self.mode(cx);
+        let theme = &self.app.read(cx).theme;
+        let (tint, conditions) = (self.glide.tint(now), self.conditions(cx));
+        let worn = Some(Worn {
+            mode,
+            tokens: theme.tokens(tint, mode, conditions),
+            coat: theme.coat(tint, conditions),
+        });
+        if self.worn != worn {
+            self.worn = worn;
+            self.put_on(window, cx);
+        }
+        if self.glide.is_turning(now) && !self.is_stepping {
+            self.is_stepping = true;
+            cx.on_next_frame(window, Self::step);
+        }
+    }
+
+    fn put_on(
+        &self,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        if let Some(worn) = &self.worn {
+            quiver_ui::install(cx, worn.mode, window_backing(), &worn.tokens);
+            window.refresh();
+        }
+    }
+
+    fn step(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.is_stepping = false;
+        self.show(window, cx);
+    }
+}
+
+fn art_of(
+    app: &AppModel,
+    namespace: &str,
+) -> Option<PageArt> {
+    let read = app.page_art.as_ref();
+    if let Some(art) = read.filter(|art| art.namespace == namespace) {
+        return Some(art.clone());
+    }
+    let entries = app.services.arrows.entries();
+    let entry = entries
+        .into_iter()
+        .find(|entry| bare_namespace(&entry.namespace) == bare_namespace(namespace))?;
+    Some(PageArt {
+        namespace: namespace.to_owned(),
+        banner: entry.banner,
+        icon: entry.icon,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{div, TestAppContext, VisualTestContext};
+    use quiver_state::theme::{Scheme, ThemeMode};
+    use quiver_state::tile::hue_for;
+    use quiver_theme::gradient::pages;
+    use quiver_theme::{painted_tokens, Tint};
+    use quiver_ui::ActiveQuiver;
+
+    use super::*;
+    use crate::views::grid_page::testing::demo_app;
+
+    const NAMESPACE: &str = "github.com/a/b";
+
+    struct Host {
+        look: Entity<WindowLook>,
+    }
+
+    impl Render for Host {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            cx: &mut Context<Self>,
+        ) -> impl IntoElement {
+            div().children(self.look.read(cx).paint())
+        }
+    }
+
+    fn open(
+        cx: &mut TestAppContext
+    ) -> (Entity<AppModel>, Entity<WindowLook>, &mut VisualTestContext) {
+        let app = demo_app(cx);
+        let mode = Mode::Light;
+        cx.update(|cx| {
+            let tokens = Tokens::neutral(mode, window_backing());
+            quiver_ui::install(cx, mode, window_backing(), &tokens);
+        });
+        let model = app.clone();
+        let (host, cx) = cx.add_window_view(|window, cx| Host {
+            look: cx.new(|cx| WindowLook::new(model, window, cx)),
+        });
+        let look = host.read_with(cx, |host, _| host.look.clone());
+        (app, look, cx)
+    }
+
+    fn show_arrow(
+        app: &Entity<AppModel>,
+        icon: Option<String>,
+        cx: &mut VisualTestContext,
+    ) {
+        app.update(cx, |app, cx| {
+            app.page_art = Some(PageArt {
+                namespace: NAMESPACE.into(),
+                banner: None,
+                icon,
+            });
+            app.navigate(
+                Route::Arrow {
+                    namespace: NAMESPACE.into(),
+                },
+                cx,
+            );
+        });
+        cx.run_until_parked();
+    }
+
+    fn worn_tint(
+        app: &Entity<AppModel>,
+        cx: &mut VisualTestContext,
+    ) -> Tint {
+        app.read_with(cx, |app, _| app.theme.tint())
+    }
+
+    #[gpui::test]
+    fn auto_wears_an_arrow_with_no_art_in_its_card_s_colour(cx: &mut TestAppContext) {
+        let (app, _, cx) = open(cx);
+        show_arrow(&app, None, cx);
+        let hue = f32::from(hue_for(NAMESPACE) % 360);
+        assert_eq!(worn_tint(&app, cx), Tint::of_hue(hue));
+        app.update(cx, |app, cx| app.navigate(Route::Library, cx));
+        cx.run_until_parked();
+        assert_eq!(worn_tint(&app, cx), Tint::UNFOCUSED);
+    }
+
+    #[gpui::test]
+    fn manual_takes_the_window_from_the_art_at_once(cx: &mut TestAppContext) {
+        let (app, look, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            app.theme.choice.mode = ThemeMode::Manual;
+            app.theme.choice.manual.scheme = Scheme::Dark;
+            let made = &mut app.theme.choice.manual.look;
+            made.field_mut().apply(&pages()[2][3]);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let made = app.read_with(cx, |app, _| app.theme.choice.manual.look.clone());
+        let conditions = look.read_with(cx, |look, cx| look.conditions(cx));
+        let worn = look.read_with(cx, |look, _| look.worn.clone()).unwrap();
+        assert_eq!(worn.mode, Mode::Dark);
+        assert_eq!(worn.tokens, painted_tokens(&made, conditions));
+        assert_eq!(worn.coat, WindowCoat::painted(&made, conditions));
+        assert_eq!(cx.update(|_, cx| cx.quiver().mode), Mode::Dark);
+    }
+}

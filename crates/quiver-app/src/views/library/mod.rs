@@ -8,7 +8,7 @@ use quiver_state::i18n::en::{app, home, library as keys, search, sidebar};
 use quiver_state::library::{build_library, LibraryFilter};
 use quiver_state::store::CatalogStatus;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Button};
+use quiver_ui::Button;
 
 use crate::bridge::observe_store;
 use crate::model::{AppModel, Route};
@@ -52,7 +52,6 @@ impl Render for LibraryView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
         let app = self.app.clone();
         let (arrows, catalog) = app
             .read(cx)
@@ -146,7 +145,6 @@ impl Render for LibraryView {
             .id("library")
             .relative()
             .size_full()
-            .bg(p.pane)
             .child(page(
                 "library.scroll",
                 div().flex().flex_col().child(header).child(body),

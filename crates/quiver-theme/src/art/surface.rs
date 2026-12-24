@@ -1,4 +1,4 @@
-use crate::art::dominant_color::{dominant_color, is_real};
+use crate::art::dominant_color::is_real;
 use crate::art::edge_color::{bottom_edge, covering, left_edge, left_samples};
 use crate::art::picture::Picture;
 use crate::color::{Color, Oklch};
@@ -90,14 +90,9 @@ fn foot_ink(ground: Color) -> (Color, f32) {
     (Color::WHITE, FOOT_BAR_ON_DARK)
 }
 
-pub fn theme_color(
-    banner: Option<&Picture>,
-    icon: Option<&Picture>,
-) -> Option<Color> {
-    let edge = banner.and_then(|banner| covering(&left_edge(banner)));
-    let edge = edge.map(|found| found.color);
-    edge.filter(|color| is_real(Oklch::of(*color)))
-        .or_else(|| icon.and_then(dominant_color))
+pub fn edge_color(banner: &Picture) -> Option<Color> {
+    let edge = covering(&left_edge(banner))?.color;
+    is_real(Oklch::of(edge)).then_some(edge)
 }
 
 #[cfg(test)]
@@ -156,17 +151,15 @@ mod tests {
     }
 
     #[test]
-    fn the_window_takes_the_edge_when_it_is_a_colour_and_the_icon_otherwise() {
-        let purple = rows(|_| [33, 3, 63]);
-        let paper = rows(|_| [249, 247, 245]);
-        let red = rows(|_| [220, 40, 40]);
-        let grey = rows(|_| [90, 90, 90]);
-        let of =
-            |banner: &[u8], icon: &[u8]| theme_color(Some(&picture(banner)), Some(&picture(icon)));
-        assert_eq!(of(&purple, &red), Some(Color::from_bytes([33, 3, 63])));
-        assert_eq!(of(&paper, &red), Some(Color::from_bytes([220, 40, 40])));
-        assert_eq!(of(&paper, &grey), None);
-        assert_eq!(theme_color(None, None), None);
+    fn only_an_edge_with_a_real_colour_can_colour_the_window() {
+        let cases = [
+            ([33, 3, 63], Some(Color::from_bytes([33, 3, 63]))),
+            ([249, 247, 245], None),
+            ([90, 90, 90], None),
+        ];
+        for (edge, wanted) in cases {
+            assert_eq!(edge_color(&picture(&rows(|_| edge))), wanted, "{edge:?}");
+        }
     }
 
     #[test]

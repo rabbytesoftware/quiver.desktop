@@ -229,8 +229,8 @@ pub fn developer(
         .when(cfg!(debug_assertions), |d| {
             d.children(super::mock::mock_sections(view, cx))
         })
-        .child(section(&p, builds, false, build_section(view, cx)))
-        .child(section(&p, library, false, catalog_section(view, cx)))
-        .child(section(&p, arrows, false, fletcher))
+        .child(section(&p, builds, build_section(view, cx)))
+        .child(section(&p, library, catalog_section(view, cx)))
+        .child(section(&p, arrows, fletcher))
         .children(core)
 }

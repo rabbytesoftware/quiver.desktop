@@ -12,6 +12,7 @@ mod rows;
 mod tabs_bar;
 mod updates;
 
+pub use appearance::appearance;
 pub use core_options::CoreInputs;
 pub use developer::developer;
 pub use engine::engine;

@@ -1,11 +1,10 @@
-//! The tabs of the settings screen.
-
 use crate::i18n::{en::settings, Key};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum SettingsTab {
     #[default]
     General,
+    Appearance,
     Engine,
     Developer,
 }
@@ -16,14 +15,15 @@ pub struct TabItem {
     pub label: Key,
 }
 
-/// Every build shows all three: the boards moved real settings into Developer (Fletcher's auto-register, the build
-/// indicator, the console, Quiver's own components). Only its mock-daemon controls stay debug-only (the app's
-/// settings view decides that).
 pub fn visible_tabs() -> Vec<TabItem> {
     vec![
         TabItem {
             id: SettingsTab::General,
             label: settings::TAB_GENERAL,
+        },
+        TabItem {
+            id: SettingsTab::Appearance,
+            label: settings::TAB_APPEARANCE,
         },
         TabItem {
             id: SettingsTab::Engine,
@@ -41,11 +41,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn developer_shows_in_every_build_and_general_is_first() {
-        let dev = visible_tabs();
-        assert_eq!(dev.len(), 3);
-        assert_eq!(dev.last().map(|t| t.id), Some(SettingsTab::Developer));
-        assert_eq!(dev[0].id, SettingsTab::General);
+    fn every_build_lists_the_same_pages_in_the_same_order() {
+        let pages: Vec<SettingsTab> = visible_tabs().iter().map(|tab| tab.id).collect();
+        let wanted = [
+            SettingsTab::General,
+            SettingsTab::Appearance,
+            SettingsTab::Engine,
+            SettingsTab::Developer,
+        ];
+        assert_eq!(pages, wanted);
         assert_eq!(SettingsTab::default(), SettingsTab::General);
     }
 }

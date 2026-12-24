@@ -1,33 +1,31 @@
-//! The settings layout: a small-caps section title over rows of `label + description` on the left and
-//! the control on the right (SettingsAfter / SettingsEngineAfter).
-
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, FontWeight, IntoElement, SharedString};
+use gpui::{div, px, AnyElement, Div, FontWeight, IntoElement, SharedString};
+use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{Palette, TrackedText};
 
-/// A section: its heading, then the rows. The first section's heading is left out, as in the old app.
+const SECTION_GAP: f32 = 32.0;
+const HEADING_GAP: f32 = 4.0;
+const ROW_HEIGHT: f32 = 52.0;
+const ROW_PADDING: f32 = 6.0;
+const COLUMN_GAP: f32 = 16.0;
+const CONTROL_GAP: f32 = 8.0;
+const DESCRIPTION_GAP: f32 = 2.0;
+
 pub fn section(
     p: &Palette,
     title: impl Into<SharedString>,
-    first: bool,
     rows: Vec<AnyElement>,
 ) -> impl IntoElement {
-    let title: SharedString = title.into();
+    let heading = TrackedText::new(title, 22.0, 24.2, -0.66, p.foreground)
+        .family(FontFamily::Display.family())
+        .weight(FontWeight::SEMIBOLD);
     div()
-        .px(px(4.))
-        .py(px(2.))
+        .mb(px(SECTION_GAP))
         .flex()
         .flex_col()
-        .when(!first, |d| {
-            d.child(
-                div().mb(px(8.)).px(px(4.)).pt(px(16.)).pb(px(6.)).child(
-                    TrackedText::new(title.to_uppercase(), 11., 16., 0.7, p.muted_foreground)
-                        .weight(FontWeight::SEMIBOLD),
-                ),
-            )
-        })
-        .child(div().flex().flex_col().gap(px(8.)).children(rows))
+        .child(div().pb(px(HEADING_GAP)).child(heading))
+        .children(rows)
 }
 
 /// One setting. `controls` sit at the right edge; `id` names the row for the e2e bridge.
@@ -41,7 +39,6 @@ pub fn row(
     row_with_reset(p, id, label, description, controls, None)
 }
 
-/// [`row`] with the reset affordance beside the label (see [`reset_button`]).
 pub fn row_with_reset(
     p: &Palette,
     id: &str,
@@ -51,63 +48,63 @@ pub fn row_with_reset(
     reset: Option<AnyElement>,
 ) -> AnyElement {
     let label: SharedString = label.into();
-    let described = description.clone();
-    let hover = p.soft_strong.opacity(0.5);
+    let described = description
+        .clone()
+        .map(|text| probe(format!("{id}.description"), Kind::Text, text, true, ""));
+    let text = div()
+        .flex_1()
+        .min_w_0()
+        .child(labelled(p, label.clone(), reset))
+        .children(description.map(|text| explained(p, text)));
+    let controls = div()
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(CONTROL_GAP))
+        .children(controls);
     div()
-        .id(SharedString::from(format!("{id}.hover")))
         .relative()
         .flex()
         .items_center()
-        .justify_between()
-        .gap(px(12.))
-        .px(px(4.))
-        .py(px(8.))
-        .rounded(px(8.))
-        .hover(move |s| s.bg(hover))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(6.))
-                        .child(TrackedText::new(
-                            label.clone(),
-                            13.,
-                            16.25,
-                            -0.1,
-                            p.foreground,
-                        ))
-                        .children(reset),
-                )
-                .when_some(description, |d, text| {
-                    d.child(
-                        div()
-                            .mt(px(2.))
-                            .text_size(px(12.))
-                            .line_height(px(19.5))
-                            .text_color(p.muted_foreground)
-                            .child(text),
-                    )
-                }),
-        )
-        .when(!controls.is_empty(), |d| {
-            d.child(
-                div()
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .children(controls),
-            )
-        })
-        .children(
-            described.map(|text| probe(format!("{id}.description"), Kind::Text, text, true, "")),
-        )
+        .gap(px(COLUMN_GAP))
+        .min_h(px(ROW_HEIGHT))
+        .py(px(ROW_PADDING))
+        .child(text)
+        .child(controls)
+        .children(described)
         .child(probe(format!("{id}.row"), Kind::Other, label, true, ""))
         .into_any_element()
+}
+
+fn labelled(
+    p: &Palette,
+    label: SharedString,
+    reset: Option<AnyElement>,
+) -> Div {
+    let label = div()
+        .text_size(px(13.0))
+        .line_height(px(18.0))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(p.foreground)
+        .child(label);
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .child(label)
+        .children(reset)
+}
+
+fn explained(
+    p: &Palette,
+    text: SharedString,
+) -> Div {
+    div()
+        .mt(px(DESCRIPTION_GAP))
+        .text_size(px(12.0))
+        .line_height(px(17.4))
+        .text_color(p.muted_foreground)
+        .child(text)
 }
 
 /// Wraps a control so the e2e bridge can find and drive it (the kit's switches and selects report

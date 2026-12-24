@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use gpui::Application;
+use quiver_state::theme::ThemeMode;
 
 use crate::model::AppModel;
 use crate::services::AppServices;
@@ -30,11 +31,14 @@ pub fn run(
             crate::menu::install(cx);
             quiver_ui::install_menu(cx, crate::services::system_menu::NativeMenu);
             let model = AppModel::install(cx, services, demo);
-            if let Some(theme) = demo
-                .then(crate::demo::route::theme_from_environment)
+            if let Some(scheme) = demo
+                .then(crate::demo::route::scheme_from_environment)
                 .flatten()
             {
-                model.update(cx, |m, _| m.theme = theme);
+                model.update(cx, |m, _| {
+                    m.theme.choice.mode = ThemeMode::Manual;
+                    m.theme.choice.manual.scheme = scheme;
+                });
             }
             if let Some((side, width)) = demo
                 .then(crate::demo::route::sidebar_from_environment)

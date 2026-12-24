@@ -66,6 +66,7 @@ pub use spinners::flicker_spinner::FlickerSpinner;
 pub use spinners::status_glyph::{GlyphKind, StatusGlyph};
 pub use style::palette::Palette;
 pub use style::theme::{install, window_root, ActiveQuiver, QuiverTheme};
+pub use style::tint_glide::TintGlide;
 pub use surfaces::dialog::{
     Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel, DialogTitle,
 };

@@ -11,6 +11,7 @@ use crate::views::settings::SettingsView;
 pub fn tab_name(tab: SettingsTab) -> &'static str {
     match tab {
         SettingsTab::General => "general",
+        SettingsTab::Appearance => "appearance",
         SettingsTab::Engine => "engine",
         SettingsTab::Developer => "developer",
     }

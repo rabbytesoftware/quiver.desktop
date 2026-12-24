@@ -15,6 +15,7 @@
 mod announce;
 mod arrow_host;
 mod arrow_windows;
+mod art;
 mod backend;
 mod core_api;
 mod error;
@@ -34,6 +35,7 @@ pub use arrow_windows::{
     cover as page_cover, ArrowWindows, EmbeddedPages, HelperArgs, HelperLauncher, HelperLink,
     WindowEvent,
 };
+pub use art::ArtReader;
 pub use backend::NativeBackend;
 pub use core_api::TransportCoreApi;
 pub use error::{Error, Result};

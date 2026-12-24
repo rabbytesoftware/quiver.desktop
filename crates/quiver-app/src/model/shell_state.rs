@@ -1,13 +1,9 @@
-//! The persisted shell values (rail width and side, theme preference) in the string store.
-
 use quiver_state::persistence::KeyValueStore;
-use quiver_state::shell::{
-    normalise_theme_preference, ShellSettings, ThemePreference, SHELL_STORAGE_KEY,
-    THEME_STORAGE_KEY,
-};
+use quiver_state::shell::{ShellSettings, WindowTheme, SHELL_STORAGE_KEY};
+use quiver_state::theme::ThemeChoice;
 use serde_json::{json, Value};
 
-pub fn load(store: &dyn KeyValueStore) -> (ShellSettings, ThemePreference) {
+pub fn load(store: &dyn KeyValueStore) -> (ShellSettings, WindowTheme) {
     let shell: Value = store
         .get(SHELL_STORAGE_KEY)
         .ok()
@@ -18,8 +14,7 @@ pub fn load(store: &dyn KeyValueStore) -> (ShellSettings, ThemePreference) {
         shell.get("sidebarSide").and_then(Value::as_str),
         shell.get("sidebarWidth").and_then(Value::as_f64),
     );
-    let theme = normalise_theme_preference(store.get(THEME_STORAGE_KEY).ok().flatten().as_deref());
-    (settings, theme)
+    (settings, WindowTheme::new(ThemeChoice::load(store)))
 }
 
 pub fn save_shell(
@@ -32,5 +27,14 @@ pub fn save_shell(
     });
     if let Err(err) = store.set(SHELL_STORAGE_KEY, &value.to_string()) {
         log::warn!("could not save the shell settings: {err}");
+    }
+}
+
+pub fn save_theme(
+    store: &dyn KeyValueStore,
+    theme: &ThemeChoice,
+) {
+    if let Err(err) = theme.save(store) {
+        log::warn!("could not save the theme: {err}");
     }
 }

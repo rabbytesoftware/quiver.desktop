@@ -301,11 +301,10 @@ pub fn engine(
         .child(section(
             &p,
             "",
-            true,
             vec![super::engine_ports::ports_row(view, &model, cx)],
         ))
-        .child(section(&p, logs_title, false, logs(view, &model, cx)))
-        .child(section(&p, updates_title, false, updates))
-        .child(section(&p, path_title, false, command_line))
+        .child(section(&p, logs_title, logs(view, &model, cx)))
+        .child(section(&p, updates_title, updates))
+        .child(section(&p, path_title, command_line))
         .into_any_element()
 }

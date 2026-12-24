@@ -1,39 +1,32 @@
-//! General tab: appearance (theme, rail side), language and, in a debug build, a pointer to the
-//! Developer tab where the build, console and catalog settings moved.
-
 use gpui::prelude::*;
-use gpui::{div, px, Context, IntoElement, SharedString};
+use gpui::{div, px, AnyElement, App, Context, Entity, IntoElement, SharedString};
 use quiver_state::i18n::en::{locale_meta, screens, settings as keys};
-use quiver_state::i18n::{normalise_preference, translate_in, LocalePreference, LOCALES};
-use quiver_state::shell::{
-    normalise_side, normalise_theme_preference, SidebarSide, ThemePreference,
+use quiver_state::i18n::{
+    detect_locale, normalise_preference, translate_in, LocalePreference, Params, Translator,
+    LOCALES,
 };
+use quiver_state::settings::preferences::{load_locale, save_locale};
 use quiver_ui::inspect::Kind;
 use quiver_ui::{ActiveQuiver, Select, SelectOption};
 
-use super::appearance::{set_locale, set_side, set_theme};
 use super::rows::{probed, row, section};
+use crate::model::AppModel;
 use crate::views::settings::SettingsView;
 
-fn choice(
-    id: &'static str,
-    options: Vec<SelectOption>,
-    value: &str,
-    width: f32,
-    label: SharedString,
-    on_change: impl Fn(SharedString, &mut gpui::Window, &mut gpui::App) + 'static,
-) -> gpui::AnyElement {
-    let select = Select::new(id)
-        .options(options)
-        .value(Some(value.to_owned().into()))
-        .on_change(on_change);
-    probed(
-        div().w(px(width.max(144.))).child(select),
-        format!("settings.{id}"),
-        Kind::Select,
-        label,
-        format!("value={value}"),
-    )
+const LANGUAGE_WIDTH: f32 = 168.0;
+
+fn set_locale(
+    app: &Entity<AppModel>,
+    preference: LocalePreference,
+    cx: &mut App,
+) {
+    app.update(cx, |model, cx| {
+        save_locale(model.services.key_value.as_ref(), preference);
+        let detected = detect_locale(&[]);
+        let forced = std::env::var("QUIVER_LOCALE").ok();
+        model.translator = Translator::new(preference.resolve(detected, forced.as_deref()));
+        cx.notify();
+    });
 }
 
 pub fn general(
@@ -41,123 +34,59 @@ pub fn general(
     cx: &mut Context<SettingsView>,
 ) -> impl IntoElement {
     let p = cx.quiver().palette;
-    let app = view.app.clone();
-    let m = app.read(cx);
-    let t = |key| m.t(key);
-    let (theme, side) = (m.theme, m.shell.sidebar_side);
-    let preference =
-        quiver_state::settings::preferences::load_locale(m.services.key_value.as_ref());
-
-    let themes = vec![
-        SelectOption::new("system", t(keys::GENERAL_THEME_SYSTEM)),
-        SelectOption::new("light", t(keys::GENERAL_THEME_LIGHT)),
-        SelectOption::new("dark", t(keys::GENERAL_THEME_DARK)),
-    ];
-    let sides = vec![
-        SelectOption::new("left", t(keys::GENERAL_SIDEBAR_LEFT)),
-        SelectOption::new("right", t(keys::GENERAL_SIDEBAR_RIGHT)),
-    ];
-    let language_name = |locale| translate_in(locale, locale_meta::NAME, None);
-    let detected = quiver_state::i18n::detect_locale(&[]);
-    let mut locales = vec![SelectOption::new(
-        "system",
-        m.translator.t_with(
-            keys::GENERAL_LANGUAGE_SYSTEM,
-            &quiver_state::i18n::Params::new().with("language", language_name(detected)),
-        ),
-    )];
-    locales.extend(
-        LOCALES
-            .iter()
-            .map(|l| SelectOption::new(l.tag(), language_name(*l))),
-    );
-
-    let appearance = vec![
-        row(
-            &p,
-            "settings.theme",
-            t(keys::GENERAL_THEME_LABEL),
-            Some(t(keys::GENERAL_THEME_DESCRIPTION).into()),
-            vec![choice(
-                "theme",
-                themes,
-                theme.as_stored(),
-                132.,
-                t(keys::GENERAL_THEME_LABEL).into(),
-                {
-                    let app = app.clone();
-                    move |value, window, cx| {
-                        let next: ThemePreference = normalise_theme_preference(Some(&value));
-                        set_theme(&app, next, window, cx);
-                    }
-                },
-            )],
-        ),
-        row(
-            &p,
-            "settings.sidebar",
-            t(keys::GENERAL_SIDEBAR_LABEL),
-            Some(t(keys::GENERAL_SIDEBAR_DESCRIPTION).into()),
-            vec![choice(
-                "sidebar",
-                sides,
-                side.as_stored(),
-                132.,
-                t(keys::GENERAL_SIDEBAR_LABEL).into(),
-                {
-                    let app = app.clone();
-                    move |value, _, cx| {
-                        let next: SidebarSide = normalise_side(Some(&value));
-                        set_side(&app, next, cx);
-                    }
-                },
-            )],
-        ),
-    ];
-    let language = vec![row(
+    let model = view.app.read(cx);
+    let title = model.t(keys::GENERAL_LANGUAGE_TITLE);
+    let pointer = div()
+        .text_size(px(12.0))
+        .line_height(px(19.5))
+        .text_color(p.muted_foreground)
+        .child(model.t(screens::SETTINGS_DEVELOPER_POINTER));
+    let language = row(
         &p,
         "settings.language",
-        t(keys::GENERAL_LANGUAGE_LABEL),
-        Some(t(keys::GENERAL_LANGUAGE_HINT).into()),
-        vec![choice(
-            "language",
-            locales,
-            preference.as_stored(),
-            168.,
-            t(keys::GENERAL_LANGUAGE_LABEL).into(),
-            {
-                let app = app.clone();
-                move |value, _, cx| {
-                    let next: LocalePreference = normalise_preference(Some(&value));
-                    set_locale(&app, next, cx);
-                }
-            },
-        )],
-    )];
+        model.t(keys::GENERAL_LANGUAGE_LABEL),
+        Some(model.t(keys::GENERAL_LANGUAGE_HINT).into()),
+        vec![language_select(&view.app, model)],
+    );
     div()
         .flex()
         .flex_col()
-        .child(section(
-            &p,
-            t(keys::GENERAL_APPEARANCE_TITLE),
-            true,
-            appearance,
-        ))
-        .child(section(
-            &p,
-            t(keys::GENERAL_LANGUAGE_TITLE),
-            false,
-            language,
-        ))
-        .when(cfg!(debug_assertions), |d| {
-            d.child(
-                div()
-                    .px(px(8.))
-                    .pt(px(20.))
-                    .text_size(px(12.))
-                    .line_height(px(19.5))
-                    .text_color(p.muted_foreground)
-                    .child(t(screens::SETTINGS_DEVELOPER_POINTER)),
-            )
-        })
+        .child(section(&p, title, vec![language]))
+        .when(cfg!(debug_assertions), |page| page.child(pointer))
+}
+
+fn language_select(
+    app: &Entity<AppModel>,
+    model: &AppModel,
+) -> AnyElement {
+    let label = SharedString::from(model.t(keys::GENERAL_LANGUAGE_LABEL));
+    let value = load_locale(model.services.key_value.as_ref()).as_stored();
+    let app = app.clone();
+    let select = Select::new("language")
+        .options(languages(model))
+        .value(Some(value.to_owned().into()))
+        .on_change(move |value, _, cx| {
+            set_locale(&app, normalise_preference(Some(&value)), cx);
+        });
+    probed(
+        div().w(px(LANGUAGE_WIDTH)).child(select),
+        "settings.language".into(),
+        Kind::Select,
+        label,
+        format!("value={value}"),
+    )
+}
+
+fn languages(model: &AppModel) -> Vec<SelectOption> {
+    let name = |locale| translate_in(locale, locale_meta::NAME, None);
+    let detected = Params::new().with("language", name(detect_locale(&[])));
+    let system = model
+        .translator
+        .t_with(keys::GENERAL_LANGUAGE_SYSTEM, &detected);
+    let offered = LOCALES
+        .iter()
+        .map(|locale| SelectOption::new(locale.tag(), name(*locale)));
+    std::iter::once(SelectOption::new("system", system))
+        .chain(offered)
+        .collect()
 }

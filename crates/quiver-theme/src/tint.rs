@@ -40,6 +40,18 @@ impl Tint {
         }
     }
 
+    pub fn of_hue(hue: f32) -> Self {
+        Self { hue, strength: 1.0 }
+    }
+
+    #[must_use]
+    pub fn drained(self) -> Self {
+        Self {
+            strength: 0.0,
+            ..self
+        }
+    }
+
     pub fn hue(self) -> f32 {
         self.hue
     }

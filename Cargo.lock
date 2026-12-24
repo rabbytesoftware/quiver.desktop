@@ -5597,6 +5597,7 @@ dependencies = [
  "futures-util",
  "indexmap",
  "log",
+ "quiver-theme",
  "serde",
  "serde_json",
  "thiserror 1.0.69",

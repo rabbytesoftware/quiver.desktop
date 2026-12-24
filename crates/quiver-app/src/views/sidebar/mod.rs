@@ -204,7 +204,6 @@ impl Render for Sidebar {
             .flex()
             .flex_col()
             .overflow_hidden()
-            .bg(p.ground)
             .text_color(p.sidebar_foreground)
             .when(side == SidebarSide::Left, |d| d.border_r_1())
             .when(side == SidebarSide::Right, |d| d.border_l_1())

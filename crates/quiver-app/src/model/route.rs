@@ -41,6 +41,9 @@ impl Route {
                 tab: SettingsTab::General,
             } => "/settings".into(),
             Self::Settings {
+                tab: SettingsTab::Appearance,
+            } => "/settings/appearance".into(),
+            Self::Settings {
                 tab: SettingsTab::Engine,
             } => "/settings/engine".into(),
             Self::Settings {

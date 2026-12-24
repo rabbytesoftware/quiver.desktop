@@ -1,74 +1,253 @@
-//! What the General tab's choices do beyond saving them: re-theme the window, move the rail, switch
-//! the translator.
+use gpui::prelude::*;
+use gpui::{div, px, AnyElement, App, Context, Entity, IntoElement, SharedString};
+use quiver_state::i18n::en::settings as keys;
+use quiver_state::i18n::Key;
+use quiver_state::shell::SidebarSide;
+use quiver_state::theme::ThemeMode;
+use quiver_theme::window_backing;
+use quiver_ui::{ActiveQuiver, Chip, PickerEvent, PickerWords, ThemePicker};
 
-use gpui::Entity;
-use gpui::{App, Window, WindowAppearance};
-use quiver_state::i18n::{detect_locale, LocalePreference, Translator};
-use quiver_state::settings::preferences::save_locale;
-use quiver_state::shell::{ShellSettings, SidebarSide, ThemePreference, THEME_STORAGE_KEY};
-use quiver_theme::{window_backing, Mode, Tokens};
+use super::rows::{row, section};
+use crate::model::{save_shell, save_theme, AppModel};
+use crate::views::settings::SettingsView;
 
-use crate::model::{save_shell, AppModel};
+const CHOICE_GAP: f32 = 6.0;
+const EDITOR_GAP: f32 = 10.0;
+const THEMES: [(ThemeMode, &str, Key); 2] = [
+    (
+        ThemeMode::Auto,
+        "settings.theme.auto",
+        keys::APPEARANCE_AUTO,
+    ),
+    (
+        ThemeMode::Manual,
+        "settings.theme.manual",
+        keys::APPEARANCE_MANUAL,
+    ),
+];
+const SIDES: [(SidebarSide, &str, Key); 2] = [
+    (
+        SidebarSide::Left,
+        "settings.side.left",
+        keys::APPEARANCE_LEFT,
+    ),
+    (
+        SidebarSide::Right,
+        "settings.side.right",
+        keys::APPEARANCE_RIGHT,
+    ),
+];
 
-pub fn set_theme(
-    app: &Entity<AppModel>,
-    preference: ThemePreference,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    app.update(cx, |model, cx| {
-        model.theme = preference;
-        if let Err(err) = model
-            .services
-            .key_value
-            .set(THEME_STORAGE_KEY, preference.as_stored())
-        {
-            log::warn!("could not save the theme: {err}");
-        }
-        cx.notify();
-    });
-    let system_dark = matches!(
-        window.appearance(),
-        WindowAppearance::Dark | WindowAppearance::VibrantDark
+pub fn appearance(
+    view: &mut SettingsView,
+    cx: &mut Context<SettingsView>,
+) -> impl IntoElement {
+    let palette = cx.quiver().palette;
+    let app = view.app.read(cx);
+    let titles = [keys::APPEARANCE_THEME_TITLE, keys::APPEARANCE_LAYOUT_TITLE];
+    let [theme_title, layout_title] = titles.map(|key| app.t(key));
+    let side = row(
+        &palette,
+        "settings.sidebar",
+        app.t(keys::APPEARANCE_SIDEBAR_SIDE),
+        Some(app.t(keys::APPEARANCE_SIDEBAR_SIDE_DESCRIPTION).into()),
+        vec![choices(SIDES, app.shell.sidebar_side, view, set_side, cx)],
     );
-    let mode = if preference.is_dark(system_dark) {
-        Mode::Dark
-    } else {
-        Mode::Light
-    };
-    quiver_ui::install(
-        cx,
-        mode,
-        window_backing(),
-        &Tokens::neutral(mode, window_backing()),
-    );
-    window.refresh();
+    div()
+        .flex()
+        .flex_col()
+        .child(section(&palette, theme_title, theme_rows(view, cx)))
+        .child(section(&palette, layout_title, vec![side]))
 }
 
-pub fn set_side(
+fn theme_rows(
+    view: &mut SettingsView,
+    cx: &mut Context<SettingsView>,
+) -> Vec<AnyElement> {
+    let palette = cx.quiver().palette;
+    let app = view.app.read(cx);
+    let mode = app.theme.choice.mode;
+    let color_theme = row(
+        &palette,
+        "settings.theme",
+        app.t(keys::APPEARANCE_COLOR_THEME),
+        None,
+        vec![choices(THEMES, mode, view, set_mode, cx)],
+    );
+    if mode == ThemeMode::Auto {
+        return vec![color_theme];
+    }
+    let editor = div().mt(px(EDITOR_GAP)).child(picker(view, cx));
+    vec![color_theme, editor.into_any_element()]
+}
+
+fn choices<T: Copy + PartialEq + 'static>(
+    offered: [(T, &'static str, Key); 2],
+    chosen: T,
+    view: &SettingsView,
+    pick: fn(&mut AppModel, T),
+    cx: &App,
+) -> AnyElement {
+    let chips = offered.map(|(value, id, label)| {
+        let app = view.app.clone();
+        Chip::new(id, app.read(cx).t(label))
+            .selected(value == chosen)
+            .on_click(move |_, _, cx| choose(&app, pick, value, cx))
+    });
+    div()
+        .flex()
+        .gap(px(CHOICE_GAP))
+        .children(chips)
+        .into_any_element()
+}
+
+fn choose<T>(
     app: &Entity<AppModel>,
+    pick: fn(&mut AppModel, T),
+    value: T,
+    cx: &mut App,
+) {
+    app.update(cx, |app, cx| {
+        pick(app, value);
+        cx.notify();
+    });
+}
+
+fn set_mode(
+    app: &mut AppModel,
+    mode: ThemeMode,
+) {
+    app.theme.choice.mode = mode;
+    save_theme(app.services.key_value.as_ref(), &app.theme.choice);
+}
+
+fn set_side(
+    app: &mut AppModel,
     side: SidebarSide,
-    cx: &mut App,
 ) {
-    app.update(cx, |model, cx| {
-        let mut shell: ShellSettings = model.shell;
-        shell.set_side(side);
-        model.shell = shell;
-        save_shell(model.services.key_value.as_ref(), &model.shell);
-        cx.notify();
-    });
+    app.shell.set_side(side);
+    save_shell(app.services.key_value.as_ref(), &app.shell);
 }
 
-pub fn set_locale(
-    app: &Entity<AppModel>,
-    preference: LocalePreference,
-    cx: &mut App,
+fn picker(
+    view: &mut SettingsView,
+    cx: &mut Context<SettingsView>,
+) -> Entity<ThemePicker> {
+    if let Some(picker) = &view.picker {
+        return picker.clone();
+    }
+    let app = view.app.read(cx);
+    let (look, words) = (app.theme.choice.manual.look.clone(), words(app));
+    let picker = cx.new(|cx| ThemePicker::new(look, window_backing(), words, cx));
+    let app = view.app.clone();
+    cx.subscribe(&picker, move |_, _, event, cx| {
+        choose(&app, hear, event.clone(), cx);
+    })
+    .detach();
+    view.picker = Some(picker.clone());
+    picker
+}
+
+fn hear(
+    app: &mut AppModel,
+    event: PickerEvent,
 ) {
-    app.update(cx, |model, cx| {
-        save_locale(model.services.key_value.as_ref(), preference);
-        let detected = detect_locale(&[]);
-        let forced = std::env::var("QUIVER_LOCALE").ok();
-        model.translator = Translator::new(preference.resolve(detected, forced.as_deref()));
-        cx.notify();
-    });
+    let manual = &mut app.theme.choice.manual;
+    match event {
+        PickerEvent::Previewed(look) => {
+            manual.look = look;
+            return;
+        }
+        PickerEvent::Changed(look) => manual.look = look,
+        PickerEvent::Scheme(mode) => manual.scheme = mode.into(),
+    }
+    save_theme(app.services.key_value.as_ref(), &app.theme.choice);
+}
+
+fn words(app: &AppModel) -> PickerWords {
+    let t = |key| SharedString::from(app.t(key));
+    PickerWords {
+        presets: t(keys::APPEARANCE_PRESETS),
+        strength: t(keys::APPEARANCE_STRENGTH),
+        texture: t(keys::APPEARANCE_TEXTURE),
+        follow_system: t(keys::APPEARANCE_FOLLOW_SYSTEM),
+        light: t(keys::APPEARANCE_LIGHT),
+        dark: t(keys::APPEARANCE_DARK),
+        add_color: t(keys::APPEARANCE_ADD_COLOR),
+        remove_color: t(keys::APPEARANCE_REMOVE_COLOR),
+        change_harmony: t(keys::APPEARANCE_CHANGE_HARMONY),
+        previous_presets: t(keys::APPEARANCE_PREVIOUS_PRESETS),
+        more_presets: t(keys::APPEARANCE_MORE_PRESETS),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Modifiers, TestAppContext, VisualTestContext};
+    use quiver_state::settings::SettingsTab;
+    use quiver_state::theme::{ManualTheme, Scheme, ThemeChoice};
+    use quiver_theme::gradient::{pages, SpaceTheme};
+    use quiver_theme::{Mode, Tokens};
+
+    use super::*;
+    use crate::views::grid_page::testing::demo_app;
+
+    fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
+        let app = demo_app(cx);
+        cx.update(|cx| {
+            let tokens = Tokens::neutral(Mode::Light, window_backing());
+            quiver_ui::install(cx, Mode::Light, window_backing(), &tokens);
+        });
+        let model = app.clone();
+        let (_, cx) =
+            cx.add_window_view(|_, cx| SettingsView::new(model, SettingsTab::Appearance, cx));
+        (app, cx)
+    }
+
+    fn saved(
+        app: &Entity<AppModel>,
+        cx: &mut VisualTestContext,
+    ) -> ThemeChoice {
+        app.read_with(cx, |app, _| {
+            ThemeChoice::load(app.services.key_value.as_ref())
+        })
+    }
+
+    fn press(
+        selector: &'static str,
+        cx: &mut VisualTestContext,
+    ) {
+        let at = cx.debug_bounds(selector).expect(selector).center();
+        cx.simulate_click(at, Modifiers::none());
+        cx.run_until_parked();
+    }
+
+    #[gpui::test]
+    fn the_editor_shows_in_manual_and_what_it_makes_is_kept(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        assert!(cx.debug_bounds("theme-field").is_none(), "in Auto");
+        press("settings.theme.manual", cx);
+        press("theme-swatch-0-0", cx);
+        press("theme-scheme-dark", cx);
+        let mut look = SpaceTheme::default();
+        look.field_mut().apply(&pages()[0][0]);
+        let wanted = ThemeChoice {
+            mode: ThemeMode::Manual,
+            manual: ManualTheme {
+                look,
+                scheme: Scheme::Dark,
+            },
+        };
+        assert_eq!(saved(&app, cx), wanted);
+        press("settings.theme.auto", cx);
+        assert_eq!(saved(&app, cx).manual, wanted.manual, "kept while Auto");
+    }
+
+    #[gpui::test]
+    fn the_side_picked_moves_the_sidebar(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        press("settings.side.right", cx);
+        let side = app.read_with(cx, |app, _| app.shell.sidebar_side);
+        assert_eq!(side, SidebarSide::Right);
+    }
 }

@@ -79,6 +79,7 @@ impl RenderOnce for Chip {
             true,
             state,
         );
+        let selector = self.id.to_string();
         let base = Pressable {
             id: self.id,
             enabled: true,
@@ -91,6 +92,7 @@ impl RenderOnce for Chip {
         };
         let chip = base
             .element(window, cx)
+            .debug_selector(move || selector)
             .flex()
             .items_center()
             .gap(px(GAP))

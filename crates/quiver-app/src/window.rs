@@ -10,21 +10,13 @@ use quiver_theme::{window_backing, Mode, Tokens};
 use quiver_ui::{install, window_root};
 
 use crate::model::AppModel;
-use crate::shell::AppShell;
+use crate::shell::{system_mode, AppShell};
 
 fn mode_of(
     model: &AppModel,
     appearance: WindowAppearance,
 ) -> Mode {
-    let system_dark = matches!(
-        appearance,
-        WindowAppearance::Dark | WindowAppearance::VibrantDark
-    );
-    if model.theme.is_dark(system_dark) {
-        Mode::Dark
-    } else {
-        Mode::Light
-    }
+    model.theme.choice.light_or_dark(system_mode(appearance))
 }
 
 /// Opens the main window. Closing it shuts the services down (the local daemon this app started stops)

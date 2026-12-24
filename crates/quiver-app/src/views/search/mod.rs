@@ -12,7 +12,6 @@ use gpui::{div, px, Context, Entity, Render, Window};
 use quiver_state::search::{
     build_results, tile_width, ResultsInput, Selection, SortKey, DEFAULT_SORT,
 };
-use quiver_ui::ActiveQuiver;
 
 use self::session::SearchSession;
 use crate::bridge::observe_store;
@@ -73,7 +72,6 @@ impl Render for SearchView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
         let state = self.session.store.snapshot();
         let show_self = self.app.read(cx).show_self_components;
         // The store may still hold the previous query's answer for a frame after the route changed.
@@ -121,7 +119,6 @@ impl Render for SearchView {
             .id("search")
             .relative()
             .size_full()
-            .bg(p.pane)
             .child(page(
                 "search.scroll",
                 div()

@@ -12,7 +12,6 @@ use quiver_state::queries::collection::fetch_followed_collections;
 use quiver_state::queries::keys::followed_collections_key;
 use quiver_state::queries::Query;
 use quiver_state::tile::TileInput;
-use quiver_ui::ActiveQuiver;
 
 use crate::bridge::observe_store;
 use crate::model::{AppModel, Route};
@@ -66,7 +65,6 @@ impl Render for CollectionsView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
         let app = self.app.clone();
         let state = self.followed.snapshot();
         let items = sorted_collections(state.data.as_deref().unwrap_or_default());
@@ -112,7 +110,6 @@ impl Render for CollectionsView {
             .id("collections")
             .relative()
             .size_full()
-            .bg(p.pane)
             .child(page(
                 "collections.scroll",
                 div().flex().flex_col().child(header).child(body),

@@ -15,7 +15,6 @@ use quiver_state::arrow_app::surface_namespaces;
 use quiver_state::i18n::en::screens;
 use quiver_state::i18n::Params;
 use quiver_state::namespace::bare_namespace;
-use quiver_ui::ActiveQuiver;
 use quiver_ui::Dialog;
 
 use crate::bridge::spawn_action;
@@ -237,7 +236,6 @@ impl Render for ArrowAppView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
         let this = cx.entity();
         let height = f32::from(window.viewport_size().height) * 0.9;
         let room =
@@ -248,7 +246,6 @@ impl Render for ArrowAppView {
             .size_full()
             .flex()
             .flex_col()
-            .bg(p.pane)
             .child(parts::header(self, room < parts::HEADER_COMPACT_BELOW, cx))
             .child(parts::body(self, cx))
             .child(

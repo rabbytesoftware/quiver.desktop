@@ -12,7 +12,7 @@ use quiver_state::queries::collection::fetch_followed_collections;
 use quiver_state::queries::keys::followed_collections_key;
 use quiver_state::queries::Query;
 use quiver_state::store::CatalogStatus;
-use quiver_ui::{ActiveQuiver, ScrollArea};
+use quiver_ui::ScrollArea;
 
 use crate::bridge::observe_store;
 use crate::model::AppModel;
@@ -66,7 +66,6 @@ impl Render for HomeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
         // The sections' width outright (the main area inside the 24px + 40px padding): GPUI leaves a column's
         // children at their content width here, so a shelf with one tile shrank and its header's link sat
         // against the title.
@@ -104,7 +103,6 @@ impl Render for HomeView {
             .id("home")
             .relative()
             .size_full()
-            .bg(p.pane)
             .child(
                 ScrollArea::new("home.scroll").child(
                     div()

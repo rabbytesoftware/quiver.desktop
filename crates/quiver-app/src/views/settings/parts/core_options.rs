@@ -193,7 +193,7 @@ pub fn core_sections(
                 .iter()
                 .map(|row| option_row(view, row, window, cx))
                 .collect();
-            section(&p, title, false, rows).into_any_element()
+            section(&p, title, rows).into_any_element()
         })
         .collect()
 }

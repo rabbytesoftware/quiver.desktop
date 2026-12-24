@@ -1,6 +1,3 @@
-//! The single action row (`ArrowRunningAfter`): 40 px buttons each with an attached ⓘ, the running
-//! action as a `ProgressBlock`, and Settings / Methods as ghost icons at the end.
-
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context, IntoElement, SharedString, Styled};
 use quiver_state::arrow_details::{ActionButton, ActionSlot, ArrowActionKind, ArrowActionVariant};

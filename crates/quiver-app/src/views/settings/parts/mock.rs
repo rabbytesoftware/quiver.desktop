@@ -177,7 +177,6 @@ pub fn mock_sections(
     let mock = section(
         &p,
         t(keys::DEVELOPER_MOCK_TITLE),
-        true,
         vec![
             row(
                 &p,
@@ -313,7 +312,6 @@ pub fn mock_sections(
     let chaos = section(
         &p,
         t(keys::DEVELOPER_CHAOS_TITLE),
-        false,
         vec![latency_row, rate_row, unreachable_row],
     );
 
@@ -370,7 +368,7 @@ pub fn mock_sections(
             )
         })
         .collect();
-    let injection = section(&p, t(keys::DEVELOPER_FAULTS_TITLE), false, fault_rows);
+    let injection = section(&p, t(keys::DEVELOPER_FAULTS_TITLE), fault_rows);
 
     vec![
         mock.into_any_element(),

@@ -133,3 +133,13 @@ cargo build -p quiver-e2e --bin quiver-mcp
 
 Then ask the agent to `app_launch` with `binary` set to `target/debug/quiverdesktop` and an optional `env` such as `{"QUIVER_HOME": "/tmp/quiver-agent"}` to keep it away from your real
 home. On Linux without a display run it under `xvfb-run -a` with `ZED_ALLOW_EMULATED_GPU=1`, or inside the box.
+
+## The demo's screens
+
+`--demo` reads these variables:
+
+| Variable | Values |
+| --- | --- |
+| `QUIVER_DEMO_ROUTE` | `recommended`, `library`, `collections`, `collection:<namespace>`, `search:<query>`, `settings[:appearance\|engine\|developer]`, `remote`, `arrow-app`, `arrow:<namespace>[:settings\|:methods]` (an unknown namespace is the 404 state, `arrow:error` the load error) |
+| `QUIVER_DEMO_THEME` | `light`, `dark`: the Manual theme in that scheme |
+| `QUIVER_DEMO_SIDEBAR` | `left\|right[:<width>]` |

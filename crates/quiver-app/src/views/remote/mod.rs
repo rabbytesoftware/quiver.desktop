@@ -12,7 +12,7 @@ use gpui::prelude::*;
 use gpui::{div, px, Context, Entity, Render, Window};
 use quiver_state::domain::ConnectionStatus;
 use quiver_state::remote::connection_rows;
-use quiver_ui::{ActiveQuiver, ScrollArea};
+use quiver_ui::ScrollArea;
 
 use crate::bridge::observe_store;
 use crate::model::AppModel;
@@ -45,7 +45,6 @@ impl Render for RemoteView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
         let (state, status) = {
             let services = &self.app.read(cx).services;
             (services.connections.snapshot(), services.status.status())
@@ -63,11 +62,8 @@ impl Render for RemoteView {
             .id("remote")
             .relative()
             .size_full()
-            .bg(p.pane)
             .child(
                 ScrollArea::new("remote.scroll").child(
-                    // Board RemoteAfter: the page runs the full width (24 left, 40 right), and the rows sit
-                    // flat under the header's hairline, with no centred column and no card around them.
                     div()
                         .w_full()
                         .pl(px(24.))

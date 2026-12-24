@@ -19,7 +19,8 @@ use quiver_state::i18n::{Key, Locale, Translator};
 use quiver_state::observable::Store;
 use quiver_state::queries::Query;
 use quiver_state::remote::{RemoteOverlays, ToastStack, TOAST_DURATION_MS};
-use quiver_state::shell::{ShellSettings, SidebarSide, ThemePreference};
+use quiver_state::shell::{ShellSettings, SidebarSide, WindowTheme};
+use quiver_state::theme::PageArt;
 use tokio::runtime::Handle;
 
 use crate::services::AppServices;
@@ -28,7 +29,7 @@ pub use history::History;
 pub use modals::ModalStack;
 pub use preferences::{build_indicator, desktop_channel};
 pub use route::Route;
-pub use shell_state::save_shell;
+pub use shell_state::{save_shell, save_theme};
 
 struct AppHandle(Entity<AppModel>);
 
@@ -44,7 +45,8 @@ pub struct AppModel {
     /// `GET /versions`, for the build indicator; `None` until the daemon answered.
     pub core_versions: Store<Option<CoreVersions>>,
     pub shell: ShellSettings,
-    pub theme: ThemePreference,
+    pub theme: WindowTheme,
+    pub page_art: Option<PageArt>,
     /// Quiver's own components (core, desktop) show in lists only when the user asked for them.
     pub show_self_components: bool,
     /// The console dock is open. It is a dock, not a route.
@@ -80,6 +82,7 @@ impl AppModel {
             core_versions,
             shell,
             theme,
+            page_art: None,
             show_self_components,
             console_open: false,
             remote: RemoteOverlays::default(),

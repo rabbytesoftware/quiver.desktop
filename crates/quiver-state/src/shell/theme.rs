@@ -1,72 +1,116 @@
-//! Theme preference: follow the system or pin light/dark.
+use quiver_theme::gradient::Conditions;
+use quiver_theme::{painted_tokens, Mode, Tint, Tokens, WindowCoat};
 
-pub const THEME_STORAGE_KEY: &str = "quiver.theme";
+use crate::theme::{ShownArt, ThemeChoice, ThemeMode};
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum ThemePreference {
-    #[default]
-    System,
-    Light,
-    Dark,
+#[derive(Debug, Clone, PartialEq)]
+pub struct WindowTheme {
+    pub choice: ThemeChoice,
+    tint: Tint,
 }
 
-impl ThemePreference {
-    pub fn as_stored(self) -> &'static str {
-        match self {
-            Self::System => "system",
-            Self::Light => "light",
-            Self::Dark => "dark",
+impl WindowTheme {
+    pub fn new(choice: ThemeChoice) -> Self {
+        Self {
+            choice,
+            tint: Tint::UNFOCUSED,
         }
     }
 
-    /// Whether the UI is dark: an explicit choice wins, `System` follows the OS.
-    pub fn is_dark(
-        self,
-        system_prefers_dark: bool,
-    ) -> bool {
-        match self {
-            Self::Dark => true,
-            Self::Light => false,
-            Self::System => system_prefers_dark,
+    pub fn tint(&self) -> Tint {
+        self.tint
+    }
+
+    pub fn wear(
+        &mut self,
+        art: ShownArt,
+    ) {
+        self.tint = match art {
+            ShownArt::Nothing => Tint::UNFOCUSED,
+            ShownArt::NoPicture { hue } => Tint::of_hue(hue),
+            ShownArt::Grey => self.tint.drained(),
+            ShownArt::Colored(color) => Tint::of(color),
+        };
+    }
+
+    pub fn tokens(
+        &self,
+        shown: Tint,
+        mode: Mode,
+        conditions: Conditions,
+    ) -> Tokens {
+        match self.choice.mode {
+            ThemeMode::Auto => shown.tokens(mode, conditions.backing()),
+            ThemeMode::Manual => painted_tokens(&self.choice.manual.look, conditions),
         }
     }
-}
 
-/// A stored value that is no longer valid degrades to "system".
-pub fn normalise_theme_preference(value: Option<&str>) -> ThemePreference {
-    match value {
-        Some("light") => ThemePreference::Light,
-        Some("dark") => ThemePreference::Dark,
-        _ => ThemePreference::System,
+    pub fn coat(
+        &self,
+        shown: Tint,
+        conditions: Conditions,
+    ) -> WindowCoat {
+        match self.choice.mode {
+            ThemeMode::Auto => WindowCoat::tinted(shown, conditions),
+            ThemeMode::Manual => WindowCoat::painted(&self.choice.manual.look, conditions),
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use quiver_theme::gradient::{pages, Backing};
+    use quiver_theme::{conditions, Color};
+
     use super::*;
 
-    #[test]
-    fn the_three_valid_preferences_round_trip_and_junk_degrades() {
-        for p in [
-            ThemePreference::System,
-            ThemePreference::Light,
-            ThemePreference::Dark,
-        ] {
-            assert_eq!(normalise_theme_preference(Some(p.as_stored())), p);
-        }
-        assert_eq!(
-            normalise_theme_preference(Some("sepia")),
-            ThemePreference::System
-        );
-        assert_eq!(normalise_theme_preference(None), ThemePreference::System);
-        assert_eq!(ThemePreference::default(), ThemePreference::System);
+    const VIOLET: Color = Color::rgba(0.4, 0.1, 0.8, 1.0);
+
+    fn auto() -> WindowTheme {
+        WindowTheme::new(ThemeChoice::default())
     }
 
     #[test]
-    fn an_explicit_choice_ignores_the_system_and_system_follows_it() {
-        assert!(ThemePreference::Dark.is_dark(false));
-        assert!(!ThemePreference::Light.is_dark(true));
-        assert!(ThemePreference::System.is_dark(true));
-        assert!(!ThemePreference::System.is_dark(false));
+    fn auto_wears_the_art_on_screen() {
+        let cases = [
+            (ShownArt::Colored(VIOLET), Tint::of(VIOLET)),
+            (ShownArt::NoPicture { hue: 40.0 }, Tint::of_hue(40.0)),
+            (ShownArt::Nothing, Tint::UNFOCUSED),
+        ];
+        let mut theme = auto();
+        for (art, wanted) in cases {
+            theme.wear(art);
+            assert_eq!(theme.tint(), wanted, "{art:?}");
+        }
+    }
+
+    #[test]
+    fn grey_art_keeps_the_hue_it_came_from() {
+        let mut theme = auto();
+        theme.wear(ShownArt::Colored(VIOLET));
+        theme.wear(ShownArt::Grey);
+        assert!(theme.tint().is_grey());
+        assert_eq!(theme.tint().hue(), Tint::of(VIOLET).hue());
+    }
+
+    #[test]
+    fn auto_dresses_the_window_in_the_tint_and_manual_in_what_was_made() {
+        let look = conditions(Mode::Dark, Backing::Opaque);
+        let shown = Tint::of(VIOLET);
+        let mut theme = auto();
+        assert_eq!(
+            theme.tokens(shown, Mode::Dark, look),
+            shown.tokens(Mode::Dark, Backing::Opaque)
+        );
+        assert_eq!(theme.coat(shown, look), WindowCoat::tinted(shown, look));
+        theme.choice.mode = ThemeMode::Manual;
+        let made = &mut theme.choice.manual.look;
+        made.field_mut().apply(&pages()[2][3]);
+        let wanted = (painted_tokens(made, look), WindowCoat::painted(made, look));
+        let worn = (
+            theme.tokens(shown, Mode::Dark, look),
+            theme.coat(shown, look),
+        );
+        assert_eq!(worn, wanted);
     }
 }

@@ -161,7 +161,6 @@ impl Render for CollectionView {
                 }
             }))
             .size_full()
-            .bg(p.pane)
             .child(page(
                 "collection.scroll",
                 div().flex().flex_col().gap(px(8.)).child(body),
