@@ -36,6 +36,30 @@ impl QuiverUpdates {
         self.card_mut(part).show(entry)
     }
 
+    pub fn is_showing(
+        &self,
+        part: QuiverPart,
+        host: &str,
+        row: &str,
+    ) -> bool {
+        self.host == host && self.card(part).is_for(row)
+    }
+
+    pub fn begin_update(
+        &mut self,
+        part: QuiverPart,
+        host: &str,
+        row: &str,
+    ) {
+        if self.is_showing(part, host, row) {
+            return self.card_mut(part).begin_update();
+        }
+        let mut card = UpdateCard::default();
+        card.begin_update();
+        let key = (host.to_owned(), row.to_owned());
+        self.on_their_way.insert(key, card);
+    }
+
     pub fn answer_came(
         &mut self,
         host: &str,
@@ -312,6 +336,21 @@ mod tests {
                 let is_on_its_way = updates.card(Core).is_update_sent;
                 assert_eq!(is_on_its_way, !has_answer, "{row_between} {host_between}");
             }
+        }
+    }
+
+    #[test]
+    fn an_update_of_a_row_that_is_not_shown_waits_with_its_own_row() {
+        for (host, namespace, is_shown) in
+            [("local", A, true), ("local", B, false), ("lab", A, false)]
+        {
+            let mut updates = shown_on("local");
+            assert_eq!(updates.is_showing(Core, host, namespace), is_shown);
+            updates.begin_update(Core, host, namespace);
+            assert_eq!(updates.card(Core).is_update_sent, is_shown);
+            updates.visit(host);
+            updates.show(Core, row(namespace));
+            assert!(updates.card(Core).is_update_sent, "{host} {namespace}");
         }
     }
 }

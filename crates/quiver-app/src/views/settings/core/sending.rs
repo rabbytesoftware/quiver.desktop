@@ -31,9 +31,11 @@ impl CoreSettings {
         request: StartRequest,
         cx: &mut Context<Self>,
     ) {
-        let card = self.updates.card_mut(part);
-        card.begin_update();
-        let before = card.clone();
+        let (host, row) = (&request.host, &request.namespace);
+        let is_showing = self.updates.is_showing(part, host, row);
+        let shown = Some(self.updates.card(part)).filter(|_| is_showing);
+        let before = shown.cloned().unwrap_or_default();
+        self.updates.begin_update(part, host, row);
         let (app, settings) = (self.app.clone(), cx.weak_entity());
         let model = app.read(cx);
         let (starts, from) = (model.services.starts.clone(), AskedFrom::page_of(model));
@@ -65,9 +67,6 @@ impl CoreSettings {
         answer: Result<StartAnswer>,
         cx: &mut Context<Self>,
     ) {
-        if self.app.read(cx).services.host.id() != asked.request.host {
-            return;
-        }
         self.updates.card_mut(part).answered(&answer);
         self.read_jobs(cx);
         cx.notify();
@@ -86,7 +85,7 @@ impl CoreSettings {
     ) {
         let (app, settings) = (self.app.clone(), cx.weak_entity());
         let on_yes = Rc::new(move |allowed: StartRequest, cx: &mut App| {
-            let Some(settings) = showing(&settings, part, &allowed, cx) else {
+            let Some(settings) = settings.upgrade() else {
                 return starting::start(&app, allowed, cx);
             };
             settings.update(cx, |settings, cx| settings.send_update(part, allowed, cx));
@@ -114,18 +113,6 @@ fn close_what_failed(
     }
 }
 
-fn showing(
-    settings: &WeakEntity<CoreSettings>,
-    part: QuiverPart,
-    request: &StartRequest,
-    cx: &App,
-) -> Option<Entity<CoreSettings>> {
-    settings.upgrade().filter(|settings| {
-        let card = settings.read(cx).updates.card(part);
-        card.is_for(&request.namespace)
-    })
-}
-
 fn tell(
     app: &Entity<AppModel>,
     settings: &WeakEntity<CoreSettings>,
@@ -134,17 +121,17 @@ fn tell(
     answer: Result<StartAnswer>,
     cx: &mut App,
 ) {
-    if let Some(settings) = settings.upgrade() {
-        settings.update(cx, |settings, _| {
-            let StartRequest {
-                host, namespace, ..
-            } = &asked.request;
-            settings.updates.answer_came(host, namespace);
-        });
-    }
-    let Some(settings) = showing(settings, part, &asked.request, cx) else {
-        return app.update(cx, |model, cx| starting::finish(model, asked, answer, cx));
+    let finish = |asked, answer, cx: &mut App| {
+        app.update(cx, |model, cx| starting::finish(model, asked, answer, cx));
     };
+    let Some(settings) = settings.upgrade() else {
+        return finish(asked, answer, cx);
+    };
+    let (host, row) = (&asked.request.host, &asked.request.namespace);
+    settings.update(cx, |settings, _| settings.updates.answer_came(host, row));
+    if !settings.read(cx).updates.is_showing(part, host, row) {
+        return finish(asked, answer, cx);
+    }
     settings.update(cx, |settings, cx| {
         settings.update_answered(part, asked, answer, cx);
     });
@@ -230,14 +217,40 @@ mod tests {
     }
 
     #[gpui::test]
-    fn an_answer_of_another_host_is_dropped(cx: &mut TestAppContext) {
-        let (app, _core) = core_app(cx);
-        app.update(cx, |model, _| model.services.host.enter("home-lab"));
-        let settings = core_settings(app, cx);
-        settings.update(cx, |settings, cx| {
-            *settings.updates.card_mut(CORE) = sent_card();
-            settings.update_answered(CORE, asked(), Ok(StartAnswer::UpToDate), cx);
-            assert_eq!(settings.updates.card(CORE), &sent_card());
+    async fn an_answer_of_another_host_leaves_the_card_alone(cx: &mut TestAppContext) {
+        let (app, _core) = with_two_versions(cx);
+        let settings = core_settings(app.clone(), cx);
+        let host = app.read_with(cx, |app, _| app.services.host.clone());
+        host.enter("lab");
+        wait_for(&settings, cx, |settings| settings.host == "lab").await;
+        let begin = |settings: &mut CoreSettings| {
+            settings.updates.begin_update(CORE, "lab", &stable());
+        };
+        settings.update(cx, |settings, _| begin(settings));
+        let shown = settings.downgrade();
+        cx.update(|cx| tell(&app, &shown, CORE, asked(), Ok(StartAnswer::UpToDate), cx));
+        settings.read_with(cx, |settings, _| {
+            assert!(settings.updates.card(CORE).is_update_sent);
+        });
+    }
+
+    #[gpui::test]
+    async fn an_answer_that_comes_while_the_host_changes_ends_the_wait(cx: &mut TestAppContext) {
+        let (app, _core) = with_two_versions(cx);
+        let settings = core_settings(app.clone(), cx);
+        let host = app.read_with(cx, |app, _| app.services.host.clone());
+        settings.update(cx, |settings, _| {
+            settings.updates.begin_update(CORE, "local", &stable());
+        });
+        host.enter("lab");
+        let shown = settings.downgrade();
+        cx.update(|cx| tell(&app, &shown, CORE, asked(), Ok(StartAnswer::Sent), cx));
+        for id in ["lab", "local"] {
+            host.enter(id);
+            wait_for(&settings, cx, |settings| settings.host == id).await;
+        }
+        settings.read_with(cx, |settings, _| {
+            assert!(!settings.updates.card(CORE).is_update_sent);
         });
     }
 

@@ -807,7 +807,7 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   no such run, for the row and the queue are read at the same time. When a read was asked says nothing either. When
   nothing can tell, the run is shown.
 - An update on its way is kept for its row and its host, so it isn't offered again when another row or another host was
-  shown in between.
+  shown in between. That holds too for one that was allowed while another row or host was shown.
 - "Updates" in General checks both parts of Quiver at once. Quiver Desktop offers its update only while this computer
   is in use, for Core installs it, and the Core of another host would install it there.
 - What was typed or sent for one Core is dropped when another host is shown.
