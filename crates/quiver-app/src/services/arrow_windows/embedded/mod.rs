@@ -126,6 +126,16 @@ impl EmbeddedPages {
         self.post_if_started(PageJob::Rescale(handle, scale));
     }
 
+    #[cfg(target_os = "macos")]
+    pub async fn dialogs_ended(&self) {
+        let (done, waited) = tokio::sync::oneshot::channel();
+        self.post_if_started(PageJob::EndDialogs(done));
+        waited.await.ok();
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub async fn dialogs_ended(&self) {}
+
     #[cfg(target_os = "linux")]
     pub async fn settled(&self) {
         let (done, waited) = tokio::sync::oneshot::channel();

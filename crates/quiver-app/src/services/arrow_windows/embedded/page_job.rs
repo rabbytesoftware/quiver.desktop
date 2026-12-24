@@ -12,6 +12,8 @@ pub(crate) enum PageJob {
     Destroy(u64),
     Wear(PageLook),
     Rescale(AnyWindowHandle, f32),
+    #[cfg(target_os = "macos")]
+    EndDialogs(tokio::sync::oneshot::Sender<()>),
     #[cfg(target_os = "linux")]
     Settle(tokio::sync::oneshot::Sender<()>),
 }

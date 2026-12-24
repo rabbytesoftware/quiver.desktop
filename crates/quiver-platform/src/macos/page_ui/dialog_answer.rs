@@ -12,11 +12,13 @@ impl DialogAnswer {
     pub fn give(
         &self,
         agreed: bool,
-    ) {
+    ) -> bool {
         let answer = self.0.borrow_mut().take();
+        let is_first = answer.is_some();
         if let Some(answer) = answer {
             answer(agreed);
         }
+        is_first
     }
 }
 
@@ -42,8 +44,8 @@ mod tests {
     #[test]
     fn a_dialog_is_answered_once() {
         let (answer, given) = answer();
-        answer.give(true);
-        answer.give(false);
+        assert!(answer.give(true));
+        assert!(!answer.give(false));
         drop(answer);
         assert_eq!(*given.borrow(), [true]);
     }

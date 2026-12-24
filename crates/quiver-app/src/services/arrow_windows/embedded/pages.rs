@@ -35,6 +35,11 @@ impl Pages {
             PageJob::Load(id, url) => self.with_page(id, |open| open.page.load(&url)),
             PageJob::Wear(look) => self.wear(look),
             PageJob::Rescale(window, scale) => self.rescale(window, scale),
+            #[cfg(target_os = "macos")]
+            PageJob::EndDialogs(done) => {
+                self.end_dialogs();
+                done.send(()).ok();
+            }
             #[cfg(target_os = "linux")]
             PageJob::Settle(done) => {
                 done.send(()).ok();
@@ -96,6 +101,13 @@ impl Pages {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    fn end_dialogs(&self) {
+        for open in self.open.values() {
+            open.page.native().end_dialogs();
+        }
+    }
+
     fn rescale(
         &self,
         window: AnyWindowHandle,
@@ -132,6 +144,14 @@ mod tests {
 
     use super::*;
     use crate::services::arrow_windows::embedded::thread::FakeThread;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn quitting_hears_that_every_dialog_has_ended() {
+        let (done, mut waited) = tokio::sync::oneshot::channel();
+        Pages::default().run(PageJob::EndDialogs(done), None);
+        assert_eq!(waited.try_recv(), Ok(()));
+    }
 
     #[test]
     fn a_page_that_cannot_be_made_says_it_failed() {

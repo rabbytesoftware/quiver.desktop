@@ -15,7 +15,7 @@ pub(in super::super) struct NativePage {
     holder: PageHolder,
     curtain: Cell<Curtain>,
     _load: Option<Watching>,
-    _ui: Option<WatchingUi>,
+    ui: Option<WatchingUi>,
 }
 
 impl NativePage {
@@ -47,7 +47,7 @@ impl NativePage {
             holder,
             curtain: Cell::default(),
             _load: load,
-            _ui: ui,
+            ui,
         };
         page.wear(look);
         Ok(page)
@@ -95,6 +95,12 @@ impl NativePage {
         self.curtain.set(curtain);
     }
 
+    pub fn end_dialogs(&self) {
+        if let Some(ui) = &self.ui {
+            ui.end_dialogs();
+        }
+    }
+
     pub fn draw(&self) {
         let mut curtain = self.curtain.get();
         let keys = curtain.opens();
@@ -105,5 +111,11 @@ impl NativePage {
         if keys {
             self.holder.give_keys_to(&self.view.webview());
         }
+    }
+}
+
+impl Drop for NativePage {
+    fn drop(&mut self) {
+        self.end_dialogs();
     }
 }

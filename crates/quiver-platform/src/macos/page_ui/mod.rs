@@ -1,6 +1,9 @@
-mod dialog;
 mod dialog_answer;
+mod dialogs;
+mod open_dialog;
 mod ui_listener;
+
+use std::rc::Rc;
 
 use block2::DynBlock;
 use objc2::rc::Retained;
@@ -9,7 +12,6 @@ use objc2::{define_class, msg_send, DefinedClass as _, MainThreadOnly};
 use objc2_foundation::{NSObject, NSObjectProtocol, NSString};
 use objc2_web_kit::{WKFrameInfo, WKUIDelegate, WKWebView};
 
-use dialog::{ask, confirm, tell};
 use ui_listener::UiListener;
 
 pub type WatchingUi = Retained<PageUi>;
@@ -46,19 +48,19 @@ define_class!(
         #[unsafe(method(webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:))]
         fn alerts(&self, view: &WKWebView, message: &NSString, _frame: &WKFrameInfo, done: &DynBlock<dyn Fn()>) {
             let done = done.copy();
-            tell(view, message, move || done.call(()));
+            self.ivars().dialogs.tell(view, message, move || done.call(()));
         }
 
         #[unsafe(method(webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:))]
         fn confirms(&self, view: &WKWebView, message: &NSString, _frame: &WKFrameInfo, done: &DynBlock<dyn Fn(Bool)>) {
             let done = done.copy();
-            confirm(view, message, move |agreed| done.call((Bool::new(agreed),)));
+            self.ivars().dialogs.confirm(view, message, move |agreed| done.call((Bool::new(agreed),)));
         }
 
         #[unsafe(method(webView:runJavaScriptTextInputPanelWithPrompt:defaultText:initiatedByFrame:completionHandler:))]
         fn prompts(&self, view: &WKWebView, message: &NSString, text: Option<&NSString>, _frame: &WKFrameInfo, done: &DynBlock<dyn Fn(*mut NSString)>) {
             let done = done.copy();
-            ask(view, message, text, move |answer| {
+            self.ivars().dialogs.ask(view, message, text, move |answer| {
                 let answer = answer.as_deref().map_or(std::ptr::null(), std::ptr::from_ref);
                 done.call((answer.cast_mut(),));
             });
@@ -75,9 +77,14 @@ impl PageUi {
         let watch = Self::alloc(view.mtm()).set_ivars(UiListener {
             inner,
             closed: Box::new(closed),
+            dialogs: Rc::default(),
         });
         let watch: Retained<Self> = unsafe { msg_send![super(watch), init] };
         unsafe { view.setUIDelegate(Some(ProtocolObject::from_ref(&*watch))) };
         Some(watch)
+    }
+
+    pub fn end_dialogs(&self) {
+        self.ivars().dialogs.end();
     }
 }

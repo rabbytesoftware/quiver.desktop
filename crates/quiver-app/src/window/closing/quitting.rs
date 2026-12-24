@@ -1,8 +1,17 @@
 use gpui::{AnyWindowHandle, App};
 use tokio::sync::mpsc::UnboundedReceiver;
 
+use crate::model::app_model;
+
 pub fn quit_soon(cx: &mut App) {
-    cx.spawn(async |cx| cx.update(|cx| cx.quit()).ok()).detach();
+    let pages = app_model(cx).read(cx).services.pages.clone();
+    cx.spawn(async move |cx| {
+        if let Some(pages) = pages {
+            pages.dialogs_ended().await;
+        }
+        cx.update(|cx| cx.quit()).ok();
+    })
+    .detach();
 }
 
 pub(in super::super) fn when_closed(
