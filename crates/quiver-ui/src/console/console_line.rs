@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, App, ClickEvent, Div, ElementId, SharedString, Window};
+use gpui::{div, px, App, ClickEvent, Div, ElementId, Hsla, SharedString, Window};
 use quiver_theme::FontFamily;
 
 use crate::console::level_chip::LevelChip;
@@ -7,6 +7,7 @@ use crate::console::line_colours::LineColours;
 use crate::console::line_look::LineLook;
 use crate::console::text_part::{styled, TextPart};
 use crate::style::active_quiver::ActiveQuiver;
+use crate::style::palette::Palette;
 
 const TIME_WIDTH: f32 = 78.0;
 const LEVEL_WIDTH: f32 = 46.0;
@@ -92,6 +93,11 @@ impl ConsoleLine {
     }
 }
 
+fn time_ink(palette: &Palette) -> Hsla {
+    let ink = palette.muted_foreground.opacity(TIME_STRENGTH);
+    palette.solid.blend(ink)
+}
+
 fn cell(width: f32) -> Div {
     div().flex_none().w(px(width)).overflow_hidden()
 }
@@ -132,8 +138,7 @@ impl RenderOnce for ConsoleLine {
             .text_color(palette.foreground)
             .child(
                 cell(TIME_WIDTH)
-                    .text_color(palette.muted_foreground)
-                    .opacity(TIME_STRENGTH)
+                    .text_color(time_ink(&palette))
                     .child(self.time),
             )
             .child(cell(LEVEL_WIDTH).children(chip))
@@ -215,6 +220,16 @@ mod tests {
         });
         cx.simulate_resize(size(px(WIDTH), px(600.0)));
         (kept, cx)
+    }
+
+    #[test]
+    fn the_time_is_never_see_through() {
+        for backing in [Backing::Opaque, Backing::Translucent, Backing::Untinted] {
+            for mode in [Mode::Light, Mode::Dark] {
+                let palette = Palette::of(&Tokens::neutral(mode, backing));
+                assert_eq!(time_ink(&palette).a, 1.0, "{mode:?} {backing:?}");
+            }
+        }
     }
 
     #[gpui::test]
