@@ -7,3 +7,4 @@ pub(crate) mod placement;
 pub(crate) mod sheet;
 pub(crate) mod sheet_side;
 pub(crate) mod sheet_variant;
+pub(crate) mod tab_keys;

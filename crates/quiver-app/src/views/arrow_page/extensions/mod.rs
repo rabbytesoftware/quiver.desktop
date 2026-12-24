@@ -179,6 +179,7 @@ impl Extensions {
             .probes(FIELD, CLEAR);
         div()
             .flex()
+            .flex_wrap()
             .items_center()
             .min_h(px(HEADER))
             .gap(px(HEADER_GAP))

@@ -4,7 +4,7 @@ mod picks_last;
 
 use std::sync::Arc;
 
-use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+use gpui::{Entity, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext};
 use quiver_core_client::MissingRoutes;
 use quiver_state::arrow_details::invoke::{KeychainLimits, Starts};
 use quiver_state::core_api::{CoreApi, FakeCoreApi, Method};
@@ -123,6 +123,16 @@ pub fn keep(
             ..RuntimeUpdate::default()
         });
     }
+}
+
+pub fn press_key(
+    window: &mut VisualTestContext,
+    key: &str,
+) {
+    window.simulate_keystrokes(key);
+    let keystroke = Keystroke::parse(key).unwrap();
+    window.simulate_event(KeyUpEvent { keystroke });
+    window.run_until_parked();
 }
 
 pub fn press(

@@ -12,7 +12,9 @@ use serde_json::json;
 
 use super::*;
 use crate::views::arrow_page::testing::{follow, path_of, serve, shown, shown_saving, Rig};
-use crate::views::starting::testing::{press, wait_for, PicksTheLast, GAME, UNINSTALL_GAME};
+use crate::views::starting::testing::{
+    press, press_key, wait_for, PicksTheLast, GAME, UNINSTALL_GAME,
+};
 
 const HOST: &str = "local";
 const LIBRARY: &str = "/v0/arrow?user_installed=true";
@@ -105,6 +107,20 @@ async fn save(rig: &mut Rig<'_>) {
         assert!(!variables.is_changed());
     });
     rig.window.run_until_parked();
+}
+
+#[gpui::test]
+async fn every_section_is_reached_with_the_keyboard(cx: &mut TestAppContext) {
+    let mut rig = shown(&WITH_MAPS, json!({}), cx).await;
+    turn_to(&mut rig, SettingsSection::General);
+    rig.window.simulate_keystrokes("tab");
+    for section in SettingsSection::ALL {
+        rig.window.simulate_keystrokes("tab");
+        press_key(rig.window, "enter");
+        let shown = dialog_of(&rig).read_with(rig.window, |dialog, _| dialog.asked);
+        assert_eq!(shown, section);
+    }
+    assert!(is_open(&rig));
 }
 
 #[gpui::test]

@@ -4,7 +4,7 @@ use quiver_state::arrow_details::banner::{Action, ProgressBlock as Progress, Ste
 use quiver_state::arrow_details::page::ArrowPage;
 use quiver_state::i18n::en::arrow_page::page as text;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{BannerRole, Button, IconButton, IconButtonLook, IconName, ProgressBlock};
+use quiver_ui::{tooltip, BannerRole, Button, IconButton, IconButtonLook, IconName, ProgressBlock};
 
 use super::job_buttons::job_buttons;
 use super::more_menu::more_menu;
@@ -14,6 +14,7 @@ use crate::views::banner_controls::{action_icon, BannerControls};
 
 const PROGRESS: &str = "arrow.progress";
 const INFO_WIDTH: f32 = 44.0;
+const JOB_GAP: f32 = 10.0;
 
 pub(super) fn id_of(action: &Action) -> SharedString {
     format!("arrow.action.{}", action.id()).into()
@@ -103,6 +104,7 @@ fn progress(
     let shown = ProgressBlock::new(verb, line, block.share.unwrap_or_default())
         .ink(controls.ink)
         .height(controls.height)
+        .tooltip(PROGRESS, tooltip(block.details.clone()))
         .child(reported);
     match is_alone {
         true => shown.over_the_info_button(),
@@ -131,8 +133,14 @@ pub(super) fn actions(
     }
     if let Some(block) = &row.block {
         let is_alone = row.main.is_none();
-        shown.push(progress(block, is_alone, controls).into_any_element());
-        shown.extend(job_buttons(view, block, controls, cx));
+        let job = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(JOB_GAP))
+            .child(progress(block, is_alone, controls))
+            .children(job_buttons(view, block, controls, cx));
+        shown.push(job.into_any_element());
     }
     shown
 }

@@ -32,6 +32,7 @@ pub use buttons::round_button::RoundButton;
 pub use buttons::word_button::WordButton;
 pub use choices::chip::Chip;
 pub use choices::filter_row::FilterRow;
+pub use choices::section_row::SectionRow;
 pub use choices::select::Select;
 pub use choices::select_look::SelectLook;
 pub use choices::select_option::SelectOption;

@@ -4,6 +4,7 @@ use gpui_component::Root;
 use quiver_state::arrow_details::page::ArrowPage;
 use quiver_state::core_api::FakeCoreApi;
 use quiver_state::saved_settings::in_memory_settings;
+use quiver_state::shell::{SidebarPresence, SIDEBAR_DEFAULT};
 use serde_json::Value;
 
 use super::{app_with, is_read};
@@ -12,7 +13,8 @@ use crate::views::arrow_page::shown_arrow::ShownArrow;
 use crate::views::arrow_page::ArrowPageView;
 use crate::views::starting::testing::GAME;
 
-const WINDOW: (f32, f32) = (1440.0, 3200.0);
+const WINDOW: f32 = 1440.0;
+const TALL: f32 = 3200.0;
 
 pub struct PageRig<'a> {
     pub app: Entity<AppModel>,
@@ -25,6 +27,16 @@ impl PageRig<'_> {
     pub fn arrow(&self) -> Entity<ShownArrow> {
         self.page
             .read_with(self.window, |page, _| page.arrow.clone())
+    }
+
+    pub fn in_a_window_of(
+        &mut self,
+        width: f32,
+    ) {
+        let beside_the_sidebar = width - SIDEBAR_DEFAULT as f32;
+        let page = size(px(beside_the_sidebar), px(TALL));
+        self.window.simulate_resize(page);
+        self.window.run_until_parked();
     }
 
     pub fn shown(&self) -> ArrowPage {
@@ -41,7 +53,8 @@ pub fn page_of<'a>(
 ) -> PageRig<'a> {
     let (shown, namespace) = (app.clone(), namespace.to_owned());
     app.update(cx, |app, cx| {
-        app.navigate(Route::arrow(namespace.clone()), cx)
+        app.shell.sidebar = SidebarPresence::Hidden;
+        app.navigate(Route::arrow(namespace.clone()), cx);
     });
     let mut kept = None;
     let (_, window) = cx.add_window_view(|window, cx| {
@@ -49,14 +62,14 @@ pub fn page_of<'a>(
         kept = Some(page.clone());
         Root::new(page, window, cx)
     });
-    window.simulate_resize(size(px(WINDOW.0), px(WINDOW.1)));
-    window.run_until_parked();
-    PageRig {
+    let mut rig = PageRig {
         app,
         core,
         page: kept.unwrap(),
         window,
-    }
+    };
+    rig.in_a_window_of(WINDOW);
+    rig
 }
 
 pub async fn page_shown<'a>(

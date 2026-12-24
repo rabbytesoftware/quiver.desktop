@@ -214,7 +214,7 @@ impl Render for SettingsDialog {
         let Some(shown) = shown.or(sections.first()).copied() else {
             return Dialog::new(SETTINGS);
         };
-        let navigation = self.navigation(&detail, &sections, shown, &tr, &palette, cx);
+        let navigation = self.navigation(&detail, &sections, shown, &tr, cx);
         let body = self
             .body(&detail, shown, &tr, &palette, cx)
             .px(px(BODY_PADDING_X))

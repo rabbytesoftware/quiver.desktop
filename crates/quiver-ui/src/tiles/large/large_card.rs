@@ -304,6 +304,7 @@ fn acting(
     div()
         .flex()
         .flex_none()
+        .flex_wrap()
         .items_center()
         .gap(px(ACTIONS_GAP))
         .mt_auto()

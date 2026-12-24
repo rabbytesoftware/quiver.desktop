@@ -1,10 +1,14 @@
 use gpui::prelude::*;
-use gpui::{div, px, relative, white, AnyElement, App, FontWeight, Hsla, SharedString, Window};
+use gpui::{
+    div, px, relative, white, AnyElement, App, ElementId, FontWeight, Hsla, SharedString, Window,
+};
 use quiver_theme::Radius;
 
 use crate::buttons::banner_role::BannerRole;
 use crate::buttons::button_tone::ButtonTone;
 use crate::style::active_quiver::ActiveQuiver;
+use crate::surfaces::tooltips::tip::Tip;
+use crate::surfaces::tooltips::tip_ext::TipExt;
 
 const HEIGHT: f32 = 44.0;
 const WIDTH: f32 = 180.0;
@@ -25,6 +29,7 @@ pub struct ProgressBlock {
     ink: Hsla,
     width: f32,
     height: f32,
+    tooltip: Option<(ElementId, Tip)>,
     children: Vec<AnyElement>,
 }
 
@@ -41,6 +46,7 @@ impl ProgressBlock {
             ink: white(),
             width: WIDTH,
             height: HEIGHT,
+            tooltip: None,
             children: Vec::new(),
         }
     }
@@ -58,6 +64,15 @@ impl ProgressBlock {
         height: f32,
     ) -> Self {
         self.height = height;
+        self
+    }
+
+    pub fn tooltip(
+        mut self,
+        id: impl Into<ElementId>,
+        tip: Tip,
+    ) -> Self {
+        self.tooltip = Some((id.into(), tip));
         self
     }
 
@@ -107,7 +122,7 @@ impl RenderOnce for ProgressBlock {
                     .w(relative(self.fraction))
                     .bg(face.text),
             );
-        div()
+        let block = div()
             .debug_selector(|| "progress-block".into())
             .relative()
             .flex()
@@ -126,6 +141,10 @@ impl RenderOnce for ProgressBlock {
             .child(verb)
             .child(step)
             .child(bar)
-            .children(self.children)
+            .children(self.children);
+        match self.tooltip {
+            Some((id, tip)) => block.id(id).tip(tip).into_any_element(),
+            None => block.into_any_element(),
+        }
     }
 }

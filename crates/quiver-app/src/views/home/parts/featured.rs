@@ -9,7 +9,8 @@ use quiver_state::namespace::bare_namespace;
 use quiver_state::tile::{build_tile, TileInput};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    BannerRole, Button, IconButton, IconName, LargeCard, LargeCardFit, ProgressBlock, RoundButton,
+    tooltip, BannerRole, Button, IconButton, IconName, LargeCard, LargeCardFit, ProgressBlock,
+    RoundButton,
 };
 
 use crate::model::Route;
@@ -62,6 +63,7 @@ fn progress(
     ProgressBlock::new(verb, line, block.share.unwrap_or_default())
         .ink(controls.ink)
         .height(controls.height)
+        .tooltip(PROGRESS, tooltip(block.details.clone()))
         .child(reported)
 }
 

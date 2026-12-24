@@ -45,6 +45,7 @@ fn running_block(verb: &str) -> Option<ProgressBlock> {
     Some(ProgressBlock {
         verb: verb.into(),
         line: "1/1 - Copying".into(),
+        details: "1/1 - Copying".into(),
         share: Some(0.5),
         ..ProgressBlock::default()
     })

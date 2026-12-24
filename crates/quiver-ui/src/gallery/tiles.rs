@@ -3,9 +3,9 @@ use gpui::{div, px, AnyElement, App, Div};
 
 use super::layout::{gid, row, section};
 use crate::{
-    ArrowIcon, Badge, BadgeTone, BannerRole, Button, ButtonSize, ButtonTone, GlyphKind, IconName,
-    LargeCard, LargeCardFit, Level, LevelMeter, ParentBadge, RoundButton, System, Tile, TileAction,
-    TileArt, TileStrip,
+    ArrowIcon, Badge, BadgeTone, BannerNotice, BannerRole, Button, ButtonSize, ButtonTone,
+    GlyphKind, IconName, LargeCard, LargeCardFit, Level, LevelMeter, ParentBadge, RoundButton,
+    System, Tile, TileAction, TileArt, TileStrip,
 };
 
 const WIDTH: f32 = 288.0;
@@ -61,33 +61,52 @@ pub(super) fn page(cx: &App) -> Vec<AnyElement> {
     vec![
         section("Tile", vec![side_by_side(states)], cx),
         section("Two actions", vec![queued.into_any_element()], cx),
-        section("Large card", vec![large_card()], cx),
+        section(
+            "Large card",
+            vec![
+                large_card("g-large-card", None),
+                large_card("g-large-told", Some(told())),
+            ],
+            cx,
+        ),
         section("Card grid", vec![super::lists::grid()], cx),
         section("Tile strip", vec![side_by_side(strips)], cx),
         section("Level meter", vec![row("levels", meters.into(), cx)], cx),
     ]
 }
 
-fn large_card() -> AnyElement {
+fn told() -> BannerNotice {
+    let size = LargeCardFit::page(LARGE_WIDTH).description;
+    let line = "Couldn’t start PostgreSQL: the port 5432 is taken";
+    BannerNotice::new("g-large-notice", line, size, LargeCard::ink(None))
+        .action("Configure", |_, _, _| {})
+        .on_close("Close", |_, _, _| {})
+}
+
+fn large_card(
+    id: &'static str,
+    notice: Option<BannerNotice>,
+) -> AnyElement {
     let ink = LargeCard::ink(None);
     let fit = LargeCardFit::page(LARGE_WIDTH);
     let open = RoundButton::new(
-        "g-large-open",
+        gid(format!("{id}-open")),
         IconName::ArrowUpRight,
         "Open details",
         ink,
         fit.control_height,
         |_, _, _| {},
     );
-    let install = Button::new("g-large-install")
+    let install = Button::new(gid(format!("{id}-install")))
         .tone(ButtonTone::Banner(BannerRole::Main, ink))
         .size(ButtonSize::Large)
         .height(fit.control_height)
         .label("Install");
     let art = TileArt::new("PostgreSQL", "rabbytesoftware", "P", 255.0);
-    let card = LargeCard::new("g-large-card", fit, art, None)
+    let card = LargeCard::new(id, fit, art, None)
         .source("github.com/rabbytesoftware/postgres@17.2.0")
         .description("PostgreSQL 17 with the timescale extension preinstalled.")
+        .notice(notice)
         .child(install)
         .details(open);
     div().w(px(LARGE_WIDTH)).child(card).into_any_element()

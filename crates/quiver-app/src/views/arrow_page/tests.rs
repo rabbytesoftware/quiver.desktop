@@ -291,6 +291,40 @@ async fn a_download_is_steered_from_the_banner(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+async fn the_longest_row_of_buttons_stays_beside_the_art_and_on_the_card(cx: &mut TestAppContext) {
+    const ROW: [&str; 5] = [
+        "arrow.action.stop",
+        "arrow.more",
+        "progress-block",
+        "arrow.job.pause",
+        "arrow.job.cancel",
+    ];
+    let mut rig = page_shown(&ALONE, json!({}), cx).await;
+    turn_to(&mut rig, ArrowState::Running);
+    queue(&mut rig, DownloadStage::Downloading);
+    for (width, is_stacked) in [
+        (1440.0, false),
+        (1200.0, false),
+        (1100.0, true),
+        (800.0, true),
+    ] {
+        rig.in_a_window_of(width);
+        let mut bounds = |id| rig.window.debug_bounds(id).unwrap();
+        let (card, art) = (bounds("arrow.hero"), bounds("arrow.hero.banner"));
+        assert_eq!(art.origin == card.origin, is_stacked, "{width}");
+        let end = match is_stacked {
+            true => card.right(),
+            false => art.left(),
+        };
+        for id in ROW {
+            let button = bounds(id);
+            assert!(button.right() < end, "{width} {id}");
+            assert!(button.bottom() < card.bottom(), "{width} {id}");
+        }
+    }
+}
+
+#[gpui::test]
 async fn a_failed_download_is_closed_on_this_computer(cx: &mut TestAppContext) {
     let mut rig = page_shown(&ALONE, json!({}), cx).await;
     queue(&mut rig, DownloadStage::Failed);
