@@ -73,6 +73,12 @@ const ANSWERS: &[(Method, &str, u16, &str)] = &[
     ),
     (
         Method::Get,
+        "/v0/runtime/github.com%2Facme%2Fgame%40stable/output",
+        OK,
+        example!("output.json"),
+    ),
+    (
+        Method::Get,
         "/v0/system/platform",
         OK,
         example!("platform.json"),
@@ -99,94 +105,124 @@ impl FakeCoreApi {
             let data = serde_json::from_str::<Value>(body)?;
             fake.route_status(*method, path, *status, Some(data));
         }
-        fake.greet(DOWNLOAD_PATH, DOWNLOAD_QUEUE);
+        fake.send_on_open(DOWNLOAD_PATH, DOWNLOAD_QUEUE);
         Ok(fake)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
     use crate::core_api::{CoreApi, CoreApiExt, StreamEvent};
-    use crate::dto::arrow::{ArrowDetailDto, ArrowListResponseItemDto};
-    use crate::dto::collection::CollectionDetailDto;
-    use crate::dto::download::DownloadQueueDto;
-    use crate::dto::home::HomeDto;
-    use crate::dto::platform::PlatformDto;
-    use crate::dto::search::SearchResultDto;
-    use crate::dto::usage::UsageDto;
     use crate::namespace::encode_uri_component;
 
-    fn message(text: &str) -> StreamEvent {
-        StreamEvent::Message(text.into())
+    fn arrow(namespace: &str) -> String {
+        format!("/v0/arrow/{}", encode_uri_component(namespace))
+    }
+
+    fn runtime(
+        namespace: &str,
+        action: &str,
+    ) -> String {
+        format!("/v0/runtime/{}/{action}", encode_uri_component(namespace))
     }
 
     #[tokio::test]
-    async fn every_read_answers_with_a_body_desktop_decodes() {
+    async fn every_read_answers_with_its_whole_example() {
         let api = FakeCoreApi::with_examples().unwrap();
-        let queue: DownloadQueueDto = api.get("/v0/download").await.unwrap();
-        assert_eq!(queue.jobs.unwrap().len(), 2);
-        let library: Vec<ArrowListResponseItemDto> =
-            api.get("/v0/arrow?user_installed=true").await.unwrap();
-        assert_eq!(library.len(), 3);
-        let found: Vec<SearchResultDto> = api
-            .get("/v0/search?q=jira&limit=100&os=linux%2Famd64")
-            .await
-            .unwrap();
-        assert_eq!(found.len(), 3);
-        let home: HomeDto = api.get("/v0/home").await.unwrap();
-        assert_eq!(home.shelves.unwrap()[0].id, "popular");
-        let host: PlatformDto = api.get("/v0/system/platform").await.unwrap();
-        assert_eq!(host.platform, "linux/amd64");
-    }
-
-    #[tokio::test]
-    async fn each_arrow_and_collection_answers_under_its_own_name() {
-        let api = FakeCoreApi::with_examples().unwrap();
-        for namespace in [
-            "github.com/acme/game@stable",
-            "github.com/char2cs/crowbar@stable",
-            "github.com/acme/crowbar-jira@stable",
+        let game = arrow("github.com/acme/game@stable");
+        let collection = encode_uri_component("github.com/acme/collection");
+        for (path, example) in [
+            (DOWNLOAD_PATH.to_string(), example!("download_list.json")),
+            (
+                "/v0/arrow?user_installed=true".into(),
+                example!("arrow_list.json"),
+            ),
+            (format!("{game}/usage"), example!("usage.json")),
+            (game, example!("arrow_detail.json")),
+            (
+                arrow("github.com/char2cs/crowbar@stable"),
+                example!("arrow_detail_parent.json"),
+            ),
+            (
+                arrow("github.com/acme/crowbar-jira@stable"),
+                example!("arrow_detail_extension.json"),
+            ),
+            (
+                "/v0/search?q=jira&limit=100&os=linux%2Famd64".into(),
+                example!("search_results.json"),
+            ),
+            ("/v0/system/platform".into(), example!("platform.json")),
+            ("/v0/home".into(), example!("home.json")),
+            (
+                format!("/v0/collection/{collection}"),
+                example!("collection_detail.json"),
+            ),
         ] {
-            let path = format!("/v0/arrow/{}", encode_uri_component(namespace));
-            let detail: ArrowDetailDto = api.get(&path).await.unwrap();
-            assert_eq!(detail.namespace, namespace);
+            let expected: Value = serde_json::from_str(example).unwrap();
+            assert_eq!(api.get_json(&path).await.unwrap(), expected, "{path}");
         }
-        let namespace = "github.com/acme/collection";
-        let path = format!("/v0/collection/{}", encode_uri_component(namespace));
-        let collection: CollectionDetailDto = api.get(&path).await.unwrap();
-        assert_eq!(collection.namespace, namespace);
-        let game = encode_uri_component("github.com/acme/game@stable");
-        let usage: UsageDto = api.get(&format!("/v0/arrow/{game}/usage")).await.unwrap();
-        assert_eq!(usage.files, 1204);
+    }
+
+    #[tokio::test]
+    async fn what_a_method_printed_is_answered() {
+        let api = FakeCoreApi::with_examples().unwrap();
+        let path = runtime(
+            "github.com/acme/game@stable",
+            "output?method=install&tail=200",
+        );
+        assert_eq!(
+            api.get_json(&path).await.unwrap(),
+            json!({
+                "method": "install",
+                "execution_id": "41aa6d0e-58c3-4b92-a7f1-0c9e2d84b635",
+                "text": "Unpacking files\nDone\n",
+                "truncated": true,
+                "running": false,
+            })
+        );
     }
 
     #[tokio::test]
     async fn install_update_and_switch_are_accepted_with_a_job() {
         let api = FakeCoreApi::with_examples().unwrap();
-        let crowbar = encode_uri_component("github.com/char2cs/crowbar@stable");
-        let blender = encode_uri_component("github.com/acme/blender@stable");
+        let crowbar = "github.com/char2cs/crowbar@stable";
         for path in [
-            format!("/v0/runtime/{blender}/install"),
-            format!("/v0/runtime/{crowbar}/update"),
-            format!("/v0/arrow/{crowbar}/switch"),
+            runtime("github.com/acme/blender@stable", "install"),
+            runtime(crowbar, "update"),
+            format!("{}/switch", arrow(crowbar)),
         ] {
             let answer = api.request(Method::Post, &path, None).await.unwrap();
-            assert_eq!(answer.status, ACCEPTED, "{path}");
-            assert!(answer.data.unwrap()["job_id"].is_string(), "{path}");
+            let job = json!({"job_id": "0d6b8a54-3f1e-4c7d-9b60-2ae5d7f4c913"});
+            assert_eq!((answer.status, answer.data), (ACCEPTED, Some(job)));
         }
     }
 
     #[tokio::test]
-    async fn the_download_stream_starts_with_the_queue_and_goes_on_by_hand() {
+    async fn the_download_stream_opens_with_the_queue_and_every_live_message_can_be_sent() {
         let api = FakeCoreApi::with_examples().unwrap();
-        let mut stream = api.open_stream(DOWNLOAD_PATH).await.unwrap();
-        let handle = api.wait_stream(DOWNLOAD_PATH, 0).await;
-        handle.send_text(DOWNLOAD_PROGRESS);
-        handle.send_text(DOWNLOAD_QUEUE_EMPTY);
-        assert_eq!(stream.next().await, message(DOWNLOAD_QUEUE));
-        assert_eq!(stream.next().await, message(DOWNLOAD_PROGRESS));
-        assert_eq!(stream.next().await, message(DOWNLOAD_QUEUE_EMPTY));
+        let downloads = [
+            DOWNLOAD_PROGRESS,
+            DOWNLOAD_PROGRESS_UNKNOWN_SIZE,
+            DOWNLOAD_QUEUE_EMPTY,
+        ];
+        let arrows = [ARROW_UPSERTED, ARROW_REMOVED];
+        let runs = [RUNTIME_SIDE_RUN, RUNTIME_LAST_SIDE_RETURN];
+        for (path, on_open, sent) in [
+            (DOWNLOAD_PATH, &[DOWNLOAD_QUEUE][..], &downloads[..]),
+            ("/v0/arrow", &[], &arrows),
+            ("/v0/runtime", &[], &runs),
+        ] {
+            let mut stream = api.open_stream(path).await.unwrap();
+            let handle = api.wait_stream(path, 0).await;
+            sent.iter().for_each(|text| handle.send_text(*text));
+            for expected in on_open.iter().chain(sent) {
+                let message = StreamEvent::Message((*expected).into());
+                assert_eq!(stream.next().await, message, "{path}");
+            }
+        }
     }
 
     #[tokio::test]
