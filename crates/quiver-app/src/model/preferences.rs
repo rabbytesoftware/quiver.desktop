@@ -1,26 +1,25 @@
-use quiver_state::console::build_info::{
-    describe_desktop, BuildChannel, BuildIndicatorSetting, DesktopStamp,
-};
+use quiver_state::console::build_info::{BuildDescriptor, BuildIndicatorSetting, DesktopStamp};
 use quiver_state::settings::preferences::load_build_indicator;
 
 use super::AppModel;
 use crate::services::AppServices;
 
-/// The channel this desktop build was published on.
-pub fn desktop_channel(services: &AppServices) -> BuildChannel {
+const SECOND_MS: i64 = 1000;
+
+pub fn desktop_build(services: &AppServices) -> BuildDescriptor {
     let info = services.release.build_info();
-    describe_desktop(&DesktopStamp {
+    let built_at = info
+        .stamp
+        .built_at
+        .and_then(|seconds| i64::try_from(seconds).ok());
+    BuildDescriptor::from(DesktopStamp {
         channel: info.channel.clone(),
         label: info.stamp.label.clone(),
-        commit: info.stamp.commit.clone(),
-        built_at: info.stamp.built_at.and_then(|s| i64::try_from(s).ok()),
+        built_at_ms: built_at.map(|seconds| seconds * SECOND_MS),
     })
-    .channel
 }
 
 pub fn build_indicator(model: &AppModel) -> BuildIndicatorSetting {
-    load_build_indicator(
-        model.services.key_value.as_ref(),
-        desktop_channel(&model.services),
-    )
+    let channel = desktop_build(&model.services).channel;
+    load_build_indicator(model.services.key_value.as_ref(), channel)
 }
