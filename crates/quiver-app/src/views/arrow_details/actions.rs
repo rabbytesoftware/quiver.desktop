@@ -174,12 +174,7 @@ impl ArrowDetailsView {
             if ok && moved {
                 let app = this.app.clone();
                 app.update(cx, |m, cx| {
-                    m.navigate(
-                        crate::model::Route::Arrow {
-                            namespace: identity.clone(),
-                        },
-                        cx,
-                    )
+                    m.navigate(crate::model::Route::arrow(identity.clone()), cx)
                 });
             }
         });

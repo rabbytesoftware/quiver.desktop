@@ -120,9 +120,7 @@ pub fn members(
                     cx,
                 )
                 .on_click(move |_, _, cx| {
-                    let route = Route::Arrow {
-                        namespace: route.clone(),
-                    };
+                    let route = Route::arrow(route.clone());
                     go.update(cx, |m, cx| m.navigate(route, cx));
                 })
                 .into_any_element()

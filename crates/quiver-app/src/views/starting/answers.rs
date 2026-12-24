@@ -10,9 +10,7 @@ pub(super) fn open_page(
     namespace: &str,
     cx: &mut Context<AppModel>,
 ) {
-    let route = Route::Arrow {
-        namespace: bare_namespace(namespace).to_owned(),
-    };
+    let route = Route::arrow(bare_namespace(namespace));
     model.navigate(route, cx);
 }
 

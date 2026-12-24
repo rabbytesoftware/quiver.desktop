@@ -26,6 +26,12 @@ pub enum Route {
 }
 
 impl Route {
+    pub fn arrow(namespace: impl Into<String>) -> Self {
+        Self::Arrow {
+            namespace: namespace.into(),
+        }
+    }
+
     pub fn path(&self) -> String {
         match self {
             Self::Home => "/".into(),
@@ -104,9 +110,7 @@ mod tests {
 
     #[test]
     fn an_arrow_page_lights_no_tab_but_names_its_arrow() {
-        let route = Route::Arrow {
-            namespace: "github.com/a/b".into(),
-        };
+        let route = Route::arrow("github.com/a/b");
         assert_eq!(active_destination(&route.path()), None);
         assert_eq!(route.arrow_namespace(), Some("github.com/a/b"));
     }

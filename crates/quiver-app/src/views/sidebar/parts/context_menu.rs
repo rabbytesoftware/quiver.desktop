@@ -42,9 +42,7 @@ fn choose(
     match item {
         Some(item) if !item.via_details => starting::run(app, namespace, item.kind, cx),
         _ => {
-            let route = Route::Arrow {
-                namespace: bare_namespace(namespace).to_owned(),
-            };
+            let route = Route::arrow(bare_namespace(namespace));
             app.update(cx, |m, cx| m.navigate(route, cx));
         }
     }
@@ -210,9 +208,7 @@ mod tests {
             cx.update(|cx| choose(&app, GAME, item.as_ref(), cx));
             assert_eq!(
                 app.read_with(cx, |model, _| model.route().clone()),
-                Route::Arrow {
-                    namespace: bare_namespace(GAME).to_owned()
-                }
+                Route::arrow(bare_namespace(GAME))
             );
         }
         assert_eq!(core.calls(), []);

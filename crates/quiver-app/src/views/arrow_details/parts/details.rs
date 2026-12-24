@@ -179,9 +179,7 @@ fn dependency_row(
         .cursor_pointer()
         .hover(|s| s.bg(p.muted))
         .on_click(move |_, _, cx| {
-            let route = Route::Arrow {
-                namespace: namespace.clone(),
-            };
+            let route = Route::arrow(namespace.clone());
             app.update(cx, |m, cx| m.navigate(route, cx));
         })
         .child(app_icon_sized(&card, 20., row.icon.as_deref()))

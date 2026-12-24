@@ -151,9 +151,7 @@ fn tile_from_model(
     }
     let app = app.clone();
     tile.on_click(move |_, _, cx| {
-        let route = Route::Arrow {
-            namespace: page.clone(),
-        };
+        let route = Route::arrow(page.clone());
         app.update(cx, |m, cx| m.navigate(route, cx));
     })
 }
@@ -204,9 +202,7 @@ mod tests {
         };
         assert_eq!(route(window), Route::Home);
         window.simulate_click(point(px(30.), px(60.)), Modifiers::none());
-        let page = Route::Arrow {
-            namespace: bare_namespace(GAME).to_owned(),
-        };
+        let page = Route::arrow(bare_namespace(GAME));
         assert_eq!(route(window), page);
     }
 }

@@ -22,12 +22,8 @@ pub fn parse(spec: &str) -> Option<Route> {
             },
         },
         "remote" => Route::Remote,
-        "arrow" => Route::Arrow {
-            namespace: arrow_target(rest).0.into(),
-        },
-        "arrow-app" => Route::Arrow {
-            namespace: super::screens::APP_NAMESPACE.into(),
-        },
+        "arrow" => Route::arrow(arrow_target(rest).0),
+        "arrow-app" => Route::arrow(super::screens::APP_NAMESPACE),
         _ => return None,
     })
 }
@@ -112,9 +108,7 @@ mod tests {
         );
         assert_eq!(
             parse("arrow:github.com/a/b:methods"),
-            Some(Route::Arrow {
-                namespace: "github.com/a/b".into()
-            })
+            Some(Route::arrow("github.com/a/b"))
         );
         assert_eq!(arrow_target("github.com/a/b:settings").1, Some("settings"));
         assert_eq!(arrow_target("github.com/a/b").1, None);

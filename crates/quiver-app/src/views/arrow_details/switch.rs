@@ -143,12 +143,7 @@ impl Render for SwitchFailedModal {
                     .label(tr.t(arrow::SELECTOR_OPEN_OLD))
                     .on_click(move |_, _, cx| {
                         close_modal(cx, FAILED_ID);
-                        navigate(
-                            cx,
-                            Route::Arrow {
-                                namespace: from.clone(),
-                            },
-                        );
+                        navigate(cx, Route::arrow(from.clone()));
                     }),
             );
         } else {
@@ -272,14 +267,7 @@ impl ArrowDetailsView {
                         this.switch_selection = None;
                         arrows.refresh_catalog();
                         let app = this.app.clone();
-                        app.update(cx, |m, cx| {
-                            m.navigate(
-                                Route::Arrow {
-                                    namespace: plan.to.clone(),
-                                },
-                                cx,
-                            )
-                        });
+                        app.update(cx, |m, cx| m.navigate(Route::arrow(plan.to.clone()), cx));
                         let join =
                             handle.spawn(replace(mutations, arrows.clone(), plan, variables));
                         cx.spawn(async move |_, cx| {

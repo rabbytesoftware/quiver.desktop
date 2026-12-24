@@ -111,9 +111,7 @@ impl Sidebar {
         match submit_action(text, resolved, self.showing_results(cx)) {
             SubmitAction::GoTo(target) => {
                 let route = match target.kind {
-                    TargetKind::Arrow => Route::Arrow {
-                        namespace: target.namespace,
-                    },
+                    TargetKind::Arrow => Route::arrow(target.namespace),
                     TargetKind::Collection => Route::Collection {
                         id: target.namespace,
                     },

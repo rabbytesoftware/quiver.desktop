@@ -32,9 +32,7 @@ fn question() -> ConsentQuestion {
 }
 
 fn page_of(namespace: &str) -> Route {
-    Route::Arrow {
-        namespace: namespace.into(),
-    }
+    Route::arrow(namespace)
 }
 
 #[gpui::test]

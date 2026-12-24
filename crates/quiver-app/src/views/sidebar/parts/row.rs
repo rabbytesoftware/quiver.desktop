@@ -94,7 +94,7 @@ pub fn arrow_row(
             .when(!active, |d| d.hover(|s| s.bg(p.accent)))
             .on_click(move |_, _, cx| {
                 let namespace = ns_click.clone();
-                let route = Route::Arrow { namespace };
+                let route = Route::arrow(namespace);
                 app.update(cx, |m, cx| m.navigate(route, cx));
             })
             .on_mouse_down(MouseButton::Right, {
