@@ -52,10 +52,10 @@ impl BackedUpFile {
         if found == Found::Readable {
             return Ok(Self::beside(file, backup.map(|(backup, _)| backup)));
         }
-        let (backup, _) = backup?;
+        let (backup, spare) = backup?;
         let restored = Self::restored(file, backup).map_err(|err| err.to_string())?;
         Ok(Self {
-            was_unreadable: found == Found::Damaged,
+            was_unreadable: [found, spare].contains(&Found::Damaged),
             ..restored
         })
     }
@@ -297,6 +297,18 @@ mod tests {
         assert_eq!(rig.read("s.backup.json"), json!({HOST: 1}));
         let kept = std::fs::read(rig.path("s.backup.json.unreadable-1")).unwrap();
         assert_eq!(kept, b"nope");
+    }
+
+    #[test]
+    fn a_file_that_is_gone_is_unreadable_only_when_its_backup_is_damaged() {
+        for (backup, is_unreadable) in [("nope", true), ("{}", false)] {
+            let rig = Rig::with_one_host();
+            std::fs::remove_file(rig.path("s.json")).unwrap();
+            std::fs::write(rig.path("s.backup.json"), backup).unwrap();
+            assert_eq!(rig.open().unwrap().was_unreadable(), is_unreadable);
+            assert!(!rig.open().unwrap().was_unreadable());
+        }
+        assert!(!Rig::new().open().unwrap().was_unreadable());
     }
 
     #[test]
