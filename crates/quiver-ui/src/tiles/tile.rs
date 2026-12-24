@@ -1,7 +1,9 @@
+use std::rc::Rc;
+
 use gpui::prelude::*;
 use gpui::{
-    black, div, px, relative, white, AnyElement, App, Div, ElementId, Interactivity, SharedString,
-    Stateful, StatefulInteractiveElement, Window,
+    black, div, px, relative, white, AnyElement, App, ClickEvent, Div, ElementId, Interactivity,
+    SharedString, Stateful, StatefulInteractiveElement, Window,
 };
 use quiver_theme::Radius;
 
@@ -9,11 +11,15 @@ use crate::badges::badge::Badge;
 use crate::inspect::{probe, Kind};
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
+use crate::presses::{clicked, forget_a_press_on};
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
+use crate::style::pressable::ClickFn;
 use crate::style::reveal::revealed;
+use crate::style::tab_place::keeps_place::KeepsPlace;
+use crate::style::tab_place::keyboard_holder::note_the_holder;
 use crate::tiles::caption_words::CaptionWords;
 use crate::tiles::tile_action::TileAction;
 use crate::tiles::tile_art::TileArt;
@@ -44,6 +50,7 @@ pub struct Tile {
     caption: CaptionWords,
     is_dragged: bool,
     probe: Option<(SharedString, SharedString)>,
+    on_click: Option<ClickFn>,
 }
 
 impl Tile {
@@ -68,6 +75,7 @@ impl Tile {
             caption: CaptionWords::default(),
             is_dragged: false,
             probe: None,
+            on_click: None,
         }
     }
 
@@ -144,6 +152,14 @@ impl Tile {
         self
     }
 
+    pub fn on_click(
+        mut self,
+        act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_click = Some(Rc::new(act));
+        self
+    }
+
     pub fn height(
         width: f32,
         has_heading: bool,
@@ -194,6 +210,10 @@ impl RenderOnce for Tile {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let focus = keyed_focus(&self.id, window, cx);
+        note_the_holder(&self.id, &focus, window, cx);
+        if !focus.is_focused(window) {
+            forget_a_press_on(&focus, cx);
+        }
         let hovered = window.use_keyed_state(child_id(&self.id, "hovered"), cx, |_, _| false);
         let is_raised = *hovered.read(cx) || focus.contains_focused(window, cx);
         let lift = lifted(child_id(&self.id, "lift"), is_raised, window, cx);
@@ -206,6 +226,7 @@ impl RenderOnce for Tile {
             ring.element().child(revealed(&self.id, window, cx))
         });
         let art = div()
+            .keeps_place(child_id(&self.id, "actions"), window, cx)
             .absolute()
             .left_0()
             .top(px(-lift))
@@ -241,6 +262,7 @@ impl RenderOnce for Tile {
             .track_focus(&focus)
             .tab_stop(true)
             .no_pointer_focus()
+            .when_some(self.on_click, |tile, act| clicked(tile, &focus, act))
             .on_hover(move |is_hovered, _, cx| {
                 hovered.update(cx, |hovered, cx| {
                     *hovered = *is_hovered;

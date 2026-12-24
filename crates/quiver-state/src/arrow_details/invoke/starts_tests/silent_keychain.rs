@@ -1,3 +1,4 @@
+use std::pin::pin;
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -438,13 +439,16 @@ async fn a_start_after_a_stop_is_not_lost_with_the_start_before_it() {
     let (rig, secrets) = filled_rig(ONLY_TO_RUN).await;
     let question = next_question(&secrets);
     let click = backup();
-    let then = async {
-        question.is_open.await.unwrap();
-        rig.ask(Action::Stop).await;
-        let answer = async { question.answer.send(()).unwrap() };
-        tokio::join!(rig.starts.start(&click), answer).0
-    };
-    let (_, third) = tokio::join!(rig.starts.start(&click), then);
+    let mut first = pin!(rig.starts.start(&click));
+    tokio::select! {
+        ended = &mut first => panic!("{ended:?}"),
+        asked = question.is_open => asked.unwrap(),
+    }
+    rig.ask(Action::Stop).await;
+    let namespace = GAME.into();
+    assert_eq!(first.await, Err(Error::Replaced { namespace }));
+    let answer = async { question.answer.send(()).unwrap() };
+    let (third, ()) = tokio::join!(rig.starts.start(&click), answer);
     assert_eq!(third, Ok(StartAnswer::Sent));
     let stop = sent("stop", json!({"GAME_PORT": "25565"}));
     let all = json!({"GAME_PORT": "25565", "TOKEN": "hunter2"});

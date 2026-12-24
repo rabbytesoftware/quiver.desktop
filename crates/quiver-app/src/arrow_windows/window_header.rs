@@ -6,13 +6,16 @@ use quiver_state::domain::ArrowEntry;
 use quiver_state::i18n::en::arrowapp;
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Badge, Button, ButtonSize, ButtonTone, Icon, IconName, Palette};
+use quiver_ui::{
+    ActiveQuiver, Badge, Button, ButtonSize, ButtonTone, Icon, IconName, KeepsPlace, Palette,
+};
 
 use crate::bridge::observe_store;
 use crate::model::AppModel;
 use crate::views::arrow_page::icon_of;
 use crate::window::{bring_main_forward, close_window, ClosedBy};
 
+const HEADER: &str = "arrow-window.header";
 const GAP: f32 = 12.0;
 const EDGE: f32 = 14.0;
 const PAST_THE_WINDOW_BUTTONS: f32 = 82.0;
@@ -126,7 +129,7 @@ impl WindowHeader {
 impl Render for WindowHeader {
     fn render(
         &mut self,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
@@ -150,5 +153,39 @@ impl Render for WindowHeader {
             .child(div().flex_1())
             .child(self.details(cx))
             .child(self.stop(cx))
+            .keeps_place(HEADER, window, cx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+    use quiver_ui::CameFrom;
+
+    use super::*;
+    use crate::shell::testing::tap;
+    use crate::views::starting::testing::{core_app, GAME};
+    use crate::window::testing::rooted;
+
+    #[gpui::test]
+    fn tab_from_the_place_of_the_header_goes_on_to_its_first_control(cx: &mut TestAppContext) {
+        let (app, _core) = core_app(cx);
+        let (_, cx) = rooted(cx, |_, cx| WindowHeader::new(app, GAME.into(), cx));
+        cx.update(|window, _| {
+            window.activate_window();
+            window.focus_next();
+        });
+        cx.run_until_parked();
+        let details = cx.update(|window, cx| window.focused(cx));
+        let place = cx.update(|window, cx| CameFrom::now(window, cx)?.place(cx));
+        let place = place.expect("the header is a place");
+        cx.update(|window, _| {
+            window.focus_next();
+            window.focus(&place);
+        });
+        tap("enter", cx);
+        assert!(cx.update(|window, _| place.is_focused(window)));
+        tap("tab", cx);
+        assert_eq!(cx.update(|window, cx| window.focused(cx)), details);
     }
 }

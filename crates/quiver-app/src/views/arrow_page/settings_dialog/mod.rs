@@ -191,7 +191,10 @@ impl SettingsDialog {
                 dialog.usage = usage;
                 dialog.read_again(cx);
             }
-            Err(err) => log::warn!("the size of an arrow could not be read: {err}"),
+            Err(err) => log::warn!(
+                "the size of an arrow could not be read: {}",
+                err.without_what_core_said()
+            ),
         });
     }
 

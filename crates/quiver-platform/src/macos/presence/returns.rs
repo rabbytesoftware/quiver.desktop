@@ -8,7 +8,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::NSNotificationCenter;
 
-use super::observer::Observer;
+use crate::macos::observer::Observer;
 use crate::presence::{comes_back, Comeback};
 
 #[derive(Debug)]

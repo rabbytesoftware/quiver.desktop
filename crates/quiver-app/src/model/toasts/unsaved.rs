@@ -41,11 +41,10 @@ mod tests {
 
     #[gpui::test]
     fn every_edit_of_a_library_that_cannot_be_saved_is_told(cx: &mut TestAppContext) {
-        let runtime = Box::leak(Box::new(tokio::runtime::Runtime::new().unwrap()));
         let folder = tempfile::tempdir().unwrap();
         let library = LibraryStore::new(Arc::new(LibraryFile::open(folder.path())));
         library.enter(HOST);
-        let mut services = demo_services(runtime, cx);
+        let mut services = demo_services(cx);
         Arc::get_mut(&mut services).unwrap().library = library.clone();
         let app = cx.update(|cx| AppModel::install(cx, services, true));
         app.update(cx, |app, cx| app.tell_every_unsaved_edit(cx));

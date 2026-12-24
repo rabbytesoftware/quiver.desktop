@@ -1,11 +1,12 @@
 use std::time::Duration;
 
-use gpui::{TestAppContext, VisualTestContext};
+use gpui::prelude::*;
+use gpui::{Context, Entity, SharedString, TestAppContext, VisualTestContext, Window};
 use quiver_state::settings::SettingsTab;
-use quiver_ui::ToastKind;
+use quiver_ui::{Dialog, ToastKind};
 
-use super::testing::{open, press, tap};
-use crate::model::Route;
+use super::testing::{open, place_around_the_window, press, tap};
+use crate::model::{AppModel, Route};
 
 #[gpui::test]
 fn each_button_of_the_header_and_the_footer_does_its_work(cx: &mut TestAppContext) {
@@ -32,11 +33,11 @@ fn the_page_of_settings_follows_the_route_and_keeps_the_focus(cx: &mut TestAppCo
         app.read_with(cx, |app, _| app.route().clone())
     };
     let of = |tab| Route::Settings { tab };
-    press("sidebar.tab.remote", cx);
+    app.update(cx, |app, cx| app.navigate(of(SettingsTab::Remote), cx));
     assert_eq!(shown(cx), of(SettingsTab::Remote));
     press("settings.tab.general", cx);
     assert_eq!(shown(cx), of(SettingsTab::General));
-    press("sidebar.tab.remote", cx);
+    app.update(cx, |app, cx| app.navigate(of(SettingsTab::Remote), cx));
     assert_eq!(shown(cx), of(SettingsTab::Remote));
     app.update(cx, |app, cx| app.navigate(of(SettingsTab::General), cx));
     cx.run_until_parked();
@@ -68,4 +69,153 @@ fn a_toast_waits_until_the_window_is_the_active_one(cx: &mut TestAppContext) {
     assert_eq!(after_its_time(cx), unseen);
     cx.update(|window, _| window.activate_window());
     assert_eq!(after_its_time(cx), None);
+}
+
+#[gpui::test]
+fn the_x_of_a_pinned_toast_closes_it_under_the_pointer_and_by_keyboard(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    let closes: [fn(&mut VisualTestContext); 2] = [
+        |cx| press("remote.toast.close", cx),
+        |cx| {
+            cx.update(|window, _| window.focus_prev());
+            tap("enter", cx);
+        },
+    ];
+    for close in closes {
+        app.update(cx, |app, cx| app.pin_toast(ToastKind::Error, "stays", cx));
+        cx.run_until_parked();
+        close(cx);
+        assert_eq!(app.read_with(cx, |app, _| app.toast()), None);
+    }
+}
+
+#[gpui::test]
+fn the_keyboard_goes_back_to_where_it_was_once_no_toast_is_left_to_close(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    cx.update(|window, _| window.activate_window());
+    press("sidebar.search", cx);
+    let before = cx.update(|window, cx| window.focused(cx));
+    assert!(before.is_some());
+    let leaves: [fn(&mut AppModel, &mut Context<AppModel>); 2] =
+        [AppModel::close_pinned_toast, |app, cx| {
+            app.show_toast(ToastKind::Success, "over it", cx);
+        }];
+    for leave in leaves {
+        app.update(cx, |app, cx| {
+            app.pin_toast(ToastKind::Error, "first", cx);
+            app.pin_toast(ToastKind::Error, "second", cx);
+        });
+        cx.run_until_parked();
+        reach_the_x(cx);
+        tap("enter", cx);
+        assert_eq!(told(&app, cx), Some("second".into()));
+        let still = cx.update(|window, cx| window.focused(cx));
+        assert_ne!(still, before, "there is another one to close");
+        app.update(cx, leave);
+        cx.run_until_parked();
+        assert_eq!(cx.update(|window, cx| window.focused(cx)), before);
+    }
+}
+
+struct Asking {
+    is_drawn: bool,
+}
+
+impl Render for Asking {
+    fn render(
+        &mut self,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> impl IntoElement {
+        Dialog::new("asking").open(self.is_drawn)
+    }
+}
+
+#[gpui::test]
+fn a_dialog_in_between_does_not_change_where_the_keyboard_goes_back_to(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    cx.update(|window, _| window.activate_window());
+    press("sidebar.search", cx);
+    let before = cx.update(|window, cx| window.focused(cx));
+    app.update(cx, |app, cx| {
+        app.pin_toast(ToastKind::Error, "stays", cx);
+    });
+    cx.run_until_parked();
+    reach_the_x(cx);
+    app.update(cx, |app, cx| {
+        let asking = cx.new(|_| Asking { is_drawn: true }).into();
+        app.open_modal("asking", asking, cx);
+    });
+    cx.run_until_parked();
+    let in_dialog = cx.update(|window, cx| window.focused(cx));
+    assert!(in_dialog.is_some() && in_dialog != before);
+    app.update(cx, |app, cx| app.close_modal("asking", cx));
+    cx.run_until_parked();
+    reach_the_x(cx);
+    tap("enter", cx);
+    assert_eq!(told(&app, cx), None);
+    assert_eq!(cx.update(|window, cx| window.focused(cx)), before);
+}
+
+#[gpui::test]
+fn a_dialog_that_is_not_drawn_yet_does_not_keep_the_keyboard_from_going_back(
+    cx: &mut TestAppContext
+) {
+    let (app, cx) = open(cx);
+    cx.update(|window, _| window.activate_window());
+    app.update(cx, |app, cx| {
+        app.pin_toast(ToastKind::Error, "stays", cx);
+        let asking = cx.new(|_| Asking { is_drawn: false }).into();
+        app.open_modal("asking", asking, cx);
+    });
+    cx.run_until_parked();
+    press("sidebar.search", cx);
+    let before = cx.update(|window, cx| window.focused(cx));
+    assert!(before.is_some());
+    reach_the_x(cx);
+    tap("enter", cx);
+    assert_eq!(told(&app, cx), None);
+    assert_eq!(cx.update(|window, cx| window.focused(cx)), before);
+}
+
+#[gpui::test]
+fn tab_from_the_place_around_the_window_begins_at_its_first_control(cx: &mut TestAppContext) {
+    cx.update(crate::menu::install);
+    let (app, cx) = open(cx);
+    cx.update(|window, _| window.activate_window());
+    let around_the_window = place_around_the_window(&app, cx);
+    app.update(cx, |app, cx| app.pin_toast(ToastKind::Error, "stays", cx));
+    cx.run_until_parked();
+    for (key, ends_at) in [("tab", "first"), ("shift-tab", "last")] {
+        cx.update(|window, _| {
+            window.blur();
+            match ends_at {
+                "first" => window.focus_next(),
+                _ => window.focus_prev(),
+            }
+        });
+        cx.run_until_parked();
+        let end = cx.update(|window, cx| window.focused(cx));
+        cx.update(|window, _| window.focus(&around_the_window));
+        cx.run_until_parked();
+        tap("enter", cx);
+        assert!(cx.update(|window, _| around_the_window.is_focused(window)));
+        tap(key, cx);
+        assert_eq!(cx.update(|window, cx| window.focused(cx)), end, "{key}");
+    }
+}
+
+fn told(
+    app: &Entity<AppModel>,
+    cx: &VisualTestContext,
+) -> Option<SharedString> {
+    app.read_with(cx, |app, _| app.toast().map(|(_, message)| message))
+}
+
+fn reach_the_x(cx: &mut VisualTestContext) {
+    cx.update(|window, _| {
+        window.blur();
+        window.focus_prev();
+    });
+    cx.run_until_parked();
 }

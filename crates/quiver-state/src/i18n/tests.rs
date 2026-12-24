@@ -5,7 +5,7 @@ use std::collections::HashSet;
 #[test]
 fn answers_with_the_message_behind_the_key() {
     assert_eq!(translate_in(Locale::En, settings::TITLE, None), "Settings");
-    assert_eq!(Translator::default().t(nav::HOME), "Home");
+    assert_eq!(Translator::default().t(nav::LIBRARY), "Library");
 }
 
 #[test]

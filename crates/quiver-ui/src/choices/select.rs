@@ -21,6 +21,7 @@ use crate::surfaces::menus::installed_menu::open_menu;
 use crate::surfaces::menus::menu_line::MenuLine;
 use crate::surfaces::menus::menu_place::MenuPlace;
 use crate::surfaces::menus::opener_bounds::OpenerBounds;
+use crate::text::cut_text::CutText;
 
 const CARET: f32 = 12.0;
 const BORDER: f32 = 1.0;
@@ -191,7 +192,7 @@ impl RenderOnce for Select {
             .bg(face.background)
             .border_color(face.line)
             .text_color(face.text)
-            .child(div().flex_1().min_w_0().truncate().child(label))
+            .child(div().flex_1().min_w_0().child(CutText::new(label)))
             .child(caret)
             .child(bounds.follow());
         if self.is_disabled {

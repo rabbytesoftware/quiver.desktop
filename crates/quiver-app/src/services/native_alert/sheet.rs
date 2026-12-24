@@ -2,14 +2,14 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
 use gpui::{App, AsyncWindowContext, Window};
-use quiver_platform::macos::{ask_over, tell_over, HostView, Notice, OpenSheet, Question};
+use quiver_platform::macos::{ask_over, tell_over, HostView, Notice, OpenSheet};
 use quiver_platform::Tone;
 use quiver_ui::{
-    ActiveQuiver as _, AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight, OpenAlert,
-    SightFn,
+    ActiveQuiver as _, AlertAnswer, AlertNotice, AlertRequest, AlertSight, OpenAlert, SightFn,
 };
 use tokio::sync::oneshot;
 
+use super::question::question_of;
 use crate::services::tone_of;
 
 type Reply = oneshot::Sender<bool>;
@@ -100,15 +100,5 @@ fn notice_of(notice: &AlertNotice) -> Notice {
     Notice {
         line: notice.line.to_string(),
         agree: notice.agree.to_string(),
-    }
-}
-
-fn question_of(request: &AlertRequest) -> Question {
-    Question {
-        title: request.title.to_string(),
-        message: request.message.to_string(),
-        cancel: request.cancel.to_string(),
-        go: request.go.to_string(),
-        is_destructive: request.role == AlertRole::Destructive,
     }
 }

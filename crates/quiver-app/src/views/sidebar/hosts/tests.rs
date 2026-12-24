@@ -4,18 +4,21 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    point, px, AppContext as _, Context, Entity, Modifiers, MouseButton, ScrollDelta,
+    point, px, AppContext as _, Context, Entity, FocusHandle, Modifiers, MouseButton, ScrollDelta,
     ScrollWheelEvent, TestAppContext, TouchPhase, VisualTestContext,
 };
+use quiver_state::domain::local_connection;
+use quiver_state::settings::preferences::save_build_indicator;
 use quiver_state::settings::SettingsTab;
 use quiver_state::shell::{SidebarPresence, SidebarSide};
 use quiver_state::sidebar::OverviewEvent;
+use quiver_ui::{CameFrom, WantedMotion};
 
-use super::testing::{Opened, HEIGHT, HERE, LAB, OF_HERE, OF_LAB};
-use crate::model::{AppModel, Route};
-use crate::shell::testing::tap;
+use super::testing::{Opened, HEIGHT, HERE, LAB, OF_HERE, OF_LAB, OPENING};
+use crate::model::{build_indicator, close_modal, AppModel, Route};
+use crate::shell::testing::{place_around_the_window, tap};
 use crate::views::menus::testing::{right_click, MenuInHand};
-use crate::views::remote::testing::app_with_lab;
+use crate::views::remote::testing::{app_with_lab, remote, NAS};
 use crate::views::sidebar::{HostsRail, Sidebar};
 use crate::views::starting::testing::{press, wait_for};
 use crate::window::testing::rooted;
@@ -39,6 +42,15 @@ fn turn_wheel(
         ..ScrollWheelEvent::default()
     });
     opened.after(FRAME);
+}
+
+fn tab_of(
+    opened: &Opened<'_>,
+    host: &str,
+) -> FocusHandle {
+    opened.sidebar.read_with(opened.cx, |sidebar, _| {
+        sidebar.hosts.tabs.of(host).cloned().unwrap()
+    })
 }
 
 fn rail_alone(
@@ -119,16 +131,20 @@ fn a_peeking_sidebar_stays_while_the_hosts_are_shown(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn add_host_goes_to_the_settings_of_remote_control(cx: &mut TestAppContext) {
+fn add_host_goes_to_remote_control_and_asks_for_the_host(cx: &mut TestAppContext) {
     let mut opened = Opened::new(cx);
     opened.open_overview();
     press(opened.cx, "hosts.add");
     assert!(!opened.is_open());
     let tab = SettingsTab::Remote;
     assert_eq!(opened.route(), Route::Settings { tab });
+    assert!(opened.asks_for_a_host());
+    opened.cx.update(|_, cx| close_modal(cx, "remote.adding"));
+    opened.after(OPENING);
     opened.open_overview();
     press(opened.cx, "hosts.add");
     assert!(!opened.is_open(), "the page was there already");
+    assert!(opened.asks_for_a_host());
 }
 
 #[gpui::test]
@@ -172,6 +188,23 @@ fn escape_and_back_by_keyboard_return_to_the_host_button(cx: &mut TestAppContext
 }
 
 #[gpui::test]
+fn opened_by_a_key_the_hosts_have_the_keyboard_and_escape_leaves_at_once(cx: &mut TestAppContext) {
+    let mut opened = Opened::new(cx);
+    let button = opened
+        .sidebar
+        .read_with(opened.cx, |sidebar, _| sidebar.hosts.button.clone());
+    opened.cx.update(|window, _| window.focus(&button));
+    tap("enter", opened.cx);
+    assert!(opened.is_open());
+    let current = tab_of(&opened, HERE);
+    assert!(opened.cx.update(|window, _| current.is_focused(window)));
+    opened.after(OPENING);
+    tap("escape", opened.cx);
+    assert!(!opened.is_open());
+    assert!(opened.cx.update(|window, _| button.is_focused(window)));
+}
+
+#[gpui::test]
 fn a_peeking_sidebar_stays_while_the_keyboard_is_in_it(cx: &mut TestAppContext) {
     let mut opened = Opened::new(cx);
     opened.app.update(opened.cx, |app, cx| {
@@ -200,13 +233,14 @@ fn a_peeking_sidebar_stays_while_the_keyboard_is_in_it(cx: &mut TestAppContext) 
 #[gpui::test]
 fn the_host_button_has_a_menu_for_the_hosts(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
-    for label in ["Manage hosts…", "Add host…"] {
+    for (label, asks) in [("Manage hosts…", false), ("Add host…", true)] {
         let mut opened = Opened::new(&mut *cx);
         right_click("sidebar.hosts", opened.cx);
         menu.pick(label, opened.cx);
         opened.after(FRAME);
         let tab = SettingsTab::Remote;
         assert_eq!(opened.route(), Route::Settings { tab }, "{label}");
+        assert_eq!(opened.asks_for_a_host(), asks, "{label}");
     }
 }
 
@@ -250,6 +284,7 @@ async fn a_host_that_is_chosen_slides_in_with_the_list_that_was_kept(cx: &mut Te
 
 #[gpui::test]
 async fn nothing_in_the_list_of_a_host_works_before_quiver_is_there(cx: &mut TestAppContext) {
+    let menu = cx.update(MenuInHand::install);
     let mut opened = Opened::new(cx);
     opened.backend.answer_switches_with(|_| pending());
     opened.open_overview();
@@ -258,6 +293,9 @@ async fn nothing_in_the_list_of_a_host_works_before_quiver_is_there(cx: &mut Tes
     opened.after(SLIDE);
     press(opened.cx, "sidebar.newFolder");
     press(opened.cx, "sidebar.folder.lab-things");
+    right_click("sidebar.folder.lab-things", opened.cx);
+    assert_eq!(menu.labels()[0], "Hide Sidebar");
+    assert!(menu.is_off("New folder"));
     let is_open = opened.app.read_with(opened.cx, |app, _| {
         let trees = [HERE, LAB].map(|host| app.services.library.saved_tree(host));
         trees.map(|tree| tree.folders().all(|folder| folder.open))
@@ -324,4 +362,103 @@ fn pulling_the_list_down_opens_the_hosts_and_a_short_pull_springs_back(cx: &mut 
     turn_wheel(&mut opened, (0.0, -100.0), TouchPhase::Moved);
     turn_wheel(&mut opened, (0.0, -100.0), TouchPhase::Moved);
     assert!(!opened.is_open(), "a push closes it");
+}
+
+#[gpui::test]
+fn a_list_that_is_let_go_is_back_at_once_when_less_motion_is_wanted(cx: &mut TestAppContext) {
+    for (wanted, still_slides) in [(WantedMotion::Full, true), (WantedMotion::Reduced, false)] {
+        cx.update(|cx| wanted.install(cx));
+        let mut opened = Opened::new(&mut *cx);
+        turn_wheel(&mut opened, (0.0, 0.0), TouchPhase::Started);
+        turn_wheel(&mut opened, (-60.0, 0.0), TouchPhase::Moved);
+        assert_eq!(opened.left("sidebar.tree"), -294.0 * 0.25, "{wanted:?}");
+        turn_wheel(&mut opened, (0.0, 0.0), TouchPhase::Ended);
+        let slides = opened.app.read_with(opened.cx, |app, _| {
+            app.crossing.read(|crossing| crossing.slide().is_some())
+        });
+        assert_eq!(slides, still_slides, "{wanted:?}");
+    }
+}
+
+#[gpui::test]
+fn the_hosts_are_there_at_once_when_less_motion_is_wanted(cx: &mut TestAppContext) {
+    for (wanted, left) in [
+        (WantedMotion::Full, 294.0),
+        (WantedMotion::Reduced, 294.0 + 110.0),
+    ] {
+        cx.update(|cx| wanted.install(cx));
+        let mut opened = Opened::new(&mut *cx);
+        press(opened.cx, "sidebar.hosts");
+        opened.after(Duration::ZERO);
+        assert_eq!(opened.left("page"), left, "{wanted:?}");
+    }
+}
+
+#[gpui::test]
+async fn the_tab_that_was_pressed_keeps_the_keyboard_as_the_current_one(cx: &mut TestAppContext) {
+    let mut opened = Opened::new(cx);
+    opened.open_overview();
+    let lab = tab_of(&opened, LAB);
+    opened.cx.update(|window, _| window.focus(&lab));
+    opened.cx.run_until_parked();
+    tap("enter", opened.cx);
+    opened.arrived().await;
+    opened.after(SLIDE);
+    assert_eq!(opened.shown_host(), LAB);
+    assert!(opened.cx.update(|window, _| lab.is_focused(window)));
+}
+
+#[gpui::test]
+fn the_tab_of_a_removed_host_leaves_the_keyboard_to_the_rail(cx: &mut TestAppContext) {
+    let mut opened = Opened::new(cx);
+    let whole_window = place_around_the_window(&opened.app, opened.cx);
+    opened.open_overview();
+    let nas = tab_of(&opened, NAS);
+    opened.cx.update(|window, _| window.focus(&nas));
+    opened.cx.run_until_parked();
+    let rail = opened
+        .cx
+        .update(|window, cx| CameFrom::now(window, cx)?.place(cx));
+    assert!(rail.is_some() && rail != Some(whole_window));
+    drop(nas);
+    opened.app.read_with(opened.cx, |app, _| {
+        let hosts = vec![local_connection(), remote(LAB, "Home Lab")];
+        app.services.connections.set_from_event(hosts, HERE);
+    });
+    opened.cx.run_until_parked();
+    assert_eq!(opened.cx.update(|window, cx| window.focused(cx)), rail);
+    tap("enter", opened.cx);
+    tap("enter", opened.cx);
+    assert_eq!(opened.switches(), 0);
+    tap("tab", opened.cx);
+    let first = tab_of(&opened, HERE);
+    assert!(opened.cx.update(|window, _| first.is_focused(window)));
+}
+
+#[gpui::test]
+fn a_readout_that_goes_leaves_the_keyboard_to_the_footer(cx: &mut TestAppContext) {
+    let opened = Opened::new(cx);
+    let button = opened
+        .sidebar
+        .read_with(opened.cx, |sidebar, _| sidebar.hosts.button.clone());
+    opened.cx.update(|window, _| window.focus(&button));
+    tap("tab", opened.cx);
+    let readout = opened.cx.debug_bounds("sidebar.build-focused");
+    assert!(readout.is_some(), "the readout has the keyboard");
+    opened.app.update(opened.cx, |app, cx| {
+        let mut setting = build_indicator(app);
+        setting.set(false);
+        save_build_indicator(app.services.key_value.as_ref(), &setting);
+        cx.notify();
+    });
+    opened.cx.run_until_parked();
+    tap("enter", opened.cx);
+    tap("enter", opened.cx);
+    assert!(!opened.app.read_with(opened.cx, |app, _| app.console_open));
+    tap("tab", opened.cx);
+    tap("enter", opened.cx);
+    let settings = Route::Settings {
+        tab: SettingsTab::General,
+    };
+    assert_eq!(opened.route(), settings);
 }

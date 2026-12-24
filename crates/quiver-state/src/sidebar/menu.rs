@@ -1,5 +1,6 @@
 mod arrow_menu;
 mod arrow_now;
+mod list_state;
 mod menu_command;
 mod menu_item;
 mod menu_label;
@@ -14,6 +15,7 @@ use crate::shell::SidebarSide;
 
 pub use arrow_menu::ArrowMenu;
 pub use arrow_now::ArrowNow;
+pub use list_state::ListState;
 pub use menu_command::MenuCommand;
 pub use menu_item::MenuItem;
 pub use menu_label::MenuLabel;
@@ -22,6 +24,7 @@ pub use menu_line::MenuLine;
 pub fn sidebar_menu(
     side: SidebarSide,
     remote: RemoteControl,
+    list: ListState,
 ) -> Vec<MenuLine> {
     let mut pages = vec![MenuLine::named(text::MENU_SETTINGS, MenuCommand::Settings)];
     if remote.is_on() {
@@ -29,10 +32,7 @@ pub fn sidebar_menu(
     }
     MenuLine::separated([
         vec![MenuLine::named(text::MENU_HIDE, MenuCommand::HideSidebar)],
-        vec![MenuLine::named(
-            text::MENU_NEW_FOLDER,
-            MenuCommand::NewFolder,
-        )],
+        vec![new_folder(list)],
         pages,
         vec![MenuLine::Item(MenuItem {
             label: MenuLabel::Text(text::MENU_ON_THE_RIGHT),
@@ -40,6 +40,13 @@ pub fn sidebar_menu(
             is_checked: side == SidebarSide::Right,
         })],
     ])
+}
+
+fn new_folder(list: ListState) -> MenuLine {
+    match list {
+        ListState::InUse => MenuLine::named(text::MENU_NEW_FOLDER, MenuCommand::NewFolder),
+        ListState::Still => MenuLine::Off(MenuLabel::Text(text::MENU_NEW_FOLDER)),
+    }
 }
 
 pub fn folder_menu() -> Vec<MenuLine> {
@@ -109,7 +116,7 @@ mod tests {
         let settings = MenuLine::named(text::MENU_SETTINGS, MenuCommand::Settings);
         let remote = MenuLine::named(text::MENU_REMOTE, MenuCommand::ManageHosts);
         assert_eq!(
-            sidebar_menu(SidebarSide::Left, RemoteControl::Off),
+            sidebar_menu(SidebarSide::Left, RemoteControl::Off, ListState::InUse),
             [
                 hide.clone(),
                 MenuLine::Separator,
@@ -121,7 +128,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            sidebar_menu(SidebarSide::Right, RemoteControl::On),
+            sidebar_menu(SidebarSide::Right, RemoteControl::On, ListState::InUse),
             [
                 hide,
                 MenuLine::Separator,
@@ -131,6 +138,21 @@ mod tests {
                 remote,
                 MenuLine::Separator,
                 sidebar_on_the_right(MenuCommand::PutSidebarOn(SidebarSide::Left), true),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_folder_is_added_only_to_a_list_that_is_in_use() {
+        let offered = |list| {
+            let lines = sidebar_menu(SidebarSide::Left, RemoteControl::Off, list);
+            lines[2].clone()
+        };
+        assert_eq!(
+            [ListState::InUse, ListState::Still].map(offered),
+            [
+                MenuLine::named(text::MENU_NEW_FOLDER, MenuCommand::NewFolder),
+                MenuLine::Off(MenuLabel::Text(text::MENU_NEW_FOLDER)),
             ]
         );
     }

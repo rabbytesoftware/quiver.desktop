@@ -8,6 +8,7 @@ use crate::arrow_windows::{host_arrows, OwnWindows, OwnWindowsDeps};
 use crate::demo::route;
 use crate::instance::{come_when_called, Call};
 use crate::model::AppModel;
+use crate::services::motion;
 use crate::services::native_alert::NativeAlert;
 use crate::services::system_menu::NativeMenu;
 use crate::services::AppServices;
@@ -27,6 +28,7 @@ pub fn run(
         .with_assets(quiver_ui::assets())
         .with_http_client(http)
         .run(move |cx| {
+            cx.on_app_quit(|_| async { log::logger().flush() }).detach();
             let model = AppModel::install(cx, services, demo);
             if let Some(seed) = seed {
                 seed(model.read(cx));
@@ -52,6 +54,7 @@ fn launch(
     if let Some(pages) = model.read(cx).services.pages.clone() {
         pages.start(cx);
     }
+    motion::follow_the_system(cx);
     cx.activate(true);
     open_windows(model, cx);
     if model.read(cx).demo {

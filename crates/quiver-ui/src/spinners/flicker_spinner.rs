@@ -60,6 +60,7 @@ mod tests {
     use gpui::{div, Context, TestAppContext};
 
     use super::*;
+    use crate::motion::wanted_motion::WantedMotion;
     use crate::spinners::spinner_clock::STEP;
 
     const JUST_BEFORE: Duration = Duration::from_millis(1);
@@ -96,6 +97,16 @@ mod tests {
         cx.executor().advance_clock(STEP - JUST_BEFORE);
         assert_eq!(draws.get(), settled);
         cx.executor().advance_clock(JUST_BEFORE);
+        assert_eq!(draws.get(), settled + 1);
+    }
+
+    #[gpui::test]
+    fn a_spinner_goes_on_when_less_motion_is_wanted(cx: &mut TestAppContext) {
+        cx.update(|cx| WantedMotion::Reduced.install(cx));
+        let draws = Rc::new(Cell::new(0));
+        let (_, cx) = cx.add_window_view(|_, _| host(&draws));
+        let settled = draws.get();
+        cx.executor().advance_clock(STEP);
         assert_eq!(draws.get(), settled + 1);
     }
 

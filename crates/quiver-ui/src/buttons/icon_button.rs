@@ -235,7 +235,8 @@ impl RenderOnce for IconButton {
             IconButtonLook::Header
             | IconButtonLook::Sidebar
             | IconButtonLook::Dialog
-            | IconButtonLook::Art => plate.on(element),
+            | IconButtonLook::Art
+            | IconButtonLook::Small => plate.on(element),
         };
         element
             .child(picture)

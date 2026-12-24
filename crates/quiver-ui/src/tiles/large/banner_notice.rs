@@ -7,6 +7,7 @@ use quiver_theme::Radius;
 use crate::inspect::{probe, Kind};
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
+use crate::style::focus::focus_of_meaning;
 use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
 use crate::style::pressable::{ClickFn, Pressable};
@@ -79,8 +80,10 @@ impl BannerNotice {
             ring: FocusRing::around(self.ink, Radius::BADGE, 0.0),
             on_click: Some(act),
         };
-        pressable
-            .element(window, cx)
+        let focus = focus_of_meaning(&pressable.id, &label, window, cx);
+        let (element, ring) = pressable.apart_through(&focus, window, cx);
+        element
+            .children(ring)
             .flex()
             .items_center()
             .h(px(LINE * self.size))

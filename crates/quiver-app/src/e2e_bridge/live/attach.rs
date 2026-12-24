@@ -9,13 +9,11 @@ use serde_json::json;
 use super::{signal, start, StateSnapshot};
 use crate::model::AppModel;
 
-/// Starts the bridge (when `QUIVER_E2E_PORT` is set) for the main window.
 pub fn attach(
     cx: &mut App,
     window: AnyWindowHandle,
     model: &Entity<AppModel>,
 ) {
-    super::logs::install_logger();
     let services = model.read(cx).services.clone();
     let runtime = model.read(cx).handle().clone();
     let for_state = services.clone();
@@ -25,7 +23,6 @@ pub fn attach(
             .arrows
             .store()
             .read(|s| s.arrows.keys().cloned().collect());
-        // What the app's store knows of each open interface (the daemon's own view is read straight from it).
         let surfaces: serde_json::Map<String, serde_json::Value> = for_state
             .arrows
             .entries()
@@ -53,8 +50,6 @@ pub fn attach(
         })
     });
     start(cx, window, runtime.clone(), state);
-    // Core readiness is a signal, so a test waits on it instead of sleeping. `connection.ready:<id>` says the same
-    // for each connection once it is the active one and its daemon answered (a remote added later, a switch back).
     let mut status_revisions = services.status.store().subscribe();
     let mut connection_revisions = services.connections.store().subscribe();
     runtime.spawn(async move {

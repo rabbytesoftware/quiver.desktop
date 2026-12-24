@@ -90,7 +90,10 @@ impl SearchView {
         let namespace = parent.namespace.clone();
         let read = async move {
             let detail = fetch_arrow_detail(api.as_ref(), &namespace).await;
-            detail.inspect_err(|error| log::warn!("the types of {namespace} are unknown: {error}"))
+            detail.inspect_err(|error| {
+                let reason = error.without_what_core_said();
+                log::warn!("the types of {namespace} are unknown: {reason}");
+            })
         };
         spawn_action(cx, &handle, read, |view: &mut Self, read, cx| {
             let (Ok(detail), Some(parent)) = (read, &mut view.path.app) else {

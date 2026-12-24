@@ -1,4 +1,4 @@
-use std::ops::Range;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use gpui::{
@@ -7,12 +7,16 @@ use gpui::{
     Window,
 };
 
+use crate::style::tab_place::keyboard_holder::the_holder;
+
 const COLUMN_GAP: f32 = 14.0;
 const ROW_GAP: f32 = 22.0;
 const ROWS_AROUND: usize = 1;
+const BESIDE_THE_HOLDER: usize = 1;
 const NARROWEST_CARD: f32 = 190.0;
 
 type BuildFn = Box<dyn Fn(usize, f32, &mut Window, &mut App) -> AnyElement>;
+type IsItFn = Box<dyn Fn(&ElementId, usize) -> bool>;
 type HeightFn = Rc<dyn Fn(f32) -> f32>;
 
 pub struct CardGrid {
@@ -20,6 +24,7 @@ pub struct CardGrid {
     columns: usize,
     height_of: HeightFn,
     build: BuildFn,
+    is_it: Option<IsItFn>,
 }
 
 impl CardGrid {
@@ -34,7 +39,16 @@ impl CardGrid {
             columns,
             height_of: Rc::new(height_of),
             build: Box::new(build),
+            is_it: None,
         }
+    }
+
+    pub fn recognising(
+        mut self,
+        is_it: impl Fn(&ElementId, usize) -> bool + 'static,
+    ) -> Self {
+        self.is_it = Some(Box::new(is_it));
+        self
     }
 
     fn height(
@@ -49,18 +63,36 @@ impl CardGrid {
         px((rows as f32 * (card + ROW_GAP) - ROW_GAP).max(0.0))
     }
 
-    fn cards_in_view(
+    fn cards_to_draw(
         &self,
         bounds: Bounds<Pixels>,
         view: Bounds<Pixels>,
         columns: usize,
         pitch: f32,
-    ) -> Range<usize> {
+        cx: &App,
+    ) -> BTreeSet<usize> {
         let row_at = |place: Pixels| (f32::from(place - bounds.top()) / pitch).max(0.0) as usize;
         let first = row_at(view.top()).saturating_sub(ROWS_AROUND);
         let last = row_at(view.bottom()) + ROWS_AROUND;
         let end = self.count.min((last + 1) * columns);
-        (first * columns).min(end)..end
+        let mut cards: BTreeSet<usize> = ((first * columns).min(end)..end).collect();
+        cards.extend((0..self.count).next());
+        cards.extend((0..self.count).next_back());
+        if let Some(holder) = self.holder(&cards, cx) {
+            let after = self.count.min(holder + BESIDE_THE_HOLDER + 1);
+            cards.extend(holder.saturating_sub(BESIDE_THE_HOLDER)..after);
+        }
+        cards
+    }
+
+    fn holder(
+        &self,
+        in_view: &BTreeSet<usize>,
+        cx: &App,
+    ) -> Option<usize> {
+        let (is_it, holder) = (self.is_it.as_ref()?, the_holder(cx)?);
+        let nearest_first = in_view.iter().copied().chain(0..self.count);
+        nearest_first.into_iter().find(|card| is_it(holder, *card))
     }
 }
 
@@ -121,7 +153,8 @@ impl Element for CardGrid {
         let height = (self.height_of)(width);
         let view = window.content_mask().bounds;
         let room = size(width, height).map(|side| AvailableSpace::Definite(px(side)));
-        self.cards_in_view(bounds, view, columns, height + ROW_GAP)
+        self.cards_to_draw(bounds, view, columns, height + ROW_GAP, cx)
+            .into_iter()
             .map(|index| {
                 let (row, column) = (index / columns, index % columns);
                 let left = px(column as f32 * (width + COLUMN_GAP));

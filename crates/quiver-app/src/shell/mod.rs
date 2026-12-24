@@ -8,6 +8,7 @@ pub(crate) mod testing;
 #[cfg(test)]
 mod tests;
 mod toast;
+mod toast_keyboard;
 mod window_look;
 mod worn;
 
@@ -16,18 +17,22 @@ use gpui::{div, px, AnyView, Context, Entity, FocusHandle, MouseButton, Render, 
 use quiver_state::shell::KeyboardPlace;
 use quiver_state::sidebar::ResizeDrag;
 use quiver_theme::{FontFamily, TypeScale};
-use quiver_ui::ActiveQuiver;
+use quiver_ui::{has_open_modal, ActiveQuiver, KeepsPlace};
 
+use crate::demo::Scenario;
 use crate::model::{AppModel, Route};
 use crate::views::console::ConsoleDock;
-use crate::views::settings::DevMock;
 use crate::views::sidebar::{HostsRail, Sidebar};
 use crate::window::buttons_of;
 
 use toast::toast;
+use toast_keyboard::ToastKeyboard;
 
 pub use frame::top_corners;
 pub use window_look::{system_mode, WindowLook};
+
+const PAGE: &str = "page";
+const WHOLE: &str = "window";
 
 pub struct AppShell {
     app: Entity<AppModel>,
@@ -40,6 +45,7 @@ pub struct AppShell {
     keyboard: KeyboardPlace,
     page: Option<(Route, AnyView)>,
     resizing: Option<ResizeDrag>,
+    toast_keyboard: ToastKeyboard,
 }
 
 impl AppShell {
@@ -54,7 +60,7 @@ impl AppShell {
         let console = cx.new(|cx| ConsoleDock::new(app.clone(), window, cx));
         let sidebar_focus = cx.focus_handle();
         cx.observe(&app, |_, _, cx| cx.notify()).detach();
-        cx.observe_global::<DevMock>(|_, cx| cx.notify()).detach();
+        cx.observe_global::<Scenario>(|_, cx| cx.notify()).detach();
         cx.observe_window_activation(window, |shell, window, cx| shell.time_toast(window, cx))
             .detach();
         cx.observe_window_bounds(window, Self::read_window_buttons)
@@ -70,6 +76,7 @@ impl AppShell {
             keyboard: KeyboardPlace::Elsewhere,
             page: None,
             resizing: None,
+            toast_keyboard: ToastKeyboard::new(cx),
         }
     }
 
@@ -116,13 +123,27 @@ impl AppShell {
         view
     }
 
+    fn follow_toast(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if has_open_modal(window, cx) {
+            return;
+        }
+        let shown = self.app.read(cx).toast_lifetime();
+        self.toast_keyboard.follow(shown, window, cx);
+    }
+
     fn page_column(
         &self,
         page: AnyView,
-        cx: &Context<Self>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        let column = div().keeps_place(PAGE, window, cx);
         let app = self.app.read(cx);
-        div()
+        column
             .size_full()
             .flex()
             .flex_col()
@@ -149,7 +170,9 @@ impl Render for AppShell {
         crate::e2e_bridge::signal(&format!("route:{}", self.app.read(cx).route().path()));
         let page = self.page(window, cx);
         self.follow_keyboard(window, cx);
+        self.follow_toast(window, cx);
         let frame = self.frame(page, window, cx);
+        let frame = frame.keeps_place(WHOLE, window, cx).before_every_group();
         self.time_toast(window, cx);
         let app = self.app.read(cx);
         let root = div()
@@ -166,7 +189,7 @@ impl Render for AppShell {
             .child(Self::exit_listener(cx))
             .child(frame)
             .children(app.modals.views().cloned())
-            .children(app.toast().map(|(kind, text)| toast(kind, text, window)));
+            .children(toast(&self.app, &self.toast_keyboard.close, window, cx));
         #[cfg(feature = "e2e-bridge")]
         let root = root.child(crate::e2e_bridge::settle_marker());
         root

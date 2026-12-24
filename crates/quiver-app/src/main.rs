@@ -7,13 +7,19 @@ use std::sync::Arc;
 
 use quiver_app::instance::{self, Instance, Start};
 use quiver_app::services::{AppServices, Error};
-use quiver_app::{app, demo, display, window};
+use quiver_app::{app, demo, display, logging, window};
 
 const DEMO: &str = "--demo";
 
 fn main() -> ExitCode {
     display::use_x11();
     window::prepare();
+    let code = start();
+    log::logger().flush();
+    code
+}
+
+fn start() -> ExitCode {
     if std::env::args().any(|arg| arg == DEMO) {
         return show_demo();
     }
@@ -28,6 +34,7 @@ fn main() -> ExitCode {
 }
 
 fn run(claimed: io::Result<Instance>) -> ExitCode {
+    logging::start();
     let instance = claimed
         .inspect_err(|error| log::warn!("another Quiver wouldn't be noticed: {error}"))
         .ok();
@@ -43,6 +50,7 @@ fn run(claimed: io::Result<Instance>) -> ExitCode {
 }
 
 fn show_demo() -> ExitCode {
+    logging::start();
     match demo_services() {
         Ok(services) => {
             app::run(services, true, Some(demo::seed), None);
@@ -65,6 +73,7 @@ fn demo_folder() -> PathBuf {
 }
 
 fn could_not_start(error: &Error) -> ExitCode {
+    log::error!("quiver could not start: {error}");
     eprintln!("quiver could not start: {error}");
     ExitCode::FAILURE
 }

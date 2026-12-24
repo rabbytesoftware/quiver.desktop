@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use gpui::{AnyView, App, AppContext, Context, Entity, SharedString};
+use gpui::{AnyView, App, AppContext, Context, Entity, SharedString, Task};
 use quiver_state::arrow_app::ArrowWindowsState;
 use quiver_state::console::CoreVersions;
 use quiver_state::domain::Home;
@@ -13,6 +13,7 @@ use quiver_state::settings::RemoteControl;
 use quiver_state::shell::{ShellSettings, WindowButtons, WindowTheme};
 use quiver_state::sidebar::{HostCrossing, Overview, OverviewEvent};
 use quiver_state::theme::NamedArt;
+use quiver_ui::ToastKind;
 use tokio::runtime::Handle;
 
 use super::app_handle::AppHandle;
@@ -20,7 +21,6 @@ use super::arrow_opening::AskedDialog;
 use super::history::History;
 use super::modals::ModalStack;
 use super::route::Route;
-use super::toasts::{Toast, WaitingToast};
 use super::{feeds, hosts, shell_state};
 use crate::bridge::follow_store;
 use crate::services::AppServices;
@@ -42,9 +42,11 @@ pub struct AppModel {
     pub crossing: Store<HostCrossing>,
     pub hosting: ArrowWindowsState,
     pub console_open: bool,
-    pub(super) toast: Option<Toast>,
+    pub(super) passing_toast: Option<(ToastKind, SharedString)>,
     pub(super) asked_dialog: Option<AskedDialog>,
-    pub(super) waiting_toasts: VecDeque<WaitingToast>,
+    pub(super) unsaved_files: VecDeque<SharedString>,
+    pub(super) end_of_toast: Option<Task<()>>,
+    pub(super) pinned_toasts: VecDeque<(ToastKind, SharedString)>,
     pub demo: bool,
 }
 
@@ -80,9 +82,11 @@ impl AppModel {
             crossing,
             hosting: ArrowWindowsState::default(),
             console_open: false,
-            toast: None,
+            passing_toast: None,
             asked_dialog: None,
-            waiting_toasts: VecDeque::new(),
+            unsaved_files: VecDeque::new(),
+            end_of_toast: None,
+            pinned_toasts: VecDeque::new(),
             demo,
         }
     }

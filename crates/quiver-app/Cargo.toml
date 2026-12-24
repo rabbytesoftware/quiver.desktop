@@ -46,6 +46,9 @@ tokio-tungstenite.workspace = true
 raw-window-handle.workspace = true
 wry = "0.53"
 
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
 [target.'cfg(target_os = "linux")'.dependencies]
 gdkx11 = "0.18"
 gtk = "0.18"

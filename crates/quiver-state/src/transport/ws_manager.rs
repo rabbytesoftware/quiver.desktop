@@ -160,7 +160,9 @@ async fn open(
     match api.open_stream(endpoint).await {
         Ok(stream) => Some(stream),
         Err(err) => {
-            log::debug!("ws-manager: could not open {endpoint}: {err}");
+            let (path, _) = endpoint.split_once('?').unwrap_or((endpoint, ""));
+            let reason = err.without_what_core_said();
+            log::debug!("ws-manager: could not open {path}: {reason}");
             None
         }
     }

@@ -45,6 +45,7 @@ fn label_of(line: &MenuLine) -> String {
     match line {
         MenuLine::Heading(label)
         | MenuLine::Item(label)
+        | MenuLine::Off(label)
         | MenuLine::Checked(label)
         | MenuLine::Submenu(label, _) => label.to_string(),
         MenuLine::Separator => SEPARATOR.to_owned(),

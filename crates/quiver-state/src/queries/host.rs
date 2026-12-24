@@ -112,7 +112,8 @@ impl Host {
             (Ok(platform), _) => Some(platform),
             (Err(_), ConnectionKind::Local) => Some(this_computer.to_string()),
             (Err(err), ConnectionKind::Remote) => {
-                log::info!("host: {} did not say its platform: {err}", host.id);
+                let reason = err.without_what_core_said();
+                log::info!("host: {} did not say its platform: {reason}", host.id);
                 None
             }
         };
@@ -121,6 +122,18 @@ impl Host {
                 s.platform = platform;
             }
         });
+    }
+}
+
+#[cfg(any(test, feature = "testing"))]
+impl Host {
+    pub async fn lose(
+        &self,
+        route: NewRoute,
+    ) {
+        let unknown = ApiError::new("404 page not found", NOT_FOUND);
+        let answer: Result<()> = self.ask(route, async { Err(unknown.into()) }).await;
+        debug_assert!(answer.is_err(), "the host answered");
     }
 }
 

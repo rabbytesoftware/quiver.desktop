@@ -5,8 +5,10 @@ mod extensions;
 mod library;
 mod popular;
 pub mod route;
+mod scenario;
 pub mod screens;
 pub mod search;
+pub mod settings;
 #[cfg(test)]
 pub mod testing;
 
@@ -19,13 +21,14 @@ use quiver_state::domain::{ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
 use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
 
 use self::library::{generated_count, DemoLibrary};
+pub use self::scenario::Scenario;
 use crate::model::AppModel;
 use crate::services::{AppServices, KeyringSecrets, NativeReleaseSource, ServicesConfig};
 
 const MANY_ARROWS: usize = 200;
 
 pub fn services(
-    runtime: &'static tokio::runtime::Runtime,
+    runtime: &tokio::runtime::Runtime,
     folder: &Path,
 ) -> crate::services::Result<Arc<AppServices>> {
     std::fs::create_dir_all(folder).map_err(|e| crate::services::Error::Runtime(e.to_string()))?;
@@ -81,12 +84,12 @@ fn show(
 
 pub fn apply_scenario(
     model: &AppModel,
-    scenario: &str,
+    scenario: Scenario,
 ) {
     let library = match scenario {
-        "empty" => DemoLibrary::empty(),
-        "extreme" => DemoLibrary::generated(MANY_ARROWS),
-        _ => DemoLibrary::of_the_boards(),
+        Scenario::Normal => DemoLibrary::of_the_boards(),
+        Scenario::Extreme => DemoLibrary::generated(MANY_ARROWS),
+        Scenario::Empty => DemoLibrary::empty(),
     };
     show(model, &library);
     follow_library(model);

@@ -1,4 +1,6 @@
-use gpui::{Entity, TestAppContext};
+mod where_the_keyboard_goes;
+
+use gpui::{Entity, TestAppContext, VisualTestContext};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::page::{NoticeAction, NoticeSource, PageNotice};
 use quiver_state::arrow_details::reading::ReadFailure;
@@ -32,14 +34,22 @@ fn turn_to(
     rig: &mut PageRig<'_>,
     state: ArrowState,
 ) {
-    rig.app.update(rig.window, |model, _| {
+    turn(&rig.app, state, rig.window);
+}
+
+fn turn(
+    app: &Entity<AppModel>,
+    state: ArrowState,
+    window: &mut VisualTestContext,
+) {
+    app.read_with(window, |model, _| {
         model.services.arrows.apply_runtime_update(RuntimeUpdate {
             namespace: GAME.into(),
             state,
             ..RuntimeUpdate::default()
         });
     });
-    rig.window.run_until_parked();
+    window.run_until_parked();
 }
 
 fn is_open(

@@ -6,6 +6,7 @@ use gpui::{
 };
 use quiver_theme::gradient::{Backing, SpaceTheme};
 
+use crate::motion::moment::Moment;
 use crate::theme_picker::look::{Look, FIELD_SIDE};
 use crate::theme_picker::picker_event::PickerEvent;
 use crate::theme_picker::picker_words::PickerWords;
@@ -43,7 +44,7 @@ impl ThemePicker {
             field: DotField::resting(theme.field().dots()),
             swatches: Swatches::on_the_first_page(),
             wave: OpacityWave::new(cx.focus_handle().tab_stop(true)),
-            knob: TextureKnob::resting(theme.texture()),
+            knob: TextureKnob::resting(theme.texture(), cx.focus_handle().tab_stop(true)),
             unsaved: false,
             theme,
             backing,
@@ -72,7 +73,7 @@ impl ThemePicker {
         &self,
         cx: &App,
     ) -> bool {
-        let now = cx.background_executor().now();
+        let now = Moment::of(cx);
         self.field.is_running(now) || self.swatches.is_running(now) || self.knob.is_running(now)
     }
 }
@@ -287,5 +288,28 @@ mod tests {
         assert_eq!(editor.center("theme-swatch-6-0"), first, "the last page");
         editor.click("theme-page-left");
         assert_eq!(editor.center("theme-swatch-5-0"), first, "no overshoot");
+    }
+
+    #[gpui::test]
+    fn every_control_that_can_be_used_is_a_stop_for_the_keyboard(cx: &mut TestAppContext) {
+        const SCHEMES: usize = 3;
+        const FIELD_BUTTONS: usize = 2;
+        const SWATCHES: usize = 9;
+        const NEXT_PAGE: usize = 1;
+        const SLIDER_AND_KNOB: usize = 2;
+        let editor = open(cx, dots(1));
+        let mut stops = Vec::new();
+        loop {
+            let stop = editor.window.update(|window, cx| {
+                window.focus_next();
+                window.focused(cx).unwrap()
+            });
+            if stops.contains(&stop) {
+                break;
+            }
+            stops.push(stop);
+        }
+        let expected = SCHEMES + FIELD_BUTTONS + SWATCHES + NEXT_PAGE + SLIDER_AND_KNOB;
+        assert_eq!(stops.len(), expected);
     }
 }

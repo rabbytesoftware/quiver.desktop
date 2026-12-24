@@ -109,7 +109,7 @@ impl RenderOnce for ModeBar {
         let quiver: QuiverTheme = *cx.quiver();
         let palette = quiver.palette;
         let pill = self.selected.map(|index| self.pill(index, window, cx));
-        let (bar, selected, width) = (self.id, self.selected, self.width);
+        let (selected, width) = (self.selected, self.width);
         let tabs: Vec<_> = self
             .tabs
             .into_iter()
@@ -117,7 +117,7 @@ impl RenderOnce for ModeBar {
             .map(|(index, tab)| {
                 let pick = self.on_pick.clone();
                 let is_selected = selected == Some(index);
-                let id = child_id(&bar, index.to_string());
+                let id = tab.probe.clone().into();
                 let base = Pressable {
                     id,
                     enabled: true,

@@ -3,8 +3,8 @@ use gpui::{TestAppContext, VisualTestContext};
 use quiver_state::domain::Home;
 
 use super::*;
-use crate::demo::apply_scenario;
 use crate::demo::testing::fill_library;
+use crate::demo::{apply_scenario, Scenario};
 use crate::views::showing::{app_of_the_boards, click, show};
 
 #[gpui::test]
@@ -64,7 +64,7 @@ fn discover_names_the_featured_arrow_for_its_colours(cx: &mut TestAppContext) {
 fn a_device_with_nothing_yet_leads_to_the_search(cx: &mut TestAppContext) {
     let app = app_of_the_boards(cx);
     app.read_with(cx, |app, _| {
-        apply_scenario(app, "empty");
+        apply_scenario(app, Scenario::Empty);
         app.home
             .store()
             .update(|home| home.data = Some(Home::default()));

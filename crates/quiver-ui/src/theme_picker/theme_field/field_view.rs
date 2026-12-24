@@ -8,6 +8,7 @@ use gpui::{
 use quiver_theme::gradient::{Harmony, Rgb};
 use quiver_theme::{Mode, Radius};
 
+use crate::motion::moment::Moment;
 use crate::theme_picker::controls::drag_probe::drag_probe;
 use crate::theme_picker::look::{color_of, Look, DOT_RING, FIELD_FILL, FIELD_SIDE};
 use crate::theme_picker::picker::ThemePicker;
@@ -92,7 +93,7 @@ fn dots(
     look: &Look,
     cx: &mut Context<ThemePicker>,
 ) -> Vec<Div> {
-    let now = cx.background_executor().now();
+    let now = Moment::of(cx);
     let colors = picker.theme.field().dots().iter().map(|dot| dot.color());
     let mut placed = colors.zip(picker.field.travel.shown(now));
     let first = placed.next();

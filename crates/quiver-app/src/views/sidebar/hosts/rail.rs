@@ -1,10 +1,9 @@
 use gpui::prelude::*;
 use gpui::{
-    div, px, App, ClickEvent, Context, Div, Entity, KeyDownEvent, MouseButton, Render,
+    div, px, App, ClickEvent, Context, Div, Entity, FocusHandle, KeyDownEvent, MouseButton, Render,
     SharedString, Window,
 };
 use quiver_state::i18n::en::{nav, sidebar as keys};
-use quiver_state::settings::SettingsTab;
 use quiver_state::shell::{SidebarSide, HEADER_HEIGHT};
 use quiver_state::sidebar::{HostTab as Host, OverviewEvent};
 use quiver_theme::gradient::SidebarSide as PaintedSide;
@@ -14,7 +13,8 @@ use quiver_ui::{HostRail, HostTab, IconName};
 use super::host_button::hosts_of;
 use super::host_look::{icon_of, said, status_of};
 use crate::bridge::observe_store;
-use crate::model::{AppModel, Route};
+use crate::model::AppModel;
+use crate::views::remote::open_adding;
 use crate::views::sidebar::Sidebar;
 use crate::window::WindowGrip;
 
@@ -76,6 +76,7 @@ impl HostsRail {
     fn tab(
         &self,
         host: Host,
+        focus: Option<&FocusHandle>,
     ) -> HostTab {
         let id: SharedString = format!("hosts.tab.{}", host.id).into();
         let state = host.status.map_or("", said);
@@ -83,6 +84,10 @@ impl HostsRail {
         let tab = HostTab::new(id, host.name.clone(), icon_of(host.kind));
         let tab = match host.status {
             Some(status) => tab.status(status_of(status)).selected(true),
+            None => tab,
+        };
+        let tab = match focus {
+            Some(focus) => tab.focus_through(focus),
             None => tab,
         };
         let app = self.app.clone();
@@ -99,12 +104,7 @@ impl HostsRail {
         let label = self.app.read(cx).t(keys::ADD_HOST);
         let app = self.app.clone();
         HostTab::new(ADD, label.clone(), IconName::Plus)
-            .on_click(move |_, _, cx| {
-                let page = Route::Settings {
-                    tab: SettingsTab::Remote,
-                };
-                app.update(cx, |app, cx| app.navigate(page, cx));
-            })
+            .on_click(move |_, window, cx| open_adding(&app, window, cx))
             .child(probe(ADD, Kind::Button, label, true, ""))
     }
 }
@@ -115,14 +115,22 @@ impl Render for HostsRail {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        let app = self.app.clone();
+        self.sidebar.update(cx, |sidebar, cx| {
+            sidebar.hosts.follow_tabs(app.read(cx), cx);
+        });
         let model = self.app.read(cx);
         let side = match model.shell.sidebar_side {
             SidebarSide::Left => PaintedSide::Left,
             SidebarSide::Right => PaintedSide::Right,
         };
+        let handles = &self.sidebar.read(cx).hosts.tabs;
         let mut tabs: Vec<HostTab> = hosts_of(model)
             .into_iter()
-            .map(|host| self.tab(host))
+            .map(|host| {
+                let focus = handles.of(&host.id);
+                self.tab(host, focus)
+            })
             .collect();
         tabs.push(self.add_tab(cx));
         let (app, view) = (self.app.clone(), cx.entity());

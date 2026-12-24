@@ -19,7 +19,7 @@ fn tell_once(
             }
         }
         let told = model.update(cx, |model, cx| {
-            model.show_toast_in_turn(ToastKind::Error, model.t(words), cx);
+            model.pin_toast(ToastKind::Error, model.t(words), cx);
         });
         if told.is_err() {
             log::debug!("the app closed before a toast was shown");
@@ -57,7 +57,7 @@ mod tests {
     use crate::demo::testing::demo_services;
 
     const HOST: &str = "local";
-    const A_TOAST: Duration = Duration::from_millis(2600);
+    const A_LONG_TIME: Duration = Duration::from_secs(60);
 
     fn damaged_settings() -> SavedSettings {
         let file = MemorySettingsFile::default();
@@ -73,8 +73,7 @@ mod tests {
 
     #[gpui::test]
     fn each_file_that_could_not_be_read_is_told_once_and_in_turn(cx: &mut TestAppContext) {
-        let runtime = Box::leak(Box::new(tokio::runtime::Runtime::new().unwrap()));
-        let mut services = demo_services(runtime, cx);
+        let mut services = demo_services(cx);
         let library = damaged_library();
         let wired = Arc::get_mut(&mut services).unwrap();
         wired.saved = damaged_settings();
@@ -92,9 +91,10 @@ mod tests {
         ] {
             let shown = app.read_with(cx, |app, _| app.toast());
             assert_eq!(shown, line.map(|line| (ToastKind::Error, line.into())));
-            app.update(cx, |app, cx| app.toast_is_shown(cx));
-            cx.executor().advance_clock(A_TOAST);
+            cx.executor().advance_clock(A_LONG_TIME);
             cx.run_until_parked();
+            assert_eq!(app.read_with(cx, |app, _| app.toast()), shown);
+            app.update(cx, AppModel::close_pinned_toast);
         }
     }
 }

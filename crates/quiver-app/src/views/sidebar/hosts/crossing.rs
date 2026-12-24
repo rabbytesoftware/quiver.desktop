@@ -81,7 +81,7 @@ impl Sidebar {
             .map(|slide| self.library_beside(slide.beside(self.library.host()), cx));
         let moves = slide.as_ref().is_some_and(CrossingSlide::moves_by_itself);
         self.hosts.sliding = moves.then(|| {
-            let timer = cx.background_executor().timer(HostPanes::SLIDE);
+            let timer = cx.background_executor().timer(HostPanes::slides_for(cx));
             let crossing = self.app.read(cx).crossing.clone();
             cx.spawn(async move |_, _| {
                 timer.await;

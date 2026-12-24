@@ -1,5 +1,6 @@
 mod modals_of;
 mod no_release;
+mod page_and_modals;
 mod picks_last;
 
 use std::sync::Arc;
@@ -13,6 +14,7 @@ use quiver_state::namespace::{bare_namespace, name_in};
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::queries::Host;
 use quiver_state::saved_settings::{in_memory_settings, SavedSettings};
+use quiver_state::settings::ConfigQueues;
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
 use serde_json::json;
@@ -22,6 +24,7 @@ use self::no_release::NoRelease;
 use crate::model::AppModel;
 
 pub use self::modals_of::ModalsOf;
+pub use self::page_and_modals::PageAndModals;
 pub use self::picks_last::PicksTheLast;
 
 pub const GAME: &str = "github.com/acme/game@stable";
@@ -61,8 +64,7 @@ pub fn core_app_saving(
     cx: &mut TestAppContext,
 ) -> (Entity<AppModel>, FakeCoreApi) {
     cx.executor().allow_parking();
-    let runtime = Box::leak(Box::new(tokio::runtime::Runtime::new().unwrap()));
-    let mut services = crate::demo::testing::demo_services(runtime, cx);
+    let mut services = crate::demo::testing::demo_services(cx);
     let core = core_with_the_game();
     let api: Arc<dyn CoreApi> = Arc::new(core.clone());
     let wired = Arc::get_mut(&mut services).unwrap();
@@ -77,6 +79,7 @@ pub fn core_app_saving(
         Arc::new(NoRelease),
         KeychainLimits::default(),
     );
+    wired.core_config = ConfigQueues::new(api.clone(), wired.handle().clone());
     wired.api = api;
     let app = cx.update(|cx| {
         let (mode, backing) = (Mode::Light, Backing::Opaque);

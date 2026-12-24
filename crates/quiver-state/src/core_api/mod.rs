@@ -18,6 +18,8 @@ pub mod fake_examples;
 #[cfg(any(test, feature = "testing"))]
 mod fake_queue;
 #[cfg(any(test, feature = "testing"))]
+mod fake_raw_fetch;
+#[cfg(any(test, feature = "testing"))]
 mod fake_stream;
 #[cfg(any(test, feature = "testing"))]
 mod fake_stream_handle;
@@ -39,6 +41,7 @@ pub struct ApiError {
     pub message: String,
     pub code: Option<String>,
     pub detail: Option<Box<Value>>,
+    pub is_unanswered: bool,
 }
 
 impl ApiError {
@@ -51,12 +54,29 @@ impl ApiError {
             status,
             code: None,
             detail: None,
+            is_unanswered: false,
         }
     }
 
-    /// A failure before any HTTP answer (connect refused, transport gone).
+    pub fn unanswered(
+        message: impl Into<String>,
+        status: u16,
+    ) -> Self {
+        Self {
+            is_unanswered: true,
+            ..Self::new(message, status)
+        }
+    }
+
     pub fn transport(message: impl Into<String>) -> Self {
-        Self::new(message, 0)
+        Self::unanswered(message, 0)
+    }
+
+    pub fn without_what_core_said(&self) -> String {
+        match self.is_unanswered {
+            true => self.message.clone(),
+            false => quiver_core_client::answered(self.status),
+        }
     }
 
     pub fn is_not_found(&self) -> bool {

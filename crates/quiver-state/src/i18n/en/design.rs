@@ -36,9 +36,6 @@ pub const COLLECTION_FOLLOW_FAILED: Key = Key::new("collection.follow.failed");
 pub const COLLECTION_UNFOLLOW_FAILED: Key = Key::new("collection.unfollow.failed");
 pub const COLLECTION_FOLLOWING: Key = Key::new("collection.following");
 pub const COLLECTION_FOLLOW: Key = Key::new("collection.follow");
-pub const REMOTE_THIS_DEVICE: Key = Key::new("remote.thisDevice");
-pub const REMOTE_REMOTE: Key = Key::new("remote.remoteLabel");
-pub const REMOTE_NOT_CONNECTED: Key = Key::new("remote.notConnected");
 pub const TILE_GET: Key = Key::new("tile.get");
 pub const TILE_AUTO_MADE: Key = Key::new("tile.autoMade");
 pub const TILE_EXTENSION_FOR: Key = Key::new("tile.extensionFor");
@@ -112,9 +109,6 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
     ),
     (COLLECTION_FOLLOWING, Message::Text("Following")),
     (COLLECTION_FOLLOW, Message::Text("Follow")),
-    (REMOTE_THIS_DEVICE, Message::Text("This device")),
-    (REMOTE_REMOTE, Message::Text("Remote")),
-    (REMOTE_NOT_CONNECTED, Message::Text("Not connected")),
     (TILE_GET, Message::Text("Get")),
     (
         TILE_AUTO_MADE,

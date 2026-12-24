@@ -33,6 +33,7 @@ fn label(line: &MenuLine) -> Option<&str> {
     match line {
         MenuLine::Heading(label)
         | MenuLine::Item(label)
+        | MenuLine::Off(label)
         | MenuLine::Checked(label)
         | MenuLine::Submenu(label, _) => Some(label),
         MenuLine::Separator => None,
@@ -66,6 +67,16 @@ impl MenuInHand {
             .filter_map(label)
             .map(str::to_owned)
             .collect()
+    }
+
+    pub(crate) fn is_off(
+        &self,
+        wanted: &str,
+    ) -> bool {
+        let open = self.open.borrow();
+        let (lines, _) = open.as_ref().expect("a menu is open");
+        let off = MenuLine::Off(wanted.to_owned().into());
+        MenuLine::read_down(lines).contains(&&off)
     }
 
     pub(crate) fn pick(

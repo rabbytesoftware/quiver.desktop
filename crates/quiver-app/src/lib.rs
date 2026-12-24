@@ -11,6 +11,7 @@ pub mod display;
 pub mod e2e_bridge;
 pub mod fonts;
 pub mod instance;
+pub mod logging;
 pub mod menu;
 pub mod model;
 pub mod services;

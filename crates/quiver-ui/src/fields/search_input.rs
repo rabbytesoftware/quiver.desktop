@@ -10,6 +10,7 @@ use quiver_theme::Radius;
 use crate::fields::input::InputState;
 use crate::fields::one_line::one_line;
 use crate::fields::path_part::PathPart;
+use crate::fields::shown_in_focus::shown_in_focus;
 use crate::inspect::{probe, Kind};
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
@@ -18,6 +19,7 @@ use crate::style::ids::child_id;
 use crate::style::palette::Palette;
 
 const HEIGHT: f32 = 34.0;
+const NO_BORDER: f32 = 0.0;
 const LEFT: f32 = 10.0;
 const RIGHT: f32 = 5.0;
 const GAP: f32 = 8.0;
@@ -25,6 +27,8 @@ const TEXT: f32 = 13.0;
 const PAGE_HEIGHT: f32 = 30.0;
 const PAGE_CORNER: f32 = 9.0;
 const PAGE_TEXT: f32 = 12.5;
+const ICON: f32 = 16.0;
+const PAGE_ICON: f32 = 12.0;
 const WASH: f32 = 0.07;
 const CLEAR_ICON: f32 = 12.0;
 const CLEAR_PADDING: f32 = 6.0;
@@ -164,6 +168,7 @@ impl RenderOnce for SearchInput {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
+        let shown = shown_in_focus(&self.id, &self.state, NO_BORDER, window, cx);
         let state = self.state.read(cx);
         let value = state.value();
         let is_focused = state.focus_handle(cx).is_focused(window);
@@ -174,9 +179,9 @@ impl RenderOnce for SearchInput {
             .field_probe
             .map(|id| probe(id, Kind::Input, "Search", true, seen(&value, is_focused)));
         let is_low = self.is_on_page && !self.is_tall;
-        let [height, corner, text] = match is_low {
-            true => [PAGE_HEIGHT, PAGE_CORNER, PAGE_TEXT],
-            false => [HEIGHT, Radius::FIELD, TEXT],
+        let [height, corner, text, icon] = match is_low {
+            true => [PAGE_HEIGHT, PAGE_CORNER, PAGE_TEXT, PAGE_ICON],
+            false => [HEIGHT, Radius::FIELD, TEXT, ICON],
         };
         let (ink, quiet) = match self.is_on_page {
             true => (palette.foreground, palette.muted_foreground),
@@ -214,10 +219,11 @@ impl RenderOnce for SearchInput {
             .text_color(ink)
             .text_size(px(text))
             .font_weight(FontWeight::MEDIUM)
-            .child(Icon::new(IconName::MagnifyingGlass).color(quiet))
+            .child(Icon::new(IconName::MagnifyingGlass).size(icon).color(quiet))
             .children(self.path)
             .child(div().flex_1().min_w_0().child(editor))
             .children(clear)
+            .children(shown)
             .children(field_probe)
     }
 }

@@ -4,6 +4,7 @@ mod arrow_opening;
 mod feeds;
 mod frame;
 mod history;
+mod host_changes;
 mod hosts;
 mod modals;
 mod named_art;
@@ -25,6 +26,7 @@ pub use modals::ModalStack;
 pub use preferences::{build_indicator, desktop_build};
 pub use route::Route;
 pub use shell_state::{save_shell, save_theme};
+pub use toasts::ToastLifetime;
 
 pub fn app_model(cx: &App) -> Entity<AppModel> {
     cx.global::<AppHandle>().0.clone()

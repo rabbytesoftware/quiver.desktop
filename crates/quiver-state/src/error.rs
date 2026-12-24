@@ -49,9 +49,55 @@ impl Error {
         }
     }
 
+    pub fn without_what_core_said(&self) -> String {
+        match self {
+            Self::Api(answer) => answer.without_what_core_said(),
+            Self::Decode { what, .. } => format!("could not decode {what}"),
+            Self::NotStopped { namespace, .. } => format!("{namespace} did not stop"),
+            told_by_quiver => told_by_quiver.to_string(),
+        }
+    }
+
     pub fn is_not_found(&self) -> bool {
         matches!(self, Error::Api(e) if e.is_not_found())
     }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_of_the_log_repeats_nothing_core_said() {
+        for (error, line) in [
+            (
+                Error::Api(ApiError::new("hunter2", 422)),
+                "quiver.core answered 422",
+            ),
+            (Error::Api(ApiError::transport("refused")), "refused"),
+            (
+                Error::Api(ApiError::unanswered("no socket", 502)),
+                "no socket",
+            ),
+            (
+                Error::Decode {
+                    what: "arrow",
+                    message: "hunter2".into(),
+                },
+                "could not decode arrow",
+            ),
+            (
+                Error::NotStopped {
+                    namespace: "game@stable".into(),
+                    reason: Some("hunter2".into()),
+                },
+                "game@stable did not stop",
+            ),
+            (Error::Superseded, "another switch came after this one"),
+        ] {
+            assert_eq!(error.without_what_core_said(), line);
+        }
+    }
+}

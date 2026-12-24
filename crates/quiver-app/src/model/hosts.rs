@@ -24,9 +24,8 @@ pub(super) fn follow_connections(
 ) {
     model.update(cx, |model, cx| {
         let connections = model.services.connections.clone();
-        follow_store(cx, connections.store(), |model, _| {
-            model.follow_active_host();
-        });
+        follow_store(cx, connections.store(), AppModel::follow_active_host);
+        model.keep_to_the_host_in_use(cx);
     });
 }
 
@@ -72,7 +71,7 @@ impl AppModel {
         }
     }
 
-    fn name_of_host(
+    pub(super) fn name_of_host(
         &self,
         host: &str,
     ) -> Option<String> {
@@ -112,20 +111,31 @@ impl AppModel {
         if answer == SwitchAnswer::Awaited {
             self.report_connection(outcome, name, cx);
         }
-        self.follow_active_host();
+        self.follow_active_host(cx);
     }
 
-    fn follow_active_host(&self) {
+    fn follow_active_host(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        if self.moves_to_the_active_host() {
+            self.keep_to_the_host_in_use(cx);
+        }
+    }
+
+    fn moves_to_the_active_host(&self) -> bool {
         let connections = self.services.connections.snapshot();
         if connections.connections.is_empty() {
-            return;
+            return false;
         }
         let before = self.crossing.snapshot();
         let mut after = before.clone();
         after.moved_to(&connections.active_id);
-        if after != before {
+        let has_moved = after != before;
+        if has_moved {
             self.crossing.set(after);
         }
+        has_moved
     }
 }
 
@@ -147,6 +157,14 @@ mod tests {
     type Answers = UnboundedSender<Result<(), Error>>;
 
     fn answered_by_hand(backend: &FakeBackend) -> [Answers; 3] {
+        let (tell, _) = unbounded_channel();
+        told_and_answered_by_hand(backend, tell)
+    }
+
+    fn told_and_answered_by_hand(
+        backend: &FakeBackend,
+        tell: UnboundedSender<String>,
+    ) -> [Answers; 3] {
         let (senders, waiting): (Vec<_>, Vec<_>) = (0..3).map(|_| unbounded_channel()).unzip();
         let waiting: Vec<_> = waiting
             .into_iter()
@@ -155,6 +173,7 @@ mod tests {
         backend.answer_switches_with(move |host| {
             let place = [HERE, LAB, NAS].iter().position(|known| *known == host);
             let answers = waiting[place.unwrap()].clone();
+            tell.send(host).ok();
             async move { answers.lock().await.recv().await.unwrap() }
         });
         senders.try_into().unwrap()
@@ -232,10 +251,14 @@ mod tests {
     #[gpui::test]
     async fn the_last_host_that_was_chosen_wins(cx: &mut TestAppContext) {
         let (app, backend) = app_with_lab(cx);
-        let [_, lab, nas] = answered_by_hand(&backend);
+        let (tell, mut asked) = unbounded_channel();
+        let [_, lab, nas] = told_and_answered_by_hand(&backend, tell);
         for host in [LAB, NAS, NAS] {
             go(&app, host, cx);
         }
+        let mut hosts = [asked.recv().await, asked.recv().await];
+        hosts.sort();
+        assert_eq!(hosts, [Some(LAB.to_owned()), Some(NAS.to_owned())]);
         lab.send(Err(Error::Certificate { host: LAB.into() }))
             .unwrap();
         nas.send(Ok(())).unwrap();

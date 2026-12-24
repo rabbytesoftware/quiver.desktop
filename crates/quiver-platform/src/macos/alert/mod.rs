@@ -1,6 +1,5 @@
 mod notice;
 mod open_sheet;
-mod question;
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -13,11 +12,10 @@ use objc2_foundation::NSString;
 
 use super::tone::appearance_of;
 use super::HostView;
-use crate::Tone;
+use crate::{Question, Tone};
 
 pub use notice::Notice;
 pub use open_sheet::OpenSheet;
-pub use question::Question;
 
 const ESCAPE: &str = "\u{1b}";
 const NO_KEY: &str = "";
@@ -82,6 +80,8 @@ fn alert_asking(
     let go = alert.addButtonWithTitle(&NSString::from_str(&question.go));
     if question.is_destructive {
         go.setHasDestructiveAction(true);
+    }
+    if !question.goes_ahead_on_return() {
         go.setKeyEquivalent(&NSString::from_str(NO_KEY));
     }
     let cancel = alert.addButtonWithTitle(&NSString::from_str(&question.cancel));

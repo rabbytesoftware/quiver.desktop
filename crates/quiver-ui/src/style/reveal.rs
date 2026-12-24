@@ -1,5 +1,10 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gpui::prelude::*;
-use gpui::{canvas, px, App, Bounds, Canvas, ElementId, Pixels, Point, ScrollHandle, Window};
+use gpui::{
+    canvas, div, px, App, Bounds, Canvas, Div, ElementId, Pixels, Point, ScrollHandle, Window,
+};
 
 use crate::style::ids::child_id;
 
@@ -9,9 +14,10 @@ pub(crate) fn revealed(
     id: &ElementId,
     window: &mut Window,
     cx: &mut App,
-) -> Canvas<()> {
+) -> Div {
+    let named = id.clone();
     let was_shown = window.use_keyed_state(child_id(id, "revealed"), cx, |_, _| false);
-    canvas(
+    let revealing = canvas(
         move |bounds, window, cx| {
             if !*was_shown.read(cx) {
                 was_shown.update(cx, |shown, _| *shown = true);
@@ -19,25 +25,57 @@ pub(crate) fn revealed(
             }
         },
         |_, (), _, _| {},
-    )
-    .size_full()
+    );
+    div()
+        .debug_selector(move || format!("{named}-focused"))
+        .size_full()
+        .child(revealing.size_full())
 }
 
-pub(crate) fn revealing(handle: ScrollHandle) -> impl IntoElement {
-    canvas(
+pub(crate) fn revealing(handle: ScrollHandle) -> [Canvas<()>; 2] {
+    let earlier: Rc<Cell<Option<Bounds<Pixels>>>> = Rc::default();
+    let set_aside = Rc::clone(&earlier);
+    let before = canvas(
+        move |_, window, _| set_aside.set(window.take_autoscroll()),
+        |_, (), _, _| {},
+    );
+    let after = canvas(
         move |_, window, cx| {
-            let Some(wanted) = window.take_autoscroll() else {
-                return;
-            };
-            let to = scrolled_to(wanted, handle.bounds(), handle.offset());
-            if to != handle.offset() {
-                handle.set_offset(to);
-                window.defer(cx, |window, _| window.refresh());
+            if let Some(wanted) = window.take_autoscroll() {
+                bring_into_view(wanted, &handle, window, cx);
+            }
+            if let Some(earlier) = earlier.take() {
+                window.request_autoscroll(earlier);
             }
         },
         |_, (), _, _| {},
-    )
-    .absolute()
+    );
+    [before, after].map(Styled::absolute)
+}
+
+fn bring_into_view(
+    wanted: Bounds<Pixels>,
+    handle: &ScrollHandle,
+    window: &Window,
+    cx: &mut App,
+) {
+    let view = handle.bounds();
+    let is_under_the_pointer = wanted.contains(&window.mouse_position());
+    if is_under_the_pointer && is_whole(wanted, view) {
+        return;
+    }
+    let to = scrolled_to(wanted, view, handle.offset());
+    if to != handle.offset() {
+        handle.set_offset(to);
+        window.defer(cx, |window, _| window.refresh());
+    }
+}
+
+fn is_whole(
+    wanted: Bounds<Pixels>,
+    view: Bounds<Pixels>,
+) -> bool {
+    view.top() <= wanted.top() && wanted.bottom() <= view.bottom()
 }
 
 fn scrolled_to(

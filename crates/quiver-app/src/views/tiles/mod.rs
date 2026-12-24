@@ -62,6 +62,13 @@ pub fn page_of(card: &TileInput) -> Route {
     }
 }
 
+pub fn tile_id(
+    screen: &str,
+    namespace: &str,
+) -> String {
+    format!("{screen}.tile.{namespace}")
+}
+
 fn face_of(
     screen: &str,
     card: &TileInput,
@@ -72,7 +79,7 @@ fn face_of(
     let shown = build_tile(card);
     let model = app.read(cx);
     let page = bare_namespace(&card.namespace);
-    let id = format!("{screen}.tile.{}", card.namespace);
+    let id = tile_id(screen, &card.namespace);
     let host = model.services.host.id();
     let downloaded = model.services.downloads.arrow_share(&host, &card.namespace);
     let named = SharedString::from(id.clone());

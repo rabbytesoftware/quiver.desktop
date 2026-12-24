@@ -23,7 +23,11 @@ impl Sidebar {
         cx: &mut Context<Self>,
     ) {
         let app = self.app.read(cx);
-        let lines = sidebar_menu(app.shell.sidebar_side, app.remote_control);
+        let lines = sidebar_menu(
+            app.shell.sidebar_side,
+            app.remote_control,
+            self.library.state(),
+        );
         self.show_menu(MenuSubject::Sidebar, place, &lines, window, cx);
     }
 
