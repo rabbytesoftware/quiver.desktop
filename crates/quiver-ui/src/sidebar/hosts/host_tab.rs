@@ -8,6 +8,7 @@ use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::sidebar::hosts::host_icon::HostIcon;
 use crate::sidebar::hosts::host_status::HostStatus;
+use crate::sidebar::rows::row_look::hover_wash;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable};
@@ -21,7 +22,6 @@ const LINE: f32 = 16.0;
 const NAME_PADDING: f32 = 4.0;
 const ICON: f32 = 23.0;
 const DOT: f32 = 7.0;
-pub(crate) const HOVER_WASH: f32 = 0.08;
 const SELECTED_WASH: f32 = 0.1;
 const OFFLINE_OPACITY: f32 = 0.55;
 
@@ -94,7 +94,7 @@ impl RenderOnce for HostTab {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let ink = palette.sidebar_foreground;
+        let (ink, wash) = (palette.sidebar_foreground, hover_wash(&palette));
         let is_offline = self.status == Some(HostStatus::Offline);
         let icon = match self.status {
             Some(status) => HostIcon::new(self.icon, status)
@@ -121,7 +121,7 @@ impl RenderOnce for HostTab {
             .text_size(px(TEXT))
             .line_height(px(LINE))
             .font_weight(FontWeight::SEMIBOLD)
-            .hover(move |style| style.bg(ink.opacity(HOVER_WASH)))
+            .hover(move |style| style.bg(wash))
             .when(self.is_selected, |tab| tab.bg(ink.opacity(SELECTED_WASH)))
             .when(is_offline, |tab| tab.opacity(OFFLINE_OPACITY))
             .child(icon)

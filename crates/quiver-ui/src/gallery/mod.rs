@@ -51,10 +51,9 @@ impl Render for Gallery {
             Page::Theme => theme::page(self, cx),
             Page::Tiles => tiles::page(cx),
         };
-        let toggle = if self.mode == Mode::Dark {
-            "Light mode"
-        } else {
-            "Dark mode"
+        let toggle = match self.mode {
+            Mode::Dark => "Light mode",
+            Mode::Light => "Dark mode",
         };
         let tabs = Page::ALL.iter().map(|(page, name)| {
             let page = *page;
@@ -133,10 +132,9 @@ pub fn load_fonts(
 }
 
 pub fn run_gallery(fonts: Vec<std::borrow::Cow<'static, [u8]>>) {
-    let mode = if std::env::var("QUIVER_GALLERY_MODE").is_ok_and(|m| m == "dark") {
-        Mode::Dark
-    } else {
-        Mode::Light
+    let mode = match std::env::var("QUIVER_GALLERY_MODE").as_deref() {
+        Ok("dark") => Mode::Dark,
+        _ => Mode::Light,
     };
     Application::new()
         .with_assets(assets())

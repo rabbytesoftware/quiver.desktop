@@ -9,6 +9,14 @@ use crate::inspect::{probe, Kind};
 use crate::style::active_quiver::ActiveQuiver;
 use crate::text::tracked_text::TrackedText;
 
+const PADDING_BELOW: f32 = 12.0;
+const MARGIN_BELOW: f32 = 18.0;
+const TITLE: f32 = 22.0;
+const TITLE_LINE: f32 = 24.2;
+const TITLE_TRACKING: f32 = -0.66;
+const LINK: f32 = 12.0;
+const LINK_LINE: f32 = 16.0;
+
 type ClickFn = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 #[derive(IntoElement)]
@@ -57,13 +65,13 @@ impl RenderOnce for SectionHeader {
             .flex()
             .justify_between()
             .items_baseline()
-            .pb(px(12.))
-            .mb(px(18.))
+            .pb(px(PADDING_BELOW))
+            .mb(px(MARGIN_BELOW))
             .border_b_1()
             .border_color(p.line)
             .child(
                 div().flex_1().min_w_0().child(
-                    TrackedText::new(self.title, 22., 24.2, -0.66, p.foreground)
+                    TrackedText::new(self.title, TITLE, TITLE_LINE, TITLE_TRACKING, p.foreground)
                         .family(FontFamily::Display.family())
                         .weight(FontWeight::SEMIBOLD),
                 ),
@@ -74,8 +82,8 @@ impl RenderOnce for SectionHeader {
                         .id((self.id, "link"))
                         .flex_none()
                         .relative()
-                        .text_size(px(12.))
-                        .line_height(px(16.))
+                        .text_size(px(LINK))
+                        .line_height(px(LINK_LINE))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.muted_foreground)
                         .cursor(CursorStyle::PointingHand)

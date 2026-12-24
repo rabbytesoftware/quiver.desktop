@@ -45,3 +45,47 @@ impl BannerRole {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use quiver_theme::gradient::Backing;
+    use quiver_theme::{Mode, Tokens};
+
+    use super::*;
+
+    fn filled(
+        background: Hsla,
+        text: Hsla,
+    ) -> Face {
+        Face {
+            background,
+            text,
+            line: transparent_black(),
+        }
+    }
+
+    #[test]
+    fn each_role_wears_the_ink_of_its_banner_in_its_own_way() {
+        let palette = Palette::of(&Tokens::neutral(Mode::Light, Backing::Opaque));
+        let dark = palette.foreground;
+        let outlined = |ink: Hsla| Face {
+            line: ink.opacity(LINE_OPACITY),
+            ..filled(transparent_black(), ink)
+        };
+        let stop = Face {
+            line: white().opacity(STOP_LINE_OPACITY),
+            ..filled(hsla(STOP_BACKGROUND.to_color()), white())
+        };
+        let cases = [
+            (BannerRole::Main, white(), filled(white(), palette.on_white)),
+            (BannerRole::Main, dark, filled(dark, white())),
+            (BannerRole::Other, white(), outlined(white())),
+            (BannerRole::Other, dark, outlined(dark)),
+            (BannerRole::Stop, white(), stop),
+            (BannerRole::Stop, dark, stop),
+        ];
+        for (role, ink, wanted) in cases {
+            assert_eq!(role.face(&palette, ink), wanted, "{role:?} {ink:?}");
+        }
+    }
+}

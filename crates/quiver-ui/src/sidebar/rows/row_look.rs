@@ -1,9 +1,9 @@
 use gpui::{Div, Hsla, Stateful, Styled};
+use quiver_theme::Tokens;
 
 use crate::style::elevation;
 use crate::style::palette::Palette;
 
-const HOVER_WASH: f32 = 0.08;
 const NESTING_WASH: f32 = 0.16;
 const NESTING_LINE: f32 = 0.55;
 const SLOT_LINE: f32 = 0.24;
@@ -78,5 +78,5 @@ impl RowLook {
 }
 
 pub(crate) fn hover_wash(palette: &Palette) -> Hsla {
-    palette.sidebar_foreground.opacity(HOVER_WASH)
+    palette.sidebar_foreground.opacity(Tokens::ROW_WASH)
 }

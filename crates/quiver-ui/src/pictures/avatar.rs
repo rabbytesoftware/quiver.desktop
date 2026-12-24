@@ -6,6 +6,9 @@ use gpui::{
 use crate::pictures::photo::Photo;
 use crate::style::active_quiver::ActiveQuiver;
 
+const SIZE: f32 = 32.0;
+const TEXT: f32 = 12.0;
+
 #[derive(IntoElement)]
 pub struct Avatar {
     id: ElementId,
@@ -19,7 +22,7 @@ impl Avatar {
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
-            size: 32.0,
+            size: SIZE,
             src: None,
             fallback: SharedString::default(),
             style: StyleRefinement::default(),
@@ -94,7 +97,7 @@ impl RenderOnce for Avatar {
             .size(px(self.size))
             .rounded_full()
             .bg(p.solid)
-            .text_size(px(12.))
+            .text_size(px(TEXT))
             .font_weight(FontWeight::MEDIUM);
         let fallback = fallback_circle(text, muted, fg);
         el = match self.src {

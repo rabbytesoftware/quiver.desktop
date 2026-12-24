@@ -37,7 +37,10 @@ impl SettingsModal {
     ) -> AnyElement {
         let (id, is_on) = (id_of(variable), shown == "true");
         let set = self.setter(variable);
-        let state = if is_on { "checked" } else { "" };
+        let state = match is_on {
+            true => "checked",
+            false => "",
+        };
         div()
             .relative()
             .child(
@@ -61,7 +64,6 @@ impl SettingsModal {
             .map(|option| SelectOption::new(option.clone(), option.clone()));
         div()
             .relative()
-            .w(px(FIELD_WIDTH))
             .child(
                 Select::new(SharedString::from(id_of(variable)))
                     .look(SelectLook::Dialog)
@@ -134,10 +136,9 @@ impl SettingsModal {
     ) -> Option<IconButton> {
         let state = self.inputs.get(&variable.name)?.clone();
         let name = variable.name.clone();
-        let icon = if self.revealed.contains(&name) {
-            IconName::EyeSlash
-        } else {
-            IconName::Eye
+        let icon = match self.revealed.contains(&name) {
+            true => IconName::EyeSlash,
+            false => IconName::Eye,
         };
         let button = IconButton::new(
             SharedString::from(format!("{}.reveal", id_of(variable))),

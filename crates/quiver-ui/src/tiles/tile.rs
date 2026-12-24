@@ -168,7 +168,10 @@ impl RenderOnce for Tile {
             .h(px(self.width / 2.0))
             .children(self.strip.filter(|_| lift > 0.0))
             .child(art);
-        let state = if lift >= STRIP { LIFTED } else { "" };
+        let state = match lift >= STRIP {
+            true => LIFTED,
+            false => "",
+        };
         let reported = self
             .probe
             .map(|(id, label)| probe(id, Kind::Button, label, true, state));

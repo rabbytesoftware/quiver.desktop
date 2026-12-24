@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{div, px, relative, App, Div, ElementId, FontWeight, Stateful, Window};
-use quiver_theme::Radius;
+use quiver_theme::{Radius, Tokens};
 
 use crate::inspect::{probe, Kind};
 use crate::motion::cubic_bezier::CubicBezier;
@@ -23,8 +23,6 @@ use crate::style::quiver_theme::QuiverTheme;
 const HEIGHT: f32 = 34.0;
 const INSET: f32 = 2.0;
 const TAB_HEIGHT: f32 = HEIGHT - 2.0 * INSET;
-const WASH: f32 = 0.07;
-const RESTING_INK: f32 = 0.7;
 const TEXT: f32 = 13.0;
 const LABEL_GAP: f32 = 5.0;
 const ONE_LABEL_FROM: f32 = 280.0;
@@ -137,7 +135,7 @@ impl RenderOnce for ModeBar {
             .h(px(HEIGHT))
             .p(px(INSET))
             .rounded(px(Radius::FIELD))
-            .bg(palette.sidebar_foreground.opacity(WASH))
+            .bg(palette.sidebar_foreground.opacity(Tokens::BAR_WASH))
             .children(pill)
             .children(tabs)
     }
@@ -154,10 +152,19 @@ fn tab_face(
     let muted = palette.sidebar_muted_foreground;
     let (icon, ink) = match is_selected {
         true => (tab.selected_icon, palette.sidebar_tab_foreground),
-        false => (tab.icon, palette.sidebar_foreground.opacity(RESTING_INK)),
+        false => (
+            tab.icon,
+            palette.sidebar_foreground.opacity(Tokens::RESTING_TAB_INK),
+        ),
     };
-    let size = if is_labelled { LARGE_ICON } else { SMALL_ICON };
-    let state = if is_selected { "selected" } else { "" };
+    let size = match is_labelled {
+        true => LARGE_ICON,
+        false => SMALL_ICON,
+    };
+    let state = match is_selected {
+        true => "selected",
+        false => "",
+    };
     base.flex()
         .flex_1()
         .min_w_0()

@@ -10,7 +10,8 @@ use quiver_theme::Radius;
 
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
-use crate::sidebar::hosts::host_tab::{HostTab, HOVER_WASH};
+use crate::sidebar::hosts::host_tab::HostTab;
+use crate::sidebar::rows::row_look::hover_wash;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
@@ -71,7 +72,7 @@ impl RenderOnce for HostRail {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let ink = palette.sidebar_foreground;
+        let (ink, wash) = (palette.sidebar_foreground, hover_wash(&palette));
         let (angle, reach) = match self.side {
             SidebarSide::Left => (90.0, SHADOW_REACH),
             SidebarSide::Right => (270.0, -SHADOW_REACH),
@@ -93,7 +94,7 @@ impl RenderOnce for HostRail {
             .rounded(px(Radius::ROW))
             .text_size(px(BACK_TEXT))
             .font_weight(FontWeight::MEDIUM)
-            .hover(move |style| style.bg(ink.opacity(HOVER_WASH)))
+            .hover(move |style| style.bg(wash))
             .child(Icon::new(IconName::ArrowLeft))
             .child(self.back);
         div()

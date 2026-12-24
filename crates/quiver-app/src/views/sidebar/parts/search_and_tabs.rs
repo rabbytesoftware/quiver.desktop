@@ -5,6 +5,7 @@ use gpui::prelude::*;
 use gpui::{div, px, Context, FontWeight, IntoElement};
 use quiver_state::settings::SettingsTab;
 use quiver_state::sidebar::{active_destination, Destination, DESTINATIONS};
+use quiver_theme::Tokens;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{tooltip, ActiveQuiver, Icon, IconName, SearchInput, TipExt};
 
@@ -56,7 +57,7 @@ pub fn search_and_tabs(
         let color = if is_active {
             p.solid
         } else {
-            p.sidebar_foreground.opacity(0.7)
+            p.sidebar_foreground.opacity(Tokens::RESTING_TAB_INK)
         };
         let app = app.clone();
         let mut tab = div()

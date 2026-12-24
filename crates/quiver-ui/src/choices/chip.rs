@@ -72,7 +72,10 @@ impl RenderOnce for Chip {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let state = if self.is_selected { "selected" } else { "" };
+        let state = match self.is_selected {
+            true => "selected",
+            false => "",
+        };
         let reported = probe(
             self.id.to_string(),
             Kind::Tab,

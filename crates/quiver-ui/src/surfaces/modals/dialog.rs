@@ -20,6 +20,12 @@ const INSET: f32 = 16.0;
 const TEXT: f32 = 13.0;
 const CLOSE_RIGHT: f32 = 16.0;
 const CLOSE_TOP: f32 = 12.0;
+const PART_PADDING: f32 = 16.0;
+const PART_GAP: f32 = 8.0;
+const BAR_PADDING_Y: f32 = 12.0;
+const HEADER_HEIGHT: f32 = 53.0;
+const ROOM_FOR_CLOSE: f32 = 52.0;
+const DESCRIPTION_LINE: f32 = 19.5;
 
 #[derive(IntoElement)]
 pub struct Dialog {
@@ -153,30 +159,30 @@ part!(DialogHeader, |p, d| d
     .flex()
     .flex_col()
     .justify_center()
-    .gap(px(8.))
-    .min_h(px(53.))
-    .pl(px(16.))
-    .pr(px(52.))
-    .py(px(12.))
+    .gap(px(PART_GAP))
+    .min_h(px(HEADER_HEIGHT))
+    .pl(px(PART_PADDING))
+    .pr(px(ROOM_FOR_CLOSE))
+    .py(px(BAR_PADDING_Y))
     .border_b_1()
     .border_color(p.line));
 
 part!(DialogDescription, |p, d| d
-    .text_size(px(13.))
-    .line_height(px(19.5))
+    .text_size(px(TEXT))
+    .line_height(px(DESCRIPTION_LINE))
     .text_color(p.muted_foreground));
 
 part!(DialogPanel, |_p, d| d
     .flex()
     .flex_col()
-    .gap(px(8.))
-    .p(px(16.)));
+    .gap(px(PART_GAP))
+    .p(px(PART_PADDING)));
 
 part!(DialogFooter, |p, d| d
     .flex()
     .justify_end()
-    .gap(px(8.))
-    .px(px(16.))
-    .py(px(12.))
+    .gap(px(PART_GAP))
+    .px(px(PART_PADDING))
+    .py(px(BAR_PADDING_Y))
     .border_t_1()
     .border_color(p.line));

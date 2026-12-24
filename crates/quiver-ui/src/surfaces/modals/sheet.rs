@@ -20,6 +20,12 @@ const WIDTH: f32 = 448.0;
 const ROOM_BESIDE: f32 = 48.0;
 const CLOSE: f32 = 8.0;
 const INSET: f32 = 16.0;
+const PART_PADDING: f32 = 24.0;
+const PART_GAP: f32 = 8.0;
+const TITLE_TEXT: f32 = 20.0;
+const DESCRIPTION_TEXT: f32 = 14.0;
+const FOOTER_PADDING_Y: f32 = 16.0;
+const FOOTER_WASH: f32 = 0.72;
 
 #[derive(IntoElement)]
 pub struct Sheet {
@@ -149,10 +155,14 @@ impl RenderOnce for Sheet {
             Animation::new(ENTER),
             |popup, shown| popup.opacity(shown),
         );
+        let inset = match is_inset {
+            true => INSET,
+            false => 0.0,
+        };
         let layer = ModalLayer {
             id: self.id,
             placement: self.side.placement(),
-            inset: if is_inset { INSET } else { 0.0 },
+            inset,
             popup: entering.into_any_element(),
             dismissal: self.dismissal,
         };
@@ -163,27 +173,27 @@ impl RenderOnce for Sheet {
 part!(SheetHeader, |_p, d| d
     .flex()
     .flex_col()
-    .gap(px(8.))
-    .p(px(24.)));
+    .gap(px(PART_GAP))
+    .p(px(PART_PADDING)));
 
 part!(SheetTitle, |p, d| d
-    .text_size(px(20.))
+    .text_size(px(TITLE_TEXT))
     .font_weight(FontWeight::SEMIBOLD)
     .line_height(relative(1.))
     .text_color(p.foreground));
 
 part!(SheetDescription, |p, d| d
-    .text_size(px(14.))
+    .text_size(px(DESCRIPTION_TEXT))
     .text_color(p.muted_foreground));
 
-part!(SheetPanel, |_p, d| d.p(px(24.)).flex_1().min_h_0());
+part!(SheetPanel, |_p, d| d.p(px(PART_PADDING)).flex_1().min_h_0());
 
 part!(SheetFooter, |p, d| d
     .flex()
     .justify_end()
-    .gap(px(8.))
-    .px(px(24.))
-    .py(px(16.))
+    .gap(px(PART_GAP))
+    .px(px(PART_PADDING))
+    .py(px(FOOTER_PADDING_Y))
     .border_t_1()
     .border_color(p.line)
-    .bg(p.soft_strong.opacity(0.72)));
+    .bg(p.soft_strong.opacity(FOOTER_WASH)));

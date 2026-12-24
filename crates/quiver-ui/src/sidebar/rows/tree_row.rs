@@ -21,6 +21,7 @@ const TEXT: f32 = 13.0;
 const LINE: f32 = 16.0;
 const NOTE_TEXT: f32 = 10.5;
 const NOTE_LINE: f32 = 13.0;
+const LIT: f32 = 1.0;
 const DIMMED: f32 = 0.5;
 const DRAGGED: f32 = 0.4;
 const CARRIED_WIDTH: f32 = 236.0;
@@ -143,7 +144,10 @@ impl RenderOnce for TreeRow {
         let hovered = window.use_keyed_state(child_id(&self.id, "hovered"), cx, |_, _| false);
         let shows_trailing = self.shows_trailing_at_rest() || *hovered.read(cx);
         let (look, wash) = (self.look, hover_wash(&palette));
-        let opacity = if self.is_dimmed { DIMMED } else { 1.0 };
+        let opacity = match self.is_dimmed {
+            true => DIMMED,
+            false => LIT,
+        };
         let row = self
             .base
             .relative()
