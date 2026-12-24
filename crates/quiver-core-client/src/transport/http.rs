@@ -272,15 +272,6 @@ impl Transport for HttpTransport {
             .await
             .map_err(|e| Error::Connect(e.to_string()))?;
         let boxed: Box<dyn AsyncReadWrite> = Box::new(stream);
-        // `client_async_tls_with_config` rather than `client_async`: it reads
-        // the scheme off the request (`uri_mode`) and, for `wss://`, runs a
-        // real native-tls handshake against the socket — SNI and certificate
-        // verification from the system trust store included — before the
-        // WebSocket upgrade is written. `client_async` skipped all of that and
-        // spoke plaintext WS at a TLS listener.
-        //
-        // `None` connector means native-tls's own defaults, which is what we
-        // want: no custom roots, no verification turned off.
         let (ws, _) = tokio_tungstenite::client_async_tls_with_config(request, boxed, None, None)
             .await
             .map_err(|error| self.refused_upgrade(path, &error))?;

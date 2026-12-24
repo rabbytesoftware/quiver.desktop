@@ -1,15 +1,10 @@
 use std::sync::{Arc, Mutex};
 
+use super::over_http::OverHttp;
 use super::{moved_to_https, ok, Seen, TwoWayCore};
 use crate::transport::http::test_authority::{TestAuthority, KNOWN};
 
 const MOVED: u16 = 301;
-
-enum OverHttp {
-    Nothing,
-    Serves,
-    RedirectsAllBut(&'static [&'static str]),
-}
 
 pub(crate) struct DownOrUp {
     pub core: TwoWayCore,

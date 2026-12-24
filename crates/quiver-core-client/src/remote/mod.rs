@@ -2,6 +2,7 @@
 
 mod address;
 mod address_book;
+mod known;
 mod missing_routes;
 mod new_route;
 mod pairing;

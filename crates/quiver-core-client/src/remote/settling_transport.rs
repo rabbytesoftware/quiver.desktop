@@ -6,18 +6,11 @@ use futures_util::future::{BoxFuture, FutureExt as _, Shared};
 use http::{Request, Response};
 
 use super::address::{address_over_https, settled_address};
+use super::known::{Attempt, Known};
 use super::AddressBook;
 use crate::transport::http::HttpTransport;
 use crate::transport::{StreamResponse, Transport, WsStream};
 use crate::{Error, Result};
-
-type Attempt = Shared<BoxFuture<'static, Result<Arc<HttpTransport>>>>;
-
-#[derive(Default)]
-struct Known {
-    attempt: Option<Attempt>,
-    has_moved: bool,
-}
 
 pub(super) struct SettlingTransport {
     address: String,
