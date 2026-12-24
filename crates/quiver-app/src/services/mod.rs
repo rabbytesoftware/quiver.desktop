@@ -32,7 +32,7 @@ pub(crate) mod termination;
 pub use arrow_host::CoreUpstream;
 pub use arrow_windows::{
     cover as page_cover, ArrowWindows, EmbeddedPages, HelperArgs, HelperLauncher, HelperLink,
-    WindowEvent,
+    OwnWindows, OwnWindowsDeps, PageHome, PageLook, ParentHandle, WindowEvent,
 };
 pub use backend::NativeBackend;
 pub use core_api::TransportCoreApi;

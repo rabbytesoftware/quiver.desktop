@@ -1,55 +1,103 @@
-//! The main window as seen by the webviews that live inside it.
-
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
+use gpui::{AnyWindowHandle, Window};
 use raw_window_handle::{HandleError, HasWindowHandle, RawWindowHandle, WindowHandle};
 
-/// The main window's native handle. It is only ever turned into a [`WindowHandle`] on the thread that creates
-/// a webview (the GTK thread on Linux, the UI thread elsewhere), while the main window is open: the services
-/// shut every page down before the window goes.
-#[derive(Clone)]
-pub struct ParentHandle(Arc<Source>);
+#[cfg(target_os = "linux")]
+use super::x11_lookup;
 
-enum Source {
-    #[cfg(not(target_os = "linux"))]
-    Fixed(RawWindowHandle),
-    /// Linux: GPUI's X11 windows cannot report their handle (it panics), so the window is found among this
-    /// process's X windows (see [`super::x11_lookup`]) the first time a page needs it, on the page thread:
-    /// by then the window is mapped, and no X round trip delays the first frame.
-    #[cfg(target_os = "linux")]
-    ThisProcess(std::sync::OnceLock<Option<RawWindowHandle>>),
+#[derive(Clone)]
+pub struct ParentHandle(Arc<Shared>);
+
+struct Shared {
+    source: Source,
+    window: AnyWindowHandle,
+    scale: AtomicU32,
 }
 
-// SAFETY: the value is plain data (a window id or a pointer); it is dereferenced only by the thread
-// that owns the page, as the type's docs say.
+enum Source {
+    Known(RawWindowHandle),
+    #[cfg(target_os = "linux")]
+    BiggestOfThisProcess(std::sync::OnceLock<Option<RawWindowHandle>>),
+}
+
 unsafe impl Send for Source {}
 unsafe impl Sync for Source {}
 
+impl std::fmt::Debug for ParentHandle {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
+        let window = self.window().window_id().as_u64();
+        f.debug_tuple("ParentHandle").field(&window).finish()
+    }
+}
+
+impl PartialEq for ParentHandle {
+    fn eq(
+        &self,
+        other: &Self,
+    ) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for ParentHandle {}
+
 impl ParentHandle {
     #[cfg(target_os = "linux")]
-    pub fn of(_: &impl HasWindowHandle) -> Option<Self> {
-        Some(Self(Arc::new(Source::ThisProcess(Default::default()))))
+    pub(crate) fn of(window: &Window) -> Option<Self> {
+        let source = Source::BiggestOfThisProcess(std::sync::OnceLock::new());
+        Some(Self::new(source, window))
     }
 
     #[cfg(not(target_os = "linux"))]
-    pub fn of(window: &impl HasWindowHandle) -> Option<Self> {
-        Some(Self(Arc::new(Source::Fixed(
-            window.window_handle().ok()?.as_raw(),
-        ))))
+    pub(crate) fn of(window: &Window) -> Option<Self> {
+        let raw = HasWindowHandle::window_handle(window).ok()?.as_raw();
+        Some(Self::new(Source::Known(raw), window))
+    }
+
+    #[cfg(test)]
+    pub fn nowhere(window: &Window) -> Self {
+        let raw = RawWindowHandle::Web(raw_window_handle::WebWindowHandle::new(0));
+        Self::new(Source::Known(raw), window)
+    }
+
+    fn new(
+        source: Source,
+        window: &Window,
+    ) -> Self {
+        Self(Arc::new(Shared {
+            source,
+            window: window.window_handle(),
+            scale: AtomicU32::new(window.scale_factor().to_bits()),
+        }))
+    }
+
+    pub(super) fn window(&self) -> AnyWindowHandle {
+        self.0.window
+    }
+
+    pub(super) fn scale(&self) -> f32 {
+        f32::from_bits(self.0.scale.load(Ordering::Relaxed))
+    }
+
+    pub(super) fn rescale(
+        &self,
+        scale: f32,
+    ) {
+        self.0.scale.store(scale.to_bits(), Ordering::Relaxed);
     }
 
     fn raw(&self) -> Option<RawWindowHandle> {
-        match &*self.0 {
-            #[cfg(not(target_os = "linux"))]
-            Source::Fixed(raw) => Some(*raw),
+        match &self.0.source {
+            Source::Known(raw) => Some(*raw),
             #[cfg(target_os = "linux")]
-            Source::ThisProcess(found) => *found.get_or_init(|| {
-                let id = super::x11_lookup::main_window()?;
-                // wry's X11 backend wants an Xlib handle.
-                Some(RawWindowHandle::Xlib(
-                    raw_window_handle::XlibWindowHandle::new(id),
-                ))
-            }),
+            Source::BiggestOfThisProcess(found) => {
+                *found.get_or_init(|| x11_lookup::biggest_except(&[]).map(xlib))
+            }
         }
     }
 }
@@ -57,7 +105,47 @@ impl ParentHandle {
 impl HasWindowHandle for ParentHandle {
     fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
         let raw = self.raw().ok_or(HandleError::Unavailable)?;
-        // SAFETY: see the type's docs; the window outlives every page.
         Ok(unsafe { WindowHandle::borrow_raw(raw) })
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn xlib(id: std::ffi::c_ulong) -> RawWindowHandle {
+    RawWindowHandle::Xlib(raw_window_handle::XlibWindowHandle::new(id))
+}
+
+pub(crate) struct Arrival {
+    #[cfg(target_os = "linux")]
+    before: Vec<std::ffi::c_ulong>,
+}
+
+impl Arrival {
+    #[cfg(target_os = "linux")]
+    pub fn expected() -> Self {
+        Self {
+            before: x11_lookup::of_this_process(),
+        }
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    pub fn expected() -> Self {
+        Self {}
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn of(
+        self,
+        window: &Window,
+    ) -> Option<ParentHandle> {
+        let id = x11_lookup::biggest_except(&self.before)?;
+        Some(ParentHandle::new(Source::Known(xlib(id)), window))
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    pub fn of(
+        self,
+        window: &Window,
+    ) -> Option<ParentHandle> {
+        ParentHandle::of(window)
     }
 }

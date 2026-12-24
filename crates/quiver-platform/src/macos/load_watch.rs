@@ -4,6 +4,7 @@ use objc2::{define_class, msg_send, DefinedClass as _, MainThreadOnly};
 use objc2_foundation::{NSError, NSObject, NSObjectProtocol};
 use objc2_web_kit::{WKNavigation, WKNavigationDelegate, WKWebView};
 
+pub type Watching = Retained<LoadWatch>;
 type Delegate = Retained<ProtocolObject<dyn WKNavigationDelegate>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,7 +74,7 @@ impl LoadWatch {
     pub fn on(
         view: &WKWebView,
         report: impl Fn(Loaded) + 'static,
-    ) -> Option<Retained<Self>> {
+    ) -> Option<Watching> {
         let inner = unsafe { view.navigationDelegate() }?;
         let watch = Self::alloc(view.mtm()).set_ivars(Watched {
             inner,

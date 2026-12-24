@@ -9,7 +9,7 @@ pub(super) fn blur_behind(
     backing: Backing,
     tone: Tone,
 ) {
-    if backing != Backing::Translucent {
+    if !backing.is_see_through() {
         return;
     }
     if let Err(error) = quiver_platform::macos::frost_window(window, tone) {

@@ -3,8 +3,7 @@ use std::rc::Rc;
 
 use gpui::{App, AppContext as _, Entity, Global, Window, WindowId};
 
-use super::backing::Backing;
-use super::window_care::{Kept, WindowCare};
+use super::window_care::{Upkeep, WindowCare};
 
 type OnClose = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -21,10 +20,10 @@ impl Global for OpenWindows {}
 pub(super) fn tend(
     window: &mut Window,
     cx: &mut App,
-    (kept, backing): (Kept, Backing),
+    upkeep: Upkeep,
     on_close: impl Fn(&mut Window, &mut App) + 'static,
 ) {
-    let care = cx.new(|cx| WindowCare::new(kept, backing, window, cx));
+    let care = cx.new(|cx| WindowCare::new(upkeep, window, cx));
     let tended = OpenWindow {
         care,
         on_close: Rc::new(on_close),

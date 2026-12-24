@@ -1,0 +1,84 @@
+use gpui::prelude::*;
+use gpui::{canvas, div, px, AnyView, Bounds, Context, FocusHandle, Pixels, Render, Window};
+use quiver_arrow_host::PageBounds;
+
+use crate::menu::{CloseWindow, ReloadPage, ARROW_WINDOW};
+use crate::services::arrow_windows::ArrowWindows;
+use crate::window::{close_window, ARROW_HEADER};
+
+pub(super) struct ArrowView {
+    arrow: String,
+    windows: ArrowWindows,
+    header: AnyView,
+    focus: FocusHandle,
+}
+
+impl ArrowView {
+    pub fn new(
+        (windows, arrow): (ArrowWindows, String),
+        header: AnyView,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let focus = cx.focus_handle();
+        focus.focus(window);
+        cx.observe_window_activation(window, |view, window, _| {
+            if window.is_window_active() {
+                view.windows.focus(&view.arrow);
+            }
+        })
+        .detach();
+        Self {
+            arrow,
+            windows,
+            header,
+            focus,
+        }
+    }
+
+    fn page(&self) -> impl IntoElement {
+        let (windows, arrow) = (self.windows.clone(), self.arrow.clone());
+        canvas(
+            move |bounds, _, _| windows.set_bounds(&arrow, page_bounds(bounds)),
+            |_, (), _, _| {},
+        )
+        .flex_1()
+        .w_full()
+    }
+}
+
+impl Render for ArrowView {
+    fn render(
+        &mut self,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        div()
+            .track_focus(&self.focus)
+            .key_context(ARROW_WINDOW)
+            .on_action(|_: &CloseWindow, window, cx| close_window(window, cx))
+            .on_action(
+                cx.listener(|shown, _: &ReloadPage, _, _| shown.windows.reload(&shown.arrow)),
+            )
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .h(px(ARROW_HEADER))
+                    .w_full()
+                    .flex_none()
+                    .child(self.header.clone()),
+            )
+            .child(self.page())
+    }
+}
+
+fn page_bounds(bounds: Bounds<Pixels>) -> PageBounds {
+    PageBounds {
+        x: bounds.origin.x.into(),
+        y: bounds.origin.y.into(),
+        width: bounds.size.width.into(),
+        height: bounds.size.height.into(),
+    }
+}

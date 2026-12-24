@@ -9,7 +9,7 @@ use quiver_theme::Mode;
 
 use super::backing::Backing;
 use super::open_windows::tend;
-use super::window_care::Kept;
+use super::window_care::{Kept, Upkeep};
 
 fn open(
     cx: &mut TestAppContext,
@@ -22,9 +22,14 @@ fn open(
         store: store.clone(),
         key: key.to_owned(),
     };
+    let upkeep = Upkeep {
+        kept,
+        backing: Backing::Opaque,
+        pages: None,
+    };
     window
         .update(cx, |_, window, cx| {
-            tend(window, cx, (kept, Backing::Opaque), move |_, _| on_close());
+            tend(window, cx, upkeep, move |_, _| on_close());
         })
         .unwrap();
     window

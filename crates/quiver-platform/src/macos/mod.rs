@@ -9,7 +9,7 @@ mod window_buttons;
 
 pub use frost::frost_window;
 pub use host_view::HostView;
-pub use load_watch::{LoadWatch, Loaded};
+pub use load_watch::{LoadWatch, Loaded, Watching};
 pub use page_holder::PageHolder;
 pub use tone::wear_menu;
 pub use window_buttons::place_window_buttons;

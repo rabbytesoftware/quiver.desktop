@@ -1,6 +1,3 @@
-//! macOS and Windows: webviews are created on the UI thread (the thread GPUI runs on), as WKWebView and
-//! WebView2 require. Jobs queue up and a foreground task of the app runs them.
-
 use std::cell::RefCell;
 use std::sync::Mutex;
 
@@ -28,7 +25,6 @@ impl UiThread {
         }
     }
 
-    /// Starts the foreground task that runs the queued jobs. Call once, on the UI thread.
     pub fn pump(
         &self,
         parent: ParentSlot,

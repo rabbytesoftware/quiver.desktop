@@ -9,6 +9,12 @@ pub enum Backing {
     Opaque,
 }
 
+impl Backing {
+    pub const fn is_see_through(self) -> bool {
+        !matches!(self, Self::Opaque)
+    }
+}
+
 pub const fn system_backing() -> Backing {
     if cfg!(target_os = "macos") {
         return Backing::Translucent;

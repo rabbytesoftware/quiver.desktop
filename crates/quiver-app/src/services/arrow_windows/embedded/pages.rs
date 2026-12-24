@@ -1,242 +1,178 @@
-//! The webviews themselves. A [`Pages`] lives on exactly one thread (the one that may touch webviews) and
-//! is only reached through jobs posted to it.
-
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
 
-use quiver_arrow_host::{
-    HostToWindow, PageBounds, ProtocolRequest, ProtocolResponse, WindowToHost, SCHEME,
-};
-use tokio::sync::mpsc::UnboundedSender;
-use wry::dpi::{LogicalPosition, LogicalSize};
-use wry::http::Response;
-use wry::{Rect, RequestAsyncResponder, WebView, WebViewBuilder};
+use gpui::AnyWindowHandle;
+use quiver_arrow_host::HostToWindow;
 
+use super::look::PageLook;
+use super::page::{Page, PageHome, PageWork};
 use super::parent::ParentHandle;
+use crate::services::arrow_windows::cover;
 
-type Pending = Arc<Mutex<HashMap<u64, RequestAsyncResponder>>>;
+const RELOAD: &str = "location.reload()";
+const NO_WINDOW: &str = "the window is not open";
 
-struct Page {
-    view: WebView,
-    pending: Pending,
-    /// Bumped on every show/hide: a photograph that lands after the page was shown again is dropped.
+struct OpenPage {
+    page: Page,
     turn: u64,
 }
 
 #[derive(Default)]
 pub(crate) struct Pages {
-    views: HashMap<u64, Page>,
-}
-
-fn rect(b: PageBounds) -> Rect {
-    Rect {
-        position: LogicalPosition::new(f64::from(b.x), f64::from(b.y)).into(),
-        size: LogicalSize::new(f64::from(b.width.max(1.0)), f64::from(b.height.max(1.0))).into(),
-    }
+    open: HashMap<u64, OpenPage>,
+    look: PageLook,
 }
 
 impl Pages {
-    /// Creates page `id` inside `parent`, hidden, loading `url`. Its protocol requests go to `events`.
-    pub fn create(
+    pub(super) fn create(
         &mut self,
         id: u64,
-        parent: &ParentHandle,
-        url: &str,
-        events: UnboundedSender<WindowToHost>,
+        work: PageWork,
+        main: Option<&ParentHandle>,
     ) -> Result<(), String> {
-        let pending: Pending = Arc::default();
-        let next_request = Arc::new(AtomicU64::new(1));
-        let waiting = pending.clone();
-        let shim_events = events.clone();
-        let view = WebViewBuilder::new()
-            .with_visible(true)
-            .with_bounds(rect(PageBounds {
-                x: 0.0,
-                y: 0.0,
-                width: 1.0,
-                height: 1.0,
-            }))
-            .with_asynchronous_custom_protocol(SCHEME.to_string(), move |_, request, responder| {
-                let id = next_request.fetch_add(1, Ordering::Relaxed);
-                let forwarded = ProtocolRequest {
-                    id,
-                    method: request.method().to_string(),
-                    uri: request.uri().to_string(),
-                    headers: request
-                        .headers()
-                        .iter()
-                        .filter_map(|(k, v)| {
-                            v.to_str().ok().map(|v| (k.to_string(), v.to_string()))
-                        })
-                        .collect(),
-                    body: request.body().to_vec(),
-                };
-                if let Ok(mut map) = waiting.lock() {
-                    map.insert(id, responder);
-                }
-                let _ = events.send(WindowToHost::ProtocolRequest(forwarded));
-            })
-            .with_ipc_handler(move |request| {
-                let _ = shim_events.send(WindowToHost::Shim {
-                    json: request.body().clone(),
-                });
-            })
-            .with_url(url)
-            .build_as_child(parent)
-            .map_err(|e| e.to_string())?;
-        self.views.insert(
-            id,
-            Page {
-                view,
-                pending,
-                turn: 0,
-            },
-        );
+        let home = work.home.clone();
+        let parent = match &home {
+            PageHome::MainWindow => main.ok_or(NO_WINDOW)?,
+            PageHome::Own(parent) => parent,
+        };
+        let page = Page::open(work, parent, self.look)?;
+        self.open.insert(id, OpenPage { page, turn: 0 });
         Ok(())
     }
 
-    /// Applies one host message. False once the page is gone (it was asked to close).
-    pub fn apply(
+    pub(super) fn apply(
         &mut self,
         id: u64,
         message: HostToWindow,
-    ) -> bool {
-        let Some(page) = self.views.get_mut(&id) else {
-            return false;
+    ) {
+        let Some(open) = self.open.get_mut(&id) else {
+            return;
         };
         match message {
-            HostToWindow::Navigate { url } => {
-                let _ = page.view.load_url(&url);
-            }
-            HostToWindow::Reload => {
-                let _ = page.view.evaluate_script("location.reload()");
-            }
+            HostToWindow::Navigate { url } => open.page.load(&url),
+            HostToWindow::Reload => open.page.run(RELOAD),
             HostToWindow::Title { .. } => {}
-            HostToWindow::Bounds(b) => {
-                let _ = page.view.set_bounds(rect(b));
-            }
-            HostToWindow::Visible { visible } => {
-                page.turn += 1;
-                if visible {
-                    let _ = page.view.set_visible(true);
-                    crate::services::arrow_windows::cover::publish(None);
-                } else if !photograph_then_hide(id, page) {
-                    hide(page);
-                }
-            }
-            HostToWindow::ProtocolResponse(response) => respond(&page.pending, response),
-            HostToWindow::Deliver { json } => {
-                if let Ok(literal) = serde_json::to_string(&json) {
-                    let _ = page
-                        .view
-                        .evaluate_script(&format!("window.__arrowShimReceive({literal})"));
-                }
-            }
-            HostToWindow::Close => {
-                self.destroy(id);
-                return false;
-            }
+            HostToWindow::Bounds(bounds) => open.page.place(bounds),
+            HostToWindow::Visible { visible: true } => open.show(),
+            HostToWindow::Visible { visible: false } => open.step_aside(id),
+            HostToWindow::Focus => open.page.native().give_keys(),
+            HostToWindow::ProtocolResponse(response) => open.page.answer(response),
+            HostToWindow::Deliver { json } => open.page.run(&delivery(&json)),
+            HostToWindow::Close => self.destroy(id),
         }
-        true
     }
 
-    /// The photograph is on screen: the page may step aside, unless it was shown again meanwhile.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-    fn hide_after_photograph(
+    pub(super) fn draw(
+        &self,
+        id: u64,
+    ) {
+        if let Some(open) = self.open.get(&id) {
+            open.page.native().draw();
+        }
+    }
+
+    pub(super) fn load(
+        &self,
+        id: u64,
+        url: &str,
+    ) {
+        if let Some(open) = self.open.get(&id) {
+            open.page.load(url);
+        }
+    }
+
+    pub(super) fn wear(
         &mut self,
+        look: PageLook,
+    ) {
+        self.look = look;
+        for open in self.open.values() {
+            open.page.native().wear(look);
+        }
+    }
+
+    pub(super) fn rescale(
+        &self,
+        window: AnyWindowHandle,
+        scale: f32,
+    ) {
+        let moved = self
+            .open
+            .values()
+            .filter(|open| open.page.parent().window() == window);
+        for open in moved {
+            open.page.parent().rescale(scale);
+            open.page.place_again();
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(super) fn is_at(
+        &self,
+        id: u64,
+        turn: u64,
+    ) -> bool {
+        self.open.get(&id).is_some_and(|open| open.turn == turn)
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(super) fn hide_after_photograph(
+        &self,
         id: u64,
         turn: u64,
     ) {
-        if let Some(page) = self.views.get(&id).filter(|p| p.turn == turn) {
-            hide(page);
+        if let Some(open) = self.open.get(&id).filter(|open| open.turn == turn) {
+            open.page.native().hide();
         }
     }
 
-    pub fn destroy(
+    pub(super) fn destroy(
         &mut self,
         id: u64,
     ) {
-        if let Some(page) = self.views.remove(&id) {
-            let _ = page.view.focus_parent();
-        }
+        self.open.remove(&id);
     }
 }
 
-/// Answers a pending request (on the page thread, where WebKit wants scheme tasks finished).
-fn respond(
-    pending: &Pending,
-    response: ProtocolResponse,
-) {
-    let Some(responder) = pending
-        .lock()
-        .ok()
-        .and_then(|mut map| map.remove(&response.id))
-    else {
-        return;
-    };
-    let mut builder = Response::builder().status(response.status);
-    for (name, value) in response.headers.iter() {
-        builder = builder.header(name, value);
+impl OpenPage {
+    fn show(&mut self) {
+        self.turn += 1;
+        self.page.native().show();
+        cover::publish(None);
     }
-    match builder.body(response.body) {
-        Ok(ok) => responder.respond(ok),
-        Err(_) => responder.respond(
-            Response::builder()
-                .status(502)
-                .body(Vec::new())
-                .unwrap_or_default(),
-        ),
+
+    #[cfg(target_os = "linux")]
+    fn step_aside(
+        &mut self,
+        id: u64,
+    ) {
+        self.turn += 1;
+        super::photograph::photograph_then_hide((id, self.turn), self.page.native().web());
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn step_aside(
+        &mut self,
+        _: u64,
+    ) {
+        self.turn += 1;
+        self.page.native().hide();
     }
 }
 
-fn hide(page: &Page) {
-    let _ = page.view.set_visible(false);
-    let _ = page.view.focus_parent();
+fn delivery(json: &str) -> String {
+    let literal = serde_json::Value::String(json.to_owned());
+    format!("window.__arrowShimReceive({literal})")
 }
 
-/// Photographs the page for the pane to draw while it is covered ([`crate::services::arrow_windows::cover`]),
-/// then hides it. False when no photograph can be taken: the caller hides it at once.
-#[cfg(target_os = "linux")]
-fn photograph_then_hide(
-    id: u64,
-    page: &Page,
-) -> bool {
-    use std::time::Duration;
-    use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebViewExt as _};
-    use wry::WebViewExtUnix as _;
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-    let turn = page.turn;
-    page.view.webview().snapshot(
-        SnapshotRegion::Visible,
-        SnapshotOptions::NONE,
-        None::<&gtk::gio::Cancellable>,
-        move |shot| {
-            let image = shot
-                .ok()
-                .and_then(|s| crate::services::arrow_windows::cover::from_cairo(&s));
-            let Some(image) = image else {
-                super::thread_gtk::with_pages(|pages| pages.hide_after_photograph(id, turn));
-                return;
-            };
-            super::thread_gtk::with_pages(|pages| {
-                if pages.views.get(&id).is_some_and(|p| p.turn == turn) {
-                    crate::services::arrow_windows::cover::publish(Some(Arc::new(image)));
-                }
-            });
-            // A frame or two for GPUI to draw the photograph under the page before the page goes.
-            gtk::glib::timeout_add_local_once(Duration::from_millis(48), move || {
-                super::thread_gtk::with_pages(|pages| pages.hide_after_photograph(id, turn));
-            });
-        },
-    );
-    true
-}
-
-#[cfg(not(target_os = "linux"))]
-fn photograph_then_hide(
-    _id: u64,
-    _page: &Page,
-) -> bool {
-    false
+    #[test]
+    fn a_message_is_handed_to_the_shim_as_one_string() {
+        assert_eq!(
+            delivery("{\"a\":\"b'\\n\"}"),
+            r#"window.__arrowShimReceive("{\"a\":\"b'\\n\"}")"#
+        );
+    }
 }

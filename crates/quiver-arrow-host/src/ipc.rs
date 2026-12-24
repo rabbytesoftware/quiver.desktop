@@ -79,6 +79,7 @@ pub enum HostToWindow {
     Visible {
         visible: bool,
     },
+    Focus,
     /// The answer to a [`WindowToHost::ProtocolRequest`] with the same `id`.
     ProtocolResponse(ProtocolResponse),
     /// A message for the shim in the page (`window.__arrowShimReceive`), as JSON.

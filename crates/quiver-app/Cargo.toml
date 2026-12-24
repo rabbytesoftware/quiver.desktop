@@ -52,6 +52,7 @@ image = { version = "0.25", default-features = false }
 # Arrow apps' webviews are children of the main window; on Linux wry's X11 backend runs on GTK, which
 # gets a thread of its own (services/arrow_windows/embedded).
 [target.'cfg(target_os = "linux")'.dependencies]
+gdkx11 = "0.18"
 gtk = "0.18"
 # The webview under wry, for its snapshot (the same crate wry builds on).
 webkit2gtk = "2.0"
@@ -60,6 +61,10 @@ x11-dl = "2"
 # The native context menu: the crate Tauri's menus are built on (services/native_menu). Linux uses GTK.
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 muda = { version = "0.17", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.38"
+windows = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
