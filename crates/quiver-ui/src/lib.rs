@@ -96,6 +96,8 @@ pub use style::tint_glide::TintGlide;
 pub use surfaces::layers::layer::{layer, Layer};
 pub use surfaces::menus::installed_menu::{install_menu, open_menu, open_menu_until_closed};
 pub use surfaces::menus::menu_line::MenuLine;
+pub use surfaces::menus::menu_place::MenuPlace;
+pub use surfaces::menus::opener_bounds::OpenerBounds;
 pub use surfaces::menus::system_menu::{PickFn, SystemMenu};
 pub use surfaces::modals::dialog::{
     Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel,

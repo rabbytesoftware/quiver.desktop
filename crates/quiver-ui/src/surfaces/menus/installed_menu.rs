@@ -3,6 +3,7 @@ use std::rc::Rc;
 use gpui::{App, Global, Window};
 
 use crate::surfaces::menus::menu_line::MenuLine;
+use crate::surfaces::menus::menu_place::MenuPlace;
 use crate::surfaces::menus::system_menu::SystemMenu;
 
 struct InstalledMenu(Rc<dyn SystemMenu>);
@@ -17,6 +18,7 @@ pub fn install_menu(
 }
 
 pub fn open_menu(
+    place: MenuPlace,
     lines: Vec<MenuLine>,
     on_pick: impl FnOnce(usize, &mut Window, &mut App) + 'static,
     window: &mut Window,
@@ -27,10 +29,11 @@ pub fn open_menu(
             on_pick(line, window, cx);
         }
     };
-    open_menu_until_closed(lines, on_close, window, cx);
+    open_menu_until_closed(place, lines, on_close, window, cx);
 }
 
 pub fn open_menu_until_closed(
+    place: MenuPlace,
     lines: Vec<MenuLine>,
     on_close: impl FnOnce(Option<usize>, &mut Window, &mut App) + 'static,
     window: &mut Window,
@@ -41,5 +44,5 @@ pub fn open_menu_until_closed(
         return on_close(None, window, cx);
     };
     let menu = menu.0.clone();
-    menu.open(lines, Box::new(on_close), window, cx);
+    menu.open(place, lines, Box::new(on_close), window, cx);
 }

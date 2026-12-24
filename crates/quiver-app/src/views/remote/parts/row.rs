@@ -9,8 +9,8 @@ use quiver_state::remote::ConnectionRowView;
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    open_menu, ActiveQuiver, Button, ButtonSize, Icon, IconButton, IconName, MenuLine, Tag,
-    TagTone, TrackedText,
+    open_menu, ActiveQuiver, Button, ButtonSize, Icon, IconButton, IconName, MenuLine, MenuPlace,
+    Tag, TagTone, TrackedText,
 };
 
 use super::confirm_modals::{open_remove, open_rename};
@@ -73,8 +73,17 @@ fn actions_menu(
         }
         open_remove(this, id, name, is_active, cx);
     };
-    let trigger = IconButton::new(SharedString::from(menu_id), IconName::DotsThree)
-        .on_click(move |_, window, cx| open_menu(lines.clone(), pick.clone(), window, cx));
+    let trigger = IconButton::new(SharedString::from(menu_id), IconName::DotsThree).on_click(
+        move |click, window, cx| {
+            open_menu(
+                MenuPlace::of(click),
+                lines.clone(),
+                pick.clone(),
+                window,
+                cx,
+            )
+        },
+    );
     div().relative().child(trigger).child(probe(
         format!("remote.row.{id}.menu"),
         Kind::Button,

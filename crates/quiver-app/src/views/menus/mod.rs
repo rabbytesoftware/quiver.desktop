@@ -6,12 +6,13 @@ pub(crate) mod testing;
 use gpui::{App, Window};
 use quiver_state::i18n::Translator;
 use quiver_state::sidebar::{MenuCommand, MenuItem, MenuLine};
-use quiver_ui::{open_menu_until_closed, MenuLine as SystemLine};
+use quiver_ui::{open_menu_until_closed, MenuLine as SystemLine, MenuPlace};
 
 pub use arrow_asked::ArrowAsked;
 pub use asking::AsksForMenu;
 
 pub fn show(
+    place: MenuPlace,
     lines: &[MenuLine],
     translator: &Translator,
     on_close: impl FnOnce(Option<MenuCommand>, &mut Window, &mut App) + 'static,
@@ -24,7 +25,7 @@ pub fn show(
         let command = picked.and_then(|line| commands.get_mut(line)?.take());
         on_close(command, window, cx);
     };
-    open_menu_until_closed(lines, on_close, window, cx);
+    open_menu_until_closed(place, lines, on_close, window, cx);
 }
 
 fn commands_of(lines: &[MenuLine]) -> Vec<Option<MenuCommand>> {

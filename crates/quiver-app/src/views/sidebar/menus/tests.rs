@@ -1,9 +1,10 @@
 use std::sync::Arc;
 
-use gpui::{Entity, TestAppContext, VisualTestContext};
+use gpui::{px, Bounds, Entity, Pixels, TestAppContext, VisualTestContext};
 use quiver_state::core_api::{ApiError, Method};
 use quiver_state::settings::{RemoteControl, SettingsTab};
 use quiver_state::shell::{SidebarPresence, SidebarSide};
+use quiver_ui::MenuPlace;
 use serde_json::json;
 use tokio::sync::Notify;
 
@@ -17,8 +18,13 @@ use crate::views::sidebar::testing::{
 use crate::views::starting::testing::{GAME, STOP_GAME};
 
 const ANOTHER_HOST: &str = "lab";
+const ROW_BORDER: f32 = 1.0;
 const PRESSES_TO_THE_FIRST_ROW: usize = 5;
 const GAME_DETAIL: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
+
+fn under(row: Option<Bounds<Pixels>>) -> MenuPlace {
+    MenuPlace::Under(row.unwrap().inset(px(ROW_BORDER)))
+}
 
 fn choose(
     selector: &'static str,
@@ -194,6 +200,8 @@ async fn the_menu_key_opens_the_menu_of_an_arrow_too(cx: &mut TestAppContext) {
     let subject = sidebar.read_with(cx, |sidebar, _| sidebar.menu_open_on.clone());
     assert_eq!(subject, Some(MenuSubject::Arrow(GAME.into())));
     menu.opened().await;
+    let row = cx.debug_bounds("sidebar.row.github.com/acme/game@stable");
+    assert_eq!(menu.place(), under(row));
     assert_eq!(menu.labels()[..2], ["Stop", "Restart"]);
 }
 
@@ -206,8 +214,12 @@ fn the_menu_of_the_focused_row_opens_with_the_keyboard(cx: &mut TestAppContext) 
     });
     cx.run_until_parked();
     tap("enter", cx);
+    right_click("sidebar.folder.folder-1", cx);
+    assert_eq!(menu.place(), MenuPlace::AtPointer);
+    let row = cx.debug_bounds("sidebar.folder.folder-1").unwrap();
     for keys in ["shift-f10", "menu"] {
         tap(keys, cx);
+        assert_eq!(menu.place(), under(Some(row)));
         assert_eq!(menu.labels(), ["Rename", "New folder", "Remove folder"]);
     }
     menu.pick("Remove folder", cx);

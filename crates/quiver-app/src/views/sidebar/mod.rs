@@ -14,7 +14,7 @@ mod tree;
 use gpui::prelude::*;
 use gpui::{div, App, Context, Div, Entity, MouseButton, Render, Subscription, Task, Window};
 use quiver_state::library::tree::LibraryTree;
-use quiver_ui::ActiveQuiver;
+use quiver_ui::{ActiveQuiver, MenuPlace};
 
 use self::hosts::Hosts;
 use self::library::Library;
@@ -147,7 +147,7 @@ impl Render for Sidebar {
             )
             .on_right_click(move |window, cx| {
                 view.update(cx, |sidebar, cx| {
-                    sidebar.open_sidebar_menu(window, cx);
+                    sidebar.open_sidebar_menu(MenuPlace::AtPointer, window, cx);
                 });
             })
             .child(header::header(self, window, cx))

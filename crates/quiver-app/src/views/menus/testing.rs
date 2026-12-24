@@ -1,8 +1,8 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gpui::{App, Modifiers, MouseButton, VisualTestContext, Window};
-use quiver_ui::{install_menu, MenuLine, PickFn, SystemMenu};
+use quiver_ui::{install_menu, MenuLine, MenuPlace, PickFn, SystemMenu};
 use tokio::sync::Notify;
 
 type OpenMenu = (Vec<MenuLine>, PickFn);
@@ -11,16 +11,19 @@ type OpenMenu = (Vec<MenuLine>, PickFn);
 pub(crate) struct MenuInHand {
     open: Rc<RefCell<Option<OpenMenu>>>,
     opened: Rc<Notify>,
+    place: Rc<Cell<MenuPlace>>,
 }
 
 impl SystemMenu for MenuInHand {
     fn open(
         &self,
+        place: MenuPlace,
         lines: Vec<MenuLine>,
         on_close: PickFn,
         _: &mut Window,
         _: &mut App,
     ) {
+        self.place.set(place);
         self.open.replace(Some((lines, on_close)));
         self.opened.notify_one();
     }
@@ -47,6 +50,10 @@ impl MenuInHand {
         while self.open.borrow().is_none() {
             self.opened.notified().await;
         }
+    }
+
+    pub(crate) fn place(&self) -> MenuPlace {
+        self.place.get()
     }
 
     pub(crate) fn labels(&self) -> Vec<String> {

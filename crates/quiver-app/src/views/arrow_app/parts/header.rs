@@ -1,5 +1,3 @@
-//! The 44px header: icon, name, status, version, then Reload, Details, the actions menu and Stop.
-
 use gpui::prelude::*;
 use gpui::{div, px, Context, FontWeight, IntoElement};
 use quiver_state::arrow_app::{build_pane_header, PaneMenuItem};
@@ -9,7 +7,7 @@ use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
     open_menu, ActiveQuiver, ArrowIcon, Button, ButtonSize, ButtonTone, FlickerSpinner, Icon,
-    IconButton, IconName, MenuLine,
+    IconButton, IconName, MenuLine, MenuPlace,
 };
 
 use crate::bridge::spawn_detached;
@@ -26,12 +24,12 @@ fn menu(
         .map(|item| MenuLine::item(view.app.read(cx).t(item.label())))
         .collect();
     let this = cx.entity();
-    let trigger = trigger.on_click(move |_, window, cx| {
+    let trigger = trigger.on_click(move |click, window, cx| {
         let this = this.clone();
         let open = move |_: usize, _: &mut gpui::Window, cx: &mut gpui::App| {
             this.update(cx, |view, cx| view.open_details(cx));
         };
-        open_menu(lines.clone(), open, window, cx);
+        open_menu(MenuPlace::of(click), lines.clone(), open, window, cx);
     });
     div()
         .relative()
@@ -64,8 +62,6 @@ fn action(
         .child(probe(probe_id, Kind::Button, label, true, ""))
 }
 
-/// Below this much room (the window less its sidebar) the header drops the version, so its four controls
-/// still fit: at 800 px beside a 320 px sidebar they overran the edge by 17 px.
 pub const HEADER_COMPACT_BELOW: f32 = 600.;
 
 pub fn header(

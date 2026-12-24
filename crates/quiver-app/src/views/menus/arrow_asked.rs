@@ -6,6 +6,7 @@ use quiver_state::arrow_details::invoke::StartRequest;
 use quiver_state::domain::ArrowDetail;
 use quiver_state::queries::arrow::fetch_arrow_detail;
 use quiver_state::sidebar::{ArrowNow, MenuCommand, MenuLine};
+use quiver_ui::MenuPlace;
 
 use super::show;
 use crate::model::AppModel;
@@ -18,6 +19,7 @@ pub struct ArrowAsked {
     app: Entity<AppModel>,
     host: String,
     arrow: String,
+    place: MenuPlace,
 }
 
 impl ArrowAsked {
@@ -30,7 +32,16 @@ impl ArrowAsked {
             app: app.clone(),
             host: host.to_owned(),
             arrow: arrow.to_owned(),
+            place: MenuPlace::default(),
         }
+    }
+
+    pub fn at(
+        mut self,
+        place: MenuPlace,
+    ) -> Self {
+        self.place = place;
+        self
     }
 
     pub fn read_and_show(
@@ -74,11 +85,12 @@ impl ArrowAsked {
         };
         let lines = lines(&now, model);
         let translator = model.translator;
+        let place = self.place;
         let on_close = move |picked: Option<MenuCommand>, window: &mut Window, cx: &mut App| {
             let left = picked.and_then(|command| self.carry_out(command, cx));
             on_close(left, window, cx);
         };
-        show(&lines, &translator, on_close, window, cx);
+        show(place, &lines, &translator, on_close, window, cx);
     }
 
     fn read(

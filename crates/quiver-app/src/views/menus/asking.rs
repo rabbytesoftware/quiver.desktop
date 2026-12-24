@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
-use gpui::{App, InteractiveElement, Keystroke, MouseButton, Window};
+use gpui::{App, InteractiveElement, Keystroke, MouseButton, ParentElement, Window};
+use quiver_ui::{MenuPlace, OpenerBounds};
 
 const MENU_KEY: &str = "menu";
 const WITH_SHIFT: &str = "f10";
@@ -14,18 +15,19 @@ fn asks_for_menu(pressed: &Keystroke) -> bool {
     }
 }
 
-pub trait AsksForMenu: InteractiveElement + Sized {
+pub trait AsksForMenu: InteractiveElement + ParentElement + Sized {
     fn on_menu(
         self,
-        open: impl Fn(&mut Window, &mut App) + 'static,
+        open: impl Fn(MenuPlace, &mut Window, &mut App) + 'static,
     ) -> Self {
-        let open = Rc::new(open);
+        let (open, bounds) = (Rc::new(open), OpenerBounds::default());
         let by_key = open.clone();
-        self.on_right_click(move |window, cx| open(window, cx))
+        self.child(bounds.follow())
+            .on_right_click(move |window, cx| open(MenuPlace::AtPointer, window, cx))
             .on_key_down(move |event, window, cx| {
                 if asks_for_menu(&event.keystroke) {
                     cx.stop_propagation();
-                    by_key(window, cx);
+                    by_key(bounds.place(), window, cx);
                 }
             })
     }
@@ -53,7 +55,7 @@ pub trait AsksForMenu: InteractiveElement + Sized {
     }
 }
 
-impl<T: InteractiveElement> AsksForMenu for T {}
+impl<T: InteractiveElement + ParentElement> AsksForMenu for T {}
 
 #[cfg(test)]
 mod tests {

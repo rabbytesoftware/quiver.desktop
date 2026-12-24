@@ -73,9 +73,11 @@ fn arrow_row(
         .still(drawn.is_still)
         .mark(glyph(arrow, cx))
         .on_click(move |_, _, cx| app.update(cx, |model, cx| model.navigate(page.clone(), cx)))
-        .on_menu(move |window, cx| {
+        .on_menu(move |place, window, cx| {
             let row = menu_row.clone();
-            view.update(cx, |sidebar, cx| sidebar.open_arrow_menu(row, window, cx));
+            view.update(cx, |sidebar, cx| {
+                sidebar.open_arrow_menu(row, place, window, cx)
+            });
         })
         .child(probe(
             format!("sidebar.row.{bare}"),

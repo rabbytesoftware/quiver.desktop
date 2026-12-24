@@ -597,3 +597,10 @@ slides. The host rail, the Remote page and a swipe all ask `AppModel::go_to_host
 - A host that can't be reached is still the one in use, as after a restart. Only a switch that was refused goes back.
 - An answer to an older choice is silent. Success is never announced, because the list is there to see.
 - `HostLists` picks the list: the live one for the host in use, else the saved tree over the saved rows.
+
+## 2026-12-24 — Where a menu opens
+
+A menu opens at the pointer, or under what has the focus when a key asked for it. GPUI gives a key no place, so
+`OpenerBounds` keeps the bounds that were painted last. On macOS and Windows `muda` turns them into a place on the
+screen. On Linux GTK wants pixels of the whole screen divided by its own scale, which is a whole number, while GPUI's
+scale needn't be.

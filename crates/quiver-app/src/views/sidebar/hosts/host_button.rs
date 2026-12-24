@@ -3,7 +3,7 @@ use gpui::{div, App, Context, Div, Window};
 use quiver_state::i18n::en::sidebar as keys;
 use quiver_state::sidebar::{host_tabs, HostTab, OverviewEvent};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{IconButton, IconButtonLook};
+use quiver_ui::{IconButton, IconButtonLook, MenuPlace};
 
 use super::host_look::{icon_of, said, status_of};
 use crate::model::AppModel;
@@ -33,8 +33,8 @@ pub(in crate::views::sidebar) fn host_button(
         })
         .child(probe(HOSTS, Kind::Button, label, true, said(status)));
     let view = cx.entity();
-    let menu = move |window: &mut Window, cx: &mut App| {
-        view.update(cx, |sidebar, cx| sidebar.open_host_menu(window, cx));
+    let menu = move |place: MenuPlace, window: &mut Window, cx: &mut App| {
+        view.update(cx, |sidebar, cx| sidebar.open_host_menu(place, window, cx));
     };
     Some(div().flex_none().on_menu(menu).child(button))
 }

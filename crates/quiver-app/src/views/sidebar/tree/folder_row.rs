@@ -93,10 +93,10 @@ fn shown_row(
         .focus_through(named.map(|row| row.focus.clone()))
         .capture_key_up(cx.listener(|sidebar, _, _, cx| sidebar.key_let_go(cx)))
         .on_click(press)
-        .on_menu(move |window, cx| {
+        .on_menu(move |place, window, cx| {
             let folder = menu_folder.clone();
             view.update(cx, |sidebar, cx| {
-                sidebar.open_folder_menu(folder, window, cx)
+                sidebar.open_folder_menu(folder, place, window, cx)
             });
         })
         .child(probe(

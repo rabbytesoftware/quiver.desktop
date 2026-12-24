@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use gpui::{Pixels, Point};
+use muda::dpi::{LogicalPosition, Position};
 use muda::{
     CheckMenuItem, ContextMenu, IsMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem,
     Submenu,
@@ -30,7 +32,7 @@ pub async fn popup(
     while MenuEvent::receiver().try_recv().is_ok() {}
     wear(&menu, tone);
     record::opened(&lines);
-    let shown = show(&menu, window);
+    let shown = show(&menu, window, anchor.in_window().map(position));
     record::closed();
     if !shown {
         return Picked::Unavailable;
@@ -91,18 +93,23 @@ fn chosen(ids: &[MenuId]) -> Option<usize> {
         .find_map(|event| ids.iter().position(|id| *id == event.id))
 }
 
+fn position(corner: Point<Pixels>) -> Position {
+    LogicalPosition::new(f64::from(corner.x), f64::from(corner.y)).into()
+}
+
 fn show(
     menu: &Menu,
     window: RawWindowHandle,
+    position: Option<Position>,
 ) -> bool {
     match window {
         #[cfg(target_os = "macos")]
         RawWindowHandle::AppKit(handle) => unsafe {
-            menu.show_context_menu_for_nsview(handle.ns_view.as_ptr().cast(), None)
+            menu.show_context_menu_for_nsview(handle.ns_view.as_ptr().cast(), position)
         },
         #[cfg(target_os = "windows")]
         RawWindowHandle::Win32(handle) => unsafe {
-            menu.show_context_menu_for_hwnd(handle.hwnd.get(), None)
+            menu.show_context_menu_for_hwnd(handle.hwnd.get(), position)
         },
         _ => false,
     }

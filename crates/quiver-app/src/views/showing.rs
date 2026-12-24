@@ -4,7 +4,7 @@ use gpui::{
 };
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
-use quiver_ui::{MenuLine, PickFn, SystemMenu};
+use quiver_ui::{MenuLine, MenuPlace, PickFn, SystemMenu};
 
 use crate::demo::testing::demo_app;
 use crate::model::AppModel;
@@ -69,6 +69,7 @@ pub struct PicksFromTheMenu(pub &'static str);
 impl SystemMenu for PicksFromTheMenu {
     fn open(
         &self,
+        _: MenuPlace,
         lines: Vec<MenuLine>,
         on_pick: PickFn,
         window: &mut Window,

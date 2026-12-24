@@ -1,12 +1,13 @@
 use gpui::{App, Window};
 
-use crate::{MenuLine, PickFn, SystemMenu};
+use crate::{MenuLine, MenuPlace, PickFn, SystemMenu};
 
 pub(super) struct StepsThrough;
 
 impl SystemMenu for StepsThrough {
     fn open(
         &self,
+        _: MenuPlace,
         lines: Vec<MenuLine>,
         on_pick: PickFn,
         window: &mut Window,
