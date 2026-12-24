@@ -1,38 +1,3 @@
-use super::outcome::Toast;
-
-pub const TOAST_DURATION_MS: u64 = 2600;
-
-/// Transient messages. Expiry is the view's timer calling `dismiss` after [`TOAST_DURATION_MS`]; ids are a
-/// counter, so tests need no clock or randomness.
-#[derive(Clone, PartialEq, Eq, Debug, Default)]
-pub struct ToastStack {
-    toasts: Vec<Toast>,
-    next_id: u64,
-}
-
-impl ToastStack {
-    pub fn push(
-        &mut self,
-        message: String,
-    ) -> u64 {
-        let id = self.next_id;
-        self.next_id += 1;
-        self.toasts.push(Toast { id, message });
-        id
-    }
-
-    pub fn dismiss(
-        &mut self,
-        id: u64,
-    ) {
-        self.toasts.retain(|t| t.id != id);
-    }
-
-    pub fn toasts(&self) -> &[Toast] {
-        &self.toasts
-    }
-}
-
 /// Which overlay the Remote feature has open. Opening the command palette (the global, always-reachable
 /// switcher) must not leave a dialog or a row menu stacked underneath it.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -136,18 +101,5 @@ mod tests {
         assert_eq!(ui.open_menu_id.as_deref(), Some("b"));
         ui.toggle_menu("b");
         assert_eq!(ui.open_menu_id, None);
-    }
-
-    #[test]
-    fn toasts_stack_and_dismiss_by_id() {
-        let mut stack = ToastStack::default();
-        let a = stack.push("one".into());
-        let b = stack.push("two".into());
-        assert_ne!(a, b);
-        stack.dismiss(a);
-        assert_eq!(stack.toasts().len(), 1);
-        assert_eq!(stack.toasts()[0].message, "two");
-        stack.dismiss(a);
-        assert_eq!(stack.toasts().len(), 1);
     }
 }

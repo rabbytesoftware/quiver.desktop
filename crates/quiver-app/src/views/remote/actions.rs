@@ -37,7 +37,7 @@ pub(crate) fn connect_to(
             async move { connect(backend.as_ref(), &connections, &id, || status.status()).await },
             move |m: &mut AppModel, outcome, cx| {
                 let message = toast_for(&m.translator, outcome, &name);
-                m.push_toast(message, cx);
+                m.show_toast(message, cx);
             },
         );
     });
@@ -56,7 +56,7 @@ impl RemoteView {
         }
         self.app.update(cx, |m, cx| {
             let message = toast_for(&m.translator, outcome, name);
-            m.push_toast(message, cx);
+            m.show_toast(message, cx);
         });
         cx.notify();
     }

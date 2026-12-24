@@ -2,7 +2,7 @@ mod add_modal;
 mod confirm_modals;
 mod list;
 mod row;
-mod toasts;
+mod toast;
 
 pub use list::{header, loading, rows};
-pub use toasts::toasts;
+pub use toast::toast;

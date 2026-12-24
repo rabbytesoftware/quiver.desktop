@@ -9,6 +9,7 @@ mod named_art;
 mod preferences;
 mod route;
 mod shell_state;
+mod toast;
 
 use std::sync::Arc;
 
@@ -19,11 +20,12 @@ use quiver_state::domain::Home;
 use quiver_state::i18n::{Key, Locale, Translator};
 use quiver_state::observable::Store;
 use quiver_state::queries::Query;
-use quiver_state::remote::{RemoteOverlays, ToastStack, TOAST_DURATION_MS};
+use quiver_state::remote::RemoteOverlays;
 use quiver_state::shell::{ShellSettings, SidebarSide, WindowTheme};
 use quiver_state::theme::NamedArt;
 use tokio::runtime::Handle;
 
+use self::toast::Toast;
 use crate::services::AppServices;
 
 pub use history::History;
@@ -49,7 +51,7 @@ pub struct AppModel {
     pub show_self_components: bool,
     pub console_open: bool,
     pub remote: RemoteOverlays,
-    pub toasts: ToastStack,
+    toast: Option<Toast>,
     pub demo: bool,
 }
 
@@ -80,7 +82,7 @@ impl AppModel {
             show_self_components,
             console_open: false,
             remote: RemoteOverlays::default(),
-            toasts: ToastStack::default(),
+            toast: None,
             demo,
         }
     }
@@ -179,28 +181,6 @@ impl AppModel {
         if self.modals.close(id) {
             cx.notify();
         }
-    }
-
-    /// Shows a toast; it goes away by itself after [`TOAST_DURATION_MS`].
-    pub fn push_toast(
-        &mut self,
-        message: String,
-        cx: &mut Context<Self>,
-    ) {
-        let id = self.toasts.push(message);
-        cx.spawn(async move |model, cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_millis(TOAST_DURATION_MS))
-                .await;
-            model
-                .update(cx, |model, cx| {
-                    model.toasts.dismiss(id);
-                    cx.notify();
-                })
-                .ok();
-        })
-        .detach();
-        cx.notify();
     }
 
     /// Opens the command palette with an empty query (a no-op while it is open).

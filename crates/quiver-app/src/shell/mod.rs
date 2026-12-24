@@ -14,7 +14,7 @@ use quiver_ui::ActiveQuiver;
 
 use crate::model::{AppModel, Route};
 use crate::views::console::ConsoleDock;
-use crate::views::remote::{toasts, CommandPalette};
+use crate::views::remote::{toast, CommandPalette};
 use crate::views::settings::DevMock;
 use crate::views::sidebar::Sidebar;
 
@@ -111,9 +111,7 @@ impl Render for AppShell {
             .child(content)
             .children(self.app.read(cx).modals.views().cloned())
             .child(self.palette.clone())
-            .when(!self.app.read(cx).toasts.toasts().is_empty(), |d| {
-                d.child(toasts(&self.app.read(cx).toasts, window, cx))
-            });
+            .children(self.app.read(cx).toast().map(|text| toast(text, window)));
         // The last thing painted in a frame: tells the e2e bridge the frame is complete.
         #[cfg(feature = "e2e-bridge")]
         let root = root.child(crate::e2e_bridge::settle_marker());

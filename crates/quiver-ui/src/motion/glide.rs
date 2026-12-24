@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use gpui::{App, ElementId, Window};
+use gpui::{App, Context, ElementId, Window};
 
 use crate::motion::pace::Pace;
 
@@ -17,6 +17,19 @@ impl Glide {
             from: value,
             to: value,
             course: None,
+        }
+    }
+
+    fn begun(
+        from: f32,
+        to: f32,
+        pace: Pace,
+        now: Instant,
+    ) -> Self {
+        Self {
+            from,
+            to,
+            course: Some((now, pace)),
         }
     }
 
@@ -76,10 +89,30 @@ pub(crate) fn glided(
         glide.go_to(target, pace, now);
         *glide
     });
-    if shown.is_running(now) {
+    shown_now(shown, now, window)
+}
+
+pub(crate) fn entered(
+    id: impl Into<ElementId>,
+    pace: Pace,
+    window: &mut Window,
+    cx: &mut App,
+) -> f32 {
+    let now = cx.background_executor().now();
+    let begin = |_: &mut Window, _: &mut Context<Glide>| Glide::begun(0.0, 1.0, pace, now);
+    let glide = *window.use_keyed_state(id.into(), cx, begin).read(cx);
+    shown_now(glide, now, window)
+}
+
+fn shown_now(
+    glide: Glide,
+    now: Instant,
+    window: &Window,
+) -> f32 {
+    if glide.is_running(now) {
         window.request_animation_frame();
     }
-    shown.value(now)
+    glide.value(now)
 }
 
 #[cfg(test)]
