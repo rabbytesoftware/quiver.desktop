@@ -10,12 +10,14 @@ pub mod readme;
 pub mod removal;
 pub mod run_failure;
 pub mod settings_dialog;
-pub mod status;
+mod state_label;
+mod status_glyph;
 pub mod steps;
 pub mod tries;
 pub mod usage;
 pub mod variable_form;
 pub mod version;
 
-pub use status::{compute_status, ArrowStatus, RunState, StatusGlyph};
+pub use state_label::state_label;
+pub use status_glyph::StatusGlyph;
 pub use version::{channel, release_variables};

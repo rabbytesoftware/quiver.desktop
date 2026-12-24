@@ -1,6 +1,6 @@
 use super::{badge_for, TileBadge, TileBadgeKind};
-use crate::arrow_details::{RunState, StatusGlyph};
-use crate::domain::DownloadVerb;
+use crate::arrow_details::StatusGlyph;
+use crate::domain::{ArrowState, DownloadVerb};
 use crate::downloads::CardJob;
 use crate::tile::TileInput;
 
@@ -38,12 +38,12 @@ fn still(kind: TileBadgeKind) -> TileBadge {
 
 fn is_at_rest(
     card: &TileInput,
-    state: RunState,
+    state: ArrowState,
 ) -> bool {
     !card.user_installed
         || matches!(
             state,
-            RunState::Absent | RunState::Removed | RunState::Ready | RunState::Outdated
+            ArrowState::Absent | ArrowState::Removed | ArrowState::Ready | ArrowState::Outdated
         )
 }
 
@@ -53,7 +53,7 @@ mod tests {
     use crate::downloads::CardStage;
 
     fn card(
-        state: RunState,
+        state: ArrowState,
         job: Option<CardJob>,
     ) -> TileInput {
         TileInput {
@@ -85,7 +85,7 @@ mod tests {
             ] {
                 let job = CardJob { stage, verb };
                 let expected = steps.map_or_else(|| still(TileBadgeKind::Job(job)), busy);
-                for state in [RunState::Absent, RunState::Ready, RunState::Outdated] {
+                for state in [ArrowState::Absent, ArrowState::Ready, ArrowState::Outdated] {
                     let card = TileInput {
                         user_installed,
                         ..card(state, Some(job))
@@ -102,7 +102,11 @@ mod tests {
             stage: CardStage::Waiting,
             verb: DownloadVerb::Update,
         };
-        for state in [RunState::Running, RunState::Detached, RunState::Updating] {
+        for state in [
+            ArrowState::Running,
+            ArrowState::Detached,
+            ArrowState::Updating,
+        ] {
             let alone = badge_of(&card(state, None));
             assert_eq!(badge_of(&card(state, Some(job))), alone, "{state:?}");
         }
@@ -121,7 +125,7 @@ mod tests {
         ] {
             let working = TileInput {
                 runs_a_method: true,
-                ..card(RunState::Ready, job)
+                ..card(ArrowState::Ready, job)
             };
             assert_eq!(badge_of(&working), Some(busy(kind)), "{job:?}");
         }

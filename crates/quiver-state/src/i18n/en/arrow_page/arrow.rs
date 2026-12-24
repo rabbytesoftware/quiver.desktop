@@ -2,7 +2,6 @@ use crate::i18n::message::{Key, Message};
 
 pub const ICON_FALLBACK: Key = Key::new("arrow.icon.fallback");
 pub const ERROR: Key = Key::new("arrow.error");
-pub const STATE_DISCOVERED: Key = Key::new("arrow.state.discovered");
 pub const STATE_ABSENT: Key = Key::new("arrow.state.absent");
 pub const STATE_INSTALLING: Key = Key::new("arrow.state.installing");
 pub const STATE_READY: Key = Key::new("arrow.state.ready");
@@ -49,7 +48,6 @@ pub const INFERRED_WARNING_UNPINNED_ROLLING_TAG: Key =
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (ICON_FALLBACK, Message::Text("{name} icon")),
     (ERROR, Message::Text("Couldn't load this arrow.")),
-    (STATE_DISCOVERED, Message::Text("Not in library")),
     (STATE_ABSENT, Message::Text("Not installed")),
     (STATE_INSTALLING, Message::Text("Installing…")),
     (STATE_READY, Message::Text("Ready")),

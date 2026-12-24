@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::arrow::{ActiveRun, ArrowOrigin, ArrowState, InferenceConfidence, LastReturn};
+use super::arrow::{ActiveRun, ArrowOrigin, InferenceConfidence, LastReturn};
+use super::arrow_state::ArrowState;
 use super::extension::{AcceptedType, Extends};
 use super::method::OfferedMethod;
 use super::platform_inference::PlatformInference;

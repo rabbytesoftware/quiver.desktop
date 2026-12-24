@@ -1,5 +1,5 @@
 use super::TileBadgeKind;
-use crate::arrow_details::status::StatusGlyph;
+use crate::arrow_details::StatusGlyph;
 use crate::i18n::{en::design, Key};
 
 #[derive(Clone, PartialEq, Eq, Debug)]

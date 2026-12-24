@@ -1,8 +1,7 @@
 use super::model::{TileInput, TileKind};
 use super::Interface;
 use crate::arrow_details::banner::Action;
-use crate::arrow_details::RunState;
-use crate::domain::is_quiver_own_component;
+use crate::domain::{is_quiver_own_component, ArrowState};
 use crate::downloads::CardJob;
 use crate::extensions::button_of;
 use crate::i18n::{
@@ -48,7 +47,7 @@ impl CardButton {
         }
         let state = match input.state {
             Some(state) if input.user_installed => state,
-            _ => RunState::Absent,
+            _ => ArrowState::Absent,
         };
         let button = match input.page_of {
             Some(_) => Self::on_app_page(input, state),
@@ -69,27 +68,27 @@ impl CardButton {
 
     fn on_app_page(
         input: &TileInput,
-        state: RunState,
+        state: ArrowState,
     ) -> Option<Self> {
         match (button_of(state), state) {
             (Some(Action::Install), _) => Some(Self::Install),
             (Some(Action::Update), _) => Some(Self::Update),
-            (None, RunState::Ready) if input.update_ahead => Some(Self::Update),
+            (None, ArrowState::Ready) if input.update_ahead => Some(Self::Update),
             _ => None,
         }
     }
 
     fn in_a_list(
         input: &TileInput,
-        state: RunState,
+        state: ArrowState,
     ) -> Option<Self> {
         let can_run = !is_quiver_own_component(&input.namespace);
         match state {
-            RunState::Absent => Some(Self::Get),
-            RunState::Ready if input.update_ahead => None,
-            RunState::Ready if can_run && input.can_start => Some(Self::Start),
-            RunState::Detached if can_run => Some(Self::Stop),
-            RunState::Running if input.interface == Interface::Window => Some(Self::Open),
+            ArrowState::Absent => Some(Self::Get),
+            ArrowState::Ready if input.update_ahead => None,
+            ArrowState::Ready if can_run && input.can_start => Some(Self::Start),
+            ArrowState::Detached if can_run => Some(Self::Stop),
+            ArrowState::Running if input.interface == Interface::Window => Some(Self::Open),
             _ => None,
         }
     }
@@ -101,7 +100,7 @@ mod tests {
     use crate::domain::DownloadVerb;
     use crate::downloads::CardStage;
 
-    fn card(state: RunState) -> TileInput {
+    fn card(state: ArrowState) -> TileInput {
         TileInput {
             user_installed: true,
             state: Some(state),
@@ -121,13 +120,13 @@ mod tests {
     #[test]
     fn a_card_in_a_list_has_the_one_thing_to_do_now() {
         for (state, expected) in [
-            (RunState::Absent, Some(CardButton::Get)),
-            (RunState::Ready, Some(CardButton::Start)),
-            (RunState::Detached, Some(CardButton::Stop)),
-            (RunState::Running, None),
-            (RunState::Outdated, None),
-            (RunState::Installing, None),
-            (RunState::Removed, None),
+            (ArrowState::Absent, Some(CardButton::Get)),
+            (ArrowState::Ready, Some(CardButton::Start)),
+            (ArrowState::Detached, Some(CardButton::Stop)),
+            (ArrowState::Running, None),
+            (ArrowState::Outdated, None),
+            (ArrowState::Installing, None),
+            (ArrowState::Removed, None),
         ] {
             assert_eq!(CardButton::of(&card(state)), expected, "{state:?}");
         }
@@ -137,23 +136,23 @@ mod tests {
     fn what_there_is_to_run_and_to_open_changes_the_button() {
         let nothing_to_run = TileInput {
             can_start: false,
-            ..card(RunState::Ready)
+            ..card(ArrowState::Ready)
         };
         let with_window = TileInput {
             interface: Interface::Window,
-            ..card(RunState::Running)
+            ..card(ArrowState::Running)
         };
         let found = TileInput {
             user_installed: false,
-            ..card(RunState::Ready)
+            ..card(ArrowState::Ready)
         };
         let working = TileInput {
             runs_a_method: true,
-            ..card(RunState::Ready)
+            ..card(ArrowState::Ready)
         };
         let collection = TileInput {
             kind: TileKind::Collection,
-            ..card(RunState::Ready)
+            ..card(ArrowState::Ready)
         };
         for (input, expected) in [
             (nothing_to_run, None),
@@ -170,20 +169,20 @@ mod tests {
     fn only_a_card_on_an_apps_page_offers_install_and_update() {
         let ahead = TileInput {
             update_ahead: true,
-            ..card(RunState::Ready)
+            ..card(ArrowState::Ready)
         };
         for (input, in_a_list, on_app_page) in [
             (
-                card(RunState::Absent),
+                card(ArrowState::Absent),
                 Some(CardButton::Get),
                 Some(CardButton::Install),
             ),
-            (card(RunState::Removed), None, Some(CardButton::Install)),
-            (card(RunState::Installing), None, None),
-            (card(RunState::Outdated), None, Some(CardButton::Update)),
+            (card(ArrowState::Removed), None, Some(CardButton::Install)),
+            (card(ArrowState::Installing), None, None),
+            (card(ArrowState::Outdated), None, Some(CardButton::Update)),
             (ahead, None, Some(CardButton::Update)),
-            (card(RunState::Ready), Some(CardButton::Start), None),
-            (card(RunState::Updating), None, None),
+            (card(ArrowState::Ready), Some(CardButton::Start), None),
+            (card(ArrowState::Updating), None, None),
         ] {
             assert_eq!(
                 in_both_places(&input),
@@ -199,42 +198,42 @@ mod tests {
         let (get, start) = (Some(CardButton::Get), Some(CardButton::Start));
         for (state, stage, verb, alone, beside_the_job) in [
             (
-                RunState::Absent,
+                ArrowState::Absent,
                 CardStage::Waiting,
                 Install,
                 (get, Some(CardButton::Install)),
                 (None, None),
             ),
             (
-                RunState::Outdated,
+                ArrowState::Outdated,
                 CardStage::Downloading,
                 Update,
                 (None, Some(CardButton::Update)),
                 (None, None),
             ),
             (
-                RunState::Ready,
+                ArrowState::Ready,
                 CardStage::Waiting,
                 Update,
                 (start, None),
                 (start, None),
             ),
             (
-                RunState::Ready,
+                ArrowState::Ready,
                 CardStage::Waiting,
                 Switch,
                 (start, None),
                 (None, None),
             ),
             (
-                RunState::Ready,
+                ArrowState::Ready,
                 CardStage::Installing,
                 Update,
                 (start, None),
                 (None, None),
             ),
             (
-                RunState::Detached,
+                ArrowState::Detached,
                 CardStage::Paused,
                 Switch,
                 (Some(CardButton::Stop), None),
@@ -262,18 +261,18 @@ mod tests {
             };
             let ahead = TileInput {
                 update_ahead: true,
-                ..own(RunState::Ready)
+                ..own(ArrowState::Ready)
             };
             for (input, in_a_list, on_app_page) in [
                 (
-                    own(RunState::Absent),
+                    own(ArrowState::Absent),
                     Some(CardButton::Get),
                     Some(CardButton::Install),
                 ),
-                (own(RunState::Outdated), None, Some(CardButton::Update)),
+                (own(ArrowState::Outdated), None, Some(CardButton::Update)),
                 (ahead, None, Some(CardButton::Update)),
-                (own(RunState::Ready), None, None),
-                (own(RunState::Detached), None, None),
+                (own(ArrowState::Ready), None, None),
+                (own(ArrowState::Detached), None, None),
             ] {
                 assert_eq!(
                     in_both_places(&input),

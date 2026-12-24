@@ -1,7 +1,6 @@
 use super::notice::notice;
 use super::{Hero, MetaRow, PageInput, PageNotice, Requirement, SideCard};
 use crate::arrow_details::banner::{action_row, ActionRow};
-use crate::arrow_details::status::RunState;
 use crate::extensions::{extensions_section, ExtensionsSection};
 use crate::i18n::Translator;
 
@@ -25,7 +24,7 @@ impl ArrowPage {
         let detail = input.detail;
         let readme = detail.readme.clone();
         let side = SideCard::of(detail, input.platform);
-        let requirements = match RunState::from(detail.state).is_installed() {
+        let requirements = match detail.state.is_installed() {
             true => Vec::new(),
             false => side.requirements.clone(),
         };

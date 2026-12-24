@@ -1,11 +1,10 @@
 use std::cmp::Reverse;
 
-use crate::arrow_details::status::RunState;
 use crate::domain::{ArrowDetail, ArrowEntry};
 use crate::namespace::bare_namespace;
 
 fn is_installed(entry: &ArrowEntry) -> bool {
-    RunState::from(entry.state).is_installed()
+    entry.state.is_installed()
 }
 
 fn versions_of<'a>(

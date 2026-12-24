@@ -2,8 +2,7 @@ use super::badge::BadgePolicy;
 use super::model::{TileInput, TileKind};
 use super::working::{runs_a_method_at_rest, steps_done};
 use super::{Interface, Marks};
-use crate::arrow_details::RunState;
-use crate::domain::{ArrowEntry, CollectionListItem, SearchEntry};
+use crate::domain::{ArrowEntry, ArrowState, CollectionListItem, SearchEntry};
 use crate::library::ListedArrow;
 use crate::namespace::{bare_namespace, name_in};
 
@@ -19,7 +18,7 @@ impl TileInput {
             icon: entry.icon.clone(),
             banner: entry.banner.clone(),
             version: entry.version.clone(),
-            state: Some(entry.state.into()),
+            state: Some(entry.state),
             user_installed: true,
             can_start: entry.can_start(),
             interface: Interface::from(entry),
@@ -43,9 +42,9 @@ impl TileInput {
 
     pub fn from_search_entry(entry: &SearchEntry) -> Self {
         let state = if entry.installed {
-            RunState::Ready
+            ArrowState::Ready
         } else {
-            RunState::Absent
+            ArrowState::Absent
         };
         Self {
             description: entry.description.clone(),
@@ -78,7 +77,7 @@ impl TileInput {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{ArrowState, SearchProvenance};
+    use crate::domain::SearchProvenance;
     use crate::library::fixtures::entry;
     use crate::tile::{build_tile, CardButton, TileBadgeKind};
 

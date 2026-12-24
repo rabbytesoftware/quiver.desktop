@@ -2,6 +2,7 @@
 //! several of them travel through the daemon's JSON unchanged.
 
 pub mod arrow;
+mod arrow_state;
 pub mod collection;
 pub mod connection;
 pub mod detail;
@@ -19,6 +20,7 @@ pub mod step;
 pub mod usage;
 
 pub use arrow::*;
+pub use arrow_state::ArrowState;
 pub use collection::*;
 pub use connection::*;
 pub use detail::*;

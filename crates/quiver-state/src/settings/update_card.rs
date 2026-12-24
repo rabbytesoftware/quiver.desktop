@@ -1,6 +1,5 @@
 use super::core_update::{build_core_update, CoreUpdateInput, CoreUpdateRows};
 use crate::arrow_details::invoke::ActionFailure;
-use crate::arrow_details::RunState;
 use crate::domain::{ArrowEntry, ArrowState, LastReturn, Outcome};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -12,7 +11,7 @@ pub struct UpdateCard {
     pub update_error: Option<ActionFailure>,
     pub recheck_error: Option<ActionFailure>,
     pub last_run: Option<LastReturn>,
-    pub last_run_for: Option<(RunState, String)>,
+    pub last_run_for: Option<(ArrowState, String)>,
 }
 
 impl UpdateCard {
@@ -53,11 +52,10 @@ impl UpdateCard {
         &self,
         row: &ArrowEntry,
     ) -> CoreUpdateRows {
-        let state = RunState::from(row.state);
         build_core_update(&CoreUpdateInput {
             resolved_ref: &row.version,
             available_ref: self.available.as_deref(),
-            state,
+            state: row.state,
             update_pending: self.update_pending,
             recheck_pending: self.recheck_pending,
             update_error: self.update_error.as_ref(),
@@ -107,7 +105,7 @@ mod tests {
             host: "local".into(),
             available: Some("v2".into()),
             last_run: Some(LastReturn::default()),
-            last_run_for: Some((RunState::Ready, "v1".into())),
+            last_run_for: Some((ArrowState::Ready, "v1".into())),
             ..UpdateCard::default()
         };
         let mut card = on_local.clone();

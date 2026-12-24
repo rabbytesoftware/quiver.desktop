@@ -1,6 +1,5 @@
 use crate::arrow_details::banner::Action;
-use crate::arrow_details::RunState;
-use crate::domain::ArrowEntry;
+use crate::domain::{ArrowEntry, ArrowState};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExtensionRow {
@@ -8,10 +7,10 @@ pub struct ExtensionRow {
     pub button: Option<Action>,
 }
 
-pub(crate) fn button_of(state: RunState) -> Option<Action> {
+pub(crate) fn button_of(state: ArrowState) -> Option<Action> {
     match state {
-        RunState::Absent | RunState::Removed => Some(Action::Install),
-        RunState::Outdated => Some(Action::Update),
+        ArrowState::Absent | ArrowState::Removed => Some(Action::Install),
+        ArrowState::Outdated => Some(Action::Update),
         _ => None,
     }
 }
@@ -19,7 +18,7 @@ pub(crate) fn button_of(state: RunState) -> Option<Action> {
 impl ExtensionRow {
     pub fn of(entry: ArrowEntry) -> Self {
         Self {
-            button: button_of(RunState::from(entry.state)),
+            button: button_of(entry.state),
             entry,
         }
     }

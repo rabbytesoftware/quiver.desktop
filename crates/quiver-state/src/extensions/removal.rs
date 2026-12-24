@@ -2,7 +2,6 @@ use serde_json::Value;
 
 use super::{RemovalAnswer, RemovalQuestion};
 use crate::arrow_details::removal::Removal;
-use crate::arrow_details::status::RunState;
 use crate::core_api::ApiError;
 use crate::domain::ArrowEntry;
 use crate::namespace::name_in;
@@ -25,7 +24,7 @@ fn goes_with(
     removal: Removal,
 ) -> bool {
     entry.parent.as_deref() == Some(namespace)
-        && (removal == Removal::RemoveFromLibrary || RunState::from(entry.state).is_installed())
+        && (removal == Removal::RemoveFromLibrary || entry.state.is_installed())
 }
 
 pub fn removal_question(

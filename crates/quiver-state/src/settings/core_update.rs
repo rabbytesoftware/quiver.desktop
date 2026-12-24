@@ -5,8 +5,7 @@
 use crate::arrow_details::channel::ChannelFacts;
 use crate::arrow_details::invoke::ActionFailure;
 use crate::arrow_details::run_failure::reason_of;
-use crate::arrow_details::status::RunState;
-use crate::domain::LastReturn;
+use crate::domain::{ArrowState, LastReturn};
 
 /// quiver.core's own release channels (`GET /v0/arrow/<core>/channels`).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -90,7 +89,7 @@ pub struct CoreUpdateRows {
 pub struct CoreUpdateInput<'a> {
     pub resolved_ref: &'a str,
     pub available_ref: Option<&'a str>,
-    pub state: RunState,
+    pub state: ArrowState,
     pub update_pending: bool,
     pub recheck_pending: bool,
     pub update_error: Option<&'a ActionFailure>,
@@ -135,7 +134,7 @@ pub fn build_core_update(input: &CoreUpdateInput<'_>) -> CoreUpdateRows {
     let available = input
         .available_ref
         .filter(|available| !same_release(available, input.resolved_ref));
-    let is_updating = input.state == RunState::Updating || input.update_pending;
+    let is_updating = input.state == ArrowState::Updating || input.update_pending;
     let failed = what_failed(input);
     CoreUpdateRows {
         installed: (!input.resolved_ref.is_empty()).then(|| input.resolved_ref.to_owned()),
@@ -159,7 +158,7 @@ mod tests {
         CoreUpdateInput {
             resolved_ref: "stable-26.5",
             available_ref: None,
-            state: RunState::Ready,
+            state: ArrowState::Ready,
             update_pending: false,
             recheck_pending: false,
             update_error: None,
@@ -222,7 +221,7 @@ mod tests {
     fn while_updating_the_controls_lock_and_the_note_says_it_restarts() {
         for i in [
             CoreUpdateInput {
-                state: RunState::Updating,
+                state: ArrowState::Updating,
                 ..input()
             },
             CoreUpdateInput {
@@ -272,7 +271,7 @@ mod tests {
         assert_eq!(rows.note, CoreUpdateNote::FailedRun(Some("exit 1".into())));
         let updating = CoreUpdateInput {
             failed_run: Some(&failed),
-            state: RunState::Updating,
+            state: ArrowState::Updating,
             ..input()
         };
         assert_eq!(build_core_update(&updating).note, CoreUpdateNote::Restarts);

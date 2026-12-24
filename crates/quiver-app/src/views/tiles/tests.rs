@@ -8,7 +8,6 @@ use gpui::{
     div, point, px, Context, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext,
     Window,
 };
-use quiver_state::arrow_details::RunState;
 use quiver_state::core_api::Method;
 use quiver_state::domain::{
     ActiveRun, ArrowEntry, ArrowState, ArrowSurface, ConnectionStatus, DownloadJob, DownloadQueue,
@@ -49,7 +48,7 @@ impl Render for OneCard {
     }
 }
 
-fn game(state: RunState) -> TileInput {
+fn game(state: ArrowState) -> TileInput {
     TileInput {
         state: Some(state),
         policy: BadgePolicy::WithLibraryState,
@@ -67,7 +66,7 @@ fn press_its_button(window: &mut VisualTestContext) {
 #[gpui::test]
 async fn the_button_of_a_lost_arrow_stops_the_version_on_the_card(cx: &mut TestAppContext) {
     let (app, core) = core_app(cx);
-    let card = game(RunState::Detached);
+    let card = game(ArrowState::Detached);
     let (_, window) = show(cx, |_| OneCard { app, card });
     press_its_button(window);
     core.wait_call(Method::Post, STOP_GAME).await;
@@ -76,7 +75,7 @@ async fn the_button_of_a_lost_arrow_stops_the_version_on_the_card(cx: &mut TestA
 #[gpui::test]
 async fn a_start_from_a_card_asks_for_consent_like_any_other(cx: &mut TestAppContext) {
     let (app, _core) = core_app(cx);
-    let (shown, card) = (app.clone(), game(RunState::Ready));
+    let (shown, card) = (app.clone(), game(ArrowState::Ready));
     let (_, window) = show(cx, |_| OneCard { app: shown, card });
     press_its_button(window);
     wait_for(&app, window, |app| app.modals.is_open(CONSENT_MODAL)).await;
@@ -124,7 +123,7 @@ fn open_on_a_card_asks_for_the_arrows_own_window(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_card_opens_the_page_of_its_arrow(cx: &mut TestAppContext) {
     let (app, _core) = core_app(cx);
-    let (shown, card) = (app.clone(), game(RunState::Ready));
+    let (shown, card) = (app.clone(), game(ArrowState::Ready));
     let (_, window) = show(cx, |_| OneCard { app: shown, card });
     click(window, &format!("page.tile.{GAME}"));
     let route = app.read_with(window, |app, _| app.route().clone());
@@ -149,7 +148,7 @@ fn a_card_of_the_library_opens_the_version_it_has(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_carried_card_is_lifted_until_it_is_dropped(cx: &mut TestAppContext) {
     let (app, _core) = core_app(cx);
-    let (shown, card) = (app.clone(), game(RunState::Ready));
+    let (shown, card) = (app.clone(), game(ArrowState::Ready));
     let (_, window) = show(cx, |_| OneCard { app: shown, card });
     let host = app.read_with(window, |app, _| app.services.host.id());
     let is_lifted = |window: &mut VisualTestContext| {
@@ -173,7 +172,7 @@ async fn a_pick_in_the_menu_of_a_card_is_carried_out(cx: &mut TestAppContext) {
         "user_installed": true, "methods": []
     });
     core.route(Method::Get, GAME_DETAIL, detail);
-    let (shown, card) = (app.clone(), game(RunState::Running));
+    let (shown, card) = (app.clone(), game(ArrowState::Running));
     let (_, window) = show(cx, |_| OneCard { app: shown, card });
     right_click(window, CARD);
     menu.opened().await;
@@ -201,7 +200,7 @@ async fn a_method_of_the_arrow_runs_from_the_menu_of_its_card(cx: &mut TestAppCo
     core.route(Method::Get, GAME_DETAIL, detail);
     core.route_status(Method::Post, BACKUP, 202, None);
     cx.update(|cx| install_menu(cx, PicksFromTheMenu("backup")));
-    let card = game(RunState::Ready);
+    let card = game(ArrowState::Ready);
     let (_, window) = show(cx, |_| OneCard { app, card });
     right_click(window, CARD);
     core.wait_call(Method::Post, BACKUP).await;
@@ -216,7 +215,7 @@ fn a_card_whose_arrow_is_in_the_queue_does_not_offer_it_again(cx: &mut TestAppCo
     let kept = KeepsTheMenu(lines.clone());
     cx.update(|cx| install_menu(cx, kept));
     let card = TileInput {
-        state: Some(RunState::Absent),
+        state: Some(ArrowState::Absent),
         policy: BadgePolicy::WithLibraryState,
         ..TileInput::arrow("github.com/acme/game", "Game")
     };
@@ -277,7 +276,7 @@ async fn get_asks_for_the_version_the_card_shows(cx: &mut TestAppContext) {
     let (app, core) = core_app(cx);
     let card = TileInput {
         version: "1.4.0".into(),
-        state: Some(RunState::Absent),
+        state: Some(ArrowState::Absent),
         policy: BadgePolicy::WithLibraryState,
         ..TileInput::arrow("github.com/acme/game", "Game")
     };
@@ -295,7 +294,7 @@ fn a_card_that_comes_under_a_still_pointer_waits_for_it_to_move(cx: &mut TestApp
     let (_, window) = show(cx, |_| gpui::Empty);
     let at = point(px(200.0), px(120.0));
     window.simulate_mouse_move(at, None, Modifiers::none());
-    let card = game(RunState::Ready);
+    let card = game(ArrowState::Ready);
     window.update(|window, cx| window.replace_root(cx, |_, _| OneCard { app, card }));
     window.run_until_parked();
     assert!(window.debug_bounds(CARD).expect("the card").contains(&at));

@@ -4,7 +4,6 @@ use std::rc::Rc;
 use gpui::{App, Context, Entity, WeakEntity};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::{ActionFailure, StartAnswer, StartRequest};
-use quiver_state::arrow_details::RunState;
 use quiver_state::domain::{ArrowEntry, QUIVER_CORE_NAMESPACE};
 use quiver_state::extensions::version_shown;
 use quiver_state::queries::arrow::fetch_arrow_detail;
@@ -57,7 +56,7 @@ impl SettingsView {
         row: &ArrowEntry,
         cx: &mut Context<Self>,
     ) {
-        let key = (RunState::from(row.state), row.version.clone());
+        let key = (row.state, row.version.clone());
         let card = self.card(cx);
         if card.last_run_for.as_ref() == Some(&key) {
             return;

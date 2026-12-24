@@ -1,6 +1,5 @@
 use super::{ExtensionTab, ShelfInput};
 use crate::arrow_details::settings_dialog::SettingsSection;
-use crate::arrow_details::status::RunState;
 use crate::extensions::{ExtensionGroup, ExtensionsSection};
 use crate::i18n::en::arrow_page::page;
 use crate::i18n::{Key, Params, Translator};
@@ -38,7 +37,7 @@ fn kept_cards(input: &ShelfInput<'_>) -> Vec<TileInput> {
         .flat_map(|group| &group.rows)
         .map(|row| &row.entry)
         .collect();
-    entries.sort_by_key(|entry| !RunState::from(entry.state).is_installed());
+    entries.sort_by_key(|entry| !entry.state.is_installed());
     entries
         .into_iter()
         .map(TileInput::from_arrow_entry)

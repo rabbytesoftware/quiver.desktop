@@ -3,8 +3,8 @@ use crate::arrow_details::banner::Action;
 use crate::arrow_details::live::with_live;
 use crate::arrow_details::page::refusal_of_a_row;
 use crate::arrow_details::removal::{offered_removals, Removal};
-use crate::arrow_details::status::{compute_status, RunState};
-use crate::domain::{ArrowDetail, ArrowEntry};
+use crate::arrow_details::state_label;
+use crate::domain::{ArrowDetail, ArrowEntry, ArrowState};
 use crate::extensions::{extensions_of, ExtensionRow};
 use crate::i18n::{Key, Translator};
 
@@ -18,12 +18,12 @@ pub struct ExtensionLine {
 }
 
 fn state_of(entry: &ArrowEntry) -> Option<Key> {
-    let state = RunState::from(entry.state);
+    let state = entry.state;
     let goes_without_saying = matches!(
         state,
-        RunState::Ready | RunState::Outdated | RunState::Absent | RunState::Removed
+        ArrowState::Ready | ArrowState::Outdated | ArrowState::Absent | ArrowState::Removed
     );
-    (!goes_without_saying).then(|| compute_status(state, true, false).label)
+    (!goes_without_saying).then(|| state_label(state))
 }
 
 fn can_uninstall(entry: &ArrowEntry) -> bool {

@@ -1,5 +1,4 @@
 use crate::arrow_details::removal::{offered_removals, Removal};
-use crate::arrow_details::status::RunState;
 use crate::domain::{ArrowDetail, ArrowEntry, DownloadJob};
 use crate::extensions::has_installed_version;
 use crate::namespace::bare_namespace;
@@ -14,7 +13,7 @@ fn used_by(
     detail: &ArrowDetail,
     entries: &[ArrowEntry],
 ) -> usize {
-    if !RunState::from(detail.state).is_installed() {
+    if !detail.state.is_installed() {
         return 0;
     }
     detail

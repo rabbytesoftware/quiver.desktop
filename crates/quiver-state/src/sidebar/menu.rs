@@ -6,7 +6,6 @@ mod menu_label;
 mod menu_line;
 mod row_menu;
 
-use crate::arrow_details::RunState;
 use crate::domain::{is_quiver_own_component, ArrowEntry};
 use crate::i18n::en::{arrow, sidebar as text};
 use crate::settings::RemoteControl;
@@ -73,7 +72,7 @@ pub fn drop_on_page_menu(row: &ArrowEntry) -> Option<Vec<MenuLine>> {
             MenuCommand::RemoveFromLibrary,
         ),
     ];
-    if RunState::from(row.state).is_installed() {
+    if row.state.is_installed() {
         lines.push(MenuLine::named(
             text::MENU_UNINSTALL,
             MenuCommand::Uninstall,

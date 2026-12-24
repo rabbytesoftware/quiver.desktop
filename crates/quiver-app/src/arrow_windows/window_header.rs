@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{div, px, App, Context, Entity, FontWeight, IntoElement, SharedString, Window};
 use quiver_platform::window::ARROW_WINDOW;
-use quiver_state::arrow_details::{compute_status, RunState};
+use quiver_state::arrow_details::state_label;
 use quiver_state::domain::ArrowEntry;
 use quiver_state::i18n::en::arrowapp;
 use quiver_state::namespace::bare_namespace;
@@ -139,7 +139,6 @@ impl Render for WindowHeader {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let entry = self.entry(cx);
-        let status = compute_status(RunState::from(entry.state), true, false);
         div()
             .size_full()
             .flex()
@@ -154,7 +153,7 @@ impl Render for WindowHeader {
             .font_family(FontFamily::Sans.family())
             .child(icon(&entry))
             .child(name(&entry))
-            .child(Badge::new(self.app.read(cx).t(status.label)))
+            .child(Badge::new(self.app.read(cx).t(state_label(entry.state))))
             .child(version(&entry, &palette))
             .child(div().flex_1())
             .child(self.details(cx))
