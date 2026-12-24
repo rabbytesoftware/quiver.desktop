@@ -132,3 +132,8 @@ From the last review of the code at 5f001728: 33 to 40 are mended, four small th
 45. quiver-app/src/shell/mod.rs:158: the holder of the whole window has the tab index 0 outside the groups, and the frame is a group at -1 (app_frame.rs:26-30), so Tab from it goes to the first control or to the toast's X instead of on. Give it the order that lets Tab go on from where the control was; if the whole window can't know that, say what it does and test that. The same for the header of an arrow's window. A test for both.
 46. (32) quiver-ui/src/presses.rs:41-46: when the release never comes, because the window loses the focus while the key is held, the press stays armed for a later lone release. Any release of Enter or Space in the window takes it, and losing the focus does too.
 Then FINISHED with the hash.
+
+## 20:29Z
+From the last review of the behaviour at 5f001728; with 41 to 46 this is all of it. 32 to 37 hold, 36 and 40 hold inside one grid.
+47. (40) Tab across the border of a grid: quiver-ui/src/tiles/card_grid.rs:66-84. A grid that is wholly out of view draws nothing, and the neighbours of the holder never reach into another grid, so Tab and Shift+Tab skip whole grids (Search, Downloads, Home), and Tab from a chip above goes to the first card in view instead of the first card. Always draw the first and the last card, besides the view and the holder with its neighbours, all in order. Test: two grids in one `ScrollArea` with the view far away, Tab and Shift+Tab across the border, and into a grid from a control before and after it. See that an empty grid and one of a single card stay right.
+48. The same for the tree of the sidebar: quiver-app/src/views/sidebar/tree/rows_in_view.rs:57-58, the first and the last row are always drawn.
