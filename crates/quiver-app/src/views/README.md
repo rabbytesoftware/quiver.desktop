@@ -28,7 +28,7 @@ m.t(KEY)        // translator: `quiver_state::i18n::en::<ns>::KEY`; plurals: m.t
 m.route()       // &Route (Home, Recommended, Search{query}, Library, Collections, Collection{id},
                 //          Arrow{namespace}, ArrowApp{namespace}, Remote, Settings{tab})
 m.home          // Query<Home> (`GET /v0/home`, kept fresh by a feed)
-m.show_self_components, m.shell (rail width/side), m.theme, m.console_open (dock, not a route)
+m.remote_control, m.hosting (the arrow windows started here), m.show_self_components, m.shell (rail width/side), m.theme, m.console_open (dock, not a route)
 ```
 
 ## Reading state
