@@ -1,9 +1,12 @@
 use gpui::prelude::*;
-use gpui::{div, px, App, FontWeight, SharedString, Window};
+use gpui::{div, px, App, ElementId, FontWeight, Window};
 
 use crate::style::active_quiver::ActiveQuiver;
+use crate::surfaces::tooltips::tip::tooltip;
+use crate::surfaces::tooltips::tip_ext::TipExt;
 use crate::text::tabular::Tabular;
 use crate::text::tracked_text::TrackedText;
+use crate::tiles::caption_words::CaptionWords;
 
 const TOP: f32 = 9.0;
 const TEXT: f32 = 12.0;
@@ -12,10 +15,11 @@ const LINES: usize = 2;
 const HEIGHT: f32 = 32.0;
 const GAP: f32 = 3.0;
 
-#[derive(Default, IntoElement)]
+#[derive(IntoElement)]
 pub(crate) struct TileCaption {
-    pub heading: Option<SharedString>,
-    pub text: SharedString,
+    pub id: ElementId,
+    pub width: f32,
+    pub words: CaptionWords,
 }
 
 impl TileCaption {
@@ -31,15 +35,31 @@ impl TileCaption {
 impl RenderOnce for TileCaption {
     fn render(
         self,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let heading = self.heading.map(|heading| {
+        let words = self.words;
+        let heading = words.heading.map(|heading| {
             TrackedText::new(heading, TEXT, LINE, 0.0, palette.foreground)
                 .weight(FontWeight::SEMIBOLD)
         });
-        let text = TrackedText::new(self.text, TEXT, LINE, 0.0, palette.muted_foreground);
+        let text = TrackedText::new(
+            words.text.clone(),
+            TEXT,
+            LINE,
+            0.0,
+            palette.muted_foreground,
+        )
+        .max_lines(LINES);
+        let has_more = words.is_whole_in_a_tooltip && text.is_cut_at(self.width, window);
+        let selector = self.id.to_string();
+        let text = div()
+            .id(self.id)
+            .debug_selector(move || selector)
+            .relative()
+            .when(has_more, |shown| shown.tip(tooltip(words.text)))
+            .child(text);
         div()
             .mt(px(TOP))
             .min_h(px(HEIGHT))
@@ -48,6 +68,6 @@ impl RenderOnce for TileCaption {
             .gap(px(GAP))
             .tabular_numbers()
             .children(heading)
-            .child(text.max_lines(LINES))
+            .child(text)
     }
 }

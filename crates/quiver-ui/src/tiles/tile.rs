@@ -14,6 +14,7 @@ use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
 use crate::style::reveal::revealed;
+use crate::tiles::caption_words::CaptionWords;
 use crate::tiles::tile_action::TileAction;
 use crate::tiles::tile_art::TileArt;
 use crate::tiles::tile_caption::TileCaption;
@@ -40,7 +41,7 @@ pub struct Tile {
     badge: Option<Badge>,
     actions: Vec<TileAction>,
     progress: Option<f32>,
-    caption: TileCaption,
+    caption: CaptionWords,
     is_dragged: bool,
     probe: Option<(SharedString, SharedString)>,
 }
@@ -64,7 +65,7 @@ impl Tile {
             badge: None,
             actions: Vec::new(),
             progress: None,
-            caption: TileCaption::default(),
+            caption: CaptionWords::default(),
             is_dragged: false,
             probe: None,
         }
@@ -115,6 +116,14 @@ impl Tile {
         caption: impl Into<SharedString>,
     ) -> Self {
         self.caption.text = caption.into();
+        self
+    }
+
+    pub fn caption_whole_in_a_tooltip(
+        mut self,
+        is_whole: bool,
+    ) -> Self {
+        self.caption.is_whole_in_a_tooltip = is_whole;
         self
     }
 
@@ -219,6 +228,11 @@ impl RenderOnce for Tile {
         let reported = self
             .probe
             .map(|(id, label)| probe(id, Kind::Button, label, true, state));
+        let caption = TileCaption {
+            id: child_id(&self.id, "caption"),
+            width: self.width,
+            words: self.caption,
+        };
         self.base
             .relative()
             .flex_none()
@@ -235,7 +249,7 @@ impl RenderOnce for Tile {
             })
             .when(self.is_dragged, |tile| tile.opacity(DRAGGED))
             .child(picture)
-            .child(self.caption)
+            .child(caption)
             .children(ring)
             .children(reported)
     }
