@@ -4,6 +4,8 @@
 //! socket (`super::unix`) or, on Windows, a named pipe (`super::pipe`), both of
 //! which only the current user can open.
 
+mod redirects;
+
 use std::time::Duration;
 
 use ::http::{self, Request, Response};
@@ -99,29 +101,18 @@ pub struct HttpTransport {
 }
 
 impl HttpTransport {
-    // The one `expect` in the crate: see the comment at the build call. A TLS
-    // backend that will not initialise is a broken build, not a runtime state.
     #[allow(clippy::expect_used)]
     pub fn new(
         base_url: impl Into<String>,
         token: Option<String>,
     ) -> Self {
-        // `tcp://` is quiver.core's own spelling for "plain HTTP here".
         let base_url = base_url.into().replace("tcp://", "http://");
         Self {
-            // `reqwest::Client::new()` sets NO timeouts whatsoever. A peer
-            // that accepts a connection and then goes silent pins the calling
-            // task forever — including `RemoteConnection::start`, which used
-            // to run under `ConnectionManager`'s write lock and so took every
-            // `quiver://` request in the app down with it.
             client: reqwest::Client::builder()
                 .connect_timeout(CONNECT_TIMEOUT)
                 .timeout(REQUEST_TIMEOUT)
+                .redirect(redirects::policy())
                 .build()
-                // The only documented failure is a TLS backend that will not
-                // initialise, which is a broken build rather than a runtime
-                // condition — and a transport with no client cannot do
-                // anything useful anyway.
                 .expect("reqwest's default TLS backend must initialise"),
             base_url,
             token,

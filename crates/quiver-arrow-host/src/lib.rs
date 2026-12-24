@@ -18,6 +18,7 @@ mod inject;
 mod ipc;
 mod message;
 mod protocol;
+mod redirects;
 mod registry;
 mod upstream;
 mod uri;

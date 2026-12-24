@@ -10,6 +10,7 @@ use crate::csp::harden;
 use crate::hosts::ArrowHosts;
 use crate::inject::inject_shim;
 use crate::message::{ArrowRequest, ArrowResponse};
+use crate::redirects::{is_same_page, loads_page, moved_page, redirected, Onward, MOST_REDIRECTS};
 use crate::upstream::ArrowUpstream;
 use crate::uri::{daemon_path, host_of};
 use crate::{SHIM_JS, SHIM_PATH};
@@ -30,6 +31,12 @@ const STRIPPED: [&str; 6] = [
     "host",
     "accept-encoding",
 ];
+
+const OWN_PATHS: &str = "/__arrow/";
+const BAD_REQUEST: u16 = 400;
+const NOT_FOUND: u16 = 404;
+const BAD_GATEWAY: u16 = 502;
+const TIMED_OUT: u16 = 504;
 
 fn plain(
     status: u16,
@@ -91,8 +98,6 @@ fn forward(
     }
 }
 
-/// Serves one `arrow-app` request. The upstream is resolved inside the
-/// timeout (like `quiver://`), because resolving it takes a fair lock.
 pub async fn handle_request<F>(
     upstream: F,
     hosts: &ArrowHosts,
@@ -101,41 +106,93 @@ pub async fn handle_request<F>(
 where
     F: Future<Output = Arc<dyn ArrowUpstream>>,
 {
-    let Ok(uri) = req.uri.parse::<Uri>() else {
-        return plain(400, "bad arrow host");
-    };
-    let Some(host) = host_of(&uri) else {
-        return plain(400, "bad arrow host");
+    let host = req.uri.parse::<Uri>().ok().and_then(|uri| host_of(&uri));
+    let Some(host) = host else {
+        return plain(BAD_REQUEST, "bad arrow host");
     };
     let Some(namespace) = hosts.namespace_for(&host) else {
-        return plain(404, "unknown arrow");
+        return plain(NOT_FOUND, "unknown arrow");
     };
+    let answered = async { follow(upstream.await.as_ref(), &namespace, req).await };
+    tokio::time::timeout(ARROW_TIMEOUT, answered)
+        .await
+        .unwrap_or_else(|_| plain(TIMED_OUT, "the arrow did not answer in time"))
+}
 
-    let path = uri.path().to_string();
-    if has_dot_segment(&path) {
-        return plain(400, "bad arrow path");
+async fn follow(
+    upstream: &dyn ArrowUpstream,
+    namespace: &str,
+    first: ArrowRequest,
+) -> ArrowResponse {
+    let mut request = first.clone();
+    for _ in 0..=MOST_REDIRECTS {
+        let resp = visit(upstream, namespace, request.clone()).await;
+        match Onward::of(&resp, &request.uri, namespace) {
+            Onward::Stay if is_same_page(&first.uri, &request.uri) => return resp,
+            Onward::Stay => return arrived(&first, &request.uri, resp),
+            Onward::Inside(next) => request = redirected(request, resp.status, next),
+            Onward::Outside(site) => return left_for(&first, &site),
+        }
     }
-    if path == SHIM_PATH {
-        return shim_response(&req.method);
-    }
-    if path.starts_with("/__arrow/") {
-        return plain(404, "not found");
-    }
+    plain(BAD_GATEWAY, "the arrow redirected too many times")
+}
 
-    let forwarded = forward(&namespace, &uri, req);
-    let proxied = async move { upstream.await.request(forwarded).await };
-    let mut resp = match tokio::time::timeout(ARROW_TIMEOUT, proxied).await {
-        Ok(Ok(resp)) => resp,
-        Ok(Err(e)) => return plain(502, &format!("quiver proxy: {e}")),
-        Err(_) => return plain(504, "the arrow did not answer in time"),
+fn arrived(
+    first: &ArrowRequest,
+    address: &str,
+    resp: ArrowResponse,
+) -> ArrowResponse {
+    if loads_page(first) {
+        return moved_page(address);
+    }
+    resp
+}
+
+fn left_for(
+    first: &ArrowRequest,
+    site: &str,
+) -> ArrowResponse {
+    if loads_page(first) {
+        return moved_page(site);
+    }
+    plain(BAD_GATEWAY, "the arrow redirected to another site")
+}
+
+async fn visit(
+    upstream: &dyn ArrowUpstream,
+    namespace: &str,
+    req: ArrowRequest,
+) -> ArrowResponse {
+    let Ok(uri) = req.uri.parse::<Uri>() else {
+        return plain(BAD_REQUEST, "bad arrow path");
     };
-
+    if let Some(resp) = own_answer(&req.method, uri.path()) {
+        return resp;
+    }
+    let mut resp = match upstream.request(forward(namespace, &uri, req)).await {
+        Ok(resp) => resp,
+        Err(e) => return plain(BAD_GATEWAY, &format!("quiver proxy: {e}")),
+    };
     if resp.is_success() && is_html(&resp) {
         resp.headers.remove("content-length");
         resp.body = inject_shim(&resp.body);
     }
     harden(&mut resp);
     resp
+}
+
+fn own_answer(
+    method: &str,
+    path: &str,
+) -> Option<ArrowResponse> {
+    if has_dot_segment(path) {
+        return Some(plain(BAD_REQUEST, "bad arrow path"));
+    }
+    if path == SHIM_PATH {
+        return Some(shim_response(method));
+    }
+    path.starts_with(OWN_PATHS)
+        .then(|| plain(NOT_FOUND, "not found"))
 }
 
 #[cfg(test)]

@@ -359,3 +359,107 @@ async fn dots_in_the_query_or_a_segment_name_are_not_dot_segments() {
     assert_eq!(resp.status, 200);
     assert_eq!(stub.calls(), 1);
 }
+
+struct Site(Mutex<Vec<String>>);
+
+impl Site {
+    fn new() -> Arc<Self> {
+        Arc::new(Self(Mutex::default()))
+    }
+
+    fn visited(&self) -> Vec<String> {
+        std::mem::take(&mut self.0.lock().unwrap())
+    }
+}
+
+#[async_trait]
+impl ArrowUpstream for Site {
+    async fn request(
+        &self,
+        req: ArrowRequest,
+    ) -> Result<ArrowResponse> {
+        let path = req
+            .uri
+            .strip_prefix("/v0/ui/github.com%2Fuser%2Fchat")
+            .unwrap()
+            .to_owned();
+        self.0.lock().unwrap().push(path.clone());
+        let location = match path.as_str() {
+            "/" => "/start",
+            "/start" => "home",
+            "/round" => "/round",
+            "/away" => "https://example.com/",
+            "/climb" => "/a/%2e%2e%5cb",
+            _ => return Ok(ok("home", "text/plain")),
+        };
+        let mut resp = ArrowResponse::new(302, Vec::new());
+        resp.headers.set("location", location);
+        Ok(resp)
+    }
+
+    async fn open_ws(
+        &self,
+        _: &str,
+    ) -> Result<Box<dyn WsRelay>> {
+        Err(Error::Upstream("not used".into()))
+    }
+}
+
+fn page_load(uri: String) -> ArrowRequest {
+    let mut req = request(&uri);
+    req.headers.set("accept", "text/html");
+    req
+}
+
+#[tokio::test]
+async fn what_a_page_loads_follows_a_redirect_inside_the_arrow() {
+    let (hosts, host) = setup();
+    let site = Site::new();
+    let resp = run(
+        site.clone(),
+        &hosts,
+        request(&format!("arrow-app://{host}/")),
+    )
+    .await;
+    assert_eq!((resp.status, resp.body), (200, b"home".to_vec()));
+    assert_eq!(site.visited(), ["/", "/start", "/home"]);
+}
+
+#[tokio::test]
+async fn a_page_ends_up_at_the_address_it_was_sent_to() {
+    let (hosts, host) = setup();
+    let site = Site::new();
+    let from = format!("arrow-app://{host}/");
+    let resp = run(site.clone(), &hosts, page_load(from.clone())).await;
+    assert_eq!(resp, moved_page(&format!("{from}home")));
+
+    let resp = run(site, &hosts, page_load(format!("{from}home"))).await;
+    assert_eq!(resp.body, b"home");
+}
+
+#[tokio::test]
+async fn a_redirect_to_another_site_is_the_page_s_to_ask_for() {
+    let (hosts, host) = setup();
+    let away = format!("arrow-app://{host}/away");
+    let page = run(Site::new(), &hosts, page_load(away.clone())).await;
+    assert_eq!(page, moved_page("https://example.com/"));
+    let script = run(Site::new(), &hosts, request(&away)).await;
+    assert_eq!(script.status, 502);
+}
+
+#[tokio::test]
+async fn a_redirect_that_never_ends_or_climbs_out_is_refused() {
+    let (hosts, host) = setup();
+    let site = Site::new();
+    let round = format!("arrow-app://{host}/round");
+    assert_eq!(
+        run(site.clone(), &hosts, page_load(round)).await.status,
+        502
+    );
+    assert_eq!(site.visited().len(), MOST_REDIRECTS + 1);
+
+    let climb = format!("arrow-app://{host}/climb");
+    let resp = run(site.clone(), &hosts, request(&climb)).await;
+    assert_eq!(resp.status, 400);
+    assert_eq!(site.visited(), ["/climb"]);
+}
