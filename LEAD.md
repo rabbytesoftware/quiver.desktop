@@ -78,3 +78,7 @@ Then FINISHED with the new hash.
 - The colour of the selection is the theme's, the one text fields use. Nothing else is added: no button, no menu, no message.
 The state of the selection lives in quiver-state, the drawing in quiver-ui. Look first at what GPUI 0.2.2 and gpui-component already give for text that can be selected (views/arrow_page/overview/readme.rs uses it), and take that if it works over a list that draws only what is in view.
 Tests: one line, several lines, over rows that aren't drawn, while lines arrive, a drag over a record, Ctrl+C with and without a selection while a command runs. docs/console-spec.md says it.
+
+## 19:39Z
+39. To the question at aa5fa9d5: mend it. The wash of a warning or an error at the very top or bottom of the panel follows the panel's rounded corner, by how far the row reaches into it, also while the log scrolls. Point 6 stays as it is: no outer padding comes back. The colour of a selection (38) follows the same corner. With a test of the radius for a row at the edge, half in the corner, and below it.
+Reviews of aa5fa9d5 are being read, their points may follow.
