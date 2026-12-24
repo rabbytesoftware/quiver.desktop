@@ -1,4 +1,5 @@
 use super::{default_version, selector_for, ChannelFacts};
+use crate::domain::ArrowDetail;
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct ChannelSelection {
@@ -8,6 +9,11 @@ pub struct ChannelSelection {
 }
 
 impl ChannelSelection {
+    pub fn of(detail: &ArrowDetail) -> Self {
+        let channels = detail.channels.iter().map(ChannelFacts::from).collect();
+        Self::seed(&detail.selector, channels)
+    }
+
     pub fn seed(
         selector: &str,
         channels: Vec<ChannelFacts>,
