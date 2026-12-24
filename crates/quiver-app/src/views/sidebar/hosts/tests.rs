@@ -16,7 +16,7 @@ use quiver_ui::{CameFrom, WantedMotion};
 
 use super::testing::{Opened, HEIGHT, HERE, LAB, OF_HERE, OF_LAB, OPENING};
 use crate::model::{build_indicator, close_modal, AppModel, Route};
-use crate::shell::testing::tap;
+use crate::shell::testing::{place_around_the_window, tap};
 use crate::views::menus::testing::{right_click, MenuInHand};
 use crate::views::remote::testing::{app_with_lab, remote, NAS};
 use crate::views::sidebar::{HostsRail, Sidebar};
@@ -411,6 +411,7 @@ async fn the_tab_that_was_pressed_keeps_the_keyboard_as_the_current_one(cx: &mut
 #[gpui::test]
 fn the_tab_of_a_removed_host_leaves_the_keyboard_to_the_rail(cx: &mut TestAppContext) {
     let mut opened = Opened::new(cx);
+    let whole_window = place_around_the_window(&opened.app, opened.cx);
     opened.open_overview();
     let nas = tab_of(&opened, NAS);
     opened.cx.update(|window, _| window.focus(&nas));
@@ -418,7 +419,7 @@ fn the_tab_of_a_removed_host_leaves_the_keyboard_to_the_rail(cx: &mut TestAppCon
     let rail = opened
         .cx
         .update(|window, cx| CameFrom::now(window, cx)?.place(cx));
-    assert!(rail.is_some());
+    assert!(rail.is_some() && rail != Some(whole_window));
     drop(nas);
     opened.app.read_with(opened.cx, |app, _| {
         let hosts = vec![local_connection(), remote(LAB, "Home Lab")];
