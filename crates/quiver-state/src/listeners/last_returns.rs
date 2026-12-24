@@ -12,7 +12,7 @@ use crate::queries::arrow::fetch_last_return;
 use crate::store::ArrowStore;
 use crate::{Error, Result};
 
-type Seen = (u64, DownloadJob, Option<ArrowEntry>);
+type Seen = (u64, DownloadJob, Vec<ArrowEntry>);
 type Asked = HashMap<String, Option<Seen>>;
 
 pub(super) struct LastReturns {
@@ -22,8 +22,18 @@ pub(super) struct LastReturns {
     pub(super) keeper: LibraryKeeper,
 }
 
-fn is_an_answer(answer: &Result<Option<LastReturn>>) -> bool {
-    answer.as_ref().err().is_none_or(Error::is_not_found)
+fn rows_of(job: &DownloadJob) -> impl Iterator<Item = &String> {
+    std::iter::once(&job.namespace).chain(&job.switch_to)
+}
+
+async fn last_return_at(
+    api: &dyn CoreApi,
+    row: &str,
+) -> Result<Option<LastReturn>> {
+    match fetch_last_return(api, row).await {
+        Err(err) if err.is_not_found() => Ok(None),
+        answer => answer,
+    }
 }
 
 impl LastReturns {
@@ -31,8 +41,8 @@ impl LastReturns {
         &self,
         job: &DownloadJob,
     ) -> Seen {
-        let row = self.arrows.entry(&self.arrow_of(job));
-        (self.keeper.connection(), job.clone(), row)
+        let rows = rows_of(job).filter_map(|row| self.arrows.entry(row));
+        (self.keeper.connection(), job.clone(), rows.collect())
     }
 
     fn to_ask(
@@ -51,16 +61,6 @@ impl LastReturns {
             .collect()
     }
 
-    fn arrow_of(
-        &self,
-        job: &DownloadJob,
-    ) -> String {
-        let names = [Some(&job.namespace), job.switch_to.as_ref()];
-        let mut names = names.into_iter().flatten();
-        let row = names.find(|name| self.arrows.entry(name).is_some());
-        row.unwrap_or(&job.namespace).clone()
-    }
-
     async fn ask(
         &self,
         job: &DownloadJob,
@@ -69,7 +69,13 @@ impl LastReturns {
         if pinned.host != self.keeper.host() {
             return Err(Error::HostChanged);
         }
-        fetch_last_return(pinned.api.as_ref(), &self.arrow_of(job)).await
+        for row in rows_of(job) {
+            let last = last_return_at(pinned.api.as_ref(), row).await?;
+            if run_that_broke(job, last.as_ref()).is_some() {
+                return Ok(last);
+            }
+        }
+        Ok(None)
     }
 
     fn keep(
@@ -78,11 +84,11 @@ impl LastReturns {
         answer: &Result<Option<LastReturn>>,
     ) {
         match answer {
-            Ok(Some(last)) if run_that_broke(job, Some(last)).is_some() => {
+            Ok(Some(last)) => {
                 let host = self.keeper.host();
                 self.downloads.add_last_return(host, &job.id, last.clone());
             }
-            Ok(_) => {}
+            Ok(None) => {}
             Err(err) => log::warn!(
                 "{}: its last run could not be read: {}",
                 job.namespace,
@@ -99,7 +105,7 @@ impl LastReturns {
             let seen = self.seen_of(&job);
             let answer = self.ask(&job).await;
             self.keep(&job, &answer);
-            asked.insert(job.id, (!is_an_answer(&answer)).then_some(seen));
+            asked.insert(job.id, answer.is_err().then_some(seen));
         }
     }
 
@@ -133,7 +139,7 @@ mod tests {
     use super::*;
     use crate::core_api::{FakeCoreApi, Method};
     use crate::domain::{
-        ArrowState, DownloadFailure, DownloadQueue, DownloadStage, RuntimeUpdate,
+        ArrowState, DownloadFailure, DownloadQueue, DownloadStage, DownloadVerb, RuntimeUpdate,
         LOCAL_CONNECTION_ID,
     };
     use crate::downloads::{downloads_page, FinishedResult};
@@ -146,6 +152,9 @@ mod tests {
     const GAME_DETAIL: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
     const TOOL: &str = "github.com/acme/tool@stable";
     const TOOL_DETAIL: &str = "/v0/arrow/github.com%2Facme%2Ftool%40stable";
+
+    const LAST: &str = "github.com/acme/last@stable";
+    const LAST_DETAIL: &str = "/v0/arrow/github.com%2Facme%2Flast%40stable";
 
     fn failed(
         namespace: &str,
@@ -291,6 +300,39 @@ mod tests {
                 reasons(&opened.downloads),
                 ["No space left on device", "what Core says"]
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_switch_takes_its_run_from_the_row_that_has_it() {
+        let switch = DownloadJob {
+            verb: DownloadVerb::Switch,
+            switch_to: Some(TOOL.into()),
+            ..failed(GAME, "step_failed")
+        };
+        let mut of_another = detail();
+        of_another["last_return"]["job_id"] = json!("another");
+        for (left, entered, expected) in [
+            (Some(detail()), None, "No space left on device"),
+            (
+                Some(of_another.clone()),
+                Some(detail()),
+                "No space left on device",
+            ),
+            (None, Some(detail()), "No space left on device"),
+            (Some(of_another), None, "what Core says"),
+        ] {
+            let api = FakeCoreApi::new();
+            for (path, answer) in [(GAME_DETAIL, left), (TOOL_DETAIL, entered)] {
+                match answer {
+                    Some(answer) => api.route(Method::Get, path, answer),
+                    None => api.route_error(Method::Get, path, 404, "no such arrow"),
+                }
+            }
+            let after = failed(LAST, "step_failed");
+            let opened = opened(&api, vec![switch.clone(), after]);
+            api.wait_call(Method::Get, LAST_DETAIL).await;
+            assert_eq!(reasons(&opened.downloads), [expected, "what Core says"]);
         }
     }
 
