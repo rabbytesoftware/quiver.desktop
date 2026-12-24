@@ -83,8 +83,6 @@ mod tests {
     use crate::library::fixtures::plain;
     use QuiverPart::{Core, Desktop};
 
-    type Found = Result<Option<String>, ActionFailure>;
-
     fn card() -> UpdateCard {
         let mut card = UpdateCard::default();
         card.entry = Some(ArrowEntry {
@@ -102,7 +100,9 @@ mod tests {
         }
     }
 
-    fn after(answers: Vec<(QuiverPart, Found)>) -> Option<NothingNew> {
+    fn after(
+        answers: Vec<(QuiverPart, Result<Option<String>, ActionFailure>)>
+    ) -> Option<NothingNew> {
         let mut updates = both();
         for (part, _) in &answers {
             updates.begin_check(*part);

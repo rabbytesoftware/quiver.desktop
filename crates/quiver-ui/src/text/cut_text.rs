@@ -138,18 +138,6 @@ mod tests {
 
     const NAME: &str = "A long name of an arrow";
 
-    struct Nothing;
-
-    impl Render for Nothing {
-        fn render(
-            &mut self,
-            _: &mut Window,
-            _: &mut Context<Self>,
-        ) -> impl IntoElement {
-            gpui::Empty
-        }
-    }
-
     fn shown(
         width: f32,
         cx: &mut VisualTestContext,
@@ -162,7 +150,7 @@ mod tests {
 
     #[gpui::test]
     fn a_name_without_room_ends_in_an_ellipsis_and_fits(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| Nothing);
+        let cx = cx.add_empty_window();
         assert_eq!(shown(1000.0, cx).text, NAME);
         let line = shown(100.0, cx);
         let begun = line.text.strip_suffix(ELLIPSIS).unwrap();
@@ -172,7 +160,7 @@ mod tests {
 
     #[gpui::test]
     fn the_whole_line_has_the_font_of_its_style(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| Nothing);
+        let cx = cx.add_empty_window();
         for width in [1000.0, 100.0] {
             let line = shown(width, cx);
             let fonts = line.runs.iter().map(|run| run.font_id).collect::<Vec<_>>();
