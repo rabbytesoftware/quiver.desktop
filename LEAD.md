@@ -31,3 +31,12 @@ A review of 9281bf75 is being read meanwhile; its points may follow.
 The first review of 9281bf75 agrees and found two rare faults. Fix both with a test.
 6. settings_dialog/mod.rs:155, follow_the_arrow: when the arrow is removed elsewhere, Settings closes but the question about removing it (the app's dialog and the system's alert) stays open, and a yes then fails without a word. Close the question with Settings.
 7. quiver-state/listeners/last_returns.rs:77 marks a namespace as asked also when the read failed, so the reason is missing until the connection is made anew. Mark it only when it was read, and try again with the next change of jobs or rows.
+
+## 18:26Z
+The second review of 9281bf75. Every one gets fixed, with a test.
+8. First: the page stays on an arrow that left the library. Starts::leave (arrow_details/invoke/starts.rs:167) sends the DELETE and invalidates nothing, `on_removed` (listeners/catalog_stream.rs) only tells the keeper, and the reader reads again only for another host, identity or epoch. So after Remove from Library the page offers Remove again, and with Settings open a Save after the removal writes values nothing prunes. Invalidate the detail on `removed` and after a `leave` that succeeded. Drive the test by the frame of the stream, not by hand; an_arrow_that_vanished_… misses this because it invalidates by hand.
+9. What a program printed reaches the log: reason_of (run_failure.rs) gives its last line, a Restart whose stop fails puts it in Error::NotStopped, and show_failure (views/starting/answers.rs) logs the whole failure. A script may print a secret. Log the arrow and the kind of failure, never the text, here and wherever else the reason of a run is logged.
+10. To point 7: Downloads has to show the reason then too.
+11. store/arrows_state.rs, add_last_return fills only an empty one: after a reconnect an older run's line is given as the reason of a job that failed meanwhile. The reason must belong to that job's run.
+12. downloads/host_downloads.rs, was_the_last_to_run compares times as text. Core drops trailing zeros and writes an offset: parse both first.
+13. variables/saving.rs:65 takes the `writing` lock on the window's thread, and that lock is held while the file is written. The window's thread never waits for a file.
