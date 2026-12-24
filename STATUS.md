@@ -1,5 +1,5 @@
-WORKING 43 to 48 done d92cc3d2, checks
-2026-12-24T20:35:11Z
+FINISHED 6fda2fe6d77d915fbf61bc1b634bcd85624cd93d
+2026-12-24T20:39:25Z
 
 # Report
 
@@ -83,13 +83,14 @@ What was written for 13 (`cb4e350a`) and for the way of 19:07Z (`3ad157bc`) is o
 - 47: `CardGrid` always draws its first and last card. Tested with two grids and a button before and after them, from far away in both directions, with an empty grid and with one card.
 - 48: the same for the tree of the sidebar. The test that a long library draws only what is near now allows the last card.
 
-## Checks on d92cc3d2
+## Checks on 6fda2fe6
 - `cargo fmt --all --check`: passed
-- `xvfb-run -a cargo test --workspace --no-fail-fast`: 2767 passed, 0 failed, 1 ignored
+- `xvfb-run -a cargo test --workspace --no-fail-fast`: 2775 passed, 0 failed, 1 ignored
 - `cargo clippy --workspace --all-targets -- -D warnings`: passed
 - `cargo xtask check-layout`, `check-deps`, `check-ids`: passed
 - `cargo check --workspace --tests --target x86_64-pc-windows-msvc`, with stand-ins for the C tools: passed
-- 23 to 31 were read by somebody who wrote nothing. Mended after it: the card known by its place in the list, and a type in a file with another name. A second reading of that change found no fault. 32 to 40 were read by nobody else yet.
+- 23 to 31 were read by somebody who wrote nothing. Mended after it: the card known by its place in the list, and a type in a file with another name. A second reading of that change found no fault. What came after 5f001728 (41 to 48) was read by nobody else yet.
+- At `d92cc3d2` clippy refused a type in a test; it is mended since `6fda2fe6`.
 - At `5bda7778` `check-layout` failed (a test file over 500 lines); it is mended since `788ea58f`.
 
 ## Not checked
