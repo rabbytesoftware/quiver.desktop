@@ -53,10 +53,10 @@ pub fn host_of(entry: &SearchEntry) -> &str {
     entry.namespace.split('/').next().unwrap_or("")
 }
 
-pub(super) fn values_of<'a>(
-    entry: &'a SearchEntry,
+pub(super) fn values_of(
+    entry: &SearchEntry,
     kind: FacetKind,
-) -> Vec<&'a str> {
+) -> Vec<&str> {
     match kind {
         FacetKind::Type => entry
             .extends
@@ -69,10 +69,10 @@ pub(super) fn values_of<'a>(
     }
 }
 
-pub(super) fn count_values<'a>(
-    entries: &'a [SearchEntry],
+pub(super) fn count_values(
+    entries: &[SearchEntry],
     kind: FacetKind,
-) -> BTreeMap<&'a str, usize> {
+) -> BTreeMap<&str, usize> {
     let mut counts = BTreeMap::new();
     let values = entries.iter().flat_map(|entry| values_of(entry, kind));
     for value in values {
