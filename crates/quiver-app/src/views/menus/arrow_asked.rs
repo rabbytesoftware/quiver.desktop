@@ -10,7 +10,7 @@ use quiver_ui::MenuPlace;
 
 use super::show;
 use crate::demo;
-use crate::model::AppModel;
+use crate::model::{AppModel, ArrowDialog};
 use crate::views::starting;
 
 const LONGEST_WAIT: Duration = Duration::from_secs(2);
@@ -130,6 +130,15 @@ impl ArrowAsked {
         self.app.read(cx).services.host.id() == self.host
     }
 
+    fn open_dialog(
+        &self,
+        dialog: ArrowDialog,
+        cx: &mut App,
+    ) {
+        self.app
+            .update(cx, |app, cx| app.open_arrow(&self.arrow, Some(dialog), cx));
+    }
+
     fn carry_out(
         &self,
         command: MenuCommand,
@@ -152,6 +161,8 @@ impl ArrowAsked {
                 self.app
                     .update(cx, |app, cx| app.open_own_window(&self.arrow, cx));
             }
+            MenuCommand::ArrowSettings => self.open_dialog(ArrowDialog::Settings, cx),
+            MenuCommand::Inspect => self.open_dialog(ArrowDialog::Inspect, cx),
             left => return Some(left),
         }
         None
@@ -242,7 +253,7 @@ mod tests {
         let mut asking = Asking::new(cx);
         asking.core.route(Method::Get, DETAIL, running());
         asking.ask().await;
-        assert_eq!(asking.menu.labels(), ["Open", "Stop"]);
+        assert_eq!(asking.menu.labels(), ["Open", "Stop", "Settings…"]);
         asking.menu.pick("Stop", asking.cx);
         asking.core.wait_call(Method::Post, STOP_GAME).await;
         asking.ask().await;

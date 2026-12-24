@@ -9,8 +9,9 @@ use serde_json::json;
 use tokio::sync::Notify;
 
 use super::MenuSubject;
-use crate::model::{AppModel, Route};
+use crate::model::{AppModel, ArrowDialog, Route};
 use crate::shell::testing::tap;
+use crate::views::arrow_page::testing::serve;
 use crate::views::menus::testing::{right_click, MenuInHand};
 use crate::views::sidebar::testing::{
     folder_names, open, open_with_core, tree_of, APP, FOLDER, OLD_FOLDER, OTHER,
@@ -128,6 +129,27 @@ async fn an_item_runs_on_the_version_of_its_own_row(cx: &mut TestAppContext) {
     menu.pick("Stop", cx);
     core.wait_call(Method::Post, STOP_GAME).await;
     assert_eq!(core.calls_to(Method::Post, STOP_GAME), 1);
+}
+
+#[gpui::test]
+async fn settings_and_inspect_open_right_away_from_a_row(cx: &mut TestAppContext) {
+    let menu = cx.update(MenuInHand::install);
+    let (core, sidebar, cx) = open_with_core(cx);
+    serve(&core, GAME, json!({}));
+    let app = sidebar.read_with(cx, |sidebar, _| sidebar.app.clone());
+    for (label, dialog) in [
+        ("Settings…", ArrowDialog::Settings),
+        ("Inspect…", ArrowDialog::Inspect),
+    ] {
+        app.update(cx, |app, cx| app.navigate(Route::Home, cx));
+        right_click("sidebar.row.github.com/acme/game@stable", cx);
+        menu.opened().await;
+        menu.pick(label, cx);
+        app.update(cx, |app, _| {
+            assert_eq!(app.route(), &Route::arrow(GAME));
+            assert_eq!(app.take_dialog(GAME), Some(dialog));
+        });
+    }
 }
 
 #[gpui::test]
