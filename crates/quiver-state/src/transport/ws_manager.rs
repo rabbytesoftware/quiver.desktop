@@ -2,6 +2,7 @@
 //! backoff and telling subscribers when it did (frames may have been dropped in between).
 
 use std::collections::HashMap;
+use std::future::Future;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{json, Value};
@@ -25,6 +26,17 @@ pub type Callback = Arc<dyn Fn(&Value) + Send + Sync>;
 struct Subscribers {
     next_id: u64,
     list: Vec<(u64, Callback)>,
+}
+
+impl Subscribers {
+    fn add(
+        &mut self,
+        callback: Callback,
+    ) -> u64 {
+        self.next_id += 1;
+        self.list.push((self.next_id, callback));
+        self.next_id
+    }
 }
 
 struct Channel {
@@ -59,22 +71,18 @@ impl Subscription {
         if std::mem::replace(&mut self.done, true) {
             return;
         }
-        let empty = {
-            let mut subs = lock(&self.subscribers);
-            subs.list.retain(|(id, _)| *id != self.id);
-            subs.list.is_empty()
-        };
-        if !empty {
+        let mut channels = lock(&self.channels);
+        let mut subscribers = lock(&self.subscribers);
+        subscribers.list.retain(|(id, _)| *id != self.id);
+        if !subscribers.list.is_empty() {
             return;
         }
-        let mut channels = lock(&self.channels);
-        // Only tear down the channel this subscription belongs to: a fresh resubscription to the
-        // same endpoint owns its own subscriber set and must survive a stale unsubscribe.
-        if let Some(ch) = channels.get(&self.endpoint) {
-            if Arc::ptr_eq(&ch.subscribers, &self.subscribers) {
-                let _ = ch.cancel.send(true);
-                channels.remove(&self.endpoint);
-            }
+        let Some(open) = channels.get(&self.endpoint) else {
+            return;
+        };
+        if Arc::ptr_eq(&open.subscribers, &self.subscribers) {
+            open.cancel.send_replace(true);
+            channels.remove(&self.endpoint);
         }
     }
 }
@@ -102,36 +110,44 @@ impl WsManager {
         endpoint: &str,
         callback: impl Fn(&Value) + Send + Sync + 'static,
     ) -> Subscription {
+        let (subscription, channel) = self.join(endpoint, Arc::new(callback));
+        if let Some(channel) = channel {
+            tokio::spawn(channel);
+        }
+        subscription
+    }
+
+    fn join(
+        &self,
+        endpoint: &str,
+        callback: Callback,
+    ) -> (Subscription, Option<impl Future<Output = ()>>) {
         let mut channels = lock(&self.channels);
-        let channel = channels.entry(endpoint.to_string()).or_insert_with(|| {
-            let subscribers: Arc<Mutex<Subscribers>> = Arc::default();
-            let (cancel, cancelled) = watch::channel(false);
-            tokio::spawn(run_channel(
-                self.api.clone(),
-                endpoint.to_string(),
-                subscribers.clone(),
-                cancelled,
-            ));
-            Channel {
-                subscribers,
-                cancel,
-            }
-        });
-        let subscribers = channel.subscribers.clone();
-        let id = {
-            let mut subs = lock(&subscribers);
-            subs.next_id += 1;
-            let id = subs.next_id;
-            subs.list.push((id, Arc::new(callback)));
-            id
-        };
-        Subscription {
+        let open = channels.get(endpoint).map(|open| open.subscribers.clone());
+        let is_new = open.is_none();
+        let subscribers = open.unwrap_or_default();
+        let subscription = Subscription {
             channels: self.channels.clone(),
             endpoint: endpoint.to_string(),
-            subscribers,
-            id,
+            id: lock(&subscribers).add(callback),
+            subscribers: subscribers.clone(),
             done: false,
-        }
+        };
+        let channel = is_new.then(|| {
+            let (cancel, cancelled) = watch::channel(false);
+            let opened = Channel {
+                subscribers: subscribers.clone(),
+                cancel,
+            };
+            channels.insert(endpoint.to_string(), opened);
+            run_channel(
+                self.api.clone(),
+                endpoint.to_string(),
+                subscribers,
+                cancelled,
+            )
+        });
+        (subscription, channel)
     }
 }
 
@@ -240,6 +256,20 @@ mod tests {
         assert_eq!(rx1.recv().await.unwrap(), json!({"a":1}));
         assert_eq!(rx2.recv().await.unwrap(), json!({"a":1}));
         assert_eq!(api.open_count("/v0/arrow"), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_channel_that_starts_at_once_already_has_its_listener() {
+        let api = FakeCoreApi::new();
+        let ws = WsManager::new(Arc::new(api.clone()));
+        let (cb, mut rx) = collector();
+        let (first, channel) = ws.join("/e", Arc::new(cb));
+        assert!(has_subscribers(&first.subscribers));
+        let (_second, no_channel) = ws.join("/e", Arc::new(|_: &Value| {}));
+        assert!(no_channel.is_none(), "one socket an endpoint");
+        tokio::spawn(channel.expect("a new channel"));
+        api.wait_stream("/e", 0).await.send_text("1");
+        assert_eq!(rx.recv().await.unwrap(), json!(1));
     }
 
     #[tokio::test(start_paused = true)]
