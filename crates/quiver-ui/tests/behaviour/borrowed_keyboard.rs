@@ -1,41 +1,12 @@
-use gpui::prelude::*;
-use gpui::{div, Context, Entity, Focusable, TestAppContext, VisualTestContext, Window};
-use quiver_ui::{Button, Dialog, Input, InputState, Sheet};
+mod page;
+mod rows;
 
+use gpui::{AppContext, Entity, Focusable, TestAppContext, VisualTestContext};
+use quiver_ui::InputState;
+
+use self::page::Page;
+use self::rows::Rows;
 use crate::{open, tap};
-
-struct Page {
-    fields: [Entity<InputState>; 2],
-    has_sheet: bool,
-    is_open: bool,
-}
-
-impl Render for Page {
-    fn render(
-        &mut self,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let [below, inside] = &self.fields;
-        let first = inside.focus_handle(cx);
-        let inside = Input::new("inside", inside);
-        let modal = match self.has_sheet {
-            true => Sheet::new("over")
-                .open(self.is_open)
-                .child(inside)
-                .into_any_element(),
-            false => Dialog::new("over")
-                .open(self.is_open)
-                .first_focus(&first)
-                .child(inside)
-                .into_any_element(),
-        };
-        div()
-            .size_full()
-            .child(Input::new("below", below))
-            .child(modal)
-    }
-}
 
 #[gpui::test]
 fn the_keyboard_goes_back_to_where_it_was_when_the_modal_opened(cx: &mut TestAppContext) {
@@ -87,39 +58,7 @@ fn a_field_that_got_the_keyboard_as_the_modal_closed_keeps_it(cx: &mut TestAppCo
     }
 }
 
-struct Rows {
-    shown: Vec<&'static str>,
-    asked: Option<&'static str>,
-    pressed: Vec<&'static str>,
-}
-
-impl Rows {
-    fn row(
-        &self,
-        id: &'static str,
-        cx: &Context<Self>,
-    ) -> Button {
-        Button::new(id).on_click(cx.listener(move |rows, _, _, cx| {
-            rows.pressed.push(id);
-            rows.asked = Some(id);
-            cx.notify();
-        }))
-    }
-}
-
-impl Render for Rows {
-    fn render(
-        &mut self,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let rows: Vec<Button> = self.shown.iter().map(|id| self.row(id, cx)).collect();
-        let asks = Dialog::new("asks").open(self.asked.is_some());
-        div().size_full().children(rows).child(asks)
-    }
-}
-
-fn rows<'a>(
+fn opened<'a>(
     shown: &[&'static str],
     cx: &'a mut TestAppContext,
 ) -> (Entity<Rows>, &'a mut VisualTestContext) {
@@ -158,7 +97,7 @@ fn the_keyboard_goes_to_what_stands_where_the_opener_was(cx: &mut TestAppContext
     ];
     for (opener, left, expected) in cases {
         for goes_before_it_closes in [true, false] {
-            let (rows, cx) = rows(&all, cx);
+            let (rows, cx) = opened(&all, cx);
             (0..=opener).for_each(|_| cx.update(|window, _| window.focus_next()));
             tap(cx, "enter");
             assert_eq!(rows.read_with(cx, |rows, _| rows.asked), Some(all[opener]));
