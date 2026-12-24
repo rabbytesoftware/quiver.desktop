@@ -1,6 +1,11 @@
+mod followed;
+mod held_answer;
+mod held_answers;
 mod moved_page;
 mod onward;
 
+pub(crate) use followed::Followed;
+pub(crate) use held_answers::HeldAnswers;
 pub(crate) use moved_page::{left_page, moved_page};
 pub(crate) use onward::Onward;
 

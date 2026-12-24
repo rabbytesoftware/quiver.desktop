@@ -51,58 +51,29 @@ impl ArrowUpstream for Stub {
     }
 }
 
-/// Must never be reached: a request that gets here escaped a check.
-struct Dead;
-
-#[async_trait]
-impl ArrowUpstream for Dead {
-    async fn request(
-        &self,
-        _: ArrowRequest,
-    ) -> Result<ArrowResponse> {
-        panic!("upstream must not be used")
-    }
-    async fn open_ws(
-        &self,
-        _: &str,
-    ) -> Result<Box<dyn WsRelay>> {
-        panic!("upstream must not be used")
-    }
+enum Broken {
+    MustNotBeAsked,
+    Hangs,
+    Refuses,
 }
 
-struct Hangs;
-
 #[async_trait]
-impl ArrowUpstream for Hangs {
+impl ArrowUpstream for Broken {
     async fn request(
         &self,
         _: ArrowRequest,
     ) -> Result<ArrowResponse> {
-        std::future::pending().await
+        match self {
+            Self::MustNotBeAsked => panic!("upstream must not be used"),
+            Self::Hangs => std::future::pending().await,
+            Self::Refuses => Err(Error::Upstream("refused".into())),
+        }
     }
     async fn open_ws(
         &self,
         _: &str,
     ) -> Result<Box<dyn WsRelay>> {
-        Err(Error::Upstream("not used".into()))
-    }
-}
-
-struct Refuses;
-
-#[async_trait]
-impl ArrowUpstream for Refuses {
-    async fn request(
-        &self,
-        _: ArrowRequest,
-    ) -> Result<ArrowResponse> {
-        Err(Error::Upstream("refused".into()))
-    }
-    async fn open_ws(
-        &self,
-        _: &str,
-    ) -> Result<Box<dyn WsRelay>> {
-        Err(Error::Upstream("not used".into()))
+        panic!("upstream must not be used")
     }
 }
 
@@ -134,13 +105,27 @@ async fn run(
     hosts: &ArrowHosts,
     req: ArrowRequest,
 ) -> ArrowResponse {
-    handle_request(ready(upstream), hosts, req).await
+    run_holding(upstream, hosts, &HeldAnswers::default(), req).await
+}
+
+async fn run_holding(
+    upstream: Arc<dyn ArrowUpstream>,
+    hosts: &ArrowHosts,
+    held: &HeldAnswers,
+    req: ArrowRequest,
+) -> ArrowResponse {
+    handle_request(ready(upstream), hosts, held, req).await
 }
 
 #[tokio::test]
 async fn unknown_host_is_404_and_never_reaches_the_upstream() {
     let (hosts, _) = setup();
-    let resp = run(Arc::new(Dead), &hosts, request("arrow-app://deadbeef/")).await;
+    let resp = run(
+        Arc::new(Broken::MustNotBeAsked),
+        &hosts,
+        request("arrow-app://deadbeef/"),
+    )
+    .await;
     assert_eq!(resp.status, 404);
     assert!(resp.headers.contains("content-security-policy"));
 }
@@ -195,7 +180,7 @@ async fn windows_localhost_form_resolves_and_the_bare_label_does_not() {
         format!("http://arrow-app.{label}/x"),
         format!("arrow-app://{label}/x"),
     ] {
-        let resp = run(Arc::new(Dead), &hosts, request(&bare)).await;
+        let resp = run(Arc::new(Broken::MustNotBeAsked), &hosts, request(&bare)).await;
         assert_eq!(resp.status, 404, "{bare}");
     }
 }
@@ -279,7 +264,7 @@ async fn every_response_is_hardened() {
 async fn the_shim_is_served_locally_and_never_forwarded() {
     let (hosts, host) = setup();
     let resp = run(
-        Arc::new(Dead),
+        Arc::new(Broken::MustNotBeAsked),
         &hosts,
         request(&format!("arrow-app://{host}/__arrow/shim.js")),
     )
@@ -290,10 +275,13 @@ async fn the_shim_is_served_locally_and_never_forwarded() {
 
     let mut head = request(&format!("arrow-app://{host}/__arrow/shim.js"));
     head.method = "HEAD".into();
-    assert!(run(Arc::new(Dead), &hosts, head).await.body.is_empty());
+    assert!(run(Arc::new(Broken::MustNotBeAsked), &hosts, head)
+        .await
+        .body
+        .is_empty());
 
     let other = run(
-        Arc::new(Dead),
+        Arc::new(Broken::MustNotBeAsked),
         &hosts,
         request(&format!("arrow-app://{host}/__arrow/other")),
     )
@@ -305,7 +293,7 @@ async fn the_shim_is_served_locally_and_never_forwarded() {
 async fn upstream_failures_become_502_and_504_with_a_csp() {
     let (hosts, host) = setup();
     let refused = run(
-        Arc::new(Refuses),
+        Arc::new(Broken::Refuses),
         &hosts,
         request(&format!("arrow-app://{host}/")),
     )
@@ -314,7 +302,7 @@ async fn upstream_failures_become_502_and_504_with_a_csp() {
     assert!(refused.headers.contains("content-security-policy"));
 
     let slow = run(
-        Arc::new(Hangs),
+        Arc::new(Broken::Hangs),
         &hosts,
         request(&format!("arrow-app://{host}/")),
     )
@@ -336,7 +324,7 @@ async fn dot_segments_in_the_path_are_400_and_never_reach_the_upstream() {
         "/a\\b",
     ] {
         let resp = run(
-            Arc::new(Dead),
+            Arc::new(Broken::MustNotBeAsked),
             &hosts,
             request(&format!("arrow-app://{host}{path}")),
         )
@@ -384,15 +372,20 @@ impl ArrowUpstream for Site {
             .unwrap()
             .to_owned();
         self.0.lock().unwrap().push(path.clone());
-        let location = match path.as_str() {
-            "/" => "/start",
-            "/start" => "home",
-            "/round" => "/round",
-            "/away" => "https://example.com/",
-            "/climb" => "/a/%2e%2e%5cb",
+        let (status, location) = match path.as_str() {
+            "/form" => (307, "/sent"),
+            "/sent" => {
+                let body = String::from_utf8(req.body).unwrap();
+                return Ok(ok(&format!("{} {body}", req.method), "text/plain"));
+            }
+            "/" => (302, "/start"),
+            "/start" => (302, "home"),
+            "/round" => (302, "/round"),
+            "/away" => (302, "https://example.com/"),
+            "/climb" => (302, "/a/%2e%2e%5cb"),
             _ => return Ok(ok("home", "text/plain")),
         };
-        let mut resp = ArrowResponse::new(302, Vec::new());
+        let mut resp = ArrowResponse::new(status, Vec::new());
         resp.headers.set("location", location);
         Ok(resp)
     }
@@ -426,15 +419,49 @@ async fn what_a_page_loads_follows_a_redirect_inside_the_arrow() {
 }
 
 #[tokio::test]
-async fn a_page_ends_up_at_the_address_it_was_sent_to() {
+async fn a_page_ends_up_at_the_address_it_was_sent_to_and_nothing_is_asked_twice() {
     let (hosts, host) = setup();
-    let site = Site::new();
+    let (site, held) = (Site::new(), HeldAnswers::default());
     let from = format!("arrow-app://{host}/");
-    let resp = run(site.clone(), &hosts, page_load(from.clone())).await;
-    assert_eq!(resp, moved_page(&format!("{from}home")));
+    let home = page_load(format!("{from}home"));
 
-    let resp = run(site, &hosts, page_load(format!("{from}home"))).await;
-    assert_eq!(resp.body, b"home");
+    let moved = run_holding(site.clone(), &hosts, &held, page_load(from.clone())).await;
+    assert_eq!(moved, moved_page(&home.uri));
+    assert_eq!(site.visited(), ["/", "/start", "/home"]);
+
+    let answer = run_holding(site.clone(), &hosts, &held, home.clone()).await;
+    assert_eq!(answer.body, b"home");
+    assert_eq!(site.visited(), Vec::<String>::new());
+
+    let again = run_holding(site.clone(), &hosts, &held, home).await;
+    assert_eq!(again.body, b"home");
+    assert_eq!(site.visited(), ["/home"]);
+}
+
+#[tokio::test]
+async fn a_form_sent_on_shows_the_answer_to_what_was_sent() {
+    let (hosts, host) = setup();
+    let (site, held) = (Site::new(), HeldAnswers::default());
+    let form = ArrowRequest {
+        method: "POST".into(),
+        body: b"name".to_vec(),
+        ..page_load(format!("arrow-app://{host}/form"))
+    };
+    let sent = page_load(format!("arrow-app://{host}/sent"));
+
+    let moved = run_holding(site.clone(), &hosts, &held, form.clone()).await;
+    assert_eq!(moved, moved_page(&sent.uri));
+    let answer = run_holding(site.clone(), &hosts, &held, sent.clone()).await;
+    assert_eq!(answer.body, b"POST name");
+    assert_eq!(site.visited(), ["/form", "/sent"]);
+
+    run_holding(site.clone(), &hosts, &held, form.clone()).await;
+    let posted = ArrowRequest {
+        uri: sent.uri,
+        ..form
+    };
+    run_holding(site.clone(), &hosts, &held, posted).await;
+    assert_eq!(site.visited(), ["/form", "/sent", "/sent"]);
 }
 
 #[tokio::test]

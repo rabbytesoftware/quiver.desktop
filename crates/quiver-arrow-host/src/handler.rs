@@ -2,7 +2,7 @@
 
 use std::future::Future;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use http::Uri;
 
@@ -11,7 +11,8 @@ use crate::hosts::ArrowHosts;
 use crate::inject::inject_shim;
 use crate::message::{ArrowRequest, ArrowResponse};
 use crate::redirects::{
-    is_same_page, left_page, loads_page, moved_page, redirected, Onward, MOST_REDIRECTS,
+    is_same_page, left_page, loads_page, moved_page, redirected, Followed, HeldAnswers, Onward,
+    MOST_REDIRECTS,
 };
 use crate::upstream::ArrowUpstream;
 use crate::uri::{daemon_path, host_of};
@@ -100,9 +101,10 @@ fn forward(
     }
 }
 
-pub async fn handle_request<F>(
+pub(crate) async fn handle_request<F>(
     upstream: F,
     hosts: &ArrowHosts,
+    held: &HeldAnswers,
     req: ArrowRequest,
 ) -> ArrowResponse
 where
@@ -115,39 +117,61 @@ where
     let Some(namespace) = hosts.namespace_for(&host) else {
         return plain(NOT_FOUND, "unknown arrow");
     };
-    let answered = async { follow(upstream.await.as_ref(), &namespace, req).await };
-    tokio::time::timeout(ARROW_TIMEOUT, answered)
-        .await
-        .unwrap_or_else(|_| plain(TIMED_OUT, "the arrow did not answer in time"))
+    if let Some(answer) = held_for(held, &host, &req) {
+        return answer;
+    }
+    let (is_page_load, asked) = (loads_page(&req), req.uri.clone());
+    let following = async { follow(upstream.await.as_ref(), &namespace, req).await };
+    let Ok(followed) = tokio::time::timeout(ARROW_TIMEOUT, following).await else {
+        return plain(TIMED_OUT, "the arrow did not answer in time");
+    };
+    if !is_page_load || is_same_page(&asked, &followed.address) {
+        return followed.answer;
+    }
+    held.hold(&host, &followed.address, followed.answer, Instant::now());
+    moved_page(&followed.address)
+}
+
+fn held_for(
+    held: &HeldAnswers,
+    host: &str,
+    req: &ArrowRequest,
+) -> Option<ArrowResponse> {
+    if !loads_page(req) {
+        return None;
+    }
+    held.take(host, &req.uri, Instant::now())
+        .filter(|_| req.method.eq_ignore_ascii_case("GET"))
 }
 
 async fn follow(
     upstream: &dyn ArrowUpstream,
     namespace: &str,
     first: ArrowRequest,
-) -> ArrowResponse {
+) -> Followed {
     let mut request = first.clone();
     for _ in 0..=MOST_REDIRECTS {
-        let resp = visit(upstream, namespace, request.clone()).await;
-        match Onward::of(&resp, &request.uri, namespace) {
-            Onward::Stay if is_same_page(&first.uri, &request.uri) => return resp,
-            Onward::Stay => return arrived(&first, &request.uri, resp),
-            Onward::Inside(next) => request = redirected(request, resp.status, next),
-            Onward::Outside(site) => return left_for(&first, &site),
+        let answer = visit(upstream, namespace, request.clone()).await;
+        match Onward::of(&answer, &request.uri, namespace) {
+            Onward::Stay => {
+                return Followed {
+                    address: request.uri,
+                    answer,
+                }
+            }
+            Onward::Inside(next) => request = redirected(request, answer.status, next),
+            Onward::Outside(site) => {
+                return Followed {
+                    answer: left_for(&first, &site),
+                    address: first.uri,
+                }
+            }
         }
     }
-    plain(BAD_GATEWAY, "the arrow redirected too many times")
-}
-
-fn arrived(
-    first: &ArrowRequest,
-    address: &str,
-    resp: ArrowResponse,
-) -> ArrowResponse {
-    if loads_page(first) {
-        return moved_page(address);
+    Followed {
+        address: first.uri,
+        answer: plain(BAD_GATEWAY, "the arrow redirected too many times"),
     }
-    resp
 }
 
 fn left_for(

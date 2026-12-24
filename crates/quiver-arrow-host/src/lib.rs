@@ -27,7 +27,6 @@ mod ws_session;
 
 pub use csp::{harden, ARROW_CSP};
 pub use error::{Error, Result};
-pub use handler::handle_request;
 pub use hosts::{arrow_host, host_label, ArrowHosts};
 pub use inject::inject_shim;
 pub use ipc::{

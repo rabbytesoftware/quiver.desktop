@@ -7,12 +7,14 @@ use crate::handler::handle_request;
 use crate::hosts::ArrowHosts;
 use crate::ipc::{ProtocolRequest, ProtocolResponse};
 use crate::message::ArrowRequest;
+use crate::redirects::HeldAnswers;
 use crate::upstream::ArrowUpstream;
 
 #[derive(Clone)]
 pub struct ProtocolService {
     hosts: Arc<ArrowHosts>,
     upstream: Arc<dyn ArrowUpstream>,
+    held: Arc<HeldAnswers>,
 }
 
 impl ProtocolService {
@@ -20,11 +22,13 @@ impl ProtocolService {
         hosts: Arc<ArrowHosts>,
         upstream: Arc<dyn ArrowUpstream>,
     ) -> Self {
-        Self { hosts, upstream }
+        Self {
+            hosts,
+            upstream,
+            held: Arc::default(),
+        }
     }
 
-    /// Always produces a response (errors are 4xx/5xx pages with the CSP) with
-    /// the request's `id`.
     pub async fn answer(
         &self,
         req: ProtocolRequest,
@@ -39,6 +43,7 @@ impl ProtocolService {
         let resp = handle_request(
             std::future::ready(self.upstream.clone()),
             &self.hosts,
+            &self.held,
             request,
         )
         .await;
