@@ -19,6 +19,7 @@ pub enum IconButtonLook {
     Dialog,
     Corner,
     Art,
+    Small,
     Banner(BannerRole, Hsla),
 }
 
@@ -29,6 +30,7 @@ impl IconButtonLook {
             Self::Dialog => [28.0, 16.0, Radius::CONTROL, 0.0],
             Self::Corner => [24.0, 14.0, Radius::BADGE, 0.0],
             Self::Art => [ART_SIDE, 16.0, ART_SIDE / 2.0, 0.0],
+            Self::Small => [20.0, 12.0, Radius::BADGE, 0.0],
             Self::Banner(..) => [44.0, 18.0, Radius::CONTROL, 1.0],
         };
         IconButtonShape {
@@ -46,7 +48,9 @@ impl IconButtonLook {
         match self {
             Self::Sidebar => palette.sidebar_soft_strong,
             Self::Art => black().opacity(ART_HOVERED_WASH),
-            Self::Header | Self::Dialog | Self::Corner | Self::Banner(..) => palette.soft_strong,
+            Self::Header | Self::Dialog | Self::Corner | Self::Small | Self::Banner(..) => {
+                palette.soft_strong
+            }
         }
     }
 
@@ -61,7 +65,7 @@ impl IconButtonLook {
         };
         let filled = |background| Face { background, ..rest };
         match self {
-            Self::Header => (rest, filled(palette.soft_strong)),
+            Self::Header | Self::Small => (rest, filled(palette.soft_strong)),
             Self::Sidebar => {
                 let inked = |background| Face {
                     background,

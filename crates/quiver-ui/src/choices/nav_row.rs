@@ -1,0 +1,91 @@
+use std::rc::Rc;
+
+use gpui::prelude::*;
+use gpui::{px, App, ClickEvent, ElementId, FontWeight, SharedString, Window};
+use quiver_theme::Radius;
+
+use crate::inspect::{probe, Kind};
+use crate::pictures::icon::Icon;
+use crate::pictures::icon_name::IconName;
+use crate::style::active_quiver::ActiveQuiver;
+use crate::style::focus_ring::FocusRing;
+use crate::style::pressable::{ClickFn, Pressable};
+
+const HEIGHT: f32 = 30.0;
+const PADDING: f32 = 8.0;
+const GAP: f32 = 8.0;
+const TEXT: f32 = 13.0;
+
+#[derive(IntoElement)]
+pub struct NavRow {
+    id: ElementId,
+    on_click: ClickFn,
+    icon: IconName,
+    label: SharedString,
+    is_selected: bool,
+}
+
+impl NavRow {
+    pub fn new(
+        id: impl Into<ElementId>,
+        icon: IconName,
+        label: impl Into<SharedString>,
+        act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            on_click: Rc::new(act),
+            icon,
+            label: label.into(),
+            is_selected: false,
+        }
+    }
+
+    pub fn selected(
+        mut self,
+        is_selected: bool,
+    ) -> Self {
+        self.is_selected = is_selected;
+        self
+    }
+}
+
+impl RenderOnce for NavRow {
+    fn render(
+        self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> impl IntoElement {
+        let palette = cx.quiver().palette;
+        let (wash, chosen) = (palette.soft, palette.soft_strong);
+        let (icon, state) = match self.is_selected {
+            true => (palette.foreground, "selected"),
+            false => (palette.muted_foreground, ""),
+        };
+        let said = self.id.to_string();
+        let row = Pressable {
+            id: self.id,
+            enabled: true,
+            ring: FocusRing::around(palette.tint, Radius::CONTROL, 0.0),
+            on_click: Some(self.on_click),
+        };
+        row.element(window, cx)
+            .flex()
+            .items_center()
+            .gap(px(GAP))
+            .h(px(HEIGHT))
+            .px(px(PADDING))
+            .rounded(px(Radius::CONTROL))
+            .text_size(px(TEXT))
+            .text_color(palette.foreground)
+            .when(!self.is_selected, |row| {
+                row.hover(move |style| style.bg(wash))
+            })
+            .when(self.is_selected, |row| {
+                row.bg(chosen).font_weight(FontWeight::SEMIBOLD)
+            })
+            .child(Icon::new(self.icon).color(icon))
+            .child(self.label.clone())
+            .child(probe(said, Kind::Tab, self.label, true, state))
+    }
+}

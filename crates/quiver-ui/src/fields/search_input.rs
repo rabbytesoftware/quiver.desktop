@@ -25,6 +25,8 @@ const TEXT: f32 = 13.0;
 const PAGE_HEIGHT: f32 = 30.0;
 const PAGE_CORNER: f32 = 9.0;
 const PAGE_TEXT: f32 = 12.5;
+const ICON: f32 = 16.0;
+const PAGE_ICON: f32 = 12.0;
 const WASH: f32 = 0.07;
 const CLEAR_ICON: f32 = 12.0;
 const CLEAR_PADDING: f32 = 6.0;
@@ -174,9 +176,9 @@ impl RenderOnce for SearchInput {
             .field_probe
             .map(|id| probe(id, Kind::Input, "Search", true, seen(&value, is_focused)));
         let is_low = self.is_on_page && !self.is_tall;
-        let [height, corner, text] = match is_low {
-            true => [PAGE_HEIGHT, PAGE_CORNER, PAGE_TEXT],
-            false => [HEIGHT, Radius::FIELD, TEXT],
+        let [height, corner, text, icon] = match is_low {
+            true => [PAGE_HEIGHT, PAGE_CORNER, PAGE_TEXT, PAGE_ICON],
+            false => [HEIGHT, Radius::FIELD, TEXT, ICON],
         };
         let (ink, quiet) = match self.is_on_page {
             true => (palette.foreground, palette.muted_foreground),
@@ -214,7 +216,7 @@ impl RenderOnce for SearchInput {
             .text_color(ink)
             .text_size(px(text))
             .font_weight(FontWeight::MEDIUM)
-            .child(Icon::new(IconName::MagnifyingGlass).color(quiet))
+            .child(Icon::new(IconName::MagnifyingGlass).size(icon).color(quiet))
             .children(self.path)
             .child(div().flex_1().min_w_0().child(editor))
             .children(clear)

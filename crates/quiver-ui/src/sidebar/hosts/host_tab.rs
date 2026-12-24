@@ -1,7 +1,9 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, App, ClickEvent, ElementId, FontWeight, SharedString, Window};
+use gpui::{
+    div, px, AnyElement, App, ClickEvent, ElementId, FocusHandle, FontWeight, SharedString, Window,
+};
 use quiver_theme::Radius;
 
 use crate::pictures::icon::Icon;
@@ -11,6 +13,7 @@ use crate::sidebar::hosts::host_status::HostStatus;
 use crate::sidebar::rows::row_look::hover_wash;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::cut_short::CutShort;
+use crate::style::focus::keyed_focus;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable};
 
@@ -34,6 +37,7 @@ pub struct HostTab {
     status: Option<HostStatus>,
     is_selected: bool,
     on_click: Option<ClickFn>,
+    focus: Option<FocusHandle>,
     children: Vec<AnyElement>,
 }
 
@@ -50,6 +54,7 @@ impl HostTab {
             status: None,
             is_selected: false,
             on_click: None,
+            focus: None,
             children: Vec::new(),
         }
     }
@@ -67,6 +72,14 @@ impl HostTab {
         is_selected: bool,
     ) -> Self {
         self.is_selected = is_selected;
+        self
+    }
+
+    pub fn focus_through(
+        mut self,
+        focus: &FocusHandle,
+    ) -> Self {
+        self.focus = Some(focus.clone());
         self
     }
 
@@ -103,13 +116,16 @@ impl RenderOnce for HostTab {
                 .into_any_element(),
             None => Icon::new(self.icon).size(ICON).into_any_element(),
         };
+        let own_focus = || keyed_focus(&self.id, window, cx);
+        let focus = self.focus.clone().unwrap_or_else(own_focus);
         let tab = Pressable {
             id: self.id,
             enabled: true,
             ring: FocusRing::around(palette.tint, Radius::ROW, 0.0),
             on_click: self.on_click,
         };
-        tab.element(window, cx)
+        let (tab, ring) = tab.apart_through(&focus, window, cx);
+        tab.children(ring)
             .flex()
             .flex_col()
             .items_center()
