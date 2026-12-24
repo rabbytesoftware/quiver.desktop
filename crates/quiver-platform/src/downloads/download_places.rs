@@ -49,10 +49,10 @@ impl DownloadPlaces {
         suggested: &str,
     ) -> io::Result<DownloadPlace> {
         create_dir_all(&self.folder)?;
+        let name = self.free_name(suggested)?;
         if (self.free_space)(&self.folder)? < LEAST_FREE {
             return Err(ErrorKind::StorageFull.into());
         }
-        let name = self.free_name(suggested)?;
         self.promised.insert(name.to_lowercase());
         Ok(DownloadPlace {
             written: self.folder.join(self.while_written(&name)),

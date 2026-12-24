@@ -18,7 +18,10 @@ pub(super) fn steer(
             leave(decision, &gate);
             true
         }
-        PolicyDecisionType::Response => is_kept_out(decision, &gate),
+        PolicyDecisionType::Response if answers_with_a_file(decision, &gate) => {
+            decision.ignore();
+            true
+        }
         _ => false,
     });
 }
@@ -36,16 +39,11 @@ fn leave(
     }
 }
 
-fn is_kept_out(
+fn answers_with_a_file(
     decision: &PolicyDecision,
     gate: &PageGate,
 ) -> bool {
-    let is_a_file =
-        answered_link_of(decision).is_some_and(|link| gate.is_a_file_of_the_page(&link));
-    if is_a_file {
-        decision.ignore();
-    }
-    is_a_file
+    answered_link_of(decision).is_some_and(|link| gate.is_a_file_of_the_page(&link))
 }
 
 fn link_of(decision: &PolicyDecision) -> Option<String> {

@@ -12,12 +12,13 @@ use crate::services::arrow_windows::embedded::page::{EndedDownload, PageDownload
 pub(super) fn hear_downloads(
     view: &WebView,
     downloads: PageDownloads,
-) {
-    let Some(context) = view.webview().context() else {
-        log::warn!("Quiver does not hear how a download of an arrow's page ends");
-        return;
-    };
+) -> Result<(), String> {
+    let context = view
+        .webview()
+        .context()
+        .ok_or("nobody says how a download ends")?;
     context.connect_download_started(move |_, download| hear_its_end(download, downloads.clone()));
+    Ok(())
 }
 
 fn hear_its_end(
@@ -26,7 +27,10 @@ fn hear_its_end(
 ) {
     let has_failed = Rc::new(Cell::new(false));
     let failing = Rc::clone(&has_failed);
-    download.connect_failed(move |_, _| failing.set(true));
+    download.connect_failed(move |_, error| {
+        log::warn!("WebKitGTK gave up a download: {error}");
+        failing.set(true);
+    });
     download.connect_finished(move |download| {
         let Some(written) = download.destination() else {
             log::warn!("a download of an arrow's page ended before it had a place");

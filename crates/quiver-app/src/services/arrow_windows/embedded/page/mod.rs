@@ -53,7 +53,7 @@ impl Page {
         let builder = saving(builder, &downloads);
         let native = NativePage::open(&parent, builder.with_url(&url), look, gate)?;
         #[cfg(not(target_os = "macos"))]
-        native.hear_downloads(&downloads);
+        native.hear_downloads(&downloads)?;
         Ok(Self {
             native,
             _downloads: CutOff(downloads),

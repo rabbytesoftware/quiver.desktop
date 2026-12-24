@@ -66,10 +66,8 @@ impl NativePage {
     pub fn hear_downloads(
         &self,
         downloads: &PageDownloads,
-    ) {
-        if let Err(error) = hear_downloads(&self.view, downloads.clone()) {
-            log::warn!("Quiver does not hear the downloads of an arrow's page: {error}");
-        }
+    ) -> Result<(), String> {
+        hear_downloads(&self.view, downloads.clone()).map_err(|error| error.to_string())
     }
 
     pub fn place(

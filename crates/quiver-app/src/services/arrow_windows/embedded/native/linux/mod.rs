@@ -71,8 +71,8 @@ impl NativePage {
     pub fn hear_downloads(
         &self,
         downloads: &PageDownloads,
-    ) {
-        hear_downloads(&self.view, downloads.clone());
+    ) -> Result<(), String> {
+        hear_downloads(&self.view, downloads.clone())
     }
 
     pub fn place(

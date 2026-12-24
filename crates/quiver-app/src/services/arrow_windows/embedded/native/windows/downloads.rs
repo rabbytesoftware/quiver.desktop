@@ -18,7 +18,7 @@ pub(super) fn hear_downloads(
     downloads: PageDownloads,
 ) -> Result<()> {
     let handler = DownloadStartingEventHandler::create(Box::new(move |_, args| {
-        args.map_or(Ok(()), |args| begin(&args, &downloads))
+        args.map_or(Ok(()), |args| begin_or_cancel(&args, &downloads))
     }));
     let mut token = 0;
     unsafe {
@@ -26,6 +26,16 @@ pub(super) fn hear_downloads(
             .cast::<ICoreWebView2_4>()?
             .add_DownloadStarting(&handler, &mut token)
     }
+}
+
+fn begin_or_cancel(
+    args: &ICoreWebView2DownloadStartingEventArgs,
+    downloads: &PageDownloads,
+) -> Result<()> {
+    begin(args, downloads).or_else(|error| {
+        log::warn!("a download of an arrow's page could not begin: {error}");
+        unsafe { args.SetCancel(true) }
+    })
 }
 
 fn begin(
@@ -69,10 +79,14 @@ fn tell_its_end(
         downloads.was_given_up(written);
         return Ok(());
     }
+    let is_whole = state == COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED;
+    if !is_whole {
+        log::warn!("WebView2 gave up a download: {reason:?}");
+    }
     downloads.has_ended(&EndedDownload {
         from: address_of(download)?,
         written: Some(written.to_owned()),
-        is_whole: state == COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED,
+        is_whole,
     });
     Ok(())
 }

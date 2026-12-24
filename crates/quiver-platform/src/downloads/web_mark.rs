@@ -2,6 +2,9 @@ use std::io;
 use std::path::Path;
 
 #[cfg(target_os = "macos")]
+const DOWNLOADED_BY_A_BROWSER: &str = "0081";
+
+#[cfg(target_os = "macos")]
 pub(super) fn mark_as_from_the_web(file: &Path) -> io::Result<()> {
     use std::ffi::CString;
     use std::os::unix::ffi::OsStrExt as _;
@@ -11,7 +14,7 @@ pub(super) fn mark_as_from_the_web(file: &Path) -> io::Result<()> {
     let now = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .map_err(io::Error::other)?;
-    let mark = format!("0081;{:08x};Quiver;", now.as_secs());
+    let mark = format!("{DOWNLOADED_BY_A_BROWSER};{:08x};Quiver;", now.as_secs());
     let marked = unsafe {
         libc::setxattr(
             file.as_ptr(),
