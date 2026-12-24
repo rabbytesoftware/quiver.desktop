@@ -703,3 +703,8 @@ Closing the window asks the arrow to stop, and "Open" can be pressed before it h
 - Once Core says that the arrow is stopping, no window opens. "Open" then shows the arrow's page.
 
 The stop is never taken back: Core may have ended the arrow already, and nobody asked for a new start.
+
+## 2026-12-24 — The answer to a follow
+
+`AppModel` hears whether a follow or an unfollow went well, so it is told after the person has left the page too. The
+page, if it is still there, only gives its button back.

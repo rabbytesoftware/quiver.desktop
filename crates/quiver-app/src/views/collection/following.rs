@@ -1,25 +1,9 @@
 use gpui::Context;
-use quiver_state::i18n::en::design;
-use quiver_state::i18n::{Key, Params};
 use quiver_state::queries::mutations::Mutations;
-use quiver_ui::ToastKind;
 
+use super::follow_asked::FollowAsked;
 use super::CollectionView;
 use crate::bridge::spawn_action;
-
-fn told(is_followed: bool) -> Key {
-    match is_followed {
-        true => design::COLLECTION_FOLLOWED,
-        false => design::COLLECTION_UNFOLLOWED,
-    }
-}
-
-fn failed(is_followed: bool) -> Key {
-    match is_followed {
-        true => design::COLLECTION_FOLLOW_FAILED,
-        false => design::COLLECTION_UNFOLLOW_FAILED,
-    }
-}
 
 impl CollectionView {
     pub(super) fn set_followed(
@@ -27,13 +11,20 @@ impl CollectionView {
         is_followed: bool,
         cx: &mut Context<Self>,
     ) {
+        let Some(detail) = self.detail.snapshot().data else {
+            return;
+        };
         let app = self.app.read(cx);
         let handle = app.handle().clone();
         let mutations = Mutations::new(app.services.api.clone(), app.services.queries.clone());
-        let is_demo = app.demo;
-        if is_demo {
+        if app.demo {
             self.flip_demo(is_followed);
         }
+        let asked = FollowAsked {
+            id: self.id.clone(),
+            name: detail.item.name,
+            is_followed,
+        };
         let id = self.id.clone();
         let request = async move {
             match is_followed {
@@ -43,36 +34,31 @@ impl CollectionView {
         };
         self.is_follow_pending = true;
         cx.notify();
-        spawn_action(cx, &handle, request, move |view: &mut Self, result, cx| {
-            view.is_follow_pending = false;
-            cx.notify();
-            match result {
-                Ok(()) => view.tell(ToastKind::Success, told(is_followed), cx),
-                Err(error) => {
-                    log::warn!("following {} failed: {error}", view.id);
-                    if is_demo {
-                        view.flip_demo(!is_followed);
-                    }
-                    view.tell(ToastKind::Error, failed(is_followed), cx);
-                }
-            }
+        let page = cx.weak_entity();
+        self.app.update(cx, |_, cx| {
+            spawn_action(cx, &handle, request, move |app, answer, cx| {
+                asked.tell(&answer, app, cx);
+                let Some(page) = page.upgrade() else {
+                    return;
+                };
+                let goes_back = app.demo && answer.is_err();
+                page.update(cx, |page, cx| {
+                    page.follow_answered(goes_back.then_some(!is_followed), cx);
+                });
+            });
         });
     }
 
-    fn tell(
-        &self,
-        kind: ToastKind,
-        key: Key,
+    fn follow_answered(
+        &mut self,
+        back_to: Option<bool>,
         cx: &mut Context<Self>,
     ) {
-        let Some(detail) = self.detail.snapshot().data else {
-            return;
-        };
-        let name = Params::new().with("name", detail.item.name);
-        self.app.update(cx, |app, cx| {
-            let words = app.translator.t_with(key, &name);
-            app.show_toast(kind, words, cx);
-        });
+        self.is_follow_pending = false;
+        if let Some(is_followed) = back_to {
+            self.flip_demo(is_followed);
+        }
+        cx.notify();
     }
 
     fn flip_demo(
@@ -84,5 +70,88 @@ impl CollectionView {
                 detail.item.followed = is_followed;
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use gpui::{Empty, Entity, TestAppContext, VisualTestContext};
+    use quiver_state::core_api::{ApiError, FakeCoreApi, Method};
+    use quiver_ui::ToastKind;
+    use tokio::sync::Notify;
+
+    use super::*;
+    use crate::model::AppModel;
+    use crate::views::collection::tests::GAMES;
+    use crate::views::showing::{click, show};
+    use crate::views::starting::testing::{core_app, wait_for};
+
+    const FOLLOW: &str = "/v0/collection/github.com%2Frabbyte%2Fgame-servers/follow";
+    const REFUSED: &str = "Couldn't unfollow Game Servers";
+
+    fn refuses_when_told(core: &FakeCoreApi) -> Arc<Notify> {
+        let answers = Arc::new(Notify::new());
+        let held = answers.clone();
+        core.route_fn(Method::Delete, FOLLOW, move |_| {
+            let held = held.clone();
+            async move {
+                held.notified().await;
+                Err(ApiError::new("no answer", 503))
+            }
+        });
+        answers
+    }
+
+    async fn until_refused(
+        app: &Entity<AppModel>,
+        window: &mut VisualTestContext,
+    ) {
+        let told = Some((ToastKind::Error, REFUSED.into()));
+        wait_for(app, window, |app| app.toast() == told).await;
+        window.run_until_parked();
+    }
+
+    fn drawn(
+        view: &Entity<CollectionView>,
+        window: &VisualTestContext,
+    ) -> (Option<bool>, bool) {
+        view.read_with(window, |view, _| {
+            let read = view.detail.snapshot().data;
+            let is_followed = read.map(|read| read.item.followed);
+            (is_followed, view.is_follow_pending)
+        })
+    }
+
+    #[gpui::test]
+    async fn the_demo_flips_at_once_and_back_when_it_is_refused(cx: &mut TestAppContext) {
+        let (app, core) = core_app(cx);
+        let answers = refuses_when_told(&core);
+        let shown = app.clone();
+        let (view, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
+        assert_eq!(drawn(&view, window), (Some(true), false));
+        click(window, "collection.follow");
+        assert_eq!(drawn(&view, window), (Some(false), true));
+        answers.notify_one();
+        until_refused(&app, window).await;
+        assert_eq!(drawn(&view, window), (Some(true), false));
+    }
+
+    #[gpui::test]
+    async fn a_refusal_is_told_after_the_page_was_left(cx: &mut TestAppContext) {
+        let (app, core) = core_app(cx);
+        let answers = refuses_when_told(&core);
+        let shown = app.clone();
+        let (view, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
+        click(window, "collection.follow");
+        core.wait_call(Method::Delete, FOLLOW).await;
+        let page = view.downgrade();
+        drop(view);
+        window.update(|window, cx| window.replace_root(cx, |_, _| Empty));
+        window.run_until_parked();
+        assert!(page.upgrade().is_none());
+        answers.notify_one();
+        until_refused(&app, window).await;
     }
 }
