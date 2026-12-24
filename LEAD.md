@@ -53,3 +53,12 @@ From the design review of 1245df23; its earlier points are fixed. Fix each, with
 5. dropping.rs:50, :129 and :178 still use the case-sensitive `row_named`, though docs/decision-log.md:739 says a row is known when its repository is written in other capitals. The card is then added again, says "Added", and is never placed where it was dropped. Use `is_same_arrow` in all three.
 6. "Each row is asked about" can lose a question: for an app with extensions the question is Quiver's own dialog under one id (views/removal/mod.rs:60), and a second one replaces the first, which is then never answered (model/modals.rs:19-20). On Windows and Linux two system alerts would show at once. Ask one after the other: the next question comes when the one before is answered. Test it with two apps that have extensions, and with one of each kind.
 A rules review is still being read; its points may follow. Then FINISHED with the new hash.
+
+## 18:40Z
+From the rules review of 1245df23. Fix each, with a test where it behaves. Paths under crates/quiver-app/src/ unless they start with quiver-.
+7. views/sidebar/parts/drag/aiming.rs:89-106, `aim`: with a row or card held still and the list scrolled by wheel or trackpad, the mark is made from the row places of the frame before the scroll and no further frame is asked for. The line stays on the old row while the drop reads the new places, so it lands elsewhere. Ask for one more frame when the scroll offset differs from the one the places were drawn at. Test it with a wheel event.
+8. dropping.rs:147, :174-192: a place that waits for its arrow never expires. When the add failed, or the arrow was removed before it was listed, a later Get of the same arrow jumps to the old place. Drop the entry when its add can no longer arrive: on a refusal, a removal, or a newer add of the same arrow.
+9. views/carried_arrow/left_on_page.rs:25: a press at the edge of a row that moved less than 8 points onto the page still asks to remove the app. The page ignores a row that was never lifted.
+10. dropping.rs:66-68: the second press of a double click on a folder that moves 2 to 8 points toggles it and shows no name field. It must rename, like a still double click.
+11. Depth: views/starting/adding.rs:25-28 (closure, closure, `if`) and quiver-ui/src/fields/search_input.rs:207-216 are three levels; dropping.rs:174-181 and quiver-state/src/store/arrows.rs:45-49 nest a third closure. Move the inner part into named functions.
+Both reviews are now in: points 3 to 11. Then FINISHED with the new hash.
