@@ -15,3 +15,11 @@ J10. `filling()` exists three times (quiver-ui/src/tiles/tile_art.rs:243, large/
 J11. tile_art.rs:107: `Oklch::new(0.45, 0.17, ..)` in `letter_ink` needs names again.
 J12. model/app_model.rs:141-153: `visit` changes the history and answers whether it did. Split the question from the change.
 A design review is still being read; its points may follow.
+
+## 18:49Z
+From the design review of d22354a4. Fix each, with a test. Paths under crates/quiver-app/src/ unless they start with quiver-.
+J13. The picture flies home only on Back. Whatever leaves an arrow page flies it back when its card is on the page that comes and in view: the tabs, a link of the sidebar, Forward to a list. model/app_model.rs: `visit()` (141-152) and `forward()` (200) as well as `back()`. Going forward into an arrow page doesn't fly; only opening one from its card does.
+J14. quiver-ui/src/motion/flights/landing.rs:10 accepts a card that is only partly in view, so the picture lands cut at the edge. Fly home only to a card that is wholly in view.
+J15. Downloads: the places are named after the job (`downloads.tile.{job_id}`, `downloads.current:{namespace}`), so when the job moves between current, queue and finished while its page is open, the flight home finds nothing. Name a place after the arrow it opens, as docs/decision-log.md says. When two cards of one page open the same arrow, one of them is the place.
+J16. flight_way.rs:24: the curve of the flight is cubic-bezier(.2,.8,.2,1), not the sidebar's. This replaces what I wrote before.
+Both reviews are now in: J6 to J16. Then say so in STATUS.md with the hash and wait for the parts.
