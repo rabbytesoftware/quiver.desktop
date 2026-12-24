@@ -122,6 +122,42 @@ mod tests {
         std::iter::once(picked).chain(auto)
     }
 
+    fn lowest_muted(
+        (tokens, coat): &(Tokens, WindowCoat),
+        wash: Color,
+    ) -> f32 {
+        let veil = color_of(coat.veil.expect("a veil"));
+        let over = |desktop: Color| {
+            let seen = color_of(solid(coat)).over(veil.over(desktop));
+            contrast(tokens.sidebar_muted_foreground, wash.over(seen))
+        };
+        over(Color::BLACK).min(over(Color::WHITE))
+    }
+
+    #[test]
+    fn on_windows_muted_text_reads_and_on_a_row_s_wash_too() {
+        const CLEAR: Color = Color::rgba(0.0, 0.0, 0.0, 0.0);
+        const FLOORS: [(Mode, f32, f32); 2] = [(Mode::Light, 4.2, 4.0), (Mode::Dark, 4.0, 3.8)];
+        for (mode, plain, washed) in FLOORS {
+            for look in sidebar_looks(mode) {
+                let ratios = [CLEAR, look.0.sidebar_soft].map(|wash| lowest_muted(&look, wash));
+                assert!(ratios[0] >= plain, "{mode:?} {look:?}: {ratios:?}");
+                assert!(ratios[1] >= washed, "{mode:?} {look:?}: {ratios:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn only_windows_glass_changes_muted_text() {
+        for mode in MODES {
+            let [clear, opaque, untinted] =
+                [Backing::Translucent, Backing::Opaque, Backing::Untinted]
+                    .map(|backing| Tokens::neutral(mode, backing).sidebar_muted_foreground);
+            assert_eq!(clear, opaque, "{mode:?}");
+            assert_ne!(clear, untinted, "{mode:?}");
+        }
+    }
+
     #[test]
     fn on_windows_the_sidebar_reads_over_a_black_and_a_white_desktop() {
         for mode in MODES {

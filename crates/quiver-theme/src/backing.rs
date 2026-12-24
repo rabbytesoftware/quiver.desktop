@@ -3,7 +3,9 @@ use crate::gradient::{Backing, SpaceTheme, Tint as Solved};
 use crate::painted::conditions;
 use crate::tokens::{Mode, Tokens};
 
-pub const fn window_backing() -> Backing {
+const MUTED_INK_SHARE: f32 = 0.9;
+
+pub const fn system_backing() -> Backing {
     if cfg!(target_os = "macos") {
         return Backing::Translucent;
     }
@@ -48,6 +50,20 @@ impl Tokens {
             ..self
         }
     }
+
+    pub(crate) fn with_muted_text_over(
+        self,
+        backing: Backing,
+    ) -> Self {
+        if backing != Backing::Untinted {
+            return self;
+        }
+        let ink = self.sidebar_foreground.with_alpha(MUTED_INK_SHARE);
+        Self {
+            sidebar_muted_foreground: ink.over(self.sidebar_muted_foreground),
+            ..self
+        }
+    }
 }
 
 #[cfg(test)]
@@ -62,7 +78,7 @@ mod tests {
             "windows" => Backing::Untinted,
             _ => Backing::Opaque,
         };
-        assert_eq!(window_backing(), wanted);
+        assert_eq!(system_backing(), wanted);
     }
 
     #[test]

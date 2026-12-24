@@ -41,7 +41,8 @@ pub fn painted_tokens(
         ground: opaque(solved.solid()),
         ..seen
     };
-    let inked = with_ink(grounded, mode, [ink, muted].map(color_of));
+    let inked = with_ink(grounded, mode, [ink, muted].map(color_of))
+        .with_muted_text_over(conditions.backing());
     with_accent(inked, mode, opaque(solved.accent()))
 }
 

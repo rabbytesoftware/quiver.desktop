@@ -1,4 +1,3 @@
-use crate::art::edge_color::covering;
 use crate::art::picture::{mean, Picture};
 use crate::color::{Color, Oklch};
 
@@ -34,11 +33,6 @@ pub fn dominant_color(picture: &Picture) -> Option<Color> {
         .enumerate()
         .max_by(|(_, first), (_, second)| first.total_cmp(second))?;
     mean(bins[heaviest].iter().copied())
-}
-
-pub fn covering_color(picture: &Picture) -> Option<Color> {
-    let colors: Vec<[u8; 3]> = picture.all().collect();
-    covering(&colors).map(|found| found.color)
 }
 
 fn bin_of(hue: f32) -> usize {
@@ -80,13 +74,5 @@ mod tests {
         assert_eq!(dominant(&[([20, 20, 20], 50), ([200, 200, 200], 50)]), None);
         let speck = dominant(&[([20, 20, 20], 995), ([220, 40, 40], 5)]);
         assert_eq!(speck, None, "a speck is not a colour of the icon");
-    }
-
-    #[test]
-    fn the_covering_colour_may_be_grey() {
-        let pixels = pixels(&[([240, 240, 240], 60), ([220, 40, 40], 40)]);
-        let picture = Picture::new(100, 1, &pixels).expect("a picture");
-        let found = covering_color(&picture);
-        assert_eq!(found, Some(Color::from_bytes([240, 240, 240])));
     }
 }

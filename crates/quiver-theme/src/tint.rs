@@ -1,6 +1,7 @@
 use crate::backing::resting_pane_alpha;
 use crate::color::{Color, Oklch};
 use crate::gradient::Backing;
+use crate::lightness::Lightness;
 use crate::signals::Signals;
 use crate::tokens::{Mode, Tokens};
 
@@ -13,12 +14,6 @@ const HALF_TURN: f32 = 180.0;
 pub struct Tint {
     hue: f32,
     strength: f32,
-}
-
-#[derive(Debug, Clone, Copy)]
-struct Lightness {
-    accent: f32,
-    block: f32,
 }
 
 impl Tint {
@@ -82,34 +77,14 @@ impl Tint {
         mode: Mode,
         backing: Backing,
     ) -> Tokens {
-        let lightness = match mode {
-            Mode::Light => Lightness {
-                accent: 0.5,
-                block: 0.5,
-            },
-            Mode::Dark => Lightness {
-                accent: 0.78,
-                block: 0.4,
-            },
-        };
-        self.lit(mode, backing, lightness)
+        self.lit(mode, backing, Lightness::tinted(mode))
     }
 
     pub(crate) fn neutral_tokens(
         mode: Mode,
         backing: Backing,
     ) -> Tokens {
-        let lightness = match mode {
-            Mode::Light => Lightness {
-                accent: 0.22,
-                block: 0.22,
-            },
-            Mode::Dark => Lightness {
-                accent: 0.93,
-                block: 0.3,
-            },
-        };
-        Self::GREY.lit(mode, backing, lightness)
+        Self::GREY.lit(mode, backing, Lightness::neutral(mode))
     }
 
     fn lit(
@@ -122,7 +97,9 @@ impl Tint {
             Mode::Light => self.light(lightness),
             Mode::Dark => self.dark(lightness),
         };
-        solid.with_pane_alpha(mode, resting_pane_alpha(mode, backing))
+        solid
+            .with_pane_alpha(mode, resting_pane_alpha(mode, backing))
+            .with_muted_text_over(backing)
     }
 
     fn at(

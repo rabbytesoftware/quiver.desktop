@@ -1,6 +1,8 @@
 use crate::art::dominant_color::is_real;
 use crate::art::edge_color::{bottom_edge, covering, left_edge, left_samples};
+use crate::art::foot::Foot;
 use crate::art::picture::Picture;
+use crate::art::side::Side;
 use crate::color::{Color, Oklch};
 use crate::contrast::{ink_on, NEAR_BLACK};
 use crate::tint::Tint;
@@ -12,21 +14,9 @@ const FOOT_BAR_ON_LIGHT: f32 = 0.52;
 const FOOT_BAR_ON_DARK: f32 = 0.84;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Side {
-    Flat(Color),
-    Gradient([Color; 6]),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Surface {
     side: Side,
     bottom: Color,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Foot {
-    pub ink: Color,
-    pub bar: Color,
 }
 
 impl Surface {
