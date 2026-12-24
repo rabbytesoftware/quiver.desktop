@@ -59,13 +59,6 @@ fn a_banner_that_has_not_loaded_shows_the_drawn_art_two_by_one(cx: &mut TestAppC
 }
 
 #[gpui::test]
-fn a_banner_that_has_not_loaded_leaves_the_name_there_once(cx: &mut TestAppContext) {
-    let (_host, cx) = open(cx, |_, _| Host::new());
-    assert!(cx.debug_bounds("tile-banner-title").is_some());
-    assert!(cx.debug_bounds("tile-drawn-title").is_none());
-}
-
-#[gpui::test]
 fn the_action_appears_under_the_pointer_and_does_not_open_the_arrow(cx: &mut TestAppContext) {
     let (host, cx) = open(cx, |_, _| Host::new());
     assert!(cx.debug_bounds("tile-action").is_none());

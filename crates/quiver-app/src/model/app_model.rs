@@ -17,7 +17,7 @@ use quiver_state::sidebar::{HostCrossing, Overview, OverviewEvent};
 use quiver_state::theme::NamedArt;
 use quiver_ui::{Flight, ToastKind};
 use tokio::runtime::Handle;
-use tokio::sync::Semaphore;
+use tokio::sync::{oneshot, Semaphore};
 
 use super::app_handle::AppHandle;
 use super::arrow_opening::AskedDialog;
@@ -48,6 +48,7 @@ pub struct AppModel {
     pub remote_control: RemoteControl,
     pub overview: Overview,
     pub crossing: Store<HostCrossing>,
+    pub(super) host_asked: Option<oneshot::Receiver<()>>,
     pub hosting: ArrowWindowsState,
     pub landings: AwaitedLandings,
     pub removal_turns: Arc<Semaphore>,
@@ -103,6 +104,7 @@ impl AppModel {
             remote_control,
             overview: Overview::Closed,
             crossing,
+            host_asked: None,
             hosting: ArrowWindowsState::default(),
             landings: AwaitedLandings::default(),
             removal_turns: Arc::new(Semaphore::new(REMOVALS_ASKED_AT_ONCE)),

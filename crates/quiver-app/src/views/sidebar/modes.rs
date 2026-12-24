@@ -132,6 +132,21 @@ mod tests {
     }
 
     #[gpui::test]
+    async fn the_tab_of_the_page_is_drawn_lit_in_the_sidebar(cx: &mut TestAppContext) {
+        let app = demo_app(cx).await;
+        cx.update(|cx| wear(cx, quiver_theme::Mode::Light));
+        app.update(cx, |app, cx| {
+            let id = "github.com/acme/picks".into();
+            app.navigate(Route::Collection { id }, cx);
+        });
+        let (_, cx) = shown(&app, cx);
+        assert!(cx.debug_bounds("sidebar.mode.discover").is_some());
+        assert!(cx.debug_bounds("mode-pill").is_none());
+        press("sidebar.mode.library", cx);
+        assert!(cx.debug_bounds("mode-pill").is_some());
+    }
+
+    #[gpui::test]
     async fn a_host_without_downloads_has_no_tab_for_them(cx: &mut TestAppContext) {
         let app = demo_app(cx).await;
         cx.update(|cx| wear(cx, quiver_theme::Mode::Light));

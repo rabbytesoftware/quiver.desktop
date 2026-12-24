@@ -33,6 +33,11 @@ impl Arrival {
         Some(ParentHandle::new(Source::Known(xlib(id)), window))
     }
 
+    #[cfg(target_os = "linux")]
+    pub fn id(self) -> Option<u32> {
+        u32::try_from(x11_lookup::biggest_except(&self.before)?).ok()
+    }
+
     #[cfg(not(target_os = "linux"))]
     pub fn of(
         self,

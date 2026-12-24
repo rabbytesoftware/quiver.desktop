@@ -8,6 +8,7 @@ use crate::window::{close_window, ClosedBy, ARROW_HEADER};
 
 pub(super) struct ArrowView {
     arrow: String,
+    title: String,
     windows: ArrowWindows,
     header: AnyView,
     focus: FocusHandle,
@@ -17,6 +18,7 @@ impl ArrowView {
     pub fn new(
         windows: ArrowWindows,
         arrow: String,
+        title: String,
         header: AnyView,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -34,8 +36,12 @@ impl ArrowView {
             window.defer(cx, move |window, _| window.focus(&focus));
         })
         .detach();
+        let shown_in = window.window_handle().window_id();
+        cx.on_release(move |_, _| crate::e2e_bridge::window_closed(shown_in))
+            .detach();
         Self {
             arrow,
+            title,
             windows,
             header,
             focus,
@@ -56,10 +62,11 @@ impl ArrowView {
 impl Render for ArrowView {
     fn render(
         &mut self,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        div()
+        crate::e2e_bridge::frame_painted(window, &self.title);
+        let root = div()
             .track_focus(&self.focus)
             .key_context(ARROW_WINDOW)
             .on_action(|_: &CloseWindow, window, cx| {
@@ -79,7 +86,10 @@ impl Render for ArrowView {
                     .flex_none()
                     .child(self.header.clone()),
             )
-            .child(self.page())
+            .child(self.page());
+        #[cfg(feature = "e2e-bridge")]
+        let root = root.child(crate::e2e_bridge::settle_marker());
+        root
     }
 }
 

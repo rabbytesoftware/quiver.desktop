@@ -39,20 +39,23 @@ docker compose -f docker/e2e/docker-compose.yml up --build                      
 3. Stands up the local GitHub stand-in (`fixtures/upstream-up.sh`): `github.com` resolves to it inside the box.
 4. For every test in `cargo test -p quiver-e2e --test scenarios -- --list`: kills leftovers, wipes
    `QUIVER_E2E_TMP`, reseeds the upstream baseline (quiver.core release 1, quiver.desktop's `ARROW.md`, the
-   fixture arrows; tests named `*generic_outdated_badge*` also get core release 2, `*arrow_apps*` get quiver.chat
-   and the echo/short/static fixtures) and runs that one test with `--exact`.
+   fixture arrows; tests named `*generic_outdated_badge*` also get core release 2, `*arrow_apps*` and `*arrow_window*` get
+   quiver.chat and the echo/short/static fixtures) and runs that one test with `--exact`.
 
 Environment the tests read (same names the WebDriver runner exported): `QUIVER_E2E_APP_BINARY` (the installed
 `quiverdesktop`), `QUIVER_E2E_TMP`, `QUIVER_E2E_BUILD_CHANNEL`, `QUIVER_E2E_FIXTURE_NS`, `QUIVER_E2E_REQUIRED_NS`,
 `QUIVER_E2E_UPDATABLE_NS`, `QUIVER_E2E_VERSION_CHECK_TTL`, `QUIVER_E2E_RESULTS`, `QUIVER_E2E_UPSTREAM_STATE`,
 `QUIVER_E2E_UPSTREAM_LOG`, `QUIVER_E2E_CORE_MANIFEST`, `QUIVER_E2E_CORE_TAGS`, `QUIVER_E2E_CORE_ASSETS`,
 `QUIVER_E2E_CORE_ASSET`, `QUIVER_E2E_CHAT_NS`/`_MANIFEST`, `QUIVER_E2E_ECHO_NS`, `QUIVER_E2E_SHORT_NS`,
-`QUIVER_E2E_STATIC_NS`, `QUIVER_E2E_TCP_PORT`; plus `QUIVER_E2E_TEST_NAME` (new). Results land in
+`QUIVER_E2E_STATIC_NS`, `QUIVER_E2E_TCP_PORT`, `QUIVER_E2E_ARROWS` (the folder of the fixture arrows); plus `QUIVER_E2E_TEST_NAME` (new). Results land in
 `docker/e2e/results/native/` (`SUMMARY.txt`, one `.log` and one directory per test, `upstream.log`, daemon logs, a
 final screenshot).
 
 The stand-in serves whatever sits in a release's directory at `releases/download/<tag>/<asset>` (including the
 `checksums.txt` quiver.core verifies against) and answers `releases/expanded_assets/<tag>`.
+
+`queue`, `update_running`, `dependency_job` and `port_added` are about Core's download queue. A Core without
+`/v0/download` fails the first three with "this Core has no queue".
 
 Not ported from the WebDriver era: shell scenarios 2 (sideload), 3 (desktop update) and the quit-lifecycle one
 clicked the Tauri window with xdotool and read pixels (`find-button.py`); they, and `demo-up.sh`, were deleted and
@@ -60,27 +63,33 @@ are expected as Rust tests over the bridge. `scenarios/scenario-1-core-self-upda
 
 ## Writing a scenario (`crates/quiver-e2e/tests/`)
 
-`tests/scenarios.rs` is the one test target (`--test scenarios`); each scenario is a file in `tests/scenarios/` pulled
-in with `#[path]`, and everything they share is in `tests/support/` (reuse it, do not copy it):
+`tests/scenarios.rs` is the one test target (`--test scenarios`); each scenario is a file in `tests/scenarios/`, in
+the folder of what it is about, pulled in with `#[path]`. Everything they share is in `tests/support/` (reuse it, do
+not copy it):
 
 | Module | What it gives |
 | --- | --- |
 | `env` | `Env::load("name")`: reads the `QUIVER_E2E_*` names the box exports. Returns `None` after printing `SKIP ...` when `QUIVER_E2E_APP_BINARY` is unset, so plain `cargo test` stays green: `let Some(env) = Env::load("x") else { return };`. `required(NAME)` / `optional(NAME)` read the other variables. |
-| `home` | `Home::fresh(&env, name)`: a wiped `$QUIVER_E2E_TMP/<name>` (HOME; `QUIVER_HOME` is `<HOME>/.quiver`), with the version-check TTL config; `socket()`, `self_binary()`, `daemon_log()`, `env()`. |
-| `app` | `App::launch(&env, &home)` starts the app with the bridge env and connects; `wait_ready()`, `signal`, `route`, `node`, `matching(filter)`, `gone`, `find`, `click`, `enter_text`, `with_prefix`, `shot(name)` (PNG into `$QUIVER_E2E_RESULTS/<test>/`). All waits are bridge signals or `wait.node`. |
-| `daemon` | `Daemon::unix(socket)` / `Daemon::tcp(port)` (+ `with_bearer`): plain HTTP to a quiver.core, not through the app. |
+| `home` | `Home::fresh(&env, name)`: a wiped `$QUIVER_E2E_TMP/<name>` (HOME; `QUIVER_HOME` is `<HOME>/.quiver`), with the version-check TTL config; `socket()`, `self_binary()`, `daemon_log()`, `env()`, `stand_in(program, script)` for a program Quiver would start. When it goes, also after a failure, it ends every process that lives in it, keeps Core's logs beside the pictures and removes the folder. |
+| `app` | `App::launch(&env, &home)` starts the app with the bridge env and connects; `wait_ready()`, `signal`, `route`, `node`, `matching(filter)`, `gone`, `until_state(what, holds)`, `find`, `click`, `enter_text`, `with_prefix`, `shot(name)` (PNG into `$QUIVER_E2E_RESULTS/<test>/`). All waits are bridge signals, `wait.node` or `wait.state`. |
+| `daemon` | `Daemon::unix(socket)` / `Daemon::tcp(port)` (+ `with_bearer`): plain HTTP to a quiver.core, not through the app. `until(what, limit, check)` looks once, and again after every message of Core's WebSocket channels (`core_events`). |
 | `arrows` | the arrow API of a daemon: `arrow`, `wait_arrow`, `channels`, `library`, `check_now`, `add`, `runtime`. |
-| `upstream` | the GitHub stand-in: `Upstream::load()`, `publish_core_release(tag)`, `publish_repo_tag(repo, tag)`, `hits(path)`, `core_tags()`. |
+| `upstream` | the GitHub stand-in: `Upstream::load()`, `publish_core_release(tag)`, `publish_repo_tag(repo, tag)`, `publish_manifest(repo, tag, file)`, `hits(path)`, `core_tags()`. `hold(repo, tag, asset)` gives a `Gate`: every download of that file stops in its middle, `reached()` waits until one does and `open()` lets them go on. Core gives up on a download after 30 seconds without a byte. |
 | `procs` | `alive`, `pgrep`, `daemon_version`, `kill`. |
-| `wait` | `eventually`: the one bounded re-read, used ONLY for what happens inside another process (the daemon's API, the file system) and which the app does not signal. UI conditions never use it. |
+| `arrow_windows`, `sandbox` | the windows of arrows as the X server sees them: `wait_window(title)`, `wait_no_window(title)`, `window_titled(title)`; and what the app knows of them (`wait_open`, `wait_served`). `x_events` waits for the server's own events. |
+| `checks` | `printed` (what an arrow prints, from Core's output channel), `queue` (the jobs of the download queue), `server` (whether an arrow answers on its port). |
+| `desktop` | the desktop around Quiver: `browser` (a stand-in for `xdg-open`), `native_menu`, `window_manager`. |
+| `folder_events`, `process_end` | what the file system says (`Home::until(what, limit, check)` is the way in) and the end of a process (`end_of(pid)`). |
+| `wait` | `within(what, limit, wait)`: a time limit that ends a wait which failed. Nothing here sleeps or asks again by the clock. |
 
 Per-test isolation comes from `run-native.sh` (it runs every test alone with `--exact`, a wiped `QUIVER_E2E_TMP`, a
 freshly seeded stand-in, and `QUIVER_E2E_TEST_NAME`). Ids the views report are listed in
 `crates/quiver-app/src/views/README.md`; the ones the scenarios rely on beyond the screen/tile/sidebar ones are
 `sidebar.build` (state: `core <build>; app <build>`), `console.line.<n>` (label: the row text, state: `log:<level>`,
 `cmd`, `out:stdout|stderr`, `note:<tone>`), `consent` (the dialog that asks for permissions, label: its title) with
-`consent.confirm` and `consent.cancel`, `remote.toast` (label: what it says) with
-`remote.toast.close` while it is pinned, `tile.<namespace>.badge` (label: the badge text) and the `[focused]`
+`consent.confirm`, `consent.cancel` and `consent.port.<port>` (state: the service that opens it, empty for the arrow
+itself), `remote.toast` (label: what it says) with `remote.toast.close` while it is pinned,
+`tile.<namespace>.badge` (label: the badge text) and the `[focused]`
 suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `connection.ready:<id>`,
 `route:<path>`.
 
@@ -129,16 +138,24 @@ A row that shows a value has it as the label of `<row>.value`.
 | Settings | `arrow.settings`, `arrow.settings.{general,variables,version,extensions,dependencies}` (state `selected`), `arrow.settings.value.<variable>` (state `value=<value>`, empty for a secret), `arrow.settings.version.{channel,version}`, `arrow.settings.{apply,cancel,close,update,uninstall,remove,ask-again}`, for an extension `arrow.settings.<action>.<ns>`, `arrow.settings.uninstall.<ns>` and what it offers after a refusal, `arrow.settings.<action>-anyway.<ns>` or `arrow.settings.configure.<ns>` |
 | Inspect | `arrow.inspect`, `arrow.inspect.{what-it-does,manifest}` (state `selected`), `arrow.inspect.platform`, `arrow.inspect.close` |
 
-The window of an arrow is not on the bridge. The scenarios see it in `state.dump` (`arrowWindows`) and in the tree of
-X windows, where it has the arrow's name as its title.
+### Ids of an arrow's own window
+
+| Part | Ids |
+| --- | --- |
+| The window | `arrow-window.<ns>` (label: the name) |
+| Its header | `arrow-window.<ns>.state` (label: the state in words), `arrow-window.<ns>.details`, `arrow-window.<ns>.stop` |
+
+They are asked for like every other id, whichever window is in front, and are gone with the window. The page below the
+header is the arrow's own and has no ids. `state.dump` has the open windows and what their pages asked for
+(`arrowWindows`), and in the tree of X windows a window has the arrow's name as its title.
 
 ## Bridge protocol
 
 Newline-delimited JSON-RPC 2.0 over TCP, `127.0.0.1:<port>`. The app prints `QUIVER_BRIDGE_PORT=<port>` on stdout
 when it listens (`QUIVER_E2E_PORT=0` picks a free port). Element ids are the stable ids components report.
-A click, a scroll and a screenshot are for the main window; it is brought forward first when another one has the
-keyboard.
-`cargo xtask check-ids` fails when a scenario asks for an id the app never reports.
+A click, a pointer and a scroll go to the window that shows the element, which is brought forward first. An
+element outside its window is waited for and then refused: scroll to it. Keys, a resize and a screenshot are for the
+main window.
 Source of truth: `crates/quiver-e2e/src/protocol.rs` and `server.rs`.
 
 | Method | Params | Result |
@@ -153,11 +170,27 @@ Source of truth: `crates/quiver-e2e/src/protocol.rs` and `server.rs`.
 | `wait.signal` | `{signal, timeout_ms}` | waits for a named, latched app signal. Never a sleep; error `-32001` on timeout |
 | `wait.node` | `{id? , prefix?, label_contains?, state_contains?, y_lt?, y_gt?, enabled?, present, timeout_ms}` | waits for an element matching the filter to appear (or, with `present: false`, for none to match); returns the node |
 | `state.dump` | | JSON snapshot of the app state |
+| `wait.state` | `{after, timeout_ms}` | `{revision, state}`: the same snapshot, once its number is above `after` (`0` answers at once). Error `-32001` on timeout |
 | `logs.recent` | `{n}` | last `n` lines of the app's log, as they are in its file |
 | `window.screenshot` | | `{png_base64}` |
 | `window.resize` | `{width, height}` | `{}` |
 
 Unknown method: `-32601`. Tests never sleep: they wait on `wait.signal` / `wait.node`.
+
+## The ids are checked
+
+`cargo xtask check-ids` (`make check-ids`, part of the gate) fails when a scenario asks for an id the app never reports.
+It reads the source of both. From the scenarios it takes whatever is passed to `click`, `node`, `find`, `gone`, `hover`,
+`scroll`, `type_into`, `enter_text`, `with_prefix` and the like, and the `id` and `prefix` of a filter: a text, a
+`format!`, a constant, or a variable that was given one of them in the same function. Any other text that begins like
+an id of the app is checked too.
+
+What it can't see:
+
+- An id that is put together at run time or comes in as an argument, such as `click(&row.id)`. In a `format!`, what is
+  filled in stands for any text.
+- Whether the app shows the id at that moment. It knows only that the text stands somewhere in the app's source, so a
+  single word such as `consent` passes when the app uses that word for something else.
 
 ## MCP server: drive the app from an agent
 
@@ -197,3 +230,4 @@ home. On Linux without a display run it under `xvfb-run -a` with `ZED_ALLOW_EMUL
 | `QUIVER_DEMO_THEME` | `light`, `dark`: the Manual theme in that scheme |
 | `QUIVER_DEMO_SIDEBAR` | `left\|right[:<width>]` |
 | `QUIVER_DEMO_FOLDER` | The name of a folder of the library, which gets its first three arrows |
+| `QUIVER_DEMO_CONSOLE` | any value: the console is open |

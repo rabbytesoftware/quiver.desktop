@@ -1,11 +1,6 @@
-//! Shell-style command history: Up walks back through what was run, Down walks forward and finally
-//! returns to whatever was being typed.
-
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct HistoryCursor {
-    /// Position in the history being shown, or `None` when the user's own draft is.
     pub index: Option<usize>,
-    /// What the user had typed before they first pressed Up.
     pub draft: String,
 }
 
@@ -15,7 +10,6 @@ pub enum Direction {
     Down,
 }
 
-/// Adds a line to the history: not blank, and not a repeat of the most recent one.
 pub fn push_history(
     history: &[String],
     line: &str,
@@ -36,7 +30,6 @@ pub fn push_history(
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct HistoryStep {
     pub cursor: HistoryCursor,
-    /// The text the input should now show.
     pub text: String,
 }
 

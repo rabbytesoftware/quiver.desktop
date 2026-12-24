@@ -1,5 +1,6 @@
 pub mod arrow;
 pub mod collections;
+pub mod console;
 pub mod downloads;
 mod extensions;
 mod library;

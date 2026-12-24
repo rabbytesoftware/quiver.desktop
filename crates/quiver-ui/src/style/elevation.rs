@@ -32,6 +32,10 @@ pub fn raised(line: Hsla) -> Vec<BoxShadow> {
     ]
 }
 
+pub fn console() -> Vec<BoxShadow> {
+    vec![shadow(black().opacity(0.467), -18.0, 40.0, -22.0)]
+}
+
 pub fn pill(line: Hsla) -> Vec<BoxShadow> {
     vec![
         shadow(black().opacity(0.08), 1.0, 2.0, 0.0),

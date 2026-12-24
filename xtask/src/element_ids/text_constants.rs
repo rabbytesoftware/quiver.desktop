@@ -24,6 +24,13 @@ impl TextConstants {
         constants
     }
 
+    pub fn has(
+        &self,
+        name: &str,
+    ) -> bool {
+        self.values.contains_key(name)
+    }
+
     pub fn written_out(
         &self,
         path: &Path,

@@ -72,6 +72,8 @@ import time
 import urllib.parse
 from pathlib import Path
 
+from held_asset import send_asset
+
 STATE = Path(os.environ.get("UPSTREAM_STATE", "/workspace/run/upstream"))
 LOG_PATH = Path(os.environ.get("UPSTREAM_LOG", "/workspace/results/upstream.log"))
 CERT = os.environ.get("UPSTREAM_CERT", "/workspace/run/tls/server.pem")
@@ -165,7 +167,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def route(self, method):
         parsed = urllib.parse.urlparse(self.path)
         host = self.vhost()
-        log_event(event="request", method=method, host=host, path=self.path)
+        log_event(event="request", method=method, host=host, path=self.path,
+                  range=self.headers.get("Range"))
         try:
             if host == "raw.githubusercontent.com":
                 self.route_raw(parsed)
@@ -338,7 +341,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if len(tail) == 3 and tail[0] == "download":
             tag, asset = tail[1], tail[2]
             path = asset_path(user, repo, tag, asset)
-            if self.send_file(path):
+            if send_asset(self, path):
                 log_event(
                     event="asset.served", user=user, repo=repo, tag=tag,
                     asset=asset, bytes=path.stat().st_size,

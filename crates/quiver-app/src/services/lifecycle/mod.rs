@@ -54,7 +54,6 @@ pub struct AppServices {
     pub events: Arc<ChannelEvents>,
     pub api: Arc<dyn CoreApi>,
     pub backend: Arc<dyn Backend>,
-    pub ws: WsManager,
     pub arrows: ArrowStore,
     pub library: LibraryStore,
     pub status: StatusStore,
@@ -156,7 +155,7 @@ impl AppServices {
             setup_connection_listeners(backend.clone(), connections.clone()).await;
         let listeners = setup_listeners(ListenerDeps {
             api: api.clone(),
-            ws: ws.clone(),
+            ws,
             backend: backend.clone(),
             cache: cache.clone(),
             key_value: key_value.clone(),
@@ -198,7 +197,6 @@ impl AppServices {
             events,
             api,
             backend,
-            ws,
             arrows,
             library,
             status,

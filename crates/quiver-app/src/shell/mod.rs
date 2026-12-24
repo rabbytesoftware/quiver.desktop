@@ -15,6 +15,7 @@ mod worn;
 
 use gpui::prelude::*;
 use gpui::{div, px, AnyView, Context, Entity, FocusHandle, MouseButton, Render, Window};
+use quiver_platform::window::MAIN_WINDOW;
 use quiver_state::sidebar::ResizeDrag;
 use quiver_theme::{FontFamily, TypeScale};
 use quiver_ui::{has_open_modal, ActiveQuiver, FlightLayer, KeepsPlace};
@@ -29,7 +30,7 @@ use crate::window::buttons_of;
 use toast::toast;
 use toast_keyboard::ToastKeyboard;
 
-pub use frame::top_corners;
+pub use frame::page_card_corners;
 pub use window_look::{system_mode, WindowLook};
 
 const PAGE: &str = "page";
@@ -164,7 +165,7 @@ impl Render for AppShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        crate::e2e_bridge::frame_painted();
+        crate::e2e_bridge::frame_painted(window, MAIN_WINDOW.title);
         #[cfg(feature = "e2e-bridge")]
         crate::e2e_bridge::signal(&format!("route:{}", self.app.read(cx).route().path()));
         self.app.read(cx).flight.begin_frame(window, cx);

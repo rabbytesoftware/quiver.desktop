@@ -5,8 +5,11 @@ use super::test_waker::TestWaker;
 pub(super) struct DemoRuntime(Option<Runtime>);
 
 impl DemoRuntime {
-    pub fn new(waker: TestWaker) -> Self {
-        let runtime = Builder::new_multi_thread()
+    pub fn new(
+        mut builder: Builder,
+        waker: TestWaker,
+    ) -> Self {
+        let runtime = builder
             .enable_all()
             .on_thread_park(move || waker.wake())
             .build();
@@ -37,7 +40,7 @@ mod tests {
 
     #[test]
     fn what_runs_on_it_ends_with_its_owner() {
-        let runtime = DemoRuntime::new(TestWaker::default());
+        let runtime = DemoRuntime::new(Builder::new_multi_thread(), TestWaker::default());
         let (held, ended) = channel::<()>();
         runtime.get().spawn(async move {
             let _held = held;
@@ -50,7 +53,7 @@ mod tests {
     #[tokio::test]
     async fn a_test_that_waits_is_woken_when_a_worker_goes_to_rest() {
         let waker = TestWaker::default();
-        let runtime = DemoRuntime::new(waker.clone());
+        let runtime = DemoRuntime::new(Builder::new_multi_thread(), waker.clone());
         let mut has_waited = false;
         let woken = poll_fn(|_| {
             if has_waited {

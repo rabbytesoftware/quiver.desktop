@@ -1,14 +1,8 @@
-//! The daemon's own command table, as `GET /v0/console/commands` reports it.
-//!
-//! This client has no list of commands of its own: help and Tab completion are both read from here, so
-//! the grammar is versioned with the daemon that runs it.
-
 use serde_json::Value;
 use std::collections::BTreeSet;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ConsoleCommand {
-    /// `["arrow", "list"]`.
     pub path: Vec<String>,
     pub short: String,
     pub usage: String,
@@ -25,12 +19,10 @@ fn strings(value: Option<&Value>) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Reads the response's `data`; anything malformed is skipped, never fatal.
-pub fn parse_commands(data: &Value) -> Vec<ConsoleCommand> {
-    let Some(list) = data.get("commands").and_then(Value::as_array) else {
-        return vec![];
-    };
-    list.iter()
+pub fn parse_commands(data: &Value) -> Option<Vec<ConsoleCommand>> {
+    let list = data.get("commands")?.as_array()?;
+    let commands = list
+        .iter()
         .filter(|item| item.is_object())
         .filter_map(|item| {
             let path = strings(item.get("path"));
@@ -52,11 +44,10 @@ pub fn parse_commands(data: &Value) -> Vec<ConsoleCommand> {
                 usage,
                 path,
             })
-        })
-        .collect()
+        });
+    Some(commands.collect())
 }
 
-/// Help text, one line per command, usage padded to a common width.
 pub fn render_help(commands: &[ConsoleCommand]) -> Vec<String> {
     let width = commands
         .iter()
@@ -77,9 +68,7 @@ pub fn render_help(commands: &[ConsoleCommand]) -> Vec<String> {
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Completion {
-    /// The line with the word under the cursor completed as far as is unambiguous.
     pub line: String,
-    /// Every command word that matched; more than one means the completion stopped at a fork.
     pub candidates: Vec<String>,
 }
 
@@ -96,9 +85,6 @@ fn common_prefix(words: &[&String]) -> String {
     prefix
 }
 
-/// Tab completion over command words only: it completes `ins` to `install` and `arrow li` to
-/// `arrow list`. Arguments and flags belong to the daemon, so it stops completing words at the first one
-/// that is not part of the command path.
 pub fn complete_line(
     line: &str,
     commands: &[ConsoleCommand],
@@ -174,15 +160,18 @@ mod tests {
         let parsed = parse_commands(&json!({"commands":[
             {"path":["arrow","list"],"short":"List","usage":"arrow list [--json]"},
             {"path":["stop"]}, {"path":[]}, "junk", {"short":"no path"}
-        ]}));
+        ]}))
+        .unwrap();
         assert_eq!(parsed.len(), 2);
         assert_eq!(parsed[0].usage, "arrow list [--json]");
         assert_eq!(
             (parsed[1].usage.as_str(), parsed[1].short.as_str()),
             ("stop", "")
         );
-        assert!(parse_commands(&json!({"commands": 3})).is_empty());
-        assert!(parse_commands(&json!(null)).is_empty());
+        assert_eq!(parse_commands(&json!({"commands": []})), Some(vec![]));
+        for odd in [json!({"commands": 3}), json!({}), json!(null)] {
+            assert_eq!(parse_commands(&odd), None, "{odd}");
+        }
     }
 
     #[test]

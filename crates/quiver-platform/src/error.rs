@@ -31,6 +31,8 @@ pub enum Error {
     KeyboardFocus(String),
     #[error("a question of the system: {0}")]
     Question(String),
+    #[error("the window's place: {0}")]
+    WindowPlace(String),
     #[error("no home directory could be determined for this user")]
     NoHome,
 }

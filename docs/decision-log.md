@@ -1057,3 +1057,61 @@ These used to be comments:
   control of the window, and Shift+Tab to the last.
 - A press is over when its control loses the keyboard or the window loses the focus, for its release then comes up
   somewhere else.
+
+## 2026-12-24 — What a scenario waits for
+
+A scenario waits for a signal of whoever does the thing, and looks again only when one came. There is no clock in
+between, and a time limit only ends a wait that failed.
+
+- Quiver: `wait.node`, `wait.signal`, and `wait.state` for the state dump. The state has a number that goes up whenever
+  a store, an arrow's window or the log of its pages changes, so nothing is missed between two looks.
+- Core: its own WebSocket channels. A channel that ends means that Core went away. Its socket and its log are files, so
+  the file system tells when it is back.
+- A file: inotify, asked through `libc`. The folder is watched first and looked at after that.
+- A window of the X server: its own events. `xprop -spy` keeps its lines back when it writes to a pipe and says nothing
+  about the page inside a window, so the harness asks the server itself through `x11rb`, which the app has already.
+- The end of a process: its pidfd.
+- Text typed into a field waits for the field to say `[focused]` and for one more frame, because the click that focuses
+  it also places the cursor. Typed at once, the text went in ahead of the click.
+- Return in a text field goes through the window system. GPUI's `dispatch_keystroke` types a line break as well, which a
+  keyboard doesn't do, and it stayed in the text of the console's prompt when the cursor stood before a closing quote.
+- A home moves `HOME` and leaves `QUIVER_HOME` at `$HOME/.quiver`: Quiver dials the socket under the first and Core finds
+  its folder by the second.
+- A download that is held stops at a FIFO beside the file, `.<file>.gate`, and leaves `.<file>.reached` before it waits.
+- A picture is taken two frames later: a frame is painted before the window system shows it.
+- A request to Core is written in one piece, head and body. Core may answer and close without reading a body it doesn't
+  need, and a body that comes after that resets the connection and loses the answer.
+
+Every window has its own list of what it shows. With one list for all, the next frame of Quiver's window dropped what
+the window of an arrow had reported.
+
+## 2026-12-24 — A window on X11: its first frame and its place
+
+`WindowPlace` in `quiver-platform` has a connection of its own to the X server. `Standing` in `quiver-app` uses it for
+every window, and does nothing on other systems and on Wayland.
+
+- About one start in four stayed black until the pointer moved. GPUI 0.2.2 draws again only after it saw `MapNotify`.
+  While it opens the window it waits for answers of the server, and what it reads on the way, that event too, stays in
+  the connection's own queue. Its event loop wakes only for bytes that nobody read. A trace of a black start shows the
+  main thread reading `MapNotify` in such a wait and never reading again.
+- So the hints of the window are written once more as they are, from a task that runs when the event loop does. The
+  server tells GPUI of it, and GPUI then reads everything that waits. In GPUI itself the mend would be to call
+  `process_x11_events` after each turn of the loop, in `X11Client::run`.
+- GPUI takes a window's place from `ConfigureNotify`. After a resize that is the place inside the window manager's frame,
+  so the server is asked where the window is on the screen.
+- GPUI gives no position hint, so a window manager puts the window where it likes. A saved place is asked for with a hint
+  that says a person chose it, and with static gravity: it is the place of the window and not of the frame, so the window
+  doesn't wander by the frame at each start. A window that was never placed, or whose screen is gone, is left to the
+  window manager.
+
+## 2026-12-24 — A stream of Core that went silent
+
+A host that vanishes closes nothing, so its streams looked alive until the socket failed. `WsCoreStream` in
+`quiver-app/src/services/core_api` is behind every stream, the shared ones and the console's, and looks after both.
+
+- After 30 seconds without a frame it asks with a ping, and after 60 without one the stream is lost. These are the times
+  Core itself keeps on the shared streams, so those are rarely asked twice. Core asks nothing on the console's stream.
+- Any frame counts as heard, also Core's own ping and the answer to one.
+- The watch asks `/v0/health` more often and mostly notices first. The minute is for a stream that is lost while the rest
+  of the connection works.
+- The ping has the time left until the minute is over: a socket that takes no more would hold it forever.

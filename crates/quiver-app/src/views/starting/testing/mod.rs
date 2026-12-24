@@ -18,9 +18,10 @@ use quiver_state::settings::ConfigQueues;
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
 use serde_json::json;
+use tokio::runtime::Builder;
 
 use self::no_release::NoRelease;
-use crate::demo::testing::TestWaker;
+use crate::demo::testing::{demo_services_on, TestWaker};
 use crate::model::AppModel;
 
 pub use self::modals_of::ModalsOf;
@@ -63,8 +64,16 @@ pub async fn core_app_saving(
     saved: SavedSettings,
     cx: &mut TestAppContext,
 ) -> (Entity<AppModel>, FakeCoreApi) {
+    core_app_on(Builder::new_multi_thread(), saved, cx).await
+}
+
+pub async fn core_app_on(
+    builder: Builder,
+    saved: SavedSettings,
+    cx: &mut TestAppContext,
+) -> (Entity<AppModel>, FakeCoreApi) {
     cx.executor().allow_parking();
-    let mut services = crate::demo::testing::demo_services(cx).await;
+    let mut services = demo_services_on(builder, cx).await;
     let core = core_with_the_game();
     let api: Arc<dyn CoreApi> = Arc::new(core.clone());
     let wired = Arc::get_mut(&mut services).unwrap();

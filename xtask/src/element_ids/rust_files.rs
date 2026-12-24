@@ -3,7 +3,14 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 
-const OF_TESTS: [&str; 4] = ["tests", "testing", "tests.rs", "testing.rs"];
+const OF_TESTS: [&str; 6] = [
+    "tests",
+    "testing",
+    "test_support",
+    "tests.rs",
+    "testing.rs",
+    "test_support.rs",
+];
 const TESTS_BELOW: &str = "#[cfg(test)]\nmod tests {";
 
 #[derive(Debug, Default)]
@@ -66,6 +73,8 @@ mod tests {
         for (name, text) in [
             ("page.rs", inline.as_str()),
             ("rows/tests.rs", "hidden"),
+            ("rows/test_support.rs", "hidden"),
+            ("rows/test_support/card.rs", "hidden"),
             ("rows/mod.rs", "rows"),
             ("notes.md", "no source"),
         ] {
@@ -80,6 +89,6 @@ mod tests {
         };
         let read = RustFiles::without_tests(&[folder.path()]).unwrap();
         assert_eq!(texts(read), ["rows", "shown "]);
-        assert_eq!(RustFiles::all(&[folder.path()]).unwrap().files.len(), 3);
+        assert_eq!(RustFiles::all(&[folder.path()]).unwrap().files.len(), 5);
     }
 }

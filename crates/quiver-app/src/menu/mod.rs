@@ -6,7 +6,7 @@ use gpui::{App, Window};
 use quiver_state::settings::SettingsTab;
 
 pub use actions::*;
-pub use bindings::ARROW_WINDOW;
+pub use bindings::{ARROW_WINDOW, CONSOLE};
 
 use crate::model::{app_model, navigate, AppModel, Route};
 use crate::window::{bring_main_forward, close_window, quit_soon, ClosedBy};

@@ -1,3 +1,4 @@
+mod asked_ids;
 mod id_pattern;
 mod known_ids;
 mod rust_files;
@@ -8,6 +9,7 @@ use std::path::Path;
 
 use anyhow::{bail, Result};
 
+use asked_ids::asked_ids;
 use id_pattern::IdPattern;
 use known_ids::KnownIds;
 use rust_files::RustFiles;
@@ -43,16 +45,26 @@ fn unknown_ids(
     let constants = TextConstants::of(scenarios);
     let mut unknown = Vec::new();
     for (path, text) in &scenarios.files {
-        for literal in string_literals(text) {
-            let asked = constants.written_out(path, &literal.text);
-            let is_unknown = |id: &String| is_an_id(id, &known) && !known.reports(id);
-            let ids = asked.into_iter().filter(is_unknown);
-            unknown.extend(ids.map(|id| format!("{}: {id}", path.display())));
-        }
+        let asked = asked_ids(path, text, &constants);
+        let written = written_ids(path, text, &constants, &known);
+        let ids = asked.into_iter().chain(written);
+        let nobody_reports = ids.filter(|id| !known.reports(id));
+        unknown.extend(nobody_reports.map(|id| format!("{}: {id}", path.display())));
     }
     unknown.sort();
     unknown.dedup();
     unknown
+}
+
+fn written_ids(
+    path: &Path,
+    text: &str,
+    constants: &TextConstants,
+    known: &KnownIds,
+) -> Vec<String> {
+    let literals = string_literals(text).into_iter();
+    let written = literals.flat_map(|literal| constants.written_out(path, &literal.text));
+    written.filter(|id| is_an_id(id, known)).collect()
 }
 
 fn is_an_id(
@@ -107,8 +119,21 @@ mod tests {
             [
                 "scenario.rs: arrow.problem",
                 "scenario.rs: arrow.problem.close",
+                "scenario.rs: core.log",
                 "scenario.rs: home.recents.tile.a",
             ]
+        );
+    }
+
+    #[test]
+    fn a_whole_family_that_is_gone_and_an_id_without_a_dot_are_named_too() {
+        let scenarios = files(&[(
+            "scenario.rs",
+            r#"app.click("arrow-app.stop"); app.gone("consent"); app.node("home.library");"#,
+        )]);
+        assert_eq!(
+            unknown_ids(&app(), &scenarios),
+            ["scenario.rs: arrow-app.stop", "scenario.rs: consent"]
         );
     }
 
