@@ -266,13 +266,11 @@ fn a_failed_job_gives_the_reason_its_arrow_gives_until_another_run() {
             failed("1", "step_failed", "2026-12-23T10:00:00Z"),
             failed("2", code, "2026-12-23T11:00:00Z"),
         ];
-        let row = |_: &str| {
-            Some(ArrowEntry {
-                last_return: Some(last(method)),
-                ..ArrowEntry::default()
-            })
-        };
-        let finished = downloads_page(&with_jobs(jobs), row).finished;
+        let mut downloads = with_jobs(jobs);
+        for id in ["1", "2"] {
+            downloads.last_returns.insert(id.into(), last(method));
+        }
+        let finished = downloads_page(&downloads, |_| None).finished;
         let words = finished.into_iter().map(|finished| match finished.result {
             FinishedResult::Failed { message } => message,
             other => format!("{other:?}"),

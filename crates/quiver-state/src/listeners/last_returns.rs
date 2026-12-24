@@ -4,7 +4,7 @@ use std::sync::Arc;
 use tokio::task::JoinHandle;
 
 use crate::core_api::CoreApi;
-use crate::domain::{ArrowEntry, DownloadJob, LastReturn};
+use crate::domain::{DownloadJob, DownloadQueue, LastReturn};
 use crate::downloads::DownloadStore;
 use crate::queries::arrow::fetch_last_return;
 use crate::store::ArrowStore;
@@ -18,31 +18,33 @@ pub(super) struct LastReturns {
 }
 
 impl LastReturns {
-    fn row_of(
+    fn queue(&self) -> DownloadQueue {
+        self.downloads.of(&self.connection_id).queue
+    }
+
+    fn to_ask(
+        &self,
+        read: &HashSet<String>,
+    ) -> Vec<DownloadJob> {
+        let downloads = self.downloads.of(&self.connection_id);
+        let jobs = downloads.queue.jobs.iter();
+        jobs.filter(|job| job.has_failed_step() && downloads.was_the_last_to_run(job))
+            .filter(|job| !read.contains(&job.id))
+            .cloned()
+            .collect()
+    }
+
+    fn arrow_of(
         &self,
         job: &DownloadJob,
-    ) -> Option<ArrowEntry> {
-        let row = self.arrows.entry(&job.namespace);
-        row.or_else(|| self.arrows.entry(job.switch_to.as_deref()?))
+    ) -> String {
+        let names = [Some(&job.namespace), job.switch_to.as_ref()];
+        let mut names = names.into_iter().flatten();
+        let row = names.find(|name| self.arrows.entry(name).is_some());
+        row.unwrap_or(&job.namespace).clone()
     }
 
-    fn missing(
-        &self,
-        asked: &HashSet<String>,
-    ) -> Option<DownloadJob> {
-        let downloads = self.downloads.of(&self.connection_id);
-        let is_missing = |job: &&DownloadJob| {
-            let row = self.row_of(job);
-            downloads.last_return_of(job, row.as_ref()).is_none()
-        };
-        let jobs = downloads.queue.jobs.iter();
-        jobs.filter(|job| job.has_failed_step() && !asked.contains(&job.id))
-            .filter(|job| downloads.was_the_last_to_run(job))
-            .find(is_missing)
-            .cloned()
-    }
-
-    async fn read(
+    async fn ask(
         &self,
         job: &DownloadJob,
     ) -> Result<Option<LastReturn>> {
@@ -50,32 +52,40 @@ impl LastReturns {
         if pinned.host != self.connection_id {
             return Err(Error::HostChanged);
         }
-        let row = self.row_of(job).map(|row| row.namespace);
-        let namespace = row.unwrap_or_else(|| job.namespace.clone());
-        fetch_last_return(pinned.api.as_ref(), &namespace).await
+        fetch_last_return(pinned.api.as_ref(), &self.arrow_of(job)).await
     }
 
-    async fn add(
+    async fn is_read(
         &self,
         job: &DownloadJob,
-    ) {
-        let host = &self.connection_id;
-        match self.read(job).await {
-            Ok(Some(last)) => self.downloads.add_last_return(host, &job.id, last),
-            Ok(None) => {}
-            Err(err) => log::warn!("{}: its last run could not be read: {err}", job.namespace),
+    ) -> bool {
+        let answer = self.ask(job).await;
+        if answer.is_err() {
+            log::warn!("{}: its last run could not be read", job.namespace);
         }
+        if let Ok(Some(last)) = &answer {
+            let host = &self.connection_id;
+            self.downloads.add_last_return(host, &job.id, last.clone());
+        }
+        answer.is_ok()
     }
 
     async fn follow(self) {
-        let mut asked = HashSet::new();
-        let mut jobs = self.downloads.store().subscribe();
+        let mut read = HashSet::new();
+        let mut downloads = self.downloads.store().subscribe();
+        let mut rows = self.arrows.store().subscribe();
         loop {
-            while let Some(job) = self.missing(&asked) {
-                self.add(&job).await;
-                asked.insert(job.id);
+            let seen = self.queue();
+            for job in self.to_ask(&read) {
+                if self.is_read(&job).await {
+                    read.insert(job.id);
+                }
             }
-            if jobs.changed().await.is_err() {
+            let changed = tokio::select! {
+                changed = downloads.wait_for(|_| self.queue() != seen) => changed.map(drop),
+                changed = rows.changed() => changed,
+            };
+            if changed.is_err() {
                 return;
             }
         }
@@ -88,11 +98,11 @@ impl LastReturns {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{json, Value};
 
     use super::*;
     use crate::core_api::{FakeCoreApi, Method};
-    use crate::domain::{DownloadFailure, DownloadQueue, DownloadStage, LOCAL_CONNECTION_ID};
+    use crate::domain::{DownloadFailure, DownloadStage, LOCAL_CONNECTION_ID};
     use crate::downloads::{downloads_page, FinishedResult};
 
     const GAME: &str = "github.com/acme/game@stable";
@@ -137,6 +147,26 @@ mod tests {
         (downloads, task)
     }
 
+    fn detail() -> Value {
+        json!({
+            "namespace": GAME, "name": "Game", "description": "", "state": "absent",
+            "last_return": {
+                "method": "_install", "outcome": "failed",
+                "steps": [{
+                    "index": 0, "title": "Unpacking", "status": "failed", "type": "run",
+                    "error": "exit status 1", "output": "No space left on device\n"
+                }]
+            }
+        })
+    }
+
+    async fn until_one_is_read(downloads: &DownloadStore) {
+        let mut changes = downloads.store().subscribe();
+        while downloads.of(LOCAL_CONNECTION_ID).last_returns.is_empty() {
+            changes.changed().await.unwrap();
+        }
+    }
+
     fn reasons(downloads: &DownloadStore) -> Vec<String> {
         let page = downloads_page(&downloads.of(LOCAL_CONNECTION_ID), |_| None);
         let words = page
@@ -152,17 +182,7 @@ mod tests {
     #[tokio::test]
     async fn a_run_that_failed_is_read_for_its_job_also_without_a_row() {
         let api = FakeCoreApi::new();
-        let detail = json!({
-            "namespace": GAME, "name": "Game", "description": "", "state": "absent",
-            "last_return": {
-                "method": "_install", "outcome": "failed",
-                "steps": [{
-                    "index": 0, "title": "Unpacking", "status": "failed", "type": "run",
-                    "error": "exit status 1", "output": "No space left on device\n"
-                }]
-            }
-        });
-        api.route(Method::Get, GAME_DETAIL, detail);
+        api.route(Method::Get, GAME_DETAIL, detail());
         let earlier = DownloadJob {
             id: "earlier".into(),
             finished_at: Some("2026-12-23T10:00:00Z".into()),
@@ -174,10 +194,7 @@ mod tests {
         };
         let jobs = vec![failed(TOOL, "checksum_mismatch"), earlier, latest];
         let (downloads, _task) = opened(&api, jobs);
-        let mut changes = downloads.store().subscribe();
-        while downloads.of(LOCAL_CONNECTION_ID).last_returns.is_empty() {
-            changes.changed().await.unwrap();
-        }
+        until_one_is_read(&downloads).await;
         assert_eq!(
             reasons(&downloads),
             [
@@ -193,12 +210,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn an_arrow_that_cannot_be_read_does_not_hold_up_the_next_one() {
+    async fn one_that_could_not_be_read_is_asked_again_with_the_next_change() {
         let api = FakeCoreApi::new();
         api.route_error(Method::Get, GAME_DETAIL, 500, "not now");
         let jobs = vec![failed(GAME, "step_failed"), failed(TOOL, "step_failed")];
-        let (_downloads, _task) = opened(&api, jobs);
+        let (downloads, _task) = opened(&api, jobs.clone());
         api.wait_call(Method::Get, TOOL_DETAIL).await;
-        assert_eq!(api.calls_to(Method::Get, GAME_DETAIL), 1);
+        api.route(Method::Get, GAME_DETAIL, detail());
+        let paused = DownloadQueue { paused: true, jobs };
+        downloads.set_queue(LOCAL_CONNECTION_ID, paused);
+        until_one_is_read(&downloads).await;
+        assert_eq!(
+            reasons(&downloads),
+            ["No space left on device", "what Core says"]
+        );
     }
 }

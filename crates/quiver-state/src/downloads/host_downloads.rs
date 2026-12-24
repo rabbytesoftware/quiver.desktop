@@ -1,9 +1,8 @@
 use std::collections::{HashMap, HashSet};
 
 use super::PendingMove;
-use crate::domain::{
-    ArrowEntry, DownloadJob, DownloadProgress, DownloadQueue, DownloadStage, LastReturn,
-};
+use crate::console::frames::parse_rfc3339_ms;
+use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage, LastReturn};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HostDownloads {
@@ -12,6 +11,10 @@ pub struct HostDownloads {
     pub moving: Option<PendingMove>,
     pub closed_failures: HashSet<String>,
     pub last_returns: HashMap<String, LastReturn>,
+}
+
+fn moment(at: Option<&str>) -> Option<i64> {
+    parse_rfc3339_ms(at?)
 }
 
 impl HostDownloads {
@@ -25,15 +28,20 @@ impl HostDownloads {
             .find(|job| job.stage.is_active() && job.concerns(namespace))
     }
 
+    fn latest_job(
+        &self,
+        namespace: &str,
+    ) -> Option<&DownloadJob> {
+        let jobs = self.queue.jobs.iter();
+        jobs.filter(|job| job.concerns(namespace))
+            .max_by_key(|job| moment(Some(&job.queued_at)))
+    }
+
     pub fn failed_job(
         &self,
         namespace: &str,
     ) -> Option<&DownloadJob> {
-        self.queue
-            .jobs
-            .iter()
-            .filter(|job| job.concerns(namespace))
-            .max_by(|a, b| a.queued_at.cmp(&b.queued_at))
+        self.latest_job(namespace)
             .filter(|job| job.stage == DownloadStage::Failed)
             .filter(|job| !self.closed_failures.contains(&job.id))
     }
@@ -42,22 +50,19 @@ impl HostDownloads {
         &self,
         job: &DownloadJob,
     ) -> bool {
+        let ended = moment(job.finished_at.as_deref());
         let others = self.queue.jobs.iter();
         !others
             .filter(|other| other.has_run_its_steps() && other.concerns(&job.namespace))
-            .any(|other| other.finished_at > job.finished_at)
+            .any(|other| moment(other.finished_at.as_deref()) > ended)
     }
 
-    pub fn last_return_of<'a>(
-        &'a self,
+    pub fn last_return_of(
+        &self,
         job: &DownloadJob,
-        entry: Option<&'a ArrowEntry>,
-    ) -> Option<&'a LastReturn> {
-        if !self.was_the_last_to_run(job) {
-            return None;
-        }
-        let live = entry.and_then(|entry| entry.last_return.as_ref());
-        live.or_else(|| self.last_returns.get(&job.id))
+    ) -> Option<&LastReturn> {
+        let last = self.last_returns.get(&job.id);
+        last.filter(|_| self.was_the_last_to_run(job))
     }
 
     pub fn is_paused(
@@ -139,26 +144,22 @@ mod tests {
     }
 
     #[test]
-    fn a_live_last_return_goes_before_one_that_was_read() {
-        let last = |method: &str| LastReturn {
-            method: method.into(),
-            ..LastReturn::default()
+    fn times_are_compared_as_moments_and_not_as_text() {
+        let ended = |id: &str, at: &str| DownloadJob {
+            finished_at: Some(at.into()),
+            ..job(id, DownloadStage::Done, at)
         };
-        let failed = job("1", DownloadStage::Failed, "");
-        let row = |last_return| ArrowEntry {
-            last_return,
-            ..ArrowEntry::default()
-        };
-        let mut shown = downloads(vec![failed.clone()]);
-        assert_eq!(shown.last_return_of(&failed, None), None);
-        shown.last_returns.insert("1".into(), last("read"));
-        for (entry, expected) in [
-            (None, "read"),
-            (Some(row(None)), "read"),
-            (Some(row(Some(last("live")))), "live"),
+        for (early, late) in [
+            ("2026-12-23T10:00:00.12Z", "2026-12-23T10:00:00.123Z"),
+            ("2026-12-23T10:00:00Z", "2026-12-23T10:00:00.5Z"),
+            ("2026-12-23T12:00:00+02:00", "2026-12-23T11:00:00Z"),
+            ("2026-12-23T09:00:00Z", "2026-12-23T08:00:00-03:00"),
         ] {
-            let found = shown.last_return_of(&failed, entry.as_ref());
-            assert_eq!(found, Some(&last(expected)));
+            let (first, last) = (ended("1", early), ended("2", late));
+            let downloads = downloads(vec![last.clone(), first.clone()]);
+            let answers = [&first, &last].map(|job| downloads.was_the_last_to_run(job));
+            assert_eq!(answers, [false, true], "{early} {late}");
+            assert_eq!(downloads.latest_job("a@stable"), Some(&last), "{early}");
         }
     }
 

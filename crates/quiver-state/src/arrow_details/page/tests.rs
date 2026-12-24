@@ -222,11 +222,13 @@ fn a_try_that_failed_says_why_and_what_can_be_done() {
 #[test]
 fn a_failed_job_says_what_core_says_and_the_step_that_broke_it() {
     let detail = ArrowDetail {
-        last_return: Some(failed("_update", Some("exit status 1"))),
+        last_return: Some(failed("_update", Some("of an older run"))),
         ..game(S::Outdated)
     };
     let mut downloads = job(DownloadVerb::Update, DownloadStage::Failed, None);
-    let run = detail.last_return.as_ref().map(ClosedRun::of);
+    let last = failed("_update", Some("exit status 1"));
+    let run = Some(ClosedRun::of(&last));
+    downloads.last_returns.insert("j".into(), last);
     let line = |downloads: &HostDownloads| page_of(&input(&detail, downloads)).notice;
     assert_eq!(
         line(&downloads),
