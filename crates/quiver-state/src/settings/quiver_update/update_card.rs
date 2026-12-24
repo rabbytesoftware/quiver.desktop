@@ -1,11 +1,9 @@
 use std::collections::BTreeSet;
 
-use super::{
-    update_rows, HeardJobs, NewestJob, ReadRow, Release, RowReads, UpdateFacts, UpdateRows,
-};
+use super::{update_rows, NewestJob, ReadRow, Release, RowReads, UpdateFacts, UpdateRows};
 use crate::arrow_details::invoke::{ActionFailure, StartAnswer};
 use crate::arrow_details::tries::ClosedRun;
-use crate::domain::{ArrowDetail, ArrowEntry, ArrowState, DownloadJob, LastReturn, Outcome};
+use crate::domain::{ArrowDetail, ArrowEntry, ArrowState, LastReturn, Outcome};
 use crate::downloads::HostDownloads;
 use crate::i18n::Translator;
 use crate::{Error, Result};
@@ -24,7 +22,7 @@ pub struct UpdateCard {
     pub newest_job: NewestJob,
     pub reads: RowReads,
     shown: Option<String>,
-    heard: HeardJobs,
+    last_begun: u64,
     is_run_closed: bool,
     read_for: Option<(ArrowState, String)>,
     seen_version: String,
@@ -114,21 +112,19 @@ impl UpdateCard {
         };
         let nothing_read = HostDownloads::default();
         let downloads = read.unwrap_or(&nothing_read);
-        let jobs = downloads.queue.jobs.iter();
-        let jobs: Vec<&DownloadJob> = jobs.filter(|job| job.concerns(&entry.namespace)).collect();
-        let begun = self.heard.begun(&jobs);
-        let newest = self.heard.newest_among(&jobs);
-        let has_newer_job = begun.is_some_and(|job| job.stage.is_active() || self.was_queue_read);
-        self.newest_job = newest.map_or(NewestJob::NoneOfTheRow, |job| {
-            NewestJob::of(job, entry, downloads, name_of, tr)
-        });
+        let newest = downloads.latest_job(&entry.namespace);
+        let last_begun = downloads.heard.last_begun(&entry.namespace);
+        let has_begun = last_begun > self.last_begun;
+        let is_active = newest.is_some_and(|job| job.stage.is_active());
+        let has_newer_job = has_begun && (is_active || self.was_queue_read);
         if let Some(newest) = newest {
             self.reads.end_runs_but_that_of(&newest.id);
         }
-        if begun.is_some() && self.was_queue_read {
+        if has_begun && self.was_queue_read {
             self.reads.end_the_run_without_a_job();
         }
-        self.heard.hear(&jobs);
+        self.last_begun = last_begun;
+        self.newest_job = NewestJob::of(entry, downloads, name_of, tr);
         self.is_run_closed = self.last_run().is_some_and(|last| {
             let job = last.job_id.as_ref();
             let is_job_closed = job.is_some_and(|job| downloads.closed_failures.contains(job));

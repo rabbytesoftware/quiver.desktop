@@ -85,6 +85,7 @@ impl DownloadStore {
             downloads
                 .last_returns
                 .retain(|id, _| queue.jobs.iter().any(|job| job.id == *id));
+            downloads.heard.hear(&queue.jobs);
             downloads.queue = queue;
         });
     }
@@ -141,6 +142,7 @@ impl DownloadStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::downloads::HeardJobs;
 
     const HOST: &str = "local";
 
@@ -172,10 +174,13 @@ mod tests {
     fn each_host_keeps_its_own_queue() {
         let store = DownloadStore::default();
         store.set_queue(HOST, queue(1));
+        let mut heard = HeardJobs::default();
+        heard.hear(&queue(1).jobs);
         assert_eq!(
             store.of(HOST),
             HostDownloads {
                 queue: queue(1),
+                heard,
                 ..HostDownloads::default()
             }
         );
@@ -223,5 +228,29 @@ mod tests {
         assert_eq!(store.of(HOST).moving, Some(to(1)));
         store.set_queue(HOST, queue(1));
         assert_eq!(store.of(HOST).moving, None);
+    }
+
+    #[test]
+    fn a_failure_is_told_though_the_clock_of_core_went_back() {
+        let store = DownloadStore::default();
+        let failed = |id: &str, queued_at: &str| DownloadJob {
+            id: id.into(),
+            namespace: "a@stable".into(),
+            stage: DownloadStage::Failed,
+            queued_at: queued_at.into(),
+            ..DownloadJob::default()
+        };
+        let first = failed("1", "2026-12-24T10:00:00Z");
+        let second = failed("2", "2026-12-24T09:00:00Z");
+        for jobs in [vec![first.clone()], vec![first, second.clone()]] {
+            store.set_queue(
+                HOST,
+                DownloadQueue {
+                    paused: false,
+                    jobs,
+                },
+            );
+        }
+        assert_eq!(store.of(HOST).failed_job("a@stable"), Some(&second));
     }
 }

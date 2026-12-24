@@ -7,8 +7,11 @@ use crate::domain::{
 };
 use crate::library::fixtures::plain;
 
+mod card_with_queue;
 mod newer_jobs;
 mod older_runs;
+
+use self::card_with_queue::CardWithQueue;
 
 fn failure() -> ActionFailure {
     ActionFailure {
@@ -37,16 +40,6 @@ impl UpdateCard {
     ) {
         let number = self.reads.begin();
         self.read(number, Some(detail));
-    }
-
-    fn hears(
-        &mut self,
-        jobs: Vec<DownloadJob>,
-    ) {
-        let mut downloads = HostDownloads::default();
-        downloads.queue.jobs = jobs;
-        let closed = BTreeSet::new();
-        self.hear(Some(&downloads), &closed, |_| None, &Translator::default());
     }
 }
 
@@ -86,8 +79,8 @@ fn failed_run(job: &str) -> LastReturn {
     }
 }
 
-fn shown_card() -> UpdateCard {
-    let mut card = UpdateCard::default();
+fn shown_card() -> CardWithQueue {
+    let mut card = CardWithQueue::default();
     card.show(entry(ArrowState::Ready, "v1"));
     card
 }

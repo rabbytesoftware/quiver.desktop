@@ -122,7 +122,11 @@ mod tests {
         stream.send_text("not a message");
         stream.send_text(DOWNLOAD_QUEUE_EMPTY);
         let shown = wait(&rig.downloads, |d| d.queue.jobs.is_empty()).await;
-        assert_eq!(shown, HostDownloads::default());
+        let empty = HostDownloads {
+            heard: shown.heard.clone(),
+            ..HostDownloads::default()
+        };
+        assert_eq!(shown, empty);
     }
 
     #[tokio::test]

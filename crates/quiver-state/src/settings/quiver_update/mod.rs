@@ -1,7 +1,6 @@
 mod about_line;
 mod available_version;
 mod failed_update;
-mod heard_jobs;
 mod newest_job;
 mod nothing_new;
 mod quiver_part;
@@ -23,7 +22,6 @@ use crate::domain::ArrowState;
 pub use about_line::AboutLine;
 pub use available_version::AvailableVersion;
 pub use failed_update::FailedUpdate;
-pub use heard_jobs::HeardJobs;
 pub use newest_job::NewestJob;
 pub use nothing_new::NothingNew;
 pub use quiver_part::QuiverPart;

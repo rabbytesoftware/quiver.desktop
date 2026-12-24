@@ -48,8 +48,7 @@ fn the_errors_go_with_a_newer_job_of_the_row_and_of_no_other() {
         (vec![job(1, ROW), job(2, ROW)], false),
         (vec![], true),
     ] {
-        let mut card = card_with_errors();
-        card.show(entry(ArrowState::Ready, "v1"));
+        let mut card = shown_card();
         card.hears(vec![job(1, ROW)]);
         card.update_error = Some(failure());
         card.hears(jobs.clone());
