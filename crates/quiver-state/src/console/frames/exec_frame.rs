@@ -42,7 +42,7 @@ fn out(frame: &Value) -> Option<ExecFrame> {
 
 fn exit(frame: &Value) -> Option<ExecFrame> {
     let code = frame.get("code").and_then(Value::as_i64)?;
-    let error = said(frame, "error").unwrap_or_default();
+    let error = without_escapes(&said(frame, "error").unwrap_or_default());
     Some(ExecFrame::Exit { code, error })
 }
 
@@ -52,7 +52,7 @@ fn error(frame: &Value) -> ExecFrame {
         status: status
             .and_then(|status| u16::try_from(status).ok())
             .unwrap_or_default(),
-        message: said(frame, "message").unwrap_or_default(),
+        message: without_escapes(&said(frame, "message").unwrap_or_default()),
     }
 }
 
@@ -111,6 +111,28 @@ mod tests {
             (r#"{"odd":"\u001b[31mred"}"#, r#"{"odd":"red"}"#),
         ] {
             assert_eq!(parse_exec_frame(text), ExecFrame::Raw(wanted.into()));
+        }
+    }
+
+    #[test]
+    fn the_reason_of_an_end_keeps_no_escapes() {
+        for (text, wanted) in [
+            (
+                r#"{"type":"exit","code":1,"error":"\u001b[31mred"}"#,
+                ExecFrame::Exit {
+                    code: 1,
+                    error: "red".into(),
+                },
+            ),
+            (
+                r#"{"type":"error","status":403,"message":"\u001b[31mred"}"#,
+                ExecFrame::Error {
+                    status: 403,
+                    message: "red".into(),
+                },
+            ),
+        ] {
+            assert_eq!(parse_exec_frame(text), wanted);
         }
     }
 }

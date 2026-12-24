@@ -1,10 +1,11 @@
 use gpui::{point, px, Modifiers, TestAppContext};
 use quiver_state::console::NewEntry;
 
-use super::entries::{
-    cancelled, copy_of, out, record, run_a_command, with_only, CANCEL, END, HEAD, MESSAGE,
-    SELECT_ALL,
-};
+use super::clipboard::copy_of;
+use super::entries::{cancelled, out, record};
+use super::keys::{CANCEL, SELECT_ALL};
+use super::places::{END, HEAD, MESSAGE};
+use super::rig::{run_a_command, with_only};
 use crate::shell::testing::tap;
 
 const SOURCE: f32 = 162.0;

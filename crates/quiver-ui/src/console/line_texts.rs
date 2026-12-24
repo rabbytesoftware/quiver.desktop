@@ -1,9 +1,9 @@
 use std::ops::Range;
 
 use gpui::{point, px, Pixels, Point, TextLayout};
-use unicode_segmentation::GraphemeCursor;
 
 use crate::console::console_line::GAP;
+use crate::console::letter_around::LetterAround;
 
 const LAST_ROW: f32 = 1.0;
 const TIME: usize = 0;
@@ -34,10 +34,11 @@ impl LineTexts {
     pub(super) fn gap_at(
         &self,
         at: Point<Pixels>,
+        letter_around: LetterAround,
     ) -> (usize, usize) {
         let piece = self.piece_at(at);
         let letter = match self.text_of(piece) {
-            Some(text) => gap_at(text, at),
+            Some(text) => gap_at(text, at, letter_around),
             None => self.side_of_the_level(at),
         };
         (piece, self.of_the_whole(piece, letter, at))
@@ -125,15 +126,17 @@ fn letter_under(
     text: &TextLayout,
     at: Point<Pixels>,
 ) -> Option<usize> {
-    if !text.bounds().contains(&at) {
+    let bounds = text.bounds();
+    if !(bounds.left()..bounds.right()).contains(&at.x) {
         return None;
     }
-    text.index_for_position(at).ok()
+    text.index_for_position(within(text, at)).ok()
 }
 
 fn gap_at(
     text: &TextLayout,
     at: Point<Pixels>,
+    letter_around: LetterAround,
 ) -> usize {
     let nearest = text.index_for_position(within(text, at));
     let nearest = nearest.unwrap_or_else(|nearest| nearest);
@@ -154,16 +157,54 @@ fn gap_at(
     }
 }
 
-fn letter_around(
-    text: &str,
-    at: usize,
-) -> Range<usize> {
-    let mut cursor = GraphemeCursor::new(at, text.len(), true);
-    let starts = match cursor.is_boundary(text, 0) {
-        Ok(true) => at,
-        _ => cursor.prev_boundary(text, 0).ok().flatten().unwrap_or(0),
-    };
-    let mut cursor = GraphemeCursor::new(starts, text.len(), true);
-    let ends = cursor.next_boundary(text, 0).ok().flatten();
-    starts..ends.unwrap_or(text.len())
+#[cfg(test)]
+mod tests {
+    use gpui::prelude::*;
+    use gpui::{div, Context, StyledText, TestAppContext, Window};
+
+    use super::*;
+
+    const TEXT: &str = "abcx";
+    const JUST_BESIDE: f32 = 0.5;
+
+    struct Host {
+        text: TextLayout,
+    }
+
+    impl Render for Host {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            _: &mut Context<Self>,
+        ) -> impl IntoElement {
+            let text = StyledText::new(TEXT);
+            self.text = text.layout().clone();
+            div().child(text)
+        }
+    }
+
+    fn three_signs(
+        text: &str,
+        at: usize,
+    ) -> Range<usize> {
+        match at < 3 {
+            true => 0..3,
+            false => 3..text.len(),
+        }
+    }
+
+    #[gpui::test]
+    fn the_pointer_changes_sides_in_the_middle_of_a_whole_letter(cx: &mut TestAppContext) {
+        let (host, cx) = cx.add_window_view(|_, _| Host {
+            text: TextLayout::default(),
+        });
+        let text = host.read_with(cx, |host, _| host.text.clone());
+        let (starts, ends) = (text.position_for_index(0), text.position_for_index(3));
+        let middle = (starts.unwrap().x + ends.unwrap().x) / 2.0;
+        let seen = [-JUST_BESIDE, JUST_BESIDE].map(|beside| {
+            let at = point(middle + px(beside), text.bounds().top());
+            gap_at(&text, at, three_signs)
+        });
+        assert_eq!(seen, [0, 3]);
+    }
 }

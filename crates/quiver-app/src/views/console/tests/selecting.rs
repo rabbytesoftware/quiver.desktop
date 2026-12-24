@@ -1,13 +1,14 @@
 use gpui::{point, px, Modifiers, TestAppContext};
 use quiver_state::console::{LogFrame, NewEntry, Note, Tone};
 
-use super::entries::{
-    copy_of, field, numbered, out, record, with_line_ends, with_only, END, HEAD, MESSAGE,
-};
-
+use super::clipboard::{copy_of, with_line_ends};
+use super::entries::{field, numbered, out, record};
+use super::places::{END, HEAD, MESSAGE};
+use super::rig::with_only;
 use crate::views::console::copying::LINE_END;
 
 const LINES: usize = 200;
+const LAST_LETTER: f32 = 295.0;
 const ALPHA: f32 = 250.0;
 const BETA: f32 = 306.0;
 const GAMMA: f32 = 350.0;
@@ -329,10 +330,12 @@ fn a_drag_out_of_the_lines_still_takes_whole_words_and_lines(cx: &mut TestAppCon
     let below = rig.on_line(1, MESSAGE + 10.0) + point(px(0.0), px(80.0));
     let above = rig.above_the_log(30.0) + point(px(MESSAGE + 10.0), px(0.0));
     let on_four = rig.on_line(1, MESSAGE + 60.0);
+    let above_the_end = rig.above_the_log(30.0) + point(px(LAST_LETTER), px(0.0));
     for (from, times, to, wanted) in [
         (on_one, 2, below, "one two\nthree"),
         (on_one, 3, below, "one two\nthree four"),
         (on_four, 2, above, "one two\nthree four"),
+        (on_four, 2, above_the_end, "two\nthree four"),
         (on_four, 3, above, "one two\nthree four"),
     ] {
         rig.click_times(times - 1, from);
@@ -341,4 +344,40 @@ fn a_drag_out_of_the_lines_still_takes_whole_words_and_lines(cx: &mut TestAppCon
         rig.let_go(to, times);
         assert_eq!(copy_of(&mut rig), Some(with_line_ends(wanted)), "{times}");
     }
+}
+
+#[gpui::test]
+fn a_double_press_where_no_letter_stands_begins_a_drag_where_it_was(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("one two"), out("three four")], cx);
+    let beside = rig.on_line(0, END);
+    let below = rig.on_line(1, HEAD) + point(px(END), px(60.0));
+    let under_three = rig.on_line(1, MESSAGE + 20.0) + point(px(0.0), px(60.0));
+    let on_one = rig.on_line(0, MESSAGE + 5.0);
+    let on_three = rig.on_line(1, MESSAGE + 10.0);
+    for (from, times, to, wanted) in [
+        (beside, 2, on_three, "\nthree"),
+        (below, 2, on_three, "three four"),
+        (below, 3, on_three, "three four"),
+        (under_three, 2, on_one, "one two\nthree"),
+        (under_three, 3, on_one, "one two\nthree four"),
+    ] {
+        rig.click_times(times - 1, from);
+        rig.press(from, times, Modifiers::none());
+        assert!(!rig.has_a_selection());
+        rig.pull(to);
+        rig.let_go(to, times);
+        assert_eq!(copy_of(&mut rig), Some(with_line_ends(wanted)), "{times}");
+    }
+}
+
+#[gpui::test]
+fn a_second_press_after_one_at_another_place_is_a_first_one(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![record("alpha"), record("beta")], cx);
+    rig.press_line(0);
+    let first = rig.expanded();
+    let on_beta = rig.on_line(1, MESSAGE + 5.0);
+    rig.press(on_beta, 2, Modifiers::none());
+    assert!(!rig.has_a_selection());
+    rig.let_go(on_beta, 2);
+    assert_eq!(rig.expanded(), first.map(|first| first + 1));
 }

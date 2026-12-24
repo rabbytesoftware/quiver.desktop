@@ -2,6 +2,7 @@ pub(crate) mod console_line;
 pub(crate) mod console_panel;
 pub(crate) mod drawn_line;
 pub(crate) mod drawn_lines;
+pub(crate) mod letter_around;
 pub(crate) mod level_chip;
 pub(crate) mod line_colours;
 pub(crate) mod line_look;

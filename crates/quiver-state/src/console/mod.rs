@@ -24,7 +24,7 @@ pub use entries::{ConsoleEntry, NewEntry, Note, Stream, StreamState, Support, To
 pub use frames::{parse_log_frame, LogField, LogFrame, LogLevel, LogRecord};
 pub use history::{Direction, HistoryCursor};
 pub use rows::{ConsoleRow, EntryText, PartTone, RowLook, RowPart, RowsChange, ShownRows};
-pub use selection::{selected_text, Selected, Step, TextPlace};
+pub use selection::{letter_at, selected_text, Selected, Step, TextPlace};
 pub use state::{ConsoleState, BUFFER_CAP, HISTORY_CAP};
 pub use timer_kind::TimerKind;
 pub use versions::{

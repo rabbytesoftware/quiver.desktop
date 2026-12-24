@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use unicode_segmentation::GraphemeCursor;
 
-pub(super) fn letter_at(
+pub fn letter_at(
     text: &str,
     at: usize,
 ) -> Range<usize> {
