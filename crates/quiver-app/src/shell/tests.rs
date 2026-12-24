@@ -1,4 +1,4 @@
-use gpui::{TestAppContext, VisualTestContext};
+use gpui::{px, size, Bounds, Pixels, TestAppContext, VisualTestContext};
 use quiver_state::settings::SettingsTab;
 
 use super::testing::{open, press, tap};
@@ -45,4 +45,42 @@ fn the_page_of_settings_follows_the_route_and_keeps_the_focus(cx: &mut TestAppCo
     assert_eq!(cx.update(|window, cx| window.focused(cx)), before);
     tap("escape", cx);
     assert_eq!(shown(cx), of(SettingsTab::Engine));
+}
+
+fn place(
+    selector: String,
+    cx: &mut VisualTestContext,
+) -> Bounds<Pixels> {
+    cx.debug_bounds(Box::leak(selector.into_boxed_str()))
+        .unwrap()
+}
+
+#[gpui::test]
+fn the_words_of_a_large_card_follow_each_other_at_every_size(cx: &mut TestAppContext) {
+    const GAP: Pixels = px(30.0);
+    let (app, cx) = open(cx);
+    let arrow = |name: &str| Route::arrow(format!("github.com/rabbyte/{name}"));
+    let cards = [
+        ("home.featured", Route::Home),
+        ("downloads.current", Route::Downloads),
+        ("arrow.hero", arrow("grafana")),
+        ("arrow.hero", arrow("minecraft")),
+    ];
+    for (width, height) in [(1440.0, 900.0), (800.0, 600.0)] {
+        cx.simulate_resize(size(px(width), px(height)));
+        for (card, route) in cards.clone() {
+            app.update(cx, |model, cx| model.navigate(route, cx));
+            cx.run_until_parked();
+            let source = place(format!("{card}.source"), cx);
+            let name = place(format!("{card}.name"), cx);
+            let description = place(format!("{card}.description"), cx);
+            let at = format!("{card} at {width}");
+            assert!(source.bottom() <= name.top(), "{at}");
+            assert!(name.bottom() <= description.top(), "{at}");
+            assert!(description.top() - name.bottom() <= GAP, "{at}");
+            if width < 1440.0 {
+                assert!(name.top() - source.bottom() <= GAP, "{at}");
+            }
+        }
+    }
 }

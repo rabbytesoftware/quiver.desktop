@@ -158,12 +158,13 @@ impl LargeCard {
             .items_center()
             .gap(px(TITLE_ICON_GAP * size))
             .children(icon)
-            .child(div().min_w_0().child(name))
+            .child(marked(&self.id, "name").min_w_0().child(name))
     }
 
     fn words(self) -> Div {
         let (fit, ink) = (self.fit, Self::ink(self.surface.as_ref()));
         let title = self.title(ink);
+        let id = self.id.clone();
         let description = match self.notice {
             Some(notice) => notice.into_any_element(),
             None => describing(self.description, fit.description, ink).into_any_element(),
@@ -173,12 +174,21 @@ impl LargeCard {
             .flex_col()
             .flex_1()
             .min_w_0()
+            .when(fit.is_stacked, |words| words.w(px(fit.banner_width)))
             .px(px(fit.padding_x))
             .py(px(fit.padding_y))
             .gap(px(fit.gap))
-            .child(div().mb_auto().child(naming(self.source, ink)))
+            .child(
+                marked(&id, "source")
+                    .mb_auto()
+                    .child(naming(self.source, ink)),
+            )
             .child(title)
-            .child(div().max_w(px(DESCRIPTION_WIDTH)).child(description))
+            .child(
+                marked(&id, "description")
+                    .max_w(px(DESCRIPTION_WIDTH))
+                    .child(description),
+            )
             .children(self.notes)
             .child(acting(self.actions, self.details))
             .child(div().mt_auto())
@@ -274,6 +284,14 @@ impl RenderOnce for LargeCard {
         card.child(words)
             .child(div().flex().flex_none().items_center().child(banner))
     }
+}
+
+fn marked(
+    id: &ElementId,
+    part: &'static str,
+) -> Div {
+    let selector = format!("{id}.{part}");
+    div().debug_selector(move || selector)
 }
 
 pub(super) fn naming(
