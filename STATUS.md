@@ -1,5 +1,5 @@
-WORKING points 8 to 10
-2026-12-24T19:12Z
+WORKING point 14: Quiver ends when an arrow's window closes on Linux
+2026-12-24T19:25Z
 
 No open questions.
 
