@@ -78,11 +78,11 @@ impl SearchView {
         &self,
         cx: &mut Context<Self>,
     ) {
-        let app = self.app.read(cx);
-        let library = app.services.arrows.entries();
         let Some(parent) = &self.path.app else {
             return;
         };
+        let app = self.app.read(cx);
+        let library = app.services.arrows.entries();
         if !types_of(&self.path, &library).is_empty() {
             return;
         }
