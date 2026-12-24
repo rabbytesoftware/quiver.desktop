@@ -141,3 +141,6 @@ Windows are ready: claude/atlantis-windows at 198a9091, both reviews agree. Take
 - new dependency for building on Windows: `embed-resource`. "Remove from Library" could end Quiver on X11 (`BadWindow`) until now: say in STATUS.md that the scenarios of arrows' windows pass after this merge, arrow_window with its repeats too.
 - `presses.rs`, `style/tab_place`, `surfaces/alerts`: one owner each, as before.
 A few rare mends of windows follow in a later small hash; don't wait for them. claude/atlantis-e2e is named when its whole run is over.
+
+## 21:42Z
+On 85dcf7fe: crates/quiver-e2e/tests/scenarios/apps/arrow_window.rs:33 clicks `sidebar.tab.home`. The joined app has no such id; the tab is `sidebar.mode.discover`, as apps/arrow_apps_ended.rs already has it.
