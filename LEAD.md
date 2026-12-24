@@ -92,3 +92,11 @@ Tests, each with Enter twice and then Tab: a row removed, Remove host in the mid
 
 ## 19:17Z
 3ad157bc (19:16Z) still follows the way of 19:07Z: `crates/quiver-ui/src/keyboard` is there, with the `control_drawn` calls. The entry of 19:08Z replaces that way: read it (points 22 to 26) before you go on. 22 is for now: keep the key-down rule of 16, take the folder and its calls out. Name 22 to 26 in your status, or say what speaks against them.
+
+## 19:21Z
+claude/atlantis-shell is final and reviewed at 654ac610: merge that one, then 23 to 26. Its review looked at what doesn't hold yet outside Settings; mend these in tab_place.rs and keeps_place.rs while you put the places into the kit:
+27. keeps_place.rs:21, `track_focus` replaces the focus handle of an element that is a control itself (cards, sidebar rows, tiles). Wrap such an element in a plain parent, or keep its handle.
+28. keeps_place.rs:22, `no_pointer_focus` keeps a click on empty space from an ancestor that takes the keyboard on a click: the console, the sidebar, the body of a dialog. They still take it.
+29. tab_place.rs:87: a dialog inside a place whose opener is removed: the closure still holds the dialog's field while the dialog's own way back has blurred the window, so `take_from` sees two values and does nothing. A dialog outside every place: no place hears anything. Both end with the keyboard in the place around the opener (23).
+30. Lists that draw only what is in view: a row that is scrolled out isn't drawn and counts as gone, so the page takes the keyboard while the person scrolls. A row that is only out of view keeps it. Test it with a long list, scrolled away and back.
+31. A button that keeps its id and changes what it does keeps the keyboard, and a second Enter then does the new thing. Look for such buttons on the arrow page, the cards and in Downloads, and give each meaning an id of its own, as hero/actions.rs:19 does.
