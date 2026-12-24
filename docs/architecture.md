@@ -182,7 +182,7 @@ a method that the arrow already runs. A second uninstall answers `StillGoing`.
 
 `Starts::tries` keeps the last failure of each arrow on each host: what was tried, and Core's message, the platform, the
 fields that don't fit or the release that wasn't found. A new try, a success or closing it clears it. An uninstall that
-takes too long to follow is no failure, and neither is `HostChanged`.
+takes too long to follow is no failure, and neither are `HostChanged` and `Replaced`.
 
 In `quiver-app`, `views/starting` is the way to it for the sidebar and the cards. It opens the consent dialog, or the
 arrow's page when a try failed. When the person went to another page meanwhile, a toast says what failed and for which
@@ -222,8 +222,51 @@ queue, says what happened to an arrow that was in it and is missing now:
 A `removed` message deletes at once. Values of an arrow that was never in the library stay, because they can be filled
 in before it is added.
 
-After a switch, the file names the account a secret still has. The secret gets its new account at the next chance, so a
-locked keychain never loses it. A secret that couldn't be deleted is listed in the file and deleted later.
+Every sensitive value is written to a new account, with a name that is never used again, and the file says which account
+belongs to which arrow. So a switch or a removal only changes the file, at once, and never waits for the keychain:
+
+1. The account goes on the file's list of secrets to delete, and the value is kept in memory.
+2. The value is written to the keychain, without holding a lock.
+3. The file names the account for the arrow that has the value by then, and takes it off the list. The account it
+   replaces goes on the list.
+
+A value that was switched to another version meanwhile goes with it. One that was cleared, removed or replaced meanwhile
+stays on the list. So does one that was being written when Quiver closed. When the keychain refuses a value, the value
+stays in memory for the next run, and the old one goes.
+
+The clean-up deletes the accounts on the list after every change and at every connect, one after the other in the
+background. It skips an account that an arrow uses or that is being written. One that fails waits for the next time and
+stops no other. An account may also have only the name of an arrow, without the random part. It is read like any other.
+
+Removing a connection deletes its values, answers and secrets, also those in memory:
+
+1. The file notes `being_removed` for the host. If that fails, the connection stays and the removal is shown as failed.
+2. The connection is removed. If that fails, the note is taken off.
+3. The file keeps only the secrets to delete, without the note and without waiting for the keychain.
+
+When Quiver closes in between, the next connect finds the note. A host that is still in the list keeps everything and
+loses the note. The removal of a host that isn't in the list is finished. A removal that is still under way is left
+alone. A host without the note that is missing from the list keeps everything, because a damaged list reads as an empty
+one.
+
+A secret that can't be deleted is tried again at every connect, for all hosts in the file, although its host is gone
+from the list. From the moment a host is removed nothing is saved for it.
+
+The system can show a question for the keychain and keep it open for minutes. Only what needs that very secret waits:
+
+- A run reads only the secrets of its own arrow. Each is asked for once, however many runs wait for it.
+- Stop and Uninstall wait at most 3 seconds, and are then sent without the secrets that didn't come. A restart stops the
+  arrow in the same way, and starts it when the secrets are there. When the keychain refuses at once, a restart says so
+  and stops nothing.
+- A run waits at most 60 seconds, says that the keychain didn't answer, and is never sent later. `KeychainLimits` has
+  both times.
+- Another click on the same arrow replaces a run that waits for a secret, which then answers `Replaced`. `Tries` knows
+  the last click of each arrow, so the first click made again lets the run go on. A stop is never replaced.
+- A run reads the file again after the keychain answered. When its accounts changed meanwhile, it asks for the new ones.
+
+Locks are taken in this order, and none is held while one before it is taken: `seen` of a host's messages, `writing`,
+and last the ones inside a store, the file, the keychain, or the list of secrets being read. None is held while the
+keychain is asked. `seen` is held until a message was followed, so a removal never overtakes the switch before it.
 
 ### Hosts without the new routes
 

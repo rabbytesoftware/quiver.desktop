@@ -1,3 +1,4 @@
+mod clicks;
 mod failed_try;
 mod kept_tries;
 mod tried;

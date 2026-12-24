@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use super::*;
 use crate::domain::{ArrowVariable, VariableType};
+use crate::saved_settings::{MemorySecrets, MemorySettingsFile};
 use crate::store::CatalogStatus;
 
 fn port() -> ArrowVariable {
@@ -57,7 +58,7 @@ async fn a_ready_core_is_asked_for_its_platform_and_its_queue() {
 async fn a_row_that_replaces_another_keeps_its_state_and_leads_from_the_old_name() {
     let rig = rig();
     let _l = rig.ready().await;
-    rig.saved.save("local", "a@v1", &port(), "1").unwrap();
+    rig.saved.save("local", "a@v1", &port(), "1").await.unwrap();
     let arrow = rig.api.wait_stream("/v0/arrow", 0).await;
     rig.api.route(
         Method::Get,
@@ -77,6 +78,7 @@ async fn a_row_that_replaces_another_keeps_its_state_and_leads_from_the_old_name
     );
     assert!(rig.arrows.entry("a@v1").is_none());
     assert_eq!(rig.arrows.successor("a@v1").as_deref(), Some("a@nightly"));
+    wait_forgotten(&rig, "a@v1").await;
     assert_eq!(port_of(&rig, "a@nightly").as_deref(), Some("1"));
 }
 
@@ -84,17 +86,17 @@ async fn a_row_that_replaces_another_keeps_its_state_and_leads_from_the_old_name
 async fn an_arrow_that_leaves_the_library_takes_its_settings_with_it() {
     let rig = rig();
     let _l = rig.ready().await;
-    rig.saved.save("local", "a@v1", &port(), "1").unwrap();
+    rig.saved.save("local", "a@v1", &port(), "1").await.unwrap();
     let arrow = rig.api.wait_stream("/v0/arrow", 0).await;
     arrow.send_json(json!({"event": "removed", "namespace": "a@v1"}));
     rig.wait_arrows(|a| a.entry("a@v1").is_none()).await;
-    assert_eq!(port_of(&rig, "a@v1"), None);
+    wait_forgotten(&rig, "a@v1").await;
 }
 
 #[tokio::test]
 async fn a_switch_that_ended_while_desktop_was_away_moves_the_settings() {
     let rig = rig();
-    remember(&rig, "local", &["a@v0"]);
+    remember(&rig, "local", &["a@v0"]).await;
     let mut changes = rig.saved.store().subscribe();
     let job = json!({
         "id": "j", "namespace": "a@v0", "verb": "switch", "stage": "done",
@@ -117,7 +119,7 @@ fn library(refs: &[&str]) -> serde_json::Value {
     json!([{"namespace": "a", "name": "A", "versions": versions}])
 }
 
-fn remember(
+async fn remember(
     rig: &Rig,
     host: &str,
     arrows: &[&str],
@@ -125,7 +127,7 @@ fn remember(
     let known: BTreeSet<String> = arrows.iter().map(ToString::to_string).collect();
     rig.saved.keep_library(host, &known, &[]).unwrap();
     for arrow in arrows {
-        rig.saved.save(host, arrow, &port(), "1").unwrap();
+        rig.saved.save(host, arrow, &port(), "1").await.unwrap();
     }
 }
 
@@ -142,7 +144,7 @@ async fn wait_forgotten(
 #[tokio::test]
 async fn only_a_complete_read_makes_the_library_ready_or_forgets_anything() {
     let rig = rig();
-    remember(&rig, "local", &["a@v1", "a@v2", "b@gone"]);
+    remember(&rig, "local", &["a@v1", "a@v2", "b@gone"]).await;
     rig.api
         .answer_downloads(&json!({"paused": true, "jobs": []}));
     rig.api.route_error(Method::Get, LIST, 500, "boom");
@@ -178,9 +180,12 @@ async fn only_a_complete_read_makes_the_library_ready_or_forgets_anything() {
 #[tokio::test]
 async fn an_arrow_removed_while_desktop_was_away_is_forgotten_on_that_host_only() {
     let rig = rig();
-    remember(&rig, "local", &["a@v1", "b@gone"]);
-    remember(&rig, "another", &["b@gone"]);
-    rig.saved.save("local", "a@not-yet", &port(), "1").unwrap();
+    remember(&rig, "local", &["a@v1", "b@gone"]).await;
+    remember(&rig, "another", &["b@gone"]).await;
+    rig.saved
+        .save("local", "a@not-yet", &port(), "1")
+        .await
+        .unwrap();
     rig.api
         .answer_downloads(&json!({"paused": false, "jobs": []}));
     let _l = rig.ready().await;
@@ -219,4 +224,23 @@ async fn a_switch_to_a_host_that_does_not_answer_leaves_the_old_one_at_once() {
     rig.backend.emit_status(ConnectionStatus::Ready);
     rig.wait_status(ConnectionStatus::Ready).await;
     assert_eq!(rig.host.id(), "remote-1");
+}
+
+#[tokio::test]
+async fn a_connect_ends_the_removal_that_quiver_closed_in() {
+    let file = Arc::new(MemorySettingsFile::default());
+    let open = || SavedSettings::new(file.clone(), Arc::new(MemorySecrets::default()));
+    let mut rig = rig();
+    rig.saved = open();
+    let hosts = ["local", "removed"];
+    for host in hosts {
+        rig.saved.save(host, "a@v1", &port(), "1").await.unwrap();
+        rig.saved.begin_removal(host).unwrap();
+    }
+    rig.saved = open();
+    let _l = rig.ready().await;
+    rig.saved.clean_up_every_host().await.unwrap();
+    assert_eq!(port_of(&rig, "a@v1").as_deref(), Some("1"));
+    assert_eq!(file.lock()["local"]["being_removed"], false);
+    assert!(!file.lock().contains_key("removed"));
 }

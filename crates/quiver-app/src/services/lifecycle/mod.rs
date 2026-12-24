@@ -11,7 +11,7 @@ use quiver_core_client::{
     ConnectionManager, ManagerDeps, MissingRoutes, SelfAnnounce, SelfAnnounceConfig,
 };
 use quiver_platform::{fdlimit, LIBRARY_FILE};
-use quiver_state::arrow_details::invoke::Starts;
+use quiver_state::arrow_details::invoke::{KeychainLimits, Starts};
 use quiver_state::connection::{
     setup_connection_listeners, Backend, ConnectionListeners, ConnectionStore,
 };
@@ -174,6 +174,7 @@ impl AppServices {
             saved.clone(),
             queries.clone(),
             Arc::new(ReleaseOfThisApp::new(config.release.clone())),
+            KeychainLimits::default(),
         );
         let arrow_windows = ArrowWindows::new(launcher, Arc::new(ArrowHosts::new()), upstream);
 

@@ -99,8 +99,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_form_starts_from_what_is_saved_and_never_shows_a_secret() {
+    #[tokio::test]
+    async fn the_form_starts_from_what_is_saved_and_never_shows_a_secret() {
         let secrets = MemorySecrets::default();
         let file = Arc::new(MemorySettingsFile::default());
         let saved = SavedSettings::new(file, Arc::new(secrets.clone()));
@@ -109,10 +109,10 @@ mod tests {
         let token = variable("TOKEN", VariableType::String, Some("x"), true);
         let key = variable("KEY", VariableType::String, None, true);
         let pin = variable("PIN", VariableType::Number, None, true);
-        saved.save(HOST, GAME, &slots, "8").unwrap();
-        saved.save(HOST, GAME, &token, "hunter2").unwrap();
+        saved.save(HOST, GAME, &slots, "8").await.unwrap();
+        saved.save(HOST, GAME, &token, "hunter2").await.unwrap();
         secrets.refuse();
-        saved.save(HOST, GAME, &key, "hunter3").unwrap();
+        saved.save(HOST, GAME, &key, "hunter3").await.unwrap();
         let detail = ArrowDetail {
             namespace: GAME.into(),
             variables: vec![

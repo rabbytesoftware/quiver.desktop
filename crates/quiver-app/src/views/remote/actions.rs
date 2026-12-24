@@ -116,14 +116,18 @@ impl RemoteView {
         name: String,
         cx: &mut Context<Self>,
     ) {
-        let (backend, handle) = {
+        let (backend, saved, handle) = {
             let m = self.app.read(cx);
-            (m.services.backend.clone(), m.handle().clone())
+            (
+                m.services.backend.clone(),
+                m.services.saved.clone(),
+                m.handle().clone(),
+            )
         };
         spawn_action(
             cx,
             &handle,
-            async move { remove(backend.as_ref(), &id).await },
+            async move { remove(backend.as_ref(), &saved, &id).await },
             move |this: &mut Self, outcome, cx| this.finish(outcome, &name, REMOVE_MODAL, cx),
         );
     }

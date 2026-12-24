@@ -12,18 +12,22 @@ pub struct SavedHost {
     pub library: BTreeSet<String>,
     pub held: BTreeSet<String>,
     pub finished_switches: BTreeSet<String>,
+    pub being_removed: bool,
 }
 
 impl SavedHost {
-    pub(super) fn discard(
+    pub(super) fn put(
         &mut self,
-        host: &str,
-        arrow: SavedArrow,
+        name: &SecretName,
+        value: &str,
     ) {
-        let names = arrow
-            .keychain
-            .iter()
-            .map(|(variable, owner)| SecretName::new(host, owner, variable));
-        self.to_delete.extend(names);
+        let arrow = self.arrows.entry(name.arrow.clone()).or_default();
+        arrow.values.insert(name.variable.clone(), value.into());
+        arrow.values.retain(|_, value| !value.is_empty());
+        let Some(owner) = arrow.keychain.remove(&name.variable) else {
+            return;
+        };
+        let owned = SecretName::new(&name.host, &owner, &name.variable);
+        self.to_delete.insert(owned);
     }
 }

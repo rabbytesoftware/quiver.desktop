@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{SavedHost, SavedSettings, SecretName};
+use super::{SavedHost, SavedSettings};
 use crate::domain::{DownloadJob, DownloadStage};
 use crate::namespace::bare_namespace;
 
@@ -8,11 +8,7 @@ fn is_moving(
     job: &DownloadJob,
     arrow: &str,
 ) -> bool {
-    let has_ended = matches!(
-        job.stage,
-        DownloadStage::Done | DownloadStage::Failed | DownloadStage::Cancelled
-    );
-    job.switch_to.is_some() && job.namespace == arrow && !has_ended
+    job.switch_to.is_some() && job.namespace == arrow && job.stage.is_active()
 }
 
 fn finished_switch(job: &DownloadJob) -> Option<(&str, &str)> {
@@ -50,8 +46,7 @@ impl SavedSettings {
         arrow: &str,
     ) -> bool {
         let in_file = saved.arrows.get(arrow).is_some_and(|kept| !kept.is_empty());
-        let belongs = |name: &SecretName| name.belongs_to(host, arrow);
-        in_file || self.for_next_run.read(|kept| kept.keys().any(belongs))
+        in_file || self.unsaved.read(|unsaved| unsaved.has(host, arrow))
     }
 
     fn forget_every_version(
@@ -60,7 +55,8 @@ impl SavedSettings {
         bare: &str,
     ) -> crate::Result<()> {
         let is_version = |arrow: &str| bare_namespace(arrow) == bare;
-        self.change_host(host, |saved| {
+        self.change(host, |saved, unsaved| {
+            unsaved.forget(|name| name.host == host && is_version(&name.arrow));
             let (gone, kept) = std::mem::take(&mut saved.arrows)
                 .into_iter()
                 .partition(|(arrow, _)| is_version(arrow));
@@ -70,9 +66,7 @@ impl SavedSettings {
             for arrow in gone.into_values() {
                 saved.discard(host, arrow);
             }
-        })?;
-        self.drop_for_next_run(|name| name.host == host && is_version(&name.arrow));
-        Ok(())
+        })
     }
 
     fn clear_switch<'a>(
@@ -179,3 +173,6 @@ impl SavedSettings {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

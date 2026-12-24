@@ -100,6 +100,10 @@ impl SettingsStore {
         self.write(&entries)
     }
 
+    pub fn keys(&self) -> Vec<String> {
+        self.lock().keys().cloned().collect()
+    }
+
     /// Removes `key` and writes the file. Returns whether it existed.
     pub fn remove(
         &self,
@@ -264,6 +268,7 @@ mod tests {
         let path = dir.path().join("s.json");
         let store = SettingsStore::open(&path).unwrap();
         store.set("a", &1).unwrap();
+        assert_eq!(store.keys(), ["a"]);
         assert!(store.remove("a").unwrap());
         assert!(!store.remove("a").unwrap());
         assert_eq!(

@@ -4,7 +4,7 @@ mod no_release;
 use std::sync::Arc;
 
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
-use quiver_state::arrow_details::invoke::Starts;
+use quiver_state::arrow_details::invoke::{KeychainLimits, Starts};
 use quiver_state::core_api::{CoreApi, FakeCoreApi, Method};
 use quiver_state::saved_settings::in_memory_settings;
 use quiver_theme::gradient::Backing;
@@ -57,6 +57,7 @@ pub fn core_app(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
         in_memory_settings(),
         wired.queries.clone(),
         Arc::new(NoRelease),
+        KeychainLimits::default(),
     );
     wired.api = api;
     let app = cx.update(|cx| {

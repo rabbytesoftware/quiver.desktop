@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use super::clicks::Clicks;
 use super::{FailedTry, Tried, Turn};
 use crate::namespace::bare_namespace;
 use crate::observable::Store;
@@ -11,6 +12,7 @@ type OnHost = (String, String);
 pub struct Tries {
     failed: Store<BTreeMap<OnHost, FailedTry>>,
     under_way: Arc<Mutex<HashSet<(String, String, Tried)>>>,
+    clicks: Clicks,
 }
 
 fn on_host(
@@ -66,9 +68,9 @@ impl Tries {
         arrow: &str,
         tried: Tried,
     ) -> Option<Turn> {
-        let is_first = self
-            .under_way()
-            .insert((host.into(), arrow.into(), tried.sends()));
+        let sends = tried.sends();
+        let last_click = self.clicks.click(host, arrow, &sends);
+        let is_first = self.under_way().insert((host.into(), arrow.into(), sends));
         if !is_first {
             return None;
         }
@@ -78,6 +80,7 @@ impl Tries {
             host: host.into(),
             arrow: arrow.into(),
             tried,
+            last_click,
         })
     }
 
@@ -92,6 +95,8 @@ impl Tries {
 
 #[cfg(test)]
 mod tests {
+    use futures_util::future::FutureExt;
+
     use super::*;
     use crate::arrow_details::banner::Action;
     use crate::arrow_details::tries::TryFailure;
@@ -161,5 +166,25 @@ mod tests {
         }
         drop(first);
         assert!(tries.begin("local", STABLE, start()).is_some());
+    }
+
+    #[test]
+    fn a_try_is_replaced_while_the_last_click_is_another_one() {
+        let tries = Tries::default();
+        let first = tries.begin("local", STABLE, start()).unwrap();
+        for (host, arrow, tried, is_replaced) in [
+            ("local", STABLE, start(), false),
+            ("local", STABLE, Tried::Action(Action::Restart), false),
+            ("local", NIGHTLY, Tried::Uninstall, false),
+            ("home-lab", STABLE, Tried::Uninstall, false),
+            ("local", STABLE, Tried::Action(Action::Stop), true),
+            ("local", STABLE, start(), false),
+            ("local", STABLE, Tried::Uninstall, true),
+            ("local", STABLE, Tried::RemoveFromLibrary, true),
+        ] {
+            drop(tries.begin(host, arrow, tried.clone()));
+            let found = first.is_replaced().now_or_never().is_some();
+            assert_eq!(found, is_replaced, "{host} {arrow} {tried:?}");
+        }
     }
 }

@@ -45,9 +45,12 @@ impl LibraryKeeper {
         self.seen.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(super) fn settle(&self) {
-        let keeper = self.clone();
-        tokio::task::spawn_blocking(move || keeper.saved.settle(&keeper.host));
+    pub(super) fn connected(
+        &self,
+        listed: &BTreeSet<String>,
+    ) {
+        self.saved.end_removals(listed);
+        drop(self.saved.clean_up_every_host());
     }
 
     fn finish(
@@ -57,7 +60,7 @@ impl LibraryKeeper {
         if let Err(err) = changed {
             log::error!("saved settings: {err}");
         }
-        self.settle();
+        drop(self.saved.clean_up(&self.host));
     }
 
     pub(super) fn replaced(
@@ -191,18 +194,23 @@ impl LibraryKeeper {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::mpsc;
+
     use super::*;
+    use crate::domain::{ArrowVariable, VariableType};
     use crate::library::LibraryStore;
     use crate::persistence::InMemoryKeyValueStore;
-    use crate::saved_settings::in_memory_settings;
+    use crate::saved_settings::{
+        in_memory_settings, MemorySecrets, MemorySettingsFile, SavedArrow,
+    };
     use crate::store::ArrowStore;
 
     const HOST: &str = "local";
 
-    fn keeper() -> LibraryKeeper {
+    fn keeper(saved: SavedSettings) -> LibraryKeeper {
         let library = LibraryStore::new(Arc::new(InMemoryKeyValueStore::new()));
         let tree = TreeFollower::new(ArrowStore::default(), library, HOST);
-        LibraryKeeper::new(in_memory_settings(), DownloadStore::default(), tree)
+        LibraryKeeper::new(saved, DownloadStore::default(), tree)
     }
 
     fn queue(id: &str) -> DownloadQueue {
@@ -217,7 +225,7 @@ mod tests {
 
     #[test]
     fn an_answer_counts_only_for_its_connection_and_until_the_stream_speaks() {
-        let keeper = keeper();
+        let keeper = keeper(in_memory_settings());
         let lost = keeper.connection();
         keeper.library_is_unknown();
         let now = keeper.connection();
@@ -229,5 +237,43 @@ mod tests {
         keeper.queue_was_read(queue("stream"));
         keeper.queue_was_answered(now, queue("late"));
         assert_eq!(shown(), queue("stream"));
+    }
+
+    fn token() -> ArrowVariable {
+        ArrowVariable {
+            name: "TOKEN".into(),
+            description: String::new(),
+            var_type: VariableType::String,
+            default: None,
+            values: None,
+            min: None,
+            max: None,
+            sensitive: Some(true),
+        }
+    }
+
+    #[tokio::test]
+    async fn messages_are_followed_at_once_while_the_keychain_is_silent() {
+        let (secrets, token) = (MemorySecrets::default(), token());
+        let file = Arc::new(MemorySettingsFile::default());
+        let saved = SavedSettings::new(file, Arc::new(secrets.clone()));
+        let save = |arrow| saved.save(HOST, arrow, &token, "one");
+        save("a@v0").await.unwrap();
+        let keeper = keeper(saved.clone());
+        let (go, wait_go) = mpsc::channel::<()>();
+        secrets.before_next_use(move || wait_go.recv().unwrap());
+        let follow = async {
+            keeper.replaced("a@v0", "a@v1");
+            assert!(!saved.of(HOST, "a@v1").keychain.is_empty());
+            keeper.removed("a@v1");
+            for arrow in ["a@v0", "a@v1"] {
+                assert_eq!(saved.of(HOST, arrow), SavedArrow::default());
+            }
+            go.send(()).unwrap();
+        };
+        let (written, ()) = tokio::join!(save("b@v0"), follow);
+        written.unwrap();
+        saved.clean_up_every_host().await.unwrap();
+        assert_eq!(secrets.all().len(), 1);
     }
 }

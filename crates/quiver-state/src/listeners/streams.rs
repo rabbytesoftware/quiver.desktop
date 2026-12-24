@@ -240,7 +240,8 @@ impl Inner {
             &snapshot.active_id,
         );
         let keeper = LibraryKeeper::new(deps.saved.clone(), deps.downloads.clone(), tree);
-        keeper.settle();
+        let listed = snapshot.connections.iter().map(|host| host.id.clone());
+        keeper.connected(&listed.collect());
         let streams = Streams {
             _arrow: open_catalog(deps, &self.generation, link, keeper.clone()),
             _refresh: deps

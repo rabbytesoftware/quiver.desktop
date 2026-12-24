@@ -1,3 +1,5 @@
+use tokio::sync::watch;
+
 use super::{FailedTry, Tried, Tries, TryFailure};
 
 pub struct Turn {
@@ -5,9 +7,16 @@ pub struct Turn {
     pub(super) host: String,
     pub(super) arrow: String,
     pub(super) tried: Tried,
+    pub(super) last_click: watch::Receiver<Tried>,
 }
 
 impl Turn {
+    pub async fn is_replaced(&self) {
+        let own = self.tried.sends();
+        let mut last_click = self.last_click.clone();
+        last_click.wait_for(|last| *last != own).await.ok();
+    }
+
     pub fn end(
         self,
         failure: Option<TryFailure>,
