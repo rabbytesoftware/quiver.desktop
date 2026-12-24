@@ -33,6 +33,7 @@ pub mod sidebar;
 pub mod store;
 pub mod tile;
 pub mod transport;
+pub mod version_switch;
 
 mod error;
 pub use error::{Error, Result};
