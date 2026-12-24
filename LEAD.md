@@ -43,3 +43,10 @@ From the rules review of 81bee050. Fix each.
 6. quiver-platform/src/linux/windows_of_process.rs, `all`: it asks for the children of windows at depth 4 and never uses them, and the walk runs twice on the UI thread for every window that opens. Walk once, and no deeper than is used.
 7. last_words.rs: `LastWords` ends only when every sender of the page is dropped. Make sure that a handler which wry keeps after the page can't leave a task waiting for each window that was opened; test it by opening and closing windows and counting what is left.
 Both reviews are now in: points 1 to 7. Then FINISHED with the new hash.
+
+## 19:11Z
+From one review of 1bf5ae31; 1 to 7 are mended, the rules review is still being read. Older faults, found now:
+8. Linux, services/native_alert/gtk_alert.rs:181-186: the shield takes only the pointer, so keys still reach the window behind a question (a click with openbox or xfwm4, Alt-Tab): Tab, Enter and the shortcuts then start or uninstall something behind "Remove Lab?", and Ctrl+Q quits. While a window has a question, no key press and no release does anything there, and the dialog gets the focus back when its window is activated. As on macOS and Windows.
+9. Linux, gtk_alert.rs:133-139: `MODAL` without a group of its own grabs every window of the GTK thread, so while one arrow asks something the page of another arrow takes no click and no key. Give each dialog a `gtk::WindowGroup` of its own, or leave `MODAL` out now that the shield is there. Try it with two arrows that each show a notice.
+10. shell/mod.rs:136 with model/toasts/mod.rs:40: a window that is covered goes on drawing on Windows and on Linux with a compositor, so "Couldn't save x" runs out behind an arrow window. Its time runs only while the main window is the active one. Test with an inactive window.
+Not here: the Enter that answers a question opens it again, because GPUI clicks when the key is released (installed_alert.rs:37-47). claude/atlantis-motion mends that for every control: a click by keyboard needs its key to go down there. Leave it.
