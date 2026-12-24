@@ -195,3 +195,4 @@ home. On Linux without a display run it under `xvfb-run -a` with `ZED_ALLOW_EMUL
 | `QUIVER_DEMO_ROUTE` | `recommended`, `library`, `downloads`, `collections`, `collection:<namespace>`, `search:<query>`, `extensions:<namespace>` (an app's extensions), `settings[:appearance\|engine\|developer]`, `remote`, `arrow:<namespace>[:settings\|variables\|inspect]` (with a dialog open; an unknown namespace is the 404 state, `arrow:error` the load error) |
 | `QUIVER_DEMO_THEME` | `light`, `dark`: the Manual theme in that scheme |
 | `QUIVER_DEMO_SIDEBAR` | `left\|right[:<width>]` |
+| `QUIVER_DEMO_FOLDER` | The name of a folder of the library, which gets its first three arrows |

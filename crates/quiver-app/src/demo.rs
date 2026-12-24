@@ -19,6 +19,8 @@ use quiver_core_client::stores::MemorySecretStore;
 use quiver_core_client::LocalConfig;
 use quiver_state::domain::{ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
 use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
+use quiver_state::library::placement::{Dragged, Landing};
+use quiver_state::library::tree::TreeNode;
 
 use self::library::{generated_count, DemoLibrary};
 pub use self::scenario::Scenario;
@@ -26,6 +28,7 @@ use crate::model::AppModel;
 use crate::services::{AppServices, KeyringSecrets, NativeReleaseSource, ServicesConfig};
 
 const MANY_ARROWS: usize = 200;
+const IN_THE_FOLDER: usize = 3;
 
 pub fn services(
     runtime: &'static tokio::runtime::Runtime,
@@ -105,6 +108,32 @@ fn show_library(model: &AppModel) {
     show(model, &boards.without_spinners().and(generated));
     let stopped = state_of(screens::RUNNING_APP, ArrowState::Ready);
     model.services.arrows.apply_runtime_update(stopped);
+}
+
+pub fn put_into_folder(
+    model: &AppModel,
+    name: &str,
+) {
+    model.services.library.edit(|tree| {
+        let arrows: Vec<Dragged> = tree
+            .nodes
+            .iter()
+            .take(IN_THE_FOLDER)
+            .filter_map(arrow_in)
+            .collect();
+        let folder = tree.next_folder_id();
+        tree.add_folder(&folder, name);
+        for arrow in &arrows {
+            tree.drop_at(arrow, &Landing::Into(folder.clone()));
+        }
+    });
+}
+
+fn arrow_in(node: &TreeNode) -> Option<Dragged> {
+    match node {
+        TreeNode::Arrow { namespace } => Some(Dragged::Arrow(namespace.clone())),
+        TreeNode::Folder(_) => None,
+    }
 }
 
 pub fn seed(model: &AppModel) {

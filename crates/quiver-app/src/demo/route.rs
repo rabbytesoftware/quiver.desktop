@@ -69,6 +69,10 @@ pub fn sidebar_from_environment() -> Option<(quiver_state::shell::SidebarSide, O
     parse_sidebar(&std::env::var("QUIVER_DEMO_SIDEBAR").ok()?)
 }
 
+pub fn folder_from_environment() -> Option<String> {
+    std::env::var("QUIVER_DEMO_FOLDER").ok()
+}
+
 fn parse_sidebar(spec: &str) -> Option<(quiver_state::shell::SidebarSide, Option<f64>)> {
     let (side, width) = match spec.split_once(':') {
         Some((side, width)) => (side, width.parse::<f64>().ok()),
