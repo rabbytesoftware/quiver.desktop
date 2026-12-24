@@ -5,6 +5,7 @@ mod list_rest;
 mod overview_event;
 mod overview_pull;
 mod pull_step;
+mod swipe_step;
 mod wheel_phase;
 mod wheel_sample;
 
@@ -19,6 +20,7 @@ pub use list_rest::ListRest;
 pub use overview_event::OverviewEvent;
 pub use overview_pull::OverviewPull;
 pub use pull_step::PullStep;
+pub use swipe_step::SwipeStep;
 pub use wheel_phase::WheelPhase;
 pub use wheel_sample::WheelSample;
 

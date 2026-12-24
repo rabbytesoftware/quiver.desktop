@@ -14,6 +14,6 @@ pub use menu::{
 pub use nav::{Mode, ModeLabels};
 pub use overview::{
     host_tabs, HostSlide, HostSwipe, HostTab, ListRest, Overview, OverviewEvent, OverviewPull,
-    PullStep, WheelPhase, WheelSample,
+    PullStep, SwipeStep, WheelPhase, WheelSample,
 };
 pub use resize::{KeyStep, ResizeDrag, ResizeKey};

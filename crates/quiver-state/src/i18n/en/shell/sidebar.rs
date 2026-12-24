@@ -12,6 +12,8 @@ pub const UNREACHABLE: Key = Key::new("sidebar.unreachable");
 pub const RETRY: Key = Key::new("sidebar.retry");
 pub const FOLDER_NAME: Key = Key::new("sidebar.folderName");
 pub const FOLD_EXTENSIONS: Key = Key::new("sidebar.foldExtensions");
+pub const HOSTS: Key = Key::new("sidebar.hosts");
+pub const ADD_HOST: Key = Key::new("sidebar.addHost");
 pub const MENU_HIDE: Key = Key::new("sidebar.menu.hide");
 pub const HIDE: Key = Key::new("sidebar.hide");
 pub const SHOW: Key = Key::new("sidebar.show");
@@ -52,6 +54,8 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (RETRY, Message::Text("Retry")),
     (FOLDER_NAME, Message::Text("Folder name")),
     (FOLD_EXTENSIONS, Message::Text("Fold extensions of {name}")),
+    (HOSTS, Message::Text("Hosts")),
+    (ADD_HOST, Message::Text("Add host")),
     (MENU_HIDE, Message::Text("Hide Sidebar")),
     (HIDE, Message::Text("Hide sidebar")),
     (SHOW, Message::Text("Show sidebar")),
