@@ -16,6 +16,17 @@ fn is_a_refused_stop(last: &Value) -> bool {
     last["method"] == "_stop" && last["outcome"] == "failed"
 }
 
+async fn wait_state(
+    app: &mut App,
+    arrow: &str,
+    wanted: &str,
+) {
+    app.until_state(&format!("the arrow to be {wanted}"), |state| {
+        state["arrowStates"][arrow] == wanted
+    })
+    .await;
+}
+
 #[tokio::test]
 #[ignore = "runs only in the E2E box"]
 async fn an_arrow_whose_number_another_has_asks_for_attention() {
@@ -34,12 +45,13 @@ async fn an_arrow_whose_number_another_has_asks_for_attention() {
     let mut app = App::launch(&left.env, &left.home).await;
     app.wait_ready().await;
     wait_arrow(core, arrow, "detached", |arrow| arrow.state == "detached").await;
-    let row = format!("sidebar.row.{}", left.namespace);
-    app.matching(json!({"id": format!("{row}.glyph"), "label_contains": "needs-attention"}))
+    let glyph = format!("sidebar.row.{}.glyph", left.namespace);
+    app.matching(json!({"id": glyph, "label_contains": "needs-attention"}))
         .await;
     app.shot("needs-attention").await;
-    app.click(&row).await;
+    app.click(&format!("sidebar.row.{}", left.namespace)).await;
     app.click("arrow.action.stop").await;
+    wait_state(&mut app, arrow, "stopping").await;
     core.until("the stop to be refused", LONG, || async {
         let runtime = runtime_of(core, arrow).await;
         is_a_refused_stop(&runtime["last_return"]).then_some(())
@@ -49,6 +61,10 @@ async fn an_arrow_whose_number_another_has_asks_for_attention() {
         arrow.state == "detached"
     })
     .await;
+    wait_state(&mut app, arrow, "detached").await;
+    app.matching(json!({"id": "arrow.notice", "label_contains": "lost track"}))
+        .await;
+    app.shot("stop-refused").await;
     let ended = stranger.try_wait().expect("look at the stranger");
     assert_eq!(ended, None, "a stranger was ended");
 }

@@ -45,7 +45,9 @@ pub fn window_over(
     id: &str,
 ) -> Option<AnyWindowHandle> {
     let over = inspect::window_over(id)?;
-    let open = cx.update(|cx| cx.windows()).ok()?;
+    let asked = cx.update(|cx| cx.windows());
+    let told = asked.inspect_err(|error| log::warn!("no windows, the app is gone: {error}"));
+    let open = told.ok()?;
     open.into_iter().find(|window| window.window_id() == over)
 }
 
