@@ -120,3 +120,15 @@ From the review of adedb61f. 15, 16, 18, 20 to 23 hold; what is left is all abou
 33. failed_jobs.rs `read_job_of` clones the whole list of arrows for each part at each message of the downloads. It looks up the one row.
 34. STATUS.md says that a failed dependency is named without its reason on this branch until quiver-state/src/listeners/last_returns.rs comes with the join.
 Each with a test that fails without it. Then FINISHED with the hash.
+
+## 21:01Z
+From the review of 726f6419: 24 to 34 do what was asked, and these rare ones are left. Paths under crates/quiver-state/src/settings/quiver_update/ unless they say more.
+35. update_card.rs, `hear`: when the newest job of the row leaves the queue, the older one that surfaces counts as newer, clears a refusal that stands and drops the answer on its way. A job is newer only when its parsed `queued_at` is above the highest one heard so far, and that mark never goes down, also when the queue empties. `failed_job` orders by the same parsed time, not by text ("…00Z" against "…00.5Z"). Give the app tests' `queue_of` real times. Test: jobs 1 and 2 heard, an error set, then only job 1.
+36. row_reads.rs, `expect_the_run_of`: a newer job never ends an older run, so after "clear finished" the reason of an older run comes back when the newer job, started elsewhere, failed before it made a run. A last run that isn't the newer job's is over.
+37. update_card.rs, `answered`, with `was_unread_at_click` and `end_run`: on a Core without a queue, a failure that comes before the first read of the row is marked as over and never shown. End it only when the run began before the click; when nothing can tell, show it.
+38. `answered`: `has_job_since_click => None` drops every error. Only an answer that was lost, without a status, is dropped; a refusal with its reason stays.
+39. `show` knows its reads by state and version without the namespace: when another row of the part is shown, the card begins anew.
+40. A read that always fails is asked again at every change of the list, with a line in the log each time. It is asked again when Core is back and when the row itself changes, not for others.
+41. The test for 24 (quiver-app/src/views/settings/core/failed_jobs.rs, `a_row_that_could_not_be_read_is_read_once_core_is_back`) hangs without its mend. Assert that a read was asked before waiting for its answer (`begin` before, `is_newest` after).
+What a row that was replaced by hand needs comes from Core: an adoption that records another version stamps `installed_at`, which you compare already.
+Then the full checks and FINISHED with the hash.
