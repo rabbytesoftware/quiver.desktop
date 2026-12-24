@@ -84,7 +84,10 @@ impl Pump {
         name: String,
     ) {
         if let Some(inner) = self.inner.upgrade() {
-            inner.state().emit(WindowEvent::NotSaved { name });
+            inner.state().emit(WindowEvent::NotSaved {
+                namespace: self.namespace.clone(),
+                name,
+            });
         }
     }
 

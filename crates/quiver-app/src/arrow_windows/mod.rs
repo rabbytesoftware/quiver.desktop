@@ -2,8 +2,10 @@ mod arrow_view;
 mod deps;
 mod hosting;
 mod own_window;
+mod telling;
 #[cfg(test)]
 mod testing;
+mod unsaved_files;
 mod window_header;
 
 use std::collections::HashMap;
@@ -17,6 +19,7 @@ use arrow_view::ArrowView;
 pub use deps::{FindParent, OwnWindowsDeps};
 pub use hosting::host_arrows;
 use own_window::OwnWindow;
+use unsaved_files::UnsavedFiles;
 
 pub struct OwnWindows {
     deps: OwnWindowsDeps,
@@ -65,6 +68,7 @@ impl OwnWindows {
         };
         let own = OwnWindow {
             window,
+            unsaved: UnsavedFiles::default(),
             on_failure: Box::new(on_failure),
         };
         cx.global_mut::<Self>().open.insert(arrow.to_owned(), own);
@@ -97,7 +101,7 @@ impl OwnWindows {
         cx: &mut App,
         arrow: &str,
     ) {
-        if let Some(own) = cx.global_mut::<Self>().open.remove(arrow) {
+        if let Some(own) = Self::take(arrow, cx) {
             close_by(own.window, ClosedBy::Quiver, cx);
         }
     }
@@ -116,10 +120,7 @@ impl OwnWindows {
         match event {
             WindowEvent::Failed { namespace } => Self::failed(&namespace, cx),
             WindowEvent::Closed { namespace } => Self::closed_itself(&namespace, cx),
-            WindowEvent::NotSaved { name } => {
-                let tell = cx.global::<Self>().deps.not_saved.clone();
-                tell(&name, cx);
-            }
+            WindowEvent::NotSaved { namespace, name } => Self::not_saved(&namespace, name, cx),
         }
     }
 
@@ -127,7 +128,7 @@ impl OwnWindows {
         arrow: &str,
         cx: &mut App,
     ) {
-        let Some(own) = cx.global_mut::<Self>().open.remove(arrow) else {
+        let Some(own) = Self::take(arrow, cx) else {
             return;
         };
         close_by(own.window, ClosedBy::Quiver, cx);
@@ -152,7 +153,7 @@ impl OwnWindows {
     ) {
         deps.windows.stop(arrow);
         (deps.wait_for_page_to_go)();
-        cx.global_mut::<Self>().open.remove(arrow);
+        Self::take(arrow, cx);
         if by == ClosedBy::Person {
             (deps.closed_by_person)(arrow, cx);
         }
@@ -210,12 +211,14 @@ mod tests {
     use quiver_state::persistence::InMemoryKeyValueStore;
     use quiver_theme::gradient::Backing;
     use quiver_theme::Mode;
+    use quiver_ui::{AlertNotice, AlertSight};
     use tokio::sync::mpsc::UnboundedReceiver;
 
     use super::testing::{fake_windows, FakeLauncher};
     use super::*;
     use crate::menu::{CloseWindow, ReloadPage};
     use crate::services::ParentHandle;
+    use crate::views::alert_in_hand::AlertInHand;
     use crate::window::testing::wear;
 
     struct OneButton;
@@ -227,6 +230,13 @@ mod tests {
             _: &mut Context<Self>,
         ) -> impl IntoElement {
             div().id("button").tab_index(0)
+        }
+    }
+
+    fn notice(name: &str) -> AlertNotice {
+        AlertNotice {
+            line: format!("not saved {name}").into(),
+            agree: "OK".into(),
         }
     }
 
@@ -261,6 +271,7 @@ mod tests {
                 not_saved: Rc::new(move |name, _| {
                     told.borrow_mut().push(format!("not saved {name}"))
                 }),
+                not_saved_notice: Rc::new(|name, _| notice(name)),
                 closed_by_person: Rc::new(move |arrow, _| {
                     stopped.borrow_mut().push(format!("stop {arrow}"))
                 }),
@@ -301,6 +312,15 @@ mod tests {
             self.launcher.page_says(message);
             self.runtime.block_on(self.events.recv());
             cx.run_until_parked();
+        }
+
+        fn page_did_not_save(
+            &mut self,
+            name: &str,
+            cx: &mut TestAppContext,
+        ) {
+            let name = name.to_owned();
+            self.page_says(WindowToHost::NotSaved { name }, cx);
         }
     }
 
@@ -362,13 +382,56 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_file_that_was_not_saved_is_told_and_the_window_stays(cx: &mut TestAppContext) {
+    fn files_that_were_not_saved_are_told_one_after_the_other_in_the_window(
+        cx: &mut TestAppContext
+    ) {
         let mut setup = Setup::new(cx);
-        setup.open(cx);
-        let name = "a.txt".to_owned();
-        setup.page_says(WindowToHost::NotSaved { name }, cx);
+        let alert = cx.update(AlertInHand::install);
+        let window = setup.open(cx);
+        for name in ["a.txt", "b.txt", "a.txt"] {
+            setup.page_did_not_save(name, cx);
+        }
+        let shown = &mut VisualTestContext::from_window(window, cx);
+        for name in ["a.txt", "b.txt"] {
+            assert_eq!(alert.notice(), Some(notice(name)));
+            alert.sight(AlertSight::Seen, shown);
+        }
+        assert_eq!(alert.notice(), None);
+        assert_eq!(setup.seen.take(), Vec::<String>::new());
+        assert_eq!(shown.windows().len(), 1);
+    }
+
+    #[gpui::test]
+    fn what_no_alert_shows_is_told_in_the_main_window(cx: &mut TestAppContext) {
+        let mut setup = Setup::new(cx);
+        let window = setup.open(cx);
+        setup.page_did_not_save("a.txt", cx);
         assert_eq!(setup.seen.take(), ["not saved a.txt"]);
-        assert_eq!(cx.windows().len(), 1);
+
+        let alert = cx.update(AlertInHand::install);
+        for name in ["b.txt", "c.txt"] {
+            setup.page_did_not_save(name, cx);
+        }
+        let shown = &mut VisualTestContext::from_window(window, cx);
+        alert.sight(AlertSight::NotShown, shown);
+        assert_eq!(setup.seen.take(), ["not saved b.txt"]);
+        assert_eq!(alert.notice(), Some(notice("c.txt")));
+    }
+
+    #[gpui::test]
+    fn what_waits_when_the_window_goes_is_told_in_the_main_window(cx: &mut TestAppContext) {
+        let mut setup = Setup::new(cx);
+        let alert = cx.update(AlertInHand::install);
+        setup.open(cx);
+        for name in ["a.txt", "b.txt"] {
+            setup.page_did_not_save(name, cx);
+        }
+        assert_eq!(alert.notice(), Some(notice("a.txt")));
+        cx.update(|cx| OwnWindows::close(cx, DOOM));
+        assert_eq!(setup.seen.take(), ["not saved b.txt", "page gone"]);
+
+        cx.update(|cx| OwnWindows::not_saved(DOOM, "c.txt".to_owned(), cx));
+        assert_eq!(setup.seen.take(), ["not saved c.txt"]);
     }
 
     #[gpui::test]

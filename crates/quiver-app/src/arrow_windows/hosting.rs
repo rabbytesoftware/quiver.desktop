@@ -4,7 +4,7 @@ use quiver_state::arrow_details::banner::Action;
 use quiver_state::i18n::en::arrowapp;
 use quiver_state::i18n::Params;
 use quiver_state::observable::Store;
-use quiver_ui::ToastKind;
+use quiver_ui::{AlertNotice, ToastKind};
 
 use super::window_header::WindowHeader;
 use super::OwnWindows;
@@ -106,10 +106,29 @@ pub(super) fn not_saved(
     cx: &mut App,
 ) {
     app.update(cx, |model, cx| {
-        let words = Params::new().with("name", file.to_owned());
-        let line = model.translator.t_with(arrowapp::NOT_SAVED, &words);
+        let line = not_saved_line(model, file);
         model.show_toast(ToastKind::Error, line, cx);
     });
+}
+
+pub(super) fn not_saved_notice(
+    app: &Entity<AppModel>,
+    file: &str,
+    cx: &App,
+) -> AlertNotice {
+    let model = app.read(cx);
+    AlertNotice {
+        line: not_saved_line(model, file).into(),
+        agree: model.translator.t(arrowapp::DIALOG_AGREE).into(),
+    }
+}
+
+fn not_saved_line(
+    model: &AppModel,
+    file: &str,
+) -> String {
+    let words = Params::new().with("name", file.to_owned());
+    model.translator.t_with(arrowapp::NOT_SAVED, &words)
 }
 
 pub(super) fn closed_by_person(

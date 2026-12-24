@@ -19,6 +19,7 @@ use super::super::OwnWindowsDeps;
 use super::*;
 use crate::model::Route;
 use crate::services::{ArrowWindows, ParentHandle};
+use crate::views::alert_in_hand::AlertInHand;
 use crate::views::consent::{CONFIRM, CONSENT_MODAL};
 use crate::views::starting::testing::{
     core_app, press, wait_for, ModalsOf, GAME, START_GAME, STOP_GAME,
@@ -240,16 +241,26 @@ async fn a_page_that_cannot_be_made_is_told_and_stops_nothing(cx: &mut TestAppCo
 }
 
 #[gpui::test]
-async fn a_file_a_page_could_not_save_is_told_and_its_window_stays(cx: &mut TestAppContext) {
+async fn a_file_a_page_could_not_save_is_told_in_its_window(cx: &mut TestAppContext) {
     let (setup, _) = Setup::opened(cx);
+    let alert = cx.update(AlertInHand::install);
     let mut events = setup.windows.subscribe();
     let name = "a.txt".to_owned();
     setup.launcher.page_says(WindowToHost::NotSaved { name });
     events.recv().await.unwrap();
     cx.run_until_parked();
     assert_eq!(cx.windows().len(), 1);
-    setup.app.read_with(cx, |model, _| {
-        let line = "Couldn't save a.txt";
-        assert_eq!(model.toast(), Some((ToastKind::Error, line.into())));
-    });
+    let notice = AlertNotice {
+        line: "Couldn't save a.txt".into(),
+        agree: "OK".into(),
+    };
+    assert_eq!(alert.notice(), Some(notice));
+    assert_eq!(setup.app.read_with(cx, |model, _| model.toast()), None);
+
+    cx.update(|cx| OwnWindows::close(cx, GAME));
+    let name = "b.txt".to_owned();
+    cx.update(|cx| OwnWindows::not_saved(GAME, name, cx));
+    let toast = setup.app.read_with(cx, |model, _| model.toast());
+    let line = "Couldn't save b.txt".into();
+    assert_eq!(toast, Some((ToastKind::Error, line)));
 }
