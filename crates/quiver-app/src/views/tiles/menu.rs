@@ -100,6 +100,9 @@ pub(super) fn carry_out(
             let page = Route::arrow(card.opens.clone());
             app.update(cx, |model, cx| model.navigate(page, cx));
         }
+        MenuCommand::OpenWindow => {
+            app.update(cx, |model, cx| model.open_own_window(&card.target(), cx));
+        }
         MenuCommand::Run(kind) => starting::run(app, &card.target(), *kind, cx),
         MenuCommand::RunMethod(name) => {
             let host = app.read(cx).services.host.id();

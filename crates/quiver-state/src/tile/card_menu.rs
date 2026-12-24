@@ -41,7 +41,7 @@ impl TileInput {
         command: &MenuCommand,
     ) -> bool {
         match command {
-            MenuCommand::OpenPage => true,
+            MenuCommand::OpenPage | MenuCommand::OpenWindow => true,
             MenuCommand::Run(kind) => self.job.is_none_or(|job| job.allows(*kind)),
             MenuCommand::RunMethod(_) => self.job.is_none_or(|job| !job.has_started()),
             _ => false,
@@ -105,6 +105,7 @@ mod tests {
         MethodKind, OfferedMethod,
     };
     use crate::downloads::{CardJob, CardStage};
+    use crate::tile::Interface;
 
     const GAME: &str = "github.com/a/game@stable";
     const PLATFORM: &str = "linux/amd64";
@@ -159,6 +160,19 @@ mod tests {
             ),
         ] {
             assert_eq!(commands(&card.menu(detail)), expected);
+        }
+    }
+
+    #[test]
+    fn a_card_opens_the_window_of_an_arrow_whose_interface_answers() {
+        for (interface, expected) in [(Interface::None, false), (Interface::Window, true)] {
+            let card = TileInput {
+                interface,
+                host_platform: Some(PLATFORM.into()),
+                ..card(RunState::Running, true)
+            };
+            let offered = offered(&card, Some(&at_core(ArrowState::Running)));
+            assert_eq!(offered.contains(&MenuCommand::OpenWindow), expected);
         }
     }
 

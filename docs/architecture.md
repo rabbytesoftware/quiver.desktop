@@ -216,6 +216,9 @@ An arrow is known by its host and its namespace with the version.
 
 - A window opens once Core says that the arrow's interface answers, and only for a start or a restart made here. An
   arrow without an interface gets no window.
+- "Open" on a card and "Open in its own window" in its menu call `AppModel::open_own_window`. It brings the arrow's
+  window forward, or opens one for an arrow that was started elsewhere. When no interface answers any more, it shows the
+  arrow's page.
 - A restart keeps an open window. Its page loads again when the new run answers. If the new run ends before that, the
   window closes.
 - Closing the window stops the arrow, also one that is still starting. When it has stopped already, or while Core can't

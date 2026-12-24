@@ -75,19 +75,34 @@ fn a_window_opens_once_when_the_interface_answers() {
 fn an_arrow_started_elsewhere_opens_nothing_until_asked() {
     let mut windows = ArrowWindowsState::default();
     assert_eq!(windows.follow(HOST, &answering()), []);
-    assert_eq!(
-        windows.open_own_window(HOST, &answering(), "doom"),
-        Some(Open("doom".into()))
-    );
-    assert_eq!(
-        windows.open_own_window(HOST, &answering(), "doom"),
-        Some(BringForward("doom".into()))
-    );
+    for expected in [Open("doom".into()), BringForward("doom".into())] {
+        assert!(windows.open_own_window(HOST, &answering(), "doom"));
+        assert_eq!(windows.follow(HOST, &answering()), [expected]);
+        assert_eq!(windows.follow(HOST, &answering()), []);
+    }
     let without = doom(ArrowState::Running, None);
+    let mut nothing = ArrowWindowsState::default();
+    assert!(!nothing.open_own_window(HOST, &without, "doom"));
+    assert!(nothing.is_empty());
+}
+
+#[test]
+fn a_window_is_brought_forward_while_core_is_away() {
+    let mut windows = opened();
+    assert!(windows.open_own_window(HOST, &CoreView::Away, "doom"));
     assert_eq!(
-        ArrowWindowsState::default().open_own_window(HOST, &without, "doom"),
-        None
+        windows.follow(HOST, &CoreView::Away),
+        [BringForward("doom".into())]
     );
+}
+
+#[test]
+fn an_arrow_whose_stop_failed_after_its_window_closed_is_opened_again() {
+    let mut windows = opened();
+    windows.closed_by_person(HOST, &answering(), "doom");
+    assert_eq!(windows.follow(HOST, &answering()), []);
+    assert!(windows.open_own_window(HOST, &answering(), "doom"));
+    assert_eq!(windows.follow(HOST, &answering()), [Open("doom".into())]);
 }
 
 #[test]

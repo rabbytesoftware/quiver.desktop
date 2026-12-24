@@ -531,3 +531,9 @@ Downloading, Paused); once the steps run it has the board's own "Installing…" 
 
 A method that runs on an arrow at rest gives its card "Working…" and no button, and its menu has only Open: Core
 refuses a start while anything runs. A method beside a running arrow leaves Open and Stop.
+
+## 2026-12-24 — Opening an arrow's window from a page
+
+A page asks `AppModel` for the window and `arrow_windows` opens it, as after a start. A page that called `arrow_windows`
+itself would close a circle: the windows are built out of the views. So `ArrowWindowsState` keeps what was asked until
+the next look, which follows at once.

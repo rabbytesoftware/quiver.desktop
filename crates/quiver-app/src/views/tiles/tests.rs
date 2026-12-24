@@ -11,7 +11,11 @@ use gpui::{
 use quiver_state::arrow_details::ArrowActionKind;
 use quiver_state::arrow_details::RunState;
 use quiver_state::core_api::Method;
-use quiver_state::domain::{ArrowEntry, DownloadJob, DownloadQueue, Extends, LOCAL_CONNECTION_ID};
+use quiver_state::domain::{
+    ActiveRun, ArrowEntry, ArrowState, ArrowSurface, ConnectionStatus, DownloadJob, DownloadQueue,
+    Extends, RuntimeUpdate, SurfaceMode, LOCAL_CONNECTION_ID,
+};
+use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::sidebar::MenuCommand;
 use quiver_state::tile::{BadgePolicy, Marks};
 use quiver_ui::{install_menu, MenuLine};
@@ -79,6 +83,61 @@ async fn a_start_from_a_card_asks_for_consent_like_any_other(cx: &mut TestAppCon
     wait_for(&app, window, |app| app.modals.is_open(CONSENT_MODAL)).await;
     let route = app.read_with(window, |app, _| app.route().clone());
     assert_eq!(route, Route::Home, "the button does not open the page too");
+}
+
+fn shows_its_interface(app: &AppModel) {
+    let services = &app.services;
+    services.status.set_status(ConnectionStatus::Ready);
+    services.arrows.set_catalog(&[ArrowCatalogRecord {
+        namespace: GAME.into(),
+        ..ArrowCatalogRecord::default()
+    }]);
+    let surface = ArrowSurface {
+        mode: SurfaceMode::Listen,
+        path: "/".into(),
+        ready: true,
+    };
+    services.arrows.apply_runtime_update(RuntimeUpdate {
+        namespace: GAME.into(),
+        state: ArrowState::Running,
+        active_run: Some(ActiveRun {
+            surface: Some(surface),
+            ..ActiveRun::default()
+        }),
+        ..RuntimeUpdate::default()
+    });
+}
+
+#[gpui::test]
+fn open_on_a_card_asks_for_the_arrows_own_window(cx: &mut TestAppContext) {
+    let (app, _core) = core_app(cx);
+    app.read_with(cx, |app, _| shows_its_interface(app));
+    let row = app.read_with(cx, |app, _| app.services.arrows.entry(GAME));
+    let (shown, card) = (app.clone(), TileInput::from_arrow_entry(&row.unwrap()));
+    let (_, window) = show(cx, |_| OneCard { app: shown, card });
+    press_its_button(window);
+    app.read_with(window, |app, _| {
+        assert!(app.hosting.holds(LOCAL_CONNECTION_ID, GAME));
+        assert_eq!(app.route(), &Route::Home);
+    });
+}
+
+#[gpui::test]
+fn the_menu_of_a_card_opens_the_window_or_the_page_when_nothing_answers(cx: &mut TestAppContext) {
+    let (app, _core) = core_app(cx);
+    let card = game(RunState::Running);
+    let open = |cx: &mut App| menu::carry_out(&MenuCommand::OpenWindow, &card, &app, cx);
+    for (answers, route) in [(false, Route::arrow(GAME)), (true, Route::Home)] {
+        app.update(cx, |app, cx| app.navigate(Route::Home, cx));
+        if answers {
+            app.read_with(cx, |app, _| shows_its_interface(app));
+        }
+        cx.update(open);
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.hosting.holds(LOCAL_CONNECTION_ID, GAME), answers);
+            assert_eq!(app.route(), &route);
+        });
+    }
 }
 
 #[gpui::test]
