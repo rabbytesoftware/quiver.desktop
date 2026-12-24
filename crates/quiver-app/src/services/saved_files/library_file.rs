@@ -2,21 +2,17 @@ use std::path::Path;
 
 use quiver_state::persistence::{KeyValueStore, RecoverableStore};
 
-use super::backed_up_file::BackedUpFile;
+use super::saved_file::SavedFile;
 
 pub struct LibraryFile {
-    file: Result<BackedUpFile, String>,
+    file: SavedFile,
 }
 
 impl LibraryFile {
     pub fn open(path: &Path) -> Self {
         Self {
-            file: BackedUpFile::open(path),
+            file: SavedFile::open(path),
         }
-    }
-
-    fn file(&self) -> Result<&BackedUpFile, String> {
-        self.file.as_ref().map_err(Clone::clone)
     }
 }
 
@@ -25,7 +21,7 @@ impl KeyValueStore for LibraryFile {
         &self,
         key: &str,
     ) -> Result<Option<String>, String> {
-        let saved = self.file()?.get(key).map_err(|err| err.to_string())?;
+        let saved = self.file.with(|file| file.get(key))?;
         saved
             .map(serde_json::from_value)
             .transpose()
@@ -37,33 +33,31 @@ impl KeyValueStore for LibraryFile {
         key: &str,
         value: &str,
     ) -> Result<(), String> {
-        self.file()?
-            .write(key, Some(value.into()))
-            .map_err(|err| err.to_string())
+        self.file.with(|file| file.write(key, Some(value.into())))
     }
 }
 
 impl RecoverableStore for LibraryFile {
     fn keys(&self) -> Result<Vec<String>, String> {
-        self.file().map(BackedUpFile::hosts)
+        self.file.hosts()
     }
 
     fn keep_spare(
         &self,
         key: &str,
     ) -> Result<(), String> {
-        self.file()?.keep_spare(key).map_err(|err| err.to_string())
+        self.file.with(|file| file.keep_spare(key))
     }
 
     fn set_aside(
         &self,
         key: &str,
     ) -> Result<String, String> {
-        self.file()?.set_aside(key).map_err(|err| err.to_string())
+        self.file.with(|file| file.set_aside(key))
     }
 
     fn was_unreadable(&self) -> bool {
-        self.file().map_or(true, BackedUpFile::was_unreadable)
+        self.file.was_unreadable()
     }
 }
 

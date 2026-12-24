@@ -4,37 +4,30 @@ use quiver_state::saved_settings::SettingsFile;
 use serde_json::Value;
 
 use super::backed_up_file::BackedUpFile;
+use super::saved_file::SavedFile;
 
 pub struct ArrowSettingsFile {
-    file: Result<BackedUpFile, String>,
-}
-
-fn told<T, E: ToString>(answer: Result<T, E>) -> Result<T, String> {
-    answer.map_err(|err| err.to_string())
+    file: SavedFile,
 }
 
 impl ArrowSettingsFile {
     pub fn open(path: &Path) -> Self {
         Self {
-            file: BackedUpFile::open(path),
+            file: SavedFile::open(path),
         }
-    }
-
-    fn file(&self) -> Result<&BackedUpFile, String> {
-        self.file.as_ref().map_err(Clone::clone)
     }
 }
 
 impl SettingsFile for ArrowSettingsFile {
     fn hosts(&self) -> Result<Vec<String>, String> {
-        self.file().map(BackedUpFile::hosts)
+        self.file.hosts()
     }
 
     fn read(
         &self,
         host: &str,
     ) -> Result<Option<Value>, String> {
-        told(self.file()?.get(host))
+        self.file.with(|file| file.get(host))
     }
 
     fn write(
@@ -42,36 +35,36 @@ impl SettingsFile for ArrowSettingsFile {
         host: &str,
         value: Value,
     ) -> Result<(), String> {
-        told(self.file()?.write(host, Some(value)))
+        self.file.with(|file| file.write(host, Some(value)))
     }
 
     fn remove(
         &self,
         host: &str,
     ) -> Result<(), String> {
-        told(self.file()?.write(host, None))
+        self.file.with(|file| file.write(host, None))
     }
 
     fn keep_spare(
         &self,
         host: &str,
     ) -> Result<(), String> {
-        told(self.file()?.keep_spare(host))
+        self.file.with(|file| file.keep_spare(host))
     }
 
     fn set_aside(
         &self,
         host: &str,
     ) -> Result<String, String> {
-        told(self.file()?.set_aside(host))
+        self.file.with(|file| file.set_aside(host))
     }
 
     fn kept_copies(&self) -> Result<Vec<String>, String> {
-        told(self.file()?.kept_copies())
+        self.file.with(BackedUpFile::kept_copies)
     }
 
     fn was_unreadable(&self) -> bool {
-        self.file().map_or(true, BackedUpFile::was_unreadable)
+        self.file.was_unreadable()
     }
 }
 
