@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{
-    div, font, px, App, Div, ElementId, Entity, Font, FontWeight, Hsla, Pixels, Stateful,
-    StyleRefinement, TextRun, Window,
+    div, font, px, App, Div, ElementId, Entity, Font, FontWeight, Hsla, Stateful, StyleRefinement,
+    TextRun, Window,
 };
 use gpui_component::input::{Copy as CopyText, Cut as CutText, Input as Editor, SelectAll};
 pub use gpui_component::input::{InputEvent, InputState};
@@ -19,7 +19,8 @@ const TEXT: f32 = 13.0;
 const BORDER: f32 = 1.0;
 const SETTING_WIDTH: f32 = 96.0;
 const ROW_WIDTH: f32 = 220.0;
-const CARET_ROOM: Pixels = px(4.0);
+const CARET_ROOM: f32 = 4.0;
+const EDITOR_ROOM: f32 = 10.0;
 
 #[derive(IntoElement)]
 pub struct Input {
@@ -139,7 +140,7 @@ impl RenderOnce for Input {
             InputLook::Dialog => field.w_full().bg(palette.solid).child(editor),
             InputLook::Row => mono(field).w(px(ROW_WIDTH)).child(editor),
             InputLook::Setting | InputLook::RowNumber => {
-                against_the_right(field, editor, &self.state, window, cx)
+                against_the_right(field, editor, &self.state, self.look, window, cx)
             }
         };
         style_merge::apply(field.style(), &self.style);
@@ -163,6 +164,7 @@ fn against_the_right(
     field: Stateful<Div>,
     editor: Editor,
     state: &Entity<InputState>,
+    look: InputLook,
     window: &Window,
     cx: &App,
 ) -> Stateful<Div> {
@@ -183,13 +185,15 @@ fn against_the_right(
         .text_system()
         .shape_line(value, px(TEXT), &[run], None);
     let focused = state.clone();
+    let past_the_padding = EDITOR_ROOM - CARET_ROOM;
     mono(field)
         .w(px(SETTING_WIDTH))
+        .pr(px(look.padding() - BORDER - past_the_padding))
         .justify_end()
         .on_click(move |_, window, cx| focused.update(cx, |state, cx| state.focus(window, cx)))
         .child(
             div()
-                .w(line.width + CARET_ROOM)
+                .w(line.width + px(EDITOR_ROOM))
                 .max_w_full()
                 .h_full()
                 .child(editor),

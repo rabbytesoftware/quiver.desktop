@@ -11,6 +11,7 @@ mod number_field;
 mod one_line_fields;
 mod photo;
 mod presses;
+mod right_aligned_fields;
 mod rows_and_words;
 mod search_input;
 mod select;
