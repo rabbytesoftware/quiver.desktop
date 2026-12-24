@@ -1,10 +1,13 @@
 use std::time::Duration;
 
-use muda::{ContextMenu, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+use muda::{ContextMenu, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
 use quiver_platform::Tone;
 use raw_window_handle::RawWindowHandle;
 
 use super::{record, MenuAnchor, MenuEntry, Picked};
+
+const LOOKS_FOR_A_CHOICE: usize = 20;
+const BETWEEN_LOOKS: Duration = Duration::from_millis(25);
 
 pub async fn popup(
     anchor: MenuAnchor,
@@ -12,52 +15,69 @@ pub async fn popup(
     tone: Tone,
     cx: &gpui::AsyncApp,
 ) -> Picked {
-    let Some(raw) = anchor.raw else {
+    let Some(window) = anchor.raw() else {
         return Picked::Unavailable;
     };
     let menu = Menu::new();
-    let mut ids = Vec::new();
-    for (ix, entry) in entries.iter().enumerate() {
-        match entry {
-            MenuEntry::Item(label) => {
-                let item = MenuItem::new(label, true, None);
-                ids.push((item.id().clone(), ix));
-                let _ = menu.append(&item);
-            }
-            MenuEntry::Separator => {
-                let _ = menu.append(&PredefinedMenuItem::separator());
-            }
-        }
-    }
+    let ids = fill(&menu, &entries);
     while MenuEvent::receiver().try_recv().is_ok() {}
     wear(&menu, tone);
     record::opened(&entries);
-    let shown = unsafe {
-        match raw {
-            #[cfg(target_os = "macos")]
-            RawWindowHandle::AppKit(h) => {
-                menu.show_context_menu_for_nsview(h.ns_view.as_ptr() as _, None)
-            }
-            #[cfg(target_os = "windows")]
-            RawWindowHandle::Win32(h) => menu.show_context_menu_for_hwnd(h.hwnd.get(), None),
-            _ => false,
-        }
-    };
+    let shown = show(&menu, window);
     record::closed();
     if !shown {
         return Picked::Unavailable;
     }
-    for _ in 0..20 {
-        while let Ok(event) = MenuEvent::receiver().try_recv() {
-            if let Some((_, ix)) = ids.iter().find(|(id, _)| *id == event.id) {
-                return Picked::Item(*ix);
-            }
+    for _ in 0..LOOKS_FOR_A_CHOICE {
+        if let Some(position) = chosen(&ids) {
+            return Picked::Item(position);
         }
-        cx.background_executor()
-            .timer(Duration::from_millis(25))
-            .await;
+        cx.background_executor().timer(BETWEEN_LOOKS).await;
     }
     Picked::Dismissed
+}
+
+fn fill(
+    menu: &Menu,
+    entries: &[MenuEntry],
+) -> Vec<Option<MenuId>> {
+    entries.iter().map(|entry| add(menu, entry)).collect()
+}
+
+fn add(
+    menu: &Menu,
+    entry: &MenuEntry,
+) -> Option<MenuId> {
+    let MenuEntry::Item(label) = entry else {
+        menu.append(&PredefinedMenuItem::separator()).ok();
+        return None;
+    };
+    let item = MenuItem::new(label, true, None);
+    menu.append(&item).ok();
+    Some(item.id().clone())
+}
+
+fn chosen(ids: &[Option<MenuId>]) -> Option<usize> {
+    MenuEvent::receiver()
+        .try_iter()
+        .find_map(|event| ids.iter().position(|id| id.as_ref() == Some(&event.id)))
+}
+
+fn show(
+    menu: &Menu,
+    window: RawWindowHandle,
+) -> bool {
+    match window {
+        #[cfg(target_os = "macos")]
+        RawWindowHandle::AppKit(handle) => unsafe {
+            menu.show_context_menu_for_nsview(handle.ns_view.as_ptr().cast(), None)
+        },
+        #[cfg(target_os = "windows")]
+        RawWindowHandle::Win32(handle) => unsafe {
+            menu.show_context_menu_for_hwnd(handle.hwnd.get(), None)
+        },
+        _ => false,
+    }
 }
 
 #[cfg(target_os = "macos")]

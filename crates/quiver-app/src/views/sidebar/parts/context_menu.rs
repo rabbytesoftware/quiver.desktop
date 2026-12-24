@@ -84,7 +84,6 @@ impl Sidebar {
         anchor: MenuAnchor,
         cx: &mut Context<Self>,
     ) {
-        // The menu is up until the person answers it: a second right-click meanwhile would stack a second.
         if self.menu_busy {
             return;
         }
@@ -99,6 +98,7 @@ impl Sidebar {
             return;
         };
         self.menu_busy = true;
+        let tone = crate::window::tone(cx);
         let tr = model.translator;
         let fallback = ArrowFacts {
             namespace: entry.namespace.clone(),
@@ -108,7 +108,6 @@ impl Sidebar {
             resolved_ref: entry.version.clone(),
             ..ArrowFacts::default()
         };
-        // `--demo` has no daemon to ask: its arrow page's own detail stands in.
         let demo = model
             .demo
             .then(|| crate::views::arrow_details::demo::detail(&entry));
@@ -118,7 +117,6 @@ impl Sidebar {
             if let Some(detail) = demo {
                 return Some(detail);
             }
-            // A daemon that does not answer quickly gets the row's own facts, not a menu that never opens.
             tokio::time::timeout(DETAIL_WAIT, fetch_arrow_detail(api.as_ref(), &full))
                 .await
                 .ok()?
@@ -143,15 +141,13 @@ impl Sidebar {
                     label
                 })
             }));
-            let picked = popup(anchor, entries, cx).await;
+            let picked = popup(anchor, entries, tone, cx).await;
             this.update(cx, |sidebar, cx| {
                 sidebar.menu_busy = false;
                 match picked {
                     Picked::Item(0) => choose(&app, &namespace, None, cx),
                     Picked::Item(ix) => choose(&app, &namespace, items.get(ix - 2), cx),
                     Picked::Dismissed => {}
-                    // The in-app menu exists for Linux without GTK only. On macOS and Windows the OS's own
-                    // menu is the only one there is: if it cannot be shown, nothing is, never this look-alike.
                     Picked::Unavailable if cfg!(target_os = "linux") => {
                         sidebar.context = Some(RowMenu {
                             namespace,

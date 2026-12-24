@@ -1,6 +1,8 @@
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use super::MenuEntry;
+
+const SEPARATOR: &str = "-";
 
 #[derive(Clone, Default, serde::Serialize)]
 pub struct MenuRecord {
@@ -16,27 +18,29 @@ static RECORD: Mutex<MenuRecord> = Mutex::new(MenuRecord {
 });
 
 pub fn record() -> MenuRecord {
-    RECORD.lock().map(|r| r.clone()).unwrap_or_default()
+    RECORD
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
 }
 
 pub(super) fn opened(entries: &[MenuEntry]) {
-    if let Ok(mut r) = RECORD.lock() {
-        r.shown += 1;
-        crate::e2e_bridge::signal(&format!("menu.native.open.{}", r.shown));
-        r.open = true;
-        r.items = entries
-            .iter()
-            .map(|e| match e {
-                MenuEntry::Item(label) => label.clone(),
-                MenuEntry::Separator => "-".to_owned(),
-            })
-            .collect();
-    }
+    let mut record = RECORD.lock().unwrap_or_else(PoisonError::into_inner);
+    record.shown += 1;
+    record.open = true;
+    record.items = entries.iter().map(label_of).collect();
+    crate::e2e_bridge::signal(&format!("menu.native.open.{}", record.shown));
 }
 
 pub(super) fn closed() {
-    if let Ok(mut r) = RECORD.lock() {
-        r.open = false;
-        crate::e2e_bridge::signal(&format!("menu.native.closed.{}", r.shown));
+    let mut record = RECORD.lock().unwrap_or_else(PoisonError::into_inner);
+    record.open = false;
+    crate::e2e_bridge::signal(&format!("menu.native.closed.{}", record.shown));
+}
+
+fn label_of(entry: &MenuEntry) -> String {
+    match entry {
+        MenuEntry::Item(label) => label.clone(),
+        MenuEntry::Separator => SEPARATOR.to_owned(),
     }
 }

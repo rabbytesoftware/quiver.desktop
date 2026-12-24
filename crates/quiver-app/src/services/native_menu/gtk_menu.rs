@@ -9,9 +9,13 @@ use tokio::sync::oneshot;
 use super::{record, MenuAnchor, MenuEntry, Picked};
 use crate::services::gtk_thread;
 
+const RIGHT_BUTTON: u32 = 3;
+
 thread_local! {
     static OPEN: RefCell<Option<gtk::Menu>> = const { RefCell::new(None) };
 }
+
+type Answer = Rc<dyn Fn(Picked)>;
 
 pub async fn popup(
     _: MenuAnchor,
@@ -20,53 +24,63 @@ pub async fn popup(
     _: &gpui::AsyncApp,
 ) -> Picked {
     let (reply, answer) = oneshot::channel();
-    if let Err(e) = gtk_thread::post(Box::new(move || {
+    let posted = gtk_thread::post(Box::new(move || {
         gtk_thread::wear(tone);
-        show(entries, reply);
-    })) {
-        log::warn!("no native context menu: {e}");
+        show(&entries, answer_once(reply));
+    }));
+    if let Err(error) = posted {
+        log::warn!("no native context menu: {error}");
         return Picked::Unavailable;
     }
     answer.await.unwrap_or(Picked::Unavailable)
 }
 
+fn answer_once(reply: oneshot::Sender<Picked>) -> Answer {
+    let reply = RefCell::new(Some(reply));
+    Rc::new(move |picked| {
+        if let Some(reply) = reply.borrow_mut().take() {
+            reply.send(picked).ok();
+        }
+    })
+}
+
 fn show(
-    entries: Vec<MenuEntry>,
-    reply: oneshot::Sender<Picked>,
+    entries: &[MenuEntry],
+    answer: Answer,
 ) {
-    let reply = Rc::new(RefCell::new(Some(reply)));
-    let answer = {
-        let reply = reply.clone();
-        move |picked: Picked| {
-            if let Some(tx) = reply.borrow_mut().take() {
-                let _ = tx.send(picked);
-            }
-        }
-    };
     let menu = gtk::Menu::new();
-    let labels = entries.clone();
-    for (ix, entry) in entries.into_iter().enumerate() {
-        match entry {
-            MenuEntry::Separator => menu.append(&gtk::SeparatorMenuItem::new()),
-            MenuEntry::Item(label) => {
-                let item = gtk::MenuItem::with_label(&label);
-                let answer = answer.clone();
-                item.connect_activate(move |_| answer(Picked::Item(ix)));
-                menu.append(&item);
-            }
-        }
+    for (position, entry) in entries.iter().enumerate() {
+        add(&menu, position, entry, &answer);
     }
     menu.connect_deactivate(move |_| {
         let answer = answer.clone();
-        glib::idle_add_local_once(move || {
-            answer(Picked::Dismissed);
-            OPEN.with(|open| open.borrow_mut().take());
-            record::closed();
-        });
+        glib::idle_add_local_once(move || dismissed(&answer));
     });
     menu.show_all();
     #[allow(deprecated)]
-    menu.popup_easy(3, gtk::current_event_time());
+    menu.popup_easy(RIGHT_BUTTON, gtk::current_event_time());
     OPEN.with(|open| *open.borrow_mut() = Some(menu));
-    record::opened(&labels);
+    record::opened(entries);
+}
+
+fn add(
+    menu: &gtk::Menu,
+    position: usize,
+    entry: &MenuEntry,
+    answer: &Answer,
+) {
+    let MenuEntry::Item(label) = entry else {
+        menu.append(&gtk::SeparatorMenuItem::new());
+        return;
+    };
+    let item = gtk::MenuItem::with_label(label);
+    let answer = answer.clone();
+    item.connect_activate(move |_| answer(Picked::Item(position)));
+    menu.append(&item);
+}
+
+fn dismissed(answer: &Answer) {
+    answer(Picked::Dismissed);
+    OPEN.with(|open| open.borrow_mut().take());
+    record::closed();
 }
