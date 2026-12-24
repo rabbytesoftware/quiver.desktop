@@ -1,0 +1,152 @@
+use serde_json::{json, Value};
+
+use super::{ApiError, ApiResult};
+
+const NOT_FOUND: u16 = 404;
+const REFUSED: u16 = 422;
+const OK: u16 = 200;
+const ENDED_AT: &str = "2026-12-23T14:10:00Z";
+
+pub(super) type Answer = Result<ApiResult<Option<Value>>, ApiError>;
+
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Change {
+    Pause,
+    Resume,
+    Move(usize),
+    Cancel,
+}
+
+pub(super) struct FakeQueue {
+    paused: bool,
+    waiting: Vec<Value>,
+    others: Vec<Value>,
+}
+
+fn refuse(
+    status: u16,
+    code: &str,
+) -> ApiError {
+    ApiError {
+        code: Some(code.into()),
+        ..ApiError::new(code.replace('_', " "), status)
+    }
+}
+
+fn has_id(
+    job: &Value,
+    id: &str,
+) -> bool {
+    job["id"] == id
+}
+
+impl FakeQueue {
+    pub(super) fn from_example(example: &Value) -> Self {
+        let jobs = example["jobs"].as_array().cloned().unwrap_or_default();
+        let (waiting, others) = jobs.into_iter().partition(|job| job["position"].is_u64());
+        Self {
+            paused: example["paused"] == true,
+            waiting,
+            others,
+        }
+    }
+
+    pub(super) fn ids(&self) -> Vec<String> {
+        self.waiting
+            .iter()
+            .chain(&self.others)
+            .filter_map(|job| job["id"].as_str().map(str::to_string))
+            .collect()
+    }
+
+    pub(super) fn body(&self) -> Value {
+        let jobs: Vec<&Value> = self.waiting.iter().chain(&self.others).collect();
+        json!({"paused": self.paused, "jobs": jobs})
+    }
+
+    pub(super) fn message(&self) -> String {
+        let mut message = self.body();
+        message["event"] = json!("queue");
+        message.to_string()
+    }
+
+    fn renumber(&mut self) {
+        for (position, job) in self.waiting.iter_mut().enumerate() {
+            let downloads = position == 0 && !self.paused;
+            job["position"] = json!(position);
+            job["stage"] = json!(if downloads { "downloading" } else { "queued" });
+        }
+    }
+
+    fn place_of(
+        &self,
+        id: &str,
+    ) -> Result<usize, ApiError> {
+        if let Some(place) = self.waiting.iter().position(|job| has_id(job, id)) {
+            return Ok(place);
+        }
+        let Some(job) = self.others.iter().find(|job| has_id(job, id)) else {
+            return Err(refuse(NOT_FOUND, "download_not_found"));
+        };
+        match job["stage"].as_str() {
+            Some("installing") => Err(refuse(REFUSED, "download_already_installing")),
+            _ => Err(refuse(REFUSED, "download_finished")),
+        }
+    }
+
+    fn set_paused(
+        &mut self,
+        place: usize,
+        paused: bool,
+    ) -> Result<(), ApiError> {
+        if place != 0 {
+            return Err(refuse(REFUSED, "download_not_front"));
+        }
+        self.paused = paused;
+        Ok(())
+    }
+
+    fn move_job(
+        &mut self,
+        from: usize,
+        to: usize,
+    ) {
+        let job = self.waiting.remove(from);
+        self.waiting.insert(to.min(self.waiting.len()), job);
+        self.paused = self.paused && to != 0;
+    }
+
+    fn cancel(
+        &mut self,
+        place: usize,
+    ) {
+        let mut job = self.waiting.remove(place);
+        job["stage"] = json!("cancelled");
+        job["position"] = Value::Null;
+        job["finished_at"] = json!(ENDED_AT);
+        self.others.push(job);
+    }
+
+    pub(super) fn change(
+        &mut self,
+        id: &str,
+        change: Change,
+    ) -> Answer {
+        let place = self.place_of(id)?;
+        match change {
+            Change::Pause => self.set_paused(place, true)?,
+            Change::Resume => self.set_paused(place, false)?,
+            Change::Move(to) => self.move_job(place, to),
+            Change::Cancel => self.cancel(place),
+        }
+        self.renumber();
+        Ok(ApiResult {
+            status: OK,
+            data: None,
+        })
+    }
+
+    pub(super) fn clear(&mut self) {
+        self.others.retain(|job| job["stage"] == "installing");
+    }
+}

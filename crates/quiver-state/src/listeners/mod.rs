@@ -5,6 +5,8 @@
 mod announce;
 mod announced_rows;
 mod catalog_stream;
+mod download_stream;
+mod host_link;
 mod runtime_stream;
 mod streams;
 

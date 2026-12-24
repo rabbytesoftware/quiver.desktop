@@ -169,6 +169,18 @@ impl FakeCoreApi {
         self.lock().failing_opens.insert(path.into(), count);
     }
 
+    pub fn send_to_open_streams(
+        &self,
+        path: &str,
+        text: &str,
+    ) {
+        self.lock()
+            .streams
+            .iter()
+            .filter(|(p, _)| p == path)
+            .for_each(|(_, stream)| stream.send_text(text));
+    }
+
     pub fn send_on_open(
         &self,
         path: &str,

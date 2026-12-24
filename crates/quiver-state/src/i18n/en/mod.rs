@@ -4,6 +4,7 @@ use crate::i18n::message::{Key, Message};
 
 pub mod app;
 pub mod arrow;
+pub mod arrow_page;
 pub mod arrowapp;
 pub mod collections;
 pub mod console;
@@ -38,6 +39,7 @@ const GROUPS: &[&[(Key, Message)]] = &[
     collections::MESSAGES,
     remote::MESSAGES,
     screens::MESSAGES,
+    arrow_page::downloads::MESSAGES,
 ];
 
 pub(super) fn lookup(key: Key) -> Option<Message> {

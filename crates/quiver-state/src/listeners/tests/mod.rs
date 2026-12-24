@@ -11,10 +11,11 @@ use crate::core_api::{FakeCoreApi, FakeStreamHandle, Method};
 use crate::domain::{
     local_connection, ArrowState, ConnectionConfig, ConnectionKind, ConnectionStatus, Outcome,
 };
+use crate::downloads::DownloadStore;
 use crate::persistence::version::{CACHE_VERSION_KEY, QUIVER_CACHE_VERSION};
 use crate::persistence::{EntityCache, InMemoryKeyValueStore, KeyValueStore};
 use crate::queries::keys::{arrow_detail_key, collection_key, followed_collections_key, home_key};
-use crate::queries::QueryClient;
+use crate::queries::{Host, QueryClient};
 use crate::store::{ArrowStore, StatusStore};
 use crate::transport::ws_manager::WsManager;
 
@@ -43,6 +44,8 @@ struct Rig {
     kv: Arc<InMemoryKeyValueStore>,
     arrows: ArrowStore,
     status: StatusStore,
+    host: Host,
+    downloads: DownloadStore,
     queries: QueryClient,
     announced: mpsc::UnboundedReceiver<()>,
     announced_tx: mpsc::UnboundedSender<()>,
@@ -60,13 +63,15 @@ fn rig() -> Rig {
     let kv = Arc::new(InMemoryKeyValueStore::new());
     kv.set(CACHE_VERSION_KEY, QUIVER_CACHE_VERSION).unwrap();
     Rig {
-        api,
         backend: Arc::new(FakeBackend::new()),
         cache: Arc::new(EntityCache::in_memory()),
         kv,
         arrows: ArrowStore::default(),
         status: StatusStore::default(),
+        host: Host::new(Arc::new(api.clone()), Arc::default()),
+        downloads: DownloadStore::default(),
         queries: QueryClient::new(),
+        api,
         announced,
         announced_tx,
     }
@@ -86,6 +91,8 @@ impl Rig {
             key_value: self.kv.clone(),
             arrows: self.arrows.clone(),
             status: self.status.clone(),
+            host: self.host.clone(),
+            downloads: self.downloads.clone(),
             queries: with_queries.then(|| self.queries.clone()),
             announce: Arc::new(Hook {
                 announced: self.announced_tx.clone(),
@@ -375,4 +382,5 @@ async fn a_successful_update_run_ending_re_reads_the_catalog() {
     );
 }
 
+mod hosts;
 mod lifecycle;

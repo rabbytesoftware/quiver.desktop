@@ -5,17 +5,20 @@ use tokio::task::JoinHandle;
 
 use super::announce::{announce_if_local, SelfAnnounceHook};
 use super::catalog_stream::open_catalog;
+use super::download_stream::{open_downloads, DownloadStream};
+use super::host_link::HostLink;
 use super::runtime_stream::open_runtime;
-use crate::connection::Backend;
+use crate::connection::{Backend, ConnectionsSnapshot};
 use crate::core_api::CoreApi;
 use crate::domain::ConnectionStatus;
+use crate::downloads::DownloadStore;
 use crate::persistence::entity_stream::ArrowStream;
 use crate::persistence::version::maybe_wipe_on_version_change;
 use crate::persistence::{EntityCache, KeyValueStore};
 use crate::queries::keys::{
     arrow_detail_prefix, collection_prefix, followed_collections_key, home_key,
 };
-use crate::queries::QueryClient;
+use crate::queries::{Host, QueryClient};
 use crate::store::{ArrowStore, StatusStore};
 use crate::transport::ws_manager::{is_reconnect_sentinel, Subscription, WsManager};
 
@@ -33,6 +36,8 @@ pub struct ListenerDeps {
     pub key_value: Arc<dyn KeyValueStore>,
     pub arrows: ArrowStore,
     pub status: StatusStore,
+    pub host: Host,
+    pub downloads: DownloadStore,
     /// Absent when nothing renders arrow details or collections, so there is nothing to refresh.
     pub queries: Option<QueryClient>,
     pub announce: Arc<dyn SelfAnnounceHook>,
@@ -42,6 +47,7 @@ pub struct ListenerDeps {
 struct Streams {
     _arrow: ArrowStream,
     _runtime: Subscription,
+    _downloads: DownloadStream,
     _refresh: Option<Subscription>,
 }
 
@@ -186,7 +192,7 @@ impl Inner {
         if self.generation() != generation {
             return Ok(());
         }
-        self.start_streams(&snapshot.active_id);
+        self.start_streams(&snapshot);
         Ok(())
     }
 
@@ -214,17 +220,28 @@ impl Inner {
 
     fn start_streams(
         self: &Arc<Self>,
-        connection_id: &str,
+        snapshot: &ConnectionsSnapshot,
     ) {
         self.stop_streams();
         let deps = &self.deps;
+        let link = HostLink::to_active(deps.backend.clone(), deps.host.clone(), snapshot);
+        match &link {
+            Some(link) => link.connect(),
+            None => deps.host.connect(&snapshot.active_id),
+        }
         let streams = Streams {
-            _arrow: open_catalog(deps, &self.generation, connection_id),
+            _arrow: open_catalog(deps, &self.generation, &snapshot.active_id, link),
             _refresh: deps
                 .queries
                 .as_ref()
                 .map(|queries| open_refreshed(&deps.ws, queries)),
             _runtime: open_runtime(&deps.ws, &deps.arrows),
+            _downloads: open_downloads(
+                deps.api.clone(),
+                deps.ws.clone(),
+                deps.host.clone(),
+                deps.downloads.clone(),
+            ),
         };
         self.lifecycle().streams = Some(streams);
     }

@@ -62,7 +62,7 @@ pub struct ArrowSurface {
     pub ready: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActiveRun {
     pub method: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]

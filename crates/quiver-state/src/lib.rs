@@ -10,6 +10,7 @@ pub mod connection;
 pub mod console;
 pub mod core_api;
 pub mod domain;
+pub mod downloads;
 pub mod dto;
 pub mod home;
 pub mod i18n;

@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use super::host_link::HostLink;
 use super::streams::ListenerDeps;
 use crate::core_api::{CoreApi, CoreApiExt};
 use crate::domain::RuntimeUpdate;
@@ -26,6 +27,7 @@ struct Catalog {
     generation: Arc<AtomicU64>,
     opened_in: u64,
     connection_id: String,
+    link: Option<HostLink>,
     seeded: Mutex<Vec<RuntimeUpdate>>,
     reseeder: Mutex<Option<Reseeder>>,
 }
@@ -80,8 +82,12 @@ impl Catalog {
     }
 
     fn reconnected(&self) {
-        if self.is_current() {
-            self.arrows.forget_live_state();
+        if !self.is_current() {
+            return;
+        }
+        self.arrows.forget_live_state();
+        if let Some(link) = &self.link {
+            link.connect();
         }
     }
 
@@ -118,6 +124,7 @@ pub(super) fn open_catalog(
     deps: &ListenerDeps,
     generation: &Arc<AtomicU64>,
     connection_id: &str,
+    link: Option<HostLink>,
 ) -> ArrowStream {
     let catalog = Arc::new(Catalog {
         api: deps.api.clone(),
@@ -127,6 +134,7 @@ pub(super) fn open_catalog(
         generation: generation.clone(),
         opened_in: generation.load(Ordering::SeqCst),
         connection_id: connection_id.to_string(),
+        link,
         seeded: Mutex::default(),
         reseeder: Mutex::default(),
     });

@@ -1,0 +1,234 @@
+use super::*;
+use crate::core_api::fake_examples::{DOWNLOAD_PROGRESS, DOWNLOAD_QUEUE};
+use crate::domain::{
+    ActiveRun, DownloadFailure, DownloadQueue, DownloadVerb, StepProgress, StepStatus,
+};
+use crate::downloads::{CardStage, DownloadStore, FinishedResult, JobButton, JobStep, PendingMove};
+use crate::dto::download::{to_download_progress, to_download_queue};
+
+const CROWBAR: &str = "github.com/char2cs/crowbar@stable";
+const BLENDER: &str = "github.com/acme/blender@stable";
+
+fn row(namespace: &str) -> Option<ArrowEntry> {
+    let name = match namespace {
+        CROWBAR => "Crowbar",
+        "installing@stable" => "Installing",
+        _ => return None,
+    };
+    Some(ArrowEntry {
+        namespace: namespace.into(),
+        name: name.into(),
+        icon: Some(format!("{name}.png")),
+        active_run: Some(ActiveRun {
+            method: "_install".into(),
+            steps: vec![StepProgress {
+                index: 0,
+                title: "Unpacking".into(),
+                status: StepStatus::Running,
+                step_type: "extract".into(),
+                error: None,
+                note: None,
+                output: None,
+            }],
+            ..ActiveRun::default()
+        }),
+        ..ArrowEntry::default()
+    })
+}
+
+fn example() -> HostDownloads {
+    let store = DownloadStore::default();
+    let queue = serde_json::from_str(DOWNLOAD_QUEUE).unwrap();
+    store.set_queue("local", to_download_queue(queue));
+    let progress = serde_json::from_str(DOWNLOAD_PROGRESS).unwrap();
+    store.set_progress("local", to_download_progress(progress));
+    store.of("local")
+}
+
+fn with_jobs(jobs: Vec<DownloadJob>) -> HostDownloads {
+    HostDownloads {
+        queue: DownloadQueue {
+            paused: false,
+            jobs,
+        },
+        ..HostDownloads::default()
+    }
+}
+
+fn job(
+    id: &str,
+    stage: DownloadStage,
+    position: Option<u32>,
+) -> DownloadJob {
+    DownloadJob {
+        id: id.into(),
+        namespace: format!("{id}@stable"),
+        stage,
+        position,
+        ..DownloadJob::default()
+    }
+}
+
+fn ids(page: &DownloadsPage) -> (Option<&str>, Vec<&str>) {
+    (
+        page.current.as_ref().map(|card| card.job_id.as_str()),
+        page.waiting
+            .iter()
+            .map(|card| card.job_id.as_str())
+            .collect(),
+    )
+}
+
+#[test]
+fn the_page_shows_the_download_and_what_waits_after_it() {
+    let page = downloads_page(&example(), row);
+    assert_eq!(
+        page,
+        DownloadsPage {
+            current: Some(DownloadCard {
+                job_id: "0d6b8a54-3f1e-4c7d-9b60-2ae5d7f4c913".into(),
+                namespace: CROWBAR.into(),
+                name: "Crowbar".into(),
+                icon: Some("Crowbar.png".into()),
+                banner: None,
+                verb: DownloadVerb::Update,
+                version: "v1.5.0".into(),
+                stage: CardStage::Downloading,
+                facts: DownloadFacts {
+                    received: 47_185_920,
+                    total: Some(176_160_768),
+                    rate: Some(3_355_443),
+                    eta_seconds: Some(39),
+                },
+                step: None,
+                buttons: vec![JobButton::Pause, JobButton::Cancel],
+                is_moving: false,
+            }),
+            waiting: vec![DownloadCard {
+                job_id: "77af2c19-e05b-4d86-8f3a-61b9c4d20e7f".into(),
+                namespace: BLENDER.into(),
+                name: "blender".into(),
+                icon: None,
+                banner: None,
+                verb: DownloadVerb::Install,
+                version: "v5.1.0".into(),
+                stage: CardStage::Waiting,
+                facts: DownloadFacts::default(),
+                step: None,
+                buttons: vec![JobButton::DownloadNow, JobButton::Cancel],
+                is_moving: false,
+            }],
+            finished: vec![],
+        }
+    );
+    assert_eq!(
+        current_share(&example()),
+        share_of(47_185_920, Some(176_160_768))
+    );
+}
+
+#[test]
+fn a_paused_queue_pauses_the_card_at_the_front() {
+    let mut paused = example();
+    paused.queue.paused = true;
+    let current = downloads_page(&paused, row).current.unwrap();
+    assert_eq!(current.stage, CardStage::Paused);
+    assert_eq!(current.buttons, [JobButton::Resume, JobButton::Cancel]);
+    assert_eq!(
+        (current.facts.rate, current.facts.eta_seconds),
+        (None, None)
+    );
+}
+
+#[test]
+fn an_installing_job_stays_large_until_the_next_one_downloads() {
+    let installing = job("installing", DownloadStage::Installing, None);
+    let waits = with_jobs(vec![
+        installing.clone(),
+        job("next", DownloadStage::Queued, Some(0)),
+    ]);
+    let page = downloads_page(&waits, row);
+    assert_eq!(ids(&page), (Some("installing"), vec!["next"]));
+    let current = page.current.unwrap();
+    assert_eq!(current.buttons, []);
+    assert_eq!(
+        current.step,
+        Some(JobStep {
+            number: 1,
+            total: 1,
+            title: "Unpacking".into(),
+        })
+    );
+
+    let downloads = with_jobs(vec![
+        job("later", DownloadStage::Queued, Some(1)),
+        installing,
+        job("next", DownloadStage::Downloading, Some(0)),
+    ]);
+    let page = downloads_page(&downloads, row);
+    assert_eq!(ids(&page), (Some("next"), vec!["installing", "later"]));
+    assert!(page.waiting[0].step.is_some());
+}
+
+#[test]
+fn a_dropped_card_is_marked_where_it_was_dropped() {
+    let mut downloads = with_jobs(vec![
+        job("a", DownloadStage::Downloading, Some(0)),
+        job("b", DownloadStage::Queued, Some(1)),
+        job("c", DownloadStage::Queued, Some(2)),
+    ]);
+    downloads.moving = Some(PendingMove {
+        job_id: "c".into(),
+        position: 0,
+    });
+    let page = downloads_page(&downloads, row);
+    assert_eq!(ids(&page), (Some("a"), vec!["c", "b"]));
+    let moving: Vec<bool> = page.waiting.iter().map(|card| card.is_moving).collect();
+    assert_eq!(moving, [true, false]);
+}
+
+#[test]
+fn finished_jobs_say_what_they_did_and_cancelled_ones_are_left_out() {
+    let done = |id: &str, verb| DownloadJob {
+        verb,
+        ..job(id, DownloadStage::Done, None)
+    };
+    let failed = DownloadJob {
+        failure: Some(DownloadFailure {
+            code: "step_failed".into(),
+            message: "a step of the arrow failed".into(),
+            detail: None,
+        }),
+        ..job("failed", DownloadStage::Failed, None)
+    };
+    let page = downloads_page(
+        &with_jobs(vec![
+            done("i", DownloadVerb::Install),
+            done("u", DownloadVerb::Update),
+            done("s", DownloadVerb::Switch),
+            failed,
+            job("c", DownloadStage::Cancelled, None),
+        ]),
+        row,
+    );
+    let results: Vec<(FinishedResult, bool)> = page
+        .finished
+        .iter()
+        .map(|finished| (finished.result.clone(), finished.can_try_again()))
+        .collect();
+    assert_eq!(
+        results,
+        [
+            (FinishedResult::Installed, false),
+            (FinishedResult::Updated, false),
+            (FinishedResult::Switched, false),
+            (
+                FinishedResult::Failed {
+                    message: "a step of the arrow failed".into()
+                },
+                true
+            ),
+        ]
+    );
+    assert_eq!(ids(&page), (None, vec![]));
+}

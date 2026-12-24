@@ -10,11 +10,17 @@ use serde_json::Value;
 #[cfg(any(test, feature = "testing"))]
 mod fake;
 #[cfg(any(test, feature = "testing"))]
+mod fake_downloads;
+#[cfg(any(test, feature = "testing"))]
 pub mod fake_examples;
+#[cfg(any(test, feature = "testing"))]
+mod fake_queue;
 #[cfg(any(test, feature = "testing"))]
 mod fake_stream;
 #[cfg(any(test, feature = "testing"))]
 mod fake_stream_handle;
+#[cfg(any(test, feature = "testing"))]
+mod fake_update;
 #[cfg(any(test, feature = "testing"))]
 pub use fake::{Call, FakeCoreApi};
 #[cfg(any(test, feature = "testing"))]

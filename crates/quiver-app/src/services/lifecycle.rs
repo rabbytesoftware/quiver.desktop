@@ -9,16 +9,17 @@ use quiver_core_client::console::ConsoleExecManager;
 use quiver_core_client::self_announce::LocalSelfAnnounce;
 use quiver_core_client::stores::SecretStore;
 use quiver_core_client::{
-    ConnectionManager, LocalConfig, ManagerDeps, SelfAnnounce, SelfAnnounceConfig,
+    ConnectionManager, LocalConfig, ManagerDeps, MissingRoutes, SelfAnnounce, SelfAnnounceConfig,
 };
 use quiver_platform::{fdlimit, platform_key, AppPaths};
 use quiver_state::connection::{
     setup_connection_listeners, Backend, ConnectionListeners, ConnectionStore,
 };
 use quiver_state::core_api::CoreApi;
+use quiver_state::downloads::DownloadStore;
 use quiver_state::listeners::{setup_listeners, ListenerDeps, Listeners};
 use quiver_state::persistence::{EntityCache, KeyValueStore};
-use quiver_state::queries::QueryClient;
+use quiver_state::queries::{Host, QueryClient};
 use quiver_state::store::{ArrowStore, StatusStore};
 use quiver_state::transport::ws_manager::WsManager;
 use tokio::runtime::{Handle, Runtime};
@@ -98,6 +99,8 @@ pub struct AppServices {
     pub ws: WsManager,
     pub arrows: ArrowStore,
     pub status: StatusStore,
+    pub host: Host,
+    pub downloads: DownloadStore,
     pub connections: ConnectionStore,
     pub queries: QueryClient,
     pub cache: Arc<EntityCache>,
@@ -183,6 +186,8 @@ impl AppServices {
         let queries = QueryClient::new();
         let cache = Arc::new(EntityCache::with_persistence(key_value.clone()));
         let ws = WsManager::new(api.clone());
+        let host = Host::new(api.clone(), Arc::new(MissingRoutes::default()));
+        let downloads = DownloadStore::default();
 
         // Subscribe before the connection starts so no status event is missed.
         let connection_listeners =
@@ -195,6 +200,8 @@ impl AppServices {
             key_value: key_value.clone(),
             arrows: arrows.clone(),
             status: status.clone(),
+            host: host.clone(),
+            downloads: downloads.clone(),
             queries: Some(queries.clone()),
             announce: Arc::new(NoAnnounce),
         })
@@ -219,6 +226,8 @@ impl AppServices {
             ws,
             arrows,
             status,
+            host,
+            downloads,
             connections,
             queries,
             cache,
