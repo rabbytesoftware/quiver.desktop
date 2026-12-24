@@ -142,7 +142,9 @@ mod tests {
 
     #[gpui::test]
     #[should_panic(expected = "not implemented")]
-    fn minimise_reaches_the_window_while_its_key_is_handled(cx: &mut TestAppContext) {
+    fn a_key_for_minimise_gets_as_far_as_the_window_that_a_test_cannot_minimise(
+        cx: &mut TestAppContext
+    ) {
         cx.update(|cx| {
             wear(cx, Mode::Light);
             install(cx);
