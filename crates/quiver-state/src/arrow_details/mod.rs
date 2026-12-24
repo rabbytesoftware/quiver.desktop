@@ -11,6 +11,7 @@ pub mod live;
 pub mod old_page;
 pub mod platform;
 pub mod removal;
+pub mod run_failure;
 pub mod status;
 pub mod tries;
 pub mod usage;
