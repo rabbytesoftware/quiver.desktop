@@ -74,7 +74,9 @@ async fn quiver_scheme_refuses_backslashes_and_dot_segments_anywhere() {
 async fn the_shells_own_paths_still_pass() {
     let _serialised = crate::FD_TESTS.lock().await;
 
-    let t = Arc::new(serving("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}").await);
+    let t = Arc::new(
+        serving("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 2\r\n\r\n{}").await,
+    );
     for path in [
         "/v0/arrow",
         "/v0/health",
