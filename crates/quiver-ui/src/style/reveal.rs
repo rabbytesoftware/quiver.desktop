@@ -1,5 +1,10 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gpui::prelude::*;
-use gpui::{canvas, div, px, App, Bounds, Div, ElementId, Pixels, Point, ScrollHandle, Window};
+use gpui::{
+    canvas, div, px, App, Bounds, Canvas, Div, ElementId, Pixels, Point, ScrollHandle, Window,
+};
 
 use crate::style::ids::child_id;
 
@@ -27,31 +32,50 @@ pub(crate) fn revealed(
         .child(revealing.size_full())
 }
 
-pub(crate) fn revealing(handle: ScrollHandle) -> impl IntoElement {
-    canvas(
+pub(crate) fn revealing(handle: ScrollHandle) -> [Canvas<()>; 2] {
+    let earlier: Rc<Cell<Option<Bounds<Pixels>>>> = Rc::default();
+    let set_aside = Rc::clone(&earlier);
+    let before = canvas(
+        move |_, window, _| set_aside.set(window.take_autoscroll()),
+        |_, (), _, _| {},
+    );
+    let after = canvas(
         move |_, window, cx| {
-            let Some(wanted) = window.take_autoscroll() else {
-                return;
-            };
-            if !is_over(wanted, handle.bounds()) {
-                return;
+            if let Some(wanted) = window.take_autoscroll() {
+                bring_into_view(wanted, &handle, window, cx);
             }
-            let to = scrolled_to(wanted, handle.bounds(), handle.offset());
-            if to != handle.offset() {
-                handle.set_offset(to);
-                window.defer(cx, |window, _| window.refresh());
+            if let Some(earlier) = earlier.take() {
+                window.request_autoscroll(earlier);
             }
         },
         |_, (), _, _| {},
-    )
-    .absolute()
+    );
+    [before, after].map(Styled::absolute)
 }
 
-fn is_over(
+fn bring_into_view(
+    wanted: Bounds<Pixels>,
+    handle: &ScrollHandle,
+    window: &Window,
+    cx: &mut App,
+) {
+    let view = handle.bounds();
+    let is_under_the_pointer = wanted.contains(&window.mouse_position());
+    if is_under_the_pointer && is_whole(wanted, view) {
+        return;
+    }
+    let to = scrolled_to(wanted, view, handle.offset());
+    if to != handle.offset() {
+        handle.set_offset(to);
+        window.defer(cx, |window, _| window.refresh());
+    }
+}
+
+fn is_whole(
     wanted: Bounds<Pixels>,
     view: Bounds<Pixels>,
 ) -> bool {
-    wanted.left() < view.right() && view.left() < wanted.right()
+    view.top() <= wanted.top() && wanted.bottom() <= view.bottom()
 }
 
 fn scrolled_to(
@@ -74,15 +98,6 @@ mod tests {
     use gpui::{point, size};
 
     use super::*;
-
-    #[test]
-    fn what_stands_beside_the_view_moves_nothing_in_it() {
-        let view = Bounds::new(point(px(300.0), px(0.0)), size(px(500.0), px(400.0)));
-        for (left, is_there) in [(10.0, false), (310.0, true), (900.0, false)] {
-            let wanted = Bounds::new(point(px(left), px(0.0)), size(px(90.0), px(30.0)));
-            assert_eq!(is_over(wanted, view), is_there, "{left}");
-        }
-    }
 
     #[test]
     fn what_takes_the_focus_is_brought_into_view_with_room_around_it() {

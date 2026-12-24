@@ -82,14 +82,16 @@ impl RenderOnce for ScrollArea {
             .when(self.is_horizontal, |viewport| viewport.overflow_x_scroll())
             .child(content);
         let selector = self.id.to_string();
+        let [before, after] = revealing(handle.clone());
         let mut area = div()
             .relative()
             .size_full()
             .min_h_0()
             .group(group)
             .debug_selector(move || selector)
+            .child(before)
             .child(viewport)
-            .child(revealing(handle.clone()))
+            .child(after)
             .child(dragging(drag, handle))
             .child(down)
             .when(self.is_horizontal, |area| area.child(across));

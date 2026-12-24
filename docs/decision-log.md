@@ -195,7 +195,12 @@ These used to be comments in `quiver-ui`:
   cut off itself. `CutText` cuts once, at the width it is drawn in.
 - **A field with the keyboard** asks its editor for the focus. `in_focus` of GPUI means the opposite: that something
   around the element has it.
-- **What takes the keyboard comes into view**, fields included, and only in the scroll area it stands in.
+- **What takes the keyboard comes into view**, fields included. GPUI keeps one wish to scroll for the whole window, so a
+  scroll area sets an earlier one aside before its content is laid out and gives it back afterwards: it moves only for
+  what stands in it. What is under the pointer moves only when it is cut.
+- **The place in the order of Tab is kept.** A button that is disabled stays in the order, though Tab doesn't stop there.
+  A row of Settings and its page (`KeepsPlace`) take the keyboard when the control that had it has gone, such as a reset
+  that was pressed. GPUI would begin at the top of the window.
 - **Dialog width** is in pixels: a percentage width measured a wrapping description as one line and squeezed the
   footer out.
 - **Scrolled content** is at least as wide as its viewport, so a page with one tile does not shrink its headers.

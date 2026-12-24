@@ -112,11 +112,13 @@ impl RenderOnce for RowTree {
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
             .child(rows);
+        let [before, after] = revealing(self.scroll);
         div()
             .relative()
             .size_full()
+            .child(before)
             .child(list)
-            .child(revealing(self.scroll))
+            .child(after)
             .children(self.cover.map(over_the_rows))
     }
 }
