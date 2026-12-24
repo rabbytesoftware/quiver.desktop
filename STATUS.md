@@ -1,39 +1,47 @@
-WORKING point 20
-2026-12-24T20:19Z
+FINISHED 332afb251583dd419efbcc44f106475714133ccc
+2026-12-24T20:56Z
 
 No open questions.
 
 # Report
 
-Points 8 to 14:
-- 8. While a window has an alert, AlertGuard stops every key press, shortcut and key release in it. The dialog gets the focus back when the window is activated and when somebody clicks on the shield. Tested without a screen with a stand-in alert (Tab, Enter as press and release, a shortcut). Tried under openbox and xfwm4 with a real arrow page: with the alert up, clicks, Ctrl-W, Tab and letters did nothing behind it; after the answer the page took them again.
-- 9. Each GTK dialog has a WindowGroup of its own. Tried with two arrows that each show a notice and a third without one, under openbox, xfwm4 and Metacity: the third one's page takes clicks.
-- 10. The time of a toast runs only while the main window is the active one, and begins again when it comes back. Tested with an inactive window.
-- 11, 12, 13. Done.
-- 14. Quiver ended when an arrow's window closed on Linux. The reason is proven, and it isn't the order of Destroy and Settle: I found no way for Settle to overtake Destroy. A small program with wry alone ended at a BadWindow after 6 and 25 rounds although the page went first, because GTK's last requests still lay unsent in its buffer when the window was destroyed. With the window gone first it ended in the first round. With the requests answered before the window goes: 576 rounds and no error.
-  Now the window waits until GTK's thread has done what was waiting and the X server has answered (gtk_thread.rs, when_at_rest). That is a signal; the limit of one second is gone, so if GTK's thread hung, the window would hang too. An error trap stays on GTK's display, so an error of X is a line in the log and ends nothing.
-  Scenario arrow_window of 12c9769e, merged locally with this branch, three boxes at once: 198 of 198 tests passed (3 tests, 22 rounds in each box), no X error in any log. The old code wasn't run in these boxes for comparison. The boxes were made from this machine's system, not from docker/e2e/Dockerfile.
-  The test about a killed Core needs a Core that ends what the killed one left: it passes with quiver.core claude/atlantis-corejoin (080fbbb) and fails with develop and with 8e5c1ad, which take the process over again.
+Points 15 to 23:
+- 15. An arrow's page gets the keyboard back when the last alert of its window ends and that window is the active one.
+- 16, 17, 18. A window that closes is hidden at once and removed when its page is gone. Nothing waits on the window's thread. Quitting waits at most 3 seconds and says so in the log.
+- 19. The order before point 14, in the same boxes: 5 of the first 66 tests ended with a BadWindow (DestroyWindow, UnmapWindow), then I stopped that run. The order now: none of 198.
+- 20. Files of a download are looked at, reserved, renamed and removed on a thread of their own, on all three systems (embedded/files_thread.rs, page/downloads/download_desk.rs). Tried on Linux with a Downloads folder on a FUSE mount that was stopped while a page was saving: the page went on, its window went away about 50 ms after it was closed, and the 3 seconds of quitting held. What ended before the page closed still counts.
+  Quiver now answers WebKitGTK, WebView2 and WebKit itself, because wry looks at the disk on the thread that draws.
+  - On macOS that is new code: quiver-platform/src/macos/page_saving, put in by LoadWatch. Each download is known by its object there. So the guessing about failures without a name (R1) is gone, and with it the text "Couldn't save a file".
+  - wry saves everything a page offers when it is given no handler. That default is taken away. On Windows it had also been hiding WebView2's own window for downloads, against what docs/arrow-apps.md says; that window should show now.
+  - WebKitGTK has to be 2.40 or later, because the answer comes later.
+- 21. Done differently from the note, because a plain present() isn't enough: tried under openbox, xfwm4 and Metacity, the dialog still took the keyboard from another program in all three. Now the dialog takes it only if its own window, or the page in it, has it. Else it is shown without the focus and not modal (xfwm4 gives the focus to every modal window). Tried under all three, with Quiver in front and with another program in front: right in all six. When the X11 id of a window isn't found, its dialog takes the keyboard.
+- 22. Only buttons 1 to 3 on the shield count.
+- 23. Nothing in a window holds the focus while it has an alert, and AlertGuard returns it afterwards, unless the answer moved it. Dialogs inside the window take none meanwhile. The peeking sidebar stays where it is (shell/peeking.rs, a small change). Tested without a screen; not tried with a real input method.
 
-A correction: "tried under xfwm4" in the report on 1bf5ae31 was wrong. xfwm4 had ended at its start for want of xfconf, so there was no window manager. The tries above ran with it.
+Found on the way and fixed:
+- Closing the main window with an arrow's window open asked to quit more than once.
+- The answer to an alert of a window that leaves could count for a new window of the same arrow.
+- arrow_windows/mod.rs was over 500 lines; its tests have their own file.
 
-Merging claude/atlantis-e2e with this branch gives conflicts in window/open.rs, window/window_care.rs, services/arrow_windows/state.rs, embedded/parent/arrival.rs (gone here), quiver-platform linux/mod.rs and error.rs, two test files and the decision log. Both branches look up the X11 id of a new window in their own way.
-
-Checks on 2a270348, all exit 0:
+Checks on 332afb25, all exit 0:
 - cargo fmt --all --check
-- cargo test --workspace --no-fail-fast: 2635 passed, 0 failed, 2 ignored (as before)
+- cargo test --workspace --no-fail-fast: 2637 passed, 0 failed, 2 ignored (as before)
 - cargo clippy --workspace --all-targets -- -D warnings
 - cargo xtask check-layout, check-deps, check-ids
-- clippy with all targets for x86_64-pc-windows-msvc, quiver-app and quiver-platform, with stand-in C tools: type-checked, never run
-- clippy with all targets for aarch64-apple-darwin, quiver-platform alone: type-checked, never run
+Checks on 8b8b6bb7 (332afb25 changes only the decision log after it), exit 0:
+- clippy with all targets for x86_64-pc-windows-msvc, quiver-app and quiver-platform, stand-in C tools: type-checked, never run
+- clippy with all targets for aarch64-apple-darwin, quiver-platform and, for the first time, quiver-app: type-checked, never run. The C tools and the files gpui and gpui_media generate from Apple's headers were stand-ins.
 
-Reviews: the last one read f1649942. Its three points are fixed in 2a270348, which was not reviewed again.
+Scenario arrow_window of 12c9769e, merged locally with 5a4bfef5, three boxes at once: 198 of 198 passed. The commit after it changes how alerts take the keyboard and wasn't in that run. The Core was claude/atlantis-corejoin (080fbbb); one test fails with develop. The boxes were made from this machine's system, not from docker/e2e/Dockerfile.
 
-Tests of quiver-platform and quiver-app for Linux need an X server (xvfb-run, as in CI).
+Reviews: three separate ones read everything since 2a270348 except the last commit, which is text only. What they found right is fixed.
 
-Changed macOS code: quiver-platform/src/macos/alert/ (mod.rs, notice.rs, open_sheet.rs), macos/mod.rs, instance/; in quiver-app, not compiled for macOS here: services/native_alert/sheet.rs, embedded/parent/mod.rs, the navigation handler in embedded/page/mod.rs.
-Changed Windows code: embedded/native/windows/downloads.rs, services/native_alert/task_dialog.rs, embedded/parent/mod.rs, the same navigation handler.
+Merging claude/atlantis-e2e with this branch gives conflicts, among them window/open.rs, window/closing/open_windows.rs, shell/mod.rs and services/arrow_windows/mod.rs. In those four, both sides are kept.
+
+Changed macOS code: quiver-platform/src/macos/ (alert/, page_saving/, load_watch.rs, load_listener.rs, finished_download.rs, mod.rs), instance/; in quiver-app services/native_alert/sheet.rs, embedded/native/macos/, embedded/parent/mod.rs, embedded/page/mod.rs.
+Changed Windows code: embedded/native/windows/, services/native_alert/task_dialog.rs, embedded/parent/mod.rs, embedded/page/mod.rs.
 
 To see on real machines:
-- macOS: that quiver-app compiles; both sheets, also when one ends while a sheet of the page is open; whether Cmd-W and Cmd-M in the menu act behind a sheet; whether WebKit reports refused downloads.
-- Windows: the task dialogs and that they go with their window; that a cancelled download can't be resumed; where WebView2 puts its number in a name with several dots (it is found before every dot).
+- macOS: save a file, save the same one twice quickly, close the window while one is being saved, and look at the Dock's stack; both sheets, also when one ends while a sheet of the page is open; whether Cmd-W and Cmd-M in the menu act behind a sheet.
+- Windows: save a file and see WebView2's window for downloads; that a cancelled download can't be resumed; the task dialogs and that they go with their window; where WebView2 puts its number in a name with several dots (it is found before every dot).
+- Linux: composed text with an input method while a question is open.
