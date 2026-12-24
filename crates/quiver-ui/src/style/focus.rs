@@ -6,8 +6,6 @@
 
 use gpui::{point, px, App, BoxShadow, ElementId, FocusHandle, Hsla, InteractiveElement, Window};
 
-use crate::style::theme::ActiveQuiver;
-
 /// A tab-stop focus handle that lives as long as the element with `id` keeps rendering.
 /// (GPUI reads the tab-stop flag from the handle, not from the element, when a handle is tracked.)
 pub fn keyed_focus(
@@ -55,12 +53,6 @@ fn spread(
         blur_radius: px(0.),
         spread_radius: px(px_),
     }
-}
-
-/// `focus-visible:ring-2 ring-ring ring-offset-1 ring-offset-background` (buttons, badges, tabs).
-pub fn offset_ring(cx: &App) -> Vec<BoxShadow> {
-    let p = cx.quiver().palette;
-    vec![spread(p.foreground, 3.0), spread(p.pane, 1.0)]
 }
 
 /// A plain `ring-N` of `color` (inputs, switch, number field: `ring-3 ring-ring/50`).

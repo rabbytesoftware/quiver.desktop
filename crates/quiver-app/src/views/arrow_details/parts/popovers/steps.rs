@@ -7,11 +7,10 @@ use quiver_state::arrow_details::{ProgressControl, ProgressStep, StepState};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    icon, ActiveQuiver, Button, ButtonSize, ButtonVariant, FlickerSpinner, Glyph, Palette,
+    ActiveQuiver, FlickerSpinner, Icon, IconButton, IconButtonLook, IconName, Palette,
 };
 
 use super::card;
-use crate::views::arrow_details::parts::icons::{pict, Pict};
 use crate::views::arrow_details::ArrowDetailsView;
 
 fn marker(
@@ -27,7 +26,7 @@ fn marker(
             .flex()
             .items_center()
             .justify_center()
-            .child(icon(Glyph::Check, 11., p.pane))
+            .child(Icon::new(IconName::Check).size(11.).color(p.pane))
             .into_any_element(),
         StepState::Running => div()
             .flex_none()
@@ -56,7 +55,7 @@ fn marker(
             .flex()
             .items_center()
             .justify_center()
-            .child(icon(Glyph::Close, 11., gpui::white()))
+            .child(Icon::new(IconName::X).size(11.).color(gpui::white()))
             .into_any_element(),
     }
 }
@@ -94,10 +93,8 @@ fn step_row(
                 .child(step.title.clone()),
         )
         .child(
-            Button::new(SharedString::from(format!("{id}.inspect")))
-                .variant(ButtonVariant::Ghost)
-                .size(ButtonSize::IconSm)
-                .child(pict(Pict::Info, 16., p.muted_foreground))
+            IconButton::new(SharedString::from(format!("{id}.inspect")), IconName::Info)
+                .look(IconButtonLook::Dialog)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.inspected_step = Some(index);
                     cx.notify();

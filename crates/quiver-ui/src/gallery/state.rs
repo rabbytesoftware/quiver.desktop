@@ -8,22 +8,29 @@ use crate::InputState;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Page {
     Actions,
+    Pictures,
     Forms,
     Navigation,
     Overlays,
-    Surfaces,
     Tiles,
 }
 
 impl Page {
     pub const ALL: [(Page, &'static str); 6] = [
         (Page::Actions, "actions"),
+        (Page::Pictures, "pictures"),
         (Page::Forms, "forms"),
         (Page::Navigation, "navigation"),
         (Page::Overlays, "overlays"),
-        (Page::Surfaces, "surfaces"),
         (Page::Tiles, "tiles"),
     ];
+
+    pub fn name(self) -> &'static str {
+        Self::ALL
+            .iter()
+            .find(|(page, _)| *page == self)
+            .map_or("", |(_, name)| name)
+    }
 
     pub fn from_env() -> Page {
         let want = std::env::var("QUIVER_GALLERY_PAGE").unwrap_or_default();
@@ -39,18 +46,14 @@ pub(super) struct Gallery {
     pub mode: Mode,
     pub page: Page,
     pub text: Entity<InputState>,
-    pub switch_on: bool,
+    pub is_switched_on: bool,
     pub slider: f32,
     pub latency: Option<f64>,
-    pub rate: Option<f64>,
-    pub select: Option<SharedString>,
+    pub channel: SharedString,
     pub tab: usize,
-    pub underline_tab: usize,
     pub dialog_open: bool,
     pub sheet_open: Option<crate::SheetSide>,
-    pub steps_open: bool,
     pub search: Entity<InputState>,
-    pub last_action: SharedString,
 }
 
 impl Gallery {
@@ -64,18 +67,14 @@ impl Gallery {
             mode,
             page: Page::from_env(),
             text: cx.new(|cx| InputState::new(window, cx).placeholder("Search Arrows")),
-            switch_on: true,
+            is_switched_on: true,
             slider: 35.0,
             latency: Some(250.0),
-            rate: Some(5.0),
-            select: Some("stable".into()),
+            channel: "stable".into(),
             tab: 0,
-            underline_tab: 1,
             dialog_open: open == "dialog",
             sheet_open: (open == "sheet").then_some(crate::SheetSide::Right),
-            steps_open: false,
             search: cx.new(|cx| InputState::new(window, cx).placeholder("Search Arrows")),
-            last_action: "(nothing yet)".into(),
         }
     }
 }

@@ -2,7 +2,7 @@ use gpui::prelude::*;
 use gpui::{div, px, AnyElement, App, CursorStyle, Entity, IntoElement, SharedString};
 use quiver_state::i18n::en::nav;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{icon, ActiveQuiver, Glyph, PageHeader};
+use quiver_ui::{ActiveQuiver, Icon, IconName, PageHeader};
 
 use crate::model::{AppModel, Route};
 
@@ -29,7 +29,7 @@ pub fn back_link(
         .on_click(move |_, _, cx| {
             go.update(cx, |m, cx| m.navigate(Route::Home, cx));
         })
-        .child(icon(Glyph::ArrowLeft, 13., muted))
+        .child(Icon::new(IconName::ArrowLeft).size(13.).color(muted))
         .child(label.clone())
         .child(probe(id, Kind::Button, label, true, ""))
 }

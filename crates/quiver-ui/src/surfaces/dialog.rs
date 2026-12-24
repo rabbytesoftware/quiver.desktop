@@ -1,19 +1,14 @@
-//! `Dialog` and its parts: port of `src/components/ui/dialog.tsx`.
-//! Controlled (`open` + `on_dismiss`). Escape and a backdrop press dismiss; the popup takes focus
-//! when it opens. Focus is not trapped (Tab can leave the popup), and there is no backdrop blur.
-
 use gpui::prelude::*;
 use gpui::{
-    black, div, px, Animation, AnimationExt, AnyElement, App, ElementId, FontWeight, MouseButton,
+    div, px, Animation, AnimationExt, AnyElement, App, ElementId, FontWeight, MouseButton,
     StyleRefinement, Window,
 };
-use quiver_theme::Radius;
+use quiver_theme::{FontFamily, Radius};
 use std::rc::Rc;
 
-use crate::controls::button::Button;
-use crate::controls::button_style::{ButtonSize, ButtonVariant};
-use crate::pictures::icon::{icon, Glyph};
-use crate::style::elevation::shadow_lg;
+use crate::controls::icon_button::{IconButton, IconButtonLook};
+use crate::pictures::icon_name::IconName;
+use crate::style::elevation;
 use crate::style::ids::child_id;
 use crate::style::parts::part;
 use crate::style::theme::ActiveQuiver;
@@ -101,15 +96,12 @@ impl ParentElement for Dialog {
 pub(crate) fn close_button(
     id: &ElementId,
     on_dismiss: Option<DismissFn>,
-    fg: gpui::Hsla,
 ) -> impl IntoElement {
-    Button::new(child_id(id, "close"))
-        .variant(ButtonVariant::Ghost)
-        .size(ButtonSize::Icon)
-        .child(div().opacity(0.8).child(icon(Glyph::Close, 16., fg)))
+    IconButton::new(child_id(id, "close"), IconName::X)
+        .look(IconButtonLook::Dialog)
         .on_click(move |_, window, cx| {
-            if let Some(f) = &on_dismiss {
-                f(window, cx);
+            if let Some(dismiss) = &on_dismiss {
+                dismiss(window, cx);
             }
         })
 }
@@ -138,17 +130,11 @@ impl RenderOnce for Dialog {
                 .min(f32::from(window.viewport_size().width) - 32.0)))
             .max_h_full()
             .min_h_0()
-            .rounded(px(Radius::POPOVER))
-            .border_1()
-            .border_color(p.line)
-            .bg(p.card)
+            .rounded(px(Radius::CONTROL))
+            .bg(p.pane)
+            .text_size(px(13.))
             .text_color(p.foreground)
-            .shadow(shadow_lg(black().opacity(0.05)))
-            .child(crate::style::edge::control_edge(
-                cx.quiver(),
-                Radius::POPOVER,
-                0.06,
-            ))
+            .shadow(elevation::dialog(p.line))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_key_down(escape_handler(self.on_dismiss.clone()))
             .children(self.children)
@@ -156,13 +142,9 @@ impl RenderOnce for Dialog {
                 d.child(
                     div()
                         .absolute()
-                        .right(px(8.))
-                        .top(px(8.))
-                        .child(close_button(
-                            &self.id,
-                            self.on_dismiss.clone(),
-                            p.foreground,
-                        )),
+                        .right(px(16.))
+                        .top(px(12.))
+                        .child(close_button(&self.id, self.on_dismiss.clone())),
                 )
             });
         crate::style::style_merge::apply(popup.style(), &self.style);
@@ -182,59 +164,41 @@ impl RenderOnce for Dialog {
     }
 }
 
-part!(
-    /// `flex flex-col gap-2 p-6`.
-    DialogHeader,
-    |_p, d| d.flex().flex_col().gap(px(8.)).p(px(24.))
-);
+part!(DialogHeader, |p, d| d
+    .flex()
+    .flex_col()
+    .justify_center()
+    .gap(px(8.))
+    .min_h(px(53.))
+    .pl(px(16.))
+    .pr(px(52.))
+    .py(px(12.))
+    .border_b_1()
+    .border_color(p.line));
 
-part!(
-    /// `font-heading font-semibold text-xl leading-none`.
-    DialogTitle,
-    |p, d| d
-        .text_size(px(20.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .line_height(gpui::relative(1.))
-        .text_color(p.foreground)
-);
+part!(DialogTitle, |p, d| d
+    .font_family(FontFamily::Display.family())
+    .text_size(px(20.))
+    .line_height(px(24.))
+    .font_weight(FontWeight::SEMIBOLD)
+    .text_color(p.foreground));
 
-part!(
-    /// `text-muted-foreground text-sm`.
-    DialogDescription,
-    |p, d| d.text_size(px(14.)).text_color(p.muted_foreground)
-);
+part!(DialogDescription, |p, d| d
+    .text_size(px(13.))
+    .line_height(px(19.5))
+    .text_color(p.muted_foreground));
 
-part!(
-    /// `p-6` (the scrolling body between header and footer), `pt-1` under a header. Its 24px bottom stays above
-    /// the bordered footer; only a bare footer (which brings its own `pt-4`) drops it to `pb-1` in the old CSS,
-    /// and no panel here sits on one.
-    DialogPanel,
-    |_p, d| d.px(px(24.)).pt(px(4.)).pb(px(24.))
-);
+part!(DialogPanel, |_p, d| d
+    .flex()
+    .flex_col()
+    .gap(px(8.))
+    .p(px(16.)));
 
-part!(
-    /// Default footer: `flex justify-end gap-2 px-6 py-4 border-t bg-muted/72`, rounded at the bottom.
-    DialogFooter,
-    |p, d| d
-        .flex()
-        .justify_end()
-        .gap(px(8.))
-        .px(px(24.))
-        .py(px(16.))
-        .border_t_1()
-        .border_color(p.line)
-        .bg(p.soft_strong.opacity(0.72))
-        .rounded_b(px(Radius::POPOVER - 1.))
-);
-
-part!(
-    /// `variant="bare"` footer: `flex justify-end gap-2 px-6 pt-4 pb-6`.
-    DialogFooterBare,
-    |_p, d| d
-        .flex()
-        .justify_end()
-        .gap(px(8.))
-        .px(px(24.))
-        .pt(px(16.))
-        .pb(px(24.))
-);
+part!(DialogFooter, |p, d| d
+    .flex()
+    .justify_end()
+    .gap(px(8.))
+    .px(px(16.))
+    .py(px(12.))
+    .border_t_1()
+    .border_color(p.line));

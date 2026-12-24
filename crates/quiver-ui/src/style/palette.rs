@@ -33,10 +33,10 @@ macro_rules! palette {
 
 palette!(
     tokens: ground, pane, card, foreground, muted_foreground, line, soft, soft_strong, tint,
-        tint_foreground, block, block_deep, console, sidebar_foreground, sidebar_muted_foreground,
+        tint_foreground, block, block_deep, on_white, console, sidebar_foreground, sidebar_muted_foreground,
         sidebar_line, sidebar_soft, sidebar_soft_strong, sidebar_selected,
         sidebar_selected_foreground, sidebar_selected_muted_foreground, sidebar_tab,
         sidebar_tab_foreground, drop_line;
-    signals: destructive, attention, warning, positive, dot_ok, dot_off, dot_warn, dot_attention,
+    signals: destructive, attention, warning, positive, negative, dot_ok, dot_off, dot_warn, dot_attention,
         level_low, level_medium, level_high;
 );

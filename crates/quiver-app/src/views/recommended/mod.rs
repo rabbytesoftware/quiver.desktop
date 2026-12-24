@@ -8,7 +8,7 @@ use quiver_state::i18n::Params;
 use quiver_state::queries::keys::home_key;
 use quiver_state::recommended::build_recommended;
 use quiver_state::tile::BadgePolicy;
-use quiver_ui::{ActiveQuiver, TileSize};
+use quiver_ui::ActiveQuiver;
 
 use crate::bridge::observe_store;
 use crate::model::AppModel;
@@ -16,6 +16,7 @@ use crate::views::grid_page::{
     chip, error_state, grid_tile_width, notice, page, page_header, skeleton, tile_grid,
 };
 use crate::views::screen_probe;
+use crate::views::tiles::COMPACT_WIDTH;
 use crate::views::tiles::{discovered_input, tile};
 
 pub struct RecommendedView {
@@ -70,7 +71,7 @@ impl Render for RecommendedView {
         let body = if home.error.is_some() && home.data.is_none() {
             error_state("recommended", &app, home_key(), cx).into_any_element()
         } else if first_load || model.show_skeleton {
-            skeleton("recommended", 8, TileSize::Compact.width(), cx).into_any_element()
+            skeleton("recommended", 8, COMPACT_WIDTH, cx).into_any_element()
         } else if model.total == 0 {
             let empty = app.read(cx).t(keys::EMPTY);
             notice("recommended.empty", empty, String::new(), None, cx).into_any_element()
@@ -96,7 +97,7 @@ impl Render for RecommendedView {
             let width = grid_tile_width(&app, window, model.arrows.len(), cx);
             let tiles = model.arrows.iter().map(|entry| {
                 let input = discovered_input(entry, BadgePolicy::ActivityOnly);
-                tile("recommended", &input, TileSize::Custom(width), &app, cx).into_any_element()
+                tile("recommended", &input, width, &app, cx).into_any_element()
             });
             div()
                 .child(chips)

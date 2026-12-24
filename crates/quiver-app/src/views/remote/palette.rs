@@ -15,7 +15,9 @@ use quiver_state::i18n::Params;
 use quiver_state::remote::{clamp_index, filter_connections};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{icon, ActiveQuiver, Dialog, Glyph, InputEvent, InputState, Palette, TrackedText};
+use quiver_ui::{
+    ActiveQuiver, Dialog, Icon, IconName, InputEvent, InputState, Palette, TrackedText,
+};
 
 use super::actions::{connect_to, DIALOGS};
 use crate::model::{app_model, close_modal, AppModel};
@@ -209,8 +211,8 @@ impl CommandPalette {
     ) -> AnyElement {
         let p = cx.quiver().palette;
         let glyph = match connection.kind {
-            ConnectionKind::Local => Glyph::Monitor,
-            ConnectionKind::Remote => Glyph::Globe,
+            ConnectionKind::Local => IconName::Desktop,
+            ConnectionKind::Remote => IconName::Globe,
         };
         let subtitle = match connection.kind {
             ConnectionKind::Local => local_subtitle.to_owned(),
@@ -252,7 +254,7 @@ impl CommandPalette {
                     .size(px(26.))
                     .rounded(px(quiver_theme::Radius::CONTROL))
                     .bg(p.soft_strong)
-                    .child(icon(glyph, 14., p.muted_foreground)),
+                    .child(Icon::new(glyph).size(14.).color(p.muted_foreground)),
             )
             .child(
                 div()
@@ -337,7 +339,11 @@ impl Render for CommandPalette {
             .border_color(p.line)
             .px(px(16.))
             .py(px(12.))
-            .child(icon(Glyph::Search, 16., p.muted_foreground))
+            .child(
+                Icon::new(IconName::MagnifyingGlass)
+                    .size(16.)
+                    .color(p.muted_foreground),
+            )
             .child(
                 div()
                     .relative()

@@ -7,7 +7,7 @@ use quiver_state::i18n::en::{app, search as keys};
 use quiver_state::search::{EmptyState, ResultsModel};
 use quiver_state::tile::TileInput;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Button, ButtonVariant, TrackedText};
+use quiver_ui::{ActiveQuiver, Button, TrackedText};
 
 use crate::views::grid_page::{notice, skeleton, tile_grid};
 use crate::views::search::SearchView;
@@ -59,7 +59,7 @@ fn tiles(
         tile(
             "search",
             &TileInput::from_search_entry(entry),
-            quiver_ui::TileSize::Custom(width),
+            width,
             &view.app,
             cx,
         )
@@ -136,7 +136,6 @@ pub fn empty(
         let query = view.query.clone();
         let session = view.session.clone();
         Button::new("search.error.retry")
-            .variant(ButtonVariant::Outline)
             .label(retry.clone())
             .child(probe("search.error.retry", Kind::Button, retry, true, ""))
             .on_click(move |_, _, _| session.restart(&query))

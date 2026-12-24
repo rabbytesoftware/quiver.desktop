@@ -130,14 +130,14 @@ pub fn probed(
 pub fn small_button(
     probe_id: &str,
     label: impl Into<SharedString>,
-    variant: quiver_ui::ButtonVariant,
+    tone: quiver_ui::ButtonTone,
     enabled: bool,
     on_click: impl Fn(&mut gpui::Window, &mut gpui::App) + 'static,
 ) -> AnyElement {
     let label: SharedString = label.into();
     quiver_ui::Button::new(SharedString::from(probe_id.replace('.', "-")))
-        .variant(variant)
-        .size(quiver_ui::ButtonSize::Sm)
+        .tone(tone)
+        .size(quiver_ui::ButtonSize::Small)
         .disabled(!enabled)
         .label(label.clone())
         .on_click(move |_, window, cx| on_click(window, cx))
@@ -172,11 +172,11 @@ pub fn reset_button(
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
         .on_click(move |_, window, cx| on_click(window, cx))
-        .child(quiver_ui::icon(
-            quiver_ui::Glyph::PhArrowCounterClockwise,
-            12.,
-            color,
-        ))
+        .child(
+            quiver_ui::Icon::new(quiver_ui::IconName::ArrowCounterClockwise)
+                .size(12.)
+                .color(color),
+        )
         .child(probe(probe_id.to_owned(), Kind::Button, label, true, ""))
         .into_any_element()
 }

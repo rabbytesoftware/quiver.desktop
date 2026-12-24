@@ -1,20 +1,9 @@
-//! `FlickerSpinner`: the dotted 5x5 spinner. 8 frames, `steps(8)` over 0.72s, infinite.
-//! Port of `src/components/ui/flicker-spinner.tsx`; the timing and frames must not change.
+use gpui::{App, ElementId, Hsla, IntoElement, RenderOnce, Window};
 
-use gpui::prelude::*;
-use std::time::Duration;
+use crate::spinners::dot_grid::dot_grid;
+use crate::spinners::playback::Playback;
 
-use gpui::{px, Animation, AnimationExt, App, ElementId, Hsla, IntoElement, RenderOnce, Window};
-
-use crate::spinners::dot_grid::{dot_grid, dots_from_bits};
-use crate::spinners::flicker_frames::FRAMES;
-
-pub const FLICKER_PERIOD: Duration = Duration::from_millis(720);
-
-/// `steps(8)`: the frame shown at animation progress `delta` in `0..=1`.
-pub fn frame_at(delta: f32) -> usize {
-    ((delta * FRAMES.len() as f32) as usize).min(FRAMES.len() - 1)
-}
+const DEFAULT_SIZE: f32 = 16.0;
 
 #[derive(IntoElement)]
 pub struct FlickerSpinner {
@@ -24,24 +13,22 @@ pub struct FlickerSpinner {
 }
 
 impl FlickerSpinner {
-    /// `size-4` (16px) like the original default.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
-            size: 16.0,
+            size: DEFAULT_SIZE,
             color: None,
         }
     }
 
     pub fn size(
         mut self,
-        px_: f32,
+        size: f32,
     ) -> Self {
-        self.size = px_;
+        self.size = size;
         self
     }
 
-    /// Overrides `currentColor`.
     pub fn color(
         mut self,
         color: Hsla,
@@ -54,39 +41,76 @@ impl FlickerSpinner {
 impl RenderOnce for FlickerSpinner {
     fn render(
         self,
-        _: &mut Window,
-        _: &mut App,
+        window: &mut Window,
+        cx: &mut App,
     ) -> impl IntoElement {
-        let (size, color) = (self.size, self.color);
-        let first = dot_grid(dots_from_bits(&FRAMES[0]), size, color);
-        gpui::div()
-            .size(px(size))
-            .flex_none()
-            .child(first)
-            .with_animation(
-                self.id,
-                Animation::new(FLICKER_PERIOD).repeat(),
-                move |_, delta| {
-                    gpui::div().size(px(size)).flex_none().child(dot_grid(
-                        dots_from_bits(&FRAMES[frame_at(delta)]),
-                        size,
-                        color,
-                    ))
-                },
-            )
+        let playback = window.use_keyed_state(self.id, cx, |_, cx| Playback::start(cx));
+        let dots = playback.update(cx, Playback::frame);
+        dot_grid(dots, self.size, self.color)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::cell::Cell;
+    use std::rc::Rc;
+    use std::time::Duration;
 
-    #[test]
-    fn steps_8_covers_every_frame_once() {
-        assert_eq!(frame_at(0.0), 0);
-        assert_eq!(frame_at(0.124), 0);
-        assert_eq!(frame_at(0.126), 1);
-        assert_eq!(frame_at(0.999), 7);
-        assert_eq!(frame_at(1.0), 7);
+    use gpui::prelude::*;
+    use gpui::{div, Context, TestAppContext};
+
+    use super::*;
+    use crate::spinners::spinner_clock::STEP;
+
+    const JUST_BEFORE: Duration = Duration::from_millis(1);
+
+    struct Host {
+        draws: Rc<Cell<usize>>,
+        second: bool,
+    }
+
+    impl Render for Host {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            _: &mut Context<Self>,
+        ) -> impl IntoElement {
+            self.draws.set(self.draws.get() + 1);
+            let second = self.second.then(|| FlickerSpinner::new("second"));
+            div().child(FlickerSpinner::new("first")).children(second)
+        }
+    }
+
+    fn host(draws: &Rc<Cell<usize>>) -> Host {
+        Host {
+            draws: Rc::clone(draws),
+            second: false,
+        }
+    }
+
+    #[gpui::test]
+    fn a_spinner_asks_for_a_frame_only_at_its_steps(cx: &mut TestAppContext) {
+        let draws = Rc::new(Cell::new(0));
+        let (_, cx) = cx.add_window_view(|_, _| host(&draws));
+        let settled = draws.get();
+        cx.executor().advance_clock(STEP - JUST_BEFORE);
+        assert_eq!(draws.get(), settled);
+        cx.executor().advance_clock(JUST_BEFORE);
+        assert_eq!(draws.get(), settled + 1);
+    }
+
+    #[gpui::test]
+    fn spinners_started_apart_step_together(cx: &mut TestAppContext) {
+        let draws = Rc::new(Cell::new(0));
+        let (host, cx) = cx.add_window_view(|_, _| host(&draws));
+        cx.executor().advance_clock(STEP / 2);
+        host.update(cx, |host, cx| {
+            host.second = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let settled = draws.get();
+        cx.executor().advance_clock(STEP);
+        assert_eq!(draws.get(), settled + 1);
     }
 }

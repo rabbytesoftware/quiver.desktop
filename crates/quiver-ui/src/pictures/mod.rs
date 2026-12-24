@@ -1,9 +1,8 @@
+pub(crate) mod arrow_icon;
+pub(crate) mod assets;
 pub(crate) mod avatar;
-pub(crate) mod clipped_disc;
 pub(crate) mod cover;
+pub(crate) mod dot_pattern;
 pub(crate) mod icon;
-pub(crate) mod icon_paths;
-pub(crate) mod path_cache;
+pub(crate) mod icon_name;
 pub(crate) mod photo;
-pub(crate) mod status_glyph;
-pub(crate) mod svg_path;

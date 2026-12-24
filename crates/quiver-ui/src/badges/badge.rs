@@ -1,0 +1,90 @@
+use gpui::prelude::*;
+use gpui::{div, px, AnyElement, App, ElementId, FontWeight, SharedString, Window};
+use quiver_theme::Radius;
+
+use crate::badges::badge_tone::BadgeTone;
+use crate::spinners::status_glyph::{GlyphKind, StatusGlyph};
+use crate::style::elevation;
+use crate::style::theme::ActiveQuiver;
+
+const HEIGHT: f32 = 22.0;
+const PADDING: f32 = 8.0;
+const GAP: f32 = 6.0;
+const TEXT: f32 = 11.0;
+
+#[derive(IntoElement)]
+pub struct Badge {
+    label: SharedString,
+    tone: BadgeTone,
+    glyph: Option<(ElementId, GlyphKind)>,
+    children: Vec<AnyElement>,
+}
+
+impl Badge {
+    pub fn new(label: impl Into<SharedString>) -> Self {
+        Self {
+            label: label.into(),
+            tone: BadgeTone::default(),
+            glyph: None,
+            children: Vec::new(),
+        }
+    }
+
+    pub fn tone(
+        mut self,
+        tone: BadgeTone,
+    ) -> Self {
+        self.tone = tone;
+        self
+    }
+
+    pub fn glyph(
+        mut self,
+        id: impl Into<ElementId>,
+        kind: GlyphKind,
+    ) -> Self {
+        self.glyph = Some((id.into(), kind));
+        self
+    }
+}
+
+impl ParentElement for Badge {
+    fn extend(
+        &mut self,
+        elements: impl IntoIterator<Item = AnyElement>,
+    ) {
+        self.children.extend(elements);
+    }
+}
+
+impl RenderOnce for Badge {
+    fn render(
+        self,
+        _: &mut Window,
+        cx: &mut App,
+    ) -> impl IntoElement {
+        let palette = cx.quiver().palette;
+        let text = self.tone.text(&palette);
+        let glyph = self
+            .glyph
+            .map(|(id, kind)| StatusGlyph::new(id, kind).color(text));
+        div()
+            .relative()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(GAP))
+            .h(px(HEIGHT))
+            .px(px(PADDING))
+            .rounded(px(Radius::BADGE))
+            .bg(palette.card)
+            .text_color(text)
+            .text_size(px(TEXT))
+            .font_weight(FontWeight::SEMIBOLD)
+            .whitespace_nowrap()
+            .shadow(elevation::chip())
+            .children(glyph)
+            .child(self.label)
+            .children(self.children)
+    }
+}

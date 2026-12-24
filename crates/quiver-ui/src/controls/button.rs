@@ -1,30 +1,60 @@
-//! `Button`: port of `src/components/ui/button.tsx` (7 variants, 10 sizes, loading, disabled).
-
 use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    black, div, px, transparent_black, AnyElement, App, ClickEvent, CursorStyle, ElementId,
-    FontWeight, SharedString, StyleRefinement, Window,
+    div, px, AnyElement, App, ClickEvent, ElementId, FontWeight, SharedString, StyleRefinement,
+    Window,
 };
+use quiver_theme::Radius;
 
-use crate::controls::button_style::{ButtonEdge, ButtonSize, ButtonVariant};
-use crate::spinners::spinner::Spinner;
-use crate::style::edge::{control_edge, inner_highlight};
-use crate::style::focus::{keyed_focus, FocusableExt};
+use crate::controls::button_look::ButtonTone;
+use crate::spinners::flicker_spinner::FlickerSpinner;
+use crate::style::pressable::{ClickFn, FocusRing, Pressable, DISABLED_OPACITY};
+use crate::style::style_merge;
 use crate::style::theme::ActiveQuiver;
 use crate::surfaces::tooltip::Tip;
 
-type ClickFn = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+const BORDER: f32 = 1.0;
+const GAP: f32 = 8.0;
+const BANNER_WIDTH: f32 = 180.0;
+const BANNER_PADDING: f32 = 16.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ButtonSize {
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+struct Metrics {
+    height: f32,
+    padding: f32,
+    text: f32,
+}
+
+impl ButtonSize {
+    fn metrics(self) -> Metrics {
+        let [height, padding, text] = match self {
+            Self::Small => [28.0, 11.0, 12.0],
+            Self::Medium => [36.0, 16.0, 13.0],
+            Self::Large => [44.0, 22.0, 14.0],
+        };
+        Metrics {
+            height,
+            padding,
+            text,
+        }
+    }
+}
 
 #[derive(IntoElement)]
 pub struct Button {
     id: ElementId,
-    variant: ButtonVariant,
+    tone: ButtonTone,
     size: ButtonSize,
-    loading: bool,
-    disabled: bool,
-    selected: bool,
+    is_loading: bool,
+    is_disabled: bool,
     on_click: Option<ClickFn>,
     tooltip: Option<Tip>,
     children: Vec<AnyElement>,
@@ -35,11 +65,10 @@ impl Button {
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
-            variant: ButtonVariant::Default,
-            size: ButtonSize::Default,
-            loading: false,
-            disabled: false,
-            selected: false,
+            tone: ButtonTone::default(),
+            size: ButtonSize::default(),
+            is_loading: false,
+            is_disabled: false,
             on_click: None,
             tooltip: None,
             children: Vec::new(),
@@ -47,59 +76,44 @@ impl Button {
         }
     }
 
-    pub fn variant(
+    pub fn tone(
         mut self,
-        v: ButtonVariant,
+        tone: ButtonTone,
     ) -> Self {
-        self.variant = v;
+        self.tone = tone;
         self
     }
 
     pub fn size(
         mut self,
-        s: ButtonSize,
+        size: ButtonSize,
     ) -> Self {
-        self.size = s;
+        self.size = size;
         self
     }
 
-    /// Disables the button and shows a spinner over its (hidden) content.
     pub fn loading(
         mut self,
-        loading: bool,
+        is_loading: bool,
     ) -> Self {
-        self.loading = loading;
+        self.is_loading = is_loading;
         self
     }
 
     pub fn disabled(
         mut self,
-        disabled: bool,
+        is_disabled: bool,
     ) -> Self {
-        self.disabled = disabled;
+        self.is_disabled = is_disabled;
         self
     }
 
-    /// `data-pressed`: keeps the hover look (an open menu or popover trigger).
-    pub fn pressed(
-        mut self,
-        pressed: bool,
-    ) -> Self {
-        self.selected = pressed;
-        self
-    }
-
-    /// Hover tooltip centred above the button, e.g. `.tooltip(quiver_ui::tooltip("Settings"))`.
     pub fn tooltip(
         mut self,
         tip: Tip,
     ) -> Self {
         self.tooltip = Some(tip);
         self
-    }
-
-    pub(crate) fn element_id(&self) -> &ElementId {
-        &self.id
     }
 
     pub fn label(
@@ -111,10 +125,14 @@ impl Button {
 
     pub fn on_click(
         mut self,
-        f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.on_click = Some(Rc::new(f));
+        self.on_click = Some(Rc::new(act));
         self
+    }
+
+    fn is_on_a_banner(&self) -> bool {
+        matches!(self.tone, ButtonTone::Banner(..)) && self.size == ButtonSize::Large
     }
 }
 
@@ -139,163 +157,75 @@ impl RenderOnce for Button {
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let q = *cx.quiver();
-        let spec = self.size.spec();
-        let v = self.variant.resolve(&q);
-        let inert = self.disabled || self.loading;
-        let focus = keyed_focus(&self.id, window, cx);
-
-        // `ring-2 ring-offset-1`, drawn as two outline-only overlays rather than box-shadow spreads:
-        // GPUI paints a spread as a filled box under the element, so a transparent (ghost) button
-        // would show the offset colour across its whole face.
-        let focused = !inert && focus.is_focused(window);
-        let ring_color = q.palette.foreground;
-        let offset_color = q.palette.pane;
-        let hover = v.hover_bg;
-        let hover_border = v.hover_border;
-        let underline = v.underline_on_hover;
-        let (fg, children) = (
-            if self.loading {
-                transparent_black()
-            } else {
-                v.fg
+        let look = self.tone.look(&cx.quiver().palette);
+        let metrics = self.size.metrics();
+        let is_banner = self.is_on_a_banner();
+        let padding = if is_banner {
+            BANNER_PADDING
+        } else {
+            metrics.padding
+        };
+        let is_enabled = !self.is_disabled && !self.is_loading;
+        let spinner = self
+            .is_loading
+            .then(|| FlickerSpinner::new((self.id.clone(), "spinner")));
+        let pressable = Pressable {
+            id: self.id,
+            enabled: is_enabled,
+            ring: FocusRing {
+                color: look.ring,
+                radius: Radius::CONTROL,
+                border: BORDER,
             },
-            self.children,
-        );
-
-        let mut el = div()
-            .id(self.id.clone())
-            .debug_selector({
-                let id = self.id.to_string();
-                move || id
-            })
-            .relative()
+            on_click: self.on_click,
+        };
+        let mut element = pressable
+            .element(window, cx)
             .flex()
-            .flex_none()
             .items_center()
             .justify_center()
-            .gap(px(spec.gap))
-            .h(px(spec.height))
-            .when_some(spec.width, |d, w| d.w(px(w)))
-            .px(px(spec.pad_x))
-            .rounded(px(spec.radius))
+            .gap(px(GAP))
+            .h(px(metrics.height))
+            .px(px(padding - BORDER))
+            .when(is_banner, |element| element.w(px(BANNER_WIDTH)))
+            .rounded(px(Radius::CONTROL))
             .border_1()
-            .border_color(v.border)
-            .bg(v.bg)
-            .text_color(fg)
-            .text_size(px(spec.text))
-            .font_weight(FontWeight::MEDIUM)
+            .border_color(look.rest.line)
+            .bg(look.rest.background)
+            .text_color(look.rest.text)
+            .text_size(px(metrics.text))
+            .font_weight(FontWeight::SEMIBOLD)
             .whitespace_nowrap()
-            .when(self.disabled, |d| d.opacity(0.64))
-            .when(self.loading, |d| {
-                d.opacity(0.64).cursor(CursorStyle::OperationNotAllowed)
+            .when(self.is_disabled, |element| {
+                element.opacity(DISABLED_OPACITY)
             })
-            .when(!inert, |d| {
-                d.cursor_pointer()
-                    .track_focus(&focus)
-                    .tab_stop(true)
-                    .no_pointer_focus()
-                    .hover(move |s| {
-                        let s = s.bg(hover);
-                        let s = if let Some(b) = hover_border {
-                            s.border_color(b)
-                        } else {
-                            s
-                        };
-                        if underline {
-                            s.text_decoration_1().text_decoration_solid()
-                        } else {
-                            s
-                        }
-                    })
-                    .when_some(self.on_click.clone(), |d, f| {
-                        d.on_click(move |e, w, cx| f(e, w, cx))
-                    })
+            .when(is_enabled, |element| {
+                element.hover(move |style| {
+                    style
+                        .bg(look.hover.background)
+                        .text_color(look.hover.text)
+                        .border_color(look.hover.line)
+                })
             })
-            .when(self.selected, |d| d.bg(hover))
-            .when_some(self.tooltip, |d, tip| {
-                d.child(tip.probe()).tooltip(tip.builder())
+            .when_some(self.tooltip, |element, tip| {
+                element.child(tip.probe()).tooltip(tip.builder())
             })
-            .children(children)
-            .when(focused, |d| {
-                // Insets are from the padding box, so the 1px border is added to each.
-                let band = |outset: f32, width: f32, color| {
-                    div()
-                        .absolute()
-                        .top(px(-(outset + 1.)))
-                        .left(px(-(outset + 1.)))
-                        .right(px(-(outset + 1.)))
-                        .bottom(px(-(outset + 1.)))
-                        .rounded(px(spec.radius + outset))
-                        .border(px(width))
-                        .border_color(color)
-                };
-                d.child(band(1., 1., offset_color))
-                    .child(band(3., 2., ring_color))
-            });
-        let group = SharedString::from(format!("button-{}", self.id));
-        // Corners the caller squared (the halves of a split button) are square on the edge layer too, or its
-        // rounded line leaves a notch at the seam.
-        let squared = self.style.corner_radii.clone();
-        let square = move |mut edge: gpui::Div| {
-            let zero = |c: &Option<gpui::AbsoluteLength>| matches!(c, Some(gpui::AbsoluteLength::Pixels(v)) if f32::from(*v) == 0.);
-            let radii = &mut edge.style().corner_radii;
-            for (set, from) in [
-                (&mut radii.top_left, &squared.top_left),
-                (&mut radii.top_right, &squared.top_right),
-                (&mut radii.bottom_left, &squared.bottom_left),
-                (&mut radii.bottom_right, &squared.bottom_right),
-            ] {
-                if zero(from) {
-                    *set = Some(px(0.).into());
-                }
-            }
-            edge
-        };
-        if !inert {
-            el = el.group(group.clone());
-            el = match v.edge {
-                ButtonEdge::None => el,
-                ButtonEdge::Highlight => el.child(
-                    square(inner_highlight(spec.radius, gpui::white().opacity(0.16)))
-                        .id((self.id.clone(), "edge"))
-                        .group_active(group.clone(), |s| s.border_color(black().opacity(0.08))),
-                ),
-                ButtonEdge::Control => el.child(
-                    square(control_edge(&q, spec.radius, 0.06))
-                        .id((self.id.clone(), "edge"))
-                        .group_active(group.clone(), |s| s.border_color(transparent_black())),
-                ),
-            };
-            if !matches!(v.edge, ButtonEdge::None) {
-                el = el.active(|mut s| {
-                    s.box_shadow = Some(Vec::new());
-                    s
-                });
-            }
-            if self.variant == ButtonVariant::Secondary {
-                let pressed = q.palette.soft_strong.opacity(0.8);
-                el = el.active(move |s| s.bg(pressed));
-            }
-        }
-        if self.loading {
-            let spinner = Spinner::new((self.id.clone(), "spinner"))
-                .size(spec.icon)
-                .color(v.fg);
-            el = el.child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(spinner),
-            );
-        }
-        if !inert {
-            el.style().box_shadow = Some(v.shadow);
-        }
-        crate::style::style_merge::apply(el.style(), &self.style);
-        el
+            .child(content(self.children, spinner));
+        style_merge::apply(element.style(), &self.style);
+        element
     }
+}
+
+fn content(
+    children: Vec<AnyElement>,
+    spinner: Option<FlickerSpinner>,
+) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .justify_center()
+        .min_w_0()
+        .gap(px(GAP))
+        .children(spinner)
+        .children(children)
 }

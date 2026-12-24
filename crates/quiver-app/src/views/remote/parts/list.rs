@@ -5,7 +5,7 @@ use gpui::{div, px, Context, FontWeight, IntoElement};
 use quiver_state::i18n::en::{remote, screens};
 use quiver_state::remote::ConnectionRowView;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{icon, ActiveQuiver, Button, ButtonVariant, Glyph, TrackedText};
+use quiver_ui::{ActiveQuiver, Button, Icon, IconName, TrackedText};
 
 use super::add_modal::open_add;
 use super::row::connection_row;
@@ -53,8 +53,7 @@ pub fn header(
         )
         .child(
             Button::new("remote-add")
-                .variant(ButtonVariant::Default)
-                .child(icon(Glyph::Plus, 16., p.pane))
+                .child(Icon::new(IconName::Plus).size(16.).color(p.pane))
                 .label(add.clone())
                 .on_click(move |_, window, cx| open_add(this.clone(), window, cx))
                 .child(probe("remote.add", Kind::Button, add, true, "")),
@@ -138,7 +137,11 @@ pub fn empty(
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(icon(Glyph::Globe, 20., p.muted_foreground)),
+                .child(
+                    Icon::new(IconName::Globe)
+                        .size(20.)
+                        .color(p.muted_foreground),
+                ),
         )
         .child(
             div()
@@ -158,7 +161,6 @@ pub fn empty(
         )
         .child(
             Button::new("remote-empty-add")
-                .variant(ButtonVariant::Outline)
                 .label(add.clone())
                 .on_click(move |_, window, cx| open_add(this.clone(), window, cx))
                 .child(probe("remote.empty.add", Kind::Button, add, true, "")),

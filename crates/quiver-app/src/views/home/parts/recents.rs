@@ -4,7 +4,7 @@ use quiver_state::home::HomeModel;
 use quiver_state::i18n::en::home as keys;
 use quiver_state::search::{equal_columns_width, COLUMN_GAP};
 use quiver_state::tile::BadgePolicy;
-use quiver_ui::{SectionHeader, TileSize};
+use quiver_ui::SectionHeader;
 
 /// Recents is a curated top 3, so its column count is fixed (see below), not derived from a result count.
 const RECENTS_COLUMNS: usize = 3;
@@ -28,7 +28,7 @@ pub fn recents(
             policy: BadgePolicy::ActivityOnly,
             ..library_input(entry)
         };
-        tile("home.recents", &input, TileSize::Custom(width), &app, cx)
+        tile("home.recents", &input, width, &app, cx)
     });
     div()
         .child(SectionHeader::new("home-recents", title))

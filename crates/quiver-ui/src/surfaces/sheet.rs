@@ -3,13 +3,13 @@
 
 use gpui::prelude::*;
 use gpui::{
-    black, div, px, relative, Animation, AnimationExt, AnyElement, App, ElementId, FontWeight,
+    div, px, relative, Animation, AnimationExt, AnyElement, App, ElementId, FontWeight,
     MouseButton, StyleRefinement, Window,
 };
 use quiver_theme::Radius;
 use std::rc::Rc;
 
-use crate::style::elevation::shadow_lg;
+use crate::style::elevation;
 use crate::style::ids::child_id;
 use crate::style::parts::part;
 use crate::style::theme::ActiveQuiver;
@@ -142,12 +142,7 @@ impl RenderOnce for Sheet {
             .bg(p.card)
             .text_color(p.foreground)
             .border_color(p.line)
-            .shadow(shadow_lg(black().opacity(0.05)))
-            .child(crate::style::edge::control_edge(
-                cx.quiver(),
-                Radius::POPOVER,
-                0.06,
-            ))
+            .shadow(elevation::dialog(p.line))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_key_down(escape_handler(self.on_dismiss.clone()));
         popup = match self.side {
@@ -165,11 +160,7 @@ impl RenderOnce for Sheet {
                     .absolute()
                     .right(px(8.))
                     .top(px(8.))
-                    .child(close_button(
-                        &self.id,
-                        self.on_dismiss.clone(),
-                        p.foreground,
-                    )),
+                    .child(close_button(&self.id, self.on_dismiss.clone())),
             )
         });
         crate::style::style_merge::apply(popup.style(), &self.style);

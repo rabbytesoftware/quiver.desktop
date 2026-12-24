@@ -5,7 +5,6 @@ use gpui::{
     point, px, size, AnyWindowHandle, AppContext as _, AsyncApp, Keystroke, Modifiers, Pixels,
     Point,
 };
-use quiver_ui::inspect;
 
 fn center_of(id: &str) -> Result<Point<Pixels>, String> {
     let node = inspect::find(id)

@@ -6,7 +6,7 @@ use gpui::{div, AnyElement, Context};
 use super::layout::{row, section};
 use super::state::{dismiss as g_dismiss, Gallery};
 use crate::{
-    Button, ButtonVariant, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel,
+    Button, ButtonTone, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel,
     DialogTitle, Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetSide,
     SheetTitle,
 };
@@ -16,7 +16,6 @@ pub(super) fn page(
     cx: &mut Context<Gallery>,
 ) -> Vec<AnyElement> {
     let open_dialog = Button::new("g-open-dialog")
-        .variant(ButtonVariant::Outline)
         .label("Open dialog")
         .on_click(cx.listener(|this, _, _, cx| {
             this.dialog_open = true;
@@ -24,7 +23,6 @@ pub(super) fn page(
         }));
     let sheet_button = |id: &'static str, label: &'static str, side: SheetSide| {
         Button::new(id)
-            .variant(ButtonVariant::Outline)
             .label(label)
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.sheet_open = Some(side);
@@ -54,13 +52,12 @@ pub(super) fn page(
             DialogFooter::new()
                 .child(
                     Button::new("g-dialog-cancel")
-                        .variant(ButtonVariant::Outline)
                         .label("Cancel")
                         .on_click(close_dialog),
                 )
                 .child(
                     Button::new("g-dialog-ok")
-                        .variant(ButtonVariant::Destructive)
+                        .tone(ButtonTone::Destructive)
                         .label("Remove"),
                 ),
         );

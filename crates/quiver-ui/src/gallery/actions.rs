@@ -1,183 +1,143 @@
-//! Gallery page: buttons, badges, spinners and status glyphs.
-
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, App};
+use gpui::{div, px, white, AnyElement, App, Hsla};
+use quiver_theme::NEAR_BLACK;
 
 use super::layout::{gid, row, section};
+use crate::style::palette::hsla;
 use crate::{
-    icon, ActiveQuiver, Badge, BadgeSize, BadgeVariant, Button, ButtonSize, ButtonVariant,
-    FlickerSpinner, Glyph, GlyphKind, Spinner, StatusGlyph,
+    ActiveQuiver, Badge, BadgeTone, BannerRole, Button, ButtonSize, ButtonTone, GlyphKind, Icon,
+    IconButton, IconButtonLook, IconName, ProgressBlock, Tag, TagTone,
 };
 
-const VARIANTS: [(&str, ButtonVariant); 7] = [
-    ("default", ButtonVariant::Default),
-    ("destructive", ButtonVariant::Destructive),
-    ("destr.-outline", ButtonVariant::DestructiveOutline),
-    ("ghost", ButtonVariant::Ghost),
-    ("link", ButtonVariant::Link),
-    ("outline", ButtonVariant::Outline),
-    ("secondary", ButtonVariant::Secondary),
+const SIZES: [(&str, ButtonSize); 3] = [
+    ("Small", ButtonSize::Small),
+    ("Medium", ButtonSize::Medium),
+    ("Large", ButtonSize::Large),
 ];
 
-const SIZES: [(&str, ButtonSize); 7] = [
-    ("xs", ButtonSize::Xs),
-    ("sm", ButtonSize::Sm),
-    ("default", ButtonSize::Default),
-    ("lg", ButtonSize::Lg),
-    ("xl", ButtonSize::Xl),
-    ("icon-xs", ButtonSize::IconXs),
-    ("icon", ButtonSize::Icon),
-];
-
-const BADGES: [(&str, BadgeVariant); 8] = [
-    ("default", BadgeVariant::Default),
-    ("secondary", BadgeVariant::Secondary),
-    ("outline", BadgeVariant::Outline),
-    ("destructive", BadgeVariant::Destructive),
-    ("error", BadgeVariant::Error),
-    ("info", BadgeVariant::Info),
-    ("success", BadgeVariant::Success),
-    ("warning", BadgeVariant::Warning),
+const ROLES: [(&str, BannerRole); 3] = [
+    ("Start", BannerRole::Main),
+    ("Update", BannerRole::Other),
+    ("Stop", BannerRole::Stop),
 ];
 
 pub fn page(cx: &App) -> Vec<AnyElement> {
-    let p = cx.quiver().palette;
-    let variants = VARIANTS
-        .iter()
-        .map(|(n, v)| {
-            Button::new(gid(format!("g-btn-{n}")))
-                .variant(*v)
-                .label(*n)
-                .into_any_element()
-        })
-        .collect();
-    let disabled = VARIANTS
-        .iter()
-        .map(|(n, v)| {
-            Button::new(gid(format!("g-btn-dis-{n}")))
-                .variant(*v)
-                .disabled(true)
-                .label(*n)
-                .into_any_element()
-        })
-        .collect();
-    let loading = VARIANTS
-        .iter()
-        .map(|(n, v)| {
-            Button::new(gid(format!("g-btn-load-{n}")))
-                .variant(*v)
-                .loading(true)
-                .label(*n)
-                .into_any_element()
-        })
-        .collect();
-    let sizes = SIZES
-        .iter()
-        .map(|(n, s)| {
-            let b = Button::new(gid(format!("g-btn-size-{n}")))
-                .variant(ButtonVariant::Outline)
-                .size(*s);
-            (if n.starts_with("icon") {
-                b.child(icon(Glyph::Close, 14., p.foreground))
-            } else {
-                b.label(*n)
-            })
-            .into_any_element()
-        })
-        .collect();
-    let badges = BADGES
-        .iter()
-        .map(|(n, v)| Badge::new().variant(*v).label(*n).into_any_element())
-        .collect();
-    let badge_sizes = [
-        ("sm", BadgeSize::Sm),
-        ("default", BadgeSize::Default),
-        ("lg", BadgeSize::Lg),
-    ]
-    .iter()
-    .map(|(n, s)| {
-        Badge::new()
-            .variant(BadgeVariant::Secondary)
-            .size(*s)
-            .label(*n)
-            .into_any_element()
-    })
-    .collect();
-    let glyphs = [
-        ("running", GlyphKind::Running),
-        ("attention", GlyphKind::NeedsAttention),
-        ("update", GlyphKind::UpdateAvailable),
-        ("busy", GlyphKind::Busy),
-    ]
-    .iter()
-    .flat_map(|(n, k)| {
-        [
-            StatusGlyph::new(gid(format!("g-glyph16-{n}")), *k).into_any_element(),
-            StatusGlyph::new(gid(format!("g-glyph12-{n}")), *k)
-                .size(12.)
-                .into_any_element(),
-            div().w(px(12.)).into_any_element(),
-        ]
-    })
-    .collect();
-    let icon_rows = |size: f32| -> Vec<Vec<AnyElement>> {
-        Glyph::ALL
-            .chunks(20)
-            .map(|chunk| {
-                chunk
-                    .iter()
-                    .map(|g| icon(*g, size, p.foreground).into_any_element())
-                    .collect()
-            })
-            .collect()
-    };
-    let icons_24 = icon_rows(24.);
-    let icons_14 = icon_rows(14.);
-    let spinners = vec![
-        Spinner::new("g-spin").into_any_element(),
-        Spinner::new("g-spin-24").size(24.).into_any_element(),
-        FlickerSpinner::new("g-flicker").into_any_element(),
-        FlickerSpinner::new("g-flicker-24")
-            .size(24.)
-            .into_any_element(),
-        FlickerSpinner::new("g-flicker-48")
-            .size(48.)
-            .into_any_element(),
-    ];
+    let palette = cx.quiver().palette;
     vec![
         section(
             "Button",
             vec![
-                row("variants", variants, cx),
-                row("disabled", disabled, cx),
-                row("loading", loading, cx),
-                row("sizes", sizes, cx),
+                row("plain", sizes(ButtonTone::Plain), cx),
+                row("destructive", sizes(ButtonTone::Destructive), cx),
+                row("states", states(), cx),
             ],
             cx,
         ),
         section(
-            "Badge",
-            vec![row("variants", badges, cx), row("sizes", badge_sizes, cx)],
+            "On a banner",
+            vec![
+                banner(white(), palette.block),
+                banner(hsla(NEAR_BLACK), hsla(quiver_theme::Color::WHITE)),
+            ],
             cx,
         ),
         section(
-            "Spinner / FlickerSpinner",
-            vec![row("spinners", spinners, cx)],
+            "IconButton",
+            vec![row("header, dialog, card", icon_buttons(), cx)],
             cx,
         ),
         section(
-            "Icons (24px, 14px)",
-            icons_24
-                .into_iter()
-                .map(|r| row("24", r, cx))
-                .chain(icons_14.into_iter().map(|r| row("14", r, cx)))
-                .collect(),
+            "Badge and Tag",
+            vec![row("badge", badges(), cx), row("tag", tags(), cx)],
             cx,
         ),
-        section(
-            "Status glyphs (16px, 12px)",
-            vec![row("glyphs", glyphs, cx)],
-            cx,
-        ),
+    ]
+}
+
+fn sizes(tone: ButtonTone) -> Vec<AnyElement> {
+    let button = |(name, size): (&'static str, ButtonSize)| {
+        Button::new(gid(format!("g-{tone:?}-{name}")))
+            .tone(tone)
+            .size(size)
+            .label(name)
+            .into_any_element()
+    };
+    SIZES.map(button).into()
+}
+
+fn states() -> Vec<AnyElement> {
+    let button = |name: &'static str| Button::new(gid(format!("g-state-{name}"))).label(name);
+    vec![
+        button("Disabled").disabled(true).into_any_element(),
+        button("Loading").loading(true).into_any_element(),
+        button("With an icon")
+            .child(Icon::new(IconName::Check))
+            .into_any_element(),
+    ]
+}
+
+fn banner(
+    ink: Hsla,
+    background: Hsla,
+) -> AnyElement {
+    let buttons = ROLES.map(|(name, role)| {
+        Button::new(gid(format!("g-banner-{name}-{ink}")))
+            .tone(ButtonTone::Banner(role, ink))
+            .size(ButtonSize::Large)
+            .label(name)
+    });
+    let settings = IconButton::new(gid(format!("g-banner-settings-{ink}")), IconName::Gear)
+        .look(IconButtonLook::Banner(BannerRole::Other, ink));
+    div()
+        .flex()
+        .gap(px(10.))
+        .p(px(20.))
+        .bg(background)
+        .children(buttons)
+        .child(settings)
+        .child(ProgressBlock::new("Updating", "2/4 - Verify checksum", 0.36).ink(ink))
+        .into_any_element()
+}
+
+fn icon_buttons() -> Vec<AnyElement> {
+    vec![
+        IconButton::new("g-icon-header", IconName::SidebarSimple).into_any_element(),
+        IconButton::new("g-icon-selected", IconName::Gear)
+            .selected(true)
+            .into_any_element(),
+        IconButton::new("g-icon-off", IconName::ArrowRight)
+            .disabled(true)
+            .into_any_element(),
+        IconButton::new("g-icon-dialog", IconName::X)
+            .look(IconButtonLook::Dialog)
+            .into_any_element(),
+        IconButton::new("g-icon-corner", IconName::Pause)
+            .look(IconButtonLook::Corner)
+            .into_any_element(),
+    ]
+}
+
+fn badges() -> Vec<AnyElement> {
+    vec![
+        Badge::new("Installed").into_any_element(),
+        Badge::new("Running")
+            .glyph("g-badge-running", GlyphKind::Running)
+            .into_any_element(),
+        Badge::new("Needs attention")
+            .tone(BadgeTone::Attention)
+            .glyph("g-badge-attention", GlyphKind::NeedsAttention)
+            .into_any_element(),
+    ]
+}
+
+fn tags() -> Vec<AnyElement> {
+    vec![
+        Tag::new("Auto-made").into_any_element(),
+        Tag::new("Connected")
+            .tone(TagTone::Positive)
+            .into_any_element(),
+        Tag::new("Offline")
+            .tone(TagTone::Negative)
+            .into_any_element(),
     ]
 }

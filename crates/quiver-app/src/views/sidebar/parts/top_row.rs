@@ -5,7 +5,7 @@ use gpui::{div, px, Context, FontWeight, IntoElement};
 use quiver_state::domain::ConnectionStatus;
 use quiver_state::shell::rail_owns_controls;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{icon, ActiveQuiver, Glyph, TrackedText};
+use quiver_ui::{ActiveQuiver, Icon, IconName, TrackedText};
 
 use super::super::Sidebar;
 use crate::model::AppModel;
@@ -13,7 +13,7 @@ use crate::model::AppModel;
 fn nav_button(
     id: &'static str,
     probe_id: &'static str,
-    glyph: Glyph,
+    glyph: IconName,
     enabled: bool,
     app: gpui::Entity<AppModel>,
     cx: &Context<Sidebar>,
@@ -40,7 +40,7 @@ fn nav_button(
                 .hover(|s| s.bg(p.sidebar_soft_strong))
                 .on_click(move |_, _, cx| app.update(cx, |m, cx| on_click(m, cx)))
         })
-        .child(icon(glyph, 16., color))
+        .child(Icon::new(glyph).size(16.).color(color))
         .child(probe(probe_id, Kind::Button, id, enabled, ""))
 }
 
@@ -107,7 +107,7 @@ pub fn top_row(
         .child(nav_button(
             "sidebar-back",
             "sidebar.back",
-            Glyph::ArrowLeft,
+            IconName::ArrowLeft,
             can_back,
             sidebar.app.clone(),
             cx,
@@ -116,7 +116,7 @@ pub fn top_row(
         .child(nav_button(
             "sidebar-forward",
             "sidebar.forward",
-            Glyph::ArrowRight,
+            IconName::ArrowRight,
             can_forward,
             sidebar.app.clone(),
             cx,

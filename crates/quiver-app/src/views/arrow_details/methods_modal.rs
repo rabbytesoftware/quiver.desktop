@@ -11,11 +11,10 @@ use quiver_state::i18n::en::{arrow, design};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    ActiveQuiver, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Dialog,
-    DialogDescription, DialogHeader, DialogPanel, DialogTitle, TrackedText,
+    ActiveQuiver, Dialog, DialogDescription, DialogHeader, DialogPanel, DialogTitle, IconButton,
+    IconButtonLook, IconName, Tag, TrackedText,
 };
 
-use super::parts::icons::{pict, Pict};
 use crate::model::{close_modal, AppModel};
 
 const ID: &str = "arrow-methods";
@@ -123,24 +122,25 @@ impl MethodsModal {
                             .children(row.description.clone()),
                     )
                     .child(
-                        Button::new(SharedString::from(format!("{id}.inspect")))
-                            .variant(ButtonVariant::Ghost)
-                            .size(ButtonSize::IconSm)
-                            .pressed(open)
-                            .child(pict(Pict::Info, 16., p.muted_foreground))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if !this.open.remove(&toggle_name) {
-                                    this.open.insert(toggle_name.clone());
-                                }
-                                cx.notify();
-                            }))
-                            .child(probe(
-                                format!("{id}.inspect"),
-                                Kind::Button,
-                                name.clone(),
-                                true,
-                                "",
-                            )),
+                        IconButton::new(
+                            SharedString::from(format!("{id}.inspect")),
+                            IconName::Info,
+                        )
+                        .look(IconButtonLook::Dialog)
+                        .selected(open)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if !this.open.remove(&toggle_name) {
+                                this.open.insert(toggle_name.clone());
+                            }
+                            cx.notify();
+                        }))
+                        .child(probe(
+                            format!("{id}.inspect"),
+                            Kind::Button,
+                            name.clone(),
+                            true,
+                            "",
+                        )),
                     ),
             )
             .when(open, |d| {
@@ -222,7 +222,7 @@ impl Render for MethodsModal {
                             .items_center()
                             .gap(px(8.))
                             .child(DialogTitle::new().text_size(px(16.)).child(title))
-                            .child(Badge::new().variant(BadgeVariant::Secondary).child(count)),
+                            .child(Tag::new(count)),
                     )
                     .child(DialogDescription::new().text_size(px(12.5)).child(note)),
             )

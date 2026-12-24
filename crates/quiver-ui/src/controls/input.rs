@@ -1,24 +1,37 @@
-//! `Input`: port of `src/components/ui/input.tsx` (h-9 text field with ring on focus).
-//!
-//! Text editing, selection, clipboard and IME come from gpui-component's `InputState`; this file
-//! only supplies the Coss box around it (border, background, shadow, focus and invalid rings).
-
 use gpui::prelude::*;
-use gpui::{black, div, px, App, ElementId, Entity, StyleRefinement, Window};
+use gpui::{
+    div, font, px, App, Div, ElementId, Entity, Font, FontWeight, Hsla, Pixels, Stateful,
+    StyleRefinement, TextRun, Window,
+};
 use gpui_component::input::Input as Editor;
 pub use gpui_component::input::{InputEvent, InputState};
-use quiver_theme::Radius;
+use quiver_theme::{FontFamily, Radius};
 
-use crate::style::elevation::shadow_xs;
-use crate::style::focus::{keyed_container_focus, ring};
+use crate::style::focus::keyed_container_focus;
+use crate::style::pressable::DISABLED_OPACITY;
+use crate::style::style_merge;
 use crate::style::theme::ActiveQuiver;
+
+const HEIGHT: f32 = 36.0;
+const TEXT: f32 = 13.0;
+const BORDER: f32 = 1.0;
+const SETTING_WIDTH: f32 = 96.0;
+const CARET_ROOM: Pixels = px(4.0);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum InputLook {
+    #[default]
+    Dialog,
+    Setting,
+}
 
 #[derive(IntoElement)]
 pub struct Input {
     id: ElementId,
     state: Entity<InputState>,
-    disabled: bool,
-    invalid: bool,
+    look: InputLook,
+    is_disabled: bool,
+    is_invalid: bool,
     style: StyleRefinement,
 }
 
@@ -30,26 +43,34 @@ impl Input {
         Self {
             id: id.into(),
             state: state.clone(),
-            disabled: false,
-            invalid: false,
+            look: InputLook::default(),
+            is_disabled: false,
+            is_invalid: false,
             style: StyleRefinement::default(),
         }
     }
 
-    pub fn disabled(
+    pub fn look(
         mut self,
-        disabled: bool,
+        look: InputLook,
     ) -> Self {
-        self.disabled = disabled;
+        self.look = look;
         self
     }
 
-    /// `aria-invalid`: destructive border and ring.
+    pub fn disabled(
+        mut self,
+        is_disabled: bool,
+    ) -> Self {
+        self.is_disabled = is_disabled;
+        self
+    }
+
     pub fn invalid(
         mut self,
-        invalid: bool,
+        is_invalid: bool,
     ) -> Self {
-        self.invalid = invalid;
+        self.is_invalid = is_invalid;
         self
     }
 }
@@ -66,62 +87,86 @@ impl RenderOnce for Input {
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let q = *cx.quiver();
-        let p = q.palette;
+        let palette = cx.quiver().palette;
         let within = keyed_container_focus(&self.id, window, cx);
-        let (border, ring_color) = if self.invalid {
-            (
-                p.destructive.opacity(if q.is_dark() { 0.5 } else { 1.0 }),
-                p.destructive.opacity(if q.is_dark() { 0.4 } else { 0.2 }),
-            )
-        } else {
-            (p.line, p.foreground.opacity(0.5))
+        let selector = self.id.to_string();
+        let focused_line = palette.foreground;
+        let (line, padding) = match self.look {
+            InputLook::Dialog => (palette.foreground.opacity(0.12), 10.0),
+            InputLook::Setting => (palette.line, 12.0),
         };
-        let focus_border = if self.invalid { border } else { p.foreground };
-        let key = self.id.to_string();
-        let mut el = div()
+        let line = if self.is_invalid {
+            palette.destructive
+        } else {
+            line
+        };
+        let editor = Editor::new(&self.state)
+            .appearance(false)
+            .bordered(false)
+            .focus_bordered(false)
+            .disabled(self.is_disabled)
+            .px_0()
+            .h_full();
+        let mut field = div()
             .id(self.id)
-            .debug_selector(move || key)
+            .debug_selector(move || selector)
             .track_focus(&within)
             .flex()
             .items_center()
-            .w_full()
             .min_w_0()
-            .h(px(36.))
+            .h(px(HEIGHT))
             .rounded(px(Radius::CONTROL))
             .border_1()
-            .border_color(border)
-            .bg(if q.is_dark() {
-                p.pane.blend(p.line.opacity(0.3))
-            } else {
-                p.pane
-            })
-            .text_size(px(14.))
-            .text_color(p.foreground)
-            .shadow(shadow_xs(black().opacity(0.05)))
-            .child(crate::style::edge::control_edge(&q, Radius::CONTROL, 0.06))
-            .when(self.invalid, |d| {
-                d.map(|mut d| {
-                    d.style().box_shadow = Some(vec![ring(ring_color, 3.0)]);
-                    d
-                })
-            })
-            .in_focus(move |mut s| {
-                s.border_color = Some(focus_border);
-                s.box_shadow = Some(vec![ring(ring_color, 3.0)]);
-                s
-            })
-            .when(self.disabled, |d| d.opacity(0.5))
-            .child(
-                Editor::new(&self.state)
-                    .appearance(false)
-                    .bordered(false)
-                    .focus_bordered(false)
-                    .disabled(self.disabled)
-                    .px(px(10.))
-                    .h_full(),
-            );
-        crate::style::style_merge::apply(el.style(), &self.style);
-        el
+            .border_color(line)
+            .text_size(px(TEXT))
+            .text_color(palette.foreground)
+            .in_focus(move |style| style.border_color(focused_line))
+            .when(self.is_disabled, |field| field.opacity(DISABLED_OPACITY))
+            .px(px(padding - BORDER))
+            .map(|field| match self.look {
+                InputLook::Dialog => field.w_full().bg(palette.pane).child(editor),
+                InputLook::Setting => against_the_right(field, editor, &self.state, window, cx),
+            });
+        style_merge::apply(field.style(), &self.style);
+        field
     }
+}
+
+fn against_the_right(
+    field: Stateful<Div>,
+    editor: Editor,
+    state: &Entity<InputState>,
+    window: &Window,
+    cx: &App,
+) -> Stateful<Div> {
+    let value = state.read(cx).value();
+    let font = Font {
+        weight: FontWeight::MEDIUM,
+        ..font(FontFamily::Mono.family())
+    };
+    let run = TextRun {
+        len: value.len(),
+        font,
+        color: Hsla::default(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let line = window
+        .text_system()
+        .shape_line(value, px(TEXT), &[run], None);
+    let focused = state.clone();
+    field
+        .w(px(SETTING_WIDTH))
+        .justify_end()
+        .font_weight(FontWeight::MEDIUM)
+        .font_family(FontFamily::Mono.family())
+        .on_click(move |_, window, cx| focused.update(cx, |state, cx| state.focus(window, cx)))
+        .child(
+            div()
+                .w(line.width + CARET_ROOM)
+                .max_w_full()
+                .h_full()
+                .child(editor),
+        )
 }

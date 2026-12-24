@@ -9,7 +9,7 @@ use quiver_state::domain::CollectionDetail;
 use quiver_state::queries::collection::fetch_collection_detail;
 use quiver_state::queries::keys::collection_key;
 use quiver_state::queries::Query;
-use quiver_ui::{ActiveQuiver, TileSize, TrackedText};
+use quiver_ui::{ActiveQuiver, TrackedText};
 
 use crate::bridge::observe_store;
 use crate::model::AppModel;
@@ -17,6 +17,7 @@ use crate::views::card_dismiss::CardDismiss;
 use crate::views::grid_page::{error_state, page, skeleton, start_feed, Feed};
 use crate::views::hero_fit::Fit;
 use crate::views::screen_probe;
+use crate::views::tiles::COMPACT_WIDTH;
 
 pub struct CollectionView {
     pub(super) app: Entity<AppModel>,
@@ -122,7 +123,7 @@ impl Render for CollectionView {
             None if state.error.is_some() => {
                 error_state("collection", &app, collection_key(&self.id), cx).into_any_element()
             }
-            None => skeleton("collection", 4, TileSize::Compact.width(), cx).into_any_element(),
+            None => skeleton("collection", 4, COMPACT_WIDTH, cx).into_any_element(),
             Some(detail) => div()
                 .flex()
                 .flex_col()

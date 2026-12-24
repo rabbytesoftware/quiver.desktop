@@ -3,7 +3,7 @@ use gpui::{div, px, App, Entity, FontWeight, IntoElement, SharedString};
 use quiver_state::i18n::en::{app, sidebar};
 use quiver_state::queries::keys::QueryKey;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Button, ButtonVariant};
+use quiver_ui::{ActiveQuiver, Button};
 
 use crate::model::AppModel;
 
@@ -56,7 +56,6 @@ pub fn error_state(
     let queries = a.services.queries.clone();
     let id = format!("{screen}.error.retry");
     let action = Button::new(SharedString::from(id.clone()))
-        .variant(ButtonVariant::Outline)
         .label(retry.clone())
         .child(probe(id, Kind::Button, retry, true, ""))
         .on_click(move |_, _, _| queries.invalidate(&key));

@@ -1,65 +1,77 @@
-//! The 5x5 dot grid shared by the FlickerSpinner and the status glyphs.
-//!
-//! Geometry is the original SVG's: a 30x30 view box, dot radius 2, pitch 6, first centre at 3.
-
 use gpui::prelude::*;
-use gpui::{
-    canvas, point, px, quad, size, transparent_black, App, BorderStyle, Bounds, Hsla, IntoElement,
-    Pixels, Window,
-};
+use gpui::{canvas, px, App, Bounds, Hsla, IntoElement, Pixels, TransformationMatrix, Window};
 
-/// Opacity of a dot that is "off" (`fill-opacity="0.15"`).
-pub const DIM: f32 = 0.15;
+use crate::pictures::icon::paint_mask;
+use crate::spinners::dot_mask::{DotMask, SIDE};
 
-pub type Dots = [[f32; 5]; 5];
+pub(crate) const DIM: f32 = 0.15;
+const ROW_BITS: usize = SIDE - 1;
 
-pub fn dots_from_bits(rows: &[u8; 5]) -> Dots {
-    let mut d = [[DIM; 5]; 5];
-    for (row, bits) in d.iter_mut().zip(rows) {
-        for (c, dot) in row.iter_mut().enumerate() {
-            if bits >> (4 - c) & 1 == 1 {
-                *dot = 1.0;
+pub(crate) type Dots = [[f32; SIDE]; SIDE];
+type Layer = (f32, DotMask);
+
+pub(crate) fn dots_from_bits(rows: &[u8; SIDE]) -> Dots {
+    rows.map(|bits| {
+        std::array::from_fn(|column| {
+            if bits >> (ROW_BITS - column) & 1 == 1 {
+                return 1.0;
             }
-        }
-    }
-    d
+            DIM
+        })
+    })
 }
 
-/// Paints `dots` in a square of `side` px. `color` of `None` means the inherited text colour.
-pub fn dot_grid(
+pub(crate) fn dot_grid(
     dots: Dots,
     side: f32,
     color: Option<Hsla>,
 ) -> impl IntoElement {
+    let layers = layers(&dots);
     canvas(
         |_, _, _| (),
-        move |bounds: Bounds<Pixels>, _, window: &mut Window, _: &mut App| {
-            let base = color.unwrap_or_else(|| window.text_style().color);
-            let k = side / 30.0;
-            for (r, row) in dots.iter().enumerate() {
-                for (c, opacity) in row.iter().enumerate() {
-                    let (cx, cy) = ((3.0 + 6.0 * c as f32) * k, (3.0 + 6.0 * r as f32) * k);
-                    let b = Bounds::new(
-                        point(
-                            bounds.origin.x + px(cx - 2.0 * k),
-                            bounds.origin.y + px(cy - 2.0 * k),
-                        ),
-                        size(px(4.0 * k), px(4.0 * k)),
-                    );
-                    window.paint_quad(quad(
-                        b,
-                        px(2.0 * k),
-                        base.opacity(*opacity),
-                        0.,
-                        transparent_black(),
-                        BorderStyle::default(),
-                    ));
-                }
-            }
+        move |bounds, (), window, cx| {
+            let color = color.unwrap_or_else(|| window.text_style().color);
+            paint(&layers, bounds, color, window, cx);
         },
     )
     .size(px(side))
     .flex_none()
+}
+
+fn paint(
+    layers: &[Layer],
+    bounds: Bounds<Pixels>,
+    color: Hsla,
+    window: &mut Window,
+    cx: &App,
+) {
+    let upright = TransformationMatrix::unit();
+    for (opacity, mask) in layers {
+        let ink = color.opacity(*opacity);
+        paint_mask(mask.path(), bounds, upright, ink, window, cx);
+    }
+}
+
+fn layers(dots: &Dots) -> Vec<Layer> {
+    let mut layers: Vec<Layer> = Vec::new();
+    for (row, columns) in dots.iter().enumerate() {
+        for (column, opacity) in columns.iter().enumerate() {
+            layer_of(&mut layers, *opacity).add(row, column);
+        }
+    }
+    layers
+}
+
+fn layer_of(
+    layers: &mut Vec<Layer>,
+    opacity: f32,
+) -> &mut DotMask {
+    let held = layers.iter().position(|(level, _)| *level == opacity);
+    let index = held.unwrap_or_else(|| {
+        layers.push((opacity, DotMask::default()));
+        layers.len() - 1
+    });
+    &mut layers[index].1
 }
 
 #[cfg(test)]
@@ -68,9 +80,14 @@ mod tests {
 
     #[test]
     fn bits_map_left_to_right() {
-        let d = dots_from_bits(&[0b10000, 0, 0, 0, 0b00001]);
-        assert_eq!(d[0][0], 1.0);
-        assert_eq!(d[0][4], DIM);
-        assert_eq!(d[4][4], 1.0);
+        let dots = dots_from_bits(&[0b10000, 0, 0, 0, 0b00001]);
+        assert_eq!((dots[0][0], dots[0][4], dots[4][4]), (1.0, DIM, 1.0));
+    }
+
+    #[test]
+    fn dots_of_one_opacity_are_painted_together() {
+        let layers = layers(&dots_from_bits(&[0b11111, 0, 0, 0, 0]));
+        let levels: Vec<f32> = layers.iter().map(|(level, _)| *level).collect();
+        assert_eq!(levels, [1.0, DIM]);
     }
 }

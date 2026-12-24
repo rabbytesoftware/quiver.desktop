@@ -305,9 +305,7 @@ fn thumb(
         .border_1()
         .border_color(color)
         .bg(color)
-        .shadow(crate::style::elevation::shadow_sm(
-            gpui::black().opacity(0.1),
-        ))
+        .shadow(crate::style::elevation::knob())
         .when(!disabled, |d| {
             d.track_focus(focus)
                 .tab_stop(true)

@@ -7,7 +7,7 @@ use gpui::{anchored, div, point, px, App, Corner, IntoElement, Window};
 use quiver_state::remote::ToastStack;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::layer;
-use quiver_ui::{icon, ActiveQuiver, Glyph};
+use quiver_ui::{ActiveQuiver, Icon, IconName};
 
 pub fn toasts(
     stack: &ToastStack,
@@ -36,8 +36,11 @@ pub fn toasts(
                     .bg(p.card)
                     .text_color(p.foreground)
                     .text_size(px(12.5))
-                    .shadow(quiver_ui::shadow_lg(gpui::black().opacity(0.05)))
-                    .child(icon(Glyph::Check, 14., p.muted_foreground))
+                    .child(
+                        Icon::new(IconName::Check)
+                            .size(14.)
+                            .color(p.muted_foreground),
+                    )
                     .child(toast.message.clone())
                     .child(probe(
                         format!("remote.toast.{}", toast.id),

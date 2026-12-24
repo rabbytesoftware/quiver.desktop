@@ -36,7 +36,7 @@ fn opened(entries: &[MenuEntry]) {
         r.items = entries
             .iter()
             .map(|e| match e {
-                MenuEntry::Item(label) => label.clone(),
+                MenuEntry::Item(label) | MenuEntry::Checked(label) => label.clone(),
                 MenuEntry::Separator => "-".to_owned(),
             })
             .collect();
@@ -53,6 +53,7 @@ fn closed() {
 #[derive(Clone)]
 pub enum MenuEntry {
     Item(String),
+    Checked(String),
     Separator,
 }
 
@@ -153,6 +154,13 @@ mod imp {
                     item.connect_activate(move |_| answer(Picked::Item(ix)));
                     menu.append(&item);
                 }
+                MenuEntry::Checked(label) => {
+                    let item = gtk::CheckMenuItem::with_label(&label);
+                    item.set_active(true);
+                    let answer = answer.clone();
+                    item.connect_activate(move |_| answer(Picked::Item(ix)));
+                    menu.append(&item);
+                }
             }
         }
         menu.connect_deactivate(move |_| {
@@ -178,7 +186,7 @@ mod imp {
 mod imp {
     use std::time::Duration;
 
-    use muda::{ContextMenu, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+    use muda::{CheckMenuItem, ContextMenu, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
     use raw_window_handle::RawWindowHandle;
 
     use super::{MenuAnchor, MenuEntry, Picked};
@@ -197,6 +205,11 @@ mod imp {
             match entry {
                 MenuEntry::Item(label) => {
                     let item = MenuItem::new(label, true, None);
+                    ids.push((item.id().clone(), ix));
+                    let _ = menu.append(&item);
+                }
+                MenuEntry::Checked(label) => {
+                    let item = CheckMenuItem::new(label, true, true, None);
                     ids.push((item.id().clone(), ix));
                     let _ = menu.append(&item);
                 }

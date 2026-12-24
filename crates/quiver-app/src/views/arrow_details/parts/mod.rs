@@ -6,7 +6,6 @@ mod body;
 mod details;
 mod dialogs;
 mod header;
-pub(super) mod icons;
 mod popovers;
 mod selector;
 mod states;

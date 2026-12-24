@@ -12,7 +12,7 @@ use quiver_state::queries::collection::fetch_followed_collections;
 use quiver_state::queries::keys::followed_collections_key;
 use quiver_state::queries::Query;
 use quiver_state::tile::TileInput;
-use quiver_ui::{ActiveQuiver, TileSize};
+use quiver_ui::ActiveQuiver;
 
 use crate::bridge::observe_store;
 use crate::model::{AppModel, Route};
@@ -21,6 +21,7 @@ use crate::views::grid_page::{
 };
 use crate::views::screen_probe;
 use crate::views::tiles::tile;
+use crate::views::tiles::COMPACT_WIDTH;
 
 pub struct CollectionsView {
     app: Entity<AppModel>,
@@ -83,7 +84,7 @@ impl Render for CollectionsView {
         let body = if state.data.is_none() && state.error.is_some() {
             error_state("collections", &app, followed_collections_key(), cx).into_any_element()
         } else if state.data.is_none() {
-            skeleton("collections", 4, TileSize::Compact.width(), cx).into_any_element()
+            skeleton("collections", 4, COMPACT_WIDTH, cx).into_any_element()
         } else if items.is_empty() {
             let a = app.read(cx);
             let (title, body) = (a.t(home::EMPTY_TITLE), a.t(home::EMPTY_DESCRIPTION));
@@ -98,7 +99,7 @@ impl Render for CollectionsView {
                 let input = TileInput::from_collection_item(item, label);
                 let go = app.clone();
                 let id = item.namespace.clone();
-                tile("collections", &input, TileSize::Custom(width), &app, cx)
+                tile("collections", &input, width, &app, cx)
                     .on_click(move |_, _, cx| {
                         let route = Route::Collection { id: id.clone() };
                         go.update(cx, |m, cx| m.navigate(route, cx));

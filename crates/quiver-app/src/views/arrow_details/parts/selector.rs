@@ -11,8 +11,8 @@ use quiver_state::namespace::with_selector;
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    ActiveQuiver, Button, ButtonVariant, Dialog, DialogDescription, DialogFooter, DialogHeader,
-    DialogPanel, DialogTitle, Select, SelectOption, SelectSize,
+    ActiveQuiver, Button, ButtonTone, Dialog, DialogDescription, DialogFooter, DialogHeader,
+    DialogPanel, DialogTitle, Select, SelectLook, SelectOption,
 };
 
 use crate::views::arrow_details::ArrowDetailsView;
@@ -82,12 +82,7 @@ fn pickers(
                     String::new()
                 })
                 .disabled(loading || disabled)
-                // The old pickers, on the page and in the Switch dialog alike: `h-6 font-mono text-xs`.
-                .size(SelectSize::Sm)
-                .min_h(px(24.))
-                .h(px(24.))
-                .font_family(FontFamily::Mono.family())
-                .text_size(px(12.))
+                .look(SelectLook::Version)
                 .on_change(move |value, _, cx| {
                     this.update(cx, |t, cx| {
                         pick_channel(t, &value);
@@ -114,12 +109,7 @@ fn pickers(
                             .map(|s| SharedString::from(s.to_owned())),
                     )
                     .disabled(disabled)
-                    // The old pickers, on the page and in the Switch dialog alike: `h-6 font-mono text-xs`.
-                    .size(SelectSize::Sm)
-                    .min_h(px(24.))
-                    .h(px(24.))
-                    .font_family(FontFamily::Mono.family())
-                    .text_size(px(12.))
+                    .look(SelectLook::Version)
                     .on_change(move |value, _, cx| {
                         this.update(cx, |t, cx| {
                             pick_version(t, &value);
@@ -247,16 +237,15 @@ pub fn switch_dialog(
                 DialogFooter::new()
                     .child(
                         Button::new("arrow.switch-cancel")
-                            .variant(ButtonVariant::Outline)
                             .label(tr.t(arrow::SELECTOR_SWITCH_CANCEL))
                             .on_click(cx.listener(|this, _, _, cx| this.close_switch(cx))),
                     )
                     .child(
                         Button::new("arrow.switch-confirm")
-                            .variant(if mode == Mode::Switch {
-                                ButtonVariant::Destructive
+                            .tone(if mode == Mode::Switch {
+                                ButtonTone::Destructive
                             } else {
-                                ButtonVariant::Default
+                                ButtonTone::Plain
                             })
                             .label(tr.t(confirm))
                             .disabled(unchanged || pending || loading)

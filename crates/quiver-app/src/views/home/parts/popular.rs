@@ -8,7 +8,7 @@ use quiver_state::recommended::build_recommended;
 use quiver_state::search::tile_width;
 use quiver_state::tile::BadgePolicy;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, SectionHeader, TileSize};
+use quiver_ui::{ActiveQuiver, SectionHeader};
 
 use crate::model::Route;
 use crate::views::home::HomeView;
@@ -101,7 +101,7 @@ pub fn popular(
     let width = tile_width(recommended.arrows.len(), content);
     let tiles = recommended.arrows.iter().map(|entry| {
         let input = discovered_input(entry, BadgePolicy::ActivityOnly);
-        tile("home.popular", &input, TileSize::Custom(width), &app, cx)
+        tile("home.popular", &input, width, &app, cx)
     });
     div()
         .child(SectionHeader::new("home-popular", title).link(

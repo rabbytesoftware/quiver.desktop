@@ -5,7 +5,7 @@ use gpui::{div, px, Context, FontWeight, IntoElement};
 use quiver_state::i18n::en::{app, home as keys, sidebar};
 use quiver_state::queries::keys::home_key;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Button, ButtonVariant, TrackedText};
+use quiver_ui::{ActiveQuiver, Button, TrackedText};
 
 use crate::model::Route;
 use crate::views::home::HomeView;
@@ -79,7 +79,6 @@ pub fn error_state(
     );
     let queries = a.services.queries.clone();
     let action = Button::new("home.error.retry")
-        .variant(ButtonVariant::Outline)
         .label(retry.clone())
         .child(probe("home.error.retry", Kind::Button, retry, true, ""))
         .on_click(move |_, _, _| queries.invalidate(&home_key()));

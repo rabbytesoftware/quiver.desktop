@@ -1,169 +1,116 @@
-//! Gallery page: input, number field, switch, slider, select, label.
-
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context};
 
-use super::layout::{row, section};
+use super::layout::{gid, row, section};
 use super::state::Gallery;
-use crate::{
-    Input, Label, NumberField, Select, SelectOption, SelectSize, Slider, Switch, SwitchSize,
-};
+use crate::{Input, InputLook, NumberField, Select, SelectLook, SelectOption, Slider, Switch};
 
-fn options() -> Vec<SelectOption> {
+const FIELD: f32 = 260.0;
+const LOOKS: [SelectLook; 3] = [SelectLook::Setting, SelectLook::Dialog, SelectLook::Version];
+
+pub(super) fn page(
+    gallery: &mut Gallery,
+    cx: &mut Context<Gallery>,
+) -> Vec<AnyElement> {
     vec![
-        SelectOption::new("stable", "Stable"),
-        SelectOption::new("beta", "Beta"),
-        SelectOption::new("nightly", "Nightly"),
-        SelectOption::new("old", "Deprecated").disabled(true),
+        section("Input", vec![row("dialog", inputs(gallery), cx)], cx),
+        section(
+            "NumberField",
+            vec![row("setting", numbers(gallery, cx), cx)],
+            cx,
+        ),
+        section("Switch", vec![row("states", switches(gallery, cx), cx)], cx),
+        section("Slider", vec![row("states", sliders(gallery, cx), cx)], cx),
+        section(
+            "Select",
+            vec![row("setting, dialog, version", selects(gallery, cx), cx)],
+            cx,
+        ),
     ]
 }
 
-pub(super) fn page(
-    g: &mut Gallery,
-    cx: &mut Context<Gallery>,
+fn inputs(gallery: &Gallery) -> Vec<AnyElement> {
+    let boxed = |input: Input| div().w(px(FIELD)).child(input).into_any_element();
+    vec![
+        boxed(Input::new("g-input", &gallery.text)),
+        boxed(Input::new("g-input-invalid", &gallery.text).invalid(true)),
+        boxed(Input::new("g-input-disabled", &gallery.text).disabled(true)),
+        Input::new("g-input-setting", &gallery.text)
+            .look(InputLook::Setting)
+            .into_any_element(),
+    ]
+}
+
+fn numbers(
+    gallery: &Gallery,
+    cx: &Context<Gallery>,
 ) -> Vec<AnyElement> {
-    let on = g.switch_on;
-    let switches = vec![
-        Switch::new("g-switch")
-            .checked(on)
-            .on_change(cx.processor(|this, v, _, cx| {
-                this.switch_on = v;
-                cx.notify();
-            }))
-            .into_any_element(),
-        Switch::new("g-switch-sm")
-            .size(SwitchSize::Sm)
-            .checked(on)
-            .on_change(cx.processor(|this, v, _, cx| {
-                this.switch_on = v;
-                cx.notify();
-            }))
-            .into_any_element(),
-        Switch::new("g-switch-off")
-            .checked(false)
-            .into_any_element(),
-        Switch::new("g-switch-dis")
+    let latency = NumberField::new("g-latency")
+        .value(gallery.latency)
+        .range(0., 10000.)
+        .step(50.)
+        .hint("ms")
+        .on_change(cx.processor(|this, value, _, cx| {
+            this.latency = value;
+            cx.notify();
+        }));
+    vec![latency.into_any_element()]
+}
+
+fn switches(
+    gallery: &Gallery,
+    cx: &Context<Gallery>,
+) -> Vec<AnyElement> {
+    let live = Switch::new("g-switch")
+        .checked(gallery.is_switched_on)
+        .on_change(cx.processor(|this, is_on, _, cx| {
+            this.is_switched_on = is_on;
+            cx.notify();
+        }));
+    vec![
+        live.into_any_element(),
+        Switch::new("g-switch-disabled")
             .checked(true)
             .disabled(true)
             .into_any_element(),
-        Label::new("Show build indicator").into_any_element(),
-    ];
-    let inputs = vec![
-        div()
-            .w(px(260.))
-            .child(Input::new("g-input", &g.text))
-            .into_any_element(),
-        div()
-            .w(px(200.))
-            .child(Input::new("g-input-invalid", &g.text).invalid(true))
-            .into_any_element(),
-        div()
-            .w(px(200.))
-            .child(Input::new("g-input-dis", &g.text).disabled(true))
-            .into_any_element(),
-    ];
-    let numbers = vec![
-        NumberField::new("g-latency")
-            .value(g.latency)
-            .range(0., 10000.)
-            .step(50.)
-            .suffix("ms")
-            .on_change(cx.processor(|this, v, _, cx| {
-                this.latency = v;
-                cx.notify();
-            }))
-            .into_any_element(),
-        NumberField::new("g-rate")
-            .value(g.rate)
-            .range(0., 100.)
-            .step(5.)
-            .suffix("%")
-            .on_change(cx.processor(|this, v, _, cx| {
-                this.rate = v;
-                cx.notify();
-            }))
-            .into_any_element(),
-        div()
-            .child(format!("latency = {:?}, rate = {:?}", g.latency, g.rate))
-            .into_any_element(),
-    ];
-    let sliders = vec![
-        div()
-            .w(px(140.))
-            .child(
-                Slider::new("g-slider")
-                    .value(g.slider)
-                    .step(5.)
-                    .on_change(cx.processor(|this, v, _, cx| {
-                        this.slider = v;
-                        cx.notify();
-                    })),
-            )
-            .into_any_element(),
-        div()
-            .w(px(40.))
-            .child(format!("{}", g.slider))
-            .into_any_element(),
-        div()
-            .w(px(140.))
-            .child(Slider::new("g-slider-dis").value(60.).disabled(true))
-            .into_any_element(),
-    ];
-    let selects = vec![
-        div()
-            .w(px(180.))
-            .child(
-                Select::new("g-select")
-                    .options(options())
-                    .value(g.select.clone())
-                    .on_change(cx.processor(|this, v, _, cx| {
-                        this.select = Some(v);
-                        cx.notify();
-                    })),
-            )
-            .into_any_element(),
-        div()
-            .w(px(150.))
-            .child(
-                Select::new("g-select-sm")
-                    .size(SelectSize::Sm)
-                    .options(options())
-                    .placeholder("Channel")
-                    .on_change(cx.processor(|_, _, _, _| {})),
-            )
-            .into_any_element(),
-        div()
-            .w(px(150.))
-            .child(
-                Select::new("g-select-lg")
-                    .size(SelectSize::Lg)
-                    .options(options())
-                    .value(Some("beta".into())),
-            )
-            .into_any_element(),
-        div()
-            .w(px(150.))
-            .child(
-                Select::new("g-select-dis")
-                    .options(options())
-                    .disabled(true)
-                    .value(Some("beta".into())),
-            )
-            .into_any_element(),
-    ];
-    vec![
-        section("Input", vec![row("states", inputs, cx)], cx),
-        section("NumberField", vec![row("min/max/step", numbers, cx)], cx),
-        section(
-            "Switch / Label",
-            vec![row("sizes, states", switches, cx)],
-            cx,
-        ),
-        section("Slider", vec![row("step 5", sliders, cx)], cx),
-        section(
-            "Select",
-            vec![row("sm / default / lg / disabled", selects, cx)],
-            cx,
-        ),
     ]
+}
+
+fn sliders(
+    gallery: &Gallery,
+    cx: &Context<Gallery>,
+) -> Vec<AnyElement> {
+    let boxed = |slider: Slider| div().w(px(FIELD)).child(slider).into_any_element();
+    let live = Slider::new("g-slider")
+        .value(gallery.slider)
+        .step(5.)
+        .on_change(cx.processor(|this, value, _, cx| {
+            this.slider = value;
+            cx.notify();
+        }));
+    vec![
+        boxed(live),
+        boxed(Slider::new("g-slider-disabled").value(60.).disabled(true)),
+    ]
+}
+
+fn selects(
+    gallery: &Gallery,
+    cx: &Context<Gallery>,
+) -> Vec<AnyElement> {
+    let select = |look: SelectLook| {
+        Select::new(gid(format!("g-select-{look:?}")))
+            .look(look)
+            .options(vec![
+                SelectOption::new("stable", "Stable"),
+                SelectOption::new("nightly", "Nightly"),
+            ])
+            .value(Some(gallery.channel.clone()))
+            .on_change(cx.processor(|this, value, _, cx| {
+                this.channel = value;
+                cx.notify();
+            }))
+            .into_any_element()
+    };
+    LOOKS.map(select).into()
 }

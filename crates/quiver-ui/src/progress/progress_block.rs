@@ -1,0 +1,113 @@
+use gpui::prelude::*;
+use gpui::{div, px, relative, white, AnyElement, App, FontWeight, Hsla, SharedString, Window};
+use quiver_theme::Radius;
+
+use crate::controls::button_look::{BannerRole, ButtonTone};
+use crate::style::theme::ActiveQuiver;
+
+const HEIGHT: f32 = 44.0;
+const WIDTH: f32 = 180.0;
+const WIDTH_WITH_INFO: f32 = 224.0;
+const PADDING: f32 = 16.0;
+const TEXT: f32 = 14.0;
+const LINE: f32 = 1.2;
+const STEP_TEXT: f32 = 11.5;
+const STEP_OPACITY: f32 = 0.6;
+const BAR_HEIGHT: f32 = 3.0;
+const TRACK_OPACITY: f32 = 0.18;
+
+#[derive(IntoElement)]
+pub struct ProgressBlock {
+    verb: SharedString,
+    step: SharedString,
+    fraction: f32,
+    ink: Hsla,
+    width: f32,
+    children: Vec<AnyElement>,
+}
+
+impl ProgressBlock {
+    pub fn new(
+        verb: impl Into<SharedString>,
+        step: impl Into<SharedString>,
+        fraction: f32,
+    ) -> Self {
+        Self {
+            verb: verb.into(),
+            step: step.into(),
+            fraction,
+            ink: white(),
+            width: WIDTH,
+            children: Vec::new(),
+        }
+    }
+
+    pub fn ink(
+        mut self,
+        ink: Hsla,
+    ) -> Self {
+        self.ink = ink;
+        self
+    }
+
+    pub fn over_the_info_button(mut self) -> Self {
+        self.width = WIDTH_WITH_INFO;
+        self
+    }
+}
+
+impl ParentElement for ProgressBlock {
+    fn extend(
+        &mut self,
+        elements: impl IntoIterator<Item = AnyElement>,
+    ) {
+        self.children.extend(elements);
+    }
+}
+
+impl RenderOnce for ProgressBlock {
+    fn render(
+        self,
+        _: &mut Window,
+        cx: &mut App,
+    ) -> impl IntoElement {
+        let tone = ButtonTone::Banner(BannerRole::Main, self.ink);
+        let face = tone.look(&cx.quiver().palette).rest;
+        let step = div()
+            .truncate()
+            .text_size(px(STEP_TEXT))
+            .opacity(STEP_OPACITY)
+            .child(self.step);
+        let verb = div()
+            .truncate()
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(self.verb);
+        let bar = div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .bottom_0()
+            .h(px(BAR_HEIGHT))
+            .bg(face.text.opacity(TRACK_OPACITY))
+            .child(div().h_full().w(relative(self.fraction)).bg(face.text));
+        div()
+            .relative()
+            .flex()
+            .flex_none()
+            .flex_col()
+            .justify_center()
+            .overflow_hidden()
+            .w(px(self.width))
+            .h(px(HEIGHT))
+            .px(px(PADDING))
+            .rounded(px(Radius::CONTROL))
+            .bg(face.background)
+            .text_color(face.text)
+            .text_size(px(TEXT))
+            .line_height(relative(LINE))
+            .child(verb)
+            .child(step)
+            .child(bar)
+            .children(self.children)
+    }
+}

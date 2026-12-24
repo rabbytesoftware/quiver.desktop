@@ -7,6 +7,7 @@ pub struct Signals {
     pub attention: Color,
     pub warning: Color,
     pub positive: Color,
+    pub negative: Color,
     pub dot_ok: Color,
     pub dot_off: Color,
     pub dot_warn: Color,
@@ -18,18 +19,20 @@ pub struct Signals {
 
 impl Signals {
     pub fn of(mode: Mode) -> Self {
-        let [destructive, attention, warning, positive] = match mode {
+        let [destructive, attention, warning, positive, negative] = match mode {
             Mode::Light => [
                 Oklch::new(0.55, 0.2, 25.0),
                 Oklch::new(0.5, 0.2, 25.0),
                 Oklch::new(0.45, 0.12, 75.0),
                 Oklch::new(0.48, 0.13, 150.0),
+                Oklch::new(0.52, 0.18, 25.0),
             ],
             Mode::Dark => [
                 Oklch::new(0.78, 0.13, 25.0),
                 Oklch::new(0.8, 0.13, 25.0),
                 Oklch::new(0.85, 0.12, 85.0),
                 Oklch::new(0.82, 0.13, 150.0),
+                Oklch::new(0.8, 0.13, 25.0),
             ],
         }
         .map(Oklch::to_color);
@@ -38,6 +41,7 @@ impl Signals {
             attention,
             warning,
             positive,
+            negative,
             dot_ok: Oklch::new(0.62, 0.17, 150.0).to_color(),
             dot_off: Oklch::new(0.58, 0.2, 25.0).to_color(),
             dot_warn: Oklch::new(0.75, 0.15, 80.0).to_color(),
@@ -64,6 +68,7 @@ mod tests {
                 signals.attention,
                 signals.warning,
                 signals.positive,
+                signals.negative,
             ];
             for ink in written {
                 let least = contrast(ink, tokens.pane).min(contrast(ink, tokens.card));

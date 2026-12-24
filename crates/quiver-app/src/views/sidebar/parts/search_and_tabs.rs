@@ -6,9 +6,7 @@ use gpui::{div, px, Context, FontWeight, IntoElement};
 use quiver_state::settings::SettingsTab;
 use quiver_state::sidebar::{active_destination, Destination, DESTINATIONS};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{
-    icon, inner_highlight, shadow_xs, tooltip, ActiveQuiver, Glyph, SearchInput, TipExt,
-};
+use quiver_ui::{tooltip, ActiveQuiver, Icon, IconName, SearchInput, TipExt};
 
 use super::super::Sidebar;
 use crate::model::Route;
@@ -16,14 +14,14 @@ use crate::model::Route;
 fn glyph(
     destination: Destination,
     active: bool,
-) -> Glyph {
+) -> IconName {
     match (destination, active) {
-        (Destination::Home, false) => Glyph::Home,
-        (Destination::Home, true) => Glyph::HomeFill,
-        (Destination::Remote, false) => Glyph::Server,
-        (Destination::Remote, true) => Glyph::ServerFill,
-        (Destination::Settings, false) => Glyph::Settings,
-        (Destination::Settings, true) => Glyph::SettingsFill,
+        (Destination::Home, false) => IconName::Compass,
+        (Destination::Home, true) => IconName::CompassFill,
+        (Destination::Remote, false) => IconName::HardDrives,
+        (Destination::Remote, true) => IconName::HardDrives,
+        (Destination::Settings, false) => IconName::Gear,
+        (Destination::Settings, true) => IconName::Gear,
     }
 }
 
@@ -78,7 +76,11 @@ pub fn search_and_tabs(
             .on_click(move |_, _, cx| {
                 app.update(cx, |m, cx| m.navigate(route(destination), cx));
             })
-            .child(icon(glyph(destination, is_active), 14., color))
+            .child(
+                Icon::new(glyph(destination, is_active))
+                    .size(14.)
+                    .color(color),
+            )
             .child(probe(
                 tab_id(destination),
                 Kind::Tab,
@@ -87,18 +89,12 @@ pub fn search_and_tabs(
                 if is_active { "selected" } else { "" },
             ));
         if is_active {
-            tab = tab
-                .flex_none()
-                .px(px(12.))
-                .bg(p.foreground)
-                .shadow(shadow_xs(gpui::black().opacity(0.10)))
-                .child(inner_highlight(8., p.line))
-                .child(
-                    div()
-                        .text_size(px(14.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(label),
-                );
+            tab = tab.flex_none().px(px(12.)).bg(p.foreground).child(
+                div()
+                    .text_size(px(14.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(label),
+            );
         } else {
             tab = tab
                 .tip(tooltip(label))

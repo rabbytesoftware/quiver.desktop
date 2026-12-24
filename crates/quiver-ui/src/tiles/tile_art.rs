@@ -1,224 +1,212 @@
-//! A tile's art area: the banner (hue-tinted gradient) or the drawn plain tile.
-//!
-//! Proportions are fractions of the tile width, straight from `TileAfter`.
-
 use gpui::prelude::*;
 use gpui::{
-    div, hsla, linear_color_stop, linear_gradient, px, white, App, FontWeight, SharedString,
+    black, div, linear_color_stop, linear_gradient, px, relative, transparent_black, white, App,
+    Div, Hsla, SharedString, Window,
 };
-use quiver_theme::FontFamily;
+use quiver_theme::{Mode, Oklch, Radius};
 
+use crate::pictures::arrow_icon::ArrowIcon;
+use crate::pictures::dot_pattern::dot_pattern;
 use crate::pictures::photo::Photo;
+use crate::style::palette::hsla;
 use crate::style::theme::ActiveQuiver;
-use crate::text::tracked::TrackedText;
+use crate::tiles::art_text;
 
-/// What a tile's drawn card says: ghost initial, icon, title and publisher.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CardArt {
-    pub initial: SharedString,
-    pub name: SharedString,
-    pub publisher: SharedString,
-    pub hue: u16,
+const PATTERN_OPACITY: f32 = 0.16;
+const GHOST_TEXT: f32 = 150.0;
+const GHOST_TRACKING: f32 = -0.06;
+const GHOST_OPACITY: f32 = 0.1;
+const GHOST_RIGHT: f32 = -0.02;
+const GHOST_BOTTOM: f32 = -0.18;
+const MARGIN: f32 = 14.0;
+const MARK: f32 = 28.0;
+const MARK_TEXT: f32 = 14.0;
+const MARK_OPACITY: f32 = 0.94;
+const FOOT_BOTTOM: f32 = 13.0;
+const FOOT_GAP: f32 = 7.0;
+const TITLE: f32 = 24.0;
+const BANNER_TITLE: f32 = 22.0;
+const BANNER_GAP: f32 = 5.0;
+const BANNER_TOP: f32 = 34.0;
+const BANNER_BOTTOM: f32 = 12.0;
+const SHADE: f32 = 0.55;
+const SHADE_NAMED: f32 = 0.82;
+const SHADE_NAMED_FROM: f32 = 0.45;
+
+#[derive(Debug, Clone, PartialEq, IntoElement)]
+pub struct TileArt {
+    name: SharedString,
+    owner: SharedString,
+    letter: SharedString,
+    hue: f32,
+    icon: Option<SharedString>,
+    banner: Option<SharedString>,
+    source: Option<SharedString>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TileArtKind {
-    /// The arrow has a banner: the card shows only until it has loaded (and for good if it cannot).
-    Banner(CardArt),
-    /// No banner: the card is the art.
-    Drawn(CardArt),
-}
-
-impl TileArtKind {
-    pub(crate) fn card(&self) -> &CardArt {
-        match self {
-            Self::Banner(card) | Self::Drawn(card) => card,
+impl TileArt {
+    pub fn new(
+        name: impl Into<SharedString>,
+        owner: impl Into<SharedString>,
+        letter: impl Into<SharedString>,
+        hue: f32,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            owner: owner.into(),
+            letter: letter.into(),
+            hue,
+            icon: None,
+            banner: None,
+            source: None,
         }
     }
-}
 
-fn hue(
-    h: u16,
-    s: f32,
-    l: f32,
-) -> gpui::Hsla {
-    hsla(f32::from(h % 360) / 360.0, s, l, 1.0)
-}
+    pub fn icon(
+        mut self,
+        url: Option<SharedString>,
+    ) -> Self {
+        self.icon = url.filter(|url| !url.is_empty());
+        self
+    }
 
-/// The art's children (the container is built by the tile, which owns size, radius and clipping).
-pub(crate) fn art_children(
-    card: &CardArt,
-    w: f32,
-    icon: Option<&SharedString>,
-    cx: &App,
-) -> Vec<gpui::AnyElement> {
-    drawn(
-        &card.initial,
-        &card.name,
-        &card.publisher,
-        card.hue,
-        w,
-        icon,
-        cx,
-    )
-}
+    pub fn banner(
+        mut self,
+        url: Option<SharedString>,
+    ) -> Self {
+        self.banner = url.filter(|url| !url.is_empty());
+        self
+    }
 
-/// The card as a layer filling its parent: what a banner's [`Photo`] draws until the banner has loaded.
-pub fn card_stand_in(
-    card: &CardArt,
-    w: f32,
-    icon: Option<&SharedString>,
-    cx: &App,
-) -> gpui::Div {
-    div()
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full()
-        .debug_selector(|| "tile-card".into())
-        .bg(cx.quiver().palette.soft_strong)
-        .children(art_children(card, w, icon, cx))
-}
+    pub fn arrow_icon(&self) -> ArrowIcon {
+        ArrowIcon::new(self.letter.clone(), self.hue).picture(self.icon.clone())
+    }
 
-fn lift(h: u16) -> f32 {
-    if h >= 360 {
-        0.09
-    } else {
-        0.0
+    pub(crate) fn naming(
+        mut self,
+        source: Option<SharedString>,
+    ) -> Self {
+        self.source = source;
+        self
+    }
+
+    fn background(
+        &self,
+        mode: Mode,
+    ) -> Hsla {
+        let (lightness, chroma) = match mode {
+            Mode::Light => (0.5, 0.15),
+            Mode::Dark => (0.38, 0.11),
+        };
+        hsla(Oklch::new(lightness, chroma, self.hue).to_color())
+    }
+
+    fn mark(&self) -> Div {
+        let square = div()
+            .absolute()
+            .left(px(MARGIN))
+            .top(px(MARGIN))
+            .size(px(MARK))
+            .rounded(px(Radius::BADGE));
+        let ink = hsla(Oklch::new(0.45, 0.17, self.hue).to_color());
+        let letter = art_text::letter(self.letter.clone(), MARK_TEXT, 0.0, ink);
+        let drawn = square
+            .bg(white().opacity(MARK_OPACITY))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(letter);
+        let Some(url) = self.icon.clone() else {
+            return drawn;
+        };
+        let stand_in = drawn.left_0().top_0();
+        div()
+            .absolute()
+            .left(px(MARGIN))
+            .top(px(MARGIN))
+            .size(px(MARK))
+            .child(Photo::new(url).radius(Radius::BADGE).stand_in(stand_in))
+    }
+
+    fn drawn(
+        &self,
+        mode: Mode,
+    ) -> Div {
+        let ghost_ink = white().opacity(GHOST_OPACITY);
+        let ghost = art_text::letter(self.letter.clone(), GHOST_TEXT, GHOST_TRACKING, ghost_ink);
+        let line = match self.source.clone() {
+            Some(source) => art_text::source(source),
+            None => art_text::owner(&self.owner),
+        };
+        let foot = div()
+            .absolute()
+            .left(px(MARGIN))
+            .right(px(MARGIN))
+            .bottom(px(FOOT_BOTTOM))
+            .flex()
+            .flex_col()
+            .gap(px(FOOT_GAP))
+            .child(art_text::title(self.name.clone(), TITLE))
+            .child(line);
+        filling()
+            .debug_selector(|| "tile-drawn".into())
+            .overflow_hidden()
+            .bg(self.background(mode))
+            .child(dot_pattern(white().opacity(PATTERN_OPACITY)))
+            .child(
+                div()
+                    .absolute()
+                    .right(relative(GHOST_RIGHT))
+                    .bottom(relative(GHOST_BOTTOM))
+                    .child(ghost),
+            )
+            .child(self.mark())
+            .child(foot)
+    }
+
+    fn banner_title(&self) -> impl IntoElement {
+        let (shade, from) = match self.source {
+            Some(_) => (SHADE_NAMED, SHADE_NAMED_FROM),
+            None => (SHADE, 1.0),
+        };
+        div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .bottom_0()
+            .flex()
+            .flex_col()
+            .gap(px(BANNER_GAP))
+            .pt(px(BANNER_TOP))
+            .px(px(MARGIN))
+            .pb(px(BANNER_BOTTOM))
+            .bg(linear_gradient(
+                180.0,
+                linear_color_stop(transparent_black(), 0.0),
+                linear_color_stop(black().opacity(shade), from),
+            ))
+            .child(art_text::title(self.name.clone(), BANNER_TITLE))
+            .children(self.source.clone().map(art_text::source))
     }
 }
 
-/// A free-standing banner block showing `url`, the card until it has loaded.
-pub fn banner_photo(
-    url: impl Into<SharedString>,
-    card: &CardArt,
-    w: f32,
-    icon: Option<&SharedString>,
-    cx: &App,
-) -> gpui::Div {
-    div()
-        .relative()
-        .overflow_hidden()
-        .rounded(px(12.))
-        .w(px(w))
-        .h(px(w / 2.0))
-        .flex_none()
-        .child(
-            Photo::new(url.into())
-                .radius(12.)
-                .stand_in(card_stand_in(card, w, icon, cx)),
-        )
+impl RenderOnce for TileArt {
+    fn render(
+        self,
+        _: &mut Window,
+        cx: &mut App,
+    ) -> impl IntoElement {
+        let drawn = self.drawn(cx.quiver().mode);
+        let Some(url) = self.banner.clone() else {
+            return drawn;
+        };
+        filling()
+            .overflow_hidden()
+            .child(Photo::new(url).stand_in(drawn))
+            .child(self.banner_title())
+    }
 }
 
-/// The default icon of an arrow with none of its own (or none loaded yet): its initial, white, on its hue's
-/// gradient. Fills its (relatively positioned) parent; `size` is the parent's width, `radius` its corners.
-pub fn monogram(
-    h: u16,
-    size: f32,
-    radius: f32,
-    initial: &SharedString,
-) -> gpui::Div {
-    div()
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full()
-        .rounded(px(radius))
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_size(px(size * 0.52))
-        .line_height(px(size * 0.52))
-        .font_weight(FontWeight::BOLD)
-        .text_color(white())
-        .bg(linear_gradient(
-            180.,
-            linear_color_stop(hue(h, 0.52, 0.38 + lift(h)), 0.),
-            linear_color_stop(hue(h, 0.48, 0.30 + lift(h)), 1.),
-        ))
-        .child(initial.clone())
-}
-
-/// The arrow's icon, `size` wide: its own image once it has loaded, the [`monogram`] until then (and for good
-/// when there is none or it cannot load).
-pub(crate) fn mark(
-    h: u16,
-    size: f32,
-    image: Option<&SharedString>,
-    initial: &SharedString,
-) -> gpui::Div {
-    let radius = size * 0.24;
-    let drawn = || monogram(h, size, radius, initial);
-    div()
-        .relative()
-        .flex_none()
-        .size(px(size))
-        .child(match image {
-            Some(url) => Photo::new(url.clone())
-                .radius(radius)
-                .stand_in(drawn())
-                .into_any_element(),
-            None => drawn().into_any_element(),
-        })
-}
-
-fn drawn(
-    initial: &SharedString,
-    name: &SharedString,
-    publisher: &SharedString,
-    h: u16,
-    w: f32,
-    image: Option<&SharedString>,
-    cx: &App,
-) -> Vec<gpui::AnyElement> {
-    let p = cx.quiver().palette;
-    let pad = w * 0.0625;
-    let icon = w * 0.105;
-    let letter = div()
-        .absolute()
-        .right(px(-w * 0.015))
-        .bottom(px(-w * 0.17))
-        .text_size(px(w * 0.58))
-        .line_height(px(w * 0.58))
-        .font_weight(FontWeight::EXTRA_BOLD)
-        .text_color(p.foreground.opacity(0.048))
-        .child(initial.clone());
-    let mark = mark(h, icon, image, initial)
-        .absolute()
-        .left(px(pad))
-        .top(px(pad));
-    let title = div()
-        .absolute()
-        .left(px(pad))
-        .right(px(pad))
-        .bottom(px(pad))
-        .flex()
-        .flex_col()
-        .child(
-            TrackedText::new(
-                name.clone(),
-                w * 0.086,
-                w * 0.086 * 1.15,
-                -0.03 * w * 0.086,
-                p.foreground.opacity(0.88),
-            )
-            .weight(FontWeight::SEMIBOLD),
-        )
-        .child(
-            div().mt(px(w * 0.013)).min_h(px(w * 0.05)).child(
-                TrackedText::new(
-                    publisher.to_uppercase(),
-                    w * 0.0405,
-                    w * 0.0405 * 1.2,
-                    0.05 * w * 0.0405,
-                    p.foreground.opacity(0.33),
-                )
-                .family(FontFamily::Mono.family()),
-            ),
-        );
-    vec![
-        letter.into_any_element(),
-        mark.into_any_element(),
-        title.into_any_element(),
-    ]
+fn filling() -> Div {
+    div().absolute().top_0().left_0().size_full()
 }

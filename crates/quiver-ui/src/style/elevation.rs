@@ -1,6 +1,4 @@
-//! Tailwind shadow presets (`shadow-xs`, `shadow-md`, `shadow-lg`), tinted with a token colour.
-
-use gpui::{point, px, BoxShadow, Hsla};
+use gpui::{black, point, px, BoxShadow, Hsla};
 
 fn shadow(
     color: Hsla,
@@ -10,31 +8,62 @@ fn shadow(
 ) -> BoxShadow {
     BoxShadow {
         color,
-        offset: point(px(0.), px(y)),
+        offset: point(px(0.0), px(y)),
         blur_radius: px(blur),
         spread_radius: px(spread),
     }
 }
 
-/// `shadow-xs`: `0 1px 2px 0`.
-pub fn shadow_xs(color: Hsla) -> Vec<BoxShadow> {
-    vec![shadow(color, 1.0, 2.0, 0.0)]
+fn outline(
+    line: Hsla,
+    width: f32,
+) -> BoxShadow {
+    shadow(line, 0.0, 0.0, width)
 }
 
-/// `shadow-sm`: `0 1px 3px 0, 0 1px 2px -1px`.
-pub fn shadow_sm(color: Hsla) -> Vec<BoxShadow> {
-    vec![shadow(color, 1.0, 3.0, 0.0), shadow(color, 1.0, 2.0, -1.0)]
-}
-
-/// `shadow-md`: `0 4px 6px -1px, 0 2px 4px -2px`.
-pub fn shadow_md(color: Hsla) -> Vec<BoxShadow> {
-    vec![shadow(color, 4.0, 6.0, -1.0), shadow(color, 2.0, 4.0, -2.0)]
-}
-
-/// `shadow-lg`: `0 10px 15px -3px, 0 4px 6px -4px`.
-pub fn shadow_lg(color: Hsla) -> Vec<BoxShadow> {
+pub fn raised(line: Hsla) -> Vec<BoxShadow> {
     vec![
-        shadow(color, 10.0, 15.0, -3.0),
-        shadow(color, 4.0, 6.0, -4.0),
+        shadow(black().opacity(0.1), 1.0, 2.0, 0.0),
+        outline(line, 0.5),
+    ]
+}
+
+pub fn pill(line: Hsla) -> Vec<BoxShadow> {
+    vec![
+        shadow(black().opacity(0.08), 1.0, 2.0, 0.0),
+        outline(line, 0.5),
+    ]
+}
+
+pub fn chip() -> Vec<BoxShadow> {
+    vec![shadow(black().opacity(0.2), 1.0, 2.0, 0.0)]
+}
+
+pub fn corner_action() -> Vec<BoxShadow> {
+    vec![shadow(black().opacity(0.27), 1.0, 3.0, 0.0)]
+}
+
+pub fn knob() -> Vec<BoxShadow> {
+    vec![shadow(black().opacity(0.3), 1.0, 3.0, 0.0)]
+}
+
+pub fn carried(line: Hsla) -> Vec<BoxShadow> {
+    vec![
+        shadow(black().opacity(0.4), 10.0, 26.0, -10.0),
+        outline(line, 1.0),
+    ]
+}
+
+pub fn popover(line: Hsla) -> Vec<BoxShadow> {
+    vec![
+        shadow(black().opacity(0.6), 18.0, 50.0, -12.0),
+        outline(line, 1.0),
+    ]
+}
+
+pub fn dialog(line: Hsla) -> Vec<BoxShadow> {
+    vec![
+        shadow(black().opacity(0.45), 24.0, 70.0, -20.0),
+        outline(line, 1.0),
     ]
 }

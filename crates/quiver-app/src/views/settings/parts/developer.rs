@@ -9,7 +9,7 @@ use quiver_state::settings::engine_model::AutoRegisterNote;
 use quiver_state::settings::preferences::{save_build_indicator, save_show_self_components};
 use quiver_state::settings::{build_engine_model, EngineModel};
 use quiver_ui::inspect::Kind;
-use quiver_ui::{ActiveQuiver, ButtonVariant, Switch};
+use quiver_ui::{ActiveQuiver, ButtonTone, Switch};
 
 use super::rows::{probed, reset_button, row, row_with_reset, section, small_button};
 use crate::model::build_indicator;
@@ -76,7 +76,7 @@ fn build_section(
     let open = small_button(
         "settings.console.open",
         m.t(keys::GENERAL_BUILD_OPEN_CONSOLE),
-        ButtonVariant::Outline,
+        ButtonTone::Plain,
         true,
         {
             let app = app.clone();

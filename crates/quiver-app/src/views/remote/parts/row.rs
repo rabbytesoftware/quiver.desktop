@@ -9,8 +9,8 @@ use quiver_state::remote::ConnectionRowView;
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    icon, ActiveQuiver, Badge, BadgeSize, BadgeVariant, Button, ButtonSize, ButtonVariant, Glyph,
-    Menu, MenuItem, TrackedText,
+    open_menu, ActiveQuiver, Button, ButtonSize, Icon, IconButton, IconName, MenuLine, Tag,
+    TagTone, TrackedText,
 };
 
 use super::confirm_modals::{open_remove, open_rename};
@@ -49,66 +49,37 @@ fn actions_menu(
         m.t(remote::MENU_MORE),
     );
     let this = cx.entity();
-    let (muted, destructive) = {
-        let p = cx.quiver().palette;
-        (p.muted_foreground, p.destructive)
-    };
     let (id, name) = (row.id.clone(), row.name.clone());
-    let trigger = Button::new(gpui::SharedString::from(format!("remote-menu-{id}")))
-        .variant(ButtonVariant::Ghost)
-        .size(ButtonSize::IconSm)
-        .child(icon(
-            Glyph::EllipsisVertical,
-            16.,
-            cx.quiver().palette.foreground,
-        ));
-    let mut menu = Menu::new(
-        gpui::SharedString::from(format!("remote-menu-popup-{id}")),
-        trigger,
-    );
-    if row.show_connect {
-        let (this, id, name) = (this.clone(), id.clone(), name.clone());
-        menu = menu.item(
-            MenuItem::new(switch)
-                .icon(icon(Glyph::ArrowRightLeft, 16., muted))
-                .probe(format!("remote.row.{id}.switch"))
-                .on_select(move |_, cx| {
-                    this.update(cx, |v, cx| v.connect(id.clone(), name.clone(), cx))
-                }),
-        );
+    let (show_connect, is_remote, is_active) = (row.show_connect, row.is_remote, row.is_active);
+    let mut lines = Vec::new();
+    if show_connect {
+        lines.push(MenuLine::item(switch));
     }
-    if row.is_remote {
-        let (rename_this, rename_id, rename_name) = (this.clone(), id.clone(), name.clone());
-        menu = menu.item(
-            MenuItem::new(rename)
-                .icon(icon(Glyph::Pencil, 16., muted))
-                .on_select(move |window, cx| {
-                    open_rename(
-                        rename_this.clone(),
-                        rename_id.clone(),
-                        rename_name.clone(),
-                        window,
-                        cx,
-                    )
-                }),
-        );
-        let (remove_this, remove_id, remove_name, active) = (this, id.clone(), name, row.is_active);
-        menu = menu.item(
-            MenuItem::new(remove_label)
-                .icon(icon(Glyph::Trash, 16., destructive))
-                .destructive(true)
-                .on_select(move |_, cx| {
-                    open_remove(
-                        remove_this.clone(),
-                        remove_id.clone(),
-                        remove_name.clone(),
-                        active,
-                        cx,
-                    )
-                }),
-        );
+    if is_remote {
+        lines.extend([MenuLine::item(rename), MenuLine::item(remove_label)]);
     }
-    div().relative().child(menu).child(probe(
+    let clicked = id.clone();
+    let first_remote = usize::from(show_connect);
+    let trigger = IconButton::new(
+        gpui::SharedString::from(format!("remote-menu-{id}")),
+        IconName::DotsThree,
+    )
+    .on_click(move |_, window, cx| {
+        let (this, id, name) = (this.clone(), clicked.clone(), name.clone());
+        let pick = move |index: usize, window: &mut gpui::Window, cx: &mut gpui::App| {
+            if index < first_remote {
+                this.update(cx, |view, cx| view.connect(id, name, cx));
+                return;
+            }
+            if index == first_remote {
+                open_rename(this, id, name, window, cx);
+                return;
+            }
+            open_remove(this, id, name, is_active, cx);
+        };
+        open_menu(lines.clone(), pick, window, cx);
+    });
+    div().relative().child(trigger).child(probe(
         format!("remote.row.{id}.menu"),
         Kind::Button,
         more,
@@ -172,18 +143,10 @@ pub fn connection_row(
             .items_center()
             .justify_end()
             .gap(px(6.))
-            .child(
-                Badge::new()
-                    .variant(BadgeVariant::Error)
-                    .size(BadgeSize::Sm)
-                    .gap(px(4.))
-                    .child(icon(Glyph::TriangleAlert, 10., p.destructive))
-                    .child(status.clone()),
-            )
+            .child(Tag::new(status.clone()).tone(TagTone::Negative))
             .child(
                 Button::new(gpui::SharedString::from(format!("remote-retry-{}", row.id)))
-                    .variant(ButtonVariant::Outline)
-                    .size(ButtonSize::Xs)
+                    .size(ButtonSize::Small)
                     .label(retry_label)
                     .on_click(move |_, _, cx| {
                         let (id, name) = (retry_id.clone(), retry_name.clone());
@@ -196,8 +159,7 @@ pub fn connection_row(
                         "remote-to-local-{}",
                         row.id
                     )))
-                    .variant(ButtonVariant::Ghost)
-                    .size(ButtonSize::Xs)
+                    .size(ButtonSize::Small)
                     .label(local_label)
                     .on_click(move |_, _, cx| {
                         let name = local_name.clone();
@@ -237,15 +199,15 @@ pub fn connection_row(
                     linear_color_stop(tint(0.48, 0.50), 0.),
                     linear_color_stop(tint(0.52, 0.35), 1.),
                 ))
-                .child(icon(
-                    if row.is_local {
-                        Glyph::Monitor
+                .child(
+                    Icon::new(if row.is_local {
+                        IconName::Desktop
                     } else {
-                        Glyph::Globe
-                    },
-                    14.,
-                    gpui::white(),
-                )),
+                        IconName::Globe
+                    })
+                    .size(14.)
+                    .color(gpui::white()),
+                ),
         )
         .child(
             div()

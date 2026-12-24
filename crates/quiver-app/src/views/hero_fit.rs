@@ -3,9 +3,9 @@
 //! scaled to the room, never wider than it.
 
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, App, SharedString};
+use gpui::{div, px, AnyElement, SharedString};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::CardArt;
+use quiver_ui::TileArt;
 
 /// The banner board: 440 x 218.
 pub const BANNER_W: f32 = 440.0;
@@ -46,30 +46,24 @@ impl Fit {
 /// there is none or it cannot load, the drawn card shows. `probe_id` names it for the inspector.
 pub fn banner_art(
     probe_id: &'static str,
-    card: &CardArt,
+    card: &TileArt,
     w: f32,
     image: Option<&str>,
     icon: Option<&SharedString>,
-    cx: &App,
 ) -> AnyElement {
     let height = w * BANNER_H / BANNER_W;
-    let probe_it = |el: gpui::Div| el.child(probe(probe_id, Kind::Other, "banner", true, ""));
-    match image.filter(|u| !u.is_empty()) {
-        Some(url) => {
-            probe_it(quiver_ui::banner_photo(url.to_owned(), card, w, icon, cx).h(px(height)))
-        }
-        None => probe_it(
-            div()
-                .relative()
-                .flex_none()
-                .w(px(w))
-                .h(px(height))
-                .overflow_hidden()
-                .rounded(px(12.))
-                .child(quiver_ui::card_stand_in(card, w, icon, cx)),
-        ),
-    }
-    .into_any_element()
+    let art = card
+        .clone()
+        .banner(image.map(|url| url.to_owned().into()))
+        .icon(icon.cloned());
+    div()
+        .relative()
+        .flex_none()
+        .w(px(w))
+        .h(px(height))
+        .child(art)
+        .child(probe(probe_id, Kind::Other, "banner", true, ""))
+        .into_any_element()
 }
 
 #[cfg(test)]

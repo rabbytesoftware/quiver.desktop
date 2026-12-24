@@ -245,7 +245,7 @@ pub fn update_rows(
         controls.push(small_button(
             &format!("{id}.retry"),
             t(arrow::UPDATE_RETRY),
-            quiver_ui::ButtonVariant::Outline,
+            quiver_ui::ButtonTone::Plain,
             true,
             move |_, cx| {
                 this.update(cx, |v, cx| {
@@ -263,7 +263,7 @@ pub fn update_rows(
         controls.push(small_button(
             &format!("{id}.check"),
             t(keys::ENGINE_SELF_UPDATE_CHECK),
-            quiver_ui::ButtonVariant::Outline,
+            quiver_ui::ButtonTone::Plain,
             rows.check_enabled,
             move |_, cx| this.update(cx, |v, cx| v.recheck(which, cx)),
         ));
@@ -277,7 +277,7 @@ pub fn update_rows(
             } else {
                 arrow::ACTION_UPDATE
             }),
-            quiver_ui::ButtonVariant::Default,
+            quiver_ui::ButtonTone::Plain,
             rows.update_enabled,
             move |_, cx| this.update(cx, |v, cx| v.run_update(which, cx)),
         ));

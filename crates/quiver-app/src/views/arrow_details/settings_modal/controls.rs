@@ -1,6 +1,10 @@
 //! The control a variable's type asks for (switch, select, number field, text or secret input).
 
 use super::*;
+use quiver_ui::{
+    IconButton, IconButtonLook, IconName, Input, NumberField, Select, SelectLook, SelectOption,
+    Switch,
+};
 
 impl SettingsModal {
     pub(super) fn control(
@@ -40,6 +44,7 @@ impl SettingsModal {
                 .w(px(160.))
                 .child(
                     Select::new(SharedString::from(id.clone()))
+                        .look(SelectLook::Dialog)
                         .options(
                             options
                                 .iter()
@@ -99,22 +104,23 @@ impl SettingsModal {
                 let revealed = self.revealed.contains(&variable.name);
                 let reveal = secret.then(|| {
                     let (state, name) = (state.clone(), variable.name.clone());
-                    Button::new(SharedString::from(format!("{id}.reveal")))
-                        .variant(ButtonVariant::Ghost)
-                        .size(ButtonSize::IconSm)
-                        .child(pict(
-                            if revealed { Pict::EyeOff } else { Pict::Eye },
-                            16.,
-                            p.muted_foreground,
-                        ))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            let now = !this.revealed.remove(&name);
-                            if now {
-                                this.revealed.insert(name.clone());
-                            }
-                            state.update(cx, |s, cx| s.set_masked(!now, window, cx));
-                            cx.notify();
-                        }))
+                    IconButton::new(
+                        SharedString::from(format!("{id}.reveal")),
+                        if revealed {
+                            IconName::EyeSlash
+                        } else {
+                            IconName::Eye
+                        },
+                    )
+                    .look(IconButtonLook::Dialog)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let now = !this.revealed.remove(&name);
+                        if now {
+                            this.revealed.insert(name.clone());
+                        }
+                        state.update(cx, |s, cx| s.set_masked(!now, window, cx));
+                        cx.notify();
+                    }))
                 });
                 div()
                     .relative()

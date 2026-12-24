@@ -8,8 +8,8 @@ use quiver_state::i18n::en::design;
 use quiver_state::tile::hue_for;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    icon, ActiveQuiver, Badge, BadgeSize, BadgeVariant, Button, ButtonSize, ButtonVariant, Glyph,
-    Photo, TrackedText,
+    ActiveQuiver, Button, ButtonSize, Icon, IconButton, IconButtonLook, IconName, Photo, Tag,
+    TagTone, TrackedText,
 };
 
 use crate::bridge::spawn_action;
@@ -17,19 +17,6 @@ use crate::views::collection::CollectionView;
 use crate::views::hero_fit::{banner_art, Fit, BANNER_GAP, BANNER_H, BANNER_W};
 
 const FOLLOW_INFO: &str = "Following keeps this collection under Collections. Unfollowing only removes it from that list; the arrows you installed from it stay in your library.";
-
-fn corners<S: Styled>(
-    mut el: S,
-    left: f32,
-    right: f32,
-) -> S {
-    let radii = &mut el.style().corner_radii;
-    radii.top_left = Some(px(left).into());
-    radii.bottom_left = Some(px(left).into());
-    radii.top_right = Some(px(right).into());
-    radii.bottom_right = Some(px(right).into());
-    el
-}
 
 fn follow_group(
     view: &CollectionView,
@@ -41,29 +28,18 @@ fn follow_group(
         .app
         .read(cx)
         .t(quiver_state::i18n::en::arrow::ACTION_INFO);
-    let outline = hero.follow.outline;
-    let fg = if outline { p.foreground } else { p.pane };
-    let variant = if outline {
-        ButtonVariant::Outline
-    } else {
-        ButtonVariant::Default
-    };
-    let info = Button::new("collection-follow-info")
-        .variant(variant)
-        .size(ButtonSize::Xl)
-        .w(px(35.))
-        .px(px(0.))
-        .border_l_0()
-        .pressed(view.info_open)
+    let info = IconButton::new("collection-follow-info", IconName::Info)
+        .look(IconButtonLook::Dialog)
+        .selected(view.info_open)
         .tooltip(quiver_ui::tooltip(tip.clone()))
-        .child(icon(Glyph::Info, 17., fg))
         .on_click(cx.listener(|this, _, _, cx| this.toggle_info(cx)))
         .child(probe("collection.follow.info", Kind::Button, tip, true, ""));
     div()
         .relative()
         .flex()
-        .child(corners(follow_button(view, hero, cx), 11., 0.))
-        .child(corners(info, 0., 11.))
+        .items_center()
+        .child(follow_button(view, hero, cx))
+        .child(info)
         .when(view.info_open, |d| {
             d.child(
                 quiver_ui::layer(
@@ -107,21 +83,14 @@ fn follow_button(
     hero: &HeroModel,
     cx: &mut Context<CollectionView>,
 ) -> Button {
-    let p = cx.quiver().palette;
     let label = view.app.read(cx).t(hero.follow.label);
     let was_followed = hero.follow.checked;
     let ns = view.id.clone();
     let mut button = Button::new("collection-follow")
-        .size(ButtonSize::Xl)
-        .text_size(px(15.))
-        .disabled(!hero.follow.enabled)
-        .variant(if hero.follow.outline {
-            ButtonVariant::Outline
-        } else {
-            ButtonVariant::Default
-        });
+        .size(ButtonSize::Large)
+        .disabled(!hero.follow.enabled);
     if hero.follow.checked {
-        button = button.child(icon(Glyph::Check, 16., p.foreground));
+        button = button.child(Icon::new(IconName::Check));
     }
     button
         .label(label.clone())
@@ -243,19 +212,14 @@ pub fn hero(
                         .child(detail.item.namespace.clone()),
                 ),
         );
-    let mut meta = div().flex().items_center().gap(px(8.)).child(
-        Badge::new()
-            .variant(BadgeVariant::Outline)
-            .size(BadgeSize::Sm)
-            .label(count),
-    );
+    let mut meta = div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .child(Tag::new(count));
     if model.unresolved > 0 {
-        meta = meta.child(
-            Badge::new()
-                .variant(BadgeVariant::Error)
-                .size(BadgeSize::Sm)
-                .label(format!("{} unresolved", model.unresolved)),
-        );
+        meta = meta
+            .child(Tag::new(format!("{} unresolved", model.unresolved)).tone(TagTone::Negative));
     }
     let left = div()
         .flex()
@@ -297,19 +261,18 @@ pub fn hero(
                 .child(follow_group(view, &model, cx)),
         );
     // Old `collection-banner`: the image as a cover background; the drawn card only until it loads.
-    let card = quiver_ui::CardArt {
-        initial: detail
+    let card = quiver_ui::TileArt::new(
+        detail.item.name.clone(),
+        detail.item.namespace.clone(),
+        detail
             .item
             .name
             .chars()
             .next()
             .map(|c| c.to_uppercase().collect::<String>())
-            .unwrap_or_else(|| "?".into())
-            .into(),
-        name: detail.item.name.clone().into(),
-        publisher: detail.item.namespace.clone().into(),
-        hue: hue_for(&detail.item.namespace),
-    };
+            .unwrap_or_else(|| "?".into()),
+        f32::from(hue_for(&detail.item.namespace)),
+    );
     let image = detail.media.banner.as_deref().filter(|b| !b.is_empty());
     let beside = image.is_some() && fit.banner_beside;
     let text = div()
@@ -319,9 +282,7 @@ pub fn hero(
         // The banner's height beside it, so the Follow button sits where the old hero put it.
         .when(beside, |d| d.min_h(px(BANNER_H)))
         .child(left)
-        .children(
-            beside.then(|| banner_art("collection.banner", &card, BANNER_W, image, None, cx)),
-        );
+        .children(beside.then(|| banner_art("collection.banner", &card, BANNER_W, image, None)));
     if image.is_some() && !beside {
         // A narrow window, or one the sidebar leaves too little of: the banner above, the content's width,
         // exactly as arrow details stacks it.
@@ -335,7 +296,6 @@ pub fn hero(
                 fit.content,
                 image,
                 None,
-                cx,
             ))
             .child(text)
             .into_any_element()

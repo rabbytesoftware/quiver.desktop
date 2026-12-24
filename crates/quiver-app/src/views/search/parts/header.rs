@@ -5,7 +5,7 @@ use gpui::{div, px, Context, FontWeight, IntoElement, SharedString};
 use quiver_state::i18n::en::search as keys;
 use quiver_state::search::{ResultsModel, SORT_KEYS};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Select, SelectOption, SelectSize};
+use quiver_ui::{ActiveQuiver, Select, SelectOption};
 
 use crate::views::search::SearchView;
 
@@ -27,7 +27,6 @@ fn sort(
         .w(px(144.))
         .child(
             Select::new("search-sort")
-                .size(SelectSize::Default)
                 .options(options)
                 .value(Some(SharedString::from(value)))
                 .disabled(!model.sortable)

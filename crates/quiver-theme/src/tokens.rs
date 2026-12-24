@@ -23,6 +23,7 @@ pub struct Tokens {
     pub tint_foreground: Color,
     pub block: Color,
     pub block_deep: Color,
+    pub on_white: Color,
     pub console: Color,
     pub signals: Signals,
     pub sidebar_foreground: Color,

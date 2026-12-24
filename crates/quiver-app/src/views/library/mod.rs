@@ -8,7 +8,7 @@ use quiver_state::i18n::en::{app, home, library as keys, search, sidebar};
 use quiver_state::library::{build_library, LibraryFilter};
 use quiver_state::store::CatalogStatus;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Button, ButtonVariant, TileSize};
+use quiver_ui::{ActiveQuiver, Button};
 
 use crate::bridge::observe_store;
 use crate::model::{AppModel, Route};
@@ -16,6 +16,7 @@ use crate::views::grid_page::{
     chip, grid_tile_width, notice, page, page_header, skeleton, tile_grid,
 };
 use crate::views::screen_probe;
+use crate::views::tiles::COMPACT_WIDTH;
 use crate::views::tiles::{library_input, tile};
 
 pub struct LibraryView {
@@ -77,7 +78,7 @@ impl Render for LibraryView {
         };
         let header = page_header(&app, "library", title, Some(subtitle), vec![], cx);
         let body = if catalog == CatalogStatus::Loading && arrows.is_empty() {
-            skeleton("library", 8, TileSize::Compact.width(), cx).into_any_element()
+            skeleton("library", 8, COMPACT_WIDTH, cx).into_any_element()
         } else if catalog == CatalogStatus::Error && arrows.is_empty() {
             let a = app.read(cx);
             let (title, body, retry) = (
@@ -87,7 +88,6 @@ impl Render for LibraryView {
             );
             let services = a.services.clone();
             let action = Button::new("library.error.retry")
-                .variant(ButtonVariant::Outline)
                 .label(retry.clone())
                 .child(probe("library.error.retry", Kind::Button, retry, true, ""))
                 .on_click(move |_, _, _| services.arrows.refresh_catalog());
@@ -136,14 +136,7 @@ impl Render for LibraryView {
             } else {
                 let width = grid_tile_width(&app, window, model.shown.len(), cx);
                 let tiles = model.shown.iter().map(|entry| {
-                    tile(
-                        "library",
-                        &library_input(entry),
-                        TileSize::Custom(width),
-                        &app,
-                        cx,
-                    )
-                    .into_any_element()
+                    tile("library", &library_input(entry), width, &app, cx).into_any_element()
                 });
                 tile_grid(tiles).into_any_element()
             };

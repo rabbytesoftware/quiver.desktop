@@ -3,7 +3,7 @@ use gpui::{div, px, Context, IntoElement};
 use quiver_state::home::HomeModel;
 use quiver_state::i18n::en::home as keys;
 use quiver_state::search::tile_width;
-use quiver_ui::{SectionHeader, TileSize};
+use quiver_ui::SectionHeader;
 
 use crate::model::Route;
 use crate::views::home::HomeView;
@@ -27,15 +27,10 @@ pub fn library(
                 .t_count(keys::VIEW_ALL_ARROWS, model.library_total),
         )
     };
-    let tiles = model.library_preview.iter().map(|entry| {
-        tile(
-            "home.library",
-            &library_input(entry),
-            TileSize::Custom(width),
-            &app,
-            cx,
-        )
-    });
+    let tiles = model
+        .library_preview
+        .iter()
+        .map(|entry| tile("home.library", &library_input(entry), width, &app, cx));
     let go = app.clone();
     div()
         .w_full()

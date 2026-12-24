@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{div, px, Context, Modifiers, TestAppContext, Window};
-use quiver_ui::{Button, ButtonVariant};
+use quiver_ui::Button;
 
 use crate::{centre, focus_first, open, tap};
 
@@ -24,12 +24,7 @@ impl Render for Host {
             .flex()
             .gap(px(8.))
             .child(Button::new("first").label("First").on_click(on("first")))
-            .child(
-                Button::new("second")
-                    .variant(ButtonVariant::Outline)
-                    .label("Second")
-                    .on_click(on("second")),
-            )
+            .child(Button::new("second").label("Second").on_click(on("second")))
             .child(
                 Button::new("off")
                     .disabled(true)

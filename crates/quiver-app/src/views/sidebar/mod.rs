@@ -23,8 +23,6 @@ pub struct Sidebar {
     pub(super) app: Entity<AppModel>,
     pub(super) search: Entity<InputState>,
     pub(super) list_scroll: UniformListScrollHandle,
-    /// The in-app row menu, shown only when the OS's own could not be (see `parts::context_menu`).
-    pub(super) context: Option<parts::RowMenu>,
     /// A native row menu is up.
     pub(super) menu_busy: bool,
     debounce: Option<Task<()>>,
@@ -52,7 +50,6 @@ impl Sidebar {
             app,
             search,
             list_scroll: UniformListScrollHandle::new(),
-            context: None,
             menu_busy: false,
             debounce: None,
             _subscriptions: subscriptions,
@@ -217,6 +214,5 @@ impl Render for Sidebar {
             .child(parts::arrow_list(self, window, cx))
             .children(parts::build_footer(self, cx))
             .child(parts::resize_handle(self, cx))
-            .children(parts::context_menu(self, cx))
     }
 }

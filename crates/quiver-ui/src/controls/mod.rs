@@ -1,10 +1,14 @@
 pub(crate) mod button;
-pub(crate) mod button_style;
+pub(crate) mod button_look;
+pub(crate) mod icon_button;
 pub(crate) mod input;
 pub(crate) mod number_field;
+mod number_text;
 pub(crate) mod search_input;
 pub(crate) mod select;
+pub(crate) mod select_look;
+pub(crate) mod select_option;
 pub(crate) mod slider;
 pub(crate) mod switch;
+pub(crate) mod tab_item;
 pub(crate) mod tabs;
-pub(crate) mod wavy_line;

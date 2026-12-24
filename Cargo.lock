@@ -5620,9 +5620,8 @@ dependencies = [
  "gpui",
  "gpui-component",
  "image",
- "lyon_tessellation",
+ "log",
  "quiver-theme",
- "thiserror 1.0.69",
 ]
 
 [[package]]

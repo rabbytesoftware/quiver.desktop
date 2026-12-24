@@ -9,7 +9,7 @@ use quiver_state::arrow_details::progress::plain_text_for;
 use quiver_state::i18n::en::arrow;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::layer;
-use quiver_ui::{ActiveQuiver, Button, ButtonSize, ButtonVariant, Palette};
+use quiver_ui::{ActiveQuiver, Button, ButtonSize, Palette};
 
 use crate::views::arrow_details::page::Page;
 use crate::views::arrow_details::ArrowDetailsView;
@@ -131,8 +131,7 @@ fn info_card(
                     .child(text)
                     .child(
                         Button::new("arrow.info.configure")
-                            .variant(ButtonVariant::Link)
-                            .size(ButtonSize::Xs)
+                            .size(ButtonSize::Small)
                             .label(configure.clone())
                             .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx)))
                             .child(probe(

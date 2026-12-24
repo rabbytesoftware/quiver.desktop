@@ -1,23 +1,56 @@
-//! `SearchInput`: the Crowbar search field. 34px, surface background, 1px border, 8px radius, a muted
-//! magnifier, and a clear button once there is text. Text editing comes from [`InputState`].
-
 use gpui::prelude::*;
-use gpui::Focusable as _;
-use gpui::{black, div, px, App, CursorStyle, ElementId, Entity, Window};
+use gpui::{
+    div, px, AnyElement, App, Div, ElementId, Entity, Focusable, FontWeight, SharedString,
+    Stateful, Window,
+};
 use gpui_component::input::Input as Editor;
+use quiver_theme::Radius;
 
 use crate::controls::input::InputState;
 use crate::inspect::{probe, Kind};
-use crate::pictures::icon::{icon, icon_with_stroke, Glyph};
-use crate::style::elevation::shadow_xs;
+use crate::pictures::icon::Icon;
+use crate::pictures::icon_name::IconName;
+use crate::style::ids::child_id;
+use crate::style::palette::Palette;
 use crate::style::theme::ActiveQuiver;
+
+const HEIGHT: f32 = 34.0;
+const LEFT: f32 = 10.0;
+const RIGHT: f32 = 5.0;
+const GAP: f32 = 8.0;
+const TEXT: f32 = 13.0;
+const WASH: f32 = 0.07;
+const PATH_GAP: f32 = 6.0;
+const SLASH_OPACITY: f32 = 0.55;
+const SLASH_MARGIN: f32 = 2.0;
+const CLEAR_ICON: f32 = 12.0;
+const CLEAR_PADDING: f32 = 6.0;
+const CLEAR_HOVER: f32 = 0.12;
+
+pub struct PathPart {
+    picture: AnyElement,
+    name: SharedString,
+}
+
+impl PathPart {
+    pub fn new(
+        picture: impl IntoElement,
+        name: impl Into<SharedString>,
+    ) -> Self {
+        Self {
+            picture: picture.into_any_element(),
+            name: name.into(),
+        }
+    }
+}
 
 #[derive(IntoElement)]
 pub struct SearchInput {
     id: ElementId,
     state: Entity<InputState>,
-    probe_id: Option<gpui::SharedString>,
-    clear_probe_id: Option<gpui::SharedString>,
+    path: Vec<PathPart>,
+    field_probe: Option<SharedString>,
+    clear_probe: Option<SharedString>,
 }
 
 impl SearchInput {
@@ -28,20 +61,57 @@ impl SearchInput {
         Self {
             id: id.into(),
             state: state.clone(),
-            probe_id: None,
-            clear_probe_id: None,
+            path: Vec::new(),
+            field_probe: None,
+            clear_probe: None,
         }
     }
 
-    /// E2e ids of the field and of its clear button.
+    pub fn path(
+        mut self,
+        path: Vec<PathPart>,
+    ) -> Self {
+        self.path = path;
+        self
+    }
+
     pub fn probes(
         mut self,
-        field: impl Into<gpui::SharedString>,
-        clear: impl Into<gpui::SharedString>,
+        field: impl Into<SharedString>,
+        clear: impl Into<SharedString>,
     ) -> Self {
-        self.probe_id = Some(field.into());
-        self.clear_probe_id = Some(clear.into());
+        self.field_probe = Some(field.into());
+        self.clear_probe = Some(clear.into());
         self
+    }
+
+    fn clear_button(
+        &self,
+        palette: &Palette,
+    ) -> Stateful<Div> {
+        let state = self.state.clone();
+        let (wash, ink) = (
+            palette.sidebar_foreground.opacity(CLEAR_HOVER),
+            palette.sidebar_foreground,
+        );
+        div()
+            .id(child_id(&self.id, "clear"))
+            .relative()
+            .flex_none()
+            .p(px(CLEAR_PADDING))
+            .rounded(px(Radius::ROW))
+            .text_color(palette.sidebar_muted_foreground)
+            .cursor_pointer()
+            .hover(move |style| style.bg(wash).text_color(ink))
+            .on_click(move |_, window, cx| {
+                state.update(cx, |state, cx| state.set_value("", window, cx));
+            })
+            .child(Icon::new(IconName::X).size(CLEAR_ICON))
+            .children(
+                self.clear_probe
+                    .clone()
+                    .map(|id| probe(id, Kind::Button, "Clear search", true, "")),
+            )
     }
 }
 
@@ -51,76 +121,60 @@ impl RenderOnce for SearchInput {
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
-        let value = self.state.read(cx).value().to_string();
-        let has_text = !value.is_empty();
-        let focused = self.state.read(cx).focus_handle(cx).is_focused(window);
-        let state = self.state.clone();
-        let clear = has_text.then(|| {
-            div()
-                .id((self.id.clone(), "clear"))
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(22.))
-                .rounded(px(6.))
-                .text_color(p.muted_foreground)
-                .cursor(CursorStyle::PointingHand)
-                .hover(|s| s.bg(p.soft))
-                .on_click(move |_, window, cx| {
-                    state.update(cx, |s, cx| s.set_value("", window, cx));
-                })
-                .child(icon(Glyph::Close, 13., p.muted_foreground))
-                .when_some(self.clear_probe_id.clone(), |d, id| {
-                    d.child(probe(id, Kind::Button, "Clear search", true, ""))
-                })
+        let palette = cx.quiver().palette;
+        let state = self.state.read(cx);
+        let value = state.value();
+        let is_focused = state.focus_handle(cx).is_focused(window);
+        let clear = (!value.is_empty()).then(|| self.clear_button(&palette));
+        let field_probe = self.field_probe.map(|id| {
+            let seen = if is_focused {
+                format!("{value} [focused]")
+            } else {
+                value.to_string()
+            };
+            probe(id, Kind::Input, "Search", true, seen)
         });
+        let editor = Editor::new(&self.state)
+            .appearance(false)
+            .bordered(false)
+            .focus_bordered(false)
+            .px_0()
+            .text_size(px(TEXT));
         div()
             .id(self.id)
             .relative()
             .flex()
             .items_center()
-            .gap(px(8.))
-            .h(px(34.))
+            .gap(px(GAP))
             .w_full()
-            .pl(px(10.))
-            .pr(px(6.))
-            .rounded(px(8.))
-            .border_1()
-            .border_color(if focused || has_text {
-                p.foreground
-            } else {
-                p.line
-            })
-            .bg(p.pane)
-            .text_color(p.foreground)
-            .shadow(shadow_xs(black().opacity(0.05)))
-            .child(icon_with_stroke(
-                Glyph::SearchField,
-                13.,
-                p.muted_foreground,
-                1.68,
-            ))
-            .child(
-                div().flex_1().min_w_0().child(
-                    Editor::new(&self.state)
-                        .appearance(false)
-                        .bordered(false)
-                        .focus_bordered(false)
-                        .px_0()
-                        .text_size(px(13.)),
-                ),
-            )
+            .h(px(HEIGHT))
+            .pl(px(LEFT))
+            .pr(px(RIGHT))
+            .rounded(px(Radius::FIELD))
+            .bg(palette.sidebar_foreground.opacity(WASH))
+            .text_color(palette.sidebar_foreground)
+            .text_size(px(TEXT))
+            .font_weight(FontWeight::MEDIUM)
+            .child(Icon::new(IconName::MagnifyingGlass).color(palette.sidebar_muted_foreground))
+            .children(self.path.into_iter().map(|part| path_part(part, &palette)))
+            .child(div().flex_1().min_w_0().child(editor))
             .children(clear)
-            .when_some(self.probe_id, |d, id| {
-                // The state is the typed value, then " [focused]" while the field holds the keyboard focus.
-                let state = if focused {
-                    format!("{value} [focused]")
-                } else {
-                    value
-                };
-                d.child(probe(id, Kind::Input, "Search", true, state))
-            })
+            .children(field_probe)
     }
+}
+
+fn path_part(
+    part: PathPart,
+    palette: &Palette,
+) -> impl IntoElement {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(PATH_GAP))
+        .whitespace_nowrap()
+        .text_color(palette.sidebar_muted_foreground)
+        .child(part.picture)
+        .child(part.name)
+        .child(div().ml(px(SLASH_MARGIN)).opacity(SLASH_OPACITY).child("/"))
 }

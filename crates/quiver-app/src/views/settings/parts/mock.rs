@@ -8,7 +8,7 @@ use gpui::{div, px, AnyElement, Context, Global, IntoElement, SharedString};
 use quiver_state::domain::ConnectionStatus;
 use quiver_state::i18n::en::settings as keys;
 use quiver_ui::inspect::Kind;
-use quiver_ui::{ActiveQuiver, ButtonVariant, NumberField, Select, SelectOption, Slider, Switch};
+use quiver_ui::{ActiveQuiver, ButtonTone, NumberField, Select, SelectOption, Slider, Switch};
 
 use super::notices::banner;
 use super::rows::{probed, reset_button, row, row_with_reset, section, small_button};
@@ -162,7 +162,7 @@ pub fn mock_sections(
         small_button(
             "settings.mock.apply",
             t(keys::DEVELOPER_MOCK_APPLY),
-            ButtonVariant::Default,
+            ButtonTone::Plain,
             demo && pending != applied,
             move |_, cx| {
                 cx.update_global::<DevMock, _>(|m, _| m.applied = m.pending);
@@ -217,7 +217,7 @@ pub fn mock_sections(
                 .value(Some(latency))
                 .range(0., 10_000.)
                 .step(50.)
-                .suffix("ms")
+                .hint("ms")
                 .on_change({
                     let update = update.clone();
                     move |v, _, cx| update(cx, &|m| m.latency = v.unwrap_or(0.))
@@ -248,7 +248,7 @@ pub fn mock_sections(
                 .value(Some(error_rate))
                 .range(0., 100.)
                 .step(5.)
-                .suffix("%")
+                .hint("%")
                 .on_change({
                     let update = update.clone();
                     move |v, _, cx| update(cx, &|m| m.error_rate = v.unwrap_or(0.))

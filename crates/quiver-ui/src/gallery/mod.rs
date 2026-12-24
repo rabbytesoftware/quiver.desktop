@@ -7,8 +7,9 @@ mod forms;
 mod layout;
 mod navigation;
 mod overlays;
+mod pictures;
 mod state;
-mod surfaces;
+mod steps_through;
 mod tiles;
 
 use layout::gid;
@@ -22,7 +23,8 @@ use gpui::{
 use quiver_theme::{FontFamily, Mode, Tokens, TypeScale};
 
 use crate::style::theme::{install, window_root, ActiveQuiver};
-use crate::{Button, ButtonSize, ButtonVariant};
+use crate::{assets, install_menu, Button, ButtonSize};
+use steps_through::StepsThrough;
 
 impl Render for Gallery {
     fn render(
@@ -36,8 +38,8 @@ impl Render for Gallery {
             Page::Forms => forms::page(self, cx),
             Page::Navigation => navigation::page(self, cx),
             Page::Overlays => overlays::page(self, cx),
-            Page::Surfaces => surfaces::page(self, cx),
-            Page::Tiles => tiles::page(self, cx),
+            Page::Pictures => pictures::page(cx),
+            Page::Tiles => tiles::page(cx),
         };
         let toggle = if self.mode == Mode::Dark {
             "Light mode"
@@ -47,12 +49,8 @@ impl Render for Gallery {
         let tabs = Page::ALL.iter().map(|(page, name)| {
             let page = *page;
             Button::new(gid(format!("g-page-{name}")))
-                .variant(if self.page == page {
-                    ButtonVariant::Default
-                } else {
-                    ButtonVariant::Ghost
-                })
-                .size(ButtonSize::Sm)
+                .disabled(self.page == page)
+                .size(ButtonSize::Small)
                 .label(*name)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.page = page;
@@ -87,8 +85,7 @@ impl Render for Gallery {
                     .child(div().flex_1())
                     .child(
                         Button::new("g-mode")
-                            .variant(ButtonVariant::Outline)
-                            .size(ButtonSize::Sm)
+                            .size(ButtonSize::Small)
                             .label(toggle)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.mode = if this.mode == Mode::Dark {
@@ -104,6 +101,7 @@ impl Render for Gallery {
             .child(
                 div()
                     .id("g-scroll")
+                    .debug_selector(|| self.page.name().into())
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
@@ -133,23 +131,49 @@ pub fn run_gallery(fonts: Vec<std::borrow::Cow<'static, [u8]>>) {
     } else {
         Mode::Light
     };
-    Application::new().run(move |cx: &mut App| {
-        load_fonts(cx, fonts);
-        install(cx, mode, &Tokens::neutral(mode));
-        cx.activate(true);
-        let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
-        let opened = cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                ..Default::default()
-            },
-            |window, cx| {
-                let view = cx.new(|cx| Gallery::new(mode, window, cx));
-                window_root(view, window, cx)
-            },
-        );
-        if opened.is_err() {
-            cx.quit();
+    Application::new()
+        .with_assets(assets())
+        .run(move |cx: &mut App| {
+            load_fonts(cx, fonts);
+            install(cx, mode, &Tokens::neutral(mode));
+            install_menu(cx, StepsThrough);
+            cx.activate(true);
+            let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
+            let opened = cx.open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    ..Default::default()
+                },
+                |window, cx| {
+                    let view = cx.new(|cx| Gallery::new(mode, window, cx));
+                    window_root(view, window, cx)
+                },
+            );
+            if opened.is_err() {
+                cx.quit();
+            }
+        });
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+
+    use super::*;
+
+    #[gpui::test]
+    fn every_page_draws_in_both_modes(cx: &mut TestAppContext) {
+        for mode in [Mode::Light, Mode::Dark] {
+            cx.update(|cx| install(cx, mode, &Tokens::neutral(mode)));
+            let (gallery, cx) = cx.add_window_view(|window, cx| Gallery::new(mode, window, cx));
+            for (page, name) in Page::ALL {
+                gallery.update(cx, |gallery, cx| {
+                    gallery.page = page;
+                    cx.notify();
+                });
+                cx.run_until_parked();
+                assert!(cx.debug_bounds(name).is_some(), "{name} in {mode:?}");
+            }
         }
-    });
+    }
 }
