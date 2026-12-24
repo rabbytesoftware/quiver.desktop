@@ -27,6 +27,7 @@ pub mod native_menu;
 mod release_vars;
 mod secrets;
 mod settings;
+pub(crate) mod termination;
 
 pub use arrow_host::CoreUpstream;
 pub use arrow_windows::{

@@ -42,7 +42,7 @@ one intentional deviation.
 | # | Behaviour | Native home | Status | Evidence |
 |---|---|---|---|---|
 | C1 | Daemon console: log stream, exec, cancel, 403/400 refusals | core-client::console + state::console | done | core-client console tests, quiver-state console controller tests; e2e `console` (PASS) |
-| M1 | macOS menu (no Undo/Redo, Close kept) | platform::menu + app | done | platform::menu tests; `crates/quiver-app/src/menu.rs`; macOS not run |
+| M1 | macOS menu (no Undo/Redo, Close kept) | platform::menu + app | done | platform::menu tests; `crates/quiver-app/src/menu/`; macOS not run |
 | W1 | Window 1200x800, min 800x600, title Quiver | app | done | quiver-platform window spec; window opens at 1200x800 (screenshots) |
 | W2 | No tray, no deep links, no single-instance (none exist today) | - | done | none existed; none added |
 ## Features (src/features)

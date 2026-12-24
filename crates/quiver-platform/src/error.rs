@@ -19,6 +19,8 @@ pub enum Error {
     },
     #[error("secret store: {0}")]
     Secret(String),
+    #[error("the window's blur: {0}")]
+    Blur(String),
     #[error("no home directory could be determined for this user")]
     NoHome,
 }

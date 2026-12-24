@@ -13,11 +13,18 @@ workspace = true
 keyring.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+raw-window-handle = "0.6"
 thiserror.workspace = true
 url = "2"
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSAppearance", "NSButton", "NSControl", "NSResponder", "NSView", "NSWindow", "objc2-core-foundation"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSGeometry", "NSString", "objc2-core-foundation"] }
+window-vibrancy = "0.8"
 
 [dev-dependencies]
 tempfile.workspace = true
