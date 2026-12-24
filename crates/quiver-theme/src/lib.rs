@@ -10,12 +10,14 @@ mod painted;
 mod signals;
 mod tint;
 mod tokens;
+mod window_coat;
 
 pub use backing::window_backing;
 pub use color::{Color, Oklch};
 pub use contrast::{contrast, ink_on, NEAR_BLACK};
 pub use layout::{FontFamily, Layout, Radius, TypeScale, LAYOUT};
-pub use painted::{conditions, is_painted, painted_tokens};
+pub use painted::{conditions, painted_tokens};
 pub use signals::Signals;
 pub use tint::Tint;
 pub use tokens::{Mode, Tokens};
+pub use window_coat::WindowCoat;

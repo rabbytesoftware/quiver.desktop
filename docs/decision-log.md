@@ -116,27 +116,35 @@ Zen Browser 1.24.3b. Quiver takes that working code with its tests instead of wr
 - `deny.toml` already allowed MPL-2.0; the two crates now say `MIT AND MPL-2.0`.
 - `quiver-theme` is built optimised in the dev profile: it works through every pixel of a picture.
 
-## 2026-12-23 — On Windows the window lays a veil over the blur
+## 2026-12-23 — What is painted behind the window
 
-The window is see-through on macOS and Windows and opaque on Linux, as Crowbar's is. macOS tints the glass for light or
-dark; GPUI's blur on Windows does not, so dark text could stand on a black wallpaper. `Backing::Untinted` names that
-glass, and `WindowPaint` first paints the ground Crowbar assumes for the mode, at 0.60 in light and 0.35 in dark
-(`crates/quiver-theme/src/gradient/backdrop/veil.rs`). The ink of a Manual theme is solved over that veil with a black
-and with a white desktop behind it. macOS keeps Crowbar's values.
+The window is see-through on macOS and Windows and opaque on Linux, as Crowbar's is. `WindowCoat` in `quiver-theme` says
+what lies behind the sidebar and the page, and `WindowPaint` paints it:
 
-Measured in steps of 0.05, over pure black and pure white, the lower of the two (1.00 hides the desktop):
+- **Manual** is Crowbar's gradient and texture. With no colours picked it is Crowbar's blank: clear in light and black at
+  0.4 in dark on a see-through window, the greys 233 and 19 on an opaque one.
+- **Auto** paints the ground of the art's tint at the strength Crowbar gives a picked colour at its default, 0.454, and
+  solid on Linux. Grey art paints the blank.
+- **Windows** gets a veil below that. macOS tints its glass for light or dark; GPUI's blur on Windows does not, so dark
+  text could stand on a black wallpaper. `Backing::Untinted` names that glass, and its veil is the ground Crowbar assumes
+  for the mode, at 0.60 in light and 0.35 in dark (`crates/quiver-theme/src/gradient/backdrop/veil.rs`). The ink of a
+  Manual theme is solved over the veil with a black and with a white desktop behind it. macOS keeps Crowbar's values.
+
+Lowest contrast on Windows over pure black and pure white, in steps of 0.05 (a veil of 1.00 hides the desktop):
 
 | Look | Rule | Light | Dark |
 | --- | --- | --- | --- |
-| Nothing picked, Auto | main text 4.5:1 | 0.60 (4.74) | 0.35 (4.51) |
-| Nothing picked, Auto | muted text 3.8:1 on a row's wash too | 0.95 (3.99) | 0.80 (4.13) |
+| No colour picked, Auto with grey art | main text 4.5:1 | 0.60 (4.77) | 0.35 (4.54) |
+| Auto, hues around the circle | main text 4.5:1 at the pair above | 8.33 | 4.87 |
+| All of these | muted text 3.8:1 on a row's wash too | 0.95 (4.05) | 0.80 (4.13) |
 | Manual, every preset that can | main text 4.5:1 | 0.90 | 1.00 |
 | Manual, every preset that can | muted text 3.8:1 on a row's wash too | 1.00 | 1.00 |
 
-- **Muted text at 0.60 and 0.35** gets 1.93:1 in light and 2.24:1 in dark, and 1.68:1 and 1.85:1 on a row's wash.
+- **Muted text at 0.60 and 0.35** gets 1.96:1 in light and 2.28:1 in dark with no colour (1.70 and 1.88 on a row's
+  wash), and 3.40:1 and 2.43:1 in Auto with coloured art (2.89 and 1.99).
 - **Manual at 0.60 and 0.35**, over the 63 presets at strengths 0.3, 0.55 and 0.8 with the sidebar on either side: 37 of
   378 looks in light and 230 of 378 in dark have main text under 4.5:1 (lowest 3.42 and 2.16).
 - **Manual at 1.00** still leaves 1 look in light (4.47) and 36 in dark (lowest 3.58) under 4.5:1. All blend three
   colours: one ink cannot read on all of them, and the same is true in Crowbar.
-- `quiver-theme`'s tests hold the first row for the pair in use. The final pair is chosen on a Windows machine with real
-  wallpapers.
+- `quiver-theme`'s tests hold the first two rows for the pair in use. The final pair is chosen on a Windows machine with
+  real wallpapers.

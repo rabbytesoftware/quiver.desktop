@@ -19,18 +19,18 @@ pub fn conditions(
     Conditions::new(scheme, backing)
 }
 
-pub fn is_painted(theme: &SpaceTheme) -> bool {
-    theme.color_count() > 0 || theme.texture().opacity() > 0.0
+pub(crate) fn mode_of(conditions: Conditions) -> Mode {
+    match conditions.scheme() {
+        Scheme::Light => Mode::Light,
+        Scheme::Dark => Mode::Dark,
+    }
 }
 
 pub fn painted_tokens(
     theme: &SpaceTheme,
     conditions: Conditions,
 ) -> Tokens {
-    let mode = match conditions.scheme() {
-        Scheme::Light => Mode::Light,
-        Scheme::Dark => Mode::Dark,
-    };
+    let mode = mode_of(conditions);
     let neutral = Tokens::neutral(mode, conditions.backing());
     let solved = Solved::of(theme, conditions);
     let seen = neutral.with_pane_alpha(mode, pane_alpha(solved, conditions.backing()));

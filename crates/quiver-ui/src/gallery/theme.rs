@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context};
-use quiver_theme::conditions;
 use quiver_theme::gradient::Backing;
+use quiver_theme::{conditions, WindowCoat};
 
 use super::layout::section;
 use super::state::Gallery;
@@ -40,7 +40,8 @@ fn painted(
     backing: Backing,
     cx: &Context<Gallery>,
 ) -> AnyElement {
-    let theme = gallery.picker.read(cx).theme().clone();
+    let theme = gallery.picker.read(cx).theme();
+    let coat = WindowCoat::painted(theme, conditions(gallery.mode, backing));
     let id = match backing {
         Backing::Opaque => "g-opaque",
         Backing::Translucent => "g-see-through",
@@ -50,11 +51,7 @@ fn painted(
         .relative()
         .w(px(WIDTH))
         .h(px(HEIGHT))
-        .child(WindowPaint::new(
-            id,
-            theme,
-            conditions(gallery.mode, backing),
-        ))
+        .child(WindowPaint::new(id, coat))
         .into_any_element()
 }
 
