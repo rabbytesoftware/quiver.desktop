@@ -76,3 +76,6 @@ Then FINISHED with the new hash.
 
 ## 19:35Z
 26. The owner said yes to one addition in Core: `last_return` carries `job_id` when its run belongs to a job (left out otherwise). It comes on claude/atlantis-downloads of quiver.core. Read it, and take a program's own reason for a failed job only from the run with that job's id, also when Quiver was opened after the failure or another run ended since; if the id is another one or missing, show Core's sentence, as for a job without a reason. The read that is kept under the job's id stays as it is otherwise. Tests: the same id, another id, no id.
+
+## 19:36Z
+On 0fde7a41: `crates/quiver-app/src/views/arrow_page/settings_dialog/variables/saving.rs:79` puts the error of reading the arrow (`starts.has_left`) into `SavedChanges::refused`, which keeps `why.to_string()`, and `saving.rs:39` logs that reason as it is. So a line of the log again repeats what Core said, against point 17. The dialog may show it; the log should get `without_what_core_said()` or no reason from Core.
