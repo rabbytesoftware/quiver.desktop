@@ -139,3 +139,9 @@ One run for the joining session, which has no Core: take claude/atlantis-join at
 
 ## 22:49Z
 After the 25 runs, and before the smaller points: the whole set of scenarios on the joined Desktop. claude/atlantis-join at 0abd75f0 holds your 13b77cbe, the reason of a refused stop and "Waiting for ... to close". The Core for it is claude/atlantis-corejoin-downloads of quiver.core at f3c684fc (output and downloads joined; version switching and extensions aren't in it, so say which scenarios can't pass for that reason alone). Each scenario once; every one that fails three times more on its own. For each that fails: its message, the step, the last lines of both logs, and whether Desktop, Core or the scenario is wrong. needs_attention, update_running, failed_install and banner_name are the ones to look at first; no check is taken out because the app fails it. The smaller points are then built on 0abd75f0, not on your old branch point.
+
+## 23:23Z
+da6c51e9 is taken; it goes into claude/atlantis-join. Two things:
+1. Point 4 of before (the scenario for "Waiting for ... to close"): push what you have at once, so it isn't lost, marked in STATUS as not run if so. A Core with `waiting_for` exists: claude/atlantis-switch2 of quiver.core at 077ba18c (internal/api/v0/dto/download/job.go:15). Run the scenario 10 times against that Core with Desktop 0abd75f0: a switch while the app is open says whom it waits for in Downloads and on the page, goes on when the app is closed, and still says it after Core and Desktop were started again. Run version_picker with it 10 times too.
+2. When a Core with output, downloads and switching in one is there, I name it, and the whole set runs on it once more. Go on fetching this file; bound every long command with a timeout.
+A new rule of the owner, for everybody: never bring external libraries into Quiver's own code (no vendor folder, no copied or patched crate).
