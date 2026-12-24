@@ -45,3 +45,27 @@ pub(super) fn hero(
         .notice(notice)
         .children(actions::actions(view, page, controls, cx))
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{px, TestAppContext};
+    use serde_json::json;
+
+    use super::*;
+    use crate::views::arrow_page::testing::page_shown;
+    use crate::views::starting::testing::GAME;
+
+    #[gpui::test]
+    async fn a_name_of_short_words_stays_on_one_line(cx: &mut TestAppContext) {
+        for name in ["E2E Needs Tool", "E2E Broken"] {
+            let mut rig = page_shown(&[(GAME, None)], json!({"name": name}), cx).await;
+            for width in [800.0, 1200.0, 1440.0] {
+                rig.in_a_window_of(width);
+                let mut bounds = |id| rig.window.debug_bounds(id).unwrap();
+                let (card, words) = (bounds("arrow.hero"), bounds("arrow.hero.name"));
+                let fit = LargeCardFit::page(f32::from(card.size.width));
+                assert!(words.size.height < px(1.5 * fit.title), "{name} {width}");
+            }
+        }
+    }
+}
