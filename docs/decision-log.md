@@ -748,3 +748,9 @@ one.
 - GPUI's test dispatcher can lose a wake-up. It sees that nothing is queued and only then says how to wake it, so what
   another thread queues in between waits for ever, and the test hangs. A worker of the runtime that goes to rest
   therefore wakes the test itself, through `TestWaker`. What waits for an answer from the runtime calls `learn` first.
+
+## 2026-12-24 — The box a wrapped text stands in
+
+Taffy, which lays out for GPUI, measures a text in a row at the width of its longest word as well, and can keep that
+width while the height is that of the full width. The second line of a name then lay over the description. A column
+stretches the text to its own width, so the texts of the large card and of a dialog's header stand in `wrapping_box`.
