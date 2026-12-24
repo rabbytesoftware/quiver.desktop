@@ -27,7 +27,7 @@ mod lifecycle;
 pub mod native_menu;
 mod own_release;
 mod release_vars;
-mod saved_files;
+pub(crate) mod saved_files;
 mod secrets;
 mod settings;
 pub mod system_menu;

@@ -6,12 +6,15 @@ use super::tree::LibraryTree;
 use crate::observable::Store;
 use crate::persistence::{original_name, RecoverableStore};
 
+const NOTHING_IS_SAVED: &str = "nothing is saved for this host now";
+
 #[derive(Clone)]
 pub struct LibraryStore {
     tree: Store<LibraryTree>,
     saved: Arc<dyn RecoverableStore>,
     saving: Arc<Mutex<Saving>>,
     unreadable: Store<bool>,
+    unsaved_edits: Store<usize>,
 }
 
 impl LibraryStore {
@@ -21,6 +24,7 @@ impl LibraryStore {
             unreadable: Store::new(saved.was_unreadable()),
             saved,
             saving: Arc::default(),
+            unsaved_edits: Store::default(),
         };
         library.make_every_host_readable();
         library
@@ -32,6 +36,10 @@ impl LibraryStore {
 
     pub fn unreadable(&self) -> &Store<bool> {
         &self.unreadable
+    }
+
+    pub fn unsaved_edits(&self) -> &Store<usize> {
+        &self.unsaved_edits
     }
 
     pub fn is_of(
@@ -111,13 +119,25 @@ impl LibraryStore {
         &self,
         update: &CatalogUpdate<'_>,
     ) {
-        self.edit(|tree| tree.follow(update));
+        if let Err(error) = self.change_and_save(|tree| tree.follow(update)) {
+            log::error!("what a catalog changed in the library is not saved: {error}");
+        }
     }
 
     pub fn edit(
         &self,
         change: impl FnOnce(&mut LibraryTree),
     ) {
+        if let Err(error) = self.change_and_save(change) {
+            log::error!("an edit of the library is not saved: {error}");
+            self.unsaved_edits.update(|count| *count += 1);
+        }
+    }
+
+    fn change_and_save(
+        &self,
+        change: impl FnOnce(&mut LibraryTree),
+    ) -> Result<(), String> {
         let saving = self.saving();
         let has_changed = self.tree.update_quiet(|tree| {
             let before = tree.clone();
@@ -125,17 +145,12 @@ impl LibraryStore {
             *tree != before
         });
         if !has_changed {
-            return;
+            return Ok(());
         }
         self.tree.notify();
-        if *saving == Saving::On {
-            self.save();
-        }
-    }
-
-    fn save(&self) {
-        if let Err(error) = self.tree.snapshot().save(self.saved.as_ref()) {
-            log::error!("the library of this host could not be saved: {error}");
+        match *saving {
+            Saving::On => self.tree.snapshot().save(self.saved.as_ref()),
+            Saving::Off => Err(NOTHING_IS_SAVED.into()),
         }
     }
 }
@@ -280,6 +295,20 @@ mod tests {
         library.enter("home-lab");
         library.edit(|tree| tree.add_folder("folder-1", "Games"));
         assert_eq!(saved.written.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn every_edit_that_is_not_saved_counts_and_a_catalog_does_not() {
+        let library = LibraryStore::new(Arc::new(Stuck::default()));
+        library.enter(HOST);
+        library.follow(&ready(&[plain("a")], &[]));
+        assert_eq!(library.unsaved_edits().snapshot(), 0);
+        for count in [1, 2] {
+            library.edit(|tree| tree.toggle_children("a"));
+            assert_eq!(library.unsaved_edits().snapshot(), count);
+        }
+        library.edit(|_| {});
+        assert_eq!(library.unsaved_edits().snapshot(), 2);
     }
 
     #[test]

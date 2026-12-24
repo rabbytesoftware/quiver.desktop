@@ -211,6 +211,19 @@ mod tests {
     }
 
     #[test]
+    fn an_edit_that_did_not_reach_the_disk_counts_as_unsaved() {
+        let rig = Rig::with_folders();
+        let library = rig.library(HOST);
+        std::fs::create_dir(rig.path("library.json.tmp")).unwrap();
+        library.edit(|tree| tree.add_folder("folder-2", "Films"));
+        assert_eq!(library.unsaved_edits().snapshot(), 1);
+        std::fs::remove_dir(rig.path("library.json.tmp")).unwrap();
+        library.edit(|tree| tree.add_folder("folder-3", "Music"));
+        assert_eq!(library.unsaved_edits().snapshot(), 1);
+        assert_eq!(rig.folders(HOST), ["Music", "Films", "Games"]);
+    }
+
+    #[test]
     fn a_library_without_a_readable_form_starts_empty_and_is_saved_again() {
         let rig = Rig::with_folders();
         rig.write(b"nope");
