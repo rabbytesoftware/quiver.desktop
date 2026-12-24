@@ -124,6 +124,9 @@ impl<'a> Attempt<'a> {
         values: &mut RunValues,
     ) -> Result<StartAnswer> {
         self.starts.still_on(&self.request.host)?;
+        if self.request.action != Action::Restart {
+            self.later.mark_sent();
+        }
         self.register(detail).await?;
         let answer = self.send(detail, values).await?;
         if answer == StartAnswer::Sent {

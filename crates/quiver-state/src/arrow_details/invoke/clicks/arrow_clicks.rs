@@ -1,8 +1,7 @@
-use futures_util::future::{BoxFuture, FutureExt};
-use tokio::sync::watch;
+use futures_util::future::BoxFuture;
 
 use super::click::{Answer, Click};
-use super::LaterClicks;
+use super::{LaterClick, LaterClicks};
 use crate::arrow_details::banner::Action;
 use crate::arrow_details::invoke::{StartAnswer, StartRequest};
 use crate::extensions::RemovalAnswer;
@@ -10,10 +9,15 @@ use crate::Result;
 
 #[derive(Default)]
 pub(super) struct ArrowClicks {
-    start: Option<Click<StartRequest, StartAnswer>>,
+    starts: Vec<Click<StartRequest, StartAnswer>>,
     removal: Option<Click<(), RemovalAnswer>>,
-    any: watch::Sender<()>,
-    end: watch::Sender<()>,
+}
+
+fn seen_by_others(action: &Action) -> LaterClick {
+    match action {
+        Action::Stop => LaterClick::End,
+        _ => LaterClick::Another,
+    }
 }
 
 impl ArrowClicks {
@@ -22,17 +26,14 @@ impl ArrowClicks {
         request: &StartRequest,
         begin: impl FnOnce(LaterClicks) -> BoxFuture<'static, Result<StartAnswer>>,
     ) -> Answer<StartAnswer> {
-        let last = self.start.as_ref();
-        if let Some(answer) = last.and_then(|click| click.answer_under_way(request)) {
+        self.starts.retain(Click::is_under_way);
+        let others = self.starts.iter().filter(|click| click.request != *request);
+        others.for_each(|click| click.later.note(seen_by_others(&request.action)));
+        if let Some(answer) = self.starts.iter().find_map(|click| click.join(request)) {
             return answer;
         }
-        self.any.send_replace(());
-        if request.action == Action::Stop {
-            self.end.send_replace(());
-        }
-        let later = LaterClicks::new(self.any.subscribe(), self.end.subscribe());
-        let answer = begin(later).shared();
-        self.start = Some(Click::new(request.clone(), &answer));
+        let (click, answer) = Click::begin(request.clone(), begin);
+        self.starts.extend(click);
         answer
     }
 
@@ -40,14 +41,75 @@ impl ArrowClicks {
         &mut self,
         begin: impl FnOnce() -> BoxFuture<'static, Result<RemovalAnswer>>,
     ) -> Answer<RemovalAnswer> {
-        self.any.send_replace(());
-        self.end.send_replace(());
+        let starts = self.starts.iter();
+        starts.for_each(|click| click.later.note(LaterClick::End));
         let last = self.removal.as_ref();
-        if let Some(answer) = last.and_then(|click| click.answer_under_way(&())) {
+        if let Some(answer) = last.and_then(|click| click.join(&())) {
             return answer;
         }
-        let answer = begin().shared();
-        self.removal = Some(Click::new((), &answer));
+        let (click, answer) = Click::begin((), |_| begin());
+        self.removal = click;
         answer
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use futures_util::future::FutureExt;
+
+    use super::*;
+
+    fn click(
+        clicks: &mut ArrowClicks,
+        action: Action,
+        is_sent: bool,
+    ) -> Answer<StartAnswer> {
+        let request = StartRequest::new("local", "game@stable", action);
+        clicks.begin_or_join_start(&request, |later| {
+            let work = async move {
+                if is_sent {
+                    later.mark_sent();
+                }
+                later.given_up().await;
+                Ok(StartAnswer::UpToDate)
+            };
+            work.boxed()
+        })
+    }
+
+    #[test]
+    fn a_run_goes_on_when_the_last_click_is_the_same_again() {
+        let mut clicks = ArrowClicks::default();
+        let first = click(&mut clicks, Action::Start, false);
+        assert_eq!(first.clone().now_or_never(), None);
+        drop(click(&mut clicks, Action::Stop, false));
+        let third = click(&mut clicks, Action::Start, false);
+        assert!(first.ptr_eq(&third));
+        assert_eq!(first.now_or_never(), None);
+    }
+
+    #[test]
+    fn a_run_that_gave_up_is_never_the_answer_to_a_new_click() {
+        let mut clicks = ArrowClicks::default();
+        let first = click(&mut clicks, Action::Start, false);
+        let stop = click(&mut clicks, Action::Stop, false);
+        let given_up = Some(Ok(StartAnswer::UpToDate));
+        assert_eq!(first.clone().now_or_never(), given_up);
+        let third = click(&mut clicks, Action::Start, false);
+        assert!(!first.ptr_eq(&third));
+        assert_eq!(third.now_or_never(), None);
+        assert_eq!(stop.now_or_never(), given_up);
+    }
+
+    #[test]
+    fn a_run_that_was_sent_before_a_stop_is_not_the_one_clicked_after_it() {
+        let mut clicks = ArrowClicks::default();
+        let first = click(&mut clicks, Action::Start, true);
+        assert_eq!(first.clone().now_or_never(), None);
+        assert!(first.ptr_eq(&click(&mut clicks, Action::Start, true)));
+        let _stop = click(&mut clicks, Action::Stop, false);
+        let third = click(&mut clicks, Action::Start, true);
+        assert!(!first.ptr_eq(&third));
+        assert_eq!(first.now_or_never(), None);
     }
 }

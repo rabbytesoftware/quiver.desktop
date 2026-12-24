@@ -38,7 +38,7 @@ impl Attempt<'_> {
         }
         tokio::select! {
             biased;
-            () = self.later.another() => Err(Error::Replaced { namespace }),
+            () = self.later.given_up() => Err(Error::Replaced { namespace }),
             answer = timeout_at(until, answer) => {
                 answer.unwrap_or(Err(Error::KeychainSilent { namespace }))
             }

@@ -177,6 +177,7 @@ The system can show a question for the keychain and keep it open for minutes. On
   the restart cancels its start. Another method doesn't, unless the start is waiting for a secret.
 - The same click on an arrow, while the first is under way, gets the answer of the first. That goes for Uninstall too.
   Another click replaces a run that waits for a secret. A stop is never replaced.
+- A run gives up only while the last click is another one. A Start after a Start and a Stop is never lost.
 - A run reads the file again after the keychain answered. When its accounts changed meanwhile, it asks for the new ones.
 
 Locks are taken in this order, and none is held while one before it is taken: `seen` of a host's messages, `writing`,

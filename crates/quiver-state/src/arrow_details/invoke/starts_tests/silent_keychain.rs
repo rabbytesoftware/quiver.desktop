@@ -366,3 +366,41 @@ async fn a_second_click_on_uninstall_gets_the_answer_of_the_first() {
     let all = json!({"GAME_PORT": "25565", "TOKEN": "hunter2"});
     assert_eq!(rig.posts(), [sent("uninstall", all)]);
 }
+
+#[tokio::test]
+async fn a_start_after_a_stop_is_not_lost_with_the_start_before_it() {
+    let (rig, secrets) = filled_rig(ONLY_TO_RUN).await;
+    let question = next_question(&secrets);
+    let click = backup();
+    let then = async {
+        question.is_open.await.unwrap();
+        rig.ask(Action::Stop).await;
+        let answer = async { question.answer.send(()).unwrap() };
+        tokio::join!(rig.starts.start(&click), answer).0
+    };
+    let (_, third) = tokio::join!(rig.starts.start(&click), then);
+    assert_eq!(third, Ok(StartAnswer::Sent));
+    let stop = sent("stop", json!({"GAME_PORT": "25565"}));
+    let all = json!({"GAME_PORT": "25565", "TOKEN": "hunter2"});
+    assert_eq!(rig.posts(), [stop, sent("backup", all)]);
+}
+
+#[tokio::test]
+async fn a_restart_clicked_again_after_a_stop_still_starts() {
+    let (rig, _) = filled_rig(KeychainLimits::default()).await;
+    stops_slowly(&rig);
+    let click = request(Action::Restart);
+    let then = async {
+        until_it_stops(&rig).await;
+        rig.ask(Action::Stop).await;
+        let again = rig.starts.start(&click);
+        let ready = async { rig.becomes(ArrowState::Ready) };
+        tokio::join!(again, ready).0
+    };
+    let answers = tokio::join!(rig.starts.start(&click), then);
+    let both = (Ok(StartAnswer::Sent), Ok(StartAnswer::Sent));
+    assert_eq!(answers, both);
+    let methods = ["stop", "stop", "execute"].map(|method| format!("{RUN}/{method}"));
+    let paths: Vec<String> = rig.posts().into_iter().map(|(path, _)| path).collect();
+    assert_eq!(paths, methods);
+}

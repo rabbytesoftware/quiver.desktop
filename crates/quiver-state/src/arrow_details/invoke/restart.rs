@@ -4,6 +4,7 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 use super::attempt::Attempt;
+use super::clicks::LaterClick;
 use super::run_values::RunValues;
 use super::StartAnswer;
 use crate::arrow_details::banner::STOP;
@@ -111,11 +112,12 @@ impl Attempt<'_> {
             return Ok(StartAnswer::FixValues(invalid));
         }
         self.starts.still_on(&self.request.host)?;
-        if self.later.has_end() {
+        if self.later.gives_up_after(LaterClick::End) {
             return Err(Error::Replaced {
                 namespace: namespace.clone(),
             });
         }
+        self.later.mark_sent();
         self.mutations
             .execute_arrow(namespace, &values.variables)
             .await?;

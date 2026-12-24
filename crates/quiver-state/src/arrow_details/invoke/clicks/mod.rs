@@ -1,6 +1,9 @@
 mod arrow_clicks;
 mod click;
+mod later_click;
 mod later_clicks;
+mod progress;
+mod stage;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -9,6 +12,7 @@ use futures_util::future::BoxFuture;
 
 use self::arrow_clicks::ArrowClicks;
 use self::click::Answer;
+pub(super) use self::later_click::LaterClick;
 pub(super) use self::later_clicks::LaterClicks;
 use super::{StartAnswer, StartRequest};
 use crate::extensions::RemovalAnswer;
