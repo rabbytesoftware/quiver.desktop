@@ -1,3 +1,5 @@
+use std::thread;
+
 use gtk::glib::prelude::ObjectExt as _;
 use gtk::prelude::GtkSettingsExt as _;
 use quiver_platform::motion::MotionPreference;
@@ -10,12 +12,23 @@ pub(super) struct GtkMotion;
 
 impl GtkMotion {
     pub fn told_to(tell: impl Fn(MotionPreference) + Send + 'static) -> Result<Self, String> {
-        gtk_thread::post(Box::new(move || match gtk::Settings::default() {
-            Some(settings) => follow(&settings, tell),
-            None => log::warn!("GTK does not say how much motion is wanted"),
-        }))?;
+        thread::Builder::new()
+            .name("quiver-motion".into())
+            .spawn(move || {
+                if let Err(error) = follow_once_gtk_runs(tell) {
+                    log::warn!("how much motion is wanted is not known: {error}");
+                }
+            })
+            .map_err(|error| error.to_string())?;
         Ok(Self)
     }
+}
+
+fn follow_once_gtk_runs(tell: impl Fn(MotionPreference) + Send + 'static) -> Result<(), String> {
+    gtk_thread::post(Box::new(move || match gtk::Settings::default() {
+        Some(settings) => follow(&settings, tell),
+        None => log::warn!("GTK does not say how much motion is wanted"),
+    }))
 }
 
 fn follow(

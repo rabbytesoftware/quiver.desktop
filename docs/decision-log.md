@@ -725,6 +725,8 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   with an id, so what a person did in an open dialog would be lost when the setting changes.
 - Windows sends `WM_SETTINGCHANGE` only to top-level windows, not to message-only ones. Quiver's own windows belong to
   GPUI, so a window that is never shown listens for it. It isn't visible, so it counts for nothing in `presence`.
+- On Linux GTK used to start with the first menu or page. It now starts with Quiver, because it has the setting. The
+  window doesn't wait for it: a thread of its own does.
 - On Linux it is read as Crowbar reads it, from GTK's settings
   (`app/desktop/crates/webview/src/backend/native/linux/desktop_settings.rs`), and the names of `MotionPreference` are
   those of `app/desktop/crates/platform/src/motion_preference.rs` in https://github.com/char2cs/crowbar, which is under
