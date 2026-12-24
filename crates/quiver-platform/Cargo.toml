@@ -42,3 +42,6 @@ windows = { workspace = true, features = ["Win32_Globalization", "Win32_System_L
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3"
