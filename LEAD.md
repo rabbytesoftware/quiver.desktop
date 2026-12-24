@@ -124,3 +124,11 @@ Then FINISHED with the hash.
 5f001728 is being reviewed. Meanwhile, small:
 41. docs/e2e.md:102 still says `collection.follow` with the state `checked`; since 37 a followed collection reports `collection.unfollow` (views/collection/parts/hero.rs:18-19). Look for other ids that 32 to 40 changed, in docs/e2e.md and in the scenarios of e2e/.
 42. arrow_page/tests/where_the_keyboard_goes.rs:47 stops after the first Enter; let it go on: Enter twice, then Tab.
+
+## 20:28Z
+From the last review of the code at 5f001728: 33 to 40 are mended, four small things are left. The review of the behaviour still runs. Paths under crates/.
+43. quiver-app/src/views/sidebar/hosts/tests.rs:412-429, `the_tab_of_a_removed_host_leaves_the_keyboard_to_the_rail`, passes without any place, since the rail is the first stop of the window. Test it where a control stands before the rail (in the kit), or compare what holds the keyboard right after the removal with the rail's own holder.
+44. (30) quiver-app/src/views/sidebar/tree/mod.rs:155: Retry in the row that says a host can't be reached takes the keyboard, but `around_the_holder` (98-135) knows only folders and arrows, so it is lost when the row is scrolled out of view. Any row that can hold it counts.
+45. quiver-app/src/shell/mod.rs:158: the holder of the whole window has the tab index 0 outside the groups, and the frame is a group at -1 (app_frame.rs:26-30), so Tab from it goes to the first control or to the toast's X instead of on. Give it the order that lets Tab go on from where the control was; if the whole window can't know that, say what it does and test that. The same for the header of an arrow's window. A test for both.
+46. (32) quiver-ui/src/presses.rs:41-46: when the release never comes, because the window loses the focus while the key is held, the press stays armed for a later lone release. Any release of Enter or Space in the window takes it, and losing the focus does too.
+Then FINISHED with the hash.
