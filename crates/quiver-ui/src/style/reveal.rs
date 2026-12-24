@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{canvas, px, App, Bounds, Canvas, ElementId, Pixels, Point, Window};
+use gpui::{canvas, px, App, Bounds, Canvas, ElementId, Pixels, Point, ScrollHandle, Window};
 
 use crate::style::ids::child_id;
 
@@ -23,7 +23,24 @@ pub(crate) fn revealed(
     .size_full()
 }
 
-pub(crate) fn scrolled_to(
+pub(crate) fn revealing(handle: ScrollHandle) -> impl IntoElement {
+    canvas(
+        move |_, window, cx| {
+            let Some(wanted) = window.take_autoscroll() else {
+                return;
+            };
+            let to = scrolled_to(wanted, handle.bounds(), handle.offset());
+            if to != handle.offset() {
+                handle.set_offset(to);
+                window.defer(cx, |window, _| window.refresh());
+            }
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+}
+
+fn scrolled_to(
     wanted: Bounds<Pixels>,
     view: Bounds<Pixels>,
     offset: Point<Pixels>,

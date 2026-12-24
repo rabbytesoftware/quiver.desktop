@@ -4,6 +4,7 @@ use gpui::{div, px, AnyElement, App, ElementId, ScrollHandle, Window};
 use crate::motion::glide::{entered, followed};
 use crate::motion::pace::Pace;
 use crate::style::ids::child_id;
+use crate::style::reveal::revealing;
 
 const ENTRANCE: Pace = Pace::spring(320);
 const SPRINGS_BACK: Pace = Pace::spring(300);
@@ -81,13 +82,18 @@ impl RenderOnce for RowTree {
             .children(self.rows)
             .child(div().flex_none().h(px(TAIL)));
         let selector = self.id.to_string();
-        div()
+        let list = div()
             .id(self.id)
             .debug_selector(move || selector)
             .size_full()
             .overflow_x_hidden()
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
-            .child(rows)
+            .child(rows);
+        div()
+            .relative()
+            .size_full()
+            .child(list)
+            .child(revealing(self.scroll))
     }
 }

@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{
-    div, px, transparent_black, AnyElement, App, Div, ElementId, FontWeight, Hsla, Interactivity,
-    SharedString, Stateful, StatefulInteractiveElement, Window,
+    div, px, transparent_black, AnyElement, App, Div, ElementId, FocusHandle, FontWeight, Hsla,
+    Interactivity, SharedString, Stateful, StatefulInteractiveElement, Window,
 };
 use quiver_theme::{FontFamily, Radius};
 
@@ -11,6 +11,7 @@ use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
+use crate::style::reveal::revealed;
 
 const HEIGHT: f32 = 36.0;
 pub(crate) const ROW_MARGIN_X: f32 = 6.0;
@@ -41,6 +42,7 @@ pub struct TreeRow {
     is_dimmed: bool,
     is_dragged: bool,
     is_marked: bool,
+    focus: Option<FocusHandle>,
 }
 
 impl TreeRow {
@@ -65,6 +67,7 @@ impl TreeRow {
             is_dimmed: false,
             is_dragged: false,
             is_marked: false,
+            focus: None,
         }
     }
 
@@ -124,6 +127,14 @@ impl TreeRow {
         self
     }
 
+    pub fn focus_through(
+        mut self,
+        focus: Option<FocusHandle>,
+    ) -> Self {
+        self.focus = focus;
+        self
+    }
+
     fn shows_trailing_at_rest(&self) -> bool {
         matches!(self.look, RowLook::Open | RowLook::Editing)
     }
@@ -153,10 +164,15 @@ impl RenderOnce for TreeRow {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let focus = keyed_focus(&self.id, window, cx);
-        let ring = focus
-            .is_focused(window)
-            .then(|| FocusRing::around(palette.tint, Radius::ROW, BORDER).element());
+        let focus = self
+            .focus
+            .clone()
+            .unwrap_or_else(|| keyed_focus(&self.id, window, cx));
+        let ring = focus.is_focused(window).then(|| {
+            let revealed = revealed(&self.id, window, cx);
+            let ring = FocusRing::around(palette.tint, Radius::ROW, BORDER);
+            ring.element().child(revealed)
+        });
         let hovered = window.use_keyed_state(child_id(&self.id, "hovered"), cx, |_, _| false);
         let is_reached = *hovered.read(cx) || focus.contains_focused(window, cx);
         let shows_trailing = self.shows_trailing_at_rest() || is_reached;

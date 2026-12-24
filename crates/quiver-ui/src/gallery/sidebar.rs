@@ -6,12 +6,14 @@ use super::layout::{gid, row, section};
 use super::state::Gallery;
 use crate::{
     ActiveQuiver, AppFrame, ArrowIcon, BuildReadout, DropLine, HostIcon, HostRail, HostStatus,
-    HostTab, Icon, IconName, ModeBar, ModeTab, NoticeRow, RowButton, RowFold, RowLook, SidebarGrip,
-    SidebarMeasure, SidebarPlace, SmallButton, SmallButtonLook, TreeRow,
+    HostTab, Icon, IconName, ModeBar, ModeTab, NoticeRow, RowButton, RowField, RowFold, RowLook,
+    RowTree, SidebarGrip, SidebarMeasure, SidebarPlace, SmallButton, SmallButtonLook, TreeRow,
 };
 
 const WIDTHS: [f32; 3] = [244.0, 294.0, 430.0];
 const TREE_WIDTH: f32 = 310.0;
+const TREE_HEIGHT: f32 = 200.0;
+const LONG_TREE: usize = 12;
 const TAIL: f32 = 28.0;
 const RAIL_HEIGHT: f32 = 420.0;
 const FRAME_WIDTH: f32 = 520.0;
@@ -53,6 +55,15 @@ pub(super) fn page(
         section(
             "Tree",
             vec![row("folder, notice", vec![tree(gallery, cx)], cx)],
+            cx,
+        ),
+        section(
+            "Row tree",
+            vec![row(
+                "scrolls to the focus",
+                vec![scrolling(gallery, cx)],
+                cx,
+            )],
             cx,
         ),
         section("Host rail", vec![row("left, right", rails.into(), cx)], cx),
@@ -183,6 +194,7 @@ fn tree(
     let inside = ["PostgreSQL", "Redis"].map(|name| {
         TreeRow::new(gid(format!("g-kid-{name}")), arrow_icon(), name).into_any_element()
     });
+    let field = RowField::new("g-editing.name", "Folder name", &gallery.folder_name);
     let tail = div()
         .relative()
         .h(px(TAIL))
@@ -195,7 +207,7 @@ fn tree(
         )
         .child(RowFold::new("g-fold", is_open, inside.len(), inside.into()))
         .child(
-            TreeRow::new("g-editing", Icon::new(IconName::FolderOpen), "Renamed")
+            TreeRow::new("g-editing", Icon::new(IconName::FolderOpen), field)
                 .look(RowLook::Editing)
                 .trailing(remove),
         )
@@ -207,6 +219,21 @@ fn tree(
             )),
         )
         .child(tail)
+        .into_any_element()
+}
+
+fn scrolling(
+    gallery: &Gallery,
+    cx: &Context<Gallery>,
+) -> AnyElement {
+    let rows = (1..=LONG_TREE).map(|number| {
+        let name = format!("Arrow {number}");
+        TreeRow::new(gid(format!("g-long-{number}")), arrow_icon(), name).into_any_element()
+    });
+    let tree = RowTree::new("g-long", &gallery.tree_scroll, rows.collect());
+    on_the_ground(cx)
+        .h(px(TREE_HEIGHT))
+        .child(tree)
         .into_any_element()
 }
 
