@@ -70,3 +70,11 @@ From the review of the code of 2a270348; 8 to 14 are mended. The review of the b
 18. services/native_alert/gtk_shield.rs has no test of its own; an X server allows one.
 19. Run the scenario of 14 once with the old order in the same boxes, for as many rounds as it takes to see the crash, up to 200, so that the 66 clean rounds can be told from luck. If it doesn't show, say so.
 Then FINISHED with the hash.
+
+## 20:08Z
+From the review of the behaviour of 2a270348; with 15 to 19 this is all of it. Its first and third point are 16 and 15.
+To 16: work on files runs on the GTK thread as well (page_downloads.rs, `begin` and `has_ended`: exists, reserve, rename), so a Downloads folder on a stalled network or FUSE mount is enough to hold it. A way that keeps the order: on close the page is stopped and the window taken off the screen at once, `on_window_should_close` answers no, and the window is removed by a task after `settled().await`; on quit the same with a limit.
+20. The files of a download are looked at, reserved and renamed on a thread of their own, not on the GTK thread, on each system where they run on a thread that draws.
+21. An alert takes the keyboard from other programs: services/native_alert/gtk_alert.rs:136 with gtk_shield.rs:34-40 calls `present_with_time` with the server's time at the first showing, which gets past the window manager's protection. A download that fails in the background then jumps in front of what the person types elsewhere, and their next Enter dismisses it unread. At first plain `present()`; the server's time only when Quiver's window is activated or the shield is clicked.
+22. quiver-platform/src/linux/window_shield.rs, `take_clicks`: the wheel counts as a click and pulls the dialog forward. Buttons 1 to 3 only.
+23. Linux with an input method: text that is composed goes straight to GPUI's input handler (its linux/x11/window.rs:1018-1026), past quiver-ui/src/surfaces/alerts/alert_guard.rs, into a field behind a question. While a window has an alert nothing in it holds the focus; afterwards it returns to where it was, by the one owner for this. The same for composed text on macOS and Windows, where the system doesn't hold the window anyway.
