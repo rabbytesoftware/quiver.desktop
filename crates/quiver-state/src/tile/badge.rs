@@ -1,10 +1,12 @@
 mod kind;
+mod of_card;
 mod policy;
 mod tile_badge;
 
 use crate::arrow_details::status::{RunState, StatusGlyph};
 
 pub use kind::TileBadgeKind;
+pub(super) use of_card::badge_of;
 pub use policy::BadgePolicy;
 pub use tile_badge::TileBadge;
 

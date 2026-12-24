@@ -250,6 +250,10 @@ The large card leaves out the "on disk" of the board: it would be the first numb
 ## 2026-12-24 — A card whose arrow has a job
 
 While a job of its arrow waits, downloads or runs its steps, a card does not offer the same again: Get, Install and
-Update go, from its button and from its menu, and Start goes too while a switch waits. The badge of an arrow that does
-nothing else says the job, in the words of the Downloads page (Waiting, Downloading, Paused, Installing). An arrow that
-runs keeps "Running". `CardJob` in `quiver-state` decides it for every page.
+Update go, from its button and from its menu, and Start goes too while a switch waits. Stop and Restart stay until the
+steps run. The badge of an arrow that does nothing else says the job, in the words of the Downloads page (Waiting,
+Downloading, Paused); once the steps run it has the board's own "Installing…" or "Updating…". An arrow that runs keeps
+"Running". `CardJob` in `quiver-state` decides it for every page.
+
+A method that runs on an arrow at rest gives its card "Working…" and no button, and its menu has only Open: Core
+refuses a start while anything runs. A method beside a running arrow leaves Open and Stop.

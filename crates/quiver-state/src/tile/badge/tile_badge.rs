@@ -17,6 +17,7 @@ impl TileBadge {
             TileBadgeKind::Stopping => design::TILE_STOPPING,
             TileBadgeKind::Uninstalling => design::TILE_UNINSTALLING,
             TileBadgeKind::Installing => design::TILE_INSTALLING,
+            TileBadgeKind::Working => design::TILE_WORKING,
             TileBadgeKind::Update => design::TILE_UPDATE,
             TileBadgeKind::Installed => design::TILE_INSTALLED,
             TileBadgeKind::NotInstalled => design::TILE_NOT_INSTALLED,

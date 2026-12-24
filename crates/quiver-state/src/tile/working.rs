@@ -13,6 +13,11 @@ pub(super) fn steps_done(entry: &ArrowEntry) -> Option<f32> {
     })
 }
 
+pub(super) fn runs_a_method_at_rest(entry: &ArrowEntry) -> bool {
+    let is_at_rest = matches!(entry.state, ArrowState::Ready | ArrowState::Outdated);
+    is_at_rest && entry.active_run.is_some()
+}
+
 impl TileInput {
     pub fn progress(
         &self,
@@ -56,6 +61,26 @@ mod tests {
             };
             let card = TileInput::from_arrow_entry(&row);
             assert_eq!(card.progress(downloaded), share, "{state:?}");
+        }
+    }
+
+    #[test]
+    fn a_method_of_an_arrow_at_rest_is_told_apart_from_the_run_of_one_that_is_up() {
+        let run = || Some(ActiveRun::default());
+        for (state, active_run, is_working) in [
+            (ArrowState::Ready, run(), true),
+            (ArrowState::Outdated, run(), true),
+            (ArrowState::Ready, None, false),
+            (ArrowState::Running, run(), false),
+            (ArrowState::Updating, run(), false),
+        ] {
+            let row = ArrowEntry {
+                state,
+                active_run,
+                ..entry("github.com/a/b@stable", "B")
+            };
+            let card = TileInput::from_arrow_entry(&row);
+            assert_eq!(card.runs_a_method, is_working, "{state:?}");
         }
     }
 }

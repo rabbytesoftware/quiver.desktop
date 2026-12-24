@@ -15,7 +15,7 @@ impl CardJob {
     }
 
     pub fn has_started(self) -> bool {
-        self.stage == CardStage::Installing
+        self.stage.has_started()
     }
 
     pub fn allows(
@@ -24,7 +24,7 @@ impl CardJob {
     ) -> bool {
         match kind {
             ArrowActionKind::Execute => !self.has_started() && self.verb != DownloadVerb::Switch,
-            ArrowActionKind::Stop => !self.has_started(),
+            ArrowActionKind::Stop | ArrowActionKind::Restart => !self.has_started(),
             _ => false,
         }
     }
@@ -49,21 +49,21 @@ mod tests {
     use crate::domain::{DownloadJob, DownloadQueue, DownloadStage};
 
     #[test]
-    fn a_job_that_waits_leaves_the_start_and_the_stop_and_a_switch_only_the_stop() {
+    fn a_job_that_waits_leaves_what_runs_the_arrow_and_a_switch_no_start() {
         use ArrowActionKind::{Execute, Install, Reinstall, Restart, Stop, Update};
         use DownloadVerb::Switch;
         for (stage, verb, allowed) in [
             (
                 CardStage::Waiting,
                 DownloadVerb::Update,
-                vec![Execute, Stop],
+                vec![Restart, Execute, Stop],
             ),
             (
                 CardStage::Downloading,
                 DownloadVerb::Update,
-                vec![Execute, Stop],
+                vec![Restart, Execute, Stop],
             ),
-            (CardStage::Paused, Switch, vec![Stop]),
+            (CardStage::Paused, Switch, vec![Restart, Stop]),
             (CardStage::Installing, DownloadVerb::Update, vec![]),
         ] {
             let job = CardJob { stage, verb };

@@ -43,7 +43,7 @@ impl CardButton {
     }
 
     pub(super) fn of(input: &TileInput) -> Option<Self> {
-        if input.kind == TileKind::Collection {
+        if input.kind == TileKind::Collection || input.runs_a_method {
             return None;
         }
         let state = match input.state {
@@ -147,6 +147,10 @@ mod tests {
             user_installed: false,
             ..card(RunState::Ready)
         };
+        let working = TileInput {
+            runs_a_method: true,
+            ..card(RunState::Ready)
+        };
         let collection = TileInput {
             kind: TileKind::Collection,
             ..card(RunState::Ready)
@@ -155,6 +159,7 @@ mod tests {
             (nothing_to_run, None),
             (with_window, Some(CardButton::Open)),
             (found, Some(CardButton::Get)),
+            (working, None),
             (collection, None),
         ] {
             assert_eq!(CardButton::of(&input), expected, "{input:?}");

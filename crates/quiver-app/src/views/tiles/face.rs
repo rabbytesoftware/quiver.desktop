@@ -66,9 +66,12 @@ fn glyph(kind: &TileBadgeKind) -> Option<GlyphKind> {
         TileBadgeKind::Updating
         | TileBadgeKind::Stopping
         | TileBadgeKind::Uninstalling
-        | TileBadgeKind::Installing => Some(GlyphKind::Busy),
-        TileBadgeKind::Job(job) => job.has_started().then_some(GlyphKind::Busy),
-        TileBadgeKind::Installed | TileBadgeKind::NotInstalled | TileBadgeKind::Custom(_) => None,
+        | TileBadgeKind::Installing
+        | TileBadgeKind::Working => Some(GlyphKind::Busy),
+        TileBadgeKind::Installed
+        | TileBadgeKind::NotInstalled
+        | TileBadgeKind::Job(_)
+        | TileBadgeKind::Custom(_) => None,
     }
 }
 

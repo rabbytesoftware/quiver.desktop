@@ -24,6 +24,7 @@ pub struct TileInput {
     pub interface: Interface,
     pub steps_done: Option<f32>,
     pub job: Option<CardJob>,
+    pub runs_a_method: bool,
     pub page_of: Option<String>,
     pub host_platform: Option<String>,
 }
@@ -52,6 +53,7 @@ impl TileInput {
             interface: Interface::None,
             steps_done: None,
             job: None,
+            runs_a_method: false,
             page_of: None,
             host_platform: None,
         }

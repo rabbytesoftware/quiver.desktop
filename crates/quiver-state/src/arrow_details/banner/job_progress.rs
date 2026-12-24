@@ -1,6 +1,6 @@
 use super::progress::share_done;
 use super::ProgressBlock;
-use crate::domain::{ActiveRun, DownloadJob, DownloadStage};
+use crate::domain::{ActiveRun, DownloadJob};
 use crate::downloads::{
     amounts, job_buttons, Amounts, CardStage, DownloadFacts, HostDownloads, JobStep,
 };
@@ -55,13 +55,13 @@ pub fn job_block(
 }
 
 pub fn has_started(job: &DownloadJob) -> bool {
-    job.stage == DownloadStage::Installing
+    CardStage::of(job, false).has_started()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{example_steps, DownloadProgress, DownloadVerb, StepStatus};
+    use crate::domain::{example_steps, DownloadProgress, DownloadStage, DownloadVerb, StepStatus};
     use crate::downloads::JobButton;
 
     fn job(

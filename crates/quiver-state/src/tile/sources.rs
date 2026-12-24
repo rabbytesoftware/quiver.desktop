@@ -1,6 +1,6 @@
 use super::badge::BadgePolicy;
 use super::model::{TileInput, TileKind};
-use super::working::steps_done;
+use super::working::{runs_a_method_at_rest, steps_done};
 use super::{Interface, Marks};
 use crate::arrow_details::RunState;
 use crate::domain::{ArrowEntry, CollectionListItem, SearchEntry};
@@ -25,6 +25,7 @@ impl TileInput {
             interface: Interface::from(entry),
             marks: Marks::from(entry),
             steps_done: steps_done(entry),
+            runs_a_method: runs_a_method_at_rest(entry),
             ..Self::arrow(&entry.namespace, &entry.name)
         }
     }

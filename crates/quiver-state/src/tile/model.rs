@@ -5,9 +5,8 @@ mod tile_art;
 mod tile_input;
 mod tile_kind;
 
-use super::badge::{badge_for, TileBadge, TileBadgeKind};
+use super::badge::{badge_of, TileBadge};
 use super::{CardButton, TileCorner};
-use crate::arrow_details::{RunState, StatusGlyph};
 use crate::domain::InferenceConfidence;
 use crate::namespace::{bare_namespace, owner_of};
 
@@ -51,7 +50,7 @@ pub fn build_tile(input: &TileInput) -> TileModel {
         target: input.target(),
         kind: input.kind,
         art: art(input),
-        badge: badge(input),
+        badge: badge_of(input),
         caption: input.description.clone(),
         version: input.version.clone(),
         button: CardButton::of(input),
@@ -84,45 +83,12 @@ fn publisher(input: &TileInput) -> Option<String> {
     (!is_extension).then(|| owner_of(bare_namespace(&input.namespace)).to_owned())
 }
 
-fn badge(input: &TileInput) -> Option<TileBadge> {
-    if let Some(label) = &input.custom_badge {
-        return Some(TileBadge {
-            kind: TileBadgeKind::Custom(label.clone()),
-            glyph: None,
-        });
-    }
-    let state = input.state?;
-    if let Some(job) = input.job.filter(|_| is_at_rest(input, state)) {
-        return Some(TileBadge {
-            kind: TileBadgeKind::Job(job),
-            glyph: job.has_started().then_some(StatusGlyph::Busy),
-        });
-    }
-    badge_for(
-        state,
-        input.user_installed,
-        input.update_ahead,
-        input.policy,
-    )
-}
-
-fn is_at_rest(
-    input: &TileInput,
-    state: RunState,
-) -> bool {
-    !input.user_installed
-        || matches!(
-            state,
-            RunState::Absent | RunState::Removed | RunState::Ready | RunState::Outdated
-        )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{DownloadVerb, Extends};
-    use crate::downloads::{CardJob, CardStage};
-    use crate::tile::{BadgePolicy, Marks};
+    use crate::arrow_details::RunState;
+    use crate::domain::Extends;
+    use crate::tile::{BadgePolicy, Marks, TileBadgeKind};
 
     fn installed(state: RunState) -> TileInput {
         TileInput {
@@ -220,44 +186,6 @@ mod tests {
                 .kind,
             TileBadgeKind::Running
         );
-    }
-
-    #[test]
-    fn an_arrow_at_rest_shows_its_job_and_one_that_runs_shows_that() {
-        let job = |stage| CardJob {
-            stage,
-            verb: DownloadVerb::Update,
-        };
-        let badge = |state, stage| {
-            build_tile(&TileInput {
-                job: Some(job(stage)),
-                ..installed(state)
-            })
-            .badge
-        };
-        let shown = |stage, glyph| {
-            Some(TileBadge {
-                kind: TileBadgeKind::Job(job(stage)),
-                glyph,
-            })
-        };
-        for state in [
-            RunState::Absent,
-            RunState::Removed,
-            RunState::Ready,
-            RunState::Outdated,
-        ] {
-            for (stage, glyph) in [
-                (CardStage::Waiting, None),
-                (CardStage::Installing, Some(StatusGlyph::Busy)),
-            ] {
-                assert_eq!(badge(state, stage), shown(stage, glyph), "{state:?}");
-            }
-        }
-        for state in [RunState::Running, RunState::Detached, RunState::Updating] {
-            let alone = build_tile(&installed(state)).badge;
-            assert_eq!(badge(state, CardStage::Waiting), alone, "{state:?}");
-        }
     }
 
     #[test]

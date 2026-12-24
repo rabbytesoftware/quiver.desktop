@@ -30,6 +30,7 @@ pub const TILE_UPDATING: Key = Key::new("tile.badge.updating");
 pub const TILE_STOPPING: Key = Key::new("tile.badge.stopping");
 pub const TILE_UNINSTALLING: Key = Key::new("tile.badge.uninstalling");
 pub const TILE_INSTALLING: Key = Key::new("tile.badge.installing");
+pub const TILE_WORKING: Key = Key::new("tile.badge.working");
 pub const TILE_UPDATE: Key = Key::new("tile.badge.update");
 pub const TILE_INSTALLED: Key = Key::new("tile.badge.installed");
 pub const TILE_INSTALLED_VERSION: Key = Key::new("tile.heading.installed");
@@ -127,6 +128,7 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
     (TILE_STOPPING, Message::Text("Stopping…")),
     (TILE_UNINSTALLING, Message::Text("Uninstalling…")),
     (TILE_INSTALLING, Message::Text("Installing…")),
+    (TILE_WORKING, Message::Text("Working…")),
     (TILE_UPDATE, Message::Text("Update")),
     (TILE_INSTALLED, Message::Text("Installed")),
     (

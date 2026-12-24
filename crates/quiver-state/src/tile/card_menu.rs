@@ -1,8 +1,7 @@
 use super::TileInput;
 use crate::arrow_details::banner::{available_methods, Situation};
-use crate::arrow_details::{facts_from_detail, ArrowFacts, RunState};
+use crate::arrow_details::{facts_from_detail, ArrowActionKind, ArrowFacts, RunState};
 use crate::domain::{is_quiver_own_component, ArrowDetail};
-use crate::downloads::CardJob;
 use crate::sidebar::{ArrowMenu, MenuCommand, MenuLine};
 
 impl TileInput {
@@ -15,8 +14,9 @@ impl TileInput {
             || self.facts(),
             |detail| facts_from_detail(detail, platform),
         );
-        let is_worked_on = detail.is_some_and(is_worked_on);
-        if is_worked_on || (self.job.is_some() && !self.has_installed(&facts)) {
+        let situation = detail.map(|detail| Situation::of(detail, None));
+        let is_at_work = situation.map_or(self.runs_a_method, |now| now == Situation::Working);
+        if is_at_work || (self.job.is_some() && !self.has_installed(&facts)) {
             return ArrowMenu::of_card_at_work();
         }
         if !self.user_installed {
@@ -29,7 +29,23 @@ impl TileInput {
             methods: &methods,
             interface: self.interface,
         };
-        carried_out(menu.of_card(), self.job)
+        let is_beside_a_method = situation == Some(Situation::MethodBeside);
+        kept(menu.of_card(), |command| match is_beside_a_method {
+            true => self.carries_out(command) && leaves_a_method_alone(command),
+            false => self.carries_out(command),
+        })
+    }
+
+    fn carries_out(
+        &self,
+        command: &MenuCommand,
+    ) -> bool {
+        match command {
+            MenuCommand::OpenPage => true,
+            MenuCommand::Run(kind) => self.job.is_none_or(|job| job.allows(*kind)),
+            MenuCommand::RunMethod(_) => self.job.is_none_or(|job| !job.has_started()),
+            _ => false,
+        }
     }
 
     fn has_installed(
@@ -62,45 +78,33 @@ impl TileInput {
     }
 }
 
-fn is_worked_on(detail: &ArrowDetail) -> bool {
-    Situation::of(detail, None) == Situation::Working
+fn leaves_a_method_alone(command: &MenuCommand) -> bool {
+    matches!(
+        command,
+        MenuCommand::OpenPage | MenuCommand::Run(ArrowActionKind::Stop)
+    )
 }
 
-fn carried_out(
+fn kept(
     lines: Vec<MenuLine>,
-    job: Option<CardJob>,
+    is_kept: impl Fn(&MenuCommand) -> bool,
 ) -> Vec<MenuLine> {
-    let groups = lines.split(|line| *line == MenuLine::Separator);
-    MenuLine::separated(groups.map(|group| {
-        let kept = group.iter().filter(|line| is_carried_out(line, job));
-        kept.cloned().collect()
-    }))
-}
-
-fn is_carried_out(
-    line: &MenuLine,
-    job: Option<CardJob>,
-) -> bool {
-    let MenuLine::Item(item) = line else {
-        return false;
-    };
-    match &item.command {
-        MenuCommand::OpenPage => true,
-        MenuCommand::Run(kind) => job.is_none_or(|job| job.allows(*kind)),
-        MenuCommand::RunMethod(_) => job.is_none_or(|job| !job.has_started()),
+    let is_kept = |line: &&MenuLine| match line {
+        MenuLine::Item(item) => is_kept(&item.command),
         _ => false,
-    }
+    };
+    let groups = lines.split(|line| *line == MenuLine::Separator);
+    MenuLine::separated(groups.map(|group| group.iter().filter(is_kept).cloned().collect()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrow_details::ArrowActionKind;
     use crate::domain::{
         ActiveRun, ArrowLifecycle, ArrowRequirement, ArrowState, ArrowTarget, DownloadVerb,
         MethodKind, OfferedMethod,
     };
-    use crate::downloads::CardStage;
+    use crate::downloads::{CardJob, CardStage};
 
     const GAME: &str = "github.com/a/game@stable";
     const PLATFORM: &str = "linux/amd64";
@@ -195,7 +199,7 @@ mod tests {
 
     #[test]
     fn the_menu_leaves_out_what_the_job_of_the_arrow_already_does() {
-        use ArrowActionKind::{Execute, Stop, Update as RunUpdate};
+        use ArrowActionKind::{Execute, Restart, Stop, Update as RunUpdate};
         use CardStage::{Downloading, Installing, Paused, Waiting};
         use DownloadVerb::{Install, Switch, Update};
         use MenuCommand::{OpenPage, Run};
@@ -223,7 +227,7 @@ mod tests {
             (
                 ArrowState::Running,
                 job(Downloading, Update),
-                vec![OpenPage, Run(Stop), backup()],
+                vec![OpenPage, Run(Stop), Run(Restart), backup()],
             ),
             (
                 ArrowState::Ready,
@@ -233,7 +237,7 @@ mod tests {
             (
                 ArrowState::Running,
                 job(Waiting, Switch),
-                vec![OpenPage, Run(Stop), backup()],
+                vec![OpenPage, Run(Stop), Run(Restart), backup()],
             ),
             (ArrowState::Ready, job(Installing, Update), only_open()),
             (ArrowState::Updating, None, only_open()),
@@ -249,7 +253,7 @@ mod tests {
     }
 
     #[test]
-    fn a_found_card_with_a_job_and_an_arrow_whose_method_runs_are_only_opened() {
+    fn an_arrow_whose_method_runs_is_only_opened_or_stopped() {
         let found = TileInput {
             job: Some(CardJob {
                 stage: CardStage::Waiting,
@@ -257,16 +261,41 @@ mod tests {
             }),
             ..card(RunState::Absent, false)
         };
-        let busy = ArrowDetail {
-            active_run: Some(ActiveRun {
+        let backup = || {
+            Some(ActiveRun {
                 method: "backup".into(),
                 ..ActiveRun::default()
-            }),
+            })
+        };
+        let busy = ArrowDetail {
+            active_run: backup(),
             ..at_core(ArrowState::Ready)
         };
-        let kept = card(RunState::Ready, true);
-        for (card, detail) in [(&found, None), (&kept, Some(&busy))] {
-            assert_eq!(offered(card, detail), [MenuCommand::OpenPage]);
+        let beside = ArrowDetail {
+            side_run: backup(),
+            ..at_core(ArrowState::Running)
+        };
+        let kept = |state| TileInput {
+            host_platform: Some(PLATFORM.into()),
+            ..card(state, true)
+        };
+        let unread = TileInput {
+            runs_a_method: true,
+            ..kept(RunState::Ready)
+        };
+        let stop = MenuCommand::Run(ArrowActionKind::Stop);
+        let only_open = || vec![MenuCommand::OpenPage];
+        for (card, detail, expected) in [
+            (found, None, only_open()),
+            (kept(RunState::Ready), Some(&busy), only_open()),
+            (unread, None, only_open()),
+            (
+                kept(RunState::Running),
+                Some(&beside),
+                vec![MenuCommand::OpenPage, stop],
+            ),
+        ] {
+            assert_eq!(offered(&card, detail), expected, "{card:?}");
         }
     }
 }

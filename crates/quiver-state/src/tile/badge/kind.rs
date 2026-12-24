@@ -8,6 +8,7 @@ pub enum TileBadgeKind {
     Stopping,
     Uninstalling,
     Installing,
+    Working,
     Update,
     Installed,
     NotInstalled,
