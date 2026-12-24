@@ -1,9 +1,35 @@
-WORKING points 12 to 14
-2026-12-24T19:15:08Z
+QUESTION
+2026-12-24T19:35:36Z
 
 # Report
 
-Both pieces are built, on claude/atlantis-sidebar up to b86a3ee0 (24 commits after e5ae777f).
+Both pieces are built, on claude/atlantis-sidebar up to e71cdc1c (27 commits after e5ae777f).
+Points 13 to 18 are done. Point 12 is a question.
+
+## Question: point 12, the card of an extension that isn't in the library
+
+`quiver-state/src/tile/model/carrying.rs:5` lets no card be picked up whose `extends` is known, and its test in the base
+says so. Every card in the Extensions section has it (`arrow_details/page/shelf/extension_shelf.rs`, both lists), and so
+have those of search and collections. So a drag never starts there, and no line shows. A new test in
+`views/arrow_page/extensions/tests.rs` presses and pulls such a card; it fails when `can_be_carried` lets it go.
+The line that was found needs a `CarriedArrow` made by hand, or a card whose `extends` nobody told us. For the second,
+nothing can be known before the drop, and point 13 now forgets its place once the row is listed with its app.
+
+May a card of an extension be dragged into the library? I'd leave it as it is: extensions aren't dragged. If it may,
+`CarriedArrow` has to carry `extends`, the drop adds without a place, and that test turns around.
+
+## Since b86a3ee0, by the points of the notes
+
+13. A place is forgotten once its row is listed with its app.
+14. An answered read is kept with its host and is gone after a reset, so a read of another host ends no wait.
+15. The turn belongs to `removal::ask`. The question is made when its turn comes, and left out when the host changed or
+    the arrow can't be removed any more. Tests: one from Settings behind a dropped row, the other way round, and one that
+    waited until its arrow was gone. "From Settings" is `remove_from` as Settings calls it, not a click in the dialog.
+16. The body is a function of its own.
+17. A card of another host than the one shown does nothing.
+18. Both have a test. By a card it didn't dim until now: the row and its extensions dim, because the drop moves them.
+
+Each of these tests except 16's, which has none, was seen to fail without its fix.
 
 ## Since 1ac0d210: the two missing tests, no other change
 
@@ -45,23 +71,24 @@ Each has a test, except what is only drawn: the look of the landing place and th
 
 ## Checks
 
-| Command | Dragging, ebb7b042 | Both, b86a3ee0 |
+| Command | Dragging, ebb7b042 | Both, e71cdc1c |
 | --- | --- | --- |
 | `cargo fmt --all --check` | passed | passed |
 | `cargo clippy --workspace --all-targets -- -D warnings` | passed | passed |
-| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2663 passed, 0 failed, 1 skipped, in two steps, see below |
+| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2672 passed, 1 failed, 1 skipped |
 | `cargo test --workspace --doc` | passed | 0 passed, 0 failed, 1 skipped |
 | `cargo xtask check-layout`, `check-deps`, `check-ids` | passed | passed |
 | `cargo check --workspace --tests --target x86_64-pc-windows-msvc`, stand-in tools | passed, but not a clean run: its checkout changed meanwhile | passed |
 
-The one that failed on ebb7b042 is the unsteady test below. The skipped ones were skipped before.
+The one that failed, on both, is the first unsteady test below. On e71cdc1c the binary of quiver-state was run three more
+times, whole: 1188 passed, 0 failed, each time. The skipped ones were skipped before.
 
 Not run: `cargo test --workspace --no-fail-fast` as one command (the binaries were started side by side instead); the
 end-to-end scenarios, whose 24 tests in the count above skip themselves without their box; anything on macOS; the
 linking of the Windows build; the whole suite on e5ae777f.
 
 **An unsteady test of the base:** `silent_keychain::a_start_after_a_stop_is_not_lost_with_the_start_before_it` in
-quiver-state fails now and then (UnderWay in place of Sent). Repeated on e5ae777f: 4 of 120 runs. Here: 3 of 240. I
+quiver-state fails now and then (UnderWay in place of Sent). Repeated on e5ae777f: 4 of 120 runs. Here: 3 of 240, and once in the run on e71cdc1c. I
 changed nothing it uses, and left it.
 
 **Another one, in the arrow's Settings:** `settings_dialog::tests::an_extension_not_made_for_the_host_is_installed_anyway`
@@ -70,7 +97,7 @@ the binary of quiver-app was ended after its ten minutes. The 20 others passed t
 then run again twice, whole: 479 passed, 0 failed, 1 skipped, both times. I left the test as it is. Its waits have no
 time limit, so on a build server it would hold up the whole run.
 
-**Take b86a3ee0 for dragging too:** the reviews found faults in dragging that were fixed after ebb7b042. Of the last
+**Take e71cdc1c for dragging too:** the reviews found faults in dragging that were fixed after ebb7b042. Of the last
 commits only the newest was checked. Those before it need it: the change of the store and that of the app belong together.
 
 ## Dragging
