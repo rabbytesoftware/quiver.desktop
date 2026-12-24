@@ -7,6 +7,7 @@ use tokio::task::JoinSet;
 
 use super::inner::Inner;
 use super::recorder::ProtocolLog;
+use super::WindowEvent;
 
 pub(super) struct Pump {
     pub inner: Weak<Inner>,
@@ -23,7 +24,7 @@ pub(super) struct Pump {
 impl Pump {
     pub async fn run(mut self) {
         let mut answering = JoinSet::new();
-        loop {
+        let ended = loop {
             let message = tokio::select! {
                 message = self.from_helper.recv() => message,
                 Some(json) = self.to_page.recv() => {
@@ -39,11 +40,12 @@ impl Pump {
                 Some(WindowToHost::ProtocolRequest(request)) => {
                     answering.spawn(self.answer(request));
                 }
-                Some(WindowToHost::Closed) | None => break,
+                Some(WindowToHost::Failed) => break self.failed(),
+                Some(WindowToHost::Closed) | None => break self.closed(),
             }
-        }
+        };
         if let Some(inner) = self.inner.upgrade() {
-            inner.window_gone(&self.namespace, self.generation);
+            inner.window_gone(self.generation, ended);
         }
     }
 
@@ -59,6 +61,18 @@ impl Pump {
             to_helper
                 .send(HostToWindow::ProtocolResponse(response))
                 .ok();
+        }
+    }
+
+    fn failed(&self) -> WindowEvent {
+        WindowEvent::Failed {
+            namespace: self.namespace.clone(),
+        }
+    }
+
+    fn closed(&self) -> WindowEvent {
+        WindowEvent::Closed {
+            namespace: self.namespace.clone(),
         }
     }
 }

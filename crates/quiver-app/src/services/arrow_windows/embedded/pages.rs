@@ -70,7 +70,7 @@ impl Pages {
             }
             Err(error) => {
                 log::error!("could not open the arrow app's page: {error}");
-                WindowToHost::Closed
+                WindowToHost::Failed
             }
         };
         events.send(outcome).ok();
@@ -122,4 +122,31 @@ fn opened(
         PageHome::Own(parent) => parent.clone(),
     };
     Page::open(work, &parent, look)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use tokio::sync::mpsc::unbounded_channel;
+
+    use super::*;
+    use crate::services::arrow_windows::embedded::thread::FakeThread;
+
+    #[test]
+    fn a_page_that_cannot_be_made_says_it_failed() {
+        let (events, mut heard) = unbounded_channel();
+        let work = PageWork {
+            id: 7,
+            url: "arrow-app://ab.localhost/".to_owned(),
+            home: PageHome::MainWindow,
+            events,
+            asks: unbounded_channel().0,
+            thread: Arc::new(FakeThread::new().0),
+        };
+        let mut pages = Pages::default();
+        pages.run(PageJob::Open(Box::new(work)), None);
+        assert_eq!(heard.try_recv(), Ok(WindowToHost::Failed));
+        assert!(pages.open.is_empty());
+    }
 }

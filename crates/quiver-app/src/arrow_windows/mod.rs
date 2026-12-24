@@ -1,19 +1,21 @@
 mod arrow_view;
 mod deps;
+mod own_window;
 
 use std::collections::HashMap;
 
 use gpui::{AnyView, AnyWindowHandle, App, AppContext as _, Global, Window};
 use quiver_platform::window::ARROW_WINDOW;
 
-use crate::services::{Error, Result};
+use crate::services::{Error, WindowEvent};
 use crate::window::{close_window, open_window, ClosedBy, WindowMemory, WindowPlan, ARROW_HEADER};
 use arrow_view::ArrowView;
 pub use deps::{FindParent, OwnWindowsDeps};
+use own_window::OwnWindow;
 
 pub struct OwnWindows {
     deps: OwnWindowsDeps,
-    open: HashMap<String, AnyWindowHandle>,
+    open: HashMap<String, OwnWindow>,
 }
 
 impl Global for OwnWindows {}
@@ -23,6 +25,13 @@ impl OwnWindows {
         deps: OwnWindowsDeps,
         cx: &mut App,
     ) {
+        let mut events = deps.windows.subscribe();
+        cx.spawn(async move |cx| {
+            while let Some(event) = events.recv().await {
+                cx.update(|cx| Self::hear(event, cx)).ok();
+            }
+        })
+        .detach();
         cx.set_global(Self {
             deps,
             open: HashMap::new(),
@@ -34,17 +43,25 @@ impl OwnWindows {
         arrow: &str,
         title: &str,
         header: impl FnOnce(&mut Window, &mut App) -> AnyView,
-    ) -> Result<()> {
+        on_failure: impl FnOnce(&mut App) + 'static,
+    ) {
         if Self::bring_forward(cx, arrow) {
-            return Ok(());
+            return;
         }
         let deps = cx.global::<Self>().deps.clone();
         let find_parent = (deps.expect_window)();
-        let window = open_for(&deps, arrow, title, header, cx)
-            .map_err(|error| Error::Helper(error.to_string()))?;
-        cx.global_mut::<Self>()
-            .open
-            .insert(arrow.to_owned(), window);
+        let window = match open_for(&deps, arrow, title, header, cx) {
+            Ok(window) => window,
+            Err(error) => {
+                log::error!("could not open a window for {arrow}: {error}");
+                return on_failure(cx);
+            }
+        };
+        let own = OwnWindow {
+            window,
+            on_failure: Box::new(on_failure),
+        };
+        cx.global_mut::<Self>().open.insert(arrow.to_owned(), own);
         let parent = window
             .update(cx, |_, window, _| find_parent(window))
             .ok()
@@ -52,17 +69,17 @@ impl OwnWindows {
         let shown = parent
             .ok_or_else(|| Error::Helper("the arrow's window has no handle".to_owned()))
             .and_then(|parent| deps.windows.open_in(arrow, title, parent));
-        if shown.is_err() {
-            Self::close(cx, arrow);
+        if let Err(error) = shown {
+            log::error!("could not show {arrow} in its window: {error}");
+            Self::failed(arrow, cx);
         }
-        shown
     }
 
     pub fn bring_forward(
         cx: &mut App,
         arrow: &str,
     ) -> bool {
-        let Some(window) = cx.global::<Self>().open.get(arrow).copied() else {
+        let Some(window) = cx.global::<Self>().open.get(arrow).map(|own| own.window) else {
             return false;
         };
         window
@@ -74,9 +91,30 @@ impl OwnWindows {
         cx: &mut App,
         arrow: &str,
     ) {
-        if let Some(window) = cx.global_mut::<Self>().open.remove(arrow) {
-            close_by(window, ClosedBy::Quiver, cx);
+        if let Some(own) = cx.global_mut::<Self>().open.remove(arrow) {
+            close_by(own.window, ClosedBy::Quiver, cx);
         }
+    }
+
+    fn hear(
+        event: WindowEvent,
+        cx: &mut App,
+    ) {
+        match event {
+            WindowEvent::Failed { namespace } => Self::failed(&namespace, cx),
+            WindowEvent::Closed { .. } | WindowEvent::Evicted { .. } => {}
+        }
+    }
+
+    fn failed(
+        arrow: &str,
+        cx: &mut App,
+    ) {
+        let Some(own) = cx.global_mut::<Self>().open.remove(arrow) else {
+            return;
+        };
+        close_by(own.window, ClosedBy::Quiver, cx);
+        (own.on_failure)(cx);
     }
 
     fn gone(
@@ -141,11 +179,11 @@ mod tests {
     use async_trait::async_trait;
     use gpui::{Empty, TestAppContext, VisualTestContext};
     use quiver_arrow_host::{
-        ArrowHosts, ArrowRequest, ArrowResponse, ArrowUpstream, HostToWindow, WsRelay,
+        ArrowHosts, ArrowRequest, ArrowResponse, ArrowUpstream, HostToWindow, WindowToHost, WsRelay,
     };
     use quiver_state::persistence::InMemoryKeyValueStore;
     use quiver_theme::Mode;
-    use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
+    use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
     use super::*;
     use crate::menu::{CloseWindow, ReloadPage};
@@ -161,6 +199,7 @@ mod tests {
     struct Launched {
         args: Vec<HelperArgs>,
         told: Vec<UnboundedReceiver<HostToWindow>>,
+        pages: Vec<UnboundedSender<WindowToHost>>,
     }
 
     #[derive(Default)]
@@ -186,10 +225,11 @@ mod tests {
             args: &HelperArgs,
         ) -> crate::services::Result<HelperLink> {
             let (to_helper, told) = unbounded_channel();
-            let (_, from_helper) = unbounded_channel();
+            let (page, from_helper) = unbounded_channel();
             let mut launched = self.0.lock().unwrap();
             launched.args.push(args.clone());
             launched.told.push(told);
+            launched.pages.push(page);
             Ok(HelperLink {
                 to_helper,
                 from_helper,
@@ -221,6 +261,7 @@ mod tests {
         launcher: Arc<FakeLauncher>,
         seen: Rc<RefCell<Vec<String>>>,
         runtime: tokio::runtime::Runtime,
+        events: UnboundedReceiver<WindowEvent>,
     }
 
     impl Setup {
@@ -237,7 +278,7 @@ mod tests {
                 Arc::new(NoUpstream),
             );
             let deps = OwnWindowsDeps {
-                windows,
+                windows: windows.clone(),
                 pages: None,
                 store: Arc::new(InMemoryKeyValueStore::default()),
                 backing: Backing::Opaque,
@@ -258,6 +299,7 @@ mod tests {
                 launcher,
                 seen,
                 runtime,
+                events: windows.subscribe(),
             }
         }
 
@@ -266,11 +308,26 @@ mod tests {
             cx: &mut TestAppContext,
         ) -> AnyWindowHandle {
             let _in_runtime = self.runtime.enter();
+            let failed = self.seen.clone();
             cx.update(|cx| {
                 let header = |_: &mut Window, cx: &mut App| cx.new(|_| Empty).into();
-                OwnWindows::open(cx, DOOM, NAME, header).unwrap();
+                OwnWindows::open(cx, DOOM, NAME, header, move |_| {
+                    failed.borrow_mut().push("failed".to_owned());
+                });
             });
             cx.windows()[0]
+        }
+
+        fn page_says(
+            &mut self,
+            message: WindowToHost,
+            cx: &mut TestAppContext,
+        ) {
+            self.launcher.0.lock().unwrap().pages[0]
+                .send(message)
+                .unwrap();
+            self.runtime.block_on(self.events.recv());
+            cx.run_until_parked();
         }
     }
 
@@ -321,6 +378,15 @@ mod tests {
         setup.open(cx);
         cx.update(|cx| OwnWindows::close(cx, DOOM));
         assert_eq!(setup.seen.take(), ["page gone"]);
+        assert!(cx.windows().is_empty());
+    }
+
+    #[gpui::test]
+    fn a_page_that_cannot_be_made_is_a_start_that_failed_and_no_stop(cx: &mut TestAppContext) {
+        let mut setup = Setup::new(cx);
+        setup.open(cx);
+        setup.page_says(WindowToHost::Failed, cx);
+        assert_eq!(setup.seen.take(), ["page gone", "failed"]);
         assert!(cx.windows().is_empty());
     }
 

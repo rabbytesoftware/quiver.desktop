@@ -68,6 +68,7 @@ pub enum HostToWindow {
 pub enum WindowToHost {
     Ready,
     Closed,
+    Failed,
     ProtocolRequest(ProtocolRequest),
     Shim { json: String },
 }
@@ -135,6 +136,7 @@ mod tests {
         for msg in [
             WindowToHost::Ready,
             WindowToHost::Closed,
+            WindowToHost::Failed,
             WindowToHost::Shim {
                 json: r#"{"type":"hello"}"#.into(),
             },

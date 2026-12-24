@@ -22,17 +22,18 @@ impl Inner {
 
     pub fn window_gone(
         &self,
-        namespace: &str,
         generation: u64,
+        event: WindowEvent,
     ) {
+        let (WindowEvent::Closed { namespace }
+        | WindowEvent::Failed { namespace }
+        | WindowEvent::Evicted { namespace }) = &event;
         let mut state = self.state();
         if state.windows.get(namespace).map(|w| w.generation) != Some(generation) {
             return;
         }
         state.close_window(namespace);
         state.registry.stop(namespace);
-        state.emit(WindowEvent::Closed {
-            namespace: namespace.to_owned(),
-        });
+        state.emit(event);
     }
 }
