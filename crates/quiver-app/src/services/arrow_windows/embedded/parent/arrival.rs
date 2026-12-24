@@ -8,7 +8,7 @@ use super::ParentHandle;
 
 pub(crate) struct Arrival {
     #[cfg(target_os = "linux")]
-    before: Vec<u32>,
+    before: Option<Vec<u32>>,
 }
 
 impl Arrival {
@@ -29,7 +29,7 @@ impl Arrival {
         self,
         window: &Window,
     ) -> Option<ParentHandle> {
-        let id = biggest_window_except(&self.before)?;
+        let id = biggest_window_except(&self.before?)?;
         Some(ParentHandle::new(Source::Known(xlib(id)), window))
     }
 

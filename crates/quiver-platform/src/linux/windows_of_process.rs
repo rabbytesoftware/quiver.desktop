@@ -1,3 +1,5 @@
+use std::error::Error;
+
 use x11rb::connection::Connection as _;
 use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _, Window};
 use x11rb::rust_connection::RustConnection;
@@ -5,18 +7,24 @@ use x11rb::rust_connection::RustConnection;
 const MAX_DEPTH: u8 = 4;
 
 #[must_use]
-pub fn windows_of_this_process() -> Vec<u32> {
-    WindowsOfProcess::connect(std::process::id()).map_or_else(Vec::new, |windows| windows.all())
+pub fn windows_of_this_process() -> Option<Vec<u32>> {
+    Some(of_this_process()?.all())
 }
 
 #[must_use]
 pub fn biggest_window_except(known: &[u32]) -> Option<u32> {
-    let windows = WindowsOfProcess::connect(std::process::id())?;
+    let windows = of_this_process()?;
     windows
         .all()
         .into_iter()
         .filter(|window| !known.contains(window))
         .max_by_key(|window| windows.area(*window))
+}
+
+fn of_this_process() -> Option<WindowsOfProcess> {
+    WindowsOfProcess::connect(std::process::id())
+        .inspect_err(|error| log::warn!("the X server doesn't say which windows are ours: {error}"))
+        .ok()
 }
 
 struct WindowsOfProcess {
@@ -27,12 +35,11 @@ struct WindowsOfProcess {
 }
 
 impl WindowsOfProcess {
-    fn connect(pid: u32) -> Option<Self> {
-        let (connection, screen) = RustConnection::connect(None).ok()?;
-        let root = connection.setup().roots.get(screen)?.root;
-        let asked = connection.intern_atom(false, b"_NET_WM_PID").ok()?;
-        let pid_atom = asked.reply().ok()?.atom;
-        Some(Self {
+    fn connect(pid: u32) -> Result<Self, Box<dyn Error>> {
+        let (connection, screen) = RustConnection::connect(None)?;
+        let root = connection.setup().roots[screen].root;
+        let pid_atom = connection.intern_atom(false, b"_NET_WM_PID")?.reply()?.atom;
+        Ok(Self {
             connection,
             root,
             pid_atom,
@@ -41,15 +48,16 @@ impl WindowsOfProcess {
     }
 
     fn all(&self) -> Vec<Window> {
-        let mut found = Vec::new();
         let mut level = self.children(self.root);
-        for _ in 0..MAX_DEPTH {
-            found.extend(level.iter().filter(|window| self.owns(**window)));
+        let mut found = level.clone();
+        for _ in 1..MAX_DEPTH {
             level = level
                 .iter()
                 .flat_map(|window| self.children(*window))
                 .collect();
+            found.extend(&level);
         }
+        found.retain(|window| self.owns(*window));
         found
     }
 
