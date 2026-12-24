@@ -145,19 +145,21 @@ fn answer_when_no_key_is_down(
 ) {
     let answer = Rc::new(RefCell::new(AnswerOnRelease::default()));
     let (pressed, released, left) = (answer.clone(), answer.clone(), answer.clone());
-    dialog.connect_key_press_event(move |_, _| {
-        pressed.borrow_mut().key_goes_down();
+    dialog.connect_key_press_event(move |_, key| {
+        let key = key.hardware_keycode();
+        pressed.borrow_mut().key_goes_down(key);
         glib::Propagation::Proceed
     });
     let reply = Reply::new(RefCell::new(Some(reply)));
     let (on_release, on_leaving, closing) = (reply.clone(), reply.clone(), reply.clone());
-    dialog.connect_key_release_event(move |dialog, _| {
-        let response = released.borrow_mut().key_is_let_go();
+    dialog.connect_key_release_event(move |dialog, key| {
+        let key = key.hardware_keycode();
+        let response = released.borrow_mut().key_is_let_go(key);
         end_with(response, dialog, &on_release);
         glib::Propagation::Proceed
     });
     dialog.connect_focus_out_event(move |dialog, _| {
-        let response = left.borrow_mut().key_is_let_go();
+        let response = left.borrow_mut().keyboard_is_gone();
         end_with(response, dialog, &on_leaving);
         glib::Propagation::Proceed
     });

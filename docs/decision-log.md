@@ -885,7 +885,7 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   it was before the alert. The X of a pinned toast and the peeking sidebar look away in the same time.
 - The Enter that answers a question must not press the button that asked it. On Linux a tap answers when the key is
   let go, but one that is held answers after a quarter of a second, and Quiver's window would hear the rest: GPUI
-  doesn't tell a repeated press from a new one under X11. So `AnswerOnRelease` keeps the dialog until the key is let
+  doesn't tell a repeated press from a new one under X11. So `AnswerOnRelease` keeps the dialog until every key is let
   go. On Windows the dialog ends when the key goes down. Quiver's window hears the release alone, or repeated presses
   that say so (bit 30 of `WM_KEYDOWN`), and neither presses anything (`presses.rs`). macOS marks its repeated presses
   too.
