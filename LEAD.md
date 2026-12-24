@@ -222,3 +222,7 @@ The whole set of scenarios on your 0abd75f0 with Core f3c684fc: 44 of 46 pass, a
 - A host with an older Core that can't switch answers 404 to a switch: look whether a sentence then says so and whether the button goes, and that the person isn't told "not found" or nothing. If that is missing, mend it, with a test; the words name the thing and don't teach.
 - `-noreset` for the X server of the tests: well found, it belongs with the lint.
 The order stays: lint, the two of Windows, that state pushed for CI with its hash in STATUS; then Settings, end-to-end, vendor/xattr.
+
+## 23:29Z
+- The end-to-end part's state to join is ec5c99fc now (da6c51e9 and the scenario switch_waits; 10 of 10 on a Core that can wait).
+- J43. On an arrow's page at 1200 wide "Waiting for E2E Desktop to close" is cut to "Waiting for E2E Desktop t...". The likely place is quiver-ui/src/progress/progress_block.rs (:139, a fixed width that hides what doesn't fit); without a bar the sentence has all the room to the buttons, so it takes it. When a name is so long that it can't fit, the name is cut and "to close" stays readable. Look at every other sentence that stands in that block (a stage, a failure, a wait for the network) at 1200 and at the smallest width of the window, in Downloads too. Tests on the bounds of what is painted, and one picture at 1200 looked at by yourself before you call it mended.
