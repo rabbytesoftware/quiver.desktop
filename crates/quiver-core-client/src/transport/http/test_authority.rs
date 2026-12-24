@@ -2,13 +2,15 @@ use std::sync::{Arc, LazyLock};
 use std::time::{Duration, SystemTime};
 
 use rcgen::{
-    BasicConstraints, Certificate, CertificateParams, ExtendedKeyUsagePurpose, IsCa, KeyPair,
+    BasicConstraints, Certificate, CertificateParams, DnType, ExtendedKeyUsagePurpose, IsCa,
+    KeyPair,
 };
 use tokio_rustls::rustls::crypto::ring::default_provider;
 use tokio_rustls::rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
 use tokio_rustls::rustls::ServerConfig;
 
 const HERE: &str = "127.0.0.1";
+const AUTHORITY: &str = "Quiver test authority";
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 pub(crate) static KNOWN: LazyLock<TestAuthority> = LazyLock::new(TestAuthority::new);
@@ -21,6 +23,9 @@ pub(crate) struct TestAuthority {
 impl TestAuthority {
     pub fn new() -> Self {
         let mut wanted = lasting_two_days(Vec::new());
+        wanted
+            .distinguished_name
+            .push(DnType::CommonName, AUTHORITY);
         wanted.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
         let key = KeyPair::generate().unwrap();
         let certificate = wanted.self_signed(&key).unwrap();
@@ -33,6 +38,7 @@ impl TestAuthority {
 
     pub fn server_here(&self) -> Arc<ServerConfig> {
         let mut wanted = lasting_two_days(vec![HERE.to_owned()]);
+        wanted.distinguished_name.push(DnType::CommonName, HERE);
         wanted.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
         let key = KeyPair::generate().unwrap();
         let certificate = wanted
