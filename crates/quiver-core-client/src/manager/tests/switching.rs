@@ -172,6 +172,35 @@ async fn a_switch_whose_preparation_fails_changes_nothing() {
     let _ = tokio::time::timeout(Duration::from_secs(5), reader).await;
 }
 
+#[tokio::test]
+async fn a_switch_tells_who_is_active_before_it_tells_how_it_went() {
+    for status in [CoreStatus::Ready, CoreStatus::Disconnected] {
+        let h = harness(
+            StubConnection::boxed("local", Arc::new(AtomicBool::new(false))),
+            None,
+        );
+        let held = held_outcome::HeldOutcome::new(h.events.clone());
+        h.manager
+            .switch_to(async move {
+                held.emit_core_status(CoreStatus::Starting);
+                held.emit_core_status(status);
+                let remote = StubConnection::boxed_of_kind("remote-1", ConnectionKind::Remote);
+                Ok((remote, status))
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            *h.events.told.lock().unwrap(),
+            [
+                "Starting".to_string(),
+                "remote-1".into(),
+                format!("{status:?}")
+            ]
+        );
+        assert_eq!(h.manager.active_connection().await.id, "remote-1");
+    }
+}
+
 /// A successful switch installs the new connection and retires the outgoing
 /// one — the ordering `retire_streams_and_teardown` documents, now reached
 /// through the path production actually takes.

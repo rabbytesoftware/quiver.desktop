@@ -143,15 +143,14 @@ fn sending_over_a_connection_whose_writer_has_ended_is_an_error() {
     assert_eq!(err.to_string(), "ws connection c1 is closed");
 }
 
-/// A dial that fails must fail the open, with an error naming the route and
-/// the cause — and must leave nothing behind: an entry for a connection that
-/// never existed would accept `ws_send` calls forever and never deliver one.
 #[tokio::test]
 async fn a_dial_that_fails_leaves_no_connection_behind() {
     let _serialised = crate::FD_TESTS.lock().await;
 
-    let (listener, transport) = listening().await;
-    drop(listener); // the port is now both free and known-unused
+    let refusing = tokio::net::TcpSocket::new_v4().unwrap();
+    refusing.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let address = refusing.local_addr().unwrap();
+    let transport = HttpTransport::new(format!("http://{address}"), None);
 
     let manager = WsBridgeManager::new();
     let err = open_bridge(

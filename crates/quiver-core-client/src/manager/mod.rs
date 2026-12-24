@@ -1,6 +1,8 @@
 //! The set of connections: local plus saved remotes, which one is active, and
 //! how to switch between them without wedging the app.
 
+mod active_connection;
+mod held_outcome;
 mod merge;
 mod persist;
 mod switch;
@@ -23,6 +25,8 @@ use crate::types::{
 };
 use crate::{Error, Result};
 
+pub use active_connection::ActiveConnection;
+use held_outcome::HeldOutcome;
 use merge::merge_connections;
 use persist::{device_id, load_remote_configs, save_remote_configs};
 use switch::retire_streams_and_teardown;
@@ -203,20 +207,14 @@ impl ConnectionManager {
         Ok(())
     }
 
-    /// Make `id` the active connection: build it, start it, and only then retire
-    /// the one it replaces. A switch that cannot be completed leaves the current
-    /// connection and its streams exactly as they were.
     pub async fn switch_connection(
         &self,
         id: &str,
     ) -> Result<()> {
+        let events = HeldOutcome::new(Arc::clone(&self.deps.events));
         self.switch_to(async move {
-            // Build first, then start, and only then hand the connection over
-            // to be installed: a switch that cannot be completed must leave the
-            // current connection and its streams exactly as they were, and
-            // `switch_to` never touches `active` until this future is Ok.
             let conn = self.build_connection(id).await?;
-            let status = conn.start(self.deps.events.as_ref()).await;
+            let status = conn.start(&events).await;
             Ok((conn, status))
         })
         .await
@@ -246,24 +244,17 @@ impl ConnectionManager {
         Ok(Box::new(conn))
     }
 
-    /// The lock discipline of a switch, with building and starting the new
-    /// connection lifted out into `prepare`, which can then be a stand-in under
-    /// test: which lock is held across what is the half that wedged the app, and
-    /// all of that is here, and drivable.
-    ///
-    /// Three properties, in the order they matter:
-    ///
-    ///   1. `switching` is held for the whole switch, so two switches cannot
-    ///      interleave. It replaces the write lock in that role — see the field.
-    ///   2. NO lock on `active` is held across `prepare`. It dials a peer;
-    ///      a peer that accepts and then stalls makes it take forever, and a
-    ///      write lock held across that blocks every subsequent reader too,
-    ///      because tokio's `RwLock` is fair.
-    ///   3. A failing `prepare` returns before `active` is touched at all, so
-    ///      the previous connection and its streams survive the failure intact.
-    ///
-    /// Returns the background self-announce, when the new connection is the local
-    /// one and became ready.
+    async fn install(
+        &self,
+        connection: Box<dyn QuiverConnection>,
+        status: CoreStatus,
+    ) -> Option<JoinHandle<()>> {
+        let mut active = self.active.write().await;
+        retire_streams_and_teardown(&self.deps.bridge, &**active).await;
+        *active = connection;
+        self.announce_on_ready(&**active, status)
+    }
+
     async fn switch_to<F>(
         &self,
         prepare: F,
@@ -272,11 +263,11 @@ impl ConnectionManager {
         F: std::future::Future<Output = Result<(Box<dyn QuiverConnection>, CoreStatus)>>,
     {
         let _switching = self.switching.lock().await;
-        let (new_conn, status) = prepare.await?;
-        let mut guard = self.active.write().await;
-        retire_streams_and_teardown(&self.deps.bridge, &**guard).await;
-        *guard = new_conn;
-        Ok(self.announce_on_ready(&**guard, status))
+        let (connection, status) = prepare.await?;
+        let announce = self.install(connection, status).await;
+        self.emit_connection_changed().await;
+        self.deps.events.emit_core_status(status);
+        Ok(announce)
     }
 
     pub async fn rename_connection(
@@ -310,6 +301,14 @@ impl ConnectionManager {
 
     pub async fn transport(&self) -> Arc<dyn Transport> {
         self.active.read().await.transport()
+    }
+
+    pub async fn active_connection(&self) -> ActiveConnection {
+        let active = self.active.read().await;
+        ActiveConnection {
+            id: active.config().id.clone(),
+            transport: active.transport(),
+        }
     }
 
     /// Tear the active connection down because the app is exiting.
