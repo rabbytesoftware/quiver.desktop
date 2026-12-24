@@ -16,6 +16,8 @@ impl ConsoleDock {
     ) -> Div {
         element
             .key_context(CONSOLE)
+            .capture_action(cx.listener(Self::copy::<gpui_component::input::Copy>))
+            .capture_action(cx.listener(Self::copy::<crate::menu::Copy>))
             .on_action(cx.listener(Self::close))
             .on_action(cx.listener(Self::cancel))
             .on_action(cx.listener(Self::complete))
@@ -43,6 +45,10 @@ impl ConsoleDock {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let is_the_key_for_copying = !cfg!(target_os = "macos");
+        if is_the_key_for_copying && self.controller.state.selected().is_some() {
+            return self.copy_the_selection(cx);
+        }
         let effects = self.controller.cancel_running();
         if effects.is_empty() {
             return cx.propagate();

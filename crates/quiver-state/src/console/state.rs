@@ -4,6 +4,7 @@ use super::frames::{LogFrame, LogRecord};
 use super::history::{push_history, step_history, Direction, HistoryCursor};
 use super::raw_lines::RawLines;
 use super::ring::append_capped;
+use super::selection::Selected;
 use super::versions::{supports_console, CoreVersions};
 
 pub const BUFFER_CAP: usize = 5000;
@@ -23,6 +24,7 @@ pub struct ConsoleState {
     pub cursor: Option<u64>,
     raw_lines: RawLines,
     pub expanded_id: Option<u64>,
+    selected: Option<Selected>,
     pub tail: u64,
     pub revision: u64,
     pub draft: String,
@@ -45,6 +47,7 @@ impl Default for ConsoleState {
             cursor: None,
             raw_lines: RawLines::default(),
             expanded_id: None,
+            selected: None,
             tail: 0,
             revision: 0,
             draft: String::new(),
@@ -185,6 +188,41 @@ impl ConsoleState {
         let numbered = numbered(entries, self.next_id);
         self.next_id += numbered.len() as u64;
         append_capped(&mut self.entries, numbered, BUFFER_CAP);
+        self.forget_a_selection_that_left();
+    }
+
+    pub fn select(
+        &mut self,
+        selected: Selected,
+    ) {
+        self.selected = Some(selected);
+    }
+
+    pub fn select_nothing(&mut self) {
+        self.selected = None;
+    }
+
+    pub fn pressed_at(&self) -> Option<Selected> {
+        self.selected
+    }
+
+    pub fn selected(&self) -> Option<Selected> {
+        self.selected.filter(|selected| !selected.is_empty())
+    }
+
+    pub fn selected_entries(&self) -> &[ConsoleEntry] {
+        self.selected.map_or(&[], |selected| {
+            let (first, last) = (selected.first().entry, selected.last().entry);
+            let starts = self.entries.partition_point(|entry| entry.id < first);
+            let ends = self.entries.partition_point(|entry| entry.id <= last);
+            &self.entries[starts..ends]
+        })
+    }
+
+    fn forget_a_selection_that_left(&mut self) {
+        if self.selected_entries().is_empty() {
+            self.selected = None;
+        }
     }
 
     pub fn index_of(
@@ -199,6 +237,7 @@ impl ConsoleState {
     pub fn clear(&mut self) {
         self.entries.clear();
         self.expanded_id = None;
+        self.selected = None;
         self.revision += 1;
     }
 
@@ -247,6 +286,7 @@ impl ConsoleState {
 mod tests {
     use super::super::frames::{LogLevel, LogRecord};
     use super::*;
+    use crate::console::selection::TextPlace;
     use crate::console::versions::CONSOLE_FEATURE;
 
     fn record(seq: u64) -> LogFrame {
@@ -366,6 +406,24 @@ mod tests {
         assert_eq!((s.entries.len(), s.cursor, s.draft.as_str()), (0, None, ""));
         assert_eq!(s.history, ["arrow list"]);
         assert_eq!(s.connection_id.as_deref(), Some("remote-1"));
+    }
+
+    #[test]
+    fn a_selection_stays_with_its_lines_and_shrinks_when_they_leave() {
+        let place = |entry, at| TextPlace { entry, at };
+        let mut s = ConsoleState::default();
+        s.push(vec![cmd("a"), cmd("b"), cmd("c")]);
+        let selected = Selected::nothing_at(place(1, 0)).up_to(place(2, 1));
+        s.select(selected);
+        let ids = |s: &ConsoleState| -> Vec<u64> {
+            s.selected_entries().iter().map(|entry| entry.id).collect()
+        };
+        for (more, wanted) in [(BUFFER_CAP - 3, vec![1, 2]), (1, vec![2]), (0, vec![2])] {
+            s.push(vec![cmd("more"); more]);
+            assert_eq!((s.selected(), ids(&s)), (Some(selected), wanted));
+        }
+        s.push(vec![cmd("last")]);
+        assert_eq!((s.selected(), ids(&s)), (None, vec![]));
     }
 
     #[test]

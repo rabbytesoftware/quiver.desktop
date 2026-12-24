@@ -1,9 +1,12 @@
+mod copying;
+mod drag;
 mod effects;
 mod keys;
 mod log_list;
 mod place;
 mod prompt;
 mod row;
+mod selecting;
 mod system_time;
 
 use std::collections::HashMap;
@@ -19,13 +22,14 @@ use quiver_core_client::console::ConsoleExecManager;
 use quiver_state::console::{ConsoleController, ConsoleEffect, Support, TimerKind};
 use quiver_state::domain::ConnectionStatus;
 use quiver_state::i18n::en::console as words;
-use quiver_ui::{ConsolePanel, InputState};
+use quiver_ui::{ConsolePanel, DrawnLines, InputState};
 
 use crate::bridge::follow_store;
 use crate::model::AppModel;
 use crate::shell;
 use crate::views::screen_probe;
 
+use drag::Drag;
 use effects::exec_id;
 use log_list::LogList;
 use system_time::system_time;
@@ -36,6 +40,8 @@ pub struct ConsoleDock {
     controller: ConsoleController,
     input: Entity<InputState>,
     log: LogList,
+    drawn: DrawnLines,
+    drag: Option<Drag>,
     pressed: Option<(u64, Pixels)>,
     running: Arc<ConsoleExecManager>,
     commands: HashMap<u64, Task<()>>,
@@ -79,6 +85,8 @@ impl ConsoleDock {
             controller: ConsoleController::default(),
             input,
             log: LogList::new(),
+            drawn: DrawnLines::default(),
+            drag: None,
             pressed: None,
             running: services.console.clone(),
             commands: HashMap::new(),
@@ -115,6 +123,7 @@ impl ConsoleDock {
     ) {
         let is_open = self.app.read(cx).console_open;
         if is_open != self.controller.state.open {
+            self.drag = None;
             let effects = self.controller.set_open(is_open);
             self.run_effects(effects, cx);
             self.move_the_keyboard(window, cx);

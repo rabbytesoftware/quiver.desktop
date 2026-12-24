@@ -1,7 +1,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::{px, ListAlignment, ListOffset, ListState, Pixels};
+use gpui::{point, px, ListAlignment, ListOffset, ListState, Pixels, Point};
 use quiver_state::console::{ConsoleState, RowsChange, ShownRows};
 
 use super::place::Place;
@@ -60,6 +60,32 @@ impl LogList {
         self.place = Place::Settling;
     }
 
+    pub(super) fn past_the_edge(
+        &self,
+        at: Pixels,
+    ) -> Option<Pixels> {
+        let view = self.list.viewport_bounds();
+        let nearest = at.clamp(view.top(), view.bottom());
+        (at != nearest).then_some(at - nearest)
+    }
+
+    pub(super) fn inside(
+        &self,
+        at: Point<Pixels>,
+    ) -> Point<Pixels> {
+        let view = self.list.viewport_bounds();
+        let foot = (view.bottom() - px(CLOSE_ENOUGH)).max(view.top());
+        point(at.x, at.y.clamp(view.top(), foot))
+    }
+
+    pub(super) fn move_by(
+        &mut self,
+        distance: Pixels,
+    ) {
+        self.list.scroll_by(distance);
+        self.keep_place();
+    }
+
     pub(super) fn below_the_head(
         &self,
         index: usize,
@@ -89,8 +115,7 @@ impl LogList {
             return;
         };
         let room_below = self.list.viewport_bounds().size.height - row.size.height;
-        self.list.scroll_by(stands - wanted(room_below));
-        self.keep_place();
+        self.move_by(stands - wanted(room_below));
     }
 
     pub(super) fn measure_again(

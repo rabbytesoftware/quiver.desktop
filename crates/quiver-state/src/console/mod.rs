@@ -11,6 +11,7 @@ mod raw_lines;
 mod reading;
 mod ring;
 mod rows;
+mod selection;
 mod state;
 mod stream;
 mod timer_kind;
@@ -20,9 +21,10 @@ pub use commands::{complete_line, parse_commands, render_help, Completion, Conso
 pub use console_effect::ConsoleEffect;
 pub use controller::{ConsoleController, FLUSH_MS};
 pub use entries::{ConsoleEntry, NewEntry, Note, Stream, StreamState, Support, Tone};
-pub use frames::{json_lines, parse_log_frame, JsonLine, LogField, LogFrame, LogLevel, LogRecord};
+pub use frames::{parse_log_frame, LogField, LogFrame, LogLevel, LogRecord};
 pub use history::{Direction, HistoryCursor};
-pub use rows::{ConsoleRow, PartTone, RowLook, RowPart, RowsChange, ShownRows};
+pub use rows::{ConsoleRow, EntryText, PartTone, RowLook, RowPart, RowsChange, ShownRows};
+pub use selection::{selected_text, Selected, TextPlace};
 pub use state::{ConsoleState, BUFFER_CAP, HISTORY_CAP};
 pub use timer_kind::TimerKind;
 pub use versions::{

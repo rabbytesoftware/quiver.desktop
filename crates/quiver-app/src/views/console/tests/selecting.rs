@@ -1,0 +1,221 @@
+use gpui::{point, px, Modifiers, TestAppContext};
+use quiver_state::console::{ConsoleEffect, LogLevel, LogRecord, NewEntry, Note, Stream, Tone};
+
+use super::rig::Rig;
+use crate::shell::testing::tap;
+
+const LINES: usize = 200;
+const HEAD: f32 = 1.0;
+const MESSAGE: f32 = 246.0;
+const END: f32 = 890.0;
+const IN_THE_PROMPT: f32 = 5.0;
+const COPY: &str = "ctrl-c";
+const ONE_STEP_MS: u64 = 32;
+
+fn out(text: impl Into<String>) -> NewEntry {
+    NewEntry::Out {
+        stream: Stream::Stdout,
+        text: text.into(),
+    }
+}
+
+fn numbered(lines: std::ops::Range<usize>) -> Vec<NewEntry> {
+    lines.map(|line| out(format!("line {line}"))).collect()
+}
+
+fn record(msg: &str) -> NewEntry {
+    NewEntry::Log(LogRecord {
+        seq: 1,
+        iso: "then".into(),
+        level: LogLevel::Info,
+        component: "arrow".into(),
+        msg: msg.into(),
+        fields: Vec::new(),
+    })
+}
+
+fn with_only(
+    entries: Vec<NewEntry>,
+    cx: &mut TestAppContext,
+) -> Rig<'_> {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    rig.dock
+        .update(rig.cx, |dock, _| dock.controller.state.clear());
+    rig.says(entries);
+    rig
+}
+
+fn copy_of(rig: &mut Rig) -> Option<String> {
+    tap(COPY, rig.cx);
+    rig.copied()
+}
+
+#[gpui::test]
+fn a_part_of_one_line_is_copied_as_it_is_seen(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha beta gamma")], cx);
+    let from = rig.on_line(0, MESSAGE + 45.0);
+    let to = rig.on_line(0, HEAD);
+    rig.drag(from, to);
+    assert_eq!(copy_of(&mut rig), Some("alpha ".into()));
+}
+
+#[gpui::test]
+fn several_lines_are_copied_with_all_their_columns_and_their_json(cx: &mut TestAppContext) {
+    let command = NewEntry::Note {
+        tone: Tone::Error,
+        note: Note::Text("no way".into()),
+    };
+    let mut rig = with_only(vec![record("hello"), out("done"), command], cx);
+    rig.press_line(0);
+    let (from, to) = (rig.on_line(2, END), rig.above_the_log(0.0));
+    rig.drag(from, to);
+    let wanted = [
+        "then INFO arrow hello",
+        "{",
+        "  \"time\": \"then\",",
+        "  \"level\": \"info\",",
+        "  \"component\": \"arrow\",",
+        "  \"msg\": \"hello\"",
+        "}",
+        "done",
+        "no way",
+    ];
+    assert_eq!(copy_of(&mut rig), Some(wanted.join("\n")));
+}
+
+#[gpui::test]
+fn a_selection_goes_over_lines_that_are_not_drawn(cx: &mut TestAppContext) {
+    let mut rig = with_only(numbered(0..LINES), cx);
+    rig.scroll_to(3);
+    let first = rig.on_line(3, HEAD);
+    rig.press(first, 1, Modifiers::none());
+    rig.let_go(first, 1);
+    rig.scroll_to(LINES / 2);
+    assert_eq!(rig.height_of(3), None);
+    let last = rig.on_line(LINES / 2, END);
+    rig.press(last, 1, Modifiers::shift());
+    rig.let_go(last, 1);
+    let wanted: Vec<String> = (3..=LINES / 2).map(|line| format!("line {line}")).collect();
+    assert_eq!(copy_of(&mut rig), Some(wanted.join("\n")));
+}
+
+#[gpui::test]
+fn a_selection_stays_while_lines_arrive_and_the_log_stays_with_it(cx: &mut TestAppContext) {
+    let mut rig = with_only(numbered(0..LINES), cx);
+    let (from, to) = (rig.on_line(LINES - 3, HEAD), rig.on_line(LINES - 2, END));
+    rig.hold(from);
+    rig.pull(to);
+    let first = rig.first_shown();
+    rig.says(numbered(LINES..LINES + 30));
+    assert_eq!(rig.first_shown(), first);
+    rig.let_go(to, 1);
+    rig.says(numbered(LINES + 30..LINES + 60));
+    assert_eq!(rig.first_shown(), first);
+    let wanted = format!("line {}\nline {}", LINES - 3, LINES - 2);
+    assert_eq!(copy_of(&mut rig), Some(wanted));
+}
+
+#[gpui::test]
+fn a_drag_over_a_record_leaves_it_closed_and_a_click_opens_it_and_ends_the_selection(
+    cx: &mut TestAppContext
+) {
+    let mut rig = with_only(vec![record("hello"), out("done")], cx);
+    let (from, to) = (rig.on_line(0, MESSAGE), rig.on_line(0, END));
+    rig.drag(from, to);
+    assert_eq!(rig.expanded(), None);
+    assert!(rig.has_a_selection());
+    rig.press_line(0);
+    assert!(rig.expanded().is_some());
+    assert!(!rig.has_a_selection());
+}
+
+#[gpui::test]
+fn a_double_click_selects_a_word_and_leaves_its_record_as_it_was(cx: &mut TestAppContext) {
+    let mut lines = numbered(0..LINES);
+    lines.push(record("alpha beta"));
+    let mut rig = with_only(lines, cx);
+    let on_beta = rig.on_line(LINES, MESSAGE + 50.0);
+    rig.click_again(on_beta);
+    assert_eq!(rig.expanded(), None);
+    assert_eq!(copy_of(&mut rig), Some("beta".into()));
+}
+
+#[gpui::test]
+fn a_drag_past_the_edge_scrolls_until_it_is_let_go(cx: &mut TestAppContext) {
+    let mut rig = with_only(numbered(0..LINES), cx);
+    let (from, above) = (rig.on_line(LINES - 1, END), rig.above_the_log(200.0));
+    rig.hold(from);
+    rig.pull(above);
+    let mut first = rig.first_shown();
+    for _ in 0..3 {
+        rig.let_pass(ONE_STEP_MS);
+        assert!(rig.first_shown() < first);
+        first = rig.first_shown();
+    }
+    rig.let_pass(ONE_STEP_MS);
+    let seen = rig.first_shown();
+    rig.let_go(above, 1);
+    rig.let_pass(ONE_STEP_MS);
+    assert_eq!(rig.first_shown(), seen);
+    let copied = copy_of(&mut rig).unwrap();
+    assert_eq!(copied.lines().last(), Some("line 199"));
+    assert_eq!(copied.lines().count(), LINES - first);
+}
+
+#[gpui::test]
+fn a_drag_past_the_foot_scrolls_to_the_newest_line_and_no_further(cx: &mut TestAppContext) {
+    let mut rig = with_only(numbered(0..LINES), cx);
+    rig.scroll_to(LINES - 30);
+    let (from, below) = (rig.on_line(LINES - 30, HEAD), rig.past_the_foot(2000.0));
+    rig.hold(from);
+    rig.pull(below);
+    for _ in 0..4 {
+        rig.let_pass(ONE_STEP_MS);
+    }
+    assert!(rig.is_at_newest());
+    rig.let_go(below, 1);
+    let wanted: Vec<String> = (LINES - 30..LINES)
+        .map(|line| format!("line {line}"))
+        .collect();
+    assert_eq!(copy_of(&mut rig), Some(wanted.join("\n")));
+}
+
+#[gpui::test]
+fn ctrl_c_copies_a_selection_and_ends_a_command_only_without_one(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha")], cx);
+    rig.dock.update(rig.cx, |dock, cx| {
+        let started = dock.controller.submit("list", 0).unwrap();
+        let line = "list".into();
+        assert_eq!(started, [ConsoleEffect::StartExec { run: 0, line }]);
+        cx.notify();
+    });
+    rig.cx.run_until_parked();
+    let (from, to) = (rig.on_line(0, HEAD), rig.on_line(0, END));
+    rig.drag(from, to);
+    let before = rig.count();
+    assert_eq!(copy_of(&mut rig), Some("alpha".into()));
+    assert_eq!(rig.count(), before);
+    rig.press(from, 1, Modifiers::none());
+    rig.let_go(from, 1);
+    tap(COPY, rig.cx);
+    let cancelled = NewEntry::Note {
+        tone: Tone::Info,
+        note: Note::Cancelled,
+    };
+    assert_eq!(rig.newest(), cancelled);
+}
+
+#[gpui::test]
+fn the_menu_copies_the_selection_and_the_prompt_takes_it_away(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha")], cx);
+    let (from, to) = (rig.on_line(0, HEAD), rig.on_line(0, END));
+    rig.drag(from, to);
+    rig.cx.dispatch_action(crate::menu::Copy);
+    rig.cx.run_until_parked();
+    assert_eq!(rig.copied(), Some("alpha".into()));
+    let prompt = rig.past_the_foot(IN_THE_PROMPT) - point(px(MESSAGE), px(0.0));
+    rig.hold(prompt);
+    rig.let_go(prompt, 1);
+    assert!(!rig.has_a_selection());
+}

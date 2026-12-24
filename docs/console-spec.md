@@ -98,8 +98,8 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 - A connection that ends before an `exit` frame becomes one `error` frame, so the console never waits on a command that is gone.
 - **Confirmations never prompt.** A destructive command without `--yes`/`-y` refuses at once ("requires --yes/-y when not running interactively") on stderr. The UI just shows that output; it never waits on a prompt.
 - A line over 4096 bytes is never sent. A note says so.
-- Output is shown a line at a time; a line split across frames is joined; ANSI escapes are stripped; a line that rewrites itself with `\r` shows its last state; output without a line break is cut after 1 MiB; a frame over 1 MiB is replaced by a marker.
-- Cancelling closes the connection, even while the command is silent, which cancels it on the daemon.
+- Output is shown a line at a time; a line split across frames is joined; terminal escapes are stripped, whatever their kind, and one that never ended is shown as it came; a line that rewrites itself with `\r` shows its last state; output without a line break is cut after 1 MiB; a frame over 1 MiB is replaced by a marker.
+- Cancelling closes the connection, even while the command is silent, which cancels it on the daemon. What the command had written without a line end is shown before the note.
 - Only a bare `help` and `clear` are handled in the client. `help <command>` goes to the daemon.
 
 ## 5. The console
@@ -118,6 +118,7 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 | A note of the console |            |                                  |                                            | its words                                     |
 
 - Times are in the viewer's own time zone. A time that can't be read is shown as it came.
+- The wash of a line at the top follows the rounded corner of the panel.
 - Four looks: plain, warning, error and command. A record has the look of its level. What a command writes to stderr and
   a note about a failure have the error look.
 - In a message, `key=` is quiet and its value stands out, and so does the name at the end of an arrow's namespace.
@@ -138,6 +139,18 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 - The buffer holds 5000 entries, oldest dropped first, and only the lines in sight are drawn. Frames are read off the
   window's thread and folded in together every 50 ms.
 
+### Selecting and copying
+
+- Dragging selects text over one or several lines: every column of a line and the JSON of an opened record. A double
+  click selects a word, and Shift with a click extends the selection. A click takes it away, and so does a press in the
+  prompt. A double click leaves its record as it was.
+- Only a click opens or closes a record, never a drag, a double click or a click with Shift.
+- Dragging past the upper or lower edge scrolls the log.
+- A selection belongs to the text. It stays while lines arrive and while the log scrolls, also over lines that aren't
+  drawn, and it shrinks when its first lines leave the log. As long as there is one, lines that arrive don't move the log.
+- What is copied is the text as it is seen, a line for each line. A long message that wraps is one line.
+- Making a selection gives the prompt the keyboard, so the key for copying arrives.
+
 ### Keys
 
 | Key             | What it does                                                                                            |
@@ -145,7 +158,8 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 | Enter           | Runs the line. A bare `help` and `clear` are answered here                                              |
 | Up, Down        | Walks the last 200 commands, kept across connection switches. Down past the newest brings back the draft, and a recalled command that was changed is one |
 | Tab             | Completes a command word                                                                                |
-| Ctrl+C          | Cancels what runs. With nothing running it copies, where Ctrl+C is the key for that                      |
+| Ctrl+C          | Cancels what runs. Where Ctrl+C is the key for copying, it copies the selection first and leaves what runs alone, and it copies from the prompt when nothing runs |
+| Cmd+C on macOS  | Copies the selection, as Edit, Copy does everywhere                                                      |
 | Escape          | Closes the console                                                                                      |
 
 Opening the console gives the prompt the keyboard. Closing it gives the keyboard back to what had it before, unless the
@@ -162,8 +176,9 @@ A command that can't reach the daemon ends in a note with the error look. The li
 | ------------------------------------------ | -------------------------------------------------------------------------------------- |
 | `quiver-state/src/console/controller.rs`   | Every decision, as effects for the view to carry out                                   |
 | `quiver-state/src/console/{entries,frames,rows}` | What the console holds, how the wire is read, what a line says                   |
+| `quiver-state/src/console/selection/`      | What is selected, and the text of it                                                   |
 | `quiver-ui/src/console/`                   | The panel and a line of it                                                             |
-| `quiver-app/src/views/console/`            | The view, its keys, the place in the log, and the effects                              |
+| `quiver-app/src/views/console/`            | The view, its keys, the place in the log, the pointer, and the effects                              |
 | `quiver-core-client/src/console/`          | `POST /v0/console/exec`                                                                |
 
 The tests of the view are in `views/console/tests/`: the keyboard, the log, and the stream against a fake daemon.

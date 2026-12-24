@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use gpui::{HighlightStyle, StyledText};
+use gpui::{combine_highlights, HighlightStyle, Hsla, SharedString, StyledText};
 
 use crate::console::text_tone::TextTone;
 use crate::style::palette::Palette;
@@ -13,10 +13,33 @@ pub struct TextPart {
 
 pub(super) fn styled(
     parts: &[TextPart],
+    selected: Range<usize>,
     palette: &Palette,
+    selection: Hsla,
 ) -> StyledText {
     let text: String = parts.iter().map(|part| part.text.as_str()).collect();
-    StyledText::new(text).with_highlights(highlights(parts, palette))
+    let told_apart = highlights(parts, palette);
+    let marked = marked(selected, selection);
+    StyledText::new(text).with_highlights(combine_highlights(told_apart, marked))
+}
+
+pub(super) fn plain(
+    text: SharedString,
+    selected: Range<usize>,
+    selection: Hsla,
+) -> StyledText {
+    StyledText::new(text).with_highlights(marked(selected, selection))
+}
+
+fn marked(
+    selected: Range<usize>,
+    selection: Hsla,
+) -> Option<(Range<usize>, HighlightStyle)> {
+    let style = HighlightStyle {
+        background_color: Some(selection),
+        ..HighlightStyle::default()
+    };
+    (!selected.is_empty()).then_some((selected, style))
 }
 
 fn highlights(

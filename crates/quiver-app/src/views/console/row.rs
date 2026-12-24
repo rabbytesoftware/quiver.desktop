@@ -1,13 +1,12 @@
 use gpui::prelude::*;
-use gpui::{div, list, px, AnyElement, Context, Pixels, Window};
+use gpui::{div, list, px, AnyElement, App, Context, Pixels, Window};
 use quiver_platform::clock::offset_ms;
 use quiver_state::console::{
-    json_lines, ConsoleEntry, ConsoleRow, JsonLine, LogRecord, NewEntry, PartTone, RowLook,
-    RowPart, Stream, Support, Tone,
+    ConsoleEntry, EntryText, NewEntry, PartTone, RowLook, RowPart, Selected, Stream, Support, Tone,
 };
 use quiver_state::i18n::en::console as words;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, ConsoleLine, LineLook, TextPart, TextTone};
+use quiver_ui::{ActiveQuiver, ConsoleLine, ConsolePanel, LineLook, TextPart, TextTone};
 
 use super::ConsoleDock;
 
@@ -15,14 +14,17 @@ const PADDING_Y: f32 = 4.0;
 const NONE_PADDING_X: f32 = 16.0;
 const NONE_PADDING_Y: f32 = 40.0;
 const NONE_TEXT: f32 = 12.5;
-const INDENT: &str = "  ";
 
 impl ConsoleDock {
     pub(super) fn log(
         &mut self,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        if self.is_selecting() {
+            self.log.keep_place();
+        }
         self.log.follow(&self.controller.state);
+        self.drawn.forget();
         self.hold_what_was_pressed(cx);
         let state = &self.controller.state;
         let (lines, running) = (state.entries.len(), self.controller.running());
@@ -35,7 +37,7 @@ impl ConsoleDock {
                     .into_any_element()
             }
         };
-        div()
+        self.with_pointer(div(), cx)
             .relative()
             .flex_1()
             .min_h_0()
@@ -69,19 +71,16 @@ impl ConsoleDock {
         let Some(entry) = state.entries.get(index) else {
             return div().into_any_element();
         };
-        let row = ConsoleRow::of(&entry.body, offset_ms, &self.app.read(cx).translator);
-        let (id, label) = (format!("console.line.{}", entry.id), row.text());
+        let text = self.text_of(entry, cx);
+        let (id, label) = (format!("console.line.{}", entry.id), text.row.text());
         let probe = probe(id.clone(), Kind::Text, label, true, kind_of(&entry.body));
-        let line = line_of(entry, row);
+        let line = line_of(entry.id, text, state.selected())
+            .drawn_as(entry.id, self.drawn.clone())
+            .corner(px(ConsolePanel::INNER_RADIUS));
         let line = match &entry.body {
-            NewEntry::Log(record) => {
-                let details = match state.expanded_id == Some(entry.id) {
-                    true => json_of(record),
-                    false => Vec::new(),
-                };
+            NewEntry::Log(_) => {
                 let entry = entry.id;
-                line.details(details)
-                    .on_press(cx.listener(move |dock, _, _, cx| dock.open_line(entry, cx)))
+                line.on_press(cx.listener(move |dock, _, _, cx| dock.press_line(entry, cx)))
             }
             _ => line,
         };
@@ -124,7 +123,16 @@ impl ConsoleDock {
         cx.notify();
     }
 
-    fn open_line(
+    pub(super) fn text_of(
+        &self,
+        entry: &ConsoleEntry,
+        cx: &App,
+    ) -> EntryText {
+        let opened = self.controller.state.expanded_id;
+        EntryText::of(entry, opened, offset_ms, &self.app.read(cx).translator)
+    }
+
+    pub(super) fn open_line(
         &mut self,
         id: u64,
         cx: &mut Context<Self>,
@@ -149,14 +157,30 @@ impl ConsoleDock {
 }
 
 fn line_of(
-    entry: &ConsoleEntry,
-    row: ConsoleRow,
+    entry: u64,
+    text: EntryText,
+    selected: Option<Selected>,
 ) -> ConsoleLine {
-    let text = row.parts.into_iter().map(text_part).collect();
-    ConsoleLine::new(("console-line", entry.id), look_of(row.look), text)
-        .time(row.time)
-        .level(row.chip)
-        .source(row.source)
+    let pieces = selected.map(|selected| {
+        let of_the_line = selected.within(entry, &text.text());
+        text.within_pieces(&of_the_line)
+    });
+    let row = text.row;
+    let details = text.details.into_iter().map(text_parts).collect();
+    ConsoleLine::new(
+        ("console-line", entry),
+        look_of(row.look),
+        text_parts(row.parts),
+    )
+    .time(row.time)
+    .level(row.chip)
+    .source(row.source)
+    .details(details)
+    .selected(pieces.unwrap_or_default())
+}
+
+fn text_parts(parts: Vec<RowPart>) -> Vec<TextPart> {
+    parts.into_iter().map(text_part).collect()
 }
 
 fn look_of(look: RowLook) -> LineLook {
@@ -181,33 +205,6 @@ fn text_part(part: RowPart) -> TextPart {
     }
 }
 
-fn json_of(record: &LogRecord) -> Vec<Vec<TextPart>> {
-    let mut fields: Vec<_> = json_lines(record).into_iter().map(json_line).collect();
-    let but_the_last = fields.len().saturating_sub(1);
-    for field in &mut fields[..but_the_last] {
-        field.push(plain(","));
-    }
-    let mut lines = vec![vec![plain("{")]];
-    lines.extend(fields);
-    lines.push(vec![plain("}")]);
-    lines
-}
-
-fn json_line(line: JsonLine) -> Vec<TextPart> {
-    let key = TextPart {
-        text: format!("{INDENT}\"{}\": ", line.key),
-        tone: TextTone::Quiet,
-    };
-    vec![key, plain(line.value)]
-}
-
-fn plain(text: impl Into<String>) -> TextPart {
-    TextPart {
-        text: text.into(),
-        tone: TextTone::Plain,
-    }
-}
-
 fn kind_of(entry: &NewEntry) -> String {
     match entry {
         NewEntry::Log(record) => format!("log:{}", record.level.name()),
@@ -222,38 +219,5 @@ fn kind_of(entry: &NewEntry) -> String {
             Tone::Ok => "note:ok".into(),
             Tone::Error => "note:error".into(),
         },
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use quiver_state::console::LogLevel;
-
-    use super::*;
-
-    #[test]
-    fn an_opened_line_reads_as_json() {
-        let record = LogRecord {
-            seq: 1,
-            iso: "t".into(),
-            level: LogLevel::Info,
-            component: String::new(),
-            msg: "hi".into(),
-            fields: Vec::new(),
-        };
-        let lines: Vec<String> = json_of(&record)
-            .into_iter()
-            .map(|line| line.into_iter().map(|part| part.text).collect())
-            .collect();
-        assert_eq!(
-            lines,
-            [
-                "{",
-                "  \"time\": \"t\",",
-                "  \"level\": \"info\",",
-                "  \"msg\": \"hi\"",
-                "}"
-            ]
-        );
     }
 }

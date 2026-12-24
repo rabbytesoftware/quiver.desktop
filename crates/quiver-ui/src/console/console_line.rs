@@ -1,11 +1,21 @@
+use std::ops::Range;
+
 use gpui::prelude::*;
-use gpui::{div, px, App, ClickEvent, Div, ElementId, Hsla, SharedString, Window};
+use gpui::{
+    canvas, div, px, App, ClickEvent, Div, ElementId, HitboxBehavior, Hsla, Pixels, SharedString,
+    StyledText, Window,
+};
+use gpui_component::ActiveTheme;
 use quiver_theme::FontFamily;
 
+use crate::console::drawn_line::DrawnLine;
+use crate::console::drawn_lines::DrawnLines;
 use crate::console::level_chip::LevelChip;
 use crate::console::line_colours::LineColours;
 use crate::console::line_look::LineLook;
-use crate::console::text_part::{styled, TextPart};
+use crate::console::line_texts::LineTexts;
+use crate::console::line_wash::{LineWash, EDGE};
+use crate::console::text_part::{plain, styled, TextPart};
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::palette::Palette;
 
@@ -15,7 +25,6 @@ const SOURCE_WIDTH: f32 = 74.0;
 const GAP: f32 = 10.0;
 const PADDING_X: f32 = 16.0;
 const PADDING_Y: f32 = 2.0;
-const EDGE: f32 = 2.0;
 const TEXT: f32 = 12.0;
 const LINE: f32 = 18.0;
 const TIME_STRENGTH: f32 = 0.75;
@@ -31,6 +40,9 @@ pub struct ConsoleLine {
     source: SharedString,
     text: Vec<TextPart>,
     details: Vec<Vec<TextPart>>,
+    selected: Vec<Range<usize>>,
+    drawn: Option<(u64, DrawnLines)>,
+    corner: Pixels,
     press: Option<Press>,
 }
 
@@ -48,6 +60,9 @@ impl ConsoleLine {
             source: SharedString::default(),
             text,
             details: Vec::new(),
+            selected: Vec::new(),
+            drawn: None,
+            corner: Pixels::ZERO,
             press: None,
         }
     }
@@ -84,6 +99,31 @@ impl ConsoleLine {
         self
     }
 
+    pub fn selected(
+        mut self,
+        pieces: Vec<Range<usize>>,
+    ) -> Self {
+        self.selected = pieces;
+        self
+    }
+
+    pub fn drawn_as(
+        mut self,
+        line: u64,
+        among: DrawnLines,
+    ) -> Self {
+        self.drawn = Some((line, among));
+        self
+    }
+
+    pub fn corner(
+        mut self,
+        radius: Pixels,
+    ) -> Self {
+        self.corner = radius;
+        self
+    }
+
     pub fn on_press(
         mut self,
         press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -102,6 +142,24 @@ fn cell(width: f32) -> Div {
     div().flex_none().w(px(width)).truncate()
 }
 
+fn behind(
+    wash: LineWash,
+    drawn: Option<(u64, DrawnLines)>,
+    texts: LineTexts,
+) -> impl IntoElement {
+    canvas(
+        |row, window, _| window.insert_hitbox(row, HitboxBehavior::Normal),
+        move |row, pointed_at, window, _| {
+            wash.paint(row, &pointed_at, window);
+            if let Some((id, lines)) = drawn {
+                lines.add(DrawnLine { id, row, texts });
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+}
+
 impl RenderOnce for ConsoleLine {
     fn render(
         self,
@@ -110,44 +168,56 @@ impl RenderOnce for ConsoleLine {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let colours = LineColours::of(self.look, cx.quiver().mode, &palette);
+        let selection = cx.theme().selection;
+        let mut selected = self.selected.into_iter();
+        let mut next = || selected.next().unwrap_or_default();
+        let time = plain(self.time, next(), selection);
+        let is_level_selected = !next().is_empty();
+        let level_letters = self.level.len();
         let chip = (!self.level.is_empty()).then_some(LevelChip {
             word: self.level,
-            wash: colours.chip,
+            wash: match is_level_selected {
+                true => selection,
+                false => colours.chip,
+            },
             ink: colours.ink,
         });
-        let message = div()
-            .flex_1()
-            .min_w_0()
-            .child(styled(&self.text, &palette))
-            .children(self.details.iter().map(|line| styled(line, &palette)));
+        let source = plain(self.source, next(), selection);
+        let lines = std::iter::once(&self.text).chain(&self.details);
+        let message: Vec<StyledText> = lines
+            .map(|line| styled(line, next(), &palette, selection))
+            .collect();
+        let texts = LineTexts {
+            time: time.layout().clone(),
+            level_letters,
+            source: source.layout().clone(),
+            message: message.iter().map(|line| line.layout().clone()).collect(),
+        };
+        let corner = self.corner;
+        let behind = behind(LineWash { colours, corner }, self.drawn, texts);
         let line = div()
             .id(self.id)
             .w_full()
             .flex()
             .items_start()
             .gap(px(GAP))
-            .px(px(PADDING_X))
+            .relative()
+            .pl(px(EDGE + PADDING_X))
+            .pr(px(PADDING_X))
             .py(px(PADDING_Y))
-            .border_l(px(EDGE))
-            .border_color(colours.edge)
-            .bg(colours.wash)
-            .hover(|line| line.bg(colours.hover))
             .font_family(FontFamily::Mono.family())
             .text_size(px(TEXT))
             .line_height(px(LINE))
             .text_color(palette.foreground)
-            .child(
-                cell(TIME_WIDTH)
-                    .text_color(time_ink(&palette))
-                    .child(self.time),
-            )
+            .child(behind)
+            .child(cell(TIME_WIDTH).text_color(time_ink(&palette)).child(time))
             .child(cell(LEVEL_WIDTH).children(chip))
             .child(
                 cell(SOURCE_WIDTH)
                     .text_color(palette.muted_foreground)
-                    .child(self.source),
+                    .child(source),
             )
-            .child(message);
+            .child(div().flex_1().min_w_0().children(message));
         match self.press {
             Some(press) => line.cursor_pointer().on_click(press),
             None => line,

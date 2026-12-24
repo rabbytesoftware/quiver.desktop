@@ -8,6 +8,7 @@ use crate::style::elevation;
 use crate::style::ids::child_id;
 
 const RADIUS: f32 = 12.0;
+const BORDER: f32 = 1.0;
 const RISE: f32 = 24.0;
 const PACE: Pace = Pace::spring(320);
 
@@ -20,6 +21,7 @@ pub struct ConsolePanel {
 
 impl ConsolePanel {
     pub const HEIGHT: f32 = 340.0;
+    pub const INNER_RADIUS: f32 = RADIUS - BORDER;
 
     pub fn new(
         id: impl Into<ElementId>,
@@ -63,7 +65,7 @@ impl RenderOnce for ConsolePanel {
             .occlude()
             .flex()
             .flex_col()
-            .border_t_1()
+            .border_t(px(BORDER))
             .border_color(palette.line)
             .bg(palette.console)
             .rounded_t(px(RADIUS))

@@ -68,6 +68,10 @@ impl ConsoleDock {
         let probe = probe("console.input", Kind::Input, "command", has_console, state);
         div()
             .debug_selector(|| "console.input".into())
+            .capture_any_mouse_down(cx.listener(|dock, _, _, cx| {
+                dock.controller.state.select_nothing();
+                cx.notify();
+            }))
             .on_key_down(|event, _, cx| {
                 if event.keystroke.key == ENTER {
                     cx.stop_propagation();
