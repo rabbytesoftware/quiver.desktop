@@ -33,9 +33,11 @@ fn leave(
     let Some(link) = link_of(decision) else {
         return decision.ignore();
     };
-    match gate.choice(link, Instant::now()) {
+    let choice = gate.choice(&link);
+    gate.acts_on(choice, link, Instant::now());
+    match choice {
         Choice::Stay | Choice::Download => decision.use_(),
-        Choice::Ignore => decision.ignore(),
+        Choice::Browser | Choice::Ignore => decision.ignore(),
     }
 }
 

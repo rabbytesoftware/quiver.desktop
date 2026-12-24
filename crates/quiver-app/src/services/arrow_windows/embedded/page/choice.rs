@@ -2,5 +2,6 @@
 pub(in super::super) enum Choice {
     Stay,
     Download,
+    Browser,
     Ignore,
 }

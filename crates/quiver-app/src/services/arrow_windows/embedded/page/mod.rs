@@ -125,7 +125,9 @@ fn guarded<'a>(
     let navigation = gate.clone();
     #[cfg(not(target_os = "linux"))]
     let builder = builder.with_navigation_handler(move |link| {
-        navigation.choice(link, Instant::now()) == Choice::Stay
+        let choice = navigation.choice(&link);
+        navigation.acts_on(choice, link, Instant::now());
+        choice == Choice::Stay
     });
     builder
         .with_asynchronous_custom_protocol(SCHEME.to_owned(), move |_, request, responder| {

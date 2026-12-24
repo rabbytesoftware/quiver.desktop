@@ -61,20 +61,31 @@ impl PageGate {
     #[must_use]
     pub fn choice(
         &self,
-        link: String,
-        now: Instant,
+        link: &str,
     ) -> Choice {
-        if self.is_a_file_of_the_page(&link) {
+        if self.is_a_file_of_the_page(link) {
             return Choice::Download;
         }
-        match self.rule.decide(&link) {
-            LinkTarget::Page | LinkTarget::Frame => return Choice::Stay,
-            LinkTarget::SystemBrowser => self.leaves_for(link, now),
-            LinkTarget::Refuse => {
+        match self.rule.decide(link) {
+            LinkTarget::Page | LinkTarget::Frame => Choice::Stay,
+            LinkTarget::SystemBrowser => Choice::Browser,
+            LinkTarget::Refuse => Choice::Ignore,
+        }
+    }
+
+    pub fn acts_on(
+        &self,
+        choice: Choice,
+        link: String,
+        now: Instant,
+    ) {
+        match choice {
+            Choice::Stay | Choice::Download => {}
+            Choice::Browser => self.leaves_for(link, now),
+            Choice::Ignore => {
                 log::warn!("an arrow's page asked for an address Quiver does not open");
             }
         }
-        Choice::Ignore
     }
 
     pub fn opens(
@@ -243,7 +254,7 @@ mod tests {
             ("about:blank".to_owned(), Choice::Stay, vec![]),
             (
                 site.to_owned(),
-                Choice::Ignore,
+                Choice::Browser,
                 vec![PageAsk::OpenLink(site.to_owned())],
             ),
             (format!("blob:{PAGE}7f"), Choice::Download, vec![]),
@@ -252,8 +263,9 @@ mod tests {
             ("file:///etc/passwd".to_owned(), Choice::Ignore, vec![]),
         ] {
             let mut setup = Setup::new();
-            let now = Instant::now();
-            assert_eq!(setup.gate.choice(link.clone(), now), wanted, "{link}");
+            assert_eq!(setup.gate.choice(&link), wanted, "{link}");
+            assert!(setup.asked().is_empty(), "{link}");
+            setup.gate.acts_on(wanted, link.clone(), Instant::now());
             assert!(setup.asked() == asks, "{link}");
         }
     }
@@ -279,9 +291,9 @@ mod tests {
         let (mut one, mut other) = (Setup::new(), Setup::new());
         let now = Instant::now();
         let link = |name: &str| format!("https://example.com/{name}");
-        assert_eq!(one.gate.choice(link("first"), now), Choice::Ignore);
+        one.gate.acts_on(Choice::Browser, link("first"), now);
         one.gate.opens(link("second"), now);
-        assert_eq!(other.gate.choice(link("third"), now), Choice::Ignore);
+        other.gate.acts_on(Choice::Browser, link("third"), now);
         assert!(one.asked() == [PageAsk::OpenLink(link("first"))]);
         assert!(other.asked() == [PageAsk::OpenLink(link("third"))]);
     }
