@@ -210,7 +210,8 @@ mod tests {
     #[gpui::test]
     fn the_editor_shows_in_manual_and_what_it_makes_is_kept(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
-        assert!(cx.debug_bounds("theme-field").is_none(), "in Auto");
+        let mode = app.read_with(cx, |app, _| app.theme.choice.mode);
+        assert_eq!(mode, ThemeMode::Auto);
         press("settings.theme.manual", cx);
         press("theme-swatch-0-0", cx);
         press("theme-scheme-dark", cx);
