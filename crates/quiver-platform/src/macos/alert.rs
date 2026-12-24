@@ -51,6 +51,8 @@ fn alert_for(
     let go = alert.addButtonWithTitle(&NSString::from_str(&question.go));
     if question.is_destructive {
         go.setHasDestructiveAction(true);
+    }
+    if !question.goes_ahead_on_return() {
         go.setKeyEquivalent(&NSString::from_str(NO_KEY));
     }
     let cancel = alert.addButtonWithTitle(&NSString::from_str(&question.cancel));

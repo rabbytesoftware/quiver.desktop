@@ -24,6 +24,10 @@ pub fn ask_over(
         nButtonID: id,
         pszButtonText: PCWSTR::from_raw(label.as_ptr()),
     });
+    let on_return = match question.goes_ahead_on_return() {
+        true => IDOK,
+        false => IDCANCEL,
+    };
     let mut dialog = TASKDIALOGCONFIG {
         cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
         hwndParent: HWND(parent as *mut _),
@@ -32,7 +36,7 @@ pub fn ask_over(
         pszContent: PCWSTR::from_raw(message.as_ptr()),
         cButtons: buttons.len() as u32,
         pButtons: buttons.as_ptr(),
-        nDefaultButton: button_of_return(question),
+        nDefaultButton: on_return.0,
         ..Default::default()
     };
     dialog.Anonymous1.pszMainIcon = TD_WARNING_ICON;
@@ -40,11 +44,4 @@ pub fn ask_over(
     unsafe { TaskDialogIndirect(&raw const dialog, Some(&raw mut pressed), None, None) }
         .map_err(|error| Error::Question(error.to_string()))?;
     Ok(pressed == IDOK.0)
-}
-
-fn button_of_return(question: &Question) -> i32 {
-    if question.is_destructive {
-        return IDCANCEL.0;
-    }
-    IDOK.0
 }
