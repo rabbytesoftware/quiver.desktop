@@ -178,7 +178,7 @@ fn open_for(
         memory: WindowMemory::of_arrow(deps.store.clone(), arrow),
         backing: deps.backing,
         pages: deps.pages.clone(),
-        on_shown: deps.on_shown.clone(),
+        on_comeback: deps.on_comeback.clone(),
     };
     let (closing, closed) = (deps.clone(), arrow.to_owned());
     let (windows, shown) = (deps.windows.clone(), arrow.to_owned());
@@ -248,7 +248,7 @@ mod tests {
                 pages: None,
                 store: Arc::new(InMemoryKeyValueStore::default()),
                 backing: Backing::Opaque,
-                on_shown: Rc::new(|| {}),
+                on_comeback: Rc::new(|_| {}),
                 expect_window: Rc::new(|| Box::new(|_| Some(ParentHandle::nowhere()))),
                 wait_for_page_to_go: Rc::new(move || {
                     waited.borrow_mut().push("page gone".to_owned())

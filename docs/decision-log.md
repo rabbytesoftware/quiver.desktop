@@ -477,13 +477,18 @@ Supersedes 2026-11-10. From the RFC of the new look:
   waits for nobody. `window_care.rs` also tells the watch when the bounds of a window are reported, which gpui does
   when it changes its size and when it gains or loses the focus: on Windows that is how one that was restored without the
   focus is noticed. While a window was seen all along, that costs no look.
+  While the connection isn't Ready, a window that gets the focus asks at once, also one that was in sight all along:
+  whoever comes back to Quiver wants to know.
 - The timer wakes at the next look that is due, not every few seconds, because each wake costs battery.
 - After the computer slept it looks at once. macOS sends a notification, Windows calls back
   (`RegisterSuspendResumeNotification`), and on Linux a `timerfd` is cancelled when the wall clock jumps against the
   running one, which waking does. Without that a look could be up to a minute late: on Linux, macOS and Windows 8 and
   later a timer doesn't count the time asleep. A clock that is set by hand on Linux costs one look too many.
 - What listens to the system belongs to `Returns`, held by `app::run`. When it goes, the observers, the thread and the
-  callback go with it.
+  callback go with it. On Windows a callback can still run while it is unregistered, so what it points at stays
+  for the whole program, and it finds nobody to tell any more.
+- Every turn of the keeper has hints of its own. A wake that came before a switch says nothing about the new connection
+  and pardons none of its misses. One that comes between Starting and the first look of the new watch still does.
 - Sleep is also seen as a gap: more time passed on the wall clock than the computer was awake for, or the timer rang 6
   seconds late. After sleep the first two misses don't count, so the network has about 6 seconds to come back. The third
   and the fourth do, so a Core that is gone shows Disconnected after about 9 seconds, plus the time the looks take. That

@@ -448,7 +448,7 @@ second one ends. Whatever touches the data folder at a start comes after the cla
 | `blur.rs` | macOS: the blur view, in the app's light or dark |
 | `placing/` | Size, place, screen and maximized, under `quiver-window` and `quiver-window:<namespace>` |
 | `closing/` | One way to close a window, by the person or by Quiver, and one way out of Quiver |
-| `window_care.rs` | What a window needs while it is open: its place, its blur, and a look at Core when it comes forward |
+| `window_care.rs` | What a window needs while it is open: its place and its blur. Tells the watch of Core at every report of its bounds or its focus |
 | `window_buttons.rs` | macOS: the traffic lights in the middle of a header, 44 px or 46 px high, and none in full screen |
 | `grip/` | Moving the window by the empty places of the sidebar once the pressed pointer travels, and the double click |
 | `presenting.rs` | Windows: the switch that turns composition off. It is off |

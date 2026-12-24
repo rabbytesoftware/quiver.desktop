@@ -6,7 +6,7 @@ pub use returns::Returns;
 use crate::presence::{one_is_in_sight, Comeback};
 use crate::{Error, Result};
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Presence;
 
 impl Presence {

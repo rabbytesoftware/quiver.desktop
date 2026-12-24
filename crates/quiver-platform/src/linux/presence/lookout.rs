@@ -24,8 +24,15 @@ pub(super) struct Lookout<Tell> {
 impl<Tell: Fn(Comeback)> Lookout<Tell> {
     pub fn keep(mut self) {
         self.look_at_the_windows();
-        while matches!(self.hear(), Ok(ControlFlow::Continue(()))) {}
+        if let Err(error) = self.hear_until_the_end() {
+            log::warn!("a window or a computer that comes back isn't noticed any more: {error}");
+        }
         self.is_hidden.store(false, Ordering::Relaxed);
+    }
+
+    fn hear_until_the_end(&mut self) -> Result<()> {
+        while self.hear()?.is_continue() {}
+        Ok(())
     }
 
     fn hear(&mut self) -> Result<ControlFlow<()>> {

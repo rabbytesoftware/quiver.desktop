@@ -139,7 +139,7 @@ mod tests {
                 memory: self.memory(name),
                 backing: Backing::Opaque,
                 pages: None,
-                on_shown: Rc::new(|| {}),
+                on_comeback: Rc::new(|_| {}),
             };
             let closed = self.closed.clone();
             window

@@ -2,6 +2,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{App, Entity, Window};
+use quiver_platform::presence::Comeback;
 use quiver_state::persistence::KeyValueStore;
 use quiver_theme::gradient::Backing;
 
@@ -18,7 +19,7 @@ pub struct OwnWindowsDeps {
     pub pages: Option<Arc<EmbeddedPages>>,
     pub store: Arc<dyn KeyValueStore>,
     pub backing: Backing,
-    pub on_shown: Rc<dyn Fn()>,
+    pub on_comeback: Rc<dyn Fn(Comeback)>,
     pub expect_window: Rc<dyn Fn() -> FindParent>,
     pub wait_for_page_to_go: Rc<dyn Fn()>,
     pub closed_by_person: ArrowClosed,
@@ -37,7 +38,7 @@ impl OwnWindowsDeps {
             pages: services.pages.clone(),
             store: services.key_value.clone(),
             backing,
-            on_shown: services.on_shown(),
+            on_comeback: services.on_comeback(),
             expect_window: Rc::new(|| {
                 let arrival = Arrival::expected();
                 Box::new(move |window| arrival.of(window))

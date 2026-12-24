@@ -2,4 +2,5 @@
 pub enum Comeback {
     Awake,
     InSight,
+    Focused,
 }
