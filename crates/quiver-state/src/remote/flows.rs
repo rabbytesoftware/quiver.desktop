@@ -44,7 +44,7 @@ pub async fn add(
     {
         Ok(_) => ConnectionOutcome::Added,
         Err(err) => {
-            log::warn!("remote: adding {} failed: {err}", submission.url);
+            log::warn!("remote: a host could not be added: {err}");
             ConnectionOutcome::AddFailed
         }
     }

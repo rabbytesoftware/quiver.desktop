@@ -134,7 +134,6 @@ impl WsSession {
     }
 }
 
-/// Owns one daemon socket until either side ends it.
 async fn run_socket(
     upstream: Arc<dyn ArrowUpstream>,
     target: String,
@@ -145,7 +144,7 @@ async fn run_socket(
     let mut relay: Box<dyn WsRelay> = match upstream.open_ws(&target).await {
         Ok(relay) => relay,
         Err(e) => {
-            log::debug!("arrow websocket {target}: {e}");
+            log::debug!("an arrow's websocket did not open: {e}");
             let _ = out.send(to_page("ws-error", &id, json!({})));
             let _ = out.send(to_page("ws-close", &id, json!({"code": 1006})));
             return;
