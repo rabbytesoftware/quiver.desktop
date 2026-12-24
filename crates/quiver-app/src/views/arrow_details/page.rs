@@ -31,7 +31,6 @@ impl Page {
             &facts,
             &HeaderContext {
                 platform: &platform,
-                // The native side knows its own platform: no user-agent guess to wait out.
                 platform_resolved: true,
                 has_channels: !detail.channels.is_empty(),
                 channels_loading: view.load.read(|l| l.channels_loading),

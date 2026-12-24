@@ -98,7 +98,6 @@ pub struct ArrowChannel {
     pub members: Option<Vec<String>>,
 }
 
-/// How a catalog identity's selector is followed, as quiver.core classified it once when the row was created.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SelectorKind {

@@ -27,8 +27,6 @@ impl TileInput {
         }
     }
 
-    /// A search / shelf result. Its runtime state is not known here, so an installed arrow reads as at
-    /// rest. It is mixed with arrows you do not have, so the library state is information.
     pub fn from_search_entry(entry: &SearchEntry) -> Self {
         let state = if entry.installed {
             RunState::Ready

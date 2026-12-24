@@ -22,8 +22,6 @@ pub struct Glance {
     pub source: String,
 }
 
-/// A README wins; without one the glance is built from the manifest. `readme` is `None` when core
-/// answered 404 for it (the arrow shipped a bare `arrow.yaml`).
 pub fn body_plan(
     facts: &ArrowFacts,
     readme: Option<&str>,

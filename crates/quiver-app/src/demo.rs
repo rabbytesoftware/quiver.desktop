@@ -16,8 +16,6 @@ pub mod search;
 use crate::model::AppModel;
 use crate::services::{AppServices, KeyringSecrets, NativeReleaseSource, ServicesConfig};
 
-/// Services for the demo: a scratch data dir, an in-memory keyring, no helper process. The daemon
-/// is not found, so the connection simply stays down.
 pub fn services(
     runtime: &'static tokio::runtime::Runtime
 ) -> crate::services::Result<Arc<AppServices>> {
@@ -270,8 +268,6 @@ fn library_records(rows: &[Row]) -> Vec<ArrowCatalogRecord> {
         .collect()
 }
 
-/// The Developer tab's mock scenarios: `normal` is the seeded library, `extreme` 200 generated arrows,
-/// `empty` a first run.
 pub fn apply_scenario(
     model: &AppModel,
     scenario: &str,
@@ -301,12 +297,10 @@ pub fn apply_scenario(
     }
 }
 
-/// Fills the arrow store and the home query.
 pub fn seed(model: &AppModel) {
     screens::seed(model);
     let rows = library();
     let records = library_records(&rows);
-    // A long-list measurement must not include spinners: every busy arrow animates at the display rate.
     let calm = generated_count() > 0;
     let generated = generated_records(generated_count());
     let mut catalog = records.clone();

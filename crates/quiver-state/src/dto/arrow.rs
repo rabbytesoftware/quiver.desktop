@@ -83,10 +83,6 @@ pub struct ArrowListResponseItemDto {
     pub host_confidence: Option<String>,
 }
 
-/// `GET /v0/arrow/:ns`. `namespace` is the catalog identity, `bare@selector`, always -- an
-/// uncatalogued refless read is resolved live and reported under the repository's default channel.
-/// The row-state fields are optional because an older core sends none of them; the mapper reads
-/// that as a pin with nothing resolved.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct ArrowDetailDto {
     pub namespace: String,
@@ -96,10 +92,8 @@ pub struct ArrowDetailDto {
     #[serde(default)]
     pub license: Option<String>,
     pub state: ArrowState,
-    /// Null for an arrow with no `tags:`, exactly as above.
     #[serde(default)]
     pub tags: Option<Vec<String>>,
-    /// Omitted while the arrow is not on disk.
     #[serde(default)]
     pub installed_at: Option<String>,
     #[serde(default)]
@@ -112,7 +106,6 @@ pub struct ArrowDetailDto {
     pub resolved_ref: Option<String>,
     #[serde(default)]
     pub installed_commit: Option<String>,
-    /// Omitted when current.
     #[serde(default)]
     pub available: Option<AvailableVersion>,
     #[serde(default)]

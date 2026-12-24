@@ -55,8 +55,6 @@ impl Which {
 }
 
 impl SettingsView {
-    /// Reads the arrow's detail for its last run once per (state, version): after an update ends, failed
-    /// or not, the state changes and the note follows.
     fn read_last_run(
         &mut self,
         which: Which,
