@@ -1,5 +1,24 @@
-WORKING joined motion 51fe9357
-2026-12-24 21:41Z
+WORKING joined shell b4a4ddc8
+2026-12-24 22:14Z
+
+## Settings, the newer commits (0be02c42)
+
+Merge b4a4ddc8 (parents b1204202 and 0be02c42). Full checks on b4a4ddc8: fmt, check-layout, check-deps, check-ids, clippy and the Windows type check green; 3178 tests passed, 0 failed, 1 ignored. Settings' tests 20 of 20.
+- `keep_the_run_of_the_job` is gone. The listener of last returns puts the run of a failed job, and of each dependency that failed, where Settings reads it. Two tests in `views/settings/core/failed_jobs.rs` run with the real listeners: `a_job_that_fails_at_a_step_reads_its_run_and_takes_it_along` and `a_dependency_that_failed_is_told_with_the_reason_its_own_run_gives`.
+- `run_failure.rs` and `notice/of_job.rs` stay as the page has them; only the look for the newest failed job is public now.
+- The tests that Settings moved to `sending.rs` and `failed_jobs.rs` are there once.
+
+## The console (39d95c0c)
+
+Merge 85dcf7fe (parents 51fe9357 and 39d95c0c), then b1204202, which mends the id in `arrow_window.rs`. On 85dcf7fe: fmt, check-layout, check-deps, clippy and the Windows type check green, all 3133 tests passed; check-ids named `sidebar.tab.home`, mended in b1204202 where check-ids passes. The step of the doc tests broke because I changed the tree during it, so the whole run that counts is the one on b4a4ddc8, which holds this merge.
+- Repeated: the whole app 6 of 6, `console` 60 of 60, `another_host` 300 of 300.
+- The scan for tests that pass on an old frame, on b4a4ddc8: 1037 tests that draw, and none of the console's reads an old frame. It names one, `a_dependency_keeps_its_settings_when_the_library_is_read_without_it`, which opens three windows one after the other, and the scan counts their frames together, as with the one named for motion.
+- The keyboard: the console remembers where it came from with `CameFrom`, and gives it back to what is left, so a control that went meanwhile hands over to its place. Its own way is gone. A line is pressed with the pointer only, so `presses.rs` has nothing to do there.
+- The texts of the console are its own way, unchanged. `unicode-segmentation` is a dependency of quiver-state only.
+- Of the two tests about one name on a card `one_name.rs` stays.
+- A fault that only came with the merge: an app whose Remote control is off goes back to its own host. Two tests of the console changed the host with it off and failed in up to half of their runs. They have it on now, as a person would.
+- `demo_services` takes the builder of a runtime, for the console's tests that need one worker.
+- A stream that can't be opened is logged without what Core said and without its query.
 
 ## Motion (6fda2fe6 and 89513f4e)
 
