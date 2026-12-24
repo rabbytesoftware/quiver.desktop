@@ -56,7 +56,11 @@ fn listen_for_another_button(
 ) {
     let let_go = sidebar.clone();
     window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx: &mut App| {
-        if !phase.capture() || event.button == MouseButton::Left || !is_dragging(&sidebar, cx) {
+        if !phase.capture() {
+            return;
+        }
+        sidebar.update(cx, |sidebar, _| sidebar.forget_release_of(event.button));
+        if event.button == MouseButton::Left || !is_dragging(&sidebar, cx) {
             return;
         }
         cx.stop_active_drag(window);
@@ -67,7 +71,7 @@ fn listen_for_another_button(
         if !phase.capture() || let_go.read(cx).drag.ended_with != Some(event.button) {
             return;
         }
-        let_go.update(cx, |sidebar, _| sidebar.drag.ended_with = None);
+        let_go.update(cx, |sidebar, _| sidebar.forget_release_of(event.button));
         cx.stop_propagation();
     });
 }
@@ -95,6 +99,13 @@ pub(super) fn escape_listener(cx: &mut Context<Sidebar>) -> Subscription {
 }
 
 impl Sidebar {
+    fn forget_release_of(
+        &mut self,
+        button: MouseButton,
+    ) {
+        self.drag.ended_with.take_if(|ended| *ended == button);
+    }
+
     fn end_drag_with(
         &mut self,
         button: MouseButton,

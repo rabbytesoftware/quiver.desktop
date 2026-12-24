@@ -121,6 +121,18 @@ fn a_right_click_ends_the_drag_and_opens_no_menu(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_right_click_after_a_release_nobody_told_of_opens_its_menu(cx: &mut TestAppContext) {
+    let menu = cx.update(MenuInHand::install);
+    let (_, sidebar, cx) = open(cx);
+    let over = at(FOLDER_ROW, 0.1, cx);
+    carry(at(OTHER_ROW, 0.5, cx), over, cx);
+    cx.simulate_mouse_down(over, MouseButton::Right, Modifiers::none());
+    assert!(is_at_rest(&sidebar, cx));
+    right_click(FOLDER_ROW, cx);
+    assert_eq!(menu.labels(), ["Rename", "New folder", "Remove folder"]);
+}
+
+#[gpui::test]
 fn the_drag_ends_when_another_host_is_shown(cx: &mut TestAppContext) {
     let (app, sidebar, cx) = open(cx);
     let before = tree_of(&app, cx);
