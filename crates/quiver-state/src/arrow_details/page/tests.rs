@@ -231,7 +231,7 @@ fn a_failed_job_says_what_core_says_and_the_step_that_broke_it() {
     assert_eq!(
         line(&downloads),
         Some(PageNotice {
-            line: "Couldn't update Game: a step of the arrow failed: exit status 1".into(),
+            line: "Couldn't update Game: exit status 1".into(),
             source: NoticeSource::Job {
                 id: "j".into(),
                 run,

@@ -23,9 +23,10 @@ pub(super) fn of_job(
     let last = run_that_broke(job, last_return);
     let named = Params::new().with("name", name);
     let line = tr.t_with(failed_verb(job.verb), &named);
-    let said = job.failure.as_ref().map(|failure| failure.message.clone());
+    let said = || job.failure.as_ref().map(|failure| failure.message.clone());
+    let reason = last.and_then(reason_of).or_else(said);
     PageNotice {
-        line: because(because(line, said, tr), last.and_then(reason_of), tr),
+        line: because(line, reason, tr),
         source: NoticeSource::Job {
             id: job.id.clone(),
             run: last.map(ClosedRun::of),
