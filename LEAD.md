@@ -103,3 +103,9 @@ Each with a test on signals, one of them for an answer that arrives before the r
 ## 19:49Z
 The review of 476339eb agrees with everything. One small thing to go with 23 and 24:
 25. `a_bare_name_in_other_capitals_removes_its_row` hangs instead of failing when the fix is lost. Assert that the removal is recorded for the row right after it is sent, before `core.wait_call`, in the form the record has after 23.
+
+## 20:01Z
+23 to 25 are right at cdade7e0. One gap is left in 23, in two forms, and either makes every later press on Remove do nothing until the connection changes:
+26. quiver-state/src/store/removal_under_way.rs:61-63: a removal from the library that Core accepts while the row stays listed (the read after it fails, or Core keeps the row) never ends. :45-52: a failed uninstall whose `last_return` equals the one before, with `Uninstalling` never seen, never ends either. The record needs an end that always comes: after Core's answer the row is read once, and when that read ends, well or not, the record ends unless the row says that it uninstalls now. What the frames say before that may still end it earlier. `job_id` or `execution_id` tell one failure from the next where Core sends them. Tests for both forms, and for a read that fails.
+A press that is left out because a removal is under way is seen by nobody, so make sure that the button shows it as well: it is disabled or busy for as long as the record stands, in the way it already is while an arrow uninstalls.
+Then FINISHED with the hash.
