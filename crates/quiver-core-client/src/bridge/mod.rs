@@ -42,6 +42,8 @@
 //! only app shutdown, and a reader waiting to be told its page is gone would wait
 //! forever. Cancellation has to be explicit; case (3) is why.
 
+mod reader;
+
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -52,6 +54,7 @@ use tokio_tungstenite::tungstenite::Message;
 
 use crate::transport::Transport;
 use crate::{Error, Result};
+use reader::{read_to_the_end, Ending};
 
 /// Sentinel pushed to the frame sink when the daemon closes the stream
 /// (close frame, error, or EOF). The JS shim recognises it and fires `onclose`
@@ -164,6 +167,18 @@ fn not_opened(
     }
 }
 
+fn retire(
+    connections: &Connections,
+    conn_id: &str,
+    generation: u64,
+) {
+    let mut connections = lock(connections);
+    let is_its_own = |entry: &Connection| entry.generation == generation;
+    if connections.get(conn_id).is_some_and(is_its_own) {
+        connections.remove(conn_id);
+    }
+}
+
 pub async fn open_bridge<S: FrameSink>(
     transport: &dyn Transport,
     conn_id: String,
@@ -175,7 +190,7 @@ pub async fn open_bridge<S: FrameSink>(
         .open_ws(&path)
         .await
         .map_err(|error| not_opened(&path, error))?;
-    let (mut write, mut read) = ws.split();
+    let (mut write, read) = ws.split();
 
     let (tx, mut rx) = mpsc::unbounded_channel::<Message>();
     let writer = tokio::spawn(async move {
@@ -188,7 +203,7 @@ pub async fn open_bridge<S: FrameSink>(
     });
 
     let generation = manager.next_generation.fetch_add(1, Ordering::Relaxed);
-    let (cancel, mut cancelled) = oneshot::channel();
+    let (cancel, cancelled) = oneshot::channel();
 
     lock(&manager.connections).insert(
         conn_id.clone(),
@@ -201,40 +216,15 @@ pub async fn open_bridge<S: FrameSink>(
 
     let connections = Arc::clone(&manager.connections);
     let reader = tokio::spawn(async move {
-        let mut daemon_closed = false;
-        let mut close_info: Option<(u16, String)> = None;
-        while !daemon_closed {
-            tokio::select! {
-                _ = &mut cancelled => break,
-                frame = read.next() => match frame {
-                    Some(Ok(Message::Text(text))) => on_message.send(text),
-                    Some(Ok(Message::Close(frame))) => {
-                        close_info = frame.map(|f| (u16::from(f.code), f.reason.to_string()));
-                    }
-                    Some(Ok(_)) => (),
-                    Some(Err(_)) | None => daemon_closed = true,
-                },
-            }
+        let ending = read_to_the_end(read, cancelled, &on_message).await;
+        if matches!(ending, Ending::ByTheDaemon(_)) {
+            retire(&connections, &conn_id, generation);
         }
-        drop(read);
-
-        if daemon_closed {
-            let mut conns = lock(&connections);
-            if conns
-                .get(&conn_id)
-                .is_some_and(|c| c.generation == generation)
-            {
-                conns.remove(&conn_id);
-            }
-        }
-
         let _ = writer.await;
-
-        if daemon_closed {
-            on_message.send(close_sentinel(close_info.as_ref()));
+        if let Ending::ByTheDaemon(said) = ending {
+            on_message.send(close_sentinel(said.as_ref()));
         }
     });
-
     Ok(reader)
 }
 
