@@ -35,10 +35,18 @@ impl Gate {
         }
     }
 
-    pub fn open(self) -> File {
+    pub fn open(&self) -> File {
         let through = OpenOptions::new().read(true).write(true).open(&self.pipe);
         let through = through.expect("open the gate");
         std::fs::remove_file(&self.pipe).expect("take the gate away");
         through
+    }
+}
+
+impl Drop for Gate {
+    fn drop(&mut self) {
+        if self.pipe.exists() {
+            drop(self.open());
+        }
     }
 }

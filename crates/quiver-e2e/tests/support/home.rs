@@ -10,9 +10,11 @@ use std::time::Duration;
 use super::env::{optional, Env};
 use super::events::folder_events::FolderEvents;
 use super::events::wait::within;
+use super::leftovers::end_everything_in;
 
 pub struct Home {
     pub root: PathBuf,
+    evidence: Option<PathBuf>,
 }
 
 impl Home {
@@ -24,7 +26,8 @@ impl Home {
         let root = env.tmp.join(name);
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join(".quiver")).expect("create the test home");
-        let home = Self { root };
+        let evidence = env.evidence_dir();
+        let home = Self { root, evidence };
         // The version check is throttled to one remote call per arrow per hour, which no scenario that publishes
         // a release a minute in can live with.
         if let Some(ttl) = optional("QUIVER_E2E_VERSION_CHECK_TTL") {
@@ -133,6 +136,28 @@ impl Home {
                 format!("{}:{path}", self.programs().display()),
             ),
         ]
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        end_everything_in(&self.root);
+        if let Some(evidence) = &self.evidence {
+            keep_logs(&self.quiver().join("logs"), &evidence.join("daemon-logs"));
+        }
+        if let Err(error) = std::fs::remove_dir_all(&self.root) {
+            eprintln!("{} is still there: {error}", self.root.display());
+        }
+    }
+}
+
+fn keep_logs(
+    logs: &Path,
+    evidence: &Path,
+) {
+    std::fs::create_dir_all(evidence).ok();
+    for log in std::fs::read_dir(logs).into_iter().flatten().flatten() {
+        std::fs::copy(log.path(), evidence.join(log.file_name())).ok();
     }
 }
 

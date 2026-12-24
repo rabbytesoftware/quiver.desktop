@@ -8,6 +8,7 @@ pub mod desktop;
 pub mod env;
 pub mod events;
 pub mod home;
+mod leftovers;
 pub mod lifecycle;
 pub mod procs;
 pub mod sandbox;

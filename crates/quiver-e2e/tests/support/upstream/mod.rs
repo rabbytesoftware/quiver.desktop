@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::support::env::{optional, required};
-use gate::Gate;
+pub use gate::Gate;
 
 pub struct Upstream {
     state: PathBuf,

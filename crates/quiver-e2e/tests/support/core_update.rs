@@ -9,7 +9,7 @@ use crate::support::env::{required, Env};
 use crate::support::events::wait::{LONG, SHORT};
 use crate::support::home::Home;
 use crate::support::lifecycle::{execute, install};
-use crate::support::procs::{alive, daemon_version, kill, pgrep};
+use crate::support::procs::{alive, daemon_version, pgrep};
 use crate::support::upstream::{ReleaseOptions, Upstream};
 use crate::support::NS_CORE;
 
@@ -172,11 +172,5 @@ impl Setup {
         open_engine(&mut self.app).await;
         self.app.click("settings.core.check").await;
         value(&mut self.app, "available", tag).await;
-    }
-}
-
-impl Drop for Setup {
-    fn drop(&mut self) {
-        kill(self.supervised_pid);
     }
 }

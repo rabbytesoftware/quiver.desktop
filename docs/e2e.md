@@ -39,20 +39,23 @@ docker compose -f docker/e2e/docker-compose.yml up --build                      
 3. Stands up the local GitHub stand-in (`fixtures/upstream-up.sh`): `github.com` resolves to it inside the box.
 4. For every test in `cargo test -p quiver-e2e --test scenarios -- --list`: kills leftovers, wipes
    `QUIVER_E2E_TMP`, reseeds the upstream baseline (quiver.core release 1, quiver.desktop's `ARROW.md`, the
-   fixture arrows; tests named `*generic_outdated_badge*` also get core release 2, `*arrow_apps*` get quiver.chat
-   and the echo/short/static fixtures) and runs that one test with `--exact`.
+   fixture arrows; tests named `*generic_outdated_badge*` also get core release 2, `*arrow_apps*` and `*arrow_window*` get
+   quiver.chat and the echo/short/static fixtures) and runs that one test with `--exact`.
 
 Environment the tests read (same names the WebDriver runner exported): `QUIVER_E2E_APP_BINARY` (the installed
 `quiverdesktop`), `QUIVER_E2E_TMP`, `QUIVER_E2E_BUILD_CHANNEL`, `QUIVER_E2E_FIXTURE_NS`, `QUIVER_E2E_REQUIRED_NS`,
 `QUIVER_E2E_UPDATABLE_NS`, `QUIVER_E2E_VERSION_CHECK_TTL`, `QUIVER_E2E_RESULTS`, `QUIVER_E2E_UPSTREAM_STATE`,
 `QUIVER_E2E_UPSTREAM_LOG`, `QUIVER_E2E_CORE_MANIFEST`, `QUIVER_E2E_CORE_TAGS`, `QUIVER_E2E_CORE_ASSETS`,
 `QUIVER_E2E_CORE_ASSET`, `QUIVER_E2E_CHAT_NS`/`_MANIFEST`, `QUIVER_E2E_ECHO_NS`, `QUIVER_E2E_SHORT_NS`,
-`QUIVER_E2E_STATIC_NS`, `QUIVER_E2E_TCP_PORT`; plus `QUIVER_E2E_TEST_NAME` (new). Results land in
+`QUIVER_E2E_STATIC_NS`, `QUIVER_E2E_TCP_PORT`, `QUIVER_E2E_ARROWS` (the folder of the fixture arrows); plus `QUIVER_E2E_TEST_NAME` (new). Results land in
 `docker/e2e/results/native/` (`SUMMARY.txt`, one `.log` and one directory per test, `upstream.log`, daemon logs, a
 final screenshot).
 
 The stand-in serves whatever sits in a release's directory at `releases/download/<tag>/<asset>` (including the
 `checksums.txt` quiver.core verifies against) and answers `releases/expanded_assets/<tag>`.
+
+`queue`, `update_running`, `dependency_job` and `port_added` are about Core's download queue. A Core without
+`/v0/download` fails the first three with "this Core has no queue".
 
 Not ported from the WebDriver era: shell scenarios 2 (sideload), 3 (desktop update) and the quit-lifecycle one
 clicked the Tauri window with xdotool and read pixels (`find-button.py`); they, and `demo-up.sh`, were deleted and
@@ -60,19 +63,22 @@ are expected as Rust tests over the bridge. `scenarios/scenario-1-core-self-upda
 
 ## Writing a scenario (`crates/quiver-e2e/tests/`)
 
-`tests/scenarios.rs` is the one test target (`--test scenarios`); each scenario is a file in `tests/scenarios/` pulled
-in with `#[path]`, and everything they share is in `tests/support/` (reuse it, do not copy it):
+`tests/scenarios.rs` is the one test target (`--test scenarios`); each scenario is a file in `tests/scenarios/`, in
+the folder of what it is about, pulled in with `#[path]`. Everything they share is in `tests/support/` (reuse it, do
+not copy it):
 
 | Module | What it gives |
 | --- | --- |
 | `env` | `Env::load("name")`: reads the `QUIVER_E2E_*` names the box exports. Returns `None` after printing `SKIP ...` when `QUIVER_E2E_APP_BINARY` is unset, so plain `cargo test` stays green: `let Some(env) = Env::load("x") else { return };`. `required(NAME)` / `optional(NAME)` read the other variables. |
-| `home` | `Home::fresh(&env, name)`: a wiped `$QUIVER_E2E_TMP/<name>` (HOME; `QUIVER_HOME` is `<HOME>/.quiver`), with the version-check TTL config; `socket()`, `self_binary()`, `daemon_log()`, `env()`. |
+| `home` | `Home::fresh(&env, name)`: a wiped `$QUIVER_E2E_TMP/<name>` (HOME; `QUIVER_HOME` is `<HOME>/.quiver`), with the version-check TTL config; `socket()`, `self_binary()`, `daemon_log()`, `env()`, `stand_in(program, script)` for a program Quiver would start. When it goes, also after a failure, it ends every process that lives in it, keeps Core's logs beside the pictures and removes the folder. |
 | `app` | `App::launch(&env, &home)` starts the app with the bridge env and connects; `wait_ready()`, `signal`, `route`, `node`, `matching(filter)`, `gone`, `until_state(what, holds)`, `find`, `click`, `enter_text`, `with_prefix`, `shot(name)` (PNG into `$QUIVER_E2E_RESULTS/<test>/`). All waits are bridge signals, `wait.node` or `wait.state`. |
 | `daemon` | `Daemon::unix(socket)` / `Daemon::tcp(port)` (+ `with_bearer`): plain HTTP to a quiver.core, not through the app. `until(what, limit, check)` looks once, and again after every message of Core's WebSocket channels (`core_events`). |
 | `arrows` | the arrow API of a daemon: `arrow`, `wait_arrow`, `channels`, `library`, `check_now`, `add`, `runtime`. |
-| `upstream` | the GitHub stand-in: `Upstream::load()`, `publish_core_release(tag)`, `publish_repo_tag(repo, tag)`, `hits(path)`, `core_tags()`. |
+| `upstream` | the GitHub stand-in: `Upstream::load()`, `publish_core_release(tag)`, `publish_repo_tag(repo, tag)`, `publish_manifest(repo, tag, file)`, `hits(path)`, `core_tags()`. `hold(repo, tag, asset)` gives a `Gate`: every download of that file stops in its middle, `reached()` waits until one does and `open()` lets them go on. Core gives up on a download after 30 seconds without a byte. |
 | `procs` | `alive`, `pgrep`, `daemon_version`, `kill`. |
 | `arrow_windows`, `sandbox` | the windows of arrows as the X server sees them: `wait_window(title)`, `wait_no_window(title)`, `window_titled(title)`; and what the app knows of them (`wait_open`, `wait_served`). `x_events` waits for the server's own events. |
+| `checks` | `printed` (what an arrow prints, from Core's output channel), `queue` (the jobs of the download queue), `server` (whether an arrow answers on its port). |
+| `desktop` | the desktop around Quiver: `browser` (a stand-in for `xdg-open`), `native_menu`, `window_manager`. |
 | `folder_events`, `process_end` | what the file system says (`Home::until(what, limit, check)` is the way in) and the end of a process (`end_of(pid)`). |
 | `wait` | `within(what, limit, wait)`: a time limit that ends a wait which failed. Nothing here sleeps or asks again by the clock. |
 

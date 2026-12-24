@@ -16,6 +16,7 @@ const CLIENT_NAME: &str = "E2E Needs Service";
 const SERVICE_NAME: &str = "E2E Service";
 
 struct Pair {
+    _home: Home,
     app: App,
     core: Daemon,
     client: String,
@@ -37,6 +38,7 @@ impl Pair {
         .namespace;
         app.click(&format!("sidebar.row.{CLIENT}")).await;
         Some(Self {
+            _home: home,
             app,
             core,
             client,

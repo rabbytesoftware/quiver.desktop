@@ -10,7 +10,7 @@ use crate::support::events::wait::{within, SHORT};
 use crate::support::home::Home;
 use crate::support::lifecycle::register;
 use crate::support::procs::pgrep;
-use crate::support::upstream::Upstream;
+use crate::support::upstream::{Gate, Upstream};
 
 const ARROWS: [&str; 3] = [
     "github.com/rabbytesoftware/e2e-download-1",
@@ -78,7 +78,7 @@ async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
     app.node("arrow.progress").await;
     app.shot("after-the-restart").await;
 
-    let _through: Vec<_> = gates.into_iter().map(|gate| gate.open()).collect();
+    let _through: Vec<_> = gates.iter().map(Gate::open).collect();
     for arrow in ARROWS {
         wait_done(&core, arrow).await;
         wait_arrow(&core, arrow, "installed", |arrow| arrow.state == "ready").await;
