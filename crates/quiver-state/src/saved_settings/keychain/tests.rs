@@ -133,7 +133,7 @@ fn a_secret_that_cannot_be_deleted_does_not_stop_the_others() {
 #[test]
 fn a_secret_cleared_or_removed_during_its_rename_does_not_come_back() {
     let clear = |saved: &SavedSettings| saved.save_ordinary(&secret(NIGHTLY, "TOKEN"), NOTHING);
-    let remove = |saved: &SavedSettings| saved.forget(HOST, NIGHTLY);
+    let remove = |saved: &SavedSettings| saved.forget_version(HOST, NIGHTLY);
     let changes: [fn(&SavedSettings) -> crate::Result<()>; 2] = [clear, remove];
     for change in changes {
         let rig = rig();

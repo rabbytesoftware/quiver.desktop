@@ -70,9 +70,10 @@ impl Starts {
         host: &str,
         detail: &ArrowDetail,
     ) -> Result<Variables> {
-        let (saved, host) = (self.saved.clone(), host.to_string());
-        let (arrow, variables) = (detail.namespace.clone(), detail.variables.clone());
-        tokio::task::spawn_blocking(move || saved.values_for_run(&host, &arrow, &variables))
+        let (host, arrow) = (host.to_string(), detail.namespace.clone());
+        let variables = detail.variables.clone();
+        self.saved
+            .in_order(move |saved| saved.values_for_run(&host, &arrow, &variables))
             .await
             .map_err(|err| Error::Backend(err.to_string()))?
     }

@@ -213,6 +213,21 @@ async fn a_run_carries_the_saved_values() {
 }
 
 #[tokio::test]
+async fn a_run_right_after_a_switch_carries_the_values_that_are_still_moving() {
+    let rig = rig();
+    rig.saved
+        .save(LOCAL_CONNECTION_ID, "game@old", &token(), "hunter2")
+        .unwrap();
+    drop(
+        rig.saved
+            .in_order(|saved| saved.move_to(LOCAL_CONNECTION_ID, "game@old", GAME)),
+    );
+    rig.ask(Action::Run("backup".into())).await;
+    let sent = values(json!({"TOKEN": "hunter2"}));
+    assert_eq!(rig.posts(), [(format!("{RUN}/backup"), sent)]);
+}
+
+#[tokio::test]
 async fn a_saved_value_the_new_version_refuses_is_shown_and_never_holds_a_stop() {
     let rig = rig();
     let loose = variable("GAME_PORT", "string", false);

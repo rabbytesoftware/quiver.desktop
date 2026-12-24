@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use super::{SavedArrow, SavedHost, SavedSettings, SecretName};
+use super::{hold, SavedArrow, SavedHost, SavedSettings, SecretName};
 use crate::domain::ArrowVariable;
 
 fn split_missing(
@@ -71,6 +71,25 @@ impl SavedSettings {
         from: &str,
         to: &str,
     ) -> crate::Result<()> {
+        let _using = hold(&self.using_keychain);
+        self.switch_version(host, from, to)
+    }
+
+    pub fn forget(
+        &self,
+        host: &str,
+        arrow: &str,
+    ) -> crate::Result<()> {
+        let _using = hold(&self.using_keychain);
+        self.forget_version(host, arrow)
+    }
+
+    pub(super) fn switch_version(
+        &self,
+        host: &str,
+        from: &str,
+        to: &str,
+    ) -> crate::Result<()> {
         let has_values = self.holds(&self.read_host(host)?, host, from);
         self.change_host(host, |saved| {
             rename_version(saved, from, to);
@@ -84,7 +103,7 @@ impl SavedSettings {
         Ok(())
     }
 
-    pub fn forget(
+    pub(super) fn forget_version(
         &self,
         host: &str,
         arrow: &str,
@@ -114,6 +133,7 @@ impl SavedSettings {
             .iter()
             .map(|variable| variable.name.as_str())
             .collect();
+        let using = hold(&self.using_keychain);
         self.change_host(host, |saved| {
             let Some(kept) = saved.arrows.get_mut(arrow) else {
                 return;
@@ -121,6 +141,7 @@ impl SavedSettings {
             let dropped = split_missing(kept, &names);
             saved.discard(host, dropped);
         })?;
+        drop(using);
         self.settle(host);
         Ok(())
     }
@@ -129,6 +150,7 @@ impl SavedSettings {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
+    use std::sync::mpsc;
 
     use super::*;
     use crate::domain::VariableType;
@@ -258,5 +280,68 @@ mod tests {
         rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
         rig.saved.settle(HOST);
         assert_eq!(rig.held(NIGHTLY), filled("two"));
+    }
+
+    type Change = fn(&SavedSettings) -> crate::Result<()>;
+
+    #[test]
+    fn what_changes_whose_a_secret_is_holds_the_keychain() {
+        let changes: [Change; 4] = [
+            |saved| saved.move_to(HOST, GAME, NIGHTLY),
+            |saved| saved.forget(HOST, GAME),
+            |saved| saved.keep_library(HOST, &library(&[NIGHTLY]), &[]),
+            |saved| saved.save(HOST, GAME, &token(), "").map(drop),
+        ];
+        for change in changes {
+            let rig = rig();
+            rig.fill(GAME, "one");
+            let (tell, told) = mpsc::channel();
+            let using = rig.saved.using_keychain.clone();
+            rig.file
+                .before_next_write(move || tell.send(using.try_lock().is_err()).unwrap());
+            change(&rig.saved).unwrap();
+            assert_eq!(told.recv(), Ok(true));
+        }
+    }
+
+    fn change_while_a_secret_is_written(change: Change) -> Rig {
+        let rig = rig();
+        rig.fill(GAME, "one");
+        let (writing, wait_writing) = mpsc::channel();
+        let (go, wait_go) = mpsc::channel::<()>();
+        rig.secrets.before_next_use(move || {
+            writing.send(()).unwrap();
+            wait_go.recv().unwrap();
+        });
+        std::thread::scope(|threads| {
+            threads.spawn(|| rig.save_token(GAME, "new"));
+            wait_writing.recv().unwrap();
+            let (started, wait_started) = mpsc::channel();
+            let saved = &rig.saved;
+            threads.spawn(move || {
+                started.send(()).unwrap();
+                change(saved).unwrap();
+            });
+            wait_started.recv().unwrap();
+            go.send(()).unwrap();
+        });
+        rig.saved.settle(HOST);
+        rig
+    }
+
+    #[test]
+    fn a_switch_waits_for_a_secret_that_is_being_written_and_takes_it_along() {
+        let rig = change_while_a_secret_is_written(|saved| saved.move_to(HOST, GAME, NIGHTLY));
+        assert_eq!(rig.held(NIGHTLY), filled("new"));
+        assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+        let left = BTreeMap::from([token_of(NIGHTLY, "new")]);
+        assert_eq!(rig.secrets.all(), left);
+    }
+
+    #[test]
+    fn a_removal_waits_for_a_secret_that_is_being_written_and_deletes_it() {
+        let rig = change_while_a_secret_is_written(|saved| saved.forget(HOST, GAME));
+        assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+        assert_eq!(rig.secrets.all(), BTreeMap::new());
     }
 }

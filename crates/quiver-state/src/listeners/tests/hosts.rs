@@ -77,6 +77,7 @@ async fn a_row_that_replaces_another_keeps_its_state_and_leads_from_the_old_name
     );
     assert!(rig.arrows.entry("a@v1").is_none());
     assert_eq!(rig.arrows.successor("a@v1").as_deref(), Some("a@nightly"));
+    wait_forgotten(&rig, "a@v1").await;
     assert_eq!(port_of(&rig, "a@nightly").as_deref(), Some("1"));
 }
 
@@ -88,7 +89,7 @@ async fn an_arrow_that_leaves_the_library_takes_its_settings_with_it() {
     let arrow = rig.api.wait_stream("/v0/arrow", 0).await;
     arrow.send_json(json!({"event": "removed", "namespace": "a@v1"}));
     rig.wait_arrows(|a| a.entry("a@v1").is_none()).await;
-    assert_eq!(port_of(&rig, "a@v1"), None);
+    wait_forgotten(&rig, "a@v1").await;
 }
 
 #[tokio::test]

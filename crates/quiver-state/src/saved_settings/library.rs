@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{SavedHost, SavedSettings, SecretName};
+use super::{hold, SavedHost, SavedSettings, SecretName};
 use crate::domain::{DownloadJob, DownloadStage};
 use crate::namespace::bare_namespace;
 
@@ -112,7 +112,7 @@ impl SavedSettings {
         let missing = &versions_of(&saved.library, bare) - &there;
         let new = &(&there - &saved.library) - &saved.held;
         match self.clear_switch(host, &missing, &new)? {
-            Some((from, to)) => self.move_to(host, from, to),
+            Some((from, to)) => self.switch_version(host, from, to),
             None => self.hold_what_has_values(host, &missing),
         }
     }
@@ -131,7 +131,7 @@ impl SavedSettings {
         let has_left = saved.library.contains(from) && !library.contains(from);
         let has_values = self.holds(&saved, host, from);
         if is_news && has_left && has_values && library.contains(to) {
-            return self.move_to(host, from, to);
+            return self.switch_version(host, from, to);
         }
         Ok(())
     }
@@ -163,6 +163,7 @@ impl SavedSettings {
         library: &BTreeSet<String>,
         jobs: &[DownloadJob],
     ) -> crate::Result<()> {
+        let _using = hold(&self.using_keychain);
         for job in jobs {
             self.follow_finished(host, library, job)?;
         }

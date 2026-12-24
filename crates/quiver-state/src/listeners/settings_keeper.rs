@@ -36,18 +36,21 @@ impl SettingsKeeper {
     }
 
     pub(super) fn settle(&self) {
-        let keeper = self.clone();
-        tokio::task::spawn_blocking(move || keeper.saved.settle(&keeper.host));
+        let host = self.host.clone();
+        drop(self.saved.in_order(move |saved| saved.settle(&host)));
     }
 
-    fn finish(
+    fn change(
         &self,
-        changed: crate::Result<()>,
+        change: impl FnOnce(&SavedSettings, &str) -> crate::Result<()> + Send + 'static,
     ) {
-        if let Err(err) = changed {
-            log::error!("saved settings: {err}");
-        }
-        self.settle();
+        let host = self.host.clone();
+        drop(self.saved.in_order(move |saved| {
+            if let Err(err) = change(saved, &host) {
+                log::error!("saved settings: {err}");
+            }
+            saved.settle(&host);
+        }));
     }
 
     pub(super) fn replaced(
@@ -60,7 +63,8 @@ impl SettingsKeeper {
             library.remove(old);
             library.insert(new.into());
         }
-        self.finish(self.saved.move_to(&self.host, old, new));
+        let (old, new) = (old.to_string(), new.to_string());
+        self.change(move |saved, host| saved.move_to(host, &old, &new));
     }
 
     pub(super) fn removed(
@@ -71,7 +75,8 @@ impl SettingsKeeper {
         if let Some(library) = &mut seen.library {
             library.remove(arrow);
         }
-        self.finish(self.saved.forget(&self.host, arrow));
+        let arrow = arrow.to_string();
+        self.change(move |saved, host| saved.forget(host, &arrow));
     }
 
     pub(super) fn library_is_unknown(&self) {
@@ -108,6 +113,64 @@ impl SettingsKeeper {
             return;
         };
         let jobs = self.downloads.of(&self.host).queue.jobs;
-        self.finish(self.saved.keep_library(&self.host, &library, &jobs));
+        self.change(move |saved, host| saved.keep_library(host, &library, &jobs));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc;
+
+    use super::*;
+    use crate::domain::{ArrowVariable, VariableType, LOCAL_CONNECTION_ID};
+    use crate::saved_settings::{MemorySecrets, MemorySettingsFile, SavedArrow};
+
+    fn token() -> ArrowVariable {
+        ArrowVariable {
+            name: "TOKEN".into(),
+            description: String::new(),
+            var_type: VariableType::String,
+            default: None,
+            values: None,
+            min: None,
+            max: None,
+            sensitive: Some(true),
+        }
+    }
+
+    #[tokio::test]
+    async fn messages_never_wait_for_the_keychain_and_are_followed_in_order() {
+        let secrets = MemorySecrets::default();
+        let file = Arc::new(MemorySettingsFile::default());
+        let saved = SavedSettings::new(file, Arc::new(secrets.clone()));
+        let save = |arrow: &str, value: &str| {
+            saved
+                .save(LOCAL_CONNECTION_ID, arrow, &token(), value)
+                .unwrap()
+        };
+        save("a@v0", "one");
+        let before = saved.of(LOCAL_CONNECTION_ID, "a@v0");
+        let keeper =
+            SettingsKeeper::new(saved.clone(), DownloadStore::default(), LOCAL_CONNECTION_ID);
+        let (asked, wait_asked) = mpsc::channel();
+        let (go, wait_go) = mpsc::channel::<()>();
+        secrets.before_next_use(move || {
+            asked.send(()).unwrap();
+            wait_go.recv().unwrap();
+        });
+        std::thread::scope(|threads| {
+            threads.spawn(|| save("b@v0", "two"));
+            wait_asked.recv().unwrap();
+            keeper.replaced("a@v0", "a@v1");
+            keeper.removed("a@v1");
+            assert_eq!(saved.of(LOCAL_CONNECTION_ID, "a@v0"), before);
+            go.send(()).unwrap();
+        });
+        saved.in_order(|_| ()).await.unwrap();
+        for arrow in ["a@v0", "a@v1"] {
+            assert_eq!(saved.of(LOCAL_CONNECTION_ID, arrow), SavedArrow::default());
+        }
+        let left: Vec<String> = secrets.all().into_values().collect();
+        assert_eq!(left, ["two"]);
     }
 }

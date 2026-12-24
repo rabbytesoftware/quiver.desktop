@@ -131,8 +131,8 @@ After a switch, the file names the account a secret still has. The secret gets i
 locked keychain never loses it. No secret is written to an account that another version still uses:
 
 - Every rename and every deletion is tried on its own. One that fails waits for the next time and stops no other.
-- Saving a sensitive value tries the pending renames first. The value is kept for the next run only when its own account
-  still has the secret of another version.
+- Saving a sensitive value tries the pending renames first. The value is kept for the next run when the keychain
+  refuses it, or when its own account still has the secret of another version.
 - A rename waits until its new account is free, so a chain of switches is renamed from its end.
 - Two versions that traded places wait for each other, and both secrets can still be read from where they are. A new value
   for one of them replaces its old secret, which frees the account of the other.
@@ -140,6 +140,18 @@ locked keychain never loses it. No secret is written to an account that another 
 The file lists the secrets that have to be deleted. An account goes on that list before a secret is written to it, and
 comes off when the file says whose it is. So a secret that was cleared, removed or replaced in between, or that was
 written just before Quiver closed, is deleted later. An account that a version still uses is never deleted.
+
+The system can show a question for the keychain and keep it open for minutes. Whatever changes whose a secret is holds
+`using_keychain` meanwhile, so a switch or a removal waits for a secret that is being written.
+
+- The window's thread never calls what can wait there: `save`, `values_for_run`, `move_to`, `forget`, `keep_library` and
+  `settle`. It adds that work to `SavedSettings::in_order` from a task. Work runs there one after the other, off the
+  window's thread and off the threads that read messages.
+- Messages of a host only add work. A removal never overtakes the switch before it, and a run that follows a switch waits
+  until the values have moved.
+- Locks are taken in this order, and none is held while one before it is taken: `seen` of a host's messages,
+  `using_keychain`, `writing`, and last the ones inside a store, the file or the keychain. `seen` is released before
+  `using_keychain` is asked for.
 
 ### Hosts without the new routes
 

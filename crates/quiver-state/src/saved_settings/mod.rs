@@ -1,4 +1,5 @@
 mod consents;
+mod in_order;
 mod keychain;
 mod library;
 #[cfg(any(test, feature = "testing"))]
@@ -24,6 +25,7 @@ pub use saved_host::SavedHost;
 pub use sensitive::is_sensitive;
 pub use settings_file::SettingsFile;
 
+use self::in_order::WorkQueue;
 use crate::arrow_details::variable_form::validate;
 use crate::domain::ArrowVariable;
 use crate::observable::Store;
@@ -38,6 +40,7 @@ pub struct SavedSettings {
     writing: Arc<Mutex<()>>,
     using_keychain: Arc<Mutex<()>>,
     for_next_run: Store<BTreeMap<SecretName, String>>,
+    queue: WorkQueue,
 }
 
 #[cfg(any(test, feature = "testing"))]
@@ -63,6 +66,7 @@ impl SavedSettings {
             writing: Arc::default(),
             using_keychain: Arc::default(),
             for_next_run: Store::default(),
+            queue: WorkQueue::default(),
         }
     }
 
@@ -139,8 +143,10 @@ impl SavedSettings {
         if is_sensitive(variable) && !value.is_empty() {
             return self.save_sensitive(&name, value);
         }
+        let using = is_sensitive(variable).then(|| hold(&self.using_keychain));
         self.save_ordinary(&name, value)?;
         self.drop_for_next_run(|kept| *kept == name);
+        drop(using);
         self.settle(host);
         Ok(SaveOutcome::Saved)
     }
