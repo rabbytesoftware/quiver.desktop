@@ -25,9 +25,9 @@ SCREENS=(
   "arrow-activity|arrow:github.com/rabbyte/caddy|"
   "arrow-nobanner|arrow:github.com/rabbyte/terraria|"
   "arrow-narrow|arrow:$MC|:resize=1000,800"
-  "arrow-methods|arrow:$MC:methods|"
   "arrow-settings|arrow:$MC:settings|"
-  "arrow-app|arrow-app|"
+  "arrow-variables|arrow:$MC:variables|"
+  "arrow-inspect|arrow:$MC:inspect|"
   "arrow-404|arrow:github.com/none/missing|"
   "arrow-error|arrow:error|"
 )

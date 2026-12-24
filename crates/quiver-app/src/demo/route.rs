@@ -3,7 +3,13 @@ use quiver_state::search::AppInField;
 use quiver_state::settings::SettingsTab;
 use quiver_state::theme::Scheme;
 
-use crate::model::Route;
+use crate::model::{ArrowDialog, Route};
+
+const DIALOGS: [(&str, ArrowDialog); 3] = [
+    (":settings", ArrowDialog::Settings),
+    (":variables", ArrowDialog::Variables),
+    (":inspect", ArrowDialog::Inspect),
+];
 
 pub fn parse(spec: &str) -> Option<Route> {
     let (kind, rest) = spec.split_once(':').unwrap_or((spec, ""));
@@ -34,26 +40,21 @@ pub fn parse(spec: &str) -> Option<Route> {
         "remote" => Route::Settings {
             tab: SettingsTab::Remote,
         },
-        "arrow" => Route::arrow(arrow_target(rest).0),
-        "arrow-app" => Route::arrow(super::screens::APP_NAMESPACE),
+        "arrow" => Route::arrow(arrow_and_dialog(rest).0),
         _ => return None,
     })
 }
 
-fn arrow_target(rest: &str) -> (&str, Option<&str>) {
-    match rest.rsplit_once(':') {
-        Some((ns, modal @ ("settings" | "methods"))) => (ns, Some(modal)),
-        _ => (rest, None),
-    }
+fn arrow_and_dialog(asked: &str) -> (&str, Option<ArrowDialog>) {
+    DIALOGS
+        .iter()
+        .find_map(|(ending, dialog)| Some((asked.strip_suffix(ending)?, Some(*dialog))))
+        .unwrap_or((asked, None))
 }
 
-pub fn arrow_modal_from_environment() -> Option<&'static str> {
+pub fn dialog_from_environment() -> Option<ArrowDialog> {
     let spec = std::env::var("QUIVER_DEMO_ROUTE").ok()?;
-    let (kind, rest) = spec.split_once(':')?;
-    match (kind == "arrow").then(|| arrow_target(rest).1).flatten()? {
-        "methods" => Some("methods"),
-        _ => Some("settings"),
-    }
+    arrow_and_dialog(spec.strip_prefix("arrow:")?).1
 }
 
 pub fn scheme_from_environment() -> Option<Scheme> {
@@ -124,12 +125,21 @@ mod tests {
                 id: "github.com/a/b".into()
             })
         );
-        assert_eq!(
-            parse("arrow:github.com/a/b:methods"),
-            Some(Route::arrow("github.com/a/b"))
-        );
-        assert_eq!(arrow_target("github.com/a/b:settings").1, Some("settings"));
-        assert_eq!(arrow_target("github.com/a/b").1, None);
         assert_eq!(parse("nope"), None);
+    }
+
+    #[test]
+    fn a_dialog_of_an_arrow_is_named_after_it() {
+        const ARROW: &str = "github.com/a/b";
+        for (asked, dialog) in [
+            ("github.com/a/b", None),
+            ("github.com/a/b:settings", Some(ArrowDialog::Settings)),
+            ("github.com/a/b:variables", Some(ArrowDialog::Variables)),
+            ("github.com/a/b:inspect", Some(ArrowDialog::Inspect)),
+        ] {
+            assert_eq!(arrow_and_dialog(asked), (ARROW, dialog), "{asked}");
+            let route = parse(&format!("arrow:{asked}"));
+            assert_eq!(route, Some(Route::arrow(ARROW)), "{asked}");
+        }
     }
 }
