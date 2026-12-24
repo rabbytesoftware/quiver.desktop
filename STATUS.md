@@ -1,9 +1,28 @@
-WORKING points 34 to 37
-2026-12-24T21:42Z
+FINISHED 3c25c252719be7537a9923854493e1576b19537e
+2026-12-24T21:51Z
 
 No open questions.
 
 # Report
+
+Points 34 to 37:
+- 34. The windows were taken off the screen already: applicationShouldTerminate, which the Dock and a logout ask too, calls orderOut on each (quiver-platform/src/macos/quitting.rs, it came with motion). That may not have reached the screen, because the main thread waits right after it and no turn of the event loop comes. Now CATransaction::flush sends it at once. Type-checked only: whether the windows really go at once has to be seen on a Mac.
+- 35. An answer waits only for the key that gave it (Enter, Space or Escape). Other keys that are held or let go change nothing, and a click counts at once. Tried with a click while Shift was held under openbox and xfwm4, and with each of the three keys held and tapped under openbox.
+- 36. Four tests of the wiring: the clean-up waits for the files of the pages; an answer waits for its key; it counts when the dialog loses the keyboard; a click counts at once. I took out end_pages, the key press handler, the focus out handler and the look at the click one by one, and each time a test failed. The events are given to the dialog directly and don't come through the X server. The test of the clean-up writes 64 MB meanwhile, so it proves the wait by the time that takes and not by a signal.
+- 37. The test doesn't change the environment any more. It didn't need X11: GPUI's code ends the loop with the last window under Wayland too. It has run under Xvfb only.
+
+Checks on 3c25c252, all exit 0:
+- cargo fmt --all --check
+- cargo test --workspace --no-fail-fast: 2886 passed, 0 failed, 1 ignored (a measurement that is run by hand)
+- cargo clippy --workspace --all-targets -- -D warnings
+- cargo xtask check-layout, check-deps, check-ids
+- clippy with all targets for x86_64-pc-windows-msvc and for aarch64-apple-darwin, quiver-app, quiver-platform and quiver-ui: type-checked, never run, with stand-ins as before
+
+These three commits were not read by a separate reviewer.
+
+macOS code changed: quiver-platform/src/macos/quitting.rs, and the feature CATransaction of objc2-quartz-core. No Windows code changed.
+
+# Earlier report, on 198a9091
 
 Points 24 to 33:
 - 24. claude/atlantis-motion at 89513f4e is merged (433347e6). No test that either side had added is missing. Where the sides met:
