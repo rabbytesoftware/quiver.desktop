@@ -1,7 +1,7 @@
 use crate::domain::{
-    example_step, ActiveRun, ArrowDetail, ArrowLifecycle, ArrowRequirement, ArrowState,
-    ArrowStepDefinition, ArrowTarget, AvailableVersion, DownloadFailure, DownloadJob,
-    DownloadQueue, DownloadStage, DownloadVerb, MethodKind, OfferedMethod, StepStatus,
+    example_step, ActiveRun, ArrowDetail, ArrowLifecycle, ArrowState, ArrowStepDefinition,
+    ArrowTarget, AvailableVersion, DownloadFailure, DownloadJob, DownloadQueue, DownloadStage,
+    DownloadVerb, MethodKind, OfferedMethod, StepStatus,
 };
 use crate::downloads::HostDownloads;
 use ArrowState as S;
@@ -70,9 +70,8 @@ pub(crate) fn game(state: ArrowState) -> ArrowDetail {
         variables: vec![variable("GAME_PORT"), variable("TOKEN")],
         targets: vec![ArrowTarget {
             platform: PLATFORM.into(),
-            requirement: ArrowRequirement::default(),
             lifecycle,
-            methods: vec![],
+            ..ArrowTarget::default()
         }],
         ..ArrowDetail::default()
     }

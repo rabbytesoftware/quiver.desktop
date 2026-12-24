@@ -1,5 +1,6 @@
 mod carrying;
 mod drawn_art;
+mod offered;
 mod target;
 mod tile_art;
 mod tile_input;
@@ -90,11 +91,10 @@ fn publisher(input: &TileInput) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrow_details::RunState;
-    use crate::domain::Extends;
+    use crate::domain::{ArrowState, Extends};
     use crate::tile::{BadgePolicy, Marks, TileBadgeKind};
 
-    fn installed(state: RunState) -> TileInput {
+    fn installed(state: ArrowState) -> TileInput {
         TileInput {
             user_installed: true,
             state: Some(state),
@@ -107,7 +107,7 @@ mod tests {
     #[test]
     fn the_caption_is_the_description_only() {
         assert_eq!(
-            build_tile(&installed(RunState::Ready)).caption,
+            build_tile(&installed(ArrowState::Ready)).caption,
             "PostgreSQL 17."
         );
     }
@@ -116,7 +116,7 @@ mod tests {
     fn a_banner_tile_shows_its_banner() {
         let input = TileInput {
             banner: Some("https://x/b.png".into()),
-            ..installed(RunState::Ready)
+            ..installed(ArrowState::Ready)
         };
         let tile = build_tile(&input);
         assert!(matches!(
@@ -127,7 +127,7 @@ mod tests {
 
     #[test]
     fn a_tile_without_a_banner_draws_itself() {
-        let tile = build_tile(&installed(RunState::Ready));
+        let tile = build_tile(&installed(ArrowState::Ready));
         let TileArt::Drawn(DrawnArt {
             initial,
             publisher,
@@ -143,7 +143,7 @@ mod tests {
         );
         let empty = TileInput {
             banner: Some(String::new()),
-            ..installed(RunState::Ready)
+            ..installed(ArrowState::Ready)
         };
         assert!(matches!(build_tile(&empty).art, TileArt::Drawn(_)));
     }
@@ -164,7 +164,7 @@ mod tests {
             kind: TileKind::Collection,
             state: None,
             custom_badge: Some("12 arrows".into()),
-            ..installed(RunState::Running)
+            ..installed(ArrowState::Running)
         };
         assert_eq!(
             build_tile(&input).badge.unwrap().kind,
@@ -176,15 +176,15 @@ mod tests {
     fn the_badge_follows_the_policy() {
         let mixed = TileInput {
             policy: BadgePolicy::WithLibraryState,
-            ..installed(RunState::Ready)
+            ..installed(ArrowState::Ready)
         };
         assert_eq!(
             build_tile(&mixed).badge.unwrap().kind,
             TileBadgeKind::Installed
         );
-        assert!(build_tile(&installed(RunState::Ready)).badge.is_none());
+        assert!(build_tile(&installed(ArrowState::Ready)).badge.is_none());
         assert_eq!(
-            build_tile(&installed(RunState::Running))
+            build_tile(&installed(ArrowState::Running))
                 .badge
                 .unwrap()
                 .kind,
@@ -216,7 +216,7 @@ mod tests {
                 marks: marks.clone(),
                 page_of,
                 host_platform: Some("linux/amd64".into()),
-                ..installed(RunState::Ready)
+                ..installed(ArrowState::Ready)
             });
             assert_eq!(
                 (tile.corner, tile.stars, tile.level),

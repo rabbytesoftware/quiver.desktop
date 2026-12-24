@@ -1,5 +1,8 @@
+use std::cell::RefCell;
+
 use gpui::{TestAppContext, VisualTestContext};
 use quiver_state::arrow_details::banner::Action;
+use quiver_state::arrow_details::invoke::PlatformCheck;
 use quiver_state::consent::{ConsentGroup, ConsentPort};
 use quiver_state::core_api::{FakeCoreApi, Method};
 use quiver_state::domain::{ConsentPermission, PortProtocol, INTERNET};
@@ -78,6 +81,31 @@ async fn the_verb_starts_the_arrow_with_what_was_allowed(cx: &mut TestAppContext
     press(window, CONFIRM);
     assert!(!is_asking(&app, window));
     core.wait_call(Method::Post, START_GAME).await;
+}
+
+#[gpui::test]
+fn the_yes_keeps_the_answer_about_another_platform(cx: &mut TestAppContext) {
+    let (app, _core) = core_app(cx);
+    let accepted = StartRequest {
+        platform_check: PlatformCheck::Accepted,
+        ..StartRequest::new("local", GAME, Action::Start)
+    };
+    let sent = Rc::new(RefCell::new(None));
+    let (request, heard) = (accepted.clone(), sent.clone());
+    app.update(cx, |model, cx| {
+        let on_yes = Rc::new(move |request, _: &mut App| {
+            heard.replace(Some(request));
+        });
+        open(model, request, question(), on_yes, cx);
+    });
+    let (_, window) = cx.add_window_view(move |_, _| ModalsOf(app));
+    window.run_until_parked();
+    press(window, CONFIRM);
+    let expected = StartRequest {
+        allowed: question().permissions,
+        ..accepted
+    };
+    assert_eq!(sent.take(), Some(expected));
 }
 
 #[gpui::test]

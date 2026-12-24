@@ -138,11 +138,21 @@ arrows of one host never reach the tree of another.
 The last readable form of `library.json` is kept beside it, in `library.backup.json`. A saved tree that can't be read is
 never overwritten: it is kept in the file under another name, `<host>.unreadable-1` and so on, and the host gets its
 tree from the backup. A file that isn't JSON at all is kept as `library.json.unreadable-1`, and the backup takes its
-place for every host. A host that is only in the backup comes back too. Without a backup the host starts with a new
-tree. If the broken one can't be set aside, nothing is saved in this session.
+place for every host, as it does for a file that is gone. Without a backup the host starts with a new tree. If the
+broken one can't be set aside, nothing is saved in this session. A toast tells every edit that isn't saved, for whatever
+reason (`model/unsaved.rs`). What a catalog changed is only logged.
+
+`services/saved_files/backed_up_file.rs` is the only writer of a file with a backup. It writes the backup first, so the
+backup is never older than the file. When the file then can't be written, the backup goes back to what the file has, so
+a save that failed doesn't come back later. A readable file takes nothing from its backup: a host that is only in the
+backup leaves it at the next start. A damaged backup beside a readable file is set aside and written anew.
+
+When Quiver starts, `LibraryStore` and `SavedSettings` read every host once. `keep_spare` gives the backup what the file
+has for a host, but only after that was read without an error, so a damaged entry never takes the place of a good spare.
 
 `SettingsStore` keeps a change in memory only when the file has it, so what couldn't be written is written the next
-time. Each file is synced before it replaces the last one.
+time. Each file is synced before it replaces the last one, and its folder after that. A new file that couldn't be
+finished is removed.
 
 ## Notes for the views
 
@@ -172,6 +182,14 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | Module | What it decides |
 | --- | --- |
 | `arrow_details/banner` | The main button, the icon buttons, the menu and the progress block, from the state and the job |
+| `arrow_details/page` | Everything on the page of an arrow, from its detail, the library and the queue |
+| `arrow_details/page/notice` | The one line of the banner about what went wrong, and what closing it closes |
+| `arrow_details/settings_dialog` | The sections of an arrow's Settings and their rows |
+| `arrow_details/removal` | Whether an arrow is uninstalled or leaves the library, or neither |
+| `arrow_details/inspect` | The steps of each method, as the manifest declares them for a platform |
+| `arrow_details/steps` | How the steps of a run and of a manifest read, and which one failed |
+| `arrow_details/readme` | The blocks a README is shown in |
+| `arrow_details/reading` | Which version a page shows, and its detail as Core sends it |
 | `arrow_details/invoke` | Every start of a method |
 | `arrow_details/tries` | What a person asked for, whether it is under way, and why it failed |
 | `arrow_details/version` | Channels, when Switch is offered, and the release of Quiver's own row |
@@ -183,7 +201,8 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | `version_switch` | Which version of an arrow replaced which |
 | `arrow_app/hosting` | When an arrow's window opens, comes forward, loads its page again and closes |
 
-`arrow_details/old_page` and `arrow_app/old_pane.rs` serve the views from before this design. They go away with them.
+`arrow_details/banner/offer.rs` says what an arrow offers now. The banner, the menus, the rows, the cards and Home all
+take it from there.
 
 ### Starting a method
 
@@ -203,10 +222,10 @@ takes too long to follow is no failure, and neither are `HostChanged` and `Repla
 In `quiver-app`, `views/starting` is the way to it for the sidebar and the cards. It opens the consent dialog, or the
 arrow's page when a try failed. When the person went to another page meanwhile, a toast says what failed and for which
 arrow, and the reason waits on the arrow's page. A late `OpenParent` is told in the same way. An answer that arrives
-after the host changed is dropped, and a host change closes the consent dialog. The dialog gives a yes back to who asked
-for it. An update card in Settings calls `Starts` itself, because the card shows the result, also after a yes. It hands
-over every other answer, and every answer that comes after Settings was closed. The old arrow page still calls
-`Mutations`, so it never asks for consent.
+after the host changed is dropped. What was opened with `open_modal_of_this_host` closes when the host changes; `AppModel` sees to it. The dialog gives a yes back to who asked
+for it. A window over the page, such as an arrow's Settings, names itself in `AskedFrom::Modal`: while it is open it
+says a failure itself and the page stays. An update card in Settings calls `Starts` itself, because the card shows the result, also after a yes. It hands
+over every other answer, and every answer that comes after Settings was closed.
 
 A `StartRequest` names its host. A start takes one `PinnedApi` for that host and uses it to the end, so a switch in
 between can't send one host's secrets to another. A request made for another host answers `HostChanged`.
@@ -239,14 +258,28 @@ Ordinary values and answers are in `arrow-settings.json`. A sensitive value is o
 file says that there is one. A value the keychain refuses is kept in memory for the next run.
 
 Every field of that file has to be there when it is read. A field added after the release needs a default for the files
-that are already on people's machines.
+that are already on people's machines: `quiver-state/tests/fixtures/arrow-settings.json` has their form and never
+changes.
+
+The file has a backup and the same writer as `library.json`. When Quiver starts, a file or a host's entry that can't be
+read is set aside in the same way, and its last readable form takes its place. Without one the host starts with nothing
+saved. What can't be set aside is never written over, and a file that can't be opened stays where it is. An entry that
+was set aside is no host. An error about this file never quotes it, because errors go to the log and the file has the
+values of variables.
+
+A toast says once that the saved settings couldn't be read, also when the file is gone and its backup is damaged. The
+library tells it in the same way. `model/unreadable.rs` shows the two one after the other. When another toast takes the
+place of one of them, it comes again after that.
+
+The clean-up never deletes a secret that a kept copy names, so its account waits on the list until the copy is gone. The
+file, its backup and the kept copies are for the person's own account only.
 
 The file also has the library as Desktop last read it. A complete read from that host, together with its download queue,
 says what happened to an arrow that was in it and is missing now:
 
 - A job is switching it: it stays in the saved library until the job has ended.
-- A finished job switched it, and the version it went to is there: its values move. They replace everything that version
-  had, secrets too, as when Desktop sees the switch happen. A finished job counts once. The file lists the finished
+- A finished job switched it, and the version it went to is there: its values move. They replace the values and secrets
+  that version had, as when Desktop sees the switch happen. A finished job counts once. The file lists the finished
   switches of the last queue under `finished_switches`, and one that was seen live too, so an old job that is still in
   the queue moves nothing.
 - One version of the arrow is newly missing and one is new, with nothing saved: it was switched, and its values move. A
@@ -281,8 +314,10 @@ While a new value isn't in the keychain, the file has its variable under `not_sa
 closes before the keychain has it, the field says at the next start that the value wasn't saved. An older value stays
 until then, and saving or clearing the field takes the mark off.
 
-A mark isn't a value. A version that has only marks is one with nothing saved: a switch from it replaces nothing, and
-values can move to it. The other version gets its marks, but only for variables that it has no value of.
+Marks and answers aren't values. A version that has only these is one with nothing saved: a switch from it replaces
+nothing, and values can move to it. The other version gets its marks, but only for variables that it has no value of,
+and its answers, but only for methods that it has no answer for. When values replace those of a version, its own marks
+and answers stay in the same way.
 
 A value can become sensitive with a new version of the arrow. The next run moves it to the keychain, in a task of its
 own. It stays in the file until the keychain has it, so it isn't lost when the keychain refuses it.

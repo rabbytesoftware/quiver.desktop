@@ -1,5 +1,6 @@
 use super::TileKind;
-use crate::arrow_details::RunState;
+use crate::arrow_details::banner::Action;
+use crate::domain::ArrowState;
 use crate::downloads::CardJob;
 use crate::namespace::bare_namespace;
 use crate::tile::{BadgePolicy, Interface, Marks};
@@ -14,9 +15,8 @@ pub struct TileInput {
     pub description: String,
     pub icon: Option<String>,
     pub banner: Option<String>,
-    pub state: Option<RunState>,
+    pub state: Option<ArrowState>,
     pub user_installed: bool,
-    pub update_ahead: bool,
     pub can_start: bool,
     pub custom_badge: Option<String>,
     pub policy: BadgePolicy,
@@ -24,6 +24,7 @@ pub struct TileInput {
     pub interface: Interface,
     pub steps_done: Option<f32>,
     pub job: Option<CardJob>,
+    pub offered: Option<Action>,
     pub runs_a_method: bool,
     pub page_of: Option<String>,
     pub host_platform: Option<String>,
@@ -45,7 +46,6 @@ impl TileInput {
             banner: None,
             state: None,
             user_installed: false,
-            update_ahead: false,
             can_start: false,
             custom_badge: None,
             policy: BadgePolicy::ActivityOnly,
@@ -53,6 +53,7 @@ impl TileInput {
             interface: Interface::None,
             steps_done: None,
             job: None,
+            offered: None,
             runs_a_method: false,
             page_of: None,
             host_platform: None,

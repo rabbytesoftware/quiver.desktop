@@ -1,13 +1,12 @@
 use super::installed::extensions_of;
-use super::{ExtensionGroup, ExtensionRow};
-use crate::arrow_details::status::RunState;
+use super::ExtensionGroup;
 use crate::domain::{AcceptedType, ArrowDetail, ArrowEntry};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExtensionsSection {
     Nothing,
     Installed(Vec<ExtensionGroup>),
-    Search(Vec<AcceptedType>),
+    Search,
 }
 
 fn group(
@@ -22,12 +21,7 @@ fn group(
     };
     ExtensionGroup {
         kind: kind.clone(),
-        rows: extensions
-            .iter()
-            .filter(is_of_kind)
-            .cloned()
-            .map(ExtensionRow::of)
-            .collect(),
+        rows: extensions.iter().filter(is_of_kind).cloned().collect(),
     }
 }
 
@@ -38,14 +32,10 @@ pub fn extensions_section(
     if detail.accepts.is_empty() {
         return ExtensionsSection::Nothing;
     }
-    if !RunState::from(detail.state).is_installed() {
-        return ExtensionsSection::Search(detail.accepts.clone());
+    if !detail.state.is_installed() {
+        return ExtensionsSection::Search;
     }
     let extensions = extensions_of(entries, &detail.namespace);
-    let groups = detail
-        .accepts
-        .iter()
-        .map(|kind| group(kind, &extensions))
-        .collect();
-    ExtensionsSection::Installed(groups)
+    let groups = detail.accepts.iter().map(|kind| group(kind, &extensions));
+    ExtensionsSection::Installed(groups.collect())
 }

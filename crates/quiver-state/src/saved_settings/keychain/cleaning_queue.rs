@@ -37,6 +37,19 @@ impl SavedSettings {
         Ok(&saved.to_delete - &writing.accounts_in_use)
     }
 
+    fn accounts_nobody_names(
+        &self,
+        host: &str,
+    ) -> crate::Result<BTreeSet<SecretName>> {
+        let mut unused = self.unused_accounts(host)?;
+        if unused.is_empty() {
+            return Ok(unused);
+        }
+        let kept = self.file.kept_copies().map_err(Error::SettingsFile)?;
+        unused.retain(|account| !kept.iter().any(|copy| account.is_named_in(copy)));
+        Ok(unused)
+    }
+
     fn delete_account(
         &self,
         account: &SecretName,
@@ -67,7 +80,7 @@ impl SavedSettings {
         &self,
         host: &str,
     ) {
-        let accounts = self.unused_accounts(host).unwrap_or_else(|err| {
+        let accounts = self.accounts_nobody_names(host).unwrap_or_else(|err| {
             log::warn!("saved settings: {err}");
             BTreeSet::new()
         });
@@ -99,10 +112,6 @@ impl SavedSettings {
     }
 
     pub fn clean_up_every_host(&self) -> oneshot::Receiver<()> {
-        let hosts = self.file.hosts().unwrap_or_else(|err| {
-            log::warn!("saved settings: {err}");
-            Vec::new()
-        });
-        self.clean_up_hosts(hosts)
+        self.clean_up_hosts(self.hosts())
     }
 }

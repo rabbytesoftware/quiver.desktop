@@ -2,8 +2,8 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, white, AnyElement, App, ClickEvent, Div, ElementId, FontWeight, Hsla, SharedString,
-    Window,
+    div, px, white, AnyElement, App, ClickEvent, Corners, Div, ElementId, FontWeight, Hsla,
+    SharedString, Window,
 };
 use quiver_theme::art::Surface;
 use quiver_theme::FontFamily;
@@ -17,11 +17,13 @@ use crate::style::ids::child_id;
 use crate::style::palette::hsla;
 use crate::style::pressable::{ClickFn, Pressable};
 use crate::text::tracked_text::TrackedText;
+use crate::tiles::large::banner_notice::BannerNotice;
 use crate::tiles::large::ground::ground;
 use crate::tiles::large::large_art::LargeArt;
 use crate::tiles::large::large_card_fit::LargeCardFit;
 use crate::tiles::tile_art::TileArt;
 
+const SQUARE: f32 = 0.0;
 const SOURCE: f32 = 11.0;
 const SOURCE_LINE: f32 = 1.4 * SOURCE;
 const SOURCE_OPACITY: f32 = 0.75;
@@ -47,6 +49,7 @@ pub struct LargeCard {
     source: SharedString,
     icon: Option<ArrowIcon>,
     description: SharedString,
+    notice: Option<BannerNotice>,
     notes: Vec<AnyElement>,
     actions: Vec<AnyElement>,
     details: Option<RoundButton>,
@@ -68,6 +71,7 @@ impl LargeCard {
             source: SharedString::default(),
             icon: None,
             description: SharedString::default(),
+            notice: None,
             notes: Vec::new(),
             actions: Vec::new(),
             details: None,
@@ -100,6 +104,14 @@ impl LargeCard {
         description: impl Into<SharedString>,
     ) -> Self {
         self.description = description.into();
+        self
+    }
+
+    pub fn notice(
+        mut self,
+        notice: Option<BannerNotice>,
+    ) -> Self {
+        self.notice = notice;
         self
     }
 
@@ -152,7 +164,10 @@ impl LargeCard {
     fn words(self) -> Div {
         let (fit, ink) = (self.fit, Self::ink(self.surface.as_ref()));
         let title = self.title(ink);
-        let description = describing(self.description, fit.description, ink);
+        let description = match self.notice {
+            Some(notice) => notice.into_any_element(),
+            None => describing(self.description, fit.description, ink).into_any_element(),
+        };
         div()
             .flex()
             .flex_col()
@@ -169,16 +184,34 @@ impl LargeCard {
             .child(div().mt_auto())
     }
 
+    fn still(
+        &self,
+        art: LargeArt,
+    ) -> Div {
+        let place = format!("{}.banner", self.id);
+        let selector = place.clone();
+        div()
+            .debug_selector(move || selector)
+            .relative()
+            .flex_none()
+            .w(px(self.fit.banner_width))
+            .h(px(self.fit.banner_height()))
+            .child(art)
+            .child(probe(place, Kind::Other, self.art.name.clone(), true, ""))
+    }
+
     fn banner(
         &self,
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
         let (width, height) = (self.fit.banner_width, self.fit.banner_height());
-        let art = LargeArt(self.art.clone());
+        let art = LargeArt {
+            art: self.art.clone(),
+            corners: Corners::default(),
+        };
         let Some(act) = self.on_banner.clone() else {
-            let still = div().relative().flex_none().w(px(width)).h(px(height));
-            return still.child(art).into_any_element();
+            return self.still(art).into_any_element();
         };
         let id = child_id(&self.id, "banner");
         let name = self.art.name.clone();
@@ -220,7 +253,13 @@ impl RenderOnce for LargeCard {
         let (selector, fit) = (self.id.to_string(), self.fit);
         let banner = self.banner(window, cx);
         let is_drawn = self.art.banner.is_none();
-        let ground = ground(self.surface.as_ref(), is_drawn, fit, &cx.quiver().palette);
+        let ground = ground(
+            self.surface.as_ref(),
+            is_drawn,
+            fit,
+            SQUARE,
+            &cx.quiver().palette,
+        );
         let card = div()
             .id(self.id.clone())
             .debug_selector(move || selector)
@@ -237,7 +276,7 @@ impl RenderOnce for LargeCard {
     }
 }
 
-fn naming(
+pub(super) fn naming(
     source: SharedString,
     ink: Hsla,
 ) -> TrackedText {
@@ -265,6 +304,7 @@ fn acting(
     div()
         .flex()
         .flex_none()
+        .flex_wrap()
         .items_center()
         .gap(px(ACTIONS_GAP))
         .mt_auto()

@@ -9,10 +9,7 @@ const RUNTIME_ENDPOINT: &str = "/v0/runtime";
 const UPDATE: &str = "update";
 
 fn is_successful_update(last_return: Option<&LastReturn>) -> bool {
-    last_return.is_some_and(|last| {
-        let method = last.method.strip_prefix('_').unwrap_or(&last.method);
-        last.outcome == Outcome::Success && method == UPDATE
-    })
+    last_return.is_some_and(|last| last.outcome == Outcome::Success && last.method_name() == UPDATE)
 }
 
 fn read_update(data: &Value) -> Option<RuntimeUpdate> {

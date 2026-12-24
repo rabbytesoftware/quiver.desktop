@@ -1,13 +1,13 @@
 use super::action::STOP;
-use super::methods::steps_of;
 use super::Action;
-use crate::arrow_details::facts::StepSpec;
-use crate::arrow_details::release_variables::RELEASE_VARIABLE_NAMES;
+use crate::arrow_details::steps::{steps_of, MethodStep, StepLine};
+use crate::arrow_details::variable_form::settable;
 use crate::domain::ArrowDetail;
+use crate::i18n::Translator;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StepPreview {
-    pub steps: Vec<String>,
+    pub steps: Vec<StepLine>,
     pub variables: Vec<String>,
 }
 
@@ -15,7 +15,7 @@ fn action_steps(
     detail: &ArrowDetail,
     platform: &str,
     action: &Action,
-) -> Vec<StepSpec> {
+) -> Vec<MethodStep> {
     let Some(method) = action.method() else {
         return Vec::new();
     };
@@ -30,12 +30,22 @@ fn action_steps(
     }
 }
 
-fn uses(
-    steps: &[StepSpec],
-    variable: &str,
-) -> bool {
-    let reference = format!("${{{variable}}}");
-    steps.iter().any(|step| step.code.contains(&reference))
+fn read_by(
+    detail: &ArrowDetail,
+    steps: &[MethodStep],
+) -> Vec<String> {
+    settable(detail)
+        .map(|variable| variable.name.clone())
+        .filter(|name| steps.iter().any(|step| step.uses(name)))
+        .collect()
+}
+
+pub fn variables_read(
+    detail: &ArrowDetail,
+    platform: &str,
+    action: &Action,
+) -> Vec<String> {
+    read_by(detail, &action_steps(detail, platform, action))
 }
 
 impl StepPreview {
@@ -43,21 +53,15 @@ impl StepPreview {
         detail: &ArrowDetail,
         platform: &str,
         action: &Action,
+        tr: &Translator,
     ) -> Option<Self> {
         let steps = action_steps(detail, platform, action);
         if steps.is_empty() {
             return None;
         }
-        let variables = detail
-            .variables
-            .iter()
-            .map(|variable| variable.name.clone())
-            .filter(|name| !RELEASE_VARIABLE_NAMES.contains(&name.as_str()))
-            .filter(|name| uses(&steps, name))
-            .collect();
         Some(Self {
-            steps: steps.into_iter().map(|step| step.title).collect(),
-            variables,
+            steps: steps.iter().map(|step| step.line(tr)).collect(),
+            variables: read_by(detail, &steps),
         })
     }
 }

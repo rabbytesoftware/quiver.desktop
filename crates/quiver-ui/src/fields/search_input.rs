@@ -38,6 +38,7 @@ pub struct SearchInput {
     state: Entity<InputState>,
     path: Vec<PathPart>,
     is_on_page: bool,
+    is_tall: bool,
     field_probe: Option<SharedString>,
     clear_probe: Option<SharedString>,
     on_clear: Option<ActFn>,
@@ -55,6 +56,7 @@ impl SearchInput {
             state: state.clone(),
             path: Vec::new(),
             is_on_page: false,
+            is_tall: false,
             field_probe: None,
             clear_probe: None,
             on_clear: None,
@@ -106,6 +108,11 @@ impl SearchInput {
 
     pub fn on_page(mut self) -> Self {
         self.is_on_page = true;
+        self
+    }
+
+    pub fn tall(mut self) -> Self {
+        self.is_tall = true;
         self
     }
 
@@ -166,7 +173,8 @@ impl RenderOnce for SearchInput {
         let field_probe = self
             .field_probe
             .map(|id| probe(id, Kind::Input, "Search", true, seen(&value, is_focused)));
-        let [height, corner, text] = match self.is_on_page {
+        let is_low = self.is_on_page && !self.is_tall;
+        let [height, corner, text] = match is_low {
             true => [PAGE_HEIGHT, PAGE_CORNER, PAGE_TEXT],
             false => [HEIGHT, Radius::FIELD, TEXT],
         };

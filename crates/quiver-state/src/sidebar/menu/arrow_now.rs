@@ -14,19 +14,21 @@ pub struct ArrowNow<'a> {
 
 impl ArrowNow<'_> {
     pub fn detail(&self) -> Option<ArrowDetail> {
-        let known = || self.row.map(known_by_row);
-        self.read.cloned().or_else(known)
+        let Some(read) = self.read else {
+            return self.row.map(known_by_row);
+        };
+        let by_row = || self.row.and_then(|row| row.startable);
+        Some(ArrowDetail {
+            startable: read.startable.or_else(by_row),
+            ..read.clone()
+        })
     }
 
     pub fn offer(
         &self,
         detail: &ArrowDetail,
     ) -> Offer {
-        let offer = Offer::of(detail, self.downloads, self.platform);
-        match self.row.is_none_or(ArrowEntry::can_start) {
-            true => offer,
-            false => offer.without_start(),
-        }
+        Offer::of(detail, self.downloads, self.platform)
     }
 
     pub fn interface(&self) -> Interface {

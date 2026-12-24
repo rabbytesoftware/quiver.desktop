@@ -23,8 +23,13 @@ pub enum Error {
     KeychainSilent { namespace: String },
     #[error("another action on {namespace} came after this one")]
     Replaced { namespace: String },
-    #[error("{namespace} did not stop")]
-    NotStopped { namespace: String },
+    #[error("{}", .reason.clone().unwrap_or_else(|| format!("{namespace} did not stop")))]
+    NotStopped {
+        namespace: String,
+        reason: Option<String>,
+    },
+    #[error("it is installed or being installed")]
+    StillInstalled,
     #[error("Quiver is connected to another host now")]
     HostChanged,
     #[error("another switch came after this one")]

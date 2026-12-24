@@ -42,6 +42,12 @@ fn inputs(gallery: &Gallery) -> Vec<AnyElement> {
         Input::new("g-input-setting", &gallery.text)
             .look(InputLook::Setting)
             .into_any_element(),
+        Input::new("g-input-row", &gallery.text)
+            .look(InputLook::Row)
+            .into_any_element(),
+        Input::new("g-input-row-number", &gallery.text)
+            .look(InputLook::RowNumber)
+            .into_any_element(),
     ]
 }
 

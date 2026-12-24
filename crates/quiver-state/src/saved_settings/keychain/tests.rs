@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::{mpsc, Arc};
 
+use serde_json::json;
 use tokio::sync::oneshot;
 
 use super::cleaning_queue::LONGEST_DELETION;
@@ -349,4 +350,21 @@ async fn a_deletion_that_is_never_answered_stops_none_behind_it() {
     let left = BTreeMap::from([token_of(NIGHTLY, "one")]);
     assert_eq!(secrets.all(), left);
     answer.send(()).unwrap();
+}
+
+#[test]
+fn an_account_that_a_kept_copy_names_is_never_deleted() {
+    let rig = rig();
+    rig.fill(GAME, "one");
+    rig.fill(OTHER, "two");
+    let named = rig.account(HOST, GAME);
+    let copy = json!({"arrows": {GAME: {"accounts": {"TOKEN": named.arrow}}}});
+    rig.file.lock().insert("local.unreadable-1".into(), copy);
+    rig.saved.forget(HOST, GAME).unwrap();
+    rig.saved.forget(HOST, OTHER).unwrap();
+    rig.clean();
+    assert_eq!(rig.secrets.all(), BTreeMap::from([(named, "one".into())]));
+    rig.file.lock().remove("local.unreadable-1");
+    rig.clean();
+    assert_eq!(rig.secrets.all(), BTreeMap::new());
 }

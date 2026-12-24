@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 use gpui::{AnyView, App, AppContext, Context, Entity, SharedString};
@@ -12,14 +13,17 @@ use quiver_state::settings::RemoteControl;
 use quiver_state::shell::{ShellSettings, WindowButtons, WindowTheme};
 use quiver_state::sidebar::{HostCrossing, Overview, OverviewEvent};
 use quiver_state::theme::NamedArt;
+use quiver_ui::ToastKind;
 use tokio::runtime::Handle;
 
 use super::app_handle::AppHandle;
+use super::asked_dialog::AskedDialog;
 use super::history::History;
 use super::modals::ModalStack;
 use super::route::Route;
 use super::toast::Toast;
 use super::{feeds, hosts, shell_state};
+use crate::bridge::follow_store;
 use crate::services::AppServices;
 
 pub struct AppModel {
@@ -40,6 +44,8 @@ pub struct AppModel {
     pub hosting: ArrowWindowsState,
     pub console_open: bool,
     pub(super) toast: Option<Toast>,
+    pub(super) asked_dialog: Option<AskedDialog>,
+    pub(super) waiting_toasts: VecDeque<(ToastKind, SharedString)>,
     pub demo: bool,
 }
 
@@ -76,6 +82,8 @@ impl AppModel {
             hosting: ArrowWindowsState::default(),
             console_open: false,
             toast: None,
+            asked_dialog: None,
+            waiting_toasts: VecDeque::new(),
             demo,
         }
     }
@@ -85,7 +93,11 @@ impl AppModel {
         services: Arc<AppServices>,
         demo: bool,
     ) -> Entity<AppModel> {
-        let model = cx.new(|_| Self::new(services, demo));
+        let model = cx.new(|cx| {
+            let hosts = services.host.store().clone();
+            follow_store(cx, &hosts, Self::close_what_another_host_had);
+            Self::new(services, demo)
+        });
         hosts::follow_connections(&model, cx);
         cx.set_global(AppHandle(model.clone()));
         model
@@ -106,6 +118,14 @@ impl AppModel {
         self.services.handle()
     }
 
+    fn turned(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.asked_dialog = None;
+        cx.notify();
+    }
+
     pub fn navigate(
         &mut self,
         route: Route,
@@ -113,7 +133,7 @@ impl AppModel {
     ) {
         self.turn_overview(arrival_at(&route), cx);
         if self.history.push(route) {
-            cx.notify();
+            self.turned(cx);
         }
     }
 
@@ -143,7 +163,7 @@ impl AppModel {
         let event = arrival_at(&route);
         if self.history.replace(route) {
             self.turn_overview(event, cx);
-            cx.notify();
+            self.turned(cx);
         }
     }
 
@@ -153,7 +173,7 @@ impl AppModel {
     ) {
         if self.history.back() {
             self.turn_overview(OverviewEvent::Navigated, cx);
-            cx.notify();
+            self.turned(cx);
         }
     }
 
@@ -163,7 +183,7 @@ impl AppModel {
     ) {
         if self.history.forward() {
             self.turn_overview(OverviewEvent::Navigated, cx);
-            cx.notify();
+            self.turned(cx);
         }
     }
 
@@ -175,6 +195,26 @@ impl AppModel {
     ) {
         self.modals.open(id, view);
         cx.notify();
+    }
+
+    pub fn open_modal_of_this_host(
+        &mut self,
+        id: impl Into<SharedString>,
+        view: AnyView,
+        cx: &mut Context<Self>,
+    ) {
+        self.modals.open_on(self.services.host.id(), id, view);
+        cx.notify();
+    }
+
+    fn close_what_another_host_had(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let host = self.services.host.id();
+        if self.modals.close_those_of_other_hosts(&host) {
+            cx.notify();
+        }
     }
 
     pub fn close_modal(

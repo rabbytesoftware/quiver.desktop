@@ -35,6 +35,7 @@ fn manifest(extra: Value) -> ArrowManifestDto {
                             "rcon": {"name": "rcon", "description": "r", "available_in": ["running"], "steps": []}}
             },
             "darwin/arm64": {"requirements": {"cpu_cores": 1, "memory_gb": 1, "disk_gb": 1},
+                "expose": {"cli": [{"name": "mc", "path": "bin/mc"}]},
                 "lifecycle": {"install": [], "update": [], "execute": [], "stop": [], "uninstall": []}, "methods": null}
         },
         "manifest": {

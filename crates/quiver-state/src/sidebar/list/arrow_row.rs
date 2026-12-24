@@ -1,4 +1,4 @@
-use crate::arrow_details::{RunState, StatusGlyph};
+use crate::arrow_details::StatusGlyph;
 use crate::domain::ArrowEntry;
 use crate::library::placement::DropTarget;
 use crate::namespace::bare_namespace;
@@ -30,14 +30,14 @@ impl ArrowRow {
     }
 
     pub fn is_dim(&self) -> bool {
-        let state = RunState::from(self.entry.state);
+        let state = self.entry.state;
         self.has_state && !state.is_installed() && !state.is_busy()
     }
 
     pub fn glyph(&self) -> StatusGlyph {
         match runs_a_method_at_rest(&self.entry) {
             true => StatusGlyph::Busy,
-            false => StatusGlyph::for_state(self.entry.state.into(), true, false),
+            false => StatusGlyph::of(self.entry.state),
         }
     }
 

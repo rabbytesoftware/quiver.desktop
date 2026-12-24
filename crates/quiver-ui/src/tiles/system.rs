@@ -11,7 +11,7 @@ pub enum System {
 }
 
 impl System {
-    pub(crate) fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Self::Linux => "Linux",
             Self::MacOs => "macOS",

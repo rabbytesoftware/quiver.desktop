@@ -3,11 +3,12 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use gpui::{
     div, px, transparent_black, App, Div, ElementId, FocusHandle, FontWeight, KeyDownEvent,
-    Stateful, Window,
+    SharedString, Stateful, Window,
 };
 use quiver_theme::FontFamily;
 
 use crate::choices::tab_item::TabItem;
+use crate::inspect::{probe, Kind};
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::keyed_focus;
 use crate::style::focus_ring::FocusRing;
@@ -75,8 +76,12 @@ impl RenderOnce for Tabs {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let ids: Vec<ElementId> = (0..self.tabs.len())
-            .map(|index| child_id(&self.id, index.to_string()))
+        let tabs = self.tabs.iter().enumerate();
+        let ids: Vec<ElementId> = tabs
+            .map(|(index, tab)| match tab.id.clone() {
+                Some(id) => id.into(),
+                None => child_id(&self.id, index.to_string()),
+            })
             .collect();
         let handles: Rc<[FocusHandle]> = ids.iter().map(|id| keyed_focus(id, window, cx)).collect();
         let mut row = div().flex().gap(px(GAP)).text_size(px(TEXT));
@@ -144,8 +149,21 @@ fn face(
                 .text_color(palette.foreground)
                 .font_weight(FontWeight::SEMIBOLD)
         })
-        .child(tab.label)
+        .child(tab.label.clone())
         .children(count)
+        .children(tab.id.map(|id| reported(id, tab.label, is_selected)))
+}
+
+fn reported(
+    id: SharedString,
+    label: SharedString,
+    is_selected: bool,
+) -> impl IntoElement {
+    let state = match is_selected {
+        true => "selected",
+        false => "",
+    };
+    probe(id, Kind::Tab, label, true, state)
 }
 
 fn moved_to(

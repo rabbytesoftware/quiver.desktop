@@ -98,6 +98,7 @@ icon_names! {
     "arrow-up-right" { ArrowUpRight: quiver },
     "update" { Update: quiver },
     "feather" { Feather: quiver },
+    "layers" { Layers: quiver },
     "star" { Star: quiver },
     "os-apple" { OsApple: quiver },
     "os-linux" { OsLinux: quiver },

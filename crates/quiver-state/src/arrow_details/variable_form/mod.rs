@@ -1,14 +1,18 @@
 mod field_error;
 mod field_kind;
 mod form_field;
+mod saved_changes;
 mod secret_state;
+mod variable_draft;
 
 use std::collections::BTreeMap;
 
 pub use field_error::FieldError;
 pub use field_kind::FieldKind;
-pub use form_field::{applies_from_next_start, form_fields, FormField};
+pub use form_field::{applies_from_next_start, form_fields, settable, FormField};
+pub use saved_changes::SavedChanges;
 pub use secret_state::SecretState;
+pub use variable_draft::VariableDraft;
 
 use crate::domain::{ArrowVariable, VariableType};
 
@@ -25,13 +29,6 @@ pub fn field_kind(variable: &ArrowVariable) -> FieldKind {
         },
         VariableType::String => FieldKind::Text,
     }
-}
-
-pub fn initial_values(variables: &[ArrowVariable]) -> BTreeMap<String, String> {
-    variables
-        .iter()
-        .filter_map(|v| v.default.clone().map(|d| (v.name.clone(), d)))
-        .collect()
 }
 
 pub fn shown_value(
@@ -149,11 +146,10 @@ mod tests {
     }
 
     #[test]
-    fn only_declared_defaults_seed_the_form() {
+    fn a_field_shows_its_default_until_a_value_is_saved() {
         let mut with_default = var("port", VariableType::Number);
         with_default.default = Some("25565".into());
-        let values = initial_values(&[with_default.clone(), var("motd", VariableType::String)]);
-        assert_eq!(values.len(), 1);
+        let values = BTreeMap::new();
         assert_eq!(shown_value(&with_default, &values), "25565");
         assert_eq!(shown_value(&var("motd", VariableType::String), &values), "");
     }

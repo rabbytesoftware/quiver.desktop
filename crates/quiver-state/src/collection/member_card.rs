@@ -1,5 +1,4 @@
-use crate::arrow_details::RunState;
-use crate::domain::{collection_arrow_route, ArrowEntry, CollectionArrow};
+use crate::domain::{collection_arrow_route, ArrowEntry, ArrowState, CollectionArrow};
 use crate::library::rows::row_named;
 use crate::namespace::{bare_namespace, name_in};
 use crate::tile::{BadgePolicy, Marks, TileInput};
@@ -60,7 +59,7 @@ fn not_held(
         description: member.description.clone().unwrap_or_default(),
         icon: member.icon.clone(),
         banner: member.banner.clone(),
-        state: Some(RunState::Absent),
+        state: Some(ArrowState::Absent),
         marks: Marks {
             extends: member.extends.clone(),
             ..Marks::default()
@@ -72,7 +71,7 @@ fn not_held(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::ArrowState;
+    use crate::downloads::HostDownloads;
     use crate::library::fixtures::entry;
     use crate::tile::{build_tile, CardButton, TileBadgeKind};
 
@@ -97,7 +96,7 @@ mod tests {
         let MemberCard::Arrow(card) = MemberCard::of(member, library) else {
             panic!("a member that resolved has a card");
         };
-        let tile = build_tile(&card);
+        let tile = build_tile(&card.with_downloads(&HostDownloads::default()));
         let badge = tile.badge.map(|badge| badge.kind);
         (tile.namespace, tile.version, badge.unwrap(), tile.button)
     }

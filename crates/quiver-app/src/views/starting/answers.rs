@@ -1,19 +1,23 @@
 use gpui::Context;
 use quiver_state::arrow_details::invoke::StartAnswer;
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
-use quiver_state::namespace::bare_namespace;
+use quiver_state::domain::ConnectionStatus;
+use quiver_state::i18n::en::sidebar;
 use quiver_ui::ToastKind;
 
-use super::Asked;
-use crate::model::{AppModel, Route};
+use super::{Asked, AskedFrom};
+use crate::model::AppModel;
 use crate::views::consent::{self, OnYes};
 
-pub(super) fn open_page(
+pub(super) fn tell_when_core_is_away(
     model: &mut AppModel,
-    namespace: &str,
     cx: &mut Context<AppModel>,
-) {
-    model.navigate(Route::arrow(bare_namespace(namespace)), cx);
+) -> bool {
+    let is_away = model.services.status.status() == ConnectionStatus::Disconnected;
+    if is_away {
+        model.show_toast(ToastKind::Error, model.t(sidebar::ARROWS_ERROR_TITLE), cx);
+    }
+    is_away
 }
 
 fn tell_failure(
@@ -28,15 +32,15 @@ fn tell_failure(
 
 pub(super) fn show_failure(
     model: &mut AppModel,
-    from: &Route,
+    from: &AskedFrom,
     failed: &FailedTry,
     cx: &mut Context<AppModel>,
 ) {
-    log::warn!("{}: {:?}", failed.arrow, failed.failure);
-    if model.route() == from {
-        return open_page(model, &failed.arrow, cx);
+    log::warn!("{}: {:?}", failed.acts_on, failed.failure);
+    if from.is_shown_in(model) {
+        return from.open(model, &failed.shown_on, cx);
     }
-    tell_failure(model, &failed.arrow, &failed.tried, cx);
+    tell_failure(model, &failed.acts_on, &failed.tried, cx);
 }
 
 pub fn answered(
@@ -54,7 +58,8 @@ pub fn answered(
     let tried = Tried::Action(request.action.clone());
     if let Some(failure) = TryFailure::of_start(&answer) {
         let failed = FailedTry {
-            arrow,
+            shown_on: request.shown_on,
+            acts_on: arrow,
             tried,
             failure,
         };
@@ -64,8 +69,8 @@ pub fn answered(
         Ok(StartAnswer::AskConsent(question)) => {
             consent::open(model, request, question, on_yes, cx)
         }
-        Ok(StartAnswer::OpenParent(parent)) if *model.route() == from => {
-            open_page(model, &parent, cx)
+        Ok(StartAnswer::OpenParent(parent)) if from.is_page_in(model) => {
+            model.open_arrow(&parent, None, cx)
         }
         Ok(StartAnswer::OpenParent(_)) => tell_failure(model, &arrow, &tried, cx),
         Ok(_) | Err(_) => {}
@@ -76,7 +81,7 @@ pub fn answered(
 mod tests {
     use std::rc::Rc;
 
-    use gpui::TestAppContext;
+    use gpui::{AppContext, TestAppContext};
     use quiver_state::arrow_details::banner::Action;
     use quiver_state::arrow_details::invoke::StartRequest;
     use quiver_state::arrow_details::release_variables::{ReleaseFailure, ReleaseResolveErrorKind};
@@ -85,6 +90,7 @@ mod tests {
     use quiver_state::Error;
 
     use super::*;
+    use crate::model::Route;
     use crate::views::consent::CONSENT_MODAL;
     use crate::views::starting::testing::{core_app, GAME};
 
@@ -109,7 +115,7 @@ mod tests {
     #[gpui::test]
     fn each_answer_leads_where_it_should(cx: &mut TestAppContext) {
         let (app, _core) = core_app(cx);
-        let (home, game) = (Route::Home, Route::arrow("github.com/acme/game"));
+        let (home, game) = (Route::Home, Route::arrow(GAME));
         let refused = || Err(Error::Api(ApiError::new("a service cannot start", 422)));
         let other = StartAnswer::OtherPlatform("linux/amd64".into());
         let parent = StartAnswer::OpenParent(APP.into());
@@ -133,7 +139,7 @@ mod tests {
                 model.close_modal(CONSENT_MODAL, cx);
                 let asked = Asked {
                     request: StartRequest::new(host, GAME, Action::Start),
-                    from: Route::Home,
+                    from: AskedFrom::Page(Route::Home),
                 };
                 answered(model, asked, answer, Rc::new(|_, _| {}), cx);
                 let is_asking = model.modals.is_open(CONSENT_MODAL);
@@ -153,12 +159,35 @@ mod tests {
                 model.navigate(Route::Library, cx);
                 let asked = Asked {
                     request: StartRequest::new("local", GAME, Action::Start),
-                    from: Route::Home,
+                    from: AskedFrom::Page(Route::Home),
                 };
                 answered(model, asked, answer, Rc::new(|_, _| {}), cx);
                 assert_eq!(model.route(), &Route::Library);
                 assert_eq!(model.toast(), toast);
             });
         }
+    }
+
+    #[gpui::test]
+    fn what_was_asked_in_a_window_over_the_page_leaves_the_page_alone(cx: &mut TestAppContext) {
+        const SETTINGS: &str = "settings";
+        let (app, _core) = core_app(cx);
+        let told = Some((ToastKind::Error, "Couldn't start game".into()));
+        let over = cx.new(|_| crate::views::starting::testing::ModalsOf(app.clone()));
+        app.update(cx, |model, cx| {
+            for (is_open, toast) in [(true, None), (false, told)] {
+                match is_open {
+                    true => model.open_modal(SETTINGS, over.clone().into(), cx),
+                    false => model.close_modal(SETTINGS, cx),
+                }
+                let asked = Asked {
+                    request: StartRequest::new("local", GAME, Action::Start),
+                    from: AskedFrom::Modal(SETTINGS),
+                };
+                let refused = Err(Error::Api(ApiError::new("a service cannot start", 422)));
+                answered(model, asked, refused, Rc::new(|_, _| {}), cx);
+                assert_eq!((model.route(), model.toast()), (&Route::Home, toast));
+            }
+        });
     }
 }

@@ -23,21 +23,21 @@ pub fn heading(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrow_details::RunState;
+    use crate::domain::ArrowState;
     use crate::tile::BadgePolicy;
 
     #[test]
     fn a_card_on_an_apps_page_says_what_you_have_of_the_extension() {
         for (state, expected) in [
-            (RunState::Ready, Some("Installed · v2")),
-            (RunState::Outdated, Some("Update available · v2")),
-            (RunState::Installing, Some("Installing…")),
-            (RunState::Absent, None),
+            (ArrowState::Ready, Some("Installed · v2")),
+            (ArrowState::Outdated, Some("Update available · v2")),
+            (ArrowState::Installing, Some("Installing…")),
+            (ArrowState::Absent, None),
         ] {
             let card = TileInput {
                 state: Some(state),
                 version: "v2".into(),
-                user_installed: state != RunState::Absent,
+                user_installed: state != ArrowState::Absent,
                 policy: BadgePolicy::WithLibraryState,
                 page_of: Some("github.com/x/app".into()),
                 ..TileInput::arrow("github.com/x/theme@v2", "Theme")

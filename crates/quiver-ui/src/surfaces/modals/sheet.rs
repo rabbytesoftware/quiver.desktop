@@ -15,6 +15,7 @@ use crate::surfaces::modals::dismissal::Dismissal;
 use crate::surfaces::modals::modal_layer::{popup_focus, ModalLayer, ENTER};
 use crate::surfaces::modals::sheet_side::SheetSide;
 use crate::surfaces::modals::sheet_variant::SheetVariant;
+use crate::surfaces::modals::tab_keys::keep_tab_inside;
 
 const WIDTH: f32 = 448.0;
 const ROOM_BESIDE: f32 = 48.0;
@@ -126,8 +127,7 @@ impl RenderOnce for Sheet {
         let close = self
             .has_close
             .then(|| in_the_corner(close_button(&self.id, &self.dismissal), CLOSE, CLOSE));
-        let popup = div()
-            .id(child_id(&self.id, "popup"))
+        let popup = keep_tab_inside(div().id(child_id(&self.id, "popup")), &focus)
             .debug_selector(move || key)
             .track_focus(&focus)
             .relative()

@@ -32,7 +32,7 @@ fn rename_version(
     }
 }
 
-fn carry_marks(
+fn carry_the_news(
     saved: &mut SavedHost,
     from: &str,
     to: &str,
@@ -40,12 +40,7 @@ fn carry_marks(
     let Some(left) = saved.arrows.remove(from) else {
         return;
     };
-    let there = saved.arrows.entry(to.into()).or_default();
-    let marks = left.not_saved.into_iter();
-    let news: Vec<String> = marks
-        .filter(|variable| !there.has_value_of(variable))
-        .collect();
-    there.not_saved.extend(news);
+    saved.arrows.entry(to.into()).or_default().add_news(&left);
 }
 
 fn replace_entry(
@@ -56,9 +51,9 @@ fn replace_entry(
 ) {
     let mut arrow = saved.arrows.remove(from).unwrap_or_default();
     arrow.switched = true;
-    let Some(loser) = saved.arrows.insert(to.into(), arrow) else {
-        return;
-    };
+    let loser = saved.arrows.remove(to).unwrap_or_default();
+    arrow.add_news(&loser);
+    saved.arrows.insert(to.into(), arrow);
     saved.discard(host, loser);
 }
 
@@ -72,7 +67,7 @@ impl SavedSettings {
         self.change(host, |saved, unsaved| {
             rename_version(saved, from, to);
             if !saved.has_values(unsaved, host, from) {
-                return carry_marks(saved, from, to);
+                return carry_the_news(saved, from, to);
             }
             replace_entry(saved, host, from, to);
             unsaved.carry(host, from, to);
@@ -128,7 +123,7 @@ mod tests {
     use std::collections::{BTreeMap, BTreeSet};
 
     use super::*;
-    use crate::domain::VariableType;
+    use crate::domain::{ConsentPermission, VariableType};
     use crate::saved_settings::tests::rig::*;
     use crate::saved_settings::SaveOutcome;
 
@@ -261,6 +256,49 @@ mod tests {
         assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
         assert_eq!(rig.held(NIGHTLY), filled("two"));
         let left = BTreeMap::from([token_of(NIGHTLY, "two")]);
+        assert_eq!(rig.kept_secrets(), left);
+    }
+
+    #[test]
+    fn a_version_with_only_answers_replaces_nothing_and_gives_the_answers_that_are_news() {
+        let rig = rig();
+        let before = rig.fill_and_allow(NIGHTLY, "two");
+        let answer = [ConsentPermission::default()];
+        for method in ["_execute", "backup"] {
+            rig.saved.allow(HOST, GAME, method, &answer).unwrap();
+        }
+        rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+        let mut with_the_news = before;
+        with_the_news
+            .allowed
+            .insert("backup".into(), answer.to_vec());
+        assert_eq!(rig.saved.of(HOST, NIGHTLY), with_the_news);
+        assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+        assert_eq!(rig.held(NIGHTLY), filled("two"));
+        let left = BTreeMap::from([token_of(NIGHTLY, "two")]);
+        assert_eq!(rig.kept_secrets(), left);
+    }
+
+    #[test]
+    fn a_version_that_is_replaced_keeps_the_marks_and_answers_that_the_new_one_lacks() {
+        let rig = rig();
+        let arriving = rig.fill_and_allow(GAME, "one");
+        rig.fill(NIGHTLY, "two");
+        rig.mark(NIGHTLY, &["PORT", "OLD_KEY"]);
+        let answer = [ConsentPermission::default()];
+        for method in ["_execute", "backup"] {
+            rig.saved.allow(HOST, NIGHTLY, method, &answer).unwrap();
+        }
+        rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+        let mut expected = SavedArrow {
+            not_saved: ["OLD_KEY".into()].into(),
+            switched: true,
+            ..arriving
+        };
+        expected.allowed.insert("backup".into(), answer.to_vec());
+        assert_eq!(rig.saved.of(HOST, NIGHTLY), expected);
+        assert_eq!(rig.held(NIGHTLY), filled("one"));
+        let left = BTreeMap::from([token_of(NIGHTLY, "one")]);
         assert_eq!(rig.kept_secrets(), left);
     }
 

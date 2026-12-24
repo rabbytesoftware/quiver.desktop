@@ -3,7 +3,7 @@ use gpui::{
     div, font, px, App, Div, ElementId, Entity, Font, FontWeight, Hsla, Pixels, Stateful,
     StyleRefinement, TextRun, Window,
 };
-use gpui_component::input::{Input as Editor, SelectAll};
+use gpui_component::input::{Copy as CopyText, Cut as CutText, Input as Editor, SelectAll};
 pub use gpui_component::input::{InputEvent, InputState};
 use quiver_theme::{FontFamily, Radius};
 
@@ -15,10 +15,10 @@ use crate::style::palette::Palette;
 use crate::style::pressable::DISABLED_OPACITY;
 use crate::style::style_merge;
 
-const HEIGHT: f32 = 36.0;
 const TEXT: f32 = 13.0;
 const BORDER: f32 = 1.0;
 const SETTING_WIDTH: f32 = 96.0;
+const ROW_WIDTH: f32 = 220.0;
 const CARET_ROOM: Pixels = px(4.0);
 
 #[derive(IntoElement)]
@@ -28,6 +28,7 @@ pub struct Input {
     look: InputLook,
     is_disabled: bool,
     is_invalid: bool,
+    is_masked: bool,
     style: StyleRefinement,
 }
 
@@ -42,6 +43,7 @@ impl Input {
             look: InputLook::default(),
             is_disabled: false,
             is_invalid: false,
+            is_masked: false,
             style: StyleRefinement::default(),
         }
     }
@@ -67,6 +69,14 @@ impl Input {
         is_invalid: bool,
     ) -> Self {
         self.is_invalid = is_invalid;
+        self
+    }
+
+    pub fn masked(
+        mut self,
+        is_masked: bool,
+    ) -> Self {
+        self.is_masked = is_masked;
         self
     }
 }
@@ -115,7 +125,7 @@ impl RenderOnce for Input {
             .flex()
             .items_center()
             .min_w_0()
-            .h(px(HEIGHT))
+            .h(px(self.look.height()))
             .px(px(self.look.padding() - BORDER))
             .rounded(px(Radius::CONTROL))
             .border(px(BORDER))
@@ -123,14 +133,30 @@ impl RenderOnce for Input {
             .text_size(px(TEXT))
             .text_color(palette.foreground)
             .in_focus(move |style| style.border_color(palette.foreground))
-            .when(self.is_disabled, |field| field.opacity(DISABLED_OPACITY));
+            .when(self.is_disabled, |field| field.opacity(DISABLED_OPACITY))
+            .when(self.is_masked, never_copied);
         let mut field = match self.look {
             InputLook::Dialog => field.w_full().bg(palette.solid).child(editor),
-            InputLook::Setting => against_the_right(field, editor, &self.state, window, cx),
+            InputLook::Row => mono(field).w(px(ROW_WIDTH)).child(editor),
+            InputLook::Setting | InputLook::RowNumber => {
+                against_the_right(field, editor, &self.state, window, cx)
+            }
         };
         style_merge::apply(field.style(), &self.style);
         field
     }
+}
+
+fn never_copied(field: Stateful<Div>) -> Stateful<Div> {
+    field
+        .capture_action(|_: &CopyText, _, cx| cx.stop_propagation())
+        .capture_action(|_: &CutText, _, cx| cx.stop_propagation())
+}
+
+fn mono(field: Stateful<Div>) -> Stateful<Div> {
+    field
+        .font_weight(FontWeight::MEDIUM)
+        .font_family(FontFamily::Mono.family())
 }
 
 fn against_the_right(
@@ -157,11 +183,9 @@ fn against_the_right(
         .text_system()
         .shape_line(value, px(TEXT), &[run], None);
     let focused = state.clone();
-    field
+    mono(field)
         .w(px(SETTING_WIDTH))
         .justify_end()
-        .font_weight(FontWeight::MEDIUM)
-        .font_family(FontFamily::Mono.family())
         .on_click(move |_, window, cx| focused.update(cx, |state, cx| state.focus(window, cx)))
         .child(
             div()

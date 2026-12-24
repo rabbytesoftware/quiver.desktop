@@ -1,6 +1,6 @@
 use gpui::{App, AppContext as _, Entity};
 use quiver_state::arrow_app::{ClosedWindow, WindowCommand};
-use quiver_state::arrow_details::ArrowActionKind;
+use quiver_state::arrow_details::banner::Action;
 use quiver_state::i18n::en::arrowapp;
 use quiver_state::i18n::Params;
 use quiver_state::observable::Store;
@@ -108,7 +108,7 @@ pub(super) fn closed_by_person(
         model.hosting.closed_by_person(&host, &core, arrow)
     });
     if closed == ClosedWindow::StopArrow {
-        starting::run(app, arrow, ArrowActionKind::Stop, cx);
+        starting::act(app, arrow, Action::Stop, cx);
     }
 }
 

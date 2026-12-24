@@ -4,6 +4,7 @@ mod alerts;
 mod button;
 mod dialog_title;
 mod hosts;
+mod input;
 mod measures;
 mod modals;
 mod number_field;

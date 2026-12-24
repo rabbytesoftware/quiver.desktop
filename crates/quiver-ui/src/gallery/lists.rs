@@ -2,7 +2,9 @@ use gpui::prelude::*;
 use gpui::{div, px, AnyElement, App};
 
 use super::layout::{gid, row, section};
-use crate::{ArrowIcon, CardGrid, FilterRow, Tile, TileArt, UnloadedTile, WordButton};
+use crate::{
+    ArrowIcon, CardGrid, FilterRow, IconName, SectionRow, Tile, TileArt, UnloadedTile, WordButton,
+};
 
 const GRID_WIDTH: f32 = 1000.0;
 const GRID_COLUMNS: usize = 4;
@@ -35,6 +37,15 @@ pub(super) fn filters(cx: &App) -> Vec<AnyElement> {
                 .picture(ArrowIcon::new("B", HUE_STEP).size(FilterRow::PICTURE))
                 .dim(true),
         );
+    let sections = div()
+        .w(px(FILTERS_WIDTH))
+        .child(SectionRow::new("g-row", IconName::Info, "General", |_, _, _| {}).selected(true))
+        .child(SectionRow::new(
+            "g-row-next",
+            IconName::Gear,
+            "Variables",
+            |_, _, _| {},
+        ));
     let words = vec![
         WordButton::new("g-word", "Name", |_, _, _| {}).into_any_element(),
         WordButton::new("g-word-on", "Relevance", |_, _, _| {})
@@ -51,6 +62,11 @@ pub(super) fn filters(cx: &App) -> Vec<AnyElement> {
         section(
             "FilterRow",
             vec![row("plain, chosen, dim", vec![rows.into_any_element()], cx)],
+            cx,
+        ),
+        section(
+            "SectionRow",
+            vec![row("chosen, plain", vec![sections.into_any_element()], cx)],
             cx,
         ),
         section(

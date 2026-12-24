@@ -12,7 +12,7 @@ use quiver_core_client::{
     ConnectionManager, ManagerDeps, MissingRoutes, SelfAnnounce, SelfAnnounceConfig,
 };
 use quiver_platform::presence::{Comeback, Presence, Returns};
-use quiver_platform::{fdlimit, LIBRARY_FILE};
+use quiver_platform::{fdlimit, ARROW_SETTINGS_FILE, LIBRARY_FILE};
 use quiver_state::arrow_details::invoke::{KeychainLimits, Starts};
 use quiver_state::connection::{
     setup_connection_listeners, Backend, ConnectionListeners, ConnectionStore,
@@ -34,9 +34,9 @@ use crate::services::arrow_windows::{ArrowWindows, EmbeddedPages, HelperLauncher
 use crate::services::backend::NativeBackend;
 use crate::services::core_api::TransportCoreApi;
 use crate::services::events::ChannelEvents;
-use crate::services::library_file::LibraryFile;
 use crate::services::own_release::ReleaseOfThisApp;
 use crate::services::release_vars::ReleaseSource;
+use crate::services::saved_files::{ArrowSettingsFile, LibraryFile};
 use crate::services::settings::{FileKeyValue, FileSettings};
 use crate::services::{Error, Result};
 
@@ -122,7 +122,7 @@ impl AppServices {
         let sight = presence.clone();
         let manager = Arc::new(ConnectionManager::new(ManagerDeps {
             local: config.local,
-            settings: settings.clone(),
+            settings,
             secrets: config.secrets,
             events: events.clone(),
             bridge: Arc::new(WsBridgeManager::new()),
@@ -143,7 +143,8 @@ impl AppServices {
         let ws = WsManager::new(api.clone());
         let host = Host::new(api.clone(), Arc::new(MissingRoutes::default()));
         let downloads = DownloadStore::default();
-        let saved = SavedSettings::new(settings, config.arrow_secrets);
+        let saved_file = ArrowSettingsFile::open(&config.data_dir.join(ARROW_SETTINGS_FILE));
+        let saved = SavedSettings::new(Arc::new(saved_file), config.arrow_secrets);
 
         let connection_listeners =
             setup_connection_listeners(backend.clone(), connections.clone()).await;
@@ -266,5 +267,39 @@ impl Drop for AppServices {
             runtime.block_on(self.shutdown_async());
         }
         runtime.shutdown_background();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use quiver_core_client::stores::MemorySecretStore;
+    use quiver_core_client::LocalConfig;
+    use quiver_state::saved_settings::MemorySecrets;
+
+    use super::*;
+    use crate::services::NativeReleaseSource;
+
+    #[tokio::test]
+    async fn the_saved_settings_and_the_library_know_when_their_file_was_damaged() {
+        for (text, is_damaged) in [("nope", true), ("{}", false)] {
+            let dir = tempfile::tempdir().unwrap();
+            for name in [ARROW_SETTINGS_FILE, LIBRARY_FILE] {
+                std::fs::write(dir.path().join(name), text).unwrap();
+            }
+            let services = AppServices::build(ServicesConfig {
+                data_dir: dir.path().into(),
+                local: LocalConfig::new(dir.path().to_str(), None),
+                secrets: Arc::new(MemorySecretStore::default()),
+                arrow_secrets: Arc::new(MemorySecrets::default()),
+                pages: None,
+                release: Arc::new(NativeReleaseSource::new()),
+                platform: quiver_platform::platform_key(),
+                start_local: false,
+            })
+            .await;
+            assert_eq!(services.saved.unreadable().snapshot(), is_damaged);
+            assert_eq!(services.library.unreadable().snapshot(), is_damaged);
+            services.shutdown_async().await;
+        }
     }
 }

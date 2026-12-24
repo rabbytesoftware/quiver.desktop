@@ -21,8 +21,17 @@ fn amounts_line(amounts: &Amounts) -> String {
         .join(SEPARATOR)
 }
 
-fn waiting_line(amounts: &Amounts) -> String {
-    amounts.total.clone().unwrap_or_default()
+fn short_line(amounts: &Amounts) -> String {
+    let percent = amounts.percent.as_ref();
+    percent.unwrap_or(&amounts.received).clone()
+}
+
+fn step_line(
+    run: Option<&ActiveRun>,
+    tr: &Translator,
+) -> String {
+    let step = run.and_then(JobStep::of);
+    step.map(|step| step.text(tr)).unwrap_or_default()
 }
 
 pub fn job_block(
@@ -35,19 +44,20 @@ pub fn job_block(
     let stage = CardStage::of(job, paused);
     let facts = DownloadFacts::of(job, downloads.progress.as_ref(), paused);
     let amounts = amounts(&facts, tr);
-    let (line, share) = match stage {
-        CardStage::Installing => (
-            run.and_then(JobStep::of)
-                .map(|step| step.text(tr))
-                .unwrap_or_default(),
-            run.and_then(share_done),
-        ),
-        CardStage::Waiting => (waiting_line(&amounts), None),
+    let line = match stage {
+        CardStage::Installing => step_line(run, tr),
+        CardStage::Waiting => amounts.total.clone().unwrap_or_default(),
+        CardStage::Downloading | CardStage::Paused => short_line(&amounts),
+    };
+    let (details, share) = match stage {
+        CardStage::Installing => (line.clone(), run.and_then(share_done)),
+        CardStage::Waiting => (line.clone(), None),
         CardStage::Downloading | CardStage::Paused => (amounts_line(&amounts), amounts.share),
     };
     ProgressBlock {
         verb: tr.t(stage.label(job.verb)),
         line,
+        details,
         share,
         job_id: Some(job.id.clone()),
         buttons: job_buttons(job, paused),
@@ -103,7 +113,8 @@ mod tests {
             block(&front, &downloads, None),
             ProgressBlock {
                 verb: "Downloading".into(),
-                line: "44.0 MB / 176.0 MB · 3.0 MB/s · 44 s left".into(),
+                line: "25%".into(),
+                details: "44.0 MB / 176.0 MB · 3.0 MB/s · 44 s left".into(),
                 share: Some(0.25),
                 job_id: Some("1".into()),
                 buttons: vec![JobButton::Pause, JobButton::Cancel],
@@ -118,8 +129,12 @@ mod tests {
         });
         let unknown = block(&front, &downloads, None);
         assert_eq!(
-            (unknown.line.as_str(), unknown.share),
-            ("44.0 MB · 3.0 MB/s", None)
+            (
+                unknown.line.as_str(),
+                unknown.details.as_str(),
+                unknown.share
+            ),
+            ("44.0 MB", "44.0 MB · 3.0 MB/s", None)
         );
     }
 
@@ -131,6 +146,7 @@ mod tests {
             ProgressBlock {
                 verb: "Waiting".into(),
                 line: "176.0 MB".into(),
+                details: "176.0 MB".into(),
                 share: None,
                 job_id: Some("1".into()),
                 buttons: vec![JobButton::DownloadNow, JobButton::Cancel],
@@ -150,6 +166,7 @@ mod tests {
             ProgressBlock {
                 verb: "Updating".into(),
                 line: "2/2 - Step 2".into(),
+                details: "2/2 - Step 2".into(),
                 share: Some(0.75),
                 job_id: Some("1".into()),
                 buttons: vec![],

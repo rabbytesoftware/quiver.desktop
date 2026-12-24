@@ -9,8 +9,8 @@ use quiver_state::sidebar::{ArrowNow, MenuCommand, MenuLine};
 use quiver_ui::MenuPlace;
 
 use super::show;
+use crate::demo;
 use crate::model::AppModel;
-use crate::views::arrow_details::demo;
 use crate::views::starting;
 
 const LONGEST_WAIT: Duration = Duration::from_secs(2);
@@ -99,7 +99,9 @@ impl ArrowAsked {
     ) -> impl Future<Output = Option<ArrowDetail>> {
         let model = self.app.read(cx);
         let row = model.services.arrows.row_named(&self.arrow);
-        let of_the_demo = row.filter(|_| model.demo).map(|row| demo::detail(&row));
+        let of_the_demo = row
+            .filter(|_| model.demo)
+            .map(|row| demo::arrow::detail(&row));
         let (api, arrow) = (model.services.api.clone(), self.arrow.clone());
         let reading = model.handle().spawn(async move {
             if of_the_demo.is_some() {

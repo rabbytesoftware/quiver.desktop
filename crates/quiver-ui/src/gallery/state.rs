@@ -1,4 +1,4 @@
-use gpui::{AppContext, Context, Entity, ScrollHandle, SharedString, Window};
+use gpui::{AppContext, Context, Entity, FocusHandle, ScrollHandle, SharedString, Window};
 use quiver_theme::gradient::{Backing, SpaceTheme};
 use quiver_theme::{Mode, Tokens};
 
@@ -17,6 +17,8 @@ pub(super) struct Gallery {
     pub channel: SharedString,
     pub tab: usize,
     pub dialog_open: bool,
+    pub popover_open: bool,
+    pub popover_focus: FocusHandle,
     pub sheet_open: Option<crate::SheetSide>,
     pub search: Entity<InputState>,
     pub place: usize,
@@ -50,6 +52,8 @@ impl Gallery {
             channel: "stable".into(),
             tab: 0,
             dialog_open: open == "dialog",
+            popover_open: open == "popover",
+            popover_focus: cx.focus_handle(),
             sheet_open: (open == "sheet").then_some(crate::SheetSide::Right),
             search: cx.new(|cx| InputState::new(window, cx).placeholder("Search Arrows")),
             place: 0,

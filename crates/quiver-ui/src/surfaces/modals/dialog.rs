@@ -14,6 +14,7 @@ use crate::surfaces::modals::close_button::{close_button, in_the_corner};
 use crate::surfaces::modals::dismissal::Dismissal;
 use crate::surfaces::modals::modal_layer::{popup_focus, ModalLayer, ENTER};
 use crate::surfaces::modals::placement::Placement;
+use crate::surfaces::modals::tab_keys::keep_tab_inside;
 
 const WIDTH: f32 = 512.0;
 const INSET: f32 = 16.0;
@@ -119,8 +120,7 @@ impl RenderOnce for Dialog {
                 CLOSE_TOP,
             )
         });
-        let mut popup = div()
-            .id(child_id(&self.id, "popup"))
+        let mut popup = keep_tab_inside(div().id(child_id(&self.id, "popup")), &focus)
             .debug_selector(move || key)
             .track_focus(&focus)
             .relative()

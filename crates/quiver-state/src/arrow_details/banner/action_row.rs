@@ -1,6 +1,4 @@
-use super::{
-    job_block, run_block, Action, JobFailure, Offer, ProgressBlock, Situation, StepPreview,
-};
+use super::{job_block, run_block, Action, Offer, ProgressBlock, Situation, StepPreview};
 use crate::domain::ArrowDetail;
 use crate::downloads::HostDownloads;
 use crate::i18n::Translator;
@@ -12,7 +10,6 @@ pub struct ActionRow {
     pub icons: Vec<Action>,
     pub menu: Vec<Action>,
     pub block: Option<ProgressBlock>,
-    pub failure: Option<JobFailure>,
 }
 
 fn shown_block(
@@ -36,14 +33,12 @@ pub fn action_row(
     platform: &str,
     tr: &Translator,
 ) -> ActionRow {
-    let failed = downloads.failed_job(&detail.namespace);
     let Offer { main, icons, menu } = Offer::of(detail, downloads, platform);
     ActionRow {
         info: main
             .as_ref()
-            .and_then(|action| StepPreview::of(detail, platform, action)),
+            .and_then(|action| StepPreview::of(detail, platform, action, tr)),
         block: shown_block(detail, downloads, tr),
-        failure: failed.map(JobFailure::of),
         main,
         icons,
         menu,

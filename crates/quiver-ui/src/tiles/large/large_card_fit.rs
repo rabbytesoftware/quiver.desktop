@@ -14,6 +14,12 @@ const TIGHT_GAP: f32 = 4.0;
 const TIGHT_DESCRIPTION: f32 = 13.0;
 const TIGHT_CONTROL_HEIGHT: f32 = 34.0;
 
+const HEADER_PADDING_X: f32 = 26.0;
+const HEADER_PADDING_Y: f32 = 14.0;
+const HEADER_GAP: f32 = 6.0;
+const HEADER_TITLE: f32 = 36.0;
+const HEADER_CONTROL_HEIGHT: f32 = 28.0;
+
 const PAGE_TITLE: Share = Share {
     of_width: 0.04,
     least: 26.0,
@@ -65,6 +71,19 @@ impl LargeCardFit {
     pub fn download(width: f32) -> Self {
         let title = DOWNLOAD_TITLE.of(width);
         Self::at(width, title, DOWNLOAD_GAP, DOWNLOAD_PADDING_Y)
+    }
+
+    pub(crate) fn header(banner_width: f32) -> Self {
+        Self {
+            is_stacked: false,
+            banner_width,
+            padding_x: HEADER_PADDING_X,
+            padding_y: HEADER_PADDING_Y,
+            gap: HEADER_GAP,
+            title: HEADER_TITLE,
+            description: TIGHT_DESCRIPTION,
+            control_height: HEADER_CONTROL_HEIGHT,
+        }
     }
 
     pub fn banner_height(&self) -> f32 {

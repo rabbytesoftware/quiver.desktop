@@ -28,6 +28,44 @@ pub fn selector_for(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::{self, ArrowChannel, ArrowDetail};
+
+    #[test]
+    fn a_selection_follows_the_channel_and_the_versions_of_the_detail() {
+        let channel = |name: &str, kind, members: Option<Vec<String>>| ArrowChannel {
+            name: name.into(),
+            kind,
+            latest: "v2".into(),
+            count: None,
+            members,
+        };
+        let detail = ArrowDetail {
+            selector: "v1".into(),
+            channels: vec![
+                channel(
+                    "stable",
+                    domain::ChannelKind::Ordered,
+                    Some(vec!["v2".into(), "v1".into()]),
+                ),
+                channel("nightly", domain::ChannelKind::Pointer, None),
+            ],
+            ..ArrowDetail::default()
+        };
+        let facts = |name: &str, kind, members: &[&str]| ChannelFacts {
+            name: name.into(),
+            kind,
+            latest: "v2".into(),
+            members: members.iter().map(|member| (*member).into()).collect(),
+        };
+        let expected = vec![
+            facts("stable", ChannelKind::Ordered, &["v2", "v1"]),
+            facts("nightly", ChannelKind::Pointer, &[]),
+        ];
+        assert_eq!(
+            ChannelSelection::of(&detail),
+            ChannelSelection::seed("v1", expected)
+        );
+    }
 
     fn stable() -> ChannelFacts {
         ChannelFacts {

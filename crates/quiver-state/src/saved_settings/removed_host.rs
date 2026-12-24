@@ -82,11 +82,7 @@ impl SavedSettings {
         &self,
         listed: &BTreeSet<String>,
     ) {
-        let hosts = self.file.hosts().unwrap_or_else(|err| {
-            log::warn!("saved settings: {err}");
-            Vec::new()
-        });
-        for host in hosts {
+        for host in self.hosts() {
             if let Err(err) = self.end_removal(&host, listed) {
                 log::error!("saved settings: the removal of {host} did not end: {err}");
             }

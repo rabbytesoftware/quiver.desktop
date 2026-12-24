@@ -83,12 +83,13 @@ Build other mutations with `Mutations::new(m.services.api.clone(), m.services.qu
 A modal is its own view that renders `quiver_ui::Dialog` / `Sheet` with `.open(true)` and closes itself:
 
 ```rust
-let view = cx.new(|cx| ArrowSettingsModal::new(app.clone(), ns, cx));
-open_modal(cx, "arrow-settings", view.into());        // later: close_modal(cx, "arrow-settings")
-// inside the modal: Dialog::new("arrow-settings").open(true).on_dismiss(|_, cx| close_modal(cx, "arrow-settings"))
+let view = cx.new(|cx| RenameModal::new(app.clone(), id, cx));
+open_modal(cx, "remote.rename", view.into());        // later: close_modal(cx, "remote.rename")
+// inside the modal: Dialog::new("remote.rename").open(true).on_dismiss(|_, cx| close_modal(cx, "remote.rename"))
 ```
 
-The shell draws the stack in opening order (last on top). Opening an id twice replaces it.
+The shell draws the stack in opening order (last on top). Opening an id twice replaces it. What is about an arrow or a host opens with
+`AppModel::open_modal_of_this_host`: it closes by itself when another host is shown.
 
 ## E2E ids
 

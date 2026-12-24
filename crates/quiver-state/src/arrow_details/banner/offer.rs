@@ -22,9 +22,9 @@ impl Offer {
         let failed = downloads.failed_job(&detail.namespace);
         let situation = Situation::of(detail, job);
         let main = main_action(situation, job.or(failed));
-        let can_add = !detail.user_installed && job.is_none();
+        let is_kept = detail.user_installed || job.is_some();
         let offer = Self {
-            icons: icons(situation, main.as_ref(), can_add),
+            icons: icons(situation, main.as_ref(), is_kept),
             menu: menu(situation, detail, platform),
             main,
         };
@@ -38,7 +38,7 @@ impl Offer {
         }
     }
 
-    pub fn without_start(self) -> Self {
+    fn without_start(self) -> Self {
         let starts = |action: &Action| matches!(action, Action::Start | Action::Restart);
         let kept = |actions: Vec<Action>| {
             let kept = actions.into_iter().filter(|action| !starts(action));
@@ -57,13 +57,8 @@ impl Offer {
     }
 
     fn only_versions(self) -> Self {
-        let main = self.main.and_then(|action| match action {
-            Action::Install | Action::Reinstall => Some(Action::Install),
-            Action::Update => Some(Action::Update),
-            _ => None,
-        });
         Self {
-            main,
+            main: self.main.and_then(Action::of_a_version),
             ..Self::default()
         }
     }
@@ -72,15 +67,16 @@ impl Offer {
 fn icons(
     situation: Situation,
     main: Option<&Action>,
-    can_add: bool,
+    is_kept: bool,
 ) -> Vec<Action> {
-    match situation {
-        Situation::NotInstalled if can_add => vec![Action::AddToLibrary],
-        Situation::Installed | Situation::UpdateAvailable if main != Some(&Action::Start) => {
-            vec![Action::Start]
-        }
-        _ => Vec::new(),
-    }
+    let is_installed = matches!(situation, Situation::Installed | Situation::UpdateAvailable);
+    let can_start = is_installed && main != Some(&Action::Start);
+    let is_at_rest = is_installed || situation == Situation::NotInstalled;
+    let can_add = is_at_rest && !is_kept;
+    [(can_start, Action::Start), (can_add, Action::AddToLibrary)]
+        .into_iter()
+        .filter_map(|(is_offered, action)| is_offered.then_some(action))
+        .collect()
 }
 
 fn menu(

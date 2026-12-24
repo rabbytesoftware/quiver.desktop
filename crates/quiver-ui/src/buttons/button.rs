@@ -2,8 +2,8 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, AnyElement, App, ClickEvent, Corners, Div, Edges, ElementId, SharedString, Stateful,
-    Window,
+    div, px, AnyElement, App, ClickEvent, Corners, Div, Edges, ElementId, Pixels, SharedString,
+    Stateful, Window,
 };
 use quiver_theme::Radius;
 
@@ -32,6 +32,8 @@ pub struct Button {
     height: Option<f32>,
     is_loading: bool,
     is_disabled: bool,
+    width: Option<f32>,
+    is_joined: bool,
     on_click: Option<ClickFn>,
     tooltip: Option<Tip>,
     children: Vec<AnyElement>,
@@ -46,6 +48,8 @@ impl Button {
             height: None,
             is_loading: false,
             is_disabled: false,
+            width: None,
+            is_joined: false,
             on_click: None,
             tooltip: None,
             children: Vec::new(),
@@ -89,6 +93,19 @@ impl Button {
         is_disabled: bool,
     ) -> Self {
         self.is_disabled = is_disabled;
+        self
+    }
+
+    pub fn width(
+        mut self,
+        width: f32,
+    ) -> Self {
+        self.width = Some(width);
+        self
+    }
+
+    pub fn joined(mut self) -> Self {
+        self.is_joined = true;
         self
     }
 
@@ -166,18 +183,31 @@ impl RenderOnce for Button {
         let plate = Plate {
             rest: look.rest,
             hover: look.hover,
-            corners: Corners::all(px(Radius::CONTROL)),
+            corners: corners(self.is_joined),
             border: Edges::all(px(BORDER)),
             is_enabled,
             children: ring.map(Div::into_any_element).into_iter().collect(),
         };
         dressed(plate.under(element), look, metrics)
             .when(is_banner, |element| element.w(px(BANNER_WIDTH)))
+            .when_some(self.width, |element, width| element.w(px(width)).px_0())
             .when(self.is_disabled, |element| {
                 element.opacity(DISABLED_OPACITY)
             })
             .when_some(self.tooltip, |element, tip| element.tip(tip))
             .child(content(self.children, spinner))
+    }
+}
+
+fn corners(is_joined: bool) -> Corners<Pixels> {
+    let round = Corners::all(px(Radius::CONTROL));
+    if !is_joined {
+        return round;
+    }
+    Corners {
+        top_right: px(0.0),
+        bottom_right: px(0.0),
+        ..round
     }
 }
 

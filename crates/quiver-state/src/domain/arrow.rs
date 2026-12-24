@@ -2,24 +2,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::arrow_state::ArrowState;
 use super::extension::{AcceptedType, Extends};
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ArrowState {
-    #[default]
-    Absent,
-    Installing,
-    Updating,
-    Ready,
-    Running,
-    Stopping,
-    Draining,
-    Detached,
-    Uninstalling,
-    Removed,
-    Outdated,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

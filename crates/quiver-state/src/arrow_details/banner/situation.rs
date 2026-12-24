@@ -1,6 +1,5 @@
 use super::action::EXECUTE;
 use super::job_progress::has_started;
-use super::progress::method_of;
 use crate::domain::{ArrowDetail, ArrowState, DownloadJob, DownloadVerb};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,21 +20,17 @@ fn runs_another_method(detail: &ArrowDetail) -> bool {
         return false;
     };
     let is_up = matches!(detail.state, ArrowState::Running | ArrowState::Detached);
-    !(is_up && method_of(run) == EXECUTE)
+    !(is_up && run.method_name() == EXECUTE)
 }
 
 fn at_rest(
     detail: &ArrowDetail,
     job: Option<&DownloadJob>,
 ) -> Situation {
-    if !detail.user_installed {
-        return Situation::NotInstalled;
-    }
-    let has_update = detail.state == ArrowState::Outdated || detail.available.is_some();
     match job.map(|job| job.verb) {
         Some(DownloadVerb::Switch) => Situation::SwitchWaits,
         Some(_) => Situation::Installed,
-        None if has_update => Situation::UpdateAvailable,
+        None if detail.has_update() => Situation::UpdateAvailable,
         None => Situation::Installed,
     }
 }

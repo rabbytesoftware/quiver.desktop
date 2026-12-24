@@ -2,8 +2,7 @@ use super::badge::BadgePolicy;
 use super::model::{TileInput, TileKind};
 use super::working::{runs_a_method_at_rest, steps_done};
 use super::{Interface, Marks};
-use crate::arrow_details::RunState;
-use crate::domain::{ArrowEntry, CollectionListItem, SearchEntry};
+use crate::domain::{ArrowEntry, ArrowState, CollectionListItem, SearchEntry};
 use crate::library::ListedArrow;
 use crate::namespace::{bare_namespace, name_in};
 
@@ -19,7 +18,7 @@ impl TileInput {
             icon: entry.icon.clone(),
             banner: entry.banner.clone(),
             version: entry.version.clone(),
-            state: Some(entry.state.into()),
+            state: Some(entry.state),
             user_installed: true,
             can_start: entry.can_start(),
             interface: Interface::from(entry),
@@ -43,9 +42,9 @@ impl TileInput {
 
     pub fn from_search_entry(entry: &SearchEntry) -> Self {
         let state = if entry.installed {
-            RunState::Ready
+            ArrowState::Ready
         } else {
-            RunState::Absent
+            ArrowState::Absent
         };
         Self {
             description: entry.description.clone(),
@@ -78,9 +77,14 @@ impl TileInput {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{ArrowState, SearchProvenance};
+    use crate::domain::SearchProvenance;
+    use crate::downloads::HostDownloads;
     use crate::library::fixtures::entry;
     use crate::tile::{build_tile, CardButton, TileBadgeKind};
+
+    fn button_of(card: TileInput) -> Option<CardButton> {
+        build_tile(&card.with_downloads(&HostDownloads::default())).button
+    }
 
     fn search(installed: bool) -> SearchEntry {
         SearchEntry {
@@ -177,14 +181,12 @@ mod tests {
                 Some(CardButton::Update),
             ),
         ] {
-            let tile = build_tile(&TileInput {
+            let card = TileInput {
                 page_of,
                 ..TileInput::from_listed(&listed)
-            });
-            assert_eq!(
-                (tile.namespace.as_str(), tile.button),
-                ("github.com/a/b@stable", button)
-            );
+            };
+            assert_eq!(card.namespace, "github.com/a/b@stable");
+            assert_eq!(button_of(card), button);
         }
     }
 
@@ -200,8 +202,8 @@ mod tests {
                 startable,
                 ..entry("github.com/a/b@stable", "B")
             };
-            let tile = build_tile(&TileInput::from_arrow_entry(&row));
-            assert_eq!(tile.button, button, "{startable:?}");
+            let card = TileInput::from_arrow_entry(&row);
+            assert_eq!(button_of(card), button, "{startable:?}");
         }
     }
 
@@ -229,8 +231,8 @@ mod tests {
             state: ArrowState::Ready,
             ..entry
         };
-        let tile = build_tile(&TileInput::from_arrow_entry(&ready));
-        assert_eq!(tile.button, Some(CardButton::Start));
+        let card = TileInput::from_arrow_entry(&ready);
+        assert_eq!(button_of(card), Some(CardButton::Start));
     }
 
     #[test]

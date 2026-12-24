@@ -7,7 +7,7 @@ use tokio::runtime::{Builder, Runtime};
 use crate::domain::{ArrowVariable, ConsentPermission, DownloadJob, VariableType, INTERNET};
 use crate::saved_settings::{
     MemorySecrets, MemorySettingsFile, SaveOutcome, SavedArrow, SavedSettings, SecretName,
-    SettingsFile, UnsavedValues,
+    UnsavedValues,
 };
 
 pub(crate) const HOST: &str = "local";
@@ -24,7 +24,13 @@ pub(crate) struct Rig {
 }
 
 pub(crate) fn rig() -> Rig {
-    let (file, secrets) = (MemorySettingsFile::default(), MemorySecrets::default());
+    rig_over(MemorySettingsFile::default(), MemorySecrets::default())
+}
+
+fn rig_over(
+    file: MemorySettingsFile,
+    secrets: MemorySecrets,
+) -> Rig {
     let saved = SavedSettings::new(Arc::new(file.clone()), Arc::new(secrets.clone()));
     Rig {
         file,
@@ -82,6 +88,10 @@ pub(crate) fn port_permission() -> Vec<ConsentPermission> {
 }
 
 impl Rig {
+    pub(crate) fn restarted(&self) -> Rig {
+        rig_over(self.file.clone(), self.secrets.clone())
+    }
+
     pub(crate) fn save(
         &self,
         variable: &ArrowVariable,
@@ -163,7 +173,7 @@ impl Rig {
         self.clean();
         let mut left = self.secrets.all();
         let mut owned = BTreeMap::new();
-        for host in self.file.hosts().unwrap() {
+        for host in self.saved.hosts() {
             for (arrow, saved) in self.saved.read_host(&host).unwrap().arrows {
                 for (variable, label) in saved.accounts {
                     let secret = left.remove(&SecretName::new(&host, &label, &variable));

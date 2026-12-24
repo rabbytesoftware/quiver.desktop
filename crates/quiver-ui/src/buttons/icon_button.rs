@@ -232,9 +232,10 @@ impl RenderOnce for IconButton {
         let element = match self.look {
             IconButtonLook::Banner(..) => plate.under(element),
             IconButtonLook::Corner => plate.on(element).shadow(elevation::corner_action()),
-            IconButtonLook::Header | IconButtonLook::Sidebar | IconButtonLook::Dialog => {
-                plate.on(element)
-            }
+            IconButtonLook::Header
+            | IconButtonLook::Sidebar
+            | IconButtonLook::Dialog
+            | IconButtonLook::Art => plate.on(element),
         };
         element
             .child(picture)

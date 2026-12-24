@@ -3,6 +3,7 @@ use crate::i18n::message::{Key, Message};
 pub mod arrow_page;
 pub mod design;
 mod discover;
+pub mod library;
 pub mod locale_meta;
 pub mod screens;
 mod settings_page;
@@ -27,6 +28,7 @@ const GROUPS: &[&[(Key, Message)]] = &[
     design::MESSAGES,
     mock::MESSAGES,
     home::MESSAGES,
+    library::MESSAGES,
     recommended::MESSAGES,
     remote::MESSAGES,
     screens::MESSAGES,
@@ -34,6 +36,10 @@ const GROUPS: &[&[(Key, Message)]] = &[
     arrow_page::downloads::MESSAGES,
     arrow_page::failed_tries::MESSAGES,
     arrow_page::settings::MESSAGES,
+    arrow_page::steps::MESSAGES,
+    arrow_page::page::MESSAGES,
+    arrow_page::arrow_settings::MESSAGES,
+    arrow_page::inspect::MESSAGES,
 ];
 
 pub(super) fn lookup(key: Key) -> Option<Message> {
