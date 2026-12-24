@@ -69,6 +69,11 @@ fn a_section_is_there_only_when_it_has_something_to_show() {
         user_installed: false,
         ..game(S::Ready)
     };
+    let needed_and_behind = |state| ArrowDetail {
+        user_installed: false,
+        ..with_update(state)
+    };
+    let with_version = vec![T::General, T::Variables, T::Version];
     let own = ArrowDetail {
         namespace: "github.com/rabbytesoftware/quiver.core@stable".into(),
         ..plain.clone()
@@ -78,6 +83,9 @@ fn a_section_is_there_only_when_it_has_something_to_show() {
         (plain, &library[..1], vec![T::General, T::Version]),
         (browsed, &[][..], vec![T::Variables]),
         (needed, &[][..], vec![T::General, T::Variables]),
+        (needed_and_behind(S::Running), &[][..], with_version.clone()),
+        (needed_and_behind(S::Outdated), &[][..], with_version),
+        (needed_and_behind(S::Absent), &[][..], vec![T::Variables]),
         (own, &[][..], vec![T::General]),
         (ArrowDetail::default(), &[][..], vec![]),
     ] {

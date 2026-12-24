@@ -13,6 +13,12 @@ pub enum SettingsSection {
     Dependencies,
 }
 
+fn has_a_version_to_choose(detail: &ArrowDetail) -> bool {
+    let is_kept = detail.user_installed;
+    let is_behind = detail.state.is_installed() && detail.has_update();
+    (is_kept || is_behind) && !is_quiver_own_component(&detail.namespace)
+}
+
 impl SettingsSection {
     pub const ALL: [Self; 5] = [
         Self::General,
@@ -61,7 +67,7 @@ impl SettingsSection {
         match self {
             Self::General => detail.user_installed || detail.state.is_installed(),
             Self::Variables => settable(detail).next().is_some(),
-            Self::Version => detail.user_installed && !is_quiver_own_component(&detail.namespace),
+            Self::Version => has_a_version_to_choose(detail),
             Self::Extensions => !extensions_of(entries, &detail.namespace).is_empty(),
             Self::Dependencies => !detail.dependencies.is_empty() || !detail.dependents.is_empty(),
         }

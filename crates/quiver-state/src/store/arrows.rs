@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use super::arrows_state::ArrowsState;
 use super::catalog_status::CatalogStatus;
-use crate::domain::{ArrowEntry, ArrowState, LastReturn, RuntimeUpdate};
+use crate::domain::{ArrowEntry, ArrowState, RuntimeUpdate};
 use crate::library::rows::row_named;
 use crate::namespace::is_row_of;
 use crate::namespace::name_in;
@@ -108,14 +108,6 @@ impl ArrowStore {
         update: RuntimeUpdate,
     ) {
         self.store.update(|s| s.seed_initial_state(&update));
-    }
-
-    pub fn add_last_return(
-        &self,
-        namespace: &str,
-        last: LastReturn,
-    ) {
-        self.store.update(|s| s.add_last_return(namespace, last));
     }
 
     pub fn follow_replacement(
