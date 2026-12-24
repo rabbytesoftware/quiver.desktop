@@ -9,3 +9,6 @@ Your question on left_on_page.rs:30: no menu, always one alert of the system. A 
 - The uninstall from the arrow's own Settings stays as it is: is_needed doesn't change for the other places.
 - drop_on_page_menu and what only it used go away, with their tests. The words come from the ones that exist for these two removals, no new explaining text.
 Then finish the suite and say `dragging done <hash>`.
+
+## 17:09Z
+When a stage is checked or done, STATUS.md also holds the results of its checks after the blank line: for each command, how many tests passed, failed and were skipped, or its error; and what wasn't run. This goes for the stage you marked as checked already too, with your next push of the status. No need to run anything again for it.
