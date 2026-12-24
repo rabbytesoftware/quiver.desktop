@@ -7,7 +7,7 @@ use gpui::{
 };
 use quiver_theme::Radius;
 
-use crate::controls::button_look::{BannerRole, ButtonTone, Face};
+use crate::buttons::button_look::{BannerRole, ButtonTone, Face};
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::elevation;

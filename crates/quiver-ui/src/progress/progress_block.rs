@@ -2,7 +2,7 @@ use gpui::prelude::*;
 use gpui::{div, px, relative, white, AnyElement, App, FontWeight, Hsla, SharedString, Window};
 use quiver_theme::Radius;
 
-use crate::controls::button_look::{BannerRole, ButtonTone};
+use crate::buttons::button_look::{BannerRole, ButtonTone};
 use crate::style::theme::ActiveQuiver;
 
 const HEIGHT: f32 = 44.0;

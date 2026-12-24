@@ -1,0 +1,102 @@
+use std::f32::consts::FRAC_PI_2;
+use std::rc::Rc;
+use std::time::Duration;
+
+use gpui::prelude::*;
+use gpui::{div, px, App, ClickEvent, ElementId, SharedString, Window};
+use quiver_theme::Radius;
+
+use crate::inspect::{probe, Kind};
+use crate::motion::cubic_bezier::CubicBezier;
+use crate::motion::easing::Easing;
+use crate::motion::glide::glided;
+use crate::motion::pace::Pace;
+use crate::pictures::icon::Icon;
+use crate::pictures::icon_name::IconName;
+use crate::style::ids::child_id;
+use crate::style::pressable::ClickFn;
+use crate::style::theme::ActiveQuiver;
+
+const PADDING: f32 = 6.0;
+const ICON: f32 = 12.0;
+const HOVER_WASH: f32 = 0.12;
+pub(crate) const TURN: Pace = Pace {
+    span: Duration::from_millis(180),
+    curve: Easing::Bezier(CubicBezier::EASE_IN_OUT),
+};
+
+#[derive(IntoElement)]
+pub struct RowButton {
+    id: ElementId,
+    label: SharedString,
+    icon: IconName,
+    turned: f32,
+    on_click: Option<ClickFn>,
+}
+
+impl RowButton {
+    pub fn new(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        icon: IconName,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            icon,
+            turned: 0.0,
+            on_click: None,
+        }
+    }
+
+    pub fn caret(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        is_open: bool,
+    ) -> Self {
+        Self {
+            turned: f32::from(u8::from(is_open)),
+            ..Self::new(id, label, IconName::CaretRightBold)
+        }
+    }
+
+    pub fn on_click(
+        mut self,
+        act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_click = Some(Rc::new(act));
+        self
+    }
+}
+
+impl RenderOnce for RowButton {
+    fn render(
+        self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> impl IntoElement {
+        let turn = glided(child_id(&self.id, "turn"), self.turned, TURN, window, cx);
+        let palette = cx.quiver().palette;
+        let ink = palette.sidebar_foreground;
+        let selector = self.id.to_string();
+        let reported = probe(selector.clone(), Kind::Button, self.label, true, "");
+        div()
+            .id(self.id)
+            .debug_selector(move || selector)
+            .relative()
+            .flex_none()
+            .p(px(PADDING))
+            .rounded(px(Radius::ROW))
+            .text_color(palette.sidebar_muted_foreground)
+            .cursor_pointer()
+            .hover(move |style| style.bg(ink.opacity(HOVER_WASH)).text_color(ink))
+            .when_some(self.on_click, |button, act| {
+                button.on_click(move |event, window, cx| {
+                    cx.stop_propagation();
+                    act(event, window, cx);
+                })
+            })
+            .child(Icon::new(self.icon).size(ICON).rotate(turn * FRAC_PI_2))
+            .child(reported)
+    }
+}

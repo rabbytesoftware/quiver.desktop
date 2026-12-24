@@ -6,7 +6,7 @@ use gpui::{
 use gpui_component::input::Input as Editor;
 use quiver_theme::Radius;
 
-use crate::controls::input::InputState;
+use crate::fields::input::InputState;
 use crate::inspect::{probe, Kind};
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;

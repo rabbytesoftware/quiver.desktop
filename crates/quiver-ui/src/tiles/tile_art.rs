@@ -6,7 +6,7 @@ use gpui::{
 use quiver_theme::{Mode, Oklch, Radius};
 
 use crate::pictures::arrow_icon::ArrowIcon;
-use crate::pictures::dot_pattern::dot_pattern;
+use crate::pictures::dot_pattern::DotPattern;
 use crate::pictures::photo::Photo;
 use crate::style::palette::hsla;
 use crate::style::theme::ActiveQuiver;
@@ -152,7 +152,7 @@ impl TileArt {
             .debug_selector(|| "tile-drawn".into())
             .overflow_hidden()
             .bg(self.background(mode))
-            .child(dot_pattern(white().opacity(PATTERN_OPACITY)))
+            .child(DotPattern::Art.in_color(white().opacity(PATTERN_OPACITY)))
             .child(
                 div()
                     .absolute()

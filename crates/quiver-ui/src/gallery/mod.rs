@@ -8,6 +8,8 @@ mod layout;
 mod navigation;
 mod overlays;
 mod pictures;
+mod progress;
+mod sidebar;
 mod state;
 mod steps_through;
 mod tiles;
@@ -39,6 +41,8 @@ impl Render for Gallery {
             Page::Navigation => navigation::page(self, cx),
             Page::Overlays => overlays::page(self, cx),
             Page::Pictures => pictures::page(cx),
+            Page::Progress => progress::page(self, cx),
+            Page::Sidebar => sidebar::page(self, cx),
             Page::Tiles => tiles::page(cx),
         };
         let toggle = if self.mode == Mode::Dark {

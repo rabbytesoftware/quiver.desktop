@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use gpui::{AssetSource, Result, SharedString};
 
-use crate::pictures::dot_pattern;
+use crate::pictures::dot_pattern::DotPattern;
 use crate::pictures::icon_name::IconName;
 use crate::spinners::dot_mask;
 
@@ -20,8 +20,11 @@ impl AssetSource for Assets {
         if let Some(svg) = dot_mask::svg(path) {
             return Ok(Some(Cow::Owned(svg.into_bytes())));
         }
-        if path == dot_pattern::PATH {
-            return Ok(Some(Cow::Borrowed(dot_pattern::BYTES)));
+        let pattern = DotPattern::ALL
+            .iter()
+            .find(|pattern| pattern.path() == path);
+        if let Some(pattern) = pattern {
+            return Ok(Some(Cow::Borrowed(pattern.bytes())));
         }
         let found = IconName::ALL.iter().find(|name| name.path() == path);
         Ok(found.map(|name| Cow::Borrowed(name.bytes())))
@@ -50,10 +53,12 @@ mod tests {
     }
 
     #[test]
-    fn icons_dots_and_the_pattern_are_served_and_nothing_else() {
+    fn icons_dots_and_the_patterns_are_served_and_nothing_else() {
         assert!(is_served(IconName::Gear.path()));
         assert!(is_served(&DotMask::default().path()));
-        assert!(is_served(dot_pattern::PATH));
+        assert!(DotPattern::ALL
+            .iter()
+            .all(|pattern| is_served(pattern.path())));
         assert!(!is_served("icons/regular/nope.svg"));
         assert!(!is_served("dots/nope.svg"));
     }

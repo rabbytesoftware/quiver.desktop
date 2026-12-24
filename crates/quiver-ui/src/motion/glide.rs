@@ -93,7 +93,7 @@ mod tests {
     const SPAN: Duration = Duration::from_millis(100);
     const PACE: Pace = Pace {
         span: SPAN,
-        curve: Easing::Bezier(CubicBezier::LINEAR),
+        curve: Easing::Bezier(CubicBezier::new(0.0, 0.0, 1.0, 1.0)),
     };
     const HALF: Duration = Duration::from_millis(50);
 

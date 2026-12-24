@@ -12,16 +12,20 @@ pub(super) enum Page {
     Forms,
     Navigation,
     Overlays,
+    Progress,
+    Sidebar,
     Tiles,
 }
 
 impl Page {
-    pub const ALL: [(Page, &'static str); 6] = [
+    pub const ALL: [(Page, &'static str); 8] = [
         (Page::Actions, "actions"),
         (Page::Pictures, "pictures"),
         (Page::Forms, "forms"),
         (Page::Navigation, "navigation"),
         (Page::Overlays, "overlays"),
+        (Page::Progress, "progress"),
+        (Page::Sidebar, "sidebar"),
         (Page::Tiles, "tiles"),
     ];
 
@@ -54,6 +58,10 @@ pub(super) struct Gallery {
     pub dialog_open: bool,
     pub sheet_open: Option<crate::SheetSide>,
     pub search: Entity<InputState>,
+    pub place: usize,
+    pub folder_open: bool,
+    pub reached: f32,
+    pub choice: usize,
 }
 
 impl Gallery {
@@ -75,6 +83,10 @@ impl Gallery {
             dialog_open: open == "dialog",
             sheet_open: (open == "sheet").then_some(crate::SheetSide::Right),
             search: cx.new(|cx| InputState::new(window, cx).placeholder("Search Arrows")),
+            place: 0,
+            folder_open: true,
+            reached: 0.45,
+            choice: 0,
         }
     }
 }

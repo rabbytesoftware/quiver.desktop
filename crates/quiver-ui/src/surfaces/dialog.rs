@@ -6,7 +6,7 @@ use gpui::{
 use quiver_theme::{FontFamily, Radius};
 use std::rc::Rc;
 
-use crate::controls::icon_button::{IconButton, IconButtonLook};
+use crate::buttons::icon_button::{IconButton, IconButtonLook};
 use crate::pictures::icon_name::IconName;
 use crate::style::elevation;
 use crate::style::ids::child_id;

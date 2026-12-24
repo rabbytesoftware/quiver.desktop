@@ -6,6 +6,7 @@ mod button;
 mod number_field;
 mod photo;
 mod select;
+mod sidebar;
 mod slider;
 mod switch;
 mod tabs;

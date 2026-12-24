@@ -7,8 +7,8 @@ use gpui::{
 };
 use quiver_theme::FontFamily;
 
-use crate::controls::input::{Input, InputEvent, InputLook, InputState};
-use crate::controls::number_text::{read, step_of, written, Bounds};
+use crate::fields::input::{Input, InputEvent, InputLook, InputState};
+use crate::fields::number_text::{read, step_of, written, Bounds};
 use crate::style::ids::child_id;
 use crate::style::theme::ActiveQuiver;
 

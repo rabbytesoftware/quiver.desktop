@@ -7,7 +7,7 @@ use gpui::{
 };
 use quiver_theme::FontFamily;
 
-use crate::controls::tab_item::TabItem;
+use crate::choices::tab_item::TabItem;
 use crate::style::focus::keyed_focus;
 use crate::style::ids::child_id;
 use crate::style::palette::Palette;

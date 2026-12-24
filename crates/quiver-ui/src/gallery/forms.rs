@@ -3,9 +3,12 @@ use gpui::{div, px, AnyElement, Context};
 
 use super::layout::{gid, row, section};
 use super::state::Gallery;
-use crate::{Input, InputLook, NumberField, Select, SelectLook, SelectOption, Slider, Switch};
+use crate::{
+    Chip, Input, InputLook, NumberField, Select, SelectLook, SelectOption, Slider, Switch,
+};
 
 const FIELD: f32 = 260.0;
+const CHOICES: [&str; 3] = ["Auto", "Manual", "Running"];
 const LOOKS: [SelectLook; 3] = [SelectLook::Setting, SelectLook::Dialog, SelectLook::Version];
 
 pub(super) fn page(
@@ -26,6 +29,7 @@ pub(super) fn page(
             vec![row("setting, dialog, version", selects(gallery, cx), cx)],
             cx,
         ),
+        section("Chip", vec![row("choices", chips(gallery, cx), cx)], cx),
     ]
 }
 
@@ -113,4 +117,20 @@ fn selects(
             .into_any_element()
     };
     LOOKS.map(select).into()
+}
+
+fn chips(
+    gallery: &Gallery,
+    cx: &Context<Gallery>,
+) -> Vec<AnyElement> {
+    let chips = CHOICES.iter().enumerate().map(|(index, name)| {
+        Chip::new(gid(format!("g-chip-{name}")), *name)
+            .selected(gallery.choice == index)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.choice = index;
+                cx.notify();
+            }))
+            .into_any_element()
+    });
+    chips.collect()
 }

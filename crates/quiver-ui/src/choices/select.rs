@@ -4,8 +4,8 @@ use gpui::prelude::*;
 use gpui::{div, px, App, ElementId, KeyDownEvent, SharedString, Window};
 use quiver_theme::Radius;
 
-use crate::controls::select_look::SelectLook;
-use crate::controls::select_option::SelectOption;
+use crate::choices::select_look::SelectLook;
+use crate::choices::select_option::SelectOption;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::pressable::{FocusRing, Pressable, DISABLED_OPACITY};

@@ -96,7 +96,7 @@ mod tests {
 
     #[test]
     fn a_bezier_keeps_its_curve() {
-        let curve = Easing::from(CubicBezier::LINEAR);
+        let curve = Easing::from(CubicBezier::new(0.0, 0.0, 1.0, 1.0));
         assert!((curve.ease(0.4) - 0.4).abs() < 1e-5, "{curve:?}");
     }
 }

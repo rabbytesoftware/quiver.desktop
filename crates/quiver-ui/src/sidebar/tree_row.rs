@@ -1,0 +1,226 @@
+use gpui::prelude::*;
+use gpui::{
+    div, px, transparent_black, AnyElement, App, Div, ElementId, FontWeight, Hsla, Interactivity,
+    SharedString, Stateful, StatefulInteractiveElement, Window,
+};
+use quiver_theme::{FontFamily, Radius};
+
+use crate::sidebar::drop_line::DropLine;
+use crate::sidebar::row_look::{hover_wash, RowLook};
+use crate::style::ids::child_id;
+use crate::style::theme::ActiveQuiver;
+
+const HEIGHT: f32 = 36.0;
+pub(crate) const ROW_MARGIN_X: f32 = 6.0;
+pub(crate) const ROW_MARGIN_Y: f32 = 2.0;
+const PADDING: f32 = 6.0;
+const BORDER: f32 = 1.0;
+const GAP: f32 = 6.0;
+const PICTURE: f32 = 18.0;
+const TEXT: f32 = 13.0;
+const LINE: f32 = 16.0;
+const NOTE_TEXT: f32 = 10.5;
+const NOTE_LINE: f32 = 13.0;
+const DIMMED: f32 = 0.5;
+const DRAGGED: f32 = 0.4;
+const CARRIED_WIDTH: f32 = 236.0;
+
+#[derive(IntoElement)]
+pub struct TreeRow {
+    base: Stateful<Div>,
+    id: ElementId,
+    look: RowLook,
+    picture: AnyElement,
+    title: AnyElement,
+    note: Option<SharedString>,
+    trailing: Vec<AnyElement>,
+    is_dimmed: bool,
+    is_dragged: bool,
+    is_marked: bool,
+}
+
+impl TreeRow {
+    pub const PITCH: f32 = HEIGHT + 2.0 * ROW_MARGIN_Y;
+
+    pub fn new(
+        id: impl Into<ElementId>,
+        picture: impl IntoElement,
+        title: impl IntoElement,
+    ) -> Self {
+        let id = id.into();
+        let selector = id.to_string();
+        Self {
+            id: id.clone(),
+            base: div().id(id).debug_selector(move || selector),
+            look: RowLook::default(),
+            picture: picture.into_any_element(),
+            title: title.into_any_element(),
+            note: None,
+            trailing: Vec::new(),
+            is_dimmed: false,
+            is_dragged: false,
+            is_marked: false,
+        }
+    }
+
+    pub fn look(
+        mut self,
+        look: RowLook,
+    ) -> Self {
+        self.look = look;
+        self
+    }
+
+    pub fn note(
+        mut self,
+        note: Option<SharedString>,
+    ) -> Self {
+        self.note = note;
+        self
+    }
+
+    pub fn trailing(
+        mut self,
+        trailing: impl IntoElement,
+    ) -> Self {
+        self.trailing.push(trailing.into_any_element());
+        self
+    }
+
+    pub fn dimmed(
+        mut self,
+        is_dimmed: bool,
+    ) -> Self {
+        self.is_dimmed = is_dimmed;
+        self
+    }
+
+    pub fn dragged(
+        mut self,
+        is_dragged: bool,
+    ) -> Self {
+        self.is_dragged = is_dragged;
+        self
+    }
+
+    pub fn marked_above(
+        mut self,
+        is_marked: bool,
+    ) -> Self {
+        self.is_marked = is_marked;
+        self
+    }
+
+    fn shows_trailing_at_rest(&self) -> bool {
+        matches!(self.look, RowLook::Open | RowLook::Editing)
+    }
+}
+
+impl InteractiveElement for TreeRow {
+    fn interactivity(&mut self) -> &mut Interactivity {
+        self.base.interactivity()
+    }
+}
+
+impl StatefulInteractiveElement for TreeRow {}
+
+impl ParentElement for TreeRow {
+    fn extend(
+        &mut self,
+        elements: impl IntoIterator<Item = AnyElement>,
+    ) {
+        self.base.extend(elements);
+    }
+}
+
+impl RenderOnce for TreeRow {
+    fn render(
+        self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> impl IntoElement {
+        let palette = cx.quiver().palette;
+        let hovered = window.use_keyed_state(child_id(&self.id, "hovered"), cx, |_, _| false);
+        let shows_trailing = self.shows_trailing_at_rest() || *hovered.read(cx);
+        let (look, wash) = (self.look, hover_wash(&palette));
+        let opacity = if self.is_dimmed { DIMMED } else { 1.0 };
+        let row = self
+            .base
+            .relative()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(GAP))
+            .h(px(HEIGHT))
+            .mx(px(ROW_MARGIN_X))
+            .my(px(ROW_MARGIN_Y))
+            .px(px(PADDING - BORDER))
+            .rounded(px(Radius::ROW))
+            .border_1()
+            .border_color(transparent_black())
+            .text_size(px(TEXT))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(look.ink(&palette))
+            .on_hover(move |is_over, _, cx| {
+                hovered.update(cx, |hovered, cx| {
+                    *hovered = *is_over;
+                    cx.notify();
+                });
+            })
+            .when(look.washes_on_hover(), |row| {
+                row.cursor_pointer().hover(move |style| style.bg(wash))
+            })
+            .when(look == RowLook::Carried, |row| {
+                row.w(px(CARRIED_WIDTH)).m_0()
+            })
+            .child(picture(self.picture).opacity(opacity))
+            .child(label(self.title, self.note, look.note_ink(&palette)).opacity(opacity))
+            .when(shows_trailing, |row| row.child(cluster(self.trailing)))
+            .when(self.is_marked, |row| row.child(DropLine::above_a_row()));
+        look.dress(row, &palette)
+            .when(self.is_dragged, |row| row.opacity(DRAGGED))
+    }
+}
+
+fn picture(picture: AnyElement) -> Div {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(PICTURE))
+        .child(picture)
+}
+
+fn label(
+    title: AnyElement,
+    note: Option<SharedString>,
+    note_ink: Hsla,
+) -> Div {
+    let note = note.map(|note| {
+        div()
+            .truncate()
+            .font_family(FontFamily::Mono.family())
+            .font_weight(FontWeight::NORMAL)
+            .text_size(px(NOTE_TEXT))
+            .line_height(px(NOTE_LINE))
+            .text_color(note_ink)
+            .child(note)
+    });
+    div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_w_0()
+        .child(div().truncate().line_height(px(LINE)).child(title))
+        .children(note)
+}
+
+fn cluster(buttons: Vec<AnyElement>) -> Div {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(GAP))
+        .children(buttons)
+}

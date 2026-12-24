@@ -7,7 +7,7 @@ use gpui::{
 };
 use quiver_theme::Radius;
 
-use crate::controls::button_look::ButtonTone;
+use crate::buttons::button_look::ButtonTone;
 use crate::spinners::flicker_spinner::FlickerSpinner;
 use crate::style::pressable::{ClickFn, FocusRing, Pressable, DISABLED_OPACITY};
 use crate::style::style_merge;

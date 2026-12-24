@@ -1,31 +1,66 @@
 use gpui::prelude::*;
 use gpui::{
-    canvas, point, px, size, Bounds, Canvas, Hsla, Pixels, Point, TransformationMatrix, Window,
+    canvas, point, px, size, App, Bounds, Canvas, ContentMask, Hsla, Pixels, Point,
+    TransformationMatrix, Window,
 };
+
+const TILE: f32 = 64.0;
 
 use crate::pictures::icon::paint_mask;
 
-pub(crate) const PATH: &str = "patterns/dots.svg";
-pub(crate) const BYTES: &[u8] = include_bytes!("../../assets/patterns/dots.svg");
-const TILE: f32 = 64.0;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DotPattern {
+    Art,
+    Progress,
+}
 
-pub fn dot_pattern(color: Hsla) -> Canvas<()> {
-    canvas(
-        |_, _, _| (),
-        move |bounds, (), window, cx| {
-            window.with_content_mask(Some(gpui::ContentMask { bounds }), |window: &mut Window| {
-                for origin in tiles(bounds) {
-                    let tile = Bounds::new(origin, size(px(TILE), px(TILE)));
-                    let unturned = TransformationMatrix::unit();
-                    paint_mask(PATH.into(), tile, unturned, color, window, cx);
-                }
-            });
-        },
-    )
-    .absolute()
-    .top_0()
-    .left_0()
-    .size_full()
+impl DotPattern {
+    pub(crate) const ALL: [Self; 2] = [Self::Art, Self::Progress];
+
+    pub(crate) fn path(self) -> &'static str {
+        match self {
+            Self::Art => "patterns/dots.svg",
+            Self::Progress => "patterns/fine-dots.svg",
+        }
+    }
+
+    pub(crate) fn bytes(self) -> &'static [u8] {
+        match self {
+            Self::Art => include_bytes!("../../assets/patterns/dots.svg"),
+            Self::Progress => include_bytes!("../../assets/patterns/fine-dots.svg"),
+        }
+    }
+
+    pub(crate) fn in_color(
+        self,
+        color: Hsla,
+    ) -> Canvas<()> {
+        canvas(
+            |_, _, _| (),
+            move |bounds, (), window, cx| {
+                let mask = Some(ContentMask { bounds });
+                window.with_content_mask(mask, |window| self.paint(bounds, color, window, cx));
+            },
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+    }
+
+    fn paint(
+        self,
+        bounds: Bounds<Pixels>,
+        color: Hsla,
+        window: &mut Window,
+        cx: &App,
+    ) {
+        for origin in tiles(bounds) {
+            let tile = Bounds::new(origin, size(px(TILE), px(TILE)));
+            let unturned = TransformationMatrix::unit();
+            paint_mask(self.path().into(), tile, unturned, color, window, cx);
+        }
+    }
 }
 
 fn tiles(bounds: Bounds<Pixels>) -> impl Iterator<Item = Point<Pixels>> {
