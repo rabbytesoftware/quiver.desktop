@@ -82,3 +82,13 @@ Tests: one line, several lines, over rows that aren't drawn, while lines arrive,
 ## 19:39Z
 39. To the question at aa5fa9d5: mend it. The wash of a warning or an error at the very top or bottom of the panel follows the panel's rounded corner, by how far the row reaches into it, also while the log scrolls. Point 6 stays as it is: no outer padding comes back. The colour of a selection (38) follows the same corner. With a test of the radius for a row at the edge, half in the corner, and below it.
 Reviews of aa5fa9d5 are being read, their points may follow.
+
+## 19:42Z
+From the review of the code of aa5fa9d5; 26 to 37 are mended but for what stands here. The review of the design may add to it. Paths under crates/.
+40. quiver-state/src/console/exec.rs:26-40 (30): only `ESC ( x`, `ESC ) x` and `ESC [ digits ; ? letter` are known, so a line that rewrites itself and begins with another sequence shows nothing, and after 1 MiB goes into the log with its raw codes. Read the whole grammar: CSI with parameters 0x30-0x3F, intermediates 0x20-0x2F and one final byte; OSC up to BEL or ST; escapes of two bytes. If a crate that is already in Cargo.lock reads it, take that.
+41. console/controller.rs:237-249 (28): the answer to `help` carries only the epoch, so an old Core's answer can replace the newer list. Give it the number of the reading; the help is still printed, the newer list stays.
+42. controller.rs:155-157 with :214 (37): on a Core without a console "Reconnecting…" stays after Core is back when the first read of the versions fails. It isn't set or shown for `Support::Unsupported` once the connection is ready.
+43. quiver-app/src/services/core_api/ws_core_stream.rs:43-48 (34): the ping that can't be sent in time has no test: a full duplex and the paused clock.
+44. quiver-app/src/views/console/tests/cancelling.rs:30-58 (33): the first request isn't held, so the test depends on which thread is faster. Hold the worker or the transport until the second command was submitted, and let go on a signal.
+45. quiver-e2e/tests/scenarios/core/console.rs:139-140: "a clean exit adds nothing" is asserted before anything says that the exit arrived in the app. Wait for the end of the run as the app knows it, then assert.
+The scenario's `Env::load` takes its new form when claude/atlantis-e2e merges this branch; leave it.
