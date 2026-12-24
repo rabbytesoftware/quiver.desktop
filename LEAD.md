@@ -25,3 +25,18 @@ Question 2: yes. An installed arrow that runs can be updated from its Settings, 
 
 ## 17:16Z
 A change to the protocol. After you wrote FINISHED or QUESTION, stay reachable: start one background command that fetches the -lead branch of this part once a minute and ends when its hash changes, or after three hours, and end your turn. When it ends with a change, read what was added to LEAD.md, set STATUS to WORKING and do it. (This loop is for the notes only; the rule against polling in tests stays.)
+
+## 18:18Z
+From a review of 38702c96:
+1. A skipped scenario counts as passed (support/env.rs:32, apps/arrow_apps_chat.rs:21, run-native.sh:329 and :349). Mark the scenarios `#[ignore]` and let the runner pass `--include-ignored`; a missing binary or checkout then fails. Plain `cargo test` lists them as ignored. Give the count of the real tests again.
+2. support/sandbox.rs:158 answers the first window with a title. Answer all, and assert exactly one in apps/arrow_window.rs:78. Line 74 passes before a late window can appear: wait for a signal that the start is over.
+3. arrow_page.rs:108: the expectation is picked by asking Core, and any status but 200 takes the weaker branch. Run it against the Core that has the queue and assert the picker. No branch in the test.
+4. No sleep in the scripts either: docker/e2e/scenarios/lib.sh:240, 260, 274, 285, 379, 470-481, fixtures/upstream-up.sh:105, start.sh:22 and :51. Wait for the end of the process, a line that says ready, `Xvfb -displayfd`, `openbox --startup`. Delete what no script calls.
+5. xdotool's `--delay` (e2e_bridge/live/os_mouse.rs:119, :128, :145): use 0 and wait for the signals of the menu. If the native menu can't do without, say in STATUS.md what you saw.
+6. window/placing/opening.rs:32: `Place` itself should say whether it kept the saved place; test it with a real origin.
+7. downloads/queue.rs:61: assert too that Core's queue says `paused`. ports/server_port.rs:31: wait for what shows that nothing was started. downloads/dependency_job.rs:33: count the bars of the whole window.
+8. support/home.rs:143, :145 and events/x_events.rs:42 drop errors in silence. support/daemon.rs:17 holds three types.
+9. docs/decision-log.md:727 is wrong about Wayland: the app runs through XWayland there. Correct it.
+10. A scenario for the "needs attention" glyph, if a Core of this branch can still reach that state; else say so.
+11. The walk through the X tree (Arrival) must bear a window that vanishes meanwhile.
+Every fault that is found gets fixed, with a test, also a rare one. Nothing goes on a list of things known and left, except what the points here say to leave.
