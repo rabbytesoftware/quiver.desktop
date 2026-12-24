@@ -106,3 +106,6 @@ From the review of the code at 332afb25; with 24 to 28 this is all of it. Before
 36. The wiring has no test: without `end_pages(&services)` (window/main_window.rs:104) everything stays green, and so it does without `connect_key_press_event` or `connect_focus_out_event` (services/native_alert/gtk_alert.rs:142-175). One test each that fails then; the keys can be sent to the dialog under Xvfb.
 37. window/closing/quitting.rs:186: `display::use_x11()` changes the environment while other tests read it. Set it before any thread begins, or give that test a process of its own.
 Then the full checks and FINISHED with the hash.
+
+## 21:52Z
+38. window/main_window.rs:161 proves the wait at quitting by writing 64 MB and by how long that takes: on a fast disk it can pass without the wait, and on a slow one it is slow. Hold the file's end with a channel the test lets go of once the clean-up has been entered, so that it can only pass when the clean-up waited. 34 to 37 are in; this one goes on top, then FINISHED with the hash.
