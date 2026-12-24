@@ -112,3 +112,11 @@ Then the full checks, the scan for tests that pass on an old frame, a type check
 
 ## 20:47Z
 Motion's last commits are in: take claude/atlantis-motion at 89513f4e instead of 6fda2fe6. Only two tests changed. If the merge of 6fda2fe6 has begun, merge the two commits after it.
+
+## 21:09Z
+Next after motion, ready now: claude/atlantis-console at 39d95c0c, reviewed. It is taken before windows and Settings, so don't wait for those.
+- It holds claude/atlantis-e2e up to 38702c96, so the scenarios up to there come with it. Where e2e/tests/one tile.rs and one_name.rs check the same thing, one test stays.
+- unicode-segmentation is a dependency of quiver-state only; quiver-ui doesn't have it.
+- The shortened console texts: what a person sees, selects and copies is the console's way of 39d95c0c, wherever the page or the sidebar changed the same lines. The search of old frames once more over the tests that draw the console.
+- What the console does with the keyboard and with presses goes through the one owner of each (`style/tab_place.rs`, `presses.rs`): no second one after the merge.
+Then the full checks, the hash in STATUS.md, and go on with what is named by then: windows, Settings and the end-to-end tests are finishing.
