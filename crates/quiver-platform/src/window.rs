@@ -9,6 +9,7 @@ pub struct WindowSpec {
     pub background_throttling_disabled: bool,
     pub macos_overlay_titlebar: bool,
 }
+
 pub const TITLEBAR_ROW: f32 = 34.;
 
 impl WindowSpec {
@@ -16,6 +17,17 @@ impl WindowSpec {
         cfg!(target_os = "macos") && self.macos_overlay_titlebar
     }
 }
+
+pub const ARROW_WINDOW: WindowSpec = WindowSpec {
+    title: "Quiver",
+    width: 1024,
+    height: 720,
+    min_width: 480,
+    min_height: 360,
+    resizable: true,
+    background_throttling_disabled: true,
+    macos_overlay_titlebar: true,
+};
 
 pub const MAIN_WINDOW: WindowSpec = WindowSpec {
     title: "Quiver",

@@ -62,8 +62,11 @@ impl LinkRule {
         let Ok(url) = Url::parse(link) else {
             return LinkTarget::Refuse;
         };
-        if FRAME_SCHEMES.contains(&url.scheme()) || self.own.contains(&Address::of(&url)) {
+        if self.own.contains(&Address::of(&url)) {
             return LinkTarget::Page;
+        }
+        if FRAME_SCHEMES.contains(&url.scheme()) {
+            return LinkTarget::Frame;
         }
         if EXTERNAL_SCHEMES.contains(&url.scheme()) {
             return LinkTarget::SystemBrowser;
@@ -90,10 +93,10 @@ mod tests {
                 "http://arrow-app.0123abcd.localhost/login",
                 LinkTarget::Page,
             ),
-            ("about:blank", LinkTarget::Page),
-            ("about:srcdoc", LinkTarget::Page),
-            ("blob:arrow-app://0123abcd.localhost/7f", LinkTarget::Page),
-            ("data:text/html,hello", LinkTarget::Page),
+            ("about:blank", LinkTarget::Frame),
+            ("about:srcdoc", LinkTarget::Frame),
+            ("blob:arrow-app://0123abcd.localhost/7f", LinkTarget::Frame),
+            ("data:text/html,hello", LinkTarget::Frame),
             ("https://example.com/", LinkTarget::SystemBrowser),
             ("http://127.0.0.1:7860/", LinkTarget::SystemBrowser),
             ("HTTPS://EXAMPLE.COM", LinkTarget::SystemBrowser),

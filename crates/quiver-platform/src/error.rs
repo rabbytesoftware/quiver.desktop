@@ -21,6 +21,8 @@ pub enum Error {
     Secret(String),
     #[error("the window's blur: {0}")]
     Blur(String),
+    #[error("the keyboard focus: {0}")]
+    KeyboardFocus(String),
     #[error("no home directory could be determined for this user")]
     NoHome,
 }
