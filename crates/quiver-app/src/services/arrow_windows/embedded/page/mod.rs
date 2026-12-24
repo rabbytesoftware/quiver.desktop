@@ -13,13 +13,15 @@ mod reply;
 mod waiting;
 mod work;
 
+#[cfg(any(test, not(target_os = "macos")))]
+use std::path::PathBuf;
 use std::time::Instant;
 
 use quiver_arrow_host::{PageBounds, ProtocolResponse, SCHEME};
-use wry::{NewWindowResponse, WebViewBuilder};
+use wry::{NewWindowResponse, WebViewAttributes, WebViewBuilder};
 
 pub(super) use choice::Choice;
-pub(super) use downloads::{EndedDownload, PageDownloads};
+pub(super) use downloads::{DownloadDesk, EndedDownload, PageDownloads, SuggestedName};
 pub(super) use gate::PageGate;
 pub(super) use work::PageWork;
 
@@ -47,16 +49,17 @@ impl Page {
         let waiting = Waiting::default();
         let (url, parent) = (work.url.clone(), work.parent.clone());
         let downloads = PageDownloads::of(&work);
+        let desk = DownloadDesk::of(&work, downloads);
         let gate = PageGate::of(work, waiting.clone());
-        let builder = guarded(WebViewBuilder::new(), &gate);
-        #[cfg(not(windows))]
+        let builder = guarded(WebViewBuilder::new_with_attributes(saving_nothing()), &gate);
+        #[cfg(target_os = "macos")]
         let builder = saving(builder, &downloads);
         let native = NativePage::open(&parent, builder.with_url(&url), look, gate)?;
         #[cfg(not(target_os = "macos"))]
-        native.hear_downloads(&downloads)?;
+        native.hear_downloads(&desk)?;
         Ok(Self {
             native,
-            downloads: CutOff(downloads),
+            downloads: CutOff(desk),
             parent,
             waiting,
             bounds: None,
@@ -116,9 +119,27 @@ impl Page {
     }
 }
 
+#[cfg(any(test, not(target_os = "macos")))]
+impl Page {
+    pub fn save_to(
+        &self,
+        download: u64,
+        written: Option<PathBuf>,
+    ) {
+        self.downloads.0.answer(download, written);
+    }
+}
+
 impl Drop for Page {
     fn drop(&mut self) {
         self.downloads.0.close();
+    }
+}
+
+fn saving_nothing() -> WebViewAttributes<'static> {
+    WebViewAttributes {
+        download_started_handler: None,
+        ..WebViewAttributes::default()
     }
 }
 
@@ -145,16 +166,16 @@ fn guarded<'a>(
         })
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 fn saving<'a>(
     builder: WebViewBuilder<'a>,
     downloads: &PageDownloads,
 ) -> WebViewBuilder<'a> {
-    #[cfg(target_os = "macos")]
     let builder = telling_ends(builder, downloads.clone());
     let downloads = downloads.clone();
     builder.with_download_started_handler(move |from, to| {
-        let written = downloads.begin(from, to, Instant::now());
+        let suggested = SuggestedName::FreeInItsFolder(to.clone());
+        let written = downloads.begin(from, &suggested, Instant::now());
         let is_allowed = written.is_some();
         *to = written.unwrap_or_default();
         is_allowed
@@ -173,4 +194,14 @@ fn telling_ends(
             is_whole,
         });
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wry_itself_saves_nothing() {
+        assert!(saving_nothing().download_started_handler.is_none());
+    }
 }

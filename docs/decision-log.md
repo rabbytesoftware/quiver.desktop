@@ -373,11 +373,12 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - The name a page suggests is only a name. wry joins it to the folder, and an absolute one would replace the folder, so
   Quiver keeps the last part of it, cleans that and joins it itself.
 - A leading dot is taken off that name, so a page can't put a hidden file in Downloads: `.env` is saved as `env`.
-- wry numbers a name that is taken in Downloads before Quiver sees it (macOS and Linux), and puts the number before the
-  first dot: `report.v2.pdf` becomes `report (1).v2.pdf`, and a second `.env` becomes ` (1).env`. `page_downloads.rs`
-  takes that number off and Quiver gives its own, before the last dot. wry gives the lowest number that is free, so the
-  number is taken off only when the name without it and every lower number are there. A page that means `a (1).b.txt`
-  itself, while `a.b.txt` is there, gets the number in Quiver's place too: the two can't be told apart.
+- macOS and Windows number a name that is taken in Downloads before Quiver sees it: wry does it on macOS, before the
+  first dot, and WebView2 itself on Windows. `report.v2.pdf` becomes `report (1).v2.pdf`, and a second `.env` becomes
+  ` (1).env`. `page_downloads.rs` takes that number off and Quiver gives its own, before the last dot. The lowest
+  number that is free was given, so it is taken off only when the name without it and every lower number are there. A
+  page that means `a (1).b.txt` itself, while `a.b.txt` is there, gets the number in Quiver's place too: the two can't
+  be told apart. On Linux Quiver asks WebKitGTK itself and hears the name as the page gave it.
 - A name counts as taken when a file or a link has it, or when a running download was given it. Capital letters don't
   make a name different, because they don't on macOS and Windows. A place is free only when the system says "not found".
   Any other error refuses the download. When a download ends, well or badly, its name is free again. When somebody took
@@ -403,9 +404,17 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - A page that closes still says which files it couldn't save, so a closed window's messages are heard until the page
   says that it is gone. That doesn't wait for a handler which wry may keep. What the engine breaks off because the page
   closes isn't told.
-- wry says rightly on macOS whether a download is whole. On Linux it says "failed" for every download after the first one
-  that failed, so Quiver listens to each download itself. On Windows wry hides WebView2's own window for downloads
-  (`SetHandled(true)`) and can't be told not to, so Quiver doesn't use wry's handlers there and answers WebView2 itself.
+- wry says rightly on macOS whether a download is whole. On Linux it says "failed" for every download after the first
+  one that failed. On Windows it hides WebView2's own window for downloads (`SetHandled(true)`). So Quiver answers
+  WebKitGTK and WebView2 itself. wry allows every download when it is given no handler, so on every system its own is
+  taken away first (`saving_nothing` in `embedded/page/mod.rs`).
+- A Downloads folder on a network that hangs must not hold up a window. So on Linux and Windows the files are looked
+  at, reserved, renamed and removed on a thread of their own (`FilesThread`), in the order it was asked for.
+  `DownloadDesk` stands between the page's thread and that one. WebKitGTK (2.40 and later) and WebView2 both wait for
+  an answer that comes later. A page that goes refuses what still waits, and its half files are removed on that thread
+  too. Quitting waits for it within the same 3 seconds.
+- On macOS only the clean-up of a closed page is on that thread. wry wants the place at once, and looks for a free
+  name on the disk itself before it asks, on the thread that draws.
 - A person sees a finished file in the system's own way: the Dock on macOS, WebView2's window on Windows, nothing on
   Linux. A failure is told by the system's own alert on the arrow's window, with the name of the file, because that is
   where the person looks. Several are told one after the other, and none that has a name twice at once. When the alert

@@ -415,6 +415,7 @@ window of its own (`quiver-app/src/arrow_windows`). See `docs/arrow-apps.md` and
 | `services/arrow_windows/` | The supervisor of the pages: one `Window` record and one pump for each |
 | `services/arrow_windows/embedded/` | Makes the pages. `launch.rs` and `pages.rs` meet through `PageJob` on the page thread |
 | `embedded/page/` | One page. `gate.rs` decides what a page may load, say and ask for, `downloads/` what it saves |
+| `embedded/files_thread.rs` | The one thread on which the files of downloads are touched, `page/downloads/download_desk.rs` posts to it |
 | `embedded/native/` | One file or folder for each system, all with the same functions |
 
 The layers go one way: `services`, then `window`, then `menu`, then `arrow_windows`. `services` knows no window and no

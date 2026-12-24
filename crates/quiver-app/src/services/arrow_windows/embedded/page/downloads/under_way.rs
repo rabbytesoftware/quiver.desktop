@@ -41,6 +41,7 @@ impl UnderWay {
             .is_some_and(|last| turn.repeats(last))
     }
 
+    #[cfg(any(test, not(target_os = "linux")))]
     pub fn has_a_file_named(
         &self,
         name: &str,

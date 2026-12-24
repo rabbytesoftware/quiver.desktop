@@ -16,7 +16,7 @@ use wry::{Rect, WebView, WebViewBuilder, WebViewExtUnix as _};
 use crate::services::arrow_windows::embedded::page::chords::{chord, Held};
 use crate::services::arrow_windows::embedded::page::frame::PageFrame;
 use crate::services::arrow_windows::embedded::page::look::{PageLook, BLANK_PAGE};
-use crate::services::arrow_windows::embedded::page::{PageDownloads, PageGate};
+use crate::services::arrow_windows::embedded::page::{DownloadDesk, PageGate};
 use crate::services::arrow_windows::embedded::parent::ParentHandle;
 use crate::services::gtk_thread;
 use downloads::hear_downloads;
@@ -70,9 +70,9 @@ impl NativePage {
 
     pub fn hear_downloads(
         &self,
-        downloads: &PageDownloads,
+        desk: &DownloadDesk,
     ) -> Result<(), String> {
-        hear_downloads(&self.view, downloads.clone())
+        hear_downloads(&self.view, desk.clone())
     }
 
     pub fn place(

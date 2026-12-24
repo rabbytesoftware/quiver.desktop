@@ -1,3 +1,6 @@
+#[cfg(any(test, not(target_os = "macos")))]
+use std::path::PathBuf;
+
 use gpui::AnyWindowHandle;
 use quiver_arrow_host::HostToWindow;
 
@@ -12,6 +15,7 @@ pub(crate) enum PageJob {
     Destroy(u64),
     Wear(PageLook),
     Rescale(AnyWindowHandle, f32),
-    #[cfg(target_os = "linux")]
+    #[cfg(any(test, not(target_os = "macos")))]
+    SaveTo(u64, u64, Option<PathBuf>),
     Settle(tokio::sync::oneshot::Sender<()>),
 }

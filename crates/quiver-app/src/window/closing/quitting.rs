@@ -16,7 +16,12 @@ pub fn quit_soon(cx: &mut App) {
     let ending = services.handle().clone().spawn(async move {
         services.shutdown_async().await;
     });
-    leave_after(ending, move || pages?.all_gone(), |cx| cx.quit(), cx);
+    leave_after(
+        ending,
+        move || pages?.all_gone_and_their_files_done(),
+        |cx| cx.quit(),
+        cx,
+    );
 }
 
 fn leave_after(

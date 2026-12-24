@@ -51,6 +51,7 @@ mod tests {
     use tokio::sync::oneshot;
 
     use super::*;
+    use crate::services::arrow_windows::embedded::files_thread::FilesThread;
     use crate::services::arrow_windows::embedded::parent::ParentHandle;
     use crate::services::arrow_windows::embedded::thread::FakeThread;
 
@@ -65,6 +66,7 @@ mod tests {
             parent: ParentHandle::nowhere(),
             speaker: PageSpeaker::default(),
             places: Default::default(),
+            files: FilesThread::start().unwrap(),
             events,
             asks: unbounded_channel().0,
             thread: Arc::new(thread),

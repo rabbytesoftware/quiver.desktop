@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use gpui::AnyWindowHandle;
 use quiver_arrow_host::WindowToHost;
+use tokio::sync::oneshot::Sender;
 
 use super::page::look::PageLook;
 use super::page::{Page, PageWork};
@@ -32,10 +33,11 @@ impl Pages {
             PageJob::Load(id, url) => self.with_page(id, |page| page.load(&url)),
             PageJob::Wear(look) => self.wear(look),
             PageJob::Rescale(window, scale) => self.rescale(window, scale),
-            #[cfg(target_os = "linux")]
-            PageJob::Settle(done) => gtk_thread::after_what_was_queued(move || {
-                done.send(()).ok();
-            }),
+            #[cfg(any(test, not(target_os = "macos")))]
+            PageJob::SaveTo(id, download, written) => {
+                self.with_page(id, |page| page.save_to(download, written));
+            }
+            PageJob::Settle(done) => settle(done),
         }
     }
 
@@ -96,6 +98,18 @@ impl Pages {
     }
 }
 
+#[cfg(target_os = "linux")]
+fn settle(done: Sender<()>) {
+    gtk_thread::after_what_was_queued(move || {
+        done.send(()).ok();
+    });
+}
+
+#[cfg(not(target_os = "linux"))]
+fn settle(done: Sender<()>) {
+    done.send(()).ok();
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
@@ -104,6 +118,7 @@ mod tests {
     use tokio::sync::mpsc::unbounded_channel;
 
     use super::*;
+    use crate::services::arrow_windows::embedded::files_thread::FilesThread;
     use crate::services::arrow_windows::embedded::parent::ParentHandle;
     use crate::services::arrow_windows::embedded::thread::FakeThread;
 
@@ -116,6 +131,7 @@ mod tests {
             parent: ParentHandle::nowhere(),
             speaker: PageSpeaker::default(),
             places: Default::default(),
+            files: FilesThread::start().unwrap(),
             events,
             asks: unbounded_channel().0,
             thread: Arc::new(FakeThread::new().0),

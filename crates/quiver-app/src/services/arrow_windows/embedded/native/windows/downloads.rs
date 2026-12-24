@@ -1,11 +1,12 @@
 use std::cell::Cell;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Instant;
 
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    ICoreWebView2DownloadOperation, ICoreWebView2DownloadStartingEventArgs, ICoreWebView2_4,
-    COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON, COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_CANCELED,
+    ICoreWebView2Deferral, ICoreWebView2DownloadOperation, ICoreWebView2DownloadStartingEventArgs,
+    ICoreWebView2_4, COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON,
+    COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_CANCELED,
     COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_PAUSED, COREWEBVIEW2_DOWNLOAD_STATE,
     COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED, COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS,
 };
@@ -13,14 +14,14 @@ use webview2_com::{take_pwstr, DownloadStartingEventHandler, StateChangedEventHa
 use windows::core::{Interface as _, Result, HSTRING, PWSTR};
 use wry::{WebView, WebViewExtWindows as _};
 
-use crate::services::arrow_windows::embedded::page::{EndedDownload, PageDownloads};
+use crate::services::arrow_windows::embedded::page::{DownloadDesk, EndedDownload, SuggestedName};
 
 pub(super) fn hear_downloads(
     view: &WebView,
-    downloads: PageDownloads,
+    desk: DownloadDesk,
 ) -> Result<()> {
     let handler = DownloadStartingEventHandler::create(Box::new(move |_, args| {
-        args.map_or(Ok(()), |args| begin_or_cancel(&args, &downloads))
+        args.map_or(Ok(()), |args| begin_or_cancel(&args, &desk))
     }));
     let mut token = 0;
     unsafe {
@@ -32,9 +33,9 @@ pub(super) fn hear_downloads(
 
 fn begin_or_cancel(
     args: &ICoreWebView2DownloadStartingEventArgs,
-    downloads: &PageDownloads,
+    desk: &DownloadDesk,
 ) -> Result<()> {
-    begin(args, downloads).or_else(|error| {
+    begin(args, desk).or_else(|error| {
         log::warn!("a download of an arrow's page could not begin: {error}");
         unsafe { args.SetCancel(true) }
     })
@@ -42,21 +43,50 @@ fn begin_or_cancel(
 
 fn begin(
     args: &ICoreWebView2DownloadStartingEventArgs,
-    downloads: &PageDownloads,
+    desk: &DownloadDesk,
 ) -> Result<()> {
     let download = unsafe { args.DownloadOperation() }?;
     let suggested = text(|place| unsafe { args.ResultFilePath(place) })?;
-    let address = address_of(&download)?;
-    let begun = downloads.begin(address.clone(), Path::new(&suggested), Instant::now());
-    let Some(written) = begun else {
-        return unsafe { args.SetCancel(true) };
+    let suggested = SuggestedName::FreeInItsFolder(PathBuf::from(suggested));
+    let from = address_of(&download)?;
+    let deferral = unsafe { args.GetDeferral() }?;
+    let (args, heard) = (args.clone(), desk.clone());
+    let answer = move |written| go_on(written, &args, &download, &deferral, &heard);
+    desk.begin(from, suggested, Instant::now(), answer);
+    Ok(())
+}
+
+fn go_on(
+    written: Option<PathBuf>,
+    args: &ICoreWebView2DownloadStartingEventArgs,
+    download: &ICoreWebView2DownloadOperation,
+    deferral: &ICoreWebView2Deferral,
+    desk: &DownloadDesk,
+) {
+    let answered = match &written {
+        Some(written) => save_to(written, args, download, desk),
+        None => unsafe { args.SetCancel(true) },
     };
-    follow(args, &download, &written, downloads).inspect_err(|_| {
-        downloads.has_ended(&EndedDownload {
-            from: address,
-            written: Some(written),
+    let gone_on = answered.and_then(|()| unsafe { deferral.Complete() });
+    if let Err(error) = gone_on {
+        log::warn!("a download of an arrow's page could not go on: {error}");
+    }
+}
+
+fn save_to(
+    written: &Path,
+    args: &ICoreWebView2DownloadStartingEventArgs,
+    download: &ICoreWebView2DownloadOperation,
+    desk: &DownloadDesk,
+) -> Result<()> {
+    follow(args, download, written, desk).or_else(|error| {
+        log::warn!("a download of an arrow's page could not begin: {error}");
+        desk.has_ended(EndedDownload {
+            from: address_of(download)?,
+            written: Some(written.to_owned()),
             is_whole: false,
         });
+        unsafe { args.SetCancel(true) }
     })
 }
 
@@ -64,27 +94,27 @@ fn follow(
     args: &ICoreWebView2DownloadStartingEventArgs,
     download: &ICoreWebView2DownloadOperation,
     written: &Path,
-    downloads: &PageDownloads,
+    desk: &DownloadDesk,
 ) -> Result<()> {
     unsafe { args.SetResultFilePath(&HSTRING::from(written)) }?;
-    let (written, downloads) = (written.to_owned(), downloads.clone());
+    let (file, heard) = (written.to_owned(), desk.clone());
     let listener = Rc::new(Cell::new(0));
     let own = Rc::clone(&listener);
     let handler = StateChangedEventHandler::create(Box::new(move |download, _| {
         download.map_or(Ok(()), |download| {
-            hear_a_change(&download, &written, &downloads, own.get())
+            hear_a_change(&download, &file, &heard, own.get())
         })
     }));
     let mut token = 0;
     unsafe { download.add_StateChanged(&handler, &mut token) }?;
     listener.set(token);
-    Ok(())
+    hear_a_change(download, written, desk, token)
 }
 
 fn hear_a_change(
     download: &ICoreWebView2DownloadOperation,
     written: &Path,
-    downloads: &PageDownloads,
+    desk: &DownloadDesk,
     listener: i64,
 ) -> Result<()> {
     let mut state = COREWEBVIEW2_DOWNLOAD_STATE::default();
@@ -99,11 +129,11 @@ fn hear_a_change(
         return Ok(());
     }
     if reason == COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_CANCELED {
-        downloads.was_given_up(written);
+        desk.was_given_up(written.to_owned());
         return Ok(());
     }
     let is_whole = state == COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED;
-    downloads.has_ended(&EndedDownload {
+    desk.has_ended(EndedDownload {
         from: address_of(download)?,
         written: Some(written.to_owned()),
         is_whole,

@@ -5,7 +5,7 @@ use tempfile::TempDir;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
 use super::*;
-use crate::services::arrow_windows::embedded::page::downloads::CutOff;
+use crate::services::arrow_windows::embedded::files_thread::FilesThread;
 use crate::services::arrow_windows::embedded::parent::ParentHandle;
 use crate::services::arrow_windows::embedded::thread::FakeThread;
 
@@ -39,6 +39,7 @@ impl Setup {
             parent: ParentHandle::nowhere(),
             speaker: PageSpeaker::default(),
             places: places.clone(),
+            files: FilesThread::start().unwrap(),
             events: sent,
             asks: unbounded_channel().0,
             thread: Arc::new(FakeThread::new().0),
@@ -57,7 +58,7 @@ impl Setup {
         now: Instant,
     ) -> Option<PathBuf> {
         let suggested = self.folder.path().join(name);
-        self.downloads.begin(FILE.to_owned(), &suggested, now)
+        self.downloads.begin(FILE.to_owned(), &free(suggested), now)
     }
 
     fn ends(
@@ -97,6 +98,14 @@ impl Setup {
     }
 }
 
+fn free(file: PathBuf) -> SuggestedName {
+    SuggestedName::FreeInItsFolder(file)
+}
+
+fn given(name: &str) -> SuggestedName {
+    SuggestedName::AsThePageGaveIt(name.to_owned())
+}
+
 fn not_saved(name: &str) -> WindowToHost {
     WindowToHost::NotSaved {
         name: Some(name.to_owned()),
@@ -108,10 +117,10 @@ fn a_page_saves_its_own_file_under_a_free_name_in_downloads() {
     let mut setup = Setup::new();
     let now = Instant::now();
     for (number, wanted) in [(0, "a ñ.txt"), (1, "a ñ (1).txt"), (2, "a ñ (2).txt")] {
-        let suggested = Path::new("/somewhere/else/a ñ.txt");
+        let suggested = SuggestedName::FreeInItsFolder("/somewhere/else/a ñ.txt".into());
         let written = setup
             .downloads
-            .begin(FILE.to_owned(), suggested, now + number * SECOND);
+            .begin(FILE.to_owned(), &suggested, now + number * SECOND);
         let written = written.unwrap();
         std::fs::write(&written, "text").unwrap();
         setup.ends(&written, true);
@@ -125,7 +134,7 @@ fn a_page_saves_its_own_file_under_a_free_name_in_downloads() {
 fn what_is_not_the_page_s_own_is_not_begun() {
     let mut setup = Setup::new();
     let web = "https://example.com/c".to_owned();
-    let begun = setup.downloads.begin(web, Path::new("c"), Instant::now());
+    let begun = setup.downloads.begin(web, &given("c"), Instant::now());
     assert_eq!(begun, None);
     assert_eq!(setup.told(), []);
 }
@@ -139,7 +148,7 @@ fn of_two_files_at_once_the_second_is_told_and_the_same_one_again_is_not() {
     assert_eq!(setup.told(), []);
     let another = setup
         .downloads
-        .begin(OTHER_FILE.to_owned(), Path::new("b.txt"), now);
+        .begin(OTHER_FILE.to_owned(), &given("b.txt"), now);
     assert_eq!(another, None);
     assert_eq!(setup.told(), [not_saved("b.txt")]);
 }
@@ -160,7 +169,7 @@ fn a_double_click_that_makes_a_new_address_is_the_same_file() {
         let suggested = setup.folder.path().join(again);
         let begun = setup
             .downloads
-            .begin(OTHER_FILE.to_owned(), &suggested, now);
+            .begin(OTHER_FILE.to_owned(), &free(suggested), now);
         assert_eq!(begun, None);
         assert_eq!(setup.told(), [], "{again}");
     }
@@ -275,8 +284,9 @@ fn a_failure_that_was_held_is_told_when_the_page_closes() {
     assert_eq!(setup.begin("a.txt", now), None);
     setup.ends_without_a_name(false);
     assert_eq!(setup.told(), []);
-    drop(CutOff(setup.downloads.clone()));
-    assert_eq!(setup.told(), [not_saved("a.txt"), WindowToHost::Gone]);
+    setup.downloads.close();
+    setup.downloads.cut_off();
+    assert_eq!(setup.told(), [not_saved("a.txt")]);
     assert_eq!(setup.files(), Vec::<String>::new());
     assert_eq!(setup.begin("a.txt", now + SECOND), None);
 }
@@ -293,9 +303,10 @@ fn a_failure_of_one_of_two_with_one_address_is_told_without_a_name() {
     assert_eq!(setup.told(), [WindowToHost::NotSaved { name: None }]);
     std::fs::write(again, "text").unwrap();
     setup.ends_without_a_name(true);
-    drop(CutOff(setup.downloads.clone()));
+    setup.downloads.close();
+    setup.downloads.cut_off();
     assert_eq!(setup.files(), ["a (1).txt"]);
-    assert_eq!(setup.told(), [WindowToHost::Gone]);
+    assert_eq!(setup.told(), []);
 }
 
 #[test]
@@ -320,4 +331,21 @@ fn a_folder_that_is_not_there_or_cannot_be_is_told() {
         assert_eq!(setup.begin("a\u{202e}.txt", Instant::now()), None);
         assert_eq!(setup.told(), [not_saved("a_.txt")]);
     }
+}
+
+#[test]
+fn a_number_the_page_gave_itself_stays() {
+    let setup = Setup::new();
+    let now = Instant::now();
+    let names = ["a.txt", "a (1).txt"].map(given);
+    for (after, name) in (0..).zip(&names) {
+        let begun = setup
+            .downloads
+            .begin(FILE.to_owned(), name, now + after * SECOND);
+        std::fs::write(begun.unwrap(), "text").unwrap();
+    }
+    setup.downloads.close();
+    assert_eq!(setup.files().len(), 2);
+    let files = setup.files().concat();
+    assert!(files.starts_with("a (1).txt"), "{files}");
 }

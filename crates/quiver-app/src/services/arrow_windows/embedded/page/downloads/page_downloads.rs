@@ -11,6 +11,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use super::ended_download::EndedDownload;
 use super::ends::Ends;
 use super::started_download::StartedDownload;
+use super::suggested_name::SuggestedName;
 use super::turn::Turn;
 use super::under_way::UnderWay;
 use crate::services::arrow_windows::embedded::page::pace::Pace;
@@ -40,7 +41,7 @@ impl PageDownloads {
     pub fn begin(
         &self,
         from: String,
-        suggested: &Path,
+        suggested: &SuggestedName,
         now: Instant,
     ) -> Option<PathBuf> {
         if self.under_way().is_over() {
@@ -126,11 +127,16 @@ impl PageDownloads {
 
     fn name_the_page_gave(
         &self,
-        suggested: &Path,
+        suggested: &SuggestedName,
     ) -> String {
-        without_the_number(suggested, |name| {
-            suggested.with_file_name(name).exists() || self.under_way().has_a_file_named(name)
-        })
+        match suggested {
+            #[cfg(any(test, target_os = "linux"))]
+            SuggestedName::AsThePageGaveIt(name) => name.clone(),
+            #[cfg(any(test, not(target_os = "linux")))]
+            SuggestedName::FreeInItsFolder(file) => without_the_number(file, |name| {
+                file.with_file_name(name).exists() || self.under_way().has_a_file_named(name)
+            }),
+        }
     }
 
     fn came_too_soon(
@@ -195,6 +201,7 @@ impl PageDownloads {
     }
 }
 
+#[cfg(any(test, not(target_os = "linux")))]
 fn without_the_number(
     suggested: &Path,
     is_taken: impl Fn(&str) -> bool,
@@ -206,6 +213,7 @@ fn without_the_number(
         .unwrap_or_else(|| name.to_string())
 }
 
+#[cfg(any(test, not(target_os = "linux")))]
 fn unnumbered(
     (stem, ending): (&str, &str),
     is_taken: impl Fn(&str) -> bool,
@@ -217,6 +225,7 @@ fn unnumbered(
     was_numbered.then_some(without)
 }
 
+#[cfg(any(test, not(target_os = "linux")))]
 fn numbered(stem: &str) -> Option<(&str, u32)> {
     let (asked, number) = stem.strip_suffix(')')?.rsplit_once(" (")?;
     let is_written_as_wry_does = number.starts_with(|digit| ('1'..='9').contains(&digit));

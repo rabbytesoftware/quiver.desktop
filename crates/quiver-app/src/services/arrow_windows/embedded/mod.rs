@@ -1,4 +1,5 @@
 mod asks;
+mod files_thread;
 mod launch;
 mod native;
 mod page;
@@ -12,20 +13,18 @@ mod thread;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
-#[cfg(target_os = "linux")]
-use std::sync::OnceLock;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use gpui::{App, Window};
 use quiver_platform::downloads::DownloadPlaces;
 use quiver_platform::{DialogWords, PageSpeaker};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
+use tokio::sync::oneshot;
 
 use super::{PageArgs, PageChannels, PageLauncher};
-#[cfg(target_os = "linux")]
-use crate::services::Error;
-use crate::services::Result;
+use crate::services::{Error, Result};
 use asks::{Asks, PageAsk};
+use files_thread::FilesThread;
 pub use page::look::PageLook;
 use page::PageWork;
 use page_job::PageJob;
@@ -45,6 +44,7 @@ pub struct EmbeddedPages {
     asks: Asks,
     words: Mutex<DialogWords>,
     places: Places,
+    files: OnceLock<std::result::Result<FilesThread, String>>,
     asked: Mutex<Option<UnboundedReceiver<PageAsk>>>,
     #[cfg(target_os = "linux")]
     look: Mutex<PageLook>,
@@ -62,6 +62,7 @@ impl EmbeddedPages {
             asks,
             words: Mutex::default(),
             places: Arc::new(Mutex::new(DownloadPlaces::of_this_person())),
+            files: OnceLock::new(),
             asked: Mutex::new(Some(asked)),
             #[cfg(target_os = "linux")]
             look: Mutex::default(),
@@ -118,17 +119,30 @@ impl EmbeddedPages {
 
     #[cfg(target_os = "linux")]
     pub fn all_gone(&self) -> Option<PagesGone> {
-        let thread = self.thread.get()?.as_ref().ok()?;
-        let (done, waited) = tokio::sync::oneshot::channel();
-        thread.post(PageJob::Settle(done));
-        Some(Box::pin(async move {
-            waited.await.ok();
-        }))
+        self.thread.get()?.as_ref().ok()?;
+        Some(self.settled())
     }
 
     #[cfg(not(target_os = "linux"))]
     pub fn all_gone(&self) -> Option<PagesGone> {
         None
+    }
+
+    pub fn all_gone_and_their_files_done(&self) -> Option<PagesGone> {
+        let files = self.files.get()?.as_ref().ok()?.clone();
+        let gone = self.settled();
+        Some(Box::pin(async move {
+            gone.await;
+            files.has_done_what_was_posted().await;
+        }))
+    }
+
+    fn settled(&self) -> PagesGone {
+        let (done, waited) = oneshot::channel();
+        self.post_if_started(PageJob::Settle(done));
+        Box::pin(async move {
+            waited.await.ok();
+        })
     }
 
     #[cfg(target_os = "linux")]
@@ -167,6 +181,13 @@ impl EmbeddedPages {
     fn page_thread(&self) -> Result<Arc<dyn PageThread>> {
         Ok(self.thread.clone())
     }
+
+    fn files_thread(&self) -> Result<FilesThread> {
+        let started = self
+            .files
+            .get_or_init(|| FilesThread::start().map_err(|error| error.to_string()));
+        started.clone().map_err(Error::Page)
+    }
 }
 
 impl Default for EmbeddedPages {
@@ -195,6 +216,7 @@ impl PageLauncher for EmbeddedPages {
             },
             events,
             places: self.places.clone(),
+            files: self.files_thread()?,
             asks: self.asks.clone(),
             thread: self.page_thread()?,
         };
