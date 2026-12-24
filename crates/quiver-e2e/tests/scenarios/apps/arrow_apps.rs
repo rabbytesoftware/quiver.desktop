@@ -11,7 +11,9 @@ use crate::support::events::process_end::end_of;
 use crate::support::events::wait::{within, SHORT};
 use crate::support::home::Home;
 use crate::support::lifecycle::{open_in_app, runtime_of, wait_no_surface, wait_surface};
-use crate::support::sandbox::{run_dir, socket_name, tcp_listeners, ui_request, window_titled};
+use crate::support::sandbox::{run_dir, socket_name, tcp_listeners, ui_request};
+use crate::support::screen::windows_titled;
+use crate::support::upstream::Gate;
 
 #[path = "arrow_apps_chat.rs"]
 mod chat;
@@ -86,16 +88,16 @@ async fn assert_core_keeps_secrets_from_the_arrow(
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn a_late_app_gets_its_window_only_once_it_answers_and_is_isolated() {
-    let Some(env) = Env::load("arrow_apps") else {
-        return;
-    };
+    let env = Env::load("arrow_apps");
     let echo = required("QUIVER_E2E_ECHO_NS");
     let home = Home::fresh(&env, "arrow_apps_echo");
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;
     let core = Daemon::unix(home.socket());
     let listeners = tcp_listeners();
+    let gate = Gate::at(home.root.join("echo.gate"));
 
     let identity = open_in_app(&mut app, &core, &echo).await;
     let starting = wait_surface(&core, &identity, false).await;
@@ -104,8 +106,9 @@ async fn a_late_app_gets_its_window_only_once_it_answers_and_is_isolated() {
         json!({"title": ECHO, "mode": "listen", "path": "/", "ready": false})
     );
     assert_eq!(open_apps(&mut app).await, Vec::<String>::new());
-    assert_eq!(window_titled(ECHO), None);
+    assert_eq!(windows_titled(ECHO), []);
     app.shot("echo-starting").await;
+    let _through = gate.open();
 
     wait_surface(&core, &identity, true).await;
     wait_open(&mut app, &[&echo]).await;
@@ -121,10 +124,9 @@ async fn a_late_app_gets_its_window_only_once_it_answers_and_is_isolated() {
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn every_app_that_is_started_has_a_window_of_its_own() {
-    let Some(env) = Env::load("arrow_apps") else {
-        return;
-    };
+    let env = Env::load("arrow_apps");
     let home = Home::fresh(&env, "arrow_apps_many");
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;
@@ -155,10 +157,9 @@ async fn every_app_that_is_started_has_a_window_of_its_own() {
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn stop_on_the_page_closes_the_window_and_ends_the_process() {
-    let Some(env) = Env::load("arrow_apps") else {
-        return;
-    };
+    let env = Env::load("arrow_apps");
     let (namespace, title) = (statics().remove(0), static_title(0));
     let home = Home::fresh(&env, "arrow_apps_stop");
     let mut app = App::launch(&env, &home).await;

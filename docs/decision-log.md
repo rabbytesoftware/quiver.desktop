@@ -855,8 +855,8 @@ slides. The host rail, the Remote page and a swipe all ask `AppModel::go_to_host
 A menu opens at the pointer, or under what has the focus when a key asked for it. GPUI gives a key no place, so
 `OpenerBounds` keeps the bounds that were painted last. On macOS and Windows `muda` turns them into a place on the
 screen. On Linux GTK wants pixels of the whole screen divided by its own scale, which is a whole number, while GPUI's
-scale needn't be. Wayland tells no window where it is on the screen. GPUI says zero there, so the place is right only
-for a window in the corner of the screen, and what the compositor makes of it is only seen on a real one.
+scale needn't be. On Wayland Quiver runs through XWayland, so it knows its place there too. What a compositor makes of it
+is only seen on a real one.
 
 ## 2026-12-24 — A question before something is lost
 
@@ -1267,7 +1267,7 @@ the window of an arrow had reported.
 ## 2026-12-24 — A window on X11: its first frame and its place
 
 `WindowPlace` in `quiver-platform` has a connection of its own to the X server. `Standing` in `quiver-app` uses it for
-every window, and does nothing on other systems and on Wayland.
+every window, also on Wayland, where Quiver runs through XWayland. On other systems it does nothing.
 
 - About one start in four stayed black until the pointer moved. GPUI 0.2.2 draws again only after it saw `MapNotify`.
   While it opens the window it waits for answers of the server, and what it reads on the way, that event too, stays in

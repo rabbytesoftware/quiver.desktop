@@ -8,10 +8,10 @@ use crate::support::lifecycle::register;
 use serde_json::json;
 
 const SLOW: &str = "github.com/rabbytesoftware/e2e-slow";
-const STEPS: [(&str, &str); 3] = [
-    ("Install", "ready"),
-    ("Start", "running"),
-    ("Stop", "ready"),
+const STEPS: [(&str, &str, &str); 3] = [
+    ("Install", "ready", "arrow.action.start"),
+    ("Start", "running", "arrow.action.stop"),
+    ("Stop", "ready", "arrow.action.start"),
 ];
 
 async fn open_menu(
@@ -34,10 +34,9 @@ async fn open_menu(
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn the_row_menu_is_the_os_menu_and_runs_what_the_page_offers() {
-    let Some(env) = Env::load("row_menu") else {
-        return;
-    };
+    let env = Env::load("row_menu");
     let home = Home::fresh(&env, "row_menu");
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;
@@ -81,11 +80,12 @@ async fn the_row_menu_is_the_os_menu_and_runs_what_the_page_offers() {
     app.click(&row).await;
     app.node("screen.arrow").await;
 
-    for (nth, (action, state)) in STEPS.into_iter().enumerate() {
+    for (nth, (action, state, then)) in STEPS.into_iter().enumerate() {
         let nth = nth + 2;
         let items = open_menu(&mut app, &row, action, nth).await;
         choose(&mut app, &items, action, nth).await;
         wait_arrow(&core, &slow, state, |arrow| arrow.state == state).await;
+        app.node(then).await;
         app.gone("arrow.progress").await;
     }
 }

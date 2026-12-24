@@ -31,8 +31,6 @@ seed_repo() {
 
 	local work commit
 	work="$(mktemp -d)"
-	# The same commit build.sh stamped into quiver.core as main.commit. A bare
-	# repository a run before this one seeded differently is seeded again.
 	commit="$("$HERE/seed-commit.sh" "$work" "$manifest" "$branch")"
 	if [ "$(git --git-dir="$bare" rev-parse -q --verify "refs/heads/$branch" 2>/dev/null)" = "$commit" ]; then
 		rm -rf "$work"
@@ -97,18 +95,21 @@ fi
 if pgrep -f 'upstream\.py' >/dev/null 2>&1; then
 	echo "[upstream] already running"
 else
-	UPSTREAM_STATE="$STATE" UPSTREAM_LOG="$RESULTS/upstream.log" \
+	ready="$(mktemp -u)"
+	mkfifo "$ready"
+	exec 8<>"$ready"
+	rm "$ready"
+	UPSTREAM_STATE="$STATE" UPSTREAM_LOG="$RESULTS/upstream.log" UPSTREAM_READY_FD=8 \
 		nohup python3 "$HERE/upstream.py" >"$RESULTS/upstream.stdout.log" 2>&1 &
 	echo "[upstream] started (pid $!)"
+	read -r -t 30 _ <&8 || echo "[upstream] it never said that it listens" >&2
+	exec 8<&-
 fi
 
-for _ in $(seq 1 60); do
-	if curl -fsS -o /dev/null "https://github.com/rabbytesoftware/quiver.core/info/refs?service=git-upload-pack" 2>/dev/null; then
-		echo "[upstream] answering on https://github.com/ with a trusted certificate"
-		exit 0
-	fi
-	sleep 0.5
-done
+if curl -fsS -o /dev/null "https://github.com/rabbytesoftware/quiver.core/info/refs?service=git-upload-pack" 2>/dev/null; then
+	echo "[upstream] answering on https://github.com/ with a trusted certificate"
+	exit 0
+fi
 
 echo "[upstream] never became reachable" >&2
 tail -40 "$RESULTS/upstream.stdout.log" >&2 || true

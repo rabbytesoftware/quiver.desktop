@@ -2,7 +2,8 @@ use serde_json::json;
 
 use crate::support::app::App;
 use crate::support::arrows::wait_arrow;
-use crate::support::checks::queue::{wait_done, wait_job};
+use crate::support::checks::partial::wait_kept;
+use crate::support::checks::queue::{wait_done, wait_job, wait_paused};
 use crate::support::daemon::Daemon;
 use crate::support::env::Env;
 use crate::support::events::process_end::end_of;
@@ -12,6 +13,8 @@ use crate::support::lifecycle::register;
 use crate::support::procs::pgrep;
 use crate::support::upstream::{Gate, Upstream};
 
+const HALF: u64 = 2_000_000;
+const FROM_THE_HALF: &str = "bytes=2000000-";
 const ARROWS: [&str; 3] = [
     "github.com/rabbytesoftware/e2e-download-1",
     "github.com/rabbytesoftware/e2e-download-2",
@@ -37,10 +40,9 @@ async fn restart_core(
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
-    let Some(env) = Env::load("queue") else {
-        return;
-    };
+    let env = Env::load("queue");
     let upstream = Upstream::load();
     let home = Home::fresh(&env, "queue");
     let mut app = App::launch(&env, &home).await;
@@ -60,6 +62,7 @@ async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
     app.click(&row(ARROWS[0])).await;
     app.click("arrow.job.pause").await;
     app.node("arrow.job.resume").await;
+    wait_paused(&core).await;
     app.shot("paused").await;
     app.click(&row(ARROWS[2])).await;
     app.click("arrow.job.now").await;
@@ -72,10 +75,11 @@ async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
         .await;
     app.shot("last-one-first").await;
 
+    wait_kept(&home, "e2e-download-3", HALF).await;
     restart_core(&mut app, &core).await;
     gates[2].reached().await;
-    let asked = upstream.last_range(held).expect("a download that goes on");
-    assert_ne!(asked, "bytes=0-", "it began again");
+    let asked = upstream.last_range(held);
+    assert_eq!(asked.as_deref(), Some(FROM_THE_HALF));
     app.node("arrow.progress").await;
     app.shot("after-the-restart").await;
 

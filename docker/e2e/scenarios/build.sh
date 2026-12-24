@@ -56,15 +56,12 @@ sync_sources() {
 build_core_at() {
 	local version="$1" out="$2"
 	echo "[core] building $version -> $out"
-	# Stamped the way stable-release.yml stamps a release: the channel names
-	# the row quiver.core files itself under (quiver.core@stable), the commit
-	# is the one the stand-in repository's tags name (fixtures/seed-commit.sh
-	# gives upstream-up.sh the same one). buildID is cosmetic here (it only
-	# reaches `quiver version`), so it is pinned rather than derived from the
-	# clock, to keep two runs of this script byte-comparable.
-	local commit channel=stable
+	local seed commit channel=stable
 	case "$version" in nightly*) channel=nightly ;; esac
-	commit="$("$E2E_DIR/fixtures/seed-commit.sh" "$(mktemp -d)" "$CORE_SRC/ARROW.md" develop)"
+	seed="$(mktemp -d)"
+	"$E2E_DIR/fixtures/seed-commit.sh" "$seed" "$CORE_SRC/ARROW.md" develop >/dev/null
+	commit="$("$E2E_DIR/fixtures/tag-release.sh" "$seed/.git" "$version")"
+	rm -rf "$seed"
 	( cd "$CORE_SRC" && CGO_ENABLED=0 go build \
 		-ldflags "-X main.version=${version} -X main.commit=${commit} -X main.channel=${channel} -X main.buildID=9000" \
 		-o "$out" ./cmd/quiver )
@@ -121,15 +118,12 @@ build_scenarios() {
 
 # --- quiver.chat -----------------------------------------------------------
 
-# The first arrow app, built from the checkout mounted at /workspace/quiver.chat
-# (read-only) into the two release archives its ARROW.md fetches from the
-# `nightly` release: quiver-chat-linux-<arm64|amd64>.tar.gz, each holding one
-# binary named like the archive. These are the linux half of the chat
-# Makefile's `release-archives`, which also cross-builds macOS and Windows and
-# needs `zip`. The Go server embeds frontend/out, so a checkout that has not
-# built its frontend gets it built here.
 build_chat() {
-	[ -d "$CHAT_CHECKOUT" ] || { echo "[chat] no checkout at $CHAT_CHECKOUT, skipped"; return 0; }
+	rm -rf "$CHAT_DIST"
+	[ -f "$CHAT_CHECKOUT/frontend/out/index.html" ] || {
+		echo "[chat] no checkout with a built interface at $CHAT_CHECKOUT, its scenario will fail"
+		return 0
+	}
 	step "building quiver.chat release archives"
 	mkdir -p "$CHAT_SRC"
 	find "$CHAT_SRC" -mindepth 1 -maxdepth 1 ! -name node_modules -exec rm -rf {} +
@@ -137,9 +131,6 @@ build_chat() {
 		--exclude=./.git --exclude=./dist --exclude=./frontend/node_modules \
 		--exclude=./frontend/.next --exclude=./quiver-chat \
 		. | tar -C "$CHAT_SRC" -xf -
-	if [ ! -f "$CHAT_SRC/frontend/out/index.html" ]; then
-		( cd "$CHAT_SRC/frontend" && npm ci && npm run build )
-	fi
 	mkdir -p "$CHAT_DIST"
 	local arch
 	for arch in arm64 amd64; do
@@ -150,7 +141,6 @@ build_chat() {
 	ls -la "$CHAT_DIST"
 }
 
-# `build.sh chat` builds only the quiver.chat archives.
 main() {
 	if [ "${1:-}" = chat ]; then
 		build_chat
@@ -158,7 +148,6 @@ main() {
 	fi
 	sync_sources
 	build_core
-	[ "${CORE_ONLY:-0}" = "1" ] && { step "build complete (core only)"; return; }
 	build_chat
 	build_desktop
 	build_scenarios

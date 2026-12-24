@@ -7,10 +7,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 
 use super::daemon::enc;
+use super::events::wait::{within, SHORT};
 use super::home::Home;
-
-const PAGE_AT_LEAST: i32 = 50;
-const ONE_DEEPER: usize = 3;
 
 pub fn tcp_listeners() -> BTreeSet<String> {
     ["/proc/net/tcp", "/proc/net/tcp6"]
@@ -64,6 +62,16 @@ pub async fn ui_request(
     rest: &str,
     headers: &[(&str, &str)],
 ) -> (u16, String) {
+    let what = format!("Core to answer {rest} of {identity}");
+    within(&what, SHORT, answer(socket, identity, rest, headers)).await
+}
+
+async fn answer(
+    socket: &Path,
+    identity: &str,
+    rest: &str,
+    headers: &[(&str, &str)],
+) -> (u16, String) {
     let mut stream = UnixStream::connect(socket).await.expect("connect");
     let mut head = format!(
         "GET /v0/ui/{}{rest} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n",
@@ -84,96 +92,4 @@ pub async fn ui_request(
         .and_then(|s| s.parse().ok())
         .unwrap_or(0);
     (status, body.to_string())
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Rect {
-    pub x: i32,
-    pub y: i32,
-    pub width: i32,
-    pub height: i32,
-}
-
-impl Rect {
-    fn parse(
-        size: &str,
-        place: &str,
-    ) -> Option<Self> {
-        let (width, height) = size.split_once('+')?.0.split_once('x')?;
-        let (x, y) = place.trim_start_matches('+').split_once('+')?;
-        Some(Self {
-            x: x.parse().ok()?,
-            y: y.parse().ok()?,
-            width: width.parse().ok()?,
-            height: height.parse().ok()?,
-        })
-    }
-}
-
-struct TreeLine<'a> {
-    depth: usize,
-    id: &'a str,
-    title: Option<&'a str>,
-    rect: Rect,
-}
-
-impl<'a> TreeLine<'a> {
-    fn parse(line: &'a str) -> Option<Self> {
-        let (id, rest) = line.trim().split_once(' ')?;
-        if !id.starts_with("0x") {
-            return None;
-        }
-        let mut geometry = rest.split_whitespace().rev();
-        let (place, size) = (geometry.next()?, geometry.next()?);
-        Some(Self {
-            depth: line.len() - line.trim_start().len(),
-            id,
-            title: rest.trim_start().strip_prefix('"').and_then(|rest| {
-                let (title, _) = rest.split_once('"')?;
-                Some(title)
-            }),
-            rect: Rect::parse(size, place)?,
-        })
-    }
-
-    fn can_be_a_page(&self) -> bool {
-        self.rect.width >= PAGE_AT_LEAST && self.rect.height >= PAGE_AT_LEAST
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TitledWindow {
-    pub id: u32,
-    pub rect: Rect,
-    pub pages: Vec<Rect>,
-}
-
-fn is_viewable(id: &str) -> bool {
-    Command::new("xwininfo")
-        .args(["-id", id])
-        .output()
-        .is_ok_and(|out| String::from_utf8_lossy(&out.stdout).contains("IsViewable"))
-}
-
-pub fn window_titled(title: &str) -> Option<TitledWindow> {
-    let out = Command::new("xwininfo")
-        .args(["-root", "-tree"])
-        .output()
-        .expect("run xwininfo");
-    let text = String::from_utf8_lossy(&out.stdout);
-    let mut lines = text.lines().filter_map(TreeLine::parse);
-    let window = lines
-        .find(|line| line.title == Some(title) && line.can_be_a_page() && is_viewable(line.id))?;
-    let pages = lines
-        .take_while(|line| line.depth > window.depth)
-        .filter(|line| line.depth == window.depth + ONE_DEEPER)
-        .filter(|line| line.can_be_a_page() && is_viewable(line.id))
-        .map(|line| line.rect)
-        .collect();
-    let digits = window.id.trim_start_matches("0x");
-    Some(TitledWindow {
-        id: u32::from_str_radix(digits, 16).expect("the id of a window"),
-        rect: window.rect,
-        pages,
-    })
 }

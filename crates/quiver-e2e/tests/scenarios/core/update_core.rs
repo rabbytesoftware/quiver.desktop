@@ -1,8 +1,5 @@
-use std::process::Command;
-
-use crate::support::lifecycle::runtime_of;
-
 use crate::support::arrows::wait_arrow;
+use crate::support::checks::queue::wait_job;
 use crate::support::core_update::*;
 use crate::support::env::required;
 use crate::support::events::process_end::end_of;
@@ -12,10 +9,9 @@ use crate::support::upstream::ReleaseOptions;
 use crate::support::NS_CORE;
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn update_from_the_arrow_page_swaps_the_daemon_and_the_app_stays_up() {
-    let Some(mut s) = Setup::start("update_core_page").await else {
-        return;
-    };
+    let mut s = Setup::start("update_core_page").await;
     let (v1, v2) = (s.tags[0].clone(), s.tags[1].clone());
     open_engine(&mut s.app).await;
     value(&mut s.app, "installed", &v1).await;
@@ -48,10 +44,9 @@ async fn update_from_the_arrow_page_swaps_the_daemon_and_the_app_stays_up() {
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn update_from_settings_swaps_the_daemon_and_settings_shows_the_new_version() {
-    let Some(mut s) = Setup::start("update_core_settings").await else {
-        return;
-    };
+    let mut s = Setup::start("update_core_settings").await;
     let v2 = s.tags[1].clone();
     s.offer(&v2, ReleaseOptions::default()).await;
     s.app.click("settings.core.update").await;
@@ -68,10 +63,9 @@ async fn update_from_settings_swaps_the_daemon_and_settings_shows_the_new_versio
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn a_second_update_can_be_offered_after_the_first_swap() {
-    let Some(mut s) = Setup::start("update_core_twice").await else {
-        return;
-    };
+    let mut s = Setup::start("update_core_twice").await;
     let (v2, v3) = (s.tags[1].clone(), s.tags[2].clone());
     s.offer(&v2, ReleaseOptions::default()).await;
     s.app.click("settings.core.update").await;
@@ -83,10 +77,9 @@ async fn a_second_update_can_be_offered_after_the_first_swap() {
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn a_release_whose_checksum_does_not_match_is_refused_and_nothing_changes() {
-    let Some(mut s) = Setup::start("update_core_checksum").await else {
-        return;
-    };
+    let mut s = Setup::start("update_core_checksum").await;
     let (v1, v2) = (s.tags[0].clone(), s.tags[1].clone());
     let (before, binary) = (daemons(), sha256(&s.home.self_binary()));
     let options = ReleaseOptions {
@@ -97,10 +90,9 @@ async fn a_release_whose_checksum_does_not_match_is_refused_and_nothing_changes(
     s.offer(&v2, options).await;
     s.app.click("settings.core.update").await;
     let (core, identity) = (s.core.clone(), s.identity.clone());
-    core.until("the update to be refused", LONG, || async {
-        (runtime_of(&core, &identity).await["last_return"]["outcome"] == "failed").then_some(())
-    })
-    .await;
+    let refused = wait_job(&core, NS_CORE, "refused", |job| job["stage"] == "failed").await;
+    let reason = refused["failure"].to_string();
+    assert!(reason.contains("checksum"), "{refused}");
     wait_arrow(&core, &identity, "outdated again", |a| {
         a.state == "outdated"
     })
@@ -120,10 +112,9 @@ async fn a_release_whose_checksum_does_not_match_is_refused_and_nothing_changes(
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn a_build_that_never_becomes_healthy_is_rolled_back() {
-    let Some(mut s) = Setup::start("update_core_rollback").await else {
-        return;
-    };
+    let mut s = Setup::start("update_core_rollback").await;
     let (v1, v2) = (s.tags[0].clone(), s.tags[1].clone());
     let options = ReleaseOptions {
         binary_of: Some(&v1),
@@ -165,19 +156,12 @@ async fn a_build_that_never_becomes_healthy_is_rolled_back() {
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn closing_the_window_stops_the_daemon_and_leaves_no_quiver_process() {
-    let Some(mut s) = Setup::start("update_core_quit").await else {
-        return;
-    };
+    let s = Setup::start("update_core_quit").await;
     let current = daemons();
     assert_eq!(current.len(), 1);
-    assert!(Command::new("wmctrl")
-        .args(["-c", "Quiver"])
-        .status()
-        .expect("wmctrl")
-        .success());
-    let exit = s.app.proc.wait_exit().await.expect("the app to exit");
-    assert!(exit.success(), "the app ended with {exit}");
+    s.app.quit().await;
     within("the daemon to stop with the app", LONG, end_of(current[0])).await;
     assert_eq!(daemons(), Vec::<u32>::new());
     assert!(daemon_version(&s.core).await.is_none());

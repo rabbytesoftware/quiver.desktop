@@ -5,6 +5,7 @@ use quiver_platform::window::MAIN_WINDOW;
 
 use super::target::Target;
 
+const NO_DELAY: &str = "0";
 const MEANS_MORE: &str = r"\.[]{}()*+?^$|";
 
 fn xdotool(args: &[&str]) -> Result<String, String> {
@@ -116,16 +117,16 @@ pub fn click(
 ) -> Result<(), String> {
     move_to(target)?;
     let repeat = if double { "2" } else { "1" };
-    xdotool(&["click", "--repeat", repeat, "--delay", "20", "1"]).map(drop)
+    xdotool(&["click", "--repeat", repeat, "--delay", NO_DELAY, "1"]).map(drop)
 }
 
 pub fn right_click(target: &Target) -> Result<(), String> {
     move_to(target)?;
-    xdotool(&["click", "3"]).map(drop)
+    xdotool(&["click", "--delay", NO_DELAY, "3"]).map(drop)
 }
 
 pub fn key(keys: &str) -> Result<(), String> {
-    let mut args = vec!["key", "--delay", "80"];
+    let mut args = vec!["key", "--delay", NO_DELAY];
     args.extend(keys.split_whitespace());
     xdotool(&args).map(drop)
 }
@@ -142,7 +143,15 @@ pub fn scroll(
             continue;
         }
         let button = if delta < 0.0 { negative } else { positive };
-        xdotool(&["click", "--repeat", &notches.to_string(), button]).map(drop)?;
+        xdotool(&[
+            "click",
+            "--repeat",
+            &notches.to_string(),
+            "--delay",
+            NO_DELAY,
+            button,
+        ])
+        .map(drop)?;
     }
     Ok(())
 }

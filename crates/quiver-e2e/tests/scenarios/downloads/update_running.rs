@@ -16,10 +16,9 @@ const REPO: &str = "rabbytesoftware/e2e-live";
 const NEXT: &str = "stable-1.1";
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn an_arrow_runs_on_until_its_update_is_downloaded() {
-    let Some(env) = Env::load("update_running") else {
-        return;
-    };
+    let env = Env::load("update_running");
     let upstream = Upstream::load();
     let home = Home::fresh(&env, "update_running");
     let mut app = App::launch(&env, &home).await;

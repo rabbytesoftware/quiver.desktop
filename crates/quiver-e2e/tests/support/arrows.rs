@@ -125,8 +125,3 @@ pub async fn runtime(
         .expect("runtime call")
         .status
 }
-
-pub async fn has_a_queue(d: &Daemon) -> bool {
-    let reply = d.get("/v0/download").await.expect("ask for the queue");
-    reply.status == 200
-}

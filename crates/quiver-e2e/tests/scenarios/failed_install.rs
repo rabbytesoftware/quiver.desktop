@@ -26,10 +26,9 @@ fn printed_by_the_install(home: &Home) -> String {
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn an_install_that_fails_shows_what_the_program_said_last() {
-    let Some(env) = Env::load("failed_install") else {
-        return;
-    };
+    let env = Env::load("failed_install");
     let home = Home::fresh(&env, "failed_install");
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;

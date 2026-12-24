@@ -10,10 +10,9 @@ use crate::support::upstream::Upstream;
 use crate::support::NS_CORE;
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn a_supervised_process_survives_the_daemon_replacing_itself() {
-    let Some(env) = Env::load("self_update_while_running") else {
-        return;
-    };
+    let env = Env::load("self_update_while_running");
     let upstream = Upstream::load();
     let tags = Upstream::core_tags();
     let (old, new) = (&tags[0], &tags[1]);

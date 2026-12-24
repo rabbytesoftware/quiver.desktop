@@ -7,19 +7,20 @@ use crate::support::env::{required, Env};
 use crate::support::home::Home;
 use crate::support::lifecycle::{open_in_app, start_from_page, wait_no_surface, wait_surface};
 use crate::support::sandbox::ui_request;
+use crate::support::upstream::Gate;
 
 const TITLE: &str = "E2E Short App";
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn the_window_closes_with_the_run_that_serves_it_and_start_opens_it_again() {
-    let Some(env) = Env::load("arrow_apps") else {
-        return;
-    };
+    let env = Env::load("arrow_apps");
     let ns = required("QUIVER_E2E_SHORT_NS");
     let home = Home::fresh(&env, "arrow_apps_short");
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;
     let core = Daemon::unix(home.socket());
+    let gate = Gate::at(home.root.join("short.gate"));
     let identity = open_in_app(&mut app, &core, &ns).await;
     let surface = wait_surface(&core, &identity, true).await;
     assert_eq!(
@@ -29,6 +30,7 @@ async fn the_window_closes_with_the_run_that_serves_it_and_start_opens_it_again(
     wait_open(&mut app, &[&ns]).await;
     wait_window(TITLE).await;
 
+    let through = gate.open();
     wait_no_surface(&core, &identity).await;
     wait_open(&mut app, &[]).await;
     wait_no_window(TITLE).await;
@@ -59,6 +61,8 @@ async fn the_window_closes_with_the_run_that_serves_it_and_start_opens_it_again(
     app.click(&library).await;
     app.node("screen.arrow").await;
 
+    drop(through);
+    let _again = Gate::at(home.root.join("short.gate"));
     start_from_page(&mut app, &ns).await;
     wait_surface(&core, &identity, true).await;
     wait_open(&mut app, &[&ns]).await;

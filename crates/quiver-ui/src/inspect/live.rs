@@ -45,6 +45,10 @@ pub fn find(id: &str) -> Option<Node> {
     painted().nodes().find(|node| node.id == id).cloned()
 }
 
+pub fn window_over(id: &str) -> Option<WindowId> {
+    painted().window_over(id)
+}
+
 pub fn title_over(id: &str) -> Option<SharedString> {
     painted().title_over(id)
 }

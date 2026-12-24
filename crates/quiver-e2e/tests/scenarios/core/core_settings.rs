@@ -44,10 +44,9 @@ async fn retype(
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn core_subsystems_are_settings_and_land_in_the_daemon() {
-    let Some(env) = Env::load("core_settings") else {
-        return;
-    };
+    let env = Env::load("core_settings");
     let home = Home::fresh(&env, "core_settings");
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;

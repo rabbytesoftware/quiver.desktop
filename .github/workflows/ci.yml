@@ -252,29 +252,4 @@ jobs:
       with:
         path: quiver.desktop
 
-    - name: Checkout quiver.core
-      uses: actions/checkout@v4
-      with:
-        repository: rabbytesoftware/quiver.core
-        ref: develop
-        token: ${{ secrets.GITHUB_TOKEN }}
-        path: quiver.core
-
-    - name: Run the scenarios in the box
-      env:
-        QUIVER_CORE_DEV_PATH: ${{ github.workspace }}/quiver.core
-      run: make -C quiver.desktop test-e2e-box
-
-    - name: Make the results readable
-      # The box runs as root: its result directories (and the screenshots in them) are not scannable by the
-      # runner user, which made the upload below fail with EACCES even when every scenario passed.
-      if: always()
-      run: sudo chown -R "$(id -u):$(id -g)" quiver.desktop/docker/e2e/results || true
-
-    - name: Upload results
-      if: always()
-      uses: actions/upload-artifact@v4
-      with:
-        name: e2e-box-results
-        path: quiver.desktop/docker/e2e/results/
-        if-no-files-found: ignore
+    - uses: ./quiver.desktop/.github/actions/e2e-box

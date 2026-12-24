@@ -2,8 +2,9 @@ use std::collections::HashSet;
 
 use tokio::io::unix::AsyncFd;
 use x11rb::connection::Connection as _;
+use x11rb::errors::ReplyError;
 use x11rb::protocol::xproto::{ChangeWindowAttributesAux, ConnectionExt as _, EventMask};
-use x11rb::wrapper::ConnectionExt as _;
+use x11rb::protocol::ErrorKind;
 
 use super::x_server::XServer;
 
@@ -36,12 +37,15 @@ impl XEvents {
             | EventMask::PROPERTY_CHANGE;
         let wanted = ChangeWindowAttributesAux::new().event_mask(kinds);
         let server = self.server.get_ref().connection();
-        server
+        let answer = server
             .change_window_attributes(window, &wanted)
             .expect("ask for a window's events")
-            .ignore_error();
-        server.sync().expect("reach the X server");
-        true
+            .check();
+        match answer {
+            Ok(()) => true,
+            Err(ReplyError::X11Error(refusal)) if refusal.error_kind == ErrorKind::Window => true,
+            Err(error) => panic!("the events of window {window:#x}: {error}"),
+        }
     }
 
     pub async fn next(&self) {

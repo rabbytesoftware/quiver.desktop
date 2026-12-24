@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Runs the native end-to-end scenarios (`cargo test -p quiver-e2e --test scenarios`) in this box: the release-profile
-# app built WITH the e2e bridge, on the box's X display (Xvfb + openbox, Mesa lavapipe), against a real quiver.core
-# daemon built from source and the GitHub stand-in the shell scenarios use.
-#
-#   make test-e2e-box                         # all scenarios
-#   make test-e2e-box TESTS="update_core qol" # only tests whose name contains one of these
-#   SKIP_BUILD=1 docker compose -f docker/e2e/docker-compose.yml run --rm e2e scenarios/run-native.sh
-#
-# Every test starts from a wiped home and a freshly seeded upstream, so they cannot lean on one another: the list
-# of tests comes from `--list` and each runs on its own (`--exact`).
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,6 +11,7 @@ APP_DIR="$RUN_DIR/native-app"
 NATIVE_RESULTS="$RESULTS/native"
 SPEC_HOMES=/tmp/quiver-e2e
 FILTERS=("$@")
+SECONDS_A_SCENARIO=600
 
 case "$(uname -m)" in
 	aarch64) CORE_ARCH=arm64 ;;
@@ -143,12 +134,7 @@ seed_small_arrows() {
 	done
 }
 
-# What the arrow-apps tests add: quiver.chat's own ARROW.md, unmodified, with the two linux archives it fetches from
-# the `nightly` release; the echo app and its server; the short app; and the three rendered static apps
-# (fixtures/upstream-up.sh).
 seed_arrow_apps() {
-	# quiver.chat is optional: without its checkout the chat test skips itself (QUIVER_E2E_CHAT_MANIFEST names a
-	# file that does not exist) and only the repository's own fixture apps run.
 	if [ -f "$CHAT_CHECKOUT/ARROW.md" ] && [ -d "$CHAT_DIST" ]; then
 		publish_manifest rabbytesoftware/quiver.chat develop "$CHAT_CHECKOUT/ARROW.md"
 		# The ARROW.md fetches releases/download/${REF}/..., so the archives sit under every ref a test installs from
@@ -159,7 +145,7 @@ seed_arrow_apps() {
 				"$CHAT_DIST/quiver-chat-linux-arm64.tar.gz" "$CHAT_DIST/quiver-chat-linux-amd64.tar.gz"
 		done
 	else
-		info "quiver.chat: no checkout at $CHAT_CHECKOUT, its test will skip"
+		info "quiver.chat: no checkout at $CHAT_CHECKOUT, its test will fail"
 	fi
 	publish_manifest rabbytesoftware/e2e-echo-app develop "$E2E_DIR/fixtures/arrows/e2e-echo-app/ARROW.md"
 	publish_release rabbytesoftware/e2e-echo-app v1 "$E2E_DIR/fixtures/arrows/e2e-echo-app/server.py"
@@ -192,6 +178,8 @@ export QUIVER_E2E_CHAT_MANIFEST="$CHAT_CHECKOUT/ARROW.md"
 export QUIVER_E2E_ECHO_NS="github.com/rabbytesoftware/e2e-echo-app"
 export QUIVER_E2E_SHORT_NS="github.com/rabbytesoftware/e2e-short-app"
 export QUIVER_E2E_STATIC_NS="github.com/rabbytesoftware/e2e-static-app-1 github.com/rabbytesoftware/e2e-static-app-2 github.com/rabbytesoftware/e2e-static-app-3 github.com/rabbytesoftware/e2e-static-app-4"
+export QUIVER_E2E_OLDER_RECORDS="$E2E_DIR/fixtures/older_records.py"
+export QUIVER_E2E_TAG_RELEASE="$E2E_DIR/fixtures/tag-release.sh"
 export QUIVER_E2E_ARROWS="$E2E_DIR/fixtures/arrows"
 export QUIVER_E2E_TCP_PORT=40299
 export CARGO_TARGET_DIR="$CARGO_TARGET"
@@ -216,16 +204,12 @@ start_secret_service() {
 }
 start_secret_service
 
-# `make play-box`: no tests. Seeds the stand-in with the baseline and every fixture arrow, starts the app the way a
-# user would (an installed bundle, a fresh home, the real daemon), and keeps the box up so it can be used by hand
-# through noVNC (http://localhost:6080/vnc.html). `relaunch` restarts the app on a fresh home.
-play() {
-	local play_home=/tmp/quiver-play
-	seed_baseline
-	seed_arrow_apps
+write_relaunch() {
+	local play_home="$1"
 	cat >/usr/local/bin/relaunch <<RELAUNCH
 #!/usr/bin/env bash
-pkill -x quiverdesktop 2>/dev/null; pkill -f 'quiver[^ ]* daemon' 2>/dev/null; sleep 2
+source $HERE/lib.sh
+kill_everything
 [ "\$1" = "--fresh" ] && rm -rf $play_home
 mkdir -p $play_home
 cd $play_home
@@ -233,16 +217,21 @@ HOME=$play_home QUIVER_HOME=$play_home/.quiver nohup $APP_DIR/quiverdesktop >$pl
 echo "started; log: $play_home.log"
 RELAUNCH
 	chmod +x /usr/local/bin/relaunch
+}
+
+play() {
+	local play_home=/tmp/quiver-play
+	seed_baseline
+	seed_arrow_apps
+	write_relaunch "$play_home"
 	relaunch --fresh
 	record "playground up: open http://localhost:${E2E_NOVNC_PORT:-6080}/vnc.html"
 	record "  relaunch [--fresh]   restart the app (fresh = wipe its home)"
 	record "  upstream stand-in serves: quiver.core, quiver.desktop, e2e-* arrows (echo app, static apps, supervised, form...)"
-	exec sleep infinity
+	exec tail -F "$play_home.log"
 }
 [ "${PLAYGROUND:-0}" = "1" ] && play
 
-# `make play-box-online`: the same hand-driven box, but on the real internet. Nothing is seeded: the app talks to
-# the real github.com, so any arrow published there (and runnable on linux) can be searched for and installed.
 play_online() {
 	local play_home=/tmp/quiver-play
 	if ! curl -fsS -o /dev/null --max-time 10 https://api.github.com/zen; then
@@ -261,29 +250,28 @@ play_online() {
 	else
 		record "WARNING: could not fetch quiver.core ${CORE_PLAY_TAG:-nightly-latest}; keeping the locally built $CORE_V1"
 	fi
-	cat >/usr/local/bin/relaunch <<RELAUNCH
-#!/usr/bin/env bash
-pkill -x quiverdesktop 2>/dev/null; pkill -f 'quiver[^ ]* daemon' 2>/dev/null; sleep 2
-[ "\$1" = "--fresh" ] && rm -rf $play_home
-mkdir -p $play_home
-cd $play_home
-HOME=$play_home QUIVER_HOME=$play_home/.quiver nohup $APP_DIR/quiverdesktop >$play_home.log 2>&1 &
-echo "started; log: $play_home.log"
-RELAUNCH
-	chmod +x /usr/local/bin/relaunch
+	write_relaunch "$play_home"
 	relaunch --fresh
 	record "online playground up: open http://<this host>:${E2E_NOVNC_PORT:-6080}/vnc.html"
 	record "  real internet, real github.com: any linux-compatible arrow can be installed"
 	record "  relaunch [--fresh]   restart the app (fresh = wipe its home)"
-	exec sleep infinity
+	exec tail -F "$play_home.log"
 }
 [ "${PLAYGROUND:-0}" = "online" ] && play_online
 
 declare -a PASSED=() FAILED=()
 
-# Arrow processes a killed daemon leaves behind: the arrow-apps fixtures and the supervised fixture's sleep.
 kill_arrow_processes() {
-	pkill -f 'quiver-chat-linux-|server\.py |http\.server |^cat answer$|^sleep 3000$' 2>/dev/null || true
+	local left pid
+	mapfile -t left < <(grep -lsz "^HOME=$SPEC_HOMES/" /proc/[0-9]*/environ | cut -d/ -f3)
+	[ "${#left[@]}" -gt 0 ] || return 0
+	for pid in "${left[@]}"; do
+		printf '%s\n' "$pid" >"$RUN_DIR/leaving"
+		pkill -KILL -F "$RUN_DIR/leaving"
+		timeout "$SECONDS_TO_LEAVE" pidwait -F "$RUN_DIR/leaving"
+		[ "$?" != 124 ] || record "process $pid did not end"
+	done
+	return 0
 }
 
 # Test names, from the test binary itself. A name containing a filter passed on the command line selects it.
@@ -314,8 +302,8 @@ run_test() {
 	case "$name" in *arrow_apps* | *arrow_window*) seed_arrow_apps ;; esac
 	: >"$RESULTS/upstream.log"
 
-	QUIVER_E2E_TEST_NAME="$name" \
-		bash -c 'cd "$1" && exec cargo test -p quiver-e2e --test scenarios -- --exact --nocapture "$2"' _ "$DESK_SRC" "$name" \
+	QUIVER_E2E_TEST_NAME="$name" timeout --kill-after="$SECONDS_TO_LEAVE" "$SECONDS_A_SCENARIO" \
+		bash -c 'cd "$1" && exec cargo test -p quiver-e2e --test scenarios -- --exact --include-ignored --nocapture "$2"' _ "$DESK_SRC" "$name" \
 		2>&1 | tee "$NATIVE_RESULTS/$safe.log"
 	local code="${PIPESTATUS[0]}"
 
@@ -325,6 +313,7 @@ run_test() {
 	kill_everything
 	kill_arrow_processes
 
+	case "$code" in 124 | 137) record "test $name: it was not over after $SECONDS_A_SCENARIO seconds" ;; esac
 	if [ "$code" = "0" ]; then
 		PASSED+=("$name"); record "test $name: PASS"
 	else

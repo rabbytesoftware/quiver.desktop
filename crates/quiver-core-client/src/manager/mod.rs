@@ -34,6 +34,7 @@ use listing::Listing;
 use saved_remotes::SavedRemotes;
 pub use sight::Sight;
 use status::{of_the_clock, Status, TickSource};
+pub use switch::Announcing;
 use wishes::Wishes;
 
 const LOCAL: &str = "local";

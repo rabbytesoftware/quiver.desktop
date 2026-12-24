@@ -54,12 +54,12 @@ fn audits(
             && record["code"] == code
             && ran.trim_start_matches("quiver ") == command
     };
-    std::fs::read_to_string(home.daemon_log())
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .filter(is_of_the_command)
-        .count()
+    let log = std::fs::read_to_string(home.daemon_log()).expect("the log of Core");
+    let (written, _half_a_line) = log.rsplit_once('\n').unwrap_or_default();
+    let records = written.lines().map(|line| {
+        serde_json::from_str::<Value>(line).unwrap_or_else(|e| panic!("{e} in {line}"))
+    });
+    records.filter(is_of_the_command).count()
 }
 
 async fn audited(
@@ -237,10 +237,9 @@ async fn the_daemon_lists_what_it_runs(core: &Daemon) {
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn the_build_indicator_and_the_daemon_console() {
-    let Some(env) = Env::load("console") else {
-        return;
-    };
+    let env = Env::load("console");
     let home = Home::fresh(&env, "console");
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;

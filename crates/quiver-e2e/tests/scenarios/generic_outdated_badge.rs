@@ -9,10 +9,9 @@ use crate::support::upstream::Upstream;
 use crate::support::NS_CORE;
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn an_outdated_self_arrow_gets_the_generic_outdated_badge() {
-    let Some(env) = Env::load("generic_outdated_badge") else {
-        return;
-    };
+    let env = Env::load("generic_outdated_badge");
     let upstream = Upstream::load();
     let updatable = required("QUIVER_E2E_UPDATABLE_NS");
     let home = Home::fresh(&env, "generic_outdated_badge");

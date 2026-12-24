@@ -59,17 +59,13 @@ impl Upstream {
         repo: &str,
         name: &str,
     ) {
-        let status = Command::new("git")
-            .arg("--git-dir")
+        let tagged = Command::new(required("QUIVER_E2E_TAG_RELEASE"))
             .arg(self.bare(repo))
-            .args(["tag", "-f", name, "HEAD"])
+            .arg(name)
             .output()
-            .expect("run git");
-        assert!(
-            status.status.success(),
-            "git tag {repo} {name}: {}",
-            String::from_utf8_lossy(&status.stderr)
-        );
+            .expect("run tag-release.sh");
+        let said = String::from_utf8_lossy(&tagged.stderr);
+        assert!(tagged.status.success(), "tag {repo} {name}: {said}");
     }
 
     pub fn publish_core_release(
@@ -96,7 +92,9 @@ impl Upstream {
         .expect("copy manifest");
 
         let release = self.state.join("releases").join(CORE_REPO).join(tag);
-        let _ = std::fs::remove_dir_all(&release);
+        if release.exists() {
+            std::fs::remove_dir_all(&release).expect("clear the release");
+        }
         std::fs::create_dir_all(&release).expect("release dir");
         let asset = release.join(&asset_name);
         let built = self.built_asset(options.binary_of.unwrap_or(tag));
@@ -198,10 +196,10 @@ impl Upstream {
         request_path: &str,
     ) -> Vec<serde_json::Value> {
         let log = self.log.as_ref().expect("QUIVER_E2E_UPSTREAM_LOG");
-        let log = std::fs::read_to_string(log).unwrap_or_default();
+        let log = std::fs::read_to_string(log).expect("the log of the stand-in");
         log.lines()
             .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
-            .filter(|entry| entry["path"] == request_path)
+            .filter(|entry| entry["event"] == "request" && entry["path"] == request_path)
             .collect()
     }
 }

@@ -79,6 +79,7 @@ LOG_PATH = Path(os.environ.get("UPSTREAM_LOG", "/workspace/results/upstream.log"
 CERT = os.environ.get("UPSTREAM_CERT", "/workspace/run/tls/server.pem")
 KEY = os.environ.get("UPSTREAM_KEY", "/workspace/run/tls/server.key")
 PORT = int(os.environ.get("UPSTREAM_PORT", "443"))
+READY_FD = os.environ.get("UPSTREAM_READY_FD")
 
 _log_lock = threading.Lock()
 
@@ -181,13 +182,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except BrokenPipeError:
             pass
         except (ssl.SSLEOFError, ssl.SSLZeroReturnError, ConnectionResetError) as exc:
-            # The client hung up on us, which for a large asset is the NORMAL
-            # end of a successful transfer: Go's http client reads the body it
-            # was promised and closes, and this side then finds the TLS
-            # connection gone while finishing up. Logged as a disconnect, not
-            # an error, so a green run's log does not read like four failures.
-            # Whether the bytes actually arrived is settled by the checksum the
-            # scenario asserts on the downloaded file, not by this.
             log_event(event="client.disconnected", host=host, path=self.path, detail=repr(exc))
         except Exception as exc:  # noqa: BLE001 - a fixture must not die on one bad request
             log_event(event="error", host=host, path=self.path, error=repr(exc))
@@ -427,6 +421,8 @@ def main():
     server.socket = context.wrap_socket(server.socket, server_side=True)
     log_event(event="started", port=PORT, state=str(STATE))
     print(f"[upstream] listening on :{PORT} (state={STATE})", flush=True)
+    if READY_FD:
+        os.write(int(READY_FD), b"ready\n")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -194,6 +194,15 @@ impl App {
             .collect()
     }
 
+    pub async fn resize(
+        &mut self,
+        (width, height): (u32, u32),
+    ) {
+        let size = serde_json::json!({"width": width, "height": height});
+        let resized = self.bridge.call("window.resize", size).await;
+        resized.expect("resize the window");
+    }
+
     pub async fn type_into(
         &mut self,
         id: &str,
@@ -212,7 +221,7 @@ impl App {
         text: &str,
     ) {
         self.type_into(id, text).await;
-        self.bridge.os_key("Return").await.expect("press Return");
+        self.bridge.key("enter").await.expect("press Enter");
     }
 
     pub async fn shot(
@@ -221,7 +230,7 @@ impl App {
     ) {
         let Some(dir) = &self.evidence else { return };
         if let Ok(png) = self.bridge.screenshot_png().await {
-            let _ = std::fs::write(dir.join(format!("{name}.png")), png);
+            std::fs::write(dir.join(format!("{name}.png")), png).expect("keep the picture");
         }
     }
 }

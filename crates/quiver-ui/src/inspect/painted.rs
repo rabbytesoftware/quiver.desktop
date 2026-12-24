@@ -66,6 +66,15 @@ impl Painted {
         windows.find_map(|window| window.title_over(id))
     }
 
+    pub fn window_over(
+        &self,
+        id: &str,
+    ) -> Option<WindowId> {
+        let mut windows = self.windows.iter();
+        let over = windows.find(|(_, window)| window.title_over(id).is_some());
+        over.map(|(window, _)| WindowId::from(*window))
+    }
+
     fn window(
         &mut self,
         window: WindowId,
@@ -136,15 +145,18 @@ mod tests {
     }
 
     #[test]
-    fn an_element_is_known_with_the_title_of_its_window_until_that_closes() {
+    fn an_element_is_known_with_its_window_until_that_closes() {
         let mut painted = Painted::nothing();
         draw(&mut painted, MAIN, &["home"]);
         draw(&mut painted, ARROW, &["stop"]);
         let title = |painted: &Painted, id: &str| painted.title_over(id).map(String::from);
         assert_eq!(title(&painted, "home").as_deref(), Some("window 1"));
         assert_eq!(title(&painted, "stop").as_deref(), Some("window 2"));
-        painted.forget(WindowId::from(ARROW));
+        let arrow = WindowId::from(ARROW);
+        assert_eq!(painted.window_over("stop"), Some(arrow));
+        painted.forget(arrow);
         assert_eq!(title(&painted, "stop"), None);
+        assert_eq!(painted.window_over("stop"), None);
         assert_eq!(ids(&painted), ["home"]);
     }
 }

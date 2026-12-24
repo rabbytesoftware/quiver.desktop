@@ -1,5 +1,6 @@
 use super::commands::Reply;
 use super::os_mouse;
+use super::refusal::Refusal;
 use super::target::Target;
 use gpui::{px, size, AnyWindowHandle, AppContext as _, AsyncApp, Keystroke, Modifiers};
 use quiver_ui::inspect;
@@ -11,30 +12,43 @@ fn target(id: &str) -> Result<Target, String> {
     if !node.enabled {
         return Err(format!("element {id:?} is disabled"));
     }
-    Ok(Target {
+    let target = Target {
         window: window.into(),
         x: node.x + node.w / 2.0,
         y: node.y + node.h / 2.0,
-    })
+    };
+    os_mouse::check_in_sight(&target)?;
+    Ok(target)
 }
 
-pub fn check_in_sight(id: &str) -> Result<(), String> {
-    os_mouse::check_in_sight(&target(id)?)
+fn shown(id: &str) -> Result<Target, Refusal> {
+    target(id).map_err(Refusal::NotThereYet)
 }
 
-pub fn hover(id: &str) -> Result<(), String> {
-    os_mouse::move_to(&target(id)?)
+pub fn hover(id: &str) -> Result<(), Refusal> {
+    Ok(os_mouse::move_to(&shown(id)?)?)
 }
 
 pub fn click(
     id: &str,
     double: bool,
-) -> Result<(), String> {
-    os_mouse::click(&target(id)?, double)
+) -> Result<(), Refusal> {
+    Ok(os_mouse::click(&shown(id)?, double)?)
 }
 
-pub fn right_click(id: &str) -> Result<(), String> {
-    os_mouse::right_click(&target(id)?)
+pub fn right_click(id: &str) -> Result<(), Refusal> {
+    Ok(os_mouse::right_click(&shown(id)?)?)
+}
+
+pub fn window_over(
+    cx: &AsyncApp,
+    id: &str,
+) -> Option<AnyWindowHandle> {
+    let over = inspect::window_over(id)?;
+    let asked = cx.update(|cx| cx.windows());
+    let told = asked.inspect_err(|error| log::warn!("no windows, the app is gone: {error}"));
+    let open = told.ok()?;
+    open.into_iter().find(|window| window.window_id() == over)
 }
 
 pub fn on_next_frame(
@@ -55,23 +69,14 @@ pub fn on_next_frame(
 pub fn press(
     cx: &mut AsyncApp,
     window: AnyWindowHandle,
-    keys: &str,
+    chord: &str,
 ) -> Result<(), String> {
-    for chord in keys.split_whitespace() {
-        let mut keystroke =
-            Keystroke::parse(chord).map_err(|e| format!("bad key chord {chord:?}: {e}"))?;
-        // GPUI's parsed `enter` carries a "\n" a field would insert as text; the window system's Return does not.
-        // (Not enough here: `dispatch_keystroke` simulates an IME and puts the "\n" back, so a single-line field
-        // that lets the key propagate still receives it after PressEnter. The search bar ignores that edit.)
-        if keystroke.key == "enter" {
-            keystroke.key_char = None;
-        }
-        cx.update_window(window, |_, window, cx| {
-            window.dispatch_keystroke(keystroke, cx)
-        })
-        .map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    let keystroke = Keystroke::parse(chord).map_err(|e| format!("bad key chord {chord:?}: {e}"))?;
+    cx.update_window(window, |_, window, cx| {
+        window.dispatch_keystroke(keystroke, cx)
+    })
+    .map(drop)
+    .map_err(|e| e.to_string())
 }
 
 pub fn type_text(
@@ -97,8 +102,8 @@ pub fn scroll(
     id: &str,
     dx: f32,
     dy: f32,
-) -> Result<(), String> {
-    os_mouse::scroll(&target(id)?, dx, dy)
+) -> Result<(), Refusal> {
+    Ok(os_mouse::scroll(&shown(id)?, dx, dy)?)
 }
 
 pub fn resize(

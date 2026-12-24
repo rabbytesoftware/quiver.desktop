@@ -23,8 +23,8 @@ pub struct OpenEcho {
 }
 
 impl OpenEcho {
-    pub async fn start(name: &str) -> Option<Self> {
-        let env = Env::load("arrow_apps_window")?;
+    pub async fn start(name: &str) -> Self {
+        let env = Env::load("arrow_apps_window");
         let namespace = required("QUIVER_E2E_ECHO_NS");
         let home = Home::fresh(&env, name);
         let mut app = App::launch(&env, &home).await;
@@ -35,7 +35,7 @@ impl OpenEcho {
         wait_window(ECHO).await;
         let servers = pgrep(&SERVER);
         assert_eq!(servers.len(), 1, "{servers:?}");
-        Some(Self {
+        Self {
             env,
             home,
             app,
@@ -43,7 +43,7 @@ impl OpenEcho {
             namespace,
             identity,
             server: servers[0],
-        })
+        }
     }
 
     pub async fn wait_stopped(&mut self) {

@@ -17,8 +17,8 @@ pub struct Pair {
 }
 
 impl Pair {
-    pub async fn installed(name: &str) -> Option<Self> {
-        let env = Env::load(name)?;
+    pub async fn installed(name: &str) -> Self {
+        let env = Env::load(name);
         let home = Home::fresh(&env, name);
         let mut app = App::launch(&env, &home).await;
         app.wait_ready().await;
@@ -30,13 +30,13 @@ impl Pair {
         .await
         .namespace;
         app.click(&format!("sidebar.row.{CLIENT}")).await;
-        Some(Self {
+        Self {
             _home: home,
             app,
             core,
             client,
             service,
-        })
+        }
     }
 
     pub async fn stop_client(&mut self) {

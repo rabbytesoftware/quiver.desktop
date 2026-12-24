@@ -22,10 +22,9 @@ async fn stop(
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn only_the_port_a_new_version_adds_is_asked_about() {
-    let Some(env) = Env::load("port_added") else {
-        return;
-    };
+    let env = Env::load("port_added");
     let upstream = Upstream::load();
     let home = Home::fresh(&env, "port_added");
     let mut app = App::launch(&env, &home).await;

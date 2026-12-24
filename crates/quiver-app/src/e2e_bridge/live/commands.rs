@@ -1,8 +1,9 @@
 use super::input;
+use super::refusal::Refusal;
 use gpui::{AnyWindowHandle, App, AsyncApp};
 use tokio::sync::{mpsc::UnboundedReceiver, oneshot};
 
-pub type Reply = oneshot::Sender<Result<(), String>>;
+pub type Reply = oneshot::Sender<Result<(), Refusal>>;
 
 pub enum Command {
     Click {
@@ -23,10 +24,11 @@ pub enum Command {
         reply: Reply,
     },
     NextFrame {
+        over: Option<String>,
         reply: Reply,
     },
     Key {
-        keys: String,
+        chord: String,
         reply: Reply,
     },
     Scroll {
@@ -64,15 +66,27 @@ fn execute(
         Command::Click { id, double, reply } => (input::click(&id, double), reply),
         Command::Hover { id, reply } => (input::hover(&id), reply),
         Command::RightClick { id, reply } => (input::right_click(&id), reply),
-        Command::Type { text, reply } => (input::type_text(cx, window, &text), reply),
-        Command::NextFrame { reply } => return input::on_next_frame(cx, window, reply),
-        Command::Key { keys, reply } => (input::press(cx, window, &keys), reply),
+        Command::Type { text, reply } => (
+            input::type_text(cx, window, &text).map_err(Refusal::Failed),
+            reply,
+        ),
+        Command::NextFrame { over, reply } => {
+            let drawn = over.and_then(|id| input::window_over(cx, &id));
+            return input::on_next_frame(cx, drawn.unwrap_or(window), reply);
+        }
+        Command::Key { chord, reply } => (
+            input::press(cx, window, &chord).map_err(Refusal::Failed),
+            reply,
+        ),
         Command::Scroll { id, dx, dy, reply } => (input::scroll(&id, dx, dy), reply),
         Command::Resize {
             width,
             height,
             reply,
-        } => (input::resize(cx, window, width, height), reply),
+        } => (
+            input::resize(cx, window, width, height).map_err(Refusal::Failed),
+            reply,
+        ),
     };
     let _ = reply.send(result);
 }

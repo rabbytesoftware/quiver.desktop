@@ -1,13 +1,24 @@
 use serde_json::Value;
 
 use crate::support::daemon::Daemon;
-use crate::support::events::wait::LONG;
+use crate::support::events::wait::{LONG, SHORT};
 
-pub async fn jobs(core: &Daemon) -> Vec<Value> {
+async fn queue(core: &Daemon) -> Value {
     let reply = core.get("/v0/download").await.expect("read the queue");
     assert_eq!(reply.status, 200, "this Core has no queue: {}", reply.body);
-    let queue = reply.json();
+    reply.json()
+}
+
+pub async fn jobs(core: &Daemon) -> Vec<Value> {
+    let queue = queue(core).await;
     queue["jobs"].as_array().expect("jobs").clone()
+}
+
+pub async fn wait_paused(core: &Daemon) {
+    core.until("the queue of Core to be paused", SHORT, || async {
+        (queue(core).await["paused"] == true).then_some(())
+    })
+    .await;
 }
 
 fn is_of(

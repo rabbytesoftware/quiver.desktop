@@ -9,10 +9,9 @@ use crate::support::home::Home;
 use crate::support::{NS_CORE, NS_DESKTOP};
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn a_clean_home_comes_up_self_installed() {
-    let Some(env) = Env::load("bootstrap") else {
-        return;
-    };
+    let env = Env::load("bootstrap");
     let home = Home::fresh(&env, "bootstrap");
 
     assert!(

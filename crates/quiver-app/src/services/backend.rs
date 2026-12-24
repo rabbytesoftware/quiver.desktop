@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use quiver_core_client::ConnectionManager;
+use quiver_core_client::{Announcing, ConnectionManager};
 use quiver_state::connection::{Backend, ConnectionsSnapshot};
 use quiver_state::domain::{ConnectionConfig, ConnectionStatus};
 use quiver_state::remote::AddressProblem;
@@ -38,6 +38,18 @@ fn backend_error(err: quiver_core_client::Error) -> Error {
         quiver_core_client::Error::ConnectionNotFound(_) => Error::HostRemoved,
         _ => Error::Backend(err.to_string()),
     }
+}
+
+async fn tell_when_announced(
+    id: String,
+    announcing: Announcing,
+) {
+    if let Some(announcing) = announcing {
+        if let Err(error) = announcing.await {
+            log::warn!("announcing Quiver to {id} broke off: {error}");
+        }
+    }
+    crate::e2e_bridge::signal(&format!("connection.announced:{id}"));
 }
 
 #[async_trait]
@@ -100,10 +112,13 @@ impl Backend for NativeBackend {
         &self,
         id: &str,
     ) -> Result<()> {
-        self.manager
+        let announcing = self
+            .manager
             .switch_connection(id)
             .await
-            .map_err(backend_error)
+            .map_err(backend_error)?;
+        tokio::spawn(tell_when_announced(id.to_owned(), announcing));
+        Ok(())
     }
 
     async fn rename_connection(

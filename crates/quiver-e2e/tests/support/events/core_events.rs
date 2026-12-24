@@ -6,7 +6,7 @@ use tokio_tungstenite::tungstenite::{Error, Message, Result};
 use tokio_tungstenite::{client_async, WebSocketStream};
 
 use crate::support::daemon::Daemon;
-use crate::support::wire::Wire;
+use crate::support::daemon::Wire;
 
 const CHANNELS: [&str; 4] = [
     "/v0/runtime",

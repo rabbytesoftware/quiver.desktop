@@ -2,8 +2,7 @@ use serde_json::Value;
 
 use super::app::App;
 use super::events::wait::{within, SHORT};
-use super::events::x_events::XEvents;
-use super::sandbox::{window_titled, Rect, TitledWindow};
+use super::screen::{until_shown, window_titled, Rect, TitledWindow};
 
 pub const ARROW_CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; \
 style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; \
@@ -114,42 +113,37 @@ pub async fn wait_served(
     .await;
 }
 
-fn has_its_page(window: &TitledWindow) -> bool {
+fn is_one_with_its_page(windows: &[TitledWindow]) -> bool {
+    let [window] = windows else {
+        return false;
+    };
     match window.pages.as_slice() {
         [page] => is_under_the_header(page, &window.rect),
         _ => false,
     }
 }
 
-pub async fn until_shown(
-    title: &str,
-    holds: impl Fn(Option<&TitledWindow>) -> bool,
-) {
-    let mut events = XEvents::of_the_screen();
-    loop {
-        let window = window_titled(title);
-        if holds(window.as_ref()) {
-            return;
-        }
-        let is_new = window.is_some_and(|window| events.watch(window.id));
-        if !is_new {
-            events.next().await;
-        }
-    }
-}
-
 pub async fn wait_window(title: &str) {
-    let what = format!("a window titled {title:?} with its page under the header");
-    let shown = until_shown(title, |window| window.is_some_and(has_its_page));
-    within(&what, SHORT, shown).await;
+    let what = format!("one window titled {title:?} with its page under the header");
+    within(&what, SHORT, until_shown(title, is_one_with_its_page)).await;
 }
 
 pub async fn wait_no_window(title: &str) {
     let what = format!("no window titled {title:?}");
-    within(&what, SHORT, until_shown(title, |window| window.is_none())).await;
+    within(&what, SHORT, until_shown(title, <[_]>::is_empty)).await;
 }
 
 pub fn assert_main_window_has_no_page() {
-    let main = window_titled(MAIN).expect("the main window");
+    let main = window_titled(MAIN);
     assert_eq!(main.pages, [], "a page lies inside the main window");
+}
+
+pub async fn wait_at_rest(
+    app: &mut App,
+    identity: &str,
+) {
+    let what = format!("Quiver to know that {identity} doesn't run");
+    app.until_state(&what, |state| state["arrowStates"][identity] == "ready")
+        .await;
+    wait_open(app, &[]).await;
 }

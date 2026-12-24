@@ -7,6 +7,7 @@ pub struct Place {
     pub screen: Option<String>,
     pub frame: Frame,
     pub maximized: bool,
+    pub is_where_it_was: bool,
 }
 
 impl Place {
@@ -37,6 +38,7 @@ impl Place {
             screen: Some(screen.name.clone()),
             frame,
             maximized: saved.maximized,
+            is_where_it_was: true,
         })
     }
 
@@ -49,6 +51,7 @@ impl Place {
             screen: Some(screen.name.clone()),
             frame: screen.frame.centred(fitting(size, screen, sizes)),
             maximized: false,
+            is_where_it_was: false,
         }
     }
 }
@@ -127,6 +130,18 @@ mod tests {
             screen: Some(screen.to_owned()),
             frame,
             maximized,
+            is_where_it_was: false,
+        }
+    }
+
+    fn kept(
+        screen: &str,
+        frame: Frame,
+        maximized: bool,
+    ) -> Place {
+        Place {
+            is_where_it_was: true,
+            ..placed(screen, frame, maximized)
         }
     }
 
@@ -141,12 +156,12 @@ mod tests {
             (
                 "where it was",
                 Some(saved("desk", frame(1500.0, 40.0, 1000.0, 700.0), true)),
-                placed("desk", frame(1500.0, 40.0, 1000.0, 700.0), true),
+                kept("desk", frame(1500.0, 40.0, 1000.0, 700.0), true),
             ),
             (
                 "a quarter in sight",
                 Some(saved("laptop", frame(-750.0, 0.0, 1000.0, 700.0), false)),
-                placed("laptop", frame(-750.0, 0.0, 1000.0, 700.0), false),
+                kept("laptop", frame(-750.0, 0.0, 1000.0, 700.0), false),
             ),
             (
                 "less than a quarter in sight",
@@ -159,14 +174,23 @@ mod tests {
                 placed("laptop", frame(220.0, 100.0, 1000.0, 700.0), true),
             ),
             (
+                "its screen is gone and it lay where it now is centred",
+                Some(saved(
+                    "projector",
+                    frame(220.0, 100.0, 1000.0, 700.0),
+                    false,
+                )),
+                placed("laptop", frame(220.0, 100.0, 1000.0, 700.0), false),
+            ),
+            (
                 "bigger than the screen",
                 Some(saved("laptop", frame(0.0, 0.0, 3000.0, 2000.0), false)),
-                placed("laptop", frame(0.0, 0.0, 1440.0, 900.0), false),
+                kept("laptop", frame(0.0, 0.0, 1440.0, 900.0), false),
             ),
             (
                 "smaller than the least",
                 Some(saved("laptop", frame(10.0, 10.0, 20.0, 20.0), false)),
-                placed("laptop", frame(10.0, 10.0, 800.0, 600.0), false),
+                kept("laptop", frame(10.0, 10.0, 800.0, 600.0), false),
             ),
             (
                 "not a frame",
