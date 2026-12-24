@@ -1,10 +1,23 @@
-WORKING point 25
-2026-12-24T19:58:01Z
+FINISHED cdade7e0
+2026-12-24T20:00:25Z
 
 # Report
 
-Both pieces are built, on claude/atlantis-sidebar up to 476339eb (29 commits after e5ae777f).
-Points 12 to 22 are closed.
+Both pieces are built, on claude/atlantis-sidebar up to cdade7e0 (31 commits after e5ae777f).
+Points 12 to 25 are closed.
+
+## Since 476339eb, by the points of the notes
+
+23. A removal is under way from the yes until its row uninstalls, is gone, or is at rest with a new uninstall that failed.
+    A refusal, a lost connection, a reconnect and another host end it too. `ArrowStore` is the one owner of the record: it
+    sees every state of a row, also one that lasts a moment. An arrow without a row ends with Core's answer, as nothing
+    else can tell. After Core agreed to a removal from the library, the library is read again, so the row surely goes.
+24. Every removal asks that record before it is sent, with or without a question. A second press sends nothing.
+25. The test with other capitals now asserts the recorded removal first, and fails at once without the fix.
+
+Tests: Core's answer before the row's state and after it, both in the app and in the store; a refusal that comes late and
+doesn't end a newer removal; the lost connection and the other host through the listeners; the second press. The two
+orders, the lost connection, the second press and 25 were seen to fail, or never to end, without their fix.
 
 ## Since e71cdc1c, by the points of the notes
 
@@ -15,13 +28,10 @@ Points 12 to 22 are closed.
     detail is read. So it has reached `removal::ask` before anything is asserted, and there is nothing to wait for. The
     way from the drop to that call is covered by the tests that leave rows on the page.
 21. Only a row that a drop would move dims. Between two hosts that is none.
-22. `RemovalsUnderWay` in quiver-state holds what was said yes to until Core answers. A waiting question for such an arrow
-    is left out, whether it came from Settings or a drop. The app asks it beside `can_still_go`, which stays a rule about
-    the row alone. An answer isn't the end of the uninstall itself: between it and the row's new state a question can
-    still come.
+22. A waiting question for an arrow that was said yes to is left out. Point 23 replaced how that is kept.
 
-The tests of 19, 21 and 22 fail without their fix, and those of 20 fail without the turn. The one with other capitals
-doesn't fail with a line but never ends, because it waits for a call that never comes.
+The tests of 19, 21 and 22 fail without their fix, and those of 20 fail without the turn. Point 25 has more on the one with other
+capitals.
 
 ## Since b86a3ee0, by the points of the notes
 
@@ -78,11 +88,11 @@ Each has a test, except what is only drawn: the look of the landing place and th
 
 ## Checks
 
-| Command | Dragging, ebb7b042 | Both, 476339eb |
+| Command | Dragging, ebb7b042 | Both, cdade7e0 |
 | --- | --- | --- |
 | `cargo fmt --all --check` | passed | passed |
 | `cargo clippy --workspace --all-targets -- -D warnings` | passed | passed |
-| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2677 passed, 0 failed, 1 skipped |
+| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2685 passed, 0 failed, 1 skipped |
 | `cargo test --workspace --doc` | passed | 0 passed, 0 failed, 1 skipped |
 | `cargo xtask check-layout`, `check-deps`, `check-ids` | passed | passed |
 | `cargo check --workspace --tests --target x86_64-pc-windows-msvc`, stand-in tools | passed, but not a clean run: its checkout changed meanwhile | passed |
@@ -103,7 +113,7 @@ the binary of quiver-app was ended after its ten minutes. The 20 others passed t
 then run again twice, whole: 479 passed, 0 failed, 1 skipped, both times. I left the test as it is. Its waits have no
 time limit, so on a build server it would hold up the whole run.
 
-**Take 476339eb for dragging too:** the reviews found faults in dragging that were fixed after ebb7b042. Of the last
+**Take cdade7e0 for dragging too:** the reviews found faults in dragging that were fixed after ebb7b042. Of the last
 commits only the newest was checked. Those before it need it: the change of the store and that of the app belong together.
 
 ## Dragging
