@@ -298,16 +298,28 @@ async fn another_version_is_followed_with_switch_only(cx: &mut TestAppContext) {
     rig.core.wait_call(Method::Post, SWITCH_GAME).await;
 }
 
-#[gpui::test]
-async fn an_update_is_started_from_the_version_section(cx: &mut TestAppContext) {
+async fn start_the_update(
+    state: &str,
+    cx: &mut TestAppContext,
+) {
     let newer = json!({
-        "available": {"ref": "v3", "commit": ""}, "outdated": true, "state": "outdated"
+        "available": {"ref": "v3", "commit": ""}, "outdated": true, "state": state
     });
     let mut rig = shown(&ALONE, newer, cx).await;
     turn_to(&mut rig, SettingsSection::Version).await;
     press(rig.window, "arrow.settings.update");
     assert!(!is_open(&rig));
     rig.core.wait_call(Method::Post, UPDATE_GAME).await;
+}
+
+#[gpui::test]
+async fn an_update_is_started_from_the_version_section(cx: &mut TestAppContext) {
+    start_the_update("outdated", cx).await;
+}
+
+#[gpui::test]
+async fn a_running_arrow_is_updated_from_the_version_section(cx: &mut TestAppContext) {
+    start_the_update("running", cx).await;
 }
 
 #[gpui::test]

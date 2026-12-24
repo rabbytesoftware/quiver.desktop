@@ -72,8 +72,11 @@ impl VersionSection {
         cx: &mut Context<Self>,
     ) {
         self.panel = self.panel_of(cx);
-        let whole = self.arrow.read(cx).whole();
-        self.status = whole.map(|(detail, page)| UpdateStatus::of(&detail, &page.row));
+        let arrow = self.arrow.read(cx);
+        let job = arrow.job(cx);
+        self.status = arrow
+            .detail()
+            .map(|detail| UpdateStatus::of(detail, job.as_ref()));
         cx.notify();
     }
 

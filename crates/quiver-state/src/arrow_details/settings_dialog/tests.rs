@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use super::*;
 use crate::arrow_details::banner::example_game::*;
-use crate::arrow_details::banner::{action_row, Action};
+use crate::arrow_details::banner::Action;
 use crate::arrow_details::channel::{ChannelFacts, ChannelKind, ChannelSelection};
 use crate::arrow_details::page::NoticeAction;
 use crate::arrow_details::removal::Removal;
@@ -378,22 +378,6 @@ fn dependencies_are_named_as_the_library_names_them() {
     let used_by = DependencyLine::used_by(&docker, &[entry(GAME, "Game", S::Ready)]);
     assert_eq!(used_by[0].name, "Game");
     assert_eq!(used_by[0].kind, None);
-}
-
-#[test]
-fn an_update_is_offered_only_while_the_banner_offers_it() {
-    let downloads = HostDownloads::default();
-    for (detail, label, can_update) in [
-        (game(S::Ready), keys::UP_TO_DATE, false),
-        (with_update(S::Outdated), keys::UPDATE_AVAILABLE, true),
-        (with_update(S::Running), keys::UPDATE_AVAILABLE, false),
-    ] {
-        let row = action_row(&detail, &downloads, PLATFORM, &Translator::default());
-        assert_eq!(
-            UpdateStatus::of(&detail, &row),
-            UpdateStatus { label, can_update }
-        );
-    }
 }
 
 fn channels() -> Vec<ChannelFacts> {
