@@ -44,3 +44,9 @@ Every fault that is found gets fixed, with a test, also a rare one. Nothing goes
 ## 18:35Z
 1. The console that stays empty now and then: it is found and mended on claude/atlantis-console, in quiver-state/src/transport/ws_manager.rs. A stream was opened before its first listener was in the list, so the task found nobody and ended (2628ae8b). That session is changing the same file further (`release`, `keep_open`, `open_channel`), so leave ws_manager.rs as it is here and take your own change to it out again. If what you caught in the hanging process is something else, write it in STATUS.md: file, line and what the threads were doing.
 2. Set line 1 of STATUS.md to WORKING when you begin on new points, so that it can be seen.
+
+## 18:38Z
+At 3d13306f, the commit does not hold together:
+- It deletes crates/quiver-app/src/services/arrow_windows/embedded/parent/x11_lookup.rs while parent/mod.rs:4 still declares `mod x11_lookup;`, and deletes crates/quiver-e2e/tests/support/daemon.rs while support/mod.rs:6 still declares `pub mod daemon;`. Neither has its new file in the commit (untracked files left out?).
+- It deletes docker/e2e/scenarios/run-all.sh and scenario-1-core-self-update.sh, which docs/e2e.md:27 and :62, docker/e2e/README.md:14 and docker-compose.yml:3 still name.
+- It changes crates/quiver-state/src/transport/ws_manager.rs, which the 18:35Z note says to leave as it was at 38702c96.
