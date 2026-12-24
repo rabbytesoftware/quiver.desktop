@@ -352,16 +352,16 @@ async fn the_longest_row_of_buttons_stays_beside_the_art_and_on_the_card(cx: &mu
         "arrow.job.pause",
         "arrow.job.cancel",
     ];
-    let mut rig = page_shown(&ALONE, json!({}), cx).await;
-    turn_to(&mut rig, ArrowState::Running);
-    queue(&mut rig, DownloadStage::Downloading);
     for (width, is_stacked) in [
         (1440.0, false),
         (1200.0, false),
         (1100.0, true),
         (800.0, true),
     ] {
+        let mut rig = page_shown(&ALONE, json!({}), cx).await;
         rig.in_a_window_of(width);
+        turn_to(&mut rig, ArrowState::Running);
+        queue(&mut rig, DownloadStage::Downloading);
         let mut bounds = |id| rig.window.debug_bounds(id).unwrap();
         let (card, art) = (bounds("arrow.hero"), bounds("arrow.hero.banner"));
         assert_eq!(art.origin == card.origin, is_stacked, "{width}");

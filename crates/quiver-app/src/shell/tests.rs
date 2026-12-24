@@ -58,7 +58,6 @@ fn place(
 #[gpui::test]
 async fn the_words_of_a_large_card_follow_each_other_at_every_size(cx: &mut TestAppContext) {
     const GAP: Pixels = px(30.0);
-    let (app, cx) = open(cx).await;
     let arrow = |name: &str| Route::arrow(format!("github.com/rabbyte/{name}"));
     let cards = [
         ("home.featured", Route::Home),
@@ -67,8 +66,9 @@ async fn the_words_of_a_large_card_follow_each_other_at_every_size(cx: &mut Test
         ("arrow.hero", arrow("minecraft")),
     ];
     for (width, height) in [(1440.0, 900.0), (800.0, 600.0)] {
-        cx.simulate_resize(size(px(width), px(height)));
         for (card, route) in cards.clone() {
+            let (app, cx) = open(cx).await;
+            cx.simulate_resize(size(px(width), px(height)));
             app.update(cx, |model, cx| model.navigate(route, cx));
             cx.run_until_parked();
             let source = place(format!("{card}.source"), cx);

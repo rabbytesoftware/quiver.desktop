@@ -94,10 +94,10 @@ async fn enter_and_the_link_go_on_to_the_search_page(cx: &mut TestAppContext) {
 
 #[gpui::test]
 async fn the_header_goes_on_below_itself_when_the_window_is_narrow(cx: &mut TestAppContext) {
-    let mut rig = app_page(cx).await;
-    type_words(&mut rig, "s");
     for (width, is_one_line) in [(1440.0, true), (800.0, false)] {
+        let mut rig = app_page(cx).await;
         rig.in_a_window_of(width);
+        type_words(&mut rig, "s");
         let mut bounds = |id| rig.window.debug_bounds(id).unwrap();
         let (page, field) = (bounds("arrow.hero"), bounds(FIELD));
         let kind = bounds("arrow.extensions.kind.world");

@@ -52,6 +52,11 @@ impl<'a> Opened<'a> {
 
     pub(super) fn open_overview(&mut self) {
         crate::views::starting::testing::press(self.cx, "sidebar.hosts");
+        self.settled();
+        assert!(self.is_open());
+    }
+
+    pub(super) fn settled(&mut self) {
         self.after(OPENING);
         self.after(OPENING);
     }

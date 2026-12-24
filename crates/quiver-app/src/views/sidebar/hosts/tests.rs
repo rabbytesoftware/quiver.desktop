@@ -126,6 +126,7 @@ async fn add_host_goes_to_the_settings_of_remote_control(cx: &mut TestAppContext
     assert!(!opened.is_open());
     let tab = SettingsTab::Remote;
     assert_eq!(opened.route(), Route::Settings { tab });
+    opened.settled();
     opened.open_overview();
     press(opened.cx, "hosts.add");
     assert!(!opened.is_open(), "the page was there already");

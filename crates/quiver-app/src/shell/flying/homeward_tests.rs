@@ -13,7 +13,7 @@ use tokio::sync::Notify;
 
 use super::super::testing::{move_to, open, open_with, press, WIDTH};
 use super::testing::*;
-use crate::model::{AppModel, Route};
+use crate::model::{banner_place, AppModel, Route};
 use crate::views::search::session::session;
 use crate::views::starting::testing::core_app;
 
@@ -234,7 +234,8 @@ async fn nothing_flies_into_the_page_of_another_arrow(cx: &mut TestAppContext) {
             app.back(cx);
         });
         draw_after(Duration::ZERO, window);
-        assert!(bounds(BANNER, window).size.width > px(0.0));
+        let banner = banner_place("github.com/rabbyte/factorio");
+        assert!(is_on_the_page(&banner, &app, window), "{name}");
         app.update(window, leave);
         assert!(!is_flying(&app, window), "{name}");
     }
@@ -365,6 +366,7 @@ async fn a_card_with_a_version_and_one_without_find_each_other(cx: &mut TestAppC
         draw_after(Duration::ZERO, window);
         assert!(is_flying(&app, window), "{lands_on}");
         draw_after(BACK - Duration::from_millis(1), window);
+        assert!(is_flying(&app, window), "{lands_on}");
         let picture = bounds(PICTURE, window).center();
         let card = app.read_with(window, |app, _| app.flight.place_of(lands_on));
         let left = picture - card.expect(lands_on).center();
