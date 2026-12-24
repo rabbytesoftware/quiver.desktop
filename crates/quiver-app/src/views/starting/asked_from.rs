@@ -8,6 +8,7 @@ pub enum AskedFrom {
     PageOfTheArrow(Route),
     DialogOfTheArrow { page: Route, dialog: &'static str },
     Modal(&'static str),
+    Nowhere,
 }
 
 impl AskedFrom {
@@ -47,7 +48,7 @@ impl AskedFrom {
             Self::Page(page) | Self::PageOfTheArrow(page) | Self::DialogOfTheArrow { page, .. } => {
                 model.route() == page
             }
-            Self::Modal(_) => false,
+            Self::Modal(_) | Self::Nowhere => false,
         }
     }
 
