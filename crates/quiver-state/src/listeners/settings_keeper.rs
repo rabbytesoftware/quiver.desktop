@@ -1,14 +1,9 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use super::seen::Seen;
 use crate::downloads::DownloadStore;
 use crate::saved_settings::SavedSettings;
-
-#[derive(Default)]
-struct Seen {
-    library: Option<BTreeSet<String>>,
-    has_queue: bool,
-}
 
 #[derive(Clone)]
 pub(super) struct SettingsKeeper {
