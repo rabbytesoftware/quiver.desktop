@@ -120,9 +120,12 @@ impl AddModal {
         spawn_action(
             cx,
             &handle,
-            async move { check_address(backend.as_ref(), &url).await },
-            |this: &mut Self, checked, cx| {
-                this.form.finish_check(checked);
+            async move {
+                let checked = check_address(backend.as_ref(), &url).await;
+                (url, checked)
+            },
+            |this: &mut Self, (asked, checked), cx| {
+                this.form.finish_check(&asked, checked);
                 cx.notify();
             },
         );
@@ -360,7 +363,7 @@ impl Render for AddModal {
                     ))
                     .child(button(
                         "remote.add.continue",
-                        t(if self.form.checking {
+                        t(if self.form.is_checking() {
                             remote::ADD_CHECKING
                         } else {
                             remote::ADD_CONTINUE

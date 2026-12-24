@@ -23,7 +23,7 @@ pub struct AddConnectionForm {
     pub code: PairingCode,
     pub problem: Option<AddressProblem>,
     found: Option<String>,
-    pub checking: bool,
+    checking: Option<String>,
 }
 
 impl AddConnectionForm {
@@ -45,6 +45,7 @@ impl AddConnectionForm {
     ) {
         self.url = url.to_owned();
         self.found = None;
+        self.checking = None;
         self.problem = None;
     }
 
@@ -54,8 +55,12 @@ impl AddConnectionForm {
             .unwrap_or_else(|| self.url.trim().to_owned())
     }
 
+    pub fn is_checking(&self) -> bool {
+        self.checking.is_some()
+    }
+
     pub fn can_continue(&self) -> bool {
-        !self.name.trim().is_empty() && !self.url.trim().is_empty() && !self.checking
+        !self.name.trim().is_empty() && !self.url.trim().is_empty() && !self.is_checking()
     }
 
     pub fn begin_check(&mut self) -> Option<String> {
@@ -63,15 +68,19 @@ impl AddConnectionForm {
             return None;
         }
         self.problem = None;
-        self.checking = true;
-        Some(self.address())
+        self.checking = Some(self.address());
+        self.checking.clone()
     }
 
     pub fn finish_check(
         &mut self,
+        asked: &str,
         checked: Result<String, AddressProblem>,
     ) {
-        self.checking = false;
+        if self.checking.as_deref() != Some(asked) {
+            return;
+        }
+        self.checking = None;
         match checked {
             Ok(address) => {
                 self.found = Some(address);
@@ -133,20 +142,51 @@ mod tests {
         let mut form = filled();
         assert_eq!(form.begin_check().as_deref(), Some("https://home:9"));
         assert!(
-            form.checking && !form.can_continue(),
+            form.is_checking() && !form.can_continue(),
             "no second check while one is in flight"
         );
         assert_eq!(form.begin_check(), None);
-        form.finish_check(Err(AddressProblem::Unreachable));
+        form.finish_check("https://home:9", Err(AddressProblem::Unreachable));
         assert_eq!(
-            (form.stage, form.problem.clone(), form.checking),
+            (form.stage, form.problem.clone(), form.is_checking()),
             (AddStage::Details, Some(AddressProblem::Unreachable), false)
         );
         form.set_url("https://other");
         assert_eq!(form.problem, None, "editing the URL withdraws the error");
         form.begin_check();
-        form.finish_check(Ok("https://home".into()));
+        form.finish_check("https://other", Ok("https://other".into()));
         assert_eq!(form.stage, AddStage::Pairing);
+    }
+
+    #[test]
+    fn an_answer_about_an_address_that_is_no_longer_typed_is_dropped() {
+        let mut form = filled();
+        form.set_url("http://old");
+        form.begin_check();
+        form.set_url("http://new");
+        form.finish_check("http://old", Ok("https://old".into()));
+        assert_eq!((form.stage, form.is_checking()), (AddStage::Details, false));
+
+        assert_eq!(form.begin_check().as_deref(), Some("http://new"));
+        form.finish_check("http://old", Err(AddressProblem::Unreachable));
+        assert_eq!((&form.problem, form.is_checking()), (&None, true));
+        form.finish_check("http://new", Ok("http://new".into()));
+        form.code.paste("123456");
+        let wanted = AddSubmission {
+            name: "Home".into(),
+            url: "http://new".into(),
+            code: "123456".into(),
+        };
+        assert_eq!(form.submit(false), Some(wanted));
+    }
+
+    #[test]
+    fn an_answer_that_comes_after_the_dialog_was_opened_anew_is_dropped() {
+        let mut form = filled();
+        form.begin_check();
+        form.reset();
+        form.finish_check("https://home:9", Ok("https://home:9".into()));
+        assert_eq!(form, AddConnectionForm::default());
     }
 
     #[test]
@@ -154,7 +194,7 @@ mod tests {
         let mut form = filled();
         form.set_url("http://home");
         form.begin_check();
-        form.finish_check(Ok("https://home".into()));
+        form.finish_check("http://home", Ok("https://home".into()));
         form.code.paste("123456");
         let wanted = AddSubmission {
             name: "Home".into(),
@@ -164,7 +204,7 @@ mod tests {
         assert_eq!(form.submit(false), Some(wanted));
         form.back();
         assert_eq!(form.begin_check().as_deref(), Some("https://home"));
-        form.finish_check(Err(AddressProblem::Unreachable));
+        form.finish_check("https://home", Err(AddressProblem::Unreachable));
         form.set_url("http://other");
         assert_eq!(form.begin_check().as_deref(), Some("http://other"));
     }
@@ -172,7 +212,8 @@ mod tests {
     #[test]
     fn submit_needs_a_complete_code_and_is_trimmed() {
         let mut form = filled();
-        form.finish_check(Ok("https://home:9".into()));
+        form.begin_check();
+        form.finish_check("https://home:9", Ok("https://home:9".into()));
         assert_eq!(form.submit(false), None);
         form.code.paste("123456");
         assert_eq!(form.submit(true), None, "busy blocks a second submit");
@@ -189,7 +230,9 @@ mod tests {
     #[test]
     fn back_returns_to_details_and_reopening_starts_clean() {
         let mut form = filled();
-        form.finish_check(Ok("https://home".into()));
+        form.begin_check();
+        form.finish_check("https://home:9", Ok("https://home".into()));
+        assert_eq!(form.stage, AddStage::Pairing);
         form.back();
         assert_eq!(form.stage, AddStage::Details);
         form.reset();
