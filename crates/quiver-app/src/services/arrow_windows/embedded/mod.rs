@@ -1,15 +1,12 @@
 mod asks;
 mod launch;
 mod native;
-mod open_page;
 mod page;
 mod page_guard;
 mod page_job;
 mod pages;
 mod parent;
 mod patience;
-#[cfg(target_os = "linux")]
-mod photograph;
 mod thread;
 
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -30,7 +27,6 @@ use crate::services::Error;
 use crate::services::Result;
 use asks::{Asks, PageAsk};
 pub use page::look::PageLook;
-pub use page::PageHome;
 use page::PageWork;
 use page_job::PageJob;
 pub(crate) use parent::Arrival;
@@ -46,10 +42,8 @@ use thread::UiThread;
 const LAST_WAIT: Duration = Duration::from_secs(1);
 
 pub(crate) type Places = Arc<Mutex<Option<DownloadPlaces>>>;
-pub(crate) type ParentSlot = Arc<Mutex<Option<ParentHandle>>>;
 
 pub struct EmbeddedPages {
-    parent: ParentSlot,
     next_id: AtomicU64,
     asks: Asks,
     words: Mutex<DialogWords>,
@@ -67,7 +61,6 @@ impl EmbeddedPages {
     pub fn new() -> Self {
         let (asks, asked) = unbounded_channel();
         Self {
-            parent: Arc::default(),
             next_id: AtomicU64::new(1),
             asks,
             words: Mutex::default(),
@@ -82,23 +75,12 @@ impl EmbeddedPages {
         }
     }
 
-    pub fn attach(
-        &self,
-        window: &Window,
-    ) {
-        let handle = ParentHandle::of(window);
-        if handle.is_none() {
-            log::error!("the main window has no native handle: arrow apps cannot be shown");
-        }
-        *self.parent.lock().unwrap_or_else(PoisonError::into_inner) = handle;
-    }
-
     pub fn start(
         &self,
         cx: &mut App,
     ) {
         #[cfg(not(target_os = "linux"))]
-        self.thread.pump(self.parent.clone(), cx);
+        self.thread.pump(cx);
         let asked = self
             .asked
             .lock()
@@ -131,13 +113,10 @@ impl EmbeddedPages {
         &self,
         window: &Window,
     ) {
-        let (handle, scale) = (window.window_handle(), window.scale_factor());
-        let main = self.parent.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(main) = main.as_ref().filter(|main| main.window() == handle) {
-            main.rescale(scale);
-        }
-        drop(main);
-        self.post_if_started(PageJob::Rescale(handle, scale));
+        self.post_if_started(PageJob::Rescale(
+            window.window_handle(),
+            window.scale_factor(),
+        ));
     }
 
     #[cfg(target_os = "linux")]
@@ -171,7 +150,7 @@ impl EmbeddedPages {
     #[cfg(target_os = "linux")]
     fn page_thread(&self) -> Result<Arc<dyn PageThread>> {
         let started = self.thread.get_or_init(|| {
-            let thread = GtkThread::start(self.parent.clone())?;
+            let thread = GtkThread::start()?;
             let look = *self.look.lock().unwrap_or_else(PoisonError::into_inner);
             thread.post(PageJob::Wear(look));
             Ok(Arc::new(thread))
@@ -203,7 +182,7 @@ impl HelperLauncher for EmbeddedPages {
         let work = PageWork {
             id: self.next_id.fetch_add(1, Ordering::Relaxed),
             url: args.url.clone(),
-            home: args.home.clone(),
+            parent: args.parent.clone(),
             speaker: PageSpeaker {
                 name: args.title.clone(),
                 words: self

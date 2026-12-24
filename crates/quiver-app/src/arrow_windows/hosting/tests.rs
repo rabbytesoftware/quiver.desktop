@@ -9,7 +9,6 @@ use quiver_state::core_api::{FakeCoreApi, Method};
 use quiver_state::domain::{
     ActiveRun, ArrowState, ArrowSurface, ConnectionStatus, RuntimeUpdate, SurfaceMode,
 };
-use quiver_state::namespace::bare_namespace;
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_theme::gradient::Backing;
 use tokio::runtime::{EnterGuard, Handle};
@@ -46,7 +45,7 @@ impl Setup {
             services.status.set_status(ConnectionStatus::Ready);
             let deps = OwnWindowsDeps {
                 windows: windows.clone(),
-                expect_window: Rc::new(|| Box::new(|window| Some(ParentHandle::nowhere(window)))),
+                expect_window: Rc::new(|| Box::new(|_| Some(ParentHandle::nowhere()))),
                 ..OwnWindowsDeps::of(&app, Backing::Opaque, cx)
             };
             OwnWindows::install(deps, cx);
@@ -197,7 +196,7 @@ fn details_shows_the_arrows_page_and_leaves_the_window_open(cx: &mut TestAppCont
     shown.run_until_parked();
     press(&mut shown, DETAILS);
     let route = setup.app.read_with(cx, |model, _| model.route().clone());
-    assert_eq!(route, Route::arrow(bare_namespace(GAME)));
+    assert_eq!(route, Route::arrow(GAME));
     assert!(own_window(cx) == Some(window));
 }
 

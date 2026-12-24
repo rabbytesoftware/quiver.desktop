@@ -13,7 +13,7 @@ mod shown;
 mod shown_arrow;
 mod side_card;
 #[cfg(test)]
-mod testing;
+pub(crate) mod testing;
 mod versions;
 
 use gpui::prelude::*;
@@ -25,6 +25,7 @@ use quiver_state::extensions::ExtensionsSection;
 
 use self::extensions::Extensions;
 use self::hero::OpenPreview;
+pub(crate) use self::icon::icon_of;
 use self::overview::Readme;
 use self::settings_dialog::SettingsDialog;
 use self::shown_arrow::ShownArrow;

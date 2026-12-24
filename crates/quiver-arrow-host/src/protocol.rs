@@ -1,12 +1,9 @@
-//! Answers the helper window's protocol requests with the ported handler, so
-//! the helper process stays dumb.
-
 use std::sync::Arc;
 
 use crate::handler::handle_request;
 use crate::hosts::ArrowHosts;
-use crate::ipc::{ProtocolRequest, ProtocolResponse};
 use crate::message::ArrowRequest;
+use crate::page_messages::{ProtocolRequest, ProtocolResponse};
 use crate::redirects::{HeldAnswers, PageAnswers};
 use crate::upstream::ArrowUpstream;
 

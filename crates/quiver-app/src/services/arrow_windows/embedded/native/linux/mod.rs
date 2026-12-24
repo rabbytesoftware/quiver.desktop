@@ -4,7 +4,6 @@ mod page_focus;
 
 use std::cell::Cell;
 
-use gpui::AnyWindowHandle;
 use gtk::gdk;
 use gtk::glib::prelude::{ObjectExt as _, ToValue as _};
 use gtk::glib::Value;
@@ -49,10 +48,8 @@ impl NativePage {
             .build_as_child(parent)
             .map_err(|error| error.to_string())?;
         let web = view.webview();
-        let keyboard = gate.own_window().and_then(|window| {
-            hear_chords(&web, gate.clone(), window);
-            Keyboard::of(&web)
-        });
+        hear_chords(&web, gate.clone());
+        let keyboard = Keyboard::of(&web);
         hear_messages(&web, gate.clone());
         steer(&web, gate.clone());
         web.connect_close(move |_| gate.has_closed());
@@ -79,15 +76,6 @@ impl NativePage {
             size: PhysicalSize::new(frame.width, frame.height).into(),
         };
         log_failure("placed", self.view.set_bounds(bounds));
-    }
-
-    pub fn show(&self) {
-        log_failure("shown", self.view.set_visible(true));
-    }
-
-    pub fn hide(&self) {
-        log_failure("hidden", self.view.set_visible(false));
-        self.view.focus_parent().ok();
     }
 
     pub fn wear(
@@ -153,12 +141,11 @@ fn hear_messages(
 fn hear_chords(
     view: &webkit2gtk::WebView,
     gate: PageGate,
-    window: AnyWindowHandle,
 ) {
     view.connect_local(KEY_PRESSED, true, move |values| {
         let chord = pressed_chord(values);
         if let Some(chord) = chord {
-            gate.presses(window, chord);
+            gate.presses(chord);
         }
         Some(chord.is_some().to_value())
     });

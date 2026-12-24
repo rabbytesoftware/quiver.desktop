@@ -115,7 +115,6 @@ impl OwnWindows {
         match event {
             WindowEvent::Failed { namespace } => Self::failed(&namespace, cx),
             WindowEvent::Closed { namespace } => Self::closed_itself(&namespace, cx),
-            WindowEvent::Evicted { .. } => {}
         }
     }
 
@@ -211,7 +210,7 @@ mod tests {
     use super::testing::{fake_windows, FakeLauncher};
     use super::*;
     use crate::menu::{CloseWindow, ReloadPage};
-    use crate::services::{ArrowWindows, PageHome, ParentHandle};
+    use crate::services::ParentHandle;
     use crate::window::testing::wear;
 
     struct OneButton;
@@ -230,7 +229,6 @@ mod tests {
     const NAME: &str = "DOOM";
 
     struct Setup {
-        windows: ArrowWindows,
         launcher: Arc<FakeLauncher>,
         seen: Rc<RefCell<Vec<String>>>,
         runtime: tokio::runtime::Runtime,
@@ -251,7 +249,7 @@ mod tests {
                 store: Arc::new(InMemoryKeyValueStore::default()),
                 backing: Backing::Opaque,
                 on_shown: Rc::new(|| {}),
-                expect_window: Rc::new(|| Box::new(|window| Some(ParentHandle::nowhere(window)))),
+                expect_window: Rc::new(|| Box::new(|_| Some(ParentHandle::nowhere()))),
                 wait_for_page_to_go: Rc::new(move || {
                     waited.borrow_mut().push("page gone".to_owned())
                 }),
@@ -266,7 +264,6 @@ mod tests {
             });
             Self {
                 events: windows.subscribe(),
-                windows,
                 launcher,
                 seen,
                 runtime,
@@ -304,11 +301,9 @@ mod tests {
         let setup = Setup::new(cx);
         setup.open(cx);
 
-        let homes = setup.launcher.homes();
-        assert!(matches!(homes.as_slice(), [PageHome::Own(_)]));
+        assert_eq!(setup.launcher.titles(), [NAME]);
         let told = setup.launcher.told();
-        let first = [HostToWindow::Visible { visible: true }, HostToWindow::Focus];
-        assert_eq!(told[..first.len()], first);
+        assert_eq!(told.first(), Some(&HostToWindow::Focus));
     }
 
     #[gpui::test]
@@ -317,7 +312,7 @@ mod tests {
         let window = setup.open(cx);
         assert!(setup.open(cx) == window);
         assert_eq!(cx.windows().len(), 1);
-        assert_eq!(setup.launcher.homes().len(), 1);
+        assert_eq!(setup.launcher.titles(), [NAME]);
     }
 
     #[gpui::test]
@@ -395,16 +390,5 @@ mod tests {
             assert_eq!(setup.launcher.told(), [HostToWindow::Focus], "{keys}");
             assert_eq!(cx.update(|window, cx| window.focused(cx)), before);
         }
-    }
-
-    #[gpui::test]
-    fn an_arrow_shown_in_the_main_window_moves_to_its_own(cx: &mut TestAppContext) {
-        let setup = Setup::new(cx);
-        let shown = setup.runtime.block_on(setup.windows.show(DOOM, NAME));
-        shown.unwrap();
-        assert_eq!(setup.windows.visible().as_deref(), Some(DOOM));
-        setup.open(cx);
-        assert_eq!(setup.windows.visible(), None);
-        assert!(setup.windows.open_apps().is_empty());
     }
 }

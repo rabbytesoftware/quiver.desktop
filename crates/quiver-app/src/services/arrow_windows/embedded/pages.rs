@@ -1,19 +1,15 @@
 use std::collections::HashMap;
 
 use gpui::AnyWindowHandle;
-use quiver_arrow_host::{HostToWindow, WindowToHost};
+use quiver_arrow_host::WindowToHost;
 
-use super::open_page::OpenPage;
 use super::page::look::PageLook;
-use super::page::{Page, PageHome, PageWork};
+use super::page::{Page, PageWork};
 use super::page_job::PageJob;
-use super::parent::ParentHandle;
-
-const NO_WINDOW: &str = "the window is not open";
 
 #[derive(Default)]
 pub(crate) struct Pages {
-    open: HashMap<u64, OpenPage>,
+    open: HashMap<u64, Page>,
     look: PageLook,
 }
 
@@ -21,18 +17,17 @@ impl Pages {
     pub(super) fn run(
         &mut self,
         job: PageJob,
-        main: Option<&ParentHandle>,
     ) {
         match job {
-            PageJob::Open(work) => self.open(*work, main),
-            PageJob::Tell(id, HostToWindow::Close) | PageJob::Destroy(id) => {
+            PageJob::Open(work) => self.open(*work),
+            PageJob::Destroy(id) => {
                 self.open.remove(&id);
             }
             PageJob::Tell(id, message) => {
-                self.with_page(id, |open| open.hear(message));
+                self.with_page(id, |page| page.hear(message));
             }
-            PageJob::Draw(id) => self.with_page(id, |open| open.page.native().draw()),
-            PageJob::Load(id, url) => self.with_page(id, |open| open.page.load(&url)),
+            PageJob::Draw(id) => self.with_page(id, |page| page.native().draw()),
+            PageJob::Load(id, url) => self.with_page(id, |page| page.load(&url)),
             PageJob::Wear(look) => self.wear(look),
             PageJob::Rescale(window, scale) => self.rescale(window, scale),
             #[cfg(target_os = "linux")]
@@ -42,31 +37,15 @@ impl Pages {
         }
     }
 
-    #[cfg(target_os = "linux")]
-    pub(super) fn at_turn(
-        &self,
-        id: u64,
-        turn: u64,
-    ) -> Option<&OpenPage> {
-        self.open.get(&id).filter(|open| open.turn == turn)
-    }
-
     fn open(
         &mut self,
         work: PageWork,
-        main: Option<&ParentHandle>,
     ) {
         let (id, events) = (work.id, work.events.clone());
         let name = work.speaker.name.clone();
-        let outcome = match opened(work, main, self.look) {
+        let outcome = match Page::open(work, self.look) {
             Ok(page) => {
-                let open = OpenPage {
-                    #[cfg(target_os = "linux")]
-                    id,
-                    page,
-                    turn: 0,
-                };
-                self.open.insert(id, open);
+                self.open.insert(id, page);
                 WindowToHost::Ready
             }
             Err(error) => {
@@ -80,10 +59,10 @@ impl Pages {
     fn with_page(
         &mut self,
         id: u64,
-        act: impl FnOnce(&mut OpenPage),
+        act: impl FnOnce(&mut Page),
     ) {
-        if let Some(open) = self.open.get_mut(&id) {
-            act(open);
+        if let Some(page) = self.open.get_mut(&id) {
+            act(page);
         }
     }
 
@@ -92,8 +71,8 @@ impl Pages {
         look: PageLook,
     ) {
         self.look = look;
-        for open in self.open.values() {
-            open.page.native().wear(look);
+        for page in self.open.values() {
+            page.native().wear(look);
         }
     }
 
@@ -105,24 +84,12 @@ impl Pages {
         let moved = self
             .open
             .values()
-            .filter(|open| open.page.parent().window() == window);
-        for open in moved {
-            open.page.parent().rescale(scale);
-            open.page.place_again();
+            .filter(|page| page.parent().window() == window);
+        for page in moved {
+            page.parent().rescale(scale);
+            page.place_again();
         }
     }
-}
-
-fn opened(
-    work: PageWork,
-    main: Option<&ParentHandle>,
-    look: PageLook,
-) -> Result<Page, String> {
-    let parent = match &work.home {
-        PageHome::MainWindow => main.cloned().ok_or(NO_WINDOW)?,
-        PageHome::Own(parent) => parent.clone(),
-    };
-    Page::open(work, &parent, look)
 }
 
 #[cfg(test)]
@@ -133,6 +100,7 @@ mod tests {
     use tokio::sync::mpsc::unbounded_channel;
 
     use super::*;
+    use crate::services::arrow_windows::embedded::parent::ParentHandle;
     use crate::services::arrow_windows::embedded::thread::FakeThread;
 
     #[test]
@@ -141,7 +109,7 @@ mod tests {
         let work = PageWork {
             id: 7,
             url: "arrow-app://ab.localhost/".to_owned(),
-            home: PageHome::MainWindow,
+            parent: ParentHandle::nowhere(),
             speaker: PageSpeaker::default(),
             places: Default::default(),
             events,
@@ -149,7 +117,7 @@ mod tests {
             thread: Arc::new(FakeThread::new().0),
         };
         let mut pages = Pages::default();
-        pages.run(PageJob::Open(Box::new(work)), None);
+        pages.run(PageJob::Open(Box::new(work)));
         assert_eq!(heard.try_recv(), Ok(WindowToHost::Failed));
         assert!(pages.open.is_empty());
     }

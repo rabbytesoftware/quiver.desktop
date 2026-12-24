@@ -10,7 +10,7 @@ quiver-theme      (tokens, contrast, the colours of art, what is painted behind 
 quiver-platform   (paths, settings files, keyring, fd limit, clock, menus, windows and where they open, the pages' native
                    views, the rule for links, names and places of downloads)
 quiver-core-client(transports, sidecar, remote, ConnectionManager, proxy, WS bridge, console exec, self-announce)
-quiver-arrow-host (arrow-app:// protocol, hosts, CSP, injection, registry, helper IPC)  -> core-client
+quiver-arrow-host (arrow-app:// protocol, hosts, CSP, injection, sockets, a page's messages)  -> core-client
 quiver-release    (release resolution, build stamp)                                    -> core-client, platform
 quiver-state      (stores, queries, listeners, feature view-models, i18n)              -> core-client, release, arrow-host, platform, theme
 quiver-ui         (GPUI component kit + gallery)                                       -> theme, gpui
@@ -395,7 +395,7 @@ The test that counts open descriptors runs in a process of its own, so no other 
 
 - A failure of the proxy itself is marked with `x-quiver-proxy`, and only a marked one is tried again. An error that
   quiver.core answered isn't marked. Every answer exposes the header, because a page can't read it otherwise.
-- Every answer forbids being shown in a frame. `docs/arrow-apps.md` says why.
+- Every answer forbids being shown in a frame, so no web page can show quiver.core's answers inside itself.
 - `Host` isn't passed on, because it names the local proxy and not the remote host.
 
 ### Quiver's own row
@@ -407,8 +407,7 @@ already closed.
 ## Arrow apps
 
 Arrow apps render in a wry child webview (`quiver-app/src/services/arrow_windows/embedded`). The webview lies in a
-window of its own (`quiver-app/src/arrow_windows`). The old arrow page still shows one over the main window's pane body,
-for an arrow that has no window. See `docs/arrow-apps.md` and `docs/decision-log.md`.
+window of its own (`quiver-app/src/arrow_windows`). See `docs/arrow-apps.md` and `docs/decision-log.md`.
 
 | Part of `quiver-app/src` | What it does |
 | --- | --- |
@@ -422,12 +421,12 @@ The layers go one way: `services`, then `window`, then `menu`, then `arrow_windo
 menu: a page asks through a channel, and a native menu is given its light or dark by the caller.
 
 `quiver-platform` holds what touches AppKit, X11 or Win32 and has no GPUI (`macos/`, `linux/`, `windows/`). `quiver-app`
-touches a system directly in four places, because each needs a type of wry, muda or GTK:
+touches a system directly in five places, because each needs a type of wry, muda or GTK:
 
-- `embedded/parent/x11_lookup.rs`: Xlib, to find a window of this process.
+- `embedded/parent/x11_lookup.rs`: Xlib, to find the arrow's window among this process's own.
 - `embedded/native/windows.rs`: WebView2, for the shortcuts, for a page that closes itself, to hear a page's
   messages, and to free the text those calls return (`take_pwstr`).
-- `embedded/native/linux/` and `embedded/photograph.rs`: GTK, gdkx11 and WebKitGTK.
+- `embedded/native/linux/`: GTK, gdkx11 and WebKitGTK.
 - `services/native_menu/`: the system's menu, through muda or GTK.
 - `services/native_alert/`: the system's question before something is lost, as a sheet, a GTK dialog or a task dialog.
 

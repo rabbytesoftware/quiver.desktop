@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use quiver_arrow_host::{ArrowAppRegistry, HostToWindow, PageBounds};
+use quiver_arrow_host::{HostToWindow, PageBounds};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::window::Window;
@@ -8,9 +8,7 @@ use super::WindowEvent;
 
 #[derive(Default)]
 pub(super) struct State {
-    pub registry: ArrowAppRegistry,
     pub bounds: HashMap<String, PageBounds>,
-    pub covered: bool,
     pub windows: HashMap<String, Window>,
     pub subscribers: Vec<UnboundedSender<WindowEvent>>,
     pub next_generation: u64,
@@ -35,24 +33,12 @@ impl State {
         }
     }
 
-    pub fn tell_visible(
-        &self,
-        message: HostToWindow,
-    ) {
-        if let Some(visible) = self.registry.visible() {
-            self.tell(visible, message);
-        }
-    }
-
     pub fn close_window(
         &mut self,
         namespace: &str,
-    ) -> bool {
-        let Some(window) = self.windows.remove(namespace) else {
-            return false;
-        };
-        let _ = window.to_helper.send(HostToWindow::Close);
-        window.pump.abort();
-        true
+    ) {
+        if let Some(window) = self.windows.remove(namespace) {
+            window.pump.abort();
+        }
     }
 }

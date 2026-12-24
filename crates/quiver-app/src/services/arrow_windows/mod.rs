@@ -1,4 +1,3 @@
-pub mod cover;
 mod embedded;
 mod helper_args;
 mod helper_link;
@@ -12,7 +11,6 @@ mod tests;
 mod window;
 mod window_event;
 
-use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
 use quiver_arrow_host::{
@@ -21,7 +19,7 @@ use quiver_arrow_host::{
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
 pub(crate) use embedded::Arrival;
-pub use embedded::{EmbeddedPages, PageHome, PageLook, ParentHandle};
+pub use embedded::{EmbeddedPages, PageLook, ParentHandle};
 pub use helper_args::HelperArgs;
 pub use helper_link::HelperLink;
 pub use launcher::HelperLauncher;
@@ -63,46 +61,6 @@ impl ArrowWindows {
         rx
     }
 
-    pub async fn show(
-        &self,
-        namespace: &str,
-        title: &str,
-    ) -> Result<()> {
-        let mut state = self.inner.state();
-        if state.shut_down {
-            return Ok(());
-        }
-        let previous = state.registry.visible().map(str::to_owned);
-        let shown = state.registry.show(namespace);
-        if let Some(previous) = previous.filter(|p| p != namespace) {
-            state.tell(&previous, HostToWindow::Visible { visible: false });
-        }
-        for evicted in &shown.evicted {
-            if state.close_window(evicted) {
-                state.emit(WindowEvent::Evicted {
-                    namespace: evicted.clone(),
-                });
-            }
-        }
-        let visible = !state.covered;
-        if state.windows.contains_key(namespace) {
-            state.tell(namespace, HostToWindow::Visible { visible });
-            return Ok(());
-        }
-
-        let args = HelperArgs {
-            url: app_url(&self.inner.hosts.register(namespace)),
-            title: title.to_string(),
-            home: PageHome::MainWindow,
-        };
-        if let Err(error) = self.launch(&mut state, namespace, &args) {
-            state.registry.stop(namespace);
-            return Err(error);
-        }
-        state.tell(namespace, HostToWindow::Visible { visible });
-        Ok(())
-    }
-
     pub fn open_in(
         &self,
         namespace: &str,
@@ -116,12 +74,10 @@ impl ArrowWindows {
         let args = HelperArgs {
             url: app_url(&self.inner.hosts.register(namespace)),
             title: title.to_string(),
-            home: PageHome::Own(parent),
+            parent,
         };
-        state.registry.stop(namespace);
         state.close_window(namespace);
         self.launch(&mut state, namespace, &args)?;
-        state.tell(namespace, HostToWindow::Visible { visible: true });
         state.tell(namespace, HostToWindow::Focus);
         Ok(())
     }
@@ -179,24 +135,6 @@ impl ArrowWindows {
         Ok(())
     }
 
-    pub fn hide(&self) {
-        let mut state = self.inner.state();
-        state.tell_visible(HostToWindow::Visible { visible: false });
-        state.registry.hide();
-    }
-
-    pub fn set_covered(
-        &self,
-        covered: bool,
-    ) {
-        let mut state = self.inner.state();
-        if state.covered == covered {
-            return;
-        }
-        state.covered = covered;
-        state.tell_visible(HostToWindow::Visible { visible: !covered });
-    }
-
     pub fn set_bounds(
         &self,
         namespace: &str,
@@ -214,62 +152,24 @@ impl ArrowWindows {
         &self,
         namespace: &str,
     ) {
-        let mut state = self.inner.state();
-        state.registry.reload(namespace);
-        state.tell(namespace, HostToWindow::Reload);
+        self.inner.state().tell(namespace, HostToWindow::Reload);
     }
 
     pub fn stop(
         &self,
         namespace: &str,
-    ) -> bool {
-        let mut state = self.inner.state();
-        let was_open = state.registry.stop(namespace);
-        state.close_window(namespace) || was_open
-    }
-
-    pub fn prune(
-        &self,
-        live: &HashSet<String>,
     ) {
         let mut state = self.inner.state();
-        for dropped in state.registry.prune(live) {
-            state.close_window(&dropped);
-        }
-    }
-
-    pub fn open_apps(&self) -> Vec<String> {
-        self.inner.state().registry.order().to_vec()
-    }
-
-    pub fn covered(&self) -> bool {
-        self.inner.state().covered
-    }
-
-    pub fn visible(&self) -> Option<String> {
-        self.inner.state().registry.visible().map(str::to_owned)
-    }
-
-    pub fn reload_key(
-        &self,
-        namespace: &str,
-    ) -> u64 {
-        self.inner.state().registry.reload_key(namespace)
+        state.bounds.remove(namespace);
+        state.close_window(namespace);
     }
 
     pub fn snapshot(&self) -> serde_json::Value {
         let state = self.inner.state();
-        let reload_keys: serde_json::Map<String, serde_json::Value> = state
-            .registry
-            .order()
-            .iter()
-            .map(|ns| (ns.clone(), state.registry.reload_key(ns).into()))
-            .collect();
+        let mut open: Vec<&String> = state.windows.keys().collect();
+        open.sort_unstable();
         serde_json::json!({
-            "open": state.registry.order(),
-            "windows": state.windows.keys().collect::<Vec<_>>(),
-            "visible": state.registry.visible(),
-            "reloadKeys": reload_keys,
+            "open": open,
             "protocol": self.inner.log.snapshot(),
         })
     }
@@ -280,7 +180,6 @@ impl ArrowWindows {
         let open: Vec<String> = state.windows.keys().cloned().collect();
         for namespace in open {
             state.close_window(&namespace);
-            state.registry.stop(&namespace);
         }
     }
 }

@@ -51,7 +51,7 @@ mod tests {
     use tokio::sync::oneshot;
 
     use super::*;
-    use crate::services::arrow_windows::embedded::page::PageHome;
+    use crate::services::arrow_windows::embedded::parent::ParentHandle;
     use crate::services::arrow_windows::embedded::thread::FakeThread;
 
     fn launched(
@@ -62,7 +62,7 @@ mod tests {
         let work = PageWork {
             id: 7,
             url: "arrow-app://ab.localhost/".to_owned(),
-            home: PageHome::MainWindow,
+            parent: ParentHandle::nowhere(),
             speaker: PageSpeaker::default(),
             places: Default::default(),
             events,

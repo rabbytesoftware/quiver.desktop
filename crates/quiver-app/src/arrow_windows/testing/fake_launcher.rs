@@ -4,15 +4,19 @@ use quiver_arrow_host::{HostToWindow, WindowToHost};
 use tokio::sync::mpsc::unbounded_channel;
 
 use super::launched::Launched;
-use crate::services::{HelperArgs, HelperLauncher, HelperLink, PageHome, Result};
+use crate::services::{HelperArgs, HelperLauncher, HelperLink, Result};
 
 #[derive(Default)]
 pub struct FakeLauncher(Mutex<Launched>);
 
 impl FakeLauncher {
-    pub fn homes(&self) -> Vec<PageHome> {
+    pub fn titles(&self) -> Vec<String> {
         let launched = self.0.lock().unwrap();
-        launched.args.iter().map(|args| args.home.clone()).collect()
+        launched
+            .args
+            .iter()
+            .map(|args| args.title.clone())
+            .collect()
     }
 
     pub fn told(&self) -> Vec<HostToWindow> {
