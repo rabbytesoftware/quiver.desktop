@@ -12,8 +12,13 @@ use crate::support::procs::kill;
 
 const LONGER_THAN_THE_RUN: &str = "3000";
 
-fn is_a_refused_stop(last: &Value) -> bool {
-    last["method"] == "_stop" && last["outcome"] == "failed"
+fn why_the_stop_was_refused(last: &Value) -> Option<String> {
+    if last["method"] != "_stop" || last["outcome"] != "failed" {
+        return None;
+    }
+    let mut steps = last["steps"].as_array()?.iter();
+    let failed = steps.find(|step| step["status"] == "failed")?;
+    failed["error"].as_str().map(String::from)
 }
 
 async fn wait_state(
@@ -52,19 +57,19 @@ async fn an_arrow_whose_number_another_has_asks_for_attention() {
     app.click(&format!("sidebar.row.{}", left.namespace)).await;
     app.click("arrow.action.stop").await;
     wait_state(&mut app, arrow, "stopping").await;
-    core.until("the stop to be refused", LONG, || async {
+    let stop = core.until("the stop to be refused", LONG, || async {
         let runtime = runtime_of(core, arrow).await;
-        is_a_refused_stop(&runtime["last_return"]).then_some(())
-    })
-    .await;
+        why_the_stop_was_refused(&runtime["last_return"])
+    });
+    let reason = stop.await;
     wait_arrow(core, arrow, "detached again", |arrow| {
         arrow.state == "detached"
     })
     .await;
     wait_state(&mut app, arrow, "detached").await;
-    app.matching(json!({"id": "arrow.notice", "label_contains": "lost track"}))
-        .await;
-    app.shot("stop-refused").await;
     let ended = stranger.try_wait().expect("look at the stranger");
     assert_eq!(ended, None, "a stranger was ended");
+    app.shot("stop-refused").await;
+    app.matching(json!({"id": "arrow.notice", "label_contains": reason}))
+        .await;
 }
