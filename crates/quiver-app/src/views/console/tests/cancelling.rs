@@ -38,8 +38,15 @@ async fn a_command_cancelled_before_it_started_never_reaches_the_core(cx: &mut T
         dock.run_effects(started, cx);
         let cancelled = dock.controller.cancel_running();
         dock.run_effects(cancelled, cx);
-        let started = dock.controller.submit("second", NOW);
-        dock.run_effects(started, cx);
     });
-    assert_eq!(asked.recv().await.unwrap(), r#"{"line":"second"}"#);
+    for (line, wanted) in [
+        ("second", r#"{"line":"second"}"#),
+        ("third", r#"{"line":"third"}"#),
+    ] {
+        rig.dock.update(rig.cx, |dock, cx| {
+            let started = dock.controller.submit(line, NOW);
+            dock.run_effects(started, cx);
+        });
+        assert_eq!(asked.recv().await.unwrap(), wanted);
+    }
 }

@@ -20,41 +20,41 @@ Default-deny is the daemon's. Desktop's only policy is to send the line exactly 
 `GET /versions` (not under `/v0`) is read when a connection becomes ready. The console is offered only when `features` contains `console.v1`:
 
 - `supported`: the stream is open while the console is open; the prompt works.
-- `unsupported` (a reply without the flag): the panel says so in one line instead of the log. Running a command is refused client-side with the same message.
+- `unsupported` (a reply without the flag): the panel has one line instead of the log, "This daemon has no console." A command is not sent. What it would say isn't seen either, because the log isn't drawn.
 - `unknown` (no answer yet, or the daemon is unreachable): the prompt is offered and a command is tried; the daemon or the transport answers. Never shown as "unsupported" about a daemon that has not been heard from.
-
-The indicator shows build information in every case.
 
 ## 3. The build indicator
 
-Two lines in the rail's top row, right of the traffic-light gutter (and of the connection switcher, left of back/forward):
+A button of two lines at the foot of the sidebar, in small mono type. It opens and closes the console, and its tooltip is
+"Daemon console":
 
 ```
 core  nightly 10-04 13:47
 app   nightly 10-04 14:02
 ```
 
-| Build             | At rest                                                    | On hover or focus         |
-| ----------------- | ---------------------------------------------------------- | ------------------------- |
-| rolling (nightly) | `nightly MM-DD HH:mm`, the build time in the viewer's zone | `nightly <7-char commit>` |
-| stable            | `stable 26.5.1`                                            | `stable <commit>`         |
-| beta, hotfix      | `beta 26.5 #4`: series and the tag's trailing build count  | `beta <commit>`           |
-| unstamped         | `dev`                                                      | `dev <commit>` when known |
-| not yet known     | `—`                                                        |                           |
+| Build             | What the line says                                         |
+| ----------------- | ---------------------------------------------------------- |
+| rolling (nightly) | `nightly MM-DD HH:mm`, the build time in the viewer's zone |
+| stable            | `stable 26.5.1`                                            |
+| beta, hotfix      | `beta 26.5 #4`: series and the tag's trailing build count  |
+| unstamped         | `dev`                                                      |
 
-Setting: Settings, General, Builds has a Build indicator switch. With no choice made it is off on a stable release and on for beta, hotfix, nightly and unstamped builds (`indicatorShownByDefault`, decided by this desktop's own `VITE_QUIVER_BUILD_CHANNEL`). Choosing the default stores nothing, so a build that changes channel follows its new default. Off, the indicator leaves only drag space in the rail row. Because the indicator is otherwise the way into the console, the same section has an Open console button; Escape closes it.
+A version that can't be read is shown as it came. Without a time or a version the line has the channel alone. The line of
+the core is missing until a daemon has told its versions.
 
-Narrow rail: below 160px the time of day is dropped (`nightly 10-04`). Releases are already short. The decision on rail width is in the PR description: the default stays 246px and the indicator degrades, rather than every user's rail growing.
+It is shown on beta, hotfix, nightly and unstamped builds and hidden on a stable one, until someone chooses otherwise.
+Choosing the default stores nothing, so a build that changes channel follows its new default (`BuildIndicatorSetting`).
+The switch is in Settings, Developer, which only debug builds have, and so is an Open console button.
 
 Where the values come from:
 
-- **core**: `/versions` `version`, `commit`, `built_at`, `channel`. `channel` is the pipeline's raw value (`stable`, `beta`, `hotfix`, `nightly-latest`); any `nightly*` is the rolling channel. A release's version arrives as its tag (`beta-26.5-4`) or bare (`26.5-4`).
-- **app**: `get_build_stamp` (compile time, `src-tauri/build.rs`) and `VITE_QUIVER_BUILD_CHANNEL`:
-    - `commit`: `QUIVER_DESKTOP_STAMP_COMMIT`, else `GITHUB_SHA`, else `git rev-parse HEAD`.
+- **core**: `version`, `built_at` and `channel` of `/versions`. `channel` is the pipeline's raw value (`stable`, `beta`, `hotfix`, `nightly-latest`). A release's version arrives as its tag (`beta-26.5-4`) or bare (`26.5-4`).
+- **app**: `quiver-release/build.rs` at compile time, and the channel in `QUIVER_DESKTOP_BUILD_CHANNEL`:
     - `built_at`: `SOURCE_DATE_EPOCH`, else the time the build script ran.
-    - `label`: the release tag in any channel, from the `build-label` input of `.github/actions/build-tauri` (stable falls back to `release-tag`). Display only; it is never announced to quiver.core as a ref. Nightly passes none and is identified by commit and time.
+    - `label`: `QUIVER_DESKTOP_STAMP_LABEL`, the release tag in any channel, from the `build-label` input of `.github/actions/build-native`. Display only; it is never announced to quiver.core as a ref.
 
-The traffic-light gutter exists only on macOS with the rail on the left (`railOwnsControls`). Back/forward and the connection switcher stay in the same row.
+`quiver-state/src/console/build_info/` decides the words, `views/sidebar/footer/builds.rs` puts them in the sidebar.
 
 ## 4. Wire contract
 
@@ -74,7 +74,7 @@ Opened with `level=debug` and, on reconnect, `since=<highest seq shown>`. Withou
 - A record at or below the cursor is dropped, so a replay racing the live feed shows each line once.
 - A dropped connection is let go at once, so nothing it still sends is shown, and the next one starts from the cursor after a backoff (1s doubling to 30s). The bridge tells of a lost connection once it has tried again itself, a second or more after the loss, and "Reconnecting…" stands right of the prompt from then on. This is also how a client that fell 256 records behind recovers: the daemon closes it with no frame at all (there are no `gap` frames), and the reconnect's `since` replays what it missed.
 - Switching connection stops the stream, discards the buffer and re-asks the new daemon.
-- A frame that does not decode is shown as raw text; nothing throws.
+- A frame that does not decode is shown as raw text; nothing throws. It has no `seq`, so what was shown since the cursor is remembered (`raw_lines.rs`) and left out when a replay brings it again.
 
 ### 4.2 `GET /v0/console/commands`
 
@@ -123,14 +123,15 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 - A long message wraps in its own column.
 - A click on a record opens its JSON under the message. Another click closes it, and only one is open at a time.
 - "Reconnecting…" stands right of the prompt from the moment the loss is told until the first frame of the next connection.
-  When the whole connection to the daemon is lost, the stream is stopped and nothing is shown there.
+  When the whole connection to the daemon is lost it stands there at once, until the daemon is back.
 - The panel follows the theme, light and dark.
 
 ### Scrolling
 
 - The log stays at its newest line while the person is there. Once they scroll away it stays where they left it, and it
-  follows again when they are back at the end, or run a command. Opening a record keeps the place too, and a daemon that
-  restarted starts the log again at its newest line.
+  follows again when they are back at the end, or run a command. Opening a record keeps the place too, and scrolls
+  only as far as the record needs to be seen, or to its first line when it is taller than the log. A daemon that restarted
+  starts the log again at its newest line.
 - The buffer holds 5000 entries, oldest dropped first, and only the lines in sight are drawn. Frames are read off the
   window's thread and folded in together every 50 ms.
 
@@ -145,7 +146,8 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 | Escape          | Closes the console                                                                                      |
 
 Opening the console gives the prompt the keyboard. Closing it gives the keyboard back to what had it before, unless the
-person has moved it elsewhere meanwhile.
+person has moved it elsewhere meanwhile. When the host changes, what stands in the prompt goes: it was written for the
+other daemon.
 
 ### Without a daemon
 

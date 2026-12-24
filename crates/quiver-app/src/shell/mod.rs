@@ -105,19 +105,19 @@ impl AppShell {
         cx: &Context<Self>,
     ) -> impl IntoElement {
         let app = self.app.read(cx);
-        let shown = div()
-            .flex_1()
-            .min_h_0()
-            .pt(px(app.titlebar_inset()))
-            .child(page);
-        let touched = div()
+        div()
             .size_full()
             .flex()
             .flex_col()
-            .capture_any_mouse_down(cx.listener(Self::page_touched))
-            .child(shown)
-            .children(mock_indicator::mock_indicator(app, cx));
-        div().size_full().child(touched).child(self.console.clone())
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .pt(px(app.titlebar_inset()))
+                    .child(page),
+            )
+            .children(mock_indicator::mock_indicator(app, cx))
+            .child(self.console.clone())
     }
 }
 

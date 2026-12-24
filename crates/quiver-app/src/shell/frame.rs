@@ -49,7 +49,10 @@ impl AppShell {
             .size_full()
             .track_focus(&self.sidebar_focus)
             .child(self.sidebar.clone());
-        let page = self.page_column(page, cx);
+        let page = div()
+            .size_full()
+            .capture_any_mouse_down(cx.listener(Self::page_touched))
+            .child(self.page_column(page, cx));
         AppFrame::new("frame", measure, sidebar, self.grip(cx), page)
             .side(painted(shell.sidebar_side))
             .place(place_of(shell.sidebar))
@@ -68,7 +71,7 @@ impl AppShell {
         )
     }
 
-    pub(super) fn page_touched(
+    fn page_touched(
         &mut self,
         _: &MouseDownEvent,
         window: &mut Window,

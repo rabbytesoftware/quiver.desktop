@@ -15,7 +15,10 @@ async fn run(
     app: &mut App,
     line: &str,
 ) {
-    app.enter_text("console.input", line).await;
+    app.matching(json!({"id": "console.input", "state_contains": "[focused]"}))
+        .await;
+    app.bridge.type_text(None, line).await.expect("type");
+    app.bridge.key("enter").await.expect("press enter");
     app.matching(json!({
         "prefix": LINE, "state_contains": "cmd", "label_contains": format!("RUN you {line}")
     }))
