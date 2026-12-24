@@ -34,7 +34,8 @@ async fn refusing_rig() -> Rig {
     );
     secrets.refuse();
     rig.saved
-        .save(LOCAL_CONNECTION_ID, GAME, &token(), "new")
+        .start_saving(LOCAL_CONNECTION_ID, GAME)
+        .save(&token(), "new")
         .await
         .unwrap();
     rig
@@ -71,7 +72,8 @@ async fn a_secret_typed_while_a_run_is_sent_waits_for_the_next_one() {
             let saved = saved.clone();
             async move {
                 saved
-                    .save(LOCAL_CONNECTION_ID, GAME, &token(), "newer")
+                    .start_saving(LOCAL_CONNECTION_ID, GAME)
+                    .save(&token(), "newer")
                     .await
                     .unwrap();
                 Ok(ApiResult {

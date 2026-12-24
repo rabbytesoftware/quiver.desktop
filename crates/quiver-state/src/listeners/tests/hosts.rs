@@ -44,7 +44,11 @@ async fn a_ready_core_is_asked_for_its_platform_and_its_queue() {
 async fn a_row_that_replaces_another_keeps_its_state_and_leads_from_the_old_name() {
     let rig = rig();
     let _l = rig.ready().await;
-    rig.saved.save("local", "a@v1", &port(), "1").await.unwrap();
+    rig.saved
+        .start_saving("local", "a@v1")
+        .save(&port(), "1")
+        .await
+        .unwrap();
     let arrow = rig.api.wait_stream("/v0/arrow", 0).await;
     rig.api.route(
         Method::Get,
@@ -72,7 +76,11 @@ async fn a_row_that_replaces_another_keeps_its_state_and_leads_from_the_old_name
 async fn an_arrow_that_leaves_the_library_takes_its_settings_with_it() {
     let rig = rig();
     let _l = rig.ready().await;
-    rig.saved.save("local", "a@v1", &port(), "1").await.unwrap();
+    rig.saved
+        .start_saving("local", "a@v1")
+        .save(&port(), "1")
+        .await
+        .unwrap();
     let arrow = rig.api.wait_stream("/v0/arrow", 0).await;
     arrow.send_json(json!({"event": "removed", "namespace": "a@v1"}));
     rig.wait_arrows(|a| a.entry("a@v1").is_none()).await;
@@ -113,7 +121,11 @@ async fn remember(
     let known: BTreeSet<String> = arrows.iter().map(ToString::to_string).collect();
     rig.saved.keep_library(host, &known, &[]).unwrap();
     for arrow in arrows {
-        rig.saved.save(host, arrow, &port(), "1").await.unwrap();
+        rig.saved
+            .start_saving(host, arrow)
+            .save(&port(), "1")
+            .await
+            .unwrap();
     }
 }
 
@@ -169,7 +181,8 @@ async fn an_arrow_removed_while_desktop_was_away_is_forgotten_on_that_host_only(
     remember(&rig, "local", &["a@v1", "b@gone"]).await;
     remember(&rig, "another", &["b@gone"]).await;
     rig.saved
-        .save("local", "a@not-yet", &port(), "1")
+        .start_saving("local", "a@not-yet")
+        .save(&port(), "1")
         .await
         .unwrap();
     rig.api
@@ -220,7 +233,11 @@ async fn a_connect_ends_the_removal_that_quiver_closed_in() {
     rig.saved = open();
     let hosts = ["local", "removed"];
     for host in hosts {
-        rig.saved.save(host, "a@v1", &port(), "1").await.unwrap();
+        rig.saved
+            .start_saving(host, "a@v1")
+            .save(&port(), "1")
+            .await
+            .unwrap();
         rig.saved.begin_removal(host).unwrap();
     }
     rig.saved = open();

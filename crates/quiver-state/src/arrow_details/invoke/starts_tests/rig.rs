@@ -58,7 +58,8 @@ impl Rig {
         value: &str,
     ) {
         self.saved
-            .save(LOCAL_CONNECTION_ID, arrow, variable, value)
+            .start_saving(LOCAL_CONNECTION_ID, arrow)
+            .save(variable, value)
             .await
             .unwrap();
     }

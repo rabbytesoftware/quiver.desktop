@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use gpui::{Focusable, TestAppContext};
 use quiver_state::arrow_details::variable_form::SecretState;
+use quiver_state::queries::keys::arrow_detail_key;
 use quiver_state::saved_settings::{
     MemorySecrets, MemorySettingsFile, SavedSettings, SettingsFile,
 };
@@ -11,6 +12,7 @@ use serde_json::{json, Value};
 
 use crate::views::arrow_page::settings_dialog::testing::{
     dialog_of, is_changed, is_open, save, saved, token, turn_to, type_in, ALONE, APPLY, CANCEL,
+    HOST,
 };
 use crate::views::arrow_page::settings_dialog::{close, SettingsSection, CLOSE};
 use crate::views::arrow_page::testing::{declare, shown, shown_by_name, shown_saving, Rig};
@@ -175,6 +177,36 @@ async fn tab_leaves_a_field_of_one_line(cx: &mut TestAppContext) {
     rig.window.simulate_keystrokes("tab");
     assert_eq!(typed(&mut rig), (false, "Arena".into()));
     assert!(is_open(&rig));
+}
+
+#[gpui::test]
+async fn what_is_left_of_a_save_is_refused_once_the_arrow_was_switched(cx: &mut TestAppContext) {
+    let secrets = MemorySecrets::default();
+    let file = Arc::new(MemorySettingsFile::default());
+    let settings = SavedSettings::new(file, Arc::new(secrets.clone()));
+    let mut rig = shown_saving(settings.clone(), &ALONE, json!({}), cx).await;
+    let token = json!({"name": "TOKEN", "description": "", "type": "string", "sensitive": true});
+    let name = json!({"name": "NAME", "description": "", "type": "string"});
+    declare(&rig.core, GAME, json!({"variables": [token, name]}));
+    let key = arrow_detail_key(GAME);
+    rig.app.read_with(rig.window, |model, _| {
+        model.services.queries.invalidate(&key)
+    });
+    wait_for(&rig.arrow, rig.window, |arrow| {
+        arrow.detail().unwrap().variables.len() == 2
+    })
+    .await;
+    turn_to(&mut rig, SettingsSection::Variables).await;
+    type_in(&mut rig, "arrow.settings.value.token", "hunter2");
+    type_in(&mut rig, "arrow.settings.value.name", "Arena");
+    secrets.before_next_use(move || settings.move_to(HOST, GAME, NIGHTLY).unwrap());
+    press(rig.window, APPLY);
+    let variables = dialog_of(&rig).read_with(rig.window, |dialog, _| dialog.variables.clone());
+    wait_for(&variables, rig.window, |variables| !variables.is_saving).await;
+    let refused = variables.read_with(rig.window, |variables, _| variables.refused.clone());
+    let reason = quiver_state::Error::ArrowGone.to_string();
+    assert_eq!(refused, [("NAME".to_string(), reason)].into());
+    assert_eq!(saved(&rig, "NAME"), None);
 }
 
 #[derive(Default)]

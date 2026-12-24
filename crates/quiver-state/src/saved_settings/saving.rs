@@ -24,17 +24,6 @@ impl SavedSettings {
             departures: hold(&self.writing).departures_of(host, arrow),
         }
     }
-
-    #[cfg(any(test, feature = "testing"))]
-    pub async fn save(
-        &self,
-        host: &str,
-        arrow: &str,
-        variable: &ArrowVariable,
-        value: &str,
-    ) -> crate::Result<SaveOutcome> {
-        self.start_saving(host, arrow).save(variable, value).await
-    }
 }
 
 impl Saving {

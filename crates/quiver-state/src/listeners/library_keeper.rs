@@ -208,9 +208,10 @@ mod tests {
     use crate::library::LibraryStore;
     use crate::persistence::InMemoryKeyValueStore;
     use crate::saved_settings::{
-        in_memory_settings, MemorySecrets, MemorySettingsFile, SavedArrow,
+        in_memory_settings, MemorySecrets, MemorySettingsFile, SaveOutcome, SavedArrow,
     };
     use crate::store::ArrowStore;
+    use crate::Error;
 
     const HOST: &str = "local";
 
@@ -264,7 +265,10 @@ mod tests {
         let (secrets, token) = (MemorySecrets::default(), token());
         let file = Arc::new(MemorySettingsFile::default());
         let saved = SavedSettings::new(file, Arc::new(secrets.clone()));
-        let save = |arrow| saved.save(HOST, arrow, &token, "one");
+        let save = async |arrow| {
+            let saving = saved.start_saving(HOST, arrow);
+            saving.save(&token, "one").await
+        };
         save("a@v0").await.unwrap();
         let keeper = keeper(saved.clone());
         let (go, wait_go) = mpsc::channel::<()>();
@@ -282,5 +286,26 @@ mod tests {
         written.unwrap();
         saved.clean_up_every_host().await.unwrap();
         assert_eq!(secrets.all().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn an_arrow_that_another_client_removes_takes_nothing_more() {
+        let leave: [fn(&LibraryKeeper); 2] = [
+            |keeper| keeper.removed("a@v0"),
+            |keeper| keeper.library_was_read(BTreeSet::new()),
+        ];
+        for leave in leave {
+            let saved = in_memory_settings();
+            let keeper = keeper(saved.clone());
+            keeper.queue_was_read(DownloadQueue::default());
+            keeper.library_was_read(["a@v0".to_string()].into());
+            let saving = saved.start_saving(HOST, "a@v0");
+            let first = saving.save(&token(), "one").await;
+            assert_eq!(first, Ok(SaveOutcome::Saved));
+            leave(&keeper);
+            let second = saving.save(&token(), "two").await;
+            assert_eq!(second, Err(Error::ArrowGone));
+            assert_eq!(saved.of(HOST, "a@v0"), SavedArrow::default());
+        }
     }
 }

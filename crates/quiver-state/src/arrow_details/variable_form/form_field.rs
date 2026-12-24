@@ -118,12 +118,28 @@ mod tests {
         let key = variable("KEY", VariableType::String, None, true);
         let pin = variable("PIN", VariableType::Number, None, true);
         let was_ordinary = variable("SEED", VariableType::String, None, false);
-        saved.save(HOST, GAME, &was_ordinary, "1").await.unwrap();
+        saved
+            .start_saving(HOST, GAME)
+            .save(&was_ordinary, "1")
+            .await
+            .unwrap();
         let seed = variable("SEED", VariableType::String, None, true);
-        saved.save(HOST, GAME, &slots, "8").await.unwrap();
-        saved.save(HOST, GAME, &token, "hunter2").await.unwrap();
+        saved
+            .start_saving(HOST, GAME)
+            .save(&slots, "8")
+            .await
+            .unwrap();
+        saved
+            .start_saving(HOST, GAME)
+            .save(&token, "hunter2")
+            .await
+            .unwrap();
         secrets.refuse();
-        saved.save(HOST, GAME, &key, "hunter3").await.unwrap();
+        saved
+            .start_saving(HOST, GAME)
+            .save(&key, "hunter3")
+            .await
+            .unwrap();
         let detail = ArrowDetail {
             namespace: GAME.into(),
             variables: vec![
@@ -162,11 +178,19 @@ mod tests {
         let open = |file| SavedSettings::new(Arc::new(file), Arc::new(secrets.clone()));
         let saved = open(file.clone());
         let token = variable("TOKEN", VariableType::String, None, true);
-        saved.save(HOST, GAME, &token, "one").await.unwrap();
+        saved
+            .start_saving(HOST, GAME)
+            .save(&token, "one")
+            .await
+            .unwrap();
         let (tell, told) = std::sync::mpsc::channel();
         let written = file.clone();
         secrets.before_next_use(move || tell.send(written.lock().clone()).unwrap());
-        saved.save(HOST, GAME, &token, "typed last").await.unwrap();
+        saved
+            .start_saving(HOST, GAME)
+            .save(&token, "typed last")
+            .await
+            .unwrap();
         let closed_in_between = told.recv().unwrap();
         assert!(!format!("{closed_in_between:?}").contains("typed last"));
 
@@ -181,7 +205,10 @@ mod tests {
         let state = || form_fields(HOST, &detail, &next)[0].secret;
         assert_eq!(state(), Some(SecretState::NotSaved));
         assert_eq!(SecretState::NotSaved.label(), Some(settings::NOT_SAVED));
-        next.save(HOST, GAME, &token, "again").await.unwrap();
+        next.start_saving(HOST, GAME)
+            .save(&token, "again")
+            .await
+            .unwrap();
         assert_eq!(state(), Some(SecretState::Saved));
     }
 
