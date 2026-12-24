@@ -4,12 +4,13 @@ use gpui::{div, px, AnyElement, Context};
 use super::layout::{row, section};
 use super::state::Gallery;
 use crate::{
-    tooltip, BackLink, Icon, IconButton, IconName, PageHeader, PathPart, RuledLabel, ScrollArea,
-    SearchInput, SectionHeader, TabItem, Tabs, Toast, ToastKind,
+    tooltip, BackLink, CutText, Icon, IconButton, IconName, PageHeader, PathPart, RuledLabel,
+    ScrollArea, SearchInput, SectionHeader, TabItem, Tabs, Toast, ToastKind,
 };
 use crate::{ActiveQuiver, ArrowIcon};
 
 const SEARCH_WIDTH: f32 = 294.0;
+const NAME_WIDTH: f32 = 120.0;
 const SCROLLED_LINES: usize = 40;
 
 pub(super) fn page(
@@ -64,9 +65,19 @@ pub(super) fn page(
             cx,
         ),
         section("Headers", headers(), cx),
+        section("CutText", vec![row("fits, cut", names(), cx)], cx),
     ];
     sections.extend(super::lists::filters(cx));
     sections
+}
+
+fn names() -> Vec<AnyElement> {
+    ["Brave", "A very long name of an arrow"]
+        .map(|name| {
+            let name = CutText::new(name);
+            div().w(px(NAME_WIDTH)).child(name).into_any_element()
+        })
+        .into()
 }
 
 fn searches(gallery: &Gallery) -> Vec<AnyElement> {
