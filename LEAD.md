@@ -76,3 +76,7 @@ On 5cc80fd6; 10 and 11 are mended.
 12. A double Enter on Retry starts an update: a failed check keeps `available`, so when Retry goes, `pass_on` (quiver-ui/src/style/tab_place.rs:110-119) gives the keyboard to Update, and the second Enter presses it. Space does the same. In general, a control that goes never hands the keyboard by itself to one that does something on Enter. What takes it is a disabled control of the same row, or else the row itself, where Enter and Space do nothing and Tab goes on to the row's first control. This holds for a reset too, where a second Enter could turn the switch back, and it replaces what point 8 said on this. Tests: a failed check with a newer version known, Enter twice; a reset, Enter twice; in Engine and in General.
 13. tab_place.rs:47-64: two controls that go one after the other while the window is in the background: the second one isn't noticed, and Tab starts at the top. Keep the memory until the window is active again.
 Put both in the decision log. Then FINISHED with the new hash.
+
+## 19:08Z
+To 12, simpler and stricter: when a control goes, the row itself always holds the keyboard, also when a disabled control is left in it, since that one could become enabled under the person's finger. So `focus_next` in `pass_on` goes, and `HeldPlace` with it if nothing else needs it. A control that is only disabled keeps the keyboard, as now.
+claude/atlantis-motion merges your final hash and uses tab_place.rs for the whole app, so keep it free of anything that only Settings knows.
