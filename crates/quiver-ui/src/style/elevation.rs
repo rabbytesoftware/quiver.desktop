@@ -21,6 +21,10 @@ fn outline(
     shadow(line, 0.0, 0.0, width)
 }
 
+pub fn card_edge(line: Hsla) -> Vec<BoxShadow> {
+    vec![outline(line, 1.0)]
+}
+
 pub fn raised(line: Hsla) -> Vec<BoxShadow> {
     vec![
         shadow(black().opacity(0.1), 1.0, 2.0, 0.0),

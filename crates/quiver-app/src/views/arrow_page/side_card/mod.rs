@@ -11,7 +11,7 @@ use gpui::{div, px, AnyElement, App, Context, Div, FontWeight};
 use quiver_state::arrow_details::page::SideCard;
 use quiver_state::i18n::{Key, Translator};
 use quiver_theme::FontFamily;
-use quiver_ui::{ActiveQuiver, Palette};
+use quiver_ui::{card_edge, ActiveQuiver, Palette};
 
 use super::ArrowPageView;
 use crate::views::caption::caption;
@@ -107,6 +107,7 @@ pub(super) fn side_card(
     let card = div()
         .py(px(PADDING_Y))
         .bg(palette.card)
+        .shadow(card_edge(palette.line))
         .text_color(palette.foreground)
         .children(sections);
     Some(card)
