@@ -6,6 +6,7 @@ use quiver_state::theme::ThemeMode;
 use crate::arrow_windows::{host_arrows, OwnWindows, OwnWindowsDeps};
 use crate::demo::route;
 use crate::model::AppModel;
+use crate::services::motion;
 use crate::services::native_alert::NativeAlert;
 use crate::services::system_menu::NativeMenu;
 use crate::services::AppServices;
@@ -47,6 +48,7 @@ fn launch(
     if let Some(pages) = model.read(cx).services.pages.clone() {
         pages.start(cx);
     }
+    motion::follow_the_system(cx);
     cx.activate(true);
     open_windows(model, cx);
     if model.read(cx).demo {

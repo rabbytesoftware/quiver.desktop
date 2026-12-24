@@ -10,6 +10,7 @@ use gpui::{
 use quiver_state::settings::SettingsTab;
 use quiver_state::shell::{SidebarPresence, SidebarSide};
 use quiver_state::sidebar::OverviewEvent;
+use quiver_ui::WantedMotion;
 
 use super::testing::{Opened, HEIGHT, HERE, LAB, OF_HERE, OF_LAB};
 use crate::model::{AppModel, Route};
@@ -324,4 +325,34 @@ fn pulling_the_list_down_opens_the_hosts_and_a_short_pull_springs_back(cx: &mut 
     turn_wheel(&mut opened, (0.0, -100.0), TouchPhase::Moved);
     turn_wheel(&mut opened, (0.0, -100.0), TouchPhase::Moved);
     assert!(!opened.is_open(), "a push closes it");
+}
+
+#[gpui::test]
+fn a_list_that_is_let_go_is_back_at_once_when_less_motion_is_wanted(cx: &mut TestAppContext) {
+    for (wanted, still_slides) in [(WantedMotion::Full, true), (WantedMotion::Reduced, false)] {
+        cx.update(|cx| wanted.install(cx));
+        let mut opened = Opened::new(&mut *cx);
+        turn_wheel(&mut opened, (0.0, 0.0), TouchPhase::Started);
+        turn_wheel(&mut opened, (-60.0, 0.0), TouchPhase::Moved);
+        assert_eq!(opened.left("sidebar.tree"), -294.0 * 0.25, "{wanted:?}");
+        turn_wheel(&mut opened, (0.0, 0.0), TouchPhase::Ended);
+        let slides = opened.app.read_with(opened.cx, |app, _| {
+            app.crossing.read(|crossing| crossing.slide().is_some())
+        });
+        assert_eq!(slides, still_slides, "{wanted:?}");
+    }
+}
+
+#[gpui::test]
+fn the_hosts_are_there_at_once_when_less_motion_is_wanted(cx: &mut TestAppContext) {
+    for (wanted, left) in [
+        (WantedMotion::Full, 294.0),
+        (WantedMotion::Reduced, 294.0 + 110.0),
+    ] {
+        cx.update(|cx| wanted.install(cx));
+        let mut opened = Opened::new(&mut *cx);
+        press(opened.cx, "sidebar.hosts");
+        opened.after(Duration::ZERO);
+        assert_eq!(opened.left("page"), left, "{wanted:?}");
+    }
 }

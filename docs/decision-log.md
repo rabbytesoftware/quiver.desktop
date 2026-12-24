@@ -714,3 +714,18 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 - `demo_services` gives each test a `DemoRuntime`, which ends when GPUI's test context quits. A whole run now has about
   thirty descriptors open at most, so it also fits in the 256 a Mac gives a process.
 - A test that counts what was asked on another thread first waits until it hears of it.
+
+## 2026-12-24 — Less motion when the system asks for it
+
+- The owner is a GPUI global of `quiver-ui`, and `Moment` is the only way to read a glide. So a new animation can't
+  forget to ask: it doesn't compile without a moment.
+- The spinner goes on, as Crowbar's does (`Motion::essential_loop`). The dots of a running arrow blink only as
+  decoration, so they stand on their first frame.
+- The dialogs fade in with `entered` and no longer with GPUI's `with_animation`. That wraps the dialog in an element
+  with an id, so what a person did in an open dialog would be lost when the setting changes.
+- Windows sends `WM_SETTINGCHANGE` only to top-level windows, not to message-only ones. Quiver's own windows belong to
+  GPUI, so a window that is never shown listens for it. It isn't visible, so it counts for nothing in `presence`.
+- On Linux it is read as Crowbar reads it, from GTK's settings
+  (`app/desktop/crates/webview/src/backend/native/linux/desktop_settings.rs`), and the names of `MotionPreference` are
+  those of `app/desktop/crates/platform/src/motion_preference.rs` in https://github.com/char2cs/crowbar, which is under
+  the AGPL 3.0. The settings portal isn't read, so the clock still follows `LC_TIME`.

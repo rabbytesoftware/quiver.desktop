@@ -169,6 +169,28 @@ finished is removed.
   runs. The sidebar keeps the list of the host it leaves, so both lists are there while they
   slide. A gesture of the wheel ends when no movement comes for 130 ms, because GPUI doesn't say it on every system.
 
+## Motion
+
+A person can ask their system for less motion. `quiver_platform::motion` has the answer as a `MotionPreference`, read at
+the start and told again whenever it changes:
+
+| System | What is read | How a change is heard |
+| --- | --- | --- |
+| macOS | `accessibilityDisplayShouldReduceMotion` | The workspace's notification about its display options |
+| Windows | `SPI_GETCLIENTAREAANIMATION` | `WM_SETTINGCHANGE`, in a window that is never shown, on a thread of its own |
+| Linux | `gtk-enable-animations` | The setting's notify signal, on the GTK thread |
+
+`quiver-app/src/services/motion` hands it to `quiver_ui::WantedMotion`, the only owner of it in the interface.
+Everything that moves goes through `quiver-ui/src/motion`, and no view asks by itself:
+
+- A `Glide` is read and sent off at a `Moment`, which has the time and the wanted motion. With less motion it is where it
+  belongs at every moment, also when it was on its way.
+- `glided`, `followed` and `entered` make the moment themselves. What the fingers hold follows them either way.
+- `repeating` draws what blinks, or its still form.
+- `HostPanes::slides_for` says how long a list that leaves is waited for.
+- A progress with a number shows each new number at once. The spinner and the bar without a number keep their steps,
+  because they are the only sign that work goes on.
+
 ## Starting the app
 
 The window's thread isn't a thread of the async runtime. `app::run` enters the runtime for its whole life, so a
@@ -453,13 +475,14 @@ The layers go one way: `services`, then `window`, then `menu`, then `arrow_windo
 menu: a page asks through a channel, and a native menu is given its light or dark by the caller.
 
 `quiver-platform` holds what touches AppKit, X11 or Win32 and has no GPUI (`macos/`, `linux/`, `windows/`). `quiver-app`
-touches a system directly in five places, because each needs a type of wry, muda or GTK:
+touches a system directly in six places, because each needs a type of wry, muda or GTK:
 
 - `embedded/parent/x11_lookup.rs`: Xlib, to find the arrow's window among this process's own.
 - `embedded/native/windows.rs`: WebView2, for the shortcuts, for a page that closes itself, to hear a page's
   messages, and to free the text those calls return (`take_pwstr`).
 - `embedded/native/linux/`: GTK, gdkx11 and WebKitGTK.
 - `services/native_menu/`: the system's menu, through muda or GTK.
+- `services/motion/gtk_motion.rs`: whether GTK animates (`gtk-enable-animations`), read and followed on its thread.
 - `services/native_alert/`: the system's question before something is lost, as a sheet, a GTK dialog or a task dialog.
 
 ## Windows
