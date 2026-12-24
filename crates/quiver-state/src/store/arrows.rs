@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use super::answered_read::AnsweredRead;
 use super::arrows_state::ArrowsState;
 use super::catalog_status::CatalogStatus;
+use crate::arrow_details::removal::Removal;
 use crate::domain::{ArrowEntry, ArrowState, RuntimeUpdate};
 use crate::library::rows::row_named;
 use crate::namespace::name_in;
@@ -191,6 +192,39 @@ impl ArrowStore {
         let host = host.to_owned();
         self.store
             .update(|s| s.read_answered = Some(AnsweredRead { host, number }));
+    }
+
+    pub fn is_being_removed(
+        &self,
+        arrow: &str,
+    ) -> bool {
+        self.store.read(|s| s.removals.holds(arrow))
+    }
+
+    pub fn begin_removal(
+        &self,
+        arrow: &str,
+        removal: Removal,
+    ) -> Option<u64> {
+        self.store.update_quiet(|s| s.begin_removal(arrow, removal))
+    }
+
+    pub fn removal_accepted(
+        &self,
+        number: u64,
+    ) {
+        self.store.update_quiet(|s| s.removal_accepted(number));
+    }
+
+    pub fn removal_refused(
+        &self,
+        number: u64,
+    ) {
+        self.store.update_quiet(|s| s.removals.end(number));
+    }
+
+    pub fn forget_removals(&self) {
+        self.store.update_quiet(|s| s.removals.forget_all());
     }
 
     pub fn refresh_catalog(&self) {

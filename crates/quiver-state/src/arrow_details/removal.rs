@@ -1,12 +1,8 @@
-mod removals_under_way;
-
 use crate::arrow_details::banner::{has_started, UNINSTALL};
 use crate::arrow_details::live::with_live;
 use crate::domain::{
     is_quiver_own_component, ArrowDetail, ArrowEntry, ArrowState, DownloadJob, Outcome,
 };
-
-pub use removals_under_way::RemovalsUnderWay;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Removal {

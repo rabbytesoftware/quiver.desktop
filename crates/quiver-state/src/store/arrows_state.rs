@@ -5,6 +5,8 @@ use indexmap::IndexMap;
 use super::answered_read::AnsweredRead;
 use super::catalog_status::CatalogStatus;
 use super::live_overlay::{patch_overlay, resolve_overlay, to_entry};
+use super::removals_under_way::RemovalsUnderWay;
+use crate::arrow_details::removal::Removal;
 use crate::domain::{ArrowEntry, ArrowState, RuntimeUpdate};
 use crate::persistence::ArrowCatalogRecord;
 
@@ -15,6 +17,7 @@ pub struct ArrowsState {
     pub catalog: CatalogStatus,
     pub(super) reads_begun: u64,
     pub(super) read_answered: Option<AnsweredRead>,
+    pub(super) removals: RemovalsUnderWay,
     runtime: IndexMap<String, RuntimeUpdate>,
     live_namespaces: HashSet<String>,
     pending_runtime: IndexMap<String, RuntimeUpdate>,
@@ -28,6 +31,7 @@ impl Default for ArrowsState {
             catalog: CatalogStatus::Loading,
             reads_begun: 0,
             read_answered: None,
+            removals: RemovalsUnderWay::default(),
             runtime: IndexMap::new(),
             live_namespaces: HashSet::new(),
             pending_runtime: IndexMap::new(),
@@ -38,8 +42,10 @@ impl Default for ArrowsState {
 
 impl ArrowsState {
     pub(super) fn reset(&mut self) {
+        self.removals.forget_all();
         *self = Self {
             reads_begun: self.reads_begun,
+            removals: std::mem::take(&mut self.removals),
             ..Self::default()
         };
     }
@@ -86,6 +92,7 @@ impl ArrowsState {
 
     pub(super) fn forget_live_state(&mut self) {
         self.live_namespaces.clear();
+        self.removals.forget_all();
     }
 
     fn adopt_pending(
@@ -119,6 +126,22 @@ impl ArrowsState {
         self.live_namespaces
             .retain(|namespace| arrows.contains_key(namespace));
         self.arrows = arrows;
+        self.removals.follow(&self.arrows);
+    }
+
+    pub(super) fn begin_removal(
+        &mut self,
+        arrow: &str,
+        removal: Removal,
+    ) -> Option<u64> {
+        self.removals.begin(arrow, removal, self.arrows.get(arrow))
+    }
+
+    pub(super) fn removal_accepted(
+        &mut self,
+        number: u64,
+    ) {
+        self.removals.accepted(number, &self.arrows);
     }
 
     pub(super) fn set_catalog(
@@ -149,6 +172,7 @@ impl ArrowsState {
             patch_overlay(entry, &overlay);
         }
         self.runtime.insert(overlay.namespace.clone(), overlay);
+        self.removals.follow(&self.arrows);
     }
 
     pub(super) fn apply_runtime_update(

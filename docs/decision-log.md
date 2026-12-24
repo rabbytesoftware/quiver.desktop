@@ -741,7 +741,10 @@ dashed place of an empty library.
 - A card whose arrow is in the library already moves its row to where it is dropped, and the toast says that it was there.
 - A card of an extension that is in the library moves nothing and shows no line, because the extension stays with its app.
 - Removals are asked about one after the other, whoever asks. The next question comes when the one before is answered or
-  goes away, and is left out when its arrow can't be removed any more or its removal has no answer from Core yet.
+  goes away, and is left out when its arrow can't be removed any more or is on its way out already.
+- `ArrowStore` alone knows the removals under way, because it sees every state of a row, also one that lasts a moment. One
+  begins with the yes and ends when the row uninstalls, is gone or tells of an uninstall that failed, when Core refuses,
+  and with the connection. An answer from Core that comes before the row's new state ends nothing.
 - A card of an app in the library dims its row too, because the drop moves that row.
 - Quiver knows a row whose repository is written in other capitals. The capitals of a version count.
 - The way back to a drag that nobody ended is the next move without a pressed button: a release outside the window isn't

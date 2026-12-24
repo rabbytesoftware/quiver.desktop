@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use super::{ArrowStore, CatalogStatus};
+use crate::arrow_details::removal::Removal;
 use crate::domain::{ActiveRun, ArrowOrigin, InferenceConfidence, LastReturn, Outcome};
 use crate::domain::{ArrowState, RuntimeUpdate};
 use crate::persistence::entity_cache::tests::rec;
@@ -384,4 +385,94 @@ fn a_state_that_came_before_the_new_row_wins_over_the_old_rows() {
     store.follow_replacement("a@stable", "a@nightly");
     store.set_catalog(&[record("a@nightly")]);
     assert_eq!(state_of(&store, "a@nightly"), Some(ArrowState::Ready));
+}
+
+const GAME: &str = "a@v1";
+
+fn library_with_the_game() -> ArrowStore {
+    let store = ArrowStore::default();
+    store.set_catalog(&[record(GAME)]);
+    store.apply_runtime_update(update(GAME, ArrowState::Ready));
+    store
+}
+
+fn uninstall_failed() -> RuntimeUpdate {
+    RuntimeUpdate {
+        last_return: Some(LastReturn {
+            outcome: Outcome::Failed,
+            ..success("_uninstall")
+        }),
+        ..update(GAME, ArrowState::Ready)
+    }
+}
+
+#[test]
+fn an_uninstall_is_under_way_until_the_row_says_so_in_either_order() {
+    for told in [
+        update(GAME, ArrowState::Uninstalling),
+        update(GAME, ArrowState::Absent),
+        uninstall_failed(),
+    ] {
+        for is_answered_first in [true, false] {
+            let store = library_with_the_game();
+            let number = store.begin_removal(GAME, Removal::Uninstall).unwrap();
+            assert_eq!(store.begin_removal(GAME, Removal::Uninstall), None);
+            if is_answered_first {
+                store.removal_accepted(number);
+            }
+            store.apply_runtime_update(update(GAME, ArrowState::Ready));
+            assert!(store.is_being_removed(GAME), "{told:?}");
+            store.apply_runtime_update(told.clone());
+            assert!(!store.is_being_removed(GAME), "{told:?}");
+        }
+    }
+}
+
+#[test]
+fn a_refusal_ends_only_the_removal_it_answers() {
+    let store = library_with_the_game();
+    let refused = store.begin_removal(GAME, Removal::Uninstall).unwrap();
+    store.removal_refused(refused);
+    assert!(!store.is_being_removed(GAME));
+    store.begin_removal(GAME, Removal::Uninstall).unwrap();
+    store.removal_refused(refused);
+    store.removal_accepted(refused);
+    assert!(store.is_being_removed(GAME));
+}
+
+#[test]
+fn an_arrow_leaves_the_library_with_its_row() {
+    let store = library_with_the_game();
+    let number = store.begin_removal(GAME, Removal::RemoveFromLibrary);
+    store.removal_accepted(number.unwrap());
+    store.apply_runtime_update(update(GAME, ArrowState::Absent));
+    assert!(store.is_being_removed(GAME));
+    store.set_catalog(&[record("b")]);
+    assert!(!store.is_being_removed(GAME));
+}
+
+#[test]
+fn without_a_row_the_answer_is_the_end() {
+    let store = library_with_the_game();
+    let number = store.begin_removal("b", Removal::RemoveFromLibrary);
+    store.set_catalog(&[record(GAME)]);
+    assert!(store.is_being_removed("b"));
+    store.removal_accepted(number.unwrap());
+    assert!(!store.is_being_removed("b"));
+}
+
+#[test]
+fn a_reset_and_a_new_connection_end_every_removal() {
+    for ends in [
+        ArrowStore::reset,
+        ArrowStore::forget_live_state,
+        ArrowStore::forget_removals,
+    ] {
+        let store = library_with_the_game();
+        let before = store.begin_removal(GAME, Removal::Uninstall).unwrap();
+        ends(&store);
+        assert!(!store.is_being_removed(GAME));
+        let after = store.begin_removal(GAME, Removal::Uninstall);
+        assert_eq!(after, Some(before + 1), "a late answer finds its own");
+    }
 }
