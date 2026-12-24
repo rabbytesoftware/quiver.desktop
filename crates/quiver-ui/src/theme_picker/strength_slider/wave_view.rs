@@ -5,6 +5,7 @@ use gpui::{
 };
 
 use crate::style::focus::ring;
+use crate::style::reveal::revealed;
 use crate::theme_picker::controls::drag_probe::drag_probe;
 use crate::theme_picker::look::{Look, THUMB_FILL, TRACK_FILL, WAVE_FAINT, WAVE_STRONG};
 use crate::theme_picker::picker::ThemePicker;
@@ -13,6 +14,7 @@ use crate::theme_picker::strength_slider::wave_stroke::wave_stroke;
 
 const HEIGHT: f32 = 55.0;
 const SIDE_PADDING: f32 = 10.0;
+const WAVE: &str = "theme-wave";
 const RING: f32 = 2.0;
 const TRACK_LEFT: f32 = 3.0;
 const TRACK_RIGHT: f32 = 5.0;
@@ -34,12 +36,13 @@ impl ThemePicker {
             .relative()
             .w_full()
             .h(px(HEIGHT))
-            .debug_selector(|| "theme-wave".into())
+            .debug_selector(|| WAVE.into())
             .child(track(look))
             .child(wave_stroke(inks, slid))
             .when_some(slid, |stage, shown| {
                 let thumb = thumb(look, shown, ring.unwrap_or_default());
-                stage.child(slider(&self.wave.focus, cx).child(thumb))
+                let shown = is_focused.then(|| revealed(&WAVE.into(), window, cx));
+                stage.child(slider(&self.wave.focus, cx).children(shown).child(thumb))
             });
         div().flex_1().min_w_0().px(px(SIDE_PADDING)).child(stage)
     }
