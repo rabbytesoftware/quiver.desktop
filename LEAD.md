@@ -16,3 +16,9 @@ Every fault that is found gets fixed, with a test, also a rare one. Nothing goes
 ## 18:26Z
 One point on 3c0f6f56. under_way.rs, take_all_that_failed: when WebKit reports no refusals, a real failure is held until the page closes and then never told. Tell what is still held when the page closes, the way unanswered alerts are told by a toast, and don't let a second save of the same address wait behind it. Test it with a page that reports no refusals.
 A review of 3c0f6f56 is being read meanwhile; its points may follow.
+
+## 18:28Z
+The first review of 3c0f6f56: all earlier points are fixed, two rare faults are left. Fix both with a test.
+2. Linux: services/native_alert/gtk_alert.rs:64-81 never closes its dialog when the arrow's window goes, and arrow_windows/telling.rs:29 sends the name on it to the toasts as well. The dialog ends with its window, and a file is told once.
+3. arrow_windows/hosting.rs:111 compares toasts_waiting(), which counts every toast, so with five others waiting a failed save is only logged. Count only the toasts of unsaved files.
+4. Try a real download on WebKitGTK and say in STATUS.md what you saw: that `download.destination()` is the path Quiver gave, that the file is whole, and how the one-button alert looks.
