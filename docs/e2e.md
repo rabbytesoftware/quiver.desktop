@@ -99,7 +99,7 @@ tab lights it.
 | `library` | `library.filter.{all,running,updates}`, `library.filtered-empty`, `library.empty`, `library.empty.search` |
 | `recommended` | `recommended.chip.all`, `recommended.chip.<tag>`, `recommended.empty` |
 | `collections` | `collections.empty` |
-| `collection` | `collection.follow` (state `checked`), `collection.unresolved.<ns>` |
+| `collection` | `collection.follow`, `collection.unfollow` (state `checked`), `collection.unresolved.<ns>` |
 | `search` (also an app's extensions) | `search.count`, `search.sort.{relevance,name,stars}`, `search.for.field`, `search.for.clear`, `search.for.<ns>`, `search.facet.{type,tag,host}.<value>`, `search.facets.clear`, `search.shelf.{vault,network}`, `search.sources`, `search.inspector`, `search.empty`, `search.error`, `search.error.retry` |
 | `downloads` | `downloads.current.banner`, `downloads.{pause,resume,now,cancel}`, `downloads.progress`, `downloads.now.<ns>`, `downloads.cancel.<ns>`, `downloads.again.<job>`, `downloads.clear`, `downloads.empty` |
 
@@ -126,7 +126,7 @@ A row that shows a value has it as the label of `<row>.value`.
 | Under the banner | `arrow.open-settings`, `arrow.open-inspect`, `arrow.parent`, `arrow.auto-made`, `arrow.link.<link>` |
 | Side card | `arrow.version.{channel,version}` (before the arrow is in the library), `arrow.own-versions`, `arrow.build-match`, `arrow.runs-on`, `arrow.requirements`, `arrow.network`, `arrow.maintainers` |
 | Extensions | `arrow.extensions`, `arrow.extensions.search`, `arrow.extensions.kind.<kind>`, `arrow.extensions.open-in-search`, `arrow.extensions.none` |
-| Settings | `arrow.settings`, `arrow.settings.{general,variables,version,extensions,dependencies}` (state `selected`), `arrow.settings.value.<variable>` (state `value=<value>`, empty for a secret), `arrow.settings.version.{channel,version}`, `arrow.settings.{apply,cancel,close,update,uninstall,remove,ask-again}` |
+| Settings | `arrow.settings`, `arrow.settings.{general,variables,version,extensions,dependencies}` (state `selected`), `arrow.settings.value.<variable>` (state `value=<value>`, empty for a secret), `arrow.settings.version.{channel,version}`, `arrow.settings.{apply,cancel,close,update,uninstall,remove,ask-again}`, for an extension `arrow.settings.<action>.<ns>`, `arrow.settings.uninstall.<ns>` and what it offers after a refusal, `arrow.settings.<action>-anyway.<ns>` or `arrow.settings.configure.<ns>` |
 | Inspect | `arrow.inspect`, `arrow.inspect.{what-it-does,manifest}` (state `selected`), `arrow.inspect.platform`, `arrow.inspect.close` |
 
 The window of an arrow is not on the bridge. The scenarios see it in `state.dump` (`arrowWindows`) and in the tree of

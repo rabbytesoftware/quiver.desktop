@@ -6,10 +6,12 @@ use serde_json::json;
 
 use super::{turn, ALONE};
 use crate::model::AppModel;
+use crate::views::arrow_page::inspect_dialog::INSPECT;
 use crate::views::arrow_page::settings_dialog::SETTINGS;
 use crate::views::arrow_page::testing::{page_shown, PageRig};
 use crate::views::starting::testing::{press, press_key, PageAndModals, STOP_GAME, UNINSTALL_GAME};
 
+const INSTALL_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/install";
 const PLACE_OF_THE_MAIN_ACTION: usize = 2;
 const PLACE_OF_SETTINGS: usize = 4;
 
@@ -58,5 +60,11 @@ async fn after_an_uninstall_the_keyboard_is_on_settings_and_not_on_install(
     turn(&app, ArrowState::Absent, window);
     assert!(!app.read_with(window, |app, _| is_asked(app)));
     press_key(window, "enter");
+    press_key(window, "enter");
     assert!(app.read_with(window, |app, _| is_asked(app)));
+    press_key(window, "escape");
+    press_key(window, "tab");
+    press_key(window, "enter");
+    assert!(app.read_with(window, |app, _| app.modals.is_open(INSPECT)));
+    assert_eq!(core.calls_to(Method::Post, INSTALL_GAME), 0);
 }
