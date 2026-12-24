@@ -128,7 +128,14 @@ A `removed` message deletes at once. Values of an arrow that was never in the li
 in before it is added.
 
 After a switch, the file names the account a secret still has. The secret gets its new account at the next chance, so a
-locked keychain never loses it. A secret that couldn't be deleted is listed in the file and deleted later.
+locked keychain never loses it. No secret is written to an account that another version still uses:
+
+- Saving a sensitive value finishes the pending renames first. If that fails, the value is kept for the next run.
+- A rename waits until its new account is free, so a chain of switches is renamed from its end.
+- Two versions that traded places wait for each other. Both secrets can still be read from where they are. A new value for
+  one of them is kept for the next run, and that frees an account.
+
+A secret that couldn't be deleted is listed in the file and deleted later.
 
 ### Hosts without the new routes
 

@@ -1,3 +1,4 @@
+mod accounts;
 mod finished_switches;
 mod library;
 mod replaced;

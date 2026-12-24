@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -8,6 +8,7 @@ use super::{SecretName, Secrets};
 pub struct MemorySecrets {
     values: Arc<Mutex<BTreeMap<SecretName, String>>>,
     refuses: Arc<AtomicBool>,
+    unreadable: Arc<Mutex<BTreeSet<SecretName>>>,
 }
 
 impl MemorySecrets {
@@ -24,6 +25,20 @@ impl MemorySecrets {
 
     pub fn accept(&self) {
         self.refuses.store(false, Ordering::SeqCst);
+        self.unreadable().clear();
+    }
+
+    pub fn refuse_to_read(
+        &self,
+        name: &SecretName,
+    ) {
+        self.unreadable().insert(name.clone());
+    }
+
+    fn unreadable(&self) -> MutexGuard<'_, BTreeSet<SecretName>> {
+        self.unreadable
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     fn open(&self) -> Result<MutexGuard<'_, BTreeMap<SecretName, String>>, String> {
@@ -39,6 +54,9 @@ impl Secrets for MemorySecrets {
         &self,
         name: &SecretName,
     ) -> Result<Option<String>, String> {
+        if self.unreadable().contains(name) {
+            return Err("this secret can't be read".into());
+        }
         Ok(self.open()?.get(name).cloned())
     }
 

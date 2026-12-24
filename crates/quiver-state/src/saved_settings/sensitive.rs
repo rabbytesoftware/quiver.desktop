@@ -5,6 +5,7 @@ use crate::domain::ArrowVariable;
 use crate::Error;
 
 const NOTHING: &str = "";
+const ACCOUNT_IN_USE: &str = "its account still has the secret of another version";
 
 pub fn is_sensitive(variable: &ArrowVariable) -> bool {
     variable.sensitive == Some(true)
@@ -21,14 +22,28 @@ fn refused(
 }
 
 impl SavedSettings {
+    fn write_secret(
+        &self,
+        name: &SecretName,
+        value: &str,
+    ) -> crate::Result<()> {
+        self.rename_moved(&name.host)?;
+        if self.read_host(&name.host)?.is_used_by_another(name) {
+            return Err(refused(name, ACCOUNT_IN_USE.into()));
+        }
+        self.secrets
+            .set(name, value)
+            .map_err(|message| refused(name, message))
+    }
+
     pub(super) fn save_sensitive(
         &self,
         name: &SecretName,
         value: &str,
     ) -> crate::Result<SaveOutcome> {
         let using = hold(&self.using_keychain);
-        if let Err(message) = self.secrets.set(name, value) {
-            log::warn!("saved settings: {}: {message}", name.variable);
+        if let Err(err) = self.write_secret(name, value) {
+            log::warn!("saved settings: {err}");
             self.for_next_run
                 .update(|kept| kept.insert(name.clone(), value.into()));
             self.save_ordinary(name, NOTHING)?;
@@ -144,12 +159,14 @@ impl SavedSettings {
         &self,
         host: &str,
     ) -> crate::Result<()> {
-        for name in self.read_host(host)?.to_delete {
+        let saved = self.read_host(host)?;
+        let unused = saved.to_delete.iter().filter(|name| !saved.is_used(name));
+        for name in unused {
             self.secrets
-                .delete(&name)
-                .map_err(|message| refused(&name, message))?;
+                .delete(name)
+                .map_err(|message| refused(name, message))?;
             self.change_host(host, |saved| {
-                saved.to_delete.remove(&name);
+                saved.to_delete.remove(name);
             })?;
         }
         Ok(())
@@ -176,12 +193,8 @@ impl SavedSettings {
         &self,
         host: &str,
     ) -> crate::Result<()> {
-        for (arrow, saved) in self.read_host(host)?.arrows {
-            let moved = saved.keychain.iter().filter(|(_, owner)| **owner != arrow);
-            for (variable, owner) in moved {
-                let from = SecretName::new(host, owner, variable);
-                self.rename_secret(&from, &SecretName::new(host, &arrow, variable))?;
-            }
+        while let Some((from, to)) = self.read_host(host)?.next_rename(host) {
+            self.rename_secret(&from, &to)?;
         }
         Ok(())
     }
