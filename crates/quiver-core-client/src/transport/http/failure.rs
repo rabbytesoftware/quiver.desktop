@@ -4,11 +4,13 @@ use std::iter::{once, successors};
 
 use crate::Error;
 
-pub(crate) fn failure(error: &reqwest::Error) -> Error {
-    let below = causes(error).map(ToString::to_string);
+pub(crate) fn failure(error: reqwest::Error) -> Error {
+    let place = place_of_a_tls_failure(&error);
+    let error = error.without_url();
+    let below = causes(&error).map(ToString::to_string);
     let reason: Vec<String> = once(error.to_string()).chain(below).collect();
     let reason = reason.join(": ");
-    if let Some((host, port)) = place_of_a_tls_failure(error) {
+    if let Some((host, port)) = place {
         return Error::Tls { host, port, reason };
     }
     if error.is_connect() {
@@ -43,7 +45,7 @@ mod tests {
     use crate::transport::http::test_authority::TestAuthority;
 
     async fn failure_at(address: &str) -> Error {
-        failure(&reqwest::get(address).await.unwrap_err())
+        failure(reqwest::get(address).await.unwrap_err())
     }
 
     #[tokio::test]
@@ -58,5 +60,15 @@ mod tests {
         );
         let nobody = failure_at("https://127.0.0.1:1").await;
         assert!(matches!(nobody, Error::Connect(_)), "{nobody:?}");
+    }
+
+    #[tokio::test]
+    async fn a_failure_names_no_address() {
+        let secret = "https://127.0.0.1:1/v0/ui/chat/?token=secret";
+        let said = failure_at(secret).await.to_string();
+        assert!(
+            !said.contains("secret") && !said.contains("https://"),
+            "{said}"
+        );
     }
 }

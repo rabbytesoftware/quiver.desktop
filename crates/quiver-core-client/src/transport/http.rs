@@ -177,16 +177,13 @@ impl Transport for HttpTransport {
 
         let resp = match out.send().await {
             Ok(resp) => resp,
-            Err(error) => return Err(failure(&error)),
+            Err(error) => return Err(failure(error)),
         };
         let status = resp.status();
         self.refuse_a_move(&resp)?;
         let mut headers = resp.headers().clone();
         redirects::name_places_as_core_does(&self.base_url, &mut headers);
-        let bytes = resp
-            .bytes()
-            .await
-            .map_err(|e| Error::Protocol(e.to_string()))?;
+        let bytes = resp.bytes().await.map_err(failure)?;
 
         let mut builder = Response::builder().status(status);
         if let Some(h) = builder.headers_mut() {
@@ -228,7 +225,7 @@ impl Transport for HttpTransport {
 
         let mut resp = match out.send().await {
             Ok(resp) => resp,
-            Err(error) => return Err(failure(&error)),
+            Err(error) => return Err(failure(error)),
         };
         self.refuse_a_move(&resp)?;
         let status = resp.status().as_u16();
@@ -241,7 +238,7 @@ impl Transport for HttpTransport {
                     chunk = resp.chunk() => match chunk {
                         Ok(Some(bytes)) => Ok(bytes.to_vec()),
                         Ok(None) => return,
-                        Err(e) => Err(Error::Protocol(e.to_string())),
+                        Err(error) => Err(failure(error)),
                     },
                 };
                 let failed = item.is_err();

@@ -430,4 +430,8 @@ Supersedes 2026-11-10. From the RFC of the new look:
   `web_client` trusts that authority in this crate's tests only. The check of the certificate stays on.
 - `drain_request` reads a whole request before a test server answers. A socket closed with unread data is reset, and on
   Windows the client then loses the answer.
+- Log lines name a remote by its id, never by its address, and a path without its query: an arrow's page may keep a
+  token there. Errors of reqwest lose their address for the same reason. What Core writes to its standard output is
+  logged at debug, because Core keeps a log of its own; its error output stays a warning, because the reason of a failed
+  start comes out there.
 - A pairing code is redeemed without a token. There is none yet: the answer to the code is where the token comes from.

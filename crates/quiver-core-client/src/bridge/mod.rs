@@ -152,18 +152,18 @@ impl WsBridgeManager {
     }
 }
 
-/// Open a WebSocket over the active connection's transport for `path` (a full
-/// `/v0/...` route) and start streaming its frames to `on_message`. Each text frame
-/// is forwarded RAW — the whole DTO object — because the frontend parses the
-/// complete frame itself.
-///
-/// This is the transport half of `ws_open`, free of any UI state so it can be
-/// driven directly against a real server.
-///
-/// Returns the reader task's handle. The app ignores it — the connection outlives the
-/// call — but it is the only honest signal that a retired connection has finished
-/// letting go of its socket, so tests block on it rather than on a peer that may never
-/// react (which is exactly the case cancellation exists for).
+fn not_opened(
+    path: &str,
+    error: Error,
+) -> Error {
+    let (path, _) = path.split_once('?').unwrap_or((path, ""));
+    log::error!("ws_open: opening {path} failed: {error}");
+    Error::OpenWs {
+        path: path.to_owned(),
+        source: Box::new(error),
+    }
+}
+
 pub async fn open_bridge<S: FrameSink>(
     transport: &dyn Transport,
     conn_id: String,
@@ -171,16 +171,10 @@ pub async fn open_bridge<S: FrameSink>(
     on_message: S,
     manager: &WsBridgeManager,
 ) -> Result<tokio::task::JoinHandle<()>> {
-    // The transport owns the dial and the upgrade: which host, which scheme and which
-    // credentials those need is exactly what differs between a local unix socket and
-    // a remote https peer, and the bridge is deliberately ignorant of all of it.
-    let ws = transport.open_ws(&path).await.map_err(|e| {
-        log::error!("ws_open: opening {path} failed: {e}");
-        Error::OpenWs {
-            path: path.clone(),
-            source: Box::new(e),
-        }
-    })?;
+    let ws = transport
+        .open_ws(&path)
+        .await
+        .map_err(|error| not_opened(&path, error))?;
     let (mut write, mut read) = ws.split();
 
     // Writer task: drain the mpsc and push frames at the socket one at a time. It

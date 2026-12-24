@@ -61,8 +61,7 @@ async fn ask(place: Url) -> Result<Response> {
         .timeout(ANSWERS_WITHIN)
         .build()
         .map_err(|error| Error::Health(error.to_string()))?;
-    let answer = client.get(place).send().await;
-    answer.map_err(|error| failure(&error))
+    client.get(place).send().await.map_err(failure)
 }
 
 fn has_moved(answer: &Response) -> bool {

@@ -73,8 +73,8 @@ impl QuiverConnection for RemoteConnection {
         events: &dyn EventSink,
     ) -> CoreStatus {
         log::info!(
-            "[remote] starting — url: {:?}, api: {}",
-            self.config.url,
+            "[remote] {} starts, api: {}",
+            self.config.id,
             self.config.api_version
         );
         events.emit_core_status(CoreStatus::Starting);

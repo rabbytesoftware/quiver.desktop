@@ -31,6 +31,7 @@ impl AddressBook for MovedAddress {
         address: &str,
     ) -> Result<()> {
         self.remotes.move_to(&self.id, address)?;
+        log::info!("[remote] {} moved to https", self.id);
         tokio::spawn(self.clone().tell());
         Ok(())
     }
