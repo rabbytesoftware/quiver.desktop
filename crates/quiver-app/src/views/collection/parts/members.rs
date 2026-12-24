@@ -66,8 +66,10 @@ mod tests {
     use crate::views::showing::{app_of_the_boards, is_shown, show};
 
     #[gpui::test]
-    fn a_member_that_did_not_resolve_keeps_its_place_among_the_cards(cx: &mut TestAppContext) {
-        let app = app_of_the_boards(cx);
+    async fn a_member_that_did_not_resolve_keeps_its_place_among_the_cards(
+        cx: &mut TestAppContext
+    ) {
+        let app = app_of_the_boards(cx).await;
         let shown = app.clone();
         let (_, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
         for cell in [

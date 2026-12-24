@@ -5,8 +5,6 @@ use gpui::{App, Modifiers, MouseButton, VisualTestContext, Window};
 use quiver_ui::{install_menu, MenuLine, MenuPlace, PickFn, SystemMenu};
 use tokio::sync::Notify;
 
-use crate::demo::testing::TestWaker;
-
 type OpenMenu = (Vec<MenuLine>, PickFn);
 
 #[derive(Clone, Default)]
@@ -14,7 +12,6 @@ pub(crate) struct MenuInHand {
     open: Rc<RefCell<Option<OpenMenu>>>,
     opened: Rc<Notify>,
     place: Rc<Cell<MenuPlace>>,
-    waker: TestWaker,
 }
 
 impl SystemMenu for MenuInHand {
@@ -44,16 +41,12 @@ fn label(line: &MenuLine) -> Option<&str> {
 
 impl MenuInHand {
     pub(crate) fn install(cx: &mut App) -> Self {
-        let menu = Self {
-            waker: TestWaker::of(cx),
-            ..Self::default()
-        };
+        let menu = Self::default();
         install_menu(cx, menu.clone());
         menu
     }
 
     pub(crate) async fn opened(&self) {
-        self.waker.learn().await;
         while self.open.borrow().is_none() {
             self.opened.notified().await;
         }

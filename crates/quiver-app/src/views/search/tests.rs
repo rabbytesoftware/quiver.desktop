@@ -26,8 +26,8 @@ pub(super) fn show<'a>(
 }
 
 #[gpui::test]
-fn an_answer_is_told_apart_by_what_is_in_the_library(cx: &mut TestAppContext) {
-    let app = app_of_the_boards(cx);
+async fn an_answer_is_told_apart_by_what_is_in_the_library(cx: &mut TestAppContext) {
+    let app = app_of_the_boards(cx).await;
     let (view, window) = show(&app, SearchPath::everything("rust"), cx);
     let model = view.read_with(window, |view, _| view.results.clone());
     assert_eq!((model.vault.len(), model.network.len()), (1, 1));
@@ -36,8 +36,8 @@ fn an_answer_is_told_apart_by_what_is_in_the_library(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_page_of_an_app_goes_back_to_the_app(cx: &mut TestAppContext) {
-    let app = app_of_the_boards(cx);
+async fn the_page_of_an_app_goes_back_to_the_app(cx: &mut TestAppContext) {
+    let app = app_of_the_boards(cx).await;
     let parent = AppInField {
         namespace: "github.com/rabbyte/minecraft".into(),
         name: "Minecraft Server".into(),

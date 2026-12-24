@@ -53,8 +53,8 @@ mod tests {
     use crate::demo::testing::demo_app;
 
     #[gpui::test]
-    fn each_answer_is_told_with_the_name_of_the_collection(cx: &mut TestAppContext) {
-        let app = demo_app(cx);
+    async fn each_answer_is_told_with_the_name_of_the_collection(cx: &mut TestAppContext) {
+        let app = demo_app(cx).await;
         let refused = || Err(Error::HostChanged);
         for (is_followed, answer, kind, words) in [
             (true, Ok(()), ToastKind::Success, "Following Game Servers"),

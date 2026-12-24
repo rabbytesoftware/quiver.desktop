@@ -7,8 +7,8 @@ use super::testing::*;
 use crate::model::{AppModel, OpenedCard, Route};
 
 #[gpui::test]
-fn a_pressed_card_grows_whole_into_the_banner_of_its_page(cx: &mut TestAppContext) {
-    let (app, cx) = library(cx);
+async fn a_pressed_card_grows_whole_into_the_banner_of_its_page(cx: &mut TestAppContext) {
+    let (app, cx) = library(cx).await;
     let card = bounds(CARD, cx);
     press(CARD, cx);
     assert!(is_flying(&app, cx));
@@ -25,7 +25,7 @@ fn a_pressed_card_grows_whole_into_the_banner_of_its_page(cx: &mut TestAppContex
 }
 
 #[gpui::test]
-fn a_press_a_resize_and_another_page_end_the_flight(cx: &mut TestAppContext) {
+async fn a_press_a_resize_and_another_page_end_the_flight(cx: &mut TestAppContext) {
     type Interruption = fn(&Entity<AppModel>, &mut VisualTestContext);
     let ends: [(&str, Interruption); 3] = [
         ("a press", |_, cx| {
@@ -40,7 +40,7 @@ fn a_press_a_resize_and_another_page_end_the_flight(cx: &mut TestAppContext) {
         }),
     ];
     for (name, end) in ends {
-        let (app, window) = pressed(cx);
+        let (app, window) = pressed(cx).await;
         draw_after(HALFWAY, window);
         assert!(is_flying(&app, window), "{name}");
         end(&app, window);
@@ -50,8 +50,8 @@ fn a_press_a_resize_and_another_page_end_the_flight(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_page_without_a_banner_is_only_shown(cx: &mut TestAppContext) {
-    let (app, cx) = library(cx);
+async fn a_page_without_a_banner_is_only_shown(cx: &mut TestAppContext) {
+    let (app, cx) = library(cx).await;
     let nowhere = OpenedCard::example("github.com/acme/gone", CARD);
     let takes_off = app.read_with(cx, |app, _| app.flight.place_of(CARD).is_some());
     assert!(takes_off);
@@ -61,13 +61,16 @@ fn a_page_without_a_banner_is_only_shown(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_page_opened_without_its_card_has_no_flight(cx: &mut TestAppContext) {
-    let (app, cx) = library(cx);
+async fn a_page_reached_without_a_card_is_only_shown_and_flies_home_too(cx: &mut TestAppContext) {
+    let (app, cx) = library(cx).await;
     move_to(0.0, 0.0, cx);
     app.update(cx, |app, cx| {
         app.navigate(Route::arrow("github.com/rabbyte/factorio"), cx);
     });
     assert!(!is_flying(&app, cx));
+    draw_after(Duration::ZERO, cx);
+    let banner = bounds(BANNER, cx);
     go_back(&app, cx);
-    assert!(!is_flying(&app, cx));
+    assert!(is_flying(&app, cx));
+    assert_eq!(bounds(PICTURE, cx), banner);
 }

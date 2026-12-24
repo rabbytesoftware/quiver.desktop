@@ -242,10 +242,10 @@ mod tests {
         }
     }
 
-    fn open(
+    async fn open(
         cx: &mut TestAppContext
     ) -> (Entity<AppModel>, Entity<WindowLook>, &mut VisualTestContext) {
-        let app = demo_app(cx);
+        let app = demo_app(cx).await;
         let mode = Mode::Light;
         cx.update(|cx| {
             let tokens = Tokens::neutral(mode, BACKING);
@@ -297,8 +297,10 @@ mod tests {
     }
 
     #[gpui::test]
-    fn auto_wears_what_the_page_names_and_else_the_last_arrow_opened(cx: &mut TestAppContext) {
-        let (app, _, cx) = open(cx);
+    async fn auto_wears_what_the_page_names_and_else_the_last_arrow_opened(
+        cx: &mut TestAppContext
+    ) {
+        let (app, _, cx) = open(cx).await;
         go(&app, Route::Library, cx);
         assert_eq!(worn_tint(&app, cx), Tint::UNFOCUSED, "nothing opened yet");
         open_arrow(&app, None, cx);
@@ -317,11 +319,11 @@ mod tests {
     }
 
     #[gpui::test]
-    fn art_that_failed_is_read_again_when_its_page_is_opened_again(cx: &mut TestAppContext) {
+    async fn art_that_failed_is_read_again_when_its_page_is_opened_again(cx: &mut TestAppContext) {
         let host = Arc::new(DownAtFirst::default());
         let client = host.clone();
         cx.update(|cx| cx.set_http_client(client));
-        let (app, _, cx) = open(cx);
+        let (app, _, cx) = open(cx).await;
         let icon = Some("https://example.com/icon.svg".to_owned());
         open_arrow(&app, icon.clone(), cx);
         app.update(cx, |_, cx| cx.notify());
@@ -336,8 +338,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_window_keeps_the_backing_it_was_made_with(cx: &mut TestAppContext) {
-        let (app, _, cx) = open(cx);
+    async fn the_window_keeps_the_backing_it_was_made_with(cx: &mut TestAppContext) {
+        let (app, _, cx) = open(cx).await;
         app.update(cx, |app, cx| {
             app.theme.choice.mode = ThemeMode::Manual;
             app.theme.choice.manual.scheme = Scheme::Dark;
@@ -349,8 +351,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn manual_takes_the_window_from_the_art_at_once(cx: &mut TestAppContext) {
-        let (app, look, cx) = open(cx);
+    async fn manual_takes_the_window_from_the_art_at_once(cx: &mut TestAppContext) {
+        let (app, look, cx) = open(cx).await;
         app.update(cx, |app, cx| {
             app.theme.choice.mode = ThemeMode::Manual;
             app.theme.choice.manual.scheme = Scheme::Dark;

@@ -7,7 +7,7 @@ use quiver_state::settings::RemoteControl;
 use quiver_state::sidebar::HostCrossing;
 use quiver_theme::Mode;
 
-use crate::demo::testing::{demo_services, TestWaker};
+use crate::demo::testing::demo_services;
 use crate::model::AppModel;
 use crate::window::testing::wear;
 
@@ -29,8 +29,7 @@ fn remote(
 
 pub(crate) async fn app_with_lab(cx: &mut TestAppContext) -> (Entity<AppModel>, Arc<FakeBackend>) {
     cx.executor().allow_parking();
-    let mut services = demo_services(cx);
-    cx.update(TestWaker::of).learn().await;
+    let mut services = demo_services(cx).await;
     let backend = Arc::new(FakeBackend::new());
     Arc::get_mut(&mut services).unwrap().backend = backend.clone();
     let hosts = vec![

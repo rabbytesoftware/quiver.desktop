@@ -38,9 +38,9 @@ fn choose(
 }
 
 #[gpui::test]
-fn the_menu_of_the_sidebar_hides_it_moves_it_and_goes_to_settings(cx: &mut TestAppContext) {
+async fn the_menu_of_the_sidebar_hides_it_moves_it_and_goes_to_settings(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
-    let (app, _, cx) = open(cx);
+    let (app, _, cx) = open(cx).await;
     app.update(cx, |app, _| app.remote_control = RemoteControl::On);
     right_click("sidebar.tree", cx);
     assert_eq!(
@@ -71,9 +71,9 @@ fn the_menu_of_the_sidebar_hides_it_moves_it_and_goes_to_settings(cx: &mut TestA
 }
 
 #[gpui::test]
-fn the_menu_of_a_folder_names_it_adds_one_and_removes_it(cx: &mut TestAppContext) {
+async fn the_menu_of_a_folder_names_it_adds_one_and_removes_it(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
-    let (app, _, cx) = open(cx);
+    let (app, _, cx) = open(cx).await;
     choose("sidebar.folder.folder-1", "Rename", &menu, cx);
     cx.simulate_input("Games");
     cx.simulate_keystrokes("enter");
@@ -88,7 +88,7 @@ fn the_menu_of_a_folder_names_it_adds_one_and_removes_it(cx: &mut TestAppContext
 #[gpui::test]
 async fn a_row_moves_to_a_folder_to_a_new_one_and_out_again(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
-    let (app, _, cx) = open(cx);
+    let (app, _, cx) = open(cx).await;
     let row = "sidebar.row.github.com/acme/other";
     let folder_of = |cx: &VisualTestContext| {
         let tree = tree_of(&app, cx);
@@ -189,9 +189,9 @@ fn go_to_another_host(
 }
 
 #[gpui::test]
-fn a_menu_of_one_host_changes_nothing_on_another(cx: &mut TestAppContext) {
+async fn a_menu_of_one_host_changes_nothing_on_another(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
-    let (app, _, cx) = open(cx);
+    let (app, _, cx) = open(cx).await;
     right_click("sidebar.folder.folder-1", cx);
     go_to_another_host(&app, cx);
     menu.pick("New folder", cx);
@@ -199,9 +199,9 @@ fn a_menu_of_one_host_changes_nothing_on_another(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn what_is_about_the_sidebar_works_after_the_host_changed(cx: &mut TestAppContext) {
+async fn what_is_about_the_sidebar_works_after_the_host_changed(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
-    let (app, _, cx) = open(cx);
+    let (app, _, cx) = open(cx).await;
     right_click("sidebar.tree", cx);
     go_to_another_host(&app, cx);
     menu.pick("Hide Sidebar", cx);
@@ -228,9 +228,9 @@ async fn the_menu_key_opens_the_menu_of_an_arrow_too(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_menu_of_the_focused_row_opens_with_the_keyboard(cx: &mut TestAppContext) {
+async fn the_menu_of_the_focused_row_opens_with_the_keyboard(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
-    let (app, sidebar, cx) = open(cx);
+    let (app, sidebar, cx) = open(cx).await;
     cx.update(|window, cx| {
         sidebar.update(cx, |sidebar, cx| sidebar.name_folder(FOLDER, window, cx));
     });

@@ -11,8 +11,8 @@ use crate::views::menus;
 
 const WINDOW: (f32, f32) = (1440.0, 3200.0);
 
-pub fn app_of_the_boards(cx: &mut TestAppContext) -> Entity<AppModel> {
-    let app = demo_app(cx);
+pub async fn app_of_the_boards(cx: &mut TestAppContext) -> Entity<AppModel> {
+    let app = demo_app(cx).await;
     cx.update(|cx| {
         let (mode, backing) = (Mode::Light, Backing::Opaque);
         quiver_ui::install(cx, mode, backing, &Tokens::neutral(mode, backing));

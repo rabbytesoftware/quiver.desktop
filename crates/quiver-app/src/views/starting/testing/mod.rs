@@ -19,7 +19,6 @@ use serde_json::json;
 use tokio::sync::mpsc;
 
 use self::no_release::NoRelease;
-use crate::demo::testing::TestWaker;
 use crate::model::AppModel;
 
 pub use self::modals_of::ModalsOf;
@@ -62,8 +61,7 @@ pub async fn core_app_saving(
     cx: &mut TestAppContext,
 ) -> (Entity<AppModel>, FakeCoreApi) {
     cx.executor().allow_parking();
-    let mut services = crate::demo::testing::demo_services(cx);
-    cx.update(TestWaker::of).learn().await;
+    let mut services = crate::demo::testing::demo_services(cx).await;
     let core = core_with_the_game();
     let api: Arc<dyn CoreApi> = Arc::new(core.clone());
     let wired = Arc::get_mut(&mut services).unwrap();

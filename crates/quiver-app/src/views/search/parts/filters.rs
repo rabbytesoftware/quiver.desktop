@@ -114,8 +114,8 @@ mod tests {
     use crate::views::showing::{app_of_the_boards, click, is_shown};
 
     #[gpui::test]
-    fn a_tag_narrows_the_answer_and_clear_brings_it_back(cx: &mut TestAppContext) {
-        let app = app_of_the_boards(cx);
+    async fn a_tag_narrows_the_answer_and_clear_brings_it_back(cx: &mut TestAppContext) {
+        let app = app_of_the_boards(cx).await;
         let (view, window) = show(&app, SearchPath::everything("server"), cx);
         let count =
             |window: &mut VisualTestContext| view.read_with(window, |view, _| view.results.count);

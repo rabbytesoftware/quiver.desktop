@@ -72,8 +72,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn each_file_that_could_not_be_read_is_told_once_and_in_turn(cx: &mut TestAppContext) {
-        let mut services = demo_services(cx);
+    async fn each_file_that_could_not_be_read_is_told_once_and_in_turn(cx: &mut TestAppContext) {
+        let mut services = demo_services(cx).await;
         let library = damaged_library();
         let wired = Arc::get_mut(&mut services).unwrap();
         wired.saved = damaged_settings();

@@ -15,8 +15,8 @@ pub(super) const WIDTH: f32 = 1200.0;
 pub(super) const HEIGHT: f32 = 800.0;
 const SLIDE: Duration = Duration::from_millis(200);
 
-pub(super) fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
-    let app = demo_app(cx);
+pub(super) async fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
+    let app = demo_app(cx).await;
     open_with(app, cx)
 }
 

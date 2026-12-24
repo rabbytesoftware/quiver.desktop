@@ -176,8 +176,8 @@ mod tests {
     use crate::demo::testing::demo_app;
     use crate::model::Route;
 
-    fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
-        let app = demo_app(cx);
+    async fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
+        let app = demo_app(cx).await;
         cx.update(|cx| {
             let tokens = Tokens::neutral(Mode::Light, Backing::Opaque);
             quiver_ui::install(cx, Mode::Light, Backing::Opaque, &tokens);
@@ -208,8 +208,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_editor_shows_in_manual_and_what_it_makes_is_kept(cx: &mut TestAppContext) {
-        let (app, cx) = open(cx);
+    async fn the_editor_shows_in_manual_and_what_it_makes_is_kept(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx).await;
         assert!(cx.debug_bounds("theme-field").is_none(), "in Auto");
         press("settings.theme.manual", cx);
         press("theme-swatch-0-0", cx);
@@ -229,8 +229,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_side_picked_moves_the_sidebar(cx: &mut TestAppContext) {
-        let (app, cx) = open(cx);
+    async fn the_side_picked_moves_the_sidebar(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx).await;
         press("settings.side.right", cx);
         let side = app.read_with(cx, |app, _| app.shell.sidebar_side);
         assert_eq!(side, SidebarSide::Right);

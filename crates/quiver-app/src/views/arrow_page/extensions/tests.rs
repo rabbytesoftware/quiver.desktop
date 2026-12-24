@@ -8,8 +8,8 @@ use quiver_state::core_api::FakeCoreApi;
 
 const APP: &str = "github.com/rabbyte/minecraft";
 
-fn app_page(cx: &mut TestAppContext) -> PageRig<'_> {
-    let app = crate::views::showing::app_of_the_boards(cx);
+async fn app_page(cx: &mut TestAppContext) -> PageRig<'_> {
+    let app = crate::views::showing::app_of_the_boards(cx).await;
     page_of(app, FakeCoreApi::new(), APP, cx)
 }
 
@@ -32,8 +32,8 @@ fn type_words(
 }
 
 #[gpui::test]
-fn typing_looks_among_the_extensions_of_the_app(cx: &mut TestAppContext) {
-    let mut rig = app_page(cx);
+async fn typing_looks_among_the_extensions_of_the_app(cx: &mut TestAppContext) {
+    let mut rig = app_page(cx).await;
     let before = shelf(&rig);
     type_words(&mut rig, "biomes");
     let found = shelf(&rig);
@@ -47,8 +47,8 @@ fn typing_looks_among_the_extensions_of_the_app(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_kind_narrows_what_was_found(cx: &mut TestAppContext) {
-    let mut rig = app_page(cx);
+async fn a_kind_narrows_what_was_found(cx: &mut TestAppContext) {
+    let mut rig = app_page(cx).await;
     type_words(&mut rig, "s");
     assert_eq!(shelf(&rig).chosen, 0);
     press(rig.window, "arrow.extensions.kind.world");
@@ -59,8 +59,8 @@ fn a_kind_narrows_what_was_found(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_cross_clears_the_field(cx: &mut TestAppContext) {
-    let mut rig = app_page(cx);
+async fn the_cross_clears_the_field(cx: &mut TestAppContext) {
+    let mut rig = app_page(cx).await;
     let before = shelf(&rig);
     type_words(&mut rig, "biomes");
     press(rig.window, "arrow.extensions-clear");
@@ -69,8 +69,8 @@ fn the_cross_clears_the_field(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn enter_and_the_link_go_on_to_the_search_page(cx: &mut TestAppContext) {
-    let mut rig = app_page(cx);
+async fn enter_and_the_link_go_on_to_the_search_page(cx: &mut TestAppContext) {
+    let mut rig = app_page(cx).await;
     type_words(&mut rig, "biomes");
     let words = |rig: &PageRig<'_>| {
         let route = rig
@@ -93,8 +93,8 @@ fn enter_and_the_link_go_on_to_the_search_page(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_header_goes_on_below_itself_when_the_window_is_narrow(cx: &mut TestAppContext) {
-    let mut rig = app_page(cx);
+async fn the_header_goes_on_below_itself_when_the_window_is_narrow(cx: &mut TestAppContext) {
+    let mut rig = app_page(cx).await;
     type_words(&mut rig, "s");
     for (width, is_one_line) in [(1440.0, true), (800.0, false)] {
         rig.in_a_window_of(width);

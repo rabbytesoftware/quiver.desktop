@@ -100,8 +100,8 @@ fn parent() -> AppInField {
 
 #[gpui::test]
 #[ignore = "a measurement for docs/performance.md, run by hand"]
-fn hovering_over_cards_with_a_thousand_arrows(cx: &mut TestAppContext) {
-    let app = app_of_the_boards(cx);
+async fn hovering_over_cards_with_a_thousand_arrows(cx: &mut TestAppContext) {
+    let app = app_of_the_boards(cx).await;
     app.read_with(cx, |app, _| fill_library(app, ARROWS));
     let cards = [0, 1].map(|number| format!("library.tile.{}", generated(number)));
     let shown = app.clone();

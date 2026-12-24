@@ -163,8 +163,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_side_and_a_hidden_sidebar_are_kept(cx: &mut TestAppContext) {
-        let app = demo_app(cx);
+    async fn the_side_and_a_hidden_sidebar_are_kept(cx: &mut TestAppContext) {
+        let app = demo_app(cx).await;
         app.update(cx, |app, cx| {
             app.put_sidebar_on(SidebarSide::Right, cx);
             app.toggle_sidebar(cx);
@@ -178,8 +178,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_width_is_kept_once_the_resizing_ends(cx: &mut TestAppContext) {
-        let app = demo_app(cx);
+    async fn a_width_is_kept_once_the_resizing_ends(cx: &mut TestAppContext) {
+        let app = demo_app(cx).await;
         app.update(cx, |app, cx| app.resize_sidebar(400.0, cx));
         assert_eq!(saved(&app, cx), ShellSettings::default());
         app.update(cx, |app, _| app.save_sidebar());

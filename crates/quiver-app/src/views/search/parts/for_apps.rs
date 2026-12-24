@@ -122,8 +122,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_row_under_for_opens_the_extensions_of_its_app(cx: &mut TestAppContext) {
-        let app = app_of_the_boards(cx);
+    async fn a_row_under_for_opens_the_extensions_of_its_app(cx: &mut TestAppContext) {
+        let app = app_of_the_boards(cx).await;
         let (_, window) = show(&app, SearchPath::everything("minecraft"), cx);
         click(window, FIRST_APP);
         let opened = parent_on_the_page(&app, window);
@@ -131,8 +131,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn enter_opens_the_first_app_of_the_field_and_escape_empties_it(cx: &mut TestAppContext) {
-        let app = app_of_the_boards(cx);
+    async fn enter_opens_the_first_app_of_the_field_and_escape_empties_it(cx: &mut TestAppContext) {
+        let app = app_of_the_boards(cx).await;
         let (view, window) = show(&app, SearchPath::everything("server"), cx);
         let field = view.read_with(window, |view, _| view.app_filter.clone());
         window.update(|window, cx| field.update(cx, |field, cx| field.focus(window, cx)));

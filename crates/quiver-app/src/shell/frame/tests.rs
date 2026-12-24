@@ -51,10 +51,10 @@ fn step(
 }
 
 #[gpui::test]
-fn hiding_gives_the_page_the_window_and_the_edge_brings_the_sidebar_over_it(
+async fn hiding_gives_the_page_the_window_and_the_edge_brings_the_sidebar_over_it(
     cx: &mut TestAppContext
 ) {
-    let (app, cx) = open(cx);
+    let (app, cx) = open(cx).await;
     assert_eq!(cx.debug_bounds("page").unwrap().left(), px(294.0));
 
     press("sidebar.toggle", cx);
@@ -81,8 +81,8 @@ fn hiding_gives_the_page_the_window_and_the_edge_brings_the_sidebar_over_it(
 }
 
 #[gpui::test]
-fn the_edge_resizes_closes_and_opens_the_sidebar(cx: &mut TestAppContext) {
-    let (app, cx) = open(cx);
+async fn the_edge_resizes_closes_and_opens_the_sidebar(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
     let grip = cx.debug_bounds("sidebar.resize").unwrap().center();
     drag(grip, &[320.0, 394.0], cx);
     let moved = f64::from(f32::from(px(394.0) - grip.x));
@@ -94,8 +94,8 @@ fn the_edge_resizes_closes_and_opens_the_sidebar(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_keyboard_resizes_hides_and_shows_the_sidebar(cx: &mut TestAppContext) {
-    let (app, cx) = open(cx);
+async fn the_keyboard_resizes_hides_and_shows_the_sidebar(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
     let is_wider = (0..MOST_TAB_STOPS).any(|_| {
         cx.update(|window, _| window.focus_next());
         cx.simulate_keystrokes("right");
@@ -109,8 +109,8 @@ fn the_keyboard_resizes_hides_and_shows_the_sidebar(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn on_the_right_everything_is_mirrored(cx: &mut TestAppContext) {
-    let (app, cx) = open(cx);
+async fn on_the_right_everything_is_mirrored(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
     app.update(cx, |app, cx| app.put_sidebar_on(SidebarSide::Right, cx));
     cx.run_until_parked();
     let left_of =
@@ -121,8 +121,8 @@ fn on_the_right_everything_is_mirrored(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_keyboard_alone_brings_a_hidden_sidebar_back_from_the_page(cx: &mut TestAppContext) {
-    let (app, cx) = open(cx);
+async fn the_keyboard_alone_brings_a_hidden_sidebar_back_from_the_page(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
     hide_and_leave(&app, cx);
     step(gpui::Window::focus_prev, cx);
     assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Hidden);
@@ -138,10 +138,10 @@ fn the_keyboard_alone_brings_a_hidden_sidebar_back_from_the_page(cx: &mut TestAp
 }
 
 #[gpui::test]
-fn a_press_on_the_page_and_a_pointer_that_leaves_the_window_send_the_card_away(
+async fn a_press_on_the_page_and_a_pointer_that_leaves_the_window_send_the_card_away(
     cx: &mut TestAppContext
 ) {
-    let (app, cx) = open(cx);
+    let (app, cx) = open(cx).await;
     hide_and_leave(&app, cx);
     peek(&app, cx);
     cx.simulate_click(point(px(700.0), px(300.0)), Modifiers::none());

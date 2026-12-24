@@ -46,15 +46,15 @@ pub(super) fn is_whole(picture: Bounds<Pixels>) -> bool {
     (f32::from(width) - 2.0 * f32::from(height)).abs() < 1e-2
 }
 
-pub(super) fn library(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
-    let (app, cx) = open(cx);
+pub(super) async fn library(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
+    let (app, cx) = open(cx).await;
     app.update(cx, |app, cx| app.navigate(Route::Library, cx));
     draw_after(Duration::ZERO, cx);
     (app, cx)
 }
 
-pub(super) fn pressed(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
-    let (app, cx) = library(cx);
+pub(super) async fn pressed(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
+    let (app, cx) = library(cx).await;
     press(CARD, cx);
     draw_after(Duration::ZERO, cx);
     (app, cx)

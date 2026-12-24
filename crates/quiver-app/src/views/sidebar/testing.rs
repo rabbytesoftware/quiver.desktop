@@ -78,11 +78,11 @@ pub(super) fn shown<'a>(
     (sidebar, cx)
 }
 
-pub(super) fn open(
+pub(super) async fn open(
     cx: &mut TestAppContext
 ) -> (Entity<AppModel>, Entity<Sidebar>, &mut VisualTestContext) {
     cx.executor().allow_parking();
-    let app = demo_app(cx);
+    let app = demo_app(cx).await;
     cx.update(|cx| wear(cx, Mode::Light));
     fill(&app, cx);
     let (sidebar, cx) = shown(&app, cx);

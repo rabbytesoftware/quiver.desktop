@@ -5,8 +5,8 @@ use crate::model::Route;
 use crate::views::showing::{app_of_the_boards, click, show};
 
 #[gpui::test]
-fn a_collections_card_opens_its_page(cx: &mut TestAppContext) {
-    let app = app_of_the_boards(cx);
+async fn a_collections_card_opens_its_page(cx: &mut TestAppContext) {
+    let app = app_of_the_boards(cx).await;
     let shown = app.clone();
     let (_, window) = show(cx, |cx| CollectionsView::new(shown, cx));
     let id = "github.com/rabbyte/game-servers";

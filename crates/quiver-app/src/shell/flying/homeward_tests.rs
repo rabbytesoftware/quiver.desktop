@@ -18,8 +18,8 @@ use crate::views::search::session::session;
 use crate::views::starting::testing::core_app;
 
 #[gpui::test]
-fn going_back_returns_the_picture_to_its_card(cx: &mut TestAppContext) {
-    let (app, cx) = pressed(cx);
+async fn going_back_returns_the_picture_to_its_card(cx: &mut TestAppContext) {
+    let (app, cx) = pressed(cx).await;
     draw_after(OUTWARD, cx);
     let banner = bounds(BANNER, cx);
     go_back(&app, cx);
@@ -35,8 +35,8 @@ fn going_back_returns_the_picture_to_its_card(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn what_a_card_shows_by_now_flies_back_with_its_picture(cx: &mut TestAppContext) {
-    let (app, cx) = pressed(cx);
+async fn what_a_card_shows_by_now_flies_back_with_its_picture(cx: &mut TestAppContext) {
+    let (app, cx) = pressed(cx).await;
     draw_after(OUTWARD, cx);
     move_to(0.0, 0.0, cx);
     app.read_with(cx, |app, _| {
@@ -62,9 +62,9 @@ fn what_a_card_shows_by_now_flies_back_with_its_picture(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-fn a_card_that_is_no_longer_on_the_screen_gets_nothing_back(cx: &mut TestAppContext) {
+async fn a_card_that_is_no_longer_on_the_screen_gets_nothing_back(cx: &mut TestAppContext) {
     const TOO_LOW_FOR_THE_CARD: f32 = 150.0;
-    let (app, cx) = pressed(cx);
+    let (app, cx) = pressed(cx).await;
     draw_after(OUTWARD, cx);
     cx.simulate_resize(size(px(WIDTH), px(TOO_LOW_FOR_THE_CARD)));
     go_back(&app, cx);
@@ -72,14 +72,14 @@ fn a_card_that_is_no_longer_on_the_screen_gets_nothing_back(cx: &mut TestAppCont
 }
 
 #[gpui::test]
-fn a_picture_returns_to_every_list_that_is_there(cx: &mut TestAppContext) {
+async fn a_picture_returns_to_every_list_that_is_there(cx: &mut TestAppContext) {
     for (page, card) in [
         (Route::Home, HOME_CARD),
         (Route::Library, CARD),
         (Route::Recommended, POPULAR_CARD),
         (search(), SEARCH_CARD),
     ] {
-        let (app, window) = open(cx);
+        let (app, window) = open(cx).await;
         opened_from(page, card, &app, window);
         go_back(&app, window);
         assert!(is_flying(&app, window), "{card}");
@@ -90,13 +90,15 @@ fn a_picture_returns_to_every_list_that_is_there(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_list_that_still_loads_gets_no_picture_and_none_once_it_is_there(cx: &mut TestAppContext) {
+async fn a_list_that_still_loads_gets_no_picture_and_none_once_it_is_there(
+    cx: &mut TestAppContext
+) {
     for (page, card) in [
         (Route::Home, HOME_CARD),
         (Route::Library, CARD),
         (Route::Recommended, POPULAR_CARD),
     ] {
-        let (app, window) = open(cx);
+        let (app, window) = open(cx).await;
         opened_from(page, card, &app, window);
         app.update(window, |app, cx| {
             app.services.arrows.reset();
@@ -159,7 +161,7 @@ async fn a_search_that_is_asked_again_gets_no_picture(cx: &mut TestAppContext) {
 type Leave = fn(&mut AppModel, &mut Context<AppModel>);
 
 #[gpui::test]
-fn whatever_leads_to_a_page_with_the_card_flies_it_home(cx: &mut TestAppContext) {
+async fn whatever_leads_to_a_page_with_the_card_flies_it_home(cx: &mut TestAppContext) {
     let leaves: [(&str, Leave, &str); 2] = [
         (
             "the same list",
@@ -173,7 +175,7 @@ fn whatever_leads_to_a_page_with_the_card_flies_it_home(cx: &mut TestAppContext)
         ),
     ];
     for (name, leave, card) in leaves {
-        let (app, window) = open(cx);
+        let (app, window) = open(cx).await;
         opened_from(Route::Library, CARD, &app, window);
         app.update(window, leave);
         for span in [Duration::ZERO, HALFWAY] {
@@ -187,8 +189,8 @@ fn whatever_leads_to_a_page_with_the_card_flies_it_home(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-fn forward_flies_home_to_a_list_and_never_into_a_page(cx: &mut TestAppContext) {
-    let (app, cx) = open(cx);
+async fn forward_flies_home_to_a_list_and_never_into_a_page(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
     opened_from(Route::Library, CARD, &app, cx);
     app.update(cx, |app, cx| app.navigate(Route::Library, cx));
     let moves: [(Leave, bool); 4] = [
@@ -211,8 +213,36 @@ fn forward_flies_home_to_a_list_and_never_into_a_page(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_page_without_the_card_gets_no_picture(cx: &mut TestAppContext) {
-    let (app, cx) = open(cx);
+async fn nothing_flies_into_the_page_of_another_arrow(cx: &mut TestAppContext) {
+    let another = || Route::arrow("github.com/rabbyte/minecraft");
+    let leaves: [(&str, Leave); 4] = [
+        ("back", AppModel::back),
+        ("forward", AppModel::forward),
+        ("a link", |app, cx| {
+            app.navigate(Route::arrow("github.com/rabbyte/redis"), cx);
+        }),
+        ("a replacement", |app, cx| {
+            app.replace(Route::arrow("github.com/rabbyte/redis"), cx);
+        }),
+    ];
+    for (name, leave) in leaves {
+        let (app, window) = open(cx).await;
+        app.update(window, |app, cx| {
+            app.navigate(another(), cx);
+            app.navigate(Route::arrow("github.com/rabbyte/factorio"), cx);
+            app.navigate(another(), cx);
+            app.back(cx);
+        });
+        draw_after(Duration::ZERO, window);
+        assert!(bounds(BANNER, window).size.width > px(0.0));
+        app.update(window, leave);
+        assert!(!is_flying(&app, window), "{name}");
+    }
+}
+
+#[gpui::test]
+async fn a_page_without_the_card_gets_no_picture(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
     opened_from(Route::Library, CARD, &app, cx);
     app.update(cx, |app, cx| app.navigate(Route::Collections, cx));
     draw_after(Duration::ZERO, cx);
@@ -220,8 +250,8 @@ fn a_page_without_the_card_gets_no_picture(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_card_that_the_edge_cuts_gets_nothing_back(cx: &mut TestAppContext) {
-    let (app, cx) = library(cx);
+async fn a_card_that_the_edge_cuts_gets_nothing_back(cx: &mut TestAppContext) {
+    let (app, cx) = library(cx).await;
     let middle = bounds(CARD, cx).center().y;
     press(CARD, cx);
     for span in [Duration::ZERO, Duration::ZERO, OUTWARD] {
@@ -249,7 +279,7 @@ fn job(
 }
 
 #[gpui::test]
-fn a_download_that_moved_on_its_page_gets_its_picture_back(cx: &mut TestAppContext) {
+async fn a_download_that_moved_on_its_page_gets_its_picture_back(cx: &mut TestAppContext) {
     const CURRENT: &str = "downloads.current.banner";
     for (pressed, slug, stage, lands_on) in [
         (
@@ -265,7 +295,7 @@ fn a_download_that_moved_on_its_page_gets_its_picture_back(cx: &mut TestAppConte
             "downloads.current:github.com/rabbyte/minecraft",
         ),
     ] {
-        let (app, window) = open(cx);
+        let (app, window) = open(cx).await;
         opened_from(Route::Downloads, pressed, &app, window);
         app.read_with(window, |app, _| {
             let queue = DownloadQueue {
@@ -298,7 +328,7 @@ fn with_versions(
 }
 
 #[gpui::test]
-fn a_card_with_a_version_and_one_without_find_each_other(cx: &mut TestAppContext) {
+async fn a_card_with_a_version_and_one_without_find_each_other(cx: &mut TestAppContext) {
     const STABLE: &str = "library.tile.github.com/rabbyte/factorio@stable";
     const NIGHTLY: &str = "library.tile.github.com/rabbyte/factorio@nightly";
     const POPULAR: &str = "recommended.tile.github.com/rabbyte/factorio@stable";
@@ -325,7 +355,7 @@ fn a_card_with_a_version_and_one_without_find_each_other(cx: &mut TestAppContext
         (popular, POPULAR, [ONE, ONE], Route::Library, STABLE),
     ] {
         let [before, after] = rows;
-        let (app, window) = open(cx);
+        let (app, window) = open(cx).await;
         app.read_with(window, |app, _| with_versions(before, app));
         opened_from(from, card, &app, window);
         app.update(window, |app, cx| {

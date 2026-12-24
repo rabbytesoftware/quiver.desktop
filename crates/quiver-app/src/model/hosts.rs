@@ -249,11 +249,14 @@ mod tests {
         let mut hosts = [asked.recv().await, asked.recv().await];
         hosts.sort();
         assert_eq!(hosts, [Some(LAB.to_owned()), Some(NAS.to_owned())]);
+        let mut changes = app.read_with(cx, |app, _| app.crossing.subscribe());
         lab.send(Err(Error::Certificate { host: LAB.into() }))
             .unwrap();
+        changes.changed().await.unwrap();
+        let shown = app.read_with(cx, |app, _| app.crossing.snapshot());
+        assert_eq!((shown.shown(), shown.is_under_way()), (NAS, true));
         nas.send(Ok(())).unwrap();
         is_settled(&app, cx).await;
-        cx.run_until_parked();
         assert_eq!(told(&app, cx), (NAS.into(), None));
         let asked = |host: &str| backend.call_count(&format!("switch_connection {host}"));
         assert_eq!((asked(LAB), asked(NAS)), (1, 1));

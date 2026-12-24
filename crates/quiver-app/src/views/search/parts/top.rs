@@ -93,8 +93,8 @@ mod tests {
     use crate::views::showing::{app_of_the_boards, click};
 
     #[gpui::test]
-    fn a_sort_is_chosen_with_one_press(cx: &mut TestAppContext) {
-        let app = app_of_the_boards(cx);
+    async fn a_sort_is_chosen_with_one_press(cx: &mut TestAppContext) {
+        let app = app_of_the_boards(cx).await;
         let (view, window) = show(&app, SearchPath::everything("server"), cx);
         for (button, sort) in [
             ("search.sort.stars", SortKey::Stars),
@@ -107,13 +107,13 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_sorts_stay_together_and_inside_a_narrow_page(cx: &mut TestAppContext) {
+    async fn the_sorts_stay_together_and_inside_a_narrow_page(cx: &mut TestAppContext) {
         const SORTS: [&str; 3] = [
             "search.sort.relevance",
             "search.sort.name",
             "search.sort.stars",
         ];
-        let app = app_of_the_boards(cx);
+        let app = app_of_the_boards(cx).await;
         let (_, window) = show(&app, SearchPath::everything("server"), cx);
         for width in [1440.0, 800.0, 506.0] {
             window.simulate_resize(size(px(width), px(600.0)));
@@ -127,8 +127,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_line_of_the_sources_opens_what_the_search_did(cx: &mut TestAppContext) {
-        let app = app_of_the_boards(cx);
+    async fn the_line_of_the_sources_opens_what_the_search_did(cx: &mut TestAppContext) {
+        let app = app_of_the_boards(cx).await;
         let (view, window) = show(&app, SearchPath::everything("rust"), cx);
         click(window, "search.sources");
         assert!(view.read_with(window, |view, _| view.is_inspector_open));

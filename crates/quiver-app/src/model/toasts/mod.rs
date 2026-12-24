@@ -101,10 +101,10 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_new_toast_takes_the_place_of_the_one_shown_and_gets_its_whole_time(
+    async fn a_new_toast_takes_the_place_of_the_one_shown_and_gets_its_whole_time(
         cx: &mut TestAppContext
     ) {
-        let app = demo_app(cx);
+        let app = demo_app(cx).await;
         app.update(cx, |app, cx| {
             app.show_toast(ToastKind::Success, "first", cx)
         });
@@ -121,8 +121,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_toast_that_waited_its_turn_and_was_cut_short_comes_again(cx: &mut TestAppContext) {
-        let app = demo_app(cx);
+    async fn a_toast_that_waited_its_turn_and_was_cut_short_comes_again(cx: &mut TestAppContext) {
+        let app = demo_app(cx).await;
         app.update(cx, |app, cx| {
             for line in ["first", "second"] {
                 app.show_toast_in_turn(ToastKind::Error, line.into(), cx);

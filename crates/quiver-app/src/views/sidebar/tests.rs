@@ -22,8 +22,8 @@ fn drag(
 }
 
 #[gpui::test]
-fn only_the_empty_places_of_the_sidebar_move_the_window(cx: &mut TestAppContext) {
-    let (_, sidebar, cx) = open(cx);
+async fn only_the_empty_places_of_the_sidebar_move_the_window(cx: &mut TestAppContext) {
+    let (_, sidebar, cx) = open(cx).await;
     let pulls: Rc<RefCell<Vec<WindowPull>>> = Rc::default();
     let seen = pulls.clone();
     sidebar.update(cx, |sidebar, _| {
@@ -56,8 +56,8 @@ fn only_the_empty_places_of_the_sidebar_move_the_window(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-fn the_list_says_at_once_that_its_host_is_away(cx: &mut TestAppContext) {
-    let (app, _, cx) = open(cx);
+async fn the_list_says_at_once_that_its_host_is_away(cx: &mut TestAppContext) {
+    let (app, _, cx) = open(cx).await;
     assert!(cx.debug_bounds("sidebar.notice.retry").is_none());
     app.read_with(cx, |app, _| {
         let status = &app.services.status;

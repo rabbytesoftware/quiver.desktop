@@ -10,8 +10,8 @@ fn page() -> Route {
 }
 
 #[gpui::test]
-fn a_collection_names_its_banner_once_it_is_read(cx: &mut TestAppContext) {
-    let app = app_of_the_boards(cx);
+async fn a_collection_names_its_banner_once_it_is_read(cx: &mut TestAppContext) {
+    let app = app_of_the_boards(cx).await;
     app.update(cx, |app, cx| app.navigate(page(), cx));
     assert_eq!(app.read_with(cx, |app, _| app.named_art()), None);
     let _view = cx.new(|cx| CollectionView::new(app.clone(), GAMES.into(), cx));

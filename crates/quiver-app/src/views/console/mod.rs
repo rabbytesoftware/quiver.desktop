@@ -206,8 +206,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_wheel_over_the_console_does_not_scroll_the_page_behind(cx: &mut TestAppContext) {
-        let app = demo_app(cx);
+    async fn the_wheel_over_the_console_does_not_scroll_the_page_behind(cx: &mut TestAppContext) {
+        let app = demo_app(cx).await;
         cx.update(|cx| {
             quiver_ui::install(
                 cx,

@@ -5,8 +5,8 @@ use super::testing::{open, press, tap};
 use crate::model::Route;
 
 #[gpui::test]
-fn each_button_of_the_header_and_the_footer_does_its_work(cx: &mut TestAppContext) {
-    let (app, cx) = open(cx);
+async fn each_button_of_the_header_and_the_footer_does_its_work(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
     let settings = Route::Settings {
         tab: SettingsTab::General,
     };
@@ -21,8 +21,8 @@ fn each_button_of_the_header_and_the_footer_does_its_work(cx: &mut TestAppContex
 }
 
 #[gpui::test]
-fn the_page_of_settings_follows_the_route_and_keeps_the_focus(cx: &mut TestAppContext) {
-    let (app, cx) = open(cx);
+async fn the_page_of_settings_follows_the_route_and_keeps_the_focus(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
     cx.update(|window, _| window.activate_window());
     let shown = |cx: &mut VisualTestContext| {
         cx.run_until_parked();
@@ -56,9 +56,9 @@ fn place(
 }
 
 #[gpui::test]
-fn the_words_of_a_large_card_follow_each_other_at_every_size(cx: &mut TestAppContext) {
+async fn the_words_of_a_large_card_follow_each_other_at_every_size(cx: &mut TestAppContext) {
     const GAP: Pixels = px(30.0);
-    let (app, cx) = open(cx);
+    let (app, cx) = open(cx).await;
     let arrow = |name: &str| Route::arrow(format!("github.com/rabbyte/{name}"));
     let cards = [
         ("home.featured", Route::Home),
