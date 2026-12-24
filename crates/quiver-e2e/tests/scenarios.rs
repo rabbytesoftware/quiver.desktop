@@ -57,6 +57,8 @@ mod self_update_while_running;
 mod server_port;
 #[path = "scenarios/ports/service_beside.rs"]
 mod service_beside;
+#[path = "scenarios/core/started_by_an_older_core.rs"]
+mod started_by_an_older_core;
 #[path = "scenarios/update_button.rs"]
 mod update_button;
 #[path = "scenarios/core/update_core.rs"]

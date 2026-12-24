@@ -46,7 +46,7 @@ Environment the tests read (same names the WebDriver runner exported): `QUIVER_E
 `QUIVER_E2E_UPDATABLE_NS`, `QUIVER_E2E_VERSION_CHECK_TTL`, `QUIVER_E2E_RESULTS`, `QUIVER_E2E_UPSTREAM_STATE`,
 `QUIVER_E2E_UPSTREAM_LOG`, `QUIVER_E2E_CORE_MANIFEST`, `QUIVER_E2E_CORE_TAGS`, `QUIVER_E2E_CORE_ASSETS`,
 `QUIVER_E2E_CORE_ASSET`, `QUIVER_E2E_CHAT_NS`/`_MANIFEST`, `QUIVER_E2E_ECHO_NS`, `QUIVER_E2E_SHORT_NS`,
-`QUIVER_E2E_STATIC_NS`, `QUIVER_E2E_TCP_PORT`, `QUIVER_E2E_NUMBER_OF_ANOTHER`, `QUIVER_E2E_ARROWS` (the folder of the fixture arrows); plus `QUIVER_E2E_TEST_NAME` (new). Results land in
+`QUIVER_E2E_STATIC_NS`, `QUIVER_E2E_TCP_PORT`, `QUIVER_E2E_OLDER_RECORDS`, `QUIVER_E2E_ARROWS` (the folder of the fixture arrows); plus `QUIVER_E2E_TEST_NAME` (new). Results land in
 `docker/e2e/results/native/` (`SUMMARY.txt`, one `.log` and one directory per test, `upstream.log`, daemon logs, a
 final screenshot).
 
@@ -154,7 +154,7 @@ Source of truth: `crates/quiver-e2e/src/protocol.rs` and `server.rs`.
 | `app.ping` | | version info |
 | `ui.tree` | | every element painted in the last frame (id, kind, label, enabled, state, bounds) |
 | `ui.find` | `{id}` | the node or `null` |
-| `ui.click` / `ui.double_click` / `ui.hover` | `{id}` | `{}` |
+| `ui.click` / `ui.double_click` / `ui.hover` | `{id}` | `{}`. Acts once what changed before is painted, and waits for the element to be there, enabled and inside the window |
 | `ui.type` | `{id?, text}` | focuses `id` when given, types `text` |
 | `ui.key` | `{keys}` | presses a chord: `enter`, `cmd-k`, `ctrl-shift-p`. `enter` is the real Return key, and the answer comes once Quiver got it |
 | `ui.scroll` | `{id, dx, dy}` | logical pixels |

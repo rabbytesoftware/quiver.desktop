@@ -44,6 +44,7 @@ impl GpuiDriver {
         &self,
         act: impl Fn(Reply) -> Command,
     ) -> Result<(), String> {
+        self.changes_shown().await?;
         let mut frames = self.frames.clone();
         let limit = Instant::now() + ANSWER_WITHIN;
         loop {
@@ -57,6 +58,13 @@ impl GpuiDriver {
                 return Err(reason);
             }
         }
+    }
+
+    async fn changes_shown(&self) -> Result<(), String> {
+        for _ in 0..FRAMES_UNTIL_SHOWN {
+            self.next_frame().await?;
+        }
+        Ok(())
     }
 
     async fn next_frame(&self) -> Result<(), String> {
@@ -227,9 +235,7 @@ impl Driver for GpuiDriver {
     }
 
     async fn screenshot_png(&self) -> Result<Vec<u8>, String> {
-        for _ in 0..FRAMES_UNTIL_SHOWN {
-            self.next_frame().await?;
-        }
+        self.changes_shown().await?;
         tokio::task::spawn_blocking(screenshot::capture_window)
             .await
             .map_err(|e| e.to_string())?
