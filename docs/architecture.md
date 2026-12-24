@@ -7,7 +7,8 @@ enforces it (CI runs it) and `cargo xtask check-layout` enforces the file-size a
 
 ```
 quiver-theme      (tokens, no deps)
-quiver-platform   (paths, settings files, keyring, fd limit, menu/window specs)
+quiver-platform   (paths, settings files, keyring, fd limit, menus, windows and where they open, the pages' native
+                   views, the rule for links)
 quiver-core-client(transports, sidecar, remote, ConnectionManager, proxy, WS bridge, console exec, self-announce)
 quiver-arrow-host (arrow-app:// protocol, hosts, CSP, injection, registry, helper IPC)  -> core-client
 quiver-release    (release resolution, build stamp)                                    -> core-client, platform
@@ -93,7 +94,8 @@ menu: a page asks through a channel, and a native menu is given its light or dar
 touches a system directly in four places, because each needs a type of wry, muda or GTK:
 
 - `embedded/parent/x11_lookup.rs`: Xlib, to find a window of this process.
-- `embedded/native/windows.rs`: WebView2, for the shortcuts and for a page that closes itself.
+- `embedded/native/windows.rs`: WebView2, for the shortcuts, for a page that closes itself, to hear a page's
+  messages, and to free the text those calls return (`take_pwstr`).
 - `embedded/native/linux/` and `embedded/photograph.rs`: GTK, gdkx11 and WebKitGTK.
 - `services/native_menu/`: the system's menu, through muda or GTK.
 

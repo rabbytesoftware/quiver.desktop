@@ -30,11 +30,15 @@ window as described above.
   for Linux takes the same three from the web view's key event. It hasn't been run, so what a page on Linux receives,
   dead keys included, isn't known.
 - **Links.** Addresses of the arrow itself stay in the page, also when the page asks for a new window. `http`,
-  `https`, `mailto` and `tel` links to anywhere else open in the system's browser, at most one a second: a second one
-  within that second is dropped. `about:` loads inside the page and never in a new window. Every other scheme is
+  `https`, `mailto` and `tel` links to anywhere else open in the system's browser, at most one a second for each page:
+  a second one within that second is dropped. `about:` loads inside the page and never in a new window. Every other scheme is
   refused, `blob:` and `data:` too. `quiver-platform::links` has the rule and `embedded/page/gate.rs` applies it.
 - **Dialogs.** `alert`, `confirm` and `prompt` show the system's own dialog. On macOS it is a sheet on the arrow's
-  window (`quiver-platform`, `macos/page_ui/`). A dialog that goes away with its window counts as cancelled.
+  window (`quiver-platform`, `macos/page_ui/`) with the arrow's name as its headline and the page's text under it, cut
+  at 12 lines or 600 characters. A dialog that goes away with its window, or because Quiver quits, counts as
+  cancelled. After 3 in a row a page gets no more of them: they are answered no at once until it has asked for
+  nothing for a second. In a row means within a second of the last answer. On Windows and Linux the web engine
+  shows its own dialogs and has its own rule for a page that asks for ever, which hasn't been tried.
 - **Before the page draws.** The window's own colour shows. On macOS the web view stays hidden until its page has
   finished or failed, and never longer than 3 seconds. On Windows and Linux the web view has that colour until it has
   finished, however long that takes. After that a page without a background is white, as in a browser.
@@ -61,14 +65,19 @@ A web engine does nothing useful with a redirect from a custom scheme, so the ha
 
 - What a page loads (a script, an image, a `fetch`) gets the final answer.
 - A page load gets a small page that goes to the final address with `location.replace`, so the address, and what the
-  page loads relative to it, are right. A page load is a request with `Sec-Fetch-Mode: navigate` or, where the engine
+  page loads relative to it, are right. The final answer is kept for that one load, for 10 seconds at most, and the
+  arrow isn't asked again. So a form sent on with a 307 or 308 shows the answer to the form. Any other page load of
+  that arrow drops the kept answer. A reload asks the arrow with a `GET`. A page load is a request with `Sec-Fetch-Mode: navigate` or, where the engine
   doesn't send that, with an `Accept` that starts with `text/html`.
 - `http://localhost/...` is the arrow: quiver.core calls it by that name. So is a path under `/v0/ui/<namespace>/`.
+  `//host/x` is another site, on every system.
 - A redirect to another site follows the rule for links, so it opens in the browser. The page it came from shows that
   site's address as a link. For anything but a page load the answer is a 502.
 - A 301, 302 or 303 is asked for again with `GET`. A 307 or 308 keeps the method and the body.
 
 A remote connection's transport hands an arrow's redirect on instead of following it (`transport/http/redirects.rs`).
+quiver.core's own redirects are followed only on the same scheme, host and port, so the token and the request stay
+with that Core. When a Core is reached under a path, that path is taken off the addresses it redirects to.
 
 Successful HTML responses get `<script src="/__arrow/shim.js"></script>` inserted right after `<head>` (else after `<html>`, else after the doctype, else at the start). The shim itself is served by the handler from a copy built into the binary. Any other path under `/__arrow/` is a 404.
 
@@ -100,8 +109,9 @@ An arrow's page is untrusted. It shares a webview process with the app's own pag
 - **An arrow's page can't leave the arrow.** A link or a redirect of the page itself to another site opens in the system's browser instead. A message from a document that isn't the arrow's is dropped.
 - **Redirects are proven in tests only.** No web engine has loaded the small page yet. A page that sends itself to
   `http://localhost:<port>` leaves through the browser, because the arrow's address in Quiver is `arrow-app://`.
-- **Downloads aren't handled.** Quiver gives wry no download handler. On macOS wry then cancels a link with the
-  `download` attribute. Windows and Linux leave it to the web engine, and what that does hasn't been tried.
+- **Downloads are refused** on every system, with a line in the log. `PageGate::saves_a_file` in
+  `embedded/page/gate.rs` is the one place that decides. To allow them there would mean: only the arrow's own
+  addresses and its `blob:` ones, into Downloads, under a free name, never over a file and never opened.
 
 ## Trying one locally
 

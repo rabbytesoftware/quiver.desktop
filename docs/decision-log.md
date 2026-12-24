@@ -149,7 +149,8 @@ Supersedes 2026-11-10. From the RFC of the new look:
   stands in front of wry's navigation delegate, passes everything on, and hears failures and a dead web process as
   well. A limit of 3 seconds covers a load that never ends. On Windows and Linux there is no limit: the web view has
   the window's colour and is never hidden, and to end the wait would only turn a slow page white.
-- `blob:` and `data:` pages are refused: they aren't the arrow's own address, and no arrow is known to need them.
+- `blob:` and `data:` pages are refused: they aren't the arrow's own address, and no arrow is known to need them. The
+  RFC allowed them and follows this ruling from draft 22 on.
 - On Windows and Linux Quiver listens for a page's messages itself instead of through wry's `ipc_handler`. wry reads
   the page's address as an HTTP address and panics if it isn't one, so a page could stop Quiver with a `blob:` address
   or one longer than 65,534 characters. wry still sets up `window.ipc`. On macOS wry handles that error, so its
@@ -189,5 +190,26 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - `embedded/parent/x11_lookup.rs`: the connection is opened, used and closed by one `Server`, and each list the X server
   returns is copied and freed at once.
 - `embedded/native/windows.rs`: the calls are WebView2's own COM methods on the thread that made the web view, with
-  pointers to live local values. `GetKeyState` has no precondition.
+  pointers to live local values. The texts they return are the caller's to free, and `take_pwstr` copies and frees
+  each once. `GetKeyState` has no precondition.
 - `services/native_menu/`: the window handle is the one the click came from, and that window is open while its menu is.
+
+## 2026-12-24 — A page's dialogs, links and redirects can't hold Quiver
+
+- By default AppKit refuses to end an app while a sheet is open, and that also stops a logout. The sheets of pages
+  allow it. Quiver ends the open dialogs of every page before it quits, and a page that goes ends its own. The answer
+  is no each time. That happens in a task of its own, because AppKit may run its event loop while a sheet closes and
+  GPUI's state must not be borrowed then.
+- A page that asks for ever would otherwise keep its window from being closed. Browsers offer to stop such dialogs.
+  Quiver stops them after 3 in a row, because a question about the questions is one more dialog.
+- The headline is the arrow's name, so that a page's text doesn't look like a question of Quiver's.
+- One link a second and page goes to the browser. Without a limit a page could open hundreds of tabs. It is counted
+  for each page, so one arrow can't use up another's turn.
+- The answer at the end of a redirect is kept for the page that is sent there. To ask the arrow again would send some
+  requests twice, and would show the answer to a `GET` after a form. The small page names only the path, because wry
+  calls the arrow by another origin on Windows than the web engine does.
+- A redirect is read against `http://localhost`, the name quiver.core gives an arrow. Against the page's own address
+  `//host/x` meant something else on each system.
+- `ArrowView` stays in `quiver-app/src/arrow_windows` and not in `views/`: it closes its window and takes its header's
+  height from `window`, and `window` builds the shell out of `views`, so in `views/` it would close a circle.
+- `tone_of` lives in `services`, below the windows and the views, which both need it.

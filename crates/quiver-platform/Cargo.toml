@@ -1,6 +1,6 @@
 [package]
 name = "quiver-platform"
-description = "Keyring, settings store, file-descriptor limit, paths and OS menus. No GPUI."
+description = "What Quiver asks of the operating system: keyring, settings files, paths, menus, windows and their web views, links. No GPUI."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
