@@ -16,7 +16,7 @@ use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context, Div, Entity, Render, Subscription, Window};
 use quiver_state::i18n::en::settings as keys;
 use quiver_state::settings::SettingsTab;
-use quiver_ui::{PageHeader, ThemePicker};
+use quiver_ui::{KeepsPlace, PageHeader, ThemePicker};
 
 use self::core::CoreSettings;
 use self::navigation::Navigation;
@@ -26,6 +26,7 @@ use crate::model::AppModel;
 use crate::views::grid_page::{content_width, page};
 use crate::views::remote::RemoteView;
 
+const BODY: &str = "settings.body";
 const SCREEN: &str = "settings";
 const BELOW_THE_TITLE: f32 = 22.0;
 const RAIL: f32 = 190.0;
@@ -141,7 +142,12 @@ impl Render for SettingsView {
     ) -> impl IntoElement {
         let title = PageHeader::new(self.app.read(cx).t(keys::TITLE));
         let body = self.body(window, cx);
-        let body = div().flex_1().min_w_0().max_w(px(WIDEST)).child(body);
+        let body = div()
+            .keeps_place(BODY, window, cx)
+            .flex_1()
+            .min_w_0()
+            .max_w(px(WIDEST))
+            .child(body);
         let columns = self.columns(window, cx).child(body);
         page(SCREEN, &self.app, div().child(title).child(columns), cx)
     }

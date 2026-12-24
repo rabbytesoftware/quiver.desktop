@@ -1,7 +1,7 @@
 use gpui::{
     point, px, size, Bounds, Entity, FocusHandle, Pixels, TestAppContext, VisualTestContext,
 };
-use quiver_state::settings::SettingsTab;
+use quiver_state::settings::{ConfigView, SettingsTab};
 
 use crate::demo::settings as demo;
 use crate::model::{AppModel, Route};
@@ -79,14 +79,25 @@ impl<'a> Walk<'a> {
     }
 
     pub fn change_the_config(&mut self) {
+        let mut config = demo::config();
+        change_all(&mut config.configured);
+        self.show_config(config);
+    }
+
+    pub fn reset_the_config(&mut self) {
+        self.show_config(demo::config());
+    }
+
+    fn show_config(
+        &mut self,
+        config: ConfigView,
+    ) {
         let view = self
             .shell
             .read_with(self.window, |shell, _| shell.shown::<SettingsView>());
         let core = view
             .unwrap()
             .read_with(self.window, |view, _| view.core.clone());
-        let mut config = demo::config();
-        change_all(&mut config.configured);
         core.update(self.window, |core, cx| {
             core.engine.loaded(Ok(config));
             core.engine_changed(cx);
@@ -117,7 +128,7 @@ impl<'a> Walk<'a> {
         }
     }
 
-    fn standing_on(
+    pub fn standing_on(
         &mut self,
         stop: &str,
     ) -> FocusHandle {

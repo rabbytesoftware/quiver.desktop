@@ -4,6 +4,8 @@ use quiver_state::settings::SettingsTab;
 use super::walk::Walk;
 use crate::model::Route;
 
+const STOPS_BEFORE_THE_PAGE: usize = 6;
+
 #[gpui::test]
 fn tab_walks_through_general_and_back(cx: &mut TestAppContext) {
     let mut walk = Walk::on(SettingsTab::General, cx);
@@ -106,4 +108,18 @@ fn escape_leaves_every_page_where_it_is(cx: &mut TestAppContext) {
             (Route::Settings { tab }, before)
         );
     }
+}
+
+#[gpui::test]
+fn the_keyboard_stays_in_the_row_whose_reset_has_gone(cx: &mut TestAppContext) {
+    let mut walk = Walk::on(SettingsTab::Engine, cx);
+    walk.change_the_config();
+    walk.press("settings.search");
+    for _ in 0..STOPS_BEFORE_THE_PAGE {
+        walk.tap("tab");
+    }
+    walk.standing_on("settings.engine.port-start.reset");
+    walk.reset_the_config();
+    walk.tap("tab");
+    walk.standing_on("settings.engine.port-start");
 }

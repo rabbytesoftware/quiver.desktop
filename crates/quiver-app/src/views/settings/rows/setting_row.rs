@@ -5,7 +5,7 @@ use gpui::{div, px, AnyElement, App, Div, FontWeight, SharedString, Window};
 use quiver_state::i18n::en::settings as keys;
 use quiver_state::i18n::Params;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{tooltip, ActiveQuiver, IconButton, IconButtonLook, IconName};
+use quiver_ui::{tooltip, ActiveQuiver, IconButton, IconButtonLook, IconName, KeepsPlace};
 
 use super::reset::Reset;
 use crate::model::app_model;
@@ -136,7 +136,7 @@ impl ParentElement for SettingRow {
 impl RenderOnce for SettingRow {
     fn render(
         mut self,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
         let controls = std::mem::take(&mut self.controls);
@@ -156,6 +156,7 @@ impl RenderOnce for SettingRow {
             .gap(px(CONTROL_GAP))
             .children(controls);
         div()
+            .keeps_place(self.id.clone(), window, cx)
             .relative()
             .flex()
             .flex_wrap()

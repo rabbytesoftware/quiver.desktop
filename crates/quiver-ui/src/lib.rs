@@ -94,8 +94,10 @@ pub use spinners::glyph_kind::GlyphKind;
 pub use spinners::status_glyph::StatusGlyph;
 pub use style::active_quiver::ActiveQuiver;
 pub use style::install::{install, window_root};
+
 pub use style::palette::Palette;
 pub use style::quiver_theme::QuiverTheme;
+pub use style::tab_place::keeps_place::KeepsPlace;
 pub use style::tint_glide::TintGlide;
 pub use surfaces::alerts::alert_answer::AlertAnswer;
 pub use surfaces::alerts::alert_request::AlertRequest;

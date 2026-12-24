@@ -3,8 +3,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    point, px, App, Entity, KeyUpEvent, Keystroke, Modifiers, MouseButton, Pixels, Point,
-    TestAppContext, VisualTestContext,
+    point, px, App, Entity, FocusHandle, KeyUpEvent, Keystroke, Modifiers, MouseButton, Pixels,
+    Point, TestAppContext, VisualTestContext,
 };
 use quiver_theme::gradient::{Backing, SpaceTheme};
 use quiver_theme::{Mode, Tokens};
@@ -174,6 +174,17 @@ impl Opened<'_> {
             self.window.update(|window, _| window.focus_next());
             self.window.run_until_parked();
         }
+    }
+
+    pub(crate) fn focused(&mut self) -> Option<FocusHandle> {
+        self.window.update(|window, cx| window.focused(cx))
+    }
+
+    pub(crate) fn has_reached(
+        &mut self,
+        stop: &'static str,
+    ) -> bool {
+        self.window.debug_bounds(stop).is_some()
     }
 
     pub(crate) fn tap(

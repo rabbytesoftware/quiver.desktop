@@ -185,4 +185,20 @@ mod tests {
             assert_eq!(editor.theme(), wanted, "{key}");
         }
     }
+    #[gpui::test]
+    fn the_keyboard_stays_at_a_caret_that_is_pressed_to_its_last_page(cx: &mut TestAppContext) {
+        const CARET: usize = 13;
+        let mut editor = open(cx, SpaceTheme::default());
+        let turns = pages().len() - 1;
+        editor.walk_to(CARET);
+        let forward = editor.focused();
+        assert!(editor.has_reached("theme-page-right-focused"));
+        for _ in 0..turns {
+            editor.tap("enter");
+            editor.settle();
+        }
+        assert_eq!(editor.focused(), forward);
+        editor.walk_to(1);
+        assert!(editor.has_reached("theme-knob-focused"));
+    }
 }
