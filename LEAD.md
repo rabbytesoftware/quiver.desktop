@@ -43,3 +43,8 @@ The second review of 9281bf75. Every one gets fixed, with a test.
 
 ## 18:49Z
 `crates/quiver-platform/src/settings.rs:36-37`: the doc comment on `SettingsStore::open` is still there although 471d75ad changed that function (it now sets `writing`). The comment should go; if the reason it gives is still needed, it belongs in `docs/decision-log.md`.
+
+## 18:59Z
+On 73618b74; two reviews of it are being read now, their points may follow.
+14. tiles/large/banner_notice.rs: with a long name the reason is cut. Leave out the name, which the page shows anyway, and keep the verb: "Couldn't install: <reason>". The whole line stays in the tooltip.
+Point 6 (a question that outlives Settings) is finished when claude/atlantis-windows is merged, which gives a question an end; the hanging tests in others' files are mended on claude/atlantis-join. Leave both.
