@@ -392,17 +392,19 @@ Supersedes 2026-11-10. From the RFC of the new look:
   them may still run.
 - The price, if WebKit does report refusals: a download that was refused a second time and still runs when the page
   closes is told as not saved, which is true, although nothing failed.
-- A page that closes still says which files it couldn't save, so a closed window's messages are heard until the page is
-  gone. What the engine breaks off because the page closes isn't told.
+- A page that closes still says which files it couldn't save, so a closed window's messages are heard until the page
+  says that it is gone. That doesn't wait for a handler which wry may keep. What the engine breaks off because the page
+  closes isn't told.
+
 - wry says rightly on macOS whether a download is whole. On Linux it says "failed" for every download after the first one
   that failed, so Quiver listens to each download itself. On Windows wry hides WebView2's own window for downloads
   (`SetHandled(true)`) and can't be told not to, so Quiver doesn't use wry's handlers there and answers WebView2 itself.
 - A person sees a finished file in the system's own way: the Dock on macOS, WebView2's window on Windows, nothing on
   Linux. A failure is told by the system's own alert on the arrow's window, with the name of the file, because that is
-  where the person looks. Several are told one after the other, and none twice at once. When the alert can't be shown, a
-  toast in the main window tells it. The alert ends with its window, on macOS before the window closes, because GPUI
-  closes a window without ending its sheet. Toasts then tell what nobody has answered yet, one by one. What a person
-  cancels in WebView2's window is no failure, and neither is what ends with its page.
+  where the person looks. Several are told one after the other, and none that has a name twice at once. When the alert
+  can't be shown, a toast in the main window tells it. The alert ends with its window, on macOS before the window
+  closes, because GPUI closes a window without ending its sheet. Toasts then tell what nobody has answered yet, one by
+  one. What a person cancels in WebView2's window is no failure, and neither is what ends with its page.
 - The time of a toast begins when the main window draws it. A hidden or minimized window draws nothing, so a toast waits
   there until somebody can see it.
 - At most five files wait to be told at a time, and at most five toasts for them. The rest is only logged, so a page
@@ -788,13 +790,14 @@ for a window in the corner of the screen, and what the compositor makes of it is
 on Windows. The kit has the request and `ask_first`, the app installs `NativeAlert`, and tests install one that records.
 
 - GPUI 0.2.2 can't say which X11 window is its own: asking for the handle ends Quiver. So on Linux every window's X11 id
-  is looked up when it opens, as for an arrow's page, and `AlertParents` keeps it for the alerts. The lookup goes
-  through `x11rb` and not Xlib, whose own answer to a window that closes meanwhile is to end the process. A window whose
-  id isn't found gets an alert that doesn't lie over it.
+  is looked up once when it opens: the new one of this process that has the class GPUI's windows get. `X11Windows` keeps
+  it for the alerts and for an arrow's page. The lookup goes through `x11rb` and not Xlib, whose own answer to a window
+  that closes meanwhile is to end the process. A window whose id isn't found gets an alert that doesn't lie over it.
 - A window asks one question at a time, and the question ends with its window, which means Cancel.
 - GTK's dialog doesn't keep clicks from a window of GPUI, and openbox and xfwm4 don't either: each click on Remove
   opened one more alert. So `WindowShield` lays an invisible X11 window over the one behind the alert, an arrow's page
-  too, and it takes the clicks and keys until the alert ends. macOS and Windows do that themselves.
+  too, and it takes the clicks until the alert ends. Keys still reach the window when it has the focus, so Ctrl-W closes
+  it and the question with it. macOS and Windows do that themselves.
 - Escape, closing it and an alert that can't be shown all mean Cancel. Without an installed alert nothing goes ahead.
 - Return never goes ahead when something is lost. On Linux it means Cancel, and on macOS the button that removes has no
   key. On Windows GPUI gives Return to the first button, so Cancel stands first there.

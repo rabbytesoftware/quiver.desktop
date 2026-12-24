@@ -32,12 +32,8 @@ fn cover(
     window: Window,
 ) -> Result<Window, ReplyOrIdError> {
     let shield = connection.generate_id()?;
-    let kept_away = EventMask::BUTTON_PRESS
-        | EventMask::BUTTON_RELEASE
-        | EventMask::POINTER_MOTION
-        | EventMask::KEY_PRESS
-        | EventMask::KEY_RELEASE;
-    let look = CreateWindowAux::new().do_not_propogate_mask(kept_away);
+    let clicks = EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE | EventMask::POINTER_MOTION;
+    let look = CreateWindowAux::new().do_not_propogate_mask(clicks);
     let (at, size) = (0, LARGER_THAN_ANY_WINDOW);
     connection
         .create_window(
@@ -61,32 +57,14 @@ fn cover(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::linux::testing::open_window;
 
     #[test]
     fn a_shield_lies_over_everything_in_its_window_until_it_goes() {
         let (connection, screen) = RustConnection::connect(None).unwrap();
         let root = connection.setup().roots[screen].root;
-        let [window, page] = [root, 0].map(|_| connection.generate_id().unwrap());
-        for (one, parent) in [(window, root), (page, window)] {
-            let class = WindowClass::INPUT_ONLY;
-            connection
-                .create_window(
-                    0,
-                    one,
-                    parent,
-                    0,
-                    0,
-                    9,
-                    9,
-                    0,
-                    class,
-                    0,
-                    &CreateWindowAux::new(),
-                )
-                .unwrap()
-                .check()
-                .unwrap();
-        }
+        let window = open_window(&connection, root);
+        let page = open_window(&connection, window);
         let children = || {
             let asked = connection.query_tree(window).unwrap();
             asked.reply().unwrap().children
@@ -95,7 +73,8 @@ mod tests {
         assert_eq!(children(), [page, shield]);
         let look = connection.get_window_attributes(shield).unwrap();
         let kept_away = look.reply().unwrap().do_not_propagate_mask;
-        assert!(kept_away.contains(EventMask::BUTTON_PRESS));
+        let clicks = EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE;
+        assert_eq!(kept_away, clicks | EventMask::POINTER_MOTION);
         assert!(WindowShield::over(window).is_some());
     }
 

@@ -15,7 +15,7 @@ use super::window_buttons::centred_in;
 use super::window_care::WindowCare;
 use super::{ClosedBy, WindowPlan};
 #[cfg(target_os = "linux")]
-use crate::services::{native_alert::AlertParents, Arrival};
+use crate::services::X11Windows;
 
 pub fn open_window<V: Render>(
     plan: WindowPlan,
@@ -24,8 +24,6 @@ pub fn open_window<V: Render>(
     build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
 ) -> anyhow::Result<AnyWindowHandle> {
     let options = options_of(&plan, cx);
-    #[cfg(target_os = "linux")]
-    let arrival = Arrival::expected();
     let opened: AnyWindowHandle = cx
         .open_window(options, |window, cx| {
             let shown = build(window, cx);
@@ -39,7 +37,7 @@ pub fn open_window<V: Render>(
         })?
         .into();
     #[cfg(target_os = "linux")]
-    AlertParents::remember(opened, arrival, cx);
+    X11Windows::remember(opened, cx);
     Ok(opened)
 }
 

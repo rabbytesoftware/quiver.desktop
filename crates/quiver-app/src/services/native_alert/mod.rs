@@ -1,6 +1,4 @@
 #[cfg(target_os = "linux")]
-mod alert_parents;
-#[cfg(target_os = "linux")]
 mod gtk_alert;
 #[cfg(any(windows, test))]
 mod offered;
@@ -14,8 +12,6 @@ use quiver_ui::{
     AlertAnswer, AlertNotice, AlertRequest, AnswerFn, OpenAlert, SightFn, SystemAlert,
 };
 
-#[cfg(target_os = "linux")]
-pub(crate) use alert_parents::AlertParents;
 #[cfg(target_os = "linux")]
 use gtk_alert::{ask, tell};
 #[cfg(target_os = "macos")]

@@ -9,13 +9,13 @@ use quiver_ui::AlertNotice;
 
 use super::hosting::{closed_by_person, not_saved, not_saved_line, not_saved_notice};
 use crate::model::AppModel;
-use crate::services::{Arrival, ArrowWindows, EmbeddedPages, ParentHandle};
+use crate::services::{ArrowWindows, EmbeddedPages, ParentHandle};
 
 pub type ArrowClosed = Rc<dyn Fn(&str, &mut App)>;
 pub type NotSaved = Rc<dyn Fn(&str, &mut App)>;
 pub type NotSavedLine = Rc<dyn Fn(Option<&str>, &App) -> String>;
 pub type NotSavedNotice = Rc<dyn Fn(&str, &App) -> AlertNotice>;
-pub type FindParent = Box<dyn FnOnce(&Window) -> Option<ParentHandle>>;
+pub type FindParent = Rc<dyn Fn(&Window, &App) -> Option<ParentHandle>>;
 
 #[derive(Clone)]
 pub struct OwnWindowsDeps {
@@ -24,7 +24,7 @@ pub struct OwnWindowsDeps {
     pub store: Arc<dyn KeyValueStore>,
     pub backing: Backing,
     pub on_comeback: Rc<dyn Fn(Comeback)>,
-    pub expect_window: Rc<dyn Fn() -> FindParent>,
+    pub find_parent: FindParent,
     pub wait_for_page_to_go: Rc<dyn Fn()>,
     pub not_saved: NotSaved,
     pub not_saved_line: NotSavedLine,
@@ -47,10 +47,7 @@ impl OwnWindowsDeps {
             store: services.key_value.clone(),
             backing,
             on_comeback: services.on_comeback(),
-            expect_window: Rc::new(|| {
-                let arrival = Arrival::expected();
-                Box::new(move |window| arrival.of(window))
-            }),
+            find_parent: Rc::new(ParentHandle::of),
             wait_for_page_to_go: Rc::new(move || {
                 if let Some(pages) = &waiting.pages {
                     waiting.handle().block_on(pages.settled());

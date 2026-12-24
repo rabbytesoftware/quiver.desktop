@@ -21,7 +21,6 @@ use quiver_arrow_host::{
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 use tokio::sync::oneshot;
 
-pub(crate) use embedded::Arrival;
 pub use embedded::{EmbeddedPages, PageLook, ParentHandle};
 pub use launcher::PageLauncher;
 pub use page_args::PageArgs;

@@ -29,7 +29,6 @@ use asks::{Asks, PageAsk};
 pub use page::look::PageLook;
 use page::PageWork;
 use page_job::PageJob;
-pub(crate) use parent::Arrival;
 pub use parent::ParentHandle;
 use patience::{end_of, patience};
 #[cfg(target_os = "linux")]

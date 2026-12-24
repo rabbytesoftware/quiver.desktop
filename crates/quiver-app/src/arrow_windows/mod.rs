@@ -59,7 +59,6 @@ impl OwnWindows {
             return;
         }
         let deps = cx.global::<Self>().deps.clone();
-        let find_parent = (deps.expect_window)();
         let window = match open_for(&deps, arrow, title, header, cx) {
             Ok(window) => window,
             Err(error) => {
@@ -75,7 +74,7 @@ impl OwnWindows {
         };
         cx.global_mut::<Self>().open.insert(arrow.to_owned(), own);
         let parent = window
-            .update(cx, |_, window, _| find_parent(window))
+            .update(cx, |_, window, cx| (deps.find_parent)(window, cx))
             .ok()
             .flatten();
         let shown = parent
@@ -268,7 +267,7 @@ mod tests {
                 store: Arc::new(InMemoryKeyValueStore::default()),
                 backing: Backing::Opaque,
                 on_comeback: Rc::new(|_| {}),
-                expect_window: Rc::new(|| Box::new(|_| Some(ParentHandle::nowhere()))),
+                find_parent: Rc::new(|_, _| Some(ParentHandle::nowhere())),
                 wait_for_page_to_go: Rc::new(move || {
                     waited.borrow_mut().push("page gone".to_owned())
                 }),

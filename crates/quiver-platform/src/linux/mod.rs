@@ -1,11 +1,15 @@
 mod focus_change;
 mod input_focus;
+mod keeping_over;
+mod opened_window;
 mod presence;
+#[cfg(test)]
+mod testing;
 mod window_shield;
-mod windows_of_process;
 
 pub use focus_change::FocusChange;
 pub use input_focus::InputFocus;
+pub use keeping_over::keep_over;
+pub use opened_window::opened_window;
 pub use presence::{Presence, Returns};
 pub use window_shield::WindowShield;
-pub use windows_of_process::{biggest_window_except, windows_of_this_process};

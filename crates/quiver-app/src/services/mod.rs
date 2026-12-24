@@ -20,9 +20,10 @@ mod settings;
 pub mod system_menu;
 pub(crate) mod termination;
 mod tone;
+#[cfg(target_os = "linux")]
+mod x11_windows;
 
 pub use arrow_host::CoreUpstream;
-pub(crate) use arrow_windows::Arrival;
 pub use arrow_windows::{
     ArrowWindows, EmbeddedPages, PageArgs, PageChannels, PageLauncher, PageLook, ParentHandle,
     WindowEvent,
@@ -37,3 +38,5 @@ pub use release_vars::{resolve_release_variables, BuildInfo, NativeReleaseSource
 pub use secrets::KeyringSecrets;
 pub use settings::{FileKeyValue, FileSettings};
 pub use tone::tone_of;
+#[cfg(target_os = "linux")]
+pub(crate) use x11_windows::X11Windows;

@@ -2,19 +2,18 @@ use std::cell::Cell;
 
 use gpui::{App, AsyncWindowContext, Window};
 use gtk::glib;
-use gtk::glib::prelude::{Cast as _, ObjectExt as _};
+use gtk::glib::prelude::{CastNone as _, ObjectExt as _};
 use gtk::prelude::{
     DialogExt as _, GtkWindowExt as _, MessageDialogExt as _, StyleContextExt as _, WidgetExt as _,
 };
-use quiver_platform::linux::WindowShield;
+use quiver_platform::linux::{keep_over, WindowShield};
 use quiver_ui::{
     ActiveQuiver as _, AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight, OpenAlert,
     SightFn,
 };
 use tokio::sync::oneshot;
 
-use super::alert_parents::AlertParents;
-use crate::services::{gtk_thread, tone_of};
+use crate::services::{gtk_thread, tone_of, X11Windows};
 
 const DESTRUCTIVE: &str = "destructive-action";
 const SUGGESTED: &str = "suggested-action";
@@ -91,7 +90,7 @@ async fn response_to(
 ) -> Option<gtk::ResponseType> {
     let parent = cx.update(|window, cx| {
         let id = window.window_handle().window_id();
-        (AlertParents::x11_window(id, cx), tone_of(cx.quiver().mode))
+        (X11Windows::of(id, cx), tone_of(cx.quiver().mode))
     });
     let (parent, tone) = parent.ok()?;
     let (reply, answer) = oneshot::channel();
@@ -120,7 +119,7 @@ fn show(
     });
     dialog.realize();
     if let Some(parent) = parent {
-        keep_over(dialog, parent);
+        lay_over(dialog, parent);
         shield_until_it_ends(dialog, parent);
     }
     dialog.show_all();
@@ -164,16 +163,17 @@ fn add(
     button
 }
 
-fn keep_over(
+fn lay_over(
     dialog: &gtk::MessageDialog,
     parent: u32,
 ) {
-    let Ok(display) = dialog.display().downcast::<gdkx11::X11Display>() else {
+    let window = dialog.window().and_downcast::<gdkx11::X11Window>();
+    let Some(id) = window.and_then(|window| window.xid().try_into().ok()) else {
         return;
     };
-    let parent = gdkx11::X11Window::foreign_new_for_display(&display, parent.into());
-    if let Some(window) = dialog.window() {
-        window.set_transient_for(parent.upcast_ref());
+    dialog.display().sync();
+    if let Err(error) = keep_over(id, parent) {
+        log::warn!("an alert doesn't lie over its window: {error}");
     }
 }
 

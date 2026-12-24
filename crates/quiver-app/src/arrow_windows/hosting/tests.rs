@@ -49,7 +49,7 @@ impl Setup {
             services.status.set_status(ConnectionStatus::Ready);
             let deps = OwnWindowsDeps {
                 windows: windows.clone(),
-                expect_window: Rc::new(|| Box::new(|_| Some(ParentHandle::nowhere()))),
+                find_parent: Rc::new(|_, _| Some(ParentHandle::nowhere())),
                 ..OwnWindowsDeps::of(&app, Backing::Opaque, cx)
             };
             OwnWindows::install(deps, cx);
