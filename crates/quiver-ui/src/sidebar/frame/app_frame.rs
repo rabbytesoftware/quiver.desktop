@@ -8,18 +8,23 @@ use crate::motion::cubic_bezier::CubicBezier;
 use crate::motion::easing::Easing;
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
-use crate::sidebar::frame::frame_sides::{from_side, page_corners, rounded};
+use crate::sidebar::frame::frame_sides::{
+    corners_of, from_side, page_corners, rounded, PAGE_RADIUS,
+};
 use crate::sidebar::frame::sidebar_grip::SidebarGrip;
+use crate::sidebar::frame::sidebar_measure::SidebarMeasure;
 use crate::sidebar::frame::sidebar_place::SidebarPlace;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
 use crate::style::ids::child_id;
 
-const PAGE_RADIUS: f32 = 14.0;
 const PAGE_LINE: f32 = 1.0;
 const CARD_RADIUS: f32 = 12.0;
-const CARD_INSET: f32 = 8.0;
 const CARD_CLEARS_THE_EDGE_BY: f32 = 16.0;
+const BEFORE_WHAT_FLOATS: isize = -1;
+const SIDEBAR_FIRST: isize = 0;
+const THEN_THE_GRIP: isize = 1;
+const THEN_THE_PAGE: isize = 2;
 const SLIDE: Pace = Pace {
     span: Duration::from_millis(200),
     curve: Easing::Bezier(CubicBezier::DEFAULT),
@@ -30,7 +35,7 @@ pub struct AppFrame {
     id: ElementId,
     side: SidebarSide,
     place: SidebarPlace,
-    width: f32,
+    measure: SidebarMeasure,
     sidebar: AnyElement,
     grip: SidebarGrip,
     page: AnyElement,
@@ -39,7 +44,7 @@ pub struct AppFrame {
 impl AppFrame {
     pub fn new(
         id: impl Into<ElementId>,
-        width: f32,
+        measure: SidebarMeasure,
         sidebar: impl IntoElement,
         grip: SidebarGrip,
         page: impl IntoElement,
@@ -48,7 +53,7 @@ impl AppFrame {
             id: id.into(),
             side: SidebarSide::Left,
             place: SidebarPlace::default(),
-            width,
+            measure,
             sidebar: sidebar.into_any_element(),
             grip,
             page: page.into_any_element(),
@@ -75,7 +80,8 @@ impl AppFrame {
         &self,
         shown: f32,
     ) -> f32 {
-        CARD_INSET - (self.width + CARD_CLEARS_THE_EDGE_BY) * (1.0 - shown)
+        let SidebarMeasure { width, inset } = self.measure;
+        inset - (width + CARD_CLEARS_THE_EDGE_BY) * (1.0 - shown)
     }
 
     fn grip_distance(
@@ -83,8 +89,8 @@ impl AppFrame {
         shown: f32,
     ) -> f32 {
         match self.place {
-            SidebarPlace::Docked => self.width,
-            SidebarPlace::Peeking => self.card_distance(shown) + self.width,
+            SidebarPlace::Docked => self.measure.width,
+            SidebarPlace::Peeking => self.card_distance(shown) + self.measure.width,
             SidebarPlace::Hidden => 0.0,
         }
     }
@@ -99,10 +105,11 @@ impl RenderOnce for AppFrame {
         let is_shown = f32::from(u8::from(self.place.is_shown()));
         let shown = glided(child_id(&self.id, "slide"), is_shown, SLIDE, window, cx);
         let palette = cx.quiver().palette;
-        let (side, place, width) = (self.side, self.place, self.width);
+        let (side, place) = (self.side, self.place);
+        let SidebarMeasure { width, inset } = self.measure;
         let (card_distance, grip_distance) = (self.card_distance(shown), self.grip_distance(shown));
         let page = page_card(self.page, side, place, cx);
-        let grip = grip_strip(self.grip, place);
+        let grip = grip_strip(self.grip.beside(side, place), place);
         let row = div()
             .size_full()
             .flex()
@@ -114,20 +121,24 @@ impl RenderOnce for AppFrame {
         let docked = docked.map(|sidebar| {
             div()
                 .debug_selector(|| "sidebar".into())
+                .tab_index(SIDEBAR_FIRST)
+                .tab_group()
                 .relative()
                 .flex_none()
                 .w(px(width))
                 .h_full()
                 .child(sidebar)
         });
-        let floating = floating.filter(|_| shown > 0.0).map(|sidebar| {
-            from_side(floating_card(), side, card_distance)
+        let floating = floating.map(|sidebar| {
+            from_side(floating_card(inset), side, card_distance)
                 .w(px(width))
                 .bg(palette.ground)
                 .shadow(elevation::floating_sidebar(palette.line))
                 .child(sidebar)
         });
         div()
+            .tab_index(BEFORE_WHAT_FLOATS)
+            .tab_group()
             .relative()
             .size_full()
             .child(row.children(docked).child(page))
@@ -136,12 +147,14 @@ impl RenderOnce for AppFrame {
     }
 }
 
-fn floating_card() -> Div {
+fn floating_card(inset: f32) -> Div {
     div()
         .debug_selector(|| "sidebar-card".into())
+        .tab_index(SIDEBAR_FIRST)
+        .tab_group()
         .absolute()
-        .top(px(CARD_INSET))
-        .bottom(px(CARD_INSET))
+        .top(px(inset))
+        .bottom(px(inset))
         .rounded(px(CARD_RADIUS))
         .overflow_hidden()
         .occlude()
@@ -155,7 +168,14 @@ fn grip_strip(
         SidebarPlace::Hidden => 0.0,
         SidebarPlace::Docked | SidebarPlace::Peeking => SidebarGrip::WIDTH,
     };
-    div().absolute().top_0().bottom_0().w(px(width)).child(grip)
+    div()
+        .tab_index(THEN_THE_GRIP)
+        .tab_group()
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .w(px(width))
+        .child(grip)
 }
 
 fn page_card(
@@ -182,13 +202,15 @@ fn page_card(
         .border_color(palette.line);
     div()
         .debug_selector(|| "page".into())
+        .tab_index(THEN_THE_PAGE)
+        .tab_group()
         .relative()
         .flex_1()
         .min_w_0()
         .h_full()
-        .child(rounded(pane, page_corners(side, place, PAGE_RADIUS)))
+        .child(rounded(pane, page_corners(side, place)))
         .child(rounded(
             outline,
-            page_corners(side, place, PAGE_RADIUS + PAGE_LINE),
+            corners_of(side, place, PAGE_RADIUS + PAGE_LINE),
         ))
 }

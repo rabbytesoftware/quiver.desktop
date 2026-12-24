@@ -1,15 +1,16 @@
 use gpui::prelude::*;
 use gpui::{
-    div, AnyView, Context, DragMoveEvent, KeyDownEvent, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Window,
+    div, px, AnyView, Context, DragMoveEvent, KeyDownEvent, MouseDownEvent, MouseUpEvent, Pixels,
+    Window,
 };
 use quiver_state::i18n::en::sidebar as keys;
-use quiver_state::shell::{PeekZone, SidebarPresence};
+use quiver_state::shell::{KeyboardPlace, SidebarPresence, CARD_INSET};
 use quiver_state::sidebar::{KeyStep, ResizeDrag, ResizeKey};
-use quiver_ui::{AppFrame, SidebarDrag, SidebarGrip, SidebarPlace};
+use quiver_ui::{page_corners, AppFrame, SidebarDrag, SidebarGrip, SidebarMeasure, SidebarPlace};
 
 use super::painted_side::painted;
 use super::AppShell;
+use crate::model::AppModel;
 
 fn place_of(sidebar: SidebarPresence) -> SidebarPlace {
     match sidebar {
@@ -19,8 +20,16 @@ fn place_of(sidebar: SidebarPresence) -> SidebarPlace {
     }
 }
 
-fn number(length: Pixels) -> f64 {
+pub(super) fn number(length: Pixels) -> f64 {
     f64::from(f32::from(length))
+}
+
+pub fn top_corners(app: &AppModel) -> (Pixels, Pixels) {
+    if app.titlebar_inset() > 0.0 {
+        return (px(0.0), px(0.0));
+    }
+    let corners = page_corners(painted(app.shell.sidebar_side), place_of(app.shell.sidebar));
+    (corners.top_left, corners.top_right)
 }
 
 impl AppShell {
@@ -31,12 +40,19 @@ impl AppShell {
         cx: &Context<Self>,
     ) -> AppFrame {
         let shell = self.app.read(cx).shell;
-        let width = shell.shown_width(number(window.viewport_size().width)) as f32;
+        let measure = SidebarMeasure {
+            width: shell.shown_width(number(window.viewport_size().width)) as f32,
+            inset: CARD_INSET as f32,
+        };
+        let sidebar = div()
+            .size_full()
+            .track_focus(&self.sidebar_focus)
+            .child(self.sidebar.clone());
         let page = div()
             .size_full()
             .capture_any_mouse_down(cx.listener(Self::page_touched))
             .child(self.page_column(page, cx));
-        AppFrame::new("frame", width, self.sidebar.clone(), self.grip(cx), page)
+        AppFrame::new("frame", measure, sidebar, self.grip(cx), page)
             .side(painted(shell.sidebar_side))
             .place(place_of(shell.sidebar))
     }
@@ -56,31 +72,13 @@ impl AppShell {
     fn page_touched(
         &mut self,
         _: &MouseDownEvent,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.app.update(cx, |app, cx| app.page_touched(cx));
-    }
-
-    pub(super) fn follow_pointer(
-        &mut self,
-        event: &MouseMoveEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.resizing.is_some() {
-            return;
+        if self.keyboard(window, cx) == KeyboardPlace::InSidebar {
+            window.blur();
         }
-        let viewport = window.viewport_size();
-        let shell = self.app.read(cx).shell;
-        let zone = PeekZone {
-            window_width: number(viewport.width),
-            window_height: number(viewport.height),
-            card_width: shell.shown_width(number(viewport.width)),
-            side: shell.sidebar_side,
-        };
-        let at = (number(event.position.x), number(event.position.y));
-        self.app.update(cx, |app, cx| app.pointer_at(&zone, at, cx));
+        self.app.update(cx, |app, cx| app.page_touched(cx));
     }
 
     fn take_grip(
@@ -143,3 +141,6 @@ impl AppShell {
         });
     }
 }
+
+#[cfg(test)]
+mod tests;

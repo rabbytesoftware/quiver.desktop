@@ -13,7 +13,8 @@ pub const RETRY: Key = Key::new("sidebar.retry");
 pub const FOLDER_NAME: Key = Key::new("sidebar.folderName");
 pub const FOLD_EXTENSIONS: Key = Key::new("sidebar.foldExtensions");
 pub const MENU_HIDE: Key = Key::new("sidebar.menu.hide");
-pub const MENU_SHOW: Key = Key::new("sidebar.menu.show");
+pub const HIDE: Key = Key::new("sidebar.hide");
+pub const SHOW: Key = Key::new("sidebar.show");
 pub const MENU_ON_THE_RIGHT: Key = Key::new("sidebar.menu.onTheRight");
 pub const MENU_NEW_FOLDER: Key = Key::new("sidebar.menu.newFolder");
 pub const MENU_NEW_FOLDER_MORE: Key = Key::new("sidebar.menu.newFolderMore");
@@ -52,7 +53,8 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (FOLDER_NAME, Message::Text("Folder name")),
     (FOLD_EXTENSIONS, Message::Text("Fold extensions of {name}")),
     (MENU_HIDE, Message::Text("Hide Sidebar")),
-    (MENU_SHOW, Message::Text("Show Sidebar")),
+    (HIDE, Message::Text("Hide sidebar")),
+    (SHOW, Message::Text("Show sidebar")),
     (MENU_ON_THE_RIGHT, Message::Text("Sidebar on the Right")),
     (MENU_NEW_FOLDER, Message::Text("New folder")),
     (MENU_NEW_FOLDER_MORE, Message::Text("New folder…")),

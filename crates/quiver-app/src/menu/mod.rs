@@ -8,7 +8,7 @@ use quiver_state::settings::SettingsTab;
 pub use actions::*;
 pub use bindings::ARROW_WINDOW;
 
-use crate::model::{app_model, navigate, Route};
+use crate::model::{app_model, navigate, AppModel, Route};
 use crate::window::{bring_main_forward, close_window, quit_soon, ClosedBy};
 
 pub fn install(cx: &mut App) {
@@ -48,12 +48,7 @@ fn handle_shell(cx: &mut App) {
             },
         );
     });
-    cx.on_action(|_: &ToggleConsole, cx| {
-        app_model(cx).update(cx, |model, cx| {
-            let open = !model.console_open;
-            model.set_console_open(open, cx);
-        });
-    });
+    cx.on_action(|_: &ToggleConsole, cx| app_model(cx).update(cx, AppModel::toggle_console));
 }
 
 #[cfg(target_os = "macos")]

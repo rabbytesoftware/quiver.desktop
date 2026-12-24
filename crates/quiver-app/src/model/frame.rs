@@ -1,6 +1,6 @@
 use gpui::Context;
 use quiver_state::shell::{
-    page_inset, PeekZone, ShellSettings, SidebarPresence, SidebarSide, WindowButtons,
+    page_inset, KeyboardPlace, PeekZone, ShellSettings, SidebarPresence, SidebarSide, WindowButtons,
 };
 
 use super::{save_shell, AppModel};
@@ -8,10 +8,21 @@ use super::{save_shell, AppModel};
 impl AppModel {
     pub fn titlebar_inset(&self) -> f32 {
         page_inset(
-            WindowButtons::HERE,
+            self.window_buttons,
             self.shell.sidebar_side,
             self.shell.sidebar,
         ) as f32
+    }
+
+    pub fn set_window_buttons(
+        &mut self,
+        buttons: WindowButtons,
+        cx: &mut Context<Self>,
+    ) {
+        if self.window_buttons != buttons {
+            self.window_buttons = buttons;
+            cx.notify();
+        }
     }
 
     pub fn toggle_sidebar(
@@ -57,11 +68,25 @@ impl AppModel {
     pub fn pointer_at(
         &mut self,
         zone: &PeekZone,
-        (x, y): (f64, f64),
+        at: (f64, f64),
+        keyboard: KeyboardPlace,
         cx: &mut Context<Self>,
     ) {
         self.change_frame(
-            |shell| shell.sidebar = shell.sidebar.after_pointer(zone, x, y),
+            |shell| shell.sidebar = shell.sidebar.after_pointer(zone, at, keyboard),
+            cx,
+        );
+    }
+
+    pub fn keyboard_at(
+        &mut self,
+        zone: &PeekZone,
+        at: (f64, f64),
+        keyboard: KeyboardPlace,
+        cx: &mut Context<Self>,
+    ) {
+        self.change_frame(
+            |shell| shell.sidebar = shell.sidebar.after_keyboard(zone, at, keyboard),
             cx,
         );
     }

@@ -1,13 +1,10 @@
-//! The search field and the Home / Remote / Settings tab strip. The active tab shows its name, the
-//! others only their icon, with a tooltip.
-
 use gpui::prelude::*;
 use gpui::{div, px, Context, FontWeight, IntoElement};
 use quiver_state::settings::SettingsTab;
 use quiver_state::sidebar::{active_destination, Destination, DESTINATIONS};
 use quiver_theme::Tokens;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{tooltip, ActiveQuiver, Icon, IconName, SearchInput, TipExt};
+use quiver_ui::{tooltip, ActiveQuiver, Icon, IconName, TipExt};
 
 use super::super::Sidebar;
 use crate::model::Route;
@@ -44,7 +41,7 @@ fn tab_id(destination: Destination) -> &'static str {
     }
 }
 
-pub fn search_and_tabs(
+pub fn tabs(
     sidebar: &Sidebar,
     cx: &mut Context<Sidebar>,
 ) -> impl IntoElement {
@@ -103,27 +100,13 @@ pub fn search_and_tabs(
         }
         tab
     });
-    div()
-        .flex_none()
-        .flex()
-        .flex_col()
-        .gap(px(6.))
-        .px(px(8.))
-        .pt(px(2.))
-        .pb(px(4.))
-        .child(
-            div().h(px(36.)).flex().items_center().child(
-                SearchInput::new("sidebar-search", &sidebar.search)
-                    .probes("sidebar.search", "sidebar.search.clear"),
-            ),
-        )
-        .child(
-            div()
-                .flex()
-                .gap(px(2.))
-                .p(px(2.))
-                .rounded(px(8.))
-                .bg(p.sidebar_soft)
-                .children(tabs),
-        )
+    div().flex_none().px(px(8.)).pb(px(6.)).child(
+        div()
+            .flex()
+            .gap(px(2.))
+            .p(px(2.))
+            .rounded(px(8.))
+            .bg(p.sidebar_soft)
+            .children(tabs),
+    )
 }

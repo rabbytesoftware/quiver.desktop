@@ -3,6 +3,8 @@ use quiver_theme::gradient::SidebarSide;
 
 use crate::sidebar::frame::sidebar_place::SidebarPlace;
 
+pub(crate) const PAGE_RADIUS: f32 = 14.0;
+
 pub(crate) fn from_side<S: Styled>(
     element: S,
     side: SidebarSide,
@@ -14,7 +16,14 @@ pub(crate) fn from_side<S: Styled>(
     }
 }
 
-pub(crate) fn page_corners(
+pub fn page_corners(
+    side: SidebarSide,
+    place: SidebarPlace,
+) -> Corners<Pixels> {
+    corners_of(side, place, PAGE_RADIUS)
+}
+
+pub(crate) fn corners_of(
     side: SidebarSide,
     place: SidebarPlace,
     radius: f32,
@@ -68,11 +77,7 @@ mod tests {
                 corners(14.0, 14.0),
             ),
         ] {
-            assert_eq!(
-                page_corners(side, place, 14.0),
-                wanted,
-                "{side:?} {place:?}"
-            );
+            assert_eq!(page_corners(side, place), wanted, "{side:?} {place:?}");
         }
     }
 }

@@ -45,7 +45,7 @@ pub fn page(cx: &App) -> Vec<AnyElement> {
         ),
         section(
             "IconButton",
-            vec![row("header, dialog, card", icon_buttons(), cx)],
+            vec![row("header, sidebar, dialog, card", icon_buttons(), cx)],
             cx,
         ),
         section(
@@ -104,6 +104,10 @@ fn banner(
 fn icon_buttons() -> Vec<AnyElement> {
     vec![
         IconButton::new("g-icon-header", IconName::SidebarSimple).into_any_element(),
+        IconButton::new("g-icon-mirrored", IconName::SidebarSimple)
+            .look(IconButtonLook::Sidebar)
+            .mirrored(true)
+            .into_any_element(),
         IconButton::new("g-icon-selected", IconName::Gear)
             .selected(true)
             .into_any_element(),

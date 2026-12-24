@@ -6,13 +6,18 @@ use gpui::{
     SharedString, Window,
 };
 
+use quiver_theme::gradient::SidebarSide;
+
 use crate::inspect::{probe, Kind};
+use crate::sidebar::frame::frame_sides::from_side;
 use crate::sidebar::frame::sidebar_drag::SidebarDrag;
+use crate::sidebar::frame::sidebar_place::SidebarPlace;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::keyed_focus;
 
 const FOCUS_LINE: f32 = 2.0;
 const FOCUS_INSET: f32 = 2.0;
+const FOCUS_INSET_AT_THE_EDGE: f32 = 3.0;
 
 type PressFn = Rc<dyn Fn(&MouseDownEvent, &mut Window, &mut App)>;
 type KeyFn = Rc<dyn Fn(&KeyDownEvent, &mut Window, &mut App)>;
@@ -23,6 +28,8 @@ pub struct SidebarGrip {
     label: SharedString,
     on_press: PressFn,
     on_key: KeyFn,
+    side: SidebarSide,
+    place: SidebarPlace,
 }
 
 impl SidebarGrip {
@@ -40,7 +47,32 @@ impl SidebarGrip {
             label: label.into(),
             on_press: Rc::new(on_press),
             on_key: Rc::new(on_key),
+            side: SidebarSide::Left,
+            place: SidebarPlace::default(),
         }
+    }
+
+    pub(crate) fn beside(
+        mut self,
+        side: SidebarSide,
+        place: SidebarPlace,
+    ) -> Self {
+        (self.side, self.place) = (side, place);
+        self
+    }
+
+    fn focus_line(&self) -> Div {
+        let inset = match self.place {
+            SidebarPlace::Hidden => FOCUS_INSET_AT_THE_EDGE,
+            SidebarPlace::Docked | SidebarPlace::Peeking => FOCUS_INSET,
+        };
+        let line = div()
+            .debug_selector(|| "grip-focus".into())
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .w(px(FOCUS_LINE));
+        from_side(line, self.side, inset)
     }
 }
 
@@ -53,7 +85,7 @@ impl RenderOnce for SidebarGrip {
         let focus = keyed_focus(&self.id, window, cx);
         let line = focus
             .is_focused(window)
-            .then(|| focus_line().bg(cx.quiver().palette.tint));
+            .then(|| self.focus_line().bg(cx.quiver().palette.tint));
         let selector = self.id.to_string();
         let reported = probe(selector.clone(), Kind::Other, self.label, true, "");
         let (press, key) = (self.on_press, self.on_key);
@@ -77,13 +109,4 @@ impl RenderOnce for SidebarGrip {
             .children(line)
             .child(reported)
     }
-}
-
-fn focus_line() -> Div {
-    div()
-        .absolute()
-        .top_0()
-        .bottom_0()
-        .left(px(FOCUS_INSET))
-        .w(px(FOCUS_LINE))
 }

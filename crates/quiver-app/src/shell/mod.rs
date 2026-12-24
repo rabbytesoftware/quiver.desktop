@@ -2,6 +2,9 @@ mod frame;
 mod mock_indicator;
 mod outlet;
 mod painted_side;
+mod peeking;
+#[cfg(test)]
+mod testing;
 #[cfg(test)]
 mod tests;
 mod toast;
@@ -9,19 +12,20 @@ mod window_look;
 mod worn;
 
 use gpui::prelude::*;
-use gpui::{div, px, AnyView, Context, Entity, MouseButton, Render, Window};
+use gpui::{div, px, AnyView, Context, Entity, FocusHandle, MouseButton, Render, Window};
 use quiver_state::sidebar::ResizeDrag;
 use quiver_theme::{FontFamily, TypeScale};
 use quiver_ui::ActiveQuiver;
 
 use crate::model::{AppModel, Route};
 use crate::views::console::ConsoleDock;
-use crate::views::remote::CommandPalette;
 use crate::views::settings::DevMock;
 use crate::views::sidebar::Sidebar;
+use crate::window::buttons_of;
 
 use toast::toast;
 
+pub use frame::top_corners;
 pub use window_look::{system_mode, WindowLook};
 
 pub struct AppShell {
@@ -29,7 +33,8 @@ pub struct AppShell {
     look: Entity<WindowLook>,
     sidebar: Entity<Sidebar>,
     console: Entity<ConsoleDock>,
-    palette: Entity<CommandPalette>,
+    sidebar_focus: FocusHandle,
+    focused: Option<FocusHandle>,
     page: Option<(Route, AnyView)>,
     resizing: Option<ResizeDrag>,
 }
@@ -43,18 +48,31 @@ impl AppShell {
         let look = cx.new(|cx| WindowLook::new(app.clone(), window, cx));
         let sidebar = cx.new(|cx| Sidebar::new(app.clone(), window, cx));
         let console = cx.new(|cx| ConsoleDock::new(app.clone(), window, cx));
-        let palette = cx.new(|cx| CommandPalette::new(app.clone(), window, cx));
+        let sidebar_focus = cx.focus_handle();
         cx.observe(&app, |_, _, cx| cx.notify()).detach();
         cx.observe_global::<DevMock>(|_, cx| cx.notify()).detach();
+        cx.observe_window_bounds(window, Self::read_window_buttons)
+            .detach();
         Self {
             app,
             look,
             sidebar,
             console,
-            palette,
+            sidebar_focus,
+            focused: None,
             page: None,
             resizing: None,
         }
+    }
+
+    fn read_window_buttons(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let buttons = buttons_of(window);
+        self.app
+            .update(cx, |app, cx| app.set_window_buttons(buttons, cx));
     }
 
     fn page(
@@ -106,6 +124,7 @@ impl Render for AppShell {
         #[cfg(feature = "e2e-bridge")]
         crate::e2e_bridge::signal(&format!("route:{}", self.app.read(cx).route().path()));
         let page = self.page(window, cx);
+        self.follow_keyboard(window, cx);
         let frame = self.frame(page, window, cx);
         let app = self.app.read(cx);
         let root = div()
@@ -119,9 +138,9 @@ impl Render for AppShell {
             .font_family(FontFamily::Sans.family())
             .text_size(px(TypeScale::BODY))
             .children(self.look.read(cx).paint())
+            .child(Self::exit_listener(cx))
             .child(frame)
             .children(app.modals.views().cloned())
-            .child(self.palette.clone())
             .children(app.toast().map(|(kind, text)| toast(kind, text, window)));
         #[cfg(feature = "e2e-bridge")]
         let root = root.child(crate::e2e_bridge::settle_marker());

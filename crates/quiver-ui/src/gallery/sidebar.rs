@@ -5,15 +5,25 @@ use quiver_theme::gradient::SidebarSide;
 use super::layout::{gid, row, section};
 use super::state::Gallery;
 use crate::{
-    ActiveQuiver, ArrowIcon, DropLine, HostIcon, HostRail, HostStatus, HostTab, Icon, IconName,
-    ModeBar, ModeTab, NoticeRow, RowButton, RowFold, RowLook, SmallButton, SmallButtonLook,
-    TreeRow,
+    ActiveQuiver, AppFrame, ArrowIcon, BuildReadout, DropLine, HostIcon, HostRail, HostStatus,
+    HostTab, Icon, IconName, ModeBar, ModeTab, NoticeRow, RowButton, RowFold, RowLook, SidebarGrip,
+    SidebarMeasure, SidebarPlace, SmallButton, SmallButtonLook, TreeRow,
 };
 
 const WIDTHS: [f32; 3] = [244.0, 294.0, 430.0];
 const TREE_WIDTH: f32 = 310.0;
 const TAIL: f32 = 28.0;
 const RAIL_HEIGHT: f32 = 420.0;
+const FRAME_WIDTH: f32 = 520.0;
+const FRAME_HEIGHT: f32 = 220.0;
+const FRAME_SIDEBAR: f32 = 200.0;
+const FRAME_INSET: f32 = 8.0;
+const FRAMES: [(&str, SidebarSide, SidebarPlace); 4] = [
+    ("Docked left", SidebarSide::Left, SidebarPlace::Docked),
+    ("Docked right", SidebarSide::Right, SidebarPlace::Docked),
+    ("Hidden", SidebarSide::Left, SidebarPlace::Hidden),
+    ("Peeking", SidebarSide::Left, SidebarPlace::Peeking),
+];
 const LOOKS: [(&str, RowLook); 8] = [
     ("Plain", RowLook::Plain),
     ("Open", RowLook::Open),
@@ -32,6 +42,12 @@ pub(super) fn page(
     let bars = WIDTHS.map(|width| mode_bar(gallery, width, cx));
     let rails = [SidebarSide::Left, SidebarSide::Right].map(|side| rail(side, cx));
     vec![
+        section("App frame", frames(cx), cx),
+        section(
+            "Build readout",
+            vec![row("core, app", vec![builds()], cx)],
+            cx,
+        ),
         section("Mode bar", bars.into(), cx),
         section("Tree row", vec![row("looks", vec![looks(cx)], cx)], cx),
         section(
@@ -46,6 +62,54 @@ pub(super) fn page(
             cx,
         ),
     ]
+}
+
+fn frames(cx: &Context<Gallery>) -> Vec<AnyElement> {
+    FRAMES
+        .map(|(name, side, place)| row(name, vec![frame(name, side, place, cx)], cx))
+        .into()
+}
+
+fn frame(
+    name: &str,
+    side: SidebarSide,
+    place: SidebarPlace,
+    cx: &Context<Gallery>,
+) -> AnyElement {
+    let grip = SidebarGrip::new(
+        gid(format!("g-grip-{name}")),
+        "Resize",
+        |_, _, _| {},
+        |_, _, _| {},
+    );
+    let measure = SidebarMeasure {
+        width: FRAME_SIDEBAR,
+        inset: FRAME_INSET,
+    };
+    let sidebar = TreeRow::new(gid(format!("g-framed-{name}")), arrow_icon(), "PostgreSQL");
+    let frame = AppFrame::new(
+        gid(format!("g-frame-{name}")),
+        measure,
+        sidebar,
+        grip,
+        div(),
+    )
+    .side(side)
+    .place(place);
+    div()
+        .w(px(FRAME_WIDTH))
+        .h(px(FRAME_HEIGHT))
+        .overflow_hidden()
+        .bg(cx.quiver().palette.ground)
+        .child(frame)
+        .into_any_element()
+}
+
+fn builds() -> AnyElement {
+    BuildReadout::new("g-builds", "Daemon console")
+        .line("core", "nightly 10-04 14:02")
+        .line("app", "dev")
+        .into_any_element()
 }
 
 fn mode_bar(

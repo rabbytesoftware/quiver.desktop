@@ -1,0 +1,161 @@
+use gpui::{
+    point, px, size, Entity, Modifiers, MouseButton, MouseExitEvent, Pixels, Point, TestAppContext,
+    VisualTestContext,
+};
+use quiver_state::shell::{SidebarPresence, SidebarSide};
+
+use crate::model::{AppModel, Route};
+use crate::shell::testing::{let_it_slide, move_to, open, press, shell_of, tap, HEIGHT, WIDTH};
+
+const MOST_TAB_STOPS: usize = 100;
+
+fn drag(
+    from: Point<Pixels>,
+    along: &[f32],
+    cx: &mut VisualTestContext,
+) {
+    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    for x in along {
+        cx.simulate_mouse_move(point(px(*x), from.y), MouseButton::Left, Modifiers::none());
+    }
+    let end = along.last().map_or(from.x, |x| px(*x));
+    cx.simulate_mouse_up(point(end, from.y), MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+}
+
+fn hide_and_leave(
+    app: &Entity<AppModel>,
+    cx: &mut VisualTestContext,
+) {
+    app.update(cx, |app, cx| app.hide_sidebar(cx));
+    move_to(600.0, 300.0, cx);
+    let_it_slide(cx);
+    assert_eq!(shell_of(app, cx).sidebar, SidebarPresence::Hidden);
+}
+
+fn peek(
+    app: &Entity<AppModel>,
+    cx: &mut VisualTestContext,
+) {
+    move_to(2.0, 300.0, cx);
+    let_it_slide(cx);
+    assert_eq!(shell_of(app, cx).sidebar, SidebarPresence::Peeking);
+}
+
+fn step(
+    go: fn(&mut gpui::Window),
+    cx: &mut VisualTestContext,
+) {
+    cx.update(|window, _| go(window));
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn hiding_gives_the_page_the_window_and_the_edge_brings_the_sidebar_over_it(
+    cx: &mut TestAppContext
+) {
+    let (app, cx) = open(cx);
+    assert_eq!(cx.debug_bounds("page").unwrap().left(), px(294.0));
+
+    press("sidebar.toggle", cx);
+    assert_eq!(cx.debug_bounds("page").unwrap().left(), px(0.0));
+    let settings = cx.debug_bounds("sidebar.settings").unwrap().center();
+    let_it_slide(cx);
+    cx.simulate_click(settings, Modifiers::none());
+    let is_pressed = app.read_with(cx, |app, _| matches!(app.route(), Route::Settings { .. }));
+    assert!(!is_pressed, "the hidden sidebar took a click");
+
+    move_to(2.0, 300.0, cx);
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Peeking);
+    let_it_slide(cx);
+    let card = cx.debug_bounds("sidebar-card").unwrap();
+    assert_eq!((card.left(), card.top()), (px(8.0), px(8.0)));
+    assert_eq!(card.size, size(px(294.0), px(HEIGHT - 16.0)));
+
+    move_to(600.0, 300.0, cx);
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Hidden);
+    move_to(2.0, 300.0, cx);
+    let_it_slide(cx);
+    press("sidebar.toggle", cx);
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Docked);
+}
+
+#[gpui::test]
+fn the_edge_resizes_closes_and_opens_the_sidebar(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    let grip = cx.debug_bounds("sidebar.resize").unwrap().center();
+    drag(grip, &[320.0, 394.0], cx);
+    let moved = f64::from(f32::from(px(394.0) - grip.x));
+    assert_eq!(shell_of(&app, cx).sidebar_width, (294.0 + moved).round());
+
+    let grip = cx.debug_bounds("sidebar.resize").unwrap().center();
+    drag(grip, &[300.0, 60.0], cx);
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Hidden);
+}
+
+#[gpui::test]
+fn the_keyboard_resizes_hides_and_shows_the_sidebar(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    let is_wider = (0..MOST_TAB_STOPS).any(|_| {
+        cx.update(|window, _| window.focus_next());
+        cx.simulate_keystrokes("right");
+        shell_of(&app, cx).sidebar_width > 294.0
+    });
+    assert!(is_wider, "no tab stop resizes the sidebar");
+    cx.simulate_keystrokes("home");
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Hidden);
+    cx.simulate_keystrokes("enter");
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Docked);
+}
+
+#[gpui::test]
+fn on_the_right_everything_is_mirrored(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    app.update(cx, |app, cx| app.put_sidebar_on(SidebarSide::Right, cx));
+    cx.run_until_parked();
+    let left_of =
+        |name: &'static str, cx: &mut VisualTestContext| cx.debug_bounds(name).expect(name).left();
+    assert_eq!(left_of("sidebar", cx), px(WIDTH - 294.0));
+    assert!(left_of("sidebar.back", cx) < left_of("sidebar.toggle", cx));
+    assert!(left_of("sidebar.build", cx) < left_of("sidebar.settings", cx));
+}
+
+#[gpui::test]
+fn the_keyboard_alone_brings_a_hidden_sidebar_back_from_the_page(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    hide_and_leave(&app, cx);
+    step(gpui::Window::focus_prev, cx);
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Hidden);
+    step(gpui::Window::focus_next, cx);
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Peeking);
+    move_to(700.0, 300.0, cx);
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Peeking);
+    step(gpui::Window::focus_prev, cx);
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Hidden);
+    step(gpui::Window::focus_next, cx);
+    tap("enter", cx);
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Docked);
+}
+
+#[gpui::test]
+fn a_press_on_the_page_and_a_pointer_that_leaves_the_window_send_the_card_away(
+    cx: &mut TestAppContext
+) {
+    let (app, cx) = open(cx);
+    hide_and_leave(&app, cx);
+    peek(&app, cx);
+    cx.simulate_click(point(px(700.0), px(300.0)), Modifiers::none());
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Hidden);
+    for (x, expected) in [
+        (100.0, SidebarPresence::Peeking),
+        (-1.0, SidebarPresence::Hidden),
+    ] {
+        peek(&app, cx);
+        cx.simulate_event(MouseExitEvent {
+            position: point(px(x), px(300.0)),
+            pressed_button: None,
+            modifiers: Modifiers::none(),
+        });
+        assert_eq!(shell_of(&app, cx).sidebar, expected, "left at {x}");
+    }
+}

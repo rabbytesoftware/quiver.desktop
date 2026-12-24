@@ -10,6 +10,8 @@ pub use app_in_field::AppInField;
 pub use path_step::PathStep;
 pub use search_ask::SearchAsk;
 
+pub const LOCAL_DEBOUNCE_MS: u64 = 150;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SearchPath {
     pub app: Option<AppInField>,

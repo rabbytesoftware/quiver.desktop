@@ -1,11 +1,13 @@
 mod geometry;
+mod keyboard_place;
 mod peek_zone;
 mod sidebar_presence;
 mod store;
 mod theme;
 mod window_buttons;
 
-pub use geometry::{header_inset, page_inset, rail_owns_controls, SidebarSide, HEADER_HEIGHT};
+pub use geometry::{header_inset, page_inset, SidebarSide, HEADER_HEIGHT};
+pub use keyboard_place::KeyboardPlace;
 pub use peek_zone::{PeekZone, CARD_INSET};
 pub use sidebar_presence::SidebarPresence;
 pub use store::{

@@ -7,10 +7,9 @@ use quiver_state::domain::Home;
 use quiver_state::i18n::{Key, Locale, Translator};
 use quiver_state::observable::Store;
 use quiver_state::queries::Query;
-use quiver_state::remote::RemoteOverlays;
 use quiver_state::settings::preferences::{load_remote_control, load_show_self_components};
 use quiver_state::settings::RemoteControl;
-use quiver_state::shell::{ShellSettings, WindowTheme};
+use quiver_state::shell::{ShellSettings, WindowButtons, WindowTheme};
 use quiver_state::theme::NamedArt;
 use tokio::runtime::Handle;
 
@@ -30,13 +29,13 @@ pub struct AppModel {
     pub home: Query<Home>,
     pub core_versions: Store<Option<CoreVersions>>,
     pub shell: ShellSettings,
+    pub window_buttons: WindowButtons,
     pub theme: WindowTheme,
     pub(super) page_art: Option<(Route, NamedArt)>,
     pub show_self_components: bool,
     pub remote_control: RemoteControl,
     pub hosting: ArrowWindowsState,
     pub console_open: bool,
-    pub remote: RemoteOverlays,
     pub(super) toast: Option<Toast>,
     pub demo: bool,
 }
@@ -63,13 +62,13 @@ impl AppModel {
             home,
             core_versions,
             shell,
+            window_buttons: WindowButtons::HERE,
             theme,
             page_art: None,
             show_self_components,
             remote_control,
             hosting: ArrowWindowsState::default(),
             console_open: false,
-            remote: RemoteOverlays::default(),
             toast: None,
             demo,
         }
@@ -121,6 +120,13 @@ impl AppModel {
         }
     }
 
+    pub fn toggle_console(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.set_console_open(!self.console_open, cx);
+    }
+
     pub fn replace(
         &mut self,
         route: Route,
@@ -165,26 +171,6 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) {
         if self.modals.close(id) {
-            cx.notify();
-        }
-    }
-
-    pub fn open_cmd(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.remote.cmd_open {
-            self.remote.open_cmd();
-            cx.notify();
-        }
-    }
-
-    pub fn close_cmd(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) {
-        if self.remote.cmd_open {
-            self.remote.close_cmd();
             cx.notify();
         }
     }

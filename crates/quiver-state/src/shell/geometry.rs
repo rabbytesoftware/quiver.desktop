@@ -37,7 +37,7 @@ impl SidebarSide {
     }
 }
 
-pub fn rail_owns_controls(
+fn rail_owns_controls(
     buttons: WindowButtons,
     side: SidebarSide,
 ) -> bool {
