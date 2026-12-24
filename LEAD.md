@@ -48,3 +48,10 @@ The second review of 9281bf75. Every one gets fixed, with a test.
 On 73618b74; two reviews of it are being read now, their points may follow.
 14. tiles/large/banner_notice.rs: with a long name the reason is cut. Leave out the name, which the page shows anyway, and keep the verb: "Couldn't install: <reason>". The whole line stays in the tooltip.
 Point 6 (a question that outlives Settings) is finished when claude/atlantis-windows is merged, which gives a question an end; the hanging tests in others' files are mended on claude/atlantis-join. Leave both.
+
+## 19:04Z
+From one review of 73618b74; 8 to 13 are fixed. The other review is still being read.
+15. views/arrow_page/settings_dialog/mod.rs:163 closes Settings only when the arrow has no detail, but Core answers 200 for an arrow that isn't in the library (`detail.go`, `preview`: state `absent`, `user_installed` false). So after a removal elsewhere Settings and its question stay open, and a Save then writes values for an arrow that is gone. Close Settings, withdraw the question and refuse the Save when the arrow's row leaves the library; an arrow that stays as a dependency keeps its row and its Settings. leaving_tests.rs:63 passes only because it answers 404: let it answer what Core answers, and keep a test for the 404.
+16. A question of Remove or Uninstall asked from the page or a menu also stays when the arrow leaves elsewhere. End it in the same way.
+17. 4310b045 left lines that still print an error of an answer as it is: views/menus/arrow_asked.rs:114, views/search/reading.rs:93, views/sidebar/search/mod.rs:174, reading/slow_parts.rs:18, invoke/checks.rs:79, listeners/followed_downloads.rs:25. claude/atlantis-motion (282957e6) already has `Error::without_what_core_said` in the client: use the same name and way here, so that one is left after the joining.
+18. A read of the reason that always fails is tried again on every change of any row. Try again only when this job or this arrow's own row changes.
