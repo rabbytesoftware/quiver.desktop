@@ -61,9 +61,12 @@ impl TryFailure {
                 extensions: extensions.clone(),
                 message: message.clone(),
             }),
-            Ok(RemovalAnswer::Started | RemovalAnswer::UnderWay | RemovalAnswer::StillGoing) => {
-                None
-            }
+            Ok(
+                RemovalAnswer::Started
+                | RemovalAnswer::UnderWay
+                | RemovalAnswer::StillGoing
+                | RemovalAnswer::Gone,
+            ) => None,
         }
     }
 
@@ -157,6 +160,7 @@ mod tests {
             (Ok(RemovalAnswer::Started), None),
             (Ok(RemovalAnswer::UnderWay), None),
             (Ok(RemovalAnswer::StillGoing), None),
+            (Ok(RemovalAnswer::Gone), None),
         ] {
             assert_eq!(TryFailure::of_removal(&answer), expected, "{answer:?}");
         }

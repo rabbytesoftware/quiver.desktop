@@ -2,7 +2,7 @@ use quiver_core_client::NewRoute;
 
 use crate::arrow_details::removal::{offered_removals, Removal};
 use crate::core_api::{CoreApi, CoreApiExt};
-use crate::domain::DownloadJob;
+use crate::domain::{ArrowDetail, ArrowState, DownloadJob};
 use crate::dto::download::{to_download_queue, DownloadQueueDto};
 use crate::queries::arrow::fetch_arrow_detail;
 use crate::queries::download_mutations::DOWNLOADS_PATH;
@@ -25,14 +25,29 @@ async fn job_of(
     }
 }
 
+fn has_left(detail: &ArrowDetail) -> bool {
+    let is_nowhere = matches!(detail.state, ArrowState::Absent | ArrowState::Removed);
+    is_nowhere && !detail.user_installed
+}
+
+pub(super) async fn still_there(
+    api: &dyn CoreApi,
+    namespace: &str,
+) -> Result<Option<ArrowDetail>> {
+    match fetch_arrow_detail(api, namespace).await {
+        Ok(detail) => Ok(Some(detail).filter(|detail| !has_left(detail))),
+        Err(err) if err.is_not_found() => Ok(None),
+        Err(err) => Err(err),
+    }
+}
+
 pub(super) async fn check_it_can_leave(
     api: &dyn CoreApi,
     host: &Host,
-    namespace: &str,
+    detail: &ArrowDetail,
 ) -> Result<()> {
-    let job = job_of(api, host, namespace).await?;
-    let detail = fetch_arrow_detail(api, namespace).await?;
-    match offered_removals(&detail, job.as_ref()).contains(&Removal::RemoveFromLibrary) {
+    let job = job_of(api, host, &detail.namespace).await?;
+    match offered_removals(detail, job.as_ref()).contains(&Removal::RemoveFromLibrary) {
         true => Ok(()),
         false => Err(Error::StillInstalled),
     }
@@ -68,7 +83,8 @@ mod tests {
 
     async fn asked(core: &FakeCoreApi) -> Result<()> {
         let host = Host::new(Arc::new(core.clone()), Arc::default());
-        check_it_can_leave(core, &host, GAME).await
+        let detail = still_there(core, GAME).await?.unwrap();
+        check_it_can_leave(core, &host, &detail).await
     }
 
     #[tokio::test]
@@ -102,5 +118,26 @@ mod tests {
             core.route_error(Method::Get, path, BROKEN, "no");
             assert!(matches!(asked(&core).await, Err(Error::Api(_))), "{path}");
         }
+    }
+
+    #[tokio::test]
+    async fn an_arrow_outside_the_library_is_there_only_while_it_is_installed() {
+        for (state, user_installed, is_there) in [
+            ("absent", true, true),
+            ("absent", false, false),
+            ("ready", false, true),
+            ("installing", false, true),
+        ] {
+            let core = core_with(state);
+            let detail = json!({
+                "namespace": GAME, "name": "Game", "state": state, "user_installed": user_installed
+            });
+            core.route(Method::Get, PATH, detail);
+            let found = still_there(&core, GAME).await.unwrap();
+            assert_eq!(found.is_some(), is_there, "{state} {user_installed}");
+        }
+        let core = core_with("absent");
+        core.route_error(Method::Get, PATH, 404, "no such arrow");
+        assert_eq!(still_there(&core, GAME).await, Ok(None));
     }
 }

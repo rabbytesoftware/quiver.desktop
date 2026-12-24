@@ -161,3 +161,21 @@ async fn what_core_already_runs_is_not_sent_again() {
     assert_eq!(removal, Ok(RemovalAnswer::UnderWay));
     assert_eq!(rig.posts(), []);
 }
+
+#[tokio::test]
+async fn an_arrow_that_has_left_already_is_no_failure_of_its_removal() {
+    let rig = rig();
+    rig.change_detail(|detail| {
+        detail["state"] = json!("absent");
+        detail["user_installed"] = json!(false);
+    });
+    let host = LOCAL_CONNECTION_ID;
+    assert_eq!(rig.starts.remove_from_library(host, GAME).await, Ok(()));
+    let uninstalled = rig.starts.uninstall(host, GAME).await;
+    assert_eq!(uninstalled, Ok(RemovalAnswer::Gone));
+    assert_eq!(rig.starts.tries().failed(host, GAME), None);
+    assert_eq!(
+        (rig.posts(), rig.api.calls_to(Method::Delete, PATH)),
+        (vec![], 0)
+    );
+}
