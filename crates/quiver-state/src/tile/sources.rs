@@ -175,7 +175,7 @@ mod tests {
     }
 
     #[test]
-    fn a_card_of_something_behind_offers_the_update_to_its_version() {
+    fn a_card_of_something_behind_offers_the_update_only_on_its_apps_page() {
         let listed = ListedArrow {
             found: search(true),
             row: Some(ArrowEntry {
@@ -183,14 +183,20 @@ mod tests {
                 ..entry("github.com/a/b@stable", "B")
             }),
         };
-        for page_of in [None, Some("github.com/a/app@stable".to_owned())] {
+        for (page_of, button) in [
+            (None, None),
+            (
+                Some("github.com/a/app@stable".to_owned()),
+                Some(CardButton::Update),
+            ),
+        ] {
             let tile = build_tile(&TileInput {
                 page_of,
                 ..TileInput::from_listed(&listed)
             });
             assert_eq!(
                 (tile.namespace.as_str(), tile.button),
-                ("github.com/a/b@stable", Some(CardButton::Update))
+                ("github.com/a/b@stable", button)
             );
         }
     }

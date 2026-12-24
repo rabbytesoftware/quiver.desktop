@@ -37,18 +37,22 @@ impl CardButton {
             Some(state) if input.user_installed => state,
             _ => RunState::Absent,
         };
-        if state == RunState::Outdated || (state == RunState::Ready && input.update_ahead) {
-            return Some(Self::Update);
-        }
         match input.page_of {
-            Some(_) => Self::on_app_page(state),
+            Some(_) => Self::on_app_page(input, state),
             None => Self::in_a_list(input, state),
         }
     }
 
-    fn on_app_page(state: RunState) -> Option<Self> {
-        let can_install = !state.is_installed() && !state.is_busy();
-        can_install.then_some(Self::Install)
+    fn on_app_page(
+        input: &TileInput,
+        state: RunState,
+    ) -> Option<Self> {
+        match state {
+            RunState::Absent | RunState::Removed => Some(Self::Install),
+            RunState::Outdated => Some(Self::Update),
+            RunState::Ready if input.update_ahead => Some(Self::Update),
+            _ => None,
+        }
     }
 
     fn in_a_list(
@@ -58,6 +62,7 @@ impl CardButton {
         let can_run = !is_quiver_own_component(&input.namespace);
         match state {
             RunState::Absent => Some(Self::Get),
+            RunState::Ready if input.update_ahead => None,
             RunState::Ready if can_run => input.start_label.map(|_| Self::Start),
             RunState::Detached if can_run => Some(Self::Stop),
             RunState::Running if input.interface == Interface::Window => Some(Self::Open),
@@ -79,6 +84,14 @@ mod tests {
         }
     }
 
+    fn in_both_places(input: &TileInput) -> (Option<CardButton>, Option<CardButton>) {
+        let on_app_page = TileInput {
+            page_of: Some("github.com/char2cs/crowbar".into()),
+            ..input.clone()
+        };
+        (CardButton::of(input), CardButton::of(&on_app_page))
+    }
+
     #[test]
     fn a_card_in_a_list_has_the_one_thing_to_do_now() {
         for (state, expected) in [
@@ -86,7 +99,7 @@ mod tests {
             (RunState::Ready, Some(CardButton::Start)),
             (RunState::Detached, Some(CardButton::Stop)),
             (RunState::Running, None),
-            (RunState::Outdated, Some(CardButton::Update)),
+            (RunState::Outdated, None),
             (RunState::Installing, None),
             (RunState::Removed, None),
         ] {
@@ -95,7 +108,7 @@ mod tests {
     }
 
     #[test]
-    fn what_there_is_to_run_to_open_and_to_update_changes_the_button() {
+    fn what_there_is_to_run_and_to_open_changes_the_button() {
         let nothing_to_run = TileInput {
             start_label: None,
             ..card(RunState::Ready)
@@ -112,51 +125,74 @@ mod tests {
             kind: TileKind::Collection,
             ..card(RunState::Ready)
         };
-        let own = TileInput {
-            namespace: "github.com/rabbytesoftware/quiver.desktop".into(),
-            ..card(RunState::Ready)
-        };
-        let own_behind = TileInput {
-            state: Some(RunState::Outdated),
-            ..own.clone()
-        };
-        let something_ahead = TileInput {
-            update_ahead: true,
-            ..card(RunState::Ready)
-        };
-        let on_an_apps_page = TileInput {
-            page_of: Some("github.com/char2cs/crowbar".into()),
-            ..something_ahead.clone()
-        };
         for (input, expected) in [
-            (own_behind, Some(CardButton::Update)),
-            (something_ahead, Some(CardButton::Update)),
-            (on_an_apps_page, Some(CardButton::Update)),
             (nothing_to_run, None),
             (with_window, Some(CardButton::Open)),
             (found, Some(CardButton::Get)),
             (collection, None),
-            (own, None),
         ] {
             assert_eq!(CardButton::of(&input), expected, "{input:?}");
         }
     }
 
     #[test]
-    fn a_card_on_an_apps_page_is_installed_or_updated() {
-        for (state, expected) in [
-            (RunState::Absent, Some(CardButton::Install)),
-            (RunState::Removed, Some(CardButton::Install)),
-            (RunState::Installing, None),
-            (RunState::Outdated, Some(CardButton::Update)),
-            (RunState::Ready, None),
-            (RunState::Updating, None),
+    fn only_a_card_on_an_apps_page_offers_install_and_update() {
+        let ahead = TileInput {
+            update_ahead: true,
+            ..card(RunState::Ready)
+        };
+        for (input, in_a_list, on_app_page) in [
+            (
+                card(RunState::Absent),
+                Some(CardButton::Get),
+                Some(CardButton::Install),
+            ),
+            (card(RunState::Removed), None, Some(CardButton::Install)),
+            (card(RunState::Installing), None, None),
+            (card(RunState::Outdated), None, Some(CardButton::Update)),
+            (ahead, None, Some(CardButton::Update)),
+            (card(RunState::Ready), Some(CardButton::Start), None),
+            (card(RunState::Updating), None, None),
         ] {
-            let input = TileInput {
-                page_of: Some("github.com/char2cs/crowbar".into()),
+            assert_eq!(
+                in_both_places(&input),
+                (in_a_list, on_app_page),
+                "{input:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn quivers_own_arrows_never_start_or_stop_from_a_card() {
+        for namespace in [
+            "github.com/rabbytesoftware/quiver.desktop",
+            "github.com/rabbytesoftware/quiver.core",
+        ] {
+            let own = |state| TileInput {
+                namespace: namespace.into(),
                 ..card(state)
             };
-            assert_eq!(CardButton::of(&input), expected, "{state:?}");
+            let ahead = TileInput {
+                update_ahead: true,
+                ..own(RunState::Ready)
+            };
+            for (input, in_a_list, on_app_page) in [
+                (
+                    own(RunState::Absent),
+                    Some(CardButton::Get),
+                    Some(CardButton::Install),
+                ),
+                (own(RunState::Outdated), None, Some(CardButton::Update)),
+                (ahead, None, Some(CardButton::Update)),
+                (own(RunState::Ready), None, None),
+                (own(RunState::Detached), None, None),
+            ] {
+                assert_eq!(
+                    in_both_places(&input),
+                    (in_a_list, on_app_page),
+                    "{input:?}"
+                );
+            }
         }
     }
 }
