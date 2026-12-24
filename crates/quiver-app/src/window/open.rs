@@ -14,6 +14,8 @@ use super::placing::Opening;
 use super::window_buttons::centred_in;
 use super::window_care::WindowCare;
 use super::{ClosedBy, WindowPlan};
+#[cfg(target_os = "linux")]
+use crate::services::{native_alert::AlertParents, Arrival};
 
 pub fn open_window<V: Render>(
     plan: WindowPlan,
@@ -22,17 +24,23 @@ pub fn open_window<V: Render>(
     build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
 ) -> anyhow::Result<AnyWindowHandle> {
     let options = options_of(&plan, cx);
-    let opened = cx.open_window(options, |window, cx| {
-        let shown = build(window, cx);
-        let tended = TendedWindow {
-            window: window.window_handle(),
-            care: cx.new(|cx| WindowCare::new(plan, window, cx)),
-            on_close: Rc::new(on_close),
-        };
-        tend(tended, window, cx);
-        window_root(shown, window, cx)
-    })?;
-    Ok(opened.into())
+    #[cfg(target_os = "linux")]
+    let arrival = Arrival::expected();
+    let opened: AnyWindowHandle = cx
+        .open_window(options, |window, cx| {
+            let shown = build(window, cx);
+            let tended = TendedWindow {
+                window: window.window_handle(),
+                care: cx.new(|cx| WindowCare::new(plan, window, cx)),
+                on_close: Rc::new(on_close),
+            };
+            tend(tended, window, cx);
+            window_root(shown, window, cx)
+        })?
+        .into();
+    #[cfg(target_os = "linux")]
+    AlertParents::remember(opened, arrival, cx);
+    Ok(opened)
 }
 
 fn options_of(

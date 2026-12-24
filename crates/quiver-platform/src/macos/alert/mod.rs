@@ -1,12 +1,14 @@
 mod notice;
+mod open_sheet;
 mod question;
 
 use std::cell::Cell;
+use std::rc::Rc;
 
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSAlertStyle, NSModalResponse};
+use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSAlertStyle, NSModalResponse, NSWindow};
 use objc2_foundation::NSString;
 
 use super::tone::appearance_of;
@@ -14,6 +16,7 @@ use super::HostView;
 use crate::Tone;
 
 pub use notice::Notice;
+pub use open_sheet::OpenSheet;
 pub use question::Question;
 
 const ESCAPE: &str = "\u{1b}";
@@ -26,17 +29,28 @@ pub fn ask_over(
     tone: Tone,
     answer: impl FnOnce(bool) + 'static,
 ) -> bool {
-    show_over(parent, |main| alert_asking(question, main), tone, answer)
+    show_over(parent, |main| alert_asking(question, main), tone, answer).is_some()
 }
 
-#[must_use]
 pub fn tell_over(
     parent: &HostView,
     notice: &Notice,
     tone: Tone,
     seen: impl FnOnce() + 'static,
-) -> bool {
-    show_over(parent, |main| alert_telling(notice, main), tone, |_| seen())
+) -> Option<OpenSheet> {
+    let is_open = Rc::new(Cell::new(true));
+    let ended = Rc::clone(&is_open);
+    let was_seen = move |_| {
+        ended.set(false);
+        seen();
+    };
+    let alert = |main| alert_telling(notice, main);
+    let (parent, sheet) = show_over(parent, alert, tone, was_seen)?;
+    Some(OpenSheet {
+        parent,
+        sheet,
+        is_open,
+    })
 }
 
 fn show_over(
@@ -44,10 +58,8 @@ fn show_over(
     alert: impl FnOnce(MainThreadMarker) -> Retained<NSAlert>,
     tone: Tone,
     answer: impl FnOnce(bool) + 'static,
-) -> bool {
-    let Some((window, main)) = parent.window().zip(MainThreadMarker::new()) else {
-        return false;
-    };
+) -> Option<(Retained<NSWindow>, Retained<NSWindow>)> {
+    let (window, main) = parent.window().zip(MainThreadMarker::new())?;
     let alert = alert(main);
     let sheet = alert.window();
     objc2_app_kit::NSAppearanceCustomization::setAppearance(
@@ -62,7 +74,7 @@ fn show_over(
         }
     });
     alert.beginSheetModalForWindow_completionHandler(&window, Some(&ended));
-    true
+    Some((window, sheet))
 }
 
 fn alert_asking(

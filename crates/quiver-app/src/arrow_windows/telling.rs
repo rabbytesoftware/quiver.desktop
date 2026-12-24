@@ -30,7 +30,8 @@ impl OwnWindows {
         arrow: &str,
         cx: &mut App,
     ) -> Option<OwnWindow> {
-        let own = cx.global_mut::<Self>().open.remove(arrow)?;
+        let mut own = cx.global_mut::<Self>().open.remove(arrow)?;
+        drop(own.notice.take());
         for name in own.unsaved.untold() {
             tell_in_main(name, cx);
         }
@@ -49,15 +50,18 @@ impl OwnWindows {
         };
         let (name, notice_of) = (name.to_owned(), own_windows.deps.not_saved_notice.clone());
         let notice = notice_of(&name, cx);
-        let arrow = arrow.to_owned();
+        let told = arrow.to_owned();
         let on_sight = move |sight, window: &mut Window, cx: &mut App| {
-            Self::was_told(&arrow, cx);
+            Self::was_told(&told, cx);
             if sight == AlertSight::NotShown {
                 tell_in_main(&name, cx);
             }
-            Self::tell_next(&arrow, window, cx);
+            Self::tell_next(&told, window, cx);
         };
-        tell_in_alert(notice, on_sight, window, cx);
+        let open = tell_in_alert(notice, on_sight, window, cx);
+        if let Some(own) = cx.global_mut::<Self>().open.get_mut(arrow) {
+            own.notice = Some(open);
+        }
     }
 
     fn was_told(
@@ -65,6 +69,7 @@ impl OwnWindows {
         cx: &mut App,
     ) {
         if let Some(own) = cx.global_mut::<Self>().open.get_mut(arrow) {
+            own.notice = None;
             own.unsaved.take_told();
         }
     }

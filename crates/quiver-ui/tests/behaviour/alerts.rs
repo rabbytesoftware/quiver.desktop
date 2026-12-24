@@ -4,7 +4,8 @@ use std::rc::Rc;
 use gpui::{App, Empty, TestAppContext, Window};
 use quiver_ui::{ask_first, install_alert, tell_in_alert};
 use quiver_ui::{
-    AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight, AnswerFn, SightFn, SystemAlert,
+    AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight, AnswerFn, OpenNotice, SightFn,
+    SystemAlert,
 };
 
 struct Answers {
@@ -31,9 +32,10 @@ impl SystemAlert for Answers {
         on_sight: SightFn,
         window: &mut Window,
         cx: &mut App,
-    ) {
+    ) -> OpenNotice {
         self.told.borrow_mut().push(notice);
         on_sight(AlertSight::Seen, window, cx);
+        OpenNotice::default()
     }
 }
 
@@ -87,8 +89,14 @@ fn sight(cx: &mut TestAppContext) -> Option<AlertSight> {
     let had = sight.clone();
     let (_, window) = cx.add_window_view(|_, _| Empty);
     window.update(|window, cx| {
-        tell_in_alert(notice(), move |it, _, _| had.set(Some(it)), window, cx);
+        drop(tell_in_alert(
+            notice(),
+            move |it, _, _| had.set(Some(it)),
+            window,
+            cx,
+        ));
     });
+    window.run_until_parked();
     sight.get()
 }
 
@@ -104,4 +112,14 @@ fn a_notice_says_whether_it_was_seen(cx: &mut TestAppContext) {
     cx.update(|cx| install_alert(cx, alert));
     assert_eq!(sight(cx), Some(AlertSight::Seen));
     assert_eq!(*told.borrow(), [notice()]);
+}
+
+#[test]
+fn a_notice_that_is_let_go_ends_once() {
+    let ends = Rc::new(Cell::new(0));
+    let counted = ends.clone();
+    let open = OpenNotice::ended_by(move || counted.set(counted.get() + 1));
+    assert_eq!(ends.get(), 0);
+    drop(open);
+    assert_eq!(ends.get(), 1);
 }

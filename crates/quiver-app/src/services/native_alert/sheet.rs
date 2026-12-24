@@ -1,7 +1,13 @@
-use gpui::AsyncWindowContext;
-use quiver_platform::macos::{ask_over, tell_over, HostView, Notice, Question};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use gpui::{App, AsyncWindowContext, Window};
+use quiver_platform::macos::{ask_over, tell_over, HostView, Notice, OpenSheet, Question};
 use quiver_platform::Tone;
-use quiver_ui::{ActiveQuiver as _, AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight};
+use quiver_ui::{
+    ActiveQuiver as _, AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight, OpenNotice,
+    SightFn,
+};
 use tokio::sync::oneshot;
 
 use crate::services::tone_of;
@@ -24,8 +30,25 @@ pub(super) async fn ask(
     }
 }
 
-pub(super) async fn tell(
+pub(super) fn tell(
+    notice: AlertNotice,
+    on_sight: SightFn,
+    window: &mut Window,
+    cx: &mut App,
+) -> OpenNotice {
+    let open = Rc::new(RefCell::new(None));
+    let shown = Rc::clone(&open);
+    let telling = window.spawn(cx, async move |cx| {
+        let sight = sight_of(&notice, &shown, cx).await;
+        cx.update(|window, cx| on_sight(sight, window, cx)).ok();
+    });
+    telling.detach();
+    OpenNotice::ended_by(move || drop(open.take()))
+}
+
+async fn sight_of(
     notice: &AlertNotice,
+    open: &RefCell<Option<OpenSheet>>,
     cx: &mut AsyncWindowContext,
 ) -> AlertSight {
     let Some((parent, tone)) = place_of(cx) else {
@@ -36,12 +59,13 @@ pub(super) async fn tell(
         line: notice.line.to_string(),
         agree: notice.agree.to_string(),
     };
-    let is_shown = tell_over(&parent, &notice, tone, move || {
+    let sheet = tell_over(&parent, &notice, tone, move || {
         reply.send(()).ok();
     });
-    if !is_shown {
+    if sheet.is_none() {
         return AlertSight::NotShown;
     }
+    open.replace(sheet);
     seen.await.ok();
     AlertSight::Seen
 }

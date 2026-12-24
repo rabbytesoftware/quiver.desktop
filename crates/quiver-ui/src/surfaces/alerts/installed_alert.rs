@@ -6,6 +6,7 @@ use crate::surfaces::alerts::alert_answer::AlertAnswer;
 use crate::surfaces::alerts::alert_notice::AlertNotice;
 use crate::surfaces::alerts::alert_request::AlertRequest;
 use crate::surfaces::alerts::alert_sight::AlertSight;
+use crate::surfaces::alerts::open_notice::OpenNotice;
 use crate::surfaces::alerts::system_alert::SystemAlert;
 
 struct InstalledAlert(Rc<dyn SystemAlert>);
@@ -42,10 +43,11 @@ pub fn tell_in_alert(
     on_sight: impl FnOnce(AlertSight, &mut Window, &mut App) + 'static,
     window: &mut Window,
     cx: &mut App,
-) {
+) -> OpenNotice {
     let Some(alert) = cx.try_global::<InstalledAlert>() else {
-        return on_sight(AlertSight::NotShown, window, cx);
+        window.defer(cx, |window, cx| on_sight(AlertSight::NotShown, window, cx));
+        return OpenNotice::default();
     };
     let alert = alert.0.clone();
-    alert.tell(notice, Box::new(on_sight), window, cx);
+    alert.tell(notice, Box::new(on_sight), window, cx)
 }

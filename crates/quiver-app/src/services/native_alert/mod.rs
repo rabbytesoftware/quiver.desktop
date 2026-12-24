@@ -1,4 +1,6 @@
 #[cfg(target_os = "linux")]
+mod alert_parents;
+#[cfg(target_os = "linux")]
 mod gtk_alert;
 #[cfg(any(windows, test))]
 mod offered;
@@ -8,8 +10,12 @@ mod sheet;
 mod task_dialog;
 
 use gpui::{App, Window};
-use quiver_ui::{AlertAnswer, AlertNotice, AlertRequest, AnswerFn, SightFn, SystemAlert};
+use quiver_ui::{
+    AlertAnswer, AlertNotice, AlertRequest, AnswerFn, OpenNotice, SightFn, SystemAlert,
+};
 
+#[cfg(target_os = "linux")]
+pub(crate) use alert_parents::AlertParents;
 #[cfg(target_os = "linux")]
 use gtk_alert::{ask, tell};
 #[cfg(target_os = "macos")]
@@ -43,11 +49,7 @@ impl SystemAlert for NativeAlert {
         on_sight: SightFn,
         window: &mut Window,
         cx: &mut App,
-    ) {
-        let telling = window.spawn(cx, async move |cx| {
-            let sight = tell(&notice, cx).await;
-            cx.update(|window, cx| on_sight(sight, window, cx)).ok();
-        });
-        telling.detach();
+    ) -> OpenNotice {
+        tell(notice, on_sight, window, cx)
     }
 }

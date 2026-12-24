@@ -69,6 +69,7 @@ impl OwnWindows {
         let own = OwnWindow {
             window,
             unsaved: UnsavedFiles::default(),
+            notice: None,
             on_failure: Box::new(on_failure),
         };
         cx.global_mut::<Self>().open.insert(arrow.to_owned(), own);
@@ -432,6 +433,7 @@ mod tests {
         cx.update(|cx| OwnWindows::close(cx, DOOM));
         let told = ["not saved a.txt", "not saved b.txt", "page gone"];
         assert_eq!(setup.seen.take(), told);
+        assert_eq!(alert.notice(), None);
 
         cx.update(|cx| OwnWindows::not_saved(DOOM, "c.txt".to_owned(), cx));
         assert_eq!(setup.seen.take(), ["not saved c.txt"]);

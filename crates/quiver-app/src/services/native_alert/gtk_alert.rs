@@ -1,14 +1,18 @@
 use std::cell::Cell;
 
-use gpui::{AsyncWindowContext, Window};
+use gpui::{App, AsyncWindowContext, Window};
+use gtk::glib;
 use gtk::glib::prelude::{Cast as _, ObjectExt as _};
 use gtk::prelude::{
     DialogExt as _, GtkWindowExt as _, MessageDialogExt as _, StyleContextExt as _, WidgetExt as _,
 };
-use quiver_ui::{ActiveQuiver as _, AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight};
-use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use quiver_ui::{
+    ActiveQuiver as _, AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight, OpenNotice,
+    SightFn,
+};
 use tokio::sync::oneshot;
 
+use super::alert_parents::AlertParents;
 use crate::services::{gtk_thread, tone_of};
 
 const DESTRUCTIVE: &str = "destructive-action";
@@ -24,22 +28,54 @@ pub(super) async fn ask(
     Some(answer_of(response))
 }
 
-pub(super) async fn tell(
-    notice: &AlertNotice,
-    cx: &mut AsyncWindowContext,
-) -> AlertSight {
-    let notice = notice.clone();
-    match response_to(move || dialog_telling(&notice), cx).await {
+pub(super) fn tell(
+    notice: AlertNotice,
+    on_sight: SightFn,
+    window: &mut Window,
+    cx: &mut App,
+) -> OpenNotice {
+    let (end, ended) = oneshot::channel();
+    let dialog = move || {
+        let dialog = dialog_telling(&notice);
+        close_when(ended, &dialog);
+        dialog
+    };
+    let telling = window.spawn(cx, async move |cx| {
+        let sight = sight_of(response_to(dialog, cx).await);
+        cx.update(|window, cx| on_sight(sight, window, cx)).ok();
+    });
+    telling.detach();
+    OpenNotice::ended_by(move || drop(end))
+}
+
+fn sight_of(response: Option<gtk::ResponseType>) -> AlertSight {
+    match response {
         Some(_) => AlertSight::Seen,
         None => AlertSight::NotShown,
     }
+}
+
+fn close_when(
+    ended: oneshot::Receiver<()>,
+    dialog: &gtk::MessageDialog,
+) {
+    let dialog = dialog.downgrade();
+    glib::MainContext::default().spawn_local(async move {
+        ended.await.ok();
+        if let Some(dialog) = dialog.upgrade() {
+            dialog.close();
+        }
+    });
 }
 
 async fn response_to(
     dialog: impl FnOnce() -> gtk::MessageDialog + Send + 'static,
     cx: &mut AsyncWindowContext,
 ) -> Option<gtk::ResponseType> {
-    let parent = cx.update(|window, cx| (x11_window(window), tone_of(cx.quiver().mode)));
+    let parent = cx.update(|window, cx| {
+        let id = window.window_handle().window_id();
+        (AlertParents::x11_window(id, cx), tone_of(cx.quiver().mode))
+    });
     let (parent, tone) = parent.ok()?;
     let (reply, answer) = oneshot::channel();
     let posted = gtk_thread::post(Box::new(move || {
@@ -51,14 +87,6 @@ async fn response_to(
         return None;
     }
     answer.await.ok()
-}
-
-fn x11_window(window: &Window) -> Option<u64> {
-    match HasWindowHandle::window_handle(window).ok()?.as_raw() {
-        RawWindowHandle::Xlib(handle) => Some(handle.window),
-        RawWindowHandle::Xcb(handle) => Some(handle.window.get().into()),
-        _ => None,
-    }
 }
 
 fn show(
@@ -165,6 +193,24 @@ mod tests {
         ] {
             assert_eq!(answer_of(response), expected, "{response:?}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_dialog_ends_when_its_notice_is_let_go() {
+        let (end, ended) = oneshot::channel::<()>();
+        let (reply, response) = oneshot::channel();
+        let notice = AlertNotice {
+            line: "Couldn't save a.txt".into(),
+            agree: "OK".into(),
+        };
+        gtk_thread::post(Box::new(move || {
+            let dialog = dialog_telling(&notice);
+            close_when(ended, &dialog);
+            show(&dialog, None, reply);
+        }))
+        .unwrap();
+        drop(end);
+        assert_eq!(response.await, Ok(gtk::ResponseType::DeleteEvent));
     }
 
     #[test]

@@ -3,8 +3,8 @@ use std::rc::Rc;
 
 use gpui::{App, VisualTestContext, Window};
 use quiver_ui::{
-    install_alert, AlertAnswer, AlertNotice, AlertRequest, AlertSight, AnswerFn, SightFn,
-    SystemAlert,
+    install_alert, AlertAnswer, AlertNotice, AlertRequest, AlertSight, AnswerFn, OpenNotice,
+    SightFn, SystemAlert,
 };
 
 #[derive(Clone, Default)]
@@ -30,9 +30,11 @@ impl SystemAlert for AlertInHand {
         on_sight: SightFn,
         _: &mut Window,
         _: &mut App,
-    ) {
+    ) -> OpenNotice {
         let open = self.told.replace(Some((notice, on_sight)));
         assert!(open.is_none(), "two notices at once");
+        let told = self.told.clone();
+        OpenNotice::ended_by(move || drop(told.take()))
     }
 }
 
