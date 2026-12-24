@@ -54,8 +54,9 @@ fn the_progress_bar_is_as_long_as_what_is_done(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_drop_line_stands_between_rows_and_in_the_tail(cx: &mut TestAppContext) {
     let above = || row(DropLine::above_a_row());
+    let below = || row(DropLine::below_a_row());
     let tail = || row(DropLine::after_the_last_row());
-    let builds: [(Build, f32, f32); 2] = [(above, -4.0, 1.0), (tail, 6.0, 8.0)];
+    let builds: [(Build, f32, f32); 3] = [(above, -4.0, 1.0), (below, 36.0, 1.0), (tail, 6.0, 8.0)];
     for (build, top, inset) in builds {
         let [held, line] = bounds_of(cx, build, ["held", "drop-line"]);
         assert_eq!(line.top() - held.top(), px(top));

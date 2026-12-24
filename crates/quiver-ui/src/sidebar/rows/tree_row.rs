@@ -42,7 +42,7 @@ pub struct TreeRow {
     trailing: Vec<AnyElement>,
     is_dimmed: bool,
     is_dragged: bool,
-    is_marked: bool,
+    line: Option<DropLine>,
     is_still: bool,
     focus: Option<FocusHandle>,
 }
@@ -68,7 +68,7 @@ impl TreeRow {
             trailing: Vec::new(),
             is_dimmed: false,
             is_dragged: false,
-            is_marked: false,
+            line: None,
             is_still: false,
             focus: None,
         }
@@ -126,7 +126,19 @@ impl TreeRow {
         mut self,
         is_marked: bool,
     ) -> Self {
-        self.is_marked = is_marked;
+        if is_marked {
+            self.line = Some(DropLine::above_a_row());
+        }
+        self
+    }
+
+    pub fn marked_below(
+        mut self,
+        is_marked: bool,
+    ) -> Self {
+        if is_marked {
+            self.line = Some(DropLine::below_a_row());
+        }
         self
     }
 
@@ -231,7 +243,7 @@ impl RenderOnce for TreeRow {
             .child(label(self.title, self.note, look.note_ink(&palette)).opacity(opacity))
             .children(self.mark)
             .when(shows_trailing, |row| row.child(cluster(self.trailing)))
-            .when(self.is_marked, |row| row.child(DropLine::above_a_row()))
+            .children(self.line)
             .children(ring);
         look.dress(row, &palette)
             .when(self.is_dragged, |row| row.opacity(DRAGGED))

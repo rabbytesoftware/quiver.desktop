@@ -47,8 +47,9 @@ impl RenderOnce for RowFold {
             .flex()
             .flex_none()
             .flex_col()
-            .overflow_hidden()
-            .when(shown < 1.0, |fold| fold.h(px(height * shown)))
+            .when(shown < 1.0, |fold| {
+                fold.overflow_hidden().h(px(height * shown))
+            })
             .opacity(shown)
             .pl(px(INDENT))
             .children(self.rows)
