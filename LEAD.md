@@ -140,3 +140,9 @@ Then the full checks and FINISHED with the hash.
 44. row_reads.rs, `end_runs_but_that_of` at the first hearing: `read_parts` asks for the row before `read_jobs` hears the queue, so the order says nothing. A queue kept from a Core that has none any more must not count at all: say in a test that the store drops it, or mend that.
 45. update_card.rs, `show`: a fresh card forgets that an update was sent, so A, B, A while the answer is on its way offers Update a second time. What is on its way is kept by row.
 Then the full checks and FINISHED with the hash.
+
+## 21:58Z
+42 to 45 are right. What 45 changed for a row that isn't shown is not, and 39 brought the same with Core there:
+46. A yes for a row that isn't shown any more, refused or with Core away, throws the person from Settings onto the arrow's page: `hand_over`, `send_update`, `tell`, `starting::finish`, `show_failure`, and `asked_from.rs` opens the page. (a) In `hand_over`'s `on_yes`, when the row isn't shown and Core is away: `starting::start(&app, allowed, cx)`, which says so in a toast and sends nothing, and no card is left waiting. (b) In `tell`, when the row isn't shown and Settings is still there: a source that opens no page (`AskedFrom::Modal(CONSENT_MODAL)` is closed by then), so that a failure is a toast. Tests on a page of Settings for both: the page stays, and there is a toast.
+47. One owner for which job of a row is the newest: `heard_jobs.rs` goes by hearing, `host_downloads.rs` `latest_job`, which the arrow's page asks, by `queued_at`, so after a clock set back the two name different jobs; and `newest_job.rs` `of` repeats the filter of `failed_job`. The order of hearing belongs to the downloads of the host, and both ask there. docs/decision-log.md:777 is true again then.
+Then the full checks and FINISHED with the hash.
