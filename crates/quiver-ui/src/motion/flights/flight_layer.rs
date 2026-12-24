@@ -27,7 +27,7 @@ impl IntoElement for FlightLayer {
 
 impl Element for FlightLayer {
     type RequestLayoutState = ();
-    type PrepaintState = Option<(AnyElement, ContentMask<Pixels>)>;
+    type PrepaintState = Vec<(AnyElement, ContentMask<Pixels>)>;
 
     fn id(&self) -> Option<ElementId> {
         None
@@ -61,29 +61,25 @@ impl Element for FlightLayer {
         cx: &mut App,
     ) -> Self::PrepaintState {
         self.flight.settle();
+        let mut drawn = Vec::new();
         for standing in self.flight.passed_over() {
+            let Some(overlay) = standing.overlay.take() else {
+                continue;
+            };
             let Landing { bounds, view, .. } = standing.landing;
-            let mask = ContentMask { bounds: view };
-            window.with_content_mask(Some(mask), |window| {
-                standing.overlay.prepaint(bounds, window, cx);
-            });
+            drawn.push(placed(overlay, bounds, view, window, cx));
         }
         let Some(aloft) = self.flight.aloft() else {
             self.flight.end();
-            return None;
+            return drawn;
         };
-        let mask = ContentMask { bounds: aloft.view };
-        let Bounds { origin, size } = aloft.bounds;
-        let room = size.map(AvailableSpace::Definite);
-        let mut picture = div()
+        let picture = div()
             .size_full()
-            .child((aloft.draw)(aloft.looks, aloft.share, size))
+            .child((aloft.draw)(aloft.looks, aloft.share, aloft.bounds.size))
             .children(self.flight.landing_overlay())
             .into_any_element();
-        window.with_content_mask(Some(mask.clone()), |window| {
-            picture.prepaint_as_root(origin, room, window, cx)
-        });
-        Some((picture, mask))
+        drawn.push(placed(picture, aloft.bounds, aloft.view, window, cx));
+        drawn
     }
 
     fn paint(
@@ -96,9 +92,23 @@ impl Element for FlightLayer {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let Some((picture, mask)) = drawn else {
-            return;
-        };
-        window.with_content_mask(Some(mask.clone()), |window| picture.paint(window, cx));
+        for (picture, mask) in drawn {
+            window.with_content_mask(Some(mask.clone()), |window| picture.paint(window, cx));
+        }
     }
+}
+
+fn placed(
+    mut picture: AnyElement,
+    bounds: Bounds<Pixels>,
+    view: Bounds<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) -> (AnyElement, ContentMask<Pixels>) {
+    let mask = ContentMask { bounds: view };
+    let room = bounds.size.map(AvailableSpace::Definite);
+    window.with_content_mask(Some(mask.clone()), |window| {
+        picture.prepaint_as_root(bounds.origin, room, window, cx)
+    });
+    (picture, mask)
 }

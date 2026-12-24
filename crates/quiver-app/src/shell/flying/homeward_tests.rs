@@ -371,3 +371,38 @@ async fn a_card_with_a_version_and_one_without_find_each_other(cx: &mut TestAppC
         assert!(left.magnitude() < 1.0, "{lands_on}: {left:?}");
     }
 }
+
+#[gpui::test]
+async fn a_card_in_other_capitals_is_the_card_of_the_arrow(cx: &mut TestAppContext) {
+    const CAPITALS: &str = "library.tile.github.com/Rabbyte/Factorio@stable";
+    let (app, cx) = open(cx).await;
+    app.read_with(cx, |app, _| make_popular(app));
+    opened_from(Route::Library, CARD, &app, cx);
+    app.update(cx, |app, cx| {
+        app.services.arrows.set_catalog(&[ArrowCatalogRecord {
+            namespace: "github.com/Rabbyte/Factorio@stable".into(),
+            name: "Factorio".into(),
+            ..ArrowCatalogRecord::default()
+        }]);
+        app.navigate(Route::Library, cx);
+    });
+    draw_after(Duration::ZERO, cx);
+    assert!(is_flying(&app, cx));
+    draw_after(BACK, cx);
+    assert!(is_on_the_page(CAPITALS, &app, cx));
+}
+
+#[gpui::test]
+async fn a_second_card_of_the_arrow_keeps_its_badge_meanwhile(cx: &mut TestAppContext) {
+    const FIRST: &str = "home.recents.tile.github.com/rabbyte/minecraft";
+    const SECOND: &str = "home.library.tile.github.com/rabbyte/minecraft";
+    let (app, cx) = open(cx).await;
+    opened_from(Route::Home, FIRST, &app, cx);
+    go_back(&app, cx);
+    draw_after(HALFWAY, cx);
+    assert!(is_flying(&app, cx));
+    let first = bounds("home.recents.tile.github.com/rabbyte/minecraft.overlay", cx);
+    assert_eq!(first, bounds(PICTURE, cx));
+    let second = bounds("home.library.tile.github.com/rabbyte/minecraft.overlay", cx);
+    assert_eq!(second.origin, bounds(SECOND, cx).origin);
+}
