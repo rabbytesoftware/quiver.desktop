@@ -7,6 +7,7 @@ mod page_guard;
 mod page_job;
 mod pages;
 mod parent;
+mod patience;
 #[cfg(target_os = "linux")]
 mod photograph;
 mod thread;
@@ -15,6 +16,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 #[cfg(target_os = "linux")]
 use std::sync::OnceLock;
 use std::sync::{Arc, Mutex, PoisonError};
+#[cfg(target_os = "linux")]
 use std::time::Duration;
 
 use gpui::{App, Window};
@@ -31,13 +33,13 @@ use page::PageWork;
 use page_job::PageJob;
 pub(crate) use parent::Arrival;
 pub use parent::ParentHandle;
+use patience::{end_of, patience};
 #[cfg(target_os = "linux")]
 use thread::GtkThread;
 use thread::PageThread;
 #[cfg(not(target_os = "linux"))]
 use thread::UiThread;
 
-const PATIENCE: Duration = Duration::from_secs(3);
 #[cfg(target_os = "linux")]
 const LAST_WAIT: Duration = Duration::from_secs(1);
 
@@ -192,13 +194,6 @@ impl HelperLauncher for EmbeddedPages {
             asks: self.asks.clone(),
             thread: self.page_thread()?,
         };
-        Ok(launch::launch(work, from_helper, patience()))
+        Ok(launch::launch(work, from_helper, end_of(patience())))
     }
-}
-
-async fn patience() {
-    if !cfg!(target_os = "macos") {
-        return std::future::pending().await;
-    }
-    tokio::time::sleep(PATIENCE).await;
 }

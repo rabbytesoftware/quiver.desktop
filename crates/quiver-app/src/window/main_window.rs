@@ -102,3 +102,25 @@ fn clean_up(
     }
     services.shutdown();
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Empty, TestAppContext};
+
+    use super::*;
+
+    #[gpui::test]
+    fn the_main_window_comes_before_an_arrow_s(cx: &mut TestAppContext) {
+        let main: AnyWindowHandle = cx.add_window(|_, _| Empty).into();
+        let arrow: AnyWindowHandle = cx.add_window(|_, _| Empty).into();
+        arrow
+            .update(cx, |_, window, _| window.activate_window())
+            .unwrap();
+        cx.update(bring_main_forward);
+        assert!(cx.update(|cx| cx.active_window()) == Some(arrow));
+
+        cx.update(|cx| cx.set_global(MainWindow(main)));
+        cx.update(bring_main_forward);
+        assert!(cx.update(|cx| cx.active_window()) == Some(main));
+    }
+}
