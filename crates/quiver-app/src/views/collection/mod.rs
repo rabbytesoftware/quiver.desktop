@@ -137,7 +137,7 @@ impl Render for CollectionView {
                             TrackedText::new("Arrows", 18., 22., -0.3, p.foreground)
                                 .weight(FontWeight::SEMIBOLD),
                         )
-                        .child(div().h(px(1.)).bg(p.border))
+                        .child(div().h(px(1.)).bg(p.line))
                         .child(parts::members(self, detail, window, cx)),
                 )
                 .into_any_element(),
@@ -160,10 +160,10 @@ impl Render for CollectionView {
                 }
             }))
             .size_full()
-            .bg(p.background)
+            .bg(p.pane)
             .child(page(
                 "collection.scroll",
-                p.background,
+                p.pane,
                 div().flex().flex_col().gap(px(8.)).child(body),
             ))
             .child(screen_probe("collection"))

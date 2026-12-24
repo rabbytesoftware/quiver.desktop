@@ -85,11 +85,11 @@ pub(crate) fn badge_element(
     let p = cx.quiver().palette;
     let running = badge.status == TileStatus::Running;
     let (bg, fg): (Hsla, Hsla) = if running {
-        (p.primary, p.primary_foreground)
+        (p.foreground, p.pane)
     } else if badge.status == TileStatus::Detached {
-        (p.popover, p.destructive)
+        (p.card, p.destructive)
     } else {
-        (p.popover, p.popover_foreground)
+        (p.card, p.foreground)
     };
     let shadows = if running {
         vec![shadow(0.0, 1.0, 3.0, 0.25)]

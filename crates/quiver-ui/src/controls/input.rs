@@ -75,9 +75,9 @@ impl RenderOnce for Input {
                 p.destructive.opacity(if q.is_dark() { 0.4 } else { 0.2 }),
             )
         } else {
-            (p.input, p.ring.opacity(0.5))
+            (p.line, p.foreground.opacity(0.5))
         };
-        let focus_border = if self.invalid { border } else { p.ring };
+        let focus_border = if self.invalid { border } else { p.foreground };
         let key = self.id.to_string();
         let mut el = div()
             .id(self.id)
@@ -88,18 +88,18 @@ impl RenderOnce for Input {
             .w_full()
             .min_w_0()
             .h(px(36.))
-            .rounded(px(Radius::MD))
+            .rounded(px(Radius::CONTROL))
             .border_1()
             .border_color(border)
             .bg(if q.is_dark() {
-                p.background.blend(p.input.opacity(0.3))
+                p.pane.blend(p.line.opacity(0.3))
             } else {
-                p.background
+                p.pane
             })
             .text_size(px(14.))
             .text_color(p.foreground)
             .shadow(shadow_xs(black().opacity(0.05)))
-            .child(crate::style::edge::control_edge(&q, Radius::MD, 0.06))
+            .child(crate::style::edge::control_edge(&q, Radius::CONTROL, 0.06))
             .when(self.invalid, |d| {
                 d.map(|mut d| {
                     d.style().box_shadow = Some(vec![ring(ring_color, 3.0)]);

@@ -90,7 +90,7 @@ impl MethodsModal {
             .relative()
             .py(px(10.))
             .border_b_1()
-            .border_color(p.border)
+            .border_color(p.line)
             .child(
                 div()
                     .flex()
@@ -150,8 +150,8 @@ impl MethodsModal {
                         .p(px(10.))
                         .rounded(px(8.))
                         .border_1()
-                        .border_color(p.border)
-                        .bg(p.muted)
+                        .border_color(p.line)
+                        .bg(p.soft_strong)
                         .font_family(FontFamily::Mono.family())
                         .text_size(px(11.5))
                         .line_height(px(17.))
@@ -178,7 +178,7 @@ impl MethodsModal {
         div()
             .mt(px(16.))
             .child(
-                div().pb(px(8.)).border_b_1().border_color(p.border).child(
+                div().pb(px(8.)).border_b_1().border_color(p.line).child(
                     // Board ArrowMethodsAfter: 600 10.5px, letter-spacing 0.7px.
                     TrackedText::new(
                         label.to_uppercase(),

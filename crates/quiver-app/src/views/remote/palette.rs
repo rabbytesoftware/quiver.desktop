@@ -170,7 +170,7 @@ fn kbd(
         .px(px(4.))
         .rounded(px(4.))
         .border_1()
-        .border_color(p.border)
+        .border_color(p.line)
         .font_family(FontFamily::Mono.family())
         .text_size(px(10.))
         .line_height(px(15.))
@@ -234,11 +234,11 @@ impl CommandPalette {
             .w_full()
             .items_center()
             .gap(px(10.))
-            .rounded(px(quiver_theme::Radius::MD))
+            .rounded(px(quiver_theme::Radius::CONTROL))
             .px(px(8.))
             .py(px(8.))
             .cursor_pointer()
-            .when(highlighted, |d| d.bg(p.accent))
+            .when(highlighted, |d| d.bg(p.soft))
             .on_click(move |_, _, cx| {
                 let (id, name) = (id.clone(), name.clone());
                 this.update(cx, |v, cx| v.select(id, name, cx));
@@ -250,8 +250,8 @@ impl CommandPalette {
                     .items_center()
                     .justify_center()
                     .size(px(26.))
-                    .rounded(px(quiver_theme::Radius::SM))
-                    .bg(p.muted)
+                    .rounded(px(quiver_theme::Radius::CONTROL))
+                    .bg(p.soft_strong)
                     .child(icon(glyph, 14., p.muted_foreground)),
             )
             .child(
@@ -334,7 +334,7 @@ impl Render for CommandPalette {
             .items_center()
             .gap(px(10.))
             .border_b_1()
-            .border_color(p.border)
+            .border_color(p.line)
             .px(px(16.))
             .py(px(12.))
             .child(icon(Glyph::Search, 16., p.muted_foreground))
@@ -411,8 +411,8 @@ impl Render for CommandPalette {
             .items_center()
             .gap(px(16.))
             .border_t_1()
-            .border_color(p.border)
-            .bg(p.muted.opacity(0.55))
+            .border_color(p.line)
+            .bg(p.soft_strong.opacity(0.55))
             .px(px(16.))
             .py(px(10.))
             .child(hint(&["↑", "↓"], navigate, &p))

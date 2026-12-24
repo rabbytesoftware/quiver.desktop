@@ -53,15 +53,11 @@ pub fn arrow_row(
         Some(GlyphKind::NeedsAttention) if active => p.destructive.opacity(0.7),
         Some(GlyphKind::NeedsAttention) => p.destructive,
         Some(GlyphKind::Busy) if !active => p.muted_foreground,
-        _ if active => p.primary_foreground,
-        _ => p.primary,
+        _ if active => p.pane,
+        _ => p.foreground,
     };
     let (fg, mono) = (
-        if active {
-            p.primary_foreground
-        } else {
-            p.foreground
-        },
+        if active { p.pane } else { p.foreground },
         FontFamily::Mono.family(),
     );
     let (app, ns_click, ns_menu) = (sidebar.app.clone(), namespace.clone(), namespace.clone());
@@ -79,18 +75,18 @@ pub fn arrow_row(
             .rounded(px(8.))
             .border_1()
             .border_color(if active {
-                p.primary
+                p.foreground
             } else {
                 gpui::transparent_black()
             })
             .text_color(fg)
             .cursor_pointer()
             .when(active, |d| {
-                d.bg(p.primary)
+                d.bg(p.foreground)
                     .shadow(shadow_xs(gpui::black().opacity(0.10)))
-                    .child(inner_highlight(8., p.selected_edge))
+                    .child(inner_highlight(8., p.line))
             })
-            .when(!active, |d| d.hover(|s| s.bg(p.accent)))
+            .when(!active, |d| d.hover(|s| s.bg(p.soft)))
             .on_click(move |_, _, cx| {
                 let namespace = ns_click.clone();
                 let route = Route::Arrow { namespace };
@@ -158,7 +154,7 @@ pub fn arrow_row(
                             .weight(FontWeight::MEDIUM),
                     )
                     .when(active, |d| {
-                        let meta = p.primary_foreground.opacity(0.6);
+                        let meta = p.pane.opacity(0.6);
                         d.child(
                             div()
                                 .flex()

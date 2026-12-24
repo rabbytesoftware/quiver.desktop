@@ -19,7 +19,7 @@ use gpui::{
     div, px, size, App, AppContext, Application, Bounds, Context, FontWeight, Window, WindowBounds,
     WindowOptions,
 };
-use quiver_theme::{FontFamily, Mode, TypeScale};
+use quiver_theme::{FontFamily, Mode, Tokens, TypeScale};
 
 use crate::style::theme::{install, window_root, ActiveQuiver};
 use crate::{Button, ButtonSize, ButtonVariant};
@@ -63,7 +63,7 @@ impl Render for Gallery {
             .size_full()
             .flex()
             .flex_col()
-            .bg(p.background)
+            .bg(p.pane)
             .text_color(p.foreground)
             .font_family(FontFamily::Sans.family())
             .text_size(px(TypeScale::BODY))
@@ -76,7 +76,7 @@ impl Render for Gallery {
                     .h(px(48.))
                     .flex_none()
                     .border_b_1()
-                    .border_color(p.border)
+                    .border_color(p.line)
                     .child(
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
@@ -96,7 +96,7 @@ impl Render for Gallery {
                                 } else {
                                     Mode::Dark
                                 };
-                                install(cx, this.mode);
+                                install(cx, this.mode, &Tokens::neutral(this.mode));
                                 window.refresh();
                             })),
                     ),
@@ -135,7 +135,7 @@ pub fn run_gallery(fonts: Vec<std::borrow::Cow<'static, [u8]>>) {
     };
     Application::new().run(move |cx: &mut App| {
         load_fonts(cx, fonts);
-        install(cx, mode);
+        install(cx, mode, &Tokens::neutral(mode));
         cx.activate(true);
         let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
         let opened = cx.open_window(

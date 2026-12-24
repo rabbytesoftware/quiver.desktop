@@ -40,8 +40,8 @@ fn status_badge(
     let p = cx.quiver().palette;
     let glyph = page.header.status.glyph;
     let (variant, fg) = match glyph {
-        StateGlyph::Running => (BadgeVariant::Default, p.primary_foreground),
-        StateGlyph::Busy | StateGlyph::Ready => (BadgeVariant::Secondary, p.secondary_foreground),
+        StateGlyph::Running => (BadgeVariant::Default, p.pane),
+        StateGlyph::Busy | StateGlyph::Ready => (BadgeVariant::Secondary, p.foreground),
         StateGlyph::NeedsAttention => (BadgeVariant::Error, p.destructive),
         StateGlyph::UpdateAvailable | StateGlyph::Inactive => (BadgeVariant::Outline, p.foreground),
     };
@@ -124,12 +124,12 @@ fn version_chip(
             .items_center()
             .gap(px(3.))
             .rounded(px(5.))
-            .bg(p.muted)
+            .bg(p.soft_strong)
             .font_family(FontFamily::Mono.family())
             .text_size(px(11.))
             .when(switch == SwitchAffordance::Disabled, |d| d.opacity(0.5))
             .when(switch == SwitchAffordance::Enabled, |d| {
-                d.cursor_pointer().hover(|s| s.bg(p.accent)).on_click(
+                d.cursor_pointer().hover(|s| s.bg(p.soft)).on_click(
                     cx.listener(move |this, _, _, cx| this.open_switch(&selector, &channels, cx)),
                 )
             })

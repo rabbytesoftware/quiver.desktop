@@ -1,6 +1,9 @@
-//! Colour types and the OKLCH -> sRGB conversion the CSS tokens need.
+use std::f32::consts::TAU;
 
-/// An sRGB colour with straight alpha, each channel in `0.0..=1.0`.
+const CHANNEL_MAX: f32 = 255.0;
+const LINEAR_KNEE: f32 = 0.003_130_8;
+const ENCODED_KNEE: f32 = 0.040_45;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Color {
     pub r: f32,
@@ -10,12 +13,8 @@ pub struct Color {
 }
 
 impl Color {
-    pub const TRANSPARENT: Color = Color {
-        r: 0.0,
-        g: 0.0,
-        b: 0.0,
-        a: 0.0,
-    };
+    pub const WHITE: Color = Color::rgba(1.0, 1.0, 1.0, 1.0);
+    pub const BLACK: Color = Color::rgba(0.0, 0.0, 0.0, 1.0);
 
     pub const fn rgba(
         r: f32,
@@ -26,10 +25,14 @@ impl Color {
         Self { r, g, b, a }
     }
 
-    /// `0xRRGGBBAA`, rounded.
+    pub fn from_bytes([r, g, b]: [u8; 3]) -> Self {
+        let share = |channel: u8| f32::from(channel) / CHANNEL_MAX;
+        Self::rgba(share(r), share(g), share(b), 1.0)
+    }
+
     pub fn to_rgba8(self) -> u32 {
-        let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u32;
-        (q(self.r) << 24) | (q(self.g) << 16) | (q(self.b) << 8) | q(self.a)
+        let byte = |channel: f32| (channel.clamp(0.0, 1.0) * CHANNEL_MAX).round() as u32;
+        (byte(self.r) << 24) | (byte(self.g) << 16) | (byte(self.b) << 8) | byte(self.a)
     }
 
     pub fn with_alpha(
@@ -39,30 +42,28 @@ impl Color {
         Self { a, ..self }
     }
 
-    /// CSS `color-mix(in srgb, self pct%, other)`: `pct` is how much of `self` is kept.
-    pub fn mix_srgb(
+    pub fn over(
         self,
-        pct: f32,
-        other: Color,
+        ground: Color,
     ) -> Self {
-        let m = |a: f32, b: f32| a * pct + b * (1.0 - pct);
+        let mix = |top: f32, under: f32| top * self.a + under * (1.0 - self.a);
         Self {
-            r: m(self.r, other.r),
-            g: m(self.g, other.g),
-            b: m(self.b, other.b),
-            a: m(self.a, other.a),
+            r: mix(self.r, ground.r),
+            g: mix(self.g, ground.g),
+            b: mix(self.b, ground.b),
+            a: mix(1.0, ground.a),
         }
     }
 
-    pub const BLACK: Color = Color::rgba(0.0, 0.0, 0.0, 1.0);
+    pub fn luminance(self) -> f32 {
+        0.2126 * decode(self.r) + 0.7152 * decode(self.g) + 0.0722 * decode(self.b)
+    }
 }
 
-/// A CSS `oklch(L C H / alpha)` value.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Oklch {
     pub l: f32,
     pub c: f32,
-    /// Hue in degrees.
     pub h: f32,
     pub a: f32,
 }
@@ -85,33 +86,50 @@ impl Oklch {
         Self { l, c, h, a }
     }
 
-    /// Converts to gamut-clipped sRGB (Björn Ottosson's reference matrices).
+    pub fn of(color: Color) -> Self {
+        let (r, g, b) = (decode(color.r), decode(color.g), decode(color.b));
+        let long = (0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
+        let medium = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
+        let short = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
+        let l = 0.210_454_26 * long + 0.793_617_8 * medium - 0.004_072_047 * short;
+        let green_red = 1.977_998_5 * long - 2.428_592_2 * medium + 0.450_593_7 * short;
+        let blue_yellow = 0.025_904_037 * long + 0.782_771_77 * medium - 0.808_675_77 * short;
+        Self {
+            l,
+            c: green_red.hypot(blue_yellow),
+            h: blue_yellow.atan2(green_red).rem_euclid(TAU).to_degrees(),
+            a: color.a,
+        }
+    }
+
     pub fn to_color(self) -> Color {
-        let hr = self.h.to_radians();
-        let (a, b) = (self.c * hr.cos(), self.c * hr.sin());
-        let l_ = self.l + 0.396_337_78 * a + 0.215_803_76 * b;
-        let m_ = self.l - 0.105_561_346 * a - 0.063_854_17 * b;
-        let s_ = self.l - 0.089_484_18 * a - 1.291_485_5 * b;
-        let (l, m, s) = (l_ * l_ * l_, m_ * m_ * m_, s_ * s_ * s_);
-        let lin_r = 4.076_741_7 * l - 3.307_711_6 * m + 0.230_969_94 * s;
-        let lin_g = -1.268_438 * l + 2.609_757_4 * m - 0.341_319_4 * s;
-        let lin_b = -0.004_196_086_3 * l - 0.703_418_6 * m + 1.707_614_7 * s;
+        let hue = self.h.to_radians();
+        let (green_red, blue_yellow) = (self.c * hue.cos(), self.c * hue.sin());
+        let long = (self.l + 0.396_337_78 * green_red + 0.215_803_76 * blue_yellow).powi(3);
+        let medium = (self.l - 0.105_561_346 * green_red - 0.063_854_17 * blue_yellow).powi(3);
+        let short = (self.l - 0.089_484_18 * green_red - 1.291_485_5 * blue_yellow).powi(3);
         Color {
-            r: encode(lin_r),
-            g: encode(lin_g),
-            b: encode(lin_b),
+            r: encode(4.076_741_7 * long - 3.307_711_6 * medium + 0.230_969_94 * short),
+            g: encode(-1.268_438 * long + 2.609_757_4 * medium - 0.341_319_4 * short),
+            b: encode(-0.004_196_086_3 * long - 0.703_418_6 * medium + 1.707_614_7 * short),
             a: self.a,
         }
     }
 }
 
 fn encode(linear: f32) -> f32 {
-    let v = linear.clamp(0.0, 1.0);
-    if v <= 0.003_130_8 {
-        12.92 * v
-    } else {
-        1.055 * v.powf(1.0 / 2.4) - 0.055
+    let value = linear.clamp(0.0, 1.0);
+    if value <= LINEAR_KNEE {
+        return 12.92 * value;
     }
+    1.055 * value.powf(1.0 / 2.4) - 0.055
+}
+
+fn decode(encoded: f32) -> f32 {
+    if encoded <= ENCODED_KNEE {
+        return encoded / 12.92;
+    }
+    ((encoded + 0.055) / 1.055).powf(2.4)
 }
 
 #[cfg(test)]
@@ -119,29 +137,37 @@ mod tests {
     use super::*;
 
     #[test]
-    fn white_and_black_round_trip() {
+    fn white_and_black_are_the_ends_of_lightness() {
         assert_eq!(Oklch::new(1.0, 0.0, 0.0).to_color().to_rgba8(), 0xFFFF_FFFF);
         assert_eq!(Oklch::new(0.0, 0.0, 0.0).to_color().to_rgba8(), 0x0000_00FF);
     }
 
     #[test]
-    fn neutral_grey_matches_tailwind_neutral() {
-        // oklch(0.145 0 0) is Tailwind's neutral-950 (#0a0a0a).
-        let c = Oklch::new(0.145, 0.0, 0.0).to_color().to_rgba8();
-        assert_eq!(c >> 8, 0x0A_0A_0A);
+    fn a_neutral_grey_matches_its_known_bytes() {
+        let grey = Oklch::new(0.145, 0.0, 0.0).to_color().to_rgba8();
+        assert_eq!(grey >> 8, 0x0A_0A_0A);
     }
 
     #[test]
-    fn alpha_is_carried() {
-        assert_eq!(
-            Oklch::alpha(0.0, 0.0, 0.0, 0.08).to_color().to_rgba8() & 0xFF,
-            20
-        );
+    fn a_colour_measured_in_oklch_comes_back_as_itself() {
+        for bytes in [[29, 172, 208], [33, 3, 63], [255, 255, 255], [67, 11, 12]] {
+            let color = Color::from_bytes(bytes);
+            let back = Oklch::of(color).to_color();
+            assert_eq!(back.to_rgba8(), color.to_rgba8(), "{bytes:?}");
+        }
     }
 
     #[test]
-    fn mix_keeps_the_requested_share() {
-        let c = Color::rgba(1.0, 1.0, 1.0, 1.0).mix_srgb(0.6, Color::BLACK);
-        assert!((c.r - 0.6).abs() < 1e-6);
+    fn a_measured_colour_has_the_hue_and_chroma_the_boards_give_it() {
+        let docker = Oklch::of(Color::from_bytes([29, 100, 237]));
+        assert!((docker.h - 262.0).abs() < 1.0, "{docker:?}");
+        assert!((docker.c - 0.218).abs() < 0.002, "{docker:?}");
+    }
+
+    #[test]
+    fn a_see_through_colour_mixes_with_what_is_under_it() {
+        let half = Color::WHITE.with_alpha(0.6).over(Color::BLACK);
+        assert!((half.r - 0.6).abs() < 1e-6, "{half:?}");
+        assert!((half.a - 1.0).abs() < 1e-6, "{half:?}");
     }
 }

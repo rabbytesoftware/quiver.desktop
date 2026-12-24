@@ -95,7 +95,7 @@ impl RenderOnce for WavyLine {
         _: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let color = self.color.unwrap_or(cx.quiver().palette.border);
+        let color = self.color.unwrap_or(cx.quiver().palette.line);
         let (amp, len, thick) = (self.amplitude, self.wavelength, self.thickness);
         let mut el = canvas(
             |_, _, _| (),

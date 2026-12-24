@@ -139,13 +139,13 @@ impl RenderOnce for Sheet {
             .flex_col()
             .min_h_0()
             .min_w_0()
-            .bg(p.popover)
-            .text_color(p.popover_foreground)
-            .border_color(p.border)
+            .bg(p.card)
+            .text_color(p.foreground)
+            .border_color(p.line)
             .shadow(shadow_lg(black().opacity(0.05)))
             .child(crate::style::edge::control_edge(
                 cx.quiver(),
-                Radius::XXL,
+                Radius::POPOVER,
                 0.06,
             ))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -157,7 +157,7 @@ impl RenderOnce for Sheet {
             SheetSide::Bottom => popup.w_full().max_h_full().border_t_1(),
         };
         if inset {
-            popup = popup.rounded(px(Radius::XXL)).border_1();
+            popup = popup.rounded(px(Radius::POPOVER)).border_1();
         }
         popup = popup.children(self.children).when(self.show_close, |d| {
             d.child(
@@ -208,7 +208,7 @@ part!(
         .text_size(px(20.))
         .font_weight(FontWeight::SEMIBOLD)
         .line_height(relative(1.))
-        .text_color(p.popover_foreground)
+        .text_color(p.foreground)
 );
 
 part!(
@@ -233,6 +233,6 @@ part!(
         .px(px(24.))
         .py(px(16.))
         .border_t_1()
-        .border_color(p.border)
-        .bg(p.muted.opacity(0.72))
+        .border_color(p.line)
+        .bg(p.soft_strong.opacity(0.72))
 );

@@ -33,7 +33,7 @@ pub fn header(
         .mb(px(4.))
         .pb(px(14.))
         .border_b_1()
-        .border_color(p.border)
+        .border_color(p.line)
         .child(
             div()
                 .flex()
@@ -54,7 +54,7 @@ pub fn header(
         .child(
             Button::new("remote-add")
                 .variant(ButtonVariant::Default)
-                .child(icon(Glyph::Plus, 16., p.primary_foreground))
+                .child(icon(Glyph::Plus, 16., p.pane))
                 .label(add.clone())
                 .on_click(move |_, window, cx| open_add(this.clone(), window, cx))
                 .child(probe("remote.add", Kind::Button, add, true, "")),
@@ -63,7 +63,13 @@ pub fn header(
 
 pub fn loading(cx: &Context<RemoteView>) -> impl IntoElement {
     let p = cx.quiver().palette;
-    let line = move |width: f32| div().h(px(10.)).w(px(width)).rounded(px(2.)).bg(p.muted);
+    let line = move |width: f32| {
+        div()
+            .h(px(10.))
+            .w(px(width))
+            .rounded(px(2.))
+            .bg(p.soft_strong)
+    };
     div()
         .flex()
         .flex_col()
@@ -77,8 +83,14 @@ pub fn loading(cx: &Context<RemoteView>) -> impl IntoElement {
                         .items_center()
                         .gap(px(16.))
                         .py(px(12.))
-                        .when(i < 2, |d| d.border_b_1().border_color(p.border))
-                        .child(div().flex_none().size(px(28.)).rounded(px(7.)).bg(p.muted))
+                        .when(i < 2, |d| d.border_b_1().border_color(p.line))
+                        .child(
+                            div()
+                                .flex_none()
+                                .size(px(28.))
+                                .rounded(px(7.))
+                                .bg(p.soft_strong),
+                        )
                         .child(
                             div()
                                 .flex_1()
@@ -121,8 +133,8 @@ pub fn empty(
                 .size(px(44.))
                 .rounded(px(12.))
                 .border_1()
-                .border_color(p.border)
-                .bg(p.muted)
+                .border_color(p.line)
+                .bg(p.soft_strong)
                 .flex()
                 .items_center()
                 .justify_center()

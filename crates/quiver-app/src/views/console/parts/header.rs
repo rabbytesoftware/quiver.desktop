@@ -48,7 +48,7 @@ pub fn header(
         .h(px(34.))
         .px(px(12.))
         .border_b_1()
-        .border_color(p.border)
+        .border_color(p.line)
         .child(
             div()
                 .text_size(px(12.))

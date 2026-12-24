@@ -211,9 +211,9 @@ impl AddModal {
                 .rounded(px(6.))
                 .border_1()
                 .border_color(if focused && i == active {
-                    p.ring
+                    p.foreground
                 } else {
-                    p.input
+                    p.line
                 })
                 .font_family(quiver_theme::FontFamily::Mono.family())
                 .text_size(px(18.))

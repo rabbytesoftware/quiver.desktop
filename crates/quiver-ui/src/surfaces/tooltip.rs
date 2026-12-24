@@ -47,18 +47,18 @@ impl Render for TooltipPopup {
             .relative()
             .flex_none()
             .whitespace_nowrap()
-            .rounded(px(Radius::MD))
+            .rounded(px(Radius::CONTROL))
             .border_1()
-            .border_color(p.border)
-            .bg(p.popover)
-            .text_color(p.popover_foreground)
+            .border_color(p.line)
+            .bg(p.card)
+            .text_color(p.foreground)
             .font_family(FontFamily::Sans.family())
             .text_size(px(TEXT_SIZE))
             .line_height(px(LINE_HEIGHT))
             .px(px(PAD_X))
             .py(px(4.))
             .shadow(shadow_md(black().opacity(0.05)))
-            .child(control_edge(&q, Radius::MD, 0.06))
+            .child(control_edge(&q, Radius::CONTROL, 0.06))
             .child(self.text.clone());
         let Some(anchor) = self.anchor else {
             // No trigger box recorded (the trigger has not painted yet): GPUI's pointer placement.

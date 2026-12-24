@@ -269,10 +269,10 @@ impl Render for ArrowDetailsView {
             }))
             .size_full()
             .when_some(self.corner, |d, r| d.rounded(gpui::px(r)))
-            .bg(p.background)
+            .bg(p.pane)
             .child(
                 ScrollArea::new("arrow.scroll")
-                    .fade_color(p.background)
+                    .fade_color(p.pane)
                     .child(body),
             )
             .children(dialogs)

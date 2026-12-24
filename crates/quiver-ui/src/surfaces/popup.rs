@@ -138,12 +138,12 @@ pub(crate) fn popup_surface(cx: &App) -> gpui::Div {
     let p = q.palette;
     div()
         .relative()
-        .child(crate::style::edge::control_edge(&q, Radius::LG, 0.06))
-        .rounded(px(Radius::LG))
+        .child(crate::style::edge::control_edge(&q, Radius::CONTROL, 0.06))
+        .rounded(px(Radius::CONTROL))
         .border_1()
-        .border_color(p.border)
-        .bg(p.popover)
-        .text_color(p.popover_foreground)
+        .border_color(p.line)
+        .bg(p.card)
+        .text_color(p.foreground)
         .p(px(4.))
         .shadow(shadow_lg(black().opacity(0.05)))
 }

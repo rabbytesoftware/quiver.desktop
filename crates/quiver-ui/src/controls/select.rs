@@ -192,12 +192,12 @@ impl RenderOnce for Select {
         let ring_color = if invalid {
             p.destructive.opacity(0.16)
         } else {
-            p.ring.opacity(0.24)
+            p.foreground.opacity(0.24)
         };
         let focus_border = if invalid {
             p.destructive.opacity(0.64)
         } else {
-            p.ring
+            p.foreground
         };
         let key = self.id.to_string();
 
@@ -218,22 +218,22 @@ impl RenderOnce for Select {
             .min_w(px(144.))
             .min_h(px(min_h))
             .px(px(pad))
-            .rounded(px(Radius::LG))
+            .rounded(px(Radius::CONTROL))
             .border_1()
             .border_color(if invalid {
                 p.destructive.opacity(0.36)
             } else {
-                p.input
+                p.line
             })
             .bg(if q.is_dark() {
-                p.background.blend(p.input.opacity(0.32))
+                p.pane.blend(p.line.opacity(0.32))
             } else {
-                p.background
+                p.pane
             })
             .text_size(px(14.))
             .text_color(p.foreground)
             .shadow(shadow_xs(black().opacity(0.05)))
-            .child(crate::style::edge::control_edge(&q, Radius::LG, 0.06))
+            .child(crate::style::edge::control_edge(&q, Radius::CONTROL, 0.06))
             .child(
                 div()
                     .flex_1()
@@ -299,77 +299,70 @@ impl RenderOnce for Select {
                 (h.state.clone(), h.trigger_focus.clone(), h.state.clone());
             let (oo_out, oo_key) = (self.on_open_change.clone(), self.on_open_change.clone());
             let (nd, vals, oc) = (disabled_flags.clone(), values.clone(), on_change.clone());
-            let rows: Vec<gpui::AnyElement> = self
-                .options
-                .iter()
-                .enumerate()
-                .map(|(i, o)| {
-                    let (st_hover, st_pick, tf_pick, oc_pick) = (
-                        h.state.clone(),
-                        h.state.clone(),
-                        h.trigger_focus.clone(),
-                        on_change.clone(),
-                    );
-                    let oo_pick = self.on_open_change.clone();
-                    let value = o.value.clone();
-                    let lit = highlighted == Some(i);
-                    let chosen = selected_index == Some(i);
-                    let key = format!("{}-option-{}", self.id, i);
-                    let row = div()
-                        .id(child_id(&self.id, format!("option-{i}")))
-                        .debug_selector(move || key)
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .min_h(px(28.))
-                        .rounded(px(Radius::SM - 2.))
-                        .py(px(4.))
-                        .pl(px(8.))
-                        .pr(px(16.))
-                        .text_size(px(14.))
-                        .when(lit, |d| d.bg(p.accent).text_color(p.accent_foreground))
-                        .child(div().w(px(16.)).flex_none().children(chosen.then(|| {
-                            icon(
-                                Glyph::Check,
-                                16.,
-                                if lit {
-                                    p.accent_foreground
-                                } else {
-                                    p.popover_foreground
-                                },
-                            )
-                        })))
-                        .child(div().min_w_0().child(o.label.clone()))
-                        .relative()
-                        .child(crate::inspect::probe(
-                            format!("{}.option.{}", self.id, o.value),
-                            crate::inspect::Kind::MenuItem,
-                            o.label.clone(),
-                            !o.disabled,
-                            if chosen { "checked" } else { "" },
-                        ));
-                    if o.disabled {
-                        return row.opacity(0.64).into_any_element();
-                    }
-                    row.cursor_pointer()
-                        .on_mouse_move(move |_: &MouseMoveEvent, _, cx| {
-                            st_hover.update(cx, |s, cx| {
-                                if s.highlighted != Some(i) {
-                                    s.highlighted = Some(i);
-                                    cx.notify();
+            let rows: Vec<gpui::AnyElement> =
+                self.options
+                    .iter()
+                    .enumerate()
+                    .map(|(i, o)| {
+                        let (st_hover, st_pick, tf_pick, oc_pick) = (
+                            h.state.clone(),
+                            h.state.clone(),
+                            h.trigger_focus.clone(),
+                            on_change.clone(),
+                        );
+                        let oo_pick = self.on_open_change.clone();
+                        let value = o.value.clone();
+                        let lit = highlighted == Some(i);
+                        let chosen = selected_index == Some(i);
+                        let key = format!("{}-option-{}", self.id, i);
+                        let row =
+                            div()
+                                .id(child_id(&self.id, format!("option-{i}")))
+                                .debug_selector(move || key)
+                                .flex()
+                                .items_center()
+                                .gap(px(8.))
+                                .min_h(px(28.))
+                                .rounded(px(Radius::CONTROL - 2.))
+                                .py(px(4.))
+                                .pl(px(8.))
+                                .pr(px(16.))
+                                .text_size(px(14.))
+                                .when(lit, |d| d.bg(p.soft).text_color(p.foreground))
+                                .child(div().w(px(16.)).flex_none().children(
+                                    chosen.then(|| icon(Glyph::Check, 16., p.foreground)),
+                                ))
+                                .child(div().min_w_0().child(o.label.clone()))
+                                .relative()
+                                .child(crate::inspect::probe(
+                                    format!("{}.option.{}", self.id, o.value),
+                                    crate::inspect::Kind::MenuItem,
+                                    o.label.clone(),
+                                    !o.disabled,
+                                    if chosen { "checked" } else { "" },
+                                ));
+                        if o.disabled {
+                            return row.opacity(0.64).into_any_element();
+                        }
+                        row.cursor_pointer()
+                            .on_mouse_move(move |_: &MouseMoveEvent, _, cx| {
+                                st_hover.update(cx, |s, cx| {
+                                    if s.highlighted != Some(i) {
+                                        s.highlighted = Some(i);
+                                        cx.notify();
+                                    }
+                                })
+                            })
+                            .on_click(move |_, window, cx| {
+                                set_open(&st_pick, false, None, &oo_pick, window, cx);
+                                window.focus(&tf_pick);
+                                if let Some(f) = &oc_pick {
+                                    f(value.clone(), window, cx);
                                 }
                             })
-                        })
-                        .on_click(move |_, window, cx| {
-                            set_open(&st_pick, false, None, &oo_pick, window, cx);
-                            window.focus(&tf_pick);
-                            if let Some(f) = &oc_pick {
-                                f(value.clone(), window, cx);
-                            }
-                        })
-                        .into_any_element()
-                })
-                .collect();
+                            .into_any_element()
+                    })
+                    .collect();
             popup_surface(cx)
                 .id(child_id(&self.id, "popup"))
                 .w_full()

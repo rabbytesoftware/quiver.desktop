@@ -248,7 +248,7 @@ impl Render for ArrowAppView {
             .size_full()
             .flex()
             .flex_col()
-            .bg(p.background)
+            .bg(p.pane)
             .child(parts::header(self, room < parts::HEADER_COMPACT_BELOW, cx))
             .child(parts::body(self, cx))
             .child(

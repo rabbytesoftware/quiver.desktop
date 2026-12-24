@@ -90,7 +90,7 @@ pub fn body(
                 .relative()
                 .mt(px(8.))
                 .text_size(px(12.5))
-                .text_color(p.warning)
+                .text_color(p.dot_warn)
                 .child(n.clone())
                 .child(probe("arrow-app.notice", Kind::Text, n, true, ""))
         }))

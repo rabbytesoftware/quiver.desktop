@@ -163,7 +163,7 @@ pub fn header(
         .h(px(44.))
         .px(px(16.))
         .border_b_1()
-        .border_color(p.border)
+        .border_color(p.line)
         .child(
             div()
                 .relative()
@@ -196,11 +196,9 @@ pub fn header(
                 .rounded(px(5.))
                 .text_size(px(11.5))
                 .font_weight(FontWeight::MEDIUM)
-                .when(pane.ready, |d| {
-                    d.bg(p.primary).text_color(p.primary_foreground)
-                })
+                .when(pane.ready, |d| d.bg(p.foreground).text_color(p.pane))
                 .when(!pane.ready, |d| {
-                    d.bg(p.muted).text_color(p.muted_foreground)
+                    d.bg(p.soft_strong).text_color(p.muted_foreground)
                 })
                 .when(!pane.ready, |d| {
                     d.child(
@@ -224,7 +222,7 @@ pub fn header(
                     .flex_none()
                     .font_family(FontFamily::Mono.family())
                     .text_size(px(12.))
-                    .text_color(p.foreground_subtle)
+                    .text_color(p.muted_foreground)
                     .child(version),
             )
         })

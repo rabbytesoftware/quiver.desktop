@@ -6,7 +6,7 @@ use gpui::{
     WindowBounds, WindowOptions,
 };
 use quiver_platform::window::MAIN_WINDOW;
-use quiver_theme::Mode;
+use quiver_theme::{Mode, Tokens};
 use quiver_ui::{install, window_root};
 
 use crate::model::AppModel;
@@ -32,7 +32,7 @@ fn mode_of(
 pub fn open_main_window(cx: &mut App) -> Option<gpui::AnyWindowHandle> {
     let app = crate::model::app_model(cx);
     let mode = mode_of(app.read(cx), cx.window_appearance());
-    install(cx, mode);
+    install(cx, mode, &Tokens::neutral(mode));
     let spec = MAIN_WINDOW;
     let bounds = Bounds::centered(
         None,

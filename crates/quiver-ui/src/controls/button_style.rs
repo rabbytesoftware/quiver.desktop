@@ -59,7 +59,7 @@ impl ButtonSize {
             text,
             icon,
         };
-        let (lg, md) = (Radius::LG, Radius::MD);
+        let (lg, md) = (Radius::CONTROL, Radius::CONTROL);
         match self {
             ButtonSize::Default => s(32., None, 11., 8., lg, 14., 16.),
             ButtonSize::Icon => s(32., Some(32.), 0., 8., lg, 14., 16.),
@@ -106,11 +106,7 @@ impl ButtonVariant {
         let p = &q.palette;
         let dark = q.is_dark();
         let none = transparent_black();
-        let outline_bg = if dark {
-            p.input.opacity(0.32)
-        } else {
-            p.popover
-        };
+        let outline_bg = if dark { p.line.opacity(0.32) } else { p.card };
         let base = VariantStyle {
             bg: none,
             fg: p.foreground,
@@ -123,11 +119,11 @@ impl ButtonVariant {
         };
         match self {
             ButtonVariant::Default => VariantStyle {
-                bg: p.primary,
-                fg: p.primary_foreground,
-                border: p.primary,
-                hover_bg: p.primary.opacity(0.9),
-                shadow: shadow_xs(p.primary.opacity(0.24)),
+                bg: p.foreground,
+                fg: p.pane,
+                border: p.foreground,
+                hover_bg: p.foreground.opacity(0.9),
+                shadow: shadow_xs(p.foreground.opacity(0.24)),
                 edge: ButtonEdge::Highlight,
                 ..base
             },
@@ -143,7 +139,7 @@ impl ButtonVariant {
             ButtonVariant::DestructiveOutline => VariantStyle {
                 bg: outline_bg,
                 fg: p.destructive,
-                border: p.input,
+                border: p.line,
                 hover_bg: p.destructive.opacity(0.04),
                 hover_border: Some(p.destructive.opacity(0.32)),
                 shadow: shadow_xs(black().opacity(0.05)),
@@ -151,7 +147,7 @@ impl ButtonVariant {
                 ..base
             },
             ButtonVariant::Ghost => VariantStyle {
-                hover_bg: p.accent,
+                hover_bg: p.soft,
                 ..base
             },
             ButtonVariant::Link => VariantStyle {
@@ -160,20 +156,20 @@ impl ButtonVariant {
             },
             ButtonVariant::Outline => VariantStyle {
                 bg: outline_bg,
-                border: p.input,
+                border: p.line,
                 hover_bg: if dark {
-                    p.input.opacity(0.64)
+                    p.line.opacity(0.64)
                 } else {
-                    p.accent.opacity(0.5)
+                    p.soft.opacity(0.5)
                 },
                 shadow: shadow_xs(black().opacity(0.05)),
                 edge: ButtonEdge::Control,
                 ..base
             },
             ButtonVariant::Secondary => VariantStyle {
-                bg: p.secondary,
-                fg: p.secondary_foreground,
-                hover_bg: p.secondary.opacity(0.9),
+                bg: p.soft_strong,
+                fg: p.foreground,
+                hover_bg: p.soft_strong.opacity(0.9),
                 ..base
             },
         }

@@ -241,9 +241,10 @@ impl RenderOnce for Tile {
                     cx,
                 )))
             }
-            _ => art
-                .bg(p.muted)
-                .children(art_children(card, w, self.icon_image.as_ref(), cx)),
+            _ => {
+                art.bg(p.soft_strong)
+                    .children(art_children(card, w, self.icon_image.as_ref(), cx))
+            }
         };
 
         if let (true, Some((title, tags))) = (is_banner, &self.hover) {
@@ -335,8 +336,8 @@ impl RenderOnce for Tile {
                     .h(px(26.))
                     .px(px(12.))
                     .rounded(px(8.))
-                    .bg(p.popover)
-                    .text_color(p.popover_foreground)
+                    .bg(p.card)
+                    .text_color(p.foreground)
                     .text_size(px(12.))
                     .font_weight(FontWeight::MEDIUM)
                     .shadow(shadow_xs(black().opacity(0.14)))
@@ -347,7 +348,7 @@ impl RenderOnce for Tile {
                         cx.stop_propagation();
                         on_click(e, window, cx);
                     })
-                    .child(icon(Glyph::Play, 11., p.popover_foreground))
+                    .child(icon(Glyph::Play, 11., p.foreground))
                     .child(start.label.clone())
                     .child(probe(probe_id, Kind::Button, start.label, true, "")),
             );
@@ -380,7 +381,7 @@ impl RenderOnce for Tile {
             .relative()
             .w(px(w))
             .flex_none()
-            .rounded(px(Radius::XL))
+            .rounded(px(Radius::POPOVER))
             .on_hover(move |hovered, _, cx| {
                 lift_state.update(cx, |lift, cx| {
                     lift.set_hovered(*hovered, Instant::now());

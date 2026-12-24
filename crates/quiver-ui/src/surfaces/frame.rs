@@ -15,8 +15,8 @@ part!(
         .relative()
         .flex()
         .flex_col()
-        .rounded(px(Radius::XXL))
-        .bg(p.muted)
+        .rounded(px(Radius::POPOVER))
+        .bg(p.soft_strong)
         .p(px(4.))
 );
 
@@ -24,11 +24,11 @@ part!(
     /// `rounded-xl border bg-card p-5 shadow-xs`. Use [`FramePanel::table`] for the `has-[table]` look.
     FramePanel,
     |p, d, q| d
-        .child(crate::style::edge::control_edge(&q, Radius::XL, 0.08))
+        .child(crate::style::edge::control_edge(&q, Radius::POPOVER, 0.08))
         .relative()
-        .rounded(px(Radius::XL))
+        .rounded(px(Radius::POPOVER))
         .border_1()
-        .border_color(p.border)
+        .border_color(p.line)
         .bg(p.card)
         .p(px(20.))
         .shadow(crate::style::elevation::shadow_xs(gpui::black().opacity(0.05)))

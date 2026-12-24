@@ -56,7 +56,7 @@ pub fn search_and_tabs(
         let is_active = active == Some(destination);
         let label = app.read(cx).t(destination.label());
         let color = if is_active {
-            p.primary_foreground
+            p.pane
         } else {
             p.foreground.opacity(0.7)
         };
@@ -90,9 +90,9 @@ pub fn search_and_tabs(
             tab = tab
                 .flex_none()
                 .px(px(12.))
-                .bg(p.primary)
+                .bg(p.foreground)
                 .shadow(shadow_xs(gpui::black().opacity(0.10)))
-                .child(inner_highlight(8., p.selected_edge))
+                .child(inner_highlight(8., p.line))
                 .child(
                     div()
                         .text_size(px(14.))
@@ -126,7 +126,7 @@ pub fn search_and_tabs(
                 .gap(px(2.))
                 .p(px(2.))
                 .rounded(px(8.))
-                .bg(p.sidebar_element_idle)
+                .bg(p.sidebar_soft)
                 .children(tabs),
         )
 }

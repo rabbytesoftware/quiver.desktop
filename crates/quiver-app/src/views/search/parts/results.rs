@@ -45,7 +45,7 @@ fn shelf_label(
                 .text_color(p.muted_foreground)
                 .child(count.clone()),
         )
-        .child(div().flex_1().h(px(1.)).bg(p.border))
+        .child(div().flex_1().h(px(1.)).bg(p.line))
         .child(probe(id, Kind::Other, label, true, count))
 }
 

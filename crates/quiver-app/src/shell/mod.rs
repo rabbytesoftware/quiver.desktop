@@ -94,7 +94,7 @@ impl Render for AppShell {
             .size_full()
             .flex()
             .when(side == SidebarSide::Right, |d| d.flex_row_reverse())
-            .bg(p.background)
+            .bg(p.pane)
             .text_color(p.foreground)
             .font_family(FontFamily::Sans.family())
             .text_size(px(TypeScale::BODY))

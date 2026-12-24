@@ -58,10 +58,10 @@ fn colors(
     };
     match v {
         BadgeVariant::Default => Colors {
-            bg: p.primary,
-            fg: p.primary_foreground,
+            bg: p.foreground,
+            fg: p.pane,
             border: transparent_black(),
-            hover_bg: p.primary.opacity(0.9),
+            hover_bg: p.foreground.opacity(0.9),
         },
         BadgeVariant::Destructive => Colors {
             bg: p.destructive,
@@ -69,31 +69,31 @@ fn colors(
             border: transparent_black(),
             hover_bg: p.destructive.opacity(0.9),
         },
-        BadgeVariant::Error => tint(p.destructive, p.destructive_foreground),
-        BadgeVariant::Info => tint(p.info, p.info_foreground),
-        BadgeVariant::Success => tint(p.success, p.success_foreground),
-        BadgeVariant::Warning => tint(p.warning, p.warning_foreground),
+        BadgeVariant::Error => tint(p.destructive, p.destructive),
+        BadgeVariant::Info => tint(p.tint, p.tint),
+        BadgeVariant::Success => tint(p.dot_ok, p.positive),
+        BadgeVariant::Warning => tint(p.dot_warn, p.warning),
         BadgeVariant::Secondary => Colors {
-            bg: p.secondary,
-            fg: p.secondary_foreground,
+            bg: p.soft_strong,
+            fg: p.foreground,
             border: transparent_black(),
-            hover_bg: p.secondary.opacity(0.9),
+            hover_bg: p.soft_strong.opacity(0.9),
         },
         BadgeVariant::Outline => {
             let bg = if q.is_dark() {
-                p.input.opacity(0.32)
+                p.line.opacity(0.32)
             } else {
-                p.background
+                p.pane
             };
             let hover_bg = if q.is_dark() {
-                p.input.opacity(0.48)
+                p.line.opacity(0.48)
             } else {
-                p.accent.opacity(0.5)
+                p.soft.opacity(0.5)
             };
             Colors {
                 bg,
                 fg: p.foreground,
-                border: p.input,
+                border: p.line,
                 hover_bg,
             }
         }
@@ -194,8 +194,8 @@ impl RenderOnce for Badge {
     ) -> impl IntoElement {
         let c = colors(self.variant, cx.quiver());
         let (height, pad, text, radius) = match self.size {
-            BadgeSize::Default => (18.0, 3.0, 12.0, Radius::SM),
-            BadgeSize::Lg => (22.0, 5.0, 14.0, Radius::SM),
+            BadgeSize::Default => (18.0, 3.0, 12.0, Radius::CONTROL),
+            BadgeSize::Lg => (22.0, 5.0, 14.0, Radius::CONTROL),
             BadgeSize::Sm => (16.0, 3.0, 10.0, 4.0),
         };
         let ring = offset_ring(cx);

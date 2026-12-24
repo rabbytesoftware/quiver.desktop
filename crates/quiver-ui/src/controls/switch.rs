@@ -102,16 +102,16 @@ impl RenderOnce for Switch {
         let (w, h, thumb) = self.size.metrics();
         let focus = keyed_focus(&self.id, window, cx);
         let (bg, thumb_bg) = match (self.checked, q.is_dark()) {
-            (true, true) => (p.primary, p.primary_foreground),
-            (true, false) => (p.primary, p.background),
-            (false, true) => (p.input.opacity(0.8), p.foreground),
-            (false, false) => (p.input, p.background),
+            (true, true) => (p.foreground, p.pane),
+            (true, false) => (p.foreground, p.pane),
+            (false, true) => (p.line.opacity(0.8), p.foreground),
+            (false, false) => (p.line, p.pane),
         };
         let travel = thumb - 2.0;
         let key = self.id.to_string();
         let next = !self.checked;
         let on_change = self.on_change.clone();
-        let focus_ring = ring(p.ring.opacity(0.5), 3.0);
+        let focus_ring = ring(p.foreground.opacity(0.5), 3.0);
         let mut el = div()
             .id(self.id)
             .debug_selector(move || key)
@@ -144,7 +144,7 @@ impl RenderOnce for Switch {
                 .tab_stop(true)
                 .no_pointer_focus()
                 .focus(move |mut s| {
-                    s.border_color = Some(p.ring);
+                    s.border_color = Some(p.foreground);
                     s.box_shadow = Some(vec![focus_ring]);
                     s
                 })

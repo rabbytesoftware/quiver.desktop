@@ -39,9 +39,9 @@ pub fn counted_chip<V: 'static>(
         .text_size(px(12.5))
         .font_weight(FontWeight::MEDIUM)
         .cursor(CursorStyle::PointingHand)
-        .when(active, |d| d.bg(p.primary).text_color(p.primary_foreground))
+        .when(active, |d| d.bg(p.foreground).text_color(p.pane))
         .when(!active, |d| {
-            d.bg(p.background)
+            d.bg(p.pane)
                 .text_color(p.foreground)
                 .border_1()
                 .border_color(p.foreground.opacity(0.17))
@@ -52,7 +52,7 @@ pub fn counted_chip<V: 'static>(
             div()
                 .ml(px(6.))
                 .text_color(if active {
-                    p.primary_foreground.opacity(0.64)
+                    p.pane.opacity(0.64)
                 } else {
                     p.muted_foreground
                 })

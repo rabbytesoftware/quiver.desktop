@@ -177,7 +177,7 @@ fn dependency_row(
         .items_center()
         .gap(px(10.))
         .cursor_pointer()
-        .hover(|s| s.bg(p.muted))
+        .hover(|s| s.bg(p.soft_strong))
         .on_click(move |_, _, cx| {
             let route = Route::Arrow {
                 namespace: namespace.clone(),
@@ -412,7 +412,7 @@ pub fn details(
             div()
                 .py(px(16.))
                 .when(i == 0, |d| d.pt(px(19.)).pb(px(24.)))
-                .when(i + 1 < count, |d| d.border_b_1().border_color(p.border))
+                .when(i + 1 < count, |d| d.border_b_1().border_color(p.line))
                 .child(s)
         })
         .collect();
@@ -423,7 +423,7 @@ pub fn details(
         .p(px(5.))
         .pt(px(19.))
         .rounded(px(16.))
-        .bg(p.muted)
+        .bg(p.soft_strong)
         .child(
             div()
                 .px(px(17.))

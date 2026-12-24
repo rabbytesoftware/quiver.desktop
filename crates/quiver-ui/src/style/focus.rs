@@ -60,7 +60,7 @@ fn spread(
 /// `focus-visible:ring-2 ring-ring ring-offset-1 ring-offset-background` (buttons, badges, tabs).
 pub fn offset_ring(cx: &App) -> Vec<BoxShadow> {
     let p = cx.quiver().palette;
-    vec![spread(p.ring, 3.0), spread(p.background, 1.0)]
+    vec![spread(p.foreground, 3.0), spread(p.pane, 1.0)]
 }
 
 /// A plain `ring-N` of `color` (inputs, switch, number field: `ring-3 ring-ring/50`).

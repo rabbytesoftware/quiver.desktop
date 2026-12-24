@@ -196,10 +196,10 @@ impl RenderOnce for Tabs {
                 let (handles, disabled, on_change) =
                     (handles.clone(), disabled.clone(), on_change.clone());
                 let focus = handles[i].clone().tab_stop(active);
-                let accent = p.accent;
-                let ring_color = p.ring;
+                let accent = p.soft;
+                let ring_color = p.foreground;
                 let fg = if active && !underline {
-                    p.background
+                    p.pane
                 } else if active {
                     p.foreground
                 } else {
@@ -219,11 +219,7 @@ impl RenderOnce for Tabs {
                     .px(px(9.))
                     .border_1()
                     .border_color(transparent_black())
-                    .rounded(px(if active && !underline {
-                        Radius::LG
-                    } else {
-                        Radius::MD
-                    }))
+                    .rounded(px(Radius::CONTROL))
                     .text_size(px(14.))
                     .font_weight(FontWeight::MEDIUM)
                     .whitespace_nowrap()
@@ -241,11 +237,11 @@ impl RenderOnce for Tabs {
                                 .right_0()
                                 .bottom(px(-5.))
                                 .h(px(2.))
-                                .bg(p.primary),
+                                .bg(p.foreground),
                         )
                     })
                     .when(active && !underline, |d| {
-                        d.child(inner_highlight(Radius::LG, p.selected_edge))
+                        d.child(inner_highlight(Radius::CONTROL, p.line))
                     })
                     .children(t.icon)
                     .child(t.label);
@@ -308,7 +304,7 @@ impl RenderOnce for Tabs {
             .w_auto()
             .text_color(list_fg)
             .when(!underline, |d| {
-                d.rounded(px(Radius::LG)).bg(p.muted).p(px(2.))
+                d.rounded(px(Radius::CONTROL)).bg(p.soft_strong).p(px(2.))
             })
             .when(underline && !vertical, |d| d.py(px(4.)))
             .when(underline && vertical, |d| d.px(px(4.)))

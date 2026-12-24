@@ -131,12 +131,12 @@ impl Render for SettingsView {
             .size_full()
             .flex()
             .flex_col()
-            .bg(p.background)
+            .bg(p.pane)
             .child(parts::tabs_bar(self, cx))
             .child(
                 div().relative().flex_1().min_h_0().child(
                     ScrollArea::new("settings.scroll")
-                        .fade_color(p.background)
+                        .fade_color(p.pane)
                         .child(div().p(px(16.)).child(body)),
                 ),
             )

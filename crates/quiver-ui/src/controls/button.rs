@@ -149,8 +149,8 @@ impl RenderOnce for Button {
         // GPUI paints a spread as a filled box under the element, so a transparent (ghost) button
         // would show the offset colour across its whole face.
         let focused = !inert && focus.is_focused(window);
-        let ring_color = q.palette.ring;
-        let offset_color = q.palette.background;
+        let ring_color = q.palette.foreground;
+        let offset_color = q.palette.pane;
         let hover = v.hover_bg;
         let hover_border = v.hover_border;
         let underline = v.underline_on_hover;
@@ -274,7 +274,7 @@ impl RenderOnce for Button {
                 });
             }
             if self.variant == ButtonVariant::Secondary {
-                let pressed = q.palette.secondary.opacity(0.8);
+                let pressed = q.palette.soft_strong.opacity(0.8);
                 el = el.active(move |s| s.bg(pressed));
             }
         }

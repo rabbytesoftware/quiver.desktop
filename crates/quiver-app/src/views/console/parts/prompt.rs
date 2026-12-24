@@ -19,7 +19,7 @@ pub fn prompt(
     // `[focused]` in the probe's state lets the e2e driver wait for a click to have given the field the keyboard.
     let focused = dock.input.read(cx).focus_handle(cx).is_focused(window);
     let p = cx.quiver().palette;
-    let colors = super::Colors::of(&quiver_theme::Tokens::for_mode(cx.quiver().mode));
+    let colors = super::Colors::of(&cx.quiver().palette);
     let enabled = dock.controller.state.support != Support::Unsupported;
     let reconnecting = dock.controller.state.stream == StreamState::Reconnecting;
     let reconnecting_label = dock
@@ -37,7 +37,7 @@ pub fn prompt(
         .h(px(35.))
         .px(px(16.))
         .border_t_1()
-        .border_color(p.border)
+        .border_color(p.line)
         .when(focused, |d| d.bg(hover))
         .font_family(FontFamily::Mono.family())
         .text_size(px(13.))

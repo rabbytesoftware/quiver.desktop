@@ -134,8 +134,7 @@ impl Render for ConsoleDock {
             return div().into_any_element();
         }
         let p = cx.quiver().palette;
-        let tokens = quiver_theme::Tokens::for_mode(cx.quiver().mode);
-        let colors = parts::Colors::of(&tokens);
+        let colors = parts::Colors::of(&p);
         self.follow_tail();
         let height = (window.viewport_size().height * 0.7).min(px(DOCK_HEIGHT));
         div()
@@ -150,7 +149,7 @@ impl Render for ConsoleDock {
             .flex()
             .flex_col()
             .border_b_1()
-            .border_color(p.border)
+            .border_color(p.line)
             .bg(colors.surface)
             .text_color(colors.foreground)
             .on_key_down(cx.listener(Self::key_down))
@@ -208,7 +207,13 @@ mod tests {
     #[gpui::test]
     fn the_wheel_over_the_console_does_not_scroll_the_page_behind(cx: &mut TestAppContext) {
         let app = demo_app(cx);
-        cx.update(|cx| quiver_ui::install(cx, quiver_theme::Mode::Light));
+        cx.update(|cx| {
+            quiver_ui::install(
+                cx,
+                quiver_theme::Mode::Light,
+                &quiver_theme::Tokens::neutral(quiver_theme::Mode::Light),
+            )
+        });
         let page = ScrollHandle::new();
         let (view, cx) = cx.add_window_view(|window, cx| Harness {
             dock: cx.new(|cx| ConsoleDock::new(app.clone(), window, cx)),

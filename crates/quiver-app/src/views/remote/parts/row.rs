@@ -223,7 +223,7 @@ pub fn connection_row(
         .items_center()
         .gap(px(16.))
         .py(px(12.))
-        .when(!last, |d| d.border_b_1().border_color(p.border))
+        .when(!last, |d| d.border_b_1().border_color(p.line))
         .child(
             div()
                 .flex_none()
@@ -262,7 +262,7 @@ pub fn connection_row(
                     div()
                         .text_size(px(if row.is_local { 12. } else { 11.5 }))
                         .line_height(px(15.))
-                        .text_color(p.foreground_subtle)
+                        .text_color(p.muted_foreground)
                         .when(row.is_remote, |d| d.font_family(FontFamily::Mono.family()))
                         .truncate()
                         .child(caption),

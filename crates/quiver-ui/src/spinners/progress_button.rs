@@ -147,7 +147,7 @@ impl RenderOnce for ProgressButton {
             .h(px(HEIGHT))
             .overflow_hidden()
             .rounded_l(px(RADIUS))
-            .bg(p.muted)
+            .bg(p.soft_strong)
             // Painted already cut to the track's rounded ends: `overflow_hidden` clips to the rectangle only, and a
             // plain fill showed square corners outside the track.
             .child(crate::clipped_rect(

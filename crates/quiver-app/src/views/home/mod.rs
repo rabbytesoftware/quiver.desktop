@@ -104,19 +104,17 @@ impl Render for HomeView {
             .id("home")
             .relative()
             .size_full()
-            .bg(p.background)
+            .bg(p.pane)
             .child(
-                ScrollArea::new("home.scroll")
-                    .fade_color(p.background)
-                    .child(
-                        div()
-                            .w_full()
-                            .px(px(40.))
-                            .pl(px(24.))
-                            .pt(px(24.))
-                            .pb(px(32.))
-                            .child(body),
-                    ),
+                ScrollArea::new("home.scroll").fade_color(p.pane).child(
+                    div()
+                        .w_full()
+                        .px(px(40.))
+                        .pl(px(24.))
+                        .pt(px(24.))
+                        .pb(px(32.))
+                        .child(body),
+                ),
             )
             .child(screen_probe("home"))
     }

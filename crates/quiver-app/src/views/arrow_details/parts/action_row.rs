@@ -65,7 +65,7 @@ fn foreground(
     p: &Palette,
 ) -> gpui::Hsla {
     match v {
-        ArrowActionVariant::Default => p.primary_foreground,
+        ArrowActionVariant::Default => p.pane,
         ArrowActionVariant::Destructive => gpui::white(),
         ArrowActionVariant::Outline => p.foreground,
         ArrowActionVariant::DestructiveOutline => p.destructive,

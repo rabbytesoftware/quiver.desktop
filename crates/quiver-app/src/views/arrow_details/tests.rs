@@ -3,7 +3,7 @@ use quiver_state::arrow_details::{
     build_action_row, facts_from_detail, ActionSlot, ArrowActionKind, RunState,
 };
 use quiver_state::domain::ArrowState;
-use quiver_theme::Mode;
+use quiver_theme::{Mode, Tokens};
 
 use super::*;
 use crate::model::Route;
@@ -20,7 +20,7 @@ fn boot(cx: &mut TestAppContext) -> Entity<AppModel> {
     ));
     let services = crate::demo::services(runtime).unwrap();
     cx.update(|cx| {
-        quiver_ui::install(cx, Mode::Light);
+        quiver_ui::install(cx, Mode::Light, &Tokens::neutral(Mode::Light));
         let model = AppModel::install(cx, services, true);
         crate::demo::seed(model.read(cx));
         model

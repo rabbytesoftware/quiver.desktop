@@ -42,11 +42,7 @@ fn follow_group(
         .read(cx)
         .t(quiver_state::i18n::en::arrow::ACTION_INFO);
     let outline = hero.follow.outline;
-    let fg = if outline {
-        p.foreground
-    } else {
-        p.primary_foreground
-    };
+    let fg = if outline { p.foreground } else { p.pane };
     let variant = if outline {
         ButtonVariant::Outline
     } else {
@@ -80,12 +76,12 @@ fn follow_group(
                         .w(px(300.))
                         .p(px(14.))
                         .rounded(px(12.))
-                        .bg(p.popover)
-                        .text_color(p.popover_foreground)
+                        .bg(p.card)
+                        .text_color(p.foreground)
                         .text_size(px(12.5))
                         .line_height(px(18.))
                         .border_1()
-                        .border_color(p.border)
+                        .border_color(p.line)
                         .shadow(vec![gpui::BoxShadow {
                             color: gpui::black().opacity(0.18),
                             offset: gpui::point(px(0.), px(8.)),

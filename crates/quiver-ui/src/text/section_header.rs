@@ -62,7 +62,7 @@ impl RenderOnce for SectionHeader {
             .pb(px(12.))
             .mb(px(16.))
             .border_b_1()
-            .border_color(p.border)
+            .border_color(p.line)
             // The title takes the room the link leaves, so the link always ends the row.
             .child(
                 div().flex_1().min_w_0().child(

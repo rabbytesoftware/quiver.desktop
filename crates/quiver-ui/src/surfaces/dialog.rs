@@ -138,15 +138,15 @@ impl RenderOnce for Dialog {
                 .min(f32::from(window.viewport_size().width) - 32.0)))
             .max_h_full()
             .min_h_0()
-            .rounded(px(Radius::XXL))
+            .rounded(px(Radius::POPOVER))
             .border_1()
-            .border_color(p.border)
-            .bg(p.popover)
-            .text_color(p.popover_foreground)
+            .border_color(p.line)
+            .bg(p.card)
+            .text_color(p.foreground)
             .shadow(shadow_lg(black().opacity(0.05)))
             .child(crate::style::edge::control_edge(
                 cx.quiver(),
-                Radius::XXL,
+                Radius::POPOVER,
                 0.06,
             ))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -195,7 +195,7 @@ part!(
         .text_size(px(20.))
         .font_weight(FontWeight::SEMIBOLD)
         .line_height(gpui::relative(1.))
-        .text_color(p.popover_foreground)
+        .text_color(p.foreground)
 );
 
 part!(
@@ -222,9 +222,9 @@ part!(
         .px(px(24.))
         .py(px(16.))
         .border_t_1()
-        .border_color(p.border)
-        .bg(p.muted.opacity(0.72))
-        .rounded_b(px(Radius::XXL - 1.))
+        .border_color(p.line)
+        .bg(p.soft_strong.opacity(0.72))
+        .rounded_b(px(Radius::POPOVER - 1.))
 );
 
 part!(

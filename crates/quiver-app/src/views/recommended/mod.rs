@@ -107,10 +107,10 @@ impl Render for RecommendedView {
             .id("recommended")
             .relative()
             .size_full()
-            .bg(p.background)
+            .bg(p.pane)
             .child(page(
                 "recommended.scroll",
-                p.background,
+                p.pane,
                 div().flex().flex_col().child(header).child(body),
             ))
             .child(screen_probe("recommended"))

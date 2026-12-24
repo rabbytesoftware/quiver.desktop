@@ -87,7 +87,7 @@ impl RenderOnce for ContextMenu {
             .map(|(i, entry)| match entry {
                 MenuEntry::Separator => div()
                     .h(px(1.))
-                    .bg(p.border)
+                    .bg(p.line)
                     .mx(px(-4.))
                     .my(px(4.))
                     .into_any_element(),
@@ -95,7 +95,7 @@ impl RenderOnce for ContextMenu {
                     let (fg, hover_bg) = if item.is_destructive() {
                         (p.destructive, p.destructive.opacity(0.08))
                     } else {
-                        (p.popover_foreground, p.accent)
+                        (p.foreground, p.soft)
                     };
                     let disabled = item.is_disabled();
                     let (label, on_select) = (item.label().clone(), item.selector());
@@ -109,7 +109,7 @@ impl RenderOnce for ContextMenu {
                         .flex()
                         .items_center()
                         .gap(px(8.))
-                        .rounded(px(Radius::MD))
+                        .rounded(px(Radius::CONTROL))
                         .px(px(8.))
                         .py(px(6.))
                         .text_size(px(14.))

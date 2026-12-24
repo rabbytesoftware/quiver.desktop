@@ -63,21 +63,19 @@ impl Render for RemoteView {
             .id("remote")
             .relative()
             .size_full()
-            .bg(p.background)
+            .bg(p.pane)
             .child(
-                ScrollArea::new("remote.scroll")
-                    .fade_color(p.background)
-                    .child(
-                        // Board RemoteAfter: the page runs the full width (24 left, 40 right), and the rows sit
-                        // flat under the header's hairline, with no centred column and no card around them.
-                        div()
-                            .w_full()
-                            .pl(px(24.))
-                            .pr(px(40.))
-                            .py(px(24.))
-                            .child(parts::header(self, cx))
-                            .child(body),
-                    ),
+                ScrollArea::new("remote.scroll").fade_color(p.pane).child(
+                    // Board RemoteAfter: the page runs the full width (24 left, 40 right), and the rows sit
+                    // flat under the header's hairline, with no centred column and no card around them.
+                    div()
+                        .w_full()
+                        .pl(px(24.))
+                        .pr(px(40.))
+                        .py(px(24.))
+                        .child(parts::header(self, cx))
+                        .child(body),
+                ),
             )
             .child(screen_probe("remote"))
     }

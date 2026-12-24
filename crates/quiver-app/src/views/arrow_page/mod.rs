@@ -70,7 +70,7 @@ impl Render for ArrowPageView {
             );
             // Shown in the pane's Details dialog: the page takes the dialog's inner corner.
             details.update(cx, |d, _| {
-                d.corner = Some(quiver_theme::Radius::XXL - 1.);
+                d.corner = Some(quiver_theme::Radius::POPOVER - 1.);
             });
             self.app_view
                 .get_or_insert_with(|| cx.new(|cx| ArrowAppView::new(app, namespace, details, cx)))

@@ -169,7 +169,7 @@ impl RenderOnce for Slider {
         let thumb_left = fraction * travel;
         let fill_w = thumb_left + THUMB_W / 2.0;
         let key = self.id.to_string();
-        let thumb_ring = ring(p.ring.opacity(0.5), 4.0);
+        let thumb_ring = ring(p.foreground.opacity(0.5), 4.0);
         let thumb_hover = thumb_ring.clone();
         let disabled = self.disabled;
         let report = {
@@ -238,10 +238,10 @@ impl RenderOnce for Slider {
                     .h(px(TRACK_H))
                     .overflow_hidden()
                     .bg(p.muted_foreground.opacity(0.3))
-                    .child(div().h_full().w(px(fill_w)).bg(p.primary)),
+                    .child(div().h_full().w(px(fill_w)).bg(p.foreground)),
             )
             .child(thumb(
-                p.primary,
+                p.foreground,
                 thumb_left,
                 &focus,
                 thumb_ring,

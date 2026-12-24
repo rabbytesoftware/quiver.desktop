@@ -35,7 +35,8 @@ pub use pictures::status_glyph::{GlyphKind, StatusGlyph};
 pub use spinners::flicker_spinner::FlickerSpinner;
 pub use spinners::progress_button::ProgressButton;
 pub use spinners::spinner::Spinner;
-pub use style::theme::{install, window_root, ActiveQuiver, Palette, QuiverTheme};
+pub use style::palette::Palette;
+pub use style::theme::{install, window_root, ActiveQuiver, QuiverTheme};
 pub use surfaces::context_menu::ContextMenu;
 pub use surfaces::dialog::{
     Dialog, DialogDescription, DialogFooter, DialogFooterBare, DialogHeader, DialogPanel,

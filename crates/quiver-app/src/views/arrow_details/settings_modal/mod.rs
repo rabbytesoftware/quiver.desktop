@@ -124,7 +124,7 @@ impl SettingsModal {
             .gap(px(4.))
             .py(px(12.))
             .border_b_1()
-            .border_color(p.border)
+            .border_color(p.line)
             .child(
                 div()
                     .flex()

@@ -37,7 +37,7 @@ fn nav_button(
         .rounded(px(4.))
         .when(enabled, |d| {
             d.cursor_pointer()
-                .hover(|s| s.bg(p.sidebar_element_hover))
+                .hover(|s| s.bg(p.sidebar_soft_strong))
                 .on_click(move |_, _, cx| app.update(cx, |m, cx| on_click(m, cx)))
         })
         .child(icon(glyph, 16., color))
@@ -66,7 +66,7 @@ pub fn top_row(
         let dot = div().flex_none().size(px(6.)).rounded_full();
         let dot = match status {
             ConnectionStatus::Ready => dot.bg(p.foreground),
-            ConnectionStatus::Starting => dot.bg(p.foreground_subtle),
+            ConnectionStatus::Starting => dot.bg(p.muted_foreground),
             ConnectionStatus::Disconnected => dot.border_1().border_color(p.destructive),
         };
         div()
@@ -84,7 +84,7 @@ pub fn top_row(
             .cursor_pointer()
             .text_size(px(11.5))
             .font_weight(FontWeight::MEDIUM)
-            .hover(|s| s.bg(p.sidebar_element_hover))
+            .hover(|s| s.bg(p.sidebar_soft_strong))
             // The old `ConnectionSwitcher`: the chip opens the command palette.
             .on_click(|_, _, cx| crate::views::remote::open_palette(cx))
             .child(dot)

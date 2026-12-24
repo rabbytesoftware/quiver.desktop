@@ -78,13 +78,13 @@ pub fn skeleton(
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(div().h(px(width / 2.)).rounded(px(12.)).bg(p.muted))
+            .child(div().h(px(width / 2.)).rounded(px(12.)).bg(p.soft_strong))
             .child(
                 div()
                     .h(px(12.))
                     .w(px(width * 0.7))
                     .rounded(px(4.))
-                    .bg(p.muted),
+                    .bg(p.soft_strong),
             )
     };
     let id = format!("{screen}.skeleton");

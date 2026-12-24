@@ -71,7 +71,7 @@ fn unresolved(
                 .rounded(px(12.))
                 .border_1()
                 .border_dashed()
-                .border_color(p.border)
+                .border_color(p.line)
                 .flex()
                 .flex_col()
                 .justify_center()

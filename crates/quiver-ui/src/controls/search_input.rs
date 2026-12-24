@@ -67,7 +67,7 @@ impl RenderOnce for SearchInput {
                 .rounded(px(6.))
                 .text_color(p.muted_foreground)
                 .cursor(CursorStyle::PointingHand)
-                .hover(|s| s.bg(p.accent))
+                .hover(|s| s.bg(p.soft))
                 .on_click(move |_, window, cx| {
                     state.update(cx, |s, cx| s.set_value("", window, cx));
                 })
@@ -91,9 +91,9 @@ impl RenderOnce for SearchInput {
             .border_color(if focused || has_text {
                 p.foreground
             } else {
-                p.input
+                p.line
             })
-            .bg(p.background)
+            .bg(p.pane)
             .text_color(p.foreground)
             .shadow(shadow_xs(black().opacity(0.05)))
             .child(icon_with_stroke(

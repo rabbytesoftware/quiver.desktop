@@ -146,11 +146,11 @@ pub fn header(
                         .gap(px(6.))
                         .rounded(px(7.))
                         .border_1()
-                        .border_color(p.border)
+                        .border_color(p.line)
                         .text_size(px(11.5))
                         .text_color(p.muted_foreground)
                         .cursor_pointer()
-                        .hover(|s| s.bg(p.accent))
+                        .hover(|s| s.bg(p.soft))
                         .on_click(cx.listener(|this, _, _, cx| this.open_inspector(cx)))
                         .child(panel_glyph(p.muted_foreground))
                         .child(

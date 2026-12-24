@@ -247,7 +247,7 @@ impl RenderOnce for NumberField {
                 .when(!enabled, |d| d.opacity(0.5))
                 .when(enabled, |d| {
                     d.cursor_pointer()
-                        .hover(move |s| s.bg(p.accent).text_color(p.accent_foreground))
+                        .hover(move |s| s.bg(p.soft).text_color(p.foreground))
                         .no_pointer_focus()
                         .on_click(move |_, window, cx| {
                             st.update(cx, |s, cx| s.nudge(delta, window, cx))
@@ -257,8 +257,8 @@ impl RenderOnce for NumberField {
 
         let st_keys = state.clone();
         let key = self.id.to_string();
-        let ring_color = p.ring.opacity(0.5);
-        let ring_border = p.ring;
+        let ring_color = p.foreground.opacity(0.5);
+        let ring_border = p.foreground;
         let group = div()
             .id(self.id.clone())
             .debug_selector(move || key)
@@ -267,12 +267,12 @@ impl RenderOnce for NumberField {
             .items_center()
             .h(px(32.))
             .overflow_hidden()
-            .rounded(px(Radius::MD))
+            .rounded(px(Radius::CONTROL))
             .border_1()
-            .border_color(p.input)
-            .bg(p.background)
+            .border_color(p.line)
+            .bg(p.pane)
             .shadow(shadow_xs(black().opacity(0.05)))
-            .child(crate::style::edge::control_edge(&q, Radius::MD, 0.06))
+            .child(crate::style::edge::control_edge(&q, Radius::CONTROL, 0.06))
             .when(self.disabled, |d| d.opacity(0.5))
             .in_focus(move |mut s| {
                 s.border_color = Some(ring_border);

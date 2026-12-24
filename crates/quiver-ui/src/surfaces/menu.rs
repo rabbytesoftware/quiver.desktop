@@ -252,7 +252,7 @@ impl RenderOnce for Menu {
                 .map(|(i, entry)| match entry {
                     MenuEntry::Separator => div()
                         .h(px(1.))
-                        .bg(p.border)
+                        .bg(p.line)
                         .mx(px(-4.))
                         .my(px(4.))
                         .into_any_element(),
@@ -261,7 +261,7 @@ impl RenderOnce for Menu {
                         let (fg, hover_bg) = if item.destructive {
                             (p.destructive, p.destructive.opacity(0.08))
                         } else {
-                            (p.popover_foreground, p.accent)
+                            (p.foreground, p.soft)
                         };
                         let icon_color = if item.destructive {
                             p.destructive
@@ -280,7 +280,7 @@ impl RenderOnce for Menu {
                             .flex()
                             .items_center()
                             .gap(px(8.))
-                            .rounded(px(Radius::MD))
+                            .rounded(px(Radius::CONTROL))
                             .px(px(8.))
                             .py(px(6.))
                             .text_size(px(14.))

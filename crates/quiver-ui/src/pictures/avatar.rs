@@ -84,7 +84,7 @@ impl RenderOnce for Avatar {
         cx: &mut App,
     ) -> impl IntoElement {
         let p = cx.quiver().palette;
-        let (muted, fg) = (p.muted, p.foreground);
+        let (muted, fg) = (p.soft_strong, p.foreground);
         let key = self.id.to_string();
         let text = self.fallback.clone();
         let mut el = div()
@@ -97,7 +97,7 @@ impl RenderOnce for Avatar {
             .overflow_hidden()
             .size(px(self.size))
             .rounded_full()
-            .bg(p.background)
+            .bg(p.pane)
             .text_size(px(12.))
             .font_weight(FontWeight::MEDIUM);
         el = match self.src {

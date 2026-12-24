@@ -123,7 +123,7 @@ fn option_row(
         }
         OptionValue::Text(text) => match view.core_inputs.fields.get(option.id) {
             Some((input, _)) => {
-                let surface = (!cx.quiver().is_dark()).then_some(p.background);
+                let surface = (!cx.quiver().is_dark()).then_some(p.pane);
                 probed(
                     div().w(px(96.)).child(
                         Input::new(

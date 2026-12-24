@@ -76,7 +76,7 @@ pub fn card_stand_in(
         .left_0()
         .size_full()
         .debug_selector(|| "tile-card".into())
-        .bg(cx.quiver().palette.muted)
+        .bg(cx.quiver().palette.soft_strong)
         .children(art_children(card, w, icon, cx))
 }
 

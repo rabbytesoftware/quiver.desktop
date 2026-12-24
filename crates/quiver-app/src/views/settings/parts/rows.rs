@@ -52,7 +52,7 @@ pub fn row_with_reset(
 ) -> AnyElement {
     let label: SharedString = label.into();
     let described = description.clone();
-    let hover = p.muted.opacity(0.5);
+    let hover = p.soft_strong.opacity(0.5);
     div()
         .id(SharedString::from(format!("{id}.hover")))
         .relative()
@@ -156,7 +156,7 @@ pub fn reset_button(
 ) -> AnyElement {
     let label: SharedString = label.into();
     let color = p.muted_foreground;
-    let hover = p.accent;
+    let hover = p.soft;
     let slot = div()
         .relative()
         .flex_none()

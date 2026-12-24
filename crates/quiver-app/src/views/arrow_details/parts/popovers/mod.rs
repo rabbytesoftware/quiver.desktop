@@ -31,8 +31,8 @@ pub(super) fn card(
         .top(px(TOP))
         .w(px(380.))
         .rounded(px(12.))
-        .bg(p.popover)
-        .text_color(p.popover_foreground)
+        .bg(p.card)
+        .text_color(p.foreground)
         .shadow(vec![
             gpui::BoxShadow {
                 color: black().opacity(0.18),

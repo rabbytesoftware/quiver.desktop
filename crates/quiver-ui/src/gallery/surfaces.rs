@@ -49,11 +49,11 @@ pub(super) fn page(
         .h(px(140.))
         .rounded(px(10.))
         .border_1()
-        .border_color(p.border)
-        .bg(p.popover)
+        .border_color(p.line)
+        .bg(p.card)
         .child(
             ScrollArea::new("g-scroll-area")
-                .fade_color(p.popover)
+                .fade_color(p.card)
                 .child(div().p(px(12.)).children(lines)),
         );
     let steps = cx.listener(|this, _, _, cx| {
@@ -73,7 +73,7 @@ pub(super) fn page(
         .items_center()
         .child(WavyLine::new())
         .child(
-            div().mt(px(-18.)).bg(p.background).px(px(8.)).child(
+            div().mt(px(-18.)).bg(p.pane).px(px(8.)).child(
                 Button::new("g-load-more")
                     .variant(ButtonVariant::Outline)
                     .label("Load more"),
