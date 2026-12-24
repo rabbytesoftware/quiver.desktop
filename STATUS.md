@@ -1,10 +1,25 @@
-WORKING point 26
-2026-12-24T20:01:43Z
+FINISHED 75f44a7d
+2026-12-24T20:13:56Z
 
 # Report
 
-Both pieces are built, on claude/atlantis-sidebar up to cdade7e0 (31 commits after e5ae777f).
-Points 12 to 25 are closed.
+Both pieces are built, on claude/atlantis-sidebar up to 75f44a7d (33 commits after e5ae777f).
+Points 12 to 26 are closed.
+
+## Since cdade7e0, point 26
+
+- After Core's answer the library is read once more, for an uninstall too. The first read that began after the answer
+  ends the record when it ends, well or not. A read that began before doesn't count.
+- When that read finds the arrow uninstalling and no frame came since the yes, the row shows it. So no question fits
+  between the read and the frame. Once a frame came, the read is no longer trusted: it could be older.
+- Two failures are told apart by the whole `last_return`, so also by its `execution_id`. Without one, the read ends it.
+- Settings doesn't offer the removal while the record stands, as while an arrow uninstalls: the button is gone, for the
+  arrow and in the list of extensions, where an uninstall says "Uninstalling…" as well. Nothing else has such a button.
+- Tests: a row that stays listed and a failure like the one before, each with a read that answers; a read that fails; the
+  same through the listeners with a list that keeps the row; the buttons. They fail or never end without the change.
+- A read that fails marks the library as not read, as every failed read did before. There is now one such read more.
+- The test of 25 was unsteady at cdade7e0: its Core had no answer for the removal and could refuse before the assertion.
+  It has one now, and passed 40 of 40 runs.
 
 ## Since 476339eb, by the points of the notes
 
@@ -88,11 +103,11 @@ Each has a test, except what is only drawn: the look of the landing place and th
 
 ## Checks
 
-| Command | Dragging, ebb7b042 | Both, cdade7e0 |
+| Command | Dragging, ebb7b042 | Both, 75f44a7d |
 | --- | --- | --- |
 | `cargo fmt --all --check` | passed | passed |
 | `cargo clippy --workspace --all-targets -- -D warnings` | passed | passed |
-| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2685 passed, 0 failed, 1 skipped |
+| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2691 passed, 0 failed, 1 skipped |
 | `cargo test --workspace --doc` | passed | 0 passed, 0 failed, 1 skipped |
 | `cargo xtask check-layout`, `check-deps`, `check-ids` | passed | passed |
 | `cargo check --workspace --tests --target x86_64-pc-windows-msvc`, stand-in tools | passed, but not a clean run: its checkout changed meanwhile | passed |
@@ -113,7 +128,7 @@ the binary of quiver-app was ended after its ten minutes. The 20 others passed t
 then run again twice, whole: 479 passed, 0 failed, 1 skipped, both times. I left the test as it is. Its waits have no
 time limit, so on a build server it would hold up the whole run.
 
-**Take cdade7e0 for dragging too:** the reviews found faults in dragging that were fixed after ebb7b042. Of the last
+**Take 75f44a7d for dragging too:** the reviews found faults in dragging that were fixed after ebb7b042. Of the last
 commits only the newest was checked. Those before it need it: the change of the store and that of the app belong together.
 
 ## Dragging
