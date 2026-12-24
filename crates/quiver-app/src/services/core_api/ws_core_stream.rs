@@ -90,10 +90,15 @@ mod tests {
     use super::*;
 
     const ROOM: usize = 1024;
+    const LESS_THAN_A_PING: usize = 1;
     const LONG: Duration = Duration::from_secs(600);
 
     async fn connected() -> (WsCoreStream, WebSocketStream<DuplexStream>) {
-        let (here, there) = duplex(ROOM);
+        connected_with(ROOM).await
+    }
+
+    async fn connected_with(room: usize) -> (WsCoreStream, WebSocketStream<DuplexStream>) {
+        let (here, there) = duplex(room);
         let here = MaybeTlsStream::Plain(Box::new(here) as Box<dyn AsyncReadWrite>);
         let here = WebSocketStream::from_raw_socket(here, Role::Client, None).await;
         let there = WebSocketStream::from_raw_socket(there, Role::Server, None).await;
@@ -130,6 +135,15 @@ mod tests {
         assert_eq!(stream.next().await, StreamEvent::Message("word".into()));
         let before = Instant::now();
         assert_eq!(stream.next().await, StreamEvent::Closed(None));
+        assert_eq!(before.elapsed(), LOST_AFTER_SILENCE);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_host_that_takes_no_more_is_lost_after_a_minute() {
+        let (mut stream, _there) = connected_with(LESS_THAN_A_PING).await;
+        let before = Instant::now();
+        let ended = timeout(LONG, stream.next()).await;
+        assert_eq!(ended, Ok(StreamEvent::Closed(None)));
         assert_eq!(before.elapsed(), LOST_AFTER_SILENCE);
     }
 }
