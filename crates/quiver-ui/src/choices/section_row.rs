@@ -90,3 +90,55 @@ impl RenderOnce for SectionRow {
         row.hover(move |style| style.bg(palette.soft))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use gpui::{div, Context, KeyUpEvent, Keystroke, Modifiers, TestAppContext};
+    use quiver_theme::gradient::Backing;
+    use quiver_theme::{Mode, Tokens};
+
+    use super::*;
+
+    const ROW: &str = "row";
+
+    struct Shown(Rc<Cell<usize>>);
+
+    impl Render for Shown {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            _: &mut Context<Self>,
+        ) -> impl IntoElement {
+            let turned = self.0.clone();
+            let row = SectionRow::new(ROW, IconName::Gear, "Variables", move |_, _, _| {
+                turned.set(turned.get() + 1);
+            });
+            div().child(row)
+        }
+    }
+
+    #[gpui::test]
+    fn a_press_and_the_keyboard_both_turn_to_it(cx: &mut TestAppContext) {
+        let (mode, backing) = (Mode::Light, Backing::Opaque);
+        cx.update(|cx| crate::install(cx, mode, backing, &Tokens::neutral(mode, backing)));
+        let turned = Rc::new(Cell::new(0));
+        let counted = turned.clone();
+        let (_, window) = cx.add_window_view(move |_, _| Shown(counted));
+        let row = window.debug_bounds(ROW).unwrap();
+        window.simulate_click(row.center(), Modifiers::none());
+        assert_eq!(turned.get(), 1);
+        window.update(|window, _| {
+            window.blur();
+            window.focus_next();
+        });
+        window.run_until_parked();
+        for (key, turns) in [("enter", 2), ("space", 3)] {
+            window.simulate_keystrokes(key);
+            let keystroke = Keystroke::parse(key).unwrap();
+            window.simulate_event(KeyUpEvent { keystroke });
+            assert_eq!(turned.get(), turns, "{key}");
+        }
+    }
+}

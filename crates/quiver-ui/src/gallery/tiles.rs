@@ -3,13 +3,15 @@ use gpui::{div, px, AnyElement, App, Div};
 
 use super::layout::{gid, row, section};
 use crate::{
-    ArrowIcon, Badge, BadgeTone, BannerNotice, BannerRole, Button, ButtonSize, ButtonTone,
-    GlyphKind, IconName, LargeCard, LargeCardFit, Level, LevelMeter, ParentBadge, RoundButton,
-    System, Tile, TileAction, TileArt, TileStrip,
+    ArrowIcon, ArtHeader, Badge, BadgeTone, BannerNotice, BannerRole, Button, ButtonSize,
+    ButtonTone, GlyphKind, IconName, LargeCard, LargeCardFit, Level, LevelMeter, ParentBadge,
+    RoundButton, System, Tile, TileAction, TileArt, TileStrip,
 };
 
 const WIDTH: f32 = 288.0;
 const LARGE_WIDTH: f32 = 1000.0;
+const HEADER_WIDTH: f32 = 820.0;
+const HEADER_ART: f32 = 240.0;
 const COLUMN_GAP: f32 = 14.0;
 const METER_WIDTH: f32 = 240.0;
 const EVERY_SYSTEM: [System; 3] = [System::Linux, System::MacOs, System::Windows];
@@ -69,6 +71,7 @@ pub(super) fn page(cx: &App) -> Vec<AnyElement> {
             ],
             cx,
         ),
+        section("Header of a dialog", vec![art_header()], cx),
         section("Card grid", vec![super::lists::grid()], cx),
         section("Tile strip", vec![side_by_side(strips)], cx),
         section("Level meter", vec![row("levels", meters.into(), cx)], cx),
@@ -81,6 +84,14 @@ fn told() -> BannerNotice {
     BannerNotice::new("g-large-notice", line, size, LargeCard::ink(None))
         .action("Configure", |_, _, _| {})
         .on_close("Close", |_, _, _| {})
+}
+
+fn art_header() -> AnyElement {
+    let art = TileArt::new("PostgreSQL", "rabbytesoftware", "P", 255.0);
+    let header = ArtHeader::new(HEADER_ART, art, None)
+        .source("github.com/rabbytesoftware/postgres@17.2.0")
+        .on_close("g-header-close", "Close", |_, _, _| {});
+    div().w(px(HEADER_WIDTH)).child(header).into_any_element()
 }
 
 fn large_card(
