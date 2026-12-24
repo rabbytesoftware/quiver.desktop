@@ -13,7 +13,7 @@ use super::answers::{show_failure, tell_when_core_is_away};
 use super::AskedFrom;
 use crate::bridge::spawn_action;
 use crate::model::AppModel;
-use crate::views::removal;
+use crate::views::removal::{self, AskedRemoval};
 
 #[derive(Clone)]
 struct Removal {
@@ -130,9 +130,9 @@ pub fn remove_from(
     from: AskedFrom,
     window: &mut Window,
     cx: &mut App,
-) {
+) -> Option<AskedRemoval> {
     if app.update(cx, tell_when_core_is_away) {
-        return;
+        return None;
     }
     let model = app.read(cx);
     let removal = Removal::new(model, namespace, kind, from);
@@ -140,9 +140,10 @@ pub fn remove_from(
     let on = app.clone();
     let go = move |cx: &mut App| on.update(cx, |model, cx| removal.clone().go(model, cx));
     if !question.is_needed() {
-        return go(cx);
+        go(cx);
+        return None;
     }
-    removal::ask(app, question, go, window, cx);
+    removal::ask(app, question, go, window, cx)
 }
 
 #[cfg(test)]

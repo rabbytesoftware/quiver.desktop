@@ -1,3 +1,4 @@
+mod open_sheet;
 mod question;
 
 use std::cell::Cell;
@@ -12,20 +13,20 @@ use super::tone::appearance_of;
 use super::HostView;
 use crate::Tone;
 
+pub use open_sheet::OpenSheet;
 pub use question::Question;
 
 const ESCAPE: &str = "\u{1b}";
 const NO_KEY: &str = "";
 
-#[must_use]
 pub fn ask_over(
     parent: &HostView,
     question: &Question,
     tone: Tone,
     answer: impl FnOnce(bool) + 'static,
-) -> bool {
+) -> Option<OpenSheet> {
     let Some((window, main)) = parent.window().zip(MainThreadMarker::new()) else {
-        return false;
+        return None;
     };
     let alert = alert_for(question, main);
     let sheet = alert.window();
@@ -41,7 +42,7 @@ pub fn ask_over(
         }
     });
     alert.beginSheetModalForWindow_completionHandler(&window, Some(&ended));
-    true
+    Some(OpenSheet { window, sheet })
 }
 
 fn alert_for(

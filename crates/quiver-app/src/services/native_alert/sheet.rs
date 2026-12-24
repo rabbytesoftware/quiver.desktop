@@ -12,12 +12,9 @@ pub(super) async fn ask(
     let parent = cx.update(|window, cx| (HostView::of(window), tone_of(cx.quiver().mode)));
     let (parent, tone) = parent.ok()?;
     let (reply, answer) = oneshot::channel();
-    let is_shown = ask_over(&parent?, &question_of(request), tone, move |goes| {
+    let _open = ask_over(&parent?, &question_of(request), tone, move |goes| {
         reply.send(goes).ok();
-    });
-    if !is_shown {
-        return None;
-    }
+    })?;
     match answer.await {
         Ok(true) => Some(AlertAnswer::Go),
         _ => Some(AlertAnswer::Cancel),

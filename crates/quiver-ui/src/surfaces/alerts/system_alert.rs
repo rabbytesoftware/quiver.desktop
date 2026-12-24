@@ -13,4 +13,6 @@ pub trait SystemAlert {
         window: &mut Window,
         cx: &mut App,
     );
+
+    fn withdraw(&self);
 }

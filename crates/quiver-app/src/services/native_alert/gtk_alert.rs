@@ -1,6 +1,7 @@
 use std::cell::Cell;
 
 use gpui::{AsyncWindowContext, Window};
+use gtk::glib;
 use gtk::glib::prelude::{Cast as _, ObjectExt as _};
 use gtk::prelude::{
     DialogExt as _, GtkWindowExt as _, MessageDialogExt as _, StyleContextExt as _, WidgetExt as _,
@@ -22,10 +23,12 @@ pub(super) async fn ask(
     let parent = cx.update(|window, cx| (x11_window(window), tone_of(cx.quiver().mode)));
     let (parent, tone) = parent.ok()?;
     let (reply, answer) = oneshot::channel();
+    let (_asking, over) = oneshot::channel::<()>();
     let request = request.clone();
     let posted = gtk_thread::post(Box::new(move || {
         gtk_thread::wear(tone);
-        show(&request, parent, reply);
+        let dialog = show(&request, parent, reply);
+        close_with(&dialog, over);
     }));
     if let Err(error) = posted {
         log::warn!("no thread to show an alert on: {error}");
@@ -46,7 +49,7 @@ fn show(
     request: &AlertRequest,
     parent: Option<u64>,
     reply: oneshot::Sender<AlertAnswer>,
-) {
+) -> gtk::MessageDialog {
     let dialog = dialog_for(request);
     let reply = Cell::new(Some(reply));
     dialog.connect_response(move |dialog, response| {
@@ -61,6 +64,21 @@ fn show(
     }
     dialog.show_all();
     dialog.present();
+    dialog
+}
+
+fn close_with(
+    dialog: &gtk::MessageDialog,
+    over: oneshot::Receiver<()>,
+) {
+    let dialog = dialog.downgrade();
+    glib::MainContext::default().spawn_local(async move {
+        over.await.ok();
+        let still = dialog.upgrade().filter(|dialog| dialog.is_visible());
+        if let Some(dialog) = still {
+            dialog.response(gtk::ResponseType::Cancel);
+        }
+    });
 }
 
 fn dialog_for(request: &AlertRequest) -> gtk::MessageDialog {

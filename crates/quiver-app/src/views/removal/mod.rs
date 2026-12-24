@@ -1,10 +1,11 @@
 mod alert;
+mod asked_removal;
 mod words;
 
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, px, App, Context, Entity, IntoElement, Render, Window};
+use gpui::{div, px, App, Context, Entity, IntoElement, Render, WeakEntity, Window};
 use quiver_state::extensions::RemovalQuestion;
 use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
 use quiver_state::i18n::Params;
@@ -15,6 +16,7 @@ use quiver_ui::{
 };
 
 use crate::model::AppModel;
+pub use asked_removal::AskedRemoval;
 use words::Words;
 
 pub const REMOVAL_MODAL: &str = "removal";
@@ -25,7 +27,7 @@ const BETWEEN_LINES: f32 = 8.0;
 
 type OnYes = Rc<dyn Fn(&mut App)>;
 
-struct RemovalDialog {
+pub struct RemovalDialog {
     app: Entity<AppModel>,
     question: RemovalQuestion,
     on_yes: OnYes,
@@ -37,12 +39,14 @@ pub fn ask(
     on_yes: impl Fn(&mut App) + 'static,
     window: &mut Window,
     cx: &mut App,
-) {
+) -> Option<AskedRemoval> {
     if question.extensions.is_empty() {
         let request = alert::alert(&question, &app.read(cx).translator);
-        return ask_first(request, move |_, cx| on_yes(cx), window, cx);
+        let asked = ask_first(request, move |_, cx| on_yes(cx), window, cx);
+        return asked.map(AskedRemoval::Alert);
     }
-    app.update(cx, |model, cx| open(model, question, on_yes, cx));
+    let dialog = app.update(cx, |model, cx| open(model, question, on_yes, cx));
+    Some(AskedRemoval::Dialog(dialog))
 }
 
 fn open(
@@ -50,14 +54,16 @@ fn open(
     question: RemovalQuestion,
     on_yes: impl Fn(&mut App) + 'static,
     cx: &mut Context<AppModel>,
-) {
+) -> WeakEntity<RemovalDialog> {
     let app = cx.entity();
     let dialog = cx.new(|_| RemovalDialog {
         app,
         question,
         on_yes: Rc::new(on_yes),
     });
+    let asked = dialog.downgrade();
     model.open_modal_of_this_host(REMOVAL_MODAL, dialog.into(), cx);
+    asked
 }
 
 fn close(

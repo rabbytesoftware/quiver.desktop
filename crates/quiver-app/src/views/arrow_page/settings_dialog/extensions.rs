@@ -53,7 +53,7 @@ impl SettingsDialog {
             .disabled(!management.is_possible())
             .on_click(cx.listener(move |dialog, _, window, cx| {
                 let app = dialog.arrow.read(cx).app().clone();
-                starting::remove_from(
+                dialog.asked_removal = starting::remove_from(
                     &app,
                     &namespace,
                     Removal::Uninstall,

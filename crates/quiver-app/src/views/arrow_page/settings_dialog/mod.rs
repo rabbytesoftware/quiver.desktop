@@ -27,6 +27,7 @@ use super::dialog_header::dialog_header;
 use super::shown_arrow::ShownArrow;
 use crate::bridge::{follow_store, spawn_action};
 use crate::model::AppModel;
+use crate::views::removal::AskedRemoval;
 
 pub const SETTINGS: &str = "arrow.settings";
 const BODY: &str = "arrow.settings.body";
@@ -42,6 +43,7 @@ pub struct SettingsDialog {
     arrow: Entity<ShownArrow>,
     host: String,
     asked: SettingsSection,
+    asked_removal: Option<AskedRemoval>,
     usage: Option<Usage>,
     dependents: Dependents,
     model: Rc<SettingsModel>,
@@ -105,6 +107,7 @@ impl SettingsDialog {
             arrow,
             host,
             asked: SettingsSection::General,
+            asked_removal: None,
             usage: None,
             dependents: Dependents::default(),
             model: Rc::default(),
@@ -158,7 +161,11 @@ impl SettingsDialog {
     ) {
         let arrow = self.arrow.read(cx);
         if arrow.detail().is_none() {
-            return close(&arrow.app().clone(), cx);
+            let app = arrow.app().clone();
+            if let Some(asked) = self.asked_removal.take() {
+                asked.withdraw(&app, cx);
+            }
+            return close(&app, cx);
         }
         self.read_again(cx);
         cx.notify();
@@ -277,6 +284,8 @@ impl Render for SettingsDialog {
     }
 }
 
+#[cfg(test)]
+mod leaving_tests;
 #[cfg(test)]
 mod testing;
 #[cfg(test)]

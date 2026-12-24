@@ -7,7 +7,9 @@ mod sheet;
 #[cfg(windows)]
 mod task_dialog;
 
-use gpui::{App, Window};
+use std::cell::RefCell;
+
+use gpui::{App, Task, Window};
 use quiver_ui::{AlertAnswer, AlertRequest, AnswerFn, SystemAlert};
 
 #[cfg(target_os = "linux")]
@@ -17,7 +19,10 @@ use sheet::ask;
 #[cfg(windows)]
 use task_dialog::ask;
 
-pub struct NativeAlert;
+#[derive(Default)]
+pub struct NativeAlert {
+    asking: RefCell<Option<Task<()>>>,
+}
 
 impl SystemAlert for NativeAlert {
     fn ask(
@@ -34,6 +39,10 @@ impl SystemAlert for NativeAlert {
             });
             cx.update(|window, cx| on_answer(answer, window, cx)).ok();
         });
-        asking.detach();
+        self.asking.replace(Some(asking));
+    }
+
+    fn withdraw(&self) {
+        self.asking.take();
     }
 }

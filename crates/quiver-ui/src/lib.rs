@@ -100,6 +100,7 @@ pub use surfaces::alerts::alert_answer::AlertAnswer;
 pub use surfaces::alerts::alert_request::AlertRequest;
 pub use surfaces::alerts::alert_role::AlertRole;
 pub use surfaces::alerts::installed_alert::{ask_first, install_alert};
+pub use surfaces::alerts::open_question::OpenQuestion;
 pub use surfaces::alerts::system_alert::{AnswerFn, SystemAlert};
 pub use surfaces::layers::layer::{layer, Layer};
 pub use surfaces::menus::installed_menu::{install_menu, open_menu, open_menu_until_closed};
