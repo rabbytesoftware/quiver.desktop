@@ -8,6 +8,7 @@
 
 mod error;
 pub mod fdlimit;
+pub mod links;
 pub mod menu;
 pub mod paths;
 mod platform_key;
