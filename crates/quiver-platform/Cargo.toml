@@ -14,7 +14,6 @@ dirs = "6"
 keyring.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-raw-window-handle.workspace = true
 thiserror.workspace = true
 url.workspace = true
 
@@ -33,6 +32,7 @@ objc2-core-graphics = { version = "0.3", default-features = false, features = ["
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDistributedNotificationCenter", "NSError", "NSGeometry", "NSNotification", "NSString", "objc2-core-foundation"] }
 objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "CALayer", "objc2-core-foundation", "objc2-core-graphics"] }
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-app-kit", "WKFrameInfo", "WKNavigation", "WKNavigationDelegate", "WKUIDelegate", "WKWebView"] }
+raw-window-handle.workspace = true
 window-vibrancy = "0.8"
 
 [target.'cfg(windows)'.dependencies]
