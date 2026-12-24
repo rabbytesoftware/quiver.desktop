@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use gpui::{point, size, Bounds, Pixels, SharedString, Size};
 
 use crate::motion::flights::aloft::Aloft;
@@ -9,6 +7,7 @@ use crate::motion::flights::place::Place;
 use crate::motion::flights::standing::Standing;
 use crate::motion::flights::trip::{DrawFn, Trip};
 use crate::motion::glide::Glide;
+use crate::motion::moment::Moment;
 
 const START: f32 = 0.0;
 const END: f32 = 1.0;
@@ -45,9 +44,13 @@ impl UnderWay {
 
     pub fn at(
         self,
-        now: Instant,
+        now: Moment,
         window: Size<Pixels>,
     ) -> Option<Self> {
+        let pace = self.way.pace();
+        if now.share_of(pace.span, &now) >= END {
+            return None;
+        }
         let Some(begun_in) = self.window else {
             return Some(Self {
                 window: Some(window),
@@ -56,7 +59,7 @@ impl UnderWay {
         };
         let glide = self.glide.unwrap_or_else(|| {
             let mut glide = Glide::resting(START);
-            glide.go_to(END, self.way.pace(), now);
+            glide.go_to(END, pace, now);
             glide
         });
         if !glide.is_running(now) || begun_in != window {

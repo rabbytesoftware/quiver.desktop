@@ -1,5 +1,6 @@
 mod modals_of;
 mod no_release;
+mod page_and_modals;
 mod picks_last;
 
 use std::sync::Arc;
@@ -13,6 +14,7 @@ use quiver_state::namespace::{bare_namespace, name_in};
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::queries::Host;
 use quiver_state::saved_settings::{in_memory_settings, SavedSettings};
+use quiver_state::settings::ConfigQueues;
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
 use serde_json::json;
@@ -22,6 +24,7 @@ use crate::demo::testing::TestWaker;
 use crate::model::AppModel;
 
 pub use self::modals_of::ModalsOf;
+pub use self::page_and_modals::PageAndModals;
 pub use self::picks_last::PicksTheLast;
 
 pub const GAME: &str = "github.com/acme/game@stable";
@@ -76,6 +79,7 @@ pub async fn core_app_saving(
         Arc::new(NoRelease),
         KeychainLimits::default(),
     );
+    wired.core_config = ConfigQueues::new(api.clone(), wired.handle().clone());
     wired.api = api;
     let app = cx.update(|cx| {
         let (mode, backing) = (Mode::Light, Backing::Opaque);

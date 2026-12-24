@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
-use crate::local::sidecar::core_process::CoreProcess;
+use crate::local::sidecar::cores::CoreProcess;
 
 #[derive(Clone, Default)]
 pub struct StandIn {

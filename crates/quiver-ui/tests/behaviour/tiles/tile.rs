@@ -12,6 +12,7 @@ const WIDTH: f32 = 288.0;
 struct Host {
     started: Rc<Cell<usize>>,
     opened: Rc<Cell<usize>>,
+    label: &'static str,
 }
 
 impl Host {
@@ -19,6 +20,7 @@ impl Host {
         Self {
             started: Rc::default(),
             opened: Rc::default(),
+            label: "Start",
         }
     }
 }
@@ -32,7 +34,7 @@ impl Render for Host {
         let (started, opened) = (self.started.clone(), self.opened.clone());
         let art = TileArt::new("DOOM", "id", "D", 20.0)
             .banner(Some("file:///nonexistent/banner.png".into()));
-        let start = TileAction::new("tile-action", "Start", move |_, _, _| {
+        let start = TileAction::new("tile-action", self.label, move |_, _, _| {
             started.set(started.get() + 1)
         });
         div().p(px(40.)).child(
@@ -96,4 +98,26 @@ fn the_keyboard_opens_the_arrow_and_then_reaches_its_action(cx: &mut TestAppCont
     tap(cx, "enter");
     let clicks = host.read_with(cx, |host, _| (host.started.get(), host.opened.get()));
     assert_eq!(clicks, (1, 1));
+}
+
+#[gpui::test]
+fn an_action_that_turned_into_another_is_one_tab_away(cx: &mut TestAppContext) {
+    let (host, cx) = open(cx, |_, _| Host::new());
+    cx.update(|window, _| window.activate_window());
+    focus_first(cx);
+    cx.update(|window, _| window.focus_next());
+    cx.run_until_parked();
+    host.update(cx, |host, cx| {
+        host.label = "Stop";
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let pressed = |cx: &mut VisualTestContext| {
+        tap(cx, "enter");
+        host.read_with(cx, |host, _| (host.started.get(), host.opened.get()))
+    };
+    assert_eq!(pressed(cx), (0, 0));
+    assert_eq!(pressed(cx), (0, 0));
+    cx.simulate_keystrokes("tab");
+    assert_eq!(pressed(cx), (1, 0));
 }

@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use gpui::{Context, ElementId, Window};
 
+use crate::motion::repeated::Repeated;
 use crate::spinners::spinner_clock::{aligned_now, wake, STEP};
 
 const STEPS: u128 = 24;
@@ -16,7 +17,7 @@ impl Sweep {
         cx: &mut Context<Self>,
     ) -> Range<f32> {
         let now = aligned_now(cx);
-        wake(cx.entity_id(), cx);
+        wake(Repeated::UnknownProgress, cx.entity_id(), cx);
         reach_after(now.saturating_duration_since(self.0))
     }
 }

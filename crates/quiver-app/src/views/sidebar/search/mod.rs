@@ -177,7 +177,7 @@ impl Sidebar {
             }
             let place = place.unwrap_or_else(|error| {
                 let reason = error.without_what_core_said();
-                log::warn!("could not look {} up: {reason}", path.words);
+                log::warn!("a place could not be looked up: {reason}");
                 None
             });
             sidebar.finish_search(&path, place, cx);

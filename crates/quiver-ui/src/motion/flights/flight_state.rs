@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use gpui::{Bounds, Pixels, Size};
 
 use crate::motion::flights::aloft::Aloft;
@@ -7,6 +5,7 @@ use crate::motion::flights::place::Place;
 use crate::motion::flights::standing::Standing;
 use crate::motion::flights::trip::Trip;
 use crate::motion::flights::under_way::UnderWay;
+use crate::motion::moment::Moment;
 
 #[derive(Default)]
 pub(super) struct FlightState {
@@ -37,8 +36,9 @@ impl FlightState {
         &mut self,
         trip: Trip,
     ) {
-        let from = self.named(&trip.from).cloned();
-        self.under_way = from.map(|from| UnderWay::new(&from, trip));
+        let from = self.named(&trip.from);
+        let from = from.filter(|from| from.landing.is_in_view());
+        self.under_way = from.map(|from| UnderWay::new(from, trip));
     }
 
     pub fn end(&mut self) {
@@ -47,7 +47,7 @@ impl FlightState {
 
     pub fn begin_frame(
         &mut self,
-        now: Instant,
+        now: Moment,
         window: Size<Pixels>,
     ) {
         self.standing.clear();
@@ -120,7 +120,7 @@ impl FlightState {
 #[cfg(test)]
 mod tests {
     use std::rc::Rc;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use gpui::{div, point, px, size, IntoElement};
 
@@ -129,6 +129,7 @@ mod tests {
     use crate::motion::flights::flight_way::FlightWay;
     use crate::motion::flights::landing::Landing;
     use crate::motion::flights::overlay::Overlay;
+    use crate::motion::wanted_motion::WantedMotion;
 
     const CARD: Bounds<Pixels> = bounds(20.0, 400.0, 200.0);
     const BANNER: Bounds<Pixels> = bounds(420.0, 100.0, 600.0);
@@ -195,7 +196,7 @@ mod tests {
         now: Instant,
         found: Option<Bounds<Pixels>>,
     ) -> Option<Bounds<Pixels>> {
-        flight.begin_frame(now, WINDOW);
+        flight.begin_frame(Moment::when(now, WantedMotion::Full), WINDOW);
         if let Some(found) = found {
             flight.stand(standing("banner", "x", found));
         }
@@ -290,7 +291,7 @@ mod tests {
                 standing("second", exact, BANNER),
             ];
             for _ in 0..2 {
-                flight.begin_frame(Instant::now(), WINDOW);
+                flight.begin_frame(Moment::when(Instant::now(), WantedMotion::Full), WINDOW);
                 cards.iter().cloned().for_each(|card| flight.stand(card));
                 flight.settle();
                 assert_eq!(
@@ -310,13 +311,37 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_out_of_view_starts_no_flight() {
+        let above = bounds(20.0, -300.0, 200.0);
+        let mut flight = FlightState::default();
+        flight.stand(standing("start", "x", above));
+        flight.take_off(Trip::new("start", place("x"), FlightWay::Outward));
+        assert!(!flight.is_under_way());
+    }
+
+    #[test]
     fn a_resize_ends_it() {
         let (mut flight, start) = (taken_off(FlightWay::Outward), Instant::now());
         frame(&mut flight, start, Some(BANNER));
         frame(&mut flight, start, Some(BANNER));
         let narrower = size(px(800.0), px(800.0));
-        flight.begin_frame(start + OUTWARD / 2, narrower);
+        let now = Moment::when(start + OUTWARD / 2, WantedMotion::Full);
+        flight.begin_frame(now, narrower);
         assert!(!flight.is_under_way());
+    }
+
+    #[test]
+    fn nothing_flies_nor_flies_on_when_less_motion_is_wanted() {
+        for frames_before in 0..3 {
+            let mut flight = taken_off(FlightWay::Outward);
+            let now = Instant::now();
+            for _ in 0..frames_before {
+                frame(&mut flight, now, Some(BANNER));
+            }
+            assert!(flight.is_under_way());
+            flight.begin_frame(Moment::when(now, WantedMotion::Reduced), WINDOW);
+            assert!(!flight.is_under_way(), "{frames_before}");
+        }
     }
 
     #[test]

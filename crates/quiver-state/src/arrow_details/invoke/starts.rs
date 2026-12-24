@@ -88,7 +88,8 @@ impl Starts {
             .values_to_end(host, namespace, &detail.variables, until)
             .await
             .unwrap_or_else(|err| {
-                log::warn!("{namespace}: ending without its values: {err}");
+                let reason = err.without_what_core_said();
+                log::warn!("{namespace}: ending without its values: {reason}");
                 Variables::new()
             })
     }

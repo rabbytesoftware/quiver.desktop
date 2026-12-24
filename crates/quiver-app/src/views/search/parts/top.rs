@@ -133,4 +133,20 @@ mod tests {
         click(window, "search.sources");
         assert!(view.read_with(window, |view, _| view.is_inspector_open));
     }
+
+    #[gpui::test]
+    async fn the_keyboard_goes_back_when_what_the_search_did_is_closed(cx: &mut TestAppContext) {
+        let app = app_of_the_boards(cx).await;
+        let (view, window) = show(&app, SearchPath::everything("rust"), cx);
+        window.update(|window, _| window.focus_next());
+        window.run_until_parked();
+        let before = window.update(|window, cx| window.focused(cx));
+        assert!(before.is_some());
+        click(window, "search.sources");
+        assert_ne!(window.update(|window, cx| window.focused(cx)), before);
+        window.simulate_keystrokes("escape");
+        window.run_until_parked();
+        assert!(!view.read_with(window, |view, _| view.is_inspector_open));
+        assert_eq!(window.update(|window, cx| window.focused(cx)), before);
+    }
 }

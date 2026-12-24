@@ -19,6 +19,10 @@ fn route_of(mode: Mode) -> Route {
     }
 }
 
+fn lit_at(route: &Route) -> Option<Mode> {
+    Mode::ALL.into_iter().find(|mode| route_of(*mode) == *route)
+}
+
 fn downloading(app: &AppModel) -> Option<f32> {
     if !app.first_launch.is_over() {
         return None;
@@ -63,41 +67,39 @@ pub(super) fn modes(
     cx: &Context<Sidebar>,
 ) -> Div {
     let model = sidebar.app.read(cx);
-    let lit = Mode::lit_at(&model.route().path());
+    let lit = lit_at(model.route());
     let sidebar_width = model
         .shell
         .shown_width(f64::from(f32::from(window.viewport_size().width)));
-    let tabs = Mode::ALL.map(|mode| tab_of(mode, sidebar, cx));
+    let modes = Mode::offered_by(&model.services.host);
+    let selected = modes.iter().position(|mode| Some(*mode) == lit);
+    let tabs = modes.iter().map(|mode| tab_of(*mode, sidebar, cx));
+    let tabs = tabs.collect();
     let app = sidebar.app.clone();
-    let bar = ModeBar::new(
-        BAR,
-        sidebar_width as f32 - 2.0 * MARGIN_X,
-        tabs.into(),
-        move |index, _, cx| {
-            let Some(mode) = Mode::ALL.get(index) else {
-                return;
-            };
-            app.update(cx, |app, cx| app.navigate(route_of(*mode), cx));
-        },
-    )
-    .still(sidebar.is_resting(cx))
-    .selected(Mode::ALL.iter().position(|mode| Some(*mode) == lit));
+    let go = move |index: usize, _: &mut Window, cx: &mut App| {
+        let Some(mode) = modes.get(index) else {
+            return;
+        };
+        app.update(cx, |app, cx| app.navigate(route_of(*mode), cx));
+    };
+    let bar_width = sidebar_width as f32 - 2.0 * MARGIN_X;
+    let bar = ModeBar::new(BAR, bar_width, tabs, go)
+        .still(sidebar.is_resting(cx))
+        .selected(selected);
     div().flex_none().px(px(MARGIN_X)).pb(px(BELOW)).child(bar)
 }
 
 #[cfg(test)]
 mod tests {
-    use gpui::{TestAppContext, VisualTestContext};
-    use quiver_theme::Mode;
+    use gpui::TestAppContext;
+    use quiver_core_client::NewRoute;
+    use quiver_state::settings::SettingsTab;
 
+    use super::*;
     use crate::demo::testing::demo_app;
-    use crate::model::Route;
+    use crate::views::showing::is_shown;
     use crate::views::sidebar::testing::{open, press, shown};
     use crate::window::testing::wear;
-
-    fn is_any_lit(cx: &mut VisualTestContext) -> bool {
-        cx.debug_bounds("mode-pill").is_some()
-    }
 
     #[gpui::test]
     async fn each_mode_opens_its_page(cx: &mut TestAppContext) {
@@ -112,18 +114,32 @@ mod tests {
         }
     }
 
+    #[test]
+    fn only_the_page_of_a_tab_lights_it() {
+        let general = SettingsTab::General;
+        for (route, lit) in [
+            (Route::Home, Some(Mode::Discover)),
+            (Route::Library, Some(Mode::Library)),
+            (Route::Downloads, Some(Mode::Downloads)),
+            (Route::Recommended, None),
+            (Route::Collections, None),
+            (Route::Collection { id: "a/b".into() }, None),
+            (Route::Settings { tab: general }, None),
+            (Route::arrow("github.com/a/b"), None),
+        ] {
+            assert_eq!(lit_at(&route), lit, "{route:?}");
+        }
+    }
+
     #[gpui::test]
-    async fn only_the_page_of_a_tab_lights_it(cx: &mut TestAppContext) {
+    async fn a_host_without_downloads_has_no_tab_for_them(cx: &mut TestAppContext) {
         let app = demo_app(cx).await;
-        cx.update(|cx| wear(cx, Mode::Light));
-        app.update(cx, |app, cx| {
-            let id = "github.com/acme/picks".into();
-            app.navigate(Route::Collection { id }, cx);
-        });
-        let (_, cx) = shown(&app, cx);
-        assert!(cx.debug_bounds("sidebar.mode.discover").is_some());
-        assert!(!is_any_lit(cx));
-        press("sidebar.mode.library", cx);
-        assert!(is_any_lit(cx));
+        cx.update(|cx| wear(cx, quiver_theme::Mode::Light));
+        let host = app.read_with(cx, |app, _| app.services.host.clone());
+        host.lose(NewRoute::Downloads).await;
+        let (_, window) = shown(&app, cx);
+        let is_there = ["discover", "library", "downloads"]
+            .map(|mode| is_shown(window, &format!("sidebar.mode.{mode}")));
+        assert_eq!(is_there, [true, true, false]);
     }
 }

@@ -4,12 +4,15 @@ use gpui::{App, Context, Entity, WeakEntity};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::{ActionFailure, StartAnswer, StartRequest};
 use quiver_state::extensions::version_shown;
+use quiver_state::i18n::en::{screens, settings as keys};
+use quiver_state::i18n::{Params, Translator};
 use quiver_state::queries::arrow::fetch_arrow_detail;
 use quiver_state::queries::mutations::Mutations;
-use quiver_state::settings::{QuiverPart, UpdateStep};
-use quiver_state::{Error, Result};
+use quiver_state::settings::{NothingNew, QuiverPart, UpdateCard, UpdateStep};
+use quiver_state::Result;
+use quiver_ui::ToastKind;
 
-use super::{to_failure, CoreSettings};
+use super::CoreSettings;
 use crate::model::AppModel;
 use crate::views::starting::{self, Asked, AskedFrom};
 
@@ -23,7 +26,7 @@ impl CoreSettings {
             let entry = version_shown(&entries, part.namespace())
                 .filter(|_| part.is_updated_by(&self.host))
                 .cloned();
-            if let Some(namespace) = self.card_mut(part).show(entry) {
+            if let Some(namespace) = self.updates.card_mut(part).show(entry) {
                 self.read_last_run(part, namespace, cx);
             }
         }
@@ -41,7 +44,7 @@ impl CoreSettings {
             async move { fetch_arrow_detail(api.as_ref(), &namespace).await },
             move |settings, detail, _| {
                 if let Ok(detail) = detail {
-                    settings.card_mut(part).last_run = detail.last_return;
+                    settings.updates.card_mut(part).last_run = detail.last_return;
                 }
             },
             cx,
@@ -65,21 +68,39 @@ impl CoreSettings {
         part: QuiverPart,
         cx: &mut Context<Self>,
     ) {
-        self.card_mut(part).begin_check();
+        self.updates.begin_check(part);
         let services = &self.app.read(cx).services;
         let mutations = Mutations::new(services.api.clone(), services.queries.clone());
         self.ask(
             async move { mutations.recheck_arrow(part.namespace()).await },
-            move |settings, found, _| {
+            move |settings, found, cx| {
                 let found = found.map(|found| {
                     let ahead = found.available.map(|version| version.reference);
                     ahead.filter(|reference| !reference.is_empty())
                 });
-                settings.card_mut(part).checked(found.map_err(to_failure));
+                let found = found.map_err(|error| ActionFailure::from(&error));
+                settings.checked(part, found, cx);
             },
             cx,
         );
         cx.notify();
+    }
+
+    pub fn checked(
+        &mut self,
+        part: QuiverPart,
+        found: std::result::Result<Option<String>, ActionFailure>,
+        cx: &mut Context<Self>,
+    ) {
+        self.updates.card_mut(part).checked(found);
+        cx.notify();
+        let Some(nothing_new) = self.updates.nothing_new() else {
+            return;
+        };
+        self.app.update(cx, |app, cx| {
+            let words = words_of(nothing_new, &app.translator);
+            app.show_toast(ToastKind::Success, words, cx);
+        });
     }
 
     fn update_part(
@@ -87,7 +108,7 @@ impl CoreSettings {
         part: QuiverPart,
         cx: &mut Context<Self>,
     ) {
-        let Some(entry) = &self.card(part).entry else {
+        let Some(entry) = &self.updates.card(part).entry else {
             return;
         };
         let host = self.app.read(cx).services.host.id();
@@ -101,7 +122,7 @@ impl CoreSettings {
         request: StartRequest,
         cx: &mut Context<Self>,
     ) {
-        self.card_mut(part).begin_update();
+        self.updates.card_mut(part).begin_update();
         let (app, settings) = (self.app.clone(), cx.weak_entity());
         let model = app.read(cx);
         let (starts, from) = (model.services.starts.clone(), AskedFrom::page_of(model));
@@ -131,21 +152,12 @@ impl CoreSettings {
         if self.app.read(cx).services.host.id() != asked.request.host {
             return;
         }
-        let card = self.card_mut(part);
-        card.is_update_sent = false;
-        match answer {
-            Ok(StartAnswer::UpToDate) => card.available = None,
-            Ok(StartAnswer::ReleaseFailed(failure)) => {
-                card.update_error = Some(ActionFailure {
-                    status: None,
-                    message: failure.detail,
-                });
-            }
-            Err(Error::Replaced { .. }) => {}
-            Err(error) => card.update_error = Some(to_failure(error)),
-            other => self.hand_over(part, asked, other, cx),
-        }
+        self.updates.card_mut(part).answered(&answer);
         cx.notify();
+        if UpdateCard::is_all_told(&answer) {
+            return;
+        }
+        self.hand_over(part, asked, answer, cx);
     }
 
     fn hand_over(
@@ -168,6 +180,19 @@ impl CoreSettings {
     }
 }
 
+fn words_of(
+    nothing_new: NothingNew,
+    translator: &Translator,
+) -> String {
+    let part = match nothing_new {
+        NothingNew::InQuiver => return translator.t(keys::ENGINE_SELF_UPDATE_NOTHING_NEW),
+        NothingNew::InPart(QuiverPart::Desktop) => screens::SETTINGS_ABOUT_APP,
+        NothingNew::InPart(QuiverPart::Core) => screens::SETTINGS_ABOUT_CORE,
+    };
+    let part = Params::new().with("part", translator.t(part).as_str());
+    translator.t_with(keys::ENGINE_SELF_UPDATE_PART_CURRENT, &part)
+}
+
 fn tell(
     app: &Entity<AppModel>,
     settings: &WeakEntity<CoreSettings>,
@@ -187,10 +212,10 @@ fn tell(
 #[cfg(test)]
 mod tests {
     use gpui::TestAppContext;
-    use quiver_state::arrow_details::release_variables::{ReleaseFailure, ReleaseResolveErrorKind};
     use quiver_state::consent::ConsentQuestion;
     use quiver_state::core_api::Method;
-    use quiver_state::settings::{SettingsTab, UpdateCard};
+    use quiver_state::settings::SettingsTab;
+    use quiver_state::Error;
 
     use super::*;
     use crate::model::Route;
@@ -244,47 +269,51 @@ mod tests {
             .await;
         assert_eq!(core.calls_to(Method::Patch, &check_of(CORE)), 0);
         settings.read_with(cx, |settings, _| {
-            assert!(!settings.card(CORE).is_check_sent);
+            assert!(!settings.updates.card(CORE).is_check_sent);
         });
     }
 
     #[gpui::test]
-    async fn the_card_shows_what_came_of_its_update(cx: &mut TestAppContext) {
+    async fn an_answer_the_card_tells_opens_nothing_else(cx: &mut TestAppContext) {
         let (app, _core) = core_app(cx).await;
-        let settings = core_settings(app, cx);
-        let unresolved = ReleaseFailure {
-            kind: ReleaseResolveErrorKind::NoAsset,
-            detail: "no build for this computer".into(),
-        };
-        let answered = |available: Option<&str>, update_error| {
-            let mut card = UpdateCard::default();
-            card.available = available.map(Into::into);
-            card.update_error = update_error;
-            card
-        };
-        for (answer, expected) in [
-            (Ok(StartAnswer::Sent), answered(Some("v2"), None)),
-            (Ok(StartAnswer::UpToDate), answered(None, None)),
+        app.update(cx, |model, cx| model.navigate(engine_page(), cx));
+        let settings = core_settings(app.clone(), cx);
+        settings.update(cx, |settings, cx| {
+            *settings.updates.card_mut(CORE) = sent_card();
+            settings.update_answered(CORE, asked(), Err(Error::HostChanged), cx);
+            let mut wanted = sent_card();
+            wanted.answered(&Err(Error::HostChanged));
+            assert_eq!(settings.updates.card(CORE), &wanted);
+        });
+        app.read_with(cx, |model, _| {
+            assert_eq!((model.route(), model.toast()), (&engine_page(), None));
+        });
+    }
+
+    #[gpui::test]
+    async fn only_checks_that_found_nothing_new_are_told_in_a_toast(cx: &mut TestAppContext) {
+        let (app, _core) = with_two_versions(cx).await;
+        let settings = core_settings(app.clone(), cx);
+        for (parts, found, told) in [
+            (vec![CORE], Ok(Some("v99".to_owned())), None),
+            (vec![CORE], Err(failure("no answer")), None),
+            (vec![CORE], Ok(None), Some("Quiver Core is up to date")),
             (
-                Ok(StartAnswer::ReleaseFailed(unresolved)),
-                answered(Some("v2"), Some(failure("no build for this computer"))),
-            ),
-            (
-                Err(Error::Replaced {
-                    namespace: stable(),
-                }),
-                answered(Some("v2"), None),
-            ),
-            (
-                Err(Error::HostChanged),
-                answered(Some("v2"), Some(to_failure(Error::HostChanged))),
+                QuiverPart::ALL.to_vec(),
+                Ok(None),
+                Some("Quiver is up to date"),
             ),
         ] {
             settings.update(cx, |settings, cx| {
-                settings.core = sent_card();
-                settings.update_answered(CORE, asked(), answer, cx);
-                assert_eq!(settings.core, expected);
+                for part in &parts {
+                    settings.updates.begin_check(*part);
+                }
+                for part in &parts {
+                    settings.checked(*part, found.clone(), cx);
+                }
             });
+            let toast = told.map(|words| (ToastKind::Success, words.into()));
+            assert_eq!(app.read_with(cx, |model, _| model.toast()), toast);
         }
     }
 
@@ -294,9 +323,9 @@ mod tests {
         app.update(cx, |model, _| model.services.host.enter("home-lab"));
         let settings = core_settings(app, cx);
         settings.update(cx, |settings, cx| {
-            settings.core = sent_card();
+            *settings.updates.card_mut(CORE) = sent_card();
             settings.update_answered(CORE, asked(), Ok(StartAnswer::UpToDate), cx);
-            assert_eq!(settings.core, sent_card());
+            assert_eq!(settings.updates.card(CORE), &sent_card());
         });
     }
 
@@ -322,7 +351,7 @@ mod tests {
         window.run_until_parked();
         press(window, CONFIRM);
         wait_for(&settings, window, |settings| {
-            settings.core.update_error.is_some()
+            settings.updates.card(CORE).update_error.is_some()
         })
         .await;
         settings.read_with(window, |settings, _| {
@@ -330,7 +359,7 @@ mod tests {
                 status: Some(422),
                 message: "no room left".into(),
             };
-            assert_eq!(settings.core.update_error, Some(refused));
+            assert_eq!(settings.updates.card(CORE).update_error, Some(refused));
         });
         app.read_with(window, |model, _| {
             assert_eq!(model.route(), &engine_page());

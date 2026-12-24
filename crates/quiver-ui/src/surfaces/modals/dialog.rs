@@ -1,7 +1,6 @@
 use gpui::prelude::*;
 use gpui::{
-    div, px, Animation, AnimationExt, AnyElement, App, ElementId, FocusHandle, MouseButton,
-    StyleRefinement, Window,
+    div, px, AnyElement, App, ElementId, FocusHandle, MouseButton, StyleRefinement, Window,
 };
 use quiver_theme::Radius;
 
@@ -10,9 +9,10 @@ use crate::style::elevation;
 use crate::style::ids::child_id;
 use crate::style::parts::part;
 use crate::style::style_merge;
+use crate::surfaces::layers::level_edge::LevelEdge;
 use crate::surfaces::modals::close_button::{close_button, in_the_corner};
 use crate::surfaces::modals::dismissal::Dismissal;
-use crate::surfaces::modals::modal_layer::{popup_focus, ModalLayer, ENTER};
+use crate::surfaces::modals::modal_layer::{faded_in, popup_focus, ModalLayer};
 use crate::surfaces::modals::placement::Placement;
 use crate::surfaces::modals::tab_keys::keep_tab_inside;
 
@@ -121,6 +121,7 @@ impl RenderOnce for Dialog {
         }
         let palette = cx.quiver().palette;
         let focus = popup_focus(&self.id, window, cx);
+        let shown = faded_in(&self.id, window, cx);
         let key = self.id.to_string();
         let room = f32::from(window.viewport_size().width) - 2.0 * INSET;
         let close = self.has_close.then(|| {
@@ -145,20 +146,16 @@ impl RenderOnce for Dialog {
             .text_color(palette.foreground)
             .shadow(elevation::dialog(palette.line))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .opacity(shown)
             .on_key_down(self.dismissal.on_escape())
-            .children(self.children)
+            .children(LevelEdge::around(self.children))
             .children(close);
         style_merge::apply(popup.style(), &self.style);
-        let entering = popup.with_animation(
-            child_id(&self.id, "enter"),
-            Animation::new(ENTER),
-            |popup, shown| popup.opacity(shown),
-        );
         let layer = ModalLayer {
             id: self.id,
             placement: Placement::Dialog,
             inset: INSET,
-            popup: entering.into_any_element(),
+            popup: popup.into_any_element(),
             dismissal: self.dismissal,
             first: self.first,
         };

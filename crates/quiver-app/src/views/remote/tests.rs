@@ -3,13 +3,13 @@ use std::time::Duration;
 
 use gpui::{px, size, Entity, FocusHandle, TestAppContext, VisualTestContext};
 use quiver_state::connection::FakeBackend;
-use quiver_state::domain::ConnectionStatus;
+use quiver_state::domain::{local_connection, ConnectionStatus};
 use quiver_state::remote::AddressProblem;
 use quiver_state::settings::{RemoteControl, SettingsTab};
-use quiver_ui::{AlertAnswer, AlertRequest, AlertRole};
+use quiver_ui::{AlertAnswer, AlertRequest, AlertRole, ToastKind};
 use tokio::sync::mpsc::unbounded_channel;
 
-use super::testing::{app_with_lab, arrived, until, LAB};
+use super::testing::{app_with_lab, arrived, remote, until, LAB, NAS};
 use crate::model::{AppModel, Route};
 use crate::shell::testing::tap;
 use crate::shell::AppShell;
@@ -19,6 +19,8 @@ use crate::views::showing::click;
 use crate::views::starting::testing::wait_for;
 use crate::window::testing::rooted;
 
+const TABS_TO_REMOVE_LAB: usize = 8;
+const TABS_TO_REMOVE_NAS: usize = 10;
 const WIDTH: f32 = 1200.0;
 const HEIGHT: f32 = 900.0;
 const TOAST_IS_GONE: Duration = Duration::from_secs(3);
@@ -72,6 +74,18 @@ impl<'a> OpenRemote<'a> {
     fn focused(&mut self) -> Option<FocusHandle> {
         self.cx.run_until_parked();
         self.cx.update(|window, cx| window.focused(cx))
+    }
+
+    fn keep_only(
+        &mut self,
+        hosts: &[&str],
+    ) {
+        let remotes = hosts.iter().map(|id| remote(id, id));
+        let hosts = [local_connection()].into_iter().chain(remotes).collect();
+        self.app.read_with(self.cx, |app, _| {
+            app.services.connections.set_from_event(hosts, "local");
+        });
+        self.cx.run_until_parked();
     }
 
     fn has_open(
@@ -260,6 +274,24 @@ async fn a_host_is_added_with_the_keyboard_alone(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+async fn another_address_empties_the_code(cx: &mut TestAppContext) {
+    let mut open = OpenRemote::new(cx).await;
+    open.press("remote.add");
+    open.type_text("Cellar");
+    open.press("remote.add.url");
+    open.type_text("http://cellar:7420");
+    open.press("remote.add.continue");
+    open.address_is_checked().await;
+    open.type_text("481920");
+    open.press("remote.add.back");
+    open.press("remote.add.url");
+    open.type_text("0");
+    let dialog = open.adding();
+    let code = dialog.read_with(open.cx, |dialog, cx| dialog.code_shown(cx));
+    assert_eq!(code, "");
+}
+
+#[gpui::test]
 async fn an_address_that_refuses_keeps_the_dialog_open(cx: &mut TestAppContext) {
     let mut open = OpenRemote::new(cx).await;
     open.backend.refuse_the_certificate_of("cellar");
@@ -304,4 +336,60 @@ async fn a_lost_host_can_be_tried_again_from_its_row(cx: &mut TestAppContext) {
     open.cx.run_until_parked();
     open.press("remote.row.lab.switch");
     assert_eq!(asked.recv().await.as_deref(), Some(LAB));
+}
+
+#[gpui::test]
+async fn a_removed_host_leaves_the_keyboard_to_the_place_around_it(cx: &mut TestAppContext) {
+    let cases: [(&[&str], &str, &[&str], usize); 3] = [
+        (&[LAB, NAS], LAB, &[NAS], TABS_TO_REMOVE_LAB),
+        (&[LAB, NAS], NAS, &[LAB], TABS_TO_REMOVE_NAS),
+        (&[LAB], LAB, &[], TABS_TO_REMOVE_LAB),
+    ];
+    for (hosts, removed, left, tabs) in cases {
+        let mut open = OpenRemote::new(cx).await;
+        open.keep_only(hosts);
+        open.press("settings.search");
+        (0..tabs).for_each(|_| tap("tab", open.cx));
+        tap("enter", open.cx);
+        open.alert.answer(AlertAnswer::Go, open.cx);
+        open.toast().await;
+        let call = format!("remove_connection {removed}");
+        assert_eq!(open.backend.call_count(&call), 1, "{hosts:?}");
+        open.keep_only(left);
+        tap("enter", open.cx);
+        tap("enter", open.cx);
+        assert_eq!(open.alert.question(), None, "{call}");
+        tap("tab", open.cx);
+        tap("space", open.cx);
+        let control = open.app.read_with(open.cx, |app, _| app.remote_control);
+        assert_eq!(control, RemoteControl::Off, "{call}");
+    }
+}
+
+#[gpui::test]
+async fn a_toast_over_a_button_that_has_gone_leaves_the_keyboard_to_its_place(
+    cx: &mut TestAppContext
+) {
+    let mut open = OpenRemote::new(cx).await;
+    open.press("settings.search");
+    (0..TABS_TO_REMOVE_LAB).for_each(|_| tap("tab", open.cx));
+    open.app.update(open.cx, |app, cx| {
+        app.pin_toast(ToastKind::Error, "stays", cx);
+    });
+    open.cx.run_until_parked();
+    open.cx.update(|window, _| {
+        window.blur();
+        window.focus_prev();
+    });
+    open.cx.run_until_parked();
+    open.keep_only(&[NAS]);
+    tap("enter", open.cx);
+    assert!(open.app.read_with(open.cx, |app, _| app.toast().is_none()));
+    tap("enter", open.cx);
+    tap("enter", open.cx);
+    assert_eq!(open.alert.question(), None);
+    tap("tab", open.cx);
+    tap("space", open.cx);
+    let control = open.app.read_with(open.cx, |app, _| app.remote_control);
+    assert_eq!(control, RemoteControl::Off);
 }

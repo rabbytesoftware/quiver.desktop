@@ -1,9 +1,13 @@
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    div, px, Context, Div, InteractiveElement, MouseButton, MouseUpEvent, ParentElement, Styled,
-    Window,
+    div, px, Context, Div, FocusHandle, InteractiveElement, KeyDownEvent, MouseButton,
+    MouseUpEvent, ParentElement, Styled, Window,
 };
 
+use crate::motion::moment::Moment;
+use crate::style::focus::FocusableExt;
+use crate::style::focus_ring::FocusRing;
+use crate::style::reveal::revealed;
 use crate::theme_picker::controls::drag_probe::drag_probe;
 use crate::theme_picker::look::{narrow, Look};
 use crate::theme_picker::picker::ThemePicker;
@@ -11,6 +15,7 @@ use crate::theme_picker::texture_dial::knob_dial::{disc, face, ticks};
 use crate::theme_picker::texture_dial::knob_handle::handle;
 use crate::theme_picker::texture_dial::texture_knob::knob_side;
 
+const KNOB: &str = "theme-knob";
 const MARGIN_X: f32 = 10.0;
 const MARGIN_Y: f32 = 4.0;
 const FAINTEST: f64 = 0.5;
@@ -28,8 +33,14 @@ impl ThemePicker {
             .faces
             .face((texture.kind(), side), window.scale_factor());
         let opacity = narrow(texture.kind().alpha() * texture.value().max(FAINTEST));
-        let now = cx.background_executor().now();
-        let knob = surface(side, cx)
+        let now = Moment::of(cx);
+        let ring = self.knob.focus.is_focused(window).then(|| {
+            let shown = revealed(&KNOB.into(), window, cx);
+            let ring = FocusRing::around(look.palette().tint, side / 2.0, 0.0);
+            ring.element().child(shown)
+        });
+        let knob = surface(side, &self.knob.focus, cx)
+            .children(ring)
             .children(ticks(look, side, self.knob.ring.shown(now)))
             .when_some(image, |knob, image| knob.child(face(image, side, opacity)))
             .child(disc(look, side))
@@ -44,6 +55,7 @@ impl ThemePicker {
 
 fn surface(
     side: f32,
+    focus: &FocusHandle,
     cx: &mut Context<ThemePicker>,
 ) -> Div {
     let probe = drag_probe(
@@ -61,10 +73,16 @@ fn surface(
     let swipe = cx.listener(|picker: &mut ThemePicker, event, window, cx| {
         picker.swipe_knob(event, window, cx);
     });
+    let key = cx.listener(|picker: &mut ThemePicker, event: &KeyDownEvent, _, cx| {
+        picker.key_knob(&event.keystroke, cx);
+    });
     div()
         .relative()
+        .track_focus(focus)
+        .no_pointer_focus()
+        .on_key_down(key)
         .size(px(side))
-        .debug_selector(|| "theme-knob".into())
+        .debug_selector(|| KNOB.into())
         .on_mouse_down(MouseButton::Left, press)
         .on_mouse_up(MouseButton::Left, release)
         .on_mouse_up_out(MouseButton::Left, outside)

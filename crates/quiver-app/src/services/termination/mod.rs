@@ -15,8 +15,13 @@ pub fn asked_to_end(runtime: &Handle) -> UnboundedReceiver<()> {
             log::warn!("Quiver cannot hear termination signals: {error}");
         }
     });
-    runtime.spawn(pass_on(signals, asked, || std::process::exit(CUT_SHORT)));
+    runtime.spawn(pass_on(signals, asked, leave_at_once));
     told
+}
+
+fn leave_at_once() {
+    log::logger().flush();
+    std::process::exit(CUT_SHORT);
 }
 
 async fn pass_on(

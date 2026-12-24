@@ -1,8 +1,21 @@
+use std::fmt;
+
+use crate::hidden::Hidden;
+
 pub const PAIRING_CODE_LENGTH: usize = 6;
 
-#[derive(Clone, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, PartialEq, Eq, Default)]
 pub struct PairingCode {
     digits: String,
+}
+
+impl fmt::Debug for PairingCode {
+    fn fmt(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+    ) -> fmt::Result {
+        f.debug_tuple("PairingCode").field(&Hidden).finish()
+    }
 }
 
 impl PairingCode {
@@ -25,6 +38,12 @@ impl PairingCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_code_is_not_told() {
+        let code = PairingCode::typed("123456");
+        assert_eq!(format!("{code:?}"), "PairingCode([hidden])");
+    }
 
     #[test]
     fn a_code_is_the_first_six_digits_of_what_was_typed_or_pasted() {

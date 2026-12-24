@@ -39,7 +39,7 @@ The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`,
 | `src-tauri/src/release/*`, `build.rs` | `quiver-release` |
 | `src-tauri/src/fdlimit`, window config | `quiver-platform`, `quiver-app/src/window` |
 | `src-tauri/src/menu.rs` | `quiver-app/src/menu`, `quiver-app/src/services/native_menu` |
-| `src-tauri/src/lib.rs` (setup, shutdown) | `quiver-app/src/services/lifecycle/`, `main.rs` |
+| `src-tauri/src/lib.rs` (setup, shutdown, log) | `quiver-app/src/services/lifecycle/`, `main.rs`, `quiver-app/src/logging/` |
 | `src/lib/core-store/*`, `src/lib/*` data layer | `quiver-state` (`domain`, `dto`, `store`, `listeners`, `queries`, `persistence`) |
 | `src/index.css` tokens | `quiver-theme` |
 | `src/components/ui/*` (Coss) | `quiver-ui` |
@@ -140,7 +140,7 @@ never overwritten: it is kept in the file under another name, `<host>.unreadable
 tree from the backup. A file that isn't JSON at all is kept as `library.json.unreadable-1`, and the backup takes its
 place for every host, as it does for a file that is gone. Without a backup the host starts with a new tree. If the
 broken one can't be set aside, nothing is saved in this session. A toast tells every edit that isn't saved, for whatever
-reason (`model/unsaved.rs`). What a catalog changed is only logged.
+reason (`model/toasts/unsaved.rs`). What a catalog changed is only logged.
 
 `services/saved_files/backed_up_file.rs` is the only writer of a file with a backup. It writes the backup first, so the
 backup is never older than the file. When the file then can't be written, the backup goes back to what the file has, so
@@ -182,11 +182,95 @@ resting controls. Until it is over the page of an arrow reads nothing: `Shown::o
   runs. The sidebar keeps the list of the host it leaves, so both lists are there while they
   slide. A gesture of the wheel ends when no movement comes for 130 ms, because GPUI doesn't say it on every system.
 
+## Dialogs and the keyboard
+
+`OpenModals` in `quiver-ui` knows the dialogs and sheets that are drawn in each window. The one on top has the keyboard.
+It names its first field with `first_focus` and never takes the focus itself.
+
+A control can go while it has the keyboard, be it the button that opened a dialog, a row or Start once an app runs. The
+smallest place around it that is still drawn then holds the keyboard (`TabPlace`): Enter and Space do nothing there, and
+Tab goes on to its first control. The kit's containers are such places: a card, the buttons of a large card, a list of
+rows, the rail of the hosts, a `ScrollArea` with the body of a page or a dialog, a dialog or sheet itself. The shell adds
+the groups of the sidebar (header, search, modes, footer), its page, and one around the whole window. The header of an
+arrow's own window is one too.
+Another container becomes one with `keeps_place`. A control that is only disabled keeps the keyboard.
+A place never takes a click: one on its empty space is left to what is around it.
+
+A `RowTree` and a `CardGrid` draw only what is in view, and besides that the row or card with the keyboard, so scrolling
+takes it from nobody (`is_the_holder`). A button that means something else after a press is another control: its id says
+what it does, or its focus goes by its label (`focus_of_meaning`), as on the cards, whose id stays the same.
+
+What borrows the keyboard remembers where it came from with `CameFrom`: the control and the places around it.
+`ModalsInWindow` does so for dialogs, `ToastKeyboard` for a pinned toast. Afterwards the control has the keyboard again
+if it is still there, or else the nearest place that is, unless the person has moved the keyboard meanwhile.
+
+A button is pressed by keyboard only when Enter or Space went down on it and not only came up there, so the Enter that
+closes a dialog doesn't press what is behind it. `Pressable`, `TreeRow` and `Tile` go through `clicked` for that.
+
+## Motion
+
+A person can ask their system for less motion. `quiver_platform::motion` has the answer as a `MotionPreference`, read at
+the start and told again whenever it changes:
+
+| System | What is read | How a change is heard |
+| --- | --- | --- |
+| macOS | `accessibilityDisplayShouldReduceMotion` | The workspace's notification about its display options |
+| Windows | `SPI_GETCLIENTAREAANIMATION` | `WM_SETTINGCHANGE`, in a window that is never shown, on a thread of its own |
+| Linux | `gtk-enable-animations` | The setting's notify signal, on the GTK thread |
+
+`quiver-app/src/services/motion` hands it to `quiver_ui::WantedMotion`, the only owner of it in the interface.
+Everything that moves goes through `quiver-ui/src/motion`, and no view asks by itself:
+
+- A `Glide` is read and sent off at a `Moment`, which has the time and the wanted motion. With less motion it is where it
+  belongs at every moment, also when it was on its way.
+- `glided`, `followed` and `entered` make the moment themselves. What the fingers hold follows them either way.
+- `Repeated` names what repeats and says which of it is essential: the spinner (`Spinner`) and the bar without a number
+  (`UnknownProgress`) keep their steps, because they are the only sign that work goes on. The dots of a running arrow
+  (`RunningDots`) stand on their first frame. `repeating` and `SpinnerClock` ask it.
+- `HostPanes::slides_for` says how long a list that leaves is waited for.
+- A progress with a number shows each new number at once.
+- A card doesn't fly into its page nor back (`motion/flights`).
+
 ## Starting the app
 
 The window's thread isn't a thread of the async runtime. `app::run` enters the runtime for its whole life, so a
 `tokio::spawn` that a view reaches without a handle doesn't stop the app. GPUI has no HTTP client of its own, so
 `app::run` gives it one for remote images.
+
+## The log
+
+`quiver-app/src/logging` is the only logger. `main` starts it right after it has
+set the environment, which must be done while there is one thread. Every line of `log::` and every panic ends up in one
+file:
+
+| System | File |
+| --- | --- |
+| macOS | `~/Library/Logs/com.rabbytesoftware.quiver/quiver.log` |
+| Windows | `%LOCALAPPDATA%\com.rabbytesoftware.quiver\logs\quiver.log` |
+| Linux | `$XDG_STATE_HOME/com.rabbytesoftware.quiver/quiver.log`, or under `~/.local/state` when it isn't set or is relative |
+
+- A file goes up to 5 MB, then it becomes `quiver.old.log` and replaces the one that had that name. On macOS and Linux
+  only the person's account can read them, and a link or a pipe with that name is left alone: then there is no log. On
+  Windows the folder's own rights see to that.
+- When the file can't be opened at the start, one line on the standard error says so.
+- The crates of Quiver are kept from info up, or from debug up with `QUIVER_LOG=debug`. Other crates only from warning
+  up. A line of quiver.core that starts with `[core]` counts as one of Quiver's.
+- `WaitingLines` holds up to 1024 lines for the thread that writes them. When it is full, or when the file can't be
+  written, lines are lost and the next line that is written says how many. Nobody waits for the disk, except at the
+  end: quitting waits up to a second for the lines that are left.
+- A panic waits the same second for the lines before it. Then the thread that panics writes its own line to the file
+  itself, without the queue or the writing thread.
+- `logging/cleaning` goes over every text before it is kept: who and what is in an address, the values of names like
+  `token` or `password`, tokens, values that an error quotes, and the content of a page. It is a net under the rule and
+  not the rule. A line must not name a token, a variable's value, an address as a person typed it, or a page's content.
+- An error of a request is logged through `Error::without_what_core_said`, which `quiver-core-client` and `quiver-state`
+  both have. It keeps the status and leaves out what Core answered. When no answer came (`ApiError::is_unanswered`), the
+  transport's own words are kept, also with the 502 or 504 that it uses itself. `malformed` says of an answer that can't
+  be read what kind of mistake it has, and where if serde knows the place, and quotes nothing. What a person typed into
+  a search isn't named.
+- A type that holds one of these doesn't show it in `Debug`: `AddSubmission`, `PairingCode`, `ActiveRun`, `LastReturn`,
+  `SwitchRequestDto`, `FormField`, `RawResponse` and `Headers`. A new one follows them.
+- The E2E bridge hears the same cleaned lines through `e2e_bridge::logged`, which does nothing in a release.
 
 ## Arrows in quiver-state
 
@@ -311,8 +395,12 @@ was set aside is no host. An error about this file never quotes it, because erro
 values of variables.
 
 A toast says once that the saved settings couldn't be read, also when the file is gone and its backup is damaged. The
-library tells it in the same way. `model/unreadable.rs` shows the two one after the other. When another toast takes the
-place of one of them, it comes again after that.
+library tells it in the same way (`model/toasts/unreadable.rs`). These two are pinned: they stay until the person closes
+them with their X, the second one after the first.
+
+Toasts are shown one at a time (`model/toasts`). A `ToastLifetime` is `Auto`, which ends after 2.6 seconds or when
+another toast is shown, or `Pinned`. An `Auto` one covers a pinned one, which is there again afterwards. When the X
+had the keyboard and goes, `ToastKeyboard` gives the keyboard back to where it was.
 
 The clean-up never deletes a secret that a kept copy names, so its account waits on the list until the copy is gone. The
 file, its backup and the kept copies are for the person's own account only.
@@ -442,8 +530,9 @@ The test that counts open descriptors runs in a process of its own, so no other 
 
 ### Answers through the local proxy
 
-- A failure of the proxy itself is marked with `x-quiver-proxy`, and only a marked one is tried again. An error that
-  quiver.core answered isn't marked. Every answer exposes the header, because a page can't read it otherwise.
+- A failure of the proxy itself is marked with `x-quiver-proxy`. An error that quiver.core answered isn't marked.
+  `TransportCoreApi` goes without this proxy: it builds its own failures, tries only those again, and never takes the
+  header of an answer for one. Every answer exposes the header, because a page can't read it otherwise.
 - Every answer forbids being shown in a frame, so no web page can show quiver.core's answers inside itself.
 - `Host` isn't passed on, because it names the local proxy and not the remote host.
 
@@ -470,13 +559,14 @@ The layers go one way: `services`, then `window`, then `menu`, then `arrow_windo
 menu: a page asks through a channel, and a native menu is given its light or dark by the caller.
 
 `quiver-platform` holds what touches AppKit, X11 or Win32 and has no GPUI (`macos/`, `linux/`, `windows/`). `quiver-app`
-touches a system directly in five places, because each needs a type of wry, muda or GTK:
+touches a system directly in six places, because each needs a type of wry, muda or GTK:
 
 - `embedded/parent/x11_lookup.rs`: Xlib, to find the arrow's window among this process's own.
 - `embedded/native/windows.rs`: WebView2, for the shortcuts, for a page that closes itself, to hear a page's
   messages, and to free the text those calls return (`take_pwstr`).
 - `embedded/native/linux/`: GTK, gdkx11 and WebKitGTK.
 - `services/native_menu/`: the system's menu, through muda or GTK.
+- `services/motion/gtk_motion.rs`: whether GTK animates (`gtk-enable-animations`), read and followed on its thread.
 - `services/native_alert/`: the system's question before something is lost, as a sheet, a GTK dialog or a task dialog.
 
 ## Windows

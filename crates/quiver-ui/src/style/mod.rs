@@ -1,5 +1,4 @@
 pub(crate) mod active_quiver;
-pub(crate) mod cut_short;
 pub(crate) mod elevation;
 pub(crate) mod focus;
 pub(crate) mod focus_ring;
@@ -11,4 +10,5 @@ pub(crate) mod pressable;
 pub(crate) mod quiver_theme;
 pub(crate) mod reveal;
 pub(crate) mod style_merge;
+pub(crate) mod tab_place;
 pub(crate) mod tint_glide;

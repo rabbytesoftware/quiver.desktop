@@ -1,16 +1,5 @@
-//! Element registry for the e2e control bridge.
-//!
-//! Every interactive element and every screen reports itself here while it paints, under a stable id.
-//! The bridge (a debug-only server in `quiver-app`) reads the registry to dump the view tree, to find
-//! where an element is (so it can click or type into it) and to wait on named signals.
-//!
-//! The registry is a plain process-wide structure, not a GPUI global, so the bridge's I/O thread can
-//! read it. Without the `inspect` feature every function is an empty inline stub: release builds carry
-//! no registry and no bridge (CI checks the shipped artifact for the bridge symbols).
-
 use gpui::SharedString;
 
-/// What kind of thing an element is. The bridge exposes this in the view tree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Screen,
@@ -44,7 +33,6 @@ impl Kind {
     }
 }
 
-/// One painted element, in window coordinates (logical pixels).
 #[derive(Debug, Clone)]
 pub struct Node {
     pub id: SharedString,
@@ -55,7 +43,6 @@ pub struct Node {
     pub y: f32,
     pub w: f32,
     pub h: f32,
-    /// Free-form state the element wants visible (`"checked"`, `"value=3"`, `"selected"`).
     pub state: SharedString,
     pub frame: u64,
 }
@@ -68,7 +55,6 @@ mod live {
     use std::sync::{LazyLock, Mutex};
 
     static FRAME: AtomicU64 = AtomicU64::new(0);
-    /// The last frame whose painting finished (see [`settle`]).
     static SETTLED: AtomicU64 = AtomicU64::new(0);
     static NODES: LazyLock<Mutex<BTreeMap<String, Node>>> =
         LazyLock::new(|| Mutex::new(BTreeMap::new()));
@@ -81,8 +67,6 @@ mod live {
         FRAME.load(Ordering::SeqCst)
     }
 
-    /// The current frame has been painted completely: from here until the next [`begin_frame`] the snapshot is exactly
-    /// what that frame drew, so an element that stopped being drawn is gone at once.
     pub fn settle() {
         SETTLED.store(FRAME.load(Ordering::SeqCst), Ordering::SeqCst);
     }
@@ -94,8 +78,6 @@ mod live {
         }
     }
 
-    /// Nodes painted in the most recent frame, in id order. While a frame is being painted its elements register one by
-    /// one, so the previous frame's are kept too; once it settled only its own count.
     pub fn snapshot() -> Vec<Node> {
         let current = frame();
         let keep_from = if SETTLED.load(Ordering::SeqCst) >= current {
@@ -152,14 +134,6 @@ mod stub {
 #[cfg(not(feature = "inspect"))]
 pub use stub::{begin_frame, find, frame, record, settle, snapshot};
 
-/// An invisible overlay that reports its parent's painted bounds under `id`.
-///
-/// Add it as the LAST child of the element it describes (absolute positioning is relative to the
-/// parent's box in GPUI, so it covers exactly that element and does not affect layout):
-///
-/// ```ignore
-/// div().id("save").child("Save").child(inspect::probe("settings.save", Kind::Button, "Save", true, ""))
-/// ```
 pub fn probe(
     id: impl Into<SharedString>,
     kind: Kind,

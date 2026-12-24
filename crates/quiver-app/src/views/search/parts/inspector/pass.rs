@@ -4,6 +4,7 @@ use quiver_state::i18n::en::search as text;
 use quiver_state::i18n::Translator;
 use quiver_state::store::SearchState;
 use quiver_theme::FontFamily;
+use quiver_ui::CutText;
 
 use super::sections::{row, rows, section};
 
@@ -13,9 +14,11 @@ pub(super) fn pass(
     translator: &Translator,
     cx: &App,
 ) -> Div {
-    let said = |key, value: String| row(translator.t(key), div().child(value), cx);
+    let said = |key, value: String| row(translator.t(key), div().child(CutText::new(value)), cx);
     let coded = |key, value: String| {
-        let value = div().font_family(FontFamily::Mono.family()).child(value);
+        let value = div()
+            .font_family(FontFamily::Mono.family())
+            .child(CutText::new(value));
         row(translator.t(key), value, cx)
     };
     let counts = state.summary.as_ref().map_or((0, 0, 0), |summary| {

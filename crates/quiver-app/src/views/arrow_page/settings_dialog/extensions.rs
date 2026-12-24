@@ -28,7 +28,7 @@ impl SettingsDialog {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let namespace = line.entry.namespace.clone();
-        let id = format!("{SETTINGS}.start.{namespace}");
+        let id = format!("{SETTINGS}.{}.{namespace}", action.id());
         RowButton::OfAnArrow
             .drawn(id, action.label(tr), None)
             .on_click(cx.listener(move |dialog, _, _, cx| {
@@ -79,7 +79,10 @@ impl SettingsDialog {
         let Some(action) = notice.action.clone() else {
             return message;
         };
-        let (id, extension) = (format!("{SETTINGS}.next.{extension}"), extension.to_owned());
+        let (id, extension) = (
+            format!("{SETTINGS}.{}.{extension}", action.id()),
+            extension.to_owned(),
+        );
         let next = RowButton::NextStep
             .drawn(id, action.label(tr), None)
             .on_click(cx.listener(move |dialog, _, _, cx| {

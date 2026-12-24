@@ -17,7 +17,7 @@ use gpui::{
     div, App, Context, Div, Entity, MouseButton, MouseDownEvent, Render, Subscription, Task, Window,
 };
 use quiver_state::library::tree::LibraryTree;
-use quiver_ui::{ActiveQuiver, MenuPlace};
+use quiver_ui::{ActiveQuiver, KeepsPlace, MenuPlace};
 
 use self::hosts::Hosts;
 use self::library::Library;
@@ -32,6 +32,11 @@ use crate::window::WindowGrip;
 
 pub(in crate::views) use self::hosts::icon_of;
 pub use self::hosts::HostsRail;
+
+const HEADER: &str = "sidebar.header";
+const SEARCH: &str = "sidebar.searching";
+const MODES: &str = "sidebar.modes";
+const FOOTER: &str = "sidebar.footer";
 
 pub struct Sidebar {
     pub(super) app: Entity<AppModel>,
@@ -60,6 +65,7 @@ impl Sidebar {
         observe_store(cx, &core_versions);
         follow_store(cx, services.status.store(), Self::read_library);
         observe_store(cx, services.downloads.store());
+        observe_store(cx, services.host.store());
         observe_store(cx, services.connections.store());
         let crossing = app.read(cx).crossing.clone();
         follow_store(cx, &crossing, Self::follow_crossing);
@@ -160,6 +166,8 @@ impl Render for Sidebar {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         self.aim(window);
+        let app = self.app.clone();
+        self.hosts.follow_tabs(app.read(cx), cx);
         let ink = cx.quiver().palette.sidebar_foreground;
         let area = div()
             .size_full()
@@ -174,11 +182,15 @@ impl Render for Sidebar {
         if self.is_resting(cx) {
             return self.at_first_launch(moving_the_window(area, cx), window, cx);
         }
+        let header = header::header(self, window, cx).keeps_place(HEADER, window, cx);
+        let search = search::search(self, cx).keeps_place(SEARCH, window, cx);
+        let modes = modes::modes(self, window, cx).keeps_place(MODES, window, cx);
+        let footer = footer::footer(self, window, cx).keeps_place(FOOTER, window, cx);
         empty_place(area, cx)
-            .child(header::header(self, window, cx))
-            .child(search::search(self, cx))
-            .child(modes::modes(self, window, cx))
+            .child(header)
+            .child(search)
+            .child(modes)
             .child(self.tree_area(window, cx))
-            .child(footer::footer(self, window, cx))
+            .child(footer)
     }
 }

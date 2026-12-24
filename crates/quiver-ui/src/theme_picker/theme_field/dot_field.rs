@@ -1,8 +1,7 @@
-use std::time::Instant;
-
 use gpui::{Pixels, Point};
 use quiver_theme::gradient::ColorDot;
 
+use crate::motion::moment::Moment;
 use crate::theme_picker::theme_field::dot_travel::DotTravel;
 use crate::theme_picker::theme_field::field_gesture::FieldGesture;
 
@@ -29,7 +28,7 @@ impl DotField {
     pub(crate) fn follow(
         &mut self,
         dots: &[ColorDot],
-        now: Instant,
+        now: Moment,
     ) {
         match self.gesture {
             FieldGesture::Dragging(_) => self.travel.pin(dots),
@@ -39,7 +38,7 @@ impl DotField {
 
     pub(crate) fn is_running(
         &self,
-        now: Instant,
+        now: Moment,
     ) -> bool {
         self.travel.is_running(now)
     }

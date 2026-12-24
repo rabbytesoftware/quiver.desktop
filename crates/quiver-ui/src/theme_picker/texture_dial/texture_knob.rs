@@ -1,9 +1,9 @@
 use std::sync::Arc;
-use std::time::Instant;
 
-use gpui::{Bounds, Pixels, RenderImage};
+use gpui::{Bounds, FocusHandle, Pixels, RenderImage};
 use quiver_theme::gradient::{Backing, Texture};
 
+use crate::motion::moment::Moment;
 use crate::theme_picker::texture_dial::face_cache::FaceCache;
 use crate::theme_picker::texture_dial::knob_gesture::KnobGesture;
 use crate::theme_picker::texture_dial::swipe::Swipe;
@@ -20,10 +20,14 @@ pub(crate) struct TextureKnob {
     pub(super) faces: FaceCache,
     pub(super) ring: TickRing,
     pub(super) bounds: Bounds<Pixels>,
+    pub(super) focus: FocusHandle,
 }
 
 impl TextureKnob {
-    pub(crate) fn resting(texture: Texture) -> Self {
+    pub(crate) fn resting(
+        texture: Texture,
+        focus: FocusHandle,
+    ) -> Self {
         Self {
             gesture: KnobGesture::default(),
             swallows_click: false,
@@ -31,6 +35,7 @@ impl TextureKnob {
             faces: FaceCache::default(),
             ring: TickRing::resting(texture.value()),
             bounds: Bounds::default(),
+            focus,
         }
     }
 
@@ -41,14 +46,14 @@ impl TextureKnob {
     pub(crate) fn follow(
         &mut self,
         texture: Texture,
-        now: Instant,
+        now: Moment,
     ) {
         self.ring.follow(texture.value(), now);
     }
 
     pub(crate) fn is_running(
         &self,
-        now: Instant,
+        now: Moment,
     ) -> bool {
         self.ring.is_running(now)
     }

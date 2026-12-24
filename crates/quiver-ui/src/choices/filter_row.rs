@@ -6,9 +6,9 @@ use quiver_theme::{FontFamily, Radius};
 
 use crate::inspect::{probe, Kind};
 use crate::style::active_quiver::ActiveQuiver;
-use crate::style::cut_short::CutShort;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable};
+use crate::text::cut_text::CutText;
 
 const HEIGHT: f32 = 30.0;
 const PADDING: f32 = 8.0;
@@ -110,7 +110,7 @@ impl RenderOnce for FilterRow {
             .text_size(px(TEXT))
             .when(self.is_dim, |row| row.text_color(palette.muted_foreground))
             .children(self.picture)
-            .child(div().flex_1().min_w_0().cut_short().child(self.label))
+            .child(div().flex_1().min_w_0().child(CutText::new(self.label)))
             .child(count)
             .child(reported);
         if self.is_selected {

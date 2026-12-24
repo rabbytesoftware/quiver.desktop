@@ -10,7 +10,7 @@ use quiver_ui::{
 
 use super::super::menus::MenuSubject;
 use super::super::Sidebar;
-use super::arrow_row::arrow_rows;
+use super::arrow_row::add_arrow_rows;
 use super::folder_naming::FolderNaming;
 use super::rows_in_view::RowsInView;
 use super::Drawn;
@@ -29,7 +29,7 @@ pub(super) fn add_folder_rows(
     rows.add(1, || vec![folder_row(drawn, folder, cx).into_any_element()]);
     let mut inside = rows.inside();
     for arrow in &folder.arrows {
-        inside.add(arrow.rows(), || arrow_rows(drawn, arrow, cx));
+        add_arrow_rows(&mut inside, drawn, arrow, cx);
     }
     let shown = match folder.is_open {
         true => folder.rows_inside(),
@@ -69,7 +69,7 @@ fn folder_row(
     drawn.sidebar.drag.on_folder(row, folder)
 }
 
-fn row_id(folder: &str) -> SharedString {
+pub(super) fn row_id(folder: &str) -> SharedString {
     format!("sidebar.folder.{folder}").into()
 }
 
@@ -110,7 +110,6 @@ fn shown_row(
     )
     .look(look)
     .focus_through(named.map(|row| row.focus.clone()))
-    .capture_key_up(cx.listener(|sidebar, _, _, cx| sidebar.key_let_go(cx)))
     .on_click(press)
     .on_menu(move |place, window, cx| {
         let folder = menu_folder.clone();

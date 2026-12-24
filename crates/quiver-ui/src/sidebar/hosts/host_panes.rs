@@ -7,6 +7,7 @@ use crate::motion::cubic_bezier::CubicBezier;
 use crate::motion::easing::Easing;
 use crate::motion::glide::followed;
 use crate::motion::pace::Pace;
+use crate::motion::wanted_motion::WantedMotion;
 use crate::sidebar::hosts::leaving_pane::LeavingPane;
 use crate::style::ids::child_id;
 
@@ -34,6 +35,10 @@ impl HostPanes {
             shown: shown.into_any_element(),
             leaving: None,
         }
+    }
+
+    pub fn slides_for(cx: &App) -> Duration {
+        WantedMotion::of(cx).span(Self::SLIDE)
     }
 
     pub fn leaving(

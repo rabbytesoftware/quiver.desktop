@@ -12,10 +12,10 @@ use crate::sidebar::hosts::host_icon::HostIcon;
 use crate::sidebar::hosts::host_status::HostStatus;
 use crate::sidebar::rows::row_look::hover_wash;
 use crate::style::active_quiver::ActiveQuiver;
-use crate::style::cut_short::CutShort;
 use crate::style::focus::keyed_focus;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable};
+use crate::text::cut_text::CutText;
 
 const MARGIN_X: f32 = 8.0;
 const MARGIN_Y: f32 = 3.0;
@@ -146,8 +146,7 @@ impl RenderOnce for HostTab {
                 div()
                     .max_w_full()
                     .px(px(NAME_PADDING))
-                    .cut_short()
-                    .child(self.name),
+                    .child(CutText::new(self.name)),
             )
             .children(self.children)
     }

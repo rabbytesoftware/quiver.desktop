@@ -1,17 +1,10 @@
-mod core_process;
-mod core_program;
-mod core_slot;
-mod farewell;
+mod cores;
 mod hearing;
-mod held_core;
 mod home;
-mod known_phase;
 mod leaving;
-mod phase;
 mod process;
-mod running_core;
-mod starts_core;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -19,15 +12,12 @@ use tokio::time::sleep;
 
 use super::config::LocalConfig;
 use super::host::transport_for;
+use super::StarterId;
 use crate::transport::Transport;
 use crate::{Error, Result};
-use core_slot::CoreSlot;
-use hearing::{Overheard, Reply};
-use held_core::HeldCore;
+use cores::{CoreSlot, HeldCore, StartsCore};
+use hearing::{Overheard, Phase, Reply, Starter};
 use leaving::Leaving;
-use phase::Phase;
-use process::health;
-use starts_core::StartsCore;
 
 const LOOK_AGAIN: Duration = Duration::from_millis(200);
 const HEALTH_MAX_ATTEMPTS: u32 = 25;
@@ -38,26 +28,30 @@ pub struct SidecarManager {
     socket: Arc<Overheard>,
     own: CoreSlot,
     leaving: Leaving,
+    has_started_one: Arc<AtomicBool>,
 }
 
 impl SidecarManager {
     pub fn new(config: LocalConfig) -> Self {
         let transport = transport_for(&config.host);
-        Self::starting(Arc::new(config), transport)
+        let starter = config.started_by.clone();
+        Self::starting(Arc::new(config), transport, starter)
     }
 
     fn starting(
         program: Arc<dyn StartsCore>,
         transport: Arc<dyn Transport>,
+        starter: StarterId,
     ) -> Self {
         let [own, left] = [CoreSlot::default(), CoreSlot::default()];
         let cores = [own.clone(), left.clone()];
-        let socket = Arc::new(Overheard::by(cores, transport));
+        let socket = Arc::new(Overheard::by(cores, transport, starter));
         Self {
             program,
             socket: Arc::clone(&socket),
             own,
             leaving: Leaving::of(left, socket),
+            has_started_one: Arc::default(),
         }
     }
 
@@ -75,27 +69,54 @@ impl SidecarManager {
             self.give_up_ours(heard);
             self.leaving.finish().await;
         }
-        if health(&self.socket).await == Reply::Good {
-            log::info!("[local] a quiver.core already answers, none is started");
+        while !self.somebody_answers().await {
+            let core = self.program.start()?;
+            self.has_started_one.store(true, Ordering::SeqCst);
+            self.own.put(HeldCore::just_started(core));
+            if self.hear_from_ours().await == Reply::Good {
+                return Ok(());
+            }
+            self.make_sure_it_was_turned_away()?;
+            log::info!("[local] another quiver.core still closes, ours is started after it");
+            self.let_go();
+            self.leaving.finish().await;
+            sleep(LOOK_AGAIN).await;
+        }
+        log::info!("[local] a quiver.core already answers, none is started");
+        Ok(())
+    }
+
+    fn make_sure_it_was_turned_away(&self) -> Result<()> {
+        if self.own.phase() == Phase::TurnedAway {
             return Ok(());
         }
-        let core = self.program.start()?;
-        self.own.put(HeldCore::just_started(core));
-        match self.hear_from_ours().await {
-            Reply::Good => Ok(()),
-            _ => Err(Error::Daemon(format!(
-                "quiver.core did not answer in {HEALTH_MAX_ATTEMPTS} tries"
-            ))),
+        Err(Error::Daemon(format!(
+            "quiver.core did not answer in {HEALTH_MAX_ATTEMPTS} tries"
+        )))
+    }
+
+    async fn somebody_answers(&self) -> bool {
+        loop {
+            let reply = self.socket.health().await.reply;
+            if !reply.is_getting_ready() {
+                return reply == Reply::Good;
+            }
+            sleep(LOOK_AGAIN).await;
         }
     }
 
     async fn hear_from_ours(&self) -> Reply {
         let mut heard = Reply::Silent;
-        for _ in 0..HEALTH_MAX_ATTEMPTS {
-            let reply = health(&self.socket).await;
-            if reply == Reply::Good || self.own.phase() == Phase::Closing {
+        let mut tries = 0;
+        while tries < HEALTH_MAX_ATTEMPTS {
+            let reply = self.socket.health().await.reply;
+            if reply == Reply::Good || self.own.phase().is_over() {
                 return reply;
             }
+            tries = match reply.is_getting_ready() {
+                true => 0,
+                false => tries + 1,
+            };
             heard = reply.heard_or(heard);
             sleep(LOOK_AGAIN).await;
         }
@@ -115,18 +136,30 @@ impl SidecarManager {
     }
 
     pub async fn reap(&self) {
-        if !self.own.is_running() {
+        self.let_ours_go().await;
+        if !self.leaving.is_running() {
             return log::debug!("[local] no quiver.core of ours is running");
         }
-        self.let_go();
         self.leaving.ask().await;
         let leaving = self.leaving.clone();
         tokio::spawn(async move { leaving.finish().await });
     }
 
     pub async fn quit(&self) {
-        self.let_go();
+        self.let_ours_go().await;
         self.leaving.quit().await;
+    }
+
+    async fn let_ours_go(&self) {
+        self.let_go();
+        let has_started_one = self.has_started_one.load(Ordering::SeqCst);
+        if self.leaving.is_running() || !has_started_one {
+            return;
+        }
+        let heard = self.socket.health().await;
+        if heard.starter == Starter::Ours {
+            self.leaving.begin(HeldCore::successor(heard));
+        }
     }
 
     fn let_go(&self) {

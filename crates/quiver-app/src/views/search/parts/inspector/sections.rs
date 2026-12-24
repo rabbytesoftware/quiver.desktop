@@ -3,7 +3,7 @@ use gpui::{div, px, App, Div, FontWeight};
 use quiver_state::dto::config::ConfigDisplayRow;
 use quiver_state::i18n::en::search as text;
 use quiver_state::i18n::Translator;
-use quiver_ui::ActiveQuiver;
+use quiver_ui::{ActiveQuiver, CutText};
 
 use crate::views::caption::caption;
 
@@ -43,7 +43,7 @@ pub(super) fn row(
         .flex_none()
         .text_color(cx.quiver().palette.muted_foreground)
         .child(label);
-    apart().child(label).child(value.min_w_0().truncate())
+    apart().child(label).child(value.min_w_0())
 }
 
 pub(super) fn rows() -> Div {
@@ -64,10 +64,13 @@ pub(super) fn settings(
     cx: &App,
 ) -> Div {
     let title = translator.t(text::INSPECTOR_SETTINGS);
-    let shown = running
-        .unwrap_or_default()
-        .iter()
-        .map(|setting| row(setting.key.clone(), div().child(setting.value.clone()), cx));
+    let shown = running.unwrap_or_default().iter().map(|setting| {
+        row(
+            setting.key.clone(),
+            div().child(CutText::new(setting.value.clone())),
+            cx,
+        )
+    });
     let body = rows().children(shown);
     section(&title, Some(SECTION_OF_CORE.into()), body, cx)
 }

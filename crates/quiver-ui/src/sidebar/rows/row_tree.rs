@@ -5,6 +5,7 @@ use crate::motion::glide::{entered, followed};
 use crate::motion::pace::Pace;
 use crate::style::ids::child_id;
 use crate::style::reveal::revealing;
+use crate::style::tab_place::keeps_place::KeepsPlace;
 
 const ENTRANCE: Pace = Pace::spring(320);
 const SPRINGS_BACK: Pace = Pace::spring(300);
@@ -104,6 +105,7 @@ impl RenderOnce for RowTree {
         let dip = followed(pull_id, self.pull, 0.0, SPRINGS_BACK, window, cx);
         let tail = div().relative().flex_none().h(px(TAIL)).children(self.tail);
         let rows = div()
+            .keeps_place(self.id.clone(), window, cx)
             .relative()
             .left(px(COMES_FROM * (1.0 - shown)))
             .top(px(dip))
@@ -123,11 +125,13 @@ impl RenderOnce for RowTree {
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
             .child(rows);
+        let [before, after] = revealing(self.scroll);
         div()
             .relative()
             .size_full()
+            .child(before)
             .child(list)
-            .child(revealing(self.scroll))
+            .child(after)
             .children(self.cover.map(over_the_rows))
     }
 }

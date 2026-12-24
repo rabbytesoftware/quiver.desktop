@@ -2,7 +2,7 @@ use gpui::prelude::*;
 use gpui::{App, Context, Entity, Window, WindowAppearance};
 use quiver_theme::gradient::Conditions;
 use quiver_theme::{conditions, Mode};
-use quiver_ui::{ActiveQuiver, TintGlide, WindowPaint};
+use quiver_ui::{ActiveQuiver, Moment, TintGlide, WindowPaint};
 
 use super::painted_side::painted;
 use super::worn::Worn;
@@ -98,7 +98,7 @@ impl WindowLook {
     ) {
         self.turn_page(cx);
         self.wear_art(cx);
-        let now = cx.background_executor().now();
+        let now = Moment::of(cx);
         self.glide.turn_to(self.app.read(cx).theme.tint(), now);
         self.show(window, cx);
     }
@@ -134,7 +134,7 @@ impl WindowLook {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let now = cx.background_executor().now();
+        let now = Moment::of(cx);
         let mode = self.mode(cx);
         let theme = &self.app.read(cx).theme;
         let (tint, conditions) = (self.glide.tint(now), self.conditions(cx));

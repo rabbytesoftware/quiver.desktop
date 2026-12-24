@@ -15,7 +15,7 @@ use crate::demo::downloads::seed;
 use crate::views::showing::{
     click, is_shown, point_at, right_click, show_in_window, PicksFromTheMenu,
 };
-use crate::views::starting::testing::{core_app, wait_for, GAME};
+use crate::views::starting::testing::{core_app, press_key, wait_for, GAME};
 
 const ACCEPTED: u16 = 202;
 const MOVE_POSTGRES: &str = "/v0/download/postgres/move";
@@ -148,6 +148,38 @@ async fn a_paused_download_is_resumed(cx: &mut TestAppContext) {
     let (_, window) = open(cx, app);
     click(window, "downloads.resume");
     core.wait_call(Method::Post, RESUME).await;
+}
+
+#[gpui::test]
+async fn the_keyboard_on_cancel_is_not_on_the_cancel_of_the_next_job(cx: &mut TestAppContext) {
+    const PLACE_OF_CANCEL: usize = 2;
+    const CANCEL: &str = "/v0/download/caddy";
+    const START_THE_NEXT: &str = "/v0/download/minecraft/move";
+    let (app, core) = with_downloads(cx).await;
+    core.route_status(Method::Delete, CANCEL, ACCEPTED, None);
+    core.route_status(Method::Post, START_THE_NEXT, ACCEPTED, None);
+    let shown = app.clone();
+    let (_, window) = open(cx, shown);
+    window.update(|window, _| window.activate_window());
+    (0..PLACE_OF_CANCEL).for_each(|_| window.update(|window, _| window.focus_next()));
+    window.run_until_parked();
+    let on_cancel = window.update(|window, cx| window.focused(cx));
+    press_key(window, "enter");
+    core.wait_call(Method::Delete, CANCEL).await;
+    app.read_with(window, |app, _| {
+        let downloads = &app.services.downloads;
+        let mut queue = downloads.of(LOCAL_CONNECTION_ID).queue;
+        queue.jobs.retain(|job| job.id == "minecraft");
+        queue.jobs[0].stage = DownloadStage::Downloading;
+        downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+    });
+    window.run_until_parked();
+    let left_on = window.update(|window, cx| window.focused(cx));
+    assert!(left_on.is_some() && left_on != on_cancel);
+    window.update(|window, _| window.focus_next());
+    window.run_until_parked();
+    press_key(window, "enter");
+    core.wait_call(Method::Post, START_THE_NEXT).await;
 }
 
 async fn with_a_failed_update(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {

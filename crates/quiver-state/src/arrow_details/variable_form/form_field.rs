@@ -1,15 +1,40 @@
+use std::fmt;
+
 use super::{field_kind, validate, FieldError, FieldKind, SecretState};
 use crate::arrow_details::release_variables::RELEASE_VARIABLE_NAMES;
 use crate::domain::{ArrowDetail, ArrowState, ArrowVariable};
+use crate::hidden::Hidden;
 use crate::saved_settings::{is_sensitive, SavedArrow, SavedSettings, SecretName};
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct FormField {
     pub variable: ArrowVariable,
     pub kind: FieldKind,
     pub value: String,
     pub secret: Option<SecretState>,
     pub error: Option<FieldError>,
+}
+
+impl fmt::Debug for FormField {
+    fn fmt(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+    ) -> fmt::Result {
+        let Self {
+            variable,
+            kind,
+            value: _,
+            secret,
+            error,
+        } = self;
+        f.debug_struct("FormField")
+            .field("variable", variable)
+            .field("kind", kind)
+            .field("value", &Hidden)
+            .field("secret", secret)
+            .field("error", error)
+            .finish()
+    }
 }
 
 fn secret_state(
@@ -105,6 +130,25 @@ mod tests {
             max: Some(10.0),
             sensitive: Some(sensitive),
         }
+    }
+
+    #[test]
+    fn a_field_does_not_tell_its_value() {
+        let variable = variable("PORT", VariableType::String, None, false);
+        let field = FormField {
+            kind: FieldKind::Text,
+            value: "hunter2".into(),
+            secret: None,
+            error: None,
+            variable: variable.clone(),
+        };
+        assert_eq!(
+            format!("{field:?}"),
+            format!(
+                "FormField {{ variable: {variable:?}, kind: Text, value: [hidden], secret: None, \
+                 error: None }}"
+            )
+        );
     }
 
     #[tokio::test]

@@ -1,9 +1,12 @@
+mod about_line;
+mod available_version;
+mod nothing_new;
 mod quiver_part;
+mod quiver_updates;
 #[cfg(test)]
 mod tests;
 mod update_card;
 mod update_facts;
-mod update_note;
 mod update_rows;
 mod update_step;
 
@@ -12,9 +15,12 @@ use crate::arrow_details::invoke::ActionFailure;
 use crate::arrow_details::run_failure::reason_of;
 use crate::domain::ArrowState;
 
+pub use about_line::AboutLine;
+pub use available_version::AvailableVersion;
+pub use nothing_new::NothingNew;
 pub use quiver_part::QuiverPart;
+pub use quiver_updates::QuiverUpdates;
 pub use update_card::UpdateCard;
-pub use update_note::UpdateNote;
 pub use update_rows::UpdateRows;
 pub use update_step::UpdateStep;
 
@@ -22,20 +28,26 @@ const TOO_MANY_REQUESTS: u16 = 429;
 const SERVER_ERRORS: u16 = 500;
 
 fn update_rows(facts: &UpdateFacts<'_>) -> UpdateRows {
-    let available = facts
-        .available
-        .filter(|available| !is_same_release(available, facts.installed));
     let is_updating = facts.state == ArrowState::Updating || facts.is_update_sent;
     let failed = what_failed(facts);
     UpdateRows {
         installed: (!facts.installed.is_empty()).then(|| facts.installed.to_owned()),
-        available: available.map(str::to_owned),
-        note: note(facts, failed.map(|(_, error)| error), is_updating),
+        available: available_version(facts),
+        problem: problem(facts, failed.map(|(_, error)| error), is_updating),
         retry: failed
             .filter(|(_, error)| is_retryable(error))
             .map(|(step, _)| step),
         can_check: !(is_updating || facts.is_check_sent),
         can_update: !is_updating,
+    }
+}
+
+fn available_version(facts: &UpdateFacts<'_>) -> AvailableVersion {
+    let is_ahead = |available: &&str| !is_same_release(available, facts.installed);
+    match facts.available.filter(is_ahead) {
+        Some(version) => AvailableVersion::Ahead(version.to_owned()),
+        None if facts.is_checked => AvailableVersion::UpToDate,
+        None => AvailableVersion::Unknown,
     }
 }
 
@@ -65,22 +77,16 @@ fn is_retryable(failure: &ActionFailure) -> bool {
         .is_none_or(|status| status == TOO_MANY_REQUESTS || status >= SERVER_ERRORS)
 }
 
-fn note(
+fn problem(
     facts: &UpdateFacts<'_>,
     failure: Option<&ActionFailure>,
     is_updating: bool,
-) -> UpdateNote {
+) -> Option<String> {
     if let Some(failure) = failure {
-        return UpdateNote::Failure(failure.message.clone());
+        return Some(failure.message.clone());
     }
     if is_updating {
-        return UpdateNote::None;
+        return None;
     }
-    if let Some(run) = facts.failed_run {
-        return UpdateNote::FailedRun(reason_of(run));
-    }
-    match facts.is_checked && facts.available.is_none() {
-        true => UpdateNote::UpToDate,
-        false => UpdateNote::None,
-    }
+    facts.failed_run.and_then(reason_of)
 }

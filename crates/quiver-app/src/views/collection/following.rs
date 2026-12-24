@@ -141,7 +141,7 @@ mod tests {
         let shown = app.clone();
         let (view, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
         assert_eq!(drawn(&view, window), (Some(true), false));
-        click(window, "collection.follow");
+        click(window, "collection.unfollow");
         assert_eq!(drawn(&view, window), (Some(false), true));
         answers.notify_one();
         until_refused(&app, window).await;
@@ -154,7 +154,7 @@ mod tests {
         let answers = refuses_when_told(&core);
         let shown = app.clone();
         let (view, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
-        click(window, "collection.follow");
+        click(window, "collection.unfollow");
         core.wait_call(Method::Delete, FOLLOW).await;
         let page = view.downgrade();
         drop(view);

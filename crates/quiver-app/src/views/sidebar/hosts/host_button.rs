@@ -21,7 +21,10 @@ pub(in crate::views::sidebar) fn host_button(
     let status = host.status?;
     let label = model.t(keys::HOSTS);
     let is_resting = sidebar.is_resting(cx);
-    let (app, current) = (sidebar.app.clone(), sidebar.hosts.current.clone());
+    let (app, tab) = (
+        sidebar.app.clone(),
+        sidebar.hosts.tabs.of(&host.id).cloned(),
+    );
     let button = IconButton::new(HOSTS, icon_of(host.kind))
         .look(IconButtonLook::Sidebar)
         .still(is_resting)
@@ -33,8 +36,9 @@ pub(in crate::views::sidebar) fn host_button(
                 app.turn_overview(OverviewEvent::HostButton, cx);
                 app.overview.is_open()
             });
-            if is_open && matches!(event, ClickEvent::Keyboard(_)) {
-                window.focus(&current);
+            let is_opened_by_key = is_open && matches!(event, ClickEvent::Keyboard(_));
+            if let Some(tab) = tab.as_ref().filter(|_| is_opened_by_key) {
+                window.focus(tab);
             }
         })
         .child(probe(HOSTS, Kind::Button, label, !is_resting, said(status)));

@@ -52,8 +52,8 @@ async fn a_long_library_builds_only_the_cards_near_the_window(cx: &mut TestAppCo
     app.read_with(cx, |app, _| apply_scenario(app, Scenario::Extreme));
     let (_, window) = show(cx, |cx| LibraryView::new(app, cx));
     let card = |number: usize| format!("library.tile.github.com/generated/arrow-{number:05}");
-    let seen = [0, 199].map(|number| is_shown(window, &card(number)));
-    assert_eq!(seen, [true, false]);
+    let seen = [0, 198, 199].map(|number| is_shown(window, &card(number)));
+    assert_eq!(seen, [true, false, true]);
 }
 
 #[gpui::test]

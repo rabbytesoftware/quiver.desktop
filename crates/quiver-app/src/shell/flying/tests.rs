@@ -1,10 +1,13 @@
 use std::time::Duration;
 
 use gpui::{point, px, size, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
+use quiver_ui::WantedMotion;
 
 use super::super::testing::{move_to, press, HEIGHT, WIDTH};
 use super::testing::*;
 use crate::model::{AppModel, OpenedCard, Route};
+
+const BANNER_PLACE: &str = "arrow.hero:github.com/rabbyte/factorio";
 
 #[gpui::test]
 async fn a_pressed_card_grows_whole_into_the_banner_of_its_page(cx: &mut TestAppContext) {
@@ -86,4 +89,18 @@ async fn no_card_flies_while_the_first_launch_covers_the_window(cx: &mut TestApp
         assert!(!app.flight.is_under_way());
         assert_eq!(app.route(), &Route::FirstLaunch);
     });
+}
+
+#[gpui::test]
+async fn a_card_only_opens_its_page_when_less_motion_is_wanted(cx: &mut TestAppContext) {
+    let (app, cx) = library(cx).await;
+    cx.update(|_, cx| WantedMotion::Reduced.install(cx));
+    cx.run_until_parked();
+    press(CARD, cx);
+    assert!(!is_flying(&app, cx));
+    assert!(is_on_the_page(BANNER_PLACE, &app, cx));
+    app.update(cx, |app, cx| app.back(cx));
+    draw_after(Duration::ZERO, cx);
+    assert!(!is_flying(&app, cx));
+    assert!(is_on_the_page(CARD, &app, cx));
 }

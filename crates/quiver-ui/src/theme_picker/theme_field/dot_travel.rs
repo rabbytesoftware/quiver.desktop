@@ -1,6 +1,5 @@
-use std::time::Instant;
-
 use crate::motion::glide::Glide;
+use crate::motion::moment::Moment;
 use crate::motion::pace::Pace;
 use quiver_theme::gradient::ColorDot;
 
@@ -23,7 +22,7 @@ impl DotTravel {
     pub(super) fn follow(
         &mut self,
         dots: &[ColorDot],
-        now: Instant,
+        now: Moment,
     ) {
         self.retarget(dots, |glide, to| glide.go_to(to, PACE, now));
     }
@@ -42,7 +41,7 @@ impl DotTravel {
 
     pub(super) fn shown(
         &self,
-        now: Instant,
+        now: Moment,
     ) -> impl Iterator<Item = [f32; 2]> + '_ {
         self.places
             .iter()
@@ -51,7 +50,7 @@ impl DotTravel {
 
     pub(super) fn is_running(
         &self,
-        now: Instant,
+        now: Moment,
     ) -> bool {
         let mut glides = self.places.iter().flatten();
         glides.any(|glide| glide.is_running(now))
@@ -83,15 +82,16 @@ fn resting(dot: ColorDot) -> [Glide; 2] {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use quiver_theme::gradient::{Point, SpaceTheme};
 
     use super::*;
+    use crate::motion::wanted_motion::WantedMotion;
 
     type Case = (
         &'static str,
-        fn(&mut DotTravel, &[ColorDot], Instant),
+        fn(&mut DotTravel, &[ColorDot], Moment),
         u64,
         [f32; 2],
     );
@@ -121,7 +121,7 @@ mod tests {
     fn pinned(
         travel: &mut DotTravel,
         dots: &[ColorDot],
-        _: Instant,
+        _: Moment,
     ) {
         travel.pin(dots);
     }
@@ -141,8 +141,12 @@ mod tests {
         let start = Instant::now();
         for &(name, send, millis, [x, y]) in CASES {
             let mut travel = DotTravel::resting(&dots_at(300.0, 1));
-            send(&mut travel, &dots_at(100.0, 1), start);
-            let later = start + Duration::from_millis(millis);
+            let at = |millis| {
+                let after = Duration::from_millis(millis);
+                Moment::when(start + after, WantedMotion::Full)
+            };
+            send(&mut travel, &dots_at(100.0, 1), at(0));
+            let later = at(millis);
             let shown: Vec<_> = travel.shown(later).collect();
             let near = shown
                 .iter()
@@ -153,7 +157,7 @@ mod tests {
 
     #[test]
     fn a_new_dot_is_born_in_place_and_a_lifted_primary_takes_its_own() {
-        let now = Instant::now();
+        let now = Moment::when(Instant::now(), WantedMotion::Full);
         let mut travel = DotTravel::resting(&dots_at(300.0, 1));
         travel.follow(&dots_at(300.0, 2), now);
         let shown: Vec<_> = travel.shown(now).collect();

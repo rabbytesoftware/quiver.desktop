@@ -29,6 +29,11 @@ impl AppShell {
     ) -> bool {
         self.sidebar_focus.contains_focused(window, cx)
     }
+
+    pub(crate) fn shown<V: 'static>(&self) -> Option<Entity<V>> {
+        let (_, page) = self.page.as_ref()?;
+        page.clone().downcast().ok()
+    }
 }
 
 pub(super) async fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {

@@ -26,6 +26,7 @@ use quiver_state::listeners::{setup_listeners, ListenerDeps, Listeners};
 use quiver_state::persistence::{EntityCache, KeyValueStore};
 use quiver_state::queries::{Host, QueryClient};
 use quiver_state::saved_settings::SavedSettings;
+use quiver_state::settings::ConfigQueues;
 use quiver_state::store::{ArrowStore, StatusStore};
 use quiver_state::transport::ws_manager::WsManager;
 use tokio::runtime::{Handle, Runtime};
@@ -61,6 +62,7 @@ pub struct AppServices {
     pub downloads: DownloadStore,
     pub saved: SavedSettings,
     pub starts: Starts,
+    pub core_config: ConfigQueues,
     pub connections: ConnectionStore,
     pub queries: QueryClient,
     pub cache: Arc<EntityCache>,
@@ -187,6 +189,7 @@ impl AppServices {
             Arc::new(ReleaseOfThisApp::new(config.release.clone())),
             KeychainLimits::default(),
         );
+        let core_config = ConfigQueues::new(api.clone(), Handle::current());
         let arrow_windows = ArrowWindows::new(launcher, Arc::new(ArrowHosts::new()), upstream);
 
         Self {
@@ -203,6 +206,7 @@ impl AppServices {
             downloads,
             saved,
             starts,
+            core_config,
             connections,
             queries,
             cache,

@@ -1,6 +1,3 @@
-mod sent_patches;
-mod takes_patches;
-
 use gpui::{AppContext, Entity, TestAppContext};
 use quiver_state::arrow_details::invoke::ActionFailure;
 use quiver_state::core_api::{FakeCoreApi, Method};
@@ -13,8 +10,6 @@ use serde_json::json;
 use super::CoreSettings;
 use crate::model::AppModel;
 use crate::views::starting::testing::core_app;
-
-pub use sent_patches::SentPatches;
 
 pub const LONG_AGO: &str = "2026-11-01T10:00:00Z";
 pub const TODAY: &str = "2026-12-24T10:00:00Z";
@@ -42,19 +37,39 @@ pub fn check_of(part: QuiverPart) -> String {
     format!("/v0/arrow/{}", namespace_segment(part.namespace()))
 }
 
-pub async fn with_two_versions(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
-    let (app, core) = core_app(cx).await;
-    let encoded = encode_uri_component(&stable());
+fn know(
+    core: &FakeCoreApi,
+    namespace: &str,
+) {
+    let encoded = encode_uri_component(namespace);
     core.route(
         Method::Get,
         &format!("/v0/arrow/{encoded}"),
-        json!({"namespace": stable(), "name": "Quiver Core", "state": "ready", "user_installed": true}),
+        json!({
+            "namespace": namespace, "name": "Quiver", "state": "ready", "user_installed": true,
+            "resolved_ref": "v1", "available": {"ref": "v99", "commit": "c"},
+        }),
     );
     core.route(
         Method::Get,
         &format!("/v0/arrow/{encoded}/manifest"),
-        json!({"namespace": QUIVER_CORE_NAMESPACE, "name": "Quiver Core", "targets": {}}),
+        json!({"namespace": namespace, "name": "Quiver", "targets": {}}),
     );
+}
+
+pub async fn with_two_versions(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
+    let (app, core) = core_app(cx).await;
+    for part in [stable(), QuiverPart::Desktop.namespace().to_owned()] {
+        know(&core, &part);
+    }
+    list_two_versions(&app, cx);
+    (app, core)
+}
+
+pub fn list_two_versions(
+    app: &Entity<AppModel>,
+    cx: &mut TestAppContext,
+) {
     app.update(cx, |model, _| {
         let arrows = &model.services.arrows;
         let desktop = QuiverPart::Desktop.namespace().to_owned();
@@ -76,7 +91,6 @@ pub async fn with_two_versions(cx: &mut TestAppContext) -> (Entity<AppModel>, Fa
             });
         }
     });
-    (app, core)
 }
 
 pub fn core_settings(

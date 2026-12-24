@@ -79,7 +79,8 @@ freshly seeded stand-in, and `QUIVER_E2E_TEST_NAME`). Ids the views report are l
 `crates/quiver-app/src/views/README.md`; the ones the scenarios rely on beyond the screen/tile/sidebar ones are
 `sidebar.build` (state: `core <build>; app <build>`), `console.line.<n>` (label: the row text, state: `log:<level>`,
 `cmd`, `out:stdout|stderr`, `note:<tone>`), `consent` (the dialog that asks for permissions, label: its title) with
-`consent.confirm` and `consent.cancel`, `tile.<namespace>.badge` (label: the badge text) and the `[focused]`
+`consent.confirm` and `consent.cancel`, `remote.toast` (label: what it says) with
+`remote.toast.close` while it is pinned, `tile.<namespace>.badge` (label: the badge text) and the `[focused]`
 suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `connection.ready:<id>`,
 `route:<path>`.
 
@@ -98,7 +99,7 @@ tab lights it.
 | `library` | `library.filter.{all,running,updates}`, `library.filtered-empty`, `library.empty`, `library.empty.search` |
 | `recommended` | `recommended.chip.all`, `recommended.chip.<tag>`, `recommended.empty` |
 | `collections` | `collections.empty` |
-| `collection` | `collection.follow` (state `checked`), `collection.unresolved.<ns>` |
+| `collection` | `collection.follow`, `collection.unfollow` (state `checked`), `collection.unresolved.<ns>` |
 | `search` (also an app's extensions) | `search.count`, `search.sort.{relevance,name,stars}`, `search.for.field`, `search.for.clear`, `search.for.<ns>`, `search.facet.{type,tag,host}.<value>`, `search.facets.clear`, `search.shelf.{vault,network}`, `search.sources`, `search.inspector`, `search.empty`, `search.error`, `search.error.retry` |
 | `downloads` | `downloads.current.banner`, `downloads.{pause,resume,now,cancel}`, `downloads.progress`, `downloads.now.<ns>`, `downloads.cancel.<ns>`, `downloads.again.<job>`, `downloads.clear`, `downloads.empty` |
 
@@ -125,7 +126,7 @@ A row that shows a value has it as the label of `<row>.value`.
 | Under the banner | `arrow.open-settings`, `arrow.open-inspect`, `arrow.parent`, `arrow.auto-made`, `arrow.link.<link>` |
 | Side card | `arrow.version.{channel,version}` (before the arrow is in the library), `arrow.own-versions`, `arrow.build-match`, `arrow.runs-on`, `arrow.requirements`, `arrow.network`, `arrow.maintainers` |
 | Extensions | `arrow.extensions`, `arrow.extensions.search`, `arrow.extensions.kind.<kind>`, `arrow.extensions.open-in-search`, `arrow.extensions.none` |
-| Settings | `arrow.settings`, `arrow.settings.{general,variables,version,extensions,dependencies}` (state `selected`), `arrow.settings.value.<variable>` (state `value=<value>`, empty for a secret), `arrow.settings.version.{channel,version}`, `arrow.settings.{apply,cancel,close,update,uninstall,remove,ask-again}` |
+| Settings | `arrow.settings`, `arrow.settings.{general,variables,version,extensions,dependencies}` (state `selected`), `arrow.settings.value.<variable>` (state `value=<value>`, empty for a secret), `arrow.settings.version.{channel,version}`, `arrow.settings.{apply,cancel,close,update,uninstall,remove,ask-again}`, for an extension `arrow.settings.<action>.<ns>`, `arrow.settings.uninstall.<ns>` and what it offers after a refusal, `arrow.settings.<action>-anyway.<ns>` or `arrow.settings.configure.<ns>` |
 | Inspect | `arrow.inspect`, `arrow.inspect.{what-it-does,manifest}` (state `selected`), `arrow.inspect.platform`, `arrow.inspect.close` |
 
 The window of an arrow is not on the bridge. The scenarios see it in `state.dump` (`arrowWindows`) and in the tree of
@@ -152,7 +153,7 @@ Source of truth: `crates/quiver-e2e/src/protocol.rs` and `server.rs`.
 | `wait.signal` | `{signal, timeout_ms}` | waits for a named, latched app signal. Never a sleep; error `-32001` on timeout |
 | `wait.node` | `{id? , prefix?, label_contains?, state_contains?, y_lt?, y_gt?, enabled?, present, timeout_ms}` | waits for an element matching the filter to appear (or, with `present: false`, for none to match); returns the node |
 | `state.dump` | | JSON snapshot of the app state |
-| `logs.recent` | `{n}` | last `n` log lines |
+| `logs.recent` | `{n}` | last `n` lines of the app's log, as they are in its file |
 | `window.screenshot` | | `{png_base64}` |
 | `window.resize` | `{width, height}` | `{}` |
 

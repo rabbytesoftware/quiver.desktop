@@ -19,7 +19,7 @@ fn tell_once(
             }
         }
         let told = model.update(cx, |model, cx| {
-            model.show_toast_in_turn(ToastKind::Error, model.t(words), cx);
+            model.pin_toast(ToastKind::Error, model.t(words), cx);
         });
         if told.is_err() {
             log::debug!("the app closed before a toast was shown");
@@ -57,7 +57,7 @@ mod tests {
     use crate::demo::testing::demo_services;
 
     const HOST: &str = "local";
-    const A_TOAST: Duration = Duration::from_millis(2600);
+    const A_LONG_TIME: Duration = Duration::from_secs(60);
 
     fn damaged_settings() -> SavedSettings {
         let file = MemorySettingsFile::default();
@@ -91,8 +91,10 @@ mod tests {
         ] {
             let shown = app.read_with(cx, |app, _| app.toast());
             assert_eq!(shown, line.map(|line| (ToastKind::Error, line.into())));
-            cx.executor().advance_clock(A_TOAST);
+            cx.executor().advance_clock(A_LONG_TIME);
             cx.run_until_parked();
+            assert_eq!(app.read_with(cx, |app, _| app.toast()), shown);
+            app.update(cx, AppModel::close_pinned_toast);
         }
     }
 }

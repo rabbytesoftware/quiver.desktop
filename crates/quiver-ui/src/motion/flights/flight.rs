@@ -10,6 +10,7 @@ use crate::motion::flights::perch::Perch;
 use crate::motion::flights::place::Place;
 use crate::motion::flights::standing::Standing;
 use crate::motion::flights::trip::Trip;
+use crate::motion::moment::Moment;
 
 #[derive(Clone, Default)]
 pub struct Flight(Rc<RefCell<FlightState>>);
@@ -42,7 +43,7 @@ impl Flight {
         window: &Window,
         cx: &App,
     ) {
-        let now = cx.background_executor().now();
+        let now = Moment::of(cx);
         self.0.borrow_mut().begin_frame(now, window.viewport_size());
         if self.is_under_way() {
             window.request_animation_frame();

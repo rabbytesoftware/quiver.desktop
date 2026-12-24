@@ -139,7 +139,12 @@ fn heading(
         .gap(px(HEADING_GAP))
         .min_h(px(HEADING_HEIGHT))
         .child(caption(&label, cx))
-        .children(group.host.clone().map(Tag::new))
+        .children(
+            group
+                .host
+                .clone()
+                .map(|host| div().min_w_0().child(Tag::new(host))),
+        )
 }
 
 fn row(

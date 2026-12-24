@@ -1,4 +1,7 @@
+use quiver_core_client::NewRoute;
+
 use crate::i18n::{en::nav, Key};
+use crate::queries::Host;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mode {
@@ -18,37 +21,29 @@ impl Mode {
         }
     }
 
-    pub fn path(self) -> &'static str {
-        match self {
-            Self::Discover => "/",
-            Self::Library => "/library",
-            Self::Downloads => "/downloads",
-        }
-    }
-
-    pub fn lit_at(path: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|mode| mode.path() == path)
+    pub fn offered_by(host: &Host) -> Vec<Self> {
+        let is_offered = |mode: &Self| match mode {
+            Self::Discover | Self::Library => true,
+            Self::Downloads => host.supports(NewRoute::Downloads),
+        };
+        Self::ALL.into_iter().filter(is_offered).collect()
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::sync::Arc;
 
-    #[test]
-    fn only_the_page_of_a_tab_lights_it() {
-        for (path, expected) in [
-            ("/", Some(Mode::Discover)),
-            ("/library", Some(Mode::Library)),
-            ("/downloads", Some(Mode::Downloads)),
-            ("/recommended", None),
-            ("/collections", None),
-            ("/collections/github.com/a/b", None),
-            ("/search", None),
-            ("/settings", None),
-            ("/arrow/github.com/a/b", None),
-        ] {
-            assert_eq!(Mode::lit_at(path), expected, "{path}");
-        }
+    use super::*;
+    use crate::core_api::FakeCoreApi;
+
+    #[tokio::test]
+    async fn a_host_known_to_have_no_downloads_offers_no_tab_for_them() {
+        let host = Host::new(Arc::new(FakeCoreApi::new()), Arc::default());
+        assert_eq!(Mode::offered_by(&host), Mode::ALL);
+        host.lose(NewRoute::Downloads).await;
+        assert_eq!(Mode::offered_by(&host), [Mode::Discover, Mode::Library]);
+        host.connect(&host.id());
+        assert_eq!(Mode::offered_by(&host), Mode::ALL);
     }
 }

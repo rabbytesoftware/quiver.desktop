@@ -1,5 +1,6 @@
-use gpui::{App, FocusHandle, WeakFocusHandle, Window};
+use gpui::{App, FocusHandle, Window};
 
+use crate::style::tab_place::came_from::CameFrom;
 use crate::surfaces::modals::open_modal::OpenModal;
 
 const TOOK_IT_ITSELF: &str =
@@ -9,13 +10,13 @@ const TOOK_IT_ITSELF: &str =
 pub(crate) struct ModalsInWindow {
     pub this_frame: Vec<OpenModal>,
     last_frame: Vec<OpenModal>,
-    before: Option<WeakFocusHandle>,
+    before: Option<CameFrom>,
 }
 
 impl ModalsInWindow {
-    pub(crate) fn opened_from(focused: Option<FocusHandle>) -> Self {
+    pub(crate) fn opened_from(before: Option<CameFrom>) -> Self {
         Self {
-            before: focused.map(|focused| focused.downgrade()),
+            before,
             ..Self::default()
         }
     }
@@ -27,10 +28,10 @@ impl ModalsInWindow {
         if !self.last_frame.is_empty() {
             return;
         }
-        let before = self.before.as_ref().and_then(WeakFocusHandle::upgrade);
+        let before = self.before.as_ref();
         let is_inside = |modal: &OpenModal| {
-            let before = before.as_ref();
-            before.is_some_and(|before| modal.popup.contains(before, window))
+            let field = before.and_then(|before| before.control_in(&modal.popup, window));
+            field.is_some()
         };
         let is_its_own = self.this_frame.iter().any(is_inside);
         debug_assert!(!is_its_own, "{TOOK_IT_ITSELF}");
@@ -69,8 +70,11 @@ impl ModalsInWindow {
         if has_moved_on {
             return;
         }
-        match self.before.and_then(|before| before.upgrade()) {
-            Some(before) => window.focus(&before),
+        let left = self
+            .before
+            .and_then(|before| before.what_is_left(window, cx));
+        match left {
+            Some(left) => window.focus(&left),
             None => window.blur(),
         }
     }

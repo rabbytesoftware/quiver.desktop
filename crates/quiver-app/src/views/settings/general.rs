@@ -1,15 +1,15 @@
 use gpui::prelude::*;
-use gpui::{div, App, Context, Div, SharedString};
+use gpui::{div, App, Context, Div};
 use quiver_platform::clock::offset_ms;
 use quiver_state::console::build_info::BuildDescriptor;
 use quiver_state::i18n::en::{locale_meta, screens, settings as keys};
 use quiver_state::i18n::{detect_locale, normalise_preference, translate_in, Key, Params, LOCALES};
 use quiver_state::settings::preferences::load_locale;
-use quiver_state::settings::{QuiverPart, UpdateStep};
+use quiver_state::settings::{AboutLine, QuiverPart, UpdateRows, UpdateStep};
 use quiver_ui::inspect::Kind;
 use quiver_ui::{Button, IconName, Select, SelectOption};
 
-use super::part_updates::{words_of, PartUpdates, UpdateIds};
+use super::part_updates::{PartUpdates, UpdateIds};
 use super::rows::{action_button, reported, value_text, SettingRow, SettingSection};
 use super::SettingsView;
 use crate::model::{desktop_build, AppModel};
@@ -111,7 +111,7 @@ fn part_row(
     let unknown = || app.t(keys::ENGINE_SELF_UPDATE_UNKNOWN);
     let build = build_of(part, app).unwrap_or_else(unknown);
     let row = SettingRow::new(id, app.t(label)).child(value_text(format!("{id}.value"), build, cx));
-    let Some(rows) = view.core.read(cx).card(part).rows() else {
+    let Some(rows) = view.core.read(cx).updates.card(part).rows() else {
         return row;
     };
     let updates = PartUpdates {
@@ -124,22 +124,25 @@ fn part_row(
     let row = row
         .children(updates.retry_button())
         .children(updates.update_button());
-    let note = words_of(&rows.note, &app.translator);
-    match note.or_else(|| version_ahead(app, rows.available.as_deref())) {
-        Some(note) => row.described(note),
+    match line_of(&rows, app) {
+        Some(line) => row.described(line),
         None => row,
     }
 }
 
-fn version_ahead(
+fn line_of(
+    rows: &UpdateRows,
     app: &AppModel,
-    available: Option<&str>,
-) -> Option<SharedString> {
-    let version = Params::new().with("version", available?);
-    let words = app
-        .translator
-        .t_with(screens::SETTINGS_ABOUT_AHEAD, &version);
-    Some(words.into())
+) -> Option<String> {
+    let line = match rows.about_line()? {
+        AboutLine::Problem(problem) => problem.to_owned(),
+        AboutLine::Ahead(version) => {
+            let version = Params::new().with("version", version);
+            let words = screens::SETTINGS_ABOUT_AHEAD;
+            app.translator.t_with(words, &version)
+        }
+    };
+    Some(line)
 }
 
 fn updates_row(
@@ -154,16 +157,7 @@ fn check_button(
     view: &SettingsView,
     cx: &App,
 ) -> Button {
-    let settings = view.core.read(cx);
-    let checked = QuiverPart::ALL
-        .into_iter()
-        .filter(|part| {
-            settings
-                .card(*part)
-                .rows()
-                .is_some_and(|rows| rows.can_check)
-        })
-        .collect::<Vec<_>>();
+    let checked = view.core.read(cx).updates.checkable();
     let label = view.app.read(cx).t(keys::ENGINE_SELF_UPDATE_CHECK);
     let core = view.core.clone();
     let can_check = !checked.is_empty();

@@ -2,7 +2,7 @@ use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Div, FontWeight, SharedString};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ArrowIcon, Palette, TrackedText};
+use quiver_ui::{ArrowIcon, CutText, Palette, TrackedText};
 
 const HEADING: f32 = 20.0;
 const HEADING_LINE: f32 = 1.2 * HEADING;
@@ -131,18 +131,16 @@ pub fn arrow_row(
     palette: &Palette,
 ) -> Div {
     let name = div()
-        .truncate()
         .text_size(px(LABEL))
         .line_height(px(LABEL_LINE))
         .font_weight(FontWeight::SEMIBOLD)
-        .child(name);
+        .child(CutText::new(name));
     let address = div()
         .mt(px(DESCRIPTION_ABOVE))
-        .truncate()
         .font_family(FontFamily::Mono.family())
         .text_size(px(ADDRESS))
         .text_color(palette.muted_foreground)
-        .child(address);
+        .child(CutText::new(address));
     let texts = div()
         .flex()
         .flex_1()

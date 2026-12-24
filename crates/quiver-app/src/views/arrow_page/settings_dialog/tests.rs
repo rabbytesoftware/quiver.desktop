@@ -24,6 +24,8 @@ use crate::views::starting::testing::{
     press, press_key, wait_for, PicksTheLast, GAME, UNINSTALL_GAME,
 };
 
+const INSTALL_ANYWAY: &str = "arrow.settings.install-anyway.github.com/acme/maps@stable";
+const CONFIGURE: &str = "arrow.settings.configure.github.com/acme/maps@stable";
 const LIBRARY: &str = "/v0/arrow?user_installed=true";
 const ACCEPTED: u16 = 202;
 const MAPS: &str = "github.com/acme/maps@stable";
@@ -433,6 +435,7 @@ async fn an_extension_another_arrow_needs_is_not_uninstalled_from_its_row(cx: &m
 const INSTALL_MAPS: &str = "/v0/runtime/github.com%2Facme%2Fmaps%40stable/install";
 
 async fn refused_in_its_row<'a>(
+    next: &'static str,
     manifest: Value,
     cx: &'a mut TestAppContext,
 ) -> Rig<'a> {
@@ -455,23 +458,20 @@ async fn refused_in_its_row<'a>(
     turn_to(&mut rig, SettingsSection::Extensions).await;
     press(
         rig.window,
-        "arrow.settings.start.github.com/acme/maps@stable",
+        "arrow.settings.install.github.com/acme/maps@stable",
     );
     wait_for(&dialog_of(&rig), rig.window, |dialog| {
         dialog.model.extensions[0].notice.is_some()
     })
     .await;
     rig.window.run_until_parked();
-    press(
-        rig.window,
-        "arrow.settings.next.github.com/acme/maps@stable",
-    );
+    press(rig.window, next);
     rig
 }
 
 #[gpui::test]
 async fn an_extension_not_made_for_the_host_is_installed_anyway(cx: &mut TestAppContext) {
-    let rig = refused_in_its_row(json!({"targets": {}}), cx).await;
+    let rig = refused_in_its_row(INSTALL_ANYWAY, json!({"targets": {}}), cx).await;
     rig.core.wait_call(Method::Post, INSTALL_MAPS).await;
     assert!(is_open(&rig));
 }
@@ -481,7 +481,7 @@ async fn an_extension_with_a_wrong_value_leads_to_its_variables(cx: &mut TestApp
     let slots = json!({
         "name": "SLOTS", "description": "", "type": "number", "max": 10, "default": "80"
     });
-    let rig = refused_in_its_row(json!({"variables": [slots]}), cx).await;
+    let rig = refused_in_its_row(CONFIGURE, json!({"variables": [slots]}), cx).await;
     assert!(!is_open(&rig));
     rig.app.update(rig.window, |model, _| {
         assert_eq!(model.route(), &Route::arrow(MAPS));

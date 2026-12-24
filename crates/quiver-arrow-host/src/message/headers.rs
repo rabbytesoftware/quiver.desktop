@@ -1,5 +1,18 @@
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+use std::fmt;
+
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct Headers(Vec<(String, String)>);
+
+impl fmt::Debug for Headers {
+    fn fmt(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+    ) -> fmt::Result {
+        f.debug_list()
+            .entries(self.iter().map(|(name, _)| name))
+            .finish()
+    }
+}
 
 impl Headers {
     pub fn new() -> Self {
@@ -74,5 +87,13 @@ mod tests {
         assert_eq!(headers.iter().collect::<Vec<_>>(), [("accept", "c")]);
         headers.remove("Accept");
         assert!(!headers.contains("accept"));
+    }
+
+    #[test]
+    fn headers_name_themselves_and_do_not_tell_their_values() {
+        let headers: Headers = [("cookie", "session=hunter2"), ("accept", "*/*")]
+            .into_iter()
+            .collect();
+        assert_eq!(format!("{headers:?}"), r#"["cookie", "accept"]"#);
     }
 }

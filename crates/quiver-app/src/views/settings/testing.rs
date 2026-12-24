@@ -4,7 +4,7 @@ use quiver_state::core_api::{FakeCoreApi, Method};
 use quiver_state::settings::{ConfigView, QuiverPart, SettingsTab};
 use serde_json::{json, Value};
 
-use super::core::testing::{failure, SentPatches};
+use super::core::testing::failure;
 use super::core::CoreSettings;
 use super::SettingsView;
 use crate::demo::settings as demo;
@@ -14,9 +14,9 @@ use crate::views::showing::click;
 use crate::views::starting::testing::{core_app, wait_for};
 use crate::window::testing::rooted;
 
-const CONFIG: &str = "/v0/config";
-const WIDTH: f32 = 1440.0;
-const HEIGHT: f32 = 3200.0;
+pub(super) const CONFIG: &str = "/v0/config";
+pub(super) const WIDTH: f32 = 1440.0;
+pub(super) const HEIGHT: f32 = 3200.0;
 
 pub(super) struct OpenSettings<'a> {
     pub app: Entity<AppModel>,
@@ -25,15 +25,22 @@ pub(super) struct OpenSettings<'a> {
     pub api: FakeCoreApi,
     pub menu: MenuInHand,
     pub window: &'a mut VisualTestContext,
-    sent: SentPatches,
+    sent: usize,
 }
 
-fn envelope(config: &ConfigView) -> Value {
+pub(super) fn envelope(config: &ConfigView) -> Value {
     json!({
         "running": config.running,
         "configured": config.configured,
         "defaults": config.defaults,
     })
+}
+
+pub(super) fn change_all(config: &mut Value) {
+    config["netbridge"]["ephemeral_port_start"] = json!(8000);
+    config["netbridge"]["ephemeral_port_end"] = json!(9000);
+    config["logger"] = json!({"enabled": false, "level": "debug"});
+    config["arrows"]["self_update_channel"] = json!("stable");
 }
 
 impl<'a> OpenSettings<'a> {
@@ -52,15 +59,18 @@ impl<'a> OpenSettings<'a> {
         cx: &'a mut TestAppContext,
     ) -> Self {
         api.route(Method::Get, CONFIG, envelope(&demo::config()));
+        api.route(
+            Method::Patch,
+            CONFIG,
+            json!({"applied": [], "rejected": []}),
+        );
         let menu = cx.update(MenuInHand::install);
         app.update(cx, |app, cx| app.navigate(Route::Settings { tab }, cx));
         let model = app.clone();
         let (view, window) = rooted(cx, |window, cx| SettingsView::new(model, window, cx));
         window.simulate_resize(size(px(WIDTH), px(HEIGHT)));
         window.run_until_parked();
-        let sent = SentPatches::default();
         let core = view.read_with(window, |view, _| view.core.clone());
-        core.update(window, |core, _| core.raw = sent.answering());
         Self {
             app,
             view,
@@ -68,7 +78,7 @@ impl<'a> OpenSettings<'a> {
             api,
             menu,
             window,
-            sent,
+            sent: 0,
         }
     }
 
@@ -112,8 +122,8 @@ impl<'a> OpenSettings<'a> {
         found: Result<Option<String>, ActionFailure>,
     ) {
         self.core.update(self.window, |core, cx| {
-            core.card_mut(part).checked(found);
-            cx.notify();
+            core.updates.begin_check(part);
+            core.checked(part, found, cx);
         });
         self.window.run_until_parked();
     }
@@ -147,17 +157,26 @@ impl<'a> OpenSettings<'a> {
         field: &str,
         text: &str,
     ) {
-        self.press(field);
-        self.window.simulate_keystrokes("secondary-a");
-        self.window.simulate_input(text);
+        self.type_without_enter(field, text);
         self.window.simulate_keystrokes("enter");
     }
 
+    pub fn type_without_enter(
+        &mut self,
+        field: &str,
+        text: &str,
+    ) {
+        self.press(field);
+        self.window.simulate_keystrokes("secondary-a");
+        self.window.simulate_input(text);
+    }
+
     pub async fn sent(&mut self) -> Value {
-        let patch = self.sent.next().await;
+        self.sent += 1;
+        self.api.wait_calls(Method::Patch, CONFIG, self.sent).await;
         wait_for(&self.core, self.window, |core| !core.engine.loading).await;
         self.window.run_until_parked();
-        patch
+        self.api.bodies(Method::Patch, CONFIG).pop().unwrap()
     }
 
     pub fn app<T>(

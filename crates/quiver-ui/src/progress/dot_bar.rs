@@ -145,7 +145,13 @@ fn dulled(color: Hsla) -> Hsla {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
+    use gpui::{Context, Entity, TestAppContext, VisualTestContext};
+
     use super::*;
+    use crate::motion::wanted_motion::WantedMotion;
+    use crate::spinners::spinner_clock::STEP;
 
     #[test]
     fn a_paused_bar_keeps_its_brightness_order_and_loses_its_colour() {
@@ -155,5 +161,62 @@ mod tests {
             assert!((channel - wanted).abs() < 1e-3);
         }
         assert!(dulled(gpui::blue()).s < gpui::blue().s);
+    }
+
+    struct Host {
+        fraction: Option<f32>,
+        reach: Range<f32>,
+    }
+
+    impl Render for Host {
+        fn render(
+            &mut self,
+            window: &mut Window,
+            cx: &mut Context<Self>,
+        ) -> impl IntoElement {
+            let bar = DotBar {
+                fraction: self.fraction,
+                ..DotBar::new("bar", 200.0, BarNumbers::default())
+            };
+            self.reach = bar.reach(window, cx);
+            div()
+        }
+    }
+
+    fn reach_of(
+        fraction: Option<f32>,
+        after: Duration,
+        host: &Entity<Host>,
+        cx: &mut VisualTestContext,
+    ) -> Range<f32> {
+        cx.executor().advance_clock(after);
+        host.update(cx, |host, cx| {
+            host.fraction = fraction;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        host.read_with(cx, |host, _| host.reach.clone())
+    }
+
+    #[gpui::test]
+    fn progress_advances_and_only_its_way_there_is_left_out(cx: &mut TestAppContext) {
+        for (wanted, at_once) in [
+            (WantedMotion::Full, 0.0..0.2),
+            (WantedMotion::Reduced, 0.0..0.6),
+        ] {
+            cx.update(|cx| wanted.install(cx));
+            let (host, cx) = cx.add_window_view(|_, _| Host {
+                fraction: Some(0.2),
+                reach: 0.0..0.0,
+            });
+            let shown = reach_of(Some(0.6), Duration::ZERO, &host, cx);
+            assert_eq!(shown, at_once, "{wanted:?}");
+            let shown = reach_of(Some(0.6), PACE.span, &host, cx);
+            assert_eq!(shown, 0.0..0.6, "{wanted:?}");
+            let unknown = reach_of(None, Duration::ZERO, &host, cx);
+            cx.executor().advance_clock(STEP);
+            let later = host.read_with(cx, |host, _| host.reach.clone());
+            assert_ne!(later, unknown, "{wanted:?}: work still goes on");
+        }
     }
 }

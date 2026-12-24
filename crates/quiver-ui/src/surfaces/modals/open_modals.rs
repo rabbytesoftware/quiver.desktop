@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use gpui::{AnyWindowHandle, App, Context, FocusHandle, Global, Window, WindowId};
 
+use crate::style::tab_place::came_from::CameFrom;
 use crate::surfaces::modals::modals_in_window::ModalsInWindow;
 use crate::surfaces::modals::open_modal::OpenModal;
 
@@ -11,6 +12,15 @@ struct OpenModals {
 }
 
 impl Global for OpenModals {}
+
+pub fn has_open_modal(
+    window: &Window,
+    cx: &App,
+) -> bool {
+    let id = window.window_handle().window_id();
+    let modals = cx.try_global::<OpenModals>();
+    modals.is_some_and(|modals| modals.windows.contains_key(&id))
+}
 
 pub(crate) fn new_popup(
     window: &mut Window,
@@ -27,11 +37,14 @@ pub(crate) fn record(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let (id, focused) = (window.window_handle().window_id(), window.focused(cx));
+    let (id, before) = (
+        window.window_handle().window_id(),
+        CameFrom::now(window, cx),
+    );
     let windows = &mut cx.default_global::<OpenModals>().windows;
     let modals = windows
         .entry(id)
-        .or_insert_with(|| ModalsInWindow::opened_from(focused));
+        .or_insert_with(|| ModalsInWindow::opened_from(before));
     modals.this_frame.push(modal);
     if modals.this_frame.len() == 1 {
         window.defer(cx, give_the_top_one_the_keyboard);

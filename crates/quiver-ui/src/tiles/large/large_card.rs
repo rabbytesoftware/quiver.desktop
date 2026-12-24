@@ -18,6 +18,7 @@ use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
 use crate::style::palette::hsla;
 use crate::style::pressable::{ClickFn, Pressable};
+use crate::style::tab_place::keeps_place::KeepsPlace;
 use crate::text::tracked_text::TrackedText;
 use crate::text::wrapped_text::wrapping_box;
 use crate::tiles::flying::flying_art::FlyingArt;
@@ -175,10 +176,16 @@ impl LargeCard {
             .child(marked(&self.id, "name").child(name))
     }
 
-    fn words(self) -> Div {
+    fn words(
+        self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Div {
         let (fit, ink) = (self.fit, Self::ink(self.surface.as_ref()));
         let title = self.title(ink);
         let id = self.id.clone();
+        let acting = acting(self.actions, self.details);
+        let acting = acting.keeps_place(child_id(&self.id, "actions"), window, cx);
         let description = match self.notice {
             Some(notice) => notice.into_any_element(),
             None => describing(self.description, fit.description, ink).into_any_element(),
@@ -204,7 +211,7 @@ impl LargeCard {
                     .child(description),
             )
             .children(self.notes)
-            .child(acting(self.actions, self.details))
+            .child(acting)
             .child(div().mt_auto())
     }
 
@@ -295,7 +302,7 @@ impl RenderOnce for LargeCard {
             .flex()
             .w_full()
             .child(ground);
-        let words = self.words();
+        let words = self.words(window, cx);
         if fit.is_stacked {
             return card.flex_col().child(banner).child(words);
         }

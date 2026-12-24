@@ -1,6 +1,7 @@
 use gpui::Context;
 use quiver_theme::gradient::SpaceTheme;
 
+use crate::motion::moment::Moment;
 use crate::theme_picker::picker::ThemePicker;
 use crate::theme_picker::picker_event::PickerEvent;
 
@@ -19,10 +20,9 @@ impl ThemePicker {
         if self.theme == before {
             return;
         }
-        self.field
-            .follow(self.theme.field().dots(), cx.background_executor().now());
-        self.knob
-            .follow(self.theme.texture(), cx.background_executor().now());
+        let now = Moment::of(cx);
+        self.field.follow(self.theme.field().dots(), now);
+        self.knob.follow(self.theme.texture(), now);
         self.unsaved = self.is_held();
         cx.emit(self.edited());
         cx.notify();

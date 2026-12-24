@@ -1,6 +1,8 @@
 use gpui::{
-    px, size, Entity, Modifiers, MouseDownEvent, MouseUpEvent, TestAppContext, VisualTestContext,
+    point, px, size, Entity, Modifiers, MouseDownEvent, MouseUpEvent, ScrollDelta,
+    ScrollWheelEvent, TestAppContext, VisualTestContext,
 };
+use quiver_state::domain::ConnectionStatus;
 use quiver_state::library::placement::{Dragged, Landing};
 use quiver_state::library::tree::LibraryTree;
 
@@ -9,6 +11,7 @@ use super::super::testing::{
 };
 use crate::model::{AppModel, Route};
 use crate::shell::testing::tap;
+use crate::views::sidebar::Sidebar;
 
 #[gpui::test]
 async fn a_row_opens_the_page_of_its_arrow(cx: &mut TestAppContext) {
@@ -174,6 +177,143 @@ async fn the_keyboard_reaches_every_row_of_a_long_library(cx: &mut TestAppContex
     tap("enter", cx);
     let last = Route::arrow(&names[ROWS - 1]);
     app.read_with(cx, |app, _| assert_eq!(app.route(), &last));
+}
+
+#[gpui::test]
+async fn a_row_that_is_gone_leaves_the_keyboard_to_the_list(cx: &mut TestAppContext) {
+    cx.update(crate::menu::install);
+    let (app, sidebar, cx) = open(cx).await;
+    let names = ["first", "second", "third"].map(|name| format!("github.com/acme/{name}"));
+    with_rows(&app, &names, cx);
+    cx.update(|window, cx| {
+        sidebar.update(cx, |sidebar, cx| sidebar.name_folder(FOLDER, window, cx));
+    });
+    cx.run_until_parked();
+    tap("enter", cx);
+    tap("tab", cx);
+    tap("tab", cx);
+    let left = [names[0].clone(), names[2].clone()];
+    with_rows(&app, &left, cx);
+    tap("enter", cx);
+    tap("enter", cx);
+    app.read_with(cx, |app, _| assert_eq!(app.route(), &Route::Home));
+    tap("tab", cx);
+    tap("tab", cx);
+    tap("enter", cx);
+    let first = Route::arrow(&names[0]);
+    app.read_with(cx, |app, _| assert_eq!(app.route(), &first));
+}
+
+fn scroll(
+    by: f32,
+    sidebar: &Entity<Sidebar>,
+    cx: &mut VisualTestContext,
+) {
+    let offset = |cx: &VisualTestContext| {
+        sidebar.read_with(cx, |sidebar, _| sidebar.library.scroll.offset().y)
+    };
+    let before = offset(cx);
+    cx.simulate_event(ScrollWheelEvent {
+        position: point(px(100.0), px(300.0)),
+        delta: ScrollDelta::Pixels(point(px(0.0), px(by))),
+        ..ScrollWheelEvent::default()
+    });
+    cx.run_until_parked();
+    assert_eq!(f32::from(offset(cx) - before), by);
+}
+
+#[gpui::test]
+async fn a_row_that_is_scrolled_out_of_view_keeps_its_place_in_the_order(cx: &mut TestAppContext) {
+    const ROWS: usize = 200;
+    const AWAY: f32 = 4000.0;
+    cx.update(crate::menu::install);
+    let names: Vec<String> = (0..ROWS)
+        .map(|row| format!("github.com/long/{row}"))
+        .collect();
+    for (row, by) in [(1, -AWAY), (ROWS - 2, AWAY)] {
+        for (keys, reached) in [("", row), ("tab", row + 1), ("shift-tab", row - 1)] {
+            let (app, sidebar, cx) = open(cx).await;
+            cx.simulate_resize(size(px(300.0), px(500.0)));
+            with_rows(&app, &names, cx);
+            cx.update(|window, cx| {
+                sidebar.update(cx, |sidebar, cx| sidebar.name_folder(FOLDER, window, cx));
+            });
+            cx.run_until_parked();
+            tap("enter", cx);
+            (0..=row).for_each(|_| tap("tab", cx));
+            let had_it = cx.update(|window, cx| window.focused(cx));
+            scroll(by, &sidebar, cx);
+            assert_eq!(cx.update(|window, cx| window.focused(cx)), had_it);
+            keys.split_whitespace().for_each(|key| tap(key, cx));
+            tap("enter", cx);
+            let page = Route::arrow(&names[reached]);
+            app.read_with(cx, |app, _| assert_eq!(app.route(), &page, "{by} {keys}"));
+        }
+    }
+}
+
+#[gpui::test]
+async fn tab_goes_into_the_tree_at_its_first_and_its_last_row_from_far_away(
+    cx: &mut TestAppContext
+) {
+    const ROWS: usize = 200;
+    const AWAY: f32 = 4000.0;
+    cx.update(crate::menu::install);
+    let names: Vec<String> = (0..ROWS)
+        .map(|row| format!("github.com/long/{row}"))
+        .collect();
+    let (app, sidebar, cx) = open(cx).await;
+    cx.simulate_resize(size(px(300.0), px(500.0)));
+    with_rows(&app, &names, cx);
+    cx.update(|window, cx| {
+        sidebar.update(cx, |sidebar, cx| sidebar.name_folder(FOLDER, window, cx));
+    });
+    cx.run_until_parked();
+    tap("enter", cx);
+    tap("shift-tab", cx);
+    scroll(-AWAY, &sidebar, cx);
+    let was_open = is_open(&app, cx);
+    tap("tab", cx);
+    tap("enter", cx);
+    assert_ne!(is_open(&app, cx), was_open, "the folder is the first row");
+    (0..=ROWS).for_each(|_| tap("tab", cx));
+    scroll(AWAY, &sidebar, cx);
+    tap("shift-tab", cx);
+    tap("enter", cx);
+    let last = Route::arrow(&names[ROWS - 1]);
+    app.read_with(cx, |app, _| assert_eq!(app.route(), &last));
+}
+
+#[gpui::test]
+async fn retry_keeps_the_keyboard_while_the_tree_is_scrolled(cx: &mut TestAppContext) {
+    const ROWS: usize = 200;
+    cx.update(crate::menu::install);
+    let names: Vec<String> = (0..ROWS)
+        .map(|row| format!("github.com/long/{row}"))
+        .collect();
+    let (app, sidebar, cx) = open(cx).await;
+    cx.simulate_resize(size(px(300.0), px(500.0)));
+    with_rows(&app, &names, cx);
+    app.read_with(cx, |app, _| {
+        let status = &app.services.status;
+        status.set_status(ConnectionStatus::Disconnected);
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        sidebar.update(cx, |sidebar, cx| sidebar.name_folder(FOLDER, window, cx));
+    });
+    cx.run_until_parked();
+    tap("enter", cx);
+    tap("shift-tab", cx);
+    let retry = cx.update(|window, cx| window.focused(cx));
+    let is_told = sidebar.read_with(cx, |sidebar, _| sidebar.library.list.is_unreachable);
+    assert!(is_told && cx.debug_bounds("sidebar.notice.retry").is_some());
+    scroll(-4000.0, &sidebar, cx);
+    assert_eq!(cx.update(|window, cx| window.focused(cx)), retry);
+    let was_open = is_open(&app, cx);
+    tap("tab", cx);
+    tap("enter", cx);
+    assert_ne!(is_open(&app, cx), was_open, "the folder is the next row");
 }
 
 fn is_open(

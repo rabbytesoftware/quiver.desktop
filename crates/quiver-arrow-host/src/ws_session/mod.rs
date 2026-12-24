@@ -108,8 +108,7 @@ async fn run_socket(
     match upstream.open_ws(&target).await {
         Ok(relay) => Relaying { id, relay, out }.run(inbox).await,
         Err(error) => {
-            let path = target.split('?').next().unwrap_or_default();
-            log::debug!("arrow websocket {path}: {error}");
+            log::debug!("an arrow's websocket did not open: {error}");
             let _ = out.send(to_page("ws-error", &id, json!({})));
             let _ = out.send(to_page("ws-close", &id, json!({"code": 1006})));
         }

@@ -7,7 +7,7 @@
 
 use serde_json::{Map, Value};
 
-use super::engine::EngineState;
+use super::EngineState;
 use crate::i18n::en::settings as keys;
 use crate::i18n::Key;
 
@@ -245,7 +245,7 @@ pub fn parse_option(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::settings::engine::{ConfigView, Rejection};
+    use crate::settings::{ConfigView, Rejection};
     use serde_json::json;
 
     fn state(

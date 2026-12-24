@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{px, App, ClickEvent, ElementId, FontWeight, SharedString, Window};
+use gpui::{px, App, ClickEvent, ElementId, FontWeight, Hsla, SharedString, Window};
 use quiver_theme::Radius;
 
 use crate::inspect::{probe, Kind};
@@ -9,6 +9,7 @@ use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
+use crate::style::palette::Palette;
 use crate::style::pressable::{ClickFn, Pressable};
 
 const HEIGHT: f32 = 30.0;
@@ -48,6 +49,23 @@ impl NavRow {
         self.is_selected = is_selected;
         self
     }
+
+    fn state(&self) -> &'static str {
+        match self.is_selected {
+            true => "selected",
+            false => "",
+        }
+    }
+
+    fn icon_ink(
+        &self,
+        palette: &Palette,
+    ) -> Hsla {
+        match self.is_selected {
+            true => palette.foreground,
+            false => palette.muted_foreground,
+        }
+    }
 }
 
 impl RenderOnce for NavRow {
@@ -58,10 +76,7 @@ impl RenderOnce for NavRow {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let (wash, chosen) = (palette.soft, palette.soft_strong);
-        let (icon, state) = match self.is_selected {
-            true => (palette.foreground, "selected"),
-            false => (palette.muted_foreground, ""),
-        };
+        let (icon, state) = (self.icon_ink(&palette), self.state());
         let said = self.id.to_string();
         let row = Pressable {
             id: self.id,
@@ -87,5 +102,27 @@ impl RenderOnce for NavRow {
             .child(Icon::new(self.icon).color(icon))
             .child(self.label.clone())
             .child(probe(said, Kind::Tab, self.label, true, state))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use quiver_theme::gradient::Backing;
+    use quiver_theme::{Mode, Tokens};
+
+    use super::*;
+
+    #[test]
+    fn the_selected_row_says_so_and_has_a_strong_icon() {
+        let tokens = Tokens::neutral(Mode::Light, Backing::Opaque);
+        let palette = Palette::of(&tokens);
+        for (is_selected, state, ink) in [
+            (true, "selected", palette.foreground),
+            (false, "", palette.muted_foreground),
+        ] {
+            let row = NavRow::new("row", IconName::Gear, "General", |_, _, _| {});
+            let row = row.selected(is_selected);
+            assert_eq!((row.state(), row.icon_ink(&palette)), (state, ink));
+        }
     }
 }

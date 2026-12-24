@@ -1,84 +1,78 @@
+mod passing_toast;
+mod toast_lifetime;
 mod unreadable;
 mod unsaved;
 
 use std::time::Duration;
 
-use gpui::{Context, SharedString, Task};
+use gpui::{Context, SharedString};
 use quiver_ui::ToastKind;
 
 use super::AppModel;
 
+pub(super) use self::passing_toast::PassingToast;
+pub use self::toast_lifetime::ToastLifetime;
+
 const SHOWN_FOR: Duration = Duration::from_millis(2600);
 
-pub(super) struct Toast {
-    kind: ToastKind,
-    message: SharedString,
-    _end: Task<()>,
-}
-
 impl AppModel {
-    fn show_and_then(
-        &mut self,
-        kind: ToastKind,
-        message: SharedString,
-        at_its_end: fn(&mut Self),
-        cx: &mut Context<Self>,
-    ) {
-        let end = cx.spawn(async move |model, cx| {
-            cx.background_executor().timer(SHOWN_FOR).await;
-            let ended = model.update(cx, |model, cx| {
-                model.toast = None;
-                at_its_end(model);
-                model.show_waiting_toast(cx);
-                cx.notify();
-            });
-            if ended.is_err() {
-                log::debug!("the app closed while a toast was shown");
-            }
-        });
-        self.toast = Some(Toast {
-            kind,
-            message,
-            _end: end,
-        });
-        cx.notify();
-    }
-
-    fn show_waiting_toast(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) {
-        let Some((kind, message)) = self.waiting_toasts.front().cloned() else {
-            return;
-        };
-        let leave_the_queue = |model: &mut Self| drop(model.waiting_toasts.pop_front());
-        self.show_and_then(kind, message, leave_the_queue, cx);
-    }
-
     pub fn show_toast(
         &mut self,
         kind: ToastKind,
         message: impl Into<SharedString>,
         cx: &mut Context<Self>,
     ) {
-        self.show_and_then(kind, message.into(), |_| {}, cx);
+        let end = cx.spawn(async move |model, cx| {
+            cx.background_executor().timer(SHOWN_FOR).await;
+            let ended = model.update(cx, |model, cx| {
+                model.passing_toast = None;
+                cx.notify();
+            });
+            if ended.is_err() {
+                log::debug!("the app closed while a toast was shown");
+            }
+        });
+        self.passing_toast = Some(PassingToast {
+            kind,
+            message: message.into(),
+            _end: end,
+        });
+        cx.notify();
     }
 
-    pub(super) fn show_toast_in_turn(
+    pub fn pin_toast(
         &mut self,
         kind: ToastKind,
-        message: String,
+        message: impl Into<SharedString>,
         cx: &mut Context<Self>,
     ) {
-        self.waiting_toasts.push_back((kind, message.into()));
-        if self.toast.is_none() {
-            self.show_waiting_toast(cx);
+        self.pinned_toasts.push_back((kind, message.into()));
+        cx.notify();
+    }
+
+    pub fn close_pinned_toast(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        if self.toast_lifetime() != Some(ToastLifetime::Pinned) {
+            return;
         }
+        self.pinned_toasts.pop_front();
+        cx.notify();
     }
 
     pub fn toast(&self) -> Option<(ToastKind, SharedString)> {
-        let toast = self.toast.as_ref()?;
-        Some((toast.kind, toast.message.clone()))
+        match &self.passing_toast {
+            Some(toast) => Some((toast.kind, toast.message.clone())),
+            None => self.pinned_toasts.front().cloned(),
+        }
+    }
+
+    pub fn toast_lifetime(&self) -> Option<ToastLifetime> {
+        if self.passing_toast.is_some() {
+            return Some(ToastLifetime::Auto);
+        }
+        self.pinned_toasts.front().map(|_| ToastLifetime::Pinned)
     }
 }
 
@@ -88,6 +82,8 @@ mod tests {
 
     use super::*;
     use crate::demo::testing::demo_app;
+
+    const A_LONG_TIME: u64 = 60_000;
 
     fn shown_after(
         milliseconds: u64,
@@ -121,22 +117,36 @@ mod tests {
     }
 
     #[gpui::test]
-    async fn a_toast_that_waited_its_turn_and_was_cut_short_comes_again(cx: &mut TestAppContext) {
+    async fn a_pinned_toast_stays_until_it_is_closed_and_comes_back_from_under_another(
+        cx: &mut TestAppContext
+    ) {
         let app = demo_app(cx).await;
         app.update(cx, |app, cx| {
             for line in ["first", "second"] {
-                app.show_toast_in_turn(ToastKind::Error, line.into(), cx);
+                app.pin_toast(ToastKind::Error, line, cx);
             }
         });
-        let first = Some((ToastKind::Error, "first".into()));
-        assert_eq!(shown_after(2000, &app, cx), first);
+        let told = |line: &str| Some((ToastKind::Error, line.to_owned().into()));
+        assert_eq!(shown_after(A_LONG_TIME, &app, cx), told("first"));
         app.update(cx, |app, cx| app.show_toast(ToastKind::Success, "now", cx));
         let now = Some((ToastKind::Success, "now".into()));
         assert_eq!(shown_after(2000, &app, cx), now);
-        assert_eq!(shown_after(600, &app, cx), first);
-        assert_eq!(shown_after(2000, &app, cx), first);
-        let second = Some((ToastKind::Error, "second".into()));
-        assert_eq!(shown_after(600, &app, cx), second);
-        assert_eq!(shown_after(2600, &app, cx), None);
+        app.update(cx, AppModel::close_pinned_toast);
+        assert_eq!(shown_after(600, &app, cx), told("first"), "it was covered");
+        app.update(cx, AppModel::close_pinned_toast);
+        assert_eq!(shown_after(A_LONG_TIME, &app, cx), told("second"));
+        app.update(cx, AppModel::close_pinned_toast);
+        assert_eq!(shown_after(0, &app, cx), None);
+    }
+
+    #[gpui::test]
+    async fn the_toast_that_is_shown_says_how_long_it_stays(cx: &mut TestAppContext) {
+        let app = demo_app(cx).await;
+        let lifetime = |cx: &TestAppContext| app.read_with(cx, |app, _| app.toast_lifetime());
+        assert_eq!(lifetime(cx), None);
+        app.update(cx, |app, cx| app.pin_toast(ToastKind::Error, "stays", cx));
+        assert_eq!(lifetime(cx), Some(ToastLifetime::Pinned));
+        app.update(cx, |app, cx| app.show_toast(ToastKind::Error, "goes", cx));
+        assert_eq!(lifetime(cx), Some(ToastLifetime::Auto));
     }
 }

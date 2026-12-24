@@ -97,14 +97,26 @@ impl SettingsView {
         let Some(field) = self.fields.by_id.get_mut(id) else {
             return;
         };
-        let typed = field.input.read(cx).value();
-        if typed.trim() == field.held.text {
+        let Some(typed) = field.unsent(cx) else {
             return;
-        }
+        };
         let Some(patch) = field.held.setting.patch(&typed) else {
             return field.show_held(window, cx);
         };
-        field.is_sent = true;
+        field.begin_send(typed);
         self.core.update(cx, |core, cx| core.patch(patch, cx));
+    }
+
+    pub(super) fn send_what_is_left(
+        &mut self,
+        cx: &mut App,
+    ) {
+        let left = self.fields.by_id.values().filter_map(|field| {
+            let typed = field.unsent(cx)?;
+            field.held.setting.patch(&typed)
+        });
+        for patch in left.collect::<Vec<_>>() {
+            self.core.update(cx, |core, cx| core.patch(patch, cx));
+        }
     }
 }

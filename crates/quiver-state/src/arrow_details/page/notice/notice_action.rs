@@ -9,6 +9,13 @@ pub enum NoticeAction {
 }
 
 impl NoticeAction {
+    pub fn id(&self) -> String {
+        match self {
+            Self::Anyway { action, .. } => format!("{}-anyway", action.id()),
+            Self::Configure => "configure".to_owned(),
+        }
+    }
+
     pub fn label(
         &self,
         tr: &Translator,

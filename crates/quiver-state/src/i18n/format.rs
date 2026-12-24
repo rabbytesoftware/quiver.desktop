@@ -1,4 +1,5 @@
-/// `1234.5` -> `1,234.5` (grouping, at most 3 fraction digits like `Intl.NumberFormat`).
+use super::CivilTime;
+
 pub fn format_number(value: f64) -> String {
     if !value.is_finite() {
         return if value.is_nan() {
@@ -22,7 +23,6 @@ pub fn format_number(value: f64) -> String {
     }
 }
 
-/// Fixed number of fraction digits (`Intl` `minimumFractionDigits`).
 pub fn format_number_fixed(
     value: f64,
     fraction_digits: usize,
@@ -48,7 +48,6 @@ fn group_thousands(digits: &str) -> String {
     out
 }
 
-/// Takes a fraction: `0.4` -> `40%` (and `40` -> `4,000%`, as `Intl` does).
 pub fn format_percent(fraction: f64) -> String {
     format!("{}%", format_number((fraction * 100.0).round()))
 }
@@ -68,34 +67,24 @@ const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-/// Civil date (UTC) from epoch milliseconds, via Howard Hinnant's days-to-civil algorithm.
-fn civil(ms: i64) -> (i64, usize, i64, i64, i64) {
-    let secs = ms.div_euclid(1000);
-    let days = secs.div_euclid(86_400);
-    let rem = secs.rem_euclid(86_400);
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = yoe + era * 400 + i64::from(month <= 2);
-    (year, (month - 1) as usize, day, rem / 3600, rem % 3600 / 60)
+fn month_name(month: i64) -> &'static str {
+    usize::try_from(month - 1)
+        .ok()
+        .and_then(|index| MONTHS.get(index))
+        .copied()
+        .unwrap_or_default()
 }
 
-/// `Mar 5, 2026` (UTC).
 pub fn format_date(ms: i64) -> String {
-    let (year, month, day, _, _) = civil(ms);
-    format!("{} {day}, {year}", MONTHS[month])
+    let time = CivilTime::of_epoch_ms(ms);
+    format!("{} {}, {}", month_name(time.month), time.day, time.year)
 }
 
 pub fn format_time(
     ms: i64,
     has_24_hours: bool,
 ) -> String {
-    let (_, _, _, hour, minute) = civil(ms);
+    let CivilTime { hour, minute, .. } = CivilTime::of_epoch_ms(ms);
     match (has_24_hours, hour) {
         (true, _) => format!("{hour:02}:{minute:02}"),
         (false, 0) => format!("12:{minute:02} AM"),
@@ -106,8 +95,14 @@ pub fn format_time(
 }
 
 pub fn format_month_day_time(ms: i64) -> String {
-    let (_, month, day, hour, minute) = civil(ms);
-    format!("{:02}-{day:02} {hour:02}:{minute:02}", month + 1)
+    let CivilTime {
+        month,
+        day,
+        hour,
+        minute,
+        ..
+    } = CivilTime::of_epoch_ms(ms);
+    format!("{month:02}-{day:02} {hour:02}:{minute:02}")
 }
 
 #[cfg(test)]

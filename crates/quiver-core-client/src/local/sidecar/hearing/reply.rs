@@ -1,13 +1,10 @@
-use std::time::Duration;
-
-use tokio::time::timeout;
-
-use crate::transport::Transport;
 use crate::Error;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::local::sidecar) enum Reply {
     Good,
+    Starting,
+    WaitsForFolder,
     Bad,
     Refused,
     Busy,
@@ -15,33 +12,20 @@ pub(in crate::local::sidecar) enum Reply {
 }
 
 impl Reply {
-    pub async fn to(
-        method: &str,
-        path: &str,
-        within: Duration,
-        transport: &dyn Transport,
-    ) -> Self {
-        let asked = ::http::Request::builder()
-            .method(method)
-            .uri(format!("quiver://localhost{path}"))
-            .body(Vec::new());
-        let Ok(asked) = asked else {
-            return Self::Bad;
-        };
-        match timeout(within, transport.request(asked)).await {
-            Ok(Ok(answer)) if answer.status().is_success() => Self::Good,
-            Ok(Ok(_)) => Self::Bad,
-            Ok(Err(error)) => Self::of_error(&error),
-            Err(_) => Self::Silent,
-        }
-    }
-
     pub fn of_error(error: &Error) -> Self {
         match error {
             Error::Connect(_) => Self::Refused,
             Error::Busy(_) => Self::Busy,
             _ => Self::Bad,
         }
+    }
+
+    pub fn is_getting_ready(self) -> bool {
+        matches!(self, Self::Starting | Self::WaitsForFolder)
+    }
+
+    pub fn is_from_somebody(self) -> bool {
+        !matches!(self, Self::Refused | Self::Busy)
     }
 
     pub fn heard_or(

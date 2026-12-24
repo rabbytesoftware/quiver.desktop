@@ -1,6 +1,7 @@
 mod config;
 mod host;
 mod sidecar;
+mod starter_id;
 
 use std::sync::Arc;
 
@@ -14,6 +15,7 @@ pub use host::LocalHost;
 #[cfg(test)]
 pub(crate) use sidecar::testing::{Computer, Socket};
 use sidecar::SidecarManager;
+pub(crate) use starter_id::StarterId;
 
 pub(crate) fn default_config() -> ConnectionConfig {
     ConnectionConfig {

@@ -11,7 +11,7 @@ use gpui::{div, px, AnyElement, App, Context, Div, FontWeight};
 use quiver_state::arrow_details::page::SideCard;
 use quiver_state::i18n::{Key, Translator};
 use quiver_theme::FontFamily;
-use quiver_ui::{card_edge, ActiveQuiver, Palette};
+use quiver_ui::{card_edge, ActiveQuiver, CutText, Palette};
 
 use super::ArrowPageView;
 use crate::views::caption::caption;
@@ -55,20 +55,18 @@ fn mono(
 ) -> Div {
     div()
         .min_w_0()
-        .truncate()
         .font_family(FontFamily::Mono.family())
         .text_size(px(VALUE_TEXT))
         .text_color(palette.muted_foreground)
-        .child(words.into())
+        .child(CutText::new(words))
 }
 
 fn named(words: impl Into<gpui::SharedString>) -> Div {
     div()
         .min_w_0()
-        .truncate()
         .font_family(FontFamily::Mono.family())
         .font_weight(FontWeight::MEDIUM)
-        .child(words.into())
+        .child(CutText::new(words))
 }
 
 pub(super) fn side_card(

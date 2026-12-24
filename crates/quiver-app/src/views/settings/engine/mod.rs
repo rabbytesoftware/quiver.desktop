@@ -28,19 +28,23 @@ pub(super) fn engine(
     let host = host_note(app);
     let core = view.core.read(cx);
     let Some(model) = &core.model else {
-        return div().child(notes(host)).child(waiting(view, cx));
+        return div().children(notes(host)).child(waiting(view, cx));
     };
     let told = host.into_iter().chain(news(app, model));
     div()
-        .child(notes(told))
+        .children(notes(told))
         .child(ports::ports(view, model, window, cx))
         .child(logs::logs(view, model, cx))
         .child(updates::updates(view, model, cx))
         .children(command_line::command_line(view, cx))
 }
 
-fn notes(told: impl IntoIterator<Item = Note>) -> Div {
-    div().mt(px(NOTES_ABOVE)).children(told)
+fn notes(told: impl IntoIterator<Item = Note>) -> Option<Div> {
+    let told = told.into_iter().collect::<Vec<_>>();
+    if told.is_empty() {
+        return None;
+    }
+    Some(div().mt(px(NOTES_ABOVE)).children(told))
 }
 
 fn host_note(app: &AppModel) -> Option<Note> {

@@ -1,5 +1,8 @@
+use std::fmt;
+
 use super::address_problem::AddressProblem;
 use super::pairing_code::PairingCode;
+use crate::hidden::Hidden;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum AddStage {
@@ -8,7 +11,7 @@ pub enum AddStage {
     Pairing,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct AddSubmission {
     pub name: String,
     pub url: String,
@@ -39,6 +42,9 @@ impl AddConnectionForm {
         &mut self,
         url: &str,
     ) {
+        if self.url != url {
+            self.code = PairingCode::default();
+        }
         self.url = url.to_owned();
         self.found = None;
         self.checking = None;
@@ -112,6 +118,24 @@ impl AddConnectionForm {
 
     pub fn refused(&mut self) {
         self.is_adding = false;
+    }
+}
+
+impl fmt::Debug for AddSubmission {
+    fn fmt(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+    ) -> fmt::Result {
+        let Self {
+            name,
+            url: _,
+            code: _,
+        } = self;
+        f.debug_struct("AddSubmission")
+            .field("name", name)
+            .field("url", &Hidden)
+            .field("code", &Hidden)
+            .finish()
     }
 }
 
@@ -218,6 +242,31 @@ mod tests {
         assert_eq!((form.submit(), form.is_adding()), (None, true));
         form.refused();
         assert_eq!(form.submit(), wanted);
+    }
+
+    #[test]
+    fn a_submission_tells_neither_its_address_nor_its_code() {
+        let submission = AddSubmission {
+            name: "Home".into(),
+            url: "https://home:9".into(),
+            code: "123456".into(),
+        };
+        assert_eq!(
+            format!("{submission:?}"),
+            r#"AddSubmission { name: "Home", url: [hidden], code: [hidden] }"#
+        );
+    }
+
+    #[test]
+    fn a_code_is_never_sent_to_another_address() {
+        for (typed, wanted) in [("https://home:9", "123456"), ("https://other", "")] {
+            let mut form = filled();
+            form.set_url("https://home:9");
+            form.code = PairingCode::typed("123456");
+            form.back();
+            form.set_url(typed);
+            assert_eq!(form.code.digits(), wanted, "{typed}");
+        }
     }
 
     #[test]

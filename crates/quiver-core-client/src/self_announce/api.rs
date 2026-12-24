@@ -5,7 +5,7 @@ use http::{Request, StatusCode};
 use serde::Deserialize;
 
 use crate::transport::Transport;
-use crate::{Error, Result};
+use crate::{malformed, Error, Result};
 
 #[derive(Default, Deserialize)]
 struct Envelope {
@@ -73,14 +73,15 @@ pub(super) async fn call(
     })
 }
 
-/// `GET` and decode `data` as `T`.
 pub(super) async fn fetch<T: serde::de::DeserializeOwned>(
     transport: &dyn Transport,
     path: &str,
 ) -> Result<T> {
     let data = call(transport, "GET", path, None).await?;
-    serde_json::from_value(data.unwrap_or(serde_json::Value::Null))
-        .map_err(|e| Error::Protocol(format!("unexpected response from {path}: {e}")))
+    serde_json::from_value(data.unwrap_or(serde_json::Value::Null)).map_err(|e| {
+        let place = malformed(&e);
+        Error::Protocol(format!("unexpected response from {path}: {place}"))
+    })
 }
 
 #[cfg(test)]

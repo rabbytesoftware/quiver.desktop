@@ -1,4 +1,7 @@
-use gpui::{Entity, TestAppContext};
+mod failed_read;
+mod where_the_keyboard_goes;
+
+use gpui::{Entity, TestAppContext, VisualTestContext};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::page::{NoticeAction, NoticeSource, PageNotice};
 use quiver_state::arrow_details::reading::ReadFailure;
@@ -33,14 +36,22 @@ fn turn_to(
     rig: &mut PageRig<'_>,
     state: ArrowState,
 ) {
-    rig.app.update(rig.window, |model, _| {
+    turn(&rig.app, state, rig.window);
+}
+
+fn turn(
+    app: &Entity<AppModel>,
+    state: ArrowState,
+    window: &mut VisualTestContext,
+) {
+    app.read_with(window, |model, _| {
         model.services.arrows.apply_runtime_update(RuntimeUpdate {
             namespace: GAME.into(),
             state,
             ..RuntimeUpdate::default()
         });
     });
-    rig.window.run_until_parked();
+    window.run_until_parked();
 }
 
 fn is_open(
@@ -458,40 +469,4 @@ async fn a_link_opens_in_the_browser(cx: &mut TestAppContext) {
 async fn an_arrow_that_accepts_nothing_has_no_extensions(cx: &mut TestAppContext) {
     let rig = page_shown(&ALONE, json!({}), cx).await;
     assert_eq!(rig.shown().extensions, ExtensionsSection::Nothing);
-}
-
-async fn failed(
-    status: u16,
-    cx: &mut TestAppContext,
-) -> PageRig<'_> {
-    let (app, core) = core_app(cx).await;
-    core.route_error(Method::Get, &path_of(GAME), status, "not today");
-    app.update(cx, |model, _| {
-        model.demo = false;
-        let status = quiver_state::domain::ConnectionStatus::Ready;
-        model.services.status.set_status(status);
-    });
-    let rig = page_of(app, core, GAME, cx);
-    wait_for(&rig.arrow(), rig.window, |arrow| arrow.failure().is_some()).await;
-    rig.window.run_until_parked();
-    rig
-}
-
-#[gpui::test]
-async fn an_arrow_nobody_knows_leads_to_discover(cx: &mut TestAppContext) {
-    let rig = failed(404, cx).await;
-    press(rig.window, "arrow.missing.discover");
-    assert_eq!(route(&rig), Route::Home);
-}
-
-#[gpui::test]
-async fn a_refused_read_can_be_tried_again(cx: &mut TestAppContext) {
-    let rig = failed(500, cx).await;
-    let failure = rig
-        .arrow()
-        .read_with(rig.window, |arrow, _| arrow.failure());
-    assert_eq!(failure, Some(ReadFailure::Refused));
-    serve(&rig.core, GAME, json!({}));
-    press(rig.window, "arrow.error.retry");
-    wait_for(&rig.arrow(), rig.window, |arrow| arrow.page().is_some()).await;
 }

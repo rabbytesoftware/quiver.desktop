@@ -8,10 +8,10 @@ use crate::pictures::arrow_icon::ArrowIcon;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
-use crate::style::cut_short::CutShort;
 use crate::style::pressable::ClickFn;
 use crate::surfaces::tooltips::tip::tooltip;
 use crate::surfaces::tooltips::tip_ext::TipExt;
+use crate::text::cut_text::CutText;
 
 const HEIGHT: f32 = 18.0;
 const LEFT: f32 = 5.0;
@@ -92,7 +92,7 @@ impl RenderOnce for ParentBadge {
             .text_size(px(TEXT))
             .child(div().flex_none().opacity(SYMBOL_OPACITY).child(symbol))
             .child(self.icon)
-            .child(div().min_w_0().cut_short().child(self.name))
+            .child(div().min_w_0().child(CutText::new(self.name)))
             .when_some(self.tip, |badge, tip| badge.relative().tip(tooltip(tip)))
             .when_some(self.on_click, |badge, act| {
                 badge.cursor_pointer().on_click(move |event, window, cx| {

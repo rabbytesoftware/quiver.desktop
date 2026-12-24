@@ -7,3 +7,4 @@ pub(crate) mod number_text;
 pub(crate) mod one_line;
 pub(crate) mod path_part;
 pub(crate) mod search_input;
+pub(crate) mod shown_in_focus;
