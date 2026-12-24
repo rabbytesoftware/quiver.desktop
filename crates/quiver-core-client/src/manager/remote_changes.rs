@@ -1,19 +1,12 @@
 use super::device_id::device_id;
 use super::{ConnectionManager, LOCAL};
-use crate::remote::{check_remote_health, pair, RemoteConnection};
+use crate::remote::{pair, RemoteConnection};
 use crate::types::{ConnectionConfig, QuiverConnection as _};
 use crate::{Error, Result};
 
 const DEVICE_LABEL: &str = "Quiver Desktop";
 
 impl ConnectionManager {
-    pub async fn check_remote_health(
-        &self,
-        url: &str,
-    ) -> Result<String> {
-        check_remote_health(url, &self.https_only).await
-    }
-
     pub async fn add_connection(
         &self,
         name: String,

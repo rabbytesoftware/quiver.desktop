@@ -54,7 +54,9 @@ it was removed. Arrow apps now render in a wry **child webview** placed over the
 - Overlay limit: a native view paints above GPUI's pixels, so the page hides (`set_covered`) while the header's
   actions menu is open. Dialogs live on the arrow's own page, not over the pane, so they are not affected.
 - WebSocket relay (parity A2): `WsSession` (quiver-arrow-host) handles `ws-open/send/close` from the shim; the shim
-  talks through `window.ipc.postMessage`, the host answers with `evaluate_script("__arrowShimReceive(..)")`.
+  talks through `window.ipc.postMessage`, the host answers with `evaluate_script("__arrowShimReceive(..)")`. The page's
+  host is fixed when the session is made, never read from a message, and `ws_target` builds the path, so a page reaches
+  only its own arrow. A new document (`hello`) closes the sockets the one before it left open.
 - GPUI links GTK/WebKit on Linux again (the earlier "no GTK in the GPUI binary" benefit is gone).
 
 ## 2026-11-09 — Build facts found while porting
@@ -399,6 +401,8 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - While no Core answers over https, the remote isn't connected, even if a proxy leaves the health check on http. The
   error is `Error::OnlyOverHttps`. Adding or switching to such a remote is refused with "<host> redirects to https, where
   no Quiver answers".
+- That has a price. A remote whose proxy sends one path of Core's to a login page over https is Disconnected as a whole
+  until Quiver ends, also after the proxy was mended. A token over http is worse than a restart.
 - A redirect that meets the pairing code is the same. The https address is asked for its health and the code is redeemed
   there. It goes over http once at most.
 - A request that changes nothing is then sent once more, but only over https. One that changes something isn't: it may
@@ -410,6 +414,8 @@ Supersedes 2026-11-10. From the RFC of the new look:
   every further load of it without sending anything. It remembers 100 pages of an arrow, without their queries. An arrow
   with more gets no page at all over http until Quiver connects again, so the list can't grow without end.
 - Any other error over http has the address settled again before the next token: the two questions it costs are cheap.
+- A remote that moves takes every other saved remote at the same address along. They would find the redirect on their
+  own, but each only when it is switched to.
 - The transport hands a new address to an `AddressBook`. The manager's one saves it before the token goes out, and tells
   the screens once no switch is under way, so they get the right active connection. `SavedRemotes` owns the saved
   remotes and the lock every change of them is made under, because this one can come at any moment.
@@ -458,18 +464,27 @@ Supersedes 2026-11-10. From the RFC of the new look:
   Requests that fail together are one miss: a look answers every hint that came before it.
 - While it is lost it asks after 3 seconds, then after 6, 12, 24 and every 30. What a person does goes out as a request
   of its own at once, and if that is answered the watch looks at once too.
-- While no window can be seen it asks once a minute, and at once when a window comes forward. Only a first miss is still
-  followed by a second look after 3 seconds. `quiver_platform::presence` says what can be seen: macOS by the occlusion of
-  the app, Windows and X11 by which windows are minimised. Where the system doesn't say, a window counts as seen.
+- While no window can be seen it asks once a minute, and at once when a window shows again. Only a first miss is still
+  followed by a second look after 3 seconds. Where the system doesn't say what can be seen, a window counts as seen.
+- `quiver_platform::presence` knows what can be seen and tells what comes back. macOS sends notifications for both. On
+  Linux one thread keeps one connection to X and hears when a window of Quiver is minimised or restored, so nobody asks
+  the X server while an async worker waits. On Windows the windows are counted when the watch asks, a local call that
+  waits for nobody. `window_care.rs` also tells the watch when the bounds of a window are reported, which gpui does
+  when it changes its size and when it gains or loses the focus: on Windows that is how one that was restored without the
+  focus is noticed. While a window was seen all along, that costs no look.
 - The timer wakes at the next look that is due, not every few seconds, because each wake costs battery.
-- After the computer slept it looks at once: macOS sends a notification, and on Linux a `timerfd` is cancelled when the
-  wall clock jumps against the running one, which waking does. Windows needs neither. Its timers count the time asleep,
-  so the look is overdue when it wakes. A clock that is set by hand on Linux costs one look too many.
+- After the computer slept it looks at once. macOS sends a notification, Windows calls back
+  (`RegisterSuspendResumeNotification`), and on Linux a `timerfd` is cancelled when the wall clock jumps against the
+  running one, which waking does. Without that a look could be up to a minute late: on Linux, macOS and Windows 8 and
+  later a timer doesn't count the time asleep. A clock that is set by hand on Linux costs one look too many.
+- What listens to the system belongs to `Returns`, held by `app::run`. When it goes, the observers, the thread and the
+  callback go with it.
 - Sleep is also seen as a gap: more time passed on the wall clock than the computer was awake for, or the timer rang 6
-  seconds late. Then the first two misses don't count, so the network has about 6 seconds to come back before the label
-  can change. That is granted once, until Core answers again. macOS holds back the timers of an app in the background,
-  and a busy computer is late too, so a pardon for every late timer would hide a Core that is gone. For a lost
-  connection a gap starts the waits anew.
+  seconds late. After sleep the first two misses don't count, so the network has about 6 seconds to come back. The third
+  and the fourth do, so a Core that is gone shows Disconnected after about 9 seconds, plus the time the looks take. That
+  is granted once, until Core answers again. macOS holds back the timers of an app in the background, and a busy computer
+  is late too, so a pardon for every late timer would hide a Core that is gone. For a lost connection a gap starts the
+  waits anew.
 - `Disconnected` carries its reason. The keeper holds the error of the last look, and `Backend::problem` hands on the
   ones that have words of their own. The remote's row shows it. Another reason is told like another status.
 - A look makes no handshakes to find a bad certificate, as a start does: it runs again and again.

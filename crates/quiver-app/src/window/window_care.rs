@@ -10,7 +10,7 @@ use crate::services::tone_of;
 pub(super) struct WindowCare {
     memory: WindowMemory,
     place: Option<SavedWindow>,
-    _watching: [Subscription; 3],
+    _watching: [Subscription; 2],
 }
 
 impl WindowCare {
@@ -31,6 +31,7 @@ impl WindowCare {
         let mut scale = window.scale_factor();
         let moved = cx.observe_window_bounds(window, move |care, window, cx| {
             care.place = after(care.place.take(), window, cx);
+            on_shown();
             if scale == window.scale_factor() {
                 return;
             }
@@ -47,15 +48,10 @@ impl WindowCare {
             tone = tone_of(cx.quiver().mode);
             blur_behind(window, backing, tone);
         });
-        let shown = cx.observe_window_activation(window, move |_, window, _| {
-            if window.is_window_active() {
-                on_shown();
-            }
-        });
         Self {
             place: memory.read(),
             memory,
-            _watching: [moved, recoloured, shown],
+            _watching: [moved, recoloured],
         }
     }
 
@@ -132,9 +128,7 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_window_that_comes_forward_says_so_and_one_that_goes_back_does_not(
-        cx: &mut TestAppContext
-    ) {
+    fn every_change_of_focus_or_size_says_so_once(cx: &mut TestAppContext) {
         cx.update(|cx| wear(cx, Mode::Light));
         let memory = WindowMemory::of_main(Arc::new(InMemoryKeyValueStore::default()));
         let times = Rc::new(Cell::new(0));
@@ -159,7 +153,11 @@ mod tests {
             cx.run_until_parked();
             counts.push(times.get());
         }
-        assert_eq!(counts, [1, 1, 2]);
+        assert_eq!(counts, [1, 2, 3]);
+
+        let visual = VisualTestContext::from_window(window.into(), cx);
+        visual.simulate_resize(size(px(1000.0), px(700.0)));
+        assert_eq!(times.get(), 4);
     }
 
     #[gpui::test]

@@ -21,11 +21,11 @@ use tokio::task::JoinHandle;
 
 use crate::bridge::WsBridgeManager;
 use crate::local::LocalConnection;
-use crate::remote::HttpsOnly;
+use crate::remote::{check_remote_health, HttpsOnly};
 use crate::self_announce::SelfAnnounce;
 use crate::transport::Transport;
 use crate::types::{should_announce_self, ConnectionsState, CoreStatus, QuiverConnection};
-use crate::Error;
+use crate::{Error, Result};
 
 pub use active_connection::ActiveConnection;
 pub use deps::ManagerDeps;
@@ -120,8 +120,19 @@ impl ConnectionManager {
         Some(tokio::spawn(async move { hook.announce(transport).await }))
     }
 
-    pub fn look_now(&self) {
-        self.status.look_now();
+    pub fn window_shown(&self) {
+        self.status.window_shown();
+    }
+
+    pub fn computer_woke(&self) {
+        self.status.computer_woke();
+    }
+
+    pub async fn check_remote_health(
+        &self,
+        url: &str,
+    ) -> Result<String> {
+        check_remote_health(url, &self.https_only).await
     }
 
     pub fn reason_it_is_lost(&self) -> Option<Error> {

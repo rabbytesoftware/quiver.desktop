@@ -205,16 +205,16 @@ async fn a_connection_that_comes_back_says_so_and_only_a_local_one_is_announced_
 }
 
 #[tokio::test]
-async fn a_window_that_shows_asks_at_once_and_a_lost_connection_says_why() {
-    let core = Arc::new(Scripted::answering(&[false, false]));
+async fn a_computer_that_woke_asks_at_once_and_a_lost_connection_says_why() {
+    let core = Arc::new(Scripted::answering(&[false; 4]));
     let mut connection = StubConnection::new("local", Arc::default());
     connection.transport = core.clone();
     let h = harness(Box::new(connection), None);
     h.manager.start().await;
-    h.manager.look_now();
+    h.manager.computer_woke();
     core.asked.notified().await;
     assert!(h.manager.reason_it_is_lost().is_none());
-    h.hand.tick(&[Tick::Usual]);
+    h.hand.tick(&[Tick::Usual; 3]);
     h.events.told_all(3).await;
     let reason = h.manager.reason_it_is_lost();
     assert!(matches!(reason, Some(Error::Connect(_))), "{reason:?}");

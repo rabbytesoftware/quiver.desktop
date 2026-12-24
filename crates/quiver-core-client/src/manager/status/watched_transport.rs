@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use http::{Request, Response};
-use tokio::sync::Notify;
 
+use super::hints::Hints;
 use super::status_keeper::StatusKeeper;
 use crate::transport::{StreamResponse, Transport, WsStream};
 use crate::types::CoreStatus;
@@ -13,7 +13,7 @@ use crate::Result;
 pub(super) struct WatchedTransport {
     pub inner: Arc<dyn Transport>,
     pub keeper: Arc<StatusKeeper>,
-    pub doubt: Arc<Notify>,
+    pub hints: Arc<Hints>,
 }
 
 impl WatchedTransport {
@@ -23,7 +23,7 @@ impl WatchedTransport {
     ) -> Result<T> {
         let was_ready = self.keeper.status() == CoreStatus::Ready;
         if was_ready != answer.is_ok() {
-            self.doubt.notify_one();
+            self.hints.doubt();
         }
         answer
     }
@@ -70,12 +70,12 @@ mod tests {
         WatchedTransport {
             inner: Arc::new(Scripted::answering(answers)),
             keeper: Arc::new(keeper),
-            doubt: Arc::default(),
+            hints: Arc::default(),
         }
     }
 
     fn has_doubt(watched: &WatchedTransport) -> bool {
-        watched.doubt.notified().now_or_never().is_some()
+        watched.hints.come().now_or_never().is_some()
     }
 
     #[tokio::test]

@@ -1,4 +1,5 @@
 mod clock;
+mod hints;
 mod said;
 mod standing;
 mod status_keeper;
@@ -8,7 +9,6 @@ mod watched_transport;
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use tokio::sync::Notify;
 use tokio::task::JoinSet;
 
 use super::Sight;
@@ -17,6 +17,7 @@ use crate::transport::Transport;
 use crate::types::{CoreStatus, EventSink};
 use crate::Error;
 pub(super) use clock::of_the_clock;
+use hints::Hints;
 use status_keeper::StatusKeeper;
 pub(super) use ticks::{TickSource, Ticks};
 use watch::Watch;
@@ -24,7 +25,7 @@ use watched_transport::WatchedTransport;
 
 pub(super) struct Status {
     keeper: Arc<StatusKeeper>,
-    doubt: Arc<Notify>,
+    hints: Arc<Hints>,
     ticks: TickSource,
     sight: Sight,
     watch: Mutex<JoinSet<()>>,
@@ -38,7 +39,7 @@ impl Status {
     ) -> Self {
         Self {
             keeper: Arc::new(StatusKeeper::new(events)),
-            doubt: Arc::default(),
+            hints: Arc::default(),
             ticks,
             sight,
             watch: Mutex::default(),
@@ -53,8 +54,12 @@ impl Status {
         self.keeper.reason()
     }
 
-    pub fn look_now(&self) {
-        self.doubt.notify_one();
+    pub fn window_shown(&self) {
+        self.hints.shown();
+    }
+
+    pub fn computer_woke(&self) {
+        self.hints.woke();
     }
 
     pub fn begin(&self) -> u64 {
@@ -78,7 +83,7 @@ impl Status {
             announce,
             keeper: Arc::clone(&self.keeper),
             turn,
-            doubt: Arc::clone(&self.doubt),
+            hints: Arc::clone(&self.hints),
             ticks: Arc::clone(&self.ticks),
             sight: Arc::clone(&self.sight),
         };
@@ -106,7 +111,7 @@ impl Status {
         Arc::new(WatchedTransport {
             inner,
             keeper: Arc::clone(&self.keeper),
-            doubt: Arc::clone(&self.doubt),
+            hints: Arc::clone(&self.hints),
         })
     }
 }

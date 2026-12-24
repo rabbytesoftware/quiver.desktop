@@ -1,9 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use futures_util::FutureExt as _;
-use tokio::sync::Notify;
-
+use super::hints::Hints;
 use super::standing::Standing;
 use super::status_keeper::StatusKeeper;
 use super::{TickSource, Ticks};
@@ -20,7 +18,7 @@ pub(super) struct Watch {
     pub announce: Option<Arc<dyn SelfAnnounce>>,
     pub keeper: Arc<StatusKeeper>,
     pub turn: u64,
-    pub doubt: Arc<Notify>,
+    pub hints: Arc<Hints>,
     pub ticks: TickSource,
     pub sight: Sight,
 }
@@ -37,10 +35,10 @@ impl Watch {
             .await
         {
             let before = standing.status();
-            self.drop_older_hints();
+            self.hints.drop_older();
             ticks.begin(LONGEST_LOOK);
             let looked = look(self.transport.as_ref()).await;
-            if ticks.has_slept() {
+            if self.has_slept(ticks.as_ref()) {
                 standing.has_slept();
             }
             standing.has_seen(looked.is_ok());
@@ -60,20 +58,23 @@ impl Watch {
         standing: &mut Standing,
         ticks: &mut dyn Ticks,
     ) -> bool {
-        let wait = standing.wait((self.sight)());
+        let wait = standing.wait(self.hints.is_seen(&self.sight));
         let reason = tokio::select! {
-            () = self.doubt.notified(), if standing.takes_a_hint() => Some(()),
+            () = self.hints.come(), if standing.takes_a_hint() => Some(()),
             waited = ticks.wait(wait) => waited,
         };
-        match ticks.has_slept() {
+        match self.has_slept(ticks) {
             true => standing.has_slept(),
             false => standing.was_awake(),
         }
         reason.is_some()
     }
 
-    fn drop_older_hints(&self) {
-        let _dropped = self.doubt.notified().now_or_never();
+    fn has_slept(
+        &self,
+        ticks: &dyn Ticks,
+    ) -> bool {
+        self.hints.take_woken() || ticks.has_slept()
     }
 
     fn announce_again(&self) {
