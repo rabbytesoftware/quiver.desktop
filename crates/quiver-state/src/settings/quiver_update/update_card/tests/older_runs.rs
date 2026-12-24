@@ -63,13 +63,13 @@ fn a_run_is_over_with_its_job_when_the_row_was_installed_later() {
 }
 
 #[test]
-fn only_a_run_from_before_the_click_is_the_older_one() {
+fn only_a_run_the_row_told_of_before_the_click_is_the_older_one() {
     let sent = Ok(StartAnswer::Sent);
     let replaced = Err(Error::Replaced {
         namespace: ROW.into(),
     });
     for (answer, is_asked_before, is_known, is_told) in [
-        (&sent, true, false, false),
+        (&sent, true, false, true),
         (&sent, false, true, false),
         (&sent, false, false, true),
         (&replaced, true, true, true),
@@ -133,4 +133,17 @@ fn a_run_without_a_job_is_over_only_when_it_was_there_before_the_newer_job() {
             assert_eq!(problem(&card), wanted, "{known:?} {later}");
         }
     }
+}
+
+#[test]
+fn the_first_hearing_of_the_queue_tells_nothing_of_a_run_without_a_job() {
+    let run = LastReturn {
+        job_id: None,
+        ..failed_run("1")
+    };
+    let mut card = shown_card();
+    card.read_anew(detail("a1", Some(run)));
+    card.hears(vec![failed_job(2)]);
+    card.hears(vec![]);
+    assert_eq!(problem(&card), Some("exit 1".into()));
 }

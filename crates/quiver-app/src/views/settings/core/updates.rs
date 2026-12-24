@@ -22,7 +22,7 @@ impl CoreSettings {
             let entry = version_shown(&entries, part.namespace())
                 .filter(|_| part.is_updated_by(&self.host))
                 .cloned();
-            if self.updates.card_mut(part).show(entry).is_some() {
+            if self.updates.show(part, entry).is_some() {
                 self.read_detail(part, cx);
             }
         }

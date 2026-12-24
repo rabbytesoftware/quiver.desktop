@@ -55,8 +55,11 @@ impl CoreSettings {
         app: Entity<AppModel>,
         cx: &App,
     ) -> Self {
+        let host = app.read(cx).services.host.id();
+        let mut updates = QuiverUpdates::default();
+        updates.visit(&host);
         Self {
-            host: app.read(cx).services.host.id(),
+            host,
             app,
             is_config_wanted: false,
             engine: EngineState::default(),
@@ -65,7 +68,7 @@ impl CoreSettings {
             typed: Vec::new(),
             path: PathStore::default(),
             channels: None,
-            updates: QuiverUpdates::default(),
+            updates,
         }
     }
 
@@ -88,7 +91,8 @@ impl CoreSettings {
             return;
         }
         let was_wanted = self.is_config_wanted;
-        let updates = self.updates.of_another_visit();
+        let mut updates = std::mem::take(&mut self.updates);
+        updates.visit(&host);
         *self = Self {
             updates,
             ..Self::of_host(self.app.clone(), cx)

@@ -173,7 +173,6 @@ fn a_check_forgets_what_failed_and_an_update_hides_it() {
     checking.begin_check();
     let sent = UpdateCard {
         is_update_sent: true,
-        click: Some(Click::default()),
         ..failed
     };
     assert_eq!(updating, sent);
@@ -235,31 +234,6 @@ fn a_row_that_could_not_be_read_is_asked_for_again_only_when_it_changes() {
         let asked = card.show(entry(ArrowState::Ready, version));
         assert_eq!(asked.is_some(), is_asked, "{version}");
     }
-}
-
-#[test]
-fn a_card_begins_anew_with_another_row_of_the_part() {
-    let mut card = shown_card();
-    card.hears(vec![failed_job(1)]);
-    card.read_anew(detail("a1", Some(failed_run("1"))));
-    card.update_error = Some(failure());
-    let older = card.reads.begin();
-    let other = ArrowEntry {
-        version: "v1".into(),
-        ..plain("github.com/acme/app@v2")
-    };
-    assert_eq!(
-        card.show(Some(other.clone())),
-        Some(other.namespace.clone())
-    );
-    let mut wanted = UpdateCard {
-        reads: card.reads.of_another_visit(),
-        ..UpdateCard::default()
-    };
-    wanted.show(Some(other));
-    assert_eq!(card, wanted);
-    assert!(card.is_for("github.com/acme/app@v2") && !card.is_for(ROW));
-    assert!(card.reads.begin() > older);
 }
 
 #[test]

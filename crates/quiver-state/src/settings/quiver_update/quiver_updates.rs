@@ -1,19 +1,75 @@
+use std::collections::BTreeMap;
+
 use super::{AvailableVersion, NothingNew, QuiverPart, UpdateCard};
+use crate::domain::ArrowEntry;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct QuiverUpdates {
     desktop: UpdateCard,
     core: UpdateCard,
     round: Vec<QuiverPart>,
+    host: String,
+    on_their_way: BTreeMap<(String, String), UpdateCard>,
 }
 
 impl QuiverUpdates {
-    pub fn of_another_visit(&self) -> Self {
-        Self {
-            desktop: self.desktop.of_another_visit(),
-            core: self.core.of_another_visit(),
-            round: Vec::new(),
+    pub fn visit(
+        &mut self,
+        host: &str,
+    ) {
+        for part in QuiverPart::ALL {
+            let left = self.leave(part);
+            *self.card_mut(part) = UpdateCard::default().after(&left);
         }
+        self.host = host.to_owned();
+        self.round.clear();
+    }
+
+    pub fn show(
+        &mut self,
+        part: QuiverPart,
+        entry: Option<ArrowEntry>,
+    ) -> Option<String> {
+        if let Some(entry) = &entry {
+            self.turn_to(part, &entry.namespace);
+        }
+        self.card_mut(part).show(entry)
+    }
+
+    pub fn answer_came(
+        &mut self,
+        host: &str,
+        row: &str,
+    ) {
+        self.on_their_way.remove(&(host.to_owned(), row.to_owned()));
+    }
+
+    fn turn_to(
+        &mut self,
+        part: QuiverPart,
+        row: &str,
+    ) {
+        if self.card(part).row() == Some(row) {
+            return;
+        }
+        let left = self.leave(part);
+        let kept = self
+            .on_their_way
+            .remove(&(self.host.clone(), row.to_owned()));
+        *self.card_mut(part) = kept.unwrap_or_default().after(&left);
+    }
+
+    fn leave(
+        &mut self,
+        part: QuiverPart,
+    ) -> UpdateCard {
+        let left = self.card(part).clone();
+        if let Some(row) = left.row().filter(|_| left.is_update_sent) {
+            let key = (self.host.clone(), row.to_owned());
+            self.on_their_way
+                .insert(key, left.clone().while_it_is_away());
+        }
+        left
     }
 
     pub fn card(
@@ -88,7 +144,7 @@ mod tests {
     use super::super::{ReadRow, Release};
     use super::*;
     use crate::arrow_details::invoke::ActionFailure;
-    use crate::domain::{ArrowEntry, ArrowState};
+    use crate::domain::ArrowState;
     use crate::library::fixtures::plain;
     use QuiverPart::{Core, Desktop};
 
@@ -105,7 +161,7 @@ mod tests {
         QuiverUpdates {
             desktop: card(),
             core: card(),
-            round: Vec::new(),
+            ..QuiverUpdates::default()
         }
     }
 
@@ -204,9 +260,58 @@ mod tests {
             let updates = QuiverUpdates {
                 desktop,
                 core,
-                round: Vec::new(),
+                ..QuiverUpdates::default()
             };
             assert_eq!(updates.checkable(), checkable, "{updates:?}");
+        }
+    }
+
+    fn row(namespace: &str) -> Option<ArrowEntry> {
+        Some(ArrowEntry {
+            version: "v1".into(),
+            ..plain(namespace)
+        })
+    }
+
+    const A: &str = "github.com/acme/app@v1";
+    const B: &str = "github.com/acme/app@v2";
+
+    fn shown_on(host: &str) -> QuiverUpdates {
+        let mut updates = QuiverUpdates::default();
+        updates.visit(host);
+        assert_eq!(updates.show(Core, row(A)), Some(A.into()));
+        updates
+    }
+
+    #[test]
+    fn a_card_begins_anew_with_another_row_of_the_part() {
+        let mut updates = shown_on("local");
+        updates.card_mut(Core).begin_check();
+        let older = updates.card_mut(Core).reads.begin();
+        assert_eq!(updates.show(Core, row(B)), Some(B.into()));
+        let card = updates.card_mut(Core);
+        assert!(card.is_for(B) && !card.is_for(A) && !card.is_check_sent);
+        assert!(card.reads.begin() > older);
+    }
+
+    #[test]
+    fn an_update_on_its_way_is_kept_for_its_row_and_its_host() {
+        for (row_between, host_between) in [(B, "local"), (A, "lab"), (B, "lab")] {
+            for has_answer in [false, true] {
+                let mut updates = shown_on("local");
+                updates.card_mut(Core).begin_update();
+                updates.visit(host_between);
+                updates.show(Core, row(row_between));
+                let is_the_same = (row_between, host_between) == (A, "local");
+                assert_eq!(updates.card(Core).is_update_sent, is_the_same);
+                if has_answer {
+                    updates.answer_came("local", A);
+                }
+                updates.visit("local");
+                assert_eq!(updates.show(Core, row(A)), Some(A.into()));
+                let is_on_its_way = updates.card(Core).is_update_sent;
+                assert_eq!(is_on_its_way, !has_answer, "{row_between} {host_between}");
+            }
         }
     }
 }

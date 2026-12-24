@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
-use super::row_reads::Click;
-use super::{update_rows, NewestJob, ReadRow, Release, RowReads, UpdateFacts, UpdateRows};
+use super::{
+    update_rows, HeardJobs, NewestJob, ReadRow, Release, RowReads, UpdateFacts, UpdateRows,
+};
 use crate::arrow_details::invoke::{ActionFailure, StartAnswer};
 use crate::arrow_details::tries::ClosedRun;
-use crate::console::frames::parse_rfc3339_ms;
-use crate::domain::{ArrowDetail, ArrowEntry, ArrowState, LastReturn, Outcome};
+use crate::domain::{ArrowDetail, ArrowEntry, ArrowState, DownloadJob, LastReturn, Outcome};
 use crate::downloads::HostDownloads;
 use crate::i18n::Translator;
 use crate::{Error, Result};
@@ -24,22 +24,38 @@ pub struct UpdateCard {
     pub newest_job: NewestJob,
     pub reads: RowReads,
     shown: Option<String>,
-    newest_queued_at: Option<i64>,
+    heard: HeardJobs,
     is_run_closed: bool,
     read_for: Option<(ArrowState, String)>,
     seen_version: String,
     has_found_nothing: bool,
     was_queue_read: bool,
     has_job_since_click: bool,
-    click: Option<Click>,
+    run_at_click: Option<LastReturn>,
 }
 
 impl UpdateCard {
-    pub fn of_another_visit(&self) -> Self {
+    pub fn after(
+        self,
+        other: &Self,
+    ) -> Self {
         Self {
-            reads: self.reads.of_another_visit(),
-            ..Self::default()
+            reads: self.reads.after(&other.reads),
+            ..self
         }
+    }
+
+    pub fn while_it_is_away(self) -> Self {
+        Self {
+            read_for: None,
+            is_check_sent: false,
+            has_found_nothing: false,
+            ..self
+        }
+    }
+
+    pub fn row(&self) -> Option<&str> {
+        self.shown.as_deref()
     }
 
     pub fn show(
@@ -47,8 +63,7 @@ impl UpdateCard {
         entry: Option<ArrowEntry>,
     ) -> Option<String> {
         let namespace = entry.as_ref().map(|entry| entry.namespace.clone());
-        if namespace.is_some() && namespace != self.shown {
-            *self = self.of_another_visit();
+        if namespace.is_some() {
             self.shown = namespace.clone();
         }
         let seen = entry
@@ -100,22 +115,20 @@ impl UpdateCard {
         let nothing_read = HostDownloads::default();
         let downloads = read.unwrap_or(&nothing_read);
         let jobs = downloads.queue.jobs.iter();
-        let newest = jobs
-            .filter(|job| job.concerns(&entry.namespace))
-            .max_by_key(|job| parse_rfc3339_ms(&job.queued_at));
-        let queued_at = newest.and_then(|job| parse_rfc3339_ms(&job.queued_at));
-        let is_an_older_one = queued_at < self.newest_queued_at;
-        let has_moved_on = queued_at > self.newest_queued_at;
-        let is_active = newest.is_some_and(|job| job.stage.is_active());
-        let has_newer_job = has_moved_on && (is_active || self.was_queue_read);
-        self.newest_job = match is_an_older_one {
-            true => NewestJob::NoneOfTheRow,
-            false => NewestJob::of(entry, downloads, name_of, tr),
-        };
-        if let Some(newest) = newest.filter(|_| has_moved_on) {
+        let jobs: Vec<&DownloadJob> = jobs.filter(|job| job.concerns(&entry.namespace)).collect();
+        let begun = self.heard.begun(&jobs);
+        let newest = self.heard.newest_among(&jobs);
+        let has_newer_job = begun.is_some_and(|job| job.stage.is_active() || self.was_queue_read);
+        self.newest_job = newest.map_or(NewestJob::NoneOfTheRow, |job| {
+            NewestJob::of(job, entry, downloads, name_of, tr)
+        });
+        if let Some(newest) = newest {
             self.reads.end_runs_but_that_of(&newest.id);
-            self.newest_queued_at = queued_at;
         }
+        if begun.is_some() && self.was_queue_read {
+            self.reads.end_the_run_without_a_job();
+        }
+        self.heard.hear(&jobs);
         self.is_run_closed = self.last_run().is_some_and(|last| {
             let job = last.job_id.as_ref();
             let is_job_closed = job.is_some_and(|job| downloads.closed_failures.contains(job));
@@ -166,9 +179,8 @@ impl UpdateCard {
     pub fn begin_update(&mut self) {
         self.is_update_sent = true;
         self.has_job_since_click = false;
-        let known = self.entry.as_ref();
-        let known = known.and_then(|entry| entry.last_return.as_ref());
-        self.click = Some(self.reads.click(known));
+        let entry = self.entry.as_ref();
+        self.run_at_click = entry.and_then(|entry| entry.last_return.clone());
     }
 
     pub fn begin_check(&mut self) {
@@ -210,9 +222,9 @@ impl UpdateCard {
         if Self::has_begun(answer) || is_told_here {
             self.forget_errors();
         }
-        let click = self.click.take();
-        if let Some(click) = click.filter(|_| Self::has_begun(answer)) {
-            self.reads.end_runs_before(click);
+        let known = self.run_at_click.take();
+        if let Some(known) = known.filter(|_| Self::has_begun(answer)) {
+            self.reads.end(&known);
         }
         let error = Self::error_of(answer);
         let has_no_status = error.as_ref().is_some_and(|error| error.status.is_none());

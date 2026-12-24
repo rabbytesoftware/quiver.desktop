@@ -134,6 +134,14 @@ fn tell(
     answer: Result<StartAnswer>,
     cx: &mut App,
 ) {
+    if let Some(settings) = settings.upgrade() {
+        settings.update(cx, |settings, _| {
+            let StartRequest {
+                host, namespace, ..
+            } = &asked.request;
+            settings.updates.answer_came(host, namespace);
+        });
+    }
     let Some(settings) = showing(settings, part, &asked.request, cx) else {
         return app.update(cx, |model, cx| starting::finish(model, asked, answer, cx));
     };
@@ -144,6 +152,8 @@ fn tell(
 
 #[cfg(test)]
 mod tests {
+    use std::future::pending;
+
     use gpui::TestAppContext;
     use quiver_state::arrow_details::invoke::ActionFailure;
     use quiver_state::consent::ConsentQuestion;
@@ -321,5 +331,31 @@ mod tests {
         app.update(cx, |model, cx| model.navigate(Route::Library, cx));
         wait_for(&app, cx, |model| model.toast().is_some()).await;
         app.read_with(cx, |model, _| assert_eq!(model.route(), &Route::Library));
+    }
+
+    #[gpui::test]
+    async fn an_update_on_its_way_is_not_offered_again_after_another_host(cx: &mut TestAppContext) {
+        for has_answer in [false, true] {
+            let (app, core) = with_two_versions(cx);
+            core.route_fn(Method::Post, &update_of(&stable()), |_| pending());
+            let settings = core_settings(app.clone(), cx);
+            settings.update(cx, |settings, cx| {
+                settings.take(UpdateStep::Update, CORE, cx);
+            });
+            core.wait_call(Method::Post, &update_of(&stable())).await;
+            let host = app.read_with(cx, |app, _| app.services.host.clone());
+            host.enter("lab");
+            wait_for(&settings, cx, |settings| settings.host == "lab").await;
+            let is_sent = |settings: &CoreSettings| settings.updates.card(CORE).is_update_sent;
+            assert!(!settings.read_with(cx, |settings, _| is_sent(settings)));
+            if has_answer {
+                let shown = settings.downgrade();
+                cx.update(|cx| tell(&app, &shown, CORE, asked(), Ok(StartAnswer::Sent), cx));
+            }
+            host.enter("local");
+            wait_for(&settings, cx, |settings| settings.host == "local").await;
+            let is_on_its_way = settings.read_with(cx, |settings, _| is_sent(settings));
+            assert_eq!(is_on_its_way, !has_answer);
+        }
     }
 }

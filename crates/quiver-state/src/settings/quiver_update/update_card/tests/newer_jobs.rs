@@ -86,3 +86,29 @@ fn a_queue_that_is_read_late_ends_no_answer() {
     card.hears(vec![failed_job(1)]);
     assert_eq!(problem(&card), Some("nope".into()));
 }
+
+#[test]
+fn a_job_is_newer_though_the_clock_of_core_went_back() {
+    let mut card = shown_card();
+    card.read_anew(detail("a1", None));
+    card.hears(vec![failed_job(2)]);
+    card.update_error = Some(failure());
+    card.hears(vec![failed_job(2), job(1, ROW)]);
+    assert_eq!(problem(&card), None);
+    card.hears(vec![failed_job(2), failed_job(1)]);
+    assert_eq!(card.newest_job.failed_update().unwrap().job, "1");
+}
+
+#[test]
+fn a_job_that_fails_after_the_newer_one_has_left_is_told() {
+    for between in [vec![], vec![vec![job(1, ROW)]]] {
+        let mut card = shown_card();
+        card.read_anew(detail("a1", None));
+        card.hears(vec![job(1, ROW), job(2, ROW)]);
+        for jobs in between {
+            card.hears(jobs);
+        }
+        card.hears(vec![failed_job(1)]);
+        assert_eq!(problem(&card), Some("wrong checksum".into()));
+    }
+}
