@@ -157,3 +157,6 @@ On that branch the tests of the arrow page's dialog (`views/arrow_page/settings_
 
 ## 21:58Z
 Settings: leave claude/atlantis-shell at 0be02c42 for now, 7d3e79a5 gets one more mend. Its hash is named here when it is ready.
+
+## 22:06Z
+Windows: 400fcb7c is the last one, on top of 3c25c252 (tests, and `env -u WAYLAND_DISPLAY` in the Makefile and ci.yml). Take that hash.
