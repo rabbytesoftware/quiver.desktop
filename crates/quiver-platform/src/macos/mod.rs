@@ -1,3 +1,4 @@
+mod about_panel;
 mod frost;
 mod host_view;
 mod kept_view;
@@ -10,6 +11,7 @@ mod page_ui;
 mod tone;
 mod window_buttons;
 
+pub use about_panel::show_about_panel;
 pub use frost::frost_window;
 pub use host_view::HostView;
 pub use kept_view::KeptView;

@@ -4,6 +4,7 @@ actions!(
     quiver,
     [
         Quit,
+        ShowAbout,
         HideApp,
         HideOthers,
         ShowAll,

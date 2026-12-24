@@ -1,8 +1,8 @@
-use gpui::{Menu, MenuItem, OsAction};
+use gpui::{Menu, MenuItem, OsAction, SystemMenuType};
 use quiver_platform::menu::{macos_menu, MenuAction, MenuItemSpec, SubmenuSpec};
 
 use super::actions::{
-    CloseWindow, Copy, Cut, HideApp, HideOthers, Minimize, OpenSettings, Paste, Quit, SelectAll,
+    CloseWindow, Copy, Cut, HideApp, HideOthers, Minimize, Paste, Quit, SelectAll, ShowAbout,
     ShowAll,
 };
 
@@ -39,7 +39,8 @@ fn item(
         MenuAction::Copy => MenuItem::os_action(label, Copy, OsAction::Copy),
         MenuAction::Paste => MenuItem::os_action(label, Paste, OsAction::Paste),
         MenuAction::SelectAll => MenuItem::os_action(label, SelectAll, OsAction::SelectAll),
-        MenuAction::About | MenuAction::Services => MenuItem::action(label, OpenSettings),
+        MenuAction::About => MenuItem::action(label, ShowAbout),
+        MenuAction::Services => MenuItem::os_submenu(label, SystemMenuType::Services),
     }
 }
 
@@ -78,5 +79,18 @@ mod tests {
             })
             .collect();
         assert_eq!(system, ["Cut", "Copy", "Paste", "Select All"]);
+    }
+
+    #[test]
+    fn about_and_services_are_the_system_s_own_and_open_no_settings() {
+        let menus = menus();
+        let [MenuItem::Action { name, action, .. }, _, MenuItem::SystemMenu(services), ..] =
+            menus[0].items.as_slice()
+        else {
+            panic!("the first menu starts with About and Services");
+        };
+        assert_eq!(name.as_ref(), "About Quiver");
+        assert!(action.partial_eq(&ShowAbout));
+        assert_eq!(services.name.as_ref(), "Services");
     }
 }

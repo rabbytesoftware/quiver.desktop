@@ -9,7 +9,7 @@ pub use actions::*;
 pub use bindings::ARROW_WINDOW;
 
 use crate::model::{app_model, navigate, Route};
-use crate::window::{close_window, quit_soon, ClosedBy};
+use crate::window::{bring_main_forward, close_window, quit_soon, ClosedBy};
 
 pub fn install(cx: &mut App) {
     cx.bind_keys(bindings::bindings());
@@ -23,6 +23,7 @@ pub fn install(cx: &mut App) {
 
 fn handle_app(cx: &mut App) {
     cx.on_action(|_: &Quit, cx| quit_soon(cx));
+    cx.on_action(|_: &ShowAbout, _| show_about());
     cx.on_action(|_: &HideApp, cx| cx.hide());
     cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
     cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
@@ -39,6 +40,7 @@ fn handle_shell(cx: &mut App) {
     cx.on_action(|_: &GoBack, cx| app_model(cx).update(cx, |model, cx| model.back(cx)));
     cx.on_action(|_: &GoForward, cx| app_model(cx).update(cx, |model, cx| model.forward(cx)));
     cx.on_action(|_: &OpenSettings, cx| {
+        bring_main_forward(cx);
         navigate(
             cx,
             Route::Settings {
@@ -53,6 +55,14 @@ fn handle_shell(cx: &mut App) {
         });
     });
 }
+
+#[cfg(target_os = "macos")]
+fn show_about() {
+    quiver_platform::macos::show_about_panel();
+}
+
+#[cfg(not(target_os = "macos"))]
+fn show_about() {}
 
 fn in_active_window(
     cx: &mut App,

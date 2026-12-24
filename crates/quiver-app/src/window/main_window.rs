@@ -62,6 +62,14 @@ pub fn open_main_window(
     Some(main)
 }
 
+pub fn bring_main_forward(cx: &mut App) {
+    let Some(&MainWindow(main)) = cx.try_global::<MainWindow>() else {
+        return;
+    };
+    main.update(cx, |_, window, _| window.activate_window())
+        .ok();
+}
+
 fn dress(
     pages: Arc<EmbeddedPages>,
     cx: &mut App,
