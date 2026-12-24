@@ -559,7 +559,10 @@ that does nothing, because the same arrow can be on both hosts.
 
 GPUI sends a key to what has the focus, or else to the outermost element, which is outside `Root`. So `Root` never heard
 Tab before the first click, or after what had the focus was gone. `menu/bindings.rs` binds Tab and Shift-Tab for that
-case, and a deeper binding still wins.
+case. A binding without a context counts as the deepest one, so it also acts where `Root`'s own would. Both do the same.
+
+In an arrow's own window Tab belongs to the page: there it gives the page the keyboard, whatever of Quiver has the focus.
+When what had the focus is gone, that window takes it back itself, or the key would go to Quiver's buttons.
 
 GPUI takes a window out of its list while it handles a key. A command that asked for its window there got none, so Close
 and Minimise did nothing. `in_active_window` now runs them right after the key.

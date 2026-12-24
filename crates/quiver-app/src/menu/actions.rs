@@ -16,6 +16,7 @@ actions!(
         ToggleConsole,
         FocusNext,
         FocusPrevious,
+        FocusPage,
         ReloadPage,
         Cut,
         Copy,
