@@ -67,6 +67,7 @@ impl Removal {
             log::warn!("{} is on {}, which is not in use", self.arrow, self.host);
             return self.tell_another_host(model, cx);
         }
+        self.from.close_its_dialog(model, cx);
         match self.kind {
             Kind::Uninstall => {
                 let remove = |starts: Starts, host: String, arrow: String| async move {

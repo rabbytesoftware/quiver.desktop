@@ -6,6 +6,7 @@ use crate::model::{AppModel, Route};
 pub enum AskedFrom {
     Page(Route),
     PageOfTheArrow(Route),
+    DialogOfTheArrow { page: Route, dialog: &'static str },
     Modal(&'static str),
 }
 
@@ -18,12 +19,34 @@ impl AskedFrom {
         Self::PageOfTheArrow(model.route().clone())
     }
 
+    pub fn dialog_of_the_arrow(
+        model: &AppModel,
+        dialog: &'static str,
+    ) -> Self {
+        Self::DialogOfTheArrow {
+            page: model.route().clone(),
+            dialog,
+        }
+    }
+
+    pub(super) fn close_its_dialog(
+        &self,
+        model: &mut AppModel,
+        cx: &mut Context<AppModel>,
+    ) {
+        if let Self::DialogOfTheArrow { dialog, .. } = self {
+            model.close_modal(dialog, cx);
+        }
+    }
+
     pub(super) fn is_page_in(
         &self,
         model: &AppModel,
     ) -> bool {
         match self {
-            Self::Page(route) | Self::PageOfTheArrow(route) => model.route() == route,
+            Self::Page(page) | Self::PageOfTheArrow(page) | Self::DialogOfTheArrow { page, .. } => {
+                model.route() == page
+            }
             Self::Modal(_) => false,
         }
     }
