@@ -6,8 +6,9 @@ use gtk::glib::prelude::{Cast as _, ObjectExt as _};
 use gtk::prelude::{
     DialogExt as _, GtkWindowExt as _, MessageDialogExt as _, StyleContextExt as _, WidgetExt as _,
 };
+use quiver_platform::linux::WindowShield;
 use quiver_ui::{
-    ActiveQuiver as _, AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight, OpenNotice,
+    ActiveQuiver as _, AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight, OpenAlert,
     SightFn,
 };
 use tokio::sync::oneshot;
@@ -19,13 +20,16 @@ const DESTRUCTIVE: &str = "destructive-action";
 const SUGGESTED: &str = "suggested-action";
 const ACCESS_KEYS: &str = "use-underline";
 
-pub(super) async fn ask(
-    request: &AlertRequest,
-    cx: &mut AsyncWindowContext,
-) -> Option<AlertAnswer> {
-    let request = request.clone();
-    let response = response_to(move || dialog_for(&request), cx).await?;
-    Some(answer_of(response))
+pub(super) fn ask(
+    request: AlertRequest,
+    answered: impl FnOnce(Option<AlertAnswer>, &mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) -> OpenAlert {
+    let on_response = |response: Option<_>, window: &mut Window, cx: &mut App| {
+        answered(response.map(answer_of), window, cx);
+    };
+    open(move || dialog_for(&request), on_response, window, cx)
 }
 
 pub(super) fn tell(
@@ -33,19 +37,32 @@ pub(super) fn tell(
     on_sight: SightFn,
     window: &mut Window,
     cx: &mut App,
-) -> OpenNotice {
+) -> OpenAlert {
+    let on_response = |response, window: &mut Window, cx: &mut App| {
+        on_sight(sight_of(response), window, cx);
+    };
+    open(move || dialog_telling(&notice), on_response, window, cx)
+}
+
+fn open(
+    dialog: impl FnOnce() -> gtk::MessageDialog + Send + 'static,
+    on_response: impl FnOnce(Option<gtk::ResponseType>, &mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) -> OpenAlert {
     let (end, ended) = oneshot::channel();
     let dialog = move || {
-        let dialog = dialog_telling(&notice);
+        let dialog = dialog();
         close_when(ended, &dialog);
         dialog
     };
-    let telling = window.spawn(cx, async move |cx| {
-        let sight = sight_of(response_to(dialog, cx).await);
-        cx.update(|window, cx| on_sight(sight, window, cx)).ok();
+    let showing = window.spawn(cx, async move |cx| {
+        let response = response_to(dialog, cx).await;
+        cx.update(|window, cx| on_response(response, window, cx))
+            .ok();
     });
-    telling.detach();
-    OpenNotice::ended_by(move || drop(end))
+    showing.detach();
+    OpenAlert::ended_by(move || drop(end))
 }
 
 fn sight_of(response: Option<gtk::ResponseType>) -> AlertSight {
@@ -91,7 +108,7 @@ async fn response_to(
 
 fn show(
     dialog: &gtk::MessageDialog,
-    parent: Option<u64>,
+    parent: Option<u32>,
     reply: oneshot::Sender<gtk::ResponseType>,
 ) {
     let reply = Cell::new(Some(reply));
@@ -104,6 +121,7 @@ fn show(
     dialog.realize();
     if let Some(parent) = parent {
         keep_over(dialog, parent);
+        shield_until_it_ends(dialog, parent);
     }
     dialog.show_all();
     dialog.present();
@@ -148,15 +166,23 @@ fn add(
 
 fn keep_over(
     dialog: &gtk::MessageDialog,
-    parent: u64,
+    parent: u32,
 ) {
     let Ok(display) = dialog.display().downcast::<gdkx11::X11Display>() else {
         return;
     };
-    let parent = gdkx11::X11Window::foreign_new_for_display(&display, parent);
+    let parent = gdkx11::X11Window::foreign_new_for_display(&display, parent.into());
     if let Some(window) = dialog.window() {
         window.set_transient_for(parent.upcast_ref());
     }
+}
+
+fn shield_until_it_ends(
+    dialog: &gtk::MessageDialog,
+    parent: u32,
+) {
+    let shield = Cell::new(WindowShield::over(parent));
+    dialog.connect_destroy(move |_| drop(shield.take()));
 }
 
 fn look_of(role: AlertRole) -> &'static str {

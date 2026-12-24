@@ -11,7 +11,7 @@ mod task_dialog;
 
 use gpui::{App, Window};
 use quiver_ui::{
-    AlertAnswer, AlertNotice, AlertRequest, AnswerFn, OpenNotice, SightFn, SystemAlert,
+    AlertAnswer, AlertNotice, AlertRequest, AnswerFn, OpenAlert, SightFn, SystemAlert,
 };
 
 #[cfg(target_os = "linux")]
@@ -32,15 +32,15 @@ impl SystemAlert for NativeAlert {
         on_answer: AnswerFn,
         window: &mut Window,
         cx: &mut App,
-    ) {
-        let asking = window.spawn(cx, async move |cx| {
-            let answer = ask(&request, cx).await.unwrap_or_else(|| {
+    ) -> OpenAlert {
+        let answered = |answer: Option<AlertAnswer>, window: &mut Window, cx: &mut App| {
+            let answer = answer.unwrap_or_else(|| {
                 log::warn!("the system alert could not be shown");
                 AlertAnswer::Cancel
             });
-            cx.update(|window, cx| on_answer(answer, window, cx)).ok();
-        });
-        asking.detach();
+            on_answer(answer, window, cx);
+        };
+        ask(request, answered, window, cx)
     }
 
     fn tell(
@@ -49,7 +49,7 @@ impl SystemAlert for NativeAlert {
         on_sight: SightFn,
         window: &mut Window,
         cx: &mut App,
-    ) -> OpenNotice {
+    ) -> OpenAlert {
         tell(notice, on_sight, window, cx)
     }
 }

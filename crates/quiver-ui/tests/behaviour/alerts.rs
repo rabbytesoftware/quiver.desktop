@@ -4,7 +4,7 @@ use std::rc::Rc;
 use gpui::{App, Empty, TestAppContext, Window};
 use quiver_ui::{ask_first, install_alert, tell_in_alert};
 use quiver_ui::{
-    AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight, AnswerFn, OpenNotice, SightFn,
+    AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight, AnswerFn, OpenAlert, SightFn,
     SystemAlert,
 };
 
@@ -21,9 +21,10 @@ impl SystemAlert for Answers {
         on_answer: AnswerFn,
         window: &mut Window,
         cx: &mut App,
-    ) {
+    ) -> OpenAlert {
         self.heard.borrow_mut().push(request);
         on_answer(self.with, window, cx);
+        OpenAlert::default()
     }
 
     fn tell(
@@ -32,10 +33,10 @@ impl SystemAlert for Answers {
         on_sight: SightFn,
         window: &mut Window,
         cx: &mut App,
-    ) -> OpenNotice {
+    ) -> OpenAlert {
         self.told.borrow_mut().push(notice);
         on_sight(AlertSight::Seen, window, cx);
-        OpenNotice::default()
+        OpenAlert::default()
     }
 }
 
@@ -54,6 +55,7 @@ fn went(cx: &mut TestAppContext) -> bool {
     let told = went.clone();
     let (_, window) = cx.add_window_view(|_, _| Empty);
     window.update(|window, cx| ask_first(question(), move |_, _| told.set(true), window, cx));
+    window.run_until_parked();
     went.get()
 }
 
@@ -119,7 +121,7 @@ fn a_notice_says_whether_it_was_seen(cx: &mut TestAppContext) {
 fn a_notice_that_is_let_go_ends_once() {
     let ends = Rc::new(Cell::new(0));
     let counted = ends.clone();
-    let open = OpenNotice::ended_by(move || counted.set(counted.get() + 1));
+    let open = OpenAlert::ended_by(move || counted.set(counted.get() + 1));
     assert_eq!(ends.get(), 0);
     drop(open);
     assert_eq!(ends.get(), 1);

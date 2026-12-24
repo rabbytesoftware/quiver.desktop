@@ -33,10 +33,10 @@ impl AlertParents {
     pub(super) fn x11_window(
         window: WindowId,
         cx: &App,
-    ) -> Option<u64> {
+    ) -> Option<u32> {
         let parent = cx.try_global::<Self>()?.0.get(&window)?;
         match parent.window_handle().ok()?.as_raw() {
-            RawWindowHandle::Xlib(handle) => Some(handle.window),
+            RawWindowHandle::Xlib(handle) => handle.window.try_into().ok(),
             _ => None,
         }
     }

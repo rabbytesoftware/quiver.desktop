@@ -1,9 +1,23 @@
 use gpui::{App, AsyncWindowContext, PromptButton, PromptLevel, Window};
-use quiver_ui::{AlertAnswer, AlertNotice, AlertRequest, AlertSight, OpenNotice, SightFn};
+use quiver_ui::{AlertAnswer, AlertNotice, AlertRequest, AlertSight, OpenAlert, SightFn};
 
 use super::offered::{answer_at, offered};
 
-pub(super) async fn ask(
+pub(super) fn ask(
+    request: AlertRequest,
+    answered: impl FnOnce(Option<AlertAnswer>, &mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) -> OpenAlert {
+    let asking = window.spawn(cx, async move |cx| {
+        let answer = answer_to(&request, cx).await;
+        cx.update(|window, cx| answered(answer, window, cx)).ok();
+    });
+    asking.detach();
+    OpenAlert::default()
+}
+
+async fn answer_to(
     request: &AlertRequest,
     cx: &mut AsyncWindowContext,
 ) -> Option<AlertAnswer> {
@@ -21,13 +35,13 @@ pub(super) fn tell(
     on_sight: SightFn,
     window: &mut Window,
     cx: &mut App,
-) -> OpenNotice {
+) -> OpenAlert {
     let telling = window.spawn(cx, async move |cx| {
         let sight = sight_of(&notice, cx).await;
         cx.update(|window, cx| on_sight(sight, window, cx)).ok();
     });
     telling.detach();
-    OpenNotice::default()
+    OpenAlert::default()
 }
 
 async fn sight_of(

@@ -8,7 +8,7 @@ use std::rc::Rc;
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSAlertStyle, NSModalResponse, NSWindow};
+use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSAlertStyle, NSModalResponse};
 use objc2_foundation::NSString;
 
 use super::tone::appearance_of;
@@ -28,8 +28,8 @@ pub fn ask_over(
     question: &Question,
     tone: Tone,
     answer: impl FnOnce(bool) + 'static,
-) -> bool {
-    show_over(parent, |main| alert_asking(question, main), tone, answer).is_some()
+) -> Option<OpenSheet> {
+    show_over(parent, |main| alert_asking(question, main), tone, answer)
 }
 
 #[must_use]
@@ -37,21 +37,9 @@ pub fn tell_over(
     parent: &HostView,
     notice: &Notice,
     tone: Tone,
-    seen: impl FnOnce() + 'static,
+    answer: impl FnOnce(bool) + 'static,
 ) -> Option<OpenSheet> {
-    let is_open = Rc::new(Cell::new(true));
-    let ended = Rc::clone(&is_open);
-    let was_seen = move |_| {
-        ended.set(false);
-        seen();
-    };
-    let alert = |main| alert_telling(notice, main);
-    let (parent, sheet) = show_over(parent, alert, tone, was_seen)?;
-    Some(OpenSheet {
-        parent,
-        sheet,
-        is_open,
-    })
+    show_over(parent, |main| alert_telling(notice, main), tone, answer)
 }
 
 fn show_over(
@@ -59,23 +47,28 @@ fn show_over(
     alert: impl FnOnce(MainThreadMarker) -> Retained<NSAlert>,
     tone: Tone,
     answer: impl FnOnce(bool) + 'static,
-) -> Option<(Retained<NSWindow>, Retained<NSWindow>)> {
+) -> Option<OpenSheet> {
     let (window, main) = parent.window().zip(MainThreadMarker::new())?;
     let alert = alert(main);
-    let sheet = alert.window();
+    let open = OpenSheet {
+        parent: window.clone(),
+        sheet: alert.window(),
+        is_open: Rc::new(Cell::new(true)),
+    };
     objc2_app_kit::NSAppearanceCustomization::setAppearance(
-        &*sheet,
+        &*open.sheet,
         appearance_of(tone).as_deref(),
     );
-    sheet.setPreventsApplicationTerminationWhenModal(false);
-    let answer = Cell::new(Some(answer));
+    open.sheet.setPreventsApplicationTerminationWhenModal(false);
+    let (answer, is_open) = (Cell::new(Some(answer)), Rc::clone(&open.is_open));
     let ended = RcBlock::new(move |response: NSModalResponse| {
+        is_open.set(false);
         if let Some(answer) = answer.take() {
             answer(response == NSAlertFirstButtonReturn);
         }
     });
     alert.beginSheetModalForWindow_completionHandler(&window, Some(&ended));
-    Some((window, sheet))
+    Some(open)
 }
 
 fn alert_asking(
