@@ -5,8 +5,10 @@ use gpui::{div, px, App, ClickEvent, ElementId, FontWeight, SharedString, Window
 
 use crate::inspect::{probe, Kind};
 use crate::style::active_quiver::ActiveQuiver;
+use crate::style::focus::keyed_focus;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable};
+use crate::style::tab_place::keyboard_holder::note_the_holder;
 
 const PADDING: f32 = 16.0;
 const GAP: f32 = 6.0;
@@ -51,6 +53,8 @@ impl RenderOnce for UnloadedTile {
         let palette = cx.quiver().palette;
         let spoken = format!("{}. {}", self.name, self.retry);
         let reported = probe(self.id.to_string(), Kind::Button, spoken, true, "");
+        let focus = keyed_focus(&self.id, window, cx);
+        note_the_holder(&self.id, &focus, window, cx);
         let pressable = Pressable {
             id: self.id,
             enabled: true,

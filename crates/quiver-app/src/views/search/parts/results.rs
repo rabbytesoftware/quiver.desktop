@@ -19,9 +19,6 @@ const NOTHING_ABOVE: f32 = 22.0;
 const NOTHING_TEXT: f32 = 13.0;
 const NOTHING_GAP: f32 = 12.0;
 
-const VAULT: &str = "search.shelf.vault";
-const NETWORK: &str = "search.shelf.network";
-
 pub(in crate::views::search) fn results(
     view: &SearchView,
     cx: &Context<SearchView>,
@@ -34,8 +31,7 @@ pub(in crate::views::search) fn results(
         return words("search.empty", text::NARROW_EMPTY, view, cx);
     }
     let vault = (!model.vault.is_empty()).then(|| {
-        labelled(VAULT, model.vault_title, view, cx).child(cards(
-            VAULT,
+        labelled("search.shelf.vault", model.vault_title, view, cx).child(cards(
             view,
             model.vault.len(),
             |results| &results.vault,
@@ -46,17 +42,14 @@ pub(in crate::views::search) fn results(
         let waiting = model
             .discovering
             .then(|| placeholders(SCREEN, COLUMNS, COLUMNS));
-        labelled(NETWORK, text::SHELF_NETWORK, view, cx)
-            .child(cards(NETWORK, view, model.network.len(), |results| {
-                &results.network
-            }))
+        labelled("search.shelf.network", text::SHELF_NETWORK, view, cx)
+            .child(cards(view, model.network.len(), |results| &results.network))
             .children(waiting)
     });
     div().children(vault).children(network)
 }
 
 fn cards(
-    id: &'static str,
     view: &SearchView,
     count: usize,
     shelf: fn(&ResultsModel) -> &[ListedArrow],
@@ -64,7 +57,6 @@ fn cards(
     let page_of = view.path.app.as_ref().map(|app| app.namespace.clone());
     let results = view.results.clone();
     let cards = Cards {
-        id,
         screen: SCREEN,
         count,
         columns: COLUMNS,

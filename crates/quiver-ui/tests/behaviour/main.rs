@@ -1,13 +1,12 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod alerts;
-mod borrowed_keyboard;
 mod button;
 mod dialog_title;
 mod fields_in_view;
-mod gone_openers;
 mod hosts;
 mod input;
+mod keyboard;
 mod measures;
 mod modals;
 mod motion;
@@ -24,7 +23,6 @@ mod select;
 mod sidebar;
 mod slider;
 mod switch;
-mod tab_place;
 mod tabs;
 mod tiles;
 mod tooltip;

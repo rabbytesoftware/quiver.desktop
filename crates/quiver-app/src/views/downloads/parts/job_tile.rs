@@ -15,6 +15,10 @@ pub(super) struct JobTile {
 }
 
 impl JobTile {
+    pub(super) fn id(job: &str) -> String {
+        format!("downloads.tile.{job}")
+    }
+
     pub(super) fn show(
         self,
         width: f32,
@@ -23,7 +27,7 @@ impl JobTile {
     ) -> Tile {
         let card = tiles::as_it_stands(self.card, app, cx);
         let shown = build_tile(&card);
-        let id = format!("downloads.tile.{}", self.job_id);
+        let id = Self::id(&self.job_id);
         let probe = format!("downloads.tile.{}", bare_namespace(&card.namespace));
         let (opens, page) = (app.clone(), tiles::page_of(&card));
         let named = SharedString::from(id.clone());

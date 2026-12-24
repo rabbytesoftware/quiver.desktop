@@ -1,14 +1,12 @@
-use gpui::prelude::*;
-use gpui::{App, ClickEvent, Div, FocusHandle, Global, KeyDownEvent, Keystroke, Stateful};
+mod key_went_down_on;
 
+use gpui::prelude::*;
+use gpui::{App, ClickEvent, Div, FocusHandle, KeyDownEvent, Keystroke, Stateful};
+
+use self::key_went_down_on::KeyWentDownOn;
 use crate::style::pressable::ClickFn;
 
 const PRESSING_KEYS: [&str; 2] = ["enter", "space"];
-
-#[derive(Default)]
-struct KeyWentDownOn(Option<FocusHandle>);
-
-impl Global for KeyWentDownOn {}
 
 pub(crate) fn forget_a_press_elsewhere(cx: &mut App) {
     cx.intercept_keystrokes(|_, window, cx| {

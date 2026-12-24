@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, App, Context, Div, Entity};
+use gpui::{div, App, Context, Div, ElementId, Entity, SharedString};
 use quiver_state::downloads::{Clock, FinishedDownload, FinishedResult};
 use quiver_state::i18n::en::app::CRASH_RETRY;
 use quiver_state::i18n::en::arrow_page::downloads as text;
@@ -33,15 +33,14 @@ pub(in crate::views::downloads) fn finished(
     let (shown, clock) = (view.app.clone(), view.clock);
     let height = |width| Tile::height(width, true);
     let count = page.finished.len();
-    let grid = CardGrid::new(
-        "downloads.finished",
-        count,
-        COLUMNS,
-        height,
-        move |index, width, _, cx| {
-            tile(&page.finished[index], &clock, width, &shown, cx).into_any_element()
-        },
-    );
+    let own = page.clone();
+    let grid = CardGrid::new(count, COLUMNS, height, move |index, width, _, cx| {
+        tile(&page.finished[index], &clock, width, &shown, cx).into_any_element()
+    });
+    let grid = grid.recognising(move |holder, index| {
+        let id = JobTile::id(&own.finished[index].job.id);
+        *holder == ElementId::from(SharedString::from(id))
+    });
     Some(div().child(heading(title, Some(clear), cx)).child(grid))
 }
 

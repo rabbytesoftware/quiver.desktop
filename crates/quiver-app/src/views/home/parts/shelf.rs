@@ -89,7 +89,6 @@ fn cards(
     }
     let cards = on_it.clone();
     let shelf = Cards {
-        id: name(section),
         screen: name(section),
         count: cards.len(),
         columns,
