@@ -134,3 +134,12 @@ At 0b23d983, `.github/workflows/ci.yml` (job `build`, line 224) runs `cargo test
 - `tests/selecting.rs` (lines 43, 59, 74, 140, 274): expected text is joined with `"\n"`, while `copying.rs:8-11` writes `"\r\n"` on Windows. The expected text has to use the system's line end.
 
 Found by reading; neither was run.
+
+## 20:57Z
+From the last reviews of 7d565351: 49 to 62 are mended, and the review of the use agrees. Five small things from the review of the code. Paths under crates/.
+63. quiver-app/src/views/console/selecting.rs:113-117 and 171: a double or triple click where no text stands leaves neither a place nor a step, so a drag from there begins where the pointer first moves to and grows letter by letter. Keep an empty selection at the place nearest to the press, with its step; it counts as none until it holds something. A test with a fast first move.
+64. selecting.rs:107-111: a press that counts as the second trusts whatever drag came before. When the first press of the two was outside the log, an older record opens or closes and an older word is selected. `before` counts only when it was at this press's place, else the press starts afresh.
+65. What one letter is has two owners: quiver-state/src/console/selection/letters.rs:5 and quiver-ui/src/console/line_texts.rs:157. One home that both can reach, and a test for the point in the middle of a whole letter where the pointer changes sides.
+66. views/console/tests/entries.rs holds places on screen, keys and other helpers besides its entries. Put each where its name says it is.
+67. quiver-state/src/console/frames/exec_frame.rs: the text of an `exit` error and of an `error` frame keeps its escape sequences. Take them out in the same place as the others.
+Then FINISHED with the hash.
