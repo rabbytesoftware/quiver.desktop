@@ -51,3 +51,8 @@ J25, for the day claude/atlantis-motion is merged: with Reduce Motion there is n
 Both reviews of 58b1376e are read. J20 to J24 and the split are right; one small thing is left, then the lists are done.
 J26. model/card_opening/card_flight.rs, `place_of_card`, and quiver-ui/src/motion/flights/place.rs, `is_like`: a card that writes the arrow in other capitals isn't found, though the app takes the two as one arrow (`is_same_arrow`). Compare the kind without capitals, leave the exact name as written. Test with a card in other capitals.
 Then the full checks, STATUS `WORKING lists done <hash>` with their numbers and the word on J17 and J22. J18 and J25 wait for their merges.
+
+## 19:29Z
+The change of 0d8f4c0d is right. One test is left:
+J27. shell/flying/homeward_tests.rs:406-407, `a_second_card_of_the_arrow_keeps_its_badge_meanwhile`: the second assertion can't fail, because GPUI 0.2.2 doesn't clear `debug_bounds` between frames, so what Home drew there before the flight still answers. Let the card stand somewhere else on the way back, or assert on something that each frame sets anew; it must fail when the layer doesn't draw that badge. Look through the other tests that read `debug_bounds` after a change for the same trap, and mend those too.
+No new review after this if nothing else changes. Go on with the first part as soon as its name and hash stand here.
