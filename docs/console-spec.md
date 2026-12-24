@@ -2,14 +2,14 @@
 
 Design: https://claude.ai/artifact/YSPPYCZcCTa89Ai5h8859L (the approved canvas; the running app is the refined version of it).
 
-The rail's top row shows which builds are running, `core` over `app`. Clicking it drops a quake-style console from the top of the content: the connected daemon's log, and a prompt that runs the daemon's own CLI commands. This file is desktop's half of the contract; quiver.core's `docs/spec/console.md` describes the same wire format.
+The foot of the sidebar shows which builds are running, `core` over `app`. Clicking it opens the console at the foot of the page: the connected daemon's log, and a prompt that runs the daemon's own CLI commands. This file is desktop's half of the contract; quiver.core's `docs/spec/console.md` describes the same wire format.
 
 ## 1. What desktop does and does not own
 
 | Daemon (quiver.core)                                                   | Desktop (here)                                                                                               |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | The command grammar and which commands are reachable                   | Nothing. There is **no command list in this repo**: help and Tab completion read `GET /v0/console/commands`. |
-| Redacting secrets from log records                                     | Never logging frame contents to its own log (`console_exec` and the bridge log no payloads).                 |
+| Redacting secrets from log records                                     | Never logging frame contents to its own log (`run_exec` and the bridge log no payloads).                     |
 | Limits on a command line, its output, its duration and its concurrency | Moving bytes, bounding its own memory, cancelling by closing the connection.                                 |
 | Auth (bearer token over TCP, trusted socket locally)                   | Using the active connection's transport, which already carries it.                                           |
 
@@ -19,8 +19,8 @@ Default-deny is the daemon's. Desktop's only policy is to send the line exactly 
 
 `GET /versions` (not under `/v0`) is read when a connection becomes ready. The console is offered only when `features` contains `console.v1`:
 
-- `supported`: the stream opens while the console is open; the prompt works.
-- `unsupported` (a reply without the flag): the panel says so in one line and offers no controls. Running a command is refused client-side with the same message.
+- `supported`: the stream is open while the console is open; the prompt works.
+- `unsupported` (a reply without the flag): the panel says so in one line instead of the log. Running a command is refused client-side with the same message.
 - `unknown` (no answer yet, or the daemon is unreachable): the prompt is offered and a command is tried; the daemon or the transport answers. Never shown as "unsupported" about a daemon that has not been heard from.
 
 The indicator shows build information in every case.
@@ -69,10 +69,10 @@ Opened with `level=debug` and, on reconnect, `since=<highest seq shown>`. Withou
 ```
 
 - Order: replay frames, **one** `ready`, then live frames.
-- **The replay is held until its `ready`**, then folded in together. A `ready` with `reset: true` means the daemon restarted (or `since` was newer than its newest record): the daemon lines already shown belong to another process and are discarded before the replay is shown, with a "Daemon restarted" note. The user's own commands and their output stay.
-- Frames can arrive before `onopen` (the bridge forwards as soon as the socket is up), so a replay begins when an attempt begins, not when it opens.
+- **The replay is held until its `ready`**, then folded in together. The connection counts as back with its first frame. A `ready` with `reset: true` means the daemon restarted (or `since` was newer than its newest record): the daemon lines already shown belong to another process and are discarded before the replay is shown, with a "Daemon restarted" note. The user's own commands and their output stay.
+- A replay begins when an attempt begins, so what a lost connection had only half sent is dropped and asked for again.
 - A record at or below the cursor is dropped, so a replay racing the live feed shows each line once.
-- A dropped connection reconnects with backoff (1s doubling to 30s) from the cursor; a reconnect shows "Reconnecting…" in the prompt row. This is also how a client that fell 256 records behind recovers: the daemon closes it with no frame at all (there are no `gap` frames), and the reconnect's `since` replays what it missed.
+- A dropped connection is let go at once, so nothing it still sends is shown, and the next one starts from the cursor after a backoff (1s doubling to 30s). "Reconnecting…" stands right of the prompt meanwhile. This is also how a client that fell 256 records behind recovers: the daemon closes it with no frame at all (there are no `gap` frames), and the reconnect's `since` replays what it missed.
 - Switching connection stops the stream, discards the buffer and re-asks the new daemon.
 - A frame that does not decode is shown as raw text; nothing throws.
 
@@ -82,7 +82,7 @@ Opened with `level=debug` and, on reconnect, `since=<highest seq shown>`. Withou
 
 ### 4.3 `POST /v0/console/exec`
 
-Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. The line is sent exactly as typed: the console does no quoting or splitting of its own. The reply is NDJSON that the `quiver://` proxy cannot carry (it returns a response whole), so Rust is the client: `console_exec` posts through `Transport::request_stream` and pushes each line, verbatim, down a Tauri channel.
+Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. The line is sent exactly as typed: the console does no quoting or splitting of its own. The reply is NDJSON: `run_exec` posts through `Transport::request_stream` and hands on each line, verbatim.
 
 ```json
 {"type":"out","stream":"stdout","data":"resolving …\n"}
@@ -90,7 +90,7 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 ```
 
 - Every accepted run ends in one `exit` frame. Codes are the CLI's: 0, 1, 2 (usage), 3 (daemon unreachable), 130 (interrupted). A non-zero code is shown as an error-styled final line with the code and the daemon's message.
-- A rejection before execution is a plain error envelope; Rust turns it into one `{"type":"error","status":N,"message":"…"}` frame, shown as an error-styled note, "Refused (N): …", in the daemon's own words. A failure to reach the daemon is `status: 0`. The statuses are:
+- A rejection before execution is a plain error envelope; `run_exec` turns it into one `{"type":"error","status":N,"message":"…"}` frame, shown as an error-styled note, "Refused (N): …", in the daemon's own words. A failure to reach the daemon is `status: 0`. The statuses are:
     - **400**: a line that is empty, over 1024 bytes, or holds a control character or any of `"` `'` `` ` `` `\` `$` `;` `&` `|` `<` `>` `(` `)` `{` `}` `*` `?` `~` `#` (`line must be 1 to 1024 bytes of space-separated words, without control or shell characters; quoting is not supported`). The daemon splits on whitespace and supports no quoting, so an argument containing a space cannot be given.
     - **403**: `command "X" is not available in the console`, for a command the daemon cannot resolve or has not marked for the console.
     - **429**: `too many console commands are running` (four at once).
@@ -98,21 +98,68 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 - A connection that ends before an `exit` frame becomes one `error` frame, so the console never waits on a command that is gone.
 - **Confirmations never prompt.** A destructive command without `--yes`/`-y` refuses at once ("requires --yes/-y when not running interactively") on stderr. The UI just shows that output; it never waits on a prompt.
 - Output is shown a line at a time; a line split across frames is joined; ANSI escapes are stripped; a line over 1 MiB is replaced by a marker.
-- Cancelling (or a page reload) closes the connection, even while the command is silent, which cancels it on the daemon.
+- Cancelling closes the connection, even while the command is silent, which cancels it on the daemon.
 - Only a bare `help` and `clear` are handled in the client. `help <command>` goes to the daemon.
 
 ## 5. The console
 
-- Layout: log and prompt, nothing else. No title bar, filters, chips or shortcut hints. Escape closes; so does the indicator.
-- A log line: `time  LEVEL  message key=value …` (no column for the component: most lines have none and an empty column left a gap after the level; it is in the raw JSON one click away). Only warn and error colour their level and message. Values: numbers and durations blue, booleans green, paths underlined, `err`/`error` red. Clicking a line shows the record as JSON.
-- The buffer holds 5000 entries, oldest dropped first, in a virtualized list that follows the newest line until the user scrolls up.
-- History: Up/Down, 200 entries, kept across connection switches.
-- Follows the app theme (light and dark).
+### Look
 
-## 6. Tests
+- A panel over the foot of the page, 340 px high and never higher than the page. It comes in over 24 px in 320 ms, and it
+  is gone at once when it closes. It has the log and the prompt, and no title bar, filters or scrollbar.
+- A line has four columns: time, level, source and message.
 
-- Pure and fully tested: indicator text for every channel, hover and narrow rail (`lib/build-info.test.ts`); frame decoding (`frames.test.ts`); capped buffer; history; command parsing and completion (`commands.test.ts`); `/versions` (`versions.test.ts`).
-- Behaviour: the stream's reconnect and backoff, the store (cursor, reset, cap), the controller (capability, replay-until-ready, reset, switching connection, running a command), the components, and the rail row.
-- Rust: build stamp validation, `request_stream` over unix and TCP (including cancel while the daemon is silent), the NDJSON splitter and `run_exec`.
-- The mock backend speaks the daemon's real surface (the same grammar, the 400/403/429 rejections in the daemon's words, the audit record and `--yes` behaviour), so `make dev-mock` exercises the whole feature.
-- `e2e/scenarios/console.spec.ts` drives the built app against a real daemon.
+| Entry                 | Time       | Level                            | Source                                     | Message                                       |
+| --------------------- | ---------- | -------------------------------- | ------------------------------------------ | --------------------------------------------- |
+| A record of the log   | `HH:MM:SS` | `DEBUG`, `INFO`, `WARN`, `ERROR` | the record's component, empty without one  | its message, then every field as ` key=value` |
+| A command             | `HH:MM:SS` | `RUN`                            | `you`                                      | the line as it was typed                      |
+| Output of a command   |            |                                  |                                            | one line of it                                |
+| A note of the console |            |                                  |                                            | its words                                     |
+
+- Times are in the viewer's own time zone. A time that can't be read is shown as it came.
+- Four looks: plain, warning, error and command. A record has the look of its level. What a command writes to stderr and
+  a note about a failure have the error look.
+- In a message, `key=` is quiet and its value stands out, and so does the name at the end of an arrow's namespace.
+- A long message wraps in its own column.
+- A click on a record opens its JSON under the message. Another click closes it, and only one is open at a time.
+- "Reconnecting…" stands right of the prompt from the moment a connection is lost until the first frame of the next one.
+  When the whole connection to the daemon is lost, the stream is stopped and nothing is shown there.
+- The panel follows the theme, light and dark.
+
+### Scrolling
+
+- The log stays at its newest line while the person is there. Once they scroll away it stays where they left it, and it
+  follows again when they are back at the end, or run a command.
+- The buffer holds 5000 entries, oldest dropped first, and only the lines in sight are drawn. Frames are read off the
+  window's thread and folded in together every 50 ms.
+
+### Keys
+
+| Key             | What it does                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| Enter           | Runs the line. A bare `help` and `clear` are answered here                                              |
+| Up, Down        | Walks the last 200 commands, kept across connection switches. Down past the newest brings back the draft |
+| Tab             | Completes a command word                                                                                |
+| Ctrl+C          | Cancels what runs. With nothing running it copies, where Ctrl+C is the key for that                      |
+| Escape          | Closes the console                                                                                      |
+
+Opening the console gives the prompt the keyboard. Closing it gives the keyboard back to what had it before, unless the
+person has moved it elsewhere meanwhile.
+
+### Without a daemon
+
+A command that can't reach the daemon ends in a note with the error look. The lines already shown stay.
+
+## 6. Where it lives
+
+| Part                                       | What it does                                                                           |
+| ------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `quiver-state/src/console/controller.rs`   | Every decision, as effects for the view to carry out                                   |
+| `quiver-state/src/console/{entries,frames,rows}` | What the console holds, how the wire is read, what a line says                   |
+| `quiver-ui/src/console/`                   | The panel and a line of it                                                             |
+| `quiver-app/src/views/console/`            | The view, its keys, the place in the log, and the effects                              |
+| `quiver-core-client/src/console/`          | `POST /v0/console/exec`                                                                |
+
+The tests of the view are in `views/console/tests/`: the keyboard, the log, and the stream against a fake daemon.
+`crates/quiver-e2e/tests/scenarios/console.rs` drives the built app against a real one.
+`--demo` with `QUIVER_DEMO_CONSOLE=1` opens the console on made-up lines.
