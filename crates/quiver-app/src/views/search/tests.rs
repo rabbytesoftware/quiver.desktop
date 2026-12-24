@@ -5,7 +5,7 @@ use quiver_state::search::AppInField;
 use serde_json::json;
 
 use super::*;
-use crate::views::showing::{app_of_the_boards, click, is_shown};
+use crate::views::showing::{app_of_the_boards, click};
 use crate::views::starting::testing::{core_app, wait_for};
 
 pub(super) fn show<'a>(
@@ -36,7 +36,7 @@ fn an_answer_is_told_apart_by_what_is_in_the_library(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_page_of_an_app_has_no_for_and_goes_back_to_the_app(cx: &mut TestAppContext) {
+fn the_page_of_an_app_goes_back_to_the_app(cx: &mut TestAppContext) {
     let app = app_of_the_boards(cx);
     let parent = AppInField {
         namespace: "github.com/rabbyte/minecraft".into(),
@@ -49,7 +49,6 @@ fn the_page_of_an_app_has_no_for_and_goes_back_to_the_app(cx: &mut TestAppContex
         app.replace(Route::results(path.clone()), cx);
     });
     let (_, window) = show(&app, path, cx);
-    assert!(!is_shown(window, "search.for"));
     click(window, "search.back");
     let route = app.read_with(window, |app, _| app.route().clone());
     assert_eq!(route, Route::arrow(parent.namespace));

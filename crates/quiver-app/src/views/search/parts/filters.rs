@@ -21,8 +21,7 @@ pub(in crate::views::search) fn filters(
 ) -> Div {
     let apps = view
         .path
-        .app
-        .is_none()
+        .offers_apps()
         .then(|| group(text::FOR_LABEL, view, cx).child(for_apps(view, cx)));
     let facets: Vec<Div> = view
         .results
