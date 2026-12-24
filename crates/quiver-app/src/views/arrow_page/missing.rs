@@ -59,7 +59,7 @@ pub(super) fn missing(
         .gap(px(GAP))
         .py(px(AROUND))
         .child(caption(&tr.t(text::NOT_FOUND), cx))
-        .child(div().flex().max_w(px(TITLE_WIDTH)).child(title))
+        .child(div().max_w(px(TITLE_WIDTH)).child(title))
         .child(
             div()
                 .font_family(FontFamily::Mono.family())

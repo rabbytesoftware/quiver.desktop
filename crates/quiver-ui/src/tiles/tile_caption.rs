@@ -58,7 +58,6 @@ impl RenderOnce for TileCaption {
             .id(self.id)
             .debug_selector(move || selector)
             .relative()
-            .flex()
             .when(has_more, |shown| shown.tip(tooltip(words.text)))
             .child(text);
         div()

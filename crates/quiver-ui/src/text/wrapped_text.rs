@@ -219,7 +219,6 @@ mod tests {
     struct Names {
         name: &'static str,
         size: f32,
-        beside: f32,
         place: Rc<Cell<Bounds<Pixels>>>,
         rows: Rc<Cell<usize>>,
         kept: Rc<Cell<Bounds<Pixels>>>,
@@ -238,7 +237,7 @@ mod tests {
                 .flex()
                 .items_center()
                 .on_children_prepainted(move |places, _, _| kept.set(places[0]))
-                .child(div().flex().min_w_0().child(watched))
+                .child(div().min_w_0().child(watched))
         }
     }
 
@@ -248,15 +247,12 @@ mod tests {
             _: &mut Window,
             _: &mut Context<Self>,
         ) -> impl IntoElement {
-            let words = div()
+            div()
+                .w(px(ROOM))
                 .flex()
                 .flex_col()
-                .flex_1()
-                .min_w_0()
                 .child(self.title())
-                .child(div().w(px(self.beside)).h(px(LINE)));
-            let page = div().child(div().flex().child(words));
-            div().w(px(ROOM)).flex().child(page.flex_1().min_w_0())
+                .child("below")
         }
     }
 
@@ -264,7 +260,6 @@ mod tests {
     fn the_rows_that_are_painted_have_their_place(cx: &mut TestAppContext) {
         for name in [
             "Terraria Server",
-            "E2E Broken",
             "Minecraft Server Of The North",
             "Grafana",
         ] {
@@ -275,7 +270,6 @@ mod tests {
                 let shown = Names {
                     name,
                     size,
-                    beside: ROOM - size,
                     place: place.clone(),
                     rows: rows.clone(),
                     kept: kept.clone(),

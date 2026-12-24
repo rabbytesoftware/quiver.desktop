@@ -740,23 +740,8 @@ every window, also on Wayland, where Quiver runs through XWayland. On other syst
   doesn't wander by the frame at each start. A window that was never placed, or whose screen is gone, is left to the
   window manager.
 
-## 2026-12-24 — A stream has its listener before it starts
-
-About one time in thirty the console stayed empty. `WsManager` started the task of a new channel and added its first
-listener afterwards. When Core answered in between, the task saw that nobody listened and ended, and the channel stayed
-in the list, dead, for as long as the app ran. The streams of arrows, runs and downloads go through the same door. Now
-the first listener is part of the channel before there is a task, and the last one leaves under the same lock.
-
 ## 2026-12-24 — The windows of this process are looked up without Xlib
 
 A page needs the X window that GPUI just opened, and the only way to it is to walk the tree of windows. Windows come and
 go meanwhile. Xlib ends the whole process at the first window that is gone. `ProcessWindows` asks through x11rb, where
 each question has its own answer, and a window that is gone is passed over.
-
-## 2026-12-24 — A text that wraps lies in a flex box
-
-"E2E Needs Tool" stood on the banner in three rows, one over the other, with room for all of it in one. GPUI pins
-taffy 0.9.0. When a block box there is measured again after it was laid out, its children are laid out once more, as
-narrow as they can be, and keep that. The box itself then answers from its cache, so nothing sets it right. A flex box
-only measures its children. So every wrapping `TrackedText` has a flex box right around it. When GPUI moves to a taffy
-that doesn't do this, plain boxes are fine again.

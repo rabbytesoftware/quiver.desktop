@@ -158,7 +158,7 @@ impl LargeCard {
             .items_center()
             .gap(px(TITLE_ICON_GAP * size))
             .children(icon)
-            .child(marked(&self.id, "name").flex().min_w_0().child(name))
+            .child(marked(&self.id, "name").min_w_0().child(name))
     }
 
     fn words(self) -> Div {
@@ -166,10 +166,8 @@ impl LargeCard {
         let title = self.title(ink);
         let id = self.id.clone();
         let description = match self.notice {
-            Some(notice) => div().child(notice),
-            None => div()
-                .flex()
-                .child(describing(self.description, fit.description, ink)),
+            Some(notice) => notice.into_any_element(),
+            None => describing(self.description, fit.description, ink).into_any_element(),
         };
         div()
             .flex()
@@ -182,7 +180,6 @@ impl LargeCard {
             .gap(px(fit.gap))
             .child(
                 marked(&id, "source")
-                    .flex()
                     .mb_auto()
                     .child(naming(self.source, ink)),
             )
