@@ -1,20 +1,11 @@
 use gpui::Context;
 use quiver_state::arrow_details::invoke::StartAnswer;
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
-use quiver_state::namespace::bare_namespace;
 use quiver_ui::ToastKind;
 
 use super::Asked;
 use crate::model::{AppModel, Route};
 use crate::views::consent::{self, OnYes};
-
-pub(super) fn open_page(
-    model: &mut AppModel,
-    namespace: &str,
-    cx: &mut Context<AppModel>,
-) {
-    model.navigate(Route::arrow(bare_namespace(namespace)), cx);
-}
 
 fn tell_failure(
     model: &mut AppModel,
@@ -34,7 +25,7 @@ pub(super) fn show_failure(
 ) {
     log::warn!("{}: {:?}", failed.arrow, failed.failure);
     if model.route() == from {
-        return open_page(model, &failed.arrow, cx);
+        return model.open_arrow(&failed.arrow, None, cx);
     }
     tell_failure(model, &failed.arrow, &failed.tried, cx);
 }
@@ -65,7 +56,7 @@ pub fn answered(
             consent::open(model, request, question, on_yes, cx)
         }
         Ok(StartAnswer::OpenParent(parent)) if *model.route() == from => {
-            open_page(model, &parent, cx)
+            model.open_arrow(&parent, None, cx)
         }
         Ok(StartAnswer::OpenParent(_)) => tell_failure(model, &arrow, &tried, cx),
         Ok(_) | Err(_) => {}
@@ -109,7 +100,7 @@ mod tests {
     #[gpui::test]
     fn each_answer_leads_where_it_should(cx: &mut TestAppContext) {
         let (app, _core) = core_app(cx);
-        let (home, game) = (Route::Home, Route::arrow("github.com/acme/game"));
+        let (home, game) = (Route::Home, Route::arrow(GAME));
         let refused = || Err(Error::Api(ApiError::new("a service cannot start", 422)));
         let other = StartAnswer::OtherPlatform("linux/amd64".into());
         let parent = StartAnswer::OpenParent(APP.into());

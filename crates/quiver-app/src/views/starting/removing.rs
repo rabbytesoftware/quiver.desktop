@@ -5,7 +5,7 @@ use quiver_state::arrow_details::invoke::Starts;
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
 use quiver_state::extensions::removal_question;
 
-use super::answers::{open_page, show_failure};
+use super::answers::show_failure;
 use crate::bridge::spawn_action;
 use crate::model::{AppModel, Route};
 
@@ -73,7 +73,7 @@ pub(super) fn uninstall(
     app.update(cx, |model, cx| {
         let question = removal_question(&model.services.arrows.entries(), namespace);
         if question.is_needed() {
-            return open_page(model, namespace, cx);
+            return model.open_arrow(namespace, None, cx);
         }
         let remove = |starts: Starts, host: String, namespace: String| async move {
             TryFailure::of_removal(&starts.uninstall(&host, &namespace).await)
@@ -121,7 +121,7 @@ mod tests {
     #[gpui::test]
     async fn a_removal_core_refuses_opens_the_page_of_the_arrow(cx: &mut TestAppContext) {
         let (app, core) = core_app(cx);
-        let page = Route::arrow("github.com/acme/game");
+        let page = Route::arrow(GAME);
         let refusal = TryFailure::Refused("another arrow needs it".into());
         for (kind, method, path) in [
             (ArrowActionKind::Uninstall, Method::Post, UNINSTALL_GAME),
@@ -176,7 +176,7 @@ mod tests {
             });
         });
         cx.update(|cx| run(&app, &owned, ArrowActionKind::Uninstall, cx));
-        app.read_with(cx, |model, _| assert_eq!(model.route(), &Route::arrow(APP)));
+        app.read_with(cx, |model, _| assert_eq!(model.route(), &Route::arrow(owned)));
         assert_eq!(core.calls(), []);
     }
 }

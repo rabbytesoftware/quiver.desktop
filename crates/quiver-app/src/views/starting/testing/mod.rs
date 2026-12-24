@@ -6,6 +6,9 @@ use std::sync::Arc;
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
 use quiver_state::arrow_details::invoke::{KeychainLimits, Starts};
 use quiver_state::core_api::{CoreApi, FakeCoreApi, Method};
+use quiver_state::domain::{ArrowState, RuntimeUpdate};
+use quiver_state::namespace::name_in;
+use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::saved_settings::in_memory_settings;
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
@@ -66,6 +69,30 @@ pub fn core_app(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
         AppModel::install(cx, services, true)
     });
     (app, core)
+}
+
+pub fn keep(
+    model: &AppModel,
+    rows: &[(&str, Option<&str>)],
+) {
+    let records: Vec<ArrowCatalogRecord> = rows
+        .iter()
+        .map(|(namespace, parent)| ArrowCatalogRecord {
+            namespace: (*namespace).into(),
+            name: name_in(namespace).into(),
+            parent: parent.map(Into::into),
+            ..ArrowCatalogRecord::default()
+        })
+        .collect();
+    let arrows = &model.services.arrows;
+    arrows.set_catalog(&records);
+    for (namespace, _) in rows {
+        arrows.apply_runtime_update(RuntimeUpdate {
+            namespace: (*namespace).into(),
+            state: ArrowState::Ready,
+            ..RuntimeUpdate::default()
+        });
+    }
 }
 
 pub fn press(

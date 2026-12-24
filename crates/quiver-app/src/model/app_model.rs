@@ -16,6 +16,7 @@ use quiver_state::theme::NamedArt;
 use tokio::runtime::Handle;
 
 use super::app_handle::AppHandle;
+use super::asked_dialog::AskedDialog;
 use super::history::History;
 use super::modals::ModalStack;
 use super::route::Route;
@@ -39,6 +40,7 @@ pub struct AppModel {
     pub console_open: bool,
     pub remote: RemoteOverlays,
     pub(super) toast: Option<Toast>,
+    pub(super) asked_dialog: Option<AskedDialog>,
     pub demo: bool,
 }
 
@@ -72,6 +74,7 @@ impl AppModel {
             console_open: false,
             remote: RemoteOverlays::default(),
             toast: None,
+            asked_dialog: None,
             demo,
         }
     }
@@ -101,14 +104,24 @@ impl AppModel {
         self.services.handle()
     }
 
+    fn turned(
+        &mut self,
+        has_moved: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if has_moved {
+            self.asked_dialog = None;
+            cx.notify();
+        }
+    }
+
     pub fn navigate(
         &mut self,
         route: Route,
         cx: &mut Context<Self>,
     ) {
-        if self.history.push(route) {
-            cx.notify();
-        }
+        let has_moved = self.history.push(route);
+        self.turned(has_moved, cx);
     }
 
     pub fn set_console_open(
@@ -127,27 +140,24 @@ impl AppModel {
         route: Route,
         cx: &mut Context<Self>,
     ) {
-        if self.history.replace(route) {
-            cx.notify();
-        }
+        let has_moved = self.history.replace(route);
+        self.turned(has_moved, cx);
     }
 
     pub fn back(
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        if self.history.back() {
-            cx.notify();
-        }
+        let has_moved = self.history.back();
+        self.turned(has_moved, cx);
     }
 
     pub fn forward(
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        if self.history.forward() {
-            cx.notify();
-        }
+        let has_moved = self.history.forward();
+        self.turned(has_moved, cx);
     }
 
     pub fn open_modal(
