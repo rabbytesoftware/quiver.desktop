@@ -17,18 +17,24 @@ pub(in crate::instance) async fn answer(
     called: UnboundedSender<Call>,
 ) {
     while !called.is_closed() {
-        let visitor = match bell.next_visitor().await {
-            Ok(visitor) => visitor,
-            Err(error) => {
-                log::warn!("a second start wasn't heard: {error}");
-                sleep(AFTER_AN_ERROR).await;
-                continue;
-            }
-        };
-        if let Ok(Err(error)) = timeout(ONE_VISIT, hear(visitor, &called)).await {
-            log::debug!("a second start left early: {error}");
+        if let Err(error) = answer_one(&mut bell, &called).await {
+            log::warn!("a second start wasn't heard: {error}");
+            sleep(AFTER_AN_ERROR).await;
         }
     }
+}
+
+async fn answer_one(
+    bell: &mut Doorbell,
+    called: &UnboundedSender<Call>,
+) -> io::Result<()> {
+    let visitor = bell.next_visitor().await?;
+    match timeout(ONE_VISIT, hear(visitor, called)).await {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => log::debug!("a second start left early: {error}"),
+        Err(_) => log::debug!("a second start stayed too long"),
+    }
+    Ok(())
 }
 
 async fn hear(

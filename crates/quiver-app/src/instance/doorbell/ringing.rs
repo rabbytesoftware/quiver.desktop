@@ -13,11 +13,14 @@ pub(in crate::instance) fn ring(folder: &Path) -> bool {
     let Some(address) = doorbell_address(folder) else {
         return false;
     };
-    let Ok(runtime) = Builder::new_current_thread().enable_all().build() else {
-        return false;
-    };
-    let rung = runtime.block_on(async { timeout(ONE_VISIT, call(&address)).await });
-    matches!(rung, Ok(Ok(())))
+    ring_at(&address)
+        .inspect_err(|error| log::debug!("the first Quiver didn't answer: {error}"))
+        .is_ok()
+}
+
+fn ring_at(address: &Path) -> io::Result<()> {
+    let runtime = Builder::new_current_thread().enable_all().build()?;
+    runtime.block_on(async { timeout(ONE_VISIT, call(address)).await })?
 }
 
 pub(super) async fn call(address: &Path) -> io::Result<()> {

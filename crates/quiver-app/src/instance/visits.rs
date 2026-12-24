@@ -10,17 +10,20 @@ pub fn come_when_called(
 ) {
     cx.spawn(async move |cx| {
         while let Some(call) = calls.recv().await {
-            if cx.update(come_forward).unwrap_or(false) {
-                call.send(()).ok();
-            }
+            cx.update(|cx| come_forward(call, cx)).ok();
         }
     })
     .detach();
 }
 
-fn come_forward(cx: &mut App) -> bool {
+fn come_forward(
+    call: Call,
+    cx: &mut App,
+) {
     cx.activate(true);
-    bring_main_forward(cx)
+    if bring_main_forward(cx) {
+        call.send(()).ok();
+    }
 }
 
 #[cfg(test)]

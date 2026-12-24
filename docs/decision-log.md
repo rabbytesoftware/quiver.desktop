@@ -563,7 +563,8 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - Without an answer the second one tries the lock and the bell again for 10 seconds. That covers the start after an
   update of Quiver itself, while the old one is still ending: the new one gets the lock as soon as it is free. After 10
   seconds it says that Quiver is already running and doesn't answer, and ends with a failure. On Windows that is a
-  message box, because an app without a console has no other place before it has a window.
+  message box, because an app without a console has no other place before it has a window. On macOS and Linux it is a
+  line on the error output, which only a terminal shows.
 - The socket lies in `XDG_RUNTIME_DIR`. Without one it lies in `quiver-<user id>` in the system's folder for temporary
   files, made for this user alone. A folder there that belongs to somebody else, that others may enter or that is a link
   isn't used. Then there is no bell, and a second start ends with the message.

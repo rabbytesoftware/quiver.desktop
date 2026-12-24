@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::error::Error;
+use std::future::pending;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
@@ -93,9 +94,14 @@ async fn a_second_start_calls_the_first_and_ends_without_changing_a_file(
     std::fs::write(data.join("connections.json"), "not even json")?;
     let before = files_under(person.home.path())?;
 
-    let (ended, answered) = tokio::join!(person.starts_quiver(), async {
-        calls.recv().await.map(|call| call.send(()))
-    });
+    let mut answered = None;
+    let ended = tokio::select! {
+        ended = person.starts_quiver() => ended,
+        never = async {
+            answered = calls.recv().await.map(|call| call.send(()));
+            pending().await
+        } => never,
+    };
 
     assert!(ended?.success());
     assert_eq!(answered, Some(Ok(())));
