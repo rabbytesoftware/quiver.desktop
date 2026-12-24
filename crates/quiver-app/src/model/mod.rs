@@ -1,6 +1,7 @@
 mod app_handle;
 mod app_model;
 mod feeds;
+mod frame;
 mod history;
 mod modals;
 mod named_art;

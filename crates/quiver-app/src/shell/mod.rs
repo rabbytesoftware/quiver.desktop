@@ -1,12 +1,16 @@
+mod frame;
 mod mock_indicator;
 mod outlet;
+mod painted_side;
+#[cfg(test)]
+mod tests;
 mod toast;
 mod window_look;
 mod worn;
 
 use gpui::prelude::*;
-use gpui::{div, px, AnyView, Context, Entity, Render, Window};
-use quiver_state::shell::SidebarSide;
+use gpui::{div, px, AnyView, Context, Entity, MouseButton, Render, Window};
+use quiver_state::sidebar::ResizeDrag;
 use quiver_theme::{FontFamily, TypeScale};
 use quiver_ui::ActiveQuiver;
 
@@ -27,6 +31,7 @@ pub struct AppShell {
     console: Entity<ConsoleDock>,
     palette: Entity<CommandPalette>,
     page: Option<(Route, AnyView)>,
+    resizing: Option<ResizeDrag>,
 }
 
 impl AppShell {
@@ -48,6 +53,7 @@ impl AppShell {
             console,
             palette,
             page: None,
+            resizing: None,
         }
     }
 
@@ -75,12 +81,9 @@ impl AppShell {
     ) -> impl IntoElement {
         let app = self.app.read(cx);
         div()
-            .flex_1()
-            .min_w_0()
-            .h_full()
+            .size_full()
             .flex()
             .flex_col()
-            .bg(cx.quiver().palette.pane)
             .child(
                 div()
                     .flex_1()
@@ -103,21 +106,20 @@ impl Render for AppShell {
         #[cfg(feature = "e2e-bridge")]
         crate::e2e_bridge::signal(&format!("route:{}", self.app.read(cx).route().path()));
         let page = self.page(window, cx);
-        let column = self.page_column(page, cx);
+        let frame = self.frame(page, window, cx);
         let app = self.app.read(cx);
         let root = div()
             .size_full()
-            .flex()
-            .when(app.shell.sidebar_side == SidebarSide::Right, |root| {
-                root.flex_row_reverse()
-            })
             .relative()
+            .on_mouse_move(cx.listener(Self::follow_pointer))
+            .on_drag_move(cx.listener(Self::resize))
+            .capture_any_mouse_up(cx.listener(Self::let_go))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::let_go))
             .text_color(cx.quiver().palette.foreground)
             .font_family(FontFamily::Sans.family())
             .text_size(px(TypeScale::BODY))
             .children(self.look.read(cx).paint())
-            .child(self.sidebar.clone())
-            .child(column)
+            .child(frame)
             .children(app.modals.views().cloned())
             .child(self.palette.clone())
             .children(app.toast().map(|(kind, text)| toast(kind, text, window)));

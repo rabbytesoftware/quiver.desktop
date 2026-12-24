@@ -54,7 +54,11 @@ impl Glide {
         let Some((started, pace)) = self.course else {
             return self.to;
         };
-        let progress = pace.curve.ease(elapsed_fraction(started, pace, now));
+        let elapsed = elapsed_fraction(started, pace, now);
+        if elapsed >= 1.0 {
+            return self.to;
+        }
+        let progress = pace.curve.ease(elapsed);
         self.from + (self.to - self.from) * progress
     }
 

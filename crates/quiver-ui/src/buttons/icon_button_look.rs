@@ -11,6 +11,7 @@ use crate::style::palette::Palette;
 pub enum IconButtonLook {
     #[default]
     Header,
+    Sidebar,
     Dialog,
     Corner,
     Banner(BannerRole, Hsla),
@@ -19,7 +20,7 @@ pub enum IconButtonLook {
 impl IconButtonLook {
     pub(crate) fn shape(self) -> IconButtonShape {
         let [side, icon, radius, border] = match self {
-            Self::Header => [28.0, 16.0, Radius::ROW, 0.0],
+            Self::Header | Self::Sidebar => [28.0, 16.0, Radius::ROW, 0.0],
             Self::Dialog => [28.0, 16.0, Radius::CONTROL, 0.0],
             Self::Corner => [24.0, 12.0, Radius::BADGE, 0.0],
             Self::Banner(..) => [44.0, 18.0, Radius::CONTROL, 1.0],
@@ -29,6 +30,16 @@ impl IconButtonLook {
             icon,
             radius,
             border,
+        }
+    }
+
+    pub(crate) fn selected(
+        self,
+        palette: &Palette,
+    ) -> Hsla {
+        match self {
+            Self::Sidebar => palette.sidebar_soft_strong,
+            Self::Header | Self::Dialog | Self::Corner | Self::Banner(..) => palette.soft_strong,
         }
     }
 
@@ -44,6 +55,17 @@ impl IconButtonLook {
         let filled = |background| Face { background, ..rest };
         match self {
             Self::Header => (rest, filled(palette.soft_strong)),
+            Self::Sidebar => {
+                let inked = |background| Face {
+                    background,
+                    text: palette.sidebar_foreground,
+                    ..rest
+                };
+                (
+                    inked(transparent_black()),
+                    inked(palette.sidebar_soft_strong),
+                )
+            }
             Self::Dialog => (rest, rest),
             Self::Corner => (filled(palette.card), filled(palette.card)),
             Self::Banner(role, ink) => {

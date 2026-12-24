@@ -1,6 +1,7 @@
 mod backing;
 mod blur;
 mod closing;
+mod header_press;
 mod main_window;
 mod open;
 mod page_look;
@@ -15,6 +16,7 @@ mod window_plan;
 pub use backing::backing;
 pub use closing::quitting::quit_soon;
 pub use closing::{close_window, ClosedBy};
+pub use header_press::press_header;
 pub use main_window::{bring_main_forward, open_main_window};
 pub use open::open_window;
 pub use placing::WindowMemory;

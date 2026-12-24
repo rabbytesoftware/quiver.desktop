@@ -16,6 +16,6 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (DOWNLOADS, Message::Text("Downloads")),
     (REMOTE, Message::Text("Remote")),
     (SETTINGS, Message::Text("Settings")),
-    (BACK, Message::Text("Go back")),
-    (FORWARD, Message::Text("Go forward")),
+    (BACK, Message::Text("Back")),
+    (FORWARD, Message::Text("Forward")),
 ];

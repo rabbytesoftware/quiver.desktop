@@ -1,6 +1,7 @@
 use crate::i18n::message::{Key, Message};
 
 pub const RESIZE: Key = Key::new("sidebar.resize");
+pub const CONSOLE: Key = Key::new("sidebar.console");
 pub const ARROWS: Key = Key::new("sidebar.arrows");
 pub const ARROWS_LOADING: Key = Key::new("sidebar.arrows.loading");
 pub const ARROWS_EMPTY_TITLE: Key = Key::new("sidebar.arrows.empty.title");
@@ -8,6 +9,7 @@ pub const ARROWS_EMPTY_BODY: Key = Key::new("sidebar.arrows.empty.body");
 pub const ARROWS_ERROR_TITLE: Key = Key::new("sidebar.arrows.error.title");
 pub const ARROWS_ERROR_BODY: Key = Key::new("sidebar.arrows.error.body");
 pub const MENU_HIDE: Key = Key::new("sidebar.menu.hide");
+pub const MENU_SHOW: Key = Key::new("sidebar.menu.show");
 pub const MENU_ON_THE_RIGHT: Key = Key::new("sidebar.menu.onTheRight");
 pub const MENU_NEW_FOLDER: Key = Key::new("sidebar.menu.newFolder");
 pub const MENU_NEW_FOLDER_MORE: Key = Key::new("sidebar.menu.newFolderMore");
@@ -26,6 +28,7 @@ pub const MENU_UNINSTALL: Key = Key::new("sidebar.menu.uninstall");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (RESIZE, Message::Text("Resize sidebar")),
+    (CONSOLE, Message::Text("Daemon console")),
     (ARROWS, Message::Text("Arrows")),
     (ARROWS_LOADING, Message::Text("Loading arrows")),
     (ARROWS_EMPTY_TITLE, Message::Text("No arrows yet")),
@@ -41,6 +44,7 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
         ),
     ),
     (MENU_HIDE, Message::Text("Hide Sidebar")),
+    (MENU_SHOW, Message::Text("Show Sidebar")),
     (MENU_ON_THE_RIGHT, Message::Text("Sidebar on the Right")),
     (MENU_NEW_FOLDER, Message::Text("New folder")),
     (MENU_NEW_FOLDER_MORE, Message::Text("New folder…")),

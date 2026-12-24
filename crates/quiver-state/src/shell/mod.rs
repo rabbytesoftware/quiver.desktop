@@ -5,7 +5,7 @@ mod store;
 mod theme;
 mod window_buttons;
 
-pub use geometry::{header_inset, rail_owns_controls, SidebarSide, HEADER_HEIGHT};
+pub use geometry::{header_inset, page_inset, rail_owns_controls, SidebarSide, HEADER_HEIGHT};
 pub use peek_zone::{PeekZone, CARD_INSET};
 pub use sidebar_presence::SidebarPresence;
 pub use store::{

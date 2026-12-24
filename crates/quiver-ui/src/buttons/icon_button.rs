@@ -9,6 +9,8 @@ use crate::buttons::icon_button_look::IconButtonLook;
 use crate::buttons::plate::Plate;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
+use crate::sidebar::hosts::host_icon::HostIcon;
+use crate::sidebar::hosts::host_status::HostStatus;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
 use crate::style::focus_ring::FocusRing;
@@ -24,6 +26,8 @@ const SEAM_OPACITY: f32 = 0.14;
 pub struct IconButton {
     id: ElementId,
     icon: IconName,
+    status: Option<HostStatus>,
+    is_mirrored: bool,
     look: IconButtonLook,
     is_selected: bool,
     is_disabled: bool,
@@ -41,6 +45,8 @@ impl IconButton {
         Self {
             id: id.into(),
             icon,
+            status: None,
+            is_mirrored: false,
             look: IconButtonLook::default(),
             is_selected: false,
             is_disabled: false,
@@ -49,6 +55,22 @@ impl IconButton {
             tooltip: None,
             children: Vec::new(),
         }
+    }
+
+    pub fn status(
+        mut self,
+        status: HostStatus,
+    ) -> Self {
+        self.status = Some(status);
+        self
+    }
+
+    pub fn mirrored(
+        mut self,
+        is_mirrored: bool,
+    ) -> Self {
+        self.is_mirrored = is_mirrored;
+        self
     }
 
     pub fn look(
@@ -96,6 +118,17 @@ impl IconButton {
         self
     }
 
+    fn picture(
+        &self,
+        size: f32,
+    ) -> AnyElement {
+        let Some(status) = self.status else {
+            let icon = Icon::new(self.icon).size(size);
+            return icon.mirrored(self.is_mirrored).into_any_element();
+        };
+        HostIcon::new(self.icon, status).into_any_element()
+    }
+
     fn attached_role(&self) -> Option<BannerRole> {
         match self.look {
             IconButtonLook::Banner(role, _) if self.is_attached => Some(role),
@@ -138,8 +171,9 @@ impl RenderOnce for IconButton {
         let (shape, corners) = (self.look.shape(), self.corners(self.look.shape().radius));
         let attached = self.attached_role();
         let (rest, hover) = self.look.faces(&palette);
+        let picture = self.picture(shape.icon);
         let background = match self.is_selected {
-            true => palette.soft_strong,
+            true => self.look.selected(&palette),
             false => rest.background,
         };
         let pressable = Pressable {
@@ -171,10 +205,12 @@ impl RenderOnce for IconButton {
         let element = match self.look {
             IconButtonLook::Banner(..) => plate.under(element),
             IconButtonLook::Corner => plate.on(element).shadow(elevation::corner_action()),
-            IconButtonLook::Header | IconButtonLook::Dialog => plate.on(element),
+            IconButtonLook::Header | IconButtonLook::Sidebar | IconButtonLook::Dialog => {
+                plate.on(element)
+            }
         };
         element
-            .child(Icon::new(self.icon).size(shape.icon))
+            .child(picture)
             .children(self.children)
             .when_some(self.tooltip, |element, tip| element.tip(tip))
     }

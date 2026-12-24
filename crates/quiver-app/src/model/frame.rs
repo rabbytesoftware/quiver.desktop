@@ -1,0 +1,119 @@
+use gpui::Context;
+use quiver_state::shell::{page_inset, PeekZone, ShellSettings, SidebarSide, WindowButtons};
+
+use super::{save_shell, AppModel};
+
+impl AppModel {
+    pub fn titlebar_inset(&self) -> f32 {
+        page_inset(
+            WindowButtons::HERE,
+            self.shell.sidebar_side,
+            self.shell.sidebar,
+        ) as f32
+    }
+
+    pub fn toggle_sidebar(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.shell.sidebar = self.shell.sidebar.toggled();
+        self.save_sidebar();
+        cx.notify();
+    }
+
+    pub fn put_sidebar_on(
+        &mut self,
+        side: SidebarSide,
+        cx: &mut Context<Self>,
+    ) {
+        self.shell.set_side(side);
+        self.save_sidebar();
+        cx.notify();
+    }
+
+    pub fn resize_sidebar(
+        &mut self,
+        width: f64,
+        cx: &mut Context<Self>,
+    ) {
+        self.change_frame(|shell| shell.commit_width(width), cx);
+    }
+
+    pub fn save_sidebar(&self) {
+        save_shell(self.services.key_value.as_ref(), &self.shell);
+    }
+
+    pub fn pointer_at(
+        &mut self,
+        zone: &PeekZone,
+        (x, y): (f64, f64),
+        cx: &mut Context<Self>,
+    ) {
+        self.change_frame(
+            |shell| shell.sidebar = shell.sidebar.after_pointer(zone, x, y),
+            cx,
+        );
+    }
+
+    pub fn page_touched(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.change_frame(|shell| shell.sidebar = shell.sidebar.after_page_touch(), cx);
+    }
+
+    fn change_frame(
+        &mut self,
+        change: impl FnOnce(&mut ShellSettings),
+        cx: &mut Context<Self>,
+    ) {
+        let before = self.shell;
+        change(&mut self.shell);
+        if self.shell != before {
+            cx.notify();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Entity, TestAppContext};
+    use quiver_state::shell::SidebarPresence;
+
+    use super::*;
+    use crate::demo::testing::demo_app;
+    use crate::model::shell_state;
+
+    fn saved(
+        app: &Entity<AppModel>,
+        cx: &mut TestAppContext,
+    ) -> ShellSettings {
+        app.read_with(cx, |app, _| {
+            shell_state::load(app.services.key_value.as_ref()).0
+        })
+    }
+
+    #[gpui::test]
+    fn the_side_and_a_hidden_sidebar_are_kept(cx: &mut TestAppContext) {
+        let app = demo_app(cx);
+        app.update(cx, |app, cx| {
+            app.put_sidebar_on(SidebarSide::Right, cx);
+            app.toggle_sidebar(cx);
+        });
+        let hidden = ShellSettings {
+            sidebar_side: SidebarSide::Right,
+            sidebar: SidebarPresence::Hidden,
+            ..ShellSettings::default()
+        };
+        assert_eq!(saved(&app, cx), hidden);
+    }
+
+    #[gpui::test]
+    fn a_width_is_kept_once_the_resizing_ends(cx: &mut TestAppContext) {
+        let app = demo_app(cx);
+        app.update(cx, |app, cx| app.resize_sidebar(400.0, cx));
+        assert_eq!(saved(&app, cx), ShellSettings::default());
+        app.update(cx, |app, _| app.save_sidebar());
+        assert_eq!(saved(&app, cx).sidebar_width, 400.0);
+    }
+}

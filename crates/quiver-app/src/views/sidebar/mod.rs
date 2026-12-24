@@ -1,19 +1,17 @@
-//! The left rail (`SidebarAfter`): back/forward and the build indicator on top, the search field,
-//! the Home/Remote/Settings tabs, the arrow list and the resize handle.
-
+mod footer;
+mod header;
 mod parts;
 
 use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, App, Context, Entity, Render, Subscription, Task, UniformListScrollHandle, Window,
+    div, App, Context, Entity, Render, Subscription, Task, UniformListScrollHandle, Window,
 };
 use quiver_state::search::{
     commit_target, needs_namespace_lookup, resolve_namespace, submit_action, CommitTarget,
     NamespaceTarget, SubmitAction, TargetKind,
 };
-use quiver_state::shell::SidebarSide;
 use quiver_ui::{ActiveQuiver, InputEvent, InputState};
 
 use crate::bridge::{observe_store, spawn_action};
@@ -189,28 +187,16 @@ impl Render for Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
-        let (width, side) = {
-            let shell = self.app.read(cx).shell;
-            (shell.sidebar_width as f32, shell.sidebar_side)
-        };
+        let ink = cx.quiver().palette.sidebar_foreground;
         div()
-            .id("sidebar")
-            .relative()
-            .flex_none()
-            .w(px(width))
-            .h_full()
+            .size_full()
             .flex()
             .flex_col()
             .overflow_hidden()
-            .text_color(p.sidebar_foreground)
-            .when(side == SidebarSide::Left, |d| d.border_r_1())
-            .when(side == SidebarSide::Right, |d| d.border_l_1())
-            .border_color(p.sidebar_line)
-            .child(parts::top_row(self, cx))
+            .text_color(ink)
+            .child(header::header(self, cx))
             .child(parts::search_and_tabs(self, cx))
             .child(parts::arrow_list(self, window, cx))
-            .children(parts::build_footer(self, cx))
-            .child(parts::resize_handle(self, cx))
+            .child(footer::footer(self, cx))
     }
 }

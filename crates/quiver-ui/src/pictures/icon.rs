@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{
-    canvas, radians, App, Bounds, Hsla, Pixels, SharedString, TransformationMatrix, Window,
+    canvas, radians, size, App, Bounds, Hsla, Pixels, SharedString, TransformationMatrix, Window,
 };
 
 use crate::pictures::icon_name::IconName;
@@ -13,6 +13,7 @@ pub struct Icon {
     size: Pixels,
     color: Option<Hsla>,
     rotation: f32,
+    is_mirrored: bool,
 }
 
 impl Icon {
@@ -22,6 +23,7 @@ impl Icon {
             size: DEFAULT_SIZE.into(),
             color: None,
             rotation: 0.0,
+            is_mirrored: false,
         }
     }
 
@@ -48,6 +50,34 @@ impl Icon {
         self.rotation = radians;
         self
     }
+
+    pub fn mirrored(
+        mut self,
+        is_mirrored: bool,
+    ) -> Self {
+        self.is_mirrored = is_mirrored;
+        self
+    }
+
+    fn placed(
+        &self,
+        bounds: Bounds<Pixels>,
+        window: &Window,
+    ) -> TransformationMatrix {
+        if self.rotation == 0.0 && !self.is_mirrored {
+            return TransformationMatrix::unit();
+        }
+        let across = match self.is_mirrored {
+            true => -1.0,
+            false => 1.0,
+        };
+        let centre = bounds.center().scale(window.scale_factor());
+        TransformationMatrix::unit()
+            .translate(centre)
+            .rotate(radians(self.rotation))
+            .scale(size(across, 1.0))
+            .translate(centre.map(|side| side * -1.0))
+    }
 }
 
 impl RenderOnce for Icon {
@@ -56,33 +86,18 @@ impl RenderOnce for Icon {
         _: &mut Window,
         _: &mut App,
     ) -> impl IntoElement {
-        let size = self.size;
+        let side = self.size;
         canvas(
             |_, _, _| (),
             move |bounds, (), window, cx| {
                 let color = self.color.unwrap_or_else(|| window.text_style().color);
-                let turn = turned_about_the_centre(bounds, self.rotation, window);
+                let turn = self.placed(bounds, window);
                 paint_mask(self.name.path().into(), bounds, turn, color, window, cx);
             },
         )
-        .size(size)
+        .size(side)
         .flex_none()
     }
-}
-
-fn turned_about_the_centre(
-    bounds: Bounds<Pixels>,
-    rotation: f32,
-    window: &Window,
-) -> TransformationMatrix {
-    if rotation == 0.0 {
-        return TransformationMatrix::unit();
-    }
-    let centre = bounds.center().scale(window.scale_factor());
-    TransformationMatrix::unit()
-        .translate(centre)
-        .rotate(radians(rotation))
-        .translate(centre.map(|side| side * -1.0))
 }
 
 pub(crate) fn paint_mask(

@@ -90,6 +90,13 @@ impl ShellSettings {
         self.sidebar_width = normalise_width(Some(width.round()));
     }
 
+    pub fn shown_width(
+        &self,
+        window_width: f64,
+    ) -> f64 {
+        self.sidebar_width.min(widest_in(window_width))
+    }
+
     pub fn docked_width(
         &self,
         window_width: f64,
@@ -97,7 +104,7 @@ impl ShellSettings {
         if !self.sidebar.is_docked() {
             return 0.0;
         }
-        self.sidebar_width.min(widest_in(window_width))
+        self.shown_width(window_width)
     }
 }
 
@@ -175,6 +182,18 @@ mod tests {
                 "{sidebar:?} in {window}"
             );
         }
+    }
+
+    #[test]
+    fn a_hidden_sidebar_keeps_the_width_it_is_shown_with() {
+        let shell = ShellSettings {
+            sidebar: SidebarPresence::Peeking,
+            ..ShellSettings::default()
+        };
+        assert_eq!(
+            (shell.shown_width(1200.0), shell.shown_width(350.0)),
+            (294.0, 280.0)
+        );
     }
 
     #[test]

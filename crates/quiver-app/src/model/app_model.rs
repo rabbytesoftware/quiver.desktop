@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use gpui::{AnyView, App, AppContext, Context, Entity, SharedString};
-use quiver_platform::window::{MAIN_WINDOW, TITLEBAR_ROW};
 use quiver_state::arrow_app::ArrowWindowsState;
 use quiver_state::console::CoreVersions;
 use quiver_state::domain::Home;
@@ -11,7 +10,7 @@ use quiver_state::queries::Query;
 use quiver_state::remote::RemoteOverlays;
 use quiver_state::settings::preferences::{load_remote_control, load_show_self_components};
 use quiver_state::settings::RemoteControl;
-use quiver_state::shell::{ShellSettings, SidebarSide, WindowTheme};
+use quiver_state::shell::{ShellSettings, WindowTheme};
 use quiver_state::theme::NamedArt;
 use tokio::runtime::Handle;
 
@@ -188,45 +187,5 @@ impl AppModel {
             self.remote.close_cmd();
             cx.notify();
         }
-    }
-
-    pub fn titlebar_inset(&self) -> f32 {
-        inset_for(self.shell.sidebar_side, MAIN_WINDOW.overlay_titlebar())
-    }
-
-    pub fn set_sidebar_width(
-        &mut self,
-        width: f64,
-        cx: &mut Context<Self>,
-    ) {
-        self.shell.commit_width(width);
-        shell_state::save_shell(self.services.key_value.as_ref(), &self.shell);
-        cx.notify();
-    }
-}
-
-fn inset_for(
-    side: SidebarSide,
-    overlay: bool,
-) -> f32 {
-    match (overlay, side) {
-        (true, SidebarSide::Right) => TITLEBAR_ROW,
-        _ => 0.,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_page_clears_the_traffic_lights_only_when_the_sidebar_is_not_under_them() {
-        assert_eq!(inset_for(SidebarSide::Right, true), TITLEBAR_ROW);
-        assert_eq!(inset_for(SidebarSide::Left, true), 0.);
-        assert_eq!(
-            inset_for(SidebarSide::Right, false),
-            0.,
-            "no overlay title bar, no lights to clear"
-        );
     }
 }

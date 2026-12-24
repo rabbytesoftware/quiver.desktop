@@ -7,6 +7,7 @@ pub mod search;
 #[cfg(test)]
 pub mod testing;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use quiver_core_client::stores::MemorySecretStore;
@@ -20,10 +21,17 @@ use crate::services::{AppServices, KeyringSecrets, NativeReleaseSource, Services
 
 const MANY_ARROWS: usize = 200;
 
+static DEMOS: AtomicUsize = AtomicUsize::new(0);
+
 pub fn services(
     runtime: &'static tokio::runtime::Runtime
 ) -> crate::services::Result<Arc<AppServices>> {
-    let scratch = std::env::temp_dir().join(format!("quiver-demo-{}", std::process::id()));
+    let folder = format!(
+        "quiver-demo-{}-{}",
+        std::process::id(),
+        DEMOS.fetch_add(1, Ordering::Relaxed)
+    );
+    let scratch = std::env::temp_dir().join(folder);
     std::fs::create_dir_all(&scratch)
         .map_err(|e| crate::services::Error::Runtime(e.to_string()))?;
     let config = ServicesConfig {
