@@ -67,6 +67,7 @@ pub const ENGINE_SELF_UPDATE_INSTALLED: Key = Key::new("settings.engine.selfUpda
 pub const ENGINE_SELF_UPDATE_AVAILABLE: Key = Key::new("settings.engine.selfUpdate.available");
 pub const ENGINE_SELF_UPDATE_CURRENT: Key = Key::new("settings.engine.selfUpdate.current");
 pub const ENGINE_SELF_UPDATE_NOTHING_NEW: Key = Key::new("settings.engine.selfUpdate.nothingNew");
+pub const ENGINE_SELF_UPDATE_PART_CURRENT: Key = Key::new("settings.engine.selfUpdate.partCurrent");
 pub const ENGINE_SELF_UPDATE_UNKNOWN: Key = Key::new("settings.engine.selfUpdate.unknown");
 pub const ENGINE_SELF_UPDATE_CHECK: Key = Key::new("settings.engine.selfUpdate.check");
 pub const ENGINE_SELF_UPDATE_UNAVAILABLE: Key = Key::new("settings.engine.selfUpdate.unavailable");
@@ -254,6 +255,10 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (
         ENGINE_SELF_UPDATE_NOTHING_NEW,
         Message::Text("Quiver is up to date"),
+    ),
+    (
+        ENGINE_SELF_UPDATE_PART_CURRENT,
+        Message::Text("{part} is up to date"),
     ),
     (ENGINE_SELF_UPDATE_UNKNOWN, Message::Text("Unknown")),
     (ENGINE_SELF_UPDATE_CHECK, Message::Text("Check for updates")),

@@ -1,5 +1,6 @@
 mod about_line;
 mod available_version;
+mod nothing_new;
 mod quiver_part;
 mod quiver_updates;
 #[cfg(test)]
@@ -16,6 +17,7 @@ use crate::domain::ArrowState;
 
 pub use about_line::AboutLine;
 pub use available_version::AvailableVersion;
+pub use nothing_new::NothingNew;
 pub use quiver_part::QuiverPart;
 pub use quiver_updates::QuiverUpdates;
 pub use update_card::UpdateCard;

@@ -4,9 +4,3 @@ pub enum AvailableVersion {
     UpToDate,
     Ahead(String),
 }
-
-impl AvailableVersion {
-    pub fn is_ahead(&self) -> bool {
-        matches!(self, Self::Ahead(_))
-    }
-}

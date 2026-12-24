@@ -31,7 +31,7 @@ pub use log_level::{normalise_level, Level};
 pub use patch_result::PatchResult;
 pub use path::{path_state, PathState, PathStatus, PathStore};
 pub use quiver_update::{
-    AboutLine, AvailableVersion, QuiverPart, QuiverUpdates, UpdateCard, UpdateRows,
+    AboutLine, AvailableVersion, NothingNew, QuiverPart, QuiverUpdates, UpdateCard, UpdateRows,
     UpdateStep,
 };
 pub use rejection::Rejection;

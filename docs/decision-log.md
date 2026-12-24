@@ -654,6 +654,7 @@ in `/health` as `started_by`, and hands it on when it replaces itself.
 - An older Core names nobody. It is ours while we hold its process, unless the one we started had named us before: then
   the one without a name is another Core. One that says that it starts is new enough to name us, so without a name it
   isn't ours either.
+- A successor is ours by its id alone, so it is asked to stop only while its answer has that id. Silence isn't enough.
 - A successor has no process we hold. It has ended when its socket refuses or somebody else has it, and it can't be
   killed.
 - A successor that an earlier run of Quiver left has the id of that run. It is adopted and never stopped. That is
@@ -751,14 +752,20 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   on screen as a host that can't be reached.
 - "Switch to" stands beside this computer too. It is the way back for whoever has the sidebar hidden.
 - A change of Core's config waits for the answer to the one before, and only the last answer is shown. What was refused
-  among them stays told. A change that still waits when another host is in use is dropped.
+  among them stays told.
+- The queue of changes belongs to the host and not to the page, so it goes on after the page is left. A page that is
+  opened meanwhile gets the config after the changes that still wait, and shows none before that.
+- What is asked of a Core goes to the connection that was in place when its turn came, and only if that is the host it is
+  meant for. The rest is dropped.
+- A change that Core refuses after its page was left is told in a toast, in Core's words.
 - What was typed in a field is sent when the page is left, for a key or the bar closes the page before the field loses
   the keyboard.
 - Every control of the theme's editor is a stop for Tab, except for the colours in the field: they are placed with the
   pointer, and with the presets and the buttons below it. The texture's knob takes the arrow keys for a notch and Enter
   for the next texture.
 - Escape empties the search, as its button does, which is no stop for Tab.
-- A check that found nothing new says so in a toast, once every part that was checked has answered.
+- A check that found nothing new says so in a toast, once every part that was checked has answered. It names Quiver only
+  when both parts were checked, and otherwise the part that was.
 - "Updates" in General checks both parts of Quiver at once. Quiver Desktop offers its update only while this computer
   is in use, for Core installs it, and the Core of another host would install it there.
 - What was typed or sent for one Core is dropped when another host is shown.

@@ -115,6 +115,7 @@ impl<'a> OpenSettings<'a> {
         found: Result<Option<String>, ActionFailure>,
     ) {
         self.core.update(self.window, |core, cx| {
+            core.updates.begin_check(part);
             core.checked(part, found, cx);
         });
         self.window.run_until_parked();

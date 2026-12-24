@@ -4,10 +4,11 @@ use gpui::{App, Context, Entity, WeakEntity};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::{ActionFailure, StartAnswer, StartRequest};
 use quiver_state::extensions::version_shown;
-use quiver_state::i18n::en::settings as keys;
+use quiver_state::i18n::en::{screens, settings as keys};
+use quiver_state::i18n::{Params, Translator};
 use quiver_state::queries::arrow::fetch_arrow_detail;
 use quiver_state::queries::mutations::Mutations;
-use quiver_state::settings::{QuiverPart, UpdateCard, UpdateStep};
+use quiver_state::settings::{NothingNew, QuiverPart, UpdateCard, UpdateStep};
 use quiver_state::Result;
 use quiver_ui::ToastKind;
 
@@ -67,7 +68,7 @@ impl CoreSettings {
         part: QuiverPart,
         cx: &mut Context<Self>,
     ) {
-        self.updates.card_mut(part).begin_check();
+        self.updates.begin_check(part);
         let services = &self.app.read(cx).services;
         let mutations = Mutations::new(services.api.clone(), services.queries.clone());
         self.ask(
@@ -93,11 +94,11 @@ impl CoreSettings {
     ) {
         self.updates.card_mut(part).checked(found);
         cx.notify();
-        if !self.updates.is_up_to_date() {
+        let Some(nothing_new) = self.updates.nothing_new() else {
             return;
-        }
+        };
         self.app.update(cx, |app, cx| {
-            let words = app.t(keys::ENGINE_SELF_UPDATE_NOTHING_NEW);
+            let words = words_of(nothing_new, &app.translator);
             app.show_toast(ToastKind::Success, words, cx);
         });
     }
@@ -177,6 +178,19 @@ impl CoreSettings {
             starting::answered(model, asked, answer, on_yes, cx);
         });
     }
+}
+
+fn words_of(
+    nothing_new: NothingNew,
+    translator: &Translator,
+) -> String {
+    let part = match nothing_new {
+        NothingNew::InQuiver => return translator.t(keys::ENGINE_SELF_UPDATE_NOTHING_NEW),
+        NothingNew::InPart(QuiverPart::Desktop) => screens::SETTINGS_ABOUT_APP,
+        NothingNew::InPart(QuiverPart::Core) => screens::SETTINGS_ABOUT_CORE,
+    };
+    let part = Params::new().with("part", translator.t(part).as_str());
+    translator.t_with(keys::ENGINE_SELF_UPDATE_PART_CURRENT, &part)
 }
 
 fn tell(
@@ -277,22 +291,29 @@ mod tests {
     }
 
     #[gpui::test]
-    fn only_a_check_that_found_nothing_new_is_told_in_a_toast(cx: &mut TestAppContext) {
+    fn only_checks_that_found_nothing_new_are_told_in_a_toast(cx: &mut TestAppContext) {
         let (app, _core) = with_two_versions(cx);
         let settings = core_settings(app.clone(), cx);
-        for (found, told) in [
-            (Ok(Some("v99".to_owned())), None),
-            (Err(failure("no answer")), None),
+        for (parts, found, told) in [
+            (vec![CORE], Ok(Some("v99".to_owned())), None),
+            (vec![CORE], Err(failure("no answer")), None),
+            (vec![CORE], Ok(None), Some("Quiver Core is up to date")),
             (
+                QuiverPart::ALL.to_vec(),
                 Ok(None),
-                Some((ToastKind::Success, "Quiver is up to date".into())),
+                Some("Quiver is up to date"),
             ),
         ] {
-            settings.update(cx, |settings, cx| settings.checked(CORE, found, cx));
-            assert_eq!(app.read_with(cx, |model, _| model.toast()), told);
-            settings.update(cx, |settings, _| {
-                settings.updates.card_mut(CORE).begin_check();
+            settings.update(cx, |settings, cx| {
+                for part in &parts {
+                    settings.updates.begin_check(*part);
+                }
+                for part in &parts {
+                    settings.checked(*part, found.clone(), cx);
+                }
             });
+            let toast = told.map(|words| (ToastKind::Success, words.into()));
+            assert_eq!(app.read_with(cx, |model, _| model.toast()), toast);
         }
     }
 
