@@ -1,5 +1,6 @@
 use serde_json::{Map, Value};
 
+use super::unescaped::read_without_escapes;
 use super::{LogField, LogLevel, LogRecord};
 use crate::console::escapes::without_escapes;
 
@@ -20,8 +21,8 @@ pub fn parse_log_frame(frame: &Value) -> LogFrame {
 }
 
 fn as_it_came(frame: &Value) -> String {
-    match frame {
-        Value::String(text) => without_escapes(text),
+    match read_without_escapes(frame) {
+        Value::String(text) => text,
         other => other.to_string(),
     }
 }
@@ -52,20 +53,6 @@ fn fields_of(fields: &Map<String, Value>) -> Vec<LogField> {
         value: read_without_escapes(value),
     };
     fields.iter().map(field).collect()
-}
-
-fn read_without_escapes(value: &Value) -> Value {
-    match value {
-        Value::String(text) => without_escapes(text).into(),
-        Value::Array(values) => values.iter().map(read_without_escapes).collect(),
-        Value::Object(fields) => {
-            let read = |(key, value): (&String, &Value)| {
-                (without_escapes(key), read_without_escapes(value))
-            };
-            fields.iter().map(read).collect()
-        }
-        Value::Null | Value::Bool(_) | Value::Number(_) => value.clone(),
-    }
 }
 
 fn whole_number(value: &Value) -> Option<u64> {
@@ -192,6 +179,14 @@ mod tests {
             ],
         });
         assert_eq!(parse_log_frame(&frame), read);
-        assert_eq!(parse_log_frame(&json!(red)), LogFrame::Raw("red".into()));
+        for (odd, wanted) in [
+            (json!(red), "red"),
+            (
+                json!({"type": "log", "msg": red}),
+                r#"{"type":"log","msg":"red"}"#,
+            ),
+        ] {
+            assert_eq!(parse_log_frame(&odd), LogFrame::Raw(wanted.into()));
+        }
     }
 }

@@ -39,7 +39,7 @@ impl ConsoleDock {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.selected(cx).is_some() && self.has_the_prompt_a_selection(window, cx) {
+        if self.has_the_prompt_a_selection(window, cx) && self.selected(cx).is_some() {
             self.select_nothing(cx);
         }
     }

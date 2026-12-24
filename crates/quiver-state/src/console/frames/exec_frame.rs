@@ -1,5 +1,6 @@
-use serde_json::{Map, Value};
+use serde_json::Value;
 
+use super::unescaped::read_without_escapes;
 use crate::console::entries::Stream;
 use crate::console::escapes::without_escapes;
 
@@ -12,26 +13,26 @@ pub enum ExecFrame {
 }
 
 pub fn parse_exec_frame(text: &str) -> ExecFrame {
-    let Ok(Value::Object(frame)) = serde_json::from_str::<Value>(text) else {
+    let Ok(value) = serde_json::from_str::<Value>(text) else {
         return ExecFrame::Raw(without_escapes(text));
     };
-    let read = match frame.get("type").and_then(Value::as_str) {
-        Some("out") => out(&frame),
-        Some("exit") => exit(&frame),
-        Some("error") => Some(error(&frame)),
+    let read = match value.get("type").and_then(Value::as_str) {
+        Some("out") => out(&value),
+        Some("exit") => exit(&value),
+        Some("error") => Some(error(&value)),
         _ => None,
     };
-    read.unwrap_or_else(|| ExecFrame::Raw(without_escapes(text)))
+    read.unwrap_or_else(|| ExecFrame::Raw(read_without_escapes(&value).to_string()))
 }
 
 fn said(
-    frame: &Map<String, Value>,
+    frame: &Value,
     key: &str,
 ) -> Option<String> {
     frame.get(key).and_then(Value::as_str).map(str::to_owned)
 }
 
-fn out(frame: &Map<String, Value>) -> Option<ExecFrame> {
+fn out(frame: &Value) -> Option<ExecFrame> {
     let stream = match said(frame, "stream").as_deref() {
         Some("stderr") => Stream::Stderr,
         _ => Stream::Stdout,
@@ -39,13 +40,13 @@ fn out(frame: &Map<String, Value>) -> Option<ExecFrame> {
     said(frame, "data").map(|data| ExecFrame::Out { stream, data })
 }
 
-fn exit(frame: &Map<String, Value>) -> Option<ExecFrame> {
+fn exit(frame: &Value) -> Option<ExecFrame> {
     let code = frame.get("code").and_then(Value::as_i64)?;
     let error = said(frame, "error").unwrap_or_default();
     Some(ExecFrame::Exit { code, error })
 }
 
-fn error(frame: &Map<String, Value>) -> ExecFrame {
+fn error(frame: &Value) -> ExecFrame {
     let status = frame.get("status").and_then(Value::as_u64);
     ExecFrame::Error {
         status: status
@@ -100,6 +101,16 @@ mod tests {
             r#"{"type":"?"}"#,
         ] {
             assert_eq!(parse_exec_frame(text), ExecFrame::Raw(text.into()));
+        }
+    }
+
+    #[test]
+    fn an_odd_frame_keeps_no_escapes() {
+        for (text, wanted) in [
+            ("\u{1b}[31mjunk", "junk"),
+            (r#"{"odd":"\u001b[31mred"}"#, r#"{"odd":"red"}"#),
+        ] {
+            assert_eq!(parse_exec_frame(text), ExecFrame::Raw(wanted.into()));
         }
     }
 }

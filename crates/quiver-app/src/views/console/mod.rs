@@ -21,7 +21,7 @@ use gpui::{
     WeakFocusHandle, Window,
 };
 use quiver_core_client::console::ConsoleExecManager;
-use quiver_state::console::{ConsoleController, ConsoleEffect, Support, TimerKind};
+use quiver_state::console::{ConsoleController, ConsoleEffect, Selected, Support, TimerKind};
 use quiver_state::domain::ConnectionStatus;
 use quiver_state::i18n::en::console as words;
 use quiver_ui::{ConsolePanel, DrawnLines, InputState};
@@ -44,6 +44,7 @@ pub struct ConsoleDock {
     log: LogList,
     drawn: DrawnLines,
     drag: Option<Drag>,
+    shown_selection: Option<Selected>,
     pressed: Option<(u64, Pixels)>,
     running: Arc<ConsoleExecManager>,
     commands: HashMap<u64, Task<()>>,
@@ -95,6 +96,7 @@ impl ConsoleDock {
             log: LogList::new(),
             drawn: DrawnLines::default(),
             drag: None,
+            shown_selection: None,
             pressed: None,
             running: services.console.clone(),
             commands: HashMap::new(),

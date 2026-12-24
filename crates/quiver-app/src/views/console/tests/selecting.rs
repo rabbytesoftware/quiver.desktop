@@ -317,3 +317,24 @@ fn a_window_that_loses_the_focus_ends_a_drag_and_keeps_what_was_selected(cx: &mu
     assert_eq!(rig.first_shown(), first);
     assert!(rig.has_a_selection());
 }
+
+#[gpui::test]
+fn a_drag_out_of_the_lines_still_takes_whole_words_and_lines(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("one two"), out("three four")], cx);
+    let on_one = rig.on_line(0, MESSAGE + 5.0);
+    let below = rig.on_line(1, MESSAGE + 10.0) + point(px(0.0), px(80.0));
+    let above = rig.above_the_log(30.0) + point(px(MESSAGE + 10.0), px(0.0));
+    let on_four = rig.on_line(1, MESSAGE + 60.0);
+    for (from, times, to, wanted) in [
+        (on_one, 2, below, "one two\nthree"),
+        (on_one, 3, below, "one two\nthree four"),
+        (on_four, 2, above, "one two\nthree four"),
+        (on_four, 3, above, "one two\nthree four"),
+    ] {
+        rig.click_times(times - 1, from);
+        rig.press(from, times, Modifiers::none());
+        rig.pull(to);
+        rig.let_go(to, times);
+        assert_eq!(copy_of(&mut rig).as_deref(), Some(wanted), "{times}");
+    }
+}

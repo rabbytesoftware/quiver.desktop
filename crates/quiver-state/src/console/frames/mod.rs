@@ -5,6 +5,7 @@ mod log_frame;
 mod log_level;
 mod log_record;
 mod timestamp;
+mod unescaped;
 
 pub use exec_frame::{parse_exec_frame, ExecFrame};
 pub use json_line::{json_lines, JsonLine};

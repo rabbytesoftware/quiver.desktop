@@ -38,12 +38,9 @@ impl ConsoleDock {
         state.selected(|entry| self.text_of(entry, cx))
     }
 
-    pub(super) fn is_selecting(
-        &self,
-        cx: &App,
-    ) -> bool {
+    pub(super) fn is_selecting(&self) -> bool {
         let is_dragged = self.drag.as_ref().is_some_and(Drag::is_selecting);
-        is_dragged || self.selected(cx).is_some()
+        is_dragged || self.shown_selection.is_some()
     }
 
     pub(super) fn press_line(
@@ -173,16 +170,13 @@ impl ConsoleDock {
     ) {
         let step = self.controller.state.step().unwrap_or(Step::Letters);
         let at = self.log.inside(at);
-        let place = match step {
-            Step::Letters => None,
-            Step::Words | Step::Lines => self.pressed_at(at, cx).place(step),
+        let letter = match step {
+            Step::Words => self.drawn.letter_at(at),
+            Step::Letters | Step::Lines => None,
         };
-        let unit = place.and_then(|place| self.unit_of(place, step, cx));
-        let nearest = || {
-            let gap = self.place_of(self.drawn.nearest_gap(at)?, cx)?;
-            Some(Selected::nothing_at(gap))
-        };
-        let Some(other) = unit.or_else(nearest) else {
+        let place = letter.or_else(|| self.drawn.nearest_gap(at));
+        let place = place.and_then(|place| self.place_of(place, cx));
+        let Some(other) = place.and_then(|place| self.unit_of(place, step, cx)) else {
             return;
         };
         self.controller.state.select_up_to(other, step);

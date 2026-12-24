@@ -1,5 +1,7 @@
+use std::ops::Range;
+
 use gpui::{point, px, Pixels, Point, TextLayout};
-use unicode_segmentation::UnicodeSegmentation;
+use unicode_segmentation::GraphemeCursor;
 
 use crate::console::console_line::GAP;
 
@@ -135,14 +137,10 @@ fn gap_at(
 ) -> usize {
     let nearest = text.index_for_position(within(text, at));
     let nearest = nearest.unwrap_or_else(|nearest| nearest);
-    let words = text.text();
-    let mut letters = words.grapheme_indices(true);
-    let Some((letter, written)) =
-        letters.find(|(starts, written)| nearest < starts + written.len())
-    else {
-        return nearest;
-    };
-    let next = letter + written.len();
+    let Range {
+        start: letter,
+        end: next,
+    } = letter_around(&text.text(), nearest);
     let (Some(starts), Some(ends)) = (
         text.position_for_index(letter),
         text.position_for_index(next),
@@ -154,4 +152,18 @@ fn gap_at(
         true => next,
         false => letter,
     }
+}
+
+fn letter_around(
+    text: &str,
+    at: usize,
+) -> Range<usize> {
+    let mut cursor = GraphemeCursor::new(at, text.len(), true);
+    let starts = match cursor.is_boundary(text, 0) {
+        Ok(true) => at,
+        _ => cursor.prev_boundary(text, 0).ok().flatten().unwrap_or(0),
+    };
+    let mut cursor = GraphemeCursor::new(starts, text.len(), true);
+    let ends = cursor.next_boundary(text, 0).ok().flatten();
+    starts..ends.unwrap_or(text.len())
 }
