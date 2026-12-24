@@ -1,14 +1,12 @@
-use std::fs::{File, OpenOptions};
-use std::io::Write;
-
 use serde_json::{json, Value};
+use tokio::process::Command;
 
 use crate::support::app::App;
 use crate::support::arrows::wait_arrow;
 use crate::support::daemon::{enc, Daemon};
 use crate::support::desktop::native_menu::{choose, opened};
 use crate::support::env::Env;
-use crate::support::events::wait::LONG;
+use crate::support::events::wait::{within, LONG, SHORT};
 use crate::support::home::Home;
 use crate::support::lifecycle::{install, runtime_of};
 
@@ -30,15 +28,16 @@ async fn wait_side_run(
     .await;
 }
 
-fn answer(
+async fn answer(
     home: &Home,
     text: &str,
-) -> File {
+) {
     let pipe = find_pipe(&home.quiver()).expect("the pipe of the arrow");
-    let pipe = OpenOptions::new().read(true).write(true).open(pipe);
-    let mut pipe = pipe.expect("open the pipe");
-    pipe.write_all(text.as_bytes()).expect("answer the method");
-    pipe
+    let mut writer = Command::new("sh");
+    writer.args(["-c", "echo \"$1\" >\"$2\"", "answer", text]);
+    let written = writer.arg(pipe).kill_on_drop(true).status();
+    let written = within("the method to take its answer", SHORT, written).await;
+    assert!(written.expect("run sh").success());
 }
 
 fn find_pipe(folder: &std::path::Path) -> Option<std::path::PathBuf> {
@@ -85,7 +84,7 @@ async fn a_method_runs_beside_its_arrow_and_a_second_one_is_refused() {
     assert_eq!(second.status, REFUSED, "{}", second.body);
     assert!(second.body.contains("method_running"), "{}", second.body);
 
-    let _answered = answer(&home, "done\n");
+    answer(&home, "done").await;
     wait_side_run(&core, &arrow, "the method to end", Value::is_null).await;
     app.gone("arrow.progress").await;
     app.click("arrow.action.stop").await;
