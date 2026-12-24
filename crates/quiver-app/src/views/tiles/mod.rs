@@ -46,14 +46,11 @@ fn badge(
         .glyph(gpui::SharedString::from(format!("{id}-glyph")), glyph)
 }
 
-/// The model of a library arrow. Its Start button is offered for an arrow at rest: the catalog row does
-/// not carry the manifest, so "has something to run" is left to Core (it refuses a no-op execute).
 pub fn library_input(entry: &ArrowEntry) -> TileInput {
     TileInput {
         description: entry.description.clone(),
         icon: entry.icon.clone(),
         banner: entry.banner.clone(),
-        tags: entry.tags.clone(),
         state: Some(RunState::from(entry.state)),
         user_installed: true,
         start_label: Some(arrow::ACTION_START),
@@ -65,7 +62,6 @@ pub fn library_input(entry: &ArrowEntry) -> TileInput {
     }
 }
 
-/// The model of a search / shelf result.
 pub fn discovered_input(
     entry: &SearchEntry,
     policy: BadgePolicy,
@@ -75,7 +71,6 @@ pub fn discovered_input(
         description: entry.description.clone(),
         icon: entry.icon.clone(),
         banner: entry.banner.clone(),
-        tags: entry.tags.clone(),
         state: Some(if entry.installed {
             RunState::Ready
         } else {
