@@ -10,7 +10,6 @@ pub const NOTE_CANCELLED: Key = Key::new("console.note.cancelled");
 pub const NOTE_EXIT: Key = Key::new("console.note.exit");
 pub const NOTE_EXIT_WITH_ERROR: Key = Key::new("console.note.exitWithError");
 pub const NOTE_REFUSED: Key = Key::new("console.note.refused");
-pub const NOTE_UNSUPPORTED: Key = Key::new("console.note.unsupported");
 pub const NOTE_HELP_UNAVAILABLE: Key = Key::new("console.note.helpUnavailable");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
@@ -21,10 +20,7 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
         Message::Text("info <arrow>, list, help"),
     ),
     (STREAM_RECONNECTING, Message::Text("Reconnecting…")),
-    (
-        UNSUPPORTED,
-        Message::Text("This daemon has no console. Update quiver.core to use it."),
-    ),
+    (UNSUPPORTED, Message::Text("This daemon has no console.")),
     (NOTE_RESTARTED, Message::Text("Daemon restarted")),
     (NOTE_CANCELLED, Message::Text("Cancelled")),
     (NOTE_EXIT, Message::Text("Exited with code {code}")),
@@ -33,10 +29,6 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
         Message::Text("Exited with code {code}: {error}"),
     ),
     (NOTE_REFUSED, Message::Text("Refused ({status}): {message}")),
-    (
-        NOTE_UNSUPPORTED,
-        Message::Text("This daemon has no console."),
-    ),
     (
         NOTE_HELP_UNAVAILABLE,
         Message::Text("The command list is not available."),

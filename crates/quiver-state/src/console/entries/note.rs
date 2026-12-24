@@ -27,7 +27,7 @@ impl Note {
                     .with("status", u32::from(*status))
                     .with("message", message.as_str()),
             ),
-            Self::Unsupported => translator.t(console::NOTE_UNSUPPORTED),
+            Self::Unsupported => translator.t(console::UNSUPPORTED),
             Self::HelpUnavailable => translator.t(console::NOTE_HELP_UNAVAILABLE),
             Self::Text(text) => text.clone(),
         }

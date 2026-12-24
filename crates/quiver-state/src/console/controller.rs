@@ -17,6 +17,7 @@ pub const FLUSH_MS: u64 = 50;
 pub struct ConsoleController {
     pub state: ConsoleState,
     ready: bool,
+    is_lost: bool,
     epoch: u64,
     stream: LogStream,
     queue: Vec<LogFrame>,
@@ -51,7 +52,8 @@ impl ConsoleController {
         for action in actions {
             match action {
                 StreamAction::Open { path, attempt } => {
-                    fx.push(ConsoleEffect::OpenStream { path, attempt })
+                    self.state.replay_begins();
+                    fx.push(ConsoleEffect::OpenStream { path, attempt });
                 }
                 StreamAction::Close { attempt } => fx.push(ConsoleEffect::CloseStream { attempt }),
                 StreamAction::Wait { ms } => fx.push(ConsoleEffect::StartTimer {
@@ -91,6 +93,10 @@ impl ConsoleController {
         }
     }
 
+    pub fn is_reconnecting(&self) -> bool {
+        self.is_lost || self.state.stream == StreamState::Reconnecting
+    }
+
     pub fn set_open(
         &mut self,
         open: bool,
@@ -112,6 +118,8 @@ impl ConsoleController {
         let mut fx = Vec::new();
         let changed = self.state.connection_id.as_deref() != Some(connection_id);
         let became_ready = ready && !self.ready;
+        let was_there = self.ready || self.is_lost;
+        self.is_lost = !ready && !changed && was_there;
         self.ready = ready;
         if changed {
             self.epoch += 1;

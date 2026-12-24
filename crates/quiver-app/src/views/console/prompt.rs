@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context, Focusable, Window};
 use gpui_component::input::Input;
-use quiver_state::console::{StreamState, Support};
+use quiver_state::console::Support;
 use quiver_state::i18n::en::console as words;
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
@@ -22,7 +22,7 @@ impl ConsoleDock {
         cx: &Context<Self>,
     ) -> AnyElement {
         let palette = cx.quiver().palette;
-        let is_reconnecting = self.controller.state.stream == StreamState::Reconnecting;
+        let is_reconnecting = self.controller.is_reconnecting();
         let reconnecting = is_reconnecting.then(|| {
             div()
                 .flex_none()

@@ -59,6 +59,53 @@ fn a_press_on_a_line_of_the_log_opens_it_and_another_closes_it(cx: &mut TestAppC
 }
 
 #[gpui::test]
+fn a_line_opened_at_the_foot_comes_into_view(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    rig.says(lines());
+    let opened = rig.count() - 2;
+    rig.press_line(opened);
+    assert_eq!(rig.below_the_foot(opened), 0.0);
+    rig.press_line(opened);
+    rig.says(vec![line(LINES)]);
+    assert!(rig.is_at_newest());
+}
+
+#[gpui::test]
+fn a_line_taller_than_the_log_is_shown_from_its_start(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    rig.says(lines());
+    let fields = (0..40).map(|key| LogField {
+        key: key.to_string(),
+        value: json!(key),
+    });
+    rig.says(vec![NewEntry::Log(LogRecord {
+        seq: LINES,
+        iso: String::new(),
+        level: LogLevel::Info,
+        component: String::new(),
+        msg: String::new(),
+        fields: fields.collect(),
+    })]);
+    let tall = rig.count() - 1;
+    rig.press_line(tall);
+    assert_eq!(rig.first_shown(), tall);
+    assert!(rig.below_the_foot(tall) > 0.0);
+}
+
+#[gpui::test]
+fn the_space_around_the_lines_scrolls_with_them(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    rig.write("clear");
+    tap("enter", rig.cx);
+    rig.says((0..3).map(line).collect());
+    let heights: Vec<_> = (0..3).map(|index| rig.height_of(index)).collect();
+    assert_eq!(heights, [Some(26.0), Some(22.0), Some(26.0)]);
+}
+
+#[gpui::test]
 fn the_log_stays_at_its_newest_line_until_someone_scrolls_away(cx: &mut TestAppContext) {
     let mut rig = Rig::new(cx);
     rig.open();

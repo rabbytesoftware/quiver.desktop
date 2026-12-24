@@ -11,7 +11,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::prelude::*;
-use gpui::{div, Context, Entity, Focusable, Render, Subscription, Task, WeakFocusHandle, Window};
+use gpui::{
+    div, AnyWindowHandle, Context, Entity, Focusable, Render, Subscription, Task, WeakFocusHandle,
+    Window,
+};
 use quiver_core_client::console::ConsoleExecManager;
 use quiver_state::console::{ConsoleController, ConsoleEffect, Support, TimerKind};
 use quiver_state::domain::ConnectionStatus;
@@ -30,9 +33,11 @@ use system_time::system_time;
 
 pub struct ConsoleDock {
     app: Entity<AppModel>,
+    window: AnyWindowHandle,
     controller: ConsoleController,
     input: Entity<InputState>,
     log: LogList,
+    just_opened: Option<u64>,
     running: Arc<ConsoleExecManager>,
     commands: HashMap<u64, Task<()>>,
     streams: HashMap<u64, (StreamSubscription, Task<()>)>,
@@ -71,9 +76,11 @@ impl ConsoleDock {
         ];
         let mut dock = Self {
             app,
+            window: window.window_handle(),
             controller: ConsoleController::default(),
             input,
             log: LogList::new(),
+            just_opened: None,
             running: services.console.clone(),
             commands: HashMap::new(),
             streams: HashMap::new(),
@@ -146,8 +153,26 @@ impl ConsoleDock {
         let services = &self.app.read(cx).services;
         let host = services.connections.snapshot().active_id;
         let is_ready = services.status.status() == ConnectionStatus::Ready;
+        if self.controller.state.connection_id.as_ref() != Some(&host) {
+            self.empty_the_prompt(cx);
+        }
         let effects = self.controller.sync(&host, is_ready);
         self.run_effects(effects, cx);
+    }
+
+    fn empty_the_prompt(
+        &self,
+        cx: &mut Context<Self>,
+    ) {
+        let (window, input) = (self.window, self.input.clone());
+        cx.defer(move |cx| {
+            let emptied = window.update(cx, |_, window, cx| {
+                input.update(cx, |input, cx| input.set_value("", window, cx));
+            });
+            if emptied.is_err() {
+                log::debug!("the window closed before the console's prompt was emptied");
+            }
+        });
     }
 }
 

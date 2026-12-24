@@ -7,6 +7,7 @@ mod entries;
 mod exec;
 pub mod frames;
 mod history;
+mod raw_lines;
 mod ring;
 mod rows;
 mod state;

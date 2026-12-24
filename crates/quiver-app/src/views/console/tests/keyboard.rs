@@ -70,6 +70,23 @@ fn enter_runs_what_is_written_and_the_arrow_keys_bring_it_back(cx: &mut TestAppC
 }
 
 #[gpui::test]
+fn another_host_never_gets_what_was_written_for_the_one_before(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    rig.write("arrow remove");
+    let switch = |model: &AppModel, _: &gpui::App| {
+        let connections = &model.services.connections;
+        connections.set_from_event(connections.snapshot().connections, "mock-home-lab");
+    };
+    rig.app.read_with(rig.cx, switch);
+    rig.cx.run_until_parked();
+    assert_eq!(rig.written(), "");
+    tap("up", rig.cx);
+    assert_eq!(rig.written(), "");
+    assert!(rig.has_keyboard());
+}
+
+#[gpui::test]
 fn tab_completes_a_command_and_keeps_the_keyboard(cx: &mut TestAppContext) {
     let mut rig = Rig::new(cx);
     rig.open();

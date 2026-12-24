@@ -2,6 +2,7 @@ use super::commands::ConsoleCommand;
 use super::entries::{ConsoleEntry, NewEntry, Note, StreamState, Support, Tone};
 use super::frames::{LogFrame, LogRecord};
 use super::history::{push_history, step_history, Direction, HistoryCursor};
+use super::raw_lines::RawLines;
 use super::ring::append_capped;
 use super::versions::{supports_console, CoreVersions};
 
@@ -20,6 +21,7 @@ pub struct ConsoleState {
     pub entries: Vec<ConsoleEntry>,
     next_id: u64,
     pub cursor: Option<u64>,
+    raw_lines: RawLines,
     pub expanded_id: Option<u64>,
     pub tail: u64,
     pub revision: u64,
@@ -41,6 +43,7 @@ impl Default for ConsoleState {
             entries: vec![],
             next_id: 1,
             cursor: None,
+            raw_lines: RawLines::default(),
             expanded_id: None,
             tail: 0,
             revision: 0,
@@ -118,6 +121,10 @@ impl ConsoleState {
         self.stream = stream;
     }
 
+    pub(super) fn replay_begins(&mut self) {
+        self.raw_lines.replay_begins();
+    }
+
     pub fn ingest(
         &mut self,
         frames: Vec<LogFrame>,
@@ -136,6 +143,7 @@ impl ConsoleState {
         self.entries
             .retain(|entry| !matches!(entry.body, NewEntry::Log(_)));
         self.cursor = None;
+        self.raw_lines.cursor_moved();
         self.expanded_id = None;
         self.revision += 1;
         self.push(vec![NewEntry::Note {
@@ -150,8 +158,11 @@ impl ConsoleState {
     ) -> Option<NewEntry> {
         match frame {
             LogFrame::Log(record) => self.unseen(record).map(NewEntry::Log),
-            LogFrame::Ready { .. } => None,
-            LogFrame::Raw(text) => Some(NewEntry::Raw(text)),
+            LogFrame::Ready { .. } => {
+                self.raw_lines.replay_ended();
+                None
+            }
+            LogFrame::Raw(text) => self.raw_lines.unseen(text).map(NewEntry::Raw),
         }
     }
 
@@ -163,6 +174,7 @@ impl ConsoleState {
             return None;
         }
         self.cursor = Some(record.seq);
+        self.raw_lines.cursor_moved();
         Some(record)
     }
 

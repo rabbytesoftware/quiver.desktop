@@ -124,6 +124,15 @@ impl<'a> Rig<'a> {
         newest.is_some_and(|newest| newest.bottom() == list.viewport_bounds().bottom())
     }
 
+    pub(super) fn below_the_foot(
+        &self,
+        index: usize,
+    ) -> f32 {
+        let list = self.dock.read_with(self.cx, |dock, _| dock.log.state());
+        let line = list.bounds_for_item(index).unwrap();
+        f32::from(line.bottom() - list.viewport_bounds().bottom())
+    }
+
     pub(super) fn turn_the_wheel(
         &mut self,
         y: f32,

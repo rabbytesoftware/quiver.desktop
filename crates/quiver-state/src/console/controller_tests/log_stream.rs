@@ -164,3 +164,44 @@ fn ignores_frames_from_a_socket_that_is_no_longer_current() {
     rig.flush();
     assert!(rig.c.state.entries.is_empty());
 }
+
+#[test]
+fn a_frame_that_cannot_be_read_shows_once_however_often_it_is_replayed() {
+    let mut rig = live();
+    let odd = || json!({"type": "gap"});
+    rig.deliver(0, log(1, "a"));
+    rig.deliver(0, odd());
+    rig.deliver(0, ready(1));
+    rig.flush();
+    for socket in [1, 2] {
+        rig.drop_socket(socket - 1);
+        rig.backoff();
+        rig.deliver(socket, odd());
+        rig.deliver(socket, ready(1));
+        rig.flush();
+    }
+    let shown = r#"raw:{"type":"gap"}"#;
+    assert_eq!(rig.texts(), ["a", shown]);
+    rig.deliver(2, odd());
+    rig.flush();
+    assert_eq!(rig.texts(), ["a", shown, shown]);
+}
+
+#[test]
+fn it_is_reconnecting_from_the_loss_of_the_core_until_it_is_back() {
+    let mut rig = Rig::default();
+    let mut seen = Vec::new();
+    for (host, is_ready) in [
+        ("local", false),
+        ("local", true),
+        ("local", false),
+        ("local", false),
+        ("local", true),
+        ("local", false),
+        ("remote", false),
+    ] {
+        rig.sync(host, is_ready);
+        seen.push(rig.c.is_reconnecting());
+    }
+    assert_eq!(seen, [false, false, true, true, false, true, false]);
+}

@@ -60,6 +60,23 @@ impl LogList {
         self.place = Place::Settling;
     }
 
+    pub(super) fn bring_into_view(
+        &mut self,
+        index: usize,
+    ) {
+        let Some(row) = self.list.bounds_for_item(index) else {
+            return;
+        };
+        let view = self.list.viewport_bounds();
+        let (below_the_foot, below_the_head) =
+            (row.bottom() - view.bottom(), row.top() - view.top());
+        let distance = below_the_foot.min(below_the_head);
+        if distance > px(0.0) {
+            self.list.scroll_by(distance);
+            self.keep_place();
+        }
+    }
+
     pub(super) fn measure_again(
         &self,
         index: usize,

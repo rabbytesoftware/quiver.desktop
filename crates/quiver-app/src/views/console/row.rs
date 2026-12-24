@@ -23,6 +23,7 @@ impl ConsoleDock {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         self.log.follow(&self.controller.state);
+        self.show_what_was_opened(cx);
         let state = &self.controller.state;
         let count = format!("{} lines", state.entries.len());
         let lines = match state.support {
@@ -37,7 +38,6 @@ impl ConsoleDock {
             .relative()
             .flex_1()
             .min_h_0()
-            .py(px(PADDING_Y))
             .child(lines)
             .child(probe("console.output", Kind::Text, "output", true, count))
             .into_any_element()
@@ -84,12 +84,37 @@ impl ConsoleDock {
             }
             _ => line,
         };
+        let (is_first, is_last) = (index == 0, index + 1 == state.entries.len());
         div()
             .debug_selector(|| id)
             .relative()
+            .when(is_first, |row| row.pt(px(PADDING_Y)))
+            .when(is_last, |row| row.pb(px(PADDING_Y)))
             .child(line)
             .child(probe)
             .into_any_element()
+    }
+
+    fn show_what_was_opened(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(id) = self.just_opened.take() else {
+            return;
+        };
+        let dock = cx.entity();
+        cx.defer(move |cx| dock.update(cx, |dock, cx| dock.bring_into_view(id, cx)));
+    }
+
+    fn bring_into_view(
+        &mut self,
+        id: u64,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(index) = self.controller.state.index_of(id) {
+            self.log.bring_into_view(index);
+            cx.notify();
+        }
     }
 
     fn open_line(
@@ -104,6 +129,7 @@ impl ConsoleDock {
             self.log.measure_again(index);
         }
         self.log.keep_place();
+        self.just_opened = state.expanded_id;
         cx.notify();
     }
 }
