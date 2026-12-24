@@ -183,7 +183,8 @@ These used to be comments in `quiver-ui`:
   `surfaces/layers/` hands a nested layer to the one around it, which draws it after its own content.
 - **Dialogs over each other.** Only the one on top has the keyboard, which is the one that was drawn last. When it
   goes, the one below gets the keyboard back at the field where it was. If each open dialog took it, they would take it
-  from each other on every draw without an end.
+  from each other on every draw without an end. When the last one goes, closed or no longer drawn, the keyboard goes
+  back to what had it before the first one opened, unless it has moved on by itself.
 - **Dialog width** is in pixels: a percentage width measured a wrapping description as one line and squeezed the
   footer out.
 - **Scrolled content** is at least as wide as its viewport, so a page with one tile does not shrink its headers.
