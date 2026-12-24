@@ -5,10 +5,15 @@
 pub mod arrow;
 pub mod client;
 pub mod collection;
+pub mod download_mutations;
 pub mod home;
+pub mod host;
 pub mod keys;
 pub mod mutations;
 pub mod query;
+pub mod usage;
 
 pub use client::QueryClient;
+pub use download_mutations::DownloadMutations;
+pub use host::{Host, HostState};
 pub use query::{Query, QueryState};

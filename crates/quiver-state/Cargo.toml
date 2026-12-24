@@ -14,6 +14,7 @@ async-trait.workspace = true
 futures-util.workspace = true
 indexmap = { workspace = true, features = ["serde"] }
 log.workspace = true
+quiver-core-client.workspace = true
 serde.workspace = true
 # preserve_order: config sections and manifest targets keep the wire order, as JS objects do.
 serde_json = { workspace = true, features = ["preserve_order"] }

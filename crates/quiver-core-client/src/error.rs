@@ -41,9 +41,13 @@ pub enum Error {
     OpenWs { path: String, source: Box<Error> },
     #[error("command is longer than {0} bytes")]
     LineTooLong(usize),
-    /// quiver.core answered a self-announce call with an error status.
     #[error("{message} (status {status})")]
-    Api { status: u16, message: String },
+    Api {
+        status: u16,
+        message: String,
+        code: Option<String>,
+        detail: Option<Box<serde_json::Value>>,
+    },
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

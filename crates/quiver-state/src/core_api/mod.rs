@@ -14,7 +14,7 @@ pub mod fake_examples;
 #[cfg(any(test, feature = "testing"))]
 mod fake_stream;
 #[cfg(any(test, feature = "testing"))]
-pub use fake::FakeCoreApi;
+pub use fake::{Call, FakeCoreApi};
 #[cfg(any(test, feature = "testing"))]
 pub use fake_stream::FakeStreamHandle;
 
