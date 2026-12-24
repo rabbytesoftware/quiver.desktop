@@ -31,6 +31,6 @@ impl RenderOnce for DialogTitle {
             .family(FontFamily::Display.family())
             .weight(FontWeight::SEMIBOLD)
             .wrap();
-        div().min_w_0().child(title)
+        div().flex().min_w_0().child(title)
     }
 }

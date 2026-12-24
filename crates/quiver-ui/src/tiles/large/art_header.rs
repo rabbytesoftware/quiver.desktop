@@ -131,7 +131,13 @@ impl RenderOnce for ArtHeader {
             .px(px(fit.padding_x))
             .py(px(fit.padding_y))
             .gap(px(fit.gap))
-            .child(div().w_full().mb_auto().child(naming(self.source, ink)))
+            .child(
+                div()
+                    .flex()
+                    .w_full()
+                    .mb_auto()
+                    .child(naming(self.source, ink)),
+            )
             .child(div().w_full().child(title))
             .children(self.controls)
             .child(div().mt_auto());

@@ -91,7 +91,7 @@ fn disconnected(
         .gap(px(GAP))
         .py(px(AROUND))
         .child(caption(&model.t(remote::STATUS_DISCONNECTED), cx))
-        .child(div().max_w(px(TITLE_WIDTH)).child(title))
+        .child(div().flex().max_w(px(TITLE_WIDTH)).child(title))
         .children(address)
         .child(
             div()

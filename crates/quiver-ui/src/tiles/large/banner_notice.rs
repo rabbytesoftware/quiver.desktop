@@ -101,6 +101,7 @@ impl RenderOnce for BannerNotice {
         let line = div()
             .id(child_id(&self.id, "line"))
             .relative()
+            .flex()
             .min_w_0()
             .child(words)
             .child(probe(
