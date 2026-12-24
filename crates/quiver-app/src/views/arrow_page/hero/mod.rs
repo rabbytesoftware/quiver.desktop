@@ -63,3 +63,6 @@ pub(super) fn before_it_is_read(
         .source(card.address.clone())
         .description(card.description.clone())
 }
+
+#[cfg(test)]
+mod tests;

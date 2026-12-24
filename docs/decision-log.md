@@ -732,8 +732,8 @@ one.
   its name in its words.
 - The badge and the bar of progress go back with the picture too. `Perched` hands them to the flight in every frame,
   so they are what the card shows by now and not what it showed when it was pressed.
-- The letters of a drawn picture are drawn anew as they grow, and their size goes in no steps. Measured at 1440 px with the
-  flight's curve and the letter W, in a debug build under Xvfb with software rendering, seven runs for each case and
+- The letters of a drawn picture are drawn anew as they grow, and their size goes in no steps. Measured at 1440 px with
+  the flight's curve and the letter W, in a debug build under Xvfb with software rendering, seven runs for each case and
   nothing drawn before a run: the slowest frame, by the median of the runs, took 0.4 ms for the letters, and 1.0 ms at
   twice the density. The slowest single sample was 2.2 ms, and 3.5 ms at twice the density. Whole pictures whose letters
   had all been drawn before took up to 1.3 ms.
@@ -741,8 +741,8 @@ one.
 - A drawn picture looks different on a card and on a banner, so it changes from one to the other on its way. A photo is
   only scaled: `Photo::only_moved` takes the last raster and never asks for the sizes in between. The banner asks for its
   own size meanwhile.
-- `History` keeps the card a page was opened from, with its host: on another host it is not used. The page draws its banner, name and description until the arrow is
-  read. Without that the picture would land on nothing.
+- `History` keeps the card a page was opened from, with its host: on another host it is not used. The page draws its
+  banner, name and description until the arrow is read. Without that the picture would land on nothing.
 - A list starts at its top when it is shown again. A card that was further down is not on the screen then, and the page
   only changes.
 - A card whose banner isn't loaded drew its name twice, once with the stand-in. The name is now drawn once, above either.
