@@ -35,22 +35,15 @@ impl Drag {
             .child(self.places.note_row(folder.drop_target(), TOP))
     }
 
-    pub fn on_fold_of_folder(
+    pub fn on_fold(
         &self,
         fold: RowFold,
-        folder: &str,
+        holder: &Dragged,
     ) -> Div {
-        let is_dragged = self.is_lifted(&Dragged::Folder(folder.to_owned()));
-        self.after_fold(fold.dragged(is_dragged), folder)
-    }
-
-    pub fn after_fold(
-        &self,
-        fold: RowFold,
-        key: &str,
-    ) -> Div {
-        let is_marked = self.mark == Some(DropMark::AfterFold(key.to_owned()));
+        let (Dragged::Arrow(key) | Dragged::Folder(key)) = holder;
+        let is_marked = self.mark == Some(DropMark::AfterFold(key.clone()));
         let line = is_marked.then(|| div().relative().child(DropLine::between_rows()));
+        let fold = fold.dragged(self.is_lifted(holder));
         div()
             .flex()
             .flex_none()

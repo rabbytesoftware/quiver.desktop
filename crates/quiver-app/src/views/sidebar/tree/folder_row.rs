@@ -1,6 +1,7 @@
 use gpui::prelude::*;
 use gpui::{ClickEvent, Context, KeyDownEvent, SharedString};
 use quiver_state::i18n::en::sidebar as keys;
+use quiver_state::library::placement::Dragged;
 use quiver_state::sidebar::FolderRow;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
@@ -43,10 +44,10 @@ pub(super) fn add_folder_rows(
     );
     match drawn.is_still {
         true => rows.add_fold(shown, fold),
-        false => rows.add_fold(
-            shown,
-            drawn.sidebar.drag.on_fold_of_folder(fold, &folder.id),
-        ),
+        false => {
+            let holder = Dragged::Folder(folder.id.clone());
+            rows.add_fold(shown, drawn.sidebar.drag.on_fold(fold, &holder));
+        }
     }
 }
 

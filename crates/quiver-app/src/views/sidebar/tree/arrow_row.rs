@@ -2,6 +2,7 @@ use gpui::prelude::*;
 use gpui::{AnyElement, Context, SharedString};
 use quiver_state::i18n::en::sidebar as keys;
 use quiver_state::i18n::Params;
+use quiver_state::library::placement::Dragged;
 use quiver_state::namespace::bare_namespace;
 use quiver_state::sidebar::ArrowRow;
 use quiver_ui::inspect::{probe, Kind};
@@ -40,9 +41,9 @@ pub(super) fn arrow_rows(
     let fold = match drawn.is_still {
         true => fold.into_any_element(),
         false => {
+            let holder = Dragged::Arrow(arrow.entry.namespace.clone());
             let drag = &drawn.sidebar.drag;
-            drag.after_fold(fold, &arrow.entry.namespace)
-                .into_any_element()
+            drag.on_fold(fold, &holder).into_any_element()
         }
     };
     vec![row, fold]
