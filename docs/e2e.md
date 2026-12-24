@@ -56,6 +56,8 @@ own (`fixtures/tag-release.sh`, the same tag always the same commit), and `build
 
 `queue`, `update_running`, `dependency_job`, `port_added` and `version_picker` need a Core with the
 download queue. A Core without `/v0/download` fails the first three with "this Core has no queue".
+`version_picker` and `switch_waits` also need a Core that switches versions, and `switch_waits` one whose jobs have
+`waiting_for`.
 
 Not ported from the WebDriver era: shell scenarios 2 (sideload), 3 (desktop update) and the quit-lifecycle one
 clicked the Tauri window with xdotool and read pixels (`find-button.py`); they, and `demo-up.sh`, were deleted and
