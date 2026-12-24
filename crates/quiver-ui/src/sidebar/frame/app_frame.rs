@@ -14,6 +14,7 @@ use crate::sidebar::frame::frame_sides::{
 use crate::sidebar::frame::sidebar_grip::SidebarGrip;
 use crate::sidebar::frame::sidebar_measure::SidebarMeasure;
 use crate::sidebar::frame::sidebar_place::SidebarPlace;
+use crate::sidebar::hosts::host_rail::HostRail;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
 use crate::style::ids::child_id;
@@ -22,6 +23,7 @@ const PAGE_LINE: f32 = 1.0;
 const CARD_RADIUS: f32 = 12.0;
 const CARD_CLEARS_THE_EDGE_BY: f32 = 16.0;
 const BEFORE_WHAT_FLOATS: isize = -1;
+const THE_HOSTS_FIRST: isize = -1;
 const SIDEBAR_FIRST: isize = 0;
 const THEN_THE_GRIP: isize = 1;
 const THEN_THE_PAGE: isize = 2;
@@ -39,6 +41,8 @@ pub struct AppFrame {
     sidebar: AnyElement,
     grip: SidebarGrip,
     page: AnyElement,
+    rail: Option<AnyElement>,
+    overview: f32,
 }
 
 impl AppFrame {
@@ -57,6 +61,8 @@ impl AppFrame {
             sidebar: sidebar.into_any_element(),
             grip,
             page: page.into_any_element(),
+            rail: None,
+            overview: 0.0,
         }
     }
 
@@ -73,6 +79,16 @@ impl AppFrame {
         place: SidebarPlace,
     ) -> Self {
         self.place = place;
+        self
+    }
+
+    pub fn rail(
+        mut self,
+        rail: impl IntoElement,
+        opening: f32,
+    ) -> Self {
+        self.rail = (opening > 0.0).then(|| rail.into_any_element());
+        self.overview = opening;
         self
     }
 
@@ -136,14 +152,32 @@ impl RenderOnce for AppFrame {
                 .shadow(elevation::floating_sidebar(palette.line))
                 .child(sidebar)
         });
+        let opened = self.overview * HostRail::WIDTH;
+        let shell = div()
+            .absolute()
+            .top_0()
+            .size_full()
+            .child(row.children(docked).child(page))
+            .children(floating)
+            .child(from_side(grip, side, grip_distance - SidebarGrip::OVERLAP));
+        let rail = self.rail.map(|rail| {
+            let strip = div()
+                .tab_index(THE_HOSTS_FIRST)
+                .tab_group()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .child(rail);
+            from_side(strip, side, opened - HostRail::WIDTH)
+        });
         div()
             .tab_index(BEFORE_WHAT_FLOATS)
             .tab_group()
             .relative()
             .size_full()
-            .child(row.children(docked).child(page))
-            .children(floating)
-            .child(from_side(grip, side, grip_distance - SidebarGrip::OVERLAP))
+            .overflow_hidden()
+            .children(rail)
+            .child(from_side(shell, side, opened))
     }
 }
 

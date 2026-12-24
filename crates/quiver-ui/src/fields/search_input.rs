@@ -4,7 +4,7 @@ use gpui::prelude::*;
 use gpui::{
     div, px, App, Div, ElementId, Entity, Focusable, FontWeight, SharedString, Stateful, Window,
 };
-use gpui_component::input::{Backspace, Input as Editor};
+use gpui_component::input::{Backspace, Escape, Input as Editor};
 use quiver_theme::Radius;
 
 use crate::fields::input::InputState;
@@ -42,6 +42,7 @@ pub struct SearchInput {
     clear_probe: Option<SharedString>,
     on_clear: Option<ActFn>,
     on_backspace_when_empty: Option<ActFn>,
+    on_escape: Option<ActFn>,
 }
 
 impl SearchInput {
@@ -58,6 +59,7 @@ impl SearchInput {
             clear_probe: None,
             on_clear: None,
             on_backspace_when_empty: None,
+            on_escape: None,
         }
     }
 
@@ -74,6 +76,14 @@ impl SearchInput {
         act: impl Fn(&mut Window, &mut App) + 'static,
     ) -> Self {
         self.on_backspace_when_empty = Some(Rc::new(act));
+        self
+    }
+
+    pub fn on_escape(
+        mut self,
+        act: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_escape = Some(Rc::new(act));
         self
     }
 
@@ -179,6 +189,9 @@ impl RenderOnce for SearchInput {
                         leave(window, cx);
                     }
                 })
+            })
+            .when_some(self.on_escape, |field, escape| {
+                field.capture_action(move |_: &Escape, window, cx| escape(window, cx))
             })
             .relative()
             .flex()

@@ -1,11 +1,12 @@
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, App, ElementId, ScrollHandle, Window};
 
-use crate::motion::glide::entered;
+use crate::motion::glide::{entered, followed};
 use crate::motion::pace::Pace;
 use crate::style::ids::child_id;
 
 const ENTRANCE: Pace = Pace::spring(320);
+const SPRINGS_BACK: Pace = Pace::spring(300);
 const COMES_FROM: f32 = -14.0;
 const BOTTOM: f32 = 12.0;
 const TAIL: f32 = 28.0;
@@ -15,6 +16,8 @@ pub struct RowTree {
     id: ElementId,
     scroll: ScrollHandle,
     rows: Vec<AnyElement>,
+    pull: Option<f32>,
+    is_still: bool,
 }
 
 impl RowTree {
@@ -27,7 +30,33 @@ impl RowTree {
             id: id.into(),
             scroll: scroll.clone(),
             rows,
+            pull: None,
+            is_still: false,
         }
+    }
+
+    pub fn pulled(
+        mut self,
+        down: Option<f32>,
+    ) -> Self {
+        self.pull = down;
+        self
+    }
+
+    pub fn still(mut self) -> Self {
+        self.is_still = true;
+        self
+    }
+
+    fn entrance(
+        &self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> f32 {
+        if self.is_still {
+            return 1.0;
+        }
+        entered(child_id(&self.id, "entrance"), ENTRANCE, window, cx)
     }
 }
 
@@ -37,10 +66,13 @@ impl RenderOnce for RowTree {
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let shown = entered(child_id(&self.id, "entrance"), ENTRANCE, window, cx);
+        let shown = self.entrance(window, cx);
+        let pull_id = child_id(&self.id, "pull");
+        let dip = followed(pull_id, self.pull, 0.0, SPRINGS_BACK, window, cx);
         let rows = div()
             .relative()
             .left(px(COMES_FROM * (1.0 - shown)))
+            .top(px(dip))
             .opacity(shown.min(1.0))
             .flex()
             .flex_none()

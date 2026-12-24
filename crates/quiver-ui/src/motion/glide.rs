@@ -96,6 +96,27 @@ pub(crate) fn glided(
     shown_now(shown, now, window)
 }
 
+pub(crate) fn followed(
+    id: impl Into<ElementId>,
+    held: Option<f32>,
+    rest: f32,
+    pace: Pace,
+    window: &mut Window,
+    cx: &mut App,
+) -> f32 {
+    let now = cx.background_executor().now();
+    let begun = |_: &mut Window, _: &mut Context<Glide>| Glide::resting(held.unwrap_or_default());
+    let glide = window.use_keyed_state(id.into(), cx, begun);
+    let shown = glide.update(cx, |glide, _| {
+        match held {
+            Some(value) => *glide = Glide::resting(value),
+            None => glide.go_to(rest, pace, now),
+        }
+        *glide
+    });
+    shown_now(shown, now, window)
+}
+
 pub(crate) fn entered(
     id: impl Into<ElementId>,
     pace: Pace,
