@@ -1,5 +1,5 @@
 use crate::extensions::version_shown;
-use crate::store::ArrowStore;
+use crate::store::{ArrowStore, CatalogStatus};
 
 const MOST_REPLACEMENTS: usize = 16;
 
@@ -32,9 +32,36 @@ pub fn identity_of(
     version_shown(&entries, &current).map_or(current.clone(), |entry| entry.namespace.clone())
 }
 
+pub fn is_out_of_the_library(
+    arrows: &ArrowStore,
+    asked: &str,
+) -> bool {
+    let is_known = arrows.catalog() == CatalogStatus::Ready;
+    is_known && arrows.entry(&identity_of(arrows, asked)).is_none()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::persistence::ArrowCatalogRecord;
+
+    #[test]
+    fn an_arrow_is_out_only_once_the_library_is_read_and_has_neither_it_nor_what_it_became() {
+        let row = |namespace: &str| ArrowCatalogRecord {
+            namespace: namespace.into(),
+            ..ArrowCatalogRecord::default()
+        };
+        let arrows = ArrowStore::default();
+        let is_out = || is_out_of_the_library(&arrows, "game@v1");
+        assert!(!is_out());
+        arrows.set_catalog(&[row("game@v1")]);
+        assert!(!is_out());
+        arrows.follow_replacement("game@v1", "game@v2");
+        arrows.set_catalog(&[row("game@v2")]);
+        assert!(!is_out());
+        arrows.set_catalog(&[row("tool@v1")]);
+        assert!(is_out());
+    }
 
     #[test]
     fn a_version_becomes_only_what_replaced_it() {

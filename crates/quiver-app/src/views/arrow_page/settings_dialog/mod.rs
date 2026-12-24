@@ -60,10 +60,16 @@ pub fn open(
 ) {
     let app = arrow.read(cx).app().clone();
     let host = app.read(cx).services.host.id();
-    let still = kept.take().filter(|dialog| dialog.read(cx).host == host);
+    let still = kept.take().filter(|dialog| {
+        let dialog = dialog.read(cx);
+        dialog.host == host && !dialog.variables.read(cx).has_left(cx)
+    });
     let dialog = still.unwrap_or_else(|| cx.new(|cx| SettingsDialog::new(arrow.clone(), host, cx)));
     dialog.update(cx, |dialog, cx| dialog.opened_at(section, cx));
     *kept = Some(dialog.clone());
+    if dialog.read(cx).model.sections.is_empty() {
+        return;
+    }
     app.update(cx, |model, cx| {
         model.open_modal_of_this_host(SETTINGS, dialog.into(), cx)
     });
@@ -159,14 +165,6 @@ impl SettingsDialog {
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        let arrow = self.arrow.read(cx);
-        if arrow.detail().is_none() {
-            let app = arrow.app().clone();
-            if let Some(asked) = self.asked_removal.take() {
-                asked.withdraw(&app, cx);
-            }
-            return close(&app, cx);
-        }
         self.read_again(cx);
         cx.notify();
     }
@@ -175,14 +173,32 @@ impl SettingsDialog {
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        if is_open(self.arrow.read(cx).app(), cx) {
+        let is_open = is_open(self.arrow.read(cx).app(), cx);
+        if is_open {
             self.read_dependents(cx);
         }
         let model = self.model_of(cx);
+        let has_left = self.variables.read(cx).has_left(cx);
+        if is_open && (has_left || model.sections.is_empty()) {
+            self.leave(cx);
+        }
         if model != *self.model {
             self.model = Rc::new(model);
             cx.notify();
         }
+    }
+
+    fn leave(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let app = self.arrow.read(cx).app().clone();
+        if let Some(asked) = self.asked_removal.take() {
+            asked.withdraw(&app, cx);
+        }
+        self.variables
+            .update(cx, |variables, cx| variables.cancel(cx));
+        close(&app, cx);
     }
 
     fn measure(

@@ -2,6 +2,7 @@ use std::future::Future;
 
 use gpui::{App, Context, Entity, Window};
 use quiver_state::arrow_details::invoke::Starts;
+use quiver_state::arrow_details::reading::is_out_of_the_library;
 use quiver_state::arrow_details::removal::Removal as Kind;
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
 use quiver_state::extensions::removal_question;
@@ -143,7 +144,31 @@ pub fn remove_from(
         go(cx);
         return None;
     }
-    removal::ask(app, question, go, window, cx)
+    let asked = removal::ask(app, question, go, window, cx)?;
+    withdraw_when_it_leaves(app, namespace.to_owned(), asked.clone(), cx);
+    Some(asked)
+}
+
+fn withdraw_when_it_leaves(
+    app: &Entity<AppModel>,
+    arrow: String,
+    asked: AskedRemoval,
+    cx: &mut App,
+) {
+    let (app, arrows) = (app.clone(), app.read(cx).services.arrows.clone());
+    let mut changes = arrows.store().subscribe();
+    if is_out_of_the_library(&arrows, &arrow) {
+        return;
+    }
+    cx.spawn(async move |cx| {
+        while asked.is_open() && !is_out_of_the_library(&arrows, &arrow) {
+            if changes.changed().await.is_err() {
+                return;
+            }
+        }
+        cx.update(|cx| asked.withdraw(&app, cx)).ok();
+    })
+    .detach();
 }
 
 #[cfg(test)]

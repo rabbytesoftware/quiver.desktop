@@ -4,12 +4,20 @@ use quiver_ui::OpenQuestion;
 use super::{close, RemovalDialog};
 use crate::model::AppModel;
 
+#[derive(Clone)]
 pub enum AskedRemoval {
     Alert(OpenQuestion),
     Dialog(WeakEntity<RemovalDialog>),
 }
 
 impl AskedRemoval {
+    pub fn is_open(&self) -> bool {
+        match self {
+            Self::Alert(question) => question.is_open(),
+            Self::Dialog(dialog) => dialog.upgrade().is_some(),
+        }
+    }
+
     pub fn withdraw(
         &self,
         app: &Entity<AppModel>,

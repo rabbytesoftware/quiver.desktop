@@ -129,6 +129,22 @@ fn a_yes_after_the_host_changed_removes_nothing_and_says_so(cx: &mut TestAppCont
 }
 
 #[gpui::test]
+fn the_question_goes_away_with_its_arrow_and_not_with_another(cx: &mut TestAppContext) {
+    for rows in [ALONE, WITH_MAPS] {
+        let asked = asking(rows, Removal::RemoveFromLibrary, cx);
+        let is_asked = |asked: &Asking<'_>| asked.alert.question().is_some() || asked.has_dialog();
+        for (left, stays) in [(&[(GAME, None)][..], true), (&[(MAPS, None)], false)] {
+            asked
+                .app
+                .read_with(asked.window, |model, _| keep(model, left));
+            asked.window.run_until_parked();
+            assert_eq!(is_asked(&asked), stays);
+        }
+        assert_eq!(asked.core.calls(), []);
+    }
+}
+
+#[gpui::test]
 async fn the_question_goes_away_with_the_host_it_was_asked_on(cx: &mut TestAppContext) {
     let asked = asking(WITH_MAPS, Removal::Uninstall, cx);
     asked.go_to(OTHER_HOST);

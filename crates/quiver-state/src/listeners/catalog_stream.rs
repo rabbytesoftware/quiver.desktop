@@ -124,6 +124,10 @@ impl Catalog {
         &self,
         arrow: &str,
     ) {
+        if self.is_current() {
+            self.arrows
+                .show_rows(&self.cache.arrows_for(&self.connection_id));
+        }
         self.keeper.removed(arrow);
         self.details_are_old();
     }

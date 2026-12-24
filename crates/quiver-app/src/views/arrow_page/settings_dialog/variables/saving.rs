@@ -55,8 +55,9 @@ impl VariablesSection {
         &mut self,
         cx: &mut Context<Self>,
     ) {
+        let may_save = self.can_be_saved() && !self.has_left(cx);
         let arrow = self.arrow.read(cx);
-        let Some(detail) = arrow.detail().filter(|_| self.can_be_saved()) else {
+        let Some(detail) = arrow.detail().filter(|_| may_save) else {
             return;
         };
         let (app, name) = (arrow.app().clone(), detail.name.clone());

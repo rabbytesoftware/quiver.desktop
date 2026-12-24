@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{div, App, Context, Div, Entity, IntoElement, Render, Subscription, Window};
-use quiver_state::arrow_details::reading::became;
+use quiver_state::arrow_details::reading::{became, is_out_of_the_library};
 use quiver_state::arrow_details::variable_form::{
     applies_from_next_start, form_fields, FormField, VariableDraft,
 };
@@ -25,6 +25,7 @@ pub struct VariablesSection {
     arrow: Entity<ShownArrow>,
     host: String,
     version: String,
+    was_in_library: bool,
     pub(super) draft: VariableDraft,
     fields: Rc<Vec<FormField>>,
     pub(super) texts: BTreeMap<String, TextField>,
@@ -54,6 +55,7 @@ impl VariablesSection {
             arrow,
             host,
             version: String::new(),
+            was_in_library: false,
             draft: VariableDraft::default(),
             fields: Rc::default(),
             texts: BTreeMap::new(),
@@ -77,10 +79,27 @@ impl VariablesSection {
             .map_or_else(Vec::new, |detail| form_fields(&self.host, detail, saved))
     }
 
+    fn is_out(
+        &self,
+        cx: &App,
+    ) -> bool {
+        let arrow = self.arrow.read(cx);
+        let arrows = &arrow.app().read(cx).services.arrows;
+        is_out_of_the_library(arrows, arrow.asked())
+    }
+
+    pub fn has_left(
+        &self,
+        cx: &App,
+    ) -> bool {
+        self.was_in_library && self.is_out(cx)
+    }
+
     fn read_again(
         &mut self,
         cx: &mut Context<Self>,
     ) {
+        self.was_in_library |= !self.is_out(cx);
         let before = self.draft.clone();
         self.follow_the_version(cx);
         self.draft.read_again(self.saved_fields(cx));

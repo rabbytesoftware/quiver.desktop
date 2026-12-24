@@ -1,12 +1,13 @@
 use gpui::TestAppContext;
 use quiver_state::core_api::Method;
 use quiver_state::domain::ArrowState;
+use quiver_state::queries::keys::arrow_detail_key;
 use serde_json::json;
 
-use super::testing::{is_open, turn_to, ALONE};
+use super::testing::{dialog_of, is_open, turn_to, type_in, ALONE};
 use super::*;
 use crate::views::alert_in_hand::AlertInHand;
-use crate::views::arrow_page::testing::{follow, path_of, shown, Rig};
+use crate::views::arrow_page::testing::{declare, follow, path_of, serve, shown, Rig};
 use crate::views::removal::REMOVAL_MODAL;
 use crate::views::starting::testing::{press, wait_for, GAME};
 
@@ -31,7 +32,9 @@ async fn an_arrow_that_leaves_elsewhere_takes_settings_and_its_question_along(
             "versions": [{"ref": "stable", "resolved_ref": "v1", "state": "ready"}]
         }),
     ];
-    for rows in [&ALONE[..], &WITH_MAPS] {
+    let preview = json!({"state": "absent", "installed_at": null, "user_installed": false});
+    let cases = [(&ALONE[..], true), (&WITH_MAPS, true), (&ALONE, false)];
+    for (rows, has_preview) in cases {
         let mut rig = shown(rows, absent.clone(), cx).await;
         rig.core
             .route(Method::Get, LIBRARY, json!(listed[..rows.len()]));
@@ -59,11 +62,65 @@ async fn an_arrow_that_leaves_elsewhere_takes_settings_and_its_question_along(
         };
         let has_extensions = rows.len() > 1;
         assert_eq!(asks(&rig), (!has_extensions, has_extensions));
-        rig.core
-            .route_error(Method::Get, &path_of(GAME), 404, "no such arrow");
+        match has_preview {
+            true => serve(&rig.core, GAME, preview.clone()),
+            false => rig
+                .core
+                .route_error(Method::Get, &path_of(GAME), 404, "no such arrow"),
+        }
         let library = rig.core.wait_stream("/v0/arrow", 0).await;
         library.send_json(json!({"event": "removed", "namespace": GAME}));
-        wait_for(&rig.arrow, rig.window, |arrow| arrow.detail().is_none()).await;
+        wait_for(&rig.arrow, rig.window, |arrow| {
+            let detail = arrow.detail();
+            let is_preview = detail.is_some_and(|detail| !detail.user_installed);
+            is_preview == has_preview && detail.is_some() == has_preview
+        })
+        .await;
         assert_eq!((is_open(&rig), asks(&rig)), (false, (false, false)));
     }
+}
+
+#[gpui::test]
+async fn nothing_is_saved_for_an_arrow_that_left_and_nothing_typed_stays(cx: &mut TestAppContext) {
+    let mut rig = shown(&ALONE, json!({}), cx).await;
+    turn_to(&mut rig, SettingsSection::Variables).await;
+    type_in(&mut rig, "arrow.settings.value.name", "Arena");
+    let variables = dialog_of(&rig).read_with(rig.window, |dialog, _| dialog.variables.clone());
+    let library = rig
+        .app
+        .read_with(rig.window, |model, _| model.services.arrows.clone());
+    let is_saving = variables.update(rig.window, |variables, cx| {
+        library.set_catalog(&[]);
+        variables.save(cx);
+        variables.is_saving
+    });
+    rig.window.run_until_parked();
+    let is_changed = variables.read_with(rig.window, |variables, _| variables.is_changed());
+    assert_eq!(
+        (is_saving, is_changed, is_open(&rig)),
+        (false, false, false)
+    );
+}
+
+#[gpui::test]
+async fn settings_without_a_section_close(cx: &mut TestAppContext) {
+    let browsed = json!({"state": "absent", "installed_at": null, "user_installed": false});
+    let mut rig = shown(&[], browsed, cx).await;
+    turn_to(&mut rig, SettingsSection::Variables).await;
+    assert!(is_open(&rig));
+    let nothing = json!({"variables": [], "targets": {}});
+    declare(&rig.core, GAME, nothing);
+    rig.core.route(
+        Method::Get,
+        &format!("{}/dependencies", path_of(GAME)),
+        json!({"dependencies": []}),
+    );
+    let key = arrow_detail_key(GAME);
+    rig.app.read_with(rig.window, |model, _| {
+        model.services.queries.invalidate(&key)
+    });
+    wait_for(&rig.app, rig.window, |model| {
+        !model.modals.is_open(SETTINGS)
+    })
+    .await;
 }
