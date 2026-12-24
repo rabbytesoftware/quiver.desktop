@@ -4,7 +4,7 @@ use std::thread::Builder;
 
 use tokio::sync::oneshot;
 
-type FileJob = Box<dyn FnOnce() + Send>;
+pub(crate) type FileJob = Box<dyn FnOnce() + Send>;
 
 const NAME: &str = "quiver-files";
 
@@ -43,9 +43,16 @@ impl FilesThread {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::mpsc;
+    use std::sync::mpsc::{self, Receiver};
 
     use super::*;
+
+    impl FilesThread {
+        pub fn done_by_hand() -> (Self, Receiver<FileJob>) {
+            let (jobs, inbox) = channel();
+            (Self(jobs), inbox)
+        }
+    }
 
     #[tokio::test]
     async fn the_jobs_run_one_after_the_other_on_a_thread_of_their_own() {

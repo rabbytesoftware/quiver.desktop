@@ -3,6 +3,7 @@
 use anyhow::{bail, Result};
 use std::process::Command;
 
+const REAL_DESKTOP: &str = "WAYLAND_DISPLAY";
 const STEPS: &[(&str, &[&str])] = &[
     ("fmt", &["cargo", "fmt", "--all", "--check"]),
     (
@@ -54,7 +55,10 @@ pub fn run() -> Result<()> {
     let mut failed = Vec::new();
     for (name, cmd) in STEPS {
         println!("==> {name}");
-        let status = Command::new(cmd[0]).args(&cmd[1..]).status()?;
+        let status = Command::new(cmd[0])
+            .args(&cmd[1..])
+            .env_remove(REAL_DESKTOP)
+            .status()?;
         if !status.success() {
             failed.push(*name);
         }
