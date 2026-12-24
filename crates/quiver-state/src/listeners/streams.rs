@@ -271,13 +271,13 @@ impl Inner {
                 deps.ws.clone(),
                 deps.host.clone(),
                 deps.downloads.clone(),
-                keeper,
+                keeper.clone(),
             ),
             last_returns: LastReturns {
                 api: deps.api.clone(),
                 arrows: deps.arrows.clone(),
                 downloads: deps.downloads.clone(),
-                connection_id: snapshot.active_id.clone(),
+                keeper,
             }
             .open(),
         };

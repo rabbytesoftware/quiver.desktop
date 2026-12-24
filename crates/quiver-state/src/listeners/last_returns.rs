@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use tokio::task::JoinHandle;
 
+use super::library_keeper::LibraryKeeper;
 use crate::core_api::CoreApi;
 use crate::domain::{ArrowEntry, DownloadJob, LastReturn};
 use crate::downloads::DownloadStore;
@@ -10,14 +11,14 @@ use crate::queries::arrow::fetch_last_return;
 use crate::store::ArrowStore;
 use crate::{Error, Result};
 
-type Seen = (DownloadJob, Option<ArrowEntry>);
+type Seen = (u64, DownloadJob, Option<ArrowEntry>);
 type Asked = HashMap<String, Option<Seen>>;
 
 pub(super) struct LastReturns {
     pub(super) api: Arc<dyn CoreApi>,
     pub(super) arrows: ArrowStore,
     pub(super) downloads: DownloadStore,
-    pub(super) connection_id: String,
+    pub(super) keeper: LibraryKeeper,
 }
 
 fn is_an_answer(answer: &Result<Option<LastReturn>>) -> bool {
@@ -30,14 +31,14 @@ impl LastReturns {
         job: &DownloadJob,
     ) -> Seen {
         let row = self.arrows.entry(&self.arrow_of(job));
-        (job.clone(), row)
+        (self.keeper.connection(), job.clone(), row)
     }
 
     fn to_ask(
         &self,
         asked: &Asked,
     ) -> Vec<DownloadJob> {
-        let downloads = self.downloads.of(&self.connection_id);
+        let downloads = self.downloads.of(self.keeper.host());
         let jobs = downloads.queue.jobs.iter();
         jobs.filter(|job| job.has_failed_step() && downloads.was_the_last_to_run(job))
             .filter(|job| match asked.get(&job.id) {
@@ -64,7 +65,7 @@ impl LastReturns {
         job: &DownloadJob,
     ) -> Result<Option<LastReturn>> {
         let pinned = self.api.pin().await;
-        if pinned.host != self.connection_id {
+        if pinned.host != self.keeper.host() {
             return Err(Error::HostChanged);
         }
         fetch_last_return(pinned.api.as_ref(), &self.arrow_of(job)).await
@@ -77,7 +78,7 @@ impl LastReturns {
     ) {
         match answer {
             Ok(Some(last)) => {
-                let host = &self.connection_id;
+                let host = self.keeper.host();
                 self.downloads.add_last_return(host, &job.id, last.clone());
             }
             Ok(None) => {}
@@ -106,10 +107,12 @@ impl LastReturns {
         let mut jobs = self.downloads.store().subscribe();
         let mut rows = self.arrows.store().subscribe();
         loop {
+            let connection = self.keeper.connection();
             self.ask_for_all(&mut asked).await;
             let changed = tokio::select! {
                 changed = jobs.changed() => changed,
                 changed = rows.changed() => changed,
+                () = self.keeper.wait_for_a_connection_after(connection) => Ok(()),
             };
             if changed.is_err() {
                 return;
@@ -133,7 +136,10 @@ mod tests {
         LOCAL_CONNECTION_ID,
     };
     use crate::downloads::{downloads_page, FinishedResult};
-    use crate::persistence::ArrowCatalogRecord;
+    use crate::library::LibraryStore;
+    use crate::listeners::tree_follower::TreeFollower;
+    use crate::persistence::{ArrowCatalogRecord, InMemoryKeyValueStore};
+    use crate::saved_settings::in_memory_settings;
 
     const GAME: &str = "github.com/acme/game@stable";
     const GAME_DETAIL: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
@@ -157,16 +163,26 @@ mod tests {
         }
     }
 
+    struct Opened {
+        downloads: DownloadStore,
+        arrows: ArrowStore,
+        keeper: LibraryKeeper,
+        _task: JoinHandle<()>,
+    }
+
     fn opened(
         api: &FakeCoreApi,
         jobs: Vec<DownloadJob>,
-    ) -> (DownloadStore, ArrowStore, JoinHandle<()>) {
+    ) -> Opened {
         let (downloads, arrows) = (DownloadStore::default(), ArrowStore::default());
+        let library = LibraryStore::new(Arc::new(InMemoryKeyValueStore::new()));
+        let tree = TreeFollower::new(arrows.clone(), library, LOCAL_CONNECTION_ID);
+        let keeper = LibraryKeeper::new(in_memory_settings(), downloads.clone(), tree);
         let task = LastReturns {
             api: Arc::new(api.clone()),
             arrows: arrows.clone(),
             downloads: downloads.clone(),
-            connection_id: LOCAL_CONNECTION_ID.into(),
+            keeper: keeper.clone(),
         }
         .open();
         let queue = DownloadQueue {
@@ -174,7 +190,12 @@ mod tests {
             jobs,
         };
         downloads.set_queue(LOCAL_CONNECTION_ID, queue);
-        (downloads, arrows, task)
+        Opened {
+            downloads,
+            arrows,
+            keeper,
+            _task: task,
+        }
     }
 
     fn detail() -> Value {
@@ -223,10 +244,11 @@ mod tests {
             ..failed(GAME, "step_failed")
         };
         let jobs = vec![failed(TOOL, "checksum_mismatch"), earlier, latest];
-        let (downloads, _arrows, _task) = opened(&api, jobs);
-        until_one_is_read(&downloads).await;
+        let opened = opened(&api, jobs);
+        let downloads = &opened.downloads;
+        until_one_is_read(downloads).await;
         assert_eq!(
-            reasons(&downloads),
+            reasons(downloads),
             [
                 "what Core says",
                 "what Core says",
@@ -247,24 +269,27 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn one_that_could_not_be_read_waits_for_a_change_of_its_own_job_or_row() {
-        type Change = fn(&DownloadStore, &ArrowStore);
-        let its_row: Change = |_, arrows| {
-            arrows.apply_runtime_update(RuntimeUpdate {
+    async fn one_that_could_not_be_read_waits_for_its_own_job_or_row_or_a_new_connection() {
+        type Change = fn(&Opened);
+        let its_row: Change = |opened| {
+            opened.arrows.apply_runtime_update(RuntimeUpdate {
                 namespace: GAME.into(),
                 state: ArrowState::Ready,
                 ..RuntimeUpdate::default()
             });
         };
-        let its_job: Change = |downloads, _| {
+        let its_job: Change = |opened| {
+            let downloads = &opened.downloads;
             let mut queue = downloads.of(LOCAL_CONNECTION_ID).queue;
             queue.jobs[0].target_ref = "v2".into();
             downloads.set_queue(LOCAL_CONNECTION_ID, queue);
         };
-        for change in [its_row, its_job] {
+        let its_connection: Change = |opened| opened.keeper.library_is_unknown();
+        for change in [its_row, its_job, its_connection] {
             let api = FakeCoreApi::new();
             api.route_error(Method::Get, GAME_DETAIL, 500, "not now");
-            let (downloads, arrows, _task) = opened(&api, vec![failed(GAME, "step_failed")]);
+            let opened = opened(&api, vec![failed(GAME, "step_failed")]);
+            let (downloads, arrows) = (&opened.downloads, &opened.arrows);
             api.wait_call(Method::Get, GAME_DETAIL).await;
             arrows.set_catalog(&[listed(GAME), listed(TOOL)]);
             let mut queue = downloads.of(LOCAL_CONNECTION_ID).queue;
@@ -273,10 +298,10 @@ mod tests {
             api.wait_call(Method::Get, TOOL_DETAIL).await;
             assert_eq!(api.calls_to(Method::Get, GAME_DETAIL), 2);
             api.route(Method::Get, GAME_DETAIL, detail());
-            change(&downloads, &arrows);
-            until_one_is_read(&downloads).await;
+            change(&opened);
+            until_one_is_read(downloads).await;
             assert_eq!(
-                reasons(&downloads),
+                reasons(downloads),
                 ["No space left on device", "what Core says"]
             );
         }
