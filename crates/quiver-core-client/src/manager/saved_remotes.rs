@@ -1,6 +1,9 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
+use url::Url;
+
 use crate::stores::SettingsStore;
+use crate::transport::http::web_address;
 use crate::types::ConnectionConfig;
 use crate::{Error, Result};
 
@@ -67,12 +70,22 @@ impl SavedRemotes {
         address: &str,
     ) -> Result<()> {
         self.change(|remotes| {
-            for remote in remotes.iter_mut().filter(|remote| remote.id == id) {
+            let moved = remotes.iter().find(|remote| remote.id == id);
+            let Some(old) = moved.and_then(place_of) else {
+                return Ok(());
+            };
+            let there = |remote: &&mut ConnectionConfig| place_of(remote).as_ref() == Some(&old);
+            for remote in remotes.iter_mut().filter(there) {
                 remote.url = Some(address.to_owned());
             }
             Ok(())
         })
     }
+}
+
+fn place_of(remote: &ConnectionConfig) -> Option<Url> {
+    let address = remote.url.as_deref()?.trim_end_matches('/');
+    Url::parse(&web_address(address)).ok()
 }
 
 #[cfg(test)]
@@ -103,14 +116,20 @@ mod tests {
     }
 
     #[test]
-    fn only_the_remote_that_moved_gets_the_new_address() {
+    fn a_remote_that_moved_takes_those_at_the_same_address_along() {
         let remotes = SavedRemotes::new(Arc::new(MemorySettingsStore::new()));
         let named = |id: &str, url: &str| ConnectionConfig {
             id: id.into(),
             url: Some(url.into()),
             ..default_config()
         };
-        let saved = vec![named("a", "http://a"), named("b", "http://b")];
+        let saved = vec![
+            named("a", "http://a"),
+            named("b", "http://b"),
+            named("c", "tcp://B:80/"),
+            named("d", "http://b/below"),
+            default_config(),
+        ];
         remotes
             .change(|remotes| {
                 *remotes = saved;
@@ -119,7 +138,13 @@ mod tests {
             .unwrap();
         remotes.move_to("b", "https://b").unwrap();
         remotes.move_to("gone", "https://gone").unwrap();
-        let wanted = vec![named("a", "http://a"), named("b", "https://b")];
+        let wanted = vec![
+            named("a", "http://a"),
+            named("b", "https://b"),
+            named("c", "https://b"),
+            named("d", "http://b/below"),
+            default_config(),
+        ];
         assert_eq!(remotes.all(), wanted);
         assert_eq!(remotes.find("b").unwrap(), wanted[1]);
         let gone = remotes.find("gone").unwrap_err().to_string();
