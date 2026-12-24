@@ -3,6 +3,7 @@ use std::time::Duration;
 use gpui::{point, px, size, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
 use quiver_state::domain::ConnectionStatus;
 use quiver_state::first_launch::{CardPointer, DataFolder, FirstLaunch};
+use quiver_state::settings::RemoteControl;
 use quiver_theme::Mode;
 
 use crate::demo::testing::demo_app;
@@ -164,6 +165,43 @@ fn a_release_nobody_told_of_puts_the_card_back(cx: &mut TestAppContext) {
     cx.simulate_click(in_the_sidebar, Modifiers::none());
     cx.run_until_parked();
     assert_eq!(now(&app, cx).0, FirstLaunch::Waiting);
+}
+
+#[gpui::test]
+fn the_hosts_button_rests_like_the_others(cx: &mut TestAppContext) {
+    let menu = cx.update(MenuInHand::install);
+    let (app, cx) = open(cx);
+    app.update(cx, |app, cx| {
+        app.remote_control = RemoteControl::On;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    press("sidebar.hosts", cx);
+    right_click("sidebar.hosts", cx);
+    app.read_with(cx, |app, _| assert!(!app.overview.is_open()));
+    assert_eq!(menu.labels(), Vec::<String>::new());
+}
+
+#[gpui::test]
+fn another_theme_and_a_new_window_leave_the_install_running(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    press(CARD, cx);
+    press(INSTALL, cx);
+    cx.update(|_, cx| wear(cx, Mode::Dark));
+    cx.run_until_parked();
+    let model = app.clone();
+    let (_, again) = rooted(cx, |window, cx| AppShell::new(model, window, cx));
+    again.run_until_parked();
+    let begun = FirstLaunch::Installing { steps_done: 0 };
+    assert_eq!(now(&app, again), (begun, Route::arrow(QUIVER)));
+    let mut stage = begun;
+    while let Some(wait) = stage.next_change_in() {
+        again.executor().advance_clock(wait);
+        again.run_until_parked();
+        stage = stage.after_change();
+        assert_eq!(now(&app, again).0, stage);
+    }
+    is_discover_with_nothing_behind(&app, again);
 }
 
 #[gpui::test]

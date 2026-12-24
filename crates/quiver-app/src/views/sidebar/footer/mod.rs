@@ -66,14 +66,10 @@ fn usual(
     cx: &Context<Sidebar>,
 ) -> Div {
     let side = sidebar.app.read(cx).shell.sidebar_side;
-    let host = match sidebar.is_resting(cx) {
-        true => None,
-        false => host_button(sidebar, cx),
-    };
     strip()
         .when(side == SidebarSide::Right, Styled::flex_row_reverse)
         .child(settings_button(sidebar, cx))
-        .children(host)
+        .children(host_button(sidebar, cx))
         .child(div().flex_1())
         .children(builds::readout(sidebar, cx))
 }

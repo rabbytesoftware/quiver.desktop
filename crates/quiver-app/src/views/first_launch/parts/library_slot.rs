@@ -36,7 +36,7 @@ pub fn library_slot(
     match slot_now(model, while_carried, cx) {
         LibrarySlot::Outline => outline(model, RowLook::EmptySlot, "outline"),
         LibrarySlot::DarkOutline => outline(model, RowLook::LitSlot, "dark"),
-        LibrarySlot::LandingRow => row(model, "landing"),
+        LibrarySlot::LandingRow => row(model, "landing").look(RowLook::Nesting),
         LibrarySlot::Row => row(model, "busy").mark(Some(StatusGlyph::new(GLYPH, GlyphKind::Busy))),
     }
 }

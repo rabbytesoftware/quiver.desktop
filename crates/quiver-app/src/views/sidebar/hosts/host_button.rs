@@ -20,9 +20,11 @@ pub(in crate::views::sidebar) fn host_button(
     let host = hosts_of(model).into_iter().find(HostTab::is_current)?;
     let status = host.status?;
     let label = model.t(keys::HOSTS);
+    let is_resting = sidebar.is_resting(cx);
     let (app, current) = (sidebar.app.clone(), sidebar.hosts.current.clone());
     let button = IconButton::new(HOSTS, icon_of(host.kind))
         .look(IconButtonLook::Sidebar)
+        .still(is_resting)
         .status(status_of(status))
         .selected(model.overview.is_open())
         .focus_through(&sidebar.hosts.button)
@@ -35,7 +37,10 @@ pub(in crate::views::sidebar) fn host_button(
                 window.focus(&current);
             }
         })
-        .child(probe(HOSTS, Kind::Button, label, true, said(status)));
+        .child(probe(HOSTS, Kind::Button, label, !is_resting, said(status)));
+    if is_resting {
+        return Some(div().flex_none().child(button));
+    }
     let view = cx.entity();
     let menu = move |place: MenuPlace, window: &mut Window, cx: &mut App| {
         view.update(cx, |sidebar, cx| sidebar.open_host_menu(place, window, cx));
