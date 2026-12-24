@@ -83,7 +83,7 @@ async fn the_row_menu_is_the_os_menu_and_runs_what_the_page_offers() {
         .await;
 
     let items = open_menu(&mut app, &row, 1).await;
-    assert_eq!(items.first().map(String::as_str), Some("Install"));
+    assert_eq!(items[..2], ["Install", "-"], "{items:?}");
     app.shot("menu-open").await;
     if let Err(e) = app.bridge.os_key("Escape").await {
         app.fail(&format!("escape: {e}")).await;
@@ -103,6 +103,7 @@ async fn the_row_menu_is_the_os_menu_and_runs_what_the_page_offers() {
     .await;
 
     let items = open_menu(&mut app, &row, 3).await;
+    assert_eq!(items[..2], ["Start", "-"], "{items:?}");
     choose(&mut app, &items, "Start", 3).await;
     wait_arrow(&core, &slow, "started from the menu", |a| {
         a.state == "running"
