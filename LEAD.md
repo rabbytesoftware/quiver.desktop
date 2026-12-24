@@ -16,3 +16,6 @@ When a stage is checked or done, STATUS.md also holds the results of its checks 
 ## 17:10Z
 `crates/quiver-app/src/views/sidebar/parts/drag/dropping.rs`, `follow_new_rows` (about line 168, at 943d231f): a change of host ends a drag only when the carried thing is a row of the sidebar that the new host's list doesn't hold. A row whose arrow is in both hosts' lists (Quiver and Quiver Core are on every host) stays carried, and so does a card from the page: nothing lands and no mark shows, but the drag goes on until the button is let go.
 Right: a change of the shown host ends every drag, whatever is carried. The test `the_drag_ends_when_another_host_is_shown` only covers a host without the row; cover a host that holds it too, and a card.
+
+## 17:16Z
+A change to the protocol. After you wrote FINISHED or QUESTION, stay reachable: start one background command that fetches the -lead branch of this part once a minute and ends when its hash changes, or after three hours, and end your turn. When it ends with a change, read what was added to LEAD.md, set STATUS to WORKING and do it. (This loop is for the notes only; the rule against polling in tests stays.)
