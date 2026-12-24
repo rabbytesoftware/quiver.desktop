@@ -1,0 +1,78 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use gpui::{App, Bounds, Pixels, SharedString, Window};
+
+use crate::motion::flight::aloft::Aloft;
+use crate::motion::flight::flight_state::FlightState;
+use crate::motion::flight::landing::Landing;
+use crate::motion::flight::perch::Perch;
+use crate::motion::flight::trip::Trip;
+
+#[derive(Clone, Default)]
+pub struct Flight(Rc<RefCell<FlightState>>);
+
+impl Flight {
+    pub fn place_of(
+        &self,
+        place: &str,
+    ) -> Option<Bounds<Pixels>> {
+        self.0.borrow().place_of(place)
+    }
+
+    pub fn is_under_way(&self) -> bool {
+        self.0.borrow().is_under_way()
+    }
+
+    pub fn take_off(
+        &self,
+        trip: Trip,
+    ) {
+        self.0.borrow_mut().take_off(trip);
+    }
+
+    pub fn end(&self) {
+        self.0.borrow_mut().end();
+    }
+
+    pub fn begin_frame(
+        &self,
+        window: &Window,
+        cx: &App,
+    ) {
+        let now = cx.background_executor().now();
+        self.0.borrow_mut().begin_frame(now, window.viewport_size());
+        if self.is_under_way() {
+            window.request_animation_frame();
+        }
+    }
+
+    pub fn perch(
+        &self,
+        place: impl Into<SharedString>,
+    ) -> Perch {
+        Perch {
+            flight: self.clone(),
+            place: place.into(),
+        }
+    }
+
+    pub(super) fn stand(
+        &self,
+        place: &SharedString,
+        landing: Landing,
+    ) {
+        self.0.borrow_mut().stand(place, landing);
+    }
+
+    pub(super) fn is_awaited_at(
+        &self,
+        place: &str,
+    ) -> bool {
+        self.0.borrow().is_awaited_at(place)
+    }
+
+    pub(super) fn aloft(&self) -> Option<Aloft> {
+        self.0.borrow().aloft()
+    }
+}

@@ -1,6 +1,10 @@
+pub(crate) mod art_look;
 pub(crate) mod art_text;
 mod caption_words;
 pub(crate) mod card_grid;
+mod drawn_look;
+mod drawn_mark;
+pub(crate) mod flying_art;
 pub(crate) mod large;
 pub(crate) mod level;
 pub(crate) mod level_meter;

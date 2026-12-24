@@ -7,6 +7,7 @@ use quiver_theme::Radius;
 
 use crate::badges::badge::Badge;
 use crate::inspect::{probe, Kind};
+use crate::motion::flight::perch::{perched, Perch};
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
 use crate::style::active_quiver::ActiveQuiver;
@@ -43,6 +44,7 @@ pub struct Tile {
     progress: Option<f32>,
     caption: CaptionWords,
     is_dragged: bool,
+    perch: Option<Perch>,
     probe: Option<(SharedString, SharedString)>,
 }
 
@@ -67,6 +69,7 @@ impl Tile {
             progress: None,
             caption: CaptionWords::default(),
             is_dragged: false,
+            perch: None,
             probe: None,
         }
     }
@@ -132,6 +135,14 @@ impl Tile {
         is_dragged: bool,
     ) -> Self {
         self.is_dragged = is_dragged;
+        self
+    }
+
+    pub fn perch(
+        mut self,
+        perch: Perch,
+    ) -> Self {
+        self.perch = Some(perch);
         self
     }
 
@@ -214,6 +225,7 @@ impl RenderOnce for Tile {
             .child(self.art.naming(is_raised.then_some(self.source)))
             .children(Self::corner(self.badge, self.actions, is_raised))
             .children(bar);
+        let art = perched(art, self.perch);
         let picture = div()
             .relative()
             .w_full()

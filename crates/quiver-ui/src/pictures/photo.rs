@@ -1,17 +1,21 @@
 use gpui::prelude::*;
 use gpui::{
     canvas, div, px, AnyElement, App, Bounds, Corners, DevicePixels, ImageSource, Pixels,
-    RenderImage, Resource, Window,
+    RenderImage, Resource, Size, Window,
 };
 use std::sync::Arc;
 
 use crate::pictures::rasters::raster_cache::RasterCache;
+
+type RasterFn =
+    fn(&Resource, Size<DevicePixels>, &mut Window, &mut App) -> Option<Arc<RenderImage>>;
 
 #[derive(IntoElement)]
 pub struct Photo {
     source: Option<Resource>,
     corners: Corners<Pixels>,
     stand_in: Option<AnyElement>,
+    raster: RasterFn,
 }
 
 impl Photo {
@@ -24,6 +28,7 @@ impl Photo {
             source,
             corners: Corners::default(),
             stand_in: None,
+            raster: RasterCache::picture,
         }
     }
 
@@ -42,6 +47,11 @@ impl Photo {
         self
     }
 
+    pub(crate) fn as_decoded(mut self) -> Self {
+        self.raster = |source, _, _, cx| RasterCache::latest(source, cx);
+        self
+    }
+
     pub fn stand_in(
         mut self,
         stand_in: impl IntoElement,
@@ -57,7 +67,7 @@ impl RenderOnce for Photo {
         _: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let corners = self.corners;
+        let (corners, raster) = (self.corners, self.raster);
         let is_shown = self
             .source
             .as_ref()
@@ -67,7 +77,7 @@ impl RenderOnce for Photo {
                 move |bounds, window, cx| {
                     let scale = window.scale_factor();
                     let frame = bounds.size.map(|side| on_the_card(side, scale));
-                    RasterCache::picture(&source, frame, window, cx)
+                    raster(&source, frame, window, cx)
                 },
                 move |bounds, picture, window, _| {
                     let Some(picture) = picture else { return };

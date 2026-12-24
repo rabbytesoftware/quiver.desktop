@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{
     black, div, linear_color_stop, linear_gradient, px, relative, transparent_black, white, App,
-    Div, Hsla, SharedString, Window,
+    Div, Hsla, Pixels, SharedString, Size, Window,
 };
 use quiver_theme::{Mode, Oklch, Radius};
 
@@ -11,11 +11,13 @@ use crate::pictures::photo::Photo;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::palette::hsla;
 use crate::tiles::art_text;
+use crate::tiles::drawn_look::DrawnLook;
+use crate::tiles::drawn_mark::DrawnMark;
 
 const PATTERN_OPACITY: f32 = 0.16;
 const GHOST_TEXT: f32 = 150.0;
-const GHOST_TRACKING: f32 = -0.06;
-const GHOST_OPACITY: f32 = 0.1;
+pub(crate) const GHOST_TRACKING: f32 = -0.06;
+pub(crate) const GHOST_OPACITY: f32 = 0.1;
 const GHOST_RIGHT: f32 = -0.02;
 const GHOST_BOTTOM: f32 = -0.18;
 const MARGIN: f32 = 14.0;
@@ -101,6 +103,33 @@ impl TileArt {
         hsla(Oklch::new(lightness, chroma, self.hue).to_color())
     }
 
+    pub(crate) fn letter_ink(&self) -> Hsla {
+        hsla(Oklch::new(0.45, 0.17, self.hue).to_color())
+    }
+
+    pub(crate) fn look(
+        &self,
+        mode: Mode,
+        size: Size<Pixels>,
+    ) -> DrawnLook {
+        DrawnLook {
+            ground: self.background(mode).into(),
+            dots: PATTERN_OPACITY,
+            ghost_text: GHOST_TEXT,
+            ghost_right: GHOST_RIGHT * f32::from(size.width),
+            ghost_bottom: GHOST_BOTTOM * f32::from(size.height),
+            mark: DrawnMark {
+                left: MARGIN,
+                top: MARGIN,
+                side: MARK,
+                radius: Radius::BADGE,
+                text: MARK_TEXT,
+                tracking: 0.0,
+                opacity: MARK_OPACITY,
+            },
+        }
+    }
+
     fn mark(&self) -> Div {
         let square = div()
             .absolute()
@@ -108,8 +137,7 @@ impl TileArt {
             .top(px(MARGIN))
             .size(px(MARK))
             .rounded(px(Radius::BADGE));
-        let ink = hsla(Oklch::new(0.45, 0.17, self.hue).to_color());
-        let letter = art_text::letter(self.letter.clone(), MARK_TEXT, 0.0, ink);
+        let letter = art_text::letter(self.letter.clone(), MARK_TEXT, 0.0, self.letter_ink());
         let drawn = square
             .bg(white().opacity(MARK_OPACITY))
             .flex()
@@ -134,18 +162,6 @@ impl TileArt {
     ) -> Div {
         let ghost_ink = white().opacity(GHOST_OPACITY);
         let ghost = art_text::letter(self.letter.clone(), GHOST_TEXT, GHOST_TRACKING, ghost_ink);
-        let owner = (!self.owner.is_empty()).then(|| art_text::owner(&self.owner));
-        let line = self.source.clone().map(art_text::source).or(owner);
-        let foot = div()
-            .absolute()
-            .left(px(MARGIN))
-            .right(px(MARGIN))
-            .bottom(px(FOOT_BOTTOM))
-            .flex()
-            .flex_col()
-            .gap(px(FOOT_GAP))
-            .child(art_text::title(self.name.clone(), TITLE))
-            .children(line);
         filling()
             .debug_selector(|| "tile-drawn".into())
             .overflow_hidden()
@@ -159,10 +175,24 @@ impl TileArt {
                     .child(ghost),
             )
             .child(self.mark())
-            .child(foot)
     }
 
-    fn banner_title(&self) -> impl IntoElement {
+    fn foot(&self) -> Div {
+        let owner = (!self.owner.is_empty()).then(|| art_text::owner(&self.owner));
+        let line = self.source.clone().map(art_text::source).or(owner);
+        div()
+            .absolute()
+            .left(px(MARGIN))
+            .right(px(MARGIN))
+            .bottom(px(FOOT_BOTTOM))
+            .flex()
+            .flex_col()
+            .gap(px(FOOT_GAP))
+            .child(art_text::title(self.name.clone(), TITLE))
+            .children(line)
+    }
+
+    fn banner_title(&self) -> Div {
         let (shade, from) = match self.source {
             Some(_) => (SHADE_NAMED, SHADE_NAMED_FROM),
             None => (SHADE, 1.0),
@@ -186,6 +216,13 @@ impl TileArt {
             .child(art_text::title(self.name.clone(), BANNER_TITLE))
             .children(self.source.clone().map(art_text::source))
     }
+
+    pub(crate) fn named(&self) -> Div {
+        match self.banner {
+            Some(_) => self.banner_title(),
+            None => self.foot(),
+        }
+    }
 }
 
 impl RenderOnce for TileArt {
@@ -194,14 +231,12 @@ impl RenderOnce for TileArt {
         _: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let drawn = self.drawn(cx.quiver().mode);
-        let Some(url) = self.banner.clone() else {
-            return drawn;
+        let (drawn, named) = (self.drawn(cx.quiver().mode), self.named());
+        let picture = match self.banner {
+            Some(url) => filling().child(Photo::new(url).stand_in(drawn)),
+            None => drawn,
         };
-        filling()
-            .overflow_hidden()
-            .child(Photo::new(url).stand_in(drawn))
-            .child(self.banner_title())
+        picture.overflow_hidden().child(named)
     }
 }
 

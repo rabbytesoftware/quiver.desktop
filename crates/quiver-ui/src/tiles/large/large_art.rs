@@ -1,25 +1,47 @@
 use gpui::prelude::*;
-use gpui::{div, px, relative, white, App, Corners, Div, Pixels, Window};
-use quiver_theme::{DrawnTone, Oklch};
+use gpui::{div, px, relative, white, App, Corners, Div, Pixels, Size, Window};
+use quiver_theme::DrawnTone;
 
 use crate::pictures::photo::Photo;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::palette::hsla;
 use crate::tiles::art_text;
-use crate::tiles::tile_art::TileArt;
+use crate::tiles::drawn_look::DrawnLook;
+use crate::tiles::drawn_mark::DrawnMark;
+use crate::tiles::tile_art::{TileArt, GHOST_OPACITY, GHOST_TRACKING};
 
 const GHOST_TEXT: f32 = 320.0;
-const GHOST_TRACKING: f32 = -0.06;
-const GHOST_OPACITY: f32 = 0.1;
 const GHOST_RIGHT: f32 = 20.0;
 const GHOST_BOTTOM: f32 = -60.0;
 const MARK: f32 = 132.0;
 const MARK_TEXT: f32 = 76.0;
 const MARK_TRACKING: f32 = -0.04;
 const MARK_OPACITY: f32 = 0.95;
-const MARK_LIGHTNESS: f32 = 0.45;
-const MARK_CHROMA: f32 = 0.17;
 const MIDDLE: f32 = 0.5;
+
+pub(crate) fn look(
+    art: &TileArt,
+    tone: DrawnTone,
+    size: Size<Pixels>,
+) -> DrawnLook {
+    let beside = |side: Pixels| (f32::from(side) - MARK) * MIDDLE;
+    DrawnLook {
+        ground: hsla(tone.of_hue(art.hue)).into(),
+        dots: 0.0,
+        ghost_text: GHOST_TEXT,
+        ghost_right: GHOST_RIGHT,
+        ghost_bottom: GHOST_BOTTOM,
+        mark: DrawnMark {
+            left: beside(size.width),
+            top: beside(size.height),
+            side: MARK,
+            radius: 0.0,
+            text: MARK_TEXT,
+            tracking: MARK_TRACKING,
+            opacity: MARK_OPACITY,
+        },
+    }
+}
 
 #[derive(IntoElement)]
 pub(crate) struct LargeArt {
@@ -29,7 +51,7 @@ pub(crate) struct LargeArt {
 
 impl LargeArt {
     fn mark(&self) -> Div {
-        let ink = hsla(Oklch::new(MARK_LIGHTNESS, MARK_CHROMA, self.art.hue).to_color());
+        let ink = self.art.letter_ink();
         let letter = art_text::letter(self.art.letter.clone(), MARK_TEXT, MARK_TRACKING, ink);
         let drawn = div()
             .size_full()

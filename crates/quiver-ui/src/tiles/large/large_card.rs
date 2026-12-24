@@ -10,6 +10,7 @@ use quiver_theme::FontFamily;
 
 use crate::buttons::round_button::RoundButton;
 use crate::inspect::{probe, Kind};
+use crate::motion::flight::perch::{perched, Perch};
 use crate::pictures::arrow_icon::ArrowIcon;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
@@ -54,6 +55,7 @@ pub struct LargeCard {
     actions: Vec<AnyElement>,
     details: Option<RoundButton>,
     on_banner: Option<ClickFn>,
+    perch: Option<Perch>,
 }
 
 impl LargeCard {
@@ -76,6 +78,7 @@ impl LargeCard {
             actions: Vec::new(),
             details: None,
             on_banner: None,
+            perch: None,
         }
     }
 
@@ -128,6 +131,14 @@ impl LargeCard {
         button: RoundButton,
     ) -> Self {
         self.details = Some(button.on_picture(self.surface.is_some()));
+        self
+    }
+
+    pub fn perch(
+        mut self,
+        perch: Perch,
+    ) -> Self {
+        self.perch = Some(perch);
         self
     }
 
@@ -196,7 +207,7 @@ impl LargeCard {
 
     fn still(
         &self,
-        art: LargeArt,
+        art: AnyElement,
     ) -> Div {
         let place = format!("{}.banner", self.id);
         let selector = place.clone();
@@ -220,6 +231,7 @@ impl LargeCard {
             art: self.art.clone(),
             corners: Corners::default(),
         };
+        let art = perched(art, self.perch.clone());
         let Some(act) = self.on_banner.clone() else {
             return self.still(art).into_any_element();
         };

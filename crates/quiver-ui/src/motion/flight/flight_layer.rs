@@ -1,0 +1,90 @@
+use gpui::{
+    AnyElement, App, AvailableSpace, Bounds, ContentMask, Element, ElementId, GlobalElementId,
+    InspectorElementId, IntoElement, LayoutId, Pixels, Position, Style, Window,
+};
+
+use crate::motion::flight::flight::Flight;
+
+pub struct FlightLayer {
+    flight: Flight,
+}
+
+impl FlightLayer {
+    pub fn new(flight: Flight) -> Self {
+        Self { flight }
+    }
+}
+
+impl IntoElement for FlightLayer {
+    type Element = Self;
+
+    fn into_element(self) -> Self {
+        self
+    }
+}
+
+impl Element for FlightLayer {
+    type RequestLayoutState = ();
+    type PrepaintState = Option<(AnyElement, ContentMask<Pixels>)>;
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let beside_the_page = Style {
+            position: Position::Absolute,
+            ..Style::default()
+        };
+        (window.request_layout(beside_the_page, [], cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self::PrepaintState {
+        let Some(aloft) = self.flight.aloft() else {
+            self.flight.end();
+            return None;
+        };
+        let mask = ContentMask { bounds: aloft.view };
+        let Bounds { origin, size } = aloft.bounds;
+        let room = size.map(AvailableSpace::Definite);
+        let mut picture = (aloft.draw)(aloft.share, size);
+        window.with_content_mask(Some(mask.clone()), |window| {
+            picture.prepaint_as_root(origin, room, window, cx)
+        });
+        Some((picture, mask))
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        drawn: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let Some((picture, mask)) = drawn else {
+            return;
+        };
+        window.with_content_mask(Some(mask.clone()), |window| picture.paint(window, cx));
+    }
+}

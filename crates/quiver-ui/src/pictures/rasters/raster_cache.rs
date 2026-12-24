@@ -27,6 +27,13 @@ impl RasterCache {
         cx.default_global::<Self>().latest.contains_key(source)
     }
 
+    pub(crate) fn latest(
+        source: &Resource,
+        cx: &mut App,
+    ) -> Option<Arc<RenderImage>> {
+        cx.default_global::<Self>().latest.get(source).cloned()
+    }
+
     pub(crate) fn picture(
         source: &Resource,
         frame: Size<DevicePixels>,

@@ -1,0 +1,206 @@
+use std::collections::BTreeMap;
+use std::time::Instant;
+
+use gpui::{Bounds, Pixels, SharedString, Size};
+
+use crate::motion::flight::aloft::Aloft;
+use crate::motion::flight::landing::Landing;
+use crate::motion::flight::trip::Trip;
+use crate::motion::flight::under_way::UnderWay;
+
+#[derive(Default)]
+pub(super) struct FlightState {
+    places: BTreeMap<SharedString, Bounds<Pixels>>,
+    under_way: Option<UnderWay>,
+}
+
+impl FlightState {
+    pub fn place_of(
+        &self,
+        place: &str,
+    ) -> Option<Bounds<Pixels>> {
+        self.places.get(place).copied()
+    }
+
+    pub fn is_under_way(&self) -> bool {
+        self.under_way.is_some()
+    }
+
+    pub fn take_off(
+        &mut self,
+        trip: Trip,
+    ) {
+        self.under_way = Some(UnderWay::new(trip));
+    }
+
+    pub fn end(&mut self) {
+        self.under_way = None;
+    }
+
+    pub fn begin_frame(
+        &mut self,
+        now: Instant,
+        window: Size<Pixels>,
+    ) {
+        self.places.clear();
+        self.under_way = self
+            .under_way
+            .take()
+            .and_then(|under_way| under_way.at(now, window));
+    }
+
+    pub fn stand(
+        &mut self,
+        place: &SharedString,
+        landing: Landing,
+    ) {
+        self.places.insert(place.clone(), landing.bounds);
+        if let Some(under_way) = self.under_way.as_mut().filter(|it| it.is_headed_for(place)) {
+            under_way.find_landing(landing);
+        }
+    }
+
+    pub fn is_awaited_at(
+        &self,
+        place: &str,
+    ) -> bool {
+        self.under_way
+            .as_ref()
+            .is_some_and(|it| it.is_on_its_course() && it.is_headed_for(place))
+    }
+
+    pub fn aloft(&self) -> Option<Aloft> {
+        self.under_way.as_ref()?.aloft()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use gpui::{div, point, px, size};
+
+    use super::*;
+    use crate::motion::flight::flight_way::FlightWay;
+
+    const CARD: Bounds<Pixels> = bounds(20.0, 400.0, 200.0);
+    const BANNER: Bounds<Pixels> = bounds(420.0, 100.0, 600.0);
+    const PAGE: Bounds<Pixels> = bounds(0.0, 0.0, 1200.0);
+    const WINDOW: Size<Pixels> = size_of(1200.0, 800.0);
+    const PLACE: SharedString = SharedString::new_static("banner");
+    const OUTWARD: Duration = Duration::from_millis(460);
+    const BACK: Duration = Duration::from_millis(400);
+
+    const fn size_of(
+        width: f32,
+        height: f32,
+    ) -> Size<Pixels> {
+        Size {
+            width: px(width),
+            height: px(height),
+        }
+    }
+
+    const fn bounds(
+        left: f32,
+        top: f32,
+        width: f32,
+    ) -> Bounds<Pixels> {
+        Bounds {
+            origin: gpui::Point {
+                x: px(left),
+                y: px(top),
+            },
+            size: size_of(width, width / 2.0),
+        }
+    }
+
+    fn landing(bounds: Bounds<Pixels>) -> Landing {
+        Landing { bounds, view: PAGE }
+    }
+
+    fn taken_off(way: FlightWay) -> FlightState {
+        let mut flight = FlightState::default();
+        flight.take_off(Trip::new(CARD, PLACE, way, |_, _| div()));
+        flight
+    }
+
+    fn frame(
+        flight: &mut FlightState,
+        now: Instant,
+        found: Option<Bounds<Pixels>>,
+    ) -> Option<Bounds<Pixels>> {
+        flight.begin_frame(now, WINDOW);
+        if let Some(found) = found {
+            flight.stand(&PLACE, landing(found));
+        }
+        flight.aloft().map(|aloft| aloft.bounds)
+    }
+
+    #[test]
+    fn it_leaves_the_card_grows_whole_and_ends_on_the_banner() {
+        for (way, span) in [(FlightWay::Outward, OUTWARD), (FlightWay::Back, BACK)] {
+            let (mut flight, start) = (taken_off(way), Instant::now());
+            assert_eq!(frame(&mut flight, start, Some(BANNER)), Some(CARD));
+            for part in 1..4 {
+                let now = start + span * part / 4;
+                let shown = frame(&mut flight, now, Some(BANNER)).unwrap();
+                assert!(CARD.left() < shown.left() && shown.right() < BANNER.right());
+                let height = f32::from(shown.size.height);
+                assert!((f32::from(shown.size.width) - 2.0 * height).abs() < 1e-3);
+            }
+            let last = start + span - Duration::from_millis(1);
+            assert!(frame(&mut flight, last, Some(BANNER)).is_some(), "{way:?}");
+            assert_eq!(frame(&mut flight, start + span, Some(BANNER)), None);
+            assert!(!flight.is_under_way(), "{way:?}");
+        }
+    }
+
+    #[test]
+    fn its_time_begins_with_the_first_frame_that_shows_it() {
+        let mut flight = taken_off(FlightWay::Outward);
+        assert!(!flight.is_awaited_at("banner"), "nothing is drawn yet");
+        let late = Instant::now() + Duration::from_secs(5);
+        assert_eq!(frame(&mut flight, late, Some(BANNER)), Some(CARD));
+        assert!(flight.is_awaited_at("banner"));
+        assert!(!flight.is_awaited_at("another"));
+    }
+
+    #[test]
+    fn it_follows_a_banner_that_moves_on_its_page() {
+        let (mut flight, start) = (taken_off(FlightWay::Outward), Instant::now());
+        frame(&mut flight, start, Some(BANNER));
+        let moved = Bounds::new(BANNER.origin + point(px(0.0), px(40.0)), BANNER.size);
+        let now = start + OUTWARD / 2;
+        let shown = frame(&mut flight, now, Some(BANNER)).unwrap();
+        let lower = frame(&mut flight, now, Some(moved)).unwrap();
+        assert!(shown.top() < lower.top() && shown.left() == lower.left());
+    }
+
+    #[test]
+    fn a_place_that_is_missing_or_out_of_view_is_no_landing() {
+        let below = bounds(420.0, 700.0, 600.0);
+        for found in [None, Some(below)] {
+            let mut flight = taken_off(FlightWay::Back);
+            assert_eq!(frame(&mut flight, Instant::now(), found), None, "{found:?}");
+        }
+    }
+
+    #[test]
+    fn a_resize_ends_it() {
+        let (mut flight, start) = (taken_off(FlightWay::Outward), Instant::now());
+        frame(&mut flight, start, Some(BANNER));
+        let narrower = size(px(800.0), px(800.0));
+        flight.begin_frame(start + OUTWARD / 2, narrower);
+        assert!(!flight.is_under_way());
+    }
+
+    #[test]
+    fn only_the_places_of_the_last_frame_are_known() {
+        let mut flight = FlightState::default();
+        frame(&mut flight, Instant::now(), Some(BANNER));
+        assert_eq!(flight.place_of("banner"), Some(BANNER));
+        frame(&mut flight, Instant::now(), None);
+        assert_eq!(flight.place_of("banner"), None);
+    }
+}
