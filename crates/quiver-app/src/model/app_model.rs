@@ -60,12 +60,15 @@ impl AppModel {
     ) -> Self {
         let first_launch = match demo {
             true => FirstLaunch::Over,
-            false => first_launch::load(&services),
+            false => FirstLaunch::load(services.key_value.as_ref(), services.data_folder),
         };
         let history = match first_launch.is_over() {
             true => History::default(),
             false => History::from(Route::FirstLaunch),
         };
+        if !first_launch.is_over() {
+            first_launch::save_begun(&services);
+        }
         let home = Query::default();
         let core_versions = Store::new(None);
         if !demo {

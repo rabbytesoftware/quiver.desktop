@@ -1,20 +1,16 @@
-use gpui::Context;
+use std::time::Duration;
+
+use gpui::{Context, Task};
 use quiver_state::domain::QUIVER_DESKTOP_NAMESPACE;
 use quiver_state::first_launch::{CardPointer, FirstLaunch, InstallFrom};
 
 use super::{AppModel, History, Route};
 use crate::services::AppServices;
 
-pub(super) fn load(services: &AppServices) -> FirstLaunch {
-    let store = services.key_value.as_ref();
-    let first_launch = FirstLaunch::load(store, services.data_folder);
-    if first_launch.is_over() {
-        return first_launch;
-    }
-    if let Err(error) = FirstLaunch::save_begun(store) {
+pub(super) fn save_begun(services: &AppServices) {
+    if let Err(error) = FirstLaunch::save_begun(services.key_value.as_ref()) {
         log::warn!("the first launch is not shown again if it is left: {error}");
     }
-    first_launch
 }
 
 impl AppModel {
@@ -59,20 +55,27 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) {
         self.first_launch = next;
-        self.install_step = next.next_change_in().map(|wait| {
-            cx.spawn(async move |app, cx| {
-                cx.background_executor().timer(wait).await;
-                let turned =
-                    app.update(cx, |app, cx| app.turn_first_launch(next.after_change(), cx));
-                if turned.is_err() {
-                    log::debug!("Quiver closed during its first launch");
-                }
-            })
-        });
+        self.install_step = next
+            .next_change_in()
+            .map(|wait| Self::next_step_after(wait, next.after_change(), cx));
         if next.is_over() {
             self.leave_first_launch();
         }
         cx.notify();
+    }
+
+    fn next_step_after(
+        wait: Duration,
+        next: FirstLaunch,
+        cx: &Context<Self>,
+    ) -> Task<()> {
+        cx.spawn(async move |app, cx| {
+            cx.background_executor().timer(wait).await;
+            let turned = app.update(cx, |app, cx| app.turn_first_launch(next, cx));
+            if turned.is_err() {
+                log::debug!("Quiver closed during its first launch");
+            }
+        })
     }
 
     fn leave_first_launch(&mut self) {

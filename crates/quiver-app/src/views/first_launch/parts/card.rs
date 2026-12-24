@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, App, Div, Entity, MouseButton, Stateful, Window};
+use gpui::{div, App, Context, Div, Entity, MouseButton, Stateful, Window};
 use quiver_state::first_launch::{self, CardPointer, InstallFrom};
 use quiver_state::namespace::bare_namespace;
 use quiver_state::sidebar::{ArrowMenu, MenuCommand};
@@ -62,6 +62,19 @@ fn get(
     })
 }
 
+fn picked(
+    app: &mut AppModel,
+    command: Option<MenuCommand>,
+    cx: &mut Context<AppModel>,
+) {
+    let page = tiles::page_of(&first_launch::card(&app.translator));
+    match command {
+        Some(MenuCommand::OpenPage) => app.navigate(page, cx),
+        Some(MenuCommand::Act(_)) => app.install_quiver(InstallFrom::Menu, cx),
+        _ => {}
+    }
+}
+
 fn open_menu(
     app: &Entity<AppModel>,
     window: &mut Window,
@@ -70,14 +83,7 @@ fn open_menu(
     let translator = app.read(cx).translator;
     let app = app.clone();
     let carry_out = move |command: Option<MenuCommand>, _: &mut Window, cx: &mut App| {
-        app.update(cx, |app, cx| match command {
-            Some(MenuCommand::OpenPage) => {
-                let card = first_launch::card(&app.translator);
-                app.navigate(tiles::page_of(&card), cx);
-            }
-            Some(MenuCommand::Act(_)) => app.install_quiver(InstallFrom::Menu, cx),
-            _ => {}
-        });
+        app.update(cx, |app, cx| picked(app, command, cx));
     };
     let lines = ArrowMenu::of_first_launch();
     let place = MenuPlace::AtPointer;

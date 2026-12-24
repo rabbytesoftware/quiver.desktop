@@ -151,6 +151,39 @@ fn only_a_drop_on_the_sidebar_installs(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_release_nobody_told_of_puts_the_card_back(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    let from = cx.debug_bounds(CARD).unwrap().center();
+    let in_the_sidebar = point(px(100.0), px(400.0));
+    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    for to in [from + point(px(9.0), px(0.0)), in_the_sidebar] {
+        cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+    }
+    cx.simulate_mouse_move(in_the_sidebar, None, Modifiers::none());
+    assert!(!cx.update(|_, cx| cx.has_active_drag()));
+    cx.simulate_click(in_the_sidebar, Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(now(&app, cx).0, FirstLaunch::Waiting);
+}
+
+#[gpui::test]
+fn the_edge_of_the_sidebar_stands_still(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    let before = app.read_with(cx, |app, _| app.shell);
+    let edge = cx.debug_bounds("sidebar.resize").unwrap().center();
+    cx.simulate_mouse_down(edge, MouseButton::Left, Modifiers::none());
+    for x in [200.0, 40.0] {
+        cx.simulate_mouse_move(point(px(x), edge.y), MouseButton::Left, Modifiers::none());
+    }
+    cx.simulate_mouse_up(edge, MouseButton::Left, Modifiers::none());
+    for _ in 0..MOST_TAB_STOPS {
+        cx.update(|window, _| window.focus_next());
+        cx.simulate_keystrokes("home");
+    }
+    app.read_with(cx, |app, _| assert_eq!(app.shell, before));
+}
+
+#[gpui::test]
 fn install_on_the_page_takes_its_four_steps(cx: &mut TestAppContext) {
     let (app, cx) = open(cx);
     press(CARD, cx);

@@ -17,24 +17,23 @@ const ICON_RADIUS: f32 = 4.0;
 
 fn slot_now(
     app: &AppModel,
-    is_over_sidebar: bool,
+    while_carried: CardPointer,
     cx: &App,
 ) -> LibrarySlot {
-    let pointer = match (CarriedArrow::is_any_lifted(cx), is_over_sidebar) {
-        (true, true) => CardPointer::DraggingOverSidebar,
-        (true, false) => CardPointer::Dragging,
-        (false, _) => app.card_pointer,
+    let pointer = match CarriedArrow::is_any_lifted(cx) {
+        true => while_carried,
+        false => app.card_pointer,
     };
     app.first_launch.library_slot(pointer)
 }
 
 pub fn library_slot(
     app: &Entity<AppModel>,
-    is_over_sidebar: bool,
+    while_carried: CardPointer,
     cx: &App,
 ) -> TreeRow {
     let model = app.read(cx);
-    match slot_now(model, is_over_sidebar, cx) {
+    match slot_now(model, while_carried, cx) {
         LibrarySlot::Outline => outline(model, RowLook::EmptySlot, "outline"),
         LibrarySlot::DarkOutline => outline(model, RowLook::LitSlot, "dark"),
         LibrarySlot::LandingRow => row(model, "landing"),
