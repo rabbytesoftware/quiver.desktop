@@ -1,10 +1,14 @@
+mod arrow_dialog;
+mod asked_dialog;
+
 use gpui::Context;
 use quiver_state::arrow_details::reading::identity_of;
 
 use super::app_model::AppModel;
-use super::arrow_dialog::ArrowDialog;
-use super::asked_dialog::AskedDialog;
 use super::route::Route;
+
+pub use arrow_dialog::ArrowDialog;
+pub(super) use asked_dialog::AskedDialog;
 
 impl AppModel {
     fn identity(

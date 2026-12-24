@@ -17,11 +17,11 @@ use quiver_ui::ToastKind;
 use tokio::runtime::Handle;
 
 use super::app_handle::AppHandle;
-use super::asked_dialog::AskedDialog;
+use super::arrow_opening::AskedDialog;
 use super::history::History;
 use super::modals::ModalStack;
 use super::route::Route;
-use super::toast::Toast;
+use super::toasts::Toast;
 use super::{feeds, hosts, shell_state};
 use crate::bridge::follow_store;
 use crate::services::AppServices;

@@ -2,7 +2,7 @@ use gpui::Context;
 use quiver_state::i18n::en::library;
 use quiver_ui::ToastKind;
 
-use super::AppModel;
+use crate::model::AppModel;
 
 impl AppModel {
     pub fn tell_every_unsaved_edit(

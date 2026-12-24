@@ -4,7 +4,7 @@ use quiver_state::i18n::Key;
 use quiver_state::observable::Store;
 use quiver_ui::ToastKind;
 
-use super::AppModel;
+use crate::model::AppModel;
 
 fn tell_once(
     unreadable: &Store<bool>,
