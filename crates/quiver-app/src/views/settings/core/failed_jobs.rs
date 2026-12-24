@@ -1,5 +1,5 @@
-use gpui::{App, Context};
-use quiver_state::settings::{LastJob, QuiverPart};
+use gpui::Context;
+use quiver_state::settings::QuiverPart;
 
 use super::CoreSettings;
 
@@ -23,37 +23,25 @@ impl CoreSettings {
             cx.notify();
         }
     }
-
-    pub(super) fn forget_failed_job(
-        &mut self,
-        part: QuiverPart,
-        cx: &App,
-    ) {
-        let card = self.updates.card_mut(part);
-        if let LastJob::Failed { id, .. } = std::mem::take(&mut card.last_job) {
-            let downloads = &self.app.read(cx).services.downloads;
-            downloads.close_failure(&self.host, &id);
-        }
-    }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::future::pending;
-
-    use gpui::TestAppContext;
-    use quiver_state::arrow_details::invoke::StartAnswer;
+    use gpui::{Entity, TestAppContext};
     use quiver_state::core_api::Method;
     use quiver_state::domain::{
         DownloadFailure, DownloadJob, DownloadQueue, DownloadStage, DownloadVerb,
     };
+    use quiver_state::downloads::HostDownloads;
     use quiver_state::settings::UpdateStep;
 
     use super::*;
+    use crate::model::AppModel;
+    use crate::views::consent::{CANCEL, CONSENT_MODAL};
     use crate::views::settings::core::testing::{
-        core_settings, stable, update_of, with_two_versions,
+        core_settings, stable, update_of, want_consent, with_two_versions,
     };
-    use crate::views::starting::testing::{wait_for, GAME};
+    use crate::views::starting::testing::{press, wait_for, ModalsOf, GAME};
 
     const CORE: QuiverPart = QuiverPart::Core;
     const HOST: &str = "local";
@@ -84,39 +72,102 @@ mod tests {
         settings.updates.card(CORE).rows().unwrap().problem
     }
 
-    #[gpui::test]
-    async fn an_update_whose_job_failed_says_why_until_the_next_one_begins(
-        cx: &mut TestAppContext
-    ) {
-        use DownloadStage::{Failed, Queued};
-        let (app, core) = with_two_versions(cx);
-        core.route_fn(Method::Post, &update_of(&stable()), |_| pending());
+    async fn after_a_failed_job(
+        app: &Entity<AppModel>,
+        cx: &mut TestAppContext,
+    ) -> Entity<CoreSettings> {
+        use DownloadStage::Failed;
         let settings = core_settings(app.clone(), cx);
-        let downloads = app.read_with(cx, |app, _| app.services.downloads.clone());
-        let ours = stable();
-        downloads.set_queue(HOST, queue_of(&[("1", GAME, Failed), ("2", &ours, Failed)]));
+        let jobs = queue_of(&[("1", GAME, Failed), ("2", &stable(), Failed)]);
+        app.read_with(cx, |app, _| app.services.downloads.set_queue(HOST, jobs));
         wait_for(&settings, cx, |settings| problem(settings).is_some()).await;
-        assert_eq!(settings.read_with(cx, |it, _| problem(it)).unwrap(), WRONG);
+        settings
+    }
 
+    fn update(
+        settings: &Entity<CoreSettings>,
+        cx: &mut TestAppContext,
+    ) {
         settings.update(cx, |settings, cx| {
             settings.take(UpdateStep::Update, CORE, cx);
-            assert_eq!(problem(settings), None);
-            settings.read_jobs(cx);
-            settings
-                .updates
-                .card_mut(CORE)
-                .answered(&Ok(StartAnswer::Sent));
-            assert_eq!(problem(settings), None, "before the new job is known");
+            assert_eq!(problem(settings), None, "while it is asked for");
         });
-        downloads.set_queue(
-            HOST,
-            queue_of(&[("2", &ours, Failed), ("3", &ours, Queued)]),
-        );
-        downloads.set_queue(
-            HOST,
-            queue_of(&[("2", &ours, Failed), ("3", &ours, Failed)]),
-        );
+    }
+
+    fn has_closed_the_failure(
+        app: &Entity<AppModel>,
+        cx: &TestAppContext,
+    ) -> bool {
+        app.read_with(cx, |app, _| {
+            let of_core = |all: &HostDownloads| all.failed_job(&stable()).is_none();
+            app.services.downloads.read(HOST, of_core)
+        })
+    }
+
+    fn is_answered(settings: &CoreSettings) -> bool {
+        !settings.updates.card(CORE).is_update_sent
+    }
+
+    #[gpui::test]
+    async fn the_failure_of_a_job_is_closed_when_core_has_taken_the_next_update(
+        cx: &mut TestAppContext
+    ) {
+        let (app, core) = with_two_versions(cx);
+        core.route_status(Method::Post, &update_of(&stable()), 202, None);
+        let settings = after_a_failed_job(&app, cx).await;
+        assert_eq!(settings.read_with(cx, |it, _| problem(it)).unwrap(), WRONG);
+        update(&settings, cx);
+        wait_for(&settings, cx, is_answered).await;
+        assert_eq!(settings.read_with(cx, |it, _| problem(it)), None);
+        assert!(has_closed_the_failure(&app, cx));
+
+        let ours = stable();
+        let again = queue_of(&[
+            ("2", &ours, DownloadStage::Failed),
+            ("3", &ours, DownloadStage::Failed),
+        ]);
+        app.read_with(cx, |app, _| app.services.downloads.set_queue(HOST, again));
         wait_for(&settings, cx, |settings| problem(settings).is_some()).await;
+    }
+
+    #[gpui::test]
+    async fn the_failure_of_a_job_is_back_when_the_consent_is_refused(cx: &mut TestAppContext) {
+        let (app, core) = with_two_versions(cx);
+        want_consent(&core, &stable());
+        let settings = after_a_failed_job(&app, cx).await;
+        update(&settings, cx);
+        wait_for(&app, cx, |app| app.modals.is_open(CONSENT_MODAL)).await;
+        let shown = app.clone();
+        let (_, window) = cx.add_window_view(move |_, _| ModalsOf(shown));
+        window.run_until_parked();
+        press(window, CANCEL);
+        assert!(!app.read_with(window, |app, _| app.modals.is_open(CONSENT_MODAL)));
+        assert_eq!(
+            settings.read_with(window, |it, _| problem(it)).unwrap(),
+            WRONG
+        );
+        assert!(!has_closed_the_failure(&app, window));
+        assert_eq!(core.calls_to(Method::Post, &update_of(&stable())), 0);
+    }
+
+    #[gpui::test]
+    async fn the_failure_of_a_job_stays_behind_a_request_that_was_not_sent(
+        cx: &mut TestAppContext
+    ) {
+        let (app, core) = with_two_versions(cx);
+        core.route_error(Method::Post, &update_of(&stable()), 502, "no answer");
+        let settings = after_a_failed_job(&app, cx).await;
+        update(&settings, cx);
+        wait_for(&settings, cx, is_answered).await;
+        assert_eq!(
+            settings.read_with(cx, |it, _| problem(it)).unwrap(),
+            "no answer"
+        );
+        assert!(!has_closed_the_failure(&app, cx));
+        settings.update(cx, |settings, _| {
+            settings.updates.begin_check(CORE);
+            assert_eq!(problem(settings).unwrap(), WRONG);
+        });
     }
 
     #[gpui::test]

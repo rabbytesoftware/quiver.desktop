@@ -5,7 +5,7 @@ use quiver_state::domain::{ArrowState, RuntimeUpdate, QUIVER_CORE_NAMESPACE};
 use quiver_state::namespace::{encode_uri_component, namespace_segment};
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::settings::QuiverPart;
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::CoreSettings;
 use crate::model::AppModel;
@@ -37,22 +37,37 @@ pub fn check_of(part: QuiverPart) -> String {
     format!("/v0/arrow/{}", namespace_segment(part.namespace()))
 }
 
+fn detail_of(namespace: &str) -> Value {
+    json!({
+        "namespace": namespace, "name": "Quiver", "state": "ready", "user_installed": true,
+        "resolved_ref": "v1", "available": {"ref": "v99", "commit": "c"},
+    })
+}
+
+pub fn want_consent(
+    core: &FakeCoreApi,
+    namespace: &str,
+) {
+    let mut detail = detail_of(namespace);
+    let internet = json!({"type": "internet", "arrow": namespace, "ports": ["PORT"]});
+    detail["methods"] = json!([{
+        "name": "update", "kind": "lifecycle",
+        "consent": {"required": true, "permissions": [internet]},
+    }]);
+    let path = format!("/v0/arrow/{}", encode_uri_component(namespace));
+    core.route(Method::Get, &path, detail);
+}
+
 fn know(
     core: &FakeCoreApi,
     namespace: &str,
 ) {
     let encoded = encode_uri_component(namespace);
+    let path = format!("/v0/arrow/{encoded}");
+    core.route(Method::Get, &path, detail_of(namespace));
     core.route(
         Method::Get,
-        &format!("/v0/arrow/{encoded}"),
-        json!({
-            "namespace": namespace, "name": "Quiver", "state": "ready", "user_installed": true,
-            "resolved_ref": "v1", "available": {"ref": "v99", "commit": "c"},
-        }),
-    );
-    core.route(
-        Method::Get,
-        &format!("/v0/arrow/{encoded}/manifest"),
+        &format!("{path}/manifest"),
         json!({"namespace": namespace, "name": "Quiver", "targets": {}}),
     );
 }

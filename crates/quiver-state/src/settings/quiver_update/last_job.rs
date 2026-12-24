@@ -43,6 +43,13 @@ impl LastJob {
         }
     }
 
+    pub fn failed_id(&self) -> Option<String> {
+        match self {
+            Self::Failed { id, .. } => Some(id.clone()),
+            Self::Unknown | Self::NothingToTell => None,
+        }
+    }
+
     pub fn failure_at(
         &self,
         installed: &str,

@@ -124,8 +124,9 @@ impl CoreSettings {
         request: StartRequest,
         cx: &mut Context<Self>,
     ) {
-        self.forget_failed_job(part, cx);
-        self.updates.card_mut(part).begin_update();
+        let card = self.updates.card_mut(part);
+        card.begin_update();
+        let failed_before = card.last_job.failed_id();
         let (app, settings) = (self.app.clone(), cx.weak_entity());
         let model = app.read(cx);
         let (starts, from) = (model.services.starts.clone(), AskedFrom::page_of(model));
@@ -138,8 +139,14 @@ impl CoreSettings {
                 return;
             };
             let asked = Asked { request, from };
-            cx.update(|cx| tell(&app, &settings, part, asked, answer, cx))
-                .ok();
+            cx.update(|cx| {
+                if let Some(job) = failed_before.filter(|_| UpdateCard::has_begun(&answer)) {
+                    let downloads = &app.read(cx).services.downloads;
+                    downloads.close_failure(&asked.request.host, &job);
+                }
+                tell(&app, &settings, part, asked, answer, cx);
+            })
+            .ok();
         })
         .detach();
         cx.notify();
@@ -156,6 +163,7 @@ impl CoreSettings {
             return;
         }
         self.updates.card_mut(part).answered(&answer);
+        self.read_jobs(cx);
         cx.notify();
         if UpdateCard::is_all_told(&answer) {
             return;

@@ -68,6 +68,9 @@ fn number_of(release: &str) -> &str {
 }
 
 fn what_failed<'a>(facts: &UpdateFacts<'a>) -> Option<(UpdateStep, &'a ActionFailure)> {
+    if facts.is_update_sent {
+        return None;
+    }
     let update = facts.update_error.map(|error| (UpdateStep::Update, error));
     let check = facts.check_error.map(|error| (UpdateStep::Check, error));
     update.or(check)

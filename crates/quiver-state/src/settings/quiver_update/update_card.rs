@@ -37,7 +37,6 @@ impl UpdateCard {
 
     pub fn begin_update(&mut self) {
         self.is_update_sent = true;
-        self.forget_errors();
     }
 
     pub fn begin_check(&mut self) {
@@ -64,6 +63,11 @@ impl UpdateCard {
         answer: &Result<StartAnswer>,
     ) {
         self.is_update_sent = false;
+        let is_replaced = matches!(answer, Err(Error::Replaced { .. }));
+        let is_told_here = Self::is_all_told(answer) && !is_replaced;
+        if Self::has_begun(answer) || is_told_here {
+            self.forget_errors();
+        }
         match answer {
             Ok(StartAnswer::UpToDate) => {
                 self.available = None;
@@ -78,6 +82,10 @@ impl UpdateCard {
             Ok(_) | Err(Error::Replaced { .. }) => {}
             Err(error) => self.update_error = Some(error.into()),
         }
+    }
+
+    pub fn has_begun(answer: &Result<StartAnswer>) -> bool {
+        matches!(answer, Ok(StartAnswer::Sent | StartAnswer::UnderWay))
     }
 
     pub fn is_all_told(answer: &Result<StartAnswer>) -> bool {
@@ -197,18 +205,18 @@ mod tests {
     }
 
     #[test]
-    fn asking_again_forgets_what_failed() {
+    fn a_check_forgets_what_failed_and_an_update_hides_it() {
         let failed = UpdateCard {
             update_error: Some(failure()),
             check_error: Some(failure()),
             ..UpdateCard::default()
         };
-        let (mut updating, mut checking) = (failed.clone(), failed);
+        let (mut updating, mut checking) = (failed.clone(), failed.clone());
         updating.begin_update();
         checking.begin_check();
         let sent = UpdateCard {
             is_update_sent: true,
-            ..UpdateCard::default()
+            ..failed
         };
         assert_eq!(updating, sent);
         let sent = UpdateCard {
@@ -216,6 +224,48 @@ mod tests {
             ..UpdateCard::default()
         };
         assert_eq!(checking, sent);
+    }
+
+    #[test]
+    fn an_older_failure_is_over_only_when_an_update_has_begun_or_told_something_else() {
+        let question = || ConsentQuestion {
+            arrow: "Quiver Core".into(),
+            action: Action::Update,
+            groups: Vec::new(),
+            permissions: Vec::new(),
+        };
+        for (answer, update_error, check_error) in [
+            (Ok(StartAnswer::Sent), None, None),
+            (Ok(StartAnswer::UnderWay), None, None),
+            (Ok(StartAnswer::UpToDate), None, None),
+            (
+                Ok(StartAnswer::AskConsent(question())),
+                Some(failure()),
+                Some(failure()),
+            ),
+            (
+                Err(Error::Replaced {
+                    namespace: "github.com/acme/app@v1".into(),
+                }),
+                Some(failure()),
+                Some(failure()),
+            ),
+            (
+                Err(Error::HostChanged),
+                Some(ActionFailure::from(&Error::HostChanged)),
+                None,
+            ),
+        ] {
+            let mut card = UpdateCard {
+                update_error: Some(failure()),
+                check_error: Some(failure()),
+                is_update_sent: true,
+                ..UpdateCard::default()
+            };
+            card.answered(&answer);
+            let errors = (card.update_error, card.check_error);
+            assert_eq!(errors, (update_error, check_error), "{answer:?}");
+        }
     }
 
     #[test]

@@ -777,8 +777,9 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 - An update that failed says why: first the answer to the request, then the newest job of the row, then its last run. The
   job is the one the page of an arrow tells, in the same words. Every update of such a Core is a job, so the last run
   counts only where the row has none. A newer job that is done, cancelled or under way ends an older failure, and so does
-  a version of the row that has reached what the job was for: Core can also be replaced without a job. Asking for an
-  update closes the failure, on the page of the arrow too.
+  a version of the row that has reached what the job was for: Core can also be replaced without a job. While an
+  update is asked for, what failed before is hidden. It is closed, on the page of the arrow too, once Core has taken the
+  update, and is back when nothing began: after a "no" to the question of consent, or a request that didn't arrive.
 - "Updates" in General checks both parts of Quiver at once. Quiver Desktop offers its update only while this computer
   is in use, for Core installs it, and the Core of another host would install it there.
 - What was typed or sent for one Core is dropped when another host is shown.
