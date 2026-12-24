@@ -39,7 +39,7 @@ mod tests {
     #[test]
     fn target_requires_a_registered_host_and_a_safe_path() {
         let hosts = ArrowHosts::new();
-        let host = hosts.register("github.com/user/chat");
+        let host = hosts.register("local", "github.com/user/chat");
 
         assert_eq!(
             ws_target(&hosts, &host, "/ws?username=bob").unwrap(),

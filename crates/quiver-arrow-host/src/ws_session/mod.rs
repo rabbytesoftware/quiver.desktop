@@ -197,7 +197,7 @@ mod tests {
 
     fn session() -> (WsSession, UnboundedReceiver<String>, Arc<Echo>, String) {
         let hosts = Arc::new(ArrowHosts::new());
-        let host = hosts.register("github.com/user/chat");
+        let host = hosts.register("local", "github.com/user/chat");
         let upstream = Arc::new(Echo::default());
         let (out, rx) = unbounded_channel();
         let session = WsSession::new(host.clone(), hosts, upstream.clone(), out);

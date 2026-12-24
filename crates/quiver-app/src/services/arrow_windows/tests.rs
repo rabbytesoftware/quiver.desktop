@@ -118,11 +118,21 @@ fn open(
     windows: &ArrowWindows,
     namespace: &str,
 ) -> Result<()> {
-    windows.open_in(namespace, "Chat", ParentHandle::nowhere())
+    windows.open_in("local", namespace, "Chat", ParentHandle::nowhere())
 }
 
 fn open_now(windows: &ArrowWindows) -> serde_json::Value {
     windows.snapshot()["open"].clone()
+}
+
+#[tokio::test]
+async fn the_same_arrow_on_two_hosts_has_two_addresses() {
+    let (windows, launcher) = windows();
+    for connection in ["local", "remote-1"] {
+        let opened = windows.open_in(connection, CHAT, "Chat", ParentHandle::nowhere());
+        opened.unwrap();
+    }
+    assert_ne!(launcher.take(0).args.url, launcher.take(0).args.url);
 }
 
 #[tokio::test]

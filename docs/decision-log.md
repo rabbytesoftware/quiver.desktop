@@ -576,6 +576,13 @@ Supersedes 2026-11-10. From the RFC of the new look:
   right to the process at the other end of the pipe.
 - The demo takes no lock: it keeps nothing. The end-to-end tests have data folders of their own and run side by side.
 
+## 2026-12-24 — One origin for each arrow on each host
+
+The label of an arrow's page was a hash of the namespace alone. The same arrow on two hosts had one origin, and what its
+page kept in the browser's storage on one host was there on the other. The label is now a hash of the connection's id and
+the namespace, with a zero byte between them. Nothing is moved: what pages kept under the old label isn't found again. A
+remote that is removed and added anew has another id, so its arrows start with nothing kept.
+
 ## 2026-12-24 — When a download finished
 
 Downloads says "Today 1:24 PM", "Yesterday 9:02 PM", and the date before that. The day is that of this place, so the

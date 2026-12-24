@@ -51,7 +51,7 @@ an arrow's interface: the arrow's page there has its status, Stop and the rest. 
 
 The web view loads `arrow-app://<host>/`, where the host is `<hex>.localhost`. On Windows, wry rewrites that origin to `http://arrow-app.<hex>.localhost/`, and the app accepts both forms. The `.localhost` suffix is what keeps the Windows origin a secure context: a plain `http://arrow-app.<hex>` origin is not one, and pages there lose `crypto.randomUUID`, `crypto.subtle` and the clipboard API.
 
-1. Opening the window registers the arrow's namespace (`ArrowHosts`). The host is the first 32 lowercase hex characters of the SHA-256 of the namespace followed by `.localhost`, so it is DNS-safe and stable between launches. The bare hex label on its own does not resolve.
+1. Opening the window registers the arrow's namespace (`ArrowHosts`). The host is the first 32 lowercase hex characters of a SHA-256 followed by `.localhost`, so it is DNS-safe and stable between launches. The hash is made of the id of the connection and the namespace, so what a page keeps in the browser's storage for an arrow on one host isn't seen by the same arrow on another. The bare hex label on its own does not resolve.
 2. The page requests `arrow-app://<host>/some/path?q=1`. The handler of the `arrow-app` scheme looks the host up. Hosts nobody registered answer 404.
 3. The handler rewrites the request to `/v0/ui/<percent-encoded namespace>/some/path?q=1` and sends it through the active connection (local, SSH or whatever transport is selected). The namespace is encoded as a single path segment.
 4. The response comes back through the same transport and is hardened before it reaches the page.

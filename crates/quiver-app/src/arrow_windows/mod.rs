@@ -45,6 +45,7 @@ impl OwnWindows {
 
     pub fn open(
         cx: &mut App,
+        host: &str,
         arrow: &str,
         title: &str,
         header: impl FnOnce(&mut Window, &mut App) -> AnyView,
@@ -73,7 +74,7 @@ impl OwnWindows {
             .flatten();
         let shown = parent
             .ok_or_else(|| Error::Page("the arrow's window has no handle".to_owned()))
-            .and_then(|parent| deps.windows.open_in(arrow, title, parent));
+            .and_then(|parent| deps.windows.open_in(host, arrow, title, parent));
         if let Err(error) = shown {
             log::error!("could not show {arrow} in its window: {error}");
             Self::failed(arrow, cx);
@@ -285,7 +286,7 @@ mod tests {
             let failed = self.seen.clone();
             cx.update(|cx| {
                 let header = |_: &mut Window, cx: &mut App| cx.new(|_| OneButton).into();
-                OwnWindows::open(cx, DOOM, NAME, header, move |_| {
+                OwnWindows::open(cx, "local", DOOM, NAME, header, move |_| {
                     failed.borrow_mut().push("failed".to_owned());
                 });
             });

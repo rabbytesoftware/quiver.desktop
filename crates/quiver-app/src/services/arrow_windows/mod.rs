@@ -63,6 +63,7 @@ impl ArrowWindows {
 
     pub fn open_in(
         &self,
+        connection: &str,
         namespace: &str,
         title: &str,
         parent: ParentHandle,
@@ -71,13 +72,14 @@ impl ArrowWindows {
         if state.shut_down {
             return Ok(());
         }
+        let host = self.inner.hosts.register(connection, namespace);
         let args = PageArgs {
-            url: app_url(&self.inner.hosts.register(namespace)),
+            url: app_url(&host),
             title: title.to_string(),
             parent,
         };
         state.close_window(namespace);
-        self.launch(&mut state, namespace, &args)?;
+        self.launch(&mut state, namespace, host, &args)?;
         state.tell(namespace, HostToWindow::Focus);
         Ok(())
     }
@@ -93,13 +95,13 @@ impl ArrowWindows {
         &self,
         state: &mut State,
         namespace: &str,
+        host: String,
         args: &PageArgs,
     ) -> Result<()> {
         let link = self.inner.launcher.launch(args)?;
         let generation = state.next_generation;
         state.next_generation += 1;
         let (deliver, deliveries) = unbounded_channel();
-        let host = self.inner.hosts.register(namespace);
         let answers = self.inner.protocol.answers_of_page(host.clone());
         let sockets = WsSession::new(
             host,

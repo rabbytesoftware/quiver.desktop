@@ -71,11 +71,13 @@ fn open(
     arrow: &str,
     cx: &mut App,
 ) {
-    let title = app.read(cx).services.arrows.name_of(arrow);
+    let services = &app.read(cx).services;
+    let (host, title) = (services.host.id(), services.arrows.name_of(arrow));
     let (shown, failing) = (app.clone(), app.clone());
     let (named, failed) = (arrow.to_owned(), arrow.to_owned());
     OwnWindows::open(
         cx,
+        &host,
         arrow,
         &title,
         |_, cx| cx.new(|cx| WindowHeader::new(shown, named, cx)).into(),
