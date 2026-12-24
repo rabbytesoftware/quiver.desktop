@@ -213,6 +213,7 @@ mod capability;
 mod client_side_commands;
 mod dispose;
 mod log_stream;
+mod reading_versions;
 mod returning_to_the_newest_line;
 mod running_a_command;
 mod switching_connection;

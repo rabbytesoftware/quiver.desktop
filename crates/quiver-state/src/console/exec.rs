@@ -1,30 +1,40 @@
 use super::entries::{NewEntry, Note, Stream, Tone};
 use super::frames::{parse_exec_frame, ExecFrame};
 
+const LONGEST_LINE: usize = 1 << 20;
+const ESCAPE: &str = "\u{1b}[";
+
 fn clean(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c != '\u{1b}' || chars.peek() != Some(&'[') {
-            out.push(c);
-            continue;
+    let mut shown = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((before, sequence)) = rest.split_once(ESCAPE) {
+        shown.push_str(before);
+        let ended = after_sequence(sequence);
+        if ended.is_none() {
+            shown.push_str(ESCAPE);
         }
-        let mut probe = chars.clone();
-        probe.next();
-        while probe
-            .peek()
-            .is_some_and(|p| p.is_ascii_digit() || matches!(p, ';' | '?'))
-        {
-            probe.next();
-        }
-        if probe.peek().is_some_and(char::is_ascii_alphabetic) {
-            probe.next();
-            chars = probe;
-        } else {
-            out.push(c);
-        }
+        rest = ended.unwrap_or(sequence);
     }
-    out.strip_suffix('\r').map_or(out.clone(), str::to_owned)
+    shown.push_str(rest);
+    last_state(&shown).to_owned()
+}
+
+fn after_sequence(sequence: &str) -> Option<&str> {
+    let is_parameter = |letter: char| letter.is_ascii_digit() || matches!(letter, ';' | '?');
+    let command = sequence.trim_start_matches(is_parameter);
+    command.strip_prefix(|letter: char| letter.is_ascii_alphabetic())
+}
+
+fn last_state(line: &str) -> &str {
+    let line = line.trim_end_matches('\r');
+    line.rsplit_once('\r').map_or(line, |(_, last)| last)
+}
+
+fn forget_what_was_rewritten(line: &mut String) {
+    let written = line.trim_end_matches('\r');
+    if let Some(at) = written.rfind('\r') {
+        line.drain(..=at);
+    }
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -46,21 +56,21 @@ impl ExecOutput {
         stream: Stream,
         data: &str,
     ) -> Vec<NewEntry> {
-        let pending = if stream == Stream::Stdout {
-            &mut self.stdout
-        } else {
-            &mut self.stderr
+        let pending = match stream {
+            Stream::Stdout => &mut self.stdout,
+            Stream::Stderr => &mut self.stderr,
         };
-        let joined = format!("{pending}{data}");
-        let mut parts: Vec<&str> = joined.split('\n').collect();
-        *pending = parts.pop().unwrap_or_default().to_owned();
-        parts
-            .into_iter()
-            .map(|text| NewEntry::Out {
-                stream,
-                text: clean(text),
-            })
-            .collect()
+        let mut lines = Vec::new();
+        for piece in data.split_inclusive('\n') {
+            let line = piece.strip_suffix('\n');
+            pending.push_str(line.unwrap_or(piece));
+            forget_what_was_rewritten(pending);
+            if line.is_some() || pending.len() > LONGEST_LINE {
+                let text = clean(&std::mem::take(pending));
+                lines.push(NewEntry::Out { stream, text });
+            }
+        }
+        lines
     }
 
     pub fn flush(&mut self) -> Vec<NewEntry> {
@@ -169,6 +179,33 @@ mod tests {
             run.on_frame(&frame("stdout", "rd\n")).entries,
             [out(Stream::Stdout, "third")]
         );
+    }
+
+    #[test]
+    fn a_line_that_rewrites_itself_shows_its_last_state() {
+        let mut run = ExecOutput::default();
+        for data in ["10%\r", "20", "%\r30%"] {
+            assert_eq!(run.on_frame(&frame("stdout", data)), ExecStep::default());
+        }
+        assert_eq!(run.stdout, "30%");
+        let step = run.on_frame(&frame("stdout", "\r100%\r\nab\rc\n"));
+        assert_eq!(
+            step.entries,
+            [out(Stream::Stdout, "100%"), out(Stream::Stdout, "c")]
+        );
+    }
+
+    #[test]
+    fn output_without_a_new_line_is_cut_where_a_line_is_too_long() {
+        let mut run = ExecOutput::default();
+        let half = "x".repeat(LONGEST_LINE / 2);
+        for _ in 0..2 {
+            assert_eq!(run.on_frame(&frame("stdout", &half)), ExecStep::default());
+        }
+        let step = run.on_frame(&frame("stdout", "y"));
+        let whole = format!("{half}{half}y");
+        assert_eq!(step.entries, [out(Stream::Stdout, &whole)]);
+        assert_eq!(run.stdout, "");
     }
 
     #[test]

@@ -45,7 +45,7 @@ fn stays_unknown_not_unsupported_when_the_daemon_cannot_be_reached() {
     let mut rig = Rig::default();
     rig.sync("local", true);
     let epoch = rig.c.epoch;
-    assert!(rig.c.on_versions(epoch, None).is_empty());
+    rig.c.on_versions(epoch, None);
     assert_eq!(rig.c.state.support, Support::Unknown);
     assert!(rig.c.state.versions.is_none());
 }

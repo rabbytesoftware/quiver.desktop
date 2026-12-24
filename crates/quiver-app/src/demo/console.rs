@@ -90,7 +90,12 @@ mod tests {
 
     #[test]
     fn every_line_of_the_demo_s_log_is_one_the_console_reads() {
-        let entries = console_entries();
-        assert_eq!(entries.len(), log_frames().len() + answered_command().len());
+        let read = |frame: Value| match parse_log_frame(&frame) {
+            LogFrame::Log(record) => NewEntry::Log(record),
+            odd => panic!("{odd:?}"),
+        };
+        let mut wanted: Vec<NewEntry> = log_frames().into_iter().map(read).collect();
+        wanted.extend(answered_command());
+        assert_eq!(console_entries(), wanted);
     }
 }

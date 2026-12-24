@@ -25,4 +25,6 @@ pub use history::{Direction, HistoryCursor};
 pub use rows::{ConsoleRow, PartTone, RowLook, RowPart, RowsChange, ShownRows};
 pub use state::{ConsoleState, BUFFER_CAP, HISTORY_CAP};
 pub use timer_kind::TimerKind;
-pub use versions::{parse_versions, supports_console, CoreVersions, CONSOLE_FEATURE};
+pub use versions::{
+    parse_versions, supports_console, versions_answered, CoreVersions, CONSOLE_FEATURE,
+};

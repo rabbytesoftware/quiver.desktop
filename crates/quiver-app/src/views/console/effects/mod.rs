@@ -33,7 +33,7 @@ impl ConsoleDock {
             ConsoleEffect::FetchCommands { epoch, wanted } => {
                 self.fetch_commands(epoch, wanted, cx);
             }
-            ConsoleEffect::OpenStream { path, attempt } => self.open_stream(&path, attempt, cx),
+            ConsoleEffect::OpenStream { path, attempt } => self.open_stream(path, attempt, cx),
             ConsoleEffect::CloseStream { attempt } => {
                 self.streams.remove(&attempt);
             }

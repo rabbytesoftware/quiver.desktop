@@ -11,6 +11,7 @@ pub const NOTE_EXIT: Key = Key::new("console.note.exit");
 pub const NOTE_EXIT_WITH_ERROR: Key = Key::new("console.note.exitWithError");
 pub const NOTE_REFUSED: Key = Key::new("console.note.refused");
 pub const NOTE_HELP_UNAVAILABLE: Key = Key::new("console.note.helpUnavailable");
+pub const NOTE_VERSIONS_UNAVAILABLE: Key = Key::new("console.note.versionsUnavailable");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (CHIP_RUN, Message::Text("RUN")),
@@ -32,5 +33,9 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (
         NOTE_HELP_UNAVAILABLE,
         Message::Text("The command list is not available."),
+    ),
+    (
+        NOTE_VERSIONS_UNAVAILABLE,
+        Message::Text("The daemon's versions are not available."),
     ),
 ];

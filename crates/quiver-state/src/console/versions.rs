@@ -1,5 +1,7 @@
 use serde_json::Value;
 
+use crate::core_api::ApiError;
+
 pub const CONSOLE_FEATURE: &str = "console.v1";
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -41,6 +43,14 @@ pub fn parse_versions(data: &Value) -> Option<CoreVersions> {
     })
 }
 
+pub fn versions_answered(answer: &Result<Value, ApiError>) -> Option<CoreVersions> {
+    match answer {
+        Ok(data) => parse_versions(data),
+        Err(err) if err.is_not_found() => Some(CoreVersions::default()),
+        Err(_) => None,
+    }
+}
+
 pub fn supports_console(versions: Option<&CoreVersions>) -> bool {
     versions.is_some_and(|v| v.features.iter().any(|f| f == CONSOLE_FEATURE))
 }
@@ -67,6 +77,21 @@ mod tests {
         assert_eq!(v.features, ["console.v1"]);
         for bad in [json!(null), json!("x"), json!([1])] {
             assert_eq!(parse_versions(&bad), None);
+        }
+    }
+
+    #[test]
+    fn a_core_without_the_route_has_no_features_and_a_silent_one_is_unknown() {
+        for (answer, wanted) in [
+            (Ok(json!({})), Some(CoreVersions::default())),
+            (Ok(json!(null)), None),
+            (
+                Err(ApiError::new("no route", 404)),
+                Some(CoreVersions::default()),
+            ),
+            (Err(ApiError::new("gone", 502)), None),
+        ] {
+            assert_eq!(versions_answered(&answer), wanted, "{answer:?}");
         }
     }
 

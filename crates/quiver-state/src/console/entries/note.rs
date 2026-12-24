@@ -9,6 +9,7 @@ pub enum Note {
     Refused { status: u16, message: String },
     Unsupported,
     HelpUnavailable,
+    VersionsUnavailable,
     Text(String),
 }
 
@@ -29,6 +30,7 @@ impl Note {
             ),
             Self::Unsupported => translator.t(console::UNSUPPORTED),
             Self::HelpUnavailable => translator.t(console::NOTE_HELP_UNAVAILABLE),
+            Self::VersionsUnavailable => translator.t(console::NOTE_VERSIONS_UNAVAILABLE),
             Self::Text(text) => text.clone(),
         }
     }
@@ -69,6 +71,10 @@ mod tests {
             (refused, "Refused (403): nope"),
             (Note::Unsupported, "This daemon has no console."),
             (Note::HelpUnavailable, "The command list is not available."),
+            (
+                Note::VersionsUnavailable,
+                "The daemon's versions are not available.",
+            ),
             (Note::Text("hi".into()), "hi"),
         ] {
             assert_eq!(note.text(&translator), wanted);

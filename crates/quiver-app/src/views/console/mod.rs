@@ -19,7 +19,6 @@ use quiver_core_client::console::ConsoleExecManager;
 use quiver_state::console::{ConsoleController, ConsoleEffect, Support, TimerKind};
 use quiver_state::domain::ConnectionStatus;
 use quiver_state::i18n::en::console as words;
-use quiver_state::transport::ws_manager::Subscription as StreamSubscription;
 use quiver_ui::{ConsolePanel, InputState};
 
 use crate::bridge::follow_store;
@@ -40,7 +39,7 @@ pub struct ConsoleDock {
     just_opened: Option<u64>,
     running: Arc<ConsoleExecManager>,
     commands: HashMap<u64, Task<()>>,
-    streams: HashMap<u64, (StreamSubscription, Task<()>)>,
+    streams: HashMap<u64, Task<()>>,
     timers: HashMap<TimerKind, Task<()>>,
     now_ms: Rc<dyn Fn() -> i64>,
     keyboard_before: Option<WeakFocusHandle>,

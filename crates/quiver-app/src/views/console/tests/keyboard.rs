@@ -70,6 +70,27 @@ fn enter_runs_what_is_written_and_the_arrow_keys_bring_it_back(cx: &mut TestAppC
 }
 
 #[gpui::test]
+fn a_command_brought_back_and_changed_is_kept_like_any_other_draft(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    for command in ["clear", "help"] {
+        rig.write(command);
+        tap("enter", rig.cx);
+    }
+    tap("up", rig.cx);
+    rig.write(" me");
+    for (key, wanted) in [
+        ("up", "help"),
+        ("up", "clear"),
+        ("down", "help"),
+        ("down", "help me"),
+    ] {
+        tap(key, rig.cx);
+        assert_eq!(rig.written(), wanted, "{key}");
+    }
+}
+
+#[gpui::test]
 fn another_host_never_gets_what_was_written_for_the_one_before(cx: &mut TestAppContext) {
     let mut rig = Rig::new(cx);
     rig.open();

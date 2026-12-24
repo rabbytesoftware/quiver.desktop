@@ -104,7 +104,7 @@ impl ConsoleDock {
         typed: &str,
     ) {
         let state = &mut self.controller.state;
-        if state.history_cursor.index.is_none() && typed != state.draft {
+        if typed != state.draft {
             state.set_draft(typed);
         }
     }

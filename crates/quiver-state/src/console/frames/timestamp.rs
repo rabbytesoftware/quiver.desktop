@@ -9,8 +9,12 @@ pub fn parse_rfc3339_ms(iso: &str) -> Option<i64> {
     let (date, rest) = iso.split_once(['T', 't', ' '])?;
     let zone_at = rest.find(['Z', 'z', '+', '-']).unwrap_or(rest.len());
     let (clock, zone) = rest.split_at(zone_at);
-    let minutes = day_of(date)? * MINUTES_OF_DAY - offset_minutes(zone)?;
-    Some(minutes * MINUTE_MS + clock_ms(clock)?)
+    let minutes = day_of(date)?
+        .checked_mul(MINUTES_OF_DAY)?
+        .checked_sub(offset_minutes(zone)?)?;
+    minutes
+        .checked_mul(MINUTE_MS)?
+        .checked_add(clock_ms(clock)?)
 }
 
 fn day_of(date: &str) -> Option<i64> {
@@ -19,14 +23,14 @@ fn day_of(date: &str) -> Option<i64> {
     if parts.next().is_some() || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return None;
     }
-    Some(days_since_epoch(year, month, day))
+    days_since_epoch(year, month, day)
 }
 
 fn days_since_epoch(
     year: i64,
     month: i64,
     day: i64,
-) -> i64 {
+) -> Option<i64> {
     let (year, months_since_march) = match month {
         1 | 2 => (year - 1, month + 9),
         _ => (year, month - 3),
@@ -35,7 +39,9 @@ fn days_since_epoch(
     let year_of_era = year.rem_euclid(400);
     let day_of_year = (153 * months_since_march + 2) / 5 + day - 1;
     let leap_days = year_of_era / 4 - year_of_era / 100;
-    era * DAYS_OF_ERA + year_of_era * 365 + leap_days + day_of_year - DAYS_BEFORE_EPOCH
+    let days_in_era = year_of_era * 365 + leap_days + day_of_year;
+    era.checked_mul(DAYS_OF_ERA)?
+        .checked_add(days_in_era - DAYS_BEFORE_EPOCH)
 }
 
 fn clock_ms(clock: &str) -> Option<i64> {
@@ -64,7 +70,8 @@ fn offset_minutes(zone: &str) -> Option<i64> {
     let (hours, minutes) = clock.split_once(':').unwrap_or((clock, "0"));
     let hours: i64 = hours.parse().ok()?;
     let minutes: i64 = minutes.parse().ok()?;
-    Some(sign * (hours * MINUTES_OF_HOUR + minutes))
+    let offset = hours.checked_mul(MINUTES_OF_HOUR)?.checked_add(minutes)?;
+    offset.checked_mul(sign)
 }
 
 #[cfg(test)]
@@ -89,6 +96,10 @@ mod tests {
             ("2026-01-01T25:00:00Z", None),
             ("2026-01-01T00:00:00.é1Z", None),
             ("2026-01-01T00:00:00+xZ", None),
+            ("9223372036854775807-01-01T00:00:00Z", None),
+            ("25252734927766-01-01T00:00:00Z", None),
+            ("2026-01-01T00:00:00+9223372036854775807:00", None),
+            ("2026-01-01T00:00:00+00:9223372036854775807", None),
             ("yesterday", None),
             ("", None),
         ] {

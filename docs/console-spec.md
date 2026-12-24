@@ -17,7 +17,7 @@ Default-deny is the daemon's. Desktop's only policy is to send the line exactly 
 
 ## 2. Capability
 
-`GET /versions` (not under `/v0`) is read when a connection becomes ready. The console is offered only when `features` contains `console.v1`:
+`GET /versions` (not under `/v0`) is read when a connection becomes ready and when the daemon says that it started again, and the list of commands after it. An answer that fails is told in a note, once, and asked for again after 1s doubling to 30s. A 404 is a daemon without features. The console is offered only when `features` contains `console.v1`:
 
 - `supported`: the stream is open while the console is open; the prompt works.
 - `unsupported` (a reply without the flag): the panel has one line instead of the log, "This daemon has no console." A command is not sent. What it would say isn't seen either, because the log isn't drawn.
@@ -69,10 +69,10 @@ Opened with `level=debug` and, on reconnect, `since=<highest seq shown>`. Withou
 ```
 
 - Order: replay frames, **one** `ready`, then live frames.
-- **The replay is held until its `ready`**, then folded in together. The connection counts as back with its first frame. A `ready` with `reset: true` means the daemon restarted (or `since` was newer than its newest record): the daemon lines already shown belong to another process and are discarded before the replay is shown, with a "Daemon restarted" note. The user's own commands and their output stay.
+- **The replay is held until its `ready`**, then folded in together. Without one, no more than the newest 5000 frames are held. The connection counts as back with its first frame. A `ready` with `reset: true` means the daemon restarted (or `since` was newer than its newest record): the daemon lines already shown belong to another process and are discarded before the replay is shown, with a "Daemon restarted" note. The user's own commands and their output stay.
 - A replay begins when an attempt begins, so what a lost connection had only half sent is dropped and asked for again.
 - A record at or below the cursor is dropped, so a replay racing the live feed shows each line once.
-- A dropped connection is let go at once, so nothing it still sends is shown, and the next one starts from the cursor after a backoff (1s doubling to 30s). The bridge tells of a lost connection once it has tried again itself, a second or more after the loss, and "Reconnecting…" stands right of the prompt from then on. This is also how a client that fell 256 records behind recovers: the daemon closes it with no frame at all (there are no `gap` frames), and the reconnect's `since` replays what it missed.
+- A dropped connection is let go at once, so nothing it still sends is shown, and the next one starts from the cursor after a backoff (1s doubling to 30s). The console opens this stream itself and is the only one that opens it again. "Reconnecting…" stands right of the prompt from the loss on. This is also how a client that fell 256 records behind recovers: the daemon closes it with no frame at all (there are no `gap` frames), and the reconnect's `since` replays what it missed.
 - Switching connection stops the stream, discards the buffer and re-asks the new daemon.
 - A frame that does not decode is shown as raw text; nothing throws. It has no `seq`, so what was shown since the cursor is remembered (`raw_lines.rs`) and left out when a replay brings it again.
 
@@ -97,7 +97,8 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 - `--server`, `--context` and `--config` are accepted and have no effect: the command runs on the daemon being talked to.
 - A connection that ends before an `exit` frame becomes one `error` frame, so the console never waits on a command that is gone.
 - **Confirmations never prompt.** A destructive command without `--yes`/`-y` refuses at once ("requires --yes/-y when not running interactively") on stderr. The UI just shows that output; it never waits on a prompt.
-- Output is shown a line at a time; a line split across frames is joined; ANSI escapes are stripped; a line over 1 MiB is replaced by a marker.
+- A line over 4096 bytes is never sent. A note says so.
+- Output is shown a line at a time; a line split across frames is joined; ANSI escapes are stripped; a line that rewrites itself with `\r` shows its last state; output without a line break is cut after 1 MiB; a frame over 1 MiB is replaced by a marker.
 - Cancelling closes the connection, even while the command is silent, which cancels it on the daemon.
 - Only a bare `help` and `clear` are handled in the client. `help <command>` goes to the daemon.
 
@@ -122,7 +123,7 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 - In a message, `key=` is quiet and its value stands out, and so does the name at the end of an arrow's namespace.
 - A long message wraps in its own column.
 - A click on a record opens its JSON under the message. Another click closes it, and only one is open at a time.
-- "Reconnecting…" stands right of the prompt from the moment the loss is told until the first frame of the next connection.
+- "Reconnecting…" stands right of the prompt from the moment a stream is lost until the first frame of the next one.
   When the whole connection to the daemon is lost it stands there at once, until the daemon is back.
 - The panel follows the theme, light and dark.
 
@@ -140,7 +141,7 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 | Key             | What it does                                                                                            |
 | --------------- | ------------------------------------------------------------------------------------------------------- |
 | Enter           | Runs the line. A bare `help` and `clear` are answered here                                              |
-| Up, Down        | Walks the last 200 commands, kept across connection switches. Down past the newest brings back the draft |
+| Up, Down        | Walks the last 200 commands, kept across connection switches. Down past the newest brings back the draft, and a recalled command that was changed is one |
 | Tab             | Completes a command word                                                                                |
 | Ctrl+C          | Cancels what runs. With nothing running it copies, where Ctrl+C is the key for that                      |
 | Escape          | Closes the console                                                                                      |

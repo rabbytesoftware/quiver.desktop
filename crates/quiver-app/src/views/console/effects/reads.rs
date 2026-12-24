@@ -1,12 +1,19 @@
 use gpui::Context;
-use quiver_state::console::{parse_commands, parse_versions, CommandsFor};
-use quiver_state::core_api::CoreApiExt;
+use quiver_state::console::{parse_commands, versions_answered, CommandsFor};
+use quiver_state::core_api::{ApiError, CoreApiExt};
 
 use crate::bridge::spawn_action;
 use crate::views::console::ConsoleDock;
 
 const VERSIONS: &str = "/versions";
 const COMMANDS: &str = "/v0/console/commands";
+
+fn not_read(
+    path: &str,
+    err: &ApiError,
+) {
+    log::warn!("the console could not read {path}: {err}");
+}
 
 impl ConsoleDock {
     pub(super) fn fetch_versions(
@@ -16,7 +23,10 @@ impl ConsoleDock {
     ) {
         let model = self.app.read(cx);
         let (api, handle) = (model.services.api.clone(), model.handle().clone());
-        let read = async move { parse_versions(&api.get_json(VERSIONS).await.ok()?) };
+        let read = async move {
+            let answer = api.get_json(VERSIONS).await;
+            versions_answered(&answer.inspect_err(|err| not_read(VERSIONS, err)))
+        };
         spawn_action(cx, &handle, read, move |dock: &mut Self, versions, cx| {
             let effects = dock.controller.on_versions(epoch, versions);
             dock.run_effects(effects, cx);
@@ -31,7 +41,11 @@ impl ConsoleDock {
     ) {
         let model = self.app.read(cx);
         let (api, handle) = (model.services.api.clone(), model.handle().clone());
-        let read = async move { Some(parse_commands(&api.get_json(COMMANDS).await.ok()?)) };
+        let read = async move {
+            let answer = api.get_json(COMMANDS).await;
+            let answer = answer.inspect_err(|err| not_read(COMMANDS, err));
+            answer.ok().map(|data| parse_commands(&data))
+        };
         spawn_action(cx, &handle, read, move |dock: &mut Self, commands, cx| {
             dock.controller.on_commands(epoch, commands, wanted);
             cx.notify();
