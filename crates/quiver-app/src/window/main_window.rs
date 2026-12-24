@@ -97,6 +97,13 @@ fn end_with(
     quitting::prepare_dialogs_for_quitting();
     quitting::when_closed(main, cx, quit_soon);
     quitting::when_told(termination::asked_to_end(services.handle()), cx, quit_soon);
+    clean_up_with(services, cx);
+}
+
+fn clean_up_with(
+    services: Arc<AppServices>,
+    cx: &App,
+) {
     quitting::clean_up_first(cx, move |cx| {
         remember_all(cx);
         close_the_others(cx);
@@ -164,8 +171,7 @@ mod tests {
         let (pages, inbox) = EmbeddedPages::with_files_done_by_hand();
         let mut services = demo_services(cx);
         Arc::get_mut(&mut services).unwrap().pages = Some(Arc::new(pages));
-        let main = cx.add_window(|_, _| Empty).into();
-        cx.update(|cx| end_with(main, services, cx));
+        cx.update(|cx| clean_up_with(services, cx));
 
         let seen = Arc::new(Mutex::new(Vec::new()));
         let done = seen.clone();
