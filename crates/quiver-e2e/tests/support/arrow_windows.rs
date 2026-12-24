@@ -1,154 +1,148 @@
-//! The pages arrow apps show inside the main window. Their DOM is not reachable from the bridge, so the
-//! scenarios look at three things: the app's own account of them (`state.dump` > `arrowWindows`: open apps,
-//! visible one, remount keys and the protocol requests the pages made, with the CSP of each answer), the X
-//! window tree (the page is a child window of the main window, over the pane body, and never a window of its
-//! own), and the daemon's `/v0/ui` proxy. The first two are not signalled, so they are re-read.
+use std::time::Duration;
 
 use serde_json::Value;
 
 use super::app::App;
-use super::sandbox::page_windows;
+use super::sandbox::{window_titled, Rect};
 use super::wait::{eventually, SHORT};
 
-/// The CSP every `arrow-app://` answer carries (`quiver_arrow_host::ARROW_CSP`).
 pub const ARROW_CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; \
 style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; \
 frame-src 'none'; form-action 'self'; base-uri 'self'";
 
-fn bare(identity: &str) -> &str {
-    identity.split('@').next().unwrap_or(identity)
+const MAIN: &str = "Quiver";
+const HEADER: i32 = 46;
+const OFF_BY: i32 = 2;
+const READS: usize = 150;
+const BETWEEN_READS: Duration = Duration::from_millis(300);
+
+fn bare(identity: &str) -> String {
+    identity.split('@').next().unwrap_or(identity).to_owned()
 }
 
-/// `state.dump` > `arrowWindows`, with every namespace reduced to the bare one the scenarios name (the app keys
-/// its windows by catalog identity, `ns@selector`).
+fn is_near(
+    seen: i32,
+    expected: i32,
+) -> bool {
+    (seen - expected).abs() <= OFF_BY
+}
+
+fn is_under_the_header(
+    page: &Rect,
+    window: &Rect,
+) -> bool {
+    is_near(page.x, window.x)
+        && is_near(page.y, window.y + HEADER)
+        && is_near(page.width, window.width)
+        && is_near(page.height, window.height - HEADER)
+}
+
 pub async fn dump(app: &mut App) -> Value {
-    let mut d = app.bridge.state().await.expect("state.dump")["arrowWindows"].clone();
-    for list in ["open", "windows"] {
-        if let Some(items) = d[list].as_array_mut() {
-            for item in items {
-                *item = Value::String(bare(item.as_str().unwrap_or_default()).to_string());
-            }
-        }
+    let mut dump = app.bridge.state().await.expect("state.dump")["arrowWindows"].clone();
+    for arrow in dump["open"].as_array_mut().into_iter().flatten() {
+        *arrow = bare(arrow.as_str().unwrap_or_default()).into();
     }
-    if let Some(keys) = d["reloadKeys"].as_object_mut() {
-        *keys = keys
-            .iter()
-            .map(|(k, v)| (bare(k).to_string(), v.clone()))
-            .collect();
+    for exchange in dump["protocol"].as_array_mut().into_iter().flatten() {
+        let arrow = bare(exchange["namespace"].as_str().unwrap_or_default());
+        exchange["namespace"] = arrow.into();
     }
-    if let Some(entries) = d["protocol"].as_array_mut() {
-        for e in entries {
-            e["namespace"] =
-                Value::String(bare(e["namespace"].as_str().unwrap_or_default()).to_string());
-        }
-    }
-    d
+    dump
 }
 
-/// The open apps, least recently used first.
 pub async fn open_apps(app: &mut App) -> Vec<String> {
-    dump(app).await["open"]
-        .as_array()
-        .map(|a| {
-            a.iter()
-                .filter_map(|v| v.as_str().map(String::from))
-                .collect()
-        })
-        .unwrap_or_default()
+    let dump = dump(app).await;
+    let open = dump["open"].as_array().into_iter().flatten();
+    let mut open: Vec<String> = open
+        .filter_map(|arrow| arrow.as_str().map(String::from))
+        .collect();
+    open.sort();
+    open
 }
 
-/// Waits until the app reports exactly these namespaces (any order) as open; returns them LRU first.
-pub async fn wait_open(
-    app: &mut App,
-    expected: &[&str],
-) -> Vec<String> {
-    let mut want: Vec<String> = expected.iter().map(|s| s.to_string()).collect();
-    want.sort();
-    let mut last = Vec::new();
-    for _ in 0..100 {
-        last = open_apps(app).await;
-        let mut have = last.clone();
-        have.sort();
-        if have == want {
-            return last;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-    }
-    app.fail(&format!("open arrow apps: wanted {want:?}, have {last:?}"))
-        .await
-}
-
-/// Re-reads the dump until `ok` holds (the helper windows are not signalled), failing the test with the screen.
 pub async fn until(
     app: &mut App,
     what: &str,
-    ok: impl Fn(&Value) -> bool,
+    holds: impl Fn(&Value) -> bool,
 ) -> Value {
     let mut last = Value::Null;
-    for _ in 0..150 {
+    for _ in 0..READS {
         last = dump(app).await;
-        if ok(&last) {
+        if holds(&last) {
             return last;
         }
-        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        tokio::time::sleep(BETWEEN_READS).await;
     }
     app.fail(&format!("{what}; arrowWindows: {last}")).await
 }
 
-/// The protocol requests made on behalf of `namespace`, oldest first.
-pub async fn requests(
+pub async fn wait_open(
     app: &mut App,
-    namespace: &str,
-) -> Vec<Value> {
-    dump(app).await["protocol"]
-        .as_array()
-        .map(|a| {
-            a.iter()
-                .filter(|e| e["namespace"] == namespace)
-                .cloned()
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
-/// Waits until the app has exactly `count` live pages (the supervisor's `windows`, hidden ones included).
-pub async fn wait_pages(
-    app: &mut App,
-    count: usize,
+    expected: &[&str],
 ) {
-    until(app, &format!("{count} live page(s)"), |d| {
-        d["windows"].as_array().is_some_and(|a| a.len() == count)
+    let mut expected: Vec<&str> = expected.to_vec();
+    expected.sort_unstable();
+    until(app, &format!("open: {expected:?}"), |dump| {
+        let open = dump["open"].as_array().into_iter().flatten();
+        let mut open: Vec<&str> = open.filter_map(Value::as_str).collect();
+        open.sort_unstable();
+        open == expected
     })
     .await;
 }
 
-/// Waits until the X window tree shows `count` mapped page windows inside the main window, each exactly over
-/// the pane body (`arrow-app.body`),; a page that opened as a window of its own would not be found there.
-pub async fn wait_embedded(
+fn is_of(
+    exchange: &Value,
+    namespace: &str,
+) -> bool {
+    exchange["namespace"] == namespace
+}
+
+pub async fn requests(
     app: &mut App,
-    count: usize,
+    namespace: &str,
+) -> Vec<Value> {
+    let dump = dump(app).await;
+    let exchanges = dump["protocol"].as_array().into_iter().flatten();
+    exchanges
+        .filter(|exchange| is_of(exchange, namespace))
+        .cloned()
+        .collect()
+}
+
+pub async fn wait_served(
+    app: &mut App,
+    namespace: &str,
 ) {
-    let body = if count > 0 {
-        let n = app.node("arrow-app.body").await;
-        Some((n.x, n.y, n.w, n.h))
-    } else {
-        None
-    };
+    until(app, &format!("a page for {namespace}"), |dump| {
+        let mut exchanges = dump["protocol"].as_array().into_iter().flatten();
+        exchanges.any(|exchange| is_of(exchange, namespace) && exchange["status"] == 200)
+    })
+    .await;
+}
+
+pub async fn wait_window(title: &str) {
     eventually(
-        &format!("{count} page window(s) inside the main window"),
+        &format!("a window titled {title:?} with its page under the header"),
         SHORT,
         || async {
-            let seen = page_windows();
-            let placed = body.is_none_or(|(x, y, w, h)| {
-                seen.pages.iter().all(|p| {
-                    (p.x - (seen.main_x + x as i32)).abs() <= 2
-                        && (p.y - (seen.main_y + y as i32)).abs() <= 2
-                        && (p.width - w as i32).abs() <= 2
-                        && (p.height - h as i32).abs() <= 2
-                })
-            });
-            (seen.pages.len() == count && placed).then_some(())
+            let window = window_titled(title)?;
+            let [page] = window.pages.as_slice() else {
+                return None;
+            };
+            is_under_the_header(page, &window.rect).then_some(())
         },
     )
     .await;
+}
+
+pub async fn wait_no_window(title: &str) {
+    eventually(&format!("no window titled {title:?}"), SHORT, || async {
+        window_titled(title).is_none().then_some(())
+    })
+    .await;
+}
+
+pub fn assert_main_window_has_no_page() {
+    let main = window_titled(MAIN).expect("the main window");
+    assert_eq!(main.pages, [], "a page lies inside the main window");
 }
