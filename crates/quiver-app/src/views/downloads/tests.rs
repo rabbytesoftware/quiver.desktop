@@ -12,12 +12,16 @@ use serde_json::json;
 
 use super::*;
 use crate::demo::downloads::seed;
-use crate::views::showing::{click, is_shown, point_at, right_click, show, PicksFromTheMenu};
+use crate::views::showing::{
+    click, is_shown, point_at, right_click, show_in_window, PicksFromTheMenu,
+};
 use crate::views::starting::testing::{core_app, wait_for, GAME};
 
 const ACCEPTED: u16 = 202;
 const MOVE_POSTGRES: &str = "/v0/download/postgres/move";
-const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+const MINUTE_MS: i64 = 60_000;
+const DAY_MS: i64 = 24 * 60 * MINUTE_MS;
+const MIDNIGHT: i64 = 20_000 * DAY_MS;
 const PAST_THE_DRAG_THRESHOLD: f32 = 12.0;
 
 fn with_downloads(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
@@ -27,6 +31,31 @@ fn with_downloads(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
         app.navigate(Route::Downloads, cx);
     });
     (app, core)
+}
+
+fn open(
+    cx: &mut TestAppContext,
+    app: Entity<AppModel>,
+) -> (Entity<DownloadsView>, &mut VisualTestContext) {
+    show_in_window(cx, |window, cx| DownloadsView::new(app, window, cx))
+}
+
+fn open_an_hour_before_midnight(
+    cx: &mut TestAppContext
+) -> (Entity<DownloadsView>, Rc<Cell<i64>>, &mut VisualTestContext) {
+    let (app, _) = with_downloads(cx);
+    let now = Rc::new(Cell::new(MIDNIGHT - 60 * MINUTE_MS));
+    let told = now.clone();
+    let clock = Rc::new(move || Clock {
+        now_ms: told.get(),
+        has_24_hours: false,
+        offset_ms: |_| 0,
+    });
+    let by_the_clock = |window: &mut Window, cx: &mut Context<DownloadsView>| {
+        DownloadsView::by_the_clock(app, clock, window, cx)
+    };
+    let (view, window) = show_in_window(cx, by_the_clock);
+    (view, now, window)
 }
 
 fn route(
@@ -60,7 +89,7 @@ fn carry(
 #[gpui::test]
 async fn each_button_asks_core_and_the_card_waits_for_the_answer(cx: &mut TestAppContext) {
     let (app, core) = with_downloads(cx);
-    let (_, window) = show(cx, |cx| DownloadsView::new(app, cx));
+    let (_, window) = open(cx, app);
     for (tile, button, method, path) in [
         (
             None,
@@ -112,7 +141,7 @@ async fn a_paused_download_is_resumed(cx: &mut TestAppContext) {
         };
         downloads.set_queue(LOCAL_CONNECTION_ID, paused);
     });
-    let (_, window) = show(cx, |cx| DownloadsView::new(app, cx));
+    let (_, window) = open(cx, app);
     click(window, "downloads.resume");
     core.wait_call(Method::Post, RESUME).await;
 }
@@ -148,7 +177,7 @@ async fn a_failed_job_is_tried_again(cx: &mut TestAppContext) {
     let detail_path = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
     core.route(Method::Get, detail_path, detail);
     core.route_status(Method::Post, UPDATE, ACCEPTED, None);
-    let (_, window) = show(cx, |cx| DownloadsView::new(app, cx));
+    let (_, window) = open(cx, app);
     point_at(window, "downloads.tile.game");
     click(window, "downloads.again.game");
     core.wait_call(Method::Post, UPDATE).await;
@@ -158,7 +187,7 @@ async fn a_failed_job_is_tried_again(cx: &mut TestAppContext) {
 fn a_card_opens_the_version_its_job_names(cx: &mut TestAppContext) {
     let (app, _core) = with_a_failed_update(cx);
     let shown = app.clone();
-    let (_, window) = show(cx, |cx| DownloadsView::new(shown, cx));
+    let (_, window) = open(cx, shown);
     click(window, "downloads.tile.game");
     assert_eq!(route(&app, window), Route::arrow(GAME));
 }
@@ -168,7 +197,7 @@ fn the_cards_of_both_grids_have_the_menu_of_their_arrow(cx: &mut TestAppContext)
     let (app, _) = with_downloads(cx);
     cx.update(|cx| install_menu(cx, PicksFromTheMenu("Open")));
     let shown = app.clone();
-    let (_, window) = show(cx, |cx| DownloadsView::new(shown, cx));
+    let (_, window) = open(cx, shown);
     for (card, arrow) in [
         ("downloads.tile.minecraft", "github.com/rabbyte/minecraft"),
         ("downloads.tile.valheim", "github.com/rabbyte/valheim"),
@@ -180,24 +209,48 @@ fn the_cards_of_both_grids_have_the_menu_of_their_arrow(cx: &mut TestAppContext)
 
 #[gpui::test]
 fn the_page_is_drawn_again_when_the_day_changes(cx: &mut TestAppContext) {
-    let (app, _) = with_downloads(cx);
-    let (view, window) = show(cx, |cx| DownloadsView::new(app, cx));
+    let (view, now, window) = open_an_hour_before_midnight(cx);
     let drawn = Rc::new(Cell::new(0));
     let counted = drawn.clone();
     let _watching =
         window.update(|_, cx| cx.observe(&view, move |_, _| counted.set(counted.get() + 1)));
+    let next_day = MIDNIGHT + DAY_MS;
+    for (minutes, at, times) in [
+        (59, MIDNIGHT - MINUTE_MS, 0),
+        (1, MIDNIGHT, 1),
+        (24 * 60 - 1, next_day - MINUTE_MS, 1),
+        (1, next_day, 2),
+    ] {
+        now.set(at);
+        let passed = Duration::from_secs(minutes * 60);
+        window.executor().advance_clock(passed);
+        window.run_until_parked();
+        assert_eq!(drawn.get(), times, "{at}");
+    }
+    assert_eq!(
+        view.read_with(window, |view, _| view.clock.now_ms),
+        next_day
+    );
+}
+
+#[gpui::test]
+fn the_time_is_asked_again_when_the_window_becomes_active(cx: &mut TestAppContext) {
+    let (view, now, window) = open_an_hour_before_midnight(cx);
+    let after_a_sleep = MIDNIGHT + DAY_MS;
+    window.deactivate_window();
+    now.set(after_a_sleep);
+    let told = |window: &mut VisualTestContext| view.read_with(window, |view, _| view.clock.now_ms);
+    assert!(told(window) < MIDNIGHT);
+    window.update(|window, _| window.activate_window());
     window.run_until_parked();
-    assert_eq!(drawn.get(), 0);
-    window.executor().advance_clock(DAY);
-    window.run_until_parked();
-    assert_eq!(drawn.get(), 1);
+    assert_eq!(told(window), after_a_sleep);
 }
 
 #[gpui::test]
 async fn a_card_dropped_beside_another_takes_its_place_in_the_queue(cx: &mut TestAppContext) {
     let (app, core) = with_downloads(cx);
     core.route_status(Method::Post, MOVE_POSTGRES, ACCEPTED, None);
-    let (view, window) = show(cx, |cx| DownloadsView::new(app, cx));
+    let (view, window) = open(cx, app);
     let other = window.debug_bounds("downloads.tile.minecraft").unwrap();
     let left_half = point(other.left() + px(PAST_THE_DRAG_THRESHOLD), other.center().y);
     carry(window, "downloads.tile.postgres", left_half);
@@ -217,7 +270,7 @@ fn a_card_over_the_large_one_would_be_downloaded_now_and_over_itself_stays(
     cx: &mut TestAppContext
 ) {
     let (app, _) = with_downloads(cx);
-    let (view, window) = show(cx, |cx| DownloadsView::new(app, cx));
+    let (view, window) = open(cx, app);
     let large = center(window, "downloads.current");
     let itself = center(window, "downloads.tile.postgres");
     for (at, expected) in [(large, Some(DropTarget::Now)), (itself, None)] {
@@ -235,7 +288,7 @@ async fn a_refused_request_is_told(cx: &mut TestAppContext) {
         Err(ApiError::new("its steps have started", 422))
     });
     let shown = app.clone();
-    let (_, window) = show(cx, |cx| DownloadsView::new(shown, cx));
+    let (_, window) = open(cx, shown);
     click(window, "downloads.pause");
     wait_for(&app, window, |app| {
         app.toast()
@@ -248,7 +301,7 @@ async fn a_refused_request_is_told(cx: &mut TestAppContext) {
 fn a_card_and_the_large_banner_open_their_arrow(cx: &mut TestAppContext) {
     let (app, _) = with_downloads(cx);
     let shown = app.clone();
-    let (_, window) = show(cx, |cx| DownloadsView::new(shown, cx));
+    let (_, window) = open(cx, shown);
     for (pressed, arrow) in [
         ("downloads.current.banner", "github.com/rabbyte/caddy"),
         ("downloads.tile.minecraft", "github.com/rabbyte/minecraft"),
@@ -263,7 +316,7 @@ fn a_card_and_the_large_banner_open_their_arrow(cx: &mut TestAppContext) {
 fn the_page_takes_the_colours_of_the_download_at_the_front(cx: &mut TestAppContext) {
     let (app, _) = with_downloads(cx);
     let shown = app.clone();
-    let (_, window) = show(cx, |cx| DownloadsView::new(shown, cx));
+    let (_, window) = open(cx, shown);
     let art = app.read_with(window, |app, _| app.named_art());
     let Some(NamedArt::Shown(art)) = art else {
         panic!("the page names no art");
@@ -280,7 +333,7 @@ fn a_queue_with_nothing_in_it_says_so(cx: &mut TestAppContext) {
             .downloads
             .set_queue(LOCAL_CONNECTION_ID, nothing);
     });
-    let (view, window) = show(cx, |cx| DownloadsView::new(app, cx));
+    let (view, window) = open(cx, app);
     assert!(view.read_with(window, |view, _| view.page.is_empty()));
     assert!(!is_shown(window, "downloads.current"));
     assert!(!is_shown(window, "downloads.clear"));
@@ -293,6 +346,6 @@ async fn a_host_without_downloads_leads_to_discover(cx: &mut TestAppContext) {
     let unknown = async { Err::<(), _>(ApiError::new("404 page not found", 404).into()) };
     host.ask(NewRoute::Downloads, unknown).await.unwrap_err();
     let shown = app.clone();
-    let (_, window) = show(cx, |cx| DownloadsView::new(shown, cx));
+    let (_, window) = open(cx, shown);
     assert_eq!(route(&app, window), Route::Home);
 }

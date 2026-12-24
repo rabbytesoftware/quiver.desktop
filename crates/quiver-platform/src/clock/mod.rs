@@ -7,12 +7,14 @@ mod windows;
 
 use chrono::{DateTime, Local, Offset};
 
+use crate::Result;
+
 #[cfg(target_os = "linux")]
-use linux::time_format;
+use self::linux::time_format;
 #[cfg(target_os = "macos")]
-use macos::time_format;
+use self::macos::time_format;
 #[cfg(windows)]
-use windows::time_format;
+use self::windows::time_format;
 
 const SECOND_MS: i64 = 1000;
 
@@ -31,8 +33,8 @@ pub fn offset_ms(at_ms: i64) -> i64 {
     i64::from(offset.local_minus_utc()) * SECOND_MS
 }
 
-pub fn has_24_hours() -> bool {
-    time_format().is_some_and(|format| counts_whole_days(&format))
+pub fn has_24_hours() -> Result<bool> {
+    time_format().map(|format| counts_whole_days(&format))
 }
 
 fn counts_whole_days(format: &str) -> bool {
@@ -64,7 +66,7 @@ mod tests {
 
     #[test]
     fn the_system_tells_its_time_format() {
-        assert!(time_format().is_some_and(|format| !format.is_empty()));
+        assert!(time_format().is_ok_and(|format| !format.is_empty()));
     }
 
     #[test]

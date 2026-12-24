@@ -36,7 +36,9 @@ pub(super) fn page_for(
             cx.new(|cx| SearchView::new(app.clone(), path, window, cx))
                 .into()
         }
-        Route::Downloads => cx.new(|cx| DownloadsView::new(app.clone(), cx)).into(),
+        Route::Downloads => cx
+            .new(|cx| DownloadsView::new(app.clone(), window, cx))
+            .into(),
         Route::Library => cx.new(|cx| LibraryView::new(app.clone(), cx)).into(),
         Route::Collections => cx.new(|cx| CollectionsView::new(app.clone(), cx)).into(),
         Route::Collection { id } => cx

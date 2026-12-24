@@ -7,7 +7,7 @@ mod system_clock;
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, px, Context, Entity, Task, Window};
+use gpui::{div, px, Context, Entity, Subscription, Task, Window};
 use quiver_core_client::NewRoute;
 use quiver_state::downloads::{downloads_page, Clock, DownloadsPage, DropTarget};
 use quiver_state::i18n::en::nav;
@@ -28,13 +28,25 @@ pub struct DownloadsView {
     page: Rc<DownloadsPage>,
     over: Option<DropTarget>,
     banner: Entity<MeasuredBanner>,
+    read_clock: Rc<dyn Fn() -> Clock>,
     clock: Clock,
     _next_day: Task<()>,
+    _activation: Subscription,
 }
 
 impl DownloadsView {
     pub fn new(
         app: Entity<AppModel>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::by_the_clock(app, Rc::new(system_clock), window, cx)
+    }
+
+    fn by_the_clock(
+        app: Entity<AppModel>,
+        read_clock: Rc<dyn Fn() -> Clock>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let services = app.read(cx).services.clone();
@@ -43,33 +55,39 @@ impl DownloadsView {
         follow_store(cx, services.host.store(), Self::refresh);
         let banner = cx.new(|_| MeasuredBanner::default());
         cx.observe(&banner, |_, _, cx| cx.notify()).detach();
+        let activation = cx.observe_window_activation(window, |view, window, cx| {
+            if window.is_window_active() {
+                view.ask_the_time(cx);
+            }
+        });
+        let clock = read_clock();
         let mut view = Self {
             app,
             page: Rc::default(),
             over: None,
             banner,
-            clock: system_clock(),
-            _next_day: Self::follow_the_days(cx),
+            read_clock,
+            clock,
+            _next_day: Task::ready(()),
+            _activation: activation,
         };
+        view.ask_the_time(cx);
         view.refresh(cx);
         view
     }
 
-    fn follow_the_days(cx: &Context<Self>) -> Task<()> {
-        cx.spawn(async move |view, cx| loop {
-            let wait = system_clock().until_tomorrow();
-            cx.background_executor().timer(wait).await;
-            if view.update(cx, Self::start_the_day).is_err() {
-                return;
-            }
-        })
-    }
-
-    fn start_the_day(
+    fn ask_the_time(
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        self.clock = system_clock();
+        self.clock = (self.read_clock)();
+        let tomorrow = cx.background_executor().timer(self.clock.until_tomorrow());
+        self._next_day = cx.spawn(async move |view, cx| {
+            tomorrow.await;
+            if view.update(cx, Self::ask_the_time).is_err() {
+                log::debug!("the downloads page closed before the day changed");
+            }
+        });
         cx.notify();
     }
 
@@ -88,6 +106,9 @@ impl DownloadsView {
             .update(cx, |app, cx| app.name_art(Route::Downloads, art, cx));
         if *self.page == page {
             return;
+        }
+        if self.page.finished != page.finished {
+            self.ask_the_time(cx);
         }
         self.page = Rc::new(page);
         let banner = self.page.current.as_ref();

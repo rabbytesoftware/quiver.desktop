@@ -10,7 +10,6 @@ use super::heading::heading;
 use super::job_tile::JobTile;
 use super::queue::COLUMNS;
 use crate::model::AppModel;
-use crate::views::downloads::system_clock::now;
 use crate::views::downloads::DownloadsView;
 use crate::views::starting;
 
@@ -31,7 +30,7 @@ pub(in crate::views::downloads) fn finished(
         .label(label.clone())
         .child(probe(CLEAR, Kind::Button, label, true, ""))
         .on_click(cx.listener(|view, _, _, cx| view.clear_finished(cx)));
-    let (shown, clock) = (view.app.clone(), now(view.clock));
+    let (shown, clock) = (view.app.clone(), view.clock);
     let height = |width| Tile::height(width, true);
     let count = page.finished.len();
     let grid = CardGrid::new(count, COLUMNS, height, move |index, width, _, cx| {

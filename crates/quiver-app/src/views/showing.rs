@@ -24,7 +24,14 @@ pub fn show<V: Render>(
     cx: &mut TestAppContext,
     build: impl FnOnce(&mut Context<V>) -> V,
 ) -> (Entity<V>, &mut VisualTestContext) {
-    let (view, window) = cx.add_window_view(|_, cx| build(cx));
+    show_in_window(cx, |_, cx| build(cx))
+}
+
+pub fn show_in_window<V: Render>(
+    cx: &mut TestAppContext,
+    build: impl FnOnce(&mut Window, &mut Context<V>) -> V,
+) -> (Entity<V>, &mut VisualTestContext) {
+    let (view, window) = cx.add_window_view(build);
     window.simulate_resize(size(px(WINDOW.0), px(WINDOW.1)));
     window.run_until_parked();
     (view, window)

@@ -19,6 +19,8 @@ pub enum Error {
     },
     #[error("secret store: {0}")]
     Secret(String),
+    #[error("the time format of the system: {0}")]
+    TimeFormat(String),
     #[error("no home directory could be determined for this user")]
     NoHome,
 }
