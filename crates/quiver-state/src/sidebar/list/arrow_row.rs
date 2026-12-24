@@ -22,7 +22,8 @@ impl ArrowRow {
     }
 
     pub fn is_dim(&self) -> bool {
-        !RunState::from(self.entry.state).is_on_disk()
+        let state = RunState::from(self.entry.state);
+        !state.is_installed() && !state.is_busy()
     }
 
     pub fn glyph(&self) -> StatusGlyph {
@@ -87,7 +88,7 @@ mod tests {
     }
 
     #[test]
-    fn a_row_whose_arrow_is_not_on_disk_is_dim() {
+    fn a_row_is_dim_until_its_arrow_is_installed_or_on_its_way() {
         for (state, expected) in [
             (ArrowState::Absent, true),
             (ArrowState::Removed, true),

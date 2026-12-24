@@ -3,9 +3,9 @@ mod replaced_row;
 
 use std::collections::BTreeSet;
 
+use super::rows::version_used_last;
 use super::tree::{LibraryTree, TreeNode};
 use super::LibraryArrow;
-use crate::namespace::bare_namespace;
 use crate::store::CatalogStatus;
 
 pub use catalog_update::CatalogUpdate;
@@ -20,12 +20,7 @@ pub fn parent_row<'a>(
     let apps = || arrows.iter().filter(|app| !app.is_extension());
     apps()
         .find(|app| Some(app.entry.namespace.as_str()) == installed_in)
-        .or_else(|| {
-            apps()
-                .rev()
-                .filter(|app| bare_namespace(&app.entry.namespace) == extends.namespace)
-                .max_by_key(|app| app.entry.last_used_at.as_deref())
-        })
+        .or_else(|| version_used_last(&extends.namespace, apps()))
 }
 
 pub fn extensions_under<'a>(

@@ -96,7 +96,7 @@ fn is_installed(
         .library
         .iter()
         .filter(|arrow| bare_namespace(&arrow.entry.namespace) == namespace)
-        .any(|arrow| arrow.run_state().is_on_disk())
+        .any(|arrow| arrow.run_state().is_installed())
 }
 
 #[cfg(test)]

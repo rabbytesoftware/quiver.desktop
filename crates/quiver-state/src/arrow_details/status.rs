@@ -69,8 +69,8 @@ impl RunState {
         )
     }
 
-    pub fn is_on_disk(self) -> bool {
-        !matches!(self, Self::Absent | Self::Removed)
+    pub fn is_installed(self) -> bool {
+        !matches!(self, Self::Absent | Self::Installing | Self::Removed)
     }
 }
 
@@ -201,16 +201,16 @@ mod tests {
     }
 
     #[test]
-    fn an_arrow_is_on_disk_from_its_install_until_it_is_removed() {
+    fn an_arrow_is_installed_from_the_end_of_its_install_until_it_is_removed() {
         for (state, expected) in [
             (RunState::Absent, false),
             (RunState::Removed, false),
-            (RunState::Installing, true),
+            (RunState::Installing, false),
             (RunState::Ready, true),
             (RunState::Outdated, true),
             (RunState::Uninstalling, true),
         ] {
-            assert_eq!(state.is_on_disk(), expected, "{state:?}");
+            assert_eq!(state.is_installed(), expected, "{state:?}");
         }
     }
 

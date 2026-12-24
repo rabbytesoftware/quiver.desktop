@@ -1,54 +1,33 @@
+mod answer;
 mod empty_state;
 mod results_input;
+mod results_model;
+mod shelves;
 mod source_line;
 
-use std::collections::BTreeSet;
-
+use self::answer::{known_marks, whole_answer};
+use self::shelves::Shelves;
 use super::narrow::{apply_selection, is_narrowed};
 use super::offered::{offered_facets, FacetColumn};
-use super::relevance::relevant_local;
 use super::sort::sort_entries;
-use crate::domain::{is_held, is_quiver_own_component, DiscoverySummary, SearchEntry};
+use crate::domain::SearchEntry;
 use crate::i18n::{en::search as text, Key};
-use crate::namespace::bare_namespace;
 use crate::store::SearchPhase;
 use crate::tile::MarksBook;
 
 pub use empty_state::EmptyState;
 pub use results_input::ResultsInput;
+pub use results_model::ResultsModel;
 pub use source_line::SourceLine;
 
-#[derive(Clone, PartialEq, Debug)]
-pub struct ResultsModel {
-    pub count: usize,
-    pub count_label: Key,
-    pub vault: Vec<SearchEntry>,
-    pub vault_title: Key,
-    pub network: Vec<SearchEntry>,
-    pub discovering: bool,
-    pub total: usize,
-    pub narrowed_to_nothing: bool,
-    pub show_header: bool,
-    pub searching: bool,
-    pub pass_failed: bool,
-    pub sortable: bool,
-    pub source_line: Option<SourceLine>,
-    pub empty: Option<EmptyState>,
-    pub facets: FacetColumn,
-    pub answer: Vec<SearchEntry>,
-}
-
 pub fn build_results(input: &ResultsInput<'_>) -> ResultsModel {
-    let installed = input
-        .app_page
-        .map(|page| page.installed())
-        .unwrap_or_default();
-    let marks = known_marks(input);
-    let answer = whole_answer(input, &installed);
+    let extensions = input.extensions();
+    let marks = known_marks(input, &extensions);
+    let answer = whole_answer(input, &extensions);
     let narrowed = apply_selection(&answer, input.selection, &marks);
     let shown = sort_entries(&narrowed, input.sort);
     let count = shown.len();
-    let (vault, network) = split_shelves(input, shown, &installed);
+    let Shelves { vault, network } = Shelves::of(input, shown, &extensions);
     let discovering = input.phase == SearchPhase::Discovering;
     ResultsModel {
         count,
@@ -63,50 +42,11 @@ pub fn build_results(input: &ResultsInput<'_>) -> ResultsModel {
         searching: discovering,
         pass_failed: input.pass_failed,
         sortable: is_settled(input),
-        source_line: input.summary.map(source_line),
-        empty: empty_state(input, &answer),
+        source_line: input.summary.map(SourceLine::of),
+        empty: EmptyState::of(input, &answer),
         facets: facets(input, &answer, &marks),
         answer,
     }
-}
-
-fn known_marks(input: &ResultsInput<'_>) -> MarksBook {
-    let mut marks = input
-        .app_page
-        .map(|page| page.library_marks())
-        .unwrap_or_default();
-    marks.merge(input.marks);
-    marks
-}
-
-fn whole_answer(
-    input: &ResultsInput<'_>,
-    installed: &[SearchEntry],
-) -> Vec<SearchEntry> {
-    let kept: Vec<SearchEntry> = installed.iter().chain(input.local).cloned().collect();
-    let relevant = relevant_local(&kept, input.query);
-    let mut seen = BTreeSet::new();
-    relevant
-        .into_iter()
-        .chain(input.streamed.iter().cloned())
-        .filter(|entry| input.show_self_components || !is_quiver_own_component(&entry.namespace))
-        .filter(|entry| seen.insert(bare_namespace(&entry.namespace).to_owned()))
-        .collect()
-}
-
-fn split_shelves(
-    input: &ResultsInput<'_>,
-    shown: Vec<SearchEntry>,
-    installed: &[SearchEntry],
-) -> (Vec<SearchEntry>, Vec<SearchEntry>) {
-    let is_installed = |entry: &SearchEntry| {
-        let bare = bare_namespace(&entry.namespace);
-        installed.iter().any(|kept| kept.namespace == bare)
-    };
-    shown.into_iter().partition(|entry| match input.app_page {
-        Some(_) => is_installed(entry),
-        None => is_held(entry),
-    })
 }
 
 fn count_label(input: &ResultsInput<'_>) -> Key {
@@ -145,45 +85,226 @@ fn facets(
     offered_facets(answer, marks, accepts, &asked, input.selection)
 }
 
-fn source_line(summary: &DiscoverySummary) -> SourceLine {
-    SourceLine {
-        sources: summary.providers.len(),
-        unavailable: unavailable_sources(Some(summary)),
-    }
-}
-
-fn unavailable_sources(summary: Option<&DiscoverySummary>) -> usize {
-    summary.map_or(0, |summary| {
-        let providers = summary.providers.iter();
-        providers.filter(|provider| !provider.ok).count()
-    })
-}
-
-fn empty_state(
-    input: &ResultsInput<'_>,
-    answer: &[SearchEntry],
-) -> Option<EmptyState> {
-    if !answer.is_empty() {
-        return None;
-    }
-    if input.local_error {
-        return Some(EmptyState::Unreachable);
-    }
-    if input.has_no_words() {
-        return Some(EmptyState::Idle);
-    }
-    let is_still_asking = matches!(
-        input.phase,
-        SearchPhase::Idle | SearchPhase::Local | SearchPhase::Discovering
-    );
-    if is_still_asking || input.pass_failed {
-        return None;
-    }
-    match unavailable_sources(input.summary) {
-        0 => Some(EmptyState::EmptyEverywhere),
-        _ => Some(EmptyState::WithRefusal),
-    }
-}
-
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::results_input::fixtures::{held, network, settled, summary};
+    use super::*;
+    use crate::library::fixtures::{extension, plain};
+    use crate::library::ListedArrow;
+    use crate::search::narrow::{Facet, Selection};
+    use crate::search::AppPage;
+    use crate::tile::AcceptedType;
+
+    const APP: &str = "github.com/x/app@stable";
+
+    fn nothing_found() -> ResultsModel {
+        ResultsModel {
+            count: 0,
+            count_label: text::RESULTS_COUNT,
+            vault: vec![],
+            vault_title: text::SHELF_VAULT,
+            network: vec![],
+            discovering: false,
+            total: 0,
+            narrowed_to_nothing: false,
+            show_header: true,
+            searching: false,
+            pass_failed: false,
+            sortable: true,
+            source_line: None,
+            empty: None,
+            facets: FacetColumn::default(),
+            answer: vec![],
+        }
+    }
+
+    fn without_row(found: &SearchEntry) -> ListedArrow {
+        ListedArrow {
+            found: found.clone(),
+            row: None,
+        }
+    }
+
+    #[test]
+    fn a_general_search_has_the_vault_then_the_network() {
+        let mine = held("github.com/a/rust-one", "rust one");
+        let new = network("github.com/c/rust-two", "rust two");
+        let asked = summary(&[true, false]);
+        let input = ResultsInput {
+            local: std::slice::from_ref(&mine),
+            streamed: std::slice::from_ref(&new),
+            summary: Some(&asked),
+            ..settled("rust")
+        };
+        let answer = vec![mine.clone(), new.clone()];
+        assert_eq!(
+            build_results(&input),
+            ResultsModel {
+                count: 2,
+                total: 2,
+                vault: vec![without_row(&mine)],
+                network: vec![without_row(&new)],
+                source_line: Some(SourceLine {
+                    sources: 2,
+                    unavailable: 1,
+                }),
+                facets: offered_facets(
+                    &answer,
+                    &MarksBook::default(),
+                    &[],
+                    &["github.com", "github.com"],
+                    &Selection::default()
+                ),
+                answer,
+                ..nothing_found()
+            }
+        );
+    }
+
+    #[test]
+    fn narrowing_to_nothing_is_not_an_empty_answer() {
+        let new = network("github.com/x/rust", "rust");
+        let selection = Selection {
+            host: vec!["codeberg.org".into()],
+            ..Selection::default()
+        };
+        let input = ResultsInput {
+            streamed: std::slice::from_ref(&new),
+            selection: &selection,
+            ..settled("rust")
+        };
+        let answer = vec![new.clone()];
+        assert_eq!(
+            build_results(&input),
+            ResultsModel {
+                total: 1,
+                narrowed_to_nothing: true,
+                facets: offered_facets(&answer, &MarksBook::default(), &[], &[], &selection),
+                answer,
+                ..nothing_found()
+            }
+        );
+    }
+
+    #[test]
+    fn a_blank_search_has_no_header() {
+        assert_eq!(
+            build_results(&settled("")),
+            ResultsModel {
+                show_header: false,
+                empty: Some(EmptyState::Idle),
+                ..nothing_found()
+            }
+        );
+    }
+
+    #[test]
+    fn sorting_waits_for_the_answer_to_stop_moving() {
+        for (phase, sortable, discovering) in [
+            (SearchPhase::Local, true, false),
+            (SearchPhase::Discovering, false, true),
+            (SearchPhase::Settling, false, false),
+        ] {
+            let input = ResultsInput {
+                phase,
+                pass_failed: true,
+                ..settled("rust")
+            };
+            assert_eq!(
+                build_results(&input),
+                ResultsModel {
+                    sortable,
+                    discovering,
+                    searching: discovering,
+                    pass_failed: true,
+                    ..nothing_found()
+                },
+                "{phase:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_apps_page_shows_what_is_installed_until_something_is_typed() {
+        let library = [
+            plain(APP),
+            extension("github.com/a/rust-tool@v1", "github.com/x/app", Some(APP)),
+            extension("github.com/a/lint@v1", "github.com/x/app", Some(APP)),
+        ];
+        let accepts = [AcceptedType {
+            key: "theme".into(),
+            label: "Theme".into(),
+            plural: "Themes".into(),
+        }];
+        let page = AppPage {
+            namespace: APP,
+            accepts: &accepts,
+        };
+        let new = network("github.com/b/rust-new", "rust new");
+        let streamed = [new.clone()];
+        let installed = super::super::app_page::installed_in(&[&library[1], &library[2]]);
+        let listed = |number: usize| ListedArrow {
+            found: installed[number].clone(),
+            row: Some(library[number + 1].entry.clone()),
+        };
+        let nothing_typed = ResultsInput {
+            phase: SearchPhase::Idle,
+            app_page: Some(&page),
+            library: &library,
+            ..settled("")
+        };
+        let typed = ResultsInput {
+            app_page: Some(&page),
+            library: &library,
+            streamed: &streamed,
+            ..settled("rust")
+        };
+        for (input, count_label, vault, network, answer, themes) in [
+            (
+                nothing_typed,
+                text::EXTENSIONS_COUNT,
+                vec![listed(0), listed(1)],
+                vec![],
+                installed.clone(),
+                2,
+            ),
+            (
+                typed,
+                text::RESULTS_COUNT,
+                vec![listed(0)],
+                vec![without_row(&new)],
+                vec![installed[0].clone(), new.clone()],
+                1,
+            ),
+        ] {
+            assert_eq!(
+                build_results(&input),
+                ResultsModel {
+                    count: answer.len(),
+                    total: answer.len(),
+                    count_label,
+                    vault,
+                    vault_title: text::SHELF_INSTALLED,
+                    network,
+                    facets: FacetColumn {
+                        types: vec![Facet {
+                            value: "theme".into(),
+                            label: "Themes".into(),
+                            count: themes,
+                            is_chosen: false,
+                        }],
+                        hosts: vec![Facet {
+                            value: "github.com".into(),
+                            label: "github.com".into(),
+                            count: answer.len(),
+                            is_chosen: false,
+                        }],
+                        ..FacetColumn::default()
+                    },
+                    answer,
+                    ..nothing_found()
+                }
+            );
+        }
+    }
+}

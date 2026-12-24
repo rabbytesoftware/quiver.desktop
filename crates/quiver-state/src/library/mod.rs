@@ -2,13 +2,16 @@
 //! with the new design's All / Running / Updates chips.
 
 mod library_arrow;
+mod listed_arrow;
 pub mod merging;
 pub mod placement;
+pub mod rows;
 pub mod tree;
 
 #[cfg(test)]
 pub(crate) use library_arrow::fixtures;
 pub use library_arrow::LibraryArrow;
+pub use listed_arrow::ListedArrow;
 
 use crate::arrow_details::RunState;
 use crate::domain::{is_quiver_own_component, ArrowEntry};

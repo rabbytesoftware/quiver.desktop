@@ -2,12 +2,15 @@ use super::super::app_page::AppPage;
 use super::super::narrow::Selection;
 use super::super::sort::SortKey;
 use crate::domain::{DiscoverySummary, SearchEntry};
+use crate::library::LibraryArrow;
 use crate::store::SearchPhase;
 use crate::tile::MarksBook;
 
+#[derive(Clone, Copy)]
 pub struct ResultsInput<'a> {
     pub query: &'a str,
     pub app_page: Option<&'a AppPage<'a>>,
+    pub library: &'a [LibraryArrow],
     pub phase: SearchPhase,
     pub local: &'a [SearchEntry],
     pub streamed: &'a [SearchEntry],
@@ -20,8 +23,84 @@ pub struct ResultsInput<'a> {
     pub sort: SortKey,
 }
 
-impl ResultsInput<'_> {
+impl<'a> ResultsInput<'a> {
     pub(super) fn has_no_words(&self) -> bool {
         self.query.trim().is_empty()
+    }
+
+    pub(super) fn extensions(&self) -> Vec<&'a LibraryArrow> {
+        self.app_page
+            .map(|page| page.extensions(self.library))
+            .unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+pub(super) mod fixtures {
+    use std::sync::LazyLock;
+
+    use super::*;
+    use crate::domain::DiscoveryProvider;
+    use crate::search::relevance::fixtures::entry;
+
+    static NO_MARKS: LazyLock<MarksBook> = LazyLock::new(MarksBook::default);
+    static NO_SELECTION: LazyLock<Selection> = LazyLock::new(Selection::default);
+
+    pub(in crate::search::results) fn settled<'a>(query: &'a str) -> ResultsInput<'a> {
+        ResultsInput {
+            query,
+            app_page: None,
+            library: &[],
+            phase: SearchPhase::Settled,
+            local: &[],
+            streamed: &[],
+            marks: &NO_MARKS,
+            summary: None,
+            local_error: false,
+            pass_failed: false,
+            show_self_components: true,
+            selection: &NO_SELECTION,
+            sort: SortKey::Relevance,
+        }
+    }
+
+    pub(in crate::search::results) fn held(
+        namespace: &str,
+        name: &str,
+    ) -> SearchEntry {
+        SearchEntry {
+            installed: true,
+            ..entry(namespace, name)
+        }
+    }
+
+    pub(in crate::search::results) fn network(
+        namespace: &str,
+        name: &str,
+    ) -> SearchEntry {
+        SearchEntry {
+            provenance: None,
+            ..entry(namespace, name)
+        }
+    }
+
+    pub(in crate::search::results) fn summary(answered: &[bool]) -> DiscoverySummary {
+        DiscoverySummary {
+            job_id: "j".into(),
+            query: "q".into(),
+            found: 0,
+            verified: 0,
+            skipped: 0,
+            providers: answered
+                .iter()
+                .map(|ok| DiscoveryProvider {
+                    host: "github.com".into(),
+                    ok: *ok,
+                    returned: 0,
+                    reason: None,
+                    retry_after: None,
+                })
+                .collect(),
+        }
     }
 }

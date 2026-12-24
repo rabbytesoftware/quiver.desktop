@@ -37,6 +37,9 @@ impl CardButton {
             Some(state) if input.user_installed => state,
             _ => RunState::Absent,
         };
+        if state == RunState::Outdated || (state == RunState::Ready && input.update_ahead) {
+            return Some(Self::Update);
+        }
         match input.page_of {
             Some(_) => Self::on_app_page(state),
             None => Self::in_a_list(input, state),
@@ -44,11 +47,8 @@ impl CardButton {
     }
 
     fn on_app_page(state: RunState) -> Option<Self> {
-        match state {
-            RunState::Absent | RunState::Removed => Some(Self::Install),
-            RunState::Outdated => Some(Self::Update),
-            _ => None,
-        }
+        let can_install = !state.is_installed() && !state.is_busy();
+        can_install.then_some(Self::Install)
     }
 
     fn in_a_list(
@@ -86,7 +86,7 @@ mod tests {
             (RunState::Ready, Some(CardButton::Start)),
             (RunState::Detached, Some(CardButton::Stop)),
             (RunState::Running, None),
-            (RunState::Outdated, None),
+            (RunState::Outdated, Some(CardButton::Update)),
             (RunState::Installing, None),
             (RunState::Removed, None),
         ] {
@@ -95,7 +95,7 @@ mod tests {
     }
 
     #[test]
-    fn what_there_is_to_run_and_to_open_changes_the_button() {
+    fn what_there_is_to_run_to_open_and_to_update_changes_the_button() {
         let nothing_to_run = TileInput {
             start_label: None,
             ..card(RunState::Ready)
@@ -116,7 +116,22 @@ mod tests {
             namespace: "github.com/rabbytesoftware/quiver.desktop".into(),
             ..card(RunState::Ready)
         };
+        let own_behind = TileInput {
+            state: Some(RunState::Outdated),
+            ..own.clone()
+        };
+        let something_ahead = TileInput {
+            update_ahead: true,
+            ..card(RunState::Ready)
+        };
+        let on_an_apps_page = TileInput {
+            page_of: Some("github.com/char2cs/crowbar".into()),
+            ..something_ahead.clone()
+        };
         for (input, expected) in [
+            (own_behind, Some(CardButton::Update)),
+            (something_ahead, Some(CardButton::Update)),
+            (on_an_apps_page, Some(CardButton::Update)),
             (nothing_to_run, None),
             (with_window, Some(CardButton::Open)),
             (found, Some(CardButton::Get)),
@@ -131,6 +146,8 @@ mod tests {
     fn a_card_on_an_apps_page_is_installed_or_updated() {
         for (state, expected) in [
             (RunState::Absent, Some(CardButton::Install)),
+            (RunState::Removed, Some(CardButton::Install)),
+            (RunState::Installing, None),
             (RunState::Outdated, Some(CardButton::Update)),
             (RunState::Ready, None),
             (RunState::Updating, None),

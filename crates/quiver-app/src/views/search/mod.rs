@@ -15,6 +15,7 @@ use crate::bridge::observe_store;
 use crate::model::AppModel;
 use crate::views::grid_page::{page, skeleton};
 use crate::views::screen_probe;
+use crate::views::tiles::library_arrows;
 
 pub struct SearchView {
     pub(super) app: Entity<AppModel>,
@@ -71,12 +72,14 @@ impl Render for SearchView {
     ) -> impl IntoElement {
         let p = cx.quiver().palette;
         let state = self.session.store.snapshot();
-        let show_self = self.app.read(cx).show_self_components;
-        // The store may still hold the previous query's answer for a frame after the route changed.
+        let app = self.app.read(cx);
+        let show_self = app.show_self_components;
+        let library = library_arrows(app);
         let current = state.query == self.query;
         let model = build_results(&ResultsInput {
             query: &self.query,
             app_page: None,
+            library: &library,
             marks: &state.marks,
             phase: state.phase,
             local: if current { &state.local } else { &[] },
@@ -102,8 +105,6 @@ impl Render for SearchView {
             )
             .into_any_element()
         } else if model.total == 0 && model.discovering {
-            // Placeholders only while the network is being asked (the old grid's rule): before that, the
-            // header's count is all there is to say.
             skeleton("search", 4, width, cx).into_any_element()
         } else if model.total == 0 {
             div().into_any_element()
@@ -151,6 +152,7 @@ mod tests {
             build_results(&ResultsInput {
                 query: "rust",
                 app_page: None,
+                library: &[],
                 marks: &state.marks,
                 phase: state.phase,
                 local: &state.local,

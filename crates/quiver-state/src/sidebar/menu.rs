@@ -72,7 +72,7 @@ pub fn drop_on_page_menu(facts: &ArrowFacts) -> Option<Vec<MenuLine>> {
             MenuCommand::Run(ArrowActionKind::RemoveFromLibrary),
         ),
     ];
-    if facts.state.is_on_disk() {
+    if facts.state.is_installed() {
         lines.push(MenuLine::named(
             text::MENU_UNINSTALL,
             MenuCommand::Run(ArrowActionKind::Uninstall),
@@ -156,7 +156,7 @@ mod tests {
     }
 
     #[test]
-    fn a_row_dropped_on_the_page_can_leave_the_library_or_the_disk() {
+    fn a_row_dropped_on_the_page_can_leave_the_library_or_be_uninstalled() {
         let heading = MenuLine::Heading(MenuLabel::Own("Caddy".into()));
         let remove = MenuLine::named(
             arrow::ACTION_REMOVE_FROM_LIBRARY,
@@ -166,12 +166,13 @@ mod tests {
             text::MENU_UNINSTALL,
             MenuCommand::Run(ArrowActionKind::Uninstall),
         );
-        let not_on_disk = vec![heading.clone(), remove.clone()];
-        let on_disk = vec![heading, remove, uninstall];
+        let not_installed = vec![heading.clone(), remove.clone()];
+        let is_installed = vec![heading, remove, uninstall];
         for (state, expected) in [
-            (RunState::Absent, &not_on_disk),
-            (RunState::Removed, &not_on_disk),
-            (RunState::Ready, &on_disk),
+            (RunState::Absent, &not_installed),
+            (RunState::Installing, &not_installed),
+            (RunState::Removed, &not_installed),
+            (RunState::Ready, &is_installed),
         ] {
             let menu = drop_on_page_menu(&installed(state));
             assert_eq!(menu.as_ref(), Some(expected), "{state:?}");

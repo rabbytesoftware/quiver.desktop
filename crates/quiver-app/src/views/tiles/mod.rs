@@ -7,6 +7,7 @@ use gpui::{App, Entity};
 use quiver_state::arrow_details::{ArrowActionKind, RunState};
 use quiver_state::domain::{ArrowEntry, SearchEntry};
 use quiver_state::i18n::en::arrow;
+use quiver_state::library::{LibraryArrow, ListedArrow};
 use quiver_state::namespace::bare_namespace;
 use quiver_state::queries::mutations::{Mutations, Variables};
 use quiver_state::tile::{
@@ -51,6 +52,24 @@ pub fn library_input(entry: &ArrowEntry) -> TileInput {
         },
         ..TileInput::arrow(bare_namespace(&entry.namespace), &entry.name)
     }
+}
+
+pub fn listed_input(listed: &ListedArrow) -> TileInput {
+    TileInput {
+        namespace: bare_namespace(&listed.found.namespace).to_owned(),
+        ..TileInput::from_listed(listed)
+    }
+}
+
+pub fn library_arrows(app: &AppModel) -> Vec<LibraryArrow> {
+    app.services.arrows.store().read(|state| {
+        state
+            .arrows
+            .values()
+            .cloned()
+            .map(LibraryArrow::from)
+            .collect()
+    })
 }
 
 /// The model of a search / shelf result.

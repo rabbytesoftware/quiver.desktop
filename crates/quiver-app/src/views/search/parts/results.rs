@@ -1,15 +1,14 @@
 use gpui::prelude::*;
 use gpui::{div, px, Context, IntoElement};
-use quiver_state::domain::SearchEntry;
 use quiver_state::i18n::en::{app, search as keys};
+use quiver_state::library::ListedArrow;
 use quiver_state::search::{EmptyState, ResultsModel};
-use quiver_state::tile::TileInput;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, Button, ButtonVariant, TrackedText};
 
 use crate::views::grid_page::{notice, skeleton, tile_grid};
 use crate::views::search::SearchView;
-use crate::views::tiles::tile;
+use crate::views::tiles::{listed_input, tile};
 
 /// Uppercase mono label, its count and a hairline to the edge.
 fn shelf_label(
@@ -49,14 +48,14 @@ fn shelf_label(
 
 fn tiles(
     view: &SearchView,
-    entries: &[SearchEntry],
+    listed: &[ListedArrow],
     width: f32,
     cx: &Context<SearchView>,
 ) -> gpui::Div {
-    tile_grid(entries.iter().map(|entry| {
+    tile_grid(listed.iter().map(|arrow| {
         tile(
             "search",
-            &TileInput::from_search_entry(entry),
+            &listed_input(arrow),
             quiver_ui::TileSize::Custom(width),
             &view.app,
             cx,
