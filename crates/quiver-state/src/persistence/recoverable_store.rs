@@ -3,6 +3,13 @@ use std::sync::PoisonError;
 use super::{aside_name, InMemoryKeyValueStore, KeyValueStore};
 
 pub trait RecoverableStore: KeyValueStore {
+    fn keys(&self) -> Result<Vec<String>, String>;
+
+    fn keep_spare(
+        &self,
+        key: &str,
+    ) -> Result<(), String>;
+
     fn set_aside(
         &self,
         key: &str,
@@ -12,6 +19,18 @@ pub trait RecoverableStore: KeyValueStore {
 }
 
 impl RecoverableStore for InMemoryKeyValueStore {
+    fn keys(&self) -> Result<Vec<String>, String> {
+        let map = self.map.lock().unwrap_or_else(PoisonError::into_inner);
+        Ok(map.keys().cloned().collect())
+    }
+
+    fn keep_spare(
+        &self,
+        _: &str,
+    ) -> Result<(), String> {
+        Ok(())
+    }
+
     fn set_aside(
         &self,
         key: &str,

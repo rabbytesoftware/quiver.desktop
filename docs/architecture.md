@@ -142,6 +142,9 @@ backup is never older than the file. When the file then can't be written, the ba
 a save that failed doesn't come back later. A readable file takes nothing from its backup: a host that is only in the
 backup leaves it at the next start. A damaged backup beside a readable file is set aside and written anew.
 
+When Quiver starts, `LibraryStore` and `SavedSettings` read every host once. `keep_spare` gives the backup what the file
+has for a host, but only after that was read without an error, so a damaged entry never takes the place of a good spare.
+
 `SettingsStore` keeps a change in memory only when the file has it, so what couldn't be written is written the next
 time. Each file is synced before it replaces the last one.
 
@@ -236,8 +239,7 @@ changes.
 
 The file has a backup and the same writer as `library.json`. When Quiver starts, a file or a host's entry that can't be
 read is set aside in the same way, and its last readable form takes its place. Without one the host starts with nothing
-saved. An entry that can be read is written to the backup again, so both have the same. What can't be set aside is never
-written over, and a file that can't be opened stays where it is. An entry that was set aside is no host. An error
+saved. What can't be set aside is never written over, and a file that can't be opened stays where it is. An entry that was set aside is no host. An error
 about this file never quotes it, because errors go to the log and the file has the values of variables.
 
 A toast says once that the saved settings couldn't be read, and the library tells it in the same way.

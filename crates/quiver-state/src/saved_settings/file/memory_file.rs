@@ -46,6 +46,13 @@ impl SettingsFile for MemorySettingsFile {
         Ok(())
     }
 
+    fn keep_spare(
+        &self,
+        _: &str,
+    ) -> Result<(), String> {
+        Ok(())
+    }
+
     fn set_aside(
         &self,
         host: &str,

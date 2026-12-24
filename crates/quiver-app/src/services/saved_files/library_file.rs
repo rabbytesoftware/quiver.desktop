@@ -44,6 +44,17 @@ impl KeyValueStore for LibraryFile {
 }
 
 impl RecoverableStore for LibraryFile {
+    fn keys(&self) -> Result<Vec<String>, String> {
+        self.file().map(BackedUpFile::hosts)
+    }
+
+    fn keep_spare(
+        &self,
+        key: &str,
+    ) -> Result<(), String> {
+        self.file()?.keep_spare(key).map_err(|err| err.to_string())
+    }
+
     fn set_aside(
         &self,
         key: &str,
@@ -69,6 +80,7 @@ mod tests {
 
     const HOST: &str = "local";
     const REMOTE: &str = "home-lab";
+    const BACKUP: &str = "library.backup.json";
 
     struct Rig {
         dir: tempfile::TempDir,
@@ -160,6 +172,21 @@ mod tests {
     }
 
     #[test]
+    fn an_old_tree_leaves_the_backup_of_every_host_at_the_next_start() {
+        let rig = Rig::with_folders();
+        let old = std::fs::read(rig.path(BACKUP)).unwrap();
+        for host in [HOST, REMOTE] {
+            let library = rig.library(host);
+            library.edit(|tree| tree.add_folder("folder-2", "Films"));
+        }
+        std::fs::write(rig.path(BACKUP), old).unwrap();
+        rig.library(HOST);
+        assert_eq!(rig.read(BACKUP), rig.read(LIBRARY_FILE));
+        rig.write(b"nope");
+        assert_eq!(rig.folders(REMOTE), ["Films", "Tools"]);
+    }
+
+    #[test]
     fn a_host_that_is_missing_in_a_readable_file_stays_away() {
         let rig = Rig::with_folders();
         let mut file = rig.read(LIBRARY_FILE);
@@ -187,7 +214,7 @@ mod tests {
     fn a_library_without_a_readable_form_starts_empty_and_is_saved_again() {
         let rig = Rig::with_folders();
         rig.write(b"nope");
-        std::fs::write(rig.path("library.backup.json"), "nope").unwrap();
+        std::fs::write(rig.path(BACKUP), "nope").unwrap();
         assert_eq!(rig.folders(HOST), [""; 0]);
         let library = rig.library(HOST);
         library.edit(|tree| tree.add_folder("folder-1", "Films"));

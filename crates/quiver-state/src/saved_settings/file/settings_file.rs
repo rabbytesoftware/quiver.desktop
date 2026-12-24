@@ -19,6 +19,11 @@ pub trait SettingsFile: Send + Sync {
         host: &str,
     ) -> Result<(), String>;
 
+    fn keep_spare(
+        &self,
+        host: &str,
+    ) -> Result<(), String>;
+
     fn set_aside(
         &self,
         host: &str,

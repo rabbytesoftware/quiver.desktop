@@ -4,7 +4,7 @@ use super::merging::CatalogUpdate;
 use super::saving::Saving;
 use super::tree::LibraryTree;
 use crate::observable::Store;
-use crate::persistence::RecoverableStore;
+use crate::persistence::{original_name, RecoverableStore};
 
 #[derive(Clone)]
 pub struct LibraryStore {
@@ -16,12 +16,14 @@ pub struct LibraryStore {
 
 impl LibraryStore {
     pub fn new(saved: Arc<dyn RecoverableStore>) -> Self {
-        Self {
+        let library = Self {
             tree: Store::new(LibraryTree::empty("")),
             unreadable: Store::new(saved.was_unreadable()),
             saved,
             saving: Arc::default(),
-        }
+        };
+        library.make_every_host_readable();
+        library
     }
 
     pub fn store(&self) -> &Store<LibraryTree> {
@@ -43,13 +45,42 @@ impl LibraryStore {
         self.saving.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn hosts(&self) -> Vec<String> {
+        let mut names = self.saved.keys().unwrap_or_else(|error| {
+            log::warn!("the saved libraries: {error}");
+            Vec::new()
+        });
+        names.retain(|name| original_name(name).is_none());
+        names
+    }
+
+    fn make_every_host_readable(&self) {
+        for host in self.hosts() {
+            if let Err(error) = self.read(&host) {
+                log::error!("the library of {host} stays as it is: {error}");
+            }
+        }
+    }
+
+    fn keep_spare(
+        &self,
+        host: &str,
+    ) {
+        if let Err(error) = self.saved.keep_spare(host) {
+            log::error!("the backup of the library of {host} is not up to date: {error}");
+        }
+    }
+
     fn read(
         &self,
         host: &str,
     ) -> Result<LibraryTree, String> {
         loop {
             let error = match LibraryTree::load(self.saved.as_ref(), host) {
-                Ok(tree) => return Ok(tree),
+                Ok(tree) => {
+                    self.keep_spare(host);
+                    return Ok(tree);
+                }
                 Err(error) => error,
             };
             self.unreadable.set(true);
@@ -67,7 +98,6 @@ impl LibraryStore {
             Ok(tree) => {
                 *saving = Saving::On;
                 self.tree.set(tree);
-                self.save();
             }
             Err(error) => {
                 log::error!("nothing is saved for {host}, so it stays as it is: {error}");
@@ -147,6 +177,17 @@ mod tests {
     }
 
     impl RecoverableStore for Stuck {
+        fn keys(&self) -> Result<Vec<String>, String> {
+            Ok(vec![HOST.into()])
+        }
+
+        fn keep_spare(
+            &self,
+            _: &str,
+        ) -> Result<(), String> {
+            Ok(())
+        }
+
         fn set_aside(
             &self,
             _: &str,
@@ -237,9 +278,8 @@ mod tests {
         assert_eq!(library.store().read(|tree| tree.folders().count()), 1);
         assert_eq!(saved.written.load(Ordering::SeqCst), 0);
         library.enter("home-lab");
-        assert_eq!(saved.written.load(Ordering::SeqCst), 1);
         library.edit(|tree| tree.add_folder("folder-1", "Games"));
-        assert_eq!(saved.written.load(Ordering::SeqCst), 2);
+        assert_eq!(saved.written.load(Ordering::SeqCst), 1);
     }
 
     #[test]

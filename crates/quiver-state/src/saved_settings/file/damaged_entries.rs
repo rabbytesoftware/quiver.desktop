@@ -16,7 +16,7 @@ impl SavedSettings {
     ) -> Result<(), String> {
         while let Some(value) = self.file.read(host)? {
             if parse(&value).is_ok() {
-                return self.file.write(host, value);
+                return self.file.keep_spare(host);
             }
             self.unreadable.set(true);
             let aside = self.file.set_aside(host)?;

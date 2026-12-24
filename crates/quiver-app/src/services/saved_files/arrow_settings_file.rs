@@ -52,6 +52,13 @@ impl SettingsFile for ArrowSettingsFile {
         told(self.file()?.write(host, None))
     }
 
+    fn keep_spare(
+        &self,
+        host: &str,
+    ) -> Result<(), String> {
+        told(self.file()?.keep_spare(host))
+    }
+
     fn set_aside(
         &self,
         host: &str,

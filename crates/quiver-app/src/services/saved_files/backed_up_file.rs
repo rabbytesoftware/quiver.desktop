@@ -115,14 +115,18 @@ impl BackedUpFile {
             .map_or(Ok(()), |backup| put(backup, host, value))
     }
 
+    pub(super) fn keep_spare(
+        &self,
+        host: &str,
+    ) -> Result<()> {
+        self.put_in_backup(host, self.get(host)?)
+    }
+
     fn undo_backup(
         &self,
         host: &str,
     ) {
-        let undone = self
-            .get(host)
-            .and_then(|before| self.put_in_backup(host, before));
-        if let Err(err) = undone {
+        if let Err(err) = self.keep_spare(host) {
             log::error!("the backup has what was not saved for {host}: {err}");
         }
     }
