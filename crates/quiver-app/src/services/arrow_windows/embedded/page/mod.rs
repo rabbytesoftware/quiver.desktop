@@ -110,7 +110,7 @@ fn guarded<'a>(
     gate: &PageGate,
 ) -> WebViewBuilder<'a> {
     let (server, navigation) = (gate.clone(), gate.clone());
-    let windows = gate.clone();
+    let (windows, downloads) = (gate.clone(), gate.clone());
     builder
         .with_asynchronous_custom_protocol(SCHEME.to_owned(), move |_, request, responder| {
             server.serves(request, PageReply::to(responder));
@@ -120,4 +120,5 @@ fn guarded<'a>(
             windows.opens(link, Instant::now());
             NewWindowResponse::Deny
         })
+        .with_download_started_handler(move |_, _| downloads.saves_a_file())
 }

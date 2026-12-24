@@ -86,6 +86,12 @@ impl PageGate {
         }
     }
 
+    #[must_use]
+    pub(super) fn saves_a_file(&self) -> bool {
+        log::warn!("an arrow's page asked to save a file, and Quiver saves none");
+        false
+    }
+
     fn leaves_for(
         &self,
         link: String,
@@ -270,6 +276,11 @@ mod tests {
         assert!(!other.gate.stays(link("third"), now));
         assert!(one.asked() == [PageAsk::OpenLink(link("first"))]);
         assert!(other.asked() == [PageAsk::OpenLink(link("third"))]);
+    }
+
+    #[test]
+    fn a_page_saves_no_file() {
+        assert!(!Setup::new().gate.saves_a_file());
     }
 
     #[test]
