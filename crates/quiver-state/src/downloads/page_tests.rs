@@ -239,7 +239,7 @@ fn finished_jobs_say_what_they_did_and_cancelled_ones_are_left_out() {
 }
 
 #[test]
-fn a_failed_job_gives_the_reason_its_arrow_gives_until_another_run() {
+fn a_failed_job_gives_the_reason_of_the_run_that_names_it_also_after_another() {
     let failed = |id: &str, code: &str, finished_at: &str| DownloadJob {
         id: id.into(),
         verb: DownloadVerb::Update,
@@ -251,8 +251,9 @@ fn a_failed_job_gives_the_reason_its_arrow_gives_until_another_run() {
         finished_at: Some(finished_at.into()),
         ..job("game", DownloadStage::Failed, None)
     };
-    let last = |method: &str| LastReturn {
-        method: method.into(),
+    let last = |job_id: Option<&str>| LastReturn {
+        job_id: job_id.map(Into::into),
+        method: "_update".into(),
         outcome: Outcome::Failed,
         steps: vec![StepProgress {
             error: Some("exit status 1".into()),
@@ -261,14 +262,14 @@ fn a_failed_job_gives_the_reason_its_arrow_gives_until_another_run() {
         }],
         ..LastReturn::default()
     };
-    let reasons = |code: &str, method: &str| -> Vec<String> {
+    let reasons = |code: &str, runs: [Option<&str>; 2]| -> Vec<String> {
         let jobs = vec![
             failed("1", "step_failed", "2026-12-23T10:00:00Z"),
             failed("2", code, "2026-12-23T11:00:00Z"),
         ];
         let mut downloads = with_jobs(jobs);
-        for id in ["1", "2"] {
-            downloads.last_returns.insert(id.into(), last(method));
+        for (id, run) in ["1", "2"].into_iter().zip(runs) {
+            downloads.last_returns.insert(id.into(), last(run));
         }
         let finished = downloads_page(&downloads, |_| None).finished;
         let words = finished.into_iter().map(|finished| match finished.result {
@@ -277,13 +278,15 @@ fn a_failed_job_gives_the_reason_its_arrow_gives_until_another_run() {
         });
         words.collect()
     };
-    let said = "what Core says";
-    assert_eq!(reasons("step_failed", "_update"), [said, "No space left"]);
-    assert_eq!(
-        reasons("checksum_mismatch", "_update"),
-        ["No space left", said]
-    );
-    assert_eq!(reasons("step_failed", "_execute"), [said, said]);
+    let (core, program) = ("what Core says", "No space left");
+    for (code, runs, expected) in [
+        ("step_failed", [Some("1"), Some("2")], [program, program]),
+        ("step_failed", [Some("2"), Some("2")], [core, program]),
+        ("step_failed", [None, None], [core, core]),
+        ("checksum_mismatch", [Some("1"), Some("2")], [program, core]),
+    ] {
+        assert_eq!(reasons(code, runs), expected, "{code} {runs:?}");
+    }
 }
 
 #[test]

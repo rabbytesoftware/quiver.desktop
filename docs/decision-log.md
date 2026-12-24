@@ -740,22 +740,22 @@ The page of an arrow gives its README the width in pixels when the side card sta
 the step's own error only when it printed nothing. A line that was written over itself counts as it was left. Colours
 and other control codes are taken out.
 
-A job of the download queue only knows that a step failed. `run_that_broke` finds the run in the arrow's last return, for
-the notice and for Downloads. The run has to be one of the job's own method, because a failed start after a failed update
-is about something else. Core keeps one last return for each arrow, so on Downloads only the last job that ran its steps
-has this reason. An older one says what Core says of the job.
+A job of the download queue only knows that a step failed. `run_that_broke` takes the arrow's last return only when its
+`job_id` is the job's own, for the notice and for Downloads. Core leaves the id out for a run without a job, and keeps
+one last return for each arrow. When it names another job or none, the notice and Downloads say what Core says of the
+job.
 
 Core sends a last return only when a run ends, not when the stream opens, and a frame that was missed never comes again.
 What a row has may then be of an older run, and an arrow whose install failed may have no row at all. So the last return
-is read anew for each job that failed at a step (`LastReturns`), and kept under the job. The notice and Downloads take
-it from there. One that couldn't be read is asked for again when its job or the row of its arrow changes, and on a
-new connection.
+is read anew for each job that failed at a step (`LastReturns`), and kept under the job, also when another run of the
+arrow ended since. The notice and Downloads take it from there. One that couldn't be read is asked for again when its
+job or the row of its arrow changes, and on a new connection.
 
 An arrow that has left the library already is no failure of its removal, so a late yes ends without a word.
 
 `Stay` remembers that an arrow had a row in the library, and is over once the row is gone. A failed read keeps the rows,
-so it changes nothing about that. The row alone doesn't decide: a dependency that was installed a moment ago has one only
-until the library is read again. It hasn't left while Core says that it is installed.
+so it changes nothing about that. The row alone doesn't decide: a dependency that was installed a moment ago has one
+only until the library is read again. It hasn't left while Core says that it is installed.
 
 A program can print a secret. What it printed is shown, and never written to the log: the log has the arrow and the kind
 of failure.

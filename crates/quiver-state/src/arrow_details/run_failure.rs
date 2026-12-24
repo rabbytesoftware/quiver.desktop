@@ -1,23 +1,11 @@
-use super::banner::{INSTALL, UPDATE};
 use super::last_line::last_line;
-use crate::domain::{DownloadJob, DownloadVerb, LastReturn, Outcome, StepStatus};
-
-fn runs_for(
-    verb: DownloadVerb,
-    method: &str,
-) -> bool {
-    match verb {
-        DownloadVerb::Install => method == INSTALL,
-        DownloadVerb::Update => method == UPDATE,
-        DownloadVerb::Switch => matches!(method, INSTALL | UPDATE),
-    }
-}
+use crate::domain::{DownloadJob, LastReturn, Outcome, StepStatus};
 
 pub fn run_that_broke<'a>(
     job: &DownloadJob,
     last: Option<&'a LastReturn>,
 ) -> Option<&'a LastReturn> {
-    last.filter(|last| job.has_failed_step() && runs_for(job.verb, last.method_name()))
+    last.filter(|last| job.has_failed_step() && last.job_id.as_ref() == Some(&job.id))
 }
 
 pub fn reason_of(last: &LastReturn) -> Option<String> {
@@ -103,20 +91,15 @@ mod tests {
     }
 
     #[test]
-    fn a_job_was_broken_only_by_a_run_of_its_own_method() {
-        use DownloadVerb::{Install, Switch, Update};
-        for (verb, code, method, is_its_run) in [
-            (Install, "step_failed", "_install", true),
-            (Update, "step_failed", "_update", true),
-            (Switch, "step_failed", "_install", true),
-            (Switch, "step_failed", "_update", true),
-            (Install, "step_failed", "_update", false),
-            (Update, "step_failed", "_execute", false),
-            (Switch, "step_failed", "_execute", false),
-            (Update, "checksum_mismatch", "_update", false),
+    fn a_job_was_broken_only_by_the_run_that_names_it() {
+        for (code, job_id, is_its_run) in [
+            ("step_failed", Some("1"), true),
+            ("step_failed", Some("2"), false),
+            ("step_failed", None, false),
+            ("checksum_mismatch", Some("1"), false),
         ] {
             let job = DownloadJob {
-                verb,
+                id: "1".into(),
                 failure: Some(DownloadFailure {
                     code: code.into(),
                     ..DownloadFailure::default()
@@ -124,15 +107,12 @@ mod tests {
                 ..DownloadJob::default()
             };
             let last = LastReturn {
-                method: method.into(),
+                job_id: job_id.map(Into::into),
                 ..LastReturn::default()
             };
             let expected = is_its_run.then_some(&last);
-            assert_eq!(
-                run_that_broke(&job, Some(&last)),
-                expected,
-                "{verb:?} {method}"
-            );
+            let found = run_that_broke(&job, Some(&last));
+            assert_eq!(found, expected, "{code} {job_id:?}");
         }
     }
 }

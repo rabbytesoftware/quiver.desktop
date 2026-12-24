@@ -4,6 +4,7 @@ use std::sync::Arc;
 use tokio::task::JoinHandle;
 
 use super::library_keeper::LibraryKeeper;
+use crate::arrow_details::run_failure::run_that_broke;
 use crate::core_api::CoreApi;
 use crate::domain::{ArrowEntry, DownloadJob, LastReturn};
 use crate::downloads::DownloadStore;
@@ -77,11 +78,11 @@ impl LastReturns {
         answer: &Result<Option<LastReturn>>,
     ) {
         match answer {
-            Ok(Some(last)) => {
+            Ok(Some(last)) if run_that_broke(job, Some(last)).is_some() => {
                 let host = self.keeper.host();
                 self.downloads.add_last_return(host, &job.id, last.clone());
             }
-            Ok(None) => {}
+            Ok(_) => {}
             Err(err) => log::warn!(
                 "{}: its last run could not be read: {}",
                 job.namespace,
@@ -202,6 +203,7 @@ mod tests {
         json!({
             "namespace": GAME, "name": "Game", "description": "", "state": "absent",
             "last_return": {
+                "job_id": GAME,
                 "method": "_install", "outcome": "failed",
                 "steps": [{
                     "index": 0, "title": "Unpacking", "status": "failed", "type": "run",
@@ -259,6 +261,37 @@ mod tests {
         assert_eq!(api.calls_to(Method::Get, TOOL_DETAIL), 0);
         downloads.set_queue(LOCAL_CONNECTION_ID, DownloadQueue::default());
         assert_eq!(downloads.of(LOCAL_CONNECTION_ID).last_returns.len(), 0);
+    }
+
+    #[tokio::test]
+    async fn the_run_of_a_job_stays_when_the_arrow_names_another_one_later() {
+        let api = FakeCoreApi::new();
+        api.route(Method::Get, GAME_DETAIL, detail());
+        let opened = opened(&api, vec![failed(GAME, "step_failed")]);
+        until_one_is_read(&opened.downloads).await;
+        for job_id in [json!("another"), Value::Null] {
+            let mut later = detail();
+            later["last_return"]["job_id"] = job_id;
+            let api = FakeCoreApi::new();
+            api.route(Method::Get, GAME_DETAIL, later);
+            let _again = LastReturns {
+                api: Arc::new(api.clone()),
+                arrows: opened.arrows.clone(),
+                downloads: opened.downloads.clone(),
+                keeper: opened.keeper.clone(),
+            }
+            .open();
+            let mut queue = opened.downloads.of(LOCAL_CONNECTION_ID).queue;
+            queue.jobs.truncate(1);
+            queue.jobs.push(failed(TOOL, "step_failed"));
+            opened.downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+            api.wait_call(Method::Get, TOOL_DETAIL).await;
+            assert_eq!(api.calls_to(Method::Get, GAME_DETAIL), 1);
+            assert_eq!(
+                reasons(&opened.downloads),
+                ["No space left on device", "what Core says"]
+            );
+        }
     }
 
     fn listed(namespace: &str) -> ArrowCatalogRecord {

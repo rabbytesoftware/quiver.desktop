@@ -9,6 +9,7 @@ use super::example::{assert_reads, Check};
 const EXECUTION: &str = "9c1e4b7a-d206-4f58-8e3d-75a1f0c62b94";
 const SIDE_EXECUTION: &str = "b7206fd4-1c8e-4a35-93d9-e8f5a04c7b12";
 const INSTALLATION: &str = "41aa6d0e-58c3-4b92-a7f1-0c9e2d84b635";
+const INSTALL_JOB: &str = "5b0f8c1e-7d2a-4c36-9a51-e4d7b3f06a28";
 
 pub const CHECKS: &[Check] = &[
     ("runtime_side_run.json", |example| {
@@ -89,6 +90,7 @@ fn ended(
 ) -> LastReturn {
     LastReturn {
         execution_id: Some(execution_id.into()),
+        job_id: None,
         method: method.into(),
         outcome,
         variables: BTreeMap::new(),
@@ -140,5 +142,8 @@ fn failed() -> LastReturn {
             ..step("Unpacking", StepStatus::Failed)
         },
     ];
-    ended(INSTALLATION, "_install", Outcome::Failed, steps)
+    LastReturn {
+        job_id: Some(INSTALL_JOB.into()),
+        ..ended(INSTALLATION, "_install", Outcome::Failed, steps)
+    }
 }

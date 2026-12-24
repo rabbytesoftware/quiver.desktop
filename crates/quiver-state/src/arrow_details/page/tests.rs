@@ -228,7 +228,10 @@ fn a_failed_job_says_what_core_says_and_the_step_that_broke_it() {
         ..game(S::Outdated)
     };
     let mut downloads = job(DownloadVerb::Update, DownloadStage::Failed, None);
-    let last = failed("_update", Some("exit status 1"));
+    let last = LastReturn {
+        job_id: Some("j".into()),
+        ..failed("_update", Some("exit status 1"))
+    };
     let run = Some(ClosedRun::of(&last));
     downloads.last_returns.insert("j".into(), last);
     let line = |downloads: &HostDownloads| page_of(&input(&detail, downloads)).notice;

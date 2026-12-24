@@ -61,8 +61,7 @@ impl HostDownloads {
         &self,
         job: &DownloadJob,
     ) -> Option<&LastReturn> {
-        let last = self.last_returns.get(&job.id);
-        last.filter(|_| self.was_the_last_to_run(job))
+        self.last_returns.get(&job.id)
     }
 
     pub fn is_paused(
