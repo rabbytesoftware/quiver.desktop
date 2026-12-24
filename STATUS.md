@@ -1,5 +1,5 @@
-WORKING 19:00Z
-2026-12-24T19:01:39Z
+FINISHED 282957e63ed0c2a6869fda52594b68b4f0111e99
+2026-12-24T19:03:47Z
 
 # Report
 
@@ -39,7 +39,9 @@ WORKING 19:00Z
 - 14: tested with a dialog and a sheet.
 - 15: it is now `record_where_it_is`.
 
-## Checks on cb4e350a
+**After the note of 19:00Z** (`282957e6`): `Page` and `Rows` of the keyboard tests have a file each. Nothing else changed.
+
+## Checks on 282957e6
 - `cargo fmt --all --check`: passed
 - `xvfb-run -a cargo test --workspace --no-fail-fast`: 2626 passed, 0 failed, 2 ignored
 - `cargo clippy --workspace --all-targets -- -D warnings`: passed
