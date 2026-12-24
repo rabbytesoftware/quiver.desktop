@@ -29,9 +29,7 @@ impl Opening {
             };
         };
         let bounds = beside(bounds_of(place.frame), &taken);
-        let is_kept = saved
-            .is_some_and(|saved| (saved.frame.x, saved.frame.y) == (place.frame.x, place.frame.y));
-        let returns_to = (is_kept && !place.maximized).then_some(bounds.origin);
+        let returns_to = (place.is_where_it_was && !place.maximized).then_some(bounds.origin);
         Self {
             bounds: match place.maximized {
                 true => WindowBounds::Maximized(bounds),
@@ -66,7 +64,38 @@ fn beside(
 
 #[cfg(test)]
 mod tests {
+    use gpui::TestAppContext;
+    use quiver_platform::placement::{Frame, Size};
+
     use super::*;
+
+    const SIZES: Sizes = Sizes {
+        first: Size {
+            width: 1200.0,
+            height: 800.0,
+        },
+        least: Size {
+            width: 800.0,
+            height: 600.0,
+        },
+    };
+
+    fn saved_at(
+        x: f64,
+        y: f64,
+        screen: &str,
+    ) -> SavedWindow {
+        SavedWindow {
+            screen: screen.to_owned(),
+            frame: Frame {
+                x,
+                y,
+                width: 1010.0,
+                height: 640.0,
+            },
+            maximized: false,
+        }
+    }
 
     fn at(
         x: f32,
@@ -83,5 +112,25 @@ mod tests {
         let taken = [at(100.0, 80.0).origin, at(124.0, 104.0).origin];
         assert_eq!(beside(at(100.0, 80.0), &taken), at(148.0, 128.0));
         assert_eq!(beside(at(101.0, 80.0), &taken), at(101.0, 80.0));
+    }
+
+    #[gpui::test]
+    fn only_a_window_that_was_kept_returns_to_its_place(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            let here = name_of(&displays(cx)[0]);
+            let kept = Opening::of(Some(&saved_at(140.0, 90.0, &here)), SIZES, cx);
+            assert_eq!(kept.returns_to, Some(point(px(140.0), px(90.0))));
+
+            let centred = Opening::of(None, SIZES, cx).bounds.get_bounds().origin;
+            let (x, y) = (f64::from(centred.x), f64::from(centred.y));
+            let moved = Opening::of(Some(&saved_at(x, y, "a screen that is gone")), SIZES, cx);
+            assert_eq!(moved.returns_to, None);
+
+            let maximized = SavedWindow {
+                maximized: true,
+                ..saved_at(140.0, 90.0, &here)
+            };
+            assert_eq!(Opening::of(Some(&maximized), SIZES, cx).returns_to, None);
+        });
     }
 }
