@@ -145,7 +145,8 @@ async fn run_socket(
     let mut relay: Box<dyn WsRelay> = match upstream.open_ws(&target).await {
         Ok(relay) => relay,
         Err(e) => {
-            log::debug!("arrow websocket {target}: {e}");
+            let path = target.split('?').next().unwrap_or_default();
+            log::debug!("arrow websocket {path}: {e}");
             let _ = out.send(to_page("ws-error", &id, json!({})));
             let _ = out.send(to_page("ws-close", &id, json!({"code": 1006})));
             return;
