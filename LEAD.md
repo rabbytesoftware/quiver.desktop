@@ -164,3 +164,8 @@ Windows: 400fcb7c is the last one, on top of 3c25c252 (tests, and `env -u WAYLAN
 ## 22:14Z
 The hang of the settings_dialog tests: the Settings session looks for its cause now (likely `turn_to` in settings_dialog/testing.rs:22, which waits for `usage`), so leave the 200 runs until its hash is joined.
 End-to-end: claude/atlantis-e2e at 13b77cbe is ready to join, after windows 400fcb7c and J39/J40, and before Settings if that isn't named by then. On X11 window ids windows' way stays over e2e's.
+
+## 22:15Z
+J41. CI on Windows at 51fe9357: the release build passes; `cargo test --workspace` ended after quiver-app's own tests, 608 pass and 4 fail, all with one cause: shell/frame/tests.rs `a_press_on_the_page_and_a_pointer_that_leaves_the_window_send_the_card_away` and `hiding_gives_the_page_the_window_and_the_edge_brings_the_sidebar_over_it`, and views/sidebar/hosts `a_peeking_sidebar_stays_while_the_hosts_are_shown` and `…_while_the_keyboard_is_in_it`. `is_seen_leaving` (shell/peeking.rs:16) asks `window.is_window_hovered()` on Windows, and gpui's test window always says no (platform/test/window.rs:198), so there the pointer has always just left. The app itself is right as far as I can read. Give the shell one place that says whether the pointer is in the window, which a test sets, so that the way of Windows is tested on every system: the pointer leaves a peeking sidebar and it goes, it stays inside and the sidebar stays. No test is skipped on Windows.
+J42. .github/workflows/ci.yml: `--no-fail-fast` in both `cargo test --workspace`, since Windows and macOS show one crate at a time otherwise. After quiver-app the other crates haven't run on Windows yet.
+Do both before the end-to-end part and push a checked state then: it goes to CI at once.
