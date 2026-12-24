@@ -10,6 +10,7 @@ use crate::style::elevation;
 use crate::style::ids::child_id;
 use crate::style::parts::part;
 use crate::style::style_merge;
+use crate::surfaces::layers::level_edge::LevelEdge;
 use crate::surfaces::modals::close_button::{close_button, in_the_corner};
 use crate::surfaces::modals::dismissal::Dismissal;
 use crate::surfaces::modals::modal_layer::{popup_focus, ModalLayer, ENTER};
@@ -147,7 +148,7 @@ impl RenderOnce for Sheet {
             .when(is_inset, |popup| {
                 popup.rounded(px(Radius::POPOVER)).border_1()
             })
-            .children(self.children)
+            .children(LevelEdge::around(self.children))
             .children(close);
         style_merge::apply(popup.style(), &self.style);
         let entering = popup.with_animation(

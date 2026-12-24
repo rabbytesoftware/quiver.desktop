@@ -10,6 +10,7 @@ mod modals;
 mod number_field;
 mod one_line_fields;
 mod photo;
+mod popover_in_a_dialog;
 mod presses;
 mod rows_and_words;
 mod search_input;

@@ -10,6 +10,7 @@ use crate::style::elevation;
 use crate::style::ids::child_id;
 use crate::style::parts::part;
 use crate::style::style_merge;
+use crate::surfaces::layers::level_edge::LevelEdge;
 use crate::surfaces::modals::close_button::{close_button, in_the_corner};
 use crate::surfaces::modals::dismissal::Dismissal;
 use crate::surfaces::modals::modal_layer::{popup_focus, ModalLayer, ENTER};
@@ -146,7 +147,7 @@ impl RenderOnce for Dialog {
             .shadow(elevation::dialog(palette.line))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_key_down(self.dismissal.on_escape())
-            .children(self.children)
+            .children(LevelEdge::around(self.children))
             .children(close);
         style_merge::apply(popup.style(), &self.style);
         let entering = popup.with_animation(
