@@ -26,7 +26,7 @@ pub fn post(job: GtkJob) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-pub fn when_at_rest(then: impl FnOnce() + 'static) {
+pub fn after_what_was_queued(then: impl FnOnce() + 'static) {
     let then = Cell::new(Some(then));
     glib::idle_add_local_full(glib::Priority::DEFAULT, move || {
         hear_the_x_server();
@@ -96,19 +96,24 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn rest_comes_only_after_what_still_waits_on_the_thread() {
+    async fn what_was_queued_comes_first_and_work_of_a_lower_priority_is_not_waited_for() {
         let (said, mut heard) = unbounded_channel();
         post(Box::new(move || {
-            let (first, last) = (said.clone(), said);
-            glib::idle_add_local_full(glib::Priority::DEFAULT, move || {
-                first.send("closed").unwrap();
-                glib::ControlFlow::Break
-            });
-            when_at_rest(move || last.send("at rest").unwrap());
+            for (priority, what) in [
+                (glib::Priority::LOW, "lower"),
+                (glib::Priority::DEFAULT, "queued"),
+            ] {
+                let said = said.clone();
+                glib::idle_add_local_full(priority, move || {
+                    said.send(what).unwrap();
+                    glib::ControlFlow::Break
+                });
+            }
+            after_what_was_queued(move || said.send("after").unwrap());
         }))
         .unwrap();
-        assert_eq!(heard.recv().await, Some("closed"));
-        assert_eq!(heard.recv().await, Some("at rest"));
-        assert_eq!(heard.recv().await, None);
+        for wanted in [Some("queued"), Some("after"), Some("lower"), None] {
+            assert_eq!(heard.recv().await, wanted);
+        }
     }
 }

@@ -14,13 +14,14 @@ use super::placing::Opening;
 use super::window_buttons::centred_in;
 use super::window_care::WindowCare;
 use super::{ClosedBy, WindowPlan};
+use crate::services::PagesGone;
 #[cfg(target_os = "linux")]
 use crate::services::X11Windows;
 
 pub fn open_window<V: Render>(
     plan: WindowPlan,
     cx: &mut App,
-    on_close: impl Fn(ClosedBy, &mut App) + 'static,
+    on_close: impl Fn(ClosedBy, &mut App) -> Option<PagesGone> + 'static,
     build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
 ) -> anyhow::Result<AnyWindowHandle> {
     let options = options_of(&plan, cx);

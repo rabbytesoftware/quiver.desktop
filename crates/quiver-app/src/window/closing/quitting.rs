@@ -1,31 +1,52 @@
 use std::future::Future;
+use std::time::Duration;
 
-use gpui::{AnyWindowHandle, App};
+use gpui::{AnyWindowHandle, App, Task};
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::open_windows::close_all;
 use crate::model::app_model;
+use crate::services::PagesGone;
+
+const LONGEST_WAIT_FOR_PAGES: Duration = Duration::from_secs(3);
 
 pub fn quit_soon(cx: &mut App) {
     let services = app_model(cx).read(cx).services.clone();
+    let pages = services.pages.clone();
     let ending = services.handle().clone().spawn(async move {
         services.shutdown_async().await;
     });
-    leave_after(ending, |cx| cx.quit(), cx);
+    leave_after(ending, move || pages?.all_gone(), |cx| cx.quit(), cx);
 }
 
 fn leave_after(
     ending: impl Future + 'static,
+    pages_gone: impl FnOnce() -> Option<PagesGone> + 'static,
     leave: impl FnOnce(&mut App) + 'static,
     cx: &App,
 ) {
     cx.spawn(async move |cx| {
         end_dialogs_now();
         cx.update(close_all).ok();
+        let limit = cx.background_executor().timer(LONGEST_WAIT_FOR_PAGES);
+        wait_for_pages(pages_gone(), limit).await;
         ending.await;
         cx.update(leave).ok();
     })
     .detach();
+}
+
+async fn wait_for_pages(
+    gone: Option<PagesGone>,
+    limit: Task<()>,
+) {
+    let Some(gone) = gone else {
+        return;
+    };
+    tokio::select! {
+        () = gone => {}
+        () = limit => log::warn!("Quiver quits though the page of an arrow isn't gone yet"),
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -121,13 +142,37 @@ mod tests {
         cx.add_window(|_, _| Empty);
         let (end, ending) = oneshot::channel::<()>();
         let (tell, left) = oneshot::channel();
-        cx.update(|cx| leave_after(ending, |_| tell.send(()).unwrap(), cx));
+        cx.update(|cx| leave_after(ending, || None, |_| tell.send(()).unwrap(), cx));
         cx.run_until_parked();
         assert_eq!(cx.windows().len(), 0);
         assert!(!end.is_closed(), "it is still waited for");
 
         end.send(()).unwrap();
         left.await.unwrap();
+    }
+
+    #[gpui::test]
+    fn quitting_waits_for_the_pages_but_not_for_ever(cx: &mut TestAppContext) {
+        for hangs in [false, true] {
+            let left = Rc::new(Cell::new(false));
+            let (told, (gone, page)) = (left.clone(), oneshot::channel::<()>());
+            let pages_gone = move || -> Option<PagesGone> {
+                Some(Box::pin(async move {
+                    page.await.ok();
+                }))
+            };
+            let ending = std::future::ready(());
+            cx.update(|cx| leave_after(ending, pages_gone, move |_| told.set(true), cx));
+            cx.run_until_parked();
+            assert!(!left.get());
+            if hangs {
+                cx.executor().advance_clock(LONGEST_WAIT_FOR_PAGES);
+            } else {
+                gone.send(()).unwrap();
+            }
+            cx.run_until_parked();
+            assert!(left.get());
+        }
     }
 
     #[gpui::test]

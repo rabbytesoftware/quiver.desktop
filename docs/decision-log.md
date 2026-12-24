@@ -323,14 +323,17 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - `windows/menu_tone.rs`: entries 135 and 136 of `uxtheme.dll` have no name in the system's headers. tao, the window
   library of Tauri, uses 135 with the same signature. If either is missing, the menus stay as the system has them.
 - `embedded/parent/source.rs`: a raw handle is sent between threads as a number and used on the page thread only. On
-  Linux its page is gone before its window: closing waits until the GTK thread is at rest and the X server has answered
-  everything GTK asked. On macOS and Windows the page may go after its window, because closing only queues that. On
-  macOS `KeptView` keeps the view alive until then. On Windows the system destroys a child window with its parent, and
-  what wry then does with the old handle fails and is ignored.
+  Linux its page is gone before its window: the window is hidden at once and removed when the page is told gone. On
+  macOS and Windows the page may go after its window, because closing only queues that. On macOS `KeptView` keeps the
+  view alive until then. On Windows the system destroys a child window with its parent, and what wry then does with the
+  old handle fails and is ignored.
 - GDK ends the process at an X error nobody expects. When a page closed, GTK's last requests could still lie in its
   buffer when the window was destroyed, and the X server refused them. So Quiver ended now and then with an arrow's
-  window. The wait above rules that order out, and an error trap that stays on GTK's display turns any other such error
-  into a line in the log.
+  window. A page is told gone after GTK's thread has done what was queued before at the same priority or a higher one,
+  and the X server has answered what GTK asked until then. Work of a lower priority may still come later. For that, and
+  for whatever else X refuses, an error trap stays on GTK's display: such an error is a line in the log.
+- Quiver's own thread never waits for GTK's. A GTK thread that hangs leaves a hidden window behind and nothing else.
+  Quitting waits 3 seconds for the pages, says so in the log when they aren't gone by then, and ends.
 - `embedded/native/windows.rs`: the calls are WebView2's own COM methods on the thread that made the web view, with
   pointers to live local values. The texts they return are the caller's to free, and `take_pwstr` copies and frees
   each once. `GetKeyState` has no precondition.
@@ -805,6 +808,8 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   an alert, shortcuts too, and gives the focus back to the dialog when the window is activated. An arrow's page has a
   window of its own, whose keys GPUI never hears, so a click on the shield gives the focus back too. macOS and Windows
   do that themselves.
+- When the last alert of an arrow's window ends and that window is the active one, its page gets the keyboard back. The
+  activation alone doesn't do it: it may come while the alert is still there, as on Windows.
 - Each dialog of GTK has a `WindowGroup` of its own. In the group that all windows share, a modal one takes the clicks
   and keys of every other arrow's page.
 - Escape, closing it and an alert that can't be shown all mean Cancel. Without an installed alert nothing goes ahead.

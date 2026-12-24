@@ -25,8 +25,8 @@ mod x11_windows;
 
 pub use arrow_host::CoreUpstream;
 pub use arrow_windows::{
-    ArrowWindows, EmbeddedPages, PageArgs, PageChannels, PageLauncher, PageLook, ParentHandle,
-    WindowEvent,
+    ArrowWindows, EmbeddedPages, PageArgs, PageChannels, PageLauncher, PageLook, PagesGone,
+    ParentHandle, WindowEvent,
 };
 pub use art::ArtReader;
 pub use backend::NativeBackend;

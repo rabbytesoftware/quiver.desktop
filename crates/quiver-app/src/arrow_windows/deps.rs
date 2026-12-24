@@ -9,7 +9,7 @@ use quiver_ui::AlertNotice;
 
 use super::hosting::{closed_by_person, not_saved, not_saved_line, not_saved_notice};
 use crate::model::AppModel;
-use crate::services::{ArrowWindows, EmbeddedPages, ParentHandle};
+use crate::services::{ArrowWindows, EmbeddedPages, PagesGone, ParentHandle};
 
 pub type ArrowClosed = Rc<dyn Fn(&str, &mut App)>;
 pub type NotSaved = Rc<dyn Fn(&str, &mut App)>;
@@ -25,7 +25,7 @@ pub struct OwnWindowsDeps {
     pub backing: Backing,
     pub on_comeback: Rc<dyn Fn(Comeback)>,
     pub find_parent: FindParent,
-    pub wait_for_page_to_go: Rc<dyn Fn()>,
+    pub page_gone: Rc<dyn Fn() -> Option<PagesGone>>,
     pub not_saved: NotSaved,
     pub not_saved_line: NotSavedLine,
     pub not_saved_notice: NotSavedNotice,
@@ -39,7 +39,7 @@ impl OwnWindowsDeps {
         cx: &App,
     ) -> Self {
         let services = &app.read(cx).services;
-        let (closing, waiting) = (app.clone(), services.clone());
+        let (closing, leaving) = (app.clone(), services.pages.clone());
         let (telling, wording, noticing) = (app.clone(), app.clone(), app.clone());
         Self {
             windows: services.arrow_windows.clone(),
@@ -48,11 +48,7 @@ impl OwnWindowsDeps {
             backing,
             on_comeback: services.on_comeback(),
             find_parent: Rc::new(ParentHandle::of),
-            wait_for_page_to_go: Rc::new(move || {
-                if let Some(pages) = &waiting.pages {
-                    waiting.handle().block_on(pages.settled());
-                }
-            }),
+            page_gone: Rc::new(move || leaving.as_ref()?.all_gone()),
             not_saved: Rc::new(move |line, cx| not_saved(&telling, line, cx)),
             not_saved_line: Rc::new(move |file, cx| not_saved_line(&wording, file, cx)),
             not_saved_notice: Rc::new(move |line, cx| not_saved_notice(&noticing, line, cx)),

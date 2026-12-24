@@ -43,7 +43,10 @@ pub fn open_main_window(
     let opened = open_window(
         plan,
         cx,
-        |_, cx| close_the_others(cx),
+        |_, cx| {
+            close_the_others(cx);
+            None
+        },
         |window, cx| cx.new(|cx| AppShell::new(app, window, cx)),
     );
     let main = match opened {

@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use gpui::{AnyView, AnyWindowHandle, App, AppContext as _, Global, Window};
 use quiver_platform::window::ARROW_WINDOW;
 
-use crate::services::{Error, WindowEvent};
+use crate::services::{Error, PagesGone, WindowEvent};
 use crate::window::{close_window, open_window, ClosedBy, WindowMemory, WindowPlan, ARROW_HEADER};
 use arrow_view::ArrowView;
 pub use deps::{FindParent, OwnWindowsDeps};
@@ -147,18 +147,19 @@ impl OwnWindows {
         }
     }
 
-    fn gone(
+    fn leaves(
         deps: &OwnWindowsDeps,
         arrow: &str,
         by: ClosedBy,
         cx: &mut App,
-    ) {
+    ) -> Option<PagesGone> {
         deps.windows.stop(arrow);
-        (deps.wait_for_page_to_go)();
+        let page_gone = (deps.page_gone)();
         Self::take(arrow, cx);
         if by == ClosedBy::Person {
             (deps.closed_by_person)(arrow, cx);
         }
+        page_gone
     }
 }
 
@@ -193,7 +194,7 @@ fn open_for(
     open_window(
         plan,
         cx,
-        move |by, cx| OwnWindows::gone(&closing, &closed, by, cx),
+        move |by, cx| OwnWindows::leaves(&closing, &closed, by, cx),
         |window, cx| {
             let header = header(window, cx);
             cx.new(|cx| ArrowView::new(windows, shown, header, window, cx))
@@ -267,8 +268,9 @@ mod tests {
                 backing: Backing::Opaque,
                 on_comeback: Rc::new(|_| {}),
                 find_parent: Rc::new(|_, _| Some(ParentHandle::nowhere())),
-                wait_for_page_to_go: Rc::new(move || {
-                    waited.borrow_mut().push("page gone".to_owned())
+                page_gone: Rc::new(move || {
+                    waited.borrow_mut().push("page gone".to_owned());
+                    None
                 }),
                 not_saved: Rc::new(move |name, _| {
                     told.borrow_mut().push(format!("not saved {name}"))
@@ -402,6 +404,37 @@ mod tests {
         assert_eq!(alert.notice(), None);
         assert_eq!(setup.seen.take(), Vec::<String>::new());
         assert_eq!(shown.windows().len(), 1);
+    }
+
+    #[gpui::test]
+    fn the_page_gets_the_keyboard_back_when_the_last_alert_of_its_window_ends(
+        cx: &mut TestAppContext
+    ) {
+        let mut setup = Setup::new(cx);
+        let alert = cx.update(AlertInHand::install);
+        let window = setup.open(cx);
+        setup.launcher.told();
+        for is_active in [true, false] {
+            for name in ["a.txt", "b.txt"] {
+                setup.page_did_not_save(name, cx);
+            }
+            let shown = &mut VisualTestContext::from_window(window, cx);
+            if is_active {
+                shown.update(|window, _| window.activate_window());
+            } else {
+                shown.deactivate_window();
+            }
+            shown.run_until_parked();
+            alert.sight(AlertSight::Seen, shown);
+            assert_eq!(setup.launcher.told(), []);
+            alert.sight(AlertSight::Seen, shown);
+            let wanted = if is_active {
+                vec![HostToWindow::Focus]
+            } else {
+                vec![]
+            };
+            assert_eq!(setup.launcher.told(), wanted);
+        }
     }
 
     #[gpui::test]

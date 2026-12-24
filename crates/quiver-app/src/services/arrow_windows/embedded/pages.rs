@@ -33,7 +33,7 @@ impl Pages {
             PageJob::Wear(look) => self.wear(look),
             PageJob::Rescale(window, scale) => self.rescale(window, scale),
             #[cfg(target_os = "linux")]
-            PageJob::Settle(done) => gtk_thread::when_at_rest(move || {
+            PageJob::Settle(done) => gtk_thread::after_what_was_queued(move || {
                 done.send(()).ok();
             }),
         }

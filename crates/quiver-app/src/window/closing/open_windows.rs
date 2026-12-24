@@ -1,12 +1,19 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use gpui::{AnyWindowHandle, App, Global, Window, WindowId};
 
+use super::leaving::Leaving;
 use super::tended_window::TendedWindow;
 use super::ClosedBy;
+use crate::services::PagesGone;
+#[cfg(target_os = "linux")]
+use crate::services::X11Windows;
 
 #[derive(Default)]
-struct OpenWindows(HashMap<WindowId, TendedWindow>);
+struct OpenWindows {
+    tended: HashMap<WindowId, TendedWindow>,
+    leaving: HashSet<WindowId>,
+}
 
 impl Global for OpenWindows {}
 
@@ -16,10 +23,9 @@ pub(in super::super) fn tend(
     cx: &mut App,
 ) {
     let id = tended.window.window_id();
-    cx.default_global::<OpenWindows>().0.insert(id, tended);
+    cx.default_global::<OpenWindows>().tended.insert(id, tended);
     window.on_window_should_close(cx, |window, cx| {
-        let_go(window, ClosedBy::Person, cx);
-        true
+        let_go(window, ClosedBy::Person, cx) == Leaving::Now
     });
 }
 
@@ -28,22 +34,71 @@ pub fn close_window(
     by: ClosedBy,
     cx: &mut App,
 ) {
-    let_go(window, by, cx);
-    window.remove_window();
+    if let_go(window, by, cx) == Leaving::Now {
+        window.remove_window();
+    }
 }
 
 fn let_go(
-    window: &Window,
+    window: &mut Window,
     by: ClosedBy,
     cx: &mut App,
-) {
+) -> Leaving {
     let id = window.window_handle().window_id();
     quiver_ui::end_alert(id, cx);
-    let Some(tended) = cx.default_global::<OpenWindows>().0.remove(&id) else {
-        return;
+    if is_leaving(id, cx) {
+        return Leaving::OnceItsPageIsGone;
+    }
+    let Some(tended) = cx.default_global::<OpenWindows>().tended.remove(&id) else {
+        return Leaving::Now;
     };
     tended.care.read(cx).remember();
-    (tended.on_close)(by, cx);
+    let Some(page_gone) = (tended.on_close)(by, cx) else {
+        return Leaving::Now;
+    };
+    cx.default_global::<OpenWindows>().leaving.insert(id);
+    hide(id, cx);
+    remove_after(page_gone, window, cx);
+    Leaving::OnceItsPageIsGone
+}
+
+pub(in super::super) fn is_leaving(
+    window: WindowId,
+    cx: &App,
+) -> bool {
+    cx.try_global::<OpenWindows>()
+        .is_some_and(|open| open.leaving.contains(&window))
+}
+
+fn remove_after(
+    page_gone: PagesGone,
+    window: &Window,
+    cx: &App,
+) {
+    window
+        .spawn(cx, async move |cx| {
+            page_gone.await;
+            cx.update(|window, _| window.remove_window()).ok();
+        })
+        .detach();
+}
+
+#[cfg(target_os = "linux")]
+fn hide(
+    window: WindowId,
+    cx: &App,
+) {
+    let hidden = X11Windows::of(window, cx).map(quiver_platform::linux::hide_window);
+    if let Some(Err(error)) = hidden {
+        log::warn!("a window that closes is seen until its page is gone: {error}");
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn hide(
+    _: WindowId,
+    _: &App,
+) {
 }
 
 pub(in super::super) fn close_all_but(
@@ -82,14 +137,14 @@ pub(in super::super) fn forget_closed(cx: &mut App) {
         .iter()
         .map(|window| window.window_id())
         .collect();
-    cx.default_global::<OpenWindows>()
-        .0
-        .retain(|id, _| open.contains(id));
+    let known = cx.default_global::<OpenWindows>();
+    known.tended.retain(|id, _| open.contains(id));
+    known.leaving.retain(|id| open.contains(id));
 }
 
 fn all(cx: &mut App) -> Vec<TendedWindow> {
     cx.default_global::<OpenWindows>()
-        .0
+        .tended
         .values()
         .cloned()
         .collect()
@@ -106,6 +161,7 @@ mod tests {
     use quiver_state::persistence::InMemoryKeyValueStore;
     use quiver_theme::gradient::Backing;
     use quiver_theme::Mode;
+    use tokio::sync::oneshot;
 
     use super::*;
     use crate::window::testing::wear;
@@ -116,6 +172,7 @@ mod tests {
     struct Setup {
         store: Arc<InMemoryKeyValueStore>,
         closed: Rc<RefCell<Vec<(&'static str, ClosedBy)>>>,
+        page: Rc<RefCell<Option<oneshot::Receiver<()>>>>,
     }
 
     impl Setup {
@@ -142,12 +199,16 @@ mod tests {
                 pages: None,
                 on_comeback: Rc::new(|_| {}),
             };
-            let closed = self.closed.clone();
+            let (closed, page) = (self.closed.clone(), self.page.clone());
             window
                 .update(cx, |_, shown, cx| {
                     let care = cx.new(|cx| WindowCare::new(plan, shown, cx));
-                    let on_close = Rc::new(move |by, _: &mut App| {
+                    let on_close = Rc::new(move |by, _: &mut App| -> Option<PagesGone> {
                         closed.borrow_mut().push((name, by));
+                        let page = page.take()?;
+                        Some(Box::pin(async move {
+                            page.await.ok();
+                        }))
                     });
                     let tended = TendedWindow {
                         window,
@@ -180,6 +241,41 @@ mod tests {
         let window = setup.open(cx, "doom");
         assert!(VisualTestContext::from_window(window, cx).simulate_close());
         assert_eq!(setup.closed(), [("doom", ClosedBy::Person)]);
+    }
+
+    #[gpui::test]
+    fn a_window_goes_after_its_page_and_nothing_waits_for_that(cx: &mut TestAppContext) {
+        let setup = Setup::default();
+        let main = setup.open(cx, "main");
+        for by in [ClosedBy::Person, ClosedBy::Quiver] {
+            let window = setup.open(cx, "doom");
+            let (gone, page) = oneshot::channel();
+            setup.page.replace(Some(page));
+            if by == ClosedBy::Person {
+                assert!(!VisualTestContext::from_window(window, cx).simulate_close());
+            }
+            cx.update(|cx| close_all_but(main, cx));
+            cx.run_until_parked();
+            cx.update(|cx| close_window_of(window, cx));
+            assert_eq!(setup.closed(), [("doom", by)]);
+            assert!(cx.windows() == [main, window]);
+            assert!(cx.update(|cx| is_leaving(window.window_id(), cx)));
+
+            gone.send(()).unwrap();
+            cx.run_until_parked();
+            assert!(cx.windows() == [main]);
+        }
+    }
+
+    fn close_window_of(
+        window: AnyWindowHandle,
+        cx: &mut App,
+    ) {
+        window
+            .update(cx, |_, window, cx| {
+                close_window(window, ClosedBy::Quiver, cx);
+            })
+            .unwrap();
     }
 
     #[gpui::test]

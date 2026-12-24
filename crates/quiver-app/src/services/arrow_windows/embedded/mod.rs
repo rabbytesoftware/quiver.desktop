@@ -9,6 +9,8 @@ mod parent;
 mod patience;
 mod thread;
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 #[cfg(target_os = "linux")]
 use std::sync::OnceLock;
@@ -35,6 +37,7 @@ use thread::PageThread;
 #[cfg(not(target_os = "linux"))]
 use thread::UiThread;
 
+pub type PagesGone = Pin<Box<dyn Future<Output = ()>>>;
 pub(crate) type Places = Arc<Mutex<Option<DownloadPlaces>>>;
 
 pub struct EmbeddedPages {
@@ -114,14 +117,19 @@ impl EmbeddedPages {
     }
 
     #[cfg(target_os = "linux")]
-    pub async fn settled(&self) {
+    pub fn all_gone(&self) -> Option<PagesGone> {
+        let thread = self.thread.get()?.as_ref().ok()?;
         let (done, waited) = tokio::sync::oneshot::channel();
-        self.post_if_started(PageJob::Settle(done));
-        waited.await.ok();
+        thread.post(PageJob::Settle(done));
+        Some(Box::pin(async move {
+            waited.await.ok();
+        }))
     }
 
     #[cfg(not(target_os = "linux"))]
-    pub async fn settled(&self) {}
+    pub fn all_gone(&self) -> Option<PagesGone> {
+        None
+    }
 
     #[cfg(target_os = "linux")]
     fn post_if_started(
