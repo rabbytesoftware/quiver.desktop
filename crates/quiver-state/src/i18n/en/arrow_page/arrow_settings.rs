@@ -40,6 +40,8 @@ pub const SWITCH_NOTE: Key = Key::new("arrowDialog.switchNote");
 pub const ROLLING: Key = Key::new("arrowDialog.rolling");
 pub const REMOVAL_TITLE: Key = Key::new("arrowDialog.removalTitle");
 pub const REMOVAL_EXTENSIONS: Key = Key::new("arrowDialog.removalExtensions");
+pub const LEAVING_TITLE: Key = Key::new("arrowDialog.leavingTitle");
+pub const LEAVING_EXTENSIONS: Key = Key::new("arrowDialog.leavingExtensions");
 pub const STAYS: Key = Key::new("arrowDialog.stays");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
@@ -97,6 +99,14 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     ),
     (ROLLING, Message::Text("{name} (rolling)")),
     (REMOVAL_TITLE, Message::Text("Uninstall {name}?")),
+    (
+        LEAVING_TITLE,
+        Message::Text("Remove {name} from your library?"),
+    ),
+    (
+        LEAVING_EXTENSIONS,
+        Message::Text("{extensions} will be removed with it."),
+    ),
     (
         REMOVAL_EXTENSIONS,
         Message::Text("{extensions} will be uninstalled with it."),

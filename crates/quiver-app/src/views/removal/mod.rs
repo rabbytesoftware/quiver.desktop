@@ -1,3 +1,5 @@
+mod words;
+
 use std::rc::Rc;
 
 use gpui::prelude::*;
@@ -12,6 +14,7 @@ use quiver_ui::{
 
 use crate::bridge::follow_store;
 use crate::model::AppModel;
+use words::Words;
 
 pub const REMOVAL_MODAL: &str = "removal";
 pub const CONFIRM: &str = "removal.confirm";
@@ -98,14 +101,15 @@ impl Render for RemovalDialog {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let tr = self.app.read(cx).translator;
+        let words = Words::of(self.question.removal);
         let arrow = Params::new().with("name", self.question.arrow.as_str());
-        let title = tr.t_with(keys::REMOVAL_TITLE, &arrow);
+        let title = tr.t_with(words.title, &arrow);
         let names = self.question.extensions.join(NAMES);
         let extensions = Params::new().with("extensions", names);
         let muted = cx.quiver().palette.muted_foreground;
         let named = div()
             .text_color(muted)
-            .child(tr.t_with(keys::REMOVAL_EXTENSIONS, &extensions));
+            .child(tr.t_with(words.extensions, &extensions));
         let app = self.app.clone();
         Dialog::new(REMOVAL_MODAL)
             .open(true)
@@ -115,7 +119,7 @@ impl Render for RemovalDialog {
             .child(
                 DialogFooter::new()
                     .child(self.cancel_button(tr.t(keys::CANCEL)))
-                    .child(self.confirm_button(tr.t(keys::UNINSTALL))),
+                    .child(self.confirm_button(tr.t(words.confirm))),
             )
             .child(probe(REMOVAL_MODAL, Kind::Dialog, title, true, ""))
     }

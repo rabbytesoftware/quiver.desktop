@@ -2,6 +2,7 @@ use std::future::Future;
 
 use gpui::{App, Context, Entity};
 use quiver_state::arrow_details::invoke::Starts;
+use quiver_state::arrow_details::removal::Removal as Kind;
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
 use quiver_state::extensions::removal_question;
 
@@ -14,7 +15,7 @@ use crate::views::removal;
 struct Removal {
     host: String,
     arrow: String,
-    tried: Tried,
+    kind: Kind,
     from: Route,
 }
 
@@ -22,12 +23,12 @@ impl Removal {
     fn new(
         model: &AppModel,
         namespace: &str,
-        tried: Tried,
+        kind: Kind,
     ) -> Self {
         Self {
             host: model.services.host.id(),
             arrow: namespace.into(),
-            tried,
+            kind,
             from: model.route().clone(),
         }
     }
@@ -47,15 +48,32 @@ impl Removal {
         });
     }
 
-    fn uninstall(
+    fn go(
         self,
         model: &AppModel,
         cx: &mut Context<AppModel>,
     ) {
-        let remove = |starts: Starts, host: String, namespace: String| async move {
-            TryFailure::of_removal(&starts.uninstall(&host, &namespace).await)
-        };
-        self.send(model, remove, cx);
+        match self.kind {
+            Kind::Uninstall => {
+                let remove = |starts: Starts, host: String, arrow: String| async move {
+                    TryFailure::of_removal(&starts.uninstall(&host, &arrow).await)
+                };
+                self.send(model, remove, cx);
+            }
+            Kind::RemoveFromLibrary => {
+                let remove = |starts: Starts, host: String, arrow: String| async move {
+                    TryFailure::of_leaving(&starts.remove_from_library(&host, &arrow).await)
+                };
+                self.send(model, remove, cx);
+            }
+        }
+    }
+
+    fn tried(&self) -> Tried {
+        match self.kind {
+            Kind::Uninstall => Tried::Uninstall,
+            Kind::RemoveFromLibrary => Tried::RemoveFromLibrary,
+        }
     }
 
     fn ended(
@@ -68,8 +86,8 @@ impl Removal {
             return;
         };
         let failed = FailedTry {
+            tried: self.tried(),
             arrow: self.arrow,
-            tried: self.tried,
             failure,
         };
         if model.services.host.id() == self.host {
@@ -78,35 +96,23 @@ impl Removal {
     }
 }
 
-pub(super) fn uninstall(
+pub(super) fn remove(
     app: &Entity<AppModel>,
     namespace: &str,
+    kind: Kind,
     cx: &mut App,
 ) {
     app.update(cx, |model, cx| {
-        let removal = Removal::new(model, namespace, Tried::Uninstall);
-        let question = removal_question(&model.services.arrows.entries(), namespace);
+        let removal = Removal::new(model, namespace, kind);
+        let question = removal_question(&model.services.arrows.entries(), namespace, kind);
         if !question.is_needed() {
-            return removal.uninstall(model, cx);
+            return removal.go(model, cx);
         }
         let app = cx.entity();
         let on_yes = move |cx: &mut App| {
-            app.update(cx, |model, cx| removal.clone().uninstall(model, cx));
+            app.update(cx, |model, cx| removal.clone().go(model, cx));
         };
         removal::open(model, question, on_yes, cx);
-    });
-}
-
-pub(super) fn remove_from_library(
-    app: &Entity<AppModel>,
-    namespace: &str,
-    cx: &mut App,
-) {
-    app.update(cx, |model, cx| {
-        let remove = |starts: Starts, host: String, namespace: String| async move {
-            TryFailure::of_leaving(&starts.remove_from_library(&host, &namespace).await)
-        };
-        Removal::new(model, namespace, Tried::RemoveFromLibrary).send(model, remove, cx);
     });
 }
 
@@ -161,7 +167,7 @@ mod tests {
             let refused = Some(TryFailure::Refused("no".into()));
             let removal = Removal {
                 host: "another".into(),
-                ..Removal::new(model, GAME, Tried::Uninstall)
+                ..Removal::new(model, GAME, Kind::Uninstall)
             };
             removal.ended(model, refused, cx);
             assert_eq!(model.route(), &Route::Home);

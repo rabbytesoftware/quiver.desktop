@@ -9,6 +9,7 @@ use std::rc::Rc;
 use gpui::{App, Context, Entity};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::{StartAnswer, StartRequest};
+use quiver_state::arrow_details::removal::Removal;
 use quiver_state::arrow_details::ArrowActionKind;
 
 use crate::bridge::spawn_action;
@@ -24,9 +25,11 @@ pub fn run(
     cx: &mut App,
 ) {
     let action = match kind {
-        ArrowActionKind::Uninstall => return removing::uninstall(app, namespace, cx),
+        ArrowActionKind::Uninstall => {
+            return removing::remove(app, namespace, Removal::Uninstall, cx)
+        }
         ArrowActionKind::RemoveFromLibrary => {
-            return removing::remove_from_library(app, namespace, cx)
+            return removing::remove(app, namespace, Removal::RemoveFromLibrary, cx)
         }
         ArrowActionKind::AddToLibrary => Action::AddToLibrary,
         ArrowActionKind::Install => Action::Install,

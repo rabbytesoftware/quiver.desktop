@@ -1,5 +1,6 @@
 use super::*;
 use crate::arrow_details::banner::Action;
+use crate::arrow_details::removal::Removal;
 use crate::core_api::ApiError;
 use crate::domain::{AcceptedType, ArrowDetail, ArrowEntry, ArrowState, Extends};
 use crate::Error;
@@ -221,13 +222,29 @@ fn an_extension_needs_its_app_installed_first() {
 #[test]
 fn uninstalling_an_app_names_the_extensions_that_go_with_it() {
     assert_eq!(
-        removal_question(&library(), STABLE),
+        removal_question(&library(), STABLE, Removal::Uninstall),
         RemovalQuestion {
+            removal: Removal::Uninstall,
             arrow: "Crowbar".into(),
             extensions: vec!["Jira".into(), "Linear".into()],
         }
     );
-    assert_eq!(removal_question(&library(), LINEAR).extensions, [""; 0]);
+    let alone = removal_question(&library(), LINEAR, Removal::Uninstall);
+    assert_eq!(alone.extensions, [""; 0]);
+}
+
+#[test]
+fn leaving_the_library_names_every_extension_kept_there() {
+    let entries = [
+        app(STABLE, S::Absent, ""),
+        ArrowEntry {
+            parent: Some(STABLE.into()),
+            ..app(LINEAR, S::Absent, "")
+        },
+    ];
+    let count = |removal| removal_question(&entries, STABLE, removal).extensions.len();
+    assert_eq!(count(Removal::Uninstall), 0);
+    assert_eq!(count(Removal::RemoveFromLibrary), 1);
 }
 
 #[test]

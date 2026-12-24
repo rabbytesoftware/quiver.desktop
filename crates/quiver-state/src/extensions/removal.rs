@@ -1,6 +1,7 @@
 use serde_json::Value;
 
 use super::{RemovalAnswer, RemovalQuestion};
+use crate::arrow_details::removal::Removal;
 use crate::arrow_details::status::RunState;
 use crate::core_api::ApiError;
 use crate::domain::ArrowEntry;
@@ -18,19 +19,28 @@ fn name_of(
     entry.map_or_else(|| name_in(namespace).into(), |entry| entry.name.clone())
 }
 
+fn goes_with(
+    entry: &ArrowEntry,
+    namespace: &str,
+    removal: Removal,
+) -> bool {
+    entry.parent.as_deref() == Some(namespace)
+        && (removal == Removal::RemoveFromLibrary || RunState::from(entry.state).is_installed())
+}
+
 pub fn removal_question(
     entries: &[ArrowEntry],
     namespace: &str,
+    removal: Removal,
 ) -> RemovalQuestion {
     let mut extensions: Vec<String> = entries
         .iter()
-        .filter(|entry| {
-            entry.parent.as_deref() == Some(namespace) && RunState::from(entry.state).is_installed()
-        })
+        .filter(|entry| goes_with(entry, namespace, removal))
         .map(|entry| entry.name.clone())
         .collect();
     extensions.sort_by_key(|name| name.to_lowercase());
     RemovalQuestion {
+        removal,
         arrow: name_of(entries, namespace),
         extensions,
     }

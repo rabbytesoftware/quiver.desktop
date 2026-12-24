@@ -141,19 +141,20 @@ fn an_arrow_another_installed_one_needs_cannot_be_uninstalled() {
         assert_eq!(
             management,
             Some(Management {
-                removal: Removal::Uninstall,
+                removals: vec![Removal::RemoveFromLibrary, Removal::Uninstall],
                 used_by,
             })
         );
-        assert_eq!(management.map(Management::is_possible), Some(is_possible));
+        let management = management.unwrap();
+        assert!(management.is_possible(Removal::RemoveFromLibrary));
+        assert_eq!(management.is_possible(Removal::Uninstall), is_possible);
     }
     let kept = ArrowDetail {
         state: S::Absent,
         ..docker
     };
     let leaving = Management::of(&kept, None, &[entry(GAME, "Game", S::Ready)]).unwrap();
-    assert_eq!(leaving.removal, Removal::RemoveFromLibrary);
-    assert!(leaving.is_possible());
+    assert_eq!(leaving.removals, [Removal::RemoveFromLibrary]);
     assert_eq!(Management::of(&game(S::Running), None, &[]), None);
 }
 
