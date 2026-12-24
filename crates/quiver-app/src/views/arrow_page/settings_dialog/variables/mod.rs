@@ -7,12 +7,13 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{div, App, Context, Div, Entity, IntoElement, Render, Subscription, Window};
-use quiver_state::arrow_details::reading::{became, is_out_of_the_library};
+use quiver_state::arrow_details::reading::{became, is_in_the_library, is_out_of_the_library};
 use quiver_state::arrow_details::variable_form::{
     applies_from_next_start, form_fields, FormField, VariableDraft,
 };
 use quiver_state::i18n::en::arrow_page::{arrow_settings as keys, settings};
 use quiver_state::i18n::Translator;
+use quiver_state::store::ArrowStore;
 use quiver_theme::FontFamily;
 use quiver_ui::{ActiveQuiver, Palette};
 
@@ -79,27 +80,28 @@ impl VariablesSection {
             .map_or_else(Vec::new, |detail| form_fields(&self.host, detail, saved))
     }
 
-    fn is_out(
+    fn is_now(
         &self,
+        place: fn(&ArrowStore, &str) -> bool,
         cx: &App,
     ) -> bool {
         let arrow = self.arrow.read(cx);
         let arrows = &arrow.app().read(cx).services.arrows;
-        is_out_of_the_library(arrows, arrow.asked())
+        place(arrows, arrow.asked())
     }
 
     pub fn has_left(
         &self,
         cx: &App,
     ) -> bool {
-        self.was_in_library && self.is_out(cx)
+        self.was_in_library && self.is_now(is_out_of_the_library, cx)
     }
 
     fn read_again(
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        self.was_in_library |= !self.is_out(cx);
+        self.was_in_library |= self.is_now(is_in_the_library, cx);
         let before = self.draft.clone();
         self.follow_the_version(cx);
         self.draft.read_again(self.saved_fields(cx));

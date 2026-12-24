@@ -32,12 +32,19 @@ pub fn identity_of(
     version_shown(&entries, &current).map_or(current.clone(), |entry| entry.namespace.clone())
 }
 
+pub fn is_in_the_library(
+    arrows: &ArrowStore,
+    asked: &str,
+) -> bool {
+    arrows.entry(&identity_of(arrows, asked)).is_some()
+}
+
 pub fn is_out_of_the_library(
     arrows: &ArrowStore,
     asked: &str,
 ) -> bool {
     let is_known = arrows.catalog() == CatalogStatus::Ready;
-    is_known && arrows.entry(&identity_of(arrows, asked)).is_none()
+    is_known && !is_in_the_library(arrows, asked)
 }
 
 #[cfg(test)]
@@ -52,15 +59,19 @@ mod tests {
             ..ArrowCatalogRecord::default()
         };
         let arrows = ArrowStore::default();
-        let is_out = || is_out_of_the_library(&arrows, "game@v1");
-        assert!(!is_out());
+        let place = || {
+            let asked = "game@v1";
+            let is_in = is_in_the_library(&arrows, asked);
+            (is_in, is_out_of_the_library(&arrows, asked))
+        };
+        assert_eq!(place(), (false, false));
         arrows.set_catalog(&[row("game@v1")]);
-        assert!(!is_out());
+        assert_eq!(place(), (true, false));
         arrows.follow_replacement("game@v1", "game@v2");
         arrows.set_catalog(&[row("game@v2")]);
-        assert!(!is_out());
+        assert_eq!(place(), (true, false));
         arrows.set_catalog(&[row("tool@v1")]);
-        assert!(is_out());
+        assert_eq!(place(), (false, true));
     }
 
     #[test]

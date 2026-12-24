@@ -179,7 +179,7 @@ impl SettingsDialog {
         }
         let model = self.model_of(cx);
         let has_left = self.variables.read(cx).has_left(cx);
-        if is_open && (has_left || model.sections.is_empty()) {
+        if has_left || (is_open && model.sections.is_empty()) {
             self.leave(cx);
         }
         if model != *self.model {
@@ -223,7 +223,10 @@ impl SettingsDialog {
                 dialog.usage = usage;
                 dialog.read_again(cx);
             }
-            Err(err) => log::warn!("the size of an arrow could not be read: {err}"),
+            Err(err) => log::warn!(
+                "the size of an arrow could not be read: {}",
+                err.without_what_core_said()
+            ),
         });
     }
 

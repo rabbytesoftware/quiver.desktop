@@ -2,7 +2,7 @@ use std::future::Future;
 
 use gpui::{App, Context, Entity, Window};
 use quiver_state::arrow_details::invoke::Starts;
-use quiver_state::arrow_details::reading::is_out_of_the_library;
+use quiver_state::arrow_details::reading::{is_in_the_library, is_out_of_the_library};
 use quiver_state::arrow_details::removal::Removal as Kind;
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
 use quiver_state::extensions::removal_question;
@@ -157,7 +157,7 @@ fn withdraw_when_it_leaves(
 ) {
     let (app, arrows) = (app.clone(), app.read(cx).services.arrows.clone());
     let mut changes = arrows.store().subscribe();
-    if is_out_of_the_library(&arrows, &arrow) {
+    if !is_in_the_library(&arrows, &arrow) {
         return;
     }
     cx.spawn(async move |cx| {

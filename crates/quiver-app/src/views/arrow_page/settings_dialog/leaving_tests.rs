@@ -4,12 +4,12 @@ use quiver_state::domain::ArrowState;
 use quiver_state::queries::keys::arrow_detail_key;
 use serde_json::json;
 
-use super::testing::{dialog_of, is_open, turn_to, type_in, ALONE};
+use super::testing::{dialog_of, is_changed, is_open, turn_to, type_in, ALONE};
 use super::*;
 use crate::views::alert_in_hand::AlertInHand;
 use crate::views::arrow_page::testing::{declare, follow, path_of, serve, shown, Rig};
 use crate::views::removal::REMOVAL_MODAL;
-use crate::views::starting::testing::{press, wait_for, GAME};
+use crate::views::starting::testing::{keep, press, wait_for, GAME};
 
 const LIBRARY: &str = "/v0/arrow?user_installed=true";
 const REMOVE: &str = "arrow.settings.remove";
@@ -123,4 +123,40 @@ async fn settings_without_a_section_close(cx: &mut TestAppContext) {
         !model.modals.is_open(SETTINGS)
     })
     .await;
+}
+
+#[gpui::test]
+async fn a_browsed_arrow_keeps_its_settings_while_the_library_is_read_again(
+    cx: &mut TestAppContext
+) {
+    let browsed = json!({"state": "absent", "installed_at": null, "user_installed": false});
+    let mut rig = shown(&[], browsed, cx).await;
+    turn_to(&mut rig, SettingsSection::Variables).await;
+    type_in(&mut rig, "arrow.settings.value.name", "Arena");
+    let library = rig
+        .app
+        .read_with(rig.window, |model, _| model.services.arrows.clone());
+    library.reset();
+    rig.window.run_until_parked();
+    library.set_catalog(&[]);
+    rig.window.run_until_parked();
+    assert_eq!((is_open(&rig), is_changed(&rig)), (true, true));
+}
+
+#[gpui::test]
+async fn what_was_typed_goes_with_the_arrow_also_when_settings_are_closed(cx: &mut TestAppContext) {
+    let mut rig = shown(&ALONE, json!({}), cx).await;
+    turn_to(&mut rig, SettingsSection::Variables).await;
+    type_in(&mut rig, "arrow.settings.value.name", "Arena");
+    let dialog = dialog_of(&rig);
+    let app = rig.app.clone();
+    rig.window.update(|_, cx| close(&app, cx));
+    for rows in [&[][..], &ALONE] {
+        rig.app.read_with(rig.window, |model, _| keep(model, rows));
+        rig.window.run_until_parked();
+    }
+    let is_changed = dialog.read_with(rig.window, |dialog, cx| {
+        dialog.variables.read(cx).is_changed()
+    });
+    assert!(!is_changed);
 }
