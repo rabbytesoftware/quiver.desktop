@@ -1,7 +1,11 @@
+use serde_json::Value;
+
 use super::{DownloadFailure, DownloadStage, DownloadVerb};
 use crate::namespace::is_row_of;
 
 const STEP_FAILED: &str = "step_failed";
+const DEPENDENCY_FAILED: &str = "dependency_failed";
+const NAMESPACES: &str = "namespaces";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DownloadJob {
@@ -24,6 +28,25 @@ impl DownloadJob {
     pub fn has_failed_step(&self) -> bool {
         let failure = self.failure.as_ref();
         failure.is_some_and(|failure| failure.code == STEP_FAILED)
+    }
+
+    pub fn failed_dependencies(&self) -> Vec<&str> {
+        let failure = self.failure.as_ref();
+        let failure = failure.filter(|failure| failure.code == DEPENDENCY_FAILED);
+        let named = failure
+            .and_then(|failure| failure.detail.as_ref())
+            .and_then(|detail| detail.get(NAMESPACES))
+            .and_then(Value::as_array);
+        let named = named.into_iter().flatten();
+        named.filter_map(Value::as_str).collect()
+    }
+
+    pub fn rows_with_its_run(&self) -> Vec<&str> {
+        if !self.has_failed_step() {
+            return self.failed_dependencies();
+        }
+        let rows = std::iter::once(&self.namespace).chain(&self.switch_to);
+        rows.map(String::as_str).collect()
     }
 
     pub fn has_run_its_steps(&self) -> bool {

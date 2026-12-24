@@ -45,6 +45,7 @@ impl CoreSettings {
             async move { fetch_arrow_detail(api.as_ref(), &namespace).await },
             move |settings, detail, cx| {
                 settings.updates.card_mut(part).read(detail.ok());
+                settings.keep_the_run_of_the_job(part, cx);
                 settings.read_jobs(cx);
             },
             cx,

@@ -1,4 +1,6 @@
-use gpui::Context;
+use std::collections::BTreeMap;
+
+use gpui::{App, Context};
 use quiver_state::settings::{NewestJob, QuiverPart};
 
 use super::CoreSettings;
@@ -13,15 +15,33 @@ impl CoreSettings {
         }
     }
 
+    pub(super) fn keep_the_run_of_the_job(
+        &self,
+        part: QuiverPart,
+        cx: &App,
+    ) {
+        let card = self.updates.card(part);
+        let (Some(entry), Some(last)) = (&card.entry, &card.last_run) else {
+            return;
+        };
+        let failed = card.newest_job.failed_update();
+        if let Some(failed) = failed.filter(|failed| last.is_of(&failed.job)) {
+            let runs = BTreeMap::from([(entry.namespace.clone(), last.clone())]);
+            let downloads = &self.app.read(cx).services.downloads;
+            downloads.add_last_returns(&self.host, &failed.job, runs);
+        }
+    }
+
     fn read_job_of(
         &mut self,
         part: QuiverPart,
         cx: &mut Context<Self>,
     ) {
         let app = self.app.read(cx);
+        let entries = app.services.arrows.entries();
         let card = self.updates.card_mut(part);
         let newest = app.services.downloads.read(&self.host, |downloads| {
-            card.newest_job_in(downloads, &app.translator)
+            card.newest_job_in(downloads, &entries, &app.translator)
         });
         if newest == card.newest_job {
             return;

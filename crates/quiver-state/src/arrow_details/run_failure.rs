@@ -5,7 +5,7 @@ pub fn run_that_broke<'a>(
     job: &DownloadJob,
     last: Option<&'a LastReturn>,
 ) -> Option<&'a LastReturn> {
-    last.filter(|last| job.has_failed_step() && last.job_id.as_ref() == Some(&job.id))
+    last.filter(|last| job.has_failed_step() && last.is_of(&job.id))
 }
 
 pub fn reason_of(last: &LastReturn) -> Option<String> {

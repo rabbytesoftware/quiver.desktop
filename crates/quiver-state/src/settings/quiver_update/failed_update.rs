@@ -1,7 +1,8 @@
 use super::{InstalledRow, Release};
-use crate::arrow_details::run_failure::{reason_of, run_that_broke};
+use crate::arrow_details::job_failure::JobReason;
 use crate::console::frames::parse_rfc3339_ms;
-use crate::domain::{DownloadJob, LastReturn};
+use crate::domain::DownloadJob;
+use crate::downloads::HostDownloads;
 use crate::i18n::en::arrow_page::failed_tries;
 use crate::i18n::{Params, Translator};
 
@@ -17,20 +18,20 @@ impl FailedUpdate {
     pub fn of(
         job: &DownloadJob,
         name: &str,
-        last_run: Option<&LastReturn>,
+        downloads: &HostDownloads,
+        name_of: impl Fn(&str) -> Option<String>,
         tr: &Translator,
     ) -> Self {
-        let of_the_run = run_that_broke(job, last_run).and_then(reason_of);
-        let failure = job.failure.as_ref();
-        let said = failure.map(|failure| failure.message.clone());
-        let reason = of_the_run.or_else(|| said.filter(|said| !said.is_empty()));
+        let reason = JobReason::of(job, downloads, name_of).text(tr);
+        let failed_line = || tr.t_with(failed_tries::UPDATE, &Params::new().with("name", name));
         Self {
             job: job.id.clone(),
             target: Release::named(&job.target_ref),
             finished_at: job.finished_at.as_deref().and_then(parse_rfc3339_ms),
-            reason: reason.unwrap_or_else(|| {
-                tr.t_with(failed_tries::UPDATE, &Params::new().with("name", name))
-            }),
+            reason: match reason.is_empty() {
+                true => failed_line(),
+                false => reason,
+            },
         }
     }
 
@@ -52,7 +53,7 @@ impl FailedUpdate {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{example_steps, DownloadFailure, Outcome, StepStatus};
+    use crate::domain::{example_steps, DownloadFailure, LastReturn, Outcome, StepStatus};
 
     const CHECKSUM: &str = "a file is not the one the manifest names";
     const STEP: &str = "a step of the arrow failed";
@@ -87,8 +88,11 @@ mod tests {
                 }),
                 ..DownloadJob::default()
             };
-            let run = failed_run(run_of);
-            let failed = FailedUpdate::of(&job, "Core", Some(&run), &Translator::default());
+            let mut downloads = HostDownloads::default();
+            let runs = [("core".to_owned(), failed_run(run_of))];
+            downloads.last_returns.insert(ID.into(), runs.into());
+            let tr = Translator::default();
+            let failed = FailedUpdate::of(&job, "Core", &downloads, |_| None, &tr);
             assert_eq!(failed.reason, reason, "{code} {run_of:?}");
         }
     }

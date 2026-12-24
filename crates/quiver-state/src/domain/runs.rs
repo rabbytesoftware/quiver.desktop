@@ -9,6 +9,13 @@ impl ActiveRun {
 }
 
 impl LastReturn {
+    pub fn is_of(
+        &self,
+        job_id: &str,
+    ) -> bool {
+        self.job_id.as_deref() == Some(job_id)
+    }
+
     pub fn method_name(&self) -> &str {
         self.method.trim_start_matches(OWN_METHOD)
     }

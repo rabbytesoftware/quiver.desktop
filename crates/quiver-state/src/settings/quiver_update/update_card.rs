@@ -115,11 +115,12 @@ impl UpdateCard {
     pub fn newest_job_in(
         &self,
         downloads: &HostDownloads,
+        entries: &[ArrowEntry],
         tr: &Translator,
     ) -> NewestJob {
         let entry = self.entry.as_ref();
         entry.map_or(NewestJob::NoneOfTheRow, |entry| {
-            NewestJob::of(entry, downloads, self.last_run.as_ref(), tr)
+            NewestJob::of(entry, downloads, entries, tr)
         })
     }
 
