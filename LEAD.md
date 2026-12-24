@@ -109,3 +109,8 @@ Then the full checks and FINISHED with the hash.
 
 ## 21:52Z
 38. window/main_window.rs:161 proves the wait at quitting by writing 64 MB and by how long that takes: on a fast disk it can pass without the wait, and on a slow one it is slow. Hold the file's end with a channel the test lets go of once the clean-up has been entered, so that it can only pass when the clean-up waited. 34 to 37 are in; this one goes on top, then FINISHED with the hash.
+
+## 21:53Z
+3c25c252 is agreed. With 38, and then it is over:
+39. window/main_window.rs:161-171: through `end_with` the test registers the real handlers of SIGTERM, SIGINT and SIGHUP for its whole process, and from then on the test binary ignores Ctrl+C and CI's cancel. Split the clean-up out of `end_with`, so that the test sets up only that.
+40. window/closing/quitting.rs:183-203: under a Wayland desktop `xvfb-run` leaves `WAYLAND_DISPLAY` set, and the test's window opens on the real desktop. Run the tests with `env -u WAYLAND_DISPLAY` wherever the repository runs them (Makefile, ci.yml), and say so where testing is described.
