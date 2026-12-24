@@ -1,5 +1,5 @@
-WORKING the whole set on the joined Desktop 0abd75f0
-2026-12-24T23:02:06Z
+WORKING the two red ones of the whole set
+2026-12-24T23:07:11Z
 
 ## `BadWindow` on claude/atlantis-join b810579e: gone
 A throwaway merge of b810579e with 13b77cbe, the joined Core 01d459cd, four boxes at once. Every scenario of `arrow_apps` and `arrow_window` 25 times: **200 of 200 passed**. Quiver never ended by itself, and no log holds an X error, not even one that was survived.
