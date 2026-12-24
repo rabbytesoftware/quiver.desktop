@@ -100,9 +100,15 @@ mod tests {
     fn each_version_of_an_app_has_its_own_extensions() {
         let library = library();
         for (namespace, expected) in [
-            ("github.com/x/app@stable", vec![library[4].clone(), library[2].clone()]),
+            (
+                "github.com/x/app@stable",
+                vec![library[4].clone(), library[2].clone()],
+            ),
             ("github.com/x/app@beta", vec![library[3].clone()]),
-            ("github.com/x/app", vec![library[4].clone(), library[2].clone()]),
+            (
+                "github.com/x/app",
+                vec![library[4].clone(), library[2].clone()],
+            ),
             ("github.com/x/app@gone", vec![]),
         ] {
             let page = AppPage {

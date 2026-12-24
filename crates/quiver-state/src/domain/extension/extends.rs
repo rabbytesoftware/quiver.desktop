@@ -14,7 +14,9 @@ impl Extends {
         accepts: &[AcceptedType],
     ) -> String {
         let accepted = accepts.iter().find(|kind| kind.key == self.extension_type);
-        accepted.map_or(&self.extension_type, |kind| &kind.label).clone()
+        accepted
+            .map_or(&self.extension_type, |kind| &kind.label)
+            .clone()
     }
 }
 

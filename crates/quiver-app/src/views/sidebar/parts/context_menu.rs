@@ -106,7 +106,11 @@ impl Sidebar {
                 MenuEntry::Item(tr.t(arrow::MENU_DETAILS)),
                 MenuEntry::Separator,
             ];
-            entries.extend(items.iter().map(|item| MenuEntry::Item(menu_label(item, &tr))));
+            entries.extend(
+                items
+                    .iter()
+                    .map(|item| MenuEntry::Item(menu_label(item, &tr))),
+            );
             let picked = popup(anchor, entries, cx).await;
             this.update(cx, |sidebar, cx| {
                 sidebar.menu_busy = false;

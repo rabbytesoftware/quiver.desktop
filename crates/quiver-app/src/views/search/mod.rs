@@ -151,7 +151,7 @@ mod tests {
                 query: "rust",
                 app_page: None,
                 library: &[],
-                    phase: state.phase,
+                phase: state.phase,
                 local: &state.local,
                 streamed: &state.streamed,
                 summary: state.summary.as_ref(),

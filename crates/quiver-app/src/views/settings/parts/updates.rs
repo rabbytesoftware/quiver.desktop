@@ -180,9 +180,9 @@ impl SettingsView {
                     message: failure.detail,
                 });
             }
-            Ok(other) => self
-                .app
-                .update(cx, |model, cx| starting::answered(model, request, other, cx)),
+            Ok(other) => self.app.update(cx, |model, cx| {
+                starting::answered(model, request, other, cx)
+            }),
             Err(err) => card.update_error = Some(to_failure(err)),
         }
         cx.notify();
@@ -350,8 +350,12 @@ pub fn update_rows(
 mod tests {
     use gpui::{AppContext, TestAppContext};
     use quiver_state::arrow_details::release_variables::{ReleaseFailure, ReleaseResolveErrorKind};
+    use quiver_state::core_api::Method;
+    use quiver_state::namespace::encode_uri_component;
+    use quiver_state::persistence::ArrowCatalogRecord;
     use quiver_state::settings::SettingsTab;
     use quiver_state::Error;
+    use serde_json::json;
 
     use super::*;
     use crate::views::starting::testing::core_app;
@@ -361,6 +365,32 @@ mod tests {
             status: None,
             message: message.into(),
         }
+    }
+
+    #[gpui::test]
+    async fn the_update_is_sent_for_the_version_in_the_library(cx: &mut TestAppContext) {
+        let (app, core) = core_app(cx);
+        let installed = format!("{QUIVER_CORE_NAMESPACE}@stable");
+        let encoded = encode_uri_component(&installed);
+        let row = json!({
+            "namespace": installed, "name": "Quiver Core", "state": "ready", "user_installed": true
+        });
+        core.route(Method::Get, &format!("/v0/arrow/{encoded}"), row);
+        core.route(
+            Method::Get,
+            &format!("/v0/arrow/{encoded}/manifest"),
+            json!({"namespace": QUIVER_CORE_NAMESPACE, "name": "Quiver Core", "targets": {}}),
+        );
+        app.update(cx, |model, _| {
+            model.services.arrows.show_rows(&[ArrowCatalogRecord {
+                namespace: installed.clone(),
+                ..ArrowCatalogRecord::default()
+            }]);
+        });
+        let view = cx.new(|cx| SettingsView::new(app, SettingsTab::Engine, cx));
+        view.update(cx, |view, cx| view.run_update(Which::Core, cx));
+        core.wait_call(Method::Post, &format!("/v0/runtime/{encoded}/update"))
+            .await;
     }
 
     #[gpui::test]

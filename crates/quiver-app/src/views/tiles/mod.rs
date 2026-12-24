@@ -157,3 +157,56 @@ fn tile_from_model(
         app.update(cx, |m, cx| m.navigate(route, cx));
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::prelude::*;
+    use gpui::{point, px, Context, Modifiers, TestAppContext, Window};
+    use quiver_state::arrow_details::RunState;
+    use quiver_state::core_api::Method;
+
+    use super::*;
+    use crate::views::starting::testing::{core_app, GAME, STOP_GAME};
+
+    const WIDTH: f32 = 200.;
+
+    struct OneTile {
+        app: Entity<AppModel>,
+    }
+
+    impl Render for OneTile {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            cx: &mut Context<Self>,
+        ) -> impl IntoElement {
+            let input = TileInput {
+                user_installed: true,
+                state: Some(RunState::Detached),
+                ..TileInput::arrow(GAME, "Game")
+            };
+            tile("test", &input, TileSize::Custom(WIDTH), &self.app, cx)
+        }
+    }
+
+    #[gpui::test]
+    async fn the_button_acts_on_the_version_shown_and_the_card_opens_its_page(
+        cx: &mut TestAppContext
+    ) {
+        let (app, core) = core_app(cx);
+        let shown = app.clone();
+        let (_, window) = cx.add_window_view(move |_, _| OneTile { app: shown });
+        window.run_until_parked();
+        window.simulate_click(point(px(WIDTH - 30.), px(22.)), Modifiers::none());
+        core.wait_call(Method::Post, STOP_GAME).await;
+        let route = |window: &gpui::VisualTestContext| {
+            app.read_with(window, |model, _| model.route().clone())
+        };
+        assert_eq!(route(window), Route::Home);
+        window.simulate_click(point(px(30.), px(60.)), Modifiers::none());
+        let page = Route::Arrow {
+            namespace: bare_namespace(GAME).to_owned(),
+        };
+        assert_eq!(route(window), page);
+    }
+}

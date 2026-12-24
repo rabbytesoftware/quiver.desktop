@@ -30,9 +30,9 @@ fn log_removal(
 ) {
     match answer {
         Ok(RemovalAnswer::Started | RemovalAnswer::StillGoing) => {}
-        Ok(
-            RemovalAnswer::ExtensionStays { message, .. } | RemovalAnswer::Refused(message),
-        ) => log::warn!("{namespace} stays installed: {message}"),
+        Ok(RemovalAnswer::ExtensionStays { message, .. } | RemovalAnswer::Refused(message)) => {
+            log::warn!("{namespace} stays installed: {message}")
+        }
         Err(err) => log::warn!("uninstalling {namespace} failed: {err}"),
     }
 }

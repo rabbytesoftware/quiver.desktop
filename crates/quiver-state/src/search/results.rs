@@ -86,11 +86,11 @@ fn facets(
 mod tests {
     use super::results_input::fixtures::{held, network, settled, summary};
     use super::*;
+    use crate::domain::AcceptedType;
     use crate::library::fixtures::{extension, plain};
     use crate::library::ListedArrow;
     use crate::search::narrow::{Facet, Selection};
     use crate::search::AppPage;
-    use crate::domain::AcceptedType;
 
     const APP: &str = "github.com/x/app@stable";
 

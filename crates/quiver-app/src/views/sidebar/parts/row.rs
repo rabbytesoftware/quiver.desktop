@@ -61,7 +61,11 @@ pub fn arrow_row(
         },
         FontFamily::Mono.family(),
     );
-    let (app, ns_click, ns_menu) = (sidebar.app.clone(), namespace.clone(), entry.namespace.clone());
+    let (app, ns_click, ns_menu) = (
+        sidebar.app.clone(),
+        namespace.clone(),
+        entry.namespace.clone(),
+    );
     let menu_state = cx.entity();
     let probe_id = format!("sidebar.row.{namespace}");
     div().h(px(40.)).py(px(2.)).child(

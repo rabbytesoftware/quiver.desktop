@@ -139,12 +139,7 @@ mod tests {
         answer: &[SearchEntry],
         selection: &Selection,
     ) -> FacetColumn {
-        offered_facets(
-            answer,
-            &[],
-            &["github.com"],
-            selection,
-        )
+        offered_facets(answer, &[], &["github.com"], selection)
     }
 
     #[test]

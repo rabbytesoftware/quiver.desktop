@@ -6,6 +6,14 @@ use crate::store::CatalogStatus;
 
 const REMOTE: &str = "remote-1";
 const CROWBAR: &str = "github.com/char2cs/crowbar@stable";
+const CROWBAR_NIGHTLY: &str = "github.com/char2cs/crowbar@nightly";
+
+fn example_library(selector: &str) -> serde_json::Value {
+    let example = include_str!("../../../tests/fixtures/contract/arrow_list.json");
+    let mut library: serde_json::Value = serde_json::from_str(example).unwrap();
+    library[0]["versions"][0]["ref"] = selector.into();
+    library
+}
 
 async fn wait_library(
     rig: &Rig,
@@ -84,22 +92,19 @@ async fn another_host_shows_its_own_library_and_none_of_the_arrows_of_the_last()
 #[tokio::test]
 async fn an_extension_is_never_listed_beside_its_app_even_when_the_app_is_replaced() {
     let rig = rig();
-    let library = include_str!("../../../tests/fixtures/contract/arrow_list.json");
-    rig.api
-        .route(Method::Get, LIST, serde_json::from_str(library).unwrap());
+    rig.api.route(Method::Get, LIST, example_library("stable"));
     let _l = rig.setup(None, true).await;
     rig.wait_arrows(|arrows| arrows.catalog() == CatalogStatus::Ready)
         .await;
     assert!(rig.library.store().snapshot().holds(CROWBAR));
     let arrow = rig.api.wait_stream("/v0/arrow", 0).await;
+    rig.api.route(Method::Get, LIST, example_library("nightly"));
     arrow.send_text(ARROW_UPSERTED);
-    rig.wait_arrows(|arrows| arrows.entry(CROWBAR).is_none())
-        .await;
     let mut changes = rig.library.store().subscribe();
-    while rig.library.store().snapshot().holds(CROWBAR) {
+    while !rig.library.store().snapshot().holds(CROWBAR_NIGHTLY) {
         changes.changed().await.unwrap();
     }
     let shown = rig.library.store().snapshot();
-    assert!(shown.holds("github.com/char2cs/crowbar@nightly"));
+    assert!(!shown.holds(CROWBAR));
     assert!(!shown.holds("github.com/acme/crowbar-jira@stable"));
 }

@@ -75,11 +75,7 @@ fn arrow_rows(
     };
     let mut rows = vec![SidebarRow::Arrow(Box::new(row.clone()))];
     if children == RowChildren::Shown {
-        rows.extend(
-            extensions
-                .into_iter()
-                .map(|child| child_row(&row, child)),
-        );
+        rows.extend(extensions.into_iter().map(|child| child_row(&row, child)));
     }
     rows
 }

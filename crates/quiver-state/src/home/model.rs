@@ -206,11 +206,7 @@ mod tests {
             state: ArrowState::Absent,
             ..entry("b", "b")
         };
-        let arrows = [
-            entry("a", "a"),
-            waiting,
-            extension("theme", "a", Some("a")),
-        ];
+        let arrows = [entry("a", "a"), waiting, extension("theme", "a", Some("a"))];
         for (remote, host) in [
             (RemoteControl::Off, None),
             (RemoteControl::On, Some("Workshop".to_owned())),

@@ -102,7 +102,10 @@ mod tests {
                 host_confidence: marks.level,
                 ..SearchEntry::default()
             };
-            assert_eq!([Marks::from(&row), Marks::from(&found)], [marks.clone(), marks]);
+            assert_eq!(
+                [Marks::from(&row), Marks::from(&found)],
+                [marks.clone(), marks]
+            );
         }
     }
 

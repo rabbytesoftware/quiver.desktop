@@ -35,7 +35,11 @@ mod tests {
                 resolved: true,
                 ..CollectionArrow::default()
             };
-            assert_eq!(is_member_installed(&member, &library), expected, "{namespace}");
+            assert_eq!(
+                is_member_installed(&member, &library),
+                expected,
+                "{namespace}"
+            );
         }
     }
 }

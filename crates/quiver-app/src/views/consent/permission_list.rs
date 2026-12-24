@@ -2,8 +2,7 @@ use gpui::prelude::*;
 use gpui::{div, px, App, Div, FontWeight, IntoElement};
 use quiver_state::consent::{ConsentGroup, ConsentPort};
 use quiver_state::i18n::Translator;
-use quiver_theme::Palette;
-use quiver_ui::ActiveQuiver;
+use quiver_ui::{ActiveQuiver, Palette};
 
 const TEXT_SIZE: f32 = 13.;
 const GROUP_GAP: f32 = 16.;
@@ -30,11 +29,10 @@ fn group(
     tr: &Translator,
     palette: &Palette,
 ) -> Div {
-    let service = shown.service.clone().map(|name| {
-        div()
-            .text_color(palette.muted_foreground)
-            .child(name)
-    });
+    let service = shown
+        .service
+        .clone()
+        .map(|name| div().text_color(palette.muted_foreground).child(name));
     div()
         .flex()
         .flex_col()

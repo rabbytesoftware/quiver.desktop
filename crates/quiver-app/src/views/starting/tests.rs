@@ -3,7 +3,7 @@ use quiver_state::arrow_app::ArrowWindowsState;
 use quiver_state::arrow_details::release_variables::{ReleaseFailure, ReleaseResolveErrorKind};
 use quiver_state::consent::ConsentQuestion;
 use quiver_state::core_api::Method;
-use quiver_state::domain::ArrowState;
+use quiver_state::domain::{ArrowState, RuntimeUpdate};
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::Error;
 
@@ -13,6 +13,7 @@ use crate::model::Route;
 use crate::views::consent::CONSENT_MODAL;
 
 const APP: &str = "github.com/char2cs/crowbar";
+const JIRA: &str = "github.com/acme/crowbar-jira@stable";
 const UNINSTALL_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/uninstall";
 
 fn starting_here(namespace: &str) -> ArrowWindowsState {
@@ -46,8 +47,18 @@ fn each_answer_leads_where_it_should(cx: &mut TestAppContext) {
         detail: String::new(),
     };
     for (answer, route, asks, hosting) in [
-        (Ok(StartAnswer::Sent), Route::Home, false, starting_here(GAME)),
-        (Ok(StartAnswer::UpToDate), Route::Home, false, nothing_started.clone()),
+        (
+            Ok(StartAnswer::Sent),
+            Route::Home,
+            false,
+            starting_here(GAME),
+        ),
+        (
+            Ok(StartAnswer::UpToDate),
+            Route::Home,
+            false,
+            nothing_started.clone(),
+        ),
         (
             Ok(StartAnswer::AskConsent(question())),
             Route::Home,
@@ -132,14 +143,16 @@ fn uninstalling_an_app_with_extensions_opens_its_page(cx: &mut TestAppContext) {
     app.update(cx, |model, _| {
         let row = |namespace: &str, parent: Option<String>| ArrowCatalogRecord {
             namespace: namespace.into(),
-            state: Some(ArrowState::Ready),
             parent,
             ..ArrowCatalogRecord::default()
         };
-        model.services.arrows.show_rows(&[
-            row(&owned, None),
-            row("github.com/acme/crowbar-jira@stable", Some(owned.clone())),
-        ]);
+        let arrows = &model.services.arrows;
+        arrows.show_rows(&[row(&owned, None), row(JIRA, Some(owned.clone()))]);
+        arrows.seed_initial_state(RuntimeUpdate {
+            namespace: JIRA.into(),
+            state: ArrowState::Ready,
+            ..RuntimeUpdate::default()
+        });
     });
     cx.update(|cx| run(&app, &owned, ArrowActionKind::Uninstall, cx));
     app.read_with(cx, |model, _| assert_eq!(model.route(), &page_of(APP)));

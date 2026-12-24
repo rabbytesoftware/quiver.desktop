@@ -74,9 +74,7 @@ pub(super) fn count_values<'a>(
     kind: FacetKind,
 ) -> BTreeMap<&'a str, usize> {
     let mut counts = BTreeMap::new();
-    let values = entries
-        .iter()
-        .flat_map(|entry| values_of(entry, kind));
+    let values = entries.iter().flat_map(|entry| values_of(entry, kind));
     for value in values {
         *counts.entry(value).or_default() += 1;
     }
