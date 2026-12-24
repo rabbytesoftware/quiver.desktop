@@ -29,6 +29,7 @@ impl Render for FirstLaunchView {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         div()
+            .debug_selector(|| SCREEN.into())
             .relative()
             .size_full()
             .flex()

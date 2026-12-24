@@ -93,7 +93,7 @@ fn is_discover_with_nothing_behind(
 #[gpui::test]
 fn the_card_stands_in_the_middle_of_the_page(cx: &mut TestAppContext) {
     let (_, cx) = open(cx);
-    let page = cx.debug_bounds("page").unwrap();
+    let page = cx.debug_bounds("first-launch").unwrap();
     let card = cx.debug_bounds(CARD).unwrap();
     assert_eq!(card.size.width, px(326.0));
     assert_eq!(card.center(), page.center());
