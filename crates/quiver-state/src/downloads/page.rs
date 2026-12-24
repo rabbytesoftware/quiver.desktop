@@ -42,10 +42,9 @@ fn current_job(downloads: &HostDownloads) -> Option<&DownloadJob> {
 }
 
 pub fn current_share(downloads: &HostDownloads) -> Option<f32> {
-    let job = current_job(downloads)?;
-    let paused = downloads.is_paused(job);
-    let facts = DownloadFacts::of(job, downloads.progress.as_ref(), paused);
-    share_of(facts.received, facts.total)
+    let job = current_job(downloads).filter(|job| !downloads.is_paused(job))?;
+    let facts = DownloadFacts::of(job, downloads.progress.as_ref(), false);
+    Some(share_of(facts.received, facts.total).unwrap_or_default())
 }
 
 pub fn downloads_page(

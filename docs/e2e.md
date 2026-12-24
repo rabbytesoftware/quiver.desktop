@@ -83,6 +83,9 @@ freshly seeded stand-in, and `QUIVER_E2E_TEST_NAME`). Ids the views report are l
 suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `connection.ready:<id>`,
 `route:<path>`.
 
+The tabs of the sidebar are `sidebar.mode.{discover,library,downloads}` (state `selected`). Only the page of a
+tab lights it.
+
 ### Ids of the list pages
 
 `<ns>` is the namespace without its version.

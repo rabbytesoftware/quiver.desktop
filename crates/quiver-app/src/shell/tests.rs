@@ -29,11 +29,11 @@ fn the_page_of_settings_follows_the_route_and_keeps_the_focus(cx: &mut TestAppCo
         app.read_with(cx, |app, _| app.route().clone())
     };
     let of = |tab| Route::Settings { tab };
-    press("sidebar.tab.remote", cx);
+    app.update(cx, |app, cx| app.navigate(of(SettingsTab::Remote), cx));
     assert_eq!(shown(cx), of(SettingsTab::Remote));
     press("settings.tab.general", cx);
     assert_eq!(shown(cx), of(SettingsTab::General));
-    press("sidebar.tab.remote", cx);
+    app.update(cx, |app, cx| app.navigate(of(SettingsTab::Remote), cx));
     assert_eq!(shown(cx), of(SettingsTab::Remote));
     app.update(cx, |app, cx| app.navigate(of(SettingsTab::General), cx));
     cx.run_until_parked();

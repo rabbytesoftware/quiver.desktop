@@ -5,7 +5,6 @@ use gpui::{div, px, Context, Div, Window};
 use quiver_state::i18n::en::{nav, sidebar as keys};
 use quiver_state::settings::SettingsTab;
 use quiver_state::shell::SidebarSide;
-use quiver_state::sidebar::active_destination;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{overview_opening, tooltip, FootButton, IconButton, IconButtonLook, IconName};
 
@@ -81,8 +80,7 @@ fn settings_button(
 ) -> IconButton {
     let model = sidebar.app.read(cx);
     let label = model.t(nav::SETTINGS);
-    let is_shown = matches!(model.route(), Route::Settings { .. })
-        && active_destination(&model.route().path()).is_none();
+    let is_shown = matches!(model.route(), Route::Settings { .. });
     let state = match is_shown {
         true => "selected",
         false => "",

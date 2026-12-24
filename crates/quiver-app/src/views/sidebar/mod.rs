@@ -3,7 +3,7 @@ mod header;
 mod hosts;
 mod library;
 mod menus;
-mod parts;
+mod modes;
 mod search;
 #[cfg(test)]
 mod testing;
@@ -54,6 +54,7 @@ impl Sidebar {
         let core_versions = app.read(cx).core_versions.clone();
         observe_store(cx, &core_versions);
         follow_store(cx, services.status.store(), Self::read_library);
+        observe_store(cx, services.downloads.store());
         observe_store(cx, services.connections.store());
         let crossing = app.read(cx).crossing.clone();
         follow_store(cx, &crossing, Self::follow_crossing);
@@ -158,7 +159,7 @@ impl Render for Sidebar {
         empty_place(area, cx)
             .child(header::header(self, window, cx))
             .child(search::search(self, cx))
-            .child(parts::tabs(self, cx))
+            .child(modes::modes(self, window, cx))
             .child(self.tree_area(window, cx))
             .child(footer::footer(self, window, cx))
     }
