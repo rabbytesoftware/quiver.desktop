@@ -34,7 +34,7 @@ The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`,
 | --- | --- |
 | `src-tauri/src/connection/*` (local, remote, manager, proxy, bridge, transports) | `quiver-core-client` |
 | `src-tauri/src/console.rs` | `quiver-core-client::console`, `quiver-state::console` |
-| `src-tauri/src/arrow_app/*` | `quiver-arrow-host` + `quiver-app/src/services/arrow_windows` |
+| `src-tauri/src/arrow_app/*` | `quiver-arrow-host` + `quiver-app/src/services/arrow_windows` + `quiver-app/src/arrow_windows` |
 | `src-tauri/src/release/*`, `build.rs` | `quiver-release` |
 | `src-tauri/src/fdlimit`, window config | `quiver-platform`, `quiver-app/src/window` |
 | `src-tauri/src/menu.rs` | `quiver-app/src/menu`, `quiver-app/src/services/native_menu` |
@@ -74,14 +74,28 @@ are compared as JSON. Requests are compared the other way: what Desktop sends mu
 
 ## Arrow apps
 
-Arrow apps render in a wry child webview (`quiver-app/src/services/arrow_windows/embedded`). It lies in a window of
-its own (`services/arrow_windows/own_window`) or, until the views stop using it, over the main window's pane body.
-See `docs/arrow-apps.md` and `docs/decision-log.md`.
+Arrow apps render in a wry child webview (`quiver-app/src/services/arrow_windows/embedded`). The webview lies in a
+window of its own (`quiver-app/src/arrow_windows`) or, until the screens open those windows, over the main window's pane
+body. See `docs/arrow-apps.md` and `docs/decision-log.md`.
 
-- `arrow_windows/mod.rs`: the supervisor. `embedded/`: makes and moves the pages. `embedded/native/`: one file for
-  each system, all with the same functions.
-- `embedded/`'s rules without a window are in files with tests: `frame.rs`, `curtain.rs`, `chords.rs`, `page_reply.rs`.
-- What touches AppKit, X11 or Win32 directly is in `quiver-platform` (`macos/`, `linux/`, `windows/`).
+| Part of `quiver-app/src` | What it does |
+| --- | --- |
+| `arrow_windows/` | `OwnWindows`: one window for each arrow, what closing it does, and what a failed page does |
+| `services/arrow_windows/` | The supervisor of the pages: one `Window` record and one pump for each |
+| `services/arrow_windows/embedded/` | Makes the pages. `launch.rs` and `pages.rs` meet through `PageJob` on the page thread |
+| `embedded/page/` | One page. `gate.rs` decides what a page may load, say and ask for |
+| `embedded/native/` | One file or folder for each system, all with the same functions |
+
+The layers go one way: `services`, then `window`, then `menu`, then `arrow_windows`. `services` knows no window and no
+menu: a page asks through a channel, and a native menu is given its light or dark by the caller.
+
+`quiver-platform` holds what touches AppKit, X11 or Win32 and has no GPUI (`macos/`, `linux/`, `windows/`). `quiver-app`
+touches a system directly in four places, because each needs a type of wry, muda or GTK:
+
+- `embedded/parent/x11_lookup.rs`: Xlib, to find a window of this process.
+- `embedded/native/windows.rs`: WebView2, for the shortcuts and for a page that closes itself.
+- `embedded/native/linux/` and `embedded/photograph.rs`: GTK, gdkx11 and WebKitGTK.
+- `services/native_menu/`: the system's menu, through muda or GTK.
 
 ## Windows
 
@@ -89,19 +103,22 @@ See `docs/arrow-apps.md` and `docs/decision-log.md`.
 
 | Part | What it does |
 | --- | --- |
+| `open.rs`, `window_plan.rs` | One way to open a window, for the main one and for an arrow's |
+| `main_window.rs` | What only the main window has: the shell, the end of Quiver |
 | `backing.rs` | See-through on macOS and Windows, opaque on Linux |
 | `blur.rs` | macOS: the blur view, in the app's light or dark |
 | `mode.rs` | Light or dark: the person's choice, or the system's while Quiver runs |
-| `memory.rs` | Size, place, screen and maximized, under `quiver-window` and `quiver-window:<namespace>` |
-| `open_windows.rs` | One way to close a window, for its button and for the shortcut |
-| `quitting.rs` | One way out, for Quit, the main window's close and a termination signal |
+| `placing/` | Size, place, screen and maximized, under `quiver-window` and `quiver-window:<namespace>` |
+| `closing/` | One way to close a window, by the person or by Quiver, and one way out of Quiver |
 | `window_buttons.rs` | macOS: the traffic lights in the middle of a header, 44 px or 46 px high |
 | `presenting.rs` | Windows: the switch that turns composition off. It is off |
 
-A window's root paints nothing. What shows behind the content is the theme's to paint.
+A window's root paints nothing. What shows behind the content is the theme's to paint. A new window that would lie
+exactly on another opens 24 px further down and to the right.
 
 Closing the main window or quitting closes the arrows' windows first, sends no Stop, and ends the Core that Quiver
-started. A Core that Quiver only found is left alone.
+started. A Core that Quiver only found is left alone. The first Ctrl+C or termination signal quits that way. A second
+one ends the process at once, for a quit that hangs. A terminal that hangs up is never a second one.
 
 ## E2E
 
