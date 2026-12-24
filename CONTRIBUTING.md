@@ -26,8 +26,9 @@ the working agreement. `make gate` is what CI enforces.
 - Tests sit next to the code (`#[cfg(test)]`); integration tests in each crate's `tests/`.
   No sleeps: wait on a signal.
 - On Linux some tests open a window. `xvfb-run` leaves `WAYLAND_DISPLAY` set, so under Wayland that window would open on
-  your own desktop. Run them with `env -u WAYLAND_DISPLAY xvfb-run -a cargo test --workspace`. `make test` takes the
-  variable away too.
+  your own desktop. `make test` takes the variable away. Without a display run them with
+  `env -u WAYLAND_DISPLAY xvfb-run -a -s '-screen 0 1280x1024x24 -noreset' cargo test --workspace`. Without `-noreset`
+  Xvfb starts anew whenever its last client leaves, and refuses a test that connects just then.
 
 ## End-to-end tests
 
