@@ -1,3 +1,5 @@
+mod update_ids;
+
 use gpui::{App, Entity, SharedString};
 use quiver_state::i18n::en::{arrow, settings as keys};
 use quiver_state::i18n::Translator;
@@ -6,6 +8,8 @@ use quiver_ui::{Button, IconName};
 
 use super::core::CoreSettings;
 use super::rows::action_button;
+
+pub(super) use self::update_ids::UpdateIds;
 
 pub(super) fn words_of(
     note: &UpdateNote,
@@ -20,7 +24,7 @@ pub(super) fn words_of(
 }
 
 pub(super) struct PartUpdates<'a> {
-    pub id: &'static str,
+    pub ids: UpdateIds,
     pub part: QuiverPart,
     pub rows: &'a UpdateRows,
     pub core: &'a Entity<CoreSettings>,
@@ -28,10 +32,13 @@ pub(super) struct PartUpdates<'a> {
 }
 
 impl PartUpdates<'_> {
-    pub fn check_button(&self) -> Button {
+    pub fn check_button(
+        &self,
+        id: &'static str,
+    ) -> Button {
         let label = self.translator.t(keys::ENGINE_SELF_UPDATE_CHECK);
         self.button(
-            "check",
+            id,
             label,
             IconName::ArrowClockwise,
             self.rows.can_check,
@@ -42,7 +49,7 @@ impl PartUpdates<'_> {
     pub fn retry_button(&self) -> Option<Button> {
         let step = self.rows.retry?;
         let label = self.translator.t(arrow::UPDATE_RETRY);
-        Some(self.button("retry", label, IconName::ArrowClockwise, true, step))
+        Some(self.button(self.ids.retry, label, IconName::ArrowClockwise, true, step))
     }
 
     pub fn update_button(&self) -> Option<Button> {
@@ -53,7 +60,7 @@ impl PartUpdates<'_> {
             false => arrow::ACTION_UPDATING,
         });
         Some(self.button(
-            "update",
+            self.ids.update,
             label,
             IconName::DownloadSimple,
             can_update,
@@ -63,7 +70,7 @@ impl PartUpdates<'_> {
 
     fn button(
         &self,
-        name: &str,
+        id: &'static str,
         label: String,
         icon: IconName,
         is_enabled: bool,
@@ -73,6 +80,6 @@ impl PartUpdates<'_> {
         let act = move |_: &mut gpui::Window, cx: &mut App| {
             core.update(cx, |core, cx| core.take(step, part, cx));
         };
-        action_button(format!("{}.{name}", self.id), icon, label, is_enabled, act)
+        action_button(id, icon, label, is_enabled, act)
     }
 }

@@ -9,7 +9,7 @@ use quiver_state::settings::{QuiverPart, UpdateStep};
 use quiver_ui::inspect::Kind;
 use quiver_ui::{Button, IconName, Select, SelectOption};
 
-use super::part_updates::{words_of, PartUpdates};
+use super::part_updates::{words_of, PartUpdates, UpdateIds};
 use super::rows::{action_button, reported, value_text, SettingRow, SettingSection};
 use super::SettingsView;
 use crate::model::{desktop_build, AppModel};
@@ -75,6 +75,19 @@ fn face_of(part: QuiverPart) -> (&'static str, Key) {
     }
 }
 
+fn update_ids_of(part: QuiverPart) -> UpdateIds {
+    match part {
+        QuiverPart::Desktop => UpdateIds {
+            retry: "settings.about.desktop.retry",
+            update: "settings.about.desktop.update",
+        },
+        QuiverPart::Core => UpdateIds {
+            retry: "settings.about.core.retry",
+            update: "settings.about.core.update",
+        },
+    }
+}
+
 fn build_of(
     part: QuiverPart,
     app: &AppModel,
@@ -102,7 +115,7 @@ fn part_row(
         return row;
     };
     let updates = PartUpdates {
-        id,
+        ids: update_ids_of(part),
         part,
         rows: &rows,
         core: &view.core,

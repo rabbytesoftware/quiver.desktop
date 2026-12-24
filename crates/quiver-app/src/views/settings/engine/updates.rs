@@ -7,7 +7,7 @@ use quiver_ui::inspect::Kind;
 use quiver_ui::{IconName, Select, SelectOption};
 use serde_json::{json, Value};
 
-use crate::views::settings::part_updates::{words_of, PartUpdates};
+use crate::views::settings::part_updates::{words_of, PartUpdates, UpdateIds};
 use crate::views::settings::rows::{
     action_button, reported, value_text, SettingRow, SettingSection,
 };
@@ -16,9 +16,11 @@ use crate::views::settings::SettingsView;
 const CHANNEL: &str = "settings.engine.channel";
 const CHANNEL_SELECT: &str = "settings.engine.channel-select";
 const CHANNEL_RETRY: &str = "settings.engine.channel.retry";
-const CORE: &str = "settings.core";
-const INSTALLED: &str = "settings.core.installed";
-const AVAILABLE: &str = "settings.core.available";
+const CHECK: &str = "settings.core.check";
+const UPDATE_IDS: UpdateIds = UpdateIds {
+    retry: "settings.core.retry",
+    update: "settings.core.update",
+};
 const ACTIONS: &str = "settings.core.actions";
 
 fn tracking(channel: Value) -> Value {
@@ -103,12 +105,13 @@ fn core_rows(
     cx: &App,
 ) -> [SettingRow; 3] {
     let app = view.app.read(cx);
-    let version = |id: &'static str, label, version: &Option<String>, otherwise| {
+    let version = |name, label, version: &Option<String>, otherwise| {
         let version = version.clone().unwrap_or_else(|| app.t(otherwise));
-        SettingRow::new(id, app.t(label)).child(value_text(format!("{id}.value"), version, cx))
+        let value = value_text(format!("settings.core.{name}.value"), version, cx);
+        SettingRow::new(format!("settings.core.{name}"), app.t(label)).child(value)
     };
     let updates = PartUpdates {
-        id: CORE,
+        ids: UPDATE_IDS,
         part: QuiverPart::Core,
         rows,
         core: &view.core,
@@ -116,17 +119,17 @@ fn core_rows(
     };
     let actions = SettingRow::new(ACTIONS, app.t(screens::SETTINGS_ABOUT_CORE))
         .children(updates.retry_button())
-        .child(updates.check_button())
+        .child(updates.check_button(CHECK))
         .children(updates.update_button());
     [
         version(
-            INSTALLED,
+            "installed",
             keys::ENGINE_SELF_UPDATE_INSTALLED,
             &rows.installed,
             keys::ENGINE_SELF_UPDATE_UNKNOWN,
         ),
         version(
-            AVAILABLE,
+            "available",
             keys::ENGINE_SELF_UPDATE_AVAILABLE,
             &rows.available,
             keys::ENGINE_SELF_UPDATE_CURRENT,
