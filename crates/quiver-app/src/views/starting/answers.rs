@@ -21,7 +21,7 @@ pub fn answered(
     cx: &mut Context<AppModel>,
 ) {
     match answer {
-        StartAnswer::Sent | StartAnswer::UpToDate => {}
+        StartAnswer::Sent | StartAnswer::UnderWay | StartAnswer::UpToDate => {}
         StartAnswer::AskConsent(question) => consent::open(model, request, question, cx),
         StartAnswer::OpenParent(parent) => open_page(model, &parent, cx),
         StartAnswer::OtherPlatform(_)

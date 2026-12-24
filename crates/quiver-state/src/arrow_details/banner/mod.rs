@@ -17,6 +17,7 @@ pub use custom_method::{custom_methods, CustomMethod};
 pub use job_failure::JobFailure;
 pub use job_progress::{has_started, job_block};
 pub use methods::{inspected_methods, InspectedMethod};
+pub(in crate::arrow_details) use progress::method_of;
 pub use progress::run_block;
 pub use progress_block::ProgressBlock;
 pub use situation::Situation;

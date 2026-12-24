@@ -1,3 +1,4 @@
+mod failures;
 mod fake_release;
 mod hosts;
 mod own_release;

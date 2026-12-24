@@ -3,6 +3,7 @@ use std::sync::Arc;
 use super::attempt::Attempt;
 use super::{OwnRelease, StartAnswer, StartRequest};
 use crate::arrow_details::banner::UNINSTALL;
+use crate::arrow_details::tries::{Tried, Tries, TryFailure};
 use crate::core_api::CoreApi;
 use crate::domain::ArrowDetail;
 use crate::extensions::{removal_answer, RemovalAnswer};
@@ -22,6 +23,7 @@ pub struct Starts {
     pub(super) saved: SavedSettings,
     pub(super) queries: QueryClient,
     pub(super) release: Arc<dyn OwnRelease>,
+    tries: Tries,
 }
 
 impl Starts {
@@ -40,7 +42,12 @@ impl Starts {
             saved,
             queries,
             release,
+            tries: Tries::default(),
         }
+    }
+
+    pub fn tries(&self) -> &Tries {
+        &self.tries
     }
 
     pub(super) fn still_on(
@@ -93,7 +100,7 @@ impl Starts {
         self.arrows.refresh_catalog();
     }
 
-    pub async fn start(
+    async fn attempt(
         &self,
         request: &StartRequest,
     ) -> Result<StartAnswer> {
@@ -101,13 +108,30 @@ impl Starts {
         Attempt::new(self, request, api).run().await
     }
 
-    pub async fn uninstall(
+    pub async fn start(
+        &self,
+        request: &StartRequest,
+    ) -> Result<StartAnswer> {
+        self.still_on(&request.host)?;
+        let tried = Tried::Action(request.action.clone());
+        let Some(turn) = self.tries.begin(&request.host, &request.namespace, tried) else {
+            return Ok(StartAnswer::UnderWay);
+        };
+        let answer = self.attempt(request).await;
+        turn.end(TryFailure::of_start(&answer));
+        answer
+    }
+
+    async fn remove(
         &self,
         host: &str,
         namespace: &str,
     ) -> Result<RemovalAnswer> {
         let api = self.pinned_to(host).await?;
         let detail = fetch_arrow_detail(api.as_ref(), namespace).await?;
+        if Tried::Uninstall.is_running_in(&detail) {
+            return Ok(RemovalAnswer::StillGoing);
+        }
         let variables = self.values_to_end(host, &detail).await;
         self.still_on(host)?;
         let answer = Mutations::new(api, self.queries.clone())
@@ -115,6 +139,45 @@ impl Starts {
             .await;
         self.queries.invalidate(&arrow_detail_prefix());
         Ok(removal_answer(&self.arrows.entries(), answer))
+    }
+
+    pub async fn uninstall(
+        &self,
+        host: &str,
+        namespace: &str,
+    ) -> Result<RemovalAnswer> {
+        self.still_on(host)?;
+        let Some(turn) = self.tries.begin(host, namespace, Tried::Uninstall) else {
+            return Ok(RemovalAnswer::StillGoing);
+        };
+        let answer = self.remove(host, namespace).await;
+        turn.end(TryFailure::of_removal(&answer));
+        answer
+    }
+
+    async fn leave(
+        &self,
+        host: &str,
+        namespace: &str,
+    ) -> Result<()> {
+        let api = self.pinned_to(host).await?;
+        Mutations::new(api, self.queries.clone())
+            .remove_arrow(namespace)
+            .await
+    }
+
+    pub async fn remove_from_library(
+        &self,
+        host: &str,
+        namespace: &str,
+    ) -> Result<()> {
+        self.still_on(host)?;
+        let Some(turn) = self.tries.begin(host, namespace, Tried::RemoveFromLibrary) else {
+            return Ok(());
+        };
+        let answer = self.leave(host, namespace).await;
+        turn.end(TryFailure::of_leaving(&answer));
+        answer
     }
 }
 

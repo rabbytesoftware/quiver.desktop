@@ -5,6 +5,7 @@ use crate::consent::ConsentQuestion;
 #[derive(Debug, Clone, PartialEq)]
 pub enum StartAnswer {
     Sent,
+    UnderWay,
     UpToDate,
     AskConsent(ConsentQuestion),
     OtherPlatform(String),

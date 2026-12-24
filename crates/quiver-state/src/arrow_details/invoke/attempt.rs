@@ -3,6 +3,7 @@ use std::sync::Arc;
 use super::checks::{adds_to_library, parent_to_open};
 use super::{StartAnswer, StartRequest, Starts};
 use crate::arrow_details::banner::{Action, StepPreview};
+use crate::arrow_details::tries::Tried;
 use crate::arrow_details::variable_form::invalid_fields;
 use crate::core_api::CoreApi;
 use crate::domain::ArrowDetail;
@@ -139,6 +140,9 @@ impl<'a> Attempt<'a> {
 
     pub(super) async fn run(&self) -> Result<StartAnswer> {
         let detail = fetch_arrow_detail(self.api.as_ref(), &self.request.namespace).await?;
+        if Tried::Action(self.request.action.clone()).is_running_in(&detail) {
+            return Ok(StartAnswer::UnderWay);
+        }
         if let Some(answer) = self.check(&detail).await {
             return Ok(answer);
         }

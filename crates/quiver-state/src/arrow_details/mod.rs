@@ -12,6 +12,7 @@ pub mod old_page;
 pub mod platform;
 pub mod removal;
 pub mod status;
+pub mod tries;
 pub mod usage;
 pub mod variable_form;
 pub mod version;

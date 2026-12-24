@@ -7,7 +7,7 @@ use crate::i18n::Translator;
 
 const HALF_A_STEP: f32 = 0.5;
 
-pub(super) fn method_of(run: &ActiveRun) -> &str {
+pub(in crate::arrow_details) fn method_of(run: &ActiveRun) -> &str {
     run.method.trim_start_matches('_')
 }
 

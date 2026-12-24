@@ -64,7 +64,7 @@ fn finish(
     answer: quiver_state::Result<StartAnswer>,
     cx: &mut gpui::Context<AppModel>,
 ) {
-    let was_sent = matches!(answer, Ok(StartAnswer::Sent));
+    let was_sent = matches!(answer, Ok(StartAnswer::Sent | StartAnswer::UnderWay));
     if opens_a_window(&request) && !was_sent {
         model.hosting.start_failed(&request.namespace);
     }

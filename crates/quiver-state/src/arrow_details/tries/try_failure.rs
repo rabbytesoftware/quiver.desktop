@@ -1,0 +1,139 @@
+use crate::arrow_details::invoke::StartAnswer;
+use crate::arrow_details::release_variables::ReleaseFailure;
+use crate::arrow_details::variable_form::FieldError;
+use crate::extensions::RemovalAnswer;
+use crate::{Error, Result};
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum TryFailure {
+    Refused(String),
+    OtherPlatform(String),
+    FixValues(Vec<(String, FieldError)>),
+    ReleaseFailed(ReleaseFailure),
+}
+
+impl TryFailure {
+    fn of_error(err: &Error) -> Option<Self> {
+        (*err != Error::HostChanged).then(|| Self::Refused(err.to_string()))
+    }
+
+    pub fn of_start(answer: &Result<StartAnswer>) -> Option<Self> {
+        match answer {
+            Err(err) => Self::of_error(err),
+            Ok(StartAnswer::OtherPlatform(platform)) => Some(Self::OtherPlatform(platform.clone())),
+            Ok(StartAnswer::FixValues(fields)) => Some(Self::FixValues(fields.clone())),
+            Ok(StartAnswer::ReleaseFailed(failure)) => Some(Self::ReleaseFailed(failure.clone())),
+            Ok(
+                StartAnswer::Sent
+                | StartAnswer::UnderWay
+                | StartAnswer::UpToDate
+                | StartAnswer::AskConsent(_)
+                | StartAnswer::OpenParent(_),
+            ) => None,
+        }
+    }
+
+    pub fn of_removal(answer: &Result<RemovalAnswer>) -> Option<Self> {
+        match answer {
+            Err(err) => Self::of_error(err),
+            Ok(RemovalAnswer::Refused(message) | RemovalAnswer::ExtensionStays { message, .. }) => {
+                Some(Self::Refused(message.clone()))
+            }
+            Ok(RemovalAnswer::Started | RemovalAnswer::StillGoing) => None,
+        }
+    }
+
+    pub fn of_leaving(answer: &Result<()>) -> Option<Self> {
+        answer.as_ref().err().and_then(Self::of_error)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arrow_details::banner::Action;
+    use crate::arrow_details::release_variables::ReleaseResolveErrorKind;
+    use crate::consent::ConsentQuestion;
+    use crate::core_api::ApiError;
+
+    fn refused() -> Error {
+        Error::Api(ApiError::new("a service cannot start", 422))
+    }
+
+    fn said() -> Option<TryFailure> {
+        Some(TryFailure::Refused("a service cannot start".into()))
+    }
+
+    fn offline() -> ReleaseFailure {
+        ReleaseFailure {
+            kind: ReleaseResolveErrorKind::Offline,
+            detail: "no connection".into(),
+        }
+    }
+
+    #[test]
+    fn a_start_failed_when_core_or_a_check_before_it_refused() {
+        let question = ConsentQuestion {
+            arrow: "Game".into(),
+            action: Action::Start,
+            groups: vec![],
+            permissions: vec![],
+        };
+        let fields = vec![("PORT".to_string(), FieldError::NotANumber)];
+        for (answer, expected) in [
+            (Err(refused()), said()),
+            (Err(Error::HostChanged), None),
+            (
+                Ok(StartAnswer::OtherPlatform("linux/arm64".into())),
+                Some(TryFailure::OtherPlatform("linux/arm64".into())),
+            ),
+            (
+                Ok(StartAnswer::FixValues(fields.clone())),
+                Some(TryFailure::FixValues(fields)),
+            ),
+            (
+                Ok(StartAnswer::ReleaseFailed(offline())),
+                Some(TryFailure::ReleaseFailed(offline())),
+            ),
+            (Ok(StartAnswer::Sent), None),
+            (Ok(StartAnswer::UnderWay), None),
+            (Ok(StartAnswer::UpToDate), None),
+            (Ok(StartAnswer::AskConsent(question)), None),
+            (Ok(StartAnswer::OpenParent("app".into())), None),
+        ] {
+            assert_eq!(TryFailure::of_start(&answer), expected, "{answer:?}");
+        }
+    }
+
+    #[test]
+    fn giving_up_waiting_for_an_uninstall_is_no_failure() {
+        let stays = RemovalAnswer::ExtensionStays {
+            extensions: vec!["Linear".into()],
+            message: "a service cannot start".into(),
+        };
+        for (answer, expected) in [
+            (Err(refused()), said()),
+            (Err(Error::HostChanged), None),
+            (Ok(stays), said()),
+            (
+                Ok(RemovalAnswer::Refused("a service cannot start".into())),
+                said(),
+            ),
+            (Ok(RemovalAnswer::Started), None),
+            (Ok(RemovalAnswer::StillGoing), None),
+        ] {
+            assert_eq!(TryFailure::of_removal(&answer), expected, "{answer:?}");
+        }
+    }
+
+    #[test]
+    fn leaving_the_library_fails_only_with_an_error() {
+        for (answer, expected) in [
+            (Ok(()), None),
+            (Err(refused()), said()),
+            (Err(Error::HostChanged), None),
+        ] {
+            assert_eq!(TryFailure::of_leaving(&answer), expected, "{answer:?}");
+        }
+    }
+}
