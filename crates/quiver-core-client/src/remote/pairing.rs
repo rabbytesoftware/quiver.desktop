@@ -5,13 +5,6 @@ use serde::{Deserialize, Serialize};
 use crate::transport::Transport;
 use crate::{Error, Result};
 
-/// Exchanges a one-time device-pairing code for a long-lived bearer token.
-///
-/// Only meaningful against a `tcp://`-bound core -- a `unix://` daemon has no
-/// auth surface at all, so nothing calls this on the local path. The caller
-/// passes a throwaway, TOKENLESS transport pointed at the candidate URL:
-/// there is nothing to authenticate with yet, since the token this call
-/// returns is the only one that will ever exist for this pairing.
 pub async fn redeem_pairing_code(
     transport: &dyn Transport,
     code: &str,
@@ -47,10 +40,7 @@ pub async fn redeem_pairing_code(
         .body(body)
         .map_err(|e| Error::Pairing(format!("pairing: build request: {e}")))?;
 
-    let resp = transport
-        .request(req)
-        .await
-        .map_err(|e| Error::Pairing(format!("pairing: {e}")))?;
+    let resp = transport.request(req).await.map_err(refused)?;
 
     if !resp.status().is_success() {
         return Err(Error::Pairing(format!(
@@ -66,4 +56,11 @@ pub async fn redeem_pairing_code(
         .data
         .map(|d| d.token)
         .ok_or_else(|| Error::Pairing("pairing failed: no token in response".into()))
+}
+
+fn refused(error: Error) -> Error {
+    match error {
+        Error::Certificate { .. } => error,
+        _ => Error::Pairing(format!("pairing: {error}")),
+    }
 }

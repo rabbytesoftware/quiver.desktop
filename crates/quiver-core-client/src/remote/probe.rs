@@ -35,16 +35,6 @@ fn health_request() -> Result<::http::Request<Vec<u8>>> {
         .map_err(|e| Error::Health(e.to_string()))
 }
 
-/// Is this peer answering right now? The probe half of [`RemoteConnection::start`],
-/// lifted out of it so it can be driven without an `EventSink` — `start`'s other
-/// job is emitting status, which needs one.
-///
-/// Bounded by [`HEALTH_TIMEOUT`]. The unbounded version of this call is the one
-/// that wedged the app: a peer that completed a TCP handshake and then said
-/// nothing left it pending forever, under `ConnectionManager`'s write lock.
-/// The lock is gone (see `manager::ConnectionManager::switch_to`) and so is the
-/// unboundedness — either alone would have been half a fix, because a switch
-/// that never returns is still a switch the user cannot escape.
 pub async fn probe_health(transport: &dyn Transport) -> Result<()> {
     let req = health_request()?;
     match tokio::time::timeout(HEALTH_TIMEOUT, transport.request(req)).await {
@@ -53,6 +43,7 @@ pub async fn probe_health(transport: &dyn Transport) -> Result<()> {
             "health check returned status {}",
             resp.status()
         ))),
+        Ok(Err(refused @ Error::Certificate { .. })) => Err(refused),
         Ok(Err(e)) => Err(Error::Health(format!("health check failed: {e}"))),
         Err(_) => Err(Error::Health(format!(
             "health check timed out after {}ms",

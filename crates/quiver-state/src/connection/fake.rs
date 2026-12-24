@@ -17,6 +17,7 @@ struct Inner {
     status: Vec<UnboundedSender<ConnectionStatus>>,
     changed: Vec<UnboundedSender<ConnectionsSnapshot>>,
     calls: Vec<String>,
+    refused_host: Option<String>,
 }
 
 /// In-memory [`Backend`] for tests: a canned connection list, hand-emitted events, a call log.
@@ -44,6 +45,7 @@ impl FakeBackend {
                 status: vec![],
                 changed: vec![],
                 calls: vec![],
+                refused_host: None,
             }),
         };
         fake.set_connections(snapshot);
@@ -52,6 +54,20 @@ impl FakeBackend {
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn refuse_the_certificate_of(
+        &self,
+        host: &str,
+    ) {
+        self.lock().refused_host = Some(host.to_owned());
+    }
+
+    fn trusted(&self) -> Result<()> {
+        match self.lock().refused_host.clone() {
+            Some(host) => Err(Error::Certificate { host }),
+            None => Ok(()),
+        }
     }
 
     pub fn set_connections(
@@ -150,7 +166,7 @@ impl Backend for FakeBackend {
         url: &str,
     ) -> Result<()> {
         self.record(format!("check_remote_health {url}"));
-        Ok(())
+        self.trusted()
     }
 
     async fn add_connection(
@@ -160,6 +176,7 @@ impl Backend for FakeBackend {
         code: &str,
     ) -> Result<ConnectionConfig> {
         self.record(format!("add_connection {name} {url} {code}"));
+        self.trusted()?;
         Ok(ConnectionConfig {
             id: "new".into(),
             name: name.into(),
@@ -182,7 +199,7 @@ impl Backend for FakeBackend {
         id: &str,
     ) -> Result<()> {
         self.record(format!("switch_connection {id}"));
-        Ok(())
+        self.trusted()
     }
 
     async fn rename_connection(

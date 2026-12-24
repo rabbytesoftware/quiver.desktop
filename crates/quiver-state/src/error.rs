@@ -9,6 +9,8 @@ pub enum Error {
     Decode { what: &'static str, message: String },
     #[error("backend: {0}")]
     Backend(String),
+    #[error("the certificate of {host} isn't valid")]
+    Certificate { host: String },
 }
 
 impl Error {

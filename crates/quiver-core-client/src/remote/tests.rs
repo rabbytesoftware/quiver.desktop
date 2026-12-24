@@ -81,14 +81,14 @@ impl Transport for StubTransport {
 async fn negotiate_version_picks_supported() {
     let json = r#"{"success":true,"data":{"version":"1.0","build_id":"1","api":{"supported":["v0"],"latest":"v0","min_client_version":"1.0.0"}}}"#;
     let transport = StubTransport::ok(json);
-    let v = negotiate_version(&transport).await;
+    let v = negotiate_version(&transport).await.unwrap();
     assert_eq!(v, "v0");
 }
 
 #[tokio::test]
 async fn negotiate_version_falls_back_on_404() {
     let transport = StubTransport::not_found();
-    let v = negotiate_version(&transport).await;
+    let v = negotiate_version(&transport).await.unwrap();
     assert_eq!(v, "v0");
 }
 
@@ -100,7 +100,7 @@ async fn negotiate_version_falls_back_on_404() {
 #[tokio::test]
 async fn negotiate_version_falls_back_when_the_peer_is_unreachable() {
     let transport = StubTransport::unreachable();
-    let v = negotiate_version(&transport).await;
+    let v = negotiate_version(&transport).await.unwrap();
     assert_eq!(v, "v0");
 }
 

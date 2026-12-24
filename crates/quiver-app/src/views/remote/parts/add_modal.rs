@@ -5,7 +5,7 @@ use gpui::{
     div, px, App, Context, Entity, Focusable as _, FontWeight, Render, Subscription, Window,
 };
 use quiver_state::i18n::en::remote;
-use quiver_state::remote::flows::is_reachable;
+use quiver_state::remote::flows::check_address;
 use quiver_state::remote::{AddConnectionForm, AddStage, PairingCode};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
@@ -120,9 +120,9 @@ impl AddModal {
         spawn_action(
             cx,
             &handle,
-            async move { is_reachable(backend.as_ref(), &url).await },
-            |this: &mut Self, reachable, cx| {
-                this.form.finish_check(reachable);
+            async move { check_address(backend.as_ref(), &url).await },
+            |this: &mut Self, checked, cx| {
+                this.form.finish_check(checked);
                 cx.notify();
             },
         );
@@ -268,6 +268,7 @@ impl Render for AddModal {
         let p = cx.quiver().palette;
         let m = app_model(cx).read(cx);
         let t = |key| m.t(key);
+        let problem = self.form.problem.as_ref().map(|p| p.text(&m.translator));
         let busy = self.remote.read(cx).add_busy;
         let this = cx.entity();
         let pairing = self.form.stage == AddStage::Pairing;
@@ -333,18 +334,19 @@ impl Render for AddModal {
                     .child(labelled(
                         cx,
                         t(remote::ADD_URL_LABEL),
-                        Input::new("remote-add-url", &self.url).invalid(self.form.health_error),
+                        Input::new("remote-add-url", &self.url)
+                            .invalid(self.form.problem.is_some()),
                         "remote.add.url",
                         url_focus,
                     ))
-                    .when(self.form.health_error, |d| {
+                    .when_some(problem, |d, problem| {
                         d.child(
                             div()
                                 .mt(px(-8.))
                                 .text_size(px(11.5))
                                 .line_height(px(18.4))
                                 .text_color(p.destructive)
-                                .child(t(remote::ADD_HEALTH_ERROR)),
+                                .child(problem),
                         )
                     })
                     .into_any_element(),

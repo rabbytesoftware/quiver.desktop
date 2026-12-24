@@ -1,5 +1,3 @@
-use std::error::Error as _;
-use std::iter::successors;
 use std::time::Duration;
 
 use http::header::LOCATION;
@@ -8,7 +6,7 @@ use reqwest::redirect::Policy;
 use reqwest::Response;
 use url::Url;
 
-use crate::transport::http::{web_address, web_client};
+use crate::transport::http::{failure, web_address, web_client};
 use crate::{Error, Result};
 
 const HEALTH: &str = "/v0/health";
@@ -64,9 +62,11 @@ async fn ask(place: &Url) -> Result<Response> {
         .redirect(Policy::none())
         .timeout(ANSWERS_WITHIN)
         .build()
-        .map_err(|error| failed(&error))?;
-    let answer = client.get(place.clone()).send().await;
-    answer.map_err(|error| failed(&error))
+        .map_err(|error| Error::Health(error.to_string()))?;
+    match client.get(place.clone()).send().await {
+        Ok(answer) => Ok(answer),
+        Err(error) => Err(failure(error).await),
+    }
 }
 
 fn place_after(
@@ -98,12 +98,6 @@ fn refused(
     answer: &Response,
 ) -> Error {
     Error::Health(format!("{asked} answered with {}", answer.status()))
-}
-
-fn failed(error: &reqwest::Error) -> Error {
-    let below = successors(error.source(), |&error| error.source());
-    let below: Vec<String> = below.map(ToString::to_string).collect();
-    Error::Health(format!("{error}: {}", below.join(": ")))
 }
 
 #[cfg(test)]
@@ -211,7 +205,7 @@ mod tests {
         let stranger = TestAuthority::new();
         let core = TwoWayCore::start(&stranger, |seen| moved_to_https(301, seen)).await;
         let settled = settled_address(&core.address(PLAIN)).await;
-        assert!(matches!(settled, Err(Error::Health(_))), "{settled:?}");
+        assert!(matches!(settled, Err(Error::Certificate { host }) if host == "127.0.0.1"));
         assert_eq!(asked_for(&core.seen()), [(PLAIN, HEALTH)]);
     }
 }

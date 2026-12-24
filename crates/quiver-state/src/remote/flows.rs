@@ -3,30 +3,27 @@
 //! announces itself.
 
 use super::add_form::AddSubmission;
+use super::address_problem::AddressProblem;
 use super::outcome::ConnectionOutcome;
 use crate::connection::{Backend, ConnectionStore};
 use crate::domain::ConnectionStatus;
 
-/// The health probe before pairing (`/v0/health`, tokenless). Any failure reads as unreachable.
-pub async fn is_reachable(
+pub async fn check_address(
     backend: &dyn Backend,
     url: &str,
-) -> bool {
-    backend.check_remote_health(url).await.is_ok()
+) -> std::result::Result<(), AddressProblem> {
+    backend.check_remote_health(url).await?;
+    Ok(())
 }
 
-/// `switch_connection` does not itself emit `connection://changed`: the list is unchanged by a switch,
-/// only which entry is active, so that is updated here rather than waiting for an event that never
-/// comes. The backend has already started the new connection, so `status()` is current when the switch
-/// returns.
 pub async fn connect(
     backend: &dyn Backend,
     connections: &ConnectionStore,
     id: &str,
     status: impl FnOnce() -> ConnectionStatus,
 ) -> ConnectionOutcome {
-    if backend.switch_connection(id).await.is_err() {
-        return ConnectionOutcome::ConnectFailed;
+    if let Err(err) = backend.switch_connection(id).await {
+        return ConnectionOutcome::refused_by(err, ConnectionOutcome::ConnectFailed);
     }
     let current = connections.snapshot();
     connections.set_from_event(current.connections, id);
@@ -44,7 +41,7 @@ pub async fn add(
         Ok(_) => ConnectionOutcome::Added,
         Err(err) => {
             log::warn!("remote: adding {} failed: {err}", submission.url);
-            ConnectionOutcome::AddFailed
+            ConnectionOutcome::refused_by(err, ConnectionOutcome::AddFailed)
         }
     }
 }
@@ -103,7 +100,26 @@ mod tests {
         assert_eq!(add(&backend, &sub).await, ConnectionOutcome::Added);
         assert_eq!(rename(&backend, "a", "B").await, ConnectionOutcome::Renamed);
         assert_eq!(remove(&backend, "a").await, ConnectionOutcome::Removed);
-        assert!(is_reachable(&backend, "http://h").await);
+        assert_eq!(check_address(&backend, "http://h").await, Ok(()));
         assert_eq!(backend.call_count("add_connection Home http://h 123456"), 1);
+    }
+
+    #[tokio::test]
+    async fn a_bad_certificate_is_named_when_adding_and_when_switching() {
+        let backend = FakeBackend::new();
+        backend.refuse_the_certificate_of("h");
+        let refused = ConnectionOutcome::CertificateRefused { host: "h".into() };
+        let sub = AddSubmission {
+            name: "Home".into(),
+            url: "https://h".into(),
+            code: "123456".into(),
+        };
+        let problem = AddressProblem::Certificate { host: "h".into() };
+        assert_eq!(check_address(&backend, "https://h").await, Err(problem));
+        assert_eq!(add(&backend, &sub).await, refused);
+        let store = ConnectionStore::default();
+        let switched = connect(&backend, &store, "r1", || ConnectionStatus::Ready).await;
+        assert_eq!(switched, refused);
+        assert_eq!(store.snapshot().active_id, "local");
     }
 }

@@ -4,6 +4,7 @@
 //! socket (`super::unix`) or, on Windows, a named pipe (`super::pipe`), both of
 //! which only the current user can open.
 
+mod failure;
 mod redirects;
 #[cfg(test)]
 pub(crate) mod test_authority;
@@ -17,6 +18,7 @@ use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
+pub(crate) use failure::failure;
 pub(crate) use web_client::web_client;
 
 use super::{AsyncReadWrite, Error, StreamResponse, Transport, WsStream, STREAM_BUFFER};
@@ -186,20 +188,10 @@ impl Transport for HttpTransport {
             out = out.header(reqwest::header::AUTHORIZATION, auth);
         }
 
-        let resp = out.send().await.map_err(|e| {
-            // `send()` spans both the connect phase and everything after a
-            // connection is established (e.g. a peer that accepts then hangs
-            // up before responding). Only the former is actually a Connect
-            // failure — collapsing both into Connect would make this
-            // transport disagree with unix.rs, whose equivalent split
-            // (`UnixStream::connect` vs. `send_request`) already keeps them
-            // distinct.
-            if e.is_connect() {
-                Error::Connect(e.to_string())
-            } else {
-                Error::Protocol(e.to_string())
-            }
-        })?;
+        let resp = match out.send().await {
+            Ok(resp) => resp,
+            Err(error) => return Err(failure(error).await),
+        };
         let status = resp.status();
         let mut headers = resp.headers().clone();
         redirects::name_places_as_core_does(&self.base_url, &mut headers);
@@ -249,13 +241,10 @@ impl Transport for HttpTransport {
             out = out.header(reqwest::header::AUTHORIZATION, auth);
         }
 
-        let mut resp = out.send().await.map_err(|e| {
-            if e.is_connect() {
-                Error::Connect(e.to_string())
-            } else {
-                Error::Protocol(e.to_string())
-            }
-        })?;
+        let mut resp = match out.send().await {
+            Ok(resp) => resp,
+            Err(error) => return Err(failure(error).await),
+        };
         let status = resp.status().as_u16();
 
         let (tx, rx) = mpsc::channel(STREAM_BUFFER);

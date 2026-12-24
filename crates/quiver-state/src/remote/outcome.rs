@@ -1,16 +1,13 @@
+use super::address_problem::certificate_text;
 use crate::domain::ConnectionStatus;
 use crate::i18n::{en::remote, Key, Params, Translator};
+use crate::Error;
 
-/// What a connection mutation ended in; the toast each has is written once, here, for the manage screen,
-/// the row menu and the command palette alike.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ConnectionOutcome {
-    /// `status` is the one the switch left behind: the Rust side calls `start()` before the switch returns,
-    /// so it is already current.
-    Connected {
-        status: ConnectionStatus,
-    },
+    Connected { status: ConnectionStatus },
     ConnectFailed,
+    CertificateRefused { host: String },
     Added,
     AddFailed,
     Renamed,
@@ -25,13 +22,14 @@ pub struct Toast {
     pub message: String,
 }
 
-pub fn toast_key(outcome: ConnectionOutcome) -> Key {
+pub fn toast_key(outcome: &ConnectionOutcome) -> Key {
     match outcome {
         ConnectionOutcome::Connected {
             status: ConnectionStatus::Disconnected,
         } => remote::TOAST_DISCONNECTED,
         ConnectionOutcome::Connected { .. } => remote::TOAST_CONNECTED,
         ConnectionOutcome::ConnectFailed => remote::TOAST_CONNECT_FAILED,
+        ConnectionOutcome::CertificateRefused { .. } => remote::CERTIFICATE_INVALID,
         ConnectionOutcome::Added => remote::TOAST_ADDED,
         ConnectionOutcome::AddFailed => remote::TOAST_ADD_FAILED,
         ConnectionOutcome::Renamed => remote::TOAST_RENAMED,
@@ -41,18 +39,29 @@ pub fn toast_key(outcome: ConnectionOutcome) -> Key {
     }
 }
 
-/// The toast text for `outcome` about the connection called `name`. A success also closes the dialog it
-/// came from; a failure leaves it open (see [`ConnectionOutcome::closes_dialog`]).
 pub fn toast_for(
     tr: &Translator,
-    outcome: ConnectionOutcome,
+    outcome: &ConnectionOutcome,
     name: &str,
 ) -> String {
+    if let ConnectionOutcome::CertificateRefused { host } = outcome {
+        return certificate_text(tr, host);
+    }
     tr.t_with(toast_key(outcome), &Params::new().with("name", name))
 }
 
 impl ConnectionOutcome {
-    pub fn closes_dialog(self) -> bool {
+    pub(super) fn refused_by(
+        error: Error,
+        otherwise: Self,
+    ) -> Self {
+        match error {
+            Error::Certificate { host } => Self::CertificateRefused { host },
+            _ => otherwise,
+        }
+    }
+
+    pub fn closes_dialog(&self) -> bool {
         matches!(self, Self::Added | Self::Renamed | Self::Removed)
     }
 }
@@ -70,11 +79,16 @@ mod tests {
         let down = ConnectionOutcome::Connected {
             status: ConnectionStatus::Disconnected,
         };
-        assert_eq!(toast_for(&tr, up, "Home"), "Connected to Home");
-        assert_eq!(toast_for(&tr, down, "Home"), "Couldn't reach Home");
+        assert_eq!(toast_for(&tr, &up, "Home"), "Connected to Home");
+        assert_eq!(toast_for(&tr, &down, "Home"), "Couldn't reach Home");
         assert_eq!(
-            toast_for(&tr, ConnectionOutcome::ConnectFailed, "Home"),
+            toast_for(&tr, &ConnectionOutcome::ConnectFailed, "Home"),
             "Couldn't switch to Home"
+        );
+        let refused = ConnectionOutcome::CertificateRefused { host: "h".into() };
+        assert_eq!(
+            toast_for(&tr, &refused, "Home"),
+            "The certificate of h isn't valid"
         );
     }
 
@@ -89,7 +103,7 @@ mod tests {
             ConnectionOutcome::Removed,
             ConnectionOutcome::RemoveFailed,
         ];
-        let messages: Vec<_> = all.iter().map(|o| toast_for(&tr, *o, "X")).collect();
+        let messages: Vec<_> = all.iter().map(|o| toast_for(&tr, o, "X")).collect();
         let mut unique = messages.clone();
         unique.sort();
         unique.dedup();

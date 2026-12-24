@@ -34,7 +34,7 @@ impl RemoteConnection {
         token: String,
     ) -> Result<Self> {
         let transport: Arc<dyn Transport> = Arc::new(HttpTransport::new(url.clone(), Some(token)));
-        let api_version = negotiate_version(transport.as_ref()).await;
+        let api_version = negotiate_version(transport.as_ref()).await?;
         let config = ConnectionConfig {
             id,
             name,

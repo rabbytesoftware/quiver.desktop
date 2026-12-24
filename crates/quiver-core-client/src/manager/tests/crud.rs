@@ -252,9 +252,12 @@ async fn a_core_nobody_vouches_for_gets_no_code_and_no_token() {
         .manager
         .add_connection("Lab".into(), core.address("http"), "123456".into())
         .await;
-    assert!(matches!(added, Err(Error::Health(_))), "{added:?}");
+    assert!(matches!(added, Err(Error::Certificate { .. })), "{added:?}");
     let switched = h.manager.switch_connection(&old.id).await;
-    assert!(matches!(switched, Err(Error::Health(_))), "{switched:?}");
+    assert!(
+        matches!(switched, Err(Error::Certificate { .. })),
+        "{switched:?}"
+    );
 
     assert_eq!(active_id(&h.manager).await, "local");
     assert_eq!(load_remote_configs(h.settings.as_ref()), vec![old]);

@@ -5,7 +5,7 @@
 /// The transport variants ([`Error::Connect`], [`Error::Protocol`]) keep the
 /// split the Tauri app made: a failure to reach the peer at all versus a
 /// failure once a conversation had started.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum Error {
     #[error("connect failed: {0}")]
     Connect(String),
@@ -17,6 +17,8 @@ pub enum Error {
     /// Redeeming a device-pairing code failed; the message already says why.
     #[error("{0}")]
     Pairing(String),
+    #[error("the certificate of {host} isn't valid")]
+    Certificate { host: String },
     #[error("cannot remove local connection")]
     CannotRemoveLocal,
     #[error("cannot rename local connection")]

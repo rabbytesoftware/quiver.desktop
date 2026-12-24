@@ -1,62 +1,54 @@
 //! Version negotiation with a freshly dialled peer.
 
+use ::http::{Request, Response};
 use serde::Deserialize;
 
 use crate::transport::Transport;
+use crate::{Error, Result};
 
-pub(super) async fn negotiate_version(transport: &dyn Transport) -> String {
-    #[derive(Deserialize)]
-    struct VersionApi {
-        supported: Vec<String>,
-    }
-    #[derive(Deserialize)]
-    struct VersionData {
-        api: VersionApi,
-    }
-    #[derive(Deserialize)]
-    struct VersionEnvelope {
-        data: Option<VersionData>,
-    }
+const KNOWN: [&str; 1] = ["v0"];
 
-    let req = match ::http::Request::builder()
+#[derive(Deserialize)]
+struct VersionApi {
+    supported: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct VersionData {
+    api: VersionApi,
+}
+
+#[derive(Deserialize)]
+struct VersionEnvelope {
+    data: Option<VersionData>,
+}
+
+pub(super) async fn negotiate_version(transport: &dyn Transport) -> Result<String> {
+    let request = Request::builder()
         .method("GET")
         .uri("quiver://localhost/versions")
         .body(Vec::new())
-    {
-        Ok(r) => r,
-        Err(_) => return "v0".into(),
-    };
-
-    let resp = match transport.request(req).await {
-        Ok(r) => r,
-        Err(_) => return "v0".into(),
-    };
-
-    if !resp.status().is_success() {
-        return "v0".into();
+        .map_err(|error| Error::Protocol(error.to_string()))?;
+    match transport.request(request).await {
+        Ok(answer) => Ok(version_in(&answer)),
+        Err(refused @ Error::Certificate { .. }) => Err(refused),
+        Err(_) => Ok(KNOWN[0].to_owned()),
     }
+}
 
-    let env = match serde_json::from_slice::<VersionEnvelope>(resp.body()) {
-        Ok(e) => e,
-        Err(_) => return "v0".into(),
-    };
+fn version_in(answer: &Response<Vec<u8>>) -> String {
+    let supported = supported_by(answer).unwrap_or_default();
+    let known = KNOWN
+        .iter()
+        .rev()
+        .find(|known| supported.iter().any(|version| version == *known));
+    (*known.unwrap_or(&KNOWN[0])).to_owned()
+}
 
-    let data = match env.data {
-        Some(d) => d,
-        None => return "v0".into(),
-    };
-
-    // Only one known version exists so far, and every fallback branch above
-    // also returns "v0" — so no test can tell "negotiated v0" apart from
-    // "negotiation never ran, defaulted to v0" by inspecting this return
-    // value alone until a second entry lands here. See
-    // tests/remote_connection.rs for how that's worked around today (asserting
-    // the request was made, not what it returned).
-    let known = ["v0"];
-    for version in known.iter().rev() {
-        if data.api.supported.iter().any(|s| s == version) {
-            return version.to_string();
-        }
+fn supported_by(answer: &Response<Vec<u8>>) -> Option<Vec<String>> {
+    if !answer.status().is_success() {
+        return None;
     }
-    "v0".into()
+    let envelope: VersionEnvelope = serde_json::from_slice(answer.body()).ok()?;
+    Some(envelope.data?.api.supported)
 }

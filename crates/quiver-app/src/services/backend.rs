@@ -34,7 +34,10 @@ impl NativeBackend {
 }
 
 fn backend_error(err: quiver_core_client::Error) -> Error {
-    Error::Backend(err.to_string())
+    match err {
+        quiver_core_client::Error::Certificate { host } => Error::Certificate { host },
+        _ => Error::Backend(err.to_string()),
+    }
 }
 
 #[async_trait]
