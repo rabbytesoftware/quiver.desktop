@@ -1,5 +1,5 @@
-FINISHED 1245df23
-2026-12-24T18:34:08Z
+WORKING a carried app dims its extensions
+2026-12-24T18:36:20Z
 
 # Report
 
