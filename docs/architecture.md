@@ -45,8 +45,8 @@ The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`,
 | `src/arrow-shim/shim.js` | `quiver-arrow-host/assets/shim.js` |
 | `e2e/*` (WebdriverIO) | `quiver-e2e` bridge + `quiver-e2e/tests` |
 
-Features: arrow-app, arrow-details, collection, collections, console, home, library, recommended, remote,
-search, settings, shell, sidebar.
+Features: arrow-app, arrow-details, collection, collections, console, first-launch, home, library, recommended,
+remote, search, settings, shell, sidebar.
 
 ## Answers from quiver.core
 
@@ -70,6 +70,45 @@ value. Fields that Desktop's types don't have are ignored. What an arrow prints 
 are compared as JSON. Requests are compared the other way: what Desktop sends must be the example.
 
 `FakeCoreApi::with_examples` answers with the same files.
+
+## Search
+
+One search has two lanes, and both end in `SearchStore`:
+
+- **Local**: `GET /v0/search`, sent as soon as the words are known. A new answer replaces the one before.
+- **Network**: a discovery job, started by Enter or after 600 ms without typing, whose results arrive one by one. They
+  have no score, so they stay in the order they arrived.
+
+What the store keeps, and why:
+
+- The local answer can arrive after the network pass has begun. It fills its shelf and never takes the phase back.
+- The job's summary is kept in the store, because quiver.core forgets the job 30 seconds after the pass ends.
+- `submit_query` and `restore_query` carry the words, not a flag. The field and the page are siblings, and the words may
+  change between the request and the moment the page takes it.
+- Restoring a page isn't a new search. The local lane runs again, and the network isn't asked.
+- New words cancel both lanes. Enter cancels only the network pass, so the local answer that is on its way still counts.
+  That is why `Control` has two generation counters.
+- Closing the stream is how a pass is cancelled. quiver.core has no request for it.
+- Both lanes ask with this computer's platform. The local lane asks for quiver.core's largest `limit`, 100, because
+  sorting and narrowing work on the answer Desktop holds.
+- For one frame after the route changes, the store may still hold the answer to the words before. The page shows an
+  answer only when its words are the store's.
+
+`SearchEntry.namespace` has no version, and `versions` carries them. `installed` means the library holds it. `known`
+also covers what the vault has seen. A `ListedArrow` puts the row of the library beside the result, and a card takes its
+state and its version from that row.
+
+## Library tree
+
+The saved tree has the order, the folders and what is folded. `LibraryTree::follow` is the only way a catalog reaches
+it: a row that changed version takes its old place first, and arrows are added and removed after that, only from a
+catalog that is `Ready`. A catalog that is still loading, or that failed, would otherwise empty the tree.
+
+## Starting the app
+
+The window's thread isn't a thread of the async runtime. `app::run` enters the runtime for its whole life, so a
+`tokio::spawn` that a view reaches without a handle doesn't stop the app. GPUI has no HTTP client of its own, so
+`app::run` gives it one for remote images.
 
 ## Arrow apps
 

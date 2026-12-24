@@ -26,7 +26,6 @@ pub enum Route {
 }
 
 impl Route {
-    /// The router path without a query string.
     pub fn path(&self) -> String {
         match self {
             Self::Home => "/".into(),

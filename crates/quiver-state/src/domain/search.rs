@@ -14,7 +14,6 @@ pub enum SearchProvenance {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SearchEntry {
-    /// Bare, without a ref, unlike `ArrowEntry.namespace`. `versions` carries the refs.
     pub namespace: String,
     pub name: String,
     pub description: String,
@@ -24,9 +23,7 @@ pub struct SearchEntry {
     pub versions: Vec<String>,
     pub compatible_os: Vec<String>,
     pub provenance: Option<SearchProvenance>,
-    /// The catalog holds it. Narrower than `known` and never implied by it.
     pub installed: bool,
-    /// The catalog or the vault holds it. Browsing is not having.
     pub known: bool,
     pub stars: Option<u64>,
     pub source: Option<String>,

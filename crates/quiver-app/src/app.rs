@@ -8,19 +8,13 @@ use crate::model::AppModel;
 use crate::services::AppServices;
 use crate::window::open_main_window;
 
-/// Runs the app until the main window closes. `seed` fills the stores after the model exists
-/// (`--demo` uses it); a real run passes `None`.
 pub fn run(
     services: Arc<AppServices>,
     demo: bool,
     seed: Option<fn(&AppModel)>,
 ) {
-    // Defence in depth: the UI thread is not a runtime thread, so a bare `tokio::spawn` reached from
-    // a view would panic with "no reactor running". The call sites pass handles explicitly; this
-    // keeps one forgotten site from taking the app down.
     let _runtime = services.handle().clone();
     let _in_runtime = _runtime.enter();
-    // Remote images (arrow icons, banners, README images) need a client; GPUI has none of its own.
     let http = crate::services::http::ReqwestHttp::new(services.handle().clone());
     Application::new().with_http_client(http).run(move |cx| {
         crate::fonts::load(cx);

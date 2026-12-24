@@ -59,8 +59,6 @@ impl Render for LibraryView {
             .arrows
             .store()
             .read(|s| (s.arrows.values().cloned().collect::<Vec<_>>(), s.catalog));
-        // The catalog row carries no release information; the runtime's `outdated` state is the
-        // client's only record that something newer exists.
         let updates: Vec<String> = arrows
             .iter()
             .filter(|a| a.state == ArrowState::Outdated)
