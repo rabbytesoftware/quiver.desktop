@@ -5,6 +5,7 @@
 mod feeds;
 mod history;
 mod modals;
+mod named_art;
 mod preferences;
 mod route;
 mod shell_state;
@@ -20,7 +21,7 @@ use quiver_state::observable::Store;
 use quiver_state::queries::Query;
 use quiver_state::remote::{RemoteOverlays, ToastStack, TOAST_DURATION_MS};
 use quiver_state::shell::{ShellSettings, SidebarSide, WindowTheme};
-use quiver_state::theme::PageArt;
+use quiver_state::theme::NamedArt;
 use tokio::runtime::Handle;
 
 use crate::services::AppServices;
@@ -40,21 +41,14 @@ pub struct AppModel {
     pub translator: Translator,
     pub history: History,
     pub modals: ModalStack,
-    /// `GET /v0/home`; kept fresh by a background feed (seeded, not fetched, in demo mode).
     pub home: Query<Home>,
-    /// `GET /versions`, for the build indicator; `None` until the daemon answered.
     pub core_versions: Store<Option<CoreVersions>>,
     pub shell: ShellSettings,
     pub theme: WindowTheme,
-    pub page_art: Option<PageArt>,
-    /// Quiver's own components (core, desktop) show in lists only when the user asked for them.
+    page_art: Option<(Route, NamedArt)>,
     pub show_self_components: bool,
-    /// The console dock is open. It is a dock, not a route.
     pub console_open: bool,
-    /// The Remote feature's app-wide overlays: the command palette (`cmd_*`). The Add / Rename / Remove
-    /// dialogs are modals in [`ModalStack`]; the row menus own their open state.
     pub remote: RemoteOverlays,
-    /// The Remote feature's toasts, drawn at the window's bottom-right whatever the route.
     pub toasts: ToastStack,
     pub demo: bool,
 }

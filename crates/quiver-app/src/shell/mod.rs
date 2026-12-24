@@ -4,6 +4,7 @@
 mod mock_indicator;
 mod outlet;
 mod window_look;
+mod worn;
 
 use gpui::prelude::*;
 use gpui::{div, px, AnyView, Context, Entity, Render, Window};

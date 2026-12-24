@@ -19,25 +19,17 @@ use quiver_state::arrow_details::channel::ChannelSelection;
 use quiver_state::arrow_details::invoke::InvokeState;
 use quiver_state::arrow_details::ArrowActionKind;
 use quiver_state::domain::ArrowDetail;
-use quiver_state::namespace::bare_namespace;
+use quiver_state::namespace::is_row_of;
 use quiver_state::observable::Store;
-use quiver_state::theme::PageArt;
+use quiver_state::theme::{NamedArt, PageArt};
 use quiver_ui::ScrollArea;
 
 use crate::bridge::observe_store;
-use crate::model::AppModel;
+use crate::model::{AppModel, Route};
 use crate::views::card_dismiss::CardDismiss;
 use crate::views::screen_probe;
 use load::{Load, ReadTask};
 use values::FormValues;
-
-/// The library row a route's namespace names: the identity itself, or the bare namespace of one.
-fn is_row_of(
-    row: &str,
-    route: &str,
-) -> bool {
-    row == route || (!route.contains('@') && bare_namespace(row) == route)
-}
 
 /// The popover card under the action row that is showing.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -144,20 +136,20 @@ impl ArrowDetailsView {
         cx: &mut Context<Self>,
     ) {
         let read = self.load.read(|load| {
-            let detail = load.detail.as_ref()?;
-            Some(PageArt {
+            let media = &load.detail.as_ref()?.media;
+            Some(NamedArt::Opened(PageArt {
                 namespace: self.namespace.clone(),
-                banner: detail.media.banner.clone(),
-                icon: detail.media.icon.clone(),
-            })
+                banner: media.banner.clone(),
+                icon: media.icon.clone(),
+            }))
         });
-        if read.is_none() || self.app.read(cx).page_art == read {
+        let Some(art) = read else {
             return;
-        }
-        self.app.update(cx, |app, cx| {
-            app.page_art = read;
-            cx.notify();
-        });
+        };
+        let page = Route::Arrow {
+            namespace: self.namespace.clone(),
+        };
+        self.app.update(cx, |app, cx| app.name_art(page, art, cx));
     }
 
     /// The detail with the live runtime (state, active run) laid over the one-time read.

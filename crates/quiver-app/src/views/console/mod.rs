@@ -140,7 +140,6 @@ impl Render for ConsoleDock {
         div()
             .id("console")
             .absolute()
-            // Drawn over the page, so without this a wheel over the console also reached the scroll area behind it.
             .occlude()
             .top(px(self.app.read(cx).titlebar_inset()))
             .left_0()
@@ -202,8 +201,6 @@ mod tests {
         }
     }
 
-    /// The console is drawn over the page, so a wheel over it reached both and the page behind scrolled
-    /// with the log. The console must take the wheel for itself and leave the page where it is.
     #[gpui::test]
     fn the_wheel_over_the_console_does_not_scroll_the_page_behind(cx: &mut TestAppContext) {
         let app = demo_app(cx);
@@ -211,10 +208,10 @@ mod tests {
             quiver_ui::install(
                 cx,
                 quiver_theme::Mode::Light,
-                quiver_theme::window_backing(),
+                quiver_theme::gradient::Backing::Opaque,
                 &quiver_theme::Tokens::neutral(
                     quiver_theme::Mode::Light,
-                    quiver_theme::window_backing(),
+                    quiver_theme::gradient::Backing::Opaque,
                 ),
             )
         });
@@ -223,7 +220,6 @@ mod tests {
             dock: cx.new(|cx| ConsoleDock::new(app.clone(), window, cx)),
             page: page.clone(),
         });
-        // Open it once the dock exists: it learns the app's "open" from the change notification.
         app.update(cx, |m, cx| m.set_console_open(true, cx));
         cx.run_until_parked();
         let dock = view.read_with(cx, |h, _| h.dock.clone());
@@ -241,7 +237,6 @@ mod tests {
             "the page moved under a wheel over the console"
         );
 
-        // Control: the same wheel below the console does scroll the page, so the check above can fail.
         cx.simulate_event(wheel(700.));
         assert!(
             page.offset().y < px(0.),

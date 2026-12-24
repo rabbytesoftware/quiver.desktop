@@ -1,25 +1,19 @@
 use gpui::prelude::*;
 use gpui::{App, Context, Entity, Window, WindowAppearance};
-use quiver_state::namespace::bare_namespace;
 use quiver_state::shell::SidebarSide;
-use quiver_state::theme::{PageArt, ShownArt};
+use quiver_state::theme::ShownArt;
 use quiver_theme::gradient::{Conditions, SidebarSide as PaintedSide};
-use quiver_theme::{conditions, window_backing, Mode, Tokens, WindowCoat};
-use quiver_ui::{TintGlide, WindowPaint};
+use quiver_theme::{conditions, Mode};
+use quiver_ui::{ActiveQuiver, TintGlide, WindowPaint};
 
-use crate::model::{AppModel, Route};
+use super::worn::Worn;
+use crate::model::AppModel;
 use crate::services::ArtReader;
-
-#[derive(Clone, PartialEq)]
-struct Worn {
-    mode: Mode,
-    tokens: Tokens,
-    coat: WindowCoat,
-}
 
 pub struct WindowLook {
     app: Entity<AppModel>,
     art: Entity<ArtReader>,
+    page: String,
     system: Mode,
     glide: TintGlide,
     worn: Option<Worn>,
@@ -49,10 +43,13 @@ impl WindowLook {
             look.dress(window, cx);
         })
         .detach();
-        let glide = TintGlide::resting(app.read(cx).theme.tint());
+        let model = app.read(cx);
+        let page = model.route().path();
+        let glide = TintGlide::resting(model.theme.tint());
         let mut look = Self {
             app,
             art,
+            page,
             system: system_mode(window.appearance()),
             glide,
             worn: None,
@@ -83,7 +80,7 @@ impl WindowLook {
             SidebarSide::Left => PaintedSide::Left,
             SidebarSide::Right => PaintedSide::Right,
         };
-        conditions(self.mode(cx), window_backing())
+        conditions(self.mode(cx), cx.quiver().backing)
             .with_sidebar(side)
             .with_sidebar_width(shell.sidebar_width as f32)
     }
@@ -93,6 +90,7 @@ impl WindowLook {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.turn_page(cx);
         if let Some(shown) = self.shown_art(cx) {
             self.app.update(cx, |app, _| app.theme.wear(shown));
         }
@@ -101,16 +99,25 @@ impl WindowLook {
         self.show(window, cx);
     }
 
+    fn turn_page(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let page = self.app.read(cx).route().path();
+        if self.page == page {
+            return;
+        }
+        self.page = page;
+        self.art.update(cx, |reader, _| reader.forget_failed());
+        quiver_ui::forget_failed_pictures(cx);
+    }
+
     fn shown_art(
         &self,
         cx: &mut Context<Self>,
     ) -> Option<ShownArt> {
-        let app = self.app.read(cx);
-        let Route::Arrow { namespace } = app.route() else {
-            return Some(ShownArt::Nothing);
-        };
-        let art = art_of(app, namespace)?;
-        self.art.update(cx, |reader, cx| reader.shown(&art, cx))
+        let named = self.app.read(cx).named_art()?;
+        self.art.update(cx, |reader, cx| reader.shown(&named, cx))
     }
 
     fn show(
@@ -143,7 +150,7 @@ impl WindowLook {
         cx: &mut App,
     ) {
         if let Some(worn) = &self.worn {
-            quiver_ui::install(cx, worn.mode, window_backing(), &worn.tokens);
+            quiver_ui::install(cx, worn.mode, cx.quiver().backing, &worn.tokens);
             window.refresh();
         }
     }
@@ -158,38 +165,59 @@ impl WindowLook {
     }
 }
 
-fn art_of(
-    app: &AppModel,
-    namespace: &str,
-) -> Option<PageArt> {
-    let read = app.page_art.as_ref();
-    if let Some(art) = read.filter(|art| art.namespace == namespace) {
-        return Some(art.clone());
-    }
-    let entries = app.services.arrows.entries();
-    let entry = entries
-        .into_iter()
-        .find(|entry| bare_namespace(&entry.namespace) == bare_namespace(namespace))?;
-    Some(PageArt {
-        namespace: namespace.to_owned(),
-        banner: entry.banner,
-        icon: entry.icon,
-    })
-}
-
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    use futures_util::future::BoxFuture;
+    use gpui::http_client::http::HeaderValue;
+    use gpui::http_client::{self, AsyncBody, HttpClient, Request, Response, Url};
     use gpui::{div, TestAppContext, VisualTestContext};
-    use quiver_state::theme::{Scheme, ThemeMode};
+    use quiver_state::theme::{NamedArt, PageArt, Scheme, ThemeMode};
     use quiver_state::tile::hue_for;
-    use quiver_theme::gradient::pages;
-    use quiver_theme::{painted_tokens, Tint};
-    use quiver_ui::ActiveQuiver;
+    use quiver_theme::gradient::{pages, Backing};
+    use quiver_theme::{painted_tokens, Color, Tint, Tokens, WindowCoat};
 
     use super::*;
+    use crate::model::Route;
     use crate::views::grid_page::testing::demo_app;
 
     const NAMESPACE: &str = "github.com/a/b";
+    const COLLECTION: &str = "github.com/a/collection";
+    const RED: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><rect width="20" height="10" fill="#f00"/></svg>"##;
+    const BACKING: Backing = Backing::Untinted;
+
+    #[derive(Default)]
+    struct DownAtFirst {
+        asked: AtomicUsize,
+    }
+
+    impl HttpClient for DownAtFirst {
+        fn type_name(&self) -> &'static str {
+            "down-at-first"
+        }
+
+        fn user_agent(&self) -> Option<&HeaderValue> {
+            None
+        }
+
+        fn proxy(&self) -> Option<&Url> {
+            None
+        }
+
+        fn send(
+            &self,
+            _: Request<AsyncBody>,
+        ) -> BoxFuture<'static, http_client::Result<Response<AsyncBody>>> {
+            let is_down = self.asked.fetch_add(1, Ordering::SeqCst) == 0;
+            let answer = match is_down {
+                true => Err(http_client::anyhow!("the host is down")),
+                false => Ok(Response::new(AsyncBody::from(RED))),
+            };
+            Box::pin(async move { answer })
+        }
+    }
 
     struct Host {
         look: Entity<WindowLook>,
@@ -211,8 +239,8 @@ mod tests {
         let app = demo_app(cx);
         let mode = Mode::Light;
         cx.update(|cx| {
-            let tokens = Tokens::neutral(mode, window_backing());
-            quiver_ui::install(cx, mode, window_backing(), &tokens);
+            let tokens = Tokens::neutral(mode, BACKING);
+            quiver_ui::install(cx, mode, BACKING, &tokens);
         });
         let model = app.clone();
         let (host, cx) = cx.add_window_view(|window, cx| Host {
@@ -222,25 +250,34 @@ mod tests {
         (app, look, cx)
     }
 
-    fn show_arrow(
+    fn go(
+        app: &Entity<AppModel>,
+        page: Route,
+        cx: &mut VisualTestContext,
+    ) {
+        app.update(cx, |app, cx| app.navigate(page, cx));
+        cx.run_until_parked();
+    }
+
+    fn open_arrow(
         app: &Entity<AppModel>,
         icon: Option<String>,
         cx: &mut VisualTestContext,
     ) {
-        app.update(cx, |app, cx| {
-            app.page_art = Some(PageArt {
-                namespace: NAMESPACE.into(),
-                banner: None,
-                icon,
-            });
-            app.navigate(
-                Route::Arrow {
-                    namespace: NAMESPACE.into(),
-                },
-                cx,
-            );
+        let page = Route::Arrow {
+            namespace: NAMESPACE.into(),
+        };
+        let art = NamedArt::Opened(PageArt {
+            namespace: NAMESPACE.into(),
+            banner: None,
+            icon,
         });
-        cx.run_until_parked();
+        app.update(cx, |app, cx| app.name_art(page.clone(), art, cx));
+        go(app, page, cx);
+    }
+
+    fn hue_of(namespace: &str) -> Tint {
+        Tint::of_hue(f32::from(hue_for(namespace) % 360))
     }
 
     fn worn_tint(
@@ -251,14 +288,51 @@ mod tests {
     }
 
     #[gpui::test]
-    fn auto_wears_an_arrow_with_no_art_in_its_card_s_colour(cx: &mut TestAppContext) {
+    fn auto_wears_what_the_page_names_and_else_the_last_arrow_opened(cx: &mut TestAppContext) {
         let (app, _, cx) = open(cx);
-        show_arrow(&app, None, cx);
-        let hue = f32::from(hue_for(NAMESPACE) % 360);
-        assert_eq!(worn_tint(&app, cx), Tint::of_hue(hue));
-        app.update(cx, |app, cx| app.navigate(Route::Library, cx));
+        go(&app, Route::Library, cx);
+        assert_eq!(worn_tint(&app, cx), Tint::UNFOCUSED, "nothing opened yet");
+        open_arrow(&app, None, cx);
+        assert_eq!(worn_tint(&app, cx), hue_of(NAMESPACE));
+        let collection = Route::Collection {
+            id: COLLECTION.into(),
+        };
+        go(&app, collection, cx);
+        assert_eq!(worn_tint(&app, cx), hue_of(COLLECTION));
+        go(&app, Route::Library, cx);
+        assert_eq!(worn_tint(&app, cx), hue_of(NAMESPACE));
+    }
+
+    #[gpui::test]
+    fn art_that_failed_is_read_again_when_its_page_is_opened_again(cx: &mut TestAppContext) {
+        let host = Arc::new(DownAtFirst::default());
+        let client = host.clone();
+        cx.update(|cx| cx.set_http_client(client));
+        let (app, _, cx) = open(cx);
+        let icon = Some("https://example.com/icon.svg".to_owned());
+        open_arrow(&app, icon.clone(), cx);
+        app.update(cx, |_, cx| cx.notify());
         cx.run_until_parked();
-        assert_eq!(worn_tint(&app, cx), Tint::UNFOCUSED);
+        assert_eq!(worn_tint(&app, cx), hue_of(NAMESPACE), "no picture yet");
+        assert_eq!(host.asked.load(Ordering::SeqCst), 1);
+        go(&app, Route::Library, cx);
+        open_arrow(&app, icon, cx);
+        let red = Tint::of(Color::from_bytes([255, 0, 0]));
+        assert_eq!(worn_tint(&app, cx), red);
+        assert_eq!(host.asked.load(Ordering::SeqCst), 2);
+    }
+
+    #[gpui::test]
+    fn the_window_keeps_the_backing_it_was_made_with(cx: &mut TestAppContext) {
+        let (app, _, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            app.theme.choice.mode = ThemeMode::Manual;
+            app.theme.choice.manual.scheme = Scheme::Dark;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let installed = cx.update(|_, cx| *cx.quiver());
+        assert_eq!((installed.mode, installed.backing), (Mode::Dark, BACKING));
     }
 
     #[gpui::test]

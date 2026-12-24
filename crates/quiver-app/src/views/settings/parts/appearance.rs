@@ -4,7 +4,6 @@ use quiver_state::i18n::en::settings as keys;
 use quiver_state::i18n::Key;
 use quiver_state::shell::SidebarSide;
 use quiver_state::theme::ThemeMode;
-use quiver_theme::window_backing;
 use quiver_ui::{ActiveQuiver, Chip, PickerEvent, PickerWords, ThemePicker};
 
 use super::rows::{row, section};
@@ -138,7 +137,8 @@ fn picker(
     }
     let app = view.app.read(cx);
     let (look, words) = (app.theme.choice.manual.look.clone(), words(app));
-    let picker = cx.new(|cx| ThemePicker::new(look, window_backing(), words, cx));
+    let backing = cx.quiver().backing;
+    let picker = cx.new(|cx| ThemePicker::new(look, backing, words, cx));
     let app = view.app.clone();
     cx.subscribe(&picker, move |_, _, event, cx| {
         choose(&app, hear, event.clone(), cx);
@@ -186,7 +186,7 @@ mod tests {
     use gpui::{Modifiers, TestAppContext, VisualTestContext};
     use quiver_state::settings::SettingsTab;
     use quiver_state::theme::{ManualTheme, Scheme, ThemeChoice};
-    use quiver_theme::gradient::{pages, SpaceTheme};
+    use quiver_theme::gradient::{pages, Backing, SpaceTheme};
     use quiver_theme::{Mode, Tokens};
 
     use super::*;
@@ -195,8 +195,8 @@ mod tests {
     fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
         let app = demo_app(cx);
         cx.update(|cx| {
-            let tokens = Tokens::neutral(Mode::Light, window_backing());
-            quiver_ui::install(cx, Mode::Light, window_backing(), &tokens);
+            let tokens = Tokens::neutral(Mode::Light, Backing::Opaque);
+            quiver_ui::install(cx, Mode::Light, Backing::Opaque, &tokens);
         });
         let model = app.clone();
         let (_, cx) =

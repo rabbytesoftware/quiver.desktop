@@ -1,5 +1,5 @@
 use gpui::{Context, SharedString};
-use quiver_state::theme::{ArtCache, ArtColors, PageArt, ShownArt};
+use quiver_state::theme::{ArtCache, ArtColors, NamedArt, ShownArt};
 
 #[derive(Default)]
 pub struct ArtReader {
@@ -9,24 +9,24 @@ pub struct ArtReader {
 impl ArtReader {
     pub fn shown(
         &mut self,
-        art: &PageArt,
+        named: &NamedArt,
         cx: &mut Context<Self>,
     ) -> Option<ShownArt> {
-        for picture in [&art.banner, &art.icon].into_iter().flatten() {
-            self.read(picture, cx);
+        for picture in self.cache.ask(named) {
+            self.read(picture.into(), cx);
         }
-        self.cache.shown(art)
+        self.cache.shown(named)
+    }
+
+    pub fn forget_failed(&mut self) {
+        self.cache.forget_failed();
     }
 
     fn read(
-        &mut self,
-        picture: &str,
+        &self,
+        picture: SharedString,
         cx: &mut Context<Self>,
     ) {
-        if !self.cache.ask(picture) {
-            return;
-        }
-        let picture = SharedString::from(picture.to_owned());
         let measuring = quiver_ui::measured(picture.clone(), ArtColors::of, cx);
         cx.spawn(async move |reader, cx| {
             let measured = measuring.await;

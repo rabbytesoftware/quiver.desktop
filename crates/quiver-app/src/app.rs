@@ -31,25 +31,8 @@ pub fn run(
             crate::menu::install(cx);
             quiver_ui::install_menu(cx, crate::services::system_menu::NativeMenu);
             let model = AppModel::install(cx, services, demo);
-            if let Some(scheme) = demo
-                .then(crate::demo::route::scheme_from_environment)
-                .flatten()
-            {
-                model.update(cx, |m, _| {
-                    m.theme.choice.mode = ThemeMode::Manual;
-                    m.theme.choice.manual.scheme = scheme;
-                });
-            }
-            if let Some((side, width)) = demo
-                .then(crate::demo::route::sidebar_from_environment)
-                .flatten()
-            {
-                model.update(cx, |m, _| {
-                    m.shell.set_side(side);
-                    if let Some(width) = width {
-                        m.shell.set_width(width);
-                    }
-                });
+            if demo {
+                model.update(cx, |model, _| wear_environment(model));
             }
             if let Some(seed) = seed {
                 seed(model.read(cx));
@@ -64,10 +47,23 @@ pub fn run(
             if let Some(window) = _window {
                 crate::e2e_bridge::attach(cx, window, &model);
             }
-            if demo {
-                if let Some(route) = crate::demo::route::from_environment() {
-                    model.update(cx, |m, cx| m.navigate(route, cx));
-                }
+            let route = demo.then(crate::demo::route::from_environment);
+            if let Some(route) = route.flatten() {
+                model.update(cx, |m, cx| m.navigate(route, cx));
             }
         });
+}
+
+fn wear_environment(model: &mut AppModel) {
+    if let Some(scheme) = crate::demo::route::scheme_from_environment() {
+        model.theme.choice.mode = ThemeMode::Manual;
+        model.theme.choice.manual.scheme = scheme;
+    }
+    let Some((side, width)) = crate::demo::route::sidebar_from_environment() else {
+        return;
+    };
+    model.shell.set_side(side);
+    if let Some(width) = width {
+        model.shell.set_width(width);
+    }
 }
