@@ -100,16 +100,21 @@ state and its version from that row.
 
 ## Library tree
 
-The saved tree has the order, the folders and what is folded. Each host has its own. A tree knows its host: it is saved
-under it, and it ignores a catalog that comes from another. `LibraryTree::follow` is the only way a catalog reaches it:
+The saved tree has the order, the folders and what is folded. Each host has its own, under its own key in
+`library.json`. A tree knows its host, and it ignores a catalog that comes from another. `LibraryTree::follow` is the only way a catalog reaches it:
 a row that changed version takes its old place first, and arrows are added and removed after that, only from a catalog
 that is `Ready`. A catalog that is still loading, or that failed, would otherwise empty the tree.
 
+`LibraryStore` holds the tree of the active host and saves it when a catalog changed it. The catalog's listener calls it
+after every read and every live message, with the host of its stream and the rows a message replaced. When the host
+changes, the arrows are emptied first and the tree of the new host is loaded after that, so the arrows of one host never
+reach the tree of another.
+
 ## Notes for the views
 
-- A card acts on the version it shows. `TileInput::from_listed` has the namespace of the row, with its version, and a
-  view passes it on as it is. The old tiles don't: `listed_input` in `quiver-app/src/views/tiles` replaces it with the
-  bare namespace, because the old routes and the old sidebar compare bare ones. The new tiles must not copy that.
+- A card acts on the version it shows. `TileInput::from_listed` and `from_arrow_entry` have the namespace of the row,
+  with its version, and the tile passes it on as it is. Only the page it opens has the bare namespace, because the old
+  routes compare bare ones.
 - GPUI ends a text in "…" only when its box has a definite width. In a box that shrinks, such as a host's name in the
   sidebar's top row, `TrackedText` paints the text and shortens it.
 
@@ -144,6 +149,11 @@ its app, that the host has a build, that the permissions were agreed to and that
 these needs the person, it answers with a `StartAnswer` and has sent nothing. The caller asks and calls again with the
 answer in the `StartRequest`. Restart asks before it stops anything, and gives up when the stop fails or takes more
 than five minutes.
+
+In `quiver-app`, `views/starting` is the way to it for the sidebar and the cards. It opens the consent dialog or the page
+that an answer asks for, and tells `ArrowWindowsState` which arrows were started here and which of those starts failed.
+The update of quiver.core in Settings calls `Starts` itself, because its card shows the result, and hands over every
+other answer. The old arrow page still calls `Mutations`, so it never asks for consent.
 
 A `StartRequest` names its host. A start takes one `PinnedApi` for that host and uses it to the end, so a switch in
 between can't send one host's secrets to another. A request made for another host answers `HostChanged`.

@@ -9,6 +9,8 @@ come from `cx.quiver().palette`, components from `quiver_ui`, strings from the t
 ```
 views/<feature>/mod.rs        the view struct + `impl Render`, short
 views/<feature>/parts/*.rs    one file per section/row/state (< 300 lines each)
+views/starting/               every start of a method, and what its answer opens
+views/consent/                the consent dialog
 views/tiles/                  THE arrow tile mapping (`tiles::tile(screen, &TileInput, TileSize, &app, cx)`)
 ```
 
@@ -35,7 +37,7 @@ Stores are `quiver_state::observable::Store<T>`. Subscribe once in `new`, read i
 
 ```rust
 observe_store(cx, services.arrows.store());          // crate::bridge: re-render on every change
-let (arrows, catalog) = services.arrows.store().read(|s| (s.arrows.values().cloned().collect::<Vec<_>>(), s.catalog));
+let (catalog, arrows) = services.arrows.with_status();
 ```
 
 `QueryState<T> { data, error, loading }` (`Query::snapshot()`) is the shape of every server read: render
@@ -51,7 +53,10 @@ spawn_action(cx, m.handle(), async move { mutations.stop(&ns, &vars).await },
 spawn_detached(m.handle(), async move { ... });       // outcome reaches views through the stores
 ```
 
-Build mutations with `Mutations::new(m.services.api.clone(), m.services.queries.clone())`. Navigate with
+Every start of a method goes through `starting::run(&app, namespace, kind, cx)`, with the namespace of the row and its
+version. It asks for consent and opens the arrow's page when something is missing. Never call `Mutations` for that.
+
+Build other mutations with `Mutations::new(m.services.api.clone(), m.services.queries.clone())`. Navigate with
 `navigate(cx, Route::Arrow { namespace })` or `app.update(cx, |m, cx| m.navigate(route, cx))`;
 `m.replace(route, cx)` replaces the current entry (typing in search); `m.back(cx)` / `m.forward(cx)`.
 

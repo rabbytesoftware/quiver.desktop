@@ -120,6 +120,7 @@ mod tests {
     use super::*;
     use crate::views::grid_page::testing::demo_app;
     use quiver_state::home::HomeSection;
+    use quiver_state::settings::RemoteControl;
 
     #[gpui::test]
     fn home_previews_the_followed_collections(cx: &mut gpui::TestAppContext) {
