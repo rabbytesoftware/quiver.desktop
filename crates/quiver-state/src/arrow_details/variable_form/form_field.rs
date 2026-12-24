@@ -165,9 +165,10 @@ mod tests {
         saved.save(HOST, GAME, &token, "typed last").await.unwrap();
         let closed_in_between = told.recv().unwrap();
         assert!(!format!("{closed_in_between:?}").contains("typed last"));
-        *file.lock() = closed_in_between;
 
-        let next = open(file);
+        let file_at_the_next_start = MemorySettingsFile::default();
+        *file_at_the_next_start.lock() = closed_in_between;
+        let next = open(file_at_the_next_start);
         let detail = ArrowDetail {
             namespace: GAME.into(),
             variables: vec![token.clone()],
