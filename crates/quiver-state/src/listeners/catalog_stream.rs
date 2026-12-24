@@ -3,15 +3,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::host_link::HostLink;
-use super::settings_keeper::SettingsKeeper;
+use super::library_keeper::LibraryKeeper;
 use super::streams::ListenerDeps;
 use crate::core_api::{CoreApi, CoreApiExt};
 use crate::domain::RuntimeUpdate;
 use crate::dto::arrow::{
     to_arrow_catalog_records, to_initial_runtime_updates, ArrowListResponseItemDto,
 };
-use crate::library::merging::{CatalogUpdate, ReplacedRow};
-use crate::library::LibraryStore;
 use crate::persistence::entity_stream::{
     subscribe_arrow_stream, ArrowStream, Reseeder, SubscribeArrowStreamOptions,
 };
@@ -27,16 +25,14 @@ struct Catalog {
     api: Arc<dyn CoreApi>,
     cache: Arc<EntityCache>,
     arrows: ArrowStore,
-    library: LibraryStore,
     queries: Option<QueryClient>,
     generation: Arc<AtomicU64>,
     opened_in: u64,
     connection_id: String,
     link: Option<HostLink>,
-    keeper: SettingsKeeper,
+    keeper: LibraryKeeper,
     seeded: Mutex<Vec<RuntimeUpdate>>,
     listed: Mutex<Option<BTreeSet<String>>>,
-    replacements: Mutex<Vec<ReplacedRow>>,
     reseeder: Mutex<Option<Reseeder>>,
 }
 
@@ -74,32 +70,13 @@ impl Catalog {
             .take()
     }
 
-    fn take_replacements(&self) -> Vec<ReplacedRow> {
-        std::mem::take(
-            &mut *self
-                .replacements
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner),
-        )
-    }
-
-    fn update_library(&self) {
-        let (status, arrows) = self.arrows.with_status();
-        self.library.follow(&CatalogUpdate {
-            host: &self.connection_id,
-            status,
-            arrows: &arrows,
-            replaced: &self.take_replacements(),
-        });
-    }
-
     fn row_changed(&self) {
         if !self.is_current() {
             return;
         }
         self.arrows
             .show_rows(&self.cache.arrows_for(&self.connection_id));
-        self.update_library();
+        self.keeper.library_changed();
     }
 
     fn was_read(&self) {
@@ -113,9 +90,9 @@ impl Catalog {
             .into_iter()
             .filter(|update| visible.contains(update.namespace.as_str()))
             .for_each(|update| self.arrows.seed_initial_state(update));
-        self.update_library();
-        if let Some(library) = self.take_listed() {
-            self.keeper.library_was_read(library);
+        match self.take_listed() {
+            Some(library) => self.keeper.library_was_read(library),
+            None => self.keeper.library_changed(),
         }
     }
 
@@ -157,13 +134,6 @@ impl Catalog {
     ) {
         if self.is_current() {
             self.arrows.follow_replacement(replaced, namespace);
-            self.replacements
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(ReplacedRow {
-                    before: replaced.to_string(),
-                    now: namespace.to_string(),
-                });
         }
         self.keeper.replaced(replaced, namespace);
     }
@@ -194,13 +164,12 @@ pub(super) fn open_catalog(
     deps: &ListenerDeps,
     generation: &Arc<AtomicU64>,
     link: Option<HostLink>,
-    keeper: SettingsKeeper,
+    keeper: LibraryKeeper,
 ) -> ArrowStream {
     let catalog = Arc::new(Catalog {
         api: deps.api.clone(),
         cache: deps.cache.clone(),
         arrows: deps.arrows.clone(),
-        library: deps.library.clone(),
         queries: deps.queries.clone(),
         generation: generation.clone(),
         opened_in: generation.load(Ordering::SeqCst),
@@ -209,7 +178,6 @@ pub(super) fn open_catalog(
         keeper,
         seeded: Mutex::default(),
         listed: Mutex::default(),
-        replacements: Mutex::default(),
         reseeder: Mutex::default(),
     });
     let stream = subscribe_arrow_stream(&deps.ws, deps.cache.clone(), catalog.options());

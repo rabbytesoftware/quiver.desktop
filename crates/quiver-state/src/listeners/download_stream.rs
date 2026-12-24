@@ -4,7 +4,7 @@ use quiver_core_client::NewRoute;
 use serde_json::Value;
 use tokio::task::JoinHandle;
 
-use super::settings_keeper::SettingsKeeper;
+use super::library_keeper::LibraryKeeper;
 use crate::core_api::{CoreApi, CoreApiExt};
 use crate::downloads::DownloadStore;
 use crate::dto::download::{
@@ -26,7 +26,7 @@ impl Drop for DownloadStream {
 
 fn on_message(
     downloads: &DownloadStore,
-    keeper: &SettingsKeeper,
+    keeper: &LibraryKeeper,
     data: &Value,
 ) {
     if is_reconnect_sentinel(data) {
@@ -48,7 +48,7 @@ fn on_message(
 fn subscribe(
     ws: &WsManager,
     downloads: &DownloadStore,
-    keeper: SettingsKeeper,
+    keeper: LibraryKeeper,
 ) -> Subscription {
     let downloads = downloads.clone();
     ws.subscribe(DOWNLOADS_PATH, move |data| {
@@ -59,7 +59,7 @@ fn subscribe(
 async fn wait_for_downloads(
     api: &dyn CoreApi,
     host: &Host,
-    keeper: &SettingsKeeper,
+    keeper: &LibraryKeeper,
 ) {
     loop {
         let seen = host.connected();
@@ -80,7 +80,7 @@ pub(super) fn open_downloads(
     ws: WsManager,
     host: Host,
     downloads: DownloadStore,
-    keeper: SettingsKeeper,
+    keeper: LibraryKeeper,
 ) -> DownloadStream {
     let task = tokio::spawn(async move {
         wait_for_downloads(api.as_ref(), &host, &keeper).await;
@@ -97,7 +97,11 @@ mod tests {
     use crate::core_api::{FakeCoreApi, Method};
     use crate::domain::LOCAL_CONNECTION_ID;
     use crate::downloads::HostDownloads;
+    use crate::library::LibraryStore;
+    use crate::listeners::tree_follower::TreeFollower;
+    use crate::persistence::InMemoryKeyValueStore;
     use crate::saved_settings::in_memory_settings;
+    use crate::store::ArrowStore;
 
     struct Rig {
         api: FakeCoreApi,
@@ -106,13 +110,17 @@ mod tests {
         _stream: DownloadStream,
     }
 
+    fn tree() -> TreeFollower {
+        let library = LibraryStore::new(Arc::new(InMemoryKeyValueStore::new()));
+        TreeFollower::new(ArrowStore::default(), library, LOCAL_CONNECTION_ID)
+    }
+
     fn open(api: FakeCoreApi) -> Rig {
         let core: Arc<dyn CoreApi> = Arc::new(api.clone());
         let host = Host::new(core.clone(), Arc::default());
         let downloads = DownloadStore::default();
         let ws = WsManager::new(core.clone());
-        let keeper =
-            SettingsKeeper::new(in_memory_settings(), downloads.clone(), LOCAL_CONNECTION_ID);
+        let keeper = LibraryKeeper::new(in_memory_settings(), downloads.clone(), tree());
         let stream = open_downloads(core, ws, host.clone(), downloads.clone(), keeper);
         Rig {
             api,

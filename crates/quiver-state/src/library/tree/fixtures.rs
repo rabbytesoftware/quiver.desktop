@@ -20,3 +20,10 @@ pub(crate) fn tree(nodes: Vec<TreeNode>) -> LibraryTree {
         ..LibraryTree::empty(HOST)
     }
 }
+
+pub(crate) fn counted(tree: LibraryTree) -> LibraryTree {
+    LibraryTree {
+        finished_switches: BTreeSet::from(["j".to_string()]),
+        ..tree
+    }
+}

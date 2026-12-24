@@ -1,4 +1,4 @@
-use super::ReplacedRow;
+use super::{LibraryRead, ReplacedRow};
 use crate::domain::ArrowEntry;
 use crate::store::CatalogStatus;
 
@@ -8,4 +8,5 @@ pub struct CatalogUpdate<'a> {
     pub status: CatalogStatus,
     pub arrows: &'a [ArrowEntry],
     pub replaced: &'a [ReplacedRow],
+    pub read: LibraryRead<'a>,
 }

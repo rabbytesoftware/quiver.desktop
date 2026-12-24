@@ -2,27 +2,33 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::seen::Seen;
+use super::tree_follower::TreeFollower;
+use crate::domain::DownloadJob;
 use crate::downloads::DownloadStore;
+use crate::library::merging::LibraryRead;
 use crate::saved_settings::SavedSettings;
+use crate::version_switch::switching;
 
 #[derive(Clone)]
-pub(super) struct SettingsKeeper {
+pub(super) struct LibraryKeeper {
     saved: SavedSettings,
     downloads: DownloadStore,
+    tree: TreeFollower,
     host: String,
     seen: Arc<Mutex<Seen>>,
 }
 
-impl SettingsKeeper {
+impl LibraryKeeper {
     pub(super) fn new(
         saved: SavedSettings,
         downloads: DownloadStore,
-        host: &str,
+        tree: TreeFollower,
     ) -> Self {
         Self {
             saved,
             downloads,
-            host: host.into(),
+            host: tree.host().into(),
+            tree,
             seen: Arc::default(),
         }
     }
@@ -60,6 +66,7 @@ impl SettingsKeeper {
             library.remove(old);
             library.insert(new.into());
         }
+        self.tree.replaced(old, new);
         self.finish(self.saved.move_to(&self.host, old, new));
     }
 
@@ -82,12 +89,31 @@ impl SettingsKeeper {
         self.seen().has_queue = false;
     }
 
+    fn jobs(&self) -> Vec<DownloadJob> {
+        self.downloads.of(&self.host).queue.jobs
+    }
+
+    fn follow(
+        &self,
+        seen: &Seen,
+    ) {
+        match seen.is_decided {
+            true => self.tree.follow(LibraryRead::Live(&self.jobs())),
+            false => self.tree.follow(LibraryRead::WithoutQueue),
+        }
+    }
+
+    pub(super) fn library_changed(&self) {
+        self.follow(&self.seen());
+    }
+
     pub(super) fn library_was_read(
         &self,
         library: BTreeSet<String>,
     ) {
         let mut seen = self.seen();
         seen.library = Some(library);
+        seen.is_decided = false;
         self.catch_up(&mut seen);
     }
 
@@ -95,6 +121,13 @@ impl SettingsKeeper {
         let mut seen = self.seen();
         seen.has_queue = true;
         self.catch_up(&mut seen);
+        if seen.half_done.is_subset(&switching(&self.jobs())) {
+            return;
+        }
+        seen.half_done.clear();
+        seen.is_decided = false;
+        drop(seen);
+        self.tree.read_again();
     }
 
     fn catch_up(
@@ -102,12 +135,15 @@ impl SettingsKeeper {
         seen: &mut Seen,
     ) {
         if !seen.has_queue {
-            return;
+            return self.follow(seen);
         }
         let Some(library) = seen.library.take() else {
             return;
         };
-        let jobs = self.downloads.of(&self.host).queue.jobs;
+        let jobs = self.jobs();
+        self.tree.follow(LibraryRead::Complete(&jobs));
         self.finish(self.saved.keep_library(&self.host, &library, &jobs));
+        seen.is_decided = true;
+        seen.half_done = &switching(&jobs) - &library;
     }
 }

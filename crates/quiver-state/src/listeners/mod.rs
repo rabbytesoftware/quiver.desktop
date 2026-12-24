@@ -7,10 +7,11 @@ mod announced_rows;
 mod catalog_stream;
 mod download_stream;
 mod host_link;
+mod library_keeper;
 mod runtime_stream;
 mod seen;
-mod settings_keeper;
 mod streams;
+mod tree_follower;
 
 pub use announce::{active_connection_kind, should_announce, SelfAnnounceHook};
 pub use announced_rows::AnnouncedRows;

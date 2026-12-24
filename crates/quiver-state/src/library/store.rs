@@ -109,7 +109,7 @@ mod tests {
     use super::*;
     use crate::domain::ArrowEntry;
     use crate::library::fixtures::plain;
-    use crate::library::merging::ReplacedRow;
+    use crate::library::merging::{LibraryRead, ReplacedRow};
     use crate::library::tree::fixtures::{folder, tree, HOST};
     use crate::library::tree::TreeNode;
     use crate::persistence::{aside_name, InMemoryKeyValueStore};
@@ -167,6 +167,7 @@ mod tests {
             status: CatalogStatus::Ready,
             arrows,
             replaced,
+            read: LibraryRead::Complete(&[]),
         }
     }
 

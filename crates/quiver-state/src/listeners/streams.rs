@@ -7,8 +7,9 @@ use super::announce::{announce_if_local, SelfAnnounceHook};
 use super::catalog_stream::open_catalog;
 use super::download_stream::{open_downloads, DownloadStream};
 use super::host_link::HostLink;
+use super::library_keeper::LibraryKeeper;
 use super::runtime_stream::open_runtime;
-use super::settings_keeper::SettingsKeeper;
+use super::tree_follower::TreeFollower;
 use crate::connection::{Backend, ConnectionsSnapshot};
 use crate::core_api::CoreApi;
 use crate::domain::ConnectionStatus;
@@ -236,11 +237,12 @@ impl Inner {
             Some(link) => link.connect(),
             None => deps.host.connect(&snapshot.active_id),
         }
-        let keeper = SettingsKeeper::new(
-            deps.saved.clone(),
-            deps.downloads.clone(),
+        let tree = TreeFollower::new(
+            deps.arrows.clone(),
+            deps.library.clone(),
             &snapshot.active_id,
         );
+        let keeper = LibraryKeeper::new(deps.saved.clone(), deps.downloads.clone(), tree);
         keeper.settle();
         let streams = Streams {
             _arrow: open_catalog(deps, &self.generation, link, keeper.clone()),

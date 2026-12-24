@@ -1,6 +1,6 @@
 use super::*;
 use crate::core_api::fake_examples::ARROW_UPSERTED;
-use crate::library::tree::fixtures::{folder, tree};
+use crate::library::tree::fixtures::{counted, folder, tree};
 use crate::library::tree::{LibraryTree, TreeNode};
 use crate::store::CatalogStatus;
 
@@ -22,6 +22,13 @@ async fn wait_library(
     let mut changes = rig.library.store().subscribe();
     while rig.library.store().snapshot() != *wanted {
         changes.changed().await.unwrap();
+    }
+}
+
+fn on_this_computer() -> ConnectionsSnapshot {
+    ConnectionsSnapshot {
+        connections: vec![local_connection()],
+        active_id: "local".into(),
     }
 }
 
@@ -107,4 +114,97 @@ async fn an_extension_is_never_listed_beside_its_app_even_when_the_app_is_replac
     let shown = rig.library.store().snapshot();
     assert!(!shown.holds(CROWBAR));
     assert!(!shown.holds("github.com/acme/crowbar-jira@stable"));
+}
+
+const DOWNLOADS: &str = "/v0/download";
+
+fn versions(selectors: &[&str]) -> serde_json::Value {
+    let versions: Vec<_> = selectors
+        .iter()
+        .map(|selector| json!({"ref": selector, "resolved_ref": "1", "state": "ready"}))
+        .collect();
+    json!([{"namespace": "a", "name": "A", "versions": versions}])
+}
+
+fn queue_with_the_switch(stage: &str) -> serde_json::Value {
+    json!({"event": "queue", "paused": false, "jobs": [{
+        "id": "j", "namespace": "a@v0", "verb": "switch", "stage": stage,
+        "switch_to": "a@v1", "target_ref": "1", "position": null
+    }]})
+}
+
+fn arrange(
+    rig: &Rig,
+    nodes: Vec<TreeNode>,
+) {
+    rig.library.enter("local");
+    rig.library.edit(|library| library.nodes = nodes);
+}
+
+#[tokio::test]
+async fn a_version_switched_before_desktop_started_keeps_its_folder() {
+    let rig = rig();
+    arrange(&rig, vec![folder("f", &["a@v0"]), TreeNode::arrow("b")]);
+    let _l = rig.ready().await;
+    wait_library(&rig, &tree(vec![folder("f", &["a@v1"])])).await;
+}
+
+#[tokio::test]
+async fn a_version_switched_while_the_connection_was_lost_keeps_its_folder() {
+    let rig = rig();
+    arrange(&rig, vec![folder("f", &["a@v1"])]);
+    let _l = rig.ready().await;
+    rig.api.route(Method::Get, LIST, versions(&["v2"]));
+    let arrow = rig.api.wait_stream("/v0/arrow", 0).await;
+    arrow.send_json(json!({"reconnected": true}));
+    wait_library(&rig, &tree(vec![folder("f", &["a@v2"])])).await;
+}
+
+#[tokio::test]
+async fn a_version_switched_while_another_host_was_shown_keeps_its_folder() {
+    let rig = rig();
+    arrange(&rig, vec![folder("f", &["a@v1"])]);
+    let _l = rig.ready().await;
+    for (active, snapshot) in [(REMOTE, on_remote()), ("local", on_this_computer())] {
+        rig.backend.emit_status(ConnectionStatus::Starting);
+        rig.backend.set_connections(snapshot.clone());
+        rig.backend.emit_connections(snapshot);
+        rig.api.set_active_host(active);
+        rig.api.route(Method::Get, LIST, versions(&["v2"]));
+        rig.backend.emit_status(ConnectionStatus::Ready);
+        rig.wait_arrows(|arrows| arrows.catalog() == CatalogStatus::Ready)
+            .await;
+    }
+    wait_library(&rig, &tree(vec![folder("f", &["a@v2"])])).await;
+}
+
+#[tokio::test]
+async fn a_finished_switch_leads_to_the_right_version_when_there_are_more() {
+    let rig = rig();
+    let beside = ["a@v1", "a@v2"].map(TreeNode::arrow);
+    let nodes = [vec![folder("f", &["a@v0"])], beside.to_vec()].concat();
+    arrange(&rig, nodes);
+    rig.api.route(Method::Get, LIST, versions(&["v1", "v2"]));
+    rig.api.answer_downloads(&queue_with_the_switch("done"));
+    let _l = rig.ready().await;
+    let expected = tree(vec![folder("f", &["a@v1"]), TreeNode::arrow("a@v2")]);
+    wait_library(&rig, &counted(expected)).await;
+}
+
+#[tokio::test]
+async fn a_switch_that_was_half_done_is_followed_when_its_job_ends() {
+    let rig = rig();
+    let before = vec![folder("f", &["a@v0"]), TreeNode::arrow("a@v1")];
+    arrange(&rig, before.clone());
+    rig.api
+        .answer_downloads(&queue_with_the_switch("installing"));
+    let _l = rig.ready().await;
+    let mut queue = rig.downloads.store().subscribe();
+    while rig.downloads.of("local").queue.jobs.is_empty() {
+        queue.changed().await.unwrap();
+    }
+    assert_eq!(rig.library.store().snapshot(), tree(before));
+    let downloads = rig.api.wait_stream(DOWNLOADS, 0).await;
+    downloads.send_json(queue_with_the_switch("done"));
+    wait_library(&rig, &counted(tree(vec![folder("f", &["a@v1"])]))).await;
 }

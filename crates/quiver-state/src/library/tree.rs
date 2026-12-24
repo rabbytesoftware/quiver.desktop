@@ -19,6 +19,8 @@ pub struct LibraryTree {
     pub nodes: Vec<TreeNode>,
     #[serde(default)]
     pub folded: BTreeSet<String>,
+    #[serde(default)]
+    pub(super) finished_switches: BTreeSet<String>,
 }
 
 impl LibraryTree {
@@ -27,6 +29,7 @@ impl LibraryTree {
             host: host.to_owned(),
             nodes: Vec::new(),
             folded: BTreeSet::new(),
+            finished_switches: BTreeSet::new(),
         }
     }
 

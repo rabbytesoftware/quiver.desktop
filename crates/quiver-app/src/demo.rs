@@ -10,7 +10,7 @@ use std::sync::Arc;
 use quiver_core_client::stores::MemorySecretStore;
 use quiver_core_client::LocalConfig;
 use quiver_state::domain::{ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
-use quiver_state::library::merging::CatalogUpdate;
+use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
 
 use self::library::{generated_count, DemoLibrary};
 use crate::model::AppModel;
@@ -48,6 +48,7 @@ fn follow_library(model: &AppModel) {
         status,
         arrows: &arrows,
         replaced: &[],
+        read: LibraryRead::Complete(&[]),
     });
 }
 
