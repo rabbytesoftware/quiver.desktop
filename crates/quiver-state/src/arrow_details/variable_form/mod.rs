@@ -1,14 +1,18 @@
 mod field_error;
 mod field_kind;
 mod form_field;
+mod saved_changes;
 mod secret_state;
+mod variable_draft;
 
 use std::collections::BTreeMap;
 
 pub use field_error::FieldError;
 pub use field_kind::FieldKind;
-pub use form_field::{applies_from_next_start, form_fields, FormField};
+pub use form_field::{applies_from_next_start, form_fields, settable, FormField};
+pub use saved_changes::SavedChanges;
 pub use secret_state::SecretState;
+pub use variable_draft::VariableDraft;
 
 use crate::domain::{ArrowVariable, VariableType};
 
