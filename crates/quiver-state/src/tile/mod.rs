@@ -14,5 +14,7 @@ pub use button::CardButton;
 pub use heading::heading;
 pub use interface::Interface;
 pub use marks::{Marks, PlatformFamily, PlatformMark, TileCorner};
-pub use model::{build_tile, hue_for, DrawnArt, TileArt, TileInput, TileKind, TileModel};
+pub use model::{
+    build_tile, hue_for, initial_of, DrawnArt, TileArt, TileInput, TileKind, TileModel,
+};
 pub use stars::stars_text;

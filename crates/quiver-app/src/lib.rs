@@ -4,6 +4,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod app;
+pub mod arrow_windows;
 pub mod bridge;
 pub mod demo;
 pub mod display;

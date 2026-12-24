@@ -6,10 +6,12 @@ use quiver_state::i18n::Translator;
 use quiver_state::namespace::bare_namespace;
 use quiver_state::queries::arrow::fetch_arrow_detail;
 use quiver_state::sidebar::{arrow_menu_items, ArrowMenuItem};
+use quiver_ui::ActiveQuiver as _;
 
 use super::super::Sidebar;
 use crate::model::{AppModel, Route};
 use crate::services::native_menu::{popup, MenuAnchor, MenuEntry, Picked};
+use crate::services::tone_of;
 use crate::views::starting;
 
 const DETAIL_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
@@ -61,6 +63,7 @@ impl Sidebar {
             return;
         };
         self.menu_busy = true;
+        let tone = tone_of(cx.quiver().mode);
         let tr = model.translator;
         let fallback = ArrowFacts {
             namespace: entry.namespace.clone(),
@@ -100,7 +103,7 @@ impl Sidebar {
                     .iter()
                     .map(|item| MenuEntry::Item(menu_label(item, &tr))),
             );
-            let picked = popup(anchor, entries, cx).await;
+            let picked = popup(anchor, entries, tone, cx).await;
             this.update(cx, |sidebar, cx| {
                 sidebar.menu_busy = false;
                 match picked {

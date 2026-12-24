@@ -296,7 +296,7 @@ async fn a_refused_request_is_told(cx: &mut TestAppContext) {
     click(window, "downloads.pause");
     wait_for(&app, window, |app| {
         app.toast()
-            .is_some_and(|said| said.contains("its steps have started"))
+            .is_some_and(|(_, said)| said.contains("its steps have started"))
     })
     .await;
 }

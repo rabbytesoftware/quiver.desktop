@@ -9,12 +9,20 @@ pub enum Error {
     Decode { what: &'static str, message: String },
     #[error("backend: {0}")]
     Backend(String),
+    #[error("the certificate isn't valid")]
+    Certificate { host: String },
+    #[error("the Core redirects to https, where none answers")]
+    OnlyOverHttps { host: String },
     #[error("{}", .0.message())]
     InvalidValue(FieldError),
     #[error("{0}")]
     SettingsFile(String),
     #[error("{variable}: {message}")]
     Keychain { variable: String, message: String },
+    #[error("the keychain did not answer for {namespace}")]
+    KeychainSilent { namespace: String },
+    #[error("another action on {namespace} came after this one")]
+    Replaced { namespace: String },
     #[error("{namespace} did not stop")]
     NotStopped { namespace: String },
     #[error("Quiver is connected to another host now")]

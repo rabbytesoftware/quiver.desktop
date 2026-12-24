@@ -1,3 +1,5 @@
+mod toast_kind;
+
 use std::time::Duration;
 
 use gpui::prelude::*;
@@ -6,9 +8,10 @@ use gpui::{div, px, App, SharedString, Window};
 use crate::motion::glide::entered;
 use crate::motion::pace::Pace;
 use crate::pictures::icon::Icon;
-use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
+
+pub use toast_kind::ToastKind;
 
 const GAP: f32 = 10.0;
 const PADDING_X: f32 = 14.0;
@@ -21,6 +24,7 @@ const PACE: Pace = Pace::spring(400);
 
 #[derive(IntoElement)]
 pub struct Toast {
+    kind: ToastKind,
     message: SharedString,
 }
 
@@ -28,8 +32,12 @@ impl Toast {
     pub const MARGIN: f32 = 20.0;
     pub const ENTRANCE: Duration = PACE.span;
 
-    pub fn new(message: impl Into<SharedString>) -> Self {
+    pub fn new(
+        kind: ToastKind,
+        message: impl Into<SharedString>,
+    ) -> Self {
         Self {
+            kind,
             message: message.into(),
         }
     }
@@ -42,6 +50,7 @@ impl RenderOnce for Toast {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
+        let (icon, colour) = self.kind.sign(&palette);
         let entered = entered("toast-entrance", PACE, window, cx);
         let room = window.viewport_size().width - px(2.0 * Self::MARGIN);
         div()
@@ -60,7 +69,7 @@ impl RenderOnce for Toast {
             .shadow(elevation::toast(palette.line))
             .text_color(palette.foreground)
             .text_size(px(TEXT))
-            .child(Icon::new(IconName::Check).size(ICON))
+            .child(Icon::new(icon).size(ICON).color(colour))
             .child(div().min_w_0().child(self.message))
     }
 }
@@ -88,7 +97,7 @@ mod tests {
             div()
                 .flex()
                 .items_start()
-                .child(Toast::new(self.message.clone()))
+                .child(Toast::new(ToastKind::Success, self.message.clone()))
         }
     }
 

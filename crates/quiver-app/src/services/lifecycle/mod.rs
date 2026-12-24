@@ -1,6 +1,7 @@
 mod no_pages;
 mod services_config;
 
+use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use quiver_arrow_host::ArrowHosts;
@@ -10,8 +11,9 @@ use quiver_core_client::self_announce::LocalSelfAnnounce;
 use quiver_core_client::{
     ConnectionManager, ManagerDeps, MissingRoutes, SelfAnnounce, SelfAnnounceConfig,
 };
+use quiver_platform::presence::{Comeback, Presence, Returns};
 use quiver_platform::{fdlimit, LIBRARY_FILE};
-use quiver_state::arrow_details::invoke::Starts;
+use quiver_state::arrow_details::invoke::{KeychainLimits, Starts};
 use quiver_state::connection::{
     setup_connection_listeners, Backend, ConnectionListeners, ConnectionStore,
 };
@@ -45,6 +47,7 @@ const STATE_FILE: &str = "state.json";
 
 pub struct AppServices {
     pub manager: Arc<ConnectionManager>,
+    presence: Presence,
     pub events: Arc<ChannelEvents>,
     pub api: Arc<dyn CoreApi>,
     pub backend: Arc<dyn Backend>,
@@ -115,6 +118,8 @@ impl AppServices {
             Some(on_adopted),
         ));
 
+        let presence = Presence::default();
+        let sight = presence.clone();
         let manager = Arc::new(ConnectionManager::new(ManagerDeps {
             local: config.local,
             settings: settings.clone(),
@@ -122,6 +127,7 @@ impl AppServices {
             events: events.clone(),
             bridge: Arc::new(WsBridgeManager::new()),
             self_announce: Some(announce),
+            is_seen: Arc::new(move || sight.is_seen()),
         }));
         let api: Arc<dyn CoreApi> = Arc::new(TransportCoreApi::new(manager.clone()));
         let backend: Arc<dyn Backend> = Arc::new(NativeBackend::new(
@@ -174,11 +180,13 @@ impl AppServices {
             saved.clone(),
             queries.clone(),
             Arc::new(ReleaseOfThisApp::new(config.release.clone())),
+            KeychainLimits::default(),
         );
         let arrow_windows = ArrowWindows::new(launcher, Arc::new(ArrowHosts::new()), upstream);
 
         Self {
             manager,
+            presence,
             events,
             api,
             backend,
@@ -203,6 +211,20 @@ impl AppServices {
             listeners: Mutex::new(Some((listeners, connection_listeners))),
             runtime: Mutex::new(None),
         }
+    }
+
+    pub fn watch_returns(&self) -> Option<Returns> {
+        let manager = self.manager.clone();
+        let watched = self.presence.watch(move |comeback| match comeback {
+            Comeback::Awake => manager.computer_woke(),
+            Comeback::InSight => manager.window_shown(),
+        });
+        watched.inspect_err(|error| log::warn!("{error}")).ok()
+    }
+
+    pub fn on_shown(&self) -> Rc<dyn Fn()> {
+        let manager = self.manager.clone();
+        Rc::new(move || manager.window_shown())
     }
 
     pub fn handle(&self) -> &Handle {

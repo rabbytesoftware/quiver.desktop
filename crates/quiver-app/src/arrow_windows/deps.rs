@@ -1,0 +1,53 @@
+use std::rc::Rc;
+use std::sync::Arc;
+
+use gpui::{App, Entity, Window};
+use quiver_state::persistence::KeyValueStore;
+use quiver_theme::gradient::Backing;
+
+use super::hosting::closed_by_person;
+use crate::model::AppModel;
+use crate::services::{Arrival, ArrowWindows, EmbeddedPages, ParentHandle};
+
+pub type ArrowClosed = Rc<dyn Fn(&str, &mut App)>;
+pub type FindParent = Box<dyn FnOnce(&Window) -> Option<ParentHandle>>;
+
+#[derive(Clone)]
+pub struct OwnWindowsDeps {
+    pub windows: ArrowWindows,
+    pub pages: Option<Arc<EmbeddedPages>>,
+    pub store: Arc<dyn KeyValueStore>,
+    pub backing: Backing,
+    pub on_shown: Rc<dyn Fn()>,
+    pub expect_window: Rc<dyn Fn() -> FindParent>,
+    pub wait_for_page_to_go: Rc<dyn Fn()>,
+    pub closed_by_person: ArrowClosed,
+}
+
+impl OwnWindowsDeps {
+    pub fn of(
+        app: &Entity<AppModel>,
+        backing: Backing,
+        cx: &App,
+    ) -> Self {
+        let services = &app.read(cx).services;
+        let (closing, waiting) = (app.clone(), services.clone());
+        Self {
+            windows: services.arrow_windows.clone(),
+            pages: services.pages.clone(),
+            store: services.key_value.clone(),
+            backing,
+            on_shown: services.on_shown(),
+            expect_window: Rc::new(|| {
+                let arrival = Arrival::expected();
+                Box::new(move |window| arrival.of(window))
+            }),
+            wait_for_page_to_go: Rc::new(move || {
+                if let Some(pages) = &waiting.pages {
+                    waiting.handle().block_on(pages.settled());
+                }
+            }),
+            closed_by_person: Rc::new(move |arrow, cx| closed_by_person(&closing, arrow, cx)),
+        }
+    }
+}

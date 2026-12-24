@@ -87,6 +87,7 @@ fn follow_button(
 mod tests {
     use gpui::TestAppContext;
     use quiver_state::core_api::Method;
+    use quiver_ui::ToastKind;
 
     use crate::views::collection::tests::GAMES;
     use crate::views::collection::CollectionView;
@@ -103,7 +104,10 @@ mod tests {
         click(window, "collection.follow");
         wait_for(&app, window, |app| app.toast().is_some()).await;
         let toast = app.read_with(window, |app, _| app.toast());
-        assert_eq!(toast, Some("Unfollowed Game Servers".into()));
+        assert_eq!(
+            toast,
+            Some((ToastKind::Success, "Unfollowed Game Servers".into()))
+        );
         let is_followed = view.read_with(window, |view, _| {
             view.detail.snapshot().data.map(|read| read.item.followed)
         });

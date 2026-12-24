@@ -4,6 +4,7 @@ use gpui::Context;
 use quiver_state::downloads::{DownloadActions, DropTarget, JobButton};
 use quiver_state::queries::DownloadMutations;
 use quiver_state::{Error, Result};
+use quiver_ui::ToastKind;
 
 use super::DownloadsView;
 use crate::bridge::spawn_action;
@@ -64,6 +65,6 @@ fn tell_refusal(
 ) {
     match answer {
         Ok(()) | Err(Error::HostChanged) => {}
-        Err(refused) => app.show_toast(refused.to_string(), cx),
+        Err(refused) => app.show_toast(ToastKind::Error, refused.to_string(), cx),
     }
 }

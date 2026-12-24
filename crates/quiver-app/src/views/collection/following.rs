@@ -2,6 +2,7 @@ use gpui::Context;
 use quiver_state::i18n::en::design;
 use quiver_state::i18n::Params;
 use quiver_state::queries::mutations::Mutations;
+use quiver_ui::ToastKind;
 
 use super::CollectionView;
 use crate::bridge::spawn_action;
@@ -52,7 +53,7 @@ impl CollectionView {
         let name = Params::new().with("name", detail.item.name);
         self.app.update(cx, |app, cx| {
             let words = app.translator.t_with(key, &name);
-            app.show_toast(words, cx);
+            app.show_toast(ToastKind::Success, words, cx);
         });
     }
 

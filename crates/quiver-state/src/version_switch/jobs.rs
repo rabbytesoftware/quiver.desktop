@@ -50,7 +50,7 @@ pub fn shown_ids(
         .collect()
 }
 
-pub fn installed(jobs: &[DownloadJob]) -> BTreeSet<String> {
+pub(super) fn installed(jobs: &[DownloadJob]) -> BTreeSet<String> {
     let switched_to: BTreeSet<&str> = jobs
         .iter()
         .filter_map(|job| job.switch_to.as_deref())

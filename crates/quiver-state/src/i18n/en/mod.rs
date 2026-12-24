@@ -10,7 +10,7 @@ mod shell;
 
 pub use arrow_page::{arrow, arrowapp, console};
 pub use discover::{home, recommended, search};
-pub use settings_page::{mock, remote, settings};
+pub use settings_page::{appearance, mock, remote, settings};
 pub use shell::{app, nav, sidebar};
 
 const GROUPS: &[&[(Key, Message)]] = &[
@@ -22,6 +22,7 @@ const GROUPS: &[&[(Key, Message)]] = &[
     arrow::MESSAGES,
     arrowapp::MESSAGES,
     settings::MESSAGES,
+    appearance::MESSAGES,
     console::MESSAGES,
     design::MESSAGES,
     mock::MESSAGES,

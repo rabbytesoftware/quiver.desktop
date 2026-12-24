@@ -4,8 +4,7 @@ use super::LibraryRead;
 use crate::domain::{ArrowEntry, DownloadJob};
 use crate::library::tree::LibraryTree;
 use crate::version_switch::{
-    bare_names, finished_ids, installed, only_switch, shown_ids, switching, unseen_switch,
-    versions_of,
+    bare_names, finished_ids, guessed_switch, shown_ids, switching, unseen_switch, versions_of,
 };
 
 fn undecided(
@@ -67,14 +66,15 @@ impl LibraryTree {
         };
     }
 
-    fn follow_only_switch(
+    fn follow_guess(
         &mut self,
         came: &BTreeSet<String>,
         missing: &BTreeSet<String>,
+        jobs: &[DownloadJob],
         bare: &str,
     ) {
-        let (missing, new) = (versions_of(missing, bare), versions_of(came, bare));
-        if let Some((from, to)) = only_switch(&missing, &new) {
+        let (missing, came) = (versions_of(missing, bare), versions_of(came, bare));
+        if let Some((from, to)) = guessed_switch(&missing, &came, jobs) {
             self.replace_arrow(from, to);
         }
     }
@@ -90,10 +90,10 @@ impl LibraryTree {
         let known = arrows.iter().map(|arrow| arrow.namespace.clone()).collect();
         let placed = self.placed_arrows();
         let missing = &placed - &known;
-        let came = &(library - &placed) - &installed(read.jobs());
+        let came = library - &placed;
         let undecided = undecided(&missing, read);
         for bare in &bare_names(&missing) - &undecided {
-            self.follow_only_switch(&came, &missing, &bare);
+            self.follow_guess(&came, &missing, read.jobs(), &bare);
         }
         undecided
     }

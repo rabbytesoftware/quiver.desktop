@@ -7,7 +7,8 @@ enforces it (CI runs it) and `cargo xtask check-layout` enforces the file-size a
 
 ```
 quiver-theme      (tokens, contrast, the colours of art, what is painted behind the window; no internal deps)
-quiver-platform   (paths, settings files, keyring, fd limit, clock, menu/window specs)
+quiver-platform   (paths, settings files, keyring, fd limit, clock, menus, windows and where they open, the pages' native
+                   views, the rule for links, names and places of downloads)
 quiver-core-client(transports, sidecar, remote, ConnectionManager, proxy, WS bridge, console exec, self-announce)
 quiver-arrow-host (arrow-app:// protocol, hosts, CSP, injection, registry, helper IPC)  -> core-client
 quiver-release    (release resolution, build stamp)                                    -> core-client, platform
@@ -34,10 +35,11 @@ The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`,
 | --- | --- |
 | `src-tauri/src/connection/*` (local, remote, manager, proxy, bridge, transports) | `quiver-core-client` |
 | `src-tauri/src/console.rs` | `quiver-core-client::console`, `quiver-state::console` |
-| `src-tauri/src/arrow_app/*` | `quiver-arrow-host` + `quiver-app/src/services/arrow_windows` + `bin/arrow_window` |
+| `src-tauri/src/arrow_app/*` | `quiver-arrow-host` + `quiver-app/src/services/arrow_windows` + `quiver-app/src/arrow_windows` |
 | `src-tauri/src/release/*`, `build.rs` | `quiver-release` |
-| `src-tauri/src/fdlimit`, `menu.rs`, window config | `quiver-platform` |
-| `src-tauri/src/lib.rs` (setup, shutdown) | `quiver-app/src/services/lifecycle.rs`, `main.rs` |
+| `src-tauri/src/fdlimit`, window config | `quiver-platform`, `quiver-app/src/window` |
+| `src-tauri/src/menu.rs` | `quiver-app/src/menu`, `quiver-app/src/services/native_menu` |
+| `src-tauri/src/lib.rs` (setup, shutdown) | `quiver-app/src/services/lifecycle/`, `main.rs` |
 | `src/lib/core-store/*`, `src/lib/*` data layer | `quiver-state` (`domain`, `dto`, `store`, `listeners`, `queries`, `persistence`) |
 | `src/index.css` tokens | `quiver-theme` |
 | `src/components/ui/*` (Coss) | `quiver-ui` |
@@ -136,14 +138,18 @@ arrows of one host never reach the tree of another.
 The last readable form of `library.json` is kept beside it, in `library.backup.json`. A saved tree that can't be read is
 never overwritten: it is kept in the file under another name, `<host>.unreadable-1` and so on, and the host gets its
 tree from the backup. A file that isn't JSON at all is kept as `library.json.unreadable-1`, and the backup takes its
-place for every host, as it does when the file is gone. Without a backup the host starts with a new tree. If the broken
-one can't be set aside, nothing is saved in this session.
+place for every host. A host that is only in the backup comes back too. Without a backup the host starts with a new
+tree. If the broken one can't be set aside, nothing is saved in this session.
+
+`SettingsStore` keeps a change in memory only when the file has it, so what couldn't be written is written the next
+time. Each file is synced before it replaces the last one.
 
 ## Notes for the views
 
 - A card acts on the version it shows. `TileInput::from_listed` and `from_arrow_entry` have the namespace of the row,
   with its version, and the tile passes it on as it is. Only the page it opens has the bare namespace, because the old
   routes compare bare ones.
+- A new page takes the keyboard from whatever had it, except Search, whose field keeps it.
 - GPUI ends a text in "…" only when its box has a definite width. In a box that shrinks, such as a host's name in the
   sidebar's top row, `TrackedText` paints the text and shortens it.
 
@@ -169,7 +175,7 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | `downloads` | The queue as the page shows it |
 | `saved_settings` | An arrow's values and answers on one host |
 | `version_switch` | Which version of an arrow replaced which |
-| `arrow_app/hosting.rs` | When an arrow's window opens, comes forward and closes |
+| `arrow_app/hosting` | When an arrow's window opens, comes forward, loads its page again and closes |
 
 `arrow_details/old_page` and `arrow_app/old_pane.rs` serve the views from before this design. They go away with them.
 
@@ -181,19 +187,19 @@ these needs the person, it answers with a `StartAnswer` and has sent nothing. Th
 answer in the `StartRequest`. Restart asks before it stops anything, and gives up when the stop fails or takes more
 than five minutes.
 
-The same start, uninstall or removal is never sent twice at once. A second start answers `UnderWay`, as does a start of
-a method that the arrow already runs. A second uninstall answers `StillGoing`.
+The same start, uninstall or removal is never sent twice at once. A second start or uninstall answers `UnderWay`, as
+does one of a method that the arrow already runs. Stop of an arrow that has stopped answers `UpToDate`.
 
 `Starts::tries` keeps the last failure of each arrow on each host: what was tried, and Core's message, the platform, the
 fields that don't fit or the release that wasn't found. A new try, a success or closing it clears it. An uninstall that
-takes too long to follow is no failure, and neither is `HostChanged`.
+takes too long to follow is no failure, and neither are `HostChanged` and `Replaced`.
 
 In `quiver-app`, `views/starting` is the way to it for the sidebar and the cards. It opens the consent dialog, or the
 arrow's page when a try failed. When the person went to another page meanwhile, a toast says what failed and for which
-arrow, and the reason waits on the arrow's page. `ArrowWindowsState` decides which starts open a window. An answer that
-arrives after the host changed is dropped, and a host change closes the consent dialog. The dialog gives a yes back to
-who asked for it. An update card in Settings calls `Starts` itself, because the card shows the result, also after a yes.
-It hands over every other answer, and every answer that comes after Settings was closed. The old arrow page still calls
+arrow, and the reason waits on the arrow's page. A late `OpenParent` is told in the same way. An answer that arrives
+after the host changed is dropped, and a host change closes the consent dialog. The dialog gives a yes back to who asked
+for it. An update card in Settings calls `Starts` itself, because the card shows the result, also after a yes. It hands
+over every other answer, and every answer that comes after Settings was closed. The old arrow page still calls
 `Mutations`, so it never asks for consent.
 
 A `StartRequest` names its host. A start takes one `PinnedApi` for that host and uses it to the end, so a switch in
@@ -201,20 +207,43 @@ between can't send one host's secrets to another. A request made for another hos
 
 A run or an update of Quiver's own row also carries its release, which `OwnRelease` finds.
 
+### The window of a started arrow
+
+`views/starting` tells `ArrowWindowsState` (`AppModel.hosting`) of every start and of its answer.
+`arrow_windows/hosting.rs` asks it what to do whenever the arrows, the connection or the host change, and carries that
+out through `OwnWindows`.
+An arrow is known by its host and its namespace with the version.
+
+- A window opens once Core says that the arrow's interface answers, and only for a start or a restart made here. An
+  arrow without an interface gets no window.
+- A restart keeps an open window. Its page loads again when the new run answers. If the new run ends before that, the
+  window closes.
+- Closing the window stops the arrow, also one that is still starting. When it has stopped already, or while Core can't
+  be reached, the window only closes.
+- When the arrow stops, for whatever reason, its window closes. So do all of them when Quiver shows another host, and
+  no arrow of the host before is stopped.
+- A window that can't be opened, or whose page can't be made, is told in a toast. The arrow goes on.
+
 ### Saved settings
 
 Ordinary values and answers are in `arrow-settings.json`. A sensitive value is only in the system's keychain, and the
-file says that there is one. A value the keychain refuses is kept in memory until a run was accepted.
+file says that there is one. A value the keychain refuses is kept in memory for the next run.
 
-The file also has the library as Desktop last read it. A complete read from that host, together with its download
-queue, says what happened to an arrow that was in it and is missing now:
+Every field of that file has to be there when it is read. A field added after the release needs a default for the files
+that are already on people's machines.
+
+The file also has the library as Desktop last read it. A complete read from that host, together with its download queue,
+says what happened to an arrow that was in it and is missing now:
 
 - A job is switching it: it stays in the saved library until the job has ended.
 - A finished job switched it, and the version it went to is there: its values move. They replace everything that version
   had, secrets too, as when Desktop sees the switch happen. A finished job counts once. The file lists the finished
-  switches of the last queue under `finished_switches`, so an old job that is still in the queue moves nothing.
+  switches of the last queue under `finished_switches`, and one that was seen live too, so an old job that is still in
+  the queue moves nothing.
 - One version of the arrow is newly missing and one is new, with nothing saved: it was switched, and its values move. A
   switch doesn't always have a job, for example when the arrow isn't installed.
+- An install job names the new version: it was installed, so it gets nothing, and the values of the missing one stay
+  under `held`.
 - Another version of the arrow is still there: its values stay, because it isn't sure what happened. The file lists the
   version under `held`. A held version isn't newly missing at the next read, so it neither stops the switch of another
   version nor gives its values to one that is added later. When it is read again, it is no longer held.
@@ -223,11 +252,71 @@ queue, says what happened to an arrow that was in it and is missing now:
 - No version is left in the library: the arrow was removed, and the values, answers and secrets of all its versions are
   deleted, held ones too.
 
-A `removed` message deletes at once. Values of an arrow that was never in the library stay, because they can be filled
+A `removed` message deletes at once, but not while a job is switching the arrow: the library is read again when the job
+has ended, and that decides. Values of an arrow that was never in the library stay, because they can be filled
 in before it is added.
 
-After a switch, the file names the account a secret still has. The secret gets its new account at the next chance, so a
-locked keychain never loses it. A secret that couldn't be deleted is listed in the file and deleted later.
+Every sensitive value is written to a new account, with a name that is never used again, and the file says which account
+belongs to which arrow. So a switch or a removal only changes the file, at once, and never waits for the keychain:
+
+1. The account goes on the file's list of secrets to delete, and the value is kept in memory.
+2. The value is written to the keychain, without holding a lock.
+3. The file names the account for the arrow that has the value by then, and takes it off the list. The account it
+   replaces goes on the list.
+
+A value that was switched to another version meanwhile goes with it. One that was cleared, removed or replaced meanwhile
+stays on the list, and saving it answers `Overtaken`. So does one that was being written when Quiver closed. When the
+keychain refuses a value, the value stays in memory until a run that carried it was accepted, and the old one goes.
+
+While a new value isn't in the keychain, the file has its variable under `not_saved`, never the value. When Quiver
+closes before the keychain has it, the field says at the next start that the value wasn't saved. An older value stays
+until then, and saving or clearing the field takes the mark off.
+
+A mark isn't a value. A version that has only marks is one with nothing saved: a switch from it replaces nothing, and
+values can move to it. The other version gets its marks, but only for variables that it has no value of.
+
+A value can become sensitive with a new version of the arrow. The next run moves it to the keychain, in a task of its
+own. It stays in the file until the keychain has it, so it isn't lost when the keychain refuses it.
+
+The clean-up deletes the accounts on the list after every change and at every connect, one after the other in the
+background. It skips an account that is being written or deleted. One that fails waits for the next time and stops no
+other. One that isn't answered for 60 seconds is left behind, and the next one follows.
+
+Removing a connection deletes its values, answers and secrets, also those in memory:
+
+1. The file notes `being_removed` for the host. If that fails, the connection stays and the removal is shown as failed.
+2. The connection is removed. If that fails, the note is taken off.
+3. The file keeps only the secrets to delete, without the note and without waiting for the keychain.
+
+When Quiver closes in between, the next connect finds the note. A host that is still in the list keeps everything and
+loses the note. The removal of a host that isn't in the list is finished. A removal that is still under way is left
+alone. A host without the note that is missing from the list keeps everything, because a damaged list reads as an empty
+one.
+
+A secret that can't be deleted is tried again at every connect, for all hosts in the file, although its host is gone
+from the list. From the moment a host is removed nothing is saved for it.
+
+The system can show a question for the keychain and keep it open for minutes. Only what needs that very secret waits:
+
+- A run reads only the secrets of its own arrow. Each is asked for once, however many runs wait for it.
+- Stop and Uninstall wait at most 3 seconds, and are then sent without the secrets that didn't come. A restart stops the
+  arrow in the same way, and starts it when the secrets are there. When the keychain refuses at once, a restart says so
+  and stops nothing.
+- A run waits at most 60 seconds, says that the keychain didn't answer, and is never sent later. `KeychainLimits` has
+  both times.
+- A restart that stopped slowly still has 3 seconds to read a secret that came meanwhile. A Stop, an Uninstall or a
+  removal from the library during the restart cancels its start. Another method doesn't, unless the start is waiting
+  for a secret.
+- Another click on the same arrow replaces a run that waits for a secret, which then answers `Replaced`. A stop is never
+  replaced. `Tries` hears of every click before it answers `UnderWay`, so a run gives up only while the last click is
+  another one, and a Start after a Start and a Stop is never lost.
+- A Start that was sent before a Stop isn't the one clicked after it: that one is sent too, and only its failure is
+  kept.
+- A run reads the file again after the keychain answered. When its accounts changed meanwhile, it asks for the new ones.
+
+Locks are taken in this order, and none is held while one before it is taken: `seen` of a host's messages, `writing`,
+and last the ones inside a store, the file, the keychain, or the list of secrets being read. None is held while the
+keychain is asked. `seen` is held until a message was followed, so a removal never overtakes the switch before it.
 
 ### Hosts without the new routes
 
@@ -240,6 +329,7 @@ connection, and the part isn't shown. A 404 with a `code` is about the arrow or 
   the second message, so it never names a host that is no longer active, even when the new one doesn't answer.
 - The connection manager doesn't hold its lock while it dials: a reader would wait behind the switch. One switch runs at
   a time, and one that fails to prepare changes nothing.
+- A connection is watched while it is active (`manager/status/`), and `Backend::problem` says why it is lost.
 - The streams are open before the status says ready, because quiver.core doesn't repeat what it sent before.
 - `CatalogStatus::Ready` means that the whole library was read from the active host. A live message only changes rows:
   after a failed read the status stays `Error` until a read succeeds.
@@ -272,8 +362,53 @@ already closed.
 
 ## Arrow apps
 
-Arrow apps render in a wry child webview embedded over the main window's pane body
-(`quiver-app/src/services/arrow_windows/embedded`). See `docs/decision-log.md`.
+Arrow apps render in a wry child webview (`quiver-app/src/services/arrow_windows/embedded`). The webview lies in a
+window of its own (`quiver-app/src/arrow_windows`). The old arrow page still shows one over the main window's pane body,
+for an arrow that has no window. See `docs/arrow-apps.md` and `docs/decision-log.md`.
+
+| Part of `quiver-app/src` | What it does |
+| --- | --- |
+| `arrow_windows/` | `OwnWindows`: one window for each arrow, its header, what closing it does, and what a failed page does |
+| `services/arrow_windows/` | The supervisor of the pages: one `Window` record and one pump for each |
+| `services/arrow_windows/embedded/` | Makes the pages. `launch.rs` and `pages.rs` meet through `PageJob` on the page thread |
+| `embedded/page/` | One page. `gate.rs` decides what a page may load, say and ask for, `page_downloads.rs` what it saves |
+| `embedded/native/` | One file or folder for each system, all with the same functions |
+
+The layers go one way: `services`, then `window`, then `menu`, then `arrow_windows`. `services` knows no window and no
+menu: a page asks through a channel, and a native menu is given its light or dark by the caller.
+
+`quiver-platform` holds what touches AppKit, X11 or Win32 and has no GPUI (`macos/`, `linux/`, `windows/`). `quiver-app`
+touches a system directly in four places, because each needs a type of wry, muda or GTK:
+
+- `embedded/parent/x11_lookup.rs`: Xlib, to find a window of this process.
+- `embedded/native/windows.rs`: WebView2, for the shortcuts, for a page that closes itself, to hear a page's
+  messages, and to free the text those calls return (`take_pwstr`).
+- `embedded/native/linux/` and `embedded/photograph.rs`: GTK, gdkx11 and WebKitGTK.
+- `services/native_menu/`: the system's menu, through muda or GTK.
+
+## Windows
+
+`quiver-app/src/window/` opens every window and looks after it. `quiver-platform::placement` holds the arithmetic.
+
+| Part | What it does |
+| --- | --- |
+| `open.rs`, `window_plan.rs` | One way to open a window, for the main one and for an arrow's |
+| `main_window.rs` | What only the main window has: the shell, the end of Quiver |
+| `backing.rs` | See-through on macOS and Windows, opaque on Linux |
+| `blur.rs` | macOS: the blur view, in the app's light or dark |
+| `placing/` | Size, place, screen and maximized, under `quiver-window` and `quiver-window:<namespace>` |
+| `closing/` | One way to close a window, by the person or by Quiver, and one way out of Quiver |
+| `window_care.rs` | What a window needs while it is open: its place, its blur, and a look at Core when it comes forward |
+| `window_buttons.rs` | macOS: the traffic lights in the middle of a header, 44 px or 46 px high |
+| `presenting.rs` | Windows: the switch that turns composition off. It is off |
+
+Light or dark is the person's choice, or the system's while Quiver runs: `shell/window_look.rs` follows both, and
+`window_care.rs` gives the blur the new tone. A window's root paints nothing. What shows behind the content is the
+theme's to paint. A new window that would lie exactly on another opens 24 px further down and to the right.
+
+Closing the main window or quitting closes the arrows' windows first, sends no Stop, and ends the Core that Quiver
+started. A Core that Quiver only found is left alone. The first Ctrl+C or termination signal quits that way. A second
+one ends the process at once, for a quit that hangs. A terminal that hangs up is never a second one.
 
 ## E2E
 

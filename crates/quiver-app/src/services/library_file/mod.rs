@@ -1,6 +1,4 @@
 mod files;
-#[cfg(test)]
-mod tests;
 
 use std::path::Path;
 
@@ -40,7 +38,7 @@ impl KeyValueStore for LibraryFile {
         key: &str,
         value: &str,
     ) -> Result<(), String> {
-        self.files()?.set(key, value)
+        self.files()?.set(key, value).map_err(|err| err.to_string())
     }
 }
 
@@ -50,5 +48,145 @@ impl RecoverableStore for LibraryFile {
         key: &str,
     ) -> Result<String, String> {
         self.files()?.set_aside(key).map_err(|err| err.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::sync::Arc;
+
+    use quiver_platform::LIBRARY_FILE;
+    use quiver_state::library::LibraryStore;
+    use serde_json::{json, Value};
+
+    use super::*;
+
+    const HOST: &str = "local";
+    const REMOTE: &str = "home-lab";
+
+    struct Rig {
+        dir: tempfile::TempDir,
+    }
+
+    impl Rig {
+        fn with_folders() -> Self {
+            let rig = Self {
+                dir: tempfile::tempdir().unwrap(),
+            };
+            for (host, folder) in [(HOST, "Games"), (REMOTE, "Tools")] {
+                let library = rig.library(host);
+                library.edit(|tree| tree.add_folder("folder-1", folder));
+            }
+            rig
+        }
+
+        fn path(
+            &self,
+            name: &str,
+        ) -> PathBuf {
+            self.dir.path().join(name)
+        }
+
+        fn write(
+            &self,
+            text: &[u8],
+        ) {
+            std::fs::write(self.path(LIBRARY_FILE), text).unwrap();
+        }
+
+        fn read(
+            &self,
+            name: &str,
+        ) -> Value {
+            serde_json::from_slice(&std::fs::read(self.path(name)).unwrap()).unwrap()
+        }
+
+        fn library(
+            &self,
+            host: &str,
+        ) -> LibraryStore {
+            let file = LibraryFile::open(&self.path(LIBRARY_FILE));
+            let library = LibraryStore::new(Arc::new(file));
+            library.enter(host);
+            library
+        }
+
+        fn folders(
+            &self,
+            host: &str,
+        ) -> Vec<String> {
+            let tree = self.library(host).store().snapshot();
+            tree.folders().map(|folder| folder.name.clone()).collect()
+        }
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_kept_and_every_host_has_its_folders() {
+        for broken in [&b"nope"[..], b"", b"[]", b"\xff\xfe\x00"] {
+            let rig = Rig::with_folders();
+            rig.write(broken);
+            assert_eq!(rig.folders(HOST), ["Games"], "{broken:?}");
+            assert_eq!(rig.folders(REMOTE), ["Tools"], "{broken:?}");
+            let kept = std::fs::read(rig.path("library.json.unreadable-1")).unwrap();
+            assert_eq!(kept, broken);
+        }
+    }
+
+    #[test]
+    fn a_file_that_is_gone_comes_back_from_its_last_readable_form() {
+        let rig = Rig::with_folders();
+        std::fs::remove_file(rig.path(LIBRARY_FILE)).unwrap();
+        assert_eq!(rig.folders(HOST), ["Games"]);
+        assert_eq!(rig.folders(REMOTE), ["Tools"]);
+    }
+
+    #[test]
+    fn a_library_that_cannot_be_read_is_kept_and_its_last_readable_form_is_used() {
+        for broken in [json!("{not a tree"), json!({"nodes": 7})] {
+            let rig = Rig::with_folders();
+            let mut file = rig.read(LIBRARY_FILE);
+            file[HOST] = broken.clone();
+            rig.write(file.to_string().as_bytes());
+            assert_eq!(rig.folders(HOST), ["Games"], "{broken}");
+            assert_eq!(rig.folders(REMOTE), ["Tools"], "{broken}");
+            assert_eq!(rig.read(LIBRARY_FILE)["local.unreadable-1"], broken);
+        }
+    }
+
+    #[test]
+    fn a_host_that_is_missing_in_the_file_comes_back_too() {
+        let rig = Rig::with_folders();
+        let mut file = rig.read(LIBRARY_FILE);
+        file.as_object_mut().unwrap().remove(HOST).unwrap();
+        rig.write(file.to_string().as_bytes());
+        assert_eq!(rig.folders(HOST), ["Games"]);
+        assert_eq!(rig.folders(REMOTE), ["Tools"]);
+    }
+
+    #[test]
+    fn a_library_that_cannot_be_set_aside_stays_as_it_is() {
+        let rig = Rig::with_folders();
+        let mut file = rig.read(LIBRARY_FILE);
+        file[HOST] = json!({"nodes": 7});
+        rig.write(file.to_string().as_bytes());
+        std::fs::create_dir(rig.path("library.json.tmp")).unwrap();
+        let library = rig.library(HOST);
+        library.edit(|tree| tree.add_folder("folder-1", "Films"));
+        assert_eq!(rig.read(LIBRARY_FILE), file);
+        std::fs::remove_dir(rig.path("library.json.tmp")).unwrap();
+        assert_eq!(rig.folders(HOST), ["Games"]);
+    }
+
+    #[test]
+    fn a_library_without_a_readable_form_starts_empty_and_is_saved_again() {
+        let rig = Rig::with_folders();
+        rig.write(b"nope");
+        std::fs::write(rig.path("library.backup.json"), "nope").unwrap();
+        assert_eq!(rig.folders(HOST), [""; 0]);
+        let library = rig.library(HOST);
+        library.edit(|tree| tree.add_folder("folder-1", "Films"));
+        assert_eq!(rig.folders(HOST), ["Films"]);
+        assert!(rig.path("library.backup.json.unreadable-1").exists());
     }
 }

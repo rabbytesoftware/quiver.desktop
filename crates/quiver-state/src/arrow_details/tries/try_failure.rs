@@ -14,7 +14,10 @@ pub enum TryFailure {
 
 impl TryFailure {
     fn of_error(err: &Error) -> Option<Self> {
-        (*err != Error::HostChanged).then(|| Self::Refused(err.to_string()))
+        match err {
+            Error::HostChanged | Error::Replaced { .. } => None,
+            err => Some(Self::Refused(err.to_string())),
+        }
     }
 
     pub fn of_start(answer: &Result<StartAnswer>) -> Option<Self> {
@@ -39,7 +42,9 @@ impl TryFailure {
             Ok(RemovalAnswer::Refused(message) | RemovalAnswer::ExtensionStays { message, .. }) => {
                 Some(Self::Refused(message.clone()))
             }
-            Ok(RemovalAnswer::Started | RemovalAnswer::StillGoing) => None,
+            Ok(RemovalAnswer::Started | RemovalAnswer::UnderWay | RemovalAnswer::StillGoing) => {
+                None
+            }
         }
     }
 
@@ -80,9 +85,16 @@ mod tests {
             permissions: vec![],
         };
         let fields = vec![("PORT".to_string(), FieldError::NotANumber)];
+        let arrow = || "game@stable".to_string();
+        let silent = Error::KeychainSilent { namespace: arrow() };
         for (answer, expected) in [
             (Err(refused()), said()),
             (Err(Error::HostChanged), None),
+            (Err(Error::Replaced { namespace: arrow() }), None),
+            (
+                Err(silent.clone()),
+                Some(TryFailure::Refused(silent.to_string())),
+            ),
             (
                 Ok(StartAnswer::OtherPlatform("linux/arm64".into())),
                 Some(TryFailure::OtherPlatform("linux/arm64".into())),
@@ -120,6 +132,7 @@ mod tests {
                 said(),
             ),
             (Ok(RemovalAnswer::Started), None),
+            (Ok(RemovalAnswer::UnderWay), None),
             (Ok(RemovalAnswer::StillGoing), None),
         ] {
             assert_eq!(TryFailure::of_removal(&answer), expected, "{answer:?}");

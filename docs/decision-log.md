@@ -30,6 +30,8 @@ remote daemon is registered into too. The native app gates it on the local sidec
 
 ## 2026-11-10 — Arrow apps: child webview embedded in the main window (supersedes the separate-process decision)
 
+Superseded on 2026-12-23: see "An arrow opens in a window of its own" below. The webview stays; the main window goes.
+
 An earlier slice put every arrow app in its own OS window (helper binary `quiver-arrow-window`). That was a
 regression against the design ("Arrow app — AFTER": the app's page fills the pane under the Quiver header), so
 it was removed. Arrow apps now render in a wry **child webview** placed over the pane body of the main window.
@@ -44,15 +46,17 @@ it was removed. Arrow apps now render in a wry **child webview** placed over the
   `unimplemented!()`, so the main window's XID is found with x11-dl (the biggest window of this process via
   `_NET_WM_PID`), lazily on the page thread (resolving it during window creation left the first frame
   unpainted). A dedicated `quiver-gtk` thread runs `gtk::init` + `gtk::main`; jobs reach it through a glib channel
-  (deprecated API, `#[allow(deprecated)]` with a comment). On a Wayland session `display::prefer_x11()` drops
-  `WAYLAND_DISPLAY` when `DISPLAY` is set so the app runs through XWayland (a child X window cannot live in a
+  (deprecated API, `#[allow(deprecated)]` with a comment). `display::use_x11()` drops
+  `WAYLAND_DISPLAY` and sets `GDK_BACKEND=x11` so the app runs through XWayland (a child X window cannot live in a
   Wayland surface).
 - **macOS / Windows**: webviews are created on the UI thread from a GPUI foreground task (`thread_ui.rs`) with the
   window's own handle. **Written but never compiled-and-run on those OSes.**
 - Overlay limit: a native view paints above GPUI's pixels, so the page hides (`set_covered`) while the header's
   actions menu is open. Dialogs live on the arrow's own page, not over the pane, so they are not affected.
 - WebSocket relay (parity A2): `WsSession` (quiver-arrow-host) handles `ws-open/send/close` from the shim; the shim
-  talks through `window.ipc.postMessage`, the host answers with `evaluate_script("__arrowShimReceive(..)")`.
+  talks through `window.ipc.postMessage`, the host answers with `evaluate_script("__arrowShimReceive(..)")`. The page's
+  host is fixed when the session is made, never read from a message, and `ws_target` builds the path, so a page reaches
+  only its own arrow. A new document (`hello`) closes the sockets the one before it left open.
 - GPUI links GTK/WebKit on Linux again (the earlier "no GTK in the GPUI binary" benefit is gone).
 
 ## 2026-11-09 — Build facts found while porting
@@ -232,6 +236,276 @@ control, and the running method's progress in the banner, does not.
 
 `no_pointer_focus` now stops the focus after the press is heard: GPUI does not mark an element as pressed once a click's
 default action is prevented.
+
+## 2026-12-23 — The window is see-through as Crowbar's is
+
+- macOS: a transparent window with a `HudWindow` blur view behind GPUI's, from `window-vibrancy`. The view's light or
+  dark is the app's, not the system's. If it can't be made, that is logged and the window works without it.
+- Windows: GPUI's `Blurred`, which adds no tint. Linux: opaque, with the system's frame.
+- Crowbar is on a later GPUI. In 0.2.2 `Blurred` on macOS uses a private call and its own material, so the view is ours.
+- GPUI 0.2.2 on Windows composes its picture above child windows, in an opaque window too. A web page shows only where
+  GPUI paints nothing. If a page can't be seen on a machine, `WANTED` in `window/presenting.rs` is the one switch: it
+  sets `GPUI_DISABLE_DIRECT_COMPOSITION` before GPUI starts and makes every window opaque.
+- The manifest for per-monitor DPI and the current common controls comes from GPUI's default feature `windows-manifest`.
+  A second one in `quiver.rc` would stop the link.
+
+## 2026-12-23 — An arrow opens in a window of its own
+
+Supersedes 2026-11-10. From the RFC of the new look:
+
+- Starting an arrow opens its window and closing the window stops the arrow, so what a person sees is what runs.
+- An arrow started from the sidebar or a card is never shown inside Quiver's own window. The code for that stays until
+  the old arrow page is replaced.
+- The limit of 4 open apps goes with it. It dropped the least recently used page to save memory, and in this design to
+  close a page is to stop its arrow, which Quiver must not do on its own.
+- A restart keeps the window and loads the page again when the new run answers. Closing and opening it would lose its
+  place and take the keyboard from what the person does meanwhile.
+- The window lives in `quiver-app/src/arrow_windows`, above `services` and `window`. Inside `services` it made those
+  two and the menu depend on each other.
+
+## 2026-12-23 — Closing, quitting and the menu bar
+
+- `quit_soon` quits in a task of its own. On X11 the close button's handler runs while GPUI holds its client's state,
+  and `quit` borrows that state again, which is a panic. The task runs once the handler has returned.
+- The keys of the Edit menu are bound in the context `QuiverPageEdit`, which no element has. The bindings exist so
+  that the menu's items carry their keys. AppKit then sends `cut:`, `copy:`, `paste:` and `selectAll:` to whatever has
+  the keyboard, a web view included, and GPUI never takes the keys itself.
+- About is AppKit's own panel and Services the system's own submenu. Both opened Settings before.
+- `HttpTransport::new` expects a TLS backend: if the system has none the build is broken, and no request could work.
+
+## 2026-12-23 — Pages: hidden until loaded, whole pixels, their own keys
+
+- wry's background colour does nothing on macOS, and a web view is white until it draws. The page lies hidden in a
+  view painted with the window's colour. wry reports the start and the end of a load but no failure, so `LoadWatch`
+  stands in front of wry's navigation delegate, passes everything on, and hears failures and a dead web process as
+  well. A limit of 3 seconds covers a load that never ends. On Windows and Linux there is no limit: the web view has
+  the window's colour and is never hidden, and to end the wait would only turn a slow page white.
+- `blob:` and `data:` pages are refused: they aren't the arrow's own address, and no arrow is known to need them. The
+  RFC allowed them and follows this ruling from draft 22 on.
+- On Windows and Linux Quiver listens for a page's messages itself instead of through wry's `ipc_handler`. wry reads
+  the page's address as an HTTP address and panics if it isn't one, so a page could stop Quiver with a `blob:` address
+  or one longer than 65,534 characters. wry still sets up `window.ipc`. On macOS wry handles that error, so its
+  handler stays.
+- `PageUi` stands in front of wry's UI delegate on macOS. wry doesn't hear `window.close()` there and has no
+  JavaScript dialogs, so `alert` did nothing and `confirm` was always false. WebKit raises an exception if a dialog is
+  never answered, so `DialogAnswer` answers no when it is dropped. On Windows and Linux wry destroys the web view of a
+  page that closes itself, so Quiver listens as well and closes the window.
+- wry gives WebKitGTK a colour out of 255 where it wants parts of one, so on Linux the colour is set on the web view
+  directly.
+- A page's edges are rounded in pixels of the screen, each edge on its own, so neighbours share an edge. They are
+  rounded again when the window moves to a screen with another scale.
+- GPUI's view on macOS takes every key of its window. `page_keys` replaces `performKeyEquivalent:` and `keyDown:` on
+  that class once and hands keys to the page while a page has the focus.
+- On Linux the web view is in another X11 client's window and GPUI holds the focus. `quiver-platform::linux` gives the
+  page the X focus and listens for its loss, as Crowbar does. Only pages in their own window take it.
+- A key script in the page was rejected: the page could send the same message and quit Quiver.
+
+## 2026-12-23 — Why the unsafe blocks of the windows are safe
+
+- `macos/host_view.rs`: the pointer is the live window's view, taken on the main thread and retained at once.
+- `macos/page_keys.rs`, `method_swap.rs`: the replacements have the signatures AppKit declares for those two methods,
+  and the old methods stay on the class under the names the replacements call.
+- `macos/load_watch.rs`, `page_ui/mod.rs`: wry's delegate is retained as long as ours. The web view holds its delegate
+  weakly, so the page keeps ours. The methods have the signatures WebKit declares, and WebKit calls them on the main
+  thread. The text a `prompt` answers with outlives the call that hands it over.
+- `macos/quitting.rs`: the class is the one of the live delegate, asked on the main thread. `class_addMethod` adds and
+  never replaces, so a GPUI that brings the method itself keeps its own, and Quiver says so in the log. The function has
+  the signature AppKit declares for `applicationShouldTerminate:`, and `Q@:@` is its encoding on 64-bit systems.
+- `macos/finished_download.rs`: posting a notification needs a name and a text, and both outlive the call.
+- `macos/kept_view.rs`: the view is retained on the main thread. The value may go to another thread, where nothing
+  touches the view: it is used and released on the main thread only, and dropped elsewhere it stays retained.
+- `macos/tone.rs`: `wear_menu` needs a pointer to a live `NSMenu`. muda's menu outlives the call.
+- `windows/menu_tone.rs`: entries 135 and 136 of `uxtheme.dll` have no name in the system's headers. tao, the window
+  library of Tauri, uses 135 with the same signature. If either is missing, the menus stay as the system has them.
+- `embedded/parent/source.rs`: a raw handle is sent between threads as a number and used on the page thread only. On
+  Linux its page is gone before its window: closing waits up to a second for that. On macOS and Windows the page may
+  go after its window, because closing only queues that. On macOS `KeptView` keeps the view alive until then. On
+  Windows the system destroys a child window with its parent, and what wry then does with the old handle fails and is
+  ignored.
+- `embedded/parent/x11_lookup.rs`: the connection is opened, used and closed by one `Server`, and each list the X server
+  returns is copied and freed at once.
+- `embedded/native/windows.rs`: the calls are WebView2's own COM methods on the thread that made the web view, with
+  pointers to live local values. The texts they return are the caller's to free, and `take_pwstr` copies and frees
+  each once. `GetKeyState` has no precondition.
+- `services/native_menu/`: the window handle is the one the click came from, and that window is open while its menu is.
+
+## 2026-12-24 — A page's dialogs, links and redirects can't hold Quiver
+
+- By default AppKit refuses to end an app while a sheet is open, and that also stops a logout. The sheets of pages
+  allow it. Quiver ends the open dialogs of every page before it quits, and a page that goes ends its own. The answer
+  is no each time.
+- Cmd+Q, the Dock's Quit and a logout all reach AppKit, and AppKit asks the app's delegate with
+  `applicationShouldTerminate:` first. GPUI's delegate doesn't have that method, so Quiver adds it, ends the dialogs
+  there and answers yes. It was rejected to do that in `quit_soon`, which the Dock and a logout never call. GPUI asks
+  AppKit to quit in a later turn of the event loop, so its state isn't borrowed while a sheet closes.
+- A page that asks for ever would otherwise keep its window from being closed. Browsers offer to stop such dialogs.
+  Quiver stops them after 3 in a row, because a question about the questions is one more dialog.
+- The headline is the arrow's name, so that a page's text doesn't look like a question of Quiver's.
+- One link a second and page goes to the browser. Without a limit a page could open hundreds of tabs. It is counted
+  for each page, so one arrow can't use up another's turn.
+- The answer at the end of a redirect is kept for the page that is sent there. To ask the arrow again would send some
+  requests twice, and would show the answer to a `GET` after a form. The small page names only the path, because wry
+  calls the arrow by another origin on Windows than the web engine does.
+- The kept answer goes with the page's window and after 10 seconds. It can hold what a person typed into a form, so it
+  isn't left in memory until the next page load.
+- A redirect is read against `http://localhost`, the name quiver.core gives an arrow. Against the page's own address
+  `//host/x` meant something else on each system.
+- `ArrowView` stays in `quiver-app/src/arrow_windows` and not in `views/`: it closes its window and takes its header's
+  height from `window`, and `window` builds the shell out of `views`, so in `views/` it would close a circle.
+- `tone_of` lives in `services`, below the windows and the views, which both need it.
+
+## 2026-12-24 — An arrow's page saves its own files
+
+- The released Quiver saves whatever a page offers, because wry allows every download. To refuse them all would have
+  taken something away. Quiver keeps them, but only for the arrow's own files, one a second, so a page can't fill the
+  folder in one go.
+- The name a page suggests is only a name. wry joins it to the folder, and an absolute one would replace the folder, so
+  Quiver keeps the last part of it, cleans that and joins it itself.
+- A name counts as taken when a file or a link has it, or when a running download was given it. Capital letters don't
+  make a name different, because they don't on macOS and Windows.
+- wry gives no path for a finished download on macOS, and on Linux it says "failed" for every download after the first
+  that failed. So Quiver remembers the place it gave out, and a download counts as finished when its file is there.
+- On Linux a `blob:` download starts as a page load. wry's navigation handler can only allow or refuse one, so Quiver
+  answers WebKitGTK's `decide-policy` itself and turns a page's own `blob:` into a download.
+- Quiver could fetch a file from the arrow's own address itself where WebKit can't. That isn't built.
+
+## 2026-12-24 — A remote Core that moved from http to https
+
+- Before Quiver sends anything secret to an `http` or `tcp` remote, it asks two things without a token and without
+  following a redirect: `<address>/v0/health`, and when that answers over http, `<address>/versions`. Nothing else goes
+  out until the address is settled. That happens when a remote is added, before the pairing code is sent, and whenever
+  Quiver connects to a saved one, before its token is sent. `settled_address` in
+  `quiver-core-client/src/remote/address.rs` decides.
+- `/versions` is asked because many proxies leave the health check on http and redirect everything else. Core answers it
+  without a login and counts it for nothing: its only limit is on redeeming pairing codes. A 401, a 404 or any other
+  answer about the versions leaves the Core on http.
+- One answer moves a remote: a 301, 302, 307 or 308 to the same address over https. The host and the path must be the
+  same. The port is 443 when the old address had the default one, else the same port. Then the health check must succeed
+  over https with a valid certificate. The https address is used and saved before the token goes out, and nothing brings
+  it back to http.
+- No answer, an error, a redirect to another place: the address isn't settled, and nothing but the health check has been
+  sent. When a remote is added, that ends it. A saved remote is switched to all the same and shows as disconnected, as
+  one saved with https does.
+- Settling belongs to the transport of a saved `http` remote (`remote/settling_transport.rs`). Every request waits for
+  it, requests that come together share one try, and the next request after a failed try starts another. So every look at
+  a remote that is down settles its address on the way, and none of them carries a token before that. An https address is never asked over http again.
+- A Core can begin to redirect while Quiver is connected, and a proxy can redirect only some paths. The request that
+  meets the redirect has carried its token over http, and nothing can take that back. `HttpTransport` refuses the
+  answer with `Error::Moved`, for whole answers, streams and WebSocket upgrades. A redirect of Core's own paths to any
+  https address on the same host counts, so also one to another port or to a login page.
+- What was learnt belongs to the server, a host and a port, not to one connection. `HttpsOnly` in the manager holds it
+  until Quiver ends. From then on no remote on that server, saved or new, sends a token or a code over http, and its
+  health is asked over https only. A transport that was settled over http before counts for nothing any more, also one
+  whose settling was still under way. It isn't saved: after a restart the two questions without a token come first
+  again, and a token goes over http once more at most.
+- While no Core answers over https, the remote isn't connected, even if a proxy leaves the health check on http. The
+  error is `Error::OnlyOverHttps`. Adding or switching to such a remote is refused with "<host> redirects to https, where
+  no Quiver answers".
+- That has a price. A remote whose proxy sends one path of Core's to a login page over https is Disconnected as a whole
+  until Quiver ends, also after the proxy was mended. A token over http is worse than a restart.
+- A redirect that meets the pairing code is the same. The https address is asked for its health and the code is redeemed
+  there. It goes over http once at most.
+- A request that changes nothing is then sent once more, but only over https. One that changes something isn't: it may
+  have done its work before it was redirected.
+- An arrow's page under `/v0/ui/` may redirect to an https service of its own, so such a redirect goes to the page. Only
+  the requested address itself over https doesn't (`Error::PageMoved`), because a proxy in front of Core may have moved.
+  Core's health is asked over https at the connection's own address, without a token. If Core answers, the whole
+  connection moves and the page is asked for again over https. If not, that page alone fails, and `RefusedPages` answers
+  every further load of it without sending anything. It remembers 100 pages of an arrow, without their queries. An arrow
+  with more gets no page at all over http until Quiver connects again, so the list can't grow without end.
+- Any other error over http has the address settled again before the next token: the two questions it costs are cheap.
+- A remote that moves takes every other saved remote at the same address along. They would find the redirect on their
+  own, but each only when it is switched to.
+- The transport hands a new address to an `AddressBook`. The manager's one saves it before the token goes out, and tells
+  the screens once no switch is under way, so they get the right active connection. `SavedRemotes` owns the saved
+  remotes and the lock every change of them is made under, because this one can come at any moment.
+- Continue in the dialog hands back the address it settled, and Add uses that one, so a Core found over https isn't
+  asked over http a second time. An answer about an address that is no longer typed is dropped, or the code would go to
+  the old one.
+- A remote can be removed while a switch to it settles. The switch looks for its entry when it puts the connection in
+  place, under the lock of `SavedRemotes`, so no removal comes between the two. It ends with "not found" when the entry
+  is gone.
+- https is never tried without a redirect, now or earlier on that server. A Core that answers over http without one stays on http, as before.
+- What a person sees when the certificate isn't valid: "The certificate of <host> isn't valid", under the address in the
+  dialog for a new remote and in the toast at a switch. The connection in use stays in use. That is so for an address
+  saved with https too, which used to be switched to and shown as disconnected.
+- reqwest doesn't say that a certificate was the reason, and the text of the error differs per system. So after an error
+  of TLS `transport/http/certificate.rs` makes two handshakes of its own and sends nothing over them. The certificate is
+  the reason only when the one that checks it is refused and the one that accepts any goes through. Each has 10 seconds
+  of its own, outside the time a health check has, so a slow computer isn't reported as down. They go to the host
+  itself, not through a proxy of the system: when they can't get there, the other text shows. They are made when a
+  connection is added, checked or switched to, not after every request.
+- The time a request, a connection attempt and a health check may take is handed in. Tests of a limit hand in a short
+  one and all others run with the shipped ones, so a slow machine doesn't fail them. A request may take 330 seconds,
+  more than the 300 of the proxy, or the proxy would never get to give its own answer. The proxy's limit holds the wait
+  for the active connection too: a switch can hold its lock, and a wait outside the limit would never end.
+- `HttpTransport` leaves out the `Host` of a request it passes on. It names Quiver's own address, and a server that
+  hosts several names would take the request for another one.
+- The tests run a server that speaks http and https on one port, with a certificate from an authority made for the test.
+  `web_client` trusts that authority in this crate's tests only. The check of the certificate stays on.
+- `drain_request` reads a whole request before a test server answers. A socket closed with unread data is reset, and on
+  Windows the client then loses the answer.
+- Log lines name a remote by its id, never by its address, and a path without its query: an arrow's page may keep a
+  token there. Errors of reqwest lose their address for the same reason. What Core writes to its standard output is
+  logged at debug, because Core keeps a log of its own; its error output stays a warning, because the reason of a failed
+  start comes out there.
+- A pairing code is redeemed without a token. There is none yet: the answer to the code is where the token comes from.
+
+## 2026-12-24 — The status of a connection follows the truth
+
+- "Disconnected" used to stay until a person pressed Retry: only a start said how a connection was, and the streams are
+  opened on `Ready` alone. Now every connection is watched, local or remote, http or https. The label and the streams
+  come back when Core does.
+- `StatusKeeper` in `quiver-core-client/src/manager` is the only one that tells a status. A start or a switch takes a
+  turn, and only the holder of the last turn is heard. So a watch, a start or a switch that is late can't overwrite
+  what came after it. A status is told once, not at every look.
+- `Watch` asks `/v0/health`. While the connection works it asks every 15 seconds and at once when a request, a stream or
+  a WebSocket fails. Two misses in a row make it lost, 3 seconds apart, so one failed answer doesn't blink the label.
+  Requests that fail together are one miss: a look answers every hint that came before it.
+- While it is lost it asks after 3 seconds, then after 6, 12, 24 and every 30. What a person does goes out as a request
+  of its own at once, and if that is answered the watch looks at once too.
+- While no window can be seen it asks once a minute, and at once when a window shows again. Only a first miss is still
+  followed by a second look after 3 seconds. Where the system doesn't say what can be seen, a window counts as seen.
+- `quiver_platform::presence` knows what can be seen and tells what comes back. macOS sends notifications for both. On
+  Linux one thread keeps one connection to X and hears when a window of Quiver is minimised or restored, so nobody asks
+  the X server while an async worker waits. On Windows the windows are counted when the watch asks, a local call that
+  waits for nobody. `window_care.rs` also tells the watch when the bounds of a window are reported, which gpui does
+  when it changes its size and when it gains or loses the focus: on Windows that is how one that was restored without the
+  focus is noticed. While a window was seen all along, that costs no look.
+- The timer wakes at the next look that is due, not every few seconds, because each wake costs battery.
+- After the computer slept it looks at once. macOS sends a notification, Windows calls back
+  (`RegisterSuspendResumeNotification`), and on Linux a `timerfd` is cancelled when the wall clock jumps against the
+  running one, which waking does. Without that a look could be up to a minute late: on Linux, macOS and Windows 8 and
+  later a timer doesn't count the time asleep. A clock that is set by hand on Linux costs one look too many.
+- What listens to the system belongs to `Returns`, held by `app::run`. When it goes, the observers, the thread and the
+  callback go with it.
+- Sleep is also seen as a gap: more time passed on the wall clock than the computer was awake for, or the timer rang 6
+  seconds late. After sleep the first two misses don't count, so the network has about 6 seconds to come back. The third
+  and the fourth do, so a Core that is gone shows Disconnected after about 9 seconds, plus the time the looks take. That
+  is granted once, until Core answers again. macOS holds back the timers of an app in the background, and a busy computer
+  is late too, so a pardon for every late timer would hide a Core that is gone. For a lost connection a gap starts the
+  waits anew.
+- `Disconnected` carries its reason. The keeper holds the error of the last look, and `Backend::problem` hands on the
+  ones that have words of their own. The remote's row shows it. Another reason is told like another status.
+- A look makes no handshakes to find a bad certificate, as a start does: it runs again and again.
+- When the local Core comes back, Quiver enters itself in its catalog again. A remote never gets that. A local Core that
+  died isn't started by the watch.
+- A switch says Starting, then which connection is active, then how it went. When the new connection can't be put in
+  place, the old one stays, its status is told again and its watch goes on.
+- Every start holds `switching`, and no lock on the active connection is held for writing across a long wait: tokio's
+  `RwLock` is fair, so one waiting writer would stop every request. `shutdown` doesn't wait for `switching`, or quitting
+  would wait for a switch to a computer that doesn't answer. It ends the watch first, so the Core that is shut down
+  isn't reported as lost.
+- The ticks are handed in. Tests send them by hand, read how long each wait would have been and wait for nothing.
+- `Ready` is said after the streams were opened, so it can be late. `streams.rs` counts the statuses that came since, and
+  a late `Ready` is dropped. That is a count of its own. The generation of the streams doesn't change on `Disconnected`,
+  because the list of arrows reports a failed read by it, and would stay on loading.
+- A WebSocket's entry is made before its reader starts. The reader takes the entry out when the stream ends. Core can end
+  it at once, and a reader that came first would find nothing to take out, so a dead entry would stay.
+- What the comments of the changed functions said, and still holds. `open_bridge` waits for its writer before it says
+  that a stream ended: only then is the descriptor back, and a reconnect can't overtake it. Its reader ends without the
+  peer, because a Core that hangs never closes its end. An entry is taken out only if its generation is still its own,
+  because an id can be used again. A WebSocket over https goes through the TLS of the system, with its trust store.
 
 ## 2026-12-24 — When a download finished
 

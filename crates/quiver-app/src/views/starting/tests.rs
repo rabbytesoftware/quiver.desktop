@@ -28,7 +28,7 @@ async fn an_allowed_start_is_sent_and_waits_for_its_window(cx: &mut TestAppConte
     press(window, CONFIRM);
     core.wait_call(Method::Post, START_GAME).await;
     let mut waiting = ArrowWindowsState::default();
-    waiting.start_asked(&StartRequest::new("local", GAME, Action::Start));
+    waiting.start_asked(&StartRequest::new("local", GAME, Action::Start), None);
     app.read_with(window, |model, _| assert_eq!(model.hosting, waiting));
 }
 

@@ -9,7 +9,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use crate::transport::Transport;
-use crate::types::{ConnectionConfig, ConnectionKind, CoreStatus, EventSink, QuiverConnection};
+use crate::types::{ConnectionConfig, ConnectionKind, CoreStatus, QuiverConnection};
 
 pub use config::LocalConfig;
 use host::transport_for;
@@ -49,24 +49,13 @@ impl LocalConnection {
 
 #[async_trait]
 impl QuiverConnection for LocalConnection {
-    async fn start(
-        &self,
-        events: &dyn EventSink,
-    ) -> CoreStatus {
+    async fn start(&self) -> CoreStatus {
         log::info!("[local] starting — host: {:?}", self.host);
-        events.emit_core_status(CoreStatus::Starting);
-
-        // `ensure_running`, not `spawn` + `wait_for_ready`: `new()` runs again
-        // on every switch back to local, and an unconditional spawn is what
-        // left Windows hosting a daemon per switch. See `LOCAL_PIPE_NAME`.
-        if let Err(e) = self.sidecar.ensure_running(self.transport.as_ref()).await {
-            log::error!("[local] sidecar did not become ready: {e}");
-            events.emit_core_status(CoreStatus::Disconnected);
+        if let Err(error) = self.sidecar.ensure_running(self.transport.as_ref()).await {
+            log::error!("[local] sidecar did not become ready: {error}");
             return CoreStatus::Disconnected;
         }
-
         log::info!("[local] ready");
-        events.emit_core_status(CoreStatus::Ready);
         CoreStatus::Ready
     }
 

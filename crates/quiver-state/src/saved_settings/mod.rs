@@ -1,45 +1,51 @@
 mod consents;
+mod keychain;
 mod library;
 #[cfg(any(test, feature = "testing"))]
 mod memory_file;
-#[cfg(any(test, feature = "testing"))]
-mod memory_secrets;
 mod moving;
+mod removed_host;
+mod run_plan;
 mod save_outcome;
 mod saved_arrow;
 mod saved_host;
-mod secret_name;
-mod secrets;
 mod sensitive;
 mod settings_file;
+mod unsaved_value;
+mod unsaved_values;
+mod writing;
 
-use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 #[cfg(any(test, feature = "testing"))]
-pub use memory_file::MemorySettingsFile;
+pub use keychain::MemorySecrets;
+pub use keychain::{SecretName, Secrets};
 #[cfg(any(test, feature = "testing"))]
-pub use memory_secrets::MemorySecrets;
+pub use memory_file::MemorySettingsFile;
 pub use save_outcome::SaveOutcome;
 pub use saved_arrow::SavedArrow;
 pub use saved_host::SavedHost;
-pub use secret_name::SecretName;
-pub use secrets::Secrets;
 pub use sensitive::is_sensitive;
 pub use settings_file::SettingsFile;
+pub use unsaved_values::UnsavedValues;
 
+use self::keychain::{CleaningQueue, Readings};
+use self::writing::Writing;
 use crate::arrow_details::variable_form::validate;
 use crate::domain::ArrowVariable;
 use crate::observable::Store;
 use crate::Error;
 
+const NOTHING: &str = "";
+
 #[derive(Clone)]
 pub struct SavedSettings {
     file: Arc<dyn SettingsFile>,
     secrets: Arc<dyn Secrets>,
-    writing: Arc<Mutex<()>>,
-    using_keychain: Arc<Mutex<()>>,
-    for_next_run: Store<BTreeMap<SecretName, String>>,
+    writing: Arc<Mutex<Writing>>,
+    unsaved: Store<UnsavedValues>,
+    readings: Readings,
+    cleaning: CleaningQueue,
 }
 
 #[cfg(any(test, feature = "testing"))]
@@ -50,7 +56,7 @@ pub fn in_memory_settings() -> SavedSettings {
     )
 }
 
-fn hold(lock: &Mutex<()>) -> MutexGuard<'_, ()> {
+fn hold<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -63,13 +69,14 @@ impl SavedSettings {
             file,
             secrets,
             writing: Arc::default(),
-            using_keychain: Arc::default(),
-            for_next_run: Store::default(),
+            unsaved: Store::default(),
+            readings: Readings::default(),
+            cleaning: CleaningQueue::default(),
         }
     }
 
-    pub fn store(&self) -> &Store<BTreeMap<SecretName, String>> {
-        &self.for_next_run
+    pub fn store(&self) -> &Store<UnsavedValues> {
+        &self.unsaved
     }
 
     fn read_host(
@@ -82,24 +89,65 @@ impl SavedSettings {
         serde_json::from_value(value).map_err(|err| Error::SettingsFile(err.to_string()))
     }
 
+    fn write_host(
+        &self,
+        host: &str,
+        saved: SavedHost,
+    ) -> crate::Result<()> {
+        if saved == SavedHost::default() {
+            return self.file.remove(host).map_err(Error::SettingsFile);
+        }
+        let value =
+            serde_json::to_value(saved).map_err(|err| Error::SettingsFile(err.to_string()))?;
+        self.file.write(host, value).map_err(Error::SettingsFile)
+    }
+
+    fn apply(
+        &self,
+        _writing: &MutexGuard<'_, Writing>,
+        host: &str,
+        change: impl FnOnce(&mut SavedHost, &mut UnsavedValues),
+    ) -> crate::Result<()> {
+        let before = (self.read_host(host)?, self.unsaved.snapshot());
+        let (mut saved, mut unsaved) = before.clone();
+        change(&mut saved, &mut unsaved);
+        saved.arrows.retain(|_, arrow| arrow.is_worth_keeping());
+        if saved == before.0 && unsaved == before.1 {
+            return Ok(());
+        }
+        if saved != before.0 {
+            self.write_host(host, saved)?;
+        }
+        self.unsaved.set(unsaved);
+        Ok(())
+    }
+
+    fn change_if_listed(
+        &self,
+        writing: &MutexGuard<'_, Writing>,
+        host: &str,
+        change: impl FnOnce(&mut SavedHost, &mut UnsavedValues),
+    ) -> crate::Result<()> {
+        match writing.removed_hosts.contains(host) {
+            true => Err(Error::HostChanged),
+            false => self.apply(writing, host, change),
+        }
+    }
+
+    fn change(
+        &self,
+        host: &str,
+        change: impl FnOnce(&mut SavedHost, &mut UnsavedValues),
+    ) -> crate::Result<()> {
+        self.change_if_listed(&hold(&self.writing), host, change)
+    }
+
     fn change_host(
         &self,
         host: &str,
         change: impl FnOnce(&mut SavedHost),
     ) -> crate::Result<()> {
-        let _writing = hold(&self.writing);
-        let before = self.read_host(host)?;
-        let mut after = before.clone();
-        change(&mut after);
-        after.arrows.retain(|_, arrow| !arrow.is_empty());
-        if after == before {
-            return Ok(());
-        }
-        let value =
-            serde_json::to_value(after).map_err(|err| Error::SettingsFile(err.to_string()))?;
-        self.file.write(host, value).map_err(Error::SettingsFile)?;
-        self.for_next_run.notify();
-        Ok(())
+        self.change(host, |saved, _| change(saved))
     }
 
     fn change_arrow(
@@ -127,7 +175,18 @@ impl SavedSettings {
         }
     }
 
-    pub fn save(
+    fn put(
+        &self,
+        name: &SecretName,
+        value: &str,
+    ) -> crate::Result<()> {
+        self.change(&name.host, |saved, unsaved| {
+            unsaved.remove(name);
+            saved.put(name, value);
+        })
+    }
+
+    pub async fn save(
         &self,
         host: &str,
         arrow: &str,
@@ -139,52 +198,11 @@ impl SavedSettings {
         }
         let name = SecretName::new(host, arrow, &variable.name);
         if is_sensitive(variable) && !value.is_empty() {
-            return self.save_sensitive(&name, value);
+            return self.store_secret(&name, value).await;
         }
-        self.save_ordinary(&name, value)?;
-        self.drop_for_next_run(|kept| *kept == name);
-        self.settle(host);
+        self.put(&name, value)?;
+        drop(self.clean_up(host));
         Ok(SaveOutcome::Saved)
-    }
-
-    pub(super) fn save_ordinary(
-        &self,
-        name: &SecretName,
-        value: &str,
-    ) -> crate::Result<()> {
-        self.change_host(&name.host, |saved| {
-            let arrow = saved.arrows.entry(name.arrow.clone()).or_default();
-            arrow.values.insert(name.variable.clone(), value.into());
-            arrow.values.retain(|_, value| !value.is_empty());
-            let Some(owner) = arrow.keychain.remove(&name.variable) else {
-                return;
-            };
-            let owned = SecretName::new(&name.host, &owner, &name.variable);
-            saved.to_delete.insert(owned);
-        })
-    }
-
-    pub fn values_for_run(
-        &self,
-        host: &str,
-        arrow: &str,
-        variables: &[ArrowVariable],
-    ) -> crate::Result<BTreeMap<String, String>> {
-        self.fit(host, arrow, variables)?;
-        self.protect(host, arrow, variables)?;
-        let _using = hold(&self.using_keychain);
-        let saved = self
-            .read_host(host)?
-            .arrows
-            .remove(arrow)
-            .unwrap_or_default();
-        let mut values = self.sensitive_values(host, arrow, &saved, variables)?;
-        let ordinary = variables
-            .iter()
-            .filter_map(|variable| saved.values.get_key_value(&variable.name))
-            .map(|(name, value)| (name.clone(), value.clone()));
-        values.extend(ordinary);
-        Ok(values)
     }
 }
 

@@ -1,46 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{SavedHost, SavedSettings, SecretName};
-use crate::domain::{DownloadJob, DownloadStage};
+use super::{SavedHost, SavedSettings};
+use crate::domain::DownloadJob;
 use crate::namespace::bare_namespace;
-
-fn is_moving(
-    job: &DownloadJob,
-    arrow: &str,
-) -> bool {
-    let has_ended = matches!(
-        job.stage,
-        DownloadStage::Done | DownloadStage::Failed | DownloadStage::Cancelled
-    );
-    job.switch_to.is_some() && job.namespace == arrow && !has_ended
-}
-
-fn finished_switch(job: &DownloadJob) -> Option<(&str, &str)> {
-    let to = job.switch_to.as_deref()?;
-    (job.stage == DownloadStage::Done).then_some((job.namespace.as_str(), to))
-}
-
-fn versions_of(
-    arrows: &BTreeSet<String>,
-    bare: &str,
-) -> BTreeSet<String> {
-    arrows
-        .iter()
-        .filter(|arrow| bare_namespace(arrow) == bare)
-        .cloned()
-        .collect()
-}
-
-fn bare_names(arrows: &BTreeSet<String>) -> BTreeSet<String> {
-    arrows
-        .iter()
-        .map(|arrow| bare_namespace(arrow).to_string())
-        .collect()
-}
-
-fn the_only(arrows: &BTreeSet<String>) -> Option<&String> {
-    arrows.first().filter(|_| arrows.len() == 1)
-}
+use crate::version_switch::{
+    bare_names, finished_ids, guessed_switch, shown_ids, switching, unseen_switch, versions_of,
+};
 
 impl SavedSettings {
     pub(super) fn holds(
@@ -49,9 +14,8 @@ impl SavedSettings {
         host: &str,
         arrow: &str,
     ) -> bool {
-        let in_file = saved.arrows.get(arrow).is_some_and(|kept| !kept.is_empty());
-        let belongs = |name: &SecretName| name.belongs_to(host, arrow);
-        in_file || self.for_next_run.read(|kept| kept.keys().any(belongs))
+        self.unsaved
+            .read(|unsaved| saved.has_values(unsaved, host, arrow))
     }
 
     fn forget_every_version(
@@ -60,7 +24,8 @@ impl SavedSettings {
         bare: &str,
     ) -> crate::Result<()> {
         let is_version = |arrow: &str| bare_namespace(arrow) == bare;
-        self.change_host(host, |saved| {
+        self.change(host, |saved, unsaved| {
+            unsaved.forget(|name| name.host == host && is_version(&name.arrow));
             let (gone, kept) = std::mem::take(&mut saved.arrows)
                 .into_iter()
                 .partition(|(arrow, _)| is_version(arrow));
@@ -70,22 +35,7 @@ impl SavedSettings {
             for arrow in gone.into_values() {
                 saved.discard(host, arrow);
             }
-        })?;
-        self.drop_for_next_run(|name| name.host == host && is_version(&name.arrow));
-        Ok(())
-    }
-
-    fn clear_switch<'a>(
-        &self,
-        host: &str,
-        missing: &'a BTreeSet<String>,
-        new: &'a BTreeSet<String>,
-    ) -> crate::Result<Option<(&'a str, &'a str)>> {
-        let (Some(from), Some(to)) = (the_only(missing), the_only(new)) else {
-            return Ok(None);
-        };
-        let is_taken = self.holds(&self.read_host(host)?, host, to);
-        Ok((!is_taken).then_some((from, to)))
+        })
     }
 
     fn hold_what_has_values(
@@ -106,6 +56,7 @@ impl SavedSettings {
         &self,
         host: &str,
         library: &BTreeSet<String>,
+        jobs: &[DownloadJob],
         bare: &str,
     ) -> crate::Result<()> {
         let there = versions_of(library, bare);
@@ -114,8 +65,9 @@ impl SavedSettings {
         }
         let saved = self.read_host(host)?;
         let missing = &versions_of(&saved.library, bare) - &there;
-        let new = &(&there - &saved.library) - &saved.held;
-        match self.clear_switch(host, &missing, &new)? {
+        let came = &(&there - &saved.library) - &saved.held;
+        let is_free = |to: &str| !self.holds(&saved, host, to);
+        match guessed_switch(&missing, &came, jobs).filter(|(_, to)| is_free(to)) {
             Some((from, to)) => self.move_to(host, from, to),
             None => self.hold_what_has_values(host, &missing),
         }
@@ -127,17 +79,11 @@ impl SavedSettings {
         library: &BTreeSet<String>,
         job: &DownloadJob,
     ) -> crate::Result<()> {
-        let Some((from, to)) = finished_switch(job) else {
-            return Ok(());
-        };
         let saved = self.read_host(host)?;
-        let is_news = !saved.finished_switches.contains(&job.id);
-        let has_left = saved.library.contains(from) && !library.contains(from);
-        let has_values = self.holds(&saved, host, from);
-        if is_news && has_left && has_values && library.contains(to) {
-            return self.move_to(host, from, to);
+        match unseen_switch(&saved.library, &saved.finished_switches, library, job) {
+            Some((from, to)) => self.move_to(host, from, to),
+            None => Ok(()),
         }
-        Ok(())
     }
 
     fn follow_missing(
@@ -145,20 +91,31 @@ impl SavedSettings {
         host: &str,
         library: &BTreeSet<String>,
         jobs: &[DownloadJob],
-    ) -> crate::Result<BTreeSet<String>> {
+        waiting: &BTreeSet<String>,
+    ) -> crate::Result<()> {
         let saved = self.read_host(host)?;
-        let is_on_its_way = |arrow: &&String| jobs.iter().any(|job| is_moving(job, arrow));
         let missing = &saved.library - library;
-        let waiting: BTreeSet<String> = missing.iter().filter(is_on_its_way).cloned().collect();
-        let undecided = bare_names(&waiting);
+        let undecided = bare_names(waiting);
         for bare in &bare_names(&(&missing | &saved.held)) - &undecided {
-            self.follow_versions(host, library, &bare)?;
+            self.follow_versions(host, library, jobs, &bare)?;
         }
         for bare in &undecided {
-            let beside = &versions_of(&missing, bare) - &waiting;
+            let beside = &versions_of(&missing, bare) - waiting;
             self.hold_what_has_values(host, &beside)?;
         }
-        Ok(waiting)
+        Ok(())
+    }
+
+    pub fn count_switches(
+        &self,
+        host: &str,
+        jobs: &[DownloadJob],
+    ) -> crate::Result<()> {
+        let finished = finished_ids(jobs);
+        self.change_host(host, |saved| {
+            let counted = &saved.finished_switches & &finished;
+            saved.finished_switches = &counted | &shown_ids(&saved.library, jobs);
+        })
     }
 
     pub fn keep_library(
@@ -170,12 +127,16 @@ impl SavedSettings {
         for job in jobs {
             self.follow_finished(host, library, job)?;
         }
-        let waiting = self.follow_missing(host, library, jobs)?;
-        let finished = jobs.iter().filter(|job| finished_switch(job).is_some());
+        let missing = &self.read_host(host)?.library - library;
+        let waiting = &missing & &switching(jobs);
+        self.follow_missing(host, library, jobs, &waiting)?;
         self.change_host(host, |saved| {
             saved.held = &saved.held - library;
             saved.library = library | &waiting;
-            saved.finished_switches = finished.map(|job| job.id.clone()).collect();
+            saved.finished_switches = finished_ids(jobs);
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

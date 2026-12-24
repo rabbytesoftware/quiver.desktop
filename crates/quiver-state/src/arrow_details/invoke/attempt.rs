@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
 use super::checks::{adds_to_library, parent_to_open};
+use super::run_values::RunValues;
 use super::{StartAnswer, StartRequest, Starts};
 use crate::arrow_details::banner::{Action, StepPreview};
-use crate::arrow_details::tries::Tried;
+use crate::arrow_details::tries::{Tried, Turn};
 use crate::arrow_details::variable_form::invalid_fields;
 use crate::core_api::CoreApi;
-use crate::domain::ArrowDetail;
+use crate::domain::{ArrowDetail, ArrowState};
 use crate::queries::arrow::fetch_arrow_detail;
 use crate::queries::mutations::{Mutations, UpdateOutcome, Variables};
 use crate::queries::DownloadMutations;
@@ -17,6 +18,7 @@ pub(super) struct Attempt<'a> {
     pub(super) request: &'a StartRequest,
     pub(super) api: Arc<dyn CoreApi>,
     pub(super) mutations: Mutations,
+    pub(super) turn: &'a Turn,
     downloads: DownloadMutations,
 }
 
@@ -32,26 +34,16 @@ impl<'a> Attempt<'a> {
     pub(super) fn new(
         starts: &'a Starts,
         request: &'a StartRequest,
+        turn: &'a Turn,
         api: Arc<dyn CoreApi>,
     ) -> Self {
         Self {
             starts,
             request,
+            turn,
             mutations: Mutations::new(api.clone(), starts.queries.clone()),
             downloads: DownloadMutations::new(api.clone(), starts.host.clone()),
             api,
-        }
-    }
-
-    async fn values(
-        &self,
-        detail: &ArrowDetail,
-    ) -> Result<Variables> {
-        let host = &self.request.host;
-        match self.request.action {
-            Action::AddToLibrary => Ok(Variables::new()),
-            Action::Stop => Ok(self.starts.values_to_end(host, detail).await),
-            _ => self.starts.saved_values(host, detail).await,
         }
     }
 
@@ -78,9 +70,11 @@ impl<'a> Attempt<'a> {
 
     async fn send(
         &self,
-        variables: &Variables,
+        detail: &ArrowDetail,
+        values: &mut RunValues,
     ) -> Result<StartAnswer> {
         let (namespace, mutations) = (&self.request.namespace, &self.mutations);
+        let variables = &values.variables;
         let sent = match &self.request.action {
             Action::Update => return self.update(variables).await,
             Action::AddToLibrary => Ok(()),
@@ -89,7 +83,7 @@ impl<'a> Attempt<'a> {
                 .switch(namespace, to, variables)
                 .await
                 .map(drop),
-            Action::Restart => self.restart(variables).await,
+            Action::Restart => return self.restart(detail, values).await,
             Action::Install | Action::Reinstall => mutations.install(namespace, variables).await,
             Action::Start => mutations.execute_arrow(namespace, variables).await,
             Action::Stop => mutations.stop(namespace, variables).await,
@@ -101,6 +95,7 @@ impl<'a> Attempt<'a> {
     fn use_up(
         &self,
         detail: &ArrowDetail,
+        sent: &Variables,
     ) {
         let platform = self.starts.host.platform().unwrap_or_default();
         let read = run_that_reads(&self.request.action)
@@ -110,7 +105,7 @@ impl<'a> Attempt<'a> {
         let request = self.request;
         self.starts
             .saved
-            .run_accepted(&request.host, &request.namespace, &read);
+            .run_accepted(&request.host, &request.namespace, &read, sent);
     }
 
     fn read_again(&self) {
@@ -126,19 +121,31 @@ impl<'a> Attempt<'a> {
     async fn deliver(
         &self,
         detail: &ArrowDetail,
-        variables: &Variables,
+        values: &mut RunValues,
     ) -> Result<StartAnswer> {
         self.starts.still_on(&self.request.host)?;
+        if self.request.action != Action::Restart {
+            self.turn.later.mark_sent();
+        }
         self.register(detail).await?;
-        let answer = self.send(variables).await?;
+        let answer = self.send(detail, values).await?;
         if answer == StartAnswer::Sent {
-            self.use_up(detail);
+            self.use_up(detail, &values.variables);
         }
         self.read_again();
         Ok(answer)
     }
 
+    fn has_stopped_already(&self) -> bool {
+        let state = self.starts.arrows.live_state(&self.request.namespace);
+        let has_stopped = matches!(state, Some(ArrowState::Ready | ArrowState::Outdated));
+        has_stopped && self.request.action == Action::Stop
+    }
+
     pub(super) async fn run(&self) -> Result<StartAnswer> {
+        if self.has_stopped_already() {
+            return Ok(StartAnswer::UpToDate);
+        }
         let detail = fetch_arrow_detail(self.api.as_ref(), &self.request.namespace).await?;
         if Tried::Action(self.request.action.clone()).is_running_in(&detail) {
             return Ok(StartAnswer::UnderWay);
@@ -146,16 +153,16 @@ impl<'a> Attempt<'a> {
         if let Some(answer) = self.check(&detail).await {
             return Ok(answer);
         }
-        let mut variables = self.values(&detail).await?;
-        let invalid = invalid_fields(&detail.variables, &variables);
+        let mut values = self.values(&detail).await?;
+        let invalid = invalid_fields(&detail.variables, &values.variables);
         if !invalid.is_empty() && self.request.action != Action::Stop {
             return Ok(StartAnswer::FixValues(invalid));
         }
         match self.release_variables(&detail).await {
-            Ok(release) => variables.extend(release),
+            Ok(release) => values.variables.extend(release),
             Err(failure) => return Ok(StartAnswer::ReleaseFailed(failure)),
         }
-        let answer = self.deliver(&detail, &variables).await;
+        let answer = self.deliver(&detail, &mut values).await;
         let refusal = answer.as_ref().err();
         match refusal.and_then(|err| parent_to_open(err, &detail)) {
             Some(parent) => Ok(parent),

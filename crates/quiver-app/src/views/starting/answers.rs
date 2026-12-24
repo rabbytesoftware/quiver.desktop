@@ -1,7 +1,8 @@
 use gpui::Context;
 use quiver_state::arrow_details::invoke::StartAnswer;
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
-use quiver_state::namespace::{bare_namespace, name_in};
+use quiver_state::namespace::bare_namespace;
+use quiver_ui::ToastKind;
 
 use super::Asked;
 use crate::model::{AppModel, Route};
@@ -15,12 +16,14 @@ pub(super) fn open_page(
     model.navigate(Route::arrow(bare_namespace(namespace)), cx);
 }
 
-fn name_of(
-    model: &AppModel,
-    namespace: &str,
-) -> String {
-    let entry = model.services.arrows.entry(namespace);
-    entry.map_or_else(|| name_in(namespace).to_owned(), |entry| entry.name)
+fn tell_failure(
+    model: &mut AppModel,
+    arrow: &str,
+    tried: &Tried,
+    cx: &mut Context<AppModel>,
+) {
+    let line = tried.failed_line(&model.services.arrows.name_of(arrow), &model.translator);
+    model.show_toast(ToastKind::Error, line, cx);
 }
 
 pub(super) fn show_failure(
@@ -33,8 +36,7 @@ pub(super) fn show_failure(
     if model.route() == from {
         return open_page(model, &failed.arrow, cx);
     }
-    let name = name_of(model, &failed.arrow);
-    model.show_toast(failed.line(&name, &model.translator), cx);
+    tell_failure(model, &failed.arrow, &failed.tried, cx);
 }
 
 pub fn answered(
@@ -48,10 +50,12 @@ pub fn answered(
     if model.services.host.id() != request.host {
         return;
     }
+    let arrow = request.namespace.clone();
+    let tried = Tried::Action(request.action.clone());
     if let Some(failure) = TryFailure::of_start(&answer) {
         let failed = FailedTry {
-            arrow: request.namespace,
-            tried: Tried::Action(request.action),
+            arrow,
+            tried,
             failure,
         };
         return show_failure(model, &from, &failed, cx);
@@ -63,6 +67,7 @@ pub fn answered(
         Ok(StartAnswer::OpenParent(parent)) if *model.route() == from => {
             open_page(model, &parent, cx)
         }
+        Ok(StartAnswer::OpenParent(_)) => tell_failure(model, &arrow, &tried, cx),
         Ok(_) | Err(_) => {}
     }
 }
@@ -142,10 +147,8 @@ mod tests {
         let (app, _core) = core_app(cx);
         let refused = Err(Error::Api(ApiError::new("a service cannot start", 422)));
         let parent = Ok(StartAnswer::OpenParent(APP.into()));
-        for (answer, toast) in [
-            (parent, None),
-            (refused, Some("Couldn't start game".to_owned())),
-        ] {
+        let told = Some((ToastKind::Error, "Couldn't start game".into()));
+        for (answer, toast) in [(parent, told.clone()), (refused, told)] {
             app.update(cx, |model, cx| {
                 model.navigate(Route::Library, cx);
                 let asked = Asked {
@@ -154,7 +157,7 @@ mod tests {
                 };
                 answered(model, asked, answer, Rc::new(|_, _| {}), cx);
                 assert_eq!(model.route(), &Route::Library);
-                assert_eq!(model.toast().map(String::from), toast);
+                assert_eq!(model.toast(), toast);
             });
         }
     }

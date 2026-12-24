@@ -6,6 +6,7 @@ use async_trait::async_trait;
 use quiver_core_client::ConnectionManager;
 use quiver_state::connection::{Backend, ConnectionsSnapshot};
 use quiver_state::domain::{ConnectionConfig, ConnectionStatus};
+use quiver_state::remote::AddressProblem;
 use quiver_state::{Error, Result};
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -34,7 +35,11 @@ impl NativeBackend {
 }
 
 fn backend_error(err: quiver_core_client::Error) -> Error {
-    Error::Backend(err.to_string())
+    match err {
+        quiver_core_client::Error::Certificate { host } => Error::Certificate { host },
+        quiver_core_client::Error::OnlyOverHttps { host, .. } => Error::OnlyOverHttps { host },
+        _ => Error::Backend(err.to_string()),
+    }
 }
 
 #[async_trait]
@@ -45,6 +50,11 @@ impl Backend for NativeBackend {
 
     fn on_core_status(&self) -> UnboundedReceiver<ConnectionStatus> {
         self.events.subscribe_status()
+    }
+
+    fn problem(&self) -> Option<AddressProblem> {
+        let error = backend_error(self.manager.reason_it_is_lost()?);
+        Some(AddressProblem::from(error)).filter(|problem| *problem != AddressProblem::Unreachable)
     }
 
     fn on_connections_changed(&self) -> UnboundedReceiver<ConnectionsSnapshot> {
@@ -58,8 +68,9 @@ impl Backend for NativeBackend {
     async fn check_remote_health(
         &self,
         url: &str,
-    ) -> Result<()> {
-        quiver_core_client::check_remote_health(url)
+    ) -> Result<String> {
+        self.manager
+            .check_remote_health(url)
             .await
             .map_err(backend_error)
     }
@@ -106,5 +117,28 @@ impl Backend for NativeBackend {
             .rename_connection(id, name.into())
             .await
             .map_err(backend_error)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use quiver_core_client::Error as CoreError;
+
+    use super::*;
+
+    #[test]
+    fn what_the_screens_name_keeps_its_host_on_the_way_there() {
+        let certificate = CoreError::Certificate { host: "h".into() };
+        let wanted = Error::Certificate { host: "h".into() };
+        assert_eq!(backend_error(certificate), wanted);
+        let nobody = CoreError::OnlyOverHttps {
+            host: "h".into(),
+            reason: Box::new(CoreError::Connect("refused".into())),
+        };
+        let wanted = Error::OnlyOverHttps { host: "h".into() };
+        assert_eq!(backend_error(nobody), wanted);
+        let down = CoreError::Connect("refused".into());
+        let wanted = Error::Backend("connect failed: refused".into());
+        assert_eq!(backend_error(down), wanted);
     }
 }

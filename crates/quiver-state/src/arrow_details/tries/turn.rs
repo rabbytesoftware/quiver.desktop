@@ -1,10 +1,12 @@
+use super::clicks::LaterClicks;
 use super::{FailedTry, Tried, Tries, TryFailure};
 
-pub struct Turn {
+pub(in crate::arrow_details) struct Turn {
     pub(super) tries: Tries,
     pub(super) host: String,
     pub(super) arrow: String,
     pub(super) tried: Tried,
+    pub(in crate::arrow_details) later: LaterClicks,
 }
 
 impl Turn {
@@ -12,7 +14,7 @@ impl Turn {
         self,
         failure: Option<TryFailure>,
     ) {
-        let Some(failure) = failure else {
+        let Some(failure) = failure.filter(|_| !self.later.is_replaced()) else {
             return;
         };
         let failed = FailedTry {

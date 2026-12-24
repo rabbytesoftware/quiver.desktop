@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use super::{SavedArrow, SavedHost, SavedSettings, SecretName};
+use super::{SavedArrow, SavedHost, SavedSettings};
 use crate::domain::ArrowVariable;
 
 fn split_missing(
@@ -8,13 +8,14 @@ fn split_missing(
     names: &HashSet<&str>,
 ) -> SavedArrow {
     saved.values.retain(|name, _| names.contains(name.as_str()));
-    let (kept, dropped) = std::mem::take(&mut saved.keychain)
+    saved.not_saved.retain(|name| names.contains(name.as_str()));
+    let (kept, dropped) = std::mem::take(&mut saved.accounts)
         .into_iter()
         .partition(|(name, _)| names.contains(name.as_str()));
-    saved.keychain = kept;
+    saved.accounts = kept;
     saved.switched = false;
     SavedArrow {
-        keychain: dropped,
+        accounts: dropped,
         ..SavedArrow::default()
     }
 }
@@ -31,6 +32,22 @@ fn rename_version(
     }
 }
 
+fn carry_marks(
+    saved: &mut SavedHost,
+    from: &str,
+    to: &str,
+) {
+    let Some(left) = saved.arrows.remove(from) else {
+        return;
+    };
+    let there = saved.arrows.entry(to.into()).or_default();
+    let marks = left.not_saved.into_iter();
+    let news: Vec<String> = marks
+        .filter(|variable| !there.has_value_of(variable))
+        .collect();
+    there.not_saved.extend(news);
+}
+
 fn replace_entry(
     saved: &mut SavedHost,
     host: &str,
@@ -39,54 +56,27 @@ fn replace_entry(
 ) {
     let mut arrow = saved.arrows.remove(from).unwrap_or_default();
     arrow.switched = true;
-    let Some(mut loser) = saved.arrows.insert(to.into(), arrow.clone()) else {
+    let Some(loser) = saved.arrows.insert(to.into(), arrow) else {
         return;
     };
-    let is_overwritten =
-        |name: &String, owner: &String| owner == to && arrow.keychain.contains_key(name);
-    loser
-        .keychain
-        .retain(|name, owner| !is_overwritten(name, owner));
     saved.discard(host, loser);
 }
 
 impl SavedSettings {
-    fn replace_for_next_run(
-        &self,
-        host: &str,
-        from: &str,
-        to: &str,
-    ) {
-        let changes = |name: &SecretName| name.belongs_to(host, from) || name.belongs_to(host, to);
-        if !self.for_next_run.read(|kept| kept.keys().any(changes)) {
-            return;
-        }
-        self.for_next_run.update(|kept| {
-            *kept = std::mem::take(kept)
-                .into_iter()
-                .filter(|(name, _)| !name.belongs_to(host, to))
-                .map(|(name, value)| (name.moved(host, from, to), value))
-                .collect();
-        });
-    }
-
     pub fn move_to(
         &self,
         host: &str,
         from: &str,
         to: &str,
     ) -> crate::Result<()> {
-        let has_values = self.holds(&self.read_host(host)?, host, from);
-        self.change_host(host, |saved| {
+        self.change(host, |saved, unsaved| {
             rename_version(saved, from, to);
-            if has_values {
-                replace_entry(saved, host, from, to);
+            if !saved.has_values(unsaved, host, from) {
+                return carry_marks(saved, from, to);
             }
-        })?;
-        if has_values {
-            self.replace_for_next_run(host, from, to);
-        }
-        Ok(())
+            replace_entry(saved, host, from, to);
+            unsaved.carry(host, from, to);
+        })
     }
 
     pub fn forget(
@@ -94,16 +84,15 @@ impl SavedSettings {
         host: &str,
         arrow: &str,
     ) -> crate::Result<()> {
-        self.change_host(host, |saved| {
+        self.change(host, |saved, unsaved| {
+            unsaved.forget(|name| name.belongs_to(host, arrow));
             saved.library.remove(arrow);
             saved.held.remove(arrow);
             let Some(removed) = saved.arrows.remove(arrow) else {
                 return;
             };
             saved.discard(host, removed);
-        })?;
-        self.drop_for_next_run(|name| name.belongs_to(host, arrow));
-        Ok(())
+        })
     }
 
     pub(super) fn fit(
@@ -118,15 +107,186 @@ impl SavedSettings {
         let names = variables
             .iter()
             .map(|variable| variable.name.as_str())
-            .collect();
-        self.change_host(host, |saved| {
+            .collect::<HashSet<_>>();
+        self.change(host, |saved, unsaved| {
+            unsaved.forget(|name| {
+                name.belongs_to(host, arrow) && !names.contains(name.variable.as_str())
+            });
             let Some(kept) = saved.arrows.get_mut(arrow) else {
                 return;
             };
             let dropped = split_missing(kept, &names);
             saved.discard(host, dropped);
         })?;
-        self.settle(host);
+        drop(self.clean_up(host));
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::{BTreeMap, BTreeSet};
+
+    use super::*;
+    use crate::domain::VariableType;
+    use crate::saved_settings::tests::rig::*;
+    use crate::saved_settings::SaveOutcome;
+
+    #[test]
+    fn a_switch_moves_everything_and_drops_what_the_new_version_lacks() {
+        let rig = rig();
+        let old = variable("OLD", VariableType::String, None);
+        let old_token = variable("OLD_TOKEN", VariableType::String, Some(true));
+        rig.save(&port(), "1").unwrap();
+        rig.save(&old, "x").unwrap();
+        rig.save(&token(), "hunter2").unwrap();
+        rig.save(&old_token, "y").unwrap();
+        let account = rig.account(HOST, GAME).arrow;
+        rig.saved
+            .allow(HOST, GAME, "_execute", &port_permission())
+            .unwrap();
+
+        rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+        rig.saved.forget(HOST, GAME).unwrap();
+        assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+        assert_eq!(
+            rig.for_run(NIGHTLY, &[port(), token()]),
+            Ok(values(&[("PORT", "1"), ("TOKEN", "hunter2")]))
+        );
+        assert_eq!(
+            rig.saved.of(HOST, NIGHTLY),
+            SavedArrow {
+                values: values(&[("PORT", "1")]),
+                accounts: values(&[("TOKEN", &account)]),
+                allowed: BTreeMap::from([("_execute".into(), port_permission())]),
+                not_saved: BTreeSet::new(),
+                switched: false,
+            }
+        );
+        assert_eq!(
+            rig.kept_secrets(),
+            BTreeMap::from([(secret(NIGHTLY, "TOKEN"), "hunter2".to_string())])
+        );
+    }
+
+    #[test]
+    fn a_switch_while_the_keychain_is_locked_loses_nothing() {
+        let rig = rig();
+        rig.save(&token(), "hunter2").unwrap();
+        rig.secrets.refuse();
+        rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+        rig.clean();
+        rig.secrets.accept();
+        let kept = BTreeMap::from([token_of(NIGHTLY, "hunter2")]);
+        assert_eq!(rig.kept_secrets(), kept);
+    }
+
+    #[test]
+    fn a_value_kept_for_the_next_run_follows_a_switch() {
+        let rig = rig();
+        rig.secrets.refuse();
+        rig.save(&token(), "hunter2").unwrap();
+        rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+        assert_eq!(
+            rig.for_run(NIGHTLY, &[token()]),
+            Ok(values(&[("TOKEN", "hunter2")]))
+        );
+    }
+
+    #[test]
+    fn leaving_the_library_deletes_all_of_it_and_retries_a_refused_keychain() {
+        let rig = rig();
+        rig.save(&port(), "1").unwrap();
+        rig.save(&token(), "hunter2").unwrap();
+        rig.secrets.refuse();
+        rig.saved.forget(HOST, GAME).unwrap();
+        assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+        assert_eq!(rig.kept_secrets().len(), 1);
+        rig.secrets.accept();
+        assert_eq!(rig.kept_secrets(), BTreeMap::new());
+    }
+
+    #[test]
+    fn a_secret_the_loser_kept_for_its_next_run_goes_too() {
+        let rig = rig();
+        rig.fill(GAME, "one");
+        rig.secrets.refuse();
+        for variable in [token(), old_key()] {
+            rig.save_on(HOST, NIGHTLY, &variable, "two").unwrap();
+        }
+        rig.secrets.accept();
+        rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+        assert_eq!(
+            rig.for_run(NIGHTLY, &[port(), token(), old_key()]),
+            Ok(filled("one"))
+        );
+        assert!(!rig.saved.is_for_next_run(&secret(NIGHTLY, "TOKEN")));
+        let left = BTreeMap::from([(secret(NIGHTLY, "TOKEN"), "one".to_string())]);
+        assert_eq!(rig.kept_secrets(), left);
+    }
+
+    #[test]
+    fn a_secret_of_the_loser_that_still_waits_for_its_new_account_goes_too() {
+        let rig = rig();
+        rig.fill(BETA, "two");
+        rig.fill(GAME, "one");
+        rig.saved.move_to(HOST, BETA, NIGHTLY).unwrap();
+        rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+        assert_eq!(rig.held(NIGHTLY), filled("one"));
+        let left = BTreeMap::from([(secret(NIGHTLY, "TOKEN"), "one".to_string())]);
+        assert_eq!(rig.kept_secrets(), left);
+    }
+
+    #[test]
+    fn a_version_without_values_replaces_nothing() {
+        let rig = rig();
+        rig.save(&port(), "1").unwrap();
+        rig.save(&port(), "").unwrap();
+        rig.fill(NIGHTLY, "two");
+        rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+        assert_eq!(rig.held(NIGHTLY), filled("two"));
+    }
+
+    #[test]
+    fn a_version_with_only_a_mark_replaces_nothing_and_gives_the_marks_that_are_news() {
+        let rig = rig();
+        let before = rig.fill_and_allow(NIGHTLY, "two");
+        rig.mark(GAME, &["PORT", "TOKEN", "OLD_KEY"]);
+        rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+        let with_the_news = SavedArrow {
+            not_saved: ["OLD_KEY".into()].into(),
+            ..before
+        };
+        assert_eq!(rig.saved.of(HOST, NIGHTLY), with_the_news);
+        assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+        assert_eq!(rig.held(NIGHTLY), filled("two"));
+        let left = BTreeMap::from([token_of(NIGHTLY, "two")]);
+        assert_eq!(rig.kept_secrets(), left);
+    }
+
+    #[test]
+    fn a_secret_that_is_being_written_goes_with_a_switch() {
+        let rig = rig();
+        rig.fill(GAME, "one");
+        let saved = rig.saved.clone();
+        rig.secrets
+            .before_next_use(move || saved.move_to(HOST, GAME, NIGHTLY).unwrap());
+        assert_eq!(rig.save_token(GAME, "new"), SaveOutcome::Saved);
+        assert_eq!(rig.held(NIGHTLY), filled("new"));
+        assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+        let left = BTreeMap::from([token_of(NIGHTLY, "new")]);
+        assert_eq!(rig.kept_secrets(), left);
+    }
+
+    #[test]
+    fn a_secret_that_is_being_written_goes_with_a_removal() {
+        let rig = rig();
+        rig.fill(GAME, "one");
+        let saved = rig.saved.clone();
+        rig.secrets
+            .before_next_use(move || saved.forget(HOST, GAME).unwrap());
+        rig.save_token(GAME, "new");
+        assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+        assert_eq!(rig.kept_secrets(), BTreeMap::new());
     }
 }

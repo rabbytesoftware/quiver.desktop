@@ -10,6 +10,7 @@ use quiver_state::extensions::version_shown;
 use quiver_state::queries::arrow::fetch_arrow_detail;
 use quiver_state::queries::mutations::Mutations;
 use quiver_state::settings::UpdateCard;
+use quiver_state::Error;
 
 use crate::bridge::spawn_action;
 use crate::model::AppModel;
@@ -154,6 +155,7 @@ impl SettingsView {
                     message: failure.detail,
                 });
             }
+            Err(Error::Replaced { .. }) => {}
             Err(err) => card.update_error = Some(to_failure(err)),
             other => self.hand_over(asked, other, cx),
         }
@@ -200,7 +202,6 @@ mod tests {
     use quiver_state::core_api::Method;
     use quiver_state::domain::ArrowState;
     use quiver_state::settings::SettingsTab;
-    use quiver_state::Error;
 
     use super::*;
     use crate::model::Route;
@@ -268,6 +269,12 @@ mod tests {
             (
                 Ok(StartAnswer::ReleaseFailed(unresolved)),
                 answered(Some("v2"), Some(failure("no build for this computer"))),
+            ),
+            (
+                Err(Error::Replaced {
+                    namespace: stable(),
+                }),
+                answered(Some("v2"), None),
             ),
             (
                 Err(Error::HostChanged),

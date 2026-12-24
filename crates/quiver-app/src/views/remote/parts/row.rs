@@ -17,6 +17,7 @@ use quiver_ui::{
 };
 
 use super::confirm_modals::{open_remove, open_rename};
+use crate::model::AppModel;
 use crate::views::remote::RemoteView;
 
 /// A stable hue per connection, like the arrow tiles' colour.
@@ -87,6 +88,14 @@ fn actions_menu(
     ))
 }
 
+fn why_it_is_lost(app: &AppModel) -> String {
+    let problem = app.services.status.problem();
+    problem.map_or_else(
+        || app.t(remote::STATUS_DISCONNECTED_REASON),
+        |problem| problem.text(&app.translator),
+    )
+}
+
 pub fn connection_row(
     view: &RemoteView,
     row: &ConnectionRowView,
@@ -115,7 +124,7 @@ pub fn connection_row(
     let (reason, retry_label, local_label) = {
         let m = view.app.read(cx);
         (
-            m.t(remote::STATUS_DISCONNECTED_REASON),
+            why_it_is_lost(m),
             m.t(remote::ACTION_RETRY),
             m.t(remote::ACTION_SWITCH_TO_LOCAL),
         )

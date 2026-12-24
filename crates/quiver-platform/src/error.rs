@@ -2,6 +2,8 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("cannot hear when the computer wakes: {0}")]
+    Waking(String),
     #[error("settings file {path}: {source}")]
     Io {
         path: std::path::PathBuf,
@@ -21,6 +23,10 @@ pub enum Error {
     Secret(String),
     #[error("the time format of the system: {0}")]
     TimeFormat(String),
+    #[error("the window's blur: {0}")]
+    Blur(String),
+    #[error("the keyboard focus: {0}")]
+    KeyboardFocus(String),
     #[error("no home directory could be determined for this user")]
     NoHome,
 }

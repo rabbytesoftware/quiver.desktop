@@ -5,7 +5,7 @@ use super::layout::{row, section};
 use super::state::Gallery;
 use crate::{
     tooltip, BackLink, Icon, IconButton, IconName, PageHeader, PathPart, RuledLabel, ScrollArea,
-    SearchInput, SectionHeader, TabItem, Tabs, Toast,
+    SearchInput, SectionHeader, TabItem, Tabs, Toast, ToastKind,
 };
 use crate::{ActiveQuiver, ArrowIcon};
 
@@ -41,7 +41,10 @@ pub(super) fn page(
             "Toast",
             vec![row(
                 "after an action",
-                vec![Toast::new("Brave is installed.").into_any_element()],
+                vec![
+                    Toast::new(ToastKind::Success, "Brave is installed.").into_any_element(),
+                    Toast::new(ToastKind::Error, "Couldn't start Brave").into_any_element(),
+                ],
                 cx,
             )],
             cx,

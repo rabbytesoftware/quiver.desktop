@@ -75,7 +75,7 @@ version. It asks for consent, and opens the arrow's page when something is missi
 the person left the page they clicked on. Never call `Mutations` for that.
 
 Build other mutations with `Mutations::new(m.services.api.clone(), m.services.queries.clone())`. Navigate with
-`navigate(cx, Route::Arrow { namespace })` or `app.update(cx, |m, cx| m.navigate(route, cx))`;
+`navigate(cx, Route::arrow(namespace))` or `app.update(cx, |m, cx| m.navigate(route, cx))`;
 `m.replace(route, cx)` replaces the current entry (typing in search); `m.back(cx)` / `m.forward(cx)`.
 
 ## Modals

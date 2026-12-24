@@ -1,6 +1,6 @@
-use std::collections::{BTreeMap, HashSet};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::collections::BTreeMap;
 
+use super::clicks::Clicks;
 use super::{FailedTry, Tried, Turn};
 use crate::namespace::bare_namespace;
 use crate::observable::Store;
@@ -10,7 +10,7 @@ type OnHost = (String, String);
 #[derive(Clone, Default)]
 pub struct Tries {
     failed: Store<BTreeMap<OnHost, FailedTry>>,
-    under_way: Arc<Mutex<HashSet<(String, String, Tried)>>>,
+    clicks: Clicks,
 }
 
 fn on_host(
@@ -54,30 +54,20 @@ impl Tries {
         self.failed.update(|kept| kept.insert(key, failed));
     }
 
-    fn under_way(&self) -> MutexGuard<'_, HashSet<(String, String, Tried)>> {
-        self.under_way
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-    }
-
     pub(in crate::arrow_details) fn begin(
         &self,
         host: &str,
         arrow: &str,
         tried: Tried,
     ) -> Option<Turn> {
-        let is_first = self
-            .under_way()
-            .insert((host.into(), arrow.into(), tried.sends()));
-        if !is_first {
-            return None;
-        }
+        let later = self.clicks.begin(host, arrow, &tried)?;
         self.close(host, arrow);
         Some(Turn {
             tries: self.clone(),
             host: host.into(),
             arrow: arrow.into(),
             tried,
+            later,
         })
     }
 
@@ -85,8 +75,7 @@ impl Tries {
         &self,
         turn: &Turn,
     ) {
-        let same = (turn.host.clone(), turn.arrow.clone(), turn.tried.sends());
-        self.under_way().remove(&same);
+        self.clicks.end(&turn.host, &turn.arrow, &turn.later);
     }
 }
 
@@ -161,5 +150,17 @@ mod tests {
         }
         drop(first);
         assert!(tries.begin("local", STABLE, start()).is_some());
+    }
+
+    #[test]
+    fn a_try_that_another_one_replaced_leaves_no_failure() {
+        let tries = Tries::default();
+        let first = tries.begin("local", STABLE, start()).unwrap();
+        first.later.mark_sent();
+        drop(tries.begin("local", STABLE, Tried::Action(Action::Stop)));
+        let second = tries.begin("local", STABLE, start()).unwrap();
+        second.end(None);
+        first.end(Some(refusal()));
+        assert_eq!(tries.failed("local", STABLE), None);
     }
 }

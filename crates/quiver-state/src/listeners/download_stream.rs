@@ -1,17 +1,14 @@
 use std::sync::Arc;
 
-use serde_json::Value;
 use tokio::task::JoinHandle;
 
+use super::followed_downloads::FollowedDownloads;
 use super::library_keeper::LibraryKeeper;
 use super::queue_asker::QueueAsker;
 use crate::core_api::CoreApi;
-use crate::domain::DownloadQueue;
 use crate::downloads::DownloadStore;
-use crate::dto::download::{to_download_progress, to_download_queue, DownloadMessageDto};
-use crate::queries::download_mutations::DOWNLOADS_PATH;
 use crate::queries::Host;
-use crate::transport::ws_manager::{is_reconnect_sentinel, Subscription, WsManager};
+use crate::transport::ws_manager::WsManager;
 
 pub(super) struct DownloadStream {
     task: JoinHandle<()>,
@@ -20,68 +17,6 @@ pub(super) struct DownloadStream {
 impl Drop for DownloadStream {
     fn drop(&mut self) {
         self.task.abort();
-    }
-}
-
-fn on_message(
-    downloads: &DownloadStore,
-    keeper: &LibraryKeeper,
-    data: &Value,
-) {
-    if is_reconnect_sentinel(data) {
-        keeper.queue_is_unknown();
-        return;
-    }
-    match serde_json::from_value(data.clone()) {
-        Ok(DownloadMessageDto::Queue(queue)) => keeper.queue_was_read(to_download_queue(queue)),
-        Ok(DownloadMessageDto::Progress(progress)) => {
-            downloads.set_progress(keeper.host(), to_download_progress(progress));
-        }
-        Err(err) => log::warn!("downloads: ignoring a malformed message: {err}"),
-    }
-}
-
-struct FollowedDownloads {
-    ws: WsManager,
-    downloads: DownloadStore,
-    keeper: LibraryKeeper,
-    open: Option<Subscription>,
-}
-
-impl FollowedDownloads {
-    fn subscribe(&self) -> Subscription {
-        let (downloads, keeper) = (self.downloads.clone(), self.keeper.clone());
-        self.ws.subscribe(DOWNLOADS_PATH, move |data| {
-            on_message(&downloads, &keeper, data)
-        })
-    }
-
-    fn answered(
-        &mut self,
-        connection: u64,
-        queue: Option<DownloadQueue>,
-    ) {
-        match (&queue, &self.open) {
-            (None, _) => self.open = None,
-            (Some(_), None) => self.open = Some(self.subscribe()),
-            (Some(_), Some(_)) => {}
-        }
-        let queue = queue.unwrap_or_default();
-        self.keeper.queue_was_answered(connection, queue);
-    }
-
-    async fn follow(
-        mut self,
-        asker: QueueAsker,
-    ) {
-        loop {
-            let connection = self.keeper.connection();
-            tokio::select! {
-                queue = asker.ask() => self.answered(connection, queue),
-                () = self.keeper.wait_for_a_connection_after(connection) => {}
-            }
-            self.keeper.wait_for_a_connection_after(connection).await;
-        }
     }
 }
 
@@ -119,9 +54,11 @@ mod tests {
     use crate::core_api::{ApiError, ApiResult, FakeCoreApi, Method};
     use crate::domain::LOCAL_CONNECTION_ID;
     use crate::downloads::HostDownloads;
+    use crate::dto::download::{to_download_progress, to_download_queue};
     use crate::library::LibraryStore;
     use crate::listeners::tree_follower::TreeFollower;
     use crate::persistence::InMemoryKeyValueStore;
+    use crate::queries::download_mutations::DOWNLOADS_PATH;
     use crate::saved_settings::in_memory_settings;
     use crate::store::ArrowStore;
 

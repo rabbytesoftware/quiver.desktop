@@ -63,10 +63,14 @@ pub fn build_tile(input: &TileInput) -> TileModel {
     }
 }
 
+pub fn initial_of(name: &str) -> String {
+    let first = name.chars().next();
+    first.map_or_else(|| "?".into(), |letter| letter.to_uppercase().collect())
+}
+
 fn art(input: &TileInput) -> TileArt {
-    let initial = input.name.chars().next();
     let drawn = DrawnArt {
-        initial: initial.map_or_else(|| "?".into(), |letter| letter.to_uppercase().collect()),
+        initial: initial_of(&input.name),
         icon: input.icon.clone(),
         name: input.name.clone(),
         publisher: publisher(input),
