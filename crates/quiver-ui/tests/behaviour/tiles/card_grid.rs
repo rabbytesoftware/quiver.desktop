@@ -188,27 +188,25 @@ fn go(
 fn tab_goes_into_a_grid_and_across_to_the_next_one_from_far_away(cx: &mut TestAppContext) {
     const MANY: usize = 60;
     const AWAY: f32 = 9000.0;
-    let (next, previous): (fn(&mut Window), fn(&mut Window)) =
-        (Window::focus_next, Window::focus_prev);
     let counts = [MANY, MANY];
     let (_, cx) = open(cx, move |_, _| TwoGrids(counts));
     cx.update(|window, _| window.activate_window());
     focus_first(cx);
     scroll(-AWAY, cx);
-    go(next, 1, cx);
+    go(Window::focus_next, 1, cx);
     assert_eq!(reached(counts, cx), Some((0, 0)), "in from above");
-    go(previous, 2, cx);
+    go(Window::focus_prev, 2, cx);
     scroll(AWAY, cx);
-    go(previous, 1, cx);
+    go(Window::focus_prev, 1, cx);
     assert_eq!(reached(counts, cx), Some((1, MANY - 1)), "in from below");
-    go(previous, MANY - 1, cx);
+    go(Window::focus_prev, MANY - 1, cx);
     assert_eq!(reached(counts, cx), Some((1, 0)));
     for by in [AWAY, -AWAY] {
         scroll(by, cx);
-        go(previous, 1, cx);
+        go(Window::focus_prev, 1, cx);
         assert_eq!(reached(counts, cx), Some((0, MANY - 1)), "up, {by}");
         scroll(by, cx);
-        go(next, 1, cx);
+        go(Window::focus_next, 1, cx);
         assert_eq!(reached(counts, cx), Some((1, 0)), "down, {by}");
     }
 }
