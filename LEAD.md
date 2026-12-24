@@ -34,3 +34,9 @@ J19. A fault found by the end-to-end session: a card whose banner can't be loade
 ## 19:05Z
 At 79092683 `crates/quiver-ui/src/tiles/` holds 16 source files (filling.rs is new). The limit is 15, and `cargo xtask check-layout` does not count it, so it stays green.
 Right: at most 15, for example by moving the shared box and the arrow's mark into a folder named after what they draw (flying/ is not it, since tile_art.rs and large_art.rs use them too).
+
+## 19:08Z
+From the rules review of 79092683; the design review is still being read.
+J20. To J13 and J15: a card doesn't fly to another list for a real arrow. model/card_opening/card_flight.rs:12-14 names the place after what the card opens, which has the selector in the Library, Home's recents and Downloads (tile/sources.rs:16, downloads/tile.rs:10) and none in Home's popular and featured, Recommended and Search (sources.rs:37, tile/model/tile_input.rs:41). Match places by the arrow without its selector, and prefer the exact one when two versions stand on one page. Test with a `@stable` arrow over two lists, both ways; the names in shell/flying/homeward_tests.rs have no selector.
+J21. To J8: `demo_services` and `demo_app` (demo/testing.rs:18 and :27) don't learn the waker, so a later test on them alone can hang. Learn it there, once.
+J22. model/hosts.rs:252-257, `the_last_host_that_was_chosen_wins`: `is_settled` is met by the first answer alone, so the older answer may come after the assertions. Wait for each older answer, as the test above it does. Say in STATUS.md whether this explains the two failures of J17.
