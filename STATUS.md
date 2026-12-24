@@ -1,5 +1,5 @@
-WORKING fault found: Core keeps the new version on its row after a rolled-back swap
-2026-12-24T21:31:51Z
+WORKING last whole run on c4462b0a
+2026-12-24T21:39:22Z
 
 Interim, at 41379d59. Only the rest of point 8 (`console.rs`) is open: it waits until claude/atlantis-console is finished. A second reader went through cb538f9d, and what was found is mended. The last whole run and the checks come after that merge.
 
