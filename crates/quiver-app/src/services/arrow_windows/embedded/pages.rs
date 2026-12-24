@@ -2,7 +2,6 @@ use std::collections::HashMap;
 
 use gpui::AnyWindowHandle;
 use quiver_arrow_host::WindowToHost;
-use tokio::sync::oneshot::Sender;
 
 use super::page::look::PageLook;
 use super::page::{Page, PageWork};
@@ -36,7 +35,11 @@ impl Pages {
             PageJob::SaveTo(id, download, written) => {
                 self.with_page(id, |page| page.save_to(download, written));
             }
-            PageJob::Settle(done) => settle(done),
+            PageJob::EndAll => self.open.clear(),
+            #[cfg(target_os = "linux")]
+            PageJob::Settle(done) => gtk_thread::after_what_was_queued(move || {
+                done.send(()).ok();
+            }),
         }
     }
 
@@ -95,18 +98,6 @@ impl Pages {
             page.place_again();
         }
     }
-}
-
-#[cfg(target_os = "linux")]
-fn settle(done: Sender<()>) {
-    gtk_thread::after_what_was_queued(move || {
-        done.send(()).ok();
-    });
-}
-
-#[cfg(not(target_os = "linux"))]
-fn settle(done: Sender<()>) {
-    done.send(()).ok();
 }
 
 #[cfg(test)]

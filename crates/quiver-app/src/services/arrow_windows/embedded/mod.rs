@@ -19,6 +19,7 @@ use gpui::{App, Window};
 use quiver_platform::downloads::DownloadPlaces;
 use quiver_platform::{DialogWords, PageSpeaker};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
+#[cfg(target_os = "linux")]
 use tokio::sync::oneshot;
 
 use super::{PageArgs, PageChannels, PageLauncher};
@@ -120,7 +121,11 @@ impl EmbeddedPages {
     #[cfg(target_os = "linux")]
     pub fn all_gone(&self) -> Option<PagesGone> {
         self.thread.get()?.as_ref().ok()?;
-        Some(self.settled())
+        let (done, waited) = oneshot::channel();
+        self.post_if_started(PageJob::Settle(done));
+        Some(Box::pin(async move {
+            waited.await.ok();
+        }))
     }
 
     #[cfg(not(target_os = "linux"))]
@@ -130,19 +135,23 @@ impl EmbeddedPages {
 
     pub fn all_gone_and_their_files_done(&self) -> Option<PagesGone> {
         let files = self.files.get()?.as_ref().ok()?.clone();
-        let gone = self.settled();
+        let gone = self.all_gone();
         Some(Box::pin(async move {
-            gone.await;
+            if let Some(gone) = gone {
+                gone.await;
+            }
             files.has_done_what_was_posted().await;
         }))
     }
 
-    fn settled(&self) -> PagesGone {
-        let (done, waited) = oneshot::channel();
-        self.post_if_started(PageJob::Settle(done));
-        Box::pin(async move {
-            waited.await.ok();
-        })
+    #[cfg(target_os = "linux")]
+    pub fn end_all(&self) {
+        self.post_if_started(PageJob::EndAll);
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    pub fn end_all(&self) {
+        UiThread::run_now(PageJob::EndAll);
     }
 
     #[cfg(target_os = "linux")]
@@ -221,5 +230,37 @@ impl PageLauncher for EmbeddedPages {
             thread: self.page_thread()?,
         };
         Ok(launch::launch(work, from_page, end_of(patience())))
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use std::sync::mpsc;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn the_pages_are_waited_for_until_their_files_are_done() {
+        let pages = EmbeddedPages::new();
+        assert!(pages.all_gone_and_their_files_done().is_none());
+        pages.page_thread().unwrap();
+        let (go_on, waiting) = oneshot::channel::<()>();
+        let (said, heard) = mpsc::channel();
+        let files = said.clone();
+        let job = move || {
+            waiting.blocking_recv().unwrap();
+            files.send("files").unwrap();
+        };
+        pages.files_thread().unwrap().post(job).unwrap();
+        pages.end_all();
+        let done = pages.all_gone_and_their_files_done().unwrap();
+        tokio::join!(
+            async {
+                done.await;
+                said.send("done").unwrap();
+            },
+            async { go_on.send(()).unwrap() },
+        );
+        assert_eq!(heard.try_iter().collect::<Vec<_>>(), ["files", "done"]);
     }
 }

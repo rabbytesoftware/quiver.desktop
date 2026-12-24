@@ -335,11 +335,18 @@ Supersedes 2026-11-10. From the RFC of the new look:
   and the X server has answered what GTK asked until then. Work of a lower priority may still come later. For that, and
   for whatever else X refuses, an error trap stays on GTK's display: such an error is a line in the log.
 - When a window closes, Quiver's own thread doesn't wait for GTK's. A GTK thread that hangs leaves a hidden window
-  behind and nothing else. Quitting waits 3 seconds for the pages, says so in the log when they aren't gone by then,
-  and ends.
-- `embedded/native/windows.rs`: the calls are WebView2's own COM methods on the thread that made the web view, with
+  behind and nothing else.
+- Quitting waits at most 3 seconds for the pages and their files, says so in the log when they aren't done by then,
+  and ends. That happens in the clean-up at the end (`clean_up_first`), after the windows are gone. A task can't do
+  it: on Linux and Windows GPUI ends its loop with the last window, and no task goes on after that. For the same
+  reason the pages of macOS and Windows end there directly and not through their queue.
+- `embedded/native/windows/`: the calls are WebView2's own COM methods on the thread that made the web view, with
   pointers to live local values. The texts they return are the caller's to free, and `take_pwstr` copies and frees
   each once. `GetKeyState` has no precondition.
+- `embedded/native/windows/downloads.rs`: WebView2 is asked to wait (`GetDeferral`), and the deferral is completed in
+  a later job of the same thread, when the files thread has found a place. The arguments, the download and the
+  deferral are counted references, which that job holds. It runs once: with the place, or with a refusal when the page
+  goes first.
 - `services/native_menu/`: the window handle is the one the click came from, and that window is open while its menu is.
 
 ## 2026-12-24 — A page's dialogs, links and redirects can't hold Quiver
@@ -405,7 +412,7 @@ Supersedes 2026-11-10. From the RFC of the new look:
   and removed on a thread of their own (`FilesThread`), in the order it was asked for. `DownloadDesk` stands between
   the page's thread and that one. WebKit, WebKitGTK (2.40 and later) and WebView2 all wait for an answer that comes
   later. A page that goes refuses what still waits, and its half files are removed on that thread too. What ended
-  before the page closed still counts. Quitting waits for that thread within the same 3 seconds.
+  before the page closed still counts. Quitting waits for that thread too, within its 3 seconds.
 - A person sees a finished file in the system's own way: the Dock on macOS, WebView2's window on Windows, nothing on
   Linux. A failure is told by the system's own alert on the arrow's window, with the name of the file, because that is
   where the person looks. Several are told one after the other, and none that has a name twice at once. When the alert

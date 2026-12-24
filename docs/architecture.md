@@ -424,7 +424,7 @@ menu: a page asks through a channel, and a native menu is given its light or dar
 `quiver-platform` holds what touches AppKit, X11 or Win32 and has no GPUI (`macos/`, `linux/`, `windows/`). `quiver-app`
 touches a system directly in four places, because each needs a type of wry, muda or GTK:
 
-- `embedded/native/windows.rs`: WebView2, for the shortcuts, for a page that closes itself, to hear a page's
+- `embedded/native/windows/`: WebView2, for the shortcuts, for a page that closes itself, to hear a page's
   messages, and to free the text those calls return (`take_pwstr`).
 - `embedded/native/linux/`: GTK, gdkx11 and WebKitGTK.
 - `services/native_menu/`: the system's menu, through muda or GTK.

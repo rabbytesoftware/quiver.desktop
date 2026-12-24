@@ -9,6 +9,7 @@ use quiver_theme::gradient::Backing;
 use quiver_theme::Tokens;
 use quiver_ui::{install, QuiverTheme};
 
+use super::closing::quitting::LONGEST_WAIT_FOR_PAGES;
 use super::closing::{close_all_but, forget_closed, quitting, remember_all};
 use super::{open_window, page_look, quit_soon, WindowMemory, WindowPlan, MAIN_HEADER};
 use crate::model::app_model;
@@ -100,7 +101,18 @@ fn end_with(
         remember_all(cx);
         close_the_others(cx);
         services.shutdown();
+        end_pages(&services);
     });
+}
+
+fn end_pages(services: &AppServices) {
+    let Some(pages) = &services.pages else {
+        return;
+    };
+    pages.end_all();
+    if let Some(gone) = pages.all_gone_and_their_files_done() {
+        quitting::wait_for_pages(gone, LONGEST_WAIT_FOR_PAGES, services.handle());
+    }
 }
 
 fn close_the_others(cx: &mut App) {
