@@ -40,3 +40,7 @@ From a review of 38702c96:
 10. A scenario for the "needs attention" glyph, if a Core of this branch can still reach that state; else say so.
 11. The walk through the X tree (Arrival) must bear a window that vanishes meanwhile.
 Every fault that is found gets fixed, with a test, also a rare one. Nothing goes on a list of things known and left, except what the points here say to leave.
+
+## 18:35Z
+1. The console that stays empty now and then: it is found and mended on claude/atlantis-console, in quiver-state/src/transport/ws_manager.rs. A stream was opened before its first listener was in the list, so the task found nobody and ended (2628ae8b). That session is changing the same file further (`release`, `keep_open`, `open_channel`), so leave ws_manager.rs as it is here and take your own change to it out again. If what you caught in the hanging process is something else, write it in STATUS.md: file, line and what the threads were doing.
+2. Set line 1 of STATUS.md to WORKING when you begin on new points, so that it can be seen.
