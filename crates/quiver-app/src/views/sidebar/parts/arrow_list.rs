@@ -3,9 +3,11 @@
 use gpui::prelude::*;
 use gpui::{div, px, uniform_list, AnyElement, Context, FontWeight, IntoElement, Window};
 use quiver_state::i18n::en::sidebar as keys;
+use quiver_state::library::merging::CatalogUpdate;
 use quiver_state::library::tree::LibraryTree;
 use quiver_state::library::LibraryArrow;
 use quiver_state::sidebar::{build_list, ListInput, ListNotice, SidebarRow};
+use quiver_state::store::CatalogStatus;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, FlickerSpinner, Palette, TrackedText};
 
@@ -26,7 +28,11 @@ pub fn arrow_list(
         .read(|s| (s.arrows.values().cloned().collect::<Vec<_>>(), s.catalog));
     let arrows: Vec<LibraryArrow> = entries.into_iter().map(LibraryArrow::from).collect();
     let mut tree = LibraryTree::default();
-    tree.merge(&arrows);
+    tree.follow(&CatalogUpdate {
+        status: CatalogStatus::Ready,
+        arrows: &arrows,
+        replaced: &[],
+    });
     let list = build_list(&ListInput {
         arrows: &arrows,
         tree: &tree,
