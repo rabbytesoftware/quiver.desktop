@@ -1,8 +1,9 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::motion::cubic_bezier::CubicBezier;
 use crate::motion::easing::Easing;
 use crate::motion::glide::Glide;
+use crate::motion::moment::Moment;
 use crate::motion::pace::Pace;
 
 pub(super) const COUNT: usize = 16;
@@ -31,7 +32,7 @@ impl TickRing {
     pub(super) fn follow(
         &mut self,
         value: f64,
-        now: Instant,
+        now: Moment,
     ) {
         for (index, glide) in (0..TICKS).zip(&mut self.shown) {
             glide.go_to(opacity_of(index, value), FADE, now);
@@ -40,14 +41,14 @@ impl TickRing {
 
     pub(super) fn shown(
         &self,
-        now: Instant,
+        now: Moment,
     ) -> [f32; COUNT] {
         self.shown.map(|glide| glide.value(now))
     }
 
     pub(super) fn is_running(
         &self,
-        now: Instant,
+        now: Moment,
     ) -> bool {
         self.shown.iter().any(|glide| glide.is_running(now))
     }
@@ -67,7 +68,10 @@ fn opacity_of(
 
 #[cfg(test)]
 mod tests {
+    use std::time::Instant;
+
     use super::*;
+    use crate::motion::wanted_motion::WantedMotion;
 
     #[test]
     fn the_ticks_light_clockwise_from_the_top() {
@@ -76,7 +80,7 @@ mod tests {
             (0.25, &[12, 13, 14, 15, 0]),
             (0.125, &[12, 13, 14]),
         ];
-        let now = Instant::now();
+        let now = Moment::when(Instant::now(), WantedMotion::Full);
         for &(value, lit) in CASES {
             let shown = TickRing::resting(value).shown(now);
             let found: Vec<usize> = (0..16).filter(|&index| shown[index] > 0.9).collect();
@@ -88,11 +92,12 @@ mod tests {
 
     #[test]
     fn a_tick_fades_over_200_ms() {
-        let start = Instant::now();
+        let now = Instant::now();
+        let [start, later] =
+            [now, now + FADE.span].map(|now| Moment::when(now, WantedMotion::Full));
         let mut ring = TickRing::resting(0.0);
         ring.follow(0.5, start);
         assert!(ring.is_running(start), "fading");
-        let later = start + FADE.span;
         assert!(!ring.is_running(later), "done");
         assert!((ring.shown(later)[0] - 1.0).abs() < 1e-6, "lit");
     }

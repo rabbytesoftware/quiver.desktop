@@ -1,9 +1,9 @@
 use std::sync::Arc;
-use std::time::Instant;
 
 use gpui::{Bounds, Pixels, RenderImage};
 use quiver_theme::gradient::{Backing, Texture};
 
+use crate::motion::moment::Moment;
 use crate::theme_picker::texture_dial::face_cache::FaceCache;
 use crate::theme_picker::texture_dial::knob_gesture::KnobGesture;
 use crate::theme_picker::texture_dial::swipe::Swipe;
@@ -41,14 +41,14 @@ impl TextureKnob {
     pub(crate) fn follow(
         &mut self,
         texture: Texture,
-        now: Instant,
+        now: Moment,
     ) {
         self.ring.follow(texture.value(), now);
     }
 
     pub(crate) fn is_running(
         &self,
-        now: Instant,
+        now: Moment,
     ) -> bool {
         self.ring.is_running(now)
     }

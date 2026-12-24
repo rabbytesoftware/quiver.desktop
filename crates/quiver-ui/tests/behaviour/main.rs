@@ -7,6 +7,7 @@ mod hosts;
 mod input;
 mod measures;
 mod modals;
+mod motion;
 mod number_field;
 mod one_line_fields;
 mod photo;

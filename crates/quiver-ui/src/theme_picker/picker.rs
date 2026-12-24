@@ -6,6 +6,7 @@ use gpui::{
 };
 use quiver_theme::gradient::{Backing, SpaceTheme};
 
+use crate::motion::moment::Moment;
 use crate::theme_picker::look::{Look, FIELD_SIDE};
 use crate::theme_picker::picker_event::PickerEvent;
 use crate::theme_picker::picker_words::PickerWords;
@@ -72,7 +73,7 @@ impl ThemePicker {
         &self,
         cx: &App,
     ) -> bool {
-        let now = cx.background_executor().now();
+        let now = Moment::of(cx);
         self.field.is_running(now) || self.swatches.is_running(now) || self.knob.is_running(now)
     }
 }

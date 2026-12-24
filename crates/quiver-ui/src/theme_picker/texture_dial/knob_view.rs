@@ -4,6 +4,7 @@ use gpui::{
     Window,
 };
 
+use crate::motion::moment::Moment;
 use crate::theme_picker::controls::drag_probe::drag_probe;
 use crate::theme_picker::look::{narrow, Look};
 use crate::theme_picker::picker::ThemePicker;
@@ -28,7 +29,7 @@ impl ThemePicker {
             .faces
             .face((texture.kind(), side), window.scale_factor());
         let opacity = narrow(texture.kind().alpha() * texture.value().max(FAINTEST));
-        let now = cx.background_executor().now();
+        let now = Moment::of(cx);
         let knob = surface(side, cx)
             .children(ticks(look, side, self.knob.ring.shown(now)))
             .when_some(image, |knob, image| knob.child(face(image, side, opacity)))

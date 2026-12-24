@@ -1,14 +1,13 @@
-use std::time::Instant;
-
 use gpui::{App, Context, ElementId, Window};
 
+use crate::motion::moment::Moment;
 use crate::motion::pace::Pace;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Glide {
     from: f32,
     to: f32,
-    course: Option<(Instant, Pace)>,
+    course: Option<(Moment, Pace)>,
 }
 
 impl Glide {
@@ -24,7 +23,7 @@ impl Glide {
         from: f32,
         to: f32,
         pace: Pace,
-        now: Instant,
+        now: Moment,
     ) -> Self {
         Self {
             from,
@@ -37,7 +36,7 @@ impl Glide {
         &mut self,
         target: f32,
         pace: Pace,
-        now: Instant,
+        now: Moment,
     ) {
         if (self.to - target).abs() < f32::EPSILON {
             return;
@@ -49,35 +48,26 @@ impl Glide {
 
     pub(crate) fn value(
         &self,
-        now: Instant,
+        now: Moment,
     ) -> f32 {
         let Some((started, pace)) = self.course else {
             return self.to;
         };
-        let elapsed = elapsed_fraction(started, pace, now);
-        if elapsed >= 1.0 {
+        let share = now.share_of(pace.span, &started);
+        if share >= 1.0 {
             return self.to;
         }
-        let progress = pace.curve.ease(elapsed);
+        let progress = pace.curve.ease(share);
         self.from + (self.to - self.from) * progress
     }
 
     pub(crate) fn is_running(
         &self,
-        now: Instant,
+        now: Moment,
     ) -> bool {
         self.course
-            .is_some_and(|(started, pace)| elapsed_fraction(started, pace, now) < 1.0)
+            .is_some_and(|(started, pace)| now.share_of(pace.span, &started) < 1.0)
     }
-}
-
-fn elapsed_fraction(
-    started: Instant,
-    pace: Pace,
-    now: Instant,
-) -> f32 {
-    let elapsed = now.saturating_duration_since(started).as_secs_f32();
-    (elapsed / pace.span.as_secs_f32()).clamp(0.0, 1.0)
 }
 
 pub(crate) fn glided(
@@ -87,7 +77,7 @@ pub(crate) fn glided(
     window: &mut Window,
     cx: &mut App,
 ) -> f32 {
-    let now = cx.background_executor().now();
+    let now = Moment::of(cx);
     let glide = window.use_keyed_state(id.into(), cx, |_, _| Glide::resting(target));
     let shown = glide.update(cx, |glide, _| {
         glide.go_to(target, pace, now);
@@ -104,7 +94,7 @@ pub(crate) fn followed(
     window: &mut Window,
     cx: &mut App,
 ) -> f32 {
-    let now = cx.background_executor().now();
+    let now = Moment::of(cx);
     let begun = |_: &mut Window, _: &mut Context<Glide>| Glide::resting(held.unwrap_or_default());
     let glide = window.use_keyed_state(id.into(), cx, begun);
     let shown = glide.update(cx, |glide, _| {
@@ -123,7 +113,7 @@ pub(crate) fn entered(
     window: &mut Window,
     cx: &mut App,
 ) -> f32 {
-    let now = cx.background_executor().now();
+    let now = Moment::of(cx);
     let begin = |_: &mut Window, _: &mut Context<Glide>| Glide::begun(0.0, 1.0, pace, now);
     let glide = *window.use_keyed_state(id.into(), cx, begin).read(cx);
     shown_now(glide, now, window)
@@ -131,7 +121,7 @@ pub(crate) fn entered(
 
 fn shown_now(
     glide: Glide,
-    now: Instant,
+    now: Moment,
     window: &Window,
 ) -> f32 {
     if glide.is_running(now) {
@@ -142,13 +132,14 @@ fn shown_now(
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
-    use gpui::{div, IntoElement, Render, TestAppContext};
+    use gpui::{div, Entity, IntoElement, Render, TestAppContext, VisualTestContext};
 
     use super::*;
     use crate::motion::cubic_bezier::CubicBezier;
     use crate::motion::easing::Easing;
+    use crate::motion::wanted_motion::WantedMotion;
 
     const SPAN: Duration = Duration::from_millis(100);
     const PACE: Pace = Pace {
@@ -157,9 +148,14 @@ mod tests {
     };
     const HALF: Duration = Duration::from_millis(50);
 
+    fn from_now() -> impl Fn(Duration) -> Moment {
+        let start = Instant::now();
+        move |after| Moment::when(start + after, WantedMotion::Full)
+    }
+
     fn is_near(
         glide: &Glide,
-        now: Instant,
+        now: Moment,
         wanted: f32,
     ) -> bool {
         (glide.value(now) - wanted).abs() < 1e-3
@@ -167,80 +163,135 @@ mod tests {
 
     #[test]
     fn a_glide_ends_exactly_on_its_target() {
-        let start = Instant::now();
+        let at = from_now();
         let easing = Pace {
             curve: Easing::Bezier(CubicBezier::DEFAULT),
             ..PACE
         };
-        let glide = Glide::begun(0.1, 0.3, easing, start);
+        let glide = Glide::begun(0.1, 0.3, easing, at(Duration::ZERO));
         for after in [SPAN, 2 * SPAN] {
-            assert_eq!(glide.value(start + after), 0.3, "{after:?}");
+            assert_eq!(glide.value(at(after)), 0.3, "{after:?}");
         }
     }
 
     #[test]
     fn a_glide_moves_to_its_target_and_rests_there() {
-        let start = Instant::now();
+        let at = from_now();
         let mut glide = Glide::resting(0.0);
-        assert!(is_near(&glide, start, 0.0) && !glide.is_running(start));
-        glide.go_to(10.0, PACE, start);
-        assert!(is_near(&glide, start + HALF, 5.0) && glide.is_running(start + HALF));
-        assert!(is_near(&glide, start + SPAN, 10.0) && !glide.is_running(start + SPAN));
+        assert!(is_near(&glide, at(Duration::ZERO), 0.0) && !glide.is_running(at(Duration::ZERO)));
+        glide.go_to(10.0, PACE, at(Duration::ZERO));
+        assert!(is_near(&glide, at(HALF), 5.0) && glide.is_running(at(HALF)));
+        assert!(is_near(&glide, at(SPAN), 10.0) && !glide.is_running(at(SPAN)));
     }
 
     #[test]
     fn a_new_target_starts_from_the_value_shown() {
-        let start = Instant::now();
+        let at = from_now();
         let mut glide = Glide::resting(0.0);
-        glide.go_to(10.0, PACE, start);
-        glide.go_to(0.0, PACE, start + HALF);
-        assert!(is_near(&glide, start + HALF, 5.0));
-        assert!(is_near(&glide, start + SPAN, 2.5));
+        glide.go_to(10.0, PACE, at(Duration::ZERO));
+        glide.go_to(0.0, PACE, at(HALF));
+        assert!(is_near(&glide, at(HALF), 5.0));
+        assert!(is_near(&glide, at(SPAN), 2.5));
     }
 
     #[test]
     fn the_same_target_keeps_its_course() {
-        let start = Instant::now();
+        let at = from_now();
         let mut glide = Glide::resting(0.0);
-        glide.go_to(10.0, PACE, start);
-        glide.go_to(10.0, PACE, start + HALF);
-        assert!(is_near(&glide, start + HALF, 5.0));
+        glide.go_to(10.0, PACE, at(Duration::ZERO));
+        glide.go_to(10.0, PACE, at(HALF));
+        assert!(is_near(&glide, at(HALF), 5.0));
     }
 
-    struct Following {
+    #[test]
+    fn a_glide_asks_for_no_frame_when_less_motion_is_wanted() {
+        let now = Moment::when(Instant::now(), WantedMotion::Reduced);
+        let mut glide = Glide::resting(0.0);
+        glide.go_to(10.0, PACE, now);
+        assert_eq!((glide.value(now), glide.is_running(now)), (10.0, false));
+    }
+
+    struct Moving {
         held: Option<f32>,
-        shown: f32,
+        target: f32,
+        shown: [f32; 3],
     }
 
-    impl Render for Following {
+    impl Render for Moving {
         fn render(
             &mut self,
             window: &mut Window,
             cx: &mut Context<Self>,
         ) -> impl IntoElement {
-            self.shown = followed("following", self.held, 1.0, PACE, window, cx);
+            self.shown = [
+                glided("glided", self.target, PACE, window, cx),
+                followed("followed", self.held, 1.0, PACE, window, cx),
+                entered("entered", PACE, window, cx),
+            ];
             div()
         }
     }
 
-    #[gpui::test]
-    fn what_is_followed_glides_to_its_rest_from_where_it_was_let_go(cx: &mut TestAppContext) {
-        let (view, cx) = cx.add_window_view(|_, _| Following {
+    fn open(
+        wanted: WantedMotion,
+        cx: &mut TestAppContext,
+    ) -> (Entity<Moving>, &mut VisualTestContext) {
+        cx.update(|cx| wanted.install(cx));
+        cx.add_window_view(|_, _| Moving {
             held: Some(0.4),
-            shown: 0.0,
+            target: 0.0,
+            shown: [0.0; 3],
+        })
+    }
+
+    fn shown_after(
+        span: Duration,
+        view: &Entity<Moving>,
+        cx: &mut VisualTestContext,
+    ) -> [f32; 3] {
+        cx.executor().advance_clock(span);
+        view.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+        view.read_with(cx, |view, _| view.shown)
+    }
+
+    fn let_go(
+        view: &Entity<Moving>,
+        cx: &mut VisualTestContext,
+    ) {
+        view.update(cx, |view, _| {
+            view.held = None;
+            view.target = 1.0;
         });
-        let mut shown_after = |span: Duration, held: Option<f32>| {
-            cx.executor().advance_clock(span);
-            view.update(cx, |view, cx| {
-                view.held = held;
-                cx.notify();
-            });
-            cx.run_until_parked();
-            view.read_with(cx, |view, _| view.shown)
-        };
-        assert_eq!(shown_after(SPAN, Some(0.4)), 0.4);
-        assert_eq!(shown_after(Duration::ZERO, None), 0.4);
-        assert!((shown_after(HALF, None) - 0.7).abs() < 1e-3);
-        assert_eq!(shown_after(HALF, None), 1.0);
+    }
+
+    #[gpui::test]
+    fn everything_moves_to_its_place_from_where_it_was_let_go(cx: &mut TestAppContext) {
+        let (view, cx) = open(WantedMotion::Full, cx);
+        assert_eq!(shown_after(SPAN, &view, cx), [0.0, 0.4, 1.0]);
+        let_go(&view, cx);
+        assert_eq!(shown_after(Duration::ZERO, &view, cx), [0.0, 0.4, 1.0]);
+        let [glided, followed, _] = shown_after(HALF, &view, cx);
+        assert!((glided - 0.5).abs() < 1e-3 && (followed - 0.7).abs() < 1e-3);
+        assert_eq!(shown_after(HALF, &view, cx), [1.0; 3]);
+    }
+
+    #[gpui::test]
+    fn everything_is_in_its_place_at_once_when_less_motion_is_wanted(cx: &mut TestAppContext) {
+        let (view, cx) = open(WantedMotion::Reduced, cx);
+        let shown = |cx: &VisualTestContext| view.read_with(cx, |view, _| view.shown);
+        assert_eq!(shown(cx), [0.0, 0.4, 1.0], "the fingers still lead");
+        let_go(&view, cx);
+        assert_eq!(shown_after(Duration::ZERO, &view, cx), [1.0; 3]);
+    }
+
+    #[gpui::test]
+    fn what_is_on_its_way_arrives_when_less_motion_is_wanted(cx: &mut TestAppContext) {
+        let (view, cx) = open(WantedMotion::Full, cx);
+        let_go(&view, cx);
+        assert!(shown_after(HALF, &view, cx) != [1.0; 3]);
+        cx.update(|_, cx| WantedMotion::Reduced.install(cx));
+        cx.run_until_parked();
+        assert_eq!(view.read_with(cx, |view, _| view.shown), [1.0; 3]);
     }
 }

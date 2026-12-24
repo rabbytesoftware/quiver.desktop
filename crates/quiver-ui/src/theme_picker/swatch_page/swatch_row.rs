@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::motion::moment::Moment;
 use crate::pictures::icon_name::IconName;
 use gpui::{
     canvas, div, point, px, BoxShadow, Context, Div, InteractiveElement, IntoElement,
@@ -65,7 +66,7 @@ fn caret(
     PickerButton::new(selector, label.clone(), icon, state)
         .side(CARET_SIDE)
         .on_press(cx.listener(move |picker, _, _, cx| {
-            let now = cx.background_executor().now();
+            let now = Moment::of(cx);
             picker.swatches.turn(turn, now);
             cx.notify();
         }))
@@ -76,7 +77,7 @@ fn strip(
     look: &Look,
     cx: &mut Context<ThemePicker>,
 ) -> Div {
-    let now = cx.background_executor().now();
+    let now = Moment::of(cx);
     let offset = picker.swatches.slide.value(now);
     let sheets = pages().iter().enumerate().map(|(number, presets)| {
         let swatches = presets
