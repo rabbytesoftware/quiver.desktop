@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use crate::domain::{DownloadJob, DownloadStage};
+use crate::domain::{DownloadJob, DownloadStage, DownloadVerb};
 
 fn finished_switch(job: &DownloadJob) -> Option<(&str, &str)> {
     let to = job.switch_to.as_deref()?;
@@ -14,6 +14,14 @@ pub fn switching(jobs: &[DownloadJob]) -> BTreeSet<String> {
         .collect()
 }
 
+fn is_shown(
+    from: &str,
+    to: &str,
+    library: &BTreeSet<String>,
+) -> bool {
+    !library.contains(from) && library.contains(to)
+}
+
 pub fn unseen_switch<'a>(
     known: &BTreeSet<String>,
     counted: &BTreeSet<String>,
@@ -21,15 +29,36 @@ pub fn unseen_switch<'a>(
     job: &'a DownloadJob,
 ) -> Option<(&'a str, &'a str)> {
     let (from, to) = finished_switch(job)?;
-    let is_news = !counted.contains(&job.id);
-    let has_left = known.contains(from) && !library.contains(from);
-    (is_news && has_left && library.contains(to)).then_some((from, to))
+    let is_news = known.contains(from) && !counted.contains(&job.id);
+    (is_news && is_shown(from, to, library)).then_some((from, to))
 }
 
 pub fn finished_ids(jobs: &[DownloadJob]) -> BTreeSet<String> {
     jobs.iter()
         .filter(|job| finished_switch(job).is_some())
         .map(|job| job.id.clone())
+        .collect()
+}
+
+pub fn shown_ids(
+    library: &BTreeSet<String>,
+    jobs: &[DownloadJob],
+) -> BTreeSet<String> {
+    jobs.iter()
+        .filter(|job| finished_switch(job).is_some_and(|(from, to)| is_shown(from, to, library)))
+        .map(|job| job.id.clone())
+        .collect()
+}
+
+pub fn installed(jobs: &[DownloadJob]) -> BTreeSet<String> {
+    let switched_to: BTreeSet<&str> = jobs
+        .iter()
+        .filter_map(|job| job.switch_to.as_deref())
+        .collect();
+    jobs.iter()
+        .filter(|job| job.verb == DownloadVerb::Install && job.switch_to.is_none())
+        .map(|job| job.namespace.clone())
+        .filter(|arrow| !switched_to.contains(arrow.as_str()))
         .collect()
 }
 
@@ -105,5 +134,40 @@ mod tests {
             named("waiting", switch(Queued)),
         ];
         assert_eq!(finished_ids(&jobs), arrows(&["done"]));
+    }
+
+    #[test]
+    fn a_finished_switch_is_shown_once_its_new_version_stands_alone() {
+        let (one, none) = (arrows(&["j"]), arrows(&[]));
+        for (library, job, expected) in [
+            (arrows(&["a@v2"]), switch(Done), &one),
+            (arrows(&["a@v1", "a@v2"]), switch(Done), &none),
+            (none.clone(), switch(Done), &none),
+            (arrows(&["a@v2"]), switch(Installing), &none),
+            (arrows(&["a@v2"]), install(Done), &none),
+        ] {
+            assert_eq!(
+                &shown_ids(&library, std::slice::from_ref(&job)),
+                expected,
+                "{job:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_version_was_installed_when_only_an_install_job_names_it() {
+        let new = |verb| DownloadJob {
+            namespace: "a@v2".into(),
+            verb,
+            ..install(Done)
+        };
+        let one = arrows(&["a@v2"]);
+        for (jobs, expected) in [
+            (vec![new(DownloadVerb::Install)], one),
+            (vec![new(DownloadVerb::Update)], arrows(&[])),
+            (vec![new(DownloadVerb::Install), switch(Done)], arrows(&[])),
+        ] {
+            assert_eq!(installed(&jobs), expected, "{jobs:?}");
+        }
     }
 }

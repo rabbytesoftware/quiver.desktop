@@ -6,3 +6,12 @@ pub enum LibraryRead<'a> {
     Complete(&'a [DownloadJob]),
     Live(&'a [DownloadJob]),
 }
+
+impl<'a> LibraryRead<'a> {
+    pub(super) fn jobs(self) -> &'a [DownloadJob] {
+        match self {
+            Self::WithoutQueue => &[],
+            Self::Complete(jobs) | Self::Live(jobs) => jobs,
+        }
+    }
+}

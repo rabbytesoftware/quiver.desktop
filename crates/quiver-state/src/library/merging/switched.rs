@@ -4,17 +4,20 @@ use super::LibraryRead;
 use crate::domain::{ArrowEntry, DownloadJob};
 use crate::library::tree::LibraryTree;
 use crate::version_switch::{
-    bare_names, finished_ids, only_switch, switching, unseen_switch, versions_of,
+    bare_names, finished_ids, installed, only_switch, shown_ids, switching, unseen_switch,
+    versions_of,
 };
 
 fn undecided(
     missing: &BTreeSet<String>,
     read: LibraryRead<'_>,
 ) -> BTreeSet<String> {
-    let (LibraryRead::Complete(jobs) | LibraryRead::Live(jobs)) = read else {
-        return bare_names(missing);
-    };
-    bare_names(&(missing & &switching(jobs)))
+    match read {
+        LibraryRead::WithoutQueue => bare_names(missing),
+        LibraryRead::Complete(jobs) | LibraryRead::Live(jobs) => {
+            bare_names(&(missing & &switching(jobs)))
+        }
+    }
 }
 
 impl LibraryTree {
@@ -48,17 +51,29 @@ impl LibraryTree {
                 self.replace_arrow(from, to);
             }
         }
-        self.finished_switches = finished_ids(jobs);
+    }
+
+    fn count_finished(
+        &mut self,
+        library: &BTreeSet<String>,
+        read: LibraryRead<'_>,
+    ) {
+        self.finished_switches = match read {
+            LibraryRead::WithoutQueue => return,
+            LibraryRead::Complete(jobs) => finished_ids(jobs),
+            LibraryRead::Live(jobs) => {
+                &(&self.finished_switches & &finished_ids(jobs)) | &shown_ids(library, jobs)
+            }
+        };
     }
 
     fn follow_only_switch(
         &mut self,
-        library: &BTreeSet<String>,
+        came: &BTreeSet<String>,
         missing: &BTreeSet<String>,
         bare: &str,
     ) {
-        let missing = versions_of(missing, bare);
-        let new = versions_of(&(library - &self.placed_arrows()), bare);
+        let (missing, new) = (versions_of(missing, bare), versions_of(came, bare));
         if let Some((from, to)) = only_switch(&missing, &new) {
             self.replace_arrow(from, to);
         }
@@ -70,14 +85,15 @@ impl LibraryTree {
         arrows: &[ArrowEntry],
         read: LibraryRead<'_>,
     ) -> BTreeSet<String> {
-        if let LibraryRead::Complete(jobs) = read {
-            self.follow_finished(library, jobs);
-        }
+        self.follow_finished(library, read.jobs());
+        self.count_finished(library, read);
         let known = arrows.iter().map(|arrow| arrow.namespace.clone()).collect();
-        let missing = &self.placed_arrows() - &known;
+        let placed = self.placed_arrows();
+        let missing = &placed - &known;
+        let came = &(library - &placed) - &installed(read.jobs());
         let undecided = undecided(&missing, read);
         for bare in &bare_names(&missing) - &undecided {
-            self.follow_only_switch(library, &missing, &bare);
+            self.follow_only_switch(&came, &missing, &bare);
         }
         undecided
     }
@@ -87,6 +103,7 @@ impl LibraryTree {
 mod tests {
     use super::*;
     use crate::domain::DownloadStage::{self, Done, Installing};
+    use crate::domain::DownloadVerb;
     use crate::library::fixtures::plain;
     use crate::library::merging::CatalogUpdate;
     use crate::library::tree::fixtures::{counted, folder, tree, HOST};
@@ -206,5 +223,33 @@ mod tests {
         }
         read(&mut changed, &["app@v2", "b"], LibraryRead::Complete(&done));
         assert_eq!(changed, counted(in_folder("app@v2", &[])));
+    }
+
+    #[test]
+    fn a_switch_seen_live_counts_at_once() {
+        let jobs = [switch(Done)];
+        let mut changed = in_folder("app@v2", &[]);
+        read(&mut changed, &["app@v2", "b"], LibraryRead::Live(&jobs));
+        assert_eq!(changed, counted(in_folder("app@v2", &[])));
+        let both = ["app@v2", "app@v1", "b"];
+        read(&mut changed, &both, LibraryRead::Live(&jobs));
+        read(&mut changed, &["app@v2", "b"], LibraryRead::Complete(&jobs));
+        assert_eq!(changed, counted(in_folder("app@v2", &[])));
+    }
+
+    #[test]
+    fn a_version_that_was_installed_takes_nobodys_place() {
+        let jobs = [DownloadJob {
+            verb: DownloadVerb::Install,
+            namespace: "app@v2".into(),
+            switch_to: None,
+            ..switch(Done)
+        }];
+        for how in [LibraryRead::Complete(&jobs), LibraryRead::Live(&jobs)] {
+            let mut changed = in_folder("app@v1", &[]);
+            read(&mut changed, &["app@v2", "b"], how);
+            let expected = vec![folder("f", &["b"]), TreeNode::arrow("app@v2")];
+            assert_eq!(changed, tree(expected), "{how:?}");
+        }
     }
 }
