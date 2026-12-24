@@ -190,7 +190,7 @@ pub fn header(
                 .rounded(px(5.))
                 .text_size(px(11.5))
                 .font_weight(FontWeight::MEDIUM)
-                .when(pane.ready, |d| d.bg(p.foreground).text_color(p.pane))
+                .when(pane.ready, |d| d.bg(p.foreground).text_color(p.solid))
                 .when(!pane.ready, |d| {
                     d.bg(p.soft_strong).text_color(p.muted_foreground)
                 })

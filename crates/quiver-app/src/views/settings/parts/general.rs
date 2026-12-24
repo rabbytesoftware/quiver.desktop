@@ -13,8 +13,6 @@ use super::rows::{probed, row, section};
 use crate::model::AppModel;
 use crate::views::settings::SettingsView;
 
-const LANGUAGE_WIDTH: f32 = 168.0;
-
 fn set_locale(
     app: &Entity<AppModel>,
     preference: LocalePreference,
@@ -69,7 +67,7 @@ fn language_select(
             set_locale(&app, normalise_preference(Some(&value)), cx);
         });
     probed(
-        div().w(px(LANGUAGE_WIDTH)).child(select),
+        div().child(select),
         "settings.language".into(),
         Kind::Select,
         label,

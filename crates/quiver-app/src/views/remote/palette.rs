@@ -156,8 +156,6 @@ impl CommandPalette {
     }
 }
 
-/// `KBD`: `inline-flex h-4.5 min-w-4.5 items-center justify-center rounded border border-border px-1
-/// font-mono text-[10px] text-muted-foreground`.
 fn kbd(
     text: &'static str,
     p: &Palette,
@@ -389,7 +387,6 @@ impl Render for CommandPalette {
         } else {
             list.child(
                 div().px(px(8.)).pt(px(4.)).pb(px(6.)).child(
-                    // `text-[11px] font-semibold tracking-wide uppercase`: 0.025em is 0.275px at 11px.
                     TrackedText::new(
                         group_label.to_uppercase(),
                         11.,
@@ -430,7 +427,6 @@ impl Render for CommandPalette {
             .open(true)
             .show_close(false)
             .width(480.)
-            // `top-[18%] translate-y-0`: a relative offset of 18% of the grid row, which is the popup's own height.
             .top(relative(0.18))
             .on_dismiss(move |_, cx| app.update(cx, |m, cx| m.close_cmd(cx)))
             .child(header)

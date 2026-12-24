@@ -160,7 +160,7 @@ impl Render for SwitchFailedModal {
             .on_dismiss(|_, cx| close_modal(cx, FAILED_ID))
             .child(
                 DialogHeader::new()
-                    .child(DialogTitle::new().child(tr.t(arrow::SELECTOR_SWITCH_FAILED)))
+                    .child(DialogTitle::new(tr.t(arrow::SELECTOR_SWITCH_FAILED)))
                     .child(DialogDescription::new().child(body)),
             )
             .child(DialogFooter::new().children(buttons))

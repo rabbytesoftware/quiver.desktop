@@ -116,7 +116,7 @@ impl Render for RenameModal {
         Dialog::new("remote-rename-dialog")
             .open(true)
             .on_dismiss(|_, cx| close_modal(cx, RENAME_MODAL))
-            .child(DialogHeader::new().child(DialogTitle::new().child(title)))
+            .child(DialogHeader::new().child(DialogTitle::new(title)))
             .child(
                 DialogPanel::new().pb(px(20.)).child(
                     div()
@@ -184,7 +184,7 @@ impl Render for RemoveModal {
             .on_dismiss(|_, cx| close_modal(cx, REMOVE_MODAL))
             .child(
                 DialogHeader::new()
-                    .child(DialogTitle::new().child(title))
+                    .child(DialogTitle::new(title))
                     .child(DialogDescription::new().child(description))
                     .when(self.active, |d| {
                         d.child(DialogDescription::new().child(warning))

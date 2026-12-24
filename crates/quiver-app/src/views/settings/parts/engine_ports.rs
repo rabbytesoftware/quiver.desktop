@@ -108,7 +108,6 @@ pub(super) fn ports_row(
     let p = cx.quiver().palette;
     let this = cx.entity();
     let m = view.app.read(cx);
-    // The inputs are created when the Engine tab opens; until then there is no row to draw.
     let Some((start, end)) = view
         .ports
         .as_ref()
@@ -116,7 +115,7 @@ pub(super) fn ports_row(
     else {
         return div().into_any_element();
     };
-    let surface = (!cx.quiver().is_dark()).then_some(p.pane);
+    let surface = (!cx.quiver().is_dark()).then_some(p.solid);
     let field = |id: &'static str, state: &Entity<InputState>| {
         div().w(px(86.)).child(
             Input::new(id, state)

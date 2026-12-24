@@ -52,12 +52,16 @@ pub fn arrow_row(
     let color = match glyph {
         Some(GlyphKind::NeedsAttention) if active => p.destructive.opacity(0.7),
         Some(GlyphKind::NeedsAttention) => p.destructive,
-        Some(GlyphKind::Busy) if !active => p.muted_foreground,
-        _ if active => p.pane,
-        _ => p.foreground,
+        Some(GlyphKind::Busy) if !active => p.sidebar_muted_foreground,
+        _ if active => p.solid,
+        _ => p.sidebar_foreground,
     };
     let (fg, mono) = (
-        if active { p.pane } else { p.foreground },
+        if active {
+            p.solid
+        } else {
+            p.sidebar_foreground
+        },
         FontFamily::Mono.family(),
     );
     let (app, ns_click, ns_menu) = (sidebar.app.clone(), namespace.clone(), namespace.clone());
@@ -82,7 +86,7 @@ pub fn arrow_row(
             .text_color(fg)
             .cursor_pointer()
             .when(active, |d| d.bg(p.foreground))
-            .when(!active, |d| d.hover(|s| s.bg(p.soft)))
+            .when(!active, |d| d.hover(|s| s.bg(p.sidebar_soft)))
             .on_click(move |_, _, cx| {
                 let namespace = ns_click.clone();
                 let route = Route::Arrow { namespace };
@@ -135,7 +139,7 @@ pub fn arrow_row(
                             .weight(FontWeight::MEDIUM),
                     )
                     .when(active, |d| {
-                        let meta = p.pane.opacity(0.6);
+                        let meta = p.solid.opacity(0.6);
                         d.child(
                             div()
                                 .flex()

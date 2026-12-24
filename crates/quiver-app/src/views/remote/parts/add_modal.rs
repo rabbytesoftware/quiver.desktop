@@ -375,7 +375,7 @@ impl Render for AddModal {
             .on_dismiss(|_, cx| close_modal(cx, ADD_MODAL))
             .child(
                 DialogHeader::new()
-                    .child(DialogTitle::new().child(t(remote::ADD_TITLE)))
+                    .child(DialogTitle::new(t(remote::ADD_TITLE)))
                     .child(DialogDescription::new().child(t(if pairing {
                         remote::ADD_DESCRIPTION_PAIRING
                     } else {

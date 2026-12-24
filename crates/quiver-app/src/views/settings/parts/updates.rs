@@ -182,7 +182,6 @@ impl SettingsView {
     }
 }
 
-/// The three rows of one component.
 pub fn update_rows(
     view: &mut SettingsView,
     which: Which,
@@ -282,7 +281,6 @@ pub fn update_rows(
             move |_, cx| this.update(cx, |v, cx| v.run_update(which, cx)),
         ));
     }
-    // The value is what the e2e driver reads: the row's own probe carries the label, not the text.
     let value = |name: &str, text: String| {
         probed(
             div()

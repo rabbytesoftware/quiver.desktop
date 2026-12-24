@@ -53,7 +53,7 @@ pub fn header(
         )
         .child(
             Button::new("remote-add")
-                .child(Icon::new(IconName::Plus).size(16.).color(p.pane))
+                .child(Icon::new(IconName::Plus).size(16.).color(p.solid))
                 .label(add.clone())
                 .on_click(move |_, window, cx| open_add(this.clone(), window, cx))
                 .child(probe("remote.add", Kind::Button, add, true, "")),

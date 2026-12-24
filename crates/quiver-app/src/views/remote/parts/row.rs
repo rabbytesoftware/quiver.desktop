@@ -2,7 +2,10 @@
 //! actions menu. Local gets no menu while it is the active connection.
 
 use gpui::prelude::*;
-use gpui::{div, hsla, linear_color_stop, linear_gradient, px, Context, FontWeight, IntoElement};
+use gpui::{
+    div, hsla, linear_color_stop, linear_gradient, px, App, Context, FontWeight, IntoElement,
+    SharedString, Window,
+};
 use quiver_state::domain::ConnectionStatus;
 use quiver_state::i18n::en::{design, remote, screens};
 use quiver_state::remote::ConnectionRowView;
@@ -58,27 +61,23 @@ fn actions_menu(
     if is_remote {
         lines.extend([MenuLine::item(rename), MenuLine::item(remove_label)]);
     }
-    let clicked = id.clone();
     let first_remote = usize::from(show_connect);
-    let trigger = IconButton::new(
-        gpui::SharedString::from(format!("remote-menu-{id}")),
-        IconName::DotsThree,
-    )
-    .on_click(move |_, window, cx| {
+    let menu_id = format!("remote-menu-{id}");
+    let clicked = id.clone();
+    let pick = move |index: usize, window: &mut Window, cx: &mut App| {
         let (this, id, name) = (this.clone(), clicked.clone(), name.clone());
-        let pick = move |index: usize, window: &mut gpui::Window, cx: &mut gpui::App| {
-            if index < first_remote {
-                this.update(cx, |view, cx| view.connect(id, name, cx));
-                return;
-            }
-            if index == first_remote {
-                open_rename(this, id, name, window, cx);
-                return;
-            }
-            open_remove(this, id, name, is_active, cx);
-        };
-        open_menu(lines.clone(), pick, window, cx);
-    });
+        if index < first_remote {
+            this.update(cx, |view, cx| view.connect(id, name, cx));
+            return;
+        }
+        if index == first_remote {
+            open_rename(this, id, name, window, cx);
+            return;
+        }
+        open_remove(this, id, name, is_active, cx);
+    };
+    let trigger = IconButton::new(SharedString::from(menu_id), IconName::DotsThree)
+        .on_click(move |_, window, cx| open_menu(lines.clone(), pick.clone(), window, cx));
     div().relative().child(trigger).child(probe(
         format!("remote.row.{id}.menu"),
         Kind::Button,
@@ -95,7 +94,6 @@ pub fn connection_row(
     cx: &mut Context<RemoteView>,
 ) -> impl IntoElement {
     let p = cx.quiver().palette;
-    // Board RemoteAfter: this device is always the blue square (hsl 200); a remote keeps its stable hue.
     let h = if row.is_local {
         200. / 360.
     } else {
@@ -145,7 +143,7 @@ pub fn connection_row(
             .gap(px(6.))
             .child(Tag::new(status.clone()).tone(TagTone::Negative))
             .child(
-                Button::new(gpui::SharedString::from(format!("remote-retry-{}", row.id)))
+                Button::new(SharedString::from(format!("remote-retry-{}", row.id)))
                     .size(ButtonSize::Small)
                     .label(retry_label)
                     .on_click(move |_, _, cx| {
@@ -155,16 +153,13 @@ pub fn connection_row(
             )
             .when(row.is_remote, |d| {
                 d.child(
-                    Button::new(gpui::SharedString::from(format!(
-                        "remote-to-local-{}",
-                        row.id
-                    )))
-                    .size(ButtonSize::Small)
-                    .label(local_label)
-                    .on_click(move |_, _, cx| {
-                        let name = local_name.clone();
-                        local_this.update(cx, |v, cx| v.connect("local".into(), name, cx))
-                    }),
+                    Button::new(SharedString::from(format!("remote-to-local-{}", row.id)))
+                        .size(ButtonSize::Small)
+                        .label(local_label)
+                        .on_click(move |_, _, cx| {
+                            let name = local_name.clone();
+                            local_this.update(cx, |v, cx| v.connect("local".into(), name, cx))
+                        }),
                 )
             })
             .into_any_element()
@@ -242,7 +237,6 @@ pub fn connection_row(
         )
         .child(
             div().flex_none().w(px(96.)).child(
-                // Board RemoteAfter: 600 10.5px, letter-spacing .6px.
                 TrackedText::new(
                     label.to_uppercase(),
                     10.5,

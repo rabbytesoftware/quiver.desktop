@@ -79,7 +79,6 @@ pub fn discovered_input(
         user_installed: entry.installed,
         start_label: entry.installed.then_some(arrow::ACTION_START),
         policy,
-        // A shelf tile (old `shelf-section.tsx`) says the newest version only.
         reveal: RevealFacts {
             text: entry.versions.last().cloned().unwrap_or_default(),
             ..RevealFacts::default()
@@ -106,9 +105,6 @@ fn run_action(
     });
 }
 
-/// A tile for `input`. `screen` namespaces the e2e id: `<screen>.tile.<namespace>`. It must be unique per shelf
-/// (`home.recents`, `home.library`): it also keys the tile's hover state, so two tiles of one arrow would
-/// otherwise lift together.
 pub fn tile(
     screen: &str,
     input: &TileInput,
@@ -116,7 +112,6 @@ pub fn tile(
     app: &Entity<AppModel>,
     cx: &App,
 ) -> Tile {
-    // A row that assumes Start (it has no manifest) gets it only once its manifest says there is something to run.
     let gated;
     let input = if input.start_label.is_some() && input.kind == TileKind::Arrow {
         gated = TileInput {

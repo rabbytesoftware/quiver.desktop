@@ -221,7 +221,7 @@ impl Render for MethodsModal {
                             .flex()
                             .items_center()
                             .gap(px(8.))
-                            .child(DialogTitle::new().text_size(px(16.)).child(title))
+                            .child(DialogTitle::new(title))
                             .child(Tag::new(count)),
                     )
                     .child(DialogDescription::new().text_size(px(12.5)).child(note)),

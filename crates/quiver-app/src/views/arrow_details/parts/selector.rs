@@ -212,7 +212,7 @@ pub fn switch_dialog(
             })
             .child(
                 DialogHeader::new()
-                    .child(DialogTitle::new().child(tr.t(title)))
+                    .child(DialogTitle::new(tr.t(title)))
                     .child(DialogDescription::new().child(body)),
             )
             .child(

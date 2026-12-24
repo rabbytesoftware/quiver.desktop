@@ -54,9 +54,9 @@ pub fn search_and_tabs(
         let is_active = active == Some(destination);
         let label = app.read(cx).t(destination.label());
         let color = if is_active {
-            p.pane
+            p.solid
         } else {
-            p.foreground.opacity(0.7)
+            p.sidebar_foreground.opacity(0.7)
         };
         let app = app.clone();
         let mut tab = div()
@@ -98,7 +98,7 @@ pub fn search_and_tabs(
         } else {
             tab = tab
                 .tip(tooltip(label))
-                .hover(|s| s.text_color(p.muted_foreground));
+                .hover(|s| s.text_color(p.sidebar_muted_foreground));
         }
         tab
     });

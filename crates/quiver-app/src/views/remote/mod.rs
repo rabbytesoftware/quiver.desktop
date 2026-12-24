@@ -49,8 +49,6 @@ impl Render for RemoteView {
             let services = &self.app.read(cx).services;
             (services.connections.snapshot(), services.status.status())
         };
-        // The list arrives from a one-shot read plus a live event; until either landed it is empty. Local
-        // is always present once it has, so an empty list is "not loaded yet".
         let loading = state.connections.is_empty() && status != ConnectionStatus::Disconnected;
         let rows = connection_rows(&state.connections, &state.active_id, status);
         let body = if loading {

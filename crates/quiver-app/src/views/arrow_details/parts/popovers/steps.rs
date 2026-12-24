@@ -26,7 +26,7 @@ fn marker(
             .flex()
             .items_center()
             .justify_center()
-            .child(Icon::new(IconName::Check).size(11.).color(p.pane))
+            .child(Icon::new(IconName::Check).size(11.).color(p.solid))
             .into_any_element(),
         StepState::Running => div()
             .flex_none()

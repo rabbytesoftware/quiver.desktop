@@ -64,7 +64,7 @@ fn dialog(
         })
         .child(
             DialogHeader::new()
-                .child(DialogTitle::new().child(title))
+                .child(DialogTitle::new(title))
                 .child(DialogDescription::new().child(body)),
         )
         .child(DialogFooter::new().children(buttons))

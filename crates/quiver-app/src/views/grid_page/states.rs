@@ -40,7 +40,6 @@ pub fn notice(
         .child(probe(id.clone(), Kind::Other, id, true, ""))
 }
 
-/// The error state of a Core read: the same words as Home, a retry that invalidates `key`.
 pub fn error_state(
     screen: &str,
     app_model: &Entity<AppModel>,
@@ -62,7 +61,6 @@ pub fn error_state(
     notice(format!("{screen}.error"), title, body, Some(action), cx)
 }
 
-/// `count` placeholder tiles of `width` while the first read is in flight.
 pub fn skeleton(
     screen: &str,
     count: usize,

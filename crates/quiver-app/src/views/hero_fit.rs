@@ -42,8 +42,6 @@ impl Fit {
     }
 }
 
-/// The banner art `w` wide at the board's proportions. The image covers it once loaded; until then, and when
-/// there is none or it cannot load, the drawn card shows. `probe_id` names it for the inspector.
 pub fn banner_art(
     probe_id: &'static str,
     card: &TileArt,

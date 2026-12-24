@@ -193,7 +193,7 @@ impl Render for SettingsModal {
             .on_dismiss(|_, cx| close_modal(cx, ID))
             .child(
                 DialogHeader::new()
-                    .child(DialogTitle::new().child(title))
+                    .child(DialogTitle::new(title))
                     .child(DialogDescription::new().child(subtitle)),
             )
             .child(

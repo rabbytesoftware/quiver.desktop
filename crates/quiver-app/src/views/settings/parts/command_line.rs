@@ -20,7 +20,6 @@ pub fn command_line(
     let this = cx.entity();
     let status = &view.path;
     let Some(info) = &status.status else {
-        // 404: a daemon that predates the route. Nothing to offer, so nothing is drawn.
         if status.unavailable {
             return vec![];
         }
