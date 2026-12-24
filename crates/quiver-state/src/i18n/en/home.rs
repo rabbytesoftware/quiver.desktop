@@ -12,6 +12,13 @@ pub const VIEW_ALL_COLLECTIONS: Key = Key::new("home.viewAllCollections");
 pub const EMPTY_TITLE: Key = Key::new("home.empty.title");
 pub const EMPTY_DESCRIPTION: Key = Key::new("home.empty.description");
 pub const EMPTY_CTA: Key = Key::new("home.empty.cta");
+pub const FIRST_LAUNCH_NAME: Key = Key::new("firstLaunch.name");
+pub const FIRST_LAUNCH_ABOUT: Key = Key::new("firstLaunch.about");
+pub const FIRST_LAUNCH_SLOT: Key = Key::new("firstLaunch.slot");
+pub const FIRST_LAUNCH_FETCH: Key = Key::new("firstLaunch.step.fetch");
+pub const FIRST_LAUNCH_VERIFY: Key = Key::new("firstLaunch.step.verify");
+pub const FIRST_LAUNCH_UNPACK: Key = Key::new("firstLaunch.step.unpack");
+pub const FIRST_LAUNCH_REGISTER: Key = Key::new("firstLaunch.step.register");
 
 pub(super) const MESSAGES: &[(Key, Message)] = &[
     (RECENTS, Message::Text("Recents")),
@@ -45,4 +52,14 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
         Message::Text("Installed arrows and the collections you follow will show up here."),
     ),
     (EMPTY_CTA, Message::Text("Search for arrows")),
+    (FIRST_LAUNCH_NAME, Message::Text("Quiver")),
+    (
+        FIRST_LAUNCH_ABOUT,
+        Message::Text("A truly decentralized, cross-platform, open-source application store."),
+    ),
+    (FIRST_LAUNCH_SLOT, Message::Text("Your library")),
+    (FIRST_LAUNCH_FETCH, Message::Text("Fetch release")),
+    (FIRST_LAUNCH_VERIFY, Message::Text("Verify checksum")),
+    (FIRST_LAUNCH_UNPACK, Message::Text("Unpack")),
+    (FIRST_LAUNCH_REGISTER, Message::Text("Register")),
 ];

@@ -11,6 +11,7 @@ pub mod console;
 pub mod core_api;
 pub mod domain;
 pub mod dto;
+pub mod first_launch;
 pub mod home;
 pub mod i18n;
 pub mod library;
