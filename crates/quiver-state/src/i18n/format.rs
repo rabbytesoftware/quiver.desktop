@@ -1,6 +1,8 @@
 //! Locale formatting of numbers, percentages, dates and relative times. English only for now:
 //! the catalogue ships one locale. Dates are rendered in UTC; a time zone is a view concern.
 
+use super::CivilTime;
+
 /// `1234.5` -> `1,234.5` (grouping, at most 3 fraction digits like `Intl.NumberFormat`).
 pub fn format_number(value: f64) -> String {
     if !value.is_finite() {
@@ -125,32 +127,21 @@ const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-/// Civil date (UTC) from epoch milliseconds, via Howard Hinnant's days-to-civil algorithm.
-fn civil(ms: i64) -> (i64, usize, i64, i64, i64) {
-    let secs = ms.div_euclid(1000);
-    let days = secs.div_euclid(86_400);
-    let rem = secs.rem_euclid(86_400);
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = yoe + era * 400 + i64::from(month <= 2);
-    (year, (month - 1) as usize, day, rem / 3600, rem % 3600 / 60)
+fn month_name(month: i64) -> &'static str {
+    usize::try_from(month - 1)
+        .ok()
+        .and_then(|index| MONTHS.get(index))
+        .copied()
+        .unwrap_or_default()
 }
 
-/// `Mar 5, 2026` (UTC).
 pub fn format_date(ms: i64) -> String {
-    let (year, month, day, _, _) = civil(ms);
-    format!("{} {day}, {year}", MONTHS[month])
+    let time = CivilTime::of_epoch_ms(ms);
+    format!("{} {}, {}", month_name(time.month), time.day, time.year)
 }
 
-/// `Mar 5, 2026, 2:30 PM` (UTC).
 pub fn format_date_time(ms: i64) -> String {
-    let (_, _, _, hour, minute) = civil(ms);
+    let CivilTime { hour, minute, .. } = CivilTime::of_epoch_ms(ms);
     let meridiem = if hour < 12 { "AM" } else { "PM" };
     let twelve = if hour % 12 == 0 { 12 } else { hour % 12 };
     format!("{}, {twelve}:{minute:02} {meridiem}", format_date(ms))
