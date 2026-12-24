@@ -102,14 +102,28 @@ state and its version from that row.
 
 The saved tree has the order, the folders and what is folded. Each host has its own, under its own key in
 `library.json`. A tree knows its host, and it ignores a catalog that comes from another. `LibraryTree::follow` is the
-only way a catalog reaches it: a row that changed version takes its old place first, and arrows are added and removed
-after that, only from a catalog that is `Ready`. A catalog that is still loading, or that failed, would otherwise empty
-the tree.
+only way a catalog reaches it, and only one that is `Ready`: one that is still loading, or that failed, would empty the
+tree. A version that was switched takes the old one's place and fold first. Arrows are added and removed after that.
 
-`LibraryStore` holds the tree of the active host and saves it when a catalog changed it. The catalog's listener calls it
-after every read and every live message, with the host of its stream and the rows a message replaced. When the host
-changes, the arrows are emptied first and the tree of the new host is loaded after that, so the arrows of one host never
-reach the tree of another.
+Desktop doesn't always see a switch happen, so the tree finds it in this order:
+
+- The live message names the version that was replaced.
+- The library and the download queue were both read: a finished job says from which version to which. It counts once,
+  because the tree keeps the ids of the finished jobs of the last queue under `finished_switches`.
+- Exactly one placed version of an arrow is gone, and exactly one new version came: the new one takes its place.
+
+While the queue is unknown, or a job is still switching the arrow, a missing row stays and a new version of it waits.
+
+`version_switch` has the rules for the last two and for what a running job means. Known limit: a version that was
+removed while another was added somewhere else, in one absence, looks like a switch.
+
+`LibraryStore` holds the tree of the active host. `edit` changes it and saves it, in one step. `LibraryKeeper` follows
+the messages of a host: it brings the library and the queue together and gives them to the saved settings and to the
+tree. When the host changes, the arrows are emptied first and the tree of the new host is loaded after that, so the
+arrows of one host never reach the tree of another.
+
+A saved tree that can't be read is never overwritten. It is kept in the file under another name, `<host>.unreadable-1`
+and so on, and the host starts with a new tree. If that fails too, nothing is saved for the host in this session.
 
 ## Notes for the views
 
@@ -133,12 +147,14 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | --- | --- |
 | `arrow_details/banner` | The main button, the icon buttons, the menu and the progress block, from the state and the job |
 | `arrow_details/invoke` | Every start of a method |
+| `arrow_details/tries` | What a person asked for, whether it is under way, and why it failed |
 | `arrow_details/version` | Channels, when Switch is offered, and the release of Quiver's own row |
 | `arrow_details/variable_form` | The settings form and its limits, filled from what is saved |
 | `consent` | Which permissions to ask for, and which an earlier yes covers |
 | `extensions` | What is installed in an app, and what removing the app takes with it |
 | `downloads` | The queue as the page shows it |
 | `saved_settings` | An arrow's values and answers on one host |
+| `version_switch` | Which version of an arrow replaced which |
 | `arrow_app/hosting.rs` | When an arrow's window opens, comes forward and closes |
 
 `arrow_details/old_page` and `arrow_app/old_pane.rs` serve the views from before this design. They go away with them.
@@ -151,9 +167,17 @@ these needs the person, it answers with a `StartAnswer` and has sent nothing. Th
 answer in the `StartRequest`. Restart asks before it stops anything, and gives up when the stop fails or takes more
 than five minutes.
 
-In `quiver-app`, `views/starting` is the way to it for the sidebar and the cards. It opens the consent dialog or the
-page that an answer asks for, and tells `ArrowWindowsState` which arrows were started here and which of those starts
-failed. The update of quiver.core in Settings calls `Starts` itself, because its card shows the result, and hands over
+The same start, uninstall or removal is never sent twice at once. A second start answers `UnderWay`, as does a start of
+a method that the arrow already runs. A second uninstall answers `StillGoing`.
+
+`Starts::tries` keeps the last failure of each arrow on each host: what was tried, and Core's message, the platform, the
+fields that don't fit or the release that wasn't found. A new try, a success or closing it clears it. An uninstall that
+takes too long to follow is no failure, and neither is `HostChanged`.
+
+In `quiver-app`, `views/starting` is the way to it for the sidebar and the cards. It opens the consent dialog, or the
+arrow's page when a try failed. `ArrowWindowsState` decides which starts open a window. An answer that arrives after the
+host changed is dropped, and a host change closes the consent dialog. The dialog gives a yes back to who asked for it.
+An update card in Settings calls `Starts` itself, because the card shows the result, also after a yes. It hands over
 every other answer. The old arrow page still calls `Mutations`, so it never asks for consent.
 
 A `StartRequest` names its host. A start takes one `PinnedApi` for that host and uses it to the end, so a switch in
