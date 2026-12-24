@@ -89,3 +89,6 @@ This replaces 17, 18, 19, 21 and the way described with 21. The second review ha
 25. The toast gives the keyboard back in the same way as a dialog (toast_keyboard.rs:33 focuses what may be gone). `has_open_modal` and the calm motion (`faded_in`, also in modal_layer.rs) stay.
 26. The question of the system (20): a removed row's keyboard goes to the place around it.
 Tests, each with Enter twice and then Tab: a row removed, Remove host in the middle, last and only, Start that becomes Stop, an uninstall to its end, a card, a dialog over a dialog, a toast over a button that has gone, a dialog whose opener goes before it is drawn. A disabled control keeps its place, and the keyboard. docs/architecture.md says it once.
+
+## 19:17Z
+3ad157bc (19:16Z) still follows the way of 19:07Z: `crates/quiver-ui/src/keyboard` is there, with the `control_drawn` calls. The entry of 19:08Z replaces that way: read it (points 22 to 26) before you go on. 22 is for now: keep the key-down rule of 16, take the folder and its calls out. Name 22 to 26 in your status, or say what speaks against them.
