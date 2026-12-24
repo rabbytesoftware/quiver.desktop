@@ -59,15 +59,19 @@ impl LastReturns {
         &self,
         job: &DownloadJob,
     ) -> bool {
-        let answer = self.ask(job).await;
-        if answer.is_err() {
-            log::warn!("{}: its last run could not be read", job.namespace);
+        match self.ask(job).await {
+            Ok(Some(last)) => {
+                let host = &self.connection_id;
+                self.downloads.add_last_return(host, &job.id, last);
+                true
+            }
+            Ok(None) => true,
+            Err(err) => {
+                let why = err.without_quotes();
+                log::warn!("{}: its last run could not be read: {why}", job.namespace);
+                err.is_not_found()
+            }
         }
-        if let Ok(Some(last)) = &answer {
-            let host = &self.connection_id;
-            self.downloads.add_last_return(host, &job.id, last.clone());
-        }
-        answer.is_ok()
     }
 
     async fn follow(self) {
@@ -216,6 +220,7 @@ mod tests {
         let jobs = vec![failed(GAME, "step_failed"), failed(TOOL, "step_failed")];
         let (downloads, _task) = opened(&api, jobs.clone());
         api.wait_call(Method::Get, TOOL_DETAIL).await;
+        assert_eq!(api.calls_to(Method::Get, GAME_DETAIL), 1);
         api.route(Method::Get, GAME_DETAIL, detail());
         let paused = DownloadQueue { paused: true, jobs };
         downloads.set_queue(LOCAL_CONNECTION_ID, paused);
@@ -224,5 +229,6 @@ mod tests {
             reasons(&downloads),
             ["No space left on device", "what Core says"]
         );
+        assert_eq!(api.calls_to(Method::Get, TOOL_DETAIL), 1);
     }
 }

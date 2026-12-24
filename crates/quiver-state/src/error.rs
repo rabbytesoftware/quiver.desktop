@@ -51,9 +51,44 @@ impl Error {
         }
     }
 
+    pub(crate) fn without_quotes(&self) -> String {
+        match self {
+            Self::Decode { what, .. } => format!("could not decode {what}"),
+            Self::NotStopped { namespace, .. } => format!("{namespace} did not stop"),
+            other => other.to_string(),
+        }
+    }
+
     pub fn is_not_found(&self) -> bool {
         matches!(self, Error::Api(e) if e.is_not_found())
     }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_goes_to_the_log_never_quotes_what_was_printed() {
+        const SECRET: &str = "hunter2";
+        let decode = serde_json::from_value::<u32>(SECRET.into()).unwrap_err();
+        let not_stopped = Error::NotStopped {
+            namespace: "game".into(),
+            reason: Some(SECRET.into()),
+        };
+        for (err, logged) in [
+            (
+                Error::decode("an arrow", decode),
+                "could not decode an arrow",
+            ),
+            (not_stopped, "game did not stop"),
+        ] {
+            assert!(err.to_string().contains(SECRET), "{logged}");
+            assert_eq!(err.without_quotes(), logged);
+        }
+        let kept = Error::ArrowGone;
+        assert_eq!(kept.without_quotes(), kept.to_string());
+    }
+}
