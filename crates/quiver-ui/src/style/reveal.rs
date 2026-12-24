@@ -29,6 +29,9 @@ pub(crate) fn revealing(handle: ScrollHandle) -> impl IntoElement {
             let Some(wanted) = window.take_autoscroll() else {
                 return;
             };
+            if !is_over(wanted, handle.bounds()) {
+                return;
+            }
             let to = scrolled_to(wanted, handle.bounds(), handle.offset());
             if to != handle.offset() {
                 handle.set_offset(to);
@@ -38,6 +41,13 @@ pub(crate) fn revealing(handle: ScrollHandle) -> impl IntoElement {
         |_, (), _, _| {},
     )
     .absolute()
+}
+
+fn is_over(
+    wanted: Bounds<Pixels>,
+    view: Bounds<Pixels>,
+) -> bool {
+    wanted.left() < view.right() && view.left() < wanted.right()
 }
 
 fn scrolled_to(
@@ -60,6 +70,15 @@ mod tests {
     use gpui::{point, size};
 
     use super::*;
+
+    #[test]
+    fn what_stands_beside_the_view_moves_nothing_in_it() {
+        let view = Bounds::new(point(px(300.0), px(0.0)), size(px(500.0), px(400.0)));
+        for (left, is_there) in [(10.0, false), (310.0, true), (900.0, false)] {
+            let wanted = Bounds::new(point(px(left), px(0.0)), size(px(90.0), px(30.0)));
+            assert_eq!(is_over(wanted, view), is_there, "{left}");
+        }
+    }
 
     #[test]
     fn what_takes_the_focus_is_brought_into_view_with_room_around_it() {

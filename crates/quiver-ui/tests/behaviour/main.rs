@@ -3,6 +3,7 @@
 mod alerts;
 mod button;
 mod dialog_title;
+mod fields_in_view;
 mod hosts;
 mod input;
 mod measures;
