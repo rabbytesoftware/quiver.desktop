@@ -1,9 +1,11 @@
 use super::HIDDEN;
 
-const STARTS: [&str; 7] = [
+const STARTS: [&str; 9] = [
     "<!doctype",
     "<html",
+    "<head",
     "<body",
+    "<div",
     "<script",
     "data:text/",
     "data:application/",
@@ -30,6 +32,8 @@ mod tests {
                 "could not load data:text/html,<p>me</p>",
                 "could not load [hidden]",
             ),
+            ("got <head><title>me", "got [hidden]"),
+            ("got <DIV class=me>", "got [hidden]"),
             ("ran javascript:alert('me')", "ran [hidden]"),
             (
                 "malformed data: expected a list",

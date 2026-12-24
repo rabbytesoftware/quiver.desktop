@@ -41,28 +41,36 @@ impl Quoting {
         &self,
         text: &str,
     ) -> String {
-        let Some(start) = text.find(self.before).map(|at| at + self.before.len()) else {
-            return text.to_owned();
-        };
-        let (kept, quoting) = text.split_at(start);
-        let Some(kind) = quoting.find(QUOTES).map(|at| &quoting[..at]) else {
-            return text.to_owned();
-        };
-        if !kind.chars().all(is_of_a_kind) {
-            return text.to_owned();
+        let mut kept = String::with_capacity(text.len());
+        let mut rest = text;
+        while let Some(at) = rest.find(self.before) {
+            let (before, quoting) = rest.split_at(at + self.before.len());
+            kept.push_str(before);
+            rest = quoting;
+            if let Some(kind) = kind_of_the_value(quoting) {
+                kept.push_str(kind.trim_end_matches('\\'));
+                kept.push_str(HIDDEN);
+                rest = &quoting[self.end_of_the_value(quoting)..];
+            }
         }
-        let end = self
-            .after
+        kept + rest
+    }
+
+    fn end_of_the_value(
+        &self,
+        quoting: &str,
+    ) -> usize {
+        self.after
             .iter()
             .filter_map(|after| quoting.rfind(after))
             .max()
-            .unwrap_or(quoting.len());
-        format!(
-            "{kept}{}{HIDDEN}{}",
-            kind.trim_end_matches('\\'),
-            &quoting[end..]
-        )
+            .unwrap_or(quoting.len())
     }
+}
+
+fn kind_of_the_value(quoting: &str) -> Option<&str> {
+    let kind = &quoting[..quoting.find(QUOTES)?];
+    kind.chars().all(is_of_a_kind).then_some(kind)
 }
 
 fn is_of_a_kind(letter: char) -> bool {
@@ -108,6 +116,14 @@ mod tests {
             (
                 r#"parsing the answer: "x" is missing"#,
                 r#"parsing the answer: "x" is missing"#,
+            ),
+            (
+                "invalid type: null, expected a list; invalid type: string \"me\", expected u8",
+                "invalid type: null, expected a list; invalid type: string [hidden], expected u8",
+            ),
+            (
+                r#"parsing "me": invalid syntax, parsing "you""#,
+                "parsing [hidden]: invalid syntax, parsing [hidden]",
             ),
             ("missing field `name`", "missing field `name`"),
         ] {

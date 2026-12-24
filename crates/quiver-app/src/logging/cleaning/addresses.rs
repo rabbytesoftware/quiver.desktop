@@ -6,7 +6,7 @@ const QUERY_OR_FRAGMENT: [char; 2] = ['?', '#'];
 pub(super) fn hide(text: &str) -> String {
     words::replace_each(text, |word| match word.split_once(AFTER_SCHEME) {
         Some((scheme, rest)) => format!("{scheme}{AFTER_SCHEME}{}", without_secrets(rest)),
-        None => without_query(word),
+        None => without_a_scheme(word),
     })
 }
 
@@ -19,12 +19,25 @@ fn without_secrets(rest: &str) -> String {
     }
 }
 
-fn without_query(word: &str) -> String {
+fn without_a_scheme(word: &str) -> String {
     let (path, query) = halves(word);
-    if !path.contains('/') {
-        return word.to_owned();
+    let place = without_a_person(path);
+    match path.contains('/') || query.contains('=') {
+        true => format!("{place}{}", hidden_query(query)),
+        false => format!("{place}{query}"),
     }
-    format!("{path}{}", hidden_query(query))
+}
+
+fn without_a_person(path: &str) -> String {
+    match path.rsplit_once('@') {
+        Some((person, place)) if names_a_password(person) => format!("{HIDDEN}@{place}"),
+        _ => path.to_owned(),
+    }
+}
+
+fn names_a_password(person: &str) -> bool {
+    let password = person.split_once(':').map(|(_, password)| password);
+    password.is_some_and(|password| !password.contains('/'))
 }
 
 fn halves(address: &str) -> (&str, &str) {
@@ -74,6 +87,13 @@ mod tests {
             ),
             ("path=/v0/x?q=secret", "path=/v0/x?[hidden]"),
             ("github.com/me/game@stable", "github.com/me/game@stable"),
+            ("me:pw@host is down", "[hidden]@host is down"),
+            ("me:pw@host:80/x?a=1", "[hidden]@host:80/x?[hidden]"),
+            ("host:8080?code=1", "host:8080?[hidden]"),
+            (
+                "arrow:github.com/me/game@stable",
+                "arrow:github.com/me/game@stable",
+            ),
             ("issue #12, why? what?no", "issue #12, why? what?no"),
         ] {
             assert_eq!(hide(text), wanted);
