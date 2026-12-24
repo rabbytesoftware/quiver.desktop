@@ -47,3 +47,8 @@ Two points on d838a212; the other six are fixed.
 9. quiver_core_client::malformed says "line 0, column 0" for an error of serde_json::from_value, which has no position: listeners/followed_downloads.rs:22 and :28, listeners/runtime_stream.rs:17, self_announce/api.rs:81. Leave the position out when `line()` is 0, test it with a from_value case, and word docs/architecture.md to match.
 10. services/core_api/mod.rs:108 takes `proxy_error` from a header of an answer that came over the wire, so a server that answers 502 with that header gets its body logged as the transport's own words. An answer from the wire is never one of the transport's; the real failures are built by proxy_failure. Check first that no test or developer fault needs the header.
 Another review of d838a212 is being read; its points may follow. Then FINISHED with the new hash.
+
+## 18:33Z
+The second review of d838a212 agrees. Two rare things it saw, to fix with 9 and 10:
+11. shell/mod.rs, follow_toast counts any modal in the stack, drawn or not. SettingsDialog and InspectDialog give an unopened Dialog while their data isn't there, and the page is usable meanwhile: closing the toast by its X then doesn't give the keyboard back. Ask whether a modal is drawn.
+12. After the Sheet of the search inspector closes, the keyboard stays on something that is gone, so keys are dead until a click or Tab. Give it back to where it was when the sheet opened. Check the dialogs for the same, and test one of each.
