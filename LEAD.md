@@ -57,3 +57,9 @@ The second review of d838a212 agrees. Two rare things it saw, to fix with 9 and 
 The design review agrees with 8627d5b5. One small fault is left, please mend it with a test.
 13. quiver-ui/src/surfaces/modals/borrowed_keyboard.rs, `give_back`: when confirming takes away the button that opened the dialog (Remove host in the removed row, Uninstall), the keyboard goes to something that is gone: no ring, Enter does nothing, and Tab starts again at the top of the window. Whoever takes the opener away says where the keyboard goes instead: the next row, or the one before when it was the last, or the Add button when none is left; for an uninstalled app what now stands in the place of its button. Cover every dialog and sheet whose opener can go.
 A rules review is still being read; its points may follow. Then FINISHED with the new hash.
+
+## 18:45Z
+From the rules review of 8627d5b5; points 9 and 10 are fixed and no fault was found in the behaviour.
+14. borrowed_keyboard.rs:32-34 leaves the keyboard alone when it was moved elsewhere, as docs/architecture.md promises, but no test holds it. Add the case to tests/behaviour/borrowed_keyboard.rs: another field gets the keyboard in the same update that closes the dialog, and keeps it.
+15. borrowed_keyboard.rs:20: `is_at(place)` sets a place but reads like a question. Name it for what it does.
+Both reviews are now in: points 13 to 15. Then FINISHED with the new hash.
