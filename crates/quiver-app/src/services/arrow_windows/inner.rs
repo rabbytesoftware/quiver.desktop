@@ -23,7 +23,7 @@ impl Inner {
     pub fn not_saved(
         &self,
         namespace: &str,
-        name: String,
+        name: Option<String>,
     ) {
         self.state().emit(WindowEvent::NotSaved {
             namespace: namespace.to_owned(),

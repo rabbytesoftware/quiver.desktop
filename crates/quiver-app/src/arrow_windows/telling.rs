@@ -7,22 +7,22 @@ use super::OwnWindows;
 impl OwnWindows {
     pub(super) fn not_saved(
         arrow: &str,
-        name: String,
+        line: String,
         cx: &mut App,
     ) {
         let Some(own) = cx.global_mut::<Self>().open.get_mut(arrow) else {
-            return tell_in_main(&name, cx);
+            return tell_in_main(&line, cx);
         };
         let window = own.window;
         let is_telling = own.unsaved.told_now().is_some();
-        own.unsaved.add(name.clone());
+        own.unsaved.add(line.clone());
         if is_telling {
             return;
         }
         let shown = window.update(cx, |_, window, cx| Self::tell_next(arrow, window, cx));
         if shown.is_err() {
             Self::was_told(arrow, cx);
-            tell_in_main(&name, cx);
+            tell_in_main(&line, cx);
         }
     }
 
@@ -32,8 +32,8 @@ impl OwnWindows {
     ) -> Option<OwnWindow> {
         let mut own = cx.global_mut::<Self>().open.remove(arrow)?;
         drop(own.notice.take());
-        for name in own.unsaved.untold() {
-            tell_in_main(name, cx);
+        for line in own.unsaved.untold() {
+            tell_in_main(line, cx);
         }
         Some(own)
     }
@@ -45,16 +45,16 @@ impl OwnWindows {
     ) {
         let own_windows = cx.global::<Self>();
         let own = own_windows.open.get(arrow);
-        let Some(name) = own.and_then(|own| own.unsaved.told_now()) else {
+        let Some(line) = own.and_then(|own| own.unsaved.told_now()) else {
             return;
         };
-        let (name, notice_of) = (name.to_owned(), own_windows.deps.not_saved_notice.clone());
-        let notice = notice_of(&name, cx);
+        let (line, notice_of) = (line.to_owned(), own_windows.deps.not_saved_notice.clone());
+        let notice = notice_of(&line, cx);
         let told = arrow.to_owned();
         let on_sight = move |sight, window: &mut Window, cx: &mut App| {
             Self::was_told(&told, cx);
             if sight == AlertSight::NotShown {
-                tell_in_main(&name, cx);
+                tell_in_main(&line, cx);
             }
             Self::tell_next(&told, window, cx);
         };
@@ -76,9 +76,9 @@ impl OwnWindows {
 }
 
 fn tell_in_main(
-    name: &str,
+    line: &str,
     cx: &mut App,
 ) {
     let tell = cx.global::<OwnWindows>().deps.not_saved.clone();
-    tell(name, cx);
+    tell(line, cx);
 }

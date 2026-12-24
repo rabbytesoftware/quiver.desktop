@@ -63,16 +63,12 @@ impl PageDownloads {
         match self.with_places(|places| places.promise(&name)) {
             Ok(place) => {
                 let written = place.written.clone();
-                self.under_way().begin(StartedDownload {
-                    from,
-                    place,
-                    is_told: false,
-                });
+                self.under_way().begin(StartedDownload { from, place });
                 Some(written)
             }
             Err(error) => {
                 self.under_way().refuse(&from);
-                self.has_failed(DownloadPlaces::file_name(&name), &error);
+                self.has_failed(Some(DownloadPlaces::file_name(&name)), &error);
                 None
             }
         }
@@ -117,7 +113,10 @@ impl PageDownloads {
             self.discard(place);
         }
         for place in &ends.told {
-            self.has_failed(name_of(place), &ErrorKind::Interrupted.into());
+            self.has_failed(Some(name_of(place)), &ErrorKind::Interrupted.into());
+        }
+        for _ in 0..ends.unnamed {
+            self.has_failed(None, &ErrorKind::Interrupted.into());
         }
     }
 
@@ -140,7 +139,7 @@ impl PageDownloads {
             return;
         }
         let error = io::Error::other("another one began less than a second before");
-        self.has_failed(turn.name, &error);
+        self.has_failed(Some(turn.name), &error);
     }
 
     fn keep(
@@ -151,7 +150,7 @@ impl PageDownloads {
             Ok(file) => announce(&file),
             Err(error) => {
                 self.discard(place);
-                self.has_failed(name_of(place), &error);
+                self.has_failed(Some(name_of(place)), &error);
             }
         }
     }
@@ -167,7 +166,7 @@ impl PageDownloads {
 
     fn has_failed(
         &self,
-        name: String,
+        name: Option<String>,
         error: &io::Error,
     ) {
         log::warn!("a download of an arrow's page failed: {error}");

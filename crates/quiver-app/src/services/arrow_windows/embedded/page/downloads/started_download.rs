@@ -4,5 +4,4 @@ use quiver_platform::downloads::DownloadPlace;
 pub(super) struct StartedDownload {
     pub from: String,
     pub place: DownloadPlace,
-    pub is_told: bool,
 }

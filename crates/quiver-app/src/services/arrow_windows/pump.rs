@@ -100,7 +100,7 @@ impl Pump {
 
     fn tell_not_saved(
         &self,
-        name: String,
+        name: Option<String>,
     ) {
         if let Some(inner) = self.inner.upgrade() {
             inner.not_saved(&self.namespace, name);

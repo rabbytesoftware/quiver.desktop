@@ -102,33 +102,35 @@ fn window_failed(
 
 pub(super) fn not_saved(
     app: &Entity<AppModel>,
-    file: &str,
+    line: &str,
     cx: &mut App,
 ) {
-    app.update(cx, |model, cx| {
-        let line = not_saved_line(model, file);
-        model.show_unsaved_file(line, cx);
-    });
+    app.update(cx, |model, cx| model.show_unsaved_file(line.to_owned(), cx));
 }
 
 pub(super) fn not_saved_notice(
     app: &Entity<AppModel>,
-    file: &str,
+    line: &str,
     cx: &App,
 ) -> AlertNotice {
-    let model = app.read(cx);
+    let agree = app.read(cx).translator.t(arrowapp::DIALOG_AGREE);
     AlertNotice {
-        line: not_saved_line(model, file).into(),
-        agree: model.translator.t(arrowapp::DIALOG_AGREE).into(),
+        line: line.to_owned().into(),
+        agree: agree.into(),
     }
 }
 
-fn not_saved_line(
-    model: &AppModel,
-    file: &str,
+pub(super) fn not_saved_line(
+    app: &Entity<AppModel>,
+    file: Option<&str>,
+    cx: &App,
 ) -> String {
+    let translator = app.read(cx).translator;
+    let Some(file) = file else {
+        return translator.t(arrowapp::A_FILE_NOT_SAVED);
+    };
     let words = Params::new().with("name", file.to_owned());
-    model.translator.t_with(arrowapp::NOT_SAVED, &words)
+    translator.t_with(arrowapp::NOT_SAVED, &words)
 }
 
 pub(super) fn closed_by_person(

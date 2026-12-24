@@ -18,7 +18,6 @@ fn started(place: &DownloadPlace) -> StartedDownload {
     StartedDownload {
         from: FILE.to_owned(),
         place: place.clone(),
-        is_told: false,
     }
 }
 
@@ -50,6 +49,7 @@ fn ends(
         whole: whole.cloned(),
         discarded: failed.iter().copied().cloned().collect(),
         told: failed.iter().copied().cloned().collect(),
+        unnamed: 0,
     }
 }
 
@@ -106,6 +106,13 @@ fn with_one(refusals: usize) -> (UnderWay, DownloadPlace) {
     (under_way, place)
 }
 
+fn one_without_a_name() -> Ends {
+    Ends {
+        unnamed: 1,
+        ..Ends::default()
+    }
+}
+
 fn held_and_saved_again(folder: &Path) -> (UnderWay, [DownloadPlace; 2]) {
     let mut under_way = UnderWay::default();
     let [first, second] = ["a", "a (1)"].map(|name| place(folder, name));
@@ -148,15 +155,10 @@ fn a_failure_after_a_refusal_counts_from_the_second_one_or_when_the_page_closes(
 fn a_second_save_does_not_wait_behind_a_failure_that_is_held() {
     let folder = tempfile::tempdir().unwrap();
     let (mut under_way, [first, second]) = held_and_saved_again(folder.path());
-    let only_told = Ends {
-        told: vec![second.clone()],
-        ..Ends::default()
-    };
-    assert_eq!(under_way.end(&ended(None, false)), only_told);
+    assert_eq!(under_way.end(&ended(None, false)), one_without_a_name());
     let left = Ends {
-        whole: None,
-        discarded: vec![first.clone(), second.clone()],
-        told: vec![first],
+        discarded: vec![first, second],
+        ..one_without_a_name()
     };
     assert_eq!(under_way.take_what_is_left(), left);
 }
@@ -170,16 +172,17 @@ fn a_second_save_is_kept_while_a_failure_is_held_and_that_is_told_at_the_end() {
 }
 
 #[test]
-fn of_two_that_run_the_one_that_goes_on_is_kept_and_the_lost_one_is_told() {
+fn of_two_that_run_the_one_that_finishes_is_never_named_as_lost() {
     let folder = tempfile::tempdir().unwrap();
     let (mut under_way, [first, second]) = held_and_saved_again(folder.path());
-    assert_eq!(under_way.end(&ended(None, false)).discarded, []);
+    assert_eq!(under_way.end(&ended(None, false)), one_without_a_name());
     let kept = Ends {
         whole: Some(second),
-        discarded: vec![first.clone()],
-        told: vec![first],
+        discarded: vec![first],
+        ..Ends::default()
     };
     assert_eq!(under_way.end(&ended(None, true)), kept);
+    assert_eq!(under_way.take_what_is_left(), Ends::default());
 }
 
 #[test]
@@ -233,23 +236,16 @@ fn everything_or_one_file_is_taken_out_at_once() {
 }
 
 #[test]
-fn each_save_that_fails_behind_a_held_failure_is_told_once() {
+fn each_failure_behind_a_held_one_is_told_once_and_without_a_name() {
     let folder = tempfile::tempdir().unwrap();
     let (mut under_way, [first, second]) = held_and_saved_again(folder.path());
     let third = place(folder.path(), "a (2)");
-    assert_eq!(
-        under_way.end(&ended(None, false)).told,
-        std::slice::from_ref(&second)
-    );
+    assert_eq!(under_way.end(&ended(None, false)), one_without_a_name());
     under_way.begin(started(&third));
-    assert_eq!(
-        under_way.end(&ended(None, false)).told,
-        std::slice::from_ref(&third)
-    );
+    assert_eq!(under_way.end(&ended(None, false)), one_without_a_name());
     let left = Ends {
-        whole: None,
-        discarded: vec![first.clone(), second, third],
-        told: vec![first],
+        discarded: vec![first, second, third],
+        ..one_without_a_name()
     };
     assert_eq!(under_way.take_what_is_left(), left);
 }

@@ -5,4 +5,5 @@ pub(super) struct Ends {
     pub whole: Option<DownloadPlace>,
     pub discarded: Vec<DownloadPlace>,
     pub told: Vec<DownloadPlace>,
+    pub unnamed: usize,
 }

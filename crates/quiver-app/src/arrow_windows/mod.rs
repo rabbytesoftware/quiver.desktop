@@ -121,7 +121,10 @@ impl OwnWindows {
         match event {
             WindowEvent::Failed { namespace } => Self::failed(&namespace, cx),
             WindowEvent::Closed { namespace } => Self::closed_itself(&namespace, cx),
-            WindowEvent::NotSaved { namespace, name } => Self::not_saved(&namespace, name, cx),
+            WindowEvent::NotSaved { namespace, name } => {
+                let line_of = cx.global::<Self>().deps.not_saved_line.clone();
+                Self::not_saved(&namespace, line_of(name.as_deref(), cx), cx);
+            }
         }
     }
 
@@ -272,6 +275,7 @@ mod tests {
                 not_saved: Rc::new(move |name, _| {
                     told.borrow_mut().push(format!("not saved {name}"))
                 }),
+                not_saved_line: Rc::new(|file, _| file.unwrap_or("a file").to_owned()),
                 not_saved_notice: Rc::new(|name, _| notice(name)),
                 closed_by_person: Rc::new(move |arrow, _| {
                     stopped.borrow_mut().push(format!("stop {arrow}"))
@@ -320,7 +324,7 @@ mod tests {
             name: &str,
             cx: &mut TestAppContext,
         ) {
-            let name = name.to_owned();
+            let name = Some(name.to_owned());
             self.page_says(WindowToHost::NotSaved { name }, cx);
         }
     }

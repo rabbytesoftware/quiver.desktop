@@ -77,6 +77,7 @@ impl UnderWay {
                     whole: None,
                     discarded: failed.clone(),
                     told: failed,
+                    unnamed: 0,
                 }
             }
             (None, true) => Ends {
@@ -96,16 +97,16 @@ impl UnderWay {
     }
 
     pub fn take_what_is_left(&mut self) -> Ends {
-        let tallies = std::mem::take(&mut self.tallies);
-        let told = tallies
-            .iter()
-            .flat_map(|(from, tally)| self.held(from, *tally))
-            .collect();
-        Ends {
-            whole: None,
-            discarded: self.started.drain(..).map(|one| one.place).collect(),
-            told,
+        let mut left = Ends::default();
+        for (from, tally) in std::mem::take(&mut self.tallies) {
+            let ends = self.take_all_from(&from, tally);
+            left.discarded.extend(ends.discarded);
+            left.told.extend(ends.told);
+            left.unnamed += ends.unnamed;
         }
+        let others = self.started.drain(..).map(|one| one.place);
+        left.discarded.extend(others);
+        left
     }
 
     pub fn take_file(
@@ -136,7 +137,7 @@ impl UnderWay {
         &mut self,
         at: usize,
     ) -> DownloadPlace {
-        let StartedDownload { from, place, .. } = self.started.remove(at);
+        let StartedDownload { from, place } = self.started.remove(at);
         if !self.runs(&from) {
             self.tallies.remove(&from);
         }
@@ -147,22 +148,14 @@ impl UnderWay {
         &self,
         from: &str,
     ) -> bool {
-        self.started.iter().any(|one| one.from == from)
+        self.count(from) > 0
     }
 
-    fn held(
+    fn count(
         &self,
         from: &str,
-        tally: Tally,
-    ) -> Vec<DownloadPlace> {
-        let (told, untold): (Vec<_>, Vec<_>) = self
-            .started
-            .iter()
-            .filter(|one| one.from == from)
-            .partition(|one| one.is_told);
-        let held = (tally.excused + tally.failed).saturating_sub(told.len());
-        let held = untold.into_iter().take(held);
-        held.map(|one| one.place.clone()).collect()
+    ) -> usize {
+        self.started.iter().filter(|one| one.from == from).count()
     }
 
     fn fail(
@@ -180,49 +173,57 @@ impl UnderWay {
         if !ends.discarded.is_empty() {
             return ends;
         }
-        self.tell_the_newest(from)
+        self.tell_without_a_name(from)
     }
 
     fn take_all_that_failed(
         &mut self,
         from: &str,
     ) -> Ends {
-        let failed = self.tallies.get(from).map_or(0, |tally| tally.failed);
-        let running = self.started.iter().filter(|one| one.from == from);
-        if failed < running.count() {
+        let tally = self.tallies.get(from).copied().unwrap_or_default();
+        if tally.failed < self.count(from) {
             return Ends::default();
         }
         self.tallies.remove(from);
+        self.take_all_from(from, tally)
+    }
+
+    fn take_all_from(
+        &mut self,
+        from: &str,
+        tally: Tally,
+    ) -> Ends {
         let taken: Vec<_> = self
             .started
             .extract_if(.., |one| one.from == from)
+            .map(|one| one.place)
             .collect();
-        let untold = taken.iter().filter(|one| !one.is_told);
+        let untold = tally.untold_of(taken.len());
+        if untold < taken.len() {
+            return Ends {
+                discarded: taken,
+                unnamed: untold,
+                ..Ends::default()
+            };
+        }
         Ends {
-            whole: None,
-            told: untold.map(|one| one.place.clone()).collect(),
-            discarded: taken.into_iter().map(|one| one.place).collect(),
+            told: taken.clone(),
+            discarded: taken,
+            ..Ends::default()
         }
     }
 
-    fn tell_the_newest(
+    fn tell_without_a_name(
         &mut self,
         from: &str,
     ) -> Ends {
-        let is_in_doubt = self
-            .tallies
-            .get(from)
-            .is_some_and(|tally| tally.excused > 0);
-        let mut untold = self
-            .started
-            .iter_mut()
-            .filter(|one| one.from == from && !one.is_told);
-        let Some(newest) = untold.next_back().filter(|_| is_in_doubt) else {
+        let held = self.tallies.get_mut(from).filter(|tally| tally.excused > 0);
+        let Some(tally) = held else {
             return Ends::default();
         };
-        newest.is_told = true;
+        tally.unnamed += 1;
         Ends {
-            told: vec![newest.place.clone()],
+            unnamed: 1,
             ..Ends::default()
         }
     }

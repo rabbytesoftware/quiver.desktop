@@ -387,10 +387,11 @@ Supersedes 2026-11-10. From the RFC of the new look:
   is left alone. If WebKit doesn't report refusals, that failure was a real one. It is held, and told by a toast when
   the page closes.
 - Another save of the same address doesn't wait behind a failure that is held. When one more failure comes, it is told
-  at once with the newest name that wasn't told. No file is taken away as long as one of them may still run.
+  at once, but nobody can say which of them it was. So it is told without a name, and a save that finishes later is
+  never said to be lost. With one save under way the name is sure and is told. No file is taken away as long as one of
+  them may still run.
 - The price, if WebKit does report refusals: a download that was refused a second time and still runs when the page
-  closes is told as not saved, which is true, although nothing failed. And of two that run with one address, the name of
-  the wrong one may be told first. The lost one is told too, as soon as it is sure.
+  closes is told as not saved, which is true, although nothing failed.
 - A page that closes still says which files it couldn't save, so a closed window's messages are heard until the page is
   gone. What the engine breaks off because the page closes isn't told.
 - wry says rightly on macOS whether a download is whole. On Linux it says "failed" for every download after the first one
