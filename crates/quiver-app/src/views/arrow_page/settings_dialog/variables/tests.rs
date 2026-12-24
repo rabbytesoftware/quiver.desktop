@@ -231,8 +231,13 @@ async fn a_refusal_whose_row_went_with_the_old_version_is_told(cx: &mut TestAppC
     type_in(&mut rig, "arrow.settings.value.token", "hunter2");
     type_in(&mut rig, "arrow.settings.value.name", "Arena");
     let (go, wait_go) = std::sync::mpsc::channel::<()>();
-    secrets.before_next_use(move || wait_go.recv().unwrap());
+    let (ask, asked) = std::sync::mpsc::channel();
+    secrets.before_next_use(move || {
+        ask.send(()).unwrap();
+        wait_go.recv().unwrap();
+    });
     press(rig.window, APPLY);
+    asked.recv().unwrap();
     settings.move_to(HOST, GAME, NIGHTLY).unwrap();
     rig.app.read_with(rig.window, |model, _| {
         model.services.arrows.follow_replacement(GAME, NIGHTLY);
