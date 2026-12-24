@@ -19,7 +19,7 @@ impl SavedChanges {
         let failed = changes.into_iter();
         Self {
             failed: failed
-                .map(|(variable, _)| (variable.name, why.to_string()))
+                .map(|(variable, _)| (variable.name, why.without_what_core_said()))
                 .collect(),
             ..Self::default()
         }

@@ -190,12 +190,17 @@ async fn the_question_stays_while_core_says_the_arrow_is_installed(cx: &mut Test
         })
     };
     asked.core.route(Method::Get, GAME_PATH, detail("ready"));
-    asked.list(&[]);
-    asked.core.wait_call(Method::Get, GAME_PATH).await;
-    asked.window.run_until_parked();
+    for (rows, asked_before) in [(&[][..], 0), (&[(MAPS, None)], 1)] {
+        asked.list(rows);
+        let core = asked.core.clone();
+        wait_for(&asked.app, asked.window, |_| {
+            core.calls_to(Method::Get, GAME_PATH) > asked_before
+        })
+        .await;
+    }
     assert!(asked.is_asked());
     asked.core.route(Method::Get, GAME_PATH, detail("absent"));
-    asked.list(&[(MAPS, None)]);
+    asked.list(&[]);
     asked.until_nothing_is_asked().await;
 }
 

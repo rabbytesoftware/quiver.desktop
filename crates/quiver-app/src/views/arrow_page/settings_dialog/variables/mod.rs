@@ -88,8 +88,8 @@ impl VariablesSection {
         cx: &App,
     ) -> bool {
         let detail = self.arrow.read(cx).detail();
-        let is_installed = detail.is_some_and(|detail| detail.state.is_installed());
-        self.stay.is_over() && !is_installed
+        let is_nowhere = detail.is_none_or(|detail| detail.state.is_nowhere());
+        self.stay.is_over() && is_nowhere
     }
 
     fn read_again(

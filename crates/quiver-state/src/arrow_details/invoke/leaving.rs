@@ -2,7 +2,7 @@ use quiver_core_client::NewRoute;
 
 use crate::arrow_details::removal::{offered_removals, Removal};
 use crate::core_api::{CoreApi, CoreApiExt};
-use crate::domain::{ArrowDetail, ArrowState, DownloadJob};
+use crate::domain::{ArrowDetail, DownloadJob};
 use crate::dto::download::{to_download_queue, DownloadQueueDto};
 use crate::queries::arrow::fetch_arrow_detail;
 use crate::queries::download_mutations::DOWNLOADS_PATH;
@@ -26,8 +26,7 @@ async fn job_of(
 }
 
 fn has_left(detail: &ArrowDetail) -> bool {
-    let is_nowhere = matches!(detail.state, ArrowState::Absent | ArrowState::Removed);
-    is_nowhere && !detail.user_installed
+    detail.state.is_nowhere() && !detail.user_installed
 }
 
 pub(super) async fn still_there(

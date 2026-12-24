@@ -167,27 +167,32 @@ async fn what_was_typed_goes_with_the_arrow_also_when_settings_are_closed(cx: &m
 async fn a_dependency_keeps_its_settings_when_the_library_is_read_without_it(
     cx: &mut TestAppContext
 ) {
-    let mut rig = shown(&ALONE, json!({"user_installed": false}), cx).await;
-    rig.core.route(Method::Get, LIBRARY, json!([]));
-    turn_to(&mut rig, SettingsSection::Variables).await;
-    type_in(&mut rig, "arrow.settings.value.name", "Arena");
-    let _listeners = follow(&rig.app, &rig.core, rig.window).await;
-    let library = rig.core.wait_stream("/v0/arrow", 0).await;
-    let has_a_row = |model: &AppModel| model.services.arrows.entry(GAME).is_some();
-    let installed = json!({
-        "event": "upserted", "namespace": GAME, "name": "Game", "version": "v1"
-    });
-    wait_for(&rig.app, rig.window, |model| !has_a_row(model)).await;
-    library.send_json(installed);
-    let runtime = rig.core.wait_stream("/v0/runtime", 0).await;
-    runtime.send_json(json!({"namespace": GAME, "state": "ready"}));
-    wait_for(&rig.app, rig.window, |model| {
-        model.services.arrows.live_state(GAME) == Some(ArrowState::Ready)
-    })
-    .await;
-    library.send_json(json!({"reconnected": true}));
-    wait_for(&rig.app, rig.window, |model| !has_a_row(model)).await;
-    assert_eq!((is_open(&rig), is_changed(&rig)), (true, true));
-    save(&mut rig).await;
-    assert_eq!(saved(&rig, "NAME").as_deref(), Some("Arena"));
+    for (state, live) in [
+        ("ready", ArrowState::Ready),
+        ("installing", ArrowState::Installing),
+    ] {
+        let mut rig = shown(&ALONE, json!({"user_installed": false, "state": state}), cx).await;
+        rig.core.route(Method::Get, LIBRARY, json!([]));
+        turn_to(&mut rig, SettingsSection::Variables).await;
+        type_in(&mut rig, "arrow.settings.value.name", "Arena");
+        let _listeners = follow(&rig.app, &rig.core, rig.window).await;
+        let library = rig.core.wait_stream("/v0/arrow", 0).await;
+        let has_a_row = |model: &AppModel| model.services.arrows.entry(GAME).is_some();
+        let installed = json!({
+            "event": "upserted", "namespace": GAME, "name": "Game", "version": "v1"
+        });
+        wait_for(&rig.app, rig.window, |model| !has_a_row(model)).await;
+        library.send_json(installed);
+        let runtime = rig.core.wait_stream("/v0/runtime", 0).await;
+        runtime.send_json(json!({"namespace": GAME, "state": state}));
+        wait_for(&rig.app, rig.window, |model| {
+            model.services.arrows.live_state(GAME) == Some(live)
+        })
+        .await;
+        library.send_json(json!({"reconnected": true}));
+        wait_for(&rig.app, rig.window, |model| !has_a_row(model)).await;
+        assert_eq!((is_open(&rig), is_changed(&rig)), (true, true));
+        save(&mut rig).await;
+        assert_eq!(saved(&rig, "NAME").as_deref(), Some("Arena"));
+    }
 }
