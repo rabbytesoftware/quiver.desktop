@@ -2,6 +2,10 @@ const MOST_LINES: usize = 12;
 const MOST_CHARACTERS: usize = 600;
 const MOST_IN_A_NAME: usize = 60;
 const CUT: char = '…';
+const CARRIAGE_RETURN_AND_LINE_FEED: &str = "\r\n";
+const LINE_ENDS: [char; 7] = [
+    '\n', '\r', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}',
+];
 
 pub(super) fn body_of(text: &str) -> String {
     cut(text, MOST_LINES, MOST_CHARACTERS)
@@ -16,10 +20,10 @@ fn cut(
     lines: usize,
     characters: usize,
 ) -> String {
-    let text = text.trim_end();
-    let kept: Vec<&str> = text.lines().take(lines).collect();
+    let text = text.trim_end().replace(CARRIAGE_RETURN_AND_LINE_FEED, "\n");
+    let kept: Vec<&str> = text.split(LINE_ENDS).take(lines).collect();
     let kept = kept.join("\n");
-    let is_whole = text.lines().count() <= lines && kept.chars().count() <= characters;
+    let is_whole = text.split(LINE_ENDS).count() <= lines && kept.chars().count() <= characters;
     if is_whole {
         return kept;
     }
@@ -47,5 +51,20 @@ mod tests {
         let tall = "a\n".repeat(MOST_LINES + 1);
         assert_eq!(body_of(&tall), format!("{}…", ["a"; MOST_LINES].join("\n")));
         assert_eq!(headline_of("DOOM\nQuiver asks"), "DOOM…");
+    }
+
+    #[test]
+    fn everything_that_starts_a_line_on_the_screen_counts_as_one() {
+        for end in LINE_ENDS
+            .map(String::from)
+            .iter()
+            .map(String::as_str)
+            .chain(["\r\n"])
+        {
+            let tall = format!("a{end}").repeat(MOST_LINES) + "b";
+            let wanted = format!("{}…", ["a"; MOST_LINES].join("\n"));
+            assert_eq!(body_of(&tall), wanted, "{end:?}");
+            assert_eq!(headline_of(&tall), "a…", "{end:?}");
+        }
     }
 }
