@@ -63,8 +63,13 @@ mod tests {
     use quiver_theme::{conditions, Color};
 
     use super::*;
+    use crate::theme::{ArtCache, ArtColors, NamedArt, PageArt};
+    use crate::tile::hue_for;
 
     const VIOLET: Color = Color::rgba(0.4, 0.1, 0.8, 1.0);
+    const GREEN: Color = Color::rgba(0.1, 0.7, 0.2, 1.0);
+    const ORANGE: Color = Color::rgba(0.9, 0.5, 0.1, 1.0);
+    const BLUE: Color = Color::rgba(0.1, 0.2, 0.9, 1.0);
 
     fn auto() -> WindowTheme {
         WindowTheme::new(ThemeChoice::default())
@@ -82,6 +87,100 @@ mod tests {
             theme.wear(art);
             assert_eq!(theme.tint(), wanted, "{art:?}");
         }
+    }
+
+    fn art(name: &str) -> PageArt {
+        PageArt {
+            namespace: format!("github.com/a/{name}"),
+            banner: None,
+            icon: Some(name.into()),
+        }
+    }
+
+    fn painted(color: Color) -> ArtColors {
+        ArtColors {
+            surface: None,
+            edge: None,
+            dominant: Some(color),
+        }
+    }
+
+    fn tint_on(
+        named: &NamedArt,
+        cache: &mut ArtCache,
+        theme: &mut WindowTheme,
+    ) -> Tint {
+        cache.ask(named);
+        theme.wear(cache.shown(named).expect("art that was read"));
+        theme.tint()
+    }
+
+    fn with_read_art() -> ArtCache {
+        let mut cache = ArtCache::default();
+        for (picture, color) in [
+            ("opened", VIOLET),
+            ("featured", GREEN),
+            ("searched", ORANGE),
+            ("downloading", BLUE),
+        ] {
+            cache.keep(picture, Some(painted(color)));
+        }
+        cache
+    }
+
+    #[test]
+    fn auto_takes_what_each_page_names_and_else_the_last_arrow_opened() {
+        let collection = "github.com/a/collection";
+        let hue = f32::from(hue_for(collection) % 360);
+        let opened = Tint::of(VIOLET);
+        let pages = [
+            ("start", NamedArt::Nothing, Tint::UNFOCUSED),
+            (
+                "discover at the start",
+                NamedArt::Shown(art("featured")),
+                Tint::of(GREEN),
+            ),
+            ("library", NamedArt::Nothing, Tint::UNFOCUSED),
+            ("arrow", NamedArt::Opened(art("opened")), opened),
+            ("library", NamedArt::Nothing, opened),
+            (
+                "discover",
+                NamedArt::Shown(art("featured")),
+                Tint::of(GREEN),
+            ),
+            (
+                "search in an app",
+                NamedArt::Shown(art("searched")),
+                Tint::of(ORANGE),
+            ),
+            (
+                "collection",
+                NamedArt::of_collection(collection),
+                Tint::of_hue(hue),
+            ),
+            (
+                "head of the queue",
+                NamedArt::Shown(art("downloading")),
+                Tint::of(BLUE),
+            ),
+            ("settings", NamedArt::Nothing, opened),
+        ];
+        let (mut cache, mut theme) = (with_read_art(), auto());
+        for (page, named, wanted) in pages {
+            assert_eq!(tint_on(&named, &mut cache, &mut theme), wanted, "{page}");
+        }
+    }
+
+    #[test]
+    fn picking_auto_in_settings_wears_the_arrow_opened_while_manual_was_on() {
+        let (mut cache, mut theme) = (with_read_art(), auto());
+        theme.choice.mode = ThemeMode::Manual;
+        tint_on(&NamedArt::Opened(art("opened")), &mut cache, &mut theme);
+        let shown = tint_on(&NamedArt::Nothing, &mut cache, &mut theme);
+        theme.choice.mode = ThemeMode::Auto;
+        let look = conditions(Mode::Light, Backing::Opaque);
+        let wanted = Tint::of(VIOLET).tokens(Mode::Light, Backing::Opaque);
+        assert_eq!(theme.tokens(shown, Mode::Light, look), wanted);
     }
 
     #[test]

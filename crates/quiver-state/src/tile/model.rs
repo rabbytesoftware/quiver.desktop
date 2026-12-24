@@ -1,5 +1,3 @@
-//! Everything a tile needs: art, badge, caption, hover content and hover action.
-
 use super::badge::{badge_for, BadgePolicy, TileBadge, TileBadgeKind};
 use crate::arrow_details::actions::{launch_label, ArrowActionKind};
 use crate::arrow_details::facts::LifecycleFacts;
@@ -13,7 +11,6 @@ pub enum TileKind {
     Collection,
 }
 
-/// What the view layer gives a tile, filled from the store (arrow entry, search hit, collection row).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct TileInput {
     pub kind: TileKind,
@@ -22,16 +19,12 @@ pub struct TileInput {
     pub description: String,
     pub icon: Option<String>,
     pub banner: Option<String>,
-    /// `None` for rows that are not arrows (collections).
     pub state: Option<RunState>,
     pub user_installed: bool,
     pub update_ahead: bool,
-    /// The label of the arrow's Start action ("Start" or "Open"), `None` when it has nothing to run.
     pub start_label: Option<Key>,
-    /// A badge text the caller owns (a collection's "12 arrows"); wins over the status badge.
     pub custom_badge: Option<String>,
     pub policy: BadgePolicy,
-    /// What the hover lift uncovers under the art (the old tiles' 30px strip).
     pub reveal: RevealFacts,
 }
 

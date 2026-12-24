@@ -7,9 +7,6 @@ use crate::domain::{ArrowEntry, CollectionListItem, SearchEntry};
 use crate::i18n::en::arrow;
 
 impl TileInput {
-    /// A library arrow (Home recents, Library). Every arrow the reactive store holds is `user_installed`
-    /// by construction (the listener only seeds library arrows). Start is assumed to exist: the entry
-    /// carries no lifecycle, and Core refuses an `execute` that has nothing to run.
     pub fn from_arrow_entry(entry: &ArrowEntry) -> Self {
         Self {
             description: entry.description.clone(),
@@ -26,8 +23,6 @@ impl TileInput {
         }
     }
 
-    /// A search / shelf result. Its runtime state is not known here, so an installed arrow reads as at
-    /// rest. It is mixed with arrows you do not have, so the library state is information.
     pub fn from_search_entry(entry: &SearchEntry) -> Self {
         let state = if entry.installed {
             RunState::Ready
@@ -46,7 +41,6 @@ impl TileInput {
         }
     }
 
-    /// A collection tile: the badge is its arrow count.
     pub fn from_collection_item(
         item: &CollectionListItem,
         count_label: String,

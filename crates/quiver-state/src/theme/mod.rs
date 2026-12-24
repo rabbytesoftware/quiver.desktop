@@ -3,7 +3,9 @@ mod art_colors;
 mod choice;
 mod manual;
 mod mode;
+mod named_art;
 mod page_art;
+mod reading;
 mod scheme;
 mod shown_art;
 
@@ -12,6 +14,7 @@ pub use art_colors::ArtColors;
 pub use choice::{ThemeChoice, THEME_STORAGE_KEY};
 pub use manual::ManualTheme;
 pub use mode::ThemeMode;
+pub use named_art::NamedArt;
 pub use page_art::PageArt;
 pub use scheme::Scheme;
 pub use shown_art::ShownArt;

@@ -1,32 +1,33 @@
 use std::collections::HashMap;
 
-use super::{ArtColors, PageArt, ShownArt};
-use crate::tile::hue_for;
-
-const TURN: u16 = 360;
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Reading {
-    Asked,
-    Failed,
-    Measured(ArtColors),
-}
+use super::named_art::hue_of;
+use super::reading::Reading;
+use super::{ArtColors, NamedArt, PageArt, ShownArt};
 
 #[derive(Debug, Default)]
 pub struct ArtCache {
     readings: HashMap<String, Reading>,
+    opened: Option<PageArt>,
 }
 
 impl ArtCache {
     pub fn ask(
         &mut self,
-        picture: &str,
-    ) -> bool {
-        if self.readings.contains_key(picture) {
-            return false;
+        named: &NamedArt,
+    ) -> Vec<String> {
+        if let NamedArt::Opened(art) = named {
+            self.opened = Some(art.clone());
         }
-        self.readings.insert(picture.to_owned(), Reading::Asked);
-        true
+        let Some(art) = self.art(named) else {
+            return Vec::new();
+        };
+        let pictures = [art.banner.clone(), art.icon.clone()].into_iter().flatten();
+        let unread: Vec<_> = pictures
+            .filter(|picture| !self.readings.contains_key(picture))
+            .collect();
+        let asked = unread.iter().map(|it| (it.clone(), Reading::Asked));
+        self.readings.extend(asked);
+        unread
     }
 
     pub fn keep(
@@ -38,17 +39,34 @@ impl ArtCache {
         self.readings.insert(picture.to_owned(), reading);
     }
 
-    pub fn colors(
-        &self,
-        picture: &str,
-    ) -> Option<ArtColors> {
-        match self.readings.get(picture)? {
-            Reading::Measured(colors) => Some(*colors),
-            Reading::Asked | Reading::Failed => None,
-        }
+    pub fn forget_failed(&mut self) {
+        self.readings
+            .retain(|_, reading| *reading != Reading::Failed);
     }
 
     pub fn shown(
+        &self,
+        named: &NamedArt,
+    ) -> Option<ShownArt> {
+        if let NamedArt::Hue(hue) = named {
+            return Some(ShownArt::NoPicture { hue: *hue });
+        }
+        self.art(named)
+            .map_or(Some(ShownArt::Nothing), |art| self.color_of(art))
+    }
+
+    fn art<'a>(
+        &'a self,
+        named: &'a NamedArt,
+    ) -> Option<&'a PageArt> {
+        match named {
+            NamedArt::Opened(art) | NamedArt::Shown(art) => Some(art),
+            NamedArt::Nothing => self.opened.as_ref(),
+            NamedArt::Hue(_) => None,
+        }
+    }
+
+    fn color_of(
         &self,
         art: &PageArt,
     ) -> Option<ShownArt> {
@@ -58,12 +76,22 @@ impl ArtCache {
         }
         let [banner, icon] = pictures.map(|picture| self.colors(picture?));
         if banner.is_none() && icon.is_none() {
-            let hue = f32::from(hue_for(&art.namespace) % TURN);
+            let hue = hue_of(&art.namespace);
             return Some(ShownArt::NoPicture { hue });
         }
         let edge = banner.and_then(|colors| colors.edge);
         let color = edge.or_else(|| icon.and_then(|colors| colors.dominant));
         Some(color.map_or(ShownArt::Grey, ShownArt::Colored))
+    }
+
+    fn colors(
+        &self,
+        picture: &str,
+    ) -> Option<ArtColors> {
+        match self.readings.get(picture)? {
+            Reading::Measured(colors) => Some(*colors),
+            Reading::Asked | Reading::Failed => None,
+        }
     }
 
     fn is_waiting(
@@ -82,6 +110,7 @@ mod tests {
 
     const RED: Color = Color::rgba(1.0, 0.0, 0.0, 1.0);
     const BLUE: Color = Color::rgba(0.0, 0.0, 1.0, 1.0);
+    const NAMESPACE: &str = "github.com/a/b@stable";
     const GREY: ArtColors = ArtColors {
         surface: None,
         edge: None,
@@ -90,7 +119,7 @@ mod tests {
 
     fn art() -> PageArt {
         PageArt {
-            namespace: "github.com/a/b".into(),
+            namespace: NAMESPACE.into(),
             banner: Some("banner".into()),
             icon: Some("icon".into()),
         }
@@ -103,17 +132,20 @@ mod tests {
         let mut cache = ArtCache::default();
         cache.keep("banner", banner);
         cache.keep("icon", icon);
-        cache.shown(&art())
+        cache.shown(&NamedArt::Shown(art()))
     }
 
     #[test]
-    fn a_picture_is_asked_for_once() {
+    fn a_picture_is_asked_for_once_and_again_after_it_failed() {
         let mut cache = ArtCache::default();
-        assert!(cache.ask("banner"));
-        assert!(!cache.ask("banner"), "on its way");
+        let named = NamedArt::Shown(art());
+        assert_eq!(cache.ask(&named), ["banner", "icon"]);
+        assert!(cache.ask(&named).is_empty(), "on their way");
         cache.keep("banner", Some(GREY));
-        assert!(!cache.ask("banner"), "kept");
-        assert_eq!(cache.colors("banner"), Some(GREY));
+        cache.keep("icon", None);
+        assert!(cache.ask(&named).is_empty(), "kept");
+        cache.forget_failed();
+        assert_eq!(cache.ask(&named), ["icon"]);
     }
 
     #[test]
@@ -126,7 +158,7 @@ mod tests {
             dominant: Some(BLUE),
             ..GREY
         };
-        let hue = f32::from(hue_for("github.com/a/b") % TURN);
+        let hue = hue_of(NAMESPACE);
         let cases = [
             (Some(edged), Some(blue), ShownArt::Colored(RED)),
             (Some(GREY), Some(blue), ShownArt::Colored(BLUE)),
@@ -142,9 +174,10 @@ mod tests {
     #[test]
     fn nothing_is_said_until_both_pictures_are_read() {
         let mut cache = ArtCache::default();
-        assert_eq!(cache.shown(&art()), None, "not asked");
+        let named = NamedArt::Shown(art());
+        assert_eq!(cache.shown(&named), None, "not asked");
         cache.keep("banner", Some(GREY));
-        cache.ask("icon");
-        assert_eq!(cache.shown(&art()), None, "on its way");
+        cache.ask(&named);
+        assert_eq!(cache.shown(&named), None, "the icon is on its way");
     }
 }
