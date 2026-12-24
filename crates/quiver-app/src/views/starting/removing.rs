@@ -2,13 +2,14 @@ use std::future::Future;
 
 use gpui::{App, Context, Entity, Window};
 use quiver_state::arrow_details::invoke::Starts;
-use quiver_state::arrow_details::reading::{is_in_the_library, is_out_of_the_library};
+use quiver_state::arrow_details::reading::Stay;
 use quiver_state::arrow_details::removal::Removal as Kind;
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
 use quiver_state::extensions::removal_question;
 use quiver_state::i18n::en::arrow_page::failed_tries::ANOTHER_HOST;
 use quiver_state::i18n::Params;
 use quiver_ui::ToastKind;
+use tokio::runtime::Handle;
 
 use super::answers::{show_failure, tell_when_core_is_away};
 use super::AskedFrom;
@@ -155,20 +156,48 @@ fn withdraw_when_it_leaves(
     asked: AskedRemoval,
     cx: &mut App,
 ) {
-    let (app, arrows) = (app.clone(), app.read(cx).services.arrows.clone());
-    let mut changes = arrows.store().subscribe();
-    if !is_in_the_library(&arrows, &arrow) {
-        return;
-    }
+    let model = app.read(cx);
+    let (arrows, starts) = (model.services.arrows.clone(), model.services.starts.clone());
+    let (host, handle) = (model.services.host.id(), model.handle().clone());
+    let mut rows = arrows.store().subscribe();
+    let mut stay = Stay::of(arrows, &arrow);
+    let app = app.clone();
     cx.spawn(async move |cx| {
-        while asked.is_open() && !is_out_of_the_library(&arrows, &arrow) {
-            if changes.changed().await.is_err() {
+        while asked.is_open() && !is_gone(&stay, &starts, &host, &arrow, &handle).await {
+            if rows.changed().await.is_err() {
                 return;
             }
+            stay.look_again();
         }
         cx.update(|cx| asked.withdraw(&app, cx)).ok();
     })
     .detach();
+}
+
+async fn is_gone(
+    stay: &Stay,
+    starts: &Starts,
+    host: &str,
+    arrow: &str,
+    handle: &Handle,
+) -> bool {
+    if !stay.is_over() {
+        return false;
+    }
+    let (starts, host, asked) = (starts.clone(), host.to_owned(), arrow.to_owned());
+    let asking = handle.spawn(async move { starts.has_left(&host, &asked).await });
+    match asking.await {
+        Ok(Ok(has_left)) => has_left,
+        Ok(Err(err)) => {
+            let why = err.without_what_core_said();
+            log::warn!("{arrow}: whether it has left could not be read: {why}");
+            false
+        }
+        Err(err) => {
+            log::error!("{arrow}: whether it has left could not be asked: {err}");
+            false
+        }
+    }
 }
 
 #[cfg(test)]

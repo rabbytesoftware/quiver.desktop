@@ -2,6 +2,7 @@ use gpui::{Empty, TestAppContext, VisualTestContext};
 use quiver_state::arrow_details::removal::Removal;
 use quiver_state::core_api::{FakeCoreApi, Method};
 use quiver_ui::{AlertAnswer, AlertRequest, AlertRole, ToastKind};
+use serde_json::json;
 
 use super::*;
 use crate::views::alert_in_hand::AlertInHand;
@@ -128,20 +129,74 @@ fn a_yes_after_the_host_changed_removes_nothing_and_says_so(cx: &mut TestAppCont
     });
 }
 
+impl Asking<'_> {
+    fn is_asked(&self) -> bool {
+        self.alert.question().is_some() || self.has_dialog()
+    }
+
+    fn list(
+        &self,
+        rows: &[(&str, Option<&str>)],
+    ) {
+        self.app
+            .read_with(self.window, |model, _| keep(model, rows));
+    }
+
+    async fn until_nothing_is_asked(&self) {
+        let window = &mut self.window.clone();
+        let alert = self.alert.clone();
+        wait_for(&self.app, window, |model| {
+            alert.question().is_none() && !model.modals.is_open(REMOVAL_MODAL)
+        })
+        .await;
+    }
+}
+
 #[gpui::test]
-fn the_question_goes_away_with_its_arrow_and_not_with_another(cx: &mut TestAppContext) {
+async fn the_question_goes_away_with_its_arrow_and_not_with_another(cx: &mut TestAppContext) {
     for rows in [ALONE, WITH_MAPS] {
         let asked = asking(rows, Removal::RemoveFromLibrary, cx);
-        let is_asked = |asked: &Asking<'_>| asked.alert.question().is_some() || asked.has_dialog();
-        for (left, stays) in [(&[(GAME, None)][..], true), (&[(MAPS, None)], false)] {
-            asked
-                .app
-                .read_with(asked.window, |model, _| keep(model, left));
-            asked.window.run_until_parked();
-            assert_eq!(is_asked(&asked), stays);
-        }
-        assert_eq!(asked.core.calls(), []);
+        asked
+            .core
+            .route_error(Method::Get, GAME_PATH, 404, "no such arrow");
+        asked.list(ALONE);
+        asked.window.run_until_parked();
+        assert!(asked.is_asked());
+        asked.list(&[(MAPS, None)]);
+        asked.until_nothing_is_asked().await;
+        assert_eq!(asked.core.calls_to(Method::Delete, GAME_PATH), 0);
     }
+}
+
+#[gpui::test]
+async fn a_question_asked_before_the_library_was_read_goes_away_as_well(cx: &mut TestAppContext) {
+    let asked = asking(&[], Removal::RemoveFromLibrary, cx);
+    asked
+        .core
+        .route_error(Method::Get, GAME_PATH, 404, "no such arrow");
+    asked.list(ALONE);
+    asked.window.run_until_parked();
+    assert!(asked.is_asked());
+    asked.list(&[]);
+    asked.until_nothing_is_asked().await;
+}
+
+#[gpui::test]
+async fn the_question_stays_while_core_says_the_arrow_is_installed(cx: &mut TestAppContext) {
+    let asked = asking(ALONE, Removal::RemoveFromLibrary, cx);
+    let detail = |state: &str| {
+        json!({
+            "namespace": GAME, "name": "Game", "state": state, "user_installed": false
+        })
+    };
+    asked.core.route(Method::Get, GAME_PATH, detail("ready"));
+    asked.list(&[]);
+    asked.core.wait_call(Method::Get, GAME_PATH).await;
+    asked.window.run_until_parked();
+    assert!(asked.is_asked());
+    asked.core.route(Method::Get, GAME_PATH, detail("absent"));
+    asked.list(&[(MAPS, None)]);
+    asked.until_nothing_is_asked().await;
 }
 
 #[gpui::test]

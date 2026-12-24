@@ -748,9 +748,14 @@ has this reason. An older one says what Core says of the job.
 Core sends a last return only when a run ends, not when the stream opens, and a frame that was missed never comes again.
 What a row has may then be of an older run, and an arrow whose install failed may have no row at all. So the last return
 is read anew for each job that failed at a step (`LastReturns`), and kept under the job. The notice and Downloads take
-it from there. One that couldn't be read is asked for again when its job or the row of its arrow changes.
+it from there. One that couldn't be read is asked for again when its job or the row of its arrow changes, and on a
+new connection.
 
 An arrow that has left the library already is no failure of its removal, so a late yes ends without a word.
+
+`Stay` remembers that an arrow had a row in the library, and is over once the row is gone. A failed read keeps the rows,
+so it changes nothing about that. The row alone doesn't decide: a dependency that was installed a moment ago has one only
+until the library is read again. It hasn't left while Core says that it is installed.
 
 A program can print a secret. What it printed is shown, and never written to the log: the log has the arrow and the kind
 of failure.

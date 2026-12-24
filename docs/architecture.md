@@ -256,7 +256,8 @@ A run or an update of Quiver's own row also carries its release, which `OwnRelea
 - Settings and Inspect close when the arrow is gone. The page then says that it couldn't be loaded.
 - Settings also close when the arrow leaves the library, although Core still shows a preview of it, and when no section is
   left. What was typed goes, and nothing is saved for it any more. A question about removing an arrow ends when that arrow
-  leaves the library, wherever it was asked.
+  leaves the library, wherever it was asked. An arrow that Core says is installed hasn't left, also when its row
+  is gone.
 - The detail is read again when the arrow leaves the library, here or elsewhere.
 
 ### The window of a started arrow

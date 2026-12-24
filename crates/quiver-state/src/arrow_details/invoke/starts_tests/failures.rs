@@ -171,6 +171,7 @@ async fn an_arrow_that_has_left_already_is_no_failure_of_its_removal() {
     });
     let host = LOCAL_CONNECTION_ID;
     assert_eq!(rig.starts.remove_from_library(host, GAME).await, Ok(()));
+    assert_eq!(rig.starts.has_left(host, GAME).await, Ok(true));
     let uninstalled = rig.starts.uninstall(host, GAME).await;
     assert_eq!(uninstalled, Ok(RemovalAnswer::Gone));
     assert_eq!(rig.starts.tries().failed(host, GAME), None);

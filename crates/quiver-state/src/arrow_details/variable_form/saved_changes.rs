@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::domain::ArrowVariable;
 use crate::saved_settings::{SaveOutcome, Saving};
+use crate::Error;
 
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct SavedChanges {
@@ -11,6 +12,19 @@ pub struct SavedChanges {
 }
 
 impl SavedChanges {
+    pub fn refused(
+        changes: Vec<(ArrowVariable, String)>,
+        why: &Error,
+    ) -> Self {
+        let failed = changes.into_iter();
+        Self {
+            failed: failed
+                .map(|(variable, _)| (variable.name, why.to_string()))
+                .collect(),
+            ..Self::default()
+        }
+    }
+
     pub async fn write(
         saving: &Saving,
         changes: Vec<(ArrowVariable, String)>,

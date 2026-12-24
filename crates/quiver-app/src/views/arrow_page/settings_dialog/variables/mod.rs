@@ -7,13 +7,12 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{div, App, Context, Div, Entity, IntoElement, Render, Subscription, Window};
-use quiver_state::arrow_details::reading::{became, is_in_the_library, is_out_of_the_library};
+use quiver_state::arrow_details::reading::{became, Stay};
 use quiver_state::arrow_details::variable_form::{
     applies_from_next_start, form_fields, FormField, VariableDraft,
 };
 use quiver_state::i18n::en::arrow_page::{arrow_settings as keys, settings};
 use quiver_state::i18n::Translator;
-use quiver_state::store::ArrowStore;
 use quiver_theme::FontFamily;
 use quiver_ui::{ActiveQuiver, Palette};
 
@@ -26,7 +25,7 @@ pub struct VariablesSection {
     arrow: Entity<ShownArrow>,
     host: String,
     version: String,
-    was_in_library: bool,
+    stay: Stay,
     pub(super) draft: VariableDraft,
     fields: Rc<Vec<FormField>>,
     pub(super) texts: BTreeMap<String, TextField>,
@@ -49,14 +48,18 @@ impl VariablesSection {
         host: String,
         cx: &mut Context<Self>,
     ) -> Self {
-        let saved = arrow.read(cx).app().read(cx).services.saved.clone();
-        follow_store(cx, saved.store(), Self::read_again);
+        let services = arrow.read(cx).app().read(cx).services.clone();
+        let stay = Stay::of(services.arrows.clone(), arrow.read(cx).asked());
+        follow_store(cx, services.saved.store(), Self::read_again);
+        follow_store(cx, services.arrows.store(), |section, _| {
+            section.stay.look_again();
+        });
         let following = cx.observe(&arrow, |section, _, cx| section.read_again(cx));
         let mut section = Self {
             arrow,
             host,
             version: String::new(),
-            was_in_library: false,
+            stay,
             draft: VariableDraft::default(),
             fields: Rc::default(),
             texts: BTreeMap::new(),
@@ -80,28 +83,19 @@ impl VariablesSection {
             .map_or_else(Vec::new, |detail| form_fields(&self.host, detail, saved))
     }
 
-    fn is_now(
-        &self,
-        place: fn(&ArrowStore, &str) -> bool,
-        cx: &App,
-    ) -> bool {
-        let arrow = self.arrow.read(cx);
-        let arrows = &arrow.app().read(cx).services.arrows;
-        place(arrows, arrow.asked())
-    }
-
     pub fn has_left(
         &self,
         cx: &App,
     ) -> bool {
-        self.was_in_library && self.is_now(is_out_of_the_library, cx)
+        let detail = self.arrow.read(cx).detail();
+        let is_installed = detail.is_some_and(|detail| detail.state.is_installed());
+        self.stay.is_over() && !is_installed
     }
 
     fn read_again(
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        self.was_in_library |= self.is_now(is_in_the_library, cx);
         let before = self.draft.clone();
         self.follow_the_version(cx);
         self.draft.read_again(self.saved_fields(cx));

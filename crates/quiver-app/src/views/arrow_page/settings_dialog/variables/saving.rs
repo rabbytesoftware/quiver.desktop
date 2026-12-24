@@ -2,6 +2,7 @@ use gpui::{App, Context, Entity, WeakEntity};
 use quiver_state::arrow_details::variable_form::SavedChanges;
 use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
 use quiver_state::i18n::Params;
+use quiver_state::Error;
 use quiver_ui::ToastKind;
 
 use super::VariablesSection;
@@ -65,7 +66,19 @@ impl VariablesSection {
         let saved = &model.services.saved;
         let saving = saved.start_saving(&self.host, &detail.namespace);
         let changes = self.draft.changes();
-        let work = async move { SavedChanges::write(&saving, changes).await };
+        let (starts, host) = (model.services.starts.clone(), self.host.clone());
+        let (namespace, has_no_row) = (detail.namespace.clone(), self.stay.is_over());
+        let work = async move {
+            let left = match has_no_row {
+                true => starts.has_left(&host, &namespace).await,
+                false => Ok(false),
+            };
+            match left {
+                Ok(false) => SavedChanges::write(&saving, changes).await,
+                Ok(true) => SavedChanges::refused(changes, &Error::ArrowGone),
+                Err(err) => SavedChanges::refused(changes, &err),
+            }
+        };
         let writing = model.handle().spawn(work);
         self.is_saving = true;
         cx.notify();

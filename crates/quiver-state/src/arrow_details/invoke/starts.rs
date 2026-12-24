@@ -122,6 +122,16 @@ impl Starts {
         answer
     }
 
+    pub async fn has_left(
+        &self,
+        host: &str,
+        namespace: &str,
+    ) -> Result<bool> {
+        let api = self.pinned_to(host).await?;
+        let found = still_there(api.as_ref(), namespace).await?;
+        Ok(found.is_none())
+    }
+
     async fn remove(
         &self,
         host: &str,
