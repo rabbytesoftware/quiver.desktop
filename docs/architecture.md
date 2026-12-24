@@ -45,8 +45,8 @@ The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`,
 | `src/arrow-shim/shim.js` | `quiver-arrow-host/assets/shim.js` |
 | `e2e/*` (WebdriverIO) | `quiver-e2e` bridge + `quiver-e2e/tests` |
 
-Features: arrow-app, arrow-details, collection, collections, console, first-launch, home, library, recommended,
-remote, search, settings, shell, sidebar, theme.
+Features: arrow-app, arrow-details, collection, collections, console, downloads, first-launch, home, library,
+recommended, remote, search, settings, shell, sidebar, theme.
 
 ## Answers from quiver.core
 
@@ -97,6 +97,10 @@ What the store keeps, and why:
 `SearchEntry.namespace` has no version, and `versions` carries them. `installed` means the library holds it. `known`
 also covers what the vault has seen. A `ListedArrow` puts the row of the library beside the result, and a card takes its
 state and its version from that row.
+
+A `SearchPath` says what is searched: every arrow, or the extensions of one app. Both are the same page. An app's page
+starts with its extensions before a word is typed, narrows them by the types the app accepts, and reads those types from
+quiver.core when the library doesn't know the app.
 
 ## Library tree
 
