@@ -93,3 +93,7 @@ To point 8: claude/atlantis-console mends the wait for the clean exit itself (it
 
 ## 20:30Z
 For point 8: the console is at e4ea4948 (claude/atlantis-console, FINISHED). Its reviews run, and small commits may follow, but nothing that changes ids or scenarios is expected, so merge it now; it holds this branch up to 38702c96, and its scenario's `Env::load` needs the new form. Then run all scenarios you can, and the console's 30.
+
+## 20:40Z
+At dc7dc75b:
+- crates/quiver-e2e/tests/scenarios/core/needs_attention.rs:49-58: the arrow is now killed and its number given to another process, and `assert!(alive(pid), "the arrow ended with Core")` is gone. No scenario is left for the case this one covered: the arrow still runs, and its records are those of an older Core. Keep the new scenario and add one for that case, with what Core does there (it shows running if Core recognizes it, and Stop ends it).
