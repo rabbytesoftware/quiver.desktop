@@ -123,3 +123,10 @@ Then the full checks, the hash in STATUS.md, and go on with what is named by the
 
 ## 21:15Z
 From reading the merge of motion (1bafa048, 51fe9357): nothing is broken in it. One test got lost: that a mode tab of the sidebar lights up when the pointer is on it, drawn, as mended in 1b02fa34 (sidebar/modes.rs). Motion's test of `lit_at` checks the rule, not that the sidebar is wired to it. Put a drawn one back, on the last frame.
+
+## 21:31Z
+Ready too: claude/atlantis-shell at 0be02c42, reviewed. Take it after the console, before windows.
+- An earlier state of it came with motion, so this merge is small. What is new lies in crates/quiver-state/src/settings/quiver_update/ and views/settings/core/.
+- notice/of_job.rs and run_failure.rs stay as the page has them. `keep_the_run_of_the_job` goes when the page's listener of last returns gives Settings the reason of a failed dependency; a test in Settings shows that it does.
+- A few rare mends of the same card follow in a later small hash; don't wait for them.
+Windows comes next; it has motion at 89513f4e in it already.
