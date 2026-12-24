@@ -170,8 +170,8 @@ mod tests {
     #[tokio::test]
     async fn a_connection_whose_removal_cannot_be_noted_stays() {
         let (backend, file) = (FakeBackend::new(), MemorySettingsFile::default());
+        let saved = SavedSettings::new(Arc::new(file.clone()), Arc::new(MemorySecrets::default()));
         file.lock().insert("a".into(), "broken".into());
-        let saved = SavedSettings::new(Arc::new(file), Arc::new(MemorySecrets::default()));
         let answer = remove(&backend, &saved, "a").await;
         assert_eq!(answer, ConnectionOutcome::RemoveFailed);
         assert_eq!(backend.calls(), Vec::<String>::new());

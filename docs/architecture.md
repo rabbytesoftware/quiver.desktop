@@ -233,6 +233,12 @@ file says that there is one. A value the keychain refuses is kept in memory for 
 Every field of that file has to be there when it is read. A field added after the release needs a default for the files
 that are already on people's machines.
 
+The file has a backup and the same writer as `library.json`. When Quiver starts, a file or a host's entry that can't be
+read is set aside in the same way, and its last readable form takes its place. Without one the host starts with nothing
+saved. What can't be set aside is never written over, and a file that can't be opened stays where it is. An entry that
+was set aside is no host. The clean-up never deletes a secret that a kept copy names, so its account waits on the list
+until the copy is gone. The file, its backup and the kept copies are for the person's own account only.
+
 The file also has the library as Desktop last read it. A complete read from that host, together with its download queue,
 says what happened to an arrow that was in it and is missing now:
 

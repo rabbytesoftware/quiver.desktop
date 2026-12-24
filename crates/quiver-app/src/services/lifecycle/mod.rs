@@ -10,7 +10,7 @@ use quiver_core_client::self_announce::LocalSelfAnnounce;
 use quiver_core_client::{
     ConnectionManager, ManagerDeps, MissingRoutes, SelfAnnounce, SelfAnnounceConfig,
 };
-use quiver_platform::{fdlimit, LIBRARY_FILE};
+use quiver_platform::{fdlimit, ARROW_SETTINGS_FILE, LIBRARY_FILE};
 use quiver_state::arrow_details::invoke::{KeychainLimits, Starts};
 use quiver_state::connection::{
     setup_connection_listeners, Backend, ConnectionListeners, ConnectionStore,
@@ -34,7 +34,7 @@ use crate::services::core_api::TransportCoreApi;
 use crate::services::events::ChannelEvents;
 use crate::services::own_release::ReleaseOfThisApp;
 use crate::services::release_vars::ReleaseSource;
-use crate::services::saved_files::LibraryFile;
+use crate::services::saved_files::{ArrowSettingsFile, LibraryFile};
 use crate::services::settings::{FileKeyValue, FileSettings};
 use crate::services::{Error, Result};
 
@@ -117,7 +117,7 @@ impl AppServices {
 
         let manager = Arc::new(ConnectionManager::new(ManagerDeps {
             local: config.local,
-            settings: settings.clone(),
+            settings,
             secrets: config.secrets,
             events: events.clone(),
             bridge: Arc::new(WsBridgeManager::new()),
@@ -137,7 +137,8 @@ impl AppServices {
         let ws = WsManager::new(api.clone());
         let host = Host::new(api.clone(), Arc::new(MissingRoutes::default()));
         let downloads = DownloadStore::default();
-        let saved = SavedSettings::new(settings, config.arrow_secrets);
+        let saved_file = ArrowSettingsFile::open(&config.data_dir.join(ARROW_SETTINGS_FILE));
+        let saved = SavedSettings::new(Arc::new(saved_file), config.arrow_secrets);
 
         let connection_listeners =
             setup_connection_listeners(backend.clone(), connections.clone()).await;

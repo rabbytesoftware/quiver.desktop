@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use serde_json::Value;
 
 use super::SettingsFile;
+use crate::persistence::{aside_name, original_name};
 
 #[derive(Clone, Default)]
 pub struct MemorySettingsFile {
@@ -43,5 +44,25 @@ impl SettingsFile for MemorySettingsFile {
     ) -> Result<(), String> {
         self.lock().remove(host);
         Ok(())
+    }
+
+    fn set_aside(
+        &self,
+        host: &str,
+    ) -> Result<String, String> {
+        let mut hosts = self.lock();
+        let aside = aside_name(host, |name| hosts.contains_key(name));
+        if let Some(entry) = hosts.remove(host) {
+            hosts.insert(aside.clone(), entry);
+        }
+        Ok(aside)
+    }
+
+    fn kept_copies(&self) -> Result<Vec<String>, String> {
+        let hosts = self.lock();
+        let kept = hosts
+            .iter()
+            .filter(|(name, _)| original_name(name).is_some());
+        Ok(kept.map(|(_, entry)| entry.to_string()).collect())
     }
 }

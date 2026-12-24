@@ -1,8 +1,7 @@
 mod consents;
+mod file;
 mod keychain;
 mod library;
-#[cfg(any(test, feature = "testing"))]
-mod memory_file;
 mod moving;
 mod removed_host;
 mod run_plan;
@@ -10,7 +9,6 @@ mod save_outcome;
 mod saved_arrow;
 mod saved_host;
 mod sensitive;
-mod settings_file;
 mod unsaved_value;
 mod unsaved_values;
 mod writing;
@@ -18,15 +16,15 @@ mod writing;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 #[cfg(any(test, feature = "testing"))]
+pub use file::MemorySettingsFile;
+pub use file::SettingsFile;
+#[cfg(any(test, feature = "testing"))]
 pub use keychain::MemorySecrets;
 pub use keychain::{SecretName, Secrets};
-#[cfg(any(test, feature = "testing"))]
-pub use memory_file::MemorySettingsFile;
 pub use save_outcome::SaveOutcome;
 pub use saved_arrow::SavedArrow;
 pub use saved_host::SavedHost;
 pub use sensitive::is_sensitive;
-pub use settings_file::SettingsFile;
 pub use unsaved_values::UnsavedValues;
 
 use self::keychain::{CleaningQueue, Readings};
@@ -65,41 +63,20 @@ impl SavedSettings {
         file: Arc<dyn SettingsFile>,
         secrets: Arc<dyn Secrets>,
     ) -> Self {
-        Self {
+        let saved = Self {
             file,
             secrets,
             writing: Arc::default(),
             unsaved: Store::default(),
             readings: Readings::default(),
             cleaning: CleaningQueue::default(),
-        }
+        };
+        saved.set_damaged_entries_aside();
+        saved
     }
 
     pub fn store(&self) -> &Store<UnsavedValues> {
         &self.unsaved
-    }
-
-    fn read_host(
-        &self,
-        host: &str,
-    ) -> crate::Result<SavedHost> {
-        let Some(value) = self.file.read(host).map_err(Error::SettingsFile)? else {
-            return Ok(SavedHost::default());
-        };
-        serde_json::from_value(value).map_err(|err| Error::SettingsFile(err.to_string()))
-    }
-
-    fn write_host(
-        &self,
-        host: &str,
-        saved: SavedHost,
-    ) -> crate::Result<()> {
-        if saved == SavedHost::default() {
-            return self.file.remove(host).map_err(Error::SettingsFile);
-        }
-        let value =
-            serde_json::to_value(saved).map_err(|err| Error::SettingsFile(err.to_string()))?;
-        self.file.write(host, value).map_err(Error::SettingsFile)
     }
 
     fn apply(

@@ -1,10 +1,11 @@
+use std::io;
 use std::path::{Path, PathBuf};
 
 use quiver_platform::{Result, SettingsStore};
 use quiver_state::persistence::original_name;
 use serde_json::Value;
 
-use super::aside::{is_broken, open_or_set_aside, set_key_aside};
+use super::aside::{files_set_aside, is_broken, open_or_set_aside, set_key_aside};
 
 const BACKUP: &str = "backup.json";
 
@@ -78,6 +79,10 @@ impl BackedUpFile {
         })
     }
 
+    pub(super) fn hosts(&self) -> Vec<String> {
+        self.file.keys()
+    }
+
     pub(super) fn get(
         &self,
         host: &str,
@@ -135,6 +140,16 @@ impl BackedUpFile {
         let aside = set_key_aside(&self.file, host, self.spare_for(host)?)?;
         self.put_in_backup(host, None)?;
         Ok(aside)
+    }
+
+    pub(super) fn kept_copies(&self) -> io::Result<Vec<String>> {
+        let path = self.file.path();
+        let entries = self.file.entries().into_iter();
+        let kept = entries.filter(|(name, _)| original_name(name).is_some());
+        let mut copies: Vec<String> = kept.map(|(_, entry)| entry.to_string()).collect();
+        copies.extend(files_set_aside(path)?);
+        copies.extend(files_set_aside(&backup_of(path))?);
+        Ok(copies)
     }
 }
 
