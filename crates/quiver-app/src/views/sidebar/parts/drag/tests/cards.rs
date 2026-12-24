@@ -1,17 +1,19 @@
 use std::sync::Arc;
 
 use gpui::{point, px, TestAppContext};
-use quiver_state::core_api::{ApiResult, Method};
+use quiver_state::core_api::{ApiError, ApiResult, Method};
 use quiver_state::domain::{ArrowState, LOCAL_CONNECTION_ID};
 use quiver_state::library::tree::{Folder, TreeNode};
-use quiver_ui::{AlertAnswer, AlertRequest, AlertRole};
+use quiver_ui::{AlertAnswer, AlertRequest, AlertRole, ToastKind};
 use serde_json::json;
-use tokio::sync::Semaphore;
+use tokio::sync::{Notify, Semaphore};
 
 use super::card_beside::{CARD, PAGE};
 use super::hand::{at, carry, is_at_rest, let_go};
 use super::rig::{catalog, Rig, ROW_OF_GAME};
+use crate::model::AppModel;
 use crate::views::alert_in_hand::AlertInHand;
+use crate::views::removal::REMOVAL_MODAL;
 use crate::views::sidebar::testing::record;
 use crate::views::starting::testing::{
     is_not_installed, wait_for, GAME, GAME_PATH, UNINSTALL_GAME,
@@ -21,6 +23,8 @@ const NEW: &str = "github.com/acme/new";
 const NEW_ROW: &str = "github.com/acme/new@stable";
 const ROW_OF_NEW: &str = "sidebar.row.github.com/acme/new@stable";
 const NEW_ROW_PATH: &str = "/v0/arrow/github.com%2Facme%2Fnew%40stable";
+const MAPS: &str = "github.com/acme/maps@stable";
+const SKINS: &str = "github.com/acme/skins@stable";
 const NEW_PATH: &str = "/v0/arrow/github.com%2Facme%2Fnew";
 const NEW_MANIFEST: &str = "/v0/arrow/github.com%2Facme%2Fnew/manifest";
 const ANOTHER_HOST: &str = "lab";
@@ -125,6 +129,101 @@ async fn each_row_left_on_the_page_is_asked_about_once(cx: &mut TestAppContext) 
     assert_eq!(asked, ["Remove Game?", "Remove New?"]);
     rig.cx.run_until_parked();
     assert_eq!(alert.question(), None);
+}
+
+#[gpui::test]
+fn a_card_in_other_capitals_finds_its_row(cx: &mut TestAppContext) {
+    let mut rig = Rig::new("GitHub.com/Acme/Game", "Game", cx);
+    rig.drop_card_at(FOLDER_ROW);
+    assert_eq!(
+        rig.toast().as_deref(),
+        Some("Game is already in your Library.")
+    );
+    assert_eq!(rig.nodes(), [folder(&[GAME])]);
+    assert_eq!(rig.core.calls(), Vec::new());
+}
+
+#[gpui::test]
+fn a_card_of_a_listed_extension_only_says_so(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(MAPS, "Maps", cx);
+    rig.lists(&[(GAME, None), (MAPS, Some(GAME))]);
+    let before = rig.nodes();
+    let (from, over) = (at(CARD, 0.5, rig.cx), at(FOLDER_ROW, 0.5, rig.cx));
+    carry(from, over, rig.cx);
+    assert_eq!(super::hand::mark_in(&rig.sidebar, rig.cx), None);
+    let_go(over, rig.cx);
+    assert_eq!(
+        rig.toast().as_deref(),
+        Some("Maps is already in your Library.")
+    );
+    assert_eq!(rig.nodes(), before);
+}
+
+fn is_asking_in_a_dialog(app: &AppModel) -> bool {
+    app.modals.is_open(REMOVAL_MODAL)
+}
+
+#[gpui::test]
+async fn two_apps_with_extensions_are_asked_about_one_after_the_other(cx: &mut TestAppContext) {
+    let alert = cx.update(AlertInHand::install);
+    let mut rig = Rig::new(NEW, "New", cx);
+    rig.lists(&[
+        (GAME, None),
+        (MAPS, Some(GAME)),
+        (NEW_ROW, None),
+        (SKINS, Some(NEW_ROW)),
+    ]);
+    let app = rig.app.clone();
+    for row in [ROW_OF_GAME, ROW_OF_NEW] {
+        rig.leave_on_the_page(row);
+    }
+    for _ in 0..2 {
+        wait_for(&app, rig.cx, is_asking_in_a_dialog).await;
+        app.update(rig.cx, |app, cx| app.close_modal(REMOVAL_MODAL, cx));
+    }
+    rig.cx.run_until_parked();
+    assert!(!app.read_with(rig.cx, |app, _| is_asking_in_a_dialog(app)));
+    assert_eq!(alert.question(), None);
+}
+
+#[gpui::test]
+async fn an_alert_waits_for_the_dialog_before_it(cx: &mut TestAppContext) {
+    let alert = cx.update(AlertInHand::install);
+    let mut rig = Rig::new(NEW, "New", cx);
+    rig.lists(&[(GAME, None), (MAPS, Some(GAME)), (NEW_ROW, None)]);
+    let app = rig.app.clone();
+    rig.leave_on_the_page(ROW_OF_GAME);
+    wait_for(&app, rig.cx, is_asking_in_a_dialog).await;
+    let read = Arc::new(Notify::new());
+    let answered = read.clone();
+    rig.core.route_fn(Method::Get, NEW_ROW_PATH, move |_| {
+        answered.notify_one();
+        async { Err(ApiError::new("not now", 503)) }
+    });
+    rig.leave_on_the_page(ROW_OF_NEW);
+    read.notified().await;
+    rig.cx.run_until_parked();
+    assert_eq!(alert.question(), None);
+    app.update(rig.cx, |app, cx| app.close_modal(REMOVAL_MODAL, cx));
+    alert.asked().await;
+    let asked = alert.question().map(|question| question.title);
+    assert_eq!(asked, Some("Uninstall new?".into()));
+}
+
+#[gpui::test]
+async fn a_yes_on_another_host_removes_nothing_there(cx: &mut TestAppContext) {
+    let alert = cx.update(AlertInHand::install);
+    let mut rig = Rig::new(NEW, "New", cx);
+    is_not_installed(&rig.core);
+    rig.leave_the_row_on_the_page();
+    alert.asked().await;
+    rig.app
+        .read_with(rig.cx, |app, _| app.services.host.enter(ANOTHER_HOST));
+    alert.answer(AlertAnswer::Go, rig.cx);
+    let line = "Couldn't remove Game from your library: another host is in use";
+    let told = rig.app.read_with(rig.cx, |app, _| app.toast());
+    assert_eq!(told, Some((ToastKind::Error, line.into())));
+    assert_eq!(rig.core.calls_to(Method::Delete, GAME_PATH), 0);
 }
 
 #[gpui::test]

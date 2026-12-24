@@ -51,27 +51,14 @@ impl ArrowAsked {
         window: &Window,
         cx: &App,
     ) -> Task<()> {
-        self.read_first(
-            |asked, detail, window, cx| {
-                asked.show(detail.as_ref(), lines, on_close, window, cx);
-            },
-            window,
-            cx,
-        )
-    }
-
-    pub fn read_first(
-        self,
-        act: impl FnOnce(Self, Option<ArrowDetail>, &mut Window, &mut App) + 'static,
-        window: &Window,
-        cx: &App,
-    ) -> Task<()> {
         let detail = self.read(cx);
         window.spawn(cx, async move |cx| {
             let detail = detail.await;
-            let done = cx.update(|window, cx| act(self, detail, window, cx));
-            if done.is_err() {
-                log::debug!("the window closed before its arrow was read");
+            let shown = cx.update(|window, cx| {
+                self.show(detail.as_ref(), lines, on_close, window, cx);
+            });
+            if shown.is_err() {
+                log::debug!("the window closed before the menu of its arrow opened");
             }
         })
     }
@@ -98,7 +85,7 @@ impl ArrowAsked {
         show(place, &lines, &translator, on_close, window, cx);
     }
 
-    fn read(
+    pub fn read(
         &self,
         cx: &App,
     ) -> impl Future<Output = Option<ArrowDetail>> {

@@ -8,6 +8,7 @@ pub(in crate::views::sidebar) struct Carried {
     pub host: String,
     pub dragged: Dragged,
     pub came_from: CarriedFrom,
+    pub stays_with_its_app: bool,
 }
 
 impl From<&CarriedArrow> for Carried {
@@ -16,6 +17,7 @@ impl From<&CarriedArrow> for Carried {
             host: arrow.host.clone(),
             dragged: Dragged::Arrow(arrow.namespace.clone()),
             came_from: arrow.came_from,
+            stays_with_its_app: false,
         }
     }
 }
@@ -26,6 +28,7 @@ impl From<&CarriedFolder> for Carried {
             host: folder.host.clone(),
             dragged: Dragged::Folder(folder.id.clone()),
             came_from: CarriedFrom::Sidebar,
+            stays_with_its_app: false,
         }
     }
 }

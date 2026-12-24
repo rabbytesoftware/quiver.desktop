@@ -1,4 +1,5 @@
 use std::future::Future;
+use std::rc::Rc;
 
 use gpui::{App, Context, Entity, Window};
 use quiver_state::arrow_details::invoke::Starts;
@@ -11,7 +12,7 @@ use quiver_state::i18n::Params;
 use quiver_ui::ToastKind;
 
 use super::answers::{show_failure, tell_when_core_is_away};
-use super::AskedFrom;
+use super::{AskedFrom, RemovalAsked};
 use crate::bridge::spawn_action;
 use crate::model::AppModel;
 use crate::views::removal;
@@ -176,9 +177,7 @@ pub fn remove_from(
 
 pub fn ask_and_remove(
     app: &Entity<AppModel>,
-    detail: ArrowDetail,
-    kind: Kind,
-    from: AskedFrom,
+    asked: RemovalAsked,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -187,18 +186,18 @@ pub fn ask_and_remove(
     }
     let model = app.read(cx);
     let arrows = &model.services.arrows;
-    let Some(row) = arrows.row_in_any_case(&detail.namespace) else {
-        return log::warn!(
-            "{} left the library before it was asked about",
-            detail.namespace
-        );
+    let Some(row) = arrows.row_in_any_case(&asked.detail.namespace) else {
+        let gone = &asked.detail.namespace;
+        return log::warn!("{gone} left the library before it was asked about");
     };
-    let removal = Removal::new(model, &row.namespace, kind, from);
-    let question = removal_question(&arrows.entries(), &row.namespace, kind);
-    let on = app.clone();
+    let question = removal_question(&arrows.entries(), &row.namespace, asked.kind);
+    let removal = Removal::new(model, &row.namespace, asked.kind, asked.from.clone());
+    let (on, asked) = (app.clone(), Rc::new(asked));
     let go = move |cx: &mut App| {
         on.update(cx, |model, cx| {
-            removal.clone().go_if_still_offered(&detail, model, cx)
+            removal
+                .clone()
+                .go_if_still_offered(&asked.detail, model, cx);
         });
     };
     removal::ask(app, question, go, window, cx);
@@ -206,10 +205,13 @@ pub fn ask_and_remove(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use gpui::{Empty, TestAppContext};
     use quiver_state::core_api::Method;
     use quiver_state::domain::{ArrowState, ConnectionStatus};
     use quiver_ui::AlertAnswer;
+    use tokio::sync::Semaphore;
 
     use super::*;
     use crate::model::Route;
@@ -302,7 +304,13 @@ mod tests {
         let (_, window) = cx.add_window_view(|_, _| Empty);
         window.update(|window, cx| {
             let from = AskedFrom::page_of(app.read(cx));
-            ask_and_remove(&app, detail, Kind::Uninstall, from, window, cx);
+            let asked = RemovalAsked {
+                detail,
+                kind: Kind::Uninstall,
+                from,
+                turn: Arc::new(Semaphore::new(1)).try_acquire_owned().unwrap(),
+            };
+            ask_and_remove(&app, asked, window, cx);
         });
         let title = alert.question().map(|asked| asked.title);
         assert_eq!(title, Some("Uninstall game?".into()));

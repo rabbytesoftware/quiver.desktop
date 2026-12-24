@@ -12,7 +12,7 @@ use crate::model::AppModel;
 use crate::views::carried_arrow::LeftOnPage;
 use crate::views::sidebar::testing::record;
 use crate::views::sidebar::Sidebar;
-use crate::views::starting::testing::{core_app, GAME, GAME_PATH};
+use crate::views::starting::testing::{core_app, keep, GAME, GAME_PATH};
 use crate::window::testing::rooted;
 
 pub const ROW_OF_GAME: &str = "sidebar.row.github.com/acme/game@stable";
@@ -80,6 +80,25 @@ impl<'a> Rig<'a> {
         let (from, to) = (at(CARD, 0.5, self.cx), at(row, 0.5, self.cx));
         carry(from, to, self.cx);
         let_go(to, self.cx);
+    }
+
+    pub fn lists(
+        &mut self,
+        rows: &[(&str, Option<&str>)],
+    ) {
+        self.app.read_with(self.cx, |app, _| {
+            keep(app, rows);
+            let services = &app.services;
+            let (status, arrows) = services.arrows.with_status();
+            services.library.follow(&CatalogUpdate {
+                host: LOCAL_CONNECTION_ID,
+                status,
+                arrows: &arrows,
+                replaced: &[],
+                read: LibraryRead::Complete(&[]),
+            });
+        });
+        self.cx.run_until_parked();
     }
 
     pub fn leave_the_row_on_the_page(&mut self) {

@@ -736,6 +736,9 @@ dashed place of an empty library.
   while the arrow still allows that removal.
 - A press of another button ends a drag, and the release of that button does nothing, or it would open a menu.
 - A card whose arrow is in the library already moves its row to where it is dropped, and the toast says that it was there.
+- A card of an extension that is in the library moves nothing and shows no line, because the extension stays with its app.
+- Rows left on the page are asked about one after the other. The next question comes when the one before is answered or
+  goes away.
 - Quiver knows a row whose repository is written in other capitals. The capitals of a version count.
 - The way back to a drag that nobody ended is the next move without a pressed button: a release outside the window isn't
   told on every system.

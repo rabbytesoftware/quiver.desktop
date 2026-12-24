@@ -39,7 +39,7 @@ impl Sidebar {
         self.drag.held = Some(held);
     }
 
-    fn is_over_the_list(
+    pub(super) fn is_over_the_list(
         &self,
         at: Point<Pixels>,
     ) -> bool {
@@ -49,6 +49,9 @@ impl Sidebar {
     pub(super) fn landing(&self) -> Option<Landing> {
         let held = self.drag.held.as_ref().filter(|held| held.is_lifted)?;
         let carried = &held.carried;
+        if carried.stays_with_its_app {
+            return None;
+        }
         if carried.host != self.library.host() || !self.is_over_the_list(held.at) {
             return None;
         }

@@ -2,6 +2,7 @@ mod adding;
 mod answers;
 mod asked;
 mod asked_from;
+mod removal_asked;
 mod removing;
 #[cfg(test)]
 pub(crate) mod testing;
@@ -19,6 +20,7 @@ pub use adding::add_to_library;
 pub use answers::answered;
 pub use asked::Asked;
 pub use asked_from::AskedFrom;
+pub use removal_asked::RemovalAsked;
 pub use removing::{ask_and_remove, remove_from};
 
 pub fn act(

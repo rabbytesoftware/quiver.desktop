@@ -5,7 +5,7 @@ use super::catalog_status::CatalogStatus;
 use crate::domain::{ArrowEntry, ArrowState, RuntimeUpdate};
 use crate::library::rows::row_named;
 use crate::namespace::name_in;
-use crate::namespace::{is_row_of, is_same_arrow};
+use crate::namespace::{bare_namespace, is_row_of, is_same_arrow};
 use crate::observable::Store;
 use crate::persistence::ArrowCatalogRecord;
 
@@ -36,6 +36,25 @@ impl ArrowStore {
         namespace: &str,
     ) -> Option<ArrowEntry> {
         self.store.read(|s| s.arrows.get(namespace).cloned())
+    }
+
+    pub fn row_of_card(
+        &self,
+        namespace: &str,
+    ) -> Option<ArrowEntry> {
+        self.row_named(namespace)
+            .or_else(|| self.row_in_any_case(namespace))
+            .or_else(|| self.row_named(&self.spelling_of_rows(namespace)?))
+    }
+
+    fn spelling_of_rows(
+        &self,
+        bare: &str,
+    ) -> Option<String> {
+        self.store.read(|s| {
+            let mut names = s.arrows.keys().map(|row| bare_namespace(row));
+            names.find(|name| is_same_arrow(name, bare)).map(Into::into)
+        })
     }
 
     pub fn row_in_any_case(
