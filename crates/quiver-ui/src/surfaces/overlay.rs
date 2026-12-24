@@ -1,7 +1,3 @@
-//! The modal layer shared by Dialog and Sheet: a window-sized backdrop above everything else.
-//!
-//! GPUI has no backdrop blur, so `bg-black/32 backdrop-blur-sm` is the dim only.
-
 use crate::surfaces::layer::layer;
 use gpui::prelude::*;
 use gpui::{
@@ -18,10 +14,8 @@ pub(crate) type DismissFn = Rc<dyn Fn(&mut Window, &mut App)>;
 
 pub(crate) const ENTER: Duration = Duration::from_millis(200);
 
-/// How the popup sits inside the viewport.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Placement {
-    /// Centred horizontally, 1fr above / 3fr below.
     Dialog,
     Right,
     Left,
@@ -32,13 +26,11 @@ pub(crate) enum Placement {
 pub(crate) struct ModalLayer {
     pub id: ElementId,
     pub placement: Placement,
-    /// Padding around the popup (`p-4` for dialogs, `sm:p-4` for inset sheets).
     pub inset: f32,
     pub popup: AnyElement,
     pub on_dismiss: Option<DismissFn>,
 }
 
-/// Focus handle of the popup, which receives Escape.
 pub(crate) fn popup_focus(
     id: &ElementId,
     window: &mut Window,
@@ -47,7 +39,6 @@ pub(crate) fn popup_focus(
     keyed_container_focus(&child_id(id, "modal"), window, cx)
 }
 
-/// Escape dismisses; every other key stays inside the modal.
 pub(crate) fn escape_handler(
     on_dismiss: Option<DismissFn>
 ) -> impl Fn(&KeyDownEvent, &mut Window, &mut App) {
@@ -60,7 +51,6 @@ pub(crate) fn escape_handler(
     }
 }
 
-/// A flex spacer taking `grow` shares of the free space (`grid-rows-[1fr_auto_3fr]`).
 fn spacer(grow: f32) -> gpui::Div {
     let mut d = div().flex_basis(relative(0.)).w_full().min_h_0();
     d.style().flex_grow = Some(grow);

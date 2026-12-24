@@ -1,13 +1,5 @@
-//! Focus handling and focus rings.
-//!
-//! CSS rings only on `:focus-visible` (keyboard). GPUI focuses on mouse down too, so interactive
-//! controls that are not text fields call [`FocusableExt::no_pointer_focus`]: clicking them does
-//! not move focus, Tab does, and the `focus` style (the ring) therefore only shows for the keyboard.
-
 use gpui::{point, px, App, BoxShadow, ElementId, FocusHandle, Hsla, InteractiveElement, Window};
 
-/// A tab-stop focus handle that lives as long as the element with `id` keeps rendering.
-/// (GPUI reads the tab-stop flag from the handle, not from the element, when a handle is tracked.)
 pub fn keyed_focus(
     id: &ElementId,
     window: &mut Window,
@@ -20,8 +12,6 @@ pub fn keyed_focus(
         .clone()
 }
 
-/// A focus handle for a container (popup, field wrapper): focusable by code and by click, but
-/// skipped by Tab.
 pub fn keyed_container_focus(
     id: &ElementId,
     window: &mut Window,
@@ -35,7 +25,6 @@ pub fn keyed_container_focus(
 }
 
 pub trait FocusableExt: InteractiveElement + Sized {
-    /// Mouse down does not focus this element (CSS buttons keep `:focus-visible` for the keyboard).
     fn no_pointer_focus(self) -> Self {
         self.capture_any_mouse_down(|_, window, _| window.prevent_default())
     }
@@ -55,7 +44,6 @@ fn spread(
     }
 }
 
-/// A plain `ring-N` of `color` (inputs, switch, number field: `ring-3 ring-ring/50`).
 pub fn ring(
     color: Hsla,
     width: f32,

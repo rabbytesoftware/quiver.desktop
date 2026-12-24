@@ -1,9 +1,3 @@
-//! `TrackedText`: one line of text with CSS `letter-spacing`. gpui 0.2.2 has no such property (neither
-//! `TextStyle` nor `TextRun` carries one), so the line is shaped as usual, which keeps kerning, and
-//! every glyph is painted `tracking` further along than the shaper placed it. A line wider than its box
-//! ends in an ellipsis, as `text-overflow: ellipsis` does. With [`TrackedText::wrap`] the text instead
-//! wraps at spaces onto as many lines as its box needs (CSS `white-space: normal`).
-
 use gpui::prelude::*;
 use gpui::{
     canvas, div, point, px, size, App, AvailableSpace, Bounds, Element, ElementId, FontId,
@@ -25,7 +19,6 @@ pub struct TrackedText {
 }
 
 impl TrackedText {
-    /// `size` and `line_height` in px; `tracking` in px (CSS `letter-spacing`, em values multiplied out).
     pub fn new(
         text: impl Into<SharedString>,
         size: f32,
@@ -46,8 +39,6 @@ impl TrackedText {
         }
     }
 
-    /// Like [`TrackedText::new`], but painted in the inherited text colour, so a parent's hover colour
-    /// applies (as CSS `color` inheritance does).
     pub fn inherit_color(
         text: impl Into<SharedString>,
         size: f32,
@@ -83,15 +74,11 @@ impl TrackedText {
         self
     }
 
-    /// Wrap at spaces instead of ending in an ellipsis.
     pub fn wrap(mut self) -> Self {
         self.wrap = true;
         self
     }
 
-    /// Wrap, keeping at most `lines` lines; a longer text ends its last one in "…" (CSS `line-clamp`).
-    /// gpui's own `line_clamp` budgets the ellipsis against the lines' summed width, so a short first
-    /// line lets the last one run past the box.
     pub fn max_lines(
         mut self,
         lines: usize,
@@ -112,8 +99,6 @@ impl RenderOnce for TrackedText {
             return Wrapped(self).into_any_element();
         }
         let height = px(self.line_height);
-        // As wide as the tracked line (CSS adds the spacing after every glyph), shrinking to an ellipsis
-        // when the parent is narrower.
         let width = self.natural_width(window);
         div()
             .relative()
@@ -243,14 +228,10 @@ impl TrackedText {
     }
 }
 
-/// One shaped line's glyphs with their tracked x positions, broken into lines at spaces.
 struct Glyphs {
     glyphs: Vec<(FontId, ShapedGlyph)>,
-    /// `advance[i]`: where glyph `i` starts once tracked; `advance[n]` is the tracked line's width.
     advance: Vec<Pixels>,
-    /// Glyph ranges between spaces.
     words: Vec<(usize, usize)>,
-    /// Which glyphs are spaces.
     spaces: Vec<bool>,
     ascent: Pixels,
     descent: Pixels,
@@ -322,7 +303,6 @@ impl Glyphs {
         self.advance[to] - self.advance[from]
     }
 
-    /// Greedy lines within `width` (`None`: one line). A word wider than the box overflows it, as CSS does.
     fn lines(
         &self,
         width: Option<Pixels>,
@@ -350,8 +330,6 @@ impl Glyphs {
     }
 }
 
-/// [`TrackedText::wrap`]: measured by the layout engine like gpui's own text, so the box gets the height
-/// its lines need.
 struct Wrapped(TrackedText);
 
 impl IntoElement for Wrapped {
@@ -425,13 +403,11 @@ impl Element for Wrapped {
         let glyphs = Glyphs::shape(text, &style, window);
         let line_height = px(text.line_height);
         let baseline = (line_height - glyphs.ascent - glyphs.descent) / 2. + glyphs.ascent;
-        // A hair of slack so rounding in the measured width never re-wraps the last word.
         let width = bounds.size.width + px(0.5);
         let mut lines = glyphs.lines(Some(width));
         let mut ellipsis_at = None;
         if let Some(max) = text.max_lines.filter(|&n| lines.len() > n) {
             lines.truncate(max);
-            // The last kept line runs on into the rest of the text, cut where "…" still fits.
             let ellipsis = window.text_system().shape_line(
                 "…".into(),
                 px(text.size),
@@ -444,7 +420,6 @@ impl Element for Wrapped {
                 .rev()
                 .find(|&e| glyphs.span((from, e)) <= room)
                 .unwrap_or(from);
-            // No trailing space before the ellipsis, as the browser draws it.
             let end = (from..end)
                 .rev()
                 .find(|&e| !glyphs.space(e))

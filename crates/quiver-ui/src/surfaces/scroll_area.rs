@@ -11,7 +11,6 @@ const THUMB: f32 = 6.0;
 const MARGIN: f32 = 4.0;
 const MIN_THUMB: f32 = 20.0;
 
-/// Thumb length and offset along a track of `track` px for a viewport/content pair.
 pub(crate) fn thumb_geometry(
     viewport: f32,
     content: f32,
@@ -30,7 +29,6 @@ pub(crate) fn thumb_geometry(
 #[derive(Default)]
 struct Drag {
     active: Option<Axis>,
-    /// Pointer coordinate and scroll offset when the drag began.
     origin: (f32, f32),
 }
 
@@ -52,7 +50,6 @@ impl ScrollArea {
         }
     }
 
-    /// Also scroll horizontally.
     pub fn horizontal(
         mut self,
         on: bool,
@@ -233,9 +230,6 @@ impl RenderOnce for ScrollArea {
                     .overflow_y_scroll()
                     .when(self.horizontal, |d| d.overflow_x_scroll())
                     .on_scroll_wheel(move |_, window, _| window.refresh())
-                    // The content is the viewport's width (at least, when it also scrolls sideways): sized to
-                    // its own content instead, a page with little in it (one tile on a shelf) shrinks, and rows
-                    // meant to span the page (a header with its link at the right) end where the content ends.
                     .child(
                         div()
                             .min_w_0()

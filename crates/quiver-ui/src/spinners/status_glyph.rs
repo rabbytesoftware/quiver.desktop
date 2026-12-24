@@ -1,6 +1,3 @@
-//! Status glyphs from the design boards (SidebarAfter / TileAfter): the same 5x5 dot grid as the
-//! FlickerSpinner, drawn as a state.
-
 use gpui::prelude::*;
 use std::time::Duration;
 
@@ -13,13 +10,9 @@ use crate::spinners::flicker_spinner::FlickerSpinner;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GlyphKind {
-    /// 3x3 dotted square centred in the grid; the dots blink in turn along the diagonal.
     Running,
-    /// A '!' made of dots.
     NeedsAttention,
-    /// An up arrow made of dots.
     UpdateAvailable,
-    /// The FlickerSpinner.
     Busy,
 }
 
@@ -30,7 +23,6 @@ const RUN_PERIOD: f32 = 1.4;
 const RUN_DELAY_BASE: f32 = 0.30;
 const RUN_DELAY_STEP: f32 = 0.15;
 
-/// `cubic-bezier(.42,0,.58,1)` (CSS `ease-in-out`), solved numerically.
 fn ease_in_out(x: f32) -> f32 {
     let bez = |t: f32, a: f32, b: f32| {
         3.0 * (1.0 - t).powi(2) * t * a + 3.0 * (1.0 - t) * t * t * b + t.powi(3)
@@ -47,7 +39,6 @@ fn ease_in_out(x: f32) -> f32 {
     bez((lo + hi) / 2.0, 0.0, 1.0)
 }
 
-/// `run-blink`: 1 -> 0 -> 1 over the period, eased per half.
 fn blink(t: f32) -> f32 {
     let p = t.rem_euclid(RUN_PERIOD) / RUN_PERIOD;
     if p < 0.5 {
@@ -57,7 +48,6 @@ fn blink(t: f32) -> f32 {
     }
 }
 
-/// Dot opacities of the Running glyph `elapsed` seconds into the loop.
 pub fn running_dots(elapsed: f32) -> Dots {
     let mut d = [[DIM; 5]; 5];
     for (r, row) in d.iter_mut().enumerate().take(4).skip(1) {
@@ -78,7 +68,6 @@ pub struct StatusGlyph {
 }
 
 impl StatusGlyph {
-    /// 16px, like the sidebar rows. Tiles use 12.
     pub fn new(
         id: impl Into<ElementId>,
         kind: GlyphKind,

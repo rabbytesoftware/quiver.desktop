@@ -1,5 +1,3 @@
-//! `Avatar`: port of `src/components/ui/avatar.tsx` (image with a muted fallback).
-
 use gpui::prelude::*;
 use gpui::{
     div, px, App, ElementId, FontWeight, ImageSource, SharedString, StyleRefinement, Window,
@@ -18,7 +16,6 @@ pub struct Avatar {
 }
 
 impl Avatar {
-    /// `size-8` (32px) by default.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
@@ -45,7 +42,6 @@ impl Avatar {
         self
     }
 
-    /// Text shown while there is no image or it fails to load (`AvatarFallback`).
     pub fn fallback(
         mut self,
         text: impl Into<SharedString>,

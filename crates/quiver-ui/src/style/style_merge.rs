@@ -1,12 +1,5 @@
-//! Applying a caller's style on top of a component's own. GPUI's `StyleRefinement::refine` copies the `text`
-//! field wholesale instead of merging it, so a caller's `.text_size(..)` (or any other text setter) used to
-//! erase the colour, weight and family the component had set for itself: a filled button in the dark theme
-//! lost its dark label and showed the page's white one. Every component applies its caller's style through
-//! [`apply`].
-
 use gpui::{Refineable, StyleRefinement};
 
-/// `target.refine(caller)`, with the two text styles merged field by field.
 pub(crate) fn apply(
     target: &mut StyleRefinement,
     caller: &StyleRefinement,

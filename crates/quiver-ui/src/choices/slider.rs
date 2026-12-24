@@ -1,6 +1,3 @@
-//! `Slider`: port of `src/components/ui/slider.tsx` (single horizontal thumb, `thumbAlignment="edge"`).
-//! Drag, track click, arrows (+-step), PageUp/PageDown (+-10 steps), Home/End.
-
 use std::rc::Rc;
 
 use gpui::prelude::*;
@@ -16,14 +13,12 @@ const THUMB_W: f32 = 6.0;
 const THUMB_H: f32 = 16.0;
 const TRACK_H: f32 = 6.0;
 
-/// Shared between frames: where the control was last laid out and whether a drag is running.
 #[derive(Default)]
 struct DragState {
     bounds: Bounds<Pixels>,
     dragging: bool,
 }
 
-/// Maps a pointer x (window space) inside `bounds` to a stepped value in `min..=max`.
 pub(crate) fn value_at(
     x: f32,
     left: f32,

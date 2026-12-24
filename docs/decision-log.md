@@ -148,3 +148,15 @@ Lowest contrast on Windows over pure black and pure white, in steps of 0.05 (a v
   colours: one ink cannot read on all of them, and the same is true in Crowbar.
 - `quiver-theme`'s tests hold the first two rows for the pair in use. The final pair is chosen on a Windows machine with
   real wallpapers.
+
+## 2026-12-23 — What GPUI 0.2.2 makes the component kit do
+
+These used to be comments in `quiver-ui`:
+
+- **Layers.** GPUI aborts the process when a deferred element draws another one, and a dropdown inside a dialog is that.
+  `surfaces/layer.rs` hands a nested layer to the one around it, which draws it after its own content.
+- **Dialog width** is in pixels: a percentage width measured a wrapping description as one line and squeezed the footer out.
+- **Scrolled content** is at least as wide as its viewport, so a page with one tile does not shrink its headers.
+- **Letter spacing** does not exist in GPUI. `text/tracked.rs` shapes the line and paints every glyph further along.
+- **Text styles** are merged field by field (`style/style_merge.rs`): GPUI's own refinement replaces the whole style, and a
+  caller's size erased a filled button's colour.

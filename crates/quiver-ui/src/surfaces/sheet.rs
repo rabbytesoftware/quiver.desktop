@@ -1,6 +1,3 @@
-//! `Sheet` and its parts: port of `src/components/ui/sheet.tsx` (side panel from any edge;
-//! `default` and `inset` variants). Same dismissal and focus behaviour as [`crate::Dialog`].
-
 use gpui::prelude::*;
 use gpui::{
     div, px, relative, Animation, AnimationExt, AnyElement, App, ElementId, FontWeight,
@@ -186,44 +183,30 @@ impl RenderOnce for Sheet {
     }
 }
 
-part!(
-    /// `flex flex-col gap-2 p-6`.
-    SheetHeader,
-    |_p, d| d.flex().flex_col().gap(px(8.)).p(px(24.))
-);
+part!(SheetHeader, |_p, d| d
+    .flex()
+    .flex_col()
+    .gap(px(8.))
+    .p(px(24.)));
 
-part!(
-    /// `font-semibold text-xl leading-none`.
-    SheetTitle,
-    |p, d| d
-        .text_size(px(20.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .line_height(relative(1.))
-        .text_color(p.foreground)
-);
+part!(SheetTitle, |p, d| d
+    .text_size(px(20.))
+    .font_weight(FontWeight::SEMIBOLD)
+    .line_height(relative(1.))
+    .text_color(p.foreground));
 
-part!(
-    /// `text-muted-foreground text-sm`.
-    SheetDescription,
-    |p, d| d.text_size(px(14.)).text_color(p.muted_foreground)
-);
+part!(SheetDescription, |p, d| d
+    .text_size(px(14.))
+    .text_color(p.muted_foreground));
 
-part!(
-    /// `p-6`.
-    SheetPanel,
-    |_p, d| d.p(px(24.)).flex_1().min_h_0()
-);
+part!(SheetPanel, |_p, d| d.p(px(24.)).flex_1().min_h_0());
 
-part!(
-    /// Default footer: `flex justify-end gap-2 px-6 py-4 border-t bg-muted/72`.
-    SheetFooter,
-    |p, d| d
-        .flex()
-        .justify_end()
-        .gap(px(8.))
-        .px(px(24.))
-        .py(px(16.))
-        .border_t_1()
-        .border_color(p.line)
-        .bg(p.soft_strong.opacity(0.72))
-);
+part!(SheetFooter, |p, d| d
+    .flex()
+    .justify_end()
+    .gap(px(8.))
+    .px(px(24.))
+    .py(px(16.))
+    .border_t_1()
+    .border_color(p.line)
+    .bg(p.soft_strong.opacity(0.72)));

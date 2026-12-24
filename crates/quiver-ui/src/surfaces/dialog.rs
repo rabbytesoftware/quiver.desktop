@@ -48,9 +48,6 @@ impl Dialog {
         self
     }
 
-    /// The popup's width in px (`max-w-lg`, 512, by default); narrower windows shrink it to fit.
-    /// Pixels, not `w_full().max_w(..)`: a percentage width made the popup's auto height count a
-    /// wrapping description as one line, so the footer was squeezed out of the card.
     pub fn width(
         mut self,
         px_width: f32,
@@ -59,7 +56,6 @@ impl Dialog {
         self
     }
 
-    /// `showCloseButton`.
     pub fn show_close(
         mut self,
         show: bool,
@@ -68,7 +64,6 @@ impl Dialog {
         self
     }
 
-    /// Called for Escape, a backdrop press and the close button.
     pub fn on_dismiss(
         mut self,
         f: impl Fn(&mut Window, &mut App) + 'static,

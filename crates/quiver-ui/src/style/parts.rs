@@ -1,6 +1,3 @@
-//! `part!`: declares a styled container component (children + style override) from a palette
-//! closure. Frame, Dialog and Sheet are made of such parts.
-
 macro_rules! part {
     ($(#[$m:meta])* $name:ident, |$p:ident, $d:ident| $body:expr) => {
         $crate::style::parts::part!($(#[$m])* $name, |$p, $d, _q| $body);
