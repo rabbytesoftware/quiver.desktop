@@ -22,10 +22,7 @@ impl ArrowRow {
     }
 
     pub fn is_dim(&self) -> bool {
-        matches!(
-            RunState::from(self.entry.state),
-            RunState::Absent | RunState::Removed
-        )
+        !RunState::from(self.entry.state).is_on_disk()
     }
 
     pub fn glyph(&self) -> StatusGlyph {

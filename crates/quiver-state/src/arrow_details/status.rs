@@ -68,6 +68,10 @@ impl RunState {
                 | Self::Uninstalling
         )
     }
+
+    pub fn is_on_disk(self) -> bool {
+        !matches!(self, Self::Absent | Self::Removed)
+    }
 }
 
 /// The signal icon next to a status, in the new design.
@@ -194,6 +198,20 @@ mod tests {
         ahead: bool,
     ) -> Key {
         compute_status(state, installed, ahead).label
+    }
+
+    #[test]
+    fn an_arrow_is_on_disk_from_its_install_until_it_is_removed() {
+        for (state, expected) in [
+            (RunState::Absent, false),
+            (RunState::Removed, false),
+            (RunState::Installing, true),
+            (RunState::Ready, true),
+            (RunState::Outdated, true),
+            (RunState::Uninstalling, true),
+        ] {
+            assert_eq!(state.is_on_disk(), expected, "{state:?}");
+        }
     }
 
     #[test]

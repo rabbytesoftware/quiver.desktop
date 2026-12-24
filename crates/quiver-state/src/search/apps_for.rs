@@ -6,7 +6,6 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use super::path::AppInField;
-use crate::library::LibraryArrow;
 use crate::namespace::bare_namespace;
 
 pub use app_for::AppFor;
@@ -97,7 +96,7 @@ fn is_installed(
         .library
         .iter()
         .filter(|arrow| bare_namespace(&arrow.entry.namespace) == namespace)
-        .any(LibraryArrow::is_on_disk)
+        .any(|arrow| arrow.run_state().is_on_disk())
 }
 
 #[cfg(test)]
@@ -108,6 +107,7 @@ mod tests {
     use crate::domain::SearchEntry;
     use crate::i18n::{Locale, Translator};
     use crate::library::fixtures::entry as kept;
+    use crate::library::LibraryArrow;
     use crate::tile::{AcceptedType, Extends, Marks, MarksBook};
 
     fn extending(app: &str) -> Marks {

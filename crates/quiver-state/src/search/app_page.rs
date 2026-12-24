@@ -13,7 +13,7 @@ pub struct AppPage<'a> {
 impl AppPage<'_> {
     pub(super) fn installed(&self) -> Vec<SearchEntry> {
         self.extensions()
-            .filter(|arrow| arrow.is_on_disk())
+            .filter(|arrow| arrow.run_state().is_on_disk())
             .map(|arrow| found_in_library(&arrow.entry))
             .collect()
     }
