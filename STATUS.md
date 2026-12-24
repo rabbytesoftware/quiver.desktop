@@ -1,9 +1,19 @@
-WORKING joined windows b810579e
-2026-12-24 22:44Z
+WORKING d8d87164 is ready for CI, next is Settings 4a5ba4cf
+2026-12-24 23:53Z
+
+## J39, J40, the end-to-end scenarios (13b77cbe), Rust 1.101.0 and the two of Windows
+
+The state for CI is d8d87164. Full checks there with Rust 1.101.0: fmt, check-layout, check-deps, check-ids, clippy over the workspace, clippy with the e2e bridge and the Windows type check green; 3267 tests passed, 0 failed, 47 ignored (the scenarios are ignored outside the box). Before this Rust 1.97.0 was in use here.
+- Lint: the error of a channel that doesn't open is boxed (`core_events.rs`). 1.101.0 names nothing else.
+- Windows, the closed port: a time that is over before the request was on a connection is `Error::Connect`, for `request` and `request_stream` alike, from one place (`failure_before_an_answer`). The body of the request marks when hyper writes it to a connection. The test uses a listener that never accepts: over https the handshake never ends, so there is no connection, and over http there is one. Not kept: a POST that Core's own server answers with 307 or 308 and that has a body is no longer sent on, because reqwest can't copy such a body. No test and no route of Core uses that; say so if it should stay.
+- Windows, the half: `rgb.rs` rounds up what is within 1e-9 of a half. The two cases stay, and one is really below the half.
+- Xvfb starts anew when its last client leaves and refuses a connection made just then. quiver-platform's tests failed in 76 of 300 runs for that, and in none of 300 with `-noreset`. ci.yml and CONTRIBUTING have the flag.
+- J39: a stop that failed goes before the standing line of a lost process and gives way to it when it is closed; without a failed step it gives no reason. Tests in `page/tests/lost_process.rs`, for a row that is running too.
+- J40: `waiting_for`, one key of text (`downloads.waitingFor`) for the Downloads page, the arrow's page, its card, and an extension in Settings. The row in the sidebar has no words about a job, and an arrow's own window shows the state of the arrow and not its job, so nothing changed there. A long badge is cut at the edge of its card. Bounds are tested on the page and in Downloads. J43 changes the block of the page.
+- End-to-end 13b77cbe, merge 01334556: windows' way of finding a window on X11 stays. `parent/arrival.rs`, `process_windows.rs`, `Error::ProcessWindows` and their entry in the decision log are gone.
 
 ## Open questions
-1. The scenarios need the source of quiver.core, and this session isn't allowed to attach that repository. I'd let whoever has it run arrow_apps and arrow_window 25 times on this branch. If the session may read quiver.core, I run them here.
-2. J39: `ErrNotRecognised` and docs/spec/runtime.md are in quiver.core too, so I can't read which text Core writes into the last return of such a stop. The app shows "Couldn't stop {name}: {what the failed step says}". If Core's text is only for its log, or comes without a step, I'd add words of Quiver's own; tell me the shape of that last return then.
+None.
 
 ## The windows of arrows (198a9091, 3c25c252, 400fcb7c), with J18, J41 and J42
 
