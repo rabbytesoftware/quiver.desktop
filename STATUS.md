@@ -1,30 +1,34 @@
-WORKING J6 to J19
-2026-12-24T19:04:05Z
+WORKING lists done 0d8f4c0d
+2026-12-24T19:27:29Z
 
 ## Open questions
-None. The two rows of a description stay, as answered.
+None.
 
-## J6 to J19
-Written and pushed; the full checks and a second reading are running. Nothing merged yet.
-
-## Report
-- J1: was already in 80ff2d46 (0ba53123): `answered` is a function of its own, the closure of `spawn_action` only calls it. Nothing changed.
-- J2: `follow_asked.rs` has a test of all four answers. For `backup` nothing had to be added: `checks.rs`, `a_method_without_consent_and_an_older_host_ask_nothing`, runs it with nothing agreed to. With an example in which `backup` asks, that test fails.
-- J3: kept as it is. The slowest frame of a flight at 1440, for the letters alone, debug build, cold glyph cache, median of 7 runs per frame, letters G and W, 28 and 55 frames: 0.44 to 0.59 ms at density 1, 0.76 to 1.00 ms at density 2. Single samples went above 2 ms (up to 4.5, once 6.3 in a first frame), as whole frames also did with a warm cache (up to 3). Software rendering, Linux.
-- J4: they are on the flying card. The card hands its badge and bar to the flight in every frame, so they are what the card shows by now. On the way out they stay behind with the card, as the name does. The dots of a running badge begin their round anew at the landing.
-- J5: `the_last_host_that_was_chosen_wins` counted a request that another thread had not sent yet. The hang under `settings_dialog`: GPUI's test dispatcher sees an empty queue and only then says how to wake it; what another thread queues in between is lost. A worker of the test's runtime that goes to rest now wakes the test itself (`TestWaker`). A third fault turned up: `a_typed_secret_goes_when_the_next_version_says_it_is_none` waited for the new name and not for the new variables.
-  - Before: the host test failed in 1 of 200 runs, the dialog's tests hung in 3 of 60, and with only the runtimes ended in 5 of 176.
-  - After, at 3fb615b2: 400 of 400 and 400 of 400.
-  - Not covered: a wake-up that comes straight from a thread of tokio's blocking pool. No test waits for one.
-- For J5 commit 2f89d5cd of claude/atlantis-motion was cherry-picked (2f2e430b). Motion itself is not merged.
-- The banner of Home (18:21Z): seen in the app at 1440, then gone. A text in a row was measured at the width of its longest word and kept that width with the height of one row. Looked at with short and long title and description at 800 and 1440: each has its room. claude/atlantis-page has the same mend, so I took its lines (`wrapping_box`) and its test, and page stays the owner.
-
-## Checks on d22354a4
+## Checks on 0d8f4c0d
 - fmt, clippy with -D warnings, check-layout, check-deps, check-ids: passed
-- Tests of the workspace: 2581 passed, 0 failed, 2 ignored
+- Tests of the workspace: 2600 passed, 0 failed, 2 ignored
 - Type check for x86_64-pc-windows-msvc with stand-ins for the C tools: passed, nothing run
-- A separate reader went over the commits up to b9c0cfd9; its points are mended. The commits after that were not read again yet.
-- Never seen on macOS, Windows or a real screen.
+- Repeated: `arrow_page::settings_dialog` 300 of 300, `the_last_host_that_was_chosen_wins` 300 of 300, all tests of the app 10 of 10
+- Nothing was seen on macOS, Windows or a real screen, only under Xvfb with software rendering.
+
+## New since 58b1376e, not yet reviewed
+- J26: the arrow of a place is compared without capitals, the exact name as written. Tested with a card in other capitals.
+- A fault of 58b1376e itself: its full run had 1 test failing (`the_words_of_a_large_card_follow_each_other_at_every_size`). When two cards of one arrow stand on a page, the badge of the one that is passed over was laid out by the flight's layer and painted by the card, which GPUI answers with a panic in a debug build. The layer does both now (`flight_layer.rs`). Tested with two cards of a running arrow.
+
+## J17 and J22
+- `the_last_host_that_was_chosen_wins` is not the lost wake-up. The failure I caught (1 of 200 on 80ff2d46) counted the requests before another thread had sent the first one: (0, 1) and not (1, 1). 2f89d5cd mends that; claude/atlantis-page doesn't have it, which would explain its two failures. I haven't seen their output, so that is not certain.
+- J22 is a second weakness, not the reason of the failure I saw: the assertions could run before the older answer. The test now waits for it.
+- `until`, `model/hosts.rs` and `arrow_asked.rs` had the lost wake-up too. `demo_services` teaches every test app now (J8, J21), so building one is async. Parts still to be joined that build one need `.await`, and the compiler says where.
+
+## The other points
+- J1 was already in 80ff2d46. J2: the four answers to a follow are tested; `checks.rs`, `a_method_without_consent_and_an_older_host_ask_nothing`, fails when `backup` begins to ask.
+- J3, J6, with the new curve and the letter W: slowest frame for the letters, median of 7 runs, 0.4 ms, and 1.0 ms at twice the density; slowest single sample 2.2 and 3.5 ms. Kept as it is. By the median it is under 2 ms, single samples are not.
+- J4: badge and progress bar fly with the picture, as the card shows them by now. The dots of a running badge begin anew at the landing.
+- J7: none at all flies to a list that still loads, nor once it is there. Tested for Home, Library, Popular and Search.
+- J9 to J16, J19, J20, J21, J23, J24: done, with tests where it behaves. J19 was right here already; its test came over.
+- 18:21Z, the banner of Home: mended with the lines of claude/atlantis-page (`wrapping_box`), page stays the owner.
+- 19:05Z: `tiles/` has 14 files, what the pictures share is in `tiles/art/`.
+- Not covered: a wake-up that comes straight from a thread of tokio's blocking pool. No test waits for one.
 
 ## Next
-Waiting for LEAD.md to name the first part. Nothing is merged yet.
+Waiting for the first part. J18 waits for page and windows, J25 for motion. Nothing is merged; only 2f89d5cd of motion was cherry-picked (2f2e430b).
