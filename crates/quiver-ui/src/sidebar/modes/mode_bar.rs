@@ -45,6 +45,7 @@ pub struct ModeBar {
     width: f32,
     tabs: Vec<ModeTab>,
     selected: Option<usize>,
+    is_still: bool,
     on_pick: PickFn,
 }
 
@@ -60,6 +61,7 @@ impl ModeBar {
             width,
             tabs,
             selected: None,
+            is_still: false,
             on_pick: Rc::new(on_pick),
         }
     }
@@ -69,6 +71,14 @@ impl ModeBar {
         index: Option<usize>,
     ) -> Self {
         self.selected = index;
+        self
+    }
+
+    pub fn still(
+        mut self,
+        is_still: bool,
+    ) -> Self {
+        self.is_still = is_still;
         self
     }
 
@@ -110,6 +120,7 @@ impl RenderOnce for ModeBar {
         let palette = quiver.palette;
         let pill = self.selected.map(|index| self.pill(index, window, cx));
         let (selected, width) = (self.selected, self.width);
+        let hover = (!self.is_still).then_some(palette.sidebar_muted_foreground);
         let tabs: Vec<_> = self
             .tabs
             .into_iter()
@@ -120,11 +131,14 @@ impl RenderOnce for ModeBar {
                 let id = tab.probe.clone().into();
                 let base = Pressable {
                     id,
-                    enabled: true,
+                    enabled: !self.is_still,
                     ring: FocusRing::around(palette.tint, Radius::ROW, 0.0),
                     on_click: Some(Rc::new(move |_, window, cx| pick(index, window, cx))),
                 };
-                tab_face(base.element(window, cx), tab, is_selected, width, &palette)
+                let face = tab_face(base.element(window, cx), tab, is_selected, width, &palette);
+                face.when_some(hover.filter(|_| !is_selected), |face, ink| {
+                    face.hover(move |style| style.text_color(ink))
+                })
             })
             .collect();
         div()
@@ -149,7 +163,6 @@ fn tab_face(
     palette: &Palette,
 ) -> Stateful<Div> {
     let is_labelled = is_labelled(is_selected, width);
-    let muted = palette.sidebar_muted_foreground;
     let (icon, ink) = match is_selected {
         true => (tab.selected_icon, palette.sidebar_tab_foreground),
         false => (
@@ -177,9 +190,6 @@ fn tab_face(
         .font_weight(FontWeight::MEDIUM)
         .whitespace_nowrap()
         .text_color(ink)
-        .when(!is_selected, |face| {
-            face.hover(move |style| style.text_color(muted))
-        })
         .child(Icon::new(icon).size(size))
         .when(is_labelled, |face| face.child(tab.label.clone()))
         .children(tab.progress.map(|fraction| bar(fraction, palette)))

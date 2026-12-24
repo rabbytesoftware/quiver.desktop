@@ -41,6 +41,7 @@ pub struct SearchInput {
     path: Vec<PathPart>,
     is_on_page: bool,
     is_tall: bool,
+    still_hint: Option<SharedString>,
     field_probe: Option<SharedString>,
     clear_probe: Option<SharedString>,
     on_clear: Option<ActFn>,
@@ -59,6 +60,7 @@ impl SearchInput {
             path: Vec::new(),
             is_on_page: false,
             is_tall: false,
+            still_hint: None,
             field_probe: None,
             clear_probe: None,
             on_clear: None,
@@ -115,6 +117,14 @@ impl SearchInput {
 
     pub fn tall(mut self) -> Self {
         self.is_tall = true;
+        self
+    }
+
+    pub fn still(
+        mut self,
+        hint: Option<SharedString>,
+    ) -> Self {
+        self.still_hint = hint;
         self
     }
 
@@ -184,12 +194,17 @@ impl RenderOnce for SearchInput {
             true => (palette.foreground, palette.muted_foreground),
             false => (palette.sidebar_foreground, palette.sidebar_muted_foreground),
         };
+        let hint = self.still_hint.map(|hint| {
+            let hint = div().text_color(quiet).child(hint);
+            hint.into_any_element()
+        });
         let editor = Editor::new(&self.state)
             .appearance(false)
             .bordered(false)
             .focus_bordered(false)
             .px_0()
             .text_size(px(text));
+        let words = hint.unwrap_or_else(|| editor.into_any_element());
         let selector = self.id.to_string();
         one_line(div().id(self.id))
             .debug_selector(move || selector)
@@ -218,7 +233,7 @@ impl RenderOnce for SearchInput {
             .font_weight(FontWeight::MEDIUM)
             .child(Icon::new(IconName::MagnifyingGlass).size(icon).color(quiet))
             .children(self.path)
-            .child(div().flex_1().min_w_0().child(editor))
+            .child(div().flex_1().min_w_0().child(words))
             .children(clear)
             .children(field_probe)
     }

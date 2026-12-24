@@ -36,6 +36,7 @@ pub struct IconButton {
     height: Option<f32>,
     is_selected: bool,
     is_disabled: bool,
+    is_still: bool,
     is_attached: bool,
     on_click: Option<ClickFn>,
     tooltip: Option<Tip>,
@@ -57,6 +58,7 @@ impl IconButton {
             height: None,
             is_selected: false,
             is_disabled: false,
+            is_still: false,
             is_attached: false,
             on_click: None,
             tooltip: None,
@@ -110,6 +112,14 @@ impl IconButton {
         is_disabled: bool,
     ) -> Self {
         self.is_disabled = is_disabled;
+        self
+    }
+
+    pub fn still(
+        mut self,
+        is_still: bool,
+    ) -> Self {
+        self.is_still = is_still;
         self
     }
 
@@ -200,11 +210,12 @@ impl RenderOnce for IconButton {
             true => self.look.selected(&palette),
             false => rest.background,
         };
+        let is_enabled = !self.is_disabled && !self.is_still;
         let own_focus = || keyed_focus(&self.id, window, cx);
         let focus = self.focus.clone().unwrap_or_else(own_focus);
         let pressable = Pressable {
             id: self.id,
-            enabled: !self.is_disabled,
+            enabled: is_enabled,
             ring: FocusRing::around(palette.tint, shape.radius, shape.border),
             on_click: self.on_click,
         };
@@ -214,7 +225,7 @@ impl RenderOnce for IconButton {
             hover,
             corners,
             border: borders(px(shape.border), attached),
-            is_enabled: !self.is_disabled,
+            is_enabled,
             children: ring
                 .into_iter()
                 .chain(seam(attached))
@@ -241,7 +252,9 @@ impl RenderOnce for IconButton {
         element
             .child(picture)
             .children(self.children)
-            .when_some(self.tooltip, |element, tip| element.tip(tip))
+            .when_some(self.tooltip.filter(|_| !self.is_still), |element, tip| {
+                element.tip(tip)
+            })
     }
 }
 
