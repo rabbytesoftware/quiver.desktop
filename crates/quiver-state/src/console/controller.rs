@@ -119,9 +119,6 @@ impl ConsoleController {
             return fx;
         }
         self.stop_reading(&mut fx);
-        if self.ready {
-            self.is_lost = false;
-        }
         if open && self.ready {
             fx.push(self.read_anew());
         }
@@ -146,7 +143,7 @@ impl ConsoleController {
             self.flush(&mut fx);
             let actions = self.stream.stop();
             self.apply_stream(actions, &mut fx);
-            self.cancel_runs(&mut fx);
+            self.end_runs(&mut fx);
             self.queue.clear();
             self.replay = None;
             self.state.adopt(connection_id);
@@ -154,6 +151,9 @@ impl ConsoleController {
         }
         if !ready && self.state.versions.is_some() {
             self.is_lost = true;
+        }
+        if ready && self.state.support == Support::Unsupported {
+            self.is_lost = false;
         }
         if ready && (changed || became_ready) {
             fx.push(self.read_anew());
@@ -237,6 +237,7 @@ impl ConsoleController {
     pub fn on_help(
         &mut self,
         epoch: u64,
+        read: u64,
         commands: Option<Vec<ConsoleCommand>>,
     ) {
         if epoch != self.epoch {
@@ -245,8 +246,10 @@ impl ConsoleController {
         let Some(commands) = commands else {
             return self.say_error(Note::HelpUnavailable);
         };
-        self.state.set_commands(commands);
-        self.show_help();
+        self.show_help(&commands);
+        if self.reading.is_newest(read) {
+            self.state.set_commands(commands);
+        }
     }
 
     fn say_error(
@@ -257,8 +260,11 @@ impl ConsoleController {
         self.state.push(vec![NewEntry::Note { tone, note }]);
     }
 
-    fn show_help(&mut self) {
-        let lines = render_help(&self.state.commands)
+    fn show_help(
+        &mut self,
+        commands: &[ConsoleCommand],
+    ) {
+        let lines = render_help(commands)
             .into_iter()
             .map(|text| NewEntry::Out {
                 stream: Stream::Stdout,
@@ -298,9 +304,10 @@ impl ConsoleController {
 
     fn help(&mut self) -> Vec<ConsoleEffect> {
         if !self.state.commands_loaded {
-            return vec![ConsoleEffect::FetchHelp { epoch: self.epoch }];
+            let (epoch, read) = (self.epoch, self.reading.newest());
+            return vec![ConsoleEffect::FetchHelp { epoch, read }];
         }
-        self.show_help();
+        self.show_help(&self.state.commands.clone());
         vec![]
     }
 
@@ -342,18 +349,22 @@ impl ConsoleController {
         self.state.push(output.flush());
     }
 
-    fn cancel_runs(
+    pub fn running(&self) -> usize {
+        self.runs.len()
+    }
+
+    fn end_runs(
         &mut self,
         fx: &mut Vec<ConsoleEffect>,
-    ) {
-        let mut ids: Vec<u64> = self.runs.keys().copied().collect();
-        ids.sort_unstable();
-        for run in ids {
-            if let Some(mut output) = self.runs.remove(&run) {
-                output.abandon();
-            }
+    ) -> Vec<NewEntry> {
+        let mut runs: Vec<_> = self.runs.drain().collect();
+        runs.sort_unstable_by_key(|(run, _)| *run);
+        let mut unfinished = Vec::new();
+        for (run, mut output) in runs {
+            unfinished.extend(output.flush());
             fx.push(ConsoleEffect::CancelExec { run });
         }
+        unfinished
     }
 
     pub fn cancel_running(&mut self) -> Vec<ConsoleEffect> {
@@ -361,11 +372,12 @@ impl ConsoleController {
         if self.runs.is_empty() {
             return fx;
         }
-        self.cancel_runs(&mut fx);
-        self.state.push(vec![NewEntry::Note {
+        let mut entries = self.end_runs(&mut fx);
+        entries.push(NewEntry::Note {
             tone: Tone::Info,
             note: Note::Cancelled,
-        }]);
+        });
+        self.state.push(entries);
         fx
     }
 
@@ -446,7 +458,7 @@ impl ConsoleController {
         self.stop_reading(&mut fx);
         let actions = self.stream.stop();
         self.apply_stream(actions, &mut fx);
-        self.cancel_runs(&mut fx);
+        self.end_runs(&mut fx);
         if self.flush_pending {
             fx.push(ConsoleEffect::CancelTimer {
                 kind: TimerKind::Flush,

@@ -12,6 +12,10 @@ impl Reading {
         self.newest
     }
 
+    pub(super) fn newest(&self) -> u64 {
+        self.newest
+    }
+
     pub(super) fn is_newest(
         &self,
         number: u64,

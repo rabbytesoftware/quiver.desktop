@@ -68,6 +68,7 @@ impl ConsoleDock {
     pub(super) fn fetch_help(
         &mut self,
         epoch: u64,
+        read: u64,
         cx: &mut Context<Self>,
     ) {
         let model = self.app.read(cx);
@@ -77,7 +78,7 @@ impl ConsoleDock {
             &handle,
             commands(api),
             move |dock: &mut Self, commands, cx| {
-                dock.controller.on_help(epoch, commands);
+                dock.controller.on_help(epoch, read, commands);
                 cx.notify();
             },
         );

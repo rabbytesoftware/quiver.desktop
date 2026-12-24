@@ -3,6 +3,7 @@ mod commands;
 mod console_effect;
 mod controller;
 mod entries;
+mod escapes;
 mod exec;
 pub mod frames;
 mod history;

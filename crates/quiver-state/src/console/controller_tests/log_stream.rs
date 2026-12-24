@@ -238,3 +238,34 @@ fn a_restart_takes_the_unreadable_lines_of_the_log_and_leaves_those_of_a_command
         ]
     );
 }
+
+#[test]
+fn a_log_that_is_lost_still_is_when_the_console_is_opened_again() {
+    let mut rig = live();
+    rig.deliver(0, ready(1));
+    rig.drop_socket(0);
+    let mut seen = Vec::new();
+    for is_open in [false, true] {
+        rig.open(is_open);
+        seen.push(rig.c.is_reconnecting());
+    }
+    rig.learn(supported());
+    seen.push(rig.c.is_reconnecting());
+    rig.c.stream_opened(rig.sockets[1].0);
+    seen.push(rig.c.is_reconnecting());
+    assert_eq!(seen, [true, true, true, false]);
+}
+
+#[test]
+fn a_core_without_a_console_has_nothing_to_reconnect_once_it_is_back() {
+    let mut rig = Rig::default();
+    rig.open(true);
+    rig.sync("local", true);
+    rig.learn(legacy());
+    rig.sync("local", false);
+    let is_away = rig.c.is_reconnecting();
+    rig.sync("local", true);
+    let fx = rig.c.on_versions(rig.read, None);
+    rig.apply(fx);
+    assert_eq!((is_away, rig.c.is_reconnecting()), (true, false));
+}

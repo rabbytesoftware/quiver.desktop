@@ -26,3 +26,32 @@ fn late_frames_of_a_cancelled_run_are_dropped() {
     rig.exec(0, out("too late"));
     assert!(!rig.texts().iter().any(|t| t == "too late"));
 }
+
+#[test]
+fn what_a_stopped_command_left_without_a_line_end_stands_before_the_note() {
+    let mut rig = live();
+    rig.submit("slow");
+    rig.submit("slower");
+    rig.exec(0, out("Downloading 40%"));
+    rig.exec(1, out("Remove it? "));
+    rig.c.cancel_running();
+    assert_eq!(
+        rig.texts(),
+        [
+            "$ slow",
+            "$ slower",
+            "Downloading 40%",
+            "Remove it? ",
+            "Cancelled"
+        ]
+    );
+}
+
+#[test]
+fn another_host_shows_nothing_of_a_command_that_was_not_done() {
+    let mut rig = live();
+    rig.submit("slow");
+    rig.exec(0, out("Downloading 40%"));
+    rig.sync("remote", true);
+    assert_eq!((rig.texts(), rig.c.running()), (vec![], 0));
+}

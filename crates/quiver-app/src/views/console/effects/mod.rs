@@ -31,7 +31,7 @@ impl ConsoleDock {
         match effect {
             ConsoleEffect::FetchVersions { read } => self.fetch_versions(read, cx),
             ConsoleEffect::FetchCommands { read } => self.fetch_commands(read, cx),
-            ConsoleEffect::FetchHelp { epoch } => self.fetch_help(epoch, cx),
+            ConsoleEffect::FetchHelp { epoch, read } => self.fetch_help(epoch, read, cx),
             ConsoleEffect::OpenStream { path, attempt } => self.open_stream(path, attempt, cx),
             ConsoleEffect::CloseStream { attempt } => {
                 self.streams.remove(&attempt);

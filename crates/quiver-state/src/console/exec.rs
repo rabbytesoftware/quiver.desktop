@@ -1,42 +1,17 @@
 use super::entries::{NewEntry, Note, Stream, Tone};
+use super::escapes::{without_escapes, ESCAPE};
 use super::frames::{parse_exec_frame, ExecFrame};
 
 const LONGEST_LINE: usize = 1 << 20;
-const ESCAPE_STARTS: char = '\u{1b}';
-
-fn without_sequences(text: &str) -> String {
-    let mut shown = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some((before, sequence)) = rest.split_once(ESCAPE_STARTS) {
-        shown.push_str(before);
-        let ended = after_sequence(sequence);
-        if ended.is_none() {
-            shown.push(ESCAPE_STARTS);
-        }
-        rest = ended.unwrap_or(sequence);
-    }
-    shown.push_str(rest);
-    shown
-}
 
 fn clean(text: &str) -> String {
-    last_state(&without_sequences(text)).to_owned()
+    last_state(&without_escapes(text)).to_owned()
 }
 
 fn shows_something(text: &str) -> bool {
-    let shown = without_sequences(text);
-    let before_a_cut_sequence = shown.split(ESCAPE_STARTS).next();
+    let shown = without_escapes(text);
+    let before_a_cut_sequence = shown.split(ESCAPE).next();
     before_a_cut_sequence.is_some_and(|text| !text.is_empty())
-}
-
-fn after_sequence(sequence: &str) -> Option<&str> {
-    let is_command = |letter: char| letter.is_ascii_alphabetic();
-    if let Some(letters) = sequence.strip_prefix(['(', ')']) {
-        return letters.strip_prefix(|letter: char| letter.is_ascii_alphanumeric());
-    }
-    let is_parameter = |letter: char| letter.is_ascii_digit() || matches!(letter, ';' | '?');
-    let command = sequence.strip_prefix('[')?.trim_start_matches(is_parameter);
-    command.strip_prefix(is_command)
 }
 
 fn last_state(line: &str) -> &str {
@@ -155,10 +130,6 @@ impl ExecOutput {
                 ended: false,
             },
         }
-    }
-
-    pub fn abandon(&mut self) {
-        self.finished = true;
     }
 }
 
@@ -356,12 +327,5 @@ mod tests {
             run.on_frame(&frame("stdout", "late\n")),
             ExecStep::default()
         );
-    }
-
-    #[test]
-    fn an_abandoned_run_shows_nothing_more() {
-        let mut run = ExecOutput::default();
-        run.abandon();
-        assert_eq!(run.on_frame(&frame("stdout", "x\n")), ExecStep::default());
     }
 }
