@@ -153,6 +153,30 @@ impl<'a> Rig<'a> {
         self.cx.run_until_parked();
     }
 
+    pub(super) fn view_height(&self) -> f32 {
+        let list = self.dock.read_with(self.cx, |dock, _| dock.log.state());
+        f32::from(list.viewport_bounds().size.height)
+    }
+
+    pub(super) fn scroll_to(
+        &mut self,
+        index: usize,
+    ) {
+        self.dock.update(self.cx, |dock, cx| {
+            dock.log.begin_at(index);
+            dock.log.keep_place();
+            cx.notify();
+        });
+        self.cx.run_until_parked();
+    }
+
+    pub(super) fn press_foot_of_the_log(&mut self) {
+        let list = self.dock.read_with(self.cx, |dock, _| dock.log.state());
+        let at = list.viewport_bounds().bottom_left() + point(px(300.0), px(-2.0));
+        self.cx.simulate_click(at, Modifiers::none());
+        self.cx.run_until_parked();
+    }
+
     pub(super) fn turn_the_wheel(
         &mut self,
         y: f32,

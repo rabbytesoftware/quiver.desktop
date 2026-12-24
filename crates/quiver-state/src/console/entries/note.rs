@@ -7,7 +7,6 @@ pub enum Note {
     Cancelled,
     Exit { code: i64, error: String },
     Refused { status: u16, message: String },
-    Unsupported,
     HelpUnavailable,
     VersionsUnavailable,
     Text(String),
@@ -28,7 +27,6 @@ impl Note {
                     .with("status", u32::from(*status))
                     .with("message", message.as_str()),
             ),
-            Self::Unsupported => translator.t(console::UNSUPPORTED),
             Self::HelpUnavailable => translator.t(console::NOTE_HELP_UNAVAILABLE),
             Self::VersionsUnavailable => translator.t(console::NOTE_VERSIONS_UNAVAILABLE),
             Self::Text(text) => text.clone(),
@@ -69,7 +67,6 @@ mod tests {
             (exit(3, ""), "Exited with code 3"),
             (exit(2, "bad usage"), "Exited with code 2: bad usage"),
             (refused, "Refused (403): nope"),
-            (Note::Unsupported, "This daemon has no console."),
             (Note::HelpUnavailable, "The command list is not available."),
             (
                 Note::VersionsUnavailable,

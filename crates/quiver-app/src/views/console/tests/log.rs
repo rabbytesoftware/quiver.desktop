@@ -27,6 +27,21 @@ fn line(seq: u64) -> NewEntry {
     })
 }
 
+fn tall_line(seq: u64) -> NewEntry {
+    let fields = (0..40).map(|key| LogField {
+        key: key.to_string(),
+        value: json!(key),
+    });
+    NewEntry::Log(LogRecord {
+        seq,
+        iso: String::new(),
+        level: LogLevel::Info,
+        component: String::new(),
+        msg: String::new(),
+        fields: fields.collect(),
+    })
+}
+
 fn lines() -> Vec<NewEntry> {
     (0..LINES).map(line).collect()
 }
@@ -88,22 +103,46 @@ fn a_line_taller_than_the_log_is_shown_from_its_start(cx: &mut TestAppContext) {
     let mut rig = Rig::new(cx);
     rig.open();
     rig.says(lines());
-    let fields = (0..40).map(|key| LogField {
-        key: key.to_string(),
-        value: json!(key),
-    });
-    rig.says(vec![NewEntry::Log(LogRecord {
-        seq: LINES,
-        iso: String::new(),
-        level: LogLevel::Info,
-        component: String::new(),
-        msg: String::new(),
-        fields: fields.collect(),
-    })]);
+    rig.says(vec![tall_line(LINES)]);
     let tall = rig.count() - 1;
     rig.press_line(tall);
     assert_eq!(rig.first_shown(), tall);
     assert!(rig.below_the_foot(tall) > 0.0);
+}
+
+#[gpui::test]
+fn a_tall_line_that_is_closed_from_its_middle_begins_at_the_top(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    rig.says(vec![tall_line(LINES)]);
+    let tall = rig.count() - 1;
+    rig.says(lines());
+    rig.scroll_to(tall);
+    rig.press_line(tall);
+    rig.turn_the_wheel(OVER_THE_LOG, -300.0);
+    assert_eq!((rig.first_shown(), rig.above_the_head(tall)), (tall, 300.0));
+    rig.press_foot_of_the_log();
+    assert_eq!((rig.first_shown(), rig.above_the_head(tall)), (tall, 0.0));
+    assert!(rig.height_of(tall).unwrap() < rig.view_height());
+}
+
+#[gpui::test]
+fn a_line_pressed_while_the_top_one_is_open_stays_under_the_pointer(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    rig.says(lines());
+    let top = 50;
+    rig.scroll_to(top);
+    rig.press_line(top);
+    rig.turn_the_wheel(OVER_THE_LOG, -60.0);
+    let pressed = top + 2;
+    let stood = rig.above_the_head(pressed);
+    rig.press_line(pressed);
+    assert_eq!(rig.above_the_head(pressed), stood);
+    let opened = |dock: &ConsoleDock| dock.controller.state.expanded_id;
+    let id = |dock: &ConsoleDock| dock.controller.state.entries[pressed].id;
+    rig.dock
+        .read_with(rig.cx, |dock, _| assert_eq!(opened(dock), Some(id(dock))));
 }
 
 #[gpui::test]

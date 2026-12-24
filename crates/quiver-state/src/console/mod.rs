@@ -1,6 +1,5 @@
 pub mod build_info;
 mod commands;
-mod commands_for;
 mod console_effect;
 mod controller;
 mod entries;
@@ -8,6 +7,7 @@ mod exec;
 pub mod frames;
 mod history;
 mod raw_lines;
+mod reading;
 mod ring;
 mod rows;
 mod state;
@@ -16,7 +16,6 @@ mod timer_kind;
 mod versions;
 
 pub use commands::{complete_line, parse_commands, render_help, Completion, ConsoleCommand};
-pub use commands_for::CommandsFor;
 pub use console_effect::ConsoleEffect;
 pub use controller::{ConsoleController, FLUSH_MS};
 pub use entries::{ConsoleEntry, NewEntry, Note, Stream, StreamState, Support, Tone};

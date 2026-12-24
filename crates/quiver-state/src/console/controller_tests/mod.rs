@@ -38,6 +38,7 @@ struct Rig {
     c: ConsoleController,
     sockets: Vec<(u64, String, bool)>,
     execs: Vec<(u64, String, bool)>,
+    read: u64,
     versions_asked: usize,
     commands_asked: usize,
     timers: Vec<TimerKind>,
@@ -50,8 +51,13 @@ impl Rig {
     ) {
         for e in effects {
             match e {
-                ConsoleEffect::FetchVersions { .. } => self.versions_asked += 1,
-                ConsoleEffect::FetchCommands { .. } => self.commands_asked += 1,
+                ConsoleEffect::FetchVersions { read } => {
+                    self.versions_asked += 1;
+                    self.read = read;
+                }
+                ConsoleEffect::FetchCommands { .. } | ConsoleEffect::FetchHelp { .. } => {
+                    self.commands_asked += 1
+                }
                 ConsoleEffect::OpenStream { path, attempt } => {
                     self.sockets.push((attempt, path, false))
                 }
@@ -85,16 +91,11 @@ impl Rig {
         &mut self,
         versions: CoreVersions,
     ) {
-        let epoch = self.c.epoch;
-        let fx = self.c.on_versions(epoch, Some(versions));
-        let wants_commands = fx
-            .iter()
-            .any(|e| matches!(e, ConsoleEffect::FetchCommands { .. }));
+        let fx = self.c.on_versions(self.read, Some(versions));
+        let wants_commands = fx.contains(&ConsoleEffect::FetchCommands { read: self.read });
         self.apply(fx);
         if wants_commands {
-            let fx = self
-                .c
-                .on_commands(epoch, Some(table()), CommandsFor::Completion);
+            let fx = self.c.on_commands(self.read, Some(table()));
             self.apply(fx);
         }
     }
@@ -148,7 +149,7 @@ impl Rig {
         &mut self,
         line: &str,
     ) {
-        let fx = self.c.submit(line, 1_791_122_529_000);
+        let fx = self.c.submit(line, 1_791_122_529_000).unwrap_or_default();
         self.apply(fx);
     }
 

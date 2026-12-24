@@ -188,24 +188,30 @@ fn a_frame_that_cannot_be_read_shows_once_however_often_it_is_replayed() {
 }
 
 #[test]
-fn it_is_reconnecting_from_the_loss_of_the_core_until_it_is_back() {
-    let mut rig = Rig::default();
-    let mut seen = Vec::new();
+fn it_is_reconnecting_from_the_loss_until_the_first_frame() {
+    let mut rig = live();
+    let mut seen = vec![rig.c.is_reconnecting()];
+    let mut look = |rig: &Rig| seen.push(rig.c.is_reconnecting());
+    rig.sync("local", false);
+    look(&rig);
     rig.sync("local", true);
-    rig.learn(supported());
-    for (host, is_ready) in [
-        ("local", true),
-        ("local", false),
-        ("local", false),
-        ("local", true),
-        ("local", false),
-        ("remote", true),
-        ("remote", false),
-    ] {
-        rig.sync(host, is_ready);
-        seen.push(rig.c.is_reconnecting());
-    }
-    assert_eq!(seen, [false, true, true, false, true, false, false]);
+    look(&rig);
+    rig.drop_socket(1);
+    look(&rig);
+    rig.backoff();
+    look(&rig);
+    rig.c.stream_opened(rig.sockets[2].0);
+    look(&rig);
+    rig.sync("local", false);
+    look(&rig);
+    rig.sync("remote", true);
+    look(&rig);
+    rig.sync("remote", false);
+    look(&rig);
+    assert_eq!(
+        seen,
+        [false, true, true, true, true, false, true, false, false]
+    );
 }
 
 #[test]

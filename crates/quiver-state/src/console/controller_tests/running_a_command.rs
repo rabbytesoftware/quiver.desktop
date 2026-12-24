@@ -118,16 +118,6 @@ fn a_connection_that_ends_before_an_exit_frame_stops_counting_as_running() {
 }
 
 #[test]
-fn refuses_to_run_on_a_daemon_known_to_have_no_console_and_says_so() {
-    let mut rig = Rig::default();
-    rig.sync("local", true);
-    rig.learn(legacy());
-    rig.submit("list");
-    assert!(rig.execs.is_empty());
-    assert_eq!(rig.texts().last().map(String::as_str), Some("Unsupported"));
-}
-
-#[test]
 fn still_tries_when_it_has_not_heard_from_the_daemon_yet() {
     let mut rig = Rig::default();
     rig.sync("local", true);

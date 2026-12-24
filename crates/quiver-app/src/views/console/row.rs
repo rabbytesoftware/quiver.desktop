@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, list, px, AnyElement, Context, Window};
+use gpui::{div, list, px, AnyElement, Context, Pixels, Window};
 use quiver_platform::clock::offset_ms;
 use quiver_state::console::{
     json_lines, ConsoleEntry, ConsoleRow, JsonLine, LogRecord, NewEntry, PartTone, RowLook,
@@ -23,7 +23,7 @@ impl ConsoleDock {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         self.log.follow(&self.controller.state);
-        self.show_what_was_opened(cx);
+        self.hold_what_was_pressed(cx);
         let state = &self.controller.state;
         let count = format!("{} lines", state.entries.len());
         let lines = match state.support {
@@ -95,26 +95,32 @@ impl ConsoleDock {
             .into_any_element()
     }
 
-    fn show_what_was_opened(
+    fn hold_what_was_pressed(
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        let Some(id) = self.just_opened.take() else {
+        let Some(pressed) = self.pressed.take() else {
             return;
         };
         let dock = cx.entity();
-        cx.defer(move |cx| dock.update(cx, |dock, cx| dock.bring_into_view(id, cx)));
+        cx.defer(move |cx| dock.update(cx, |dock, cx| dock.hold(pressed, cx)));
     }
 
-    fn bring_into_view(
+    fn hold(
         &mut self,
-        id: u64,
+        (id, stood): (u64, Pixels),
         cx: &mut Context<Self>,
     ) {
-        if let Some(index) = self.controller.state.index_of(id) {
-            self.log.bring_into_view(index);
-            cx.notify();
-        }
+        let state = &self.controller.state;
+        let Some(index) = state.index_of(id) else {
+            return;
+        };
+        let is_open = state.expanded_id == Some(id);
+        self.log.put(index, |room_below| match is_open {
+            true => stood.min(room_below).max(px(0.0)),
+            false => stood,
+        });
+        cx.notify();
     }
 
     fn open_line(
@@ -123,13 +129,20 @@ impl ConsoleDock {
         cx: &mut Context<Self>,
     ) {
         let state = &mut self.controller.state;
+        let Some(index) = state.index_of(id) else {
+            return;
+        };
+        let stood = self.log.from_the_head(index).unwrap_or_default();
         let open_before = state.expanded_id.filter(|open| *open != id);
         state.toggle_expanded(id);
-        if let Some(index) = open_before.and_then(|open| state.index_of(open)) {
-            self.log.measure_again(index);
+        if let Some(before) = open_before.and_then(|open| state.index_of(open)) {
+            self.log.measure_again(before);
         }
+        if stood <= px(0.0) {
+            self.log.begin_at(index);
+        }
+        self.pressed = Some((id, stood.max(px(0.0))));
         self.log.keep_place();
-        self.just_opened = state.expanded_id;
         cx.notify();
     }
 }

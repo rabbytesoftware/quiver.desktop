@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 use gpui::prelude::*;
 use gpui::{
-    div, AnyWindowHandle, Context, Entity, Focusable, Render, Subscription, Task, WeakFocusHandle,
-    Window,
+    div, AnyWindowHandle, Context, Entity, Focusable, Pixels, Render, Subscription, Task,
+    WeakFocusHandle, Window,
 };
 use quiver_core_client::console::ConsoleExecManager;
 use quiver_state::console::{ConsoleController, ConsoleEffect, Support, TimerKind};
@@ -36,7 +36,7 @@ pub struct ConsoleDock {
     controller: ConsoleController,
     input: Entity<InputState>,
     log: LogList,
-    just_opened: Option<u64>,
+    pressed: Option<(u64, Pixels)>,
     running: Arc<ConsoleExecManager>,
     commands: HashMap<u64, Task<()>>,
     streams: HashMap<u64, Task<()>>,
@@ -79,7 +79,7 @@ impl ConsoleDock {
             controller: ConsoleController::default(),
             input,
             log: LogList::new(),
-            just_opened: None,
+            pressed: None,
             running: services.console.clone(),
             commands: HashMap::new(),
             streams: HashMap::new(),

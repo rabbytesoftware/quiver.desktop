@@ -5,7 +5,7 @@ const LONGEST_LINE: usize = 1 << 20;
 const ESCAPE_STARTS: char = '\u{1b}';
 const ESCAPE: &str = "\u{1b}[";
 
-fn clean(text: &str) -> String {
+fn without_sequences(text: &str) -> String {
     let mut shown = String::with_capacity(text.len());
     let mut rest = text;
     while let Some((before, sequence)) = rest.split_once(ESCAPE) {
@@ -17,7 +17,17 @@ fn clean(text: &str) -> String {
         rest = ended.unwrap_or(sequence);
     }
     shown.push_str(rest);
-    last_state(&shown).to_owned()
+    shown
+}
+
+fn clean(text: &str) -> String {
+    last_state(&without_sequences(text)).to_owned()
+}
+
+fn shows_something(text: &str) -> bool {
+    let shown = without_sequences(text);
+    let before_a_cut_sequence = shown.split(ESCAPE_STARTS).next();
+    before_a_cut_sequence.is_some_and(|text| !text.is_empty())
 }
 
 fn after_sequence(sequence: &str) -> Option<&str> {
@@ -36,7 +46,7 @@ fn forget_what_was_rewritten(line: &mut String) {
     let Some((_, last)) = written.rsplit_once('\r') else {
         return;
     };
-    if !last.starts_with(ESCAPE_STARTS) {
+    if shows_something(last) {
         line.drain(..written.len() - last.len());
     }
 }
@@ -216,6 +226,22 @@ mod tests {
             let shown: Vec<NewEntry> = steps.flat_map(|step| step.entries).collect();
             assert_eq!(shown, [out(Stream::Stdout, "50%")], "{frames:?}");
         }
+    }
+
+    #[test]
+    fn a_rewrite_that_begins_with_a_sequence_drops_what_stood_there() {
+        let mut run = ExecOutput::default();
+        for (data, held) in [
+            ("40%\r\u{1b}", "40%\r\u{1b}"),
+            ("[K", "40%\r\u{1b}[K"),
+            ("50%", "\u{1b}[K50%"),
+            ("\r\u{1b}[K60%", "\u{1b}[K60%"),
+            ("\r\u{1b}[0m", "\u{1b}[K60%\r\u{1b}[0m"),
+        ] {
+            assert_eq!(run.on_frame(&frame("stdout", data)), ExecStep::default());
+            assert_eq!(run.stdout, held);
+        }
+        assert_eq!(run.flush(), [out(Stream::Stdout, "60%")]);
     }
 
     #[test]

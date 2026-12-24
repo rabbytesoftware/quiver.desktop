@@ -19,11 +19,10 @@ fn strings(value: Option<&Value>) -> Vec<String> {
         .unwrap_or_default()
 }
 
-pub fn parse_commands(data: &Value) -> Vec<ConsoleCommand> {
-    let Some(list) = data.get("commands").and_then(Value::as_array) else {
-        return vec![];
-    };
-    list.iter()
+pub fn parse_commands(data: &Value) -> Option<Vec<ConsoleCommand>> {
+    let list = data.get("commands")?.as_array()?;
+    let commands = list
+        .iter()
         .filter(|item| item.is_object())
         .filter_map(|item| {
             let path = strings(item.get("path"));
@@ -45,8 +44,8 @@ pub fn parse_commands(data: &Value) -> Vec<ConsoleCommand> {
                 usage,
                 path,
             })
-        })
-        .collect()
+        });
+    Some(commands.collect())
 }
 
 pub fn render_help(commands: &[ConsoleCommand]) -> Vec<String> {
@@ -161,15 +160,18 @@ mod tests {
         let parsed = parse_commands(&json!({"commands":[
             {"path":["arrow","list"],"short":"List","usage":"arrow list [--json]"},
             {"path":["stop"]}, {"path":[]}, "junk", {"short":"no path"}
-        ]}));
+        ]}))
+        .unwrap();
         assert_eq!(parsed.len(), 2);
         assert_eq!(parsed[0].usage, "arrow list [--json]");
         assert_eq!(
             (parsed[1].usage.as_str(), parsed[1].short.as_str()),
             ("stop", "")
         );
-        assert!(parse_commands(&json!({"commands": 3})).is_empty());
-        assert!(parse_commands(&json!(null)).is_empty());
+        assert_eq!(parse_commands(&json!({"commands": []})), Some(vec![]));
+        for odd in [json!({"commands": 3}), json!({}), json!(null)] {
+            assert_eq!(parse_commands(&odd), None, "{odd}");
+        }
     }
 
     #[test]

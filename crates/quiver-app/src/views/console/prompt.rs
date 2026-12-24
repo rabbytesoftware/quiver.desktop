@@ -14,6 +14,7 @@ const PADDING_LEFT: f32 = 16.0;
 const PADDING_RIGHT: f32 = 12.0;
 const GAP: f32 = 10.0;
 const TEXT: f32 = 12.5;
+const ENTER: &str = "enter";
 
 impl ConsoleDock {
     pub(super) fn prompt(
@@ -67,6 +68,11 @@ impl ConsoleDock {
         let probe = probe("console.input", Kind::Input, "command", has_console, state);
         div()
             .debug_selector(|| "console.input".into())
+            .on_key_down(|event, _, cx| {
+                if event.keystroke.key == ENTER {
+                    cx.stop_propagation();
+                }
+            })
             .relative()
             .flex_1()
             .min_w_0()

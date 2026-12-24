@@ -17,10 +17,10 @@ Default-deny is the daemon's. Desktop's only policy is to send the line exactly 
 
 ## 2. Capability
 
-`GET /versions` (not under `/v0`) is read when a connection becomes ready, when the console opens and when the daemon says that it started again, and the list of commands after it. When either can't be read, a note says so, once, and both are asked for again after 1s doubling to 30s. A 404 is a daemon without features. The console is offered only when `features` contains `console.v1`:
+`GET /versions` (not under `/v0`) is read when a connection becomes ready, when the console opens and when the daemon says that it started again, and the list of commands after it. When either can't be read, a note says so, once, and both are asked for again after 1s doubling to 30s, as long as the console is open and the daemon is there. Only the newest reading is listened to. A 404 is a daemon without features. The console is offered only when `features` contains `console.v1`:
 
 - `supported`: the stream is open while the console is open; the prompt works.
-- `unsupported` (a reply without the flag): the panel has one line instead of the log, "This daemon has no console." A command is not sent. What it would say isn't seen either, because the log isn't drawn.
+- `unsupported` (a reply without the flag): the panel has one line instead of the log, "This daemon has no console." A line that is entered is not taken: it stays in the prompt.
 - `unknown` (no answer yet, or the daemon is unreachable): the prompt is offered and a command is tried; the daemon or the transport answers. Never shown as "unsupported" about a daemon that has not been heard from.
 
 ## 3. The build indicator
@@ -72,7 +72,7 @@ Opened with `level=debug` and, on reconnect, `since=<highest seq shown>`. Withou
 - **The replay is held until its `ready`**, then folded in together. Without one, no more than the newest 5000 frames are held. The connection counts as back with its first frame. A `ready` with `reset: true` means the daemon restarted (or `since` was newer than its newest record): the daemon lines already shown belong to another process and are discarded before the replay is shown, with a "Daemon restarted" note. The user's own commands and their output stay.
 - A replay begins when an attempt begins, so what a lost connection had only half sent is dropped and asked for again.
 - A record at or below the cursor is dropped, so a replay racing the live feed shows each line once.
-- A dropped connection is let go at once, so nothing it still sends is shown, and the next one starts from the cursor after a backoff (1s doubling to 30s). The console opens this stream itself and is the only one that opens it again. "Reconnecting…" stands right of the prompt from the loss on. This is also how a client that fell 256 records behind recovers: the daemon closes it with no frame at all (there are no `gap` frames), and the reconnect's `since` replays what it missed.
+- A dropped connection is let go at once, so nothing it still sends is shown, and the next one starts from the cursor after a backoff (1s doubling to 30s). The console opens this stream itself and is the only one that opens it again. "Reconnecting…" stands right of the prompt from the loss on. A stream that was silent for 30s is asked with a ping, and one that was silent for 60s is lost, as every stream of Core. This is also how a client that fell 256 records behind recovers: the daemon closes it with no frame at all (there are no `gap` frames), and the reconnect's `since` replays what it missed.
 - Switching connection stops the stream, discards the buffer and re-asks the new daemon.
 - A frame that does not decode is shown as raw text; nothing throws. It has no `seq`, so what was shown since the cursor is remembered (`raw_lines.rs`) and left out when a replay brings it again.
 
@@ -130,8 +130,9 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 ### Scrolling
 
 - The log stays at its newest line while the person is there. Once they scroll away it stays where they left it, and it
-  follows again when they are back at the end, or run a command. Opening a record keeps the place too, and scrolls
-  only as far as the record needs to be seen, or to its first line when it is taller than the log. A daemon that restarted
+  follows again when they are back at the end, or run a command. A record that is pressed stays
+  where it is. It moves only as far as it needs to be seen when it opens, to its first line when it is taller than the
+  log, and its first line comes to the top when it is closed from further down. A daemon that restarted
   starts the log again at its newest line.
 - The buffer holds 5000 entries, oldest dropped first, and only the lines in sight are drawn. Frames are read off the
   window's thread and folded in together every 50 ms.

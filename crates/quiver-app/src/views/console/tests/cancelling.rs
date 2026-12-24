@@ -1,11 +1,13 @@
 use gpui::TestAppContext;
+use quiver_state::saved_settings::in_memory_settings;
 use tokio::io::AsyncReadExt;
 use tokio::net::UnixListener;
+use tokio::runtime::Builder;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
 use super::rig::{Rig, NOW};
 use crate::demo::testing::local_socket;
-use crate::views::starting::testing::core_app;
+use crate::views::starting::testing::core_app_on;
 
 fn lines_asked_of(listener: UnixListener) -> UnboundedReceiver<String> {
     let (tell, asked) = unbounded_channel();
@@ -25,7 +27,12 @@ fn lines_asked_of(listener: UnixListener) -> UnboundedReceiver<String> {
 
 #[gpui::test]
 async fn a_command_cancelled_before_it_started_never_reaches_the_core(cx: &mut TestAppContext) {
-    let (app, _core) = core_app(cx);
+    let in_their_order = Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build();
+    let runtime = in_their_order.unwrap();
+    let (app, _core) = core_app_on(runtime, in_memory_settings(), cx);
     let socket = local_socket(cx);
     let runtime = app.read_with(cx, |model, _| model.handle().clone());
     let mut asked = {
@@ -34,7 +41,7 @@ async fn a_command_cancelled_before_it_started_never_reaches_the_core(cx: &mut T
     };
     let rig = Rig::of(app, cx);
     rig.dock.update(rig.cx, |dock, cx| {
-        let started = dock.controller.submit("first", NOW);
+        let started = dock.controller.submit("first", NOW).unwrap();
         dock.run_effects(started, cx);
         let cancelled = dock.controller.cancel_running();
         dock.run_effects(cancelled, cx);
@@ -44,7 +51,7 @@ async fn a_command_cancelled_before_it_started_never_reaches_the_core(cx: &mut T
         ("third", r#"{"line":"third"}"#),
     ] {
         rig.dock.update(rig.cx, |dock, cx| {
-            let started = dock.controller.submit(line, NOW);
+            let started = dock.controller.submit(line, NOW).unwrap();
             dock.run_effects(started, cx);
         });
         assert_eq!(asked.recv().await.unwrap(), wanted);

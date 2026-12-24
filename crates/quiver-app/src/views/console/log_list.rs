@@ -1,7 +1,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::{px, ListAlignment, ListOffset, ListState};
+use gpui::{px, ListAlignment, ListOffset, ListState, Pixels};
 use quiver_state::console::{ConsoleState, RowsChange, ShownRows};
 
 use super::place::Place;
@@ -60,21 +60,37 @@ impl LogList {
         self.place = Place::Settling;
     }
 
-    pub(super) fn bring_into_view(
-        &mut self,
+    pub(super) fn from_the_head(
+        &self,
+        index: usize,
+    ) -> Option<Pixels> {
+        let row = self.list.bounds_for_item(index)?;
+        Some(row.top() - self.list.viewport_bounds().top())
+    }
+
+    pub(super) fn begin_at(
+        &self,
         index: usize,
     ) {
-        let Some(row) = self.list.bounds_for_item(index) else {
+        self.list.scroll_to(ListOffset {
+            item_ix: index,
+            offset_in_item: px(0.0),
+        });
+    }
+
+    pub(super) fn put(
+        &mut self,
+        index: usize,
+        wanted: impl Fn(Pixels) -> Pixels,
+    ) {
+        let (Some(row), Some(stands)) =
+            (self.list.bounds_for_item(index), self.from_the_head(index))
+        else {
             return;
         };
-        let view = self.list.viewport_bounds();
-        let (below_the_foot, below_the_head) =
-            (row.bottom() - view.bottom(), row.top() - view.top());
-        let distance = below_the_foot.max(px(0.0)).min(below_the_head);
-        if distance != px(0.0) {
-            self.list.scroll_by(distance);
-            self.keep_place();
-        }
+        let room_below = self.list.viewport_bounds().size.height - row.size.height;
+        self.list.scroll_by(stands - wanted(room_below));
+        self.keep_place();
     }
 
     pub(super) fn measure_again(

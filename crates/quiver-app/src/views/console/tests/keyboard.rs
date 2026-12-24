@@ -1,5 +1,5 @@
 use gpui::{Context, TestAppContext};
-use quiver_state::console::{ConsoleCommand, ConsoleEffect, NewEntry, Note, Tone};
+use quiver_state::console::{ConsoleCommand, ConsoleEffect, NewEntry, Note, Support, Tone};
 
 use super::rig::{Rig, NOW};
 use crate::model::AppModel;
@@ -91,6 +91,19 @@ fn a_command_brought_back_and_changed_is_kept_like_any_other_draft(cx: &mut Test
 }
 
 #[gpui::test]
+fn a_core_without_a_console_leaves_the_line_in_the_prompt(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    let before = rig.count();
+    rig.dock.update(rig.cx, |dock, _| {
+        dock.controller.state.support = Support::Unsupported;
+    });
+    rig.write("list");
+    tap("enter", rig.cx);
+    assert_eq!((rig.written(), rig.count()), ("list".into(), before));
+}
+
+#[gpui::test]
 fn another_host_never_gets_what_was_written_for_the_one_before(cx: &mut TestAppContext) {
     let mut rig = Rig::new(cx);
     rig.open();
@@ -135,7 +148,7 @@ fn ctrl_c_ends_what_runs_and_says_nothing_when_nothing_does(cx: &mut TestAppCont
     tap("ctrl-c", rig.cx);
     assert_eq!(rig.count(), before);
     rig.dock.update(rig.cx, |dock, cx| {
-        let started = dock.controller.submit("list", 0);
+        let started = dock.controller.submit("list", 0).unwrap();
         let line = "list".into();
         assert_eq!(started, [ConsoleEffect::StartExec { run: 0, line }]);
         cx.notify();

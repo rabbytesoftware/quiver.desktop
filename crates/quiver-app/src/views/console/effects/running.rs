@@ -16,7 +16,9 @@ impl ConsoleDock {
         cx: &mut Context<Self>,
     ) {
         let line = self.input.read(cx).value();
-        let effects = self.controller.submit(&line, (self.now_ms)());
+        let Some(effects) = self.controller.submit(&line, (self.now_ms)()) else {
+            return;
+        };
         self.write(String::new(), window, cx);
         self.run_effects(effects, cx);
     }
