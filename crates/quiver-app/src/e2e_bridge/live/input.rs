@@ -18,10 +18,6 @@ fn target(id: &str) -> Result<Target, String> {
     })
 }
 
-pub fn check_in_sight(id: &str) -> Result<(), String> {
-    os_mouse::check_in_sight(&target(id)?)
-}
-
 pub fn hover(id: &str) -> Result<(), String> {
     os_mouse::move_to(&target(id)?)
 }

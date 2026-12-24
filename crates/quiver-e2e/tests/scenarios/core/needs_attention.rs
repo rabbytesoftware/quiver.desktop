@@ -11,13 +11,18 @@ use crate::support::events::process_end::end_of;
 use crate::support::events::wait::{within, SHORT};
 use crate::support::home::Home;
 use crate::support::lifecycle::{execute, install};
-use crate::support::procs::alive;
+use crate::support::procs::kill;
 
-fn keep_as_an_older_core_did(home: &Home) {
+fn give_its_number_to_another(
+    home: &Home,
+    own: u32,
+    other: u32,
+) {
     let store = home.quiver().join("state").join("events");
     let done = Command::new("python3")
         .arg(required("QUIVER_E2E_WITHOUT_BIRTHS"))
         .arg(store)
+        .args([own.to_string(), other.to_string()])
         .output()
         .expect("run python3");
     let said = String::from_utf8_lossy(&done.stderr);
@@ -26,7 +31,7 @@ fn keep_as_an_older_core_did(home: &Home) {
 
 #[tokio::test]
 #[ignore = "runs only in the E2E box"]
-async fn an_arrow_core_is_not_sure_of_asks_for_attention() {
+async fn an_arrow_whose_number_another_has_asks_for_attention() {
     let env = Env::load("needs_attention");
     let supervised = required("QUIVER_E2E_FIXTURE_NS");
     let home = Home::fresh(&env, "needs_attention");
@@ -42,8 +47,15 @@ async fn an_arrow_core_is_not_sure_of_asks_for_attention() {
     assert_eq!(cores.len(), 1, "{cores:?}");
     app.quit().await;
     within("Core to end", SHORT, end_of(cores[0])).await;
-    assert!(alive(pid), "the arrow ended with Core");
-    keep_as_an_older_core_did(&home);
+    kill(pid);
+    within("the arrow's process to end", SHORT, end_of(pid)).await;
+    let mut stranger = tokio::process::Command::new("sleep")
+        .arg("3000")
+        .kill_on_drop(true)
+        .spawn()
+        .expect("start a stranger");
+    let other = stranger.id().expect("its number");
+    give_its_number_to_another(&home, pid, other);
 
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;
@@ -53,5 +65,13 @@ async fn an_arrow_core_is_not_sure_of_asks_for_attention() {
         .await;
     app.shot("needs-attention").await;
     app.click(&format!("sidebar.row.{supervised}")).await;
-    app.node("arrow.action.stop").await;
+    app.click("arrow.action.stop").await;
+    app.node("arrow.notice").await;
+    app.shot("stop-refused").await;
+    wait_arrow(&core, &arrow, "detached again", |arrow| {
+        arrow.state == "detached"
+    })
+    .await;
+    let ended = stranger.try_wait().expect("look at the stranger");
+    assert_eq!(ended, None, "a stranger was ended");
 }

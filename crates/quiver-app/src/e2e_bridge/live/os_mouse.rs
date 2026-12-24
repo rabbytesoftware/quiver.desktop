@@ -85,7 +85,7 @@ fn read(
     value.ok_or_else(|| format!("no {key} in xwininfo output"))
 }
 
-pub fn check_in_sight(target: &Target) -> Result<(), String> {
+fn check_in_sight(target: &Target) -> Result<(), String> {
     let place = window_info(&window_titled(&target.window)?)?;
     let (width, height) = (read(&place, "Width")?, read(&place, "Height")?);
     let (x, y) = target.pixel();
@@ -107,6 +107,7 @@ fn to_screen(target: &Target) -> Result<(String, String), String> {
 }
 
 pub fn move_to(target: &Target) -> Result<(), String> {
+    check_in_sight(target)?;
     let (sx, sy) = to_screen(target)?;
     xdotool(&["mousemove", &sx, &sy]).map(drop)
 }

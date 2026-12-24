@@ -1,5 +1,5 @@
 use super::commands::{Command, Reply};
-use super::{input, logs, screenshot, StateSnapshot};
+use super::{logs, screenshot, StateSnapshot};
 use async_trait::async_trait;
 use quiver_e2e::protocol::{Node, Tree};
 use quiver_e2e::server::Driver;
@@ -38,17 +38,26 @@ impl GpuiDriver {
         }
     }
 
-    async fn in_sight(
+    async fn once_painted(
         &self,
-        id: &str,
+        act: impl Fn(Reply) -> Command,
     ) -> Result<(), String> {
         let mut frames = self.frames.clone();
-        let shown =
-            async { while input::check_in_sight(id).is_err() && frames.changed().await.is_ok() {} };
-        match tokio::time::timeout(ANSWER_WITHIN, shown).await {
-            Ok(()) => Ok(()),
-            Err(_) => input::check_in_sight(id),
-        }
+        let mut refused = "nothing was painted".to_owned();
+        let acting = async {
+            loop {
+                frames.mark_unchanged();
+                match self.ask(&act).await {
+                    Ok(()) => return,
+                    Err(reason) => refused = reason,
+                }
+                if frames.changed().await.is_err() {
+                    std::future::pending::<()>().await;
+                }
+            }
+        };
+        let acted = tokio::time::timeout(ANSWER_WITHIN, acting).await;
+        acted.map_err(|_| refused)
     }
 
     async fn next_frame(&self) -> Result<(), String> {
@@ -124,27 +133,34 @@ impl Driver for GpuiDriver {
         id: &str,
         double: bool,
     ) -> Result<(), String> {
-        self.in_sight(id).await?;
-        let id = id.to_string();
-        self.ask(|reply| Command::Click { id, double, reply }).await
+        self.once_painted(|reply| Command::Click {
+            id: id.to_owned(),
+            double,
+            reply,
+        })
+        .await
     }
 
     async fn hover(
         &self,
         id: &str,
     ) -> Result<(), String> {
-        self.in_sight(id).await?;
-        let id = id.to_string();
-        self.ask(|reply| Command::Hover { id, reply }).await
+        self.once_painted(|reply| Command::Hover {
+            id: id.to_owned(),
+            reply,
+        })
+        .await
     }
 
     async fn right_click(
         &self,
         id: &str,
     ) -> Result<(), String> {
-        self.in_sight(id).await?;
-        let id = id.to_string();
-        self.ask(|reply| Command::RightClick { id, reply }).await
+        self.once_painted(|reply| Command::RightClick {
+            id: id.to_owned(),
+            reply,
+        })
+        .await
     }
 
     async fn os_key(
@@ -190,10 +206,13 @@ impl Driver for GpuiDriver {
         dx: f32,
         dy: f32,
     ) -> Result<(), String> {
-        self.in_sight(id).await?;
-        let id = id.to_string();
-        self.ask(|reply| Command::Scroll { id, dx, dy, reply })
-            .await
+        self.once_painted(|reply| Command::Scroll {
+            id: id.to_owned(),
+            dx,
+            dy,
+            reply,
+        })
+        .await
     }
 
     async fn state(&self) -> Value {
