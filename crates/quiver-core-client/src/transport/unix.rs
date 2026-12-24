@@ -1,4 +1,5 @@
 use std::io;
+use std::path::Path;
 use std::time::Duration;
 
 use ::http::{Request, Response};
@@ -22,14 +23,19 @@ impl UnixTransport {
     async fn connect(&self) -> Result<UnixStream, Error> {
         UnixStream::connect(&self.socket_path)
             .await
-            .map_err(|error| failure_of(&error))
+            .map_err(|error| self.failure_of(&error))
     }
-}
 
-fn failure_of(error: &io::Error) -> Error {
-    match error.kind() {
-        io::ErrorKind::WouldBlock => Error::Busy(error.to_string()),
-        _ => Error::Connect(error.to_string()),
+    fn failure_of(
+        &self,
+        error: &io::Error,
+    ) -> Error {
+        let is_there = || Path::new(&self.socket_path).exists();
+        match error.kind() {
+            io::ErrorKind::WouldBlock => Error::Busy(error.to_string()),
+            io::ErrorKind::ConnectionRefused if is_there() => Error::Busy(error.to_string()),
+            _ => Error::Connect(error.to_string()),
+        }
     }
 }
 

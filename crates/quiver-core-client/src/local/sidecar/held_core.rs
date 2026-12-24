@@ -1,16 +1,16 @@
 use super::core_process::CoreProcess;
-use super::phase::Phase;
+use super::known_phase::KnownPhase;
 
 pub(super) struct HeldCore {
     pub process: Box<dyn CoreProcess>,
-    pub phase: Phase,
+    pub phase: KnownPhase,
 }
 
 impl HeldCore {
     pub fn just_started(process: Box<dyn CoreProcess>) -> Self {
         Self {
             process,
-            phase: Phase::default(),
+            phase: KnownPhase::default(),
         }
     }
 }

@@ -46,6 +46,7 @@ impl Transport for Computer {
         match socket {
             Socket::Answers => Ok(Response::new(Vec::new())),
             Socket::Refuses => Err(Error::Connect("refused".into())),
+            Socket::Busy => Err(Error::Busy("held".into())),
             Socket::Silent => pending().await,
         }
     }

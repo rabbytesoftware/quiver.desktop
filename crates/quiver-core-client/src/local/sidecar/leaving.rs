@@ -5,19 +5,18 @@ use tokio::time::{sleep, timeout};
 
 use super::core_slot::CoreSlot;
 use super::farewell::Farewell;
-use super::hearing::Reply;
+use super::hearing::{Overheard, Reply};
 use super::held_core::HeldCore;
 use super::phase::Phase;
 use super::process::{health, request_shutdown};
 use super::LOOK_AGAIN;
-use crate::transport::Transport;
 
 const QUITS_WITHIN: Duration = Duration::from_secs(10);
 
 #[derive(Clone)]
 pub(super) struct Leaving {
     core: CoreSlot,
-    transport: Arc<dyn Transport>,
+    socket: Arc<Overheard>,
     farewell: Arc<Mutex<Farewell>>,
     asking: Arc<tokio::sync::Mutex<()>>,
 }
@@ -25,11 +24,11 @@ pub(super) struct Leaving {
 impl Leaving {
     pub fn of(
         core: CoreSlot,
-        transport: Arc<dyn Transport>,
+        socket: Arc<Overheard>,
     ) -> Self {
         Self {
             core,
-            transport,
+            socket,
             farewell: Arc::new(Mutex::new(Farewell::begun_now())),
             asking: Arc::default(),
         }
@@ -50,16 +49,18 @@ impl Leaving {
 
     pub async fn ask(&self) -> Option<Reply> {
         let _asking = self.asking.lock().await;
+        self.look();
         if !self.is_request_due() {
             return None;
         }
-        let reply = request_shutdown(&*self.transport).await;
+        let reply = request_shutdown(&self.socket).await;
         log::debug!("[local] asked quiver.core to shut down: {reply:?}");
         self.farewell().asked(reply);
         if reply == Reply::Good {
             log::info!("[local] quiver.core shuts down");
             self.core.close();
         }
+        self.look();
         self.is_request_due().then_some(reply)
     }
 
@@ -67,7 +68,7 @@ impl Leaving {
         while self.core.is_running() {
             self.ask().await;
             if self.core.phase() == Phase::Migrating {
-                health(&*self.transport).await;
+                health(&self.socket).await;
             }
             self.kill_if_overdue();
             sleep(LOOK_AGAIN).await;
@@ -95,11 +96,14 @@ impl Leaving {
         self.kill();
     }
 
+    fn look(&self) {
+        let phase = self.core.phase();
+        self.farewell().seen_in(phase);
+    }
+
     fn is_request_due(&self) -> bool {
         let phase = self.core.phase();
-        let mut farewell = self.farewell();
-        farewell.seen_in(phase);
-        farewell.is_request_due(phase)
+        self.farewell().is_request_due(phase)
     }
 
     fn kill_if_overdue(&self) {

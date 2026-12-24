@@ -5,8 +5,9 @@ use std::time::Duration;
 use ::http::{Request, Response};
 use async_trait::async_trait;
 
-use super::listener::Listener;
+use super::reply::Reply;
 use crate::local::sidecar::core_slot::CoreSlot;
+use crate::local::sidecar::known_phase::KnownPhase;
 use crate::transport::{StreamResponse, Transport, WsStream};
 use crate::Result;
 
@@ -23,14 +24,34 @@ impl Overheard {
         Self { transport, cores }
     }
 
+    pub async fn ask(
+        &self,
+        method: &str,
+        path: &str,
+        within: Duration,
+    ) -> Reply {
+        let asked = self.those_held();
+        let reply = Reply::to(method, path, within, &*self.transport).await;
+        asked.iter().for_each(|core| core.hear(reply));
+        reply
+    }
+
     async fn hear<T>(
         &self,
-        asked: impl Future<Output = Result<T>> + Send,
+        question: impl Future<Output = Result<T>> + Send,
     ) -> Result<T> {
-        let listener = Listener::beside(&self.cores);
-        let answer = asked.await;
-        listener.hears(&answer);
+        let asked = self.those_held();
+        let answer = question.await;
+        let reply = answer
+            .as_ref()
+            .map_or_else(Reply::of_error, |_| Reply::Good);
+        asked.iter().for_each(|core| core.hear(reply));
         answer
+    }
+
+    fn those_held(&self) -> Vec<KnownPhase> {
+        let cores = self.cores.iter();
+        cores.filter_map(CoreSlot::known_phase).collect()
     }
 }
 
@@ -59,3 +80,6 @@ impl Transport for Overheard {
             .await
     }
 }
+
+#[cfg(test)]
+mod tests;

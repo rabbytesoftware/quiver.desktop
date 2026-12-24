@@ -51,7 +51,7 @@ async fn what_a_core_says_is_told_from_a_refusal_and_from_silence() {
         (Peer::Absent, Reply::Refused),
         (Peer::Hung, Reply::Silent),
     ] {
-        let peer = StubTransport(peer);
+        let peer = Overheard::by(Default::default(), Arc::new(StubTransport(peer)));
         assert_eq!(health(&peer).await, reply);
         assert_eq!(request_shutdown(&peer).await, reply);
     }

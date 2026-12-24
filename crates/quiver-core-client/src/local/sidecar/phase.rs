@@ -15,6 +15,7 @@ impl Phase {
         reply: Reply,
     ) -> Self {
         match (self, reply) {
+            (unchanged, Reply::Busy) => unchanged,
             (Self::Closing, _) | (Self::Migrating | Self::Serving, Reply::Refused) => Self::Closing,
             (Self::Starting, Reply::Refused) => Self::Starting,
             (Self::Starting | Self::Migrating, Reply::Silent) => Self::Migrating,
@@ -26,7 +27,7 @@ impl Phase {
         self,
         reply: Reply,
     ) -> bool {
-        self == Self::Serving && reply == Reply::Silent
+        self == Self::Serving && matches!(reply, Reply::Busy | Reply::Silent)
     }
 }
 
@@ -43,6 +44,7 @@ mod tests {
             (Reply::Good, [Serving, Serving, Serving, Closing]),
             (Reply::Bad, [Serving, Serving, Serving, Closing]),
             (Reply::Silent, [Migrating, Migrating, Serving, Closing]),
+            (Reply::Busy, [Starting, Migrating, Serving, Closing]),
             (Reply::Refused, [Starting, Closing, Closing, Closing]),
         ] {
             assert_eq!(EACH.map(|phase| phase.after(reply)), after, "{reply:?}");
@@ -51,8 +53,10 @@ mod tests {
 
     #[test]
     fn only_a_silent_core_that_had_answered_hangs() {
-        let hangs = EACH.map(|phase| phase.hangs_with(Reply::Silent));
-        assert_eq!(hangs, [false, false, true, false]);
+        for reply in [Reply::Busy, Reply::Silent] {
+            let hangs = EACH.map(|phase| phase.hangs_with(reply));
+            assert_eq!(hangs, [false, false, true, false], "{reply:?}");
+        }
         for reply in [Reply::Good, Reply::Bad, Reply::Refused] {
             assert!(!Serving.hangs_with(reply), "{reply:?}");
         }

@@ -5,18 +5,19 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::{ChildStderr, ChildStdout};
 use tokio::sync::mpsc;
 
-use super::hearing::Reply;
-use crate::transport::Transport;
+use super::hearing::{Overheard, Reply};
 
 const ANSWERS_WITHIN: Duration = Duration::from_secs(2);
 const TAKES_WITHIN: Duration = Duration::from_secs(3);
 
-pub(super) async fn request_shutdown(transport: &dyn Transport) -> Reply {
-    Reply::to("POST", "/v0/system/shutdown", TAKES_WITHIN, transport).await
+pub(super) async fn request_shutdown(socket: &Overheard) -> Reply {
+    socket
+        .ask("POST", "/v0/system/shutdown", TAKES_WITHIN)
+        .await
 }
 
-pub(super) async fn health(transport: &dyn Transport) -> Reply {
-    Reply::to("GET", "/v0/health", ANSWERS_WITHIN, transport).await
+pub(super) async fn health(socket: &Overheard) -> Reply {
+    socket.ask("GET", "/v0/health", ANSWERS_WITHIN).await
 }
 
 #[derive(Debug)]

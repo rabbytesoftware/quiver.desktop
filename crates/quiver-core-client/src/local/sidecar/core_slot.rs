@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use super::hearing::Reply;
 use super::held_core::HeldCore;
+use super::known_phase::KnownPhase;
 use super::phase::Phase;
 
 #[derive(Clone, Default)]
@@ -27,29 +27,24 @@ impl CoreSlot {
         core.process.is_running().then_some(core)
     }
 
-    pub fn phase(&self) -> Phase {
-        let core = self.lock();
-        core.as_ref().map_or(Phase::Closing, |core| core.phase)
+    pub fn known_phase(&self) -> Option<KnownPhase> {
+        self.lock().as_ref().map(|core| core.phase.clone())
     }
 
-    pub fn hear(
-        &self,
-        reply: Reply,
-    ) {
-        if let Some(core) = self.lock().as_mut() {
-            core.phase = core.phase.after(reply);
-        }
+    pub fn phase(&self) -> Phase {
+        let known = self.known_phase();
+        known.map_or(Phase::Closing, |phase| phase.now())
     }
 
     pub fn close(&self) {
-        if let Some(core) = self.lock().as_mut() {
-            core.phase = Phase::Closing;
+        if let Some(phase) = self.known_phase() {
+            phase.close();
         }
     }
 
     pub fn kill(&self) {
+        self.close();
         if let Some(core) = self.lock().as_mut() {
-            core.phase = Phase::Closing;
             core.process.kill();
         }
     }

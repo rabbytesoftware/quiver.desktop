@@ -638,9 +638,11 @@ that already answered belongs to somebody else.
   Retry and a switch end it only after the whole minute.
 - A Core that never opened its socket refuses because it is still starting. It is asked again until it can take the
   request.
-- Every question to the local Core feeds that rule, whoever asks it: `Overheard` is the only way to its socket. A
-  question that is dropped before its answer counts as silence, for a socket that is closed refuses at once. A pipe
-  that is busy on Windows is held by somebody, so it is silent too.
+- Every question to the local Core feeds that rule, whoever asks it: `Overheard` is the only way to its socket. An
+  answer counts for the Core that was asked, not for one started since. A question that was dropped says nothing.
+- A socket that is there and takes nobody is busy, not closed: a pipe whose places are all taken on Windows, a full
+  queue on macOS (which refuses) and on Linux (which says that it would block). A Core removes the file of its socket
+  when it closes. A request to stop that met a busy socket was not sent, so it is sent again.
 - Nobody is asked to shut down again after a refusal. Whoever answers then may be somebody else's.
 - Something that answers is never a reason to kill. When ours has ended, whoever answers is adopted.
 - Whether ours still runs is looked at before it is asked to shut down. After a crash, or after its own update, the
