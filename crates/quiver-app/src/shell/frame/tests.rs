@@ -1,3 +1,6 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gpui::{
     point, px, size, Entity, Modifiers, MouseButton, MouseExitEvent, Pixels, Point, TestAppContext,
     VisualTestContext,
@@ -9,6 +12,7 @@ use quiver_ui::{tell_in_alert, AlertNotice, AlertSight};
 
 use crate::model::{AppModel, Route};
 use crate::shell::testing::{let_it_slide, move_to, open, press, shell_of, tap, HEIGHT, WIDTH};
+use crate::shell::PointerWatch;
 use crate::views::alert_in_hand::AlertInHand;
 
 const MOST_TAB_STOPS: usize = 100;
@@ -161,6 +165,27 @@ async fn a_press_on_the_page_and_a_pointer_that_leaves_the_window_send_the_card_
             modifiers: Modifiers::none(),
         });
         assert_eq!(shell_of(&app, cx).sidebar, expected, "left at {x}");
+    }
+}
+
+#[gpui::test]
+async fn a_peeking_sidebar_stays_while_the_pointer_is_seen_in_the_window_and_goes_with_it(
+    cx: &mut TestAppContext
+) {
+    let is_inside = Rc::new(Cell::new(true));
+    let seen = is_inside.clone();
+    cx.update(|cx| PointerWatch::install(cx, move |_| seen.get()));
+    let (app, cx) = open(cx).await;
+    hide_and_leave(&app, cx);
+    peek(&app, cx);
+    for (inside, expected) in [
+        (true, SidebarPresence::Peeking),
+        (false, SidebarPresence::Hidden),
+    ] {
+        is_inside.set(inside);
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        assert_eq!(shell_of(&app, cx).sidebar, expected);
     }
 }
 

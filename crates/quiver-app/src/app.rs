@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use gpui::{App, Application, Entity};
+use gpui::{App, Application, Entity, Window};
 use quiver_state::theme::ThemeMode;
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -12,6 +12,7 @@ use crate::services::motion;
 use crate::services::native_alert::NativeAlert;
 use crate::services::system_menu::NativeMenu;
 use crate::services::AppServices;
+use crate::shell::PointerWatch;
 use crate::window::{backing, open_main_window};
 
 pub fn run(
@@ -48,6 +49,9 @@ fn launch(
     crate::menu::install(cx);
     quiver_ui::install_menu(cx, NativeMenu);
     quiver_ui::install_alert(cx, NativeAlert);
+    if cfg!(windows) {
+        PointerWatch::install(cx, Window::is_window_hovered);
+    }
     if model.read(cx).demo {
         model.update(cx, |model, _| wear_environment(model));
     }

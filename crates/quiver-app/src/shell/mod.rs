@@ -4,6 +4,7 @@ mod mock_indicator;
 mod outlet;
 mod painted_side;
 mod peeking;
+mod pointer_watch;
 #[cfg(test)]
 pub(crate) mod testing;
 #[cfg(test)]
@@ -32,6 +33,7 @@ use toast::toast;
 use toast_keyboard::ToastKeyboard;
 
 pub use frame::page_card_corners;
+pub use pointer_watch::PointerWatch;
 pub use window_look::{system_mode, WindowLook};
 
 const PAGE: &str = "page";
