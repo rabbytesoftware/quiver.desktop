@@ -1,5 +1,4 @@
 use gpui::{App, Window, WindowAppearance};
-use quiver_platform::Tone;
 use quiver_state::shell::ThemePreference;
 use quiver_theme::Mode;
 use quiver_ui::{install, ActiveQuiver as _};
@@ -16,17 +15,6 @@ pub(super) fn mode_of(
         true => Mode::Dark,
         false => Mode::Light,
     }
-}
-
-pub fn tone_of(mode: Mode) -> Tone {
-    match mode {
-        Mode::Light => Tone::Light,
-        Mode::Dark => Tone::Dark,
-    }
-}
-
-pub fn tone(cx: &App) -> Tone {
-    tone_of(cx.quiver().mode)
 }
 
 pub(super) fn follow_system(

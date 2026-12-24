@@ -15,7 +15,6 @@ pub use backing::{backing, Backing};
 pub use closing::quitting::quit_soon;
 pub use closing::{close_window, ClosedBy};
 pub use main_window::{bring_main_forward, open_main_window};
-pub use mode::{tone, tone_of};
 pub use open::open_window;
 pub use placing::WindowMemory;
 pub use presenting::prepare;

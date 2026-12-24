@@ -28,6 +28,7 @@ mod release_vars;
 mod secrets;
 mod settings;
 pub(crate) mod termination;
+mod tone;
 
 pub use arrow_host::CoreUpstream;
 pub(crate) use arrow_windows::Arrival;
@@ -43,3 +44,4 @@ pub use lifecycle::{AppServices, ServicesConfig};
 pub use release_vars::{resolve_release_variables, BuildInfo, NativeReleaseSource, ReleaseSource};
 pub use secrets::KeyringSecrets;
 pub use settings::{FileKeyValue, FileSettings};
+pub use tone::tone_of;

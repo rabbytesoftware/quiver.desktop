@@ -14,12 +14,13 @@ use quiver_state::namespace::bare_namespace;
 use quiver_state::queries::arrow::fetch_arrow_detail;
 use quiver_state::queries::mutations::{Mutations, Variables};
 use quiver_state::sidebar::{arrow_menu_items, ArrowMenuItem};
-use quiver_ui::{ContextMenu, MenuItem};
+use quiver_ui::{ActiveQuiver as _, ContextMenu, MenuItem};
 
 use super::super::Sidebar;
 use crate::bridge::spawn_detached;
 use crate::model::{AppModel, Route};
 use crate::services::native_menu::{popup, MenuAnchor, MenuEntry, Picked};
+use crate::services::tone_of;
 
 /// How long the menu waits for the arrow's detail before it opens from the row's own facts.
 const DETAIL_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
@@ -98,7 +99,7 @@ impl Sidebar {
             return;
         };
         self.menu_busy = true;
-        let tone = crate::window::tone(cx);
+        let tone = tone_of(cx.quiver().mode);
         let tr = model.translator;
         let fallback = ArrowFacts {
             namespace: entry.namespace.clone(),

@@ -1,11 +1,11 @@
 use gpui::{Context, Subscription, Window};
 use quiver_platform::placement::SavedWindow;
-use quiver_ui::QuiverTheme;
+use quiver_ui::{ActiveQuiver as _, QuiverTheme};
 
 use super::blur::blur_behind;
-use super::mode::tone;
 use super::placing::after;
 use super::{WindowMemory, WindowPlan};
+use crate::services::tone_of;
 
 pub(super) struct WindowCare {
     memory: WindowMemory,
@@ -25,7 +25,7 @@ impl WindowCare {
             pages,
             ..
         } = plan;
-        blur_behind(window, backing, tone(cx));
+        blur_behind(window, backing, tone_of(cx.quiver().mode));
         let mut scale = window.scale_factor();
         let moved = cx.observe_window_bounds(window, move |care, window, cx| {
             care.place = after(care.place.take(), window, cx);
@@ -38,7 +38,7 @@ impl WindowCare {
             }
         });
         let recoloured = cx.observe_global_in::<QuiverTheme>(window, move |_, window, cx| {
-            blur_behind(window, backing, tone(cx));
+            blur_behind(window, backing, tone_of(cx.quiver().mode));
             window.refresh();
         });
         Self {
