@@ -49,3 +49,9 @@ The second review of 8674cd2f: its earlier points are fixed, three faults came w
 
 ## 18:47Z
 At 7500bab1: crates/quiver-ui/tests/behaviour/fields_in_view.rs now declares two types, `Host` and `NearTheEdge`. A file holds one type, test files too. Give the new one, with its test and helpers, a file of its own named after what it is. Then FINISHED with the new hash.
+
+## 18:50Z
+The rules review agrees with 7500bab1. Two small points are left.
+6. quiver-ui/src/style/tab_place.rs:19-41, `KeepsPlace`: when the inner place was registered before the outer one and the whole row goes while a control in it has the keyboard, the row that is gone takes the focus, the page does nothing, and Tab starts at the top. A place that is no longer drawn takes nothing. Test the removal of the whole row in both orders of registration.
+7. quiver-ui/src/lib.rs:97: a stray blank line splits the `pub use style::...` block.
+The design review is still being read; its points may follow. Then FINISHED with the new hash.
