@@ -66,7 +66,12 @@ impl Element for WrappedText {
                             window: &mut Window,
                             _: &mut App| {
             let shaped = ShapedText::of(text.words(), &look, window);
-            let rows = shaped.rows(known.width.or(offered(available.width, &shaped)));
+            let rows = shaped.rows(
+                known
+                    .width
+                    .or(offered(available.width, &shaped))
+                    .map(rounded),
+            );
             let widest = rows
                 .iter()
                 .map(|row| shaped.width_of(row))
@@ -104,13 +109,17 @@ impl Element for WrappedText {
     ) {
         let look = self.0.look(window);
         let shaped = ShapedText::of(self.0.words(), &look, window);
-        let rows = self.rows(bounds.size.width + ROUNDING, &shaped, &look, window);
+        let rows = self.rows(rounded(bounds.size.width), &shaped, &look, window);
         for (index, row) in rows.into_iter().enumerate() {
             let above = look.line_height * index as f32;
             let corner = bounds.origin + point(px(0.0), above);
             shaped.paint_row(row, corner, &look, window);
         }
     }
+}
+
+fn rounded(width: Pixels) -> Pixels {
+    width + ROUNDING
 }
 
 fn offered(
@@ -121,5 +130,155 @@ fn offered(
         AvailableSpace::Definite(width) => Some(width),
         AvailableSpace::MinContent => Some(shaped.longest_word()),
         AvailableSpace::MaxContent => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use gpui::prelude::*;
+    use gpui::{black, div, Context, Div, TestAppContext};
+
+    use super::*;
+
+    const ROOM: f32 = 397.0;
+    const LINE: f32 = 40.0;
+    const SMALLEST: f32 = 20.0;
+    const STEP: f32 = 0.13;
+    const SIZES: usize = 200;
+
+    struct Watched {
+        text: WrappedText,
+        place: Rc<Cell<Bounds<Pixels>>>,
+        rows: Rc<Cell<usize>>,
+    }
+
+    impl IntoElement for Watched {
+        type Element = Self;
+
+        fn into_element(self) -> Self {
+            self
+        }
+    }
+
+    impl Element for Watched {
+        type RequestLayoutState = ();
+        type PrepaintState = ();
+
+        fn id(&self) -> Option<ElementId> {
+            None
+        }
+
+        fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+            None
+        }
+
+        fn request_layout(
+            &mut self,
+            _: Option<&GlobalElementId>,
+            _: Option<&InspectorElementId>,
+            window: &mut Window,
+            cx: &mut App,
+        ) -> (LayoutId, ()) {
+            self.text.request_layout(None, None, window, cx)
+        }
+
+        fn prepaint(
+            &mut self,
+            _: Option<&GlobalElementId>,
+            _: Option<&InspectorElementId>,
+            bounds: Bounds<Pixels>,
+            _: &mut (),
+            window: &mut Window,
+            _: &mut App,
+        ) {
+            let look = self.text.0.look(window);
+            let shaped = ShapedText::of(self.text.0.words(), &look, window);
+            let rows = self
+                .text
+                .rows(rounded(bounds.size.width), &shaped, &look, window);
+            self.place.set(bounds);
+            self.rows.set(rows.len());
+        }
+
+        fn paint(
+            &mut self,
+            _: Option<&GlobalElementId>,
+            _: Option<&InspectorElementId>,
+            _: Bounds<Pixels>,
+            _: &mut (),
+            _: &mut (),
+            _: &mut Window,
+            _: &mut App,
+        ) {
+        }
+    }
+
+    struct Names {
+        name: &'static str,
+        size: f32,
+        place: Rc<Cell<Bounds<Pixels>>>,
+        rows: Rc<Cell<usize>>,
+        kept: Rc<Cell<Bounds<Pixels>>>,
+    }
+
+    impl Names {
+        fn title(&self) -> Div {
+            let text = TrackedText::new(self.name, self.size, LINE, -0.045 * self.size, black());
+            let watched = Watched {
+                text: WrappedText(text.wrap()),
+                place: self.place.clone(),
+                rows: self.rows.clone(),
+            };
+            let kept = self.kept.clone();
+            div()
+                .flex()
+                .items_center()
+                .on_children_prepainted(move |places, _, _| kept.set(places[0]))
+                .child(div().min_w_0().child(watched))
+        }
+    }
+
+    impl Render for Names {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            _: &mut Context<Self>,
+        ) -> impl IntoElement {
+            div()
+                .w(px(ROOM))
+                .flex()
+                .flex_col()
+                .child(self.title())
+                .child("below")
+        }
+    }
+
+    #[gpui::test]
+    fn the_rows_that_are_painted_have_their_place(cx: &mut TestAppContext) {
+        for name in [
+            "Terraria Server",
+            "Minecraft Server Of The North",
+            "Grafana",
+        ] {
+            for step in 0..SIZES {
+                let size = SMALLEST + STEP * step as f32;
+                let (place, kept) = (Rc::new(Cell::default()), Rc::new(Cell::default()));
+                let rows = Rc::new(Cell::new(0));
+                let shown = Names {
+                    name,
+                    size,
+                    place: place.clone(),
+                    rows: rows.clone(),
+                    kept: kept.clone(),
+                };
+                cx.add_window_view(|_, _| shown);
+                let painted = px(LINE) * rows.get() as f32;
+                let seen = (place.get().size.height, kept.get().size.height);
+                assert_eq!(seen, (painted, painted), "{name} at {size}");
+            }
+        }
     }
 }
