@@ -38,6 +38,10 @@ impl FakeStreamHandle {
         let _ = self.tx.send(StreamEvent::Closed(info));
     }
 
+    pub async fn dropped(&self) {
+        self.tx.closed().await;
+    }
+
     pub fn is_dropped(&self) -> bool {
         self.tx.is_closed()
     }
