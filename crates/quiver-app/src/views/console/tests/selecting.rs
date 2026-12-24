@@ -1,5 +1,7 @@
 use gpui::{point, px, Modifiers, TestAppContext};
-use quiver_state::console::{ConsoleEffect, LogLevel, LogRecord, NewEntry, Note, Stream, Tone};
+use quiver_state::console::{
+    ConsoleEffect, LogField, LogLevel, LogRecord, NewEntry, Note, Stream, Tone,
+};
 
 use super::rig::Rig;
 use crate::shell::testing::tap;
@@ -11,6 +13,7 @@ const MESSAGE: f32 = 246.0;
 const END: f32 = 890.0;
 const IN_THE_PROMPT: f32 = 5.0;
 const COPY: &str = "ctrl-c";
+const OVER_THE_LOG: f32 = 600.0;
 const ONE_STEP_MS: u64 = 32;
 
 fn out(text: impl Into<String>) -> NewEntry {
@@ -33,6 +36,13 @@ fn record(msg: &str) -> NewEntry {
         msg: msg.into(),
         fields: Vec::new(),
     })
+}
+
+fn field(key: u32) -> LogField {
+    LogField {
+        key: key.to_string(),
+        value: key.into(),
+    }
 }
 
 fn with_only(
@@ -228,9 +238,12 @@ fn what_is_written_in_the_prompt_is_copied_from_it(cx: &mut TestAppContext) {
     rig.drag(from, to);
     rig.write("list");
     assert!(!rig.has_a_selection());
-    rig.drag(from, to);
-    tap("ctrl-a", rig.cx);
-    assert_eq!(copy_of(&mut rig), Some("list".into()));
+    for (keys, wanted) in [("shift-left", "t"), ("ctrl-a", "list")] {
+        rig.drag(from, to);
+        assert_eq!(copy_of(&mut rig), Some("alpha".into()));
+        tap(keys, rig.cx);
+        assert_eq!(copy_of(&mut rig), Some(wanted.into()));
+    }
 }
 
 #[gpui::test]
@@ -281,4 +294,73 @@ fn a_source_that_is_cut_is_copied_whole(cx: &mut TestAppContext) {
     rig.drag(from, to);
     let whole = Some("a_source_longer_than_its_cell".into());
     assert_eq!(copy_of(&mut rig), whole);
+}
+
+#[gpui::test]
+fn a_selection_that_was_taken_away_while_dragging_does_not_come_back(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha"), out("beta")], cx);
+    let (from, to) = (rig.on_line(0, HEAD), rig.on_line(1, END));
+    rig.hold(from);
+    rig.pull(to);
+    rig.write("list");
+    rig.let_go(to, 1);
+    assert!(!rig.has_a_selection());
+    rig.hold(from);
+    rig.pull(to);
+    rig.dock
+        .update(rig.cx, |dock, _| dock.controller.state.clear());
+    rig.says(vec![out("gamma"), out("delta")]);
+    rig.pull(to);
+    assert!(!rig.has_a_selection());
+}
+
+#[gpui::test]
+fn a_command_brought_back_takes_the_selection_away(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha")], cx);
+    rig.dock.update(rig.cx, |dock, _| {
+        dock.controller.state.remember("list");
+    });
+    let (from, to) = (rig.on_line(0, HEAD), rig.on_line(0, END));
+    rig.drag(from, to);
+    tap("up", rig.cx);
+    assert_eq!(rig.written(), "list");
+    assert!(!rig.has_a_selection());
+}
+
+#[gpui::test]
+fn a_double_click_far_down_in_a_record_leaves_the_log_where_it_was(cx: &mut TestAppContext) {
+    let mut tall = record("hello");
+    if let NewEntry::Log(record) = &mut tall {
+        record.fields = (0..40).map(field).collect();
+    }
+    let mut lines = numbered(0..LINES);
+    lines.push(tall);
+    lines.extend(numbered(0..LINES));
+    let mut rig = with_only(lines, cx);
+    rig.scroll_to(LINES);
+    rig.press_line(LINES);
+    rig.turn_the_wheel(OVER_THE_LOG, -300.0);
+    let head = (rig.first_shown(), rig.above_the_head(LINES));
+    assert_eq!(head, (LINES, 300.0));
+    let list = rig.above_the_log(-100.0);
+    rig.click_again(point(px(MESSAGE + 40.0), list.y));
+    assert_eq!((rig.first_shown(), rig.above_the_head(LINES)), head);
+    assert!(rig.has_a_selection());
+}
+
+#[gpui::test]
+fn another_host_ends_a_drag(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha")], cx);
+    let (from, to) = (rig.on_line(0, HEAD), rig.on_line(0, END));
+    rig.hold(from);
+    rig.pull(to);
+    rig.app.read_with(rig.cx, |model, _| {
+        let connections = &model.services.connections;
+        connections.set_from_event(connections.snapshot().connections, "mock-home-lab");
+    });
+    rig.cx.run_until_parked();
+    rig.says(vec![out("beta")]);
+    rig.pull(from);
+    rig.pull(to);
+    assert!(!rig.has_a_selection());
 }

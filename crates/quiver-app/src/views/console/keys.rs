@@ -42,11 +42,11 @@ impl ConsoleDock {
     fn cancel(
         &mut self,
         _: &CancelCommand,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let is_the_key_for_copying = !cfg!(target_os = "macos");
-        if is_the_key_for_copying && self.controller.state.selected().is_some() {
+        if is_the_key_for_copying && self.has_the_newest_selection(window, cx) {
             return self.copy_the_selection(cx);
         }
         let effects = self.controller.cancel_running();
@@ -65,6 +65,7 @@ impl ConsoleDock {
         self.controller.state.step_history(direction);
         let recalled = self.controller.state.draft.clone();
         if recalled != self.input.read(cx).value().as_ref() {
+            self.select_nothing(cx);
             self.write(recalled, window, cx);
         }
     }
@@ -79,6 +80,7 @@ impl ConsoleDock {
         let completed = complete_line(&typed, &self.controller.state.commands).line;
         if completed != typed.as_ref() {
             self.controller.state.set_draft(&completed);
+            self.select_nothing(cx);
             self.write(completed, window, cx);
         }
     }

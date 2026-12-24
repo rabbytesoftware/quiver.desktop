@@ -148,9 +148,19 @@ impl ConsoleDock {
         opened: Opened,
         cx: &mut Context<Self>,
     ) {
-        let before = self.controller.state.expanded_id;
-        self.controller.state.expanded_id = opened.before;
-        self.keep_under_the_pointer(opened.line, before, cx);
+        let state = &mut self.controller.state;
+        let is_open = std::mem::replace(&mut state.expanded_id, opened.before);
+        self.measure_others(opened.line, [is_open, opened.before]);
+        let head = opened.head.and_then(|(entry, by)| {
+            let index = self.controller.state.index_of(entry)?;
+            Some((index, by))
+        });
+        if let Some((index, by)) = head {
+            self.log.begin_within(index, by);
+        }
+        self.pressed = None;
+        self.log.keep_place();
+        cx.notify();
     }
 
     fn keep_under_the_pointer(
@@ -159,23 +169,28 @@ impl ConsoleDock {
         open_before: Option<u64>,
         cx: &mut Context<Self>,
     ) {
-        let state = &self.controller.state;
-        let Some(index) = state.index_of(id) else {
+        let Some(index) = self.controller.state.index_of(id) else {
             return;
         };
         let stood = self.log.below_the_head(index).unwrap_or_default();
-        let others = [open_before, state.expanded_id].into_iter().flatten();
-        for other in others.filter(|other| *other != id) {
-            if let Some(index) = state.index_of(other) {
-                self.log.measure_again(index);
-            }
-        }
+        self.measure_others(id, [open_before, self.controller.state.expanded_id]);
         if stood <= px(0.0) {
             self.log.begin_at(index);
         }
         self.pressed = Some((id, stood.max(px(0.0))));
         self.log.keep_place();
         cx.notify();
+    }
+
+    fn measure_others(
+        &self,
+        pressed: u64,
+        changed: [Option<u64>; 2],
+    ) {
+        let others = changed.into_iter().flatten().filter(|id| *id != pressed);
+        for index in others.filter_map(|id| self.controller.state.index_of(id)) {
+            self.log.measure_again(index);
+        }
     }
 }
 

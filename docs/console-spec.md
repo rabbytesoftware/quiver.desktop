@@ -143,7 +143,8 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 
 - Dragging selects text over one or several lines: every column of a line and the JSON of an opened record. A double
   click selects a word, and Shift with a click extends the selection. A click takes it away, and so do a press in the
-  prompt, writing there and selecting all of it. A double click leaves its record as it was.
+  prompt, writing there. Text that is selected in the prompt after
+  that is copied instead. A double click leaves its record as it was.
 - Only a click opens or closes a record, never a drag, a double click or a click with Shift.
 - Dragging past the upper or lower edge scrolls the log.
 - A selection belongs to the text. It stays while lines arrive and while the log scrolls, also over lines that aren't

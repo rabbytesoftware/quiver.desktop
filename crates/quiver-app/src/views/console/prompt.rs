@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context, Focusable, Window};
-use gpui_component::input::{self, Input};
+use gpui_component::input::Input;
 use quiver_state::console::Support;
 use quiver_state::i18n::en::console as words;
 use quiver_theme::FontFamily;
@@ -8,7 +8,6 @@ use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::ActiveQuiver;
 
 use super::ConsoleDock;
-use crate::menu;
 
 const HEIGHT: f32 = 42.0;
 const PADDING_LEFT: f32 = 16.0;
@@ -70,10 +69,6 @@ impl ConsoleDock {
         div()
             .debug_selector(|| "console.input".into())
             .capture_any_mouse_down(cx.listener(|dock, _, _, cx| dock.select_nothing(cx)))
-            .capture_action(
-                cx.listener(|dock, _: &input::SelectAll, _, cx| dock.select_nothing(cx)),
-            )
-            .capture_action(cx.listener(|dock, _: &menu::SelectAll, _, cx| dock.select_nothing(cx)))
             .on_key_down(|event, _, cx| {
                 if event.keystroke.key == ENTER {
                     cx.stop_propagation();

@@ -98,10 +98,27 @@ impl LogList {
         &self,
         index: usize,
     ) {
+        self.begin_within(index, px(0.0));
+    }
+
+    pub(super) fn begin_within(
+        &self,
+        index: usize,
+        by: Pixels,
+    ) {
         self.list.scroll_to(ListOffset {
             item_ix: index,
-            offset_in_item: px(0.0),
+            offset_in_item: by,
         });
+    }
+
+    pub(super) fn head(
+        &self,
+        console: &ConsoleState,
+    ) -> Option<(u64, Pixels)> {
+        let head = self.list.logical_scroll_top();
+        let entry = console.entries.get(head.item_ix)?;
+        Some((entry.id, head.offset_in_item))
     }
 
     pub(super) fn put(

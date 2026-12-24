@@ -1,4 +1,4 @@
-use gpui::{Action, AppContext, ClipboardItem, Context, Window};
+use gpui::{Action, AppContext, ClipboardItem, Context, EntityInputHandler, Window};
 use quiver_platform::clock::offset_ms;
 use quiver_state::console::{selected_text, EntryText};
 
@@ -9,6 +9,7 @@ impl ConsoleDock {
         &mut self,
         cx: &mut Context<Self>,
     ) {
+        self.drag = None;
         self.controller.state.select_nothing();
         cx.notify();
     }
@@ -16,14 +17,26 @@ impl ConsoleDock {
     pub(super) fn copy<A: Action>(
         &mut self,
         _: &A,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.controller.state.selected().is_none() {
+        if !self.has_the_newest_selection(window, cx) {
             return;
         }
         cx.stop_propagation();
         self.copy_the_selection(cx);
+    }
+
+    pub(super) fn has_the_newest_selection(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let in_the_prompt = self
+            .input
+            .update(cx, |input, cx| input.selected_text_range(true, window, cx));
+        let is_newer_in_the_prompt = in_the_prompt.is_some_and(|text| !text.range.is_empty());
+        self.controller.state.selected().is_some() && !is_newer_in_the_prompt
     }
 
     pub(super) fn copy_the_selection(

@@ -43,9 +43,11 @@ impl ConsoleDock {
         let Some(drag) = self.drag.as_mut().filter(|drag| drag.is_a_click) else {
             return;
         };
+        let head = self.log.head(&self.controller.state);
         drag.opened = Some(Opened {
             line: entry,
             before: self.controller.state.expanded_id,
+            head,
         });
         self.open_line(entry, cx);
     }
@@ -169,9 +171,13 @@ impl ConsoleDock {
         at: Point<Pixels>,
         cx: &App,
     ) {
-        let (Some(gap), Some(drag)) = (self.gap_at(at, cx), &self.drag) else {
+        let gap = self.gap_at(at, cx);
+        let (Some(gap), Some(drag)) = (gap, self.drag.as_mut()) else {
             return;
         };
+        if self.controller.state.pressed_at().is_none() {
+            drag.origin = Selected::nothing_at(gap);
+        }
         self.controller.state.select(drag.origin.reaching(gap));
     }
 
@@ -213,7 +219,10 @@ impl ConsoleDock {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.input.update(cx, |input, cx| input.focus(window, cx));
+        self.input.update(cx, |input, cx| {
+            let caret = input.cursor_position();
+            input.set_cursor_position(caret, window, cx);
+        });
     }
 
     fn letter_at(
