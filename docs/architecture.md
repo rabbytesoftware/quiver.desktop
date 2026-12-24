@@ -231,7 +231,8 @@ Ordinary values and answers are in `arrow-settings.json`. A sensitive value is o
 file says that there is one. A value the keychain refuses is kept in memory for the next run.
 
 Every field of that file has to be there when it is read. A field added after the release needs a default for the files
-that are already on people's machines.
+that are already on people's machines: `quiver-state/tests/fixtures/arrow-settings.json` has their form and never
+changes.
 
 The file has a backup and the same writer as `library.json`. When Quiver starts, a file or a host's entry that can't be
 read is set aside in the same way, and its last readable form takes its place. Without one the host starts with nothing
