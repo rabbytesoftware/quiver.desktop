@@ -708,3 +708,25 @@ The stop is never taken back: Core may have ended the arrow already, and nobody 
 
 `AppModel` hears whether a follow or an unfollow went well, so it is told after the person has left the page too. The
 page, if it is still there, only gives its button back.
+
+## 2026-12-24 — A card flies into its page
+
+`Flight` in `quiver-ui/src/motion` knows no arrows. It has places by name, one picture on its way, and the clock it is
+given. A `Perch` says each frame where its place is and draws nothing while a picture is on its way there. `FlightLayer`
+draws that picture over the page and its cards, inside what the page shows. `AppModel::fly` is the only call that starts
+one.
+
+- The place to land is read in every frame, so a banner that moves when its page is read is still met. A frame without
+  that place, or with it out of view, ends the flight. So does a press, another page and another size of the window. The
+  picture is then where it belongs, because a perch hides it only for a flight that is under way.
+- The time begins with the first frame, not with the press: a page that takes long to build would eat the beginning.
+- The name is on the page while a card is opened, and on the picture while it goes back to a small card. A large card has
+  its name in its words.
+- A drawn picture looks different on a card and on a banner, so it changes from one to the other on its way. A photo is
+  only scaled: `Photo::as_decoded` takes the last raster and never asks for the sizes in between. The banner asks for its
+  own size meanwhile.
+- `History` keeps the card a page was opened from. The page draws its banner, name and description until the arrow is
+  read. Without that the picture would land on nothing.
+- A list starts at its top when it is shown again. A card that was further down is not on the screen then, and the page
+  only changes.
+- A card whose banner isn't loaded drew its name twice, once with the stand-in. The name is now drawn once, above either.
