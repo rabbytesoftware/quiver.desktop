@@ -224,7 +224,8 @@ file:
 - `logging/cleaning` goes over every text before it is kept: who and what is in an address, the values of names like
   `token` or `password`, tokens, values that an error quotes, and the content of a page. It is a net under the rule and
   not the rule. A line must not name a token, a variable's value, an address as a person typed it, or a page's content.
-- An error of a request is logged through `Error::without_what_core_said`. It keeps the status and leaves out what Core
+- An error of a request is logged through `Error::without_what_core_said`, which `quiver-core-client` and `quiver-state`
+  both have. It keeps the status and leaves out what Core
   answered. What a person typed into a search isn't named either.
 - A type that holds one of these doesn't show it in `Debug`: `AddSubmission`, `PairingCode`, `ActiveRun`, `LastReturn`,
   `SwitchRequestDto`, `FormField`, `RawResponse` and `Headers`. A new one follows them.
@@ -327,7 +328,8 @@ library tells it in the same way (`model/toasts/unreadable.rs`). These two are p
 them with their X, the second one after the first.
 
 Toasts are shown one at a time (`model/toasts`). A `ToastLifetime` is `Auto`, which ends after 2.6 seconds or when
-another toast is shown, or `Pinned`. An `Auto` one covers a pinned one, which is there again afterwards.
+another toast is shown, or `Pinned`. An `Auto` one covers a pinned one, which is there again afterwards. When the X
+had the keyboard and goes, `ToastKeyboard` gives the keyboard back to where it was.
 
 The clean-up never deletes a secret that a kept copy names, so its account waits on the list until the copy is gone. The
 file, its backup and the kept copies are for the person's own account only.

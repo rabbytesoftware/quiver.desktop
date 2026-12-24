@@ -1,9 +1,9 @@
-use gpui::{TestAppContext, VisualTestContext};
+use gpui::{Context, Entity, SharedString, TestAppContext, VisualTestContext};
 use quiver_state::settings::SettingsTab;
 use quiver_ui::ToastKind;
 
 use super::testing::{open, press, tap};
-use crate::model::Route;
+use crate::model::{AppModel, Route};
 
 #[gpui::test]
 fn each_button_of_the_header_and_the_footer_does_its_work(cx: &mut TestAppContext) {
@@ -64,4 +64,47 @@ fn the_x_of_a_pinned_toast_closes_it_under_the_pointer_and_by_keyboard(cx: &mut 
         close(cx);
         assert_eq!(app.read_with(cx, |app, _| app.toast()), None);
     }
+}
+
+#[gpui::test]
+fn the_keyboard_goes_back_to_where_it_was_once_no_toast_is_left_to_close(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    cx.update(|window, _| window.activate_window());
+    press("sidebar.search", cx);
+    let before = cx.update(|window, cx| window.focused(cx));
+    assert!(before.is_some());
+    let leaves: [fn(&mut AppModel, &mut Context<AppModel>); 2] =
+        [AppModel::close_pinned_toast, |app, cx| {
+            app.show_toast(ToastKind::Success, "over it", cx);
+        }];
+    for leave in leaves {
+        app.update(cx, |app, cx| {
+            app.pin_toast(ToastKind::Error, "first", cx);
+            app.pin_toast(ToastKind::Error, "second", cx);
+        });
+        cx.run_until_parked();
+        reach_the_x(cx);
+        tap("enter", cx);
+        assert_eq!(told(&app, cx), Some("second".into()));
+        let still = cx.update(|window, cx| window.focused(cx));
+        assert_ne!(still, before, "there is another one to close");
+        app.update(cx, leave);
+        cx.run_until_parked();
+        assert_eq!(cx.update(|window, cx| window.focused(cx)), before);
+    }
+}
+
+fn told(
+    app: &Entity<AppModel>,
+    cx: &VisualTestContext,
+) -> Option<SharedString> {
+    app.read_with(cx, |app, _| app.toast().map(|(_, message)| message))
+}
+
+fn reach_the_x(cx: &mut VisualTestContext) {
+    cx.update(|window, _| {
+        window.blur();
+        window.focus_prev();
+    });
+    cx.run_until_parked();
 }

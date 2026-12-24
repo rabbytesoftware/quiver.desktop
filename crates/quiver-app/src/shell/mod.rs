@@ -8,6 +8,7 @@ pub(crate) mod testing;
 #[cfg(test)]
 mod tests;
 mod toast;
+mod toast_keyboard;
 mod window_look;
 mod worn;
 
@@ -24,6 +25,7 @@ use crate::views::sidebar::{HostsRail, Sidebar};
 use crate::window::buttons_of;
 
 use toast::toast;
+use toast_keyboard::ToastKeyboard;
 
 pub use frame::top_corners;
 pub use window_look::{system_mode, WindowLook};
@@ -38,6 +40,7 @@ pub struct AppShell {
     focused: Option<FocusHandle>,
     page: Option<(Route, AnyView)>,
     resizing: Option<ResizeDrag>,
+    toast_keyboard: ToastKeyboard,
 }
 
 impl AppShell {
@@ -65,6 +68,7 @@ impl AppShell {
             focused: None,
             page: None,
             resizing: None,
+            toast_keyboard: ToastKeyboard::new(cx),
         }
     }
 
@@ -132,6 +136,8 @@ impl Render for AppShell {
         crate::e2e_bridge::signal(&format!("route:{}", self.app.read(cx).route().path()));
         let page = self.page(window, cx);
         self.follow_keyboard(window, cx);
+        let shown = self.app.read(cx).toast_lifetime();
+        self.toast_keyboard.follow(shown, window, cx);
         let frame = self.frame(page, window, cx);
         let app = self.app.read(cx);
         let root = div()
@@ -148,7 +154,7 @@ impl Render for AppShell {
             .child(Self::exit_listener(cx))
             .child(frame)
             .children(app.modals.views().cloned())
-            .children(toast(&self.app, window, cx));
+            .children(toast(&self.app, &self.toast_keyboard.close, window, cx));
         #[cfg(feature = "e2e-bridge")]
         let root = root.child(crate::e2e_bridge::settle_marker());
         root

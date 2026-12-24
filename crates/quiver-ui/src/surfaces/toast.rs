@@ -5,14 +5,13 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::prelude::*;
-use gpui::{div, px, App, ClickEvent, SharedString, Window};
+use gpui::{div, px, App, ClickEvent, FocusHandle, SharedString, Window};
 
 use crate::motion::glide::entered;
 use crate::motion::pace::Pace;
 use crate::pictures::icon::Icon;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
-use crate::style::pressable::ClickFn;
 use close::Close;
 
 pub use toast_kind::ToastKind;
@@ -30,7 +29,7 @@ const PACE: Pace = Pace::spring(400);
 pub struct Toast {
     kind: ToastKind,
     message: SharedString,
-    close: Option<(SharedString, SharedString, ClickFn)>,
+    close: Option<Close>,
 }
 
 impl Toast {
@@ -54,7 +53,15 @@ impl Toast {
         label: impl Into<SharedString>,
         act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.close = Some((id.into(), label.into(), Rc::new(act)));
+        self.close = Some(Close::new(id.into(), label.into(), Rc::new(act)));
+        self
+    }
+
+    pub fn close_through(
+        mut self,
+        focus: &FocusHandle,
+    ) -> Self {
+        self.close = self.close.map(|close| close.focus_through(focus));
         self
     }
 }
@@ -68,10 +75,7 @@ impl RenderOnce for Toast {
         let palette = cx.quiver().palette;
         let (icon, colour) = self.kind.sign(&palette);
         let entered = entered("toast-entrance", PACE, window, cx);
-        let close = self
-            .close
-            .map(|(id, label, act)| Close::new(id, label, act));
-        let clearance = close.as_ref().map(|_| px(Close::CLEARANCE));
+        let clearance = self.close.as_ref().map(|_| px(Close::CLEARANCE));
         let room = window.viewport_size().width - px(2.0 * Self::MARGIN);
         div()
             .debug_selector(|| "toast".into())
@@ -96,8 +100,8 @@ impl RenderOnce for Toast {
                     .when_some(clearance, Styled::pr)
                     .child(self.message),
             )
-            .when(close.is_some(), InteractiveElement::occlude)
-            .children(close)
+            .when(self.close.is_some(), InteractiveElement::occlude)
+            .children(self.close)
     }
 }
 

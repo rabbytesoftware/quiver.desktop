@@ -1,5 +1,7 @@
 use gpui::prelude::*;
-use gpui::{anchored, div, point, px, App, Corner, Entity, IntoElement, SharedString, Window};
+use gpui::{
+    anchored, div, point, px, App, Corner, Entity, FocusHandle, IntoElement, SharedString, Window,
+};
 use quiver_state::i18n::en::app::CLOSE_TOAST;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{layer, Toast};
@@ -12,6 +14,7 @@ const CLOSE: &str = "remote.toast.close";
 
 pub(super) fn toast(
     app: &Entity<AppModel>,
+    close: &FocusHandle,
     window: &Window,
     cx: &App,
 ) -> Option<impl IntoElement> {
@@ -22,9 +25,10 @@ pub(super) fn toast(
         ToastLifetime::Auto => toast,
         ToastLifetime::Pinned => {
             let app = app.clone();
-            toast.on_close(CLOSE, model.t(CLOSE_TOAST), move |_, _, cx| {
+            let toast = toast.on_close(CLOSE, model.t(CLOSE_TOAST), move |_, _, cx| {
                 app.update(cx, AppModel::close_pinned_toast);
-            })
+            });
+            toast.close_through(close)
         }
     };
     Some(in_the_corner(toast, message, window))
