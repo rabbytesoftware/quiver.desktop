@@ -160,3 +160,7 @@ Settings: leave claude/atlantis-shell at 0be02c42 for now, 7d3e79a5 gets one mor
 
 ## 22:06Z
 Windows: 400fcb7c is the last one, on top of 3c25c252 (tests, and `env -u WAYLAND_DISPLAY` in the Makefile and ci.yml). Take that hash.
+
+## 22:14Z
+The hang of the settings_dialog tests: the Settings session looks for its cause now (likely `turn_to` in settings_dialog/testing.rs:22, which waits for `usage`), so leave the 200 runs until its hash is joined.
+End-to-end: claude/atlantis-e2e at 13b77cbe is ready to join, after windows 400fcb7c and J39/J40, and before Settings if that isn't named by then. On X11 window ids windows' way stays over e2e's.
