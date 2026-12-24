@@ -148,7 +148,7 @@ impl Render for AppShell {
             .child(Self::exit_listener(cx))
             .child(frame)
             .children(app.modals.views().cloned())
-            .children(app.toast().map(|(kind, text)| toast(kind, text, window)));
+            .children(toast(&self.app, window, cx));
         #[cfg(feature = "e2e-bridge")]
         let root = root.child(crate::e2e_bridge::settle_marker());
         root

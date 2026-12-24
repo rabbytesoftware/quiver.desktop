@@ -140,7 +140,7 @@ never overwritten: it is kept in the file under another name, `<host>.unreadable
 tree from the backup. A file that isn't JSON at all is kept as `library.json.unreadable-1`, and the backup takes its
 place for every host, as it does for a file that is gone. Without a backup the host starts with a new tree. If the
 broken one can't be set aside, nothing is saved in this session. A toast tells every edit that isn't saved, for whatever
-reason (`model/unsaved.rs`). What a catalog changed is only logged.
+reason (`model/toasts/unsaved.rs`). What a catalog changed is only logged.
 
 `services/saved_files/backed_up_file.rs` is the only writer of a file with a backup. It writes the backup first, so the
 backup is never older than the file. When the file then can't be written, the backup goes back to what the file has, so
@@ -322,8 +322,11 @@ was set aside is no host. An error about this file never quotes it, because erro
 values of variables.
 
 A toast says once that the saved settings couldn't be read, also when the file is gone and its backup is damaged. The
-library tells it in the same way. `model/unreadable.rs` shows the two one after the other. When another toast takes the
-place of one of them, it comes again after that.
+library tells it in the same way (`model/toasts/unreadable.rs`). These two are pinned: they stay until the person closes
+them with their X, the second one after the first.
+
+Toasts are shown one at a time (`model/toasts`). A `ToastLifetime` is `Auto`, which ends after 2.6 seconds or when
+another toast is shown, or `Pinned`. An `Auto` one covers a pinned one, which is there again afterwards.
 
 The clean-up never deletes a secret that a kept copy names, so its account waits on the list until the copy is gone. The
 file, its backup and the kept copies are for the person's own account only.

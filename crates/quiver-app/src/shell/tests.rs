@@ -1,5 +1,6 @@
 use gpui::{TestAppContext, VisualTestContext};
 use quiver_state::settings::SettingsTab;
+use quiver_ui::ToastKind;
 
 use super::testing::{open, press, tap};
 use crate::model::Route;
@@ -45,4 +46,22 @@ fn the_page_of_settings_follows_the_route_and_keeps_the_focus(cx: &mut TestAppCo
     assert_eq!(cx.update(|window, cx| window.focused(cx)), before);
     tap("escape", cx);
     assert_eq!(shown(cx), of(SettingsTab::Engine));
+}
+
+#[gpui::test]
+fn the_x_of_a_pinned_toast_closes_it_under_the_pointer_and_by_keyboard(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    let closes: [fn(&mut VisualTestContext); 2] = [
+        |cx| press("remote.toast.close", cx),
+        |cx| {
+            cx.update(|window, _| window.focus_prev());
+            tap("enter", cx);
+        },
+    ];
+    for close in closes {
+        app.update(cx, |app, cx| app.pin_toast(ToastKind::Error, "stays", cx));
+        cx.run_until_parked();
+        close(cx);
+        assert_eq!(app.read_with(cx, |app, _| app.toast()), None);
+    }
 }

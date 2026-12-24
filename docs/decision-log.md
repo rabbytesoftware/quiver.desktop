@@ -729,3 +729,11 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   (`app/desktop/crates/webview/src/backend/native/linux/desktop_settings.rs`), and the names of `MotionPreference` are
   those of `app/desktop/crates/platform/src/motion_preference.rs` in https://github.com/char2cs/crowbar, which is under
   the AGPL 3.0. The settings portal isn't read, so the clock still follows `LC_TIME`.
+
+## 2026-12-24 — A toast that stays
+
+The lifetimes and the X are Crowbar's (`toast_queue/toast_lifetime.rs` and `toast/close.rs` in
+`app/desktop/crates/ui/src/display` of https://github.com/char2cs/crowbar, under the AGPL 3.0): 14 px, 12 px from the
+corner, 24 px of room in the text, from half to its whole strength in 150 ms under the pointer. Crowbar draws the half
+with opacity. Here the ink is mixed with the card, because text and icons never use a see-through colour. The X takes
+part in the order of the Tab key and has the focus ring of Quiver's kit.

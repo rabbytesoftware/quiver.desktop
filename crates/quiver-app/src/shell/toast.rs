@@ -1,21 +1,43 @@
 use gpui::prelude::*;
-use gpui::{anchored, div, point, px, Corner, IntoElement, SharedString, Window};
+use gpui::{anchored, div, point, px, App, Corner, Entity, IntoElement, SharedString, Window};
+use quiver_state::i18n::en::app::CLOSE_TOAST;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{layer, Toast, ToastKind};
+use quiver_ui::{layer, Toast};
+
+use crate::model::{AppModel, ToastLifetime};
 
 const ABOVE_DIALOGS: usize = 20;
+const TOAST: &str = "remote.toast";
+const CLOSE: &str = "remote.toast.close";
 
 pub(super) fn toast(
-    kind: ToastKind,
+    app: &Entity<AppModel>,
+    window: &Window,
+    cx: &App,
+) -> Option<impl IntoElement> {
+    let model = app.read(cx);
+    let (kind, message) = model.toast()?;
+    let toast = Toast::new(kind, message.clone());
+    let toast = match model.toast_lifetime()? {
+        ToastLifetime::Auto => toast,
+        ToastLifetime::Pinned => {
+            let app = app.clone();
+            toast.on_close(CLOSE, model.t(CLOSE_TOAST), move |_, _, cx| {
+                app.update(cx, AppModel::close_pinned_toast);
+            })
+        }
+    };
+    Some(in_the_corner(toast, message, window))
+}
+
+fn in_the_corner(
+    toast: Toast,
     message: SharedString,
     window: &Window,
 ) -> impl IntoElement {
     let size = window.viewport_size();
-    let reported = probe("remote.toast", Kind::Text, message.clone(), true, "");
-    let shown = div()
-        .relative()
-        .child(Toast::new(kind, message))
-        .child(reported);
+    let reported = probe(TOAST, Kind::Text, message, true, "");
+    let shown = div().relative().child(reported).child(toast);
     let margin = px(Toast::MARGIN);
     let corner = point(size.width - margin, size.height - margin);
     layer(
@@ -32,6 +54,7 @@ mod tests {
     use gpui::{size, Bounds, Context, Pixels, TestAppContext};
     use quiver_theme::gradient::Backing;
     use quiver_theme::{Mode, Tokens};
+    use quiver_ui::ToastKind;
 
     use super::*;
 
@@ -47,7 +70,8 @@ mod tests {
             window: &mut Window,
             _: &mut Context<Self>,
         ) -> impl IntoElement {
-            let shown = toast(ToastKind::Success, self.message.clone(), window);
+            let toast = Toast::new(ToastKind::Success, self.message.clone());
+            let shown = in_the_corner(toast, self.message.clone(), window);
             div().size_full().child(shown)
         }
     }

@@ -21,7 +21,7 @@ use super::arrow_opening::AskedDialog;
 use super::history::History;
 use super::modals::ModalStack;
 use super::route::Route;
-use super::toasts::Toast;
+use super::toasts::PassingToast;
 use super::{feeds, hosts, shell_state};
 use crate::bridge::follow_store;
 use crate::services::AppServices;
@@ -43,9 +43,9 @@ pub struct AppModel {
     pub crossing: Store<HostCrossing>,
     pub hosting: ArrowWindowsState,
     pub console_open: bool,
-    pub(super) toast: Option<Toast>,
+    pub(super) passing_toast: Option<PassingToast>,
     pub(super) asked_dialog: Option<AskedDialog>,
-    pub(super) waiting_toasts: VecDeque<(ToastKind, SharedString)>,
+    pub(super) pinned_toasts: VecDeque<(ToastKind, SharedString)>,
     pub demo: bool,
 }
 
@@ -81,9 +81,9 @@ impl AppModel {
             crossing,
             hosting: ArrowWindowsState::default(),
             console_open: false,
-            toast: None,
+            passing_toast: None,
             asked_dialog: None,
-            waiting_toasts: VecDeque::new(),
+            pinned_toasts: VecDeque::new(),
             demo,
         }
     }
