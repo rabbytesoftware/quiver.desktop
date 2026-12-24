@@ -189,6 +189,8 @@ async fn a_bare_name_in_other_capitals_removes_its_row(cx: &mut TestAppContext) 
         if kind == Kind::RemoveFromLibrary {
             alert.answer(AlertAnswer::Go, window);
         }
+        let is_recorded = |model: &AppModel, _: &App| model.services.arrows.is_being_removed(GAME);
+        assert!(app.read_with(window, is_recorded), "{kind:?}");
         core.wait_call(method, path).await;
         turns(&app, ArrowState::Uninstalling, window);
         turns(&app, ArrowState::Ready, window);
