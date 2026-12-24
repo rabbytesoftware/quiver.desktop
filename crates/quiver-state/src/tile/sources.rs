@@ -6,12 +6,17 @@ use crate::domain::{ArrowEntry, CollectionListItem, SearchEntry};
 use crate::i18n::en::arrow;
 use crate::library::ListedArrow;
 
+fn newest(entry: &SearchEntry) -> String {
+    entry.versions.last().cloned().unwrap_or_default()
+}
+
 impl TileInput {
     pub fn from_arrow_entry(entry: &ArrowEntry) -> Self {
         Self {
             description: entry.description.clone(),
             icon: entry.icon.clone(),
             banner: entry.banner.clone(),
+            version: entry.version.clone(),
             state: Some(entry.state.into()),
             user_installed: true,
             start_label: Some(arrow::ACTION_START),
@@ -45,6 +50,7 @@ impl TileInput {
             description: entry.description.clone(),
             icon: entry.icon.clone(),
             banner: entry.banner.clone(),
+            version: newest(entry),
             state: Some(state),
             user_installed: entry.installed,
             policy: BadgePolicy::WithLibraryState,
@@ -82,7 +88,7 @@ pub fn search_reveal(entry: &SearchEntry) -> RevealFacts {
         _ => search::PROVENANCE_INSTALLED,
     });
     RevealFacts {
-        text: entry.versions.last().cloned().unwrap_or_default(),
+        text: newest(entry),
         held_as,
         os: (!held).then(|| os_families(&entry.compatible_os)),
         stars: entry.stars,
@@ -156,6 +162,23 @@ mod tests {
             TileInput::from_listed(&new),
             TileInput::from_search_entry(&found)
         );
+    }
+
+    #[test]
+    fn a_card_knows_the_version_it_acts_on() {
+        let found = SearchEntry {
+            versions: vec!["v1".into(), "v3".into()],
+            ..search(true)
+        };
+        let row = ArrowEntry {
+            version: "v2".into(),
+            ..entry("github.com/a/b@stable", "B")
+        };
+        for (row, expected) in [(Some(row), "v2"), (None, "v3")] {
+            let found = found.clone();
+            let card = TileInput::from_listed(&ListedArrow { found, row });
+            assert_eq!(card.version, expected);
+        }
     }
 
     #[test]

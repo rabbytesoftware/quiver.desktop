@@ -38,6 +38,13 @@ fn label_of(word: &str) -> Option<Key> {
     }
 }
 
+fn key_of(
+    host: &str,
+    input: &TileInput,
+) -> String {
+    format!("{host} {} {}", input.namespace, input.version)
+}
+
 pub fn launch_of(
     input: &TileInput,
     app: &Entity<AppModel>,
@@ -48,7 +55,7 @@ pub fn launch_of(
         (m.services.clone(), m.handle().clone())
     };
     let host = services.host.id();
-    let key = format!("{host} {} {}", input.namespace, input.reveal.text);
+    let key = key_of(&host, input);
     let (api, store) = (services.api.clone(), services.key_value.clone());
     let mut c = cache().lock().unwrap_or_else(PoisonError::into_inner);
     if !c.loaded {
@@ -96,4 +103,30 @@ pub fn launch_of(
     })
     .detach();
     known
+}
+
+#[cfg(test)]
+mod tests {
+    use quiver_state::tile::RevealFacts;
+
+    use super::*;
+
+    #[test]
+    fn what_a_card_says_never_changes_the_version_it_is_known_by() {
+        let card = TileInput {
+            version: "v2".into(),
+            ..TileInput::arrow("github.com/acme/game@stable", "Game")
+        };
+        let said = TileInput {
+            reveal: RevealFacts {
+                text: "v3".into(),
+                ..RevealFacts::default()
+            },
+            ..card.clone()
+        };
+        let expected = "local github.com/acme/game@stable v2";
+        for input in [card, said] {
+            assert_eq!(key_of("local", &input), expected);
+        }
+    }
 }
