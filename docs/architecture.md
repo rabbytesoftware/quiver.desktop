@@ -7,7 +7,8 @@ enforces it (CI runs it) and `cargo xtask check-layout` enforces the file-size a
 
 ```
 quiver-theme      (tokens, contrast, the colours of art, what is painted behind the window; no internal deps)
-quiver-platform   (paths, settings files, keyring, fd limit, menu/window specs)
+quiver-platform   (paths, settings files, keyring, fd limit, menus, windows and where they open, the pages' native
+                   views, the rule for links, names and places of downloads)
 quiver-core-client(transports, sidecar, remote, ConnectionManager, proxy, WS bridge, console exec, self-announce)
 quiver-arrow-host (arrow-app:// protocol, hosts, CSP, injection, registry, helper IPC)  -> core-client
 quiver-release    (release resolution, build stamp)                                    -> core-client, platform
@@ -34,9 +35,10 @@ The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`,
 | --- | --- |
 | `src-tauri/src/connection/*` (local, remote, manager, proxy, bridge, transports) | `quiver-core-client` |
 | `src-tauri/src/console.rs` | `quiver-core-client::console`, `quiver-state::console` |
-| `src-tauri/src/arrow_app/*` | `quiver-arrow-host` + `quiver-app/src/services/arrow_windows` + `bin/arrow_window` |
+| `src-tauri/src/arrow_app/*` | `quiver-arrow-host` + `quiver-app/src/services/arrow_windows` + `quiver-app/src/arrow_windows` |
 | `src-tauri/src/release/*`, `build.rs` | `quiver-release` |
-| `src-tauri/src/fdlimit`, `menu.rs`, window config | `quiver-platform` |
+| `src-tauri/src/fdlimit`, window config | `quiver-platform`, `quiver-app/src/window` |
+| `src-tauri/src/menu.rs` | `quiver-app/src/menu`, `quiver-app/src/services/native_menu` |
 | `src-tauri/src/lib.rs` (setup, shutdown) | `quiver-app/src/services/lifecycle.rs`, `main.rs` |
 | `src/lib/core-store/*`, `src/lib/*` data layer | `quiver-state` (`domain`, `dto`, `store`, `listeners`, `queries`, `persistence`) |
 | `src/index.css` tokens | `quiver-theme` |
@@ -143,6 +145,7 @@ time. Each file is synced before it replaces the last one.
 - A card acts on the version it shows. `TileInput::from_listed` and `from_arrow_entry` have the namespace of the row,
   with its version, and the tile passes it on as it is. Only the page it opens has the bare namespace, because the old
   routes compare bare ones.
+- A new page takes the keyboard from whatever had it, except Search, whose field keeps it.
 - GPUI ends a text in "…" only when its box has a definite width. In a box that shrinks, such as a host's name in the
   sidebar's top row, `TrackedText` paints the text and shortens it.
 
@@ -168,7 +171,7 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | `downloads` | The queue as the page shows it |
 | `saved_settings` | An arrow's values and answers on one host |
 | `version_switch` | Which version of an arrow replaced which |
-| `arrow_app/hosting.rs` | When an arrow's window opens, comes forward and closes |
+| `arrow_app/hosting` | When an arrow's window opens, comes forward, loads its page again and closes |
 
 `arrow_details/old_page` and `arrow_app/old_pane.rs` serve the views from before this design. They go away with them.
 
@@ -181,7 +184,7 @@ answer in the `StartRequest`. Restart asks before it stops anything, and gives u
 than five minutes.
 
 The same start, uninstall or removal is never sent twice at once. A second start or uninstall answers `UnderWay`, as
-does one of a method that the arrow already runs.
+does one of a method that the arrow already runs. Stop of an arrow that has stopped answers `UpToDate`.
 
 `Starts::tries` keeps the last failure of each arrow on each host: what was tried, and Core's message, the platform, the
 fields that don't fit or the release that wasn't found. A new try, a success or closing it clears it. An uninstall that
@@ -189,9 +192,8 @@ takes too long to follow is no failure, and neither are `HostChanged` and `Repla
 
 In `quiver-app`, `views/starting` is the way to it for the sidebar and the cards. It opens the consent dialog, or the
 arrow's page when a try failed. When the person went to another page meanwhile, a toast says what failed and for which
-arrow, and the reason waits on the arrow's page. A late `OpenParent` is told in the same way. `ArrowWindowsState`
-decides which starts open a window. An answer that arrives after the host changed is dropped, and a host change closes
-the consent dialog. The dialog gives a yes back to who asked for it. An update card in Settings calls `Starts` itself,
+arrow, and the reason waits on the arrow's page. A late `OpenParent` is told in the same way. An answer that arrives after the host
+changed is dropped, and a host change closes the consent dialog. The dialog gives a yes back to who asked for it. An update card in Settings calls `Starts` itself,
 because the card shows the result, also after a yes. It hands over every other answer, and every answer that comes after
 Settings was closed. The old arrow page still calls `Mutations`, so it never asks for consent.
 
@@ -199,6 +201,23 @@ A `StartRequest` names its host. A start takes one `PinnedApi` for that host and
 between can't send one host's secrets to another. A request made for another host answers `HostChanged`.
 
 A run or an update of Quiver's own row also carries its release, which `OwnRelease` finds.
+
+### The window of a started arrow
+
+`views/starting` tells `ArrowWindowsState` (`AppModel.hosting`) of every start and of its answer.
+`arrow_windows/hosting.rs` asks it what to do whenever the arrows, the connection or the host change, and carries that
+out through `OwnWindows`.
+An arrow is known by its host and its namespace with the version.
+
+- A window opens once Core says that the arrow's interface answers, and only for a start or a restart made here. An
+  arrow without an interface gets no window.
+- A restart keeps an open window. Its page loads again when the new run answers. If the new run ends before that, the
+  window closes.
+- Closing the window stops the arrow, also one that is still starting. When it has stopped already, or while Core can't
+  be reached, the window only closes.
+- When the arrow stops, for whatever reason, its window closes. So do all of them when Quiver shows another host, and
+  no arrow of the host before is stopped.
+- A window that can't be opened, or whose page can't be made, is told in a toast. The arrow goes on.
 
 ### Saved settings
 
@@ -318,8 +337,52 @@ already closed.
 
 ## Arrow apps
 
-Arrow apps render in a wry child webview embedded over the main window's pane body
-(`quiver-app/src/services/arrow_windows/embedded`). See `docs/decision-log.md`.
+Arrow apps render in a wry child webview (`quiver-app/src/services/arrow_windows/embedded`). The webview lies in a
+window of its own (`quiver-app/src/arrow_windows`). The old arrow page still shows one over the main window's pane body,
+for an arrow that has no window. See `docs/arrow-apps.md` and `docs/decision-log.md`.
+
+| Part of `quiver-app/src` | What it does |
+| --- | --- |
+| `arrow_windows/` | `OwnWindows`: one window for each arrow, its header, what closing it does, and what a failed page does |
+| `services/arrow_windows/` | The supervisor of the pages: one `Window` record and one pump for each |
+| `services/arrow_windows/embedded/` | Makes the pages. `launch.rs` and `pages.rs` meet through `PageJob` on the page thread |
+| `embedded/page/` | One page. `gate.rs` decides what a page may load, say and ask for, `page_downloads.rs` what it saves |
+| `embedded/native/` | One file or folder for each system, all with the same functions |
+
+The layers go one way: `services`, then `window`, then `menu`, then `arrow_windows`. `services` knows no window and no
+menu: a page asks through a channel, and a native menu is given its light or dark by the caller.
+
+`quiver-platform` holds what touches AppKit, X11 or Win32 and has no GPUI (`macos/`, `linux/`, `windows/`). `quiver-app`
+touches a system directly in four places, because each needs a type of wry, muda or GTK:
+
+- `embedded/parent/x11_lookup.rs`: Xlib, to find a window of this process.
+- `embedded/native/windows.rs`: WebView2, for the shortcuts, for a page that closes itself, to hear a page's
+  messages, and to free the text those calls return (`take_pwstr`).
+- `embedded/native/linux/` and `embedded/photograph.rs`: GTK, gdkx11 and WebKitGTK.
+- `services/native_menu/`: the system's menu, through muda or GTK.
+
+## Windows
+
+`quiver-app/src/window/` opens every window and looks after it. `quiver-platform::placement` holds the arithmetic.
+
+| Part | What it does |
+| --- | --- |
+| `open.rs`, `window_plan.rs` | One way to open a window, for the main one and for an arrow's |
+| `main_window.rs` | What only the main window has: the shell, the end of Quiver |
+| `backing.rs` | See-through on macOS and Windows, opaque on Linux |
+| `blur.rs` | macOS: the blur view, in the app's light or dark |
+| `placing/` | Size, place, screen and maximized, under `quiver-window` and `quiver-window:<namespace>` |
+| `closing/` | One way to close a window, by the person or by Quiver, and one way out of Quiver |
+| `window_buttons.rs` | macOS: the traffic lights in the middle of a header, 44 px or 46 px high |
+| `presenting.rs` | Windows: the switch that turns composition off. It is off |
+
+Light or dark is the person's choice, or the system's while Quiver runs: `shell/window_look.rs` follows both, and
+`window_care.rs` gives the blur the new tone. A window's root paints nothing. What shows behind the content is the theme's to paint. A new window that would lie
+exactly on another opens 24 px further down and to the right.
+
+Closing the main window or quitting closes the arrows' windows first, sends no Stop, and ends the Core that Quiver
+started. A Core that Quiver only found is left alone. The first Ctrl+C or termination signal quits that way. A second
+one ends the process at once, for a quit that hangs. A terminal that hangs up is never a second one.
 
 ## E2E
 

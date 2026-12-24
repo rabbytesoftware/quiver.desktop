@@ -30,6 +30,8 @@ remote daemon is registered into too. The native app gates it on the local sidec
 
 ## 2026-11-10 — Arrow apps: child webview embedded in the main window (supersedes the separate-process decision)
 
+Superseded on 2026-12-23: see "An arrow opens in a window of its own" below. The webview stays; the main window goes.
+
 An earlier slice put every arrow app in its own OS window (helper binary `quiver-arrow-window`). That was a
 regression against the design ("Arrow app — AFTER": the app's page fills the pane under the Quiver header), so
 it was removed. Arrow apps now render in a wry **child webview** placed over the pane body of the main window.
@@ -44,8 +46,8 @@ it was removed. Arrow apps now render in a wry **child webview** placed over the
   `unimplemented!()`, so the main window's XID is found with x11-dl (the biggest window of this process via
   `_NET_WM_PID`), lazily on the page thread (resolving it during window creation left the first frame
   unpainted). A dedicated `quiver-gtk` thread runs `gtk::init` + `gtk::main`; jobs reach it through a glib channel
-  (deprecated API, `#[allow(deprecated)]` with a comment). On a Wayland session `display::prefer_x11()` drops
-  `WAYLAND_DISPLAY` when `DISPLAY` is set so the app runs through XWayland (a child X window cannot live in a
+  (deprecated API, `#[allow(deprecated)]` with a comment). `display::use_x11()` drops
+  `WAYLAND_DISPLAY` and sets `GDK_BACKEND=x11` so the app runs through XWayland (a child X window cannot live in a
   Wayland surface).
 - **macOS / Windows**: webviews are created on the UI thread from a GPUI foreground task (`thread_ui.rs`) with the
   window's own handle. **Written but never compiled-and-run on those OSes.**
@@ -232,3 +234,135 @@ control, and the running method's progress in the banner, does not.
 
 `no_pointer_focus` now stops the focus after the press is heard: GPUI does not mark an element as pressed once a click's
 default action is prevented.
+
+## 2026-12-23 — The window is see-through as Crowbar's is
+
+- macOS: a transparent window with a `HudWindow` blur view behind GPUI's, from `window-vibrancy`. The view's light or
+  dark is the app's, not the system's. If it can't be made, that is logged and the window works without it.
+- Windows: GPUI's `Blurred`, which adds no tint. Linux: opaque, with the system's frame.
+- Crowbar is on a later GPUI. In 0.2.2 `Blurred` on macOS uses a private call and its own material, so the view is ours.
+- GPUI 0.2.2 on Windows composes its picture above child windows, in an opaque window too. A web page shows only where
+  GPUI paints nothing. If a page can't be seen on a machine, `WANTED` in `window/presenting.rs` is the one switch: it
+  sets `GPUI_DISABLE_DIRECT_COMPOSITION` before GPUI starts and makes every window opaque.
+- The manifest for per-monitor DPI and the current common controls comes from GPUI's default feature `windows-manifest`.
+  A second one in `quiver.rc` would stop the link.
+
+## 2026-12-23 — An arrow opens in a window of its own
+
+Supersedes 2026-11-10. From the RFC of the new look:
+
+- Starting an arrow opens its window and closing the window stops the arrow, so what a person sees is what runs.
+- An arrow started from the sidebar or a card is never shown inside Quiver's own window. The code for that stays until
+  the old arrow page is replaced.
+- The limit of 4 open apps goes with it. It dropped the least recently used page to save memory, and in this design to
+  close a page is to stop its arrow, which Quiver must not do on its own.
+- A restart keeps the window and loads the page again when the new run answers. Closing and opening it would lose its
+  place and take the keyboard from what the person does meanwhile.
+- The window lives in `quiver-app/src/arrow_windows`, above `services` and `window`. Inside `services` it made those
+  two and the menu depend on each other.
+
+## 2026-12-23 — Closing, quitting and the menu bar
+
+- `quit_soon` quits in a task of its own. On X11 the close button's handler runs while GPUI holds its client's state,
+  and `quit` borrows that state again, which is a panic. The task runs once the handler has returned.
+- The keys of the Edit menu are bound in the context `QuiverPageEdit`, which no element has. The bindings exist so
+  that the menu's items carry their keys. AppKit then sends `cut:`, `copy:`, `paste:` and `selectAll:` to whatever has
+  the keyboard, a web view included, and GPUI never takes the keys itself.
+- About is AppKit's own panel and Services the system's own submenu. Both opened Settings before.
+- `HttpTransport::new` expects a TLS backend: if the system has none the build is broken, and no request could work.
+
+## 2026-12-23 — Pages: hidden until loaded, whole pixels, their own keys
+
+- wry's background colour does nothing on macOS, and a web view is white until it draws. The page lies hidden in a
+  view painted with the window's colour. wry reports the start and the end of a load but no failure, so `LoadWatch`
+  stands in front of wry's navigation delegate, passes everything on, and hears failures and a dead web process as
+  well. A limit of 3 seconds covers a load that never ends. On Windows and Linux there is no limit: the web view has
+  the window's colour and is never hidden, and to end the wait would only turn a slow page white.
+- `blob:` and `data:` pages are refused: they aren't the arrow's own address, and no arrow is known to need them. The
+  RFC allowed them and follows this ruling from draft 22 on.
+- On Windows and Linux Quiver listens for a page's messages itself instead of through wry's `ipc_handler`. wry reads
+  the page's address as an HTTP address and panics if it isn't one, so a page could stop Quiver with a `blob:` address
+  or one longer than 65,534 characters. wry still sets up `window.ipc`. On macOS wry handles that error, so its
+  handler stays.
+- `PageUi` stands in front of wry's UI delegate on macOS. wry doesn't hear `window.close()` there and has no
+  JavaScript dialogs, so `alert` did nothing and `confirm` was always false. WebKit raises an exception if a dialog is
+  never answered, so `DialogAnswer` answers no when it is dropped. On Windows and Linux wry destroys the web view of a
+  page that closes itself, so Quiver listens as well and closes the window.
+- wry gives WebKitGTK a colour out of 255 where it wants parts of one, so on Linux the colour is set on the web view
+  directly.
+- A page's edges are rounded in pixels of the screen, each edge on its own, so neighbours share an edge. They are
+  rounded again when the window moves to a screen with another scale.
+- GPUI's view on macOS takes every key of its window. `page_keys` replaces `performKeyEquivalent:` and `keyDown:` on
+  that class once and hands keys to the page while a page has the focus.
+- On Linux the web view is in another X11 client's window and GPUI holds the focus. `quiver-platform::linux` gives the
+  page the X focus and listens for its loss, as Crowbar does. Only pages in their own window take it.
+- A key script in the page was rejected: the page could send the same message and quit Quiver.
+
+## 2026-12-23 — Why the unsafe blocks of the windows are safe
+
+- `macos/host_view.rs`: the pointer is the live window's view, taken on the main thread and retained at once.
+- `macos/page_keys.rs`, `method_swap.rs`: the replacements have the signatures AppKit declares for those two methods,
+  and the old methods stay on the class under the names the replacements call.
+- `macos/load_watch.rs`, `page_ui/mod.rs`: wry's delegate is retained as long as ours. The web view holds its delegate
+  weakly, so the page keeps ours. The methods have the signatures WebKit declares, and WebKit calls them on the main
+  thread. The text a `prompt` answers with outlives the call that hands it over.
+- `macos/quitting.rs`: the class is the one of the live delegate, asked on the main thread. `class_addMethod` adds and
+  never replaces, so a GPUI that brings the method itself keeps its own, and Quiver says so in the log. The function has
+  the signature AppKit declares for `applicationShouldTerminate:`, and `Q@:@` is its encoding on 64-bit systems.
+- `macos/finished_download.rs`: posting a notification needs a name and a text, and both outlive the call.
+- `macos/kept_view.rs`: the view is retained on the main thread. The value may go to another thread, where nothing
+  touches the view: it is used and released on the main thread only, and dropped elsewhere it stays retained.
+- `macos/tone.rs`: `wear_menu` needs a pointer to a live `NSMenu`. muda's menu outlives the call.
+- `windows/menu_tone.rs`: entries 135 and 136 of `uxtheme.dll` have no name in the system's headers. tao, the window
+  library of Tauri, uses 135 with the same signature. If either is missing, the menus stay as the system has them.
+- `embedded/parent/source.rs`: a raw handle is sent between threads as a number and used on the page thread only. On
+  Linux its page is gone before its window: closing waits up to a second for that. On macOS and Windows the page may
+  go after its window, because closing only queues that. On macOS `KeptView` keeps the view alive until then. On
+  Windows the system destroys a child window with its parent, and what wry then does with the old handle fails and is
+  ignored.
+- `embedded/parent/x11_lookup.rs`: the connection is opened, used and closed by one `Server`, and each list the X server
+  returns is copied and freed at once.
+- `embedded/native/windows.rs`: the calls are WebView2's own COM methods on the thread that made the web view, with
+  pointers to live local values. The texts they return are the caller's to free, and `take_pwstr` copies and frees
+  each once. `GetKeyState` has no precondition.
+- `services/native_menu/`: the window handle is the one the click came from, and that window is open while its menu is.
+
+## 2026-12-24 — A page's dialogs, links and redirects can't hold Quiver
+
+- By default AppKit refuses to end an app while a sheet is open, and that also stops a logout. The sheets of pages
+  allow it. Quiver ends the open dialogs of every page before it quits, and a page that goes ends its own. The answer
+  is no each time.
+- Cmd+Q, the Dock's Quit and a logout all reach AppKit, and AppKit asks the app's delegate with
+  `applicationShouldTerminate:` first. GPUI's delegate doesn't have that method, so Quiver adds it, ends the dialogs
+  there and answers yes. It was rejected to do that in `quit_soon`, which the Dock and a logout never call. GPUI asks
+  AppKit to quit in a later turn of the event loop, so its state isn't borrowed while a sheet closes.
+- A page that asks for ever would otherwise keep its window from being closed. Browsers offer to stop such dialogs.
+  Quiver stops them after 3 in a row, because a question about the questions is one more dialog.
+- The headline is the arrow's name, so that a page's text doesn't look like a question of Quiver's.
+- One link a second and page goes to the browser. Without a limit a page could open hundreds of tabs. It is counted
+  for each page, so one arrow can't use up another's turn.
+- The answer at the end of a redirect is kept for the page that is sent there. To ask the arrow again would send some
+  requests twice, and would show the answer to a `GET` after a form. The small page names only the path, because wry
+  calls the arrow by another origin on Windows than the web engine does.
+- The kept answer goes with the page's window and after 10 seconds. It can hold what a person typed into a form, so it
+  isn't left in memory until the next page load.
+- A redirect is read against `http://localhost`, the name quiver.core gives an arrow. Against the page's own address
+  `//host/x` meant something else on each system.
+- `ArrowView` stays in `quiver-app/src/arrow_windows` and not in `views/`: it closes its window and takes its header's
+  height from `window`, and `window` builds the shell out of `views`, so in `views/` it would close a circle.
+- `tone_of` lives in `services`, below the windows and the views, which both need it.
+
+## 2026-12-24 — An arrow's page saves its own files
+
+- The released Quiver saves whatever a page offers, because wry allows every download. To refuse them all would have
+  taken something away. Quiver keeps them, but only for the arrow's own files, one a second, so a page can't fill the
+  folder in one go.
+- The name a page suggests is only a name. wry joins it to the folder, and an absolute one would replace the folder, so
+  Quiver keeps the last part of it, cleans that and joins it itself.
+- A name counts as taken when a file or a link has it, or when a running download was given it. Capital letters don't
+  make a name different, because they don't on macOS and Windows.
+- wry gives no path for a finished download on macOS, and on Linux it says "failed" for every download after the first
+  that failed. So Quiver remembers the place it gave out, and a download counts as finished when its file is there.
+- On Linux a `blob:` download starts as a page load. wry's navigation handler can only allow or refuse one, so Quiver
+  answers WebKitGTK's `decide-policy` itself and turns a page's own `blob:` into a download.
+- Quiver could fetch a file from the arrow's own address itself where WebKit can't. That isn't built.

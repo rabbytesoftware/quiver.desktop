@@ -108,6 +108,11 @@ impl Attempt<'_> {
             return Ok(StartAnswer::FixValues(invalid));
         }
         self.starts.still_on(&self.request.host)?;
+        if !self.turn.is_last_click() {
+            return Err(Error::Replaced {
+                namespace: namespace.clone(),
+            });
+        }
         self.mutations.execute_arrow(namespace, &variables).await?;
         Ok(StartAnswer::Sent)
     }

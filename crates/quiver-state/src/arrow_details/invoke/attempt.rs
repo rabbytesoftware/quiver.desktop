@@ -7,7 +7,7 @@ use crate::arrow_details::banner::{Action, StepPreview};
 use crate::arrow_details::tries::{Tried, Turn};
 use crate::arrow_details::variable_form::invalid_fields;
 use crate::core_api::CoreApi;
-use crate::domain::ArrowDetail;
+use crate::domain::{ArrowDetail, ArrowState};
 use crate::queries::arrow::fetch_arrow_detail;
 use crate::queries::mutations::{Mutations, UpdateOutcome, Variables};
 use crate::queries::DownloadMutations;
@@ -132,7 +132,16 @@ impl<'a> Attempt<'a> {
         Ok(answer)
     }
 
+    fn has_stopped_already(&self) -> bool {
+        let state = self.starts.arrows.live_state(&self.request.namespace);
+        let has_stopped = matches!(state, Some(ArrowState::Ready | ArrowState::Outdated));
+        has_stopped && self.request.action == Action::Stop
+    }
+
     pub(super) async fn run(&self) -> Result<StartAnswer> {
+        if self.has_stopped_already() {
+            return Ok(StartAnswer::UpToDate);
+        }
         let detail = fetch_arrow_detail(self.api.as_ref(), &self.request.namespace).await?;
         if Tried::Action(self.request.action.clone()).is_running_in(&detail) {
             return Ok(StartAnswer::UnderWay);

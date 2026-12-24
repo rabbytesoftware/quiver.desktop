@@ -1,10 +1,5 @@
-//! The arrow route (`/arrow/<namespace>`). Like the Tauri app, one route decides what the page is: while the
-//! arrow's run has an interface it is the app view (header over the arrow's page), otherwise the arrow's
-//! details. There is no route of its own for the app; stopping the arrow removes the surface and the page
-//! returns to the details by itself.
-
 use gpui::prelude::*;
-use gpui::{div, AnyElement, Context, Entity, IntoElement, Render, Window};
+use gpui::{div, AnyElement, App, Context, Entity, IntoElement, Render, Window};
 use quiver_state::namespace::bare_namespace;
 
 use crate::bridge::observe_store;
@@ -28,6 +23,7 @@ impl ArrowPageView {
     ) -> Self {
         let services = app.read(cx).services.clone();
         observe_store(cx, services.arrows.store());
+        cx.observe(&app, |_, _, cx| cx.notify()).detach();
         let details = cx.new(|cx| ArrowDetailsView::new(app.clone(), namespace.clone(), cx));
         Self {
             app,
@@ -37,22 +33,26 @@ impl ArrowPageView {
         }
     }
 
-    fn has_surface(
+    fn shows_its_interface(
         &self,
-        cx: &Context<Self>,
+        cx: &App,
     ) -> bool {
         let model = self.app.read(cx);
         if model.demo {
             return self.namespace == APP_NAMESPACE;
         }
-        model
-            .services
-            .arrows
-            .entries()
+        let services = &model.services;
+        let entries = services.arrows.entries();
+        let bare = bare_namespace(&self.namespace);
+        let Some(entry) = entries
             .iter()
-            .find(|e| bare_namespace(&e.namespace) == bare_namespace(&self.namespace))
-            .and_then(|e| e.active_run.as_ref())
-            .is_some_and(|run| run.surface.is_some())
+            .find(|entry| bare_namespace(&entry.namespace) == bare)
+        else {
+            return false;
+        };
+        let run = entry.active_run.as_ref();
+        let is_in_its_window = model.hosting.holds(&services.host.id(), &entry.namespace);
+        run.is_some_and(|run| run.surface.is_some()) && !is_in_its_window
     }
 }
 
@@ -71,7 +71,7 @@ impl ArrowPageView {
         &mut self,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        if !self.has_surface(cx) {
+        if !self.shows_its_interface(cx) {
             self.app_view = None;
             return self.details.clone().into_any_element();
         }
@@ -81,5 +81,56 @@ impl ArrowPageView {
             .get_or_insert_with(|| cx.new(|cx| ArrowAppView::new(app, namespace, details, cx)))
             .clone()
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+    use quiver_state::arrow_details::banner::Action;
+    use quiver_state::arrow_details::invoke::StartRequest;
+    use quiver_state::domain::{ActiveRun, ArrowState, ArrowSurface, RuntimeUpdate, SurfaceMode};
+    use quiver_state::persistence::ArrowCatalogRecord;
+
+    use super::*;
+    use crate::views::starting::testing::{core_app, GAME};
+
+    fn run_the_game(model: &AppModel) {
+        let arrows = &model.services.arrows;
+        arrows.set_catalog(&[ArrowCatalogRecord {
+            namespace: GAME.into(),
+            ..ArrowCatalogRecord::default()
+        }]);
+        arrows.apply_runtime_update(RuntimeUpdate {
+            namespace: GAME.into(),
+            state: ArrowState::Running,
+            active_run: Some(ActiveRun {
+                surface: Some(ArrowSurface {
+                    mode: SurfaceMode::Listen,
+                    path: "/".into(),
+                    ready: true,
+                }),
+                ..ActiveRun::default()
+            }),
+            ..RuntimeUpdate::default()
+        });
+    }
+
+    #[gpui::test]
+    fn an_arrow_with_a_window_of_its_own_isnt_shown_in_the_page_too(cx: &mut TestAppContext) {
+        let (app, _) = core_app(cx);
+        app.update(cx, |model, _| {
+            model.demo = false;
+            run_the_game(model);
+        });
+        let shown = app.clone();
+        let page = cx.new(|cx| ArrowPageView::new(shown, bare_namespace(GAME).into(), cx));
+        assert!(page.read_with(cx, |page, cx| page.shows_its_interface(cx)));
+
+        app.update(cx, |model, _| {
+            let start = StartRequest::new("local", GAME, Action::Start);
+            model.hosting.start_asked(&start, None);
+        });
+        assert!(!page.read_with(cx, |page, cx| page.shows_its_interface(cx)));
     }
 }

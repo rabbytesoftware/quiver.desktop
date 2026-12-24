@@ -6,11 +6,51 @@ An arrow can ship a web interface. The daemon serves it under `/v0/ui/<namespace
 
 ## In the shell
 
-The arrow page (`/arrow/<namespace>`) decides what to show from the run's surface. While the arrow's active run has a `ui` surface, even before it answers, the page is the app view: a header (the arrow's icon, name, version, Running or Starting..., a Reload button, Details and Stop) over the app. Until the surface is ready the content area shows a spinner and the Starting... label. Otherwise the page is the arrow details page. There is no Open button and no separate app route: stopping the arrow removes the surface and the page returns to its details by itself.
+The arrow page (`/arrow/<namespace>`) decides what to show from the run's surface. An arrow started from the sidebar or a card opens in a window of its own (see below), and its page stays the details page. For any other run the page still shows the app: while the active run has a `ui` surface, even before it answers, it is the app view: a header (the arrow's icon, name, version, Running or Starting..., a Reload button, Details and Stop) over the app. Until the surface is ready the content area shows a spinner and the Starting... label. Otherwise the page is the arrow details page. There is no Open button and no separate app route: stopping the arrow removes the surface and the page returns to its details by itself.
 
 The frames live in one host mounted above the router, so leaving the page (sidebar, library, anywhere) and coming back shows the same iframe, document and sockets as the user left them. The app view only marks its arrow as the visible one.
 
 Details in the header opens the full arrow details page inside a large dialog. The dialog sits over the app and never unmounts it. Actions inside it (stop, switch selector) work as on the page, and when the arrow stops the view returns to the details page and the dialog goes with it.
+
+## In a window of its own
+
+`OwnWindows::open` opens an arrow in its own window, 900 by 580: a header 46 px high and the page under it. Opening it again
+brings the window forward. The close button and Cmd or Ctrl+W do the same thing: the page goes, the window closes and
+the arrow stops. A page that calls `window.close()` closes its window the same way. Quitting Quiver, or closing its
+main window, closes these windows without a Stop.
+
+The header has the arrow's icon, name, state and version, Details and Stop. Details brings Quiver's main window forward
+on the arrow's page and leaves this window open. Stop does what the close button does.
+
+A start or a restart from the sidebar or a card opens the window when the interface answers. The old arrow page starts
+arrows by itself and shows them in the main window as described above, until it is replaced. "The window of a started
+arrow" in `docs/architecture.md` has the rules.
+
+- **When a page can't be made** (no WebView2 on the machine, for example) the window closes without a Stop, and the
+  `on_failure` given to `OwnWindows::open` runs: a toast says that the window couldn't be opened.
+- **Keys.** The page gets the keyboard when its window opens and each time the window becomes active. On macOS the
+  page sees every key first, and only what it doesn't use, with Cmd or Control, reaches Quiver. On Windows a page
+  gives nothing back, so a native handler on the webview takes Ctrl+Q, Ctrl+W and Ctrl+R and nothing else. The code
+  for Linux takes the same three from the web view's key event. It hasn't been run, so what a page on Linux receives,
+  dead keys included, isn't known.
+- **Links.** Addresses of the arrow itself stay in the page, also when the page asks for a new window. `http`,
+  `https`, `mailto` and `tel` links to anywhere else open in the system's browser, at most one a second for each page:
+  a second one within that second is dropped. `about:` loads inside the page and never in a new window. Every other scheme is
+  refused, `blob:` and `data:` too. `quiver-platform::links` has the rule and `embedded/page/gate.rs` applies it.
+- **Dialogs.** `alert`, `confirm` and `prompt` show the system's own dialog. On macOS it is a sheet on the arrow's
+  window (`quiver-platform`, `macos/page_ui/`) with the arrow's name as its headline and the page's text under it, cut
+  at 12 lines or 600 characters. A dialog that goes away with its window, or because Quiver quits, counts as
+  cancelled. After 3 in a row a page gets no more of them: they are answered no at once until it has asked for
+  nothing for a second. In a row means within a second of the last answer. On Windows and Linux the web engine
+  shows its own dialogs and has its own rule for a page that asks for ever, which hasn't been tried.
+- **Before the page draws.** The window's own colour shows. On macOS the web view stays hidden until its page has
+  finished or failed, and never longer than 3 seconds. On Windows and Linux the web view has that colour until it has
+  finished, however long that takes. After that a page without a background is white, as in a browser.
+- **When nothing answers.** On macOS the window's colour for 3 seconds, then the web view as it is, blank. On Windows
+  and Linux the window's colour. After 300 seconds the handler answers 504 and the page shows "the arrow did not
+  answer in time". A request that is dropped without an answer gets a 500 at once.
+- **On Windows nothing may be painted over the page.** GPUI's picture lies above the web view, which shows only where
+  GPUI paints nothing.
 
 ## Request path
 
@@ -22,6 +62,29 @@ The iframe loads `arrow-app://<host>/`, where the host is `<hex>.localhost`. On 
 4. The response comes back through the same transport and is hardened before it reaches the page.
 
 No port is opened on this machine, and the bearer token is added on the Rust side, so it never reaches the page. Requests with `..` or encoded dot or backslash segments in the path are refused with 400. The headers `Origin`, `Referer`, `Cookie`, `Authorization`, `Host` and `Accept-Encoding` are dropped on the way to the daemon, and the encoding is forced to `identity`.
+
+### Redirects
+
+A web engine does nothing useful with a redirect from a custom scheme, so the handler follows it, at most 10 in a row.
+
+- What a page loads (a script, an image, a `fetch`) gets the final answer.
+- A page load gets a small page that goes to the final address with `location.replace`, so the address, and what the
+  page loads relative to it, are right. The final answer is kept for that one load, for 10 seconds at most, and the
+  arrow isn't asked again. So a form sent on with a 307 or 308 shows the answer to the form. Any other page load of
+  that arrow drops the kept answer, and so does opening or closing its window. A reload asks the arrow with a `GET`,
+  after a form that led back to its own address too.
+- A page load is a request with `Sec-Fetch-Mode: navigate`. WebKit doesn't send that header to a custom scheme. There
+  the sign is `Upgrade-Insecure-Requests: 1`, which WebKit sends with every page load, form and reload and with no
+  `fetch`, XHR or image. That was measured on macOS 27.0.1 and on WebKitGTK 2.52.6.
+- `http://localhost/...` is the arrow: quiver.core calls it by that name. So is a path under `/v0/ui/<namespace>/`.
+  `//host/x` is another site, on every system.
+- A redirect to another site follows the rule for links, so it opens in the browser. The page it came from shows that
+  site's address as a link. For anything but a page load the answer is a 502.
+- A 301, 302 or 303 is asked for again with `GET`. A 307 or 308 keeps the method and the body.
+
+A remote connection's transport hands an arrow's redirect on instead of following it (`transport/http/redirects.rs`).
+quiver.core's own redirects are followed only on the same scheme, host and port, so the token and the request stay
+with that Core. When a Core is reached under a path, that path is taken off the addresses it redirects to.
 
 Successful HTML responses get `<script src="/__arrow/shim.js"></script>` inserted right after `<head>` (else after `<html>`, else after the doctype, else at the start). The shim itself is served by the handler from a copy built into the binary. Any other path under `/__arrow/` is a 404.
 
@@ -48,9 +111,19 @@ An arrow's page is untrusted. It shares a webview process with the app's own pag
 - **No `blob:` media.** The handler CSP has no `media-src`, so audio and video fall back to `default-src 'self'` and `blob:` media URLs are blocked.
 - **WebAssembly is allowed.** The handler CSP carries `'wasm-unsafe-eval'` in `script-src`, so an arrow can compile its own WebAssembly modules (plain `eval` stays blocked).
 - **Child frame behaviour differs by engine.** On WKWebView (macOS) iframes get no Tauri IPC or init scripts, and each custom-scheme origin has its own `localStorage`. On WebView2 (Windows) Tauri's init script does run in the iframe: `window.__TAURI_INTERNALS__`, `window.ipc` and `window.chrome.webview` exist there, and the init script logs a `TypeError` about `plugins` to the frame's console. Calling a command from the frame does not execute it, in debug and release builds: an `arrow_ws_open` invoked from the arrow's frame never opened its socket, while the same call from the shell did. That refusal comes from Tauri, not from this app, so the shell still relays everything for the page and never relies on the frame lacking the object. WebKitGTK (Linux) has not been checked.
-- **At most 4 apps are kept alive.** The shell keeps recently used arrow apps mounted and hidden so state survives switching. Opening a fifth drops the least recently used one that is not visible.
+- **At most 4 apps are kept alive.** The shell keeps recently used arrow apps mounted and hidden so state survives switching. Opening a fifth drops the least recently used one that is not visible. This is about pages in the main window and goes with them: an arrow in its own window has no such limit.
 - **At most 8 sockets per arrow.** Further `new WebSocket` calls close at once with code 1006.
-- **Arrow pages can navigate their own frame away.** The sandbox blocks top navigation and popups, but nothing stops a page from navigating its own iframe to an external site, and links are not handed to the system browser. A document that is not the arrow's gets no Tauri IPC, its messages fail the origin check, and the shell stops relaying to it (see Outbound trust). It can not load `quiver://` content: the navigation carries no `Origin` and is refused. One race remains: a `hello` is consumed by the next `load`, so if the arrow's own page navigates its frame away within the grace period (before its own `load` is judged), the foreign document can inherit that trust and keep receiving the host's outbound frames until the frame loads again. Only the arrow's own page can win this race. The foreign document still can not send `hello`, `ws-open`, `ws-send` or `ws-close`, because its inbound messages fail the origin check, and the arrow gains nothing it could not already do by putting the data in the URL it navigates to.
+- **An arrow's page can't leave the arrow.** A link or a redirect of the page itself to another site opens in the system's browser instead. A message from a document that isn't the arrow's is dropped.
+- **Redirects are proven in tests only.** No web engine has loaded the small page yet. A page that sends itself to
+  `http://localhost:<port>` leaves through the browser, because the arrow's address in Quiver is `arrow-app://`.
+- **A page saves only its own files.** That is a download from the arrow's own address or from a `blob:` the page made,
+  one a second for each page. The file goes into Downloads under a free name (`a.txt`, then `a (1).txt`), never over
+  another file, and Quiver never opens it. Signs that a system would read as a path, a device or a hidden file are
+  taken out of the name. macOS is told that the download finished, so the Dock's stack shows it. Everything else is
+  refused, with a line in the log. `PageDownloads` in `embedded/page/page_downloads.rs` decides.
+- **On macOS and Linux only a `blob:` can be saved.** Neither WKWebView nor WebKitGTK downloads from a custom scheme: the
+  download fails before Quiver is asked. An answer sent as an attachment isn't saved there either. A page that wants to
+  offer a file on every system fetches it and saves the `blob:`. WebView2 downloads from the arrow's own address too.
 
 ## Trying one locally
 

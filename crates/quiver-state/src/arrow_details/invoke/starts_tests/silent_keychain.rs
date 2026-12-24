@@ -312,3 +312,21 @@ async fn another_click_replaces_a_run_that_waits() {
         assert_eq!(rig.posts(), [only]);
     }
 }
+
+#[tokio::test]
+async fn a_stop_during_a_restart_leaves_the_arrow_stopped() {
+    let rig = rig();
+    let starts = rig.starts.clone();
+    stops_when_asked(&rig, move || {
+        let stop = StartRequest::new(LOCAL_CONNECTION_ID, GAME, Action::Stop);
+        let answer = starts.start(&stop).now_or_never();
+        assert_eq!(answer, Some(Ok(StartAnswer::UpToDate)));
+    });
+    let answer = rig.starts.start(&request(Action::Restart)).await;
+    let replaced = Error::Replaced {
+        namespace: GAME.into(),
+    };
+    assert_eq!(answer, Err(replaced));
+    let stops: Vec<String> = rig.posts().into_iter().map(|(path, _)| path).collect();
+    assert_eq!(stops, [format!("{RUN}/stop")]);
+}

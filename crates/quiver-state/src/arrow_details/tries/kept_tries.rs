@@ -185,6 +185,7 @@ mod tests {
             drop(tries.begin(host, arrow, tried.clone()));
             let found = first.is_replaced().now_or_never().is_some();
             assert_eq!(found, is_replaced, "{host} {arrow} {tried:?}");
+            assert_eq!(first.is_last_click(), !is_replaced);
         }
     }
 }

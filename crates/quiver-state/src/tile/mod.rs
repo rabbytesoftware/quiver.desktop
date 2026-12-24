@@ -10,6 +10,6 @@ pub use button::CardButton;
 pub use interface::Interface;
 pub use marks::{Marks, PlatformFamily, PlatformMark, TileCorner};
 pub use model::{
-    build_tile, hue_for, os_families, DrawnArt, RevealFacts, TileAction, TileArt, TileInput,
-    TileKind, TileModel,
+    build_tile, hue_for, initial_of, os_families, DrawnArt, RevealFacts, TileAction, TileArt,
+    TileInput, TileKind, TileModel,
 };

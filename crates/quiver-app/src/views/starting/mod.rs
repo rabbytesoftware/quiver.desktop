@@ -46,7 +46,9 @@ pub fn start(
     cx: &mut App,
 ) {
     app.update(cx, |model, cx| {
-        model.hosting.start_asked(&request);
+        let entry = model.services.arrows.entry(&request.namespace);
+        model.hosting.start_asked(&request, entry.as_ref());
+        cx.notify();
         let (starts, handle) = (model.services.starts.clone(), model.handle().clone());
         let from = model.route().clone();
         let sent = request.clone();
@@ -63,8 +65,8 @@ pub fn finish(
     answer: quiver_state::Result<StartAnswer>,
     cx: &mut Context<AppModel>,
 ) {
-    let host = model.services.host.id();
-    model.hosting.start_answered(&asked.request, &answer, &host);
+    model.hosting.start_answered(&asked.request, &answer);
+    cx.notify();
     let app = cx.entity();
     let on_yes = Rc::new(move |allowed, cx: &mut App| start(&app, allowed, cx));
     answered(model, asked, answer, on_yes, cx);

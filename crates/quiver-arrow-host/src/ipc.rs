@@ -1,7 +1,3 @@
-//! Messages between the host and the embedded webview that shows one arrow app inside the main window.
-//! The view never decides anything: it forwards every request of the `arrow-app` protocol and renders
-//! the answer. The messages serialise as one JSON object per line, so they can also cross a pipe.
-
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
@@ -9,7 +5,6 @@ use serde::{Deserialize, Serialize};
 use crate::message::Headers;
 use crate::Result;
 
-/// Request bodies and response bodies are bytes; JSON carries them as base64.
 mod base64_bytes {
     use super::{Engine, STANDARD};
     use serde::{Deserialize, Deserializer, Serializer};
@@ -27,13 +22,10 @@ mod base64_bytes {
     }
 }
 
-/// A request the webview made to the `arrow-app` custom protocol.
-/// `id` correlates it with its [`ProtocolResponse`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProtocolRequest {
     pub id: u64,
     pub method: String,
-    /// Absolute, in either platform form (see [`crate::host_of`]).
     pub uri: String,
     pub headers: Headers,
     #[serde(with = "base64_bytes")]
@@ -49,7 +41,6 @@ pub struct ProtocolResponse {
     pub body: Vec<u8>,
 }
 
-/// The rectangle of the main window the page covers.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct PageBounds {
     pub x: f32,
@@ -58,51 +49,30 @@ pub struct PageBounds {
     pub height: f32,
 }
 
-/// Host to embedded page.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum HostToWindow {
-    /// Load this URL (see [`crate::app_url`]).
-    Navigate {
-        url: String,
-    },
-    /// Remount the page: its document and sockets are replaced.
+    Navigate { url: String },
     Reload,
-    /// Close the window and exit.
     Close,
-    Title {
-        title: String,
-    },
-    /// Where the page sits, in logical pixels from the main window's top-left corner.
+    Title { title: String },
     Bounds(PageBounds),
-    /// Show or hide the page without closing it (it keeps its state while hidden).
-    Visible {
-        visible: bool,
-    },
-    /// The answer to a [`WindowToHost::ProtocolRequest`] with the same `id`.
+    Visible { visible: bool },
+    Focus,
     ProtocolResponse(ProtocolResponse),
-    /// A message for the shim in the page (`window.__arrowShimReceive`), as JSON.
-    Deliver {
-        json: String,
-    },
+    Deliver { json: String },
 }
 
-/// Embedded page to host.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum WindowToHost {
-    /// The webview exists and accepts commands.
     Ready,
-    /// The user closed the window (or the webview died).
     Closed,
+    Failed,
     ProtocolRequest(ProtocolRequest),
-    /// What the shim in the page posted (`window.ipc.postMessage`), as JSON text.
-    Shim {
-        json: String,
-    },
+    Shim { json: String },
 }
 
-/// One message as a single line (no trailing newline).
 pub fn encode_line<T: Serialize>(msg: &T) -> Result<String> {
     Ok(serde_json::to_string(msg)?)
 }
@@ -143,6 +113,7 @@ mod tests {
                 height: 744.0,
             }),
             HostToWindow::Visible { visible: false },
+            HostToWindow::Focus,
             HostToWindow::Deliver {
                 json: r#"{"type":"ws-open","id":"a"}"#.into(),
             },
@@ -165,6 +136,7 @@ mod tests {
         for msg in [
             WindowToHost::Ready,
             WindowToHost::Closed,
+            WindowToHost::Failed,
             WindowToHost::Shim {
                 json: r#"{"type":"hello"}"#.into(),
             },

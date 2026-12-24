@@ -37,12 +37,12 @@ one intentional deviation.
 | A1 | `arrow-app` scheme, host allow-list, CSP, script injection | arrow-host | done | arrow-host unit tests (scheme, hosts, csp, inject); e2e `arrow_apps` |
 | A2 | WebSocket relay path built from registered host | arrow-host | done | `WsSession` + `WsRelay` unit tests; the shim reaches the host through `window.ipc` and the embedded page (decision log); not exercised end to end against a real WS app |
 | A3 | 4-app cap, keep-alive, Reload, Stop, Details | arrow-host + app | done | arrow-host registry tests; e2e `arrow_apps` (4-app cap, Reload, Stop: PASS) |
-| A4 | Sandbox/isolation (no daemon base leaked, header stripping) | arrow-host | partial | arrow-host handler tests; e2e checks daemon-side isolation and header stripping. Arrow apps are a wry child webview, not an iframe, so there is no sandbox attribute to observe. Opening one needs a sidebar click plus Start, which cannot be injected on macOS (xdotool path is X11 only), so in-page claims stay unobserved here; a probe arrow installed and ran on a real daemon but the app never loaded its page. Open finding from code reading, unverified at runtime: `with_ipc_handler` in `embedded/pages.rs` forwards shim messages without checking the sender document origin (the Tauri origin-checked hello has no native counterpart); proposed fix is to carry the document URI in `WindowToHost::Shim` and check it against the registered host |
+| A4 | Sandbox/isolation (no daemon base leaked, header stripping) | arrow-host | partial | arrow-host handler tests; e2e checks daemon-side isolation and header stripping. Arrow apps are a wry child webview, not an iframe, so there is no sandbox attribute to observe. Opening one needs a sidebar click plus Start, which cannot be injected on macOS (xdotool path is X11 only), so in-page claims stay unobserved here; a probe arrow installed and ran on a real daemon but the app never loaded its page. The page drops messages of a document that isn't the arrow's own, and the page can't leave the arrow (`embedded/page/gate.rs`, `quiver-platform::links`) |
 ## Console, menus, platform
 | # | Behaviour | Native home | Status | Evidence |
 |---|---|---|---|---|
 | C1 | Daemon console: log stream, exec, cancel, 403/400 refusals | core-client::console + state::console | done | core-client console tests, quiver-state console controller tests; e2e `console` (PASS) |
-| M1 | macOS menu (no Undo/Redo, Close kept) | platform::menu + app | done | platform::menu tests; `crates/quiver-app/src/menu.rs`; macOS not run |
+| M1 | macOS menu (no Undo/Redo, Close kept) | platform::menu + app | done | platform::menu tests; `crates/quiver-app/src/menu/`; macOS not run |
 | W1 | Window 1200x800, min 800x600, title Quiver | app | done | quiver-platform window spec; window opens at 1200x800 (screenshots) |
 | W2 | No tray, no deep links, no single-instance (none exist today) | - | done | none existed; none added |
 ## Features (src/features)

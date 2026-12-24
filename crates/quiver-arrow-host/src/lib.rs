@@ -18,6 +18,7 @@ mod inject;
 mod ipc;
 mod message;
 mod protocol;
+mod redirects;
 mod registry;
 mod upstream;
 mod uri;
@@ -26,7 +27,6 @@ mod ws_session;
 
 pub use csp::{harden, ARROW_CSP};
 pub use error::{Error, Result};
-pub use handler::handle_request;
 pub use hosts::{arrow_host, host_label, ArrowHosts};
 pub use inject::inject_shim;
 pub use ipc::{
@@ -35,6 +35,7 @@ pub use ipc::{
 };
 pub use message::{ArrowRequest, ArrowResponse, Headers};
 pub use protocol::ProtocolService;
+pub use redirects::PageAnswers;
 pub use registry::{admit, ArrowAppRegistry, Shown, MAX_OPEN_APPS};
 pub use upstream::{ArrowUpstream, WsRelay};
 pub use uri::{app_url, daemon_path, encode_namespace, host_of, is_safe_ws_path};

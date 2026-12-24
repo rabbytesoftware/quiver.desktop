@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use super::arrows_state::ArrowsState;
 use super::catalog_status::CatalogStatus;
 use crate::domain::{ArrowEntry, ArrowState, RuntimeUpdate};
+use crate::namespace::name_in;
 use crate::observable::Store;
 use crate::persistence::ArrowCatalogRecord;
 
@@ -40,6 +41,14 @@ impl ArrowStore {
         namespace: &str,
     ) -> Option<ArrowState> {
         self.store.read(|s| s.live_state(namespace))
+    }
+
+    pub fn name_of(
+        &self,
+        namespace: &str,
+    ) -> String {
+        self.entry(namespace)
+            .map_or_else(|| name_in(namespace).to_owned(), |entry| entry.name)
     }
 
     pub fn entries(&self) -> Vec<ArrowEntry> {

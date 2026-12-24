@@ -11,6 +11,10 @@ pub struct Turn {
 }
 
 impl Turn {
+    pub fn is_last_click(&self) -> bool {
+        *self.last_click.borrow() == self.tried.sends()
+    }
+
     pub async fn is_replaced(&self) {
         let own = self.tried.sends();
         let mut last_click = self.last_click.clone();

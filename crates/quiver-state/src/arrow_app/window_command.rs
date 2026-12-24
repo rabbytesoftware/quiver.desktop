@@ -2,5 +2,6 @@
 pub enum WindowCommand {
     Open(String),
     BringForward(String),
+    Reload(String),
     Close(String),
 }

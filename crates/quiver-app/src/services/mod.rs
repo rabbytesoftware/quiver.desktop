@@ -31,11 +31,14 @@ mod release_vars;
 mod secrets;
 mod settings;
 pub mod system_menu;
+pub(crate) mod termination;
+mod tone;
 
 pub use arrow_host::CoreUpstream;
+pub(crate) use arrow_windows::Arrival;
 pub use arrow_windows::{
     cover as page_cover, ArrowWindows, EmbeddedPages, HelperArgs, HelperLauncher, HelperLink,
-    WindowEvent,
+    PageHome, PageLook, ParentHandle, WindowEvent,
 };
 pub use art::ArtReader;
 pub use backend::NativeBackend;
@@ -46,3 +49,4 @@ pub use lifecycle::{AppServices, ServicesConfig};
 pub use release_vars::{resolve_release_variables, BuildInfo, NativeReleaseSource, ReleaseSource};
 pub use secrets::KeyringSecrets;
 pub use settings::{FileKeyValue, FileSettings};
+pub use tone::tone_of;

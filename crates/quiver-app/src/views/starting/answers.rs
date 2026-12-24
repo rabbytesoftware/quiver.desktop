@@ -1,7 +1,7 @@
 use gpui::Context;
 use quiver_state::arrow_details::invoke::StartAnswer;
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
-use quiver_state::namespace::{bare_namespace, name_in};
+use quiver_state::namespace::bare_namespace;
 use quiver_ui::ToastKind;
 
 use super::Asked;
@@ -16,21 +16,13 @@ pub(super) fn open_page(
     model.navigate(Route::arrow(bare_namespace(namespace)), cx);
 }
 
-fn name_of(
-    model: &AppModel,
-    namespace: &str,
-) -> String {
-    let entry = model.services.arrows.entry(namespace);
-    entry.map_or_else(|| name_in(namespace).to_owned(), |entry| entry.name)
-}
-
 fn tell_failure(
     model: &mut AppModel,
     arrow: &str,
     tried: &Tried,
     cx: &mut Context<AppModel>,
 ) {
-    let line = tried.failed_line(&name_of(model, arrow), &model.translator);
+    let line = tried.failed_line(&model.services.arrows.name_of(arrow), &model.translator);
     model.show_toast(ToastKind::Error, line, cx);
 }
 
