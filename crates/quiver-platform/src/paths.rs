@@ -32,21 +32,16 @@ impl Os {
     }
 }
 
-/// The slice of the process environment path resolution reads.
 #[derive(Debug, Clone)]
 pub struct PathEnv {
     pub os: Os,
-    /// `$HOME` (Unix) / the profile directory (Windows, unused there).
     pub home: Option<PathBuf>,
     pub xdg_data_home: Option<PathBuf>,
     pub xdg_cache_home: Option<PathBuf>,
-    /// `%APPDATA%` (Roaming).
+    pub xdg_state_home: Option<PathBuf>,
     pub appdata: Option<PathBuf>,
-    /// `%LOCALAPPDATA%`.
     pub local_appdata: Option<PathBuf>,
-    /// `%USERNAME%`.
     pub username: Option<String>,
-    /// `QUIVER_HOME`, quiver.core's own override of its home directory.
     pub quiver_home: Option<PathBuf>,
 }
 
@@ -63,6 +58,7 @@ impl PathEnv {
             home: var_path("HOME").or_else(|| var_path("USERPROFILE")),
             xdg_data_home: var_path("XDG_DATA_HOME"),
             xdg_cache_home: var_path("XDG_CACHE_HOME"),
+            xdg_state_home: var_path("XDG_STATE_HOME"),
             appdata: var_path("APPDATA"),
             local_appdata: var_path("LOCALAPPDATA"),
             username: std::env::var("USERNAME").ok(),
@@ -99,10 +95,14 @@ impl AppPaths {
                     Some(p) => p.clone(),
                     None => need_home()?.join(".cache"),
                 };
+                let state = match &env.xdg_state_home {
+                    Some(p) => p.clone(),
+                    None => need_home()?.join(".local/state"),
+                };
                 (
                     share.join(APP_IDENTIFIER),
                     cache.join(APP_IDENTIFIER),
-                    share.join(APP_IDENTIFIER).join("logs"),
+                    state.join(APP_IDENTIFIER),
                 )
             }
             Os::MacOs => {
@@ -239,6 +239,7 @@ mod tests {
             home: Some("/home/u".into()),
             xdg_data_home: None,
             xdg_cache_home: None,
+            xdg_state_home: None,
             appdata: Some(r"C:\Users\u\AppData\Roaming".into()),
             local_appdata: Some(r"C:\Users\u\AppData\Local".into()),
             username: Some("u".into()),
@@ -265,12 +266,13 @@ mod tests {
         );
         assert_eq!(
             p.log_dir(),
-            Path::new("/home/u/.local/share/com.rabbytesoftware.quiver/logs")
+            Path::new("/home/u/.local/state/com.rabbytesoftware.quiver")
         );
 
         let mut e = env(Os::Linux);
         e.xdg_data_home = Some("/x/data".into());
         e.xdg_cache_home = Some("/x/cache".into());
+        e.xdg_state_home = Some("/x/state".into());
         let p = AppPaths::from_env(&e).unwrap();
         assert_eq!(
             p.data_dir(),
@@ -279,6 +281,10 @@ mod tests {
         assert_eq!(
             p.cache_dir(),
             Path::new("/x/cache/com.rabbytesoftware.quiver")
+        );
+        assert_eq!(
+            p.log_dir(),
+            Path::new("/x/state/com.rabbytesoftware.quiver")
         );
     }
 
@@ -350,6 +356,7 @@ mod tests {
         e.home = None;
         e.xdg_data_home = Some("/d".into());
         e.xdg_cache_home = Some("/c".into());
+        e.xdg_state_home = Some("/s".into());
         assert_eq!(
             AppPaths::from_env(&e).unwrap().quiver_home(),
             Path::new("/tmp/.quiver")
