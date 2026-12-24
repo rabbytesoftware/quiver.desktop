@@ -14,9 +14,6 @@ pub(super) const ADD_MODAL: &str = "remote-add";
 pub(super) const RENAME_MODAL: &str = "remote-rename";
 pub(super) const REMOVE_MODAL: &str = "remote-remove";
 
-/// The Remote dialogs the command palette closes when it opens (`CLOSE_OTHER_OVERLAYS`).
-pub(super) const DIALOGS: [&str; 3] = [ADD_MODAL, RENAME_MODAL, REMOVE_MODAL];
-
 fn report(
     model: &mut AppModel,
     outcome: &ConnectionOutcome,

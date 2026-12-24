@@ -2,10 +2,7 @@
 //! dialogs. The flows and their outcomes are `quiver_state::remote`'s; this draws them.
 
 mod actions;
-mod palette;
 mod parts;
-
-pub use palette::{open_palette, CommandPalette};
 
 use gpui::prelude::*;
 use gpui::{div, px, Context, Entity, Render, Window};
