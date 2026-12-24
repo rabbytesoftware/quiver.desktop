@@ -1,5 +1,5 @@
-WORKING 32 to 39
-2026-12-24T20:10:35Z
+WORKING 32 to 39 done f0684f2e, checks
+2026-12-24T20:17:30Z
 
 # Report
 
@@ -54,6 +54,17 @@ What was written for 13 (`cb4e350a`) and for the way of 19:07Z (`3ad157bc`) is o
 - 31 (`788ea58f`): in an arrow's settings the button of an extension has an id for each action. The cards, those of Downloads and the notice on the arrow's page keep their id, because the end-to-end tests use it; their focus goes by their label. `collection.follow` still turns from Follow to Unfollow with the same id; it wasn't on the list.
 - In the merge: the line "its answer was ..." in `settings/core/calls.rs` printed Core's words into the log. It now says only whether the change was refused.
 - Tests, each with Enter twice and then Tab: a sidebar row, Remove host in the middle, last and only, Start that became Stop, a card, a dialog over a dialog, a toast over a button that has gone, a dialog whose opener goes before it is drawn. After an uninstall the opener, Settings, is still there, so it has the keyboard again and Install isn't pressed.
+
+**After the notes of 20:10Z** (`f0684f2e`)
+- 32: the value is taken when the key comes up. The new test closes the dialog without a key and sends a release alone; it fails with the old code.
+- 33: each host has one handle for its tab, current or not (`TabHandles`), and the rail is a place. Tested with the tab that becomes the current one and with a removed host.
+- 34: header, search, modes and footer of the sidebar are places. Tested with the build's readout that goes by itself.
+- 35: `UnloadedTile` tells that it has the keyboard, and is in the test of 36.
+- 36: already by name since `a3a072dd`. Tested with a card added first, one removed and the order turned round, each while the card is out of view.
+- 37: Follow is `collection.follow`, Unfollow is `collection.unfollow`.
+- 38: `load_listener.rs` and `load_watch.rs` stand in `macos/load`. **Not compiled here, please check on the Mac.**
+- 39: `has_one` is gone since `a3a072dd`; `is_drawn_in` is `record_drawing`.
+- Looked through quiver-app for controls without a place. Found: the edge of the sidebar that is dragged, everything of the sidebar that goes when it is hidden, and Details and Stop in an arrow's own window. There is now a place around the whole main window, and one in the header of an arrow's window. Outside of every place stands only the X of a pinned toast, whose keyboard `ToastKeyboard` gives back, and a dialog, which is a place itself.
 
 ## Checks on a3a072dd
 - `cargo fmt --all --check`: passed
