@@ -62,3 +62,10 @@ From the rules review of 86d32c5d; the design review is still being read. The sh
 
 ## 19:09Z
 To 34: Core pings the shared streams every 30 s and closes after 60 s without a pong (internal/api/ws/client.go), but it doesn't ping the console's stream (endpoints/console/handlers/log_session.go); it answers a ping on both. So Desktop pings by itself on both, and the console's stream gets the same care as the shared ones, from one place.
+
+## 19:10Z
+From the design review of 86d32c5d; with 26 to 34 this is all of it. It found 31 too.
+35. views/console/row.rs:120-134, `open_line`: closing a long record throws the person past it. The list keeps `offset_in_item` while the row shrinks to one line, so the record that was pressed goes above the view. When the closed record is at or above the top, its first line comes to the top. Test with a record taller than the log, scrolled, then pressed.
+36. The same function: opening a record measures the one opened before again, and the splice sets `offset_in_item` to 0 when that one is the top row, so the view jumps and the pressed record moves away under the pointer. What was pressed stays where it is. Test it.
+37. console/controller.rs:97-100 with stream.rs:46: "Reconnecting…" goes when the stream is started anew, before anything has arrived, and comes back when that attempt fails. It stands until the first frame, as docs/console-spec.md says.
+Then FINISHED with the new hash.
