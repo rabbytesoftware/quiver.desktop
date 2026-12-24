@@ -24,6 +24,9 @@ impl AppModel {
             cx.background_executor().timer(SHOWN_FOR).await;
             let ended = model.update(cx, |model, cx| {
                 model.toast = None;
+                if let Some((kind, message)) = model.waiting_toasts.pop_front() {
+                    model.show_toast(kind, message, cx);
+                }
                 cx.notify();
             });
             if ended.is_err() {
@@ -36,6 +39,18 @@ impl AppModel {
             _end: end,
         });
         cx.notify();
+    }
+
+    pub(super) fn show_toast_in_turn(
+        &mut self,
+        kind: ToastKind,
+        message: String,
+        cx: &mut Context<Self>,
+    ) {
+        match self.toast {
+            Some(_) => self.waiting_toasts.push_back((kind, message.into())),
+            None => self.show_toast(kind, message, cx),
+        }
     }
 
     pub fn toast(&self) -> Option<(ToastKind, SharedString)> {

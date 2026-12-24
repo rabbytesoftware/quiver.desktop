@@ -44,6 +44,7 @@ pub struct SavedSettings {
     unsaved: Store<UnsavedValues>,
     readings: Readings,
     cleaning: CleaningQueue,
+    unreadable: Store<bool>,
 }
 
 #[cfg(any(test, feature = "testing"))]
@@ -64,6 +65,7 @@ impl SavedSettings {
         secrets: Arc<dyn Secrets>,
     ) -> Self {
         let saved = Self {
+            unreadable: Store::new(file.was_unreadable()),
             file,
             secrets,
             writing: Arc::default(),
@@ -77,6 +79,10 @@ impl SavedSettings {
 
     pub fn store(&self) -> &Store<UnsavedValues> {
         &self.unsaved
+    }
+
+    pub fn unreadable(&self) -> &Store<bool> {
+        &self.unreadable
     }
 
     fn apply(

@@ -65,4 +65,8 @@ impl SettingsFile for MemorySettingsFile {
             .filter(|(name, _)| original_name(name).is_some());
         Ok(kept.map(|(_, entry)| entry.to_string()).collect())
     }
+
+    fn was_unreadable(&self) -> bool {
+        false
+    }
 }

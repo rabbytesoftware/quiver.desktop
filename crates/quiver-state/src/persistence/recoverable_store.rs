@@ -7,6 +7,8 @@ pub trait RecoverableStore: KeyValueStore {
         &self,
         key: &str,
     ) -> Result<String, String>;
+
+    fn was_unreadable(&self) -> bool;
 }
 
 impl RecoverableStore for InMemoryKeyValueStore {
@@ -20,5 +22,9 @@ impl RecoverableStore for InMemoryKeyValueStore {
             map.insert(aside.clone(), value);
         }
         Ok(aside)
+    }
+
+    fn was_unreadable(&self) -> bool {
+        false
     }
 }

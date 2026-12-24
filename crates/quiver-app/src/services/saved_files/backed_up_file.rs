@@ -12,6 +12,7 @@ const BACKUP: &str = "backup.json";
 pub(super) struct BackedUpFile {
     file: SettingsStore,
     backup: Option<SettingsStore>,
+    was_unreadable: bool,
 }
 
 fn backup_of(path: &Path) -> PathBuf {
@@ -45,13 +46,18 @@ fn renew(
 
 impl BackedUpFile {
     pub(super) fn open(path: &Path) -> std::result::Result<Self, String> {
-        let is_readable = path.exists() && !is_broken(path);
+        let was_unreadable = is_broken(path);
+        let is_readable = path.exists() && !was_unreadable;
         let file = open_or_set_aside(path)?;
         let backup = open_or_set_aside(&backup_of(path));
-        match is_readable {
-            true => Ok(Self::beside(file, backup)),
-            false => Self::restored(file, backup?).map_err(|err| err.to_string()),
+        if is_readable {
+            return Ok(Self::beside(file, backup));
         }
+        let restored = Self::restored(file, backup?).map_err(|err| err.to_string())?;
+        Ok(Self {
+            was_unreadable,
+            ..restored
+        })
     }
 
     fn beside(
@@ -65,7 +71,11 @@ impl BackedUpFile {
         if let Some(Err(err)) = backup.as_ref().map(|backup| renew(backup, &file)) {
             log::error!("the backup of {name} is not up to date: {err}");
         }
-        Self { file, backup }
+        Self {
+            file,
+            backup,
+            was_unreadable: false,
+        }
     }
 
     fn restored(
@@ -76,7 +86,12 @@ impl BackedUpFile {
         Ok(Self {
             file,
             backup: Some(backup),
+            was_unreadable: false,
         })
+    }
+
+    pub(super) fn was_unreadable(&self) -> bool {
+        self.was_unreadable
     }
 
     pub(super) fn hosts(&self) -> Vec<String> {
@@ -262,7 +277,7 @@ mod tests {
     fn a_readable_file_takes_nothing_from_its_backup() {
         let rig = Rig::with_one_host();
         rig.write("s.backup.json", &json!({HOST: 1, REMOTE: 2}));
-        rig.open().unwrap();
+        assert!(!rig.open().unwrap().was_unreadable());
         for name in ["s.json", "s.backup.json"] {
             assert_eq!(rig.read(name), json!({HOST: 1}), "{name}");
         }
@@ -272,7 +287,9 @@ mod tests {
     fn a_damaged_backup_is_kept_and_written_anew() {
         let rig = Rig::with_one_host();
         std::fs::write(rig.path("s.backup.json"), "nope").unwrap();
-        assert_eq!(rig.open().unwrap().get(HOST).unwrap(), Some(json!(1)));
+        let file = rig.open().unwrap();
+        assert_eq!(file.get(HOST).unwrap(), Some(json!(1)));
+        assert!(!file.was_unreadable());
         assert_eq!(rig.read("s.backup.json"), json!({HOST: 1}));
         let kept = std::fs::read(rig.path("s.backup.json.unreadable-1")).unwrap();
         assert_eq!(kept, b"nope");

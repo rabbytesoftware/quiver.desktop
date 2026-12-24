@@ -8,6 +8,7 @@ mod preferences;
 mod route;
 mod shell_state;
 mod toast;
+mod unreadable;
 
 use gpui::{AnyView, App, Entity, SharedString};
 use tokio::runtime::Handle;

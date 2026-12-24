@@ -58,6 +58,7 @@ fn open_windows(
     let _window = open_main_window(cx, backing);
     OwnWindows::install(OwnWindowsDeps::of(model, backing, cx), cx);
     host_arrows(model, cx);
+    model.update(cx, |model, cx| model.tell_what_was_unreadable(cx));
     #[cfg(feature = "e2e-bridge")]
     if let Some(window) = _window {
         crate::e2e_bridge::attach(cx, window, model);

@@ -11,12 +11,14 @@ pub struct LibraryStore {
     tree: Store<LibraryTree>,
     saved: Arc<dyn RecoverableStore>,
     saving: Arc<Mutex<Saving>>,
+    unreadable: Store<bool>,
 }
 
 impl LibraryStore {
     pub fn new(saved: Arc<dyn RecoverableStore>) -> Self {
         Self {
             tree: Store::new(LibraryTree::empty("")),
+            unreadable: Store::new(saved.was_unreadable()),
             saved,
             saving: Arc::default(),
         }
@@ -24,6 +26,10 @@ impl LibraryStore {
 
     pub fn store(&self) -> &Store<LibraryTree> {
         &self.tree
+    }
+
+    pub fn unreadable(&self) -> &Store<bool> {
+        &self.unreadable
     }
 
     pub fn is_of(
@@ -46,6 +52,7 @@ impl LibraryStore {
                 Ok(tree) => return Ok(tree),
                 Err(error) => error,
             };
+            self.unreadable.set(true);
             let aside = self.saved.set_aside(host)?;
             log::error!("the library of {host} cannot be read and is kept as {aside}: {error}");
         }
@@ -146,6 +153,10 @@ mod tests {
         ) -> Result<String, String> {
             Err("the disk is full".into())
         }
+
+        fn was_unreadable(&self) -> bool {
+            false
+        }
     }
 
     struct Rig {
@@ -203,7 +214,9 @@ mod tests {
     fn a_library_that_cannot_be_read_is_kept_beside_the_new_one() {
         let rig = rig(vec![]);
         rig.saved.set(HOST, "{not a tree").unwrap();
+        assert!(!rig.library.unreadable().snapshot());
         rig.library.enter(HOST);
+        assert!(rig.library.unreadable().snapshot());
         assert_eq!(rig.library.store().snapshot(), LibraryTree::empty(HOST));
         rig.library.follow(&ready(&[plain("a")], &[]));
         assert_eq!(
@@ -219,6 +232,7 @@ mod tests {
         let saved = Arc::new(Stuck::default());
         let library = LibraryStore::new(saved.clone());
         library.enter(HOST);
+        assert!(library.unreadable().snapshot());
         library.edit(|tree| tree.add_folder("folder-1", "Games"));
         assert_eq!(library.store().read(|tree| tree.folders().count()), 1);
         assert_eq!(saved.written.load(Ordering::SeqCst), 0);

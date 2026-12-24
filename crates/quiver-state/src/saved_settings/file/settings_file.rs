@@ -25,4 +25,6 @@ pub trait SettingsFile: Send + Sync {
     ) -> Result<String, String>;
 
     fn kept_copies(&self) -> Result<Vec<String>, String>;
+
+    fn was_unreadable(&self) -> bool;
 }

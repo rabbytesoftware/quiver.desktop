@@ -18,6 +18,7 @@ impl SavedSettings {
             let Err(damage) = parse(&value) else {
                 return self.file.write(host, value);
             };
+            self.unreadable.set(true);
             let aside = self.file.set_aside(host)?;
             log::error!("saved settings: {host} is kept as {aside}: {damage}");
         }
@@ -51,6 +52,7 @@ mod tests {
     fn a_damaged_entry_is_kept_and_the_host_starts_with_nothing_saved() {
         for entry in [damaged(), json!("broken"), json!(null), json!({})] {
             let rig = restarted_with(entry.clone());
+            assert!(rig.saved.unreadable().snapshot());
             assert_eq!(rig.saved.read_host(HOST), Ok(SavedHost::default()));
             assert_eq!(rig.held(GAME), values(&[]));
             assert_eq!(rig.save(&port(), "1"), Ok(SaveOutcome::Saved));
@@ -77,6 +79,7 @@ mod tests {
         let before = rig.file.lock().clone();
         let rig = rig.restarted();
         assert_eq!(rig.saved.hosts(), [REMOTE]);
+        assert!(!rig.saved.unreadable().snapshot());
         rig.saved.end_removals(&library(&[REMOTE]));
         rig.clean();
         assert_eq!(*rig.file.lock(), before);

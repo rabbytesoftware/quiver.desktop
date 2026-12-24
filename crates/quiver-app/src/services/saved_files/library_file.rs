@@ -50,6 +50,10 @@ impl RecoverableStore for LibraryFile {
     ) -> Result<String, String> {
         self.file()?.set_aside(key).map_err(|err| err.to_string())
     }
+
+    fn was_unreadable(&self) -> bool {
+        self.file().map_or(true, BackedUpFile::was_unreadable)
+    }
 }
 
 #[cfg(test)]

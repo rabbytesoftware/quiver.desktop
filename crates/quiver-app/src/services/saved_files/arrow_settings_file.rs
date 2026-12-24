@@ -62,6 +62,10 @@ impl SettingsFile for ArrowSettingsFile {
     fn kept_copies(&self) -> Result<Vec<String>, String> {
         told(self.file()?.kept_copies())
     }
+
+    fn was_unreadable(&self) -> bool {
+        self.file().map_or(true, BackedUpFile::was_unreadable)
+    }
 }
 
 #[cfg(test)]
@@ -254,7 +258,10 @@ mod tests {
             let rig = Rig::filled("one").await;
             for _ in 0..2 {
                 rig.write(ARROW_SETTINGS_FILE, damaged.as_bytes());
-                assert_eq!(for_run(&rig.start()).await, filled("one"));
+                let saved = rig.start();
+                assert!(saved.unreadable().snapshot());
+                assert_eq!(for_run(&saved).await, filled("one"));
+                assert!(!rig.start().unreadable().snapshot());
             }
         }
     }
@@ -278,6 +285,7 @@ mod tests {
         let rig = Rig::new();
         std::fs::create_dir(rig.path(ARROW_SETTINGS_FILE)).unwrap();
         let saved = rig.start();
+        assert!(saved.unreadable().snapshot());
         assert!(saved.save(HOST, GAME, &port(), "1").await.is_err());
         assert!(rig.path(ARROW_SETTINGS_FILE).is_dir());
         assert!(!rig.path(KEPT).exists());
