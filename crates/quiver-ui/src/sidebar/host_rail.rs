@@ -106,7 +106,6 @@ impl RenderOnce for HostRail {
             .w(px(WIDTH))
             .h_full()
             .pt(px(TOP))
-            .bg(palette.ground)
             .text_color(ink)
             .shadow(vec![BoxShadow {
                 color: black().opacity(SHADOW_OPACITY),

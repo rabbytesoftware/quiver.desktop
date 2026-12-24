@@ -3,7 +3,7 @@ name = "quiver-ui"
 description = "GPUI components, one file per Coss component, plus the gallery."
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license = "MIT AND MPL-2.0"
 publish.workspace = true
 
 [lints]
@@ -15,6 +15,7 @@ gpui.workspace = true
 gpui-component.workspace = true
 futures-util = { workspace = true, features = ["io"] }
 log.workspace = true
+lyon.workspace = true
 resvg.workspace = true
 image = { version = "0.25", default-features = false }
 

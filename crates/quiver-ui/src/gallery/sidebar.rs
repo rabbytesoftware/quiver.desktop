@@ -30,7 +30,7 @@ pub(super) fn page(
     cx: &mut Context<Gallery>,
 ) -> Vec<AnyElement> {
     let bars = WIDTHS.map(|width| mode_bar(gallery, width, cx));
-    let rails = [SidebarSide::Left, SidebarSide::Right].map(rail);
+    let rails = [SidebarSide::Left, SidebarSide::Right].map(|side| rail(side, cx));
     vec![
         section("Mode bar", bars.into(), cx),
         section("Tree row", vec![row("looks", vec![looks(cx)], cx)], cx),
@@ -155,7 +155,10 @@ fn arrow_icon() -> ArrowIcon {
     ArrowIcon::new("P", 255.0).size(18.0).radius(4.0)
 }
 
-fn rail(side: SidebarSide) -> AnyElement {
+fn rail(
+    side: SidebarSide,
+    cx: &Context<Gallery>,
+) -> AnyElement {
     let tabs = vec![
         HostTab::new("g-host-here", "This computer", IconName::Desktop)
             .status(HostStatus::Ready)
@@ -167,6 +170,7 @@ fn rail(side: SidebarSide) -> AnyElement {
     let id = gid(format!("g-rail-{side:?}"));
     div()
         .h(px(RAIL_HEIGHT))
+        .bg(cx.quiver().palette.ground)
         .child(HostRail::new(id, side, "Back", |_, _, _| {}).tabs(tabs))
         .into_any_element()
 }

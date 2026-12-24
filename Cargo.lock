@@ -5622,6 +5622,7 @@ dependencies = [
  "gpui-component",
  "image",
  "log",
+ "lyon",
  "quiver-theme",
  "resvg",
 ]

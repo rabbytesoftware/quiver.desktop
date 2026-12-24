@@ -14,6 +14,7 @@ pub(crate) struct CubicBezier {
 
 impl CubicBezier {
     pub(crate) const DEFAULT: Self = Self::new(0.4, 0.0, 0.2, 1.0);
+    pub(crate) const EASE: Self = Self::new(0.25, 0.1, 0.25, 1.0);
     pub(crate) const EASE_IN_OUT: Self = Self::new(0.42, 0.0, 0.58, 1.0);
 
     pub(crate) const fn new(
@@ -123,7 +124,7 @@ mod tests {
             [0.02586, 0.23659, 0.77556, 0.95937, 0.99435],
         ),
         (
-            CubicBezier::new(0.25, 0.1, 0.25, 1.0),
+            CubicBezier::EASE,
             [0.0948, 0.40851, 0.8024, 0.96046, 0.99432],
         ),
     ];

@@ -12,6 +12,7 @@ mod progress;
 mod sidebar;
 mod state;
 mod steps_through;
+mod theme;
 mod tiles;
 
 use layout::gid;
@@ -43,6 +44,7 @@ impl Render for Gallery {
             Page::Pictures => pictures::page(cx),
             Page::Progress => progress::page(self, cx),
             Page::Sidebar => sidebar::page(self, cx),
+            Page::Theme => theme::page(self, cx),
             Page::Tiles => tiles::page(cx),
         };
         let toggle = if self.mode == Mode::Dark {
@@ -91,19 +93,12 @@ impl Render for Gallery {
                         Button::new("g-mode")
                             .size(ButtonSize::Small)
                             .label(toggle)
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.mode = if this.mode == Mode::Dark {
-                                    Mode::Light
-                                } else {
-                                    Mode::Dark
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                let next = match this.mode {
+                                    Mode::Dark => Mode::Light,
+                                    Mode::Light => Mode::Dark,
                                 };
-                                install(
-                                    cx,
-                                    this.mode,
-                                    window_backing(),
-                                    &Tokens::neutral(this.mode, window_backing()),
-                                );
-                                window.refresh();
+                                this.wear(next, cx);
                             })),
                     ),
             )

@@ -1,9 +1,12 @@
 //! The gallery's mutable demo state.
 
 use gpui::{AppContext, Context, Entity, SharedString, Window};
-use quiver_theme::Mode;
+use quiver_theme::gradient::{Backing, SpaceTheme};
+use quiver_theme::{window_backing, Mode, Tokens};
 
-use crate::InputState;
+use super::theme::words;
+use crate::style::theme::install;
+use crate::{InputState, PickerEvent, ThemePicker};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Page {
@@ -14,11 +17,12 @@ pub(super) enum Page {
     Overlays,
     Progress,
     Sidebar,
+    Theme,
     Tiles,
 }
 
 impl Page {
-    pub const ALL: [(Page, &'static str); 8] = [
+    pub const ALL: [(Page, &'static str); 9] = [
         (Page::Actions, "actions"),
         (Page::Pictures, "pictures"),
         (Page::Forms, "forms"),
@@ -26,6 +30,7 @@ impl Page {
         (Page::Overlays, "overlays"),
         (Page::Progress, "progress"),
         (Page::Sidebar, "sidebar"),
+        (Page::Theme, "theme"),
         (Page::Tiles, "tiles"),
     ];
 
@@ -62,6 +67,7 @@ pub(super) struct Gallery {
     pub folder_open: bool,
     pub reached: f32,
     pub choice: usize,
+    pub picker: Entity<ThemePicker>,
 }
 
 impl Gallery {
@@ -70,6 +76,10 @@ impl Gallery {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let picker =
+            cx.new(|cx| ThemePicker::new(SpaceTheme::default(), Backing::Opaque, words(), cx));
+        cx.subscribe(&picker, |this, _, event, cx| this.hear(event, cx))
+            .detach();
         let open = std::env::var("QUIVER_GALLERY_OPEN").unwrap_or_default();
         Self {
             mode,
@@ -87,7 +97,34 @@ impl Gallery {
             folder_open: true,
             reached: 0.45,
             choice: 0,
+            picker,
         }
+    }
+
+    fn hear(
+        &mut self,
+        event: &PickerEvent,
+        cx: &mut Context<Self>,
+    ) {
+        if let PickerEvent::Scheme(Some(mode)) = event {
+            self.wear(*mode, cx);
+        }
+        cx.notify();
+    }
+
+    pub fn wear(
+        &mut self,
+        mode: Mode,
+        cx: &mut Context<Self>,
+    ) {
+        self.mode = mode;
+        install(
+            cx,
+            mode,
+            window_backing(),
+            &Tokens::neutral(mode, window_backing()),
+        );
+        cx.refresh_windows();
     }
 }
 
