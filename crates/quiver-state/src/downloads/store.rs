@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use super::{HostDownloads, PendingMove};
 use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage, LastReturn};
@@ -115,14 +115,14 @@ impl DownloadStore {
         });
     }
 
-    pub fn add_last_return(
+    pub fn add_last_returns(
         &self,
         host: &str,
         job_id: &str,
-        last: LastReturn,
+        runs: BTreeMap<String, LastReturn>,
     ) {
         self.change(host, |downloads| {
-            downloads.last_returns.insert(job_id.to_string(), last);
+            downloads.last_returns.insert(job_id.to_string(), runs);
         });
     }
 

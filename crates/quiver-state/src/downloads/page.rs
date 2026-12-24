@@ -1,4 +1,5 @@
 use super::reorder::arrange;
+use super::tile::entry_of;
 use super::{share_of, DownloadCard, DownloadFacts, FinishedDownload, HostDownloads};
 use crate::domain::{ArrowEntry, DownloadJob, DownloadStage};
 use crate::theme::{NamedArt, PageArt};
@@ -52,9 +53,7 @@ pub fn downloads_page(
     downloads: &HostDownloads,
     row: impl Fn(&str) -> Option<ArrowEntry>,
 ) -> DownloadsPage {
-    let entry_of =
-        |job: &DownloadJob| row(&job.namespace).or_else(|| job.switch_to.as_deref().and_then(&row));
-    let card = |job: &DownloadJob| DownloadCard::of(job, downloads, entry_of(job).as_ref());
+    let card = |job: &DownloadJob| DownloadCard::of(job, downloads, entry_of(job, &row).as_ref());
     let jobs = &downloads.queue.jobs;
     let current = current_job(downloads);
     let installing = jobs
@@ -70,7 +69,7 @@ pub fn downloads_page(
             .collect(),
         finished: jobs
             .iter()
-            .filter_map(|job| FinishedDownload::of(job, downloads, entry_of(job).as_ref()))
+            .filter_map(|job| FinishedDownload::of(job, downloads, &row))
             .collect(),
     }
 }
