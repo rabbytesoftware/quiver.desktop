@@ -720,3 +720,22 @@ between, and a time limit only ends a wait that failed.
 
 Every window has its own list of what it shows. With one list for all, the next frame of Quiver's window dropped what
 the window of an arrow had reported.
+
+## 2026-12-24 — A window on X11: its first frame and its place
+
+`WindowPlace` in `quiver-platform` has a connection of its own to the X server. `Standing` in `quiver-app` uses it for
+every window, and does nothing on other systems and on Wayland.
+
+- About one start in four stayed black until the pointer moved. GPUI 0.2.2 draws again only after it saw `MapNotify`.
+  While it opens the window it waits for answers of the server, and what it reads on the way, that event too, stays in
+  the connection's own queue. Its event loop wakes only for bytes that nobody read. A trace of a black start shows the
+  main thread reading `MapNotify` in such a wait and never reading again.
+- So the hints of the window are written once more as they are, from a task that runs when the event loop does. The
+  server tells GPUI of it, and GPUI then reads everything that waits. In GPUI itself the mend would be to call
+  `process_x11_events` after each turn of the loop, in `X11Client::run`.
+- GPUI takes a window's place from `ConfigureNotify`. After a resize that is the place inside the window manager's frame,
+  so the server is asked where the window is on the screen.
+- GPUI gives no position hint, so a window manager puts the window where it likes. A saved place is asked for with a hint
+  that says a person chose it, and with static gravity: it is the place of the window and not of the frame, so the window
+  doesn't wander by the frame at each start. A window that was never placed, or whose screen is gone, is left to the
+  window manager.

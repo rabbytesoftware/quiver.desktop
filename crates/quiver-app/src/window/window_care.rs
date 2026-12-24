@@ -1,9 +1,11 @@
+use std::rc::Rc;
+
 use gpui::{Context, Subscription, Window};
 use quiver_platform::placement::SavedWindow;
 use quiver_ui::{ActiveQuiver as _, QuiverTheme};
 
 use super::blur::blur_behind;
-use super::placing::after;
+use super::placing::{after, Standing};
 use super::{WindowMemory, WindowPlan};
 use crate::services::tone_of;
 
@@ -16,6 +18,7 @@ pub(super) struct WindowCare {
 impl WindowCare {
     pub fn new(
         plan: WindowPlan,
+        standing: Rc<Standing>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -30,7 +33,8 @@ impl WindowCare {
         blur_behind(window, backing, tone);
         let mut scale = window.scale_factor();
         let moved = cx.observe_window_bounds(window, move |care, window, cx| {
-            care.place = after(care.place.take(), window, cx);
+            let origin = standing.origin(window);
+            care.place = after(care.place.take(), origin, window, cx);
             on_shown();
             if scale == window.scale_factor() {
                 return;
@@ -65,7 +69,6 @@ impl WindowCare {
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
-    use std::rc::Rc;
     use std::sync::Arc;
 
     use gpui::{
@@ -78,6 +81,7 @@ mod tests {
     use quiver_theme::Mode;
 
     use super::*;
+    use crate::services::Arrival;
     use crate::window::testing::wear;
     use crate::window::ARROW_HEADER;
 
@@ -106,6 +110,10 @@ mod tests {
         }
     }
 
+    fn nowhere() -> Rc<Standing> {
+        Rc::new(Standing::of(Arrival::expected()))
+    }
+
     #[gpui::test]
     fn a_window_paints_again_in_new_colours(cx: &mut TestAppContext) {
         cx.update(|cx| wear(cx, Mode::Light));
@@ -115,7 +123,7 @@ mod tests {
         let window = cx.add_window(|_, _| Painted(painted));
         let _care = window
             .update(cx, |_, window, cx| {
-                cx.new(|cx| WindowCare::new(plan_with(&memory), window, cx))
+                cx.new(|cx| WindowCare::new(plan_with(&memory), nowhere(), window, cx))
             })
             .unwrap();
         cx.run_until_parked();
@@ -141,7 +149,7 @@ mod tests {
         let window = cx.add_window(|_, _| Empty);
         let _care = window
             .update(cx, |_, window, cx| {
-                cx.new(|cx| WindowCare::new(plan, window, cx))
+                cx.new(|cx| WindowCare::new(plan, nowhere(), window, cx))
             })
             .unwrap();
         cx.run_until_parked();
@@ -167,7 +175,7 @@ mod tests {
         let window = cx.add_window(|_, _| Empty);
         let care = window
             .update(cx, |_, window, cx| {
-                cx.new(|cx| WindowCare::new(plan_with(&memory), window, cx))
+                cx.new(|cx| WindowCare::new(plan_with(&memory), nowhere(), window, cx))
             })
             .unwrap();
         let visual = VisualTestContext::from_window(window.into(), cx);

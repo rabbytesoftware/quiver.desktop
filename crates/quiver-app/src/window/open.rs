@@ -10,10 +10,11 @@ use quiver_ui::window_root;
 
 use super::backing::background_of;
 use super::closing::{tend, TendedWindow};
-use super::placing::Opening;
+use super::placing::{Opening, Standing};
 use super::window_buttons::centred_in;
 use super::window_care::WindowCare;
 use super::{ClosedBy, WindowPlan};
+use crate::services::Arrival;
 
 pub fn open_window<V: Render>(
     plan: WindowPlan,
@@ -21,12 +22,20 @@ pub fn open_window<V: Render>(
     on_close: impl Fn(ClosedBy, &mut App) + 'static,
     build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
 ) -> anyhow::Result<AnyWindowHandle> {
-    let options = options_of(&plan, cx);
+    let opening = Opening::of(plan.memory.read().as_ref(), sizes_of(plan.spec), cx);
+    let returns_to = opening.returns_to;
+    let options = options_of(&plan, opening);
+    let arrival = Arrival::expected();
     let opened = cx.open_window(options, |window, cx| {
+        let standing = Rc::new(Standing::of(arrival));
+        if let Some(origin) = returns_to {
+            standing.stand_at(origin, window);
+        }
         let shown = build(window, cx);
+        renew_when_events_are_read(standing.clone(), cx);
         let tended = TendedWindow {
             window: window.window_handle(),
-            care: cx.new(|cx| WindowCare::new(plan, window, cx)),
+            care: cx.new(|cx| WindowCare::new(plan, standing, window, cx)),
             on_close: Rc::new(on_close),
         };
         tend(tended, window, cx);
@@ -35,12 +44,18 @@ pub fn open_window<V: Render>(
     Ok(opened.into())
 }
 
+fn renew_when_events_are_read(
+    standing: Rc<Standing>,
+    cx: &App,
+) {
+    cx.spawn(async move |_| standing.renew()).detach();
+}
+
 fn options_of(
     plan: &WindowPlan,
-    cx: &mut App,
+    opening: Opening,
 ) -> WindowOptions {
     let spec = plan.spec;
-    let opening = Opening::of(plan.memory.read().as_ref(), sizes_of(spec), cx);
     let overlay = spec.overlay_titlebar();
     WindowOptions {
         window_bounds: Some(opening.bounds),
