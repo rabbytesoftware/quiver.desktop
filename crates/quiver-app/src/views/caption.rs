@@ -6,7 +6,7 @@ const TEXT: f32 = 10.0;
 const LINE: f32 = 14.0;
 const TRACKING: f32 = 0.09 * TEXT;
 
-pub(super) fn caption(
+pub fn caption(
     words: &str,
     cx: &App,
 ) -> TrackedText {

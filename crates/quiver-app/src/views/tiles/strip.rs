@@ -1,8 +1,9 @@
 use gpui::{App, Entity, SharedString};
 use quiver_state::domain::Extends;
-use quiver_state::library::rows::row_named;
+use quiver_state::i18n::en::design;
+use quiver_state::i18n::Params;
 use quiver_state::namespace::{bare_namespace, name_in};
-use quiver_state::tile::{build_tile, stars_text, TileCorner, TileInput, TileModel};
+use quiver_state::tile::{stars_text, TileCorner, TileInput, TileModel};
 use quiver_ui::{ParentBadge, TileStrip};
 
 use super::face;
@@ -15,8 +16,9 @@ pub fn strip(
     cx: &App,
 ) -> TileStrip {
     let icon = face::art(model).arrow_icon();
+    let made = app.read(cx).t(design::TILE_AUTO_MADE);
     let strip = TileStrip::new(icon, model.version.clone())
-        .auto_made(model.level.map(face::level))
+        .auto_made(model.level.map(face::level), made)
         .stars(model.stars.map(|count| stars_text(count).into()));
     match &model.corner {
         TileCorner::Platforms(marks) => {
@@ -33,17 +35,21 @@ fn parent(
     app: &Entity<AppModel>,
     cx: &App,
 ) -> ParentBadge {
-    let rows = app.read(cx).services.arrows.entries();
-    let input = match row_named(&rows, &extends.namespace) {
+    let model = app.read(cx);
+    let row = model.services.arrows.row_named(&extends.namespace);
+    let card = match &row {
         Some(row) => TileInput::from_arrow_entry(row),
         None => TileInput::arrow(&extends.namespace, name_in(&extends.namespace)),
     };
-    let icon = face::art(&build_tile(&input)).arrow_icon();
+    let icon = face::icon_of(&card);
     let (app, page) = (app.clone(), bare_namespace(&extends.namespace).to_owned());
-    ParentBadge::new(SharedString::from(format!("{id}-parent")), input.name, icon).on_click(
-        move |_, _, cx| {
+    let id = SharedString::from(format!("{id}-parent"));
+    let name = Params::new().with("name", card.name.clone());
+    let tip = model.translator.t_with(design::TILE_EXTENSION_FOR, &name);
+    ParentBadge::new(id, card.name, icon)
+        .tip(tip)
+        .on_click(move |_, _, cx| {
             let route = Route::arrow(page.clone());
             app.update(cx, |model, cx| model.navigate(route, cx));
-        },
-    )
+        })
 }

@@ -1,6 +1,8 @@
 pub mod arrow_app;
 pub mod arrow_details;
 pub mod arrow_page;
+pub mod banner_controls;
+pub mod caption;
 pub mod card_dismiss;
 pub mod carried_arrow;
 pub mod collection;

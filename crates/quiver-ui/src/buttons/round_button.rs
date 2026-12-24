@@ -18,7 +18,9 @@ use crate::surfaces::tooltips::tip::tooltip;
 use crate::surfaces::tooltips::tip_ext::TipExt;
 
 const ICON: f32 = 20.0;
-const WASH: f32 = 0.18;
+const WASH: f32 = 0.2;
+const HOVERED_WASH: f32 = 0.34;
+const WASH_ON_PICTURE: f32 = 0.18;
 const TURN: f32 = std::f32::consts::FRAC_PI_4;
 const PACE: Pace = Pace {
     span: Duration::from_millis(150),
@@ -32,6 +34,7 @@ pub struct RoundButton {
     label: SharedString,
     ink: Hsla,
     side: f32,
+    is_on_picture: bool,
     on_click: ClickFn,
 }
 
@@ -50,7 +53,26 @@ impl RoundButton {
             label: label.into(),
             ink,
             side,
+            is_on_picture: false,
             on_click: Rc::new(on_click),
+        }
+    }
+
+    pub fn on_picture(
+        mut self,
+        is_on_picture: bool,
+    ) -> Self {
+        self.is_on_picture = is_on_picture;
+        self
+    }
+
+    fn wash(
+        &self,
+        turn: f32,
+    ) -> f32 {
+        match self.is_on_picture {
+            true => WASH_ON_PICTURE,
+            false => WASH + (HOVERED_WASH - WASH) * turn / TURN,
         }
     }
 }
@@ -67,6 +89,7 @@ impl RenderOnce for RoundButton {
             false => 0.0,
         };
         let turn = glided(child_id(&self.id, "turn"), wanted, PACE, window, cx);
+        let wash = self.ink.opacity(self.wash(turn));
         let reported = probe(
             self.id.to_string(),
             Kind::Button,
@@ -87,7 +110,7 @@ impl RenderOnce for RoundButton {
             .justify_center()
             .size(px(self.side))
             .rounded_full()
-            .bg(self.ink.opacity(WASH))
+            .bg(wash)
             .text_color(self.ink)
             .on_hover(move |is_hovered, _, cx| {
                 hovered.update(cx, |hovered, cx| {

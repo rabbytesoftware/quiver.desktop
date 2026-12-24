@@ -13,7 +13,7 @@ pub(super) fn popular_shelf(
     library: &[ArrowEntry],
     category: Option<&str>,
 ) -> PopularShelf {
-    let popular = build_recommended(home, library, category);
+    let popular = build_recommended(home, false, library, category);
     PopularShelf {
         hero: first_arrow(home, library),
         preview: popular.arrows.into_iter().take(POPULAR_PREVIEW).collect(),

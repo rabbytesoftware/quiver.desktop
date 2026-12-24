@@ -1,19 +1,22 @@
+use std::rc::Rc;
+
 use gpui::prelude::*;
-use gpui::{Context, Entity, Window};
-use quiver_state::collections::{collection_badge_label, sorted_collections};
+use gpui::{Context, Div, Entity, Window};
+use quiver_state::collections::CollectionsPage;
 use quiver_state::domain::CollectionListItem;
 use quiver_state::i18n::en::home;
+use quiver_state::page_state::PageState;
 use quiver_state::queries::collection::fetch_followed_collections;
 use quiver_state::queries::keys::followed_collections_key;
 use quiver_state::queries::Query;
-use quiver_state::tile::TileInput;
 
-use crate::bridge::observe_store;
+use crate::bridge::follow_store;
 use crate::model::AppModel;
 use crate::views::grid_page::{
-    below_the_header, error_state, notice, page, page_header, skeleton, start_feed, Feed,
+    below_the_header, below_the_way_back, failed_read, notice, page, page_header, placeholders,
+    start_feed, Feed,
 };
-use crate::views::tiles::card_grid;
+use crate::views::tiles::Cards;
 
 const SCREEN: &str = "collections";
 const COLUMNS: usize = 4;
@@ -22,6 +25,7 @@ const PLACEHOLDERS: usize = 4;
 pub struct CollectionsView {
     app: Entity<AppModel>,
     followed: Query<Vec<CollectionListItem>>,
+    page: Rc<CollectionsPage>,
     _feed: Option<Feed>,
 }
 
@@ -31,28 +35,37 @@ impl CollectionsView {
         cx: &mut Context<Self>,
     ) -> Self {
         let followed = Query::default();
-        observe_store(cx, followed.store());
+        follow_store(cx, followed.store(), Self::refresh);
         let feed = follow(&app, &followed, cx);
-        Self {
+        let mut view = Self {
             app,
             followed,
+            page: Rc::default(),
             _feed: feed,
+        };
+        view.refresh(cx);
+        view
+    }
+
+    fn refresh(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let translator = self.app.read(cx).translator;
+        let page = CollectionsPage::of(&self.followed.snapshot(), &translator);
+        if *self.page != page {
+            self.page = Rc::new(page);
+            cx.notify();
         }
     }
 
-    fn cards(
+    fn failed(
         &self,
-        followed: &[CollectionListItem],
         cx: &Context<Self>,
-    ) -> Vec<TileInput> {
-        let translator = self.app.read(cx).translator;
-        sorted_collections(followed)
-            .iter()
-            .map(|item| {
-                let badge = collection_badge_label(&translator, item.arrow_count);
-                TileInput::from_collection_item(item, badge)
-            })
-            .collect()
+    ) -> Div {
+        let key = followed_collections_key();
+        let failed = failed_read(SCREEN, key, &self.app, cx);
+        below_the_way_back(SCREEN, failed, &self.app, cx)
     }
 }
 
@@ -76,27 +89,24 @@ pub fn follow<V: 'static>(
 impl Render for CollectionsView {
     fn render(
         &mut self,
-        window: &mut Window,
+        _: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let read = self.followed.snapshot();
         let app = self.app.read(cx);
         let title = app.t(home::COLLECTIONS);
-        let body = match (read.data.as_deref(), read.error.is_some()) {
-            (None, true) => error_state(SCREEN, followed_collections_key(), &self.app, cx),
-            (None, false) => below_the_header(skeleton(
-                SCREEN,
-                PLACEHOLDERS,
-                COLUMNS,
-                &self.app,
-                window,
-                cx,
-            )),
-            (Some([]), _) => notice("collections.empty", app.t(home::EMPTY_TITLE), None),
-            (Some(followed), _) => {
-                let cards = self.cards(followed, cx);
-                let grid = card_grid(SCREEN, cards, COLUMNS, &self.app, window, cx);
-                below_the_header(grid)
+        let body = match self.page.state {
+            PageState::Failed => return page(SCREEN, &self.app, self.failed(cx), cx),
+            PageState::Loading => below_the_header(placeholders(SCREEN, PLACEHOLDERS, COLUMNS)),
+            PageState::Empty => notice("collections.empty", app.t(home::EMPTY_TITLE), None),
+            PageState::Shown => {
+                let shown = self.page.clone();
+                let cards = Cards {
+                    screen: SCREEN,
+                    count: shown.cards.len(),
+                    columns: COLUMNS,
+                    has_heading: false,
+                };
+                below_the_header(cards.grid(&self.app, move |index| shown.cards[index].clone()))
             }
         };
         let header = page_header(SCREEN, title, &self.app, cx);

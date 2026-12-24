@@ -1,5 +1,3 @@
-//! Behaviour tests: every interactive component driven through real GPUI input events
-//! (mouse clicks, keystrokes) in a test window, no sleeps.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod button;
@@ -45,7 +43,6 @@ pub fn open<V: gpui::Render + 'static>(
     (view, vcx)
 }
 
-/// The centre of the element registered under `selector`.
 pub fn centre(
     cx: &mut VisualTestContext,
     selector: &'static str,
@@ -55,8 +52,6 @@ pub fn centre(
         .center()
 }
 
-/// Moves focus to the first tab stop, as the app does on startup. (Tab only works once something
-/// inside the `Root` has focus.)
 pub fn focus_first(cx: &mut VisualTestContext) {
     cx.update(|window, _| window.focus_next());
     cx.run_until_parked();
@@ -66,8 +61,6 @@ pub fn focus_first(cx: &mut VisualTestContext) {
     );
 }
 
-/// Presses and releases `key`. GPUI fires keyboard clicks (Enter/Space on a focused button) on key
-/// *up*, which `simulate_keystrokes` does not send.
 pub fn tap(
     cx: &mut VisualTestContext,
     key: &str,

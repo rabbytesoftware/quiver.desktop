@@ -2,6 +2,56 @@ const STACKED_UNTIL: f32 = 760.0;
 const TIGHT_UNTIL: f32 = 900.0;
 const BANNER_SHARE: f32 = 0.56;
 const WIDEST_BANNER: f32 = 720.0;
+const DOWNLOAD_GAP: f32 = 6.0;
+const DOWNLOAD_PADDING_Y: f32 = 16.0;
+const DESCRIPTION: f32 = 14.5;
+const CONTROL_HEIGHT: f32 = 44.0;
+const TIGHT_PADDING_X: f32 = 20.0;
+const TIGHT_PADDING_Y: f32 = 12.0;
+const TIGHT_GAP: f32 = 4.0;
+const TIGHT_DESCRIPTION: f32 = 13.0;
+const TIGHT_CONTROL_HEIGHT: f32 = 34.0;
+
+const PAGE_TITLE: Share = Share {
+    of_width: 0.04,
+    least: 26.0,
+    most: 52.0,
+};
+const PAGE_GAP: Share = Share {
+    of_width: 0.01,
+    least: 5.0,
+    most: 10.0,
+};
+const PAGE_PADDING_Y: Share = Share {
+    of_width: 0.026,
+    least: 16.0,
+    most: 28.0,
+};
+const PADDING_X: Share = Share {
+    of_width: 0.034,
+    least: 22.0,
+    most: 34.0,
+};
+const DOWNLOAD_TITLE: Share = Share {
+    of_width: 0.032,
+    least: 24.0,
+    most: 36.0,
+};
+
+struct Share {
+    of_width: f32,
+    least: f32,
+    most: f32,
+}
+
+impl Share {
+    fn of(
+        &self,
+        width: f32,
+    ) -> f32 {
+        (width * self.of_width).clamp(self.least, self.most)
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LargeCardFit {
@@ -17,14 +67,13 @@ pub struct LargeCardFit {
 
 impl LargeCardFit {
     pub fn page(width: f32) -> Self {
-        let title = (width * 0.04).clamp(26.0, 52.0);
-        let gap = (width * 0.01).clamp(5.0, 10.0);
-        let padding_y = (width * 0.026).clamp(16.0, 28.0);
-        Self::at(width, title, gap, padding_y)
+        let (title, gap) = (PAGE_TITLE.of(width), PAGE_GAP.of(width));
+        Self::at(width, title, gap, PAGE_PADDING_Y.of(width))
     }
 
     pub fn download(width: f32) -> Self {
-        Self::at(width, (width * 0.032).clamp(24.0, 36.0), 6.0, 16.0)
+        let title = DOWNLOAD_TITLE.of(width);
+        Self::at(width, title, DOWNLOAD_GAP, DOWNLOAD_PADDING_Y)
     }
 
     pub fn banner_height(&self) -> f32 {
@@ -45,22 +94,22 @@ impl LargeCardFit {
         let roomy = Self {
             is_stacked,
             banner_width,
-            padding_x: (width * 0.034).clamp(22.0, 34.0),
+            padding_x: PADDING_X.of(width),
             padding_y,
             gap,
             title,
-            description: 14.5,
-            control_height: 44.0,
+            description: DESCRIPTION,
+            control_height: CONTROL_HEIGHT,
         };
         if is_stacked || width > TIGHT_UNTIL {
             return roomy;
         }
         Self {
-            padding_x: 20.0,
-            padding_y: padding_y.min(12.0),
-            gap: 4.0,
-            description: 13.0,
-            control_height: 34.0,
+            padding_x: TIGHT_PADDING_X,
+            padding_y: padding_y.min(TIGHT_PADDING_Y),
+            gap: TIGHT_GAP,
+            description: TIGHT_DESCRIPTION,
+            control_height: TIGHT_CONTROL_HEIGHT,
             ..roomy
         }
     }

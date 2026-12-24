@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, App, SharedString, Window};
+use gpui::{div, px, App, Div, SharedString, Window};
 use quiver_theme::FontFamily;
 
 use crate::pictures::arrow_icon::ArrowIcon;
@@ -7,6 +7,8 @@ use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::palette::Palette;
+use crate::surfaces::tooltips::tip::tooltip;
+use crate::surfaces::tooltips::tip_ext::TipExt;
 use crate::tiles::level::Level;
 use crate::tiles::level_meter::LevelMeter;
 use crate::tiles::parent_badge::ParentBadge;
@@ -15,9 +17,11 @@ use crate::tiles::system::System;
 pub(crate) const HEIGHT: f32 = 30.0;
 const PADDING: f32 = 10.0;
 const GAP: f32 = 8.0;
+const GAP_BESIDE_PARENT: f32 = 6.0;
 const TEXT: f32 = 10.0;
 const PICTURE: f32 = 16.0;
 const SYMBOL: f32 = 12.0;
+const FEATHER: &str = "feather";
 const FEATHER_OPACITY: f32 = 0.6;
 const SYSTEM_GAP: f32 = 6.0;
 const STAR_GAP: f32 = 4.0;
@@ -27,7 +31,7 @@ const PARENT_MARGIN: f32 = 2.0;
 pub struct TileStrip {
     icon: ArrowIcon,
     version: SharedString,
-    level: Option<Level>,
+    auto_made: Option<(Level, SharedString)>,
     parent: Option<ParentBadge>,
     systems: Vec<System>,
     own_system: Option<System>,
@@ -42,7 +46,7 @@ impl TileStrip {
         Self {
             icon: icon.size(PICTURE),
             version: version.into(),
-            level: None,
+            auto_made: None,
             parent: None,
             systems: Vec::new(),
             own_system: None,
@@ -53,8 +57,9 @@ impl TileStrip {
     pub fn auto_made(
         mut self,
         level: Option<Level>,
+        tip: impl Into<SharedString>,
     ) -> Self {
-        self.level = level;
+        self.auto_made = level.zip(Some(tip.into()));
         self
     }
 
@@ -90,11 +95,12 @@ impl TileStrip {
     ) -> impl IntoElement {
         let (own, tint) = (self.own_system, palette.tint);
         let icons = self.systems.iter().map(move |system| {
-            let icon = system.icon(SYMBOL);
-            if Some(*system) == own {
-                return icon.color(tint);
-            }
-            icon
+            let icon = match Some(*system) == own {
+                true => system.icon(SYMBOL).color(tint),
+                false => system.icon(SYMBOL),
+            };
+            let name = system.name();
+            div().id(name).relative().child(icon).tip(tooltip(name))
         });
         div()
             .flex()
@@ -113,16 +119,11 @@ impl RenderOnce for TileStrip {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let systems = self.parent.is_none().then(|| self.system_icons(&palette));
-        let made = self.level.map(|level| {
-            let feather = Icon::new(IconName::Feather).size(SYMBOL);
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap(px(GAP))
-                .child(div().opacity(FEATHER_OPACITY).child(feather))
-                .child(LevelMeter::small(level))
-        });
+        let gap = match self.parent.is_some() {
+            true => GAP_BESIDE_PARENT,
+            false => GAP,
+        };
+        let made = self.auto_made.map(|(level, tip)| made(level, tip, gap));
         let parent = self
             .parent
             .map(|parent| div().min_w_0().mr(px(PARENT_MARGIN)).child(parent));
@@ -144,7 +145,7 @@ impl RenderOnce for TileStrip {
             .px(px(PADDING))
             .flex()
             .items_center()
-            .gap(px(GAP))
+            .gap(px(gap))
             .bg(palette.card)
             .text_color(palette.foreground)
             .font_family(FontFamily::Mono.family())
@@ -158,4 +159,25 @@ impl RenderOnce for TileStrip {
             .children(systems)
             .children(stars)
     }
+}
+
+fn made(
+    level: Level,
+    tip: SharedString,
+    gap: f32,
+) -> Div {
+    let feather = div()
+        .id(FEATHER)
+        .debug_selector(|| FEATHER.into())
+        .relative()
+        .opacity(FEATHER_OPACITY)
+        .child(Icon::new(IconName::Feather).size(SYMBOL))
+        .tip(tooltip(tip));
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(gap))
+        .child(feather)
+        .child(LevelMeter::small(level))
 }

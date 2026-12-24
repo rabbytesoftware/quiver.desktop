@@ -9,15 +9,11 @@ use crate::text::tracked_text::TrackedText;
 const GAP: f32 = 16.0;
 const TITLE: f32 = 44.0;
 const TITLE_TRACKING: f32 = -1.76;
-const TEXT_GAP: f32 = 8.0;
-const DESCRIPTION: f32 = 14.0;
-const DESCRIPTION_LINE: f32 = 20.0;
 const ACTIONS_GAP: f32 = 8.0;
 
 #[derive(IntoElement)]
 pub struct PageHeader {
     title: SharedString,
-    description: Option<SharedString>,
     actions: Vec<AnyElement>,
 }
 
@@ -25,17 +21,8 @@ impl PageHeader {
     pub fn new(title: impl Into<SharedString>) -> Self {
         Self {
             title: title.into(),
-            description: None,
             actions: Vec::new(),
         }
-    }
-
-    pub fn description(
-        mut self,
-        text: impl Into<SharedString>,
-    ) -> Self {
-        self.description = Some(text.into());
-        self
     }
 }
 
@@ -61,25 +48,11 @@ impl RenderOnce for PageHeader {
             .justify_between()
             .gap(px(GAP))
             .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(TEXT_GAP))
-                    .min_w_0()
-                    .child(
-                        TrackedText::new(self.title, TITLE, TITLE, TITLE_TRACKING, p.foreground)
-                            .family(FontFamily::Display.family())
-                            .weight(FontWeight::SEMIBOLD),
-                    )
-                    .when_some(self.description, |d, text| {
-                        d.child(
-                            div()
-                                .text_size(px(DESCRIPTION))
-                                .line_height(px(DESCRIPTION_LINE))
-                                .text_color(p.muted_foreground)
-                                .child(text),
-                        )
-                    }),
+                div().flex().flex_col().min_w_0().child(
+                    TrackedText::new(self.title, TITLE, TITLE, TITLE_TRACKING, p.foreground)
+                        .family(FontFamily::Display.family())
+                        .weight(FontWeight::SEMIBOLD),
+                ),
             )
             .child(
                 div()

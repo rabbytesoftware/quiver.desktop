@@ -8,6 +8,7 @@ use gpui::{
 use quiver_theme::art::{Side, Surface};
 use quiver_theme::{Color, FontFamily};
 
+use crate::buttons::round_button::RoundButton;
 use crate::inspect::{probe, Kind};
 use crate::pictures::arrow_icon::ArrowIcon;
 use crate::pictures::dot_pattern::DotPattern;
@@ -36,6 +37,7 @@ const DESCRIPTION_WIDTH: f32 = 400.0;
 const DESCRIPTION_OPACITY: f32 = 0.86;
 const ACTIONS_GAP: f32 = 10.0;
 const ACTIONS_ABOVE: f32 = 14.0;
+const DETAILS_BEFORE: f32 = 6.0;
 
 #[derive(IntoElement)]
 pub struct LargeCard {
@@ -48,6 +50,7 @@ pub struct LargeCard {
     description: SharedString,
     notes: Vec<AnyElement>,
     actions: Vec<AnyElement>,
+    details: Option<RoundButton>,
     on_banner: Option<ClickFn>,
 }
 
@@ -68,6 +71,7 @@ impl LargeCard {
             description: SharedString::default(),
             notes: Vec::new(),
             actions: Vec::new(),
+            details: None,
             on_banner: None,
         }
     }
@@ -108,6 +112,14 @@ impl LargeCard {
         self
     }
 
+    pub fn details(
+        mut self,
+        button: RoundButton,
+    ) -> Self {
+        self.details = Some(button.on_picture(self.surface.is_some()));
+        self
+    }
+
     pub fn on_banner(
         mut self,
         act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -136,6 +148,26 @@ impl LargeCard {
             .gap(px(TITLE_ICON_GAP * size))
             .children(icon)
             .child(div().min_w_0().child(name))
+    }
+
+    fn words(self) -> Div {
+        let (fit, ink) = (self.fit, Self::ink(self.surface.as_ref()));
+        let title = self.title(ink);
+        let description = describing(self.description, fit.description, ink);
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .px(px(fit.padding_x))
+            .py(px(fit.padding_y))
+            .gap(px(fit.gap))
+            .child(div().mb_auto().child(naming(self.source, ink)))
+            .child(title)
+            .child(div().max_w(px(DESCRIPTION_WIDTH)).child(description))
+            .children(self.notes)
+            .child(acting(self.actions, self.details))
+            .child(div().mt_auto())
     }
 
     fn banner(
@@ -186,60 +218,60 @@ impl RenderOnce for LargeCard {
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let (fit, ink) = (self.fit, Self::ink(self.surface.as_ref()));
+        let (selector, fit) = (self.id.to_string(), self.fit);
         let banner = self.banner(window, cx);
-        let title = self.title(ink);
         let is_drawn = self.art.banner.is_none();
         let ground = ground(self.surface.as_ref(), is_drawn, fit, &cx.quiver().palette);
-        let source = TrackedText::new(
-            self.source,
-            SOURCE,
-            SOURCE_LINE,
-            0.0,
-            ink.opacity(SOURCE_OPACITY),
-        )
-        .family(FontFamily::Mono.family())
-        .wrap();
-        let faded = ink.opacity(DESCRIPTION_OPACITY);
-        let line = DESCRIPTION_LINE * fit.description;
-        let description = TrackedText::new(self.description, fit.description, line, 0.0, faded)
-            .max_lines(DESCRIPTION_LINES);
-        let actions = div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(px(ACTIONS_GAP))
-            .mt_auto()
-            .pt(px(ACTIONS_ABOVE))
-            .children(self.actions);
-        let words = div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w_0()
-            .px(px(fit.padding_x))
-            .py(px(fit.padding_y))
-            .gap(px(fit.gap))
-            .child(div().mb_auto().child(source))
-            .child(title)
-            .child(div().max_w(px(DESCRIPTION_WIDTH)).child(description))
-            .children(self.notes)
-            .child(actions)
-            .child(div().mt_auto());
-        let selector = self.id.to_string();
         let card = div()
-            .id(self.id)
+            .id(self.id.clone())
             .debug_selector(move || selector)
             .relative()
             .flex()
             .w_full()
             .child(ground);
+        let words = self.words();
         if fit.is_stacked {
             return card.flex_col().child(banner).child(words);
         }
         card.child(words)
             .child(div().flex().flex_none().items_center().child(banner))
     }
+}
+
+fn naming(
+    source: SharedString,
+    ink: Hsla,
+) -> TrackedText {
+    let faded = ink.opacity(SOURCE_OPACITY);
+    TrackedText::new(source, SOURCE, SOURCE_LINE, 0.0, faded)
+        .family(FontFamily::Mono.family())
+        .wrap()
+}
+
+fn describing(
+    description: SharedString,
+    size: f32,
+    ink: Hsla,
+) -> TrackedText {
+    let faded = ink.opacity(DESCRIPTION_OPACITY);
+    let line = DESCRIPTION_LINE * size;
+    TrackedText::new(description, size, line, 0.0, faded).max_lines(DESCRIPTION_LINES)
+}
+
+fn acting(
+    actions: Vec<AnyElement>,
+    details: Option<RoundButton>,
+) -> Div {
+    let details = details.map(|button| div().flex_none().ml(px(DETAILS_BEFORE)).child(button));
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(ACTIONS_GAP))
+        .mt_auto()
+        .pt(px(ACTIONS_ABOVE))
+        .children(actions)
+        .children(details)
 }
 
 fn ground(

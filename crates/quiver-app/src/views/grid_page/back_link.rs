@@ -1,10 +1,9 @@
 use gpui::{AnyElement, App, Entity, IntoElement, SharedString};
 use quiver_state::domain::CollectionListItem;
 use quiver_state::i18n::en::{design, home, nav};
-use quiver_state::library::rows::row_named;
 use quiver_state::namespace::name_in;
 use quiver_state::queries::keys::followed_collections_key;
-use quiver_state::tile::{build_tile, TileInput};
+use quiver_state::tile::TileInput;
 use quiver_ui::{BackLink, Icon, IconName};
 
 use crate::model::{AppModel, Route};
@@ -84,12 +83,11 @@ fn arrow(
     namespace: &str,
     app: &AppModel,
 ) -> (AnyElement, String) {
-    let rows = app.services.arrows.entries();
-    let card = match row_named(&rows, namespace) {
+    let row = app.services.arrows.row_named(namespace);
+    let card = match &row {
         Some(row) => TileInput::from_arrow_entry(row),
         None => TileInput::arrow(namespace, name_in(namespace)),
     };
-    let icon = tiles::art(&build_tile(&card)).arrow_icon();
-    let picture = icon.size(BackLink::ARROW_ICON).into_any_element();
-    (picture, card.name)
+    let picture = tiles::icon_of(&card).size(BackLink::ARROW_ICON);
+    (picture.into_any_element(), card.name)
 }

@@ -1,3 +1,4 @@
+use crate::art::DrawnTone;
 use crate::backing::resting_pane_alpha;
 use crate::color::Color;
 use crate::gradient::Backing;
@@ -9,6 +10,8 @@ use crate::tokens::Tokens;
 
 const FULL_CHROMA: f32 = 0.15;
 const CONSOLE_WASH: f32 = 0.035;
+const DRAWN_DEEPER: f32 = 0.06;
+const DRAWN_CHROMA: f32 = 0.14;
 const TURN: f32 = 360.0;
 const HALF_TURN: f32 = 180.0;
 
@@ -112,6 +115,16 @@ impl Tint {
         Oklch::new(lightness, chroma * self.strength, self.hue).to_color()
     }
 
+    fn drawn(
+        self,
+        lightness: Lightness,
+    ) -> DrawnTone {
+        DrawnTone {
+            lightness: lightness.block - DRAWN_DEEPER,
+            chroma: DRAWN_CHROMA * self.strength,
+        }
+    }
+
     fn light(
         self,
         lightness: Lightness,
@@ -137,6 +150,7 @@ impl Tint {
             block_deep: self.at(lightness.block - 0.08, 0.14),
             on_white: self.at(0.2, 0.03),
             console: foreground.with_alpha(CONSOLE_WASH).over(pane),
+            drawn: self.drawn(lightness),
             signals: Signals::of(Mode::Light),
             sidebar_foreground: foreground,
             sidebar_muted_foreground: muted_foreground,
@@ -177,6 +191,7 @@ impl Tint {
             block_deep: self.at(lightness.block - 0.07, 0.1),
             on_white: self.at(0.2, 0.03),
             console: foreground.with_alpha(CONSOLE_WASH).over(pane),
+            drawn: self.drawn(lightness),
             signals: Signals::of(Mode::Dark),
             sidebar_foreground: foreground,
             sidebar_muted_foreground: muted_foreground,
@@ -277,5 +292,21 @@ mod tests {
         let half = red.turned_toward(violet, 0.5);
         assert!((half.hue() - 350.0).abs() < 0.01, "{half:?}");
         assert_eq!(red.turned_toward(violet, 1.0), violet);
+    }
+
+    #[test]
+    fn drawn_art_is_as_dark_and_as_colourful_as_on_the_boards() {
+        let tinted = |mode| Tint::UNFOCUSED.tokens(mode, Backing::Opaque);
+        let neutral = |mode| Tokens::neutral(mode, Backing::Opaque);
+        for (tokens, lightness, chroma) in [
+            (tinted(Mode::Light), 0.44, 0.14),
+            (tinted(Mode::Dark), 0.34, 0.14),
+            (neutral(Mode::Light), 0.16, 0.0),
+            (neutral(Mode::Dark), 0.24, 0.0),
+        ] {
+            let found = tokens.drawn;
+            let is_same = (found.lightness - lightness).abs() < 0.001 && found.chroma == chroma;
+            assert!(is_same, "{found:?}");
+        }
     }
 }

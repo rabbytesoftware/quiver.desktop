@@ -5,7 +5,7 @@ use super::{Interface, Marks};
 use crate::arrow_details::RunState;
 use crate::domain::{ArrowEntry, CollectionListItem, SearchEntry};
 use crate::library::ListedArrow;
-use crate::namespace::name_in;
+use crate::namespace::{bare_namespace, name_in};
 
 fn newest(entry: &SearchEntry) -> String {
     entry.versions.last().cloned().unwrap_or_default()
@@ -14,6 +14,7 @@ fn newest(entry: &SearchEntry) -> String {
 impl TileInput {
     pub fn from_arrow_entry(entry: &ArrowEntry) -> Self {
         Self {
+            opens: entry.namespace.clone(),
             description: entry.description.clone(),
             icon: entry.icon.clone(),
             banner: entry.banner.clone(),
@@ -33,6 +34,7 @@ impl TileInput {
             return Self::from_search_entry(&listed.found);
         };
         Self {
+            opens: bare_namespace(&row.namespace).to_owned(),
             policy: BadgePolicy::WithLibraryState,
             ..Self::from_arrow_entry(row)
         }
@@ -63,6 +65,7 @@ impl TileInput {
     ) -> Self {
         Self {
             kind: TileKind::Collection,
+            opens: item.namespace.clone(),
             description: item.description.clone(),
             version: name_in(&item.namespace).to_owned(),
             custom_badge: Some(count_label),
@@ -125,6 +128,7 @@ mod tests {
         assert_eq!(
             TileInput::from_listed(&kept),
             TileInput {
+                opens: "github.com/a/b".into(),
                 policy: BadgePolicy::WithLibraryState,
                 ..TileInput::from_arrow_entry(&row)
             }
@@ -226,6 +230,30 @@ mod tests {
         };
         let tile = build_tile(&TileInput::from_arrow_entry(&ready));
         assert_eq!(tile.button, Some(CardButton::Start));
+    }
+
+    #[test]
+    fn a_library_card_opens_its_own_row_and_a_found_card_the_arrow() {
+        let row = entry("github.com/a/b@stable", "B");
+        let found = SearchEntry {
+            namespace: "github.com/a/b@v2".into(),
+            ..SearchEntry::default()
+        };
+        let listed = |row| ListedArrow {
+            found: found.clone(),
+            row,
+        };
+        for (card, opens) in [
+            (TileInput::from_arrow_entry(&row), "github.com/a/b@stable"),
+            (TileInput::from_search_entry(&found), "github.com/a/b"),
+            (TileInput::from_listed(&listed(None)), "github.com/a/b"),
+            (
+                TileInput::from_listed(&listed(Some(row.clone()))),
+                "github.com/a/b",
+            ),
+        ] {
+            assert_eq!(card.opens, opens);
+        }
     }
 
     #[test]

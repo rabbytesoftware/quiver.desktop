@@ -62,10 +62,14 @@ impl DownloadsView {
         let art = page.art();
         self.app
             .update(cx, |app, cx| app.name_art(Route::Downloads, art, cx));
-        if *self.page != page {
-            self.page = Rc::new(page);
-            cx.notify();
+        if *self.page == page {
+            return;
         }
+        self.page = Rc::new(page);
+        let banner = self.page.current.as_ref();
+        let banner = banner.and_then(|card| card.banner.as_deref());
+        self.banner.update(cx, |shown, cx| shown.follow(banner, cx));
+        cx.notify();
     }
 
     fn leave(
@@ -95,8 +99,8 @@ impl Render for DownloadsView {
             .child(div().mb(px(BELOW_THE_TITLE)).child(title))
             .children(nothing)
             .children(current)
-            .children(parts::queue(self, window, cx))
-            .children(parts::finished(self, window, cx));
+            .children(parts::queue(self, cx))
+            .children(parts::finished(self, cx));
         page_no_wider_than(WIDEST, SCREEN, &self.app, body, cx)
     }
 }

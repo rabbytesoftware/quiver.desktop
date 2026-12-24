@@ -26,7 +26,7 @@ pub(super) fn page(
             cx.notify();
         }));
     let tip = IconButton::new("g-tip", IconName::Gear).tooltip(tooltip("Settings"));
-    vec![
+    let mut sections = vec![
         section(
             "Tabs",
             vec![row("counted", vec![tabs.into_any_element()], cx)],
@@ -48,7 +48,11 @@ pub(super) fn page(
         ),
         section(
             "SearchInput",
-            vec![row("plain, inside an arrow", searches(gallery), cx)],
+            vec![row(
+                "plain, inside an arrow, on a page",
+                searches(gallery),
+                cx,
+            )],
             cx,
         ),
         section(
@@ -57,14 +61,17 @@ pub(super) fn page(
             cx,
         ),
         section("Headers", headers(), cx),
-    ]
+    ];
+    sections.extend(super::lists::filters(cx));
+    sections
 }
 
 fn searches(gallery: &Gallery) -> Vec<AnyElement> {
     let path = vec![PathPart::new(ArrowIcon::new("B", 30.0).size(14.0), "Brave")];
     let plain = SearchInput::new("g-search", &gallery.search);
     let inside = SearchInput::new("g-search-inside", &gallery.search).path(path);
-    [plain, inside]
+    let on_page = SearchInput::new("g-search-page", &gallery.search).on_page();
+    [plain, inside, on_page]
         .map(|search| div().w(px(SEARCH_WIDTH)).child(search).into_any_element())
         .into()
 }
@@ -85,9 +92,7 @@ fn headers() -> Vec<AnyElement> {
         SectionHeader::new("g-section", "Library")
             .link("View all 13", "g.section.link", |_, _, _| {})
             .into_any_element(),
-        PageHeader::new("Library")
-            .description("13 installed arrows")
-            .into_any_element(),
+        PageHeader::new("Library").into_any_element(),
         BackLink::new(
             "g-back",
             "Back to",

@@ -1,11 +1,11 @@
 use gpui::prelude::*;
 use gpui::{div, px, Context, Div, SharedString};
 use quiver_state::i18n::en::search as text;
-use quiver_state::search::{ResultsModel, SortKey, SORT_KEYS};
+use quiver_state::search::{SortKey, SORT_KEYS};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, WordButton};
 
-use super::caption::caption;
+use crate::views::caption::caption;
 use crate::views::search::SearchView;
 
 const HEIGHT: f32 = 24.0;
@@ -15,9 +15,9 @@ const SOURCES_ABOVE: f32 = 26.0;
 
 pub(in crate::views::search) fn top(
     view: &SearchView,
-    model: &ResultsModel,
     cx: &Context<SearchView>,
 ) -> Div {
+    let model = &view.results;
     let app = view.app.read(cx);
     let count = app.translator.t_count(model.count_label, model.count);
     let status = match (model.pass_failed, model.searching) {
@@ -58,20 +58,18 @@ fn sort_button(
         SortKey::Stars => "search.sort.stars",
     };
     let choose = cx.listener(move |view: &mut SearchView, _, _, cx| {
-        view.sort = key;
-        cx.notify();
+        view.sort_by(key, cx);
     });
     WordButton::new(id, view.app.read(cx).t(key.label()), choose).selected(view.sort == key)
 }
 
 pub(in crate::views::search) fn sources(
     view: &SearchView,
-    model: &ResultsModel,
     cx: &Context<SearchView>,
 ) -> Option<Div> {
     let app = view.app.read(cx);
     let has_asked = view.session.store.snapshot().job.is_some();
-    let words: SharedString = match &model.source_line {
+    let words: SharedString = match &view.results.source_line {
         Some(line) => line.text(&app.translator).into(),
         None if has_asked => app.t(text::RESULTS_INSPECT).into(),
         None => return None,

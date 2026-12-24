@@ -81,7 +81,7 @@ async fn each_button_asks_core_and_the_card_waits_for_the_answer(cx: &mut TestAp
         ),
         (None, "downloads.clear", Method::Delete, "/v0/download"),
     ] {
-        core.route_status(method.clone(), path, ACCEPTED, None);
+        core.route_status(method, path, ACCEPTED, None);
         if let Some(tile) = tile {
             point_at(window, tile);
         }

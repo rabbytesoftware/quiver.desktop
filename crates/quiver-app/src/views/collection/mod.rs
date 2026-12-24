@@ -1,17 +1,20 @@
 mod following;
 mod parts;
 
+use std::rc::Rc;
+
 use gpui::prelude::*;
 use gpui::{div, Context, Entity, Window};
+use quiver_state::collection::CollectionPage;
 use quiver_state::domain::CollectionDetail;
 use quiver_state::queries::collection::fetch_collection_detail;
 use quiver_state::queries::keys::collection_key;
 use quiver_state::queries::Query;
 use quiver_state::theme::NamedArt;
 
-use crate::bridge::observe_store;
+use crate::bridge::{follow_store, observe_store};
 use crate::model::{AppModel, Route};
-use crate::views::grid_page::{back_link, error_state, page, skeleton, start_feed, Feed};
+use crate::views::grid_page::{back_link, failed_read, page, placeholders, start_feed, Feed};
 use crate::views::measured_banner::MeasuredBanner;
 
 const SCREEN: &str = "collection";
@@ -22,6 +25,7 @@ pub struct CollectionView {
     app: Entity<AppModel>,
     id: String,
     detail: Query<CollectionDetail>,
+    page: Rc<CollectionPage>,
     is_follow_pending: bool,
     banner: Entity<MeasuredBanner>,
     _feed: Option<Feed>,
@@ -34,34 +38,51 @@ impl CollectionView {
         cx: &mut Context<Self>,
     ) -> Self {
         let detail = Query::default();
-        observe_store(cx, detail.store());
-        cx.observe_self(|view, cx| view.show_art(cx)).detach();
+        follow_store(cx, detail.store(), Self::refresh);
         let services = app.read(cx).services.clone();
-        observe_store(cx, services.arrows.store());
+        follow_store(cx, services.arrows.store(), Self::refresh);
+        observe_store(cx, services.downloads.store());
         observe_store(cx, services.host.store());
         let banner = cx.new(|_| MeasuredBanner::default());
         cx.observe(&banner, |_, _, cx| cx.notify()).detach();
         let feed = read_detail(&app, &id, &detail, cx);
-        Self {
+        let mut view = Self {
             app,
             id,
             detail,
+            page: Rc::default(),
             is_follow_pending: false,
             banner,
             _feed: feed,
+        };
+        view.refresh(cx);
+        view
+    }
+
+    fn refresh(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let library = self.app.read(cx).services.arrows.entries();
+        let page = CollectionPage::of(self.detail.snapshot(), &library);
+        if *self.page == page {
+            return;
         }
+        self.page = Rc::new(page);
+        self.show_art(cx);
+        cx.notify();
     }
 
     fn show_art(
         &self,
         cx: &mut Context<Self>,
     ) {
-        let read = self.detail.snapshot();
-        if read.data.is_none() && read.error.is_none() {
+        let banner = self.page.banner();
+        self.banner.update(cx, |shown, cx| shown.follow(banner, cx));
+        if *self.page == CollectionPage::Loading {
             return;
         }
-        let banner = read.data.and_then(|detail| detail.media.banner);
-        let art = NamedArt::of_collection(&self.id, banner.as_deref());
+        let art = NamedArt::of_collection(&self.id, banner);
         let page = Route::Collection {
             id: self.id.clone(),
         };
@@ -99,21 +120,16 @@ impl Render for CollectionView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let read = self.detail.snapshot();
-        let body = match (&read.data, &read.error) {
-            (Some(detail), _) => div()
+        let body = match self.page.as_ref() {
+            CollectionPage::Shown { detail, members } => div()
                 .child(parts::hero(self, detail, window, cx))
-                .child(parts::members(self, detail, window, cx)),
-            (None, Some(_)) => error_state(SCREEN, collection_key(&self.id), &self.app, cx),
-            (None, None) => skeleton(SCREEN, PLACEHOLDERS, COLUMNS, &self.app, window, cx),
+                .child(parts::members(self, members.len(), cx)),
+            CollectionPage::Failed => failed_read(SCREEN, collection_key(&self.id), &self.app, cx),
+            CollectionPage::Loading => placeholders(SCREEN, PLACEHOLDERS, COLUMNS),
         };
         let back = back_link(SCREEN, &self.app, cx);
-        page(
-            SCREEN,
-            &self.app,
-            div().child(back).child(parts::below_the_way_back(body)),
-            cx,
-        )
+        let below = parts::below_the_way_back(body);
+        page(SCREEN, &self.app, div().child(back).child(below), cx)
     }
 }
 

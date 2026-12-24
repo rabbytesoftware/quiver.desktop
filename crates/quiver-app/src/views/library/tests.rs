@@ -2,7 +2,8 @@ use gpui::TestAppContext;
 
 use super::*;
 use crate::demo::apply_scenario;
-use crate::views::showing::{app_of_the_boards, click, is_shown, show};
+use crate::demo::testing::fill_library;
+use crate::views::showing::{app_of_the_boards, click, is_shown, point_at, show};
 
 const RUNNING: &str = "library.tile.github.com/rabbyte/minecraft";
 const READY: &str = "library.tile.github.com/rabbyte/factorio";
@@ -71,4 +72,21 @@ fn the_way_back_goes_to_the_page_before_or_to_discover(cx: &mut TestAppContext) 
         let route = app.read_with(window, |app, _| app.route().clone());
         assert_eq!(route, back_to);
     }
+}
+
+#[gpui::test]
+fn the_page_follows_the_library_and_keeps_its_cards_while_nothing_changes(cx: &mut TestAppContext) {
+    let app = app_of_the_boards(cx);
+    let shown = app.clone();
+    let (view, window) = show(cx, |cx| LibraryView::new(shown, cx));
+    let before = view.read_with(window, |view, _| view.model.clone());
+    point_at(window, READY);
+    let hovered = view.read_with(window, |view, _| view.model.clone());
+    assert!(Rc::ptr_eq(&before, &hovered));
+    app.read_with(window, |app, _| fill_library(app, 3));
+    window.run_until_parked();
+    assert_eq!(
+        view.read_with(window, |view, _| view.model.counts[0]),
+        (LibraryFilter::All, 3)
+    );
 }

@@ -1,59 +1,36 @@
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, Hsla};
+use gpui::{AnyElement, Context};
 use quiver_state::downloads::{DownloadCard, JobButton};
 use quiver_state::i18n::en::arrow_page::downloads as text;
-use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{
-    tooltip, BannerRole, Button, ButtonSize, ButtonTone, Icon, IconButton, IconButtonLook, IconName,
-};
+use quiver_ui::{BannerRole, IconName};
 
+use crate::views::banner_controls::BannerControls;
 use crate::views::downloads::DownloadsView;
-
-const CANCEL: &str = "downloads.cancel";
 
 pub(super) fn banner_button(
     card: &DownloadCard,
     button: JobButton,
-    ink: Hsla,
-    height: f32,
+    controls: BannerControls,
     view: &DownloadsView,
     cx: &Context<DownloadsView>,
 ) -> AnyElement {
+    let app = view.app.read(cx);
+    let job = card.job_id.clone();
+    let press = cx.listener(move |view: &mut DownloadsView, _, _, cx| {
+        view.press(job.clone(), button, cx);
+    });
     let (id, icon) = match button {
         JobButton::Pause => ("downloads.pause", IconName::PauseFill),
         JobButton::Resume => ("downloads.resume", IconName::PlayFill),
         JobButton::DownloadNow => ("downloads.now", IconName::ArrowLineDown),
-        JobButton::Cancel => return cancel(card, ink, height, view, cx),
+        JobButton::Cancel => {
+            let label = app.t(text::CANCEL_DOWNLOAD);
+            let cancel = controls.icon_only("downloads.cancel", IconName::X, label);
+            return cancel.on_click(press).into_any_element();
+        }
     };
-    let label = view.app.read(cx).t(button.label());
-    let job = card.job_id.clone();
-    Button::new(id)
-        .tone(ButtonTone::Banner(BannerRole::Main, ink))
-        .size(ButtonSize::Large)
-        .height(height)
-        .child(Icon::new(icon))
-        .label(label.clone())
-        .child(probe(id, Kind::Button, label, true, ""))
-        .on_click(cx.listener(move |view, _, _, cx| view.press(job.clone(), button, cx)))
-        .into_any_element()
-}
-
-fn cancel(
-    card: &DownloadCard,
-    ink: Hsla,
-    height: f32,
-    view: &DownloadsView,
-    cx: &Context<DownloadsView>,
-) -> AnyElement {
-    let label = view.app.read(cx).t(text::CANCEL_DOWNLOAD);
-    let job = card.job_id.clone();
-    IconButton::new(CANCEL, IconName::X)
-        .look(IconButtonLook::Banner(BannerRole::Other, ink))
-        .height(height)
-        .tooltip(tooltip(label.clone()))
-        .child(probe(CANCEL, Kind::Button, label, true, ""))
-        .on_click(cx.listener(move |view, _, _, cx| {
-            view.press(job.clone(), JobButton::Cancel, cx);
-        }))
+    controls
+        .labelled(id, BannerRole::Main, Some(icon), app.t(button.label()))
+        .on_click(press)
         .into_any_element()
 }

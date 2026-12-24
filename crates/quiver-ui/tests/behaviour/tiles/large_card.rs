@@ -43,7 +43,7 @@ impl Render for Host {
             .source("github.com/id/doom@1.0.0")
             .description("Rip and tear.")
             .on_banner(move |_, _, cx| banner(cx))
-            .child(round);
+            .details(round);
         div().w(px(self.width)).child(link).child(card)
     }
 }

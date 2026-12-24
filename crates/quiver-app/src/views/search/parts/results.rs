@@ -4,13 +4,13 @@ use quiver_state::i18n::en::{app, search as text};
 use quiver_state::i18n::Key;
 use quiver_state::library::ListedArrow;
 use quiver_state::search::{EmptyState, ResultsModel};
-use quiver_state::tile::{columns_that_fit, TileInput};
+use quiver_state::tile::TileInput;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Button, RuledLabel};
+use quiver_ui::{ActiveQuiver, Button, CardGrid, RuledLabel};
 
 use crate::views::grid_page::placeholders;
 use crate::views::search::{SearchView, SCREEN};
-use crate::views::tiles::card_grid_of;
+use crate::views::tiles::Cards;
 
 const COLUMNS: usize = 3;
 const LABEL_ABOVE: f32 = 20.0;
@@ -21,45 +21,51 @@ const NOTHING_GAP: f32 = 12.0;
 
 pub(in crate::views::search) fn results(
     view: &SearchView,
-    model: &ResultsModel,
-    room: f32,
     cx: &Context<SearchView>,
 ) -> Div {
+    let model = &view.results;
     if let Some(empty) = &model.empty {
         return nothing(view, empty, cx);
     }
     if model.narrowed_to_nothing {
         return words("search.empty", text::NARROW_EMPTY, view, cx);
     }
-    let columns = columns_that_fit(COLUMNS, room);
-    let shelf = |id, title: Key, listed: &[ListedArrow]| {
-        let grid = card_grid_of(SCREEN, cards(view, listed), columns, &view.app);
-        labelled(id, title, view, cx).child(grid)
-    };
-    let vault = (!model.vault.is_empty())
-        .then(|| shelf("search.shelf.vault", model.vault_title, &model.vault));
+    let vault = (!model.vault.is_empty()).then(|| {
+        labelled("search.shelf.vault", model.vault_title, view, cx).child(cards(
+            view,
+            model.vault.len(),
+            |results| &results.vault,
+        ))
+    });
     let has_network = !model.network.is_empty() || model.discovering;
     let network = has_network.then(|| {
         let waiting = model
             .discovering
-            .then(|| placeholders(SCREEN, COLUMNS, columns));
-        shelf("search.shelf.network", text::SHELF_NETWORK, &model.network).children(waiting)
+            .then(|| placeholders(SCREEN, COLUMNS, COLUMNS));
+        labelled("search.shelf.network", text::SHELF_NETWORK, view, cx)
+            .child(cards(view, model.network.len(), |results| &results.network))
+            .children(waiting)
     });
     div().children(vault).children(network)
 }
 
 fn cards(
     view: &SearchView,
-    listed: &[ListedArrow],
-) -> Vec<TileInput> {
+    count: usize,
+    shelf: fn(&ResultsModel) -> &[ListedArrow],
+) -> CardGrid {
     let page_of = view.path.app.as_ref().map(|app| app.namespace.clone());
-    listed
-        .iter()
-        .map(|arrow| TileInput {
-            page_of: page_of.clone(),
-            ..TileInput::from_listed(arrow)
-        })
-        .collect()
+    let results = view.results.clone();
+    let cards = Cards {
+        screen: SCREEN,
+        count,
+        columns: COLUMNS,
+        has_heading: page_of.is_some(),
+    };
+    cards.grid(&view.app, move |index| TileInput {
+        page_of: page_of.clone(),
+        ..TileInput::from_listed(&shelf(&results)[index])
+    })
 }
 
 fn labelled(

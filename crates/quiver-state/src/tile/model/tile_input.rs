@@ -1,11 +1,13 @@
 use super::TileKind;
 use crate::arrow_details::RunState;
+use crate::namespace::bare_namespace;
 use crate::tile::{BadgePolicy, Interface, Marks};
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct TileInput {
     pub kind: TileKind,
     pub namespace: String,
+    pub opens: String,
     pub name: String,
     pub version: String,
     pub description: String,
@@ -32,6 +34,7 @@ impl TileInput {
         Self {
             kind: TileKind::Arrow,
             namespace: namespace.into(),
+            opens: bare_namespace(namespace).into(),
             name: name.into(),
             version: String::new(),
             description: String::new(),

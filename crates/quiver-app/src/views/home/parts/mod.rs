@@ -4,7 +4,6 @@ mod states;
 
 use gpui::prelude::*;
 use gpui::{div, px, Context, Div, Window};
-use quiver_state::home::HomeModel;
 use quiver_state::i18n::en::nav;
 use quiver_ui::PageHeader;
 
@@ -16,10 +15,10 @@ const BELOW_THE_TITLE: f32 = 24.0;
 
 pub(super) fn shelves(
     view: &HomeView,
-    model: &HomeModel,
     window: &Window,
-    cx: &mut Context<HomeView>,
+    cx: &Context<HomeView>,
 ) -> Div {
+    let model = &view.model;
     let hero = model
         .popular
         .hero
@@ -28,7 +27,7 @@ pub(super) fn shelves(
     let shelves: Vec<Div> = model
         .sections
         .iter()
-        .map(|section| shelf::shelf(view, *section, model, window, cx))
+        .map(|section| shelf::shelf(view, *section, cx))
         .collect();
     div()
         .child(titled(view, cx))

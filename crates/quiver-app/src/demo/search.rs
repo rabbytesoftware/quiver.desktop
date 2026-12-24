@@ -34,14 +34,17 @@ fn entry(
 
 fn pool() -> Vec<SearchEntry> {
     vec![
-        entry(
-            "github.com/rabbyte/minecraft",
-            "Minecraft Server",
-            "Vanilla Minecraft dedicated server with automatic world backups.",
-            &["game", "server", "java"],
-            true,
-            870,
-        ),
+        SearchEntry {
+            accepts: extensions::accepts(),
+            ..entry(
+                "github.com/rabbyte/minecraft",
+                "Minecraft Server",
+                "Vanilla Minecraft dedicated server with automatic world backups.",
+                &["game", "server", "java"],
+                true,
+                870,
+            )
+        },
         entry(
             "github.com/rabbyte/valheim",
             "Valheim Server",

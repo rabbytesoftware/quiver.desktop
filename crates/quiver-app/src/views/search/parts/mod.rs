@@ -1,4 +1,3 @@
-mod caption;
 mod filters;
 mod for_apps;
 mod inspector;

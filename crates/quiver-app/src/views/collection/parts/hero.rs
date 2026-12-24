@@ -19,18 +19,16 @@ pub(in crate::views::collection) fn hero(
     view: &CollectionView,
     detail: &CollectionDetail,
     window: &Window,
-    cx: &mut Context<CollectionView>,
+    cx: &Context<CollectionView>,
 ) -> LargeCard {
     let item = &detail.item;
     let banner = detail.media.banner.clone().filter(|url| !url.is_empty());
     let card = TileInput {
-        banner: banner.clone(),
+        banner,
         icon: detail.media.icon.clone(),
         ..TileInput::from_collection_item(item, String::new())
     };
-    let surface = view
-        .banner
-        .update(cx, |shown, cx| shown.follow(banner.as_deref(), cx));
+    let surface = view.banner.read(cx).surface();
     let app = view.app.read(cx);
     let fit = LargeCardFit::page(content_width(app, window));
     let ink = LargeCard::ink(surface.as_ref());

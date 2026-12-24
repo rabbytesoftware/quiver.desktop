@@ -4,9 +4,8 @@ mod sections;
 
 use gpui::prelude::*;
 use gpui::{div, px, Context};
-use quiver_state::core_api::CoreApiExt;
-use quiver_state::dto::config::to_config_display_rows;
 use quiver_state::i18n::en::search as text;
+use quiver_state::search::running_search_settings;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
     Button, Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTitle,
@@ -31,9 +30,11 @@ impl SearchView {
             return;
         }
         let (api, handle) = (app.services.api.clone(), app.handle().clone());
-        let read = async move { api.get_json("/v0/config").await.ok() };
-        spawn_action(cx, &handle, read, |view: &mut Self, config, cx| {
-            view.running_settings = config.as_ref().and_then(search_settings);
+        let read = async move { running_search_settings(api.as_ref()).await };
+        spawn_action(cx, &handle, read, |view: &mut Self, settings, cx| {
+            view.running_settings = settings
+                .inspect_err(|error| log::warn!("the settings of the search are unknown: {error}"))
+                .ok();
             cx.notify();
         });
     }
@@ -45,12 +46,6 @@ impl SearchView {
         self.is_inspector_open = false;
         cx.notify();
     }
-}
-
-fn search_settings(config: &serde_json::Value) -> Option<Vec<(String, String)>> {
-    let section = config.get("running")?.get("search")?.as_object()?;
-    let rows = to_config_display_rows(section).into_iter();
-    Some(rows.map(|row| (row.key, row.value)).collect())
 }
 
 pub(in crate::views::search) fn inspector(

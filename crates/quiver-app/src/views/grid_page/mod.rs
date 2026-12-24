@@ -1,22 +1,25 @@
 mod back_link;
+mod failed;
 mod feed;
 mod layout;
+mod reading;
 mod states;
+mod tag_chips;
 
 use gpui::prelude::*;
 use gpui::{div, px, App, Div, Entity};
-use quiver_ui::{Chip, PageHeader};
+use quiver_ui::PageHeader;
 
 use crate::model::AppModel;
 
 pub use back_link::back_link;
+pub use failed::{failed, failed_read};
 pub use feed::{start_feed, Feed};
 pub use layout::{content_width, content_width_within, page, page_no_wider_than};
-pub use states::{error_state, notice, placeholders, skeleton, unreachable_core};
+pub use states::{notice, placeholders};
+pub use tag_chips::{chip_row, tag_chips};
 
 const TITLE_ABOVE: f32 = 12.0;
-const CHIPS_ABOVE: f32 = 18.0;
-const CHIP_GAP: f32 = 8.0;
 const CARDS_ABOVE: f32 = 28.0;
 
 pub fn page_header(
@@ -30,15 +33,15 @@ pub fn page_header(
         .child(div().mt(px(TITLE_ABOVE)).child(PageHeader::new(title)))
 }
 
-pub fn chip_row(chips: impl IntoIterator<Item = Chip>) -> Div {
-    div()
-        .flex()
-        .flex_wrap()
-        .gap(px(CHIP_GAP))
-        .mt(px(CHIPS_ABOVE))
-        .children(chips)
-}
-
 pub fn below_the_header(content: impl IntoElement) -> Div {
     div().mt(px(CARDS_ABOVE)).child(content)
+}
+
+pub fn below_the_way_back(
+    screen: &str,
+    content: impl IntoElement,
+    app: &Entity<AppModel>,
+    cx: &App,
+) -> Div {
+    div().child(back_link(screen, app, cx)).child(content)
 }

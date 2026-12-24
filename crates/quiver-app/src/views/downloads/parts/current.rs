@@ -9,6 +9,7 @@ use quiver_ui::{ActiveQuiver, DotBar, LargeCard, LargeCardFit};
 
 use super::banner_buttons::banner_button;
 use crate::model::Route;
+use crate::views::banner_controls::BannerControls;
 use crate::views::downloads::carried_job::CarriedJob;
 use crate::views::downloads::{DownloadsView, WIDEST};
 use crate::views::grid_page::content_width_within;
@@ -44,22 +45,22 @@ fn large_card(
     view: &DownloadsView,
     card: &DownloadCard,
     window: &Window,
-    cx: &mut Context<DownloadsView>,
+    cx: &Context<DownloadsView>,
 ) -> LargeCard {
-    let surface = view
-        .banner
-        .update(cx, |shown, cx| shown.follow(card.banner.as_deref(), cx));
+    let surface = view.banner.read(cx).surface();
     let app = view.app.read(cx);
     let fit = LargeCardFit::download(content_width_within(WIDEST, app, window));
-    let ink = LargeCard::ink(surface.as_ref());
+    let controls = BannerControls {
+        ink: LargeCard::ink(surface.as_ref()),
+        height: fit.control_height,
+    };
     let art = tiles::art(&build_tile(&card.tile(None)));
     let icon = art.arrow_icon();
     let line = card.line(&app.translator);
     let page = Route::arrow(bare_namespace(&card.namespace));
     let opens = view.app.clone();
     let buttons = card.buttons.iter();
-    let buttons =
-        buttons.map(|button| banner_button(card, *button, ink, fit.control_height, view, cx));
+    let buttons = buttons.map(|button| banner_button(card, *button, controls, view, cx));
     LargeCard::new("downloads.current", fit, art, surface)
         .source(card.namespace.clone())
         .icon(icon)

@@ -2,11 +2,11 @@ use gpui::prelude::*;
 use gpui::{div, px, Context, Div, SharedString};
 use quiver_state::i18n::en::search as text;
 use quiver_state::i18n::Key;
-use quiver_state::search::{is_narrowed, toggle, Facet, FacetKind, ResultsModel, Selection};
+use quiver_state::search::{is_narrowed, toggle, Facet, FacetKind, Selection};
 use quiver_ui::{ActiveQuiver, FilterRow, WordButton};
 
-use super::caption::caption;
 use super::for_apps::for_apps;
+use crate::views::caption::caption;
 use crate::views::search::SearchView;
 
 const GROUP_ABOVE: f32 = 22.0;
@@ -17,15 +17,15 @@ const CLEAR_TOP: f32 = -2.0;
 
 pub(in crate::views::search) fn filters(
     view: &SearchView,
-    model: &ResultsModel,
-    cx: &mut Context<SearchView>,
+    cx: &Context<SearchView>,
 ) -> Div {
     let apps = view
         .path
         .app
         .is_none()
-        .then(|| group(text::FOR_LABEL, view, cx).child(for_apps(view, model, cx)));
-    let facets: Vec<Div> = model
+        .then(|| group(text::FOR_LABEL, view, cx).child(for_apps(view, cx)));
+    let facets: Vec<Div> = view
+        .results
         .facets
         .groups()
         .into_iter()
@@ -67,8 +67,7 @@ fn facet_group(
         let value = facet.value.clone();
         let id = SharedString::from(format!("search.facet.{name}.{value}"));
         let choose = cx.listener(move |view: &mut SearchView, _, _, cx| {
-            view.selection = toggle(&view.selection, kind, &value);
-            cx.notify();
+            view.select(toggle(&view.selection, kind, &value), cx);
         });
         FilterRow::new(id, facet.label.clone(), facet.count, choose).selected(facet.is_chosen)
     });
@@ -100,8 +99,7 @@ fn clear(
         "search.facets.clear",
         label,
         cx.listener(|view, _, _, cx| {
-            view.selection = Selection::default();
-            cx.notify();
+            view.select(Selection::default(), cx);
         }),
     );
     let corner = div().absolute().right_0().top(px(CLEAR_TOP));

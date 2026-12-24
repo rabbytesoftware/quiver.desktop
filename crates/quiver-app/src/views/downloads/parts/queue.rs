@@ -1,17 +1,15 @@
 use gpui::prelude::*;
-use gpui::{div, px, App, Context, Div, Entity, Window};
+use gpui::{div, px, App, Context, Div, Entity};
 use quiver_state::downloads::{share_of, CardStage, DownloadCard, DropTarget, JobButton};
 use quiver_state::i18n::en::arrow_page::downloads as text;
 use quiver_state::namespace::bare_namespace;
-use quiver_state::tile::columns_that_fit;
 use quiver_ui::{ActiveQuiver, CardGrid, IconName, Tile, TileAction};
 
 use super::heading::heading;
 use super::job_tile::JobTile;
 use crate::views::carried_arrow::CarriedArrow;
 use crate::views::downloads::carried_job::CarriedJob;
-use crate::views::downloads::{DownloadsView, WIDEST};
-use crate::views::grid_page::content_width_within;
+use crate::views::downloads::DownloadsView;
 use crate::views::tiles;
 
 pub(super) const COLUMNS: usize = 3;
@@ -20,7 +18,6 @@ const LINE_OUTSIDE: f32 = -8.0;
 
 pub(in crate::views::downloads) fn queue(
     view: &DownloadsView,
-    window: &Window,
     cx: &Context<DownloadsView>,
 ) -> Option<Div> {
     let page = view.page.clone();
@@ -29,12 +26,11 @@ pub(in crate::views::downloads) fn queue(
     }
     let app = view.app.read(cx);
     let title = app.t(text::QUEUE);
-    let columns = columns_that_fit(COLUMNS, content_width_within(WIDEST, app, window));
     let places = page.places(&app.translator);
     let shown = cx.entity();
     let height = |width| Tile::height(width, true);
     let count = page.waiting.len();
-    let grid = CardGrid::new(count, columns, height, move |index, width, _, cx| {
+    let grid = CardGrid::new(count, COLUMNS, height, move |index, width, _, cx| {
         let (card, place) = (&page.waiting[index], places[index].clone());
         slot(&shown, card, place, width, cx).into_any_element()
     });

@@ -7,7 +7,7 @@ use quiver_ui::Button;
 
 use super::titled;
 use crate::model::Route;
-use crate::views::grid_page::{error_state, notice};
+use crate::views::grid_page::{failed_read, notice};
 use crate::views::home::{HomeView, SCREEN};
 
 pub(in crate::views::home) fn empty(
@@ -31,5 +31,5 @@ pub(in crate::views::home) fn unreachable(
     view: &HomeView,
     cx: &Context<HomeView>,
 ) -> Div {
-    titled(view, cx).child(error_state(SCREEN, home_key(), &view.app, cx))
+    failed_read(SCREEN, home_key(), &view.app, cx)
 }

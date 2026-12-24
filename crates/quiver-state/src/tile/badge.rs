@@ -1,46 +1,12 @@
+mod kind;
+mod policy;
+mod tile_badge;
+
 use crate::arrow_details::status::{RunState, StatusGlyph};
-use crate::i18n::{en::design, Key};
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub enum TileBadgeKind {
-    Running,
-    NeedsAttention,
-    Updating,
-    Stopping,
-    Uninstalling,
-    Installing,
-    Update,
-    Installed,
-    NotInstalled,
-    Custom(String),
-}
 
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct TileBadge {
-    pub kind: TileBadgeKind,
-    pub glyph: Option<StatusGlyph>,
-}
-
-impl TileBadge {
-    pub fn label(&self) -> Option<Key> {
-        Some(match self.kind {
-            TileBadgeKind::Running => design::TILE_RUNNING,
-            TileBadgeKind::NeedsAttention => design::TILE_NEEDS_ATTENTION,
-            TileBadgeKind::Updating => design::TILE_UPDATING,
-            TileBadgeKind::Stopping => design::TILE_STOPPING,
-            TileBadgeKind::Uninstalling => design::TILE_UNINSTALLING,
-            TileBadgeKind::Installing => design::TILE_INSTALLING,
-            TileBadgeKind::Update => design::TILE_UPDATE,
-            TileBadgeKind::Installed => design::TILE_INSTALLED,
-            TileBadgeKind::NotInstalled => design::TILE_NOT_INSTALLED,
-            TileBadgeKind::Custom(_) => return None,
-        })
-    }
-}
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum BadgePolicy {
-    ActivityOnly,
-    WithLibraryState,
-}
+pub use kind::TileBadgeKind;
+pub use policy::BadgePolicy;
+pub use tile_badge::TileBadge;
 
 pub fn badge_for(
     state: RunState,

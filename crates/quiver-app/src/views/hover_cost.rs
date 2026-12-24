@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use gpui::{Entity, Modifiers, Render, TestAppContext, VisualTestContext};
+use gpui::{px, size, Entity, Modifiers, Render, TestAppContext, VisualTestContext};
 use quiver_state::domain::{Extends, SearchEntry};
 use quiver_state::search::{AppInField, SearchPath};
 use quiver_state::store::SearchJob;
@@ -15,6 +15,7 @@ use crate::model::AppModel;
 const ARROWS: usize = 1000;
 const FOUND: usize = 200;
 const HOVERS: usize = 60;
+const WINDOW: (f32, f32) = (1440.0, 900.0);
 const APP: &str = "github.com/generated/arrow-00000";
 
 fn hovered(
@@ -22,6 +23,8 @@ fn hovered(
     cards: [String; 2],
     window: &mut VisualTestContext,
 ) {
+    window.simulate_resize(size(px(WINDOW.0), px(WINDOW.1)));
+    window.run_until_parked();
     let places = cards.map(|card| {
         let id = Box::leak(card.into_boxed_str());
         window.debug_bounds(id).expect(id).center()

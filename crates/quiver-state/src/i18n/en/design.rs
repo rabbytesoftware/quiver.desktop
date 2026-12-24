@@ -1,5 +1,3 @@
-//! Strings the new design adds (progress control, tiles, methods modal, glance panel).
-
 use crate::i18n::message::{Key, Message};
 
 pub const STEP_OF: Key = Key::new("arrow.progress.stepOf");
@@ -66,6 +64,10 @@ pub const APP_MENU_METHODS: Key = Key::new("arrowApp.menu.methods");
 pub const APP_MENU_OPEN_PAGE: Key = Key::new("arrowApp.menu.openPage");
 pub const APP_MENU_UNINSTALL: Key = Key::new("arrowApp.menu.uninstall");
 pub const TILE_GET: Key = Key::new("tile.get");
+pub const TILE_AUTO_MADE: Key = Key::new("tile.autoMade");
+pub const TILE_EXTENSION_FOR: Key = Key::new("tile.extensionFor");
+pub const PAGE_FAILED: Key = Key::new("page.failed");
+pub const ENGINE_SETTINGS: Key = Key::new("page.engineSettings");
 
 pub(super) const MESSAGES: &[(Key, Message)] = &[
     (STEP_OF, Message::Text("{title} · {index} of {total}")),
@@ -183,4 +185,11 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
     (APP_MENU_OPEN_PAGE, Message::Text("Open arrow page")),
     (APP_MENU_UNINSTALL, Message::Text("Uninstall…")),
     (TILE_GET, Message::Text("Get")),
+    (
+        TILE_AUTO_MADE,
+        Message::Text("Auto-made by Quiver from this repository’s releases."),
+    ),
+    (TILE_EXTENSION_FOR, Message::Text("Extension for {name}")),
+    (PAGE_FAILED, Message::Text("Couldn’t load this page")),
+    (ENGINE_SETTINGS, Message::Text("Check Engine settings")),
 ];

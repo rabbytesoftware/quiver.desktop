@@ -1,11 +1,10 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui::prelude::*;
-use gpui::{div, App, Context, Div, Entity, Window};
+use gpui::{div, App, Context, Div, Entity};
 use quiver_state::downloads::FinishedDownload;
 use quiver_state::i18n::en::app::CRASH_RETRY;
 use quiver_state::i18n::en::arrow_page::downloads as text;
-use quiver_state::tile::columns_that_fit;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{Button, ButtonSize, CardGrid, Tile, TileAction};
 
@@ -13,15 +12,13 @@ use super::heading::heading;
 use super::job_tile::JobTile;
 use super::queue::COLUMNS;
 use crate::model::AppModel;
-use crate::views::downloads::{DownloadsView, WIDEST};
-use crate::views::grid_page::content_width_within;
+use crate::views::downloads::DownloadsView;
 use crate::views::starting;
 
 const CLEAR: &str = "downloads.clear";
 
 pub(in crate::views::downloads) fn finished(
     view: &DownloadsView,
-    window: &Window,
     cx: &Context<DownloadsView>,
 ) -> Option<Div> {
     let page = view.page.clone();
@@ -35,11 +32,10 @@ pub(in crate::views::downloads) fn finished(
         .label(label.clone())
         .child(probe(CLEAR, Kind::Button, label, true, ""))
         .on_click(cx.listener(|view, _, _, cx| view.clear_finished(cx)));
-    let columns = columns_that_fit(COLUMNS, content_width_within(WIDEST, app, window));
     let shown = view.app.clone();
     let height = |width| Tile::height(width, true);
     let count = page.finished.len();
-    let grid = CardGrid::new(count, columns, height, move |index, width, _, cx| {
+    let grid = CardGrid::new(count, COLUMNS, height, move |index, width, _, cx| {
         tile(&page.finished[index], width, &shown, cx).into_any_element()
     });
     Some(div().child(heading(title, Some(clear), cx)).child(grid))

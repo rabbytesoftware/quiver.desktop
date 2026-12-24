@@ -1,10 +1,11 @@
 use gpui::prelude::*;
 use gpui::{div, px, App, Div, FontWeight};
+use quiver_state::dto::config::ConfigDisplayRow;
 use quiver_state::i18n::en::search as text;
 use quiver_state::i18n::Translator;
 use quiver_ui::ActiveQuiver;
 
-use crate::views::search::parts::caption::caption;
+use crate::views::caption::caption;
 
 const TITLE_BELOW: f32 = 6.0;
 const ROW_GAP: f32 = 4.0;
@@ -58,7 +59,7 @@ pub(super) fn apart() -> Div {
 }
 
 pub(super) fn settings(
-    running: Option<&[(String, String)]>,
+    running: Option<&[ConfigDisplayRow]>,
     translator: &Translator,
     cx: &App,
 ) -> Div {
@@ -66,7 +67,7 @@ pub(super) fn settings(
     let shown = running
         .unwrap_or_default()
         .iter()
-        .map(|(key, value)| row(key.clone(), div().child(value.clone()), cx));
+        .map(|setting| row(setting.key.clone(), div().child(setting.value.clone()), cx));
     let body = rows().children(shown);
     section(&title, Some(SECTION_OF_CORE.into()), body, cx)
 }

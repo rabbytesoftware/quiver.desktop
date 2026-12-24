@@ -1,7 +1,6 @@
 mod badge;
 mod button;
 mod card_menu;
-mod columns;
 mod heading;
 mod interface;
 mod marks;
@@ -12,7 +11,6 @@ mod working;
 
 pub use badge::{badge_for, BadgePolicy, TileBadge, TileBadgeKind};
 pub use button::CardButton;
-pub use columns::columns_that_fit;
 pub use heading::heading;
 pub use interface::Interface;
 pub use marks::{Marks, PlatformFamily, PlatformMark, TileCorner};

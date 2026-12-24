@@ -16,7 +16,7 @@ pub use home_section::HomeSection;
 const CONTINUE_LIMIT: usize = 3;
 const LIBRARY_PREVIEW: usize = 8;
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, Default, PartialEq, Debug)]
 pub struct HomeModel {
     pub empty: bool,
     pub is_unreachable: bool,

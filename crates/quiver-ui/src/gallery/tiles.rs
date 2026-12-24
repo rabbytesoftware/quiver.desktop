@@ -49,7 +49,7 @@ pub(super) fn page(cx: &App) -> Vec<AnyElement> {
         ]);
     let strips = vec![
         strip(plain_strip()),
-        strip(plain_strip().auto_made(Some(Level::Medium))),
+        strip(plain_strip().auto_made(Some(Level::Medium), "Auto-made")),
         strip(plain_strip().parent(Some(parent()))),
     ];
     let meters = LEVELS.map(|(word, level)| {
@@ -62,6 +62,7 @@ pub(super) fn page(cx: &App) -> Vec<AnyElement> {
         section("Tile", vec![side_by_side(states)], cx),
         section("Two actions", vec![queued.into_any_element()], cx),
         section("Large card", vec![large_card()], cx),
+        section("Card grid", vec![super::lists::grid()], cx),
         section("Tile strip", vec![side_by_side(strips)], cx),
         section("Level meter", vec![row("levels", meters.into(), cx)], cx),
     ]
@@ -88,7 +89,7 @@ fn large_card() -> AnyElement {
         .source("github.com/rabbytesoftware/postgres@17.2.0")
         .description("PostgreSQL 17 with the timescale extension preinstalled.")
         .child(install)
-        .child(open);
+        .details(open);
     div().w(px(LARGE_WIDTH)).child(card).into_any_element()
 }
 

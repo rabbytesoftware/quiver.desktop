@@ -1,16 +1,19 @@
 use super::LibraryFilter;
 use crate::domain::{is_quiver_own_component, ArrowEntry};
+use crate::page_state::PageState;
+use crate::store::CatalogStatus;
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, Default, PartialEq, Debug)]
 pub struct LibraryModel {
     pub counts: [(LibraryFilter, usize); 3],
     pub shown: Vec<ArrowEntry>,
-    pub is_empty: bool,
+    pub state: PageState,
 }
 
 impl LibraryModel {
     pub fn of(
         arrows: &[ArrowEntry],
+        catalog: CatalogStatus,
         show_self_components: bool,
         filter: LibraryFilter,
     ) -> Self {
@@ -25,7 +28,12 @@ impl LibraryModel {
         Self {
             counts: LibraryFilter::ALL.map(|filter| (filter, kept(filter).count())),
             shown: kept(filter).cloned().collect(),
-            is_empty: all.is_empty(),
+            state: match (arrows.is_empty(), catalog, all.is_empty()) {
+                (true, CatalogStatus::Loading, _) => PageState::Loading,
+                (true, CatalogStatus::Error, _) => PageState::Failed,
+                (_, _, true) => PageState::Empty,
+                (_, _, false) => PageState::Shown,
+            },
         }
     }
 }
@@ -68,7 +76,7 @@ mod tests {
             (LibraryFilter::Running, vec!["bravo"]),
             (LibraryFilter::Updates, vec!["Charlie"]),
         ] {
-            let model = LibraryModel::of(&library, true, filter);
+            let model = LibraryModel::of(&library, CatalogStatus::Ready, true, filter);
             assert_eq!(names(&model), shown);
             assert_eq!(
                 model.counts,
@@ -86,11 +94,30 @@ mod tests {
         let own = "github.com/rabbytesoftware/quiver.desktop@stable";
         let library = [arrow(own, "Desktop", ArrowState::Ready)];
         for show in [false, true] {
-            let model = LibraryModel::of(&library, show, LibraryFilter::All);
+            let model = LibraryModel::of(&library, CatalogStatus::Ready, show, LibraryFilter::All);
+            let state = match show {
+                true => PageState::Shown,
+                false => PageState::Empty,
+            };
             assert_eq!(
-                (names(&model).len(), model.is_empty),
-                (usize::from(show), !show)
+                (names(&model).len(), model.state),
+                (usize::from(show), state)
             );
+        }
+    }
+
+    #[test]
+    fn what_was_read_before_stays_while_the_library_is_read_again() {
+        let kept = [arrow("a", "Alpha", ArrowState::Ready)];
+        for (library, catalog, state) in [
+            (&[][..], CatalogStatus::Loading, PageState::Loading),
+            (&[][..], CatalogStatus::Error, PageState::Failed),
+            (&[][..], CatalogStatus::Ready, PageState::Empty),
+            (&kept[..], CatalogStatus::Loading, PageState::Shown),
+            (&kept[..], CatalogStatus::Error, PageState::Shown),
+        ] {
+            let model = LibraryModel::of(library, catalog, true, LibraryFilter::All);
+            assert_eq!(model.state, state, "{catalog:?}");
         }
     }
 }
