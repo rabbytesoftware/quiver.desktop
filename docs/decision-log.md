@@ -396,8 +396,11 @@ Supersedes 2026-11-10. From the RFC of the new look:
   where the person looks. Several are told one after the other, and none twice at once. When the alert can't be shown, a
   toast in the main window tells it. When the window goes, toasts tell what nobody has answered yet, one by one. What a
   person cancels in WebView2's window is no failure, and neither is what ends with its page.
-- A second file within the second is refused and told in the same way. The same address again isn't: that is a double
-  click, and the file is being saved.
+- At most five files wait to be told at a time, and at most five toasts. The rest is only logged, so a page that asks for
+  hundreds of files can't bury its window under alerts.
+- A second file within the second is refused and told in the same way. The same address or the same name again isn't told
+  but logged: that is a double click, and the file is being saved. Many pages make a new `blob:` for each click, so the
+  address alone doesn't say it. WebView2 numbers a name that a running download has, and that number is taken off too.
 - WebView2 offers to resume a download that broke off. Quiver has told its failure and freed its name by then, so it
   cancels it. One that the person paused stays paused.
 - There is no limit for the size, but a disk with less than 1 GB free counts as full. That is looked at when a download

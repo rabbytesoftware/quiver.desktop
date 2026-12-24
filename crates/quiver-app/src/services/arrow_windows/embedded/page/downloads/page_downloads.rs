@@ -10,6 +10,7 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use super::ended_download::EndedDownload;
 use super::started_download::StartedDownload;
+use super::turn::Turn;
 use super::under_way::UnderWay;
 use crate::services::arrow_windows::embedded::page::pace::Pace;
 use crate::services::arrow_windows::embedded::page::PageWork;
@@ -48,12 +49,16 @@ impl PageDownloads {
             log::warn!("an arrow's page asked for a download Quiver does not make");
             return None;
         }
-        let name = without_the_number_of_wry(suggested);
+        let name = self.name_the_page_gave(suggested);
+        let turn = Turn {
+            from: from.clone(),
+            name: DownloadPlaces::file_name(&name),
+        };
         if !self.pace.allows(now) {
-            self.came_too_soon(&from, &name);
+            self.came_too_soon(turn);
             return None;
         }
-        self.under_way().give_a_turn_to(&from);
+        self.under_way().give_a_turn_to(turn);
         match self.with_places(|places| places.promise(&name)) {
             Ok(place) => {
                 let written = place.written.clone();
@@ -100,18 +105,26 @@ impl PageDownloads {
         }
     }
 
+    fn name_the_page_gave(
+        &self,
+        suggested: &Path,
+    ) -> String {
+        without_the_number(suggested, |name| {
+            suggested.with_file_name(name).exists() || self.under_way().has_a_file_named(name)
+        })
+    }
+
     fn came_too_soon(
         &self,
-        from: &str,
-        name: &str,
+        turn: Turn,
     ) {
-        self.under_way().refuse(from);
-        if self.under_way().had_the_last_turn(from) {
-            log::warn!("an arrow's page asked for the same download again at once");
+        self.under_way().refuse(&turn.from);
+        if self.under_way().repeats_the_last(&turn) {
+            log::warn!("an arrow's page asked for the same file again at once");
             return;
         }
         let error = io::Error::other("another one began less than a second before");
-        self.has_failed(DownloadPlaces::file_name(name), &error);
+        self.has_failed(turn.name, &error);
     }
 
     fn keep(
@@ -163,7 +176,10 @@ impl PageDownloads {
     }
 }
 
-fn without_the_number_of_wry(suggested: &Path) -> String {
+fn without_the_number(
+    suggested: &Path,
+    is_taken: impl Fn(&str) -> bool,
+) -> String {
     let name = suggested.file_name().unwrap_or_default().to_string_lossy();
     let (stem, ending) = name
         .find('.')
@@ -171,10 +187,9 @@ fn without_the_number_of_wry(suggested: &Path) -> String {
     let Some((asked, number)) = numbered(stem) else {
         return name.into_owned();
     };
-    let is_taken = |name: String| suggested.with_file_name(name).exists();
-    let wry_numbered_it = is_taken(format!("{asked}{ending}"))
-        && (1..number).all(|lower| is_taken(format!("{asked} ({lower}){ending}")));
-    if !wry_numbered_it {
+    let was_numbered = is_taken(&format!("{asked}{ending}"))
+        && (1..number).all(|lower| is_taken(&format!("{asked} ({lower}){ending}")));
+    if !was_numbered {
         return name.into_owned();
     }
     format!("{asked}{ending}")

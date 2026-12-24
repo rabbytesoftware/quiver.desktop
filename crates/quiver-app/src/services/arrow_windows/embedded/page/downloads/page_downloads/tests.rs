@@ -144,6 +144,21 @@ fn of_two_files_at_once_the_second_is_told_and_the_same_one_again_is_not() {
 }
 
 #[test]
+fn a_double_click_that_makes_a_new_address_is_the_same_file() {
+    for again in ["export.json", "export (1).json"] {
+        let mut setup = Setup::new();
+        let now = Instant::now();
+        assert!(setup.begin("export.json", now).is_some());
+        let suggested = setup.folder.path().join(again);
+        let begun = setup
+            .downloads
+            .begin(OTHER_FILE.to_owned(), &suggested, now);
+        assert_eq!(begun, None);
+        assert_eq!(setup.told(), [], "{again}");
+    }
+}
+
+#[test]
 fn the_same_file_refused_while_it_is_saved_does_not_end_the_first() {
     for reports in [0, 1] {
         let mut setup = Setup::new();
@@ -177,10 +192,15 @@ fn a_number_wry_gave_is_taken_off_before_quiver_gives_its_own() {
         ("b.txt", "b.txt"),
     ] {
         let suggested = folder.path().join(suggested);
-        assert_eq!(without_the_number_of_wry(&suggested), wanted);
+        assert_eq!(
+            without_the_number(&suggested, |name| {
+                suggested.with_file_name(name).exists()
+            }),
+            wanted
+        );
     }
     let nameless = folder.path().join("inside").with_file_name(" (1)");
-    assert_eq!(without_the_number_of_wry(&nameless), "");
+    assert_eq!(without_the_number(&nameless, |_| true), "");
 }
 
 #[test]

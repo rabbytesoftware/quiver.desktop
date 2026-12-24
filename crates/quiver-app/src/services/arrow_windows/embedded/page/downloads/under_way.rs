@@ -6,13 +6,14 @@ use quiver_platform::downloads::DownloadPlace;
 use super::ended_download::EndedDownload;
 use super::ends::Ends;
 use super::started_download::StartedDownload;
+use super::turn::Turn;
 
 #[derive(Debug, Default)]
 pub(super) struct UnderWay {
     started: Vec<StartedDownload>,
     failed: Vec<String>,
     refused: HashMap<String, usize>,
-    last_turn: Option<String>,
+    last_turn: Option<Turn>,
     is_over: bool,
 }
 
@@ -26,16 +27,27 @@ impl UnderWay {
 
     pub fn give_a_turn_to(
         &mut self,
-        from: &str,
+        turn: Turn,
     ) {
-        self.last_turn = Some(from.to_owned());
+        self.last_turn = Some(turn);
     }
 
-    pub fn had_the_last_turn(
+    pub fn repeats_the_last(
         &self,
-        from: &str,
+        turn: &Turn,
     ) -> bool {
-        self.last_turn.as_deref() == Some(from)
+        self.last_turn
+            .as_ref()
+            .is_some_and(|last| turn.repeats(last))
+    }
+
+    pub fn has_a_file_named(
+        &self,
+        name: &str,
+    ) -> bool {
+        self.started
+            .iter()
+            .any(|one| one.place.file.ends_with(name))
     }
 
     pub fn refuse(
