@@ -40,13 +40,7 @@ fn carry_the_news(
     let Some(left) = saved.arrows.remove(from) else {
         return;
     };
-    let there = saved.arrows.entry(to.into()).or_default();
-    let mut marks = left.not_saved;
-    marks.retain(|variable| !there.has_value_of(variable));
-    there.not_saved.extend(marks);
-    for (method, permissions) in left.allowed {
-        there.allowed.entry(method).or_insert(permissions);
-    }
+    saved.arrows.entry(to.into()).or_default().add_news(&left);
 }
 
 fn replace_entry(
@@ -57,9 +51,9 @@ fn replace_entry(
 ) {
     let mut arrow = saved.arrows.remove(from).unwrap_or_default();
     arrow.switched = true;
-    let Some(loser) = saved.arrows.insert(to.into(), arrow) else {
-        return;
-    };
+    let loser = saved.arrows.remove(to).unwrap_or_default();
+    arrow.add_news(&loser);
+    saved.arrows.insert(to.into(), arrow);
     saved.discard(host, loser);
 }
 
@@ -282,6 +276,29 @@ mod tests {
         assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
         assert_eq!(rig.held(NIGHTLY), filled("two"));
         let left = BTreeMap::from([token_of(NIGHTLY, "two")]);
+        assert_eq!(rig.kept_secrets(), left);
+    }
+
+    #[test]
+    fn a_version_that_is_replaced_keeps_the_marks_and_answers_that_the_new_one_lacks() {
+        let rig = rig();
+        let arriving = rig.fill_and_allow(GAME, "one");
+        rig.fill(NIGHTLY, "two");
+        rig.mark(NIGHTLY, &["PORT", "OLD_KEY"]);
+        let answer = [ConsentPermission::default()];
+        for method in ["_execute", "backup"] {
+            rig.saved.allow(HOST, NIGHTLY, method, &answer).unwrap();
+        }
+        rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+        let mut expected = SavedArrow {
+            not_saved: ["OLD_KEY".into()].into(),
+            switched: true,
+            ..arriving
+        };
+        expected.allowed.insert("backup".into(), answer.to_vec());
+        assert_eq!(rig.saved.of(HOST, NIGHTLY), expected);
+        assert_eq!(rig.held(NIGHTLY), filled("one"));
+        let left = BTreeMap::from([token_of(NIGHTLY, "one")]);
         assert_eq!(rig.kept_secrets(), left);
     }
 

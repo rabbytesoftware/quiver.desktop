@@ -255,8 +255,8 @@ The file also has the library as Desktop last read it. A complete read from that
 says what happened to an arrow that was in it and is missing now:
 
 - A job is switching it: it stays in the saved library until the job has ended.
-- A finished job switched it, and the version it went to is there: its values move. They replace everything that version
-  had, secrets too, as when Desktop sees the switch happen. A finished job counts once. The file lists the finished
+- A finished job switched it, and the version it went to is there: its values move. They replace the values and secrets
+  that version had, as when Desktop sees the switch happen. A finished job counts once. The file lists the finished
   switches of the last queue under `finished_switches`, and one that was seen live too, so an old job that is still in
   the queue moves nothing.
 - One version of the arrow is newly missing and one is new, with nothing saved: it was switched, and its values move. A
@@ -293,7 +293,8 @@ until then, and saving or clearing the field takes the mark off.
 
 Marks and answers aren't values. A version that has only these is one with nothing saved: a switch from it replaces
 nothing, and values can move to it. The other version gets its marks, but only for variables that it has no value of,
-and its answers, but only for methods that it has no answer for.
+and its answers, but only for methods that it has no answer for. When values replace those of a version, its own marks
+and answers stay in the same way.
 
 A value can become sensitive with a new version of the arrow. The next run moves it to the keychain, in a task of its
 own. It stays in the file until the keychain has it, so it isn't lost when the keychain refuses it.

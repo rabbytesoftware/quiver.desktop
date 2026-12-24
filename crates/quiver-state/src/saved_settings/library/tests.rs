@@ -254,7 +254,7 @@ fn an_old_job_never_replaces_what_the_target_got_since() {
 }
 
 #[test]
-fn a_real_switch_to_a_held_version_replaces_everything_it_had() {
+fn a_real_switch_to_a_held_version_replaces_its_values_and_keeps_its_answers() {
     let rig = rig();
     rig.read(&[GAME, NIGHTLY], &[]);
     rig.fill(GAME, "one");
@@ -267,7 +267,7 @@ fn a_real_switch_to_a_held_version_replaces_everything_it_had() {
     assert_eq!(rig.held_versions(), library(&[NIGHTLY]));
     rig.read(&[NIGHTLY], &[finished("j", GAME, NIGHTLY)]);
     assert_eq!(rig.held(NIGHTLY), filled("one"));
-    assert!(!rig.saved.has_allowed(HOST, NIGHTLY));
+    assert!(rig.saved.has_allowed(HOST, NIGHTLY));
     assert_eq!(rig.held_versions(), library(&[]));
     let left = BTreeMap::from([token_of(NIGHTLY, "one")]);
     assert_eq!(rig.kept_secrets(), left);
