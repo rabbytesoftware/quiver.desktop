@@ -9,7 +9,6 @@ use quiver_ui::ToastKind;
 use super::AppModel;
 
 const SHOWN_FOR: Duration = Duration::from_millis(2600);
-const MOST_WAITING: usize = 5;
 
 pub(super) struct Toast {
     kind: ToastKind,
@@ -71,14 +70,14 @@ impl AppModel {
         message: String,
         cx: &mut Context<Self>,
     ) {
-        if self.waiting_toasts.len() >= MOST_WAITING {
-            log::warn!("too many messages wait to show each: {message:?}");
-            return;
-        }
         self.waiting_toasts.push_back((kind, message.into()));
         if self.toast.is_none() {
             self.show_waiting_toast(cx);
         }
+    }
+
+    pub fn toasts_waiting(&self) -> usize {
+        self.waiting_toasts.len()
     }
 
     pub fn toast(&self) -> Option<(ToastKind, SharedString)> {
@@ -123,21 +122,6 @@ mod tests {
             Some((ToastKind::Error, "second".into()))
         );
         assert_eq!(shown_after(600, &app, cx), None);
-    }
-
-    #[gpui::test]
-    fn no_more_toasts_than_the_limit_wait_their_turn(cx: &mut TestAppContext) {
-        let app = demo_app(cx);
-        let waiting = app.update(cx, |app, cx| {
-            for number in 0..=MOST_WAITING {
-                app.show_toast_in_turn(ToastKind::Error, number.to_string(), cx);
-            }
-            app.waiting_toasts.clone()
-        });
-        let wanted: Vec<_> = (0..MOST_WAITING)
-            .map(|number| (ToastKind::Error, SharedString::from(number.to_string())))
-            .collect();
-        assert_eq!(waiting, wanted);
     }
 
     #[gpui::test]

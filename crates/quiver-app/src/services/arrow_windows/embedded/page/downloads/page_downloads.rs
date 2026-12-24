@@ -181,18 +181,21 @@ fn without_the_number(
     is_taken: impl Fn(&str) -> bool,
 ) -> String {
     let name = suggested.file_name().unwrap_or_default().to_string_lossy();
-    let (stem, ending) = name
-        .find('.')
-        .map_or((&*name, ""), |dot| name.split_at(dot));
-    let Some((asked, number)) = numbered(stem) else {
-        return name.into_owned();
-    };
-    let was_numbered = is_taken(&format!("{asked}{ending}"))
+    let dots = name.match_indices('.').map(|(dot, _)| dot);
+    dots.chain([name.len()])
+        .find_map(|end_of_stem| unnumbered(name.split_at(end_of_stem), &is_taken))
+        .unwrap_or_else(|| name.to_string())
+}
+
+fn unnumbered(
+    (stem, ending): (&str, &str),
+    is_taken: impl Fn(&str) -> bool,
+) -> Option<String> {
+    let (asked, number) = numbered(stem)?;
+    let without = format!("{asked}{ending}");
+    let was_numbered = is_taken(&without)
         && (1..number).all(|lower| is_taken(&format!("{asked} ({lower}){ending}")));
-    if !was_numbered {
-        return name.into_owned();
-    }
-    format!("{asked}{ending}")
+    was_numbered.then_some(without)
 }
 
 fn numbered(stem: &str) -> Option<(&str, u32)> {

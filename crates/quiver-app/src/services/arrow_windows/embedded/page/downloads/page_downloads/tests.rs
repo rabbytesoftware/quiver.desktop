@@ -145,10 +145,17 @@ fn of_two_files_at_once_the_second_is_told_and_the_same_one_again_is_not() {
 
 #[test]
 fn a_double_click_that_makes_a_new_address_is_the_same_file() {
-    for again in ["export.json", "export (1).json"] {
+    for (first, again) in [
+        ("export.json", "export.json"),
+        ("export.json", "export (1).json"),
+        ("report.v2.pdf", "report (1).v2.pdf"),
+        ("report.v2.pdf", "report.v2 (1).pdf"),
+        ("a.b.tar.gz", "a.b (1).tar.gz"),
+        ("notes", "notes (1)"),
+    ] {
         let mut setup = Setup::new();
         let now = Instant::now();
-        assert!(setup.begin("export.json", now).is_some());
+        assert!(setup.begin(first, now).is_some());
         let suggested = setup.folder.path().join(again);
         let begun = setup
             .downloads
@@ -184,6 +191,7 @@ fn a_number_wry_gave_is_taken_off_before_quiver_gives_its_own() {
     for (suggested, wanted) in [
         ("report (2).v2.pdf", "report.v2.pdf"),
         ("report (3).v2.pdf", "report (3).v2.pdf"),
+        ("report.v2 (1).pdf", "report.v2.pdf"),
         (" (1).env", ".env"),
         ("a (1).txt", "a.txt"),
         ("a (01).txt", "a (01).txt"),
