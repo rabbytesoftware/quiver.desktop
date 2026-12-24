@@ -5,8 +5,10 @@ use crate::persistence::original_name;
 use crate::saved_settings::{SavedHost, SavedSettings};
 use crate::Error;
 
-pub(super) fn parse(value: &Value) -> Result<SavedHost, String> {
-    SavedHost::deserialize(value).map_err(|err| err.to_string())
+const UNEXPECTED_SHAPE: &str = "what is saved for this host has an unexpected shape";
+
+pub(super) fn parse(value: &Value) -> crate::Result<SavedHost> {
+    SavedHost::deserialize(value).map_err(|_| Error::SettingsFile(UNEXPECTED_SHAPE.into()))
 }
 
 impl SavedSettings {
@@ -25,7 +27,6 @@ impl SavedSettings {
     ) -> crate::Result<SavedHost> {
         let read = self.file.read(host).map_err(Error::SettingsFile)?;
         read.map_or(Ok(SavedHost::default()), |value| parse(&value))
-            .map_err(Error::SettingsFile)
     }
 
     pub(in crate::saved_settings) fn write_host(
@@ -39,5 +40,27 @@ impl SavedSettings {
         let value =
             serde_json::to_value(saved).map_err(|err| Error::SettingsFile(err.to_string()))?;
         self.file.write(host, value).map_err(Error::SettingsFile)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::saved_settings::tests::rig::*;
+
+    #[test]
+    fn an_error_never_quotes_what_is_in_the_file() {
+        for entry in [
+            json!("hunter2"),
+            json!({"arrows": {GAME: {"values": "hunter2"}}}),
+            json!({"arrows": {GAME: {"values": {"TOKEN": ["hunter2"]}}}}),
+        ] {
+            let rig = rig();
+            rig.file.lock().insert(HOST.into(), entry);
+            let told = Err(Error::SettingsFile(UNEXPECTED_SHAPE.into()));
+            assert_eq!(rig.saved.read_host(HOST), told);
+        }
     }
 }

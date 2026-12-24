@@ -237,7 +237,8 @@ changes.
 The file has a backup and the same writer as `library.json`. When Quiver starts, a file or a host's entry that can't be
 read is set aside in the same way, and its last readable form takes its place. Without one the host starts with nothing
 saved. An entry that can be read is written to the backup again, so both have the same. What can't be set aside is never
-written over, and a file that can't be opened stays where it is. An entry that was set aside is no host.
+written over, and a file that can't be opened stays where it is. An entry that was set aside is no host. An error
+about this file never quotes it, because errors go to the log and the file has the values of variables.
 
 A toast says once that the saved settings couldn't be read, and the library tells it in the same way.
 `model/unreadable.rs` shows the two one after the other.

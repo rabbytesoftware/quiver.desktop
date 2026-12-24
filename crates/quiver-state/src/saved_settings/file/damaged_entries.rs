@@ -15,12 +15,12 @@ impl SavedSettings {
         host: &str,
     ) -> Result<(), String> {
         while let Some(value) = self.file.read(host)? {
-            let Err(damage) = parse(&value) else {
+            if parse(&value).is_ok() {
                 return self.file.write(host, value);
-            };
+            }
             self.unreadable.set(true);
             let aside = self.file.set_aside(host)?;
-            log::error!("saved settings: {host} is kept as {aside}: {damage}");
+            log::error!("saved settings: {host} cannot be read and is kept as {aside}");
         }
         Ok(())
     }
