@@ -25,10 +25,9 @@ pub(super) fn toast(
         ToastLifetime::Auto => toast,
         ToastLifetime::Pinned => {
             let app = app.clone();
-            let toast = toast.on_close(CLOSE, model.t(CLOSE_TOAST), move |_, _, cx| {
+            toast.on_close(CLOSE, model.t(CLOSE_TOAST), close, move |_, _, cx| {
                 app.update(cx, AppModel::close_pinned_toast);
-            });
-            toast.close_through(close)
+            })
         }
     };
     Some(in_the_corner(toast, message, window))

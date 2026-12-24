@@ -45,7 +45,7 @@ pub(super) fn page(
                     Toast::new(ToastKind::Success, "Brave is installed.").into_any_element(),
                     Toast::new(ToastKind::Error, "Couldn't start Brave").into_any_element(),
                     Toast::new(ToastKind::Error, "Saved settings couldn't be read")
-                        .on_close("gallery.toast.close", "Close", |_, _, _| {})
+                        .on_close("gallery.toast.close", "Close", &gallery.toast, |_, _, _| {})
                         .into_any_element(),
                 ],
                 cx,

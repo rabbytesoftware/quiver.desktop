@@ -11,7 +11,6 @@ use crate::motion::pace::Pace;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
-use crate::style::focus::keyed_focus;
 use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
 use crate::style::palette::Palette;
@@ -32,7 +31,7 @@ pub(super) struct Close {
     id: SharedString,
     label: SharedString,
     act: ClickFn,
-    focus: Option<FocusHandle>,
+    focus: FocusHandle,
 }
 
 impl Close {
@@ -41,22 +40,15 @@ impl Close {
     pub fn new(
         id: SharedString,
         label: SharedString,
+        focus: FocusHandle,
         act: ClickFn,
     ) -> Self {
         Self {
             id,
             label,
             act,
-            focus: None,
+            focus,
         }
-    }
-
-    pub fn focus_through(
-        mut self,
-        focus: &FocusHandle,
-    ) -> Self {
-        self.focus = Some(focus.clone());
-        self
     }
 }
 
@@ -79,15 +71,13 @@ impl RenderOnce for Close {
         let hovered = window.use_keyed_state(child_id(&id, "hovered"), cx, |_, _| false);
         let wanted = f32::from(u8::from(*hovered.read(cx)));
         let level = glided(child_id(&id, "hover"), wanted, HOVER, window, cx);
-        let own_focus = || keyed_focus(&id, window, cx);
-        let focus = self.focus.clone().unwrap_or_else(own_focus);
         let pressable = Pressable {
             id,
             enabled: true,
             ring: FocusRing::around(palette.tint, RADIUS, 0.0),
             on_click: Some(self.act),
         };
-        let (element, ring) = pressable.apart_through(&focus, window, cx);
+        let (element, ring) = pressable.apart_through(&self.focus, window, cx);
         element
             .children(ring)
             .absolute()

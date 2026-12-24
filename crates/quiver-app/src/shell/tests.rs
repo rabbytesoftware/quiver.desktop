@@ -1,6 +1,7 @@
-use gpui::{Context, Entity, SharedString, TestAppContext, VisualTestContext};
+use gpui::prelude::*;
+use gpui::{Context, Entity, SharedString, TestAppContext, VisualTestContext, Window};
 use quiver_state::settings::SettingsTab;
-use quiver_ui::ToastKind;
+use quiver_ui::{Dialog, ToastKind};
 
 use super::testing::{open, press, tap};
 use crate::model::{AppModel, Route};
@@ -92,6 +93,44 @@ fn the_keyboard_goes_back_to_where_it_was_once_no_toast_is_left_to_close(cx: &mu
         cx.run_until_parked();
         assert_eq!(cx.update(|window, cx| window.focused(cx)), before);
     }
+}
+
+struct Asking;
+
+impl Render for Asking {
+    fn render(
+        &mut self,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> impl IntoElement {
+        Dialog::new("asking").open(true)
+    }
+}
+
+#[gpui::test]
+fn a_dialog_in_between_does_not_change_where_the_keyboard_goes_back_to(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    cx.update(|window, _| window.activate_window());
+    press("sidebar.search", cx);
+    let before = cx.update(|window, cx| window.focused(cx));
+    app.update(cx, |app, cx| {
+        app.pin_toast(ToastKind::Error, "stays", cx);
+    });
+    cx.run_until_parked();
+    reach_the_x(cx);
+    app.update(cx, |app, cx| {
+        let asking = cx.new(|_| Asking).into();
+        app.open_modal("asking", asking, cx);
+    });
+    cx.run_until_parked();
+    let in_dialog = cx.update(|window, cx| window.focused(cx));
+    assert!(in_dialog.is_some() && in_dialog != before);
+    app.update(cx, |app, cx| app.close_modal("asking", cx));
+    cx.run_until_parked();
+    reach_the_x(cx);
+    tap("enter", cx);
+    assert_eq!(told(&app, cx), None);
+    assert_eq!(cx.update(|window, cx| window.focused(cx)), before);
 }
 
 fn told(

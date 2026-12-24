@@ -51,17 +51,15 @@ impl Toast {
         mut self,
         id: impl Into<SharedString>,
         label: impl Into<SharedString>,
+        focus: &FocusHandle,
         act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.close = Some(Close::new(id.into(), label.into(), Rc::new(act)));
-        self
-    }
-
-    pub fn close_through(
-        mut self,
-        focus: &FocusHandle,
-    ) -> Self {
-        self.close = self.close.map(|close| close.focus_through(focus));
+        self.close = Some(Close::new(
+            id.into(),
+            label.into(),
+            focus.clone(),
+            Rc::new(act),
+        ));
         self
     }
 }
@@ -119,6 +117,7 @@ mod tests {
 
     struct Host {
         message: SharedString,
+        focus: FocusHandle,
         is_pinned: bool,
         closed: usize,
         pressed_below: usize,
@@ -133,7 +132,7 @@ mod tests {
             let close = cx.listener(|host: &mut Self, _: &ClickEvent, _, _| host.closed += 1);
             let toast = Toast::new(ToastKind::Success, self.message.clone());
             let toast = match self.is_pinned {
-                true => toast.on_close("close", "Close", close),
+                true => toast.on_close("close", "Close", &self.focus, close),
                 false => toast,
             };
             let below =
@@ -157,6 +156,7 @@ mod tests {
         });
         let host = Host {
             message: message.into(),
+            focus: cx.update(|cx| cx.focus_handle()),
             is_pinned: false,
             closed: 0,
             pressed_below: 0,

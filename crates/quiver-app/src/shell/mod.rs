@@ -103,6 +103,22 @@ impl AppShell {
         view
     }
 
+    fn follow_toast(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let model = self.app.read(cx);
+        let (shown, has_dialog) = (
+            model.toast_lifetime(),
+            model.modals.views().next().is_some(),
+        );
+        if has_dialog {
+            return self.toast_keyboard.leave_it_to_the_dialog(window, cx);
+        }
+        self.toast_keyboard.follow(shown, window, cx);
+    }
+
     fn page_column(
         &self,
         page: AnyView,
@@ -136,8 +152,7 @@ impl Render for AppShell {
         crate::e2e_bridge::signal(&format!("route:{}", self.app.read(cx).route().path()));
         let page = self.page(window, cx);
         self.follow_keyboard(window, cx);
-        let shown = self.app.read(cx).toast_lifetime();
-        self.toast_keyboard.follow(shown, window, cx);
+        self.follow_toast(window, cx);
         let frame = self.frame(page, window, cx);
         let app = self.app.read(cx);
         let root = div()

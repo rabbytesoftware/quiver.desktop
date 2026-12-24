@@ -5,6 +5,7 @@ use crate::model::ToastLifetime;
 pub(super) struct ToastKeyboard {
     pub close: FocusHandle,
     came_from: Option<FocusHandle>,
+    in_dialog: Option<FocusHandle>,
 }
 
 impl ToastKeyboard {
@@ -12,7 +13,16 @@ impl ToastKeyboard {
         Self {
             close: cx.focus_handle().tab_stop(true),
             came_from: None,
+            in_dialog: None,
         }
+    }
+
+    pub fn leave_it_to_the_dialog(
+        &mut self,
+        window: &Window,
+        cx: &App,
+    ) {
+        self.in_dialog = window.focused(cx);
     }
 
     pub fn follow(
@@ -22,8 +32,7 @@ impl ToastKeyboard {
         cx: &mut App,
     ) {
         if !self.close.is_focused(window) {
-            self.came_from = window.focused(cx);
-            return;
+            return self.note(window.focused(cx));
         }
         if shown == Some(ToastLifetime::Pinned) {
             return;
@@ -33,5 +42,17 @@ impl ToastKeyboard {
             Some(before) => window.focus(&before),
             None => window.blur(),
         });
+    }
+
+    fn note(
+        &mut self,
+        focused: Option<FocusHandle>,
+    ) {
+        let is_left_by_a_dialog = focused.is_some() && focused == self.in_dialog;
+        if is_left_by_a_dialog {
+            return;
+        }
+        self.in_dialog = None;
+        self.came_from = focused;
     }
 }
