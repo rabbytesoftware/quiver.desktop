@@ -1,3 +1,5 @@
+use super::Mode;
+
 const SELECTED_FROM: f64 = 296.0;
 const ALL_FROM: f64 = 436.0;
 
@@ -21,11 +23,12 @@ impl ModeLabels {
 
     pub fn shows(
         self,
-        selected: bool,
+        mode: Mode,
+        lit: Option<Mode>,
     ) -> bool {
         match self {
             Self::None => false,
-            Self::Selected => selected,
+            Self::Selected => lit == Some(mode),
             Self::All => true,
         }
     }
@@ -37,19 +40,21 @@ mod tests {
 
     #[test]
     fn a_wider_sidebar_names_more_tabs() {
-        for (width, selected, other) in [
-            (294.0, false, false),
-            (295.9, false, false),
-            (296.0, true, false),
-            (435.9, true, false),
-            (436.0, true, true),
+        for (width, lit, expected) in [
+            (294.0, Some(Mode::Library), vec![]),
+            (295.9, Some(Mode::Library), vec![]),
+            (296.0, Some(Mode::Library), vec![Mode::Library]),
+            (435.9, Some(Mode::Library), vec![Mode::Library]),
+            (435.9, None, vec![]),
+            (436.0, Some(Mode::Library), Mode::ALL.to_vec()),
+            (436.0, None, Mode::ALL.to_vec()),
         ] {
             let labels = ModeLabels::for_width(width);
-            assert_eq!(
-                (labels.shows(true), labels.shows(false)),
-                (selected, other),
-                "{width}"
-            );
+            let named: Vec<Mode> = Mode::ALL
+                .into_iter()
+                .filter(|mode| labels.shows(*mode, lit))
+                .collect();
+            assert_eq!(named, expected, "{width} {lit:?}");
         }
     }
 }

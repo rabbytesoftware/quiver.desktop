@@ -1,3 +1,4 @@
+use super::WindowButtons;
 use crate::sidebar::Overview;
 
 pub const HEADER_HEIGHT: f64 = 44.0;
@@ -36,18 +37,18 @@ impl SidebarSide {
 }
 
 pub fn rail_owns_controls(
-    is_macos: bool,
+    buttons: WindowButtons,
     side: SidebarSide,
 ) -> bool {
-    is_macos && side == SidebarSide::Left
+    buttons == WindowButtons::OverTheApp && side == SidebarSide::Left
 }
 
 pub fn header_inset(
-    is_macos: bool,
+    buttons: WindowButtons,
     side: SidebarSide,
     overview: Overview,
 ) -> f64 {
-    if rail_owns_controls(is_macos, side) && !overview.is_open() {
+    if rail_owns_controls(buttons, side) && !overview.is_open() {
         return WINDOW_BUTTONS_INSET;
     }
     HEADER_INSET
@@ -58,28 +59,48 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_window_buttons_sit_over_a_left_sidebar_on_macos_only() {
-        for (is_macos, side, expected) in [
-            (true, SidebarSide::Left, true),
-            (true, SidebarSide::Right, false),
-            (false, SidebarSide::Left, false),
+    fn the_window_buttons_sit_over_a_left_sidebar_where_there_is_no_title_bar() {
+        for (buttons, side, expected) in [
+            (WindowButtons::OverTheApp, SidebarSide::Left, true),
+            (WindowButtons::OverTheApp, SidebarSide::Right, false),
+            (WindowButtons::InATitleBar, SidebarSide::Left, false),
         ] {
-            assert_eq!(rail_owns_controls(is_macos, side), expected, "{side:?}");
+            assert_eq!(rail_owns_controls(buttons, side), expected, "{side:?}");
         }
     }
 
     #[test]
     fn the_header_leaves_room_for_the_window_buttons_until_the_overview_opens() {
-        for (is_macos, side, overview, expected) in [
-            (true, SidebarSide::Left, Overview::Closed, 78.0),
-            (true, SidebarSide::Left, Overview::Open, 8.0),
-            (true, SidebarSide::Right, Overview::Closed, 8.0),
-            (false, SidebarSide::Left, Overview::Closed, 8.0),
+        for (buttons, side, overview, expected) in [
+            (
+                WindowButtons::OverTheApp,
+                SidebarSide::Left,
+                Overview::Closed,
+                78.0,
+            ),
+            (
+                WindowButtons::OverTheApp,
+                SidebarSide::Left,
+                Overview::Open,
+                8.0,
+            ),
+            (
+                WindowButtons::OverTheApp,
+                SidebarSide::Right,
+                Overview::Closed,
+                8.0,
+            ),
+            (
+                WindowButtons::InATitleBar,
+                SidebarSide::Left,
+                Overview::Closed,
+                8.0,
+            ),
         ] {
             assert_eq!(
-                header_inset(is_macos, side, overview),
+                header_inset(buttons, side, overview),
                 expected,
-                "macos {is_macos}, {side:?}, {overview:?}"
+                "{buttons:?}, {side:?}, {overview:?}"
             );
         }
     }

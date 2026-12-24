@@ -3,7 +3,7 @@
 use gpui::prelude::*;
 use gpui::{div, px, Context, FontWeight, IntoElement};
 use quiver_state::domain::ConnectionStatus;
-use quiver_state::shell::rail_owns_controls;
+use quiver_state::shell::{rail_owns_controls, WindowButtons};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{icon, ActiveQuiver, Glyph, TrackedText};
 
@@ -51,7 +51,7 @@ pub fn top_row(
     let p = cx.quiver().palette;
     let app = sidebar.app.read(cx);
     let (can_back, can_forward) = (app.history.can_go_back(), app.history.can_go_forward());
-    let reserve = rail_owns_controls(cfg!(target_os = "macos"), app.shell.sidebar_side);
+    let reserve = rail_owns_controls(WindowButtons::HERE, app.shell.sidebar_side);
     let connections = app.services.connections.snapshot();
     let status = app.services.status.status();
     let switcher = (connections.connections.len() > 1).then(|| {
