@@ -226,3 +226,7 @@ The order stays: lint, the two of Windows, that state pushed for CI with its has
 ## 23:29Z
 - The end-to-end part's state to join is ec5c99fc now (da6c51e9 and the scenario switch_waits; 10 of 10 on a Core that can wait).
 - J43. On an arrow's page at 1200 wide "Waiting for E2E Desktop to close" is cut to "Waiting for E2E Desktop t...". The likely place is quiver-ui/src/progress/progress_block.rs (:139, a fixed width that hides what doesn't fit); without a bar the sentence has all the room to the buttons, so it takes it. When a name is so long that it can't fit, the name is cut and "to close" stays readable. Look at every other sentence that stands in that block (a stage, a failure, a wait for the network) at 1200 and at the smallest width of the window, in Downloads too. Tests on the bounds of what is painted, and one picture at 1200 looked at by yourself before you call it mended.
+
+## 23:56Z
+At 5029e48b `crates/quiver-state/src/downloads/` has 16 source files (tests not counted); the limit is 15. It came with fa2df0f5: d8d87164 had 15, and `heard_jobs.rs` is the added one.
+Right: move related files into a subfolder of `downloads/` (for example what belongs to hearing jobs, `heard_jobs.rs` with `heard_jobs/`), no behaviour change.
