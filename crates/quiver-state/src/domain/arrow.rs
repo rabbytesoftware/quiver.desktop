@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
@@ -62,7 +63,7 @@ pub struct ArrowSurface {
     pub ready: bool,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActiveRun {
     pub method: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -71,9 +72,30 @@ pub struct ActiveRun {
     pub variables: BTreeMap<String, String>,
     #[serde(default)]
     pub steps: Vec<StepProgress>,
-    /// Absent on a daemon that predates arrow apps, or when the run serves no page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<ArrowSurface>,
+}
+
+impl fmt::Debug for ActiveRun {
+    fn fmt(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+    ) -> fmt::Result {
+        let Self {
+            method,
+            pid,
+            variables,
+            steps,
+            surface,
+        } = self;
+        f.debug_struct("ActiveRun")
+            .field("method", method)
+            .field("pid", pid)
+            .field("variables", &variables.keys())
+            .field("steps", steps)
+            .field("surface", surface)
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,7 +108,7 @@ pub enum Outcome {
     Unknown,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LastReturn {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub execution_id: Option<String>,
@@ -96,6 +118,28 @@ pub struct LastReturn {
     pub variables: BTreeMap<String, String>,
     #[serde(default)]
     pub steps: Vec<StepProgress>,
+}
+
+impl fmt::Debug for LastReturn {
+    fn fmt(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+    ) -> fmt::Result {
+        let Self {
+            execution_id,
+            method,
+            outcome,
+            variables,
+            steps,
+        } = self;
+        f.debug_struct("LastReturn")
+            .field("execution_id", execution_id)
+            .field("method", method)
+            .field("outcome", outcome)
+            .field("variables", &variables.keys())
+            .field("steps", steps)
+            .finish()
+    }
 }
 
 /// Where an arrow's manifest came from. `Declared`: the repository ships an `ARROW.md` /
@@ -177,6 +221,32 @@ pub struct RuntimeUpdate {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn with_a_token() -> BTreeMap<String, String> {
+        BTreeMap::from([("TOKEN".to_owned(), "hunter2".to_owned())])
+    }
+
+    #[test]
+    fn a_run_names_its_variables_and_does_not_tell_their_values() {
+        let run = ActiveRun {
+            method: "execute".into(),
+            variables: with_a_token(),
+            ..ActiveRun::default()
+        };
+        assert_eq!(
+            format!("{run:?}"),
+            r#"ActiveRun { method: "execute", pid: None, variables: ["TOKEN"], steps: [], surface: None }"#
+        );
+        let last = LastReturn {
+            method: "execute".into(),
+            variables: with_a_token(),
+            ..LastReturn::default()
+        };
+        assert_eq!(
+            format!("{last:?}"),
+            r#"LastReturn { execution_id: None, method: "execute", outcome: Unknown, variables: ["TOKEN"], steps: [] }"#
+        );
+    }
 
     #[test]
     fn origin_reads_unknown_as_declared() {

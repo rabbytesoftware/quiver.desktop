@@ -1,12 +1,24 @@
 //! Plain HTTP message types shared by the handler, the upstream trait and the
 //! window IPC. Owned strings and bytes so they serialise without ceremony.
 
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
-/// Header list that keeps order and compares names case-insensitively.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Headers(Vec<(String, String)>);
+
+impl fmt::Debug for Headers {
+    fn fmt(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+    ) -> fmt::Result {
+        f.debug_list()
+            .entries(self.iter().map(|(name, _)| name))
+            .finish()
+    }
+}
 
 impl Headers {
     pub fn new() -> Self {
@@ -113,5 +125,18 @@ impl ArrowResponse {
 
     pub fn is_success(&self) -> bool {
         (200..300).contains(&self.status)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn headers_name_themselves_and_do_not_tell_their_values() {
+        let headers: Headers = [("cookie", "session=hunter2"), ("accept", "*/*")]
+            .into_iter()
+            .collect();
+        assert_eq!(format!("{headers:?}"), r#"["cookie", "accept"]"#);
     }
 }

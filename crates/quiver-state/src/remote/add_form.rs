@@ -1,4 +1,7 @@
+use std::fmt;
+
 use super::pairing_code::PairingCode;
+use crate::hidden::Hidden;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum AddStage {
@@ -7,7 +10,7 @@ pub enum AddStage {
     Pairing,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct AddSubmission {
     pub name: String,
     pub url: String,
@@ -98,6 +101,24 @@ impl AddConnectionForm {
     }
 }
 
+impl fmt::Debug for AddSubmission {
+    fn fmt(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+    ) -> fmt::Result {
+        let Self {
+            name,
+            url: _,
+            code: _,
+        } = self;
+        f.debug_struct("AddSubmission")
+            .field("name", name)
+            .field("url", &Hidden)
+            .field("code", &Hidden)
+            .finish()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -157,6 +178,19 @@ mod tests {
                 url: "https://home:9".into(),
                 code: "123456".into()
             })
+        );
+    }
+
+    #[test]
+    fn a_submission_tells_neither_its_address_nor_its_code() {
+        let submission = AddSubmission {
+            name: "Home".into(),
+            url: "https://home:9".into(),
+            code: "123456".into(),
+        };
+        assert_eq!(
+            format!("{submission:?}"),
+            r#"AddSubmission { name: "Home", url: [hidden], code: [hidden] }"#
         );
     }
 

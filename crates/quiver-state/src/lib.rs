@@ -37,4 +37,5 @@ pub mod transport;
 pub mod version_switch;
 
 mod error;
+mod hidden;
 pub use error::{Error, Result};

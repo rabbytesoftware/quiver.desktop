@@ -1,5 +1,6 @@
 //! The response envelope and retry rules of `src/lib/transport/api.ts`, over a raw fetch.
 
+use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -8,6 +9,7 @@ use serde_json::Value;
 
 use super::envelope::{refusal, Envelope};
 use crate::core_api::{ApiError, ApiResult, Method};
+use crate::hidden::Hidden;
 
 const ACCEPTED: u16 = 202;
 const NO_CONTENT: u16 = 204;
@@ -16,14 +18,32 @@ const MAX_DOUBLINGS: u32 = 20;
 /// Header the shell's proxy sets when ITS upstream is down (as opposed to the daemon answering 502).
 pub const PROXY_ERROR_HEADER: &str = "x-quiver-proxy";
 
-/// One HTTP answer, before any interpretation.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct RawResponse {
     pub status: u16,
     pub status_text: String,
-    /// The proxy marked this failure (`x-quiver-proxy: error`).
     pub proxy_error: bool,
     pub body: String,
+}
+
+impl fmt::Debug for RawResponse {
+    fn fmt(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+    ) -> fmt::Result {
+        let Self {
+            status,
+            status_text,
+            proxy_error,
+            body: _,
+        } = self;
+        f.debug_struct("RawResponse")
+            .field("status", status)
+            .field("status_text", status_text)
+            .field("proxy_error", proxy_error)
+            .field("body", &Hidden)
+            .finish()
+    }
 }
 
 impl RawResponse {
@@ -222,6 +242,14 @@ mod tests {
             proxy_error: true,
             ..res(status, "proxy down")
         }
+    }
+
+    #[test]
+    fn an_answer_does_not_tell_its_body() {
+        assert_eq!(
+            format!("{:?}", res(200, "hunter2")),
+            r#"RawResponse { status: 200, status_text: "Text", proxy_error: false, body: [hidden] }"#
+        );
     }
 
     fn config(attempts: u32) -> (RetryConfig, Arc<Recorder>) {

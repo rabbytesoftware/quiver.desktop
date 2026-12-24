@@ -1,11 +1,21 @@
-/// A six-digit pairing code, one character (or empty) per slot -- kept as a fixed-length array rather than
-/// a plain string so a digit entered out of order (paste into slot 0, then fill slot 3) never collapses
-/// the gap between it and its neighbours.
+use std::fmt;
+
+use crate::hidden::Hidden;
+
 pub const PAIRING_CODE_LENGTH: usize = 6;
 
-#[derive(Clone, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, PartialEq, Eq, Default)]
 pub struct PairingCode {
     slots: [Option<char>; PAIRING_CODE_LENGTH],
+}
+
+impl fmt::Debug for PairingCode {
+    fn fmt(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+    ) -> fmt::Result {
+        f.debug_tuple("PairingCode").field(&Hidden).finish()
+    }
 }
 
 impl PairingCode {
@@ -76,6 +86,13 @@ impl PairingCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_code_is_not_told() {
+        let mut code = PairingCode::default();
+        code.paste("123456");
+        assert_eq!(format!("{code:?}"), "PairingCode([hidden])");
+    }
 
     #[test]
     fn typing_keeps_only_the_last_digit_and_moves_on() {
