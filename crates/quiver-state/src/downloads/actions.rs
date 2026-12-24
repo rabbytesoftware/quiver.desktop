@@ -1,7 +1,4 @@
 use super::{drop_card, DownloadStore, DropTarget, JobButton};
-use crate::domain::{DownloadJob, DownloadVerb};
-use crate::namespace::selector_of;
-use crate::queries::mutations::{Mutations, Variables};
 use crate::queries::DownloadMutations;
 use crate::Result;
 
@@ -9,20 +6,14 @@ use crate::Result;
 pub struct DownloadActions {
     store: DownloadStore,
     queue: DownloadMutations,
-    arrows: Mutations,
 }
 
 impl DownloadActions {
     pub fn new(
         store: DownloadStore,
         queue: DownloadMutations,
-        arrows: Mutations,
     ) -> Self {
-        Self {
-            store,
-            queue,
-            arrows,
-        }
+        Self { store, queue }
     }
 
     pub async fn press(
@@ -65,25 +56,6 @@ impl DownloadActions {
     ) {
         self.store.close_failure(&self.queue.host().id(), job_id);
     }
-
-    pub async fn try_again(
-        &self,
-        job: &DownloadJob,
-        variables: &Variables,
-    ) -> Result<()> {
-        let namespace = &job.namespace;
-        match job.verb {
-            DownloadVerb::Install => self.arrows.install(namespace, variables).await,
-            DownloadVerb::Update => self.arrows.update(namespace, variables).await.map(drop),
-            DownloadVerb::Switch => {
-                let selector = selector_of(job.switch_to.as_deref().unwrap_or_default());
-                self.queue
-                    .switch(namespace, selector, variables)
-                    .await
-                    .map(drop)
-            }
-        }
-    }
 }
 
 #[cfg(test)]
@@ -98,7 +70,7 @@ mod tests {
     use crate::domain::LOCAL_CONNECTION_ID;
     use crate::downloads::PendingMove;
     use crate::dto::download::to_download_queue;
-    use crate::queries::{Host, QueryClient};
+    use crate::queries::Host;
 
     const CROWBAR: &str = "0d6b8a54-3f1e-4c7d-9b60-2ae5d7f4c913";
     const BLENDER: &str = "77af2c19-e05b-4d86-8f3a-61b9c4d20e7f";
@@ -110,11 +82,7 @@ mod tests {
         let queue = serde_json::from_str(DOWNLOAD_QUEUE).unwrap();
         store.set_queue(LOCAL_CONNECTION_ID, to_download_queue(queue));
         let host = Host::new(api.clone(), Arc::default());
-        let actions = DownloadActions::new(
-            store.clone(),
-            DownloadMutations::new(api.clone(), host),
-            Mutations::new(api, QueryClient::new()),
-        );
+        let actions = DownloadActions::new(store.clone(), DownloadMutations::new(api, host));
         (store, actions)
     }
 
@@ -190,43 +158,5 @@ mod tests {
         let target = DropTarget::After(CROWBAR.into());
         actions.drop_card(BLENDER, &target).await.unwrap();
         assert_eq!(sent(&api), []);
-    }
-
-    #[tokio::test]
-    async fn trying_again_asks_for_the_same_thing() {
-        let api = FakeCoreApi::new();
-        for path in [
-            "/v0/runtime/a/install",
-            "/v0/runtime/a/update",
-            "/v0/arrow/a/switch",
-        ] {
-            api.route_status(Method::Post, path, 202, None);
-        }
-        let (_, actions) = setup(&api);
-        for verb in [
-            DownloadVerb::Install,
-            DownloadVerb::Update,
-            DownloadVerb::Switch,
-        ] {
-            let job = DownloadJob {
-                namespace: "a".into(),
-                verb,
-                switch_to: Some("a@nightly".into()),
-                ..DownloadJob::default()
-            };
-            actions.try_again(&job, &Variables::new()).await.unwrap();
-        }
-        let variables = Some(json!({"variables": {}}));
-        assert_eq!(
-            sent(&api),
-            [
-                ("POST /v0/runtime/a/install".to_string(), variables.clone()),
-                ("POST /v0/runtime/a/update".to_string(), variables),
-                (
-                    "POST /v0/arrow/a/switch".to_string(),
-                    Some(json!({"selector": "nightly", "variables": {}}))
-                ),
-            ]
-        );
     }
 }

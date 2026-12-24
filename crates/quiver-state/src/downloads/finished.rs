@@ -1,7 +1,10 @@
 use super::card::name_of;
+use crate::arrow_details::banner::Action;
+use crate::arrow_details::invoke::StartRequest;
 use crate::domain::{ArrowEntry, DownloadJob, DownloadStage, DownloadVerb};
 use crate::i18n::en::arrow_page::downloads;
 use crate::i18n::Key;
+use crate::namespace::selector_of;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FinishedResult {
@@ -61,7 +64,17 @@ impl FinishedDownload {
         })
     }
 
-    pub fn can_try_again(&self) -> bool {
-        matches!(self.result, FinishedResult::Failed { .. })
+    pub fn try_again(&self) -> Option<StartRequest> {
+        if !matches!(self.result, FinishedResult::Failed { .. }) {
+            return None;
+        }
+        let action = match self.job.verb {
+            DownloadVerb::Install => Action::Install,
+            DownloadVerb::Update => Action::Update,
+            DownloadVerb::Switch => Action::Switch {
+                to: selector_of(self.job.switch_to.as_deref()?).to_string(),
+            },
+        };
+        Some(StartRequest::new(&self.job.namespace, action))
     }
 }

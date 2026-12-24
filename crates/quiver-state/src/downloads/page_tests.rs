@@ -1,4 +1,6 @@
 use super::*;
+use crate::arrow_details::banner::Action;
+use crate::arrow_details::invoke::StartRequest;
 use crate::core_api::fake_examples::{DOWNLOAD_PROGRESS, DOWNLOAD_QUEUE};
 use crate::domain::{
     ActiveRun, DownloadFailure, DownloadQueue, DownloadVerb, StepProgress, StepStatus,
@@ -211,24 +213,46 @@ fn finished_jobs_say_what_they_did_and_cancelled_ones_are_left_out() {
         ]),
         row,
     );
-    let results: Vec<(FinishedResult, bool)> = page
+    let results: Vec<(FinishedResult, Option<StartRequest>)> = page
         .finished
         .iter()
-        .map(|finished| (finished.result.clone(), finished.can_try_again()))
+        .map(|finished| (finished.result.clone(), finished.try_again()))
         .collect();
+    let again = StartRequest::new("failed@stable", Action::Install);
     assert_eq!(
         results,
         [
-            (FinishedResult::Installed, false),
-            (FinishedResult::Updated, false),
-            (FinishedResult::Switched, false),
+            (FinishedResult::Installed, None),
+            (FinishedResult::Updated, None),
+            (FinishedResult::Switched, None),
             (
                 FinishedResult::Failed {
                     message: "a step of the arrow failed".into()
                 },
-                true
+                Some(again)
             ),
         ]
     );
     assert_eq!(ids(&page), (None, vec![]));
+}
+
+#[test]
+fn trying_again_asks_for_the_same_thing() {
+    let failed = |verb| DownloadJob {
+        verb,
+        switch_to: Some("game@nightly".into()),
+        ..job("game", DownloadStage::Failed, None)
+    };
+    let jobs = [DownloadVerb::Update, DownloadVerb::Switch].map(failed);
+    let requests: Vec<Option<StartRequest>> = downloads_page(&with_jobs(jobs.to_vec()), row)
+        .finished
+        .iter()
+        .map(FinishedDownload::try_again)
+        .collect();
+    let to = "nightly".to_string();
+    assert_eq!(
+        requests,
+        [Action::Update, Action::Switch { to }]
+            .map(|action| Some(StartRequest::new("game@stable", action)))
+    );
 }
