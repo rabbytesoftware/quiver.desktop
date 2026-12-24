@@ -65,8 +65,6 @@ impl TileInput {
     }
 }
 
-/// The search card's strip: a held result says how the catalog holds it, then the newest version; one from the
-/// network says the newest version and the OS families; both end on the stars. Refs arrive sorted ascending.
 pub fn search_reveal(entry: &SearchEntry) -> RevealFacts {
     use crate::domain::SearchProvenance;
     use crate::i18n::en::search;

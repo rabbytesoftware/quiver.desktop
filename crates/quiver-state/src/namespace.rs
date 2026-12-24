@@ -70,7 +70,6 @@ pub fn namespace_segment(ns: &str) -> String {
     encode_uri_component(ns)
 }
 
-/// `github.com/rabbyte/minecraft` -> `rabbyte`; the host is already the source.
 pub fn name_in(namespace: &str) -> &str {
     let bare = bare_namespace(namespace);
     bare.rsplit('/').next().unwrap_or(bare)

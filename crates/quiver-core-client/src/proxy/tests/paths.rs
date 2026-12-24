@@ -68,8 +68,6 @@ async fn quiver_scheme_refuses_backslashes_and_dot_segments_anywhere() {
     }
 }
 
-/// The shell's own paths, including encoded namespaces, dots inside a
-/// segment and query strings, must still reach the daemon.
 #[tokio::test]
 async fn the_shells_own_paths_still_pass() {
     let _serialised = crate::SOCKET_TESTS.lock().await;

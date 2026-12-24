@@ -139,6 +139,19 @@ connection, and the part isn't shown. A 404 with a `code` is about the arrow or 
 Tests that open a socket take `SOCKET_TESTS` and run one at a time, because the deadlines they use are real and short.
 The test that counts open descriptors runs in a process of its own, so no other test changes the count.
 
+- A test that resets a connection does so after the upgrade has finished on both sides. On Windows a reset also throws
+  away what was sent before it, and the dial would fail instead.
+- A test that waits for a stream to end has a time limit only so that a mistake fails and doesn't hang the run.
+
+### Answers through the local proxy
+
+- A failure of the proxy itself is marked with `x-quiver-proxy`, and only a marked one is tried again. An error that
+  quiver.core answered isn't marked. Every answer exposes the header, because a page can't read it otherwise.
+- Every answer forbids being shown in a frame, and replaces what quiver.core says about that. An arrow's page could
+  otherwise open a `quiver://` address in its own frame and run as Desktop. WebKitGTK ignores these headers on custom
+  schemes, so such a request is also refused when it has no origin.
+- `Host` isn't passed on, because it names the local proxy and not the remote host.
+
 ### Quiver's own row
 
 Nothing in the manifest of Quiver Desktop can name the file to install, so its URL and checksum are found when Install

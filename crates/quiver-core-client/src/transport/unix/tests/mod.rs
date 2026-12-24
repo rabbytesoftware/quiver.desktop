@@ -59,9 +59,6 @@ async fn forwards_a_request_and_returns_the_whole_response() {
     let _ = std::fs::remove_file(&sock);
 }
 
-/// A 4xx/5xx is the daemon ANSWERING. It must come back as a Response, not
-/// an Err — the proxy relays it verbatim so the frontend can tell a 404
-/// (meaningful) from a dead socket (retryable).
 #[tokio::test]
 async fn a_daemon_error_status_is_a_response_not_an_error() {
     let _serialised = crate::SOCKET_TESTS.lock().await;
