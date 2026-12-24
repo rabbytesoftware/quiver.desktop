@@ -8,7 +8,7 @@ use quiver_state::i18n::en::{screens, settings as keys};
 use quiver_state::i18n::{Params, Translator};
 use quiver_state::queries::arrow::fetch_arrow_detail;
 use quiver_state::queries::mutations::Mutations;
-use quiver_state::settings::{NothingNew, QuiverPart, UpdateCard, UpdateStep};
+use quiver_state::settings::{LastJob, NothingNew, QuiverPart, UpdateCard, UpdateStep};
 use quiver_state::Result;
 use quiver_ui::ToastKind;
 
@@ -30,7 +30,28 @@ impl CoreSettings {
                 self.read_last_run(part, namespace, cx);
             }
         }
+        self.read_jobs(cx);
         cx.notify();
+    }
+
+    pub(super) fn read_jobs(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let app = self.app.read(cx);
+        let downloads = &app.services.downloads;
+        let mut has_changed = false;
+        for part in QuiverPart::ALL {
+            let card = self.updates.card_mut(part);
+            let last_job = downloads.read(&self.host, |downloads| {
+                card.newest_job(downloads, &app.translator)
+            });
+            has_changed |= last_job != card.last_job;
+            card.last_job = last_job;
+        }
+        if has_changed {
+            cx.notify();
+        }
     }
 
     fn read_last_run(
@@ -42,9 +63,10 @@ impl CoreSettings {
         let api = self.app.read(cx).services.api.clone();
         self.ask(
             async move { fetch_arrow_detail(api.as_ref(), &namespace).await },
-            move |settings, detail, _| {
+            move |settings, detail, cx| {
                 if let Ok(detail) = detail {
                     settings.updates.card_mut(part).last_run = detail.last_return;
+                    settings.read_jobs(cx);
                 }
             },
             cx,
@@ -122,6 +144,7 @@ impl CoreSettings {
         request: StartRequest,
         cx: &mut Context<Self>,
     ) {
+        self.forget_failed_job(part, cx);
         self.updates.card_mut(part).begin_update();
         let (app, settings) = (self.app.clone(), cx.weak_entity());
         let model = app.read(cx);
@@ -140,6 +163,18 @@ impl CoreSettings {
         })
         .detach();
         cx.notify();
+    }
+
+    fn forget_failed_job(
+        &mut self,
+        part: QuiverPart,
+        cx: &App,
+    ) {
+        let card = self.updates.card_mut(part);
+        if let LastJob::Failed { id, .. } = std::mem::take(&mut card.last_job) {
+            let downloads = &self.app.read(cx).services.downloads;
+            downloads.close_failure(&self.host, &id);
+        }
     }
 
     fn update_answered(
@@ -211,9 +246,14 @@ fn tell(
 
 #[cfg(test)]
 mod tests {
+    use std::future::pending;
+
     use gpui::TestAppContext;
     use quiver_state::consent::ConsentQuestion;
     use quiver_state::core_api::Method;
+    use quiver_state::domain::{
+        DownloadFailure, DownloadJob, DownloadQueue, DownloadStage, DownloadVerb,
+    };
     use quiver_state::settings::SettingsTab;
     use quiver_state::Error;
 
@@ -223,9 +263,11 @@ mod tests {
     use crate::views::settings::core::testing::{
         check_of, core_settings, failure, nightly, stable, update_of, with_two_versions,
     };
-    use crate::views::starting::testing::{core_app, press, wait_for, ModalsOf};
+    use crate::views::starting::testing::{core_app, press, wait_for, ModalsOf, GAME};
 
     const CORE: QuiverPart = QuiverPart::Core;
+    const HOST: &str = "local";
+    const WRONG: &str = "a file is not the one the manifest names";
 
     fn asked() -> Asked {
         Asked {
@@ -271,6 +313,81 @@ mod tests {
         settings.read_with(cx, |settings, _| {
             assert!(!settings.updates.card(CORE).is_check_sent);
         });
+    }
+
+    fn queue_of(jobs: &[(&str, &str, DownloadStage)]) -> DownloadQueue {
+        let jobs = jobs.iter().map(|(id, namespace, stage)| DownloadJob {
+            id: (*id).into(),
+            namespace: (*namespace).into(),
+            verb: DownloadVerb::Update,
+            target_ref: "v99".into(),
+            stage: *stage,
+            queued_at: (*id).into(),
+            failure: (*stage == DownloadStage::Failed).then(|| DownloadFailure {
+                code: "checksum_mismatch".into(),
+                message: WRONG.into(),
+                detail: None,
+            }),
+            ..DownloadJob::default()
+        });
+        DownloadQueue {
+            paused: false,
+            jobs: jobs.collect(),
+        }
+    }
+
+    fn problem(settings: &CoreSettings) -> Option<String> {
+        settings.updates.card(CORE).rows().unwrap().problem
+    }
+
+    #[gpui::test]
+    async fn an_update_whose_job_failed_says_why_until_the_next_one_begins(
+        cx: &mut TestAppContext
+    ) {
+        use DownloadStage::{Failed, Queued};
+        let (app, core) = with_two_versions(cx);
+        core.route_fn(Method::Post, &update_of(&stable()), |_| pending());
+        let settings = core_settings(app.clone(), cx);
+        let downloads = app.read_with(cx, |app, _| app.services.downloads.clone());
+        let ours = stable();
+        downloads.set_queue(HOST, queue_of(&[("1", GAME, Failed), ("2", &ours, Failed)]));
+        wait_for(&settings, cx, |settings| problem(settings).is_some()).await;
+        assert_eq!(settings.read_with(cx, |it, _| problem(it)).unwrap(), WRONG);
+
+        settings.update(cx, |settings, cx| {
+            settings.take(UpdateStep::Update, CORE, cx);
+            assert_eq!(problem(settings), None);
+            settings.read_jobs(cx);
+            settings
+                .updates
+                .card_mut(CORE)
+                .answered(&Ok(StartAnswer::Sent));
+            assert_eq!(problem(settings), None, "before the new job is known");
+        });
+        downloads.set_queue(
+            HOST,
+            queue_of(&[("2", &ours, Failed), ("3", &ours, Queued)]),
+        );
+        downloads.set_queue(
+            HOST,
+            queue_of(&[("2", &ours, Failed), ("3", &ours, Failed)]),
+        );
+        wait_for(&settings, cx, |settings| problem(settings).is_some()).await;
+    }
+
+    #[gpui::test]
+    async fn the_failed_job_of_one_host_is_not_told_on_another(cx: &mut TestAppContext) {
+        let (app, _core) = with_two_versions(cx);
+        let settings = core_settings(app.clone(), cx);
+        let (downloads, host) = app.read_with(cx, |app, _| {
+            (app.services.downloads.clone(), app.services.host.clone())
+        });
+        let failed = queue_of(&[("1", &stable(), DownloadStage::Failed)]);
+        downloads.set_queue(HOST, failed);
+        wait_for(&settings, cx, |settings| problem(settings).is_some()).await;
+        host.enter("lab");
+        wait_for(&settings, cx, |settings| settings.host == "lab").await;
+        assert_eq!(settings.read_with(cx, |it, _| problem(it)), None);
     }
 
     #[gpui::test]

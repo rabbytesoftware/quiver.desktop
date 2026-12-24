@@ -11,6 +11,7 @@ fn facts() -> UpdateFacts<'static> {
         is_check_sent: false,
         update_error: None,
         check_error: None,
+        last_job: &LastJob::Unknown,
         failed_run: None,
     }
 }
@@ -164,5 +165,39 @@ fn what_is_available_is_unknown_until_a_check_succeeded() {
             ..facts()
         });
         assert_eq!(rows.available, wanted);
+    }
+}
+
+#[test]
+fn the_answer_comes_before_the_job_and_the_job_before_the_last_run() {
+    let mut steps = example_steps(&[StepStatus::Failed]);
+    steps[0].error = Some("exit 1".into());
+    let run = LastReturn {
+        outcome: Outcome::Failed,
+        steps,
+        ..LastReturn::default()
+    };
+    let answer = failure(None);
+    let job = |target: &str| LastJob::Failed {
+        id: "1".into(),
+        target: target.into(),
+        reason: "wrong checksum".into(),
+    };
+    for (update_error, last_job, is_update_sent, wanted) in [
+        (Some(&answer), job("stable-26.6"), false, Some("nope")),
+        (None, job("stable-26.6"), false, Some("wrong checksum")),
+        (None, job("stable-26.6"), true, None),
+        (None, job("stable-26.5"), false, None),
+        (None, LastJob::NothingToTell, false, None),
+        (None, LastJob::Unknown, false, Some("exit 1")),
+    ] {
+        let rows = update_rows(&UpdateFacts {
+            update_error,
+            last_job: &last_job,
+            is_update_sent,
+            failed_run: Some(&run),
+            ..facts()
+        });
+        assert_eq!(rows.problem.as_deref(), wanted, "{last_job:?}");
     }
 }

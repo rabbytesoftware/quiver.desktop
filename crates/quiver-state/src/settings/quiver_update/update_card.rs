@@ -1,6 +1,8 @@
-use super::{update_rows, UpdateFacts, UpdateRows};
+use super::{update_rows, LastJob, UpdateFacts, UpdateRows};
 use crate::arrow_details::invoke::{ActionFailure, StartAnswer};
 use crate::domain::{ArrowEntry, ArrowState, LastReturn, Outcome};
+use crate::downloads::HostDownloads;
+use crate::i18n::Translator;
 use crate::{Error, Result};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -13,6 +15,7 @@ pub struct UpdateCard {
     pub update_error: Option<ActionFailure>,
     pub check_error: Option<ActionFailure>,
     pub last_run: Option<LastReturn>,
+    pub last_job: LastJob,
     last_run_for: Option<(ArrowState, String)>,
 }
 
@@ -84,6 +87,17 @@ impl UpdateCard {
         )
     }
 
+    pub fn newest_job(
+        &self,
+        downloads: &HostDownloads,
+        tr: &Translator,
+    ) -> LastJob {
+        let entry = self.entry.as_ref();
+        entry.map_or(LastJob::Unknown, |entry| {
+            LastJob::of(entry, downloads, self.last_run.as_ref(), tr)
+        })
+    }
+
     pub fn rows(&self) -> Option<UpdateRows> {
         let entry = self.entry.as_ref()?;
         Some(update_rows(&UpdateFacts {
@@ -95,6 +109,7 @@ impl UpdateCard {
             is_check_sent: self.is_check_sent,
             update_error: self.update_error.as_ref(),
             check_error: self.check_error.as_ref(),
+            last_job: &self.last_job,
             failed_run: self.failed_run(entry.state),
         }))
     }

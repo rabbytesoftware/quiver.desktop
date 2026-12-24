@@ -1,5 +1,6 @@
 mod about_line;
 mod available_version;
+mod last_job;
 mod nothing_new;
 mod quiver_part;
 mod quiver_updates;
@@ -17,6 +18,7 @@ use crate::domain::ArrowState;
 
 pub use about_line::AboutLine;
 pub use available_version::AvailableVersion;
+pub use last_job::LastJob;
 pub use nothing_new::NothingNew;
 pub use quiver_part::QuiverPart;
 pub use quiver_updates::QuiverUpdates;
@@ -88,5 +90,9 @@ fn problem(
     if is_updating {
         return None;
     }
-    facts.failed_run.and_then(reason_of)
+    if *facts.last_job == LastJob::Unknown {
+        return facts.failed_run.and_then(reason_of);
+    }
+    let failure = facts.last_job.failure_at(facts.installed, facts.available);
+    failure.map(str::to_owned)
 }

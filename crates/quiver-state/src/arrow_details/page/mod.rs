@@ -14,7 +14,7 @@ pub use arrow_page::ArrowPage;
 pub use hero::Hero;
 pub use meta_row::MetaRow;
 pub(super) use notice::notice_of_a_row;
-pub use notice::{NoticeAction, NoticeSource, PageNotice};
+pub use notice::{failed_job, reason_of_job, NoticeAction, NoticeSource, PageNotice};
 pub use page_input::PageInput;
 pub use page_link::PageLink;
 pub use parent_link::ParentLink;

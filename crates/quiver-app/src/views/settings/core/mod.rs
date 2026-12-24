@@ -38,6 +38,7 @@ impl CoreSettings {
     ) -> Self {
         let services = app.read(cx).services.clone();
         follow_store(cx, services.arrows.store(), Self::read_parts);
+        follow_store(cx, services.downloads.store(), Self::read_jobs);
         follow_store(cx, services.host.store(), Self::follow_host);
         let mut settings = Self::of_host(app, cx);
         settings.read_parts(cx);
