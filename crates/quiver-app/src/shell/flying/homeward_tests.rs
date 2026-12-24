@@ -396,13 +396,16 @@ async fn a_card_in_other_capitals_is_the_card_of_the_arrow(cx: &mut TestAppConte
 async fn a_second_card_of_the_arrow_keeps_its_badge_meanwhile(cx: &mut TestAppContext) {
     const FIRST: &str = "home.recents.tile.github.com/rabbyte/minecraft";
     const SECOND: &str = "home.library.tile.github.com/rabbyte/minecraft";
+    const NARROWER: f32 = WIDTH - 200.0;
     let (app, cx) = open(cx).await;
     opened_from(Route::Home, FIRST, &app, cx);
+    cx.simulate_resize(size(px(NARROWER), px(TALL)));
     go_back(&app, cx);
     draw_after(HALFWAY, cx);
     assert!(is_flying(&app, cx));
     let first = bounds("home.recents.tile.github.com/rabbyte/minecraft.overlay", cx);
     assert_eq!(first, bounds(PICTURE, cx));
-    let second = bounds("home.library.tile.github.com/rabbyte/minecraft.overlay", cx);
-    assert_eq!(second.origin, bounds(SECOND, cx).origin);
+    let badge = bounds("home.library.tile.github.com/rabbyte/minecraft.overlay", cx);
+    let card = app.read_with(cx, |app, _| app.flight.place_of(SECOND));
+    assert_eq!(Some(badge), card);
 }
