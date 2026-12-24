@@ -1,2 +1,42 @@
-WORKING W7
-2026-12-24T17:41:25Z
+FINISHED 74d35fa6d79c3be7b7629556236e0e9d6b6121e1
+2026-12-24T17:44:12Z
+
+# Report
+
+**1. The flaky test** (`2f89d5c`). Neither a missed press nor an overtaken save. Every test of the app leaked a whole tokio runtime, about 1000 threads and descriptors in one run. Without a free descriptor the theme's save fails, is only logged, and the old choice is read back. With a limit of 700 descriptors the test failed that way (there an earlier save failed too, so the colours were missing as well). The original run itself was not observed. Now a runtime ends with its test: 29 descriptors at the peak, green with a limit of 256. A second flaky test turned up and was mended: `model/hosts.rs`, `the_last_host_that_was_chosen_wins`, counted a request another thread hadn't sent yet. No test uses `debug_bounds` to prove that something is still shown or gone.
+
+**2. Reduced motion** (`bac25bd`, `3bc95f0`, `413be0a`, `04d5756`, `fcdde8f`, `f6071fc`, `4dd95ea`, `5f8cd00`). `WantedMotion` is the one owner, and a glide can only be read with a `Moment`, which asks it. `Repeated` says what is essential. There is no shimmer and no flight of a card in this code. The caret's blinking belongs to gpui-component and stays.
+
+**3. A toast that stays** (`88aee04`, `eb00a62`, `e049a18`). Auto or Pinned, one at a time. The X has the id `remote.toast.close`.
+
+**Merge** (`9008581`). Nine lines of the other side printed what Core answered, or could, and one of them what a person typed; they now go through `Error::without_what_core_said`.
+
+**After the note of 17:36Z**
+- W1, W2 (`abac4107`): `quiver_core_client::Error::without_what_core_said`; quiver-state's uses the same words (`answered`). Besides the lines named, also `invoke/starts.rs`, `transport/ws_manager.rs` (now without a query), the two lines about malformed messages, and the errors for a malformed answer in `self_announce/api.rs` and `remote/pairing.rs`, which could quote it.
+- W3 (`d50dbabe`): `main` chooses the services and hands them to `run`.
+- W4, W7 (`74d35fa6`): `Toast` holds a `Close`. `ToastKeyboard` gives the keyboard back when the X goes, also when another toast covers it. While a second pinned toast is left, the X keeps the keyboard.
+- W5 (`1ad6f1ef`): the test asks the model.
+- W6 (`ecef8d1f`): what was read is worn also when the watch can't start.
+
+## Checks on 74d35fa6
+- `cargo fmt --all --check`: passed
+- `xvfb-run -a cargo test --workspace --no-fail-fast`: 2615 passed, 0 failed, 2 ignored
+- `cargo clippy --workspace --all-targets -- -D warnings`: passed
+- `cargo xtask check-layout`, `check-deps`, `check-ids`: passed
+- `cargo check --workspace --tests --target x86_64-pc-windows-msvc`, with stand-ins for the C tools: passed
+- Two separate readings of the diff, both before e049a18; what came later was not read by anyone else.
+
+## Not checked
+- macOS: compiled and tested by you at e049a18; its files have not changed since, but `services/motion/mod.rs`, which uses them, has.
+- Windows only compiles; its test has not run.
+- The end-to-end scenarios were not run, and nobody looked at the toast or the X on a screen.
+
+## Chosen
+- The X's resting ink is mixed with the card, not see-through as in Crowbar.
+- A pinned toast lets no click through to what is under it.
+- While a dialog is open it keeps the Tab key, so the X is reached by keyboard after it closes. The pointer reaches it at any time.
+- On Linux GTK now starts with Quiver and not with the first menu. The window doesn't wait for it.
+- Dialogs fade with the kit's own glide, not GPUI's `with_animation`.
+
+## A flaky test that was there before
+`quiver-state/src/arrow_details/invoke/starts_tests/silent_keychain.rs:448`, `a_start_after_a_stop_is_not_lost_with_the_start_before_it`, sometimes gets `UnderWay` instead of `Sent`: 2 of 700 runs at e049a18, 2 of 150 later, and once in a full run. That code is the same as at 42ba5067, so it was left alone. It may be a race in how starts are handled and not only a weak test.
