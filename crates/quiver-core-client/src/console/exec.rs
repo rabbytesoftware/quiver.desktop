@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use ::http::Request;
 
+use super::check_line;
 use super::splitter::NdjsonSplitter;
 use crate::bridge::FrameSink;
 use crate::transport::Transport;
@@ -56,17 +57,15 @@ fn exec_request(line: &str) -> Request<Vec<u8>> {
         .unwrap_or_else(|_| Request::new(Vec::new()))
 }
 
-/// Run `line` on `transport`, pushing every frame to `sink`, until the
-/// command exits or the connection ends.
-///
-/// The whole of the exec path, so it can be driven
-/// against a real server or a stand-in transport.
 pub async fn run_exec<S: FrameSink>(
     transport: &dyn Transport,
     line: &str,
     sink: &S,
     deadline: Duration,
 ) {
+    if let Err(err) = check_line(line) {
+        return sink.send(error_frame(0, &err.to_string()));
+    }
     let request = exec_request(line);
     let mut response = match transport.request_stream(request, deadline).await {
         Ok(r) => r,

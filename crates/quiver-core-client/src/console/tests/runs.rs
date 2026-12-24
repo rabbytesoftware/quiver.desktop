@@ -51,6 +51,18 @@ fn a_command_line_is_checked_against_the_ipc_guard() {
 }
 
 #[tokio::test]
+async fn a_line_that_is_too_long_is_told_and_never_sent() {
+    let transport = Scripted::new(200, vec![ok("never read")]);
+    let (sink, seen) = sink();
+    let line = "x".repeat(MAX_LINE_BYTES + 1);
+    run_exec(&transport, &line, &sink, Duration::from_secs(1)).await;
+    let told = Error::LineTooLong(MAX_LINE_BYTES).to_string();
+    let frame = serde_json::json!({"type": "error", "status": 0, "message": told});
+    assert_eq!(*seen.lock().unwrap(), [frame.to_string()]);
+    assert_eq!(*transport.seen.lock().unwrap(), None);
+}
+
+#[tokio::test]
 async fn an_error_body_larger_than_the_cap_is_cut_and_the_status_still_reported() {
     let big = "x".repeat(MAX_ERROR_BODY_BYTES + 1);
     let t = Scripted::new(502, vec![ok(&big), ok("never read")]);
