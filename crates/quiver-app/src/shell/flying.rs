@@ -20,6 +20,7 @@ impl AppShell {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
     use std::time::Duration;
 
     use gpui::{
@@ -27,15 +28,26 @@ mod tests {
         VisualTestContext,
     };
 
+    use quiver_state::core_api::{ApiResult, Method};
     use quiver_state::domain::{ArrowState, RuntimeUpdate};
+    use quiver_state::queries::QueryState;
+    use serde_json::json;
+    use tokio::sync::Notify;
 
-    use super::super::testing::{move_to, open, press, HEIGHT, WIDTH};
+    use super::super::testing::{move_to, open, open_with, press, HEIGHT, WIDTH};
     use crate::model::{AppModel, OpenedCard, Route};
+    use crate::views::search::session::session;
+    use crate::views::starting::testing::core_app;
 
     const CARD: &str = "library.tile.github.com/rabbyte/factorio";
     const BANNER: &str = "arrow.hero.banner";
     const PICTURE: &str = "flying-art";
     const OVERLAY: &str = "library.tile.github.com/rabbyte/factorio.overlay";
+    const HOME_CARD: &str = "home.popular.tile.github.com/rabbyte/factorio";
+    const POPULAR_CARD: &str = "recommended.tile.github.com/rabbyte/factorio";
+    const SEARCH_CARD: &str = "search.tile.github.com/rabbyte/factorio";
+    const FACTORIO: &str = "factorio";
+    const TALL: f32 = 2400.0;
     const HALFWAY: Duration = Duration::from_millis(200);
     const OUTWARD: Duration = Duration::from_millis(460);
     const BACK: Duration = Duration::from_millis(400);
@@ -209,5 +221,133 @@ mod tests {
         assert!(!is_flying(&app, cx));
         go_back(&app, cx);
         assert!(!is_flying(&app, cx));
+    }
+
+    fn search() -> Route {
+        Route::Search {
+            query: FACTORIO.into(),
+        }
+    }
+
+    fn make_popular(app: &AppModel) {
+        app.home.store().update(|home| {
+            let shelves = home.data.iter_mut().flat_map(|home| &mut home.shelves);
+            for shelf in shelves {
+                shelf.arrows[1].namespace = "github.com/rabbyte/factorio".into();
+            }
+        });
+    }
+
+    fn opened_from(
+        page: Route,
+        card: &'static str,
+        app: &Entity<AppModel>,
+        cx: &mut VisualTestContext,
+    ) {
+        cx.simulate_resize(size(px(WIDTH), px(TALL)));
+        app.update(cx, |app, cx| {
+            make_popular(app);
+            app.navigate(page, cx);
+        });
+        draw_after(Duration::ZERO, cx);
+        press(card, cx);
+        assert!(is_flying(app, cx), "{card}");
+        for span in [Duration::ZERO, Duration::ZERO, OUTWARD] {
+            draw_after(span, cx);
+        }
+        assert!(!is_flying(app, cx), "{card}");
+    }
+
+    fn is_on_the_page(
+        card: &str,
+        app: &Entity<AppModel>,
+        cx: &VisualTestContext,
+    ) -> bool {
+        app.read_with(cx, |app, _| app.flight.place_of(card).is_some())
+    }
+
+    #[gpui::test]
+    fn a_picture_returns_to_every_list_that_is_there(cx: &mut TestAppContext) {
+        for (page, card) in [
+            (Route::Home, HOME_CARD),
+            (Route::Library, CARD),
+            (Route::Recommended, POPULAR_CARD),
+            (search(), SEARCH_CARD),
+        ] {
+            let (app, window) = open(cx);
+            opened_from(page, card, &app, window);
+            go_back(&app, window);
+            assert!(is_flying(&app, window), "{card}");
+            draw_after(BACK, window);
+            assert!(!is_flying(&app, window), "{card}");
+            assert!(is_on_the_page(card, &app, window), "{card}");
+        }
+    }
+
+    #[gpui::test]
+    fn a_list_that_still_loads_gets_no_picture_and_none_once_it_is_there(cx: &mut TestAppContext) {
+        for (page, card) in [
+            (Route::Home, HOME_CARD),
+            (Route::Library, CARD),
+            (Route::Recommended, POPULAR_CARD),
+        ] {
+            let (app, window) = open(cx);
+            opened_from(page, card, &app, window);
+            app.update(window, |app, cx| {
+                app.services.arrows.reset();
+                app.home.store().set(QueryState {
+                    loading: true,
+                    ..QueryState::default()
+                });
+                app.back(cx);
+            });
+            draw_after(Duration::ZERO, window);
+            let seen = (is_flying(&app, window), is_on_the_page(card, &app, window));
+            assert_eq!(seen, (false, false), "{card}");
+            app.read_with(window, |app, _| {
+                crate::demo::seed(app);
+                make_popular(app);
+            });
+            draw_after(Duration::ZERO, window);
+            let seen = (is_flying(&app, window), is_on_the_page(card, &app, window));
+            assert_eq!(seen, (false, true), "{card}");
+        }
+    }
+
+    #[gpui::test]
+    async fn a_search_that_is_asked_again_gets_no_picture(cx: &mut TestAppContext) {
+        let (app, core) = core_app(cx);
+        app.read_with(cx, |app, _| crate::demo::seed(app));
+        let (app, cx) = open_with(app, cx);
+        opened_from(search(), SEARCH_CARD, &app, cx);
+        let answer = Arc::new(Notify::new());
+        let held = answer.clone();
+        let os = quiver_platform::platform_key().replace('/', "%2F");
+        let asked = format!("/v0/search?q={FACTORIO}&limit=100&os={os}");
+        core.route_fn(Method::Get, &asked, move |_| {
+            let held = held.clone();
+            async move {
+                held.notified().await;
+                let found = json!({"namespace": "github.com/rabbyte/factorio", "name": "Factorio"});
+                let data = Some(json!([found]));
+                Ok(ApiResult { status: 200, data })
+            }
+        });
+        app.update(cx, |app, cx| {
+            app.demo = false;
+            app.back(cx);
+        });
+        draw_after(Duration::ZERO, cx);
+        let is_there = |cx: &VisualTestContext| is_on_the_page(SEARCH_CARD, &app, cx);
+        assert_eq!((is_flying(&app, cx), is_there(cx)), (false, false));
+        let results = cx.update(|_, cx| session(cx)).store.store().clone();
+        let mut changes = results.subscribe();
+        answer.notify_one();
+        while results.read(|search| search.local.is_empty()) {
+            changes.changed().await.unwrap();
+        }
+        draw_after(Duration::ZERO, cx);
+        draw_after(Duration::ZERO, cx);
+        assert_eq!((is_flying(&app, cx), is_there(cx)), (false, true));
     }
 }

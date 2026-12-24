@@ -17,6 +17,13 @@ const SLIDE: Duration = Duration::from_millis(200);
 
 pub(super) fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
     let app = demo_app(cx);
+    open_with(app, cx)
+}
+
+pub(super) fn open_with(
+    app: Entity<AppModel>,
+    cx: &mut TestAppContext,
+) -> (Entity<AppModel>, &mut VisualTestContext) {
     cx.update(|cx| wear(cx, Mode::Light));
     let model = app.clone();
     let (_, cx) = rooted(cx, |window, cx| AppShell::new(model, window, cx));
