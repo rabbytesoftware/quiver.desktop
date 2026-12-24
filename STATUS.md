@@ -1,5 +1,5 @@
-WORKING review points done 1240f3fb
-2026-12-24T18:04:22Z
+FINISHED 1240f3fb
+2026-12-24T18:04:24Z
 
 The review points are done at this hash, and so are the rest and the small points. What is behind it was read twice by somebody who wrote nothing; what was right in both readings is mended. The last two commits mend the second reading and were read by nobody else.
 
