@@ -91,6 +91,7 @@ pub use surfaces::modals::sheet::{
 };
 pub use surfaces::modals::sheet_side::SheetSide;
 pub use surfaces::modals::sheet_variant::SheetVariant;
+pub use surfaces::popover::Popover;
 pub use surfaces::scrolling::scroll_area::ScrollArea;
 pub use surfaces::toast::{Toast, ToastKind};
 pub use surfaces::tooltips::tip::{tooltip, Tip};
@@ -106,6 +107,7 @@ pub use theme_picker::picker::ThemePicker;
 pub use theme_picker::picker_event::PickerEvent;
 pub use theme_picker::picker_words::PickerWords;
 pub use tiles::card_grid::CardGrid;
+pub use tiles::large::banner_notice::BannerNotice;
 pub use tiles::large::large_card::LargeCard;
 pub use tiles::large::large_card_fit::LargeCardFit;
 pub use tiles::level::Level;
