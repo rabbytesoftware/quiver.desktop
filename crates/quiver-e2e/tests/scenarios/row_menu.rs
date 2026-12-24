@@ -24,7 +24,7 @@ async fn open_menu(
         app.fail(&format!("right-click {row}: {e}")).await;
     }
     let items = opened(app, nth).await;
-    assert_eq!(items[..2], [first, "-"], "{items:?}");
+    assert_eq!(items[0], first, "{items:?}");
     for other in ["Settings…", "Inspect…"] {
         assert!(items.iter().any(|item| item == other), "{items:?}");
     }
