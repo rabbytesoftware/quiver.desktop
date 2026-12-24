@@ -39,6 +39,7 @@ impl WindowCare {
         });
         let recoloured = cx.observe_global_in::<QuiverTheme>(window, move |_, window, cx| {
             blur_behind(window, backing, tone(cx));
+            window.refresh();
         });
         Self {
             place: memory.read(),
@@ -56,9 +57,13 @@ impl WindowCare {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
     use std::sync::Arc;
 
-    use gpui::{px, size, AppContext as _, Empty, TestAppContext, VisualTestContext};
+    use gpui::{
+        px, size, AppContext as _, Empty, IntoElement, Render, TestAppContext, VisualTestContext,
+    };
     use quiver_platform::placement::{Frame, SavedWindow};
     use quiver_platform::window::ARROW_WINDOW;
     use quiver_state::persistence::InMemoryKeyValueStore;
@@ -67,22 +72,59 @@ mod tests {
     use super::*;
     use crate::window::{Backing, ARROW_HEADER};
 
-    #[gpui::test]
-    fn a_window_remembers_the_size_it_had(cx: &mut TestAppContext) {
-        cx.update(|cx| quiver_ui::install(cx, Mode::Light));
-        let memory = WindowMemory::of_main(Arc::new(InMemoryKeyValueStore::default()));
-        let plan = WindowPlan {
+    struct Painted(Rc<Cell<usize>>);
+
+    impl Render for Painted {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            _: &mut Context<Self>,
+        ) -> impl IntoElement {
+            self.0.set(self.0.get() + 1);
+            Empty
+        }
+    }
+
+    fn plan_with(memory: &WindowMemory) -> WindowPlan {
+        WindowPlan {
             spec: &ARROW_WINDOW,
             title: String::new(),
             header: ARROW_HEADER,
             memory: memory.clone(),
             backing: Backing::Opaque,
             pages: None,
-        };
+        }
+    }
+
+    #[gpui::test]
+    fn a_window_paints_again_in_new_colours(cx: &mut TestAppContext) {
+        cx.update(|cx| quiver_ui::install(cx, Mode::Light));
+        let memory = WindowMemory::of_main(Arc::new(InMemoryKeyValueStore::default()));
+        let times = Rc::new(Cell::new(0));
+        let painted = times.clone();
+        let window = cx.add_window(|_, _| Painted(painted));
+        let _care = window
+            .update(cx, |_, window, cx| {
+                cx.new(|cx| WindowCare::new(plan_with(&memory), window, cx))
+            })
+            .unwrap();
+        cx.run_until_parked();
+        let before = times.get();
+
+        cx.update(|cx| quiver_ui::install(cx, Mode::Dark));
+        cx.run_until_parked();
+
+        assert_eq!(times.get(), before + 1);
+    }
+
+    #[gpui::test]
+    fn a_window_remembers_the_size_it_had(cx: &mut TestAppContext) {
+        cx.update(|cx| quiver_ui::install(cx, Mode::Light));
+        let memory = WindowMemory::of_main(Arc::new(InMemoryKeyValueStore::default()));
         let window = cx.add_window(|_, _| Empty);
         let care = window
             .update(cx, |_, window, cx| {
-                cx.new(|cx| WindowCare::new(plan, window, cx))
+                cx.new(|cx| WindowCare::new(plan_with(&memory), window, cx))
             })
             .unwrap();
         let visual = VisualTestContext::from_window(window.into(), cx);
