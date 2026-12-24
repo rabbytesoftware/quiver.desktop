@@ -186,6 +186,7 @@ pub struct ArrowDetail {
     pub parent: Option<String>,
     pub stars: Option<u64>,
     pub usage: Option<Usage>,
+    pub startable: Option<bool>,
 }
 
 #[cfg(test)]

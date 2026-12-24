@@ -259,6 +259,7 @@ pub fn to_arrow_detail(
         parent: detail.parent,
         stars: detail.stars,
         usage: detail.usage.map(to_usage),
+        startable: None,
         channels,
         readme,
         dependencies: to_arrow_dependencies(dependencies),

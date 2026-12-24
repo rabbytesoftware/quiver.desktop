@@ -13,6 +13,7 @@ pub fn with_live(
         side_run: entry.side_run.clone(),
         last_return: entry.last_return.clone().or(detail.last_return),
         last_side_return: entry.last_side_return.clone().or(detail.last_side_return),
+        startable: entry.startable,
         ..detail
     }
 }
@@ -51,6 +52,7 @@ mod tests {
             active_run: Some(run("_execute")),
             side_run: Some(run("backup")),
             last_side_return: Some(last("announce")),
+            startable: Some(false),
             ..ArrowEntry::default()
         };
         assert_eq!(
@@ -62,6 +64,7 @@ mod tests {
                 side_run: Some(run("backup")),
                 last_return: Some(last("_install")),
                 last_side_return: Some(last("announce")),
+                startable: Some(false),
                 ..ArrowDetail::default()
             }
         );
