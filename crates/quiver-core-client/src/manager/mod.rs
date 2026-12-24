@@ -9,6 +9,7 @@ mod moved_address;
 mod saved_remotes;
 mod switch;
 
+use std::mem;
 use std::sync::Arc;
 
 use tokio::sync::{Mutex, RwLock};
@@ -34,6 +35,8 @@ use merge::merge_connections;
 use moved_address::MovedAddress;
 use saved_remotes::SavedRemotes;
 use switch::retire_streams_and_teardown;
+
+const LOCAL: &str = "local";
 
 /// The label a paired device shows up under in `quiver auth devices list` on
 /// the core side -- one label for every remote this app is ever pointed at,
@@ -184,7 +187,7 @@ impl ConnectionManager {
         &self,
         id: &str,
     ) -> Result<()> {
-        if id == "local" {
+        if id == LOCAL {
             return Err(Error::CannotRemoveLocal);
         }
         self.remotes.change(|configs| {
@@ -203,30 +206,31 @@ impl ConnectionManager {
         let events = HeldOutcome::new(Arc::clone(&self.deps.events));
         self.switch_to(async move {
             let conn = self.build_connection(id).await?;
-            self.is_still_there(id)?;
             let status = conn.start(&events).await;
-            self.is_still_there(id)?;
             Ok((conn, status))
         })
         .await
         .map(|_announce| ())
     }
 
-    fn is_still_there(
+    fn put_in_place(
         &self,
-        id: &str,
-    ) -> Result<()> {
-        if id == "local" {
-            return Ok(());
+        active: &mut Box<dyn QuiverConnection>,
+        connection: Box<dyn QuiverConnection>,
+    ) -> Result<Box<dyn QuiverConnection>> {
+        let id = connection.config().id.clone();
+        if id == LOCAL {
+            return Ok(mem::replace(active, connection));
         }
-        self.remotes.find(id).map(|_| ())
+        self.remotes
+            .while_saved(&id, || mem::replace(active, connection))
     }
 
     async fn build_connection(
         &self,
         id: &str,
     ) -> Result<Box<dyn QuiverConnection>> {
-        if id == "local" {
+        if id == LOCAL {
             return Ok(Box::new(LocalConnection::new(self.deps.local.clone())));
         }
         let cfg = self.remotes.find(id)?;
@@ -246,11 +250,11 @@ impl ConnectionManager {
         &self,
         connection: Box<dyn QuiverConnection>,
         status: CoreStatus,
-    ) -> Option<JoinHandle<()>> {
+    ) -> Result<Option<JoinHandle<()>>> {
         let mut active = self.active.write().await;
-        retire_streams_and_teardown(&self.deps.bridge, &**active).await;
-        *active = connection;
-        self.announce_on_ready(&**active, status)
+        let outgoing = self.put_in_place(&mut active, connection)?;
+        retire_streams_and_teardown(&self.deps.bridge, outgoing.as_ref()).await;
+        Ok(self.announce_on_ready(&**active, status))
     }
 
     async fn switch_to<F>(
@@ -262,7 +266,7 @@ impl ConnectionManager {
     {
         let _switching = self.switching.lock().await;
         let (connection, status) = prepare.await?;
-        let announce = self.install(connection, status).await;
+        let announce = self.install(connection, status).await?;
         self.emit_connection_changed().await;
         self.deps.events.emit_core_status(status);
         Ok(announce)
@@ -273,7 +277,7 @@ impl ConnectionManager {
         id: &str,
         name: String,
     ) -> Result<()> {
-        if id == "local" {
+        if id == LOCAL {
             return Err(Error::CannotRenameLocal);
         }
         self.remotes.change(|configs| {

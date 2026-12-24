@@ -407,8 +407,9 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - Continue in the dialog hands back the address it settled, and Add uses that one, so a Core found over https isn't
   asked over http a second time. An answer about an address that is no longer typed is dropped, or the code would go to
   the old one.
-- A remote can be removed while a switch to it settles. The switch looks for its entry again before it puts the
-  connection in place, and ends with "not found" when it is gone.
+- A remote can be removed while a switch to it settles. The switch looks for its entry when it puts the connection in
+  place, under the lock of `SavedRemotes`, so no removal comes between the two. It ends with "not found" when the entry
+  is gone.
 - https is never tried without a redirect. A Core that answers over http without one stays on http, as before.
 - What a person sees when the certificate isn't valid: "The certificate of <host> isn't valid", under the address in the
   dialog for a new remote and in the toast at a switch. The connection in use stays in use. That is so for an address

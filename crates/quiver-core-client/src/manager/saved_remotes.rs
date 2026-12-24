@@ -38,6 +38,18 @@ impl SavedRemotes {
             .ok_or_else(|| Error::ConnectionNotFound(id.to_owned()))
     }
 
+    pub(super) fn while_saved<T>(
+        &self,
+        id: &str,
+        act: impl FnOnce() -> T,
+    ) -> Result<T> {
+        let _unchanged = self.changing.lock().unwrap_or_else(PoisonError::into_inner);
+        if !self.all().iter().any(|remote| remote.id == id) {
+            return Err(Error::ConnectionNotFound(id.to_owned()));
+        }
+        Ok(act())
+    }
+
     pub(super) fn change(
         &self,
         change: impl FnOnce(&mut Vec<ConnectionConfig>) -> Result<()>,
@@ -112,5 +124,8 @@ mod tests {
         assert_eq!(remotes.find("b").unwrap(), wanted[1]);
         let gone = remotes.find("gone").unwrap_err().to_string();
         assert_eq!(gone, "connection gone not found");
+        assert_eq!(remotes.while_saved("b", || "done").unwrap(), "done");
+        let refused = remotes.while_saved("gone", || panic!("nothing is saved under it"));
+        assert_eq!(refused.unwrap_err().to_string(), gone);
     }
 }
