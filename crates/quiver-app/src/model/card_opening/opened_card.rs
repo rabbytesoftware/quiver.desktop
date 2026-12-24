@@ -1,7 +1,7 @@
 use gpui::SharedString;
 use quiver_ui::{ArtLook, TileArt};
 
-use super::route::Route;
+use crate::model::Route;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OpenedCard {

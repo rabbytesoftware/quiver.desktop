@@ -18,11 +18,11 @@ use tokio::runtime::Handle;
 
 use super::app_handle::AppHandle;
 use super::arrow_opening::AskedDialog;
+use super::card_opening::Visit;
 use super::history::History;
 use super::modals::ModalStack;
 use super::route::Route;
 use super::toasts::Toast;
-use super::visit::Visit;
 use super::{feeds, hosts, shell_state};
 use crate::bridge::follow_store;
 use crate::services::AppServices;

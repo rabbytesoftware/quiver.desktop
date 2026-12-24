@@ -1,8 +1,8 @@
 use gpui::{Context, SharedString};
 use quiver_ui::{ArtLook, FlightWay, FlyingArt, Trip};
 
-use super::app_model::AppModel;
 use super::opened_card::OpenedCard;
+use crate::model::AppModel;
 
 pub fn banner_place(arrow: &str) -> SharedString {
     format!("arrow.hero:{arrow}").into()
@@ -20,7 +20,7 @@ impl AppModel {
         }
     }
 
-    pub(super) fn fly(
+    pub(in crate::model) fn fly(
         &self,
         card: &OpenedCard,
         way: FlightWay,

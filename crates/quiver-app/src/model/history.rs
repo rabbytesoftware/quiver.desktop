@@ -1,6 +1,5 @@
-use super::opened_card::OpenedCard;
+use super::card_opening::{OpenedCard, Visit};
 use super::route::Route;
-use super::visit::Visit;
 
 #[derive(Debug)]
 pub struct History {

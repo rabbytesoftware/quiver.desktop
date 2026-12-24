@@ -1,10 +1,10 @@
 use super::opened_card::OpenedCard;
-use super::route::Route;
+use crate::model::Route;
 
 #[derive(Debug)]
-pub(super) struct Visit {
-    pub(super) route: Route,
-    pub(super) card: Option<OpenedCard>,
+pub(in crate::model) struct Visit {
+    pub(in crate::model) route: Route,
+    pub(in crate::model) card: Option<OpenedCard>,
 }
 
 impl From<Route> for Visit {

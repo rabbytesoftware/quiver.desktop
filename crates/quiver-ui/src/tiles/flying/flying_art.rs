@@ -4,9 +4,9 @@ use gpui::{div, px, white, App, Div, Hsla, Pixels, Size, Window};
 use crate::pictures::dot_pattern::DotPattern;
 use crate::pictures::photo::Photo;
 use crate::style::active_quiver::ActiveQuiver;
-use crate::tiles::art_look::ArtLook;
 use crate::tiles::art_text;
-use crate::tiles::drawn_look::DrawnLook;
+use crate::tiles::flying::art_look::ArtLook;
+use crate::tiles::flying::drawn_look::DrawnLook;
 use crate::tiles::large::large_art;
 use crate::tiles::tile_art::{TileArt, GHOST_OPACITY, GHOST_TRACKING};
 
