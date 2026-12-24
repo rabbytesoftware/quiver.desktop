@@ -1,17 +1,21 @@
 use gpui::prelude::*;
 use gpui::{anchored, div, point, px, Corner, IntoElement, SharedString, Window};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{layer, Toast};
+use quiver_ui::{layer, Toast, ToastKind};
 
 const ABOVE_DIALOGS: usize = 20;
 
 pub(super) fn toast(
+    kind: ToastKind,
     message: SharedString,
     window: &Window,
 ) -> impl IntoElement {
     let size = window.viewport_size();
     let reported = probe("remote.toast", Kind::Text, message.clone(), true, "");
-    let shown = div().relative().child(Toast::new(message)).child(reported);
+    let shown = div()
+        .relative()
+        .child(Toast::new(kind, message))
+        .child(reported);
     let margin = px(Toast::MARGIN);
     let corner = point(size.width - margin, size.height - margin);
     layer(
@@ -43,7 +47,8 @@ mod tests {
             window: &mut Window,
             _: &mut Context<Self>,
         ) -> impl IntoElement {
-            div().size_full().child(toast(self.message.clone(), window))
+            let shown = toast(ToastKind::Success, self.message.clone(), window);
+            div().size_full().child(shown)
         }
     }
 

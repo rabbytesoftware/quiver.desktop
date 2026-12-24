@@ -2,6 +2,7 @@ use gpui::Context;
 use quiver_state::arrow_details::invoke::StartAnswer;
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
 use quiver_state::namespace::{bare_namespace, name_in};
+use quiver_ui::ToastKind;
 
 use super::Asked;
 use crate::model::{AppModel, Route};
@@ -34,7 +35,8 @@ pub(super) fn show_failure(
         return open_page(model, &failed.arrow, cx);
     }
     let name = name_of(model, &failed.arrow);
-    model.show_toast(failed.line(&name, &model.translator), cx);
+    let line = failed.line(&name, &model.translator);
+    model.show_toast(ToastKind::Error, line, cx);
 }
 
 pub fn answered(
@@ -144,7 +146,10 @@ mod tests {
         let parent = Ok(StartAnswer::OpenParent(APP.into()));
         for (answer, toast) in [
             (parent, None),
-            (refused, Some("Couldn't start game".to_owned())),
+            (
+                refused,
+                Some((ToastKind::Error, "Couldn't start game".into())),
+            ),
         ] {
             app.update(cx, |model, cx| {
                 model.navigate(Route::Library, cx);
@@ -154,7 +159,7 @@ mod tests {
                 };
                 answered(model, asked, answer, Rc::new(|_, _| {}), cx);
                 assert_eq!(model.route(), &Route::Library);
-                assert_eq!(model.toast().map(String::from), toast);
+                assert_eq!(model.toast(), toast);
             });
         }
     }

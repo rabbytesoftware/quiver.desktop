@@ -89,7 +89,7 @@ pub use surfaces::modals::sheet::{
 pub use surfaces::modals::sheet_side::SheetSide;
 pub use surfaces::modals::sheet_variant::SheetVariant;
 pub use surfaces::scrolling::scroll_area::ScrollArea;
-pub use surfaces::toast::Toast;
+pub use surfaces::toast::{Toast, ToastKind};
 pub use surfaces::tooltips::tip::{tooltip, Tip};
 pub use surfaces::tooltips::tip_ext::TipExt;
 pub use surfaces::tooltips::tooltip_popup::TooltipPopup;

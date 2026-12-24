@@ -46,6 +46,14 @@ pub fn toast_for(
 }
 
 impl ConnectionOutcome {
+    pub fn has_failed(self) -> bool {
+        match self {
+            Self::Connected { status } => status == ConnectionStatus::Disconnected,
+            Self::Added | Self::Renamed | Self::Removed => false,
+            Self::ConnectFailed | Self::AddFailed | Self::RenameFailed | Self::RemoveFailed => true,
+        }
+    }
+
     pub fn closes_dialog(self) -> bool {
         matches!(self, Self::Added | Self::Renamed | Self::Removed)
     }

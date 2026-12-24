@@ -1,12 +1,14 @@
 use std::time::Duration;
 
 use gpui::{Context, SharedString, Task};
+use quiver_ui::ToastKind;
 
 use super::AppModel;
 
 const SHOWN_FOR: Duration = Duration::from_millis(2600);
 
 pub(super) struct Toast {
+    kind: ToastKind,
     message: SharedString,
     _end: Task<()>,
 }
@@ -14,6 +16,7 @@ pub(super) struct Toast {
 impl AppModel {
     pub fn show_toast(
         &mut self,
+        kind: ToastKind,
         message: impl Into<SharedString>,
         cx: &mut Context<Self>,
     ) {
@@ -28,14 +31,16 @@ impl AppModel {
             }
         });
         self.toast = Some(Toast {
+            kind,
             message: message.into(),
             _end: end,
         });
         cx.notify();
     }
 
-    pub fn toast(&self) -> Option<SharedString> {
-        self.toast.as_ref().map(|toast| toast.message.clone())
+    pub fn toast(&self) -> Option<(ToastKind, SharedString)> {
+        let toast = self.toast.as_ref()?;
+        Some((toast.kind, toast.message.clone()))
     }
 }
 
@@ -50,7 +55,7 @@ mod tests {
         milliseconds: u64,
         app: &Entity<AppModel>,
         cx: &mut TestAppContext,
-    ) -> Option<SharedString> {
+    ) -> Option<(ToastKind, SharedString)> {
         cx.executor()
             .advance_clock(Duration::from_millis(milliseconds));
         cx.run_until_parked();
@@ -62,10 +67,18 @@ mod tests {
         cx: &mut TestAppContext
     ) {
         let app = demo_app(cx);
-        app.update(cx, |app, cx| app.show_toast("first", cx));
-        assert_eq!(shown_after(2000, &app, cx), Some("first".into()));
-        app.update(cx, |app, cx| app.show_toast("second", cx));
-        assert_eq!(shown_after(2000, &app, cx), Some("second".into()));
+        app.update(cx, |app, cx| {
+            app.show_toast(ToastKind::Success, "first", cx)
+        });
+        assert_eq!(
+            shown_after(2000, &app, cx),
+            Some((ToastKind::Success, "first".into()))
+        );
+        app.update(cx, |app, cx| app.show_toast(ToastKind::Error, "second", cx));
+        assert_eq!(
+            shown_after(2000, &app, cx),
+            Some((ToastKind::Error, "second".into()))
+        );
         assert_eq!(shown_after(600, &app, cx), None);
     }
 }
