@@ -1,6 +1,9 @@
 use crate::i18n::{en::arrow, Key};
 use crate::namespace::bare_namespace;
 
+pub use super::release_failure::ReleaseFailure;
+pub use super::release_resolve_error_kind::ReleaseResolveErrorKind;
+
 pub const RELEASE_ASSET_URL: &str = "QUIVER_RELEASE_ASSET_URL";
 pub const RELEASE_CHECKSUM: &str = "QUIVER_RELEASE_CHECKSUM";
 pub const RELEASE_VARIABLE_NAMES: [&str; 2] = [RELEASE_ASSET_URL, RELEASE_CHECKSUM];
@@ -13,50 +16,6 @@ pub fn is_self_arrow(namespace: &str) -> bool {
 
 pub fn install_tag_for(resolved_ref: &str) -> Option<&str> {
     (!resolved_ref.is_empty()).then_some(resolved_ref)
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ReleaseResolveErrorKind {
-    Offline,
-    RateLimited,
-    NoRelease,
-    Http,
-    Malformed,
-    NoAsset,
-    UnsupportedPlatform,
-    Unverifiable,
-    NothingAhead,
-}
-
-impl ReleaseResolveErrorKind {
-    pub fn wire(self) -> &'static str {
-        match self {
-            Self::Offline => "offline",
-            Self::RateLimited => "rate_limited",
-            Self::NoRelease => "no_release",
-            Self::Http => "http",
-            Self::Malformed => "malformed",
-            Self::NoAsset => "no_asset",
-            Self::UnsupportedPlatform => "unsupported_platform",
-            Self::Unverifiable => "unverifiable",
-            Self::NothingAhead => "nothing_ahead",
-        }
-    }
-
-    pub fn parse(kind: &str) -> Option<Self> {
-        Some(match kind {
-            "offline" => Self::Offline,
-            "rate_limited" => Self::RateLimited,
-            "no_release" => Self::NoRelease,
-            "http" => Self::Http,
-            "malformed" => Self::Malformed,
-            "no_asset" => Self::NoAsset,
-            "unsupported_platform" => Self::UnsupportedPlatform,
-            "unverifiable" => Self::Unverifiable,
-            "nothing_ahead" => Self::NothingAhead,
-            _ => return None,
-        })
-    }
 }
 
 pub fn release_error_message_key(kind: &str) -> Key {
@@ -105,12 +64,6 @@ pub fn update_target(
             kind: ReleaseResolveErrorKind::NothingAhead,
             detail: format!("{namespace} has nothing newer to update to"),
         })
-}
-
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct ReleaseFailure {
-    pub kind: ReleaseResolveErrorKind,
-    pub detail: String,
 }
 
 #[cfg(test)]
