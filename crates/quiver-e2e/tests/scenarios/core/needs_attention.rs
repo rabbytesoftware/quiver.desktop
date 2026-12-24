@@ -18,7 +18,8 @@ fn why_the_stop_was_refused(last: &Value) -> Option<String> {
     }
     let mut steps = last["steps"].as_array()?.iter();
     let failed = steps.find(|step| step["status"] == "failed")?;
-    failed["error"].as_str().map(String::from)
+    let reason = failed["error"].as_str();
+    reason.filter(|told| !told.is_empty()).map(String::from)
 }
 
 async fn wait_state(
