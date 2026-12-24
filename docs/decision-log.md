@@ -730,3 +730,20 @@ width while the height is that of the full width. The second line of a name then
 stretches the text to its own width, so the texts of the large card and of a dialog's header stand in `wrapping_box`.
 The page of an arrow gives its README the width in pixels when the side card stands below it, because the lists of
 `gpui-component` lost their text to the same measurement.
+
+## 2026-12-24 — Why a run failed
+
+"process exited with non-zero code: 7" helps nobody, so the reason is the last line that the failed step printed, and
+the step's own error only when it printed nothing. A line that was written over itself counts as it was left. Colours
+and other control codes are taken out.
+
+A job of the download queue only knows that a step failed. `run_that_broke` finds the run in the arrow's last return, for
+the notice and for Downloads. The run has to be one of the job's own method, because a failed start after a failed update
+is about something else. Core keeps one last return for each arrow, so on Downloads only the last job that ran its steps
+has this reason. An older one says what Core says of the job.
+
+## 2026-12-24 — An update beside a run
+
+Core takes an update of an arrow that is ready, outdated or running, and stops it itself before the steps. The banner has
+one main button, and for a running arrow that is Stop, so the update is in Settings, at Version. It isn't offered while a
+job or a method of the arrow is under way, nor for an arrow that Core lost track of, which Core refuses.

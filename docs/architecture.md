@@ -184,6 +184,7 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | `arrow_details/banner` | The main button, the icon buttons, the menu and the progress block, from the state and the job |
 | `arrow_details/page` | Everything on the page of an arrow, from its detail, the library and the queue |
 | `arrow_details/page/notice` | The one line of the banner about what went wrong, and what closing it closes |
+| `arrow_details/run_failure` | Why a run failed, and which run broke a job, for the banner and for Downloads |
 | `arrow_details/settings_dialog` | The sections of an arrow's Settings and their rows |
 | `arrow_details/removal` | Whether an arrow is uninstalled or leaves the library, or neither |
 | `arrow_details/inspect` | The steps of each method, as the manifest declares them for a platform |
@@ -247,7 +248,8 @@ A run or an update of Quiver's own row also carries its release, which `OwnRelea
 | `settings_dialog/` | General, Variables, Version, Extensions and Dependencies, each only when there is something in it |
 | `inspect_dialog/` | The steps of each method for a platform, and the manifest |
 
-- The side card stands beside the overview, and under it when the page is 760 px wide or less.
+- The side card stands beside the overview, and under it when the page is 760 px wide or less. An overview with neither
+  a README nor requirements is left out.
 - The extensions of an installed app stand above the overview. Those of an app that isn't installed stand under it, and
   show nothing until something is typed.
 - An installed app that takes more than one kind of extension shows a tab for each, also when it has none.
