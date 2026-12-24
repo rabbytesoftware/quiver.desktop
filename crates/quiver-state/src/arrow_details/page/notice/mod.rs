@@ -5,6 +5,7 @@ mod of_job;
 mod of_run;
 mod of_try;
 mod page_notice;
+mod said;
 
 pub use notice_action::NoticeAction;
 pub use notice_source::NoticeSource;
@@ -37,8 +38,10 @@ fn standing(
     source: NoticeSource,
     tr: &Translator,
 ) -> PageNotice {
+    let line = tr.t(line);
     PageNotice {
-        line: tr.t(line),
+        short: line.clone(),
+        line,
         source,
         action: None,
     }

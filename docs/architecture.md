@@ -183,7 +183,7 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | --- | --- |
 | `arrow_details/banner` | The main button, the icon buttons, the menu and the progress block, from the state and the job |
 | `arrow_details/page` | Everything on the page of an arrow, from its detail, the library and the queue |
-| `arrow_details/page/notice` | The one line of the banner about what went wrong, and what closing it closes |
+| `arrow_details/page/notice` | The one line of the banner about what went wrong, without the arrow's name, the whole line for its tooltip, and what closing it closes |
 | `arrow_details/run_failure` | Why a run failed, and which run broke a job, for the banner and for Downloads |
 | `arrow_details/settings_dialog` | The sections of an arrow's Settings and their rows |
 | `arrow_details/removal` | Whether an arrow is uninstalled or leaves the library, or neither |

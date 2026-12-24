@@ -1,4 +1,5 @@
 use super::because::because;
+use super::said::Said;
 use super::{NoticeAction, NoticeSource, PageNotice};
 use crate::arrow_details::platform::platform_name;
 use crate::arrow_details::release_variables::release_error_message_key;
@@ -63,8 +64,10 @@ pub(super) fn of_try(
     tr: &Translator,
 ) -> PageNotice {
     let reason = reason(&failed.failure, tr);
+    let said = Said::of_a_try(&failed.tried, name, tr).because(Some(&reason), tr);
     PageNotice {
-        line: because(failed.tried.failed_line(name, tr), Some(reason), tr),
+        line: said.line,
+        short: said.short,
         source: NoticeSource::Try,
         action: action(failed),
     }

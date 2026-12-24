@@ -129,6 +129,7 @@ fn a_stop_that_failed_keeps_stop_as_the_main_button() {
         page.notice,
         Some(PageNotice {
             line: "Couldn't stop Game: it did not end".into(),
+            short: "Couldn't stop: it did not end".into(),
             source: NoticeSource::Run(run),
             action: None,
         })
@@ -210,6 +211,7 @@ fn a_try_that_failed_says_why_and_what_can_be_done() {
             page.notice,
             Some(PageNotice {
                 line: line.into(),
+                short: line.replacen(" Game", "", 1),
                 source: NoticeSource::Try,
                 action,
             })
@@ -234,6 +236,7 @@ fn a_failed_job_says_what_core_says_and_the_step_that_broke_it() {
         line(&downloads),
         Some(PageNotice {
             line: "Couldn't update Game: exit status 1".into(),
+            short: "Couldn't update: exit status 1".into(),
             source: NoticeSource::Job {
                 id: "j".into(),
                 run,
@@ -248,6 +251,7 @@ fn a_failed_job_says_what_core_says_and_the_step_that_broke_it() {
         line(&downloads),
         Some(PageNotice {
             line: "Couldn't update Game: a file is not the one the manifest names".into(),
+            short: "Couldn't update: a file is not the one the manifest names".into(),
             source: NoticeSource::Job {
                 id: "j".into(),
                 run: None,

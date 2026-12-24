@@ -22,6 +22,7 @@ const ICON: f32 = 14.0;
 pub struct BannerNotice {
     id: ElementId,
     line: SharedString,
+    whole: SharedString,
     size: f32,
     ink: Hsla,
     action: Option<(SharedString, ClickFn)>,
@@ -35,14 +36,24 @@ impl BannerNotice {
         size: f32,
         ink: Hsla,
     ) -> Self {
+        let line = line.into();
         Self {
             id: id.into(),
-            line: line.into(),
+            whole: line.clone(),
+            line,
             size,
             ink,
             action: None,
             close: None,
         }
+    }
+
+    pub fn whole(
+        mut self,
+        line: impl Into<SharedString>,
+    ) -> Self {
+        self.whole = line.into();
+        self
     }
 
     pub fn action(
@@ -107,11 +118,11 @@ impl RenderOnce for BannerNotice {
             .child(probe(
                 self.id.to_string(),
                 Kind::Text,
-                self.line.clone(),
+                self.whole.clone(),
                 true,
                 "",
             ))
-            .tip(tooltip(self.line.clone()));
+            .tip(tooltip(self.whole.clone()));
         let action = self.action.take().map(|(label, act)| {
             self.pressed("action", label.clone(), act, window, cx)
                 .text_size(px(size))
