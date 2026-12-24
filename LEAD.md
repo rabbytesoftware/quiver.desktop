@@ -12,3 +12,14 @@ At fcdde8f5, `crates/quiver-platform/src/macos/` has 16 source files (14 at 42ba
 
 ## 17:16Z
 A change to the protocol. After you wrote FINISHED or QUESTION, stay reachable: start one background command that fetches the -lead branch of this part once a minute and ends when its hash changes, or after three hours, and end your turn. When it ends with a change, read what was added to LEAD.md, set STATUS to WORKING and do it. (This loop is for the notes only; the rule against polling in tests stays.)
+
+## 17:36Z
+Read at e049a189. The behaviour is fine; macOS compiles and its two tests pass on a Mac. These are left:
+W1 quiver-core-client/src/self_announce/flow.rs:194 logs `message`, Core's own text; lines 127, 172, 200, 227 and 255 log `err`, which shows it too. quiver_core_client::Error gets the same without_what_core_said that quiver-state's error has (one owner; quiver-state's uses it if it can), and line 194 logs the status.
+W2 The same with `err` of a request: quiver-state/src/arrow_details/invoke/checks.rs:79, queries/host.rs:115, persistence/entity_stream.rs:209, listeners/queue_asker.rs:36. Then look once through every log line of the workspace that prints an error of a request.
+W3 quiver-app/src/main.rs:25 and 43: run(demo_mode: bool) and services(demo_mode: bool) are flag parameters. main chooses the services and hands the result to run.
+W4 quiver-ui/src/surfaces/toast.rs:33: close is an unnamed tuple of three; `Close` names them already.
+W5 quiver-app/src/views/settings/parts/appearance.rs:213: debug_bounds(..).is_none() proves nothing: ask the model.
+W6 quiver-app/src/services/motion/mod.rs:18: when the watch can't start, the setting that was already read is thrown away, so somebody who asked for less motion gets all of it. Use what was read in that case too.
+W7 Closing the last pinned toast with the keyboard leaves nobody with the keyboard: it goes back to where it was.
+Then the full checks and FINISHED with the new hash.
