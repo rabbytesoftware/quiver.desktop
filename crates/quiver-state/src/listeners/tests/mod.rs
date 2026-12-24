@@ -130,13 +130,20 @@ impl Rig {
         }
     }
 
-    /// Boots with the core not up yet, so the one start comes from the `ready` event alone.
     async fn ready(&self) -> Listeners {
+        self.ready_with("a@v1").await
+    }
+
+    async fn ready_with(
+        &self,
+        arrow: &str,
+    ) -> Listeners {
         self.api.set_reachable(false);
         let listeners = self.setup(None, true).await;
         self.backend.emit_status(ConnectionStatus::Ready);
         self.wait_status(ConnectionStatus::Ready).await;
-        self.wait_arrows(|a| a.entry("a@v1").is_some()).await;
+        self.wait_arrows(|arrows| arrows.entry(arrow).is_some())
+            .await;
         listeners
     }
 }

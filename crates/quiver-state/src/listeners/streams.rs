@@ -233,10 +233,7 @@ impl Inner {
         let deps = &self.deps;
         self.show_library_of(&snapshot.active_id);
         let link = HostLink::to_active(deps.backend.clone(), deps.host.clone(), snapshot);
-        match &link {
-            Some(link) => link.connect(),
-            None => deps.host.connect(&snapshot.active_id),
-        }
+        link.connect();
         let tree = TreeFollower::new(
             deps.arrows.clone(),
             deps.library.clone(),

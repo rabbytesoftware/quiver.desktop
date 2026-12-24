@@ -29,7 +29,7 @@ struct Catalog {
     generation: Arc<AtomicU64>,
     opened_in: u64,
     connection_id: String,
-    link: Option<HostLink>,
+    link: HostLink,
     keeper: LibraryKeeper,
     seeded: Mutex<Vec<RuntimeUpdate>>,
     listed: Mutex<Option<BTreeSet<String>>>,
@@ -121,10 +121,8 @@ impl Catalog {
             return;
         }
         self.arrows.forget_live_state();
+        self.link.connect();
         self.keeper.library_is_unknown();
-        if let Some(link) = &self.link {
-            link.connect();
-        }
     }
 
     fn replaced(
@@ -163,7 +161,7 @@ impl Catalog {
 pub(super) fn open_catalog(
     deps: &ListenerDeps,
     generation: &Arc<AtomicU64>,
-    link: Option<HostLink>,
+    link: HostLink,
     keeper: LibraryKeeper,
 ) -> ArrowStream {
     let catalog = Arc::new(Catalog {

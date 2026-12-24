@@ -100,7 +100,7 @@ impl Host {
     ) {
         self.missing.forget(id);
         self.enter(id);
-        self.state.update(|s| s.connected += 1);
+        self.state.notify();
     }
 
     pub async fn read_platform(
@@ -121,22 +121,6 @@ impl Host {
                 s.platform = platform;
             }
         });
-    }
-
-    pub fn connected(&self) -> u64 {
-        self.state.read(|s| s.connected)
-    }
-
-    pub async fn wait_connected_after(
-        &self,
-        seen: u64,
-    ) {
-        let mut changes = self.state.subscribe();
-        while self.connected() == seen {
-            if changes.changed().await.is_err() {
-                return;
-            }
-        }
     }
 }
 
@@ -209,17 +193,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_new_connection_asks_the_host_again_and_wakes_who_waits_for_it() {
+    async fn a_new_connection_may_answer_what_the_last_could_not() {
         let api = FakeCoreApi::new();
         let host = host(&api);
         let plain = api.get::<PlatformDto>("/v0/x");
         let _ = host.ask(NewRoute::Switch, plain).await;
-        let seen = host.connected();
-        let waiting = host.clone();
-        let waits = tokio::spawn(async move { waiting.wait_connected_after(seen).await });
+        assert!(!host.supports(NewRoute::Switch));
+        let before = host.store().revision();
         host.connect(LOCAL_CONNECTION_ID);
-        waits.await.unwrap();
         assert!(host.supports(NewRoute::Switch));
+        assert!(host.store().revision() > before);
         assert_eq!(api.calls_to(Method::Get, "/v0/x"), 1);
     }
 }

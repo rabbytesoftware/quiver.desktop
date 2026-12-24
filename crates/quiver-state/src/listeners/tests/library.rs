@@ -141,6 +141,16 @@ fn arrange(
     rig.library.edit(|library| library.nodes = nodes);
 }
 
+async fn wait_jobs(
+    rig: &Rig,
+    count: usize,
+) {
+    let mut queue = rig.downloads.store().subscribe();
+    while rig.downloads.of("local").queue.jobs.len() != count {
+        queue.changed().await.unwrap();
+    }
+}
+
 #[tokio::test]
 async fn a_version_switched_before_desktop_started_keeps_its_folder() {
     let rig = rig();
@@ -199,12 +209,81 @@ async fn a_switch_that_was_half_done_is_followed_when_its_job_ends() {
     rig.api
         .answer_downloads(&queue_with_the_switch("installing"));
     let _l = rig.ready().await;
-    let mut queue = rig.downloads.store().subscribe();
-    while rig.downloads.of("local").queue.jobs.is_empty() {
-        queue.changed().await.unwrap();
-    }
+    wait_jobs(&rig, 1).await;
     assert_eq!(rig.library.store().snapshot(), tree(before));
     let downloads = rig.api.wait_stream(DOWNLOADS, 0).await;
     downloads.send_json(queue_with_the_switch("done"));
     wait_library(&rig, &counted(tree(vec![folder("f", &["a@v1"])]))).await;
+}
+
+enum Lost {
+    Arrows,
+    DownloadsFirst,
+    ArrowsFirst,
+}
+
+fn plain_queue(jobs: serde_json::Value) -> serde_json::Value {
+    json!({"event": "queue", "paused": false, "jobs": jobs})
+}
+
+#[tokio::test]
+async fn a_switch_of_a_newer_core_is_followed_whichever_stream_comes_back_first() {
+    let reconnected = json!({"reconnected": true});
+    for lost in [Lost::Arrows, Lost::DownloadsFirst, Lost::ArrowsFirst] {
+        let rig = rig();
+        arrange(&rig, vec![folder("f", &["a@v0"]), TreeNode::arrow("b")]);
+        rig.api.route(Method::Get, LIST, versions(&["v0", "v1"]));
+        rig.api.answer_downloads(&plain_queue(json!([])));
+        let _l = rig.ready().await;
+        let before = tree(vec![folder("f", &["a@v0"]), TreeNode::arrow("a@v1")]);
+        wait_library(&rig, &before).await;
+        let (arrow, downloads) = (
+            rig.api.wait_stream("/v0/arrow", 0).await,
+            rig.api.wait_stream(DOWNLOADS, 0).await,
+        );
+        rig.api.route(Method::Get, LIST, versions(&["v1"]));
+        rig.api
+            .route(Method::Get, DOWNLOADS, queue_with_the_switch("done"));
+        match lost {
+            Lost::Arrows => arrow.send_json(reconnected.clone()),
+            Lost::DownloadsFirst => {
+                downloads.send_json(reconnected.clone());
+                downloads.send_json(queue_with_the_switch("done"));
+                wait_jobs(&rig, 1).await;
+                arrow.send_json(reconnected.clone());
+            }
+            Lost::ArrowsFirst => {
+                arrow.send_json(reconnected.clone());
+                wait_jobs(&rig, 1).await;
+                downloads.send_json(reconnected.clone());
+                downloads.send_json(queue_with_the_switch("done"));
+            }
+        }
+        let after = counted(tree(vec![folder("f", &["a@v1"])]));
+        wait_library(&rig, &after).await;
+    }
+}
+
+#[tokio::test]
+async fn a_switch_that_failed_halfway_leaves_the_arrow_where_it_was() {
+    let rig = rig();
+    let before = tree(vec![folder("f", &["a@v0"])]);
+    arrange(&rig, before.nodes.clone());
+    rig.api.route(Method::Get, LIST, versions(&["v0"]));
+    rig.api
+        .answer_downloads(&queue_with_the_switch("installing"));
+    let _l = rig.ready_with("a@v0").await;
+    wait_jobs(&rig, 1).await;
+    let arrow = rig.api.wait_stream("/v0/arrow", 0).await;
+    arrow.send_json(json!({"event": "removed", "namespace": "a@v0"}));
+    arrow.send_json(json!({"event": "upserted", "namespace": "a@v1", "name": "A", "version": "1"}));
+    rig.wait_arrows(|arrows| arrows.entry("a@v1").is_some())
+        .await;
+    let reads = rig.api.calls_to(Method::Get, LIST);
+    let downloads = rig.api.wait_stream(DOWNLOADS, 0).await;
+    downloads.send_json(queue_with_the_switch("failed"));
+    rig.wait_arrows(|arrows| arrows.entry("a@v1").is_none())
+        .await;
+    assert_eq!(rig.api.calls_to(Method::Get, LIST), reads + 1);
+    wait_library(&rig, &before).await;
 }

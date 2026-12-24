@@ -1,15 +1,14 @@
 use std::sync::Arc;
 
-use quiver_core_client::NewRoute;
 use serde_json::Value;
 use tokio::task::JoinHandle;
 
 use super::library_keeper::LibraryKeeper;
-use crate::core_api::{CoreApi, CoreApiExt};
+use super::queue_asker::QueueAsker;
+use crate::core_api::CoreApi;
+use crate::domain::DownloadQueue;
 use crate::downloads::DownloadStore;
-use crate::dto::download::{
-    to_download_progress, to_download_queue, DownloadMessageDto, DownloadQueueDto,
-};
+use crate::dto::download::{to_download_progress, to_download_queue, DownloadMessageDto};
 use crate::queries::download_mutations::DOWNLOADS_PATH;
 use crate::queries::Host;
 use crate::transport::ws_manager::{is_reconnect_sentinel, Subscription, WsManager};
@@ -34,10 +33,7 @@ fn on_message(
         return;
     }
     match serde_json::from_value(data.clone()) {
-        Ok(DownloadMessageDto::Queue(queue)) => {
-            downloads.set_queue(keeper.host(), to_download_queue(queue));
-            keeper.queue_was_read();
-        }
+        Ok(DownloadMessageDto::Queue(queue)) => keeper.queue_was_read(to_download_queue(queue)),
         Ok(DownloadMessageDto::Progress(progress)) => {
             downloads.set_progress(keeper.host(), to_download_progress(progress));
         }
@@ -45,33 +41,47 @@ fn on_message(
     }
 }
 
-fn subscribe(
-    ws: &WsManager,
-    downloads: &DownloadStore,
+struct FollowedDownloads {
+    ws: WsManager,
+    downloads: DownloadStore,
     keeper: LibraryKeeper,
-) -> Subscription {
-    let downloads = downloads.clone();
-    ws.subscribe(DOWNLOADS_PATH, move |data| {
-        on_message(&downloads, &keeper, data)
-    })
+    open: Option<Subscription>,
 }
 
-async fn wait_for_downloads(
-    api: &dyn CoreApi,
-    host: &Host,
-    keeper: &LibraryKeeper,
-) {
-    loop {
-        let seen = host.connected();
-        let read = api.get::<DownloadQueueDto>(DOWNLOADS_PATH);
-        if let Err(err) = host.ask(NewRoute::Downloads, read).await {
-            log::debug!("downloads: the queue could not be read: {err}");
+impl FollowedDownloads {
+    fn subscribe(&self) -> Subscription {
+        let (downloads, keeper) = (self.downloads.clone(), self.keeper.clone());
+        self.ws.subscribe(DOWNLOADS_PATH, move |data| {
+            on_message(&downloads, &keeper, data)
+        })
+    }
+
+    fn answered(
+        &mut self,
+        connection: u64,
+        queue: Option<DownloadQueue>,
+    ) {
+        match (&queue, &self.open) {
+            (None, _) => self.open = None,
+            (Some(_), None) => self.open = Some(self.subscribe()),
+            (Some(_), Some(_)) => {}
         }
-        if host.supports(NewRoute::Downloads) {
-            return;
+        let queue = queue.unwrap_or_default();
+        self.keeper.queue_was_answered(connection, queue);
+    }
+
+    async fn follow(
+        mut self,
+        asker: QueueAsker,
+    ) {
+        loop {
+            let connection = self.keeper.connection();
+            tokio::select! {
+                queue = asker.ask() => self.answered(connection, queue),
+                () = self.keeper.wait_for_a_connection_after(connection) => {}
+            }
+            self.keeper.wait_for_a_connection_after(connection).await;
         }
-        keeper.queue_was_read();
-        host.wait_connected_after(seen).await;
     }
 }
 
@@ -82,19 +92,31 @@ pub(super) fn open_downloads(
     downloads: DownloadStore,
     keeper: LibraryKeeper,
 ) -> DownloadStream {
-    let task = tokio::spawn(async move {
-        wait_for_downloads(api.as_ref(), &host, &keeper).await;
-        let _open = subscribe(&ws, &downloads, keeper);
-        std::future::pending::<()>().await;
-    });
-    DownloadStream { task }
+    let asker = QueueAsker {
+        api,
+        host,
+        connection_id: keeper.host().into(),
+    };
+    let followed = FollowedDownloads {
+        ws,
+        downloads,
+        keeper,
+        open: None,
+    };
+    DownloadStream {
+        task: tokio::spawn(followed.follow(asker)),
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
+    use quiver_core_client::NewRoute;
+
     use super::*;
     use crate::core_api::fake_examples::{DOWNLOAD_PROGRESS, DOWNLOAD_QUEUE, DOWNLOAD_QUEUE_EMPTY};
-    use crate::core_api::{FakeCoreApi, Method};
+    use crate::core_api::{ApiError, ApiResult, FakeCoreApi, Method};
     use crate::domain::LOCAL_CONNECTION_ID;
     use crate::downloads::HostDownloads;
     use crate::library::LibraryStore;
@@ -103,10 +125,15 @@ mod tests {
     use crate::saved_settings::in_memory_settings;
     use crate::store::ArrowStore;
 
+    const OK: u16 = 200;
+    const NOT_FOUND: u16 = 404;
+    const SERVER_ERROR: u16 = 500;
+
     struct Rig {
         api: FakeCoreApi,
         host: Host,
         downloads: DownloadStore,
+        keeper: LibraryKeeper,
         _stream: DownloadStream,
     }
 
@@ -121,11 +148,12 @@ mod tests {
         let downloads = DownloadStore::default();
         let ws = WsManager::new(core.clone());
         let keeper = LibraryKeeper::new(in_memory_settings(), downloads.clone(), tree());
-        let stream = open_downloads(core, ws, host.clone(), downloads.clone(), keeper);
+        let stream = open_downloads(core, ws, host.clone(), downloads.clone(), keeper.clone());
         Rig {
             api,
             host,
             downloads,
+            keeper,
             _stream: stream,
         }
     }
@@ -172,7 +200,40 @@ mod tests {
         let example = serde_json::from_str(DOWNLOAD_QUEUE).unwrap();
         rig.api.answer_downloads(&example);
         rig.host.connect(LOCAL_CONNECTION_ID);
+        rig.keeper.library_is_unknown();
         wait(&rig.downloads, |d| !d.queue.jobs.is_empty()).await;
         assert_eq!(rig.api.calls_to(Method::Get, DOWNLOADS_PATH), 2);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_queue_that_could_not_be_read_is_asked_for_until_there_is_an_answer() {
+        let api = FakeCoreApi::new();
+        let refusals = Mutex::new(vec![SERVER_ERROR; 2]);
+        api.route_fn(Method::Get, DOWNLOADS_PATH, move |_| {
+            let refusal = refusals.lock().unwrap().pop();
+            let queue = ApiResult {
+                status: OK,
+                data: serde_json::from_str(DOWNLOAD_QUEUE).unwrap(),
+            };
+            let refused = refusal.map(|status| ApiError::new("not yet", status));
+            std::future::ready(refused.map_or(Ok(queue), Err))
+        });
+        let rig = open(api);
+        wait(&rig.downloads, |d| !d.queue.jobs.is_empty()).await;
+        assert_eq!(rig.api.calls_to(Method::Get, DOWNLOADS_PATH), 3);
+    }
+
+    #[tokio::test]
+    async fn a_host_that_became_older_has_no_downloads_and_no_stream() {
+        let rig = open(FakeCoreApi::with_examples().unwrap());
+        wait(&rig.downloads, |d| !d.queue.jobs.is_empty()).await;
+        let stream = rig.api.wait_stream(DOWNLOADS_PATH, 0).await;
+        rig.api
+            .route_error(Method::Get, DOWNLOADS_PATH, NOT_FOUND, "no such route");
+        rig.keeper.library_is_unknown();
+        wait(&rig.downloads, |d| d.queue.jobs.is_empty()).await;
+        while !stream.is_dropped() {
+            tokio::task::yield_now().await;
+        }
     }
 }

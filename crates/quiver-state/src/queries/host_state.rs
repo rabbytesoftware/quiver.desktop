@@ -4,7 +4,6 @@ use crate::domain::LOCAL_CONNECTION_ID;
 pub struct HostState {
     pub id: String,
     pub platform: Option<String>,
-    pub connected: u64,
 }
 
 impl Default for HostState {
@@ -12,7 +11,6 @@ impl Default for HostState {
         Self {
             id: LOCAL_CONNECTION_ID.into(),
             platform: None,
-            connected: 0,
         }
     }
 }
