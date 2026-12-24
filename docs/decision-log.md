@@ -813,8 +813,8 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   without the focus (`set_focus_on_map`), so an alert about a download that failed in the background doesn't jump in
   front of what the person types elsewhere. A plain `present` isn't enough: it sends no time, and openbox, xfwm4 and
   Metacity then give the focus. xfwm4 gives it to every modal window, so such a dialog isn't modal. The shield keeps
-  its window from the person anyway. The dialog gets the focus when its window is activated or the shield is clicked,
-  but not from the wheel.
+  its window from the person anyway. A window whose id isn't found can't be asked, so its dialog takes the keyboard.
+  The dialog gets the focus when its window is activated or the shield is clicked, but not from the wheel.
 - Text composed by an input method goes past GPUI's key events straight to the focused field. So nothing in a window
   holds the focus while it has an alert. `AlertGuard` remembers where it was and returns it afterwards, unless the
   answer moved it, and dialogs inside the window take none meanwhile.
