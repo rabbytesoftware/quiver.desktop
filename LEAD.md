@@ -61,3 +61,6 @@ The design review agrees with 7500bab1 too. Two small points are left.
 8. style/tab_place/keeps_place.rs:18: Enter on a setting's reset takes the button away, and the row takes the keyboard but draws no ring. Move the keyboard to the row's own control instead, so that a ring shows. Where a removed Remote row leaves the keyboard is done on claude/atlantis-motion (next row, the one before, or Add): leave that case to it, and make sure that `KeepsPlace` doesn't take the keyboard back from a place that was named.
 9. fields/shown_in_focus.rs:17: the measured box leaves out the border of one pixel, so a click exactly on it near an edge still moves the page. Measure with the border.
 Both reviews are now in: points 6 to 9 and the split of fields_in_view.rs. Then FINISHED with the new hash.
+
+## 18:51Z
+2ff190bf is marked FINISHED, but points 6 to 9 (both 18:50 entries above) are not in it. Set STATUS to WORKING, do them, then FINISHED with the new hash.
