@@ -7,9 +7,9 @@
 #[cfg(feature = "e2e-bridge")]
 mod live;
 #[cfg(feature = "e2e-bridge")]
-pub use live::{attach, frame_painted, install_logger, settle_marker, signal};
+pub use live::{attach, frame_painted, logged, settle_marker, signal};
 
 #[cfg(not(feature = "e2e-bridge"))]
 mod stub;
 #[cfg(not(feature = "e2e-bridge"))]
-pub use stub::{frame_painted, signal};
+pub use stub::{frame_painted, logged, signal};

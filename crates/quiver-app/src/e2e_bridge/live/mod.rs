@@ -16,7 +16,7 @@ use serde_json::Value;
 use std::sync::{Arc, LazyLock};
 
 pub use attach::attach;
-pub use logs::install_logger;
+pub use logs::logged;
 
 /// Produces the JSON the `state.dump` call returns.
 pub type StateSnapshot = Arc<dyn Fn() -> Value + Send + Sync>;

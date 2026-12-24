@@ -39,7 +39,7 @@ The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`,
 | `src-tauri/src/release/*`, `build.rs` | `quiver-release` |
 | `src-tauri/src/fdlimit`, window config | `quiver-platform`, `quiver-app/src/window` |
 | `src-tauri/src/menu.rs` | `quiver-app/src/menu`, `quiver-app/src/services/native_menu` |
-| `src-tauri/src/lib.rs` (setup, shutdown) | `quiver-app/src/services/lifecycle/`, `main.rs` |
+| `src-tauri/src/lib.rs` (setup, shutdown, log) | `quiver-app/src/services/lifecycle/`, `main.rs`, `quiver-app/src/logging/` |
 | `src/lib/core-store/*`, `src/lib/*` data layer | `quiver-state` (`domain`, `dto`, `store`, `listeners`, `queries`, `persistence`) |
 | `src/index.css` tokens | `quiver-theme` |
 | `src/components/ui/*` (Coss) | `quiver-ui` |
@@ -154,6 +154,31 @@ time. Each file is synced before it replaces the last one.
 The window's thread isn't a thread of the async runtime. `app::run` enters the runtime for its whole life, so a
 `tokio::spawn` that a view reaches without a handle doesn't stop the app. GPUI has no HTTP client of its own, so
 `app::run` gives it one for remote images.
+
+## The log
+
+`quiver-app/src/logging` is the only logger. `main` starts it before anything else, so every line of `log::` and every
+panic ends up in one file:
+
+| System | File |
+| --- | --- |
+| macOS | `~/Library/Logs/com.rabbytesoftware.quiver/quiver.log` |
+| Windows | `%LOCALAPPDATA%\com.rabbytesoftware.quiver\logs\quiver.log` |
+| Linux | `$XDG_STATE_HOME/com.rabbytesoftware.quiver/quiver.log`, or under `~/.local/state` when it isn't set |
+
+- A file goes up to 5 MB, then it becomes `quiver.old.log` and replaces the one that had that name. On macOS and Linux
+  only the person's account can read them. On Windows the folder's own rights see to that.
+- The crates of Quiver are kept from info up, or from debug up with `QUIVER_LOG=debug`. Other crates only from warning
+  up. A line of quiver.core that starts with `[core]` counts as one of Quiver's.
+- `WaitingLines` holds up to 1024 lines for the thread that writes them. When it is full, or when the file can't be
+  written, lines are lost and the next line that is written says how many. Nobody waits for the disk, except at the
+  end: quitting waits up to a second for the lines that are left.
+- A panic waits the same second for the lines before it. Then the thread that panics writes its own line to the file
+  itself, without the queue or the writing thread.
+- `logging/cleaning` goes over every text before it is kept: who and what is in an address, the values of names like
+  `token` or `password`, tokens, values that an error quotes, and the content of a page. It is a net under the rule and
+  not the rule. A line must not name a token, a variable's value, an address as a person typed it, or a page's content.
+- The E2E bridge hears the same cleaned lines through `e2e_bridge::logged`, which does nothing in a release.
 
 ## Arrows in quiver-state
 

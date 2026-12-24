@@ -101,7 +101,7 @@ Source of truth: `crates/quiver-e2e/src/protocol.rs` and `server.rs`.
 | `wait.signal` | `{signal, timeout_ms}` | waits for a named, latched app signal. Never a sleep; error `-32001` on timeout |
 | `wait.node` | `{id? , prefix?, label_contains?, state_contains?, y_lt?, y_gt?, enabled?, present, timeout_ms}` | waits for an element matching the filter to appear (or, with `present: false`, for none to match); returns the node |
 | `state.dump` | | JSON snapshot of the app state |
-| `logs.recent` | `{n}` | last `n` log lines |
+| `logs.recent` | `{n}` | last `n` lines of the app's log, as they are in its file |
 | `window.screenshot` | | `{png_base64}` |
 | `window.resize` | `{width, height}` | `{}` |
 

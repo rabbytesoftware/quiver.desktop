@@ -366,3 +366,15 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - On Linux a `blob:` download starts as a page load. wry's navigation handler can only allow or refuse one, so Quiver
   answers WebKitGTK's `decide-policy` itself and turns a page's own `blob:` into a download.
 - Quiver could fetch a file from the arrow's own address itself where WebKit can't. That isn't built.
+
+## 2026-12-24 — Quiver writes its own log file
+
+- No crate for it. `fern` and `simplelog` don't clean a line, `flexi_logger` and `tracing-appender` bring a date library
+  or a second way to log, and the part that is hard, what a line may say, would have been ours anyway.
+- The file is opened again for each batch of lines. So it comes back when a person deletes it, two running Quivers can
+  share it, and Windows can rename it.
+- A line is cleaned before it waits, not when it is written, so nothing secret stays in memory for it and the E2E bridge
+  gets the same text. A text is cut at 8 KiB first, so the cleaning costs next to nothing.
+- After `password:` one word is hidden even in a sentence, such as `password: No such file`. An error that misses a word
+  can still be read, and a password in a log can't be taken back.
+- An address loses its query as a whole. Which parts of it are harmless is something only the server knows.

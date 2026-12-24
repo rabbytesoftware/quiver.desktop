@@ -3,25 +3,22 @@
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use quiver_app::services::AppServices;
-use quiver_app::{app, demo};
+use quiver_app::services::{AppServices, Error};
+use quiver_app::{app, demo, display, logging, window};
+
+const DEMO: &str = "--demo";
 
 fn main() -> ExitCode {
-    quiver_app::display::use_x11();
-    quiver_app::window::prepare();
-    let demo_mode = std::env::args().any(|arg| arg == "--demo");
-    let started = if demo_mode {
-        match tokio::runtime::Builder::new_multi_thread()
-            .enable_all()
-            .build()
-        {
-            Ok(runtime) => demo::services(Box::leak(Box::new(runtime))),
-            Err(err) => Err(quiver_app::services::Error::Runtime(err.to_string())),
-        }
-    } else {
-        AppServices::start().map(Arc::new)
-    };
-    match started {
+    logging::start();
+    display::use_x11();
+    window::prepare();
+    let code = run(std::env::args().any(|arg| arg == DEMO));
+    log::logger().flush();
+    code
+}
+
+fn run(demo_mode: bool) -> ExitCode {
+    match services(demo_mode) {
         Ok(services) => {
             app::run(
                 services,
@@ -31,8 +28,20 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(err) => {
+            log::error!("quiver could not start: {err}");
             eprintln!("quiver could not start: {err}");
             ExitCode::FAILURE
         }
     }
+}
+
+fn services(demo_mode: bool) -> Result<Arc<AppServices>, Error> {
+    if !demo_mode {
+        return AppServices::start().map(Arc::new);
+    }
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|err| Error::Runtime(err.to_string()))?;
+    demo::services(Box::leak(Box::new(runtime)))
 }

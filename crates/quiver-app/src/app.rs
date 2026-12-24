@@ -22,6 +22,7 @@ pub fn run(
         .with_assets(quiver_ui::assets())
         .with_http_client(http)
         .run(move |cx| {
+            cx.on_app_quit(|_| async { log::logger().flush() }).detach();
             let model = AppModel::install(cx, services, demo);
             if let Some(seed) = seed {
                 seed(model.read(cx));
