@@ -6,3 +6,12 @@ On d22354a4. A review of it is being read now; meanwhile:
 J6. docs/decision-log.md:729 says "at most 0.6 ms ... 1 ms", but those are medians and samples reached 6.3 ms. Say what was measured.
 J7. The flight back is tested from the Library only. When the list it goes back to is still loading, does a card fly to nowhere, or none at all? Test it for Home, Library, Search and the category grids, and mend what is wrong.
 The two rows with "..." in the large card stay.
+
+## 18:48Z
+From the rules review of d22354a4. Fix each, with a test where it behaves. Paths under crates/quiver-app/src/ unless they start with quiver-.
+J8. Tests whose first wait is `core.wait_call(..)` or `events.recv()` never call `learn`, so they can still hang on the lost wake-up that 3fb615b2 describes: views/removal/tests.rs:71,82,108, views/tiles/tests.rs:68, views/downloads/tests.rs:89, views/home/parts/featured.rs:148, views/settings/parts/updates/rows.rs:180, arrow_windows/hosting/tests.rs:161,226. Learn the waker where the test app is built, so that every test has it, also those that come with the parts still to be joined. Then docs/decision-log.md:750 is true.
+J9. views/arrow_page/mod.rs:141-151 (`unread`) and shown_arrow.rs:167-170: after a switch of host on an open page, the card of the other host is drawn under the new one until it answers. Keep the host in `OpenedCard` and use the card only on that host.
+J10. `filling()` exists three times (quiver-ui/src/tiles/tile_art.rs:243, large/large_art.rs:115, flying/flying_art.rs:113), and so does the mark of an arrow (tile_art.rs:133, large_art.rs:53, flying_art.rs:38). One of each.
+J11. tile_art.rs:107: `Oklch::new(0.45, 0.17, ..)` in `letter_ink` needs names again.
+J12. model/app_model.rs:141-153: `visit` changes the history and answers whether it did. Split the question from the change.
+A design review is still being read; its points may follow.
