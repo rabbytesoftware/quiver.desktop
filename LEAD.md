@@ -122,3 +122,14 @@ needs_attention.rs: put `arrow.notice` and the picture after the refused Stop ba
 When the whole run has ended, before FINISHED, read the note of 21:37Z above again, both parts:
 - crates/quiver-e2e/tests/scenarios/core/needs_attention.rs at c4462b0a checks for "lost track". That is the standing line, there before the press too, so the scenario must not accept it. Check the reason of the refused Stop; it stays red until the app tells it.
 - The row after a rolled-back swap: answer in STATUS.md whether it still happens, with what is asked there, including the try with two releases on the same commit.
+
+## 22:18Z
+13b77cbe is reviewed and gets joined. Your question: two releases from one commit are two releases, as Core has it; Settings is mended so. On top of 13b77cbe, as a small later state:
+1. core/needs_attention.rs:60 waits to see `stopping`, which can pass before anybody looks. Drop that wait, the refused run in Core proves the press.
+2. core/update_core.rs:106 and 110 take any text for the reason. Ask for the checksum's reason, as needs_attention does for its own.
+3. version_picker.rs:43 only shows that the picker lists what Core offers. Add that the picked channel is the one that gets added (the row's selector and the version that is installed), and in Settings that Switch goes to the picked one.
+4. A scenario for a version switch that waits for a program that runs: the list of downloads says "Waiting for <name> to close", and it goes on by itself once the program ends. Core's field is `waiting_for`; the text comes with the joined Desktop. Write it against those and keep it apart until both are named here.
+5. docker/e2e/Dockerfile: rustup by a fixed version with its checksum, and a fixed Rust, the one the workspace names; the Go archive with its checksum; noVNC by commit; ubuntu by digest. scenarios/build.sh:98 with `--locked`. docker-compose.yml: say it when ../quiver.chat is missing, instead of an empty folder made by Docker.
+6. `tell_when_announced` (services/backend.rs) has no test.
+7. support/arrows.rs, support/core_update.rs and quiver-e2e/src/protocol.rs: one type in each file.
+FINISHED with the hash, the scenarios you touched run ten times each.
