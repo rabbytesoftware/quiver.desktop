@@ -40,6 +40,10 @@ impl Rig {
     fn known(&self) -> BTreeSet<String> {
         self.saved.read_host(HOST).unwrap().library
     }
+
+    fn held_versions(&self) -> BTreeSet<String> {
+        self.saved.read_host(HOST).unwrap().held
+    }
 }
 
 fn filled(password: &str) -> BTreeMap<String, String> {
@@ -85,7 +89,103 @@ fn a_removed_version_keeps_its_values_while_another_is_there() {
     rig.read(&[NIGHTLY], &[]);
     assert_eq!(rig.held(GAME), filled("one"));
     assert_eq!(rig.held(NIGHTLY), filled("two"));
+    assert_eq!(rig.known(), library(&[NIGHTLY]));
+    assert_eq!(rig.held_versions(), library(&[GAME]));
+    rig.read(&[GAME, NIGHTLY], &[]);
+    assert_eq!(rig.held(GAME), filled("one"));
     assert_eq!(rig.known(), library(&[GAME, NIGHTLY]));
+    assert_eq!(rig.held_versions(), library(&[]));
+}
+
+#[test]
+fn a_held_version_does_not_hold_up_the_switch_of_another() {
+    let rig = rig();
+    rig.read(&[GAME, NIGHTLY], &[]);
+    rig.fill(GAME, "one");
+    rig.fill(NIGHTLY, "two");
+    rig.read(&[NIGHTLY], &[]);
+    rig.read(&[BETA], &[]);
+    assert_eq!(rig.held(BETA), filled("two"));
+    assert_eq!(rig.held(NIGHTLY), values(&[]));
+    assert_eq!(rig.held(GAME), filled("one"));
+    assert_eq!(rig.held_versions(), library(&[GAME]));
+}
+
+#[test]
+fn a_version_added_later_does_not_take_over_what_is_held() {
+    let rig = rig();
+    rig.read(&[GAME, NIGHTLY], &[]);
+    rig.fill(GAME, "one");
+    rig.fill(NIGHTLY, "two");
+    rig.read(&[NIGHTLY], &[]);
+    rig.read(&[NIGHTLY, BETA], &[]);
+    assert_eq!(rig.held(BETA), values(&[]));
+    assert_eq!(rig.held(GAME), filled("one"));
+    assert_eq!(rig.held_versions(), library(&[GAME]));
+}
+
+#[test]
+fn a_held_version_goes_with_the_last_one_even_when_that_was_removed_live() {
+    let rig = rig();
+    rig.read(&[GAME, NIGHTLY, OTHER], &[]);
+    rig.fill(GAME, "one");
+    rig.read(&[NIGHTLY, OTHER], &[]);
+    rig.saved.forget(HOST, NIGHTLY).unwrap();
+    rig.read(&[OTHER], &[]);
+    assert_eq!(rig.held(GAME), values(&[]));
+    assert_eq!(rig.held_versions(), library(&[]));
+    assert_eq!(rig.secrets.all(), BTreeMap::new());
+}
+
+#[test]
+fn a_held_version_that_is_forgotten_or_moved_is_no_longer_held() {
+    let forget = |rig: &Rig| rig.saved.forget(HOST, GAME);
+    let carry = |rig: &Rig| rig.saved.move_to(HOST, GAME, BETA);
+    for change in [&forget as &dyn Fn(&Rig) -> crate::Result<()>, &carry] {
+        let rig = rig();
+        rig.read(&[GAME, NIGHTLY], &[]);
+        rig.fill(GAME, "one");
+        rig.read(&[NIGHTLY], &[]);
+        assert_eq!(rig.held_versions(), library(&[GAME]));
+        change(&rig).unwrap();
+        assert_eq!(rig.held_versions(), library(&[]));
+    }
+}
+
+#[test]
+fn a_version_missing_beside_a_switch_on_its_way_is_held() {
+    let rig = rig();
+    rig.read(&[GAME, NIGHTLY], &[]);
+    rig.fill(GAME, "one");
+    rig.fill(NIGHTLY, "two");
+    let job = DownloadJob {
+        namespace: GAME.into(),
+        switch_to: Some(BETA.into()),
+        ..DownloadJob::default()
+    };
+    rig.read(&[BETA], &[job]);
+    assert_eq!(rig.held(BETA), values(&[]));
+    assert_eq!(rig.held(GAME), filled("one"));
+    assert_eq!(rig.held(NIGHTLY), filled("two"));
+    assert_eq!(rig.known(), library(&[GAME, BETA]));
+    assert_eq!(rig.held_versions(), library(&[NIGHTLY]));
+}
+
+#[test]
+fn a_file_from_before_these_sets_reads_and_loses_nothing() {
+    let kept =
+        json!({GAME: {"values": {"PORT": "1"}, "keychain": {}, "allowed": {}, "switched": false}});
+    for before in [
+        json!({"arrows": kept, "to_delete": []}),
+        json!({"arrows": kept, "to_delete": [], "library": [GAME]}),
+    ] {
+        let rig = rig();
+        rig.file.write(HOST, before).unwrap();
+        assert_eq!(rig.held(GAME), values(&[("PORT", "1")]));
+        rig.read(&[GAME], &[]);
+        rig.read(&[NIGHTLY], &[]);
+        assert_eq!(rig.held(NIGHTLY), values(&[("PORT", "1")]));
+    }
 }
 
 #[test]

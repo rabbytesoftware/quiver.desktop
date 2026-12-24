@@ -25,6 +25,8 @@ fn move_arrow(
     from: &str,
     to: &str,
 ) {
+    saved.held.remove(from);
+    saved.held.remove(to);
     if saved.library.remove(from) {
         saved.library.insert(to.into());
     }
@@ -69,6 +71,7 @@ impl SavedSettings {
     ) -> crate::Result<()> {
         self.change_host(host, |saved| {
             saved.library.remove(arrow);
+            saved.held.remove(arrow);
             let Some(removed) = saved.arrows.remove(arrow) else {
                 return;
             };

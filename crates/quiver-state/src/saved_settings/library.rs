@@ -15,27 +15,26 @@ fn is_moving(
     job.switch_to.is_some() && job.namespace == arrow && !has_ended
 }
 
-fn missing_by_bare_name(
-    known: &BTreeSet<String>,
-    library: &BTreeSet<String>,
-) -> BTreeMap<String, Vec<String>> {
-    let mut missing: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for arrow in known.difference(library) {
-        let bare = bare_namespace(arrow).to_string();
-        missing.entry(bare).or_default().push(arrow.clone());
-    }
-    missing
+fn versions_of(
+    arrows: &BTreeSet<String>,
+    bare: &str,
+) -> BTreeSet<String> {
+    arrows
+        .iter()
+        .filter(|arrow| bare_namespace(arrow) == bare)
+        .cloned()
+        .collect()
 }
 
-fn new_under<'a>(
-    bare: &str,
-    known: &'a BTreeSet<String>,
-    library: &'a BTreeSet<String>,
-) -> Vec<&'a String> {
-    library
-        .difference(known)
-        .filter(|arrow| bare_namespace(arrow) == bare)
+fn bare_names(arrows: &BTreeSet<String>) -> BTreeSet<String> {
+    arrows
+        .iter()
+        .map(|arrow| bare_namespace(arrow).to_string())
         .collect()
+}
+
+fn the_only(arrows: &BTreeSet<String>) -> Option<&String> {
+    arrows.first().filter(|_| arrows.len() == 1)
 }
 
 impl SavedSettings {
@@ -61,6 +60,7 @@ impl SavedSettings {
                 .into_iter()
                 .partition(|(arrow, _)| is_version(arrow));
             saved.arrows = kept;
+            saved.held.retain(|arrow| !is_version(arrow));
             let gone: BTreeMap<_, _> = gone;
             for arrow in gone.into_values() {
                 saved.discard(host, arrow);
@@ -70,29 +70,50 @@ impl SavedSettings {
         Ok(())
     }
 
-    fn follow_missing(
+    fn clear_switch<'a>(
         &self,
         host: &str,
-        bare: &str,
-        missing: Vec<String>,
+        missing: &'a BTreeSet<String>,
+        new: &'a BTreeSet<String>,
+    ) -> crate::Result<Option<(&'a str, &'a str)>> {
+        let (Some(from), Some(to)) = (the_only(missing), the_only(new)) else {
+            return Ok(None);
+        };
+        let is_taken = self.holds(&self.read_host(host)?, host, to);
+        Ok((!is_taken).then_some((from, to)))
+    }
+
+    fn hold_what_has_values(
+        &self,
+        host: &str,
+        missing: &BTreeSet<String>,
+    ) -> crate::Result<()> {
+        let saved = self.read_host(host)?;
+        let with_values = missing
+            .iter()
+            .filter(|arrow| self.holds(&saved, host, arrow))
+            .cloned();
+        let held: Vec<String> = with_values.collect();
+        self.change_host(host, |saved| saved.held.extend(held))
+    }
+
+    fn follow_versions(
+        &self,
+        host: &str,
         library: &BTreeSet<String>,
-    ) -> crate::Result<Vec<String>> {
-        if !library.iter().any(|arrow| bare_namespace(arrow) == bare) {
-            self.forget_every_version(host, bare)?;
-            return Ok(Vec::new());
+        bare: &str,
+    ) -> crate::Result<()> {
+        let there = versions_of(library, bare);
+        if there.is_empty() {
+            return self.forget_every_version(host, bare);
         }
         let saved = self.read_host(host)?;
-        let new = new_under(bare, &saved.library, library);
-        if let ([from], [to]) = (missing.as_slice(), new.as_slice()) {
-            if !self.holds(&saved, host, to) {
-                self.move_to(host, from, to)?;
-                return Ok(Vec::new());
-            }
+        let missing = &versions_of(&saved.library, bare) - &there;
+        let new = &(&there - &saved.library) - &saved.held;
+        match self.clear_switch(host, &missing, &new)? {
+            Some((from, to)) => self.move_to(host, from, to),
+            None => self.hold_what_has_values(host, &missing),
         }
-        Ok(missing
-            .into_iter()
-            .filter(|arrow| self.holds(&saved, host, arrow))
-            .collect())
     }
 
     pub fn keep_library(
@@ -101,16 +122,21 @@ impl SavedSettings {
         library: &BTreeSet<String>,
         jobs: &[DownloadJob],
     ) -> crate::Result<()> {
-        let known = self.read_host(host)?.library;
-        let mut kept = library.clone();
-        for (bare, missing) in missing_by_bare_name(&known, library) {
-            let is_on_its_way = |arrow: &String| jobs.iter().any(|job| is_moving(job, arrow));
-            if missing.iter().any(is_on_its_way) {
-                kept.extend(missing);
-                continue;
-            }
-            kept.extend(self.follow_missing(host, &bare, missing, library)?);
+        let saved = self.read_host(host)?;
+        let is_on_its_way = |arrow: &&String| jobs.iter().any(|job| is_moving(job, arrow));
+        let missing = &saved.library - library;
+        let waiting: BTreeSet<String> = missing.iter().filter(is_on_its_way).cloned().collect();
+        let undecided = bare_names(&waiting);
+        for bare in &bare_names(&(&missing | &saved.held)) - &undecided {
+            self.follow_versions(host, library, &bare)?;
         }
-        self.change_host(host, |saved| saved.library = kept)
+        for bare in &undecided {
+            let beside = &versions_of(&missing, bare) - &waiting;
+            self.hold_what_has_values(host, &beside)?;
+        }
+        self.change_host(host, |saved| {
+            saved.held = &saved.held - library;
+            saved.library = library | &waiting;
+        })
     }
 }
