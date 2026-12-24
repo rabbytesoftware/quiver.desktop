@@ -61,8 +61,7 @@ pub fn core_app_saving(
     cx: &mut TestAppContext,
 ) -> (Entity<AppModel>, FakeCoreApi) {
     cx.executor().allow_parking();
-    let runtime = Box::leak(Box::new(tokio::runtime::Runtime::new().unwrap()));
-    let mut services = crate::demo::testing::demo_services(runtime, cx);
+    let mut services = crate::demo::testing::demo_services(cx);
     let core = core_with_the_game();
     let api: Arc<dyn CoreApi> = Arc::new(core.clone());
     let wired = Arc::get_mut(&mut services).unwrap();

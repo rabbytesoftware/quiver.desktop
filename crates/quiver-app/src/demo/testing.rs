@@ -1,9 +1,11 @@
+mod demo_runtime;
+
 use std::sync::Arc;
 
 use gpui::{Entity, Global, TestAppContext};
 use tempfile::TempDir;
-use tokio::runtime::Runtime;
 
+use self::demo_runtime::DemoRuntime;
 use crate::model::AppModel;
 use crate::services::AppServices;
 
@@ -11,22 +13,17 @@ struct DemoFolder(TempDir);
 
 impl Global for DemoFolder {}
 
-pub fn demo_services(
-    runtime: &'static Runtime,
-    cx: &mut TestAppContext,
-) -> Arc<AppServices> {
+pub fn demo_services(cx: &mut TestAppContext) -> Arc<AppServices> {
+    let runtime = DemoRuntime::new();
     let folder = DemoFolder(TempDir::new().expect("folder"));
-    let services = super::services(runtime, folder.0.path()).expect("services");
+    let services = super::services(runtime.get(), folder.0.path()).expect("services");
+    cx.on_quit(move || drop(runtime));
     cx.update(|cx| cx.set_global(folder));
     services
 }
 
 pub fn demo_app(cx: &mut TestAppContext) -> Entity<AppModel> {
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()
-        .expect("runtime");
-    let services = demo_services(Box::leak(Box::new(runtime)), cx);
+    let services = demo_services(cx);
     cx.update(|cx| {
         let app = AppModel::install(cx, services, true);
         super::seed(app.read(cx));

@@ -705,3 +705,12 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 - After `password:` one word is hidden even in a sentence, such as `password: No such file`. An error that misses a word
   can still be read, and a password in a log can't be taken back.
 - An address loses its query as a whole. Which parts of it are harmless is something only the server knows.
+
+## 2026-12-24 — A test of the app ends its own runtime
+
+- A test of a view once got the theme from before its last press. No press missed and no save overtook another: a save
+  writes at once, under a lock. The save had failed, because the process had no descriptor left. Every test kept its
+  tokio runtime until the process ended, about a thousand threads and as many descriptors in one run.
+- `demo_services` gives each test a `DemoRuntime`, which ends when GPUI's test context quits. A whole run now has about
+  thirty descriptors open at most, so it also fits in the 256 a Mac gives a process.
+- A test that counts what was asked on another thread first waits until it hears of it.
