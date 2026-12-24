@@ -14,19 +14,19 @@ pub(super) struct Toast {
 }
 
 impl AppModel {
-    pub fn show_toast(
+    fn show_and_then(
         &mut self,
         kind: ToastKind,
-        message: impl Into<SharedString>,
+        message: SharedString,
+        at_its_end: fn(&mut Self),
         cx: &mut Context<Self>,
     ) {
         let end = cx.spawn(async move |model, cx| {
             cx.background_executor().timer(SHOWN_FOR).await;
             let ended = model.update(cx, |model, cx| {
                 model.toast = None;
-                if let Some((kind, message)) = model.waiting_toasts.pop_front() {
-                    model.show_toast(kind, message, cx);
-                }
+                at_its_end(model);
+                model.show_waiting_toast(cx);
                 cx.notify();
             });
             if ended.is_err() {
@@ -35,10 +35,30 @@ impl AppModel {
         });
         self.toast = Some(Toast {
             kind,
-            message: message.into(),
+            message,
             _end: end,
         });
         cx.notify();
+    }
+
+    fn show_waiting_toast(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((kind, message)) = self.waiting_toasts.front().cloned() else {
+            return;
+        };
+        let leave_the_queue = |model: &mut Self| drop(model.waiting_toasts.pop_front());
+        self.show_and_then(kind, message, leave_the_queue, cx);
+    }
+
+    pub fn show_toast(
+        &mut self,
+        kind: ToastKind,
+        message: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_and_then(kind, message.into(), |_| {}, cx);
     }
 
     pub(super) fn show_toast_in_turn(
@@ -47,9 +67,9 @@ impl AppModel {
         message: String,
         cx: &mut Context<Self>,
     ) {
-        match self.toast {
-            Some(_) => self.waiting_toasts.push_back((kind, message.into())),
-            None => self.show_toast(kind, message, cx),
+        self.waiting_toasts.push_back((kind, message.into()));
+        if self.toast.is_none() {
+            self.show_waiting_toast(cx);
         }
     }
 
@@ -95,5 +115,25 @@ mod tests {
             Some((ToastKind::Error, "second".into()))
         );
         assert_eq!(shown_after(600, &app, cx), None);
+    }
+
+    #[gpui::test]
+    fn a_toast_that_waited_its_turn_and_was_cut_short_comes_again(cx: &mut TestAppContext) {
+        let app = demo_app(cx);
+        app.update(cx, |app, cx| {
+            for line in ["first", "second"] {
+                app.show_toast_in_turn(ToastKind::Error, line.into(), cx);
+            }
+        });
+        let first = Some((ToastKind::Error, "first".into()));
+        assert_eq!(shown_after(2000, &app, cx), first);
+        app.update(cx, |app, cx| app.show_toast(ToastKind::Success, "now", cx));
+        let now = Some((ToastKind::Success, "now".into()));
+        assert_eq!(shown_after(2000, &app, cx), now);
+        assert_eq!(shown_after(600, &app, cx), first);
+        assert_eq!(shown_after(2000, &app, cx), first);
+        let second = Some((ToastKind::Error, "second".into()));
+        assert_eq!(shown_after(600, &app, cx), second);
+        assert_eq!(shown_after(2600, &app, cx), None);
     }
 }

@@ -244,7 +244,8 @@ saved. What can't be set aside is never written over, and a file that can't be o
 about this file never quotes it, because errors go to the log and the file has the values of variables.
 
 A toast says once that the saved settings couldn't be read, and the library tells it in the same way.
-`model/unreadable.rs` shows the two one after the other.
+`model/unreadable.rs` shows the two one after the other. When another toast takes the place of one of them, it comes
+again after that.
 
 The clean-up never deletes a secret that a kept copy names, so its account waits on the list until the copy is gone. The
 file, its backup and the kept copies are for the person's own account only.
