@@ -395,7 +395,6 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - A page that closes still says which files it couldn't save, so a closed window's messages are heard until the page
   says that it is gone. That doesn't wait for a handler which wry may keep. What the engine breaks off because the page
   closes isn't told.
-
 - wry says rightly on macOS whether a download is whole. On Linux it says "failed" for every download after the first one
   that failed, so Quiver listens to each download itself. On Windows wry hides WebView2's own window for downloads
   (`SetHandled(true)`) and can't be told not to, so Quiver doesn't use wry's handlers there and answers WebView2 itself.
@@ -790,9 +789,10 @@ for a window in the corner of the screen, and what the compositor makes of it is
 on Windows. The kit has the request and `ask_first`, the app installs `NativeAlert`, and tests install one that records.
 
 - GPUI 0.2.2 can't say which X11 window is its own: asking for the handle ends Quiver. So on Linux every window's X11 id
-  is looked up once when it opens: the new one of this process that has the class GPUI's windows get. `X11Windows` keeps
-  it for the alerts and for an arrow's page. The lookup goes through `x11rb` and not Xlib, whose own answer to a window
-  that closes meanwhile is to end the process. A window whose id isn't found gets an alert that doesn't lie over it.
+  is looked up once when it opens: the newest of this process, by its number, that has the class GPUI's windows get.
+  `X11Windows` keeps it for the alerts and for an arrow's page. The lookup goes through `x11rb` and not Xlib, whose own
+  answer to a window that closes meanwhile is to end the process. A window whose id isn't found gets an alert that
+  doesn't lie over it.
 - A window asks one question at a time, and the question ends with its window, which means Cancel.
 - GTK's dialog doesn't keep clicks from a window of GPUI, and openbox and xfwm4 don't either: each click on Remove
   opened one more alert. So `WindowShield` lays an invisible X11 window over the one behind the alert, an arrow's page

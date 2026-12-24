@@ -169,7 +169,7 @@ fn lay_over(
 ) {
     let window = dialog.window().and_downcast::<gdkx11::X11Window>();
     let Some(id) = window.and_then(|window| window.xid().try_into().ok()) else {
-        return;
+        return log::warn!("an alert has no X11 window to lay over another");
     };
     dialog.display().sync();
     if let Err(error) = keep_over(id, parent) {
