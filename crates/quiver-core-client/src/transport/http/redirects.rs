@@ -1,10 +1,36 @@
 use http::header::LOCATION;
-use http::{HeaderMap, HeaderValue};
+use http::{HeaderMap, HeaderValue, StatusCode};
 use reqwest::redirect::Policy;
 use url::{Position, Url};
 
+use super::is_https;
+
 const ARROW_PAGES: &str = "/v0/ui/";
 const MOST_REDIRECTS: usize = 10;
+
+pub(crate) const MOVES: [StatusCode; 4] = [
+    StatusCode::MOVED_PERMANENTLY,
+    StatusCode::FOUND,
+    StatusCode::TEMPORARY_REDIRECT,
+    StatusCode::PERMANENT_REDIRECT,
+];
+
+pub(super) fn is_a_move_to_https(
+    core: &str,
+    status: StatusCode,
+    headers: &HeaderMap,
+) -> bool {
+    let core = Url::parse(core)
+        .ok()
+        .filter(|core| !is_https(core.as_str()));
+    let location = headers
+        .get(LOCATION)
+        .and_then(|location| Url::parse(location.to_str().ok()?).ok());
+    MOVES.contains(&status)
+        && core.zip(location).is_some_and(|(core, location)| {
+            is_https(location.as_str()) && location.host() == core.host()
+        })
+}
 
 pub(super) fn policy(core: &str) -> Policy {
     let core = Url::parse(core).ok();
@@ -123,6 +149,28 @@ mod tests {
         let location = response.headers().get(LOCATION);
         let location = location.map(|location| location.to_str().unwrap());
         (response.status().as_u16(), location)
+    }
+
+    #[test]
+    fn only_a_redirect_of_the_same_host_from_http_to_https_is_a_move() {
+        for (core, status, location, wanted) in [
+            ("http://h:1", 301, "https://h/v0/arrow", true),
+            ("http://h", 302, "https://H:8443/", true),
+            ("http://h", 307, "https://h", true),
+            ("http://h", 308, "https://h/x", true),
+            ("http://h", 303, "https://h/x", false),
+            ("http://h", 200, "https://h/x", false),
+            ("http://h", 301, "https://other/x", false),
+            ("http://h", 301, "http://h/x", false),
+            ("http://h", 301, "/x", false),
+            ("https://h", 301, "https://h/x", false),
+        ] {
+            let mut headers = HeaderMap::new();
+            headers.insert(LOCATION, HeaderValue::from_str(location).unwrap());
+            let status = StatusCode::from_u16(status).unwrap();
+            let is_a_move = is_a_move_to_https(core, status, &headers);
+            assert_eq!(is_a_move, wanted, "{core} {status} {location}");
+        }
     }
 
     #[tokio::test]

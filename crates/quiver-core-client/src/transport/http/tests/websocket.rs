@@ -180,21 +180,13 @@ async fn open_ws_with_an_invalid_token_is_a_protocol_error() {
 
 // ── Request timeouts (finding B) ─────────────────────────────────────────
 
-/// `reqwest::Client::new()` sets no timeouts at all, so a peer that accepts
-/// a connection and then never answers pinned the calling task — and its
-/// socket — for the life of the app. `RemoteConnection::start` is one such
-/// caller, and it used to run under `ConnectionManager`'s write lock.
-///
-/// Without `REQUEST_TIMEOUT` this test does not fail, it HANGS, so the
-/// assertion is wrapped in a wait an order of magnitude longer than the
-/// (cfg(test)-shortened) bound it is checking.
 #[tokio::test]
 async fn a_peer_that_accepts_and_then_says_nothing_ends_at_the_request_timeout() {
     let _serialised = crate::FD_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
-    let t = HttpTransport::new(format!("http://{addr}"), None);
+    let t = HttpTransport::limited(format!("http://{addr}"), None, SHORT);
 
     // Accept and hold: the connection stays open, and nothing is ever
     // written back.
@@ -216,32 +208,11 @@ async fn a_peer_that_accepts_and_then_says_nothing_ends_at_the_request_timeout()
     held.abort();
 }
 
-/// The whole-request bound has to stay ABOVE the proxy's own 300s ceiling,
-/// or it silently truncates every long proxied request to whatever it is —
-/// the proxy would never get to return its own marked 504, and the frontend
-/// would see an unmarked failure it does not retry. Checked on the real
-/// constants, not the shortened test ones.
 #[test]
-fn the_request_timeout_does_not_undercut_the_proxys_own_ceiling() {
-    // Re-stated rather than imported: `proxy::PROXY_TIMEOUT` is shortened
-    // under cfg(test) too, so importing it would compare two test values
-    // and prove nothing about what ships.
+fn the_request_limit_does_not_undercut_the_proxys_own_ceiling() {
     const PROXY_CEILING: Duration = Duration::from_secs(300);
-
-    assert!(
-        SHIPPED_REQUEST_TIMEOUT > PROXY_CEILING,
-        "a request timeout at or below the proxy's 300s ceiling makes the proxy's \
-			 own timeout unreachable: every long request would fail here instead, \
-			 unmarked, and the frontend does not retry an unmarked failure"
-    );
-    assert!(
-        SHIPPED_CONNECT_TIMEOUT < SHIPPED_REQUEST_TIMEOUT,
-        "the connect phase happens inside the request, so its bound must be tighter"
-    );
-    // The pair the client is actually built with keeps the same ordering,
-    // whichever pair cfg picks — otherwise a test could not tell which of
-    // the two fired.
-    assert!(CONNECT_TIMEOUT < REQUEST_TIMEOUT);
+    assert!(SHIPPED.request > PROXY_CEILING);
+    assert!(SHIPPED.connect < SHIPPED.request);
 }
 
 // ── WebSocket address resolution and TLS (finding E) ─────────────────────

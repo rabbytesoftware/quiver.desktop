@@ -1,5 +1,5 @@
 use super::*;
-use crate::remote::two_way_core::{moved_to_https, ok, Seen, TwoWayCore};
+use crate::remote::testing::{moved_to_https, ok, DownOrUp, Seen, TwoWayCore};
 use crate::transport::http::test_authority::{TestAuthority, KNOWN};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::block_in_place;
@@ -245,23 +245,17 @@ async fn a_saved_http_remote_that_moved_is_saved_and_reached_over_https_from_the
 #[tokio::test]
 async fn a_saved_http_remote_that_is_down_is_switched_to_and_reached_when_it_is_back() {
     let _serialised = crate::FD_TESTS.lock().await;
-    let is_up = Arc::new(AtomicBool::new(false));
-    let answers = Arc::clone(&is_up);
-    let core = TwoWayCore::start(&KNOWN, move |seen| match answers.load(Ordering::Relaxed) {
-        true => core_behind_https(seen),
-        false => String::new(),
-    })
-    .await;
+    let computer = DownOrUp::down().await;
     let h = local_harness();
-    let old = saved_remote(&h, core.address("http"));
+    let old = saved_remote(&h, computer.core.address("http"));
 
     h.manager.switch_connection(&old.id).await.unwrap();
     assert_eq!(active_id(&h.manager).await, old.id);
-    let while_down = asked(&core);
+    let while_down = asked(&computer.core);
     let health = ("http", "/v0/health".to_owned());
     assert!(while_down.iter().all(|seen| *seen == health));
 
-    is_up.store(true, Ordering::Relaxed);
+    computer.redirects_to_https();
     let request = ::http::Request::builder()
         .uri("quiver://localhost/v0/arrow")
         .body(Vec::new())
@@ -270,9 +264,9 @@ async fn a_saved_http_remote_that_is_down_is_switched_to_and_reached_when_it_is_
     let answer = transport.request(request).await.unwrap();
     assert_eq!(answer.status().as_u16(), 200);
     let saved = h.manager.remotes.all();
-    assert_eq!(saved[0].url, Some(core.address("https")));
+    assert_eq!(saved[0].url, Some(computer.core.address("https")));
     assert_eq!(h.manager.get_connections().await.connections[1], saved[0]);
-    assert!(!told_over_http(&core));
+    assert!(!told_over_http(&computer.core));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

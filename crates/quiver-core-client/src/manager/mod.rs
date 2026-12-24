@@ -14,7 +14,7 @@ use tokio::task::JoinHandle;
 
 use crate::bridge::WsBridgeManager;
 use crate::local::{self, LocalConfig, LocalConnection};
-use crate::remote::{redeem_pairing_code, settled_address, RemoteConnection};
+use crate::remote::{checked_address, redeem_pairing_code, RemoteConnection};
 use crate::self_announce::SelfAnnounce;
 use crate::stores::{SecretStore, SettingsStore};
 use crate::transport::http::HttpTransport;
@@ -155,7 +155,7 @@ impl ConnectionManager {
         url: String,
         code: String,
     ) -> Result<ConnectionConfig> {
-        let url = settled_address(&url).await?;
+        let url = checked_address(&url).await?;
         let device_id = device_id(self.deps.settings.as_ref())?;
         let pairing_probe = HttpTransport::new(url.clone(), None);
         let token = redeem_pairing_code(&pairing_probe, &code, &device_id, DEVICE_LABEL).await?;

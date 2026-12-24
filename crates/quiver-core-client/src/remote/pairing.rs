@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::transport::http::named;
 use crate::transport::Transport;
 use crate::{Error, Result};
 
@@ -40,7 +41,10 @@ pub async fn redeem_pairing_code(
         .body(body)
         .map_err(|e| Error::Pairing(format!("pairing: build request: {e}")))?;
 
-    let resp = transport.request(req).await.map_err(refused)?;
+    let resp = match transport.request(req).await {
+        Ok(resp) => resp,
+        Err(error) => return Err(refused(named(error).await)),
+    };
 
     if !resp.status().is_success() {
         return Err(Error::Pairing(format!(

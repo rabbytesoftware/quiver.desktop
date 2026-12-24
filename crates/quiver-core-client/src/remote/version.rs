@@ -3,6 +3,7 @@
 use ::http::{Request, Response};
 use serde::Deserialize;
 
+use crate::transport::http::named;
 use crate::transport::Transport;
 use crate::{Error, Result};
 
@@ -29,10 +30,13 @@ pub(super) async fn negotiate_version(transport: &dyn Transport) -> Result<Strin
         .uri("quiver://localhost/versions")
         .body(Vec::new())
         .map_err(|error| Error::Protocol(error.to_string()))?;
-    match transport.request(request).await {
-        Ok(answer) => Ok(version_in(&answer)),
-        Err(refused @ Error::Certificate { .. }) => Err(refused),
-        Err(_) => Ok(KNOWN[0].to_owned()),
+    let error = match transport.request(request).await {
+        Ok(answer) => return Ok(version_in(&answer)),
+        Err(error) => named(error).await,
+    };
+    match error {
+        Error::Certificate { .. } => Err(error),
+        _ => Ok(KNOWN[0].to_owned()),
     }
 }
 

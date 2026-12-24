@@ -241,34 +241,49 @@ Supersedes 2026-11-10. From the RFC of the new look:
 ## 2026-12-24 — A remote Core that moved from http to https
 
 - Before Quiver sends anything secret to an `http` or `tcp` remote, it asks `<address>/v0/health` without a token and
-  without following a redirect. That happens when a remote is added, before the pairing code is sent, and whenever Quiver
-  connects to a saved one, before its token is sent. `settled_address` in `quiver-core-client/src/remote/address.rs`
-  decides.
+  without following a redirect. That happens when a remote is added, before the pairing code is sent, and whenever
+  Quiver connects to a saved one, before its token is sent. `settled_address` in
+  `quiver-core-client/src/remote/address.rs` decides.
 - One answer moves a remote: a 301, 302, 307 or 308 to the same address over https. The host and the path must be the
-  same. The port is 443 when the old address had the default one, else the same port. Then the health check must
-  succeed over https with a valid certificate. The https address is used and saved before the token goes out, and
-  nothing brings it back to http.
+  same. The port is 443 when the old address had the default one, else the same port. Then the health check must succeed
+  over https with a valid certificate. The https address is used and saved before the token goes out, and nothing brings
+  it back to http.
 - No answer, an error, a redirect to another place: the address isn't settled, and nothing but the health check has been
   sent. When a remote is added, that ends it. A saved remote is switched to all the same and shows as disconnected, as
   one saved with https does.
 - Settling belongs to the transport of a saved `http` remote (`remote/settling_transport.rs`). Every request waits for
   it, requests that come together share one try, and the next request after a failed try starts another. So the streams
   that reconnect by themselves bring the connection back, and none of their tries carries a token before the address is
-  settled. When a Core that was used over http can't be reached any more, its address is settled again before the next
-  token. An https address is never asked over http again.
+  settled. After any error over http its address is settled again before the next token. An https address is never asked
+  over http again.
+- A Core can begin to redirect while Quiver is connected. The request that meets the redirect has carried its token over
+  http, and nothing can take that back; the next one asks for health without a token first. `HttpTransport` refuses a
+  301, 302, 307 or 308 from http to https on the same host with `Error::Moved`, for whole answers and streams, so the
+  https address never reaches a page either. A request that changes nothing is then sent once more to the settled
+  address. One that changes something isn't: an arrow's page may have done its work before it redirected.
+- A refused WebSocket upgrade counts as an error too, whatever the reason: the health check it costs is cheap.
 - The transport hands a new address to an `AddressBook`. The manager's one saves it before the token goes out, and tells
-  the screens once no switch is under way, so they get the right active connection. Every change of the saved remotes
-  is now made under one lock, because this one can come at any moment.
+  the screens once no switch is under way, so they get the right active connection. `SavedRemotes` owns the saved
+  remotes and the lock every change of them is made under, because this one can come at any moment.
+- A remote can be removed while a switch to it settles. The switch looks for its entry again before it puts the
+  connection in place, and ends with "not found" when it is gone.
 - https is never tried without a redirect. A Core that answers over http without one stays on http, as before.
 - What a person sees when the certificate isn't valid: "The certificate of <host> isn't valid", under the address in the
   dialog for a new remote and in the toast at a switch. The connection in use stays in use. That is so for an address
   saved with https too, which used to be switched to and shown as disconnected.
 - reqwest doesn't say that a certificate was the reason, and the text of the error differs per system. So after an error
-  of TLS `transport/http/failure.rs` makes a second handshake that accepts any certificate, sends nothing over it and
-  closes it. When that one succeeds, the certificate was the reason. It goes to the host itself, not through a proxy of
-  the system: when it can't get there, the certificate isn't named and the other text shows.
-- The tests run a server that speaks http and https on one port, with a certificate from an authority made for the
-  test. `web_client` trusts that authority in this crate's tests only. The check of the certificate stays on.
+  of TLS `transport/http/certificate.rs` makes two handshakes of its own and sends nothing over them. The certificate is
+  the reason only when the one that checks it is refused and the one that accepts any goes through. Each has 10 seconds
+  of its own, outside the time a health check has, so a slow computer isn't reported as down. They go to the host
+  itself, not through a proxy of the system: when they can't get there, the other text shows. They are made when a
+  connection is added, checked or switched to, not after every request.
+- The time a request, a connection attempt and a health check may take is handed in. Tests of a limit hand in a short
+  one and all others run with the shipped ones, so a slow machine doesn't fail them. A request may take 330 seconds,
+  more than the 300 of the proxy, or the proxy would never get to give its own answer.
+- `HttpTransport` leaves out the `Host` of a request it passes on. It names Quiver's own address, and a server that
+  hosts several names would take the request for another one.
+- The tests run a server that speaks http and https on one port, with a certificate from an authority made for the test.
+  `web_client` trusts that authority in this crate's tests only. The check of the certificate stays on.
 - `drain_request` reads a whole request before a test server answers. A socket closed with unread data is reset, and on
   Windows the client then loses the answer.
-- A pairing code is redeemed without a token, because the token it returns is the only one there will be.
+- A pairing code is redeemed without a token. There is none yet: the answer to the code is where the token comes from.

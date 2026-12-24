@@ -6,35 +6,11 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 use tokio_rustls::TlsAcceptor;
 
+use super::Seen;
 use crate::transport::http::test_authority::TestAuthority;
 use crate::transport::testing::drain_request;
 
 const FIRST_BYTE_OF_TLS: u8 = 0x16;
-
-#[derive(Clone, Debug)]
-pub(crate) struct Seen {
-    pub scheme: &'static str,
-    pub text: String,
-}
-
-impl Seen {
-    pub fn path(&self) -> &str {
-        self.text.split(' ').nth(1).unwrap()
-    }
-
-    pub fn host(&self) -> &str {
-        let mut lines = self.text.lines().filter_map(|line| line.split_once(": "));
-        let host = lines.find(|(name, _)| name.eq_ignore_ascii_case("host"));
-        host.unwrap().1
-    }
-
-    pub fn has(
-        &self,
-        text: &str,
-    ) -> bool {
-        self.text.to_lowercase().contains(text)
-    }
-}
 
 pub(crate) struct TwoWayCore {
     place: SocketAddr,
@@ -71,6 +47,10 @@ impl TwoWayCore {
         format!("{scheme}://{}", self.place)
     }
 
+    pub fn port(&self) -> u16 {
+        self.place.port()
+    }
+
     pub fn seen(&self) -> Vec<Seen> {
         self.seen.lock().unwrap().clone()
     }
@@ -80,25 +60,6 @@ impl Drop for TwoWayCore {
     fn drop(&mut self) {
         self.serving.abort();
     }
-}
-
-pub(crate) fn ok(body: &str) -> String {
-    let length = body.len();
-    format!("HTTP/1.1 200 OK\r\ncontent-length: {length}\r\nconnection: close\r\n\r\n{body}")
-}
-
-pub(crate) fn redirect(
-    status: u16,
-    to: &str,
-) -> String {
-    format!("HTTP/1.1 {status} Moved\r\nlocation: {to}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
-}
-
-pub(crate) fn moved_to_https(
-    status: u16,
-    seen: &Seen,
-) -> String {
-    redirect(status, &format!("https://{}{}", seen.host(), seen.path()))
 }
 
 async fn serve(

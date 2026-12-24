@@ -27,8 +27,8 @@ impl TestAuthority {
         Self { certificate, key }
     }
 
-    pub fn certificate(&self) -> reqwest::Certificate {
-        reqwest::Certificate::from_der(self.certificate.der()).unwrap()
+    pub fn der(&self) -> &[u8] {
+        self.certificate.der()
     }
 
     pub fn server_here(&self) -> Arc<ServerConfig> {

@@ -6,19 +6,19 @@ mod pairing;
 mod probe;
 mod settling_transport;
 #[cfg(test)]
-pub(crate) mod two_way_core;
+pub(crate) mod testing;
 mod version;
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use crate::transport::http::HttpTransport;
+use crate::transport::http::{is_https, HttpTransport};
 use crate::transport::Transport;
 use crate::types::{ConnectionConfig, ConnectionKind, CoreStatus, EventSink, QuiverConnection};
 use crate::Result;
 
-pub(crate) use address::settled_address;
+pub(crate) use address::checked_address;
 pub use address_book::AddressBook;
 pub use pairing::redeem_pairing_code;
 pub use probe::{check_remote_health, probe_health};
@@ -56,9 +56,8 @@ fn transport_to(
     token: String,
     book: Arc<dyn AddressBook>,
 ) -> Arc<dyn Transport> {
-    let known = HttpTransport::new(address.clone(), Some(token.clone()));
-    if known.is_secure() {
-        return Arc::new(known);
+    if is_https(&address) {
+        return Arc::new(HttpTransport::new(address, Some(token)));
     }
     Arc::new(SettlingTransport::new(address, token, book))
 }

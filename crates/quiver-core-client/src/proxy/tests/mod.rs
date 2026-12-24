@@ -1,6 +1,6 @@
 use super::*;
-use crate::transport::http::{HttpTransport, CONNECT_TIMEOUT};
-use crate::transport::testing::drain_request;
+use crate::transport::http::HttpTransport;
+use crate::transport::testing::{drain_request, SHORT};
 use crate::transport::WsStream;
 use crate::Error;
 use std::future::ready;
@@ -84,7 +84,7 @@ async fn dead() -> HttpTransport {
     let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = l.local_addr().unwrap();
     drop(l);
-    HttpTransport::new(format!("http://{addr}"), None)
+    HttpTransport::limited(format!("http://{addr}"), None, SHORT)
 }
 
 /// A daemon that answers with the same canned bytes every time. It reads the
@@ -163,26 +163,9 @@ async fn the_502_body_names_the_cause() {
     );
 }
 
-/// The two tests above dial a real dead port, so each of them is a race
-/// between the transport failing to connect and this proxy giving up — and
-/// they only mean anything when the transport wins it. What ships orders the
-/// two so it always does (connect 10s, proxy 300s); the cfg(test) pair used
-/// to invert that ordering (connect 250ms, proxy 20ms), and inverted, the
-/// winner is decided by how fast the platform refuses a loopback connect.
-/// Unix refuses in microseconds and the tests passed; the Windows runner does
-/// not, the proxy's timeout fired first, and both saw a marked 504 instead of
-/// the marked 502 they assert on. Ordered, the proxy cannot get there first:
-/// reqwest bounds the connect itself and reports the expiry as a connect
-/// error, so the failure is a `Error::Connect` inside
-/// `CONNECT_TIMEOUT` no matter what the stack does.
 #[test]
 fn the_proxy_ceiling_stays_above_the_transports_connect_ceiling() {
-    assert!(
-        PROXY_TIMEOUT > CONNECT_TIMEOUT,
-        "a proxy ceiling at or below the transport's connect ceiling ({PROXY_TIMEOUT:?} \
-			 vs {CONNECT_TIMEOUT:?}) turns every connect failure into a race the slower \
-			 platform loses: the proxy answers 504 for a daemon that was never reached"
-    );
+    assert!(PROXY_TIMEOUT > SHORT.connect);
 }
 
 /// A transport whose `request()` never resolves — a daemon that accepts a

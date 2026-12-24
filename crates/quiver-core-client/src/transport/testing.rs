@@ -1,9 +1,13 @@
-//! Fixture parts shared by the transports' own tests and by the `quiver://`
-//! proxy's, which drives a real `HttpTransport` at a real socket rather than a
-//! stand-in. Lives here rather than in either module so the two canned-response
-//! listeners cannot drift apart.
+use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncReadExt};
+
+use super::http::limits::Limits;
+
+pub(crate) const SHORT: Limits = Limits {
+    connect: Duration::from_millis(250),
+    request: Duration::from_millis(750),
+};
 
 pub(crate) async fn drain_request<S: AsyncRead + Unpin>(sock: &mut S) -> Vec<u8> {
     let mut req = Vec::new();

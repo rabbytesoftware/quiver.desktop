@@ -5,7 +5,8 @@ use async_trait::async_trait;
 use futures_util::future::{BoxFuture, FutureExt as _, Shared};
 use http::{Request, Response};
 
-use super::{settled_address, AddressBook};
+use super::address::settled_address;
+use super::AddressBook;
 use crate::transport::http::HttpTransport;
 use crate::transport::{StreamResponse, Transport, WsStream};
 use crate::{Error, Result};
@@ -26,7 +27,7 @@ impl SettlingTransport {
         book: Arc<dyn AddressBook>,
     ) -> Self {
         Self {
-            address,
+            address: address.trim_end_matches('/').to_owned(),
             token,
             book,
             attempt: Mutex::default(),
@@ -52,12 +53,20 @@ impl SettlingTransport {
         settled.boxed().shared()
     }
 
+    async fn ask(
+        &self,
+        req: Request<Vec<u8>>,
+    ) -> Result<Response<Vec<u8>>> {
+        let settled = self.settled().await?;
+        self.look_at(&settled, settled.request(req).await)
+    }
+
     fn look_at<T>(
         &self,
         used: &Arc<HttpTransport>,
         answer: Result<T>,
     ) -> Result<T> {
-        if matches!(answer, Err(Error::Connect(_))) && !used.is_secure() {
+        if answer.is_err() && !used.is_secure() {
             self.forget(used);
         }
         answer
@@ -93,8 +102,12 @@ impl Transport for SettlingTransport {
         &self,
         req: Request<Vec<u8>>,
     ) -> Result<Response<Vec<u8>>> {
-        let settled = self.settled().await?;
-        self.look_at(&settled, settled.request(req).await)
+        let again = req.method().is_safe().then(|| req.clone());
+        let answer = self.ask(req).await;
+        match (&answer, again) {
+            (Err(Error::Moved(_)), Some(again)) => self.ask(again).await,
+            _ => answer,
+        }
     }
 
     async fn request_stream(

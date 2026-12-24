@@ -91,23 +91,6 @@ const PREFLIGHT_MAX_AGE: HeaderValue = HeaderValue::from_static("600");
 #[cfg(not(test))]
 const PROXY_TIMEOUT: Duration = Duration::from_secs(300);
 
-/// Same constant, shortened under test. `tokio`'s `test-util` feature — needed
-/// to pause the clock and jump straight to a timer — is not enabled in this
-/// crate, so a real but tiny wait is the remaining option that costs the suite
-/// half a second instead of an actual five minutes.
-///
-/// It must stay ABOVE `http::CONNECT_TIMEOUT`, which is what ships (10s under
-/// 300s) and what `the_proxy_ceiling_stays_above_the_transports_connect_ceiling`
-/// pins. At the 20ms this used to be, that ordering was INVERTED under test —
-/// the proxy's ceiling sat below the transport's own connect ceiling, so a
-/// request to a dead port raced its connect failure against this timeout.
-/// Loopback refuses in microseconds on Unix and the failure always won; the
-/// Windows runner is slower than that, the timeout won, and two tests that
-/// assert on the marked 502 a connect failure produces saw the marked 504 of a
-/// proxy that gave up first. Above `CONNECT_TIMEOUT` there is no race left to
-/// lose: reqwest bounds the connect itself and reports the expiry as a connect
-/// error, so a dead port is a `Error::Connect` within 250ms on any
-/// platform, however slowly the network stack answers.
 #[cfg(test)]
 const PROXY_TIMEOUT: Duration = Duration::from_millis(500);
 

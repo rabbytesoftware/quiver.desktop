@@ -1,29 +1,29 @@
 use std::time::Duration;
 
 use http::header::LOCATION;
-use http::StatusCode;
 use reqwest::redirect::Policy;
 use reqwest::Response;
 use url::Url;
 
-use crate::transport::http::{failure, web_address, web_client};
+use crate::transport::http::redirects::MOVES;
+use crate::transport::http::{failure, is_https, named, web_address, web_client};
 use crate::{Error, Result};
 
 const HEALTH: &str = "/v0/health";
 const PLAIN: &str = "http";
 const SECURE: &str = "https";
 const ANSWERS_WITHIN: Duration = Duration::from_secs(10);
-const MOVES: [StatusCode; 4] = [
-    StatusCode::MOVED_PERMANENTLY,
-    StatusCode::FOUND,
-    StatusCode::TEMPORARY_REDIRECT,
-    StatusCode::PERMANENT_REDIRECT,
-];
+pub(crate) async fn checked_address(address: &str) -> Result<String> {
+    match settled_address(address).await {
+        Ok(settled) => Ok(settled),
+        Err(error) => Err(named(error).await),
+    }
+}
 
 pub(crate) async fn settled_address(address: &str) -> Result<String> {
     let address = address.trim_end_matches('/');
     let asked = health_of(address)?;
-    if asked.scheme() == SECURE {
+    if is_https(asked.as_str()) {
         return Ok(address.to_owned());
     }
     settle(address, &asked)
@@ -63,10 +63,8 @@ async fn ask(place: &Url) -> Result<Response> {
         .timeout(ANSWERS_WITHIN)
         .build()
         .map_err(|error| Error::Health(error.to_string()))?;
-    match client.get(place.clone()).send().await {
-        Ok(answer) => Ok(answer),
-        Err(error) => Err(failure(error).await),
-    }
+    let answer = client.get(place.clone()).send().await;
+    answer.map_err(|error| failure(&error))
 }
 
 fn place_after(
@@ -103,7 +101,7 @@ fn refused(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::remote::two_way_core::{moved_to_https, ok, redirect, Seen, TwoWayCore};
+    use crate::remote::testing::{moved_to_https, ok, redirect, Seen, TwoWayCore};
     use crate::transport::http::test_authority::{TestAuthority, KNOWN};
 
     fn asked_for(seen: &[Seen]) -> Vec<(&str, &str)> {
@@ -168,6 +166,8 @@ mod tests {
         let core = TwoWayCore::start(&KNOWN, |_| ok("{}")).await;
         let secure = core.address(SECURE);
         assert_eq!(settled_address(&secure).await.unwrap(), secure);
+        let shouted = secure.replace(SECURE, "HTTPS");
+        assert_eq!(settled_address(&shouted).await.unwrap(), shouted);
         assert_eq!(asked_for(&core.seen()), []);
     }
 
@@ -204,7 +204,7 @@ mod tests {
         let _serialised = crate::FD_TESTS.lock().await;
         let stranger = TestAuthority::new();
         let core = TwoWayCore::start(&stranger, |seen| moved_to_https(301, seen)).await;
-        let settled = settled_address(&core.address(PLAIN)).await;
+        let settled = checked_address(&core.address(PLAIN)).await;
         assert!(matches!(settled, Err(Error::Certificate { host }) if host == "127.0.0.1"));
         assert_eq!(asked_for(&core.seen()), [(PLAIN, HEALTH)]);
     }

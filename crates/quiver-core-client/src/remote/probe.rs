@@ -2,33 +2,18 @@
 
 use std::time::Duration;
 
-use super::settled_address;
-use crate::transport::http::HttpTransport;
+use ::http::{Request, Response};
+use tokio::time::timeout;
+
+use super::checked_address;
+use crate::transport::http::{named, HttpTransport};
 use crate::transport::Transport;
 use crate::{Error, Result};
 
-/// How long the reachability probe in [`RemoteConnection::start`] may take.
-///
-/// Its own deadline, and a short one, because it cannot share the transport's:
-/// `http::REQUEST_TIMEOUT` has to sit above the proxy's 300s ceiling so that a
-/// long proxied request is bounded by the proxy rather than silently truncated
-/// here — and a probe that takes five and a half minutes to say "unreachable"
-/// is not a probe. `tokio::time::timeout` at the call site rather than a second
-/// `reqwest::Client` so that `unix::UnixTransport`, which has no reqwest client
-/// at all, is covered by the same bound.
-///
-/// This is what a switch's `prepare` step blocks on (`ConnectionManager::switch_to`),
-/// so it is also the longest a switch to a stalled peer can hold `switching`.
-#[cfg(not(test))]
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Same constant, shortened under test, for the reason `proxy::PROXY_TIMEOUT`
-/// documents: no `test-util` feature in this crate, so the wait is real.
-#[cfg(test)]
-const HEALTH_TIMEOUT: Duration = Duration::from_millis(20);
-
-fn health_request() -> Result<::http::Request<Vec<u8>>> {
-    ::http::Request::builder()
+fn health_request() -> Result<Request<Vec<u8>>> {
+    Request::builder()
         .method("GET")
         .uri("quiver://localhost/v0/health")
         .body(Vec::new())
@@ -36,23 +21,42 @@ fn health_request() -> Result<::http::Request<Vec<u8>>> {
 }
 
 pub async fn probe_health(transport: &dyn Transport) -> Result<()> {
-    let req = health_request()?;
-    match tokio::time::timeout(HEALTH_TIMEOUT, transport.request(req)).await {
-        Ok(Ok(resp)) if resp.status().is_success() => Ok(()),
-        Ok(Ok(resp)) => Err(Error::Health(format!(
-            "health check returned status {}",
-            resp.status()
-        ))),
-        Ok(Err(refused @ Error::Certificate { .. })) => Err(refused),
-        Ok(Err(e)) => Err(Error::Health(format!("health check failed: {e}"))),
-        Err(_) => Err(Error::Health(format!(
-            "health check timed out after {}ms",
-            HEALTH_TIMEOUT.as_millis()
-        ))),
+    probe_within(transport, HEALTH_TIMEOUT).await
+}
+
+pub(super) async fn probe_within(
+    transport: &dyn Transport,
+    limit: Duration,
+) -> Result<()> {
+    let answer = timeout(limit, transport.request(health_request()?)).await;
+    let answer = answer.map_err(|_| {
+        let waited = limit.as_millis();
+        Error::Health(format!("health check timed out after {waited}ms"))
+    })?;
+    match answer {
+        Ok(answer) => healthy(&answer),
+        Err(error) => Err(unhealthy(named(error).await)),
     }
 }
 
-pub async fn check_remote_health(url: impl Into<String>) -> Result<()> {
-    let address = settled_address(&url.into()).await?;
+fn healthy(answer: &Response<Vec<u8>>) -> Result<()> {
+    if answer.status().is_success() {
+        return Ok(());
+    }
+    let status = answer.status();
+    Err(Error::Health(format!(
+        "health check returned status {status}"
+    )))
+}
+
+fn unhealthy(error: Error) -> Error {
+    match error {
+        Error::Certificate { .. } => error,
+        _ => Error::Health(format!("health check failed: {error}")),
+    }
+}
+
+pub async fn check_remote_health(url: &str) -> Result<()> {
+    let address = checked_address(url).await?;
     probe_health(&HttpTransport::new(address, None)).await
 }

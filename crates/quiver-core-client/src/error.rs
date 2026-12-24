@@ -1,10 +1,5 @@
 //! The one error type of this crate.
 
-/// Everything that can go wrong talking to quiver.core or managing connections.
-///
-/// The transport variants ([`Error::Connect`], [`Error::Protocol`]) keep the
-/// split the Tauri app made: a failure to reach the peer at all versus a
-/// failure once a conversation had started.
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum Error {
     #[error("connect failed: {0}")]
@@ -17,6 +12,14 @@ pub enum Error {
     /// Redeeming a device-pairing code failed; the message already says why.
     #[error("{0}")]
     Pairing(String),
+    #[error("connect failed: {reason}")]
+    Tls {
+        host: String,
+        port: u16,
+        reason: String,
+    },
+    #[error("{0} moved to https")]
+    Moved(String),
     #[error("the certificate of {host} isn't valid")]
     Certificate { host: String },
     #[error("cannot remove local connection")]
