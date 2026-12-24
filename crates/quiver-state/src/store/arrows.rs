@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::answered_read::AnsweredRead;
@@ -108,7 +109,10 @@ impl ArrowStore {
     }
 
     pub fn set_catalog_error(&self) {
-        self.store.update(|s| s.catalog = CatalogStatus::Error);
+        self.store.update(|s| {
+            s.catalog = CatalogStatus::Error;
+            s.removals.read_ended(s.reads_begun);
+        });
     }
 
     pub fn set_catalog(
@@ -190,8 +194,10 @@ impl ArrowStore {
         number: u64,
     ) {
         let host = host.to_owned();
-        self.store
-            .update(|s| s.read_answered = Some(AnsweredRead { host, number }));
+        self.store.update(|s| {
+            s.removals.read_ended(number);
+            s.read_answered = Some(AnsweredRead { host, number });
+        });
     }
 
     pub fn is_being_removed(
@@ -201,30 +207,34 @@ impl ArrowStore {
         self.store.read(|s| s.removals.holds(arrow))
     }
 
+    pub fn removals_under_way(&self) -> BTreeMap<String, Removal> {
+        self.store.read(|s| s.removals.by_arrow())
+    }
+
     pub fn begin_removal(
         &self,
         arrow: &str,
         removal: Removal,
     ) -> Option<u64> {
-        self.store.update_quiet(|s| s.begin_removal(arrow, removal))
+        self.store.update(|s| s.begin_removal(arrow, removal))
     }
 
     pub fn removal_accepted(
         &self,
         number: u64,
     ) {
-        self.store.update_quiet(|s| s.removal_accepted(number));
+        self.store.update(|s| s.removal_accepted(number));
     }
 
     pub fn removal_refused(
         &self,
         number: u64,
     ) {
-        self.store.update_quiet(|s| s.removals.end(number));
+        self.store.update(|s| s.removals.end(number));
     }
 
     pub fn forget_removals(&self) {
-        self.store.update_quiet(|s| s.removals.forget_all());
+        self.store.update(|s| s.removals.forget_all());
     }
 
     pub fn refresh_catalog(&self) {

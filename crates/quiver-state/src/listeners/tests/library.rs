@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use super::*;
+use crate::arrow_details::removal::Removal;
 use crate::core_api::fake_examples::ARROW_UPSERTED;
 use crate::core_api::ApiResult;
 use crate::domain::LOCAL_CONNECTION_ID;
@@ -101,6 +102,25 @@ async fn a_read_that_failed_answers_nothing() {
         (rig.arrows.reads_begun(), answered),
         (before + 1, Some(before))
     );
+}
+
+#[tokio::test]
+async fn a_removal_the_row_never_tells_of_ends_with_the_next_read_well_or_not() {
+    for is_answered in [true, false] {
+        let rig = rig();
+        let _l = rig.ready().await;
+        wait_answered(&rig).await;
+        let begun = rig.arrows.begin_removal("a@v1", Removal::RemoveFromLibrary);
+        rig.arrows.removal_accepted(begun.unwrap());
+        if !is_answered {
+            rig.api.route_error(Method::Get, LIST, 500, "boom");
+        }
+        rig.arrows.refresh_catalog();
+        let ended = rig.wait_arrows(|arrows| !arrows.is_being_removed("a@v1"));
+        let ended = tokio::time::timeout(LONGEST_WAIT, ended).await;
+        assert_eq!(ended, Ok(()), "the removal never ended");
+        assert!(rig.arrows.entry("a@v1").is_some());
+    }
 }
 
 #[tokio::test]

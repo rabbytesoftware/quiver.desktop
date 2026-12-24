@@ -476,3 +476,68 @@ fn a_reset_and_a_new_connection_end_every_removal() {
         assert_eq!(after, Some(before + 1), "a late answer finds its own");
     }
 }
+
+fn accepted(
+    store: &ArrowStore,
+    removal: Removal,
+) -> u64 {
+    let read_before = store.begin_read();
+    let number = store.begin_removal(GAME, removal).unwrap();
+    store.removal_accepted(number);
+    read_before
+}
+
+#[test]
+fn a_removal_ends_with_the_read_after_the_answer_when_the_row_says_nothing() {
+    type End = fn(&ArrowStore, u64);
+    let answered: End = |store, read| store.answer_read("local", read);
+    let failed: End = |store, _| store.set_catalog_error();
+    for removal in [Removal::Uninstall, Removal::RemoveFromLibrary] {
+        for ends in [answered, failed] {
+            let store = library_with_the_game();
+            let read_before = accepted(&store, removal);
+            ends(&store, read_before);
+            assert!(store.is_being_removed(GAME), "it asked before the answer");
+            let read_after = store.begin_read();
+            store.set_catalog(&[record(GAME)]);
+            assert!(store.is_being_removed(GAME));
+            ends(&store, read_after);
+            assert!(!store.is_being_removed(GAME), "{removal:?}");
+        }
+    }
+}
+
+#[test]
+fn a_failure_like_the_one_before_ends_with_the_read_and_another_run_at_once() {
+    for (run, is_told) in [("first", false), ("second", true)] {
+        let failed_in = |run: &str| {
+            let mut update = uninstall_failed();
+            let last = update.last_return.as_mut().unwrap();
+            last.execution_id = Some(run.into());
+            update
+        };
+        let store = library_with_the_game();
+        store.apply_runtime_update(failed_in("first"));
+        accepted(&store, Removal::Uninstall);
+        store.apply_runtime_update(failed_in(run));
+        assert_eq!(store.is_being_removed(GAME), !is_told, "{run}");
+        store.answer_read("local", store.begin_read());
+        assert!(!store.is_being_removed(GAME), "{run}");
+    }
+}
+
+#[test]
+fn a_read_that_finds_the_uninstall_shows_it_in_the_row_unless_a_frame_came_since() {
+    for (has_frame, shown) in [(false, ArrowState::Uninstalling), (true, ArrowState::Ready)] {
+        let store = library_with_the_game();
+        accepted(&store, Removal::Uninstall);
+        if has_frame {
+            store.apply_runtime_update(update(GAME, ArrowState::Ready));
+        }
+        let read = store.begin_read();
+        store.seed_initial_state(update(GAME, ArrowState::Uninstalling));
+        store.answer_read("local", read);
+        assert_eq!(state_of(&store, GAME), Some(shown));
+        assert!(!store.is_being_removed(GAME));
+    }
+}

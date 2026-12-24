@@ -32,6 +32,9 @@ fn uninstall_of(
     entry: &ArrowEntry,
     input: &SettingsInput<'_>,
 ) -> Option<Management> {
+    if input.removals.contains_key(&entry.namespace) {
+        return None;
+    }
     let dependents = input.dependents.get(&entry.namespace);
     let named = ArrowDetail {
         namespace: entry.namespace.clone(),
@@ -44,6 +47,19 @@ fn uninstall_of(
     offered
         .into_iter()
         .find(|management| management.removal == Removal::Uninstall)
+}
+
+fn as_it_leaves(
+    entry: ArrowEntry,
+    input: &SettingsInput<'_>,
+) -> ArrowEntry {
+    match input.removals.get(&entry.namespace) {
+        Some(Removal::Uninstall) => ArrowEntry {
+            state: ArrowState::Uninstalling,
+            ..entry
+        },
+        _ => entry,
+    }
 }
 
 impl ExtensionLine {
@@ -79,7 +95,7 @@ impl ExtensionLine {
     ) -> Vec<Self> {
         extensions_of(input.entries, &input.detail.namespace)
             .into_iter()
-            .map(|entry| Self::new(entry, input, tr))
+            .map(|entry| Self::new(as_it_leaves(entry, input), input, tr))
             .collect()
     }
 }

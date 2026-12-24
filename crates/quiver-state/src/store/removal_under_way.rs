@@ -5,7 +5,9 @@ use crate::domain::{ArrowEntry, ArrowState, LastReturn};
 pub(super) struct RemovalUnderWay {
     pub number: u64,
     pub arrow: String,
-    removal: Removal,
+    pub removal: Removal,
+    pub accepted_after_read: Option<u64>,
+    pub has_moved: bool,
     was_listed: bool,
     last_return: Option<LastReturn>,
 }
@@ -21,6 +23,8 @@ impl RemovalUnderWay {
             number,
             arrow: arrow.into(),
             removal,
+            accepted_after_read: None,
+            has_moved: false,
             was_listed: row.is_some(),
             last_return: row.and_then(|row| row.last_return.clone()),
         }
@@ -33,6 +37,13 @@ impl RemovalUnderWay {
         let last = row.last_return.as_ref();
         last != self.last_return.as_ref()
             && last.is_some_and(|last| last.method_name() == UNINSTALL)
+    }
+
+    pub fn ends_with_read(
+        &self,
+        read: u64,
+    ) -> bool {
+        self.accepted_after_read.is_some_and(|before| read > before)
     }
 
     pub fn is_told_by(

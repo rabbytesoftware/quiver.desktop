@@ -744,7 +744,9 @@ dashed place of an empty library.
   goes away, and is left out when its arrow can't be removed any more or is on its way out already.
 - `ArrowStore` alone knows the removals under way, because it sees every state of a row, also one that lasts a moment. One
   begins with the yes and ends when the row uninstalls, is gone or tells of an uninstall that failed, when Core refuses,
-  and with the connection. An answer from Core that comes before the row's new state ends nothing.
+  and with the connection. An answer from Core that comes before the row's new state doesn't end it, but the library is
+  read once more then. The end of that read, well or not, is the last end it can have. Settings doesn't offer the removal
+  until then, as while an arrow uninstalls.
 - A card of an app in the library dims its row too, because the drop moves that row.
 - Quiver knows a row whose repository is written in other capitals. The capitals of a version count.
 - The way back to a drag that nobody ended is the next move without a pressed button: a release outside the window isn't

@@ -176,6 +176,7 @@ async fn a_bare_name_in_other_capitals_removes_its_row(cx: &mut TestAppContext) 
     let alert = cx.update(AlertInHand::install);
     let (app, core) = core_app(cx);
     is_not_installed(&core);
+    core.route_status(Method::Delete, GAME_PATH, NO_CONTENT, None);
     app.update(cx, |model, _| keep(model, &[(GAME, None)]));
     let (_, window) = cx.add_window_view(|_, _| Empty);
     for (kind, method, path) in [
@@ -303,10 +304,9 @@ async fn a_second_press_without_a_question_sends_nothing(cx: &mut TestAppContext
         library.edit(|tree| tree.nodes = vec![TreeNode::arrow("a"), TreeNode::arrow(GAME)]);
     });
     let (tell, mut answered) = mpsc::unbounded_channel();
-    let _watching = cx.update(|cx| {
-        cx.observe(&app, move |_, _| {
-            tell.send(()).ok();
-        })
+    app.read_with(cx, |model, _| {
+        let arrows = &model.services.arrows;
+        arrows.set_catalog_refresh(move || tell.send(()).unwrap());
     });
     let (_, window) = cx.add_window_view(|_, _| Empty);
     press(&app, Kind::Uninstall, window);

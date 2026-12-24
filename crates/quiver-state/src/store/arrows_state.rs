@@ -141,7 +141,8 @@ impl ArrowsState {
         &mut self,
         number: u64,
     ) {
-        self.removals.accepted(number, &self.arrows);
+        self.removals
+            .accepted(number, self.reads_begun, &self.arrows);
     }
 
     pub(super) fn set_catalog(
@@ -184,6 +185,7 @@ impl ArrowsState {
             return;
         };
         let resolved = resolve_overlay(existing, &update);
+        self.removals.note_frame(&update.namespace);
         self.live_namespaces.insert(update.namespace);
         self.lay_over(resolved);
     }
@@ -195,7 +197,9 @@ impl ArrowsState {
         let Some(existing) = self.arrows.get(&update.namespace) else {
             return;
         };
-        if self.live_namespaces.contains(&update.namespace) {
+        let tells_of_the_removal = update.state == ArrowState::Uninstalling
+            && self.removals.waits_for_a_frame(&update.namespace);
+        if self.live_namespaces.contains(&update.namespace) && !tells_of_the_removal {
             return;
         }
         let mut resolved = resolve_overlay(existing, update);

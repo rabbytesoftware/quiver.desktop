@@ -181,7 +181,7 @@ impl Removal {
         arrows: &ArrowStore,
     ) {
         arrows.removal_accepted(number);
-        if self.kind == Kind::RemoveFromLibrary && arrows.is_being_removed(&self.arrow) {
+        if arrows.is_being_removed(&self.arrow) {
             arrows.refresh_catalog();
         }
     }

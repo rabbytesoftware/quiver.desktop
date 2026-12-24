@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use gpui::TestAppContext;
+use quiver_state::arrow_details::removal::Removal;
 use quiver_state::core_api::Method;
 use quiver_state::domain::{ArrowState, ConsentPermission, RuntimeUpdate};
 use quiver_state::listeners::Listeners;
@@ -107,6 +108,29 @@ async fn uninstall_closes_the_dialog_and_is_sent(cx: &mut TestAppContext) {
     press(rig.window, UNINSTALL);
     assert!(!is_open(&rig));
     rig.core.wait_call(Method::Post, UNINSTALL_GAME).await;
+}
+
+#[gpui::test]
+async fn the_buttons_of_what_is_being_removed_are_gone_until_it_ends(cx: &mut TestAppContext) {
+    let mut rig = shown(&WITH_MAPS, json!({}), cx).await;
+    turn_to(&mut rig, SettingsSection::General).await;
+    let dialog = dialog_of(&rig);
+    let arrows = rig
+        .app
+        .read_with(rig.window, |model, _| model.services.arrows.clone());
+    let offers = |dialog: &SettingsDialog| {
+        let line = &dialog.model.extensions[0];
+        (
+            !dialog.model.management.is_empty(),
+            line.uninstall.is_some(),
+        )
+    };
+    for (arrow, left) in [(GAME, (false, true)), (MAPS, (true, false))] {
+        let number = arrows.begin_removal(arrow, Removal::Uninstall).unwrap();
+        wait_for(&dialog, rig.window, |dialog| offers(dialog) == left).await;
+        arrows.removal_refused(number);
+        wait_for(&dialog, rig.window, |dialog| offers(dialog) == (true, true)).await;
+    }
 }
 
 fn is_asked(rig: &Rig<'_>) -> bool {
