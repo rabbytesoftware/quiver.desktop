@@ -10,8 +10,9 @@ use crate::{
 };
 
 const ON_BANNER_AROUND: f32 = 10.0;
-const SIZES: [(&str, ButtonSize); 3] = [
+const SIZES: [(&str, ButtonSize); 4] = [
     ("Small", ButtonSize::Small),
+    ("Beside a heading", ButtonSize::BesideAHeading),
     ("Medium", ButtonSize::Medium),
     ("Large", ButtonSize::Large),
 ];

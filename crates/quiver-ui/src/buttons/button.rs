@@ -2,8 +2,8 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, AnyElement, App, ClickEvent, Corners, Div, Edges, ElementId, FontWeight, SharedString,
-    Stateful, Window,
+    div, px, AnyElement, App, ClickEvent, Corners, Div, Edges, ElementId, SharedString, Stateful,
+    Window,
 };
 use quiver_theme::Radius;
 
@@ -195,7 +195,7 @@ fn dressed(
         .px(px(metrics.padding))
         .text_color(look.rest.text)
         .text_size(px(metrics.text))
-        .font_weight(FontWeight::SEMIBOLD)
+        .font_weight(metrics.weight)
         .whitespace_nowrap()
 }
 
