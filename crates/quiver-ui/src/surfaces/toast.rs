@@ -96,6 +96,7 @@ impl RenderOnce for Toast {
                     .when_some(clearance, Styled::pr)
                     .child(self.message),
             )
+            .when(close.is_some(), InteractiveElement::occlude)
             .children(close)
     }
 }
@@ -116,6 +117,7 @@ mod tests {
         message: SharedString,
         is_pinned: bool,
         closed: usize,
+        pressed_below: usize,
     }
 
     impl Render for Host {
@@ -130,7 +132,14 @@ mod tests {
                 true => toast.on_close("close", "Close", close),
                 false => toast,
             };
-            div().flex().items_start().child(toast)
+            let below =
+                cx.listener(|host: &mut Self, _: &ClickEvent, _, _| host.pressed_below += 1);
+            div()
+                .id("below")
+                .on_click(below)
+                .flex()
+                .items_start()
+                .child(toast)
         }
     }
 
@@ -146,6 +155,7 @@ mod tests {
             message: message.into(),
             is_pinned: false,
             closed: 0,
+            pressed_below: 0,
         };
         let (_, cx) = cx.add_window_view(|_, _| host);
         cx.simulate_resize(size(px(WINDOW), px(WINDOW)));
@@ -201,6 +211,8 @@ mod tests {
         let corner = point(pinned.right() - px(12.0), pinned.top() + px(12.0));
         assert_eq!(point(x.right(), x.top()), corner);
         cx.simulate_click(x.center(), Modifiers::none());
-        assert_eq!(host.read_with(cx, |host, _| host.closed), 1);
+        cx.simulate_click(pinned.center(), Modifiers::none());
+        let pressed = host.read_with(cx, |host, _| (host.closed, host.pressed_below));
+        assert_eq!(pressed, (1, 0), "nothing under the toast is pressed");
     }
 }

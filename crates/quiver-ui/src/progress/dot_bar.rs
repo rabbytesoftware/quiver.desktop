@@ -240,7 +240,8 @@ mod tests {
             let shown = reach_of(Some(0.6), PACE.span, &host, cx);
             assert_eq!(shown, 0.0..0.6, "{wanted:?}");
             let unknown = reach_of(None, Duration::ZERO, &host, cx);
-            let later = reach_of(None, STEP, &host, cx);
+            cx.executor().advance_clock(STEP);
+            let later = host.read_with(cx, |host, _| host.reach.clone());
             assert_ne!(later, unknown, "{wanted:?}: work still goes on");
         }
     }
