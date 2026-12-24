@@ -47,7 +47,7 @@ fn with_known_start(
         return input.clone();
     }
     TileInput {
-        start_label: launch::launch_of(bare_namespace(&input.namespace), app, cx).flatten(),
+        start_label: launch::launch_of(input, app, cx).flatten(),
         ..input.clone()
     }
 }
