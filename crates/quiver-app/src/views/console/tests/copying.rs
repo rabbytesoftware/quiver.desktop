@@ -2,7 +2,8 @@ use gpui::{point, px, Modifiers, TestAppContext};
 use quiver_state::console::NewEntry;
 
 use super::entries::{
-    cancelled, copy_of, out, record, run_a_command, with_only, COPY, END, HEAD, MESSAGE,
+    cancelled, copy_of, out, record, run_a_command, with_only, CANCEL, END, HEAD, MESSAGE,
+    SELECT_ALL,
 };
 use crate::shell::testing::tap;
 
@@ -20,7 +21,7 @@ fn ctrl_c_copies_a_selection_and_ends_a_command_only_without_one(cx: &mut TestAp
     assert_eq!(rig.count(), before);
     rig.press(from, 1, Modifiers::none());
     rig.let_go(from, 1);
-    tap(COPY, rig.cx);
+    tap(CANCEL, rig.cx);
     assert_eq!(rig.newest(), cancelled());
 }
 
@@ -45,7 +46,7 @@ fn what_is_written_in_the_prompt_is_copied_from_it(cx: &mut TestAppContext) {
     rig.drag(from, to);
     rig.write("list");
     assert!(!rig.has_a_selection());
-    for (keys, wanted) in [("shift-left", "t"), ("ctrl-a", "list")] {
+    for (keys, wanted) in [("shift-left", "t"), (SELECT_ALL, "list")] {
         rig.drag(from, to);
         assert_eq!(copy_of(&mut rig), Some("alpha".into()));
         tap(keys, rig.cx);
@@ -85,7 +86,7 @@ fn a_copy_key_without_a_letter_selected_still_ends_what_runs(cx: &mut TestAppCon
     run_a_command(&mut rig);
     let beside = rig.on_line(0, END);
     rig.click_times(2, beside);
-    tap(COPY, rig.cx);
+    tap(CANCEL, rig.cx);
     assert_eq!((rig.newest(), rig.copied()), (cancelled(), None));
 }
 
@@ -97,7 +98,7 @@ fn there_is_one_selection_and_the_copy_key_copies_it_while_a_command_runs(cx: &m
     let before = rig.count();
     let (from, to) = (rig.on_line(0, HEAD), rig.on_line(0, END));
     for _ in 0..2 {
-        tap("ctrl-a", rig.cx);
+        tap(SELECT_ALL, rig.cx);
         assert!(!rig.has_a_selection());
         assert_eq!(copy_of(&mut rig).as_deref(), Some("list"));
         rig.drag(from, to);
@@ -108,7 +109,7 @@ fn there_is_one_selection_and_the_copy_key_copies_it_while_a_command_runs(cx: &m
     }
     assert_eq!(rig.count(), before);
     tap("end", rig.cx);
-    tap(COPY, rig.cx);
+    tap(CANCEL, rig.cx);
     assert_eq!(rig.newest(), cancelled());
 }
 

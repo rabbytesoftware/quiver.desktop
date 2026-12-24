@@ -1,7 +1,11 @@
 use gpui::{point, px, Modifiers, TestAppContext};
 use quiver_state::console::{LogFrame, NewEntry, Note, Tone};
 
-use super::entries::{copy_of, field, numbered, out, record, with_only, END, HEAD, MESSAGE};
+use super::entries::{
+    copy_of, field, numbered, out, record, with_line_ends, with_only, END, HEAD, MESSAGE,
+};
+
+use crate::views::console::copying::LINE_END;
 
 const LINES: usize = 200;
 const ALPHA: f32 = 250.0;
@@ -40,7 +44,7 @@ fn several_lines_are_copied_with_all_their_columns_and_their_json(cx: &mut TestA
         "done",
         "no way",
     ];
-    assert_eq!(copy_of(&mut rig), Some(wanted.join("\n")));
+    assert_eq!(copy_of(&mut rig), Some(wanted.join(LINE_END)));
 }
 
 #[gpui::test]
@@ -56,7 +60,7 @@ fn a_selection_goes_over_lines_that_are_not_drawn(cx: &mut TestAppContext) {
     rig.press(last, 1, Modifiers::shift());
     rig.let_go(last, 1);
     let wanted: Vec<String> = (3..=LINES / 2).map(|line| format!("line {line}")).collect();
-    assert_eq!(copy_of(&mut rig), Some(wanted.join("\n")));
+    assert_eq!(copy_of(&mut rig), Some(wanted.join(LINE_END)));
 }
 
 #[gpui::test]
@@ -71,7 +75,7 @@ fn a_selection_stays_while_lines_arrive_and_the_log_stays_with_it(cx: &mut TestA
     rig.let_go(to, 1);
     rig.says(numbered(LINES + 30..LINES + 60));
     assert_eq!(rig.first_shown(), first);
-    let wanted = format!("line {}\nline {}", LINES - 3, LINES - 2);
+    let wanted = with_line_ends(&format!("line {}\nline {}", LINES - 3, LINES - 2));
     assert_eq!(copy_of(&mut rig), Some(wanted));
 }
 
@@ -137,7 +141,7 @@ fn a_drag_past_the_foot_scrolls_to_the_newest_line_and_no_further(cx: &mut TestA
     let wanted: Vec<String> = (LINES - 30..LINES)
         .map(|line| format!("line {line}"))
         .collect();
-    assert_eq!(copy_of(&mut rig), Some(wanted.join("\n")));
+    assert_eq!(copy_of(&mut rig), Some(wanted.join(LINE_END)));
 }
 
 #[gpui::test]
@@ -277,7 +281,7 @@ fn a_drag_after_three_presses_grows_line_by_line(cx: &mut TestAppContext) {
         let there = rig.on_line(index, MESSAGE + 12.0);
         rig.pull(there);
         rig.let_go(there, 3);
-        assert_eq!(copy_of(&mut rig).as_deref(), Some(wanted));
+        assert_eq!(copy_of(&mut rig), Some(with_line_ends(wanted)));
     }
 }
 
@@ -335,6 +339,6 @@ fn a_drag_out_of_the_lines_still_takes_whole_words_and_lines(cx: &mut TestAppCon
         rig.press(from, times, Modifiers::none());
         rig.pull(to);
         rig.let_go(to, times);
-        assert_eq!(copy_of(&mut rig).as_deref(), Some(wanted), "{times}");
+        assert_eq!(copy_of(&mut rig), Some(with_line_ends(wanted)), "{times}");
     }
 }

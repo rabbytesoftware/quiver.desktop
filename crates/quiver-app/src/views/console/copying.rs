@@ -6,9 +6,9 @@ use quiver_ui::InputState;
 use super::ConsoleDock;
 
 #[cfg(windows)]
-const LINE_END: &str = "\r\n";
+pub(super) const LINE_END: &str = "\r\n";
 #[cfg(not(windows))]
-const LINE_END: &str = "\n";
+pub(super) const LINE_END: &str = "\n";
 
 impl ConsoleDock {
     pub(super) fn select_nothing(
