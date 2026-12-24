@@ -67,8 +67,11 @@ A web engine does nothing useful with a redirect from a custom scheme, so the ha
 - A page load gets a small page that goes to the final address with `location.replace`, so the address, and what the
   page loads relative to it, are right. The final answer is kept for that one load, for 10 seconds at most, and the
   arrow isn't asked again. So a form sent on with a 307 or 308 shows the answer to the form. Any other page load of
-  that arrow drops the kept answer. A reload asks the arrow with a `GET`. A page load is a request with `Sec-Fetch-Mode: navigate` or, where the engine
-  doesn't send that, with an `Accept` that starts with `text/html`.
+  that arrow drops the kept answer, and so does opening or closing its window. A reload asks the arrow with a `GET`,
+  after a form that led back to its own address too.
+- A page load is a request with `Sec-Fetch-Mode: navigate`. WebKit doesn't send that header to a custom scheme. There
+  the sign is `Upgrade-Insecure-Requests: 1`, which WebKit sends with every page load, form and reload and with no
+  `fetch`, XHR or image. That was measured on macOS 27.0.1 and on WebKitGTK 2.52.6.
 - `http://localhost/...` is the arrow: quiver.core calls it by that name. So is a path under `/v0/ui/<namespace>/`.
   `//host/x` is another site, on every system.
 - A redirect to another site follows the rule for links, so it opens in the browser. The page it came from shows that
@@ -109,9 +112,14 @@ An arrow's page is untrusted. It shares a webview process with the app's own pag
 - **An arrow's page can't leave the arrow.** A link or a redirect of the page itself to another site opens in the system's browser instead. A message from a document that isn't the arrow's is dropped.
 - **Redirects are proven in tests only.** No web engine has loaded the small page yet. A page that sends itself to
   `http://localhost:<port>` leaves through the browser, because the arrow's address in Quiver is `arrow-app://`.
-- **Downloads are refused** on every system, with a line in the log. `PageGate::saves_a_file` in
-  `embedded/page/gate.rs` is the one place that decides. To allow them there would mean: only the arrow's own
-  addresses and its `blob:` ones, into Downloads, under a free name, never over a file and never opened.
+- **A page saves only its own files.** That is a download from the arrow's own address or from a `blob:` the page made,
+  one a second for each page. The file goes into Downloads under a free name (`a.txt`, then `a (1).txt`), never over
+  another file, and Quiver never opens it. Signs that a system would read as a path, a device or a hidden file are
+  taken out of the name. macOS is told that the download finished, so the Dock's stack shows it. Everything else is
+  refused, with a line in the log. `PageDownloads` in `embedded/page/page_downloads.rs` decides.
+- **On macOS and Linux only a `blob:` can be saved.** Neither WKWebView nor WebKitGTK downloads from a custom scheme: the
+  download fails before Quiver is asked. An answer sent as an attachment isn't saved there either. A page that wants to
+  offer a file on every system fetches it and saves the `blob:`. WebView2 downloads from the arrow's own address too.
 
 ## Trying one locally
 

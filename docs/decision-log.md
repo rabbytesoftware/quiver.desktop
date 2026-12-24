@@ -177,6 +177,10 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - `macos/load_watch.rs`, `page_ui/mod.rs`: wry's delegate is retained as long as ours. The web view holds its delegate
   weakly, so the page keeps ours. The methods have the signatures WebKit declares, and WebKit calls them on the main
   thread. The text a `prompt` answers with outlives the call that hands it over.
+- `macos/quitting.rs`: the class is the one of the live delegate, asked on the main thread. `class_addMethod` adds and
+  never replaces, so a GPUI that brings the method itself keeps its own, and Quiver says so in the log. The function has
+  the signature AppKit declares for `applicationShouldTerminate:`, and `Q@:@` is its encoding on 64-bit systems.
+- `macos/finished_download.rs`: posting a notification needs a name and a text, and both outlive the call.
 - `macos/kept_view.rs`: the view is retained on the main thread. The value may go to another thread, where nothing
   touches the view: it is used and released on the main thread only, and dropped elsewhere it stays retained.
 - `macos/tone.rs`: `wear_menu` needs a pointer to a live `NSMenu`. muda's menu outlives the call.
@@ -198,8 +202,11 @@ Supersedes 2026-11-10. From the RFC of the new look:
 
 - By default AppKit refuses to end an app while a sheet is open, and that also stops a logout. The sheets of pages
   allow it. Quiver ends the open dialogs of every page before it quits, and a page that goes ends its own. The answer
-  is no each time. That happens in a task of its own, because AppKit may run its event loop while a sheet closes and
-  GPUI's state must not be borrowed then.
+  is no each time.
+- Cmd+Q, the Dock's Quit and a logout all reach AppKit, and AppKit asks the app's delegate with
+  `applicationShouldTerminate:` first. GPUI's delegate doesn't have that method, so Quiver adds it, ends the dialogs
+  there and answers yes. It was rejected to do that in `quit_soon`, which the Dock and a logout never call. GPUI asks
+  AppKit to quit in a later turn of the event loop, so its state isn't borrowed while a sheet closes.
 - A page that asks for ever would otherwise keep its window from being closed. Browsers offer to stop such dialogs.
   Quiver stops them after 3 in a row, because a question about the questions is one more dialog.
 - The headline is the arrow's name, so that a page's text doesn't look like a question of Quiver's.
@@ -208,8 +215,25 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - The answer at the end of a redirect is kept for the page that is sent there. To ask the arrow again would send some
   requests twice, and would show the answer to a `GET` after a form. The small page names only the path, because wry
   calls the arrow by another origin on Windows than the web engine does.
+- The kept answer goes with the page's window and after 10 seconds. It can hold what a person typed into a form, so it
+  isn't left in memory until the next page load.
 - A redirect is read against `http://localhost`, the name quiver.core gives an arrow. Against the page's own address
   `//host/x` meant something else on each system.
 - `ArrowView` stays in `quiver-app/src/arrow_windows` and not in `views/`: it closes its window and takes its header's
   height from `window`, and `window` builds the shell out of `views`, so in `views/` it would close a circle.
 - `tone_of` lives in `services`, below the windows and the views, which both need it.
+
+## 2026-12-24 — An arrow's page saves its own files
+
+- The released Quiver saves whatever a page offers, because wry allows every download. To refuse them all would have
+  taken something away. Quiver keeps them, but only for the arrow's own files, one a second, so a page can't fill the
+  folder in one go.
+- The name a page suggests is only a name. wry joins it to the folder, and an absolute one would replace the folder, so
+  Quiver keeps the last part of it, cleans that and joins it itself.
+- A name counts as taken when a file or a link has it, or when a running download was given it. Capital letters don't
+  make a name different, because they don't on macOS and Windows.
+- wry gives no path for a finished download on macOS, and on Linux it says "failed" for every download after the first
+  that failed. So Quiver remembers the place it gave out, and a download counts as finished when its file is there.
+- On Linux a `blob:` download starts as a page load. wry's navigation handler can only allow or refuse one, so Quiver
+  answers WebKitGTK's `decide-policy` itself and turns a page's own `blob:` into a download.
+- Quiver could fetch a file from the arrow's own address itself where WebKit can't. That isn't built.

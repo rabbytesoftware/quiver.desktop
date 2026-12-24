@@ -8,7 +8,7 @@ enforces it (CI runs it) and `cargo xtask check-layout` enforces the file-size a
 ```
 quiver-theme      (tokens, no deps)
 quiver-platform   (paths, settings files, keyring, fd limit, menus, windows and where they open, the pages' native
-                   views, the rule for links)
+                   views, the rule for links, names and places of downloads)
 quiver-core-client(transports, sidecar, remote, ConnectionManager, proxy, WS bridge, console exec, self-announce)
 quiver-arrow-host (arrow-app:// protocol, hosts, CSP, injection, registry, helper IPC)  -> core-client
 quiver-release    (release resolution, build stamp)                                    -> core-client, platform
@@ -84,7 +84,7 @@ body. See `docs/arrow-apps.md` and `docs/decision-log.md`.
 | `arrow_windows/` | `OwnWindows`: one window for each arrow, what closing it does, and what a failed page does |
 | `services/arrow_windows/` | The supervisor of the pages: one `Window` record and one pump for each |
 | `services/arrow_windows/embedded/` | Makes the pages. `launch.rs` and `pages.rs` meet through `PageJob` on the page thread |
-| `embedded/page/` | One page. `gate.rs` decides what a page may load, say and ask for |
+| `embedded/page/` | One page. `gate.rs` decides what a page may load, say and ask for, `page_downloads.rs` what it saves |
 | `embedded/native/` | One file or folder for each system, all with the same functions |
 
 The layers go one way: `services`, then `window`, then `menu`, then `arrow_windows`. `services` knows no window and no
