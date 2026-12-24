@@ -66,3 +66,11 @@ Both reviews are now in: points 13 to 15. Then FINISHED with the new hash.
 
 ## 19:00Z
 At cb4e350a, `crates/quiver-ui/tests/behaviour/borrowed_keyboard.rs` holds two types, `Page` and `Rows`. One type a file, named after it, test files too: give each its own file in a module of that test.
+
+## 19:06Z
+On 282957e6, from one review; the other is still being read.
+16. One Enter closes a dialog and then presses the button behind it. GPUI clicks when the key is released, on whatever has the keyboard then; a field acts when the key goes down. So Enter in the field of Rename saves, closes, gives the keyboard back to the row's button, and the release opens its menu again. Adding a host does the same when the host answers quickly. A click by keyboard counts only when the key went down on the same control: quiver-ui/src/style/pressable.rs, and tree_row.rs and small_button.rs, which have clicks of their own. Test it with the press and the release as separate events; `simulate_keystrokes` sends no release.
+17. This replaces a part of 13: when the opener is gone, the keyboard is never handed to a control that does something on Enter (Stop where Start was, Install after an uninstall, Retry of the next host). Its place holds the keyboard, Enter and Space do nothing there, and Tab goes on to the next control, Shift+Tab to the one before. When nothing is left in that view, or the view is gone, the page holds it and Tab starts at its first control. claude/atlantis-shell follows the same rule in Settings (quiver-ui/src/style/tab_place.rs); the two become one when they are joined, so keep yours small.
+18. pressable.rs: a control that is disabled counts as gone, because `!self.enabled` returns before `control_drawn`. It keeps its place, and the keyboard.
+19. drawn_controls.rs, `frame_drawn`: the following never ends, so a list that is refreshed or a folder that is closed much later still moves the keyboard. It ends when the opener has been drawn again and the job or question behind the dialog is over, and at the latest when the person uses the mouse or a key.
+20. The question of the system isn't a dialog of the kit: after a row of the sidebar is removed through it, the keyboard stays on the row that is gone. The same rule holds there.
