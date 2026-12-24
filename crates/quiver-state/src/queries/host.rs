@@ -124,6 +124,18 @@ impl Host {
     }
 }
 
+#[cfg(any(test, feature = "testing"))]
+impl Host {
+    pub async fn lose(
+        &self,
+        route: NewRoute,
+    ) {
+        let unknown = ApiError::new("404 page not found", NOT_FOUND);
+        let answer: Result<()> = self.ask(route, async { Err(unknown.into()) }).await;
+        debug_assert!(answer.is_err(), "the host answered");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
