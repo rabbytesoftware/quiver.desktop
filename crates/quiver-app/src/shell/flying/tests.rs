@@ -74,3 +74,16 @@ async fn a_page_reached_without_a_card_is_only_shown_and_flies_home_too(cx: &mut
     assert!(is_flying(&app, cx));
     assert_eq!(bounds(PICTURE, cx), banner);
 }
+
+#[gpui::test]
+async fn no_card_flies_while_the_first_launch_covers_the_window(cx: &mut TestAppContext) {
+    let (app, cx) = library(cx).await;
+    let card = OpenedCard::example("github.com/rabbyte/factorio", CARD);
+    assert!(is_on_the_page(CARD, &app, cx));
+    app.update(cx, |app, cx| {
+        app.begin_first_launch();
+        app.open_card(card, cx);
+        assert!(!app.flight.is_under_way());
+        assert_eq!(app.route(), &Route::FirstLaunch);
+    });
+}

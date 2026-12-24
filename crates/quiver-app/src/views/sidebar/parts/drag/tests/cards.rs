@@ -6,7 +6,7 @@ use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::StartRequest;
 use quiver_state::arrow_details::removal::Removal;
 use quiver_state::core_api::{ApiResult, Method};
-use quiver_state::domain::{ArrowDetail, ArrowState, LOCAL_CONNECTION_ID};
+use quiver_state::domain::{ArrowDetail, ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
 use quiver_state::library::tree::{Folder, TreeNode};
 use quiver_ui::{AlertAnswer, AlertRequest, AlertRole, ToastKind};
 use serde_json::json;
@@ -150,6 +150,13 @@ async fn each_row_left_on_the_page_is_asked_about_once(cx: &mut TestAppContext) 
         catalog(app, &[GAME, NEW_ROW]);
         let named = [record(GAME, "Game"), record(NEW_ROW, "New")];
         app.services.arrows.set_catalog(&named);
+        for row in [GAME, NEW_ROW] {
+            app.services.arrows.apply_runtime_update(RuntimeUpdate {
+                namespace: row.into(),
+                state: ArrowState::Absent,
+                ..RuntimeUpdate::default()
+            });
+        }
     });
     rig.cx.run_until_parked();
     let answers = Arc::new(Semaphore::new(0));

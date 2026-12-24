@@ -92,6 +92,10 @@ mod tests {
         for (answer, expected) in [
             (Ok(()), TryEnd::Taken),
             (Err(Error::HostChanged), TryEnd::NotTaken),
+            (
+                Err(Error::StillInstalled),
+                TryEnd::Failed(TryFailure::Refused(Error::StillInstalled.to_string())),
+            ),
             (Err(refused()), failed()),
         ] {
             assert_eq!(TryEnd::of_leaving(&answer), expected, "{answer:?}");

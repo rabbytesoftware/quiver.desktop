@@ -262,6 +262,8 @@ async fn no_question_comes_between_the_answer_and_the_new_state_of_the_row(
 async fn a_row_at_rest_again_is_asked_about_before_core_has_answered(cx: &mut TestAppContext) {
     let alert = cx.update(AlertInHand::install);
     let (app, core) = core_app(cx).await;
+    is_not_installed(&core);
+    core.route_fn(Method::Delete, GAME_PATH, |_| std::future::pending());
     let released = Arc::new(Notify::new());
     let held = released.clone();
     core.route_fn(Method::Post, UNINSTALL_GAME, move |_| {
@@ -283,15 +285,16 @@ async fn a_row_at_rest_again_is_asked_about_before_core_has_answered(cx: &mut Te
     press(&app, Kind::RemoveFromLibrary, window);
     assert!(alert.question().is_some());
     let (tell, mut answered) = mpsc::unbounded_channel();
-    let _watching = window.update(|_, cx| {
-        cx.observe(&app, move |_, _| {
-            tell.send(()).ok();
-        })
+    app.read_with(window, |model, _| {
+        let arrows = &model.services.arrows;
+        arrows.set_catalog_refresh(move || tell.send(()).unwrap());
     });
+    alert.answer(AlertAnswer::Go, window);
     released.notify_one();
     assert_eq!(answered.recv().await, Some(()));
     app.read_with(window, |model, _| {
-        assert!(!model.services.arrows.is_being_removed(GAME));
+        let is_under_way = model.services.arrows.is_being_removed(GAME);
+        assert!(is_under_way, "the late answer ended another removal");
     });
 }
 
