@@ -12,7 +12,7 @@ pub use notice_source::NoticeSource;
 pub use page_notice::PageNotice;
 
 use self::of_job::of_job;
-use self::of_run::of_run;
+use self::of_run::{of_main_run, of_run};
 use self::of_try::of_try;
 use super::PageInput;
 use crate::arrow_details::banner::EXECUTE;
@@ -85,7 +85,8 @@ pub(super) fn notice(
         return Some(of_job(job, &detail.name, downloads, input.entries, tr));
     }
     if has_lost_track(detail) {
-        return Some(standing(page::LOST_TRACK, NoticeSource::LostTrack, tr));
+        let lost = || standing(page::LOST_TRACK, NoticeSource::LostTrack, tr);
+        return of_main_run(detail, input.closed_runs, tr).or_else(|| Some(lost()));
     }
     if downloads.active_job(&detail.namespace).is_some() {
         return None;
