@@ -70,3 +70,7 @@ Then the full checks, STATUS `WORKING joined page <hash of the merge>` with thei
 
 ## 19:56Z
 The arrow page has three more small commits: claude/atlantis-page at aec00fc5 (its points 27 to 29), reviewed. Take it instead of 3c6f2e7d, or merge it after it when that merge is done already; the words of the last note hold for both.
+
+## 20:04Z
+The arrow page has its last commits: claude/atlantis-page at 14b0c187 (point 30, the dependency that failed is named). Merge it after aec00fc5. The page has nothing open after that but what waits for the windows (J18).
+What Settings merges later takes `run_failure.rs` from the page unchanged: one owner stays.
