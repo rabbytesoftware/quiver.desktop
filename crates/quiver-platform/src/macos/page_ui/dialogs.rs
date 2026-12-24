@@ -12,6 +12,7 @@ use objc2_web_kit::WKWebView;
 use super::dialog_answer::DialogAnswer;
 use super::dialog_pace::DialogPace;
 use super::dialog_text::{body_of, headline_of};
+use super::dialog_turn::DialogTurn;
 use super::open_dialog::OpenDialog;
 use crate::PageSpeaker;
 
@@ -22,7 +23,7 @@ pub(super) struct Dialogs {
     speaker: PageSpeaker,
     pace: RefCell<DialogPace>,
     open: RefCell<Option<OpenDialog>>,
-    are_over: Cell<bool>,
+    turn: Cell<DialogTurn>,
 }
 
 impl Dialogs {
@@ -31,7 +32,7 @@ impl Dialogs {
             speaker,
             pace: RefCell::default(),
             open: RefCell::default(),
-            are_over: Cell::default(),
+            turn: Cell::default(),
         })
     }
 
@@ -74,7 +75,7 @@ impl Dialogs {
     }
 
     pub fn end(&self) {
-        self.are_over.set(true);
+        self.turn.set(DialogTurn::Over);
         drop(self.open.take());
     }
 
@@ -111,8 +112,7 @@ impl Dialogs {
         let Some(parent) = view.window() else {
             return;
         };
-        let is_busy = self.are_over.get() || self.open.borrow().is_some();
-        if is_busy || !self.pace.borrow_mut().allows(Instant::now()) {
+        if !self.turn.get().is_free() || !self.pace.borrow_mut().allows(Instant::now()) {
             return;
         }
         let sheet = alert.window();
@@ -123,12 +123,14 @@ impl Dialogs {
             answer: answer.clone(),
         };
         self.open.replace(Some(open));
+        self.turn.set(DialogTurn::Taken);
         let dialogs = Rc::downgrade(self);
         let ended = RcBlock::new(move |response: NSModalResponse| {
             answer.give(response == NSAlertFirstButtonReturn);
             if let Some(dialogs) = dialogs.upgrade() {
                 dialogs.pace.borrow_mut().answered(Instant::now());
                 drop(dialogs.open.take());
+                dialogs.turn.set(dialogs.turn.get().given_back());
             }
         });
         alert.beginSheetModalForWindow_completionHandler(&parent, Some(&ended));

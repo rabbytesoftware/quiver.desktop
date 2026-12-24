@@ -1,6 +1,7 @@
 mod dialog_answer;
 mod dialog_pace;
 mod dialog_text;
+mod dialog_turn;
 mod dialogs;
 mod open_dialog;
 mod ui_listener;
