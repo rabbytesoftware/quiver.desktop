@@ -1,11 +1,10 @@
 //! Settings screen logic: the engine tab (config patches, defaults/running/configured diffs, rejection
-//! handling), automatic arrow registration (Fletcher), log levels, PATH setup state, catalog visibility
-//! and the tab list (port of `src/features/settings`).
+//! handling), automatic arrow registration (Fletcher), log levels, PATH setup state and
+//! the tab list (port of `src/features/settings`).
 //!
 //! The screen is a modal in the new design; the logic is unchanged.
 
 pub mod auto_register;
-pub mod catalog_visibility;
 pub mod core_options;
 pub mod core_update;
 pub mod engine;
@@ -25,4 +24,4 @@ pub use engine_model::{build_engine_model, EngineModel};
 pub use log_level::{normalise_level, Level};
 pub use path::{path_state, PathState, PathStatus, PathStore};
 pub use remote_control::RemoteControl;
-pub use tabs::{visible_tabs, SettingsTab, TabItem};
+pub use tabs::{tab_groups, tab_shown, SettingsGroup, SettingsTab, TabGroup};

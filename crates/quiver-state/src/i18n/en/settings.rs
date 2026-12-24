@@ -6,6 +6,17 @@ pub const TITLE: Key = Key::new("settings.title");
 pub const TAB_GENERAL: Key = Key::new("settings.tab.general");
 pub const TAB_ENGINE: Key = Key::new("settings.tab.engine");
 pub const TAB_DEVELOPER: Key = Key::new("settings.tab.developer");
+pub const TAB_APPEARANCE: Key = Key::new("settings.tab.appearance");
+pub const TAB_REMOTE: Key = Key::new("settings.tab.remote");
+pub const TAB_GENERAL_CONTENTS: Key = Key::new("settings.tab.general.contents");
+pub const TAB_APPEARANCE_CONTENTS: Key = Key::new("settings.tab.appearance.contents");
+pub const TAB_REMOTE_CONTENTS: Key = Key::new("settings.tab.remote.contents");
+pub const TAB_ENGINE_CONTENTS: Key = Key::new("settings.tab.engine.contents");
+pub const TAB_DEVELOPER_CONTENTS: Key = Key::new("settings.tab.developer.contents");
+pub const GROUP_CLIENT: Key = Key::new("settings.group.client");
+pub const GROUP_ENGINE: Key = Key::new("settings.group.engine");
+pub const GROUP_DEVELOPER: Key = Key::new("settings.group.developer");
+pub const SEARCH_NONE: Key = Key::new("settings.search.none");
 pub const ROW_RESET: Key = Key::new("settings.row.reset");
 pub const GENERAL_APPEARANCE_TITLE: Key = Key::new("settings.general.appearance.title");
 pub const GENERAL_THEME_LABEL: Key = Key::new("settings.general.theme.label");
@@ -156,6 +167,17 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
     (TAB_GENERAL, Message::Text("General")),
     (TAB_ENGINE, Message::Text("Engine")),
     (TAB_DEVELOPER, Message::Text("Developer")),
+    (TAB_APPEARANCE, Message::Text("Appearance")),
+    (TAB_REMOTE, Message::Text("Remote control")),
+    (TAB_GENERAL_CONTENTS, Message::Text("language about updates version")),
+    (TAB_APPEARANCE_CONTENTS, Message::Text("theme color light dark auto presets strength texture gradient sidebar side layout")),
+    (TAB_REMOTE_CONTENTS, Message::Text("hosts remote add pair device")),
+    (TAB_ENGINE_CONTENTS, Message::Text("ports logs updates core version")),
+    (TAB_DEVELOPER_CONTENTS, Message::Text("builds console library own components")),
+    (GROUP_CLIENT, Message::Text("Client")),
+    (GROUP_ENGINE, Message::Text("Engine")),
+    (GROUP_DEVELOPER, Message::Text("Developer")),
+    (SEARCH_NONE, Message::Text("No settings match")),
     (ROW_RESET, Message::Text("Reset {setting}")),
     (GENERAL_APPEARANCE_TITLE, Message::Text("Appearance")),
     (GENERAL_THEME_LABEL, Message::Text("Theme")),

@@ -121,7 +121,9 @@ impl Render for SettingsView {
     ) -> impl IntoElement {
         let p = cx.quiver().palette;
         let body = match self.tab {
-            SettingsTab::General => parts::general(self, cx).into_any_element(),
+            SettingsTab::General | SettingsTab::Appearance | SettingsTab::Remote => {
+                parts::general(self, cx).into_any_element()
+            }
             SettingsTab::Engine => parts::engine(self, window, cx).into_any_element(),
             SettingsTab::Developer => parts::developer(self, window, cx).into_any_element(),
         };

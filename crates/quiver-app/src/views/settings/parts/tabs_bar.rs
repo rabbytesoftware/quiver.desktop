@@ -2,15 +2,23 @@
 
 use gpui::prelude::*;
 use gpui::{div, px, Context, FontWeight, IntoElement};
-use quiver_state::settings::{visible_tabs, SettingsTab};
+use quiver_state::settings::SettingsTab;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::ActiveQuiver;
 
 use crate::views::settings::SettingsView;
 
+const TABS_WITH_A_PAGE: [SettingsTab; 3] = [
+    SettingsTab::General,
+    SettingsTab::Engine,
+    SettingsTab::Developer,
+];
+
 pub fn tab_name(tab: SettingsTab) -> &'static str {
     match tab {
         SettingsTab::General => "general",
+        SettingsTab::Appearance => "appearance",
+        SettingsTab::Remote => "remote",
         SettingsTab::Engine => "engine",
         SettingsTab::Developer => "developer",
     }
@@ -21,11 +29,10 @@ pub fn tabs_bar(
     cx: &mut Context<SettingsView>,
 ) -> impl IntoElement {
     let p = cx.quiver().palette;
-    let tabs = visible_tabs().into_iter().map(|item| {
-        let selected = item.id == view.tab;
-        let label = view.app.read(cx).t(item.label);
+    let tabs = TABS_WITH_A_PAGE.into_iter().map(|tab| {
+        let selected = tab == view.tab;
+        let label = view.app.read(cx).t(tab.label());
         let this = cx.entity();
-        let tab = item.id;
         div()
             .id(gpui::SharedString::from(format!(
                 "settings-tab-{}",

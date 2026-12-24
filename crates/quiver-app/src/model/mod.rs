@@ -19,6 +19,7 @@ use quiver_state::i18n::{Key, Locale, Translator};
 use quiver_state::observable::Store;
 use quiver_state::queries::Query;
 use quiver_state::remote::{RemoteOverlays, ToastStack, TOAST_DURATION_MS};
+use quiver_state::settings::preferences::load_show_self_components;
 use quiver_state::shell::{ShellSettings, SidebarSide, ThemePreference};
 use tokio::runtime::Handle;
 
@@ -69,8 +70,7 @@ impl AppModel {
             feeds::start_versions_feed(&services, core_versions.clone());
         }
         let (shell, theme) = shell_state::load(services.key_value.as_ref());
-        let show_self_components =
-            preferences::initial_show_self_components(services.key_value.as_ref());
+        let show_self_components = load_show_self_components(services.key_value.as_ref());
         Self {
             services,
             translator: Translator::new(Locale::En),
