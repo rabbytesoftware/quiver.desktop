@@ -12,3 +12,7 @@ Both questions are answered.
 1. page_downloads.rs, came_too_soon: yes, the same name within the second is the same file, with a line in the log.
 2. unsaved_files.rs: yes, cap the alerts and log the rest. Name the number as a constant and test the edge. The queue ends when the window closes.
 Every fault that is found gets fixed, with a test, also a rare one. Nothing goes on a list of things known and left, except what the points here say to leave.
+
+## 18:26Z
+One point on 3c0f6f56. under_way.rs, take_all_that_failed: when WebKit reports no refusals, a real failure is held until the page closes and then never told. Tell what is still held when the page closes, the way unanswered alerts are told by a toast, and don't let a second save of the same address wait behind it. Test it with a page that reports no refusals.
+A review of 3c0f6f56 is being read meanwhile; its points may follow.
