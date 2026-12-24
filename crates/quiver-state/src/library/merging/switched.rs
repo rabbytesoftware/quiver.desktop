@@ -4,7 +4,7 @@ use super::LibraryRead;
 use crate::domain::{ArrowEntry, DownloadJob};
 use crate::library::tree::LibraryTree;
 use crate::version_switch::{
-    bare_names, finished_ids, guessed_switch, shown_ids, switching, unseen_switch, versions_of,
+    bare_names, finished_ids, guessed_switch, still_counted, switching, unseen_switch, versions_of,
 };
 
 fn undecided(
@@ -60,9 +60,7 @@ impl LibraryTree {
         self.finished_switches = match read {
             LibraryRead::WithoutQueue => return,
             LibraryRead::Complete(jobs) => finished_ids(jobs),
-            LibraryRead::Live(jobs) => {
-                &(&self.finished_switches & &finished_ids(jobs)) | &shown_ids(library, jobs)
-            }
+            LibraryRead::Live(jobs) => still_counted(&self.finished_switches, library, jobs),
         };
     }
 

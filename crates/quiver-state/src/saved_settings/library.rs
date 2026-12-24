@@ -4,7 +4,7 @@ use super::{SavedHost, SavedSettings};
 use crate::domain::DownloadJob;
 use crate::namespace::bare_namespace;
 use crate::version_switch::{
-    bare_names, finished_ids, guessed_switch, shown_ids, switching, unseen_switch, versions_of,
+    bare_names, finished_ids, guessed_switch, still_counted, switching, unseen_switch, versions_of,
 };
 
 impl SavedSettings {
@@ -111,10 +111,8 @@ impl SavedSettings {
         host: &str,
         jobs: &[DownloadJob],
     ) -> crate::Result<()> {
-        let finished = finished_ids(jobs);
         self.change_host(host, |saved| {
-            let counted = &saved.finished_switches & &finished;
-            saved.finished_switches = &counted | &shown_ids(&saved.library, jobs);
+            saved.finished_switches = still_counted(&saved.finished_switches, &saved.library, jobs);
         })
     }
 
