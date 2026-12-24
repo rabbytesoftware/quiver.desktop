@@ -11,8 +11,6 @@ use super::OwnWindows;
 use crate::model::AppModel;
 use crate::views::starting;
 
-const MOST_TOASTS_WAITING: usize = 5;
-
 pub fn host_arrows(
     app: &Entity<AppModel>,
     cx: &mut App,
@@ -108,12 +106,8 @@ pub(super) fn not_saved(
     cx: &mut App,
 ) {
     app.update(cx, |model, cx| {
-        if model.toasts_waiting() >= MOST_TOASTS_WAITING {
-            log::warn!("too many files weren't saved to show each: {file:?}");
-            return;
-        }
         let line = not_saved_line(model, file);
-        model.show_toast_in_turn(ToastKind::Error, line, cx);
+        model.show_unsaved_file(line, cx);
     });
 }
 

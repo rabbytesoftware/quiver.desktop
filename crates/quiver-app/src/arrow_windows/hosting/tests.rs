@@ -270,19 +270,3 @@ async fn a_file_a_page_could_not_save_is_told_in_its_window(cx: &mut TestAppCont
         cx.run_until_parked();
     }
 }
-
-#[gpui::test]
-fn no_more_unsaved_files_than_the_limit_wait_for_a_toast(cx: &mut TestAppContext) {
-    let setup = Setup::new(cx);
-    let count_after = |file: usize, cx: &mut TestAppContext| {
-        cx.update(|cx| not_saved(&setup.app, &file.to_string(), cx));
-        setup.app.read_with(cx, |model, _| model.toasts_waiting())
-    };
-    let counts: Vec<_> = (1..=MOST_TOASTS_WAITING + 1)
-        .map(|file| count_after(file, cx))
-        .collect();
-    let wanted: Vec<_> = (1..=MOST_TOASTS_WAITING)
-        .chain([MOST_TOASTS_WAITING])
-        .collect();
-    assert_eq!(counts, wanted);
-}

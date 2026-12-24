@@ -1,5 +1,7 @@
 mod unreadable;
 mod unsaved;
+mod unsaved_files;
+mod waiting_toast;
 
 use std::time::Duration;
 
@@ -7,6 +9,7 @@ use gpui::{Context, SharedString, Task};
 use quiver_ui::ToastKind;
 
 use super::AppModel;
+pub(super) use waiting_toast::WaitingToast;
 
 const SHOWN_FOR: Duration = Duration::from_millis(2600);
 
@@ -48,11 +51,11 @@ impl AppModel {
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        let Some((kind, message)) = self.waiting_toasts.front().cloned() else {
+        let Some(toast) = self.waiting_toasts.front().cloned() else {
             return;
         };
         let leave_the_queue = |model: &mut Self| drop(model.waiting_toasts.pop_front());
-        self.show_and_then(kind, message, leave_the_queue, cx);
+        self.show_and_then(toast.kind, toast.message, leave_the_queue, cx);
     }
 
     pub fn show_toast(
@@ -64,20 +67,29 @@ impl AppModel {
         self.show_and_then(kind, message.into(), |_| {}, cx);
     }
 
-    pub fn show_toast_in_turn(
+    pub(super) fn show_toast_in_turn(
         &mut self,
         kind: ToastKind,
         message: String,
         cx: &mut Context<Self>,
     ) {
-        self.waiting_toasts.push_back((kind, message.into()));
+        let toast = WaitingToast {
+            kind,
+            message: message.into(),
+            is_of_an_unsaved_file: false,
+        };
+        self.show_in_turn(toast, cx);
+    }
+
+    fn show_in_turn(
+        &mut self,
+        toast: WaitingToast,
+        cx: &mut Context<Self>,
+    ) {
+        self.waiting_toasts.push_back(toast);
         if self.toast.is_none() {
             self.show_waiting_toast(cx);
         }
-    }
-
-    pub fn toasts_waiting(&self) -> usize {
-        self.waiting_toasts.len()
     }
 
     pub fn toast(&self) -> Option<(ToastKind, SharedString)> {

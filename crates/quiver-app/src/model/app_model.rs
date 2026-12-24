@@ -13,7 +13,6 @@ use quiver_state::settings::RemoteControl;
 use quiver_state::shell::{ShellSettings, WindowButtons, WindowTheme};
 use quiver_state::sidebar::{HostCrossing, Overview, OverviewEvent};
 use quiver_state::theme::NamedArt;
-use quiver_ui::ToastKind;
 use tokio::runtime::Handle;
 
 use super::app_handle::AppHandle;
@@ -21,7 +20,7 @@ use super::arrow_opening::AskedDialog;
 use super::history::History;
 use super::modals::ModalStack;
 use super::route::Route;
-use super::toasts::Toast;
+use super::toasts::{Toast, WaitingToast};
 use super::{feeds, hosts, shell_state};
 use crate::bridge::follow_store;
 use crate::services::AppServices;
@@ -45,7 +44,7 @@ pub struct AppModel {
     pub console_open: bool,
     pub(super) toast: Option<Toast>,
     pub(super) asked_dialog: Option<AskedDialog>,
-    pub(super) waiting_toasts: VecDeque<(ToastKind, SharedString)>,
+    pub(super) waiting_toasts: VecDeque<WaitingToast>,
     pub demo: bool,
 }
 
