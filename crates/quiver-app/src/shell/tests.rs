@@ -1,9 +1,9 @@
 use gpui::prelude::*;
 use gpui::{Context, Entity, SharedString, TestAppContext, VisualTestContext, Window};
 use quiver_state::settings::SettingsTab;
-use quiver_ui::{CameFrom, Dialog, ToastKind};
+use quiver_ui::{Dialog, ToastKind};
 
-use super::testing::{open, press, tap};
+use super::testing::{open, place_around_the_window, press, tap};
 use crate::model::{AppModel, Route};
 
 #[gpui::test]
@@ -161,13 +161,9 @@ fn tab_from_the_place_around_the_window_begins_at_its_first_control(cx: &mut Tes
     cx.update(crate::menu::install);
     let (app, cx) = open(cx);
     cx.update(|window, _| window.activate_window());
-    let tab = SettingsTab::General;
-    app.update(cx, |app, cx| app.navigate(Route::Settings { tab }, cx));
+    let around_the_window = place_around_the_window(&app, cx);
+    app.update(cx, |app, cx| app.pin_toast(ToastKind::Error, "stays", cx));
     cx.run_until_parked();
-    press("settings.search", cx);
-    tap("shift-tab", cx);
-    let around_the_grip = cx.update(|window, cx| CameFrom::now(window, cx)?.place(cx));
-    let around_the_grip = around_the_grip.expect("the grip stands in the window alone");
     for (key, ends_at) in [("tab", "first"), ("shift-tab", "last")] {
         cx.update(|window, _| {
             window.blur();
@@ -178,10 +174,10 @@ fn tab_from_the_place_around_the_window_begins_at_its_first_control(cx: &mut Tes
         });
         cx.run_until_parked();
         let end = cx.update(|window, cx| window.focused(cx));
-        cx.update(|window, _| window.focus(&around_the_grip));
+        cx.update(|window, _| window.focus(&around_the_window));
         cx.run_until_parked();
         tap("enter", cx);
-        assert!(cx.update(|window, _| around_the_grip.is_focused(window)));
+        assert!(cx.update(|window, _| around_the_window.is_focused(window)));
         tap(key, cx);
         assert_eq!(cx.update(|window, cx| window.focused(cx)), end, "{key}");
     }

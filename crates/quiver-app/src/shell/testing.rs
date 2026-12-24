@@ -1,14 +1,17 @@
 use std::time::Duration;
 
 use gpui::{
-    point, px, size, Entity, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext,
+    point, px, size, Entity, FocusHandle, KeyUpEvent, Keystroke, Modifiers, TestAppContext,
+    VisualTestContext,
 };
+use quiver_state::settings::SettingsTab;
 use quiver_state::shell::ShellSettings;
 use quiver_theme::Mode;
+use quiver_ui::CameFrom;
 
 use super::AppShell;
 use crate::demo::testing::demo_app;
-use crate::model::AppModel;
+use crate::model::{AppModel, Route};
 use crate::views::sidebar::Sidebar;
 use crate::window::testing::{rooted, wear};
 
@@ -49,6 +52,19 @@ pub(super) fn press(
     let at = cx.debug_bounds(selector).expect(selector).center();
     cx.simulate_click(at, Modifiers::none());
     cx.run_until_parked();
+}
+
+pub(crate) fn place_around_the_window(
+    app: &Entity<AppModel>,
+    cx: &mut VisualTestContext,
+) -> FocusHandle {
+    let tab = SettingsTab::General;
+    app.update(cx, |app, cx| app.navigate(Route::Settings { tab }, cx));
+    cx.run_until_parked();
+    press("settings.search", cx);
+    tap("shift-tab", cx);
+    let around_the_grip = cx.update(|window, cx| CameFrom::now(window, cx)?.place(cx));
+    around_the_grip.expect("the grip of the sidebar stands in the window alone")
 }
 
 pub(crate) fn tap(
