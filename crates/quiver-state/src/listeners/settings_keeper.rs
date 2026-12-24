@@ -35,8 +35,14 @@ impl SettingsKeeper {
         self.seen.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(super) fn settle_every_host(&self) {
-        drop(self.saved.in_order(SavedSettings::settle_every_host));
+    pub(super) fn connected(
+        &self,
+        listed: BTreeSet<String>,
+    ) {
+        drop(self.saved.in_order(move |saved| {
+            saved.end_removals(&listed);
+            saved.settle_every_host();
+        }));
     }
 
     fn change(

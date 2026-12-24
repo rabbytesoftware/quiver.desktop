@@ -1,3 +1,7 @@
+use std::collections::BTreeSet;
+use std::sync::MutexGuard;
+
+use super::writing::Writing;
 use super::{hold, SavedHost, SavedSettings};
 
 fn only_what_is_to_delete(
@@ -12,14 +16,79 @@ fn only_what_is_to_delete(
 }
 
 impl SavedSettings {
-    pub fn forget_host(
+    pub fn begin_removal(
         &self,
         host: &str,
     ) -> crate::Result<()> {
         let mut writing = hold(&self.writing);
+        self.apply(&writing, host, |saved| saved.being_removed = true)?;
+        writing.removals_under_way.insert(host.into());
+        Ok(())
+    }
+
+    fn keep(
+        &self,
+        writing: &mut MutexGuard<'_, Writing>,
+        host: &str,
+    ) -> crate::Result<()> {
+        writing.removals_under_way.remove(host);
+        self.apply(writing, host, |saved| saved.being_removed = false)
+    }
+
+    fn drop_host(
+        &self,
+        writing: &mut MutexGuard<'_, Writing>,
+        host: &str,
+    ) -> crate::Result<()> {
+        writing.removals_under_way.remove(host);
         writing.removed_hosts.insert(host.into());
         self.drop_for_next_run(|name| name.host == host);
-        self.apply(&writing, host, |saved| only_what_is_to_delete(saved, host))
+        self.apply(writing, host, |saved| only_what_is_to_delete(saved, host))
+    }
+
+    pub fn cancel_removal(
+        &self,
+        host: &str,
+    ) -> crate::Result<()> {
+        self.keep(&mut hold(&self.writing), host)
+    }
+
+    pub fn forget_host(
+        &self,
+        host: &str,
+    ) -> crate::Result<()> {
+        self.drop_host(&mut hold(&self.writing), host)
+    }
+
+    fn end_removal(
+        &self,
+        host: &str,
+        listed: &BTreeSet<String>,
+    ) -> crate::Result<()> {
+        let mut writing = hold(&self.writing);
+        let is_under_way = writing.removals_under_way.contains(host);
+        if is_under_way || !self.read_host(host)?.being_removed {
+            return Ok(());
+        }
+        match listed.contains(host) {
+            true => self.keep(&mut writing, host),
+            false => self.drop_host(&mut writing, host),
+        }
+    }
+
+    pub fn end_removals(
+        &self,
+        listed: &BTreeSet<String>,
+    ) {
+        let hosts = self.file.hosts().unwrap_or_else(|err| {
+            log::warn!("saved settings: {err}");
+            Vec::new()
+        });
+        for host in hosts {
+            if let Err(err) = self.end_removal(&host, listed) {
+                log::error!("saved settings: the removal of {host} did not end: {err}");
+            }
+        }
     }
 }
 
@@ -87,9 +156,7 @@ mod tests {
         };
         assert_eq!(rig.saved.read_host(REMOTE), Ok(waiting));
         rig.secrets.accept();
-        let after_restart =
-            SavedSettings::new(Arc::new(rig.file.clone()), Arc::new(rig.secrets.clone()));
-        after_restart.settle_every_host();
+        connect(&restart(&rig), &[HOST]);
         assert_only_local_is_left(&rig);
     }
 
@@ -141,5 +208,71 @@ mod tests {
         }
         rig.secrets.accept();
         assert_only_local_is_left(&rig);
+    }
+
+    fn restart(rig: &Rig) -> SavedSettings {
+        SavedSettings::new(Arc::new(rig.file.clone()), Arc::new(rig.secrets.clone()))
+    }
+
+    fn connect(
+        saved: &SavedSettings,
+        listed: &[&str],
+    ) {
+        saved.end_removals(&library(listed));
+        saved.settle_every_host();
+    }
+
+    #[test]
+    fn a_removal_that_quiver_closed_in_ends_at_the_next_connect() {
+        let steps: [fn(&SavedSettings); 2] = [
+            |saved| saved.begin_removal(REMOTE).unwrap(),
+            |saved| {
+                saved.begin_removal(REMOTE).unwrap();
+                saved.forget_host(REMOTE).unwrap();
+            },
+        ];
+        for closed_after in steps {
+            let rig = rig();
+            rig.fill(GAME, "two");
+            fill_remote(&rig);
+            closed_after(&rig.saved);
+            connect(&restart(&rig), &[HOST]);
+            assert_only_local_is_left(&rig);
+        }
+    }
+
+    #[test]
+    fn a_removal_that_closed_before_the_connection_went_keeps_everything() {
+        let rig = rig();
+        rig.fill(GAME, "two");
+        fill_remote(&rig);
+        let before = (rig.file.lock().clone(), rig.secrets.all());
+        rig.saved.begin_removal(REMOTE).unwrap();
+        let saved = restart(&rig);
+        connect(&saved, &[HOST, REMOTE]);
+        assert_eq!((rig.file.lock().clone(), rig.secrets.all()), before);
+        connect(&saved, &[HOST]);
+        assert_eq!((rig.file.lock().clone(), rig.secrets.all()), before);
+    }
+
+    #[test]
+    fn a_host_missing_from_a_damaged_list_keeps_everything() {
+        let rig = rig();
+        fill_remote(&rig);
+        let before = (rig.file.lock().clone(), rig.secrets.all());
+        connect(&restart(&rig), &[]);
+        assert_eq!((rig.file.lock().clone(), rig.secrets.all()), before);
+    }
+
+    #[test]
+    fn a_connect_leaves_a_removal_that_is_under_way_alone() {
+        let rig = rig();
+        fill_remote(&rig);
+        rig.saved.begin_removal(REMOTE).unwrap();
+        let before = rig.file.lock().clone();
+        for listed in [&[REMOTE] as &[&str], &[]] {
+            connect(&rig.saved, listed);
+            assert_eq!(*rig.file.lock(), before);
+        }
     }
 }

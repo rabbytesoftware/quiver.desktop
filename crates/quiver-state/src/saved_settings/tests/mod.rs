@@ -25,6 +25,7 @@ fn an_ordinary_value_is_in_the_file_and_a_sensitive_one_only_in_the_keychain() {
             "library": [],
             "held": [],
             "finished_switches": [],
+            "being_removed": false,
         }))
     );
     assert_eq!(

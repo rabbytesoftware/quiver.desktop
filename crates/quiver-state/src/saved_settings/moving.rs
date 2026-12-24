@@ -286,15 +286,17 @@ mod tests {
 
     #[test]
     fn what_changes_whose_a_secret_is_holds_the_keychain() {
-        let changes: [Change; 4] = [
+        let changes: [Change; 5] = [
             |saved| saved.move_to(HOST, GAME, NIGHTLY),
             |saved| saved.forget(HOST, GAME),
             |saved| saved.keep_library(HOST, &library(&[NIGHTLY]), &[]),
             |saved| saved.save(HOST, GAME, &token(), "").map(drop),
+            |saved| saved.fit(HOST, GAME, &[token()]),
         ];
         for change in changes {
             let rig = rig();
-            rig.fill(GAME, "one");
+            rig.fill(BETA, "one");
+            rig.saved.move_to(HOST, BETA, GAME).unwrap();
             let (tell, told) = mpsc::channel();
             let using = rig.saved.using_keychain.clone();
             rig.file

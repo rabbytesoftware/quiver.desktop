@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use super::*;
 use crate::domain::{ArrowVariable, VariableType};
+use crate::saved_settings::{MemorySecrets, MemorySettingsFile};
 use crate::store::CatalogStatus;
 
 fn port() -> ArrowVariable {
@@ -220,4 +221,24 @@ async fn a_switch_to_a_host_that_does_not_answer_leaves_the_old_one_at_once() {
     rig.backend.emit_status(ConnectionStatus::Ready);
     rig.wait_status(ConnectionStatus::Ready).await;
     assert_eq!(rig.host.id(), "remote-1");
+}
+
+#[tokio::test]
+async fn a_connect_ends_the_removal_that_quiver_closed_in() {
+    let file = Arc::new(MemorySettingsFile::default());
+    let open = || SavedSettings::new(file.clone(), Arc::new(MemorySecrets::default()));
+    let mut rig = rig();
+    rig.saved = open();
+    let hosts = ["local", "removed"];
+    for host in hosts {
+        rig.saved.save(host, "a@v1", &port(), "1").unwrap();
+        rig.saved.begin_removal(host).unwrap();
+    }
+    rig.saved = open();
+    let _l = rig.ready().await;
+    let saved = rig.saved.clone();
+    saved.in_order(|_| ()).await.unwrap();
+    assert_eq!(port_of(&rig, "a@v1").as_deref(), Some("1"));
+    assert_eq!(file.lock()["local"]["being_removed"], false);
+    assert!(!file.lock().contains_key("removed"));
 }

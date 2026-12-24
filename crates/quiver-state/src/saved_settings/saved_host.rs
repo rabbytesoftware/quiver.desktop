@@ -12,6 +12,7 @@ pub struct SavedHost {
     pub library: BTreeSet<String>,
     pub held: BTreeSet<String>,
     pub finished_switches: BTreeSet<String>,
+    pub being_removed: bool,
 }
 
 impl SavedHost {
