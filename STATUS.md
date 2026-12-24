@@ -1,5 +1,20 @@
-WORKING joined sidebar bf19e57d
-2026-12-24T20:56:08Z
+WORKING joined motion 51fe9357
+2026-12-24 21:41Z
+
+## Motion (6fda2fe6 and 89513f4e)
+
+Merges 1bafa048 and 51fe9357. Full checks on 51fe9357: fmt, check-layout, check-deps, check-ids, clippy and the Windows type check green; 2993 tests passed, 0 failed, 1 ignored. The app's tests in full six times more: 620 passed each time; `gtk_motion` failed in those six runs only because that loop had no display (it passes in the full checks, which have one). The scan for tests that pass on an old frame: none. It named one, `a_reset_pressed_twice_leaves_the_switch_beside_it_alone`; its ring is drawn in the last frame of its own window, the scan had counted a frame of the window before it.
+
+Decided in the conflicts:
+- J25: a flight asks for less motion through its `Moment`. Nothing takes off, and nothing flies on, with less motion.
+- A picture out of view starts no flight; standing in for one was already refused.
+- The keyboard's place has one owner, `style/tab_place.rs`; the sidebar's and the page's own mends are gone, their tests stay. The buttons of the banner in Downloads carry the id of their job, so the keyboard on Cancel isn't on the Cancel of the next job (test). The page's main button, the job's buttons, the rows of extensions and Follow have ids that say what they do. The dialog that asks before a removal is a new view for each question.
+- `presses.rs` holds for every control; the sidebar's own release of a key is gone.
+- `CutShort` and `truncate()` are `CutText` in the page, the lists and the sidebar. `wrapping_box` and `run_failure.rs` are the page's.
+- The runtime of the app's tests stays the one that wakes its test; motion's tests await it.
+- Both sides had made `TryFailure::kind`; the page's words and one test stay.
+- 21:15Z: the drawn test of a lit tab in the sidebar is back (`the_tab_of_the_page_is_drawn_lit_in_the_sidebar`, with the console merge).
+- Not in it yet: `keep_the_run_of_the_job` comes with the newer Settings.
 
 ## Open questions
 None.
