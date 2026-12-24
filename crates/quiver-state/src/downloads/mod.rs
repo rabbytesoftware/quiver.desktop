@@ -10,6 +10,7 @@ mod job_step;
 mod page;
 mod reorder;
 mod store;
+mod words;
 
 pub use actions::DownloadActions;
 pub use amounts::{amounts, rate_text, share_of, size_text, time_left_text, Amounts};

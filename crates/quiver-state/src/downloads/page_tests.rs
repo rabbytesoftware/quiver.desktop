@@ -256,3 +256,16 @@ fn trying_again_asks_for_the_same_thing() {
         )))
     );
 }
+
+#[test]
+fn the_cards_that_wait_are_numbered_after_the_one_that_installs() {
+    let mut jobs = vec![
+        job("downloading", DownloadStage::Downloading, Some(0)),
+        job("installing", DownloadStage::Installing, None),
+    ];
+    let queued = |place| job(&format!("job-{place}"), DownloadStage::Queued, Some(place));
+    jobs.extend((1..=3).map(queued));
+    let page = downloads_page(&with_jobs(jobs), row);
+    let places = page.places(&crate::i18n::Translator::default());
+    assert_eq!(places, ["Installing", "Next", "2nd", "3rd"]);
+}

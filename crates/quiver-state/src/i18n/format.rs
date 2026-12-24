@@ -121,6 +121,17 @@ fn relative(
     }
 }
 
+pub fn format_ordinal(place: usize) -> String {
+    let suffix = match (place % 100, place % 10) {
+        (11..=13, _) => "th",
+        (_, 1) => "st",
+        (_, 2) => "nd",
+        (_, 3) => "rd",
+        _ => "th",
+    };
+    format!("{place}{suffix}")
+}
+
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
@@ -167,6 +178,19 @@ mod tests {
         assert_eq!(format_number(-1234567.0), "-1,234,567");
         assert_eq!(format_number(0.0), "0");
         assert_eq!(format_number_fixed(0.5, 2), "0.50");
+    }
+
+    #[test]
+    fn a_place_in_a_row_is_an_ordinal() {
+        for (place, said) in [
+            (2, "2nd"),
+            (3, "3rd"),
+            (4, "4th"),
+            (12, "12th"),
+            (21, "21st"),
+        ] {
+            assert_eq!(format_ordinal(place), said);
+        }
     }
 
     #[test]
