@@ -73,3 +73,12 @@ From one review of b86a3ee0; 3 to 11 are mended, the rules review is still being
 12. views/sidebar/parts/drag/dropping.rs:41-52, `as_listed`: a card of an extension that isn't in the library yet, whose app is installed, shows a drop line that is then ignored: the row appears under its app, or in the app's closed fold. `stays_with_its_app` is set only when the card has a row already. No line for a card that will be listed with its app; the drop adds it, with the toast. Test it from the Extensions section of an app's page.
 13. quiver-state/src/library/placement/awaited_landings.rs:47-60, `still_waits`: such an entry waits for the whole session, because the row is listed with its app and the tree holds only rows that are listed alone (library/merging.rs:37-45). If the extension is listed alone later, it jumps to the old place. Forget the entry once its row is listed with its app, with a test.
 14. store/arrows_state.rs:39-43: the counters of the reads are shared by all hosts and survive a reset. After host A, B and A again within one read, `land` can run before A's list is read, finds no row and drops the place, so the arrow goes to the end. A read counts only for the host it was asked of. With a test.
+
+## 19:16Z
+The rules review of b86a3ee0 is read; with 12 to 14 this is all of it. It found 13 and 14 too.
+To 14: `reset` can set `read_answered` to 0 and keep `reads_begun`, so that only a read answered since the last entry counts. To 13: end the wait when the row is found and isn't listed alone.
+15. views/carried_arrow/left_on_page.rs: the turn of a removal question belongs to `LeftOnPage` alone, but `views/removal::ask` is reached from starting/removing.rs too (Settings, the list of extensions, the menus), with the same modal. A queued question then takes the place of an open one, with its button in the same spot, so a click meant for one arrow removes the other. The turn belongs to `removal::ask`, for everyone who asks. Test it with one from Settings and one that was dropped.
+16. left_on_page.rs, `removal.map(|removal| ask_and_remove(..))` is a third closure inside two. Give the body a function of its own.
+17. views/sidebar/parts/drag/dropping.rs, `add_card`: a card of another host than the one shown is looked up in the shown host's rows, and the toast says it is there already. When the hosts differ the drop does nothing, as before. With a test.
+18. 3 has no test: a carried app, by its row and by a card, dims its unfolded extensions.
+Then FINISHED with the new hash.
