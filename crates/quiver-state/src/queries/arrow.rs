@@ -86,7 +86,8 @@ pub async fn fetch_dependents_of(
         match fetch_dependents(api, &arrow).await {
             Ok(dependents) => Some((arrow, dependents)),
             Err(err) => {
-                log::warn!("{arrow}: what needs it could not be read: {err}");
+                let reason = err.without_what_core_said();
+                log::warn!("{arrow}: what needs it could not be read: {reason}");
                 None
             }
         }

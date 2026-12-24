@@ -1,9 +1,6 @@
 use crate::arrow_details::variable_form::FieldError;
 use crate::core_api::ApiError;
 
-const MISSING: &str = "missing field";
-const UNEXPECTED_SHAPE: &str = "its shape is unexpected";
-
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
@@ -48,12 +45,19 @@ impl Error {
         what: &'static str,
         err: serde_json::Error,
     ) -> Self {
-        let said = err.to_string();
-        let message = match said.starts_with(MISSING) {
-            true => said,
-            false => UNEXPECTED_SHAPE.into(),
-        };
-        Error::Decode { what, message }
+        Error::Decode {
+            what,
+            message: err.to_string(),
+        }
+    }
+
+    pub fn without_what_core_said(&self) -> String {
+        match self {
+            Self::Api(answer) => answer.without_what_core_said(),
+            Self::Decode { what, .. } => format!("could not decode {what}"),
+            Self::NotStopped { namespace, .. } => format!("{namespace} did not stop"),
+            told_by_quiver => told_by_quiver.to_string(),
+        }
     }
 
     pub fn is_not_found(&self) -> bool {
@@ -65,27 +69,37 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 #[cfg(test)]
 mod tests {
-    use serde::Deserialize;
-    use serde_json::json;
-
     use super::*;
 
-    #[derive(Debug, Deserialize)]
-    struct Printed {
-        #[serde(rename = "output")]
-        _output: u32,
-    }
-
     #[test]
-    fn an_answer_that_cannot_be_decoded_is_never_quoted() {
-        for (answer, said) in [
-            (json!({"output": "hunter2"}), UNEXPECTED_SHAPE),
-            (json!("hunter2"), UNEXPECTED_SHAPE),
-            (json!({}), "missing field `output`"),
+    fn a_line_of_the_log_repeats_nothing_core_said() {
+        for (error, line) in [
+            (
+                Error::Api(ApiError::new("hunter2", 422)),
+                "quiver.core answered 422",
+            ),
+            (Error::Api(ApiError::transport("refused")), "refused"),
+            (
+                Error::Api(ApiError::unanswered("no socket", 502)),
+                "no socket",
+            ),
+            (
+                Error::Decode {
+                    what: "arrow",
+                    message: "hunter2".into(),
+                },
+                "could not decode arrow",
+            ),
+            (
+                Error::NotStopped {
+                    namespace: "game@stable".into(),
+                    reason: Some("hunter2".into()),
+                },
+                "game@stable did not stop",
+            ),
+            (Error::Superseded, "another switch came after this one"),
         ] {
-            let err = serde_json::from_value::<Printed>(answer).unwrap_err();
-            let expected = format!("could not decode a run: {said}");
-            assert_eq!(Error::decode("a run", err).to_string(), expected);
+            assert_eq!(error.without_what_core_said(), line);
         }
     }
 }

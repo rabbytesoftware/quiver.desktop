@@ -111,7 +111,8 @@ impl ArrowAsked {
             match tokio::time::timeout(LONGEST_WAIT, detail).await {
                 Ok(Ok(detail)) => Some(detail),
                 Ok(Err(error)) => {
-                    log::warn!("the menu of {arrow} has no methods: {error}");
+                    let reason = error.without_what_core_said();
+                    log::warn!("the menu of {arrow} has no methods: {reason}");
                     None
                 }
                 Err(_) => {
