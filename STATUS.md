@@ -1,30 +1,32 @@
 FINISHED b78f86a3
-2026-12-24T17:28:01Z
+2026-12-24T17:37:35Z
 
 # Report
 
 Both pieces are built, on claude/atlantis-sidebar up to b78f86a3 (13 commits after e5ae777f).
 
-## Checks, all on b78f86a3, in a checkout and build folder of their own
+## Checks
 
-| Check | Result |
-| --- | --- |
-| `cargo fmt --all --check` | passed |
-| `cargo clippy --workspace --all-targets -- -D warnings` | passed |
-| all tests of the workspace, 21 binaries, 4 at a time | 2639 passed, 0 failed, 1 ignored (it was before) |
-| `cargo test --workspace --doc` | passed |
-| `cargo xtask check-layout`, `check-deps`, `check-ids` | passed |
-| `cargo check --workspace --tests --target x86_64-pc-windows-msvc`, stand-in tools | passed, nothing linked |
+| Command | Dragging, ebb7b042 | Both, b78f86a3 |
+| --- | --- | --- |
+| `cargo fmt --all --check` | passed | passed |
+| `cargo clippy --workspace --all-targets -- -D warnings` | passed | passed |
+| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2639 passed, 0 failed, 1 skipped |
+| `cargo test --workspace --doc` | passed | 0 passed, 0 failed, 1 skipped |
+| `cargo xtask check-layout`, `check-deps`, `check-ids` | passed | passed |
+| `cargo check --workspace --tests --target x86_64-pc-windows-msvc`, stand-in tools | passed, but not a clean run: its checkout changed meanwhile | passed |
 
-The binaries were built with `cargo test --workspace --no-run` and started directly, each under its own Xvfb.
-The end-to-end scenarios only compile here: without their box they skip themselves and still count as passed.
+The one that failed on ebb7b042 is the unsteady test below. The skipped ones were skipped before.
+
+Not run: `cargo test --workspace --no-fail-fast` as one command (the binaries were started side by side instead); the
+end-to-end scenarios, whose 24 tests in the count above skip themselves without their box; anything on macOS; the
+linking of the Windows build; the whole suite on e5ae777f.
 
 **An unsteady test of the base:** `silent_keychain::a_start_after_a_stop_is_not_lost_with_the_start_before_it` in
 quiver-state fails now and then (UnderWay in place of Sent). Repeated on e5ae777f: 4 of 120 runs. Here: 3 of 240. I
 changed nothing it uses, and left it.
 
-**Dragging alone:** ebb7b042 passed everything but that one test. Take b78f86a3 all the same: the review found faults in
-dragging that were fixed after it.
+**Take b78f86a3 for dragging too:** the review found faults in dragging that were fixed after ebb7b042.
 
 ## Dragging
 
