@@ -1,8 +1,7 @@
 use std::sync::Arc;
 
-use tokio::sync::watch;
-
 use super::checks::{adds_to_library, parent_to_open};
+use super::clicks::LaterClicks;
 use super::run_values::RunValues;
 use super::{StartAnswer, StartRequest, Starts};
 use crate::arrow_details::banner::{Action, StepPreview};
@@ -19,7 +18,7 @@ pub(super) struct Attempt<'a> {
     pub(super) request: &'a StartRequest,
     pub(super) api: Arc<dyn CoreApi>,
     pub(super) mutations: Mutations,
-    pub(super) replaced: watch::Receiver<()>,
+    pub(super) later: LaterClicks,
     downloads: DownloadMutations,
 }
 
@@ -36,12 +35,12 @@ impl<'a> Attempt<'a> {
         starts: &'a Starts,
         request: &'a StartRequest,
         api: Arc<dyn CoreApi>,
-        replaced: watch::Receiver<()>,
+        later: LaterClicks,
     ) -> Self {
         Self {
             starts,
             request,
-            replaced,
+            later,
             mutations: Mutations::new(api.clone(), starts.queries.clone()),
             downloads: DownloadMutations::new(api.clone(), starts.host.clone()),
             api,

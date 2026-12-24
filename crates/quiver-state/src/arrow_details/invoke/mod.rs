@@ -1,7 +1,6 @@
 mod action_failure;
 mod attempt;
 mod checks;
-mod click;
 mod clicks;
 mod keychain_limits;
 mod own_release;

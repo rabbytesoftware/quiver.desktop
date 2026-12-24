@@ -165,8 +165,10 @@ The system can show a question for the keychain and keep it open for minutes. On
   and stops nothing.
 - A run waits at most 60 seconds, says that the keychain didn't answer, and is never sent later. `KeychainLimits` has both
   times.
-- The same click on an arrow, while the first is under way, gets the answer of the first. Another click replaces a run
-  that waits for a secret. A stop is never replaced.
+- A restart that stopped slowly still has 3 seconds to read a secret that came meanwhile. A Stop or an Uninstall during
+  the restart cancels its start. Another method doesn't, unless the start is waiting for a secret.
+- The same click on an arrow, while the first is under way, gets the answer of the first. That goes for Uninstall too.
+  Another click replaces a run that waits for a secret. A stop is never replaced.
 - A run reads the file again after the keychain answered. When its accounts changed meanwhile, it asks for the new ones.
 
 Locks are taken in this order, and none is held while one before it is taken: `seen` of a host's messages, `writing`,

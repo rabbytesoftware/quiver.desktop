@@ -5,6 +5,7 @@ use tokio::sync::oneshot;
 
 use self::rig::rig_with_limits;
 use super::*;
+use crate::extensions::RemovalAnswer;
 
 const OTHER: &str = "github.com/acme/other@stable";
 const LONG: Duration = Duration::from_secs(3600);
@@ -67,8 +68,9 @@ fn sent(
     (format!("{RUN}/{method}"), values(pairs))
 }
 
-fn stops_when_asked(
+fn answers_a_stop(
     rig: &Rig,
+    state: ArrowState,
     then: impl Fn() + Send + Sync + 'static,
 ) {
     rig.in_library(ArrowState::Running);
@@ -77,7 +79,7 @@ fn stops_when_asked(
         .route_fn(Method::Post, &format!("{RUN}/stop"), move |_| {
             arrows.apply_runtime_update(RuntimeUpdate {
                 namespace: GAME.into(),
-                state: ArrowState::Ready,
+                state,
                 ..RuntimeUpdate::default()
             });
             then();
@@ -88,6 +90,34 @@ fn stops_when_asked(
                 })
             }
         });
+}
+
+fn stops_when_asked(
+    rig: &Rig,
+    then: impl Fn() + Send + Sync + 'static,
+) {
+    answers_a_stop(rig, ArrowState::Ready, then);
+}
+
+fn stops_slowly(rig: &Rig) {
+    answers_a_stop(rig, ArrowState::Stopping, || ());
+}
+
+async fn until_it_stops(rig: &Rig) {
+    let mut changes = rig.arrows.store().subscribe();
+    while rig.arrows.live_state(GAME) != Some(ArrowState::Stopping) {
+        changes.changed().await.unwrap();
+    }
+}
+
+async fn click_end(
+    rig: &Rig,
+    action: Option<Action>,
+) {
+    match action {
+        Some(action) => drop(rig.ask(action).await),
+        None => uninstall(rig).await,
+    }
 }
 
 async fn uninstall(rig: &Rig) {
@@ -250,10 +280,7 @@ async fn another_click_replaces_a_run_that_waits() {
         let click = backup();
         let then = async {
             question.is_open.await.unwrap();
-            match action {
-                Some(action) => drop(rig.ask(action).await),
-                None => uninstall(&rig).await,
-            }
+            click_end(&rig, action).await;
             question.answer.send(()).unwrap();
         };
         let (answer, ()) = tokio::join!(rig.starts.start(&click), then);
@@ -264,4 +291,78 @@ async fn another_click_replaces_a_run_that_waits() {
         let only = sent(method, json!({"GAME_PORT": "25565"}));
         assert_eq!(rig.posts(), [only]);
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_slow_stop_leaves_time_to_read_the_secret_that_came_meanwhile() {
+    let limits = KeychainLimits::default();
+    let (rig, secrets) = filled_rig(limits).await;
+    let question = next_question(&secrets);
+    stops_slowly(&rig);
+    let click = request(Action::Restart);
+    let slowly = async {
+        question.is_open.await.unwrap();
+        tokio::time::advance(limits.to_end).await;
+        until_it_stops(&rig).await;
+        tokio::time::advance(limits.to_run).await;
+        question.answer.send(()).unwrap();
+        rig.becomes(ArrowState::Ready);
+    };
+    let (answer, ()) = tokio::join!(rig.starts.start(&click), slowly);
+    assert_eq!(answer, Ok(StartAnswer::Sent));
+    let all = json!({"GAME_PORT": "25565", "TOKEN": "hunter2"});
+    assert_eq!(rig.posts().last(), Some(&sent("execute", all)));
+}
+
+#[tokio::test]
+async fn a_stop_or_an_uninstall_during_a_restart_ends_it() {
+    for (action, method) in [(Some(Action::Stop), "stop"), (None, "uninstall")] {
+        let (rig, _) = filled_rig(KeychainLimits::default()).await;
+        stops_slowly(&rig);
+        let click = request(Action::Restart);
+        let then = async {
+            until_it_stops(&rig).await;
+            click_end(&rig, action).await;
+            rig.becomes(ArrowState::Ready);
+        };
+        let (answer, ()) = tokio::join!(rig.starts.start(&click), then);
+        let replaced = Error::Replaced {
+            namespace: GAME.into(),
+        };
+        assert_eq!(answer, Err(replaced));
+        let all = || json!({"GAME_PORT": "25565", "TOKEN": "hunter2"});
+        assert_eq!(rig.posts(), [sent("stop", all()), sent(method, all())]);
+    }
+}
+
+#[tokio::test]
+async fn another_method_during_a_restart_does_not_keep_it_from_starting() {
+    let (rig, _) = filled_rig(KeychainLimits::default()).await;
+    stops_slowly(&rig);
+    let click = request(Action::Restart);
+    let then = async {
+        until_it_stops(&rig).await;
+        rig.starts.start(&backup()).await.unwrap();
+        rig.becomes(ArrowState::Ready);
+    };
+    let (answer, ()) = tokio::join!(rig.starts.start(&click), then);
+    assert_eq!(answer, Ok(StartAnswer::Sent));
+    let methods = ["stop", "backup", "execute"].map(|method| format!("{RUN}/{method}"));
+    let paths: Vec<String> = rig.posts().into_iter().map(|(path, _)| path).collect();
+    assert_eq!(paths, methods);
+}
+
+#[tokio::test]
+async fn a_second_click_on_uninstall_gets_the_answer_of_the_first() {
+    let (rig, secrets) = filled_rig(KeychainLimits::default()).await;
+    let question = next_question(&secrets);
+    let click = || rig.starts.uninstall(LOCAL_CONNECTION_ID, GAME);
+    let answers = tokio::join!(click(), click(), async {
+        question.is_open.await.unwrap();
+        question.answer.send(()).unwrap();
+    });
+    let both = (Ok(RemovalAnswer::Started), Ok(RemovalAnswer::Started));
+    assert_eq!((answers.0, answers.1), both);
+    let all = json!({"GAME_PORT": "25565", "TOKEN": "hunter2"});
+    assert_eq!(rig.posts(), [sent("uninstall", all)]);
 }

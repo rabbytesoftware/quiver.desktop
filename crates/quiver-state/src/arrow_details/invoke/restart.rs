@@ -1,6 +1,8 @@
 use std::future::Future;
 use std::time::Duration;
 
+use tokio::time::Instant;
+
 use super::attempt::Attempt;
 use super::run_values::RunValues;
 use super::StartAnswer;
@@ -79,10 +81,11 @@ impl Attempt<'_> {
         detail: &ArrowDetail,
         values: &RunValues,
     ) -> Result<Variables> {
-        match values.missing_until {
-            Some(until) => self.all_values(detail, until).await,
-            None => Ok(values.variables.clone()),
-        }
+        let Some(latest) = values.missing_until else {
+            return Ok(values.variables.clone());
+        };
+        let soon = Instant::now() + self.starts.limits.to_end;
+        self.all_values(detail, latest.max(soon)).await
     }
 
     pub(super) async fn restart(
@@ -108,6 +111,11 @@ impl Attempt<'_> {
             return Ok(StartAnswer::FixValues(invalid));
         }
         self.starts.still_on(&self.request.host)?;
+        if self.later.has_end() {
+            return Err(Error::Replaced {
+                namespace: namespace.clone(),
+            });
+        }
         self.mutations.execute_arrow(namespace, &variables).await?;
         Ok(StartAnswer::Sent)
     }

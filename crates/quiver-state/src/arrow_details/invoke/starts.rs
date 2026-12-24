@@ -100,22 +100,21 @@ impl Starts {
         request: &StartRequest,
     ) -> Result<StartAnswer> {
         let (starts, sent) = (self.clone(), request.clone());
-        let begin = |replaced| {
+        let begin = |later| {
             let answer = async move {
                 let api = starts.pinned_to(&sent.host).await?;
-                Attempt::new(&starts, &sent, api, replaced).run().await
+                Attempt::new(&starts, &sent, api, later).run().await
             };
             answer.boxed()
         };
-        self.clicks.answer_to(request, begin).await
+        self.clicks.begin_or_join_start(request, begin).await
     }
 
-    pub async fn uninstall(
+    async fn remove(
         &self,
         host: &str,
         namespace: &str,
     ) -> Result<RemovalAnswer> {
-        self.clicks.replace(host, namespace);
         let api = self.pinned_to(host).await?;
         let detail = fetch_arrow_detail(api.as_ref(), namespace).await?;
         let until = Instant::now() + self.limits.to_end;
@@ -126,6 +125,18 @@ impl Starts {
             .await;
         self.queries.invalidate(&arrow_detail_prefix());
         Ok(removal_answer(&self.arrows.entries(), answer))
+    }
+
+    pub async fn uninstall(
+        &self,
+        host: &str,
+        namespace: &str,
+    ) -> Result<RemovalAnswer> {
+        let (starts, on, arrow) = (self.clone(), host.to_string(), namespace.to_string());
+        let begin = || async move { starts.remove(&on, &arrow).await }.boxed();
+        self.clicks
+            .begin_or_join_removal(host, namespace, begin)
+            .await
     }
 }
 

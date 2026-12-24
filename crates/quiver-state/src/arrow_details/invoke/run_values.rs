@@ -24,11 +24,6 @@ impl RunValues {
 }
 
 impl Attempt<'_> {
-    async fn is_replaced(&self) {
-        let mut replaced = self.replaced.clone();
-        while replaced.changed().await.is_ok() {}
-    }
-
     pub(super) async fn all_values(
         &self,
         detail: &ArrowDetail,
@@ -43,7 +38,7 @@ impl Attempt<'_> {
         }
         tokio::select! {
             biased;
-            () = self.is_replaced() => Err(Error::Replaced { namespace }),
+            () = self.later.another() => Err(Error::Replaced { namespace }),
             answer = timeout_at(until, answer) => {
                 answer.unwrap_or(Err(Error::KeychainSilent { namespace }))
             }
