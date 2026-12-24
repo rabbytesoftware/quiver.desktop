@@ -197,3 +197,9 @@ After the lint: Settings' last state is 4a5ba4cf (claude/atlantis-shell, on 0be0
 - 49: on that branch nothing ran under the button. The tests of the bounds (views/settings/tests/words_and_buttons.rs) must hold on the joined Settings, at 1200 wide too, with the longest PATH text. If they fail here, mend it here.
 - 50: its decision log says a waiting test can stand still through a gap in gpui's test executor, and that a run is then repeated. Your `TestWaker` closes that gap, as the test itself is woken. So every test that waits for an answer from another thread goes through it, Settings' too: `settings_dialog/testing.rs` (`turn_to`), and the `allow_parking` in views/remote, views/sidebar and views/starting. Write that in the decision log in place of the sentence about running again. Then the tests of Settings, remote, sidebar and starting 100 times each, with the gap held open for some ms once as their builder did, if that is possible without changing gpui in the tree.
 - 1e0977c4 and the two commits after it carried a trial line that b6626d1f takes back; look that nothing of it is in the joined tree.
+
+## 22:54Z
+The review of Settings' 7d3e79a5..4a5ba4cf agrees; two small things to mend with the join of it:
+- docs/decision-log.md:789-792 there says Settings goes by Core's rule for two releases from one commit, and two lines on says otherwise. `is_same_as` (release.rs:24) takes "v26.5" and "stable-26.5", or "nightly" and "stable", on one commit as one release, where Core calls them two. The code stays; the text says plainly where it differs and why.
+- `downloads/heard_jobs.rs:48`: `was_active` is never emptied, and the map is copied whole at each message while another copy of the downloads is held. Keep only what can still decide which job of an arrow is the newest, so it grows with the arrows and not with every job ever heard; it still outlives a Core without a queue. A test for it.
+The history stays as it is, no commit is rewritten.
