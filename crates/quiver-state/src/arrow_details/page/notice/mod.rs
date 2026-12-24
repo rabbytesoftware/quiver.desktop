@@ -47,7 +47,7 @@ fn standing(
     }
 }
 
-fn failed_job<'a>(
+pub fn failed_job<'a>(
     downloads: &'a HostDownloads,
     namespace: &str,
 ) -> Option<&'a DownloadJob> {

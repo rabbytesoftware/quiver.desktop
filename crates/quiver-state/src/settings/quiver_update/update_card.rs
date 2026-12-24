@@ -1,52 +1,196 @@
-use super::{update_rows, UpdateFacts, UpdateRows};
+use std::collections::BTreeSet;
+
+use super::row_reads::Click;
+use super::{update_rows, NewestJob, ReadRow, Release, RowReads, UpdateFacts, UpdateRows};
 use crate::arrow_details::invoke::{ActionFailure, StartAnswer};
-use crate::domain::{ArrowEntry, ArrowState, LastReturn, Outcome};
+use crate::arrow_details::tries::ClosedRun;
+use crate::console::frames::parse_rfc3339_ms;
+use crate::domain::{ArrowDetail, ArrowEntry, ArrowState, LastReturn, Outcome};
+use crate::downloads::HostDownloads;
+use crate::i18n::Translator;
 use crate::{Error, Result};
+
+const UPDATE_RUN: &str = "_update";
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct UpdateCard {
     pub entry: Option<ArrowEntry>,
-    pub available: Option<String>,
+    pub available: Option<Release>,
     pub is_checked: bool,
     pub is_update_sent: bool,
     pub is_check_sent: bool,
     pub update_error: Option<ActionFailure>,
     pub check_error: Option<ActionFailure>,
-    pub last_run: Option<LastReturn>,
-    last_run_for: Option<(ArrowState, String)>,
+    pub newest_job: NewestJob,
+    pub reads: RowReads,
+    shown: Option<String>,
+    newest_queued_at: Option<i64>,
+    is_run_closed: bool,
+    read_for: Option<(ArrowState, String)>,
+    seen_version: String,
+    has_found_nothing: bool,
+    was_queue_read: bool,
+    has_job_since_click: bool,
+    click: Option<Click>,
 }
 
 impl UpdateCard {
+    pub fn of_another_visit(&self) -> Self {
+        Self {
+            reads: self.reads.of_another_visit(),
+            ..Self::default()
+        }
+    }
+
     pub fn show(
         &mut self,
         entry: Option<ArrowEntry>,
     ) -> Option<String> {
-        let run = entry
+        let namespace = entry.as_ref().map(|entry| entry.namespace.clone());
+        if namespace.is_some() && namespace != self.shown {
+            *self = self.of_another_visit();
+            self.shown = namespace.clone();
+        }
+        let seen = entry
             .as_ref()
             .map(|entry| (entry.state, entry.version.clone()));
         self.entry = entry;
-        if run == self.last_run_for {
+        if seen == self.read_for {
             return None;
         }
-        self.last_run_for = run;
-        self.entry.as_ref().map(|entry| entry.namespace.clone())
+        self.end_what_the_row_outlived();
+        self.read_for = seen;
+        namespace
+    }
+
+    pub fn is_for(
+        &self,
+        namespace: &str,
+    ) -> bool {
+        self.shown.as_deref() == Some(namespace)
+    }
+
+    fn end_what_the_row_outlived(&mut self) {
+        let Some(entry) = &self.entry else {
+            return;
+        };
+        let is_updating = entry.state == ArrowState::Updating;
+        let seen = &self.seen_version;
+        let has_another_version =
+            !seen.is_empty() && !entry.version.is_empty() && *seen != entry.version;
+        if !entry.version.is_empty() {
+            self.seen_version = entry.version.clone();
+        }
+        if is_updating || has_another_version {
+            self.forget_errors();
+        }
+    }
+
+    pub fn hear(
+        &mut self,
+        read: Option<&HostDownloads>,
+        closed_runs: &BTreeSet<ClosedRun>,
+        name_of: impl Fn(&str) -> Option<String>,
+        tr: &Translator,
+    ) {
+        let Some(entry) = &self.entry else {
+            self.newest_job = NewestJob::NoneOfTheRow;
+            return;
+        };
+        let nothing_read = HostDownloads::default();
+        let downloads = read.unwrap_or(&nothing_read);
+        let jobs = downloads.queue.jobs.iter();
+        let newest = jobs
+            .filter(|job| job.concerns(&entry.namespace))
+            .max_by_key(|job| parse_rfc3339_ms(&job.queued_at));
+        let queued_at = newest.and_then(|job| parse_rfc3339_ms(&job.queued_at));
+        let is_an_older_one = queued_at < self.newest_queued_at;
+        let has_moved_on = queued_at > self.newest_queued_at;
+        let is_active = newest.is_some_and(|job| job.stage.is_active());
+        let has_newer_job = has_moved_on && (is_active || self.was_queue_read);
+        self.newest_job = match is_an_older_one {
+            true => NewestJob::NoneOfTheRow,
+            false => NewestJob::of(entry, downloads, name_of, tr),
+        };
+        if let Some(newest) = newest.filter(|_| has_moved_on) {
+            self.reads.end_runs_but_that_of(&newest.id);
+            self.newest_queued_at = queued_at;
+        }
+        self.is_run_closed = self.last_run().is_some_and(|last| {
+            let job = last.job_id.as_ref();
+            let is_job_closed = job.is_some_and(|job| downloads.closed_failures.contains(job));
+            is_job_closed || closed_runs.contains(&ClosedRun::of(last))
+        });
+        if has_newer_job {
+            self.has_job_since_click = true;
+            self.forget_errors();
+        }
+        self.was_queue_read = read.is_some();
+    }
+
+    pub fn has_failed_since(
+        &self,
+        before: &Self,
+    ) -> bool {
+        let job = |card: &Self| {
+            let failed = card.newest_job.failed_update();
+            failed.map(|failed| failed.job.clone())
+        };
+        job(self).is_some() && job(self) != job(before)
+    }
+
+    pub fn read(
+        &mut self,
+        number: u64,
+        detail: Option<ArrowDetail>,
+    ) {
+        if !self.reads.is_newest(number) {
+            return;
+        }
+        let row = detail.map(ReadRow::of);
+        let before = self.reads.row().map(|row| row.commit.clone());
+        let has_moved = row
+            .as_ref()
+            .is_some_and(|row| before.is_some_and(|commit| row.has_moved_from(&commit)));
+        if has_moved {
+            self.forget_errors();
+            self.available = row.as_ref().and_then(|row| row.available.clone());
+        }
+        self.reads.answered(row, self.newest_job.failed_update());
+    }
+
+    pub fn last_run(&self) -> Option<&LastReturn> {
+        self.reads.row()?.last_run.as_ref()
     }
 
     pub fn begin_update(&mut self) {
         self.is_update_sent = true;
-        self.forget_errors();
+        self.has_job_since_click = false;
+        let known = self.entry.as_ref();
+        let known = known.and_then(|entry| entry.last_return.as_ref());
+        self.click = Some(self.reads.click(known));
     }
 
     pub fn begin_check(&mut self) {
         self.is_check_sent = true;
+        self.has_found_nothing = false;
         self.forget_errors();
+    }
+
+    pub fn found_nothing(&mut self) {
+        self.has_found_nothing = true;
+    }
+
+    pub fn has_found_nothing(&self) -> bool {
+        self.has_found_nothing
     }
 
     pub fn checked(
         &mut self,
-        found: std::result::Result<Option<String>, ActionFailure>,
+        found: std::result::Result<Option<Release>, ActionFailure>,
     ) {
         self.is_check_sent = false;
+        self.has_found_nothing = false;
         match found {
             Ok(available) => {
                 self.available = available;
@@ -61,20 +205,40 @@ impl UpdateCard {
         answer: &Result<StartAnswer>,
     ) {
         self.is_update_sent = false;
-        match answer {
-            Ok(StartAnswer::UpToDate) => {
-                self.available = None;
-                self.is_checked = true;
-            }
-            Ok(StartAnswer::ReleaseFailed(failure)) => {
-                self.update_error = Some(ActionFailure {
-                    status: None,
-                    message: failure.detail.clone(),
-                });
-            }
-            Ok(_) | Err(Error::Replaced { .. }) => {}
-            Err(error) => self.update_error = Some(error.into()),
+        let is_replaced = matches!(answer, Err(Error::Replaced { .. }));
+        let is_told_here = Self::is_all_told(answer) && !is_replaced;
+        if Self::has_begun(answer) || is_told_here {
+            self.forget_errors();
         }
+        let click = self.click.take();
+        if let Some(click) = click.filter(|_| Self::has_begun(answer)) {
+            self.reads.end_runs_before(click);
+        }
+        let error = Self::error_of(answer);
+        let has_no_status = error.as_ref().is_some_and(|error| error.status.is_none());
+        let is_lost = answer.is_err() && has_no_status;
+        if let Some(error) = error.filter(|_| !(is_lost && self.has_job_since_click)) {
+            self.update_error = Some(error);
+        }
+        if matches!(answer, Ok(StartAnswer::UpToDate)) {
+            self.available = None;
+            self.is_checked = true;
+        }
+    }
+
+    fn error_of(answer: &Result<StartAnswer>) -> Option<ActionFailure> {
+        match answer {
+            Ok(StartAnswer::ReleaseFailed(failure)) => Some(ActionFailure {
+                status: None,
+                message: failure.detail.clone(),
+            }),
+            Ok(_) | Err(Error::Replaced { .. }) => None,
+            Err(error) => Some(error.into()),
+        }
+    }
+
+    pub fn has_begun(answer: &Result<StartAnswer>) -> bool {
+        matches!(answer, Ok(StartAnswer::Sent | StartAnswer::UnderWay))
     }
 
     pub fn is_all_told(answer: &Result<StartAnswer>) -> bool {
@@ -86,26 +250,29 @@ impl UpdateCard {
 
     pub fn rows(&self) -> Option<UpdateRows> {
         let entry = self.entry.as_ref()?;
+        let commit = self.reads.row().map(|row| row.commit.as_str());
+        let installed = Release::at(&entry.version, commit.unwrap_or_default());
         Some(update_rows(&UpdateFacts {
-            installed: &entry.version,
-            available: self.available.as_deref(),
+            installed: &installed,
+            available: self.available.as_ref(),
+            reads: &self.reads,
             state: entry.state,
             is_checked: self.is_checked,
             is_update_sent: self.is_update_sent,
             is_check_sent: self.is_check_sent,
             update_error: self.update_error.as_ref(),
             check_error: self.check_error.as_ref(),
-            failed_run: self.failed_run(entry.state),
+            newest_job: &self.newest_job,
+            failed_run: self.failed_run(),
         }))
     }
 
-    fn failed_run(
-        &self,
-        state: ArrowState,
-    ) -> Option<&LastReturn> {
-        let last = self.last_run.as_ref()?;
-        let has_failed = last.outcome == Outcome::Failed && state != ArrowState::Detached;
-        has_failed.then_some(last)
+    pub fn failed_run(&self) -> Option<&LastReturn> {
+        let is_detached = self.entry.as_ref()?.state == ArrowState::Detached;
+        let last = self.last_run()?;
+        let is_over = self.is_run_closed || self.reads.is_over(last);
+        let has_failed = last.outcome == Outcome::Failed && last.method == UPDATE_RUN;
+        (has_failed && !is_over && !is_detached).then_some(last)
     }
 
     fn forget_errors(&mut self) {
@@ -115,156 +282,4 @@ impl UpdateCard {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::arrow_details::banner::Action;
-    use crate::arrow_details::release_variables::{ReleaseFailure, ReleaseResolveErrorKind};
-    use crate::consent::ConsentQuestion;
-    use crate::domain::{example_steps, StepStatus};
-    use crate::library::fixtures::plain;
-
-    fn failure() -> ActionFailure {
-        ActionFailure {
-            status: None,
-            message: "nope".into(),
-        }
-    }
-
-    fn entry(
-        state: ArrowState,
-        version: &str,
-    ) -> Option<ArrowEntry> {
-        Some(ArrowEntry {
-            state,
-            version: version.into(),
-            ..plain("github.com/acme/app@v1")
-        })
-    }
-
-    #[test]
-    fn the_last_run_is_read_again_only_when_the_version_or_its_state_changes() {
-        let mut card = UpdateCard::default();
-        let read = Some("github.com/acme/app@v1".to_owned());
-        for (entry, wanted) in [
-            (None, None),
-            (entry(ArrowState::Ready, "v1"), read.clone()),
-            (entry(ArrowState::Ready, "v1"), None),
-            (entry(ArrowState::Updating, "v1"), read.clone()),
-            (entry(ArrowState::Ready, "v2"), read),
-        ] {
-            assert_eq!(card.show(entry), wanted);
-        }
-    }
-
-    #[test]
-    fn a_run_that_failed_is_told_unless_core_lost_the_arrow() {
-        for (outcome, state, is_told) in [
-            (Outcome::Failed, ArrowState::Ready, true),
-            (Outcome::Failed, ArrowState::Detached, false),
-            (Outcome::Success, ArrowState::Ready, false),
-            (Outcome::Cancelled, ArrowState::Ready, false),
-            (Outcome::Unknown, ArrowState::Ready, false),
-        ] {
-            let mut steps = example_steps(&[StepStatus::Failed]);
-            steps[0].error = Some("exit 1".into());
-            let card = UpdateCard {
-                entry: entry(state, "v1"),
-                last_run: Some(LastReturn {
-                    outcome,
-                    steps,
-                    ..LastReturn::default()
-                }),
-                ..UpdateCard::default()
-            };
-            let told = card.rows().unwrap().problem.is_some();
-            assert_eq!(told, is_told, "{outcome:?} {state:?}");
-        }
-    }
-
-    #[test]
-    fn asking_again_forgets_what_failed() {
-        let failed = UpdateCard {
-            update_error: Some(failure()),
-            check_error: Some(failure()),
-            ..UpdateCard::default()
-        };
-        let (mut updating, mut checking) = (failed.clone(), failed);
-        updating.begin_update();
-        checking.begin_check();
-        let sent = UpdateCard {
-            is_update_sent: true,
-            ..UpdateCard::default()
-        };
-        assert_eq!(updating, sent);
-        let sent = UpdateCard {
-            is_check_sent: true,
-            ..UpdateCard::default()
-        };
-        assert_eq!(checking, sent);
-    }
-
-    #[test]
-    fn a_check_that_failed_keeps_what_was_found_before() {
-        let mut card = UpdateCard::default();
-        card.checked(Ok(Some("v2".into())));
-        card.begin_check();
-        card.checked(Err(failure()));
-        let wanted = UpdateCard {
-            available: Some("v2".into()),
-            is_checked: true,
-            check_error: Some(failure()),
-            ..UpdateCard::default()
-        };
-        assert_eq!(card, wanted);
-    }
-
-    fn after(answer: &Result<StartAnswer>) -> UpdateCard {
-        let mut card = UpdateCard {
-            available: Some("v2".into()),
-            is_update_sent: true,
-            ..UpdateCard::default()
-        };
-        card.answered(answer);
-        card
-    }
-
-    #[test]
-    fn the_card_tells_what_came_of_an_update_and_leaves_the_rest_to_others() {
-        let ahead = || UpdateCard {
-            available: Some("v2".into()),
-            ..UpdateCard::default()
-        };
-        let failed = |update_error: ActionFailure| UpdateCard {
-            update_error: Some(update_error),
-            ..ahead()
-        };
-        let current = UpdateCard {
-            is_checked: true,
-            ..UpdateCard::default()
-        };
-        let no_asset = StartAnswer::ReleaseFailed(ReleaseFailure {
-            kind: ReleaseResolveErrorKind::NoAsset,
-            detail: "nope".into(),
-        });
-        let question = StartAnswer::AskConsent(ConsentQuestion {
-            arrow: "Quiver Core".into(),
-            action: Action::Update,
-            groups: Vec::new(),
-            permissions: Vec::new(),
-        });
-        let namespace = "github.com/acme/app@v1".to_owned();
-        let changed = ActionFailure::from(&Error::HostChanged);
-        for (answer, card, is_all_told) in [
-            (Ok(StartAnswer::Sent), ahead(), false),
-            (Ok(StartAnswer::UnderWay), ahead(), false),
-            (Ok(question), ahead(), false),
-            (Ok(StartAnswer::UpToDate), current, true),
-            (Ok(no_asset), failed(failure()), true),
-            (Err(Error::Replaced { namespace }), ahead(), true),
-            (Err(Error::HostChanged), failed(changed), true),
-        ] {
-            let told = (after(&answer), UpdateCard::is_all_told(&answer));
-            assert_eq!(told, (card, is_all_told), "{answer:?}");
-        }
-    }
-}
+mod tests;

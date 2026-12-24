@@ -1,7 +1,7 @@
 use gpui::{px, size, Entity, TestAppContext, VisualTestContext};
 use quiver_state::arrow_details::invoke::ActionFailure;
 use quiver_state::core_api::{FakeCoreApi, Method};
-use quiver_state::settings::{ConfigView, QuiverPart, SettingsTab};
+use quiver_state::settings::{ConfigView, QuiverPart, Release, SettingsTab};
 use serde_json::{json, Value};
 
 use super::core::testing::failure;
@@ -106,7 +106,7 @@ impl<'a> OpenSettings<'a> {
         &mut self,
         part: QuiverPart,
     ) {
-        self.end_a_check(part, Ok(Some("v99".into())));
+        self.end_a_check(part, Ok(Some(Release::named("v99"))));
     }
 
     pub fn fail_the_check(
@@ -119,7 +119,7 @@ impl<'a> OpenSettings<'a> {
     fn end_a_check(
         &mut self,
         part: QuiverPart,
-        found: Result<Option<String>, ActionFailure>,
+        found: Result<Option<Release>, ActionFailure>,
     ) {
         self.core.update(self.window, |core, cx| {
             core.updates.begin_check(part);

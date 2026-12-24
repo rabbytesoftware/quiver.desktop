@@ -2,7 +2,7 @@ use std::future::pending;
 
 use gpui::TestAppContext;
 use quiver_state::core_api::Method;
-use quiver_state::settings::{QuiverPart, SettingsTab, UpdateRows};
+use quiver_state::settings::{QuiverPart, Release, SettingsTab, UpdateRows};
 
 use super::walk::Walk;
 use crate::views::settings::core::testing::{
@@ -14,7 +14,7 @@ use crate::views::settings::testing::CONFIG;
 const CORE: QuiverPart = QuiverPart::Core;
 
 fn know_a_release_and_fail_to_check(walk: &mut Walk<'_>) {
-    for found in [Ok(Some("v99".to_owned())), Err(failure("no answer"))] {
+    for found in [Ok(Some(Release::named("v99"))), Err(failure("no answer"))] {
         walk.with_core(|core, cx| core.checked(CORE, found, cx));
     }
 }

@@ -8,6 +8,14 @@ pub struct QuiverUpdates {
 }
 
 impl QuiverUpdates {
+    pub fn of_another_visit(&self) -> Self {
+        Self {
+            desktop: self.desktop.of_another_visit(),
+            core: self.core.of_another_visit(),
+            round: Vec::new(),
+        }
+    }
+
     pub fn card(
         &self,
         part: QuiverPart,
@@ -77,6 +85,7 @@ impl QuiverUpdates {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{ReadRow, Release};
     use super::*;
     use crate::arrow_details::invoke::ActionFailure;
     use crate::domain::{ArrowEntry, ArrowState};
@@ -101,7 +110,7 @@ mod tests {
     }
 
     fn after(
-        answers: Vec<(QuiverPart, Result<Option<String>, ActionFailure>)>
+        answers: Vec<(QuiverPart, Result<Option<Release>, ActionFailure>)>
     ) -> Option<NothingNew> {
         let mut updates = both();
         for (part, _) in &answers {
@@ -120,7 +129,7 @@ mod tests {
             status: None,
             message: "nope".into(),
         };
-        let ahead = || Ok(Some("v2".to_owned()));
+        let ahead = || Ok(Some(Release::named("v2")));
         for (answers, wanted) in [
             (
                 vec![(Desktop, Ok(None)), (Core, Ok(None))],
@@ -134,6 +143,28 @@ mod tests {
             (vec![], None),
         ] {
             assert_eq!(after(answers.clone()), wanted, "{answers:?}");
+        }
+    }
+
+    #[test]
+    fn a_tag_that_moved_is_something_new() {
+        let nightly = |commit| Release::at("nightly-latest", commit);
+        for (found, wanted) in [
+            (Some(nightly("b2")), None),
+            (Some(nightly("a1")), Some(NothingNew::InPart(Core))),
+            (None, Some(NothingNew::InPart(Core))),
+        ] {
+            let mut updates = both();
+            let card = updates.card_mut(Core);
+            card.entry.as_mut().unwrap().version = "nightly-latest".into();
+            let row = ReadRow {
+                commit: "a1".into(),
+                ..ReadRow::default()
+            };
+            card.reads.answered(Some(row), None);
+            updates.begin_check(Core);
+            updates.card_mut(Core).checked(Ok(found.clone()));
+            assert_eq!(updates.nothing_new(), wanted, "{found:?}");
         }
     }
 
