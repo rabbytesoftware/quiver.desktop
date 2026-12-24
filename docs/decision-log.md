@@ -739,3 +739,15 @@ every window, and does nothing on other systems and on Wayland.
   that says a person chose it, and with static gravity: it is the place of the window and not of the frame, so the window
   doesn't wander by the frame at each start. A window that was never placed, or whose screen is gone, is left to the
   window manager.
+
+## 2026-12-24 — A stream of Core that went silent
+
+A host that vanishes closes nothing, so its streams looked alive until the socket failed. `WsCoreStream` in
+`quiver-app/src/services/core_api` is behind every stream, the shared ones and the console's, and looks after both.
+
+- After 30 seconds without a frame it asks with a ping, and after 60 without one the stream is lost. These are the times
+  Core itself keeps on the shared streams, so those are rarely asked twice. Core asks nothing on the console's stream.
+- Any frame counts as heard, also Core's own ping and the answer to one.
+- The watch asks `/v0/health` more often and mostly notices first. The minute is for a stream that is lost while the rest
+  of the connection works.
+- The ping has the time left until the minute is over: a socket that takes no more would hold it forever.
