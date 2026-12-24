@@ -1,5 +1,3 @@
-//! The scrolling arrow list, virtualised: only the visible rows are built.
-
 use gpui::prelude::*;
 use gpui::{div, px, uniform_list, AnyElement, Context, FontWeight, IntoElement, Window};
 use quiver_state::i18n::en::sidebar as keys;
