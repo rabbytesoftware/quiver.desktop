@@ -625,3 +625,16 @@ A menu opens at the pointer, or under what has the focus when a key asked for it
 screen. On Linux GTK wants pixels of the whole screen divided by its own scale, which is a whole number, while GPUI's
 scale needn't be. Wayland tells no window where it is on the screen. GPUI says zero there, so the place is right only for a
 window in the corner of the screen, and what the compositor makes of it is only seen on a real one.
+
+## 2026-12-24 — A question before something is lost
+
+"Remove {name}?" is asked by the system: a sheet of the window on macOS, GTK's message dialog on Linux, the task dialog
+on Windows. The kit has the request and `ask_first`, the app installs `NativeAlert`, and tests install one that records.
+
+- Escape, closing it and an alert that can't be shown all mean Cancel. Without an installed alert nothing goes ahead.
+- On Linux Return means Cancel when something is lost. On macOS the button that removes is marked as destructive, and
+  the system decides how it takes Return.
+- On Windows GPUI opens the task dialog. It is titled "Warning", and its first button, the one that goes ahead, takes
+  Return. GPUI has no way to say otherwise.
+- A question that lists the extensions which go with an app is a dialog of Quiver's own, because the system's has no
+  room for a list.

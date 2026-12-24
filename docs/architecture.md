@@ -394,6 +394,7 @@ touches a system directly in four places, because each needs a type of wry, muda
   messages, and to free the text those calls return (`take_pwstr`).
 - `embedded/native/linux/` and `embedded/photograph.rs`: GTK, gdkx11 and WebKitGTK.
 - `services/native_menu/`: the system's menu, through muda or GTK.
+- `services/native_alert/`: the system's question before something is lost, as a sheet, a GTK dialog or a task dialog.
 
 ## Windows
 
