@@ -179,6 +179,22 @@ async fn tab_leaves_a_field_of_one_line(cx: &mut TestAppContext) {
     assert!(is_open(&rig));
 }
 
+async fn show_variables(
+    rig: &Rig<'_>,
+    variables: Value,
+) {
+    let mut cx = rig.window.clone();
+    let count = variables.as_array().unwrap().len();
+    declare(&rig.core, GAME, json!({"variables": variables}));
+    let key = arrow_detail_key(GAME);
+    rig.app
+        .read_with(&cx, |model, _| model.services.queries.invalidate(&key));
+    wait_for(&rig.arrow, &mut cx, |arrow| {
+        arrow.detail().unwrap().variables.len() == count
+    })
+    .await;
+}
+
 #[gpui::test]
 async fn what_is_left_of_a_save_is_refused_once_the_arrow_was_switched(cx: &mut TestAppContext) {
     let secrets = MemorySecrets::default();
@@ -187,15 +203,7 @@ async fn what_is_left_of_a_save_is_refused_once_the_arrow_was_switched(cx: &mut 
     let mut rig = shown_saving(settings.clone(), &ALONE, json!({}), cx).await;
     let token = json!({"name": "TOKEN", "description": "", "type": "string", "sensitive": true});
     let name = json!({"name": "NAME", "description": "", "type": "string"});
-    declare(&rig.core, GAME, json!({"variables": [token, name]}));
-    let key = arrow_detail_key(GAME);
-    rig.app.read_with(rig.window, |model, _| {
-        model.services.queries.invalidate(&key)
-    });
-    wait_for(&rig.arrow, rig.window, |arrow| {
-        arrow.detail().unwrap().variables.len() == 2
-    })
-    .await;
+    show_variables(&rig, json!([token, name])).await;
     turn_to(&mut rig, SettingsSection::Variables).await;
     type_in(&mut rig, "arrow.settings.value.token", "hunter2");
     type_in(&mut rig, "arrow.settings.value.name", "Arena");
@@ -207,6 +215,39 @@ async fn what_is_left_of_a_save_is_refused_once_the_arrow_was_switched(cx: &mut 
     let reason = quiver_state::Error::ArrowGone.to_string();
     assert_eq!(refused, [("NAME".to_string(), reason)].into());
     assert_eq!(saved(&rig, "NAME"), None);
+}
+
+#[gpui::test]
+async fn a_refusal_whose_row_went_with_the_old_version_is_told(cx: &mut TestAppContext) {
+    let secrets = MemorySecrets::default();
+    let file = Arc::new(MemorySettingsFile::default());
+    let settings = SavedSettings::new(file, Arc::new(secrets.clone()));
+    let mut rig = shown_saving(settings.clone(), &ALONE, json!({}), cx).await;
+    let token = json!({"name": "TOKEN", "description": "", "type": "string", "sensitive": true});
+    let name = json!({"name": "NAME", "description": "", "type": "string"});
+    show_variables(&rig, json!([token, name])).await;
+    declare(&rig.core, NIGHTLY, json!({"variables": [token]}));
+    turn_to(&mut rig, SettingsSection::Variables).await;
+    type_in(&mut rig, "arrow.settings.value.token", "hunter2");
+    type_in(&mut rig, "arrow.settings.value.name", "Arena");
+    let (go, wait_go) = std::sync::mpsc::channel::<()>();
+    secrets.before_next_use(move || wait_go.recv().unwrap());
+    press(rig.window, APPLY);
+    settings.move_to(HOST, GAME, NIGHTLY).unwrap();
+    rig.app.read_with(rig.window, |model, _| {
+        model.services.arrows.follow_replacement(GAME, NIGHTLY);
+        keep(model, &[(NIGHTLY, None)]);
+    });
+    wait_for(&rig.arrow, rig.window, |arrow| {
+        arrow.detail().unwrap().variables.len() == 1
+    })
+    .await;
+    rig.window.run_until_parked();
+    go.send(()).unwrap();
+    wait_for(&rig.app, rig.window, |model| model.toast().is_some()).await;
+    let told = rig.app.read_with(rig.window, |model, _| model.toast());
+    let line = "Couldn't save NAME for game";
+    assert_eq!(told, Some((ToastKind::Error, line.into())));
 }
 
 #[derive(Default)]
