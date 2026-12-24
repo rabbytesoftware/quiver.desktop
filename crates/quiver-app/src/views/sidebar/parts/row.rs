@@ -1,10 +1,8 @@
-//! One arrow row: gradient icon, name (and namespace@version when selected), status glyph.
-
 use gpui::prelude::*;
 use gpui::{div, px, FontWeight, IntoElement, MouseButton, SharedString};
 use quiver_state::arrow_details::{RunState, StatusGlyph as StateGlyph};
 use quiver_state::domain::ArrowEntry;
-use quiver_state::namespace::bare_namespace;
+use quiver_state::namespace::{bare_namespace, selector_of};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 
@@ -24,7 +22,6 @@ fn glyph_kind(glyph: StateGlyph) -> Option<GlyphKind> {
     }
 }
 
-/// The e2e name of a glyph (`sidebar.row.<ns>.glyph` label).
 fn glyph_name(kind: GlyphKind) -> &'static str {
     match kind {
         GlyphKind::Busy => "busy",
@@ -96,8 +93,6 @@ pub fn arrow_row(
                 let route = Route::Arrow { namespace };
                 app.update(cx, |m, cx| m.navigate(route, cx));
             })
-            // The OS's own menu. macOS opens it on press; elsewhere on release, which also leaves the
-            // pointer ungrabbed for GTK's popup on X11.
             .on_mouse_down(MouseButton::Right, {
                 let (ns, state) = (ns_menu.clone(), menu_state.clone());
                 move |e, window, cx| {
@@ -129,8 +124,6 @@ pub fn arrow_row(
                     4.,
                     &initial,
                 );
-                // Old `ArrowIcon`: the arrow's own icon replaces the drawn chip once it has loaded; until then, or
-                // if it cannot, the chip shows.
                 div()
                     .relative()
                     .flex_none()
@@ -209,21 +202,14 @@ pub fn arrow_row(
     )
 }
 
-/// What the row follows, as the arrow page says it (old `arrow-row.tsx`): `@selector`, then `· version` when the
-/// selector resolved to something else (`@stable · v27.7.15`); `@version` when there is no selector.
 fn followed(
     namespace: &str,
     version: &str,
 ) -> String {
-    match namespace.split_once('@').map(|(_, s)| s) {
-        Some(selector) if !selector.is_empty() => {
-            if version.is_empty() || version == selector {
-                format!("@{selector}")
-            } else {
-                format!("@{selector} · {version}")
-            }
-        }
-        _ => format!("@{version}"),
+    match selector_of(namespace) {
+        "" => format!("@{version}"),
+        selector if version.is_empty() || version == selector => format!("@{selector}"),
+        selector => format!("@{selector} · {version}"),
     }
 }
 

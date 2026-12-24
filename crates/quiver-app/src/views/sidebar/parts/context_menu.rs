@@ -1,15 +1,8 @@
-//! Right-click on a sidebar arrow row (`use-arrow-context-menu.ts`): the OS's own context menu offering
-//! what the arrow's details page offers, without opening the page. "Open details" comes first; an action
-//! that needs input (variables) is routed to the page instead of guessed at. The items are built from the
-//! arrow's detail, fetched first as the Tauri app did, so they match the page exactly.
-//!
-//! On Linux, when no native menu can be shown (no GTK on this display), the same items appear as an in-app
-//! menu. On macOS and Windows there is no in-app menu: the OS's own is the only one.
-
 use gpui::{Context, IntoElement, Pixels, Point};
 use quiver_platform::platform_key;
 use quiver_state::arrow_details::{facts_from_detail, ArrowFacts, RunState};
 use quiver_state::i18n::en::arrow;
+use quiver_state::i18n::Translator;
 use quiver_state::namespace::bare_namespace;
 use quiver_state::queries::arrow::fetch_arrow_detail;
 use quiver_state::sidebar::{arrow_menu_items, ArrowMenuItem};
@@ -20,15 +13,24 @@ use crate::model::{AppModel, Route};
 use crate::services::native_menu::{popup, MenuAnchor, MenuEntry, Picked};
 use crate::views::starting;
 
-/// How long the menu waits for the arrow's detail before it opens from the row's own facts.
 const DETAIL_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
-/// The open menu's arrow, its items and (for the in-app fallback) where it opens.
 #[derive(Clone)]
 pub struct RowMenu {
     pub namespace: String,
     pub items: Vec<ArrowMenuItem>,
     pub position: Point<Pixels>,
+}
+
+fn menu_label(
+    item: &ArrowMenuItem,
+    tr: &Translator,
+) -> String {
+    let label = tr.t(item.label);
+    match item.via_details {
+        true => format!("{label}…"),
+        false => label,
+    }
 }
 
 fn choose(
@@ -56,7 +58,6 @@ impl Sidebar {
         anchor: MenuAnchor,
         cx: &mut Context<Self>,
     ) {
-        // The menu is up until the person answers it: a second right-click meanwhile would stack a second.
         if self.menu_busy {
             return;
         }
@@ -80,7 +81,6 @@ impl Sidebar {
             resolved_ref: entry.version.clone(),
             ..ArrowFacts::default()
         };
-        // `--demo` has no daemon to ask: its arrow page's own detail stands in.
         let demo = model
             .demo
             .then(|| crate::views::arrow_details::demo::detail(&entry));
@@ -90,7 +90,6 @@ impl Sidebar {
             if let Some(detail) = demo {
                 return Some(detail);
             }
-            // A daemon that does not answer quickly gets the row's own facts, not a menu that never opens.
             tokio::time::timeout(DETAIL_WAIT, fetch_arrow_detail(api.as_ref(), &full))
                 .await
                 .ok()?
@@ -107,14 +106,7 @@ impl Sidebar {
                 MenuEntry::Item(tr.t(arrow::MENU_DETAILS)),
                 MenuEntry::Separator,
             ];
-            entries.extend(items.iter().map(|item| {
-                let label = tr.t(item.label);
-                MenuEntry::Item(if item.via_details {
-                    format!("{label}…")
-                } else {
-                    label
-                })
-            }));
+            entries.extend(items.iter().map(|item| MenuEntry::Item(menu_label(item, &tr))));
             let picked = popup(anchor, entries, cx).await;
             this.update(cx, |sidebar, cx| {
                 sidebar.menu_busy = false;
@@ -122,8 +114,6 @@ impl Sidebar {
                     Picked::Item(0) => choose(&app, &namespace, None, cx),
                     Picked::Item(ix) => choose(&app, &namespace, items.get(ix - 2), cx),
                     Picked::Dismissed => {}
-                    // The in-app menu exists for Linux without GTK only. On macOS and Windows the OS's own
-                    // menu is the only one there is: if it cannot be shown, nothing is, never this look-alike.
                     Picked::Unavailable if cfg!(target_os = "linux") => {
                         sidebar.context = Some(RowMenu {
                             namespace,
@@ -143,7 +133,6 @@ impl Sidebar {
     }
 }
 
-/// The in-app menu, only when the OS one could not be shown.
 pub fn context_menu(
     sidebar: &Sidebar,
     cx: &mut Context<Sidebar>,
@@ -172,12 +161,7 @@ pub fn context_menu(
         .item(details)
         .separator();
     for item in items {
-        let label = tr.t(item.label);
-        let label = if item.via_details {
-            format!("{label}…")
-        } else {
-            label
-        };
+        let label = menu_label(&item, &tr);
         let (app, namespace) = (app.clone(), namespace.clone());
         menu = menu.item(
             MenuItem::new(label).on_select(move |_, cx| choose(&app, &namespace, Some(&item), cx)),

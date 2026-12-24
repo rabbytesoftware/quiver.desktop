@@ -1,6 +1,3 @@
-//! Maps `quiver_state::tile` models onto the one `quiver_ui::Tile`. Every screen that lists arrows
-//! (Home, Search, Library, Collections, Collection, Recommended) builds its tiles here.
-
 mod launch;
 
 use gpui::{App, Entity};
@@ -41,9 +38,20 @@ pub fn shelf_input(listed: &ListedArrow) -> TileInput {
     }
 }
 
-/// A tile for `input`. `screen` namespaces the e2e id: `<screen>.tile.<namespace>`. It must be unique per shelf
-/// (`home.recents`, `home.library`): it also keys the tile's hover state, so two tiles of one arrow would
-/// otherwise lift together.
+fn with_known_start(
+    input: &TileInput,
+    app: &Entity<AppModel>,
+    cx: &App,
+) -> TileInput {
+    if input.start_label.is_none() || input.kind != TileKind::Arrow {
+        return input.clone();
+    }
+    TileInput {
+        start_label: launch::launch_of(bare_namespace(&input.namespace), app, cx).flatten(),
+        ..input.clone()
+    }
+}
+
 pub fn tile(
     screen: &str,
     input: &TileInput,
@@ -51,23 +59,11 @@ pub fn tile(
     app: &Entity<AppModel>,
     cx: &App,
 ) -> Tile {
-    // A row that assumes Start (it has no manifest) gets it only once its manifest says there is something to run.
-    let gated;
-    let input = if input.start_label.is_some() && input.kind == TileKind::Arrow {
-        gated = TileInput {
-            start_label: launch::launch_of(bare_namespace(&input.namespace), app, cx).flatten(),
-            ..input.clone()
-        };
-        &gated
-    } else {
-        input
-    };
-    let model = build_tile(input);
+    let model = build_tile(&with_known_start(input, app, cx));
     let reveal = reveal(&input.reveal, app, cx);
     tile_from_model(screen, &model, &input.name, size, app, cx).reveal(reveal)
 }
 
-/// The strip's line: `<held> · <text>`, or `<text>` alone.
 fn reveal(
     facts: &RevealFacts,
     app: &Entity<AppModel>,
@@ -85,7 +81,6 @@ fn reveal(
     }
 }
 
-/// `Intl.NumberFormat(…, { notation: 'compact' })` for the stars: 950, 1.2K, 34K, 1.5M.
 fn compact(n: u64) -> String {
     let scaled = |v: f64, unit: &str| {
         if v < 10. {
