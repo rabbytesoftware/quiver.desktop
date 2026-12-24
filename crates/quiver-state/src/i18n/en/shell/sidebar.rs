@@ -1,5 +1,3 @@
-//! English messages for the `sidebar.*` keys. Generated from src/lib/i18n/locales/en.ts, then maintained by hand.
-
 use crate::i18n::message::{Key, Message};
 
 pub const RESIZE: Key = Key::new("sidebar.resize");
@@ -26,7 +24,7 @@ pub const MENU_TOP_LEVEL: Key = Key::new("sidebar.menu.topLevel");
 pub const MENU_INSPECT: Key = Key::new("sidebar.menu.inspect");
 pub const MENU_UNINSTALL: Key = Key::new("sidebar.menu.uninstall");
 
-pub(super) const MESSAGES: &[(Key, Message)] = &[
+pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (RESIZE, Message::Text("Resize sidebar")),
     (ARROWS, Message::Text("Arrows")),
     (ARROWS_LOADING, Message::Text("Loading arrows")),

@@ -1,5 +1,3 @@
-//! English messages for the `nav.*` keys. Generated from src/lib/i18n/locales/en.ts, then maintained by hand.
-
 use crate::i18n::message::{Key, Message};
 
 pub const HOME: Key = Key::new("nav.home");
@@ -11,7 +9,7 @@ pub const SETTINGS: Key = Key::new("nav.settings");
 pub const BACK: Key = Key::new("nav.back");
 pub const FORWARD: Key = Key::new("nav.forward");
 
-pub(super) const MESSAGES: &[(Key, Message)] = &[
+pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (HOME, Message::Text("Home")),
     (DISCOVER, Message::Text("Discover")),
     (LIBRARY, Message::Text("Library")),

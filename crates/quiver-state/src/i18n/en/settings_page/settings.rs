@@ -1,5 +1,3 @@
-//! English messages for the `settings.*` keys. Generated from src/lib/i18n/locales/en.ts, then maintained by hand.
-
 use crate::i18n::message::{Key, Message};
 
 pub const TITLE: Key = Key::new("settings.title");
@@ -173,7 +171,7 @@ pub const ENGINE_PATH_DESCRIPTION_RESTART: Key =
     Key::new("settings.engine.path.description.restart");
 pub const ENGINE_PATH_DESCRIPTION_READY: Key = Key::new("settings.engine.path.description.ready");
 
-pub(super) const MESSAGES: &[(Key, Message)] = &[
+pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (TITLE, Message::Text("Settings")),
     (TAB_GENERAL, Message::Text("General")),
     (TAB_APPEARANCE, Message::Text("Appearance")),

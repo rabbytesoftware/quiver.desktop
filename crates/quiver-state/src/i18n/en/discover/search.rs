@@ -1,5 +1,3 @@
-//! English messages for the `search.*` keys. Generated from src/lib/i18n/locales/en.ts, then maintained by hand.
-
 use crate::i18n::message::{Key, Message};
 
 pub const PLACEHOLDER: Key = Key::new("search.placeholder");
@@ -53,7 +51,7 @@ pub const FACET_TYPE: Key = Key::new("search.facet.type");
 pub const FACET_TAGS: Key = Key::new("search.facet.tags");
 pub const FACET_SOURCE: Key = Key::new("search.facet.source");
 
-pub(super) const MESSAGES: &[(Key, Message)] = &[
+pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (PLACEHOLDER, Message::Text("Search arrows")),
     (LABEL, Message::Text("Search")),
     (

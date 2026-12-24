@@ -1,5 +1,3 @@
-//! English messages for the `console.*` keys. Generated from src/lib/i18n/locales/en.ts, then maintained by hand.
-
 use crate::i18n::message::{Key, Message};
 
 pub const INDICATOR_LABEL: Key = Key::new("console.indicator.label");
@@ -18,7 +16,7 @@ pub const NOTE_REFUSED: Key = Key::new("console.note.refused");
 pub const NOTE_UNSUPPORTED: Key = Key::new("console.note.unsupported");
 pub const NOTE_HELP_UNAVAILABLE: Key = Key::new("console.note.helpUnavailable");
 
-pub(super) const MESSAGES: &[(Key, Message)] = &[
+pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (INDICATOR_LABEL, Message::Text("Builds and daemon console")),
     (INDICATOR_CORE, Message::Text("core")),
     (INDICATOR_APP, Message::Text("app")),

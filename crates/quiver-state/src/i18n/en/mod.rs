@@ -1,25 +1,18 @@
-//! The English catalogue, one file per key group (`nav.*`, `arrow.*`, ...).
-
 use crate::i18n::message::{Key, Message};
 
-pub mod app;
-pub mod arrow;
 pub mod arrow_page;
-pub mod arrowapp;
-pub mod collections;
-pub mod console;
 pub mod design;
-pub mod home;
+mod discover;
 pub mod library;
 pub mod locale_meta;
-pub mod mock;
-pub mod nav;
-pub mod recommended;
-pub mod remote;
 pub mod screens;
-pub mod search;
-pub mod settings;
-pub mod sidebar;
+mod settings_page;
+mod shell;
+
+pub use arrow_page::{arrow, arrowapp, console};
+pub use discover::{collections, home, recommended, search};
+pub use settings_page::{mock, remote, settings};
+pub use shell::{app, nav, sidebar};
 
 const GROUPS: &[&[(Key, Message)]] = &[
     locale_meta::MESSAGES,

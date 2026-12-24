@@ -1,5 +1,3 @@
-//! English messages for the `arrow.*` keys. Generated from src/lib/i18n/locales/en.ts, then maintained by hand.
-
 use crate::i18n::message::{Key, Message};
 
 pub const ICON_FALLBACK: Key = Key::new("arrow.icon.fallback");
@@ -148,7 +146,7 @@ pub const SELECTOR_CHOOSE_TITLE: Key = Key::new("arrow.selector.chooseTitle");
 pub const SELECTOR_CHOOSE_PICK: Key = Key::new("arrow.selector.choosePick");
 pub const SELECTOR_CHOOSE_CONFIRM: Key = Key::new("arrow.selector.chooseConfirm");
 
-pub(super) const MESSAGES: &[(Key, Message)] = &[
+pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (ICON_FALLBACK, Message::Text("{name} icon")),
     (INFERRED_BADGE, Message::Text("Auto-made")),
     (INFERRED_TOOLTIP, Message::Text("This repository doesn't publish a Quiver manifest. Quiver built one automatically from its release downloads, so install steps may need a check.")),

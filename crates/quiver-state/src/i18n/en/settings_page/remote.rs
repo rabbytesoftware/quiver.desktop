@@ -1,5 +1,3 @@
-//! English messages for the `remote.*` keys. Generated from src/lib/i18n/locales/en.ts, then maintained by hand.
-
 use crate::i18n::message::{Key, Message};
 
 pub const TITLE: Key = Key::new("remote.title");
@@ -61,7 +59,7 @@ pub const COMMAND_NAVIGATE: Key = Key::new("remote.command.navigate");
 pub const COMMAND_SELECT: Key = Key::new("remote.command.select");
 pub const COMMAND_CLOSE: Key = Key::new("remote.command.close");
 
-pub(super) const MESSAGES: &[(Key, Message)] = &[
+pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (TITLE, Message::Text("Remote Control")),
     (SUBTITLE, Message::Text("Manage your saved connections.")),
     (ADD_BUTTON, Message::Text("Add remote")),

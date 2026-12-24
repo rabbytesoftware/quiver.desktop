@@ -1,5 +1,3 @@
-//! English messages for the `home.*` keys. Generated from src/lib/i18n/locales/en.ts, then maintained by hand.
-
 use crate::i18n::message::{Key, Message};
 
 pub const CONTINUE: Key = Key::new("home.continue");
@@ -25,7 +23,7 @@ pub const FIRST_LAUNCH_VERIFY: Key = Key::new("firstLaunch.step.verify");
 pub const FIRST_LAUNCH_UNPACK: Key = Key::new("firstLaunch.step.unpack");
 pub const FIRST_LAUNCH_REGISTER: Key = Key::new("firstLaunch.step.register");
 
-pub(super) const MESSAGES: &[(Key, Message)] = &[
+pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (CONTINUE, Message::Text("Continue")),
     (POPULAR_NOW, Message::Text("Popular right now")),
     (YOUR_LIBRARY, Message::Text("Your library")),
