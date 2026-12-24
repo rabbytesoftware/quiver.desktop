@@ -210,7 +210,9 @@ mod tests {
 
     use gpui::{Empty, TestAppContext};
     use quiver_state::core_api::Method;
-    use quiver_state::domain::{ArrowState, ConnectionStatus};
+    use quiver_state::domain::{ArrowState, ConnectionStatus, LOCAL_CONNECTION_ID};
+    use quiver_state::library::placement::{AwaitedLanding, Landing};
+    use quiver_state::library::tree::TreeNode;
     use quiver_ui::AlertAnswer;
     use tokio::sync::Semaphore;
 
@@ -289,6 +291,36 @@ mod tests {
             removal.ended(model, refused, cx);
             assert_eq!(model.route(), &Route::Home);
         });
+    }
+
+    fn rows_after_landing(model: &mut AppModel) -> Vec<TreeNode> {
+        let services = &model.services;
+        model
+            .landings
+            .land(LOCAL_CONNECTION_ID, &services.arrows, &services.library);
+        services.library.store().snapshot().nodes
+    }
+
+    #[gpui::test]
+    fn a_removal_forgets_the_place_that_still_waits(cx: &mut TestAppContext) {
+        let (app, _core) = core_app(cx);
+        for kind in [Kind::Uninstall, Kind::RemoveFromLibrary] {
+            app.update(cx, |model, cx| {
+                keep(model, &[(GAME, None)]);
+                let library = &model.services.library;
+                library.enter(LOCAL_CONNECTION_ID);
+                library.edit(|tree| tree.nodes = vec![TreeNode::arrow("a"), TreeNode::arrow(GAME)]);
+                let before = library.store().snapshot().nodes;
+                model.landings.expect(AwaitedLanding {
+                    host: LOCAL_CONNECTION_ID.into(),
+                    arrow: GAME.into(),
+                    landing: Landing::Before("a".into()),
+                    asked_after_read: 0,
+                });
+                Removal::new(model, GAME, kind, AskedFrom::page_of(model)).go(model, cx);
+                assert_eq!(rows_after_landing(model), before, "{kind:?}");
+            });
+        }
     }
 
     #[gpui::test]
