@@ -12,6 +12,7 @@ struct Host {
     is_page_first: bool,
     is_beside_off: bool,
     around: FocusHandle,
+    field: FocusHandle,
 }
 
 impl Host {
@@ -25,6 +26,7 @@ impl Host {
             is_page_first,
             is_beside_off: false,
             around: cx.focus_handle(),
+            field: cx.focus_handle(),
         }
     }
 }
@@ -55,9 +57,11 @@ impl Render for Host {
             (false, [row, page]) => [page, row],
         };
         let row = row.map(|row| {
+            let field = (self.gone != "both").then(|| div().track_focus(&self.field));
             let beside = (self.gone != "both").then_some(beside);
             row.children((self.gone != "going" && self.gone != "both").then_some(going))
                 .children(beside.map(|beside| beside.disabled(self.is_beside_off)))
+                .children(field)
         });
         let page = page.unwrap_or_else(div);
         let page = page
@@ -102,16 +106,23 @@ fn pressed(
 }
 
 #[gpui::test]
-fn the_nearest_control_that_is_left_takes_the_keyboard(cx: &mut TestAppContext) {
+fn enter_does_nothing_where_a_control_has_gone_and_tab_goes_on_beside_it(cx: &mut TestAppContext) {
     for is_page_first in [true, false] {
         for (gone, next) in [
             ("going", "beside"),
             ("row", "first"),
             ("row, though built", "first"),
         ] {
-            let (host, cx) = on_the_second(is_page_first, cx);
-            leave_out(gone, &host, cx);
-            assert_eq!(pressed(&host, cx), Some(next), "{gone} {is_page_first}");
+            for key in ["enter", "space"] {
+                let (host, cx) = on_the_second(is_page_first, cx);
+                leave_out(gone, &host, cx);
+                cx.run_until_parked();
+                tap(cx, key);
+                let presses = host.read_with(cx, |host, _| host.pressed.clone());
+                assert_eq!(presses, ["going"], "{gone} {is_page_first} {key}");
+                cx.simulate_keystrokes("tab");
+                assert_eq!(pressed(&host, cx), Some(next), "{gone} {is_page_first}");
+            }
         }
     }
 }
@@ -155,7 +166,7 @@ fn a_control_that_goes_behind_another_window_leaves_the_keyboard_to_its_row(
 ) {
     for is_page_first in [true, false] {
         for (gone, next) in [
-            ("nothing", "going"),
+            ("nothing", "beside"),
             ("going", "beside"),
             ("row", "first"),
             ("row, though built", "first"),
@@ -165,7 +176,46 @@ fn a_control_that_goes_behind_another_window_leaves_the_keyboard_to_its_row(
             leave_out(gone, &host, cx);
             cx.run_until_parked();
             cx.update(|window, _| window.activate_window());
+            cx.run_until_parked();
+            cx.simulate_keystrokes("tab");
             assert_eq!(pressed(&host, cx), Some(next), "{gone} {is_page_first}");
         }
+    }
+}
+
+#[gpui::test]
+fn two_controls_that_go_behind_another_window_leave_the_keyboard_to_their_row(
+    cx: &mut TestAppContext
+) {
+    for is_page_first in [true, false] {
+        for (then, next) in [("both", "last"), ("row", "first")] {
+            let (host, cx) = on_the_second(is_page_first, cx);
+            host.update(cx, |host, _| host.is_beside_off = true);
+            leave_out("going", &host, cx);
+            cx.deactivate_window();
+            leave_out(then, &host, cx);
+            cx.run_until_parked();
+            cx.update(|window, _| window.activate_window());
+            cx.run_until_parked();
+            cx.simulate_keystrokes("tab");
+            assert_eq!(pressed(&host, cx), Some(next), "{then} {is_page_first}");
+        }
+    }
+}
+
+#[gpui::test]
+fn what_had_the_keyboard_last_behind_another_window_is_what_counts(cx: &mut TestAppContext) {
+    for is_page_first in [true, false] {
+        let (host, cx) = on_the_second(is_page_first, cx);
+        cx.deactivate_window();
+        let field = host.read_with(cx, |host, _| host.field.clone());
+        cx.update(|window, _| window.focus(&field));
+        cx.run_until_parked();
+        leave_out("both", &host, cx);
+        cx.run_until_parked();
+        cx.update(|window, _| window.activate_window());
+        cx.run_until_parked();
+        cx.simulate_keystrokes("tab");
+        assert_eq!(pressed(&host, cx), Some("last"), "{is_page_first}");
     }
 }

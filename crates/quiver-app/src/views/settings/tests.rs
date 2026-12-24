@@ -1,4 +1,5 @@
 mod leaving;
+mod pressing_twice;
 mod settings_in_the_shell;
 mod walk;
 mod walking;

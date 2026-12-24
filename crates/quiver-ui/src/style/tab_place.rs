@@ -39,12 +39,23 @@ impl TabPlace {
     ) {
         self.is_drawn = true;
         if !window.is_window_active() {
-            return;
+            return cx.defer_in(window, |place, window, cx| place.remember(window, cx));
         }
         if let Some(blurred) = self.had_the_keyboard.take() {
             cx.defer_in(window, |place, window, cx| {
                 place.left(FocusOutEvent { blurred }, window, cx);
             });
+        }
+    }
+
+    fn remember(
+        &mut self,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
+        if self.focus.contains_focused(window, cx) {
+            let focused = window.focused(cx);
+            self.had_the_keyboard = focused.map(|focused| focused.downgrade());
         }
     }
 
@@ -55,18 +66,14 @@ impl TabPlace {
         cx: &mut Context<Self>,
     ) {
         let blurred = event.blurred.upgrade();
-        if window.focused(cx) != blurred {
+        let is_there = |blurred: &FocusHandle| self.focus.contains(blurred, window);
+        let is_named = window.focused(cx) != blurred;
+        if is_named || blurred.as_ref().is_some_and(is_there) {
             return;
         }
-        let is_there = |blurred: &FocusHandle| self.focus.contains(blurred, window);
-        if !blurred.as_ref().is_some_and(is_there) {
-            return cx.defer_in(window, move |place, window, cx| {
-                place.take_from(blurred, window, cx);
-            });
-        }
-        if !window.is_window_active() {
-            self.had_the_keyboard = Some(event.blurred);
-        }
+        cx.defer_in(window, move |place, window, cx| {
+            place.take_from(blurred, window, cx);
+        });
     }
 
     fn take_from(
@@ -81,21 +88,6 @@ impl TabPlace {
             .is_some_and(|focused| focused.contains(&self.focus, window));
         let is_free = focused == blurred || is_in_a_wider_place;
         if is_free && self.is_drawn {
-            window.focus(&self.focus);
-            cx.defer_in(window, |place, window, cx| place.pass_on(window, cx));
-        }
-    }
-
-    fn pass_on(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.focus.is_focused(window) {
-            return;
-        }
-        window.focus_next();
-        if !self.focus.contains_focused(window, cx) {
             window.focus(&self.focus);
             HeldPlace::offer(&self.focus, cx);
         }

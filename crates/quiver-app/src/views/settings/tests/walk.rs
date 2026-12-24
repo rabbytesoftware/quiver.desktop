@@ -2,7 +2,7 @@ use gpui::{
     point, px, size, Bounds, Context, Entity, FocusHandle, Pixels, TestAppContext,
     VisualTestContext,
 };
-use quiver_state::settings::{ConfigView, SettingsTab};
+use quiver_state::settings::{PatchResult, SettingsTab};
 
 use crate::demo::settings as demo;
 use crate::model::{AppModel, Route};
@@ -40,6 +40,14 @@ impl<'a> Walk<'a> {
     ) -> Self {
         let (app, _) = app_with_lab(cx);
         list_two_versions(&app, cx);
+        Self::of(app, tab, cx)
+    }
+
+    pub fn of(
+        app: Entity<AppModel>,
+        tab: SettingsTab,
+        cx: &'a mut TestAppContext,
+    ) -> Self {
         cx.update(crate::menu::install);
         app.update(cx, |app, cx| app.navigate(Route::Settings { tab }, cx));
         let model = app.clone();
@@ -83,39 +91,61 @@ impl<'a> Walk<'a> {
     pub fn change_the_config(&mut self) {
         let mut config = demo::config();
         change_all(&mut config.configured);
-        self.show_config(config);
-    }
-
-    pub fn reset_the_config(&mut self) {
-        self.show_config(demo::config());
-    }
-
-    fn show_config(
-        &mut self,
-        config: ConfigView,
-    ) {
         self.with_core(|core, cx| {
             core.engine.loaded(Ok(config));
             core.engine_changed(cx);
         });
     }
 
+    pub fn reset_the_config(&mut self) {
+        let result = PatchResult {
+            applied: Vec::new(),
+            rejected: Vec::new(),
+        };
+        self.with_core(|core, cx| {
+            core.engine.patched(Ok((result, demo::config())));
+            core.engine_changed(cx);
+        });
+    }
+
+    pub fn read_core<T>(
+        &mut self,
+        read: impl FnOnce(&CoreSettings) -> T,
+    ) -> T {
+        let core = self.core();
+        core.read_with(self.window, |core, _| read(core))
+    }
+
+    fn core(&self) -> Entity<CoreSettings> {
+        let shell = &self.shell;
+        let view = shell.read_with(self.window, |shell, _| shell.shown::<SettingsView>());
+        view.unwrap()
+            .read_with(self.window, |view, _| view.core.clone())
+    }
+
     pub fn with_core(
         &mut self,
         change: impl FnOnce(&mut CoreSettings, &mut Context<CoreSettings>),
     ) {
-        let view = self
-            .shell
-            .read_with(self.window, |shell, _| shell.shown::<SettingsView>());
-        let core = view
-            .unwrap()
-            .read_with(self.window, |view, _| view.core.clone());
+        let core = self.core();
         core.update(self.window, change);
         self.window.run_until_parked();
     }
 
     pub fn focused(&mut self) -> Option<FocusHandle> {
         self.window.update(|window, cx| window.focused(cx))
+    }
+
+    pub fn walk_to(
+        &mut self,
+        stop: &str,
+        presses: usize,
+    ) {
+        self.press(ABOVE_THE_PAGE[0]);
+        for _ in 0..presses {
+            self.tap("tab");
+        }
+        self.standing_on(stop);
     }
 
     pub fn there_and_back(
