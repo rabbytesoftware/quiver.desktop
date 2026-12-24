@@ -2,6 +2,7 @@ use objc2::ffi::class_addMethod;
 use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
 use objc2::{sel, MainThreadMarker};
 use objc2_app_kit::{NSApplication, NSApplicationTerminateReply};
+use objc2_quartz_core::CATransaction;
 
 use super::page_ui::end_every_dialog;
 
@@ -39,11 +40,16 @@ extern "C-unwind" fn should_terminate(
 ) -> NSApplicationTerminateReply {
     end_every_dialog();
     if let Some(app) = unsafe { app.as_ref() } {
-        app.windows()
-            .iter()
-            .for_each(|window| window.orderOut(None));
+        take_the_windows_off_the_screen(app);
     }
     NSApplicationTerminateReply::TerminateNow
+}
+
+fn take_the_windows_off_the_screen(app: &NSApplication) {
+    app.windows()
+        .iter()
+        .for_each(|window| window.orderOut(None));
+    CATransaction::flush();
 }
 
 #[cfg(test)]
