@@ -7,7 +7,7 @@ use std::sync::{Mutex, PoisonError};
 
 use quiver_core_client::stores::SettingsStore;
 use quiver_platform::ARROW_SETTINGS_FILE;
-use quiver_state::persistence::{aside_name, KeyValueStore};
+use quiver_state::persistence::KeyValueStore;
 use quiver_state::saved_settings::SettingsFile;
 
 /// One `quiver_platform::SettingsStore` per file name, opened lazily under the app data dir, so
@@ -118,16 +118,6 @@ impl KeyValueStore for FileKeyValue {
         let store = self.store.as_ref().map_err(ToString::to_string)?;
         store.set(key, &value).map_err(|e| e.to_string())
     }
-
-    fn set_aside(
-        &self,
-        key: &str,
-    ) -> Result<String, String> {
-        let store = self.store.as_ref().map_err(ToString::to_string)?;
-        let aside = aside_name(key, |name| store.contains(name));
-        store.rename(key, &aside).map_err(|err| err.to_string())?;
-        Ok(aside)
-    }
 }
 
 #[cfg(test)]
@@ -176,24 +166,6 @@ mod tests {
 
         std::fs::write(dir.path().join("arrow-settings.json"), "nope").unwrap();
         assert!(FileSettings::new(dir.path()).read("local").is_err());
-    }
-
-    #[test]
-    fn a_value_set_aside_stays_in_the_file_whatever_its_shape() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("library.json");
-        std::fs::write(&path, r#"{"local": {"nodes": 7}}"#).unwrap();
-        let store = FileKeyValue::open(&path);
-        assert!(store.get("local").is_err());
-        let first = store.set_aside("local").unwrap();
-        store.set("local", "{not a tree").unwrap();
-        let second = store.set_aside("local").unwrap();
-        let written: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(
-            written,
-            serde_json::json!({first: {"nodes": 7}, second: "{not a tree"})
-        );
     }
 
     #[test]

@@ -32,6 +32,7 @@ use crate::services::arrow_windows::{ArrowWindows, EmbeddedPages, HelperLauncher
 use crate::services::backend::NativeBackend;
 use crate::services::core_api::TransportCoreApi;
 use crate::services::events::ChannelEvents;
+use crate::services::library_file::LibraryFile;
 use crate::services::own_release::ReleaseOfThisApp;
 use crate::services::release_vars::ReleaseSource;
 use crate::services::settings::{FileKeyValue, FileSettings};
@@ -96,8 +97,8 @@ impl AppServices {
         let key_value: Arc<dyn KeyValueStore> =
             Arc::new(FileKeyValue::open(config.data_dir.join(STATE_FILE)));
         let arrows = ArrowStore::default();
-        let library = LibraryStore::new(Arc::new(FileKeyValue::open(
-            config.data_dir.join(LIBRARY_FILE),
+        let library = LibraryStore::new(Arc::new(LibraryFile::open(
+            &config.data_dir.join(LIBRARY_FILE),
         )));
 
         let on_adopted = {

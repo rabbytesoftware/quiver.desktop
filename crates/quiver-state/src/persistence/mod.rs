@@ -7,6 +7,7 @@ pub mod entity_cache;
 pub mod entity_stream;
 pub mod key_value;
 mod live_record;
+mod recoverable_store;
 pub mod schemas;
 mod stream_options;
 pub mod version;
@@ -14,6 +15,7 @@ pub mod version;
 pub use aside_name::aside_name;
 pub use entity_cache::EntityCache;
 pub use key_value::{InMemoryKeyValueStore, KeyValueStore};
+pub use recoverable_store::RecoverableStore;
 pub use schemas::ArrowCatalogRecord;
 
 #[cfg(test)]

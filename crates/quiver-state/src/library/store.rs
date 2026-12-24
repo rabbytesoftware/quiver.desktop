@@ -4,17 +4,17 @@ use super::merging::CatalogUpdate;
 use super::saving::Saving;
 use super::tree::LibraryTree;
 use crate::observable::Store;
-use crate::persistence::KeyValueStore;
+use crate::persistence::RecoverableStore;
 
 #[derive(Clone)]
 pub struct LibraryStore {
     tree: Store<LibraryTree>,
-    saved: Arc<dyn KeyValueStore>,
+    saved: Arc<dyn RecoverableStore>,
     saving: Arc<Mutex<Saving>>,
 }
 
 impl LibraryStore {
-    pub fn new(saved: Arc<dyn KeyValueStore>) -> Self {
+    pub fn new(saved: Arc<dyn RecoverableStore>) -> Self {
         Self {
             tree: Store::new(LibraryTree::empty("")),
             saved,
@@ -37,19 +37,17 @@ impl LibraryStore {
         self.saving.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn keep_aside(
+    fn read(
         &self,
         host: &str,
-    ) -> Saving {
-        match self.saved.set_aside(host) {
-            Ok(aside) => {
-                log::warn!("the unreadable library of {host} is kept as {aside}");
-                Saving::On
-            }
-            Err(error) => {
-                log::error!("nothing is saved for {host}, so it stays as it is: {error}");
-                Saving::Off
-            }
+    ) -> Result<LibraryTree, String> {
+        loop {
+            let error = match LibraryTree::load(self.saved.as_ref(), host) {
+                Ok(tree) => return Ok(tree),
+                Err(error) => error,
+            };
+            let aside = self.saved.set_aside(host)?;
+            log::error!("the library of {host} cannot be read and is kept as {aside}: {error}");
         }
     }
 
@@ -58,15 +56,18 @@ impl LibraryStore {
         host: &str,
     ) {
         let mut saving = self.saving();
-        let (tree, allowed) = match LibraryTree::load(self.saved.as_ref(), host) {
-            Ok(tree) => (tree, Saving::On),
-            Err(error) => {
-                log::error!("the saved library of {host} cannot be read: {error}");
-                (LibraryTree::empty(host), self.keep_aside(host))
+        match self.read(host) {
+            Ok(tree) => {
+                *saving = Saving::On;
+                self.tree.set(tree);
+                self.save();
             }
-        };
-        *saving = allowed;
-        self.tree.set(tree);
+            Err(error) => {
+                log::error!("nothing is saved for {host}, so it stays as it is: {error}");
+                *saving = Saving::Off;
+                self.tree.set(LibraryTree::empty(host));
+            }
+        }
     }
 
     pub fn follow(
@@ -112,7 +113,7 @@ mod tests {
     use crate::library::merging::{LibraryRead, ReplacedRow};
     use crate::library::tree::fixtures::{folder, tree, HOST};
     use crate::library::tree::TreeNode;
-    use crate::persistence::{aside_name, InMemoryKeyValueStore};
+    use crate::persistence::{aside_name, InMemoryKeyValueStore, KeyValueStore};
     use crate::store::CatalogStatus;
 
     #[derive(Default)]
@@ -136,7 +137,9 @@ mod tests {
             self.written.fetch_add(1, Ordering::SeqCst);
             Ok(())
         }
+    }
 
+    impl RecoverableStore for Stuck {
         fn set_aside(
             &self,
             _: &str,
@@ -220,8 +223,9 @@ mod tests {
         assert_eq!(library.store().read(|tree| tree.folders().count()), 1);
         assert_eq!(saved.written.load(Ordering::SeqCst), 0);
         library.enter("home-lab");
-        library.edit(|tree| tree.add_folder("folder-1", "Games"));
         assert_eq!(saved.written.load(Ordering::SeqCst), 1);
+        library.edit(|tree| tree.add_folder("folder-1", "Games"));
+        assert_eq!(saved.written.load(Ordering::SeqCst), 2);
     }
 
     #[test]

@@ -23,6 +23,7 @@ mod events;
 #[cfg(target_os = "linux")]
 mod gtk_thread;
 pub mod http;
+mod library_file;
 mod lifecycle;
 pub mod native_menu;
 mod own_release;
