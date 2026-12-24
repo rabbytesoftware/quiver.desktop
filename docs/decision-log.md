@@ -180,9 +180,10 @@ rounded down to a tenth:
 These used to be comments in `quiver-ui`:
 
 - **Layers.** GPUI aborts the process when a deferred element draws another one, and a dropdown inside a dialog is that.
-  `surfaces/layers/` hands a nested layer to the one around it, which draws it after its own content. A `Popover` inside
-  a dialog isn't possible yet: a nested layer is drawn without the ids around it, and GPUI panics at that in a debug
-  build.
+  `surfaces/layers/` hands a nested layer to the one around it, which draws it after its own content. GPUI compares the
+  ids around an element with the ones it had when it was laid out, and a debug build panics when they differ. A late
+  layer therefore takes the ids along and has them again when it is drawn. What is nested in a dialog or a sheet is
+  drawn inside its popup, so it counts as inside: it can have the keyboard, and Tab stays with it.
 - **Dialogs over each other.** Only the one on top has the keyboard, which is the one that was drawn last. When it
   goes, the one below gets the keyboard back at the field where it was. If each open dialog took it, they would take it
   from each other on every draw without an end. When the last one goes, closed or no longer drawn, the keyboard goes
@@ -636,39 +637,68 @@ beside the old one and puts it in place at the end. A newer wish drops an older 
 
 ## 2026-12-24 — The end of a local Core
 
-There is one `SidecarManager` for the local Core, whichever connection uses it. It ends only the Core it started: one
-that already answered belongs to somebody else.
+There is one `SidecarManager` for the local Core, whichever connection uses it. It ends only a Core of ours: one that
+already answered belongs to somebody else.
 
-- No Core is started before the one that is leaving has ended. A Core that shuts down closes its socket first and then
-  saves, for almost a minute in the worst case, and two of them would use the same databases. After 60 seconds it is
-  killed. The minute runs from the request, whoever waits, and once more from the moment the Core begins to close, for
-  only then it saves. A newer wish or quitting ends the wait and not the Core.
-- One rule, `Phase`, tells a Core that closes from one that hangs, for Retry, for a switch and for quitting. A socket
-  that refuses after its Core had answered means that the Core is closing, whoever asked it to: Quiver, its own update
-  or `quiver` on the command line. It is waited for and never killed for that. A Core that had answered and is silent
-  or busy now hangs. Only then it is replaced after 25 questions, or killed after 10 seconds at quitting.
-- A Core opens its socket before it migrates its databases, and until it serves it is silent. One that never answered
-  is therefore never killed at quitting. The request to stop is left with it, once, and it reads it when it serves.
-  Retry and a switch end it only after the whole minute.
+**Whose it is.** `LocalConfig` makes one random id for each run of Quiver. A Core gets it in `QUIVER_STARTED_BY`, says it
+in `/health` as `started_by`, and hands it on when it replaces itself.
+
+- Right before it is asked to stop, `/health` is read. Only our id counts, so a Core that `quiver stop` and
+  `quiver start` put in the place of ours is left alone.
+- An older Core names nobody. It is ours while we hold its process, unless the one we started had named us before: then
+  the one without a name is another Core. One that says that it starts is new enough to name us, so without a name it
+  isn't ours either.
+- A successor has no process we hold. It has ended when its socket refuses or somebody else has it, and it can't be
+  killed.
+- A successor that an earlier run of Quiver left has the id of that run. It is adopted and never stopped. That is
+  intended: an update that ends after Quiver has quit leaves a Core that runs until the next Quiver uses it.
+- All of this goes over the local socket only. A remote host is never asked who started it, and never asked to stop.
+
+**One Core for a folder.** Core holds a lock on its folder from its first moment until its stores are closed.
+
+- A second Core says `starting`, with "another Core still uses this folder" as the reason, waits for almost a minute and
+  leaves. That is `Phase::TurnedAway`: the other one still closes, so ours is started again until it gets the folder. It
+  is never shown as a failure. A Core that ends while it prepares its data is one.
+- No Core is started before the one of ours that is leaving has ended. After 60 seconds it is killed. The minute runs
+  from the request, whoever waits, and once more from the moment the Core begins to close, for only then it saves. A
+  newer wish or quitting ends the wait and not the Core.
+
+**A Core that starts.** It answers 503 with `starting` while it waits for its folder and while it migrates, and takes the
+request to stop then.
+
+- `starting` is an answer. It is waited for as long as it says so, it is asked to stop once, and it is never killed: the
+  minute begins when it has stopped saying it. It leaves when its migration is done.
+- A stop that lies in its queue is carried out though its sender has gone (tried with quiver.core at ef042e40).
+- A 503 to any other question tells nothing, for an arrow's own interface answers it too.
+- An older Core opens its socket before it migrates and is silent until it serves. One that never answered is therefore
+  never killed at quitting. The request to stop is left with it, once. Retry and a switch end it only after the whole
+  minute.
 - A Core that never opened its socket refuses because it is still starting. It is asked again until it can take the
   request.
+
+**What tells the state.** One rule, `Phase`, tells a Core that closes from one that hangs, for Retry, for a switch and for
+quitting.
+
+- A socket that refuses after its Core had answered means that the Core is closing, whoever asked it to: Quiver, its own
+  update or `quiver` on the command line. It is waited for and never killed for that. A Core that had served and is
+  silent or busy now hangs. Only then it is replaced after 25 questions, or killed after 10 seconds at quitting.
 - Every question to the local Core feeds that rule, whoever asks it: `Overheard` is the only way to its socket. An
   answer counts for the Core that was asked, not for one started since. A question that was dropped says nothing.
 - A socket that is there and takes nobody is busy, not closed: a pipe whose places are all taken on Windows, a full
   queue on macOS (which refuses) and on Linux (which says that it would block). A Core removes the file of its socket
   when it closes. A request to stop that met a busy socket was not sent, so it is sent again.
-- Nobody is asked to shut down again after a refusal. Whoever answers then may be somebody else's.
 - Something that answers is never a reason to kill. When ours has ended, whoever answers is adopted.
-- Whether ours still runs is looked at before it is asked to shut down. After a crash, or after its own update, the
-  one that answers isn't our child, and it goes on when Quiver leaves. An error of that look isn't an end.
+- Whether ours still runs is looked at before it is asked to shut down. An error of that look isn't an end.
+
+**When.**
+
 - A Core that another host replaces is seen to in the background until it has ended. One that was still starting is
   asked as soon as it opens its socket, and one that hangs is killed after a minute.
 - Quitting sees to the local Core whichever host is in use. The windows are gone at once, and the wait for the Core is
   in a task. GPUI ends with its last window on Linux and Windows, so there the main thread waits for that task with
   nothing left on the screen. When macOS ends Quiver by itself, from the Dock or at a log out, no task can run any
   more: the windows are taken off the screen first, and then the main thread waits.
-- A question about health has 2 seconds. A Core opens its socket before it can answer, so silence counts as one try of
-  25 and not as a failure.
+- A question about health has 2 seconds. Silence counts as one try of 25 and not as a failure.
 - The exit of the process is collected by asking for it. Its pipes say nothing about it, for the programs it started
   keep them open, and a process nobody collects still looks alive to a Core that replaces itself.
 
@@ -701,6 +731,9 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   key. On Windows it means Cancel too.
 - The task dialog on Windows is Quiver's own call. GPUI's is titled "Warning" and gives Return to the first button. It
   waits in the background, because the call returns only with the answer.
+- That call is only in version 6 of the common controls, which a program gets by naming it in its manifest. GPUI puts
+  one into the app. `quiver-platform` doesn't use GPUI, so its build script puts one into its own test program, and only
+  there: two manifests in the app would not link.
 - A question that lists the extensions which go with an app is a dialog of Quiver's own, because the system's has no
   room for a list.
 
@@ -711,6 +744,11 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 - Removing the host in use goes back to this computer, as its question says. Before, the one that was removed stayed
   on screen as a host that can't be reached.
 - "Switch to" stands beside this computer too. It is the way back for whoever has the sidebar hidden.
+- A change of Core's config waits for the answer to the one before, and only the last answer is shown. What was refused
+  among them stays told. A change that still waits when another host is in use is dropped.
+- What was typed in a field is sent when the page is left, for a key or the bar closes the page before the field loses
+  the keyboard.
+- A check that found nothing new says so in a toast, once every part that was checked has answered.
 - "Updates" in General checks both parts of Quiver at once. Quiver Desktop offers its update only while this computer
   is in use, for Core installs it, and the Core of another host would install it there.
 - What was typed or sent for one Core is dropped when another host is shown.
@@ -719,3 +757,14 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 A list that stands still, because Quiver isn't connected to its host yet, counts as an empty place: it moves the window
 and opens the sidebar's menu. "New folder" is off there, in the menu and in the foot. A list without rows shows the
 dashed place of an empty library.
+
+## 2026-12-24 — What the streams of the local socket and the feeds take care of
+
+These used to be comments:
+
+- A streamed answer stops as soon as nobody reads it. Core cancels a command only when its connection closes, and one
+  that prints nothing would otherwise hold the connection until its next line.
+- A WebSocket over the local socket goes through the same call as one over TLS, so there is one `WsStream` type.
+- A Core that replaced itself may never have left `Ready`. The arrow queries are thrown away then, so the feed of the
+  build reads `/versions` again after each of those.
+- `Store::update_quiet` is for a caller that compares first: what looks the same draws nothing.
