@@ -25,3 +25,7 @@ The first review of 3c0f6f56: all earlier points are fixed, two rare faults are 
 
 ## 18:29Z
 The second review of 3c0f6f56 agrees, and found the same two faults as points 2 and 3. One thing to add to point 2, for macOS: GPUI's window calls `close()` without ending a sheet that is attached to it. End the sheet yourself before the arrow's window closes, so that none is left on the screen.
+
+## 18:46Z
+On 81bee050; two reviews of it are being read now, their points may follow.
+1. page/downloads/under_way.rs, `tell_the_newest`: when it can't be told which of two saves failed, the toast names the wrong file. Don't name one then: say that a file couldn't be saved, without a name, and say nothing about a save that later finishes. With one save under way the name stays.
