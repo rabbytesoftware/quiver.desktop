@@ -326,8 +326,6 @@ Supersedes 2026-11-10. From the RFC of the new look:
   go after its window, because closing only queues that. On macOS `KeptView` keeps the view alive until then. On
   Windows the system destroys a child window with its parent, and what wry then does with the old handle fails and is
   ignored.
-- `embedded/parent/x11_lookup.rs`: the connection is opened, used and closed by one `Server`, and each list the X server
-  returns is copied and freed at once.
 - `embedded/native/windows.rs`: the calls are WebView2's own COM methods on the thread that made the web view, with
   pointers to live local values. The texts they return are the caller's to free, and `take_pwstr` copies and frees
   each once. `GetKeyState` has no precondition.
