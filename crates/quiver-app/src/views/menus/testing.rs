@@ -45,7 +45,7 @@ fn label(line: &MenuLine) -> Option<&str> {
 impl MenuInHand {
     pub(crate) fn install(cx: &mut App) -> Self {
         let menu = Self {
-            waker: cx.global::<TestWaker>().clone(),
+            waker: TestWaker::of(cx),
             ..Self::default()
         };
         install_menu(cx, menu.clone());

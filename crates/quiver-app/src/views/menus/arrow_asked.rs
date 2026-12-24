@@ -187,6 +187,7 @@ mod tests {
     use tokio::sync::Notify;
 
     use super::*;
+    use crate::demo::testing::TestWaker;
     use crate::views::menus::testing::MenuInHand;
     use crate::views::showing::show as show_view;
     use crate::views::starting::testing::{core_app, GAME, STOP_GAME};
@@ -205,7 +206,8 @@ mod tests {
     }
 
     impl<'a> Asking<'a> {
-        fn new(cx: &'a mut TestAppContext) -> Self {
+        async fn new(cx: &'a mut TestAppContext) -> Self {
+            cx.update(TestWaker::of).learn().await;
             let menu = cx.update(MenuInHand::install);
             let (app, core) = core_app(cx);
             app.update(cx, |app, _| app.demo = false);
@@ -250,7 +252,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_command_runs_on_the_host_and_the_rest_is_handed_on(cx: &mut TestAppContext) {
-        let mut asking = Asking::new(cx);
+        let mut asking = Asking::new(cx).await;
         asking.core.route(Method::Get, DETAIL, running());
         asking.ask().await;
         assert_eq!(asking.menu.labels(), ["Open", "Stop", "Settings…"]);
@@ -264,7 +266,7 @@ mod tests {
 
     #[gpui::test]
     async fn an_answer_that_comes_after_the_host_changed_opens_nothing(cx: &mut TestAppContext) {
-        let mut asking = Asking::new(cx);
+        let mut asking = Asking::new(cx).await;
         let answers = Arc::new(Notify::new());
         let held = answers.clone();
         asking.core.route_fn(Method::Get, DETAIL, move |_| {
@@ -286,7 +288,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_pick_after_the_host_changed_does_nothing(cx: &mut TestAppContext) {
-        let mut asking = Asking::new(cx);
+        let mut asking = Asking::new(cx).await;
         asking.core.route(Method::Get, DETAIL, running());
         for label in ["Stop", "Open"] {
             asking.go_to(LOCAL_CONNECTION_ID);
@@ -321,7 +323,7 @@ mod tests {
 
     #[gpui::test]
     async fn the_window_of_an_interface_that_answers_opens_from_the_menu(cx: &mut TestAppContext) {
-        let mut asking = Asking::new(cx);
+        let mut asking = Asking::new(cx).await;
         asking.app.read_with(asking.cx, |app, _| {
             app.services.status.set_status(ConnectionStatus::Ready);
             shows_its_interface(app);

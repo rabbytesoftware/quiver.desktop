@@ -140,6 +140,7 @@ mod tests {
     use tokio::sync::{oneshot, Mutex};
 
     use super::*;
+    use crate::demo::testing::TestWaker;
     use crate::views::remote::testing::{app_with_lab, until, LAB, NAS};
 
     const HERE: &str = "local";
@@ -214,6 +215,7 @@ mod tests {
     #[gpui::test]
     async fn an_answer_to_the_first_press_that_comes_last_undoes_nothing(cx: &mut TestAppContext) {
         let (app, backend) = app_with_lab(cx);
+        cx.update(TestWaker::of).learn().await;
         let (tell, mut asked) = unbounded_channel();
         backend.answer_switches_with(move |_| {
             let (answer, waits) = oneshot::channel();

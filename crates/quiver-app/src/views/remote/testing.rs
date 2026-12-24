@@ -53,9 +53,7 @@ pub(crate) async fn until(
     cx: &TestAppContext,
     is_so: impl Fn(&HostCrossing) -> bool,
 ) {
-    cx.read_global(|waker: &TestWaker, _| waker.clone())
-        .learn()
-        .await;
+    cx.update(TestWaker::of).learn().await;
     let crossing = app.read_with(cx, |app, _| app.crossing.clone());
     let mut changes = crossing.subscribe();
     while !crossing.read(&is_so) {

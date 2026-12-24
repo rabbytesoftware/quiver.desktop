@@ -16,15 +16,11 @@ struct DemoFolder(TempDir);
 impl Global for DemoFolder {}
 
 pub fn demo_services(cx: &mut TestAppContext) -> Arc<AppServices> {
-    let waker = TestWaker::default();
-    let runtime = DemoRuntime::new(waker.clone());
+    let runtime = DemoRuntime::new(cx.update(TestWaker::of));
     let folder = DemoFolder(TempDir::new().expect("folder"));
     let services = super::services(runtime.get(), folder.0.path()).expect("services");
     cx.on_quit(move || drop(runtime));
-    cx.update(|cx| {
-        cx.set_global(folder);
-        cx.set_global(waker);
-    });
+    cx.update(|cx| cx.set_global(folder));
     services
 }
 
