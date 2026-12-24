@@ -11,7 +11,7 @@ const LEVELS: [&str; 4] = ["debug", "info", "warn", "error"];
 const EXEC: &str = "/v0/console/exec";
 const LONGEST_LINE: usize = 1024;
 
-async fn run(
+async fn enter(
     app: &mut App,
     line: &str,
 ) {
@@ -19,6 +19,13 @@ async fn run(
         .await;
     app.bridge.type_text(None, line).await.expect("type");
     app.bridge.key("enter").await.expect("press enter");
+}
+
+async fn run(
+    app: &mut App,
+    line: &str,
+) {
+    enter(app, line).await;
     app.matching(json!({
         "prefix": LINE, "state_contains": "cmd", "label_contains": format!("RUN you {line}")
     }))
@@ -117,13 +124,13 @@ async fn a_command_shows_what_it_said_and_a_clean_exit_adds_nothing(
     app: &mut App,
     home: &Home,
 ) {
-    run(app, "version").await;
+    enter(app, "version").await;
     app.matching(
         json!({"prefix": LINE, "state_contains": "out:", "label_contains": "daemon stable"}),
     )
     .await;
     audited(home, "version", 0, 1).await;
-    run(app, "list").await;
+    enter(app, "list").await;
     audited(home, "list", 0, 1).await;
     app.matching(
         json!({"prefix": LINE, "state_contains": "log:", "label_contains": "quiver list"}),
@@ -160,7 +167,7 @@ async fn another_server_is_never_asked(
     home: &Home,
 ) {
     let before = audits(home, "version", 0);
-    run(app, "version --server tcp://127.0.0.1:1").await;
+    enter(app, "version --server tcp://127.0.0.1:1").await;
     audited(home, "version", 0, before + 1).await;
 }
 
@@ -168,7 +175,7 @@ async fn a_command_never_waits_for_a_yes(
     app: &mut App,
     home: &Home,
 ) {
-    run(app, "arrow remove github.com/example/not-there").await;
+    enter(app, "arrow remove github.com/example/not-there").await;
     app.matching(json!({"prefix": LINE, "label_contains": "requires --yes"}))
         .await;
     note(app, "Exited with code 2").await;
