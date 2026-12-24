@@ -86,15 +86,13 @@ fn reports_a_failure_to_reach_the_daemon_as_plain_text() {
 }
 
 #[test]
-fn shows_a_frame_it_cannot_decode_as_raw_text_and_ignores_frames_after_the_end() {
+fn shows_a_frame_it_cannot_decode_as_it_came_and_ignores_frames_after_the_end() {
     let mut rig = live();
     rig.submit("list");
     rig.c.exec_frame(rig.execs[0].0, "garbage");
     rig.exec(0, exit(0));
-    let after = rig.c.state.entries.len();
     rig.exec(0, out("late\n"));
-    assert_eq!(rig.c.state.entries.len(), after);
-    assert!(rig.texts().contains(&"raw:garbage".to_owned()));
+    assert_eq!(rig.texts(), ["$ list", "garbage"]);
 }
 
 #[test]
