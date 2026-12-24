@@ -1,7 +1,11 @@
-use image::RgbaImage;
+use std::io::Cursor;
+
+use image::{DynamicImage, ImageReader, ImageResult, Limits, RgbaImage};
 use quiver_theme::art::scaled_to_cover;
 
 use crate::pictures::drawing::Drawing;
+
+const ROOM: u64 = 128 * 1024 * 1024;
 
 pub(crate) fn whole(bytes: &[u8]) -> Option<RgbaImage> {
     if is_photo(bytes) {
@@ -14,10 +18,9 @@ pub(crate) fn covering(
     bytes: &[u8],
     frame: (u32, u32),
 ) -> Option<RgbaImage> {
-    let source = if is_photo(bytes) {
-        decoded(bytes)?
-    } else {
-        Drawing::read(bytes)?.over(frame)?
+    let source = match is_photo(bytes) {
+        true => decoded(bytes)?,
+        false => Drawing::read(bytes)?.over(frame)?,
     };
     Some(scaled_to_cover(&source, frame))
 }
@@ -27,18 +30,26 @@ fn is_photo(bytes: &[u8]) -> bool {
 }
 
 fn decoded(bytes: &[u8]) -> Option<RgbaImage> {
-    image::load_from_memory(bytes)
+    decoded_within(bytes, ROOM)
         .inspect_err(|error| log::warn!("a picture was not decoded: {error}"))
         .ok()
-        .map(|picture| picture.into_rgba8())
+}
+
+fn decoded_within(
+    bytes: &[u8],
+    room: u64,
+) -> ImageResult<RgbaImage> {
+    let mut limits = Limits::default();
+    limits.max_alloc = Some(room);
+    let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
+    reader.limits(limits);
+    reader.decode().map(DynamicImage::into_rgba8)
 }
 
 #[cfg(test)]
 mod tests {
-    use std::io::Cursor;
-
     use image::codecs::gif::GifEncoder;
-    use image::{Frame, ImageFormat, Rgba};
+    use image::{Frame, ImageError, ImageFormat, Rgba};
 
     use super::*;
 
@@ -90,6 +101,16 @@ mod tests {
         for bytes in [b"not a picture".to_vec(), truncated, Vec::new()] {
             assert_eq!(covering(&bytes, FRAME), None);
         }
+    }
+
+    #[test]
+    fn a_picture_that_needs_more_room_than_it_may_have_is_refused() {
+        let source = RgbaImage::from_pixel(64, 32, BLUE);
+        let needed = 64 * 32 * 4;
+        let within = |room| decoded_within(&png(&source), room);
+        assert_eq!(within(needed).unwrap(), source);
+        let refused = within(needed - 1);
+        assert!(matches!(refused, Err(ImageError::Limits(_))), "{refused:?}");
     }
 
     #[test]

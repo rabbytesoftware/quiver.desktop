@@ -1,17 +1,27 @@
 use std::sync::Arc;
 
-use gpui::RenderImage;
+use gpui::{DevicePixels, RenderImage, Size};
 
-#[derive(Debug, Clone, PartialEq)]
+pub(super) const PIXEL: usize = 4;
+
+#[derive(Debug, Clone)]
 pub(super) enum RasterState {
-    Met,
+    SizeSeen,
     Asked,
     Drawn(Arc<RenderImage>),
     Failed,
 }
 
 impl RasterState {
-    pub(super) fn takes_room(&self) -> bool {
-        matches!(self, Self::Asked | Self::Drawn(_))
+    pub(super) fn weight_at(
+        &self,
+        frame: Size<DevicePixels>,
+    ) -> usize {
+        match self {
+            Self::SizeSeen | Self::Failed => 0,
+            Self::Asked | Self::Drawn(_) => {
+                frame.width.0 as usize * frame.height.0 as usize * PIXEL
+            }
+        }
     }
 }

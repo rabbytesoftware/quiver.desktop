@@ -1,9 +1,9 @@
-use futures_util::FutureExt;
-use gpui::{App, ImageSource, Resource, Task};
+use gpui::{App, AppContext, ImageSource, Resource, Task};
 use quiver_theme::art::Picture;
 
 use crate::pictures::decode::whole;
 use crate::pictures::picture_file::PictureFile;
+use crate::pictures::rasters::raster_cache::RasterCache;
 
 pub fn measured<T: Send + 'static>(
     source: impl Into<ImageSource>,
@@ -13,23 +13,34 @@ pub fn measured<T: Send + 'static>(
     let ImageSource::Resource(source) = source.into() else {
         return Task::ready(None);
     };
-    if is_failed(&source, cx) {
-        cx.remove_asset::<PictureFile>(&source);
-    }
     let (file, _) = cx.fetch_asset::<PictureFile>(&source);
-    cx.background_executor().spawn(async move {
-        let pixels = whole(&file.await?)?;
-        let (width, height) = (pixels.width() as usize, pixels.height() as usize);
-        Picture::new(width, height, pixels.as_raw()).map(|picture| measure(&picture))
+    cx.spawn(async move |cx| {
+        let bytes = file.await;
+        let weight = bytes.as_ref().map(|bytes| bytes.len());
+        cx.update(|cx| note(&source, weight, cx)).ok()?;
+        cx.background_spawn(async move { read(&bytes?, measure) })
+            .await
     })
 }
 
-fn is_failed(
+fn note(
     source: &Resource,
+    weight: Option<usize>,
     cx: &mut App,
-) -> bool {
-    let (file, _) = cx.fetch_asset::<PictureFile>(source);
-    matches!(file.now_or_never(), Some(None))
+) {
+    let Some(weight) = weight else {
+        return RasterCache::forget_file(source, cx);
+    };
+    RasterCache::keep_file(source, weight, cx);
+}
+
+fn read<T>(
+    bytes: &[u8],
+    measure: impl FnOnce(&Picture) -> T,
+) -> Option<T> {
+    let pixels = whole(bytes)?;
+    let (width, height) = (pixels.width() as usize, pixels.height() as usize);
+    Picture::new(width, height, pixels.as_raw()).map(|picture| measure(&picture))
 }
 
 #[cfg(test)]
@@ -49,7 +60,8 @@ mod tests {
 
     #[gpui::test]
     async fn a_picture_is_measured_at_its_own_size(cx: &mut TestAppContext) {
-        let path = std::env::temp_dir().join(format!("quiver-measured-{}.svg", std::process::id()));
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("red.svg");
         std::fs::write(&path, RED).unwrap();
         let found = cx.update(|cx| measured(path, seen, cx)).await;
         let red = Color::from_bytes([255, 0, 0]);
@@ -58,14 +70,16 @@ mod tests {
 
     #[gpui::test]
     async fn a_picture_that_cannot_be_read_is_not_measured(cx: &mut TestAppContext) {
-        let absent = std::env::temp_dir().join("quiver-measured-absent.png");
+        let folder = tempfile::tempdir().unwrap();
+        let absent = folder.path().join("absent.png");
         let found = cx.update(|cx| measured(absent, seen, cx)).await;
         assert_eq!(found, None);
     }
 
     #[gpui::test]
     async fn a_picture_that_could_not_be_read_is_read_when_asked_again(cx: &mut TestAppContext) {
-        let path = std::env::temp_dir().join(format!("quiver-late-{}.svg", std::process::id()));
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("late.svg");
         let early = cx.update(|cx| measured(path.clone(), seen, cx)).await;
         assert_eq!(early, None);
         std::fs::write(&path, RED).unwrap();

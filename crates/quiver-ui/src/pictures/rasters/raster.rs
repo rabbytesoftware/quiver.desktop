@@ -6,13 +6,14 @@ use image::{Frame, RgbaImage};
 
 use crate::pictures::decode::covering;
 use crate::pictures::picture_file::PictureFile;
+use crate::pictures::rasters::drawn_raster::DrawnRaster;
 
 #[derive(Debug)]
 pub(crate) enum Raster {}
 
 impl Asset for Raster {
     type Source = (Resource, Size<DevicePixels>);
-    type Output = Option<Arc<RenderImage>>;
+    type Output = Option<DrawnRaster>;
 
     fn load(
         (source, frame): Self::Source,
@@ -22,7 +23,10 @@ impl Asset for Raster {
         let frame = (u32::from(frame.width), u32::from(frame.height));
         async move {
             let bytes = file.await?;
-            covering(&bytes, frame).map(in_the_card_s_order)
+            covering(&bytes, frame).map(|picture| DrawnRaster {
+                image: in_the_card_s_order(picture),
+                file_weight: bytes.len(),
+            })
         }
     }
 }
