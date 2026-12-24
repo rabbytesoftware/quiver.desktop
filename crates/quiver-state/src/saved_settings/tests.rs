@@ -1,4 +1,6 @@
+mod finished_switches;
 mod library;
+mod replaced;
 
 use serde_json::json;
 
@@ -107,6 +109,8 @@ fn an_ordinary_value_is_in_the_file_and_a_sensitive_one_only_in_the_keychain() {
             }},
             "to_delete": [],
             "library": [],
+            "held": [],
+            "finished_switches": [],
         }))
     );
     assert_eq!(
@@ -279,27 +283,6 @@ fn leaving_the_library_deletes_all_of_it_and_retries_a_refused_keychain() {
     rig.secrets.accept();
     rig.saved.settle(HOST);
     assert_eq!(rig.secrets.all(), BTreeMap::new());
-}
-
-#[test]
-fn a_switch_that_ended_while_desktop_was_away_is_found_once() {
-    let rig = rig();
-    rig.save(&port(), "1").unwrap();
-    let job = DownloadJob {
-        namespace: GAME.into(),
-        switch_to: Some(NIGHTLY.into()),
-        stage: DownloadStage::Done,
-        ..DownloadJob::default()
-    };
-    let jobs = [job];
-    let missed = |library: &[&str]| {
-        rig.saved
-            .missed_switches(HOST, &jobs, |arrow| library.contains(&arrow))
-    };
-    assert_eq!(missed(&[GAME]), []);
-    assert_eq!(missed(&[NIGHTLY]), [(GAME, NIGHTLY)]);
-    rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
-    assert_eq!(missed(&[NIGHTLY]), []);
 }
 
 #[test]

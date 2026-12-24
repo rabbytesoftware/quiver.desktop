@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use super::{SavedArrow, SavedHost, SavedSettings, SecretName};
-use crate::domain::{ArrowVariable, DownloadJob, DownloadStage};
+use crate::domain::ArrowVariable;
 
 fn split_missing(
     saved: &mut SavedArrow,
@@ -19,46 +19,73 @@ fn split_missing(
     }
 }
 
-fn move_arrow(
+fn rename_version(
+    saved: &mut SavedHost,
+    from: &str,
+    to: &str,
+) {
+    saved.held.remove(from);
+    saved.held.remove(to);
+    if saved.library.remove(from) {
+        saved.library.insert(to.into());
+    }
+}
+
+fn replace_entry(
     saved: &mut SavedHost,
     host: &str,
     from: &str,
     to: &str,
 ) {
-    if saved.library.remove(from) {
-        saved.library.insert(to.into());
-    }
-    let Some(mut arrow) = saved.arrows.remove(from) else {
-        return;
-    };
+    let mut arrow = saved.arrows.remove(from).unwrap_or_default();
     arrow.switched = true;
-    let Some(mut before) = saved.arrows.insert(to.into(), arrow.clone()) else {
+    let Some(mut loser) = saved.arrows.insert(to.into(), arrow.clone()) else {
         return;
     };
-    before
+    let is_overwritten =
+        |name: &String, owner: &String| owner == to && arrow.keychain.contains_key(name);
+    loser
         .keychain
-        .retain(|name, _| !arrow.keychain.contains_key(name));
-    saved.discard(host, before);
+        .retain(|name, owner| !is_overwritten(name, owner));
+    saved.discard(host, loser);
 }
 
 impl SavedSettings {
+    fn replace_for_next_run(
+        &self,
+        host: &str,
+        from: &str,
+        to: &str,
+    ) {
+        let changes = |name: &SecretName| name.belongs_to(host, from) || name.belongs_to(host, to);
+        if !self.for_next_run.read(|kept| kept.keys().any(changes)) {
+            return;
+        }
+        self.for_next_run.update(|kept| {
+            *kept = std::mem::take(kept)
+                .into_iter()
+                .filter(|(name, _)| !name.belongs_to(host, to))
+                .map(|(name, value)| (name.moved(host, from, to), value))
+                .collect();
+        });
+    }
+
     pub fn move_to(
         &self,
         host: &str,
         from: &str,
         to: &str,
     ) -> crate::Result<()> {
-        self.change_host(host, |saved| move_arrow(saved, host, from, to))?;
-        let moves = |name: &SecretName| name.belongs_to(host, from);
-        if !self.for_next_run.read(|kept| kept.keys().any(moves)) {
-            return Ok(());
+        let has_values = self.holds(&self.read_host(host)?, host, from);
+        self.change_host(host, |saved| {
+            rename_version(saved, from, to);
+            if has_values {
+                replace_entry(saved, host, from, to);
+            }
+        })?;
+        if has_values {
+            self.replace_for_next_run(host, from, to);
         }
-        self.for_next_run.update(|kept| {
-            *kept = std::mem::take(kept)
-                .into_iter()
-                .map(|(name, value)| (name.moved(host, from, to), value))
-                .collect();
-        });
         Ok(())
     }
 
@@ -69,6 +96,7 @@ impl SavedSettings {
     ) -> crate::Result<()> {
         self.change_host(host, |saved| {
             saved.library.remove(arrow);
+            saved.held.remove(arrow);
             let Some(removed) = saved.arrows.remove(arrow) else {
                 return;
             };
@@ -100,19 +128,5 @@ impl SavedSettings {
         })?;
         self.settle(host);
         Ok(())
-    }
-
-    pub fn missed_switches<'a>(
-        &self,
-        host: &str,
-        jobs: &'a [DownloadJob],
-        in_library: impl Fn(&str) -> bool,
-    ) -> Vec<(&'a str, &'a str)> {
-        jobs.iter()
-            .filter(|job| job.stage == DownloadStage::Done)
-            .filter_map(|job| Some((job.namespace.as_str(), job.switch_to.as_deref()?)))
-            .filter(|(from, to)| !in_library(from) && in_library(to))
-            .filter(|(from, _)| !self.of(host, from).is_empty())
-            .collect()
     }
 }

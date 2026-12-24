@@ -94,7 +94,7 @@ async fn an_arrow_that_leaves_the_library_takes_its_settings_with_it() {
 #[tokio::test]
 async fn a_switch_that_ended_while_desktop_was_away_moves_the_settings() {
     let rig = rig();
-    rig.saved.save("local", "a@v0", &port(), "1").unwrap();
+    remember(&rig, "local", &["a@v0"]);
     let mut changes = rig.saved.store().subscribe();
     let job = json!({
         "id": "j", "namespace": "a@v0", "verb": "switch", "stage": "done",

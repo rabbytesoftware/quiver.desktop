@@ -168,11 +168,19 @@ file says that there is one. A value the keychain refuses is kept in memory unti
 The file also has the library as Desktop last read it. A complete read from that host, together with its download
 queue, says what happened to an arrow that was in it and is missing now:
 
-- A job is switching it: everything waits for the job.
-- One version of the arrow is missing and one is new, with nothing saved: it was switched, and its values move. A switch
-  doesn't always have a job, for example when the arrow isn't installed.
-- Another version of the arrow is still there: its values stay, because it isn't sure which of the two happened.
-- No version is left: the arrow was removed, and the values, answers and secrets of all its versions are deleted.
+- A job is switching it: it stays in the saved library until the job has ended.
+- A finished job switched it, and the version it went to is there: its values move. They replace everything that version
+  had, secrets too, as when Desktop sees the switch happen. A finished job counts once. The file lists the finished
+  switches of the last queue under `finished_switches`, so an old job that is still in the queue moves nothing.
+- One version of the arrow is newly missing and one is new, with nothing saved: it was switched, and its values move. A
+  switch doesn't always have a job, for example when the arrow isn't installed.
+- Another version of the arrow is still there: its values stay, because it isn't sure what happened. The file lists the
+  version under `held`. A held version isn't newly missing at the next read, so it neither stops the switch of another
+  version nor gives its values to one that is added later. When it is read again, it is no longer held.
+- Known limit: after two switches in one absence, from A to B to C, where C still has held values, A's values are held
+  and C keeps its own. Nothing is replaced.
+- No version is left in the library: the arrow was removed, and the values, answers and secrets of all its versions are
+  deleted, held ones too.
 
 A `removed` message deletes at once. Values of an arrow that was never in the library stay, because they can be filled
 in before it is added.
