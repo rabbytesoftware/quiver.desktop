@@ -62,6 +62,14 @@ pub fn with_two_versions(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCore
     for part in [stable(), QuiverPart::Desktop.namespace().to_owned()] {
         know(&core, &part);
     }
+    list_two_versions(&app, cx);
+    (app, core)
+}
+
+pub fn list_two_versions(
+    app: &Entity<AppModel>,
+    cx: &mut TestAppContext,
+) {
     app.update(cx, |model, _| {
         let arrows = &model.services.arrows;
         let desktop = QuiverPart::Desktop.namespace().to_owned();
@@ -83,7 +91,6 @@ pub fn with_two_versions(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCore
             });
         }
     });
-    (app, core)
 }
 
 pub fn core_settings(

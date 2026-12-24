@@ -1,5 +1,7 @@
 mod leaving;
 mod settings_in_the_shell;
+mod walk;
+mod walking;
 
 use gpui::TestAppContext;
 use quiver_state::core_api::Method;

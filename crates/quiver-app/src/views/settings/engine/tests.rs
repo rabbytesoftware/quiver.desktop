@@ -3,24 +3,17 @@ use std::future::pending;
 use gpui::TestAppContext;
 use quiver_state::core_api::Method;
 use quiver_state::settings::{EngineState, PatchResult, QuiverPart, SettingsTab};
-use serde_json::{json, Value};
+use serde_json::json;
 
 use crate::demo::settings as demo;
 use crate::views::settings::core::testing::{
     check_of, failure, stable, update_of, with_two_versions,
 };
 use crate::views::settings::core::CoreSettings;
-use crate::views::settings::testing::{OpenSettings, CONFIG};
+use crate::views::settings::testing::{change_all, OpenSettings, CONFIG};
 use crate::views::starting::testing::wait_for;
 
 const PATH: &str = "/v0/system/path";
-
-fn change_all(config: &mut Value) {
-    config["netbridge"]["ephemeral_port_start"] = json!(8000);
-    config["netbridge"]["ephemeral_port_end"] = json!(9000);
-    config["logger"] = json!({"enabled": false, "level": "debug"});
-    config["arrows"]["self_update_channel"] = json!("stable");
-}
 
 #[gpui::test]
 async fn every_control_sends_what_it_was_set_to(cx: &mut TestAppContext) {

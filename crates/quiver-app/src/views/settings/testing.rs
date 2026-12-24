@@ -36,6 +36,13 @@ pub(super) fn envelope(config: &ConfigView) -> Value {
     })
 }
 
+pub(super) fn change_all(config: &mut Value) {
+    config["netbridge"]["ephemeral_port_start"] = json!(8000);
+    config["netbridge"]["ephemeral_port_end"] = json!(9000);
+    config["logger"] = json!({"enabled": false, "level": "debug"});
+    config["arrows"]["self_update_channel"] = json!("stable");
+}
+
 impl<'a> OpenSettings<'a> {
     pub fn on(
         tab: SettingsTab,

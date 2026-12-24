@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{canvas, px, App, Bounds, Canvas, ElementId, Pixels, Point, ScrollHandle, Window};
+use gpui::{canvas, div, px, App, Bounds, Div, ElementId, Pixels, Point, ScrollHandle, Window};
 
 use crate::style::ids::child_id;
 
@@ -9,9 +9,10 @@ pub(crate) fn revealed(
     id: &ElementId,
     window: &mut Window,
     cx: &mut App,
-) -> Canvas<()> {
+) -> Div {
+    let named = id.clone();
     let was_shown = window.use_keyed_state(child_id(id, "revealed"), cx, |_, _| false);
-    canvas(
+    let revealing = canvas(
         move |bounds, window, cx| {
             if !*was_shown.read(cx) {
                 was_shown.update(cx, |shown, _| *shown = true);
@@ -19,8 +20,11 @@ pub(crate) fn revealed(
             }
         },
         |_, (), _, _| {},
-    )
-    .size_full()
+    );
+    div()
+        .debug_selector(move || format!("{named}-focused"))
+        .size_full()
+        .child(revealing.size_full())
 }
 
 pub(crate) fn revealing(handle: ScrollHandle) -> impl IntoElement {
