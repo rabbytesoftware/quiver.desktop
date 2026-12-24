@@ -23,81 +23,71 @@ fn set_file_aside(path: &Path) -> std::io::Result<()> {
     std::fs::rename(path, path.with_file_name(aside))
 }
 
-fn open_backup(path: &Path) -> Result<SettingsStore, String> {
+fn open(path: &Path) -> Result<SettingsStore, String> {
     if is_broken(path) {
         set_file_aside(path).map_err(|err| err.to_string())?;
     }
     SettingsStore::open(path).map_err(|err| err.to_string())
 }
 
-fn restore(
-    path: &Path,
-    backup: &Path,
-) -> std::io::Result<()> {
-    if is_broken(path) {
-        set_file_aside(path)?;
-    }
-    if !path.exists() && backup.exists() {
-        std::fs::copy(backup, path)?;
-    }
-    Ok(())
-}
-
-fn write(
-    store: &SettingsStore,
-    key: &str,
-    value: &str,
-) -> Result<(), String> {
-    let kept: Option<String> = store.get_or_none(key);
-    if kept.as_deref() == Some(value) {
-        return Ok(());
-    }
-    store.set(key, &value).map_err(|err| err.to_string())
+fn fill(
+    library: &SettingsStore,
+    backup: &SettingsStore,
+) -> quiver_platform::Result<()> {
+    library.update(|entries| {
+        for (host, spare) in backup.entries() {
+            entries.entry(host).or_insert(spare);
+        }
+    })
 }
 
 impl Files {
     pub(super) fn open(path: &Path) -> Result<Self, String> {
-        let backup_path = path.with_extension(BACKUP);
-        let backup = open_backup(&backup_path)
+        let library = open(path)?;
+        let backup = open(&path.with_extension(BACKUP))
             .inspect_err(|err| log::error!("the library has no backup: {err}"))
             .ok();
-        restore(path, &backup_path).map_err(|err| err.to_string())?;
-        let library = SettingsStore::open(path).map_err(|err| err.to_string())?;
+        if let Some(backup) = &backup {
+            fill(&library, backup).map_err(|err| err.to_string())?;
+        }
         Ok(Self { library, backup })
     }
 
     pub(super) fn set(
         &self,
-        key: &str,
+        host: &str,
         value: &str,
-    ) -> Result<(), String> {
-        write(&self.library, key, value)?;
+    ) -> quiver_platform::Result<()> {
+        self.library.set(host, &value)?;
         self.backup
             .as_ref()
-            .map_or(Ok(()), |backup| write(backup, key, value))
+            .map_or(Ok(()), |backup| backup.set(host, &value))
     }
 
-    fn restore_value(
+    fn put_aside(
         &self,
-        key: &str,
-    ) -> quiver_platform::Result<()> {
-        let Some(backup) = &self.backup else {
-            return Ok(());
-        };
-        if let Some(value) = backup.get::<Value>(key)? {
-            self.library.set(key, &value)?;
-            backup.remove(key)?;
-        }
-        Ok(())
+        host: &str,
+        spare: Option<Value>,
+    ) -> quiver_platform::Result<String> {
+        let aside = aside_name(host, |name| self.library.contains(name));
+        self.library.update(|entries| {
+            if let Some(broken) = entries.remove(host) {
+                entries.insert(aside.clone(), broken);
+            }
+            entries.extend(spare.map(|spare| (host.to_owned(), spare)));
+        })?;
+        Ok(aside)
     }
 
     pub(super) fn set_aside(
         &self,
-        key: &str,
+        host: &str,
     ) -> quiver_platform::Result<String> {
-        let aside = aside_name(key, |name| self.library.contains(name));
-        self.library.rename(key, &aside)?;
-        self.restore_value(key)?;
+        let Some(backup) = &self.backup else {
+            return self.put_aside(host, None);
+        };
+        let aside = self.put_aside(host, backup.get(host)?)?;
+        backup.remove(host)?;
         Ok(aside)
     }
 }
