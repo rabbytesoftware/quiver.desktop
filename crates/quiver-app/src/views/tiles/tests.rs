@@ -181,10 +181,6 @@ fn a_card_whose_arrow_is_in_the_queue_does_not_offer_it_again(cx: &mut TestAppCo
         policy: BadgePolicy::WithLibraryState,
         ..TileInput::arrow("github.com/acme/game", "Game")
     };
-    let shown = app.clone();
-    let (view, window) = show(cx, |_| OneCard { app: shown, card });
-    point_at(window, FOUND);
-    assert!(is_shown(window, GET));
     let queue = DownloadQueue {
         paused: false,
         jobs: vec![DownloadJob {
@@ -192,14 +188,24 @@ fn a_card_whose_arrow_is_in_the_queue_does_not_offer_it_again(cx: &mut TestAppCo
             ..DownloadJob::default()
         }],
     };
-    app.read_with(window, |app, _| {
-        app.services.downloads.set_queue(LOCAL_CONNECTION_ID, queue);
-    });
+    let set_queue = |cx: &TestAppContext, queue| {
+        app.read_with(cx, |app, _| {
+            app.services.downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+        });
+    };
+    set_queue(cx, queue);
+    let shown = app.clone();
+    let (view, window) = show(cx, |_| OneCard { app: shown, card });
+    point_at(window, FOUND);
+    assert!(!is_shown(window, GET));
     right_click(window, FOUND);
     assert_eq!(*lines.borrow(), [MenuLine::item("Open")]);
+    set_queue(window, DownloadQueue::default());
+    right_click(window, FOUND);
+    assert!(lines.borrow().contains(&MenuLine::item("Install")));
     view.update(window, |_, cx| cx.notify());
     window.run_until_parked();
-    assert!(!is_shown(window, GET));
+    assert!(is_shown(window, GET));
 }
 
 #[gpui::test]
