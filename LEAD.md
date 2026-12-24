@@ -74,3 +74,9 @@ On 282957e6, from one review; the other is still being read.
 18. pressable.rs: a control that is disabled counts as gone, because `!self.enabled` returns before `control_drawn`. It keeps its place, and the keyboard.
 19. drawn_controls.rs, `frame_drawn`: the following never ends, so a list that is refreshed or a folder that is closed much later still moves the keyboard. It ends when the opener has been drawn again and the job or question behind the dialog is over, and at the latest when the person uses the mouse or a key.
 20. The question of the system isn't a dialog of the kit: after a row of the sidebar is removed through it, the keyboard stays on the row that is gone. The same rule holds there.
+
+## 19:07Z
+To 17 to 19, a way that needs less: when a control goes, move nothing. The keyboard stays on the handle that is gone, so Enter and Space do nothing. The neighbours are looked up only when the person presses Tab or Shift+Tab (`FocusNext` and its counterpart in menu/mod.rs, `step_inside` in modals/tab_keys.rs). Then nothing has to be followed, and 19 falls away. It holds also for a control that goes without any dialog. Take this way unless something speaks against it; then say what.
+What stays as it is: when a dialog, a sheet or a pinned toast closes and the control the person came from is still there, the keyboard goes back to it. A new step of a dialog gives it to its first field, and an empty field sends nothing on Enter.
+21. drawn_controls.rs, `frame_drawn`: a frame in which nothing can be pressed isn't noticed, so an old place stays. It falls away with the above, or else mend it.
+Change the tests that expect the jump (keyboard_place.rs:57, Remote, the arrow page) and docs/architecture.md.
