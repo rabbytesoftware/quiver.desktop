@@ -120,3 +120,6 @@ Next after motion, ready now: claude/atlantis-console at 39d95c0c, reviewed. It 
 - The shortened console texts: what a person sees, selects and copies is the console's way of 39d95c0c, wherever the page or the sidebar changed the same lines. The search of old frames once more over the tests that draw the console.
 - What the console does with the keyboard and with presses goes through the one owner of each (`style/tab_place.rs`, `presses.rs`): no second one after the merge.
 Then the full checks, the hash in STATUS.md, and go on with what is named by then: windows, Settings and the end-to-end tests are finishing.
+
+## 21:15Z
+From reading the merge of motion (1bafa048, 51fe9357): nothing is broken in it. One test got lost: that a mode tab of the sidebar lights up when the pointer is on it, drawn, as mended in 1b02fa34 (sidebar/modes.rs). Motion's test of `lit_at` checks the rule, not that the sidebar is wired to it. Put a drawn one back, on the last frame.
