@@ -93,3 +93,7 @@ Then the full checks, the scan for tests that pass on an old frame over what the
 
 ## 20:33Z
 The merge of the sidebar at 07d419bc and 7f4b5b1d was compared with both sides: nothing is lost. One thing: `card_flight.rs` gained the guard `is_open_to` for the first launch, and no test covers it in the merge. Add one: no flight starts while the first launch covers the window.
+
+## 20:35Z
+The sidebar has small commits after 75f44a7d: merge claude/atlantis-sidebar at 4f331935 now, before motion. Only tests changed, and a `derive(Debug, PartialEq)` on `RemovalEnd`. `RemovalEnd` is `TryEnd` with you, so its test of all three outcomes goes there.
+Its builder also saw `inspect_dialog::tests::the_manifest_is_read_when_it_is_first_looked_at` hang, once in a run of everything and once in 240 runs by itself, and thinks it is the lost wake-up that you have mended for the tests of the app. Show it: run that test at least 1,000 times on your branch, eight at a time, and write the figures in STATUS.md. If it still hangs, find why and mend it.
