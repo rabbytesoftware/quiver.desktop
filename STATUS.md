@@ -1,5 +1,5 @@
-WORKING 19:08Z
-2026-12-24T19:16:32Z
+WORKING 22 done 77a48beb, then 23 24 25 26 after claude/atlantis-shell
+2026-12-24T19:18:53Z
 
 # Report
 
@@ -40,6 +40,12 @@ WORKING 19:08Z
 - 15: it is now `record_where_it_is`.
 
 **After the note of 19:00Z** (`282957e6`): `Page` and `Rows` of the keyboard tests have a file each. Nothing else changed.
+
+**After the notes of 19:06Z to 19:17Z** (in work)
+- 16 (`77a48beb`): a click by keyboard counts only when Enter or Space went down on the same control, in `Pressable`, `TreeRow` and `Tile`. `SmallButton` acts when the key goes down and no longer on a key that is only held. The sidebar had a mend of its own for this in its folder rows; it is gone. On X11 GPUI doesn't say that a key is held, so there a held Enter still counts as new presses.
+- 22 (`77a48beb`): `quiver-ui/src/keyboard`, its `control_drawn` calls and its tests are out. Until 23 is done, the keyboard of a dialog whose opener went stays on what is gone, as at `8627d5b5`.
+- A card's button whose word changes (Start, Stop) is another control for the keyboard, so Enter on Start's place doesn't stop.
+- 23, 24, 25, 26: wait for claude/atlantis-shell to finish. Nothing speaks against them.
 
 ## Checks on 282957e6
 - `cargo fmt --all --check`: passed
