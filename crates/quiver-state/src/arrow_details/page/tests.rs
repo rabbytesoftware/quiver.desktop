@@ -233,7 +233,8 @@ fn a_failed_job_says_what_core_says_and_the_step_that_broke_it() {
         ..failed("_update", Some("exit status 1"))
     };
     let run = Some(ClosedRun::of(&last));
-    downloads.last_returns.insert("j".into(), last);
+    let runs = [(GAME.to_string(), last)].into();
+    downloads.last_returns.insert("j".into(), runs);
     let line = |downloads: &HostDownloads| page_of(&input(&detail, downloads)).notice;
     assert_eq!(
         line(&downloads),

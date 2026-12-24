@@ -826,6 +826,10 @@ job or the row of its arrow changes, and on a new connection.
 The steps of a switch run under the version that is left, which keeps its row when they fail. The version that is
 entered is asked only when the other one has no run of the job.
 
+With `dependency_failed`, Core names the dependencies in the failure of the job. `JobReason` names them as the library
+does, each with the reason of its own run when its row still has the one with the job's id. Without a name Core's
+sentence stays. The page, Settings and Downloads take their reason from there.
+
 An arrow that has left the library already is no failure of its removal, so a late yes ends without a word.
 
 `Stay` remembers that an arrow had a row in the library, and is over once the row is gone. A failed read keeps the rows,

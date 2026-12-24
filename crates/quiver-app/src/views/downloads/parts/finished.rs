@@ -64,7 +64,7 @@ fn tile(
             starting::start(&app, request.clone(), cx);
         })
     });
-    let has_failed = matches!(finished.result, FinishedResult::Failed { .. });
+    let has_failed = matches!(finished.result, FinishedResult::Failed(_));
     shown
         .show(width, app, cx)
         .caption_whole_in_a_tooltip(has_failed)

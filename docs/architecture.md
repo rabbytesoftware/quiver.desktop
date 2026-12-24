@@ -186,6 +186,7 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | `arrow_details/page/notice` | The one line of the banner about what went wrong, without the arrow's name, the whole line for its tooltip, and what closing it closes |
 | `arrow_details/run_failure` | Why a run failed, and which run broke a job, for the banner and for Downloads |
 | `arrow_details/settings_dialog` | The sections of an arrow's Settings and their rows |
+| `arrow_details/job_failure` | Why a download job failed, with the dependencies that did |
 | `arrow_details/removal` | Whether an arrow is uninstalled or leaves the library, or neither |
 | `arrow_details/inspect` | The steps of each method, as the manifest declares them for a platform |
 | `arrow_details/steps` | How the steps of a run and of a manifest read, and which one failed |

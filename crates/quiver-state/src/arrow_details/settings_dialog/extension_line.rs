@@ -53,7 +53,7 @@ impl ExtensionLine {
         tr: &Translator,
     ) -> Self {
         let failed = input.tries.failed(input.host, &entry.namespace);
-        let notice = notice_of_a_row(&entry, failed.as_ref(), input.downloads, tr);
+        let notice = notice_of_a_row(&entry, failed.as_ref(), input.downloads, input.entries, tr);
         if let Some(job) = input.downloads.card_job(&entry.namespace) {
             return Self {
                 entry,

@@ -1,10 +1,9 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use tokio::task::JoinHandle;
 
 use super::library_keeper::LibraryKeeper;
-use crate::arrow_details::run_failure::run_that_broke;
 use crate::core_api::CoreApi;
 use crate::domain::{ArrowEntry, DownloadJob, LastReturn};
 use crate::downloads::DownloadStore;
@@ -13,6 +12,7 @@ use crate::store::ArrowStore;
 use crate::{Error, Result};
 
 type Seen = (u64, DownloadJob, Vec<ArrowEntry>);
+type Runs = BTreeMap<String, LastReturn>;
 type Asked = HashMap<String, Option<Seen>>;
 
 pub(super) struct LastReturns {
@@ -20,10 +20,6 @@ pub(super) struct LastReturns {
     pub(super) arrows: ArrowStore,
     pub(super) downloads: DownloadStore,
     pub(super) keeper: LibraryKeeper,
-}
-
-fn rows_of(job: &DownloadJob) -> impl Iterator<Item = &String> {
-    std::iter::once(&job.namespace).chain(&job.switch_to)
 }
 
 async fn last_return_at(
@@ -41,7 +37,8 @@ impl LastReturns {
         &self,
         job: &DownloadJob,
     ) -> Seen {
-        let rows = rows_of(job).filter_map(|row| self.arrows.entry(row));
+        let rows = job.rows_with_its_run().into_iter();
+        let rows = rows.filter_map(|row| self.arrows.entry(row));
         (self.keeper.connection(), job.clone(), rows.collect())
     }
 
@@ -51,7 +48,8 @@ impl LastReturns {
     ) -> Vec<DownloadJob> {
         let downloads = self.downloads.of(self.keeper.host());
         let jobs = downloads.queue.jobs.iter();
-        jobs.filter(|job| job.has_failed_step() && downloads.was_the_last_to_run(job))
+        jobs.filter(|job| !job.rows_with_its_run().is_empty())
+            .filter(|job| !job.has_failed_step() || downloads.was_the_last_to_run(job))
             .filter(|job| match asked.get(&job.id) {
                 Some(None) => false,
                 Some(Some(seen)) => *seen != self.seen_of(job),
@@ -64,31 +62,36 @@ impl LastReturns {
     async fn ask(
         &self,
         job: &DownloadJob,
-    ) -> Result<Option<LastReturn>> {
+    ) -> Result<Runs> {
         let pinned = self.api.pin().await;
         if pinned.host != self.keeper.host() {
             return Err(Error::HostChanged);
         }
-        for row in rows_of(job) {
+        let mut runs = Runs::new();
+        for row in job.rows_with_its_run() {
             let last = last_return_at(pinned.api.as_ref(), row).await?;
-            if run_that_broke(job, last.as_ref()).is_some() {
-                return Ok(last);
+            let Some(last) = last.filter(|last| last.is_of(&job.id)) else {
+                continue;
+            };
+            runs.insert(row.into(), last);
+            if job.has_failed_step() {
+                break;
             }
         }
-        Ok(None)
+        Ok(runs)
     }
 
     fn keep(
         &self,
         job: &DownloadJob,
-        answer: &Result<Option<LastReturn>>,
+        answer: &Result<Runs>,
     ) {
         match answer {
-            Ok(Some(last)) => {
+            Ok(runs) if runs.is_empty() => {}
+            Ok(runs) => {
                 let host = self.keeper.host();
-                self.downloads.add_last_return(host, &job.id, last.clone());
+                self.downloads.add_last_returns(host, &job.id, runs.clone());
             }
-            Ok(None) => {}
             Err(err) => log::warn!(
                 "{}: its last run could not be read: {}",
                 job.namespace,
@@ -143,6 +146,7 @@ mod tests {
         LOCAL_CONNECTION_ID,
     };
     use crate::downloads::{downloads_page, FinishedResult};
+    use crate::i18n::Translator;
     use crate::library::LibraryStore;
     use crate::listeners::tree_follower::TreeFollower;
     use crate::persistence::{ArrowCatalogRecord, InMemoryKeyValueStore};
@@ -235,7 +239,7 @@ mod tests {
             .finished
             .into_iter()
             .map(|finished| match finished.result {
-                FinishedResult::Failed { message } => message,
+                FinishedResult::Failed(reason) => reason.text(&Translator::default()),
                 other => format!("{other:?}"),
             });
         words.collect()
@@ -334,6 +338,34 @@ mod tests {
             api.wait_call(Method::Get, LAST_DETAIL).await;
             assert_eq!(reasons(&opened.downloads), [expected, "what Core says"]);
         }
+    }
+
+    #[tokio::test]
+    async fn a_dependency_that_failed_is_asked_for_the_run_of_the_job() {
+        let api = FakeCoreApi::new();
+        api.route(Method::Get, TOOL_DETAIL, detail());
+        let mut job = failed(GAME, "dependency_failed");
+        let named = Some(json!({"namespaces": [LAST, TOOL]}));
+        job.failure = job.failure.map(|failure| DownloadFailure {
+            detail: named,
+            ..failure
+        });
+        job.finished_at = Some("2026-12-23T10:00:00Z".into());
+        let later = DownloadJob {
+            id: "later".into(),
+            namespace: GAME.into(),
+            stage: DownloadStage::Done,
+            finished_at: Some("2026-12-23T11:00:00Z".into()),
+            ..DownloadJob::default()
+        };
+        let opened = opened(&api, vec![job, later]);
+        until_one_is_read(&opened.downloads).await;
+        let expected = format!(
+            "{LAST} couldn't be installed, \
+             {TOOL} couldn't be installed: No space left on device"
+        );
+        assert_eq!(reasons(&opened.downloads)[0], expected);
+        assert_eq!(api.calls_to(Method::Get, GAME_DETAIL), 0);
     }
 
     fn listed(namespace: &str) -> ArrowCatalogRecord {

@@ -2,6 +2,13 @@ use crate::domain::{ArrowEntry, DownloadJob};
 use crate::namespace::name_in;
 use crate::tile::TileInput;
 
+pub(super) fn entry_of(
+    job: &DownloadJob,
+    row: impl Fn(&str) -> Option<ArrowEntry>,
+) -> Option<ArrowEntry> {
+    row(&job.namespace).or_else(|| job.switch_to.as_deref().and_then(&row))
+}
+
 pub(super) fn tile_of(
     job: &DownloadJob,
     row: Option<&ArrowEntry>,

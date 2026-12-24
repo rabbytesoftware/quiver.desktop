@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::PendingMove;
 use crate::console::frames::parse_rfc3339_ms;
@@ -10,7 +10,7 @@ pub struct HostDownloads {
     pub progress: Option<DownloadProgress>,
     pub moving: Option<PendingMove>,
     pub closed_failures: HashSet<String>,
-    pub last_returns: HashMap<String, LastReturn>,
+    pub last_returns: HashMap<String, BTreeMap<String, LastReturn>>,
 }
 
 fn moment(at: Option<&str>) -> Option<i64> {
@@ -61,7 +61,16 @@ impl HostDownloads {
         &self,
         job: &DownloadJob,
     ) -> Option<&LastReturn> {
-        self.last_returns.get(&job.id)
+        self.last_returns.get(&job.id)?.values().next()
+    }
+
+    pub fn run_of(
+        &self,
+        job: &DownloadJob,
+        row: &str,
+    ) -> Option<&LastReturn> {
+        let last = self.last_returns.get(&job.id)?.get(row);
+        last.filter(|last| last.is_of(&job.id))
     }
 
     pub fn is_paused(

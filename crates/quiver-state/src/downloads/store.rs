@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use super::{HostDownloads, PendingMove};
 use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage, LastReturn};
@@ -115,14 +115,15 @@ impl DownloadStore {
         });
     }
 
-    pub fn add_last_return(
+    pub fn add_last_returns(
         &self,
         host: &str,
         job_id: &str,
-        last: LastReturn,
+        runs: BTreeMap<String, LastReturn>,
     ) {
         self.change(host, |downloads| {
-            downloads.last_returns.insert(job_id.to_string(), last);
+            let kept = downloads.last_returns.entry(job_id.to_string());
+            kept.or_default().extend(runs);
         });
     }
 
@@ -191,6 +192,18 @@ mod tests {
         assert_eq!(store.of(HOST).progress, Some(progress(10)));
         store.set_queue(HOST, DownloadQueue::default());
         assert_eq!(store.of(HOST).progress, None);
+    }
+
+    #[test]
+    fn a_run_that_was_kept_stays_when_a_later_read_finds_only_another() {
+        let store = DownloadStore::default();
+        let runs = |row: &str| BTreeMap::from([(row.to_string(), LastReturn::default())]);
+        for row in ["java", "node"] {
+            store.add_last_returns(HOST, "1", runs(row));
+        }
+        let kept = &store.of(HOST).last_returns["1"];
+        let rows: Vec<&str> = kept.keys().map(String::as_str).collect();
+        assert_eq!(rows, ["java", "node"]);
     }
 
     #[test]

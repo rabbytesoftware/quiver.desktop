@@ -1,6 +1,7 @@
 use super::*;
 use crate::arrow_details::banner::Action;
 use crate::arrow_details::invoke::StartRequest;
+use crate::arrow_details::job_failure::JobReason;
 use crate::core_api::fake_examples::{DOWNLOAD_PROGRESS, DOWNLOAD_QUEUE};
 use crate::domain::{
     example_step, ActiveRun, DownloadFailure, DownloadQueue, DownloadVerb, LastReturn, Outcome,
@@ -8,6 +9,7 @@ use crate::domain::{
 };
 use crate::downloads::{CardStage, DownloadStore, FinishedResult, JobButton, JobStep, PendingMove};
 use crate::dto::download::{to_download_progress, to_download_queue};
+use crate::i18n::Translator;
 use crate::tile::TileInput;
 
 const CROWBAR: &str = "github.com/char2cs/crowbar@stable";
@@ -228,9 +230,7 @@ fn finished_jobs_say_what_they_did_and_cancelled_ones_are_left_out() {
             (FinishedResult::Updated, None),
             (FinishedResult::Switched, None),
             (
-                FinishedResult::Failed {
-                    message: "a step of the arrow failed".into()
-                },
+                FinishedResult::Failed(JobReason::Said("a step of the arrow failed".into())),
                 Some(again)
             ),
         ]
@@ -269,11 +269,12 @@ fn a_failed_job_gives_the_reason_of_the_run_that_names_it_also_after_another() {
         ];
         let mut downloads = with_jobs(jobs);
         for (id, run) in ["1", "2"].into_iter().zip(runs) {
-            downloads.last_returns.insert(id.into(), last(run));
+            let runs = [("game".to_string(), last(run))].into();
+            downloads.last_returns.insert(id.into(), runs);
         }
         let finished = downloads_page(&downloads, |_| None).finished;
         let words = finished.into_iter().map(|finished| match finished.result {
-            FinishedResult::Failed { message } => message,
+            FinishedResult::Failed(reason) => reason.text(&Translator::default()),
             other => format!("{other:?}"),
         });
         words.collect()
