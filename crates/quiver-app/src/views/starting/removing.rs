@@ -176,7 +176,9 @@ mod tests {
             });
         });
         cx.update(|cx| run(&app, &owned, ArrowActionKind::Uninstall, cx));
-        app.read_with(cx, |model, _| assert_eq!(model.route(), &Route::arrow(owned)));
+        app.read_with(cx, |model, _| {
+            assert_eq!(model.route(), &Route::arrow(owned))
+        });
         assert_eq!(core.calls(), []);
     }
 }

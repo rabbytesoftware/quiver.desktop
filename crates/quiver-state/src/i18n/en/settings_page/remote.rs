@@ -29,6 +29,8 @@ pub const ADD_CANCEL: Key = Key::new("remote.add.cancel");
 pub const ADD_BACK: Key = Key::new("remote.add.back");
 pub const ADD_CONTINUE: Key = Key::new("remote.add.continue");
 pub const ADD_CHECKING: Key = Key::new("remote.add.checking");
+pub const CERTIFICATE_INVALID: Key = Key::new("remote.certificateInvalid");
+pub const ONLY_OVER_HTTPS: Key = Key::new("remote.onlyOverHttps");
 pub const ADD_HEALTH_ERROR: Key = Key::new("remote.add.healthError");
 pub const ADD_SUBMIT: Key = Key::new("remote.add.submit");
 pub const ADD_SUBMITTING: Key = Key::new("remote.add.submitting");
@@ -89,6 +91,8 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (ADD_BACK, Message::Text("Back")),
     (ADD_CONTINUE, Message::Text("Continue")),
     (ADD_CHECKING, Message::Text("Checking…")),
+    (CERTIFICATE_INVALID, Message::Text("The certificate of {host} isn't valid")),
+    (ONLY_OVER_HTTPS, Message::Text("{host} redirects to https, where no Quiver answers")),
     (ADD_HEALTH_ERROR, Message::Text("Couldn't reach that address. Check the URL and try again.")),
     (ADD_SUBMIT, Message::Text("Add connection")),
     (ADD_SUBMITTING, Message::Text("Adding…")),

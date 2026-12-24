@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use tokio::sync::oneshot;
 
 use super::*;
@@ -40,6 +42,41 @@ async fn a_start_core_refused_is_kept_until_the_next_one_is_accepted() {
     let again = rig.starts.start(&backup()).await;
     assert_eq!(again, Ok(StartAnswer::Sent));
     assert_eq!(shown(&rig), None);
+}
+
+#[tokio::test]
+async fn a_start_without_an_app_reads_the_library_again_and_is_kept() {
+    const MESSAGE: &str = "this arrow has no app to start";
+    let request = StartRequest {
+        allowed: internet(&["GAME_PORT"]),
+        ..StartRequest::new(LOCAL_CONNECTION_ID, GAME, Action::Start)
+    };
+    for (code, reads) in [("no_app", 1), ("service_failed", 0)] {
+        let rig = rig();
+        let read = Arc::new(AtomicUsize::new(0));
+        let counter = read.clone();
+        rig.arrows.set_catalog_refresh(move || {
+            counter.fetch_add(1, Ordering::SeqCst);
+        });
+        rig.api.route_fn(
+            Method::Post,
+            &format!("{RUN}/execute"),
+            move |_| async move {
+                Err(ApiError {
+                    code: Some(code.into()),
+                    ..ApiError::new(MESSAGE, 422)
+                })
+            },
+        );
+        assert!(rig.starts.start(&request).await.is_err());
+        assert_eq!(read.load(Ordering::SeqCst), reads, "{code}");
+        let expected = FailedTry {
+            arrow: GAME.into(),
+            tried: Tried::Action(Action::Start),
+            failure: TryFailure::Refused(MESSAGE.into()),
+        };
+        assert_eq!(shown(&rig), Some(expected), "{code}");
+    }
 }
 
 #[tokio::test]

@@ -28,6 +28,7 @@ impl Render for TooltipPopup {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let popup = div()
+            .debug_selector(|| "tooltip".into())
             .flex_none()
             .max_w(px(MAX_WIDTH))
             .px(px(PADDING_X))

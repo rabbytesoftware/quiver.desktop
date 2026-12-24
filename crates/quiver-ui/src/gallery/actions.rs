@@ -9,8 +9,10 @@ use crate::{
     IconButton, IconButtonLook, IconName, ProgressBlock, Tag, TagTone,
 };
 
-const SIZES: [(&str, ButtonSize); 3] = [
+const ON_BANNER_AROUND: f32 = 10.0;
+const SIZES: [(&str, ButtonSize); 4] = [
     ("Small", ButtonSize::Small),
+    ("Beside a heading", ButtonSize::BesideAHeading),
     ("Medium", ButtonSize::Medium),
     ("Large", ButtonSize::Large),
 ];
@@ -48,7 +50,7 @@ pub fn page(cx: &App) -> Vec<AnyElement> {
         ),
         section(
             "Badge and Tag",
-            vec![row("badge", badges(), cx), row("tag", tags(), cx)],
+            vec![row("badge", badges(), cx), row("tag", tags(cx), cx)],
             cx,
         ),
     ]
@@ -130,7 +132,7 @@ fn badges() -> Vec<AnyElement> {
     ]
 }
 
-fn tags() -> Vec<AnyElement> {
+fn tags(cx: &App) -> Vec<AnyElement> {
     vec![
         Tag::new("Auto-made").into_any_element(),
         Tag::new("Connected")
@@ -138,6 +140,11 @@ fn tags() -> Vec<AnyElement> {
             .into_any_element(),
         Tag::new("Offline")
             .tone(TagTone::Negative)
+            .into_any_element(),
+        div()
+            .p(px(ON_BANNER_AROUND))
+            .bg(cx.quiver().palette.block)
+            .child(Tag::new("2 unresolved").tone(TagTone::OnBanner))
             .into_any_element(),
     ]
 }

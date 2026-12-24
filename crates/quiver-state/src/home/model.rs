@@ -1,28 +1,26 @@
-mod home_eyebrow;
+mod cards;
 mod home_input;
 mod home_section;
 
 use std::cmp::Reverse;
 
 use super::shelves::{is_snapshot_empty, popular_shelf, PopularShelf};
-use crate::arrow_details::RunState;
+use crate::collections::sorted_collections;
 use crate::domain::{is_quiver_own_component, ArrowEntry, CollectionListItem};
-use crate::i18n::{
-    en::{design, home as text},
-    Translator,
-};
+use crate::i18n::{en::home as text, Translator};
+use crate::theme::{NamedArt, PageArt};
+use crate::tile::TileInput;
 
-pub use home_eyebrow::HomeEyebrow;
 pub use home_input::HomeInput;
 pub use home_section::HomeSection;
 
 const CONTINUE_LIMIT: usize = 3;
 const LIBRARY_PREVIEW: usize = 8;
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, Default, PartialEq, Debug)]
 pub struct HomeModel {
-    pub eyebrow: HomeEyebrow,
     pub empty: bool,
+    pub is_unreachable: bool,
     pub sections: Vec<HomeSection>,
     pub recents: Vec<ArrowEntry>,
     pub popular: PopularShelf,
@@ -32,18 +30,13 @@ pub struct HomeModel {
 }
 
 impl HomeModel {
-    pub fn count_text(
-        &self,
-        section: HomeSection,
-        translator: &Translator,
-    ) -> Option<String> {
-        let (key, count) = match section {
-            HomeSection::Popular => (design::POPULAR_LOADED, self.popular.loaded),
-            HomeSection::Library => (text::ARROWS_COUNT, self.library_total),
-            HomeSection::Collections => (text::FOLLOWED_COUNT, self.collections.len()),
-            HomeSection::Continue | HomeSection::Skeleton => return None,
-        };
-        Some(translator.t_count(key, count))
+    pub fn art(&self) -> Option<NamedArt> {
+        let shown = TileInput::from_listed(self.popular.hero.as_ref()?);
+        Some(NamedArt::Shown(PageArt {
+            namespace: shown.namespace,
+            banner: shown.banner,
+            icon: shown.icon,
+        }))
     }
 
     pub fn link_text(
@@ -82,27 +75,14 @@ pub fn build_home(input: &HomeInput<'_>) -> HomeModel {
     .filter_map(|(section, has_something)| has_something.then_some(section))
     .collect();
     HomeModel {
-        eyebrow: eyebrow(input, &library),
+        is_unreachable: input.is_unreachable(),
         empty: sections.is_empty() && !input.is_loading(),
         sections,
         recents,
         popular,
         library_preview: first_by_name(&library),
         library_total: library.len(),
-        collections: by_name(input.collections),
-    }
-}
-
-fn eyebrow(
-    input: &HomeInput<'_>,
-    library: &[&ArrowEntry],
-) -> HomeEyebrow {
-    let installed = library
-        .iter()
-        .filter(|arrow| RunState::from(arrow.state).is_installed());
-    HomeEyebrow {
-        host: input.remote.is_on().then(|| input.host_name.to_owned()),
-        installed: installed.count(),
+        collections: sorted_collections(input.collections),
     }
 }
 
@@ -126,12 +106,6 @@ fn first_by_name(library: &[&ArrowEntry]) -> Vec<ArrowEntry> {
     apps.into_iter().take(LIBRARY_PREVIEW).cloned().collect()
 }
 
-fn by_name(collections: &[CollectionListItem]) -> Vec<CollectionListItem> {
-    let mut sorted = collections.to_vec();
-    sorted.sort_by_key(|collection| (collection.name.to_lowercase(), collection.name.clone()));
-    sorted
-}
-
 fn is_filling(input: &HomeInput<'_>) -> bool {
     is_snapshot_empty(input.home) && input.home.is_some_and(|home| home.refreshing)
 }
@@ -139,10 +113,10 @@ fn is_filling(input: &HomeInput<'_>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{ArrowState, Home, HomeShelf, SearchEntry};
+    use crate::domain::{Home, HomeShelf, SearchEntry};
     use crate::library::fixtures::{entry, extension, used};
     use crate::search::relevance::fixtures::entry as found;
-    use crate::settings::RemoteControl;
+    use crate::store::CatalogStatus;
 
     fn input<'a>(
         arrows: &'a [ArrowEntry],
@@ -154,11 +128,11 @@ mod tests {
             collections,
             home,
             category: None,
-            remote: RemoteControl::Off,
-            host_name: "Workshop",
-            catalog_loading: false,
+            catalog: CatalogStatus::Ready,
+            is_connected: true,
             collections_loading: false,
             home_loading: false,
+            home_failed: false,
             show_self_components: true,
         }
     }
@@ -201,22 +175,44 @@ mod tests {
     }
 
     #[test]
-    fn the_eyebrow_counts_what_is_installed_and_names_a_host_only_with_remote_control() {
-        let waiting = ArrowEntry {
-            state: ArrowState::Absent,
-            ..entry("b", "b")
-        };
-        let arrows = [entry("a", "a"), waiting, extension("theme", "a", Some("a"))];
-        for (remote, host) in [
-            (RemoteControl::Off, None),
-            (RemoteControl::On, Some("Workshop".to_owned())),
+    fn a_host_that_answers_nothing_is_unreachable_until_something_is_known() {
+        let kept = [entry("a", "a")];
+        for (arrows, is_connected, catalog, home_failed, expected) in [
+            (&[][..], true, CatalogStatus::Ready, true, true),
+            (&[][..], false, CatalogStatus::Error, false, true),
+            (&[][..], true, CatalogStatus::Error, false, false),
+            (&kept[..], false, CatalogStatus::Error, true, false),
         ] {
             let model = build_home(&HomeInput {
-                remote,
-                ..input(&arrows, &[], None)
+                catalog,
+                is_connected,
+                home_failed,
+                ..input(arrows, &[], None)
             });
-            assert_eq!(model.eyebrow, HomeEyebrow { host, installed: 2 });
+            assert_eq!(model.is_unreachable, expected, "{catalog:?}");
         }
+    }
+
+    #[test]
+    fn the_page_wears_the_picture_of_its_large_card() {
+        let home = home_of(&["h/o/one", "h/o/two"], false);
+        let kept = ArrowEntry {
+            banner: Some("kept.png".into()),
+            ..entry("h/o/one@stable", "one")
+        };
+        for (arrows, namespace, banner) in [
+            (&[kept][..], "h/o/one@stable", Some("kept.png")),
+            (&[][..], "h/o/one", None),
+        ] {
+            let art = PageArt {
+                namespace: namespace.into(),
+                banner: banner.map(Into::into),
+                icon: None,
+            };
+            let model = build_home(&input(arrows, &[], Some(&home)));
+            assert_eq!(model.art(), Some(NamedArt::Shown(art)));
+        }
+        assert_eq!(build_home(&input(&[], &[], None)).art(), None);
     }
 
     #[test]
@@ -305,13 +301,16 @@ mod tests {
 
     #[test]
     fn it_is_not_empty_while_something_still_loads() {
-        for (catalog_loading, collections_loading, home_loading) in [
+        for (is_catalog_loading, collections_loading, home_loading) in [
             (true, false, false),
             (false, true, false),
             (false, false, true),
         ] {
             let model = build_home(&HomeInput {
-                catalog_loading,
+                catalog: match is_catalog_loading {
+                    true => CatalogStatus::Loading,
+                    false => CatalogStatus::Ready,
+                },
                 collections_loading,
                 home_loading,
                 ..input(&[], &[], None)
@@ -321,46 +320,21 @@ mod tests {
     }
 
     #[test]
-    fn a_heading_says_how_many_and_where_the_rest_is() {
-        let translator = Translator::new(crate::i18n::Locale::En);
+    fn a_heading_leads_to_the_whole_list_and_counts_only_the_library() {
+        let translator = Translator::default();
         let one = [entry("x", "X")];
         let two = [entry("x", "X"), entry("y", "Y")];
-        let followed = [collection("c")];
-        let home = home_of(&["p", "q"], false);
-        for (arrows, section, count, link) in [
-            (&two[..], HomeSection::Continue, None, None),
-            (
-                &two[..],
-                HomeSection::Popular,
-                Some("2 loaded"),
-                Some("View all"),
-            ),
-            (
-                &two[..],
-                HomeSection::Library,
-                Some("2 arrows"),
-                Some("View all 2 arrows"),
-            ),
-            (
-                &one[..],
-                HomeSection::Library,
-                Some("1 arrow"),
-                Some("View all"),
-            ),
-            (
-                &one[..],
-                HomeSection::Collections,
-                Some("1 followed"),
-                Some("View all"),
-            ),
+        for (arrows, section, link) in [
+            (&two[..], HomeSection::Continue, None),
+            (&two[..], HomeSection::Popular, Some("View all")),
+            (&two[..], HomeSection::Library, Some("View all 2 arrows")),
+            (&one[..], HomeSection::Library, Some("View all")),
+            (&one[..], HomeSection::Collections, Some("View all")),
         ] {
-            let model = build_home(&input(arrows, &followed, Some(&home)));
+            let model = build_home(&input(arrows, &[], None));
             assert_eq!(
-                (
-                    model.count_text(section, &translator),
-                    model.link_text(section, &translator)
-                ),
-                (count.map(str::to_owned), link.map(str::to_owned)),
+                model.link_text(section, &translator),
+                link.map(str::to_owned),
                 "{section:?}"
             );
         }

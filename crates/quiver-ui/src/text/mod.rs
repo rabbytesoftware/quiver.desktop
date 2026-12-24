@@ -1,4 +1,6 @@
+pub(crate) mod back_link;
 pub(crate) mod page_header;
+pub(crate) mod ruled_label;
 pub(crate) mod section_header;
 mod shaped_text;
 pub(crate) mod tabular;

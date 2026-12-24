@@ -1,21 +1,16 @@
+mod carrying;
 mod drawn_art;
-mod reveal_facts;
-mod tile_action;
+mod target;
 mod tile_art;
 mod tile_input;
 mod tile_kind;
 
-use super::badge::{badge_for, TileBadge, TileBadgeKind};
+use super::badge::{badge_of, TileBadge};
 use super::{CardButton, TileCorner};
-use crate::arrow_details::actions::ArrowActionKind;
-use crate::arrow_details::status::RunState;
 use crate::domain::InferenceConfidence;
-use crate::i18n::en::arrow;
 use crate::namespace::{bare_namespace, owner_of};
 
 pub use drawn_art::DrawnArt;
-pub use reveal_facts::{os_families, RevealFacts};
-pub use tile_action::TileAction;
 pub use tile_art::TileArt;
 pub use tile_input::TileInput;
 pub use tile_kind::TileKind;
@@ -23,11 +18,12 @@ pub use tile_kind::TileKind;
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct TileModel {
     pub namespace: String,
+    pub target: String,
     pub kind: TileKind,
     pub art: TileArt,
     pub badge: Option<TileBadge>,
     pub caption: String,
-    pub hover_action: Option<TileAction>,
+    pub version: String,
     pub button: Option<CardButton>,
     pub corner: TileCorner,
     pub stars: Option<u64>,
@@ -35,13 +31,8 @@ pub struct TileModel {
     pub icon: Option<String>,
 }
 
-/// The mock world's swatch for a namespace (`media.ts`): one of 24 hues, 15 degrees apart, in the range
-/// 0..360, plus 360 when the swatch is the lighter of its two lightnesses. `hue % 360` is the hue.
-///
-/// The arrow, not the identity: `ns@stable` and `ns` get the same art, so an arrow keeps its colour across the
-/// sidebar (which lists identities), its tile and its page.
 pub fn hue_for(namespace: &str) -> u16 {
-    let namespace = crate::namespace::bare_namespace(namespace);
+    let namespace = bare_namespace(namespace);
     let mut hash: u32 = 5381;
     for unit in namespace.encode_utf16() {
         hash = hash.wrapping_mul(33) ^ u32::from(unit);
@@ -53,34 +44,15 @@ pub fn hue_for(namespace: &str) -> u16 {
     hue + if (hash >> 8) % 2 == 1 { 360 } else { 0 }
 }
 
-/// Only two actions are worth a hover button, and only because Core can really do them from here:
-/// Start/Open on an arrow at rest (execute is hard-gated to `ready`), and Stop on a NeedsAttention
-/// (detached) one. Core has no cancel for busy states, so those badges stay informational.
-fn hover_action(input: &TileInput) -> Option<TileAction> {
-    if input.kind != TileKind::Arrow || !input.user_installed {
-        return None;
-    }
-    match input.state? {
-        RunState::Ready => input.start_label.map(|label| TileAction {
-            kind: ArrowActionKind::Execute,
-            label,
-        }),
-        RunState::Detached => Some(TileAction {
-            kind: ArrowActionKind::Stop,
-            label: arrow::ACTION_STOP,
-        }),
-        _ => None,
-    }
-}
-
 pub fn build_tile(input: &TileInput) -> TileModel {
     TileModel {
         namespace: input.namespace.clone(),
+        target: input.target(),
         kind: input.kind,
         art: art(input),
-        badge: badge(input),
+        badge: badge_of(input),
         caption: input.description.clone(),
-        hover_action: hover_action(input),
+        version: input.version.clone(),
         button: CardButton::of(input),
         corner: input
             .marks
@@ -101,7 +73,7 @@ fn art(input: &TileInput) -> TileArt {
         initial: initial_of(&input.name),
         icon: input.icon.clone(),
         name: input.name.clone(),
-        publisher: owner_of(bare_namespace(&input.namespace)).to_owned(),
+        publisher: publisher(input),
         hue: hue_for(&input.namespace),
     };
     match input.banner.clone().filter(|url| !url.is_empty()) {
@@ -110,32 +82,23 @@ fn art(input: &TileInput) -> TileArt {
     }
 }
 
-fn badge(input: &TileInput) -> Option<TileBadge> {
-    if let Some(label) = &input.custom_badge {
-        return Some(TileBadge {
-            kind: TileBadgeKind::Custom(label.clone()),
-            glyph: None,
-        });
-    }
-    badge_for(
-        input.state?,
-        input.user_installed,
-        input.update_ahead,
-        input.policy,
-    )
+fn publisher(input: &TileInput) -> Option<String> {
+    let is_extension = input.marks.extends.is_some();
+    (!is_extension).then(|| owner_of(bare_namespace(&input.namespace)).to_owned())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arrow_details::RunState;
     use crate::domain::Extends;
-    use crate::tile::{BadgePolicy, Marks};
+    use crate::tile::{BadgePolicy, Marks, TileBadgeKind};
 
     fn installed(state: RunState) -> TileInput {
         TileInput {
             user_installed: true,
             state: Some(state),
-            start_label: Some(arrow::ACTION_START),
+            can_start: true,
             description: "PostgreSQL 17.".into(),
             ..TileInput::arrow("github.com/rabbyte/postgres", "PostgreSQL")
         }
@@ -175,8 +138,8 @@ mod tests {
             panic!("expected a drawn tile")
         };
         assert_eq!(
-            (initial.as_str(), publisher.as_str(), name.as_str()),
-            ("P", "rabbyte", "PostgreSQL")
+            (initial.as_str(), publisher.as_deref(), name.as_str()),
+            ("P", Some("rabbyte"), "PostgreSQL")
         );
         let empty = TileInput {
             banner: Some(String::new()),
@@ -193,63 +156,6 @@ mod tests {
         );
         assert!(hue_for("a") % 360 < 360 && hue_for("b") < 720);
         assert_ne!(hue_for("github.com/a/x"), hue_for("github.com/a/y"));
-    }
-
-    #[test]
-    fn start_appears_for_a_ready_arrow_that_has_something_to_run() {
-        let tile = build_tile(&installed(RunState::Ready));
-        assert_eq!(
-            tile.hover_action,
-            Some(TileAction {
-                kind: ArrowActionKind::Execute,
-                label: arrow::ACTION_START
-            })
-        );
-        let nothing_to_run = TileInput {
-            start_label: None,
-            ..installed(RunState::Ready)
-        };
-        assert_eq!(build_tile(&nothing_to_run).hover_action, None);
-    }
-
-    #[test]
-    fn only_needs_attention_offers_a_real_stop() {
-        let tile = build_tile(&installed(RunState::Detached));
-        assert_eq!(
-            tile.hover_action,
-            Some(TileAction {
-                kind: ArrowActionKind::Stop,
-                label: arrow::ACTION_STOP
-            })
-        );
-        for state in [
-            RunState::Running,
-            RunState::Installing,
-            RunState::Updating,
-            RunState::Stopping,
-            RunState::Outdated,
-        ] {
-            assert_eq!(
-                build_tile(&installed(state)).hover_action,
-                None,
-                "{state:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn nothing_on_hover_outside_the_library_or_for_collections() {
-        let discovered = TileInput {
-            user_installed: false,
-            ..installed(RunState::Ready)
-        };
-        assert_eq!(build_tile(&discovered).hover_action, None);
-        let collection = TileInput {
-            kind: TileKind::Collection,
-            state: None,
-            ..installed(RunState::Ready)
-        };
-        assert_eq!(build_tile(&collection).hover_action, None);
     }
 
     #[test]

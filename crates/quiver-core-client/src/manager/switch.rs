@@ -1,7 +1,107 @@
-//! The teardown half of a connection switch.
+use std::future::Future;
+use std::mem;
+use std::sync::Arc;
 
+use tokio::task::JoinHandle;
+
+use super::moved_address::MovedAddress;
+use super::{ConnectionManager, LOCAL};
 use crate::bridge::WsBridgeManager;
-use crate::types::QuiverConnection;
+use crate::local::LocalConnection;
+use crate::remote::RemoteConnection;
+use crate::types::{CoreStatus, QuiverConnection};
+use crate::Result;
+
+impl ConnectionManager {
+    pub(super) fn book_for(
+        &self,
+        id: &str,
+    ) -> Arc<MovedAddress> {
+        Arc::new(MovedAddress {
+            id: id.to_owned(),
+            active: Arc::clone(&self.active),
+            switching: Arc::clone(&self.switching),
+            remotes: Arc::clone(&self.remotes),
+            https_only: Arc::clone(&self.https_only),
+            events: Arc::clone(&self.deps.events),
+        })
+    }
+
+    pub async fn switch_connection(
+        &self,
+        id: &str,
+    ) -> Result<()> {
+        self.switch_to(self.build_connection(id))
+            .await
+            .map(|_announce| ())
+    }
+
+    fn put_in_place(
+        &self,
+        active: &mut Box<dyn QuiverConnection>,
+        connection: Box<dyn QuiverConnection>,
+    ) -> Result<Box<dyn QuiverConnection>> {
+        let id = connection.config().id.clone();
+        if id == LOCAL {
+            return Ok(mem::replace(active, connection));
+        }
+        self.remotes
+            .while_saved(&id, || mem::replace(active, connection))
+    }
+
+    async fn build_connection(
+        &self,
+        id: &str,
+    ) -> Result<Box<dyn QuiverConnection>> {
+        if id == LOCAL {
+            return Ok(Box::new(LocalConnection::new(self.deps.local.clone())));
+        }
+        let cfg = self.remotes.find(id)?;
+        let token = self.deps.secrets.get(id)?;
+        let conn = RemoteConnection::new(
+            cfg.id,
+            cfg.name,
+            cfg.url.unwrap_or_default(),
+            token,
+            self.book_for(id),
+        )
+        .await?;
+        Ok(Box::new(conn))
+    }
+
+    async fn install(
+        &self,
+        connection: Box<dyn QuiverConnection>,
+        status: CoreStatus,
+    ) -> Result<Option<JoinHandle<()>>> {
+        let mut active = self.active.write().await;
+        let outgoing = self.put_in_place(&mut active, connection)?;
+        retire_streams_and_teardown(&self.deps.bridge, outgoing.as_ref()).await;
+        Ok(self.announce_on_ready(&**active, status))
+    }
+
+    pub(super) async fn switch_to<F>(
+        &self,
+        prepare: F,
+    ) -> Result<Option<JoinHandle<()>>>
+    where
+        F: Future<Output = Result<Box<dyn QuiverConnection>>>,
+    {
+        let _switching = self.switching.lock().await;
+        let connection = prepare.await?;
+        let before = self.status.current();
+        let turn = self.status.begin();
+        let status = connection.start().await;
+        let installed = self.install(connection, status).await;
+        if installed.is_err() {
+            self.follow(&**self.active.read().await, turn, before);
+            return installed;
+        }
+        self.emit_connection_changed().await;
+        self.follow(&**self.active.read().await, turn, status);
+        installed
+    }
+}
 
 /// The teardown half of a connection switch: retire every bridged stream, then
 /// tear down the connection they were dialled over.

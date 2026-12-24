@@ -19,7 +19,7 @@ pub(super) const DIALOGS: [&str; 3] = [ADD_MODAL, RENAME_MODAL, REMOVE_MODAL];
 
 fn report(
     model: &mut AppModel,
-    outcome: ConnectionOutcome,
+    outcome: &ConnectionOutcome,
     name: &str,
     cx: &mut Context<AppModel>,
 ) {
@@ -49,7 +49,7 @@ pub(crate) fn connect_to(
             &handle,
             async move { connect(backend.as_ref(), &connections, &id, || status.status()).await },
             move |m: &mut AppModel, outcome, cx| {
-                report(m, outcome, &name, cx);
+                report(m, &outcome, &name, cx);
             },
         );
     });
@@ -66,7 +66,7 @@ impl RemoteView {
         if outcome.closes_dialog() {
             close_modal(cx, modal);
         }
-        self.app.update(cx, |m, cx| report(m, outcome, name, cx));
+        self.app.update(cx, |m, cx| report(m, &outcome, name, cx));
         cx.notify();
     }
 
@@ -148,6 +148,7 @@ impl RemoteView {
 mod tests {
     use gpui::{AppContext, TestAppContext};
     use quiver_state::domain::{ConnectionStatus, LOCAL_CONNECTION_ID};
+    use quiver_state::remote::AddressProblem;
 
     use super::*;
     use crate::views::starting::testing::{core_app, wait_for};
@@ -162,6 +163,7 @@ mod tests {
             (connected(ConnectionStatus::Starting), ToastKind::Success),
             (connected(ConnectionStatus::Disconnected), ToastKind::Error),
             (O::ConnectFailed, ToastKind::Error),
+            (O::Refused(AddressProblem::Unreachable), ToastKind::Error),
             (O::Added, ToastKind::Success),
             (O::AddFailed, ToastKind::Error),
             (O::Renamed, ToastKind::Success),
@@ -170,8 +172,8 @@ mod tests {
             (O::RemoveFailed, ToastKind::Error),
         ] {
             app.update(cx, |model, cx| {
-                report(model, outcome, "Home Lab", cx);
-                let message = toast_for(&model.translator, outcome, "Home Lab");
+                report(model, &outcome, "Home Lab", cx);
+                let message = toast_for(&model.translator, &outcome, "Home Lab");
                 assert_eq!(model.toast(), Some((expected, message.into())));
             });
         }

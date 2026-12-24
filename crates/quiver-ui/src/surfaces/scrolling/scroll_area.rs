@@ -5,6 +5,7 @@ use gpui::{
 };
 
 use crate::style::ids::child_id;
+use crate::style::reveal::scrolled_to;
 use crate::style::style_merge;
 use crate::surfaces::scrolling::scroll_drag::ScrollDrag;
 use crate::surfaces::scrolling::scroll_thumb::ScrollThumb;
@@ -88,6 +89,7 @@ impl RenderOnce for ScrollArea {
             .group(group)
             .debug_selector(move || selector)
             .child(viewport)
+            .child(revealing(handle.clone()))
             .child(dragging(drag, handle))
             .child(down)
             .when(self.is_horizontal, |area| area.child(across));
@@ -106,6 +108,23 @@ fn viewport(
         .track_scroll(handle)
         .overflow_y_scroll()
         .on_scroll_wheel(|_, window, _| window.refresh())
+}
+
+fn revealing(handle: ScrollHandle) -> impl IntoElement {
+    canvas(
+        move |_, window, cx| {
+            let Some(wanted) = window.take_autoscroll() else {
+                return;
+            };
+            let to = scrolled_to(wanted, handle.bounds(), handle.offset());
+            if to != handle.offset() {
+                handle.set_offset(to);
+                window.defer(cx, |window, _| window.refresh());
+            }
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
 }
 
 fn dragging(

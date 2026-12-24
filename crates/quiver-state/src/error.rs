@@ -9,6 +9,10 @@ pub enum Error {
     Decode { what: &'static str, message: String },
     #[error("backend: {0}")]
     Backend(String),
+    #[error("the certificate isn't valid")]
+    Certificate { host: String },
+    #[error("the Core redirects to https, where none answers")]
+    OnlyOverHttps { host: String },
     #[error("{}", .0.message())]
     InvalidValue(FieldError),
     #[error("{0}")]

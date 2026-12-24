@@ -28,7 +28,7 @@ impl MenuLine {
         })
     }
 
-    pub(super) fn separated(groups: impl IntoIterator<Item = Vec<Self>>) -> Vec<Self> {
+    pub(crate) fn separated(groups: impl IntoIterator<Item = Vec<Self>>) -> Vec<Self> {
         let filled = groups.into_iter().filter(|group| !group.is_empty());
         filled
             .reduce(|mut lines, group| {

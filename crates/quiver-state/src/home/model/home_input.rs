@@ -1,21 +1,27 @@
 use crate::domain::{ArrowEntry, CollectionListItem, Home};
-use crate::settings::RemoteControl;
+use crate::store::CatalogStatus;
 
 pub struct HomeInput<'a> {
     pub arrows: &'a [ArrowEntry],
     pub collections: &'a [CollectionListItem],
     pub home: Option<&'a Home>,
     pub category: Option<&'a str>,
-    pub remote: RemoteControl,
-    pub host_name: &'a str,
-    pub catalog_loading: bool,
+    pub catalog: CatalogStatus,
+    pub is_connected: bool,
     pub collections_loading: bool,
     pub home_loading: bool,
+    pub home_failed: bool,
     pub show_self_components: bool,
 }
 
 impl HomeInput<'_> {
+    pub(super) fn is_unreachable(&self) -> bool {
+        let has_no_shelves = self.home_failed && self.home.is_none();
+        let has_no_library = !self.is_connected && self.catalog == CatalogStatus::Error;
+        self.arrows.is_empty() && (has_no_shelves || has_no_library)
+    }
+
     pub(super) fn is_loading(&self) -> bool {
-        self.catalog_loading || self.collections_loading || self.home_loading
+        self.catalog == CatalogStatus::Loading || self.collections_loading || self.home_loading
     }
 }

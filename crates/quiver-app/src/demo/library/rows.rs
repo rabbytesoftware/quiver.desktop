@@ -8,6 +8,14 @@ use super::row::{row, Row};
 pub fn rows() -> Vec<Row> {
     vec![
         row(
+            "A Very Long Name for One Arrow That Does Not Fit on Its Card",
+            "a-very-long-repository-name-for-one-arrow",
+            "v0.1.0-nightly.20261223",
+            Outdated,
+            "A description that is longer than a card is wide, so that it has to end somewhere before its last word.",
+            None,
+        ),
+        row(
             "Caddy",
             "caddy",
             "v2.8.4",

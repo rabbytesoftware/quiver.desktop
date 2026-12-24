@@ -7,6 +7,7 @@ use crate::domain::{
 };
 use crate::downloads::{CardStage, DownloadStore, FinishedResult, JobButton, JobStep, PendingMove};
 use crate::dto::download::{to_download_progress, to_download_queue};
+use crate::tile::TileInput;
 
 const CROWBAR: &str = "github.com/char2cs/crowbar@stable";
 const BLENDER: &str = "github.com/acme/blender@stable";
@@ -82,9 +83,10 @@ fn the_page_shows_the_download_and_what_waits_after_it() {
             current: Some(DownloadCard {
                 job_id: "0d6b8a54-3f1e-4c7d-9b60-2ae5d7f4c913".into(),
                 namespace: CROWBAR.into(),
-                name: "Crowbar".into(),
-                icon: Some("Crowbar.png".into()),
-                banner: None,
+                tile: TileInput {
+                    version: "v1.5.0".into(),
+                    ..TileInput::from_arrow_entry(&row(CROWBAR).unwrap())
+                },
                 verb: DownloadVerb::Update,
                 version: "v1.5.0".into(),
                 stage: CardStage::Downloading,
@@ -101,9 +103,11 @@ fn the_page_shows_the_download_and_what_waits_after_it() {
             waiting: vec![DownloadCard {
                 job_id: "77af2c19-e05b-4d86-8f3a-61b9c4d20e7f".into(),
                 namespace: BLENDER.into(),
-                name: "blender".into(),
-                icon: None,
-                banner: None,
+                tile: TileInput {
+                    opens: BLENDER.into(),
+                    version: "v5.1.0".into(),
+                    ..TileInput::arrow(BLENDER, "blender")
+                },
                 verb: DownloadVerb::Install,
                 version: "v5.1.0".into(),
                 stage: CardStage::Waiting,
@@ -255,4 +259,44 @@ fn trying_again_asks_for_the_same_thing() {
             action
         )))
     );
+}
+
+#[test]
+fn the_cards_that_wait_are_numbered_after_the_one_that_installs() {
+    let mut jobs = vec![
+        job("downloading", DownloadStage::Downloading, Some(0)),
+        job("installing", DownloadStage::Installing, None),
+    ];
+    let queued = |place| job(&format!("job-{place}"), DownloadStage::Queued, Some(place));
+    jobs.extend((1..=3).map(queued));
+    let page = downloads_page(&with_jobs(jobs), row);
+    let places = page.places(&crate::i18n::Translator::default());
+    assert_eq!(places, ["Installing", "Next", "2nd", "3rd"]);
+}
+
+#[test]
+fn the_page_takes_its_colours_from_the_download_at_the_front() {
+    let queued = vec![job("next", DownloadStage::Queued, Some(0))];
+    let page = downloads_page(&with_jobs(queued), row);
+    let art = PageArt {
+        namespace: "next@stable".into(),
+        banner: None,
+        icon: None,
+    };
+    assert_eq!(page.art(), NamedArt::Shown(art));
+    let nothing = DownloadsPage::default();
+    assert_eq!(nothing.art(), NamedArt::Nothing);
+    assert_eq!((nothing.is_empty(), page.is_empty()), (true, false));
+}
+
+#[test]
+fn a_finished_switch_opens_the_version_it_went_to() {
+    let switched = DownloadJob {
+        verb: DownloadVerb::Switch,
+        namespace: "left@stable".into(),
+        switch_to: Some(CROWBAR.into()),
+        ..job("left", DownloadStage::Done, None)
+    };
+    let page = downloads_page(&with_jobs(vec![switched]), row);
+    assert_eq!(page.finished[0].tile.opens, CROWBAR);
 }

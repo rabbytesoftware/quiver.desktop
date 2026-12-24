@@ -1,4 +1,6 @@
 pub mod collections;
+pub mod downloads;
+mod extensions;
 mod library;
 mod popular;
 pub mod route;
@@ -104,6 +106,7 @@ fn show_library(model: &AppModel) {
 pub fn seed(model: &AppModel) {
     screens::seed(model);
     show_library(model);
+    downloads::seed(model);
     follow_library(model);
     model
         .home

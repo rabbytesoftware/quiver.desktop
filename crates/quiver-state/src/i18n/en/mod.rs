@@ -3,14 +3,13 @@ use crate::i18n::message::{Key, Message};
 pub mod arrow_page;
 pub mod design;
 mod discover;
-pub mod library;
 pub mod locale_meta;
 pub mod screens;
 mod settings_page;
 mod shell;
 
 pub use arrow_page::{arrow, arrowapp, console};
-pub use discover::{collections, home, recommended, search};
+pub use discover::{home, recommended, search};
 pub use settings_page::{appearance, mock, remote, settings};
 pub use shell::{app, nav, sidebar};
 
@@ -28,9 +27,7 @@ const GROUPS: &[&[(Key, Message)]] = &[
     design::MESSAGES,
     mock::MESSAGES,
     home::MESSAGES,
-    library::MESSAGES,
     recommended::MESSAGES,
-    collections::MESSAGES,
     remote::MESSAGES,
     screens::MESSAGES,
     arrow_page::consent::MESSAGES,

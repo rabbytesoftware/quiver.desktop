@@ -11,6 +11,14 @@ pub enum System {
 }
 
 impl System {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Linux => "Linux",
+            Self::MacOs => "macOS",
+            Self::Windows => "Windows",
+        }
+    }
+
     pub fn icon(
         self,
         size: f32,

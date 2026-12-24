@@ -1,5 +1,6 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+pub mod clock;
 mod colour;
 mod dialog_words;
 pub mod downloads;
@@ -15,6 +16,7 @@ mod page_speaker;
 pub mod paths;
 pub mod placement;
 mod platform_key;
+pub mod presence;
 pub mod secrets;
 pub mod settings;
 mod tone;

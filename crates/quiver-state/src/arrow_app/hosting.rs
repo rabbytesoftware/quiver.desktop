@@ -18,6 +18,7 @@ use crate::Result;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ArrowWindowsState {
     arrows: BTreeMap<Place, Hosted>,
+    asked: Vec<WindowCommand>,
 }
 
 fn opens_a_window(request: &StartRequest) -> bool {
@@ -30,7 +31,7 @@ fn is_going_on(answer: &Result<StartAnswer>) -> bool {
 
 impl ArrowWindowsState {
     pub fn is_empty(&self) -> bool {
-        self.arrows.is_empty()
+        self.arrows.is_empty() && self.asked.is_empty()
     }
 
     pub fn holds(
@@ -97,20 +98,22 @@ impl ArrowWindowsState {
         host: &str,
         core: &CoreView,
         arrow: &str,
-    ) -> Option<WindowCommand> {
+    ) -> bool {
         let place = Place::new(host, arrow);
         if self
             .arrows
             .get(&place)
             .is_some_and(|hosted| hosted.has_window)
         {
-            return Some(WindowCommand::BringForward(arrow.into()));
+            self.asked.push(WindowCommand::BringForward(arrow.into()));
+            return true;
         }
         if !core.entry(arrow).is_some_and(answers) {
-            return None;
+            return false;
         }
         self.arrows.insert(place, Hosted::open());
-        Some(WindowCommand::Open(arrow.into()))
+        self.asked.push(WindowCommand::Open(arrow.into()));
+        true
     }
 
     pub fn follow(
@@ -118,7 +121,8 @@ impl ArrowWindowsState {
         host: &str,
         core: &CoreView,
     ) -> Vec<WindowCommand> {
-        let mut commands = self.leave_other_hosts(host);
+        let mut commands = std::mem::take(&mut self.asked);
+        commands.extend(self.leave_other_hosts(host));
         if *core == CoreView::Away {
             return commands;
         }

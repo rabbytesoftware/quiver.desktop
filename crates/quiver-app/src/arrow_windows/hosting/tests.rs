@@ -99,6 +99,17 @@ impl Setup {
         cx.run_until_parked();
     }
 
+    fn open_own_window(
+        &self,
+        cx: &mut TestAppContext,
+    ) {
+        let runtime = self.runtime(cx);
+        let _in_runtime: EnterGuard = runtime.enter();
+        self.app
+            .update(cx, |model, cx| model.open_own_window(GAME, cx));
+        cx.run_until_parked();
+    }
+
     fn opened(cx: &mut TestAppContext) -> (Self, AnyWindowHandle) {
         let setup = Self::new(cx);
         setup.ask(Action::Start, cx);
@@ -157,6 +168,26 @@ async fn stop_in_the_window_closes_it_and_stops_the_arrow(cx: &mut TestAppContex
     setup.core.wait_call(Method::Post, STOP_GAME).await;
     assert!(own_window(cx).is_none());
     assert!(cx.windows().is_empty());
+}
+
+#[gpui::test]
+fn a_running_arrow_is_opened_in_its_own_window_and_then_brought_forward(cx: &mut TestAppContext) {
+    let setup = Setup::new(cx);
+    setup.becomes(ArrowState::Running, Some(true), cx);
+    assert!(own_window(cx).is_none());
+    setup.open_own_window(cx);
+    let window = own_window(cx);
+    assert!(window.is_some());
+
+    let main = AnyWindowHandle::from(cx.add_window(|_, _| gpui::Empty));
+    main.update(cx, |_, window, _| window.activate_window())
+        .unwrap();
+    assert!(cx.update(|cx| cx.active_window()) == Some(main));
+    setup.open_own_window(cx);
+    assert!(own_window(cx) == window);
+    assert!(cx.update(|cx| cx.active_window()) == window);
+    let route = setup.app.read_with(cx, |model, _| model.route().clone());
+    assert_eq!(route, Route::Home);
 }
 
 #[gpui::test]

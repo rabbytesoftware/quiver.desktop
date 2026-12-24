@@ -1,0 +1,133 @@
+use std::rc::Rc;
+
+use gpui::prelude::*;
+use gpui::{px, App, ClickEvent, ElementId, FontWeight, SharedString, Window};
+use quiver_theme::{FontFamily, Radius};
+
+use crate::inspect::{probe, Kind};
+use crate::pictures::icon::Icon;
+use crate::pictures::icon_name::IconName;
+use crate::style::active_quiver::ActiveQuiver;
+use crate::style::focus_ring::FocusRing;
+use crate::style::pressable::{ClickFn, Pressable};
+
+const TEXT: f32 = 12.0;
+const UNDERLINED_TEXT: f32 = 11.5;
+const MONO_TEXT: f32 = 10.5;
+const LINE: f32 = 16.0;
+const GAP: f32 = 4.0;
+const ICON: f32 = 14.0;
+
+#[derive(IntoElement)]
+pub struct WordButton {
+    id: ElementId,
+    label: SharedString,
+    icon: Option<IconName>,
+    weight: FontWeight,
+    is_selected: bool,
+    is_underlined: bool,
+    is_mono: bool,
+    on_click: ClickFn,
+}
+
+impl WordButton {
+    pub fn new(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            icon: None,
+            weight: FontWeight::NORMAL,
+            is_selected: false,
+            is_underlined: false,
+            is_mono: false,
+            on_click: Rc::new(on_click),
+        }
+    }
+
+    pub fn icon(
+        mut self,
+        icon: IconName,
+    ) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
+    pub fn weight(
+        mut self,
+        weight: FontWeight,
+    ) -> Self {
+        self.weight = weight;
+        self
+    }
+
+    pub fn selected(
+        mut self,
+        is_selected: bool,
+    ) -> Self {
+        self.is_selected = is_selected;
+        self
+    }
+
+    pub fn underlined(mut self) -> Self {
+        self.is_underlined = true;
+        self
+    }
+
+    pub fn mono(mut self) -> Self {
+        self.is_mono = true;
+        self.weight(FontWeight::MEDIUM)
+    }
+}
+
+impl RenderOnce for WordButton {
+    fn render(
+        self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> impl IntoElement {
+        let palette = cx.quiver().palette;
+        let (color, weight, state) = match self.is_selected {
+            true => (palette.foreground, FontWeight::SEMIBOLD, "selected"),
+            false => (palette.muted_foreground, self.weight, ""),
+        };
+        let size = match (self.is_mono, self.is_underlined) {
+            (true, _) => MONO_TEXT,
+            (false, true) => UNDERLINED_TEXT,
+            (false, false) => TEXT,
+        };
+        let reported = probe(
+            self.id.to_string(),
+            Kind::Button,
+            self.label.clone(),
+            true,
+            state,
+        );
+        let pressable = Pressable {
+            id: self.id,
+            enabled: true,
+            ring: FocusRing::around(palette.tint, Radius::BADGE, 0.0),
+            on_click: Some(self.on_click),
+        };
+        pressable
+            .element(window, cx)
+            .flex()
+            .items_center()
+            .gap(px(GAP))
+            .text_size(px(size))
+            .when(self.is_mono, |words| {
+                words.font_family(FontFamily::Mono.family())
+            })
+            .line_height(px(LINE))
+            .font_weight(weight)
+            .text_color(color)
+            .when(self.is_underlined, |words| words.underline())
+            .hover(move |style| style.text_color(palette.foreground))
+            .child(self.label)
+            .children(self.icon.map(|icon| Icon::new(icon).size(ICON)))
+            .child(reported)
+    }
+}

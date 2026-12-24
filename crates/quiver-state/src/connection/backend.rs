@@ -2,6 +2,7 @@ use async_trait::async_trait;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::domain::{ConnectionConfig, ConnectionStatus};
+use crate::remote::AddressProblem;
 use crate::store::search_pass::PlatformSource;
 use crate::Result;
 
@@ -11,28 +12,22 @@ pub struct ConnectionsSnapshot {
     pub active_id: String,
 }
 
-/// What state needs from the native shell: the connection list and its events, the core status
-/// events, this machine's platform key, and the connection commands. The app implements it over
-/// `quiver-core-client` and `quiver-platform`.
 #[async_trait]
 pub trait Backend: Send + Sync {
     async fn get_connections(&self) -> Result<ConnectionsSnapshot>;
 
-    /// Core status events (`starting` / `ready` / `disconnected`), from now on. Dropping the
-    /// receiver unsubscribes.
     fn on_core_status(&self) -> UnboundedReceiver<ConnectionStatus>;
 
-    /// `connection://changed`, from now on.
+    fn problem(&self) -> Option<AddressProblem>;
+
     fn on_connections_changed(&self) -> UnboundedReceiver<ConnectionsSnapshot>;
 
-    /// This machine's real `"os/arch"` platform key -- e.g. `"darwin/arm64"` -- the way quiver.core's
-    /// manifest `targets` are keyed. Native-side because a UA guess can misdetect an architecture.
     async fn get_platform(&self) -> Result<String>;
 
     async fn check_remote_health(
         &self,
         url: &str,
-    ) -> Result<()>;
+    ) -> Result<String>;
     async fn add_connection(
         &self,
         name: &str,
@@ -54,7 +49,6 @@ pub trait Backend: Send + Sync {
     ) -> Result<()>;
 }
 
-/// The search controller's platform source, answered by the backend.
 pub struct BackendPlatform(pub std::sync::Arc<dyn Backend>);
 
 #[async_trait]

@@ -162,6 +162,14 @@ pub struct ArrowEntry {
     pub parent: Option<String>,
     pub compatible_os: Vec<String>,
     pub stars: Option<u64>,
+    #[serde(default)]
+    pub startable: Option<bool>,
+}
+
+impl ArrowEntry {
+    pub fn can_start(&self) -> bool {
+        self.startable.unwrap_or(true)
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]

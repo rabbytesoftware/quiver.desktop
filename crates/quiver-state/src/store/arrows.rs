@@ -3,6 +3,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use super::arrows_state::ArrowsState;
 use super::catalog_status::CatalogStatus;
 use crate::domain::{ArrowEntry, ArrowState, RuntimeUpdate};
+use crate::library::rows::row_named;
+use crate::namespace::is_row_of;
 use crate::namespace::name_in;
 use crate::observable::Store;
 use crate::persistence::ArrowCatalogRecord;
@@ -36,6 +38,18 @@ impl ArrowStore {
         self.store.read(|s| s.arrows.get(namespace).cloned())
     }
 
+    pub fn row_named(
+        &self,
+        namespace: &str,
+    ) -> Option<ArrowEntry> {
+        let versions: Vec<ArrowEntry> = self.store.read(|s| {
+            let rows = s.arrows.values();
+            let named = rows.filter(|row| is_row_of(&row.namespace, namespace));
+            named.cloned().collect()
+        });
+        row_named(&versions, namespace).cloned()
+    }
+
     pub fn live_state(
         &self,
         namespace: &str,
@@ -47,7 +61,7 @@ impl ArrowStore {
         &self,
         namespace: &str,
     ) -> String {
-        self.entry(namespace)
+        self.row_named(namespace)
             .map_or_else(|| name_in(namespace).to_owned(), |entry| entry.name)
     }
 

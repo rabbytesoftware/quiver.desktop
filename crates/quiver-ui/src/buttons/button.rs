@@ -2,8 +2,8 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, AnyElement, App, ClickEvent, Corners, Div, Edges, ElementId, FontWeight, SharedString,
-    Stateful, Window,
+    div, px, AnyElement, App, ClickEvent, Corners, Div, Edges, ElementId, SharedString, Stateful,
+    Window,
 };
 use quiver_theme::Radius;
 
@@ -29,6 +29,7 @@ pub struct Button {
     id: ElementId,
     tone: ButtonTone,
     size: ButtonSize,
+    height: Option<f32>,
     is_loading: bool,
     is_disabled: bool,
     width: Option<f32>,
@@ -43,6 +44,7 @@ impl Button {
             id: id.into(),
             tone: ButtonTone::default(),
             size: ButtonSize::default(),
+            height: None,
             is_loading: false,
             is_disabled: false,
             width: None,
@@ -65,6 +67,14 @@ impl Button {
         size: ButtonSize,
     ) -> Self {
         self.size = size;
+        self
+    }
+
+    pub fn height(
+        mut self,
+        height: f32,
+    ) -> Self {
+        self.height = Some(height);
         self
     }
 
@@ -120,7 +130,11 @@ impl Button {
     }
 
     fn metrics(&self) -> ButtonMetrics {
-        let metrics = self.size.metrics();
+        let sized = self.size.metrics();
+        let metrics = ButtonMetrics {
+            height: self.height.unwrap_or(sized.height),
+            ..sized
+        };
         if !self.is_on_a_banner() {
             return metrics;
         }
@@ -192,7 +206,7 @@ fn dressed(
         .px(px(metrics.padding))
         .text_color(look.rest.text)
         .text_size(px(metrics.text))
-        .font_weight(FontWeight::SEMIBOLD)
+        .font_weight(metrics.weight)
         .whitespace_nowrap()
 }
 

@@ -114,10 +114,8 @@ per frame, which is the cost of one full frame here.
 | Arrow page, 500 KB README | 4066 | 1821 | 1208 |
 
 * The sidebar list is virtualised (`uniform_list`): 5000 rows cost the same as 15.
-* **Known limit, not fixed**: the Library grid is not virtualised (`views/library/mod.rs` builds every tile and the
-  flex-wrap grid lays all of them out each frame): 2000 tiles take 5x the baseline frame time and 1.5 s to first show.
-  A fix needs row windowing inside `ScrollArea` (column count from the viewport, scroll offset exposed by the
-  area); it was not cheap enough to do here. Search/Recommended/Collections grids use the same pattern.
+* The grids of cards build only the rows near the window (`quiver_ui::CardGrid`), and every page keeps what it shows
+  and builds it again only when a store changes. The figures of the Library above are from before that.
 * **Known limit, not fixed**: a 500 KB README is parsed and laid out in full by gpui-component's `TextView`: 4 s to
   show and about 1.2 to 1.8 s per scrolled frame. Real READMEs are one to two orders of magnitude smaller.
 * Open observation: on the arrow page the bridge counts 0.33 frames/s even when idle (a 3 s period), in demo mode;
@@ -132,3 +130,18 @@ per frame, which is the cost of one full frame here.
   profile, `tauri build --no-bundle`; it ran with WebKit's sandbox and compositing/dmabuf paths disabled as the old e2e
   box did.
 * Native bridge builds are LTO-off, so their size and CPU are not the shipped numbers; use the release column.
+
+## Hovering over cards
+
+The time from a movement of the pointer to the end of the next layout and paint, without the GPU. The library has 1,000
+arrows, and a search or an app's page has 200 found extensions. It is a test build (our own crates aren't optimized), the
+window is 1440 x 900, and each figure is the median of 60 movements between two cards, in ms.
+
+| Page | A model built on every draw | A model kept by the page |
+| --- | --- | --- |
+| Library | 3.2 | 2.4 |
+| Popular | 2.4 | 2.1 |
+| An app's extensions | 2.7 | 1.8 |
+| A search that finds extensions | 11.9 | 2.6 |
+
+Run it: `cargo test -p quiver-app --lib hovering_over -- --ignored --nocapture`.

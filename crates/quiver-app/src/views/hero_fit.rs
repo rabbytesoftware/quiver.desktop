@@ -1,33 +1,21 @@
-//! How a page header with banner art lays out at the window's width. Arrow details and the collection page
-//! share it, so a banner behaves the same on both: beside the text on a wide window, above it on a narrow one,
-//! scaled to the room, never wider than it.
-
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, SharedString};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::TileArt;
 
-/// The banner board: 440 x 218.
 pub const BANNER_W: f32 = 440.0;
 pub const BANNER_H: f32 = 218.0;
-/// Below this window width the banner goes above the text (the old hero's `lg` breakpoint).
 const BANNER_BESIDE_MIN_VIEWPORT: f32 = 1024.;
-/// Beside the banner, the text column keeps at least this much, or the banner goes above instead.
 const MIN_TEXT: f32 = 300.;
-/// The gap between the text and the banner beside it.
-pub const BANNER_GAP: f32 = 12.;
+const BANNER_GAP: f32 = 12.;
 
-/// How a header lays out at the window's width.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fit {
-    /// The page's content width, inside its padding.
     pub content: f32,
-    /// The banner beside the text (wide) or above it.
     pub banner_beside: bool,
 }
 
 impl Fit {
-    /// `padding` is the page's total horizontal padding, `sidebar` the width the sidebar takes.
     pub fn at(
         viewport: f32,
         sidebar: f32,
@@ -80,8 +68,6 @@ mod tests {
         assert!(!Fit::at(1000., 0., 104.).banner_beside);
     }
 
-    /// The collection page lost its banner behind the right edge: wide enough a window, but a sidebar wide
-    /// enough to leave the text no room beside 440 px of banner.
     #[test]
     fn a_wide_window_with_a_wide_sidebar_still_stacks_when_the_text_would_be_squeezed() {
         let fit = Fit::at(1208., 440., 64.);

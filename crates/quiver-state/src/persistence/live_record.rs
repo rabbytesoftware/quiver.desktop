@@ -77,6 +77,10 @@ pub(super) fn live_record(
         origin: Some(origin),
         confidence: confidence(frame, origin, &known),
         stars: frame.get("stars").and_then(Value::as_u64).or(known.stars),
+        startable: frame
+            .get("startable")
+            .and_then(Value::as_bool)
+            .or(known.startable),
         ..known
     }
 }
@@ -123,9 +127,25 @@ mod tests {
                 last_used_at: Some("2026-12-23T08:00:00Z".into()),
                 origin: Some(ArrowOrigin::Declared),
                 stars: Some(1240),
+                startable: Some(true),
                 ..known()
             }
         );
+    }
+
+    #[test]
+    fn whether_it_can_start_follows_the_message_that_says_it() {
+        let known = ArrowCatalogRecord {
+            startable: Some(false),
+            ..known()
+        };
+        for (frame, expected) in [
+            (json!({"name": "Old", "startable": true}), Some(true)),
+            (json!({"name": "Old"}), Some(false)),
+        ] {
+            let record = live_record(&frame, "a@1", known.clone());
+            assert_eq!(record.startable, expected);
+        }
     }
 
     #[test]

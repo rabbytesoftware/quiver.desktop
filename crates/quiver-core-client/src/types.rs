@@ -65,17 +65,10 @@ pub trait EventSink: Send + Sync + 'static {
     );
 }
 
-/// One live connection to a quiver.core.
 #[async_trait]
-// async_trait expands to a must_use return type, which clippy flags against any #[must_use] on the trait.
 #[allow(clippy::double_must_use)]
 pub trait QuiverConnection: Send + Sync {
-    /// Bring the connection up, emitting `Starting` then `Ready` or
-    /// `Disconnected` on `events`, and return the status it ended on.
-    async fn start(
-        &self,
-        events: &dyn EventSink,
-    ) -> CoreStatus;
+    async fn start(&self) -> CoreStatus;
     async fn teardown(&self);
     fn transport(&self) -> Arc<dyn Transport>;
     fn config(&self) -> &ConnectionConfig;

@@ -33,9 +33,9 @@ pub mod types;
 
 pub use error::{Error, Result};
 pub use local::{LocalConfig, LocalConnection, LocalHost};
-pub use manager::{ActiveConnection, ConnectionManager, ManagerDeps};
+pub use manager::{ActiveConnection, ConnectionManager, ManagerDeps, Sight};
 pub use remote::{
-    check_remote_health, probe_health, redeem_pairing_code, MissingRoutes, NewRoute,
+    probe_health, redeem_pairing_code, AddressBook, HttpsOnly, MissingRoutes, NewRoute,
     RemoteConnection,
 };
 pub use self_announce::{AnnouncedRows, SelfAnnounce, SelfAnnounceConfig};

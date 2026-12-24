@@ -29,6 +29,7 @@ pub(super) fn to_entry(
         parent: record.parent.clone(),
         compatible_os: record.compatible_os.clone(),
         stars: record.stars,
+        startable: record.startable,
     }
 }
 

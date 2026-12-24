@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use gpui::prelude::*;
 use gpui::{div, px, white, App, Div, ElementId, FontWeight, Hsla, Rgba, SharedString, Window};
 use quiver_theme::FontFamily;
@@ -6,7 +8,9 @@ use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
 use crate::pictures::dot_pattern::DotPattern;
 use crate::progress::split::Split;
+use crate::progress::sweep::swept;
 use crate::style::active_quiver::ActiveQuiver;
+use crate::style::ids::child_id;
 use crate::text::tabular::Tabular;
 use crate::text::tracked_text::TrackedText;
 
@@ -68,6 +72,18 @@ impl DotBar {
         self
     }
 
+    fn reach(
+        &self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Range<f32> {
+        match (self.fraction, self.is_paused) {
+            (Some(reached), _) => 0.0..glided(self.id.clone(), reached, PACE, window, cx),
+            (None, true) => 0.0..0.0,
+            (None, false) => swept(child_id(&self.id, "sweep"), window, cx),
+        }
+    }
+
     fn numbers(
         &self,
         ink: Hsla,
@@ -105,8 +121,7 @@ impl RenderOnce for DotBar {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let reached = self.fraction.unwrap_or_default();
-        let fraction = glided(self.id.clone(), reached, PACE, window, cx);
+        let reach = self.reach(window, cx);
         let (fill, dots) = match self.is_paused {
             true => (dulled(palette.tint), dulled(white())),
             false => (palette.tint, white()),
@@ -127,7 +142,7 @@ impl RenderOnce for DotBar {
             .h(px(HEIGHT))
             .border_b_1()
             .border_color(palette.line)
-            .child(Split::new(filled, empty, fraction, DOT_PITCH))
+            .child(Split::new(filled, empty, reach, DOT_PITCH))
     }
 }
 

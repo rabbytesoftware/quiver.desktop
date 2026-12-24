@@ -30,9 +30,6 @@ pub struct InferenceDto {
     pub general_warnings: Option<Vec<String>>,
 }
 
-/// One catalog row of an arrow. `ref` is the identity selector the row is filed under (`stable`,
-/// `v1.*`, `v1.2.0`, a commit) and never changes; `resolved_ref` is the ref it resolved to, empty
-/// until it resolved one. Absent altogether on an older core, which reads the same as unresolved.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct InstalledVersionDto {
     #[serde(rename = "ref")]
@@ -40,12 +37,12 @@ pub struct InstalledVersionDto {
     #[serde(default)]
     pub resolved_ref: Option<String>,
     pub state: ArrowState,
-    /// Omitted until a successful install stamps it, and again after an uninstall.
     #[serde(default)]
     pub installed_at: Option<String>,
-    /// Set once quiver.core stamps it on a completed `execute`; absent until then.
     #[serde(default)]
     pub last_used_at: Option<String>,
+    #[serde(default)]
+    pub startable: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -54,19 +51,14 @@ pub struct ArrowListResponseItemDto {
     pub name: String,
     #[serde(default)]
     pub description: String,
-    /// NULL, not absent and not empty, for any arrow whose manifest declares no `tags:` -- which
-    /// includes both of Quiver's own self-arrows. Go marshals a nil slice as JSON null. Every
-    /// mapper has to default it; a consumer reading `.len()` off a null crashes the page otherwise.
     #[serde(default)]
     pub tags: Option<Vec<String>>,
     #[serde(default)]
     pub media: Option<MediaDto>,
     #[serde(default)]
     pub versions: Vec<InstalledVersionDto>,
-    /// Absent on a daemon that predates inference; reads as declared.
     #[serde(default)]
     pub origin: Option<String>,
-    /// Omitted unless the arrow is inferred.
     #[serde(default)]
     pub confidence: Option<String>,
     #[serde(flatten)]
@@ -79,6 +71,8 @@ pub struct ArrowListResponseItemDto {
     pub compatible_os: Option<Vec<String>>,
     #[serde(default)]
     pub stars: Option<u64>,
+    #[serde(default)]
+    pub startable: Option<bool>,
     #[serde(default)]
     pub host_confidence: Option<String>,
 }
@@ -160,6 +154,7 @@ fn to_arrow_catalog_record(
         parent: arrow.parent.clone(),
         compatible_os: arrow.compatible_os.clone().unwrap_or_default(),
         stars: arrow.stars,
+        startable: version.startable.or(arrow.startable),
     }
 }
 

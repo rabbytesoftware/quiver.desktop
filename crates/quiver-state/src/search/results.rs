@@ -34,9 +34,7 @@ pub fn build_results(input: &ResultsInput<'_>) -> ResultsModel {
         vault_title: vault_title(input),
         network,
         discovering,
-        total: answer.len(),
         narrowed_to_nothing: count == 0 && !answer.is_empty(),
-        show_header: !input.query.is_empty() || input.app_page.is_some(),
         searching: discovering,
         pass_failed: input.pass_failed,
         sortable: is_settled(input),
@@ -102,9 +100,7 @@ mod tests {
             vault_title: text::SHELF_VAULT,
             network: vec![],
             discovering: false,
-            total: 0,
             narrowed_to_nothing: false,
-            show_header: true,
             searching: false,
             pass_failed: false,
             sortable: true,
@@ -138,7 +134,6 @@ mod tests {
             build_results(&input),
             ResultsModel {
                 count: 2,
-                total: 2,
                 vault: vec![without_row(&mine)],
                 network: vec![without_row(&new)],
                 source_line: Some(SourceLine {
@@ -173,7 +168,6 @@ mod tests {
         assert_eq!(
             build_results(&input),
             ResultsModel {
-                total: 1,
                 narrowed_to_nothing: true,
                 facets: offered_facets(&answer, &[], &[], &selection),
                 answer,
@@ -183,11 +177,10 @@ mod tests {
     }
 
     #[test]
-    fn a_blank_search_has_no_header() {
+    fn a_blank_search_asks_for_words() {
         assert_eq!(
             build_results(&settled("")),
             ResultsModel {
-                show_header: false,
                 empty: Some(EmptyState::Idle),
                 ..nothing_found()
             }
@@ -277,7 +270,6 @@ mod tests {
                 build_results(&input),
                 ResultsModel {
                     count: answer.len(),
-                    total: answer.len(),
                     count_label,
                     vault,
                     vault_title: text::SHELF_INSTALLED,

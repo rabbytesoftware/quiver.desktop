@@ -51,6 +51,10 @@ impl SearchPath {
         }
     }
 
+    pub fn offers_apps(&self) -> bool {
+        self.app.is_none()
+    }
+
     pub fn names_a_place(&self) -> bool {
         self.app.is_none() && looks_like_namespace(&self.words)
     }
@@ -115,6 +119,7 @@ mod tests {
             namespace: "github.com/char2cs/crowbar@stable".into(),
             name: "Crowbar".into(),
             icon: None,
+            accepts: vec![],
         }
     }
 
@@ -135,6 +140,12 @@ mod tests {
         ] {
             assert_eq!(path.after_typing(words), expected, "{path:?}");
         }
+    }
+
+    #[test]
+    fn only_a_general_search_offers_the_apps_its_answers_are_for() {
+        assert!(SearchPath::everything("git").offers_apps());
+        assert!(!in_crowbar("git").offers_apps());
     }
 
     #[test]

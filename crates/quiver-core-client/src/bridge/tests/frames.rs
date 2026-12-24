@@ -145,16 +145,17 @@ async fn a_dial_that_fails_leaves_no_connection_behind() {
     let err = open_bridge(
         &transport,
         "c1".to_string(),
-        "/v0/x".to_string(),
+        "/v0/x?token=secret".to_string(),
         silent_sink(),
         &manager,
     )
     .await
     .unwrap_err();
 
+    let said = err.to_string();
     assert!(
-        err.to_string().contains("/v0/x") && err.to_string().contains("connect failed"),
-        "the error must name the route and the cause; got {err:?}"
+        said.starts_with("open ws /v0/x: connect failed"),
+        "the error must name the route without its query, and the cause; got {said}"
     );
     assert!(
         manager.connections.lock().unwrap().is_empty(),

@@ -169,16 +169,12 @@ fn described(event: CoreEvent) -> (log::Level, String) {
     describe_event(&event).expect("this event must reach the log")
 }
 
-/// The daemon's stdout is where its startup lines come out. They used to go
-/// nowhere, because the receiver carrying them was dropped.
 #[test]
-fn stdout_from_the_daemon_reaches_the_log_at_info() {
+fn stdout_from_the_daemon_reaches_the_log_at_debug() {
     let (level, line) = described(CoreEvent::Stdout(
         b"starting quiver daemon on unix://\n".to_vec(),
     ));
-    assert_eq!(level, log::Level::Info);
-    // Tagged, so a daemon line is distinguishable from a Quiver line, and
-    // stripped of the newline the pipe kept — the logger adds its own.
+    assert_eq!(level, log::Level::Debug);
     assert_eq!(line, "[core] starting quiver daemon on unix://");
 }
 

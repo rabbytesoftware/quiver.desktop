@@ -7,6 +7,7 @@ mod feeds;
 mod history;
 mod modals;
 mod named_art;
+mod own_window;
 mod preferences;
 mod route;
 mod shell_state;
