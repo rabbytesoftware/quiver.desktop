@@ -1,5 +1,7 @@
 #[cfg(target_os = "linux")]
 mod gtk_alert;
+#[cfg(target_os = "linux")]
+mod gtk_shield;
 #[cfg(any(windows, test))]
 mod offered;
 #[cfg(target_os = "macos")]

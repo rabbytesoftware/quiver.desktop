@@ -7,7 +7,7 @@ use gtk::prelude::{
     DialogExt as _, GtkWindowExt as _, MessageDialogExt as _, StyleContextExt as _, WidgetExt as _,
     WindowGroupExt as _,
 };
-use quiver_platform::linux::{keep_over, WindowShield};
+use quiver_platform::linux::keep_over;
 use quiver_ui::{
     ActiveQuiver as _, AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight, OpenAlert,
     SightFn,
@@ -15,6 +15,7 @@ use quiver_ui::{
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 use tokio::sync::oneshot;
 
+use super::gtk_shield::{bring_forward, shield_until_it_ends};
 use crate::services::{gtk_thread, tone_of, X11Windows};
 
 const DESTRUCTIVE: &str = "destructive-action";
@@ -63,7 +64,9 @@ fn open(
             .ok();
     });
     showing.detach();
-    OpenAlert::default().brought_forward_by(move || drop(forward.send(())))
+    OpenAlert::default().brought_forward_by(move || {
+        forward.send(()).ok();
+    })
 }
 
 fn sight_of(response: Option<gtk::ResponseType>) -> AlertSight {
@@ -81,20 +84,13 @@ fn come_forward_until_let_go(
     glib::MainContext::default().spawn_local(async move {
         while asked.recv().await.is_some() {
             if let Some(dialog) = dialog.upgrade() {
-                dialog.present_with_time(now(&dialog));
+                bring_forward(&dialog);
             }
         }
         if let Some(dialog) = dialog.upgrade() {
             dialog.close();
         }
     });
-}
-
-fn now(dialog: &gtk::MessageDialog) -> u32 {
-    let window = dialog.window().and_downcast::<gdkx11::X11Window>();
-    window.map_or(gtk::gdk::ffi::GDK_CURRENT_TIME as u32, |window| {
-        gdkx11::functions::x11_get_server_time(&window)
-    })
 }
 
 async fn response_to(
@@ -190,14 +186,6 @@ fn lay_over(
     if let Err(error) = keep_over(id, parent) {
         log::warn!("an alert doesn't lie over its window: {error}");
     }
-}
-
-fn shield_until_it_ends(
-    dialog: &gtk::MessageDialog,
-    parent: u32,
-) {
-    let shield = Cell::new(WindowShield::over(parent));
-    dialog.connect_destroy(move |_| drop(shield.take()));
 }
 
 fn look_of(role: AlertRole) -> &'static str {

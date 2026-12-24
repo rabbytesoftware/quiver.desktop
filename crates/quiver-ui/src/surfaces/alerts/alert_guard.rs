@@ -103,12 +103,12 @@ mod tests {
             AlertGuard::around(view.into(), window, cx)
         });
         let press = |cx: &mut gpui::VisualTestContext| {
-            cx.simulate_keystrokes("a ctrl-r");
+            cx.simulate_keystrokes("tab enter ctrl-r");
             let keystroke = Keystroke::parse("enter").unwrap();
             cx.simulate_event(KeyUpEvent { keystroke });
             heard.take()
         };
-        assert_eq!(press(cx), ["down", "shortcut", "up"]);
+        assert_eq!(press(cx), ["down", "down", "shortcut", "up"]);
 
         let forward = heard.clone();
         let id = cx.update(|window, cx| {
@@ -124,6 +124,6 @@ mod tests {
         assert_eq!(heard.take(), ["forward"]);
 
         cx.update(|_, cx| end_alert(id, cx));
-        assert_eq!(press(cx), ["down", "shortcut", "up"]);
+        assert_eq!(press(cx), ["down", "down", "shortcut", "up"]);
     }
 }

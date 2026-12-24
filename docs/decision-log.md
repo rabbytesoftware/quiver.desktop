@@ -798,8 +798,9 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 - GTK's dialog doesn't keep clicks or keys from a window of GPUI, and openbox doesn't either: each click on Remove
   opened one more alert. So `WindowShield` lays an invisible X11 window over the one behind the alert, an arrow's page
   too, and it takes the clicks until the alert ends. `AlertGuard` stops every key press and release in a window that has
-  an alert, shortcuts too, and gives the focus back to the dialog when the window is activated. macOS and Windows do
-  that themselves.
+  an alert, shortcuts too, and gives the focus back to the dialog when the window is activated. An arrow's page has a
+  window of its own, whose keys GPUI never hears, so a click on the shield gives the focus back too. macOS and Windows
+  do that themselves.
 - Each dialog of GTK has a `WindowGroup` of its own. In the group that all windows share, a modal one takes the clicks
   and keys of every other arrow's page.
 - Escape, closing it and an alert that can't be shown all mean Cancel. Without an installed alert nothing goes ahead.

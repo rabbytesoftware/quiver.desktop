@@ -1,39 +1,50 @@
+use std::error::Error;
+use std::os::fd::{AsRawFd as _, RawFd};
+
 use x11rb::connection::Connection as _;
-use x11rb::errors::ReplyOrIdError;
+use x11rb::errors::ConnectionError;
 use x11rb::protocol::xproto::{
     ConnectionExt as _, CreateWindowAux, EventMask, Window, WindowClass,
 };
+use x11rb::protocol::Event;
 use x11rb::rust_connection::RustConnection;
 
 const LARGER_THAN_ANY_WINDOW: u16 = i16::MAX as u16;
 
 #[derive(Debug)]
 pub struct WindowShield {
-    _connection: RustConnection,
+    connection: RustConnection,
 }
 
 impl WindowShield {
-    #[must_use]
-    pub fn over(window: u32) -> Option<Self> {
-        let (connection, _) = RustConnection::connect(None)
-            .inspect_err(|error| log::warn!("nothing keeps clicks from a window: {error}"))
-            .ok()?;
-        cover(&connection, window)
-            .inspect_err(|error| log::warn!("nothing keeps clicks from a window: {error}"))
-            .ok()?;
-        Some(Self {
-            _connection: connection,
-        })
+    pub fn over(window: u32) -> Result<Self, Box<dyn Error>> {
+        let (connection, _) = RustConnection::connect(None)?;
+        cover(&connection, window)?;
+        Ok(Self { connection })
+    }
+
+    pub fn descriptor(&self) -> RawFd {
+        self.connection.stream().as_raw_fd()
+    }
+
+    pub fn take_clicks(&self) -> Result<usize, ConnectionError> {
+        let mut clicks = 0;
+        while let Some(event) = self.connection.poll_for_event()? {
+            clicks += usize::from(matches!(event, Event::ButtonPress(_)));
+        }
+        Ok(clicks)
     }
 }
 
 fn cover(
     connection: &RustConnection,
     window: Window,
-) -> Result<Window, ReplyOrIdError> {
+) -> Result<Window, Box<dyn Error>> {
     let shield = connection.generate_id()?;
-    let clicks = EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE | EventMask::POINTER_MOTION;
-    let look = CreateWindowAux::new().do_not_propogate_mask(clicks);
+    let kept = EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE | EventMask::POINTER_MOTION;
+    let look = CreateWindowAux::new()
+        .do_not_propogate_mask(kept)
+        .event_mask(EventMask::BUTTON_PRESS);
     let (at, size) = (0, LARGER_THAN_ANY_WINDOW);
     connection
         .create_window(
@@ -56,30 +67,54 @@ fn cover(
 
 #[cfg(test)]
 mod tests {
+    use x11rb::protocol::xproto::ButtonPressEvent;
+
     use super::*;
     use crate::linux::testing::open_window;
 
     #[test]
-    fn a_shield_lies_over_everything_in_its_window_until_it_goes() {
+    fn a_shield_lies_over_everything_in_its_window() {
         let (connection, screen) = RustConnection::connect(None).unwrap();
         let root = connection.setup().roots[screen].root;
         let window = open_window(&connection, root);
         let page = open_window(&connection, window);
-        let children = || {
-            let asked = connection.query_tree(window).unwrap();
-            asked.reply().unwrap().children
-        };
         let shield = cover(&connection, window).unwrap();
-        assert_eq!(children(), [page, shield]);
+        let tree = connection.query_tree(window).unwrap().reply().unwrap();
+        assert_eq!(tree.children, [page, shield]);
         let look = connection.get_window_attributes(shield).unwrap();
-        let kept_away = look.reply().unwrap().do_not_propagate_mask;
+        let kept = look.reply().unwrap().do_not_propagate_mask;
         let clicks = EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE;
-        assert_eq!(kept_away, clicks | EventMask::POINTER_MOTION);
-        assert!(WindowShield::over(window).is_some());
+        assert_eq!(kept, clicks | EventMask::POINTER_MOTION);
+    }
+
+    #[test]
+    fn a_shield_hears_the_clicks_it_takes() {
+        let (connection, screen) = RustConnection::connect(None).unwrap();
+        let window = open_window(&connection, connection.setup().roots[screen].root);
+        let shield = WindowShield::over(window).unwrap();
+        let tree = connection.query_tree(window).unwrap().reply().unwrap();
+        let click = ButtonPressEvent {
+            response_type: x11rb::protocol::xproto::BUTTON_PRESS_EVENT,
+            event: tree.children[0],
+            ..ButtonPressEvent::default()
+        };
+        assert_eq!(shield.take_clicks().unwrap(), 0);
+        connection
+            .send_event(false, tree.children[0], EventMask::BUTTON_PRESS, click)
+            .unwrap()
+            .check()
+            .unwrap();
+        shield
+            .connection
+            .get_input_focus()
+            .unwrap()
+            .reply()
+            .unwrap();
+        assert_eq!(shield.take_clicks().unwrap(), 1);
     }
 
     #[test]
     fn a_window_that_is_gone_has_no_shield() {
-        assert!(WindowShield::over(u32::MAX).is_none());
+        assert!(WindowShield::over(u32::MAX).is_err());
     }
 }

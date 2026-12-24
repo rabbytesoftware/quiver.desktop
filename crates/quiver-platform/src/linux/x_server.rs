@@ -12,6 +12,7 @@ use crate::APP_IDENTIFIER;
 
 const MAX_DEPTH: u8 = 4;
 const END_OF_A_NAME: u8 = 0;
+const ONE_NUMBER: u32 = 1;
 const LONGEST_CLASS: u32 = 64;
 
 pub(super) struct XServer {
@@ -65,7 +66,7 @@ impl XServer {
         &self,
         window: Window,
     ) -> bool {
-        let owner = self.read(window, self.pid_atom, AtomEnum::CARDINAL);
+        let owner = self.read(window, self.pid_atom, AtomEnum::CARDINAL, ONE_NUMBER);
         let is_ours = owner.and_then(|owner| owner.value32()?.next()) == Some(self.pid);
         is_ours && self.has_the_class_of_quiver(window)
     }
@@ -74,11 +75,16 @@ impl XServer {
         &self,
         window: Window,
     ) -> bool {
-        self.read(window, AtomEnum::WM_CLASS.into(), AtomEnum::STRING)
-            .is_some_and(|class| {
-                let mut names = class.value.split(|byte| *byte == END_OF_A_NAME);
-                names.any(|name| name == APP_IDENTIFIER.as_bytes())
-            })
+        self.read(
+            window,
+            AtomEnum::WM_CLASS.into(),
+            AtomEnum::STRING,
+            LONGEST_CLASS,
+        )
+        .is_some_and(|class| {
+            let mut names = class.value.split(|byte| *byte == END_OF_A_NAME);
+            names.any(|name| name == APP_IDENTIFIER.as_bytes())
+        })
     }
 
     fn read(
@@ -86,8 +92,8 @@ impl XServer {
         window: Window,
         property: Atom,
         kind: AtomEnum,
+        length: u32,
     ) -> Option<GetPropertyReply> {
-        let length = LONGEST_CLASS;
         answer_of(
             self.connection
                 .get_property(false, window, property, kind, 0, length),

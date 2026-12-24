@@ -46,3 +46,36 @@ fn alert_of(
 ) -> Option<&OpenAlert> {
     cx.try_global::<OpenAlerts>()?.0.get(&window)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use gpui::{Empty, TestAppContext};
+
+    use super::*;
+
+    #[gpui::test]
+    fn each_window_has_its_own_alert_until_it_ends(cx: &mut TestAppContext) {
+        let [one, other] = [(); 2].map(|()| cx.add_window(|_, _| Empty).window_id());
+        let heard = Rc::<RefCell<Vec<_>>>::default();
+        let alert = |name: &'static str| {
+            let (forward, end) = (heard.clone(), heard.clone());
+            OpenAlert::ended_by(move || end.borrow_mut().push(format!("{name} ended")))
+                .brought_forward_by(move || forward.borrow_mut().push(format!("{name} came")))
+        };
+        cx.update(|cx| {
+            assert_eq!([one, other].map(|id| has_an_alert(id, cx)), [false, false]);
+            keep_alert(one, alert("one"), cx);
+            assert_eq!([one, other].map(|id| has_an_alert(id, cx)), [true, false]);
+            keep_alert(other, alert("other"), cx);
+            bring_alert_forward(one, cx);
+            end_alert(one, cx);
+            end_alert(one, cx);
+            bring_alert_forward(one, cx);
+            assert_eq!([one, other].map(|id| has_an_alert(id, cx)), [false, true]);
+        });
+        assert_eq!(heard.take(), ["one came", "one ended"]);
+    }
+}
