@@ -233,6 +233,16 @@ impl PageLauncher for EmbeddedPages {
     }
 }
 
+#[cfg(test)]
+impl EmbeddedPages {
+    pub(crate) fn work_on_files(
+        &self,
+        job: impl FnOnce() + Send + 'static,
+    ) {
+        self.files_thread().unwrap().post(job).unwrap();
+    }
+}
+
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     use std::sync::mpsc;
@@ -251,7 +261,7 @@ mod tests {
             waiting.blocking_recv().unwrap();
             files.send("files").unwrap();
         };
-        pages.files_thread().unwrap().post(job).unwrap();
+        pages.work_on_files(job);
         pages.end_all();
         let done = pages.all_gone_and_their_files_done().unwrap();
         tokio::join!(

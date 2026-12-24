@@ -127,6 +127,7 @@ mod tests {
     use quiver_state::i18n::Locale;
 
     use super::*;
+    use crate::demo::testing::demo_services;
 
     #[test]
     fn a_page_s_dialog_has_the_words_of_the_language_in_use() {
@@ -154,5 +155,26 @@ mod tests {
         main.update(cx, |_, window, _| window.remove_window())
             .unwrap();
         assert!(!cx.update(bring_main_forward));
+    }
+
+    #[gpui::test]
+    fn quiver_has_not_ended_before_the_files_of_its_pages_are_done(cx: &mut TestAppContext) {
+        const LARGE: usize = 64 << 20;
+        let folder = tempfile::tempdir().unwrap();
+        let [part, file] = ["a.txt.part", "a.txt"].map(|name| folder.path().join(name));
+        let pages = Arc::new(EmbeddedPages::new());
+        let mut services = demo_services(cx);
+        Arc::get_mut(&mut services).unwrap().pages = Some(pages.clone());
+        services.shutdown();
+        let main = cx.add_window(|_, _| Empty).into();
+        cx.update(|cx| end_with(main, services, cx));
+
+        let kept = file.clone();
+        pages.work_on_files(move || {
+            std::fs::write(&part, vec![0; LARGE]).unwrap();
+            std::fs::rename(part, file).unwrap();
+        });
+        cx.update(|cx| cx.shutdown());
+        assert!(kept.exists());
     }
 }

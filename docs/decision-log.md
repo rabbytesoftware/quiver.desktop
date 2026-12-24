@@ -830,7 +830,8 @@ quitting.
 - Quitting sees to the local Core whichever host is in use. The windows are gone at once, and the wait for the Core is
   in a task. GPUI ends with its last window on Linux and Windows, so there the main thread waits for that task with
   nothing left on the screen. When macOS ends Quiver by itself, from the Dock or at a log out, no task can run any
-  more: the windows are taken off the screen first, and then the main thread waits.
+  more: the windows are taken off the screen in `applicationShouldTerminate:`, and that is sent to the screen at once
+  (`CATransaction::flush`), because the main thread then waits and no turn of the event loop comes any more.
 - A question about health has 2 seconds. Silence counts as one try of 25 and not as a failure.
 - The exit of the process is collected by asking for it. Its pipes say nothing about it, for the programs it started
   keep them open, and a process nobody collects still looks alive to a Core that replaces itself.
@@ -885,10 +886,10 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   it was before the alert. The X of a pinned toast and the peeking sidebar look away in the same time.
 - The Enter that answers a question must not press the button that asked it. On Linux a tap answers when the key is
   let go, but one that is held answers after a quarter of a second, and Quiver's window would hear the rest: GPUI
-  doesn't tell a repeated press from a new one under X11. So `AnswerOnRelease` keeps the dialog until every key is let
-  go. On Windows the dialog ends when the key goes down. Quiver's window hears the release alone, or repeated presses
-  that say so (bit 30 of `WM_KEYDOWN`), and neither presses anything (`presses.rs`). macOS marks its repeated presses
-  too.
+  doesn't tell a repeated press from a new one under X11. So `AnswerOnRelease` keeps the dialog until the key that
+  answered is let go. Other keys and a click with the mouse wait for nothing. On Windows the dialog ends when the key
+  goes down. Quiver's window hears the release alone, or repeated presses that say so (bit 30 of `WM_KEYDOWN`), and
+  neither presses anything (`presses.rs`). macOS marks its repeated presses too.
 - When the last alert of an arrow's window ends and that window is the active one, its page gets the keyboard back. The
   activation alone doesn't do it: it may come while the alert is still there, as on Windows.
 - Each dialog of GTK has a `WindowGroup` of its own. In the group that all windows share, a modal one takes the clicks

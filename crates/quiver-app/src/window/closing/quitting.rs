@@ -183,7 +183,6 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn the_pages_are_waited_for_though_the_last_window_ended_the_loop() {
-        crate::display::use_x11();
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let seen = Arc::new(Mutex::new(Vec::new()));
         let (loop_s, clean_up, on) = (seen.clone(), seen.clone(), runtime.handle().clone());
