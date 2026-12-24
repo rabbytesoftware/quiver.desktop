@@ -109,3 +109,8 @@ The review of 476339eb agrees with everything. One small thing to go with 23 and
 26. quiver-state/src/store/removal_under_way.rs:61-63: a removal from the library that Core accepts while the row stays listed (the read after it fails, or Core keeps the row) never ends. :45-52: a failed uninstall whose `last_return` equals the one before, with `Uninstalling` never seen, never ends either. The record needs an end that always comes: after Core's answer the row is read once, and when that read ends, well or not, the record ends unless the row says that it uninstalls now. What the frames say before that may still end it earlier. `job_id` or `execution_id` tell one failure from the next where Core sends them. Tests for both forms, and for a read that fails.
 A press that is left out because a removal is under way is seen by nobody, so make sure that the button shows it as well: it is disabled or busy for as long as the record stands, in the way it already is while an arrow uninstalls.
 Then FINISHED with the hash.
+
+## 20:15Z
+26 is good at 75f44a7d; a last short review of it runs.
+27. `silent_keychain::a_start_after_a_stop_...` fails now and then, on the base too. Find the reason: name what the test doesn't wait for, or the fault in the code if it is one, and mend it there. No wait on time, no retry, no longer limit. Show it with 200 runs side by side with the rest of its binary. `settings_dialog::...an_extension_not_made_for_the_host_is_installed_anyway` is mended on claude/atlantis-join; leave that one.
+Then FINISHED with the hash.
