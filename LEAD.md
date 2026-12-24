@@ -112,3 +112,10 @@ From the review of the code of 788ea58f. 23 to 29 are mended, and one owner of t
 38. quiver-platform/src/macos holds 16 source files, at most 15: observer.rs moved out of presence/; group it.
 39. Names: keyboard_holder.rs:31 `has_one` and tab_place.rs:41 `is_drawn_in` read as questions and change something. Name them for what they do, or separate the two.
 After this look through all of quiver-app once more for a control that takes the keyboard and has no place around it, and list in STATUS.md what you found.
+
+## 20:11Z
+From the review of the behaviour of 788ea58f, with a look at a3a072dd; with 32 to 39 this is all of it. It found 32 on its own and calls it serious, and 37 too.
+To 32, the ways it shows, each a test with the stand-ins: a question opened and answered with Enter (Cancel can't be chosen at all now); a menu or a Select opened with Enter and answered with Enter, which opens it again over what was chosen; a question opened with the mouse and answered with Enter, which runs the control that was pressed by keyboard last. One key down allows one release.
+40. quiver-ui/src/tiles/card_grid.rs, `cards.extend(...)` at a3a072dd: the card that holds the keyboard is painted after the cards in view, so after scrolling away Tab leaves the grid, and Shift+Tab goes to the last card in view. Draw it together with the card before and the card after it, all in the order of the list. Tests: scrolled away below and above, then Tab and Shift+Tab. The same for the rows of the sidebar and for any other list that keeps its holder.
+What stays as it is, with a sentence in the decision log: a dialog or toast that closes gives the keyboard back to its opener, so a second Enter presses that; and a held Enter counts as new presses on X11, because GPUI 0.2.2 doesn't say that a key repeats there.
+Then FINISHED with the hash.
