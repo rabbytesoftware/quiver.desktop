@@ -17,7 +17,7 @@ fn boot(cx: &mut TestAppContext) -> Entity<AppModel> {
             .build()
             .unwrap(),
     ));
-    let services = crate::demo::services(runtime).unwrap();
+    let services = crate::demo::testing::demo_services(runtime, cx);
     cx.update(|cx| {
         quiver_ui::install(
             cx,

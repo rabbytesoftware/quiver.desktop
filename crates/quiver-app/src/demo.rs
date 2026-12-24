@@ -9,7 +9,7 @@ pub mod search;
 #[cfg(test)]
 pub mod testing;
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::path::Path;
 use std::sync::Arc;
 
 use quiver_core_client::stores::MemorySecretStore;
@@ -23,22 +23,14 @@ use crate::services::{AppServices, KeyringSecrets, NativeReleaseSource, Services
 
 const MANY_ARROWS: usize = 200;
 
-static DEMOS: AtomicUsize = AtomicUsize::new(0);
-
 pub fn services(
-    runtime: &'static tokio::runtime::Runtime
+    runtime: &'static tokio::runtime::Runtime,
+    folder: &Path,
 ) -> crate::services::Result<Arc<AppServices>> {
-    let folder = format!(
-        "quiver-demo-{}-{}",
-        std::process::id(),
-        DEMOS.fetch_add(1, Ordering::Relaxed)
-    );
-    let scratch = std::env::temp_dir().join(folder);
-    std::fs::create_dir_all(&scratch)
-        .map_err(|e| crate::services::Error::Runtime(e.to_string()))?;
+    std::fs::create_dir_all(folder).map_err(|e| crate::services::Error::Runtime(e.to_string()))?;
     let config = ServicesConfig {
-        data_dir: scratch.clone(),
-        local: LocalConfig::new(scratch.to_str(), None),
+        data_dir: folder.to_owned(),
+        local: LocalConfig::new(folder.to_str(), None),
         secrets: Arc::new(MemorySecretStore::default()),
         arrow_secrets: Arc::new(KeyringSecrets::new(Arc::new(
             quiver_platform::MemorySecretStore::new(),
