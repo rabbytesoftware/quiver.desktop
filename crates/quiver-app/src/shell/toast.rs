@@ -25,8 +25,6 @@ pub(super) fn toast(
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use gpui::{size, Bounds, Context, Pixels, TestAppContext};
     use quiver_theme::gradient::Backing;
     use quiver_theme::{Mode, Tokens};
@@ -34,7 +32,6 @@ mod tests {
     use super::*;
 
     const WINDOW: f32 = 320.0;
-    const ENTRANCE: Duration = Duration::from_millis(400);
 
     struct Host {
         message: SharedString,
@@ -63,7 +60,7 @@ mod tests {
         };
         let (_, cx) = cx.add_window_view(|_, _| host);
         cx.simulate_resize(size(px(WINDOW), px(WINDOW)));
-        cx.executor().advance_clock(ENTRANCE);
+        cx.executor().advance_clock(Toast::ENTRANCE);
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
         cx.debug_bounds("toast").unwrap()

@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use gpui::prelude::*;
 use gpui::{div, px, App, SharedString, Window};
 
@@ -15,7 +17,7 @@ const TEXT: f32 = 12.5;
 const ICON: f32 = 14.0;
 const RADIUS: f32 = 4.0;
 const RISE: f32 = 10.0;
-const ENTRANCE: Pace = Pace::spring(400);
+const PACE: Pace = Pace::spring(400);
 
 #[derive(IntoElement)]
 pub struct Toast {
@@ -24,6 +26,7 @@ pub struct Toast {
 
 impl Toast {
     pub const MARGIN: f32 = 20.0;
+    pub const ENTRANCE: Duration = PACE.span;
 
     pub fn new(message: impl Into<SharedString>) -> Self {
         Self {
@@ -39,7 +42,7 @@ impl RenderOnce for Toast {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let entered = entered("toast-entrance", ENTRANCE, window, cx);
+        let entered = entered("toast-entrance", PACE, window, cx);
         let room = window.viewport_size().width - px(2.0 * Self::MARGIN);
         div()
             .debug_selector(|| "toast".into())
@@ -64,15 +67,17 @@ impl RenderOnce for Toast {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
-    use gpui::{Bounds, Context, Pixels, TestAppContext, VisualTestContext};
+    use gpui::{size, Bounds, Context, Pixels, TestAppContext, VisualTestContext};
     use quiver_theme::gradient::Backing;
     use quiver_theme::{Mode, Tokens};
 
     use super::*;
 
-    struct Host;
+    const WINDOW: f32 = 320.0;
+
+    struct Host {
+        message: SharedString,
+    }
 
     impl Render for Host {
         fn render(
@@ -80,8 +85,27 @@ mod tests {
             _: &mut Window,
             _: &mut Context<Self>,
         ) -> impl IntoElement {
-            div().child(Toast::new("Brave is installed."))
+            div()
+                .flex()
+                .items_start()
+                .child(Toast::new(self.message.clone()))
         }
+    }
+
+    fn open(
+        message: String,
+        cx: &mut TestAppContext,
+    ) -> &mut VisualTestContext {
+        cx.update(|cx| {
+            let tokens = Tokens::neutral(Mode::Light, Backing::Opaque);
+            crate::install(cx, Mode::Light, Backing::Opaque, &tokens);
+        });
+        let host = Host {
+            message: message.into(),
+        };
+        let (_, cx) = cx.add_window_view(|_, _| host);
+        cx.simulate_resize(size(px(WINDOW), px(WINDOW)));
+        cx
     }
 
     fn bounds_after(
@@ -96,14 +120,22 @@ mod tests {
 
     #[gpui::test]
     fn a_toast_rises_into_its_place(cx: &mut TestAppContext) {
-        cx.update(|cx| {
-            let tokens = Tokens::neutral(Mode::Light, Backing::Opaque);
-            crate::install(cx, Mode::Light, Backing::Opaque, &tokens);
-        });
-        let (_, cx) = cx.add_window_view(|_, _| Host);
+        let cx = open("Brave is installed.".into(), cx);
         let first = bounds_after(Duration::ZERO, cx);
         assert_eq!(first.origin.y, px(RISE));
-        let last = bounds_after(ENTRANCE.span, cx);
+        let last = bounds_after(Toast::ENTRANCE, cx);
         assert_eq!(last.origin.y, px(0.0));
+    }
+
+    #[gpui::test]
+    fn a_long_message_wraps_at_the_width_the_window_leaves(cx: &mut TestAppContext) {
+        let widest = px(WINDOW - 2.0 * Toast::MARGIN);
+        let short = open("Brave is installed.".into(), cx);
+        let short = bounds_after(Toast::ENTRANCE, short);
+        assert!(short.size.width < widest, "{short:?}");
+        let long = open("Home Lab could not be reached. ".repeat(6), cx);
+        let long = bounds_after(Toast::ENTRANCE, long);
+        assert_eq!(long.size.width, widest);
+        assert!(long.size.height > short.size.height, "{long:?}");
     }
 }
