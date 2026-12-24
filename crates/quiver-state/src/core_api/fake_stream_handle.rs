@@ -42,3 +42,34 @@ impl FakeStreamHandle {
         self.tx.is_closed()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn what_is_sent_arrives_in_order() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let handle = FakeStreamHandle::new(tx);
+        handle.send_text("hi");
+        handle.send_json(json!({"event": "queue"}));
+        handle.close(None);
+        assert_eq!(rx.try_recv(), Ok(StreamEvent::Message("hi".into())));
+        assert_eq!(
+            rx.try_recv(),
+            Ok(StreamEvent::Message(r#"{"event":"queue"}"#.into()))
+        );
+        assert_eq!(rx.try_recv(), Ok(StreamEvent::Closed(None)));
+    }
+
+    #[test]
+    fn a_handle_knows_when_its_stream_is_dropped() {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let handle = FakeStreamHandle::new(tx);
+        assert!(!handle.is_dropped());
+        drop(rx);
+        assert!(handle.is_dropped());
+    }
+}

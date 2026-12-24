@@ -210,18 +210,23 @@ mod tests {
         ];
         let arrows = [ARROW_UPSERTED, ARROW_REMOVED];
         let runs = [RUNTIME_SIDE_RUN, RUNTIME_LAST_SIDE_RETURN];
-        for (path, on_open, sent) in [
-            (DOWNLOAD_PATH, &[DOWNLOAD_QUEUE][..], &downloads[..]),
-            ("/v0/arrow", &[], &arrows),
-            ("/v0/runtime", &[], &runs),
-        ] {
-            let mut stream = api.open_stream(path).await.unwrap();
-            let handle = api.wait_stream(path, 0).await;
-            sent.iter().for_each(|text| handle.send_text(*text));
-            for expected in on_open.iter().chain(sent) {
-                let message = StreamEvent::Message((*expected).into());
-                assert_eq!(stream.next().await, message, "{path}");
-            }
+        assert_pushes(&api, DOWNLOAD_PATH, &[DOWNLOAD_QUEUE], &downloads).await;
+        assert_pushes(&api, "/v0/arrow", &[], &arrows).await;
+        assert_pushes(&api, "/v0/runtime", &[], &runs).await;
+    }
+
+    async fn assert_pushes(
+        api: &FakeCoreApi,
+        path: &str,
+        on_open: &[&str],
+        sent: &[&str],
+    ) {
+        let mut stream = api.open_stream(path).await.unwrap();
+        let handle = api.wait_stream(path, 0).await;
+        sent.iter().for_each(|text| handle.send_text(*text));
+        for expected in on_open.iter().chain(sent) {
+            let message = StreamEvent::Message((*expected).into());
+            assert_eq!(stream.next().await, message, "{path}");
         }
     }
 
