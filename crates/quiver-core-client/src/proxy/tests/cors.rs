@@ -59,7 +59,7 @@ async fn every_response_exposes_the_proxy_marker_to_the_page() {
         ),
         (
             "a marked 504",
-            proxy_once(resolved(NeverResponds), get("/v0/health")).await,
+            proxy_within(resolved(NeverResponds), get("/v0/health"), SHORT.request).await,
         ),
         (
             "a preflight",
@@ -245,7 +245,7 @@ async fn every_response_refuses_to_render_inside_a_frame() {
         ),
         (
             "a marked 504",
-            proxy_once(resolved(NeverResponds), get("/v0/health")).await,
+            proxy_within(resolved(NeverResponds), get("/v0/health"), SHORT.request).await,
         ),
         (
             "a preflight",

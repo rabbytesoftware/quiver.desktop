@@ -422,7 +422,8 @@ Supersedes 2026-11-10. From the RFC of the new look:
   connection is added, checked or switched to, not after every request.
 - The time a request, a connection attempt and a health check may take is handed in. Tests of a limit hand in a short
   one and all others run with the shipped ones, so a slow machine doesn't fail them. A request may take 330 seconds,
-  more than the 300 of the proxy, or the proxy would never get to give its own answer.
+  more than the 300 of the proxy, or the proxy would never get to give its own answer. The proxy's limit holds the wait
+  for the active connection too: a switch can hold its lock, and a wait outside the limit would never end.
 - `HttpTransport` leaves out the `Host` of a request it passes on. It names Quiver's own address, and a server that
   hosts several names would take the request for another one.
 - The tests run a server that speaks http and https on one port, with a certificate from an authority made for the test.

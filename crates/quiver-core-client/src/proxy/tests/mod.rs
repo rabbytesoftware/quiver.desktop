@@ -1,4 +1,5 @@
 use super::*;
+use crate::transport::http::limits::SHIPPED;
 use crate::transport::http::HttpTransport;
 use crate::transport::testing::{drain_request, SHORT};
 use crate::transport::WsStream;
@@ -160,12 +161,9 @@ async fn the_502_body_names_the_cause() {
 
 #[test]
 fn the_proxy_ceiling_stays_above_the_transports_connect_ceiling() {
-    assert!(PROXY_TIMEOUT > SHORT.connect);
+    assert!(PROXY_TIMEOUT > SHIPPED.connect);
 }
 
-/// A transport whose `request()` never resolves — a daemon that accepts a
-/// connection and then goes silent. The only way `proxy_once` can move on
-/// is `PROXY_TIMEOUT` firing.
 struct NeverResponds;
 
 #[async_trait::async_trait]
@@ -206,19 +204,9 @@ impl Transport for NeverDialled {
     }
 }
 
-/// A stalled daemon must not hang the request forever: `PROXY_TIMEOUT`
-/// turns it into a marked 504 rather than an open-ended wait. The code
-/// differs from the marked 502 a connect failure produces above only to
-/// name the cause for a human reading a log — `apiFetch` treats 502 and
-/// 504 identically, retrying an idempotent read on either as long as the
-/// marker is present (`src/lib/transport/api.ts`, `isProxyFailure`). What
-/// this test guards is the MARKER and the timeout firing at all; the exact
-/// code is diagnostic. `PROXY_TIMEOUT` is milliseconds under `cfg(test)`
-/// (see its definition), so this really waits it out rather than mocking
-/// the clock.
 #[tokio::test]
 async fn a_stalled_daemon_times_out_as_a_marked_504() {
-    let resp = proxy_once(resolved(NeverResponds), get("/v0/health")).await;
+    let resp = proxy_within(resolved(NeverResponds), get("/v0/health"), SHORT.request).await;
     assert_eq!(resp.status(), 504);
     assert_eq!(
         resp.headers().get(PROXY_ERROR_HEADER).map(|v| v.as_bytes()),
@@ -226,23 +214,17 @@ async fn a_stalled_daemon_times_out_as_a_marked_504() {
     );
 }
 
-/// The other half of finding B: resolving the active connection takes
-/// `ConnectionManager`'s read lock, which a switch can hold. Awaited
-/// OUTSIDE the timeout, that wait is unbounded and every `quiver://`
-/// request in the app hangs forever. Inside it, it is a marked 504 the
-/// frontend already retries. A transport that never even resolves stands in
-/// for the wedged lock.
 #[tokio::test]
 async fn a_transport_that_never_resolves_times_out_as_a_marked_504() {
     let never = async {
         std::future::pending::<()>().await;
         unreachable!("pending never resolves")
     };
-    let resp = proxy_once(never, get("/v0/health")).await;
+    let resp = proxy_within(never, get("/v0/health"), SHORT.request).await;
     assert_eq!(
         resp.status(),
         504,
-        "the transport lookup must be inside PROXY_TIMEOUT, not before it"
+        "the transport lookup must be inside the limit, not before it"
     );
     assert_eq!(
         resp.headers().get(PROXY_ERROR_HEADER).map(|v| v.as_bytes()),
