@@ -25,7 +25,12 @@ impl ConsoleDock {
         let (api, handle) = (model.services.api.clone(), model.handle().clone());
         let read = async move {
             let answer = api.get_json(VERSIONS).await;
-            versions_answered(&answer.inspect_err(|err| not_read(VERSIONS, err)))
+            let answer = answer.inspect_err(|err| not_read(VERSIONS, err));
+            let versions = versions_answered(&answer);
+            if answer.is_ok() && versions.is_none() {
+                log::warn!("the console could not make sense of what {VERSIONS} answered");
+            }
+            versions
         };
         spawn_action(cx, &handle, read, move |dock: &mut Self, versions, cx| {
             let effects = dock.controller.on_versions(epoch, versions);
@@ -47,8 +52,8 @@ impl ConsoleDock {
             answer.ok().map(|data| parse_commands(&data))
         };
         spawn_action(cx, &handle, read, move |dock: &mut Self, commands, cx| {
-            dock.controller.on_commands(epoch, commands, wanted);
-            cx.notify();
+            let effects = dock.controller.on_commands(epoch, commands, wanted);
+            dock.run_effects(effects, cx);
         });
     }
 }

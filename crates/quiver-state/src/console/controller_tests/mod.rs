@@ -92,8 +92,10 @@ impl Rig {
             .any(|e| matches!(e, ConsoleEffect::FetchCommands { .. }));
         self.apply(fx);
         if wants_commands {
-            self.c
+            let fx = self
+                .c
                 .on_commands(epoch, Some(table()), CommandsFor::Completion);
+            self.apply(fx);
         }
     }
 

@@ -31,8 +31,10 @@ impl ConsoleDock {
                     return;
                 }
             }
-            dock.update(cx, |dock, cx| dock.lose_stream(attempt, cx))
-                .ok();
+            let told = dock.update(cx, |dock, cx| dock.lose_stream(attempt, cx));
+            if told.is_err() {
+                log::debug!("the console was gone before its log was lost");
+            }
         });
         self.streams.insert(attempt, reading);
     }

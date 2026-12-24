@@ -17,7 +17,7 @@ Default-deny is the daemon's. Desktop's only policy is to send the line exactly 
 
 ## 2. Capability
 
-`GET /versions` (not under `/v0`) is read when a connection becomes ready and when the daemon says that it started again, and the list of commands after it. An answer that fails is told in a note, once, and asked for again after 1s doubling to 30s. A 404 is a daemon without features. The console is offered only when `features` contains `console.v1`:
+`GET /versions` (not under `/v0`) is read when a connection becomes ready, when the console opens and when the daemon says that it started again, and the list of commands after it. When either can't be read, a note says so, once, and both are asked for again after 1s doubling to 30s. A 404 is a daemon without features. The console is offered only when `features` contains `console.v1`:
 
 - `supported`: the stream is open while the console is open; the prompt works.
 - `unsupported` (a reply without the flag): the panel has one line instead of the log, "This daemon has no console." A command is not sent. What it would say isn't seen either, because the log isn't drawn.
@@ -165,5 +165,5 @@ A command that can't reach the daemon ends in a note with the error look. The li
 | `quiver-core-client/src/console/`          | `POST /v0/console/exec`                                                                |
 
 The tests of the view are in `views/console/tests/`: the keyboard, the log, and the stream against a fake daemon.
-`crates/quiver-e2e/tests/scenarios/console.rs` drives the built app against a real one.
+`crates/quiver-e2e/tests/scenarios/core/console.rs` drives the built app against a real one.
 `--demo` with `QUIVER_DEMO_CONSOLE=1` opens the console on made-up lines.

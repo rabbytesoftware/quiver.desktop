@@ -72,6 +72,18 @@ fn a_line_opened_at_the_foot_comes_into_view(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_line_opened_at_the_head_comes_into_view_from_its_start(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    rig.says(lines());
+    rig.turn_the_wheel(OVER_THE_LOG, 210.0);
+    let cut = rig.first_shown();
+    assert!(rig.above_the_head(cut) > 0.0);
+    rig.press_foot_of(cut);
+    assert_eq!((rig.first_shown(), rig.above_the_head(cut)), (cut, 0.0));
+}
+
+#[gpui::test]
 fn a_line_taller_than_the_log_is_shown_from_its_start(cx: &mut TestAppContext) {
     let mut rig = Rig::new(cx);
     rig.open();

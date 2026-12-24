@@ -133,6 +133,26 @@ impl<'a> Rig<'a> {
         f32::from(line.bottom() - list.viewport_bounds().bottom())
     }
 
+    pub(super) fn above_the_head(
+        &self,
+        index: usize,
+    ) -> f32 {
+        let list = self.dock.read_with(self.cx, |dock, _| dock.log.state());
+        let line = list.bounds_for_item(index).unwrap();
+        f32::from(list.viewport_bounds().top() - line.top())
+    }
+
+    pub(super) fn press_foot_of(
+        &mut self,
+        index: usize,
+    ) {
+        let list = self.dock.read_with(self.cx, |dock, _| dock.log.state());
+        let line = list.bounds_for_item(index).unwrap();
+        let at = line.bottom_left() + point(px(300.0), px(-1.0));
+        self.cx.simulate_click(at, Modifiers::none());
+        self.cx.run_until_parked();
+    }
+
     pub(super) fn turn_the_wheel(
         &mut self,
         y: f32,

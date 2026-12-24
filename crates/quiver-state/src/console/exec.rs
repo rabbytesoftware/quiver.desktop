@@ -2,6 +2,7 @@ use super::entries::{NewEntry, Note, Stream, Tone};
 use super::frames::{parse_exec_frame, ExecFrame};
 
 const LONGEST_LINE: usize = 1 << 20;
+const ESCAPE_STARTS: char = '\u{1b}';
 const ESCAPE: &str = "\u{1b}[";
 
 fn clean(text: &str) -> String {
@@ -32,8 +33,11 @@ fn last_state(line: &str) -> &str {
 
 fn forget_what_was_rewritten(line: &mut String) {
     let written = line.trim_end_matches('\r');
-    if let Some(at) = written.rfind('\r') {
-        line.drain(..=at);
+    let Some((_, last)) = written.rsplit_once('\r') else {
+        return;
+    };
+    if !last.starts_with(ESCAPE_STARTS) {
+        line.drain(..written.len() - last.len());
     }
 }
 
@@ -193,6 +197,22 @@ mod tests {
             step.entries,
             [out(Stream::Stdout, "100%"), out(Stream::Stdout, "c")]
         );
+    }
+
+    #[test]
+    fn a_colour_that_ends_after_a_rewrite_takes_no_line_away() {
+        for frames in [
+            &["50%\r\u{1b}[0m\n"][..],
+            &["40%\r50%\r", "\u{1b}", "[0m\n"][..],
+            &["40%\r\u{1b}[31m50%\u{1b}[0m\r\n"][..],
+        ] {
+            let mut run = ExecOutput::default();
+            let steps = frames
+                .iter()
+                .map(|data| run.on_frame(&frame("stdout", data)));
+            let shown: Vec<NewEntry> = steps.flat_map(|step| step.entries).collect();
+            assert_eq!(shown, [out(Stream::Stdout, "50%")], "{frames:?}");
+        }
     }
 
     #[test]

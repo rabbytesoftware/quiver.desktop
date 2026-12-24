@@ -18,9 +18,8 @@ pub const FLUSH_MS: u64 = 50;
 pub struct ConsoleController {
     pub state: ConsoleState,
     ready: bool,
-    is_lost: bool,
     epoch: u64,
-    versions_wait_ms: Option<u64>,
+    reading_wait_ms: Option<u64>,
     stream: LogStream,
     queue: Vec<LogFrame>,
     replay: Option<Vec<LogFrame>>,
@@ -96,7 +95,8 @@ impl ConsoleController {
     }
 
     pub fn is_reconnecting(&self) -> bool {
-        self.is_lost || self.state.stream == StreamState::Reconnecting
+        let is_lost = !self.ready && self.state.versions.is_some();
+        is_lost || self.state.stream == StreamState::Reconnecting
     }
 
     pub fn set_open(
@@ -106,6 +106,9 @@ impl ConsoleController {
         let mut fx = Vec::new();
         let changed = self.state.open != open;
         self.state.set_open(open);
+        if changed && open && self.ready {
+            fx.push(self.read_anew());
+        }
         if changed {
             self.reconcile(&mut fx);
         }
@@ -120,9 +123,10 @@ impl ConsoleController {
         let mut fx = Vec::new();
         let changed = self.state.connection_id.as_deref() != Some(connection_id);
         let became_ready = ready && !self.ready;
-        let was_there = self.ready || self.is_lost;
-        self.is_lost = !ready && !changed && was_there;
         self.ready = ready;
+        if changed || became_ready || !ready {
+            self.stop_asking_again(&mut fx);
+        }
         if changed {
             self.epoch += 1;
             self.flush(&mut fx);
@@ -134,7 +138,6 @@ impl ConsoleController {
             self.state.adopt(connection_id);
         }
         if ready && (changed || became_ready) {
-            self.versions_wait_ms = None;
             fx.push(self.read_anew());
         }
         self.reconcile(&mut fx);
@@ -146,20 +149,28 @@ impl ConsoleController {
         ConsoleEffect::FetchVersions { epoch: self.epoch }
     }
 
-    fn versions_unread(&mut self) -> Vec<ConsoleEffect> {
-        if self.versions_wait_ms.is_none() {
-            self.state.push(vec![NewEntry::Note {
-                tone: Tone::Error,
-                note: Note::VersionsUnavailable,
-            }]);
+    fn not_read(
+        &mut self,
+        note: Note,
+    ) -> Vec<ConsoleEffect> {
+        if self.reading_wait_ms.is_none() {
+            self.say_error(note);
         }
         let doubled = |waited: u64| (waited * 2).min(RECONNECT_MAX_MS);
-        let ms = self.versions_wait_ms.map_or(RECONNECT_BASE_MS, doubled);
-        self.versions_wait_ms = Some(ms);
-        vec![ConsoleEffect::StartTimer {
-            kind: TimerKind::Versions,
-            ms,
-        }]
+        let ms = self.reading_wait_ms.map_or(RECONNECT_BASE_MS, doubled);
+        self.reading_wait_ms = Some(ms);
+        let kind = TimerKind::Reading;
+        vec![ConsoleEffect::StartTimer { kind, ms }]
+    }
+
+    fn stop_asking_again(
+        &mut self,
+        fx: &mut Vec<ConsoleEffect>,
+    ) {
+        if self.reading_wait_ms.take().is_some() {
+            let kind = TimerKind::Reading;
+            fx.push(ConsoleEffect::CancelTimer { kind });
+        }
     }
 
     pub fn on_versions(
@@ -172,11 +183,13 @@ impl ConsoleController {
             return fx;
         }
         let Some(versions) = versions else {
-            return self.versions_unread();
+            return self.not_read(Note::VersionsUnavailable);
         };
-        self.versions_wait_ms = None;
         self.state.set_versions(Some(versions));
-        if self.state.support == Support::Supported && !self.state.commands_loaded {
+        let has_commands = self.state.support == Support::Supported;
+        if !has_commands || self.state.commands_loaded {
+            self.stop_asking_again(&mut fx);
+        } else {
             fx.push(ConsoleEffect::FetchCommands {
                 epoch,
                 wanted: CommandsFor::Completion,
@@ -191,22 +204,31 @@ impl ConsoleController {
         epoch: u64,
         commands: Option<Vec<ConsoleCommand>>,
         wanted: CommandsFor,
-    ) {
+    ) -> Vec<ConsoleEffect> {
+        let mut fx = Vec::new();
         if epoch != self.epoch {
-            return;
+            return fx;
         }
-        let was_read = commands.is_some();
-        if let Some(commands) = commands {
-            self.state.set_commands(commands);
+        match (commands, wanted) {
+            (Some(commands), wanted) => {
+                self.state.set_commands(commands);
+                self.stop_asking_again(&mut fx);
+                if wanted == CommandsFor::Help {
+                    self.show_help();
+                }
+            }
+            (None, CommandsFor::Completion) => return self.not_read(Note::HelpUnavailable),
+            (None, CommandsFor::Help) => self.say_error(Note::HelpUnavailable),
         }
-        match (wanted, was_read) {
-            (CommandsFor::Completion, _) => {}
-            (CommandsFor::Help, true) => self.show_help(),
-            (CommandsFor::Help, false) => self.state.push(vec![NewEntry::Note {
-                tone: Tone::Error,
-                note: Note::HelpUnavailable,
-            }]),
-        }
+        fx
+    }
+
+    fn say_error(
+        &mut self,
+        note: Note,
+    ) {
+        let tone = Tone::Error;
+        self.state.push(vec![NewEntry::Note { tone, note }]);
     }
 
     fn show_help(&mut self) {
@@ -382,8 +404,7 @@ impl ConsoleController {
                 self.flush_pending = false;
                 self.flush(&mut fx);
             }
-            TimerKind::Versions if self.ready => fx.push(self.read_anew()),
-            TimerKind::Versions => {}
+            TimerKind::Reading => fx.push(self.read_anew()),
             TimerKind::Backoff => {
                 let actions = self.stream.on_timer(self.state.cursor);
                 self.apply_stream(actions, &mut fx);

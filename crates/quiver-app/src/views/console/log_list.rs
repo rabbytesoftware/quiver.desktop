@@ -70,8 +70,8 @@ impl LogList {
         let view = self.list.viewport_bounds();
         let (below_the_foot, below_the_head) =
             (row.bottom() - view.bottom(), row.top() - view.top());
-        let distance = below_the_foot.min(below_the_head);
-        if distance > px(0.0) {
+        let distance = below_the_foot.max(px(0.0)).min(below_the_head);
+        if distance != px(0.0) {
             self.list.scroll_by(distance);
             self.keep_place();
         }
