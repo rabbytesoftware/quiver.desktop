@@ -1,18 +1,17 @@
 use std::time::Duration;
 
-use http::header::LOCATION;
 use reqwest::redirect::Policy;
 use reqwest::Response;
 use url::Url;
 
-use crate::transport::http::redirects::MOVES;
-use crate::transport::http::{failure, is_https, named, web_address, web_client};
+use crate::transport::http::redirects::same_place_over_https;
+use crate::transport::http::{failure, is_https, named, over_https, web_address, web_client};
 use crate::{Error, Result};
 
 const HEALTH: &str = "/v0/health";
-const PLAIN: &str = "http";
-const SECURE: &str = "https";
+const VERSIONS: &str = "/versions";
 const ANSWERS_WITHIN: Duration = Duration::from_secs(10);
+
 pub(crate) async fn checked_address(address: &str) -> Result<String> {
     match settled_address(address).await {
         Ok(settled) => Ok(settled),
@@ -22,80 +21,60 @@ pub(crate) async fn checked_address(address: &str) -> Result<String> {
 
 pub(crate) async fn settled_address(address: &str) -> Result<String> {
     let address = address.trim_end_matches('/');
-    let asked = health_of(address)?;
-    if is_https(asked.as_str()) {
+    if is_https(&web_address(address)) {
         return Ok(address.to_owned());
     }
-    settle(address, &asked)
-        .await
-        .inspect_err(|error| log::warn!("[remote] nothing secret was sent: {error}"))
+    let health = ask(place(address, HEALTH)?).await?;
+    if has_moved(&health) {
+        return address_over_https(address).await;
+    }
+    must_be_well(&health)?;
+    let versions = ask(place(address, VERSIONS)?).await?;
+    if has_moved(&versions) {
+        return address_over_https(address).await;
+    }
+    Ok(address.to_owned())
 }
 
-async fn settle(
-    address: &str,
-    asked: &Url,
-) -> Result<String> {
-    let answer = ask(asked).await?;
-    if answer.status().is_success() {
-        return Ok(address.to_owned());
-    }
-    let secure = place_after(asked, &answer).ok_or_else(|| refused(asked, &answer))?;
-    let answer = ask(&secure).await?;
-    if !answer.status().is_success() {
-        return Err(refused(&secure, &answer));
-    }
-    log::info!("[remote] {asked} moved to {secure}");
+pub(crate) async fn address_over_https(address: &str) -> Result<String> {
+    let secure = over_https(&place(address, HEALTH)?)
+        .ok_or_else(|| Error::Health("only an http address can move to https".into()))?;
+    must_be_well(&ask(secure.clone()).await?)?;
     let secure = secure.as_str();
     Ok(secure.strip_suffix(HEALTH).unwrap_or(secure).to_owned())
 }
 
-fn health_of(address: &str) -> Result<Url> {
-    let health = format!("{}{HEALTH}", web_address(address));
-    let mut health = Url::parse(&health).map_err(|error| Error::Health(error.to_string()))?;
-    health.set_username("").ok();
-    health.set_password(None).ok();
-    Ok(health)
+fn place(
+    address: &str,
+    path: &str,
+) -> Result<Url> {
+    let place = format!("{}{path}", web_address(address));
+    let mut place = Url::parse(&place).map_err(|error| Error::Health(error.to_string()))?;
+    place.set_username("").ok();
+    place.set_password(None).ok();
+    Ok(place)
 }
 
-async fn ask(place: &Url) -> Result<Response> {
+async fn ask(place: Url) -> Result<Response> {
     let client = web_client()
         .redirect(Policy::none())
         .timeout(ANSWERS_WITHIN)
         .build()
         .map_err(|error| Error::Health(error.to_string()))?;
-    let answer = client.get(place.clone()).send().await;
+    let answer = client.get(place).send().await;
     answer.map_err(|error| failure(&error))
 }
 
-fn place_after(
-    asked: &Url,
-    answer: &Response,
-) -> Option<Url> {
-    if !MOVES.contains(&answer.status()) {
-        return None;
-    }
-    let location = answer.headers().get(LOCATION)?.to_str().ok()?;
-    secured(asked, location)
+fn has_moved(answer: &Response) -> bool {
+    same_place_over_https(answer.url(), answer.status(), answer.headers()).is_some()
 }
 
-fn secured(
-    asked: &Url,
-    location: &str,
-) -> Option<Url> {
-    if asked.scheme() != PLAIN {
-        return None;
+fn must_be_well(answer: &Response) -> Result<()> {
+    if answer.status().is_success() {
+        return Ok(());
     }
-    let mut secure = asked.clone();
-    secure.set_scheme(SECURE).ok()?;
-    let named = asked.join(location).ok()?;
-    (named == secure).then_some(secure)
-}
-
-fn refused(
-    asked: &Url,
-    answer: &Response,
-) -> Error {
-    Error::Health(format!("{asked} answered with {}", answer.status()))
+    let status = answer.status();
+    Err(Error::Health(format!("the health check answered {status}")))
 }
 
 #[cfg(test)]
@@ -104,35 +83,11 @@ mod tests {
     use crate::remote::testing::{moved_to_https, ok, redirect, Seen, TwoWayCore};
     use crate::transport::http::test_authority::{TestAuthority, KNOWN};
 
+    const PLAIN: &str = "http";
+    const SECURE: &str = "https";
+
     fn asked_for(seen: &[Seen]) -> Vec<(&str, &str)> {
         seen.iter().map(|seen| (seen.scheme, seen.path())).collect()
-    }
-
-    #[test]
-    fn only_the_same_place_over_https_is_a_move() {
-        for (address, location, wanted) in [
-            ("http://h", "https://h/v0/health", true),
-            ("http://h", "https://H:443/v0/health", true),
-            ("http://h:80", "https://h/v0/health", true),
-            ("http://h:8080", "https://h:8080/v0/health", true),
-            ("tcp://h:8080", "https://h:8080/v0/health", true),
-            ("http://h/home", "https://h/home/v0/health", true),
-            ("http://h:8080", "https://h/v0/health", false),
-            ("http://h", "https://h:8443/v0/health", false),
-            ("http://h", "https://h.evil/v0/health", false),
-            ("http://h", "//evil/v0/health", false),
-            ("http://h", "http://h/v0/health", false),
-            ("http://h", "https://h/v0/health/", false),
-            ("http://h", "https://h/v0/health?to=x", false),
-            ("http://h", "https://h/login", false),
-            ("http://h/home", "https://h/v0/health", false),
-            ("http://h", "https://me:pw@h/v0/health", false),
-            ("http://h", "/v0/health", false),
-        ] {
-            let asked = health_of(address).unwrap();
-            let is_a_move = secured(&asked, location).is_some();
-            assert_eq!(is_a_move, wanted, "{address} to {location}");
-        }
     }
 
     #[tokio::test]
@@ -157,7 +112,54 @@ mod tests {
         let core = TwoWayCore::start(&KNOWN, |_| ok("{}")).await;
         let plain = core.address(PLAIN);
         assert_eq!(settled_address(&plain).await.unwrap(), plain);
-        assert_eq!(asked_for(&core.seen()), [(PLAIN, HEALTH)]);
+        let wanted = [(PLAIN, HEALTH), (PLAIN, VERSIONS)];
+        assert_eq!(asked_for(&core.seen()), wanted);
+    }
+
+    #[tokio::test]
+    async fn a_proxy_that_redirects_everything_but_health_has_moved() {
+        let _serialised = crate::SOCKET_TESTS.lock().await;
+        let core = TwoWayCore::start(&KNOWN, |seen| match (seen.scheme, seen.path()) {
+            (PLAIN, VERSIONS) => moved_to_https(301, seen),
+            _ => ok("{}"),
+        })
+        .await;
+        let settled = settled_address(&core.address(PLAIN)).await;
+        assert_eq!(settled.unwrap(), core.address(SECURE));
+        let wanted = [(PLAIN, HEALTH), (PLAIN, VERSIONS), (SECURE, HEALTH)];
+        assert_eq!(asked_for(&core.seen()), wanted);
+    }
+
+    #[tokio::test]
+    async fn any_other_answer_about_the_versions_leaves_the_core_on_http() {
+        let _serialised = crate::SOCKET_TESTS.lock().await;
+        let answers: [fn(&Seen) -> String; 5] = [
+            |_| redirect(302, "https://example.invalid/versions"),
+            |_| redirect(302, "/v0/health"),
+            |seen| moved_to_https(303, seen),
+            |_| "HTTP/1.1 401 Unauthorized\r\ncontent-length: 0\r\n\r\n".to_owned(),
+            |_| "HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\n\r\n".to_owned(),
+        ];
+        for answer in answers {
+            let core = TwoWayCore::start(&KNOWN, move |seen| match seen.path() {
+                VERSIONS => answer(seen),
+                _ => ok("{}"),
+            })
+            .await;
+            let plain = core.address(PLAIN);
+            assert_eq!(settled_address(&plain).await.unwrap(), plain);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_core_that_says_nothing_about_its_versions_is_not_settled() {
+        let _serialised = crate::SOCKET_TESTS.lock().await;
+        let core = TwoWayCore::start(&KNOWN, |seen| match seen.path() {
+            VERSIONS => String::new(),
+            _ => ok("{}"),
+        })
+        .await;
+        assert!(settled_address(&core.address(PLAIN)).await.is_err());
     }
 
     #[tokio::test]
@@ -177,7 +179,11 @@ mod tests {
         let core = TwoWayCore::start(&KNOWN, |_| ok("{}")).await;
         let address = core.address(PLAIN).replace("://", "://me:pw@");
         assert_eq!(settled_address(&address).await.unwrap(), address);
-        assert!(!core.seen()[0].has("authorization"));
+        let names_someone = |seen: &Seen| seen.has("authorization");
+        assert_eq!(
+            core.seen().iter().map(names_someone).collect::<Vec<_>>(),
+            [false; 2]
+        );
     }
 
     #[tokio::test]

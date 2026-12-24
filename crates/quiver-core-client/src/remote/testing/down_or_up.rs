@@ -1,42 +1,53 @@
-use std::sync::atomic::{AtomicU16, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use super::{moved_to_https, ok, Seen, TwoWayCore};
-use crate::transport::http::test_authority::KNOWN;
+use crate::transport::http::test_authority::{TestAuthority, KNOWN};
 
-const NO_ANSWER: u16 = 0;
 const MOVED: u16 = 301;
+
+enum OverHttp {
+    Nothing,
+    Serves,
+    RedirectsAllBut(&'static [&'static str]),
+}
 
 pub(crate) struct DownOrUp {
     pub core: TwoWayCore,
-    over_http: Arc<AtomicU16>,
+    over_http: Arc<Mutex<OverHttp>>,
 }
 
 impl DownOrUp {
     pub async fn down() -> Self {
-        let over_http = Arc::new(AtomicU16::new(NO_ANSWER));
+        Self::down_and_known_to(&KNOWN).await
+    }
+
+    pub async fn down_and_known_to(authority: &TestAuthority) -> Self {
+        let over_http = Arc::new(Mutex::new(OverHttp::Nothing));
         let answers = Arc::clone(&over_http);
-        let core = TwoWayCore::start(&KNOWN, move |seen| answer(seen, &answers)).await;
+        let core = TwoWayCore::start(authority, move |seen| {
+            answer(seen, &answers.lock().unwrap())
+        })
+        .await;
         Self { core, over_http }
     }
 
     pub fn goes_down(&self) {
-        self.answers_over_http(NO_ANSWER);
+        *self.over_http.lock().unwrap() = OverHttp::Nothing;
     }
 
     pub fn serves_over_http(&self) {
-        self.answers_over_http(200);
+        *self.over_http.lock().unwrap() = OverHttp::Serves;
     }
 
     pub fn redirects_to_https(&self) {
-        self.answers_over_http(MOVED);
+        self.redirects_to_https_all_but(&[]);
     }
 
-    fn answers_over_http(
+    pub fn redirects_to_https_all_but(
         &self,
-        status: u16,
+        kept: &'static [&'static str],
     ) {
-        self.over_http.store(status, Ordering::Relaxed);
+        *self.over_http.lock().unwrap() = OverHttp::RedirectsAllBut(kept);
     }
 
     pub fn seen(&self) -> Vec<(&'static str, String, bool)> {
@@ -52,11 +63,13 @@ impl DownOrUp {
 
 fn answer(
     seen: &Seen,
-    over_http: &AtomicU16,
+    over_http: &OverHttp,
 ) -> String {
-    match (seen.scheme, over_http.load(Ordering::Relaxed)) {
-        ("http", NO_ANSWER) => String::new(),
-        ("http", MOVED) => moved_to_https(MOVED, seen),
+    match (seen.scheme, over_http) {
+        ("http", OverHttp::Nothing) => String::new(),
+        ("http", OverHttp::RedirectsAllBut(kept)) if !kept.contains(&seen.path()) => {
+            moved_to_https(MOVED, seen)
+        }
         _ => ok("{}"),
     }
 }

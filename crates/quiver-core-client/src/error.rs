@@ -16,8 +16,10 @@ pub enum Error {
         port: u16,
         reason: String,
     },
-    #[error("{0} moved to https")]
-    Moved(String),
+    #[error("the Core moved to https")]
+    Moved,
+    #[error("the Core redirects to https")]
+    MayHaveMoved,
     #[error("the certificate of {host} isn't valid")]
     Certificate { host: String },
     #[error("cannot remove local connection")]

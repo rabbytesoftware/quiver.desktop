@@ -3,33 +3,57 @@ use http::{HeaderMap, HeaderValue, StatusCode};
 use reqwest::redirect::Policy;
 use url::{Position, Url};
 
-use super::is_https;
+use super::{is_https, over_https};
+use crate::Error;
 
 const ARROW_PAGES: &str = "/v0/ui/";
 const MOST_REDIRECTS: usize = 10;
 
-pub(crate) const MOVES: [StatusCode; 4] = [
+const MOVES: [StatusCode; 4] = [
     StatusCode::MOVED_PERMANENTLY,
     StatusCode::FOUND,
     StatusCode::TEMPORARY_REDIRECT,
     StatusCode::PERMANENT_REDIRECT,
 ];
 
-pub(super) fn is_a_move_to_https(
-    core: &str,
+pub(crate) fn same_place_over_https(
+    asked: &Url,
     status: StatusCode,
     headers: &HeaderMap,
-) -> bool {
-    let core = Url::parse(core)
-        .ok()
-        .filter(|core| !is_https(core.as_str()));
-    let location = headers
-        .get(LOCATION)
-        .and_then(|location| Url::parse(location.to_str().ok()?).ok());
-    MOVES.contains(&status)
-        && core.zip(location).is_some_and(|(core, location)| {
-            is_https(location.as_str()) && location.host() == core.host()
-        })
+) -> Option<Url> {
+    let target = target_of_a_move(asked, status, headers)?;
+    over_https(asked).filter(|secure| *secure == target)
+}
+
+pub(super) fn move_to_https(
+    core: &str,
+    asked: &Url,
+    status: StatusCode,
+    headers: &HeaderMap,
+) -> Option<Error> {
+    let core_place = Url::parse(core).ok()?;
+    let is_an_arrow_s = is_an_arrow_s(&core_place, asked);
+    let has_moved = same_place_over_https(asked, status, headers).is_some();
+    if has_moved && !is_an_arrow_s {
+        return Some(Error::Moved);
+    }
+    let target = target_of_a_move(asked, status, headers)?;
+    let leads_to_https =
+        over_https(asked).is_some() && is_https(target.as_str()) && target.host() == asked.host();
+    let may_have_moved = has_moved || (leads_to_https && !is_an_arrow_s);
+    may_have_moved.then_some(Error::MayHaveMoved)
+}
+
+fn target_of_a_move(
+    asked: &Url,
+    status: StatusCode,
+    headers: &HeaderMap,
+) -> Option<Url> {
+    if !MOVES.contains(&status) {
+        return None;
+    }
+    let location = headers.get(LOCATION)?.to_str().ok()?;
+    asked.join(location).ok()
 }
 
 pub(super) fn policy(core: &str) -> Policy {
@@ -151,25 +175,63 @@ mod tests {
         (response.status().as_u16(), location)
     }
 
+    fn leading_to(location: &str) -> HeaderMap {
+        let location = HeaderValue::from_str(location).unwrap();
+        HeaderMap::from_iter([(LOCATION, location)])
+    }
+
     #[test]
-    fn only_a_redirect_of_the_same_host_from_http_to_https_is_a_move() {
-        for (core, status, location, wanted) in [
-            ("http://h:1", 301, "https://h/v0/arrow", true),
-            ("http://h", 302, "https://H:8443/", true),
-            ("http://h", 307, "https://h", true),
-            ("http://h", 308, "https://h/x", true),
-            ("http://h", 303, "https://h/x", false),
-            ("http://h", 200, "https://h/x", false),
-            ("http://h", 301, "https://other/x", false),
-            ("http://h", 301, "http://h/x", false),
-            ("http://h", 301, "/x", false),
-            ("https://h", 301, "https://h/x", false),
+    fn only_the_same_place_over_https_is_a_move() {
+        for (asked, location, wanted) in [
+            ("http://h/a", "https://h/a", true),
+            ("http://h/a", "https://H:443/a", true),
+            ("http://h:80/a", "https://h/a", true),
+            ("http://h:8080/a", "https://h:8080/a", true),
+            ("http://h/home/a?b=c", "https://h/home/a?b=c", true),
+            ("http://h:8080/a", "https://h/a", false),
+            ("http://h/a", "https://h:8443/a", false),
+            ("http://h/a", "https://h.evil/a", false),
+            ("http://h/a", "//evil/a", false),
+            ("http://h/a", "http://h/a", false),
+            ("http://h/a", "https://h/a/", false),
+            ("http://h/a", "https://h/a?to=x", false),
+            ("http://h/a", "https://h/login", false),
+            ("http://h/home/a", "https://h/a", false),
+            ("http://h/a", "https://me:pw@h/a", false),
+            ("http://h/a", "/a", false),
+            ("https://h/a", "https://h/a", false),
         ] {
-            let mut headers = HeaderMap::new();
-            headers.insert(LOCATION, HeaderValue::from_str(location).unwrap());
-            let status = StatusCode::from_u16(status).unwrap();
-            let is_a_move = is_a_move_to_https(core, status, &headers);
-            assert_eq!(is_a_move, wanted, "{core} {status} {location}");
+            let asked = Url::parse(asked).unwrap();
+            let headers = leading_to(location);
+            for status in MOVES {
+                let secure = same_place_over_https(&asked, status, &headers);
+                assert_eq!(secure.is_some(), wanted, "{asked} to {location}");
+            }
+            let see_other = same_place_over_https(&asked, StatusCode::SEE_OTHER, &headers);
+            assert_eq!(see_other, None);
+        }
+    }
+
+    #[test]
+    fn a_redirect_to_https_on_the_same_host_is_no_answer_unless_an_arrow_leads_elsewhere() {
+        const MOVED: &str = "the Core moved to https";
+        const MAYBE: &str = "the Core redirects to https";
+        for (path, location, wanted) in [
+            ("/v0/arrow", "https://h/home/v0/arrow", Some(MOVED)),
+            ("/v0/arrow", "https://h:8443/home/v0/arrow", Some(MAYBE)),
+            ("/v0/arrow", "https://h/login", Some(MAYBE)),
+            ("/v0/arrow", "https://other/home/v0/arrow", None),
+            ("/v0/arrow", "http://h/login", None),
+            ("/v0/ui/chat/a", "https://h/home/v0/ui/chat/a", Some(MAYBE)),
+            ("/v0/ui/chat/a", "https://h:8443/", None),
+            ("/v0/ui/chat/a", "https://h/home/v0/ui/chat/b", None),
+        ] {
+            let core = "http://h/home";
+            let asked = Url::parse(&format!("{core}{path}")).unwrap();
+            let status = StatusCode::FOUND;
+            let error = move_to_https(core, &asked, status, &leading_to(location));
+            let said = error.map(|error| error.to_string());
+            assert_eq!(said.as_deref(), wanted, "{path} to {location}");
         }
     }
 

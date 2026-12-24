@@ -2,6 +2,7 @@ use futures_util::future::join_all;
 
 use super::*;
 use crate::remote::testing::{Book, DownOrUp};
+use crate::transport::http::test_authority::TestAuthority;
 
 type Told = (&'static str, String, bool);
 
@@ -23,7 +24,10 @@ fn arrows(method: &str) -> Request<Vec<u8>> {
 
 impl Asking {
     async fn a_computer_that_is_down() -> Self {
-        let computer = DownOrUp::down().await;
+        Self::about(DownOrUp::down().await)
+    }
+
+    fn about(computer: DownOrUp) -> Self {
         let book = Arc::new(Book::default());
         let address = format!("{}/", computer.core.address("http"));
         let transport = SettlingTransport::new(address, "secret".into(), book.clone());
@@ -55,6 +59,10 @@ fn health(scheme: &'static str) -> Told {
     (scheme, "/v0/health".to_owned(), false)
 }
 
+fn versions() -> Told {
+    ("http", "/versions".to_owned(), false)
+}
+
 fn with_token(scheme: &'static str) -> Told {
     (scheme, "/v0/arrow".to_owned(), true)
 }
@@ -74,6 +82,7 @@ async fn a_core_that_was_down_is_used_over_http_once_it_answers_there() {
         health("http"),
         health("http"),
         health("http"),
+        versions(),
         with_token("http"),
         with_token("http"),
     ];
@@ -111,9 +120,9 @@ async fn a_core_that_begins_to_redirect_gets_the_next_token_over_https() {
     assert_eq!(asking.ask().await.unwrap(), 200);
     let wanted = [
         health("http"),
+        versions(),
         with_token("http"),
         with_token("http"),
-        health("http"),
         health("https"),
         with_token("https"),
         with_token("https"),
@@ -128,7 +137,7 @@ async fn what_changes_something_is_not_sent_twice_when_the_core_begins_to_redire
     let asking = Asking::a_core_over_http().await;
     asking.computer.redirects_to_https();
     let refused = asking.transport.request(arrows("POST")).await;
-    assert!(matches!(refused, Err(Error::Moved(_))), "{refused:?}");
+    assert!(matches!(refused, Err(Error::Moved)), "{refused:?}");
     assert_eq!(asking.ask().await.unwrap(), 200);
     assert_eq!(asking.computer.seen(), moved_after_one_refusal("/v0/arrow"));
 }
@@ -136,9 +145,9 @@ async fn what_changes_something_is_not_sent_twice_when_the_core_begins_to_redire
 fn moved_after_one_refusal(path: &str) -> [Told; 6] {
     [
         health("http"),
+        versions(),
         with_token("http"),
         ("http", path.to_owned(), true),
-        health("http"),
         health("https"),
         with_token("https"),
     ]
@@ -150,7 +159,7 @@ async fn a_stream_that_is_redirected_settles_the_address_again() {
     let asking = Asking::a_core_over_http().await;
     asking.computer.redirects_to_https();
     let refused = asking.transport.request_stream(arrows("POST"), A_WHILE);
-    assert!(matches!(refused.await.err(), Some(Error::Moved(_))));
+    assert!(matches!(refused.await.err(), Some(Error::Moved)));
     assert_eq!(asking.ask().await.unwrap(), 200);
     assert_eq!(asking.computer.seen(), moved_after_one_refusal("/v0/arrow"));
 }
@@ -160,9 +169,83 @@ async fn a_refused_websocket_settles_the_address_again() {
     let _serialised = crate::SOCKET_TESTS.lock().await;
     let asking = Asking::a_core_over_http().await;
     asking.computer.redirects_to_https();
-    assert!(asking.transport.open_ws("/v0/ws").await.is_err());
+    let refused = asking.transport.open_ws("/v0/ws").await.err();
+    assert!(matches!(refused, Some(Error::Moved)), "{refused:?}");
     assert_eq!(asking.ask().await.unwrap(), 200);
     assert_eq!(asking.computer.seen(), moved_after_one_refusal("/v0/ws"));
+}
+
+#[tokio::test]
+async fn a_proxy_that_leaves_health_on_http_never_sees_the_token_there() {
+    let _serialised = crate::SOCKET_TESTS.lock().await;
+    let asking = Asking::a_computer_that_is_down().await;
+    asking.computer.redirects_to_https_all_but(&["/v0/health"]);
+    assert_eq!(asking.ask().await.unwrap(), 200);
+    let wanted = [
+        health("http"),
+        versions(),
+        health("https"),
+        with_token("https"),
+    ];
+    assert_eq!(asking.computer.seen(), wanted);
+    assert_eq!(asking.moves(), [asking.computer.core.address("https")]);
+}
+
+const BOTH_QUESTIONS: &[&str] = &["/v0/health", "/versions"];
+
+#[tokio::test]
+async fn a_redirect_of_any_request_is_as_good_as_one_of_health() {
+    let _serialised = crate::SOCKET_TESTS.lock().await;
+    let asking = Asking::a_computer_that_is_down().await;
+    asking.computer.redirects_to_https_all_but(BOTH_QUESTIONS);
+    assert_eq!(asking.ask().await.unwrap(), 200);
+    let wanted = [
+        health("http"),
+        versions(),
+        with_token("http"),
+        health("https"),
+        with_token("https"),
+    ];
+    assert_eq!(asking.computer.seen(), wanted);
+    assert_eq!(asking.moves(), [asking.computer.core.address("https")]);
+}
+
+#[tokio::test]
+async fn a_core_that_moved_is_not_asked_over_http_again_while_https_does_not_answer() {
+    let _serialised = crate::SOCKET_TESTS.lock().await;
+    let stranger = TestAuthority::new();
+    let asking = Asking::about(DownOrUp::down_and_known_to(&stranger).await);
+    asking.computer.redirects_to_https_all_but(BOTH_QUESTIONS);
+    for _ in 0..3 {
+        assert!(matches!(asking.ask().await, Err(Error::Tls { .. })));
+    }
+    let wanted = [health("http"), versions(), with_token("http")];
+    assert_eq!(asking.computer.seen(), wanted);
+    assert_eq!(asking.moves(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn an_arrow_that_redirects_its_own_page_moves_nothing_and_is_not_asked_twice() {
+    const KEPT: &[&str] = &["/v0/health", "/versions", "/v0/arrow"];
+    let _serialised = crate::SOCKET_TESTS.lock().await;
+    let asking = Asking::a_computer_that_is_down().await;
+    asking.computer.redirects_to_https_all_but(KEPT);
+    let page = Request::builder()
+        .uri("quiver://localhost/v0/ui/chat/a")
+        .body(Vec::new())
+        .unwrap();
+    let refused = asking.transport.request(page).await;
+    assert!(matches!(refused, Err(Error::MayHaveMoved)), "{refused:?}");
+    assert_eq!(asking.ask().await.unwrap(), 200);
+    let wanted = [
+        health("http"),
+        versions(),
+        ("http", "/v0/ui/chat/a".to_owned(), true),
+        health("http"),
+        versions(),
+        with_token("http"),
+    ];
+    assert_eq!(asking.computer.seen(), wanted);
 }
 
 #[tokio::test]
@@ -183,7 +266,7 @@ fn settled_on(used: &Arc<HttpTransport>) -> SettlingTransport {
     assert!(attempt.clone().now_or_never().is_some());
     let book = Arc::new(Book::default());
     let transport = SettlingTransport::new("http://h".into(), "secret".into(), book);
-    *transport.attempt.lock().unwrap() = Some(attempt);
+    transport.known.lock().unwrap().attempt = Some(attempt);
     transport
 }
 
@@ -200,6 +283,6 @@ fn only_an_address_over_http_that_failed_itself_is_settled_again() {
     ] {
         let transport = settled_on(settled);
         transport.look_at(used, answer).ok();
-        assert_eq!(transport.attempt.lock().unwrap().is_some(), is_kept);
+        assert_eq!(transport.known.lock().unwrap().attempt.is_some(), is_kept);
     }
 }

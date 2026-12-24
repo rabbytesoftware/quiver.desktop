@@ -369,10 +369,14 @@ Supersedes 2026-11-10. From the RFC of the new look:
 
 ## 2026-12-24 — A remote Core that moved from http to https
 
-- Before Quiver sends anything secret to an `http` or `tcp` remote, it asks `<address>/v0/health` without a token and
-  without following a redirect. That happens when a remote is added, before the pairing code is sent, and whenever
+- Before Quiver sends anything secret to an `http` or `tcp` remote, it asks two things without a token and without
+  following a redirect: `<address>/v0/health`, and when that answers over http, `<address>/versions`. Nothing else goes
+  out until the address is settled. That happens when a remote is added, before the pairing code is sent, and whenever
   Quiver connects to a saved one, before its token is sent. `settled_address` in
   `quiver-core-client/src/remote/address.rs` decides.
+- `/versions` is asked because many proxies leave the health check on http and redirect everything else. Core answers it
+  without a login and counts it for nothing: its only limit is on redeeming pairing codes. A 401, a 404 or any other
+  answer about the versions leaves the Core on http.
 - One answer moves a remote: a 301, 302, 307 or 308 to the same address over https. The host and the path must be the
   same. The port is 443 when the old address had the default one, else the same port. Then the health check must succeed
   over https with a valid certificate. The https address is used and saved before the token goes out, and nothing brings
@@ -383,14 +387,20 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - Settling belongs to the transport of a saved `http` remote (`remote/settling_transport.rs`). Every request waits for
   it, requests that come together share one try, and the next request after a failed try starts another. So the streams
   that reconnect by themselves bring the connection back, and none of their tries carries a token before the address is
-  settled. After any error over http its address is settled again before the next token. An https address is never asked
-  over http again.
-- A Core can begin to redirect while Quiver is connected. The request that meets the redirect has carried its token over
-  http, and nothing can take that back; the next one asks for health without a token first. `HttpTransport` refuses a
-  301, 302, 307 or 308 from http to https on the same host with `Error::Moved`, for whole answers and streams, so the
-  https address never reaches a page either. A request that changes nothing is then sent once more to the settled
-  address. One that changes something isn't: an arrow's page may have done its work before it redirected.
-- A refused WebSocket upgrade counts as an error too, whatever the reason: the health check it costs is cheap.
+  settled. An https address is never asked over http again.
+- A Core can begin to redirect while Quiver is connected, and a proxy can redirect only some paths. The request that
+  meets the redirect has carried its token over http, and nothing can take that back. `HttpTransport` refuses the
+  answer with `Error::Moved`, for whole answers, streams and WebSocket upgrades. From then on that connection asks only
+  the https address for health, and sends no token before it answers there. While it doesn't, the remote stays
+  unreachable, until it is connected to anew.
+- A request that changes nothing is then sent once more, but only over https. One that changes something isn't: it may
+  have done its work before it was redirected.
+- A redirect of Core's own paths to https on the same host but another port or path is refused with
+  `Error::MayHaveMoved`. The address is settled again, and nothing is concluded from it.
+- An arrow's page under `/v0/ui/` may redirect to an https service of its own, so such a redirect goes to the page.
+  Only the requested address itself over https counts there too, as `MayHaveMoved`: an arrow that redirects its own
+  pages must not take the whole connection to an https that nobody serves.
+- Any other error over http has the address settled again before the next token: the two questions it costs are cheap.
 - The transport hands a new address to an `AddressBook`. The manager's one saves it before the token goes out, and tells
   the screens once no switch is under way, so they get the right active connection. `SavedRemotes` owns the saved
   remotes and the lock every change of them is made under, because this one can come at any moment.

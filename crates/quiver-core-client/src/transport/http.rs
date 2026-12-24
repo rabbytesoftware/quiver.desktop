@@ -19,12 +19,14 @@ use ::http::{self, Request, Response};
 use async_trait::async_trait;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
+use tokio_tungstenite::tungstenite;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use url::Url;
 
 pub(crate) use certificate::named;
 pub(crate) use failure::failure;
 use limits::{Limits, SHIPPED};
-pub(crate) use web_address::{is_https, web_address};
+pub(crate) use web_address::{is_https, over_https, web_address};
 pub(crate) use web_client::web_client;
 
 use super::{AsyncReadWrite, Error, StreamResponse, Transport, WsStream, STREAM_BUFFER};
@@ -119,10 +121,25 @@ impl HttpTransport {
         &self,
         answer: &reqwest::Response,
     ) -> Result<(), Error> {
-        if redirects::is_a_move_to_https(&self.base_url, answer.status(), answer.headers()) {
-            return Err(Error::Moved(self.base_url.clone()));
-        }
-        Ok(())
+        let (asked, status) = (answer.url(), answer.status());
+        redirects::move_to_https(&self.base_url, asked, status, answer.headers())
+            .map_or(Ok(()), Err)
+    }
+
+    fn refused_upgrade(
+        &self,
+        path: &str,
+        error: &tungstenite::Error,
+    ) -> Error {
+        let refused = Error::Protocol(error.to_string());
+        let tungstenite::Error::Http(answer) = error else {
+            return refused;
+        };
+        let Ok(asked) = Url::parse(&self.url(path)) else {
+            return refused;
+        };
+        redirects::move_to_https(&self.base_url, &asked, answer.status(), answer.headers())
+            .unwrap_or(refused)
     }
 
     fn auth_header(&self) -> Option<String> {
@@ -269,7 +286,7 @@ impl Transport for HttpTransport {
         // want: no custom roots, no verification turned off.
         let (ws, _) = tokio_tungstenite::client_async_tls_with_config(request, boxed, None, None)
             .await
-            .map_err(|e| Error::Protocol(e.to_string()))?;
+            .map_err(|error| self.refused_upgrade(path, &error))?;
         Ok(ws)
     }
 }

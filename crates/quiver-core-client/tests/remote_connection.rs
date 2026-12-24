@@ -39,7 +39,6 @@ async fn version_negotiation_picks_supported_version() {
             }
             }
         })))
-        .expect(1)
         .mount(&server)
         .await;
 
@@ -47,13 +46,25 @@ async fn version_negotiation_picks_supported_version() {
         "id".into(),
         "name".into(),
         server.uri(),
-        "".into(),
+        "secret".into(),
         Arc::new(NoBook),
     )
     .await
     .unwrap();
 
     assert_eq!(conn.config().api_version, "v0");
-
-    drop(server);
+    let asked = server.received_requests().await.unwrap();
+    let asked: Vec<(&str, bool)> = asked
+        .iter()
+        .map(|request| {
+            let has_token = request.headers.contains_key("authorization");
+            (request.url.path(), has_token)
+        })
+        .collect();
+    let wanted = [
+        ("/v0/health", false),
+        ("/versions", false),
+        ("/versions", true),
+    ];
+    assert_eq!(asked, wanted);
 }

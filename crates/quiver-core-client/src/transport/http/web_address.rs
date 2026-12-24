@@ -1,5 +1,6 @@
 use url::Url;
 
+const PLAIN: &str = "http";
 const SECURE: &str = "https";
 
 pub(crate) fn web_address(address: &str) -> String {
@@ -12,6 +13,15 @@ pub(crate) fn web_address(address: &str) -> String {
         scheme => scheme,
     };
     format!("{scheme}://{place}")
+}
+
+pub(crate) fn over_https(place: &Url) -> Option<Url> {
+    if place.scheme() != PLAIN {
+        return None;
+    }
+    let mut secure = place.clone();
+    secure.set_scheme(SECURE).ok()?;
+    Some(secure)
 }
 
 pub(crate) fn is_https(address: &str) -> bool {
@@ -34,6 +44,20 @@ mod tests {
         ] {
             assert_eq!(web_address(address), wanted);
             assert_eq!(is_https(address), secure, "{address}");
+        }
+    }
+
+    #[test]
+    fn only_a_place_over_http_has_one_over_https() {
+        for (place, wanted) in [
+            ("http://h/a?b", Some("https://h/a?b")),
+            ("http://h:80/", Some("https://h/")),
+            ("http://h:8080/", Some("https://h:8080/")),
+            ("https://h/", None),
+            ("ws://h/", None),
+        ] {
+            let secure = over_https(&Url::parse(place).unwrap());
+            assert_eq!(secure.as_ref().map(Url::as_str), wanted);
         }
     }
 }

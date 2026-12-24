@@ -81,6 +81,10 @@ A web engine does nothing useful with a redirect from a custom scheme, so the ha
 - A redirect to another site follows the rule for links, so it opens in the browser. The page it came from shows that
   site's address as a link. For anything but a page load the answer is a 502.
 - A 301, 302 or 303 is asked for again with `GET`. A 307 or 308 keeps the method and the body.
+- One redirect never reaches the page. When a remote Core is connected over http and the page's own address is redirected
+  to itself over https, Quiver settles the Core's address again, because a proxy in front of the Core may have moved it.
+  The page gets the final answer if the Core is found over https, else a 502. A redirect to any other https address, on
+  the same host too, is another site as above.
 
 A remote connection's transport hands an arrow's redirect on instead of following it (`transport/http/redirects.rs`).
 quiver.core's own redirects are followed only on the same scheme, host and port, so the token and the request stay
