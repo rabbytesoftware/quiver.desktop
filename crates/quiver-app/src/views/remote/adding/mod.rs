@@ -85,13 +85,24 @@ impl Adding {
             return self.form.set_name(&text);
         }
         if *field == self.url {
-            return self.form.set_url(&text);
+            self.form.set_url(&text);
+            return self.show_code(window, cx);
         }
         self.form.code = PairingCode::typed(&text);
+        self.show_code(window, cx);
+    }
+
+    fn show_code(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let digits = self.form.code.digits().to_owned();
-        if text != digits {
-            field.update(cx, |field, cx| field.set_value(digits, window, cx));
-        }
+        self.code.update(cx, |field, cx| {
+            if field.value() != digits {
+                field.set_value(digits, window, cx);
+            }
+        });
     }
 
     fn go_on(
@@ -148,6 +159,14 @@ impl Adding {
     ) {
         self.form.back();
         cx.notify();
+    }
+
+    #[cfg(test)]
+    pub fn code_shown(
+        &self,
+        cx: &App,
+    ) -> String {
+        self.code.read(cx).value().to_string()
     }
 
     fn first_field(&self) -> &Entity<InputState> {

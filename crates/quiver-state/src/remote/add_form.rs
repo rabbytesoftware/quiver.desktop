@@ -39,6 +39,9 @@ impl AddConnectionForm {
         &mut self,
         url: &str,
     ) {
+        if self.url != url {
+            self.code = PairingCode::default();
+        }
         self.url = url.to_owned();
         self.found = None;
         self.checking = None;
@@ -218,6 +221,18 @@ mod tests {
         assert_eq!((form.submit(), form.is_adding()), (None, true));
         form.refused();
         assert_eq!(form.submit(), wanted);
+    }
+
+    #[test]
+    fn a_code_is_never_sent_to_another_address() {
+        for (typed, wanted) in [("https://home:9", "123456"), ("https://other", "")] {
+            let mut form = filled();
+            form.set_url("https://home:9");
+            form.code = PairingCode::typed("123456");
+            form.back();
+            form.set_url(typed);
+            assert_eq!(form.code.digits(), wanted, "{typed}");
+        }
     }
 
     #[test]

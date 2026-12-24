@@ -260,6 +260,24 @@ async fn a_host_is_added_with_the_keyboard_alone(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+async fn another_address_empties_the_code(cx: &mut TestAppContext) {
+    let mut open = OpenRemote::new(cx);
+    open.press("remote.add");
+    open.type_text("Cellar");
+    open.press("remote.add.url");
+    open.type_text("http://cellar:7420");
+    open.press("remote.add.continue");
+    open.address_is_checked().await;
+    open.type_text("481920");
+    open.press("remote.add.back");
+    open.press("remote.add.url");
+    open.type_text("0");
+    let dialog = open.adding();
+    let code = dialog.read_with(open.cx, |dialog, cx| dialog.code_shown(cx));
+    assert_eq!(code, "");
+}
+
+#[gpui::test]
 async fn an_address_that_refuses_keeps_the_dialog_open(cx: &mut TestAppContext) {
     let mut open = OpenRemote::new(cx);
     open.backend.refuse_the_certificate_of("cellar");
