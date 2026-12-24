@@ -186,10 +186,11 @@ Everything that moves goes through `quiver-ui/src/motion`, and no view asks by i
 - A `Glide` is read and sent off at a `Moment`, which has the time and the wanted motion. With less motion it is where it
   belongs at every moment, also when it was on its way.
 - `glided`, `followed` and `entered` make the moment themselves. What the fingers hold follows them either way.
-- `repeating` draws what blinks, or its still form.
+- `Repeated` names what repeats and says which of it is essential: the spinner (`Spinner`) and the bar without a number
+  (`UnknownProgress`) keep their steps, because they are the only sign that work goes on. The dots of a running arrow
+  (`RunningDots`) stand on their first frame. `repeating` and `SpinnerClock` ask it.
 - `HostPanes::slides_for` says how long a list that leaves is waited for.
-- A progress with a number shows each new number at once. The spinner and the bar without a number keep their steps,
-  because they are the only sign that work goes on.
+- A progress with a number shows each new number at once.
 
 ## Starting the app
 

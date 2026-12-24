@@ -2,21 +2,22 @@ use std::time::Duration;
 
 use gpui::{Animation, AnimationExt, AnyElement, App, ElementId, IntoElement};
 
-use crate::motion::wanted_motion::WantedMotion;
+use crate::motion::repeated::Repeated;
 
 pub(crate) fn repeating<E: IntoElement + 'static>(
+    what: Repeated,
     still: E,
     id: ElementId,
     period: Duration,
     draw: impl Fn(E, f32) -> E + 'static,
     cx: &App,
 ) -> AnyElement {
-    match WantedMotion::of(cx) {
-        WantedMotion::Reduced => still.into_any_element(),
-        WantedMotion::Full => still
-            .with_animation(id, Animation::new(period).repeat(), draw)
-            .into_any_element(),
+    if !what.goes_on(cx) {
+        return still.into_any_element();
     }
+    still
+        .with_animation(id, Animation::new(period).repeat(), draw)
+        .into_any_element()
 }
 
 #[cfg(test)]
@@ -27,6 +28,7 @@ mod tests {
     use gpui::{div, Context, Render, TestAppContext, Window};
 
     use super::*;
+    use crate::motion::wanted_motion::WantedMotion;
 
     const PERIOD: Duration = Duration::from_secs(1);
 
@@ -45,7 +47,14 @@ mod tests {
                 steps.set(steps.get() + 1);
                 still
             };
-            repeating(div(), "loop".into(), PERIOD, draw, cx)
+            repeating(
+                Repeated::RunningDots,
+                div(),
+                "loop".into(),
+                PERIOD,
+                draw,
+                cx,
+            )
         }
     }
 

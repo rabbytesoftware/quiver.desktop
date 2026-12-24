@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use gpui::Context;
 
+use crate::motion::repeated::Repeated;
 use crate::spinners::dot_grid::Dots;
 use crate::spinners::spinner_clock;
 use crate::spinners::sprite::Sprite;
@@ -28,7 +29,7 @@ impl Playback {
             return Dots::default();
         };
         let elapsed = cx.background_executor().now() - self.started;
-        spinner_clock::wake(cx.entity_id(), cx);
+        spinner_clock::wake(Repeated::Spinner, cx.entity_id(), cx);
         sprite.frame_at(elapsed)
     }
 }

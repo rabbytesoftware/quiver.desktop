@@ -2,6 +2,8 @@ use std::time::{Duration, Instant};
 
 use gpui::{App, EntityId, Global, Task};
 
+use crate::motion::repeated::Repeated;
+
 pub(crate) const STEP: Duration = Duration::from_millis(90);
 
 pub(crate) struct SpinnerClock {
@@ -19,9 +21,13 @@ pub(crate) fn aligned_now(cx: &mut App) -> Instant {
 }
 
 pub(crate) fn wake(
+    what: Repeated,
     playback: EntityId,
     cx: &mut App,
 ) {
+    if !what.goes_on(cx) {
+        return;
+    }
     let now = cx.background_executor().now();
     let epoch = epoch(cx);
     let clock = cx.global_mut::<SpinnerClock>();

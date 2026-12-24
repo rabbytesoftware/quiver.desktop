@@ -3,6 +3,7 @@ use std::time::Duration;
 use gpui::prelude::*;
 use gpui::{div, px, App, Div, ElementId, Hsla, Window};
 
+use crate::motion::repeated::Repeated;
 use crate::motion::repeating::repeating;
 use crate::spinners::dot_grid::{dot_grid, dots_from_bits, Dots};
 use crate::spinners::flicker_spinner::FlickerSpinner;
@@ -68,6 +69,7 @@ impl RenderOnce for StatusGlyph {
                 still(dots_from_bits(&ARROW_UP), size, color).into_any_element()
             }
             GlyphKind::Running => repeating(
+                Repeated::RunningDots,
                 still(running_dots(0.0), size, color),
                 self.id,
                 Duration::from_secs_f32(RUN_PERIOD),
