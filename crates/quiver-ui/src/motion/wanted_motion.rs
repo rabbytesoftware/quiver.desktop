@@ -20,6 +20,9 @@ impl WantedMotion {
         self,
         cx: &mut App,
     ) {
+        if Self::of(cx) == self {
+            return;
+        }
         cx.set_global(self);
         cx.refresh_windows();
     }
