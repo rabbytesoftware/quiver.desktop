@@ -1,8 +1,13 @@
 use std::collections::BTreeMap;
 use std::sync::mpsc;
 
+use tokio::sync::oneshot;
+
+use crate::domain::VariableType;
 use crate::saved_settings::tests::rig::*;
-use crate::saved_settings::{SaveOutcome, SavedHost, SavedSettings, Secrets, NOTHING};
+use crate::saved_settings::{
+    SaveOutcome, SavedArrow, SavedHost, SavedSettings, Secrets, UnsavedValues, NOTHING,
+};
 use crate::Error;
 
 #[test]
@@ -208,4 +213,92 @@ fn an_old_secret_stays_until_the_file_names_the_new_one() {
     *rig.file.lock() = before;
     let old = rig.secrets.get(&rig.account(HOST, GAME));
     assert_eq!(old, Ok(Some("one".into())));
+}
+
+fn was_ordinary() -> Rig {
+    let rig = rig();
+    let ordinary = variable("TOKEN", VariableType::String, None);
+    rig.save(&ordinary, "one").unwrap();
+    rig
+}
+
+#[test]
+fn a_value_that_became_sensitive_stays_in_the_file_until_the_keychain_has_it() {
+    let rig = was_ordinary();
+    let before = rig.saved.of(HOST, GAME);
+    let file = rig.file.clone();
+    let (tell, told) = mpsc::channel();
+    rig.secrets.before_next_use(move || {
+        tell.send(file.lock()[HOST]["arrows"][GAME].clone())
+            .unwrap()
+    });
+    rig.secrets.refuse();
+    rig.protect();
+    let during: SavedArrow = serde_json::from_value(told.recv().unwrap()).unwrap();
+    assert_eq!((&during, &rig.saved.of(HOST, GAME)), (&before, &before));
+    assert!(rig.saved.store().read(UnsavedValues::is_empty));
+    let sent = Ok(values(&[("TOKEN", "one")]));
+    assert_eq!(rig.for_run(GAME, &[token()]), sent);
+    rig.until_nothing_is_written();
+    rig.secrets.accept();
+    rig.protect();
+    let kept = BTreeMap::from([token_of(GAME, "one")]);
+    assert_eq!(rig.kept_secrets(), kept);
+    assert_eq!(rig.saved.of(HOST, GAME).values, BTreeMap::new());
+}
+
+#[test]
+fn a_value_that_became_sensitive_stays_when_the_file_fails() {
+    let rig = was_ordinary();
+    let before = rig.file.lock().clone();
+    let file = rig.file.clone();
+    rig.secrets.before_next_use(move || {
+        file.lock().insert(HOST.into(), "broken".into());
+    });
+    let name = secret(GAME, "TOKEN");
+    let moving = async { rig.saved.protect(&name).unwrap().unwrap().await };
+    let ended = rig.wait(moving).unwrap();
+    assert!(matches!(ended, Err(Error::SettingsFile(_))));
+    assert!(rig.saved.store().read(UnsavedValues::is_empty));
+    *rig.file.lock() = before;
+    let sent = Ok(values(&[("TOKEN", "one")]));
+    assert_eq!(rig.for_run(GAME, &[token()]), sent);
+}
+
+#[test]
+fn a_newer_value_is_never_replaced_by_the_one_that_became_sensitive() {
+    let rig = was_ordinary();
+    let saved = rig.saved.clone();
+    rig.secrets.before_next_use(move || {
+        let save = async { saved.store_secret(&secret(GAME, "TOKEN"), "new").await };
+        tokio::runtime::Handle::current().block_on(save).unwrap();
+    });
+    rig.protect();
+    let kept = BTreeMap::from([token_of(GAME, "new")]);
+    assert_eq!(rig.kept_secrets(), kept);
+}
+
+#[test]
+fn a_silent_deletion_does_not_hold_up_a_value_that_became_sensitive() {
+    let rig = was_ordinary();
+    rig.save_on(HOST, OTHER, &token(), "two").unwrap();
+    rig.clean();
+    rig.saved.forget(HOST, OTHER).unwrap();
+    let (open, is_open) = oneshot::channel();
+    let (answer, answered) = mpsc::channel::<()>();
+    rig.secrets.before_next_use(move || {
+        open.send(()).unwrap();
+        answered.recv().ok();
+    });
+    let name = secret(GAME, "TOKEN");
+    rig.wait(async {
+        let cleaned = rig.saved.clean_up(HOST);
+        is_open.await.unwrap();
+        let moving = rig.saved.protect(&name).unwrap().unwrap();
+        moving.await.unwrap().unwrap();
+        answer.send(()).unwrap();
+        cleaned.await.unwrap();
+    });
+    let kept = BTreeMap::from([token_of(GAME, "one")]);
+    assert_eq!(rig.kept_secrets(), kept);
 }

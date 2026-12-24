@@ -2,6 +2,7 @@ mod accounts;
 mod cleaning;
 #[cfg(any(test, feature = "testing"))]
 mod memory_secrets;
+mod protecting;
 mod reading;
 mod secret_name;
 mod secrets;

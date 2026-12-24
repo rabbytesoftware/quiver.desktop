@@ -117,13 +117,13 @@ fn a_value_that_became_sensitive_leaves_the_file_with_the_next_run() {
     let rig = rig();
     let ordinary = variable("TOKEN", VariableType::String, None);
     rig.save(&ordinary, "hunter2").unwrap();
-    assert_eq!(
-        rig.for_run(GAME, &[token()]),
-        Ok(values(&[("TOKEN", "hunter2")]))
-    );
+    let sent = Ok(values(&[("TOKEN", "hunter2")]));
+    assert_eq!(rig.for_run(GAME, &[token()]), sent);
+    rig.until_nothing_is_written();
     let kept = BTreeMap::from([token_of(GAME, "hunter2")]);
     assert_eq!(rig.kept_secrets(), kept);
     assert_eq!(rig.saved.of(HOST, GAME).values, BTreeMap::new());
+    assert_eq!(rig.for_run(GAME, &[token()]), sent);
 }
 
 #[test]
@@ -149,17 +149,6 @@ fn a_file_that_cannot_be_read_is_never_overwritten() {
         Err(Error::SettingsFile(_))
     ));
     assert_eq!(rig.file.lock().get(HOST), Some(&json!("broken")));
-}
-
-#[test]
-fn a_newer_value_is_never_replaced_by_the_one_that_became_sensitive() {
-    let rig = rig();
-    let ordinary = variable("TOKEN", VariableType::String, None);
-    rig.save(&ordinary, "old").unwrap();
-    rig.for_run(GAME, &[token()]).unwrap();
-    rig.save_token(GAME, "new");
-    let kept = BTreeMap::from([token_of(GAME, "new")]);
-    assert_eq!(rig.kept_secrets(), kept);
 }
 
 #[test]

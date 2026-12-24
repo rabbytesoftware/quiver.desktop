@@ -7,6 +7,7 @@ use tokio::runtime::{Builder, Runtime};
 use crate::domain::{ArrowVariable, ConsentPermission, DownloadJob, VariableType, INTERNET};
 use crate::saved_settings::{
     MemorySecrets, MemorySettingsFile, SaveOutcome, SavedSettings, SecretName, SettingsFile,
+    UnsavedValues,
 };
 
 pub(crate) const HOST: &str = "local";
@@ -118,6 +119,19 @@ impl Rig {
     pub(crate) fn clean(&self) {
         self.wait(async { self.saved.clean_up_every_host().await })
             .unwrap();
+    }
+
+    pub(crate) fn protect(&self) {
+        let name = secret(GAME, "TOKEN");
+        let moving = async { self.saved.protect(&name).unwrap().unwrap().await };
+        self.wait(moving).unwrap().unwrap();
+    }
+
+    pub(crate) fn until_nothing_is_written(&self) {
+        let mut changes = self.saved.store().subscribe();
+        while !self.saved.store().read(UnsavedValues::is_empty) {
+            self.wait(changes.changed()).unwrap();
+        }
     }
 
     pub(crate) fn kept_secrets(&self) -> BTreeMap<SecretName, String> {

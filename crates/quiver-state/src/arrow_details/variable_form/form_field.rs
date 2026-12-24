@@ -20,7 +20,8 @@ fn secret_state(
     if settings.is_for_next_run(name) {
         return SecretState::ForNextRun;
     }
-    match saved.accounts.contains_key(&name.variable) {
+    let is_in_file = saved.values.contains_key(&name.variable);
+    match is_in_file || saved.accounts.contains_key(&name.variable) {
         true => SecretState::Saved,
         false => SecretState::Empty,
     }
@@ -109,6 +110,9 @@ mod tests {
         let token = variable("TOKEN", VariableType::String, Some("x"), true);
         let key = variable("KEY", VariableType::String, None, true);
         let pin = variable("PIN", VariableType::Number, None, true);
+        let was_ordinary = variable("SEED", VariableType::String, None, false);
+        saved.save(HOST, GAME, &was_ordinary, "1").await.unwrap();
+        let seed = variable("SEED", VariableType::String, None, true);
         saved.save(HOST, GAME, &slots, "8").await.unwrap();
         saved.save(HOST, GAME, &token, "hunter2").await.unwrap();
         secrets.refuse();
@@ -121,6 +125,7 @@ mod tests {
                 token,
                 key,
                 pin,
+                seed,
                 variable(RELEASE_VARIABLE_NAMES[0], VariableType::String, None, false),
             ],
             ..ArrowDetail::default()
@@ -138,6 +143,7 @@ mod tests {
                 row("TOKEN", "", Some(SecretState::Saved)),
                 row("KEY", "", Some(SecretState::ForNextRun)),
                 row("PIN", "", Some(SecretState::Empty)),
+                row("SEED", "", Some(SecretState::Saved)),
             ]
         );
         assert_eq!(SecretState::ForNextRun.label(), Some(settings::NOT_SAVED));

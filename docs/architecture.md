@@ -105,7 +105,7 @@ A run or an update of Quiver's own row also carries its release, which `OwnRelea
 ### Saved settings
 
 Ordinary values and answers are in `arrow-settings.json`. A sensitive value is only in the system's keychain, and the
-file says that there is one. A value the keychain refuses is kept in memory until a run was accepted.
+file says that there is one. A value the keychain refuses is kept in memory for the next run.
 
 The file also has the library as Desktop last read it. A complete read from that host, together with its download
 queue, says what happened to an arrow that was in it and is missing now:
@@ -137,7 +137,10 @@ belongs to which arrow. So a switch or a removal only changes the file, at once,
 
 A value that was switched to another version meanwhile goes with it. One that was cleared, removed or replaced meanwhile
 stays on the list. So does one that was being written when Quiver closed. When the keychain refuses a value, the value
-stays in memory for the next run, and the old one goes.
+stays in memory until a run that carried it was accepted, and the old one goes.
+
+A value can become sensitive with a new version of the arrow. The next run moves it to the keychain, in a task of its
+own. It stays in the file until the keychain has it, so it isn't lost when the keychain refuses it.
 
 The clean-up deletes the accounts on the list after every change and at every connect, one after the other in the
 background. It skips an account that an arrow uses or that is being written. One that fails waits for the next time and

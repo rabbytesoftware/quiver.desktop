@@ -62,11 +62,15 @@ impl SavedSettings {
         variables: &[ArrowVariable],
     ) {
         let saved = self.of(host, arrow);
-        variables
+        let names = variables
             .iter()
             .filter(|variable| is_sensitive(variable) && saved.values.contains_key(&variable.name))
-            .map(|variable| SecretName::new(host, arrow, &variable.name))
-            .for_each(|name| self.protect_later(name));
+            .map(|variable| SecretName::new(host, arrow, &variable.name));
+        for name in names {
+            if let Err(err) = self.protect(&name) {
+                log::warn!("saved settings: {err}");
+            }
+        }
     }
 
     fn ask_for(

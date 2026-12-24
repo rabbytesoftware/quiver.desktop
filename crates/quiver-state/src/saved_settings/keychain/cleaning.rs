@@ -99,15 +99,4 @@ impl SavedSettings {
             Err(err) => log::warn!("saved settings: {err}"),
         })
     }
-
-    pub(in crate::saved_settings) fn protect_later(
-        &self,
-        name: SecretName,
-    ) {
-        drop(self.in_background(move |saved| {
-            if let Err(err) = saved.protect(&name) {
-                log::warn!("saved settings: {err}");
-            }
-        }));
-    }
 }
