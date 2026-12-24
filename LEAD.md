@@ -36,3 +36,10 @@ The behaviour review agrees with 81bee050. Three rare faults are left; fix each,
 3. native_alert/mod.rs, gtk_alert.rs and sheet.rs, `ask`: a question doesn't end with its window, only a notice does. With the main window closed while "Remove ...?" is up (Ctrl-W, Cmd-W), the alert stays behind and its answer does nothing. A question ends with its window too, and counts as not confirmed.
 4. gtk_alert.rs `keep_over`: nothing in Quiver blocks the window behind an alert on Linux. Try under a real window manager whether a second click on Remove opens a second alert over the first. If it does, one question is up at a time and the window behind takes no clicks, as on macOS and Windows.
 The rules review is still being read; its points may follow. Then FINISHED with the new hash.
+
+## 18:51Z
+From the rules review of 81bee050. Fix each.
+5. services/native_alert/gtk_alert.rs:156, `keep_over`: the X11 id of the parent is read on the GPUI thread and used later on the GTK thread. When the window is gone in between, GDK answers null, and the gdkx11 binding makes that a panic in a GTK callback (dev) or undefined behaviour (release). Build no foreign GdkWindow: set WM_TRANSIENT_FOR on the window of the dialog through x11rb in quiver-platform/src/linux/, where a missing parent comes back as an error. Test it with a parent that was destroyed before.
+6. quiver-platform/src/linux/windows_of_process.rs, `all`: it asks for the children of windows at depth 4 and never uses them, and the walk runs twice on the UI thread for every window that opens. Walk once, and no deeper than is used.
+7. last_words.rs: `LastWords` ends only when every sender of the page is dropped. Make sure that a handler which wry keeps after the page can't leave a task waiting for each window that was opened; test it by opening and closing windows and counting what is left.
+Both reviews are now in: points 1 to 7. Then FINISHED with the new hash.
