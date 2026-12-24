@@ -5,6 +5,7 @@ mod dialog_title;
 mod measures;
 mod modals;
 mod number_field;
+mod one_line_fields;
 mod photo;
 mod presses;
 mod rows_and_words;
