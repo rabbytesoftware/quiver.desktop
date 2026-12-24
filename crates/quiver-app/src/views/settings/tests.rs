@@ -2,6 +2,7 @@ use gpui::{TestAppContext, VisualTestContext};
 use quiver_state::settings::SettingsTab;
 
 use super::SettingsView;
+use crate::model::Route;
 use crate::shell::testing::tap;
 use crate::views::menus::testing::MenuInHand;
 use crate::views::remote::testing::{app_with_lab, arrived};
@@ -26,9 +27,11 @@ async fn a_person_reaches_the_hosts_and_switches_with_the_keyboard_alone(cx: &mu
     cx.update(crate::menu::install);
     let (app, backend) = app_with_lab(cx);
     let model = app.clone();
-    let (view, cx) = rooted(cx, |_, cx| {
-        SettingsView::new(model, SettingsTab::General, cx)
+    app.update(cx, |app, cx| {
+        let tab = SettingsTab::General;
+        app.navigate(Route::Settings { tab }, cx);
     });
+    let (view, cx) = rooted(cx, |_, cx| SettingsView::new(model, cx));
     cx.update(|window, _| window.activate_window());
     press_times("tab", TABS_BEFORE_REMOTE, cx);
     tap("enter", cx);

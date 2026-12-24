@@ -84,7 +84,11 @@ impl AppShell {
         cx: &mut Context<Self>,
     ) -> AnyView {
         let route = self.app.read(cx).route().clone();
-        if let Some((_, view)) = self.page.as_ref().filter(|(shown, _)| *shown == route) {
+        if let Some((_, view)) = self
+            .page
+            .as_ref()
+            .filter(|(shown, _)| route.is_on_the_page_of(shown))
+        {
             return view.clone();
         }
         if !route.is_results() {

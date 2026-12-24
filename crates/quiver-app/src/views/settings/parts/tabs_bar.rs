@@ -4,6 +4,7 @@ use quiver_state::settings::SettingsTab;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::ActiveQuiver;
 
+use crate::model::Route;
 use crate::views::settings::SettingsView;
 
 fn tab_name(tab: SettingsTab) -> &'static str {
@@ -24,7 +25,7 @@ pub fn tabs_bar(
     let tabs = SettingsTab::ALL.into_iter().map(|tab| {
         let selected = tab == view.tab;
         let label = view.app.read(cx).t(tab.label());
-        let this = cx.entity();
+        let app = view.app.clone();
         let id = SharedString::from(format!("settings.tab.{}", tab_name(tab)));
         let selector = id.to_string();
         let state = match selected {
@@ -51,7 +52,9 @@ pub fn tabs_bar(
             .cursor_pointer()
             .when(selected, |d| d.bg(p.foreground).text_color(p.solid))
             .when(!selected, |d| d.text_color(p.muted_foreground))
-            .on_click(move |_, _, cx| this.update(cx, |v, cx| v.set_tab(tab, cx)))
+            .on_click(move |_, _, cx| {
+                app.update(cx, |app, cx| app.replace(Route::Settings { tab }, cx));
+            })
             .child(label.clone())
             .child(probe(id, Kind::Tab, label, true, state))
     });

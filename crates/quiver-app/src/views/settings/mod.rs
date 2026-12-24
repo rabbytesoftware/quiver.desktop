@@ -10,7 +10,7 @@ use quiver_state::settings::{EngineState, PathStore, SettingsTab, UpdateCard};
 use quiver_ui::{ScrollArea, ThemePicker};
 
 use crate::bridge::observe_store;
-use crate::model::AppModel;
+use crate::model::{AppModel, Route};
 use crate::views::remote::RemoteView;
 use crate::views::screen_probe;
 
@@ -35,16 +35,21 @@ pub struct SettingsView {
 impl SettingsView {
     pub fn new(
         app: Entity<AppModel>,
-        tab: SettingsTab,
         cx: &mut Context<Self>,
     ) -> Self {
         let services = app.read(cx).services.clone();
         observe_store(cx, services.arrows.store());
         observe_store(cx, services.host.store());
+        cx.observe(&app, |view, app, cx| {
+            let route = app.read(cx).route().clone();
+            view.follow(&route, cx);
+        })
+        .detach();
+        let route = app.read(cx).route().clone();
         let mut view = Self {
             remote: cx.new(|cx| RemoteView::new(app.clone(), cx)),
             app,
-            tab,
+            tab: SettingsTab::default(),
             engine: EngineState::default(),
             path: PathStore::default(),
             channels: None,
@@ -54,18 +59,20 @@ impl SettingsView {
             picker: None,
             loaded: false,
         };
-        view.ensure_loaded(cx);
+        view.follow(&route, cx);
         view
     }
 
-    pub(super) fn set_tab(
+    fn follow(
         &mut self,
-        tab: SettingsTab,
+        route: &Route,
         cx: &mut Context<Self>,
     ) {
-        self.tab = tab;
-        self.ensure_loaded(cx);
-        cx.notify();
+        if let Route::Settings { tab } = route {
+            self.tab = *tab;
+            self.ensure_loaded(cx);
+            cx.notify();
+        }
     }
 
     fn ensure_loaded(

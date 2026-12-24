@@ -84,6 +84,17 @@ impl Route {
             Self::Settings { .. } => "settings",
         }
     }
+    pub fn is_on_the_page_of(
+        &self,
+        shown: &Self,
+    ) -> bool {
+        let both_settings = matches!(
+            (self, shown),
+            (Self::Settings { .. }, Self::Settings { .. })
+        );
+        self == shown || both_settings
+    }
+
     pub fn is_results(&self) -> bool {
         matches!(self, Self::Search { .. } | Self::Extensions { .. })
     }

@@ -174,6 +174,7 @@ mod tests {
 
     use super::*;
     use crate::demo::testing::demo_app;
+    use crate::model::Route;
 
     fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
         let app = demo_app(cx);
@@ -181,9 +182,10 @@ mod tests {
             let tokens = Tokens::neutral(Mode::Light, Backing::Opaque);
             quiver_ui::install(cx, Mode::Light, Backing::Opaque, &tokens);
         });
+        let tab = SettingsTab::Appearance;
+        app.update(cx, |app, cx| app.navigate(Route::Settings { tab }, cx));
         let model = app.clone();
-        let (_, cx) =
-            cx.add_window_view(|_, cx| SettingsView::new(model, SettingsTab::Appearance, cx));
+        let (_, cx) = cx.add_window_view(|_, cx| SettingsView::new(model, cx));
         (app, cx)
     }
 

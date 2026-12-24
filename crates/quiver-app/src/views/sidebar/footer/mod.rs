@@ -5,6 +5,7 @@ use gpui::{div, px, Context, Div, Window};
 use quiver_state::i18n::en::{nav, sidebar as keys};
 use quiver_state::settings::SettingsTab;
 use quiver_state::shell::SidebarSide;
+use quiver_state::sidebar::active_destination;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{overview_opening, tooltip, FootButton, IconButton, IconButtonLook, IconName};
 
@@ -26,7 +27,7 @@ pub(super) fn footer(
 ) -> Div {
     let is_open = sidebar.app.read(cx).overview.is_open();
     let opening = overview_opening("sidebar.foot", is_open, window, cx);
-    let strength = (1.0 - 2.0 * opening).abs();
+    let strength = (opening - HALF).abs() / HALF;
     let shown = match opening < HALF {
         true => usual(sidebar, cx),
         false => strip().child(new_folder(sidebar, cx)),
@@ -79,7 +80,8 @@ fn settings_button(
 ) -> IconButton {
     let model = sidebar.app.read(cx);
     let label = model.t(nav::SETTINGS);
-    let is_shown = matches!(model.route(), Route::Settings { .. });
+    let is_shown = matches!(model.route(), Route::Settings { .. })
+        && active_destination(&model.route().path()).is_none();
     let state = match is_shown {
         true => "selected",
         false => "",

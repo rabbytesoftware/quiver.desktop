@@ -43,6 +43,6 @@ pub(super) fn page_for(
         Route::Collection { id } => cx
             .new(|cx| CollectionView::new(app.clone(), id.clone(), cx))
             .into(),
-        Route::Settings { tab } => cx.new(|cx| SettingsView::new(app.clone(), *tab, cx)).into(),
+        Route::Settings { .. } => cx.new(|cx| SettingsView::new(app.clone(), cx)).into(),
     }
 }
