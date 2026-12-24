@@ -29,9 +29,31 @@ pub(super) fn styled(
     selection: HighlightStyle,
 ) -> StyledText {
     let text: String = parts.iter().map(|part| part.text.as_str()).collect();
-    let told_apart = highlights(parts, palette);
-    let marked = marked(selected, selection);
-    StyledText::new(text).with_highlights(combine_highlights(told_apart, marked))
+    let highlights = with_the_selection(highlights(parts, palette), selected, selection);
+    StyledText::new(text).with_highlights(highlights)
+}
+
+fn with_the_selection(
+    told_apart: Vec<(Range<usize>, HighlightStyle)>,
+    selected: Range<usize>,
+    selection: HighlightStyle,
+) -> Vec<(Range<usize>, HighlightStyle)> {
+    let (from, to) = (selected.start, selected.end);
+    let cut = told_apart.into_iter().flat_map(|(at, style)| {
+        let starts = from.clamp(at.start, at.end);
+        let ends = to.clamp(starts, at.end);
+        let inkless = HighlightStyle {
+            color: None,
+            ..style
+        };
+        [
+            (at.start..starts, style),
+            (starts..ends, inkless),
+            (ends..at.end, style),
+        ]
+    });
+    let cut = cut.filter(|(part, _)| !part.is_empty());
+    combine_highlights(cut, marked(selected, selection)).collect()
 }
 
 pub(super) fn plain(
@@ -104,26 +126,21 @@ mod tests {
     fn selected_text_has_the_ink_of_text_whatever_its_tone() {
         for mode in [Mode::Light, Mode::Dark] {
             let palette = Palette::of(&Tokens::neutral(mode, Backing::Opaque));
-            let parts = [TextPart {
-                text: "quiet".into(),
+            let parts = ["quiet", " also"].map(|text| TextPart {
+                text: text.into(),
                 tone: TextTone::Quiet,
-            }];
+            });
             let selected = selection(palette.tint, &palette);
             let told_apart = highlights(&parts, &palette);
-            let seen: Vec<_> = combine_highlights(told_apart, marked(1..3, selected)).collect();
-            let quiet = palette.muted_foreground;
+            let seen = with_the_selection(told_apart, 1..8, selected);
+            let quiet = Some(palette.muted_foreground);
             let inks: Vec<_> = seen
                 .iter()
                 .map(|(at, style)| (at.clone(), style.color))
                 .collect();
-            assert_eq!(
-                inks,
-                [
-                    (0..1, Some(quiet)),
-                    (1..3, Some(palette.foreground)),
-                    (3..5, Some(quiet))
-                ]
-            );
+            let plain = Some(palette.foreground);
+            let wanted = [(0..1, quiet), (1..5, plain), (5..8, plain), (8..10, quiet)];
+            assert_eq!(inks, wanted, "{mode:?}");
         }
     }
 }

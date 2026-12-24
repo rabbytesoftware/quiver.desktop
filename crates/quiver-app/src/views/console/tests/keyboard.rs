@@ -1,6 +1,7 @@
 use gpui::{Context, TestAppContext};
 use quiver_state::console::{ConsoleCommand, ConsoleEffect, NewEntry, Note, Support, Tone};
 
+use super::entries::{CANCEL, SELECT_ALL};
 use super::rig::{Rig, NOW};
 use crate::model::AppModel;
 use crate::shell::testing::tap;
@@ -145,7 +146,7 @@ fn ctrl_c_ends_what_runs_and_says_nothing_when_nothing_does(cx: &mut TestAppCont
     let mut rig = Rig::new(cx);
     rig.open();
     let before = rig.count();
-    tap("ctrl-c", rig.cx);
+    tap(CANCEL, rig.cx);
     assert_eq!(rig.count(), before);
     rig.dock.update(rig.cx, |dock, cx| {
         let started = dock.controller.submit("list", 0).unwrap();
@@ -153,7 +154,7 @@ fn ctrl_c_ends_what_runs_and_says_nothing_when_nothing_does(cx: &mut TestAppCont
         assert_eq!(started, [ConsoleEffect::StartExec { run: 0, line }]);
         cx.notify();
     });
-    tap("ctrl-c", rig.cx);
+    tap(CANCEL, rig.cx);
     let cancelled = NewEntry::Note {
         tone: Tone::Info,
         note: Note::Cancelled,
@@ -178,7 +179,7 @@ fn an_arrow_key_with_nowhere_to_go_leaves_the_caret_where_it_is(cx: &mut TestApp
         tap(keys, rig.cx);
         rig.write("x");
         assert_eq!(rig.written(), format!("x{wanted}"));
-        tap("ctrl-a", rig.cx);
+        tap(SELECT_ALL, rig.cx);
         tap("backspace", rig.cx);
     }
 }

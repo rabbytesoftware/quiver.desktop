@@ -64,6 +64,7 @@ tokio-rustls = { version = "0.26", default-features = false, features = ["ring",
 tokio = { version = "1", features = ["full"] }
 tokio-tungstenite = { version = "0.24", features = ["native-tls"] }
 url = "2"
+unicode-segmentation = "1"
 uuid = { version = "1", features = ["v4"] }
 windows = "0.61"
 wiremock = "0.6"

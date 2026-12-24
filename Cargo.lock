@@ -5666,6 +5666,7 @@ dependencies = [
  "serde_json",
  "thiserror 1.0.69",
  "tokio",
+ "unicode-segmentation",
  "uuid",
 ]
 
@@ -5692,6 +5693,7 @@ dependencies = [
  "quiver-theme",
  "resvg",
  "tempfile",
+ "unicode-segmentation",
 ]
 
 [[package]]

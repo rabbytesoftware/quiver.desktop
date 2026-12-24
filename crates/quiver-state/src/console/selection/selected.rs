@@ -1,7 +1,9 @@
 use std::ops::Range;
 
+use super::letters::letter_at;
+use super::lines::line_at;
 use super::words::word_at;
-use super::TextPlace;
+use super::{Step, TextPlace};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Selected {
@@ -17,42 +19,39 @@ impl Selected {
         }
     }
 
-    pub fn word_at(
+    pub fn of(
         place: TextPlace,
+        step: Step,
         text: &str,
     ) -> Self {
-        let word = word_at(text, place.at);
+        let at = letter_at(text, place.at).start;
+        let part = match step {
+            Step::Letters => at..at,
+            Step::Words => word_at(text, at),
+            Step::Lines => line_at(text, at),
+        };
         let ends_at = |at| TextPlace { at, ..place };
         Self {
-            anchor: ends_at(word.start),
-            head: ends_at(word.end),
+            anchor: ends_at(part.start),
+            head: ends_at(part.end),
         }
-    }
-
-    pub fn up_to(
-        self,
-        head: TextPlace,
-    ) -> Self {
-        Self { head, ..self }
-    }
-
-    pub fn where_it_began(self) -> Self {
-        Self::nothing_at(self.anchor)
     }
 
     pub fn reaching(
         self,
-        place: TextPlace,
+        other: Self,
     ) -> Self {
         let (first, last) = (self.first(), self.last());
-        if place < first {
-            return Self::nothing_at(last).up_to(place);
+        if other.first() < first {
+            return Self {
+                anchor: last,
+                head: other.first(),
+            };
         }
-        Self::nothing_at(first).up_to(place.max(last))
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.anchor == self.head
+        Self {
+            anchor: first,
+            head: other.last().max(last),
+        }
     }
 
     pub fn first(&self) -> TextPlace {
@@ -73,25 +72,15 @@ impl Selected {
             return 0..0;
         }
         let starts = match entry == first.entry {
-            true => letter_before(text, first.at),
+            true => letter_at(text, first.at).start,
             false => 0,
         };
         let ends = match entry == last.entry {
-            true => letter_before(text, last.at),
+            true => letter_at(text, last.at).start,
             false => text.len(),
         };
         starts..ends
     }
-}
-
-fn letter_before(
-    text: &str,
-    at: usize,
-) -> usize {
-    let mut places = (0..=at.min(text.len())).rev();
-    places
-        .find(|at| text.is_char_boundary(*at))
-        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -105,11 +94,17 @@ mod tests {
         TextPlace { entry, at }
     }
 
+    fn between(
+        anchor: TextPlace,
+        head: TextPlace,
+    ) -> Selected {
+        Selected { anchor, head }
+    }
+
     #[test]
     fn a_selection_has_its_part_of_every_line_between_its_ends() {
-        let from_below = Selected::nothing_at(place(4, 2)).up_to(place(2, 3));
-        let from_above = Selected::nothing_at(place(2, 3)).up_to(place(4, 2));
-        for selected in [from_below, from_above] {
+        let ends = (place(2, 3), place(4, 2));
+        for selected in [between(ends.0, ends.1), between(ends.1, ends.0)] {
             let parts = [1, 2, 3, 4, 5].map(|entry| selected.within(entry, "0123456"));
             assert_eq!(parts, [0..0, 3..7, 0..7, 0..2, 0..0]);
         }
@@ -117,37 +112,40 @@ mod tests {
 
     #[test]
     fn a_text_that_became_shorter_or_has_wide_letters_is_never_cut_in_a_letter() {
-        let selected = Selected::nothing_at(place(1, 2)).up_to(place(1, 90));
+        let selected = between(place(1, 2), place(1, 90));
         assert_eq!(selected.within(1, "aéb"), 1..4);
+        assert_eq!(selected.within(1, "ae\u{301}b"), 1..5);
         assert_eq!(selected.within(1, ""), 0..0);
     }
 
     #[test]
-    fn a_selection_that_reaches_further_keeps_what_it_began_with() {
-        let word = Selected::nothing_at(place(4, 2)).up_to(place(4, 6));
-        for (reached, wanted) in [
-            (place(4, 4), word),
-            (
-                place(5, 1),
-                Selected::nothing_at(place(4, 2)).up_to(place(5, 1)),
-            ),
-            (
-                place(3, 1),
-                Selected::nothing_at(place(4, 6)).up_to(place(3, 1)),
-            ),
+    fn a_place_stands_for_a_letter_s_edge_a_word_or_a_line() {
+        let text = "lookup slow\nnext";
+        for (step, wanted) in [
+            (Step::Letters, 8..8),
+            (Step::Words, 7..11),
+            (Step::Lines, 0..11),
         ] {
-            assert_eq!(word.reaching(reached), wanted, "{reached:?}");
+            let wanted = between(place(7, wanted.start), place(7, wanted.end));
+            assert_eq!(Selected::of(place(7, 8), step, text), wanted, "{step:?}");
         }
     }
 
     #[test]
-    fn a_word_is_selected_from_any_of_its_letters() {
-        let selected = Selected::word_at(place(7, 8), "lookup slow");
-        assert_eq!(
-            selected,
-            Selected::nothing_at(place(7, 7)).up_to(place(7, 11))
-        );
-        assert!(!selected.is_empty());
-        assert!(Selected::nothing_at(place(7, 7)).is_empty());
+    fn a_selection_that_reaches_further_keeps_what_it_began_with() {
+        let word = between(place(4, 2), place(4, 6));
+        for (reached, wanted) in [
+            (Selected::nothing_at(place(4, 4)), word),
+            (
+                between(place(5, 1), place(5, 3)),
+                between(place(4, 2), place(5, 3)),
+            ),
+            (
+                between(place(3, 1), place(3, 9)),
+                between(place(4, 6), place(3, 1)),
+            ),
+        ] {
+            assert_eq!(word.reaching(reached), wanted, "{reached:?}");
+        }
     }
 }

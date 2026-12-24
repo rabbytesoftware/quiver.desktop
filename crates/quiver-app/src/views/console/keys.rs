@@ -46,8 +46,11 @@ impl ConsoleDock {
         cx: &mut Context<Self>,
     ) {
         let is_the_key_for_copying = !cfg!(target_os = "macos");
-        if is_the_key_for_copying && self.has_the_newest_selection(window, cx) {
+        if is_the_key_for_copying && self.selected(cx).is_some() {
             return self.copy_the_selection(cx);
+        }
+        if is_the_key_for_copying && self.has_the_prompt_a_selection(window, cx) {
+            return cx.propagate();
         }
         let effects = self.controller.cancel_running();
         if effects.is_empty() {

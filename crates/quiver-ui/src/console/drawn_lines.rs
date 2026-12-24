@@ -23,28 +23,37 @@ impl DrawnLines {
         self.lines.borrow_mut().push(line);
     }
 
+    pub fn first(&self) -> Option<(u64, Pixels)> {
+        let lines = self.lines.borrow();
+        lines.first().map(|line| (line.id, line.row.top()))
+    }
+
     pub fn letter_at(
         &self,
         at: Point<Pixels>,
     ) -> Option<LinePlace> {
-        self.of_the_line_at(at, |line| line.place(line.texts.letter_at(at)))
+        let lines = self.lines.borrow();
+        let line = lines.iter().find(|line| line.row.contains(&at))?;
+        let letter = line.texts.letter_at(at)?;
+        Some(line.place(letter))
     }
 
-    pub fn gap_at(
+    pub fn gap_on_a_line(
         &self,
         at: Point<Pixels>,
     ) -> Option<LinePlace> {
-        self.of_the_line_at(at, |line| line.place(line.texts.gap_at(at)))
+        let lines = self.lines.borrow();
+        let line = lines.iter().find(|line| line.row.contains(&at))?;
+        Some(line.place(line.texts.gap_at(at)))
     }
 
-    fn of_the_line_at(
+    pub fn nearest_gap(
         &self,
         at: Point<Pixels>,
-        place: impl Fn(&DrawnLine) -> LinePlace,
     ) -> Option<LinePlace> {
         let lines = self.lines.borrow();
         let starts_above = |line: &&DrawnLine| line.row.top() <= at.y;
         let line = lines.iter().rfind(starts_above).or(lines.first())?;
-        Some(place(line))
+        Some(line.place(line.texts.gap_at(at)))
     }
 }

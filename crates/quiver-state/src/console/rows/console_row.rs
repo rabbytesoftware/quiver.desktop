@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use super::time_of_day::{time_of_day, time_written};
 use super::words::parts_of;
 use super::{PartTone, RowLook, RowPart};
@@ -5,6 +7,8 @@ use crate::console::entries::{NewEntry, Stream, Tone};
 use crate::console::frames::{LogField, LogLevel, LogRecord};
 use crate::i18n::en::console;
 use crate::i18n::Translator;
+
+const BLANK: &str = " ";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConsoleRow {
@@ -39,14 +43,22 @@ impl ConsoleRow {
     }
 
     pub fn text(&self) -> String {
+        self.laid_out().0
+    }
+
+    pub(super) fn laid_out(&self) -> (String, Vec<Range<usize>>) {
         let message: String = self.parts.iter().map(|part| part.text.as_str()).collect();
-        let cells = [&self.time, &self.chip, &self.source, &message];
-        let shown: Vec<&str> = cells
-            .into_iter()
-            .map(String::as_str)
-            .filter(|cell| !cell.is_empty())
-            .collect();
-        shown.join(" ")
+        let mut text = String::new();
+        let mut pieces = Vec::new();
+        for cell in [&self.time, &self.chip, &self.source, &message] {
+            let needs_a_blank = !text.is_empty() && !cell.is_empty();
+            if needs_a_blank {
+                text.push_str(BLANK);
+            }
+            pieces.push(text.len()..text.len() + cell.len());
+            text.push_str(cell);
+        }
+        (text, pieces)
     }
 
     fn of_log(

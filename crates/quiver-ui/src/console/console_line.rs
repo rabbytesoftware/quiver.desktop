@@ -22,7 +22,7 @@ use crate::style::palette::Palette;
 const TIME_WIDTH: f32 = 78.0;
 const LEVEL_WIDTH: f32 = 46.0;
 const SOURCE_WIDTH: f32 = 74.0;
-const GAP: f32 = 10.0;
+pub(super) const GAP: f32 = 10.0;
 const PADDING_X: f32 = 16.0;
 const PADDING_Y: f32 = 2.0;
 const TEXT: f32 = 12.0;

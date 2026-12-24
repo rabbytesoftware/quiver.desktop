@@ -5,6 +5,7 @@ mod keys;
 mod log_list;
 mod opened;
 mod place;
+mod pressed;
 mod prompt;
 mod row;
 mod selecting;
@@ -20,7 +21,7 @@ use gpui::{
     WeakFocusHandle, Window,
 };
 use quiver_core_client::console::ConsoleExecManager;
-use quiver_state::console::{ConsoleController, ConsoleEffect, Support, TimerKind};
+use quiver_state::console::{ConsoleController, ConsoleEffect, Selected, Support, TimerKind};
 use quiver_state::domain::ConnectionStatus;
 use quiver_state::i18n::en::console as words;
 use quiver_ui::{ConsolePanel, DrawnLines, InputState};
@@ -43,6 +44,7 @@ pub struct ConsoleDock {
     log: LogList,
     drawn: DrawnLines,
     drag: Option<Drag>,
+    shown_selection: Option<Selected>,
     pressed: Option<(u64, Pixels)>,
     running: Arc<ConsoleExecManager>,
     commands: HashMap<u64, Task<()>>,
@@ -50,7 +52,7 @@ pub struct ConsoleDock {
     timers: HashMap<TimerKind, Task<()>>,
     now_ms: Rc<dyn Fn() -> i64>,
     keyboard_before: Option<WeakFocusHandle>,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 4],
 }
 
 impl ConsoleDock {
@@ -76,6 +78,12 @@ impl ConsoleDock {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let subscriptions = [
             cx.subscribe_in(&input, window, Self::prompt_changed),
+            cx.observe_in(&input, window, Self::prompt_moved),
+            cx.observe_window_activation(window, |dock, window, _| {
+                if !window.is_window_active() {
+                    dock.let_go();
+                }
+            }),
             cx.observe_in(&app, window, |dock, _, window, cx| {
                 dock.follow_model(window, cx);
             }),
@@ -88,6 +96,7 @@ impl ConsoleDock {
             log: LogList::new(),
             drawn: DrawnLines::default(),
             drag: None,
+            shown_selection: None,
             pressed: None,
             running: services.console.clone(),
             commands: HashMap::new(),

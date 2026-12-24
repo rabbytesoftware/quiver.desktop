@@ -39,14 +39,23 @@ impl LogList {
     pub(super) fn follow(
         &mut self,
         console: &ConsoleState,
+        kept_head: Option<(u64, Pixels)>,
     ) {
+        if kept_head.is_some() {
+            self.keep_place();
+        }
         self.place = self.place_now();
         if console.tail != self.tail {
             self.tail = console.tail;
             self.place = Place::AtNewest;
         }
-        if let Some(change) = self.shown.follow(console) {
-            self.take(change);
+        match (self.shown.follow(console), kept_head) {
+            (Some(RowsChange::Anew { count }), Some(head)) => {
+                self.list.reset(count);
+                self.begin_with(head, console);
+            }
+            (Some(change), _) => self.take(change),
+            (None, _) => {}
         }
         if self.place == Place::AtNewest {
             self.list.scroll_to(ListOffset {
@@ -110,6 +119,23 @@ impl LogList {
             item_ix: index,
             offset_in_item: by,
         });
+    }
+
+    fn begin_with(
+        &self,
+        (line, top): (u64, Pixels),
+        console: &ConsoleState,
+    ) {
+        let index = console.entries.partition_point(|entry| entry.id < line);
+        let is_still_there = console.index_of(line).is_some();
+        let above = self.list.viewport_bounds().top() - top;
+        self.begin_within(
+            index,
+            match is_still_there {
+                true => above.max(px(0.0)),
+                false => px(0.0),
+            },
+        );
     }
 
     pub(super) fn head(
