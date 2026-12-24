@@ -111,7 +111,7 @@ impl Rig {
         host: &str,
         arrow: &str,
     ) -> SecretName {
-        let label = &self.saved.of(host, arrow).keychain["TOKEN"];
+        let label = &self.saved.of(host, arrow).accounts["TOKEN"];
         SecretName::new(host, label, "TOKEN")
     }
 
@@ -126,7 +126,7 @@ impl Rig {
         let mut owned = BTreeMap::new();
         for host in self.file.hosts().unwrap() {
             for (arrow, saved) in self.saved.read_host(&host).unwrap().arrows {
-                for (variable, label) in saved.keychain {
+                for (variable, label) in saved.accounts {
                     let secret = left.remove(&SecretName::new(&host, &label, &variable));
                     let name = SecretName::new(&host, &arrow, &variable);
                     owned.extend(secret.map(|secret| (name, secret)));

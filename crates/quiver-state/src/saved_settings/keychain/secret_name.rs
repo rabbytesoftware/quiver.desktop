@@ -21,11 +21,15 @@ impl SecretName {
         }
     }
 
+    pub(in crate::saved_settings) fn in_account(
+        &self,
+        account: &str,
+    ) -> Self {
+        Self::new(&self.host, account, &self.variable)
+    }
+
     pub(super) fn new_account(&self) -> Self {
-        Self {
-            arrow: format!("{}#{}", self.arrow, Uuid::new_v4()),
-            ..self.clone()
-        }
+        self.in_account(&format!("{}#{}", self.arrow, Uuid::new_v4()))
     }
 
     pub fn belongs_to(

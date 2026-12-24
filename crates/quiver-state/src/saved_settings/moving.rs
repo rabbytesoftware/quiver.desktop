@@ -8,13 +8,13 @@ fn split_missing(
     names: &HashSet<&str>,
 ) -> SavedArrow {
     saved.values.retain(|name, _| names.contains(name.as_str()));
-    let (kept, dropped) = std::mem::take(&mut saved.keychain)
+    let (kept, dropped) = std::mem::take(&mut saved.accounts)
         .into_iter()
         .partition(|(name, _)| names.contains(name.as_str()));
-    saved.keychain = kept;
+    saved.accounts = kept;
     saved.switched = false;
     SavedArrow {
-        keychain: dropped,
+        accounts: dropped,
         ..SavedArrow::default()
     }
 }
@@ -138,7 +138,7 @@ mod tests {
             rig.saved.of(HOST, NIGHTLY),
             SavedArrow {
                 values: values(&[("PORT", "1")]),
-                keychain: values(&[("TOKEN", &account)]),
+                accounts: values(&[("TOKEN", &account)]),
                 allowed: BTreeMap::from([("_execute".into(), port_permission())]),
                 switched: false,
             }

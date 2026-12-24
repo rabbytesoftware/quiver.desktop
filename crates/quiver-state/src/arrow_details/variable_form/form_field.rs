@@ -20,7 +20,7 @@ fn secret_state(
     if settings.is_for_next_run(name) {
         return SecretState::ForNextRun;
     }
-    match saved.keychain.contains_key(&name.variable) {
+    match saved.accounts.contains_key(&name.variable) {
         true => SecretState::Saved,
         false => SecretState::Empty,
     }

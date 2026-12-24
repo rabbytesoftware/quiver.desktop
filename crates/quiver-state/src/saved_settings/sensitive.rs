@@ -123,7 +123,18 @@ impl SavedSettings {
                 Ok(Ok(answer)) => {
                     values.extend(answer.map(|value| (account.variable, value)));
                 }
-                _ => log::warn!("{arrow}: ending without {}", account.variable),
+                Ok(Err(message)) => {
+                    log::warn!(
+                        "{arrow}: ending without a secret: {}",
+                        refused(&account, message)
+                    );
+                }
+                Err(_) => {
+                    log::warn!(
+                        "{arrow}: ending without {}, the keychain is silent",
+                        account.variable
+                    );
+                }
             }
         }
         Ok(values)

@@ -24,10 +24,9 @@ impl SavedHost {
         let arrow = self.arrows.entry(name.arrow.clone()).or_default();
         arrow.values.insert(name.variable.clone(), value.into());
         arrow.values.retain(|_, value| !value.is_empty());
-        let Some(owner) = arrow.keychain.remove(&name.variable) else {
+        let Some(account) = arrow.accounts.remove(&name.variable) else {
             return;
         };
-        let owned = SecretName::new(&name.host, &owner, &name.variable);
-        self.to_delete.insert(owned);
+        self.to_delete.insert(name.in_account(&account));
     }
 }

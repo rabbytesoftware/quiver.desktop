@@ -11,6 +11,14 @@ fn is_moving(
     job.switch_to.is_some() && job.namespace == arrow && job.stage.is_active()
 }
 
+fn still_moving(
+    missing: &BTreeSet<String>,
+    jobs: &[DownloadJob],
+) -> BTreeSet<String> {
+    let is_on_its_way = |arrow: &&String| jobs.iter().any(|job| is_moving(job, arrow));
+    missing.iter().filter(is_on_its_way).cloned().collect()
+}
+
 fn finished_switch(job: &DownloadJob) -> Option<(&str, &str)> {
     let to = job.switch_to.as_deref()?;
     (job.stage == DownloadStage::Done).then_some((job.namespace.as_str(), to))
@@ -69,7 +77,7 @@ impl SavedSettings {
         })
     }
 
-    fn clear_switch<'a>(
+    fn certain_switch<'a>(
         &self,
         host: &str,
         missing: &'a BTreeSet<String>,
@@ -109,7 +117,7 @@ impl SavedSettings {
         let saved = self.read_host(host)?;
         let missing = &versions_of(&saved.library, bare) - &there;
         let new = &(&there - &saved.library) - &saved.held;
-        match self.clear_switch(host, &missing, &new)? {
+        match self.certain_switch(host, &missing, &new)? {
             Some((from, to)) => self.move_to(host, from, to),
             None => self.hold_what_has_values(host, &missing),
         }
@@ -138,21 +146,19 @@ impl SavedSettings {
         &self,
         host: &str,
         library: &BTreeSet<String>,
-        jobs: &[DownloadJob],
-    ) -> crate::Result<BTreeSet<String>> {
+        waiting: &BTreeSet<String>,
+    ) -> crate::Result<()> {
         let saved = self.read_host(host)?;
-        let is_on_its_way = |arrow: &&String| jobs.iter().any(|job| is_moving(job, arrow));
         let missing = &saved.library - library;
-        let waiting: BTreeSet<String> = missing.iter().filter(is_on_its_way).cloned().collect();
-        let undecided = bare_names(&waiting);
+        let undecided = bare_names(waiting);
         for bare in &bare_names(&(&missing | &saved.held)) - &undecided {
             self.follow_versions(host, library, &bare)?;
         }
         for bare in &undecided {
-            let beside = &versions_of(&missing, bare) - &waiting;
+            let beside = &versions_of(&missing, bare) - waiting;
             self.hold_what_has_values(host, &beside)?;
         }
-        Ok(waiting)
+        Ok(())
     }
 
     pub fn keep_library(
@@ -164,7 +170,8 @@ impl SavedSettings {
         for job in jobs {
             self.follow_finished(host, library, job)?;
         }
-        let waiting = self.follow_missing(host, library, jobs)?;
+        let waiting = still_moving(&(&self.read_host(host)?.library - library), jobs);
+        self.follow_missing(host, library, &waiting)?;
         let finished = jobs.iter().filter(|job| finished_switch(job).is_some());
         self.change_host(host, |saved| {
             saved.held = &saved.held - library;

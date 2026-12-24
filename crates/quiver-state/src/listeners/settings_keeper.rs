@@ -149,7 +149,7 @@ mod tests {
         secrets.before_next_use(move || wait_go.recv().unwrap());
         let follow = async {
             keeper.replaced("a@v0", "a@v1");
-            assert!(!saved.of(LOCAL_CONNECTION_ID, "a@v1").keychain.is_empty());
+            assert!(!saved.of(LOCAL_CONNECTION_ID, "a@v1").accounts.is_empty());
             keeper.removed("a@v1");
             for arrow in ["a@v0", "a@v1"] {
                 assert_eq!(saved.of(LOCAL_CONNECTION_ID, arrow), SavedArrow::default());
