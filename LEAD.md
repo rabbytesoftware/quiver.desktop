@@ -27,3 +27,6 @@ Both reviews are now in: J6 to J16. Then say so in STATUS.md with the hash and w
 ## 18:59Z
 J17. For J8: the same hang is in views/remote/testing.rs `until`, model/hosts.rs and views/menus/arrow_asked.rs, and `the_last_host_that_was_chosen_wins` failed twice on claude/atlantis-page. Find its reason; when it isn't the lost wake-up, mend that one too.
 J18, for the day page and windows are both merged: they both change `SystemAlert`, `ask_first` and gtk_alert.rs; keep the way of windows (alert_parents.rs, no question to GPUI for an X11 handle). A question gets an end there: use it so that the question of Uninstall ends when Settings of the arrow closes, also when Settings was closed by hand first, on all three systems, and counts as not confirmed (page point 6).
+
+## 19:00Z
+J19. A fault found by the end-to-end session: a card whose banner can't be loaded shows its name twice, once in the drawn stand-in and once as the title of the banner (quiver-ui/src/tiles/tile_art.rs). Its mend and test are in b6c4d3b6 on claude/atlantis-e2e. Take it over with J10, which changes the same file, if it isn't right here already.
