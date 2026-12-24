@@ -632,9 +632,8 @@ window in the corner of the screen, and what the compositor makes of it is only 
 on Windows. The kit has the request and `ask_first`, the app installs `NativeAlert`, and tests install one that records.
 
 - Escape, closing it and an alert that can't be shown all mean Cancel. Without an installed alert nothing goes ahead.
-- On Linux Return means Cancel when something is lost. On macOS the button that removes is marked as destructive, and
-  the system decides how it takes Return.
-- On Windows GPUI opens the task dialog. It is titled "Warning", and its first button, the one that goes ahead, takes
-  Return. GPUI has no way to say otherwise.
+- Return never goes ahead when something is lost. On Linux it means Cancel, and on macOS the button that removes has no
+  key. On Windows GPUI gives Return to the first button, so Cancel stands first there.
+- The task dialog on Windows is titled "Warning". GPUI has no way to say otherwise.
 - A question that lists the extensions which go with an app is a dialog of Quiver's own, because the system's has no
   room for a list.
