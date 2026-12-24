@@ -21,6 +21,7 @@ pub(super) fn to_entry(
         banner: record.banner.clone(),
         version: record.version.clone(),
         state: overlay.map_or(NEUTRAL_STATE, |o| o.state),
+        awaits_state: overlay.is_none(),
         active_run: overlay.and_then(|o| o.active_run.clone()),
         last_return: overlay.and_then(|o| o.last_return.clone()),
         side_run: overlay.and_then(|o| o.side_run.clone()),
@@ -63,6 +64,7 @@ pub(super) fn patch_overlay(
     overlay: &RuntimeUpdate,
 ) {
     existing.state = overlay.state;
+    existing.awaits_state = false;
     existing.active_run = overlay.active_run.clone();
     existing.last_return = overlay.last_return.clone();
     existing.side_run = overlay.side_run.clone();

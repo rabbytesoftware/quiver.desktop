@@ -4,7 +4,7 @@ use crate::store::ArrowStore;
 pub struct Stay {
     arrows: ArrowStore,
     asked: String,
-    has_begun: bool,
+    row: Option<String>,
 }
 
 impl Stay {
@@ -15,23 +15,27 @@ impl Stay {
         let mut stay = Self {
             arrows,
             asked: asked.into(),
-            has_begun: false,
+            row: None,
         };
         stay.look_again();
         stay
     }
 
-    fn has_a_row(&self) -> bool {
+    fn row_now(&self) -> Option<String> {
         let identity = identity_of(&self.arrows, &self.asked);
-        self.arrows.entry(&identity).is_some()
+        self.arrows.entry(&identity).map(|entry| entry.namespace)
     }
 
     pub fn look_again(&mut self) {
-        self.has_begun |= self.has_a_row();
+        self.row = self.row_now().or_else(|| self.row.take());
     }
 
     pub fn is_over(&self) -> bool {
-        self.has_begun && self.arrows.was_read() && !self.has_a_row()
+        let Some(row) = &self.row else {
+            return false;
+        };
+        let last = identity_of(&self.arrows, row);
+        self.row_now().is_none() && self.arrows.is_without(&last)
     }
 }
 
@@ -76,5 +80,25 @@ mod tests {
         assert!(!stay.is_over());
         arrows.set_catalog_error();
         assert!(!stay.is_over());
+    }
+
+    #[test]
+    fn a_row_that_a_frame_brings_after_a_failed_read_counts_when_it_goes() {
+        for asked in ["github.com/a/game@v1", "github.com/a/game"] {
+            let (tool, game) = (row("github.com/a/tool@v1"), row("github.com/a/game@v1"));
+            let arrows = ArrowStore::default();
+            arrows.set_catalog(std::slice::from_ref(&game));
+            let mut stay = Stay::of(arrows.clone(), asked);
+            arrows.reset();
+            arrows.set_catalog_error();
+            let mut is_over_with = |rows: &[ArrowCatalogRecord]| {
+                arrows.show_rows(rows);
+                stay.look_again();
+                stay.is_over()
+            };
+            assert!(!is_over_with(std::slice::from_ref(&tool)), "{asked}");
+            assert!(!is_over_with(&[tool.clone(), game]), "{asked}");
+            assert!(is_over_with(&[tool]), "{asked}");
+        }
     }
 }

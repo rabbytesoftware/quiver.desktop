@@ -10,6 +10,7 @@ pub fn known_by_row(row: &ArrowEntry) -> ArrowDetail {
         namespace: row.namespace.clone(),
         name: row.name.clone(),
         state: row.state,
+        awaits_state: row.awaits_state,
         user_installed: true,
         active_run: row.active_run.clone(),
         side_run: row.side_run.clone(),
@@ -26,6 +27,12 @@ pub fn with_live(
     let Some(entry) = entry else {
         return detail;
     };
+    if entry.awaits_state {
+        return ArrowDetail {
+            startable: entry.startable,
+            ..detail
+        };
+    }
     ArrowDetail {
         state: entry.state,
         active_run: entry.active_run.clone(),
@@ -90,5 +97,10 @@ mod tests {
         let ended = with_live(read.clone(), Some(&ArrowEntry::default()));
         assert_eq!((ended.active_run, ended.side_run), (None, None));
         assert_eq!(with_live(read.clone(), None), read);
+        let untold = ArrowEntry {
+            awaits_state: true,
+            ..ArrowEntry::default()
+        };
+        assert_eq!(with_live(read.clone(), Some(&untold)), read);
     }
 }

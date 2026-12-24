@@ -39,6 +39,7 @@ impl TileInput {
         ArrowDetail {
             namespace: self.namespace.clone(),
             state: self.state.unwrap_or_default(),
+            awaits_state: self.state.is_none(),
             user_installed: self.user_installed,
             startable: Some(self.can_start),
             active_run: self.runs_a_method.then(ActiveRun::default),
@@ -104,7 +105,11 @@ mod tests {
             kind: TileKind::Collection,
             ..card(ArrowState::Ready)
         };
-        for input in [working, nothing_to_run, collection] {
+        let untold = TileInput {
+            state: None,
+            ..card(ArrowState::Ready)
+        };
+        for input in [working, nothing_to_run, collection, untold] {
             let offered = input.with_downloads(&HostDownloads::default()).offered;
             assert_eq!(offered, []);
         }

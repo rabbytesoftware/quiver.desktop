@@ -78,8 +78,11 @@ impl ArrowStore {
         self.store.read(|s| s.catalog)
     }
 
-    pub fn was_read(&self) -> bool {
-        self.store.read(|s| s.was_read)
+    pub fn is_without(
+        &self,
+        namespace: &str,
+    ) -> bool {
+        self.store.read(|s| s.is_without(namespace))
     }
 
     pub fn set_catalog_error(&self) {

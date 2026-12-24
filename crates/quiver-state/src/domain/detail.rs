@@ -165,6 +165,7 @@ pub struct ArrowDetail {
     pub targets: Vec<ArrowTarget>,
     pub methods: Option<Vec<OfferedMethod>>,
     pub state: ArrowState,
+    pub awaits_state: bool,
     pub user_installed: bool,
     pub installed_at: Option<String>,
     pub last_used_at: Option<String>,

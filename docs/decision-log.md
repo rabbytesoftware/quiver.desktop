@@ -823,11 +823,18 @@ is read anew for each job that failed at a step (`LastReturns`), and kept under 
 arrow ended since. The notice and Downloads take it from there. One that couldn't be read is asked for again when its
 job or the row of its arrow changes, and on a new connection.
 
+The steps of a switch run under the version that is left, which keeps its row when they fail. The version that is
+entered is asked only when the other one has no run of the job.
+
 An arrow that has left the library already is no failure of its removal, so a late yes ends without a word.
 
 `Stay` remembers that an arrow had a row in the library, and is over once the row is gone. A failed read keeps the rows,
 so it changes nothing about that. The row alone doesn't decide: a dependency that was installed a moment ago has one
-only until the library is read again. It hasn't left while Core says that it is installed.
+only until the library is read again. It hasn't left while Core says that it is installed. After a new start of Core the
+library is unknown again: a row counts as gone once the library was read, or once a frame had brought that row.
+
+A row that a frame brings before Core told its state is not an absent arrow. It `awaits_state`: what was read of the
+arrow stays as it is, and nothing is offered for the row until the state is there.
 
 A program can print a secret. What it printed is shown, and never written to the log: the log has the arrow and the kind
 of failure.
