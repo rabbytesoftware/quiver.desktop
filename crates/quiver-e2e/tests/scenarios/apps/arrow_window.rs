@@ -30,7 +30,7 @@ async fn the_window_leads_to_the_details_and_its_stop_ends_the_arrow() {
     open.app
         .matching(json!({"id": state, "label_contains": "Running"}))
         .await;
-    open.app.click("sidebar.tab.home").await;
+    open.app.click("sidebar.mode.discover").await;
     open.app.gone("screen.arrow").await;
     open.app.click(&details).await;
     open.app.node("screen.arrow").await;
