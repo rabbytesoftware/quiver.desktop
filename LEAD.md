@@ -69,3 +69,12 @@ From the design review of 86d32c5d; with 26 to 34 this is all of it. It found 31
 36. The same function: opening a record measures the one opened before again, and the splice sets `offset_in_item` to 0 when that one is the top row, so the view jumps and the pressed record moves away under the pointer. What was pressed stays where it is. Test it.
 37. console/controller.rs:97-100 with stream.rs:46: "Reconnecting…" goes when the stream is started anew, before anything has arrived, and comes back when that attempt fails. It stands until the first frame, as docs/console-spec.md says.
 Then FINISHED with the new hash.
+
+## 19:35Z
+38. The owner said yes: text in the console can be selected and copied.
+- Dragging with the mouse selects text over one or several lines, log records, plain lines, commands, their output, notes, and the JSON of an opened record. A double click selects a word, Shift with a click extends. Dragging past the edge scrolls. A drag doesn't open or close a record; a click without a drag does, as now, and takes the selection away.
+- Copy is the system's own: Edit > Copy and Cmd+C on macOS, Ctrl+C on Windows and Linux. With a selection Ctrl+C copies and leaves a running command alone; without one it does what it does now. The text that is copied is what is seen, one line for each line, without colours.
+- The selection belongs to the text and not to the place on the screen: it stays while new lines arrive and while the log scrolls, also over rows that aren't drawn, and it shrinks when its first lines leave the log. While something is selected the log doesn't jump to its end by itself.
+- The colour of the selection is the theme's, the one text fields use. Nothing else is added: no button, no menu, no message.
+The state of the selection lives in quiver-state, the drawing in quiver-ui. Look first at what GPUI 0.2.2 and gpui-component already give for text that can be selected (views/arrow_page/overview/readme.rs uses it), and take that if it works over a list that draws only what is in view.
+Tests: one line, several lines, over rows that aren't drawn, while lines arrive, a drag over a record, Ctrl+C with and without a selection while a command runs. docs/console-spec.md says it.
