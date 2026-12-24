@@ -490,12 +490,14 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - A look makes no handshakes to find a bad certificate, as a start does: it runs again and again.
 - When the local Core comes back, Quiver enters itself in its catalog again. A remote never gets that. A local Core that
   died isn't started by the watch.
-- A switch says Starting, then which connection is active, then how it went. When the new connection can't be put in
-  place, the old one stays, its status is told again and its watch goes on.
+- A switch says nothing until the new connection is put in place: the old one works until then, and its status is its
+  own. Then it says Starting, which connection is active, and how it went. When the new connection can't be put in
+  place, the old one stays, its status is told again and its watch goes on. A lost host that is connected anew says
+  Starting from the beginning, because there is nothing left to keep.
 - Every start holds `switching`, and no lock on the active connection is held for writing across a long wait: tokio's
-  `RwLock` is fair, so one waiting writer would stop every request. `shutdown` doesn't wait for `switching`, or quitting
-  would wait for a switch to a computer that doesn't answer. It ends the watch first, so the Core that is shut down
-  isn't reported as lost.
+  `RwLock` is fair, so one waiting writer would stop every request. `shutdown` drops what is wished for before it takes
+  `switching`, so quitting never waits for a computer that doesn't answer. It ends the watch before the connection, so
+  the Core that is shut down isn't reported as lost.
 - The ticks are handed in. Tests send them by hand, read how long each wait would have been and wait for nothing.
 - `Ready` is said after the streams were opened, so it can be late. `streams.rs` counts the statuses that came since, and
   a late `Ready` is dropped. That is a count of its own. The generation of the streams doesn't change on `Disconnected`,
@@ -561,3 +563,19 @@ case, and a deeper binding still wins.
 
 GPUI takes a window out of its list while it handles a key. A command that asked for its window there got none, so Close
 and Minimise did nothing. `in_active_window` now runs them right after the key.
+
+## 2026-12-24 — The newest wish for a host wins
+
+`ConnectionManager` holds one wish at a time (`manager/wishes.rs`). A switch asks for a host, prepares the connection
+beside the old one and puts it in place at the end. A newer wish drops an older one until then:
+
+- A switch that is dropped answers `Superseded`, which nobody is told. The same host twice is one switch.
+- Going back to the host in place only drops the pending switch. If that host is lost, it is connected anew.
+- Removing the remote that is being switched to drops the switch as well. A new name is taken over at the end.
+- A dropped start is always followed by `teardown`. Dropping the future alone would leave the Core that it started.
+- What a dropped switch learnt about an address is kept: that a server moved to https is saved when it is learnt.
+- A lost local Core is started again in its own connection. A second connection to the same socket would be shut down
+  together with the first one.
+- The first start isn't dropped by a switch, only by quitting. A switch that comes meanwhile waits for it.
+- The streams of the old connection are closed before it is torn down. A reader that saw its Core end would announce a
+  lost stream, and the page would connect again.

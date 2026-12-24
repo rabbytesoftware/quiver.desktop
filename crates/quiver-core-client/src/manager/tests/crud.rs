@@ -285,10 +285,10 @@ async fn a_saved_http_remote_that_moved_is_saved_and_reached_over_https_from_the
     assert_eq!(h.manager.remotes.all(), vec![moved.clone()]);
     let told = h.events.changes.lock().unwrap().clone();
     let has_moved = |state: &ConnectionsState| state.connections.contains(&moved);
-    let two_switches_and_the_move = vec![true; 3];
     assert_eq!(
         told.iter().map(has_moved).collect::<Vec<_>>(),
-        two_switches_and_the_move
+        [true, true],
+        "the move and one switch, for the second finds the host in place"
     );
     let over_http = asked(&core).into_iter().filter(|(way, _)| *way == "http");
     assert_eq!(over_http.count(), 1);
@@ -348,12 +348,49 @@ async fn a_remote_removed_while_a_switch_to_it_settles_is_not_installed() {
     });
     is_asked.recv().await.unwrap();
     h.manager.remove_connection(&old.id).await.unwrap();
-    go_on.send(()).unwrap();
 
     let switched = switching.await.unwrap().unwrap_err().to_string();
+    go_on.send(()).unwrap();
     assert_eq!(switched, "connection lab not found");
     assert_eq!(active_id(&h.manager).await, "local");
-    assert_eq!(h.events.told(), ["local", "Starting", "Disconnected"]);
+    assert_eq!(h.events.told(), ["local"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_address_that_moves_while_the_switch_is_dropped_is_saved_all_the_same() {
+    let _serialised = crate::SOCKET_TESTS.lock().await;
+    let h = Arc::new(local_harness());
+    let (asked, mut is_asked) = mpsc::unbounded_channel();
+    let (go_on, waits) = oneshot::channel::<()>();
+    let waits = Mutex::new(Some(waits));
+    let core = TwoWayCore::start(&KNOWN, move |seen| {
+        if seen.scheme == "http" {
+            return moved_to_https(301, seen);
+        }
+        asked.send(()).unwrap();
+        let wait = waits.lock().unwrap().take();
+        if let Some(wait) = wait {
+            block_in_place(|| wait.blocking_recv()).unwrap();
+        }
+        ok("{}")
+    })
+    .await;
+    saved_remote(&h, core.address("http"));
+    let switching = tokio::spawn({
+        let h = Arc::clone(&h);
+        async move { h.manager.switch_connection("lab").await }
+    });
+    is_asked.recv().await.unwrap();
+
+    h.manager.switch_connection("local").await.unwrap();
+    let dropped = switching.await.unwrap();
+    assert!(matches!(dropped, Err(Error::Superseded)), "{dropped:?}");
+    go_on.send(()).unwrap();
+
+    let told = h.events.told_all(3).await;
+    assert_eq!(told, ["Starting", "Ready", "local"]);
+    assert_eq!(h.manager.remotes.all()[0].url, Some(core.address("https")));
+    assert!(!told_over_http(&core));
 }
 
 #[tokio::test]
