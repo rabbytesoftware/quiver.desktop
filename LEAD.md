@@ -90,3 +90,6 @@ The next part is the sidebar, before motion: claude/atlantis-sidebar at 75f44a7d
 - The files under views/settings that conflict come new with Settings later: settle them plainly.
 - Demo functions are async on your branch, so its tests need the `.await`.
 Then the full checks, the scan for tests that pass on an old frame over what the sidebar brought, and STATUS `WORKING joined sidebar <hash>`.
+
+## 20:33Z
+The merge of the sidebar at 07d419bc and 7f4b5b1d was compared with both sides: nothing is lost. One thing: `card_flight.rs` gained the guard `is_open_to` for the first launch, and no test covers it in the merge. Add one: no flight starts while the first launch covers the window.
