@@ -62,3 +62,8 @@ From the rules review of 1245df23. Fix each, with a test where it behaves. Paths
 10. dropping.rs:66-68: the second press of a double click on a folder that moves 2 to 8 points toggles it and shows no name field. It must rename, like a still double click.
 11. Depth: views/starting/adding.rs:25-28 (closure, closure, `if`) and quiver-ui/src/fields/search_input.rs:207-216 are three levels; dropping.rs:174-181 and quiver-state/src/store/arrows.rs:45-49 nest a third closure. Move the inner part into named functions.
 Both reviews are now in: points 3 to 11. Then FINISHED with the new hash.
+
+## 18:50Z
+At 1ac0d210, two parts of point 8 behave but no test would fail without them:
+- `crates/quiver-state/src/listeners/catalog_stream.rs:40-100`: `begin_read` and `answer_read` are only called by hand in the tests of `awaited_landings.rs`. Without `answer_read` in the stream a waiting place never expires and every test still passes. Test that a read of the library through the stream answers the read it began.
+- `crates/quiver-app/src/views/starting/removing.rs:89`: nothing tests that a removal forgets the waiting place.
