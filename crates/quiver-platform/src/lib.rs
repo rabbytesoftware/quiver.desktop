@@ -12,6 +12,7 @@ pub mod linux;
 #[cfg(target_os = "macos")]
 pub mod macos;
 pub mod menu;
+pub mod motion;
 mod page_speaker;
 pub mod paths;
 pub mod placement;

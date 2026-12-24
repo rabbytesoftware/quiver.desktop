@@ -4,6 +4,8 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum Error {
     #[error("cannot hear when the computer wakes: {0}")]
     Waking(String),
+    #[error("cannot hear how much motion is wanted: {0}")]
+    Motion(String),
     #[error("settings file {path}: {source}")]
     Io {
         path: std::path::PathBuf,

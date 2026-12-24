@@ -1,4 +1,3 @@
-mod observer;
 mod returns;
 
 pub use returns::Returns;
