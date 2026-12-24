@@ -192,10 +192,13 @@ impl HelperLauncher for EmbeddedPages {
             asks: self.asks.clone(),
             thread: self.page_thread()?,
         };
-        Ok(launch::launch(
-            work,
-            from_helper,
-            tokio::time::sleep(PATIENCE),
-        ))
+        Ok(launch::launch(work, from_helper, patience()))
     }
+}
+
+async fn patience() {
+    if !cfg!(target_os = "macos") {
+        return std::future::pending().await;
+    }
+    tokio::time::sleep(PATIENCE).await;
 }
