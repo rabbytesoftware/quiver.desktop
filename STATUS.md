@@ -1,5 +1,5 @@
-WORKING the notes of 21:37Z and 21:40Z
-2026-12-24T21:56:06Z
+WORKING last whole run on 5d595d3a
+2026-12-24T22:01:09Z
 
 Interim, at 41379d59. Only the rest of point 8 (`console.rs`) is open: it waits until claude/atlantis-console is finished. A second reader went through cb538f9d, and what was found is mended. The last whole run and the checks come after that merge.
 
