@@ -72,7 +72,7 @@ An arrow's page is untrusted. It shares a webview process with the app's own pag
 - **At most 4 apps are kept alive.** The shell keeps recently used arrow apps mounted and hidden so state survives switching. Opening a fifth drops the least recently used one that is not visible.
 - **At most 8 sockets per arrow.** Further `new WebSocket` calls close at once with code 1006.
 - **An arrow's page can't leave the arrow.** A link or a redirect of the page itself to another site opens in the system's browser instead. A message from a document that isn't the arrow's is dropped.
-- **Redirects of the arrow's own server.** The handler passes a 3xx answer on as it is, and web engines don't follow a redirect of a custom scheme. A page that sends itself to `http://localhost:<port>` leaves through the browser, because the arrow's address in Quiver is `arrow-app://`.
+- **Redirects of the arrow's own server are not proven.** On the local connection the handler passes a 3xx answer on as it is, and what each web engine does with one from a custom scheme hasn't been tried. A remote connection follows it before the page sees it. A page that sends itself to `http://localhost:<port>` leaves through the browser, because the arrow's address in Quiver is `arrow-app://`.
 
 ## Trying one locally
 
