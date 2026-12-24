@@ -1,6 +1,3 @@
-//! Strings of the settings, remote, console and arrow-app screens that the boards added or reworded
-//! (the pointer to the Developer tab, the remote subtitle, the hosting pane, the console's controls).
-
 use crate::i18n::message::{Key, Message};
 
 pub const REMOTE_SUBTITLE: Key = Key::new("screens.remote.subtitle");
@@ -14,10 +11,6 @@ pub const SETTINGS_DESKTOP_UPDATE: Key = Key::new("screens.settings.desktopUpdat
 pub const SETTINGS_CORE_UPDATE: Key = Key::new("screens.settings.coreUpdate");
 pub const SETTINGS_DESKTOP_RESTARTS: Key = Key::new("screens.settings.desktopRestarts");
 pub const SETTINGS_DEVELOPER_NOTE: Key = Key::new("screens.settings.developerNote");
-pub const ARROWAPP_WINDOW_CLOSED: Key = Key::new("screens.arrowApp.windowClosed");
-pub const ARROWAPP_OPEN_WINDOW: Key = Key::new("screens.arrowApp.openWindow");
-pub const ARROWAPP_EVICTED: Key = Key::new("screens.arrowApp.evicted");
-pub const ARROWAPP_FAILED: Key = Key::new("screens.arrowApp.failed");
 pub const CONSOLE_CANCEL: Key = Key::new("screens.console.cancel");
 pub const CONSOLE_CLEAR: Key = Key::new("screens.console.clear");
 pub const CONSOLE_RUNNING: Key = Key::new("screens.console.running");
@@ -53,19 +46,6 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
     (
         SETTINGS_DEVELOPER_NOTE,
         Message::Text("Tools for building and debugging Quiver."),
-    ),
-    (
-        ARROWAPP_WINDOW_CLOSED,
-        Message::Text("The page was closed. The app is still running."),
-    ),
-    (ARROWAPP_OPEN_WINDOW, Message::Text("Open page")),
-    (
-        ARROWAPP_EVICTED,
-        Message::Text("{name} was closed to keep at most {max} apps open."),
-    ),
-    (
-        ARROWAPP_FAILED,
-        Message::Text("Couldn’t open the window: {reason}"),
     ),
     (CONSOLE_CANCEL, Message::Text("Cancel")),
     (CONSOLE_CLEAR, Message::Text("Clear")),
