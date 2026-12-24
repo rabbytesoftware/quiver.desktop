@@ -121,12 +121,14 @@ impl AppModel {
         self.services.handle()
     }
 
-    fn turned(
+    fn turned_from(
         &mut self,
+        left: &Route,
         cx: &mut Context<Self>,
     ) {
         self.asked_dialog = None;
         self.flight.end();
+        self.fly_home(left);
         cx.notify();
     }
 
@@ -139,9 +141,7 @@ impl AppModel {
         if *self.route() == route {
             return;
         }
-        let left = self.opened_card().cloned();
         self.visit(route, cx);
-        self.fly_home(left);
     }
 
     pub(super) fn visit(
@@ -149,8 +149,9 @@ impl AppModel {
         visit: impl Into<Visit>,
         cx: &mut Context<Self>,
     ) {
+        let left = self.route().clone();
         self.history.push(visit);
-        self.turned(cx);
+        self.turned_from(&left, cx);
     }
 
     pub fn set_console_open(
@@ -177,11 +178,10 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) {
         let event = arrival_at(&route);
-        let left = self.opened_card().cloned();
+        let left = self.route().clone();
         if self.history.replace(route) {
             self.turn_overview(event, cx);
-            self.turned(cx);
-            self.fly_home(left);
+            self.turned_from(&left, cx);
         }
     }
 
@@ -189,28 +189,24 @@ impl AppModel {
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        let left = self.opened_card().cloned();
+        let left = self.route().clone();
         if !self.history.back() {
             return;
         }
         self.turn_overview(OverviewEvent::Navigated, cx);
-        self.turned(cx);
-        self.fly_home(left);
+        self.turned_from(&left, cx);
     }
 
     pub fn forward(
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        let left = self.opened_card().cloned();
+        let left = self.route().clone();
         if !self.history.forward() {
             return;
         }
         self.turn_overview(OverviewEvent::Navigated, cx);
-        self.turned(cx);
-        if !matches!(self.route(), Route::Arrow { .. }) {
-            self.fly_home(left);
-        }
+        self.turned_from(&left, cx);
     }
 
     pub fn open_modal(

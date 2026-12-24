@@ -722,11 +722,13 @@ one.
 - The time begins with the second frame. The first one builds the page, and one that takes long would eat the beginning.
 - A place is named after the arrow its card opens, on every page. So the picture finds the card when the arrow was
   installed on its page, when its download moved to another card, and on another list than the one it came from. It lands
-  in the look of the card it finds. A card of the Library names a version and one of Popular doesn't, so either finds the
-  other. Another version is the place only when the one that was opened has left the library. When two cards of a page open the same arrow, the first one it can land on is the
-  place, and stays it. A card has a name of its own as well, so a picture leaves from the card that was pressed.
-- The picture flies home whatever leads away from the page: Back, a tab, a link, or Forward to a list. Only a pressed card
-  flies into a page, so going forward into one shows it at once.
+  in the look of the card it finds. A card of the Library names a version and one of Popular doesn't, so a `Place` has
+  the exact name and the arrow without its version. The exact one is preferred, then the first card of the arrow that it
+  can land on, and the picture stays with the one it chose. That is decided once the whole page is laid out.
+- A card has a name of its own as well, so a picture leaves from the card that was pressed.
+- The picture flies home whatever leads away from the page, Back, a tab, a link, or Forward, and however the page was
+  reached. It is the one the banner draws, not one that was kept from a card. Nothing flies when the next page is an
+  arrow's too. Only a pressed card flies into a page.
 - It flies home only to a card that is wholly in view. One that the edge cuts would show it cut at the landing. A banner
   may be cut, because its page begins with it.
 - The name is on the page while a card is opened, and on the picture while it goes back to a small card. A large card has
@@ -758,8 +760,8 @@ one.
 - A test that counts what was asked on another thread first waits until it hears of it.
 - GPUI's test dispatcher can lose a wake-up. It sees that nothing is queued and only then says how to wake it, so what
   another thread queues in between waits for ever, and the test hangs. A worker of the runtime that goes to rest
-  therefore wakes the test itself, through `TestWaker`. `core_app` and `app_with_lab` learn how, so a test that is built
-  with them has it from its first wait on. They are async for that alone.
+  therefore wakes the test itself, through `TestWaker`. `demo_services` learns how, and every app for a test is built
+  with it, so a test has it from its first wait on. Building one is async for that alone.
 
 ## 2026-12-24 — The box a wrapped text stands in
 

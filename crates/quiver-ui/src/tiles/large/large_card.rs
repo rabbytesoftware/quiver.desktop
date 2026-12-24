@@ -20,6 +20,7 @@ use crate::style::palette::hsla;
 use crate::style::pressable::{ClickFn, Pressable};
 use crate::text::tracked_text::TrackedText;
 use crate::text::wrapped_text::wrapping_box;
+use crate::tiles::flying::flying_art::FlyingArt;
 use crate::tiles::large::banner_notice::BannerNotice;
 use crate::tiles::large::ground::ground;
 use crate::tiles::large::large_art::LargeArt;
@@ -229,11 +230,14 @@ impl LargeCard {
         cx: &mut App,
     ) -> AnyElement {
         let (width, height) = (self.fit.banner_width, self.fit.banner_height());
+        let flying = self.art.clone();
+        let in_flight =
+            move |looks, share, size| FlyingArt::new(flying.clone(), looks, share, size);
         let art = LargeArt {
             art: self.art.clone(),
             corners: Corners::default(),
         };
-        let art = Perched::new(art, self.perch.clone()).into_any_element();
+        let art = Perched::new(art, self.perch.clone(), in_flight).into_any_element();
         let Some(act) = self.on_banner.clone() else {
             return self.still(art).into_any_element();
         };

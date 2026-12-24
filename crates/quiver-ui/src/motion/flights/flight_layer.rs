@@ -5,6 +5,7 @@ use gpui::{
 };
 
 use crate::motion::flights::flight::Flight;
+use crate::motion::flights::landing::Landing;
 
 pub struct FlightLayer {
     flight: Flight,
@@ -59,6 +60,14 @@ impl Element for FlightLayer {
         window: &mut Window,
         cx: &mut App,
     ) -> Self::PrepaintState {
+        self.flight.settle();
+        for standing in self.flight.passed_over() {
+            let Landing { bounds, view, .. } = standing.landing;
+            let mask = ContentMask { bounds: view };
+            window.with_content_mask(Some(mask), |window| {
+                standing.overlay.prepaint(bounds, window, cx);
+            });
+        }
         let Some(aloft) = self.flight.aloft() else {
             self.flight.end();
             return None;
@@ -68,8 +77,8 @@ impl Element for FlightLayer {
         let room = size.map(AvailableSpace::Definite);
         let mut picture = div()
             .size_full()
-            .child((aloft.draw)(aloft.look, aloft.share, size))
-            .children(self.flight.take_overlay())
+            .child((aloft.draw)(aloft.looks, aloft.share, size))
+            .children(self.flight.landing_overlay())
             .into_any_element();
         window.with_content_mask(Some(mask.clone()), |window| {
             picture.prepaint_as_root(origin, room, window, cx)

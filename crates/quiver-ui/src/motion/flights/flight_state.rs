@@ -1,27 +1,32 @@
-use std::collections::BTreeMap;
 use std::time::Instant;
 
-use gpui::{AnyElement, Bounds, Pixels, SharedString, Size};
+use gpui::{Bounds, Pixels, Size};
 
 use crate::motion::flights::aloft::Aloft;
-use crate::motion::flights::landing::Landing;
-use crate::motion::flights::perch::Perch;
+use crate::motion::flights::place::Place;
+use crate::motion::flights::standing::Standing;
 use crate::motion::flights::trip::Trip;
 use crate::motion::flights::under_way::UnderWay;
 
 #[derive(Default)]
 pub(super) struct FlightState {
-    places: BTreeMap<SharedString, Bounds<Pixels>>,
+    standing: Vec<Standing>,
     under_way: Option<UnderWay>,
-    pub overlay: Option<AnyElement>,
 }
 
 impl FlightState {
+    fn named(
+        &self,
+        name: &str,
+    ) -> Option<&Standing> {
+        self.standing.iter().find(|standing| standing.name == name)
+    }
+
     pub fn place_of(
         &self,
         name: &str,
     ) -> Option<Bounds<Pixels>> {
-        self.places.get(name).copied()
+        self.named(name).map(|standing| standing.landing.bounds)
     }
 
     pub fn is_under_way(&self) -> bool {
@@ -32,7 +37,8 @@ impl FlightState {
         &mut self,
         trip: Trip,
     ) {
-        self.under_way = Some(UnderWay::new(trip));
+        let from = self.named(&trip.from).cloned();
+        self.under_way = from.map(|from| UnderWay::new(&from, trip));
     }
 
     pub fn end(&mut self) {
@@ -44,8 +50,7 @@ impl FlightState {
         now: Instant,
         window: Size<Pixels>,
     ) {
-        self.places.clear();
-        self.overlay = None;
+        self.standing.clear();
         self.under_way = self
             .under_way
             .take()
@@ -54,14 +59,24 @@ impl FlightState {
 
     pub fn stand(
         &mut self,
-        perch: &Perch,
-        landing: Landing,
+        standing: Standing,
     ) {
-        let name = perch.name.clone();
-        self.places.entry(name).or_insert(landing.bounds);
+        self.standing.push(standing);
+    }
+
+    pub fn settle(&mut self) {
         if let Some(under_way) = &mut self.under_way {
-            under_way.find_landing(perch, landing);
+            under_way.settle(&self.standing);
         }
+    }
+
+    pub fn may_land_at(
+        &self,
+        place: &Place,
+    ) -> bool {
+        self.under_way
+            .as_ref()
+            .is_some_and(|under_way| under_way.may_land_at(place))
     }
 
     pub fn is_awaited_at(
@@ -74,6 +89,29 @@ impl FlightState {
             .is_some_and(|under_way| under_way.is_awaited_at(name, bounds))
     }
 
+    fn is_awaited(
+        &self,
+        standing: &Standing,
+    ) -> bool {
+        self.is_awaited_at(&standing.name, standing.landing.bounds)
+    }
+
+    pub fn lands_on(&self) -> Option<&Standing> {
+        self.standing
+            .iter()
+            .find(|standing| self.is_awaited(standing))
+    }
+
+    pub fn passed_over(&self) -> Vec<Standing> {
+        let is_passed_over =
+            |standing: &&Standing| self.may_land_at(&standing.place) && !self.is_awaited(standing);
+        self.standing
+            .iter()
+            .filter(is_passed_over)
+            .cloned()
+            .collect()
+    }
+
     pub fn aloft(&self) -> Option<Aloft> {
         self.under_way.as_ref()?.aloft()
     }
@@ -81,20 +119,21 @@ impl FlightState {
 
 #[cfg(test)]
 mod tests {
+    use std::rc::Rc;
     use std::time::Duration;
 
-    use gpui::{div, point, px, size};
+    use gpui::{div, point, px, size, IntoElement};
 
     use super::*;
     use crate::motion::flights::art_look::ArtLook;
-    use crate::motion::flights::flight::Flight;
     use crate::motion::flights::flight_way::FlightWay;
+    use crate::motion::flights::landing::Landing;
+    use crate::motion::flights::overlay::Overlay;
 
     const CARD: Bounds<Pixels> = bounds(20.0, 400.0, 200.0);
     const BANNER: Bounds<Pixels> = bounds(420.0, 100.0, 600.0);
     const PAGE: Bounds<Pixels> = bounds(0.0, 0.0, 1200.0);
     const WINDOW: Size<Pixels> = size_of(1200.0, 800.0);
-    const PLACE: SharedString = SharedString::new_static("banner");
     const OUTWARD: Duration = Duration::from_millis(460);
     const BACK: Duration = Duration::from_millis(400);
 
@@ -122,31 +161,32 @@ mod tests {
         }
     }
 
-    fn perch(name: &'static str) -> Perch {
-        Perch {
-            flight: Flight::default(),
-            name: name.into(),
-            place: PLACE,
-            look: ArtLook::Card,
-        }
+    fn place(exact: &'static str) -> Place {
+        Place::new(exact, "arrow")
     }
 
-    fn landing(bounds: Bounds<Pixels>) -> Landing {
-        Landing {
-            bounds,
-            view: PAGE,
-            look: ArtLook::Card,
+    fn standing(
+        name: &'static str,
+        exact: &'static str,
+        bounds: Bounds<Pixels>,
+    ) -> Standing {
+        Standing {
+            name: name.into(),
+            place: place(exact),
+            landing: Landing {
+                bounds,
+                view: PAGE,
+                look: ArtLook::Card,
+            },
+            draw: Rc::new(|_, _, _| div().into_any_element()),
+            overlay: Overlay::default(),
         }
     }
 
     fn taken_off(way: FlightWay) -> FlightState {
         let mut flight = FlightState::default();
-        flight.take_off(Trip::new(
-            CARD,
-            |place| place == PLACE,
-            way,
-            |_, _, _| div(),
-        ));
+        flight.stand(standing("start", "x", CARD));
+        flight.take_off(Trip::new("start", place("x"), way));
         flight
     }
 
@@ -157,8 +197,9 @@ mod tests {
     ) -> Option<Bounds<Pixels>> {
         flight.begin_frame(now, WINDOW);
         if let Some(found) = found {
-            flight.stand(&perch("banner"), landing(found));
+            flight.stand(standing("banner", "x", found));
         }
+        flight.settle();
         flight.aloft().map(|aloft| aloft.bounds)
     }
 
@@ -233,26 +274,39 @@ mod tests {
     }
 
     #[test]
-    fn it_stays_with_the_first_of_two_cards_it_can_land_on() {
-        const SECOND: Bounds<Pixels> = bounds(20.0, 100.0, 200.0);
-        const THIRD: Bounds<Pixels> = bounds(20.0, 300.0, 200.0);
+    fn it_lands_on_the_exact_place_or_else_on_the_first_and_stays_there() {
         const CUT: Bounds<Pixels> = bounds(20.0, 550.0, 200.0);
-        let mut flight = taken_off(FlightWay::Back);
-        for first in [BANNER, SECOND] {
-            flight.begin_frame(Instant::now(), WINDOW);
+        const FIRST: Bounds<Pixels> = bounds(20.0, 100.0, 200.0);
+        const SECOND: Bounds<Pixels> = bounds(20.0, 300.0, 200.0);
+        for (exact, awaited) in [
+            ("x", [false, false, true, false]),
+            ("y", [false, true, false, false]),
+        ] {
+            let mut flight = taken_off(FlightWay::Back);
             let cards = [
-                ("cut", CUT),
-                ("first", first),
-                ("first", THIRD),
-                ("second", SECOND),
+                standing("cut", "x", CUT),
+                standing("first", "z", FIRST),
+                standing("second", exact, SECOND),
+                standing("second", exact, BANNER),
             ];
-            for (name, bounds) in cards {
-                flight.stand(&perch(name), landing(bounds));
+            for _ in 0..2 {
+                flight.begin_frame(Instant::now(), WINDOW);
+                cards.iter().cloned().for_each(|card| flight.stand(card));
+                flight.settle();
+                assert_eq!(
+                    cards.each_ref().map(|card| flight.is_awaited(card)),
+                    awaited
+                );
+                assert_eq!(flight.passed_over().len(), 3);
             }
-            let awaited = cards.map(|(name, bounds)| flight.is_awaited_at(name, bounds));
-            assert_eq!(awaited, [false, true, false, false]);
-            assert_eq!(flight.place_of("first"), Some(first));
         }
+    }
+
+    #[test]
+    fn a_place_nobody_stands_at_lets_nothing_take_off() {
+        let mut flight = FlightState::default();
+        flight.take_off(Trip::new("nowhere", place("x"), FlightWay::Back));
+        assert!(!flight.is_under_way());
     }
 
     #[test]

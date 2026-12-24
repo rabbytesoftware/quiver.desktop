@@ -7,6 +7,6 @@ pub(super) struct Aloft {
     pub bounds: Bounds<Pixels>,
     pub view: Bounds<Pixels>,
     pub share: f32,
-    pub look: ArtLook,
+    pub looks: [ArtLook; 2],
     pub draw: DrawFn,
 }

@@ -12,7 +12,7 @@ use crate::tiles::large::large_art;
 use crate::tiles::tile_art::{TileArt, GHOST_OPACITY, GHOST_TRACKING};
 
 #[derive(IntoElement)]
-pub struct FlyingArt {
+pub(crate) struct FlyingArt {
     art: TileArt,
     share: f32,
     size: Size<Pixels>,

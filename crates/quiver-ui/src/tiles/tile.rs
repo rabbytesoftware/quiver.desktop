@@ -17,6 +17,7 @@ use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
 use crate::style::reveal::revealed;
 use crate::tiles::caption_words::CaptionWords;
+use crate::tiles::flying::flying_art::FlyingArt;
 use crate::tiles::tile_action::TileAction;
 use crate::tiles::tile_art::TileArt;
 use crate::tiles::tile_caption::TileCaption;
@@ -204,6 +205,9 @@ impl RenderOnce for Tile {
             let ring = FocusRing::around(palette.tint, Radius::BADGE, 0.0);
             ring.element().child(revealed(&self.id, window, cx))
         });
+        let flying = self.art.clone();
+        let in_flight =
+            move |looks, share, size| FlyingArt::new(flying.clone(), looks, share, size);
         let art = div()
             .absolute()
             .left_0()
@@ -212,7 +216,7 @@ impl RenderOnce for Tile {
             .overflow_hidden()
             .child(self.art.naming(is_raised.then_some(self.source)))
             .children(actions);
-        let art = Perched::new(art, self.perch).overlay(overlay);
+        let art = Perched::new(art, self.perch, in_flight).overlay(overlay);
         let picture = div()
             .relative()
             .w_full()

@@ -5,15 +5,19 @@ use gpui::{point, size, Bounds, Pixels, SharedString, Size};
 use crate::motion::flights::aloft::Aloft;
 use crate::motion::flights::flight_way::FlightWay;
 use crate::motion::flights::landing::Landing;
-use crate::motion::flights::perch::Perch;
-use crate::motion::flights::trip::Trip;
+use crate::motion::flights::place::Place;
+use crate::motion::flights::standing::Standing;
+use crate::motion::flights::trip::{DrawFn, Trip};
 use crate::motion::glide::Glide;
 
 const START: f32 = 0.0;
 const END: f32 = 1.0;
 
 pub(super) struct UnderWay {
-    trip: Trip,
+    from: Landing,
+    draw: DrawFn,
+    to: Place,
+    way: FlightWay,
     window: Option<Size<Pixels>>,
     glide: Option<Glide>,
     share: f32,
@@ -22,9 +26,15 @@ pub(super) struct UnderWay {
 }
 
 impl UnderWay {
-    pub fn new(trip: Trip) -> Self {
+    pub fn new(
+        from: &Standing,
+        trip: Trip,
+    ) -> Self {
         Self {
-            trip,
+            from: from.landing,
+            draw: from.draw.clone(),
+            to: trip.to,
+            way: trip.way,
             window: None,
             glide: None,
             share: START,
@@ -46,7 +56,7 @@ impl UnderWay {
         };
         let glide = self.glide.unwrap_or_else(|| {
             let mut glide = Glide::resting(START);
-            glide.go_to(END, self.trip.way.pace(), now);
+            glide.go_to(END, self.way.pace(), now);
             glide
         });
         if !glide.is_running(now) || begun_in != window {
@@ -74,43 +84,52 @@ impl UnderWay {
         self.window.is_some()
     }
 
+    pub fn may_land_at(
+        &self,
+        place: &Place,
+    ) -> bool {
+        self.is_on_its_course() && self.to.is_like(place)
+    }
+
     fn can_land_on(
         &self,
-        perch: &Perch,
-        landing: &Landing,
+        standing: &Standing,
     ) -> bool {
-        let is_its_own = self
-            .lands_on
-            .as_ref()
-            .is_none_or(|name| *name == perch.name);
-        let is_seen = match self.trip.way {
+        let landing = &standing.landing;
+        let is_seen = match self.way {
             FlightWay::Outward => landing.is_in_view(),
             FlightWay::Back => landing.is_wholly_in_view(),
         };
-        let is_free = self.landing.is_none();
-        is_free && is_its_own && is_seen && (self.trip.lands_at)(&perch.place)
+        let chosen = self.lands_on.as_ref();
+        let is_chosen = chosen.is_none_or(|name| *name == standing.name);
+        is_seen && is_chosen && self.may_land_at(&standing.place)
     }
 
-    pub fn find_landing(
+    pub fn settle(
         &mut self,
-        perch: &Perch,
-        landing: Landing,
+        standing: &[Standing],
     ) {
-        if !self.can_land_on(perch, &landing) {
+        let able = || {
+            standing
+                .iter()
+                .filter(|standing| self.can_land_on(standing))
+        };
+        let exact = able().find(|standing| standing.place == self.to);
+        let Some(chosen) = exact.or_else(|| able().next()) else {
             return;
-        }
-        self.landing = Some(landing);
-        self.lands_on = Some(perch.name.clone());
+        };
+        self.landing = Some(chosen.landing);
+        self.lands_on = Some(chosen.name.clone());
     }
 
     pub fn aloft(&self) -> Option<Aloft> {
         let landing = self.landing.filter(|_| self.is_on_its_course())?;
         Some(Aloft {
-            bounds: between(self.trip.from, landing.bounds, self.share),
+            bounds: between(self.from.bounds, landing.bounds, self.share),
             view: landing.view,
             share: self.share,
-            look: landing.look,
-            draw: self.trip.draw.clone(),
+            looks: [self.from.look, landing.look],
+            draw: self.draw.clone(),
         })
     }
 }
