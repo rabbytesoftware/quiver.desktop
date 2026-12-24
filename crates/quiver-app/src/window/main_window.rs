@@ -96,6 +96,7 @@ fn end_with(
     cx: &mut App,
 ) {
     cx.on_window_closed(forget_closed).detach();
+    quitting::end_dialogs_first();
     quitting::when_closed(main, cx, quit_soon);
     quitting::when_told(termination::asked_to_end(services.handle()), cx, quit_soon);
     quitting::clean_up_first(cx, move |cx| {

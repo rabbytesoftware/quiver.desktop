@@ -8,6 +8,7 @@ mod method_swap;
 mod page_holder;
 mod page_keys;
 mod page_ui;
+mod quitting;
 mod tone;
 
 pub use about_panel::show_about_panel;
@@ -17,4 +18,5 @@ pub use kept_view::KeptView;
 pub use load_watch::{LoadWatch, Watching};
 pub use page_holder::PageHolder;
 pub use page_ui::{PageUi, WatchingUi};
+pub use quitting::end_dialogs_before_quitting;
 pub use tone::wear_menu;

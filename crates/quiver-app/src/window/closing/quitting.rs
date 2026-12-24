@@ -1,18 +1,19 @@
 use gpui::{AnyWindowHandle, App};
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use crate::model::app_model;
-
 pub fn quit_soon(cx: &mut App) {
-    let pages = app_model(cx).read(cx).services.pages.clone();
-    cx.spawn(async move |cx| {
-        if let Some(pages) = pages {
-            pages.dialogs_ended().await;
-        }
-        cx.update(|cx| cx.quit()).ok();
-    })
-    .detach();
+    cx.spawn(async |cx| cx.update(|cx| cx.quit()).ok()).detach();
 }
+
+#[cfg(target_os = "macos")]
+pub(in super::super) fn end_dialogs_first() {
+    if !quiver_platform::macos::end_dialogs_before_quitting() {
+        log::warn!("a page's open dialog stays open when Quiver ends");
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(in super::super) fn end_dialogs_first() {}
 
 pub(in super::super) fn when_closed(
     main: AnyWindowHandle,

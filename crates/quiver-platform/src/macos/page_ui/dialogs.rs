@@ -13,13 +13,14 @@ use super::dialog_answer::DialogAnswer;
 use super::dialog_pace::DialogPace;
 use super::dialog_text::{body_of, headline_of};
 use super::dialog_turn::DialogTurn;
+use super::every_dialog::remember;
 use super::open_dialog::OpenDialog;
 use crate::PageSpeaker;
 
 const ESCAPE: &str = "\u{1b}";
 const FIELD: NSRect = NSRect::new(NSPoint::ZERO, NSSize::new(260.0, 24.0));
 
-pub(super) struct Dialogs {
+pub(in super::super) struct Dialogs {
     speaker: PageSpeaker,
     pace: RefCell<DialogPace>,
     open: RefCell<Option<OpenDialog>>,
@@ -28,12 +29,14 @@ pub(super) struct Dialogs {
 
 impl Dialogs {
     pub fn of(speaker: PageSpeaker) -> Rc<Self> {
-        Rc::new(Self {
+        let dialogs = Rc::new(Self {
             speaker,
             pace: RefCell::default(),
             open: RefCell::default(),
             turn: Cell::default(),
-        })
+        });
+        remember(&dialogs);
+        dialogs
     }
 
     pub fn tell(
@@ -74,6 +77,10 @@ impl Dialogs {
         });
     }
 
+    pub fn may_ask(&self) -> bool {
+        self.turn.get().is_free()
+    }
+
     pub fn end(&self) {
         self.turn.set(DialogTurn::Over);
         drop(self.open.take());
@@ -112,7 +119,7 @@ impl Dialogs {
         let Some(parent) = view.window() else {
             return;
         };
-        if !self.turn.get().is_free() || !self.pace.borrow_mut().allows(Instant::now()) {
+        if !self.may_ask() || !self.pace.borrow_mut().allows(Instant::now()) {
             return;
         }
         let sheet = alert.window();

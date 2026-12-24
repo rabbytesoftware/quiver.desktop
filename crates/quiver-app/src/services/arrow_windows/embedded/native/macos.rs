@@ -96,12 +96,6 @@ impl NativePage {
         self.curtain.set(curtain);
     }
 
-    pub fn end_dialogs(&self) {
-        if let Some(ui) = &self.ui {
-            ui.end_dialogs();
-        }
-    }
-
     pub fn draw(&self) {
         let mut curtain = self.curtain.get();
         let keys = curtain.opens();
@@ -117,6 +111,8 @@ impl NativePage {
 
 impl Drop for NativePage {
     fn drop(&mut self) {
-        self.end_dialogs();
+        if let Some(ui) = &self.ui {
+            ui.end_dialogs();
+        }
     }
 }

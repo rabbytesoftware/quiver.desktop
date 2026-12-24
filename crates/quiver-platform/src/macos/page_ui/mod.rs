@@ -3,6 +3,7 @@ mod dialog_pace;
 mod dialog_text;
 mod dialog_turn;
 mod dialogs;
+mod every_dialog;
 mod open_dialog;
 mod ui_listener;
 
@@ -14,7 +15,8 @@ use objc2_foundation::{NSObject, NSObjectProtocol, NSString};
 use objc2_web_kit::{WKFrameInfo, WKUIDelegate, WKWebView};
 
 use crate::PageSpeaker;
-use dialogs::Dialogs;
+pub(super) use dialogs::Dialogs;
+pub(super) use every_dialog::end_every_dialog;
 use ui_listener::UiListener;
 
 pub type WatchingUi = Retained<PageUi>;
