@@ -15,7 +15,7 @@ use crate::console::line_colours::LineColours;
 use crate::console::line_look::LineLook;
 use crate::console::line_texts::LineTexts;
 use crate::console::line_wash::{LineWash, EDGE};
-use crate::console::text_part::{plain, styled, TextPart};
+use crate::console::text_part::{plain, selection, styled, TextPart};
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::palette::Palette;
 
@@ -168,19 +168,21 @@ impl RenderOnce for ConsoleLine {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let colours = LineColours::of(self.look, cx.quiver().mode, &palette);
-        let selection = cx.theme().selection;
+        let wash = cx.theme().selection;
+        let selection = selection(wash, &palette);
         let mut selected = self.selected.into_iter();
         let mut next = || selected.next().unwrap_or_default();
         let cells = [&self.time, &self.level, &self.source].map(|cell| cell.len());
         let time = plain(self.time, next(), selection);
         let is_level_selected = !next().is_empty();
+        let (chip_wash, chip_ink) = match is_level_selected {
+            true => (wash, palette.foreground),
+            false => (colours.chip, colours.ink),
+        };
         let chip = (!self.level.is_empty()).then_some(LevelChip {
             word: self.level,
-            wash: match is_level_selected {
-                true => selection,
-                false => colours.chip,
-            },
-            ink: colours.ink,
+            wash: chip_wash,
+            ink: chip_ink,
         });
         let source = plain(self.source, next(), selection);
         let lines = std::iter::once(&self.text).chain(&self.details);
