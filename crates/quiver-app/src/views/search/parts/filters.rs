@@ -121,11 +121,16 @@ mod tests {
         let count =
             |window: &mut VisualTestContext| view.read_with(window, |view, _| view.results.count);
         let whole = count(window);
-        let host = "search.facet.host.github.com";
+        let has_hosts = |window: &mut VisualTestContext| {
+            view.read_with(window, |view, _| {
+                let [.., (_, hosts)] = view.results.facets.groups();
+                !hosts.is_empty()
+            })
+        };
         assert!(!is_shown(window, "search.facets.clear"));
         click(window, "search.facet.tag.java");
         assert!(count(window) < whole);
-        assert!(is_shown(window, host));
+        assert!(has_hosts(window));
         click(window, "search.facets.clear");
         assert_eq!(count(window), whole);
     }

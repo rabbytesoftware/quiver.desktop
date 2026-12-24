@@ -89,7 +89,7 @@ fn carry(
 #[gpui::test]
 async fn each_button_asks_core_and_the_card_waits_for_the_answer(cx: &mut TestAppContext) {
     let (app, core) = with_downloads(cx);
-    let (_, window) = open(cx, app);
+    let (view, window) = open(cx, app);
     for (tile, button, method, path) in [
         (
             None,
@@ -123,7 +123,11 @@ async fn each_button_asks_core_and_the_card_waits_for_the_answer(cx: &mut TestAp
         }
         click(window, button);
         core.wait_call(method, path).await;
-        assert!(is_shown(window, "downloads.tile.minecraft"), "{button}");
+        let waits = view.read_with(window, |view, _| {
+            let mut waiting = view.page.waiting.iter();
+            waiting.any(|card| card.job_id == "minecraft")
+        });
+        assert!(waits, "{button}");
     }
 }
 

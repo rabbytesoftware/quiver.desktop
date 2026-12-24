@@ -5,7 +5,7 @@ use quiver_state::domain::Home;
 use super::*;
 use crate::demo::apply_scenario;
 use crate::demo::testing::fill_library;
-use crate::views::showing::{app_of_the_boards, click, is_shown, show};
+use crate::views::showing::{app_of_the_boards, click, show};
 
 #[gpui::test]
 fn every_link_of_discover_goes_to_its_page(cx: &mut TestAppContext) {
@@ -31,10 +31,18 @@ fn every_link_of_discover_goes_to_its_page(cx: &mut TestAppContext) {
 fn a_tag_narrows_popular_and_leaves_the_large_card(cx: &mut TestAppContext) {
     let app = app_of_the_boards(cx);
     let (view, window) = show(cx, |cx| HomeView::new(app, cx));
+    let large = |window: &mut VisualTestContext| {
+        view.read_with(window, |view, _| {
+            let hero = view.model.popular.hero.as_ref();
+            hero.map(|listed| listed.found.namespace.clone())
+        })
+    };
+    let before = large(window);
+    assert!(before.is_some());
     click(window, "home.chip.game");
     let category = view.read_with(window, |view, _| view.category.clone());
     assert_eq!(category.as_deref(), Some("game"));
-    assert!(is_shown(window, "home.featured"));
+    assert_eq!(large(window), before);
     click(window, "home.chip.all");
     assert_eq!(
         view.read_with(window, |view, _| view.category.clone()),
