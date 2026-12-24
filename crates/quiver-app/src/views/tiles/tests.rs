@@ -15,7 +15,7 @@ use quiver_state::domain::{
 };
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::tile::{BadgePolicy, Marks};
-use quiver_ui::{install_menu, MenuLine};
+use quiver_ui::{install_menu, MenuLine, MenuPlace};
 use serde_json::json;
 
 use self::keeps_the_menu::KeepsTheMenu;
@@ -25,7 +25,7 @@ use crate::views::arrow_page::testing::serve;
 use crate::views::consent::CONSENT_MODAL;
 use crate::views::menus::testing::MenuInHand;
 use crate::views::showing::{click, is_shown, point_at, right_click, show, PicksFromTheMenu};
-use crate::views::starting::testing::{core_app, wait_for, GAME, STOP_GAME};
+use crate::views::starting::testing::{core_app, press_key, wait_for, GAME, STOP_GAME};
 
 const WIDTH: f32 = 300.0;
 const CARD: &str = "page.tile.github.com/acme/game@stable";
@@ -185,6 +185,31 @@ async fn a_pick_in_the_menu_of_a_card_is_carried_out(cx: &mut TestAppContext) {
     menu.opened().await;
     menu.pick("Stop", window);
     core.wait_call(Method::Post, STOP_GAME).await;
+}
+
+#[gpui::test]
+async fn the_menu_of_the_focused_card_opens_at_the_card_with_the_keyboard(cx: &mut TestAppContext) {
+    let menu = cx.update(MenuInHand::install);
+    let (app, core) = core_app(cx);
+    core.route_error(Method::Get, GAME_DETAIL, 404, "gone");
+    let (_, window) = show(cx, |_| OneCard {
+        app: app.clone(),
+        card: game(ArrowState::Running),
+    });
+    window.update(|window, _| window.focus_next());
+    let at_the_card = MenuPlace::Under(window.debug_bounds(CARD).expect("the card"));
+    for keys in ["shift-f10", "menu"] {
+        press_key(window, keys);
+        menu.opened().await;
+        assert_eq!(menu.place(), at_the_card, "{keys}");
+        menu.pick("Open", window);
+        let route = app.update(window, |app, cx| {
+            let opened = app.route().clone();
+            app.navigate(Route::Home, cx);
+            opened
+        });
+        assert_eq!(route, Route::arrow("github.com/acme/game"), "{keys}");
+    }
 }
 
 #[gpui::test]

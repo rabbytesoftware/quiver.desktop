@@ -5,13 +5,14 @@ mod menu;
 mod strip;
 
 use gpui::prelude::*;
-use gpui::{App, Entity, MouseButton, SharedString};
+use gpui::{App, Entity, SharedString};
 use quiver_state::namespace::bare_namespace;
 use quiver_state::tile::{build_tile, heading, TileInput, TileKind};
 use quiver_ui::Tile;
 
 use crate::model::{AppModel, Route};
 use crate::views::carried_arrow::CarriedArrow;
+use crate::views::menus::AsksForMenu;
 
 pub use cards::Cards;
 pub use face::{art, icon_of, system};
@@ -111,8 +112,8 @@ pub fn with_menu(
     app: &Entity<AppModel>,
 ) -> Tile {
     let app = app.clone();
-    tile.on_mouse_down(MouseButton::Right, move |_, window, cx| {
-        menu::open(&card, &app, window, cx);
+    tile.on_menu(move |place, window, cx| {
+        menu::open(&card, &app, place, window, cx);
     })
 }
 
