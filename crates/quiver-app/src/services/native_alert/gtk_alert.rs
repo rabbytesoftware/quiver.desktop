@@ -7,7 +7,7 @@ use gtk::prelude::{
     DialogExt as _, GtkWindowExt as _, MessageDialogExt as _, StyleContextExt as _, WidgetExt as _,
     WindowGroupExt as _,
 };
-use quiver_platform::linux::keep_over;
+use quiver_platform::linux::{keep_over, InputFocus};
 use quiver_ui::{
     ActiveQuiver as _, AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight, OpenAlert,
     SightFn,
@@ -132,8 +132,21 @@ fn show(
         lay_over(dialog, parent);
         shield_until_it_ends(dialog, parent);
     }
+    if parent.is_some_and(is_elsewhere) {
+        dialog.set_modal(false);
+        dialog.set_focus_on_map(false);
+        return dialog.show_all();
+    }
     dialog.show_all();
-    dialog.present();
+    bring_forward(dialog);
+}
+
+fn is_elsewhere(parent: u32) -> bool {
+    let has_the_focus = InputFocus::connect().and_then(|focus| focus.is_inside(parent));
+    !has_the_focus.unwrap_or_else(|error| {
+        log::warn!("nobody says whether the person is in the window of an alert: {error}");
+        false
+    })
 }
 
 fn dialog_for(request: &AlertRequest) -> gtk::MessageDialog {

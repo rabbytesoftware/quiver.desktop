@@ -281,9 +281,9 @@ Supersedes 2026-11-10. From the RFC of the new look:
 
 - wry's background colour does nothing on macOS, and a web view is white until it draws. The page lies hidden in a
   view painted with the window's colour. wry reports the start and the end of a load but no failure, so `LoadWatch`
-  stands in front of wry's navigation delegate, passes everything on, and hears failures and a dead web process as
-  well. A limit of 3 seconds covers a load that never ends. On Windows and Linux there is no limit: the web view has
-  the window's colour and is never hidden, and to end the wait would only turn a slow page white.
+  stands in front of wry's navigation delegate, passes on everything but downloads, and hears failures and a dead web
+  process as well. A limit of 3 seconds covers a load that never ends. On Windows and Linux there is no limit: the web
+  view has the window's colour and is never hidden, and to end the wait would only turn a slow page white.
 - `blob:` and `data:` pages are refused: they aren't the arrow's own address, and no arrow is known to need them. The
   RFC allowed them and follows this ruling from draft 22 on.
 - On Windows and Linux Quiver listens for a page's messages itself instead of through wry's `ipc_handler`. wry reads
@@ -809,9 +809,12 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   an alert, shortcuts too, and gives the focus back to the dialog when the window is activated. An arrow's page has a
   window of its own, whose keys GPUI never hears, so a click on the shield gives the focus back too. macOS and Windows
   do that themselves.
-- The dialog asks for the focus with the server's time only when its window is activated or the shield is clicked. At
-  first it is a plain `present`, so an alert about a download that failed in the background doesn't jump in front of
-  what the person types elsewhere. The wheel over the shield asks for nothing.
+- When a dialog comes up, it takes the keyboard only if its own window, or the page in it, has it. Else it is shown
+  without the focus (`set_focus_on_map`), so an alert about a download that failed in the background doesn't jump in
+  front of what the person types elsewhere. A plain `present` isn't enough: it sends no time, and openbox, xfwm4 and
+  Metacity then give the focus. xfwm4 gives it to every modal window, so such a dialog isn't modal. The shield keeps
+  its window from the person anyway. The dialog gets the focus when its window is activated or the shield is clicked,
+  but not from the wheel.
 - Text composed by an input method goes past GPUI's key events straight to the focused field. So nothing in a window
   holds the focus while it has an alert. `AlertGuard` remembers where it was and returns it afterwards, unless the
   answer moved it, and dialogs inside the window take none meanwhile.
