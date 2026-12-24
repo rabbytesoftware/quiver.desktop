@@ -1,8 +1,32 @@
-WORKING joined page 42f9c9ba
-2026-12-24T20:21:44Z
+WORKING joined sidebar bf19e57d
+2026-12-24T20:56:08Z
 
 ## Open questions
 None.
+
+## The sidebar, joined
+07d419bc (parents 395df091 and 75f44a7d), 7f4b5b1d with what that merge needed, bf19e57d (parents 7f4b5b1d and 4f331935), and 1b02fa34, which changes one test.
+- Full checks on bf19e57d: fmt, clippy with -D warnings, check-layout, check-deps, check-ids: passed. Tests of the workspace: 2816 passed, 0 failed, 2 ignored. Type check for x86_64-pc-windows-msvc with stand-ins for the C tools: passed, nothing run.
+- The scan for tests that pass on an old frame, on 1b02fa34: every test that draws ran, 817 passed, and none reads a box that the last frame didn't draw. By reading, one could have been met by an earlier frame: the light of a tab in `sidebar/modes.rs`. It now sees a tab light up (1b02fa34).
+- `the_manifest_is_read_when_it_is_first_looked_at`: 2400 of 2400, eight at a time, no hang. So it is what a lost wake-up would do, which each test app here is woken from; I didn't see it hang on the other branch.
+- Repeated: `sidebar::parts::drag` 100 of 100, all with `remov` in their name 100 of 100, `arrow_page::settings_dialog` 60 of 60, the whole app 6 of 6.
+- A run on 7f4b5b1d hung in `each_row_left_on_the_page_is_asked_about_once`. That was my change and no flake: a row without a state offers no removal since then, and the test's rows had none. They have one now.
+- Nothing was seen on macOS, Windows or a real screen, only under Xvfb with software rendering.
+
+### What was decided in the conflicts
+- Removals: `starting/removing.rs` and `removals_under_way.rs` are the sidebar's. The two buttons in Settings of an arrow and a row dropped on the page are the only ways to a removal, and all three go through that record. A failure is told by `show_failure` alone.
+- The question about a removal is one thing now. It waits for its turn as the sidebar has it, and goes away with its arrow as the page has it, also for a row that was dropped (`removal/withdrawing.rs`). Settings withdraws all that it asked, also one that still waits. Tested: a withdrawn question is left out, and the one after it comes when the one before goes away.
+- `RemovalEnd` of the sidebar and `TryEnd` of J28 said the same, so `TryEnd` stays.
+- `store/arrows_state.rs`: both sides. A fault that only came with the merge: here a row can wait for its state and says "absent" until then. The sidebar took that as uninstalled. Such a row ends no uninstall now, doesn't take its question away, and offers no removal. Each is tested.
+- `listeners/`: both sides. The two reads don't chase each other, by reading the code: a `removed` frame shows the rows it has and reads no library, only a removal that Core accepted asks for the library, once, and only while the row hasn't told of it. Neither what the end of that read does nor the look whether the arrow has left asks for the library again. No test counts it.
+- `views/remote/actions.rs`: the only change here was the `.await` of its two tests. What they test is in `model/host_changes.rs` (`a_host_that_cannot_be_removed_is_told`) and `views/remote/tests.rs` (`a_press_goes_to_a_host`), which await now.
+- `views/settings`: the sidebar's, `parts/` is gone. Its tests await.
+- `app_model.rs`, `history.rs`: both. `open_card` keeps to the first launch as `navigate` does. The card of the first launch opens its page without a flight, as the sidebar has it.
+- `progress_block.rs`: one line in the middle as here, cut with the sidebar's `cut_short`.
+- `macos/alert.rs`: the sheet that can be ended from here, `Question` from its new place. The task dialog of Quiver on Windows can't be ended from outside, so there a withdrawn question stays and its answer does nothing, as before. J18 changes that.
+- `open_card` keeps to the first launch: tested by a card that is in view and doesn't fly. The test fails without the guard.
+- The tests of 4f331935 are in `invoke/starts/tests/run_values.rs` and `tries/try_end.rs` here.
+- `decision-log.md`, `e2e.md`: both sides.
 
 ## The page, joined
 Three merges: d413ce86 (3c6f2e7d), dc64b5d8 (aec00fc5), 42f9c9ba (14b0c187). Only the first had conflicts.
@@ -51,4 +75,4 @@ Done at 44a24ca0: all checks passed, 2600 tests, 0 failed, 2 ignored. J1 to J17,
 - Not covered: a wake-up that comes straight from a thread of tokio's blocking pool. No test waits for one.
 
 ## Next
-Waiting for the next part. J18 waits for the windows, J25 for motion. Only 2f89d5cd of motion was cherry-picked (2f2e430b).
+The merge of motion has begun. J18 waits for the windows, J25 comes with motion. Only 2f89d5cd of motion was cherry-picked (2f2e430b).
