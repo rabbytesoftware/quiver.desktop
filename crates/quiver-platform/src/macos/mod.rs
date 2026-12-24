@@ -6,6 +6,7 @@ mod load_watch;
 mod method_swap;
 mod page_holder;
 mod page_keys;
+mod page_ui;
 mod tone;
 mod window_buttons;
 
@@ -14,5 +15,6 @@ pub use host_view::HostView;
 pub use kept_view::KeptView;
 pub use load_watch::{LoadWatch, Watching};
 pub use page_holder::PageHolder;
+pub use page_ui::{PageUi, WatchingUi};
 pub use tone::wear_menu;
 pub use window_buttons::place_window_buttons;

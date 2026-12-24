@@ -83,6 +83,10 @@ impl PageGate {
         self.work.thread.post(PageJob::Draw(self.work.id));
     }
 
+    pub fn has_closed(&self) {
+        self.work.events.send(WindowToHost::Closed).ok();
+    }
+
     #[cfg_attr(target_os = "macos", expect(dead_code))]
     pub fn presses(
         &self,
@@ -255,5 +259,12 @@ mod tests {
             body: b"hello".to_vec(),
         };
         assert_eq!(setup.events(), [WindowToHost::ProtocolRequest(wanted)]);
+    }
+
+    #[test]
+    fn a_page_that_closes_itself_says_so() {
+        let mut setup = Setup::new();
+        setup.gate.has_closed();
+        assert_eq!(setup.events(), [WindowToHost::Closed]);
     }
 }

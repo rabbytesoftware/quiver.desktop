@@ -51,7 +51,8 @@ impl NativePage {
             hear_chords(&web, gate.clone(), window);
             Keyboard::of(&web)
         });
-        hear_messages(&web, gate);
+        hear_messages(&web, gate.clone());
+        web.connect_close(move |_| gate.has_closed());
         let page = Self {
             view,
             drawn: Cell::new(false),

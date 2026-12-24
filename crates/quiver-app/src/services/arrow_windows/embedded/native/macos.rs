@@ -1,6 +1,6 @@
 use std::cell::Cell;
 
-use quiver_platform::macos::{HostView, LoadWatch, PageHolder, Watching};
+use quiver_platform::macos::{HostView, LoadWatch, PageHolder, PageUi, Watching, WatchingUi};
 use quiver_platform::placement::Frame;
 use wry::{WebView, WebViewBuilder, WebViewExtMacOS as _};
 
@@ -15,6 +15,7 @@ pub(in super::super) struct NativePage {
     holder: PageHolder,
     curtain: Cell<Curtain>,
     _load: Option<Watching>,
+    _ui: Option<WatchingUi>,
 }
 
 impl NativePage {
@@ -38,12 +39,15 @@ impl NativePage {
             .map_err(|error| error.to_string())?;
         let web = view.webview();
         holder.fill_with(&web);
-        let load = LoadWatch::on(&web, move || gate.has_drawn());
+        let loading = gate.clone();
+        let load = LoadWatch::on(&web, move || loading.has_drawn());
+        let ui = PageUi::on(&web, move || gate.has_closed());
         let page = Self {
             view,
             holder,
             curtain: Cell::default(),
             _load: load,
+            _ui: ui,
         };
         page.wear(look);
         Ok(page)

@@ -102,7 +102,8 @@ impl OwnWindows {
     ) {
         match event {
             WindowEvent::Failed { namespace } => Self::failed(&namespace, cx),
-            WindowEvent::Closed { .. } | WindowEvent::Evicted { .. } => {}
+            WindowEvent::Closed { namespace } => Self::closed_itself(&namespace, cx),
+            WindowEvent::Evicted { .. } => {}
         }
     }
 
@@ -115,6 +116,16 @@ impl OwnWindows {
         };
         close_by(own.window, ClosedBy::Quiver, cx);
         (own.on_failure)(cx);
+    }
+
+    fn closed_itself(
+        arrow: &str,
+        cx: &mut App,
+    ) {
+        let open = &cx.global::<Self>().open;
+        if let Some(window) = open.get(arrow).map(|own| own.window) {
+            close_by(window, ClosedBy::Person, cx);
+        }
     }
 
     fn gone(
@@ -387,6 +398,18 @@ mod tests {
         setup.open(cx);
         setup.page_says(WindowToHost::Failed, cx);
         assert_eq!(setup.seen.take(), ["page gone", "failed"]);
+        assert!(cx.windows().is_empty());
+    }
+
+    #[gpui::test]
+    fn a_page_that_closes_itself_closes_its_window_as_the_person_would(cx: &mut TestAppContext) {
+        let mut setup = Setup::new(cx);
+        setup.open(cx);
+        setup.page_says(WindowToHost::Closed, cx);
+        assert_eq!(
+            setup.seen.take(),
+            ["page gone".to_owned(), format!("stop {DOOM}")]
+        );
         assert!(cx.windows().is_empty());
     }
 

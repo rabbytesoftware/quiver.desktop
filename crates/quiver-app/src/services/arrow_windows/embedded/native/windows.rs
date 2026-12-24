@@ -5,7 +5,10 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
     ICoreWebView2AcceleratorKeyPressedEventArgs, ICoreWebView2WebMessageReceivedEventArgs,
     COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
 };
-use webview2_com::{take_pwstr, AcceleratorKeyPressedEventHandler, WebMessageReceivedEventHandler};
+use webview2_com::{
+    take_pwstr, AcceleratorKeyPressedEventHandler, WebMessageReceivedEventHandler,
+    WindowCloseRequestedEventHandler,
+};
 use windows::core::PWSTR;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_MENU, VK_SHIFT,
@@ -43,7 +46,8 @@ impl NativePage {
             .build_as_child(parent)
             .map_err(|error| error.to_string())?;
         hear_chords(&view, gate.clone());
-        hear_messages(&view, gate);
+        hear_messages(&view, gate.clone());
+        hear_close(&view, gate);
         let page = Self {
             view,
             drawn: Cell::new(false),
@@ -192,6 +196,24 @@ fn message_of(
         args.TryGetWebMessageAsString(&mut json)?;
     }
     Ok((take_pwstr(from), take_pwstr(json)))
+}
+
+fn hear_close(
+    view: &WebView,
+    gate: PageGate,
+) {
+    let handler = WindowCloseRequestedEventHandler::create(Box::new(move |_, _| {
+        gate.has_closed();
+        Ok(())
+    }));
+    let mut token = 0;
+    let heard = unsafe {
+        view.webview()
+            .add_WindowCloseRequested(&handler, &mut token)
+    };
+    if let Err(error) = heard {
+        log::warn!("an arrow's page cannot close its own window: {error}");
+    }
 }
 
 fn held() -> Held {
