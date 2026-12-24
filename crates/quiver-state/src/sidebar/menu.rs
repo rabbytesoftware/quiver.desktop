@@ -1,88 +1,131 @@
-use crate::arrow_details::release_variables::is_self_arrow;
-use crate::arrow_details::{compute_actions, ArrowActionKind, ArrowFacts};
-use crate::i18n::Key;
+mod arrow_menu;
+mod arrow_menu_items;
+mod interface;
+mod menu_command;
+mod menu_item;
+mod menu_label;
+mod menu_line;
 
-use ArrowActionKind as K;
+use crate::arrow_details::{ArrowActionKind, ArrowFacts, RunState};
+use crate::i18n::en::{arrow, sidebar as text};
+use crate::settings::RemoteControl;
+use crate::shell::SidebarSide;
 
-/// Actions the sidebar can run straight from the menu; the rest need the details page.
-fn is_direct(kind: ArrowActionKind) -> bool {
-    matches!(
-        kind,
-        K::Execute
-            | K::Stop
-            | K::Install
-            | K::Reinstall
-            | K::Update
-            | K::Uninstall
-            | K::RemoveFromLibrary
-    )
+pub use arrow_menu::ArrowMenu;
+pub use arrow_menu_items::{arrow_menu_items, ArrowMenuItem};
+pub use interface::Interface;
+pub use menu_command::MenuCommand;
+pub use menu_item::MenuItem;
+pub use menu_label::MenuLabel;
+pub use menu_line::MenuLine;
+
+pub fn sidebar_menu(
+    side: SidebarSide,
+    remote: RemoteControl,
+) -> Vec<MenuLine> {
+    let mut pages = vec![MenuLine::named(text::MENU_SETTINGS, MenuCommand::Settings)];
+    if remote.is_on() {
+        pages.push(MenuLine::named(text::MENU_REMOTE, MenuCommand::ManageHosts));
+    }
+    MenuLine::separated([
+        vec![MenuLine::named(text::MENU_HIDE, MenuCommand::HideSidebar)],
+        vec![MenuLine::named(
+            text::MENU_NEW_FOLDER,
+            MenuCommand::NewFolder,
+        )],
+        pages,
+        vec![MenuLine::Item(MenuItem {
+            label: MenuLabel::Text(text::MENU_ON_THE_RIGHT),
+            command: MenuCommand::PutSidebarOn(side.opposite()),
+            is_checked: side == SidebarSide::Right,
+        })],
+    ])
 }
 
-fn is_release_action(kind: ArrowActionKind) -> bool {
-    matches!(kind, K::Install | K::Reinstall | K::Update)
+pub fn folder_menu() -> Vec<MenuLine> {
+    MenuLine::separated([
+        vec![
+            MenuLine::named(text::MENU_RENAME, MenuCommand::RenameFolder),
+            MenuLine::named(text::MENU_NEW_FOLDER, MenuCommand::NewFolder),
+        ],
+        vec![MenuLine::named(
+            text::MENU_REMOVE_FOLDER,
+            MenuCommand::RemoveFolder,
+        )],
+    ])
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct ArrowMenuItem {
-    pub kind: ArrowActionKind,
-    pub label: Key,
-    /// Needs input or sequencing the details page owns: the menu item navigates there instead of running.
-    pub via_details: bool,
+pub fn host_menu() -> Vec<MenuLine> {
+    vec![
+        MenuLine::named(text::MENU_MANAGE_HOSTS, MenuCommand::ManageHosts),
+        MenuLine::named(text::MENU_ADD_HOST, MenuCommand::AddHost),
+    ]
 }
 
-/// The menu mirrors the details page's own action set (`compute_actions`), so the two can never disagree
-/// about what an arrow can do right now. An action that asks for variables, or is Quiver's own
-/// self-update, is routed to the details page rather than guessed at.
-pub fn arrow_menu_items(facts: &ArrowFacts) -> Vec<ArrowMenuItem> {
-    compute_actions(facts)
-        .into_iter()
-        .filter(|action| !action.force_disabled)
-        .map(|action| ArrowMenuItem {
-            kind: action.kind,
-            label: action.label,
-            via_details: !is_direct(action.kind)
-                || !action.uses_variables.is_empty()
-                || (is_release_action(action.kind) && is_self_arrow(&facts.namespace)),
-        })
-        .collect()
+pub fn drop_on_page_menu(facts: &ArrowFacts) -> Vec<MenuLine> {
+    let mut lines = vec![
+        MenuLine::Heading(MenuLabel::Own(facts.name.clone())),
+        MenuLine::named(
+            arrow::ACTION_REMOVE_FROM_LIBRARY,
+            MenuCommand::Run(ArrowActionKind::RemoveFromLibrary),
+        ),
+    ];
+    if !matches!(facts.state, RunState::Absent | RunState::Removed) {
+        lines.push(MenuLine::named(
+            text::MENU_UNINSTALL,
+            MenuCommand::Run(ArrowActionKind::Uninstall),
+        ));
+    }
+    lines
 }
 
 #[cfg(test)]
 mod tests {
+    use super::menu_line::fixtures::written;
     use super::*;
     use crate::arrow_details::facts::fixtures::installed;
-    use crate::arrow_details::RunState;
 
     #[test]
-    fn mirrors_the_details_page_action_set() {
-        let items = arrow_menu_items(&installed(RunState::Ready));
-        let kinds: Vec<_> = items.iter().map(|i| i.kind).collect();
-        assert_eq!(kinds, [K::Execute, K::Uninstall]);
-        assert!(items.iter().all(|i| !i.via_details));
+    fn the_empty_sidebar_offers_the_sidebar_itself() {
+        for (side, remote, expected) in [
+            (
+                SidebarSide::Left,
+                RemoteControl::Off,
+                "Hide Sidebar|-|New folder|-|Settings…|-|Sidebar on the Right",
+            ),
+            (
+                SidebarSide::Right,
+                RemoteControl::On,
+                "Hide Sidebar|-|New folder|-|Settings…|Remote…|-|✓Sidebar on the Right",
+            ),
+        ] {
+            let menu = sidebar_menu(side, remote);
+            assert_eq!(written(&menu), expected);
+            assert_eq!(
+                menu.last().and_then(MenuLine::command),
+                Some(&MenuCommand::PutSidebarOn(side.opposite()))
+            );
+        }
     }
 
     #[test]
-    fn routes_an_action_that_needs_variables_through_the_details_page() {
-        let mut facts = installed(RunState::Ready);
-        facts.variable_names = vec!["server-name".into()];
-        let items = arrow_menu_items(&facts);
-        let via = |k| items.iter().find(|i| i.kind == k).map(|i| i.via_details);
-        assert_eq!(via(K::Execute), Some(true));
-        assert_eq!(via(K::Uninstall), Some(false));
+    fn a_folder_and_a_host_have_their_own_menus() {
+        for (menu, expected) in [
+            (folder_menu(), "Rename|New folder|-|Remove folder"),
+            (host_menu(), "Manage hosts…|Add host…"),
+        ] {
+            assert_eq!(written(&menu), expected);
+        }
     }
 
     #[test]
-    fn routes_quivers_own_update_through_the_details_page() {
-        let mut facts = installed(RunState::Ready);
-        facts.namespace = "github.com/rabbytesoftware/quiver.desktop@stable".into();
-        facts.available_ref = Some("v2".into());
-        let items = arrow_menu_items(&facts);
-        assert_eq!(
-            items
-                .iter()
-                .find(|i| i.kind == K::Update)
-                .map(|i| i.via_details),
-            Some(true)
-        );
+    fn a_row_dropped_on_the_page_can_leave_the_library_or_the_disk() {
+        for (state, expected) in [
+            (RunState::Absent, "[Caddy]|Remove from Library"),
+            (RunState::Removed, "[Caddy]|Remove from Library"),
+            (RunState::Ready, "[Caddy]|Remove from Library|Uninstall…"),
+        ] {
+            assert_eq!(written(&drop_on_page_menu(&installed(state))), expected);
+        }
     }
 }
