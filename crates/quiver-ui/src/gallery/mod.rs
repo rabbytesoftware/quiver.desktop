@@ -1,4 +1,5 @@
 mod actions;
+mod console;
 mod forms;
 mod layout;
 mod lists;
@@ -39,6 +40,7 @@ impl Render for Gallery {
         let p = cx.quiver().palette;
         let body = match self.page {
             Page::Actions => actions::page(cx),
+            Page::Console => console::page(cx),
             Page::Forms => forms::page(self, cx),
             Page::Navigation => navigation::page(self, cx),
             Page::Overlays => overlays::page(self, cx),
