@@ -355,7 +355,7 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     ),
     (ENGINE_PATH_LOADING, Message::Text("Checking your PATH…")),
     (ENGINE_PATH_SETUP, Message::Text("Set up PATH")),
-    (ENGINE_PATH_FILES, Message::Text("Configuration: {files}.")),
+    (ENGINE_PATH_FILES, Message::Text("Configuration: {files}")),
     (ENGINE_PATH_STATE_READY, Message::Text("Ready")),
     (ENGINE_PATH_STATE_RESTART, Message::Text("Configured")),
     (

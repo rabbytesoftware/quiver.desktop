@@ -48,15 +48,21 @@ fn a_tab_is_not_a_step_back(cx: &mut TestAppContext) {
 fn words_leave_the_tabs_they_are_found_in_and_clearing_brings_all_back(cx: &mut TestAppContext) {
     let mut open = OpenSettings::on(SettingsTab::General, cx);
     let all = groups(&open);
-    open.press("settings.search");
-    open.window.simulate_input("ports");
-    open.window.run_until_parked();
-    let found = groups(&open).into_iter().flat_map(|group| group.tabs);
-    assert_eq!(found.collect::<Vec<_>>(), [SettingsTab::Engine]);
-    assert_eq!(tab(&open), SettingsTab::Engine);
-    open.press("settings.search-clear");
-    assert_eq!(groups(&open), all);
-    assert_eq!(tab(&open), SettingsTab::General);
+    let clearings: [fn(&mut OpenSettings); 2] = [
+        |open| open.press("settings.search-clear"),
+        |open| open.window.simulate_keystrokes("escape"),
+    ];
+    for clear in clearings {
+        open.press("settings.search");
+        open.window.simulate_input("ports");
+        open.window.run_until_parked();
+        let found = groups(&open).into_iter().flat_map(|group| group.tabs);
+        assert_eq!(found.collect::<Vec<_>>(), [SettingsTab::Engine]);
+        assert_eq!(tab(&open), SettingsTab::Engine);
+        clear(&mut open);
+        assert_eq!(groups(&open), all);
+        assert_eq!(tab(&open), SettingsTab::General);
+    }
 }
 
 #[gpui::test]

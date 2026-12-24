@@ -121,8 +121,12 @@ pub(super) fn strip(
 }
 
 fn search(view: &SettingsView) -> SearchInput {
+    let words = view.navigation.search.clone();
     SearchInput::new(SEARCH, &view.navigation.search)
         .on_page()
+        .on_escape(move |window, cx| {
+            words.update(cx, |words, cx| words.set_value("", window, cx));
+        })
         .probes(SEARCH, CLEAR)
 }
 
@@ -139,7 +143,12 @@ fn heading(
         .gap(px(HEADING_GAP))
         .min_h(px(HEADING_HEIGHT))
         .child(caption(&label, cx))
-        .children(group.host.clone().map(Tag::new))
+        .children(
+            group
+                .host
+                .clone()
+                .map(|host| div().min_w_0().child(Tag::new(host))),
+        )
 }
 
 fn row(

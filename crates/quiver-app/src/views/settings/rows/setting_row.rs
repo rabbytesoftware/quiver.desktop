@@ -71,6 +71,7 @@ impl SettingRow {
         cx: &App,
     ) -> Div {
         let label = div()
+            .min_w_0()
             .text_size(px(LABEL))
             .line_height(px(LABEL_LINE))
             .font_weight(FontWeight::SEMIBOLD)
