@@ -5570,12 +5570,15 @@ dependencies = [
 name = "quiver-platform"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "keyring",
  "libc",
+ "objc2-foundation",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror 1.0.69",
+ "windows 0.61.3",
 ]
 
 [[package]]

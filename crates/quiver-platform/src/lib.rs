@@ -1,11 +1,6 @@
-//! Everything the app needs from the operating system that is not UI: the
-//! open-file limit, this machine's platform key, the per-OS directories, a
-//! JSON settings store, keyring secrets and the macOS menu as plain data.
-//! No GPUI, no Tauri: the app crate turns [`MenuSpec`] into native menus and
-//! reads [`window::WindowSpec`] when it opens its window.
-
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+pub mod clock;
 mod error;
 pub mod fdlimit;
 pub mod menu;

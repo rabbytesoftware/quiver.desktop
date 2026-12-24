@@ -7,7 +7,7 @@ enforces it (CI runs it) and `cargo xtask check-layout` enforces the file-size a
 
 ```
 quiver-theme      (tokens, contrast, the colours of art, what is painted behind the window; no internal deps)
-quiver-platform   (paths, settings files, keyring, fd limit, menu/window specs)
+quiver-platform   (paths, settings files, keyring, fd limit, clock, menu/window specs)
 quiver-core-client(transports, sidecar, remote, ConnectionManager, proxy, WS bridge, console exec, self-announce)
 quiver-arrow-host (arrow-app:// protocol, hosts, CSP, injection, registry, helper IPC)  -> core-client
 quiver-release    (release resolution, build stamp)                                    -> core-client, platform
