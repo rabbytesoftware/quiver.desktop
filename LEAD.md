@@ -63,3 +63,6 @@ From the rules review of 8627d5b5; points 9 and 10 are fixed and no fault was fo
 14. borrowed_keyboard.rs:32-34 leaves the keyboard alone when it was moved elsewhere, as docs/architecture.md promises, but no test holds it. Add the case to tests/behaviour/borrowed_keyboard.rs: another field gets the keyboard in the same update that closes the dialog, and keeps it.
 15. borrowed_keyboard.rs:20: `is_at(place)` sets a place but reads like a question. Name it for what it does.
 Both reviews are now in: points 13 to 15. Then FINISHED with the new hash.
+
+## 19:00Z
+At cb4e350a, `crates/quiver-ui/tests/behaviour/borrowed_keyboard.rs` holds two types, `Page` and `Rows`. One type a file, named after it, test files too: give each its own file in a module of that test.
