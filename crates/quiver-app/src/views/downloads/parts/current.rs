@@ -1,0 +1,90 @@
+use gpui::prelude::*;
+use gpui::{div, point, px, BoxShadow, Context, Div, SharedString, Window};
+use quiver_state::downloads::{share_of, CardStage, DownloadCard, DropTarget};
+use quiver_state::i18n::format::format_percent;
+use quiver_state::namespace::bare_namespace;
+use quiver_state::tile::build_tile;
+use quiver_ui::inspect::{probe, Kind};
+use quiver_ui::{ActiveQuiver, DotBar, LargeCard, LargeCardFit};
+
+use super::banner_buttons::banner_button;
+use crate::model::Route;
+use crate::views::downloads::carried_job::CarriedJob;
+use crate::views::downloads::{DownloadsView, WIDEST};
+use crate::views::grid_page::content_width_within;
+use crate::views::tiles;
+
+const RING: f32 = 2.0;
+const PROGRESS: &str = "downloads.progress";
+
+pub(in crate::views::downloads) fn current(
+    view: &DownloadsView,
+    card: &DownloadCard,
+    window: &Window,
+    cx: &mut Context<DownloadsView>,
+) -> Div {
+    let is_over = cx.has_active_drag() && view.over == Some(DropTarget::Now);
+    let ring = is_over.then(|| BoxShadow {
+        color: cx.quiver().palette.tint,
+        offset: point(px(0.0), px(0.0)),
+        blur_radius: px(0.0),
+        spread_radius: px(RING),
+    });
+    let over = cx.listener(|view, event, _, cx| view.over_large_card(event, cx));
+    let dropped = cx.listener(|view, job: &CarriedJob, _, cx| view.drop_job(job, cx));
+    let large = div()
+        .shadow(ring.into_iter().collect())
+        .on_drag_move(over)
+        .on_drop(dropped)
+        .child(large_card(view, card, window, cx));
+    div().child(large).child(bar(view, card, cx))
+}
+
+fn large_card(
+    view: &DownloadsView,
+    card: &DownloadCard,
+    window: &Window,
+    cx: &mut Context<DownloadsView>,
+) -> LargeCard {
+    let surface = view
+        .banner
+        .update(cx, |shown, cx| shown.follow(card.banner.as_deref(), cx));
+    let app = view.app.read(cx);
+    let fit = LargeCardFit::download(content_width_within(WIDEST, app, window));
+    let ink = LargeCard::ink(surface.as_ref());
+    let art = tiles::art(&build_tile(&card.tile(None)));
+    let icon = art.arrow_icon();
+    let line = card.line(&app.translator);
+    let page = Route::arrow(bare_namespace(&card.namespace));
+    let opens = view.app.clone();
+    let buttons = card.buttons.iter();
+    let buttons =
+        buttons.map(|button| banner_button(card, *button, ink, fit.control_height, view, cx));
+    LargeCard::new("downloads.current", fit, art, surface)
+        .source(card.namespace.clone())
+        .icon(icon)
+        .description(line)
+        .on_banner(move |_, _, cx| {
+            opens.update(cx, |app, cx| app.navigate(page.clone(), cx));
+        })
+        .children(buttons)
+}
+
+fn bar(
+    view: &DownloadsView,
+    card: &DownloadCard,
+    cx: &Context<DownloadsView>,
+) -> Div {
+    let translator = view.app.read(cx).translator;
+    let facts = card.facts_text(&translator);
+    let amount = card.amount_text(&translator);
+    let said = format!("{} · {amount}", facts.join(" · "));
+    let facts = facts.into_iter().map(SharedString::from).collect();
+    let bar = DotBar::new(PROGRESS, facts, amount).paused(card.stage == CardStage::Paused);
+    let bar = match share_of(card.facts.received, card.facts.total) {
+        Some(share) => bar.progress(share, format_percent(f64::from(share))),
+        None => bar,
+    };
+    let reported = probe(PROGRESS, Kind::Other, said, true, "");
+    div().relative().child(bar).child(reported)
+}

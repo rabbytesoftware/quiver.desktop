@@ -70,7 +70,7 @@ impl SearchView {
         cx: &mut Context<Self>,
     ) {
         if self.app.read(cx).demo {
-            crate::demo::search::seed(&self.session.store, &self.path.words);
+            crate::demo::search::seed(&self.session.store, &self.path.ask());
             return;
         }
         self.session.show(self.path.ask());

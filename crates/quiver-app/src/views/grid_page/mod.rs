@@ -11,7 +11,7 @@ use crate::model::AppModel;
 
 pub use back_link::back_link;
 pub use feed::{start_feed, Feed};
-pub use layout::{content_width, page, page_no_wider_than};
+pub use layout::{content_width, content_width_within, page, page_no_wider_than};
 pub use states::{error_state, notice, placeholders, skeleton, unreachable_core};
 
 const TITLE_ABOVE: f32 = 12.0;

@@ -1,3 +1,5 @@
+use quiver_state::namespace::name_in;
+use quiver_state::search::AppInField;
 use quiver_state::theme::Scheme;
 
 use crate::model::Route;
@@ -7,8 +9,18 @@ pub fn parse(spec: &str) -> Option<Route> {
     Some(match kind {
         "recommended" => Route::Recommended,
         "library" => Route::Library,
+        "downloads" => Route::Downloads,
         "collections" => Route::Collections,
         "collection" => Route::Collection { id: rest.into() },
+        "extensions" => Route::Extensions {
+            app: AppInField {
+                namespace: rest.into(),
+                name: name_in(rest).into(),
+                icon: None,
+                accepts: Vec::new(),
+            },
+            words: String::new(),
+        },
         "search" => Route::Search { query: rest.into() },
         "settings" => Route::Settings {
             tab: match rest {
@@ -25,7 +37,6 @@ pub fn parse(spec: &str) -> Option<Route> {
     })
 }
 
-/// `<namespace>[:settings|:methods]`: the arrow and the modal to open on it.
 fn arrow_target(rest: &str) -> (&str, Option<&str>) {
     match rest.rsplit_once(':') {
         Some((ns, modal @ ("settings" | "methods"))) => (ns, Some(modal)),
@@ -33,7 +44,6 @@ fn arrow_target(rest: &str) -> (&str, Option<&str>) {
     }
 }
 
-/// The modal the `arrow:<ns>:<modal>` route asks the arrow page to open.
 pub fn arrow_modal_from_environment() -> Option<&'static str> {
     let spec = std::env::var("QUIVER_DEMO_ROUTE").ok()?;
     let (kind, rest) = spec.split_once(':')?;
@@ -51,8 +61,6 @@ pub fn scheme_from_environment() -> Option<Scheme> {
     }
 }
 
-/// `QUIVER_DEMO_SIDEBAR=<left|right>[:<width>]`: the sidebar's side and width, for checking how a page lays out
-/// beside a wide sidebar or with the sidebar under the traffic lights' side of the window.
 pub fn sidebar_from_environment() -> Option<(quiver_state::shell::SidebarSide, Option<f64>)> {
     parse_sidebar(&std::env::var("QUIVER_DEMO_SIDEBAR").ok()?)
 }
@@ -70,7 +78,6 @@ fn parse_sidebar(spec: &str) -> Option<(quiver_state::shell::SidebarSide, Option
     Some((side, width))
 }
 
-/// The route the environment asks for, if any.
 pub fn from_environment() -> Option<Route> {
     parse(&std::env::var("QUIVER_DEMO_ROUTE").ok()?)
 }
@@ -90,6 +97,18 @@ mod tests {
     #[test]
     fn names_map_to_routes() {
         assert_eq!(parse("library"), Some(Route::Library));
+        assert_eq!(parse("downloads"), Some(Route::Downloads));
+        let app = AppInField {
+            namespace: "github.com/a/b".into(),
+            name: "b".into(),
+            icon: None,
+            accepts: Vec::new(),
+        };
+        let words = String::new();
+        assert_eq!(
+            parse("extensions:github.com/a/b"),
+            Some(Route::Extensions { app, words })
+        );
         assert_eq!(
             parse("search:rust"),
             Some(Route::Search {

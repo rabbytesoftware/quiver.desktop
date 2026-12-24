@@ -13,8 +13,9 @@ use quiver_ui::Tile;
 use crate::model::{AppModel, Route};
 use crate::views::carried_arrow::CarriedArrow;
 
-pub use face::art;
+pub use face::{art, icon_of};
 pub use grid::{card_grid, card_grid_of};
+pub use strip::strip;
 
 pub fn tile(
     screen: &str,
@@ -49,7 +50,7 @@ pub fn tile(
         width,
         art,
     )
-    .strip(strip::strip(&id, &model, app, cx))
+    .strip(strip(&id, &model, app, cx))
     .badge(face::badge(&model, &page, app.read(cx)))
     .actions(button::button(&model, &card, &page, app, cx))
     .heading(heading(&card, &app.read(cx).translator).map(Into::into))

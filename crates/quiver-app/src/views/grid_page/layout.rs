@@ -16,9 +16,17 @@ pub fn content_width(
     app: &AppModel,
     window: &Window,
 ) -> f32 {
+    content_width_within(WIDEST, app, window)
+}
+
+pub fn content_width_within(
+    widest: f32,
+    app: &AppModel,
+    window: &Window,
+) -> f32 {
     let viewport = f32::from(window.viewport_size().width);
     let sidebar = app.shell.docked_width(f64::from(viewport)) as f32;
-    ((viewport - sidebar).min(WIDEST) - 2.0 * SIDE).max(0.0)
+    ((viewport - sidebar).min(widest) - 2.0 * SIDE).max(0.0)
 }
 
 pub fn page(

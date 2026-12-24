@@ -13,6 +13,7 @@ pub enum Route {
         app: AppInField,
         words: String,
     },
+    Downloads,
     Library,
     Collections,
     Collection {
@@ -49,6 +50,7 @@ impl Route {
             Self::Home => "/".into(),
             Self::Recommended => "/recommended".into(),
             Self::Search { .. } | Self::Extensions { .. } => "/search".into(),
+            Self::Downloads => "/downloads".into(),
             Self::Library => "/library".into(),
             Self::Collections => "/collections".into(),
             Self::Collection { id } => format!("/collections/{id}"),
@@ -76,6 +78,7 @@ impl Route {
             Self::Home => "home",
             Self::Recommended => "recommended",
             Self::Search { .. } | Self::Extensions { .. } => "search",
+            Self::Downloads => "downloads",
             Self::Library => "library",
             Self::Collections => "collections",
             Self::Collection { .. } => "collection",

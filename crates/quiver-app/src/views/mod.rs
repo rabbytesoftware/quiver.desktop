@@ -7,9 +7,12 @@ pub mod collection;
 pub mod collections;
 pub mod consent;
 pub mod console;
+pub mod downloads;
 pub mod grid_page;
 pub mod hero_fit;
 pub mod home;
+#[cfg(test)]
+mod hover_cost;
 pub mod library;
 pub mod measured_banner;
 pub mod recommended;

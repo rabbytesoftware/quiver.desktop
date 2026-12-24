@@ -1,0 +1,105 @@
+mod asking;
+mod carried_job;
+mod dragging;
+mod parts;
+
+use std::rc::Rc;
+
+use gpui::prelude::*;
+use gpui::{div, px, Context, Entity, Window};
+use quiver_core_client::NewRoute;
+use quiver_state::downloads::{downloads_page, DownloadsPage, DropTarget};
+use quiver_state::i18n::en::nav;
+use quiver_ui::PageHeader;
+
+use crate::bridge::follow_store;
+use crate::model::{AppModel, Route};
+use crate::views::grid_page::page_no_wider_than;
+use crate::views::measured_banner::MeasuredBanner;
+
+const SCREEN: &str = "downloads";
+const WIDEST: f32 = 1100.0;
+const BELOW_THE_TITLE: f32 = 22.0;
+
+pub struct DownloadsView {
+    app: Entity<AppModel>,
+    page: Rc<DownloadsPage>,
+    over: Option<DropTarget>,
+    banner: Entity<MeasuredBanner>,
+}
+
+impl DownloadsView {
+    pub fn new(
+        app: Entity<AppModel>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let services = app.read(cx).services.clone();
+        follow_store(cx, services.downloads.store(), Self::refresh);
+        follow_store(cx, services.arrows.store(), Self::refresh);
+        follow_store(cx, services.host.store(), Self::refresh);
+        let banner = cx.new(|_| MeasuredBanner::default());
+        cx.observe(&banner, |_, _, cx| cx.notify()).detach();
+        let mut view = Self {
+            app,
+            page: Rc::default(),
+            over: None,
+            banner,
+        };
+        view.refresh(cx);
+        view
+    }
+
+    fn refresh(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let services = self.app.read(cx).services.clone();
+        if !services.host.supports(NewRoute::Downloads) {
+            return self.leave(cx);
+        }
+        let downloads = services.downloads.of(&services.host.id());
+        let page = downloads_page(&downloads, |namespace| services.arrows.entry(namespace));
+        let art = page.art();
+        self.app
+            .update(cx, |app, cx| app.name_art(Route::Downloads, art, cx));
+        if *self.page != page {
+            self.page = Rc::new(page);
+            cx.notify();
+        }
+    }
+
+    fn leave(
+        &self,
+        cx: &mut Context<Self>,
+    ) {
+        self.app.update(cx, |app, cx| {
+            if *app.route() == Route::Downloads {
+                app.replace(Route::Home, cx);
+            }
+        });
+    }
+}
+
+impl Render for DownloadsView {
+    fn render(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let page = self.page.clone();
+        let title = PageHeader::new(self.app.read(cx).t(nav::DOWNLOADS));
+        let nothing = page.is_empty().then(|| parts::nothing(self, cx));
+        let current = page.current.as_ref();
+        let current = current.map(|card| parts::current(self, card, window, cx));
+        let body = div()
+            .child(div().mb(px(BELOW_THE_TITLE)).child(title))
+            .children(nothing)
+            .children(current)
+            .children(parts::queue(self, window, cx))
+            .children(parts::finished(self, window, cx));
+        page_no_wider_than(WIDEST, SCREEN, &self.app, body, cx)
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -49,6 +49,7 @@ fn shown(
     };
     match page {
         Route::Home => named(IconName::Compass, nav::DISCOVER),
+        Route::Downloads => named(IconName::ArrowLineDown, nav::DOWNLOADS),
         Route::Library => named(IconName::Books, home::LIBRARY),
         Route::Recommended => named(IconName::ListBullets, design::POPULAR_TITLE),
         Route::Collections => named(IconName::ListBullets, home::COLLECTIONS),

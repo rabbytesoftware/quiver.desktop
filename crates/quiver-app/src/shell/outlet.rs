@@ -6,6 +6,7 @@ use crate::model::{AppModel, Route};
 use crate::views::arrow_page::ArrowPageView;
 use crate::views::collection::CollectionView;
 use crate::views::collections::CollectionsView;
+use crate::views::downloads::DownloadsView;
 use crate::views::home::HomeView;
 use crate::views::library::LibraryView;
 use crate::views::recommended::RecommendedView;
@@ -35,6 +36,7 @@ pub(super) fn page_for(
             cx.new(|cx| SearchView::new(app.clone(), path, window, cx))
                 .into()
         }
+        Route::Downloads => cx.new(|cx| DownloadsView::new(app.clone(), cx)).into(),
         Route::Library => cx.new(|cx| LibraryView::new(app.clone(), cx)).into(),
         Route::Collections => cx.new(|cx| CollectionsView::new(app.clone(), cx)).into(),
         Route::Collection { id } => cx
