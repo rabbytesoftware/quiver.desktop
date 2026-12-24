@@ -96,11 +96,16 @@ impl AppModel {
         let before = self.host_asked.replace(is_asked);
         let work = async move {
             if let Some(before) = before {
-                before.await.ok();
+                let asked = before.await;
+                asked.unwrap_or_else(|_| log::debug!("the host before was never asked for"));
             }
             let (backend, connections) = (services.backend.as_ref(), &services.connections);
             let connecting = connect(backend, connections, &to, || services.status.status());
-            let telling = async move { tell.send(()).ok() };
+            let telling = async move {
+                if tell.send(()).is_err() {
+                    log::debug!("no other host was chosen after this one");
+                }
+            };
             tokio::join!(biased; connecting, telling).0
         };
         let handle = self.handle().clone();
@@ -250,8 +255,8 @@ mod tests {
         is_settled(&app, cx).await;
         cx.run_until_parked();
         assert_eq!(told(&app, cx), (NAS.into(), None));
-        let asked = |host: &str| backend.call_count(&format!("switch_connection {host}"));
-        assert_eq!((asked(LAB), asked(NAS)), (1, 1));
+        let asked = [LAB, NAS].map(|host| format!("switch_connection {host}"));
+        assert_eq!(backend.calls(), asked);
     }
 
     #[gpui::test]
