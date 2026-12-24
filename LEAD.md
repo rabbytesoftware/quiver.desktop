@@ -99,3 +99,6 @@ From the review of the design of aa5fa9d5; with 38 to 45 this is all of it. Each
 47. controller.rs:349-356 with exec.rs:160-162: stopping a command drops what it wrote without a line end, such as `Downloading 40%` or a question, and nobody ever saw it. Write it out before the note of the stop, as an exit and a lost connection do. A change of host still drops it.
 48. quiver-app/src/views/console/keys.rs:53-62: Up and Down with nowhere to go write the same text into the prompt again, so the caret jumps to the end and a selection is lost. Then nothing is written.
 To 40: besides OSC, `ESC 7`, `ESC 8`, `ESC =`, `ESC M`, colours with `:`, and CSI that ends in `~` or `@` or holds a space or `>` leave their body in a line too.
+
+## 20:10Z
+`crates/quiver-ui/src/console/line_wash.rs` declares two types, `LineWash` and `RoundedRow`. One type a file, named after it: move `RoundedRow`, with its test, into a file of its own.
