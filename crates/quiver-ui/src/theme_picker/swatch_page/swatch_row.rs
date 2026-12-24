@@ -151,7 +151,7 @@ fn glows(image: Arc<RenderImage>) -> impl IntoElement {
 #[cfg(test)]
 mod tests {
     use gpui::TestAppContext;
-    use quiver_theme::gradient::SpaceTheme;
+    use quiver_theme::gradient::{pages, SpaceTheme};
 
     use crate::theme_picker::test_support::open;
 
@@ -171,5 +171,18 @@ mod tests {
             (f32::from(first.size.width) - 26.0).abs() < 0.5,
             "{first:?}"
         );
+    }
+
+    #[gpui::test]
+    fn a_swatch_is_taken_with_enter_and_with_space(cx: &mut TestAppContext) {
+        const AFTER_THE_SCHEMES: usize = 4;
+        for (key, index) in [("enter", 1), ("space", 2)] {
+            let mut editor = open(cx, SpaceTheme::default());
+            editor.walk_to(AFTER_THE_SCHEMES + index);
+            editor.tap(key);
+            let mut wanted = SpaceTheme::default();
+            wanted.field_mut().apply(&pages()[0][index]);
+            assert_eq!(editor.theme(), wanted, "{key}");
+        }
     }
 }

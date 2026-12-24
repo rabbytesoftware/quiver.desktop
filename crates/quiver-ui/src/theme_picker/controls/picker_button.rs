@@ -117,6 +117,7 @@ mod tests {
 
     use super::*;
     use crate::style::install::install;
+    use crate::theme_picker::test_support::tap;
 
     struct Host {
         state: ButtonState,
@@ -147,11 +148,15 @@ mod tests {
         });
         let bounds = window.debug_bounds("probe").expect("a button");
         window.simulate_click(bounds.center(), Modifiers::none());
+        window.update(|window, _| window.focus_next());
+        for key in ["enter", "space"] {
+            tap(key, window);
+        }
         (pressed.get(), f32::from(bounds.size.width))
     }
 
     #[gpui::test]
-    fn only_a_disabled_button_ignores_a_press(cx: &mut TestAppContext) {
+    fn only_a_disabled_button_ignores_the_pointer_and_the_keys(cx: &mut TestAppContext) {
         cx.update(|cx| {
             install(
                 cx,
@@ -160,7 +165,7 @@ mod tests {
                 &Tokens::neutral(Mode::Light, Backing::Opaque),
             )
         });
-        let cases = [(ButtonState::Ready, 1), (ButtonState::Disabled, 0)];
+        let cases = [(ButtonState::Ready, 3), (ButtonState::Disabled, 0)];
         for (state, expected) in cases {
             assert_eq!(presses(cx, state), (expected, 30.0), "{state:?}");
         }

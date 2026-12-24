@@ -51,6 +51,7 @@ mod tests {
             ("left down", TextureKind::Grain, 0.0),
             ("enter", TextureKind::Sand, 0.625),
             ("ctrl-right", TextureKind::Sand, 0.625),
+            ("space", TextureKind::Denim, 0.625),
         ] {
             editor.window.simulate_keystrokes(keys);
             let texture = editor.theme().texture();

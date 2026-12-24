@@ -3,8 +3,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    point, px, App, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext,
-    VisualTestContext,
+    point, px, App, Entity, KeyUpEvent, Keystroke, Modifiers, MouseButton, Pixels, Point,
+    TestAppContext, VisualTestContext,
 };
 use quiver_theme::gradient::{Backing, SpaceTheme};
 use quiver_theme::{Mode, Tokens};
@@ -63,6 +63,15 @@ pub(crate) fn open_over(
         window,
         heard,
     }
+}
+
+pub(crate) fn tap(
+    key: &str,
+    window: &mut VisualTestContext,
+) {
+    window.simulate_keystrokes(key);
+    let keystroke = Keystroke::parse(key).unwrap();
+    window.simulate_event(KeyUpEvent { keystroke });
 }
 
 fn words() -> PickerWords {
@@ -155,6 +164,23 @@ impl Opened<'_> {
     ) {
         let at = self.center(selector);
         self.click_at(at);
+    }
+
+    pub(crate) fn walk_to(
+        &mut self,
+        stop: usize,
+    ) {
+        for _ in 0..stop {
+            self.window.update(|window, _| window.focus_next());
+            self.window.run_until_parked();
+        }
+    }
+
+    pub(crate) fn tap(
+        &mut self,
+        key: &str,
+    ) {
+        tap(key, self.window);
     }
 
     pub(crate) fn press(
