@@ -148,6 +148,23 @@ fn a_secret_cleared_or_removed_during_its_rename_does_not_come_back() {
 }
 
 #[test]
+fn a_secret_replaced_during_its_rename_does_not_pass_for_the_new_one() {
+    let rig = rig();
+    rig.fill(BETA, "two");
+    rig.fill(GAME, "one");
+    rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+    let saved = rig.saved.clone();
+    rig.secrets
+        .before_next_use(move || saved.switch_version(HOST, BETA, NIGHTLY).unwrap());
+    rig.saved.settle(HOST);
+    assert_eq!(rig.held(NIGHTLY), filled("two"));
+    rig.saved.settle(HOST);
+    assert_eq!(rig.held(NIGHTLY), filled("two"));
+    let left = BTreeMap::from([token_of(NIGHTLY, "two")]);
+    assert_eq!(rig.secrets.all(), left);
+}
+
+#[test]
 fn an_account_is_on_the_list_to_delete_until_its_secret_is_recorded() {
     let rig = rig();
     let (file, account) = (rig.file.clone(), secret(GAME, "TOKEN"));
