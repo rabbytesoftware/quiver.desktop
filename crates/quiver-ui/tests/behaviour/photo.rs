@@ -47,12 +47,6 @@ fn settle(cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("quiver-photo-test-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir.join("image.png")
-}
-
 fn paints_after_loading(
     path: PathBuf,
     cx: &mut TestAppContext,
@@ -73,7 +67,8 @@ fn paints_after_loading(
 
 #[gpui::test]
 fn the_stand_in_is_drawn_until_the_image_has_loaded_and_never_after(cx: &mut TestAppContext) {
-    let path = scratch("loads");
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("image.png");
     std::fs::write(&path, PNG).unwrap();
     let (before, after) = paints_after_loading(path, cx);
     assert!(before > 0, "the first frame has no image yet");
@@ -82,7 +77,8 @@ fn the_stand_in_is_drawn_until_the_image_has_loaded_and_never_after(cx: &mut Tes
 
 #[gpui::test]
 fn the_stand_in_stays_when_the_image_cannot_be_loaded(cx: &mut TestAppContext) {
-    let path = scratch("missing").with_file_name("absent.png");
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("absent.png");
     let (before, after) = paints_after_loading(path, cx);
     assert!(before > 0 && after > 0, "{before} {after}");
 }

@@ -2,7 +2,8 @@ use gpui::prelude::*;
 use gpui::{div, px, Context, Modifiers, TestAppContext, Window};
 use quiver_theme::gradient::SidebarSide;
 use quiver_ui::{
-    ArrowIcon, Chip, HostRail, HostTab, IconButton, IconName, ParentBadge, SmallButton,
+    ArrowIcon, Button, Chip, HostRail, HostTab, IconButton, IconName, ParentBadge, Slider,
+    SmallButton,
 };
 
 use crate::{centre, focus_first, open, tap};
@@ -23,7 +24,8 @@ impl Render for Host {
             let host = entity.clone();
             move |cx: &mut gpui::App| host.update(cx, |host, _| host.presses.push(name))
         };
-        let [icon, chip, small, badge] = ["icon", "chip", "small", "badge"].map(press);
+        let [icon, button, chip] = ["icon", "button", "chip"].map(press);
+        let [small, badge] = ["small", "badge"].map(press);
         let [off, back, tab] = ["off", "rail-back", "tab"].map(press);
         let card = press("card");
         let badge = ParentBadge::new("badge", "Brave", ArrowIcon::new("B", 30.0))
@@ -41,6 +43,11 @@ impl Render for Host {
                     .disabled(true)
                     .on_click(move |_, _, cx| off(cx)),
             )
+            .child(
+                Button::new("button")
+                    .label("Install")
+                    .on_click(move |_, _, cx| button(cx)),
+            )
             .child(Chip::new("chip", "Games").on_click(move |_, _, cx| chip(cx)))
             .child(SmallButton::new("small", "Undo", move |_, _, cx| small(cx)))
             .child(
@@ -50,20 +57,38 @@ impl Render for Host {
                     .child(badge),
             )
             .child(div().h(px(400.)).child(rail))
+            .child(div().w(px(100.)).child(Slider::new("slider")))
     }
 }
 
 #[gpui::test]
 fn each_control_does_its_own_action_and_only_that(cx: &mut TestAppContext) {
     let (host, cx) = open(cx, |_, _| Host::default());
-    for control in ["icon", "off", "chip", "small", "badge", "tab", "rail-back"] {
+    for control in [
+        "icon",
+        "off",
+        "button",
+        "chip",
+        "small",
+        "badge",
+        "tab",
+        "rail-back",
+    ] {
         let at = centre(cx, control);
         cx.simulate_click(at, Modifiers::none());
     }
     let presses = host.read_with(cx, |host, _| host.presses.clone());
     assert_eq!(
         presses,
-        ["icon", "chip", "small", "badge", "tab", "rail-back"]
+        [
+            "icon",
+            "button",
+            "chip",
+            "small",
+            "badge",
+            "tab",
+            "rail-back"
+        ]
     );
 }
 
@@ -75,5 +100,16 @@ fn the_keyboard_presses_what_has_the_focus(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("tab");
     tap(cx, "space");
     let presses = host.read_with(cx, |host, _| host.presses.clone());
-    assert_eq!(presses, ["icon", "chip"]);
+    assert_eq!(presses, ["icon", "button"]);
+}
+
+#[gpui::test]
+fn the_pointer_gives_no_control_the_focus(cx: &mut TestAppContext) {
+    let (_, cx) = open(cx, |_, _| Host::default());
+    for control in ["button", "slider"] {
+        let at = centre(cx, control);
+        cx.simulate_click(at, Modifiers::none());
+        let is_focused = cx.update(|window, cx| window.focused(cx).is_some());
+        assert!(!is_focused, "{control}");
+    }
 }
