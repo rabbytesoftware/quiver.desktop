@@ -214,3 +214,33 @@ async fn the_question_goes_away_with_the_host_it_was_asked_on(cx: &mut TestAppCo
     .await;
     assert_eq!(asked.core.calls(), []);
 }
+
+#[gpui::test]
+async fn a_withdrawn_question_is_left_out_and_the_next_one_comes(cx: &mut TestAppContext) {
+    const ATLAS: &str = "github.com/acme/atlas@stable";
+    let asked = asking(ALONE, Removal::RemoveFromLibrary, cx).await;
+    asked.list(&[(GAME, None), (MAPS, None), (ATLAS, None)]);
+    let app = asked.app.clone();
+    let waiting = asked.window.update(|window, cx| {
+        [MAPS, ATLAS].map(|arrow| {
+            let from = AskedFrom::page_of(app.read(cx));
+            let removal = Removal::RemoveFromLibrary;
+            remove_from(&app, arrow, removal, from, window, cx).unwrap()
+        })
+    });
+    asked
+        .window
+        .update(|_, cx| waiting[0].withdraw(&asked.app, cx));
+    asked
+        .core
+        .route_error(Method::Get, GAME_PATH, 404, "no such arrow");
+    let title = |alert: &AlertInHand| alert.question().map(|question| question.title);
+    assert_eq!(title(&asked.alert), Some("Remove game?".into()));
+    asked.list(&[(MAPS, None), (ATLAS, None)]);
+    let alert = asked.alert.clone();
+    wait_for(&asked.app, asked.window, |_| {
+        title(&alert) == Some("Remove atlas?".into())
+    })
+    .await;
+    assert_eq!(waiting.map(|asked| asked.is_open()), [false, true]);
+}

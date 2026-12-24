@@ -848,7 +848,7 @@ only until the library is read again. It hasn't left while Core says that it is 
 library is unknown again: a row counts as gone once the library was read, or once a frame had brought that row.
 
 A row that a frame brings before Core told its state is not an absent arrow. It `awaits_state`: what was read of the
-arrow stays as it is, and nothing is offered for the row until the state is there.
+arrow stays as it is, and nothing is offered for the row until the state is there. Such a row ends no removal either.
 
 A program can print a secret. What it printed is shown, and never written to the log: the log has the arrow and the kind
 of failure.
@@ -907,7 +907,8 @@ dashed place of an empty library.
 - A card whose arrow is in the library already moves its row to where it is dropped, and the toast says that it was there.
 - A card of an extension that is in the library moves nothing and shows no line, because the extension stays with its app.
 - Removals are asked about one after the other, whoever asks. The next question comes when the one before is answered or
-  goes away, and is left out when its arrow can't be removed any more or is on its way out already.
+  goes away, and is left out when its arrow can't be removed any more, is on its way out already, or when it was withdrawn
+  while it waited.
 - `ArrowStore` alone knows the removals under way, because it sees every state of a row, also one that lasts a moment. One
   begins with the yes and ends when the row uninstalls, is gone or tells of an uninstall that failed, when Core refuses,
   and with the connection. An answer from Core that comes before the row's new state doesn't end it, but the library is

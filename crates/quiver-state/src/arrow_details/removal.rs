@@ -28,6 +28,9 @@ pub fn offered_removals(
     detail: &ArrowDetail,
     job: Option<&DownloadJob>,
 ) -> Vec<Removal> {
+    if detail.awaits_state {
+        return Vec::new();
+    }
     if is_busy(detail, job) || is_quiver_own_component(&detail.namespace) {
         return Vec::new();
     }
@@ -163,6 +166,15 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn nothing_is_offered_before_the_state_is_known() {
+        let unread = ArrowDetail {
+            awaits_state: true,
+            ..detail(S::Absent)
+        };
+        assert_eq!(offered_removals(&unread, None), NONE);
     }
 
     #[test]
