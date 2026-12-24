@@ -1,80 +1,18 @@
-use std::future::ready;
-use std::sync::{Arc, Mutex};
+#[path = "handler_tests/broken.rs"]
+mod broken;
+#[path = "handler_tests/site.rs"]
+mod site;
+#[path = "handler_tests/stub.rs"]
+mod stub;
 
-use async_trait::async_trait;
+use std::future::ready;
+use std::sync::Arc;
 
 use super::*;
 use crate::csp::ARROW_CSP;
-use crate::upstream::WsRelay;
-use crate::{Error, Result};
-
-struct Stub {
-    reply: ArrowResponse,
-    seen: Mutex<Vec<ArrowRequest>>,
-}
-
-impl Stub {
-    fn new(reply: ArrowResponse) -> Arc<Self> {
-        Arc::new(Self {
-            reply,
-            seen: Mutex::new(Vec::new()),
-        })
-    }
-    fn last(&self) -> ArrowRequest {
-        self.seen
-            .lock()
-            .unwrap()
-            .last()
-            .cloned()
-            .expect("a request")
-    }
-    fn calls(&self) -> usize {
-        self.seen.lock().unwrap().len()
-    }
-}
-
-#[async_trait]
-impl ArrowUpstream for Stub {
-    async fn request(
-        &self,
-        req: ArrowRequest,
-    ) -> Result<ArrowResponse> {
-        self.seen.lock().unwrap().push(req);
-        Ok(self.reply.clone())
-    }
-    async fn open_ws(
-        &self,
-        _: &str,
-    ) -> Result<Box<dyn WsRelay>> {
-        Err(Error::Upstream("not used".into()))
-    }
-}
-
-enum Broken {
-    MustNotBeAsked,
-    Hangs,
-    Refuses,
-}
-
-#[async_trait]
-impl ArrowUpstream for Broken {
-    async fn request(
-        &self,
-        _: ArrowRequest,
-    ) -> Result<ArrowResponse> {
-        match self {
-            Self::MustNotBeAsked => panic!("upstream must not be used"),
-            Self::Hangs => std::future::pending().await,
-            Self::Refuses => Err(Error::Upstream("refused".into())),
-        }
-    }
-    async fn open_ws(
-        &self,
-        _: &str,
-    ) -> Result<Box<dyn WsRelay>> {
-        panic!("upstream must not be used")
-    }
-}
+use broken::Broken;
+use site::Site;
+use stub::Stub;
 
 fn ok(
     body: &str,
@@ -97,6 +35,14 @@ fn setup() -> (ArrowHosts, String) {
     let hosts = ArrowHosts::new();
     let host = hosts.register("github.com/user/chat");
     (hosts, host)
+}
+
+async fn get(
+    upstream: Arc<dyn ArrowUpstream>,
+    hosts: &ArrowHosts,
+    uri: String,
+) -> ArrowResponse {
+    run(upstream, hosts, request(&uri)).await
 }
 
 async fn run(
@@ -133,10 +79,10 @@ async fn unknown_host_is_404_and_never_reaches_the_upstream() {
 async fn forwards_to_the_daemon_ui_route_with_path_and_query() {
     let (hosts, host) = setup();
     let stub = Stub::new(ok("x", "text/javascript"));
-    run(
+    get(
         stub.clone(),
         &hosts,
-        request(&format!("arrow-app://{host}/assets/app.js?v=1")),
+        format!("arrow-app://{host}/assets/app.js?v=1"),
     )
     .await;
     assert_eq!(
@@ -149,12 +95,7 @@ async fn forwards_to_the_daemon_ui_route_with_path_and_query() {
 async fn windows_style_host_resolves() {
     let (hosts, host) = setup();
     let stub = Stub::new(ok("x", "text/plain"));
-    let resp = run(
-        stub.clone(),
-        &hosts,
-        request(&format!("http://arrow-app.{host}/a")),
-    )
-    .await;
+    let resp = get(stub.clone(), &hosts, format!("http://arrow-app.{host}/a")).await;
     assert_eq!(resp.status, 200);
     assert_eq!(stub.calls(), 1);
 }
@@ -164,10 +105,10 @@ async fn windows_localhost_form_resolves_and_the_bare_label_does_not() {
     let (hosts, _) = setup();
     let label = crate::hosts::host_label("github.com/user/chat");
     let stub = Stub::new(ok("x", "text/plain"));
-    let resp = run(
+    let resp = get(
         stub.clone(),
         &hosts,
-        request(&format!("http://arrow-app.{label}.localhost/x")),
+        format!("http://arrow-app.{label}.localhost/x"),
     )
     .await;
     assert_eq!(resp.status, 200);
@@ -214,7 +155,7 @@ async fn html_gets_the_shim_and_a_fresh_length() {
     let (hosts, host) = setup();
     let html = "<html><head></head><body>hi</body></html>";
     let stub = Stub::new(ok(html, "text/html; charset=utf-8"));
-    let resp = run(stub, &hosts, request(&format!("arrow-app://{host}/"))).await;
+    let resp = get(stub, &hosts, format!("arrow-app://{host}/")).await;
 
     let body = String::from_utf8(resp.body.clone()).unwrap();
     assert!(body.contains("<head><script src=\"/__arrow/shim.js\"></script>"));
@@ -225,15 +166,15 @@ async fn html_gets_the_shim_and_a_fresh_length() {
 async fn non_html_is_left_alone_and_error_pages_are_not_injected() {
     let (hosts, host) = setup();
     let js = Stub::new(ok("var a;", "text/javascript"));
-    let resp = run(js, &hosts, request(&format!("arrow-app://{host}/a.js"))).await;
+    let resp = get(js, &hosts, format!("arrow-app://{host}/a.js")).await;
     assert_eq!(resp.body.as_slice(), b"var a;");
 
     let mut not_found = ok("<head>nope", "text/html");
     not_found.status = 404;
-    let resp = run(
+    let resp = get(
         Stub::new(not_found),
         &hosts,
-        request(&format!("arrow-app://{host}/x")),
+        format!("arrow-app://{host}/x"),
     )
     .await;
     assert_eq!(resp.body.as_slice(), b"<head>nope");
@@ -242,10 +183,10 @@ async fn non_html_is_left_alone_and_error_pages_are_not_injected() {
 #[tokio::test]
 async fn every_response_is_hardened() {
     let (hosts, host) = setup();
-    let resp = run(
+    let resp = get(
         Stub::new(ok("x", "text/plain")),
         &hosts,
-        request(&format!("arrow-app://{host}/")),
+        format!("arrow-app://{host}/"),
     )
     .await;
     let h = &resp.headers;
@@ -257,10 +198,10 @@ async fn every_response_is_hardened() {
 #[tokio::test]
 async fn the_shim_is_served_locally_and_never_forwarded() {
     let (hosts, host) = setup();
-    let resp = run(
+    let resp = get(
         Arc::new(Broken::MustNotBeAsked),
         &hosts,
-        request(&format!("arrow-app://{host}/__arrow/shim.js")),
+        format!("arrow-app://{host}/__arrow/shim.js"),
     )
     .await;
     assert_eq!(resp.status, 200);
@@ -274,10 +215,10 @@ async fn the_shim_is_served_locally_and_never_forwarded() {
         .body
         .is_empty());
 
-    let other = run(
+    let other = get(
         Arc::new(Broken::MustNotBeAsked),
         &hosts,
-        request(&format!("arrow-app://{host}/__arrow/other")),
+        format!("arrow-app://{host}/__arrow/other"),
     )
     .await;
     assert_eq!(other.status, 404);
@@ -286,19 +227,19 @@ async fn the_shim_is_served_locally_and_never_forwarded() {
 #[tokio::test]
 async fn upstream_failures_become_502_and_504_with_a_csp() {
     let (hosts, host) = setup();
-    let refused = run(
+    let refused = get(
         Arc::new(Broken::Refuses),
         &hosts,
-        request(&format!("arrow-app://{host}/")),
+        format!("arrow-app://{host}/"),
     )
     .await;
     assert_eq!(refused.status, 502);
     assert!(refused.headers.contains("content-security-policy"));
 
-    let slow = run(
+    let slow = get(
         Arc::new(Broken::Hangs),
         &hosts,
-        request(&format!("arrow-app://{host}/")),
+        format!("arrow-app://{host}/"),
     )
     .await;
     assert_eq!(slow.status, 504);
@@ -317,10 +258,10 @@ async fn dot_segments_in_the_path_are_400_and_never_reach_the_upstream() {
         "/..",
         "/a\\b",
     ] {
-        let resp = run(
+        let resp = get(
             Arc::new(Broken::MustNotBeAsked),
             &hosts,
-            request(&format!("arrow-app://{host}{path}")),
+            format!("arrow-app://{host}{path}"),
         )
         .await;
         assert_eq!(resp.status, 400, "{path}");
@@ -332,64 +273,14 @@ async fn dot_segments_in_the_path_are_400_and_never_reach_the_upstream() {
 async fn dots_in_the_query_or_a_segment_name_are_not_dot_segments() {
     let (hosts, host) = setup();
     let stub = Stub::new(ok("x", "text/plain"));
-    let resp = run(
+    let resp = get(
         stub.clone(),
         &hosts,
-        request(&format!("arrow-app://{host}/a..b/c?x=a..b")),
+        format!("arrow-app://{host}/a..b/c?x=a..b"),
     )
     .await;
     assert_eq!(resp.status, 200);
     assert_eq!(stub.calls(), 1);
-}
-
-struct Site(Mutex<Vec<String>>);
-
-impl Site {
-    fn new() -> Arc<Self> {
-        Arc::new(Self(Mutex::default()))
-    }
-
-    fn visited(&self) -> Vec<String> {
-        std::mem::take(&mut self.0.lock().unwrap())
-    }
-}
-
-#[async_trait]
-impl ArrowUpstream for Site {
-    async fn request(
-        &self,
-        req: ArrowRequest,
-    ) -> Result<ArrowResponse> {
-        let path = req
-            .uri
-            .strip_prefix("/v0/ui/github.com%2Fuser%2Fchat")
-            .unwrap()
-            .to_owned();
-        self.0.lock().unwrap().push(path.clone());
-        let (status, location) = match path.as_str() {
-            "/form" => (307, "/sent"),
-            "/sent" => {
-                let body = String::from_utf8(req.body).unwrap();
-                return Ok(ok(&format!("{} {body}", req.method), "text/plain"));
-            }
-            "/" => (302, "/start"),
-            "/start" => (302, "home"),
-            "/round" => (302, "/round"),
-            "/away" => (302, "https://example.com/"),
-            "/climb" => (302, "/a/%2e%2e%5cb"),
-            _ => return Ok(ok("home", "text/plain")),
-        };
-        let mut resp = ArrowResponse::new(status, Vec::new());
-        resp.headers.set("location", location);
-        Ok(resp)
-    }
-
-    async fn open_ws(
-        &self,
-        _: &str,
-    ) -> Result<Box<dyn WsRelay>> {
-        Err(Error::Upstream("not used".into()))
-    }
 }
 
 fn page_load(uri: String) -> ArrowRequest {
@@ -402,12 +293,7 @@ fn page_load(uri: String) -> ArrowRequest {
 async fn what_a_page_loads_follows_a_redirect_inside_the_arrow() {
     let (hosts, host) = setup();
     let site = Site::new();
-    let resp = run(
-        site.clone(),
-        &hosts,
-        request(&format!("arrow-app://{host}/")),
-    )
-    .await;
+    let resp = get(site.clone(), &hosts, format!("arrow-app://{host}/")).await;
     assert_eq!((resp.status, resp.body), (200, b"home".to_vec()));
     assert_eq!(site.visited(), ["/", "/start", "/home"]);
 }
@@ -456,6 +342,22 @@ async fn a_form_sent_on_shows_the_answer_to_what_was_sent() {
     };
     run_holding(site.clone(), &hosts, &held, posted).await;
     assert_eq!(site.visited(), ["/form", "/sent", "/sent"]);
+}
+
+#[tokio::test]
+async fn a_form_sent_back_to_its_own_address_is_not_sent_again_by_a_reload() {
+    let (hosts, host) = setup();
+    let (site, held) = (Site::new(), HeldAnswers::default());
+    let page = page_load(format!("arrow-app://{host}/again"));
+    let form = ArrowRequest {
+        method: "POST".into(),
+        ..page.clone()
+    };
+    let moved = run_holding(site.clone(), &hosts, &held, form).await;
+    assert_eq!(moved, moved_page(&page.uri));
+    let answer = run_holding(site.clone(), &hosts, &held, page).await;
+    assert_eq!(answer.body, b"home");
+    assert_eq!(site.visited(), ["/again", "/again"]);
 }
 
 #[tokio::test]

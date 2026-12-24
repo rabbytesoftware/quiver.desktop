@@ -11,8 +11,8 @@ use crate::hosts::ArrowHosts;
 use crate::inject::inject_shim;
 use crate::message::{ArrowRequest, ArrowResponse};
 use crate::redirects::{
-    is_same_page, left_page, loads_page, moved_page, redirected, Followed, HeldAnswers, Onward,
-    MOST_REDIRECTS,
+    is_same_page, left_page, loads_page, moved_page, place_to_load, redirected, Followed,
+    HeldAnswers, Onward, MOST_REDIRECTS,
 };
 use crate::upstream::ArrowUpstream;
 use crate::uri::{daemon_path, host_of};
@@ -120,16 +120,17 @@ where
     if let Some(answer) = held_for(held, &host, &req) {
         return answer;
     }
-    let (is_page_load, asked) = (loads_page(&req), req.uri.clone());
+    let (is_page_load, asked, method) = (loads_page(&req), req.uri.clone(), req.method.clone());
     let following = async { follow(upstream.await.as_ref(), &namespace, req).await };
     let Ok(followed) = tokio::time::timeout(ARROW_TIMEOUT, following).await else {
         return plain(TIMED_OUT, "the arrow did not answer in time");
     };
-    if !is_page_load || is_same_page(&asked, &followed.address) {
+    let has_moved = !is_same_page(&asked, &followed.address) || method != followed.method;
+    if !is_page_load || !has_moved {
         return followed.answer;
     }
     held.hold(&host, &followed.address, followed.answer, Instant::now());
-    moved_page(&followed.address)
+    moved_page(place_to_load(&asked, &followed.address))
 }
 
 fn held_for(
@@ -155,6 +156,7 @@ async fn follow(
         match Onward::of(&answer, &request.uri, namespace) {
             Onward::Stay => {
                 return Followed {
+                    method: request.method,
                     address: request.uri,
                     answer,
                 }
@@ -163,12 +165,14 @@ async fn follow(
             Onward::Outside(site) => {
                 return Followed {
                     answer: left_for(&first, &site),
+                    method: first.method,
                     address: first.uri,
                 }
             }
         }
     }
     Followed {
+        method: first.method,
         address: first.uri,
         answer: plain(BAD_GATEWAY, "the arrow redirected too many times"),
     }

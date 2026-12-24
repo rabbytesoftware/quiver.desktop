@@ -32,6 +32,16 @@ pub(crate) fn is_same_page(
     without_fragment(one) == without_fragment(other)
 }
 
+pub(crate) fn place_to_load<'a>(
+    asked: &str,
+    address: &'a str,
+) -> &'a str {
+    if is_same_page(asked, address) {
+        return without_fragment(address);
+    }
+    address
+}
+
 pub(crate) fn redirected(
     request: ArrowRequest,
     status: u16,
@@ -118,5 +128,15 @@ mod tests {
     fn a_fragment_makes_no_other_page() {
         assert!(is_same_page("arrow-app://a/x#top", "arrow-app://a/x"));
         assert!(!is_same_page("arrow-app://a/x?y", "arrow-app://a/x"));
+    }
+
+    #[test]
+    fn a_page_sent_to_itself_loads_again_instead_of_only_scrolling() {
+        for (address, wanted) in [
+            ("arrow-app://a/x#top", "arrow-app://a/x"),
+            ("arrow-app://a/y#top", "arrow-app://a/y#top"),
+        ] {
+            assert_eq!(place_to_load("arrow-app://a/x", address), wanted);
+        }
     }
 }
