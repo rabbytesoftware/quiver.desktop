@@ -5,7 +5,7 @@ use quiver_state::remote::{HostCommand, HostRow, HostStanding};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    ActiveQuiver, Button, ButtonTone, CutShort as _, Icon, IconName, MenuPlace, Tag, TagTone,
+    ActiveQuiver, Button, ButtonTone, CutText, Icon, IconName, MenuPlace, Tag, TagTone,
 };
 
 use super::RemoteView;
@@ -90,10 +90,11 @@ impl RemoteView {
         let model = self.app.read(cx);
         let palette = cx.quiver().palette;
         let name = div()
+            .max_w_full()
             .text_size(px(NAME))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(palette.foreground)
-            .child(host.name.clone());
+            .child(CutText::new(host.name.clone()));
         let standing = Tag::new(model.t(host.standing.label())).tone(tone_of(host.standing));
         let first = div()
             .flex()
@@ -105,11 +106,10 @@ impl RemoteView {
         let address = host.address.clone();
         let address = address.unwrap_or_else(|| model.t(keys::LOCAL_SUBTITLE));
         let address = div()
-            .cut_short()
             .font_family(FontFamily::Mono.family())
             .text_size(px(ADDRESS))
             .text_color(palette.muted_foreground)
-            .child(address);
+            .child(CutText::new(address));
         let problem = host.problem.as_ref().map(|problem| {
             div()
                 .text_size(px(ADDRESS))

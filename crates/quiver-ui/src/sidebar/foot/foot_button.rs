@@ -9,9 +9,9 @@ use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::sidebar::rows::row_look::hover_wash;
 use crate::style::active_quiver::ActiveQuiver;
-use crate::style::cut_short::CutShort;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable, DISABLED_OPACITY};
+use crate::text::cut_text::CutText;
 
 const HEIGHT: f32 = 36.0;
 const GAP: f32 = 8.0;
@@ -98,7 +98,7 @@ impl RenderOnce for FootButton {
             })
             .when(!self.is_enabled, |button| button.opacity(DISABLED_OPACITY))
             .child(Icon::new(self.icon).size(self.icon_size))
-            .child(div().cut_short().child(self.label.clone()))
+            .child(div().min_w_0().child(CutText::new(self.label.clone())))
             .child(probe(said, Kind::Button, self.label, self.is_enabled, ""))
     }
 }

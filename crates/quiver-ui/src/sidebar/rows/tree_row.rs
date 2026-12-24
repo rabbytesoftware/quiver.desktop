@@ -7,12 +7,13 @@ use quiver_theme::{FontFamily, Radius};
 
 use crate::sidebar::rows::drop_line::DropLine;
 use crate::sidebar::rows::row_look::{hover_wash, RowLook};
+use crate::sidebar::rows::row_title::RowTitle;
 use crate::style::active_quiver::ActiveQuiver;
-use crate::style::cut_short::CutShort;
 use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
 use crate::style::reveal::revealed;
+use crate::text::cut_text::CutText;
 
 const HEIGHT: f32 = 36.0;
 pub(crate) const ROW_MARGIN_X: f32 = 6.0;
@@ -36,7 +37,7 @@ pub struct TreeRow {
     id: ElementId,
     look: RowLook,
     picture: AnyElement,
-    title: AnyElement,
+    title: RowTitle,
     note: Option<SharedString>,
     mark: Option<AnyElement>,
     trailing: Vec<AnyElement>,
@@ -53,7 +54,7 @@ impl TreeRow {
     pub fn new(
         id: impl Into<ElementId>,
         picture: impl IntoElement,
-        title: impl IntoElement,
+        title: impl Into<RowTitle>,
     ) -> Self {
         let id = id.into();
         let selector = id.to_string();
@@ -62,7 +63,7 @@ impl TreeRow {
             base: div().id(id).debug_selector(move || selector),
             look: RowLook::default(),
             picture: picture.into_any_element(),
-            title: title.into_any_element(),
+            title: title.into(),
             note: None,
             mark: None,
             trailing: Vec::new(),
@@ -249,26 +250,25 @@ fn picture(picture: AnyElement) -> Div {
 }
 
 fn label(
-    title: AnyElement,
+    title: RowTitle,
     note: Option<SharedString>,
     note_ink: Hsla,
 ) -> Div {
     let note = note.map(|note| {
         div()
-            .cut_short()
             .font_family(FontFamily::Mono.family())
             .font_weight(FontWeight::NORMAL)
             .text_size(px(NOTE_TEXT))
             .line_height(px(NOTE_LINE))
             .text_color(note_ink)
-            .child(note)
+            .child(CutText::new(note))
     });
     div()
         .flex()
         .flex_col()
         .flex_1()
         .min_w_0()
-        .child(div().cut_short().line_height(px(LINE)).child(title))
+        .child(div().line_height(px(LINE)).child(title.into_element()))
         .children(note)
 }
 
