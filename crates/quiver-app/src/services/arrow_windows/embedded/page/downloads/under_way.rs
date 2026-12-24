@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 
 use quiver_platform::downloads::DownloadPlace;
@@ -10,6 +11,8 @@ use super::started_download::StartedDownload;
 pub(super) struct UnderWay {
     started: Vec<StartedDownload>,
     failed: Vec<String>,
+    refused: HashMap<String, usize>,
+    last_turn: Option<String>,
     is_over: bool,
 }
 
@@ -19,6 +22,29 @@ impl UnderWay {
         download: StartedDownload,
     ) {
         self.started.push(download);
+    }
+
+    pub fn give_a_turn_to(
+        &mut self,
+        from: &str,
+    ) {
+        self.last_turn = Some(from.to_owned());
+    }
+
+    pub fn had_the_last_turn(
+        &self,
+        from: &str,
+    ) -> bool {
+        self.last_turn.as_deref() == Some(from)
+    }
+
+    pub fn refuse(
+        &mut self,
+        from: &str,
+    ) {
+        if self.runs(from) {
+            *self.refused.entry(from.to_owned()).or_default() += 1;
+        }
     }
 
     pub fn end(
@@ -39,7 +65,7 @@ impl UnderWay {
                 failed: self.take_all_that_failed(&ended.from),
             },
             (None, false) => {
-                self.failed.push(ended.from.clone());
+                self.fail(&ended.from);
                 Ends {
                     whole: None,
                     failed: self.take_all_that_failed(&ended.from),
@@ -55,6 +81,7 @@ impl UnderWay {
     pub fn stop(&mut self) -> Vec<DownloadPlace> {
         self.is_over = true;
         self.failed.clear();
+        self.refused.clear();
         self.started.drain(..).map(|one| one.place).collect()
     }
 
@@ -66,7 +93,7 @@ impl UnderWay {
             .started
             .iter()
             .position(|one| one.place.written == written)?;
-        Some(self.started.remove(at).place)
+        Some(self.take(at))
     }
 
     fn take_longest_from(
@@ -79,7 +106,36 @@ impl UnderWay {
             .enumerate()
             .filter(|(_, one)| one.from == from)
             .max_by_key(|(_, one)| length_of(&one.place.written))?;
-        Some(self.started.remove(longest).place)
+        Some(self.take(longest))
+    }
+
+    fn take(
+        &mut self,
+        at: usize,
+    ) -> DownloadPlace {
+        let StartedDownload { from, place } = self.started.remove(at);
+        if !self.runs(&from) {
+            self.refused.remove(&from);
+        }
+        place
+    }
+
+    fn runs(
+        &self,
+        from: &str,
+    ) -> bool {
+        self.started.iter().any(|one| one.from == from)
+    }
+
+    fn fail(
+        &mut self,
+        from: &str,
+    ) {
+        if let Some(refused) = self.refused.get_mut(from).filter(|left| **left > 0) {
+            *refused -= 1;
+            return;
+        }
+        self.failed.push(from.to_owned());
     }
 
     fn take_all_that_failed(
@@ -92,6 +148,7 @@ impl UnderWay {
             return Vec::new();
         }
         self.failed.retain(|one| one != from);
+        self.refused.remove(from);
         self.started
             .extract_if(.., |one| one.from == from)
             .map(|one| one.place)
@@ -195,6 +252,75 @@ mod tests {
             under_way.end(&ended(None, false)),
             ends(None, &[&first, &second])
         );
+    }
+
+    fn with_one(refusals: usize) -> (UnderWay, DownloadPlace) {
+        let mut under_way = UnderWay::default();
+        let place = place(Path::new("/d"), "a");
+        under_way.begin(StartedDownload {
+            from: FILE.to_owned(),
+            place: place.clone(),
+        });
+        for _ in 0..refusals {
+            under_way.refuse(FILE);
+        }
+        (under_way, place)
+    }
+
+    #[test]
+    fn a_refusal_that_is_reported_is_not_the_end_of_the_one_that_runs() {
+        let (mut under_way, running) = with_one(1);
+        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
+        assert_eq!(under_way.end(&ended(None, true)), ends(Some(&running), &[]));
+    }
+
+    #[test]
+    fn a_refusal_that_is_not_reported_is_forgotten_with_the_one_that_ran() {
+        let (mut under_way, running) = with_one(1);
+        assert_eq!(under_way.end(&ended(None, true)), ends(Some(&running), &[]));
+        under_way.begin(StartedDownload {
+            from: FILE.to_owned(),
+            place: running.clone(),
+        });
+        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[&running]));
+    }
+
+    #[test]
+    fn a_failure_after_a_refusal_counts_from_the_second_one_or_when_the_page_closes() {
+        let (mut under_way, running) = with_one(1);
+        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
+        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[&running]));
+
+        let (mut under_way, running) = with_one(1);
+        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
+        assert_eq!(under_way.stop(), [running]);
+    }
+
+    #[test]
+    fn each_of_two_refusals_may_be_reported() {
+        let (mut under_way, running) = with_one(2);
+        for _ in 0..2 {
+            assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
+        }
+        assert_eq!(under_way.end(&ended(None, true)), ends(Some(&running), &[]));
+
+        let (mut under_way, running) = with_one(2);
+        for _ in 0..2 {
+            assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
+        }
+        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[&running]));
+    }
+
+    #[test]
+    fn a_refusal_while_nothing_runs_excuses_nobody() {
+        let mut under_way = UnderWay::default();
+        under_way.refuse(FILE);
+        let place = place(Path::new("/d"), "a");
+        under_way.begin(StartedDownload {
+            from: FILE.to_owned(),
+            place: place.clone(),
+        });
+        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[&place]));
     }
 
     #[test]

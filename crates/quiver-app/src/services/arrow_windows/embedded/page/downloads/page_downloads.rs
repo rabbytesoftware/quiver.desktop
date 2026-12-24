@@ -44,11 +44,16 @@ impl PageDownloads {
         if self.under_way().is_over() {
             return None;
         }
-        if !self.rule.may_save(&from) || !self.pace.allows(now) {
+        if !self.rule.may_save(&from) {
             log::warn!("an arrow's page asked for a download Quiver does not make");
             return None;
         }
         let name = without_the_number_of_wry(suggested);
+        if !self.pace.allows(now) {
+            self.came_too_soon(&from, &name);
+            return None;
+        }
+        self.under_way().give_a_turn_to(&from);
         match self.with_places(|places| places.promise(&name)) {
             Ok(place) => {
                 let written = place.written.clone();
@@ -56,6 +61,7 @@ impl PageDownloads {
                 Some(written)
             }
             Err(error) => {
+                self.under_way().refuse(&from);
                 self.has_failed(DownloadPlaces::file_name(&name), &error);
                 None
             }
@@ -92,6 +98,20 @@ impl PageDownloads {
         for place in &left {
             self.discard(place);
         }
+    }
+
+    fn came_too_soon(
+        &self,
+        from: &str,
+        name: &str,
+    ) {
+        self.under_way().refuse(from);
+        if self.under_way().had_the_last_turn(from) {
+            log::warn!("an arrow's page asked for the same download again at once");
+            return;
+        }
+        let error = io::Error::other("another one began less than a second before");
+        self.has_failed(DownloadPlaces::file_name(name), &error);
     }
 
     fn keep(

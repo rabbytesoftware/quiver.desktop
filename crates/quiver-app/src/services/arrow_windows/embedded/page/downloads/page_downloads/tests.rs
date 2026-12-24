@@ -10,6 +10,7 @@ use crate::services::arrow_windows::embedded::thread::FakeThread;
 
 const PAGE: &str = "arrow-app://0123abcd.localhost/";
 const FILE: &str = "blob:arrow-app://0123abcd.localhost/7f";
+const OTHER_FILE: &str = "blob:arrow-app://0123abcd.localhost/8a";
 const SECOND: Duration = Duration::from_secs(1);
 
 struct Setup {
@@ -70,6 +71,17 @@ impl Setup {
         });
     }
 
+    fn ends_without_a_name(
+        &self,
+        is_whole: bool,
+    ) {
+        self.downloads.has_ended(&EndedDownload {
+            from: FILE.to_owned(),
+            written: None,
+            is_whole,
+        });
+    }
+
     fn files(&self) -> Vec<String> {
         let mut names: Vec<String> = std::fs::read_dir(self.folder.path())
             .unwrap()
@@ -109,14 +121,43 @@ fn a_page_saves_its_own_file_under_a_free_name_in_downloads() {
 }
 
 #[test]
-fn what_is_not_the_page_s_own_or_comes_too_soon_is_not_begun() {
-    let setup = Setup::new();
+fn what_is_not_the_page_s_own_is_not_begun() {
+    let mut setup = Setup::new();
+    let web = "https://example.com/c".to_owned();
+    let begun = setup.downloads.begin(web, Path::new("c"), Instant::now());
+    assert_eq!(begun, None);
+    assert_eq!(setup.told(), []);
+}
+
+#[test]
+fn of_two_files_at_once_the_second_is_told_and_the_same_one_again_is_not() {
+    let mut setup = Setup::new();
     let now = Instant::now();
     assert!(setup.begin("a.txt", now).is_some());
-    assert_eq!(setup.begin("b.txt", now), None);
-    let web = "https://example.com/c".to_owned();
-    let begun = setup.downloads.begin(web, Path::new("c"), now + SECOND);
-    assert_eq!(begun, None);
+    assert_eq!(setup.begin("a.txt", now), None);
+    assert_eq!(setup.told(), []);
+    let another = setup
+        .downloads
+        .begin(OTHER_FILE.to_owned(), Path::new("b.txt"), now);
+    assert_eq!(another, None);
+    assert_eq!(setup.told(), [not_saved("b.txt")]);
+}
+
+#[test]
+fn the_same_file_refused_while_it_is_saved_does_not_end_the_first() {
+    for reports in [0, 1] {
+        let mut setup = Setup::new();
+        let now = Instant::now();
+        let written = setup.begin("a.txt", now).unwrap();
+        std::fs::write(&written, "text").unwrap();
+        assert_eq!(setup.begin("a.txt", now), None);
+        for _ in 0..reports {
+            setup.ends_without_a_name(false);
+        }
+        setup.ends_without_a_name(true);
+        assert_eq!(setup.files(), ["a.txt"]);
+        assert_eq!(setup.told(), []);
+    }
 }
 
 #[test]
