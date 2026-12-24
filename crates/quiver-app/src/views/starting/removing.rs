@@ -60,12 +60,12 @@ impl Removal {
         model: &mut AppModel,
         cx: &mut Context<AppModel>,
     ) {
-        if tell_when_core_is_away(model, cx) {
-            return;
-        }
         if model.services.host.id() != self.host {
             log::warn!("{} is on {}, which is not in use", self.arrow, self.host);
             return self.tell_another_host(model, cx);
+        }
+        if tell_when_core_is_away(model, cx) {
+            return;
         }
         self.from.close_its_dialog(model, cx);
         match self.kind {
@@ -149,6 +149,7 @@ pub fn remove_from(
 mod tests {
     use gpui::{Empty, TestAppContext};
     use quiver_state::core_api::Method;
+    use quiver_state::domain::ConnectionStatus;
 
     use super::*;
     use crate::model::Route;
@@ -189,6 +190,27 @@ mod tests {
                 assert_eq!(failure.as_ref(), Some(&refusal), "{path}");
             });
         }
+    }
+
+    #[gpui::test]
+    fn another_host_is_named_as_the_reason_before_a_core_that_is_away(cx: &mut TestAppContext) {
+        let (app, core) = core_app(cx);
+        app.update(cx, |model, cx| {
+            model
+                .services
+                .status
+                .set_status(ConnectionStatus::Disconnected);
+            let removal = Removal {
+                host: "another".into(),
+                ..Removal::new(model, GAME, Kind::Uninstall, AskedFrom::page_of(model))
+            };
+            let line = Tried::Uninstall.failed_line(&removal.name, &model.translator);
+            let told = Params::new().with("line", line);
+            let told = model.translator.t_with(ANOTHER_HOST, &told);
+            removal.go(model, cx);
+            assert_eq!(model.toast(), Some((ToastKind::Error, told.into())));
+        });
+        assert_eq!(core.calls_to(Method::Post, UNINSTALL_GAME), 0);
     }
 
     #[gpui::test]
