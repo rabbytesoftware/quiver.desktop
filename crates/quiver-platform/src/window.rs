@@ -20,8 +20,8 @@ impl WindowSpec {
 
 pub const ARROW_WINDOW: WindowSpec = WindowSpec {
     title: "Quiver",
-    width: 1024,
-    height: 720,
+    width: 900,
+    height: 580,
     min_width: 480,
     min_height: 360,
     resizable: true,
@@ -49,5 +49,10 @@ mod tests {
         assert_eq!((MAIN_WINDOW.width, MAIN_WINDOW.height), (1200, 800));
         assert_eq!((MAIN_WINDOW.min_width, MAIN_WINDOW.min_height), (800, 600));
         assert_eq!(MAIN_WINDOW.title, "Quiver");
+    }
+
+    #[test]
+    fn an_arrow_s_window_is_the_one_on_the_board() {
+        assert_eq!((ARROW_WINDOW.width, ARROW_WINDOW.height), (900, 580));
     }
 }

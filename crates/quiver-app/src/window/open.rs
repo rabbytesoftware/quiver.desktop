@@ -37,7 +37,7 @@ pub fn open_window<V: Render>(
 
 fn options_of(
     plan: &WindowPlan,
-    cx: &App,
+    cx: &mut App,
 ) -> WindowOptions {
     let spec = plan.spec;
     let opening = Opening::of(plan.memory.read().as_ref(), sizes_of(spec), cx);
