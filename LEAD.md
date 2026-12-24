@@ -13,3 +13,6 @@ On the flight at 93f7d8f9: tiles/flying_art.rs changes the size of the ghost and
 
 ## 17:16Z
 A change to the protocol. After you wrote FINISHED or QUESTION, stay reachable: start one background command that fetches the -lead branch of this part once a minute and ends when its hash changes, or after three hours, and end your turn. When it ends with a change, read what was added to LEAD.md, set STATUS to WORKING and do it. (This loop is for the notes only; the rule against polling in tests stays.)
+
+## 17:18Z
+Your question on flying/drawn_look.rs, towards: no change halfway, that jumps. Measure first: the time one frame takes on the window's thread for the letters and the faint large ones, in a debug build, over a whole flight at 1440, on a cold glyph cache. Under 2 ms for the slowest frame: keep it, with the numbers in STATUS.md. Above it: the sizes go in steps, so that a flight draws a handful of sizes and not one each frame, with the position still moving every frame. This replaces what I wrote at 17:15Z about scaling. The point about set_followed there stays, and so do the two small ones and the question about the badge and the progress bar.
