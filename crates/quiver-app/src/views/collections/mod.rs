@@ -91,10 +91,7 @@ impl Render for CollectionsView {
         } else {
             let width = grid_tile_width(&app, window, items.len(), cx);
             let tiles = items.iter().map(|item| {
-                // The list payload names no members, so how many are already in the library is
-                // unknown here and the badge says the count only.
-                let label =
-                    collection_badge_label(&app.read(cx).translator, item.arrow_count, None);
+                let label = collection_badge_label(&app.read(cx).translator, item.arrow_count);
                 let input = TileInput::from_collection_item(item, label);
                 let go = app.clone();
                 let id = item.namespace.clone();

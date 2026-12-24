@@ -27,7 +27,7 @@ pub fn collections(
     };
     let width = tile_width(model.collections.len(), content);
     let tiles = model.collections.iter().map(|item| {
-        let label = collection_badge_label(&app.read(cx).translator, item.arrow_count, None);
+        let label = collection_badge_label(&app.read(cx).translator, item.arrow_count);
         let input = TileInput::from_collection_item(item, label);
         let go = app.clone();
         let id = item.namespace.clone();

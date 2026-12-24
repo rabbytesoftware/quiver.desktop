@@ -51,7 +51,6 @@ pub const POPULAR_TITLE: Key = Key::new("popular.title");
 pub const POPULAR_LOADED: Key = Key::new("popular.loaded");
 pub const POPULAR_ALL: Key = Key::new("popular.all");
 pub const COLLECTION_ARROWS: Key = Key::new("collection.arrowCount");
-pub const COLLECTION_ALL_INSTALLED: Key = Key::new("collection.allInstalled");
 pub const COLLECTION_UNRESOLVED_TITLE: Key = Key::new("collection.unresolved.title");
 pub const COLLECTION_UNRESOLVED_RETRY: Key = Key::new("collection.unresolved.retry");
 pub const COLLECTION_FOLLOWING: Key = Key::new("collection.following");
@@ -153,10 +152,6 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
             one: "{count} arrow",
             other: "{count} arrows",
         },
-    ),
-    (
-        COLLECTION_ALL_INSTALLED,
-        Message::Text("{count} arrows · all installed"),
     ),
     (
         COLLECTION_UNRESOLVED_TITLE,
