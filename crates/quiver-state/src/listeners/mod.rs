@@ -6,6 +6,7 @@ mod announce;
 mod announced_rows;
 mod catalog_stream;
 mod download_stream;
+mod followed_downloads;
 mod host_link;
 mod library_keeper;
 mod queue_asker;
