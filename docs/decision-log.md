@@ -732,3 +732,12 @@ one.
 - A list starts at its top when it is shown again. A card that was further down is not on the screen then, and the page
   only changes.
 - A card whose banner isn't loaded drew its name twice, once with the stand-in. The name is now drawn once, above either.
+
+## 2026-12-24 — A test of the app ends its own runtime
+
+- A test of a view once got the theme from before its last press. No press missed and no save overtook another: a save
+  writes at once, under a lock. The save had failed, because the process had no descriptor left. Every test kept its
+  tokio runtime until the process ended, about a thousand threads and as many descriptors in one run.
+- `demo_services` gives each test a `DemoRuntime`, which ends when GPUI's test context quits. A whole run now has about
+  thirty descriptors open at most, so it also fits in the 256 a Mac gives a process.
+- A test that counts what was asked on another thread first waits until it hears of it.

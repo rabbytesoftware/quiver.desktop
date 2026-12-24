@@ -29,8 +29,7 @@ fn remote(
 
 pub(crate) fn app_with_lab(cx: &mut TestAppContext) -> (Entity<AppModel>, Arc<FakeBackend>) {
     cx.executor().allow_parking();
-    let runtime = Box::leak(Box::new(tokio::runtime::Runtime::new().unwrap()));
-    let mut services = demo_services(runtime, cx);
+    let mut services = demo_services(cx);
     let backend = Arc::new(FakeBackend::new());
     Arc::get_mut(&mut services).unwrap().backend = backend.clone();
     let hosts = vec![

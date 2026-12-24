@@ -25,7 +25,7 @@ use crate::services::{AppServices, KeyringSecrets, NativeReleaseSource, Services
 const MANY_ARROWS: usize = 200;
 
 pub fn services(
-    runtime: &'static tokio::runtime::Runtime,
+    runtime: &tokio::runtime::Runtime,
     folder: &Path,
 ) -> crate::services::Result<Arc<AppServices>> {
     std::fs::create_dir_all(folder).map_err(|e| crate::services::Error::Runtime(e.to_string()))?;
