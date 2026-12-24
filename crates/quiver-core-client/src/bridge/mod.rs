@@ -42,6 +42,8 @@
 //! only app shutdown, and a reader waiting to be told its page is gone would wait
 //! forever. Cancellation has to be explicit; case (3) is why.
 
+mod reader;
+
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -52,6 +54,7 @@ use tokio_tungstenite::tungstenite::Message;
 
 use crate::transport::Transport;
 use crate::{Error, Result};
+use reader::{read_to_the_end, Ending};
 
 /// Sentinel pushed to the frame sink when the daemon closes the stream
 /// (close frame, error, or EOF). The JS shim recognises it and fires `onclose`
@@ -152,18 +155,30 @@ impl WsBridgeManager {
     }
 }
 
-/// Open a WebSocket over the active connection's transport for `path` (a full
-/// `/v0/...` route) and start streaming its frames to `on_message`. Each text frame
-/// is forwarded RAW — the whole DTO object — because the frontend parses the
-/// complete frame itself.
-///
-/// This is the transport half of `ws_open`, free of any UI state so it can be
-/// driven directly against a real server.
-///
-/// Returns the reader task's handle. The app ignores it — the connection outlives the
-/// call — but it is the only honest signal that a retired connection has finished
-/// letting go of its socket, so tests block on it rather than on a peer that may never
-/// react (which is exactly the case cancellation exists for).
+fn not_opened(
+    path: &str,
+    error: Error,
+) -> Error {
+    let (path, _) = path.split_once('?').unwrap_or((path, ""));
+    log::error!("ws_open: opening {path} failed: {error}");
+    Error::OpenWs {
+        path: path.to_owned(),
+        source: Box::new(error),
+    }
+}
+
+fn retire(
+    connections: &Connections,
+    conn_id: &str,
+    generation: u64,
+) {
+    let mut connections = lock(connections);
+    let is_its_own = |entry: &Connection| entry.generation == generation;
+    if connections.get(conn_id).is_some_and(is_its_own) {
+        connections.remove(conn_id);
+    }
+}
+
 pub async fn open_bridge<S: FrameSink>(
     transport: &dyn Transport,
     conn_id: String,
@@ -171,20 +186,12 @@ pub async fn open_bridge<S: FrameSink>(
     on_message: S,
     manager: &WsBridgeManager,
 ) -> Result<tokio::task::JoinHandle<()>> {
-    // The transport owns the dial and the upgrade: which host, which scheme and which
-    // credentials those need is exactly what differs between a local unix socket and
-    // a remote https peer, and the bridge is deliberately ignorant of all of it.
-    let ws = transport.open_ws(&path).await.map_err(|e| {
-        log::error!("ws_open: opening {path} failed: {e}");
-        Error::OpenWs {
-            path: path.clone(),
-            source: Box::new(e),
-        }
-    })?;
-    let (mut write, mut read) = ws.split();
+    let ws = transport
+        .open_ws(&path)
+        .await
+        .map_err(|error| not_opened(&path, error))?;
+    let (mut write, read) = ws.split();
 
-    // Writer task: drain the mpsc and push frames at the socket one at a time. It
-    // ends when every sender is dropped — which is what retiring the connection does.
     let (tx, mut rx) = mpsc::unbounded_channel::<Message>();
     let writer = tokio::spawn(async move {
         while let Some(msg) = rx.recv().await {
@@ -196,12 +203,8 @@ pub async fn open_bridge<S: FrameSink>(
     });
 
     let generation = manager.next_generation.fetch_add(1, Ordering::Relaxed);
-    let (cancel, mut cancelled) = oneshot::channel();
+    let (cancel, cancelled) = oneshot::channel();
 
-    // Register before the reader can retire itself, so a connection the daemon closes
-    // instantly still finds its own entry to remove. A re-used id would otherwise
-    // strand the previous connection, so the displaced one is dropped — which retires
-    // it in full, by the same one primitive.
     lock(&manager.connections).insert(
         conn_id.clone(),
         Connection {
@@ -211,75 +214,17 @@ pub async fn open_bridge<S: FrameSink>(
         },
     );
 
-    // Reader task: forward each text frame verbatim to the frame sink until the
-    // daemon closes the stream or this connection is retired out from under us.
-    //
-    // (Crowbar spells this `loop` + `break`; the two are equivalent, but tarpaulin
-    // instruments the `loop` keyword and the arm that breaks out of it with counters
-    // that never fire even when the arm's own body provably does, leaving two lines
-    // of this file permanently and falsely uncovered. See the task report.)
     let connections = Arc::clone(&manager.connections);
     let reader = tokio::spawn(async move {
-        let mut daemon_closed = false;
-        let mut close_info: Option<(u16, String)> = None;
-        while !daemon_closed {
-            tokio::select! {
-                // The connection was removed from the map: `ws_close`, a page load, or a
-                // re-used id. Whoever removed it has already retired it; just let go of
-                // the read half so the socket can close.
-                //
-                // Ending the writer half-closes the socket, and a healthy daemon answers
-                // that by closing its end — which would wake this reader anyway. But a
-                // daemon that has stopped reading (the wedge the watchdog exists for)
-                // never will, and then the reader parks here for the life of the app,
-                // holding the descriptor. Teardown must not depend on the peer.
-                _ = &mut cancelled => break,
-                frame = read.next() => match frame {
-                    Some(Ok(Message::Text(text))) => on_message.send(text),
-                    // Not a DTO — skip it and keep reading. Notably NOT the
-                    // stream ending: a ping or a binary frame must not be
-                    // mistaken for a close.
-                    Some(Ok(Message::Close(frame))) => {
-                        close_info = frame.map(|f| (u16::from(f.code), f.reason.to_string()));
-                    }
-                    Some(Ok(_)) => (),
-                    // A close frame (`None` once the handshake completes) and a
-                    // socket error are the same event to us: the daemon ended it.
-                    Some(Err(_)) | None => daemon_closed = true,
-                },
-            }
+        let ending = read_to_the_end(read, cancelled, &on_message).await;
+        if matches!(ending, Ending::ByTheDaemon(_)) {
+            retire(&connections, &conn_id, generation);
         }
-        drop(read);
-
-        // The daemon ended it, so nobody else will retire it: remove the entry, which
-        // drops the sender and lets the writer finish. Guard on the generation — if the
-        // id has since been re-used, the entry belongs to a live connection and is not
-        // ours to remove. When we were cancelled instead, whoever cancelled us already
-        // removed it, so there is nothing to do here.
-        if daemon_closed {
-            let mut conns = lock(&connections);
-            if conns
-                .get(&conn_id)
-                .is_some_and(|c| c.generation == generation)
-            {
-                conns.remove(&conn_id);
-            }
-        }
-
-        // Both paths wait for the writer, so this task finishing means the socket's
-        // other half is really gone — i.e. the descriptor is back. That makes the
-        // reader's completion the connection's single, observable teardown point.
         let _ = writer.await;
-
-        // Only tell the shim to reconnect if the daemon is what ended this. A cancelled
-        // connection was closed, superseded, or orphaned by a page load, and in each case
-        // whoever did it already knows. Announcing after the writer means a reconnect can
-        // never race ahead of the descriptor it is about to need.
-        if daemon_closed {
-            on_message.send(close_sentinel(close_info.as_ref()));
+        if let Ending::ByTheDaemon(said) = ending {
+            on_message.send(close_sentinel(said.as_ref()));
         }
     });
-
     Ok(reader)
 }
 

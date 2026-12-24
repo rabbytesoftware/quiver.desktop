@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{App, FontWeight, SharedString, Window};
+use gpui::{div, App, FontWeight, SharedString, Window};
 use quiver_theme::FontFamily;
 
 use crate::style::active_quiver::ActiveQuiver;
@@ -27,9 +27,10 @@ impl RenderOnce for DialogTitle {
         cx: &mut App,
     ) -> impl IntoElement {
         let color = cx.quiver().palette.foreground;
-        TrackedText::new(self.text, TEXT, LINE, TRACKING, color)
+        let title = TrackedText::new(self.text, TEXT, LINE, TRACKING, color)
             .family(FontFamily::Display.family())
             .weight(FontWeight::SEMIBOLD)
-            .wrap()
+            .wrap();
+        div().min_w_0().child(title)
     }
 }

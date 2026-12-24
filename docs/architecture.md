@@ -7,7 +7,7 @@ enforces it (CI runs it) and `cargo xtask check-layout` enforces the file-size a
 
 ```
 quiver-theme      (tokens, contrast, the colours of art, what is painted behind the window; no internal deps)
-quiver-platform   (paths, settings files, keyring, fd limit, menus, windows and where they open, the pages' native
+quiver-platform   (paths, settings files, keyring, fd limit, clock, menus, windows and where they open, the pages' native
                    views, the rule for links, names and places of downloads)
 quiver-core-client(transports, sidecar, remote, ConnectionManager, proxy, WS bridge, console exec, self-announce)
 quiver-arrow-host (arrow-app:// protocol, hosts, CSP, injection, registry, helper IPC)  -> core-client
@@ -47,8 +47,8 @@ The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`,
 | `src/arrow-shim/shim.js` | `quiver-arrow-host/assets/shim.js` |
 | `e2e/*` (WebdriverIO) | `quiver-e2e` bridge + `quiver-e2e/tests` |
 
-Features: arrow-app, arrow-details, collection, collections, console, first-launch, home, library, recommended,
-remote, search, settings, shell, sidebar, theme.
+Features: arrow-app, arrow-details, collection, collections, console, downloads, first-launch, home, library,
+recommended, remote, search, settings, shell, sidebar, theme.
 
 ## Answers from quiver.core
 
@@ -99,6 +99,10 @@ What the store keeps, and why:
 `SearchEntry.namespace` has no version, and `versions` carries them. `installed` means the library holds it. `known`
 also covers what the vault has seen. A `ListedArrow` puts the row of the library beside the result, and a card takes its
 state and its version from that row.
+
+A `SearchPath` says what is searched: every arrow, or the extensions of one app. Both are the same page. An app's page
+starts with its extensions before a word is typed, narrows them by the types the app accepts, and reads those types from
+quiver.core when the library doesn't know the app.
 
 ## Library tree
 
@@ -212,6 +216,9 @@ An arrow is known by its host and its namespace with the version.
 
 - A window opens once Core says that the arrow's interface answers, and only for a start or a restart made here. An
   arrow without an interface gets no window.
+- "Open" on a card and "Open in its own window" in its menu call `AppModel::open_own_window`. It brings the arrow's
+  window forward, or opens one for an arrow that was started elsewhere. When no interface answers any more, it shows the
+  arrow's page.
 - A restart keeps an open window. Its page loads again when the new run answers. If the new run ends before that, the
   window closes.
 - Closing the window stops the arrow, also one that is still starting. When it has stopped already, or while Core can't
@@ -325,6 +332,7 @@ connection, and the part isn't shown. A 404 with a `code` is about the arrow or 
   the second message, so it never names a host that is no longer active, even when the new one doesn't answer.
 - The connection manager doesn't hold its lock while it dials: a reader would wait behind the switch. One switch runs at
   a time, and one that fails to prepare changes nothing.
+- A connection is watched while it is active (`manager/status/`), and `Backend::problem` says why it is lost.
 - The streams are open before the status says ready, because quiver.core doesn't repeat what it sent before.
 - `CatalogStatus::Ready` means that the whole library was read from the active host. A live message only changes rows:
   after a failed read the status stays `Error` until a read succeeds.
@@ -393,6 +401,7 @@ touches a system directly in four places, because each needs a type of wry, muda
 | `blur.rs` | macOS: the blur view, in the app's light or dark |
 | `placing/` | Size, place, screen and maximized, under `quiver-window` and `quiver-window:<namespace>` |
 | `closing/` | One way to close a window, by the person or by Quiver, and one way out of Quiver |
+| `window_care.rs` | What a window needs while it is open: its place, its blur, and a look at Core when it comes forward |
 | `window_buttons.rs` | macOS: the traffic lights in the middle of a header, 44 px or 46 px high |
 | `presenting.rs` | Windows: the switch that turns composition off. It is off |
 

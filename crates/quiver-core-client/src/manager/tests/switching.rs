@@ -1,7 +1,10 @@
 use super::*;
 use crate::bridge::open_bridge;
+use crate::manager::testing::{Scripted, Tick};
+use http::Request;
 use std::time::Duration;
 use tokio::net::TcpListener;
+use tokio::sync::mpsc;
 
 #[tokio::test]
 async fn a_switch_retires_the_outgoing_connections_streams() {
@@ -159,44 +162,75 @@ async fn a_switch_whose_preparation_fails_changes_nothing() {
 async fn a_switch_tells_who_is_active_before_it_tells_how_it_went() {
     for status in [CoreStatus::Ready, CoreStatus::Disconnected] {
         let h = harness(
-            StubConnection::boxed("local", Arc::new(AtomicBool::new(false))),
+            StubConnection::boxed_of_kind("remote-1", ConnectionKind::Remote),
             None,
         );
-        let held = held_outcome::HeldOutcome::new(h.events.clone());
-        h.manager
-            .switch_to(async move {
-                held.emit_core_status(CoreStatus::Starting);
-                held.emit_core_status(status);
-                let remote = StubConnection::boxed_of_kind("remote-1", ConnectionKind::Remote);
-                Ok((remote, status))
-            })
-            .await
-            .unwrap();
-        assert_eq!(
-            *h.events.told.lock().unwrap(),
-            [
-                "Starting".to_string(),
-                "remote-1".into(),
-                format!("{status:?}")
-            ]
-        );
-        assert_eq!(h.manager.active_connection().await.id, "remote-1");
+        let next = StubConnection::boxed_that_starts(status);
+        h.manager.switch_to(async { Ok(next) }).await.unwrap();
+        let wanted = ["Starting".to_owned(), "local".into(), format!("{status:?}")];
+        assert_eq!(h.events.told(), wanted);
+        assert_eq!(h.manager.active_connection().await.id, "local");
     }
 }
 
-/// A successful switch installs the new connection and retires the outgoing
-/// one — the ordering `retire_streams_and_teardown` documents, now reached
-/// through the path production actually takes.
+#[tokio::test]
+async fn a_connection_that_comes_back_says_so_and_only_a_local_one_is_announced_again() {
+    for (id, kind, announced_again) in [
+        ("local", ConnectionKind::Local, 1),
+        ("remote-1", ConnectionKind::Remote, 0),
+    ] {
+        let core = Arc::new(Scripted::answering(&[false, false, false, true]));
+        let mut connection = StubConnection::of_kind(id, kind, Arc::default());
+        connection.transport = core.clone();
+        let (announce, mut announced) = mpsc::unbounded_channel();
+        let h = harness(Box::new(connection), Some(Arc::new(Announcing(announce))));
+        if let Some(announcing) = h.manager.start_active().await {
+            announcing.await.unwrap();
+            announced.recv().await.unwrap();
+        }
+        let asked = h.manager.transport().await;
+        assert!(asked.request(Request::new(Vec::new())).await.is_err());
+        core.asked.notified().await;
+        core.asked.notified().await;
+        h.hand.tick(&[Tick::Usual; 2]);
+        let told = h.events.told_all(4).await;
+        assert_eq!(told, ["Starting", "Ready", "Disconnected", "Ready"], "{id}");
+        drop(h);
+        let mut again = 0;
+        while announced.recv().await.is_some() {
+            again += 1;
+        }
+        assert_eq!(again, announced_again, "{id}");
+    }
+}
+
+#[tokio::test]
+async fn a_computer_that_woke_asks_at_once_and_a_lost_connection_says_why() {
+    let core = Arc::new(Scripted::answering(&[false; 4]));
+    let mut connection = StubConnection::new("local", Arc::default());
+    connection.transport = core.clone();
+    let h = harness(Box::new(connection), None);
+    h.manager.start().await;
+    h.manager.computer_woke();
+    core.asked.notified().await;
+    assert!(h.manager.reason_it_is_lost().is_none());
+    h.hand.tick(&[Tick::Usual; 3]);
+    h.events.told_all(3).await;
+    let reason = h.manager.reason_it_is_lost();
+    assert!(matches!(reason, Some(Error::Connect(_))), "{reason:?}");
+}
+
 #[tokio::test]
 async fn a_successful_switch_installs_the_new_connection_and_retires_the_old() {
     let torn_down = Arc::new(AtomicBool::new(false));
     let manager = manager_with(StubConnection::boxed("local", Arc::clone(&torn_down)));
 
+    knows(&manager, "remote-1");
     manager
         .switch_to(async {
-            Ok((
-                StubConnection::boxed("remote-1", Arc::new(AtomicBool::new(false))),
-                CoreStatus::Ready,
+            Ok(StubConnection::boxed(
+                "remote-1",
+                Arc::new(AtomicBool::new(false)),
             ))
         })
         .await
@@ -274,21 +308,14 @@ async fn shutdown_during_a_stalled_switch_still_reaps() {
     switching.abort();
 }
 
-/// `switching` exists only to keep the serialisation the write lock used to
-/// provide, now that the write lock is no longer held across the dialling
-/// half of a switch. Two switches that interleave would install in an order
-/// unrelated to the order they were asked for, and could retire the streams
-/// of a connection the other has already replaced.
-///
-/// Each `prepare` records when it entered and left; overlapping intervals
-/// are the defect. Drop the `switching` lock from `switch_to` and the two
-/// yields below let them interleave, which turns this red.
 #[tokio::test]
 async fn two_switches_do_not_interleave() {
     let manager = Arc::new(manager_with(StubConnection::boxed(
         "local",
         Arc::new(AtomicBool::new(false)),
     )));
+    knows(&manager, "a");
+    knows(&manager, "b");
     let log = Arc::new(Mutex::new(Vec::<String>::new()));
 
     let switch = |id: &'static str| {
@@ -298,15 +325,10 @@ async fn two_switches_do_not_interleave() {
             manager
                 .switch_to(async move {
                     log.lock().unwrap().push(format!("enter {id}"));
-                    // Two yields: ample opportunity for the other
-                    // switch's prepare to slip in, if anything let it.
                     tokio::task::yield_now().await;
                     tokio::task::yield_now().await;
                     log.lock().unwrap().push(format!("leave {id}"));
-                    Ok((
-                        StubConnection::boxed(id, Arc::new(AtomicBool::new(false))),
-                        CoreStatus::Ready,
-                    ))
+                    Ok(StubConnection::boxed(id, Arc::new(AtomicBool::new(false))))
                 })
                 .await
         }

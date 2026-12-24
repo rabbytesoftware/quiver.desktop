@@ -38,6 +38,7 @@ pub fn open_main_window(
         memory: WindowMemory::of_main(services.key_value.clone()),
         backing,
         pages: services.pages.clone(),
+        on_shown: services.on_shown(),
     };
     let cleaned = services.clone();
     let opened = open_window(

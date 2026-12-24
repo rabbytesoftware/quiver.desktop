@@ -14,3 +14,11 @@ pub fn demo_app(cx: &mut TestAppContext) -> Entity<AppModel> {
         app
     })
 }
+
+pub fn fill_library(
+    model: &AppModel,
+    count: usize,
+) {
+    super::show(model, &super::DemoLibrary::generated(count));
+    super::follow_library(model);
+}

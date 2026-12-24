@@ -22,7 +22,7 @@ impl IconButtonLook {
         let [side, icon, radius, border] = match self {
             Self::Header | Self::Sidebar => [28.0, 16.0, Radius::ROW, 0.0],
             Self::Dialog => [28.0, 16.0, Radius::CONTROL, 0.0],
-            Self::Corner => [24.0, 12.0, Radius::BADGE, 0.0],
+            Self::Corner => [24.0, 14.0, Radius::BADGE, 0.0],
             Self::Banner(..) => [44.0, 18.0, Radius::CONTROL, 1.0],
         };
         IconButtonShape {

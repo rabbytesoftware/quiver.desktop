@@ -13,12 +13,13 @@ mod step_preview;
 
 pub use action::{Action, EXECUTE, INSTALL, STOP, UNINSTALL, UPDATE};
 pub use action_row::{action_row, ActionRow};
-pub use custom_method::{custom_methods, CustomMethod};
+pub use custom_method::{available_methods, custom_methods, CustomMethod};
 pub use job_failure::JobFailure;
 pub use job_progress::{has_started, job_block};
+pub use main_action::main_action;
 pub use methods::{inspected_methods, InspectedMethod};
 pub(in crate::arrow_details) use progress::method_of;
-pub use progress::run_block;
+pub use progress::{run_block, share_done};
 pub use progress_block::ProgressBlock;
 pub use situation::Situation;
 pub use step_preview::StepPreview;

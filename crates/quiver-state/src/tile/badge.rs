@@ -1,56 +1,14 @@
-//! The status badge on a tile's art.
+mod kind;
+mod of_card;
+mod policy;
+mod tile_badge;
 
 use crate::arrow_details::status::{RunState, StatusGlyph};
-use crate::i18n::{en::design, Key};
 
-/// Which text the badge carries. `Custom` is a label the caller owns (e.g. "12 arrows" on a collection).
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub enum TileBadgeKind {
-    Running,
-    NeedsAttention,
-    Updating,
-    Stopping,
-    Uninstalling,
-    Installing,
-    Update,
-    Installed,
-    NotInstalled,
-    Custom(String),
-}
-
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct TileBadge {
-    pub kind: TileBadgeKind,
-    /// The glyph in front of the label: spinner while busy, dotted square when running, ...
-    pub glyph: Option<StatusGlyph>,
-}
-
-impl TileBadge {
-    /// The label's catalogue key, or `None` for a custom label.
-    pub fn label(&self) -> Option<Key> {
-        Some(match self.kind {
-            TileBadgeKind::Running => design::TILE_RUNNING,
-            TileBadgeKind::NeedsAttention => design::TILE_NEEDS_ATTENTION,
-            TileBadgeKind::Updating => design::TILE_UPDATING,
-            TileBadgeKind::Stopping => design::TILE_STOPPING,
-            TileBadgeKind::Uninstalling => design::TILE_UNINSTALLING,
-            TileBadgeKind::Installing => design::TILE_INSTALLING,
-            TileBadgeKind::Update => design::TILE_UPDATE,
-            TileBadgeKind::Installed => design::TILE_INSTALLED,
-            TileBadgeKind::NotInstalled => design::TILE_NOT_INSTALLED,
-            TileBadgeKind::Custom(_) => return None,
-        })
-    }
-}
-
-/// Whether the steady states get a badge. The screens that list only your own arrows (Home, Library)
-/// stay quiet about the unremarkable case; Search and Collection mix installed and not-installed
-/// arrows, so there "Installed" / "Not installed" are information.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum BadgePolicy {
-    ActivityOnly,
-    WithLibraryState,
-}
+pub use kind::TileBadgeKind;
+pub(super) use of_card::badge_of;
+pub use policy::BadgePolicy;
+pub use tile_badge::TileBadge;
 
 pub fn badge_for(
     state: RunState,

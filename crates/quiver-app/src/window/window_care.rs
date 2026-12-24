@@ -23,6 +23,7 @@ impl WindowCare {
             memory,
             backing,
             pages,
+            on_shown,
             ..
         } = plan;
         let mut tone = tone_of(cx.quiver().mode);
@@ -30,6 +31,7 @@ impl WindowCare {
         let mut scale = window.scale_factor();
         let moved = cx.observe_window_bounds(window, move |care, window, cx| {
             care.place = after(care.place.take(), window, cx);
+            on_shown();
             if scale == window.scale_factor() {
                 return;
             }
@@ -100,6 +102,7 @@ mod tests {
             memory: memory.clone(),
             backing: Backing::Opaque,
             pages: None,
+            on_shown: Rc::new(|| {}),
         }
     }
 
@@ -122,6 +125,39 @@ mod tests {
         cx.run_until_parked();
 
         assert_eq!(times.get(), before + 1);
+    }
+
+    #[gpui::test]
+    fn every_change_of_focus_or_size_says_so_once(cx: &mut TestAppContext) {
+        cx.update(|cx| wear(cx, Mode::Light));
+        let memory = WindowMemory::of_main(Arc::new(InMemoryKeyValueStore::default()));
+        let times = Rc::new(Cell::new(0));
+        let shown = times.clone();
+        let plan = WindowPlan {
+            on_shown: Rc::new(move || shown.set(shown.get() + 1)),
+            ..plan_with(&memory)
+        };
+        let other = cx.add_window(|_, _| Empty);
+        let window = cx.add_window(|_, _| Empty);
+        let _care = window
+            .update(cx, |_, window, cx| {
+                cx.new(|cx| WindowCare::new(plan, window, cx))
+            })
+            .unwrap();
+        cx.run_until_parked();
+        let mut counts = Vec::new();
+        for forward in [window, other, window] {
+            forward
+                .update(cx, |_, window, _| window.activate_window())
+                .unwrap();
+            cx.run_until_parked();
+            counts.push(times.get());
+        }
+        assert_eq!(counts, [1, 2, 3]);
+
+        let visual = VisualTestContext::from_window(window.into(), cx);
+        visual.simulate_resize(size(px(1000.0), px(700.0)));
+        assert_eq!(times.get(), 4);
     }
 
     #[gpui::test]

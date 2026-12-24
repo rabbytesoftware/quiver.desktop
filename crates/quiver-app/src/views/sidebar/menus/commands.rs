@@ -7,7 +7,6 @@ use quiver_state::settings::SettingsTab;
 use quiver_state::sidebar::MenuCommand;
 
 use super::MenuSubject;
-use crate::arrow_windows::open_own_window;
 use crate::model::Route;
 use crate::views::sidebar::Sidebar;
 use crate::views::starting;
@@ -67,7 +66,10 @@ impl Sidebar {
                 let request = StartRequest::new(&host, arrow, Action::Run(name));
                 starting::start(&self.app, request, cx);
             }
-            MenuCommand::OpenWindow => open_own_window(&self.app, arrow, cx),
+            MenuCommand::OpenWindow => {
+                self.app
+                    .update(cx, |app, cx| app.open_own_window(arrow, cx));
+            }
             MenuCommand::MoveToTopLevel => self.move_arrow(arrow, &Landing::End, cx),
             MenuCommand::MoveToFolder(id) => self.move_arrow(arrow, &Landing::Into(id), cx),
             MenuCommand::MoveToNewFolder => {

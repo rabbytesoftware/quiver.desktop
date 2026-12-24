@@ -1,5 +1,7 @@
 //! Listener lifecycle: restarts, refreshes, cache wipes and teardown.
 
+use tokio::sync::Semaphore;
+
 use super::*;
 
 #[tokio::test]
@@ -15,37 +17,60 @@ async fn starting_clears_the_projection_and_closes_both_streams() {
     wait_dropped(&runtime).await;
 }
 
+const ANNOUNCING_AND_STARTING: u32 = 2;
+
+struct Parked {
+    asked: Arc<Semaphore>,
+    release: Arc<Semaphore>,
+    answered: Arc<Semaphore>,
+}
+
+impl Parked {
+    async fn connections_of(rig: &mut Rig) -> Self {
+        rig.announced.recv().await.unwrap();
+        let [asked, release, answered] = [(); 3].map(|()| Arc::new(Semaphore::new(0)));
+        let parked = Self {
+            asked: asked.clone(),
+            release: release.clone(),
+            answered: answered.clone(),
+        };
+        rig.backend.set_get_connections(move || {
+            let (asked, release, answered) = (asked.clone(), release.clone(), answered.clone());
+            async move {
+                asked.add_permits(1);
+                release.acquire().await.unwrap().forget();
+                answered.add_permits(1);
+                Ok(ConnectionsSnapshot {
+                    connections: vec![local_connection()],
+                    active_id: "local".into(),
+                })
+            }
+        });
+        parked
+    }
+
+    async fn wait_until_asked(&self) {
+        let asked = self.asked.acquire_many(ANNOUNCING_AND_STARTING).await;
+        asked.unwrap().forget();
+    }
+
+    async fn answer(&self) {
+        self.release.add_permits(ANNOUNCING_AND_STARTING as usize);
+        let answered = self.answered.acquire_many(ANNOUNCING_AND_STARTING).await;
+        answered.unwrap().forget();
+    }
+}
+
 #[tokio::test]
 async fn a_ready_superseded_by_starting_while_connections_were_in_flight_is_dropped() {
-    let rig = rig();
-    let _l = rig.setup(None, true).await;
-    // The boot adoption opens its stream on a spawned task: wait for it, so the test does not race it.
-    rig.api.wait_stream("/v0/runtime", 0).await;
-    rig.backend.emit_status(ConnectionStatus::Starting);
-    rig.wait_status(ConnectionStatus::Starting).await;
-    let parked = Arc::new(Notify::new());
-    let release = Arc::new(Notify::new());
-    let (p, r) = (parked.clone(), release.clone());
-    rig.backend.set_get_connections(move || {
-        let (p, r) = (p.clone(), r.clone());
-        async move {
-            p.notify_one();
-            r.notified().await;
-            Ok(ConnectionsSnapshot {
-                connections: vec![local_connection()],
-                active_id: "local".into(),
-            })
-        }
-    });
+    let mut rig = rig();
+    let _l = rig.ready().await;
+    let parked = Parked::connections_of(&mut rig).await;
     rig.backend.emit_status(ConnectionStatus::Ready);
-    parked.notified().await;
+    parked.wait_until_asked().await;
     rig.backend.emit_status(ConnectionStatus::Starting);
     rig.wait_status(ConnectionStatus::Starting).await;
-    release.notify_waiters();
-    release.notify_one();
-    for _ in 0..30 {
-        tokio::task::yield_now().await;
-    }
+    parked.answer().await;
     assert_eq!(rig.status.status(), ConnectionStatus::Starting);
     assert_eq!(
         rig.api.open_count("/v0/runtime"),
@@ -55,11 +80,28 @@ async fn a_ready_superseded_by_starting_while_connections_were_in_flight_is_drop
 }
 
 #[tokio::test]
-async fn a_disconnected_status_only_updates_the_status() {
-    let rig = rig();
+async fn a_ready_that_is_late_does_not_hide_that_the_connection_was_lost() {
+    let mut rig = rig();
     let _l = rig.ready().await;
+    let parked = Parked::connections_of(&mut rig).await;
+    rig.backend.emit_status(ConnectionStatus::Ready);
+    parked.wait_until_asked().await;
     rig.backend.emit_status(ConnectionStatus::Disconnected);
     rig.wait_status(ConnectionStatus::Disconnected).await;
+    parked.answer().await;
+    rig.api.wait_stream("/v0/runtime", 1).await;
+    assert_eq!(rig.status.status(), ConnectionStatus::Disconnected);
+}
+
+#[tokio::test]
+async fn a_disconnected_status_says_why_and_keeps_the_arrows() {
+    let rig = rig();
+    let _l = rig.ready().await;
+    let problem = AddressProblem::OnlyOverHttps { host: "h".into() };
+    rig.backend.set_problem(problem.clone());
+    rig.backend.emit_status(ConnectionStatus::Disconnected);
+    rig.wait_status(ConnectionStatus::Disconnected).await;
+    assert_eq!(rig.status.problem(), Some(problem));
     assert_eq!(rig.arrows.entries().len(), 1);
 }
 

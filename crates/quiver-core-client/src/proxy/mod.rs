@@ -80,36 +80,7 @@ const EXPOSE_HEADERS: HeaderValue = HeaderValue::from_static(PROXY_ERROR_HEADER)
 /// above takes effect within one sitting.
 const PREFLIGHT_MAX_AGE: HeaderValue = HeaderValue::from_static("600");
 
-/// Upper bound on one proxied request.
-///
-/// Each request costs this process a socket. A daemon that accepts a connection
-/// but never answers would otherwise pin that descriptor — and the tasks driving
-/// it — for the life of the app: nothing caps requests in flight, and the
-/// frontend's `fetch` has no AbortController, so it never gives up either.
-/// Dropping the timed-out future drops the request sender, which is what tells
-/// hyper's connection task to close and hand the descriptor back.
-#[cfg(not(test))]
-const PROXY_TIMEOUT: Duration = Duration::from_secs(300);
-
-/// Same constant, shortened under test. `tokio`'s `test-util` feature — needed
-/// to pause the clock and jump straight to a timer — is not enabled in this
-/// crate, so a real but tiny wait is the remaining option that costs the suite
-/// half a second instead of an actual five minutes.
-///
-/// It must stay ABOVE `http::CONNECT_TIMEOUT`, which is what ships (10s under
-/// 300s) and what `the_proxy_ceiling_stays_above_the_transports_connect_ceiling`
-/// pins. At the 20ms this used to be, that ordering was INVERTED under test —
-/// the proxy's ceiling sat below the transport's own connect ceiling, so a
-/// request to a dead port raced its connect failure against this timeout.
-/// Loopback refuses in microseconds on Unix and the failure always won; the
-/// Windows runner is slower than that, the timeout won, and two tests that
-/// assert on the marked 502 a connect failure produces saw the marked 504 of a
-/// proxy that gave up first. Above `CONNECT_TIMEOUT` there is no race left to
-/// lose: reqwest bounds the connect itself and reports the expiry as a connect
-/// error, so a dead port is a `Error::Connect` within 250ms on any
-/// platform, however slowly the network stack answers.
-#[cfg(test)]
-const PROXY_TIMEOUT: Duration = Duration::from_millis(500);
+pub(crate) const PROXY_TIMEOUT: Duration = Duration::from_secs(300);
 
 /// No `quiver://` document should render inside a frame. An arrow page can
 /// navigate its own iframe here (CSP governs fetches, not a frame navigating
@@ -168,20 +139,20 @@ fn preflight_response() -> Response<Vec<u8>> {
     resp
 }
 
-/// The whole proxy decision, free of any webview plumbing so it can be driven
-/// against a real socket. Everything worth asserting on lives here.
-///
-/// `transport` is a FUTURE, not a reference, and it is awaited INSIDE the
-/// timeout. Resolving the active connection means taking `ConnectionManager`'s
-/// read lock, and tokio's `RwLock` is fair: a reader that arrives while a
-/// writer waits queues behind that writer. Awaited before the timeout, as this
-/// used to be, a request that never even reaches a transport waits forever —
-/// past `PROXY_TIMEOUT`, past anything. Inside it, the worst case is the same
-/// marked 504 a stalled daemon produces, which is a thing the frontend already
-/// knows how to retry.
 pub async fn proxy_once<F>(
     transport: F,
     req: Request<Vec<u8>>,
+) -> Response<Vec<u8>>
+where
+    F: Future<Output = Arc<dyn Transport>>,
+{
+    proxy_within(transport, req, PROXY_TIMEOUT).await
+}
+
+async fn proxy_within<F>(
+    transport: F,
+    req: Request<Vec<u8>>,
+    limit: Duration,
 ) -> Response<Vec<u8>>
 where
     F: Future<Output = Arc<dyn Transport>>,
@@ -194,8 +165,6 @@ where
         return error_response(403, "path not served on this scheme");
     }
 
-    // Answered before the transport is even resolved: a preflight asks what
-    // THIS proxy permits, and no daemon can answer that.
     if req.method() == Method::OPTIONS {
         return preflight_response();
     }
@@ -205,7 +174,7 @@ where
         transport.request(req).await
     };
 
-    match tokio::time::timeout(PROXY_TIMEOUT, proxied).await {
+    match tokio::time::timeout(limit, proxied).await {
         Ok(Ok(resp)) => with_cors(resp),
         Ok(Err(e)) => error_response(502, &format!("quiver proxy: {e}")),
         Err(_) => error_response(504, "quiver.core did not answer in time"),

@@ -4,9 +4,11 @@ use std::rc::Rc;
 use gpui::{App, Modifiers, MouseButton, VisualTestContext, Window};
 use quiver_ui::{install_menu, MenuLine, PickFn, SystemMenu};
 
+type OpenMenu = (Vec<MenuLine>, PickFn);
+
 #[derive(Clone, Default)]
 pub(crate) struct MenuInHand {
-    open: Rc<RefCell<Option<(Vec<MenuLine>, PickFn)>>>,
+    open: Rc<RefCell<Option<OpenMenu>>>,
 }
 
 impl SystemMenu for MenuInHand {

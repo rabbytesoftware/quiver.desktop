@@ -201,21 +201,11 @@ pub(super) async fn pump_events(mut events: mpsc::Receiver<CoreEvent>) {
     }
 }
 
-/// One event as a log line: at what level, and saying what.
-///
-/// Lifted out of [`pump_events`] so the mapping can be asserted directly —
-/// `spawn` needs a real binary, so anything left inside it is beyond reach of
-/// the suite.
 pub(super) fn describe_event(event: &CoreEvent) -> Option<(log::Level, String)> {
     match event {
-        CoreEvent::Stdout(bytes) => Some((log::Level::Info, core_line(bytes))),
-        // Warn, not info: quiver.core's own logs come out here, and this is the
-        // stream that carries the reason a start failed.
+        CoreEvent::Stdout(bytes) => Some((log::Level::Debug, core_line(bytes))),
         CoreEvent::Stderr(bytes) => Some((log::Level::Warn, core_line(bytes))),
         CoreEvent::Error(e) => Some((log::Level::Error, format!("[core] {e}"))),
-        // The daemon is gone. Worth a line even when it exited cleanly: the app
-        // carries on holding a transport pointed at an address nothing answers
-        // on any more, and this is the only notice of that.
         CoreEvent::Terminated { code, signal } => Some((
             log::Level::Warn,
             format!("[core] daemon exited — code: {code:?}, signal: {signal:?}"),

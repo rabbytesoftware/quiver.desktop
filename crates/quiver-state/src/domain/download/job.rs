@@ -1,4 +1,5 @@
 use super::{DownloadFailure, DownloadStage, DownloadVerb};
+use crate::namespace::is_row_of;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DownloadJob {
@@ -26,7 +27,7 @@ impl DownloadJob {
         &self,
         namespace: &str,
     ) -> bool {
-        self.namespace == namespace || self.switch_to.as_deref() == Some(namespace)
+        is_row_of(&self.namespace, namespace) || self.switch_to.as_deref() == Some(namespace)
     }
 }
 
@@ -43,6 +44,16 @@ mod tests {
         };
         assert!(job.concerns("a@stable") && job.concerns("a@nightly"));
         assert!(!job.concerns("a@beta"));
+    }
+
+    #[test]
+    fn a_job_concerns_the_arrow_that_is_named_without_a_version() {
+        let job = DownloadJob {
+            namespace: "github.com/a/b@v2".into(),
+            ..DownloadJob::default()
+        };
+        assert!(job.concerns("github.com/a/b"));
+        assert!(!job.concerns("github.com/a/bc"));
     }
 
     #[test]

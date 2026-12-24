@@ -1,6 +1,6 @@
 //! The one error type of this crate.
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum Error {
     #[error("connect failed: {0}")]
     Connect(String),
@@ -10,6 +10,20 @@ pub enum Error {
     Health(String),
     #[error("{0}")]
     Pairing(String),
+    #[error("connect failed: {reason}")]
+    Tls {
+        host: String,
+        port: u16,
+        reason: String,
+    },
+    #[error("the Core redirects to https")]
+    Moved,
+    #[error("the page redirects to https, where no Core answers")]
+    PageMoved,
+    #[error("the Core redirects to https, where none answers: {reason}")]
+    OnlyOverHttps { host: String, reason: Box<Error> },
+    #[error("the certificate isn't valid")]
+    Certificate { host: String },
     #[error("cannot remove local connection")]
     CannotRemoveLocal,
     #[error("cannot rename local connection")]

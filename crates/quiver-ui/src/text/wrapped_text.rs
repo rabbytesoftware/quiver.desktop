@@ -66,7 +66,7 @@ impl Element for WrappedText {
                             window: &mut Window,
                             _: &mut App| {
             let shaped = ShapedText::of(text.words(), &look, window);
-            let rows = shaped.rows(known.width.or(offered(available.width)));
+            let rows = shaped.rows(known.width.or(offered(available.width, &shaped)));
             let widest = rows
                 .iter()
                 .map(|row| shaped.width_of(row))
@@ -113,10 +113,13 @@ impl Element for WrappedText {
     }
 }
 
-fn offered(width: AvailableSpace) -> Option<Pixels> {
+fn offered(
+    width: AvailableSpace,
+    shaped: &ShapedText,
+) -> Option<Pixels> {
     match width {
         AvailableSpace::Definite(width) => Some(width),
-        AvailableSpace::MinContent => Some(px(0.0)),
+        AvailableSpace::MinContent => Some(shaped.longest_word()),
         AvailableSpace::MaxContent => None,
     }
 }

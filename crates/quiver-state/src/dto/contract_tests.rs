@@ -64,6 +64,7 @@ fn a_library_row_keeps_everything_the_list_says() {
             extends: extends_crowbar(),
             parent: Some("github.com/char2cs/crowbar@stable".into()),
             compatible_os: vec!["darwin/arm64".into(), "linux/amd64".into()],
+            startable: Some(false),
             ..ArrowCatalogRecord::default()
         }
     );

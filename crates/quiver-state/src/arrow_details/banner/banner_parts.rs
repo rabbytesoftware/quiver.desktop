@@ -1,4 +1,4 @@
-use super::custom_method::custom_methods;
+use super::custom_method::available_methods;
 use super::job_progress::job_block;
 use super::progress::run_block;
 use super::{Action, ProgressBlock, Situation};
@@ -40,10 +40,9 @@ impl BannerParts<'_> {
             return Vec::new();
         }
         let restarts = self.situation == Situation::Running && self.has_execute;
-        let methods = custom_methods(self.detail, self.platform)
+        let methods = available_methods(self.detail, self.platform)
             .into_iter()
-            .filter(|method| method.is_available_in(self.detail.state))
-            .map(|method| Action::Run(method.name));
+            .map(Action::Run);
         restarts
             .then_some(Action::Restart)
             .into_iter()

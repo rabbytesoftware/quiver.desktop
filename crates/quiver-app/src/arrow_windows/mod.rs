@@ -15,7 +15,7 @@ use crate::services::{Error, WindowEvent};
 use crate::window::{close_window, open_window, ClosedBy, WindowMemory, WindowPlan, ARROW_HEADER};
 use arrow_view::ArrowView;
 pub use deps::{FindParent, OwnWindowsDeps};
-pub use hosting::{host_arrows, open_own_window};
+pub use hosting::host_arrows;
 use own_window::OwnWindow;
 
 pub struct OwnWindows {
@@ -179,6 +179,7 @@ fn open_for(
         memory: WindowMemory::of_arrow(deps.store.clone(), arrow),
         backing: deps.backing,
         pages: deps.pages.clone(),
+        on_shown: deps.on_shown.clone(),
     };
     let (closing, closed) = (deps.clone(), arrow.to_owned());
     let (windows, shown) = (deps.windows.clone(), arrow.to_owned());
@@ -236,6 +237,7 @@ mod tests {
                 pages: None,
                 store: Arc::new(InMemoryKeyValueStore::default()),
                 backing: Backing::Opaque,
+                on_shown: Rc::new(|| {}),
                 expect_window: Rc::new(|| Box::new(|window| Some(ParentHandle::nowhere(window)))),
                 wait_for_page_to_go: Rc::new(move || {
                     waited.borrow_mut().push("page gone".to_owned())

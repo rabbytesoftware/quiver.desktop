@@ -5,7 +5,7 @@ pub(crate) mod glyph_dots;
 pub(crate) mod glyph_kind;
 mod markup;
 mod playback;
-mod spinner_clock;
+pub(crate) mod spinner_clock;
 mod sprite;
 mod sprites;
 pub(crate) mod status_glyph;

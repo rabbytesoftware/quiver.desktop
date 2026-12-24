@@ -16,7 +16,8 @@
         "resolved_ref": "v1.4.0",
         "state": "running",
         "installed_at": "2026-12-20T10:00:00Z",
-        "last_used_at": "2026-12-23T08:00:00Z"
+        "last_used_at": "2026-12-23T08:00:00Z",
+        "startable": true
       }
     ],
     "origin": "declared",
@@ -25,6 +26,7 @@
       "linux/amd64"
     ],
     "stars": 1240,
+    "startable": true,
     "accepts": [
       {
         "key": "extension",
@@ -54,7 +56,8 @@
         "ref": "stable",
         "resolved_ref": "v0.3.0",
         "state": "ready",
-        "installed_at": "2026-12-21T09:30:00Z"
+        "installed_at": "2026-12-21T09:30:00Z",
+        "startable": false
       }
     ],
     "origin": "declared",
@@ -62,6 +65,7 @@
       "darwin/arm64",
       "linux/amd64"
     ],
+    "startable": false,
     "extends": "github.com/char2cs/crowbar",
     "extension_type": "extension",
     "parent": "github.com/char2cs/crowbar@stable"
@@ -81,7 +85,8 @@
       {
         "ref": "stable",
         "resolved_ref": "",
-        "state": "absent"
+        "state": "absent",
+        "startable": true
       }
     ],
     "origin": "inferred",
@@ -91,6 +96,7 @@
       "darwin/arm64",
       "windows/arm64"
     ],
-    "stars": 0
+    "stars": 0,
+    "startable": true
   }
 ]

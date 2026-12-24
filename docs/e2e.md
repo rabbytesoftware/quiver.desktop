@@ -83,6 +83,22 @@ freshly seeded stand-in, and `QUIVER_E2E_TEST_NAME`). Ids the views report are l
 suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `connection.ready:<id>`,
 `route:<path>`.
 
+### Ids of the list pages
+
+`<ns>` is the namespace without its version.
+
+| Page | Ids |
+| --- | --- |
+| Every list page | `screen.<page>`, `<page>.back`, `<page>.tile.<ns>` (state `lifted` while it is raised), `<page>.skeleton`, `<page>.error`, `<page>.error.retry`, `<page>.error.engine` (only while disconnected) |
+| Every card | `tile.<ns>.start` (the button of a raised card), `tile.<ns>.badge` |
+| `home` | `home.featured.<action>` (`install`, `reinstall`, `update`, `switch`, `start`, `stop`, `restart`, `add-to-library`), `home.featured.progress`, `home.featured.details`, `home.chip.all`, `home.chip.<tag>`, `home.popular.browse-all`, `home.library.view-all`, `home.collections.view-all`, `home.empty`, `home.empty.search`. Its cards are `home.recents.tile.<ns>`, `home.popular.tile.<ns>`, `home.library.tile.<ns>` and `home.collections.tile.<id>` |
+| `library` | `library.filter.{all,running,updates}`, `library.filtered-empty`, `library.empty`, `library.empty.search` |
+| `recommended` | `recommended.chip.all`, `recommended.chip.<tag>`, `recommended.empty` |
+| `collections` | `collections.empty` |
+| `collection` | `collection.follow` (state `checked`), `collection.unresolved.<ns>` |
+| `search` (also an app's extensions) | `search.count`, `search.sort.{relevance,name,stars}`, `search.for.field`, `search.for.clear`, `search.for.<ns>`, `search.facet.{type,tag,host}.<value>`, `search.facets.clear`, `search.shelf.{vault,network}`, `search.sources`, `search.inspector`, `search.empty`, `search.error`, `search.error.retry` |
+| `downloads` | `downloads.current.banner`, `downloads.{pause,resume,now,cancel}`, `downloads.progress`, `downloads.now.<ns>`, `downloads.cancel.<ns>`, `downloads.again.<job>`, `downloads.clear`, `downloads.empty` |
+
 ## Bridge protocol
 
 Newline-delimited JSON-RPC 2.0 over TCP, `127.0.0.1:<port>`. The app prints `QUIVER_BRIDGE_PORT=<port>` on stdout
@@ -141,6 +157,6 @@ home. On Linux without a display run it under `xvfb-run -a` with `ZED_ALLOW_EMUL
 
 | Variable | Values |
 | --- | --- |
-| `QUIVER_DEMO_ROUTE` | `recommended`, `library`, `collections`, `collection:<namespace>`, `search:<query>`, `settings[:appearance\|engine\|developer]`, `remote`, `arrow-app`, `arrow:<namespace>[:settings\|:methods]` (an unknown namespace is the 404 state, `arrow:error` the load error) |
+| `QUIVER_DEMO_ROUTE` | `recommended`, `library`, `downloads`, `collections`, `collection:<namespace>`, `search:<query>`, `extensions:<namespace>` (an app's extensions), `settings[:appearance\|engine\|developer]`, `remote`, `arrow-app`, `arrow:<namespace>[:settings\|:methods]` (an unknown namespace is the 404 state, `arrow:error` the load error) |
 | `QUIVER_DEMO_THEME` | `light`, `dark`: the Manual theme in that scheme |
 | `QUIVER_DEMO_SIDEBAR` | `left\|right[:<width>]` |

@@ -1,10 +1,11 @@
 use super::badge::BadgePolicy;
-use super::model::{os_families, RevealFacts, TileInput, TileKind};
-use super::Marks;
+use super::model::{TileInput, TileKind};
+use super::working::{runs_a_method_at_rest, steps_done};
+use super::{Interface, Marks};
 use crate::arrow_details::RunState;
 use crate::domain::{ArrowEntry, CollectionListItem, SearchEntry};
-use crate::i18n::en::arrow;
 use crate::library::ListedArrow;
+use crate::namespace::{bare_namespace, name_in};
 
 fn newest(entry: &SearchEntry) -> String {
     entry.versions.last().cloned().unwrap_or_default()
@@ -13,18 +14,18 @@ fn newest(entry: &SearchEntry) -> String {
 impl TileInput {
     pub fn from_arrow_entry(entry: &ArrowEntry) -> Self {
         Self {
+            opens: entry.namespace.clone(),
             description: entry.description.clone(),
             icon: entry.icon.clone(),
             banner: entry.banner.clone(),
             version: entry.version.clone(),
             state: Some(entry.state.into()),
             user_installed: true,
-            start_label: Some(arrow::ACTION_START),
+            can_start: entry.can_start(),
+            interface: Interface::from(entry),
             marks: Marks::from(entry),
-            reveal: RevealFacts {
-                text: entry.version.clone(),
-                ..RevealFacts::default()
-            },
+            steps_done: steps_done(entry),
+            runs_a_method: runs_a_method_at_rest(entry),
             ..Self::arrow(&entry.namespace, &entry.name)
         }
     }
@@ -34,8 +35,8 @@ impl TileInput {
             return Self::from_search_entry(&listed.found);
         };
         Self {
+            opens: bare_namespace(&row.namespace).to_owned(),
             policy: BadgePolicy::WithLibraryState,
-            reveal: search_reveal(&listed.found),
             ..Self::from_arrow_entry(row)
         }
     }
@@ -54,7 +55,6 @@ impl TileInput {
             state: Some(state),
             user_installed: entry.installed,
             policy: BadgePolicy::WithLibraryState,
-            reveal: search_reveal(entry),
             marks: Marks::from(entry),
             ..Self::arrow(&entry.namespace, &entry.name)
         }
@@ -66,32 +66,12 @@ impl TileInput {
     ) -> Self {
         Self {
             kind: TileKind::Collection,
+            opens: item.namespace.clone(),
             description: item.description.clone(),
-            reveal: RevealFacts {
-                text: count_label.clone(),
-                ..RevealFacts::default()
-            },
+            version: name_in(&item.namespace).to_owned(),
             custom_badge: Some(count_label),
             ..Self::arrow(&item.namespace, &item.name)
         }
-    }
-}
-
-pub fn search_reveal(entry: &SearchEntry) -> RevealFacts {
-    use crate::domain::SearchProvenance;
-    use crate::i18n::en::search;
-    let held = entry.installed || entry.provenance.is_some();
-    let held_as = held.then_some(match entry.provenance {
-        Some(SearchProvenance::Dependency) => search::PROVENANCE_DEPENDENCY,
-        Some(SearchProvenance::Collection) => search::PROVENANCE_COLLECTION,
-        Some(SearchProvenance::Seen) => search::PROVENANCE_SEEN,
-        _ => search::PROVENANCE_INSTALLED,
-    });
-    RevealFacts {
-        text: newest(entry),
-        held_as,
-        os: (!held).then(|| os_families(&entry.compatible_os)),
-        stars: entry.stars,
     }
 }
 
@@ -149,8 +129,8 @@ mod tests {
         assert_eq!(
             TileInput::from_listed(&kept),
             TileInput {
+                opens: "github.com/a/b".into(),
                 policy: BadgePolicy::WithLibraryState,
-                reveal: search_reveal(&found),
                 ..TileInput::from_arrow_entry(&row)
             }
         );
@@ -209,6 +189,23 @@ mod tests {
     }
 
     #[test]
+    fn an_arrow_without_execute_has_no_start() {
+        for (startable, button) in [
+            (None, Some(CardButton::Start)),
+            (Some(true), Some(CardButton::Start)),
+            (Some(false), None),
+        ] {
+            let row = ArrowEntry {
+                state: ArrowState::Ready,
+                startable,
+                ..entry("github.com/a/b@stable", "B")
+            };
+            let tile = build_tile(&TileInput::from_arrow_entry(&row));
+            assert_eq!(tile.button, button, "{startable:?}");
+        }
+    }
+
+    #[test]
     fn a_library_arrow_starts_from_its_live_state() {
         let entry = ArrowEntry {
             namespace: "github.com/a/b@stable".into(),
@@ -232,9 +229,32 @@ mod tests {
             state: ArrowState::Ready,
             ..entry
         };
-        assert!(build_tile(&TileInput::from_arrow_entry(&ready))
-            .hover_action
-            .is_some());
+        let tile = build_tile(&TileInput::from_arrow_entry(&ready));
+        assert_eq!(tile.button, Some(CardButton::Start));
+    }
+
+    #[test]
+    fn a_library_card_opens_its_own_row_and_a_found_card_the_arrow() {
+        let row = entry("github.com/a/b@stable", "B");
+        let found = SearchEntry {
+            namespace: "github.com/a/b@v2".into(),
+            ..SearchEntry::default()
+        };
+        let listed = |row| ListedArrow {
+            found: found.clone(),
+            row,
+        };
+        for (card, opens) in [
+            (TileInput::from_arrow_entry(&row), "github.com/a/b@stable"),
+            (TileInput::from_search_entry(&found), "github.com/a/b"),
+            (TileInput::from_listed(&listed(None)), "github.com/a/b"),
+            (
+                TileInput::from_listed(&listed(Some(row.clone()))),
+                "github.com/a/b",
+            ),
+        ] {
+            assert_eq!(card.opens, opens);
+        }
     }
 
     #[test]
@@ -252,6 +272,6 @@ mod tests {
             tile.badge.unwrap().kind,
             TileBadgeKind::Custom("3 arrows".into())
         );
-        assert!(tile.hover_action.is_none());
+        assert_eq!((tile.button, tile.version.as_str()), (None, "c"));
     }
 }

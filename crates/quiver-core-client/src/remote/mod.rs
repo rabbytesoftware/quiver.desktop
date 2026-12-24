@@ -1,24 +1,38 @@
 //! A connection to a quiver.core somebody else runs, over https with a bearer token.
 
+mod address;
+mod address_book;
+mod https_only;
+mod missing_routes;
 mod new_route;
 mod pairing;
 mod probe;
+mod refused_pages;
+mod settling_transport;
+#[cfg(test)]
+pub(crate) mod testing;
 mod version;
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use crate::transport::http::HttpTransport;
+use crate::transport::http::{is_https, HttpTransport};
 use crate::transport::Transport;
-use crate::types::{ConnectionConfig, ConnectionKind, CoreStatus, EventSink, QuiverConnection};
+use crate::types::{ConnectionConfig, ConnectionKind, CoreStatus, QuiverConnection};
 use crate::Result;
 
+pub(crate) use address::checked_address;
+pub use address_book::AddressBook;
+pub use https_only::HttpsOnly;
+pub use missing_routes::MissingRoutes;
 pub use new_route::NewRoute;
+pub(crate) use pairing::pair;
 pub use pairing::redeem_pairing_code;
-pub use probe::{check_remote_health, probe_health};
+pub use probe::probe_health;
+pub(crate) use probe::{check_remote_health, look};
+use settling_transport::SettlingTransport;
 use version::negotiate_version;
-pub use version::MissingRoutes;
 
 pub struct RemoteConnection {
     config: ConnectionConfig,
@@ -31,9 +45,10 @@ impl RemoteConnection {
         name: String,
         url: String,
         token: String,
+        book: Arc<dyn AddressBook>,
     ) -> Result<Self> {
-        let transport: Arc<dyn Transport> = Arc::new(HttpTransport::new(url.clone(), Some(token)));
-        let api_version = negotiate_version(transport.as_ref()).await;
+        let transport = transport_to(url.clone(), token, book);
+        let api_version = negotiate_version(transport.as_ref()).await?;
         let config = ConnectionConfig {
             id,
             name,
@@ -45,31 +60,28 @@ impl RemoteConnection {
     }
 }
 
+fn transport_to(
+    address: String,
+    token: String,
+    book: Arc<dyn AddressBook>,
+) -> Arc<dyn Transport> {
+    if is_https(&address) {
+        return Arc::new(HttpTransport::new(address, Some(token)));
+    }
+    Arc::new(SettlingTransport::new(address, token, book))
+}
+
 #[async_trait]
 impl QuiverConnection for RemoteConnection {
-    async fn start(
-        &self,
-        events: &dyn EventSink,
-    ) -> CoreStatus {
-        log::info!(
-            "[remote] starting — url: {:?}, api: {}",
-            self.config.url,
-            self.config.api_version
-        );
-        events.emit_core_status(CoreStatus::Starting);
-
-        match probe_health(self.transport.as_ref()).await {
-            Ok(()) => {
-                log::info!("[remote] reachable — emitting core://status: ready");
-                events.emit_core_status(CoreStatus::Ready);
-                CoreStatus::Ready
-            }
-            Err(e) => {
-                log::error!("[remote] {e}");
-                events.emit_core_status(CoreStatus::Disconnected);
-                CoreStatus::Disconnected
-            }
+    async fn start(&self) -> CoreStatus {
+        let (id, api) = (&self.config.id, &self.config.api_version);
+        log::info!("[remote] {id} starts, api: {api}");
+        if let Err(error) = probe_health(self.transport.as_ref()).await {
+            log::error!("[remote] {id}: {error}");
+            return CoreStatus::Disconnected;
         }
+        log::info!("[remote] {id} is ready");
+        CoreStatus::Ready
     }
 
     /// Nothing to tear down, and that is a statement about this connection rather

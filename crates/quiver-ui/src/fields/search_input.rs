@@ -19,6 +19,9 @@ const LEFT: f32 = 10.0;
 const RIGHT: f32 = 5.0;
 const GAP: f32 = 8.0;
 const TEXT: f32 = 13.0;
+const PAGE_HEIGHT: f32 = 30.0;
+const PAGE_CORNER: f32 = 9.0;
+const PAGE_TEXT: f32 = 12.5;
 const WASH: f32 = 0.07;
 const CLEAR_ICON: f32 = 12.0;
 const CLEAR_PADDING: f32 = 6.0;
@@ -29,6 +32,7 @@ pub struct SearchInput {
     id: ElementId,
     state: Entity<InputState>,
     path: Vec<PathPart>,
+    is_on_page: bool,
     field_probe: Option<SharedString>,
     clear_probe: Option<SharedString>,
 }
@@ -42,6 +46,7 @@ impl SearchInput {
             id: id.into(),
             state: state.clone(),
             path: Vec::new(),
+            is_on_page: false,
             field_probe: None,
             clear_probe: None,
         }
@@ -52,6 +57,11 @@ impl SearchInput {
         path: Vec<PathPart>,
     ) -> Self {
         self.path = path;
+        self
+    }
+
+    pub fn on_page(mut self) -> Self {
+        self.is_on_page = true;
         self
     }
 
@@ -112,12 +122,20 @@ impl RenderOnce for SearchInput {
         let field_probe = self
             .field_probe
             .map(|id| probe(id, Kind::Input, "Search", true, seen(&value, is_focused)));
+        let [height, corner, text] = match self.is_on_page {
+            true => [PAGE_HEIGHT, PAGE_CORNER, PAGE_TEXT],
+            false => [HEIGHT, Radius::FIELD, TEXT],
+        };
+        let (ink, quiet) = match self.is_on_page {
+            true => (palette.foreground, palette.muted_foreground),
+            false => (palette.sidebar_foreground, palette.sidebar_muted_foreground),
+        };
         let editor = Editor::new(&self.state)
             .appearance(false)
             .bordered(false)
             .focus_bordered(false)
             .px_0()
-            .text_size(px(TEXT));
+            .text_size(px(text));
         div()
             .id(self.id)
             .relative()
@@ -125,15 +143,15 @@ impl RenderOnce for SearchInput {
             .items_center()
             .gap(px(GAP))
             .w_full()
-            .h(px(HEIGHT))
+            .h(px(height))
             .pl(px(LEFT))
             .pr(px(RIGHT))
-            .rounded(px(Radius::FIELD))
-            .bg(palette.sidebar_foreground.opacity(WASH))
-            .text_color(palette.sidebar_foreground)
-            .text_size(px(TEXT))
+            .rounded(px(corner))
+            .bg(ink.opacity(WASH))
+            .text_color(ink)
+            .text_size(px(text))
             .font_weight(FontWeight::MEDIUM)
-            .child(Icon::new(IconName::MagnifyingGlass).color(palette.sidebar_muted_foreground))
+            .child(Icon::new(IconName::MagnifyingGlass).color(quiet))
             .children(self.path)
             .child(div().flex_1().min_w_0().child(editor))
             .children(clear)

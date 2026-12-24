@@ -1,17 +1,30 @@
 //! Merging the live active connection with the saved ones into one list.
 
-use crate::types::ConnectionConfig;
+use tokio::sync::RwLock;
 
-/// One entry per known connection -- "local" plus every saved remote --
-/// never a duplicate: a saved remote that happens to be `active_id` would
-/// otherwise appear both as the active connection and again from its own
-/// persisted entry, and "local" would vanish outright, since it is never
-/// itself one of the persisted remotes. Whichever entry matches `active_id`
-/// is taken from the live `active_config` rather than the persisted copy, so
-/// a rename that has not round-tripped through storage yet still shows up --
-/// this also covers a connection that is still active after being removed
-/// from the saved list, which `remove_connection` allows.
-pub(super) fn merge_connections(
+use super::saved_remotes::SavedRemotes;
+use crate::local;
+use crate::types::{ConnectionConfig, ConnectionsState, QuiverConnection};
+
+pub(super) async fn connections_of(
+    active: &RwLock<Box<dyn QuiverConnection>>,
+    remotes: &SavedRemotes,
+) -> ConnectionsState {
+    let active_config = active.read().await.config().clone();
+    let active_id = active_config.id.clone();
+    let connections = merge_connections(
+        &active_id,
+        active_config,
+        local::default_config(),
+        remotes.all(),
+    );
+    ConnectionsState {
+        connections,
+        active_id,
+    }
+}
+
+fn merge_connections(
     active_id: &str,
     active_config: ConnectionConfig,
     local_default: ConnectionConfig,
@@ -27,7 +40,10 @@ pub(super) fn merge_connections(
     let mut active_is_listed = active_id == "local";
     for remote in remotes {
         if remote.id == active_id {
-            list.push(active_config.clone());
+            list.push(ConnectionConfig {
+                url: remote.url,
+                ..active_config.clone()
+            });
             active_is_listed = true;
         } else {
             list.push(remote);

@@ -66,7 +66,7 @@ impl AppShell {
         if let Some((_, view)) = self.page.as_ref().filter(|(shown, _)| *shown == route) {
             return view.clone();
         }
-        if !matches!(route, Route::Search { .. }) {
+        if !route.is_results() {
             window.blur();
         }
         let view = outlet::page_for(&route, &self.app, window, cx);

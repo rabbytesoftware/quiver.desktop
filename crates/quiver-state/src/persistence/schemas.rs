@@ -31,4 +31,6 @@ pub struct ArrowCatalogRecord {
     pub compatible_os: Vec<String>,
     #[serde(default)]
     pub stars: Option<u64>,
+    #[serde(default)]
+    pub startable: Option<bool>,
 }

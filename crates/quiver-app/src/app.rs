@@ -17,6 +17,7 @@ pub fn run(
 ) {
     let runtime = services.handle().clone();
     let _in_runtime = runtime.enter();
+    let _returns = services.watch_returns();
     let http = crate::services::http::ReqwestHttp::new(runtime.clone());
     Application::new()
         .with_assets(quiver_ui::assets())

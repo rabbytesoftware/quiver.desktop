@@ -115,6 +115,16 @@ impl TrackedText {
         }
     }
 
+    pub(crate) fn is_cut_at(
+        &self,
+        width: f32,
+        window: &Window,
+    ) -> bool {
+        let shaped = ShapedText::of(self.words(), &self.look(window), window);
+        let rows = shaped.rows(Some(px(width))).len();
+        self.most_rows(rows) < rows
+    }
+
     fn paint(
         &self,
         bounds: Bounds<Pixels>,

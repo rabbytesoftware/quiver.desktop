@@ -22,6 +22,17 @@ pub const SECONDS_LEFT: Key = Key::new("downloads.secondsLeft");
 pub const MINUTES_LEFT: Key = Key::new("downloads.minutesLeft");
 pub const HOURS_LEFT: Key = Key::new("downloads.hoursLeft");
 pub const STEP: Key = Key::new("downloads.step");
+pub const OF_TOTAL: Key = Key::new("downloads.ofTotal");
+pub const TODAY: Key = Key::new("downloads.finished.today");
+pub const YESTERDAY: Key = Key::new("downloads.finished.yesterday");
+pub const ON_DATE: Key = Key::new("downloads.finished.onDate");
+pub const NEXT: Key = Key::new("downloads.next");
+pub const QUEUE: Key = Key::new("downloads.queue");
+pub const FINISHED: Key = Key::new("downloads.finished");
+pub const CLEAR: Key = Key::new("downloads.clear");
+pub const NOTHING: Key = Key::new("downloads.nothing");
+pub const CANCEL_DOWNLOAD: Key = Key::new("downloads.cancelDownload");
+pub const REMOVE_FROM_QUEUE: Key = Key::new("downloads.removeFromQueue");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (VERB_INSTALL, Message::Text("Install")),
@@ -46,4 +57,15 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (MINUTES_LEFT, Message::Text("{count} min left")),
     (HOURS_LEFT, Message::Text("{hours} h {minutes} min left")),
     (STEP, Message::Text("{index}/{total} - {title}")),
+    (OF_TOTAL, Message::Text("{received} of {total}")),
+    (TODAY, Message::Text("Today {time}")),
+    (YESTERDAY, Message::Text("Yesterday {time}")),
+    (ON_DATE, Message::Text("{date} {time}")),
+    (NEXT, Message::Text("Next")),
+    (QUEUE, Message::Text("Queue")),
+    (FINISHED, Message::Text("Finished")),
+    (CLEAR, Message::Text("Clear all")),
+    (NOTHING, Message::Text("No downloads")),
+    (CANCEL_DOWNLOAD, Message::Text("Cancel download")),
+    (REMOVE_FROM_QUEUE, Message::Text("Remove from queue")),
 ];

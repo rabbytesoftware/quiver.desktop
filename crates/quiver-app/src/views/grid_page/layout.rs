@@ -1,46 +1,69 @@
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, App, ElementId, Entity, IntoElement, Window};
-use quiver_state::search::tile_width;
+use gpui::{div, px, App, Entity, SharedString, Window};
+use quiver_state::shell::SidebarSide;
 use quiver_ui::ScrollArea;
 
 use crate::model::AppModel;
+use crate::views::screen_probe;
 
-pub const GRID_GAP_X: f32 = 12.;
-pub const GRID_GAP_Y: f32 = 18.;
+const WIDEST: f32 = 1240.0;
+const TOP: f32 = 30.0;
+const TOP_UNDER_BUTTONS: f32 = 58.0;
+const SIDE: f32 = 44.0;
+const BOTTOM: f32 = 64.0;
 
-/// The scrolling page body: 24 px at the left, 40 at the right, as on Home.
-pub fn page(
-    id: impl Into<ElementId>,
-    body: impl IntoElement,
-) -> impl IntoElement {
-    ScrollArea::new(id).child(
-        div()
-            .pl(px(24.))
-            .pr(px(40.))
-            .pt(px(10.))
-            .pb(px(32.))
-            .child(body),
-    )
-}
-
-/// Tiles wrap at the gap the boards use.
-pub fn tile_grid(tiles: impl IntoIterator<Item = AnyElement>) -> gpui::Div {
-    div()
-        .flex()
-        .flex_wrap()
-        .gap_x(px(GRID_GAP_X))
-        .gap_y(px(GRID_GAP_Y))
-        .children(tiles)
-}
-
-/// The tile width the old `columnRule(total)` gives in the space left of the sidebar.
-pub fn grid_tile_width(
-    app: &Entity<AppModel>,
+pub fn content_width(
+    app: &AppModel,
     window: &Window,
-    total: usize,
-    cx: &App,
 ) -> f32 {
-    let sidebar = app.read(cx).shell.sidebar_width as f32;
-    let available = f32::from(window.viewport_size().width) - sidebar - 24. - 40.;
-    tile_width(total, available)
+    content_width_within(WIDEST, app, window)
+}
+
+pub fn content_width_within(
+    widest: f32,
+    app: &AppModel,
+    window: &Window,
+) -> f32 {
+    let viewport = f32::from(window.viewport_size().width);
+    let sidebar = app.shell.docked_width(f64::from(viewport)) as f32;
+    ((viewport - sidebar).min(widest) - 2.0 * SIDE).max(0.0)
+}
+
+pub fn page(
+    screen: &'static str,
+    app: &Entity<AppModel>,
+    body: impl IntoElement,
+    cx: &App,
+) -> impl IntoElement {
+    page_no_wider_than(WIDEST, screen, app, body, cx)
+}
+
+pub fn page_no_wider_than(
+    widest: f32,
+    screen: &'static str,
+    app: &Entity<AppModel>,
+    body: impl IntoElement,
+    cx: &App,
+) -> impl IntoElement {
+    let app = app.read(cx);
+    let is_docked = app.shell.sidebar.is_docked();
+    let is_beside_buttons = is_docked && app.shell.sidebar_side == SidebarSide::Left;
+    let top = match is_beside_buttons {
+        true => TOP,
+        false => TOP_UNDER_BUTTONS - app.titlebar_inset(),
+    };
+    let sheet = div()
+        .w_full()
+        .max_w(px(widest))
+        .when(!is_docked, |sheet| sheet.mx_auto())
+        .pt(px(top))
+        .px(px(SIDE))
+        .pb(px(BOTTOM))
+        .child(body);
+    div()
+        .id(screen)
+        .relative()
+        .size_full()
+        .child(ScrollArea::new(SharedString::from(format!("{screen}.scroll"))).child(sheet))
+        .child(screen_probe(screen))
 }

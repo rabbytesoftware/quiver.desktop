@@ -18,6 +18,7 @@ use crate::persistence::version::{CACHE_VERSION_KEY, QUIVER_CACHE_VERSION};
 use crate::persistence::{EntityCache, InMemoryKeyValueStore, KeyValueStore};
 use crate::queries::keys::{arrow_detail_key, collection_key, followed_collections_key, home_key};
 use crate::queries::{Host, QueryClient};
+use crate::remote::AddressProblem;
 use crate::saved_settings::{in_memory_settings, SavedSettings};
 use crate::store::{ArrowStore, StatusStore};
 use crate::transport::ws_manager::WsManager;

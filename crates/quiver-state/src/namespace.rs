@@ -37,6 +37,16 @@ pub fn is_row_of(
     row == route || (!route.contains('@') && bare_namespace(row) == route)
 }
 
+pub fn at_version(
+    ns: &str,
+    version: &str,
+) -> String {
+    match selector_of(ns) {
+        "" => with_selector(ns, version),
+        _ => ns.to_owned(),
+    }
+}
+
 pub fn with_selector(
     ns: &str,
     selector: &str,
