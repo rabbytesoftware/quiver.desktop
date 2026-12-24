@@ -134,7 +134,7 @@ pub fn to_search_entry(dto: SearchResultDto) -> SearchEntry {
         compatible_os: dto.compatible_os.unwrap_or_default(),
         installed: dto.installed,
         known: dto.known,
-        stars: dto.stars.unwrap_or(0),
+        stars: dto.stars,
         source: dto.source,
     }
 }
@@ -206,7 +206,7 @@ mod tests {
         );
         assert_eq!((e.icon, e.banner, e.source), (None, None, None));
         assert!(e.tags.is_empty() && e.versions.is_empty() && e.compatible_os.is_empty());
-        assert_eq!(e.stars, 0);
+        assert_eq!(e.stars, None);
     }
 
     #[test]

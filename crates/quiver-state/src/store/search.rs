@@ -243,7 +243,7 @@ pub(crate) mod tests {
             provenance: Some(crate::domain::SearchProvenance::Seen),
             installed: false,
             known: false,
-            stars: 0,
+            stars: Some(0),
             source: Some("github.com".into()),
             origin: None,
             confidence: None,

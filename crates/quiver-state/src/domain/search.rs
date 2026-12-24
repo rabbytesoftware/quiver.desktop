@@ -28,7 +28,7 @@ pub struct SearchEntry {
     pub installed: bool,
     /// The catalog or the vault holds it. Browsing is not having.
     pub known: bool,
-    pub stars: u64,
+    pub stars: Option<u64>,
     pub source: Option<String>,
     pub origin: Option<ArrowOrigin>,
     pub confidence: Option<InferenceConfidence>,
@@ -86,7 +86,7 @@ mod tests {
             provenance,
             installed,
             known: true,
-            stars: 0,
+            stars: None,
             source: None,
             origin: None,
             confidence: None,

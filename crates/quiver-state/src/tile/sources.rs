@@ -83,7 +83,7 @@ pub fn search_reveal(entry: &SearchEntry) -> RevealFacts {
         text: entry.versions.last().cloned().unwrap_or_default(),
         held_as,
         os: (!held).then(|| os_families(&entry.compatible_os)),
-        stars: Some(entry.stars),
+        stars: entry.stars,
     }
 }
 
@@ -106,7 +106,7 @@ mod tests {
             provenance: Some(SearchProvenance::Seen),
             installed,
             known: true,
-            stars: 0,
+            stars: None,
             source: None,
             origin: None,
             confidence: None,
