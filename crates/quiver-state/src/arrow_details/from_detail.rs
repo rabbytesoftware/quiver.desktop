@@ -98,6 +98,7 @@ pub fn step_spec(
         S::Portable { base } => ("portable", &base.title, None, vec![]),
         S::Expose { base } => ("expose", &base.title, None, vec![]),
         S::Unexpose { base } => ("unexpose", &base.title, None, vec![]),
+        S::Other { base } => ("step", &base.title, None, vec![]),
     };
     let mut code = format!("{kind}:\n  title: {title}");
     for (name, value) in fields {

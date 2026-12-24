@@ -36,7 +36,7 @@ fn target(
             execute: vec![run_step("Run", Overridable::Plain("server".into()))],
             ..ArrowLifecycle::default()
         },
-        methods: vec![],
+        ..ArrowTarget::default()
     }
 }
 

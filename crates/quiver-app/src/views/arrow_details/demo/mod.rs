@@ -232,6 +232,7 @@ fn target(
         },
         lifecycle: lifecycle(),
         methods,
+        ..ArrowTarget::default()
     }
 }
 
@@ -294,7 +295,8 @@ fn progress(
                 | ArrowStepDefinition::Extract { base }
                 | ArrowStepDefinition::Portable { base }
                 | ArrowStepDefinition::Expose { base }
-                | ArrowStepDefinition::Unexpose { base } => (&base.title, "exec"),
+                | ArrowStepDefinition::Unexpose { base }
+                | ArrowStepDefinition::Other { base } => (&base.title, "exec"),
             };
             StepProgress {
                 index: i as u32,
