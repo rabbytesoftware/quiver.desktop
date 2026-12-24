@@ -7,7 +7,6 @@
 //! a new one.
 
 use std::collections::BTreeMap;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -15,7 +14,7 @@ use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::private_file::create_private;
+use crate::private_file::replace_private;
 use crate::{Error, Result};
 
 /// File names the Tauri app used, under [`crate::AppPaths::data_dir`].
@@ -25,15 +24,6 @@ pub const LIBRARY_FILE: &str = "library.json";
 pub const ARROW_SETTINGS_FILE: &str = "arrow-settings.json";
 /// Key of this installation's pairing id inside [`DEVICE_FILE`].
 pub const DEVICE_ID_KEY: &str = "device_id";
-
-fn write_to_disk(
-    path: &Path,
-    text: &str,
-) -> std::io::Result<()> {
-    let mut file = create_private(path)?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()
-}
 
 #[derive(Debug)]
 pub struct SettingsStore {
@@ -162,10 +152,7 @@ impl SettingsStore {
             path: self.path.clone(),
             source,
         })?;
-        let mut tmp = self.path.clone().into_os_string();
-        tmp.push(".tmp");
-        write_to_disk(Path::new(&tmp), &text).map_err(io)?;
-        std::fs::rename(&tmp, &self.path).map_err(io)
+        replace_private(&self.path, &text).map_err(io)
     }
 }
 

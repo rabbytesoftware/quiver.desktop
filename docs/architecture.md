@@ -147,7 +147,8 @@ When Quiver starts, `LibraryStore` and `SavedSettings` read every host once. `ke
 has for a host, but only after that was read without an error, so a damaged entry never takes the place of a good spare.
 
 `SettingsStore` keeps a change in memory only when the file has it, so what couldn't be written is written the next
-time. Each file is synced before it replaces the last one.
+time. Each file is synced before it replaces the last one, and its folder after that. A new file that couldn't be
+finished is removed.
 
 ## Notes for the views
 

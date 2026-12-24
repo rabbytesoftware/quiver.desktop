@@ -1,6 +1,8 @@
 use std::fs::{File, OpenOptions};
-use std::io;
-use std::path::Path;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+
+const UNFINISHED: &str = ".tmp";
 
 #[cfg(unix)]
 const OWNER_ONLY: u32 = 0o600;
@@ -32,12 +34,56 @@ fn remove_old(path: &Path) -> io::Result<()> {
     }
 }
 
-pub(crate) fn create_private(path: &Path) -> io::Result<File> {
+fn create_private(path: &Path) -> io::Result<File> {
     remove_old(path)?;
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     make_private(&mut options);
     options.open(path)
+}
+
+fn write_private(
+    path: &Path,
+    text: &str,
+) -> io::Result<()> {
+    let mut file = create_private(path)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()
+}
+
+#[cfg(unix)]
+fn sync_folder_of(path: &Path) -> io::Result<()> {
+    path.parent()
+        .map_or(Ok(()), |folder| File::open(folder)?.sync_all())
+}
+
+#[cfg(not(unix))]
+fn sync_folder_of(_: &Path) -> io::Result<()> {
+    Ok(())
+}
+
+fn unfinished(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(UNFINISHED);
+    name.into()
+}
+
+pub(crate) fn replace_private(
+    path: &Path,
+    text: &str,
+) -> io::Result<()> {
+    let new = unfinished(path);
+    let replaced = write_private(&new, text).and_then(|()| std::fs::rename(&new, path));
+    if let Err(error) = replaced {
+        if let Err(left) = remove_old(&new) {
+            log::warn!("{} is left behind: {left}", new.display());
+        }
+        return Err(error);
+    }
+    if let Err(error) = sync_folder_of(path) {
+        log::warn!("{} may not outlast a power cut: {error}", path.display());
+    }
+    Ok(())
 }
 
 #[cfg(all(test, unix))]
@@ -66,6 +112,20 @@ mod tests {
         drop(create_private(&path).unwrap());
         assert_eq!(mode_of(&path), OWNER_ONLY);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "");
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_replaced_leaves_nothing_behind() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("s.json");
+        std::fs::create_dir(&path).unwrap();
+        assert!(replace_private(&path, "new").is_err());
+        assert!(path.is_dir());
+        assert!(!unfinished(&path).exists());
+        std::fs::remove_dir(&path).unwrap();
+        replace_private(&path, "new").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "new");
+        assert!(!unfinished(&path).exists());
     }
 
     #[test]
