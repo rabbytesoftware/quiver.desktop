@@ -55,3 +55,9 @@ The rules review agrees with 7500bab1. Two small points are left.
 6. quiver-ui/src/style/tab_place.rs:19-41, `KeepsPlace`: when the inner place was registered before the outer one and the whole row goes while a control in it has the keyboard, the row that is gone takes the focus, the page does nothing, and Tab starts at the top. A place that is no longer drawn takes nothing. Test the removal of the whole row in both orders of registration.
 7. quiver-ui/src/lib.rs:97: a stray blank line splits the `pub use style::...` block.
 The design review is still being read; its points may follow. Then FINISHED with the new hash.
+
+## 18:50Z
+The design review agrees with 7500bab1 too. Two small points are left.
+8. style/tab_place/keeps_place.rs:18: Enter on a setting's reset takes the button away, and the row takes the keyboard but draws no ring. Move the keyboard to the row's own control instead, so that a ring shows. Where a removed Remote row leaves the keyboard is done on claude/atlantis-motion (next row, the one before, or Add): leave that case to it, and make sure that `KeepsPlace` doesn't take the keyboard back from a place that was named.
+9. fields/shown_in_focus.rs:17: the measured box leaves out the border of one pixel, so a click exactly on it near an edge still moves the page. Measure with the border.
+Both reviews are now in: points 6 to 9 and the split of fields_in_view.rs. Then FINISHED with the new hash.
