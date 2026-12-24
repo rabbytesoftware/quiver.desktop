@@ -44,6 +44,7 @@ impl DownloadCard {
                 .is_some_and(|moving| moving.job_id == job.id),
         }
     }
+
     pub fn can_be_moved(&self) -> bool {
         self.stage != CardStage::Installing
     }

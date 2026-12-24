@@ -18,18 +18,10 @@ impl DownloadCard {
         let amounts = amounts(&self.facts, translator);
         let stage = translator.t(self.stage.label(self.verb));
         let step = self.step.as_ref().map(|step| step.text(translator));
-        let size = Params::new().with("size", amounts.received);
-        let on_disk = translator.t_with(downloads::ON_DISK, &size);
-        [
-            Some(stage),
-            step,
-            amounts.rate,
-            amounts.time_left,
-            Some(on_disk),
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
+        [Some(stage), step, amounts.rate, amounts.time_left]
+            .into_iter()
+            .flatten()
+            .collect()
     }
 
     pub fn amount_text(
@@ -103,22 +95,22 @@ mod tests {
         for (card, facts, amount) in [
             (
                 card(CardStage::Downloading, total, None),
-                vec!["Downloading", "3.2 MB/s", "38 s left", "45.4 MB on disk"],
+                vec!["Downloading", "3.2 MB/s", "38 s left"],
                 "45.4 MB of 168.0 MB",
             ),
             (
                 card(CardStage::Downloading, None, None),
-                vec!["Downloading", "3.2 MB/s", "45.4 MB on disk"],
+                vec!["Downloading", "3.2 MB/s"],
                 "45.4 MB",
             ),
             (
                 card(CardStage::Paused, total, None),
-                vec!["Paused", "45.4 MB on disk"],
+                vec!["Paused"],
                 "45.4 MB of 168.0 MB",
             ),
             (
                 card(CardStage::Installing, total, Some(step)),
-                vec!["Installing", "2/4 - Unpacking", "45.4 MB on disk"],
+                vec!["Installing", "2/4 - Unpacking"],
                 "45.4 MB of 168.0 MB",
             ),
         ] {
