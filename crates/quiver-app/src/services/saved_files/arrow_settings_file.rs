@@ -261,9 +261,22 @@ mod tests {
                 let saved = rig.start();
                 assert!(saved.unreadable().snapshot());
                 assert_eq!(for_run(&saved).await, filled("one"));
-                assert!(!rig.start().unreadable().snapshot());
             }
+            assert!(!rig.start().unreadable().snapshot());
         }
+    }
+
+    #[tokio::test]
+    async fn a_backup_that_got_more_than_the_file_goes_back_at_the_next_start() {
+        let rig = Rig::filled("one").await;
+        let before = rig.read(ARROW_SETTINGS_FILE);
+        let answer = [ConsentPermission::default()];
+        rig.start().allow(HOST, GAME, "_execute", &answer).unwrap();
+        rig.write(ARROW_SETTINGS_FILE, &before);
+        assert_ne!(rig.read(BACKUP), before);
+        rig.start();
+        assert_eq!(rig.read(BACKUP), before);
+        assert_eq!(rig.read(ARROW_SETTINGS_FILE), before);
     }
 
     #[tokio::test]
