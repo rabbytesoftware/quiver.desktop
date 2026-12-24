@@ -1,9 +1,15 @@
-WORKING two missing tests
-2026-12-24T18:52:18Z
+FINISHED b86a3ee0
+2026-12-24T19:11:55Z
 
 # Report
 
-Both pieces are built, on claude/atlantis-sidebar up to 1ac0d210 (23 commits after e5ae777f).
+Both pieces are built, on claude/atlantis-sidebar up to b86a3ee0 (24 commits after e5ae777f).
+
+## Since 1ac0d210: the two missing tests, no other change
+
+- `listeners/tests/library.rs`: a read through the stream is begun before it asks and answered when it is listed, and one
+  that failed answers nothing. Both fail without `answer_read` in the stream.
+- `views/starting/removing.rs`: an uninstall and a removal forget the place that waits. It fails without that line.
 
 ## Since 1245df23, by the points of the notes
 
@@ -39,11 +45,11 @@ Each has a test, except what is only drawn: the look of the landing place and th
 
 ## Checks
 
-| Command | Dragging, ebb7b042 | Both, 1ac0d210 |
+| Command | Dragging, ebb7b042 | Both, b86a3ee0 |
 | --- | --- | --- |
 | `cargo fmt --all --check` | passed | passed |
 | `cargo clippy --workspace --all-targets -- -D warnings` | passed | passed |
-| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2660 passed, 0 failed, 1 skipped |
+| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2663 passed, 0 failed, 1 skipped, in two steps, see below |
 | `cargo test --workspace --doc` | passed | 0 passed, 0 failed, 1 skipped |
 | `cargo xtask check-layout`, `check-deps`, `check-ids` | passed | passed |
 | `cargo check --workspace --tests --target x86_64-pc-windows-msvc`, stand-in tools | passed, but not a clean run: its checkout changed meanwhile | passed |
@@ -58,7 +64,13 @@ linking of the Windows build; the whole suite on e5ae777f.
 quiver-state fails now and then (UnderWay in place of Sent). Repeated on e5ae777f: 4 of 120 runs. Here: 3 of 240. I
 changed nothing it uses, and left it.
 
-**Take 1ac0d210 for dragging too:** the reviews found faults in dragging that were fixed after ebb7b042. Of the last
+**Another one, in the arrow's Settings:** `settings_dialog::tests::an_extension_not_made_for_the_host_is_installed_anyway`
+sometimes never ends: 1 of 400 runs on e5ae777f, 0 of 600 here by itself. In the run of all tests on b86a3ee0 it hung, so
+the binary of quiver-app was ended after its ten minutes. The 20 others passed there, with 2184 tests. The same binary was
+then run again twice, whole: 479 passed, 0 failed, 1 skipped, both times. I left the test as it is. Its waits have no
+time limit, so on a build server it would hold up the whole run.
+
+**Take b86a3ee0 for dragging too:** the reviews found faults in dragging that were fixed after ebb7b042. Of the last
 commits only the newest was checked. Those before it need it: the change of the store and that of the app belong together.
 
 ## Dragging
