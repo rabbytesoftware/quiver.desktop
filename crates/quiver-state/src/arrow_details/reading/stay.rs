@@ -87,7 +87,7 @@ mod tests {
         for asked in ["github.com/a/game@v1", "github.com/a/game"] {
             let (tool, game) = (row("github.com/a/tool@v1"), row("github.com/a/game@v1"));
             let arrows = ArrowStore::default();
-            arrows.set_catalog(&[game.clone()]);
+            arrows.set_catalog(std::slice::from_ref(&game));
             let mut stay = Stay::of(arrows.clone(), asked);
             arrows.reset();
             arrows.set_catalog_error();
@@ -96,7 +96,7 @@ mod tests {
                 stay.look_again();
                 stay.is_over()
             };
-            assert!(!is_over_with(&[tool.clone()]), "{asked}");
+            assert!(!is_over_with(std::slice::from_ref(&tool)), "{asked}");
             assert!(!is_over_with(&[tool.clone(), game]), "{asked}");
             assert!(is_over_with(&[tool]), "{asked}");
         }
