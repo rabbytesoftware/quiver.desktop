@@ -29,3 +29,12 @@ Two points on 74d35fa6, both rare. Fix each with a test.
 1. shell/toast_keyboard.rs:21-24 records what has the keyboard also while a dialog is open. Tab to the X of a pinned toast, click something that opens a dialog, close the dialog, press Enter on the last toast: the keyboard goes to a field that is gone, and the keys are dead. Don't record `came_from` while a modal is open; test it with a dialog in between.
 2. quiver-state/transport/ws_manager.rs:163 cuts the query from the path it prints, but `reason` comes from services/core_api/mod.rs:134 with the whole path. Build that message from the path without its query.
 Then FINISHED with the new hash.
+
+## 18:21Z
+More points on 74d35fa6, from the second review. Every fault gets fixed; test what behaves.
+3. quiver-state/src/core_api/mod.rs:62-66 says "quiver.core answered N" for any status that isn't zero. The app's own transport makes a 502 when the connection fails and a 504 on a timeout (quiver-app/src/services/core_api/mod.rs:98-103), so a Core that can't be reached is logged as one that answered, and the cause is lost. For `is_proxy_failure()` keep the transport's own text; check first that nothing needs the status.
+4. To point 2 about the query: cut it at services/core_api/mod.rs:91 too.
+5. views/settings/parts/appearance.rs:213: no test says any more that the theme editor is hidden in Auto. Keep the assertion on the model and add one that fails when the editor is drawn.
+6. quiver-core-client/src/self_announce/flow.rs:196 and :258: arguments of a macro at column 0. Bind `let reason = …` as the other lines do.
+7. quiver-ui/src/surfaces/toast.rs:60: close_through does nothing, without a sign, when it is called before on_close. Hand the focus handle to on_close.
+8. The cause of a decode failure is dropped whole in listeners/followed_downloads.rs:25, listeners/runtime_stream.rs:17, remote/pairing.rs:78 and self_announce/api.rs:82. Keep serde's `classify()`, line and column, which hold no values.
