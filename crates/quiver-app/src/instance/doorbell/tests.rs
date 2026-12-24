@@ -14,11 +14,21 @@ struct Home {
     calls: UnboundedReceiver<Call>,
 }
 
+#[cfg(unix)]
+fn address_in(folder: &Path) -> PathBuf {
+    folder.join("bell.sock")
+}
+
+#[cfg(windows)]
+fn address_in(folder: &Path) -> PathBuf {
+    doorbell_address(folder).unwrap()
+}
+
 fn at_home() -> Home {
     let folder = tempfile::tempdir().unwrap();
-    let address = doorbell_address(folder.path()).unwrap();
+    let address = address_in(folder.path());
     let (called, calls) = unbounded_channel();
-    tokio::spawn(answer(hang(folder.path()).unwrap(), called));
+    tokio::spawn(answer(Doorbell::hang(&address).unwrap(), called));
     Home {
         _folder: folder,
         address,
@@ -63,7 +73,7 @@ async fn any_other_word_does_nothing() {
 #[tokio::test]
 async fn nobody_answers_where_nobody_is() {
     let folder = tempfile::tempdir().unwrap();
-    let address = doorbell_address(folder.path()).unwrap();
+    let address = address_in(folder.path());
     assert!(call(&address).await.is_err());
 }
 
@@ -71,7 +81,8 @@ async fn nobody_answers_where_nobody_is() {
 #[tokio::test]
 async fn what_a_crash_left_behind_is_replaced() {
     let folder = tempfile::tempdir().unwrap();
-    drop(hang(folder.path()).unwrap());
-    assert!(doorbell_address(folder.path()).unwrap().exists());
-    assert!(hang(folder.path()).is_ok());
+    let address = address_in(folder.path());
+    drop(Doorbell::hang(&address).unwrap());
+    assert!(address.exists());
+    assert!(Doorbell::hang(&address).is_ok());
 }

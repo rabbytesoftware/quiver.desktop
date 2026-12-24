@@ -10,10 +10,8 @@ use super::line::reach;
 use super::{ANSWER, ONE_VISIT, WORD};
 
 pub(in crate::instance) fn ring(folder: &Path) -> bool {
-    let Some(address) = doorbell_address(folder) else {
-        return false;
-    };
-    ring_at(&address)
+    doorbell_address(folder)
+        .and_then(|address| ring_at(&address))
         .inspect_err(|error| log::debug!("the first Quiver didn't answer: {error}"))
         .is_ok()
 }

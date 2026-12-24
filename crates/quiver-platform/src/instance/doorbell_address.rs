@@ -1,22 +1,29 @@
 use std::fs::canonicalize;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest as _, Sha256};
 
+#[cfg(unix)]
+use super::private_folder::PrivateFolder;
+
 const BYTES_IN_A_NAME: usize = 8;
 
 #[cfg(unix)]
-pub fn doorbell_address(folder: &Path) -> Option<PathBuf> {
-    let offered = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
-    let user = unsafe { libc::geteuid() };
-    let private = super::private_folder::private_folder(offered, &std::env::temp_dir(), user)?;
-    Some(private.join(format!("quiver-{}.sock", name_of(folder))))
+pub fn make_doorbell_folder() -> io::Result<()> {
+    PrivateFolder::of_this_user().make()
+}
+
+#[cfg(unix)]
+pub fn doorbell_address(folder: &Path) -> io::Result<PathBuf> {
+    let private = PrivateFolder::of_this_user().path()?;
+    Ok(private.join(format!("quiver-{}.sock", name_of(folder))))
 }
 
 #[cfg(windows)]
-pub fn doorbell_address(folder: &Path) -> Option<PathBuf> {
+pub fn doorbell_address(folder: &Path) -> io::Result<PathBuf> {
     let name = name_of(folder);
-    Some(PathBuf::from(format!(r"\\.\pipe\quiver-desktop-{name}")))
+    Ok(PathBuf::from(format!(r"\\.\pipe\quiver-desktop-{name}")))
 }
 
 fn name_of(folder: &Path) -> String {
@@ -33,13 +40,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_folder_has_one_address_however_it_is_written() {
+    fn a_folder_has_one_name_however_it_is_written() {
         let home = tempfile::tempdir().unwrap();
         let folder = home.path().join("data");
         std::fs::create_dir(&folder).unwrap();
-        let address = doorbell_address(&folder);
-        assert!(address.is_some());
-        assert_eq!(doorbell_address(&home.path().join("data/../data")), address);
-        assert_ne!(doorbell_address(home.path()), address);
+        let name = name_of(&folder);
+        assert_eq!(name.len(), 2 * BYTES_IN_A_NAME);
+        assert_eq!(name_of(&home.path().join("data/../data")), name);
+        assert_ne!(name_of(home.path()), name);
     }
 }

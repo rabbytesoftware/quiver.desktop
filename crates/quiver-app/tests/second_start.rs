@@ -7,6 +7,8 @@ use std::process::ExitStatus;
 use std::time::SystemTime;
 
 use quiver_app::instance::{claim_folder, Instance, Start};
+#[cfg(unix)]
+use quiver_platform::instance::doorbell_address;
 use quiver_platform::paths::Os;
 use quiver_platform::{AppPaths, PathEnv};
 use tokio::process::Command;
@@ -21,6 +23,8 @@ struct Person {
 impl Person {
     fn new() -> io::Result<Self> {
         let home = tempfile::tempdir()?;
+        #[cfg(unix)]
+        make_private(home.path())?;
         Ok(Self { home })
     }
 
@@ -61,6 +65,12 @@ impl Person {
     }
 }
 
+#[cfg(unix)]
+fn make_private(folder: &Path) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt as _;
+    std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700))
+}
+
 fn first(folder: &Path) -> Instance {
     match claim_folder(folder) {
         Start::First(Ok(instance)) => instance,
@@ -87,6 +97,7 @@ fn files_under(folder: &Path) -> io::Result<Files> {
 async fn a_second_start_calls_the_first_and_ends_without_changing_a_file(
 ) -> Result<(), Box<dyn Error>> {
     let person = Person::new()?;
+    std::env::set_var("XDG_RUNTIME_DIR", person.home.path());
     let data = person.data()?;
     let instance = first(&data);
     let mut calls = instance.calls(&Handle::current());
@@ -107,5 +118,7 @@ async fn a_second_start_calls_the_first_and_ends_without_changing_a_file(
     assert_eq!(answered, Some(Ok(())));
     assert!(calls.try_recv().is_err());
     assert_eq!(files_under(person.home.path())?, before);
+    #[cfg(unix)]
+    assert!(doorbell_address(&data)?.starts_with(person.home.path()));
     Ok(())
 }
