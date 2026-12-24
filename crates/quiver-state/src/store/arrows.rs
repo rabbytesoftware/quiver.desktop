@@ -61,7 +61,7 @@ impl ArrowStore {
         &self,
         namespace: &str,
     ) -> String {
-        self.entry(namespace)
+        self.row_named(namespace)
             .map_or_else(|| name_in(namespace).to_owned(), |entry| entry.name)
     }
 
