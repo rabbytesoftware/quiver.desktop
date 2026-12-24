@@ -8,7 +8,7 @@ mod rows_in_view;
 mod tests;
 
 use gpui::prelude::*;
-use gpui::{div, Context, Div, Window};
+use gpui::{div, AnyElement, Context, Div, Window};
 use quiver_state::i18n::en::sidebar as keys;
 use quiver_state::sidebar::SidebarRow;
 use quiver_ui::inspect::{probe, Kind};
@@ -17,10 +17,12 @@ use quiver_ui::{NoticeRow, RowTree, SmallButton};
 use self::arrow_row::arrow_rows;
 use self::folder_row::add_folder_rows;
 use self::rows_in_view::RowsInView;
+use super::library::Library;
 use super::Sidebar;
 
 pub(super) use self::folder_naming::FolderNaming;
 
+const TREE: &str = "sidebar.tree";
 const LIST: &str = "sidebar.list";
 const NOTICE: &str = "sidebar.notice";
 const RETRY: &str = "sidebar.notice.retry";
@@ -30,8 +32,35 @@ pub(super) fn tree(
     window: &Window,
     cx: &Context<Sidebar>,
 ) -> Div {
-    let library = &sidebar.library;
     let label = sidebar.app.read(cx).t(keys::ARROWS);
+    let rows = RowTree::new(
+        TREE,
+        &sidebar.library.scroll,
+        rows_of(sidebar, &sidebar.library, window, cx),
+    );
+    div()
+        .relative()
+        .size_full()
+        .child(rows.pulled(sidebar.hosts.pulled))
+        .child(probe(LIST, Kind::Other, label, true, ""))
+}
+
+pub(super) fn leaving_tree(
+    sidebar: &Sidebar,
+    library: &Library,
+    window: &Window,
+    cx: &Context<Sidebar>,
+) -> RowTree {
+    let rows = rows_of(sidebar, library, window, cx);
+    RowTree::new(TREE, &library.scroll, rows).still()
+}
+
+fn rows_of(
+    sidebar: &Sidebar,
+    library: &Library,
+    window: &Window,
+    cx: &Context<Sidebar>,
+) -> Vec<AnyElement> {
     let mut rows = RowsInView::new(&library.scroll, window);
     if library.list.is_unreachable {
         rows.add(1, || vec![unreachable(sidebar, cx).into_any_element()]);
@@ -39,12 +68,7 @@ pub(super) fn tree(
     for row in &library.list.rows {
         add_rows(&mut rows, sidebar, row, cx);
     }
-    div()
-        .relative()
-        .flex_1()
-        .min_h_0()
-        .child(RowTree::new("sidebar.tree", &library.scroll, rows.finish()))
-        .child(probe(LIST, Kind::Other, label, true, ""))
+    rows.finish()
 }
 
 fn add_rows(

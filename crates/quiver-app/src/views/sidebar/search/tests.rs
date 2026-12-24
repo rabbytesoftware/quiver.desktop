@@ -3,6 +3,8 @@ use std::time::Duration;
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use quiver_state::core_api::Method;
 use quiver_state::search::{AppInField, SearchPath, LOCAL_DEBOUNCE_MS};
+use quiver_state::settings::RemoteControl;
+use quiver_state::sidebar::OverviewEvent;
 use serde_json::json;
 
 use crate::model::{AppModel, Route};
@@ -120,6 +122,53 @@ fn leaving_an_apps_page_empties_the_field_and_a_general_search_keeps_its_words(
         let words = kept.words.clone();
         assert_eq!(field(&sidebar, cx), (kept, words));
     }
+}
+
+fn show_hosts(
+    app: &Entity<AppModel>,
+    cx: &mut VisualTestContext,
+) {
+    app.update(cx, |app, cx| {
+        app.remote_control = RemoteControl::On;
+        app.turn_overview(OverviewEvent::HostButton, cx);
+    });
+    cx.run_until_parked();
+}
+
+fn shows_hosts(
+    app: &Entity<AppModel>,
+    cx: &VisualTestContext,
+) -> bool {
+    app.read_with(cx, |app, _| app.overview.is_open())
+}
+
+#[gpui::test]
+fn the_field_is_ready_when_the_hosts_open_and_a_search_leaves_them_open(cx: &mut TestAppContext) {
+    let (app, sidebar, cx) = open(cx);
+    show_hosts(&app, cx);
+    type_words("git", cx);
+    let results = Route::results(SearchPath::everything("git"));
+    assert_eq!(
+        (route_of(&app, cx), shows_hosts(&app, cx)),
+        (results.clone(), true)
+    );
+    cx.simulate_keystrokes("escape");
+    assert_eq!(
+        (route_of(&app, cx), shows_hosts(&app, cx)),
+        (results, false)
+    );
+    assert_eq!(field(&sidebar, cx), Default::default());
+}
+
+#[gpui::test]
+fn closing_the_hosts_empties_the_field_before_it_searches(cx: &mut TestAppContext) {
+    let (app, sidebar, cx) = open(cx);
+    show_hosts(&app, cx);
+    cx.simulate_input("git");
+    app.update(cx, |app, cx| app.turn_overview(OverviewEvent::Back, cx));
+    type_words("", cx);
+    assert_eq!(route_of(&app, cx), Route::Home);
+    assert_eq!(field(&sidebar, cx), Default::default());
 }
 
 #[gpui::test]

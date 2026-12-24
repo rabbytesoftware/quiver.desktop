@@ -20,7 +20,7 @@ use quiver_ui::ActiveQuiver;
 use crate::model::{AppModel, Route};
 use crate::views::console::ConsoleDock;
 use crate::views::settings::DevMock;
-use crate::views::sidebar::Sidebar;
+use crate::views::sidebar::{HostsRail, Sidebar};
 use crate::window::buttons_of;
 
 use toast::toast;
@@ -32,6 +32,7 @@ pub struct AppShell {
     app: Entity<AppModel>,
     look: Entity<WindowLook>,
     sidebar: Entity<Sidebar>,
+    rail: Entity<HostsRail>,
     console: Entity<ConsoleDock>,
     sidebar_focus: FocusHandle,
     focused: Option<FocusHandle>,
@@ -47,6 +48,7 @@ impl AppShell {
     ) -> Self {
         let look = cx.new(|cx| WindowLook::new(app.clone(), window, cx));
         let sidebar = cx.new(|cx| Sidebar::new(app.clone(), window, cx));
+        let rail = cx.new(|cx| HostsRail::new(app.clone(), sidebar.clone(), cx));
         let console = cx.new(|cx| ConsoleDock::new(app.clone(), window, cx));
         let sidebar_focus = cx.focus_handle();
         cx.observe(&app, |_, _, cx| cx.notify()).detach();
@@ -57,6 +59,7 @@ impl AppShell {
             app,
             look,
             sidebar,
+            rail,
             console,
             sidebar_focus,
             focused: None,

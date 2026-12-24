@@ -1,14 +1,14 @@
 mod history_step;
 
 use gpui::prelude::*;
-use gpui::{div, px, Context, Div};
+use gpui::{div, px, Context, Div, Window};
 use quiver_state::i18n::en::sidebar as keys;
 use quiver_state::shell::{
     header_inset, ShellSettings, SidebarPresence, SidebarSide, HEADER_HEIGHT,
 };
 use quiver_state::sidebar::Overview;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{tooltip, IconButton, IconButtonLook, IconName};
+use quiver_ui::{overview_opening, tooltip, IconButton, IconButtonLook, IconName};
 
 use self::history_step::HistoryStep;
 use super::Sidebar;
@@ -20,22 +20,28 @@ const TOGGLE: &str = "sidebar.toggle";
 
 pub(super) fn header(
     sidebar: &Sidebar,
-    cx: &Context<Sidebar>,
+    window: &mut Window,
+    cx: &mut Context<Sidebar>,
 ) -> Div {
+    let is_open = sidebar.app.read(cx).overview.is_open();
+    let opening = overview_opening("sidebar.header", is_open, window, cx);
     let app = sidebar.app.read(cx);
     let shell = app.shell;
     let grow = div().flex_1();
     let back = history_button(sidebar, HistoryStep::Back, cx);
     let forward = history_button(sidebar, HistoryStep::Forward, cx);
     let toggle = toggle_button(sidebar, &shell, cx);
-    let inset = header_inset(app.window_buttons, shell.sidebar_side, Overview::Closed);
+    let inset_when =
+        |overview| header_inset(app.window_buttons, shell.sidebar_side, overview) as f32;
+    let (closed, open) = (inset_when(Overview::Closed), inset_when(Overview::Open));
+    let inset = closed + (open - closed) * opening;
     let strip = div()
         .flex()
         .flex_none()
         .items_center()
         .gap(px(GAP))
         .h(px(HEADER_HEIGHT as f32))
-        .pl(px(inset as f32))
+        .pl(px(inset))
         .pr(px(INNER_EDGE));
     match shell.sidebar_side {
         SidebarSide::Left => strip.child(toggle).child(grow).child(back).child(forward),

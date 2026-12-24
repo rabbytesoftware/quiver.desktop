@@ -10,6 +10,7 @@ use quiver_state::search::{
     resolve_namespace, AppInField, NamespaceTarget, PathStep, SearchPath, TargetKind,
     LOCAL_DEBOUNCE_MS,
 };
+use quiver_state::sidebar::{Overview, OverviewEvent};
 use quiver_state::tile::{hue_for, initial_of};
 use quiver_ui::{ArrowIcon, InputEvent, InputState, PathPart, SearchInput};
 
@@ -34,7 +35,7 @@ pub(super) fn search(
 ) -> Div {
     let field = &sidebar.search;
     let app = field.path.app.as_ref().map(app_part);
-    let (clearing, leaving) = (cx.entity(), cx.entity());
+    let (clearing, leaving, escaping) = (cx.entity(), cx.entity(), cx.entity());
     let input = SearchInput::new(FIELD, &field.input)
         .path(app.into_iter().collect())
         .probes(FIELD, CLEAR)
@@ -45,6 +46,9 @@ pub(super) fn search(
             leaving.update(cx, |sidebar, cx| {
                 sidebar.take_step(sidebar.search.path.after_backspace_at_start(), cx);
             });
+        })
+        .on_escape(move |window, cx| {
+            escaping.update(cx, |sidebar, cx| sidebar.escape_search(window, cx));
         });
     div()
         .flex_none()
@@ -69,9 +73,17 @@ impl Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let route = self.app.read(cx).route().clone();
+        let app = self.app.read(cx);
+        let (route, overview) = (app.route().clone(), app.overview);
+        let turned = self.search.turned_to(overview);
+        if turned == Some(Overview::Open) {
+            self.focus_search(window, cx);
+        }
         if !self.search.is_left_behind_by(&route) {
-            return;
+            return match turned {
+                Some(Overview::Closed) => self.empty_search(window, cx),
+                Some(Overview::Open) | None => {}
+            };
         }
         self.search.waiting = None;
         self.search.path = path_at(&route, &self.search.path);
@@ -179,14 +191,39 @@ impl Sidebar {
         cx: &mut Context<Self>,
     ) {
         let step = self.search.path.after_clear();
+        self.empty_search(window, cx);
+        self.focus_search(window, cx);
+        self.take_step(step, cx);
+    }
+
+    fn escape_search(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.empty_search(window, cx);
+        self.app
+            .update(cx, |app, cx| app.turn_overview(OverviewEvent::Escape, cx));
+    }
+
+    fn empty_search(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.search.waiting = None;
         self.search.path.words.clear();
         self.write_search(window, cx);
-        self.search
-            .input
-            .update(cx, |input, cx| input.focus(window, cx));
-        self.take_step(step, cx);
         cx.notify();
+    }
+
+    fn focus_search(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let input = self.search.input.clone();
+        input.update(cx, |input, cx| input.focus(window, cx));
     }
 
     fn take_step(

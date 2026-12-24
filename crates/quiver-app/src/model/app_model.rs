@@ -10,6 +10,7 @@ use quiver_state::queries::Query;
 use quiver_state::settings::preferences::{load_remote_control, load_show_self_components};
 use quiver_state::settings::RemoteControl;
 use quiver_state::shell::{ShellSettings, WindowButtons, WindowTheme};
+use quiver_state::sidebar::{Overview, OverviewEvent};
 use quiver_state::theme::NamedArt;
 use tokio::runtime::Handle;
 
@@ -34,6 +35,7 @@ pub struct AppModel {
     pub(super) page_art: Option<(Route, NamedArt)>,
     pub show_self_components: bool,
     pub remote_control: RemoteControl,
+    pub overview: Overview,
     pub hosting: ArrowWindowsState,
     pub console_open: bool,
     pub(super) toast: Option<Toast>,
@@ -67,6 +69,7 @@ impl AppModel {
             page_art: None,
             show_self_components,
             remote_control,
+            overview: Overview::Closed,
             hosting: ArrowWindowsState::default(),
             console_open: false,
             toast: None,
@@ -104,7 +107,9 @@ impl AppModel {
         route: Route,
         cx: &mut Context<Self>,
     ) {
+        let event = arrival_at(&route);
         if self.history.push(route) {
+            self.turn_overview(event, cx);
             cx.notify();
         }
     }
@@ -132,7 +137,9 @@ impl AppModel {
         route: Route,
         cx: &mut Context<Self>,
     ) {
+        let event = arrival_at(&route);
         if self.history.replace(route) {
+            self.turn_overview(event, cx);
             cx.notify();
         }
     }
@@ -142,6 +149,7 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) {
         if self.history.back() {
+            self.turn_overview(OverviewEvent::Navigated, cx);
             cx.notify();
         }
     }
@@ -151,6 +159,7 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) {
         if self.history.forward() {
+            self.turn_overview(OverviewEvent::Navigated, cx);
             cx.notify();
         }
     }
@@ -173,5 +182,12 @@ impl AppModel {
         if self.modals.close(id) {
             cx.notify();
         }
+    }
+}
+
+fn arrival_at(route: &Route) -> OverviewEvent {
+    match route.is_results() {
+        true => OverviewEvent::SearchTyped,
+        false => OverviewEvent::Navigated,
     }
 }

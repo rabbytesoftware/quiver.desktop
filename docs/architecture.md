@@ -154,6 +154,9 @@ time. Each file is synced before it replaces the last one.
   and shortens it.
 - A hidden sidebar is still drawn, past the edge of the window, so the Tab key reaches it. The focus in it brings it in
   as a card, as the pointer at the edge does. `AppFrame` gives the order of the keyboard: sidebar, its edge, page.
+- The overview of the hosts is open or closed in `AppModel::overview`, and `quiver-state` decides what turns it and
+  which host a swipe goes to. The sidebar keeps the list of the host it leaves, so both lists are there while they
+  slide. A gesture of the wheel ends when no movement comes for 130 ms, because GPUI doesn't say it on every system.
 
 ## Starting the app
 

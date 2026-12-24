@@ -2,6 +2,7 @@ use gpui::Context;
 use quiver_state::shell::{
     page_inset, KeyboardPlace, PeekZone, ShellSettings, SidebarPresence, SidebarSide, WindowButtons,
 };
+use quiver_state::sidebar::OverviewEvent;
 
 use super::{save_shell, AppModel};
 
@@ -25,11 +26,24 @@ impl AppModel {
         }
     }
 
+    pub fn turn_overview(
+        &mut self,
+        event: OverviewEvent,
+        cx: &mut Context<Self>,
+    ) {
+        let turned = self.overview.after(event, self.remote_control);
+        if self.overview != turned {
+            self.overview = turned;
+            cx.notify();
+        }
+    }
+
     pub fn toggle_sidebar(
         &mut self,
         cx: &mut Context<Self>,
     ) {
         self.shell.sidebar = self.shell.sidebar.toggled();
+        self.close_overview_of_hidden_sidebar(cx);
         self.save_sidebar();
         cx.notify();
     }
@@ -39,6 +53,7 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) {
         self.shell.sidebar = SidebarPresence::Hidden;
+        self.close_overview_of_hidden_sidebar(cx);
         self.save_sidebar();
         cx.notify();
     }
@@ -59,6 +74,7 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) {
         self.change_frame(|shell| shell.commit_width(width), cx);
+        self.close_overview_of_hidden_sidebar(cx);
     }
 
     pub fn save_sidebar(&self) {
@@ -72,6 +88,9 @@ impl AppModel {
         keyboard: KeyboardPlace,
         cx: &mut Context<Self>,
     ) {
+        if self.overview.is_open() {
+            return;
+        }
         self.change_frame(
             |shell| shell.sidebar = shell.sidebar.after_pointer(zone, at, keyboard),
             cx,
@@ -85,6 +104,9 @@ impl AppModel {
         keyboard: KeyboardPlace,
         cx: &mut Context<Self>,
     ) {
+        if self.overview.is_open() {
+            return;
+        }
         self.change_frame(
             |shell| shell.sidebar = shell.sidebar.after_keyboard(zone, at, keyboard),
             cx,
@@ -95,7 +117,19 @@ impl AppModel {
         &mut self,
         cx: &mut Context<Self>,
     ) {
+        if self.overview.is_open() {
+            return self.turn_overview(OverviewEvent::PageClicked, cx);
+        }
         self.change_frame(|shell| shell.sidebar = shell.sidebar.after_page_touch(), cx);
+    }
+
+    fn close_overview_of_hidden_sidebar(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        if self.shell.sidebar == SidebarPresence::Hidden {
+            self.turn_overview(OverviewEvent::SidebarHidden, cx);
+        }
     }
 
     fn change_frame(

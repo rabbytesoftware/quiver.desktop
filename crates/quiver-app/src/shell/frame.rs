@@ -6,7 +6,10 @@ use gpui::{
 use quiver_state::i18n::en::sidebar as keys;
 use quiver_state::shell::{KeyboardPlace, SidebarPresence, CARD_INSET};
 use quiver_state::sidebar::{KeyStep, ResizeDrag, ResizeKey};
-use quiver_ui::{page_corners, AppFrame, SidebarDrag, SidebarGrip, SidebarMeasure, SidebarPlace};
+use quiver_ui::{
+    overview_opening, page_corners, AppFrame, SidebarDrag, SidebarGrip, SidebarMeasure,
+    SidebarPlace,
+};
 
 use super::painted_side::painted;
 use super::AppShell;
@@ -36,10 +39,12 @@ impl AppShell {
     pub(super) fn frame(
         &self,
         page: AnyView,
-        window: &Window,
-        cx: &Context<Self>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
     ) -> AppFrame {
-        let shell = self.app.read(cx).shell;
+        let app = self.app.read(cx);
+        let (shell, overview) = (app.shell, app.overview);
+        let opening = overview_opening("overview", overview.is_open(), window, cx);
         let measure = SidebarMeasure {
             width: shell.shown_width(number(window.viewport_size().width)) as f32,
             inset: CARD_INSET as f32,
@@ -55,6 +60,7 @@ impl AppShell {
         AppFrame::new("frame", measure, sidebar, self.grip(cx), page)
             .side(painted(shell.sidebar_side))
             .place(place_of(shell.sidebar))
+            .rail(self.rail.clone(), opening)
     }
 
     fn grip(

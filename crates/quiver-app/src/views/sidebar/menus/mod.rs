@@ -6,7 +6,7 @@ mod tests;
 
 use gpui::{Context, Window};
 use quiver_platform::platform_key;
-use quiver_state::sidebar::{folder_menu, sidebar_menu, ArrowRow, MenuLine};
+use quiver_state::sidebar::{folder_menu, host_menu, sidebar_menu, ArrowRow, MenuLine};
 
 use self::reading::read_detail;
 use super::Sidebar;
@@ -23,6 +23,14 @@ impl Sidebar {
         let app = self.app.read(cx);
         let lines = sidebar_menu(app.shell.sidebar_side, app.remote_control);
         self.show_menu(MenuSubject::Sidebar, &lines, window, cx);
+    }
+
+    pub(super) fn open_host_menu(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_menu(MenuSubject::Host, &host_menu(), window, cx);
     }
 
     pub(super) fn open_folder_menu(

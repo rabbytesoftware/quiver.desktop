@@ -1,5 +1,6 @@
 mod footer;
 mod header;
+mod hosts;
 mod library;
 mod menus;
 mod parts;
@@ -11,9 +12,10 @@ mod tests;
 mod tree;
 
 use gpui::prelude::*;
-use gpui::{div, Context, Entity, MouseButton, Render, Subscription, Task, Window};
+use gpui::{div, Context, Div, Entity, MouseButton, Render, Subscription, Task, Window};
 use quiver_ui::ActiveQuiver;
 
+use self::hosts::Hosts;
 use self::library::Library;
 use self::menus::MenuSubject;
 use self::search::SearchField;
@@ -23,10 +25,13 @@ use crate::model::AppModel;
 use crate::views::menus::AsksForMenu;
 use crate::window::WindowGrip;
 
+pub use self::hosts::HostsRail;
+
 pub struct Sidebar {
     pub(super) app: Entity<AppModel>,
     search: SearchField,
     library: Library,
+    hosts: Hosts,
     naming: Option<FolderNaming>,
     menu_open_on: Option<MenuSubject>,
     reading_menu: Option<Task<()>>,
@@ -54,6 +59,7 @@ impl Sidebar {
             search: SearchField::new(&app, window, cx),
             app,
             library,
+            hosts: Hosts::new(cx.background_executor().now()),
             naming: None,
             menu_open_on: None,
             reading_menu: None,
@@ -76,6 +82,21 @@ impl Sidebar {
             self.read_library(cx);
         }
         cx.notify();
+    }
+}
+
+impl Sidebar {
+    fn tree_area(
+        &self,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Div {
+        div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(hosts::panes(self, window, cx))
+            .child(hosts::wheel_listener(cx.entity()))
     }
 }
 
@@ -104,10 +125,10 @@ impl Render for Sidebar {
             .on_menu(move |window, cx| {
                 view.update(cx, |sidebar, cx| sidebar.open_sidebar_menu(window, cx));
             })
-            .child(header::header(self, cx))
+            .child(header::header(self, window, cx))
             .child(search::search(self, cx))
             .child(parts::tabs(self, cx))
-            .child(tree::tree(self, window, cx))
-            .child(footer::footer(self, cx))
+            .child(self.tree_area(window, cx))
+            .child(footer::footer(self, window, cx))
     }
 }
