@@ -8,6 +8,7 @@ mod hosts;
 mod input;
 mod measures;
 mod modals;
+mod near_the_edge;
 mod number_field;
 mod one_line_fields;
 mod photo;
