@@ -97,3 +97,7 @@ For point 8: the console is at e4ea4948 (claude/atlantis-console, FINISHED). Its
 ## 20:40Z
 At dc7dc75b:
 - crates/quiver-e2e/tests/scenarios/core/needs_attention.rs:49-58: the arrow is now killed and its number given to another process, and `assert!(alive(pid), "the arrow ended with Core")` is gone. No scenario is left for the case this one covered: the arrow still runs, and its records are those of an older Core. Keep the new scenario and add one for that case, with what Core does there (it shows running if Core recognizes it, and Stop ends it).
+
+## 20:41Z
+On dc7dc75b: right that `needs_attention` follows what Core does now. An app that an older Core started and that still runs is recognised, and that is worth a scenario of its own: the row written as the released Core writes it (no birth and no group), the app still running, then this Core starts. It is shown as running, Stop ends it, and its process is gone.
+The joined Core is claude/atlantis-corejoin at b988305b; it holds process output, so run against that. The mended Core for two starts at once comes later.
