@@ -1,19 +1,21 @@
 use std::cell::RefCell;
 use std::sync::Mutex;
 
-use gpui::{App, AsyncApp};
+use gpui::App;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
-use super::pages::Pages;
-use super::{Job, PageThread, ParentSlot};
+use super::PageThread;
+use crate::services::arrow_windows::embedded::page_job::PageJob;
+use crate::services::arrow_windows::embedded::pages::Pages;
+use crate::services::arrow_windows::embedded::ParentSlot;
 
 thread_local! {
     static PAGES: RefCell<Pages> = RefCell::new(Pages::default());
 }
 
-pub(super) struct UiThread {
-    jobs: UnboundedSender<Job>,
-    inbox: Mutex<Option<UnboundedReceiver<Job>>>,
+pub(in super::super) struct UiThread {
+    jobs: UnboundedSender<PageJob>,
+    inbox: Mutex<Option<UnboundedReceiver<PageJob>>>,
 }
 
 impl UiThread {
@@ -28,15 +30,15 @@ impl UiThread {
     pub fn pump(
         &self,
         parent: ParentSlot,
-        cx: &mut App,
+        cx: &App,
     ) {
-        let Some(mut inbox) = self.inbox.lock().ok().and_then(|mut i| i.take()) else {
+        let Some(mut inbox) = self.inbox.lock().ok().and_then(|mut inbox| inbox.take()) else {
             return;
         };
-        cx.spawn(async move |_: &mut AsyncApp| {
+        cx.spawn(async move |_| {
             while let Some(job) = inbox.recv().await {
                 let parent = parent.lock().ok().and_then(|slot| slot.clone());
-                PAGES.with(|pages| job(&mut pages.borrow_mut(), parent.as_ref()));
+                PAGES.with(|pages| pages.borrow_mut().run(job, parent.as_ref()));
             }
         })
         .detach();
@@ -46,8 +48,8 @@ impl UiThread {
 impl PageThread for UiThread {
     fn post(
         &self,
-        job: Job,
+        job: PageJob,
     ) {
-        let _ = self.jobs.send(job);
+        self.jobs.send(job).ok();
     }
 }

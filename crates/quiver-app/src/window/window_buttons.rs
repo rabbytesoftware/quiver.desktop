@@ -29,7 +29,7 @@ fn place(
     window: &Window,
     at: Point<Pixels>,
 ) {
-    quiver_platform::macos::place_window_buttons(window, (at.x.into(), at.y.into()));
+    quiver_platform::macos::place_window_buttons(window, at.x.into(), at.y.into());
 }
 
 #[cfg(not(target_os = "macos"))]

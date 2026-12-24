@@ -1,23 +1,15 @@
 mod asks;
-#[cfg(any(test, not(target_os = "macos")))]
-mod chords;
-#[cfg(any(test, target_os = "macos"))]
-mod curtain;
-mod frame;
-mod look;
+mod launch;
 mod native;
+mod open_page;
 mod page;
-mod page_reply;
+mod page_guard;
+mod page_job;
 mod pages;
 mod parent;
 #[cfg(target_os = "linux")]
 mod photograph;
-#[cfg(target_os = "linux")]
-mod thread_gtk;
-#[cfg(not(target_os = "linux"))]
-mod thread_ui;
-#[cfg(target_os = "linux")]
-mod x11_lookup;
+mod thread;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 #[cfg(target_os = "linux")]
@@ -26,35 +18,30 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use gpui::{App, Window};
-use quiver_arrow_host::{HostToWindow, WindowToHost};
-use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
-use tokio::task::JoinHandle;
+use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
-use super::launcher::{HelperArgs, HelperLauncher, HelperLink};
+use super::{HelperArgs, HelperLauncher, HelperLink};
 #[cfg(target_os = "linux")]
 use crate::services::Error;
 use crate::services::Result;
 use asks::{Asks, PageAsk};
-pub use look::PageLook;
+pub use page::look::PageLook;
 pub use page::PageHome;
 use page::PageWork;
-use pages::Pages;
+use page_job::PageJob;
 pub(crate) use parent::Arrival;
 pub use parent::ParentHandle;
+#[cfg(target_os = "linux")]
+use thread::GtkThread;
+use thread::PageThread;
+#[cfg(not(target_os = "linux"))]
+use thread::UiThread;
 
 const PATIENCE: Duration = Duration::from_secs(3);
 #[cfg(target_os = "linux")]
 const LAST_WAIT: Duration = Duration::from_secs(1);
 
 pub(crate) type ParentSlot = Arc<Mutex<Option<ParentHandle>>>;
-pub(crate) type Job = Box<dyn FnOnce(&mut Pages, Option<&ParentHandle>) + Send>;
-
-pub(crate) trait PageThread: Send + Sync {
-    fn post(
-        &self,
-        job: Job,
-    );
-}
 
 pub struct EmbeddedPages {
     parent: ParentSlot,
@@ -64,9 +51,9 @@ pub struct EmbeddedPages {
     #[cfg(target_os = "linux")]
     look: Mutex<PageLook>,
     #[cfg(target_os = "linux")]
-    thread: OnceLock<std::result::Result<Arc<thread_gtk::GtkThread>, String>>,
+    thread: OnceLock<std::result::Result<Arc<GtkThread>, String>>,
     #[cfg(not(target_os = "linux"))]
-    thread: Arc<thread_ui::UiThread>,
+    thread: Arc<UiThread>,
 }
 
 impl EmbeddedPages {
@@ -82,7 +69,7 @@ impl EmbeddedPages {
             #[cfg(target_os = "linux")]
             thread: OnceLock::new(),
             #[cfg(not(target_os = "linux"))]
-            thread: Arc::new(thread_ui::UiThread::new()),
+            thread: Arc::new(UiThread::new()),
         }
     }
 
@@ -121,7 +108,7 @@ impl EmbeddedPages {
         {
             *self.look.lock().unwrap_or_else(PoisonError::into_inner) = look;
         }
-        self.post_if_started(Box::new(move |pages, _| pages.wear(look)));
+        self.post_if_started(PageJob::Wear(look));
     }
 
     pub fn rescaled(
@@ -134,15 +121,13 @@ impl EmbeddedPages {
             main.rescale(scale);
         }
         drop(main);
-        self.post_if_started(Box::new(move |pages, _| pages.rescale(handle, scale)));
+        self.post_if_started(PageJob::Rescale(handle, scale));
     }
 
     #[cfg(target_os = "linux")]
     pub async fn settled(&self) {
         let (done, waited) = tokio::sync::oneshot::channel();
-        self.post_if_started(Box::new(move |_, _| {
-            done.send(()).ok();
-        }));
+        self.post_if_started(PageJob::Settle(done));
         tokio::time::timeout(LAST_WAIT, waited).await.ok();
     }
 
@@ -152,7 +137,7 @@ impl EmbeddedPages {
     #[cfg(target_os = "linux")]
     fn post_if_started(
         &self,
-        job: Job,
+        job: PageJob,
     ) {
         if let Some(Ok(thread)) = self.thread.get() {
             thread.post(job);
@@ -162,7 +147,7 @@ impl EmbeddedPages {
     #[cfg(not(target_os = "linux"))]
     fn post_if_started(
         &self,
-        job: Job,
+        job: PageJob,
     ) {
         self.thread.post(job);
     }
@@ -170,9 +155,9 @@ impl EmbeddedPages {
     #[cfg(target_os = "linux")]
     fn page_thread(&self) -> Result<Arc<dyn PageThread>> {
         let started = self.thread.get_or_init(|| {
-            let thread = thread_gtk::GtkThread::start(self.parent.clone())?;
+            let thread = GtkThread::start(self.parent.clone())?;
             let look = *self.look.lock().unwrap_or_else(PoisonError::into_inner);
-            thread.post(Box::new(move |pages, _| pages.wear(look)));
+            thread.post(PageJob::Wear(look));
             Ok(Arc::new(thread))
         });
         match started {
@@ -193,105 +178,24 @@ impl Default for EmbeddedPages {
     }
 }
 
-struct PageGuard {
-    thread: Arc<dyn PageThread>,
-    id: u64,
-    tasks: [JoinHandle<()>; 2],
-}
-
-impl Drop for PageGuard {
-    fn drop(&mut self) {
-        for task in &self.tasks {
-            task.abort();
-        }
-        let id = self.id;
-        self.thread
-            .post(Box::new(move |pages, _| pages.destroy(id)));
-    }
-}
-
 impl HelperLauncher for EmbeddedPages {
     fn launch(
         &self,
         args: &HelperArgs,
     ) -> Result<HelperLink> {
-        let thread = self.page_thread()?;
-        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        let (to_helper, commands) = unbounded_channel();
         let (events, from_helper) = unbounded_channel();
         let work = PageWork {
+            id: self.next_id.fetch_add(1, Ordering::Relaxed),
             url: args.url.clone(),
             home: args.home.clone(),
-            events: events.clone(),
+            events,
             asks: self.asks.clone(),
-            drawn: drawer(&thread, id),
-            load: loader(&thread, id),
+            thread: self.page_thread()?,
         };
-        let drawn = work.drawn.clone();
-        thread.post(Box::new(move |pages, main| create(pages, id, work, main)));
-        let patience = tokio::spawn(async move {
-            tokio::time::sleep(PATIENCE).await;
-            drawn();
-        });
-        let relay = tokio::spawn(relay((thread.clone(), id), commands, events));
-        Ok(HelperLink {
-            to_helper,
+        Ok(launch::launch(
+            work,
             from_helper,
-            guard: Box::new(PageGuard {
-                thread,
-                id,
-                tasks: [patience, relay],
-            }),
-        })
-    }
-}
-
-fn drawer(
-    thread: &Arc<dyn PageThread>,
-    id: u64,
-) -> Arc<dyn Fn() + Send + Sync> {
-    let thread = thread.clone();
-    Arc::new(move || thread.post(Box::new(move |pages, _| pages.draw(id))))
-}
-
-fn loader(
-    thread: &Arc<dyn PageThread>,
-    id: u64,
-) -> Arc<dyn Fn(String) + Send + Sync> {
-    let thread = thread.clone();
-    Arc::new(move |url| thread.post(Box::new(move |pages, _| pages.load(id, &url))))
-}
-
-fn create(
-    pages: &mut Pages,
-    id: u64,
-    work: PageWork,
-    main: Option<&ParentHandle>,
-) {
-    let events = work.events.clone();
-    let outcome = match pages.create(id, work, main) {
-        Ok(()) => WindowToHost::Ready,
-        Err(error) => {
-            log::error!("could not open the arrow app's page: {error}");
-            WindowToHost::Closed
-        }
-    };
-    events.send(outcome).ok();
-}
-
-async fn relay(
-    (thread, id): (Arc<dyn PageThread>, u64),
-    mut commands: UnboundedReceiver<HostToWindow>,
-    events: UnboundedSender<WindowToHost>,
-) {
-    while let Some(command) = commands.recv().await {
-        if command == HostToWindow::Close {
-            thread.post(Box::new(move |pages, _| {
-                pages.destroy(id);
-                events.send(WindowToHost::Closed).ok();
-            }));
-            return;
-        }
-        thread.post(Box::new(move |pages, _| pages.apply(id, command)));
+            tokio::time::sleep(PATIENCE),
+        ))
     }
 }

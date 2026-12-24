@@ -12,7 +12,8 @@ const BUTTONS: [NSWindowButton; 3] = [
 
 pub fn place_window_buttons(
     window: &impl HasWindowHandle,
-    (left, top): (f64, f64),
+    left: f64,
+    top: f64,
 ) {
     let Some(window) = HostView::of(window).and_then(|view| view.window()) else {
         return;

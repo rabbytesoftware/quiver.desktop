@@ -1,3 +1,4 @@
+mod address;
 mod link_rule;
 mod link_target;
 

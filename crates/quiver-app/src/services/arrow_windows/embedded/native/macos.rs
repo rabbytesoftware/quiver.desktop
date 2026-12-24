@@ -4,17 +4,17 @@ use quiver_platform::macos::{HostView, LoadWatch, PageHolder, Watching};
 use quiver_platform::placement::Frame;
 use wry::{WebView, WebViewBuilder, WebViewExtMacOS as _};
 
-use super::PageEars;
-use crate::services::arrow_windows::embedded::curtain::Curtain;
-use crate::services::arrow_windows::embedded::frame::PageFrame;
-use crate::services::arrow_windows::embedded::look::PageLook;
+use crate::services::arrow_windows::embedded::page::curtain::Curtain;
+use crate::services::arrow_windows::embedded::page::frame::PageFrame;
+use crate::services::arrow_windows::embedded::page::look::PageLook;
+use crate::services::arrow_windows::embedded::page::PageGate;
 use crate::services::arrow_windows::embedded::parent::ParentHandle;
 
 pub(in super::super) struct NativePage {
     view: WebView,
     holder: PageHolder,
     curtain: Cell<Curtain>,
-    _watch: Option<Watching>,
+    _load: Option<Watching>,
 }
 
 impl NativePage {
@@ -22,7 +22,7 @@ impl NativePage {
         parent: &ParentHandle,
         builder: WebViewBuilder,
         look: PageLook,
-        ears: PageEars,
+        gate: PageGate,
     ) -> Result<Self, String> {
         let holder = HostView::of(parent)
             .and_then(PageHolder::inside)
@@ -34,13 +34,12 @@ impl NativePage {
             .map_err(|error| error.to_string())?;
         let web = view.webview();
         holder.fill_with(&web);
-        let drawn = ears.drawn;
-        let watch = LoadWatch::on(&web, move |_| drawn());
+        let load = LoadWatch::on(&web, move || gate.has_drawn());
         let page = Self {
             view,
             holder,
             curtain: Cell::default(),
-            _watch: watch,
+            _load: load,
         };
         page.wear(look);
         Ok(page)

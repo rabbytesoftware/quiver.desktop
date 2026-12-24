@@ -1,41 +1,10 @@
 use url::Url;
 
+use super::address::Address;
 use super::LinkTarget;
 
-const PAGE_SCHEME: &str = "arrow-app";
-const WINDOWS_PAGE_SCHEME: &str = "http";
-const WINDOWS_HOST_PREFIX: &str = "arrow-app.";
 const FRAME_SCHEMES: [&str; 3] = ["about", "blob", "data"];
 const EXTERNAL_SCHEMES: [&str; 4] = ["http", "https", "mailto", "tel"];
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Address {
-    scheme: String,
-    host: Option<String>,
-    port: Option<u16>,
-}
-
-impl Address {
-    fn of(url: &Url) -> Self {
-        Self {
-            scheme: url.scheme().to_owned(),
-            host: url.host_str().map(str::to_ascii_lowercase),
-            port: url.port_or_known_default(),
-        }
-    }
-
-    fn on_windows(&self) -> Option<Self> {
-        if self.scheme != PAGE_SCHEME {
-            return None;
-        }
-        let host = self.host.as_deref()?;
-        Url::parse(&format!(
-            "{WINDOWS_PAGE_SCHEME}://{WINDOWS_HOST_PREFIX}{host}/"
-        ))
-        .ok()
-        .map(|url| Self::of(&url))
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LinkRule {

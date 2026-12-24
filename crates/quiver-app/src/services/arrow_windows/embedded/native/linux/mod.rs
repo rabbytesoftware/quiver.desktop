@@ -1,21 +1,24 @@
-use std::cell::Cell;
-use std::sync::Arc;
+mod keyboard;
+mod page_focus;
 
+use std::cell::Cell;
+
+use gpui::AnyWindowHandle;
 use gtk::gdk;
 use gtk::glib::prelude::{ObjectExt as _, ToValue as _};
-use gtk::glib::Propagation;
+use gtk::glib::Value;
 use quiver_platform::Colour;
 use webkit2gtk::WebViewExt as _;
 use wry::dpi::{PhysicalPosition, PhysicalSize};
 use wry::{Rect, WebView, WebViewBuilder, WebViewExtUnix as _};
 
-use super::linux_keyboard::Keyboard;
-use super::PageEars;
-use crate::services::arrow_windows::embedded::chords::{chord, Held};
-use crate::services::arrow_windows::embedded::frame::PageFrame;
-use crate::services::arrow_windows::embedded::look::{PageLook, BLANK_PAGE};
+use crate::services::arrow_windows::embedded::page::chords::{chord, Held};
+use crate::services::arrow_windows::embedded::page::frame::PageFrame;
+use crate::services::arrow_windows::embedded::page::look::{PageLook, BLANK_PAGE};
+use crate::services::arrow_windows::embedded::page::PageGate;
 use crate::services::arrow_windows::embedded::parent::ParentHandle;
 use crate::services::gtk_thread;
+use keyboard::Keyboard;
 
 const KEY_PRESSED: &str = "key-press-event";
 
@@ -30,21 +33,22 @@ impl NativePage {
         parent: &ParentHandle,
         builder: WebViewBuilder,
         look: PageLook,
-        ears: PageEars,
+        gate: PageGate,
     ) -> Result<Self, String> {
-        let drawn = ears.drawn;
+        let loading = gate.clone();
         let view = builder
             .with_focused(false)
             .with_on_page_load_handler(move |event, _| {
                 if matches!(event, wry::PageLoadEvent::Finished) {
-                    drawn();
+                    loading.has_drawn();
                 }
             })
             .build_as_child(parent)
             .map_err(|error| error.to_string())?;
-        let keyboard = ears.chord.and_then(|hear| {
-            hear_chords(&view.webview(), hear);
-            Keyboard::of(&view.webview())
+        let web = view.webview();
+        let keyboard = gate.own_window().and_then(|window| {
+            hear_chords(&web, gate, window);
+            Keyboard::of(&web)
         });
         let page = Self {
             view,
@@ -125,29 +129,22 @@ fn log_failure(
 
 fn hear_chords(
     view: &webkit2gtk::WebView,
-    hear: Arc<dyn Fn(&'static str)>,
+    gate: PageGate,
+    window: AnyWindowHandle,
 ) {
     view.connect_local(KEY_PRESSED, true, move |values| {
-        let event = values
-            .get(1)
-            .and_then(|value| value.get::<gdk::Event>().ok());
-        let pressed = event
-            .and_then(|event| event.downcast::<gdk::EventKey>().ok())
-            .and_then(|event| {
-                event
-                    .keyval()
-                    .to_unicode()
-                    .and_then(|key| chord(key, held(event.state())))
-            });
-        let outcome = match pressed {
-            Some(chord) => {
-                hear(chord);
-                Propagation::Stop
-            }
-            None => Propagation::Proceed,
-        };
-        Some(outcome.is_stop().to_value())
+        let chord = pressed_chord(values);
+        if let Some(chord) = chord {
+            gate.presses(window, chord);
+        }
+        Some(chord.is_some().to_value())
     });
+}
+
+fn pressed_chord(values: &[Value]) -> Option<&'static str> {
+    let event = values.get(1)?.get::<gdk::Event>().ok()?;
+    let event = event.downcast::<gdk::EventKey>().ok()?;
+    chord(event.keyval().to_unicode()?, held(event.state()))
 }
 
 fn held(state: gdk::ModifierType) -> Held {

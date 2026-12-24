@@ -1,10 +1,10 @@
 use std::cell::Cell;
-use std::sync::Arc;
 
 use quiver_platform::{Colour, Tone};
 use webview2_com::AcceleratorKeyPressedEventHandler;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
+    ICoreWebView2AcceleratorKeyPressedEventArgs, COREWEBVIEW2_KEY_EVENT_KIND,
+    COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_MENU, VK_SHIFT,
@@ -12,10 +12,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use wry::dpi::{PhysicalPosition, PhysicalSize};
 use wry::{Rect, Theme, WebView, WebViewBuilder, WebViewExtWindows as _, RGBA};
 
-use super::PageEars;
-use crate::services::arrow_windows::embedded::chords::{chord, Held};
-use crate::services::arrow_windows::embedded::frame::PageFrame;
-use crate::services::arrow_windows::embedded::look::{PageLook, BLANK_PAGE};
+use crate::services::arrow_windows::embedded::page::chords::{chord, Held};
+use crate::services::arrow_windows::embedded::page::frame::PageFrame;
+use crate::services::arrow_windows::embedded::page::look::{PageLook, BLANK_PAGE};
+use crate::services::arrow_windows::embedded::page::PageGate;
 use crate::services::arrow_windows::embedded::parent::ParentHandle;
 
 pub(in super::super) struct NativePage {
@@ -28,22 +28,20 @@ impl NativePage {
         parent: &ParentHandle,
         builder: WebViewBuilder,
         look: PageLook,
-        ears: PageEars,
+        gate: PageGate,
     ) -> Result<Self, String> {
-        let drawn = ears.drawn;
+        let loading = gate.clone();
         let view = builder
             .with_focused(false)
             .with_background_color(rgba(look.before_it_draws))
             .with_on_page_load_handler(move |event, _| {
                 if matches!(event, wry::PageLoadEvent::Finished) {
-                    drawn();
+                    loading.has_drawn();
                 }
             })
             .build_as_child(parent)
             .map_err(|error| error.to_string())?;
-        if let Some(hear) = ears.chord {
-            hear_chords(&view, hear);
-        }
+        hear_chords(&view, gate);
         let page = Self {
             view,
             drawn: Cell::new(false),
@@ -124,35 +122,44 @@ fn log_failure(
 
 fn hear_chords(
     view: &WebView,
-    hear: Arc<dyn Fn(&'static str)>,
+    gate: PageGate,
 ) {
+    let Some(window) = gate.own_window() else {
+        return;
+    };
     let handler = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
         let Some(args) = args else {
             return Ok(());
         };
-        let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
-        let mut key = 0;
-        unsafe {
-            args.KeyEventKind(&mut kind)?;
-            args.VirtualKey(&mut key)?;
+        if let Some(chord) = pressed_chord(&args)? {
+            unsafe { args.SetHandled(true)? };
+            gate.presses(window, chord);
         }
-        if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN {
-            return Ok(());
-        }
-        let Some(chord) = char::from_u32(key).and_then(|key| chord(key, held())) else {
-            return Ok(());
-        };
-        unsafe { args.SetHandled(true)? };
-        hear(chord);
         Ok(())
     }));
     let mut token = 0;
-    if let Err(error) = unsafe {
+    let heard = unsafe {
         view.controller()
             .add_AcceleratorKeyPressed(&handler, &mut token)
-    } {
+    };
+    if let Err(error) = heard {
         log::warn!("Quiver's shortcuts do not work inside an arrow's page: {error}");
     }
+}
+
+fn pressed_chord(
+    args: &ICoreWebView2AcceleratorKeyPressedEventArgs
+) -> windows::core::Result<Option<&'static str>> {
+    let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
+    let mut key = 0;
+    unsafe {
+        args.KeyEventKind(&mut kind)?;
+        args.VirtualKey(&mut key)?;
+    }
+    if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN {
+        return Ok(None);
+    }
+    Ok(char::from_u32(key).and_then(|key| chord(key, held())))
 }
 
 fn held() -> Held {

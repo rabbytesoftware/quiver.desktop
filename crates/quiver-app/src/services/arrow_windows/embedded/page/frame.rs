@@ -3,7 +3,7 @@ use quiver_arrow_host::PageBounds;
 const LEAST_EDGE: f64 = 1.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct PageFrame {
+pub(in super::super) struct PageFrame {
     pub x: f64,
     pub y: f64,
     pub width: f64,

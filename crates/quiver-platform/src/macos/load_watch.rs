@@ -4,25 +4,15 @@ use objc2::{define_class, msg_send, DefinedClass as _, MainThreadOnly};
 use objc2_foundation::{NSError, NSObject, NSObjectProtocol};
 use objc2_web_kit::{WKNavigation, WKNavigationDelegate, WKWebView};
 
+use super::load_listener::LoadListener;
+
 pub type Watching = Retained<LoadWatch>;
-type Delegate = Retained<ProtocolObject<dyn WKNavigationDelegate>>;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Loaded {
-    Finished,
-    Failed,
-}
-
-pub struct Watched {
-    inner: Delegate,
-    report: Box<dyn Fn(Loaded)>,
-}
 
 define_class!(
     #[unsafe(super(NSObject))]
     #[name = "QuiverLoadWatch"]
     #[thread_kind = MainThreadOnly]
-    #[ivars = Watched]
+    #[ivars = LoadListener]
     pub struct LoadWatch;
 
     impl LoadWatch {
@@ -47,17 +37,17 @@ define_class!(
             unsafe {
                 self.ivars().inner.webView_didFinishNavigation(view, navigation);
             }
-            (self.ivars().report)(Loaded::Finished);
+            (self.ivars().ended)();
         }
 
         #[unsafe(method(webView:didFailProvisionalNavigation:withError:))]
         fn never_started(&self, _view: &WKWebView, _navigation: Option<&WKNavigation>, _error: &NSError) {
-            (self.ivars().report)(Loaded::Failed);
+            (self.ivars().ended)();
         }
 
         #[unsafe(method(webView:didFailNavigation:withError:))]
         fn broke_off(&self, _view: &WKWebView, _navigation: Option<&WKNavigation>, _error: &NSError) {
-            (self.ivars().report)(Loaded::Failed);
+            (self.ivars().ended)();
         }
 
         #[unsafe(method(webViewWebContentProcessDidTerminate:))]
@@ -65,7 +55,7 @@ define_class!(
             unsafe {
                 self.ivars().inner.webViewWebContentProcessDidTerminate(view);
             }
-            (self.ivars().report)(Loaded::Failed);
+            (self.ivars().ended)();
         }
     }
 );
@@ -73,12 +63,12 @@ define_class!(
 impl LoadWatch {
     pub fn on(
         view: &WKWebView,
-        report: impl Fn(Loaded) + 'static,
+        ended: impl Fn() + 'static,
     ) -> Option<Watching> {
         let inner = unsafe { view.navigationDelegate() }?;
-        let watch = Self::alloc(view.mtm()).set_ivars(Watched {
+        let watch = Self::alloc(view.mtm()).set_ivars(LoadListener {
             inner,
-            report: Box::new(report),
+            ended: Box::new(ended),
         });
         let watch: Retained<Self> = unsafe { msg_send![super(watch), init] };
         unsafe { view.setNavigationDelegate(Some(ProtocolObject::from_ref(&*watch))) };

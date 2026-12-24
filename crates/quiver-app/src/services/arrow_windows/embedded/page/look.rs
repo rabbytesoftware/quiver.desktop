@@ -1,6 +1,6 @@
 use quiver_platform::{Colour, Tone};
 
-pub(super) const BLANK_PAGE: Colour = Colour {
+pub(in super::super) const BLANK_PAGE: Colour = Colour {
     red: u8::MAX,
     green: u8::MAX,
     blue: u8::MAX,

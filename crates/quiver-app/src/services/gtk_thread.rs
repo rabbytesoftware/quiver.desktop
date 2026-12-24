@@ -7,6 +7,7 @@ use quiver_platform::Tone;
 pub type GtkJob = Box<dyn FnOnce() + Send>;
 
 static THREAD: OnceLock<Result<Mutex<glib::Sender<GtkJob>>, String>> = OnceLock::new();
+
 pub fn ensure() -> Result<(), String> {
     THREAD
         .get_or_init(start)

@@ -4,6 +4,7 @@ use std::os::raw::c_int;
 use x11_dl::xlib::{self, Xlib};
 
 const MAX_DEPTH: u8 = 4;
+
 struct Server {
     xlib: Xlib,
     display: *mut xlib::Display,
@@ -31,7 +32,8 @@ impl Server {
     fn collect(
         &self,
         window: c_ulong,
-        (pid, depth): (u32, u8),
+        pid: u32,
+        depth: u8,
         found: &mut Vec<c_ulong>,
     ) {
         if depth > 0 && self.owner(window) == Some(pid) {
@@ -41,7 +43,7 @@ impl Server {
             return;
         }
         for child in self.children(window) {
-            self.collect(child, (pid, depth + 1), found);
+            self.collect(child, pid, depth + 1, found);
         }
     }
 
@@ -51,7 +53,7 @@ impl Server {
     ) -> Vec<c_ulong> {
         let root = unsafe { (self.xlib.XDefaultRootWindow)(self.display) };
         let mut found = Vec::new();
-        self.collect(root, (pid, 0), &mut found);
+        self.collect(root, pid, 0, &mut found);
         found
     }
 

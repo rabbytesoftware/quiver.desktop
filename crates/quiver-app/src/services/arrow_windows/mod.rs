@@ -1,5 +1,8 @@
 pub mod cover;
 mod embedded;
+mod helper_args;
+mod helper_link;
+mod inner;
 mod launcher;
 mod own_window;
 mod pump;
@@ -7,9 +10,11 @@ mod recorder;
 mod state;
 #[cfg(test)]
 mod tests;
+mod window;
+mod window_event;
 
 use std::collections::HashSet;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use quiver_arrow_host::{
     app_url, ArrowHosts, ArrowUpstream, HostToWindow, PageBounds, ProtocolService, WsSession,
@@ -18,45 +23,18 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
 pub(crate) use embedded::Arrival;
 pub use embedded::{EmbeddedPages, PageHome, PageLook, ParentHandle};
-pub use launcher::{HelperArgs, HelperLauncher, HelperLink};
+pub use helper_args::HelperArgs;
+pub use helper_link::HelperLink;
+pub use launcher::HelperLauncher;
 pub use own_window::{OwnWindows, OwnWindowsDeps};
-pub use state::WindowEvent;
+pub use window_event::WindowEvent;
 
+use inner::Inner;
 use pump::Pump;
-use recorder::ProtocolLog;
-use state::{State, Window};
+use state::State;
+use window::Window;
 
 use crate::services::Result;
-pub(super) struct Inner {
-    launcher: Arc<dyn HelperLauncher>,
-    hosts: Arc<ArrowHosts>,
-    protocol: ProtocolService,
-    upstream: Arc<dyn ArrowUpstream>,
-    log: Arc<ProtocolLog>,
-    state: Mutex<State>,
-}
-
-impl Inner {
-    fn state(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    pub(super) fn window_gone(
-        &self,
-        namespace: &str,
-        generation: u64,
-    ) {
-        let mut state = self.state();
-        if state.windows.get(namespace).map(|w| w.generation) != Some(generation) {
-            return;
-        }
-        state.close_window(namespace);
-        state.registry.stop(namespace);
-        state.emit(WindowEvent::Closed {
-            namespace: namespace.to_string(),
-        });
-    }
-}
 
 #[derive(Clone)]
 pub struct ArrowWindows {

@@ -6,7 +6,7 @@ use std::rc::Rc;
 use gtk::gdk::{self, EventMask};
 use gtk::glib::object::ObjectExt as _;
 use gtk::glib::prelude::Cast as _;
-use gtk::glib::{self, ControlFlow, Propagation, WeakRef};
+use gtk::glib::{self, ControlFlow, WeakRef};
 use gtk::prelude::{GtkWindowExt as _, WidgetExt as _};
 use quiver_platform::linux::{FocusChange, InputFocus};
 use webkit2gtk::WebView;
@@ -15,51 +15,13 @@ const KEYS: EventMask = EventMask::KEY_PRESS_MASK.union(EventMask::KEY_RELEASE_M
 const GAINED: &str = "focus-in-event";
 const LOST: &str = "focus-out-event";
 
-thread_local! {
-    static SHARED: Option<Rc<Shared>> = Shared::start();
-}
-
-struct Shared {
+pub(super) struct PageFocus {
     focus: InputFocus,
     pages: RefCell<HashMap<u32, WeakRef<WebView>>>,
 }
 
-pub(super) struct Keyboard {
-    shared: Rc<Shared>,
-    page: u32,
-}
-
-impl Keyboard {
-    pub fn of(view: &WebView) -> Option<Self> {
-        let shared = SHARED.with(Clone::clone)?;
-        let page = x11_window_of(view)?;
-        if let Err(error) = shared.focus.follow(page) {
-            log::warn!("an arrow's page cannot follow the keyboard: {error}");
-            return None;
-        }
-        shared.pages.borrow_mut().insert(page, view.downgrade());
-        let_go(view);
-        let pressed = shared.clone();
-        view.connect_button_press_event(move |_, _| {
-            pressed.give_to(page);
-            Propagation::Proceed
-        });
-        Some(Self { shared, page })
-    }
-
-    pub fn claim(&self) {
-        self.shared.give_to(self.page);
-    }
-}
-
-impl Drop for Keyboard {
-    fn drop(&mut self) {
-        self.shared.pages.borrow_mut().remove(&self.page);
-    }
-}
-
-impl Shared {
-    fn start() -> Option<Rc<Self>> {
+impl PageFocus {
+    pub fn start() -> Option<Rc<Self>> {
         let focus = InputFocus::connect()
             .inspect_err(|error| log::warn!("arrows' pages cannot take the keyboard: {error}"))
             .ok()?;
@@ -79,6 +41,24 @@ impl Shared {
         Some(shared)
     }
 
+    pub fn add(
+        &self,
+        page: u32,
+        view: &WebView,
+    ) -> quiver_platform::Result<()> {
+        self.focus.follow(page)?;
+        self.pages.borrow_mut().insert(page, view.downgrade());
+        let_go(view);
+        Ok(())
+    }
+
+    pub fn forget(
+        &self,
+        page: u32,
+    ) {
+        self.pages.borrow_mut().remove(&page);
+    }
+
     fn view(
         &self,
         page: u32,
@@ -86,7 +66,7 @@ impl Shared {
         self.pages.borrow().get(&page).and_then(WeakRef::upgrade)
     }
 
-    fn give_to(
+    pub fn give_to(
         &self,
         page: u32,
     ) {
@@ -125,11 +105,6 @@ impl Shared {
         keys(&view);
         tell_window(&view, signal);
     }
-}
-
-fn x11_window_of(view: &WebView) -> Option<u32> {
-    let window = view.window()?.downcast::<gdkx11::X11Window>().ok()?;
-    u32::try_from(window.xid()).ok()
 }
 
 fn take_up(view: &WebView) {

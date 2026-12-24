@@ -1,20 +1,15 @@
 use std::collections::HashMap;
 
 use gpui::AnyWindowHandle;
-use quiver_arrow_host::HostToWindow;
+use quiver_arrow_host::{HostToWindow, WindowToHost};
 
-use super::look::PageLook;
+use super::open_page::OpenPage;
+use super::page::look::PageLook;
 use super::page::{Page, PageHome, PageWork};
+use super::page_job::PageJob;
 use super::parent::ParentHandle;
-use crate::services::arrow_windows::cover;
 
-const RELOAD: &str = "location.reload()";
 const NO_WINDOW: &str = "the window is not open";
-
-struct OpenPage {
-    page: Page,
-    turn: u64,
-}
 
 #[derive(Default)]
 pub(crate) struct Pages {
@@ -23,64 +18,75 @@ pub(crate) struct Pages {
 }
 
 impl Pages {
-    pub(super) fn create(
+    pub(super) fn run(
         &mut self,
+        job: PageJob,
+        main: Option<&ParentHandle>,
+    ) {
+        match job {
+            PageJob::Open(work) => self.open(*work, main),
+            PageJob::Tell(id, HostToWindow::Close) | PageJob::Destroy(id) => {
+                self.open.remove(&id);
+            }
+            PageJob::Tell(id, message) => {
+                self.with_page(id, |open| open.hear(message));
+            }
+            PageJob::Draw(id) => self.with_page(id, |open| open.page.native().draw()),
+            PageJob::Load(id, url) => self.with_page(id, |open| open.page.load(&url)),
+            PageJob::Wear(look) => self.wear(look),
+            PageJob::Rescale(window, scale) => self.rescale(window, scale),
+            #[cfg(target_os = "linux")]
+            PageJob::Settle(done) => {
+                done.send(()).ok();
+            }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(super) fn at_turn(
+        &self,
         id: u64,
+        turn: u64,
+    ) -> Option<&OpenPage> {
+        self.open.get(&id).filter(|open| open.turn == turn)
+    }
+
+    fn open(
+        &mut self,
         work: PageWork,
         main: Option<&ParentHandle>,
-    ) -> Result<(), String> {
-        let home = work.home.clone();
-        let parent = match &home {
-            PageHome::MainWindow => main.ok_or(NO_WINDOW)?,
-            PageHome::Own(parent) => parent,
+    ) {
+        let (id, events) = (work.id, work.events.clone());
+        let outcome = match opened(work, main, self.look) {
+            Ok(page) => {
+                let open = OpenPage {
+                    #[cfg(target_os = "linux")]
+                    id,
+                    page,
+                    turn: 0,
+                };
+                self.open.insert(id, open);
+                WindowToHost::Ready
+            }
+            Err(error) => {
+                log::error!("could not open the arrow app's page: {error}");
+                WindowToHost::Closed
+            }
         };
-        let page = Page::open(work, parent, self.look)?;
-        self.open.insert(id, OpenPage { page, turn: 0 });
-        Ok(())
+        events.send(outcome).ok();
     }
 
-    pub(super) fn apply(
+    fn with_page(
         &mut self,
         id: u64,
-        message: HostToWindow,
+        act: impl FnOnce(&mut OpenPage),
     ) {
-        let Some(open) = self.open.get_mut(&id) else {
-            return;
-        };
-        match message {
-            HostToWindow::Navigate { url } => open.page.load(&url),
-            HostToWindow::Reload => open.page.run(RELOAD),
-            HostToWindow::Title { .. } => {}
-            HostToWindow::Bounds(bounds) => open.page.place(bounds),
-            HostToWindow::Visible { visible: true } => open.show(),
-            HostToWindow::Visible { visible: false } => open.step_aside(id),
-            HostToWindow::Focus => open.page.native().give_keys(),
-            HostToWindow::ProtocolResponse(response) => open.page.answer(response),
-            HostToWindow::Deliver { json } => open.page.run(&delivery(&json)),
-            HostToWindow::Close => self.destroy(id),
+        if let Some(open) = self.open.get_mut(&id) {
+            act(open);
         }
     }
 
-    pub(super) fn draw(
-        &self,
-        id: u64,
-    ) {
-        if let Some(open) = self.open.get(&id) {
-            open.page.native().draw();
-        }
-    }
-
-    pub(super) fn load(
-        &self,
-        id: u64,
-        url: &str,
-    ) {
-        if let Some(open) = self.open.get(&id) {
-            open.page.load(url);
-        }
-    }
-
-    pub(super) fn wear(
+    fn wear(
         &mut self,
         look: PageLook,
     ) {
@@ -90,7 +96,7 @@ impl Pages {
         }
     }
 
-    pub(super) fn rescale(
+    fn rescale(
         &self,
         window: AnyWindowHandle,
         scale: f32,
@@ -104,75 +110,16 @@ impl Pages {
             open.page.place_again();
         }
     }
-
-    #[cfg(target_os = "linux")]
-    pub(super) fn is_at(
-        &self,
-        id: u64,
-        turn: u64,
-    ) -> bool {
-        self.open.get(&id).is_some_and(|open| open.turn == turn)
-    }
-
-    #[cfg(target_os = "linux")]
-    pub(super) fn hide_after_photograph(
-        &self,
-        id: u64,
-        turn: u64,
-    ) {
-        if let Some(open) = self.open.get(&id).filter(|open| open.turn == turn) {
-            open.page.native().hide();
-        }
-    }
-
-    pub(super) fn destroy(
-        &mut self,
-        id: u64,
-    ) {
-        self.open.remove(&id);
-    }
 }
 
-impl OpenPage {
-    fn show(&mut self) {
-        self.turn += 1;
-        self.page.native().show();
-        cover::publish(None);
-    }
-
-    #[cfg(target_os = "linux")]
-    fn step_aside(
-        &mut self,
-        id: u64,
-    ) {
-        self.turn += 1;
-        super::photograph::photograph_then_hide((id, self.turn), self.page.native().web());
-    }
-
-    #[cfg(not(target_os = "linux"))]
-    fn step_aside(
-        &mut self,
-        _: u64,
-    ) {
-        self.turn += 1;
-        self.page.native().hide();
-    }
-}
-
-fn delivery(json: &str) -> String {
-    let literal = serde_json::Value::String(json.to_owned());
-    format!("window.__arrowShimReceive({literal})")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_message_is_handed_to_the_shim_as_one_string() {
-        assert_eq!(
-            delivery("{\"a\":\"b'\\n\"}"),
-            r#"window.__arrowShimReceive("{\"a\":\"b'\\n\"}")"#
-        );
-    }
+fn opened(
+    work: PageWork,
+    main: Option<&ParentHandle>,
+    look: PageLook,
+) -> Result<Page, String> {
+    let parent = match &work.home {
+        PageHome::MainWindow => main.cloned().ok_or(NO_WINDOW)?,
+        PageHome::Own(parent) => parent.clone(),
+    };
+    Page::open(work, &parent, look)
 }

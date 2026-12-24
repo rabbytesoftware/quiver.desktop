@@ -1,7 +1,7 @@
 const CHORDS: [(char, &str); 3] = [('q', "ctrl-q"), ('w', "ctrl-w"), ('r', "ctrl-r")];
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) struct Held {
+pub(in super::super) struct Held {
     pub control: bool,
     pub alt: bool,
     pub shift: bool,
@@ -13,7 +13,7 @@ const CONTROL_ALONE: Held = Held {
     shift: false,
 };
 
-pub(super) fn chord(
+pub(in super::super) fn chord(
     key: char,
     held: Held,
 ) -> Option<&'static str> {

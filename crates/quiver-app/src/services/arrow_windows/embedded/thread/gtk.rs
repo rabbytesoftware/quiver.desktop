@@ -1,22 +1,24 @@
 use std::cell::RefCell;
 
-use super::pages::Pages;
-use super::{Job, PageThread, ParentSlot};
+use super::PageThread;
+use crate::services::arrow_windows::embedded::page_job::PageJob;
+use crate::services::arrow_windows::embedded::pages::Pages;
+use crate::services::arrow_windows::embedded::ParentSlot;
 use crate::services::gtk_thread;
 
 thread_local! {
     static PAGES: RefCell<Pages> = RefCell::new(Pages::default());
 }
 
-pub(super) fn with_pages(f: impl FnOnce(&mut Pages)) {
+pub(in super::super) fn with_pages(act: impl FnOnce(&mut Pages)) {
     PAGES.with(|pages| {
         if let Ok(mut pages) = pages.try_borrow_mut() {
-            f(&mut pages);
+            act(&mut pages);
         }
     });
 }
 
-pub(super) struct GtkThread {
+pub(in super::super) struct GtkThread {
     parent: ParentSlot,
 }
 
@@ -30,15 +32,15 @@ impl GtkThread {
 impl PageThread for GtkThread {
     fn post(
         &self,
-        job: Job,
+        job: PageJob,
     ) {
         let parent = self.parent.clone();
         let posted = gtk_thread::post(Box::new(move || {
             let parent = parent.lock().ok().and_then(|slot| slot.clone());
-            PAGES.with(|pages| job(&mut pages.borrow_mut(), parent.as_ref()));
+            PAGES.with(|pages| pages.borrow_mut().run(job, parent.as_ref()));
         }));
-        if let Err(e) = posted {
-            log::error!("the GTK thread is gone: {e}");
+        if let Err(error) = posted {
+            log::error!("the GTK thread is gone: {error}");
         }
     }
 }

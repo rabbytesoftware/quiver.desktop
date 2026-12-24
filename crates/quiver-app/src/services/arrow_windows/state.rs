@@ -2,20 +2,9 @@ use std::collections::HashMap;
 
 use quiver_arrow_host::{ArrowAppRegistry, HostToWindow, PageBounds};
 use tokio::sync::mpsc::UnboundedSender;
-use tokio::task::JoinHandle;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum WindowEvent {
-    Closed { namespace: String },
-    Evicted { namespace: String },
-}
-
-pub(super) struct Window {
-    pub generation: u64,
-    pub to_helper: UnboundedSender<HostToWindow>,
-    pub pump: JoinHandle<()>,
-    pub _guard: Box<dyn Send>,
-}
+use super::window::Window;
+use super::WindowEvent;
 
 #[derive(Default)]
 pub(super) struct State {

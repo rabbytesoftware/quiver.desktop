@@ -1,5 +1,5 @@
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) struct Curtain {
+pub(in super::super) struct Curtain {
     drawn: bool,
     keys_wanted: bool,
 }

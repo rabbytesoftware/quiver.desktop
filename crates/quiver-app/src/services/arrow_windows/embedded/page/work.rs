@@ -1,0 +1,18 @@
+use std::sync::Arc;
+
+use quiver_arrow_host::WindowToHost;
+use tokio::sync::mpsc::UnboundedSender;
+
+use super::PageHome;
+use crate::services::arrow_windows::embedded::asks::Asks;
+use crate::services::arrow_windows::embedded::thread::PageThread;
+
+#[derive(Clone)]
+pub(in super::super) struct PageWork {
+    pub id: u64,
+    pub url: String,
+    pub home: PageHome,
+    pub events: UnboundedSender<WindowToHost>,
+    pub asks: Asks,
+    pub thread: Arc<dyn PageThread>,
+}

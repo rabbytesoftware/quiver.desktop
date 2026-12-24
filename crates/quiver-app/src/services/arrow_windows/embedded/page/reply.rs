@@ -17,6 +17,11 @@ impl PageReply {
         Self::new(move |answer| responder.respond(answer))
     }
 
+    #[cfg(test)]
+    pub fn nowhere() -> Self {
+        Self(None)
+    }
+
     fn new(reply: impl FnOnce(Answer) + Send + 'static) -> Self {
         Self(Some(Box::new(reply)))
     }
