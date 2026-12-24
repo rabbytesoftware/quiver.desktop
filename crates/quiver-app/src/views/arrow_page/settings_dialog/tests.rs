@@ -6,15 +6,15 @@ use quiver_state::core_api::Method;
 use quiver_state::domain::{ArrowState, ConsentPermission, RuntimeUpdate};
 use quiver_state::listeners::Listeners;
 use quiver_state::saved_settings::{MemorySecrets, MemorySettingsFile, SavedArrow, SavedSettings};
-use quiver_ui::install_menu;
+use quiver_ui::{install_menu, AlertAnswer};
 use serde_json::json;
 
 use super::testing::{
     dialog_of, is_changed, is_open, save, turn_to, type_in, ALONE, APPLY, CANCEL, HOST,
 };
 use super::*;
+use crate::views::alert_in_hand::AlertInHand;
 use crate::views::arrow_page::testing::{follow, path_of, serve, shown, shown_saving, Rig};
-use crate::views::removal::CONFIRM;
 use crate::views::starting::testing::{
     press, press_key, wait_for, PicksTheLast, GAME, UNINSTALL_GAME,
 };
@@ -113,10 +113,11 @@ async fn an_arrow_that_is_not_installed_leaves_the_library_from_the_dialog(
     let mut rig = shown(&ALONE, absent, cx).await;
     becomes(&rig, ArrowState::Absent);
     turn_to(&mut rig, SettingsSection::General);
+    let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
     press(rig.window, REMOVE);
     assert!(!is_open(&rig));
     assert_eq!(rig.core.calls_to(Method::Delete, &path_of(GAME)), 0);
-    press(rig.window, CONFIRM);
+    alert.answer(AlertAnswer::Go, rig.window);
     rig.core.wait_call(Method::Delete, &path_of(GAME)).await;
 }
 
@@ -126,8 +127,9 @@ async fn an_arrow_that_cannot_be_uninstalled_can_be_removed(cx: &mut TestAppCont
     let mut rig = shown(&ALONE, stuck, cx).await;
     turn_to(&mut rig, SettingsSection::General);
     assert!(rig.window.debug_bounds(UNINSTALL).is_some());
+    let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
     press(rig.window, REMOVE);
-    press(rig.window, CONFIRM);
+    alert.answer(AlertAnswer::Go, rig.window);
     rig.core.wait_call(Method::Delete, &path_of(GAME)).await;
 }
 
@@ -168,8 +170,9 @@ async fn remove_from_library_empties_the_keychain(cx: &mut TestAppContext) {
     let (rig, _listeners) = with_a_secret("absent", &secrets, cx).await;
     rig.core
         .route_status(Method::Delete, &path_of(GAME), 204, None);
+    let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
     press(rig.window, REMOVE);
-    press(rig.window, CONFIRM);
+    alert.answer(AlertAnswer::Go, rig.window);
     rig.core.wait_call(Method::Delete, &path_of(GAME)).await;
     let library = rig.core.wait_stream("/v0/arrow", 0).await;
     let saved = settings_of(&rig);
@@ -216,8 +219,9 @@ async fn an_arrow_installed_behind_the_open_dialog_is_not_removed(cx: &mut TestA
     becomes(&rig, ArrowState::Absent);
     turn_to(&mut rig, SettingsSection::General);
     serve(&rig.core, GAME, json!({}));
+    let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
     press(rig.window, REMOVE);
-    press(rig.window, CONFIRM);
+    alert.answer(AlertAnswer::Go, rig.window);
     let tries = rig
         .app
         .read_with(rig.window, |model, _| model.services.starts.tries().clone());

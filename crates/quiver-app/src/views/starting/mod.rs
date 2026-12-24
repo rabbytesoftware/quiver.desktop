@@ -7,7 +7,7 @@ pub(crate) mod testing;
 
 use std::rc::Rc;
 
-use gpui::{App, Context, Entity};
+use gpui::{App, Context, Entity, Window};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::{StartAnswer, StartRequest};
 use quiver_state::arrow_details::removal::Removal;
@@ -34,10 +34,11 @@ pub fn remove(
     app: &Entity<AppModel>,
     namespace: &str,
     removal: Removal,
+    window: &mut Window,
     cx: &mut App,
 ) {
     let from = AskedFrom::page_of(app.read(cx));
-    remove_from(app, namespace, removal, from, cx);
+    remove_from(app, namespace, removal, from, window, cx);
 }
 
 pub fn start(

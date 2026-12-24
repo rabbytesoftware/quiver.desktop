@@ -1,3 +1,4 @@
+mod alert;
 mod words;
 
 use std::rc::Rc;
@@ -9,7 +10,8 @@ use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
 use quiver_state::i18n::Params;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    ActiveQuiver, Button, ButtonTone, Dialog, DialogFooter, DialogHeader, DialogPanel, DialogTitle,
+    ask_first, ActiveQuiver, Button, ButtonTone, Dialog, DialogFooter, DialogHeader, DialogPanel,
+    DialogTitle,
 };
 
 use crate::model::AppModel;
@@ -29,7 +31,21 @@ struct RemovalDialog {
     on_yes: OnYes,
 }
 
-pub fn open(
+pub fn ask(
+    app: &Entity<AppModel>,
+    question: RemovalQuestion,
+    on_yes: impl Fn(&mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if question.extensions.is_empty() {
+        let request = alert::alert(&question, &app.read(cx).translator);
+        return ask_first(request, move |_, cx| on_yes(cx), window, cx);
+    }
+    app.update(cx, |model, cx| open(model, question, on_yes, cx));
+}
+
+fn open(
     model: &mut AppModel,
     question: RemovalQuestion,
     on_yes: impl Fn(&mut App) + 'static,
@@ -90,10 +106,8 @@ impl Render for RemovalDialog {
         let arrow = Params::new().with("name", self.question.arrow.as_str());
         let title = tr.t_with(words.title, &arrow);
         let names = self.question.extensions.join(NAMES);
-        let extensions = (!names.is_empty()).then(|| {
-            let named = Params::new().with("extensions", names);
-            tr.t_with(words.extensions, &named)
-        });
+        let named = Params::new().with("extensions", names);
+        let extensions = tr.t_with(words.extensions, &named);
         let deletes = words.deletes.map(|line| tr.t(line));
         let said = div()
             .flex()
@@ -101,7 +115,7 @@ impl Render for RemovalDialog {
             .gap(px(BETWEEN_LINES))
             .text_color(cx.quiver().palette.muted_foreground)
             .children(deletes)
-            .children(extensions);
+            .child(extensions);
         let app = self.app.clone();
         Dialog::new(REMOVAL_MODAL)
             .open(true)

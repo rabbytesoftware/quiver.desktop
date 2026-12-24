@@ -1,83 +1,133 @@
-use gpui::{TestAppContext, VisualTestContext};
+use gpui::{Empty, TestAppContext, VisualTestContext};
 use quiver_state::arrow_details::removal::Removal;
 use quiver_state::core_api::{FakeCoreApi, Method};
+use quiver_ui::{AlertAnswer, AlertRequest, AlertRole};
 
 use super::*;
+use crate::views::alert_in_hand::AlertInHand;
 use crate::views::starting;
 use crate::views::starting::testing::{
-    core_app, is_not_installed, keep, press, ModalsOf, GAME, GAME_PATH, UNINSTALL_GAME,
+    core_app, is_not_installed, keep, press, wait_for, ModalsOf, GAME, GAME_PATH, UNINSTALL_GAME,
 };
 
 const MAPS: &str = "github.com/acme/maps@stable";
 const WITH_MAPS: &[(&str, Option<&str>)] = &[(GAME, None), (MAPS, Some(GAME))];
+const ALONE: &[(&str, Option<&str>)] = &[(GAME, None)];
 const OTHER_HOST: &str = "studio";
+
+struct Asking<'a> {
+    app: Entity<AppModel>,
+    core: FakeCoreApi,
+    alert: AlertInHand,
+    window: &'a mut VisualTestContext,
+}
 
 fn asking<'a>(
     rows: &[(&str, Option<&str>)],
     removal: Removal,
     cx: &'a mut TestAppContext,
-) -> (Entity<AppModel>, FakeCoreApi, &'a mut VisualTestContext) {
+) -> Asking<'a> {
     let (app, core) = core_app(cx);
+    let alert = cx.update(AlertInHand::install);
     app.update(cx, |model, _| keep(model, rows));
-    cx.update(|cx| starting::remove(&app, GAME, removal, cx));
+    let (_, asked) = cx.add_window_view(|_, _| Empty);
+    asked.update(|window, cx| starting::remove(&app, GAME, removal, window, cx));
     let shown = app.clone();
     let (_, window) = cx.add_window_view(move |_, _| ModalsOf(shown));
     window.run_until_parked();
-    (app, core, window)
+    Asking {
+        app,
+        core,
+        alert,
+        window,
+    }
 }
 
-fn is_asking(
-    app: &Entity<AppModel>,
-    window: &VisualTestContext,
-) -> bool {
-    app.read_with(window, |model, _| model.modals.is_open(REMOVAL_MODAL))
+impl Asking<'_> {
+    fn has_dialog(&self) -> bool {
+        self.app
+            .read_with(self.window, |model, _| model.modals.is_open(REMOVAL_MODAL))
+    }
+
+    fn go_to(
+        &self,
+        host: &str,
+    ) {
+        self.app
+            .read_with(self.window, |model, _| model.services.host.enter(host));
+    }
 }
 
 #[gpui::test]
 async fn an_app_with_extensions_is_uninstalled_only_after_a_yes(cx: &mut TestAppContext) {
-    let (app, core, window) = asking(WITH_MAPS, Removal::Uninstall, cx);
-    assert!(is_asking(&app, window));
-    assert_eq!(core.calls(), []);
-    press(window, CONFIRM);
-    assert!(!is_asking(&app, window));
-    core.wait_call(Method::Post, UNINSTALL_GAME).await;
-}
-
-async fn leaves_only_after_a_yes(
-    rows: &[(&str, Option<&str>)],
-    cx: &mut TestAppContext,
-) {
-    let (app, core, window) = asking(rows, Removal::RemoveFromLibrary, cx);
-    is_not_installed(&core);
-    assert!(is_asking(&app, window));
-    assert_eq!(core.calls(), []);
-    press(window, CONFIRM);
-    assert!(!is_asking(&app, window));
-    core.wait_call(Method::Delete, GAME_PATH).await;
+    let asked = asking(WITH_MAPS, Removal::Uninstall, cx);
+    assert_eq!((asked.has_dialog(), asked.alert.question()), (true, None));
+    assert_eq!(asked.core.calls(), []);
+    press(asked.window, CONFIRM);
+    assert!(!asked.has_dialog());
+    asked.core.wait_call(Method::Post, UNINSTALL_GAME).await;
 }
 
 #[gpui::test]
 async fn an_app_with_extensions_leaves_the_library_only_after_a_yes(cx: &mut TestAppContext) {
-    leaves_only_after_a_yes(WITH_MAPS, cx).await;
-}
-
-#[gpui::test]
-async fn an_arrow_without_extensions_leaves_the_library_only_after_a_yes(cx: &mut TestAppContext) {
-    leaves_only_after_a_yes(&[(GAME, None)], cx).await;
+    let asked = asking(WITH_MAPS, Removal::RemoveFromLibrary, cx);
+    is_not_installed(&asked.core);
+    assert_eq!((asked.has_dialog(), asked.alert.question()), (true, None));
+    assert_eq!(asked.core.calls(), []);
+    press(asked.window, CONFIRM);
+    assert!(!asked.has_dialog());
+    asked.core.wait_call(Method::Delete, GAME_PATH).await;
 }
 
 #[gpui::test]
 fn cancel_uninstalls_nothing(cx: &mut TestAppContext) {
-    let (app, core, window) = asking(WITH_MAPS, Removal::Uninstall, cx);
-    press(window, CANCEL);
-    assert!(!is_asking(&app, window));
-    assert_eq!(core.calls(), []);
+    let asked = asking(WITH_MAPS, Removal::Uninstall, cx);
+    press(asked.window, CANCEL);
+    assert!(!asked.has_dialog());
+    assert_eq!(asked.core.calls(), []);
+}
+
+#[gpui::test]
+async fn the_system_asks_before_an_arrow_leaves_the_library(cx: &mut TestAppContext) {
+    let asked = asking(ALONE, Removal::RemoveFromLibrary, cx);
+    is_not_installed(&asked.core);
+    let question = AlertRequest {
+        title: "Remove game?".into(),
+        message: "Its files and saved settings will be deleted.".into(),
+        cancel: "Cancel".into(),
+        go: "Remove".into(),
+        role: AlertRole::Destructive,
+    };
+    assert_eq!(asked.alert.question(), Some(question));
+    assert!(!asked.has_dialog());
+    assert_eq!(asked.core.calls(), []);
+    asked.alert.answer(AlertAnswer::Go, asked.window);
+    asked.core.wait_call(Method::Delete, GAME_PATH).await;
+}
+
+#[gpui::test]
+fn without_a_yes_the_arrow_stays(cx: &mut TestAppContext) {
+    let asked = asking(ALONE, Removal::RemoveFromLibrary, cx);
+    asked.alert.answer(AlertAnswer::Cancel, asked.window);
+    assert_eq!(asked.core.calls(), []);
+}
+
+#[gpui::test]
+fn a_yes_after_the_host_changed_removes_nothing(cx: &mut TestAppContext) {
+    let asked = asking(ALONE, Removal::RemoveFromLibrary, cx);
+    asked.go_to(OTHER_HOST);
+    asked.alert.answer(AlertAnswer::Go, asked.window);
+    asked.window.run_until_parked();
+    assert_eq!(asked.core.calls(), []);
 }
 
 #[gpui::test]
 async fn the_question_goes_away_with_the_host_it_was_asked_on(cx: &mut TestAppContext) {
-    let (app, core, window) = asking(WITH_MAPS, Removal::Uninstall, cx);
-    app.read_with(window, |model, _| model.services.host.enter(OTHER_HOST));
-    starting::testing::wait_for(&app, window, |model| !model.modals.is_open(REMOVAL_MODAL)).await;
-    assert_eq!(core.calls(), []);
+    let asked = asking(WITH_MAPS, Removal::Uninstall, cx);
+    asked.go_to(OTHER_HOST);
+    wait_for(&asked.app, asked.window, |model| {
+        !model.modals.is_open(REMOVAL_MODAL)
+    })
+    .await;
+    assert_eq!(asked.core.calls(), []);
 }

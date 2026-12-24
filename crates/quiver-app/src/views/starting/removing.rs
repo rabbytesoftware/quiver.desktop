@@ -1,6 +1,6 @@
 use std::future::Future;
 
-use gpui::{App, Context, Entity};
+use gpui::{App, Context, Entity, Window};
 use quiver_state::arrow_details::invoke::Starts;
 use quiver_state::arrow_details::removal::Removal as Kind;
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
@@ -55,6 +55,9 @@ impl Removal {
         model: &AppModel,
         cx: &mut Context<AppModel>,
     ) {
+        if model.services.host.id() != self.host {
+            return log::warn!("{} is on {}, which is not in use", self.arrow, self.host);
+        }
         match self.kind {
             Kind::Uninstall => {
                 let remove = |starts: Starts, host: String, arrow: String| async move {
@@ -103,25 +106,23 @@ pub fn remove_from(
     namespace: &str,
     kind: Kind,
     from: AskedFrom,
+    window: &mut Window,
     cx: &mut App,
 ) {
-    app.update(cx, |model, cx| {
-        let removal = Removal::new(model, namespace, kind, from);
-        let question = removal_question(&model.services.arrows.entries(), namespace, kind);
-        if !question.is_needed() {
-            return removal.go(model, cx);
-        }
-        let app = cx.entity();
-        let on_yes = move |cx: &mut App| {
-            app.update(cx, |model, cx| removal.clone().go(model, cx));
-        };
-        removal::open(model, question, on_yes, cx);
-    });
+    let model = app.read(cx);
+    let removal = Removal::new(model, namespace, kind, from);
+    let question = removal_question(&model.services.arrows.entries(), namespace, kind);
+    let on = app.clone();
+    let go = move |cx: &mut App| on.update(cx, |model, cx| removal.clone().go(model, cx));
+    if !question.is_needed() {
+        return go(cx);
+    }
+    removal::ask(app, question, go, window, cx);
 }
 
 #[cfg(test)]
 mod tests {
-    use gpui::TestAppContext;
+    use gpui::{Empty, TestAppContext};
     use quiver_state::core_api::Method;
 
     use super::*;
@@ -134,7 +135,8 @@ mod tests {
     #[gpui::test]
     async fn uninstalling_is_sent_for_an_arrow_without_extensions(cx: &mut TestAppContext) {
         let (app, core) = core_app(cx);
-        cx.update(|cx| remove(&app, GAME, Kind::Uninstall, cx));
+        let (_, window) = cx.add_window_view(|_, _| Empty);
+        window.update(|window, cx| remove(&app, GAME, Kind::Uninstall, window, cx));
         core.wait_call(Method::Post, UNINSTALL_GAME).await;
     }
 

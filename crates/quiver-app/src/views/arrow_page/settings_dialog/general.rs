@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, App, Div};
+use gpui::{div, App, Div, Window};
 use quiver_state::arrow_details::removal::Removal;
 use quiver_state::arrow_details::settings_dialog::Management;
 use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
@@ -27,6 +27,7 @@ impl SettingsDialog {
     fn remove(
         &self,
         removal: Removal,
+        window: &mut Window,
         cx: &mut App,
     ) {
         let arrow = self.arrow.read(cx);
@@ -35,7 +36,7 @@ impl SettingsDialog {
         };
         let (app, namespace) = (arrow.app().clone(), detail.namespace.clone());
         super::close(&app, cx);
-        starting::remove(&app, &namespace, removal, cx);
+        starting::remove(&app, &namespace, removal, window, cx);
     }
 
     fn ask_again(
@@ -72,7 +73,9 @@ impl SettingsDialog {
         let button = RowButton::Action
             .drawn(format!("{SETTINGS}.{verb}"), tr.t(label), Some(icon))
             .disabled(!is_possible)
-            .on_click(cx.listener(move |dialog, _, _, cx| dialog.remove(removal, cx)));
+            .on_click(cx.listener(move |dialog, _, window, cx| {
+                dialog.remove(removal, window, cx);
+            }));
         let row = SettingRow::new(named(name, removal, tr)).control(button);
         if is_possible {
             return row.drawn(palette);

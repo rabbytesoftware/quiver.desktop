@@ -44,13 +44,14 @@ impl SettingsDialog {
         let id = format!("{SETTINGS}.uninstall.{namespace}");
         RowButton::OfAnArrow
             .drawn(id, tr.t(keys::UNINSTALL), None)
-            .on_click(cx.listener(move |dialog, _, _, cx| {
+            .on_click(cx.listener(move |dialog, _, window, cx| {
                 let app = dialog.arrow.read(cx).app().clone();
                 starting::remove_from(
                     &app,
                     &namespace,
                     Removal::Uninstall,
                     AskedFrom::Modal(SETTINGS),
+                    window,
                     cx,
                 );
             }))
