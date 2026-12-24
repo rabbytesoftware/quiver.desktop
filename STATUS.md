@@ -1,5 +1,5 @@
-WORKING points of 22:18Z
-2026-12-24T22:19:31Z
+WORKING arrow_apps and arrow_window 25 times on b810579e
+2026-12-24T22:47:24Z
 
 The whole scenario run was at 5d595d3a. 13b77cbe changes one line of `needs_attention` after it; that scenario and all checks ran again there. The branch holds claude/atlantis-console at 39d95c0c.
 
