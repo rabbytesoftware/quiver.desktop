@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{
-    canvas, App, Context, Entity, KeystrokeEvent, MouseButton, MouseMoveEvent, MouseUpEvent,
-    Subscription, Window,
+    canvas, App, Context, Entity, KeystrokeEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, Subscription, Window,
 };
 
 use crate::views::carried_arrow::CarriedArrow;
@@ -14,7 +14,8 @@ pub(in crate::views::sidebar) fn end_listener(sidebar: Entity<Sidebar>) -> impl 
         |_, _, _| {},
         move |_, (), window, _| {
             listen_for_release(sidebar.clone(), window);
-            listen_for_a_lost_release(sidebar, window);
+            listen_for_a_lost_release(sidebar.clone(), window);
+            listen_for_another_button(sidebar, window);
         },
     )
     .absolute()
@@ -49,6 +50,28 @@ fn listen_for_a_lost_release(
     });
 }
 
+fn listen_for_another_button(
+    sidebar: Entity<Sidebar>,
+    window: &mut Window,
+) {
+    let let_go = sidebar.clone();
+    window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx: &mut App| {
+        if !phase.capture() || event.button == MouseButton::Left || !is_dragging(&sidebar, cx) {
+            return;
+        }
+        cx.stop_active_drag(window);
+        sidebar.update(cx, |sidebar, cx| sidebar.end_drag_with(event.button, cx));
+        cx.stop_propagation();
+    });
+    window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx: &mut App| {
+        if !phase.capture() || let_go.read(cx).drag.ended_with != Some(event.button) {
+            return;
+        }
+        let_go.update(cx, |sidebar, _| sidebar.drag.ended_with = None);
+        cx.stop_propagation();
+    });
+}
+
 fn is_dragging(
     sidebar: &Entity<Sidebar>,
     cx: &App,
@@ -72,6 +95,15 @@ pub(super) fn escape_listener(cx: &mut Context<Sidebar>) -> Subscription {
 }
 
 impl Sidebar {
+    fn end_drag_with(
+        &mut self,
+        button: MouseButton,
+        cx: &mut Context<Self>,
+    ) {
+        self.drag.ended_with = Some(button);
+        self.end_drag(cx);
+    }
+
     fn end_drag(
         &mut self,
         cx: &mut Context<Self>,

@@ -50,9 +50,10 @@ impl Removal {
         if services.host.id() != self.host {
             return false;
         }
-        let row = services.arrows.entry(&self.arrow);
+        let row = services.arrows.row_in_any_case(&self.arrow);
+        let listed = row.as_ref().map_or(&self.arrow, |row| &row.namespace);
         let downloads = services.downloads.of(&self.host);
-        let job = downloads.active_job(&self.arrow);
+        let job = downloads.active_job(listed);
         !is_still_offered(self.kind, asked_about, row.as_ref(), job)
     }
 
@@ -185,9 +186,15 @@ pub fn ask_and_remove(
         return;
     }
     let model = app.read(cx);
-    let removal = Removal::new(model, &detail.namespace, kind, from);
-    let entries = model.services.arrows.entries();
-    let question = removal_question(&entries, &detail.namespace, kind);
+    let arrows = &model.services.arrows;
+    let Some(row) = arrows.row_in_any_case(&detail.namespace) else {
+        return log::warn!(
+            "{} left the library before it was asked about",
+            detail.namespace
+        );
+    };
+    let removal = Removal::new(model, &row.namespace, kind, from);
+    let question = removal_question(&arrows.entries(), &row.namespace, kind);
     let on = app.clone();
     let go = move |cx: &mut App| {
         on.update(cx, |model, cx| {
@@ -201,12 +208,14 @@ pub fn ask_and_remove(
 mod tests {
     use gpui::{Empty, TestAppContext};
     use quiver_state::core_api::Method;
-    use quiver_state::domain::ConnectionStatus;
+    use quiver_state::domain::{ArrowState, ConnectionStatus};
+    use quiver_ui::AlertAnswer;
 
     use super::*;
     use crate::model::Route;
+    use crate::views::alert_in_hand::AlertInHand;
     use crate::views::starting::testing::{
-        core_app, is_not_installed, wait_for, GAME, GAME_PATH, UNINSTALL_GAME,
+        core_app, is_not_installed, keep, wait_for, GAME, GAME_PATH, UNINSTALL_GAME,
     };
 
     #[gpui::test]
@@ -277,5 +286,27 @@ mod tests {
             removal.ended(model, refused, cx);
             assert_eq!(model.route(), &Route::Home);
         });
+    }
+
+    #[gpui::test]
+    async fn a_row_in_other_capitals_is_still_found(cx: &mut TestAppContext) {
+        let alert = cx.update(AlertInHand::install);
+        let (app, core) = core_app(cx);
+        app.update(cx, |model, _| keep(model, &[(GAME, None)]));
+        let detail = ArrowDetail {
+            namespace: "GitHub.com/Acme/Game@stable".into(),
+            state: ArrowState::Ready,
+            user_installed: true,
+            ..ArrowDetail::default()
+        };
+        let (_, window) = cx.add_window_view(|_, _| Empty);
+        window.update(|window, cx| {
+            let from = AskedFrom::page_of(app.read(cx));
+            ask_and_remove(&app, detail, Kind::Uninstall, from, window, cx);
+        });
+        let title = alert.question().map(|asked| asked.title);
+        assert_eq!(title, Some("Uninstall game?".into()));
+        alert.answer(AlertAnswer::Go, window);
+        core.wait_call(Method::Post, UNINSTALL_GAME).await;
     }
 }

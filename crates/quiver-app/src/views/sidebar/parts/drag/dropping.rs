@@ -2,7 +2,7 @@ use gpui::prelude::*;
 use gpui::{App, Context, Div, DragMoveEvent, Pixels, Point, Window};
 use quiver_state::i18n::en::sidebar as keys;
 use quiver_state::i18n::{Key, Params};
-use quiver_state::library::placement::{AwaitedLanding, Landing};
+use quiver_state::library::placement::{AwaitedLanding, Dragged, Landing};
 use quiver_ui::ToastKind;
 
 use super::{Carried, CarriedFolder};
@@ -22,7 +22,8 @@ impl Sidebar {
                            event: &DragMoveEvent<CarriedArrow>,
                            _: &mut _,
                            cx: &mut Context<Self>| {
-            sidebar.carry(&Carried::from(event.drag(cx)), event);
+            let carried = sidebar.as_listed(event.drag(cx), cx);
+            sidebar.carry(&carried, event);
         };
         let carry_folder = |sidebar: &mut Self,
                             event: &DragMoveEvent<CarriedFolder>,
@@ -34,6 +35,25 @@ impl Sidebar {
             .on_drag_move(cx.listener(carry_folder))
             .on_drop(cx.listener(Self::drop_arrow))
             .on_drop(cx.listener(Self::drop_folder))
+    }
+
+    fn as_listed(
+        &self,
+        arrow: &CarriedArrow,
+        cx: &Context<Self>,
+    ) -> Carried {
+        let row = self
+            .app
+            .read(cx)
+            .services
+            .arrows
+            .row_named(&arrow.namespace);
+        let named = row.map(|row| Dragged::Arrow(row.namespace));
+        let carried = Carried::from(arrow);
+        Carried {
+            dragged: named.unwrap_or(carried.dragged),
+            ..carried
+        }
     }
 
     fn drop_folder(
@@ -107,6 +127,7 @@ impl Sidebar {
         };
         let arrows = &self.app.read(cx).services.arrows;
         if arrows.row_named(&arrow.namespace).is_some() {
+            self.put_down(self.as_listed(arrow, cx), cx);
             return self.tell(keys::ALREADY_ADDED, arrow, cx);
         }
         let (view, added) = (cx.entity(), arrow.clone());

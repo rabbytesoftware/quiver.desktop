@@ -11,7 +11,7 @@ mod rows;
 #[cfg(test)]
 mod tests;
 
-use gpui::{AnyWindowHandle, Context, Subscription, Window};
+use gpui::{AnyWindowHandle, Context, MouseButton, Pixels, Point, Subscription, Window};
 use quiver_state::library::placement::{AwaitedLanding, Dragged};
 use quiver_state::sidebar::DropMark;
 
@@ -27,6 +27,8 @@ pub(in crate::views::sidebar) use self::ending::end_listener;
 
 pub(in crate::views::sidebar) struct Drag {
     held: Option<Held>,
+    pressed_at: Point<Pixels>,
+    ended_with: Option<MouseButton>,
     mark: Option<DropMark>,
     places: RowPlaces,
     has_new_rows: bool,
@@ -42,6 +44,8 @@ impl Drag {
     ) -> Self {
         Self {
             held: None,
+            pressed_at: Point::default(),
+            ended_with: None,
             mark: None,
             places: RowPlaces::default(),
             has_new_rows: false,

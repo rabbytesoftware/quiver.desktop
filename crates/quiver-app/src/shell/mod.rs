@@ -12,14 +12,14 @@ mod window_look;
 mod worn;
 
 use gpui::prelude::*;
-use gpui::{div, px, AnyView, Context, Entity, FocusHandle, MouseButton, Render, Task, Window};
+use gpui::{div, px, AnyView, Context, Entity, FocusHandle, MouseButton, Render, Window};
 use quiver_state::sidebar::ResizeDrag;
 use quiver_theme::{FontFamily, TypeScale};
 use quiver_ui::ActiveQuiver;
 
 use crate::demo::Scenario;
 use crate::model::{AppModel, Route};
-use crate::views::carried_arrow::CarriedArrow;
+use crate::views::carried_arrow::{CarriedArrow, LeftOnPage};
 use crate::views::console::ConsoleDock;
 use crate::views::sidebar::{HostsRail, Sidebar};
 use crate::window::buttons_of;
@@ -39,7 +39,7 @@ pub struct AppShell {
     focused: Option<FocusHandle>,
     page: Option<(Route, AnyView)>,
     resizing: Option<ResizeDrag>,
-    asking: Option<Task<()>>,
+    left_on_page: LeftOnPage,
 }
 
 impl AppShell {
@@ -67,7 +67,7 @@ impl AppShell {
             focused: None,
             page: None,
             resizing: None,
-            asking: None,
+            left_on_page: LeftOnPage::default(),
         }
     }
 
@@ -108,9 +108,7 @@ impl AppShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(asking) = arrow.leave_on_page(&self.app, window, cx) {
-            self.asking = Some(asking);
-        }
+        self.left_on_page.take(arrow, &self.app, window, cx);
     }
 
     fn page_column(

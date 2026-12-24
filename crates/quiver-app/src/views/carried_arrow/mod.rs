@@ -13,6 +13,7 @@ use self::in_the_air::InTheAir;
 pub use carried_from::CarriedFrom;
 pub use carried_row::CarriedRow;
 pub use in_hand::in_hand;
+pub use left_on_page::LeftOnPage;
 
 #[derive(Clone)]
 pub struct CarriedArrow {

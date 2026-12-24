@@ -1,4 +1,6 @@
-use gpui::{point, px, size, TestAppContext, VisualTestContext};
+use gpui::{
+    point, px, size, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext,
+};
 use quiver_state::domain::LOCAL_CONNECTION_ID;
 use quiver_state::library::tree::{Folder, TreeNode};
 use quiver_state::sidebar::DropMark;
@@ -6,7 +8,7 @@ use quiver_state::sidebar::DropMark;
 use super::hand::{at, carry, is_at_rest, let_go, mark_in, move_to};
 use crate::model::Route;
 use crate::views::sidebar::testing::{
-    open, record, tree_of, APP, FOLDER, OLD_FOLDER, OTHER, THEME,
+    let_it_fold, open, record, tree_of, APP, FOLDER, OLD_FOLDER, OTHER,
 };
 
 const APP_ROW: &str = "sidebar.row.github.com/acme/app";
@@ -27,9 +29,9 @@ fn folder(arrows: &[&str]) -> TreeNode {
 
 #[gpui::test]
 fn an_arrow_lands_where_the_mark_is(cx: &mut TestAppContext) {
-    let (above, below) = (
+    let (above, after_fold) = (
         |row: &str| DropMark::Above(row.into()),
-        |row: &str| DropMark::Below(row.into()),
+        |row: &str| DropMark::AfterFold(row.into()),
     );
     for (over, along, mark, expected) in [
         (
@@ -47,12 +49,12 @@ fn an_arrow_lands_where_the_mark_is(cx: &mut TestAppContext) {
         (
             FOLDER_ROW,
             0.9,
-            below(THEME),
+            after_fold(FOLDER),
             vec![folder(&[APP]), TreeNode::arrow(OTHER)],
         ),
         (APP_ROW, 0.4, above(APP), vec![folder(&[OTHER, APP])]),
-        (APP_ROW, 0.6, below(THEME), vec![folder(&[APP, OTHER])]),
-        (THEME_ROW, 0.1, below(THEME), vec![folder(&[APP, OTHER])]),
+        (APP_ROW, 0.6, after_fold(APP), vec![folder(&[APP, OTHER])]),
+        (THEME_ROW, 0.1, after_fold(APP), vec![folder(&[APP, OTHER])]),
     ] {
         let mut cx = cx.clone();
         let (app, sidebar, cx) = open(&mut cx);
@@ -123,6 +125,35 @@ fn a_press_that_hardly_moves_is_still_a_click(cx: &mut TestAppContext) {
     let_go(to, cx);
     assert_eq!(tree_of(&app, cx), before);
     app.read_with(cx, |app, _| assert_eq!(app.route(), &Route::arrow(OTHER)));
+}
+
+fn flick(
+    from: Point<Pixels>,
+    to: Point<Pixels>,
+    cx: &mut VisualTestContext,
+) {
+    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    move_to(to, cx);
+    let_go(to, cx);
+}
+
+#[gpui::test]
+fn a_flick_of_one_move_is_a_drag_and_never_a_click(cx: &mut TestAppContext) {
+    let (app, sidebar, cx) = open(cx);
+    let end = at(OTHER_ROW, 0.5, cx) + point(px(0.0), px(80.0));
+    flick(at(APP_ROW, 0.5, cx), end, cx);
+    assert_eq!(
+        tree_of(&app, cx).nodes,
+        [folder(&[]), TreeNode::arrow(OTHER), TreeNode::arrow(APP)]
+    );
+    let_it_fold(cx);
+    flick(at(FOLDER_ROW, 0.5, cx), end, cx);
+    assert_eq!(
+        tree_of(&app, cx).nodes,
+        [TreeNode::arrow(OTHER), TreeNode::arrow(APP), folder(&[])]
+    );
+    app.read_with(cx, |app, _| assert_eq!(app.route(), &Route::Home));
+    assert!(is_at_rest(&sidebar, cx));
 }
 
 fn draw_frames(

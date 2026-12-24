@@ -1,10 +1,10 @@
 use gpui::prelude::*;
-use gpui::{div, px, Context, Entity, Task, Window};
+use gpui::{div, px, Context, Entity, Window};
 use quiver_state::domain::LOCAL_CONNECTION_ID;
 use quiver_ui::ArrowIcon;
 
 use crate::model::AppModel;
-use crate::views::carried_arrow::CarriedArrow;
+use crate::views::carried_arrow::{CarriedArrow, LeftOnPage};
 use crate::views::sidebar::Sidebar;
 
 pub const CARD: &str = "card-beside";
@@ -17,7 +17,7 @@ pub struct CardBeside {
     pub sidebar: Entity<Sidebar>,
     pub arrow: &'static str,
     pub name: &'static str,
-    pub asking: Option<Task<()>>,
+    pub left: LeftOnPage,
 }
 
 impl Render for CardBeside {
@@ -34,7 +34,7 @@ impl Render for CardBeside {
             .size(px(PLACE))
             .on_drag(carried, CarriedArrow::lift);
         let left = cx.listener(|beside, arrow: &CarriedArrow, window, cx| {
-            beside.asking = arrow.leave_on_page(&beside.app, window, cx);
+            beside.left.take(arrow, &beside.app, window, cx);
         });
         let page = div()
             .debug_selector(|| PAGE.into())

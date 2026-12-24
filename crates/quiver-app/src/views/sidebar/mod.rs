@@ -13,7 +13,9 @@ mod tests;
 mod tree;
 
 use gpui::prelude::*;
-use gpui::{div, App, Context, Div, Entity, MouseButton, Render, Subscription, Task, Window};
+use gpui::{
+    div, App, Context, Div, Entity, MouseButton, MouseDownEvent, Render, Subscription, Task, Window,
+};
 use quiver_state::library::tree::LibraryTree;
 use quiver_ui::{ActiveQuiver, MenuPlace};
 
@@ -165,7 +167,10 @@ impl Render for Sidebar {
             .flex_col()
             .overflow_hidden()
             .text_color(ink)
-            .capture_any_mouse_down(cx.listener(|sidebar, _, _, _| sidebar.grip.let_go()));
+            .capture_any_mouse_down(cx.listener(|sidebar, event: &MouseDownEvent, _, _| {
+                sidebar.grip.let_go();
+                sidebar.press(event.position);
+            }));
         if self.is_resting(cx) {
             return self.at_first_launch(moving_the_window(area, cx), window, cx);
         }

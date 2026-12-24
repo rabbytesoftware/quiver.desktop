@@ -9,12 +9,13 @@ use serde_json::json;
 use super::card_beside::{CardBeside, CARD, PAGE};
 use super::hand::{at, carry, is_at_rest, let_go};
 use crate::model::AppModel;
+use crate::views::carried_arrow::LeftOnPage;
 use crate::views::sidebar::testing::record;
 use crate::views::sidebar::Sidebar;
 use crate::views::starting::testing::{core_app, GAME, GAME_PATH};
 use crate::window::testing::rooted;
 
-const GAME_IN_THE_LIST: &str = "sidebar.row.github.com/acme/game@stable";
+pub const ROW_OF_GAME: &str = "sidebar.row.github.com/acme/game@stable";
 
 pub struct Rig<'a> {
     pub app: Entity<AppModel>,
@@ -57,7 +58,7 @@ impl<'a> Rig<'a> {
         let (beside, cx) = rooted(cx, move |window, cx| CardBeside {
             sidebar: cx.new(|cx| Sidebar::new(model.clone(), window, cx)),
             app: model,
-            asking: None,
+            left: LeftOnPage::default(),
             arrow,
             name,
         });
@@ -82,7 +83,14 @@ impl<'a> Rig<'a> {
     }
 
     pub fn leave_the_row_on_the_page(&mut self) {
-        let (from, to) = (at(GAME_IN_THE_LIST, 0.5, self.cx), at(PAGE, 0.5, self.cx));
+        self.leave_on_the_page(ROW_OF_GAME);
+    }
+
+    pub fn leave_on_the_page(
+        &mut self,
+        row: &'static str,
+    ) {
+        let (from, to) = (at(row, 0.5, self.cx), at(PAGE, 0.5, self.cx));
         carry(from, to, self.cx);
         let_go(to, self.cx);
         assert!(is_at_rest(&self.sidebar, self.cx));

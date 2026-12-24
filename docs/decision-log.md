@@ -734,6 +734,9 @@ dashed place of an empty library.
 - A row dropped on the page is always asked about, also for an uninstall that Settings doesn't ask about, because a drop
   is easily made by accident. After an uninstall that failed, the question is the uninstall again. A yes counts only
   while the arrow still allows that removal.
+- A press of another button ends a drag, and the release of that button does nothing, or it would open a menu.
+- A card whose arrow is in the library already moves its row to where it is dropped, and the toast says that it was there.
+- Quiver knows a row whose repository is written in other capitals. The capitals of a version count.
 - The way back to a drag that nobody ended is the next move without a pressed button: a release outside the window isn't
   told on every system.
 

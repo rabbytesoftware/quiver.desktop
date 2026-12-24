@@ -41,7 +41,13 @@ pub(super) fn add_folder_rows(
         folder.rows_inside(),
         inside.finish(),
     );
-    rows.add_fold(shown, fold);
+    match drawn.is_still {
+        true => rows.add_fold(shown, fold),
+        false => rows.add_fold(
+            shown,
+            drawn.sidebar.drag.on_fold_of_folder(fold, &folder.id),
+        ),
+    }
 }
 
 fn folder_row(

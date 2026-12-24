@@ -1,7 +1,8 @@
-use gpui::{point, px, Modifiers, TestAppContext, VisualTestContext};
+use gpui::{point, px, Modifiers, MouseButton, TestAppContext, VisualTestContext};
 use quiver_state::sidebar::DropMark;
 
 use super::hand::{at, carry, is_at_rest, let_go, mark_in};
+use crate::views::menus::testing::{right_click, MenuInHand};
 use crate::views::sidebar::testing::{open, record, tree_of, APP, FOLDER, OTHER};
 
 const FOLDER_ROW: &str = "sidebar.folder.folder-1";
@@ -100,6 +101,23 @@ fn a_row_that_is_added_during_the_drag_moves_the_mark_to_what_is_under_the_point
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     assert_eq!(mark_in(&sidebar, cx), Some(DropMark::Above(NEW.into())));
+}
+
+#[gpui::test]
+fn a_right_click_ends_the_drag_and_opens_no_menu(cx: &mut TestAppContext) {
+    let menu = cx.update(MenuInHand::install);
+    let (app, sidebar, cx) = open(cx);
+    let before = tree_of(&app, cx);
+    let over = at(FOLDER_ROW, 0.1, cx);
+    carry(at(OTHER_ROW, 0.5, cx), over, cx);
+    cx.simulate_mouse_down(over, MouseButton::Right, Modifiers::none());
+    assert!(is_at_rest(&sidebar, cx));
+    cx.simulate_mouse_up(over, MouseButton::Right, Modifiers::none());
+    let_go(over, cx);
+    assert_eq!(tree_of(&app, cx), before);
+    assert_eq!(menu.labels(), Vec::<String>::new());
+    right_click(FOLDER_ROW, cx);
+    assert_eq!(menu.labels(), ["Rename", "New folder", "Remove folder"]);
 }
 
 #[gpui::test]

@@ -6,12 +6,21 @@ use super::{Carried, Held};
 use crate::views::sidebar::Sidebar;
 
 impl Sidebar {
+    pub(in crate::views::sidebar) fn press(
+        &mut self,
+        at: Point<Pixels>,
+    ) {
+        self.drag.pressed_at = at;
+    }
+
     pub(super) fn take_up(
         &mut self,
         carried: Carried,
         window: &Window,
     ) {
-        self.drag.held = Some(Held::at(carried, window.mouse_position()));
+        let mut held = Held::pressed(carried, self.drag.pressed_at);
+        held.move_to(window.mouse_position());
+        self.drag.held = Some(held);
     }
 
     pub(super) fn carry<T>(
@@ -25,7 +34,7 @@ impl Sidebar {
             .held
             .take()
             .filter(|held| &held.carried == carried);
-        let mut held = held.unwrap_or_else(|| Held::at(carried.clone(), at));
+        let mut held = held.unwrap_or_else(|| Held::pressed(carried.clone(), at));
         held.move_to(at);
         self.drag.held = Some(held);
     }

@@ -1,20 +1,26 @@
+use std::sync::Arc;
+
 use gpui::{point, px, TestAppContext};
-use quiver_state::core_api::Method;
+use quiver_state::core_api::{ApiResult, Method};
 use quiver_state::domain::{ArrowState, LOCAL_CONNECTION_ID};
 use quiver_state::library::tree::{Folder, TreeNode};
 use quiver_ui::{AlertAnswer, AlertRequest, AlertRole};
 use serde_json::json;
+use tokio::sync::Semaphore;
 
 use super::card_beside::{CARD, PAGE};
 use super::hand::{at, carry, is_at_rest, let_go};
-use super::rig::{catalog, Rig};
+use super::rig::{catalog, Rig, ROW_OF_GAME};
 use crate::views::alert_in_hand::AlertInHand;
+use crate::views::sidebar::testing::record;
 use crate::views::starting::testing::{
     is_not_installed, wait_for, GAME, GAME_PATH, UNINSTALL_GAME,
 };
 
 const NEW: &str = "github.com/acme/new";
 const NEW_ROW: &str = "github.com/acme/new@stable";
+const ROW_OF_NEW: &str = "sidebar.row.github.com/acme/new@stable";
+const NEW_ROW_PATH: &str = "/v0/arrow/github.com%2Facme%2Fnew%40stable";
 const NEW_PATH: &str = "/v0/arrow/github.com%2Facme%2Fnew";
 const NEW_MANIFEST: &str = "/v0/arrow/github.com%2Facme%2Fnew/manifest";
 const ANOTHER_HOST: &str = "lab";
@@ -65,15 +71,60 @@ async fn a_card_adds_its_arrow_where_it_is_dropped(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_card_of_the_library_moves_nothing(cx: &mut TestAppContext) {
+fn a_card_of_the_library_moves_its_row_and_says_so(cx: &mut TestAppContext) {
     let mut rig = Rig::new("github.com/acme/game", "Game", cx);
-    let before = rig.nodes();
+    assert_eq!(rig.nodes(), [folder(&[]), TreeNode::arrow(GAME)]);
     rig.drop_card_at(FOLDER_ROW);
     assert_eq!(
         rig.toast().as_deref(),
         Some("Game is already in your Library.")
     );
-    assert_eq!((rig.nodes(), rig.core.calls()), (before, Vec::new()));
+    assert_eq!(rig.nodes(), [folder(&[GAME])]);
+    assert_eq!(rig.core.calls(), Vec::new());
+}
+
+#[gpui::test]
+async fn each_row_left_on_the_page_is_asked_about_once(cx: &mut TestAppContext) {
+    let alert = cx.update(AlertInHand::install);
+    let mut rig = Rig::new(NEW, "New", cx);
+    rig.app.read_with(rig.cx, |app, _| {
+        catalog(app, &[GAME, NEW_ROW]);
+        let named = [record(GAME, "Game"), record(NEW_ROW, "New")];
+        app.services.arrows.set_catalog(&named);
+    });
+    rig.cx.run_until_parked();
+    let answers = Arc::new(Semaphore::new(0));
+    for (path, namespace) in [(GAME_PATH, GAME), (NEW_ROW_PATH, NEW_ROW)] {
+        let answers = answers.clone();
+        rig.core.route_fn(Method::Get, path, move |_| {
+            let answers = answers.clone();
+            async move {
+                answers.acquire().await.unwrap().forget();
+                let data = json!({
+                    "namespace": namespace, "name": namespace, "description": "",
+                    "tags": null, "state": "absent", "user_installed": true
+                });
+                Ok(ApiResult {
+                    status: 200,
+                    data: Some(data),
+                })
+            }
+        });
+    }
+    for row in [ROW_OF_GAME, ROW_OF_GAME, ROW_OF_NEW] {
+        rig.leave_on_the_page(row);
+    }
+    answers.add_permits(3);
+    let mut asked = Vec::new();
+    for _ in 0..2 {
+        alert.asked().await;
+        asked.push(alert.question().unwrap().title.to_string());
+        alert.answer(AlertAnswer::Cancel, rig.cx);
+    }
+    asked.sort();
+    assert_eq!(asked, ["Remove Game?", "Remove New?"]);
+    rig.cx.run_until_parked();
+    assert_eq!(alert.question(), None);
 }
 
 #[gpui::test]

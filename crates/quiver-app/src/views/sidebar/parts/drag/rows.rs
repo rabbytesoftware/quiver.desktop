@@ -1,8 +1,8 @@
 use gpui::prelude::*;
-use gpui::{Context, SharedString};
+use gpui::{div, Context, Div, SharedString};
 use quiver_state::library::placement::{Dragged, DropTarget};
 use quiver_state::sidebar::{ArrowRow, DropMark, FolderRow};
-use quiver_ui::{ArrowIcon, DropLine, IconName, RowLook, RowTree, TreeRow};
+use quiver_ui::{ArrowIcon, DropLine, IconName, RowFold, RowLook, RowTree, TreeRow};
 
 use super::{Carried, CarriedFolder, Drag};
 use crate::views::carried_arrow::CarriedArrow;
@@ -33,6 +33,30 @@ impl Drag {
         self.marked(row, &folder.id)
             .dragged(self.is_lifted(&Dragged::Folder(folder.id.clone())))
             .child(self.places.note_row(folder.drop_target(), TOP))
+    }
+
+    pub fn on_fold_of_folder(
+        &self,
+        fold: RowFold,
+        folder: &str,
+    ) -> Div {
+        let is_dragged = self.is_lifted(&Dragged::Folder(folder.to_owned()));
+        self.after_fold(fold.dragged(is_dragged), folder)
+    }
+
+    pub fn after_fold(
+        &self,
+        fold: RowFold,
+        key: &str,
+    ) -> Div {
+        let is_marked = self.mark == Some(DropMark::AfterFold(key.to_owned()));
+        let line = is_marked.then(|| div().relative().child(DropLine::between_rows()));
+        div()
+            .flex()
+            .flex_none()
+            .flex_col()
+            .child(fold)
+            .children(line)
     }
 
     pub fn on_empty_slot(

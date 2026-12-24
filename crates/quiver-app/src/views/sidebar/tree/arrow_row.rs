@@ -37,7 +37,15 @@ pub(super) fn arrow_rows(
         arrow.extensions.len(),
         extensions,
     );
-    vec![row, fold.into_any_element()]
+    let fold = match drawn.is_still {
+        true => fold.into_any_element(),
+        false => {
+            let drag = &drawn.sidebar.drag;
+            drag.after_fold(fold, &arrow.entry.namespace)
+                .into_any_element()
+        }
+    };
+    vec![row, fold]
 }
 
 fn arrow_row(
