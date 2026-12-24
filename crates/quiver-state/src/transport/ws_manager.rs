@@ -27,6 +27,17 @@ struct Subscribers {
     list: Vec<(u64, Callback)>,
 }
 
+impl Subscribers {
+    fn add(
+        &mut self,
+        callback: Callback,
+    ) -> u64 {
+        self.next_id += 1;
+        self.list.push((self.next_id, callback));
+        self.next_id
+    }
+}
+
 struct Channel {
     subscribers: Arc<Mutex<Subscribers>>,
     cancel: watch::Sender<bool>,
@@ -103,34 +114,37 @@ impl WsManager {
         callback: impl Fn(&Value) + Send + Sync + 'static,
     ) -> Subscription {
         let mut channels = lock(&self.channels);
-        let channel = channels.entry(endpoint.to_string()).or_insert_with(|| {
-            let subscribers: Arc<Mutex<Subscribers>> = Arc::default();
-            let (cancel, cancelled) = watch::channel(false);
-            tokio::spawn(run_channel(
-                self.api.clone(),
-                endpoint.to_string(),
-                subscribers.clone(),
-                cancelled,
-            ));
-            Channel {
-                subscribers,
-                cancel,
-            }
-        });
-        let subscribers = channel.subscribers.clone();
-        let id = {
-            let mut subs = lock(&subscribers);
-            subs.next_id += 1;
-            let id = subs.next_id;
-            subs.list.push((id, Arc::new(callback)));
-            id
-        };
+        let open = channels.get(endpoint);
+        let subscribers = open.map_or_else(Arc::default, |channel| channel.subscribers.clone());
+        let id = lock(&subscribers).add(Arc::new(callback));
+        if open.is_none() {
+            let channel = self.open_channel(endpoint, subscribers.clone());
+            channels.insert(endpoint.to_string(), channel);
+        }
         Subscription {
             channels: self.channels.clone(),
             endpoint: endpoint.to_string(),
             subscribers,
             id,
             done: false,
+        }
+    }
+
+    fn open_channel(
+        &self,
+        endpoint: &str,
+        subscribers: Arc<Mutex<Subscribers>>,
+    ) -> Channel {
+        let (cancel, cancelled) = watch::channel(false);
+        tokio::spawn(run_channel(
+            self.api.clone(),
+            endpoint.to_string(),
+            subscribers.clone(),
+            cancelled,
+        ));
+        Channel {
+            subscribers,
+            cancel,
         }
     }
 }

@@ -143,12 +143,14 @@ mod tests {
                 json!({"type": "log", "msg": "x"}),
                 r#"{"type":"log","msg":"x"}"#,
             ),
+            (
+                json!({"type": "log", "seq": -1, "msg": "x"}),
+                r#"{"type":"log","seq":-1,"msg":"x"}"#,
+            ),
             (json!({"type": "gap"}), r#"{"type":"gap"}"#),
             (json!({"nope": 1}), r#"{"nope":1}"#),
         ] {
             assert_eq!(parse_log_frame(&frame), LogFrame::Raw(text.into()));
         }
-        let below_nought = json!({"type": "log", "seq": -1, "msg": "x"});
-        assert!(matches!(parse_log_frame(&below_nought), LogFrame::Raw(_)));
     }
 }
