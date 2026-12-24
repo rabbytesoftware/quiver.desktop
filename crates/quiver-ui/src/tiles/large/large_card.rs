@@ -17,6 +17,7 @@ use crate::style::ids::child_id;
 use crate::style::palette::hsla;
 use crate::style::pressable::{ClickFn, Pressable};
 use crate::text::tracked_text::TrackedText;
+use crate::text::wrapped_text::wrapping_box;
 use crate::tiles::large::banner_notice::BannerNotice;
 use crate::tiles::large::ground::ground;
 use crate::tiles::large::large_art::LargeArt;
@@ -158,7 +159,7 @@ impl LargeCard {
             .items_center()
             .gap(px(TITLE_ICON_GAP * size))
             .children(icon)
-            .child(marked(&self.id, "name").min_w_0().child(name))
+            .child(marked(&self.id, "name").child(name))
     }
 
     fn words(self) -> Div {
@@ -291,7 +292,7 @@ fn marked(
     part: &'static str,
 ) -> Div {
     let selector = format!("{id}.{part}");
-    div().debug_selector(move || selector)
+    wrapping_box().debug_selector(move || selector)
 }
 
 pub(super) fn naming(

@@ -1,5 +1,6 @@
+use gpui::prelude::*;
 use gpui::{
-    point, px, size, App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId,
+    div, point, px, size, App, AvailableSpace, Bounds, Div, Element, ElementId, GlobalElementId,
     InspectorElementId, IntoElement, LayoutId, Pixels, Size, Style, Window,
 };
 
@@ -118,6 +119,10 @@ impl Element for WrappedText {
     }
 }
 
+pub(crate) fn wrapping_box() -> Div {
+    div().flex().flex_col().min_w_0()
+}
+
 fn rounded(width: Pixels) -> Pixels {
     width + ROUNDING
 }
@@ -138,8 +143,7 @@ mod tests {
     use std::cell::Cell;
     use std::rc::Rc;
 
-    use gpui::prelude::*;
-    use gpui::{black, div, Context, Div, TestAppContext};
+    use gpui::{black, Context, TestAppContext};
 
     use super::*;
 
@@ -216,7 +220,26 @@ mod tests {
         }
     }
 
+    type Around = fn(Div) -> Div;
+
+    const ALONE: Around = |title| {
+        let words = div().w(px(ROOM)).flex().flex_col();
+        words.child(title).child("below")
+    };
+    const BESIDE_A_BANNER: Around = |title| {
+        let line = "a description that is long enough for two rows beside a banner";
+        let line = TrackedText::new(line, SMALLEST, SMALLEST, 0.0, black()).wrap();
+        let words = div().flex().flex_col().flex_1().min_w_0();
+        let words = words.child(title).child(wrapping_box().child(line));
+        let banner = div().flex_none().w(px(ROOM)).h(px(ROOM));
+        let card = div().flex().w_full().child(words).child(banner);
+        let card = div().w_full().max_w(px(2.0 * ROOM)).child(card);
+        let page = div().flex().flex_col().flex_1().min_w_0().child(card);
+        div().flex().size_full().child(page)
+    };
+
     struct Names {
+        around: Around,
         name: &'static str,
         size: f32,
         place: Rc<Cell<Bounds<Pixels>>>,
@@ -237,7 +260,7 @@ mod tests {
                 .flex()
                 .items_center()
                 .on_children_prepainted(move |places, _, _| kept.set(places[0]))
-                .child(div().min_w_0().child(watched))
+                .child(wrapping_box().child(watched))
         }
     }
 
@@ -247,27 +270,26 @@ mod tests {
             _: &mut Window,
             _: &mut Context<Self>,
         ) -> impl IntoElement {
-            div()
-                .w(px(ROOM))
-                .flex()
-                .flex_col()
-                .child(self.title())
-                .child("below")
+            (self.around)(self.title())
         }
     }
 
     #[gpui::test]
     fn the_rows_that_are_painted_have_their_place(cx: &mut TestAppContext) {
-        for name in [
+        const NAMES: [&str; 3] = [
             "Terraria Server",
             "Minecraft Server Of The North",
             "Grafana",
-        ] {
+        ];
+        let cards = [ALONE, BESIDE_A_BANNER];
+        let shown = NAMES.map(|name| cards.map(|around| (name, around)));
+        for (name, around) in shown.into_iter().flatten() {
             for step in 0..SIZES {
                 let size = SMALLEST + STEP * step as f32;
                 let (place, kept) = (Rc::new(Cell::default()), Rc::new(Cell::default()));
                 let rows = Rc::new(Cell::new(0));
                 let shown = Names {
+                    around,
                     name,
                     size,
                     place: place.clone(),
