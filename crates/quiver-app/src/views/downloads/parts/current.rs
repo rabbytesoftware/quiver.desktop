@@ -4,7 +4,7 @@ use quiver_state::downloads::{share_of, CardStage, DownloadCard, DropTarget};
 use quiver_state::i18n::format::format_percent;
 use quiver_state::tile::build_tile;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, DotBar, LargeCard, LargeCardFit};
+use quiver_ui::{ActiveQuiver, ArtLook, DotBar, LargeCard, LargeCardFit};
 
 use super::banner_buttons::banner_button;
 use crate::views::banner_controls::BannerControls;
@@ -13,6 +13,7 @@ use crate::views::downloads::{DownloadsView, WIDEST};
 use crate::views::grid_page::content_width_within;
 use crate::views::tiles;
 
+const LARGE: &str = "downloads.current";
 const RING: f32 = 2.0;
 const PROGRESS: &str = "downloads.progress";
 
@@ -55,16 +56,18 @@ fn large_card(
     let art = tiles::art(&build_tile(&card.tile));
     let icon = art.arrow_icon();
     let line = card.line(&app.translator);
-    let page = tiles::page_of(&card.tile);
+    let opened = tiles::opened(&card.tile, LARGE, ArtLook::Banner);
+    let perch = app.flight.perch(LARGE);
     let opens = view.app.clone();
     let buttons = card.buttons.iter();
     let buttons = buttons.map(|button| banner_button(card, *button, controls, view, cx));
-    LargeCard::new("downloads.current", fit, art, surface)
+    LargeCard::new(LARGE, fit, art, surface)
         .source(card.namespace.clone())
         .icon(icon)
         .description(line)
+        .perch(perch)
         .on_banner(move |_, _, cx| {
-            opens.update(cx, |app, cx| app.navigate(page.clone(), cx));
+            opens.update(cx, |app, cx| app.open_card(opened.clone(), cx));
         })
         .children(buttons)
 }

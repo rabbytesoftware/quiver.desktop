@@ -1,14 +1,17 @@
+use super::opened_card::OpenedCard;
 use super::route::Route;
+use super::visit::Visit;
+
 #[derive(Debug)]
 pub struct History {
-    entries: Vec<Route>,
+    entries: Vec<Visit>,
     index: usize,
 }
 
 impl Default for History {
     fn default() -> Self {
         Self {
-            entries: vec![Route::Home],
+            entries: vec![Route::Home.into()],
             index: 0,
         }
     }
@@ -16,11 +19,17 @@ impl Default for History {
 
 impl History {
     pub fn current(&self) -> &Route {
-        &self.entries[self.index]
+        &self.entries[self.index].route
+    }
+
+    pub fn opened_card(&self) -> Option<&OpenedCard> {
+        self.entries[self.index].card.as_ref()
     }
 
     pub fn previous(&self) -> Option<&Route> {
-        self.index.checked_sub(1).map(|index| &self.entries[index])
+        self.index
+            .checked_sub(1)
+            .map(|index| &self.entries[index].route)
     }
 
     pub fn can_go_back(&self) -> bool {
@@ -30,18 +39,21 @@ impl History {
     pub fn can_go_forward(&self) -> bool {
         self.index + 1 < self.entries.len()
     }
-    pub fn push(
+
+    pub(super) fn push(
         &mut self,
-        route: Route,
+        visit: impl Into<Visit>,
     ) -> bool {
-        if *self.current() == route {
+        let visit = visit.into();
+        if *self.current() == visit.route {
             return false;
         }
         self.entries.truncate(self.index + 1);
-        self.entries.push(route);
+        self.entries.push(visit);
         self.index += 1;
         true
     }
+
     pub fn replace(
         &mut self,
         route: Route,
@@ -49,7 +61,7 @@ impl History {
         if *self.current() == route {
             return false;
         }
-        self.entries[self.index] = route;
+        self.entries[self.index] = route.into();
         true
     }
 

@@ -8,9 +8,9 @@ use gpui::prelude::*;
 use gpui::{App, Entity, SharedString};
 use quiver_state::namespace::bare_namespace;
 use quiver_state::tile::{build_tile, heading, TileInput, TileKind};
-use quiver_ui::Tile;
+use quiver_ui::{ArtLook, Tile};
 
-use crate::model::{AppModel, Route};
+use crate::model::{AppModel, OpenedCard, Route};
 use crate::views::carried_arrow::CarriedArrow;
 use crate::views::menus::AsksForMenu;
 
@@ -27,15 +27,22 @@ pub fn tile(
 ) -> Tile {
     let card = as_it_stands(card, app, cx);
     let tile = face_of(screen, &card, width, app, cx);
-    let (opens, page) = (app.clone(), page_of(&card));
-    let tile = tile.on_click(move |_, _, cx| {
-        let page = page.clone();
-        opens.update(cx, |model, cx| model.navigate(page, cx));
-    });
     match card.kind {
-        TileKind::Arrow => handled(tile, card, app, cx),
-        TileKind::Collection => tile,
+        TileKind::Arrow => handled(tile, screen, card, app, cx),
+        TileKind::Collection => leading_to_its_page(tile, &card, app),
     }
+}
+
+fn leading_to_its_page(
+    tile: Tile,
+    card: &TileInput,
+    app: &Entity<AppModel>,
+) -> Tile {
+    let (opens, id) = (app.clone(), card.opens.clone());
+    tile.on_click(move |_, _, cx| {
+        let page = Route::Collection { id: id.clone() };
+        opens.update(cx, |model, cx| model.navigate(page, cx));
+    })
 }
 
 pub fn as_it_stands(
@@ -54,13 +61,27 @@ pub fn as_it_stands(
         .read(&host, |downloads| card.with_downloads(downloads))
 }
 
-pub fn page_of(card: &TileInput) -> Route {
-    match card.kind {
-        TileKind::Arrow => Route::arrow(card.opens.clone()),
-        TileKind::Collection => Route::Collection {
-            id: card.opens.clone(),
-        },
+pub fn opened(
+    card: &TileInput,
+    place: impl Into<SharedString>,
+    look: ArtLook,
+) -> OpenedCard {
+    OpenedCard {
+        opens: card.opens.clone(),
+        place: place.into(),
+        look,
+        art: face::art(&build_tile(card)),
+        address: card.namespace.clone(),
+        description: card.description.clone(),
+        banner: card.banner.clone(),
     }
+}
+
+fn id_on(
+    screen: &str,
+    card: &TileInput,
+) -> String {
+    format!("{screen}.tile.{}", card.namespace)
 }
 
 fn face_of(
@@ -73,7 +94,7 @@ fn face_of(
     let shown = build_tile(card);
     let model = app.read(cx);
     let page = bare_namespace(&card.namespace);
-    let id = format!("{screen}.tile.{}", card.namespace);
+    let id = id_on(screen, card);
     let host = model.services.host.id();
     let downloaded = model.services.downloads.arrow_share(&host, &card.namespace);
     let named = SharedString::from(id.clone());
@@ -89,6 +110,7 @@ fn face_of(
 
 fn handled(
     tile: Tile,
+    screen: &str,
     card: TileInput,
     app: &Entity<AppModel>,
     cx: &App,
@@ -103,17 +125,27 @@ fn handled(
         .when_some(carried, |tile, carried| {
             tile.on_drag(carried, CarriedArrow::lift)
         });
-    with_menu(tile, card, app)
+    let place = id_on(screen, &card);
+    opening(tile, card, place, app, cx)
 }
 
-pub fn with_menu(
+pub fn opening(
     tile: Tile,
     card: TileInput,
+    place: impl Into<SharedString>,
     app: &Entity<AppModel>,
+    cx: &App,
 ) -> Tile {
+    let opened = opened(&card, place, ArtLook::Card);
+    let perch = app.read(cx).flight.perch(opened.place.clone());
+    let (opens, pressed) = (app.clone(), opened.clone());
+    let tile = tile.perch(perch).on_click(move |_, _, cx| {
+        let pressed = pressed.clone();
+        opens.update(cx, |model, cx| model.open_card(pressed, cx));
+    });
     let app = app.clone();
     tile.on_menu(move |place, window, cx| {
-        menu::open(&card, &app, place, window, cx);
+        menu::open(&card, &opened, &app, place, window, cx);
     })
 }
 

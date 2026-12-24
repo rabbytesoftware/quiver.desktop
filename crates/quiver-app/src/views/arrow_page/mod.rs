@@ -137,6 +137,20 @@ impl ArrowPageView {
     }
 }
 
+impl ArrowPageView {
+    fn unread(
+        &self,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Div {
+        let Some(card) = self.app.read(cx).history.opened_card() else {
+            return placeholders(SCREEN, PLACEHOLDERS, PLACEHOLDERS);
+        };
+        let hero = hero::before_it_is_read(self, card, window, cx);
+        div().child(div().mt(px(HERO_ABOVE)).child(hero))
+    }
+}
+
 impl Render for ArrowPageView {
     fn render(
         &mut self,
@@ -150,7 +164,7 @@ impl Render for ArrowPageView {
             (Some((detail, page)), _) => self.found(&detail, &page, window, cx),
             (None, Some(ReadFailure::NotFound)) => missing::missing(self, cx),
             (None, Some(ReadFailure::Refused)) => failed_read(SCREEN, key, &self.app, cx),
-            (None, None) => placeholders(SCREEN, PLACEHOLDERS, PLACEHOLDERS),
+            (None, None) => self.unread(window, cx),
         };
         let back = back_link(SCREEN, &self.app, cx);
         page(SCREEN, &self.app, div().child(back).child(body), cx)

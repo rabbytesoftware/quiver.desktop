@@ -80,6 +80,7 @@ impl ShownArrow {
             picked: ChannelSelection::default(),
             banner: cx.new(|_| MeasuredBanner::default()),
         };
+        arrow.follow_the_banner(cx);
         arrow.look_again(cx);
         arrow
     }
@@ -161,8 +162,13 @@ impl ShownArrow {
         &self,
         cx: &mut Context<Self>,
     ) {
-        let shown = self.shown.page.as_ref();
-        let url = shown.and_then(|page| page.hero.banner.clone());
+        let url = match self.shown.page.as_ref() {
+            Some(page) => page.hero.banner.clone(),
+            None => {
+                let card = self.app.read(cx).history.opened_card();
+                card.and_then(|card| card.banner.clone())
+            }
+        };
         self.banner
             .update(cx, |banner, cx| banner.follow(url.as_deref(), cx));
     }

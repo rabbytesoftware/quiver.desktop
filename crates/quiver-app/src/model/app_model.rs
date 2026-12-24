@@ -13,7 +13,7 @@ use quiver_state::settings::RemoteControl;
 use quiver_state::shell::{ShellSettings, WindowButtons, WindowTheme};
 use quiver_state::sidebar::{HostCrossing, Overview, OverviewEvent};
 use quiver_state::theme::NamedArt;
-use quiver_ui::ToastKind;
+use quiver_ui::{Flight, FlightWay, ToastKind};
 use tokio::runtime::Handle;
 
 use super::app_handle::AppHandle;
@@ -22,6 +22,7 @@ use super::history::History;
 use super::modals::ModalStack;
 use super::route::Route;
 use super::toasts::Toast;
+use super::visit::Visit;
 use super::{feeds, hosts, shell_state};
 use crate::bridge::follow_store;
 use crate::services::AppServices;
@@ -30,6 +31,7 @@ pub struct AppModel {
     pub services: Arc<AppServices>,
     pub translator: Translator,
     pub history: History,
+    pub flight: Flight,
     pub modals: ModalStack,
     pub home: Query<Home>,
     pub core_versions: Store<Option<CoreVersions>>,
@@ -68,6 +70,7 @@ impl AppModel {
             services,
             translator: Translator::new(Locale::En),
             history: History::default(),
+            flight: Flight::default(),
             modals: ModalStack::default(),
             home,
             core_versions,
@@ -123,6 +126,7 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) {
         self.asked_dialog = None;
+        self.flight.end();
         cx.notify();
     }
 
@@ -131,10 +135,21 @@ impl AppModel {
         route: Route,
         cx: &mut Context<Self>,
     ) {
-        self.turn_overview(arrival_at(&route), cx);
-        if self.history.push(route) {
+        self.visit(route, cx);
+    }
+
+    pub(super) fn visit(
+        &mut self,
+        visit: impl Into<Visit>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let visit = visit.into();
+        self.turn_overview(arrival_at(&visit.route), cx);
+        let is_new = self.history.push(visit);
+        if is_new {
             self.turned(cx);
         }
+        is_new
     }
 
     pub fn set_console_open(
@@ -171,9 +186,14 @@ impl AppModel {
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        if self.history.back() {
-            self.turn_overview(OverviewEvent::Navigated, cx);
-            self.turned(cx);
+        let left = self.history.opened_card().cloned();
+        if !self.history.back() {
+            return;
+        }
+        self.turn_overview(OverviewEvent::Navigated, cx);
+        self.turned(cx);
+        if let Some(card) = left {
+            self.fly(&card, FlightWay::Back);
         }
     }
 

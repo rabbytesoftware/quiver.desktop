@@ -1,3 +1,4 @@
+mod flying;
 mod frame;
 mod mock_indicator;
 mod outlet;
@@ -15,7 +16,7 @@ use gpui::prelude::*;
 use gpui::{div, px, AnyView, Context, Entity, FocusHandle, MouseButton, Render, Window};
 use quiver_state::sidebar::ResizeDrag;
 use quiver_theme::{FontFamily, TypeScale};
-use quiver_ui::ActiveQuiver;
+use quiver_ui::{ActiveQuiver, FlightLayer};
 
 use crate::model::{AppModel, Route};
 use crate::views::console::ConsoleDock;
@@ -111,10 +112,12 @@ impl AppShell {
             .flex_col()
             .child(
                 div()
+                    .relative()
                     .flex_1()
                     .min_h_0()
                     .pt(px(app.titlebar_inset()))
-                    .child(page),
+                    .child(page)
+                    .child(FlightLayer::new(app.flight.clone())),
             )
             .children(mock_indicator::mock_indicator(app, cx))
             .child(self.console.clone())
@@ -130,6 +133,7 @@ impl Render for AppShell {
         crate::e2e_bridge::frame_painted();
         #[cfg(feature = "e2e-bridge")]
         crate::e2e_bridge::signal(&format!("route:{}", self.app.read(cx).route().path()));
+        self.app.read(cx).flight.begin_frame(window, cx);
         let page = self.page(window, cx);
         self.follow_keyboard(window, cx);
         let frame = self.frame(page, window, cx);
@@ -137,6 +141,7 @@ impl Render for AppShell {
         let root = div()
             .size_full()
             .relative()
+            .capture_any_mouse_down(cx.listener(Self::end_the_flight))
             .on_mouse_move(cx.listener(Self::follow_pointer))
             .on_drag_move(cx.listener(Self::resize))
             .capture_any_mouse_up(cx.listener(Self::let_go))
