@@ -1,5 +1,5 @@
 FINISHED 4a5ba4cff5d5afd0fdfd07cf104cf881409e1082
-2026-12-24T22:52:31Z
+2026-12-24T22:52:40Z
 
 The points of 22:14 are done at this hash, with 46 and 47, and so is everything before. A reader who wrote nothing went over the change since 9db79083; the fault they found is mended with a test. That mend, 4a5ba4cf, was read by nobody else.
 
@@ -29,9 +29,9 @@ Not run: the end-to-end scenarios (they compile), anything on macOS, a real Wind
 
 - 48: two numbers that differ are two releases, whatever the commits say. With the same number, or where one of the names has none, the commits decide if both are known, else the number. Each case is tested, in both directions. It brought one fault along: after an update to a newer release of the same commit, the offer the check had found stayed as "ahead". What a check found goes with another version now, not only with another commit.
 - 49: the picture is from a branch that still has the old page of Settings; the rows are built anew here (`rows/setting_row.rs`). Here nothing runs under the button: looked at in the running app, and the space before the button searched for ink at widths from 1000 to 1340, with five texts, short and very long. So there is nothing to mend. The bounds are tested at 1440, 1200, 1000 and 800, for PATH and for the reason of a failed update with its buttons, in Engine and in General; both tests fail when the words may not shrink.
-- 50: it isn't `usage`. In a run that stood still each of the 30 requests for the size had its answer and had told the dialog, and the test that stood was one that had not called `turn_to` last. The reason is in GPUI 0.2.2, in what runs the tests only: `executor.rs:289-312`, `block_internal`, looks for something to run, finds nothing, and only then says whom to wake (`set_unparker`). An answer that a thread of tokio hands over between the two wakes nobody. With that gap held open for 3 ms, 10 of 12 runs of `every_section_is_reached_with_the_keyboard` stood still; with one more look after `set_unparker`, 0 of 12; unchanged, 0 of 12. The app runs on the dispatcher of its system and can't miss it, so nothing is mended in the app. It is in the decision log.
+- 50: it isn't `usage`. In a run that stood still each of the 30 requests for the size had its answer and had told the dialog. The test that stood was `uninstall_keeps_the_values_and_the_keychain`; at which of its waits isn't known. The reason is in GPUI 0.2.2, in what runs the tests only: `executor.rs:289-312`, `block_internal`, looks for something to run, finds nothing, and only then says whom to wake (`set_unparker`). An answer that a thread of tokio hands over between the two wakes nobody. With that gap held open for 3 ms, 10 of 12 runs of `every_section_is_reached_with_the_keyboard` stood still; with one more look after `set_unparker`, 0 of 12; unchanged, 0 of 12. The app runs on the dispatcher of its system and can't miss it, so nothing is mended in the app. It is in the decision log.
 
-**To decide:** the standstill can only be mended in GPUI itself. The repository already carries a changed `xattr` in `vendor/`; GPUI would be a far larger one, for three lines. Until then any test that waits for an answer can stand still now and then, here in about 1 of 100 runs of the tests of Settings and of the dialog together.
+**To decide:** the standstill can only be mended in GPUI itself. The repository already carries a changed `xattr` in `vendor/`; GPUI would be a far larger one, for three lines. Until then any test that waits for an answer can stand still now and then, here in 2 of 25, 1 of 40 and 1 of about 150 runs of the tests with "settings" in their name. That those were this gap is concluded from the source and the trial, not seen in the act.
 
 ## The points of 21:58
 
