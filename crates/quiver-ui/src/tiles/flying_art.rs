@@ -118,3 +118,40 @@ fn filling() -> Div {
         .size_full()
         .overflow_hidden()
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::size;
+
+    use super::*;
+
+    #[test]
+    fn only_a_picture_on_its_way_to_a_card_has_the_name() {
+        for (looks, is_named) in [
+            ([ArtLook::Card, ArtLook::Banner], false),
+            ([ArtLook::Banner, ArtLook::Card], true),
+            ([ArtLook::Banner, ArtLook::Banner], false),
+        ] {
+            let art = TileArt::new("PostgreSQL", "rabbyte", "P", 255.0);
+            let flying = FlyingArt::new(art, looks, 0.5, size(px(400.0), px(200.0)));
+            assert_eq!(flying.named.is_some(), is_named, "{looks:?}");
+        }
+    }
+
+    #[test]
+    fn a_picture_begins_and_ends_with_the_looks_of_its_places() {
+        let share = |looks, share| {
+            let art = TileArt::new("PostgreSQL", "rabbyte", "P", 255.0);
+            FlyingArt::new(art, looks, share, Size::default()).share
+        };
+        let outward = [ArtLook::Card, ArtLook::Banner];
+        let back = [ArtLook::Banner, ArtLook::Card];
+        let large = [ArtLook::Banner; 2];
+        assert_eq!(
+            [0.0, 0.25, 1.0].map(|at| share(outward, at)),
+            [0.0, 0.25, 1.0]
+        );
+        assert_eq!([0.0, 0.25, 1.0].map(|at| share(back, at)), [1.0, 0.75, 0.0]);
+        assert_eq!([0.0, 0.25, 1.0].map(|at| share(large, at)), [1.0; 3]);
+    }
+}

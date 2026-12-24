@@ -113,6 +113,20 @@ mod tests {
     }
 
     #[test]
+    fn a_page_keeps_the_card_it_was_opened_from() {
+        let card = OpenedCard::example("github.com/a/b", "library.tile.github.com/a/b");
+        let mut history = History::default();
+        history.push(Route::Library);
+        assert!(history.push(card.clone()));
+        assert_eq!(history.current(), &Route::arrow("github.com/a/b"));
+        assert_eq!(history.opened_card(), Some(&card));
+        history.back();
+        assert_eq!(history.opened_card(), None);
+        history.forward();
+        assert_eq!(history.opened_card(), Some(&card));
+    }
+
+    #[test]
     fn replace_keeps_the_depth() {
         let mut h = History::default();
         h.push(Route::Search { query: "a".into() });

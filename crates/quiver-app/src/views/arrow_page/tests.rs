@@ -1,4 +1,4 @@
-use gpui::{Entity, TestAppContext};
+use gpui::{px, Entity, TestAppContext};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::page::{NoticeAction, NoticeSource, PageNotice};
 use quiver_state::arrow_details::reading::ReadFailure;
@@ -14,7 +14,7 @@ use quiver_ui::install_menu;
 use serde_json::json;
 
 use super::testing::{only_for_windows, page_of, page_shown, path_of, serve, PageRig};
-use crate::model::{AppModel, ArrowDialog, Route};
+use crate::model::{banner_place, AppModel, ArrowDialog, OpenedCard, Route};
 use crate::views::arrow_page::inspect_dialog::INSPECT;
 use crate::views::arrow_page::settings_dialog::SETTINGS;
 use crate::views::starting::testing::{
@@ -167,6 +167,25 @@ async fn a_dialog_waits_until_the_arrow_is_read(cx: &mut TestAppContext) {
         model.modals.is_open(SETTINGS)
     })
     .await;
+}
+
+#[gpui::test]
+fn a_page_shows_the_banner_of_its_card_before_it_is_read(cx: &mut TestAppContext) {
+    let (app, core) = core_app(cx);
+    core.route_fn(Method::Get, &path_of(GAME), |_| std::future::pending());
+    app.update(cx, |model, cx| {
+        model.demo = false;
+        let card = OpenedCard::example(GAME, "library.tile.game");
+        model.open_card(card, cx);
+    });
+    let rig = page_of(app, core, GAME, cx);
+    let (arrow, app) = (rig.arrow(), rig.app.clone());
+    assert!(arrow.read_with(rig.window, |arrow, _| arrow.page().is_none()));
+    let banner = app.read_with(rig.window, |app, _| {
+        app.flight.place_of(&banner_place(GAME))
+    });
+    let banner = banner.expect("a place to land").size;
+    assert!((banner.width - banner.height * 2.0).abs() < px(1.0));
 }
 
 #[gpui::test]

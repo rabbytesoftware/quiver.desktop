@@ -26,7 +26,6 @@ mod tests {
         point, px, size, Bounds, Entity, Modifiers, MouseButton, Pixels, TestAppContext,
         VisualTestContext,
     };
-    use quiver_ui::{ArtLook, TileArt};
 
     use super::super::testing::{move_to, open, press, HEIGHT, WIDTH};
     use crate::model::{AppModel, OpenedCard, Route};
@@ -159,15 +158,7 @@ mod tests {
     #[gpui::test]
     fn a_page_without_a_banner_is_only_shown(cx: &mut TestAppContext) {
         let (app, cx) = library(cx);
-        let nowhere = OpenedCard {
-            opens: "github.com/acme/gone".into(),
-            place: CARD.into(),
-            look: ArtLook::Card,
-            art: TileArt::new("Gone", "acme", "G", 20.0),
-            address: "github.com/acme/gone".into(),
-            description: String::new(),
-            banner: None,
-        };
+        let nowhere = OpenedCard::example("github.com/acme/gone", CARD);
         let takes_off = app.read_with(cx, |app, _| app.flight.place_of(CARD).is_some());
         assert!(takes_off);
         app.update(cx, |app, cx| app.open_card(nowhere, cx));

@@ -19,3 +19,21 @@ impl OpenedCard {
         Route::arrow(self.opens.clone())
     }
 }
+
+#[cfg(test)]
+impl OpenedCard {
+    pub fn example(
+        opens: &str,
+        place: &'static str,
+    ) -> Self {
+        Self {
+            opens: opens.into(),
+            place: place.into(),
+            look: ArtLook::Card,
+            art: TileArt::new("Game", "acme", "G", 20.0),
+            address: opens.into(),
+            description: String::new(),
+            banner: None,
+        }
+    }
+}

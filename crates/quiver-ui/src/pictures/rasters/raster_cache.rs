@@ -288,6 +288,21 @@ mod tests {
     }
 
     #[gpui::test]
+    fn the_latest_picture_is_given_without_asking_for_another(cx: &mut TestAppContext) {
+        let folder = tempfile::tempdir().unwrap();
+        let source = drawing(&folder);
+        let unknown = Resource::Path(Arc::from(Path::new("unknown")));
+        let (_, cx) = open(source.clone(), cx);
+        let side = |source: &Resource, cx: &mut VisualTestContext| {
+            let latest = cx.update(|_, cx| RasterCache::latest(source, cx));
+            latest.map(|picture| picture.size(0).width.0)
+        };
+        assert_eq!(side(&source, cx), Some(14));
+        assert_eq!(side(&unknown, cx), None);
+        assert_eq!(sides_kept(cx), [14]);
+    }
+
+    #[gpui::test]
     fn the_oldest_sizes_make_room_while_the_window_is_resized(cx: &mut TestAppContext) {
         let folder = tempfile::tempdir().unwrap();
         let (host, cx) = open(drawing(&folder), cx);
