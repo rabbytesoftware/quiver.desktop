@@ -741,3 +741,6 @@ one.
 - `demo_services` gives each test a `DemoRuntime`, which ends when GPUI's test context quits. A whole run now has about
   thirty descriptors open at most, so it also fits in the 256 a Mac gives a process.
 - A test that counts what was asked on another thread first waits until it hears of it.
+- GPUI's test dispatcher can lose a wake-up. It sees that nothing is queued and only then says how to wake it, so what
+  another thread queues in between waits for ever, and the test hangs. A worker of the runtime that goes to rest
+  therefore wakes the test itself, through `TestWaker`. What waits for an answer from the runtime calls `learn` first.

@@ -1,10 +1,16 @@
-use tokio::runtime::Runtime;
+use tokio::runtime::{Builder, Runtime};
+
+use super::test_waker::TestWaker;
 
 pub(super) struct DemoRuntime(Option<Runtime>);
 
 impl DemoRuntime {
-    pub fn new() -> Self {
-        Self(Some(Runtime::new().expect("runtime")))
+    pub fn new(waker: TestWaker) -> Self {
+        let runtime = Builder::new_multi_thread()
+            .enable_all()
+            .on_thread_park(move || waker.wake())
+            .build();
+        Self(Some(runtime.expect("runtime")))
     }
 
     pub fn get(&self) -> &Runtime {
@@ -22,7 +28,8 @@ impl Drop for DemoRuntime {
 
 #[cfg(test)]
 mod tests {
-    use std::future::pending;
+    use std::future::{pending, poll_fn};
+    use std::task::Poll;
 
     use tokio::sync::oneshot::channel;
 
@@ -30,7 +37,7 @@ mod tests {
 
     #[test]
     fn what_runs_on_it_ends_with_its_owner() {
-        let runtime = DemoRuntime::new();
+        let runtime = DemoRuntime::new(TestWaker::default());
         let (held, ended) = channel::<()>();
         runtime.get().spawn(async move {
             let _held = held;
@@ -38,5 +45,22 @@ mod tests {
         });
         drop(runtime);
         assert!(ended.blocking_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn a_test_that_waits_is_woken_when_a_worker_goes_to_rest() {
+        let waker = TestWaker::default();
+        let runtime = DemoRuntime::new(waker.clone());
+        let mut has_waited = false;
+        let woken = poll_fn(|_| {
+            if has_waited {
+                return Poll::Ready(());
+            }
+            has_waited = true;
+            runtime.get().spawn(async {});
+            Poll::Pending
+        });
+        waker.learn().await;
+        woken.await;
     }
 }

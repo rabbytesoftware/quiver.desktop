@@ -7,7 +7,7 @@ use quiver_state::settings::RemoteControl;
 use quiver_state::sidebar::HostCrossing;
 use quiver_theme::Mode;
 
-use crate::demo::testing::demo_services;
+use crate::demo::testing::{demo_services, TestWaker};
 use crate::model::AppModel;
 use crate::window::testing::wear;
 
@@ -53,6 +53,9 @@ pub(crate) async fn until(
     cx: &TestAppContext,
     is_so: impl Fn(&HostCrossing) -> bool,
 ) {
+    cx.read_global(|waker: &TestWaker, _| waker.clone())
+        .learn()
+        .await;
     let crossing = app.read_with(cx, |app, _| app.crossing.clone());
     let mut changes = crossing.subscribe();
     while !crossing.read(&is_so) {

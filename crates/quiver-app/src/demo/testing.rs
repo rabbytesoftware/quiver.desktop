@@ -1,4 +1,5 @@
 mod demo_runtime;
+mod test_waker;
 
 use std::sync::Arc;
 
@@ -6,6 +7,7 @@ use gpui::{Entity, Global, TestAppContext};
 use tempfile::TempDir;
 
 use self::demo_runtime::DemoRuntime;
+pub use self::test_waker::TestWaker;
 use crate::model::AppModel;
 use crate::services::AppServices;
 
@@ -14,11 +16,15 @@ struct DemoFolder(TempDir);
 impl Global for DemoFolder {}
 
 pub fn demo_services(cx: &mut TestAppContext) -> Arc<AppServices> {
-    let runtime = DemoRuntime::new();
+    let waker = TestWaker::default();
+    let runtime = DemoRuntime::new(waker.clone());
     let folder = DemoFolder(TempDir::new().expect("folder"));
     let services = super::services(runtime.get(), folder.0.path()).expect("services");
     cx.on_quit(move || drop(runtime));
-    cx.update(|cx| cx.set_global(folder));
+    cx.update(|cx| {
+        cx.set_global(folder);
+        cx.set_global(waker);
+    });
     services
 }
 

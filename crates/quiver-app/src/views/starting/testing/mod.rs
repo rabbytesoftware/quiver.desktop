@@ -19,6 +19,7 @@ use serde_json::json;
 use tokio::sync::mpsc;
 
 use self::no_release::NoRelease;
+use crate::demo::testing::TestWaker;
 use crate::model::AppModel;
 
 pub use self::modals_of::ModalsOf;
@@ -147,6 +148,9 @@ pub async fn wait_for<T: 'static>(
     cx: &mut TestAppContext,
     wanted: impl Fn(&T) -> bool,
 ) {
+    cx.read_global(|waker: &TestWaker, _| waker.clone())
+        .learn()
+        .await;
     let (tell, mut changes) = mpsc::unbounded_channel();
     let _watching = cx.update(|cx| {
         cx.observe(entity, move |_, _| {
