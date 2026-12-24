@@ -1,27 +1,18 @@
-mod link_pace;
 mod page_ask;
-
-use std::time::Instant;
 
 use gpui::{AnyWindowHandle, App, Keystroke};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
-use link_pace::LinkPace;
 pub(super) use page_ask::PageAsk;
 
 pub(super) type Asks = UnboundedSender<PageAsk>;
 
 pub(super) fn answer(
     mut asks: UnboundedReceiver<PageAsk>,
-    clock: impl Fn() -> Instant + 'static,
     cx: &App,
 ) {
     cx.spawn(async move |cx| {
-        let mut pace = LinkPace::default();
         while let Some(ask) = asks.recv().await {
-            if matches!(ask, PageAsk::OpenLink(_)) && !pace.allows(clock()) {
-                continue;
-            }
             cx.update(|cx| grant(ask, cx)).ok();
         }
     })
@@ -84,10 +75,6 @@ mod tests {
         }
     }
 
-    fn link(to: &str) -> PageAsk {
-        PageAsk::OpenLink(to.to_owned())
-    }
-
     #[gpui::test]
     fn a_page_s_chord_reaches_its_own_window(cx: &mut TestAppContext) {
         let pressed = Rc::new(Cell::new(0));
@@ -102,7 +89,7 @@ mod tests {
             }
         });
         let (ask, asks) = unbounded_channel();
-        cx.update(|cx| answer(asks, Instant::now, cx));
+        cx.update(|cx| answer(asks, cx));
 
         ask.send(PageAsk::Press(window.into(), "ctrl-w")).unwrap();
         cx.run_until_parked();
@@ -111,16 +98,12 @@ mod tests {
     }
 
     #[gpui::test]
-    fn of_two_links_at_once_only_the_first_reaches_the_browser(cx: &mut TestAppContext) {
+    fn a_page_s_link_opens_in_the_browser(cx: &mut TestAppContext) {
         let (ask, asks) = unbounded_channel();
-        let now = Instant::now();
-        cx.update(|cx| answer(asks, move || now, cx));
-
-        ask.send(link("https://example.com/first")).unwrap();
-        ask.send(link("https://example.com/second")).unwrap();
+        cx.update(|cx| answer(asks, cx));
+        ask.send(PageAsk::OpenLink("https://example.com/".to_owned()))
+            .unwrap();
         cx.run_until_parked();
-
-        let opened = cx.opened_url();
-        assert_eq!(opened.as_deref(), Some("https://example.com/first"));
+        assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/"));
     }
 }

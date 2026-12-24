@@ -1,8 +1,11 @@
+use std::time::Instant;
+
 use gpui::AnyWindowHandle;
 use quiver_arrow_host::{ProtocolRequest, WindowToHost};
 use quiver_platform::links::{LinkRule, LinkTarget};
 use wry::http::Request;
 
+use super::link_pace::LinkPace;
 use super::reply::PageReply;
 use super::waiting::Waiting;
 use super::{PageHome, PageWork};
@@ -14,6 +17,7 @@ pub(in super::super) struct PageGate {
     rule: LinkRule,
     work: PageWork,
     waiting: Waiting,
+    pace: LinkPace,
 }
 
 impl PageGate {
@@ -25,6 +29,7 @@ impl PageGate {
             rule: LinkRule::of_page(&work.url),
             work,
             waiting,
+            pace: LinkPace::default(),
         }
     }
 
@@ -55,10 +60,11 @@ impl PageGate {
     pub fn stays(
         &self,
         link: String,
+        now: Instant,
     ) -> bool {
         match self.rule.decide(&link) {
             LinkTarget::Page | LinkTarget::Frame => return true,
-            LinkTarget::SystemBrowser => self.asks(PageAsk::OpenLink(link)),
+            LinkTarget::SystemBrowser => self.leaves_for(link, now),
             LinkTarget::Refuse => {
                 log::warn!("an arrow's page asked for an address Quiver does not open");
             }
@@ -69,13 +75,24 @@ impl PageGate {
     pub fn opens(
         &self,
         link: String,
+        now: Instant,
     ) {
         match self.rule.decide(&link) {
             LinkTarget::Page => self.work.thread.post(PageJob::Load(self.work.id, link)),
-            LinkTarget::SystemBrowser => self.asks(PageAsk::OpenLink(link)),
+            LinkTarget::SystemBrowser => self.leaves_for(link, now),
             LinkTarget::Frame | LinkTarget::Refuse => {
                 log::warn!("an arrow's page asked for a window Quiver does not open");
             }
+        }
+    }
+
+    fn leaves_for(
+        &self,
+        link: String,
+        now: Instant,
+    ) {
+        if self.pace.allows(now) {
+            self.asks(PageAsk::OpenLink(link));
         }
     }
 
@@ -207,7 +224,6 @@ mod tests {
 
     #[test]
     fn a_page_goes_only_where_the_rule_lets_it() {
-        let mut setup = Setup::new();
         let site = "https://example.com/";
         for (link, stays, asks) in [
             (format!("{PAGE}next"), true, vec![]),
@@ -221,7 +237,9 @@ mod tests {
             ("data:text/html,a".to_owned(), false, vec![]),
             ("file:///etc/passwd".to_owned(), false, vec![]),
         ] {
-            assert_eq!(setup.gate.stays(link.clone()), stays, "{link}");
+            let mut setup = Setup::new();
+            let now = Instant::now();
+            assert_eq!(setup.gate.stays(link.clone(), now), stays, "{link}");
             assert!(setup.asked() == asks, "{link}");
         }
     }
@@ -230,15 +248,28 @@ mod tests {
     fn a_new_window_of_the_arrow_opens_in_the_page_and_any_other_nowhere_or_in_the_browser() {
         let mut setup = Setup::new();
         let site = "https://example.com/";
-        setup.gate.opens(format!("{PAGE}next"));
-        setup.gate.opens("about:blank".to_owned());
-        setup.gate.opens(site.to_owned());
+        let now = Instant::now();
+        setup.gate.opens(format!("{PAGE}next"), now);
+        setup.gate.opens("about:blank".to_owned(), now);
+        setup.gate.opens(site.to_owned(), now);
         assert_eq!(
             setup.jobs.try_recv().unwrap(),
             format!("load {ID} {PAGE}next")
         );
         assert!(setup.jobs.try_recv().is_err());
         assert!(setup.asked() == [PageAsk::OpenLink(site.to_owned())]);
+    }
+
+    #[test]
+    fn of_two_links_at_once_only_the_first_leaves_and_another_page_has_its_own_turn() {
+        let (mut one, mut other) = (Setup::new(), Setup::new());
+        let now = Instant::now();
+        let link = |name: &str| format!("https://example.com/{name}");
+        assert!(!one.gate.stays(link("first"), now));
+        one.gate.opens(link("second"), now);
+        assert!(!other.gate.stays(link("third"), now));
+        assert!(one.asked() == [PageAsk::OpenLink(link("first"))]);
+        assert!(other.asked() == [PageAsk::OpenLink(link("third"))]);
     }
 
     #[test]

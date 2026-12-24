@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 #[cfg(target_os = "linux")]
 use std::sync::OnceLock;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use gpui::{App, Window};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
@@ -96,7 +96,7 @@ impl EmbeddedPages {
             .unwrap_or_else(PoisonError::into_inner)
             .take();
         if let Some(asked) = asked {
-            asks::answer(asked, Instant::now, cx);
+            asks::answer(asked, cx);
         }
     }
 

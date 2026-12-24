@@ -5,10 +5,13 @@ pub(super) mod curtain;
 pub(super) mod frame;
 mod gate;
 mod home;
+mod link_pace;
 pub(super) mod look;
 mod reply;
 mod waiting;
 mod work;
+
+use std::time::Instant;
 
 use quiver_arrow_host::{PageBounds, ProtocolResponse, SCHEME};
 use wry::{NewWindowResponse, WebViewBuilder};
@@ -106,14 +109,15 @@ fn guarded<'a>(
     builder: WebViewBuilder<'a>,
     gate: &PageGate,
 ) -> WebViewBuilder<'a> {
-    let (server, navigation, windows) = (gate.clone(), gate.clone(), gate.clone());
+    let (server, navigation) = (gate.clone(), gate.clone());
+    let windows = gate.clone();
     builder
         .with_asynchronous_custom_protocol(SCHEME.to_owned(), move |_, request, responder| {
             server.serves(request, PageReply::to(responder));
         })
-        .with_navigation_handler(move |link| navigation.stays(link))
+        .with_navigation_handler(move |link| navigation.stays(link, Instant::now()))
         .with_new_window_req_handler(move |link, _| {
-            windows.opens(link);
+            windows.opens(link, Instant::now());
             NewWindowResponse::Deny
         })
 }
