@@ -5,6 +5,7 @@ use crate::uri::daemon_path;
 
 const REDIRECTS: [u16; 5] = [301, 302, 303, 307, 308];
 const NAME_CORE_GIVES_AN_ARROW: &str = "http://localhost";
+const AFTER_THE_SCHEME: &str = "://";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Onward {
@@ -26,39 +27,55 @@ impl Onward {
         else {
             return Self::Stay;
         };
-        let Ok(page) = Url::parse(asked) else {
+        let Some(target) = as_the_arrow_means_it(asked, location) else {
             return Self::Stay;
         };
-        let Ok(target) = page.join(location) else {
-            return Self::Stay;
-        };
-        if !is_the_arrow(&target, &page) {
+        let page = origin(asked);
+        if ![page, NAME_CORE_GIVES_AN_ARROW].contains(&origin(target.as_str())) {
             return Self::Outside(target.into());
         }
-        let rest = path_and_more(&target);
         let own = daemon_path(namespace, "/");
-        let path = rest
-            .strip_prefix(own.trim_end_matches('/'))
-            .filter(|rest| rest.starts_with('/'))
-            .unwrap_or(rest);
-        page.join(path)
-            .map_or(Self::Stay, |next| Self::Inside(next.into()))
+        let place = path_and_more(target.as_str());
+        let path = below(own.trim_end_matches('/'), place).unwrap_or_else(|| place.to_owned());
+        Self::Inside(format!("{page}{path}"))
     }
 }
 
-fn is_the_arrow(
-    target: &Url,
-    page: &Url,
-) -> bool {
-    origin(target) == origin(page) || origin(target) == NAME_CORE_GIVES_AN_ARROW
+fn below(
+    own: &str,
+    place: &str,
+) -> Option<String> {
+    let rest = place.strip_prefix(own)?;
+    if rest.starts_with('/') {
+        return Some(rest.to_owned());
+    }
+    let is_the_root = rest.is_empty() || rest.starts_with(['?', '#']);
+    is_the_root.then(|| format!("/{rest}"))
 }
 
-fn origin(url: &Url) -> &str {
-    &url[..url::Position::BeforePath]
+fn as_the_arrow_means_it(
+    asked: &str,
+    location: &str,
+) -> Option<Url> {
+    let page = format!("{NAME_CORE_GIVES_AN_ARROW}{}", path_and_more(asked));
+    Url::parse(&page).ok()?.join(location).ok()
 }
 
-fn path_and_more(url: &Url) -> &str {
-    &url[url::Position::BeforePath..]
+fn origin(address: &str) -> &str {
+    &address[..start_of_path(address)]
+}
+
+pub(super) fn path_and_more(address: &str) -> &str {
+    &address[start_of_path(address)..]
+}
+
+fn start_of_path(address: &str) -> usize {
+    let host = address
+        .find(AFTER_THE_SCHEME)
+        .map_or(0, |at| at + AFTER_THE_SCHEME.len());
+    address[host..]
+        .find(['/', '?', '#'])
+        .map_or(address.len(), |path| host + path)
 }
 
 #[cfg(test)]
@@ -91,6 +108,26 @@ mod tests {
             ("http://localhost/x", "arrow-app://ab.localhost/x"),
             ("arrow-app://ab.localhost/x", "arrow-app://ab.localhost/x"),
             (
+                "/v0/ui/github.com%2Fuser%2Fchat",
+                "arrow-app://ab.localhost/",
+            ),
+            (
+                "/v0/ui/github.com%2Fuser%2Fchat?y",
+                "arrow-app://ab.localhost/?y",
+            ),
+            (
+                "/v0/ui/github.com%2Fuser%2Fchatter",
+                "arrow-app://ab.localhost/v0/ui/github.com%2Fuser%2Fchatter",
+            ),
+            (
+                "http://localhost//evil/x",
+                "arrow-app://ab.localhost//evil/x",
+            ),
+            (
+                "/v0/ui/github.com%2Fuser%2Fchat//evil/x",
+                "arrow-app://ab.localhost//evil/x",
+            ),
+            (
                 "/v0/ui/github.com%2Fuser%2Fchat/x?y",
                 "arrow-app://ab.localhost/x?y",
             ),
@@ -116,10 +153,12 @@ mod tests {
             let wanted = Onward::Outside(location.to_owned());
             assert_eq!(onward(PAGE, 302, location), wanted, "{location}");
         }
-        assert_eq!(
-            onward(PAGE, 302, "//evil/x"),
-            Onward::Outside("arrow-app://evil/x".to_owned())
-        );
+        for page in [PAGE, WINDOWS_PAGE] {
+            for location in ["//evil/x", "\\\\evil/x"] {
+                let wanted = Onward::Outside("http://evil/x".to_owned());
+                assert_eq!(onward(page, 302, location), wanted, "{page} {location}");
+            }
+        }
     }
 
     #[test]
