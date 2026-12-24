@@ -1,5 +1,5 @@
-WORKING scenarios
-2026-12-24T17:05:03Z
+WORKING black window and the window's place on Linux
+2026-12-24T17:13:27Z
 
 ## Faults of the app, the worst first
 
