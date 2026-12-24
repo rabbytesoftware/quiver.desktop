@@ -1,5 +1,6 @@
 mod clock;
 mod hints;
+mod latest_hints;
 mod said;
 mod standing;
 mod status_keeper;
@@ -7,7 +8,7 @@ mod ticks;
 mod watch;
 mod watched_transport;
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::task::JoinSet;
 
@@ -17,7 +18,7 @@ use crate::transport::Transport;
 use crate::types::{CoreStatus, EventSink};
 use crate::Error;
 pub(super) use clock::of_the_clock;
-use hints::Hints;
+use latest_hints::LatestHints;
 use status_keeper::StatusKeeper;
 pub(super) use ticks::{TickSource, Ticks};
 use watch::Watch;
@@ -25,7 +26,7 @@ use watched_transport::WatchedTransport;
 
 pub(super) struct Status {
     keeper: Arc<StatusKeeper>,
-    hints: Mutex<Arc<Hints>>,
+    hints: Arc<LatestHints>,
     ticks: TickSource,
     sight: Sight,
     watch: Mutex<JoinSet<()>>,
@@ -39,7 +40,7 @@ impl Status {
     ) -> Self {
         Self {
             keeper: Arc::new(StatusKeeper::new(events)),
-            hints: Mutex::default(),
+            hints: Arc::default(),
             ticks,
             sight,
             watch: Mutex::default(),
@@ -59,31 +60,23 @@ impl Status {
     }
 
     pub fn window_shown(&self) {
-        self.hints().shown();
+        self.hints.get().shown();
     }
 
     pub fn window_focused(&self) {
         if self.current() == CoreStatus::Ready {
             return self.window_shown();
         }
-        self.hints().doubt();
+        self.hints.get().doubt();
     }
 
     pub fn computer_woke(&self) {
-        self.hints().woke();
-    }
-
-    fn lock_hints(&self) -> MutexGuard<'_, Arc<Hints>> {
-        self.hints.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn hints(&self) -> Arc<Hints> {
-        Arc::clone(&self.lock_hints())
+        self.hints.get().woke();
     }
 
     pub fn begin(&self) -> u64 {
         let turn = self.keeper.next_turn();
-        *self.lock_hints() = Arc::default();
+        self.hints.renew();
         self.keeper.say(turn, CoreStatus::Starting, None);
         turn
     }
@@ -103,7 +96,7 @@ impl Status {
             announce,
             keeper: Arc::clone(&self.keeper),
             turn,
-            hints: self.hints(),
+            hints: self.hints.get(),
             ticks: Arc::clone(&self.ticks),
             sight: Arc::clone(&self.sight),
         };
@@ -131,7 +124,7 @@ impl Status {
         Arc::new(WatchedTransport {
             inner,
             keeper: Arc::clone(&self.keeper),
-            hints: self.hints(),
+            hints: Arc::clone(&self.hints),
         })
     }
 }
@@ -199,7 +192,7 @@ mod tests {
             let (_hand, source) = hand_ticks();
             let status = Status::new(Arc::<RecordingEvents>::default(), source, Arc::new(|| true));
             status.keeper.say(status.begin(), now, None);
-            let has_come = || status.hints().come().now_or_never().is_some();
+            let has_come = || status.hints.get().come().now_or_never().is_some();
             status.window_shown();
             assert!(!has_come());
             status.window_focused();
