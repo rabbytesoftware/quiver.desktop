@@ -63,7 +63,7 @@ async fn the_envelope_is_unwrapped_and_an_error_carries_its_message_and_status()
 
 #[tokio::test]
 async fn an_unreachable_daemon_is_a_proxy_marked_502_so_reads_retry_and_writes_do_not() {
-    let setup = LocalSetup::new(); // nothing listens on the socket
+    let setup = LocalSetup::new();
     let (manager, _) = setup.manager();
     let (config, sleeper) = retries(3);
     let api = TransportCoreApi::new(manager).with_retry(config);
