@@ -12,7 +12,7 @@ use quiver_state::domain::{ArrowState, Extends, RuntimeUpdate};
 use quiver_state::namespace::{bare_namespace, name_in};
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::queries::Host;
-use quiver_state::saved_settings::in_memory_settings;
+use quiver_state::saved_settings::{in_memory_settings, SavedSettings};
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
 use serde_json::json;
@@ -28,6 +28,7 @@ pub const GAME: &str = "github.com/acme/game@stable";
 pub const START_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/execute";
 pub const STOP_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/stop";
 pub const UNINSTALL_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/uninstall";
+pub const GAME_PATH: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
 const GAME_MANIFEST: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable/manifest";
 const EXTENSION_TYPE: &str = "maps";
 const ACCEPTED: u16 = 202;
@@ -52,13 +53,20 @@ fn core_with_the_game() -> FakeCoreApi {
 }
 
 pub fn core_app(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
+    core_app_saving(in_memory_settings(), cx)
+}
+
+pub fn core_app_saving(
+    saved: SavedSettings,
+    cx: &mut TestAppContext,
+) -> (Entity<AppModel>, FakeCoreApi) {
     cx.executor().allow_parking();
     let runtime = Box::leak(Box::new(tokio::runtime::Runtime::new().unwrap()));
     let mut services = crate::demo::services(runtime).unwrap();
     let core = core_with_the_game();
     let api: Arc<dyn CoreApi> = Arc::new(core.clone());
     let wired = Arc::get_mut(&mut services).unwrap();
-    wired.saved = in_memory_settings();
+    wired.saved = saved;
     wired.host = Host::new(api.clone(), Arc::new(MissingRoutes::default()));
     wired.starts = Starts::new(
         api.clone(),
@@ -76,6 +84,17 @@ pub fn core_app(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
         AppModel::install(cx, services, true)
     });
     (app, core)
+}
+
+pub fn is_not_installed(core: &FakeCoreApi) {
+    core.route(
+        Method::Get,
+        GAME_PATH,
+        json!({
+            "namespace": GAME, "name": "Game", "description": "", "tags": null,
+            "state": "absent", "user_installed": true
+        }),
+    );
 }
 
 pub fn keep(

@@ -1,3 +1,4 @@
+mod followed;
 mod page_rig;
 
 use gpui::prelude::*;
@@ -6,12 +7,14 @@ use gpui_component::Root;
 use quiver_state::core_api::{FakeCoreApi, Method};
 use quiver_state::domain::{ConnectionConfig, ConnectionKind, ConnectionStatus};
 use quiver_state::namespace::{bare_namespace, name_in, namespace_segment};
+use quiver_state::saved_settings::{in_memory_settings, SavedSettings};
 use serde_json::{json, Value};
 
 use crate::model::AppModel;
 use crate::views::arrow_page::shown_arrow::ShownArrow;
-use crate::views::starting::testing::{core_app, keep, wait_for, ModalsOf, GAME};
+use crate::views::starting::testing::{core_app_saving, keep, wait_for, ModalsOf, GAME};
 
+pub use followed::follow;
 pub use page_rig::{page_of, page_shown, PageRig};
 
 const PLATFORM_PATH: &str = "/v0/system/platform";
@@ -116,11 +119,12 @@ pub fn serve(
 }
 
 async fn app_with(
+    saved: SavedSettings,
     rows: &[(&str, Option<&str>)],
     extra: Value,
     cx: &mut TestAppContext,
 ) -> (Entity<AppModel>, FakeCoreApi) {
-    let (app, core) = core_app(cx);
+    let (app, core) = core_app_saving(saved, cx);
     serve(&core, NIGHTLY, extra.clone());
     serve(&core, GAME, extra);
     core.route_status(Method::Post, &path_of(NIGHTLY), 201, None);
@@ -159,7 +163,16 @@ pub async fn shown<'a>(
     extra: Value,
     cx: &'a mut TestAppContext,
 ) -> Rig<'a> {
-    let (app, core) = app_with(rows, extra, cx).await;
+    shown_saving(in_memory_settings(), rows, extra, cx).await
+}
+
+pub async fn shown_saving<'a>(
+    saved: SavedSettings,
+    rows: &[(&str, Option<&str>)],
+    extra: Value,
+    cx: &'a mut TestAppContext,
+) -> Rig<'a> {
+    let (app, core) = app_with(saved, rows, extra, cx).await;
     let shown = app.clone();
     let arrow = cx.new(|cx| ShownArrow::new(shown, GAME.into(), cx));
     is_read(&arrow, cx).await;

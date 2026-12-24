@@ -3,6 +3,7 @@ use gpui::{px, size, Entity, TestAppContext, VisualTestContext};
 use gpui_component::Root;
 use quiver_state::arrow_details::page::ArrowPage;
 use quiver_state::core_api::FakeCoreApi;
+use quiver_state::saved_settings::in_memory_settings;
 use serde_json::Value;
 
 use super::{app_with, is_read};
@@ -63,7 +64,7 @@ pub async fn page_shown<'a>(
     extra: Value,
     cx: &'a mut TestAppContext,
 ) -> PageRig<'a> {
-    let (app, core) = app_with(rows, extra, cx).await;
+    let (app, core) = app_with(in_memory_settings(), rows, extra, cx).await;
     let rig = page_of(app, core, GAME, cx);
     is_read(&rig.arrow(), rig.window).await;
     rig.window.run_until_parked();

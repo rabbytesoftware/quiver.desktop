@@ -124,9 +124,9 @@ mod tests {
 
     use super::*;
     use crate::views::starting::run;
-    use crate::views::starting::testing::{core_app, wait_for, GAME, UNINSTALL_GAME};
-
-    const GAME_PATH: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
+    use crate::views::starting::testing::{
+        core_app, is_not_installed, wait_for, GAME, GAME_PATH, UNINSTALL_GAME,
+    };
 
     #[gpui::test]
     async fn uninstalling_is_sent_for_an_arrow_without_extensions(cx: &mut TestAppContext) {
@@ -138,6 +138,7 @@ mod tests {
     #[gpui::test]
     async fn a_removal_core_refuses_opens_the_page_of_the_arrow(cx: &mut TestAppContext) {
         let (app, core) = core_app(cx);
+        is_not_installed(&core);
         let page = Route::arrow(GAME);
         let refusal = TryFailure::Refused("another arrow needs it".into());
         for (kind, method, path) in [

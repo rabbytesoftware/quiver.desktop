@@ -68,13 +68,12 @@ impl SettingsDialog {
     fn removal_row(
         &self,
         detail: &ArrowDetail,
-        removal: Removal,
-        management: &Management,
+        management: Management,
         tr: &Translator,
         palette: &Palette,
         cx: &mut gpui::Context<Self>,
     ) -> Div {
-        let is_possible = management.is_possible(removal);
+        let (removal, is_possible) = (management.removal, management.is_possible());
         let (verb, label, icon) = match removal {
             Removal::Uninstall => ("uninstall", keys::UNINSTALL, IconName::Trash),
             Removal::RemoveFromLibrary => ("remove", keys::REMOVE, IconName::Minus),
@@ -122,25 +121,15 @@ impl SettingsDialog {
                 .control(mono_value(line.value, palette))
                 .drawn(palette)
         });
-        let management = facts.management.as_ref();
-        let removals: Vec<Div> = management
-            .into_iter()
-            .flat_map(|management| {
-                management
-                    .removals
-                    .iter()
-                    .map(move |one| (*one, management))
-            })
-            .map(|(one, management)| {
-                self.removal_row(facts.detail, one, management, tr, palette, cx)
-            })
-            .collect();
+        let removal = facts
+            .management
+            .map(|management| self.removal_row(facts.detail, management, tr, palette, cx));
         let consent = facts.has_allowed.then(|| self.consent_row(tr, palette, cx));
         let heading = match has_info {
             true => next_heading(tr.t(keys::MANAGE), palette),
             false => first_heading(tr.t(keys::MANAGE), palette),
         };
-        let has_management = consent.is_some() || !removals.is_empty();
+        let has_management = consent.is_some() || removal.is_some();
         div()
             .when(has_info, |body| {
                 body.child(first_heading(tr.t(keys::DETAILS), palette))
@@ -148,6 +137,6 @@ impl SettingsDialog {
             .children(info)
             .when(has_management, |body| body.child(heading))
             .children(consent)
-            .children(removals)
+            .children(removal)
     }
 }

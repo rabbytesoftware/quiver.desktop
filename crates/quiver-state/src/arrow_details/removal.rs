@@ -1,33 +1,62 @@
-use crate::arrow_details::banner::has_started;
-use crate::domain::{is_quiver_own_component, ArrowDetail, ArrowState, DownloadJob};
+use crate::arrow_details::banner::{has_started, UNINSTALL};
+use crate::domain::{
+    is_quiver_own_component, ArrowDetail, ArrowState, DownloadJob, LastReturn, Outcome,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Removal {
-    RemoveFromLibrary,
     Uninstall,
+    RemoveFromLibrary,
 }
 
-pub fn offered_removals(
+fn emptied_the_folder(last: &LastReturn) -> bool {
+    last.method_name() == UNINSTALL && last.outcome == Outcome::Success
+}
+
+fn may_have_files(detail: &ArrowDetail) -> bool {
+    let has_date = detail
+        .installed_at
+        .as_ref()
+        .is_some_and(|at| !at.is_empty());
+    let last = detail.last_return.as_ref();
+    has_date || last.is_some_and(|last| !emptied_the_folder(last))
+}
+
+pub fn offered_removal(
     detail: &ArrowDetail,
     job: Option<&DownloadJob>,
-) -> Vec<Removal> {
+) -> Option<Removal> {
     let has_run = detail.active_run.is_some() || detail.side_run.is_some();
     if has_run || job.is_some_and(has_started) || is_quiver_own_component(&detail.namespace) {
-        return Vec::new();
+        return None;
     }
-    let uninstall = match detail.state {
+    match detail.state {
         ArrowState::Ready | ArrowState::Outdated => Some(Removal::Uninstall),
-        ArrowState::Absent | ArrowState::Removed => None,
-        _ => return Vec::new(),
-    };
-    let leave = detail.user_installed.then_some(Removal::RemoveFromLibrary);
-    leave.into_iter().chain(uninstall).collect()
+        ArrowState::Absent | ArrowState::Removed if may_have_files(detail) => {
+            Some(Removal::Uninstall)
+        }
+        ArrowState::Absent | ArrowState::Removed => {
+            let can_leave = detail.user_installed && job.is_none();
+            can_leave.then_some(Removal::RemoveFromLibrary)
+        }
+        ArrowState::Installing
+        | ArrowState::Updating
+        | ArrowState::Running
+        | ArrowState::Stopping
+        | ArrowState::Draining
+        | ArrowState::Detached
+        | ArrowState::Uninstalling => None,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::domain::{ActiveRun, DownloadStage};
+    use ArrowState as S;
+
+    const LEAVE: Option<Removal> = Some(Removal::RemoveFromLibrary);
+    const UNINSTALLED: Option<Removal> = Some(Removal::Uninstall);
 
     fn detail(state: ArrowState) -> ArrowDetail {
         ArrowDetail {
@@ -38,54 +67,96 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_library_arrow_leaves_it_and_what_is_installed_is_uninstalled_too() {
-        use ArrowState as S;
-        const LEAVE: Removal = Removal::RemoveFromLibrary;
-        const UNINSTALL: Removal = Removal::Uninstall;
-        for (state, user_installed, offered) in [
-            (S::Ready, true, vec![LEAVE, UNINSTALL]),
-            (S::Outdated, true, vec![LEAVE, UNINSTALL]),
-            (S::Ready, false, vec![UNINSTALL]),
-            (S::Absent, true, vec![LEAVE]),
-            (S::Removed, true, vec![LEAVE]),
-            (S::Absent, false, vec![]),
-            (S::Running, true, vec![]),
-            (S::Detached, true, vec![]),
-            (S::Installing, true, vec![]),
-        ] {
-            let shown = ArrowDetail {
-                user_installed,
-                ..detail(state)
-            };
-            assert_eq!(offered_removals(&shown, None), offered, "{state:?}");
+    fn after(
+        method: &str,
+        outcome: Outcome,
+    ) -> ArrowDetail {
+        ArrowDetail {
+            last_return: Some(LastReturn {
+                method: method.into(),
+                outcome,
+                ..LastReturn::default()
+            }),
+            ..detail(S::Absent)
         }
     }
 
     #[test]
-    fn only_steps_that_run_hold_it_back_and_quivers_own_have_none() {
-        let ready = detail(ArrowState::Ready);
-        let both = vec![Removal::RemoveFromLibrary, Removal::Uninstall];
-        for (stage, offered) in [
-            (DownloadStage::Queued, both.clone()),
-            (DownloadStage::Downloading, both),
-            (DownloadStage::Installing, vec![]),
+    fn every_state_offers_one_removal_or_none() {
+        for (state, offered) in [
+            (S::Absent, LEAVE),
+            (S::Removed, LEAVE),
+            (S::Ready, UNINSTALLED),
+            (S::Outdated, UNINSTALLED),
+            (S::Installing, None),
+            (S::Updating, None),
+            (S::Running, None),
+            (S::Stopping, None),
+            (S::Draining, None),
+            (S::Detached, None),
+            (S::Uninstalling, None),
         ] {
-            let job = DownloadJob {
-                stage,
-                ..DownloadJob::default()
-            };
-            assert_eq!(offered_removals(&ready, Some(&job)), offered);
+            assert_eq!(offered_removal(&detail(state), None), offered, "{state:?}");
         }
+        let browsed = ArrowDetail {
+            user_installed: false,
+            ..detail(S::Absent)
+        };
+        assert_eq!(offered_removal(&browsed, None), None);
+    }
+
+    #[test]
+    fn what_may_have_left_files_never_leaves_the_library() {
+        for (method, outcome, offered) in [
+            ("install", Outcome::Failed, UNINSTALLED),
+            ("install", Outcome::Cancelled, UNINSTALLED),
+            ("install", Outcome::Success, UNINSTALLED),
+            ("update", Outcome::Failed, UNINSTALLED),
+            ("uninstall", Outcome::Failed, UNINSTALLED),
+            ("uninstall", Outcome::Unknown, UNINSTALLED),
+            ("uninstall", Outcome::Success, LEAVE),
+        ] {
+            let shown = after(method, outcome);
+            assert_eq!(offered_removal(&shown, None), offered, "{method}");
+        }
+        for (at, offered) in [("2026-12-17T10:00:00Z", UNINSTALLED), ("", LEAVE)] {
+            let cut_off = ArrowDetail {
+                installed_at: Some(at.into()),
+                ..detail(S::Absent)
+            };
+            assert_eq!(offered_removal(&cut_off, None), offered, "{at}");
+        }
+    }
+
+    #[test]
+    fn what_a_job_is_about_stays_in_the_library_and_is_uninstalled_only_before_its_steps() {
+        for (state, offered) in [(S::Ready, UNINSTALLED), (S::Absent, None)] {
+            for (stage, offered) in [
+                (DownloadStage::Queued, offered),
+                (DownloadStage::Downloading, offered),
+                (DownloadStage::Installing, None),
+            ] {
+                let job = DownloadJob {
+                    stage,
+                    ..DownloadJob::default()
+                };
+                assert_eq!(offered_removal(&detail(state), Some(&job)), offered);
+            }
+        }
+    }
+
+    #[test]
+    fn a_run_beside_it_and_quivers_own_arrows_offer_none() {
         let beside = ArrowDetail {
             side_run: Some(ActiveRun::default()),
-            ..ready.clone()
+            ..detail(S::Ready)
         };
-        assert_eq!(offered_removals(&beside, None), []);
         let own = ArrowDetail {
             namespace: "github.com/rabbytesoftware/quiver.core@stable".into(),
-            ..ready
+            ..detail(S::Ready)
         };
-        assert_eq!(offered_removals(&own, None), []);
+        for shown in [beside, own] {
+            assert_eq!(offered_removal(&shown, None), None);
+        }
     }
 }

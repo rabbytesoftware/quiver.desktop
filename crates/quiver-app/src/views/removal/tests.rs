@@ -4,12 +4,12 @@ use quiver_state::core_api::{FakeCoreApi, Method};
 
 use super::*;
 use crate::views::starting;
-use crate::views::starting::testing::{core_app, keep, press, ModalsOf, GAME, UNINSTALL_GAME};
+use crate::views::starting::testing::{
+    core_app, is_not_installed, keep, press, ModalsOf, GAME, GAME_PATH, UNINSTALL_GAME,
+};
 
 const MAPS: &str = "github.com/acme/maps@stable";
 const OTHER_HOST: &str = "studio";
-
-const GAME_ROW: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
 
 fn asking(
     kind: ArrowActionKind,
@@ -46,11 +46,12 @@ async fn an_app_with_extensions_is_uninstalled_only_after_a_yes(cx: &mut TestApp
 #[gpui::test]
 async fn an_app_with_extensions_leaves_the_library_only_after_a_yes(cx: &mut TestAppContext) {
     let (app, core, window) = asking(ArrowActionKind::RemoveFromLibrary, cx);
+    is_not_installed(&core);
     assert!(is_asking(&app, window));
     assert_eq!(core.calls(), []);
     press(window, CONFIRM);
     assert!(!is_asking(&app, window));
-    core.wait_call(Method::Delete, GAME_ROW).await;
+    core.wait_call(Method::Delete, GAME_PATH).await;
 }
 
 #[gpui::test]

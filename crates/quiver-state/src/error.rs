@@ -28,6 +28,8 @@ pub enum Error {
         namespace: String,
         reason: Option<String>,
     },
+    #[error("it is installed or being installed")]
+    StillInstalled,
     #[error("Quiver is connected to another host now")]
     HostChanged,
 }

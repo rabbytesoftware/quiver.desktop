@@ -3,6 +3,7 @@ use std::sync::Arc;
 use tokio::time::Instant;
 
 use super::attempt::Attempt;
+use super::leaving::check_it_can_leave;
 use super::{KeychainLimits, OwnRelease, StartAnswer, StartRequest};
 use crate::arrow_details::banner::UNINSTALL;
 use crate::arrow_details::tries::{Tried, Tries, TryFailure, Turn};
@@ -161,6 +162,8 @@ impl Starts {
         namespace: &str,
     ) -> Result<()> {
         let api = self.pinned_to(host).await?;
+        check_it_can_leave(api.as_ref(), &self.host, namespace).await?;
+        self.still_on(host)?;
         Mutations::new(api, self.queries.clone())
             .remove_arrow(namespace)
             .await

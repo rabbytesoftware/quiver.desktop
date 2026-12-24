@@ -1,17 +1,21 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use gpui::TestAppContext;
 use quiver_state::arrow_details::variable_form::SecretState;
 use quiver_state::core_api::Method;
-use quiver_state::domain::ConsentPermission;
+use quiver_state::domain::{ArrowState, ConsentPermission, RuntimeUpdate};
+use quiver_state::listeners::Listeners;
+use quiver_state::saved_settings::{MemorySecrets, MemorySettingsFile, SavedArrow, SavedSettings};
 use quiver_ui::install_menu;
 use serde_json::json;
 
 use super::*;
-use crate::views::arrow_page::testing::{path_of, serve, shown, Rig};
+use crate::views::arrow_page::testing::{follow, path_of, serve, shown, shown_saving, Rig};
 use crate::views::starting::testing::{press, wait_for, PicksTheLast, GAME, UNINSTALL_GAME};
 
 const HOST: &str = "local";
+const LIBRARY: &str = "/v0/arrow?user_installed=true";
 const ACCEPTED: u16 = 202;
 const MAPS: &str = "github.com/acme/maps@stable";
 const UNINSTALL_MAPS: &str = "/v0/runtime/github.com%2Facme%2Fmaps%40stable/uninstall";
@@ -31,6 +35,20 @@ fn turn_to(
 ) {
     rig.window.update(|_, cx| open(&rig.arrow, section, cx));
     rig.window.run_until_parked();
+}
+
+fn becomes(
+    rig: &Rig<'_>,
+    state: ArrowState,
+) {
+    rig.app.read_with(rig.window, |model, _| {
+        let update = RuntimeUpdate {
+            namespace: GAME.into(),
+            state,
+            ..RuntimeUpdate::default()
+        };
+        model.services.arrows.apply_runtime_update(update);
+    });
 }
 
 fn is_open(rig: &Rig<'_>) -> bool {
@@ -195,13 +213,113 @@ async fn uninstall_closes_the_dialog_and_is_sent(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-async fn an_installed_arrow_can_leave_the_library_from_the_dialog(cx: &mut TestAppContext) {
+async fn an_arrow_that_is_not_installed_leaves_the_library_from_the_dialog(
+    cx: &mut TestAppContext
+) {
     const REMOVE: &str = "arrow.settings.remove";
-    let mut rig = shown(&ALONE, json!({}), cx).await;
+    let absent = json!({"state": "absent", "installed_at": null});
+    let mut rig = shown(&ALONE, absent, cx).await;
+    becomes(&rig, ArrowState::Absent);
     turn_to(&mut rig, SettingsSection::General);
     press(rig.window, REMOVE);
     assert!(!is_open(&rig));
     rig.core.wait_call(Method::Delete, &path_of(GAME)).await;
+}
+
+async fn with_a_secret<'a>(
+    state: &str,
+    secrets: &MemorySecrets,
+    cx: &'a mut TestAppContext,
+) -> (Rig<'a>, Listeners) {
+    let file = Arc::new(MemorySettingsFile::default());
+    let saved = SavedSettings::new(file, Arc::new(secrets.clone()));
+    let installed_at = (state == "ready").then_some("2026-12-17T10:00:00Z");
+    let extra = json!({"state": state, "installed_at": installed_at});
+    let mut rig = shown_saving(saved, &ALONE, extra, cx).await;
+    let version = json!({"ref": "stable", "resolved_ref": "v2", "state": state});
+    let row = json!({
+        "namespace": "github.com/acme/game", "name": "Game", "description": "", "tags": null,
+        "versions": [version]
+    });
+    rig.core.route(Method::Get, LIBRARY, json!([row]));
+    let listeners = follow(&rig.app, &rig.core, rig.window).await;
+    turn_to(&mut rig, SettingsSection::Variables);
+    type_in(&mut rig, "arrow.settings.value.token", "hunter2");
+    save(&mut rig).await;
+    let kept: Vec<String> = secrets.all().into_values().collect();
+    assert_eq!(kept, ["hunter2"]);
+    turn_to(&mut rig, SettingsSection::General);
+    (rig, listeners)
+}
+
+fn settings_of(rig: &Rig<'_>) -> SavedSettings {
+    rig.app
+        .read_with(rig.window, |model, _| model.services.saved.clone())
+}
+
+#[gpui::test]
+async fn remove_from_library_empties_the_keychain(cx: &mut TestAppContext) {
+    let secrets = MemorySecrets::default();
+    let (rig, _listeners) = with_a_secret("absent", &secrets, cx).await;
+    rig.core
+        .route_status(Method::Delete, &path_of(GAME), 204, None);
+    press(rig.window, "arrow.settings.remove");
+    rig.core.wait_call(Method::Delete, &path_of(GAME)).await;
+    let library = rig.core.wait_stream("/v0/arrow", 0).await;
+    let saved = settings_of(&rig);
+    let mut changes = saved.store().subscribe();
+    library.send_json(json!({"event": "removed", "namespace": GAME}));
+    while saved.of(HOST, GAME) != SavedArrow::default() {
+        changes.changed().await.unwrap();
+    }
+    saved.clean_up_every_host().await.unwrap();
+    assert_eq!(secrets.all(), BTreeMap::new());
+}
+
+#[gpui::test]
+async fn uninstall_keeps_the_values_and_the_keychain(cx: &mut TestAppContext) {
+    let secrets = MemorySecrets::default();
+    let (rig, _listeners) = with_a_secret("ready", &secrets, cx).await;
+    let saved = settings_of(&rig);
+    let (before, kept) = (saved.of(HOST, GAME), secrets.all());
+    press(rig.window, UNINSTALL);
+    rig.core.wait_call(Method::Post, UNINSTALL_GAME).await;
+    let runs = rig.core.wait_stream("/v0/runtime", 0).await;
+    let arrows = rig
+        .app
+        .read_with(rig.window, |model, _| model.services.arrows.clone());
+    let mut changes = arrows.store().subscribe();
+    runs.send_json(json!({
+        "namespace": GAME, "state": "absent", "active_run": null,
+        "last_return": {"method": "_uninstall", "outcome": "success"}
+    }));
+    while arrows
+        .entry(GAME)
+        .is_none_or(|entry| entry.state != ArrowState::Absent)
+    {
+        changes.changed().await.unwrap();
+    }
+    saved.clean_up_every_host().await.unwrap();
+    assert_eq!((saved.of(HOST, GAME), secrets.all()), (before, kept));
+}
+
+#[gpui::test]
+async fn an_arrow_installed_behind_the_open_dialog_is_not_removed(cx: &mut TestAppContext) {
+    let absent = json!({"state": "absent", "installed_at": null});
+    let mut rig = shown(&ALONE, absent, cx).await;
+    becomes(&rig, ArrowState::Absent);
+    turn_to(&mut rig, SettingsSection::General);
+    serve(&rig.core, GAME, json!({}));
+    press(rig.window, "arrow.settings.remove");
+    let tries = rig
+        .app
+        .read_with(rig.window, |model, _| model.services.starts.tries().clone());
+    wait_for(&rig.arrow, rig.window, |arrow| {
+        arrow.page().is_some_and(|page| page.notice.is_some())
+    })
+    .await;
+    assert!(tries.failed(HOST, GAME).is_some());
+    assert_eq!(rig.core.calls_to(Method::Delete, &path_of(GAME)), 0);
 }
 
 #[gpui::test]
