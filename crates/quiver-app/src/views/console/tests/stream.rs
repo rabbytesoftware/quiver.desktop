@@ -71,6 +71,22 @@ async fn a_connection_that_comes_back_shows_every_line_once(cx: &mut TestAppCont
 }
 
 #[gpui::test]
+async fn a_stream_that_ends_at_once_is_followed_by_one_that_gives_lines(cx: &mut TestAppContext) {
+    let (mut rig, core) = connected(cx);
+    core.wait_stream(LOGS, 0).await.close(None);
+    rig.wait_for(|dock| dock.controller.state.stream == StreamState::Reconnecting)
+        .await;
+    let opened_so_far = core.open_count(LOGS);
+    rig.let_pass(FIRST_WAIT_MS);
+    let stream = core.wait_stream(LOGS, opened_so_far).await;
+    for frame in [log(1), log(2), ready(2)] {
+        stream.send_json(frame);
+    }
+    rig.take_in().await;
+    assert_eq!(rig.sequence(), [1, 2]);
+}
+
+#[gpui::test]
 async fn lines_that_come_after_the_log_was_read_are_added_to_it(cx: &mut TestAppContext) {
     let (mut rig, core) = connected(cx);
     let stream = core.wait_stream(LOGS, 0).await;
