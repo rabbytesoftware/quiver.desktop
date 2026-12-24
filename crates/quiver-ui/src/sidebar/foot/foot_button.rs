@@ -11,7 +11,7 @@ use crate::sidebar::rows::row_look::hover_wash;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::cut_short::CutShort;
 use crate::style::focus_ring::FocusRing;
-use crate::style::pressable::{ClickFn, Pressable};
+use crate::style::pressable::{ClickFn, Pressable, DISABLED_OPACITY};
 
 const HEIGHT: f32 = 36.0;
 const GAP: f32 = 8.0;
@@ -25,6 +25,7 @@ pub struct FootButton {
     icon: IconName,
     icon_size: f32,
     gap: f32,
+    is_enabled: bool,
     on_click: ClickFn,
 }
 
@@ -41,8 +42,17 @@ impl FootButton {
             icon,
             icon_size: ICON,
             gap: GAP,
+            is_enabled: true,
             on_click: Rc::new(act),
         }
+    }
+
+    pub fn enabled(
+        mut self,
+        is_enabled: bool,
+    ) -> Self {
+        self.is_enabled = is_enabled;
+        self
     }
 
     pub(crate) fn spaced(
@@ -67,7 +77,7 @@ impl RenderOnce for FootButton {
         let said = self.id.to_string();
         let button = Pressable {
             id: self.id,
-            enabled: true,
+            enabled: self.is_enabled,
             ring: FocusRing::around(palette.tint, Radius::ROW, 0.0),
             on_click: Some(self.on_click),
         };
@@ -83,9 +93,12 @@ impl RenderOnce for FootButton {
             .rounded(px(Radius::ROW))
             .text_size(px(TEXT))
             .font_weight(FontWeight::MEDIUM)
-            .hover(move |style| style.bg(wash))
+            .when(self.is_enabled, |button| {
+                button.hover(move |style| style.bg(wash))
+            })
+            .when(!self.is_enabled, |button| button.opacity(DISABLED_OPACITY))
             .child(Icon::new(self.icon).size(self.icon_size))
             .child(div().cut_short().child(self.label.clone()))
-            .child(probe(said, Kind::Button, self.label, true, ""))
+            .child(probe(said, Kind::Button, self.label, self.is_enabled, ""))
     }
 }

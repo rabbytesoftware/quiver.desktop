@@ -18,7 +18,7 @@ pub struct RowTree {
     scroll: ScrollHandle,
     rows: Vec<AnyElement>,
     pull: Option<f32>,
-    is_still: bool,
+    cover: Option<Div>,
     is_settled: bool,
 }
 
@@ -33,7 +33,7 @@ impl RowTree {
             scroll: scroll.clone(),
             rows,
             pull: None,
-            is_still: false,
+            cover: None,
             is_settled: false,
         }
     }
@@ -46,11 +46,11 @@ impl RowTree {
         self
     }
 
-    pub fn still(
+    pub fn covered(
         mut self,
-        is_still: bool,
+        cover: Option<Div>,
     ) -> Self {
-        self.is_still = is_still;
+        self.cover = cover;
         self
     }
 
@@ -74,8 +74,8 @@ impl RowTree {
     }
 }
 
-fn untouched() -> Div {
-    div()
+fn over_the_rows(cover: Div) -> Div {
+    cover
         .absolute()
         .top_0()
         .left_0()
@@ -117,6 +117,6 @@ impl RenderOnce for RowTree {
             .size_full()
             .child(list)
             .child(revealing(self.scroll))
-            .when(self.is_still, |tree| tree.child(untouched()))
+            .children(self.cover.map(over_the_rows))
     }
 }

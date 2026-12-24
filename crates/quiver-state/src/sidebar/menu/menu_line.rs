@@ -6,6 +6,7 @@ use crate::i18n::Key;
 pub enum MenuLine {
     Heading(MenuLabel),
     Item(MenuItem),
+    Off(MenuLabel),
     Submenu(MenuLabel, Vec<MenuLine>),
     Separator,
 }

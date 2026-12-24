@@ -4,6 +4,7 @@ use gpui::SharedString;
 pub enum MenuLine {
     Heading(SharedString),
     Item(SharedString),
+    Off(SharedString),
     Checked(SharedString),
     Submenu(SharedString, Vec<MenuLine>),
     Separator,
@@ -35,7 +36,11 @@ impl MenuLine {
                 lines.extend(Self::read_down(inside));
                 lines
             }
-            Self::Heading(_) | Self::Item(_) | Self::Checked(_) | Self::Separator => vec![self],
+            Self::Heading(_)
+            | Self::Item(_)
+            | Self::Off(_)
+            | Self::Checked(_)
+            | Self::Separator => vec![self],
         }
     }
 }

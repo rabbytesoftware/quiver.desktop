@@ -8,8 +8,8 @@ mod resize;
 pub use destination::{active_destination, Destination, DESTINATIONS};
 pub use list::{ArrowRow, FolderRow, HostLists, SidebarList, SidebarRow};
 pub use menu::{
-    drop_on_page_menu, folder_menu, host_menu, sidebar_menu, ArrowMenu, ArrowNow, MenuCommand,
-    MenuItem, MenuLabel, MenuLine,
+    drop_on_page_menu, folder_menu, host_menu, sidebar_menu, ArrowMenu, ArrowNow, ListState,
+    MenuCommand, MenuItem, MenuLabel, MenuLine,
 };
 pub use nav::{Mode, ModeLabels};
 pub use overview::{

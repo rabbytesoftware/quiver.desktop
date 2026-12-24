@@ -123,6 +123,23 @@ impl Sidebar {
     }
 }
 
+fn empty_place(
+    area: Div,
+    cx: &Context<Sidebar>,
+) -> Div {
+    let view = cx.entity();
+    area.on_mouse_down(
+        MouseButton::Left,
+        cx.listener(|sidebar, event, window, _| sidebar.grip.press(event, window)),
+    )
+    .on_mouse_move(cx.listener(|sidebar, event, window, _| sidebar.grip.travel(event, window)))
+    .on_right_click(move |window, cx| {
+        view.update(cx, |sidebar, cx| {
+            sidebar.open_sidebar_menu(MenuPlace::AtPointer, window, cx);
+        });
+    })
+}
+
 impl Render for Sidebar {
     fn render(
         &mut self,
@@ -130,26 +147,14 @@ impl Render for Sidebar {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let ink = cx.quiver().palette.sidebar_foreground;
-        let view = cx.entity();
-        div()
+        let area = div()
             .size_full()
             .flex()
             .flex_col()
             .overflow_hidden()
             .text_color(ink)
-            .capture_any_mouse_down(cx.listener(|sidebar, _, _, _| sidebar.grip.let_go()))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|sidebar, event, window, _| sidebar.grip.press(event, window)),
-            )
-            .on_mouse_move(
-                cx.listener(|sidebar, event, window, _| sidebar.grip.travel(event, window)),
-            )
-            .on_right_click(move |window, cx| {
-                view.update(cx, |sidebar, cx| {
-                    sidebar.open_sidebar_menu(MenuPlace::AtPointer, window, cx);
-                });
-            })
+            .capture_any_mouse_down(cx.listener(|sidebar, _, _, _| sidebar.grip.let_go()));
+        empty_place(area, cx)
             .child(header::header(self, window, cx))
             .child(search::search(self, cx))
             .child(parts::tabs(self, cx))

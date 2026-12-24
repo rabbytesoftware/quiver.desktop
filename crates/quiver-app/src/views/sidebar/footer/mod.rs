@@ -59,6 +59,7 @@ fn new_folder(
             view.update(cx, |sidebar, cx| sidebar.add_folder(window, cx));
         },
     )
+    .enabled(!sidebar.library.is_still)
 }
 
 fn usual(
