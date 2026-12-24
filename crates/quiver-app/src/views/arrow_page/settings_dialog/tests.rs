@@ -11,7 +11,7 @@ use quiver_ui::{install_menu, AlertAnswer};
 use serde_json::{json, Value};
 
 use super::testing::{
-    dialog_of, is_changed, is_open, save, turn_to, type_in, ALONE, APPLY, CANCEL, HOST,
+    becomes, dialog_of, is_changed, is_open, save, turn_to, type_in, ALONE, APPLY, CANCEL, HOST,
 };
 use super::*;
 use crate::model::{ArrowDialog, Route};
@@ -37,20 +37,6 @@ const WITH_MAPS: [(&str, Option<&str>); 2] = [(GAME, None), (MAPS, Some(GAME))];
 const UNINSTALL: &str = "arrow.settings.uninstall";
 const REMOVE: &str = "arrow.settings.remove";
 const ROW_OF_MAPS: &str = "arrow.settings.uninstall.github.com/acme/maps@stable";
-
-fn becomes(
-    rig: &Rig<'_>,
-    state: ArrowState,
-) {
-    rig.app.read_with(rig.window, |model, _| {
-        let update = RuntimeUpdate {
-            namespace: GAME.into(),
-            state,
-            ..RuntimeUpdate::default()
-        };
-        model.services.arrows.apply_runtime_update(update);
-    });
-}
 
 #[gpui::test]
 async fn every_section_is_reached_with_the_keyboard(cx: &mut TestAppContext) {

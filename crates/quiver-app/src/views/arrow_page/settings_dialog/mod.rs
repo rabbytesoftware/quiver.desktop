@@ -49,7 +49,7 @@ pub struct SettingsDialog {
     model: Rc<SettingsModel>,
     variables: Entity<VariablesSection>,
     version: Entity<VersionSection>,
-    _following: [Subscription; 4],
+    _following: [Subscription; 5],
 }
 
 pub fn open(
@@ -103,7 +103,11 @@ impl SettingsDialog {
         let variables = cx.new(|cx| VariablesSection::new(arrow.clone(), host.clone(), cx));
         let version = cx.new(|cx| VersionSection::new(arrow.clone(), host.clone(), cx));
         let banner = arrow.read(cx).banner().clone();
+        let app = arrow.read(cx).app().clone();
         let following = [
+            cx.observe(&app, |dialog, app, cx| {
+                dialog.withdraw_once_closed(&app, cx)
+            }),
             cx.observe(&banner, |_, _, cx| cx.notify()),
             cx.observe(&arrow, |dialog, _, cx| dialog.follow_the_arrow(cx)),
             cx.observe(&variables, |_, _, cx| cx.notify()),
@@ -193,14 +197,24 @@ impl SettingsDialog {
         }
     }
 
+    fn withdraw_once_closed(
+        &mut self,
+        app: &Entity<AppModel>,
+        cx: &mut Context<Self>,
+    ) {
+        if is_open(app, cx) {
+            return;
+        }
+        for asked in self.asked_removals.drain(..) {
+            asked.withdraw(app, cx);
+        }
+    }
+
     fn leave(
         &mut self,
         cx: &mut Context<Self>,
     ) {
         let app = self.arrow.read(cx).app().clone();
-        for asked in self.asked_removals.drain(..) {
-            asked.withdraw(&app, cx);
-        }
         self.variables
             .update(cx, |variables, cx| variables.cancel(cx));
         close(&app, cx);

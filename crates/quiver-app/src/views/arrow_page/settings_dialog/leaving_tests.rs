@@ -5,7 +5,9 @@ use quiver_state::queries::keys::arrow_detail_key;
 use quiver_state::store::ArrowStore;
 use serde_json::json;
 
-use super::testing::{dialog_of, is_changed, is_open, save, saved, turn_to, type_in, ALONE};
+use super::testing::{
+    becomes, dialog_of, is_changed, is_open, save, saved, turn_to, type_in, ALONE,
+};
 use super::*;
 use crate::views::alert_in_hand::AlertInHand;
 use crate::views::arrow_page::testing::{declare, follow, path_of, serve, shown, Rig};
@@ -78,6 +80,27 @@ async fn an_arrow_that_leaves_elsewhere_takes_settings_and_its_question_along(
         })
         .await;
         assert_eq!((is_open(&rig), asks(&rig)), (false, (false, false)));
+    }
+}
+
+#[gpui::test]
+async fn settings_closed_by_hand_take_their_question_along(cx: &mut TestAppContext) {
+    let absent = json!({"state": "absent", "installed_at": null});
+    for rows in [&ALONE[..], &WITH_MAPS] {
+        let mut rig = shown(rows, absent.clone(), cx).await;
+        becomes(&rig, ArrowState::Absent);
+        turn_to(&mut rig, SettingsSection::General).await;
+        let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
+        let is_asked = |rig: &Rig<'_>| {
+            let has_dialog = |model: &AppModel, _: &App| model.modals.is_open(REMOVAL_MODAL);
+            alert.question().is_some() || rig.app.read_with(rig.window, has_dialog)
+        };
+        press(rig.window, REMOVE);
+        assert!(is_asked(&rig));
+        rig.window.update(|_, cx| close(&rig.app, cx));
+        rig.window.run_until_parked();
+        assert_eq!((is_open(&rig), is_asked(&rig)), (false, false));
+        assert_eq!(rig.core.calls_to(Method::Delete, &path_of(GAME)), 0);
     }
 }
 
