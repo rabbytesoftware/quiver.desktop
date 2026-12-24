@@ -101,3 +101,7 @@ At dc7dc75b:
 ## 20:41Z
 On dc7dc75b: right that `needs_attention` follows what Core does now. An app that an older Core started and that still runs is recognised, and that is worth a scenario of its own: the row written as the released Core writes it (no birth and no group), the app still running, then this Core starts. It is shown as running, Stop ends it, and its process is gone.
 The joined Core is claude/atlantis-corejoin at b988305b; it holds process output, so run against that. The mended Core for two starts at once comes later.
+
+## 21:08Z
+At b23e0fe3:
+- docker/e2e/fixtures/older_records.py:6: `RUN` leaves out `id` and `surface`, so the run loses its ID. quiver.core's released stable-2026-10-13 writes both (`internal/domain/runtime/execution.go`, `type Execution`), so these are not its records. Keep `id` and `surface` (and the patches of them), or say which older release the scenario stands for and also cover the stable one.
