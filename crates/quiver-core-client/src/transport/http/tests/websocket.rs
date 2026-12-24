@@ -2,7 +2,7 @@ use super::*;
 
 #[tokio::test]
 async fn open_ws_completes_the_upgrade_against_a_real_peer() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -35,7 +35,7 @@ async fn open_ws_completes_the_upgrade_against_a_real_peer() {
 /// that some request succeeded.
 #[tokio::test]
 async fn a_uri_without_a_path_and_query_falls_back_to_the_bare_base_url() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -77,7 +77,7 @@ async fn a_uri_without_a_path_and_query_falls_back_to_the_bare_base_url() {
 /// prior `.request()` call used a tokenless transport.
 #[tokio::test]
 async fn a_request_forwards_custom_headers_and_the_bearer_token() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -121,7 +121,7 @@ async fn a_request_forwards_custom_headers_and_the_bearer_token() {
 /// derive the correct one from the target URL instead.
 #[tokio::test]
 async fn an_inbound_host_header_is_not_forwarded_to_the_remote_peer() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -190,7 +190,7 @@ async fn open_ws_with_an_invalid_token_is_a_protocol_error() {
 /// (cfg(test)-shortened) bound it is checking.
 #[tokio::test]
 async fn a_peer_that_accepts_and_then_says_nothing_ends_at_the_request_timeout() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -309,7 +309,7 @@ fn an_ipv6_host_loses_its_uri_brackets() {
 /// this goes red.
 #[tokio::test]
 async fn a_wss_dial_refuses_to_complete_against_a_plaintext_peer() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -339,7 +339,7 @@ async fn a_wss_dial_refuses_to_complete_against_a_plaintext_peer() {
 /// exercises the upgrade failing against a peer that never completes it.
 #[tokio::test]
 async fn open_ws_sends_a_bearer_header_before_the_peer_hangs_up() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

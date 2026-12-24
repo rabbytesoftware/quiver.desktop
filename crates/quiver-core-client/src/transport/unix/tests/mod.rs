@@ -39,7 +39,7 @@ fn get(path: &str) -> Request<Vec<u8>> {
 
 #[tokio::test]
 async fn forwards_a_request_and_returns_the_whole_response() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let sock = test_socket("ok");
     let listener = serve(&sock);
@@ -64,7 +64,7 @@ async fn forwards_a_request_and_returns_the_whole_response() {
 /// (meaningful) from a dead socket (retryable).
 #[tokio::test]
 async fn a_daemon_error_status_is_a_response_not_an_error() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let sock = test_socket("404");
     let listener = serve(&sock);

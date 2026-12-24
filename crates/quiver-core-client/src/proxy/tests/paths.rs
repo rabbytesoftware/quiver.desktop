@@ -72,7 +72,7 @@ async fn quiver_scheme_refuses_backslashes_and_dot_segments_anywhere() {
 /// segment and query strings, must still reach the daemon.
 #[tokio::test]
 async fn the_shells_own_paths_still_pass() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let t = Arc::new(
         serving("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 2\r\n\r\n{}").await,

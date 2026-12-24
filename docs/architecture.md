@@ -134,6 +134,11 @@ connection, and the part isn't shown. A 404 with a `code` is about the arrow or 
 - State for an arrow that isn't in the library yet is kept until its row arrives, for 256 arrows at most.
 - The demo doesn't start the local connection. One that fails would clear the rows the demo filled in.
 
+### Socket tests in quiver-core-client
+
+Tests that open a socket take `SOCKET_TESTS` and run one at a time, because the deadlines they use are real and short.
+The test that counts open descriptors runs in a process of its own, so no other test changes the count.
+
 ### Quiver's own row
 
 Nothing in the manifest of Quiver Desktop can name the file to install, so its URL and checksum are found when Install
