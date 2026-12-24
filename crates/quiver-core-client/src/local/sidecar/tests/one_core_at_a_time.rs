@@ -292,7 +292,8 @@ async fn quitting_leaves_the_request_with_a_core_that_migrates() {
     for _ in 0..2 {
         sidecar.quit().await;
     }
-    assert_eq!(begun.elapsed().as_secs(), 3);
+    let (answers_within, takes_within) = (2, 3);
+    assert_eq!(begun.elapsed().as_secs(), answers_within + takes_within);
     assert_eq!((computer.counted(), computer.ours().kills()), ([1, 1], 0));
 }
 
@@ -342,7 +343,7 @@ async fn what_anybody_hears_from_the_core_tells_whether_it_had_answered() {
         starts_anew(&computer, &sidecar);
         if let Some(socket) = heard {
             computer.now(socket);
-            health(&*sidecar.transport()).await;
+            sidecar.socket.health().await;
         }
         computer.now(Socket::Silent);
         sidecar.quit().await;
@@ -383,4 +384,26 @@ async fn a_core_that_begins_to_close_late_has_a_minute_for_it() {
     assert_eq!(computer.ours().kills(), 0);
     pass(10).await;
     assert_eq!(computer.ours().kills(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_request_that_met_a_busy_socket_was_not_left_and_is_sent_again() {
+    let (computer, sidecar) = with_our_core().await;
+    starts_anew(&computer, &sidecar);
+    computer.now(Socket::Silent);
+    sidecar.socket.health().await;
+    computer.now(Socket::Busy);
+    let mut quitting = pin!(sidecar.quit());
+    still_waits(&mut quitting).await;
+    advance(3 * SECOND).await;
+    still_waits(&mut quitting).await;
+    let [_, in_vain] = computer.counted();
+
+    computer.now(Socket::Answers);
+
+    quitting.await;
+    assert_eq!(
+        (computer.counted(), computer.ours().kills()),
+        ([1, in_vain + 1], 0)
+    );
 }

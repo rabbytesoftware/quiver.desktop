@@ -1,7 +1,7 @@
 //! Automatic arrow registration is quiver.core's Fletcher: it builds a manifest for a repository that
 //! ships none. It is the only switch; the search pass that surfaces such repositories is not flagged.
 
-use super::engine::Rejection;
+use super::Rejection;
 use serde_json::{json, Value};
 
 const FLETCHER_KEY: &str = "manifold.fletcher";

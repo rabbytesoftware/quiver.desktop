@@ -1,23 +1,8 @@
 use std::process::ExitStatus;
-use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::{ChildStderr, ChildStdout};
 use tokio::sync::mpsc;
-
-use super::hearing::Reply;
-use crate::transport::Transport;
-
-const ANSWERS_WITHIN: Duration = Duration::from_secs(2);
-const TAKES_WITHIN: Duration = Duration::from_secs(3);
-
-pub(super) async fn request_shutdown(transport: &dyn Transport) -> Reply {
-    Reply::to("POST", "/v0/system/shutdown", TAKES_WITHIN, transport).await
-}
-
-pub(super) async fn health(transport: &dyn Transport) -> Reply {
-    Reply::to("GET", "/v0/health", ANSWERS_WITHIN, transport).await
-}
 
 #[derive(Debug)]
 pub(super) enum CoreEvent {

@@ -94,8 +94,9 @@ fn the_keyboard_opens_the_arrow_and_then_reaches_its_action(cx: &mut TestAppCont
 }
 
 #[gpui::test]
-fn an_action_that_turned_into_another_is_not_pressed_from_the_old_place(cx: &mut TestAppContext) {
+fn an_action_that_turned_into_another_is_one_tab_away(cx: &mut TestAppContext) {
     let (host, cx) = open(cx, |_, _| Host::new());
+    cx.update(|window, _| window.activate_window());
     focus_first(cx);
     cx.update(|window, _| window.focus_next());
     cx.run_until_parked();
@@ -104,7 +105,12 @@ fn an_action_that_turned_into_another_is_not_pressed_from_the_old_place(cx: &mut
         cx.notify();
     });
     cx.run_until_parked();
-    tap(cx, "enter");
-    let pressed = host.read_with(cx, |host, _| (host.started.get(), host.opened.get()));
-    assert_eq!(pressed, (0, 0));
+    let pressed = |cx: &mut VisualTestContext| {
+        tap(cx, "enter");
+        host.read_with(cx, |host, _| (host.started.get(), host.opened.get()))
+    };
+    assert_eq!(pressed(cx), (0, 0));
+    assert_eq!(pressed(cx), (0, 0));
+    cx.simulate_keystrokes("tab");
+    assert_eq!(pressed(cx), (1, 0));
 }

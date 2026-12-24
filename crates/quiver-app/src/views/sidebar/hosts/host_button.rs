@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, App, Context, Div, Window};
+use gpui::{div, App, ClickEvent, Context, Div, Window};
 use quiver_state::i18n::en::sidebar as keys;
 use quiver_state::sidebar::{host_tabs, HostTab, OverviewEvent};
 use quiver_ui::inspect::{probe, Kind};
@@ -20,16 +20,20 @@ pub(in crate::views::sidebar) fn host_button(
     let host = hosts_of(model).into_iter().find(HostTab::is_current)?;
     let status = host.status?;
     let label = model.t(keys::HOSTS);
-    let app = sidebar.app.clone();
+    let (app, current) = (sidebar.app.clone(), sidebar.hosts.current.clone());
     let button = IconButton::new(HOSTS, icon_of(host.kind))
         .look(IconButtonLook::Sidebar)
         .status(status_of(status))
         .selected(model.overview.is_open())
         .focus_through(&sidebar.hosts.button)
-        .on_click(move |_, _, cx| {
-            app.update(cx, |app, cx| {
-                app.turn_overview(OverviewEvent::HostButton, cx)
+        .on_click(move |event, window, cx| {
+            let is_open = app.update(cx, |app, cx| {
+                app.turn_overview(OverviewEvent::HostButton, cx);
+                app.overview.is_open()
             });
+            if is_open && matches!(event, ClickEvent::Keyboard(_)) {
+                window.focus(&current);
+            }
         })
         .child(probe(HOSTS, Kind::Button, label, true, said(status)));
     let view = cx.entity();

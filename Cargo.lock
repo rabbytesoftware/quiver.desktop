@@ -5618,6 +5618,7 @@ dependencies = [
  "block2",
  "chrono",
  "dirs 6.0.0",
+ "embed-resource",
  "keyring",
  "libc",
  "log",

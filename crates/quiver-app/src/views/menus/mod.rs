@@ -35,7 +35,7 @@ fn commands_of(lines: &[MenuLine]) -> Vec<Option<MenuCommand>> {
 fn commands_in(line: &MenuLine) -> Vec<Option<MenuCommand>> {
     match line {
         MenuLine::Item(item) => vec![Some(item.command.clone())],
-        MenuLine::Heading(_) | MenuLine::Separator => vec![None],
+        MenuLine::Heading(_) | MenuLine::Off(_) | MenuLine::Separator => vec![None],
         MenuLine::Submenu(_, inside) => {
             let mut commands = vec![None];
             commands.extend(commands_of(inside));
@@ -51,6 +51,7 @@ fn drawn(
     let draw = |line: &MenuLine| match line {
         MenuLine::Heading(label) => SystemLine::Heading(label.read(translator).into()),
         MenuLine::Item(item) => drawn_item(item, translator),
+        MenuLine::Off(label) => SystemLine::Off(label.read(translator).into()),
         MenuLine::Separator => SystemLine::Separator,
         MenuLine::Submenu(label, inside) => {
             SystemLine::Submenu(label.read(translator).into(), drawn(inside, translator))

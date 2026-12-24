@@ -56,7 +56,7 @@ impl AppShell {
         let page = div()
             .size_full()
             .capture_any_mouse_down(cx.listener(Self::page_touched))
-            .child(self.page_column(page, cx));
+            .child(self.page_column(page, window, cx));
         AppFrame::new("frame", measure, sidebar, self.grip(cx), page)
             .side(painted(shell.sidebar_side))
             .place(place_of(shell.sidebar))

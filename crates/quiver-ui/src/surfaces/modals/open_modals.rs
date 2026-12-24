@@ -1,58 +1,52 @@
 use std::collections::HashMap;
 
-use gpui::{App, FocusHandle, Global, Window, WindowId};
+use gpui::{AnyWindowHandle, App, Context, FocusHandle, Global, Window, WindowId};
 
-use crate::surfaces::modals::borrowed_keyboard::BorrowedKeyboard;
+use crate::style::tab_place::came_from::CameFrom;
+use crate::surfaces::modals::modals_in_window::ModalsInWindow;
 use crate::surfaces::modals::open_modal::OpenModal;
 
 #[derive(Default)]
 struct OpenModals {
-    drawn: HashMap<WindowId, Vec<OpenModal>>,
-    known: HashMap<WindowId, Vec<OpenModal>>,
-    keyboard: HashMap<WindowId, BorrowedKeyboard>,
+    windows: HashMap<WindowId, ModalsInWindow>,
 }
 
 impl Global for OpenModals {}
-
-impl OpenModals {
-    fn has_one_in(
-        &self,
-        id: WindowId,
-    ) -> bool {
-        let mut lists = [&self.drawn, &self.known].into_iter();
-        lists.any(|modals| modals.get(&id).is_some_and(|open| !open.is_empty()))
-    }
-}
 
 pub fn has_open_modal(
     window: &Window,
     cx: &App,
 ) -> bool {
     let id = window.window_handle().window_id();
-    cx.try_global::<OpenModals>()
-        .is_some_and(|modals| modals.has_one_in(id))
+    let modals = cx.try_global::<OpenModals>();
+    modals.is_some_and(|modals| modals.windows.contains_key(&id))
 }
 
-pub(crate) fn drawn(
-    popup: FocusHandle,
-    first: Option<FocusHandle>,
+pub(crate) fn new_popup(
+    window: &mut Window,
+    cx: &mut Context<FocusHandle>,
+) -> FocusHandle {
+    let window = window.window_handle();
+    cx.on_release(move |popup, cx| popup_gone(popup, window, cx))
+        .detach();
+    cx.focus_handle()
+}
+
+pub(crate) fn record(
+    modal: OpenModal,
     window: &mut Window,
     cx: &mut App,
 ) {
-    let id = window.window_handle().window_id();
-    if !has_open_modal(window, cx) {
-        let keyboard = BorrowedKeyboard::from_the_page(window, cx);
-        let modals = cx.default_global::<OpenModals>();
-        modals.keyboard.insert(id, keyboard);
-    }
-    let drawn = cx.default_global::<OpenModals>().drawn.entry(id);
-    let drawn = drawn.or_default();
-    drawn.push(OpenModal {
-        popup,
-        first,
-        left_at: None,
-    });
-    if drawn.len() == 1 {
+    let (id, before) = (
+        window.window_handle().window_id(),
+        CameFrom::now(window, cx),
+    );
+    let windows = &mut cx.default_global::<OpenModals>().windows;
+    let modals = windows
+        .entry(id)
+        .or_insert_with(|| ModalsInWindow::opened_from(before));
+    modals.this_frame.push(modal);
+    if modals.this_frame.len() == 1 {
         window.defer(cx, give_the_top_one_the_keyboard);
     }
 }
@@ -62,53 +56,34 @@ fn give_the_top_one_the_keyboard(
     cx: &mut App,
 ) {
     let id = window.window_handle().window_id();
-    forget_closed_windows(cx);
-    let modals = cx.default_global::<OpenModals>();
-    let mut open = modals.drawn.remove(&id).unwrap_or_default();
-    let known = modals.known.remove(&id).unwrap_or_default();
-    for modal in &mut open {
-        let before = known.iter().rfind(|before| before.popup == modal.popup);
-        modal.left_at = before.and_then(|before| before.left_at.clone());
+    let Some(mut modals) = cx.default_global::<OpenModals>().windows.remove(&id) else {
+        return;
+    };
+    modals.forget_a_field_of_the_first_one(window);
+    if let Some(top) = modals.end_the_frame() {
+        top.take_the_keyboard(window, cx);
     }
-    if let Some(top) = open.last_mut() {
-        match top.has_the_keyboard(window, cx) {
-            true => top.left_at = window.focused(cx),
-            false => top.take_the_keyboard(window),
-        }
-    }
-    let focused = window.focused(cx);
-    let modals = cx.default_global::<OpenModals>();
-    modals.known.insert(id, open);
-    if let Some(keyboard) = modals.keyboard.get_mut(&id) {
-        keyboard.record_where_it_is(focused);
-    }
+    cx.default_global::<OpenModals>().windows.insert(id, modals);
 }
 
-pub(crate) fn closed(
+fn popup_gone(
     popup: &FocusHandle,
-    window: &mut Window,
+    window: AnyWindowHandle,
     cx: &mut App,
 ) {
-    let id = window.window_handle().window_id();
-    let modals = cx.default_global::<OpenModals>();
-    if let Some(known) = modals.known.get_mut(&id) {
-        known.retain(|modal| modal.popup != *popup);
-    }
-    if modals.has_one_in(id) {
+    let windows = &mut cx.default_global::<OpenModals>().windows;
+    let id = window.window_id();
+    let is_the_last = |modals: &ModalsInWindow| modals.have_all_gone_with(popup);
+    if !windows.get(&id).is_some_and(is_the_last) {
         return;
     }
-    if let Some(keyboard) = modals.keyboard.remove(&id) {
-        keyboard.give_back(window, cx);
+    if let Some(modals) = windows.remove(&id) {
+        window
+            .update(cx, |_, window, cx| {
+                modals.give_the_keyboard_back(window, cx)
+            })
+            .ok();
     }
-}
-
-fn forget_closed_windows(cx: &mut App) {
-    let windows = cx.windows();
-    let is_there = |id: &WindowId| windows.iter().any(|window| window.window_id() == *id);
-    let modals = cx.default_global::<OpenModals>();
-    modals.known.retain(|id, _| is_there(id));
-    modals.drawn.retain(|id, _| is_there(id));
-    modals.keyboard.retain(|id, _| is_there(id));
 }
 
 #[cfg(test)]

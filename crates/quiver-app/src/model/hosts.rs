@@ -24,9 +24,8 @@ pub(super) fn follow_connections(
 ) {
     model.update(cx, |model, cx| {
         let connections = model.services.connections.clone();
-        follow_store(cx, connections.store(), |model, _| {
-            model.follow_active_host();
-        });
+        follow_store(cx, connections.store(), AppModel::follow_active_host);
+        model.keep_to_the_host_in_use(cx);
     });
 }
 
@@ -72,7 +71,7 @@ impl AppModel {
         }
     }
 
-    fn name_of_host(
+    pub(super) fn name_of_host(
         &self,
         host: &str,
     ) -> Option<String> {
@@ -112,20 +111,31 @@ impl AppModel {
         if answer == SwitchAnswer::Awaited {
             self.report_connection(outcome, name, cx);
         }
-        self.follow_active_host();
+        self.follow_active_host(cx);
     }
 
-    fn follow_active_host(&self) {
+    fn follow_active_host(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        if self.moves_to_the_active_host() {
+            self.keep_to_the_host_in_use(cx);
+        }
+    }
+
+    fn moves_to_the_active_host(&self) -> bool {
         let connections = self.services.connections.snapshot();
         if connections.connections.is_empty() {
-            return;
+            return false;
         }
         let before = self.crossing.snapshot();
         let mut after = before.clone();
         after.moved_to(&connections.active_id);
-        if after != before {
+        let has_moved = after != before;
+        if has_moved {
             self.crossing.set(after);
         }
+        has_moved
     }
 }
 

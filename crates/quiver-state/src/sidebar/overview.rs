@@ -83,10 +83,7 @@ pub fn host_tabs(
     if !remote.is_on() {
         return Vec::new();
     }
-    let (shown, status) = match crossing.is_under_way() {
-        true => (crossing.shown(), ConnectionStatus::Starting),
-        false => (connections.active_id.as_str(), status),
-    };
+    let (shown, status) = crossing.host_and_status(&connections.active_id, status);
     connections
         .connections
         .iter()

@@ -18,6 +18,8 @@ pub mod fake_examples;
 #[cfg(any(test, feature = "testing"))]
 mod fake_queue;
 #[cfg(any(test, feature = "testing"))]
+mod fake_raw_fetch;
+#[cfg(any(test, feature = "testing"))]
 mod fake_stream;
 #[cfg(any(test, feature = "testing"))]
 mod fake_stream_handle;

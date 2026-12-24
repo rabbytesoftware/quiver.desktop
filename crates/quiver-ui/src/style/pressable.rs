@@ -50,26 +50,24 @@ impl Pressable {
             .debug_selector(move || selector)
             .relative()
             .flex_none();
-        if !self.enabled {
-            return (element, None);
-        }
+        let element = in_order(element, focus, self.enabled);
         let ring = focus.is_focused(window).then(|| {
             let revealed = revealed(&key, window, cx);
             self.ring.element().child(revealed)
         });
-        let element = reachable(element, focus)
-            .when_some(self.on_click, |element, act| clicked(element, focus, act));
+        let act = self.on_click.filter(|_| self.enabled);
+        let element = element.when_some(act, |element, act| clicked(element, focus, act));
         (element, ring)
     }
 }
 
-fn reachable(
+fn in_order(
     element: Stateful<Div>,
     focus: &FocusHandle,
+    is_stop: bool,
 ) -> Stateful<Div> {
     element
-        .cursor_pointer()
-        .track_focus(focus)
-        .tab_stop(true)
+        .track_focus(&focus.clone().tab_stop(is_stop))
         .no_pointer_focus()
+        .when(is_stop, Styled::cursor_pointer)
 }

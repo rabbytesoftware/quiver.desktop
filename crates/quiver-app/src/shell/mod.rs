@@ -16,11 +16,11 @@ use gpui::prelude::*;
 use gpui::{div, px, AnyView, Context, Entity, FocusHandle, MouseButton, Render, Window};
 use quiver_state::sidebar::ResizeDrag;
 use quiver_theme::{FontFamily, TypeScale};
-use quiver_ui::{has_open_modal, ActiveQuiver};
+use quiver_ui::{has_open_modal, ActiveQuiver, KeepsPlace};
 
+use crate::demo::Scenario;
 use crate::model::{AppModel, Route};
 use crate::views::console::ConsoleDock;
-use crate::views::settings::DevMock;
 use crate::views::sidebar::{HostsRail, Sidebar};
 use crate::window::buttons_of;
 
@@ -29,6 +29,8 @@ use toast_keyboard::ToastKeyboard;
 
 pub use frame::top_corners;
 pub use window_look::{system_mode, WindowLook};
+
+const PAGE: &str = "page";
 
 pub struct AppShell {
     app: Entity<AppModel>,
@@ -55,7 +57,7 @@ impl AppShell {
         let console = cx.new(|cx| ConsoleDock::new(app.clone(), window, cx));
         let sidebar_focus = cx.focus_handle();
         cx.observe(&app, |_, _, cx| cx.notify()).detach();
-        cx.observe_global::<DevMock>(|_, cx| cx.notify()).detach();
+        cx.observe_global::<Scenario>(|_, cx| cx.notify()).detach();
         cx.observe_window_bounds(window, Self::read_window_buttons)
             .detach();
         Self {
@@ -118,10 +120,12 @@ impl AppShell {
     fn page_column(
         &self,
         page: AnyView,
-        cx: &Context<Self>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        let column = div().keeps_place(PAGE, window, cx);
         let app = self.app.read(cx);
-        div()
+        column
             .size_full()
             .flex()
             .flex_col()

@@ -12,18 +12,6 @@ pub fn keyed_focus(
         .clone()
 }
 
-pub fn keyed_container_focus(
-    id: &ElementId,
-    window: &mut Window,
-    cx: &mut App,
-) -> FocusHandle {
-    let key = ElementId::from((id.clone(), "focus"));
-    window
-        .use_keyed_state(key, cx, |_, cx| cx.focus_handle())
-        .read(cx)
-        .clone()
-}
-
 pub trait FocusableExt: InteractiveElement + Sized {
     fn no_pointer_focus(self) -> Self {
         self.on_any_mouse_down(|_, window, _| window.prevent_default())

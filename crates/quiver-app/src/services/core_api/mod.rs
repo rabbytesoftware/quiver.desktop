@@ -143,13 +143,16 @@ impl CoreApi for TransportCoreApi {
 
     async fn pin(&self) -> PinnedApi {
         let connection = self.route.connection().await;
+        let host = connection.id.clone();
+        let pinned = Arc::new(Self {
+            route: Route::Fixed(connection),
+            retry: self.retry.clone(),
+            timeout: self.timeout,
+        });
         PinnedApi {
-            host: connection.id.clone(),
-            api: Arc::new(Self {
-                route: Route::Fixed(connection),
-                retry: self.retry.clone(),
-                timeout: self.timeout,
-            }),
+            host,
+            api: pinned.clone(),
+            raw: pinned,
         }
     }
 

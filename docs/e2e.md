@@ -84,6 +84,9 @@ freshly seeded stand-in, and `QUIVER_E2E_TEST_NAME`). Ids the views report are l
 suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `connection.ready:<id>`,
 `route:<path>`.
 
+The tabs of the sidebar are `sidebar.mode.{discover,library,downloads}` (state `selected`). Only the page of a
+tab lights it.
+
 ### Ids of the list pages
 
 `<ns>` is the namespace without its version.
@@ -99,6 +102,20 @@ suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `c
 | `collection` | `collection.follow` (state `checked`), `collection.unresolved.<ns>` |
 | `search` (also an app's extensions) | `search.count`, `search.sort.{relevance,name,stars}`, `search.for.field`, `search.for.clear`, `search.for.<ns>`, `search.facet.{type,tag,host}.<value>`, `search.facets.clear`, `search.shelf.{vault,network}`, `search.sources`, `search.inspector`, `search.empty`, `search.error`, `search.error.retry` |
 | `downloads` | `downloads.current.banner`, `downloads.{pause,resume,now,cancel}`, `downloads.progress`, `downloads.now.<ns>`, `downloads.cancel.<ns>`, `downloads.again.<job>`, `downloads.clear`, `downloads.empty` |
+
+### Ids of Settings and Remote control
+
+A row reports `<row>.row`, `<row>.description` when it has one, and `<row>.reset` when it can go back to its default.
+A row that shows a value has it as the label of `<row>.value`.
+
+| Tab | Ids |
+| --- | --- |
+| All of them | `screen.settings`, `settings.tab.{general,appearance,remote,engine,developer}`, `settings.search`, `settings.search.clear` |
+| General | `settings.language`, `settings.about.{desktop,core}` (`.update`, `.retry`), `settings.about.updates`, `settings.about.check` |
+| Appearance | `settings.theme.{auto,manual}`, `theme-*` (the editor), `settings.side.{left,right}` |
+| Remote control | `remote.control` (state `checked`), `remote.row.<host>` (`.switch`, `.remove`), `remote.add`, `remote.add.{name,url,code,continue,back,cancel,submit}`, `remote.rename.{name,save,cancel}` |
+| Engine | `settings.engine.{port-start,port-end}`, `settings.engine.{logs-disk,logs-level}`, `settings.engine.channel-select`, `settings.engine.channel.retry`, `settings.engine.path.setup`, `settings.engine.retry`, `settings.core.{installed,available,actions}`, `settings.core.{check,update,retry}` |
+| Developer | `settings.autoregister`, `settings.config.<option>`, `settings.indicator`, `settings.own-components`, `settings.console.open` |
 
 ### Ids of an arrow's page
 

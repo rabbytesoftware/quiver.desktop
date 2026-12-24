@@ -95,7 +95,7 @@ The shell draws the stack in opening order (last on top). Opening an id twice re
 
 Every interactive element and every screen reports a stable id with `quiver_ui::inspect::probe(id, Kind,
 label, enabled, state)`, added as the LAST child of the element it describes (the parent must be `relative`).
-Convention `<screen>.<element>[.<key>]`, lower-case, dashes: `sidebar.search`, `sidebar.tab.home`,
+Convention `<screen>.<element>[.<key>]`, lower-case, dashes: `sidebar.search`, `sidebar.mode.library`,
 `sidebar.row.<namespace>`, `home.library.tile.<namespace>`, `tile.<namespace>.start`, `home.popular.browse-all`.
 The ids of the list pages are in `docs/e2e.md`.
 Screens: `views::screen_probe("home")` as the last child of the page root (id `screen.home`). `state` carries

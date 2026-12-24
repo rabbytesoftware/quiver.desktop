@@ -3,6 +3,7 @@ use gpui::{
     Pixels, Window,
 };
 
+use crate::surfaces::layers::late::Late;
 use crate::surfaces::layers::nesting;
 
 pub(crate) struct LayerContent {
@@ -25,7 +26,7 @@ impl IntoElement for LayerContent {
 
 impl Element for LayerContent {
     type RequestLayoutState = ();
-    type PrepaintState = Vec<AnyElement>;
+    type PrepaintState = Vec<Late>;
 
     fn id(&self) -> Option<gpui::ElementId> {
         None
@@ -53,13 +54,14 @@ impl Element for LayerContent {
         _: &mut (),
         window: &mut Window,
         cx: &mut App,
-    ) -> Vec<AnyElement> {
+    ) -> Vec<Late> {
         nesting::open_level();
         self.child.prepaint(window, cx);
-        nesting::close_level()
-            .into_iter()
-            .map(|late| late.prepaint(window, cx))
-            .collect()
+        let mut nested = nesting::close_level();
+        for late in &mut nested {
+            late.prepaint(window, cx);
+        }
+        nested
     }
 
     fn paint(
@@ -68,13 +70,13 @@ impl Element for LayerContent {
         _: Option<&InspectorElementId>,
         _: Bounds<Pixels>,
         _: &mut (),
-        nested: &mut Vec<AnyElement>,
+        nested: &mut Vec<Late>,
         window: &mut Window,
         cx: &mut App,
     ) {
         self.child.paint(window, cx);
-        for element in nested {
-            element.paint(window, cx);
+        for late in nested {
+            late.paint(window, cx);
         }
     }
 }

@@ -3,7 +3,8 @@ use gpui::{div, px, AnyElement, App};
 
 use super::layout::{gid, row, section};
 use crate::{
-    ArrowIcon, CardGrid, FilterRow, IconName, SectionRow, Tile, TileArt, UnloadedTile, WordButton,
+    ArrowIcon, CardGrid, FilterRow, IconName, NavRow, SectionRow, Tile, TileArt, UnloadedTile,
+    WordButton,
 };
 
 const GRID_WIDTH: f32 = 1000.0;
@@ -46,6 +47,15 @@ pub(super) fn filters(cx: &App) -> Vec<AnyElement> {
             "Variables",
             |_, _, _| {},
         ));
+    let places = div()
+        .w(px(FILTERS_WIDTH))
+        .child(NavRow::new("g-nav", IconName::Gear, "General", |_, _, _| {}).selected(true))
+        .child(NavRow::new(
+            "g-nav-next",
+            IconName::Cpu,
+            "Engine",
+            |_, _, _| {},
+        ));
     let words = vec![
         WordButton::new("g-word", "Name", |_, _, _| {}).into_any_element(),
         WordButton::new("g-word-on", "Relevance", |_, _, _| {})
@@ -67,6 +77,11 @@ pub(super) fn filters(cx: &App) -> Vec<AnyElement> {
         section(
             "SectionRow",
             vec![row("chosen, plain", vec![sections.into_any_element()], cx)],
+            cx,
+        ),
+        section(
+            "NavRow",
+            vec![row("chosen, plain", vec![places.into_any_element()], cx)],
             cx,
         ),
         section(

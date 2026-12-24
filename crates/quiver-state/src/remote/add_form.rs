@@ -27,14 +27,10 @@ pub struct AddConnectionForm {
     pub problem: Option<AddressProblem>,
     found: Option<String>,
     checking: Option<String>,
+    is_adding: bool,
 }
 
 impl AddConnectionForm {
-    /// Reopening starts clean.
-    pub fn reset(&mut self) {
-        *self = Self::default();
-    }
-
     pub fn set_name(
         &mut self,
         name: &str,
@@ -46,6 +42,9 @@ impl AddConnectionForm {
         &mut self,
         url: &str,
     ) {
+        if self.url != url {
+            self.code = PairingCode::default();
+        }
         self.url = url.to_owned();
         self.found = None;
         self.checking = None;
@@ -97,22 +96,28 @@ impl AddConnectionForm {
         self.stage = AddStage::Details;
     }
 
-    pub fn can_submit(
-        &self,
-        busy: bool,
-    ) -> bool {
-        self.code.is_complete() && !busy
+    pub fn is_adding(&self) -> bool {
+        self.is_adding
     }
 
-    pub fn submit(
-        &self,
-        busy: bool,
-    ) -> Option<AddSubmission> {
-        self.can_submit(busy).then(|| AddSubmission {
+    pub fn can_submit(&self) -> bool {
+        self.code.is_complete() && !self.is_adding
+    }
+
+    pub fn submit(&mut self) -> Option<AddSubmission> {
+        if !self.can_submit() {
+            return None;
+        }
+        self.is_adding = true;
+        Some(AddSubmission {
             name: self.name.trim().to_owned(),
             url: self.address(),
-            code: self.code.value(),
+            code: self.code.digits().to_owned(),
         })
+    }
+
+    pub fn refused(&mut self) {
+        self.is_adding = false;
     }
 }
 
@@ -192,22 +197,13 @@ mod tests {
         form.finish_check("http://old", Err(AddressProblem::Unreachable));
         assert_eq!((&form.problem, form.is_checking()), (&None, true));
         form.finish_check("http://new", Ok("http://new".into()));
-        form.code.paste("123456");
+        form.code = PairingCode::typed("123456");
         let wanted = AddSubmission {
             name: "Home".into(),
             url: "http://new".into(),
             code: "123456".into(),
         };
-        assert_eq!(form.submit(false), Some(wanted));
-    }
-
-    #[test]
-    fn an_answer_that_comes_after_the_dialog_was_opened_anew_is_dropped() {
-        let mut form = filled();
-        form.begin_check();
-        form.reset();
-        form.finish_check("https://home:9", Ok("https://home:9".into()));
-        assert_eq!(form, AddConnectionForm::default());
+        assert_eq!(form.submit(), Some(wanted));
     }
 
     #[test]
@@ -216,13 +212,13 @@ mod tests {
         form.set_url("http://home");
         form.begin_check();
         form.finish_check("http://home", Ok("https://home".into()));
-        form.code.paste("123456");
+        form.code = PairingCode::typed("123456");
         let wanted = AddSubmission {
             name: "Home".into(),
             url: "https://home".into(),
             code: "123456".into(),
         };
-        assert_eq!(form.submit(false), Some(wanted));
+        assert_eq!(form.submit(), Some(wanted));
         form.back();
         assert_eq!(form.begin_check().as_deref(), Some("https://home"));
         form.finish_check("https://home", Err(AddressProblem::Unreachable));
@@ -231,21 +227,21 @@ mod tests {
     }
 
     #[test]
-    fn submit_needs_a_complete_code_and_is_trimmed() {
+    fn a_complete_code_is_sent_once_until_it_was_refused() {
         let mut form = filled();
         form.begin_check();
         form.finish_check("https://home:9", Ok("https://home:9".into()));
-        assert_eq!(form.submit(false), None);
-        form.code.paste("123456");
-        assert_eq!(form.submit(true), None, "busy blocks a second submit");
-        assert_eq!(
-            form.submit(false),
-            Some(AddSubmission {
-                name: "Home".into(),
-                url: "https://home:9".into(),
-                code: "123456".into()
-            })
-        );
+        assert_eq!(form.submit(), None);
+        form.code = PairingCode::typed("123456");
+        let wanted = Some(AddSubmission {
+            name: "Home".into(),
+            url: "https://home:9".into(),
+            code: "123456".into(),
+        });
+        assert_eq!(form.submit(), wanted);
+        assert_eq!((form.submit(), form.is_adding()), (None, true));
+        form.refused();
+        assert_eq!(form.submit(), wanted);
     }
 
     #[test]
@@ -262,14 +258,24 @@ mod tests {
     }
 
     #[test]
-    fn back_returns_to_details_and_reopening_starts_clean() {
+    fn a_code_is_never_sent_to_another_address() {
+        for (typed, wanted) in [("https://home:9", "123456"), ("https://other", "")] {
+            let mut form = filled();
+            form.set_url("https://home:9");
+            form.code = PairingCode::typed("123456");
+            form.back();
+            form.set_url(typed);
+            assert_eq!(form.code.digits(), wanted, "{typed}");
+        }
+    }
+
+    #[test]
+    fn back_returns_to_the_details() {
         let mut form = filled();
         form.begin_check();
         form.finish_check("https://home:9", Ok("https://home".into()));
         assert_eq!(form.stage, AddStage::Pairing);
         form.back();
         assert_eq!(form.stage, AddStage::Details);
-        form.reset();
-        assert_eq!(form, AddConnectionForm::default());
     }
 }

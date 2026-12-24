@@ -2,22 +2,16 @@ use super::*;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixListener;
 
-/// Short path: sun_path is capped at 104 bytes and macOS $TMPDIR is long.
 fn test_socket(tag: &str) -> std::path::PathBuf {
     let p = std::path::PathBuf::from(format!("/tmp/qvx-{}-{tag}.sock", std::process::id()));
     let _ = std::fs::remove_file(&p);
     p
 }
 
-/// Binds the listener; `accept_and_reply` does the writing.
 fn serve(sock: &std::path::Path) -> UnixListener {
     UnixListener::bind(sock).expect("bind")
 }
 
-/// Answers every connection with one canned HTTP/1.1 response, after reading
-/// the request like a real server does (see `testing::drain_request`: closing
-/// over an unread request is an abortive close, and the client can then fail
-/// writing its body before it ever reads the answer).
 async fn accept_and_reply(
     listener: &UnixListener,
     raw: &'static str,

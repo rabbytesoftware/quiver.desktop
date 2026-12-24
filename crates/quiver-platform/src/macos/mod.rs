@@ -18,7 +18,7 @@ mod tone;
 mod window_move;
 
 pub use about_panel::show_about_panel;
-pub use alert::{ask_over, Question};
+pub use alert::ask_over;
 pub use finished_download::announce_finished_download;
 pub use frost::frost_window;
 pub use host_view::HostView;

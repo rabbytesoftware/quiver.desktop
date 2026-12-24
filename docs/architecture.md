@@ -172,8 +172,17 @@ finished is removed.
 ## Dialogs and the keyboard
 
 `OpenModals` in `quiver-ui` knows the dialogs and sheets that are drawn in each window. The one on top has the keyboard.
-When the last one closes, `BorrowedKeyboard` gives it back to where it was when the first one opened, unless the person
-has moved it elsewhere meanwhile. So a dialog names its first field with `first_focus` and never takes the focus itself.
+It names its first field with `first_focus` and never takes the focus itself.
+
+A control can go while it has the keyboard, be it the button that opened a dialog, a row or Start once an app runs. The
+smallest place around it that is still drawn then holds the keyboard (`TabPlace`): Enter and Space do nothing there, and
+Tab goes on to its first control. The kit's containers are such places: a card, the buttons of a large card, a list of
+rows, a `ScrollArea` with the body of a page or a dialog, a dialog or sheet itself, and around them all the shell's page.
+Another container becomes one with `keeps_place`. A control that is only disabled keeps the keyboard.
+
+What borrows the keyboard remembers where it came from with `CameFrom`: the control and the places around it.
+`ModalsInWindow` does so for dialogs, `ToastKeyboard` for a pinned toast. Afterwards the control has the keyboard again
+if it is still there, or else the nearest place that is, unless the person has moved the keyboard meanwhile.
 
 A button is pressed by keyboard only when Enter or Space went down on it and not only came up there, so the Enter that
 closes a dialog doesn't press what is behind it. `Pressable`, `TreeRow` and `Tile` go through `clicked` for that.

@@ -8,11 +8,10 @@ use gpui::{
 use crate::motion::easing::LINEAR;
 use crate::motion::glide::entered;
 use crate::motion::pace::Pace;
-use crate::style::focus::keyed_container_focus;
 use crate::style::ids::child_id;
 use crate::surfaces::layers::layer::layer;
 use crate::surfaces::modals::dismissal::Dismissal;
-use crate::surfaces::modals::modal_stay::ModalStay;
+use crate::surfaces::modals::open_modal::OpenModal;
 use crate::surfaces::modals::open_modals;
 use crate::surfaces::modals::placement::Placement;
 
@@ -40,10 +39,7 @@ impl ModalLayer {
     ) -> AnyElement {
         let shown = faded_in(&self.id, window, cx);
         let popup = popup_focus(&self.id, window, cx);
-        let stay_id = child_id(&self.id, "stay");
-        let stay = popup.clone();
-        window.use_keyed_state(stay_id, cx, |window, cx| ModalStay::begin(stay, window, cx));
-        open_modals::drawn(popup, self.first, window, cx);
+        open_modals::record(OpenModal::new(popup, self.first), window, cx);
         let screen = div()
             .flex()
             .size_full()
@@ -78,5 +74,6 @@ pub(crate) fn popup_focus(
     window: &mut Window,
     cx: &mut App,
 ) -> FocusHandle {
-    keyed_container_focus(&child_id(id, "modal"), window, cx)
+    let popup = window.use_keyed_state(child_id(id, "modal"), cx, open_modals::new_popup);
+    popup.read(cx).clone()
 }

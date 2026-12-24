@@ -16,17 +16,6 @@ async fn open_ws_completes_the_upgrade_against_a_real_peer() {
     assert!(ws.is_ok(), "upgrade must succeed");
 }
 
-// --- Coverage for branches the 12 tests above (the brief's own set)
-// don't reach. Each of the following asserts something none of the tests
-// above already prove. Two branches are deliberately left untested
-// because the public API has no way to reach them: the `ok_or_else`
-// "ws url has no authority" arm in `open_ws` (see the comment at its call
-// site — `into_client_request` already rejects a missing authority before
-// we get there), and the response-builder's `headers_mut`/`body` failure
-// arms in `request()` (the status always comes from an already-valid
-// `reqwest::StatusCode`, so the builder never enters an error state).
-// These mirror the unreachable arms unix.rs documents rather than tests.
-
 #[tokio::test]
 async fn a_uri_without_a_path_and_query_falls_back_to_the_bare_base_url() {
     let _serialised = crate::SOCKET_TESTS.lock().await;
@@ -141,8 +130,6 @@ async fn an_inbound_host_header_is_not_forwarded_to_the_remote_peer() {
     );
 }
 
-/// A path with a raw space is not a valid URI. `into_client_request`'s own
-/// parse fails, which must surface as `Protocol`, not panic or hang.
 #[tokio::test]
 async fn an_invalid_ws_path_is_a_protocol_error() {
     let t = HttpTransport::new("http://127.0.0.1:1", None);
@@ -150,17 +137,12 @@ async fn an_invalid_ws_path_is_a_protocol_error() {
     assert!(matches!(err, Error::Protocol(_)), "got {err:?}");
 }
 
-/// A token containing a byte that is invalid in a header value (here, a
-/// newline) fails `auth.parse()` inside `open_ws` — a distinct guard, on a
-/// distinct input, from the path-parse failure above.
 #[tokio::test]
 async fn open_ws_with_an_invalid_token_is_a_protocol_error() {
     let t = HttpTransport::new("http://127.0.0.1:1", Some("bad\ntoken".into()));
     let err = t.open_ws("/v0/arrow").await.err().unwrap();
     assert!(matches!(err, Error::Protocol(_)), "got {err:?}");
 }
-
-// ── Request timeouts (finding B) ─────────────────────────────────────────
 
 #[tokio::test]
 async fn a_peer_that_accepts_and_then_says_nothing_ends_at_the_request_timeout() {
@@ -194,12 +176,6 @@ fn the_request_limit_does_not_undercut_the_proxys_own_ceiling() {
     assert!(SHIPPED.connect < SHIPPED.request);
 }
 
-// ── WebSocket address resolution and TLS (finding E) ─────────────────────
-
-/// The defect: `TcpStream::connect(authority)` needs a `:port`, and a
-/// remote configured as `https://core.example.com` has none — so `wss://`
-/// failed at ADDRESS PARSING, before a packet was sent, and never reached
-/// the TLS it also was not doing.
 #[test]
 fn a_ws_url_without_a_port_defaults_to_the_schemes_own() {
     let target = |u: &str| ws_target(&u.parse::<http::Uri>().unwrap()).unwrap();
@@ -216,9 +192,6 @@ fn a_ws_url_without_a_port_defaults_to_the_schemes_own() {
     );
 }
 
-/// An explicit port always wins over the scheme's default — the local
-/// Windows daemon is `ws://127.0.0.1:40257`, and sending it to :80 would
-/// break the one path that worked before.
 #[test]
 fn an_explicit_port_is_kept() {
     let target = |u: &str| ws_target(&u.parse::<http::Uri>().unwrap()).unwrap();
@@ -233,8 +206,6 @@ fn an_explicit_port_is_kept() {
     );
 }
 
-/// A URI's IPv6 host arrives bracketed — that is URI syntax, not part of
-/// the address, and `("[::1]", 443)` does not resolve.
 #[test]
 fn an_ipv6_host_loses_its_uri_brackets() {
     let target = |u: &str| ws_target(&u.parse::<http::Uri>().unwrap()).unwrap();

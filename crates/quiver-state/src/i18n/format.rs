@@ -1,6 +1,5 @@
 use super::CivilTime;
 
-/// `1234.5` -> `1,234.5` (grouping, at most 3 fraction digits like `Intl.NumberFormat`).
 pub fn format_number(value: f64) -> String {
     if !value.is_finite() {
         return if value.is_nan() {
@@ -24,7 +23,6 @@ pub fn format_number(value: f64) -> String {
     }
 }
 
-/// Fixed number of fraction digits (`Intl` `minimumFractionDigits`).
 pub fn format_number_fixed(
     value: f64,
     fraction_digits: usize,
@@ -50,7 +48,6 @@ fn group_thousands(digits: &str) -> String {
     out
 }
 
-/// Takes a fraction: `0.4` -> `40%` (and `40` -> `4,000%`, as `Intl` does).
 pub fn format_percent(fraction: f64) -> String {
     format!("{}%", format_number((fraction * 100.0).round()))
 }

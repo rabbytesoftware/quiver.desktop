@@ -35,15 +35,6 @@ async fn open_ws_completes_the_upgrade_against_a_real_peer() {
     let _ = std::fs::remove_file(&sock);
 }
 
-// --- Coverage for branches the 5 tests above the brief specifies don't
-// reach: the request-target fallback (which, in turn, surfaces the
-// request-builder's own `map_err`), and every other reachable failure
-// point downstream of a successful connect. `handshake`'s `map_err` and
-// the response-builder's `map_err` are not exercised below because they
-// have no black-box trigger — HTTP/1 handshake does no I/O, and the
-// response builder only ever receives an already-valid `StatusCode`, so
-// those two arms are unreachable short of injecting a broken stream.
-
 #[tokio::test]
 async fn a_uri_without_a_path_and_query_fails_to_build_a_request() {
     let _serialised = crate::SOCKET_TESTS.lock().await;
@@ -146,4 +137,23 @@ async fn a_peer_that_closes_before_reading_is_a_protocol_error() {
     let err = resp.unwrap_err();
     assert!(matches!(err, Error::Protocol(_)), "got {err:?}");
     let _ = std::fs::remove_file(&sock);
+}
+
+#[tokio::test]
+async fn a_socket_that_takes_nobody_is_busy_while_it_is_there() {
+    let _serialised = crate::SOCKET_TESTS.lock().await;
+
+    let sock = test_socket("full");
+    let t = UnixTransport::new(sock.to_string_lossy().to_string());
+    drop(UnixListener::bind(&sock).unwrap());
+    let err = t.request(get("/v0/health")).await.unwrap_err();
+    assert!(matches!(err, Error::Busy(_)), "got {err:?}");
+
+    std::fs::remove_file(&sock).unwrap();
+    let err = t.request(get("/v0/health")).await.unwrap_err();
+    assert!(matches!(err, Error::Connect(_)), "got {err:?}");
+
+    let is_full = io::Error::from(io::ErrorKind::WouldBlock);
+    let err = t.failure_of(&is_full);
+    assert!(matches!(err, Error::Busy(_)), "got {err:?}");
 }

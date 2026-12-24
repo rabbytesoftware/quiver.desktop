@@ -112,8 +112,10 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
         "the remote daemon should answer"
     );
 
-    app.click("sidebar.tab.remote").await;
+    app.click("sidebar.settings").await;
+    app.click("settings.tab.remote").await;
     app.route("/settings/remote").await;
+    app.click("remote.control").await;
     app.click("remote.add").await;
     app.node("remote.add.name").await;
     app.type_into("remote.add.name", "Lab").await;
@@ -147,10 +149,9 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
 
     let id = row.id.trim_start_matches("remote.row.").to_string();
     assert!(
-        !row.state.contains("selected"),
+        row.state.contains("Not connected"),
         "adding a connection must not switch to it"
     );
-    app.click(&format!("remote.row.{id}.menu")).await;
     app.click(&format!("remote.row.{id}.switch")).await;
     app.signal(&format!("connection.ready:{id}")).await;
     app.shot("remote-active").await;

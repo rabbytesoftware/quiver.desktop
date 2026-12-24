@@ -18,6 +18,7 @@ use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
 use crate::style::pressable::ClickFn;
 use crate::style::reveal::revealed;
+use crate::style::tab_place::keeps_place::KeepsPlace;
 use crate::tiles::caption_words::CaptionWords;
 use crate::tiles::tile_action::TileAction;
 use crate::tiles::tile_art::TileArt;
@@ -220,6 +221,7 @@ impl RenderOnce for Tile {
             ring.element().child(revealed(&self.id, window, cx))
         });
         let art = div()
+            .keeps_place(child_id(&self.id, "actions"), window, cx)
             .absolute()
             .left_0()
             .top(px(-lift))

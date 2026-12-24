@@ -3,7 +3,7 @@ mod header;
 mod hosts;
 mod library;
 mod menus;
-mod parts;
+mod modes;
 mod search;
 #[cfg(test)]
 mod testing;
@@ -26,6 +26,7 @@ use crate::model::AppModel;
 use crate::views::menus::AsksForMenu;
 use crate::window::WindowGrip;
 
+pub(in crate::views) use self::hosts::icon_of;
 pub use self::hosts::HostsRail;
 
 pub struct Sidebar {
@@ -53,6 +54,8 @@ impl Sidebar {
         let core_versions = app.read(cx).core_versions.clone();
         observe_store(cx, &core_versions);
         follow_store(cx, services.status.store(), Self::read_library);
+        observe_store(cx, services.downloads.store());
+        observe_store(cx, services.host.store());
         observe_store(cx, services.connections.store());
         let crossing = app.read(cx).crossing.clone();
         follow_store(cx, &crossing, Self::follow_crossing);
@@ -123,6 +126,23 @@ impl Sidebar {
     }
 }
 
+fn empty_place(
+    area: Div,
+    cx: &Context<Sidebar>,
+) -> Div {
+    let view = cx.entity();
+    area.on_mouse_down(
+        MouseButton::Left,
+        cx.listener(|sidebar, event, window, _| sidebar.grip.press(event, window)),
+    )
+    .on_mouse_move(cx.listener(|sidebar, event, window, _| sidebar.grip.travel(event, window)))
+    .on_right_click(move |window, cx| {
+        view.update(cx, |sidebar, cx| {
+            sidebar.open_sidebar_menu(MenuPlace::AtPointer, window, cx);
+        });
+    })
+}
+
 impl Render for Sidebar {
     fn render(
         &mut self,
@@ -130,29 +150,17 @@ impl Render for Sidebar {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let ink = cx.quiver().palette.sidebar_foreground;
-        let view = cx.entity();
-        div()
+        let area = div()
             .size_full()
             .flex()
             .flex_col()
             .overflow_hidden()
             .text_color(ink)
-            .capture_any_mouse_down(cx.listener(|sidebar, _, _, _| sidebar.grip.let_go()))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|sidebar, event, window, _| sidebar.grip.press(event, window)),
-            )
-            .on_mouse_move(
-                cx.listener(|sidebar, event, window, _| sidebar.grip.travel(event, window)),
-            )
-            .on_right_click(move |window, cx| {
-                view.update(cx, |sidebar, cx| {
-                    sidebar.open_sidebar_menu(MenuPlace::AtPointer, window, cx);
-                });
-            })
+            .capture_any_mouse_down(cx.listener(|sidebar, _, _, _| sidebar.grip.let_go()));
+        empty_place(area, cx)
             .child(header::header(self, window, cx))
             .child(search::search(self, cx))
-            .child(parts::tabs(self, cx))
+            .child(modes::modes(self, window, cx))
             .child(self.tree_area(window, cx))
             .child(footer::footer(self, window, cx))
     }

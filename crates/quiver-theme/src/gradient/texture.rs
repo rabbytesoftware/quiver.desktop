@@ -66,6 +66,21 @@ impl Texture {
     ) {
         let degrees = (dy.atan2(dx).to_degrees() + QUARTER_TURN).rem_euclid(FULL_TURN);
         self.step = byte(degrees / FULL_TURN * NOTCHES) % NOTCH_COUNT;
+        self.show_the_step();
+    }
+
+    pub fn turn_a_notch(
+        &mut self,
+        turn: Turn,
+    ) {
+        self.step = match turn {
+            Turn::Next => (self.step + 1).min(NOTCH_COUNT - 1),
+            Turn::Previous => self.step.saturating_sub(1),
+        };
+        self.show_the_step();
+    }
+
+    fn show_the_step(&mut self) {
         if self.step > 0 && self.kind == TextureKind::None {
             self.kind = TextureKind::Grain;
         }
@@ -124,6 +139,22 @@ mod tests {
             let mut turned = texture(TextureKind::None, 0);
             turned.turn_to(dx, dy);
             assert_eq!(turned.kind(), kind, "({dx}, {dy})");
+        }
+    }
+
+    #[test]
+    fn a_notch_stops_at_both_ends_and_brings_back_grain() {
+        use TextureKind::{Grain, None, Sand};
+        for ((kind, step), turn, (after, reached)) in [
+            ((Sand, 3), Turn::Next, (Sand, 4)),
+            ((Sand, 3), Turn::Previous, (Sand, 2)),
+            ((Sand, 15), Turn::Next, (Sand, 15)),
+            ((Sand, 0), Turn::Previous, (Sand, 0)),
+            ((None, 0), Turn::Next, (Grain, 1)),
+        ] {
+            let mut turned = texture(kind, step);
+            turned.turn_a_notch(turn);
+            assert_eq!(turned, texture(after, reached), "{kind:?} {step} {turn:?}");
         }
     }
 

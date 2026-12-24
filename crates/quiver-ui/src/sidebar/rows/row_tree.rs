@@ -5,6 +5,7 @@ use crate::motion::glide::{entered, followed};
 use crate::motion::pace::Pace;
 use crate::style::ids::child_id;
 use crate::style::reveal::revealing;
+use crate::style::tab_place::keeps_place::KeepsPlace;
 
 const ENTRANCE: Pace = Pace::spring(320);
 const SPRINGS_BACK: Pace = Pace::spring(300);
@@ -18,7 +19,7 @@ pub struct RowTree {
     scroll: ScrollHandle,
     rows: Vec<AnyElement>,
     pull: Option<f32>,
-    is_still: bool,
+    cover: Option<Div>,
     is_settled: bool,
 }
 
@@ -33,7 +34,7 @@ impl RowTree {
             scroll: scroll.clone(),
             rows,
             pull: None,
-            is_still: false,
+            cover: None,
             is_settled: false,
         }
     }
@@ -46,11 +47,11 @@ impl RowTree {
         self
     }
 
-    pub fn still(
+    pub fn covered(
         mut self,
-        is_still: bool,
+        cover: Option<Div>,
     ) -> Self {
-        self.is_still = is_still;
+        self.cover = cover;
         self
     }
 
@@ -74,8 +75,8 @@ impl RowTree {
     }
 }
 
-fn untouched() -> Div {
-    div()
+fn over_the_rows(cover: Div) -> Div {
+    cover
         .absolute()
         .top_0()
         .left_0()
@@ -93,6 +94,7 @@ impl RenderOnce for RowTree {
         let pull_id = child_id(&self.id, "pull");
         let dip = followed(pull_id, self.pull, 0.0, SPRINGS_BACK, window, cx);
         let rows = div()
+            .keeps_place(self.id.clone(), window, cx)
             .relative()
             .left(px(COMES_FROM * (1.0 - shown)))
             .top(px(dip))
@@ -112,11 +114,13 @@ impl RenderOnce for RowTree {
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
             .child(rows);
+        let [before, after] = revealing(self.scroll);
         div()
             .relative()
             .size_full()
+            .child(before)
             .child(list)
-            .child(revealing(self.scroll))
-            .when(self.is_still, |tree| tree.child(untouched()))
+            .child(after)
+            .children(self.cover.map(over_the_rows))
     }
 }

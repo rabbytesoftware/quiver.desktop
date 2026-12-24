@@ -9,6 +9,7 @@ use crate::style::elevation;
 use crate::style::ids::child_id;
 use crate::style::parts::part;
 use crate::style::style_merge;
+use crate::surfaces::layers::level_edge::LevelEdge;
 use crate::surfaces::modals::close_button::{close_button, in_the_corner};
 use crate::surfaces::modals::dismissal::Dismissal;
 use crate::surfaces::modals::modal_layer::{faded_in, popup_focus, ModalLayer};
@@ -147,7 +148,7 @@ impl RenderOnce for Dialog {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .opacity(shown)
             .on_key_down(self.dismissal.on_escape())
-            .children(self.children)
+            .children(LevelEdge::around(self.children))
             .children(close);
         style_merge::apply(popup.style(), &self.style);
         let layer = ModalLayer {

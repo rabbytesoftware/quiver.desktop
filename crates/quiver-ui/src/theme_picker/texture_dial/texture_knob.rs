@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use gpui::{Bounds, Pixels, RenderImage};
+use gpui::{Bounds, FocusHandle, Pixels, RenderImage};
 use quiver_theme::gradient::{Backing, Texture};
 
 use crate::motion::moment::Moment;
@@ -20,10 +20,14 @@ pub(crate) struct TextureKnob {
     pub(super) faces: FaceCache,
     pub(super) ring: TickRing,
     pub(super) bounds: Bounds<Pixels>,
+    pub(super) focus: FocusHandle,
 }
 
 impl TextureKnob {
-    pub(crate) fn resting(texture: Texture) -> Self {
+    pub(crate) fn resting(
+        texture: Texture,
+        focus: FocusHandle,
+    ) -> Self {
         Self {
             gesture: KnobGesture::default(),
             swallows_click: false,
@@ -31,6 +35,7 @@ impl TextureKnob {
             faces: FaceCache::default(),
             ring: TickRing::resting(texture.value()),
             bounds: Bounds::default(),
+            focus,
         }
     }
 
