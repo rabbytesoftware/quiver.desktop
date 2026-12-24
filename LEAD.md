@@ -6,3 +6,9 @@ A change to the protocol. STATUS.md may have more than two lines: after a blank 
 
 ## 17:36Z
 Q for later in your work: crates/quiver-platform doesn't compile its tests alone on macOS (`cargo test -p quiver-platform`): src/macos/quitting.rs:43 calls iter() on an NSArray, which needs the feature NSEnumerator of objc2-foundation; only quiver-app's features hide it. Add the feature to quiver-platform's Cargo.toml.
+
+## 18:18Z
+Both questions are answered.
+1. page_downloads.rs, came_too_soon: yes, the same name within the second is the same file, with a line in the log.
+2. unsaved_files.rs: yes, cap the alerts and log the rest. Name the number as a constant and test the edge. The queue ends when the window closes.
+Every fault that is found gets fixed, with a test, also a rare one. Nothing goes on a list of things known and left, except what the points here say to leave.
