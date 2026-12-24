@@ -22,3 +22,6 @@ Faults 1 and 3 are yours, since you can reproduce them. For 1, prove the cause f
 - 1: twenty starts in a row paint. 3: window_place goes green, also after a second restart (the window doesn't wander by the height of its frame).
 Question 1: leave the badge as you have it.
 Question 2: yes. An installed arrow that runs can be updated from its Settings, where the row already says that an update is there: the button Update is there too. Core lets it run until the download is done. The page's builder makes it; write update_running with that button (say in STATUS.md which id you expect, `arrow.settings.update` if there is none yet).
+
+## 17:16Z
+A change to the protocol. After you wrote FINISHED or QUESTION, stay reachable: start one background command that fetches the -lead branch of this part once a minute and ends when its hash changes, or after three hours, and end your turn. When it ends with a change, read what was added to LEAD.md, set STATUS to WORKING and do it. (This loop is for the notes only; the rule against polling in tests stays.)
