@@ -41,3 +41,9 @@ More points on 74d35fa6, from the second review. Every fault gets fixed; test wh
 
 ## 18:26Z
 At b4ebad00, `crates/quiver-app/tests/core_api.rs:66` still has a trailing comment in `an_unreachable_daemon_is_a_proxy_marked_502_so_reads_retry_and_writes_do_not`, a function this push changed. A changed function carries no comments: remove it.
+
+## 18:33Z
+Two points on d838a212; the other six are fixed.
+9. quiver_core_client::malformed says "line 0, column 0" for an error of serde_json::from_value, which has no position: listeners/followed_downloads.rs:22 and :28, listeners/runtime_stream.rs:17, self_announce/api.rs:81. Leave the position out when `line()` is 0, test it with a from_value case, and word docs/architecture.md to match.
+10. services/core_api/mod.rs:108 takes `proxy_error` from a header of an answer that came over the wire, so a server that answers 502 with that header gets its body logged as the transport's own words. An answer from the wire is never one of the transport's; the real failures are built by proxy_failure. Check first that no test or developer fault needs the header.
+Another review of d838a212 is being read; its points may follow. Then FINISHED with the new hash.
