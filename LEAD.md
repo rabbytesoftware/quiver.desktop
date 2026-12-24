@@ -35,3 +35,7 @@ From a review of b78f86a3 against the design:
 8. Check `is_overtaken_since` (views/starting/removing.rs:53): a row whose namespace is written with other capitals must still be found. Test it.
 9. NOTICE.md for dragging/{edge_scroll,travel}.rs: both files are used here under this repository's licence, GPL-3.0, with permission of their copyright holder. Say that instead of AGPL.
 Every fault that is found gets fixed, with a test, also a rare one. Nothing goes on a list of things known and left, except what the points here say to leave.
+
+## 18:28Z
+`crates/quiver-app/src/views/sidebar/parts/drag/ending.rs`, `listen_for_another_button` (c87829a3): `ended_with` is cleared only by the release of that button. When that release never arrives (let go outside the window, which your decision log says isn't told on every system), it stays set, and the release of the next ordinary click of that button is swallowed: outside macOS the menu opens on release, so the next right click opens none.
+Right: a new press of that button (with no drag under way) clears `ended_with`. Test: end a drag with the right button, send no release, then right click a folder row and see its menu.
