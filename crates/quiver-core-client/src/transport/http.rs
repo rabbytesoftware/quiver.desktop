@@ -111,7 +111,7 @@ impl HttpTransport {
             client: reqwest::Client::builder()
                 .connect_timeout(CONNECT_TIMEOUT)
                 .timeout(REQUEST_TIMEOUT)
-                .redirect(redirects::policy())
+                .redirect(redirects::policy(&base_url))
                 .build()
                 .expect("reqwest's default TLS backend must initialise"),
             base_url,
@@ -192,7 +192,8 @@ impl Transport for HttpTransport {
             }
         })?;
         let status = resp.status();
-        let headers = resp.headers().clone();
+        let mut headers = resp.headers().clone();
+        redirects::name_places_as_core_does(&self.base_url, &mut headers);
         let bytes = resp
             .bytes()
             .await
