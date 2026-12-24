@@ -74,3 +74,8 @@ The arrow page has three more small commits: claude/atlantis-page at aec00fc5 (i
 ## 20:04Z
 The arrow page has its last commits: claude/atlantis-page at 14b0c187 (point 30, the dependency that failed is named). Merge it after aec00fc5. The page has nothing open after that but what waits for the windows (J18).
 What Settings merges later takes `run_failure.rs` from the page unchanged: one owner stays.
+
+## 20:15Z
+After the checks of the page merges, one mend of your own, since the session of the page is over:
+J28. quiver-state/src/arrow_details/tries/kept_tries.rs, `begin` calls `close` (seen in tries/turn.rs, `shown_on`): the reason of an earlier failed try is forgotten at the click, so a "no" to the question about consent, or a request that couldn't be sent, loses it. The reason goes only once Core has taken the new try. claude/atlantis-shell did the same for the update of Quiver (quiver-app/src/views/settings/core/updates.rs, `send_update`); follow that. Tests: consent refused, request not sent, try taken.
+When Settings is named here later (with motion): notice/of_job.rs stays as the page has it, and shell's `keep_the_run_of_the_job` goes if the page's listener gives a failed dependency its reason in Settings too; a test shows that it does.
