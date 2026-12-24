@@ -5,6 +5,9 @@
 //! which only the current user can open.
 
 mod redirects;
+#[cfg(test)]
+pub(crate) mod test_authority;
+mod web_client;
 
 use std::time::Duration;
 
@@ -13,6 +16,8 @@ use async_trait::async_trait;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+
+pub(crate) use web_client::web_client;
 
 use super::{AsyncReadWrite, Error, StreamResponse, Transport, WsStream, STREAM_BUFFER};
 
@@ -94,6 +99,10 @@ fn ws_target(uri: &http::Uri) -> Result<(String, u16), Error> {
     Ok((host.to_string(), port))
 }
 
+pub(crate) fn web_address(address: &str) -> String {
+    address.replace("tcp://", "http://")
+}
+
 pub struct HttpTransport {
     client: reqwest::Client,
     base_url: String,
@@ -106,9 +115,9 @@ impl HttpTransport {
         base_url: impl Into<String>,
         token: Option<String>,
     ) -> Self {
-        let base_url = base_url.into().replace("tcp://", "http://");
+        let base_url = web_address(&base_url.into());
         Self {
-            client: reqwest::Client::builder()
+            client: web_client()
                 .connect_timeout(CONNECT_TIMEOUT)
                 .timeout(REQUEST_TIMEOUT)
                 .redirect(redirects::policy(&base_url))

@@ -1,7 +1,10 @@
 //! A connection to a quiver.core somebody else runs, over https with a bearer token.
 
+mod address;
 mod pairing;
 mod probe;
+#[cfg(test)]
+pub(crate) mod two_way_core;
 mod version;
 
 use std::sync::Arc;
@@ -13,6 +16,7 @@ use crate::transport::Transport;
 use crate::types::{ConnectionConfig, ConnectionKind, CoreStatus, EventSink, QuiverConnection};
 use crate::Result;
 
+pub(crate) use address::settled_address;
 pub use pairing::redeem_pairing_code;
 pub use probe::{check_remote_health, probe_health};
 use version::negotiate_version;

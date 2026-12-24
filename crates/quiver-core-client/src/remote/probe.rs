@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use super::settled_address;
 use crate::transport::http::HttpTransport;
 use crate::transport::Transport;
 use crate::{Error, Result};
@@ -60,11 +61,7 @@ pub async fn probe_health(transport: &dyn Transport) -> Result<()> {
     }
 }
 
-/// Stage one of adding a remote: is anything answering at this URL at all,
-/// before the user is asked for a pairing code that only the right daemon can
-/// even accept. Tokenless and stateless -- `/v0/health` needs no auth, and
-/// this candidate is not yet, and may never become, a saved connection.
 pub async fn check_remote_health(url: impl Into<String>) -> Result<()> {
-    let transport = HttpTransport::new(url, None);
-    probe_health(&transport).await
+    let address = settled_address(&url.into()).await?;
+    probe_health(&HttpTransport::new(address, None)).await
 }
