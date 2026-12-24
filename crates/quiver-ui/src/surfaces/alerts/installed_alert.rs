@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use gpui::{App, Global, Window};
 
@@ -6,7 +6,10 @@ use crate::surfaces::alerts::alert_answer::AlertAnswer;
 use crate::surfaces::alerts::alert_request::AlertRequest;
 use crate::surfaces::alerts::system_alert::SystemAlert;
 
-struct InstalledAlert(Rc<dyn SystemAlert>);
+struct InstalledAlert {
+    alert: Rc<dyn SystemAlert>,
+    question: Weak<()>,
+}
 
 impl Global for InstalledAlert {}
 
@@ -14,7 +17,10 @@ pub fn install_alert(
     cx: &mut App,
     alert: impl SystemAlert + 'static,
 ) {
-    cx.set_global(InstalledAlert(Rc::new(alert)));
+    cx.set_global(InstalledAlert {
+        alert: Rc::new(alert),
+        question: Weak::new(),
+    });
 }
 
 pub fn ask_first(
@@ -23,11 +29,19 @@ pub fn ask_first(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let Some(alert) = cx.try_global::<InstalledAlert>() else {
+    if !cx.has_global::<InstalledAlert>() {
         return log::warn!("no system alert is installed, so nothing was done");
-    };
-    let alert = alert.0.clone();
+    }
+    let installed = cx.global_mut::<InstalledAlert>();
+    let is_asking = installed.question.strong_count() > 0;
+    if is_asking {
+        return;
+    }
+    let question = Rc::new(());
+    installed.question = Rc::downgrade(&question);
+    let alert = installed.alert.clone();
     let on_answer = |answer, window: &mut Window, cx: &mut App| {
+        drop(question);
         if answer == AlertAnswer::Go {
             go(window, cx);
         }
