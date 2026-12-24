@@ -117,6 +117,6 @@ impl SettingsKeeper {
         for (old, new) in self.saved.missed_switches(&self.host, &jobs, in_library) {
             self.finish(self.saved.move_to(&self.host, old, new));
         }
-        self.finish(self.saved.keep_library(&self.host, library, &jobs));
+        self.finish(self.saved.keep_library(&self.host, &library, &jobs));
     }
 }
