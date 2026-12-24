@@ -3,9 +3,11 @@ use std::sync::{Arc, Weak};
 
 use quiver_arrow_host::{HostToWindow, ProtocolRequest, ProtocolService, WindowToHost, WsSession};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 
 use super::inner::Inner;
+use super::last_words::LastWords;
 use super::recorder::ProtocolLog;
 use super::WindowEvent;
 
@@ -19,6 +21,7 @@ pub(super) struct Pump {
     pub generation: u64,
     pub from_page: UnboundedReceiver<WindowToHost>,
     pub to_page: UnboundedSender<HostToWindow>,
+    pub closed: oneshot::Receiver<()>,
 }
 
 impl Pump {
@@ -28,13 +31,24 @@ impl Pump {
             let ended = tokio::select! {
                 message = self.from_page.recv() => self.hear(message, &mut answering),
                 Some(json) = self.deliveries.recv() => self.deliver(json),
+                _ = &mut self.closed => break None,
             };
-            if let Some(ended) = ended {
+            if ended.is_some() {
                 break ended;
             }
         };
-        if let Some(inner) = self.inner.upgrade() {
+        drop(answering);
+        if let Some((inner, ended)) = self.inner.upgrade().zip(ended) {
             inner.window_gone(&self.namespace, self.generation, ended);
+        }
+        self.into_last_words().hear().await;
+    }
+
+    fn into_last_words(self) -> LastWords {
+        LastWords {
+            inner: self.inner,
+            namespace: self.namespace,
+            from_page: self.from_page,
         }
     }
 

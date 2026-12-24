@@ -37,8 +37,6 @@ impl State {
         &mut self,
         namespace: &str,
     ) {
-        if let Some(window) = self.windows.remove(namespace) {
-            window.pump.abort();
-        }
+        self.windows.remove(namespace);
     }
 }

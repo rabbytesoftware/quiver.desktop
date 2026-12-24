@@ -276,6 +276,45 @@ async fn a_page_that_ends_is_forgotten_and_told_and_another_can_open() {
 }
 
 #[tokio::test]
+async fn what_a_page_could_not_save_is_told_after_its_window_closed_too() {
+    let not_saved = |name: &str| WindowToHost::NotSaved { name: name.into() };
+    let (windows, launcher) = windows();
+    let mut events = windows.subscribe();
+    open(&windows, CHAT).unwrap();
+    let chat = launcher.take(0);
+    chat.to_host.send(not_saved("a.txt")).unwrap();
+    windows.stop(CHAT);
+    chat.killed.await.unwrap();
+    chat.to_host.send(WindowToHost::Closed).unwrap();
+    chat.to_host.send(not_saved("b.txt")).unwrap();
+    for name in ["a.txt", "b.txt"] {
+        let told = WindowEvent::NotSaved {
+            namespace: CHAT.into(),
+            name: name.into(),
+        };
+        assert_eq!(events.recv().await, Some(told));
+    }
+    drop(chat.to_host);
+
+    open(&windows, BOARD).unwrap();
+    let board = launcher.take(0);
+    for message in [WindowToHost::Closed, not_saved("c.txt")] {
+        board.to_host.send(message).unwrap();
+    }
+    for told in [
+        WindowEvent::Closed {
+            namespace: BOARD.into(),
+        },
+        WindowEvent::NotSaved {
+            namespace: BOARD.into(),
+            name: "c.txt".into(),
+        },
+    ] {
+        assert_eq!(events.recv().await, Some(told));
+    }
+}
+
+#[tokio::test]
 async fn a_launch_that_fails_leaves_nothing_open() {
     let (windows, launcher) = windows();
     *launcher.fail.lock().unwrap() = true;

@@ -1,5 +1,6 @@
 mod embedded;
 mod inner;
+mod last_words;
 mod launcher;
 mod page_args;
 mod page_channels;
@@ -17,6 +18,7 @@ use quiver_arrow_host::{
     app_url, ArrowHosts, ArrowUpstream, HostToWindow, PageBounds, ProtocolService, WsSession,
 };
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
+use tokio::sync::oneshot;
 
 pub(crate) use embedded::Arrival;
 pub use embedded::{EmbeddedPages, PageLook, ParentHandle};
@@ -109,7 +111,8 @@ impl ArrowWindows {
             self.inner.upstream.clone(),
             deliver,
         );
-        let pump = tokio::spawn(
+        let (open, closed) = oneshot::channel();
+        tokio::spawn(
             Pump {
                 inner: Arc::downgrade(&self.inner),
                 protocol: self.inner.protocol.clone(),
@@ -120,6 +123,7 @@ impl ArrowWindows {
                 generation,
                 from_page: link.from_page,
                 to_page: link.to_page.clone(),
+                closed,
             }
             .run(),
         );
@@ -127,7 +131,7 @@ impl ArrowWindows {
             generation,
             to_page: link.to_page,
             _answers: answers,
-            pump,
+            _open: open,
             _guard: link.guard,
         };
         state.windows.insert(namespace.to_string(), window);
