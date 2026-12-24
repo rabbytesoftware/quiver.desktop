@@ -154,3 +154,6 @@ Windows: take claude/atlantis-windows at 3c25c252 instead of 198a9091 (three sma
 ## 21:57Z
 Settings: claude/atlantis-shell has a few small commits on top of 0be02c42, up to 7d3e79a5 (the card orders jobs by when they were heard, not by the clock). A short look at them is under way; merge them after windows unless something is said here.
 On that branch the tests of the arrow page's dialog (`views/arrow_page/settings_dialog`) now and then never end: 2 of 25 runs of the tests with "settings" in their name, seen on `the_cross_on_the_art_closes_it`, `an_update_is_started_from_the_version_section`, `what_was_typed_is_still_there_when_the_dialog_opens_again`. Your runtime that wakes each test may have mended that already: run those with "settings" in their name 200 times, eight at a time, on the merged state, and find the reason if one hangs or fails.
+
+## 21:58Z
+Settings: leave claude/atlantis-shell at 0be02c42 for now, 7d3e79a5 gets one more mend. Its hash is named here when it is ready.
