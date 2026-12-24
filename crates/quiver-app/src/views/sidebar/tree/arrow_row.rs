@@ -46,7 +46,7 @@ fn arrow_row(
 ) -> TreeRow {
     let entry = &arrow.entry;
     let bare = bare_namespace(&entry.namespace);
-    let is_selected = sidebar.app.read(cx).route().arrow_namespace() == Some(bare);
+    let is_selected = sidebar.library.open_arrow.as_ref() == Some(&entry.namespace);
     let subject = MenuSubject::Arrow(entry.namespace.clone());
     let look = match (is_selected, sidebar.menu_open_on == Some(subject)) {
         (true, _) => RowLook::Selected,
@@ -58,7 +58,7 @@ fn arrow_row(
         false => (None, ""),
     };
     let (view, menu_row) = (cx.entity(), arrow.clone());
-    let (app, page) = (sidebar.app.clone(), Route::arrow(bare));
+    let (app, page) = (sidebar.app.clone(), Route::arrow(&entry.namespace));
     let row = TreeRow::new(
         SharedString::from(format!("sidebar.row.{}", entry.namespace)),
         picture(entry),

@@ -39,7 +39,7 @@ pub(super) fn press(
     cx.run_until_parked();
 }
 
-pub(super) fn tap(
+pub(crate) fn tap(
     key: &str,
     cx: &mut VisualTestContext,
 ) {

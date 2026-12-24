@@ -3,12 +3,14 @@ use std::rc::Rc;
 
 use gpui::{App, Modifiers, MouseButton, VisualTestContext, Window};
 use quiver_ui::{install_menu, MenuLine, PickFn, SystemMenu};
+use tokio::sync::Notify;
 
 type OpenMenu = (Vec<MenuLine>, PickFn);
 
 #[derive(Clone, Default)]
 pub(crate) struct MenuInHand {
     open: Rc<RefCell<Option<OpenMenu>>>,
+    opened: Rc<Notify>,
 }
 
 impl SystemMenu for MenuInHand {
@@ -20,6 +22,7 @@ impl SystemMenu for MenuInHand {
         _: &mut App,
     ) {
         self.open.replace(Some((lines, on_close)));
+        self.opened.notify_one();
     }
 }
 
@@ -38,6 +41,12 @@ impl MenuInHand {
         let menu = Self::default();
         install_menu(cx, menu.clone());
         menu
+    }
+
+    pub(crate) async fn opened(&self) {
+        while self.open.borrow().is_none() {
+            self.opened.notified().await;
+        }
     }
 
     pub(crate) fn labels(&self) -> Vec<String> {

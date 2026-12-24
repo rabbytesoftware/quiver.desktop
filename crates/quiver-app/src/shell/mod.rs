@@ -4,7 +4,7 @@ mod outlet;
 mod painted_side;
 mod peeking;
 #[cfg(test)]
-mod testing;
+pub(crate) mod testing;
 #[cfg(test)]
 mod tests;
 mod toast;

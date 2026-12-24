@@ -8,6 +8,7 @@ use crate::model::AppModel;
 pub(super) struct Library {
     pub list: SidebarList,
     pub scroll: ScrollHandle,
+    pub open_arrow: Option<String>,
     host: String,
     shows_own_arrows: bool,
 }
@@ -23,6 +24,7 @@ impl Library {
     ) {
         let (catalog, arrows) = app.services.arrows.with_status();
         self.shows_own_arrows = app.show_self_components;
+        self.follow_page(app);
         let library = app.services.library.store();
         self.host = library.read(|tree| tree.host().to_owned());
         self.list = library.read(|tree| {
@@ -33,6 +35,15 @@ impl Library {
                 show_self_components: app.show_self_components,
             })
         });
+    }
+
+    pub(super) fn follow_page(
+        &mut self,
+        app: &AppModel,
+    ) {
+        let page = app.route().arrow_namespace();
+        let row = page.and_then(|arrow| app.services.arrows.row_named(arrow));
+        self.open_arrow = row.map(|row| row.namespace);
     }
 
     pub(super) fn is_out_of_date(

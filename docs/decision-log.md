@@ -543,3 +543,21 @@ the next look, which follows at once.
 Core refuses to start an arrow that placed no app with 422 `no_app`. It is told like every other refusal. The library is
 read again as well, because a card that still had Start was drawn from an older answer, and the new one has
 `startable: false`.
+
+## 2026-12-24 — What an arrow offers
+
+`Offer::of` in `quiver-state` says what an arrow offers now, for its card, its row in the sidebar and its page. A menu
+asks Core for the arrow when it opens and waits at most 2 seconds. Without an answer it is made from the row, which
+knows the state but not the methods, so the menu is shorter and never wrong.
+
+A menu belongs to the host it was opened on. It isn't shown when the host changed while it was read, and a pick after
+that does nothing, because the same arrow can be on both hosts.
+
+## 2026-12-24 — Keys while nothing has the focus
+
+GPUI sends a key to what has the focus, or else to the outermost element, which is outside `Root`. So `Root` never heard
+Tab before the first click, or after what had the focus was gone. `menu/bindings.rs` binds Tab and Shift-Tab for that
+case, and a deeper binding still wins.
+
+GPUI takes a window out of its list while it handles a key. A command that asked for its window there got none, so Close
+and Minimise did nothing. `in_active_window` now runs them right after the key.

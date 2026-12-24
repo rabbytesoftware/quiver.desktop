@@ -12,7 +12,7 @@ use quiver_theme::Mode;
 use super::Sidebar;
 use crate::demo::testing::demo_app;
 use crate::model::AppModel;
-use crate::views::starting::testing::{core_app, wait_for, GAME};
+use crate::views::starting::testing::{core_app, GAME};
 use crate::window::testing::{rooted, wear};
 
 pub(super) const APP: &str = "github.com/acme/app";
@@ -22,7 +22,7 @@ const FOLD: Duration = Duration::from_millis(180);
 pub(super) const OLD_FOLDER: &str = "Work";
 pub(super) const FOLDER: &str = "folder-1";
 
-fn record(
+pub(super) fn record(
     namespace: &str,
     name: &str,
 ) -> ArrowCatalogRecord {
@@ -120,13 +120,6 @@ pub(super) fn folder_names(
     tree.folders().map(|folder| folder.name.clone()).collect()
 }
 
-pub(super) async fn menu_opened(
-    sidebar: &Entity<Sidebar>,
-    cx: &mut VisualTestContext,
-) {
-    wait_for(sidebar, cx, |sidebar| sidebar.menu_open_on.is_some()).await;
-}
-
 pub(super) fn open_with_core(
     cx: &mut TestAppContext
 ) -> (FakeCoreApi, Entity<Sidebar>, &mut VisualTestContext) {
@@ -134,6 +127,7 @@ pub(super) fn open_with_core(
     app.update(cx, |app, _| {
         app.demo = false;
         let services = &app.services;
+        services.library.enter(LOCAL_CONNECTION_ID);
         services.arrows.set_catalog(&[record(GAME, "Game")]);
         services.arrows.seed_initial_state(RuntimeUpdate {
             namespace: GAME.into(),

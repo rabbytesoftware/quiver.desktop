@@ -2,6 +2,7 @@ mod arrow_row;
 mod folder_naming;
 mod folder_row;
 mod glyph;
+mod named_row;
 mod picture;
 mod rows_in_view;
 #[cfg(test)]
@@ -21,6 +22,7 @@ use super::library::Library;
 use super::Sidebar;
 
 pub(super) use self::folder_naming::FolderNaming;
+pub(super) use self::named_row::NamedRow;
 
 const TREE: &str = "sidebar.tree";
 const LIST: &str = "sidebar.list";

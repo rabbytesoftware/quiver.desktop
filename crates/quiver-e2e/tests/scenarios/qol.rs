@@ -1,15 +1,3 @@
-//! The pre-playtest QOL fixes, in the real built app against a real daemon:
-//!
-//!   1. a screen starts at the top rather than inheriting the last one's scroll
-//!   2. focusing the search field does not navigate; typing does
-//!   3. when an update finishes, the Update button goes away on its own, with no navigation
-//!
-//! Substituted: the old spec observed `scrollTop` of one shared scroller and a `window` marker that proves "no
-//! reload". Natively every route is its own view with its own scroll state, so (1) is checked as: scroll the
-//! arrow page (its title moves up the window), leave for Settings and come back, and the title is back at its
-//! original y. For (3), "no reload / no navigation" is the absence of a new `route:` signal target: the screen
-//! element stays `screen.arrow` for the whole update and the button disappears from the same page.
-
 use serde_json::json;
 
 use crate::support::app::App;
@@ -41,15 +29,12 @@ async fn the_pre_playtest_qol_fixes() {
     })
     .await;
 
-    // 1. A screen starts at the top. A short window makes the arrow page scroll at all.
     app.bridge
         .call("window.resize", json!({"width": 1000, "height": 520}))
         .await
         .expect("resize");
     app.click(&format!("sidebar.row.{updatable}")).await;
     app.node("screen.arrow").await;
-    // Too narrow for the Details rail (the old page's 860px rule): the README keeps a readable column instead of
-    // being squeezed beside the card, and an arrow whose manifest has no details shows no empty card.
     let readme = app.node("arrow.readme").await;
     assert!(readme.w >= 500., "the README column is {}px wide", readme.w);
     app.gone("arrow.details").await;
@@ -63,7 +48,7 @@ async fn the_pre_playtest_qol_fixes() {
         .await;
     app.shot("01-scrolled").await;
     assert!(scrolled.y < title.y);
-    app.click("sidebar.tab.settings").await;
+    app.click("sidebar.settings").await;
     app.route("/settings").await;
     app.node("screen.settings").await;
     app.click(&format!("sidebar.row.{updatable}")).await;
@@ -73,8 +58,7 @@ async fn the_pre_playtest_qol_fixes() {
     app.shot("02-next-screen-at-top").await;
     assert!((back.y - title.y).abs() < 2.0);
 
-    // 2. The search field: focusing it does not navigate...
-    app.click("sidebar.tab.settings").await;
+    app.click("sidebar.settings").await;
     app.node("screen.settings").await;
     app.click("sidebar.search").await;
     app.matching(json!({"id": "sidebar.search", "state_contains": "[focused]"}))
@@ -88,7 +72,6 @@ async fn the_pre_playtest_qol_fixes() {
         "focusing the search field opened the results"
     );
     app.shot("03-search-focused").await;
-    // ...typing does.
     app.type_into("sidebar.search", "redis").await;
     app.route("/search").await;
     app.node("screen.search").await;
@@ -96,10 +79,8 @@ async fn the_pre_playtest_qol_fixes() {
         .await;
     app.shot("04-search-typed").await;
 
-    // 3. An update finishing drops its button on its own.
     app.click(&format!("sidebar.row.{updatable}")).await;
     app.node("screen.arrow").await;
-    // Leaving the results takes the keyboard from the search field: typing now must not go into it.
     let search = app.node("sidebar.search").await;
     assert!(
         !search.state.contains("[focused]"),

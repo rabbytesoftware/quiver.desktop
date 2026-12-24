@@ -1,7 +1,8 @@
 use crate::arrow_details::banner::{
     job_block, main_action, run_block, Action, ProgressBlock, Situation,
 };
-use crate::domain::{is_quiver_own_component, ArrowDetail, ArrowEntry, DownloadJob};
+use crate::arrow_details::live::known_by_row;
+use crate::domain::{is_quiver_own_component, ArrowDetail, DownloadJob};
 use crate::downloads::HostDownloads;
 use crate::i18n::Translator;
 use crate::library::ListedArrow;
@@ -32,7 +33,7 @@ impl Featured {
                 ..Self::from_detail(&absent, true, downloads, translator)
             };
         };
-        Self::from_detail(&detail_of(row), row.can_start(), downloads, translator)
+        Self::from_detail(&known_by_row(row), row.can_start(), downloads, translator)
     }
 
     fn from_detail(
@@ -54,17 +55,6 @@ impl Featured {
             block: block(situation, detail, job, downloads, translator),
             namespace,
         }
-    }
-}
-
-fn detail_of(row: &ArrowEntry) -> ArrowDetail {
-    ArrowDetail {
-        namespace: row.namespace.clone(),
-        state: row.state,
-        user_installed: true,
-        active_run: row.active_run.clone(),
-        side_run: row.side_run.clone(),
-        ..ArrowDetail::default()
     }
 }
 
@@ -118,7 +108,9 @@ fn block(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{ArrowState, DownloadQueue, DownloadStage, DownloadVerb, SearchEntry};
+    use crate::domain::{
+        ArrowEntry, ArrowState, DownloadQueue, DownloadStage, DownloadVerb, SearchEntry,
+    };
     use crate::library::fixtures::plain;
     use crate::search::relevance::fixtures::entry as found;
 

@@ -1,10 +1,7 @@
-#[path = "example_game_tests.rs"]
-mod example_game;
-
+use super::super::example_game::*;
 use super::*;
 use crate::domain::{ArrowState, DownloadStage, DownloadVerb};
 use crate::downloads::JobButton;
-use example_game::*;
 use ArrowState as S;
 
 fn row_with(

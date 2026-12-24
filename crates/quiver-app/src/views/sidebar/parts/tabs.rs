@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, Context, FontWeight, IntoElement};
+use gpui::{div, px, transparent_black, Context, FontWeight, IntoElement};
 use quiver_state::settings::SettingsTab;
 use quiver_state::sidebar::{active_destination, Destination, DESTINATIONS};
 use quiver_theme::Tokens;
@@ -18,17 +18,14 @@ fn glyph(
         (Destination::Home, true) => IconName::CompassFill,
         (Destination::Remote, false) => IconName::HardDrives,
         (Destination::Remote, true) => IconName::HardDrives,
-        (Destination::Settings, false) => IconName::Gear,
-        (Destination::Settings, true) => IconName::Gear,
     }
 }
 
 fn route(destination: Destination) -> Route {
     match destination {
         Destination::Home => Route::Home,
-        Destination::Remote => Route::Remote,
-        Destination::Settings => Route::Settings {
-            tab: SettingsTab::General,
+        Destination::Remote => Route::Settings {
+            tab: SettingsTab::Remote,
         },
     }
 }
@@ -37,7 +34,6 @@ fn tab_id(destination: Destination) -> &'static str {
     match destination {
         Destination::Home => "sidebar.tab.home",
         Destination::Remote => "sidebar.tab.remote",
-        Destination::Settings => "sidebar.tab.settings",
     }
 }
 
@@ -71,6 +67,12 @@ pub fn tabs(
             .flex_shrink()
             .cursor_pointer()
             .text_color(color)
+            .border_1()
+            .border_color(transparent_black())
+            .tab_index(0)
+            .focus(|tab| tab.border_color(p.tint))
+            .on_any_mouse_down(|_, window, _| window.prevent_default())
+            .debug_selector(move || tab_id(destination).into())
             .on_click(move |_, _, cx| {
                 app.update(cx, |m, cx| m.navigate(route(destination), cx));
             })

@@ -1,16 +1,16 @@
 mod commands;
 mod menu_subject;
-mod reading;
 #[cfg(test)]
 mod tests;
 
-use gpui::{Context, Window};
-use quiver_platform::platform_key;
-use quiver_state::sidebar::{folder_menu, host_menu, sidebar_menu, ArrowRow, MenuLine};
+use gpui::{App, Context, Window};
+use quiver_state::sidebar::{
+    folder_menu, host_menu, sidebar_menu, ArrowNow, ArrowRow, MenuCommand, MenuLine,
+};
 
-use self::reading::read_detail;
 use super::Sidebar;
-use crate::views::menus;
+use crate::model::AppModel;
+use crate::views::menus::{self, ArrowAsked};
 
 pub(super) use self::menu_subject::MenuSubject;
 
@@ -48,21 +48,14 @@ impl Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let detail = read_detail(self.app.read(cx), &row.entry);
-        self.reading_menu = Some(cx.spawn_in(window, async move |sidebar, cx| {
-            let detail = detail.await;
-            let shown = sidebar.update_in(cx, |sidebar, window, cx| {
-                let library = &sidebar.app.read(cx).services.library;
-                let lines = library
-                    .store()
-                    .read(|tree| row.menu(detail.as_ref(), &platform_key(), tree));
-                let subject = MenuSubject::Arrow(row.entry.namespace);
-                sidebar.show_menu(subject, &lines, window, cx);
-            });
-            if shown.is_err() {
-                log::debug!("the window closed before the menu of its row opened");
-            }
-        }));
+        let arrow = row.entry.namespace.clone();
+        let asked = ArrowAsked::new(&self.app, self.library.host(), &arrow);
+        let on_close = self.begin_menu(MenuSubject::Arrow(arrow), cx);
+        let lines = move |now: &ArrowNow<'_>, app: &AppModel| {
+            let library = app.services.library.store();
+            library.read(|tree| row.menu(now, tree))
+        };
+        self.reading_menu = Some(asked.read_and_show(lines, on_close, window, cx));
     }
 
     fn show_menu(
@@ -73,18 +66,35 @@ impl Sidebar {
         cx: &mut Context<Self>,
     ) {
         let translator = self.app.read(cx).translator;
+        let on_close = self.begin_menu(subject, cx);
+        menus::show(lines, &translator, on_close, window, cx);
+    }
+
+    fn begin_menu(
+        &mut self,
+        subject: MenuSubject,
+        cx: &mut Context<Self>,
+    ) -> impl FnOnce(Option<MenuCommand>, &mut Window, &mut App) + 'static {
+        self.reading_menu = None;
         self.menu_open_on = Some(subject.clone());
         cx.notify();
-        let view = cx.entity();
-        let on_close = move |command, window: &mut Window, cx: &mut gpui::App| {
+        let (view, host) = (cx.entity(), self.library.host().to_owned());
+        move |command, window, cx| {
             view.update(cx, |sidebar, cx| {
-                sidebar.menu_open_on = None;
-                cx.notify();
-                if let Some(command) = command {
-                    sidebar.carry_out(&subject, command, window, cx);
-                }
+                sidebar.unmark(&subject, cx);
+                sidebar.carry_out_on_host(&host, &subject, command, window, cx);
             });
-        };
-        menus::show(lines, &translator, on_close, window, cx);
+        }
+    }
+
+    fn unmark(
+        &mut self,
+        subject: &MenuSubject,
+        cx: &mut Context<Self>,
+    ) {
+        if self.menu_open_on.as_ref() == Some(subject) {
+            self.menu_open_on = None;
+            cx.notify();
+        }
     }
 }

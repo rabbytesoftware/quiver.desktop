@@ -1,7 +1,9 @@
 mod parts;
+#[cfg(test)]
+mod tests;
 
 use gpui::prelude::*;
-use gpui::{div, px, Context, Entity, Render, Window};
+use gpui::{div, px, AnyElement, Context, Entity, Render, Window};
 use quiver_state::arrow_details::invoke::ActionFailure;
 use quiver_state::domain::ArrowChannel;
 use quiver_state::settings::{EngineState, PathStore, SettingsTab, UpdateCard};
@@ -9,6 +11,7 @@ use quiver_ui::{ScrollArea, ThemePicker};
 
 use crate::bridge::observe_store;
 use crate::model::AppModel;
+use crate::views::remote::RemoteView;
 use crate::views::screen_probe;
 
 const PAGE_WIDTH: f32 = 792.0;
@@ -20,12 +23,12 @@ pub struct SettingsView {
     pub(super) tab: SettingsTab,
     pub(super) engine: EngineState,
     pub(super) path: PathStore,
-    /// quiver.core's release channels; `None` until the fetch answered, `Err` when it failed.
     pub(super) channels: Option<Result<Vec<ArrowChannel>, ActionFailure>>,
     pub(super) core: UpdateCard,
     pub(super) ports: Option<parts::PortInputs>,
     pub(super) core_inputs: parts::CoreInputs,
     pub(super) picker: Option<Entity<ThemePicker>>,
+    remote: Entity<RemoteView>,
     loaded: bool,
 }
 
@@ -39,6 +42,7 @@ impl SettingsView {
         observe_store(cx, services.arrows.store());
         observe_store(cx, services.host.store());
         let mut view = Self {
+            remote: cx.new(|cx| RemoteView::new(app.clone(), cx)),
             app,
             tab,
             engine: EngineState::default(),
@@ -64,8 +68,6 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// The engine tab and the developer tab read the same config; it is fetched the first time either
-    /// is opened, and again by "Try again".
     fn ensure_loaded(
         &mut self,
         cx: &mut Context<Self>,
@@ -115,20 +117,32 @@ impl SettingsView {
     }
 }
 
+impl SettingsView {
+    fn body(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let body = match self.tab {
+            SettingsTab::Remote => return self.remote.clone().into_any_element(),
+            SettingsTab::General => parts::general(self, cx).into_any_element(),
+            SettingsTab::Appearance => parts::appearance(self, cx).into_any_element(),
+            SettingsTab::Engine => parts::engine(self, window, cx).into_any_element(),
+            SettingsTab::Developer => parts::developer(self, window, cx).into_any_element(),
+        };
+        ScrollArea::new("settings.scroll")
+            .child(div().max_w(px(PAGE_WIDTH)).p(px(16.)).child(body))
+            .into_any_element()
+    }
+}
+
 impl Render for SettingsView {
     fn render(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let body = match self.tab {
-            SettingsTab::General | SettingsTab::Remote => {
-                parts::general(self, cx).into_any_element()
-            }
-            SettingsTab::Appearance => parts::appearance(self, cx).into_any_element(),
-            SettingsTab::Engine => parts::engine(self, window, cx).into_any_element(),
-            SettingsTab::Developer => parts::developer(self, window, cx).into_any_element(),
-        };
+        let body = self.body(window, cx);
         div()
             .id("settings")
             .relative()
@@ -136,12 +150,7 @@ impl Render for SettingsView {
             .flex()
             .flex_col()
             .child(parts::tabs_bar(self, cx))
-            .child(
-                div().relative().flex_1().min_h_0().child(
-                    ScrollArea::new("settings.scroll")
-                        .child(div().max_w(px(PAGE_WIDTH)).p(px(16.)).child(body)),
-                ),
-            )
+            .child(div().relative().flex_1().min_h_0().child(body))
             .child(screen_probe("settings"))
     }
 }

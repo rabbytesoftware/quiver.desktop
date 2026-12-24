@@ -4,7 +4,6 @@ use crate::i18n::{en::nav, Key};
 pub enum Destination {
     Home,
     Remote,
-    Settings,
 }
 
 impl Destination {
@@ -12,24 +11,18 @@ impl Destination {
         match self {
             Self::Home => nav::HOME,
             Self::Remote => nav::REMOTE,
-            Self::Settings => nav::SETTINGS,
         }
     }
 
     fn path(self) -> &'static str {
         match self {
             Self::Home => "/",
-            Self::Remote => "/remote",
-            Self::Settings => "/settings",
+            Self::Remote => "/settings/remote",
         }
     }
 }
 
-pub const DESTINATIONS: [Destination; 3] = [
-    Destination::Home,
-    Destination::Remote,
-    Destination::Settings,
-];
+pub const DESTINATIONS: [Destination; 2] = [Destination::Home, Destination::Remote];
 
 const HOME_CHILDREN: [&str; 3] = ["/library", "/collections", "/recommended"];
 
@@ -37,9 +30,7 @@ pub fn active_destination(path: &str) -> Option<Destination> {
     if path == "/" || HOME_CHILDREN.iter().any(|base| under(path, base)) {
         return Some(Destination::Home);
     }
-    [Destination::Remote, Destination::Settings]
-        .into_iter()
-        .find(|destination| under(path, destination.path()))
+    under(path, Destination::Remote.path()).then_some(Destination::Remote)
 }
 
 fn under(
@@ -61,9 +52,9 @@ mod tests {
             ("/library/x", Some(Destination::Home)),
             ("/collections", Some(Destination::Home)),
             ("/recommended", Some(Destination::Home)),
-            ("/remote", Some(Destination::Remote)),
-            ("/settings/engine", Some(Destination::Settings)),
-            ("/settingsx", None),
+            ("/settings/remote", Some(Destination::Remote)),
+            ("/settings/remotes", None),
+            ("/settings/engine", None),
             ("/search", None),
             ("/arrow/github.com/a/b", None),
         ] {

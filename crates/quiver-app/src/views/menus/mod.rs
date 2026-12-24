@@ -1,3 +1,4 @@
+mod arrow_asked;
 mod asking;
 #[cfg(test)]
 pub(crate) mod testing;
@@ -7,6 +8,7 @@ use quiver_state::i18n::Translator;
 use quiver_state::sidebar::{MenuCommand, MenuItem, MenuLine};
 use quiver_ui::{open_menu_until_closed, MenuLine as SystemLine};
 
+pub use arrow_asked::ArrowAsked;
 pub use asking::AsksForMenu;
 
 pub fn show(

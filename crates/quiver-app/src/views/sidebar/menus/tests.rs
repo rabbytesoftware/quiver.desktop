@@ -1,14 +1,22 @@
+use std::sync::Arc;
+
 use gpui::{TestAppContext, VisualTestContext};
-use quiver_state::core_api::Method;
+use quiver_state::core_api::{ApiError, Method};
 use quiver_state::settings::{RemoteControl, SettingsTab};
 use quiver_state::shell::{SidebarPresence, SidebarSide};
+use serde_json::json;
+use tokio::sync::Notify;
 
 use crate::model::Route;
+use crate::shell::testing::tap;
 use crate::views::menus::testing::{right_click, MenuInHand};
 use crate::views::sidebar::testing::{
-    folder_names, menu_opened, open, open_with_core, tree_of, APP, FOLDER, OLD_FOLDER, OTHER,
+    folder_names, open, open_with_core, tree_of, APP, FOLDER, OLD_FOLDER, OTHER,
 };
-use crate::views::starting::testing::STOP_GAME;
+use crate::views::starting::testing::{GAME, STOP_GAME};
+
+const ANOTHER_HOST: &str = "lab";
+const GAME_DETAIL: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
 
 fn choose(
     selector: &'static str,
@@ -71,7 +79,7 @@ fn the_menu_of_a_folder_names_it_adds_one_and_removes_it(cx: &mut TestAppContext
 #[gpui::test]
 async fn a_row_moves_to_a_folder_to_a_new_one_and_out_again(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
-    let (app, sidebar, cx) = open(cx);
+    let (app, _, cx) = open(cx);
     let row = "sidebar.row.github.com/acme/other";
     let folder_of = |cx: &VisualTestContext| {
         let tree = tree_of(&app, cx);
@@ -83,7 +91,7 @@ async fn a_row_moves_to_a_folder_to_a_new_one_and_out_again(cx: &mut TestAppCont
         ("Library", None),
     ] {
         right_click(row, cx);
-        menu_opened(&sidebar, cx).await;
+        menu.opened().await;
         menu.pick(label, cx);
         assert_eq!(folder_of(cx).as_deref(), expected, "{label}");
     }
@@ -98,10 +106,69 @@ async fn a_row_moves_to_a_folder_to_a_new_one_and_out_again(cx: &mut TestAppCont
 #[gpui::test]
 async fn an_item_runs_on_the_version_of_its_own_row(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
-    let (core, sidebar, cx) = open_with_core(cx);
+    let (core, _, cx) = open_with_core(cx);
+    core.route(
+        Method::Get,
+        GAME_DETAIL,
+        json!({
+            "namespace": GAME, "name": "Game", "description": "", "state": "running",
+            "user_installed": true, "methods": []
+        }),
+    );
     right_click("sidebar.row.github.com/acme/game@stable", cx);
-    menu_opened(&sidebar, cx).await;
+    menu.opened().await;
     menu.pick("Stop", cx);
     core.wait_call(Method::Post, STOP_GAME).await;
     assert_eq!(core.calls_to(Method::Post, STOP_GAME), 1);
+}
+
+#[gpui::test]
+async fn a_row_is_marked_at_the_press_while_its_menu_is_still_read(cx: &mut TestAppContext) {
+    let menu = cx.update(MenuInHand::install);
+    let (core, sidebar, cx) = open_with_core(cx);
+    let answers = Arc::new(Notify::new());
+    let held = answers.clone();
+    core.route_fn(Method::Get, GAME_DETAIL, move |_| {
+        let held = held.clone();
+        async move {
+            held.notified().await;
+            Err(ApiError::new("gone", 404))
+        }
+    });
+    right_click("sidebar.row.github.com/acme/game@stable", cx);
+    assert!(sidebar.read_with(cx, |sidebar, _| sidebar.has_menu_open()));
+    assert_eq!(menu.labels(), Vec::<String>::new());
+    answers.notify_one();
+    menu.opened().await;
+    assert_eq!(menu.labels()[..2], ["Stop", "Restart"]);
+    menu.pick("New folder", cx);
+    assert!(!sidebar.read_with(cx, |sidebar, _| sidebar.has_menu_open()));
+}
+
+#[gpui::test]
+fn a_menu_of_one_host_changes_nothing_on_another(cx: &mut TestAppContext) {
+    let menu = cx.update(MenuInHand::install);
+    let (app, _, cx) = open(cx);
+    right_click("sidebar.folder.folder-1", cx);
+    app.read_with(cx, |app, _| app.services.library.enter(ANOTHER_HOST));
+    cx.run_until_parked();
+    menu.pick("New folder", cx);
+    assert_eq!(folder_names(&app, cx), Vec::<String>::new());
+}
+
+#[gpui::test]
+fn the_menu_of_the_focused_row_opens_with_the_keyboard(cx: &mut TestAppContext) {
+    let menu = cx.update(MenuInHand::install);
+    let (app, sidebar, cx) = open(cx);
+    cx.update(|window, cx| {
+        sidebar.update(cx, |sidebar, cx| sidebar.name_folder(FOLDER, window, cx));
+    });
+    cx.run_until_parked();
+    tap("enter", cx);
+    for keys in ["shift-f10", "menu"] {
+        tap(keys, cx);
+        assert_eq!(menu.labels(), ["Rename", "New folder", "Remove folder"]);
+    }
+    menu.pick("Remove folder", cx);
+    assert_eq!(folder_names(&app, cx), Vec::<String>::new());
 }

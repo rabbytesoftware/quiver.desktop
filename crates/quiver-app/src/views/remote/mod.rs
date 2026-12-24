@@ -3,6 +3,8 @@
 
 mod actions;
 mod parts;
+#[cfg(test)]
+pub(crate) mod testing;
 
 use gpui::prelude::*;
 use gpui::{div, px, Context, Entity, Render, Window};

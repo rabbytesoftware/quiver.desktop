@@ -2,6 +2,7 @@ use crate::arrow_details::{RunState, StatusGlyph};
 use crate::domain::ArrowEntry;
 use crate::library::placement::DropTarget;
 use crate::namespace::bare_namespace;
+use crate::tile::runs_a_method_at_rest;
 
 const REPOSITORY_SEGMENT: usize = 2;
 
@@ -33,7 +34,10 @@ impl ArrowRow {
     }
 
     pub fn glyph(&self) -> StatusGlyph {
-        StatusGlyph::for_state(self.entry.state.into(), true, false)
+        match runs_a_method_at_rest(&self.entry) {
+            true => StatusGlyph::Busy,
+            false => StatusGlyph::for_state(self.entry.state.into(), true, false),
+        }
     }
 
     pub fn drop_target(&self) -> DropTarget {
@@ -61,7 +65,7 @@ impl ArrowRow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::ArrowState;
+    use crate::domain::{ActiveRun, ArrowState};
     use crate::library::fixtures::entry;
 
     fn row(namespace: &str) -> ArrowRow {
@@ -114,6 +118,22 @@ mod tests {
             let mut row = row("a");
             row.entry.state = state;
             assert_eq!(row.is_dim(), expected, "{state:?}");
+        }
+    }
+
+    #[test]
+    fn a_method_at_rest_is_busy_like_any_other_work() {
+        let run = || Some(ActiveRun::default());
+        for (state, active_run, expected) in [
+            (ArrowState::Ready, None, StatusGlyph::Ready),
+            (ArrowState::Ready, run(), StatusGlyph::Busy),
+            (ArrowState::Outdated, None, StatusGlyph::UpdateAvailable),
+            (ArrowState::Outdated, run(), StatusGlyph::Busy),
+            (ArrowState::Running, run(), StatusGlyph::Running),
+        ] {
+            let mut row = row("a");
+            (row.entry.state, row.entry.active_run) = (state, active_run);
+            assert_eq!(row.glyph(), expected, "{state:?}");
         }
     }
 

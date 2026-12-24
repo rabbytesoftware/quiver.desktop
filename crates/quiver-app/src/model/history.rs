@@ -79,7 +79,7 @@ mod tests {
         let mut history = History::default();
         assert_eq!(history.previous(), None);
         history.push(Route::Library);
-        history.push(Route::Remote);
+        history.push(Route::Downloads);
         assert_eq!(history.previous(), Some(&Route::Library));
         history.back();
         assert_eq!(history.previous(), Some(&Route::Home));
@@ -90,7 +90,7 @@ mod tests {
         let mut h = History::default();
         assert!(!h.push(Route::Home));
         assert!(h.push(Route::Library));
-        assert!(h.push(Route::Remote));
+        assert!(h.push(Route::Downloads));
         assert!(h.back());
         assert_eq!(h.current(), &Route::Library);
         assert!(h.push(Route::Collections));

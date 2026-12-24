@@ -22,7 +22,6 @@ pub enum Route {
     Arrow {
         namespace: String,
     },
-    Remote,
     Settings {
         tab: SettingsTab,
     },
@@ -55,7 +54,6 @@ impl Route {
             Self::Collections => "/collections".into(),
             Self::Collection { id } => format!("/collections/{id}"),
             Self::Arrow { namespace } => format!("/arrow/{namespace}"),
-            Self::Remote => "/remote".into(),
             Self::Settings {
                 tab: SettingsTab::General,
             } => "/settings".into(),
@@ -83,7 +81,6 @@ impl Route {
             Self::Collections => "collections",
             Self::Collection { .. } => "collection",
             Self::Arrow { .. } => "arrow",
-            Self::Remote => "remote",
             Self::Settings { .. } => "settings",
         }
     }
@@ -114,12 +111,12 @@ mod tests {
         ] {
             assert_eq!(active_destination(&route.path()), Some(Destination::Home));
         }
-        let engine = Route::Settings {
-            tab: SettingsTab::Engine,
+        let remote = Route::Settings {
+            tab: SettingsTab::Remote,
         };
         assert_eq!(
-            active_destination(&engine.path()),
-            Some(Destination::Settings)
+            active_destination(&remote.path()),
+            Some(Destination::Remote)
         );
     }
 

@@ -56,7 +56,6 @@ fn shown(
             IconName::MagnifyingGlass,
             quiver_state::i18n::en::search::LABEL,
         ),
-        Route::Remote => named(IconName::HardDrives, nav::REMOTE),
         Route::Settings { .. } => named(IconName::Gear, nav::SETTINGS),
         Route::Collection { id } => {
             let picture = Icon::new(IconName::Books).size(BackLink::PAGE_ICON);

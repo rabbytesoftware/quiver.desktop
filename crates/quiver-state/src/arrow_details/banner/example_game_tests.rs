@@ -6,10 +6,10 @@ use crate::domain::{
 use crate::downloads::HostDownloads;
 use ArrowState as S;
 
-pub(super) const GAME: &str = "github.com/acme/game@stable";
-pub(super) const PLATFORM: &str = "linux/amd64";
+pub(crate) const GAME: &str = "github.com/acme/game@stable";
+pub(crate) const PLATFORM: &str = "linux/amd64";
 
-pub(super) fn offered(
+pub(crate) fn offered(
     name: &str,
     kind: MethodKind,
     available_in: &[ArrowState],
@@ -22,7 +22,7 @@ pub(super) fn offered(
     }
 }
 
-pub(super) fn methods() -> Vec<OfferedMethod> {
+pub(crate) fn methods() -> Vec<OfferedMethod> {
     let lifecycle = ["install", "update", "execute", "stop", "uninstall"]
         .map(|name| offered(name, MethodKind::Lifecycle, &[]));
     let custom = [
@@ -36,7 +36,7 @@ pub(super) fn methods() -> Vec<OfferedMethod> {
     lifecycle.into_iter().chain(custom).collect()
 }
 
-pub(super) fn step(
+pub(crate) fn step(
     title: &str,
     command: &str,
 ) -> ArrowStepDefinition {
@@ -47,7 +47,7 @@ pub(super) fn step(
     .unwrap()
 }
 
-pub(super) fn game(state: ArrowState) -> ArrowDetail {
+pub(crate) fn game(state: ArrowState) -> ArrowDetail {
     let lifecycle = ArrowLifecycle {
         install: vec![step("Unpack", "tar"), step("Accept", "accept ${TOKEN}")],
         update: vec![step("Unpack", "tar")],
@@ -78,7 +78,7 @@ pub(super) fn game(state: ArrowState) -> ArrowDetail {
     }
 }
 
-pub(super) fn with_update(state: ArrowState) -> ArrowDetail {
+pub(crate) fn with_update(state: ArrowState) -> ArrowDetail {
     ArrowDetail {
         available: Some(AvailableVersion {
             reference: "v2".into(),
@@ -88,7 +88,7 @@ pub(super) fn with_update(state: ArrowState) -> ArrowDetail {
     }
 }
 
-pub(super) fn run(method: &str) -> ActiveRun {
+pub(crate) fn run(method: &str) -> ActiveRun {
     ActiveRun {
         method: method.into(),
         steps: vec![example_step(0, "Copying", StepStatus::Running)],
@@ -96,7 +96,7 @@ pub(super) fn run(method: &str) -> ActiveRun {
     }
 }
 
-pub(super) fn job(
+pub(crate) fn job(
     verb: DownloadVerb,
     stage: DownloadStage,
     position: Option<u32>,

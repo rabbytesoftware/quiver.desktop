@@ -1,18 +1,31 @@
 use gpui::{Context, Window};
-use quiver_state::arrow_details::banner::Action;
-use quiver_state::arrow_details::invoke::StartRequest;
 use quiver_state::library::placement::{Dragged, Landing};
-use quiver_state::namespace::bare_namespace;
 use quiver_state::settings::SettingsTab;
 use quiver_state::sidebar::MenuCommand;
 
 use super::MenuSubject;
 use crate::model::Route;
 use crate::views::sidebar::Sidebar;
-use crate::views::starting;
 
 impl Sidebar {
-    pub(super) fn carry_out(
+    pub(super) fn carry_out_on_host(
+        &mut self,
+        host: &str,
+        subject: &MenuSubject,
+        command: Option<MenuCommand>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(command) = command else {
+            return;
+        };
+        if self.library.host() != host {
+            return log::warn!("the menu belongs to {host}, which is no longer shown");
+        }
+        self.carry_out(subject, command, window, cx);
+    }
+
+    fn carry_out(
         &mut self,
         subject: &MenuSubject,
         command: MenuCommand,
@@ -60,16 +73,6 @@ impl Sidebar {
         cx: &mut Context<Self>,
     ) {
         match command {
-            MenuCommand::Run(kind) => starting::run(&self.app, arrow, kind, cx),
-            MenuCommand::RunMethod(name) => {
-                let host = self.app.read(cx).services.host.id();
-                let request = StartRequest::new(&host, arrow, Action::Run(name));
-                starting::start(&self.app, request, cx);
-            }
-            MenuCommand::OpenWindow => {
-                self.app
-                    .update(cx, |app, cx| app.open_own_window(arrow, cx));
-            }
             MenuCommand::MoveToTopLevel => self.move_arrow(arrow, &Landing::End, cx),
             MenuCommand::MoveToFolder(id) => self.move_arrow(arrow, &Landing::Into(id), cx),
             MenuCommand::MoveToNewFolder => {
@@ -77,8 +80,8 @@ impl Sidebar {
                 self.move_arrow(arrow, &Landing::Into(id.clone()), cx);
                 self.name_folder(&id, window, cx);
             }
-            MenuCommand::OpenPage | MenuCommand::ArrowSettings | MenuCommand::Inspect => {
-                let page = Route::arrow(bare_namespace(arrow));
+            MenuCommand::ArrowSettings | MenuCommand::Inspect => {
+                let page = Route::arrow(arrow);
                 self.app.update(cx, |app, cx| app.navigate(page, cx));
             }
             command => log::warn!("an arrow has no {command:?} in its menu"),

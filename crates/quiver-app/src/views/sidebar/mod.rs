@@ -19,7 +19,7 @@ use self::hosts::Hosts;
 use self::library::Library;
 use self::menus::MenuSubject;
 use self::search::SearchField;
-use self::tree::FolderNaming;
+use self::tree::{FolderNaming, NamedRow};
 use crate::bridge::{follow_store, observe_store};
 use crate::model::AppModel;
 use crate::views::menus::AsksForMenu;
@@ -33,6 +33,7 @@ pub struct Sidebar {
     library: Library,
     hosts: Hosts,
     naming: Option<FolderNaming>,
+    named_row: Option<NamedRow>,
     menu_open_on: Option<MenuSubject>,
     reading_menu: Option<Task<()>>,
     grip: WindowGrip,
@@ -61,6 +62,7 @@ impl Sidebar {
             library,
             hosts: Hosts::new(cx.background_executor().now()),
             naming: None,
+            named_row: None,
             menu_open_on: None,
             reading_menu: None,
             grip: WindowGrip::default(),
@@ -78,6 +80,7 @@ impl Sidebar {
         cx: &mut Context<Self>,
     ) {
         self.follow_route(window, cx);
+        self.library.follow_page(self.app.read(cx));
         if self.library.is_out_of_date(self.app.read(cx)) {
             self.read_library(cx);
         }
@@ -122,7 +125,7 @@ impl Render for Sidebar {
             .on_mouse_move(
                 cx.listener(|sidebar, event, window, _| sidebar.grip.travel(event, window)),
             )
-            .on_menu(move |window, cx| {
+            .on_right_click(move |window, cx| {
                 view.update(cx, |sidebar, cx| sidebar.open_sidebar_menu(window, cx));
             })
             .child(header::header(self, window, cx))

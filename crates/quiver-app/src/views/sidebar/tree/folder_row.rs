@@ -86,10 +86,14 @@ fn shown_row(
         true => RowLook::Open,
         false => RowLook::Plain,
     };
+    let named = sidebar.named_row.as_ref();
+    let named = named.filter(|row| row.folder == folder.id);
     let (view, menu_folder) = (cx.entity(), folder.id.clone());
     let selector = row_id(&folder.id);
     TreeRow::new(selector.clone(), Icon::new(icon), folder.name.clone())
         .look(look)
+        .focus_through(named.map(|row| row.focus.clone()))
+        .capture_key_up(cx.listener(|sidebar, _, _, cx| sidebar.key_let_go(cx)))
         .on_click(press)
         .on_menu(move |window, cx| {
             let folder = menu_folder.clone();
@@ -124,9 +128,9 @@ fn named_row(
     )
     .look(RowLook::Editing)
     .trailing(remove.icon(IconName::Trash).look(SmallButtonLook::Danger))
-    .on_key_down(cx.listener(|sidebar, event: &KeyDownEvent, _, cx| {
+    .on_key_down(cx.listener(|sidebar, event: &KeyDownEvent, window, cx| {
         if event.keystroke.key == LEAVES {
-            sidebar.finish_naming(cx);
+            sidebar.finish_naming_at_its_row(window, cx);
         }
     }))
 }

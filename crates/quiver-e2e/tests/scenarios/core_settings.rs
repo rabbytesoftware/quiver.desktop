@@ -1,7 +1,3 @@
-//! SCENARIO (new) -- quiver.core's own subsystems are settings on the Developer tab, next to Fletcher, and every
-//! change lands in the real daemon's configuration: a duration typed and entered, a value core refuses (its
-//! reason under the row, the field back to the held value), a switch, and a reset to the daemon's default.
-
 use serde_json::{json, Value};
 
 use crate::support::app::App;
@@ -10,7 +6,6 @@ use crate::support::env::Env;
 use crate::support::home::Home;
 use crate::support::wait::{eventually, LONG};
 
-/// The configured value at `path` in the daemon's `GET /v0/config`.
 async fn configured(
     core: &Daemon,
     path: &[&str],
@@ -34,7 +29,6 @@ async fn until_configured(
     .await;
 }
 
-/// Replaces the field's text and presses enter.
 async fn retype(
     app: &mut App,
     id: &str,
@@ -58,9 +52,8 @@ async fn core_subsystems_are_settings_and_land_in_the_daemon() {
     app.wait_ready().await;
     let core = Daemon::unix(home.socket());
 
-    app.click("sidebar.tab.settings").await;
+    app.click("sidebar.settings").await;
     app.click("settings.tab.developer").await;
-    // Fletcher's row and its neighbours.
     app.node("settings.autoregister").await;
     let check = app.node("settings.config.version-check-interval").await;
     let held = configured(&core, &["arrows", "version_check_interval"]).await;
@@ -75,7 +68,6 @@ async fn core_subsystems_are_settings_and_land_in_the_daemon() {
     }
     app.shot("developer-core-settings").await;
 
-    // A duration: typed, entered, saved by core.
     let interval = ["arrows", "version_check_interval"];
     retype(&mut app, "settings.config.version-check-interval", "12h").await;
     until_configured(&core, &interval, json!("12h")).await;
@@ -84,24 +76,20 @@ async fn core_subsystems_are_settings_and_land_in_the_daemon() {
     )
     .await;
 
-    // A value core refuses: its reason under the row, and the daemon keeps 12h.
     retype(&mut app, "settings.config.version-check-interval", "soon").await;
     app.matching(json!({"id": "settings.config.version-check-interval.description", "label_contains": "duration"}))
         .await;
     app.shot("developer-core-refused").await;
     assert_eq!(configured(&core, &interval).await, json!("12h"));
 
-    // A count.
     retype(&mut app, "settings.config.retries", "5").await;
     until_configured(&core, &["arrows", "auto_retry", "retries"], json!(5)).await;
 
-    // A switch.
     let retry = ["arrows", "auto_retry", "enabled"];
     let before = configured(&core, &retry).await;
     app.click("settings.config.auto-retry").await;
     until_configured(&core, &retry, json!(!before.as_bool().unwrap_or(true))).await;
 
-    // Reset: back to the daemon's default.
     app.click("settings.config.version-check-interval.reset")
         .await;
     let defaults = core.get("/v0/config").await.expect("config").json()["defaults"]["arrows"]

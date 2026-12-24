@@ -5,7 +5,7 @@ mod tests;
 use std::time::Duration;
 
 use gpui::prelude::*;
-use gpui::{div, px, Context, Div, Entity, Window};
+use gpui::{div, px, Context, Div, Entity, Task, Window};
 use quiver_state::search::{
     resolve_namespace, AppInField, NamespaceTarget, PathStep, SearchPath, TargetKind,
     LOCAL_DEBOUNCE_MS,
@@ -133,15 +133,21 @@ impl Sidebar {
         let step = self.search.path.after_typing(words);
         self.search.path.words = words.to_owned();
         cx.notify();
-        self.search.waiting = (step != PathStep::Stay).then(|| {
-            cx.spawn(async move |sidebar, cx| {
-                let pause = Duration::from_millis(LOCAL_DEBOUNCE_MS);
-                cx.background_executor().timer(pause).await;
-                sidebar
-                    .update(cx, |sidebar, cx| sidebar.take_step(step, cx))
-                    .ok();
-            })
-        });
+        self.search.waiting = (step != PathStep::Stay).then(|| Self::step_after_a_pause(step, cx));
+    }
+
+    fn step_after_a_pause(
+        step: PathStep,
+        cx: &Context<Self>,
+    ) -> Task<()> {
+        cx.spawn(async move |sidebar, cx| {
+            let pause = Duration::from_millis(LOCAL_DEBOUNCE_MS);
+            cx.background_executor().timer(pause).await;
+            let taken = sidebar.update(cx, |sidebar, cx| sidebar.take_step(step, cx));
+            if taken.is_err() {
+                log::debug!("the sidebar closed before the search took its step");
+            }
+        })
     }
 
     fn submit_search(

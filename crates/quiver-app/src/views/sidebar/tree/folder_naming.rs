@@ -3,6 +3,7 @@ use quiver_state::i18n::en::sidebar as keys;
 use quiver_ui::{select_focused_text, InputEvent, InputState};
 
 use super::super::Sidebar;
+use super::NamedRow;
 
 pub(in crate::views::sidebar) struct FolderNaming {
     pub folder: String,
@@ -19,7 +20,8 @@ fn heard(
 ) {
     match event {
         InputEvent::Focus => select_focused_text(window, cx),
-        InputEvent::PressEnter { .. } | InputEvent::Blur => sidebar.finish_naming(cx),
+        InputEvent::PressEnter { .. } => sidebar.finish_naming_at_its_row(window, cx),
+        InputEvent::Blur => sidebar.finish_naming(cx),
         InputEvent::Change => cx.notify(),
     }
 }
@@ -62,6 +64,7 @@ impl Sidebar {
         };
         let input = cx.new(|cx| InputState::new(window, cx).default_value(name));
         input.update(cx, |input, cx| input.focus(window, cx));
+        self.named_row = Some(NamedRow::of(id, cx));
         self.naming = Some(FolderNaming {
             folder: id.to_owned(),
             _events: cx.subscribe_in(&input, window, heard),

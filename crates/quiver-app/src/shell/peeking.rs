@@ -1,5 +1,7 @@
 use gpui::prelude::*;
-use gpui::{canvas, App, Context, MouseExitEvent, MouseMoveEvent, Pixels, Point, Window};
+use gpui::{
+    canvas, App, Context, DispatchPhase, MouseExitEvent, MouseMoveEvent, Pixels, Point, Window,
+};
 use quiver_state::shell::{KeyboardPlace, PeekZone};
 
 use super::frame::number;
@@ -43,13 +45,15 @@ impl AppShell {
 
     pub(super) fn exit_listener(cx: &Context<Self>) -> impl IntoElement {
         let shell = cx.entity();
-        let listen = move |_, (), window: &mut Window, _: &mut App| {
-            window.on_mouse_event(move |event: &MouseExitEvent, phase, window, cx| {
-                if phase.bubble() {
-                    shell.update(cx, |shell, cx| shell.pointer_at(event.position, window, cx));
-                }
-            });
+        let left = move |event: &MouseExitEvent,
+                         phase: DispatchPhase,
+                         window: &mut Window,
+                         cx: &mut App| {
+            if phase.bubble() {
+                shell.update(cx, |shell, cx| shell.pointer_at(event.position, window, cx));
+            }
         };
+        let listen = move |_, (), window: &mut Window, _: &mut App| window.on_mouse_event(left);
         canvas(|_, _, _| {}, listen).absolute().size_0()
     }
 
