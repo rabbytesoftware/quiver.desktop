@@ -42,7 +42,7 @@ impl ArrowPageView {
         cx: &mut Context<Self>,
     ) {
         match action {
-            NoticeAction::Anyway(action) => self.act_anyway(action, cx),
+            NoticeAction::Anyway { action, arrow } => self.act_anyway(action, &arrow, cx),
             NoticeAction::Configure => {
                 self.open_settings(SettingsSection::Variables, cx);
             }

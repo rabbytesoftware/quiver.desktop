@@ -5,11 +5,21 @@ pub(in crate::arrow_details) struct Turn {
     pub(super) tries: Tries,
     pub(super) host: String,
     pub(super) arrow: String,
+    pub(super) shown_on: String,
     pub(super) tried: Tried,
     pub(in crate::arrow_details) later: LaterClicks,
 }
 
 impl Turn {
+    pub fn shown_on(
+        mut self,
+        arrow: &str,
+    ) -> Self {
+        self.tries.close(&self.host, arrow);
+        self.shown_on = arrow.into();
+        self
+    }
+
     pub fn end(
         self,
         failure: Option<TryFailure>,
@@ -18,7 +28,8 @@ impl Turn {
             return;
         };
         let failed = FailedTry {
-            arrow: self.arrow.clone(),
+            shown_on: self.shown_on.clone(),
+            acts_on: self.arrow.clone(),
             tried: self.tried.clone(),
             failure,
         };

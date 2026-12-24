@@ -34,7 +34,12 @@ impl Tries {
         self.failed.read(|failed| {
             let of_any_version = || failed.get(&on_host(host, bare_namespace(arrow)));
             let kept = failed.get(&on_host(host, arrow));
-            kept.or_else(of_any_version).cloned()
+            let tried = || {
+                let mut kept = failed.iter();
+                kept.find(|((on, _), failed)| on == host && failed.acts_on == arrow)
+                    .map(|(_, failed)| failed)
+            };
+            kept.or_else(of_any_version).or_else(tried).cloned()
         })
     }
 
@@ -45,8 +50,11 @@ impl Tries {
     ) {
         if self.failed(host, arrow).is_some() {
             self.failed.update(|failed| {
-                failed.remove(&on_host(host, arrow));
-                failed.remove(&on_host(host, bare_namespace(arrow)));
+                let names = [on_host(host, arrow), on_host(host, bare_namespace(arrow))];
+                failed.retain(|key, failed| {
+                    let is_of_the_arrow = key.0 == host && failed.acts_on == arrow;
+                    !is_of_the_arrow && !names.contains(key)
+                });
             });
         }
     }
@@ -83,7 +91,7 @@ impl Tries {
         host: &str,
         failed: FailedTry,
     ) {
-        let key = on_host(host, &failed.arrow);
+        let key = on_host(host, &failed.shown_on);
         self.failed.update(|kept| kept.insert(key, failed));
     }
 
@@ -98,6 +106,7 @@ impl Tries {
         Some(Turn {
             tries: self.clone(),
             host: host.into(),
+            shown_on: arrow.into(),
             arrow: arrow.into(),
             tried,
             later,
@@ -141,7 +150,8 @@ mod tests {
     fn a_failed_try_is_kept_for_its_arrow_on_its_host() {
         let tries = after_a_failed_start();
         let failed = Some(FailedTry {
-            arrow: STABLE.into(),
+            shown_on: STABLE.into(),
+            acts_on: STABLE.into(),
             tried: start(),
             failure: refusal(),
         });
@@ -177,6 +187,36 @@ mod tests {
         drop(tries.begin("local", STABLE, start()).unwrap());
         for arrow in ["game", STABLE] {
             assert_eq!(tries.failed("local", arrow), None);
+        }
+    }
+
+    #[test]
+    fn a_try_of_a_picked_version_is_told_where_it_was_asked_and_on_that_version() {
+        let after_a_picked_one_failed = || {
+            let tries = Tries::default();
+            let turn = tries.begin("local", NIGHTLY, start()).unwrap();
+            turn.shown_on(STABLE).end(Some(refusal()));
+            tries
+        };
+        let kept = Some(FailedTry {
+            shown_on: STABLE.into(),
+            acts_on: NIGHTLY.into(),
+            tried: start(),
+            failure: refusal(),
+        });
+        let tries = after_a_picked_one_failed();
+        for (host, arrow, expected) in [
+            ("local", STABLE, kept.clone()),
+            ("local", NIGHTLY, kept),
+            ("local", "game@beta", None),
+            ("home-lab", NIGHTLY, None),
+        ] {
+            assert_eq!(tries.failed(host, arrow), expected, "{host} {arrow}");
+        }
+        for arrow in [STABLE, NIGHTLY] {
+            let tries = after_a_picked_one_failed();
+            tries.close("local", arrow);
+            assert_eq!(tries.failed("local", STABLE), None, "{arrow}");
         }
     }
 

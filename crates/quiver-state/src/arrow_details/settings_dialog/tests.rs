@@ -1,7 +1,10 @@
+use std::collections::BTreeMap;
+
 use super::*;
 use crate::arrow_details::banner::example_game::*;
 use crate::arrow_details::banner::{action_row, Action};
 use crate::arrow_details::channel::{ChannelFacts, ChannelKind, ChannelSelection};
+use crate::arrow_details::page::NoticeAction;
 use crate::arrow_details::removal::Removal;
 use crate::arrow_details::tries::{Tried, Tries, TryFailure};
 use crate::arrow_details::version::SwitchAffordance;
@@ -171,7 +174,10 @@ fn lines(
     row: ArrowEntry,
     downloads: &HostDownloads,
     tries: &Tries,
+    dependents: &[&str],
 ) -> Vec<ExtensionLine> {
+    let dependents = dependents.iter().map(|&needs_it| needs_it.into());
+    let dependents = BTreeMap::from([(row.namespace.clone(), dependents.collect())]);
     let (detail, entries) = (game(S::Ready), [entry(GAME, "Game", S::Ready), row]);
     let input = SettingsInput {
         host: HOST,
@@ -180,6 +186,7 @@ fn lines(
         entries: &entries,
         downloads,
         tries,
+        dependents: &dependents,
         has_allowed: false,
     };
     SettingsModel::of(&input, &Translator::default()).extensions
@@ -196,29 +203,65 @@ fn an_extension_offers_what_its_state_allows() {
         last_return: Some(left),
         ..theme(S::Absent)
     };
-    for (row, button, can_uninstall, state) in [
-        (theme(S::Absent), Some(Action::Install), false, None),
-        (half_installed, Some(Action::Install), false, None),
-        (theme(S::Outdated), Some(Action::Update), true, None),
-        (theme(S::Ready), None, true, None),
+    let free = Some(Management {
+        removal: Removal::Uninstall,
+        used_by: 0,
+    });
+    for (row, button, uninstall, state) in [
+        (theme(S::Absent), Some(Action::Install), None, None),
+        (half_installed, Some(Action::Install), None, None),
+        (theme(S::Outdated), Some(Action::Update), free, None),
+        (theme(S::Ready), None, free, None),
         (
             theme(S::Installing),
             None,
-            false,
+            None,
             Some(arrow::STATE_INSTALLING),
         ),
-        (theme(S::Running), None, false, Some(arrow::STATE_RUNNING)),
+        (theme(S::Running), None, None, Some(arrow::STATE_RUNNING)),
     ] {
         let expected = ExtensionLine {
             entry: row.clone(),
             button,
-            can_uninstall,
+            uninstall,
             state,
-            refusal: None,
+            notice: None,
         };
-        let read = lines(row, &HostDownloads::default(), &Tries::default());
+        let read = lines(row, &HostDownloads::default(), &Tries::default(), &[]);
         assert_eq!(read, [expected]);
     }
+}
+
+#[test]
+fn an_extension_another_installed_arrow_needs_cannot_be_uninstalled() {
+    for (dependents, used_by) in [(&[GAME][..], 1), (&["github.com/acme/other@stable"], 0)] {
+        let (downloads, tries) = (HostDownloads::default(), Tries::default());
+        let read = lines(theme(S::Ready), &downloads, &tries, dependents);
+        let expected = Management {
+            removal: Removal::Uninstall,
+            used_by,
+        };
+        assert_eq!(read[0].uninstall, Some(expected));
+    }
+}
+
+#[test]
+fn a_refused_extension_offers_the_next_step_of_the_banner() {
+    let row = theme(S::Absent);
+    let tries = Tries::default();
+    let install = Tried::Action(Action::Install);
+    let turn = tries.begin(HOST, &row.namespace, install).unwrap();
+    turn.end(Some(TryFailure::OtherPlatform("linux/amd64".into())));
+    let read = lines(row.clone(), &HostDownloads::default(), &tries, &[]);
+    let next = read[0]
+        .notice
+        .as_ref()
+        .and_then(|notice| notice.action.clone());
+    let anyway = NoticeAction::Anyway {
+        action: Action::Install,
+        arrow: row.namespace,
+    };
+    assert_eq!(next, Some(anyway));
 }
 
 #[test]
@@ -232,11 +275,11 @@ fn an_extension_with_a_job_says_where_it_is_and_offers_nothing() {
         let expected = ExtensionLine {
             entry: theme(S::Outdated),
             button: None,
-            can_uninstall: false,
+            uninstall: None,
             state: Some(state),
-            refusal: None,
+            notice: None,
         };
-        let read = lines(theme(S::Outdated), &queue, &Tries::default());
+        let read = lines(theme(S::Outdated), &queue, &Tries::default(), &[]);
         assert_eq!(read, [expected], "{stage:?}");
     }
 }
@@ -277,8 +320,9 @@ fn an_extension_says_in_its_row_what_core_refused() {
         ),
         (&failed, &Tries::default(), "Couldn't update Dusk"),
     ] {
-        let read = lines(row.clone(), downloads, tries);
-        assert_eq!(read[0].refusal.as_deref(), Some(refusal));
+        let read = lines(row.clone(), downloads, tries, &[]);
+        let line = read[0].notice.as_ref().map(|notice| notice.line.as_str());
+        assert_eq!(line, Some(refusal));
         assert_eq!(read[0].button, Some(Action::Update));
     }
 }
@@ -302,6 +346,7 @@ fn the_stored_size_shows_until_the_fresh_one_is_read() {
             entries: &[],
             downloads: &HostDownloads::default(),
             tries: &Tries::default(),
+            dependents: &BTreeMap::new(),
             has_allowed: false,
         };
         let model = SettingsModel::of(&input, &Translator::default());

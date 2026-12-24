@@ -13,6 +13,7 @@ pub enum RowButton {
     Action,
     BesideAField,
     OfAnArrow,
+    NextStep,
 }
 
 impl RowButton {
@@ -24,13 +25,17 @@ impl RowButton {
     ) -> Button {
         let (id, label) = (id.into(), label.into());
         let (size, width) = match self {
-            Self::Action => (ButtonSize::Row, ACTION_WIDTH),
-            Self::BesideAField => (ButtonSize::Row, FIELD_ACTION_WIDTH),
-            Self::OfAnArrow => (ButtonSize::Small, ARROW_ACTION_WIDTH),
+            Self::Action => (ButtonSize::Row, Some(ACTION_WIDTH)),
+            Self::BesideAField => (ButtonSize::Row, Some(FIELD_ACTION_WIDTH)),
+            Self::OfAnArrow => (ButtonSize::Small, Some(ARROW_ACTION_WIDTH)),
+            Self::NextStep => (ButtonSize::Small, None),
         };
-        Button::new(id.clone())
-            .size(size)
-            .width(width)
+        let button = Button::new(id.clone()).size(size);
+        let button = match width {
+            Some(width) => button.width(width),
+            None => button,
+        };
+        button
             .children(icon.map(|icon| Icon::new(icon).size(ICON)))
             .label(label.clone())
             .child(probe(id, Kind::Button, label, true, ""))

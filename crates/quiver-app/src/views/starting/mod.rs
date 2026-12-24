@@ -57,6 +57,9 @@ pub fn start_from(
     cx: &mut App,
 ) {
     app.update(cx, |model, cx| {
+        if answers::tell_when_core_is_away(model, cx) {
+            return;
+        }
         let entry = model.services.arrows.entry(&request.namespace);
         model.hosting.start_asked(&request, entry.as_ref());
         cx.notify();

@@ -1,6 +1,6 @@
-//! The per-arrow reads. quiver.core exposes six real endpoints for one arrow and there is no
-//! single endpoint that returns all six; do not add one to a mock as a shortcut, since that would
-//! stop the mock from catching a client that assumes there is.
+use std::collections::BTreeMap;
+
+use futures_util::future::join_all;
 
 use crate::core_api::{CoreApi, CoreApiExt};
 use crate::domain::{ArrowChannel, ArrowDependency, ArrowDetail};
@@ -12,13 +12,10 @@ use crate::dto::manifest::{
 use crate::namespace::{bare_namespace, namespace_segment};
 use crate::Result;
 
-/// A bare route (an empty namespace) has nothing to fetch -- don't fire `/v0/arrow/` for it.
 pub fn is_enabled(namespace: &str) -> bool {
     !namespace.is_empty()
 }
 
-/// 404 is an expected outcome for the optional reads (no readme, nothing published): `fallback`
-/// stands in for it, anything else is a real failure.
 fn or_on_not_found<T>(
     result: Result<T>,
     fallback: T,
@@ -29,10 +26,6 @@ fn or_on_not_found<T>(
     }
 }
 
-/// `GET /v0/arrow/:ns/readme` 404s when the arrow has no readme -- a plain `arrow.yaml` delivery,
-/// or an ARROW.md with nothing outside its fenced block -- which is not a failure of the whole
-/// detail fetch. Read at the identity: two selectors of one repository can sit on manifests with
-/// different prose.
 pub async fn fetch_readme(
     api: &dyn CoreApi,
     namespace: &str,
@@ -46,8 +39,6 @@ pub async fn fetch_readme(
     or_on_not_found(dto.map(|d| Some(d.readme)), None)
 }
 
-/// `GET /v0/arrow/:ns/channels` -- what the repository publishes, not a property of any one row, so
-/// it takes the bare namespace. 404 means the arrow doesn't resolve (or has no channels).
 pub async fn fetch_channels(
     api: &dyn CoreApi,
     namespace: &str,
@@ -63,9 +54,6 @@ pub async fn fetch_channels(
     or_on_not_found(dto, vec![])
 }
 
-/// `GET /v0/arrow/:ns/dependencies` -- unlike readme/manifest this takes the full `namespace@ref`:
-/// the resolved plan is version-specific. 404 means the arrow doesn't resolve, not "no
-/// dependencies" (that is an empty array on a 200); an empty list is a fine fallback for this page.
 pub async fn fetch_dependencies(
     api: &dyn CoreApi,
     namespace: &str,
@@ -78,8 +66,6 @@ pub async fn fetch_dependencies(
     or_on_not_found(dto, vec![])
 }
 
-/// `GET /v0/arrow/:ns/dependents` -- core normalizes `:ns` to bare internally, but the full
-/// namespace@ref is passed for consistency with `/dependencies`.
 pub async fn fetch_dependents(
     api: &dyn CoreApi,
     namespace: &str,
@@ -92,20 +78,22 @@ pub async fn fetch_dependents(
     or_on_not_found(dto, vec![])
 }
 
-/// The FAST/primary half: `GET /v0/arrow/:ns` (state/active_run/last_return and the row state) and
-/// `GET /v0/arrow/:ns/manifest` (media, maintainers, credits, url, requirements, netbridge,
-/// variables, methods). Both are simple, fast reads, unlike readme, channels and the dependency
-/// graph -- `dependencies` especially, a real git resolution that can run 1.5-2+ seconds. This is
-/// deliberately the ONLY read the details screen's loading/error gate reflects: identity, status
-/// and the action row shouldn't sit behind a spinner waiting on a git resolution they don't need.
-///
-/// Returns a full [`ArrowDetail`] once these two resolve, with the four slow fields defaulted to
-/// their empty shape (`channels: []`, `readme: None`, `dependencies: []`, `dependents: []`); each of
-/// `fetch_channels`/`fetch_readme`/`fetch_dependencies`/`fetch_dependents` overlays its real value
-/// once it resolves.
-///
-/// The manifest is read at the identity, like the detail: each selector of a repository is its own
-/// row with its own manifest, and a bare namespace only reaches whichever row core prefers.
+pub async fn fetch_dependents_of(
+    api: &dyn CoreApi,
+    arrows: Vec<String>,
+) -> BTreeMap<String, Vec<String>> {
+    let reads = arrows.into_iter().map(|arrow| async move {
+        match fetch_dependents(api, &arrow).await {
+            Ok(dependents) => Some((arrow, dependents)),
+            Err(err) => {
+                log::warn!("{arrow}: what needs it could not be read: {err}");
+                None
+            }
+        }
+    });
+    join_all(reads).await.into_iter().flatten().collect()
+}
+
 pub async fn fetch_arrow_detail(
     api: &dyn CoreApi,
     namespace: &str,
@@ -275,9 +263,6 @@ mod tests {
         assert!(is_enabled("a"));
     }
 
-    /// Every arrow there is on the network (the `quiver-arrow` topic: crowbar and quiver.chat, plus Quiver's own
-    /// two), as quiver.core nightly-latest answered on 2026-11-11, through every read the arrow page makes.
-    /// Crowbar's page once said "Couldn't load this arrow.": core's methods carry no `name` (the map key is it).
     #[tokio::test]
     async fn every_real_arrow_loads_through_every_read_the_page_makes() {
         fn fixture(file: &str) -> Option<serde_json::Value> {

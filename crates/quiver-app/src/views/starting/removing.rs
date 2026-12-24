@@ -6,7 +6,7 @@ use quiver_state::arrow_details::removal::Removal as Kind;
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
 use quiver_state::extensions::removal_question;
 
-use super::answers::show_failure;
+use super::answers::{show_failure, tell_when_core_is_away};
 use super::AskedFrom;
 use crate::bridge::spawn_action;
 use crate::model::AppModel;
@@ -52,9 +52,12 @@ impl Removal {
 
     fn go(
         self,
-        model: &AppModel,
+        model: &mut AppModel,
         cx: &mut Context<AppModel>,
     ) {
+        if tell_when_core_is_away(model, cx) {
+            return;
+        }
         if model.services.host.id() != self.host {
             return log::warn!("{} is on {}, which is not in use", self.arrow, self.host);
         }
@@ -92,7 +95,8 @@ impl Removal {
         };
         let failed = FailedTry {
             tried: self.tried(),
-            arrow: self.arrow,
+            shown_on: self.arrow.clone(),
+            acts_on: self.arrow,
             failure,
         };
         if model.services.host.id() == self.host {
@@ -109,6 +113,9 @@ pub fn remove_from(
     window: &mut Window,
     cx: &mut App,
 ) {
+    if app.update(cx, tell_when_core_is_away) {
+        return;
+    }
     let model = app.read(cx);
     let removal = Removal::new(model, namespace, kind, from);
     let question = removal_question(&model.services.arrows.entries(), namespace, kind);

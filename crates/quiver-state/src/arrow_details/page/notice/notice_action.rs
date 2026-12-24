@@ -4,7 +4,7 @@ use crate::i18n::{Params, Translator};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NoticeAction {
-    Anyway(Action),
+    Anyway { action: Action, arrow: String },
     Configure,
 }
 
@@ -14,7 +14,7 @@ impl NoticeAction {
         tr: &Translator,
     ) -> String {
         match self {
-            Self::Anyway(action) => {
+            Self::Anyway { action, .. } => {
                 let action = action.label(tr);
                 tr.t_with(page::ANYWAY, &Params::new().with("action", action))
             }

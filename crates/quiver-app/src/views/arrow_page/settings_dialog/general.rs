@@ -9,7 +9,7 @@ use quiver_ui::{IconName, Palette};
 use super::row_button::RowButton;
 use super::rows::{first_heading, mono_value, next_heading, SettingRow};
 use super::{SettingsDialog, SETTINGS};
-use crate::views::starting;
+use crate::views::starting::{self, AskedFrom};
 
 fn named(
     name: &str,
@@ -36,7 +36,8 @@ impl SettingsDialog {
         };
         let (app, namespace) = (arrow.app().clone(), detail.namespace.clone());
         super::close(&app, cx);
-        starting::remove(&app, &namespace, removal, window, cx);
+        let from = AskedFrom::page_of_the_arrow(app.read(cx));
+        starting::remove_from(&app, &namespace, removal, from, window, cx);
     }
 
     fn ask_again(

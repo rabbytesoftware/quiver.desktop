@@ -1,6 +1,8 @@
-use gpui::TestAppContext;
+use gpui::{Empty, TestAppContext};
 use quiver_state::arrow_app::ArrowWindowsState;
 use quiver_state::core_api::Method;
+use quiver_state::domain::ConnectionStatus;
+use quiver_ui::ToastKind;
 
 use super::testing::{core_app, press, wait_for, ModalsOf, GAME, START_GAME, STOP_GAME};
 use super::*;
@@ -40,4 +42,46 @@ async fn a_stop_is_sent_and_is_no_start_of_a_window(cx: &mut TestAppContext) {
         assert_eq!(model.hosting, ArrowWindowsState::default());
     });
     core.wait_call(Method::Post, STOP_GAME).await;
+}
+
+fn told_at_once_and_not_kept(
+    press: impl FnOnce(&Entity<AppModel>, &mut Window, &mut App),
+    cx: &mut TestAppContext,
+) {
+    let (app, _core) = core_app(cx);
+    let (_, window) = cx.add_window_view(|_, _| Empty);
+    let status = app.read_with(window, |model, _| model.services.status.clone());
+    status.set_status(ConnectionStatus::Disconnected);
+    window.update(|window, cx| press(&app, window, cx));
+    app.read_with(window, |model, _| {
+        let told = (ToastKind::Error, "Can’t reach quiver.core".into());
+        assert_eq!(model.toast(), Some(told));
+        assert_eq!(model.hosting, ArrowWindowsState::default());
+        assert_eq!(model.modals.views().count(), 0);
+    });
+    status.set_status(ConnectionStatus::Ready);
+    window.run_until_parked();
+    app.read_with(window, |model, _| {
+        assert_eq!(model.services.starts.tries().failed("local", GAME), None);
+    });
+}
+
+#[gpui::test]
+fn a_start_while_core_is_away_is_told_and_not_kept(cx: &mut TestAppContext) {
+    told_at_once_and_not_kept(|app, _, cx| act(app, GAME, Action::Start, cx), cx);
+}
+
+#[gpui::test]
+fn an_uninstall_while_core_is_away_is_told_and_not_kept(cx: &mut TestAppContext) {
+    let uninstall = Removal::Uninstall;
+    told_at_once_and_not_kept(
+        |app, window, cx| remove(app, GAME, uninstall, window, cx),
+        cx,
+    );
+}
+
+#[gpui::test]
+fn a_removal_while_core_is_away_is_told_and_asks_nothing(cx: &mut TestAppContext) {
+    let leave = Removal::RemoveFromLibrary;
+    told_at_once_and_not_kept(|app, window, cx| remove(app, GAME, leave, window, cx), cx);
 }

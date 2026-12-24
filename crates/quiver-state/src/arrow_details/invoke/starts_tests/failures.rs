@@ -16,7 +16,8 @@ fn refuse(
 
 fn failed(tried: Tried) -> Option<FailedTry> {
     Some(FailedTry {
-        arrow: GAME.into(),
+        shown_on: GAME.into(),
+        acts_on: GAME.into(),
         tried,
         failure: TryFailure::Refused("a service cannot start".into()),
     })
@@ -71,7 +72,8 @@ async fn a_start_without_an_app_reads_the_library_again_and_is_kept() {
         assert!(rig.starts.start(&request).await.is_err());
         assert_eq!(read.load(Ordering::SeqCst), reads, "{code}");
         let expected = FailedTry {
-            arrow: GAME.into(),
+            shown_on: GAME.into(),
+            acts_on: GAME.into(),
             tried: Tried::Action(Action::Start),
             failure: TryFailure::Refused(MESSAGE.into()),
         };

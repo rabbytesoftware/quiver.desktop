@@ -117,6 +117,7 @@ impl Starts {
         let Some(turn) = self.tries.begin(&request.host, &request.namespace, tried) else {
             return Ok(StartAnswer::UnderWay);
         };
+        let turn = turn.shown_on(&request.shown_on);
         let answer = self.attempt(request, &turn).await;
         turn.end(TryFailure::of_start(&answer));
         answer

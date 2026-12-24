@@ -177,6 +177,8 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | `arrow_details/settings_dialog` | The sections of an arrow's Settings and their rows |
 | `arrow_details/removal` | Whether an arrow is uninstalled or leaves the library, or neither |
 | `arrow_details/inspect` | The steps of each method, as the manifest declares them for a platform |
+| `arrow_details/steps` | How the steps of a run and of a manifest read, and which one failed |
+| `arrow_details/readme` | The blocks a README is shown in |
 | `arrow_details/reading` | Which version a page shows, and its detail as Core sends it |
 | `arrow_details/invoke` | Every start of a method |
 | `arrow_details/tries` | What a person asked for, whether it is under way, and why it failed |
@@ -189,8 +191,8 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | `version_switch` | Which version of an arrow replaced which |
 | `arrow_app/hosting` | When an arrow's window opens, comes forward, loads its page again and closes |
 
-`arrow_details/old_page/actions.rs` says what the menus of the sidebar and of the cards offer. It goes away when they
-take that from the banner's decision.
+`arrow_details/banner/offer.rs` says what an arrow offers now. The banner, the menus, the rows, the cards and Home all
+take it from there.
 
 ### Starting a method
 

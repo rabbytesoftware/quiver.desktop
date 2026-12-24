@@ -91,14 +91,21 @@ fn manifest(namespace: &str) -> Value {
     })
 }
 
+pub fn declare(
+    core: &FakeCoreApi,
+    namespace: &str,
+    extra: Value,
+) {
+    let path = format!("{}/manifest", path_of(namespace));
+    core.route(Method::Get, &path, with(manifest(namespace), extra));
+}
+
 pub fn only_for_windows(
     core: &FakeCoreApi,
     namespace: &str,
 ) {
-    let mut manifest = manifest(namespace);
-    manifest["targets"] = json!({"windows/amd64": target("serve.exe")});
-    let path = format!("{}/manifest", path_of(namespace));
-    core.route(Method::Get, &path, manifest);
+    let targets = json!({"windows/amd64": target("serve.exe")});
+    declare(core, namespace, json!({"targets": targets}));
 }
 
 pub fn serve(

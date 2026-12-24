@@ -1,4 +1,5 @@
 mod dependencies;
+mod dependents;
 mod extensions;
 mod footer;
 mod general;
@@ -19,6 +20,7 @@ use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, Dialog, Palette, ScrollArea};
 use std::rc::Rc;
 
+use self::dependents::Dependents;
 use self::variables::VariablesSection;
 use self::version::VersionSection;
 use super::dialog_header::dialog_header;
@@ -41,6 +43,7 @@ pub struct SettingsDialog {
     host: String,
     asked: SettingsSection,
     usage: Option<Usage>,
+    dependents: Dependents,
     model: Rc<SettingsModel>,
     variables: Entity<VariablesSection>,
     version: Entity<VersionSection>,
@@ -71,6 +74,13 @@ pub fn close(
     app.update(cx, |model, cx| model.close_modal(SETTINGS, cx));
 }
 
+fn is_open(
+    app: &Entity<AppModel>,
+    cx: &App,
+) -> bool {
+    app.read(cx).modals.is_open(SETTINGS)
+}
+
 impl SettingsDialog {
     fn new(
         arrow: Entity<ShownArrow>,
@@ -99,6 +109,7 @@ impl SettingsDialog {
             host,
             asked: SettingsSection::General,
             usage: None,
+            dependents: Dependents::default(),
             model: Rc::default(),
             variables,
             version,
@@ -114,6 +125,8 @@ impl SettingsDialog {
         self.asked = section;
         self.variables
             .update(cx, |variables, cx| variables.hide_secrets(cx));
+        self.dependents.ask_again();
+        self.read_dependents(cx);
         self.read_again(cx);
         self.measure(cx);
         cx.notify();
@@ -136,6 +149,7 @@ impl SettingsDialog {
             entries: &services.arrows.entries(),
             downloads: &services.downloads.of(&self.host),
             tries: services.starts.tries(),
+            dependents: self.dependents.read(),
             has_allowed: services.saved.has_allowed(&self.host, &detail.namespace),
         };
         SettingsModel::of(&input, &model.translator)
@@ -145,6 +159,9 @@ impl SettingsDialog {
         &mut self,
         cx: &mut Context<Self>,
     ) {
+        if is_open(self.arrow.read(cx).app(), cx) {
+            self.read_dependents(cx);
+        }
         let model = self.model_of(cx);
         if model != *self.model {
             self.model = Rc::new(model);

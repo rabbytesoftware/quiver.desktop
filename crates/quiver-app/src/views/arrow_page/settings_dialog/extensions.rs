@@ -1,18 +1,23 @@
 use gpui::prelude::*;
-use gpui::{div, AnyElement, Context, Div};
+use gpui::{div, px, AnyElement, App, Context, Div};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::StartRequest;
+use quiver_state::arrow_details::page::{NoticeAction, PageNotice};
 use quiver_state::arrow_details::removal::Removal;
-use quiver_state::arrow_details::settings_dialog::ExtensionLine;
+use quiver_state::arrow_details::settings_dialog::{ExtensionLine, Management};
 use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
 use quiver_state::i18n::Translator;
 use quiver_ui::Palette;
 
 use super::row_button::RowButton;
-use super::rows::{arrow_row, failed_line, first_heading, mono_value};
-use super::{SettingsDialog, SETTINGS};
+use super::rows::{arrow_row, failed_line, first_heading, mono_value, value};
+use super::{close, SettingsDialog, SETTINGS};
+use crate::model::ArrowDialog;
 use crate::views::arrow_page::icon::icon_of;
 use crate::views::starting::{self, AskedFrom};
+
+const NEXT_GAP: f32 = 8.0;
+const NEXT_BELOW: f32 = 8.0;
 
 impl SettingsDialog {
     fn start_button(
@@ -37,6 +42,7 @@ impl SettingsDialog {
     fn uninstall_button(
         &self,
         line: &ExtensionLine,
+        management: Management,
         tr: &Translator,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -44,6 +50,7 @@ impl SettingsDialog {
         let id = format!("{SETTINGS}.uninstall.{namespace}");
         RowButton::OfAnArrow
             .drawn(id, tr.t(keys::UNINSTALL), None)
+            .disabled(!management.is_possible())
             .on_click(cx.listener(move |dialog, _, window, cx| {
                 let app = dialog.arrow.read(cx).app().clone();
                 starting::remove_from(
@@ -56,6 +63,57 @@ impl SettingsDialog {
                 );
             }))
             .into_any_element()
+    }
+
+    fn refusal(
+        &self,
+        extension: &str,
+        notice: &PageNotice,
+        tr: &Translator,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let id = format!("{SETTINGS}.refused.{extension}");
+        let message = failed_line(id, notice.line.clone(), palette);
+        let Some(action) = notice.action.clone() else {
+            return message;
+        };
+        let (id, extension) = (format!("{SETTINGS}.next.{extension}"), extension.to_owned());
+        let next = RowButton::NextStep
+            .drawn(id, action.label(tr), None)
+            .on_click(cx.listener(move |dialog, _, _, cx| {
+                dialog.take_next_step(&extension, action.clone(), cx);
+            }));
+        let next = div().flex_none().pb(px(NEXT_BELOW)).child(next);
+        div()
+            .flex()
+            .items_center()
+            .gap(px(NEXT_GAP))
+            .child(message.flex_1().min_w_0())
+            .child(next)
+    }
+
+    fn take_next_step(
+        &self,
+        extension: &str,
+        next: NoticeAction,
+        cx: &mut App,
+    ) {
+        let app = self.arrow.read(cx).app().clone();
+        match next {
+            NoticeAction::Anyway { action, arrow } => {
+                let request = StartRequest::new(&self.host, &arrow, action)
+                    .shown_on(extension)
+                    .on_any_platform();
+                starting::start_from(&app, request, AskedFrom::Modal(SETTINGS), cx);
+            }
+            NoticeAction::Configure => {
+                close(&app, cx);
+                app.update(cx, |model, cx| {
+                    model.open_arrow(extension, Some(ArrowDialog::Variables), cx);
+                });
+            }
+        }
     }
 
     fn extension_row(
@@ -73,14 +131,20 @@ impl SettingsDialog {
             .button
             .clone()
             .map(|action| self.start_button(line, action, tr, cx));
+        let used_by = line
+            .uninstall
+            .filter(|management| !management.is_possible())
+            .map(|management| tr.t_count(keys::USED_BY_COUNT, management.used_by))
+            .map(|used_by| value(used_by, palette).into_any_element());
         let uninstall = line
-            .can_uninstall
-            .then(|| self.uninstall_button(line, tr, cx));
-        let controls = state.into_iter().chain(start).chain(uninstall).collect();
-        let refusal = line.refusal.clone().map(|message| {
-            let id = format!("{SETTINGS}.refused.{}", entry.namespace);
-            failed_line(id, message, palette)
-        });
+            .uninstall
+            .map(|management| self.uninstall_button(line, management, tr, cx));
+        let controls = [state, used_by, start, uninstall];
+        let controls = controls.into_iter().flatten().collect();
+        let refusal = line
+            .notice
+            .as_ref()
+            .map(|notice| self.refusal(&entry.namespace, notice, tr, palette, cx));
         let row = arrow_row(
             icon_of(&entry.name, &entry.namespace, entry.icon.as_ref()),
             entry.name.clone().into(),

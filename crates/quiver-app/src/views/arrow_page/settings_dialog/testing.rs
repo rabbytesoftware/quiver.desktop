@@ -12,12 +12,14 @@ pub const APPLY: &str = "arrow.settings.apply";
 pub const CANCEL: &str = "arrow.settings.cancel";
 pub const HOST: &str = "local";
 
-pub fn turn_to(
+pub async fn turn_to(
     rig: &mut Rig<'_>,
     section: SettingsSection,
 ) {
     rig.window
         .update(|_, cx| open(&rig.arrow, &mut rig.settings, section, cx));
+    let dialog = dialog_of(rig);
+    wait_for(&dialog, rig.window, |dialog| dialog.usage.is_some()).await;
     rig.window.run_until_parked();
 }
 

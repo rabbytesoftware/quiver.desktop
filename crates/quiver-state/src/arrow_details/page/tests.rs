@@ -163,6 +163,10 @@ fn a_try_that_failed_says_why_and_what_can_be_done() {
     let downloads = HostDownloads::default();
     let start = || Tried::Action(Action::Start);
     let install = || Tried::Action(Action::Install);
+    let anyway = || NoticeAction::Anyway {
+        action: Action::Install,
+        arrow: GAME.into(),
+    };
     for (tried, failure, line, action) in [
         (
             start(),
@@ -174,7 +178,7 @@ fn a_try_that_failed_says_why_and_what_can_be_done() {
             install(),
             TryFailure::OtherPlatform(PLATFORM.into()),
             "Couldn't install Game: not made for Linux · x86_64",
-            Some(NoticeAction::Anyway(Action::Install)),
+            Some(anyway()),
         ),
         (
             Tried::Uninstall,
@@ -193,7 +197,8 @@ fn a_try_that_failed_says_why_and_what_can_be_done() {
         ),
     ] {
         let failed = FailedTry {
-            arrow: GAME.into(),
+            shown_on: GAME.into(),
+            acts_on: GAME.into(),
             tried,
             failure,
         };
@@ -210,7 +215,7 @@ fn a_try_that_failed_says_why_and_what_can_be_done() {
             })
         );
     }
-    let label = NoticeAction::Anyway(Action::Install).label(&Translator::default());
+    let label = anyway().label(&Translator::default());
     assert_eq!(label, "Install anyway");
 }
 

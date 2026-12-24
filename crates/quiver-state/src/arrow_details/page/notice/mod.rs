@@ -52,18 +52,18 @@ fn failed_job<'a>(
     downloads.failed_job(namespace).filter(|_| !has_job)
 }
 
-pub(in crate::arrow_details) fn refusal_of_a_row(
+pub(in crate::arrow_details) fn notice_of_a_row(
     entry: &ArrowEntry,
     failed: Option<&FailedTry>,
     downloads: &HostDownloads,
     tr: &Translator,
-) -> Option<String> {
+) -> Option<PageNotice> {
     if let Some(failed) = failed {
-        return Some(of_try(failed, &entry.name, tr).line);
+        return Some(of_try(failed, &entry.name, tr));
     }
     let job = failed_job(downloads, &entry.namespace)?;
-    let notice = of_job(job, &entry.name, entry.last_return.as_ref(), tr);
-    Some(notice.line)
+    let last = entry.last_return.as_ref();
+    Some(of_job(job, &entry.name, last, tr))
 }
 
 pub(super) fn notice(

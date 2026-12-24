@@ -7,14 +7,17 @@ use quiver_state::domain::{ArrowState, ConsentPermission, RuntimeUpdate};
 use quiver_state::listeners::Listeners;
 use quiver_state::saved_settings::{MemorySecrets, MemorySettingsFile, SavedArrow, SavedSettings};
 use quiver_ui::{install_menu, AlertAnswer};
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::testing::{
     dialog_of, is_changed, is_open, save, turn_to, type_in, ALONE, APPLY, CANCEL, HOST,
 };
 use super::*;
+use crate::model::{ArrowDialog, Route};
 use crate::views::alert_in_hand::AlertInHand;
-use crate::views::arrow_page::testing::{follow, path_of, serve, shown, shown_saving, Rig};
+use crate::views::arrow_page::testing::{
+    declare, follow, path_of, serve, shown, shown_saving, Rig,
+};
 use crate::views::starting::testing::{
     press, press_key, wait_for, PicksTheLast, GAME, UNINSTALL_GAME,
 };
@@ -48,7 +51,7 @@ fn becomes(
 #[gpui::test]
 async fn every_section_is_reached_with_the_keyboard(cx: &mut TestAppContext) {
     let mut rig = shown(&WITH_MAPS, json!({}), cx).await;
-    turn_to(&mut rig, SettingsSection::General);
+    turn_to(&mut rig, SettingsSection::General).await;
     rig.window.simulate_keystrokes("tab");
     for section in SettingsSection::ALL {
         rig.window.simulate_keystrokes("tab");
@@ -62,7 +65,7 @@ async fn every_section_is_reached_with_the_keyboard(cx: &mut TestAppContext) {
 #[gpui::test]
 async fn every_section_opens_with_a_press(cx: &mut TestAppContext) {
     let mut rig = shown(&WITH_MAPS, json!({}), cx).await;
-    turn_to(&mut rig, SettingsSection::Dependencies);
+    turn_to(&mut rig, SettingsSection::Dependencies).await;
     for (section, row, inside) in [
         (
             SettingsSection::Variables,
@@ -99,7 +102,7 @@ async fn every_section_opens_with_a_press(cx: &mut TestAppContext) {
 #[gpui::test]
 async fn uninstall_closes_the_dialog_and_is_sent(cx: &mut TestAppContext) {
     let mut rig = shown(&ALONE, json!({}), cx).await;
-    turn_to(&mut rig, SettingsSection::General);
+    turn_to(&mut rig, SettingsSection::General).await;
     press(rig.window, UNINSTALL);
     assert!(!is_open(&rig));
     rig.core.wait_call(Method::Post, UNINSTALL_GAME).await;
@@ -112,7 +115,7 @@ async fn an_arrow_that_is_not_installed_leaves_the_library_from_the_dialog(
     let absent = json!({"state": "absent", "installed_at": null});
     let mut rig = shown(&ALONE, absent, cx).await;
     becomes(&rig, ArrowState::Absent);
-    turn_to(&mut rig, SettingsSection::General);
+    turn_to(&mut rig, SettingsSection::General).await;
     let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
     press(rig.window, REMOVE);
     assert!(!is_open(&rig));
@@ -125,7 +128,7 @@ async fn an_arrow_that_is_not_installed_leaves_the_library_from_the_dialog(
 async fn an_arrow_that_cannot_be_uninstalled_can_be_removed(cx: &mut TestAppContext) {
     let stuck = json!({"last_return": {"method": "_uninstall", "outcome": "failed"}});
     let mut rig = shown(&ALONE, stuck, cx).await;
-    turn_to(&mut rig, SettingsSection::General);
+    turn_to(&mut rig, SettingsSection::General).await;
     assert!(rig.window.debug_bounds(UNINSTALL).is_some());
     let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
     press(rig.window, REMOVE);
@@ -150,12 +153,12 @@ async fn with_a_secret<'a>(
     });
     rig.core.route(Method::Get, LIBRARY, json!([row]));
     let listeners = follow(&rig.app, &rig.core, rig.window).await;
-    turn_to(&mut rig, SettingsSection::Variables);
+    turn_to(&mut rig, SettingsSection::Variables).await;
     type_in(&mut rig, "arrow.settings.value.token", "hunter2");
     save(&mut rig).await;
     let kept: Vec<String> = secrets.all().into_values().collect();
     assert_eq!(kept, ["hunter2"]);
-    turn_to(&mut rig, SettingsSection::General);
+    turn_to(&mut rig, SettingsSection::General).await;
     (rig, listeners)
 }
 
@@ -217,7 +220,7 @@ async fn an_arrow_installed_behind_the_open_dialog_is_not_removed(cx: &mut TestA
     let absent = json!({"state": "absent", "installed_at": null});
     let mut rig = shown(&ALONE, absent, cx).await;
     becomes(&rig, ArrowState::Absent);
-    turn_to(&mut rig, SettingsSection::General);
+    turn_to(&mut rig, SettingsSection::General).await;
     serve(&rig.core, GAME, json!({}));
     let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
     press(rig.window, REMOVE);
@@ -246,7 +249,7 @@ async fn what_was_allowed_is_asked_again(cx: &mut TestAppContext) {
         ports: vec!["GAME_PORT".into()],
     };
     saved.allow(HOST, GAME, "execute", &[permission]).unwrap();
-    turn_to(&mut rig, SettingsSection::General);
+    turn_to(&mut rig, SettingsSection::General).await;
     let mut changes = saved.store().subscribe();
     press(rig.window, ASK_AGAIN);
     while saved.has_allowed(HOST, GAME) {
@@ -259,7 +262,7 @@ async fn another_version_is_followed_with_switch_only(cx: &mut TestAppContext) {
     const CHANNEL: &str = "arrow.settings.version.channel";
     let mut rig = shown(&ALONE, json!({}), cx).await;
     rig.window.update(|_, cx| install_menu(cx, PicksTheLast));
-    turn_to(&mut rig, SettingsSection::Version);
+    turn_to(&mut rig, SettingsSection::Version).await;
     for picker in ["arrow.settings.version.version", CHANNEL] {
         press(rig.window, picker);
         assert!(is_changed(&rig), "{picker}");
@@ -278,7 +281,7 @@ async fn an_update_is_started_from_the_version_section(cx: &mut TestAppContext) 
         "available": {"ref": "v3", "commit": ""}, "outdated": true, "state": "outdated"
     });
     let mut rig = shown(&ALONE, newer, cx).await;
-    turn_to(&mut rig, SettingsSection::Version);
+    turn_to(&mut rig, SettingsSection::Version).await;
     press(rig.window, "arrow.settings.update");
     assert!(!is_open(&rig));
     rig.core.wait_call(Method::Post, UPDATE_GAME).await;
@@ -290,7 +293,7 @@ async fn an_extension_is_uninstalled_from_its_row(cx: &mut TestAppContext) {
     serve(&rig.core, MAPS, json!({}));
     rig.core
         .route_status(Method::Post, UNINSTALL_MAPS, ACCEPTED, None);
-    turn_to(&mut rig, SettingsSection::Extensions);
+    turn_to(&mut rig, SettingsSection::Extensions).await;
     press(rig.window, ROW_OF_MAPS);
     rig.core.wait_call(Method::Post, UNINSTALL_MAPS).await;
     assert!(is_open(&rig));
@@ -299,7 +302,7 @@ async fn an_extension_is_uninstalled_from_its_row(cx: &mut TestAppContext) {
 #[gpui::test]
 async fn it_closes_when_another_host_is_shown(cx: &mut TestAppContext) {
     let mut rig = shown(&ALONE, json!({}), cx).await;
-    turn_to(&mut rig, SettingsSection::General);
+    turn_to(&mut rig, SettingsSection::General).await;
     assert!(is_open(&rig));
     rig.app
         .read_with(rig.window, |model, _| model.services.host.enter("studio"));
@@ -312,7 +315,7 @@ async fn it_closes_when_another_host_is_shown(cx: &mut TestAppContext) {
 #[gpui::test]
 async fn the_cross_on_the_art_closes_it(cx: &mut TestAppContext) {
     let mut rig = shown(&ALONE, json!({}), cx).await;
-    turn_to(&mut rig, SettingsSection::General);
+    turn_to(&mut rig, SettingsSection::General).await;
     assert!(is_open(&rig));
     press(rig.window, CLOSE);
     assert!(!is_open(&rig));
@@ -324,14 +327,14 @@ async fn a_refusal_is_said_in_the_row_and_the_page_stays(cx: &mut TestAppContext
     serve(&rig.core, MAPS, json!({}));
     rig.core
         .route_error(Method::Post, UNINSTALL_MAPS, 422, "another arrow needs it");
-    turn_to(&mut rig, SettingsSection::Extensions);
+    turn_to(&mut rig, SettingsSection::Extensions).await;
     let before = rig
         .app
         .read_with(rig.window, |model, _| model.route().clone());
     press(rig.window, ROW_OF_MAPS);
     let dialog = dialog_of(&rig);
     wait_for(&dialog, rig.window, |dialog| {
-        dialog.model.extensions[0].refusal.is_some()
+        dialog.model.extensions[0].notice.is_some()
     })
     .await;
     rig.window.run_until_parked();
@@ -340,5 +343,89 @@ async fn a_refusal_is_said_in_the_row_and_the_page_stays(cx: &mut TestAppContext
     assert!(is_open(&rig));
     rig.app.read_with(rig.window, |model, _| {
         assert_eq!((model.route(), model.toast()), (&before, None));
+    });
+}
+
+#[gpui::test]
+async fn an_extension_another_arrow_needs_is_not_uninstalled_from_its_row(cx: &mut TestAppContext) {
+    const NEEDS_MAPS: &str = "github.com/acme/atlas@stable";
+    let rows = [(GAME, None), (MAPS, Some(GAME)), (NEEDS_MAPS, None)];
+    let mut rig = shown(&rows, json!({}), cx).await;
+    serve(&rig.core, MAPS, json!({}));
+    let dependents = format!("{}/dependents", path_of(MAPS));
+    let needed = json!({"dependents": [NEEDS_MAPS]});
+    rig.core.route(Method::Get, &dependents, needed);
+    turn_to(&mut rig, SettingsSection::Extensions).await;
+    wait_for(&dialog_of(&rig), rig.window, |dialog| {
+        let uninstall = dialog.model.extensions[0].uninstall;
+        uninstall.is_some_and(|uninstall| !uninstall.is_possible())
+    })
+    .await;
+    rig.window.run_until_parked();
+    let tries = rig
+        .app
+        .read_with(rig.window, |model, _| model.services.starts.tries().clone());
+    press(rig.window, ROW_OF_MAPS);
+    rig.window.run_until_parked();
+    assert_eq!(rig.core.calls_to(Method::Post, UNINSTALL_MAPS), 0);
+    assert_eq!(tries.failed(HOST, MAPS), None);
+}
+
+const INSTALL_MAPS: &str = "/v0/runtime/github.com%2Facme%2Fmaps%40stable/install";
+
+async fn refused_in_its_row<'a>(
+    manifest: Value,
+    cx: &'a mut TestAppContext,
+) -> Rig<'a> {
+    let mut rig = shown(&WITH_MAPS, json!({}), cx).await;
+    rig.app.read_with(rig.window, |model, _| {
+        let update = RuntimeUpdate {
+            namespace: MAPS.into(),
+            state: ArrowState::Absent,
+            ..RuntimeUpdate::default()
+        };
+        model.services.arrows.apply_runtime_update(update);
+    });
+    let absent = json!({"state": "absent", "user_installed": false});
+    serve(&rig.core, MAPS, absent);
+    declare(&rig.core, MAPS, manifest);
+    rig.core
+        .route_status(Method::Post, &path_of(MAPS), 201, None);
+    rig.core
+        .route_status(Method::Post, INSTALL_MAPS, ACCEPTED, None);
+    turn_to(&mut rig, SettingsSection::Extensions).await;
+    press(
+        rig.window,
+        "arrow.settings.start.github.com/acme/maps@stable",
+    );
+    wait_for(&dialog_of(&rig), rig.window, |dialog| {
+        dialog.model.extensions[0].notice.is_some()
+    })
+    .await;
+    rig.window.run_until_parked();
+    press(
+        rig.window,
+        "arrow.settings.next.github.com/acme/maps@stable",
+    );
+    rig
+}
+
+#[gpui::test]
+async fn an_extension_not_made_for_the_host_is_installed_anyway(cx: &mut TestAppContext) {
+    let rig = refused_in_its_row(json!({"targets": {}}), cx).await;
+    rig.core.wait_call(Method::Post, INSTALL_MAPS).await;
+    assert!(is_open(&rig));
+}
+
+#[gpui::test]
+async fn an_extension_with_a_wrong_value_leads_to_its_variables(cx: &mut TestAppContext) {
+    let slots = json!({
+        "name": "SLOTS", "description": "", "type": "number", "max": 10, "default": "80"
+    });
+    let rig = refused_in_its_row(json!({"variables": [slots]}), cx).await;
+    assert!(!is_open(&rig));
+    rig.app.update(rig.window, |model, _| {
+        assert_eq!(model.route(), &Route::arrow(MAPS));
+        assert_eq!(model.take_dialog(MAPS), Some(ArrowDialog::Variables));
     });
 }

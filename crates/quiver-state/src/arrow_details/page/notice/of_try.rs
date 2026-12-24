@@ -48,9 +48,10 @@ fn reason(
 
 fn action(failed: &FailedTry) -> Option<NoticeAction> {
     match (&failed.failure, &failed.tried) {
-        (TryFailure::OtherPlatform(_), Tried::Action(action)) => {
-            Some(NoticeAction::Anyway(action.clone()))
-        }
+        (TryFailure::OtherPlatform(_), Tried::Action(action)) => Some(NoticeAction::Anyway {
+            action: action.clone(),
+            arrow: failed.acts_on.clone(),
+        }),
         (TryFailure::FixValues(_), _) => Some(NoticeAction::Configure),
         _ => None,
     }

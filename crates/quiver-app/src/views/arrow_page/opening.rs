@@ -28,6 +28,9 @@ impl ArrowPageView {
             Some(ArrowDialog::Settings) if meta.has_settings => {
                 self.open_settings(SettingsSection::General, cx);
             }
+            Some(ArrowDialog::Variables) if meta.has_settings => {
+                self.open_settings(SettingsSection::Variables, cx);
+            }
             Some(ArrowDialog::Inspect) if meta.can_inspect => {
                 inspect_dialog::open(&self.arrow, cx);
             }

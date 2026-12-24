@@ -1,11 +1,24 @@
 use gpui::Context;
 use quiver_state::arrow_details::invoke::StartAnswer;
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
+use quiver_state::domain::ConnectionStatus;
+use quiver_state::i18n::en::sidebar;
 use quiver_ui::ToastKind;
 
 use super::{Asked, AskedFrom};
 use crate::model::AppModel;
 use crate::views::consent::{self, OnYes};
+
+pub(super) fn tell_when_core_is_away(
+    model: &mut AppModel,
+    cx: &mut Context<AppModel>,
+) -> bool {
+    let is_away = model.services.status.status() == ConnectionStatus::Disconnected;
+    if is_away {
+        model.show_toast(ToastKind::Error, model.t(sidebar::ARROWS_ERROR_TITLE), cx);
+    }
+    is_away
+}
 
 fn tell_failure(
     model: &mut AppModel,
@@ -23,11 +36,11 @@ pub(super) fn show_failure(
     failed: &FailedTry,
     cx: &mut Context<AppModel>,
 ) {
-    log::warn!("{}: {:?}", failed.arrow, failed.failure);
+    log::warn!("{}: {:?}", failed.acts_on, failed.failure);
     if from.is_shown_in(model) {
-        return from.open(model, &failed.arrow, cx);
+        return from.open(model, &failed.shown_on, cx);
     }
-    tell_failure(model, &failed.arrow, &failed.tried, cx);
+    tell_failure(model, &failed.acts_on, &failed.tried, cx);
 }
 
 pub fn answered(
@@ -45,7 +58,8 @@ pub fn answered(
     let tried = Tried::Action(request.action.clone());
     if let Some(failure) = TryFailure::of_start(&answer) {
         let failed = FailedTry {
-            arrow,
+            shown_on: request.shown_on,
+            acts_on: arrow,
             tried,
             failure,
         };
@@ -55,7 +69,7 @@ pub fn answered(
         Ok(StartAnswer::AskConsent(question)) => {
             consent::open(model, request, question, on_yes, cx)
         }
-        Ok(StartAnswer::OpenParent(parent)) if from == AskedFrom::page_of(model) => {
+        Ok(StartAnswer::OpenParent(parent)) if from.is_page_in(model) => {
             model.open_arrow(&parent, None, cx)
         }
         Ok(StartAnswer::OpenParent(_)) => tell_failure(model, &arrow, &tried, cx),

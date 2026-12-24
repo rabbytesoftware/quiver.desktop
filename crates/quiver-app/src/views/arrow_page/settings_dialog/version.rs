@@ -17,7 +17,7 @@ use super::{close, SETTINGS};
 use crate::bridge::follow_store;
 use crate::views::arrow_page::shown_arrow::ShownArrow;
 use crate::views::arrow_page::versions::VersionPickers;
-use crate::views::starting;
+use crate::views::starting::{self, AskedFrom};
 
 const PICKERS: &str = "arrow.settings.version";
 const NOTE_ABOVE: f32 = 8.0;
@@ -125,7 +125,8 @@ impl VersionSection {
         let app = arrow.app().clone();
         let request = StartRequest::new(&self.host, &detail.namespace, action);
         close(&app, cx);
-        starting::start(&app, request, cx);
+        let from = AskedFrom::page_of_the_arrow(app.read(cx));
+        starting::start_from(&app, request, from, cx);
     }
 
     fn updates(
