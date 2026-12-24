@@ -8,6 +8,7 @@ use quiver_theme::{FontFamily, Radius};
 use crate::sidebar::rows::drop_line::DropLine;
 use crate::sidebar::rows::row_look::{hover_wash, RowLook};
 use crate::style::active_quiver::ActiveQuiver;
+use crate::style::cut_short::CutShort;
 use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
@@ -254,7 +255,7 @@ fn label(
 ) -> Div {
     let note = note.map(|note| {
         div()
-            .truncate()
+            .cut_short()
             .font_family(FontFamily::Mono.family())
             .font_weight(FontWeight::NORMAL)
             .text_size(px(NOTE_TEXT))
@@ -267,7 +268,7 @@ fn label(
         .flex_col()
         .flex_1()
         .min_w_0()
-        .child(div().truncate().line_height(px(LINE)).child(title))
+        .child(div().cut_short().line_height(px(LINE)).child(title))
         .children(note)
 }
 

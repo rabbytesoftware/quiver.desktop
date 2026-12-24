@@ -9,6 +9,7 @@ use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::sidebar::rows::row_look::hover_wash;
 use crate::style::active_quiver::ActiveQuiver;
+use crate::style::cut_short::CutShort;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable};
 
@@ -84,7 +85,7 @@ impl RenderOnce for FootButton {
             .font_weight(FontWeight::MEDIUM)
             .hover(move |style| style.bg(wash))
             .child(Icon::new(self.icon).size(self.icon_size))
-            .child(div().truncate().child(self.label.clone()))
+            .child(div().cut_short().child(self.label.clone()))
             .child(probe(said, Kind::Button, self.label, true, ""))
     }
 }

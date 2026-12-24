@@ -7,6 +7,7 @@ use quiver_theme::Radius;
 use crate::buttons::banner_role::BannerRole;
 use crate::buttons::button_tone::ButtonTone;
 use crate::style::active_quiver::ActiveQuiver;
+use crate::style::cut_short::CutShort;
 use crate::surfaces::tooltips::tip::Tip;
 use crate::surfaces::tooltips::tip_ext::TipExt;
 
@@ -100,12 +101,12 @@ impl RenderOnce for ProgressBlock {
         let tone = ButtonTone::Banner(BannerRole::Main, self.ink);
         let face = tone.look(&cx.quiver().palette).rest;
         let step = div()
-            .truncate()
+            .cut_short()
             .text_size(px(STEP_TEXT))
             .opacity(STEP_OPACITY)
             .child(self.step);
         let verb = div()
-            .truncate()
+            .cut_short()
             .font_weight(FontWeight::SEMIBOLD)
             .child(self.verb);
         let bar = div()

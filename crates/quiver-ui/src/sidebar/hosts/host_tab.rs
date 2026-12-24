@@ -10,6 +10,7 @@ use crate::sidebar::hosts::host_icon::HostIcon;
 use crate::sidebar::hosts::host_status::HostStatus;
 use crate::sidebar::rows::row_look::hover_wash;
 use crate::style::active_quiver::ActiveQuiver;
+use crate::style::cut_short::CutShort;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable};
 
@@ -129,7 +130,7 @@ impl RenderOnce for HostTab {
                 div()
                     .max_w_full()
                     .px(px(NAME_PADDING))
-                    .truncate()
+                    .cut_short()
                     .child(self.name),
             )
             .children(self.children)
