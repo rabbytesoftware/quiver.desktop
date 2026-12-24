@@ -1,4 +1,6 @@
 #[cfg(target_os = "linux")]
+mod answer_on_release;
+#[cfg(target_os = "linux")]
 mod gtk_alert;
 #[cfg(target_os = "linux")]
 mod gtk_shield;

@@ -1,4 +1,5 @@
-use std::cell::Cell;
+use std::cell::RefCell;
+use std::rc::Rc;
 
 use gpui::{App, AsyncWindowContext, Window};
 use gtk::glib;
@@ -15,8 +16,11 @@ use quiver_ui::{
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 use tokio::sync::oneshot;
 
+use super::answer_on_release::AnswerOnRelease;
 use super::gtk_shield::{bring_forward, shield_until_it_ends};
 use crate::services::{gtk_thread, tone_of, X11Windows};
+
+type Reply = Rc<RefCell<Option<oneshot::Sender<gtk::ResponseType>>>>;
 
 const DESTRUCTIVE: &str = "destructive-action";
 const SUGGESTED: &str = "suggested-action";
@@ -89,7 +93,7 @@ fn come_forward_until_let_go(
             bring_forward(&dialog);
         }
         if let Some(dialog) = dialog.upgrade() {
-            dialog.close();
+            dialog.response(gtk::ResponseType::None);
         }
     });
 }
@@ -120,13 +124,7 @@ fn show(
     parent: Option<u32>,
     reply: oneshot::Sender<gtk::ResponseType>,
 ) {
-    let reply = Cell::new(Some(reply));
-    dialog.connect_response(move |dialog, response| {
-        if let Some(reply) = reply.take() {
-            reply.send(response).ok();
-            dialog.close();
-        }
-    });
+    answer_when_no_key_is_down(dialog, reply);
     dialog.realize();
     if let Some(parent) = parent {
         lay_over(dialog, parent);
@@ -139,6 +137,56 @@ fn show(
     }
     dialog.show_all();
     bring_forward(dialog);
+}
+
+fn answer_when_no_key_is_down(
+    dialog: &gtk::MessageDialog,
+    reply: oneshot::Sender<gtk::ResponseType>,
+) {
+    let answer = Rc::new(RefCell::new(AnswerOnRelease::default()));
+    let (pressed, released, left) = (answer.clone(), answer.clone(), answer.clone());
+    dialog.connect_key_press_event(move |_, _| {
+        pressed.borrow_mut().key_goes_down();
+        glib::Propagation::Proceed
+    });
+    let reply = Reply::new(RefCell::new(Some(reply)));
+    let (on_release, on_leaving, closing) = (reply.clone(), reply.clone(), reply.clone());
+    dialog.connect_key_release_event(move |dialog, _| {
+        let response = released.borrow_mut().key_is_let_go();
+        end_with(response, dialog, &on_release);
+        glib::Propagation::Proceed
+    });
+    dialog.connect_focus_out_event(move |dialog, _| {
+        let response = left.borrow_mut().key_is_let_go();
+        end_with(response, dialog, &on_leaving);
+        glib::Propagation::Proceed
+    });
+    dialog.connect_delete_event(move |dialog, _| {
+        if closing.borrow().is_none() {
+            return glib::Propagation::Proceed;
+        }
+        dialog.response(gtk::ResponseType::DeleteEvent);
+        glib::Propagation::Stop
+    });
+    dialog.connect_response(move |dialog, response| {
+        let response = answer.borrow_mut().answered(response);
+        end_with(response, dialog, &reply);
+    });
+}
+
+fn end_with(
+    response: Option<gtk::ResponseType>,
+    dialog: &gtk::MessageDialog,
+    reply: &Reply,
+) {
+    let Some(response) = response else {
+        return;
+    };
+    let reply = reply.take();
+    if let Some(reply) = reply {
+        reply.send(response).ok();
+        dialog.close();
+    }
 }
 
 fn is_elsewhere(parent: u32) -> bool {
@@ -256,7 +304,7 @@ mod tests {
         .unwrap();
         forward.send(()).unwrap();
         drop(forward);
-        assert_eq!(response.await, Ok(gtk::ResponseType::DeleteEvent));
+        assert_eq!(response.await, Ok(gtk::ResponseType::None));
     }
 
     #[test]
