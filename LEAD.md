@@ -48,3 +48,14 @@ Point 14, second half: `views/console/effects/reads.rs` line 44-48 now logs a fa
 ## 19:05Z
 On 86d32c5d; two reviews of it are being read now, their points may follow.
 26. After a restart of Core the lines of the old process that couldn't be read stay in the log, while its other lines go (quiver-state/src/console/state.rs:144). They go with the rest, as docs/console-spec.md says. With a test.
+
+## 19:08Z
+From the rules review of 86d32c5d; the design review is still being read. The shared stream holds.
+27. console/controller.rs:186, :220 and :407: a read of versions or commands that fails after Core was lost is asked again while Core is away, and says its note; a good answer of versions that comes after the loss asks for the commands. While Core isn't ready a read starts nothing: `became_ready` reads anyway. Test the loss first, then the failure, and the loss first, then the answer.
+28. controller.rs:109, :127 and :152: two reads can run at once and nothing tells them apart, so an older failure speaks after a newer answer, and two failures double the wait twice. Number them, as the attempts of the stream are, and take only the newest.
+29. controller.rs:102-117: a closed console goes on asking every 30 s. `dispose` ends the reading too.
+30. console/exec.rs:39: a rewrite that begins with an escape (`\r\x1b[K50%`) never drops the text before it, so after 1 MiB the progress is written into the log. Look at whether the last part shows something without its escapes; `50%\r\x1b[0m` keeps its text.
+31. views/console/row.rs:30 with `submit`: on a Core without a console the typed line goes and nothing is seen. quiver-state doesn't take the line, it stays in the prompt, and what the console shows there says that this Core has no console.
+32. console/commands.rs:22-25: an answer without `commands` counts as an empty list. Treat it as unreadable, and log it as reads.rs does.
+33. views/console/tests/cancelling.rs catches the old fault only by chance. Hold the first request until the second has arrived, on a signal, so that it fails each time on the old code.
+34. Older, in transport/ws_manager/: a host that vanishes without closing the connection is noticed only when the socket fails, so the app shows it as there. Ask with a ping, and take a connection as lost when nothing came for a while; tokio's paused clock in the test. Say in STATUS.md which times you chose and why.
