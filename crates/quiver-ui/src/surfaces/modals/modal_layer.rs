@@ -10,6 +10,7 @@ use crate::style::focus::keyed_container_focus;
 use crate::style::ids::child_id;
 use crate::surfaces::layers::layer::layer;
 use crate::surfaces::modals::dismissal::Dismissal;
+use crate::surfaces::modals::open_modals;
 use crate::surfaces::modals::placement::Placement;
 
 pub(crate) const ENTER: Duration = Duration::from_millis(200);
@@ -21,6 +22,7 @@ pub(crate) struct ModalLayer {
     pub placement: Placement,
     pub inset: f32,
     pub popup: AnyElement,
+    pub first: Option<FocusHandle>,
     pub dismissal: Dismissal,
 }
 
@@ -30,7 +32,8 @@ impl ModalLayer {
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
-        take_focus(&popup_focus(&self.id, window, cx), window, cx);
+        let popup = popup_focus(&self.id, window, cx);
+        open_modals::drawn(popup, self.first, window, cx);
         let screen = div()
             .flex()
             .size_full()
@@ -62,16 +65,4 @@ pub(crate) fn popup_focus(
     cx: &mut App,
 ) -> FocusHandle {
     keyed_container_focus(&child_id(id, "modal"), window, cx)
-}
-
-fn take_focus(
-    popup: &FocusHandle,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    if popup.contains_focused(window, cx) {
-        return;
-    }
-    let popup = popup.clone();
-    window.defer(cx, move |window, _| window.focus(&popup));
 }
