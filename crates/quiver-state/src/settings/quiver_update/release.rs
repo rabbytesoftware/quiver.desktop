@@ -25,11 +25,14 @@ impl Release {
         &self,
         other: &Self,
     ) -> bool {
-        if self.commit.is_some() && other.commit.is_some() {
-            return self.commit == other.commit;
+        let numbers = number_of(&self.name).zip(number_of(&other.name));
+        let is_same_number = numbers.map(|(one, other)| one == other);
+        if is_same_number == Some(false) {
+            return false;
         }
-        let number = number_of(&self.name);
-        begins_with_a_number(number) && number == number_of(&other.name)
+        let commits = self.commit.as_ref().zip(other.commit.as_ref());
+        let is_same_commit = commits.map(|(one, other)| one == other);
+        is_same_commit.or(is_same_number).unwrap_or(false)
     }
 }
 
@@ -39,15 +42,12 @@ impl From<AvailableVersion> for Release {
     }
 }
 
-fn number_of(release: &str) -> &str {
+fn number_of(release: &str) -> Option<&str> {
     let release = release.trim();
     let release = release.rsplit_once('@').map_or(release, |(_, name)| name);
-    release.trim_start_matches(|letter: char| !letter.is_ascii_digit())
-}
-
-fn begins_with_a_number(release: &str) -> bool {
-    let first = release.split(['.', '-', '+']).next().unwrap_or_default();
-    first.parse::<u64>().is_ok()
+    let number = release.trim_start_matches(|letter: char| !letter.is_ascii_digit());
+    let first = number.split(['.', '-', '+']).next()?;
+    first.parse::<u64>().is_ok().then_some(number)
 }
 
 #[cfg(test)]
@@ -74,17 +74,23 @@ mod tests {
     }
 
     #[test]
-    fn two_known_commits_decide_whatever_the_names_say() {
+    fn two_numbers_decide_first_and_then_the_commits() {
         for (one, other, is_same) in [
+            (("v2", "a1"), ("v3", "a1"), false),
+            (("stable-26.5", "a1"), ("stable-26.6", "a1"), false),
+            (("v2", "a1"), ("v2", "b2"), false),
+            (("v2", "a1"), ("v2", "a1"), true),
+            (("v2", "a1"), ("v2", ""), true),
+            (("v2", ""), ("v3", ""), false),
             (("nightly-latest", "a1"), ("nightly-latest", "a1"), true),
             (("nightly-latest", "a1"), ("nightly-latest", "b2"), false),
-            (("v2", "a1"), ("v2", "b2"), false),
-            (("v2", "a1"), ("stable", "a1"), true),
-            (("v2", "a1"), ("v2", ""), true),
             (("nightly-latest", "a1"), ("nightly-latest", ""), false),
+            (("v2", "a1"), ("stable", "a1"), true),
+            (("v2", "a1"), ("stable", "b2"), false),
         ] {
             let [one, other] = [one, other].map(|(name, commit)| Release::at(name, commit));
             assert_eq!(one.is_same_as(&other), is_same, "{one:?} {other:?}");
+            assert_eq!(other.is_same_as(&one), is_same, "{other:?} {one:?}");
         }
     }
 }
