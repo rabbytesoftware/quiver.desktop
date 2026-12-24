@@ -1,5 +1,25 @@
-WORKING joined shell b4a4ddc8
-2026-12-24 22:14Z
+WORKING joined windows b810579e
+2026-12-24 22:44Z
+
+## Open questions
+1. The scenarios need the source of quiver.core, and this session isn't allowed to attach that repository. I'd let whoever has it run arrow_apps and arrow_window 25 times on this branch. If the session may read quiver.core, I run them here.
+2. J39: `ErrNotRecognised` and docs/spec/runtime.md are in quiver.core too, so I can't read which text Core writes into the last return of such a stop. The app shows "Couldn't stop {name}: {what the failed step says}". If Core's text is only for its log, or comes without a step, I'd add words of Quiver's own; tell me the shape of that last return then.
+
+## The windows of arrows (198a9091, 3c25c252, 400fcb7c), with J18, J41 and J42
+
+Merges 982714ae, 9511aedf and 452f245e. The checked state is b810579e, which holds them and J18, J41, J42. Full checks there: fmt, check-layout, check-deps, check-ids, clippy and the Windows type check green; 3291 tests passed, 0 failed, 1 ignored. Clippy with the e2e bridge: green on cdb72b88.
+- Repeated: the whole app 6 of 6, `remov` 100 of 100, `hosting` 100 of 100, `gtk_alert` 200 of 200 with an X server for each process. With four processes on one X server `an_alert_takes_the_focus_only_when_its_own_window_has_it` failed 4 of 100: it asks that server for the focus, and the four took it from each other.
+- Not run: the scenarios with a real Core, so also not arrow_window and arrow_apps with their repeats. See the first open question. Whether `BadWindow` still ends Quiver is therefore not seen here.
+
+Decided in the conflicts:
+- J18: the windows' way is the one owner. `OpenAlerts` keeps one alert for each window. `ask_first` gives an `OpenQuestion`; withdrawing it ends the alert of its window, on macOS, on Linux, and now on Windows too, where `QuestionEnd` presses Cancel in the task dialog (type-checked only, never run). An answer that comes after that neither goes ahead nor ends the next alert of the window (tested).
+- J18: Settings withdraws what it asked however it closes. The dialog is kept when it is closed by hand, and its question outlived it before (`settings_closed_by_hand_take_their_question_along`; fails without the change).
+- "One question in all of Quiver" is "one alert in each window" now. Questions about removals still wait for their turn.
+- `X11Windows::remember` runs in the closure that builds the window, before `Standing` reads the place. `parent/arrival.rs` and `x11_lookup.rs` are gone.
+- Toasts: the windows' time of a toast, with the sidebar's and the page's kinds.
+- An arrow's window that goes tells the end-to-end harness (`state_changed`) and leaves its pump to the windows' own way.
+- J41: `PointerWatch` says whether the pointer is in the window. Quiver installs it on Windows; a test installs its own on every system (`a_peeking_sidebar_stays_while_the_pointer_is_seen_in_the_window_and_goes_with_it`). Without one the shell relies on the event of leaving, so the four tests don't depend on gpui's test window any more. That they pass on Windows is for CI to say.
+- J42: `--no-fail-fast` in both.
 
 ## Settings, the newer commits (0be02c42)
 
@@ -35,8 +55,6 @@ Decided in the conflicts:
 - 21:15Z: the drawn test of a lit tab in the sidebar is back (`the_tab_of_the_page_is_drawn_lit_in_the_sidebar`, with the console merge).
 - Not in it yet: `keep_the_run_of_the_job` comes with the newer Settings.
 
-## Open questions
-None.
 
 ## The sidebar, joined
 07d419bc (parents 395df091 and 75f44a7d), 7f4b5b1d with what that merge needed, bf19e57d (parents 7f4b5b1d and 4f331935), and 1b02fa34, which changes one test.
