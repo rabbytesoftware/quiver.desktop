@@ -46,3 +46,10 @@ On 1245df23:
 2. silent_keychain.rs:448 is mended on another branch; leave it.
 3. A carried app dims its unfolded extensions too, like a folder its contents.
 A review of 1245df23 is being read meanwhile; its points may follow. Then FINISHED with the new hash.
+
+## 18:39Z
+From the design review of 1245df23; its earlier points are fixed. Fix each, with a test.
+4. views/sidebar/parts/drag/dropping.rs:129-131: a card of an extension that is already in the library calls `put_down` for any row `row_named` finds. The tree then gets a top-level node for the extension and it is drawn twice, with one element id, and saved so. Move only a row that is listed alone (`is_listed_alone`); for an extension show only the toast, and no landing line while its card is carried.
+5. dropping.rs:50, :129 and :178 still use the case-sensitive `row_named`, though docs/decision-log.md:739 says a row is known when its repository is written in other capitals. The card is then added again, says "Added", and is never placed where it was dropped. Use `is_same_arrow` in all three.
+6. "Each row is asked about" can lose a question: for an app with extensions the question is Quiver's own dialog under one id (views/removal/mod.rs:60), and a second one replaces the first, which is then never answered (model/modals.rs:19-20). On Windows and Linux two system alerts would show at once. Ask one after the other: the next question comes when the one before is answered. Test it with two apps that have extensions, and with one of each kind.
+A rules review is still being read; its points may follow. Then FINISHED with the new hash.
