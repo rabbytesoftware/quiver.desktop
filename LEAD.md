@@ -107,3 +107,14 @@ To 40: besides OSC, `ESC 7`, `ESC 8`, `ESC =`, `ESC M`, colours with `:`, and CS
 e4ea4948 is being reviewed. Meanwhile, small:
 49. Look at it: pictures from the scenario's box of a selection over several lines, light and dark, of a selection in a line that wraps, and of the top corners of the log at 800 and 1440 px. Mend what isn't right and write in STATUS.md what you saw. The pictures aren't committed.
 50. docs/console-spec.md, "Selecting and copying": "so do a press in the prompt, writing there" lacks its "and".
+
+## 20:33Z
+From the review of the use of e4ea4948. 39 to 42 and 46 to 48 are mended, 38 mostly. The review of the code still runs. Paths under crates/.
+51. A third press in a row: quiver-app/src/views/console/selecting.rs:62-67 takes it for a plain click, so the word is lost and the record opens again. The third press selects the line, and no press after the first opens or closes anything. Tests for the second, third and fourth press, on a record and on another line.
+52. A selection that shows nothing must be none: it holds the log still, and on Windows and Linux Ctrl+C then copies a blank or nothing over the clipboard instead of cancelling. (a) a double click beside the text of a cell (quiver-ui/src/console/line_texts.rs:349-362, words.rs), (b) a drag into the left margin of the next line whose first line then leaves the log (quiver-state/src/console/state.rs:222-226, selected.rs), (c) a double click past the end of a line in an opened record. One rule in one place: what isn't highlighted and holds no line break is no selection; a double click on a blank selects nothing. A test for each.
+53. selecting.rs:93-96: Shift and a click before a word that was double-clicked loses the word. The word stays in the selection, whichever way it grows, and dragging after a double click grows word by word, after a triple click line by line.
+54. On Windows the copied lines end in CR LF: GPUI writes the text as it is. In one place, with a test that names both endings.
+55. views/console/copying.rs:30-40: a selection made in the prompt by the keyboard (select all, Shift and the arrows) takes the log's away, as a press there does. There is one selection at a time.
+56. views/console/log_list.rs:150-152: a restart of Core moves the log to its end while something is selected. The selection wins, as with new lines; say so in docs/console-spec.md.
+57. A double click in an empty column to the left, or below the last line, selects nothing instead of a word away from the pointer. A click in the prompt's row outside its field takes the selection away too.
+58. Escape sequences are taken out of a command's output only. See whether a log record or a frame that can't be read can hold them; if so, take them out there in the same place.
