@@ -62,11 +62,13 @@ pub fn as_it_stands(
 }
 
 pub fn opened(
+    host: &str,
     card: &TileInput,
     place: impl Into<SharedString>,
     look: ArtLook,
 ) -> OpenedCard {
     OpenedCard {
+        host: host.into(),
         opens: card.opens.clone(),
         place: place.into(),
         look,
@@ -136,8 +138,10 @@ pub fn opening(
     app: &Entity<AppModel>,
     cx: &App,
 ) -> Tile {
-    let opened = opened(&card, place, ArtLook::Card);
-    let perch = app.read(cx).flight.perch(opened.place.clone());
+    let model = app.read(cx);
+    let host = model.services.host.id();
+    let opened = opened(&host, &card, place, ArtLook::Card);
+    let perch = model.perch_of(&opened);
     let (opens, pressed) = (app.clone(), opened.clone());
     let tile = tile.perch(perch).on_click(move |_, _, cx| {
         let pressed = pressed.clone();

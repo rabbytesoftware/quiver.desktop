@@ -42,15 +42,14 @@ impl History {
     pub(super) fn push(
         &mut self,
         visit: impl Into<Visit>,
-    ) -> bool {
+    ) {
         let visit = visit.into();
         if *self.current() == visit.route {
-            return false;
+            return;
         }
         self.entries.truncate(self.index + 1);
         self.entries.push(visit);
         self.index += 1;
-        true
     }
 
     pub fn replace(
@@ -99,12 +98,13 @@ mod tests {
     #[test]
     fn push_dedupes_and_truncates_the_forward_entries() {
         let mut h = History::default();
-        assert!(!h.push(Route::Home));
-        assert!(h.push(Route::Library));
-        assert!(h.push(Route::Downloads));
+        h.push(Route::Home);
+        assert!(!h.can_go_back());
+        h.push(Route::Library);
+        h.push(Route::Downloads);
         assert!(h.back());
         assert_eq!(h.current(), &Route::Library);
-        assert!(h.push(Route::Collections));
+        h.push(Route::Collections);
         assert!(!h.can_go_forward());
         assert!(h.back() && h.back());
         assert!(!h.back());
@@ -116,7 +116,7 @@ mod tests {
         let card = OpenedCard::example("github.com/a/b", "library.tile.github.com/a/b");
         let mut history = History::default();
         history.push(Route::Library);
-        assert!(history.push(card.clone()));
+        history.push(card.clone());
         assert_eq!(history.current(), &Route::arrow("github.com/a/b"));
         assert_eq!(history.opened_card(), Some(&card));
         history.back();

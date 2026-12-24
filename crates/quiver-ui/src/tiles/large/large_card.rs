@@ -10,7 +10,8 @@ use quiver_theme::FontFamily;
 
 use crate::buttons::round_button::RoundButton;
 use crate::inspect::{probe, Kind};
-use crate::motion::flights::perch::{perched, Perch};
+use crate::motion::flights::perch::Perch;
+use crate::motion::flights::perched::Perched;
 use crate::pictures::arrow_icon::ArrowIcon;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
@@ -232,7 +233,7 @@ impl LargeCard {
             art: self.art.clone(),
             corners: Corners::default(),
         };
-        let art = perched(art, self.perch.clone());
+        let art = Perched::new(art, self.perch.clone()).into_any_element();
         let Some(act) = self.on_banner.clone() else {
             return self.still(art).into_any_element();
         };

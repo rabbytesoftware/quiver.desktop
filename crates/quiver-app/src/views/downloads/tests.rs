@@ -206,7 +206,7 @@ async fn the_place_of_the_large_card_belongs_to_its_arrow(cx: &mut TestAppContex
     click(window, "downloads.current.banner");
     app.read_with(window, |app, _| {
         assert!(app.flight.place_of(&place).is_some());
-        let opened = app.history.opened_card().map(|card| card.place.clone());
+        let opened = app.opened_card().map(|card| card.place.clone());
         assert_eq!(opened, Some(place.into()));
     });
 }

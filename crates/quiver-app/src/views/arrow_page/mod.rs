@@ -143,7 +143,7 @@ impl ArrowPageView {
         window: &Window,
         cx: &Context<Self>,
     ) -> Div {
-        let Some(card) = self.app.read(cx).history.opened_card() else {
+        let Some(card) = self.app.read(cx).opened_card() else {
             return placeholders(SCREEN, PLACEHOLDERS, PLACEHOLDERS);
         };
         let hero = hero::before_it_is_read(self, card, window, cx);

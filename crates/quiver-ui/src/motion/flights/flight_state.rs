@@ -5,6 +5,7 @@ use gpui::{AnyElement, Bounds, Pixels, SharedString, Size};
 
 use crate::motion::flights::aloft::Aloft;
 use crate::motion::flights::landing::Landing;
+use crate::motion::flights::perch::Perch;
 use crate::motion::flights::trip::Trip;
 use crate::motion::flights::under_way::UnderWay;
 
@@ -18,9 +19,9 @@ pub(super) struct FlightState {
 impl FlightState {
     pub fn place_of(
         &self,
-        place: &str,
+        name: &str,
     ) -> Option<Bounds<Pixels>> {
-        self.places.get(place).copied()
+        self.places.get(name).copied()
     }
 
     pub fn is_under_way(&self) -> bool {
@@ -53,22 +54,22 @@ impl FlightState {
 
     pub fn stand(
         &mut self,
-        place: &SharedString,
+        perch: &Perch,
         landing: Landing,
     ) {
-        self.places.insert(place.clone(), landing.bounds);
-        if let Some(under_way) = self.under_way.as_mut().filter(|it| it.is_headed_for(place)) {
-            under_way.find_landing(landing);
+        self.places.insert(perch.name.clone(), landing.bounds);
+        if let Some(under_way) = &mut self.under_way {
+            under_way.find_landing(perch, landing);
         }
     }
 
     pub fn is_awaited_at(
         &self,
-        place: &str,
+        name: &str,
     ) -> bool {
         self.under_way
             .as_ref()
-            .is_some_and(|it| it.is_on_its_course() && it.is_headed_for(place))
+            .is_some_and(|under_way| under_way.is_awaited_at(name))
     }
 
     pub fn aloft(&self) -> Option<Aloft> {
@@ -83,6 +84,8 @@ mod tests {
     use gpui::{div, point, px, size};
 
     use super::*;
+    use crate::motion::flights::art_look::ArtLook;
+    use crate::motion::flights::flight::Flight;
     use crate::motion::flights::flight_way::FlightWay;
 
     const CARD: Bounds<Pixels> = bounds(20.0, 400.0, 200.0);
@@ -117,13 +120,26 @@ mod tests {
         }
     }
 
+    fn perch(name: &'static str) -> Perch {
+        Perch {
+            flight: Flight::default(),
+            name: name.into(),
+            place: PLACE,
+            look: ArtLook::Card,
+        }
+    }
+
     fn landing(bounds: Bounds<Pixels>) -> Landing {
-        Landing { bounds, view: PAGE }
+        Landing {
+            bounds,
+            view: PAGE,
+            look: ArtLook::Card,
+        }
     }
 
     fn taken_off(way: FlightWay) -> FlightState {
         let mut flight = FlightState::default();
-        flight.take_off(Trip::new(CARD, PLACE, way, |_, _| div()));
+        flight.take_off(Trip::new(CARD, PLACE, way, |_, _, _| div()));
         flight
     }
 
@@ -134,7 +150,7 @@ mod tests {
     ) -> Option<Bounds<Pixels>> {
         flight.begin_frame(now, WINDOW);
         if let Some(found) = found {
-            flight.stand(&PLACE, landing(found));
+            flight.stand(&perch("banner"), landing(found));
         }
         flight.aloft().map(|aloft| aloft.bounds)
     }
@@ -193,6 +209,31 @@ mod tests {
         for found in [None, Some(below)] {
             let mut flight = taken_off(FlightWay::Back);
             assert_eq!(frame(&mut flight, Instant::now(), found), None, "{found:?}");
+        }
+    }
+
+    #[test]
+    fn only_the_way_back_needs_a_place_that_is_wholly_in_view() {
+        let cut = bounds(420.0, 400.0, 600.0);
+        for (way, flies) in [(FlightWay::Outward, true), (FlightWay::Back, false)] {
+            let mut flight = taken_off(way);
+            let shown = frame(&mut flight, Instant::now(), Some(cut));
+            assert_eq!(shown.is_some(), flies, "{way:?}");
+        }
+    }
+
+    #[test]
+    fn it_stays_with_the_first_of_two_cards_it_can_land_on() {
+        const SECOND: Bounds<Pixels> = bounds(20.0, 100.0, 200.0);
+        const CUT: Bounds<Pixels> = bounds(20.0, 550.0, 200.0);
+        let mut flight = taken_off(FlightWay::Back);
+        for first in [BANNER, SECOND] {
+            flight.begin_frame(Instant::now(), WINDOW);
+            for (name, bounds) in [("cut", CUT), ("first", first), ("second", SECOND)] {
+                flight.stand(&perch(name), landing(bounds));
+            }
+            let awaited = ["cut", "first", "second"].map(|name| flight.is_awaited_at(name));
+            assert_eq!(awaited, [false, true, false]);
         }
     }
 

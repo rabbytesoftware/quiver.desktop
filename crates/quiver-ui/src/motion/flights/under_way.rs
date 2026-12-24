@@ -1,9 +1,11 @@
 use std::time::Instant;
 
-use gpui::{point, size, Bounds, Pixels, Size};
+use gpui::{point, size, Bounds, Pixels, SharedString, Size};
 
 use crate::motion::flights::aloft::Aloft;
+use crate::motion::flights::flight_way::FlightWay;
 use crate::motion::flights::landing::Landing;
+use crate::motion::flights::perch::Perch;
 use crate::motion::flights::trip::Trip;
 use crate::motion::glide::Glide;
 
@@ -16,6 +18,7 @@ pub(super) struct UnderWay {
     glide: Option<Glide>,
     share: f32,
     landing: Option<Landing>,
+    lands_on: Option<SharedString>,
 }
 
 impl UnderWay {
@@ -26,6 +29,7 @@ impl UnderWay {
             glide: None,
             share: START,
             landing: None,
+            lands_on: None,
         }
     }
 
@@ -56,22 +60,44 @@ impl UnderWay {
         })
     }
 
-    pub fn is_headed_for(
+    pub fn is_awaited_at(
         &self,
-        place: &str,
+        name: &str,
     ) -> bool {
-        self.trip.to == place
+        let is_there = self.lands_on.as_ref().is_some_and(|perch| perch == name);
+        is_there && self.is_on_its_course() && self.landing.is_some()
     }
 
-    pub fn is_on_its_course(&self) -> bool {
+    fn is_on_its_course(&self) -> bool {
         self.window.is_some()
+    }
+
+    fn can_land_on(
+        &self,
+        perch: &Perch,
+        landing: &Landing,
+    ) -> bool {
+        let is_its_own = self
+            .lands_on
+            .as_ref()
+            .is_none_or(|name| *name == perch.name);
+        let is_seen = match self.trip.way {
+            FlightWay::Outward => landing.is_in_view(),
+            FlightWay::Back => landing.is_wholly_in_view(),
+        };
+        self.trip.to == perch.place && is_its_own && is_seen
     }
 
     pub fn find_landing(
         &mut self,
+        perch: &Perch,
         landing: Landing,
     ) {
-        self.landing = Some(landing).filter(Landing::is_in_view);
+        if !self.can_land_on(perch, &landing) {
+            return;
+        }
+        self.landing = Some(landing);
+        self.lands_on = Some(perch.name.clone());
     }
 
     pub fn aloft(&self) -> Option<Aloft> {
@@ -80,6 +106,7 @@ impl UnderWay {
             bounds: between(self.trip.from, landing.bounds, self.share),
             view: landing.view,
             share: self.share,
+            look: landing.look,
             draw: self.trip.draw.clone(),
         })
     }

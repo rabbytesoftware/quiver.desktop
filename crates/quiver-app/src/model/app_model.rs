@@ -13,7 +13,7 @@ use quiver_state::settings::RemoteControl;
 use quiver_state::shell::{ShellSettings, WindowButtons, WindowTheme};
 use quiver_state::sidebar::{HostCrossing, Overview, OverviewEvent};
 use quiver_state::theme::NamedArt;
-use quiver_ui::{Flight, FlightWay, ToastKind};
+use quiver_ui::{Flight, ToastKind};
 use tokio::runtime::Handle;
 
 use super::app_handle::AppHandle;
@@ -135,21 +135,22 @@ impl AppModel {
         route: Route,
         cx: &mut Context<Self>,
     ) {
+        self.turn_overview(arrival_at(&route), cx);
+        if *self.route() == route {
+            return;
+        }
+        let left = self.opened_card().cloned();
         self.visit(route, cx);
+        self.fly_home(left);
     }
 
     pub(super) fn visit(
         &mut self,
         visit: impl Into<Visit>,
         cx: &mut Context<Self>,
-    ) -> bool {
-        let visit = visit.into();
-        self.turn_overview(arrival_at(&visit.route), cx);
-        let is_new = self.history.push(visit);
-        if is_new {
-            self.turned(cx);
-        }
-        is_new
+    ) {
+        self.history.push(visit);
+        self.turned(cx);
     }
 
     pub fn set_console_open(
@@ -176,9 +177,11 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) {
         let event = arrival_at(&route);
+        let left = self.opened_card().cloned();
         if self.history.replace(route) {
             self.turn_overview(event, cx);
             self.turned(cx);
+            self.fly_home(left);
         }
     }
 
@@ -186,24 +189,27 @@ impl AppModel {
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        let left = self.history.opened_card().cloned();
+        let left = self.opened_card().cloned();
         if !self.history.back() {
             return;
         }
         self.turn_overview(OverviewEvent::Navigated, cx);
         self.turned(cx);
-        if let Some(card) = left {
-            self.fly(&card, FlightWay::Back);
-        }
+        self.fly_home(left);
     }
 
     pub fn forward(
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        if self.history.forward() {
-            self.turn_overview(OverviewEvent::Navigated, cx);
-            self.turned(cx);
+        let left = self.opened_card().cloned();
+        if !self.history.forward() {
+            return;
+        }
+        self.turn_overview(OverviewEvent::Navigated, cx);
+        self.turned(cx);
+        if !matches!(self.route(), Route::Arrow { .. }) {
+            self.fly_home(left);
         }
     }
 
@@ -248,7 +254,7 @@ impl AppModel {
     }
 }
 
-fn arrival_at(route: &Route) -> OverviewEvent {
+pub(super) fn arrival_at(route: &Route) -> OverviewEvent {
     match route.is_results() {
         true => OverviewEvent::SearchTyped,
         false => OverviewEvent::Navigated,

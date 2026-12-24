@@ -15,7 +15,7 @@ use quiver_ui::{LargeCard, LargeCardFit};
 pub(super) use self::open_preview::OpenPreview;
 use super::art::art_of;
 use super::ArrowPageView;
-use crate::model::{banner_place, OpenedCard};
+use crate::model::OpenedCard;
 use crate::views::banner_controls::BannerControls;
 use crate::views::grid_page::content_width;
 
@@ -35,7 +35,7 @@ pub(super) fn hero(
         ink: LargeCard::ink(surface.as_ref()),
         height: fit.control_height,
     };
-    let perch = app.flight.perch(banner_place(view.arrow.read(cx).asked()));
+    let perch = app.perch_of_banner(view.arrow.read(cx).asked());
     let art = art_of(&page.hero, detail);
     let notice = page
         .notice
@@ -59,7 +59,7 @@ pub(super) fn before_it_is_read(
     let fit = LargeCardFit::page(content_width(app, window));
     let surface = view.arrow.read(cx).banner().read(cx).surface();
     LargeCard::new(HERO, fit, card.art.clone(), surface)
-        .perch(app.flight.perch(banner_place(&card.opens)))
+        .perch(app.perch_of_banner(&card.opens))
         .source(card.address.clone())
         .description(card.description.clone())
 }

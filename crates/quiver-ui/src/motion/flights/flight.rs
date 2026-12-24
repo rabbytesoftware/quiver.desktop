@@ -1,9 +1,10 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, Bounds, Div, IntoElement, Pixels, SharedString, Window};
+use gpui::{AnyElement, App, Bounds, Pixels, SharedString, Window};
 
 use crate::motion::flights::aloft::Aloft;
+use crate::motion::flights::art_look::ArtLook;
 use crate::motion::flights::flight_state::FlightState;
 use crate::motion::flights::landing::Landing;
 use crate::motion::flights::perch::Perch;
@@ -15,9 +16,9 @@ pub struct Flight(Rc<RefCell<FlightState>>);
 impl Flight {
     pub fn place_of(
         &self,
-        place: &str,
+        name: &str,
     ) -> Option<Bounds<Pixels>> {
-        self.0.borrow().place_of(place)
+        self.0.borrow().place_of(name)
     }
 
     pub fn is_under_way(&self) -> bool {
@@ -49,34 +50,38 @@ impl Flight {
 
     pub fn perch(
         &self,
+        name: impl Into<SharedString>,
         place: impl Into<SharedString>,
+        look: ArtLook,
     ) -> Perch {
         Perch {
             flight: self.clone(),
+            name: name.into(),
             place: place.into(),
+            look,
         }
     }
 
     pub(super) fn stand(
         &self,
-        place: &SharedString,
+        perch: &Perch,
         landing: Landing,
     ) {
-        self.0.borrow_mut().stand(place, landing);
+        self.0.borrow_mut().stand(perch, landing);
     }
 
     pub(super) fn is_awaited_at(
         &self,
-        place: &str,
+        name: &str,
     ) -> bool {
-        self.0.borrow().is_awaited_at(place)
+        self.0.borrow().is_awaited_at(name)
     }
 
     pub(super) fn lay_over(
         &self,
-        overlay: Option<Div>,
+        overlay: Option<AnyElement>,
     ) {
-        self.0.borrow_mut().overlay = overlay.map(IntoElement::into_any_element);
+        self.0.borrow_mut().overlay = overlay;
     }
 
     pub(super) fn take_overlay(&self) -> Option<AnyElement> {

@@ -145,7 +145,7 @@ async fn a_card_keeps_its_place_when_its_arrow_is_installed(cx: &mut TestAppCont
         });
         click(window, &format!("page.tile.{}", card.namespace));
         app.read_with(window, |app, _| {
-            let opened = app.history.opened_card();
+            let opened = app.opened_card();
             opened.map(|opened| opened.place.clone())
         })
     });

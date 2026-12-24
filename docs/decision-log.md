@@ -720,22 +720,28 @@ one.
   that place, or with it out of view, ends the flight. So does a press, another page and another size of the window. The
   picture is then where it belongs, because a perch hides it only for a flight that is under way.
 - The time begins with the second frame. The first one builds the page, and one that takes long would eat the beginning.
-- A place is named after what its card opens, which stays the same when the arrow is installed on its page.
-- A place of a large card names its arrow too: another download or another featured arrow may stand there on the way back.
+- A place is named after the arrow its card opens, on every page. So the picture finds the card when the arrow was
+  installed on its page, when its download moved to another card, and on another list than the one it came from. It lands
+  in the look of the card it finds. When two cards of a page open the same arrow, the first one it can land on is the
+  place, and stays it. A card has a name of its own as well, so a picture leaves from the card that was pressed.
+- The picture flies home whatever leads away from the page: Back, a tab, a link, or Forward to a list. Only a pressed card
+  flies into a page, so going forward into one shows it at once.
+- It flies home only to a card that is wholly in view. One that the edge cuts would show it cut at the landing. A banner
+  may be cut, because its page begins with it.
 - The name is on the page while a card is opened, and on the picture while it goes back to a small card. A large card has
   its name in its words.
-- The badge and the bar of progress go back with the picture too. `Tile` hands them to the flight in every frame, so they
-  are what the card shows by now and not what it showed when it was pressed.
-- The letters of a drawn picture are drawn anew as they grow, and their size goes in no steps. Measured at 1440 px in a
-  debug build under Xvfb with software rendering, each run with nothing drawn before, seven runs for each case: the
-  median of the slowest frame was 0.44 to 0.59 ms for the letters, and 0.76 to 1.00 ms at twice the density. Single
-  frames took longer, 4.5 ms at the most and 6.3 ms once in the first frame of a run. Frames of pictures whose letters
-  had all been drawn before took up to 3 ms too, so part of that is the machine and not the letters.
+- The badge and the bar of progress go back with the picture too. `Perched` hands them to the flight in every frame,
+  so they are what the card shows by now and not what it showed when it was pressed.
+- The letters of a drawn picture are drawn anew as they grow, and their size goes in no steps. Measured at 1440 px with the
+  flight's curve and the letter W, in a debug build under Xvfb with software rendering, seven runs for each case and
+  nothing drawn before a run: the slowest frame, by the median of the runs, took 0.4 ms for the letters, and 1.0 ms at
+  twice the density. The slowest single sample was 2.2 ms, and 3.5 ms at twice the density. Whole pictures whose letters
+  had all been drawn before took up to 1.3 ms.
 - A list that still loads has no place for its card, so nothing flies back to it, and nothing does once it is there.
 - A drawn picture looks different on a card and on a banner, so it changes from one to the other on its way. A photo is
   only scaled: `Photo::only_moved` takes the last raster and never asks for the sizes in between. The banner asks for its
   own size meanwhile.
-- `History` keeps the card a page was opened from. The page draws its banner, name and description until the arrow is
+- `History` keeps the card a page was opened from, with its host: on another host it is not used. The page draws its banner, name and description until the arrow is
   read. Without that the picture would land on nothing.
 - A list starts at its top when it is shown again. A card that was further down is not on the screen then, and the page
   only changes.

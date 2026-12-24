@@ -1,14 +1,43 @@
 use gpui::{
-    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
-    LayoutId, Pixels, Window,
+    AnyElement, App, AvailableSpace, Bounds, Div, Element, ElementId, GlobalElementId,
+    InspectorElementId, IntoElement, LayoutId, Pixels, Window,
 };
 
+use crate::motion::flights::flight::Flight;
 use crate::motion::flights::landing::Landing;
 use crate::motion::flights::perch::Perch;
 
 pub(crate) struct Perched {
-    pub(super) perch: Perch,
-    pub(super) picture: AnyElement,
+    perch: Option<Perch>,
+    picture: AnyElement,
+    overlay: Option<AnyElement>,
+}
+
+impl Perched {
+    pub fn new(
+        picture: impl IntoElement,
+        perch: Option<Perch>,
+    ) -> Self {
+        Self {
+            perch,
+            picture: picture.into_any_element(),
+            overlay: None,
+        }
+    }
+
+    pub fn overlay(
+        mut self,
+        overlay: Option<Div>,
+    ) -> Self {
+        self.overlay = overlay.map(IntoElement::into_any_element);
+        self
+    }
+
+    fn awaiting(&self) -> Option<&Flight> {
+        let perch = self.perch.as_ref()?;
+        let is_awaited = perch.flight.is_awaited_at(&perch.name);
+        is_awaited.then_some(&perch.flight)
+    }
 }
 
 impl IntoElement for Perched {
@@ -51,9 +80,18 @@ impl Element for Perched {
         cx: &mut App,
     ) {
         let view = window.content_mask().bounds;
-        let Perch { flight, place } = &self.perch;
-        flight.stand(place, Landing { bounds, view });
         self.picture.prepaint(window, cx);
+        if let Some(perch) = &self.perch {
+            let look = perch.look;
+            perch.flight.stand(perch, Landing { bounds, view, look });
+        }
+        if let Some(flight) = self.awaiting().cloned() {
+            return flight.lay_over(self.overlay.take());
+        }
+        let room = bounds.size.map(AvailableSpace::Definite);
+        if let Some(overlay) = &mut self.overlay {
+            overlay.prepaint_as_root(bounds.origin, room, window, cx);
+        }
     }
 
     fn paint(
@@ -66,9 +104,12 @@ impl Element for Perched {
         window: &mut Window,
         cx: &mut App,
     ) {
-        if self.perch.flight.is_awaited_at(&self.perch.place) {
+        if self.awaiting().is_some() {
             return;
         }
         self.picture.paint(window, cx);
+        if let Some(overlay) = &mut self.overlay {
+            overlay.paint(window, cx);
+        }
     }
 }

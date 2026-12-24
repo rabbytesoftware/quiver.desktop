@@ -1,10 +1,13 @@
 use gpui::SharedString;
+#[cfg(test)]
+use quiver_state::domain::LOCAL_CONNECTION_ID;
 use quiver_ui::{ArtLook, TileArt};
 
 use crate::model::Route;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OpenedCard {
+    pub host: String,
     pub opens: String,
     pub place: SharedString,
     pub look: ArtLook,
@@ -27,6 +30,7 @@ impl OpenedCard {
         place: &'static str,
     ) -> Self {
         Self {
+            host: LOCAL_CONNECTION_ID.into(),
             opens: opens.into(),
             place: place.into(),
             look: ArtLook::Card,

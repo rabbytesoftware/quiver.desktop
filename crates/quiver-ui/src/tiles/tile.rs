@@ -7,7 +7,8 @@ use quiver_theme::Radius;
 
 use crate::badges::badge::Badge;
 use crate::inspect::{probe, Kind};
-use crate::motion::flights::perch::{perched_with, Perch};
+use crate::motion::flights::perch::Perch;
+use crate::motion::flights::perched::Perched;
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
 use crate::style::active_quiver::ActiveQuiver;
@@ -211,7 +212,7 @@ impl RenderOnce for Tile {
             .overflow_hidden()
             .child(self.art.naming(is_raised.then_some(self.source)))
             .children(actions);
-        let art = perched_with(overlay, art, self.perch);
+        let art = Perched::new(art, self.perch).overlay(overlay);
         let picture = div()
             .relative()
             .w_full()

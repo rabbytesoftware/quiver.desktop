@@ -165,7 +165,7 @@ impl ShownArrow {
         let url = match self.shown.page.as_ref() {
             Some(page) => page.hero.banner.clone(),
             None => {
-                let card = self.app.read(cx).history.opened_card();
+                let card = self.app.read(cx).opened_card();
                 card.and_then(|card| card.banner.clone())
             }
         };

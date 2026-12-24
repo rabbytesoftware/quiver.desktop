@@ -68,7 +68,7 @@ impl Element for FlightLayer {
         let room = size.map(AvailableSpace::Definite);
         let mut picture = div()
             .size_full()
-            .child((aloft.draw)(aloft.share, size))
+            .child((aloft.draw)(aloft.look, aloft.share, size))
             .children(self.flight.take_overlay())
             .into_any_element();
         window.with_content_mask(Some(mask.clone()), |window| {
