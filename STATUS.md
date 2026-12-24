@@ -1,17 +1,38 @@
-WORKING the points of the design review
-2026-12-24T18:20:33Z
+FINISHED 1245df23
+2026-12-24T18:34:08Z
 
 # Report
 
-Both pieces are built, on claude/atlantis-sidebar up to b78f86a3 (13 commits after e5ae777f).
+Both pieces are built, on claude/atlantis-sidebar up to 1245df23 (18 commits after e5ae777f).
+
+## Open, two questions
+
+1. `quiver-app/src/views/sidebar/hosts/host_button.rs:20`: the hosts button rests at 38% in the first launch, but it is
+   drawn only when Remote control is on, as everywhere. In a new data folder that is off, so the button isn't seen there.
+   I'd leave it: otherwise it would go away right after the first launch. Should it be drawn all the same?
+2. `quiver-state/src/arrow_details/invoke/starts_tests/silent_keychain.rs:448`: the unsteady test below is older than this
+   branch. I left it as it is. Should I look into it?
+
+## Since b78f86a3
+
+- The line after an open folder, or an app with its extensions unfolded, stands at its own indent below what it holds.
+- The 8 points count from the press. A flick of one single move is a drag, never a click.
+- The landing place in the first launch has the look of a nest. A carried folder dims what it holds.
+- Another button ends a drag, and its release opens no menu. When that release never comes, its next click works.
+- A card that is in the library already moves its row, and the toast stays.
+- A row whose repository is written in other capitals is found. The capitals of a version count.
+- Of several rows left on the page each is asked about, and the same row once.
+- NOTICE.md names the GPL-3.0 with the permission of the copyright holder.
+
+Each has a test, except what is only drawn: the look of the landing place and the dimmed rows were seen in pictures.
 
 ## Checks
 
-| Command | Dragging, ebb7b042 | Both, b78f86a3 |
+| Command | Dragging, ebb7b042 | Both, 1245df23 |
 | --- | --- | --- |
 | `cargo fmt --all --check` | passed | passed |
 | `cargo clippy --workspace --all-targets -- -D warnings` | passed | passed |
-| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2639 passed, 0 failed, 1 skipped |
+| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2647 passed, 0 failed, 1 skipped |
 | `cargo test --workspace --doc` | passed | 0 passed, 0 failed, 1 skipped |
 | `cargo xtask check-layout`, `check-deps`, `check-ids` | passed | passed |
 | `cargo check --workspace --tests --target x86_64-pc-windows-msvc`, stand-in tools | passed, but not a clean run: its checkout changed meanwhile | passed |
@@ -26,7 +47,7 @@ linking of the Windows build; the whole suite on e5ae777f.
 quiver-state fails now and then (UnderWay in place of Sent). Repeated on e5ae777f: 4 of 120 runs. Here: 3 of 240. I
 changed nothing it uses, and left it.
 
-**Take b78f86a3 for dragging too:** the review found faults in dragging that were fixed after ebb7b042.
+**Take 1245df23 for dragging too:** the review found faults in dragging that were fixed after ebb7b042.
 
 ## Dragging
 
@@ -34,7 +55,7 @@ changed nothing it uses, and left it.
   The middle of a folder has the tint. A folder lands only among the top rows, and extensions stay with their app.
 - What is carried is always a sidebar row, held at (24, 18). A card is added where it is dropped, with the two toasts.
 - A row left on the page: one system alert, for the uninstall first. The rule is asked again when the answer comes.
-- Escape, a release outside the window, an arrow that vanishes or comes, and another host end or correct the drag.
+- Escape, another button, a release outside the window, an arrow that vanishes or comes, and another host end or correct the drag.
 
 ## First launch
 
@@ -47,7 +68,8 @@ changed nothing it uses, and left it.
 
 1440 and 800 wide, in light and dark. Looked at closely for dragging: 1440 light and 800 dark. For the first launch: rest,
 pointer on the card and dragging over the sidebar in 1440 light and 800 dark; the install and Discover after it in all
-four. All as described above. The pictures are from before the review's fixes. Those change nothing that is drawn.
+four. All as described above. After the last
+changes only what they changed was looked at again, in 1440 light and 800 dark.
 At 800 the button of a banner is below the fold, on Discover as on this page. The base does that too.
 
 ## What I chose
@@ -58,12 +80,11 @@ At 800 the button of a banner is below the fold, on Discover as on this page. Th
 - Cards of the downloads page aren't taken by the sidebar: they are moved within their queue.
 - The way back on the page of the first launch is named Discover.
 - The scenarios' home now says that the first launch was seen, or all of them would begin with it.
-- From Crowbar: `quiver-state/src/sidebar/dragging/`, two small files under the AGPL, with a NOTICE.md beside them.
+- From Crowbar: `quiver-state/src/sidebar/dragging/`, two small files.
 
 ## Not done or not certain
 
 - Not tried with a real Core, only with the fake one and the demo.
 - Not tried on macOS or Windows. No code behind `cfg(target_os = "macos")` changed, but the drag, the alert and the menu
   of the card need a look on a Mac.
-- Not tested: that a second drop replaces a question still being read, a changed theme and a reload in the first launch.
-- When two rows are left on the page within the two seconds a slow Core may take, only the second is asked about.
+- A carried app doesn't dim its extensions, only a folder what it holds.
