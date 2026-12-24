@@ -3,3 +3,6 @@ A change to the protocol. STATUS.md may have more than two lines: after a blank 
 
 ## 16:37Z
 Yes: as you'd choose. The type in quiver-platform, the Linux reading beside the GTK thread in quiver-app/src/services, listed in docs/architecture.md with the others, no new dependency. It also hears of a change while Quiver runs (the setting's notify signal). Since the portal isn't read, the clock's 12 or 24 hours stays as it is.
+
+## 16:46Z
+Your question on what stops: as you propose. The spinner and the bar without a number keep going, since they are the only sign that work goes on (Crowbar treats its spinner the same way); the blinking of GlyphKind::Running stands on its first frame. One place says which movements are essential, and docs/architecture.md names them.
