@@ -388,8 +388,11 @@ Supersedes 2026-11-10. From the RFC of the new look:
   refused while it is being saved, its next failure without a file's name counts for the refusal, and the one that runs
   is left alone. If WebKit doesn't report refusals, that failure was a real one. It is held, and told by a toast when
   the page closes.
-- Another save of the same address doesn't wait behind a failure that is held. When a failure more comes, it is told at
-  once with the newest name. No file is taken away as long as one of them may still run.
+- Another save of the same address doesn't wait behind a failure that is held. When one more failure comes, it is told
+  at once with the newest name that wasn't told. No file is taken away as long as one of them may still run.
+- The price, if WebKit does report refusals: a download that was refused a second time and still runs when the page
+  closes is told as not saved, which is true, although nothing failed. And of two that run with one address, the name of
+  the wrong one may be told first. The lost one is told too, as soon as it is sure.
 - A page that closes still says which files it couldn't save, so a closed window's messages are heard until the page is
   gone. What the engine breaks off because the page closes isn't told.
 - wry says rightly on macOS whether a download is whole. On Linux it says "failed" for every download after the first one
@@ -398,8 +401,9 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - A person sees a finished file in the system's own way: the Dock on macOS, WebView2's window on Windows, nothing on
   Linux. A failure is told by the system's own alert on the arrow's window, with the name of the file, because that is
   where the person looks. Several are told one after the other, and none twice at once. When the alert can't be shown, a
-  toast in the main window tells it. When the window goes, toasts tell what nobody has answered yet, one by one. What a
-  person cancels in WebView2's window is no failure, and neither is what ends with its page.
+  toast in the main window tells it. The alert ends with its window, on macOS before the window closes, because GPUI
+  closes a window without ending its sheet. Toasts then tell what nobody has answered yet, one by one. What a person
+  cancels in WebView2's window is no failure, and neither is what ends with its page.
 - At most five files wait to be told at a time, and at most five toasts for them. The rest is only logged, so a page
   that asks for hundreds of files can't bury its window under alerts.
 - A second file within the second is refused and told in the same way. The same address or the same name again isn't
@@ -782,6 +786,9 @@ for a window in the corner of the screen, and what the compositor makes of it is
 "Remove {name}?" is asked by the system: a sheet of the window on macOS, GTK's message dialog on Linux, the task dialog
 on Windows. The kit has the request and `ask_first`, the app installs `NativeAlert`, and tests install one that records.
 
+- GPUI 0.2.2 can't say which X11 window is its own: asking for the handle ends Quiver. So on Linux every window's X11 id
+  is looked up when it opens, as for an arrow's page, and `AlertParents` keeps it for the alerts. A window whose id
+  isn't found gets an alert that doesn't lie over it.
 - Escape, closing it and an alert that can't be shown all mean Cancel. Without an installed alert nothing goes ahead.
 - Return never goes ahead when something is lost. On Linux it means Cancel, and on macOS the button that removes has no
   key. On Windows GPUI gives Return to the first button, so Cancel stands first there.
