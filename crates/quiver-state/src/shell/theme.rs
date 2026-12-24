@@ -66,6 +66,7 @@ mod tests {
     use crate::theme::{ArtCache, ArtColors, NamedArt, PageArt};
     use crate::tile::hue_for;
 
+    const RED: Color = Color::rgba(0.9, 0.1, 0.1, 1.0);
     const VIOLET: Color = Color::rgba(0.4, 0.1, 0.8, 1.0);
     const GREEN: Color = Color::rgba(0.1, 0.7, 0.2, 1.0);
     const ORANGE: Color = Color::rgba(0.9, 0.5, 0.1, 1.0);
@@ -110,13 +111,18 @@ mod tests {
         cache: &mut ArtCache,
         theme: &mut WindowTheme,
     ) -> Tint {
-        cache.ask(named);
+        cache.remember_opened(named);
         theme.wear(cache.shown(named).expect("art that was read"));
         theme.tint()
     }
 
     fn with_read_art() -> ArtCache {
         let mut cache = ArtCache::default();
+        let banner = ArtColors {
+            edge: Some(RED),
+            ..painted(BLUE)
+        };
+        cache.keep("banner", Some(banner));
         for (picture, color) in [
             ("opened", VIOLET),
             ("featured", GREEN),
@@ -155,8 +161,13 @@ mod tests {
             ),
             (
                 "collection",
-                NamedArt::of_collection(collection),
+                NamedArt::of_collection(collection, None),
                 Tint::of_hue(hue),
+            ),
+            (
+                "collection with a banner",
+                NamedArt::of_collection(collection, Some("banner")),
+                Tint::of(RED),
             ),
             (
                 "head of the queue",

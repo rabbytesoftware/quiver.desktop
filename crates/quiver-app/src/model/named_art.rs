@@ -27,7 +27,7 @@ impl AppModel {
             Route::Arrow { namespace } => {
                 NamedArt::of_arrow(namespace, &self.services.arrows.entries())
             }
-            Route::Collection { id } => Some(NamedArt::of_collection(id)),
+            Route::Collection { .. } => None,
             _ => Some(NamedArt::Nothing),
         }
     }

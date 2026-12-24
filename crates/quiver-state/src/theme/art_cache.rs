@@ -11,23 +11,33 @@ pub struct ArtCache {
 }
 
 impl ArtCache {
-    pub fn ask(
+    pub fn remember_opened(
         &mut self,
         named: &NamedArt,
-    ) -> Vec<String> {
+    ) {
         if let NamedArt::Opened(art) = named {
             self.opened = Some(art.clone());
         }
+    }
+
+    pub fn unread(
+        &self,
+        named: &NamedArt,
+    ) -> Vec<String> {
         let Some(art) = self.art(named) else {
             return Vec::new();
         };
         let pictures = [art.banner.clone(), art.icon.clone()].into_iter().flatten();
-        let unread: Vec<_> = pictures
+        pictures
             .filter(|picture| !self.readings.contains_key(picture))
-            .collect();
-        let asked = unread.iter().map(|it| (it.clone(), Reading::Asked));
-        self.readings.extend(asked);
-        unread
+            .collect()
+    }
+
+    pub fn mark_asked(
+        &mut self,
+        picture: &str,
+    ) {
+        self.readings.insert(picture.to_owned(), Reading::Asked);
     }
 
     pub fn keep(
@@ -48,9 +58,6 @@ impl ArtCache {
         &self,
         named: &NamedArt,
     ) -> Option<ShownArt> {
-        if let NamedArt::Hue(hue) = named {
-            return Some(ShownArt::NoPicture { hue: *hue });
-        }
         self.art(named)
             .map_or(Some(ShownArt::Nothing), |art| self.color_of(art))
     }
@@ -62,7 +69,6 @@ impl ArtCache {
         match named {
             NamedArt::Opened(art) | NamedArt::Shown(art) => Some(art),
             NamedArt::Nothing => self.opened.as_ref(),
-            NamedArt::Hue(_) => None,
         }
     }
 
@@ -139,13 +145,15 @@ mod tests {
     fn a_picture_is_asked_for_once_and_again_after_it_failed() {
         let mut cache = ArtCache::default();
         let named = NamedArt::Shown(art());
-        assert_eq!(cache.ask(&named), ["banner", "icon"]);
-        assert!(cache.ask(&named).is_empty(), "on their way");
+        assert_eq!(cache.unread(&named), ["banner", "icon"]);
+        cache.mark_asked("banner");
+        cache.mark_asked("icon");
+        assert!(cache.unread(&named).is_empty(), "on their way");
         cache.keep("banner", Some(GREY));
         cache.keep("icon", None);
-        assert!(cache.ask(&named).is_empty(), "kept");
+        assert!(cache.unread(&named).is_empty(), "kept");
         cache.forget_failed();
-        assert_eq!(cache.ask(&named), ["icon"]);
+        assert_eq!(cache.unread(&named), ["icon"]);
     }
 
     #[test]
@@ -177,7 +185,7 @@ mod tests {
         let named = NamedArt::Shown(art());
         assert_eq!(cache.shown(&named), None, "not asked");
         cache.keep("banner", Some(GREY));
-        cache.ask(&named);
+        cache.mark_asked("icon");
         assert_eq!(cache.shown(&named), None, "the icon is on its way");
     }
 }

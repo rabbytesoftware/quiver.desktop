@@ -1,7 +1,6 @@
 use gpui::prelude::*;
 use gpui::{App, Context, Entity, Window, WindowAppearance};
 use quiver_state::shell::SidebarSide;
-use quiver_state::theme::ShownArt;
 use quiver_theme::gradient::{Conditions, SidebarSide as PaintedSide};
 use quiver_theme::{conditions, Mode};
 use quiver_ui::{ActiveQuiver, TintGlide, WindowPaint};
@@ -91,9 +90,7 @@ impl WindowLook {
         cx: &mut Context<Self>,
     ) {
         self.turn_page(cx);
-        if let Some(shown) = self.shown_art(cx) {
-            self.app.update(cx, |app, _| app.theme.wear(shown));
-        }
+        self.wear_art(cx);
         let now = cx.background_executor().now();
         self.glide.turn_to(self.app.read(cx).theme.tint(), now);
         self.show(window, cx);
@@ -112,12 +109,17 @@ impl WindowLook {
         quiver_ui::forget_failed_pictures(cx);
     }
 
-    fn shown_art(
+    fn wear_art(
         &self,
         cx: &mut Context<Self>,
-    ) -> Option<ShownArt> {
-        let named = self.app.read(cx).named_art()?;
-        self.art.update(cx, |reader, cx| reader.shown(&named, cx))
+    ) {
+        let Some(named) = self.app.read(cx).named_art() else {
+            return;
+        };
+        self.art.update(cx, |reader, cx| reader.look_at(&named, cx));
+        if let Some(shown) = self.art.read(cx).shown(&named) {
+            self.app.update(cx, |app, _| app.theme.wear(shown));
+        }
     }
 
     fn show(
@@ -297,7 +299,11 @@ mod tests {
         let collection = Route::Collection {
             id: COLLECTION.into(),
         };
-        go(&app, collection, cx);
+        go(&app, collection.clone(), cx);
+        assert_eq!(worn_tint(&app, cx), hue_of(NAMESPACE), "not read yet");
+        let art = NamedArt::of_collection(COLLECTION, None);
+        app.update(cx, |app, cx| app.name_art(collection, art, cx));
+        cx.run_until_parked();
         assert_eq!(worn_tint(&app, cx), hue_of(COLLECTION));
         go(&app, Route::Library, cx);
         assert_eq!(worn_tint(&app, cx), hue_of(NAMESPACE));

@@ -11,7 +11,6 @@ pub enum NamedArt {
     Nothing,
     Opened(PageArt),
     Shown(PageArt),
-    Hue(f32),
 }
 
 impl NamedArt {
@@ -29,8 +28,16 @@ impl NamedArt {
         }))
     }
 
-    pub fn of_collection(namespace: &str) -> Self {
-        Self::Hue(hue_of(namespace))
+    pub fn of_collection(
+        namespace: &str,
+        banner: Option<&str>,
+    ) -> Self {
+        let banner = banner.filter(|banner| !banner.is_empty());
+        Self::Shown(PageArt {
+            namespace: namespace.to_owned(),
+            banner: banner.map(str::to_owned),
+            icon: None,
+        })
     }
 }
 
@@ -58,6 +65,22 @@ mod tests {
             last_used_at: None,
             origin: None,
             confidence: None,
+        }
+    }
+
+    #[test]
+    fn a_collection_names_its_banner_if_it_has_one() {
+        let namespace = "github.com/a/collection";
+        let named = |banner: Option<&str>| {
+            NamedArt::Shown(PageArt {
+                namespace: namespace.into(),
+                banner: banner.map(Into::into),
+                icon: None,
+            })
+        };
+        for (banner, wanted) in [(Some("wide"), Some("wide")), (Some(""), None), (None, None)] {
+            let art = NamedArt::of_collection(namespace, banner);
+            assert_eq!(art, named(wanted), "{banner:?}");
         }
     }
 

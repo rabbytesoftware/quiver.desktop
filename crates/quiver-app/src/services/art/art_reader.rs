@@ -7,14 +7,22 @@ pub struct ArtReader {
 }
 
 impl ArtReader {
-    pub fn shown(
+    pub fn look_at(
         &mut self,
         named: &NamedArt,
         cx: &mut Context<Self>,
-    ) -> Option<ShownArt> {
-        for picture in self.cache.ask(named) {
+    ) {
+        self.cache.remember_opened(named);
+        for picture in self.cache.unread(named) {
+            self.cache.mark_asked(&picture);
             self.read(picture.into(), cx);
         }
+    }
+
+    pub fn shown(
+        &self,
+        named: &NamedArt,
+    ) -> Option<ShownArt> {
         self.cache.shown(named)
     }
 
