@@ -1,8 +1,10 @@
 //! A connection to a quiver.core somebody else runs, over https with a bearer token.
 
 mod address;
+mod address_book;
 mod pairing;
 mod probe;
+mod settling_transport;
 #[cfg(test)]
 pub(crate) mod two_way_core;
 mod version;
@@ -17,8 +19,10 @@ use crate::types::{ConnectionConfig, ConnectionKind, CoreStatus, EventSink, Quiv
 use crate::Result;
 
 pub(crate) use address::settled_address;
+pub use address_book::AddressBook;
 pub use pairing::redeem_pairing_code;
 pub use probe::{check_remote_health, probe_health};
+use settling_transport::SettlingTransport;
 use version::negotiate_version;
 
 pub struct RemoteConnection {
@@ -32,8 +36,9 @@ impl RemoteConnection {
         name: String,
         url: String,
         token: String,
+        book: Arc<dyn AddressBook>,
     ) -> Result<Self> {
-        let transport: Arc<dyn Transport> = Arc::new(HttpTransport::new(url.clone(), Some(token)));
+        let transport = transport_to(url.clone(), token, book);
         let api_version = negotiate_version(transport.as_ref()).await?;
         let config = ConnectionConfig {
             id,
@@ -44,6 +49,18 @@ impl RemoteConnection {
         };
         Ok(Self { config, transport })
     }
+}
+
+fn transport_to(
+    address: String,
+    token: String,
+    book: Arc<dyn AddressBook>,
+) -> Arc<dyn Transport> {
+    let known = HttpTransport::new(address.clone(), Some(token.clone()));
+    if known.is_secure() {
+        return Arc::new(known);
+    }
+    Arc::new(SettlingTransport::new(address, token, book))
 }
 
 #[async_trait]

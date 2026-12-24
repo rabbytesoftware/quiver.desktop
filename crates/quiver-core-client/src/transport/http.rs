@@ -130,6 +130,10 @@ impl HttpTransport {
         }
     }
 
+    pub(crate) fn is_secure(&self) -> bool {
+        self.base_url.starts_with("https://")
+    }
+
     fn url(
         &self,
         path: &str,

@@ -38,14 +38,6 @@ fn save_remote_configs(
     settings.set(CONNECTIONS_STORE, STORE_KEY, value)
 }
 
-pub(super) fn saved_address(
-    settings: &dyn SettingsStore,
-    id: &str,
-) -> Option<String> {
-    let mut configs = load_remote_configs(settings).into_iter();
-    configs.find(|config| config.id == id)?.url
-}
-
 pub(super) fn save_address(
     settings: &dyn SettingsStore,
     id: &str,

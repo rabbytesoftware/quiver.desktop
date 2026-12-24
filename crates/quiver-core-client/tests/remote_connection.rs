@@ -16,13 +16,31 @@
 //! own drop-time verification fail, because the endpoint is never hit.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use quiver_core_client::{QuiverConnection, RemoteConnection};
+use std::sync::Arc;
+
+use quiver_core_client::{AddressBook, QuiverConnection, RemoteConnection};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+struct NoBook;
+
+impl AddressBook for NoBook {
+    fn moved_to(
+        &self,
+        address: &str,
+    ) -> quiver_core_client::Result<()> {
+        panic!("nothing moved to {address}")
+    }
+}
 
 #[tokio::test]
 async fn version_negotiation_picks_supported_version() {
     let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v0/health"))
+        .respond_with(ResponseTemplate::new(200))
+        .mount(&server)
+        .await;
     Mock::given(method("GET"))
         .and(path("/versions"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
@@ -41,9 +59,15 @@ async fn version_negotiation_picks_supported_version() {
         .mount(&server)
         .await;
 
-    let conn = RemoteConnection::new("id".into(), "name".into(), server.uri(), "".into())
-        .await
-        .unwrap();
+    let conn = RemoteConnection::new(
+        "id".into(),
+        "name".into(),
+        server.uri(),
+        "".into(),
+        Arc::new(NoBook),
+    )
+    .await
+    .unwrap();
 
     assert_eq!(conn.config().api_version, "v0");
 

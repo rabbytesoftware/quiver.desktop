@@ -246,6 +246,39 @@ async fn a_saved_http_remote_that_moved_is_saved_and_reached_over_https_from_the
 }
 
 #[tokio::test]
+async fn a_saved_http_remote_that_is_down_is_switched_to_and_reached_when_it_is_back() {
+    let _serialised = crate::FD_TESTS.lock().await;
+    let is_up = Arc::new(AtomicBool::new(false));
+    let answers = Arc::clone(&is_up);
+    let core = TwoWayCore::start(&KNOWN, move |seen| match answers.load(Ordering::Relaxed) {
+        true => core_behind_https(seen),
+        false => String::new(),
+    })
+    .await;
+    let h = local_harness();
+    let old = saved_remote(&h, core.address("http"));
+
+    h.manager.switch_connection(&old.id).await.unwrap();
+    assert_eq!(active_id(&h.manager).await, old.id);
+    let while_down = asked(&core);
+    let health = ("http", "/v0/health".to_owned());
+    assert!(while_down.iter().all(|seen| *seen == health));
+
+    is_up.store(true, Ordering::Relaxed);
+    let request = ::http::Request::builder()
+        .uri("quiver://localhost/v0/arrow")
+        .body(Vec::new())
+        .unwrap();
+    let transport = h.manager.transport().await;
+    let answer = transport.request(request).await.unwrap();
+    assert_eq!(answer.status().as_u16(), 200);
+    let saved = load_remote_configs(h.settings.as_ref());
+    assert_eq!(saved[0].url, Some(core.address("https")));
+    assert_eq!(h.manager.get_connections().await.connections[1], saved[0]);
+    assert!(!told_over_http(&core));
+}
+
+#[tokio::test]
 async fn a_core_nobody_vouches_for_gets_no_code_and_no_token() {
     let _serialised = crate::FD_TESTS.lock().await;
     let core = TwoWayCore::start(&TestAuthority::new(), core_behind_https).await;

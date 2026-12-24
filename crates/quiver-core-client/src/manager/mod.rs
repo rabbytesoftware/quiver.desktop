@@ -2,6 +2,7 @@
 //! how to switch between them without wedging the app.
 
 mod merge;
+mod moved_address;
 mod persist;
 mod switch;
 
@@ -24,7 +25,8 @@ use crate::types::{
 use crate::{Error, Result};
 
 use merge::merge_connections;
-use persist::{change_remote_configs, device_id, load_remote_configs, save_address, saved_address};
+use moved_address::MovedAddress;
+use persist::{change_remote_configs, device_id, load_remote_configs};
 use switch::retire_streams_and_teardown;
 
 /// The label a paired device shows up under in `quiver auth devices list` on
@@ -51,7 +53,7 @@ pub struct ManagerDeps {
 }
 
 pub struct ConnectionManager {
-    active: RwLock<Box<dyn QuiverConnection>>,
+    active: Arc<RwLock<Box<dyn QuiverConnection>>>,
     /// Serialises switches.
     ///
     /// This used to be the write half of `active`: `switch_connection` took it
@@ -65,7 +67,7 @@ pub struct ConnectionManager {
     /// So the serialisation moved here, to a lock no reader ever touches. A
     /// stalled `start()` now blocks nothing but other switches, which is the
     /// one thing it is supposed to block.
-    switching: Mutex<()>,
+    switching: Arc<Mutex<()>>,
     deps: ManagerDeps,
 }
 
@@ -86,8 +88,8 @@ impl ConnectionManager {
         deps: ManagerDeps,
     ) -> Self {
         Self {
-            active: RwLock::new(active),
-            switching: Mutex::new(()),
+            active: Arc::new(RwLock::new(active)),
+            switching: Arc::default(),
             deps,
         }
     }
@@ -135,18 +137,20 @@ impl ConnectionManager {
     }
 
     pub async fn get_connections(&self) -> ConnectionsState {
-        let active = self.active.read().await;
-        let active_id = active.config().id.clone();
-        let active_config = active.config().clone();
-        drop(active);
+        connections_of(&self.active, self.deps.settings.as_ref()).await
+    }
 
-        let remotes = load_remote_configs(self.deps.settings.as_ref());
-        let connections =
-            merge_connections(&active_id, active_config, local::default_config(), remotes);
-        ConnectionsState {
-            connections,
-            active_id,
-        }
+    fn book_for(
+        &self,
+        id: &str,
+    ) -> Arc<MovedAddress> {
+        Arc::new(MovedAddress {
+            id: id.to_owned(),
+            active: Arc::clone(&self.active),
+            switching: Arc::clone(&self.switching),
+            settings: Arc::clone(&self.deps.settings),
+            events: Arc::clone(&self.deps.events),
+        })
     }
 
     async fn emit_connection_changed(&self) {
@@ -166,7 +170,8 @@ impl ConnectionManager {
         let token = redeem_pairing_code(&pairing_probe, &code, &device_id, DEVICE_LABEL).await?;
 
         let id = uuid::Uuid::new_v4().to_string();
-        let conn = RemoteConnection::new(id.clone(), name, url, token.clone()).await?;
+        let conn =
+            RemoteConnection::new(id.clone(), name, url, token.clone(), self.book_for(&id)).await?;
         let config = conn.config().clone();
 
         self.deps.secrets.set(&id, &token)?;
@@ -198,38 +203,24 @@ impl ConnectionManager {
         Ok(())
     }
 
+    /// Make `id` the active connection: build it, start it, and only then retire
+    /// the one it replaces. A switch that cannot be completed leaves the current
+    /// connection and its streams exactly as they were.
     pub async fn switch_connection(
         &self,
         id: &str,
     ) -> Result<()> {
-        let has_moved = self.settle_saved_address(id).await?;
-        let switched = self
-            .switch_to(async move {
-                let conn = self.build_connection(id).await?;
-                let status = conn.start(self.deps.events.as_ref()).await;
-                Ok((conn, status))
-            })
-            .await;
-        if has_moved {
-            self.emit_connection_changed().await;
-        }
-        switched.map(|_announce| ())
-    }
-
-    async fn settle_saved_address(
-        &self,
-        id: &str,
-    ) -> Result<bool> {
-        let settings = self.deps.settings.as_ref();
-        let Some(saved) = saved_address(settings, id) else {
-            return Ok(false);
-        };
-        let address = settled_address(&saved).await?;
-        if address == saved {
-            return Ok(false);
-        }
-        save_address(settings, id, &address)?;
-        Ok(true)
+        self.switch_to(async move {
+            // Build first, then start, and only then hand the connection over
+            // to be installed: a switch that cannot be completed must leave the
+            // current connection and its streams exactly as they were, and
+            // `switch_to` never touches `active` until this future is Ok.
+            let conn = self.build_connection(id).await?;
+            let status = conn.start(self.deps.events.as_ref()).await;
+            Ok((conn, status))
+        })
+        .await
+        .map(|_announce| ())
     }
 
     async fn build_connection(
@@ -250,6 +241,7 @@ impl ConnectionManager {
             cfg.name.clone(),
             cfg.url.clone().unwrap_or_default(),
             token,
+            self.book_for(id),
         )
         .await?;
         Ok(Box::new(conn))
@@ -346,6 +338,21 @@ impl ConnectionManager {
     ///     is bounded by the OS.
     pub async fn shutdown(&self) {
         self.active.read().await.teardown().await;
+    }
+}
+
+async fn connections_of(
+    active: &RwLock<Box<dyn QuiverConnection>>,
+    settings: &dyn SettingsStore,
+) -> ConnectionsState {
+    let active_config = active.read().await.config().clone();
+    let active_id = active_config.id.clone();
+    let remotes = load_remote_configs(settings);
+    let connections =
+        merge_connections(&active_id, active_config, local::default_config(), remotes);
+    ConnectionsState {
+        connections,
+        active_id,
     }
 }
 

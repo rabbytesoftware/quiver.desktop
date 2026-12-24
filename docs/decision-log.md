@@ -241,20 +241,32 @@ Supersedes 2026-11-10. From the RFC of the new look:
 ## 2026-12-24 — A remote Core that moved from http to https
 
 - Before Quiver sends anything secret to an `http` or `tcp` remote, it asks `<address>/v0/health` without a token and
-  without following a redirect. That happens when a remote is added, before the pairing code is sent, and at every
-  switch to a saved one, before its token is sent. `settled_address` in `quiver-core-client/src/remote/address.rs`
+  without following a redirect. That happens when a remote is added, before the pairing code is sent, and whenever Quiver
+  connects to a saved one, before its token is sent. `settled_address` in `quiver-core-client/src/remote/address.rs`
   decides.
 - One answer moves a remote: a 301, 302, 307 or 308 to the same address over https. The host and the path must be the
   same. The port is 443 when the old address had the default one, else the same port. Then the health check must
   succeed over https with a valid certificate. The https address is used and saved before the token goes out, and
   nothing brings it back to http.
-- Everything else ends there: no answer, an error, a redirect to another place, a bad certificate. Nothing secret was
-  sent, a saved address stays as it was, and the connection in use stays in use. So a remote saved with an `http`
-  address that can't be reached is no longer switched to and shown as disconnected.
+- No answer, an error, a redirect to another place: the address isn't settled, and nothing but the health check has been
+  sent. When a remote is added, that ends it. A saved remote is switched to all the same and shows as disconnected, as
+  one saved with https does.
+- Settling belongs to the transport of a saved `http` remote (`remote/settling_transport.rs`). Every request waits for
+  it, requests that come together share one try, and the next request after a failed try starts another. So the streams
+  that reconnect by themselves bring the connection back, and none of their tries carries a token before the address is
+  settled. When a Core that was used over http can't be reached any more, its address is settled again before the next
+  token. An https address is never asked over http again.
+- The transport hands a new address to an `AddressBook`. The manager's one saves it before the token goes out, and tells
+  the screens once no switch is under way, so they get the right active connection. Every change of the saved remotes
+  is now made under one lock, because this one can come at any moment.
 - https is never tried without a redirect. A Core that answers over http without one stays on http, as before.
-- What a person sees when the certificate isn't valid: in the dialog for a new remote "Couldn't reach that address.
-  Check the URL and try again.", and no field for the code. At a switch the toast "Couldn't switch to <name>". The
-  reason is in the log only.
+- What a person sees when the certificate isn't valid: "The certificate of <host> isn't valid", under the address in the
+  dialog for a new remote and in the toast at a switch. The connection in use stays in use. That is so for an address
+  saved with https too, which used to be switched to and shown as disconnected.
+- reqwest doesn't say that a certificate was the reason, and the text of the error differs per system. So after an error
+  of TLS `transport/http/failure.rs` makes a second handshake that accepts any certificate, sends nothing over it and
+  closes it. When that one succeeds, the certificate was the reason. It goes to the host itself, not through a proxy of
+  the system: when it can't get there, the certificate isn't named and the other text shows.
 - The tests run a server that speaks http and https on one port, with a certificate from an authority made for the
   test. `web_client` trusts that authority in this crate's tests only. The check of the certificate stays on.
 - `drain_request` reads a whole request before a test server answers. A socket closed with unread data is reset, and on
