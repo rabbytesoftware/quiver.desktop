@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
-use super::{hold, SaveOutcome, SavedArrow, SavedSettings, SecretName, SettingsError};
+use super::{hold, SaveOutcome, SavedArrow, SavedSettings, SecretName};
 use crate::domain::ArrowVariable;
+use crate::Error;
 
 pub fn is_sensitive(variable: &ArrowVariable) -> bool {
     variable.sensitive == Some(true)
@@ -10,8 +11,8 @@ pub fn is_sensitive(variable: &ArrowVariable) -> bool {
 fn refused(
     name: &SecretName,
     message: String,
-) -> SettingsError {
-    SettingsError::Keychain {
+) -> Error {
+    Error::Keychain {
         variable: name.variable.clone(),
         message,
     }
@@ -22,7 +23,7 @@ impl SavedSettings {
         &self,
         name: &SecretName,
         value: &str,
-    ) -> Result<SaveOutcome, SettingsError> {
+    ) -> crate::Result<SaveOutcome> {
         let using = hold(&self.using_keychain);
         if let Err(message) = self.secrets.set(name, value) {
             log::warn!("saved settings: {}: {message}", name.variable);
@@ -43,7 +44,7 @@ impl SavedSettings {
     fn record_in_keychain(
         &self,
         name: &SecretName,
-    ) -> Result<(), SettingsError> {
+    ) -> crate::Result<()> {
         self.change_host(&name.host, |saved| {
             saved.to_delete.remove(name);
             let arrow = saved.arrows.entry(name.arrow.clone()).or_default();
@@ -64,7 +65,7 @@ impl SavedSettings {
         host: &str,
         arrow: &str,
         variables: &[ArrowVariable],
-    ) -> Result<(), SettingsError> {
+    ) -> crate::Result<()> {
         let saved = self.of(host, arrow);
         let unprotected = variables
             .iter()
@@ -106,7 +107,7 @@ impl SavedSettings {
         &self,
         name: &SecretName,
         saved: &SavedArrow,
-    ) -> Result<Option<String>, SettingsError> {
+    ) -> crate::Result<Option<String>> {
         if let Some(value) = self.for_next_run.read(|kept| kept.get(name).cloned()) {
             return Ok(Some(value));
         }
@@ -124,7 +125,7 @@ impl SavedSettings {
         arrow: &str,
         saved: &SavedArrow,
         variables: &[ArrowVariable],
-    ) -> Result<BTreeMap<String, String>, SettingsError> {
+    ) -> crate::Result<BTreeMap<String, String>> {
         let _using = hold(&self.using_keychain);
         let mut values = BTreeMap::new();
         for variable in variables {
@@ -140,7 +141,7 @@ impl SavedSettings {
     fn delete_leftovers(
         &self,
         host: &str,
-    ) -> Result<(), SettingsError> {
+    ) -> crate::Result<()> {
         for name in self.read_host(host)?.to_delete {
             self.secrets
                 .delete(&name)
@@ -156,7 +157,7 @@ impl SavedSettings {
         &self,
         from: &SecretName,
         to: &SecretName,
-    ) -> Result<(), SettingsError> {
+    ) -> crate::Result<()> {
         let value = self
             .secrets
             .get(from)
@@ -172,7 +173,7 @@ impl SavedSettings {
     fn rename_moved(
         &self,
         host: &str,
-    ) -> Result<(), SettingsError> {
+    ) -> crate::Result<()> {
         for (arrow, saved) in self.read_host(host)?.arrows {
             let moved = saved.keychain.iter().filter(|(_, owner)| **owner != arrow);
             for (variable, owner) in moved {
@@ -186,7 +187,7 @@ impl SavedSettings {
     fn try_to_settle(
         &self,
         host: &str,
-    ) -> Result<(), SettingsError> {
+    ) -> crate::Result<()> {
         self.rename_moved(host)?;
         self.delete_leftovers(host)
     }

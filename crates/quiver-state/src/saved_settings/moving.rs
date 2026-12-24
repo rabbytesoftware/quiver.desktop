@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use super::{SavedArrow, SavedHost, SavedSettings, SecretName, SettingsError};
+use super::{SavedArrow, SavedHost, SavedSettings, SecretName};
 use crate::domain::{ArrowVariable, DownloadJob, DownloadStage};
 
 fn split_missing(
@@ -44,7 +44,7 @@ impl SavedSettings {
         host: &str,
         from: &str,
         to: &str,
-    ) -> Result<(), SettingsError> {
+    ) -> crate::Result<()> {
         self.change_host(host, |saved| move_arrow(saved, host, from, to))?;
         let moves = |name: &SecretName| name.host == host && name.arrow == from;
         if !self.for_next_run.read(|kept| kept.keys().any(moves)) {
@@ -68,7 +68,7 @@ impl SavedSettings {
         &self,
         host: &str,
         arrow: &str,
-    ) -> Result<(), SettingsError> {
+    ) -> crate::Result<()> {
         self.change_host(host, |saved| {
             let Some(removed) = saved.arrows.remove(arrow) else {
                 return;
@@ -84,7 +84,7 @@ impl SavedSettings {
         host: &str,
         arrow: &str,
         variables: &[ArrowVariable],
-    ) -> Result<(), SettingsError> {
+    ) -> crate::Result<()> {
         if !self.of(host, arrow).switched {
             return Ok(());
         }

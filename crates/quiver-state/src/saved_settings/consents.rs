@@ -1,4 +1,4 @@
-use super::{SavedSettings, SettingsError};
+use super::SavedSettings;
 use crate::domain::ConsentPermission;
 
 impl SavedSettings {
@@ -28,7 +28,7 @@ impl SavedSettings {
         arrow: &str,
         method: &str,
         permissions: &[ConsentPermission],
-    ) -> Result<(), SettingsError> {
+    ) -> crate::Result<()> {
         self.change_arrow(host, arrow, |saved| {
             saved.allowed.insert(method.into(), permissions.to_vec());
         })
@@ -38,7 +38,7 @@ impl SavedSettings {
         &self,
         host: &str,
         arrow: &str,
-    ) -> Result<(), SettingsError> {
+    ) -> crate::Result<()> {
         self.change_arrow(host, arrow, |saved| saved.allowed.clear())
     }
 }

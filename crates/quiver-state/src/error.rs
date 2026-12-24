@@ -1,7 +1,7 @@
+use crate::arrow_details::variable_form::FieldError;
 use crate::core_api::ApiError;
 
-/// The one error type of this crate.
-#[derive(Debug, Clone, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
     Api(#[from] ApiError),
@@ -9,6 +9,14 @@ pub enum Error {
     Decode { what: &'static str, message: String },
     #[error("backend: {0}")]
     Backend(String),
+    #[error("{}", .0.message())]
+    InvalidValue(FieldError),
+    #[error("{0}")]
+    SettingsFile(String),
+    #[error("{variable}: {message}")]
+    Keychain { variable: String, message: String },
+    #[error("{namespace} did not stop")]
+    NotStopped { namespace: String },
 }
 
 impl Error {

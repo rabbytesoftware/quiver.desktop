@@ -1,5 +1,5 @@
 use crate::downloads::DownloadStore;
-use crate::saved_settings::{SavedSettings, SettingsError};
+use crate::saved_settings::SavedSettings;
 use crate::store::ArrowStore;
 
 #[derive(Clone)]
@@ -36,7 +36,7 @@ impl SettingsKeeper {
 
     fn finish(
         &self,
-        changed: Result<(), SettingsError>,
+        changed: crate::Result<()>,
     ) {
         if let Err(err) = changed {
             log::error!("saved settings: {err}");

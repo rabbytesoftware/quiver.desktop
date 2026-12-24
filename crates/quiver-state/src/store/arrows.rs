@@ -172,6 +172,16 @@ impl ArrowStore {
         self.store.read(|s| s.arrows.get(namespace).cloned())
     }
 
+    pub fn live_state(
+        &self,
+        namespace: &str,
+    ) -> Option<ArrowState> {
+        self.store.read(|s| {
+            let known = s.arrows.get(namespace).map(|entry| entry.state);
+            known.or_else(|| s.pending_runtime.get(namespace).map(|update| update.state))
+        })
+    }
+
     pub fn entries(&self) -> Vec<ArrowEntry> {
         self.store.read(|s| s.arrows.values().cloned().collect())
     }

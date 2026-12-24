@@ -76,7 +76,7 @@ impl Rig {
         &self,
         variable: &ArrowVariable,
         value: &str,
-    ) -> Result<SaveOutcome, SettingsError> {
+    ) -> crate::Result<SaveOutcome> {
         self.saved.save(HOST, GAME, variable, value)
     }
 
@@ -84,7 +84,7 @@ impl Rig {
         &self,
         arrow: &str,
         variables: &[ArrowVariable],
-    ) -> Result<BTreeMap<String, String>, SettingsError> {
+    ) -> crate::Result<BTreeMap<String, String>> {
         self.saved.values_for_run(HOST, arrow, variables)
     }
 }
@@ -122,7 +122,7 @@ fn a_value_outside_the_limits_is_not_saved() {
     let rig = rig();
     assert_eq!(
         rig.save(&port(), "70000"),
-        Err(SettingsError::Invalid(FieldError::AboveMax(65535.0)))
+        Err(Error::InvalidValue(FieldError::AboveMax(65535.0)))
     );
     assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
 }
@@ -149,7 +149,7 @@ fn a_run_is_not_sent_without_a_value_the_keychain_refuses_to_read() {
     rig.secrets.refuse();
     assert_eq!(
         rig.for_run(GAME, &[token()]),
-        Err(SettingsError::Keychain {
+        Err(Error::Keychain {
             variable: "TOKEN".into(),
             message: "the keychain is locked".into(),
         })
@@ -303,7 +303,7 @@ fn a_file_that_cannot_be_read_is_never_overwritten() {
     rig.file.lock().insert(HOST.into(), json!("broken"));
     assert!(matches!(
         rig.save(&port(), "1"),
-        Err(SettingsError::File(_))
+        Err(Error::SettingsFile(_))
     ));
     assert_eq!(rig.file.lock().get(HOST), Some(&json!("broken")));
 }

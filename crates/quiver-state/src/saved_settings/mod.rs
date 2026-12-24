@@ -10,7 +10,6 @@ mod saved_host;
 mod secret_name;
 mod secrets;
 mod sensitive;
-mod settings_error;
 mod settings_file;
 
 use std::collections::BTreeMap;
@@ -26,12 +25,12 @@ pub use saved_host::SavedHost;
 pub use secret_name::SecretName;
 pub use secrets::Secrets;
 pub use sensitive::is_sensitive;
-pub use settings_error::SettingsError;
 pub use settings_file::SettingsFile;
 
 use crate::arrow_details::variable_form::validate;
 use crate::domain::ArrowVariable;
 use crate::observable::Store;
+use crate::Error;
 
 #[derive(Clone)]
 pub struct SavedSettings {
@@ -75,18 +74,18 @@ impl SavedSettings {
     fn read_host(
         &self,
         host: &str,
-    ) -> Result<SavedHost, SettingsError> {
-        let Some(value) = self.file.read(host).map_err(SettingsError::File)? else {
+    ) -> crate::Result<SavedHost> {
+        let Some(value) = self.file.read(host).map_err(Error::SettingsFile)? else {
             return Ok(SavedHost::default());
         };
-        serde_json::from_value(value).map_err(|err| SettingsError::File(err.to_string()))
+        serde_json::from_value(value).map_err(|err| Error::SettingsFile(err.to_string()))
     }
 
     fn change_host(
         &self,
         host: &str,
         change: impl FnOnce(&mut SavedHost),
-    ) -> Result<(), SettingsError> {
+    ) -> crate::Result<()> {
         let _writing = hold(&self.writing);
         let before = self.read_host(host)?;
         let mut after = before.clone();
@@ -96,8 +95,8 @@ impl SavedSettings {
             return Ok(());
         }
         let value =
-            serde_json::to_value(after).map_err(|err| SettingsError::File(err.to_string()))?;
-        self.file.write(host, value).map_err(SettingsError::File)?;
+            serde_json::to_value(after).map_err(|err| Error::SettingsFile(err.to_string()))?;
+        self.file.write(host, value).map_err(Error::SettingsFile)?;
         self.for_next_run.notify();
         Ok(())
     }
@@ -107,7 +106,7 @@ impl SavedSettings {
         host: &str,
         arrow: &str,
         change: impl FnOnce(&mut SavedArrow),
-    ) -> Result<(), SettingsError> {
+    ) -> crate::Result<()> {
         self.change_host(host, |saved| {
             change(saved.arrows.entry(arrow.to_string()).or_default());
         })
@@ -133,9 +132,9 @@ impl SavedSettings {
         arrow: &str,
         variable: &ArrowVariable,
         value: &str,
-    ) -> Result<SaveOutcome, SettingsError> {
+    ) -> crate::Result<SaveOutcome> {
         if let Some(invalid) = validate(variable, value) {
-            return Err(SettingsError::Invalid(invalid));
+            return Err(Error::InvalidValue(invalid));
         }
         let name = SecretName::new(host, arrow, &variable.name);
         if is_sensitive(variable) && !value.is_empty() {
@@ -151,7 +150,7 @@ impl SavedSettings {
         &self,
         name: &SecretName,
         value: &str,
-    ) -> Result<(), SettingsError> {
+    ) -> crate::Result<()> {
         self.change_host(&name.host, |saved| {
             let arrow = saved.arrows.entry(name.arrow.clone()).or_default();
             arrow.values.insert(name.variable.clone(), value.into());
@@ -169,7 +168,7 @@ impl SavedSettings {
         host: &str,
         arrow: &str,
         variables: &[ArrowVariable],
-    ) -> Result<BTreeMap<String, String>, SettingsError> {
+    ) -> crate::Result<BTreeMap<String, String>> {
         self.fit(host, arrow, variables)?;
         self.protect(host, arrow, variables)?;
         let saved = self
