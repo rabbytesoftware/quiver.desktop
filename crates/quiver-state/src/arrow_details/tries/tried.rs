@@ -1,5 +1,10 @@
 use crate::arrow_details::banner::{method_of, Action, UNINSTALL};
 use crate::domain::ArrowDetail;
+use crate::i18n::en::arrow_page::failed_tries as keys;
+use crate::i18n::{Key, Params, Translator};
+
+const NAME: &str = "name";
+const METHOD: &str = "method";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Tried {
@@ -8,7 +13,38 @@ pub enum Tried {
     RemoveFromLibrary,
 }
 
+fn line_of(action: &Action) -> Key {
+    match action {
+        Action::Install => keys::INSTALL,
+        Action::Reinstall => keys::REINSTALL,
+        Action::Update => keys::UPDATE,
+        Action::Switch { .. } => keys::SWITCH,
+        Action::Start => keys::START,
+        Action::Stop => keys::STOP,
+        Action::Restart => keys::RESTART,
+        Action::AddToLibrary => keys::ADD,
+        Action::Run(_) => keys::RUN,
+    }
+}
+
 impl Tried {
+    pub fn failed_line(
+        &self,
+        name: &str,
+        tr: &Translator,
+    ) -> String {
+        let method = match self {
+            Self::Action(Action::Run(method)) => method.as_str(),
+            Self::Action(_) | Self::Uninstall | Self::RemoveFromLibrary => "",
+        };
+        let key = match self {
+            Self::Action(action) => line_of(action),
+            Self::Uninstall => keys::UNINSTALL,
+            Self::RemoveFromLibrary => keys::REMOVE,
+        };
+        tr.t_with(key, &Params::new().with(NAME, name).with(METHOD, method))
+    }
+
     pub(super) fn sends(&self) -> Self {
         match self {
             Self::Action(Action::Restart) => Self::Action(Action::Start),
@@ -42,6 +78,7 @@ impl Tried {
 mod tests {
     use super::*;
     use crate::domain::ActiveRun;
+    use crate::i18n::Locale;
 
     fn run(method: &str) -> Option<ActiveRun> {
         Some(ActiveRun {
@@ -68,6 +105,29 @@ mod tests {
             (Tried::RemoveFromLibrary, false),
         ] {
             assert_eq!(tried.is_running_in(&detail), expected, "{tried:?}");
+        }
+    }
+
+    #[test]
+    fn a_line_says_what_failed_and_for_which_arrow() {
+        let tr = Translator::new(Locale::En);
+        for (tried, expected) in [
+            (Tried::Action(Action::Start), "Couldn't start Game"),
+            (
+                Tried::Action(Action::Run("backup".into())),
+                "Couldn't run backup on Game",
+            ),
+            (
+                Tried::Action(Action::AddToLibrary),
+                "Couldn't add Game to your library",
+            ),
+            (Tried::Uninstall, "Couldn't uninstall Game"),
+            (
+                Tried::RemoveFromLibrary,
+                "Couldn't remove Game from your library",
+            ),
+        ] {
+            assert_eq!(tried.failed_line("Game", &tr), expected);
         }
     }
 }
