@@ -442,7 +442,7 @@ async fn a_redirect_to_another_site_is_the_page_s_to_ask_for() {
     let (hosts, host) = setup();
     let away = format!("arrow-app://{host}/away");
     let page = run(Site::new(), &hosts, page_load(away.clone())).await;
-    assert_eq!(page, moved_page("https://example.com/"));
+    assert_eq!(page, left_page("https://example.com/"));
     let script = run(Site::new(), &hosts, request(&away)).await;
     assert_eq!(script.status, 502);
 }

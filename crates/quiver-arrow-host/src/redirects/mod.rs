@@ -1,7 +1,7 @@
 mod moved_page;
 mod onward;
 
-pub(crate) use moved_page::moved_page;
+pub(crate) use moved_page::{left_page, moved_page};
 pub(crate) use onward::Onward;
 
 use crate::message::ArrowRequest;

@@ -10,7 +10,9 @@ use crate::csp::harden;
 use crate::hosts::ArrowHosts;
 use crate::inject::inject_shim;
 use crate::message::{ArrowRequest, ArrowResponse};
-use crate::redirects::{is_same_page, loads_page, moved_page, redirected, Onward, MOST_REDIRECTS};
+use crate::redirects::{
+    is_same_page, left_page, loads_page, moved_page, redirected, Onward, MOST_REDIRECTS,
+};
 use crate::upstream::ArrowUpstream;
 use crate::uri::{daemon_path, host_of};
 use crate::{SHIM_JS, SHIM_PATH};
@@ -153,7 +155,7 @@ fn left_for(
     site: &str,
 ) -> ArrowResponse {
     if loads_page(first) {
-        return moved_page(site);
+        return left_page(site);
     }
     plain(BAD_GATEWAY, "the arrow redirected to another site")
 }
