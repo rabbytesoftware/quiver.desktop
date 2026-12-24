@@ -12,3 +12,6 @@ Z9 quiver-state/src/remote/add_form.rs:38 set_url keeps the code: host A's pairi
 Z10 views/settings/typed_fields.rs:84 saves only on Blur or Enter, and listener and field belong to SettingsView: type a port, then leave the page by a key or the bar, and nothing is sent. Changed fields are sent when the view is released or the route leaves Settings; a value that isn't valid is dropped as it is today on Blur.
 Z11 views/settings/core/calls.rs:50, quiver-state/src/settings/engine.rs:181: two saves can cross, an older reload arrives last and shows a saved value as unchanged, and the first answer puts a second unanswered field back to its old text. One patch at a time, in order, and only the newest answer is shown.
 macOS: cargo check of quiver-app and quiver-platform with tests is fine on a real Mac at e5ae777f.
+
+## 16:28Z
+A change to the protocol. STATUS.md may have more than two lines: after a blank line, the text of an open question (file and line, what you'd choose and why), and at the end the report. Only about the code, in your own words, nothing from the brief. That is where questions and reports are read; answers come here. A question that is answered goes out of the file, and line 1 is WORKING again as long as you have other work.
