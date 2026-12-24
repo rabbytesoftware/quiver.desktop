@@ -5,6 +5,7 @@ pub(crate) mod alert_request;
 pub(crate) mod alert_role;
 pub(crate) mod alert_sight;
 pub(crate) mod installed_alert;
+pub(crate) mod kept_focus;
 pub(crate) mod open_alert;
 pub(crate) mod open_alerts;
 pub(crate) mod system_alert;

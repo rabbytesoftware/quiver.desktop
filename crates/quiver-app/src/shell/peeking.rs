@@ -3,7 +3,7 @@ use gpui::{
     canvas, App, Context, DispatchPhase, MouseExitEvent, MouseMoveEvent, Pixels, Point, Window,
 };
 use quiver_state::shell::{KeyboardPlace, PeekZone};
-use quiver_ui::has_an_alert;
+use quiver_ui::is_behind_an_alert;
 
 use super::frame::number;
 use super::AppShell;
@@ -33,7 +33,7 @@ impl AppShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if has_an_alert(window.window_handle().window_id(), cx) {
+        if is_behind_an_alert(window, cx) {
             return;
         }
         let focused = window.focused(cx);
@@ -111,7 +111,7 @@ impl AppShell {
         window: &Window,
         cx: &App,
     ) {
-        if !has_an_alert(window.window_handle().window_id(), cx) {
+        if !is_behind_an_alert(window, cx) {
             self.keyboard = self.keyboard_place(window, cx);
         }
     }

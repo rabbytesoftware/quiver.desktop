@@ -290,3 +290,27 @@ fn no_field_has_the_keyboard_behind_an_alert_and_the_top_one_has_it_afterwards(
         assert_eq!(focused(cx), expected);
     }
 }
+
+#[gpui::test]
+fn a_dialog_that_opens_behind_a_question_gives_the_keyboard_back_to_the_page(
+    cx: &mut TestAppContext
+) {
+    install(cx);
+    let (asking, cx) = asking(cx);
+    let window = cx.update(|window, _| window.window_handle().window_id());
+    cx.simulate_input("ab");
+    cx.update(|_, cx| keep_alert(window, OpenAlert::default(), cx));
+    settle(cx);
+    change(&asking, cx, |asking| asking.lower = Lower::Open);
+    cx.simulate_input("cd");
+    assert!(cx.update(|window, cx| window.focused(cx).is_none()));
+    assert_eq!(typed(&asking, cx), ["ab", "", "", ""]);
+
+    cx.update(|_, cx| end_alert(window, cx));
+    settle(cx);
+    cx.simulate_input("ef");
+    assert_eq!(typed(&asking, cx), ["ab", "ef", "", ""]);
+    change(&asking, cx, |asking| asking.lower = Lower::Closed);
+    cx.simulate_input("gh");
+    assert_eq!(typed(&asking, cx), ["abgh", "ef", "", ""]);
+}

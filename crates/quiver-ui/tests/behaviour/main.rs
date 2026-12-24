@@ -27,8 +27,9 @@ mod tabs;
 mod tiles;
 mod tooltip;
 
-use gpui::{AppContext, Entity, TestAppContext, VisualTestContext};
-use gpui_component::Root;
+use gpui::{
+    AppContext, Bounds, Entity, TestAppContext, VisualTestContext, WindowBounds, WindowOptions,
+};
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
 
@@ -46,11 +47,21 @@ pub fn open<V: gpui::Render + 'static>(
     });
     let slot: std::rc::Rc<std::cell::RefCell<Option<Entity<V>>>> = Default::default();
     let out = slot.clone();
-    let (_, vcx) = cx.add_window_view(move |window, cx| {
-        let view = cx.new(|cx| build(window, cx));
-        *out.borrow_mut() = Some(view.clone());
-        Root::new(view, window, cx)
+    let window = cx.update(|cx| {
+        let bounds = Bounds::maximized(None, cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            ..WindowOptions::default()
+        };
+        let root = move |window: &mut gpui::Window, cx: &mut gpui::App| {
+            let view = cx.new(|cx| build(window, cx));
+            *out.borrow_mut() = Some(view.clone());
+            quiver_ui::window_root(view, window, cx)
+        };
+        cx.open_window(options, root).unwrap()
     });
+    let vcx = VisualTestContext::from_window(window.into(), cx).into_mut();
+    vcx.run_until_parked();
     let view = slot.borrow_mut().take().expect("view built");
     (view, vcx)
 }

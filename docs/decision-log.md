@@ -878,8 +878,17 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   its window from the person anyway. A window whose id isn't found can't be asked, so its dialog takes the keyboard.
   The dialog gets the focus when its window is activated or the shield is clicked, but not from the wheel.
 - Text composed by an input method goes past GPUI's key events straight to the focused field. So nothing in a window
-  holds the focus while it has an alert. `AlertGuard` remembers where it was and returns it afterwards, unless the
-  answer moved it, and dialogs inside the window take none meanwhile.
+  holds the focus while it has an alert. `kept_focus.rs` remembers where it was and returns it after the frame that
+  follows the answer, unless the answer moved it. Only then is it known whether the control is still there. If it
+  went, by the answer or while the alert was up, the nearest `TabPlace` that is left takes the focus, as after a
+  dialog. Dialogs inside the window take none until then, and one that opened behind the alert gives it back to where
+  it was before the alert. The X of a pinned toast and the peeking sidebar look away in the same time.
+- The Enter that answers a question must not press the button that asked it. On Linux a tap answers when the key is
+  let go, but one that is held answers after a quarter of a second, and Quiver's window would hear the rest: GPUI
+  doesn't tell a repeated press from a new one under X11. So `AnswerOnRelease` keeps the dialog until the key is let
+  go. On Windows the dialog ends when the key goes down. Quiver's window hears the release alone, or repeated presses
+  that say so (bit 30 of `WM_KEYDOWN`), and neither presses anything (`presses.rs`). macOS marks its repeated presses
+  too.
 - When the last alert of an arrow's window ends and that window is the active one, its page gets the keyboard back. The
   activation alone doesn't do it: it may come while the alert is still there, as on Windows.
 - Each dialog of GTK has a `WindowGroup` of its own. In the group that all windows share, a modal one takes the clicks

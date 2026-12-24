@@ -17,7 +17,7 @@ use gpui::{div, px, AnyView, Context, Entity, FocusHandle, MouseButton, Render, 
 use quiver_state::shell::KeyboardPlace;
 use quiver_state::sidebar::ResizeDrag;
 use quiver_theme::{FontFamily, TypeScale};
-use quiver_ui::{has_open_modal, ActiveQuiver, KeepsPlace};
+use quiver_ui::{has_open_modal, is_behind_an_alert, ActiveQuiver, KeepsPlace};
 
 use crate::demo::Scenario;
 use crate::model::{AppModel, Route};
@@ -128,7 +128,7 @@ impl AppShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if has_open_modal(window, cx) {
+        if has_open_modal(window, cx) || is_behind_an_alert(window, cx) {
             return;
         }
         let shown = self.app.read(cx).toast_lifetime();

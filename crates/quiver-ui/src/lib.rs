@@ -110,6 +110,7 @@ pub use surfaces::alerts::alert_request::AlertRequest;
 pub use surfaces::alerts::alert_role::AlertRole;
 pub use surfaces::alerts::alert_sight::AlertSight;
 pub use surfaces::alerts::installed_alert::{ask_first, install_alert, tell_in_alert};
+pub use surfaces::alerts::kept_focus::is_behind_an_alert;
 pub use surfaces::alerts::open_alert::OpenAlert;
 pub use surfaces::alerts::open_alerts::{end_alert, has_an_alert, observe_alerts};
 pub use surfaces::alerts::system_alert::{AnswerFn, SightFn, SystemAlert};

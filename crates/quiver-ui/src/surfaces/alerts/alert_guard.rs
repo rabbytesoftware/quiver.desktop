@@ -1,13 +1,11 @@
 use gpui::prelude::*;
-use gpui::{
-    div, AnyView, App, Context, FocusHandle, KeyDownEvent, KeyUpEvent, KeystrokeEvent, Window,
-};
+use gpui::{div, AnyView, App, Context, KeyDownEvent, KeyUpEvent, KeystrokeEvent, Window};
 
+use crate::surfaces::alerts::kept_focus::{forget_focus, give_focus_back, keep_focus, kept_focus};
 use crate::surfaces::alerts::open_alerts::{bring_alert_forward, has_an_alert, observe_alerts};
 
 pub(crate) struct AlertGuard {
     view: AnyView,
-    left_at: Option<FocusHandle>,
 }
 
 impl AlertGuard {
@@ -22,43 +20,23 @@ impl AlertGuard {
             }
         })
         .detach();
-        observe_alerts(window, cx, |guard, window, cx| {
-            guard.keep_the_focus(window, cx);
-            guard.give_the_focus_back(window, cx);
-        })
-        .detach();
-        Self {
-            view,
-            left_at: None,
-        }
+        observe_alerts(window, cx, |_, window, _| window.refresh()).detach();
+        let id = window.window_handle().window_id();
+        cx.on_release(move |_, cx| forget_focus(id, cx)).detach();
+        Self { view }
     }
+}
 
-    fn keep_the_focus(
-        &mut self,
-        window: &mut Window,
-        cx: &App,
-    ) {
-        if !has_an_alert(window.window_handle().window_id(), cx) {
-            return;
-        }
-        if let Some(focused) = window.focused(cx) {
-            self.left_at = Some(focused);
-            window.blur();
-        }
+fn follow_the_alert(
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let id = window.window_handle().window_id();
+    if has_an_alert(id, cx) {
+        return keep_focus(window, cx);
     }
-
-    fn give_the_focus_back(
-        &mut self,
-        window: &mut Window,
-        cx: &App,
-    ) {
-        if has_an_alert(window.window_handle().window_id(), cx) {
-            return;
-        }
-        let left_at = self.left_at.take();
-        if let Some(left_at) = left_at.filter(|_| window.focused(cx).is_none()) {
-            window.focus(&left_at);
-        }
+    if kept_focus(id, cx).is_some() {
+        window.defer(cx, give_focus_back);
     }
 }
 
@@ -68,7 +46,7 @@ impl Render for AlertGuard {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        self.keep_the_focus(window, cx);
+        follow_the_alert(window, cx);
         div()
             .size_full()
             .capture_key_down(|_: &KeyDownEvent, window, cx| stop_behind_an_alert(window, cx))

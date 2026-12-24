@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use gpui::{AnyWindowHandle, App, Context, FocusHandle, Global, Window, WindowId};
 
 use crate::style::tab_place::came_from::CameFrom;
-use crate::surfaces::alerts::open_alerts::has_an_alert;
+use crate::surfaces::alerts::kept_focus::{is_behind_an_alert, kept_focus};
 use crate::surfaces::modals::modals_in_window::ModalsInWindow;
 use crate::surfaces::modals::open_modal::OpenModal;
 
@@ -38,10 +38,8 @@ pub(crate) fn record(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let (id, before) = (
-        window.window_handle().window_id(),
-        CameFrom::now(window, cx),
-    );
+    let id = window.window_handle().window_id();
+    let before = CameFrom::now(window, cx).or_else(|| kept_focus(id, cx));
     let windows = &mut cx.default_global::<OpenModals>().windows;
     let modals = windows
         .entry(id)
@@ -61,7 +59,7 @@ fn give_the_top_one_the_keyboard(
         return;
     };
     modals.forget_a_field_of_the_first_one(window);
-    let is_free = !has_an_alert(id, cx);
+    let is_free = !is_behind_an_alert(window, cx);
     if let Some(top) = modals.end_the_frame().filter(|_| is_free) {
         top.take_the_keyboard(window, cx);
     }

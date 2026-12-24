@@ -245,3 +245,34 @@ fn an_alert_of_a_window_that_leaves_says_nothing_about_the_next_one(cx: &mut Tes
     cx.update(|cx| OwnWindows::close(cx, DOOM));
     assert_eq!(setup.seen.take(), ["not saved b.txt", "page gone"]);
 }
+
+#[gpui::test]
+fn the_window_hears_its_shortcuts_when_its_button_went_behind_an_alert(cx: &mut TestAppContext) {
+    let mut setup = Setup::new(cx);
+    let alert = cx.update(AlertInHand::install);
+    let window = setup.open(cx);
+    let button_goes = |setup: &Setup, shown: &mut VisualTestContext| {
+        setup.has_button.set(false);
+        shown.update(|window, _| window.refresh());
+    };
+    for goes_during_the_alert in [true, false] {
+        setup.has_button.set(true);
+        let shown = &mut VisualTestContext::from_window(window, cx);
+        shown.update(|window, _| {
+            window.refresh();
+            window.focus_next();
+        });
+        shown.run_until_parked();
+        setup.page_did_not_save("a.txt", cx);
+        let shown = &mut VisualTestContext::from_window(window, cx);
+        button_goes(&setup, shown);
+        if goes_during_the_alert {
+            shown.run_until_parked();
+        }
+        alert.sight(AlertSight::Seen, shown);
+        setup.launcher.told();
+        shown.dispatch_action(ReloadPage);
+        let told = setup.launcher.told();
+        assert!(told.contains(&HostToWindow::Reload), "{told:?}");
+    }
+}

@@ -20,6 +20,7 @@ pub(super) struct Setup {
     pub launcher: Arc<FakeLauncher>,
     pub seen: Rc<RefCell<Vec<String>>>,
     pub page_stays: Rc<Cell<bool>>,
+    pub has_button: Rc<Cell<bool>>,
     runtime: tokio::runtime::Runtime,
     events: UnboundedReceiver<WindowEvent>,
 }
@@ -64,6 +65,7 @@ impl Setup {
             launcher,
             seen,
             page_stays,
+            has_button: Rc::new(Cell::new(true)),
             runtime,
         }
     }
@@ -73,9 +75,9 @@ impl Setup {
         cx: &mut TestAppContext,
     ) -> AnyWindowHandle {
         let _in_runtime = self.runtime.enter();
-        let failed = self.seen.clone();
+        let (failed, has_button) = (self.seen.clone(), self.has_button.clone());
         cx.update(|cx| {
-            let header = |_: &mut Window, cx: &mut App| cx.new(|_| OneButton).into();
+            let header = |_: &mut Window, cx: &mut App| cx.new(|_| OneButton(has_button)).into();
             OwnWindows::open(cx, "local", DOOM, NAME, header, move |_| {
                 failed.borrow_mut().push("failed".to_owned());
             });

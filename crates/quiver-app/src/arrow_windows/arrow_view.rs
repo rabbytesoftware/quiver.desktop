@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{canvas, div, px, AnyView, App, Bounds, Context, FocusHandle, Pixels, Render, Window};
 use quiver_arrow_host::PageBounds;
-use quiver_ui::{has_an_alert, observe_alerts};
+use quiver_ui::{has_an_alert, is_behind_an_alert, observe_alerts};
 
 use crate::menu::{CloseWindow, FocusPage, ReloadPage, ARROW_WINDOW};
 use crate::services::ArrowWindows;
@@ -37,7 +37,7 @@ impl ArrowView {
         })
         .detach();
         cx.on_focus_lost(window, |view, window, cx| {
-            if has_an_alert(window.window_handle().window_id(), cx) {
+            if is_behind_an_alert(window, cx) {
                 return;
             }
             let focus = view.focus.clone();
