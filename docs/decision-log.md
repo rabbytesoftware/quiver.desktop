@@ -722,7 +722,8 @@ one.
 - The time begins with the second frame. The first one builds the page, and one that takes long would eat the beginning.
 - A place is named after the arrow its card opens, on every page. So the picture finds the card when the arrow was
   installed on its page, when its download moved to another card, and on another list than the one it came from. It lands
-  in the look of the card it finds. When two cards of a page open the same arrow, the first one it can land on is the
+  in the look of the card it finds. A card of the Library names a version and one of Popular doesn't, so either finds the
+  other. Another version is the place only when the one that was opened has left the library. When two cards of a page open the same arrow, the first one it can land on is the
   place, and stays it. A card has a name of its own as well, so a picture leaves from the card that was pressed.
 - The picture flies home whatever leads away from the page: Back, a tab, a link, or Forward to a list. Only a pressed card
   flies into a page, so going forward into one shows it at once.

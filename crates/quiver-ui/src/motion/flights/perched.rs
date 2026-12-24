@@ -33,9 +33,12 @@ impl Perched {
         self
     }
 
-    fn awaiting(&self) -> Option<&Flight> {
+    fn awaiting(
+        &self,
+        bounds: Bounds<Pixels>,
+    ) -> Option<&Flight> {
         let perch = self.perch.as_ref()?;
-        let is_awaited = perch.flight.is_awaited_at(&perch.name);
+        let is_awaited = perch.flight.is_awaited_at(&perch.name, bounds);
         is_awaited.then_some(&perch.flight)
     }
 }
@@ -85,7 +88,7 @@ impl Element for Perched {
             let look = perch.look;
             perch.flight.stand(perch, Landing { bounds, view, look });
         }
-        if let Some(flight) = self.awaiting().cloned() {
+        if let Some(flight) = self.awaiting(bounds).cloned() {
             return flight.lay_over(self.overlay.take());
         }
         let room = bounds.size.map(AvailableSpace::Definite);
@@ -98,13 +101,13 @@ impl Element for Perched {
         &mut self,
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
+        bounds: Bounds<Pixels>,
         _: &mut (),
         _: &mut (),
         window: &mut Window,
         cx: &mut App,
     ) {
-        if self.awaiting().is_some() {
+        if self.awaiting(bounds).is_some() {
             return;
         }
         self.picture.paint(window, cx);

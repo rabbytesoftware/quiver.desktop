@@ -1,4 +1,5 @@
 use gpui::{Context, SharedString};
+use quiver_state::namespace::bare_namespace;
 use quiver_ui::{ArtLook, FlightWay, FlyingArt, Perch, Trip};
 
 use super::opened_card::OpenedCard;
@@ -7,10 +8,6 @@ use crate::model::AppModel;
 
 pub fn banner_place(arrow: &str) -> SharedString {
     format!("arrow.hero:{arrow}").into()
-}
-
-fn card_place(arrow: &str) -> SharedString {
-    format!("card:{arrow}").into()
 }
 
 impl AppModel {
@@ -23,8 +20,8 @@ impl AppModel {
         &self,
         card: &OpenedCard,
     ) -> Perch {
-        let place = card_place(&card.opens);
-        self.flight.perch(card.place.clone(), place, card.look)
+        let (name, place) = (card.place.clone(), card.opens.clone());
+        self.flight.perch(name, place, card.look)
     }
 
     pub fn perch_of_banner(
@@ -46,28 +43,32 @@ impl AppModel {
             return;
         }
         self.visit(card.clone(), cx);
-        self.fly(
-            &card.place,
-            banner_place(&card.opens),
-            FlightWay::Outward,
-            &card,
-        );
+        let banner = banner_place(&card.opens);
+        let lands_at = move |place: &str| place == banner.as_ref();
+        self.fly(&card.place, lands_at, FlightWay::Outward, &card);
     }
 
     pub(in crate::model) fn fly_home(
         &self,
         left: Option<OpenedCard>,
     ) {
-        if let Some(card) = left {
-            let banner = banner_place(&card.opens);
-            self.fly(&banner, card_place(&card.opens), FlightWay::Back, &card);
-        }
+        let Some(card) = left else {
+            return;
+        };
+        let is_kept = self.services.arrows.entry(&card.opens).is_some();
+        let opens = card.opens.clone();
+        let lands_at = move |place: &str| match is_kept {
+            true => place == opens || place == bare_namespace(&opens),
+            false => bare_namespace(place) == bare_namespace(&opens),
+        };
+        let banner = banner_place(&card.opens);
+        self.fly(&banner, lands_at, FlightWay::Back, &card);
     }
 
     fn fly(
         &self,
         from: &str,
-        to: SharedString,
+        lands_at: impl Fn(&str) -> bool + 'static,
         way: FlightWay,
         card: &OpenedCard,
     ) {
@@ -81,6 +82,6 @@ impl AppModel {
         let art = card.art.clone();
         let draw =
             move |look, share, size| FlyingArt::new(art.clone(), [begins_as, look], share, size);
-        self.flight.take_off(Trip::new(bounds, to, way, draw));
+        self.flight.take_off(Trip::new(bounds, lands_at, way, draw));
     }
 }

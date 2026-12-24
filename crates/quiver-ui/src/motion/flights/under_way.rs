@@ -63,9 +63,11 @@ impl UnderWay {
     pub fn is_awaited_at(
         &self,
         name: &str,
+        bounds: Bounds<Pixels>,
     ) -> bool {
-        let is_there = self.lands_on.as_ref().is_some_and(|perch| perch == name);
-        is_there && self.is_on_its_course() && self.landing.is_some()
+        let is_its_own = self.lands_on.as_ref().is_some_and(|perch| perch == name);
+        let is_there = self.landing.is_some_and(|landing| landing.bounds == bounds);
+        is_its_own && is_there && self.is_on_its_course()
     }
 
     fn is_on_its_course(&self) -> bool {
@@ -85,7 +87,8 @@ impl UnderWay {
             FlightWay::Outward => landing.is_in_view(),
             FlightWay::Back => landing.is_wholly_in_view(),
         };
-        self.trip.to == perch.place && is_its_own && is_seen
+        let is_free = self.landing.is_none();
+        is_free && is_its_own && is_seen && (self.trip.lands_at)(&perch.place)
     }
 
     pub fn find_landing(

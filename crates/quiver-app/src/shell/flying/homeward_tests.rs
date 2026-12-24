@@ -6,6 +6,7 @@ use quiver_state::core_api::{ApiResult, Method};
 use quiver_state::domain::{
     ArrowState, DownloadJob, DownloadQueue, DownloadStage, RuntimeUpdate, LOCAL_CONNECTION_ID,
 };
+use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::queries::QueryState;
 use serde_json::json;
 use tokio::sync::Notify;
@@ -279,5 +280,64 @@ fn a_download_that_moved_on_its_page_gets_its_picture_back(cx: &mut TestAppConte
         draw_after(BACK, window);
         assert!(!is_flying(&app, window), "{slug}");
         assert!(is_on_the_page(lands_on, &app, window), "{slug}");
+    }
+}
+
+fn with_versions(
+    versions: &[&str],
+    app: &AppModel,
+) {
+    let row = |version: &&str| ArrowCatalogRecord {
+        namespace: format!("github.com/rabbyte/factorio@{version}"),
+        name: "Factorio".into(),
+        ..ArrowCatalogRecord::default()
+    };
+    let rows: Vec<_> = versions.iter().map(row).collect();
+    app.services.arrows.set_catalog(&rows);
+    make_popular(app);
+}
+
+#[gpui::test]
+fn a_card_with_a_version_and_one_without_find_each_other(cx: &mut TestAppContext) {
+    const STABLE: &str = "library.tile.github.com/rabbyte/factorio@stable";
+    const NIGHTLY: &str = "library.tile.github.com/rabbyte/factorio@nightly";
+    const POPULAR: &str = "recommended.tile.github.com/rabbyte/factorio@stable";
+    const ONE: &[&str] = &["stable"];
+    const BOTH: &[&str] = &["nightly", "stable"];
+    const OTHER: &[&str] = &["nightly"];
+    let popular = Route::Recommended;
+    for (from, card, rows, to, lands_on) in [
+        (Route::Library, STABLE, [BOTH, BOTH], Route::Library, STABLE),
+        (
+            Route::Library,
+            STABLE,
+            [BOTH, BOTH],
+            popular.clone(),
+            POPULAR_CARD,
+        ),
+        (
+            Route::Library,
+            STABLE,
+            [BOTH, OTHER],
+            Route::Library,
+            NIGHTLY,
+        ),
+        (popular, POPULAR, [ONE, ONE], Route::Library, STABLE),
+    ] {
+        let [before, after] = rows;
+        let (app, window) = open(cx);
+        app.read_with(window, |app, _| with_versions(before, app));
+        opened_from(from, card, &app, window);
+        app.update(window, |app, cx| {
+            with_versions(after, app);
+            app.navigate(to, cx);
+        });
+        draw_after(Duration::ZERO, window);
+        assert!(is_flying(&app, window), "{lands_on}");
+        draw_after(BACK - Duration::from_millis(1), window);
+        let picture = bounds(PICTURE, window).center();
+        let card = app.read_with(window, |app, _| app.flight.place_of(lands_on));
+        let left = picture - card.expect(lands_on).center();
+        assert!(left.magnitude() < 1.0, "{lands_on}: {left:?}");
     }
 }

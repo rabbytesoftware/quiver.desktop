@@ -73,8 +73,9 @@ impl Flight {
     pub(super) fn is_awaited_at(
         &self,
         name: &str,
+        bounds: Bounds<Pixels>,
     ) -> bool {
-        self.0.borrow().is_awaited_at(name)
+        self.0.borrow().is_awaited_at(name, bounds)
     }
 
     pub(super) fn lay_over(

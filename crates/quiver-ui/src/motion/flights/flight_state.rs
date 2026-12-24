@@ -57,7 +57,8 @@ impl FlightState {
         perch: &Perch,
         landing: Landing,
     ) {
-        self.places.insert(perch.name.clone(), landing.bounds);
+        let name = perch.name.clone();
+        self.places.entry(name).or_insert(landing.bounds);
         if let Some(under_way) = &mut self.under_way {
             under_way.find_landing(perch, landing);
         }
@@ -66,10 +67,11 @@ impl FlightState {
     pub fn is_awaited_at(
         &self,
         name: &str,
+        bounds: Bounds<Pixels>,
     ) -> bool {
         self.under_way
             .as_ref()
-            .is_some_and(|under_way| under_way.is_awaited_at(name))
+            .is_some_and(|under_way| under_way.is_awaited_at(name, bounds))
     }
 
     pub fn aloft(&self) -> Option<Aloft> {
@@ -139,7 +141,12 @@ mod tests {
 
     fn taken_off(way: FlightWay) -> FlightState {
         let mut flight = FlightState::default();
-        flight.take_off(Trip::new(CARD, PLACE, way, |_, _, _| div()));
+        flight.take_off(Trip::new(
+            CARD,
+            |place| place == PLACE,
+            way,
+            |_, _, _| div(),
+        ));
         flight
     }
 
@@ -179,7 +186,10 @@ mod tests {
     #[test]
     fn its_time_begins_once_a_frame_has_shown_it() {
         let mut flight = taken_off(FlightWay::Outward);
-        assert!(!flight.is_awaited_at("banner"), "nothing is drawn yet");
+        assert!(
+            !flight.is_awaited_at("banner", BANNER),
+            "nothing is drawn yet"
+        );
         let start = Instant::now();
         let slow = Duration::from_secs(5);
         for now in [start, start + slow] {
@@ -187,8 +197,8 @@ mod tests {
         }
         let halfway = frame(&mut flight, start + slow + OUTWARD / 2, Some(BANNER));
         assert!(halfway.is_some_and(|shown| shown.left() > CARD.left()));
-        assert!(flight.is_awaited_at("banner"));
-        assert!(!flight.is_awaited_at("another"));
+        assert!(flight.is_awaited_at("banner", BANNER));
+        assert!(!flight.is_awaited_at("another", BANNER));
     }
 
     #[test]
@@ -225,15 +235,23 @@ mod tests {
     #[test]
     fn it_stays_with_the_first_of_two_cards_it_can_land_on() {
         const SECOND: Bounds<Pixels> = bounds(20.0, 100.0, 200.0);
+        const THIRD: Bounds<Pixels> = bounds(20.0, 300.0, 200.0);
         const CUT: Bounds<Pixels> = bounds(20.0, 550.0, 200.0);
         let mut flight = taken_off(FlightWay::Back);
         for first in [BANNER, SECOND] {
             flight.begin_frame(Instant::now(), WINDOW);
-            for (name, bounds) in [("cut", CUT), ("first", first), ("second", SECOND)] {
+            let cards = [
+                ("cut", CUT),
+                ("first", first),
+                ("first", THIRD),
+                ("second", SECOND),
+            ];
+            for (name, bounds) in cards {
                 flight.stand(&perch(name), landing(bounds));
             }
-            let awaited = ["cut", "first", "second"].map(|name| flight.is_awaited_at(name));
-            assert_eq!(awaited, [false, true, false]);
+            let awaited = cards.map(|(name, bounds)| flight.is_awaited_at(name, bounds));
+            assert_eq!(awaited, [false, true, false, false]);
+            assert_eq!(flight.place_of("first"), Some(first));
         }
     }
 
