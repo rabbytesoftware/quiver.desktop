@@ -81,7 +81,6 @@ mod tests {
     use quiver_theme::Mode;
 
     use super::*;
-    use crate::services::Arrival;
     use crate::window::testing::wear;
     use crate::window::ARROW_HEADER;
 
@@ -110,10 +109,6 @@ mod tests {
         }
     }
 
-    fn nowhere() -> Rc<Standing> {
-        Rc::new(Standing::of(Arrival::expected()))
-    }
-
     #[gpui::test]
     fn a_window_paints_again_in_new_colours(cx: &mut TestAppContext) {
         cx.update(|cx| wear(cx, Mode::Light));
@@ -123,7 +118,9 @@ mod tests {
         let window = cx.add_window(|_, _| Painted(painted));
         let _care = window
             .update(cx, |_, window, cx| {
-                cx.new(|cx| WindowCare::new(plan_with(&memory), nowhere(), window, cx))
+                cx.new(|cx| {
+                    WindowCare::new(plan_with(&memory), Rc::new(Standing::nowhere()), window, cx)
+                })
             })
             .unwrap();
         cx.run_until_parked();
@@ -149,7 +146,7 @@ mod tests {
         let window = cx.add_window(|_, _| Empty);
         let _care = window
             .update(cx, |_, window, cx| {
-                cx.new(|cx| WindowCare::new(plan, nowhere(), window, cx))
+                cx.new(|cx| WindowCare::new(plan, Rc::new(Standing::nowhere()), window, cx))
             })
             .unwrap();
         cx.run_until_parked();
@@ -175,7 +172,9 @@ mod tests {
         let window = cx.add_window(|_, _| Empty);
         let care = window
             .update(cx, |_, window, cx| {
-                cx.new(|cx| WindowCare::new(plan_with(&memory), nowhere(), window, cx))
+                cx.new(|cx| {
+                    WindowCare::new(plan_with(&memory), Rc::new(Standing::nowhere()), window, cx)
+                })
             })
             .unwrap();
         let visual = VisualTestContext::from_window(window.into(), cx);

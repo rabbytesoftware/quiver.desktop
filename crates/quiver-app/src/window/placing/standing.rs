@@ -80,3 +80,13 @@ impl Standing {
 
     pub fn renew(&self) {}
 }
+
+#[cfg(test)]
+impl Standing {
+    pub fn nowhere() -> Self {
+        Self {
+            #[cfg(target_os = "linux")]
+            place: None,
+        }
+    }
+}

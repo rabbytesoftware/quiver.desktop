@@ -107,6 +107,7 @@ mod tests {
     use quiver_theme::Mode;
 
     use super::*;
+    use crate::window::placing::Standing;
     use crate::window::testing::wear;
     use crate::window::window_care::WindowCare;
     use crate::window::{WindowMemory, WindowPlan, ARROW_HEADER};
@@ -144,7 +145,10 @@ mod tests {
             let closed = self.closed.clone();
             window
                 .update(cx, |_, shown, cx| {
-                    let care = cx.new(|cx| WindowCare::new(plan, shown, cx));
+                    let care = cx.new(|cx| {
+                        let standing = Rc::new(Standing::nowhere());
+                        WindowCare::new(plan, standing, shown, cx)
+                    });
                     let on_close = Rc::new(move |by, _: &mut App| {
                         closed.borrow_mut().push((name, by));
                     });
