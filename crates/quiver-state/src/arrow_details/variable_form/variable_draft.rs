@@ -50,9 +50,9 @@ impl VariableDraft {
             .into_iter()
             .filter(|(name, value)| {
                 let field = self.saved_field(name);
-                field.is_some_and(|field| match field.secret {
-                    Some(_) => true,
-                    None => !secrets.contains(name) && is_change(field, value),
+                field.is_some_and(|field| {
+                    let is_as_secret = field.secret.is_some() == secrets.contains(name);
+                    is_as_secret && (field.secret.is_some() || is_change(field, value))
                 })
             })
             .collect();
@@ -252,13 +252,21 @@ mod tests {
     }
 
     #[test]
-    fn a_typed_secret_goes_when_its_variable_is_no_longer_one() {
-        let mut draft = draft();
-        draft.set("SLOTS", "8");
-        draft.set("TOKEN", "hunter2");
-        let ordinary = field("TOKEN", VariableType::String, "", None);
-        draft.read_again(vec![slots("4"), ordinary]);
-        assert_eq!(named(&draft), [("SLOTS".to_string(), "8".to_string())]);
+    fn what_was_typed_goes_when_its_variable_becomes_a_secret_or_stops_being_one() {
+        let ordinary = |value| field("TOKEN", VariableType::String, value, None);
+        let secret = || token(SecretState::Saved);
+        for (before, typed, after) in [
+            (secret(), "hunter2", ordinary("")),
+            (ordinary("open"), "", secret()),
+            (ordinary("open"), "door", secret()),
+        ] {
+            let mut draft = VariableDraft::of(vec![slots("4"), before]);
+            draft.set("SLOTS", "8");
+            draft.set("TOKEN", typed);
+            assert_eq!(named(&draft).len(), 2, "{typed}");
+            draft.read_again(vec![slots("4"), after]);
+            assert_eq!(named(&draft), [("SLOTS".to_string(), "8".to_string())]);
+        }
     }
 
     #[test]
