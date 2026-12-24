@@ -1,8 +1,3 @@
-//! The state machine behind the action row (port of the decision logic of `use-hero-actions.ts`):
-//! what is pending, which error modal is open, the "up to date" note, the platform gate on adding and
-//! restart's client-side stop-then-execute sequencing. The calls to core are the view layer's; every
-//! decision it needs is here.
-
 use super::actions::ArrowActionKind;
 use crate::arrow_details::invoke::ActionFailure;
 use crate::arrow_details::release_variables::{
@@ -11,7 +6,6 @@ use crate::arrow_details::release_variables::{
 use crate::arrow_details::status::RunState;
 use crate::i18n::Key;
 
-/// How long "already up to date" stays on screen.
 pub const UP_TO_DATE_MS: u64 = 4000;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -20,34 +14,27 @@ pub struct ReleaseError {
     pub detail: String,
 }
 
-/// What the update call answered.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum UpdateOutcome {
     Started,
-    /// A 200: no run starts and no runtime event follows, so there is nothing to wait for.
     Current,
 }
 
-/// A state violation (422) or conflict (409) on update is a race with another update (one underway, or
-/// the last one's commit still pending) which a retry a moment later settles. Every other failure is final.
 pub fn is_retryable_update_error(failure: &ActionFailure) -> bool {
     matches!(failure.status, Some(409 | 422))
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct InvokeState {
-    /// The action in flight, or `None`: the matching slot disables / becomes the progress control.
     pub pending: Option<ArrowActionKind>,
     pub release_error: Option<ReleaseError>,
     pub action_error: Option<String>,
     pub retry: Option<ArrowActionKind>,
     pub up_to_date: bool,
-    /// The platform the add was refused for, to confirm with the person.
     pub platform_warning: Option<String>,
     restarting: bool,
 }
 
-/// Which kinds fetch a release asset that `ARROW.md` cannot name (Quiver's own row only).
 pub fn needs_release(
     kind: ArrowActionKind,
     namespace: &str,
@@ -58,8 +45,6 @@ pub fn needs_release(
     ) && is_self_arrow(namespace)
 }
 
-/// Adding an arrow that is not in the library asks about its platform first, on a FRESH authoritative
-/// read (never the reactive value: a click before it resolved would silently skip the warning).
 pub fn needs_platform_check(
     kind: ArrowActionKind,
     user_installed: bool,
@@ -69,8 +54,6 @@ pub fn needs_platform_check(
 }
 
 impl InvokeState {
-    /// Set before any async work: the disabled-while-busy render is what stops a second click from
-    /// re-entering during the platform check.
     pub fn begin(
         &mut self,
         kind: ArrowActionKind,
@@ -92,8 +75,6 @@ impl InvokeState {
         self.platform_warning = None;
     }
 
-    /// Resolving Quiver's own release asset failed before any call to core. Returns true when the page's
-    /// `available` was stale (`nothing_ahead`) and the detail should be re-read.
     pub fn release_failed(
         &mut self,
         failure: &ReleaseFailure,
@@ -111,7 +92,6 @@ impl InvokeState {
         self.release_error = None;
     }
 
-    /// The call succeeded. Restart keeps `pending` through both legs: cleared once `execute` resolves.
     pub fn succeeded(
         &mut self,
         kind: ArrowActionKind,
@@ -127,7 +107,6 @@ impl InvokeState {
         self.pending = None;
     }
 
-    /// A mutation rejected, carrying the backend's own precise reason.
     pub fn failed(
         &mut self,
         kind: ArrowActionKind,
@@ -150,9 +129,6 @@ impl InvokeState {
         self.up_to_date = false;
     }
 
-    /// Restart's second leg: core only accepts `execute` once the arrow has genuinely reached `ready`
-    /// (not merely once the `stop` request was accepted), so the view calls this on every live state
-    /// change and runs `execute` when it returns true.
     pub fn restart_ready_for_execute(
         &mut self,
         state: RunState,
@@ -164,7 +140,6 @@ impl InvokeState {
         true
     }
 
-    /// The second leg finished (either way): the restart is over.
     pub fn restart_finished(
         &mut self,
         failure: Option<&ActionFailure>,
@@ -176,7 +151,6 @@ impl InvokeState {
     }
 }
 
-/// A toast ("Caddy installed") when an install settles into `ready`.
 pub fn installed_toast_due(
     previous: RunState,
     now: RunState,

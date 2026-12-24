@@ -9,6 +9,7 @@ pub mod inference;
 pub mod invoke;
 pub mod old_page;
 pub mod platform;
+pub mod removal;
 pub mod status;
 pub mod usage;
 pub mod variable_form;

@@ -1,29 +1,20 @@
-//! Quiver's own row installs a release asset nothing in its manifest can name, so the app resolves
-//! it at click time. The network part lives in `quiver-release`; this holds the decisions.
-
 use crate::i18n::{en::arrow, Key};
 use crate::namespace::bare_namespace;
 
-/// The two variables `ARROW.md` declares without defaults.
 pub const RELEASE_ASSET_URL: &str = "QUIVER_RELEASE_ASSET_URL";
 pub const RELEASE_CHECKSUM: &str = "QUIVER_RELEASE_CHECKSUM";
 pub const RELEASE_VARIABLE_NAMES: [&str; 2] = [RELEASE_ASSET_URL, RELEASE_CHECKSUM];
 
 pub const QUIVER_DESKTOP_NAMESPACE: &str = "github.com/rabbytesoftware/quiver.desktop";
 
-/// Whether this arrow is Quiver itself. The resolver reads quiver.desktop's OWN releases, so it is
-/// only ever correct for quiver.desktop's own row, whichever selector that row follows.
 pub fn is_self_arrow(namespace: &str) -> bool {
     bare_namespace(namespace) == QUIVER_DESKTOP_NAMESPACE
 }
 
-/// The release an install of this row puts on disk: the ref it resolved to. Never the identity
-/// selector (`stable` or `v1.*` name what the row follows, not a release).
 pub fn install_tag_for(resolved_ref: &str) -> Option<&str> {
     (!resolved_ref.is_empty()).then_some(resolved_ref)
 }
 
-/// Why resolving the release asset failed.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ReleaseResolveErrorKind {
     Offline,
@@ -38,7 +29,6 @@ pub enum ReleaseResolveErrorKind {
 }
 
 impl ReleaseResolveErrorKind {
-    /// The wire kind (`parse`'s inverse).
     pub fn wire(self) -> &'static str {
         match self {
             Self::Offline => "offline",
@@ -53,7 +43,6 @@ impl ReleaseResolveErrorKind {
         }
     }
 
-    /// Parses the wire kind.
     pub fn parse(kind: &str) -> Option<Self> {
         Some(match kind {
             "offline" => Self::Offline,
@@ -70,8 +59,6 @@ impl ReleaseResolveErrorKind {
     }
 }
 
-/// The non-technical sentence for a resolution failure. An unknown `kind` (a newer Rust side talking
-/// to an older bundle) falls back to the generic one rather than rendering a raw key.
 pub fn release_error_message_key(kind: &str) -> Key {
     match ReleaseResolveErrorKind::parse(kind) {
         Some(ReleaseResolveErrorKind::Offline) => arrow::RELEASE_OFFLINE,
@@ -87,10 +74,6 @@ pub fn release_error_message_key(kind: &str) -> Key {
     }
 }
 
-/// The two release variables from a resolved asset, or the `unverifiable` failure when there is no
-/// published checksum. It does not inherit `install.sh`'s "warn and install anyway": the manifest
-/// verifies the checksum variable and core refuses an empty one, so offering it would fail mid-update
-/// with the app already killed.
 pub fn release_variables(
     asset_name: &str,
     asset_tag: &str,
@@ -111,8 +94,6 @@ pub fn release_variables(
     ])
 }
 
-/// What updating needs: the release the row moves to. With nothing newer the update is refused (falling
-/// back to the installed ref would reinstall the old release while core advances the row).
 pub fn update_target(
     namespace: &str,
     available_ref: Option<&str>,

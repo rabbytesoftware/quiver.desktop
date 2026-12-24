@@ -1,14 +1,9 @@
-//! The Methods modal (inspect only): the five lifecycle actions, then the arrow's own methods.
-//! Port of `methods-panel.tsx`'s row building, with the two groups of the new design.
-
 use crate::arrow_details::facts::{ArrowFacts, StepSpec};
 use crate::i18n::{en::arrow, Key};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum MethodName {
-    /// A lifecycle verb, named like its action button.
     Lifecycle(Key),
-    /// A custom method, shown as written in the manifest.
     Custom(String),
 }
 
@@ -26,15 +21,11 @@ pub struct MethodsModel {
 }
 
 impl MethodsModel {
-    /// The count in the modal title.
     pub fn count(&self) -> usize {
         self.lifecycle.len() + self.custom.len()
     }
 }
 
-/// A lifecycle action with no declared steps is left out rather than shown as "0 steps": an empty list
-/// means core has nothing declared for it, not that there is a method worth documenting. A custom
-/// method is shown regardless, since the manifest named it.
 pub fn build_methods(facts: &ArrowFacts) -> MethodsModel {
     let mut lifecycle = Vec::new();
     if let Some(l) = &facts.lifecycle {

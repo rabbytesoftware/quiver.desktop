@@ -1,19 +1,10 @@
-//! Keeping the arrow app's window in step with the pane (the native half of `ArrowAppView`'s
-//! `show`/`hide` effect). The page renders in its own OS window (docs/decision-log.md), so "the visible
-//! app" is the one whose pane the user is looking at; leaving the pane hides it, never closes it.
-
-/// What the pane asks of the window supervisor after a change of route or readiness.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum HostStep {
-    /// `show(namespace)`: make this the visible app, opening its window when it has none.
     Show,
-    /// `hide()`: nothing is visible any more; the window stays alive.
     Hide,
     Keep,
 }
 
-/// `route_namespace` is the app the pane is showing (`None` on any other route). The window opens only
-/// once the surface answers: a frame loaded earlier would sit on the daemon's 502 page.
 pub fn host_step(
     route_namespace: Option<&str>,
     ready: bool,
@@ -28,14 +19,10 @@ pub fn host_step(
     }
 }
 
-/// What the pane's body says about the window.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PaneBody {
-    /// The surface is not ready: a spinner and "Starting...".
     Starting,
-    /// The window is open.
     Open,
-    /// Ready, but there is no window: the user closed it, the cap evicted it, or it could not start.
     Closed,
 }
 
@@ -50,8 +37,6 @@ pub fn pane_body(
     }
 }
 
-/// Which open apps lost their window to the cap, as the names to tell the user about. The names come
-/// from the arrow store; an arrow it does not hold is named by its namespace.
 pub fn eviction_name(
     namespace: &str,
     name: Option<&str>,

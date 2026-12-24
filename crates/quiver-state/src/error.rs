@@ -17,6 +17,8 @@ pub enum Error {
     Keychain { variable: String, message: String },
     #[error("{namespace} did not stop")]
     NotStopped { namespace: String },
+    #[error("Quiver is connected to another host now")]
+    HostChanged,
 }
 
 impl Error {

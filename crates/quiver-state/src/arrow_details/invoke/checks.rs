@@ -77,13 +77,13 @@ impl Starts {
 
     async fn check_consent(
         &self,
+        host: &str,
         request: &StartRequest,
         detail: &ArrowDetail,
     ) -> Option<StartAnswer> {
         let method = request.action.method()?;
         let asked = asked_by(detail, method);
-        let host = self.host.id();
-        let mut allowed = self.saved.allowed(&host, &request.namespace, method);
+        let mut allowed = self.saved.allowed(host, &request.namespace, method);
         allowed.extend(request.allowed.clone());
         let new = uncovered(&asked, &allowed);
         if !new.is_empty() {
@@ -92,22 +92,20 @@ impl Starts {
             return Some(StartAnswer::AskConsent(question));
         }
         if !request.allowed.is_empty() {
-            self.remember(request, method);
+            self.remember(host, request, method);
         }
         None
     }
 
     fn remember(
         &self,
+        host: &str,
         request: &StartRequest,
         method: &str,
     ) {
-        let saved = self.saved.allow(
-            &self.host.id(),
-            &request.namespace,
-            method,
-            &request.allowed,
-        );
+        let saved = self
+            .saved
+            .allow(host, &request.namespace, method, &request.allowed);
         if let Err(err) = saved {
             log::error!("consent: the answer could not be saved: {err}");
         }
@@ -115,6 +113,7 @@ impl Starts {
 
     pub(super) async fn check(
         &self,
+        host: &str,
         request: &StartRequest,
         detail: &ArrowDetail,
     ) -> Option<StartAnswer> {
@@ -124,6 +123,6 @@ impl Starts {
         if let Some(answer) = self.check_platform(request, detail) {
             return Some(answer);
         }
-        self.check_consent(request, detail).await
+        self.check_consent(host, request, detail).await
     }
 }

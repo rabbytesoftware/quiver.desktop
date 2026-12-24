@@ -1,6 +1,3 @@
-//! The running action as one control (new design): verb on line 1, step and count on line 2, a soft
-//! fill as the progress and a Steps popover. No cancel: Core cannot cancel an install or update.
-
 use super::actions::ArrowActionKind;
 use crate::arrow_details::facts::{ActiveRunFacts, RunStepFacts, StepSpec, StepStatus};
 use crate::i18n::{en::design, Key, Params, Translator};
@@ -10,7 +7,6 @@ pub enum StepState {
     Done,
     Running,
     Pending,
-    /// The step failed. Core ends the run there, so the control is replaced by the failure state.
     Failed,
 }
 
@@ -18,16 +14,13 @@ pub enum StepState {
 pub struct ProgressStep {
     pub state: StepState,
     pub title: String,
-    /// What the step does in plain words (translated by the view; the `arrow.stepPlain.*` keys).
     pub plain_text: Key,
-    /// The bare step code, shown for the running step and in the step's own inspector.
     pub code: String,
     pub step_type: String,
     pub error: Option<String>,
     pub note: Option<String>,
 }
 
-/// "Verify checksum · 2 of 4"
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct StepLabel {
     pub title: String,
@@ -38,18 +31,14 @@ pub struct StepLabel {
 #[derive(Clone, PartialEq, Debug)]
 pub struct ProgressControl {
     pub verb: Key,
-    /// `None` until core reports the run's steps (the request is accepted but nothing has started).
     pub step_label: Option<StepLabel>,
-    /// 1-based number of the current step; 0 before any step is known.
     pub index: usize,
     pub total: usize,
-    /// 0..=1 fill, `None` while indeterminate (no steps known yet).
     pub fraction: Option<f32>,
     pub steps: Vec<ProgressStep>,
 }
 
 impl ProgressControl {
-    /// Line 2 of the control, e.g. "Verify checksum · 2 of 4"; "Starting…" before the steps are known.
     pub fn step_line(
         &self,
         tr: &Translator,
@@ -67,8 +56,6 @@ impl ProgressControl {
     }
 }
 
-/// The verb for the action in flight. `None` for actions that have no progress control (Start,
-/// Add to Library, ...): those keep their button, busy.
 pub fn verb_for(
     kind: ArrowActionKind,
     stopping_state: Option<Key>,
@@ -84,7 +71,6 @@ pub fn verb_for(
     }
 }
 
-/// Plain-words description key for a step type (unknown kinds get a generic sentence).
 pub fn plain_text_for(step_type: &str) -> Key {
     match step_type {
         "run" => design::PLAIN_RUN,
@@ -108,7 +94,6 @@ fn step_state(status: StepStatus) -> StepState {
     }
 }
 
-/// `declared` supplies the code of each step by position when the run does not carry it.
 fn progress_step(
     run: &RunStepFacts,
     declared: Option<&StepSpec>,
@@ -124,9 +109,6 @@ fn progress_step(
     }
 }
 
-/// Each run step's declared step. Same count: by position. Otherwise the daemon added steps the method does
-/// not declare (resolving dependencies), and pairing by position would show one step's code under another's
-/// name, so they are matched in order by title (then kind); a run step with no match gets no code.
 fn pair_declared<'a>(
     run: &[RunStepFacts],
     declared: &'a [StepSpec],
@@ -152,8 +134,6 @@ fn pair_declared<'a>(
         .collect()
 }
 
-/// Builds the control from the active run. `declared` are the steps the action's method declares (for
-/// the step code); the fill counts a running step as half done so a long first step does not look stuck.
 pub fn build_progress(
     verb: Key,
     run: Option<&ActiveRunFacts>,

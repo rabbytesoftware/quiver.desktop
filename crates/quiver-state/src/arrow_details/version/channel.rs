@@ -1,12 +1,6 @@
-//! Channel + version picking: which selector a new library entry follows (port of
-//! `use-channel-selection.ts`). Picking changes nothing on core: a catalog row's selector never
-//! changes, so a pick only becomes the identity of a row that does not exist yet.
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ChannelKind {
-    /// Ranked tags (`members`, highest precedence first, `members[0] == latest`).
     Ordered,
-    /// An unversioned branch/ref: `latest` is its only version.
     Pointer,
 }
 
@@ -18,7 +12,6 @@ pub struct ChannelFacts {
     pub members: Vec<String>,
 }
 
-/// A channel's default version: its own `latest` for a pointer, the first member for an ordered one.
 fn default_version(channel: &ChannelFacts) -> String {
     match channel.kind {
         ChannelKind::Ordered => channel.members.first().unwrap_or(&channel.latest).clone(),
@@ -26,8 +19,6 @@ fn default_version(channel: &ChannelFacts) -> String {
     }
 }
 
-/// The selector a pick means. Keeping a channel's newest version follows the channel (`crowbar@stable`);
-/// anything else pins exactly that ref (`crowbar@v1.2.0`).
 pub fn selector_for(
     channel: Option<&ChannelFacts>,
     version: Option<&str>,
@@ -48,8 +39,6 @@ pub struct ChannelSelection {
 }
 
 impl ChannelSelection {
-    /// Seeds from `selector` (the one the page's identity follows). Call again when `channels`
-    /// arrives: they come from their own slower query and are empty on the first pass.
     pub fn seed(
         selector: &str,
         channels: Vec<ChannelFacts>,
@@ -62,7 +51,6 @@ impl ChannelSelection {
         {
             (Some(listing.name.clone()), Some(selector.to_owned()))
         } else {
-            // A constraint or commit no channel lists: nothing is picked until the person chooses.
             (None, None)
         };
         Self {
@@ -89,7 +77,6 @@ impl ChannelSelection {
         self.channels.iter().find(|c| c.name == name)
     }
 
-    /// The selector the current pick registers as; `None` while there is nothing to pick from.
     pub fn selector(&self) -> Option<String> {
         selector_for(
             self.selected_channel_entry(),
@@ -97,7 +84,6 @@ impl ChannelSelection {
         )
     }
 
-    /// Picks a channel, resetting the version to that channel's own newest.
     pub fn select_channel(
         &mut self,
         name: &str,

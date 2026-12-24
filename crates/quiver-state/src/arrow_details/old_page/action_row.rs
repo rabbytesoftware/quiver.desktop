@@ -1,14 +1,9 @@
-//! The header's action row (new design): 40 px buttons each with an attached info (ⓘ) button; the
-//! action that is running becomes a [`ProgressControl`]; Settings and Methods are ghost icons at the
-//! row's end.
-
 use super::actions::{compute_actions, ArrowAction, ArrowActionKind, ArrowActionVariant};
 use super::progress::{build_progress, verb_for, ProgressControl};
 use crate::arrow_details::facts::{ArrowFacts, StepSpec};
 use crate::arrow_details::status::RunState;
 use crate::i18n::{en::arrow, en::design, Key};
 
-/// What the ⓘ of a button previews.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ActionInfo {
     pub title: Key,
@@ -22,9 +17,7 @@ pub struct ActionButton {
     pub label: Key,
     pub variant: ArrowActionVariant,
     pub enabled: bool,
-    /// In flight but without a progress control (Start, Add to Library, ...): shows its busy label.
     pub busy: bool,
-    /// Absent when core exposes no step list (e.g. "Add to Library"): no ⓘ is drawn.
     pub info: Option<ActionInfo>,
 }
 
@@ -37,9 +30,7 @@ pub enum ActionSlot {
 #[derive(Clone, PartialEq, Debug)]
 pub struct ActionRow {
     pub slots: Vec<ActionSlot>,
-    /// Settings ghost icon: only when the arrow declares variables.
     pub show_settings: bool,
-    /// Methods ghost icon (inspect only): always, the arrow has at least its lifecycle.
     pub show_methods: bool,
 }
 
@@ -94,9 +85,6 @@ fn button(
     }
 }
 
-/// Builds the row. `pending` is the action whose request is in flight before core's `active_run`
-/// catches up over the live feed; `switching` is true while a selector switch drives install/uninstall
-/// on this identity (every action is then disabled).
 pub fn build_action_row(
     facts: &ArrowFacts,
     pending: Option<ArrowActionKind>,
@@ -117,8 +105,6 @@ pub fn build_action_row(
             None => slots.push(ActionSlot::Button(button(&action, in_flight, switching))),
         }
     }
-    // An action that is under way owns the row: the other buttons go. The one that stays is Stop on an
-    // arrow that is running, in the place Open held.
     if slots.iter().any(|s| matches!(s, ActionSlot::Progress(_))) {
         let running = matches!(facts.state, RunState::Running | RunState::Detached);
         slots.retain(|s| match s {
@@ -133,5 +119,4 @@ pub fn build_action_row(
     }
 }
 
-/// Label of the ⓘ trigger (shared across buttons).
 pub const INFO_LABEL: Key = arrow::ACTION_INFO;

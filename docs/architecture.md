@@ -71,6 +71,51 @@ are compared as JSON. Requests are compared the other way: what Desktop sends mu
 
 `FakeCoreApi::with_examples` answers with the same files.
 
+## Arrows in quiver-state
+
+Every decision behind the arrow page, an app's extensions, downloads and saved settings is in `quiver-state`.
+
+| Module | What it decides |
+| --- | --- |
+| `arrow_details/banner` | The main button, the icon buttons, the menu and the progress block, from the state and the job |
+| `arrow_details/invoke` | Every start of a method |
+| `arrow_details/version` | Channels, when Switch is offered, and the release of Quiver's own row |
+| `arrow_details/variable_form` | The settings form and its limits, filled from what is saved |
+| `consent` | Which permissions to ask for, and which an earlier yes covers |
+| `extensions` | What is installed in an app, and what removing the app takes with it |
+| `downloads` | The queue as the page shows it |
+| `saved_settings` | An arrow's values and answers on one host |
+| `arrow_app/hosting.rs` | When an arrow's window opens, comes forward and closes |
+
+`arrow_details/old_page` and `arrow_app/old_pane.rs` serve the views from before this design. They go away with them.
+
+### Starting a method
+
+`Starts::start` is the only place that starts a method. It reads the arrow's detail, then checks that an extension has
+its app, that the host has a build, that the permissions were agreed to and that the saved values are valid. When one of
+these needs the person, it answers with a `StartAnswer` and has sent nothing. The caller asks and calls again with the
+answer in the `StartRequest`. Restart asks before it stops anything. If Desktop connects to another host in between,
+nothing more is sent, so one host's secrets never reach another.
+
+### Saved settings
+
+Ordinary values and answers are in `arrow-settings.json`. A sensitive value is only in the system's keychain, and the
+file says that there is one. A value the keychain refuses is kept in memory until a run was accepted.
+
+After a switch, the file names the account a secret still has. The secret gets its new account at the next chance, so a
+locked keychain never loses it. A secret that couldn't be deleted is listed in the file and deleted later.
+
+### Hosts without the new routes
+
+A 404 without a `code` means that the host doesn't have the route. `Host::supports` then says no until the next
+connection, and the part isn't shown. A 404 with a `code` is about the arrow or the job.
+
+### Quiver's own row
+
+Nothing in the manifest of Quiver Desktop can name the file to install, so its URL and checksum are found when Install
+or Update is clicked. A release without a checksum is refused: quiver.core checks it, and would fail after the app was
+already closed.
+
 ## Arrow apps
 
 Arrow apps render in a wry child webview embedded over the main window's pane body

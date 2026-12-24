@@ -47,10 +47,12 @@ impl Starts {
 
     pub(super) async fn restart(
         &self,
+        host: &str,
         namespace: &str,
         variables: &Variables,
     ) -> Result<()> {
         self.stop_and_wait(namespace, variables).await?;
+        self.still_on(host)?;
         self.mutations.execute_arrow(namespace, variables).await
     }
 }

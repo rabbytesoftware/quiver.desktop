@@ -360,3 +360,24 @@ async fn an_uninstall_is_sent_once_and_says_how_it_went() {
         [(format!("{RUN}/uninstall"), values(json!({})))]
     );
 }
+
+#[tokio::test]
+async fn saved_values_never_go_to_a_host_that_was_connected_meanwhile() {
+    let rig = rig();
+    let (host, detail) = (
+        rig.host.clone(),
+        include_str!("../../../tests/fixtures/contract/arrow_detail.json"),
+    );
+    rig.api.route_fn(Method::Get, PATH, move |_| {
+        host.connect("another");
+        async move {
+            Ok(crate::core_api::ApiResult {
+                status: 200,
+                data: serde_json::from_str(detail).ok(),
+            })
+        }
+    });
+    let request = StartRequest::new(GAME, Action::Run("backup".into()));
+    assert_eq!(rig.starts.start(&request).await, Err(Error::HostChanged));
+    assert_eq!(rig.posts(), []);
+}

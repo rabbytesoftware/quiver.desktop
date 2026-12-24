@@ -1,11 +1,3 @@
-//! Moving what a library entry follows (port of `switch-selector.ts`, `selector-switch-store.ts` and the
-//! pure part of `use-selector-switch.ts`).
-//!
-//! A catalog identity's selector never changes, so there is no in-place switch. The new identity is
-//! registered FIRST: rows coexist, so registering changes nothing about the old one, and a selector core
-//! cannot resolve fails there with nothing lost. Only then is the old row uninstalled (when it was
-//! installed) and forgotten, and the new one installed in its place. Strictly sequential.
-
 use crate::arrow_details::status::RunState;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -31,13 +23,10 @@ impl SwitchStep {
 pub struct SwitchPlan {
     pub from: String,
     pub to: String,
-    /// Whether `from` has anything on disk: only then is there something to uninstall and put back.
     pub installed: bool,
 }
 
 impl SwitchPlan {
-    /// The steps to run, in order. A failure names the step it stopped at: every step before it has
-    /// happened, none after it has.
     pub fn steps(&self) -> Vec<SwitchStep> {
         let mut steps = vec![SwitchStep::Register];
         if self.installed {
@@ -51,8 +40,6 @@ impl SwitchPlan {
     }
 }
 
-/// Only a row at rest can be uninstalled and forgotten: anything in flight, running or detached has
-/// to settle first.
 pub fn can_switch(state: RunState) -> bool {
     matches!(
         state,
@@ -60,7 +47,6 @@ pub fn can_switch(state: RunState) -> bool {
     )
 }
 
-/// A switch that stopped after the new identity was registered.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct SwitchFailure {
     pub step: SwitchStep,
@@ -69,8 +55,6 @@ pub struct SwitchFailure {
     pub reason: String,
 }
 
-/// The switch in flight and how the last one ended. It outlives the page a switch started on: the page
-/// moves to the new identity as soon as it is registered, so what happens after cannot live in page state.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct SelectorSwitchState {
     pub active: Option<(String, String)>,
@@ -99,7 +83,6 @@ impl SelectorSwitchState {
         self.failure = None;
     }
 
-    /// A switch from or to this identity is in flight.
     pub fn involves_active(
         &self,
         namespace: &str,
@@ -109,7 +92,6 @@ impl SelectorSwitchState {
             .is_some_and(|(from, to)| from == namespace || to == namespace)
     }
 
-    /// The failure, scoped to the two identities it is about (its sentences only make sense there).
     pub fn failure_for(
         &self,
         namespace: &str,
@@ -120,11 +102,6 @@ impl SelectorSwitchState {
     }
 }
 
-/// Settles once the live store reports a namespace not installed: done at `absent`/`removed` (including
-/// when already there, e.g. after an uninstall core answered as a no-op); an error when the row settles
-/// anywhere else after having started uninstalling. The caller subscribes BEFORE requesting the
-/// uninstall and feeds every state it sees to [`UninstallWatch::inspect`], so a fast transition cannot
-/// slip past. The timeout is the caller's.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct UninstallWatch {
     namespace: String,

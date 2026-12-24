@@ -1,7 +1,3 @@
-//! The Settings form's decisions (port of `variable-field.tsx` and the seeding in
-//! `arrow-details-screen.tsx`): which control a variable gets, the values it starts with and whether
-//! a typed value is acceptable. The values are plain strings, as the daemon takes them.
-
 mod form_field;
 mod secret_state;
 
@@ -12,21 +8,15 @@ pub use secret_state::SecretState;
 
 use crate::domain::{ArrowVariable, VariableType};
 
-/// The control a variable is edited with.
 #[derive(Clone, PartialEq, Debug)]
 pub enum FieldKind {
     Text,
-    /// Masked until revealed.
     Secret,
     Switch,
     Select(Vec<String>),
-    Number {
-        min: Option<f64>,
-        max: Option<f64>,
-    },
+    Number { min: Option<f64>, max: Option<f64> },
 }
 
-/// `sensitive` wins over `type`: a sensitive value is still masked whatever type it is declared as.
 pub fn field_kind(variable: &ArrowVariable) -> FieldKind {
     if variable.sensitive == Some(true) {
         return FieldKind::Secret;
@@ -42,8 +32,6 @@ pub fn field_kind(variable: &ArrowVariable) -> FieldKind {
     }
 }
 
-/// The manifest's defaults: there is no saved value to read back from Core, so a starting value
-/// is the manifest's own default or nothing.
 pub fn initial_values(variables: &[ArrowVariable]) -> BTreeMap<String, String> {
     variables
         .iter()
@@ -51,7 +39,6 @@ pub fn initial_values(variables: &[ArrowVariable]) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// What a field shows: the typed value, else the default, else empty.
 pub fn shown_value(
     variable: &ArrowVariable,
     values: &BTreeMap<String, String>,
@@ -63,7 +50,6 @@ pub fn shown_value(
         .unwrap_or_default()
 }
 
-/// "1–10", "−∞–10" or "0–∞"; `None` for a number with no bounds.
 pub fn range_hint(
     min: Option<f64>,
     max: Option<f64>,
@@ -130,7 +116,6 @@ pub fn validate(
     }
 }
 
-/// Every invalid variable by name, in declaration order.
 pub fn invalid_fields(
     variables: &[ArrowVariable],
     values: &BTreeMap<String, String>,
@@ -141,7 +126,6 @@ pub fn invalid_fields(
         .collect()
 }
 
-/// Formats a number for the form: whole numbers without a fraction.
 pub fn format_number(n: f64) -> String {
     if n.fract() == 0.0 && n.abs() < 1e15 {
         format!("{n:.0}")

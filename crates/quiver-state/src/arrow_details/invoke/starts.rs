@@ -45,11 +45,22 @@ impl Starts {
         }
     }
 
+    pub(super) fn still_on(
+        &self,
+        host: &str,
+    ) -> Result<()> {
+        match self.host.id() == host {
+            true => Ok(()),
+            false => Err(Error::HostChanged),
+        }
+    }
+
     async fn saved_values(
         &self,
+        host: &str,
         detail: &ArrowDetail,
     ) -> Result<Variables> {
-        let (saved, host) = (self.saved.clone(), self.host.id());
+        let (saved, host) = (self.saved.clone(), host.to_string());
         let (arrow, variables) = (detail.namespace.clone(), detail.variables.clone());
         tokio::task::spawn_blocking(move || saved.values_for_run(&host, &arrow, &variables))
             .await
@@ -58,9 +69,11 @@ impl Starts {
 
     async fn send(
         &self,
+        host: &str,
         request: &StartRequest,
         variables: &Variables,
     ) -> Result<StartAnswer> {
+        self.still_on(host)?;
         let namespace = &request.namespace;
         match &request.action {
             Action::AddToLibrary => {}
@@ -73,7 +86,7 @@ impl Starts {
             Action::Switch { to } => {
                 self.downloads.switch(namespace, to, variables).await?;
             }
-            Action::Restart => self.restart(namespace, variables).await?,
+            Action::Restart => self.restart(host, namespace, variables).await?,
             Action::Install | Action::Reinstall => {
                 self.mutations.install(namespace, variables).await?;
             }
@@ -88,9 +101,10 @@ impl Starts {
 
     fn accepted(
         &self,
+        host: &str,
         request: &StartRequest,
     ) {
-        self.saved.run_accepted(&self.host.id(), &request.namespace);
+        self.saved.run_accepted(host, &request.namespace);
         let is_run = matches!(
             request.action,
             Action::Start | Action::Stop | Action::Restart | Action::Run(_)
@@ -104,9 +118,10 @@ impl Starts {
 
     async fn values_to_end(
         &self,
+        host: &str,
         detail: &ArrowDetail,
     ) -> Variables {
-        self.saved_values(detail).await.unwrap_or_else(|err| {
+        self.saved_values(host, detail).await.unwrap_or_else(|err| {
             log::warn!("{}: ending without its values: {err}", detail.namespace);
             Variables::new()
         })
@@ -114,13 +129,14 @@ impl Starts {
 
     async fn values(
         &self,
+        host: &str,
         action: &Action,
         detail: &ArrowDetail,
     ) -> Result<Variables> {
         match action {
             Action::AddToLibrary => Ok(Variables::new()),
-            Action::Stop => Ok(self.values_to_end(detail).await),
-            _ => self.saved_values(detail).await,
+            Action::Stop => Ok(self.values_to_end(host, detail).await),
+            _ => self.saved_values(host, detail).await,
         }
     }
 
@@ -139,18 +155,20 @@ impl Starts {
         &self,
         request: &StartRequest,
     ) -> Result<StartAnswer> {
+        let host = self.host.id();
         let detail = fetch_arrow_detail(self.api.as_ref(), &request.namespace).await?;
-        if let Some(answer) = self.check(request, &detail).await {
+        if let Some(answer) = self.check(&host, request, &detail).await {
             return Ok(answer);
         }
-        let mut variables = self.values(&request.action, &detail).await?;
+        let mut variables = self.values(&host, &request.action, &detail).await?;
         let invalid = invalid_fields(&detail.variables, &variables);
         if !invalid.is_empty() && request.action != Action::Stop {
             return Ok(StartAnswer::FixValues(invalid));
         }
         variables.extend(request.variables.clone());
+        self.still_on(&host)?;
         self.register(request, &detail).await?;
-        let answer = self.send(request, &variables).await;
+        let answer = self.send(&host, request, &variables).await;
         if let Some(parent) = answer
             .as_ref()
             .err()
@@ -159,7 +177,7 @@ impl Starts {
             return Ok(parent);
         }
         let answer = answer?;
-        self.accepted(request);
+        self.accepted(&host, request);
         Ok(answer)
     }
 
@@ -167,8 +185,10 @@ impl Starts {
         &self,
         namespace: &str,
     ) -> Result<RemovalAnswer> {
+        let host = self.host.id();
         let detail = fetch_arrow_detail(self.api.as_ref(), namespace).await?;
-        let variables = self.values_to_end(&detail).await;
+        let variables = self.values_to_end(&host, &detail).await;
+        self.still_on(&host)?;
         let answer = self
             .mutations
             .execute(namespace, UNINSTALL, &variables)
