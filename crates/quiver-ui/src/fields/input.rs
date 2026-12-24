@@ -3,7 +3,7 @@ use gpui::{
     div, font, px, App, Div, ElementId, Entity, Font, FontWeight, Hsla, Pixels, Stateful,
     StyleRefinement, TextRun, Window,
 };
-use gpui_component::input::Input as Editor;
+use gpui_component::input::{Copy as CopyText, Cut as CutText, Input as Editor};
 pub use gpui_component::input::{InputEvent, InputState};
 use quiver_theme::{FontFamily, Radius};
 
@@ -27,6 +27,7 @@ pub struct Input {
     look: InputLook,
     is_disabled: bool,
     is_invalid: bool,
+    is_masked: bool,
     style: StyleRefinement,
 }
 
@@ -41,6 +42,7 @@ impl Input {
             look: InputLook::default(),
             is_disabled: false,
             is_invalid: false,
+            is_masked: false,
             style: StyleRefinement::default(),
         }
     }
@@ -66,6 +68,14 @@ impl Input {
         is_invalid: bool,
     ) -> Self {
         self.is_invalid = is_invalid;
+        self
+    }
+
+    pub fn masked(
+        mut self,
+        is_masked: bool,
+    ) -> Self {
+        self.is_masked = is_masked;
         self
     }
 }
@@ -123,7 +133,8 @@ impl RenderOnce for Input {
             .text_size(px(TEXT))
             .text_color(palette.foreground)
             .in_focus(move |style| style.border_color(palette.foreground))
-            .when(self.is_disabled, |field| field.opacity(DISABLED_OPACITY));
+            .when(self.is_disabled, |field| field.opacity(DISABLED_OPACITY))
+            .when(self.is_masked, never_copied);
         let mut field = match self.look {
             InputLook::Dialog => field.w_full().bg(palette.solid).child(editor),
             InputLook::Row => mono(field).w(px(ROW_WIDTH)).child(editor),
@@ -134,6 +145,12 @@ impl RenderOnce for Input {
         style_merge::apply(field.style(), &self.style);
         field
     }
+}
+
+fn never_copied(field: Stateful<Div>) -> Stateful<Div> {
+    field
+        .capture_action(|_: &CopyText, _, cx| cx.stop_propagation())
+        .capture_action(|_: &CutText, _, cx| cx.stop_propagation())
 }
 
 fn mono(field: Stateful<Div>) -> Stateful<Div> {
