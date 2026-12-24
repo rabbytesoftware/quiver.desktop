@@ -46,7 +46,7 @@ Environment the tests read (same names the WebDriver runner exported): `QUIVER_E
 `QUIVER_E2E_UPDATABLE_NS`, `QUIVER_E2E_VERSION_CHECK_TTL`, `QUIVER_E2E_RESULTS`, `QUIVER_E2E_UPSTREAM_STATE`,
 `QUIVER_E2E_UPSTREAM_LOG`, `QUIVER_E2E_CORE_MANIFEST`, `QUIVER_E2E_CORE_TAGS`, `QUIVER_E2E_CORE_ASSETS`,
 `QUIVER_E2E_CORE_ASSET`, `QUIVER_E2E_CHAT_NS`/`_MANIFEST`, `QUIVER_E2E_ECHO_NS`, `QUIVER_E2E_SHORT_NS`,
-`QUIVER_E2E_STATIC_NS`, `QUIVER_E2E_TCP_PORT`, `QUIVER_E2E_WITHOUT_BIRTHS`, `QUIVER_E2E_ARROWS` (the folder of the fixture arrows); plus `QUIVER_E2E_TEST_NAME` (new). Results land in
+`QUIVER_E2E_STATIC_NS`, `QUIVER_E2E_TCP_PORT`, `QUIVER_E2E_NUMBER_OF_ANOTHER`, `QUIVER_E2E_ARROWS` (the folder of the fixture arrows); plus `QUIVER_E2E_TEST_NAME` (new). Results land in
 `docker/e2e/results/native/` (`SUMMARY.txt`, one `.log` and one directory per test, `upstream.log`, daemon logs, a
 final screenshot).
 

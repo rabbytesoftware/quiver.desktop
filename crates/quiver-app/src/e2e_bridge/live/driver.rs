@@ -1,4 +1,5 @@
 use super::commands::{Command, Reply};
+use super::refusal::Refusal;
 use super::{logs, screenshot, StateSnapshot};
 use async_trait::async_trait;
 use quiver_e2e::protocol::{Node, Tree};
@@ -6,6 +7,7 @@ use quiver_e2e::server::Driver;
 use serde_json::Value;
 use std::time::Duration;
 use tokio::sync::{mpsc::UnboundedSender, oneshot, watch};
+use tokio::time::Instant;
 
 pub(super) const ENTER: &str = "enter";
 const RETURN: &str = "Return";
@@ -43,28 +45,26 @@ impl GpuiDriver {
         act: impl Fn(Reply) -> Command,
     ) -> Result<(), String> {
         let mut frames = self.frames.clone();
-        let mut refused = "nothing was painted".to_owned();
-        let acting = async {
-            loop {
-                frames.mark_unchanged();
-                match self.ask(&act).await {
-                    Ok(()) => return,
-                    Err(reason) => refused = reason,
-                }
-                if frames.changed().await.is_err() {
-                    std::future::pending::<()>().await;
-                }
+        let limit = Instant::now() + ANSWER_WITHIN;
+        loop {
+            frames.mark_unchanged();
+            let reason = match self.ask(&act).await {
+                Err(Refusal::NotThereYet(reason)) => reason,
+                answer => return Ok(answer?),
+            };
+            let next = tokio::time::timeout_at(limit, frames.changed()).await;
+            if !matches!(next, Ok(Ok(()))) {
+                return Err(reason);
             }
-        };
-        let acted = tokio::time::timeout(ANSWER_WITHIN, acting).await;
-        acted.map_err(|_| refused)
+        }
     }
 
     async fn next_frame(&self) -> Result<(), String> {
         let frame = self.ask(|reply| Command::NextFrame { reply });
         tokio::time::timeout(ANSWER_WITHIN, frame)
             .await
-            .map_err(|_| "the window draws no frames".to_owned())?
+            .map_err(|_| "the window draws no frames".to_owned())??;
+        Ok(())
     }
 
     async fn focus(
@@ -94,7 +94,7 @@ impl GpuiDriver {
     async fn ask(
         &self,
         build: impl FnOnce(Reply) -> Command,
-    ) -> Result<(), String> {
+    ) -> Result<(), Refusal> {
         let (reply, answer) = oneshot::channel();
         self.commands
             .send(build(reply))
@@ -182,7 +182,7 @@ impl Driver for GpuiDriver {
             self.focus(id).await?;
         }
         let text = text.to_string();
-        self.ask(|reply| Command::Type { text, reply }).await
+        Ok(self.ask(|reply| Command::Type { text, reply }).await?)
     }
 
     async fn key(
@@ -240,11 +240,12 @@ impl Driver for GpuiDriver {
         width: f32,
         height: f32,
     ) -> Result<(), String> {
-        self.ask(|reply| Command::Resize {
-            width,
-            height,
-            reply,
-        })
-        .await
+        Ok(self
+            .ask(|reply| Command::Resize {
+                width,
+                height,
+                reply,
+            })
+            .await?)
     }
 }

@@ -1,3 +1,5 @@
+use std::fs::DirEntry;
+use std::io::{ErrorKind, Result};
 use std::path::{Path, PathBuf};
 
 use crate::support::events::folder_events::FolderEvents;
@@ -35,13 +37,25 @@ async fn kept(
     }
 }
 
+fn if_there<T>(read: Result<T>) -> Option<T> {
+    match read {
+        Ok(found) => Some(found),
+        Err(error) if error.kind() == ErrorKind::NotFound => None,
+        Err(error) => panic!("read Core's downloads: {error}"),
+    }
+}
+
+fn entries(folder: &Path) -> Vec<DirEntry> {
+    let read = if_there(std::fs::read_dir(folder));
+    read.into_iter().flatten().filter_map(if_there).collect()
+}
+
 fn folders_in(top: &Path) -> Vec<PathBuf> {
     let mut folders = vec![top.to_owned()];
     let mut read = 0;
     while let Some(folder) = folders.get(read) {
-        let below = std::fs::read_dir(folder).into_iter().flatten().flatten();
-        let below: Vec<PathBuf> = below.map(|entry| entry.path()).collect();
-        folders.extend(below.into_iter().filter(|path| path.is_dir()));
+        let below = entries(folder).into_iter().map(|entry| entry.path());
+        folders.extend(below.filter(|path| path.is_dir()));
         read += 1;
     }
     folders
@@ -53,8 +67,9 @@ fn holds(
     bytes: u64,
 ) -> bool {
     let is_of_the_arrow = folder.to_string_lossy().contains(arrow);
-    let files = std::fs::read_dir(folder).into_iter().flatten().flatten();
-    let mut partial =
-        files.filter(|file| file.path().extension().is_some_and(|end| end == PARTIAL));
-    is_of_the_arrow && partial.any(|file| file.metadata().is_ok_and(|file| file.len() == bytes))
+    let is_partial = |file: &DirEntry| file.path().extension().is_some_and(|end| end == PARTIAL);
+    let mut partial = entries(folder).into_iter().filter(is_partial);
+    let has_the_bytes =
+        partial.any(|file| if_there(file.metadata()).is_some_and(|partial| partial.len() == bytes));
+    is_of_the_arrow && has_the_bytes
 }

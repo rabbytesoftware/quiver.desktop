@@ -4,6 +4,7 @@ mod driver;
 mod input;
 mod logs;
 mod os_mouse;
+mod refusal;
 mod screenshot;
 mod target;
 

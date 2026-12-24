@@ -1,8 +1,9 @@
 use super::input;
+use super::refusal::Refusal;
 use gpui::{AnyWindowHandle, App, AsyncApp};
 use tokio::sync::{mpsc::UnboundedReceiver, oneshot};
 
-pub type Reply = oneshot::Sender<Result<(), String>>;
+pub type Reply = oneshot::Sender<Result<(), Refusal>>;
 
 pub enum Command {
     Click {
@@ -64,15 +65,24 @@ fn execute(
         Command::Click { id, double, reply } => (input::click(&id, double), reply),
         Command::Hover { id, reply } => (input::hover(&id), reply),
         Command::RightClick { id, reply } => (input::right_click(&id), reply),
-        Command::Type { text, reply } => (input::type_text(cx, window, &text), reply),
+        Command::Type { text, reply } => (
+            input::type_text(cx, window, &text).map_err(Refusal::Failed),
+            reply,
+        ),
         Command::NextFrame { reply } => return input::on_next_frame(cx, window, reply),
-        Command::Key { chord, reply } => (input::press(cx, window, &chord), reply),
+        Command::Key { chord, reply } => (
+            input::press(cx, window, &chord).map_err(Refusal::Failed),
+            reply,
+        ),
         Command::Scroll { id, dx, dy, reply } => (input::scroll(&id, dx, dy), reply),
         Command::Resize {
             width,
             height,
             reply,
-        } => (input::resize(cx, window, width, height), reply),
+        } => (
+            input::resize(cx, window, width, height).map_err(Refusal::Failed),
+            reply,
+        ),
     };
     let _ = reply.send(result);
 }

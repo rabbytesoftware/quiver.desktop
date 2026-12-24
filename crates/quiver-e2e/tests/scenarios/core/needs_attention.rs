@@ -1,6 +1,6 @@
 use std::process::Command;
 
-use serde_json::json;
+use serde_json::{json, Value};
 
 use crate::support::app::App;
 use crate::support::arrows::wait_arrow;
@@ -8,10 +8,12 @@ use crate::support::core_update::daemons;
 use crate::support::daemon::Daemon;
 use crate::support::env::{required, Env};
 use crate::support::events::process_end::end_of;
-use crate::support::events::wait::{within, SHORT};
+use crate::support::events::wait::{within, LONG, SHORT};
 use crate::support::home::Home;
-use crate::support::lifecycle::{execute, install};
+use crate::support::lifecycle::{execute, install, runtime_of};
 use crate::support::procs::kill;
+
+const LONGER_THAN_THE_RUN: &str = "3000";
 
 fn give_its_number_to_another(
     home: &Home,
@@ -20,13 +22,17 @@ fn give_its_number_to_another(
 ) {
     let store = home.quiver().join("state").join("events");
     let done = Command::new("python3")
-        .arg(required("QUIVER_E2E_WITHOUT_BIRTHS"))
+        .arg(required("QUIVER_E2E_NUMBER_OF_ANOTHER"))
         .arg(store)
         .args([own.to_string(), other.to_string()])
         .output()
         .expect("run python3");
     let said = String::from_utf8_lossy(&done.stderr);
     assert!(done.status.success(), "{said}");
+}
+
+fn is_a_refused_stop(last: &Value) -> bool {
+    last["method"] == "_stop" && last["outcome"] == "failed"
 }
 
 #[tokio::test]
@@ -50,7 +56,7 @@ async fn an_arrow_whose_number_another_has_asks_for_attention() {
     kill(pid);
     within("the arrow's process to end", SHORT, end_of(pid)).await;
     let mut stranger = tokio::process::Command::new("sleep")
-        .arg("3000")
+        .arg(LONGER_THAN_THE_RUN)
         .kill_on_drop(true)
         .spawn()
         .expect("start a stranger");
@@ -66,12 +72,17 @@ async fn an_arrow_whose_number_another_has_asks_for_attention() {
     app.shot("needs-attention").await;
     app.click(&format!("sidebar.row.{supervised}")).await;
     app.click("arrow.action.stop").await;
-    app.node("arrow.notice").await;
-    app.shot("stop-refused").await;
+    core.until("the stop to be refused", LONG, || async {
+        let runtime = runtime_of(&core, &arrow).await;
+        is_a_refused_stop(&runtime["last_return"]).then_some(())
+    })
+    .await;
     wait_arrow(&core, &arrow, "detached again", |arrow| {
         arrow.state == "detached"
     })
     .await;
+    app.node("arrow.notice").await;
+    app.shot("stop-refused").await;
     let ended = stranger.try_wait().expect("look at the stranger");
     assert_eq!(ended, None, "a stranger was ended");
 }

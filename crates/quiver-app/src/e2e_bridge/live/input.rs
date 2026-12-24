@@ -1,5 +1,6 @@
 use super::commands::Reply;
 use super::os_mouse;
+use super::refusal::Refusal;
 use super::target::Target;
 use gpui::{px, size, AnyWindowHandle, AppContext as _, AsyncApp, Keystroke, Modifiers};
 use quiver_ui::inspect;
@@ -11,26 +12,32 @@ fn target(id: &str) -> Result<Target, String> {
     if !node.enabled {
         return Err(format!("element {id:?} is disabled"));
     }
-    Ok(Target {
+    let target = Target {
         window: window.into(),
         x: node.x + node.w / 2.0,
         y: node.y + node.h / 2.0,
-    })
+    };
+    os_mouse::check_in_sight(&target)?;
+    Ok(target)
 }
 
-pub fn hover(id: &str) -> Result<(), String> {
-    os_mouse::move_to(&target(id)?)
+fn shown(id: &str) -> Result<Target, Refusal> {
+    target(id).map_err(Refusal::NotThereYet)
+}
+
+pub fn hover(id: &str) -> Result<(), Refusal> {
+    Ok(os_mouse::move_to(&shown(id)?)?)
 }
 
 pub fn click(
     id: &str,
     double: bool,
-) -> Result<(), String> {
-    os_mouse::click(&target(id)?, double)
+) -> Result<(), Refusal> {
+    Ok(os_mouse::click(&shown(id)?, double)?)
 }
 
-pub fn right_click(id: &str) -> Result<(), String> {
-    os_mouse::right_click(&target(id)?)
+pub fn right_click(id: &str) -> Result<(), Refusal> {
+    Ok(os_mouse::right_click(&shown(id)?)?)
 }
 
 pub fn on_next_frame(
@@ -84,8 +91,8 @@ pub fn scroll(
     id: &str,
     dx: f32,
     dy: f32,
-) -> Result<(), String> {
-    os_mouse::scroll(&target(id)?, dx, dy)
+) -> Result<(), Refusal> {
+    Ok(os_mouse::scroll(&shown(id)?, dx, dy)?)
 }
 
 pub fn resize(
