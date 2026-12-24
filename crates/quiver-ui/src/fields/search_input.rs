@@ -210,9 +210,7 @@ impl RenderOnce for SearchInput {
             .debug_selector(move || selector)
             .when_some(leave, |field, leave| {
                 field.capture_action(move |_: &Backspace, window, cx| {
-                    if edited.read(cx).value().is_empty() {
-                        leave(window, cx);
-                    }
+                    leave_when_empty(&edited, &leave, window, cx);
                 })
             })
             .when_some(self.on_escape, |field, escape| {
@@ -236,6 +234,17 @@ impl RenderOnce for SearchInput {
             .child(div().flex_1().min_w_0().child(words))
             .children(clear)
             .children(field_probe)
+    }
+}
+
+fn leave_when_empty(
+    edited: &Entity<InputState>,
+    leave: &ActFn,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if edited.read(cx).value().is_empty() {
+        leave(window, cx);
     }
 }
 
