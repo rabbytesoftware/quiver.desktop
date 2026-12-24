@@ -1,6 +1,6 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 use std::collections::BTreeMap;
+use std::error::Error;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 use std::time::SystemTime;
@@ -18,10 +18,9 @@ struct Person {
 }
 
 impl Person {
-    fn new() -> Self {
-        Self {
-            home: tempfile::tempdir().unwrap(),
-        }
+    fn new() -> io::Result<Self> {
+        let home = tempfile::tempdir()?;
+        Ok(Self { home })
     }
 
     fn folder(
@@ -31,7 +30,7 @@ impl Person {
         Some(self.home.path().join(name))
     }
 
-    fn data(&self) -> PathBuf {
+    fn data(&self) -> quiver_platform::Result<PathBuf> {
         let env = PathEnv {
             os: Os::current(),
             home: self.folder("home"),
@@ -42,10 +41,10 @@ impl Person {
             username: None,
             quiver_home: self.folder("core"),
         };
-        AppPaths::from_env(&env).unwrap().data_dir().to_path_buf()
+        AppPaths::from_env(&env).map(|paths| paths.data_dir().to_path_buf())
     }
 
-    async fn starts_quiver(&self) -> ExitStatus {
+    async fn starts_quiver(&self) -> io::Result<ExitStatus> {
         let mut quiver = Command::new(env!("CARGO_BIN_EXE_quiver"));
         for (name, folder) in [
             ("HOME", "home"),
@@ -57,7 +56,7 @@ impl Person {
         ] {
             quiver.env(name, self.home.path().join(folder));
         }
-        quiver.kill_on_drop(true).status().await.unwrap()
+        quiver.kill_on_drop(true).status().await
     }
 }
 
@@ -68,36 +67,39 @@ fn first(folder: &Path) -> Instance {
     }
 }
 
-fn files_under(folder: &Path) -> Files {
+fn files_under(folder: &Path) -> io::Result<Files> {
     let mut files = Files::new();
-    for entry in std::fs::read_dir(folder).unwrap() {
-        let path = entry.unwrap().path();
+    for entry in std::fs::read_dir(folder)? {
+        let path = entry?.path();
         if path.is_dir() {
-            files.extend(files_under(&path));
+            files.extend(files_under(&path)?);
             continue;
         }
-        let changed = path.metadata().unwrap().modified().unwrap();
+        let changed = path.metadata()?.modified()?;
         let content = std::fs::read(&path).unwrap_or_default();
         files.insert(path, (changed, content));
     }
-    files
+    Ok(files)
 }
 
 #[tokio::test]
-async fn a_second_start_calls_the_first_and_ends_without_changing_a_file() {
-    let person = Person::new();
-    let data = person.data();
+async fn a_second_start_calls_the_first_and_ends_without_changing_a_file(
+) -> Result<(), Box<dyn Error>> {
+    let person = Person::new()?;
+    let data = person.data()?;
     let instance = first(&data);
     let mut calls = instance.calls(&Handle::current());
-    std::fs::write(data.join("state.json"), r#"{"sidebar":"wide"}"#).unwrap();
-    std::fs::write(data.join("connections.json"), "not even json").unwrap();
-    let before = files_under(person.home.path());
+    std::fs::write(data.join("state.json"), r#"{"sidebar":"wide"}"#)?;
+    std::fs::write(data.join("connections.json"), "not even json")?;
+    let before = files_under(person.home.path())?;
 
-    let (ended, ()) = tokio::join!(person.starts_quiver(), async {
-        calls.recv().await.unwrap().send(()).unwrap();
+    let (ended, answered) = tokio::join!(person.starts_quiver(), async {
+        calls.recv().await.map(|call| call.send(()))
     });
 
-    assert!(ended.success());
+    assert!(ended?.success());
+    assert_eq!(answered, Some(Ok(())));
     assert!(calls.try_recv().is_err());
-    assert_eq!(files_under(person.home.path()), before);
+    assert_eq!(files_under(person.home.path())?, before);
+    Ok(())
 }
