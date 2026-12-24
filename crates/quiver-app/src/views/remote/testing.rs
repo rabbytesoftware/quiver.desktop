@@ -9,6 +9,7 @@ use quiver_theme::Mode;
 
 use crate::demo::testing::demo_services;
 use crate::model::AppModel;
+use crate::views::starting::testing::WorkerRest;
 use crate::window::testing::wear;
 
 pub(crate) const LAB: &str = "lab";
@@ -29,8 +30,7 @@ fn remote(
 
 pub(crate) fn app_with_lab(cx: &mut TestAppContext) -> (Entity<AppModel>, Arc<FakeBackend>) {
     cx.executor().allow_parking();
-    let runtime = Box::leak(Box::new(tokio::runtime::Runtime::new().unwrap()));
-    let mut services = demo_services(runtime, cx);
+    let mut services = demo_services(WorkerRest::runtime(cx), cx);
     let backend = Arc::new(FakeBackend::new());
     Arc::get_mut(&mut services).unwrap().backend = backend.clone();
     let hosts = vec![

@@ -1,6 +1,7 @@
 mod modals_of;
 mod no_release;
 mod picks_last;
+mod worker_rest;
 
 use std::sync::Arc;
 
@@ -16,13 +17,13 @@ use quiver_state::saved_settings::{in_memory_settings, SavedSettings};
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
 use serde_json::json;
-use tokio::sync::mpsc;
 
 use self::no_release::NoRelease;
 use crate::model::AppModel;
 
 pub use self::modals_of::ModalsOf;
 pub use self::picks_last::PicksTheLast;
+pub use self::worker_rest::WorkerRest;
 
 pub const GAME: &str = "github.com/acme/game@stable";
 pub const START_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/execute";
@@ -61,7 +62,7 @@ pub fn core_app_saving(
     cx: &mut TestAppContext,
 ) -> (Entity<AppModel>, FakeCoreApi) {
     cx.executor().allow_parking();
-    let runtime = Box::leak(Box::new(tokio::runtime::Runtime::new().unwrap()));
+    let runtime = WorkerRest::runtime(cx);
     let mut services = crate::demo::testing::demo_services(runtime, cx);
     let core = core_with_the_game();
     let api: Arc<dyn CoreApi> = Arc::new(core.clone());
@@ -148,13 +149,13 @@ pub async fn wait_for<T: 'static>(
     cx: &mut TestAppContext,
     wanted: impl Fn(&T) -> bool,
 ) {
-    let (tell, mut changes) = mpsc::unbounded_channel();
-    let _watching = cx.update(|cx| {
-        cx.observe(entity, move |_, _| {
-            tell.send(()).ok();
-        })
-    });
-    while !entity.read_with(cx, |state, _| wanted(state)) {
-        changes.recv().await.unwrap();
+    let mut rest = WorkerRest::of(cx);
+    loop {
+        rest.forget();
+        cx.run_until_parked();
+        if entity.read_with(cx, |state, _| wanted(state)) {
+            return;
+        }
+        rest.next().await;
     }
 }

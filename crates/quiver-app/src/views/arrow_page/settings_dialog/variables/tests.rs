@@ -149,7 +149,7 @@ async fn a_typed_secret_goes_when_the_next_version_says_it_is_none(cx: &mut Test
     });
     wait_for(&rig.arrow, rig.window, |arrow| {
         let detail = arrow.detail();
-        detail.is_some_and(|detail| detail.namespace == NIGHTLY)
+        detail.is_some_and(|detail| detail.variables.len() == 1)
     })
     .await;
     rig.window.run_until_parked();
