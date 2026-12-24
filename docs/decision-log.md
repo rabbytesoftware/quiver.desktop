@@ -540,8 +540,11 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - The socket lies in `XDG_RUNTIME_DIR`. Without one it lies in `quiver-<user id>` in the system's folder for temporary
   files, made for this user alone. A folder there that belongs to somebody else, that others may enter or that is a link
   isn't used. Then there is no bell, and a second start ends with the message.
-- Names of pipes are shared by the whole computer. Another user could take the name first. Then the first Quiver has no
-  bell, and that user could tell a second start that a window came. Nothing else is said over the pipe.
+- Names of pipes are shared by the whole computer, so another user could take the name first. The first Quiver makes its
+  pipe only where nobody else has one of that name, and with rights for this user alone. When the name is taken it has no
+  bell, and that is logged. The second one asks which process is at the other end and whose it is, and believes an answer
+  only from its own user's. A first Quiver that was started as administrator is out of reach for one that wasn't, so the
+  second one ends with the message.
 - Windows lets a program come forward only if the one in front allows it. The second start is in front, so it gives the
   right to the process at the other end of the pipe.
 - The demo takes no lock: it keeps nothing. The end-to-end tests have data folders of their own and run side by side.
