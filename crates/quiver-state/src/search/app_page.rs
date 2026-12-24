@@ -1,4 +1,3 @@
-use crate::arrow_details::RunState;
 use crate::domain::{ArrowEntry, SearchEntry, SearchProvenance};
 use crate::library::LibraryArrow;
 use crate::namespace::bare_namespace;
@@ -14,14 +13,8 @@ pub struct AppPage<'a> {
 impl AppPage<'_> {
     pub(super) fn installed(&self) -> Vec<SearchEntry> {
         self.extensions()
-            .map(|arrow| &arrow.entry)
-            .filter(|entry| {
-                !matches!(
-                    RunState::from(entry.state),
-                    RunState::Absent | RunState::Removed
-                )
-            })
-            .map(found_in_library)
+            .filter(|arrow| arrow.is_on_disk())
+            .map(|arrow| found_in_library(&arrow.entry))
             .collect()
     }
 

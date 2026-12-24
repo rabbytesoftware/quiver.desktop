@@ -1,3 +1,4 @@
+use crate::arrow_details::RunState;
 use crate::domain::ArrowEntry;
 use crate::dto::arrow::ArrowListResponseItemDto;
 use crate::tile::{AcceptedType, Extends};
@@ -36,6 +37,13 @@ impl LibraryArrow {
 
     pub fn is_extension(&self) -> bool {
         self.extends.is_some()
+    }
+
+    pub fn is_on_disk(&self) -> bool {
+        !matches!(
+            RunState::from(self.entry.state),
+            RunState::Absent | RunState::Removed
+        )
     }
 
     pub fn type_key(&self) -> Option<&str> {
@@ -115,6 +123,7 @@ pub(crate) mod fixtures {
 mod tests {
     use super::fixtures::plain;
     use super::*;
+    use crate::domain::ArrowState;
 
     const LIST: &str = include_str!("../../tests/fixtures/contract/arrow_list.json");
 
@@ -154,5 +163,19 @@ mod tests {
                 plain("github.com/acme/blender"),
             ]
         );
+    }
+
+    #[test]
+    fn an_arrow_is_on_disk_until_it_is_removed() {
+        for (state, expected) in [
+            (ArrowState::Absent, false),
+            (ArrowState::Removed, false),
+            (ArrowState::Ready, true),
+            (ArrowState::Uninstalling, true),
+        ] {
+            let mut arrow = plain("a");
+            arrow.entry.state = state;
+            assert_eq!(arrow.is_on_disk(), expected, "{state:?}");
+        }
     }
 }
