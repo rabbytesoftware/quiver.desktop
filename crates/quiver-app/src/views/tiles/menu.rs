@@ -30,16 +30,26 @@ pub(super) fn open(
         let Ok(detail) = read.await else {
             return;
         };
-        let opened = cx.update(|window, cx| {
-            if app.read(cx).services.host.id() == host {
-                show(card.menu(detail.as_ref()), &card, &app, window, cx);
-            }
-        });
+        let lines = card.menu(detail.as_ref());
+        let opened = cx.update(|window, cx| show_on(&host, lines, &card, &app, window, cx));
         if opened.is_err() {
             log::debug!("the window closed before the menu of {}", card.namespace);
         }
     });
     shown.detach();
+}
+
+fn show_on(
+    host: &str,
+    lines: Vec<MenuLine>,
+    card: &TileInput,
+    app: &Entity<AppModel>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if app.read(cx).services.host.id() == host {
+        show(lines, card, app, window, cx);
+    }
 }
 
 async fn read(

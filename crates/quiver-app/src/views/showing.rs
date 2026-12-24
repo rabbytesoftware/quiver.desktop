@@ -1,6 +1,10 @@
-use gpui::{px, size, Context, Entity, Modifiers, Render, TestAppContext, VisualTestContext};
+use gpui::{
+    px, size, App, Context, Entity, Modifiers, MouseButton, MouseDownEvent, Render, TestAppContext,
+    VisualTestContext, Window,
+};
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
+use quiver_ui::{MenuLine, PickFn, SystemMenu};
 
 use crate::demo::testing::demo_app;
 use crate::model::AppModel;
@@ -50,6 +54,38 @@ pub fn point_at(
     let bounds = window.debug_bounds(kept(selector));
     let at = bounds.unwrap_or_else(|| panic!("{selector} is not on the page"));
     window.simulate_mouse_move(at.center(), None, Modifiers::none());
+    window.run_until_parked();
+}
+
+pub struct PicksFromTheMenu(pub &'static str);
+
+impl SystemMenu for PicksFromTheMenu {
+    fn open(
+        &self,
+        lines: Vec<MenuLine>,
+        on_pick: PickFn,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let wanted = MenuLine::item(self.0);
+        let index = lines.iter().position(|line| *line == wanted);
+        let index = index.unwrap_or_else(|| panic!("{} is not among {lines:?}", self.0));
+        on_pick(index, window, cx);
+    }
+}
+
+pub fn right_click(
+    window: &mut VisualTestContext,
+    selector: &str,
+) {
+    let bounds = window.debug_bounds(kept(selector));
+    let at = bounds.unwrap_or_else(|| panic!("{selector} is not on the page"));
+    window.simulate_event(MouseDownEvent {
+        button: MouseButton::Right,
+        position: at.center(),
+        click_count: 1,
+        ..MouseDownEvent::default()
+    });
     window.run_until_parked();
 }
 

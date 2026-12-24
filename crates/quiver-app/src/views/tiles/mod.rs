@@ -40,7 +40,7 @@ pub fn tile(
     }
 }
 
-fn page_of(card: &TileInput) -> Route {
+pub fn page_of(card: &TileInput) -> Route {
     match card.kind {
         TileKind::Arrow => Route::arrow(card.opens.clone()),
         TileKind::Collection => Route::Collection {
@@ -84,14 +84,23 @@ fn handled(
         let icon = face::icon_of(&card);
         CarriedArrow::new(&host, &card.namespace, card.name.clone(), icon)
     });
-    let app = app.clone();
-    tile.dragged(CarriedArrow::is_lifted(&host, &card.namespace, cx))
+    let tile = tile
+        .dragged(CarriedArrow::is_lifted(&host, &card.namespace, cx))
         .when_some(carried, |tile, carried| {
             tile.on_drag(carried, CarriedArrow::lift)
-        })
-        .on_mouse_down(MouseButton::Right, move |_, window, cx| {
-            menu::open(&card, &app, window, cx);
-        })
+        });
+    with_menu(tile, card, app)
+}
+
+pub fn with_menu(
+    tile: Tile,
+    card: TileInput,
+    app: &Entity<AppModel>,
+) -> Tile {
+    let app = app.clone();
+    tile.on_mouse_down(MouseButton::Right, move |_, window, cx| {
+        menu::open(&card, &app, window, cx);
+    })
 }
 
 #[cfg(test)]

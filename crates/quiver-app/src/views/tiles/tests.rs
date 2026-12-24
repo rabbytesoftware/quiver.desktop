@@ -10,16 +10,19 @@ use quiver_state::core_api::Method;
 use quiver_state::domain::{ArrowEntry, Extends};
 use quiver_state::sidebar::MenuCommand;
 use quiver_state::tile::{BadgePolicy, Marks};
+use quiver_ui::install_menu;
+use serde_json::json;
 
 use super::*;
 use crate::views::consent::CONSENT_MODAL;
-use crate::views::showing::{click, point_at, show};
+use crate::views::showing::{click, point_at, right_click, show, PicksFromTheMenu};
 use crate::views::starting::testing::{core_app, wait_for, GAME, STOP_GAME};
 
 const WIDTH: f32 = 300.0;
 const CARD: &str = "page.tile.github.com/acme/game@stable";
 const RISE: Duration = Duration::from_millis(40);
 const PAST_THE_DRAG_THRESHOLD: f32 = 12.0;
+const GAME_DETAIL: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
 const GAME_1_4: &str = "/v0/arrow/github.com%2Facme%2Fgame%401.4.0/manifest";
 
 struct OneCard {
@@ -126,6 +129,24 @@ async fn a_pick_in_the_menu_of_a_card_is_carried_out(cx: &mut TestAppContext) {
     let stop = MenuCommand::Run(ArrowActionKind::Stop);
     cx.update(|cx| menu::carry_out(&stop, &card, &app, cx));
     core.wait_call(Method::Post, STOP_GAME).await;
+}
+
+#[gpui::test]
+async fn a_method_of_the_arrow_runs_from_the_menu_of_its_card(cx: &mut TestAppContext) {
+    const BACKUP: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/backup";
+    let (app, core) = core_app(cx);
+    let detail = json!({
+        "namespace": GAME, "name": "Game", "description": "", "state": "ready",
+        "user_installed": true,
+        "methods": [{"name": "backup", "kind": "custom", "available_in": ["ready"]}]
+    });
+    core.route(Method::Get, GAME_DETAIL, detail);
+    core.route_status(Method::Post, BACKUP, 202, None);
+    cx.update(|cx| install_menu(cx, PicksFromTheMenu("backup")));
+    let card = game(RunState::Ready);
+    let (_, window) = show(cx, |_| OneCard { app, card });
+    right_click(window, CARD);
+    core.wait_call(Method::Post, BACKUP).await;
 }
 
 #[gpui::test]

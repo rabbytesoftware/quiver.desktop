@@ -12,7 +12,8 @@ views/<feature>/parts/*.rs    one file per section/row/state (< 300 lines each)
 views/starting/               every start of a method, and what its answer opens
 views/consent/                the consent dialog
 views/tiles/                  the arrow card: `tiles::Cards { screen, count, columns, has_heading }.grid(&app, card)`
-                              for a list, `tiles::tile(..)` for one card, `tiles::icon_of(&card)` for its icon alone
+                              for a list, `tiles::tile(..)` for one card, `tiles::icon_of(&card)` for its icon alone,
+                              `tiles::with_menu(tile, card, &app)` for the arrow's menu on a card built elsewhere
 views/grid_page/              what list pages share: the page, the way back, chips, placeholders, a failed read
 views/banner_controls.rs      the buttons that stand on a banner
 views/measured_banner.rs      the colours of a banner, read off the window's thread
