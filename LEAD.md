@@ -102,3 +102,6 @@ From the review of 67915997; with 15 this is all of it. Paths under crates/.
 22. An update that was asked for and made no job leaves the older failure as the newest job, so its reason is back after a restart of Quiver. That stays, since no update happened; the decision log says it that way, and says when the last run counts as the code does after 20.
 23. `UpdateCard::newest_job` gives a `LastJob`, and `Unknown` stands for something that is known: names that say what they are.
 The scenario of the refused checksum in claude/atlantis-e2e is what found 14; its steps are a good test for the state here. Then FINISHED with the hash.
+
+## 20:04Z
+To 19: claude/atlantis-page is at 14b0c187 now, and the files for a job's reason moved a little (arrow_details/run_failure.rs, arrow_details/job_failure/). Take them from there, unchanged.
