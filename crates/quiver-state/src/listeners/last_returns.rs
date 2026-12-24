@@ -37,6 +37,7 @@ impl LastReturns {
         };
         let jobs = downloads.queue.jobs.iter();
         jobs.filter(|job| job.has_failed_step() && !asked.contains(&job.id))
+            .filter(|job| downloads.was_the_last_to_run(job))
             .find(is_missing)
             .cloned()
     }
@@ -162,10 +163,16 @@ mod tests {
             }
         });
         api.route(Method::Get, GAME_DETAIL, detail);
-        let jobs = vec![
-            failed(TOOL, "checksum_mismatch"),
-            failed(GAME, "step_failed"),
-        ];
+        let earlier = DownloadJob {
+            id: "earlier".into(),
+            finished_at: Some("2026-12-23T10:00:00Z".into()),
+            ..failed(GAME, "step_failed")
+        };
+        let latest = DownloadJob {
+            finished_at: Some("2026-12-23T11:00:00Z".into()),
+            ..failed(GAME, "step_failed")
+        };
+        let jobs = vec![failed(TOOL, "checksum_mismatch"), earlier, latest];
         let (downloads, _task) = opened(&api, jobs);
         let mut changes = downloads.store().subscribe();
         while downloads.of(LOCAL_CONNECTION_ID).last_returns.is_empty() {
@@ -173,8 +180,13 @@ mod tests {
         }
         assert_eq!(
             reasons(&downloads),
-            ["what Core says", "No space left on device"]
+            [
+                "what Core says",
+                "what Core says",
+                "No space left on device"
+            ]
         );
+        assert_eq!(api.calls_to(Method::Get, GAME_DETAIL), 1);
         assert_eq!(api.calls_to(Method::Get, TOOL_DETAIL), 0);
         downloads.set_queue(LOCAL_CONNECTION_ID, DownloadQueue::default());
         assert_eq!(downloads.of(LOCAL_CONNECTION_ID).last_returns.len(), 0);

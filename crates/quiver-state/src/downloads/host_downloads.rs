@@ -38,7 +38,7 @@ impl HostDownloads {
             .filter(|job| !self.closed_failures.contains(&job.id))
     }
 
-    fn was_the_last_to_run(
+    pub fn was_the_last_to_run(
         &self,
         job: &DownloadJob,
     ) -> bool {
