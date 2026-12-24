@@ -57,7 +57,7 @@ impl Element for PlaceNode {
         let (around, holder) = (place.around.clone(), place.holder.clone());
         window.set_focus_handle(&around, cx);
         self.place
-            .update(cx, |place, cx| place.is_drawn_in(window, cx));
+            .update(cx, |place, cx| place.record_drawing(window, cx));
         let mut holder = div().size_0().track_focus(&holder).into_any_element();
         holder.prepaint_as_root(bounds.origin, AvailableSpace::min_size(), window, cx);
         self.holder = Some(holder);

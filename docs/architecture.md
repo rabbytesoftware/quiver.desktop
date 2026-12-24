@@ -177,7 +177,9 @@ It names its first field with `first_focus` and never takes the focus itself.
 A control can go while it has the keyboard, be it the button that opened a dialog, a row or Start once an app runs. The
 smallest place around it that is still drawn then holds the keyboard (`TabPlace`): Enter and Space do nothing there, and
 Tab goes on to its first control. The kit's containers are such places: a card, the buttons of a large card, a list of
-rows, a `ScrollArea` with the body of a page or a dialog, a dialog or sheet itself, and around them all the shell's page.
+rows, the rail of the hosts, a `ScrollArea` with the body of a page or a dialog, a dialog or sheet itself. The shell adds
+the groups of the sidebar (header, search, modes, footer), its page, and one around the whole window. The header of an
+arrow's own window is one too.
 Another container becomes one with `keeps_place`. A control that is only disabled keeps the keyboard.
 A place never takes a click: one on its empty space is left to what is around it.
 

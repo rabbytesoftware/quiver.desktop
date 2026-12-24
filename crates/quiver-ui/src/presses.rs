@@ -40,7 +40,8 @@ pub(crate) fn clicked(
             }
         })
         .on_click(move |event, window, cx| {
-            if is_whole(event, &released, cx) {
+            let went_down_on = std::mem::take(cx.default_global::<KeyWentDownOn>());
+            if is_whole(event, &went_down_on, &released) {
                 act(event, window, cx);
             }
         })
@@ -48,14 +49,11 @@ pub(crate) fn clicked(
 
 fn is_whole(
     event: &ClickEvent,
+    went_down_on: &KeyWentDownOn,
     released: &FocusHandle,
-    cx: &App,
 ) -> bool {
     match event {
         ClickEvent::Mouse(_) => true,
-        ClickEvent::Keyboard(_) => {
-            let went_down_on = cx.try_global::<KeyWentDownOn>();
-            went_down_on.is_some_and(|control| control.0.as_ref() == Some(released))
-        }
+        ClickEvent::Keyboard(_) => went_down_on.0.as_ref() == Some(released),
     }
 }

@@ -91,3 +91,16 @@ fn the_release_of_the_key_that_closed_a_dialog_presses_nothing(cx: &mut TestAppC
     tap(cx, "enter");
     assert_eq!(opener.read_with(cx, |opener, _| opener.presses), 2);
 }
+
+#[gpui::test]
+fn an_enter_that_only_came_up_behind_a_closed_dialog_presses_nothing(cx: &mut TestAppContext) {
+    let keystroke = Keystroke::parse("enter").unwrap();
+    let (opener, cx) = asked_by_keyboard(cx);
+    opener.update(cx, |opener, cx| {
+        opener.is_asked = false;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    cx.simulate_event(KeyUpEvent { keystroke });
+    assert_eq!(opener.read_with(cx, |opener, _| opener.presses), 1);
+}

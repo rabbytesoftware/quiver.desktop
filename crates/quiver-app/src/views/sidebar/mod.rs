@@ -14,7 +14,7 @@ mod tree;
 use gpui::prelude::*;
 use gpui::{div, App, Context, Div, Entity, MouseButton, Render, Subscription, Task, Window};
 use quiver_state::library::tree::LibraryTree;
-use quiver_ui::{ActiveQuiver, MenuPlace};
+use quiver_ui::{ActiveQuiver, KeepsPlace, MenuPlace};
 
 use self::hosts::Hosts;
 use self::library::Library;
@@ -28,6 +28,11 @@ use crate::window::WindowGrip;
 
 pub(in crate::views) use self::hosts::icon_of;
 pub use self::hosts::HostsRail;
+
+const HEADER: &str = "sidebar.header";
+const SEARCH: &str = "sidebar.searching";
+const MODES: &str = "sidebar.modes";
+const FOOTER: &str = "sidebar.footer";
 
 pub struct Sidebar {
     pub(super) app: Entity<AppModel>,
@@ -149,6 +154,12 @@ impl Render for Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        let app = self.app.clone();
+        self.hosts.follow_tabs(app.read(cx), cx);
+        let header = header::header(self, window, cx).keeps_place(HEADER, window, cx);
+        let search = search::search(self, cx).keeps_place(SEARCH, window, cx);
+        let modes = modes::modes(self, window, cx).keeps_place(MODES, window, cx);
+        let footer = footer::footer(self, window, cx).keeps_place(FOOTER, window, cx);
         let ink = cx.quiver().palette.sidebar_foreground;
         let area = div()
             .size_full()
@@ -158,10 +169,10 @@ impl Render for Sidebar {
             .text_color(ink)
             .capture_any_mouse_down(cx.listener(|sidebar, _, _, _| sidebar.grip.let_go()));
         empty_place(area, cx)
-            .child(header::header(self, window, cx))
-            .child(search::search(self, cx))
-            .child(modes::modes(self, window, cx))
+            .child(header)
+            .child(search)
+            .child(modes)
             .child(self.tree_area(window, cx))
-            .child(footer::footer(self, window, cx))
+            .child(footer)
     }
 }

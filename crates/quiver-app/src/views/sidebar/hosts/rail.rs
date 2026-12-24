@@ -76,17 +76,18 @@ impl HostsRail {
     fn tab(
         &self,
         host: Host,
-        current: &FocusHandle,
+        focus: Option<&FocusHandle>,
     ) -> HostTab {
         let id: SharedString = format!("hosts.tab.{}", host.id).into();
         let state = host.status.map_or("", said);
         let report = probe(id.clone(), Kind::Tab, host.name.clone(), true, state);
         let tab = HostTab::new(id, host.name.clone(), icon_of(host.kind));
         let tab = match host.status {
-            Some(status) => tab
-                .status(status_of(status))
-                .selected(true)
-                .focus_through(current),
+            Some(status) => tab.status(status_of(status)).selected(true),
+            None => tab,
+        };
+        let tab = match focus {
+            Some(focus) => tab.focus_through(focus),
             None => tab,
         };
         let app = self.app.clone();
@@ -114,15 +115,22 @@ impl Render for HostsRail {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        let app = self.app.clone();
+        self.sidebar.update(cx, |sidebar, cx| {
+            sidebar.hosts.follow_tabs(app.read(cx), cx);
+        });
         let model = self.app.read(cx);
         let side = match model.shell.sidebar_side {
             SidebarSide::Left => PaintedSide::Left,
             SidebarSide::Right => PaintedSide::Right,
         };
-        let current = &self.sidebar.read(cx).hosts.current;
+        let handles = &self.sidebar.read(cx).hosts.tabs;
         let mut tabs: Vec<HostTab> = hosts_of(model)
             .into_iter()
-            .map(|host| self.tab(host, current))
+            .map(|host| {
+                let focus = handles.of(&host.id);
+                self.tab(host, focus)
+            })
             .collect();
         tabs.push(self.add_tab(cx));
         let (app, view) = (self.app.clone(), cx.entity());

@@ -3,6 +3,7 @@ mod host_button;
 mod host_look;
 mod panes;
 mod rail;
+mod tab_handles;
 #[cfg(test)]
 mod testing;
 #[cfg(test)]
@@ -11,7 +12,7 @@ mod wheel;
 
 use std::time::Instant;
 
-use gpui::{Context, FocusHandle, Task, Window};
+use gpui::{App, Context, FocusHandle, Task, Window};
 use quiver_state::sidebar::{CrossingSlide, HostSwipe, OverviewPull};
 
 pub(super) use self::host_button::host_button;
@@ -20,8 +21,11 @@ pub(super) use self::panes::panes;
 pub use self::rail::HostsRail;
 pub(super) use self::wheel::wheel_listener;
 
+use self::host_button::hosts_of;
+use self::tab_handles::TabHandles;
 use super::library::Library;
 use super::Sidebar;
+use crate::model::AppModel;
 
 pub(super) struct Hosts {
     slide: Option<CrossingSlide>,
@@ -34,7 +38,7 @@ pub(super) struct Hosts {
     wheel_rest: Option<Task<()>>,
     sliding: Option<Task<()>>,
     button: FocusHandle,
-    current: FocusHandle,
+    tabs: TabHandles,
 }
 
 impl Hosts {
@@ -50,21 +54,29 @@ impl Hosts {
             wheel_rest: None,
             sliding: None,
             button: cx.focus_handle().tab_stop(true),
-            current: cx.focus_handle().tab_stop(true),
+            tabs: TabHandles::default(),
         }
+    }
+
+    pub(super) fn follow_tabs(
+        &mut self,
+        app: &AppModel,
+        cx: &App,
+    ) {
+        self.tabs.follow(&hosts_of(app), cx);
     }
 
     pub(super) fn is_reached_by_key(
         &self,
         window: &Window,
     ) -> bool {
-        self.current.is_focused(window)
+        self.tabs.have_the_keyboard(window)
     }
 
     pub(super) fn has_keyboard(
         &self,
         window: &Window,
     ) -> bool {
-        self.button.is_focused(window) || self.current.is_focused(window)
+        self.button.is_focused(window) || self.tabs.have_the_keyboard(window)
     }
 }

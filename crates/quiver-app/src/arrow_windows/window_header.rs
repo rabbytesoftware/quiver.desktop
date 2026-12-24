@@ -6,13 +6,16 @@ use quiver_state::domain::ArrowEntry;
 use quiver_state::i18n::en::arrowapp;
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Badge, Button, ButtonSize, ButtonTone, Icon, IconName, Palette};
+use quiver_ui::{
+    ActiveQuiver, Badge, Button, ButtonSize, ButtonTone, Icon, IconName, KeepsPlace, Palette,
+};
 
 use crate::bridge::observe_store;
 use crate::model::AppModel;
 use crate::views::arrow_page::icon_of;
 use crate::window::{bring_main_forward, close_window, ClosedBy};
 
+const HEADER: &str = "arrow-window.header";
 const GAP: f32 = 12.0;
 const EDGE: f32 = 14.0;
 const PAST_THE_WINDOW_BUTTONS: f32 = 82.0;
@@ -126,7 +129,7 @@ impl WindowHeader {
 impl Render for WindowHeader {
     fn render(
         &mut self,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
@@ -150,5 +153,6 @@ impl Render for WindowHeader {
             .child(div().flex_1())
             .child(self.details(cx))
             .child(self.stop(cx))
+            .keeps_place(HEADER, window, cx)
     }
 }

@@ -5,23 +5,32 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use gpui::{
     div, point, px, Context, ElementId, ScrollDelta, ScrollWheelEvent, SharedString,
-    TestAppContext, Window,
+    TestAppContext, VisualTestContext, Window,
 };
-use quiver_ui::{CardGrid, ScrollArea, Tile, TileArt};
+use quiver_ui::{CardGrid, ScrollArea, Tile, TileArt, UnloadedTile};
 
 use crate::{focus_first, open};
 
 const COUNT: usize = 400;
 const COLUMNS: usize = 4;
+const UNLOADED: usize = 2;
 
 fn card_id(number: usize) -> SharedString {
     format!("card-{number}").into()
 }
 
-#[derive(Default)]
 struct Host {
     built: Rc<RefCell<BTreeSet<usize>>>,
-    gone: usize,
+    cards: Rc<Vec<usize>>,
+}
+
+impl Default for Host {
+    fn default() -> Self {
+        Self {
+            built: Rc::default(),
+            cards: Rc::new((0..COUNT).collect()),
+        }
+    }
 }
 
 impl Render for Host {
@@ -30,16 +39,23 @@ impl Render for Host {
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> impl IntoElement {
-        let (built, gone) = (self.built.clone(), self.gone);
+        let (built, cards) = (self.built.clone(), self.cards.clone());
+        let own = cards.clone();
         built.borrow_mut().clear();
         let height = |width| Tile::height(width, false);
-        let grid = CardGrid::new(COUNT, COLUMNS, height, move |index, width, _, _| {
+        let grid = CardGrid::new(cards.len(), COLUMNS, height, move |index, width, _, _| {
             built.borrow_mut().insert(index);
+            let id = card_id(cards[index]);
+            if cards[index] == UNLOADED {
+                let tile =
+                    UnloadedTile::new(id, width, "DOOM", "Not loaded", "Retry", |_, _, _| {});
+                return tile.into_any_element();
+            }
             let art = TileArt::new("DOOM", "id", "D", 20.0);
-            Tile::new(card_id(index + gone), "doom", width, art).into_any_element()
+            Tile::new(id, "doom", width, art).into_any_element()
         });
-        let grid = grid
-            .recognising(move |holder, index| *holder == ElementId::from(card_id(index + gone)));
+        let grid =
+            grid.recognising(move |holder, index| *holder == ElementId::from(card_id(own[index])));
         let area = ScrollArea::new("area").child(grid);
         div().w(px(1000.0)).h(px(600.0)).child(area)
     }
@@ -70,30 +86,48 @@ fn the_keyboard_walks_down_the_list_and_the_page_follows(cx: &mut TestAppContext
     assert!(!built.contains(&0), "{built:?}");
 }
 
+fn scroll(
+    by: f32,
+    cx: &mut VisualTestContext,
+) {
+    cx.simulate_event(ScrollWheelEvent {
+        position: point(px(500.0), px(300.0)),
+        delta: ScrollDelta::Pixels(point(px(0.0), px(by))),
+        ..ScrollWheelEvent::default()
+    });
+    cx.run_until_parked();
+}
+
 #[gpui::test]
 fn a_card_that_is_scrolled_out_of_view_keeps_the_keyboard(cx: &mut TestAppContext) {
-    let (host, cx) = open(cx, |_, _| Host::default());
-    cx.update(|window, _| window.activate_window());
-    focus_first(cx);
-    cx.update(|window, _| window.focus_next());
-    cx.run_until_parked();
-    let card = cx.update(|window, cx| window.focused(cx));
-    assert!(card.is_some());
-    for (by, is_beyond) in [(-6000.0, true), (6000.0, false)] {
-        cx.simulate_event(ScrollWheelEvent {
-            position: point(px(500.0), px(300.0)),
-            delta: ScrollDelta::Pixels(point(px(0.0), px(by))),
-            ..ScrollWheelEvent::default()
-        });
-        cx.run_until_parked();
-        let built = host.read_with(cx, |host, _| host.built.borrow().clone());
-        assert_eq!(!built.contains(&(2 * COLUMNS)), is_beyond, "{built:?}");
-        assert_eq!(cx.update(|window, cx| window.focused(cx)), card, "{by}");
-        host.update(cx, |host, cx| {
-            host.gone = 1;
-            cx.notify();
-        });
-        cx.run_until_parked();
-        assert_eq!(cx.update(|window, cx| window.focused(cx)), card, "{by}");
+    let changes: [fn(&mut Vec<usize>); 4] = [
+        |_| {},
+        |cards| cards.insert(0, COUNT),
+        |cards| cards.retain(|card| *card != 0),
+        |cards| cards.reverse(),
+    ];
+    for (which, change) in changes.into_iter().enumerate() {
+        for card in [1, UNLOADED] {
+            let (host, cx) = open(cx, |_, _| Host::default());
+            cx.update(|window, _| window.activate_window());
+            focus_first(cx);
+            (0..card).for_each(|_| cx.update(|window, _| window.focus_next()));
+            cx.run_until_parked();
+            let had_it = cx.update(|window, cx| window.focused(cx));
+            assert!(had_it.is_some());
+            scroll(-6000.0, cx);
+            let built = host.read_with(cx, |host, _| host.built.borrow().clone());
+            assert!(!built.contains(&(2 * COLUMNS)), "{built:?}");
+            host.update(cx, |host, cx| {
+                let mut cards = host.cards.to_vec();
+                change(&mut cards);
+                host.cards = Rc::new(cards);
+                cx.notify();
+            });
+            cx.run_until_parked();
+            scroll(6000.0, cx);
+            let has_it = cx.update(|window, cx| window.focused(cx));
+            assert_eq!(has_it, had_it, "{which} {card}");
+        }
     }
 }

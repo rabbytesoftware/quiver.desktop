@@ -13,6 +13,7 @@ use crate::sidebar::hosts::host_tab::HostTab;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::ids::child_id;
 use crate::style::pressable::ClickFn;
+use crate::style::tab_place::keeps_place::KeepsPlace;
 
 const WIDTH: f32 = 110.0;
 const TOP: f32 = 44.0;
@@ -64,7 +65,7 @@ impl HostRail {
 impl RenderOnce for HostRail {
     fn render(
         self,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
@@ -115,6 +116,7 @@ impl RenderOnce for HostRail {
                     .px(px(FOOT_PADDING))
                     .child(back),
             )
+            .keeps_place(self.id, window, cx)
     }
 }
 

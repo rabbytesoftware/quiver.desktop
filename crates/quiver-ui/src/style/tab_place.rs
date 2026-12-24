@@ -38,7 +38,7 @@ impl TabPlace {
         self.is_drawn = false;
     }
 
-    pub fn is_drawn_in(
+    pub fn record_drawing(
         &mut self,
         window: &Window,
         cx: &mut Context<Self>,

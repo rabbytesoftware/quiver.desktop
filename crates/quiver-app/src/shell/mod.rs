@@ -31,6 +31,7 @@ pub use frame::top_corners;
 pub use window_look::{system_mode, WindowLook};
 
 const PAGE: &str = "page";
+const WHOLE: &str = "window";
 
 pub struct AppShell {
     app: Entity<AppModel>,
@@ -154,6 +155,7 @@ impl Render for AppShell {
         self.follow_keyboard(window, cx);
         self.follow_toast(window, cx);
         let frame = self.frame(page, window, cx);
+        let frame = frame.keeps_place(WHOLE, window, cx);
         let app = self.app.read(cx);
         let root = div()
             .size_full()
