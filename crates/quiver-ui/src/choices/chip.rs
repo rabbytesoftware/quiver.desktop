@@ -104,7 +104,7 @@ impl RenderOnce for Chip {
             .child(self.label)
             .child(reported);
         if self.is_selected {
-            return chip.bg(palette.foreground).text_color(palette.pane);
+            return chip.bg(palette.foreground).text_color(palette.solid);
         }
         chip.text_color(palette.foreground)
             .border_1()

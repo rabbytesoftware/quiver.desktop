@@ -131,7 +131,7 @@ impl RenderOnce for Dialog {
             .max_h_full()
             .min_h_0()
             .rounded(px(Radius::CONTROL))
-            .bg(p.pane)
+            .bg(p.solid)
             .text_size(px(13.))
             .text_color(p.foreground)
             .shadow(elevation::dialog(p.line))

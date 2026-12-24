@@ -164,7 +164,6 @@ impl Render for CollectionView {
             .bg(p.pane)
             .child(page(
                 "collection.scroll",
-                p.pane,
                 div().flex().flex_col().gap(px(8.)).child(body),
             ))
             .child(screen_probe("collection"))

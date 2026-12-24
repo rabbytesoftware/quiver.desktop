@@ -97,7 +97,7 @@ impl RenderOnce for Avatar {
             .relative()
             .size(px(self.size))
             .rounded_full()
-            .bg(p.pane)
+            .bg(p.solid)
             .text_size(px(12.))
             .font_weight(FontWeight::MEDIUM);
         let fallback = fallback_circle(text, muted, fg);

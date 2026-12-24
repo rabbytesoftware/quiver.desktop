@@ -1,3 +1,4 @@
+use crate::backing::pane_alpha;
 use crate::color::Color;
 use crate::gradient::{Backing, Conditions, Rgb, Rgba, Scheme, SpaceTheme, Tint as Solved};
 use crate::tokens::{Mode, Tokens};
@@ -7,12 +8,15 @@ const DEEP_SHARE: f32 = 0.14;
 const MARK_SHARE: f32 = 0.4;
 const DROP_LINE_SHARE: f32 = 0.45;
 
-pub fn conditions(mode: Mode) -> Conditions {
+pub fn conditions(
+    mode: Mode,
+    backing: Backing,
+) -> Conditions {
     let scheme = match mode {
         Mode::Light => Scheme::Light,
         Mode::Dark => Scheme::Dark,
     };
-    Conditions::new(scheme, Backing::Opaque)
+    Conditions::new(scheme, backing)
 }
 
 pub fn is_painted(theme: &SpaceTheme) -> bool {
@@ -27,35 +31,18 @@ pub fn painted_tokens(
         Scheme::Light => Mode::Light,
         Scheme::Dark => Mode::Dark,
     };
-    let neutral = Tokens::neutral(mode);
-    if !is_painted(theme) {
-        return neutral;
-    }
+    let neutral = Tokens::neutral(mode, conditions.backing());
     let solved = Solved::of(theme, conditions);
-    let seen = let_through(neutral, mode, solved);
+    let seen = neutral.with_pane_alpha(mode, pane_alpha(solved, conditions.backing()));
     let Some((ink, muted)) = solved.ink().zip(solved.muted()) else {
         return seen;
     };
-    let inked = with_ink(seen, mode, [ink, muted].map(color_of));
-    with_accent(inked, mode, opaque(solved.accent()))
-}
-
-fn let_through(
-    neutral: Tokens,
-    mode: Mode,
-    solved: Solved,
-) -> Tokens {
-    let pane = neutral.pane.with_alpha(solved.pane_alpha() as f32);
-    let sidebar_selected = match mode {
-        Mode::Light => neutral.pane,
-        Mode::Dark => pane,
-    };
-    Tokens {
+    let grounded = Tokens {
         ground: opaque(solved.solid()),
-        pane,
-        sidebar_selected,
-        ..neutral
-    }
+        ..seen
+    };
+    let inked = with_ink(grounded, mode, [ink, muted].map(color_of));
+    with_accent(inked, mode, opaque(solved.accent()))
 }
 
 fn with_ink(
@@ -145,13 +132,13 @@ mod tests {
         mode: Mode,
         at: [f64; 2],
     ) -> Color {
-        color_of(fill(theme, conditions(mode)).sample(at, WINDOW)).with_alpha(1.0)
+        color_of(fill(theme, conditions(mode, Backing::Opaque)).sample(at, WINDOW)).with_alpha(1.0)
     }
 
     #[test]
     fn page_text_reads_on_the_page_over_every_preset() {
         for (theme, mode) in cases() {
-            let tokens = painted_tokens(&theme, conditions(mode));
+            let tokens = painted_tokens(&theme, conditions(mode, Backing::Opaque));
             for at in [[400.0, 60.0], [900.0, 450.0], [1400.0, 880.0]] {
                 let page = tokens.pane.over(painted_at(&theme, mode, at));
                 let text = contrast(tokens.foreground, page);
@@ -165,7 +152,7 @@ mod tests {
     #[test]
     fn white_reads_on_the_accent_of_every_preset() {
         for (theme, mode) in cases() {
-            let tokens = painted_tokens(&theme, conditions(mode));
+            let tokens = painted_tokens(&theme, conditions(mode, Backing::Opaque));
             let ratio = contrast(tokens.tint_foreground, tokens.tint);
             assert!(ratio >= PAGE_TEXT - 0.01, "{theme:?}: {ratio}");
         }
@@ -174,7 +161,7 @@ mod tests {
     #[test]
     fn a_selected_row_reads_on_its_own_pill() {
         for (theme, mode) in cases() {
-            let tokens = painted_tokens(&theme, conditions(mode));
+            let tokens = painted_tokens(&theme, conditions(mode, Backing::Opaque));
             let row = tokens.sidebar_selected.over(tokens.ground);
             let ratio = contrast(tokens.sidebar_selected_foreground, row);
             assert!(ratio >= PAGE_TEXT, "{theme:?} {mode:?}: {ratio}");
@@ -184,8 +171,17 @@ mod tests {
     #[test]
     fn a_theme_with_nothing_picked_is_the_neutral_look() {
         for mode in MODES {
-            let blank = painted_tokens(&SpaceTheme::default(), conditions(mode));
-            assert_eq!(blank, Tokens::neutral(mode));
+            let blank = painted_tokens(&SpaceTheme::default(), conditions(mode, Backing::Opaque));
+            assert_eq!(blank, Tokens::neutral(mode, Backing::Opaque));
+        }
+    }
+
+    #[test]
+    fn only_a_see_through_window_lets_a_strong_theme_thin_the_page() {
+        let theme = worn(&pages()[0][0], 0.8);
+        for (backing, alpha) in [(Backing::Opaque, 1.0), (Backing::Translucent, 0.9)] {
+            let pane = painted_tokens(&theme, conditions(Mode::Light, backing)).pane;
+            assert!((pane.a - alpha).abs() < 1e-4, "{backing:?}: {pane:?}");
         }
     }
 
@@ -193,8 +189,8 @@ mod tests {
     fn texture_alone_lets_the_window_through_and_keeps_the_neutral_ink() {
         let mut theme = SpaceTheme::default();
         theme.texture_mut().turn_to(1.0, 0.0);
-        let tokens = painted_tokens(&theme, conditions(Mode::Light));
-        let neutral = Tokens::neutral(Mode::Light);
+        let tokens = painted_tokens(&theme, conditions(Mode::Light, Backing::Translucent));
+        let neutral = Tokens::neutral(Mode::Light, Backing::Translucent);
         assert!(tokens.pane.a < 1.0, "{tokens:?}");
         assert_eq!(tokens.sidebar_foreground, neutral.sidebar_foreground);
         assert_eq!(tokens.tint, neutral.tint);
@@ -207,8 +203,12 @@ mod tests {
             .flatten()
             .find(|preset| preset.swatch().len() == 3);
         let theme = worn(preset.expect("a triple"), 0.8);
-        let [left, right] = [SidebarSide::Left, SidebarSide::Right]
-            .map(|side| painted_tokens(&theme, conditions(Mode::Light).with_sidebar(side)));
+        let [left, right] = [SidebarSide::Left, SidebarSide::Right].map(|side| {
+            painted_tokens(
+                &theme,
+                conditions(Mode::Light, Backing::Opaque).with_sidebar(side),
+            )
+        });
         assert_ne!(left.ground, right.ground);
     }
 }

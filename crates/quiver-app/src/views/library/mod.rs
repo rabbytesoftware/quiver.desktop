@@ -149,7 +149,6 @@ impl Render for LibraryView {
             .bg(p.pane)
             .child(page(
                 "library.scroll",
-                p.pane,
                 div().flex().flex_col().child(header).child(body),
             ))
             .child(screen_probe("library"))

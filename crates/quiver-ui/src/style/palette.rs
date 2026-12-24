@@ -32,7 +32,7 @@ macro_rules! palette {
 }
 
 palette!(
-    tokens: ground, pane, card, foreground, muted_foreground, line, soft, soft_strong, tint,
+    tokens: ground, pane, solid, card, foreground, muted_foreground, line, soft, soft_strong, tint,
         tint_foreground, block, block_deep, on_white, console, sidebar_foreground, sidebar_muted_foreground,
         sidebar_line, sidebar_soft, sidebar_soft_strong, sidebar_selected,
         sidebar_selected_foreground, sidebar_selected_muted_foreground, sidebar_tab,

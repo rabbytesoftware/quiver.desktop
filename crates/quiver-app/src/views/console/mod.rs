@@ -211,7 +211,11 @@ mod tests {
             quiver_ui::install(
                 cx,
                 quiver_theme::Mode::Light,
-                &quiver_theme::Tokens::neutral(quiver_theme::Mode::Light),
+                quiver_theme::window_backing(),
+                &quiver_theme::Tokens::neutral(
+                    quiver_theme::Mode::Light,
+                    quiver_theme::window_backing(),
+                ),
             )
         });
         let page = ScrollHandle::new();

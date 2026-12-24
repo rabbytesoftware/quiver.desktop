@@ -1,4 +1,6 @@
+use crate::backing::resting_pane_alpha;
 use crate::color::{Color, Oklch};
+use crate::gradient::Backing;
 use crate::signals::Signals;
 use crate::tokens::{Mode, Tokens};
 
@@ -66,6 +68,7 @@ impl Tint {
     pub fn tokens(
         self,
         mode: Mode,
+        backing: Backing,
     ) -> Tokens {
         let lightness = match mode {
             Mode::Light => Lightness {
@@ -77,10 +80,13 @@ impl Tint {
                 block: 0.4,
             },
         };
-        self.lit(mode, lightness)
+        self.lit(mode, backing, lightness)
     }
 
-    pub(crate) fn neutral_tokens(mode: Mode) -> Tokens {
+    pub(crate) fn neutral_tokens(
+        mode: Mode,
+        backing: Backing,
+    ) -> Tokens {
         let lightness = match mode {
             Mode::Light => Lightness {
                 accent: 0.22,
@@ -91,18 +97,20 @@ impl Tint {
                 block: 0.3,
             },
         };
-        Self::GREY.lit(mode, lightness)
+        Self::GREY.lit(mode, backing, lightness)
     }
 
     fn lit(
         self,
         mode: Mode,
+        backing: Backing,
         lightness: Lightness,
     ) -> Tokens {
-        match mode {
+        let solid = match mode {
             Mode::Light => self.light(lightness),
             Mode::Dark => self.dark(lightness),
-        }
+        };
+        solid.with_pane_alpha(mode, resting_pane_alpha(mode, backing))
     }
 
     fn at(
@@ -125,6 +133,7 @@ impl Tint {
         Tokens {
             ground,
             pane,
+            solid: pane,
             card: self.at(1.0, 0.003),
             foreground,
             muted_foreground,
@@ -164,6 +173,7 @@ impl Tint {
         Tokens {
             ground: self.at(0.15, 0.03),
             pane,
+            solid: pane,
             card: self.at(0.25, 0.028),
             foreground,
             muted_foreground,
@@ -241,18 +251,21 @@ mod tests {
         for hue in (0..36_u8).map(|step| f32::from(step) * 10.0) {
             for mode in MODES {
                 let tint = Tint { hue, strength: 1.0 };
-                assert_reads(&tint.tokens(mode), &format!("{hue} {mode:?}"));
+                assert_reads(
+                    &tint.tokens(mode, Backing::Opaque),
+                    &format!("{hue} {mode:?}"),
+                );
             }
         }
         for mode in MODES {
-            assert_reads(&Tint::GREY.tokens(mode), "grey");
-            assert_reads(&Tint::neutral_tokens(mode), "neutral");
+            assert_reads(&Tint::GREY.tokens(mode, Backing::Opaque), "grey");
+            assert_reads(&Tint::neutral_tokens(mode, Backing::Opaque), "neutral");
         }
     }
 
     #[test]
     fn a_grey_tint_leaves_no_colour_in_the_window() {
-        let tokens = Tint::GREY.tokens(Mode::Light);
+        let tokens = Tint::GREY.tokens(Mode::Light, Backing::Opaque);
         for color in [tokens.ground, tokens.pane, tokens.tint, tokens.block] {
             assert!(Oklch::of(color).c < 0.001, "{color:?}");
         }

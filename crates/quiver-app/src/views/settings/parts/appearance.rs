@@ -6,7 +6,7 @@ use gpui::{App, Window, WindowAppearance};
 use quiver_state::i18n::{detect_locale, LocalePreference, Translator};
 use quiver_state::settings::preferences::save_locale;
 use quiver_state::shell::{ShellSettings, SidebarSide, ThemePreference, THEME_STORAGE_KEY};
-use quiver_theme::{Mode, Tokens};
+use quiver_theme::{window_backing, Mode, Tokens};
 
 use crate::model::{save_shell, AppModel};
 
@@ -36,7 +36,12 @@ pub fn set_theme(
     } else {
         Mode::Light
     };
-    quiver_ui::install(cx, mode, &Tokens::neutral(mode));
+    quiver_ui::install(
+        cx,
+        mode,
+        window_backing(),
+        &Tokens::neutral(mode, window_backing()),
+    );
     window.refresh();
 }
 

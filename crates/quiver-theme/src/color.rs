@@ -13,6 +13,7 @@ pub struct Color {
 }
 
 impl Color {
+    pub const OPAQUE: f32 = 1.0;
     pub const WHITE: Color = Color::rgba(1.0, 1.0, 1.0, 1.0);
     pub const BLACK: Color = Color::rgba(0.0, 0.0, 0.0, 1.0);
 

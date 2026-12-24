@@ -1,6 +1,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod art;
+mod backing;
 mod color;
 mod contrast;
 pub mod gradient;
@@ -10,6 +11,7 @@ mod signals;
 mod tint;
 mod tokens;
 
+pub use backing::window_backing;
 pub use color::{Color, Oklch};
 pub use contrast::{contrast, ink_on, NEAR_BLACK};
 pub use layout::{FontFamily, Layout, Radius, TypeScale, LAYOUT};

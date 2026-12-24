@@ -1,4 +1,5 @@
 use crate::color::Color;
+use crate::gradient::Backing;
 use crate::signals::Signals;
 use crate::tint::Tint;
 
@@ -13,6 +14,7 @@ pub enum Mode {
 pub struct Tokens {
     pub ground: Color,
     pub pane: Color,
+    pub solid: Color,
     pub card: Color,
     pub foreground: Color,
     pub muted_foreground: Color,
@@ -40,8 +42,11 @@ pub struct Tokens {
 }
 
 impl Tokens {
-    pub fn neutral(mode: Mode) -> Self {
-        Tint::neutral_tokens(mode)
+    pub fn neutral(
+        mode: Mode,
+        backing: Backing,
+    ) -> Self {
+        Tint::neutral_tokens(mode, backing)
     }
 }
 
@@ -52,8 +57,8 @@ mod tests {
 
     #[test]
     fn the_neutral_look_is_the_one_on_the_boards() {
-        let light = Tokens::neutral(Mode::Light);
-        let dark = Tokens::neutral(Mode::Dark);
+        let light = Tokens::neutral(Mode::Light, Backing::Opaque);
+        let dark = Tokens::neutral(Mode::Dark, Backing::Opaque);
         let lightness = |color| Oklch::of(color).l;
         let read = [light.pane, light.tint, dark.pane, dark.tint].map(lightness);
         for (found, wanted) in read.into_iter().zip([0.986, 0.22, 0.205, 0.93]) {

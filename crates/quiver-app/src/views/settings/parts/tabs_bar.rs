@@ -41,7 +41,7 @@ pub fn tabs_bar(
             .text_size(px(14.))
             .font_weight(FontWeight::MEDIUM)
             .cursor_pointer()
-            .when(selected, |d| d.bg(p.foreground).text_color(p.pane))
+            .when(selected, |d| d.bg(p.foreground).text_color(p.solid))
             .when(!selected, |d| d.text_color(p.muted_foreground))
             .on_click(move |_, _, cx| this.update(cx, |v, cx| v.set_tab(tab, cx)))
             .child(label.clone())

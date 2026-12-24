@@ -130,12 +130,13 @@ fn dimmed(color: Hsla) -> Hsla {
 
 #[cfg(test)]
 mod tests {
+    use quiver_theme::gradient::Backing;
     use quiver_theme::{Mode, Tokens};
 
     use super::*;
 
     fn palette() -> Palette {
-        Palette::of(&Tokens::neutral(Mode::Light))
+        Palette::of(&Tokens::neutral(Mode::Light, Backing::Opaque))
     }
 
     fn banner(

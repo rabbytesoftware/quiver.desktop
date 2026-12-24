@@ -124,7 +124,6 @@ impl Render for SearchView {
             .bg(p.pane)
             .child(page(
                 "search.scroll",
-                p.pane,
                 div()
                     .flex()
                     .flex_col()

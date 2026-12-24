@@ -57,12 +57,13 @@ impl Signals {
 mod tests {
     use super::*;
     use crate::contrast::contrast;
+    use crate::gradient::Backing;
     use crate::tokens::Tokens;
 
     #[test]
     fn every_signal_written_as_text_reads_on_the_page_and_on_a_card() {
         for mode in [Mode::Light, Mode::Dark] {
-            let (signals, tokens) = (Signals::of(mode), Tokens::neutral(mode));
+            let (signals, tokens) = (Signals::of(mode), Tokens::neutral(mode, Backing::Opaque));
             let written = [
                 signals.destructive,
                 signals.attention,

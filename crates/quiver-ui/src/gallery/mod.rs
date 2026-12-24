@@ -22,7 +22,7 @@ use gpui::{
     div, px, size, App, AppContext, Application, Bounds, Context, FontWeight, Window, WindowBounds,
     WindowOptions,
 };
-use quiver_theme::{FontFamily, Mode, Tokens, TypeScale};
+use quiver_theme::{window_backing, FontFamily, Mode, Tokens, TypeScale};
 
 use crate::style::theme::{install, window_root, ActiveQuiver};
 use crate::{assets, install_menu, Button, ButtonSize};
@@ -97,7 +97,12 @@ impl Render for Gallery {
                                 } else {
                                     Mode::Dark
                                 };
-                                install(cx, this.mode, &Tokens::neutral(this.mode));
+                                install(
+                                    cx,
+                                    this.mode,
+                                    window_backing(),
+                                    &Tokens::neutral(this.mode, window_backing()),
+                                );
                                 window.refresh();
                             })),
                     ),
@@ -139,7 +144,12 @@ pub fn run_gallery(fonts: Vec<std::borrow::Cow<'static, [u8]>>) {
         .with_assets(assets())
         .run(move |cx: &mut App| {
             load_fonts(cx, fonts);
-            install(cx, mode, &Tokens::neutral(mode));
+            install(
+                cx,
+                mode,
+                window_backing(),
+                &Tokens::neutral(mode, window_backing()),
+            );
             install_menu(cx, StepsThrough);
             cx.activate(true);
             let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
@@ -168,7 +178,14 @@ mod tests {
     #[gpui::test]
     fn every_page_draws_in_both_modes(cx: &mut TestAppContext) {
         for mode in [Mode::Light, Mode::Dark] {
-            cx.update(|cx| install(cx, mode, &Tokens::neutral(mode)));
+            cx.update(|cx| {
+                install(
+                    cx,
+                    mode,
+                    window_backing(),
+                    &Tokens::neutral(mode, window_backing()),
+                )
+            });
             let (gallery, cx) = cx.add_window_view(|window, cx| Gallery::new(mode, window, cx));
             for (page, name) in Page::ALL {
                 gallery.update(cx, |gallery, cx| {

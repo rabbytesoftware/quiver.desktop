@@ -124,7 +124,7 @@ impl RenderOnce for Input {
             .when(self.is_disabled, |field| field.opacity(DISABLED_OPACITY))
             .px(px(padding - BORDER))
             .map(|field| match self.look {
-                InputLook::Dialog => field.w_full().bg(palette.pane).child(editor),
+                InputLook::Dialog => field.w_full().bg(palette.solid).child(editor),
                 InputLook::Setting => against_the_right(field, editor, &self.state, window, cx),
             });
         style_merge::apply(field.style(), &self.style);

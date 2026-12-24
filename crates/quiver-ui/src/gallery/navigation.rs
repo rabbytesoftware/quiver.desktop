@@ -67,11 +67,7 @@ fn scrolled(cx: &Context<Gallery>) -> AnyElement {
         .w(px(260.))
         .h(px(140.))
         .bg(card)
-        .child(
-            ScrollArea::new("g-scroll-area")
-                .fade_color(card)
-                .child(div().p(px(12.)).children(lines)),
-        )
+        .child(ScrollArea::new("g-scroll-area").child(div().p(px(12.)).children(lines)))
         .into_any_element()
 }
 

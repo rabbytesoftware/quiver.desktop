@@ -1,13 +1,7 @@
-//! `ScrollArea`: port of `src/components/ui/scroll-area.tsx`. GPUI draws no scrollbars, so this
-//! paints the 6px rounded `bg-foreground/20` thumb itself (shown while the pointer is over the
-//! area, draggable), and the optional `scrollFade` as background-coloured gradients at the edges
-//! (GPUI has no mask-image; pass the surface colour with [`ScrollArea::fade_color`]).
-
 use gpui::prelude::*;
 use gpui::{
-    canvas, div, linear_color_stop, linear_gradient, point, px, AnyElement, App, Axis, ElementId,
-    Hsla, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollHandle, StyleRefinement,
-    Window,
+    canvas, div, point, px, AnyElement, App, Axis, ElementId, Hsla, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, ScrollHandle, StyleRefinement, Window,
 };
 
 use crate::style::ids::child_id;
@@ -15,7 +9,6 @@ use crate::style::theme::ActiveQuiver;
 
 const THUMB: f32 = 6.0;
 const MARGIN: f32 = 4.0;
-const FADE: f32 = 24.0;
 const MIN_THUMB: f32 = 20.0;
 
 /// Thumb length and offset along a track of `track` px for a viewport/content pair.
@@ -45,7 +38,6 @@ struct Drag {
 pub struct ScrollArea {
     id: ElementId,
     horizontal: bool,
-    fade: Option<Hsla>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
 }
@@ -55,7 +47,6 @@ impl ScrollArea {
         Self {
             id: id.into(),
             horizontal: false,
-            fade: None,
             children: Vec::new(),
             style: StyleRefinement::default(),
         }
@@ -67,15 +58,6 @@ impl ScrollArea {
         on: bool,
     ) -> Self {
         self.horizontal = on;
-        self
-    }
-
-    /// `scrollFade`: fade the content into `surface` at scrollable edges.
-    pub fn fade_color(
-        mut self,
-        surface: Hsla,
-    ) -> Self {
-        self.fade = Some(surface);
         self
     }
 }
@@ -92,30 +74,6 @@ impl ParentElement for ScrollArea {
         elements: impl IntoIterator<Item = AnyElement>,
     ) {
         self.children.extend(elements);
-    }
-}
-
-fn edge_fade(
-    color: Hsla,
-    top: bool,
-    strength: f32,
-) -> impl IntoElement {
-    let (from, to) = (color.opacity(strength), color.opacity(0.0));
-    let angle = if top { 180.0 } else { 0.0 };
-    let base = div()
-        .absolute()
-        .left_0()
-        .right_0()
-        .h(px(FADE))
-        .bg(linear_gradient(
-            angle,
-            linear_color_stop(from, 0.0),
-            linear_color_stop(to, 1.0),
-        ));
-    if top {
-        base.top_0()
-    } else {
-        base.bottom_0()
     }
 }
 
@@ -260,20 +218,6 @@ impl RenderOnce for ScrollArea {
         .absolute()
         .size_full();
 
-        let fade_top = self
-            .fade
-            .filter(|_| f32::from(off.y) < -0.5)
-            .map(|c| edge_fade(c, true, (-f32::from(off.y) / FADE).min(1.0)));
-        let fade_bottom = self
-            .fade
-            .filter(|_| f32::from(max.height) + f32::from(off.y) > 0.5)
-            .map(|c| {
-                edge_fade(
-                    c,
-                    false,
-                    ((f32::from(max.height) + f32::from(off.y)) / FADE).min(1.0),
-                )
-            });
         let key = self.id.to_string();
         let mut el = div()
             .relative()
@@ -301,8 +245,6 @@ impl RenderOnce for ScrollArea {
                     ),
             )
             .child(tracker)
-            .children(fade_top)
-            .children(fade_bottom)
             .children(bar(Axis::Vertical, v_thumb))
             .children(bar(Axis::Horizontal, h_thumb));
         crate::style::style_merge::apply(el.style(), &self.style);

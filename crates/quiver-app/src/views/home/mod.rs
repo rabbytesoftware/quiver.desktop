@@ -106,7 +106,7 @@ impl Render for HomeView {
             .size_full()
             .bg(p.pane)
             .child(
-                ScrollArea::new("home.scroll").fade_color(p.pane).child(
+                ScrollArea::new("home.scroll").child(
                     div()
                         .w_full()
                         .px(px(40.))
