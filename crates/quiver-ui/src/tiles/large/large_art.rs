@@ -5,10 +5,10 @@ use quiver_theme::DrawnTone;
 use crate::pictures::photo::Photo;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::palette::hsla;
-use crate::tiles::art_text;
-use crate::tiles::filling::filling;
-use crate::tiles::flying::drawn_look::DrawnLook;
-use crate::tiles::flying::drawn_mark::DrawnMark;
+use crate::tiles::art::art_text;
+use crate::tiles::art::drawn_look::DrawnLook;
+use crate::tiles::art::drawn_mark::DrawnMark;
+use crate::tiles::art::filling::filling;
 use crate::tiles::tile_art::{TileArt, GHOST_OPACITY, GHOST_TRACKING};
 
 const GHOST_TEXT: f32 = 320.0;

@@ -1,6 +1,6 @@
 use gpui::Rgba;
 
-use crate::tiles::flying::drawn_mark::{between, DrawnMark};
+use crate::tiles::art::drawn_mark::{between, DrawnMark};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct DrawnLook {

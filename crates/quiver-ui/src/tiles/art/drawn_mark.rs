@@ -2,7 +2,7 @@ use gpui::prelude::*;
 use gpui::{div, px, white, Div};
 
 use crate::pictures::photo::Photo;
-use crate::tiles::art_text;
+use crate::tiles::art::art_text;
 use crate::tiles::tile_art::TileArt;
 
 #[derive(Debug, Clone, Copy, PartialEq)]

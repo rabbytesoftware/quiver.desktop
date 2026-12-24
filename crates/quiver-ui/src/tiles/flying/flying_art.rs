@@ -5,9 +5,9 @@ use crate::motion::flights::art_look::ArtLook;
 use crate::pictures::dot_pattern::DotPattern;
 use crate::pictures::photo::Photo;
 use crate::style::active_quiver::ActiveQuiver;
-use crate::tiles::art_text;
-use crate::tiles::filling::filling;
-use crate::tiles::flying::drawn_look::DrawnLook;
+use crate::tiles::art::art_text;
+use crate::tiles::art::drawn_look::DrawnLook;
+use crate::tiles::art::filling::filling;
 use crate::tiles::large::large_art;
 use crate::tiles::tile_art::{TileArt, GHOST_OPACITY, GHOST_TRACKING};
 
