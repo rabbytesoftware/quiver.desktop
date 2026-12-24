@@ -76,11 +76,12 @@ async fn what_waits_for_a_host_is_never_sent_to_another() {
     let second = rig.queues.patch(LOCAL_CONNECTION_ID, json!(2));
     rig.core.wait_calls(Method::Patch, CONFIG, 1).await;
     rig.core.set_active_host(OTHER);
+    let changed = crate::Error::HostChanged.to_string();
     rig.go_on.add_permits(1);
     assert!(answer_of(first).await.is_ok());
-    assert!(answer_of(second).await.is_err());
+    assert_eq!(answer_of(second).await, Err(changed.clone()));
     let late = rig.queues.patch(LOCAL_CONNECTION_ID, json!(3));
-    assert!(answer_of(late).await.is_err());
+    assert_eq!(answer_of(late).await, Err(changed.clone()));
     assert_eq!(rig.patches(), [json!(1)]);
 }
 

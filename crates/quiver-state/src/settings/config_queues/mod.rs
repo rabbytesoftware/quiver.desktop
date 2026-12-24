@@ -1,5 +1,6 @@
 mod config_ask;
 mod config_queue;
+mod patched;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -10,10 +11,10 @@ use tokio::sync::{mpsc, oneshot};
 
 use self::config_ask::ConfigAsk;
 use self::config_queue::ConfigQueue;
-use super::{ConfigView, PatchResult};
+use super::ConfigView;
 use crate::core_api::CoreApi;
 
-pub type Patched = Result<(PatchResult, ConfigView), String>;
+pub use self::patched::{refusal_in, Patched};
 
 pub struct ConfigQueues {
     api: Arc<dyn CoreApi>,

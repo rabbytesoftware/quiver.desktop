@@ -27,6 +27,12 @@ pub async fn patch_config(
             status: Some(e.status).filter(|s| *s != 0),
             message: e.message,
         })?;
+    if response.proxy_error {
+        return Err(ActionFailure {
+            status: Some(response.status),
+            message: response.body,
+        });
+    }
     let body: Option<Value> = serde_json::from_str(&response.body).ok();
     parse_patch_response(response.status, &response.status_text, body.as_ref())
 }
@@ -86,6 +92,8 @@ mod tests {
     use crate::transport::api::RawResponse;
     use serde_json::json;
 
+    const LOST: u16 = 504;
+
     struct Canned(u16, &'static str);
 
     #[async_trait::async_trait]
@@ -99,7 +107,7 @@ mod tests {
             Ok(RawResponse {
                 status: self.0,
                 status_text: "x".into(),
-                proxy_error: false,
+                proxy_error: self.0 == LOST,
                 body: self.1.into(),
             })
         }
@@ -107,6 +115,16 @@ mod tests {
 
     fn config() -> Value {
         json!({"running": {}, "configured": {"logger": {"level": "info"}}, "defaults": {}})
+    }
+
+    #[tokio::test]
+    async fn a_core_that_cannot_be_reached_is_told_in_the_words_of_the_proxy() {
+        let answer = patch_config(&Canned(LOST, "no answer in time"), &json!({})).await;
+        let failure = ActionFailure {
+            status: Some(LOST),
+            message: "no answer in time".into(),
+        };
+        assert_eq!(answer, Err(failure));
     }
 
     #[tokio::test]

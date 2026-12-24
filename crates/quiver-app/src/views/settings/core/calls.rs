@@ -3,7 +3,7 @@ use quiver_state::arrow_details::invoke::ActionFailure;
 use quiver_state::domain::QUIVER_CORE_NAMESPACE;
 use quiver_state::queries::arrow::fetch_channels;
 use quiver_state::settings::engine_io::{load_path, setup_path};
-use quiver_state::settings::{answer_of, Patched};
+use quiver_state::settings::{answer_of, refusal_in, Patched};
 use quiver_ui::ToastKind;
 use serde_json::Value;
 
@@ -63,13 +63,8 @@ impl CoreSettings {
         let answer = model.handle().spawn(answer_of(asked));
         cx.spawn(async move |_, cx| {
             let answer = answer.await.unwrap_or_else(|error| Err(error.to_string()));
-            cx.update(|cx| {
-                if app.read(cx).services.host.id() != host {
-                    return log::info!("settings: {host} is left, its answer was {answer:?}");
-                }
-                tell(&app, &settings, answer, cx);
-            })
-            .ok();
+            cx.update(|cx| tell(&app, &settings, &host, answer, cx))
+                .ok();
         })
         .detach();
         cx.notify();
@@ -131,24 +126,17 @@ impl CoreSettings {
 fn tell(
     app: &Entity<AppModel>,
     settings: &WeakEntity<CoreSettings>,
+    host: &str,
     answer: Patched,
     cx: &mut App,
 ) {
+    if app.read(cx).services.host.id() != host {
+        return log::info!("settings: {host} is left, its answer was {answer:?}");
+    }
     if let Some(settings) = settings.upgrade() {
         return settings.update(cx, |settings, cx| settings.patch_answered(answer, cx));
     }
     if let Some(message) = refusal_in(answer) {
         app.update(cx, |app, cx| app.show_toast(ToastKind::Error, message, cx));
-    }
-}
-
-fn refusal_in(answer: Patched) -> Option<String> {
-    match answer {
-        Ok((result, _)) => result
-            .rejected
-            .into_iter()
-            .next()
-            .map(|first| first.message),
-        Err(message) => Some(message),
     }
 }

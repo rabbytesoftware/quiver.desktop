@@ -12,7 +12,7 @@ impl RawFetch for FakeCoreApi {
         path: &str,
         body: Option<String>,
     ) -> Result<RawResponse, ApiError> {
-        let body = body.map(|body| serde_json::from_str(&body).unwrap_or_default());
+        let body = body.map(|body| serde_json::from_str(&body).unwrap());
         let answer = self.request(method, path, body).await?;
         Ok(RawResponse {
             status: answer.status,

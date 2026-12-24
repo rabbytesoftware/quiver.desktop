@@ -19,7 +19,7 @@ mod typed_setting;
 pub use auto_register::{
     auto_register_patch, auto_register_rejection, auto_register_reset_patch, is_auto_register_on,
 };
-pub use config_queues::{answer_of, ConfigQueues, Patched};
+pub use config_queues::{answer_of, refusal_in, ConfigQueues, Patched};
 pub use config_view::ConfigView;
 pub use engine::parse_patch_response;
 pub use engine_model::{
