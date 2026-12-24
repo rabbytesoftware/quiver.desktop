@@ -726,8 +726,12 @@ one.
   its name in its words.
 - The badge and the bar of progress go back with the picture too. `Tile` hands them to the flight in every frame, so they
   are what the card shows by now and not what it showed when it was pressed.
-- The letters of a drawn picture are drawn anew as they grow. That takes at most 0.6 ms of a frame at 1440 px, and 1 ms
-  on a screen of twice the density, in a debug build with nothing drawn before, so their size goes in no steps.
+- The letters of a drawn picture are drawn anew as they grow, and their size goes in no steps. Measured at 1440 px in a
+  debug build under Xvfb with software rendering, each run with nothing drawn before, seven runs for each case: the
+  median of the slowest frame was 0.44 to 0.59 ms for the letters, and 0.76 to 1.00 ms at twice the density. Single
+  frames took longer, 4.5 ms at the most and 6.3 ms once in the first frame of a run. Frames of pictures whose letters
+  had all been drawn before took up to 3 ms too, so part of that is the machine and not the letters.
+- A list that still loads has no place for its card, so nothing flies back to it, and nothing does once it is there.
 - A drawn picture looks different on a card and on a banner, so it changes from one to the other on its way. A photo is
   only scaled: `Photo::only_moved` takes the last raster and never asks for the sizes in between. The banner asks for its
   own size meanwhile.
