@@ -6,8 +6,8 @@ use std::sync::Arc;
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
 use quiver_state::arrow_details::invoke::{KeychainLimits, Starts};
 use quiver_state::core_api::{CoreApi, FakeCoreApi, Method};
-use quiver_state::domain::{ArrowState, RuntimeUpdate};
-use quiver_state::namespace::name_in;
+use quiver_state::domain::{ArrowState, Extends, RuntimeUpdate};
+use quiver_state::namespace::{bare_namespace, name_in};
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::saved_settings::in_memory_settings;
 use quiver_theme::gradient::Backing;
@@ -25,6 +25,7 @@ pub const START_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/exec
 pub const STOP_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/stop";
 pub const UNINSTALL_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/uninstall";
 const GAME_MANIFEST: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable/manifest";
+const EXTENSION_TYPE: &str = "maps";
 const ACCEPTED: u16 = 202;
 
 fn core_with_the_game() -> FakeCoreApi {
@@ -53,11 +54,12 @@ pub fn core_app(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
     let core = core_with_the_game();
     let api: Arc<dyn CoreApi> = Arc::new(core.clone());
     let wired = Arc::get_mut(&mut services).unwrap();
+    wired.saved = in_memory_settings();
     wired.starts = Starts::new(
         api.clone(),
         wired.host.clone(),
         wired.arrows.clone(),
-        in_memory_settings(),
+        wired.saved.clone(),
         wired.queries.clone(),
         Arc::new(NoRelease),
         KeychainLimits::default(),
@@ -81,6 +83,10 @@ pub fn keep(
             namespace: (*namespace).into(),
             name: name_in(namespace).into(),
             parent: parent.map(Into::into),
+            extends: parent.map(|app| Extends {
+                namespace: bare_namespace(app).into(),
+                extension_type: EXTENSION_TYPE.into(),
+            }),
             ..ArrowCatalogRecord::default()
         })
         .collect();

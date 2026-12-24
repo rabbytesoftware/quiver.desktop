@@ -19,6 +19,7 @@ pub mod library;
 pub mod measured_banner;
 pub mod recommended;
 pub mod remote;
+pub mod removal;
 pub mod search;
 pub mod settings;
 #[cfg(test)]

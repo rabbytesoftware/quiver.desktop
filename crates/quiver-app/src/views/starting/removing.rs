@@ -8,7 +8,9 @@ use quiver_state::extensions::removal_question;
 use super::answers::show_failure;
 use crate::bridge::spawn_action;
 use crate::model::{AppModel, Route};
+use crate::views::removal;
 
+#[derive(Clone)]
 struct Removal {
     host: String,
     arrow: String,
@@ -45,6 +47,17 @@ impl Removal {
         });
     }
 
+    fn uninstall(
+        self,
+        model: &AppModel,
+        cx: &mut Context<AppModel>,
+    ) {
+        let remove = |starts: Starts, host: String, namespace: String| async move {
+            TryFailure::of_removal(&starts.uninstall(&host, &namespace).await)
+        };
+        self.send(model, remove, cx);
+    }
+
     fn ended(
         self,
         model: &mut AppModel,
@@ -71,14 +84,16 @@ pub(super) fn uninstall(
     cx: &mut App,
 ) {
     app.update(cx, |model, cx| {
+        let removal = Removal::new(model, namespace, Tried::Uninstall);
         let question = removal_question(&model.services.arrows.entries(), namespace);
-        if question.is_needed() {
-            return model.open_arrow(namespace, None, cx);
+        if !question.is_needed() {
+            return removal.uninstall(model, cx);
         }
-        let remove = |starts: Starts, host: String, namespace: String| async move {
-            TryFailure::of_removal(&starts.uninstall(&host, &namespace).await)
+        let app = cx.entity();
+        let on_yes = move |cx: &mut App| {
+            app.update(cx, |model, cx| removal.clone().uninstall(model, cx));
         };
-        Removal::new(model, namespace, Tried::Uninstall).send(model, remove, cx);
+        removal::open(model, question, on_yes, cx);
     });
 }
 
@@ -100,15 +115,11 @@ mod tests {
     use gpui::TestAppContext;
     use quiver_state::arrow_details::ArrowActionKind;
     use quiver_state::core_api::Method;
-    use quiver_state::domain::{ArrowState, RuntimeUpdate};
-    use quiver_state::persistence::ArrowCatalogRecord;
 
     use super::*;
     use crate::views::starting::run;
     use crate::views::starting::testing::{core_app, wait_for, GAME, UNINSTALL_GAME};
 
-    const APP: &str = "github.com/char2cs/crowbar";
-    const JIRA: &str = "github.com/acme/crowbar-jira@stable";
     const GAME_PATH: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
 
     #[gpui::test]
@@ -155,30 +166,5 @@ mod tests {
             removal.ended(model, refused, cx);
             assert_eq!(model.route(), &Route::Home);
         });
-    }
-
-    #[gpui::test]
-    fn uninstalling_an_app_with_extensions_opens_its_page(cx: &mut TestAppContext) {
-        let (app, core) = core_app(cx);
-        let owned = format!("{APP}@stable");
-        app.update(cx, |model, _| {
-            let row = |namespace: &str, parent: Option<String>| ArrowCatalogRecord {
-                namespace: namespace.into(),
-                parent,
-                ..ArrowCatalogRecord::default()
-            };
-            let arrows = &model.services.arrows;
-            arrows.show_rows(&[row(&owned, None), row(JIRA, Some(owned.clone()))]);
-            arrows.seed_initial_state(RuntimeUpdate {
-                namespace: JIRA.into(),
-                state: ArrowState::Ready,
-                ..RuntimeUpdate::default()
-            });
-        });
-        cx.update(|cx| run(&app, &owned, ArrowActionKind::Uninstall, cx));
-        app.read_with(cx, |model, _| {
-            assert_eq!(model.route(), &Route::arrow(owned))
-        });
-        assert_eq!(core.calls(), []);
     }
 }
