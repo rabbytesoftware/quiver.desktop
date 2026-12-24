@@ -1,8 +1,11 @@
-WORKING lists done d22354a4
-2026-12-24T18:43:56Z
+WORKING J6 to J19
+2026-12-24T19:04:05Z
 
 ## Open questions
-- `crates/quiver-ui/src/tiles/large/large_card.rs`, `DESCRIPTION_LINES`: a description of more than two rows still ends in "…" after the second. It did so before, on purpose, and on every large card. I read "neither is cut" as: neither lies over the other. I would keep the two rows. Keep?
+None. The two rows of a description stay, as answered.
+
+## J6 to J19
+Written and pushed; the full checks and a second reading are running. Nothing merged yet.
 
 ## Report
 - J1: was already in 80ff2d46 (0ba53123): `answered` is a function of its own, the closure of `spawn_action` only calls it. Nothing changed.
