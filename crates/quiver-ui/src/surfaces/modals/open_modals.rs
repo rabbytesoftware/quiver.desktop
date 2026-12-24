@@ -46,6 +46,7 @@ fn give_the_top_one_the_keyboard(
     let Some(mut modals) = cx.default_global::<OpenModals>().windows.remove(&id) else {
         return;
     };
+    modals.forget_a_field_of_the_first_one(window);
     if let Some(top) = modals.end_the_frame() {
         top.take_the_keyboard(window, cx);
     }

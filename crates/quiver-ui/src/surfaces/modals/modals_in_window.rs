@@ -2,6 +2,9 @@ use gpui::{App, FocusHandle, WeakFocusHandle, Window};
 
 use crate::surfaces::modals::open_modal::OpenModal;
 
+const TOOK_IT_ITSELF: &str =
+    "a dialog gave the keyboard to its field before it was drawn: name the field with first_focus";
+
 #[derive(Default)]
 pub(crate) struct ModalsInWindow {
     pub this_frame: Vec<OpenModal>,
@@ -14,6 +17,25 @@ impl ModalsInWindow {
         Self {
             before: focused.map(|focused| focused.downgrade()),
             ..Self::default()
+        }
+    }
+
+    pub(crate) fn forget_a_field_of_the_first_one(
+        &mut self,
+        window: &Window,
+    ) {
+        if !self.last_frame.is_empty() {
+            return;
+        }
+        let before = self.before.as_ref().and_then(WeakFocusHandle::upgrade);
+        let is_inside = |modal: &OpenModal| {
+            let before = before.as_ref();
+            before.is_some_and(|before| modal.popup.contains(before, window))
+        };
+        let is_its_own = self.this_frame.iter().any(is_inside);
+        debug_assert!(!is_its_own, "{TOOK_IT_ITSELF}");
+        if is_its_own {
+            self.before = None;
         }
     }
 

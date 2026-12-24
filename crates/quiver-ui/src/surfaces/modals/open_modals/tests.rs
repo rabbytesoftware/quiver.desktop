@@ -200,6 +200,20 @@ fn a_keyboard_that_has_moved_on_stays_there(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+#[should_panic(expected = "name the field with first_focus")]
+fn a_dialog_that_takes_the_keyboard_before_it_is_drawn_is_told_of(cx: &mut TestAppContext) {
+    install(cx);
+    let (asking, cx) = asking(cx);
+    asking.update_in(cx, |asking, window, cx| {
+        let field = asking.focus_of(LOWER[0], cx).unwrap();
+        window.focus(&field);
+        asking.lower = Lower::Open;
+        cx.notify();
+    });
+    cx.run_until_parked();
+}
+
+#[gpui::test]
 fn a_dialog_without_its_first_field_has_the_keyboard_itself(cx: &mut TestAppContext) {
     install(cx);
     let (asking, cx) = asking(cx);
