@@ -1,5 +1,5 @@
-WORKING 41 42
-2026-12-24T20:26:32Z
+WORKING 41 42 done 3f2a1db6, checks
+2026-12-24T20:27:48Z
 
 # Report
 
@@ -71,7 +71,11 @@ What was written for 13 (`cb4e350a`) and for the way of 19:07Z (`3ad157bc`) is o
 - 40: `CardGrid` and the rows of the sidebar draw what has the keyboard with the ones before and after it, in the order of the list. Tested with the list scrolled away below and above, then Tab and Shift+Tab. No other list keeps its holder.
 - The decision log says why a second Enter presses the opener again, and what a held Enter does on X11.
 
-## Checks on 5f001728
+**After the notes of 20:25Z** (`3f2a1db6`)
+- 41: `docs/e2e.md` names `collection.unfollow` with `checked`, and the ids of an extension's buttons in an arrow's settings, which had never stood there. No scenario of `crates/quiver-e2e` uses a changed id.
+- 42: the test goes on: Enter twice leaves Settings open, then Escape and Tab lead to Inspect, and nothing was installed.
+
+## Checks on 3f2a1db6
 - `cargo fmt --all --check`: passed
 - `xvfb-run -a cargo test --workspace --no-fail-fast`: 2767 passed, 0 failed, 1 ignored
 - `cargo clippy --workspace --all-targets -- -D warnings`: passed
