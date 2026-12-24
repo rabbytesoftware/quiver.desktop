@@ -35,6 +35,15 @@ impl State {
         }
     }
 
+    pub fn tell_visible(
+        &self,
+        message: HostToWindow,
+    ) {
+        if let Some(visible) = self.registry.visible() {
+            self.tell(visible, message);
+        }
+    }
+
     pub fn close_window(
         &mut self,
         namespace: &str,

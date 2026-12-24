@@ -25,28 +25,44 @@ impl Pump {
     pub async fn run(mut self) {
         let mut answering = JoinSet::new();
         let ended = loop {
-            let message = tokio::select! {
-                message = self.from_helper.recv() => message,
-                Some(json) = self.to_page.recv() => {
-                    self.to_helper.send(HostToWindow::Deliver { json }).ok();
-                    continue;
-                }
+            let ended = tokio::select! {
+                message = self.from_helper.recv() => self.hear(message, &mut answering),
+                Some(json) = self.to_page.recv() => self.deliver(json),
             };
-            match message {
-                Some(WindowToHost::Ready) => {
-                    log::debug!("arrow page for {} is ready", self.namespace);
-                }
-                Some(WindowToHost::Shim { json }) => self.sockets.handle(&json),
-                Some(WindowToHost::ProtocolRequest(request)) => {
-                    answering.spawn(self.answer(request));
-                }
-                Some(WindowToHost::Failed) => break self.failed(),
-                Some(WindowToHost::Closed) | None => break self.closed(),
+            if let Some(ended) = ended {
+                break ended;
             }
         };
         if let Some(inner) = self.inner.upgrade() {
             inner.window_gone(self.generation, ended);
         }
+    }
+
+    fn hear(
+        &mut self,
+        message: Option<WindowToHost>,
+        answering: &mut JoinSet<()>,
+    ) -> Option<WindowEvent> {
+        match message {
+            Some(WindowToHost::Ready) => {
+                log::debug!("arrow page for {} is ready", self.namespace);
+            }
+            Some(WindowToHost::Shim { json }) => self.sockets.handle(&json),
+            Some(WindowToHost::ProtocolRequest(request)) => {
+                answering.spawn(self.answer(request));
+            }
+            Some(WindowToHost::Failed) => return Some(self.failed()),
+            Some(WindowToHost::Closed) | None => return Some(self.closed()),
+        }
+        None
+    }
+
+    fn deliver(
+        &self,
+        json: String,
+    ) -> Option<WindowEvent> {
+        self.to_helper.send(HostToWindow::Deliver { json }).ok();
+        None
     }
 
     fn answer(

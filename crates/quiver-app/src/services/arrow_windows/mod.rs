@@ -75,11 +75,7 @@ impl ArrowWindows {
         let previous = state.registry.visible().map(str::to_owned);
         let shown = state.registry.show(namespace);
         if let Some(previous) = previous.filter(|p| p != namespace) {
-            if let Some(window) = state.windows.get(&previous) {
-                let _ = window
-                    .to_helper
-                    .send(HostToWindow::Visible { visible: false });
-            }
+            state.tell(&previous, HostToWindow::Visible { visible: false });
         }
         for evicted in &shown.evicted {
             if state.close_window(evicted) {
@@ -88,11 +84,9 @@ impl ArrowWindows {
                 });
             }
         }
-        let covered = state.covered;
-        if let Some(window) = state.windows.get(namespace) {
-            let _ = window
-                .to_helper
-                .send(HostToWindow::Visible { visible: !covered });
+        let visible = !state.covered;
+        if state.windows.contains_key(namespace) {
+            state.tell(namespace, HostToWindow::Visible { visible });
             return Ok(());
         }
 
@@ -105,7 +99,6 @@ impl ArrowWindows {
             state.registry.stop(namespace);
             return Err(error);
         }
-        let visible = !state.covered;
         state.tell(namespace, HostToWindow::Visible { visible });
         Ok(())
     }
@@ -184,15 +177,7 @@ impl ArrowWindows {
 
     pub fn hide(&self) {
         let mut state = self.inner.state();
-        if let Some(window) = state
-            .registry
-            .visible()
-            .and_then(|visible| state.windows.get(visible))
-        {
-            let _ = window
-                .to_helper
-                .send(HostToWindow::Visible { visible: false });
-        }
+        state.tell_visible(HostToWindow::Visible { visible: false });
         state.registry.hide();
     }
 
@@ -205,15 +190,7 @@ impl ArrowWindows {
             return;
         }
         state.covered = covered;
-        if let Some(window) = state
-            .registry
-            .visible()
-            .and_then(|visible| state.windows.get(visible))
-        {
-            let _ = window
-                .to_helper
-                .send(HostToWindow::Visible { visible: !covered });
-        }
+        state.tell_visible(HostToWindow::Visible { visible: !covered });
     }
 
     pub fn set_bounds(
@@ -226,9 +203,7 @@ impl ArrowWindows {
             return;
         }
         state.bounds.insert(namespace.to_owned(), bounds);
-        if let Some(window) = state.windows.get(namespace) {
-            let _ = window.to_helper.send(HostToWindow::Bounds(bounds));
-        }
+        state.tell(namespace, HostToWindow::Bounds(bounds));
     }
 
     pub fn reload(
@@ -237,9 +212,7 @@ impl ArrowWindows {
     ) {
         let mut state = self.inner.state();
         state.registry.reload(namespace);
-        if let Some(window) = state.windows.get(namespace) {
-            let _ = window.to_helper.send(HostToWindow::Reload);
-        }
+        state.tell(namespace, HostToWindow::Reload);
     }
 
     pub fn stop(
