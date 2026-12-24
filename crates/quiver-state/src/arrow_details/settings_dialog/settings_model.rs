@@ -9,7 +9,7 @@ use crate::i18n::Translator;
 pub struct SettingsModel {
     pub sections: Vec<SettingsSection>,
     pub info: Vec<InfoLine>,
-    pub management: Option<Management>,
+    pub management: Vec<Management>,
     pub has_allowed: bool,
     pub extensions: Vec<ExtensionLine>,
     pub used_by: Vec<DependencyLine>,
@@ -27,7 +27,7 @@ impl SettingsModel {
         Self {
             sections: settings_sections(detail, entries),
             info: InfoLine::all_of(detail, usage),
-            management: Management::of(detail, job, entries),
+            management: Management::all_of(detail, job, entries),
             has_allowed: input.has_allowed,
             extensions: ExtensionLine::all_of(input, tr),
             used_by: DependencyLine::used_by(detail, entries),

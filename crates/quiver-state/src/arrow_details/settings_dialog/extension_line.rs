@@ -1,9 +1,10 @@
 use super::SettingsInput;
 use crate::arrow_details::banner::Action;
+use crate::arrow_details::live::with_live;
 use crate::arrow_details::page::refusal_of_a_row;
-use crate::arrow_details::removal::{offered_removal_of_a_row, Removal};
+use crate::arrow_details::removal::{offered_removals, Removal};
 use crate::arrow_details::status::{compute_status, RunState};
-use crate::domain::ArrowEntry;
+use crate::domain::{ArrowDetail, ArrowEntry};
 use crate::extensions::{extensions_of, ExtensionRow};
 use crate::i18n::{Key, Translator};
 
@@ -25,6 +26,14 @@ fn state_of(entry: &ArrowEntry) -> Option<Key> {
     (!goes_without_saying).then(|| compute_status(state, true, false).label)
 }
 
+fn can_uninstall(entry: &ArrowEntry) -> bool {
+    let named = ArrowDetail {
+        namespace: entry.namespace.clone(),
+        ..ArrowDetail::default()
+    };
+    offered_removals(&with_live(named, Some(entry)), None).contains(&Removal::Uninstall)
+}
+
 impl ExtensionLine {
     fn new(
         entry: ArrowEntry,
@@ -44,7 +53,7 @@ impl ExtensionLine {
         }
         let row = ExtensionRow::of(entry);
         Self {
-            can_uninstall: offered_removal_of_a_row(&row.entry, None) == Some(Removal::Uninstall),
+            can_uninstall: can_uninstall(&row.entry),
             state: state_of(&row.entry),
             entry: row.entry,
             button: row.button,

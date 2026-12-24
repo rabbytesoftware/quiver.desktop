@@ -14,6 +14,7 @@ use super::testing::{
 };
 use super::*;
 use crate::views::arrow_page::testing::{follow, path_of, serve, shown, shown_saving, Rig};
+use crate::views::removal::CONFIRM;
 use crate::views::starting::testing::{
     press, press_key, wait_for, PicksTheLast, GAME, UNINSTALL_GAME,
 };
@@ -27,6 +28,7 @@ const UPDATE_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/update"
 const WITH_MAPS: [(&str, Option<&str>); 2] = [(GAME, None), (MAPS, Some(GAME))];
 
 const UNINSTALL: &str = "arrow.settings.uninstall";
+const REMOVE: &str = "arrow.settings.remove";
 const ROW_OF_MAPS: &str = "arrow.settings.uninstall.github.com/acme/maps@stable";
 
 fn becomes(
@@ -107,13 +109,25 @@ async fn uninstall_closes_the_dialog_and_is_sent(cx: &mut TestAppContext) {
 async fn an_arrow_that_is_not_installed_leaves_the_library_from_the_dialog(
     cx: &mut TestAppContext
 ) {
-    const REMOVE: &str = "arrow.settings.remove";
     let absent = json!({"state": "absent", "installed_at": null});
     let mut rig = shown(&ALONE, absent, cx).await;
     becomes(&rig, ArrowState::Absent);
     turn_to(&mut rig, SettingsSection::General);
     press(rig.window, REMOVE);
     assert!(!is_open(&rig));
+    assert_eq!(rig.core.calls_to(Method::Delete, &path_of(GAME)), 0);
+    press(rig.window, CONFIRM);
+    rig.core.wait_call(Method::Delete, &path_of(GAME)).await;
+}
+
+#[gpui::test]
+async fn an_arrow_that_cannot_be_uninstalled_can_be_removed(cx: &mut TestAppContext) {
+    let stuck = json!({"last_return": {"method": "_uninstall", "outcome": "failed"}});
+    let mut rig = shown(&ALONE, stuck, cx).await;
+    turn_to(&mut rig, SettingsSection::General);
+    assert!(rig.window.debug_bounds(UNINSTALL).is_some());
+    press(rig.window, REMOVE);
+    press(rig.window, CONFIRM);
     rig.core.wait_call(Method::Delete, &path_of(GAME)).await;
 }
 
@@ -154,7 +168,8 @@ async fn remove_from_library_empties_the_keychain(cx: &mut TestAppContext) {
     let (rig, _listeners) = with_a_secret("absent", &secrets, cx).await;
     rig.core
         .route_status(Method::Delete, &path_of(GAME), 204, None);
-    press(rig.window, "arrow.settings.remove");
+    press(rig.window, REMOVE);
+    press(rig.window, CONFIRM);
     rig.core.wait_call(Method::Delete, &path_of(GAME)).await;
     let library = rig.core.wait_stream("/v0/arrow", 0).await;
     let saved = settings_of(&rig);
@@ -201,7 +216,8 @@ async fn an_arrow_installed_behind_the_open_dialog_is_not_removed(cx: &mut TestA
     becomes(&rig, ArrowState::Absent);
     turn_to(&mut rig, SettingsSection::General);
     serve(&rig.core, GAME, json!({}));
-    press(rig.window, "arrow.settings.remove");
+    press(rig.window, REMOVE);
+    press(rig.window, CONFIRM);
     let tries = rig
         .app
         .read_with(rig.window, |model, _| model.services.starts.tries().clone());

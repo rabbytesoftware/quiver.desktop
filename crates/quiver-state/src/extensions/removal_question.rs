@@ -9,6 +9,6 @@ pub struct RemovalQuestion {
 
 impl RemovalQuestion {
     pub fn is_needed(&self) -> bool {
-        !self.extensions.is_empty()
+        self.removal == Removal::RemoveFromLibrary || !self.extensions.is_empty()
     }
 }

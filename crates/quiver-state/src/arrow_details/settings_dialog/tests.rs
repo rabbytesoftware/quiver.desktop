@@ -144,24 +144,27 @@ fn an_arrow_another_installed_one_needs_cannot_be_uninstalled() {
         ..game(S::Ready)
     };
     for (state, used_by, is_possible) in [(S::Ready, 1, false), (S::Absent, 0, true)] {
-        let management = Management::of(&docker, None, &[entry(GAME, "Game", state)]);
+        let management = Management::all_of(&docker, None, &[entry(GAME, "Game", state)]);
         assert_eq!(
             management,
-            Some(Management {
+            [Management {
                 removal: Removal::Uninstall,
                 used_by,
-            })
+            }]
         );
-        assert_eq!(management.map(Management::is_possible), Some(is_possible));
+        assert_eq!(management[0].is_possible(), is_possible);
     }
     let kept = ArrowDetail {
         state: S::Absent,
         ..docker
     };
-    let leaving = Management::of(&kept, None, &[entry(GAME, "Game", S::Ready)]).unwrap();
-    assert_eq!(leaving.removal, Removal::RemoveFromLibrary);
-    assert!(leaving.is_possible());
-    assert_eq!(Management::of(&game(S::Running), None, &[]), None);
+    let leaving = Management {
+        removal: Removal::RemoveFromLibrary,
+        used_by: 0,
+    };
+    let read = Management::all_of(&kept, None, &[entry(GAME, "Game", S::Ready)]);
+    assert_eq!(read, [leaving]);
+    assert_eq!(Management::all_of(&game(S::Running), None, &[]), []);
 }
 
 fn lines(
@@ -195,7 +198,7 @@ fn an_extension_offers_what_its_state_allows() {
     };
     for (row, button, can_uninstall, state) in [
         (theme(S::Absent), Some(Action::Install), false, None),
-        (half_installed, Some(Action::Install), true, None),
+        (half_installed, Some(Action::Install), false, None),
         (theme(S::Outdated), Some(Action::Update), true, None),
         (theme(S::Ready), None, true, None),
         (

@@ -114,15 +114,17 @@ impl SettingsDialog {
                 .control(mono_value(line.value.clone(), palette))
                 .drawn(palette)
         });
-        let removal = model
+        let removals: Vec<Div> = model
             .management
-            .map(|management| self.removal_row(name, management, tr, palette, cx));
+            .iter()
+            .map(|management| self.removal_row(name, *management, tr, palette, cx))
+            .collect();
         let consent = model.has_allowed.then(|| self.consent_row(tr, palette, cx));
         let heading = match has_info {
             true => next_heading(tr.t(keys::MANAGE), palette),
             false => first_heading(tr.t(keys::MANAGE), palette),
         };
-        let has_management = consent.is_some() || removal.is_some();
+        let has_management = consent.is_some() || !removals.is_empty();
         div()
             .when(has_info, |body| {
                 body.child(first_heading(tr.t(keys::DETAILS), palette))
@@ -130,6 +132,6 @@ impl SettingsDialog {
             .children(info)
             .when(has_management, |body| body.child(heading))
             .children(consent)
-            .children(removal)
+            .children(removals)
     }
 }

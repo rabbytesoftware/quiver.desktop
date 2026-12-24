@@ -1,6 +1,6 @@
 use quiver_core_client::NewRoute;
 
-use crate::arrow_details::removal::{offered_removal, Removal};
+use crate::arrow_details::removal::{offered_removals, Removal};
 use crate::core_api::{CoreApi, CoreApiExt};
 use crate::domain::DownloadJob;
 use crate::dto::download::{to_download_queue, DownloadQueueDto};
@@ -32,9 +32,9 @@ pub(super) async fn check_it_can_leave(
 ) -> Result<()> {
     let job = job_of(api, host, namespace).await?;
     let detail = fetch_arrow_detail(api, namespace).await?;
-    match offered_removal(&detail, job.as_ref()) {
-        Some(Removal::RemoveFromLibrary) => Ok(()),
-        Some(Removal::Uninstall) | None => Err(Error::StillInstalled),
+    match offered_removals(&detail, job.as_ref()).contains(&Removal::RemoveFromLibrary) {
+        true => Ok(()),
+        false => Err(Error::StillInstalled),
     }
 }
 

@@ -3,7 +3,7 @@ mod words;
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, App, Context, Entity, IntoElement, Render, Window};
+use gpui::{div, px, App, Context, Entity, IntoElement, Render, Window};
 use quiver_state::extensions::RemovalQuestion;
 use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
 use quiver_state::i18n::Params;
@@ -19,6 +19,7 @@ pub const REMOVAL_MODAL: &str = "removal";
 pub const CONFIRM: &str = "removal.confirm";
 const CANCEL: &str = "removal.cancel";
 const NAMES: &str = ", ";
+const BETWEEN_LINES: f32 = 8.0;
 
 type OnYes = Rc<dyn Fn(&mut App)>;
 
@@ -89,17 +90,24 @@ impl Render for RemovalDialog {
         let arrow = Params::new().with("name", self.question.arrow.as_str());
         let title = tr.t_with(words.title, &arrow);
         let names = self.question.extensions.join(NAMES);
-        let extensions = Params::new().with("extensions", names);
-        let muted = cx.quiver().palette.muted_foreground;
-        let named = div()
-            .text_color(muted)
-            .child(tr.t_with(words.extensions, &extensions));
+        let extensions = (!names.is_empty()).then(|| {
+            let named = Params::new().with("extensions", names);
+            tr.t_with(words.extensions, &named)
+        });
+        let deletes = words.deletes.map(|line| tr.t(line));
+        let said = div()
+            .flex()
+            .flex_col()
+            .gap(px(BETWEEN_LINES))
+            .text_color(cx.quiver().palette.muted_foreground)
+            .children(deletes)
+            .children(extensions);
         let app = self.app.clone();
         Dialog::new(REMOVAL_MODAL)
             .open(true)
             .on_dismiss(move |_, cx| close(&app, cx))
             .child(DialogHeader::new().child(DialogTitle::new(title.clone())))
-            .child(DialogPanel::new().child(named))
+            .child(DialogPanel::new().child(said))
             .child(
                 DialogFooter::new()
                     .child(self.cancel_button(tr.t(keys::CANCEL)))

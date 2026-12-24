@@ -42,6 +42,7 @@ pub const ROLLING: Key = Key::new("arrowDialog.rolling");
 pub const REMOVAL_TITLE: Key = Key::new("arrowDialog.removalTitle");
 pub const REMOVAL_EXTENSIONS: Key = Key::new("arrowDialog.removalExtensions");
 pub const LEAVING_TITLE: Key = Key::new("arrowDialog.leavingTitle");
+pub const LEAVING_DELETES: Key = Key::new("arrowDialog.leavingDeletes");
 pub const LEAVING_EXTENSIONS: Key = Key::new("arrowDialog.leavingExtensions");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
@@ -103,9 +104,10 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     ),
     (ROLLING, Message::Text("{name} (rolling)")),
     (REMOVAL_TITLE, Message::Text("Uninstall {name}?")),
+    (LEAVING_TITLE, Message::Text("Remove {name}?")),
     (
-        LEAVING_TITLE,
-        Message::Text("Remove {name} from your library?"),
+        LEAVING_DELETES,
+        Message::Text("Its files and saved settings will be deleted."),
     ),
     (
         LEAVING_EXTENSIONS,

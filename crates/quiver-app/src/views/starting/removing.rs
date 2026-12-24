@@ -146,16 +146,14 @@ mod tests {
         let page = Route::arrow(GAME);
         let refusal = TryFailure::Refused("another arrow needs it".into());
         for (kind, method, path) in [
-            (ArrowActionKind::Uninstall, Method::Post, UNINSTALL_GAME),
-            (
-                ArrowActionKind::RemoveFromLibrary,
-                Method::Delete,
-                GAME_PATH,
-            ),
+            (Kind::Uninstall, Method::Post, UNINSTALL_GAME),
+            (Kind::RemoveFromLibrary, Method::Delete, GAME_PATH),
         ] {
             core.route_error(method, path, 422, "another arrow needs it");
             app.update(cx, |model, cx| model.navigate(Route::Home, cx));
-            cx.update(|cx| run(&app, GAME, kind, cx));
+            app.update(cx, |model, cx| {
+                Removal::new(model, GAME, kind, AskedFrom::page_of(model)).go(model, cx);
+            });
             wait_for(&app, cx, |model| model.route() == &page).await;
             app.read_with(cx, |model, _| {
                 let failed = model.services.starts.tries().failed("local", GAME);
