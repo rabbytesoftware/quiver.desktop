@@ -1,15 +1,13 @@
 use std::io;
 use std::process::ExitStatus;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
 
 use tokio::process::{Child, Command};
 use tokio::time::sleep;
 
 use super::core_process::CoreProcess;
 use super::process::{log_end, log_output};
-
-const LOOK_AGAIN: Duration = Duration::from_millis(200);
+use super::LOOK_AGAIN;
 
 #[derive(Clone)]
 pub(super) struct RunningCore {
@@ -50,7 +48,13 @@ impl RunningCore {
 
 impl CoreProcess for RunningCore {
     fn is_running(&mut self) -> bool {
-        matches!(self.lock().try_wait(), Ok(None))
+        match self.lock().try_wait() {
+            Ok(ended) => ended.is_none(),
+            Err(error) => {
+                log::warn!("[local] whether quiver.core still runs is unknown: {error}");
+                true
+            }
+        }
     }
 
     fn kill(&mut self) {
@@ -78,7 +82,7 @@ mod tests {
         let mut command = Command::new("sh");
         command
             .args(["-c", script])
-            .stdin(Stdio::null())
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .kill_on_drop(true);
         command
@@ -86,7 +90,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_end_is_seen_while_a_child_of_the_core_keeps_its_pipes_open() {
-        let mut core = RunningCore::start(shell("sleep 30 & exit 3")).unwrap();
+        let mut core = RunningCore::start(shell("exec 3<&0; cat <&3 & exit 3")).unwrap();
         let status = core.until_ended().await.unwrap();
         assert_eq!(status.code(), Some(3));
         assert!(!core.is_running());
@@ -94,7 +98,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_core_runs_until_it_is_killed() {
-        let mut core = RunningCore::start(shell("exec cat /dev/zero")).unwrap();
+        let mut core = RunningCore::start(shell("exec cat")).unwrap();
         assert!(core.is_running());
         core.kill();
         assert_eq!(core.until_ended().await.unwrap().code(), None);

@@ -174,7 +174,8 @@ impl ConnectionManager {
         self.wishes.close();
         let _switching = self.switching.lock().await;
         self.status.end();
-        self.in_place().await.teardown().await;
+        self.in_place().await.quit().await;
+        self.local.quit().await;
     }
 }
 

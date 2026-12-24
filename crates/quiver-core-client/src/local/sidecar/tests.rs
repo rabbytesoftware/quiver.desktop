@@ -1,5 +1,5 @@
+use super::process::request_shutdown;
 use super::process::{describe_event, pump_events, read_stream, CoreEvent};
-use super::process::{health_ok, request_shutdown};
 use super::*;
 use crate::transport::WsStream;
 use crate::Error;
@@ -7,10 +7,7 @@ use ::http::{Request, Response};
 use std::result::Result;
 use std::time::Duration;
 
-mod computer;
 mod one_core_at_a_time;
-mod socket;
-mod stand_in;
 
 enum Peer {
     Healthy,
@@ -46,38 +43,18 @@ impl Transport for StubTransport {
     }
 }
 
-#[tokio::test]
-async fn a_daemon_that_answers_health_is_reported_running() {
-    assert!(health_ok(&StubTransport(Peer::Healthy)).await);
-}
-
-#[tokio::test]
-async fn an_unreachable_address_is_not_reported_running() {
-    assert!(!health_ok(&StubTransport(Peer::Absent)).await);
-}
-
 #[tokio::test(start_paused = true)]
-async fn a_daemon_that_accepts_and_never_answers_is_not_waited_for() {
-    assert!(!health_ok(&StubTransport(Peer::Hung)).await);
-}
-
-#[tokio::test]
-async fn a_process_that_is_not_quiver_core_is_not_reported_running() {
-    assert!(!health_ok(&StubTransport(Peer::AStranger)).await);
-}
-
-const TICK: Duration = Duration::from_millis(50);
-
-#[tokio::test]
-async fn a_daemon_that_accepts_shutdown_is_not_killed() {
-    assert!(request_shutdown(&StubTransport(Peer::Healthy), TICK).await);
-}
-
-#[tokio::test]
-async fn a_refused_or_unreachable_or_hung_shutdown_reports_failure() {
-    assert!(!request_shutdown(&StubTransport(Peer::AStranger), TICK).await);
-    assert!(!request_shutdown(&StubTransport(Peer::Absent), TICK).await);
-    assert!(!request_shutdown(&StubTransport(Peer::Hung), TICK).await);
+async fn what_a_core_says_is_told_from_a_refusal_and_from_silence() {
+    for (peer, reply) in [
+        (Peer::Healthy, Reply::Good),
+        (Peer::AStranger, Reply::Bad),
+        (Peer::Absent, Reply::Refused),
+        (Peer::Hung, Reply::Silent),
+    ] {
+        let peer = StubTransport(peer);
+        assert_eq!(health(&peer).await, reply);
+        assert_eq!(request_shutdown(&peer).await, reply);
+    }
 }
 
 fn described(event: CoreEvent) -> (log::Level, String) {

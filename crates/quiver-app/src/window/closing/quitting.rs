@@ -1,8 +1,31 @@
+use std::future::Future;
+
 use gpui::{AnyWindowHandle, App};
 use tokio::sync::mpsc::UnboundedReceiver;
 
+use super::open_windows::close_all;
+use crate::model::app_model;
+
 pub fn quit_soon(cx: &mut App) {
-    cx.spawn(async |cx| cx.update(|cx| cx.quit()).ok()).detach();
+    let services = app_model(cx).read(cx).services.clone();
+    let ending = services.handle().clone().spawn(async move {
+        services.shutdown_async().await;
+    });
+    leave_after(ending, |cx| cx.quit(), cx);
+}
+
+fn leave_after(
+    ending: impl Future + 'static,
+    leave: impl FnOnce(&mut App) + 'static,
+    cx: &App,
+) {
+    cx.spawn(async move |cx| {
+        end_dialogs();
+        cx.update(close_all).ok();
+        ending.await;
+        cx.update(leave).ok();
+    })
+    .detach();
 }
 
 #[cfg(target_os = "macos")]
@@ -14,6 +37,14 @@ pub(in super::super) fn end_dialogs_first() {
 
 #[cfg(not(target_os = "macos"))]
 pub(in super::super) fn end_dialogs_first() {}
+
+#[cfg(target_os = "macos")]
+fn end_dialogs() {
+    quiver_platform::macos::end_every_dialog();
+}
+
+#[cfg(not(target_os = "macos"))]
+fn end_dialogs() {}
 
 pub(in super::super) fn when_closed(
     main: AnyWindowHandle,
@@ -59,6 +90,7 @@ mod tests {
 
     use gpui::{Empty, TestAppContext};
     use tokio::sync::mpsc::unbounded_channel;
+    use tokio::sync::oneshot;
 
     use super::*;
 
@@ -82,6 +114,20 @@ mod tests {
             .unwrap();
         assert_eq!(quits.get(), 1);
         assert!(other.update(cx, |_, _, _| ()).is_ok());
+    }
+
+    #[gpui::test]
+    async fn the_windows_are_gone_before_what_ends_quiver_has_ended(cx: &mut TestAppContext) {
+        cx.add_window(|_, _| Empty);
+        let (end, ending) = oneshot::channel::<()>();
+        let (tell, left) = oneshot::channel();
+        cx.update(|cx| leave_after(ending, |_| tell.send(()).unwrap(), cx));
+        cx.run_until_parked();
+        assert_eq!(cx.windows().len(), 0);
+        assert!(!end.is_closed(), "it is still waited for");
+
+        end.send(()).unwrap();
+        left.await.unwrap();
     }
 
     #[gpui::test]

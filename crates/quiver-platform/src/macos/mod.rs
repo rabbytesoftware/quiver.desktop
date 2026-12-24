@@ -23,7 +23,7 @@ pub use host_view::HostView;
 pub use kept_view::KeptView;
 pub use load_watch::{LoadWatch, Watching};
 pub use page_holder::PageHolder;
-pub use page_ui::{PageUi, WatchingUi};
+pub use page_ui::{end_every_dialog, PageUi, WatchingUi};
 pub use presence::{Presence, Returns};
 pub use quitting::end_dialogs_before_quitting;
 pub use tone::wear_menu;

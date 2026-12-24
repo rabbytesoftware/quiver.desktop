@@ -12,6 +12,8 @@ use crate::types::{ConnectionConfig, ConnectionKind, CoreStatus, QuiverConnectio
 pub use config::LocalConfig;
 use host::transport_for;
 pub use host::LocalHost;
+#[cfg(test)]
+pub(crate) use sidecar::testing::{Computer, Socket};
 use sidecar::SidecarManager;
 
 pub(crate) fn default_config() -> ConnectionConfig {
@@ -44,6 +46,18 @@ impl LocalConnection {
     }
 }
 
+#[cfg(test)]
+impl LocalConnection {
+    pub(crate) fn on(computer: &Arc<Computer>) -> Self {
+        Self {
+            config: default_config(),
+            transport: computer.clone(),
+            sidecar: computer.sidecar(),
+            host: LocalConfig::new(None, None).host,
+        }
+    }
+}
+
 #[async_trait]
 impl QuiverConnection for LocalConnection {
     async fn start(&self) -> CoreStatus {
@@ -57,7 +71,11 @@ impl QuiverConnection for LocalConnection {
     }
 
     async fn teardown(&self) {
-        self.sidecar.reap(self.transport.as_ref()).await;
+        self.sidecar.reap(self.transport()).await;
+    }
+
+    async fn quit(&self) {
+        self.sidecar.quit(self.transport.as_ref()).await;
     }
 
     fn transport(&self) -> Arc<dyn Transport> {

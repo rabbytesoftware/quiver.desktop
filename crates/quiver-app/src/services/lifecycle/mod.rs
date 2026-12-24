@@ -259,9 +259,12 @@ impl Drop for AppServices {
             .get_mut()
             .unwrap_or_else(PoisonError::into_inner)
             .take();
-        if let Some(runtime) = runtime {
+        let Some(runtime) = runtime else {
+            return;
+        };
+        if !*self.shut_down.get_mut() {
             runtime.block_on(self.shutdown_async());
-            runtime.shutdown_background();
         }
+        runtime.shutdown_background();
     }
 }

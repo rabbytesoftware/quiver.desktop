@@ -1,6 +1,5 @@
-use tokio::sync::oneshot;
-
 use super::*;
+use crate::local::Computer;
 use crate::manager::testing::{HeldConnection, Scripted, Tick};
 
 type Switched = Result<Option<JoinHandle<()>>>;
@@ -305,67 +304,30 @@ async fn a_lost_remote_is_connected_anew_and_says_so_from_the_start() {
     assert_eq!(h.events.told()[3..], ["a", "Ready"]);
 }
 
-#[cfg(unix)]
-const A_CORE_THAT_NEVER_ANSWERS: &str = r#"
-mkdir -p "$1/.quiver" && mkfifo "$1/.quiver/alive" "$1/.quiver/never"
-cat > "$1/quiver" <<'CORE'
-#!/bin/sh
-exec 3> "$QUIVER_HOME/alive"
-echo up >&3
-exec cat "$QUIVER_HOME/never"
-CORE
-chmod +x "$1/quiver"
-"#;
-
-#[cfg(unix)]
-fn watch_the_life_of(
-    alive: std::path::PathBuf,
-    is_up: oneshot::Sender<()>,
-) -> JoinHandle<String> {
-    use std::io::{BufRead as _, BufReader, Read as _};
-
-    tokio::task::spawn_blocking(move || {
-        let mut core = BufReader::new(std::fs::File::open(alive).unwrap());
-        let mut said = String::new();
-        core.read_line(&mut said).unwrap();
-        is_up.send(()).unwrap();
-        core.read_to_string(&mut said).unwrap();
-        said
-    })
-}
-
-#[cfg(unix)]
-#[tokio::test]
-async fn a_core_started_for_a_switch_that_is_dropped_ends_with_it() {
-    let folder = tempfile::tempdir().unwrap();
-    let place = folder.path().to_str().unwrap();
-    let made = std::process::Command::new("sh")
-        .args(["-c", A_CORE_THAT_NEVER_ANSWERS, "sh", place])
-        .status();
-    assert!(made.unwrap().success());
-    let (tell, is_up) = oneshot::channel();
-    let life = watch_the_life_of(folder.path().join(".quiver/alive"), tell);
-    let h = harness(
-        StubConnection::boxed_of_kind("a", ConnectionKind::Remote),
-        None,
-    );
+#[tokio::test(start_paused = true)]
+async fn a_core_started_for_a_switch_that_is_dropped_is_asked_to_stop() {
+    let computer = Arc::new(Computer::whose_core_starts_slowly());
+    let local = LocalConnection::on(&computer);
+    let remote = StubConnection::boxed_of_kind("a", ConnectionKind::Remote);
+    let h = harness_on(remote, local.clone(), None);
     h.manager.start().await;
-    let config = LocalConfig::new(Some(place), Some(folder.path().join("quiver")));
-    let local = crate::local::LocalConnection::new(config);
     let manager = Arc::new(h.manager);
     let switching = tokio::spawn({
         let manager = Arc::clone(&manager);
         async move {
-            manager
-                .switch_to("local", async { Ok(Box::new(local) as _) })
-                .await
+            let local = async { Ok(Box::new(local) as _) };
+            manager.switch_to("local", local).await
         }
     });
-    is_up.await.unwrap();
+    while computer.counted() != [1, 0] {
+        tokio::task::yield_now().await;
+    }
 
     let back = manager.switch_to("a", never_prepared()).await;
 
     assert!(matches!(back, Ok(None)));
     assert!(is_superseded(&switching.await.unwrap()));
-    assert_eq!(life.await.unwrap(), "up\n", "its end closes the pipe");
+    let [started, asked_to_stop] = computer.counted();
+    assert_eq!((started, computer.ours().kills()), (1, 0));
+    assert!(asked_to_stop > 0);
 }

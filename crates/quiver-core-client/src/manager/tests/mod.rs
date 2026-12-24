@@ -13,6 +13,7 @@ use std::sync::Mutex;
 mod announce;
 mod crud;
 mod newest_wish;
+mod quitting;
 mod switching;
 
 struct StubConnection {
@@ -103,12 +104,24 @@ fn harness(
     active: Box<dyn QuiverConnection>,
     self_announce: Option<Arc<dyn SelfAnnounce>>,
 ) -> Harness {
+    let local = LocalConnection::new(local_config());
+    harness_on(active, local, self_announce)
+}
+
+fn local_config() -> LocalConfig {
+    LocalConfig::new(Some("/tmp/quiver-manager-tests"), None)
+}
+
+fn harness_on(
+    active: Box<dyn QuiverConnection>,
+    local: LocalConnection,
+    self_announce: Option<Arc<dyn SelfAnnounce>>,
+) -> Harness {
     let events = Arc::new(RecordingEvents::default());
     let settings = Arc::new(MemorySettingsStore::new());
     let secrets = Arc::new(MemorySecretStore::new());
-    let local = LocalConfig::new(Some("/tmp/quiver-manager-tests"), None);
     let deps = ManagerDeps {
-        local: local.clone(),
+        local: local_config(),
         settings: settings.clone(),
         secrets: secrets.clone(),
         events: events.clone(),
@@ -118,12 +131,7 @@ fn harness(
     };
     let (hand, source) = hand_ticks();
     Harness {
-        manager: ConnectionManager::with_connection(
-            active,
-            LocalConnection::new(local),
-            deps,
-            source,
-        ),
+        manager: ConnectionManager::with_connection(active, local, deps, source),
         hand,
         events,
         settings,

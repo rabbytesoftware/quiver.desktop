@@ -59,6 +59,16 @@ pub(in super::super) fn close_all_but(
     }
 }
 
+pub(super) fn close_all(cx: &mut App) {
+    for window in cx.windows() {
+        window
+            .update(cx, |_, window, cx| {
+                close_window(window, ClosedBy::Quiver, cx);
+            })
+            .ok();
+    }
+}
+
 pub(in super::super) fn remember_all(cx: &mut App) {
     for tended in all(cx) {
         tended.care.read(cx).remember();

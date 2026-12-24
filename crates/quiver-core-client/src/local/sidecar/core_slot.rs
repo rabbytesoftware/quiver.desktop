@@ -16,27 +16,18 @@ impl CoreSlot {
     }
 
     pub fn is_running(&self) -> bool {
-        Self::let_go_if_ended(&mut self.lock())
+        self.lock().as_mut().is_some_and(|core| core.is_running())
     }
 
-    pub fn take(&self) -> Option<Box<dyn CoreProcess>> {
-        let mut core = self.lock();
-        Self::let_go_if_ended(&mut core);
-        core.take()
+    pub fn take_if_running(&self) -> Option<Box<dyn CoreProcess>> {
+        let mut core = self.lock().take()?;
+        core.is_running().then_some(core)
     }
 
     pub fn kill(&self) {
         if let Some(core) = self.lock().as_mut() {
             core.kill();
         }
-    }
-
-    fn let_go_if_ended(slot: &mut Option<Box<dyn CoreProcess>>) -> bool {
-        let is_running = slot.as_mut().is_some_and(|core| core.is_running());
-        if !is_running {
-            *slot = None;
-        }
-        is_running
     }
 
     fn lock(&self) -> MutexGuard<'_, Option<Box<dyn CoreProcess>>> {

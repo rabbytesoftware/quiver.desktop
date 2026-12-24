@@ -387,7 +387,7 @@ The layers go one way: `services`, then `window`, then `menu`, then `arrow_windo
 menu: a page asks through a channel, and a native menu is given its light or dark by the caller.
 
 `quiver-platform` holds what touches AppKit, X11 or Win32 and has no GPUI (`macos/`, `linux/`, `windows/`). `quiver-app`
-touches a system directly in four places, because each needs a type of wry, muda or GTK:
+touches a system directly in five places, because each needs a type of wry, muda or GTK:
 
 - `embedded/parent/x11_lookup.rs`: Xlib, to find a window of this process.
 - `embedded/native/windows.rs`: WebView2, for the shortcuts, for a page that closes itself, to hear a page's

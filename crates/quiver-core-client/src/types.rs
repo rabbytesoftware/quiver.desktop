@@ -55,6 +55,9 @@ pub trait EventSink: Send + Sync + 'static {
 pub trait QuiverConnection: Send + Sync {
     async fn start(&self) -> CoreStatus;
     async fn teardown(&self);
+    async fn quit(&self) {
+        self.teardown().await;
+    }
     fn transport(&self) -> Arc<dyn Transport>;
     fn config(&self) -> &ConnectionConfig;
 }
