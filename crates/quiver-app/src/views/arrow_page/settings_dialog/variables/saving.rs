@@ -58,10 +58,10 @@ impl VariablesSection {
         };
         let (app, name) = (arrow.app().clone(), detail.name.clone());
         let model = app.read(cx);
-        let settings = model.services.saved.clone();
-        let (host, namespace) = (self.host.clone(), detail.namespace.clone());
+        let saved = &model.services.saved;
+        let saving = saved.start_saving(&self.host, &detail.namespace);
         let changes = self.draft.changes();
-        let work = async move { SavedChanges::write(&settings, &host, &namespace, changes).await };
+        let work = async move { SavedChanges::write(&saving, changes).await };
         let writing = model.handle().spawn(work);
         self.is_saving = true;
         cx.notify();

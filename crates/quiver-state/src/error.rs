@@ -36,6 +36,8 @@ pub enum Error {
     Superseded,
     #[error("the host was removed")]
     HostRemoved,
+    #[error("the arrow was removed or switched to another version")]
+    ArrowGone,
 }
 
 impl Error {

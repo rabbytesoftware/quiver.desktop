@@ -75,7 +75,7 @@ type Change = fn(&SavedSettings) -> crate::Result<()>;
 #[test]
 fn a_secret_cleared_or_removed_while_it_is_written_does_not_come_back() {
     let changes: [Change; 3] = [
-        |saved| saved.put(&secret(GAME, "TOKEN"), NOTHING),
+        |saved| saved.put(&hold(&saved.writing), &secret(GAME, "TOKEN"), NOTHING),
         |saved| saved.forget(HOST, GAME),
         |saved| saved.keep_library(HOST, &library(&[OTHER]), &[]),
     ];
@@ -97,7 +97,7 @@ fn of_two_secrets_written_at_once_the_newer_one_stays() {
     let rig = rig();
     let saved = rig.saved.clone();
     let newer = move || {
-        let save = async { saved.store_secret(&secret(GAME, "TOKEN"), "newer").await };
+        let save = async { saved.save(HOST, GAME, &token(), "newer").await };
         tokio::runtime::Handle::current().block_on(save).unwrap();
     };
     rig.secrets.before_next_use(newer);
