@@ -1,3 +1,5 @@
+use super::share::Share;
+
 const STACKED_UNTIL: f32 = 760.0;
 const TIGHT_UNTIL: f32 = 900.0;
 const BANNER_SHARE: f32 = 0.56;
@@ -37,21 +39,6 @@ const DOWNLOAD_TITLE: Share = Share {
     least: 24.0,
     most: 36.0,
 };
-
-struct Share {
-    of_width: f32,
-    least: f32,
-    most: f32,
-}
-
-impl Share {
-    fn of(
-        &self,
-        width: f32,
-    ) -> f32 {
-        (width * self.of_width).clamp(self.least, self.most)
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LargeCardFit {
