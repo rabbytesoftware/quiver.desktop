@@ -1,6 +1,13 @@
 //! The full Library view that "View all N arrows" on Home leads to (port of `src/features/library`),
 //! with the new design's All / Running / Updates chips.
 
+mod library_arrow;
+pub mod merging;
+pub mod placement;
+pub mod tree;
+
+pub use library_arrow::LibraryArrow;
+
 use crate::arrow_details::RunState;
 use crate::domain::{is_quiver_own_component, ArrowEntry};
 use crate::i18n::{en::design, Key};
@@ -27,6 +34,18 @@ impl LibraryFilter {
             Self::Updates => design::LIBRARY_FILTER_UPDATES,
         }
     }
+
+    fn keeps(
+        self,
+        arrow: &ArrowEntry,
+        updates: &[String],
+    ) -> bool {
+        match self {
+            Self::All => true,
+            Self::Running => RunState::from(arrow.state) == RunState::Running,
+            Self::Updates => updates.contains(&arrow.namespace),
+        }
+    }
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -37,57 +56,34 @@ pub struct LibraryModel {
     pub shown: Vec<ArrowEntry>,
 }
 
-/// `updates` is the set of namespaces with a newer release known to the client; the entry itself does not
-/// carry that, so the view layer passes what it already knows.
 pub fn build_library(
-    arrows: &[ArrowEntry],
+    arrows: &[LibraryArrow],
     updates: &[String],
     show_self_components: bool,
     filter: LibraryFilter,
 ) -> LibraryModel {
     let mut all: Vec<&ArrowEntry> = arrows
         .iter()
-        .filter(|a| show_self_components || !is_quiver_own_component(&a.namespace))
+        .filter(|arrow| !arrow.is_extension())
+        .map(|arrow| &arrow.entry)
+        .filter(|arrow| show_self_components || !is_quiver_own_component(&arrow.namespace))
         .collect();
-    all.sort_by(|a, b| {
-        a.name
-            .to_lowercase()
-            .cmp(&b.name.to_lowercase())
-            .then_with(|| a.name.cmp(&b.name))
-    });
-
-    let running = |a: &&ArrowEntry| RunState::from(a.state) == RunState::Running;
-    let update = |a: &&ArrowEntry| updates.contains(&a.namespace);
-    let counts = [
-        (LibraryFilter::All, all.len()),
-        (
-            LibraryFilter::Running,
-            all.iter().copied().filter(running).count(),
-        ),
-        (
-            LibraryFilter::Updates,
-            all.iter().copied().filter(update).count(),
-        ),
-    ];
-    let shown = all
-        .iter()
-        .copied()
-        .filter(|a| match filter {
-            LibraryFilter::All => true,
-            LibraryFilter::Running => running(a),
-            LibraryFilter::Updates => update(a),
-        })
-        .map(Clone::clone)
-        .collect();
+    all.sort_by_key(|arrow| (arrow.name.to_lowercase(), arrow.name.clone()));
+    let kept = |filter: LibraryFilter| {
+        all.iter()
+            .copied()
+            .filter(move |arrow| filter.keeps(arrow, updates))
+    };
     LibraryModel {
         total: all.len(),
-        counts,
-        shown,
+        counts: FILTERS.map(|filter| (filter, kept(filter).count())),
+        shown: kept(filter).cloned().collect(),
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::library_arrow::fixtures::{entry, extension};
     use super::*;
     use crate::domain::ArrowState;
 
@@ -95,25 +91,15 @@ mod tests {
         ns: &str,
         name: &str,
         state: ArrowState,
-    ) -> ArrowEntry {
+    ) -> LibraryArrow {
         ArrowEntry {
-            namespace: ns.into(),
-            name: name.into(),
-            description: String::new(),
-            tags: vec![],
-            icon: None,
-            banner: None,
-            version: "1".into(),
             state,
-            active_run: None,
-            last_return: None,
-            last_used_at: None,
-            origin: None,
-            confidence: None,
+            ..entry(ns, name)
         }
+        .into()
     }
 
-    fn library() -> Vec<ArrowEntry> {
+    fn library() -> Vec<LibraryArrow> {
         vec![
             arrow("b", "bravo", ArrowState::Running),
             arrow("a", "Alpha", ArrowState::Ready),
@@ -144,6 +130,26 @@ mod tests {
         assert_eq!(running.total, 3);
         let updates = build_library(&library(), &["c".into()], true, LibraryFilter::Updates);
         assert_eq!(updates.shown[0].name, "Charlie");
+    }
+
+    #[test]
+    fn extensions_are_left_to_the_pages_of_their_apps() {
+        let arrows = [
+            arrow("app", "App", ArrowState::Ready),
+            extension("theme", "app", Some("app")),
+        ];
+        assert_eq!(
+            build_library(&arrows, &[], true, LibraryFilter::All),
+            LibraryModel {
+                total: 1,
+                counts: [
+                    (LibraryFilter::All, 1),
+                    (LibraryFilter::Running, 0),
+                    (LibraryFilter::Updates, 0),
+                ],
+                shown: vec![entry("app", "App")],
+            }
+        );
     }
 
     #[test]

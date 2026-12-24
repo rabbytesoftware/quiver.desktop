@@ -19,6 +19,7 @@ use crate::{Error, Result};
 /// File names the Tauri app used, under [`crate::AppPaths::data_dir`].
 pub const CONNECTIONS_FILE: &str = "connections.json";
 pub const DEVICE_FILE: &str = "device.json";
+pub const LIBRARY_FILE: &str = "library.json";
 /// Key of the saved remote connections inside [`CONNECTIONS_FILE`].
 pub const CONNECTIONS_KEY: &str = "connections";
 /// Key of this installation's pairing id inside [`DEVICE_FILE`].
@@ -201,6 +202,25 @@ mod tests {
             Err(Error::Value { .. })
         ));
         assert_eq!(store.get_or_none::<Vec<i32>>("k"), None);
+    }
+
+    #[test]
+    fn the_library_file_keeps_one_value_for_each_host() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(LIBRARY_FILE);
+        let store = SettingsStore::open(&path).unwrap();
+        store.set("local", &"a").unwrap();
+        store.set("home-lab", &"b").unwrap();
+
+        let written: BTreeMap<String, String> =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(
+            written,
+            BTreeMap::from([
+                ("local".to_owned(), "a".to_owned()),
+                ("home-lab".to_owned(), "b".to_owned()),
+            ])
+        );
     }
 
     #[test]

@@ -5,10 +5,14 @@
 //! hover Start button top-right. A tile renders what [`TileModel`] says and decides nothing.
 
 mod badge;
+mod marks;
 mod model;
 mod sources;
 
 pub use badge::{badge_for, BadgePolicy, TileBadge, TileBadgeKind};
+pub use marks::{
+    AcceptedType, ExtensionOf, Marks, MarksBook, PlatformFamily, PlatformMark, TileCorner,
+};
 pub use model::{
     build_tile, hue_for, os_families, DrawnArt, HoverContent, RevealFacts, TileAction, TileArt,
     TileInput, TileKind, TileModel,

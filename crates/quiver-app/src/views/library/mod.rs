@@ -5,7 +5,7 @@ use gpui::prelude::*;
 use gpui::{div, Context, Entity, Render, Window};
 use quiver_state::domain::ArrowState;
 use quiver_state::i18n::en::{app, home, library as keys, search, sidebar};
-use quiver_state::library::{build_library, LibraryFilter};
+use quiver_state::library::{build_library, LibraryArrow, LibraryFilter};
 use quiver_state::store::CatalogStatus;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, Button, ButtonVariant, TileSize};
@@ -67,6 +67,7 @@ impl Render for LibraryView {
             .map(|a| a.namespace.clone())
             .collect();
         let show_self = app.read(cx).show_self_components;
+        let arrows: Vec<LibraryArrow> = arrows.into_iter().map(LibraryArrow::from).collect();
         let model = build_library(&arrows, &updates, show_self, self.filter);
         let (title, subtitle) = {
             let a = app.read(cx);
