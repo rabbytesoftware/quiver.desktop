@@ -34,3 +34,9 @@ Z13 silent_keychain::a_start_after_a_stop_is_not_lost_with_the_start_before_it f
 Two things on 1240f3fb go back to how they were, because nobody asked for them: Escape that empties the search of Settings, and the changed text of the PATH line in Engine (the separator and the full stop). The toast for a change that is refused after the page was left stays.
 Also: no test walks every page of Settings at 800x600; add it. row_menu.rs should check the menu's separator again. Then FINISHED with the new hash.
 Every fault that is found gets fixed, with a test, also a rare one. Nothing goes on a list of things known and left, except what the points here say to leave.
+
+## 18:32Z
+The first review of 8674cd2f agrees. Two small points are left.
+1. quiver-ui/src/text/cut_text.rs: CutText is a public widget and has no entry in the gallery. Add one, with a name that fits and one that is cut.
+2. No test presses the new keyboard stops: a swatch (swatch_page/swatch_row.rs), a PickerButton (controls/picker_button.rs) and the knob (texture_dial/knob_keys.rs:19, Space). Add Enter and Space for each.
+A second review is being read; its points may follow. Then FINISHED with the new hash.
