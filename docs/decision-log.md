@@ -190,6 +190,12 @@ These used to be comments in `quiver-ui`:
   back to what had it before the first one opened, unless it has moved on by itself. A dialog names its first
   field with `first_focus`: one that gives it the keyboard before it is drawn hides who had it, and a debug build says
   so.
+- **A name that is too long** is a `CutText`. GPUI's own ellipsis measures a text at several widths and shortens its
+  list of fonts at the first one, so at the real width all but the first letters had another font and the ellipsis was
+  cut off itself. `CutText` cuts once, at the width it is drawn in.
+- **A field with the keyboard** asks its editor for the focus. `in_focus` of GPUI means the opposite: that something
+  around the element has it.
+- **What takes the keyboard comes into view**, fields included, and only in the scroll area it stands in.
 - **Dialog width** is in pixels: a percentage width measured a wrapping description as one line and squeezed the
   footer out.
 - **Scrolled content** is at least as wide as its viewport, so a page with one tile does not shrink its headers.
@@ -748,6 +754,10 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   among them stays told. A change that still waits when another host is in use is dropped.
 - What was typed in a field is sent when the page is left, for a key or the bar closes the page before the field loses
   the keyboard.
+- Every control of the theme's editor is a stop for Tab, except for the colours in the field: they are placed with the
+  pointer, and with the presets and the buttons below it. The texture's knob takes the arrow keys for a notch and Enter
+  for the next texture.
+- Escape empties the search, as its button does, which is no stop for Tab.
 - A check that found nothing new says so in a toast, once every part that was checked has answered.
 - "Updates" in General checks both parts of Quiver at once. Quiver Desktop offers its update only while this computer
   is in use, for Core installs it, and the Core of another host would install it there.
