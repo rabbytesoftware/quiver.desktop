@@ -180,13 +180,13 @@ mod tests {
     async fn a_bad_certificate_is_named_when_adding_and_when_switching() {
         let backend = FakeBackend::new();
         backend.refuse_the_certificate_of("h");
-        let refused = ConnectionOutcome::CertificateRefused { host: "h".into() };
         let sub = AddSubmission {
             name: "Home".into(),
             url: "https://h".into(),
             code: "123456".into(),
         };
         let problem = AddressProblem::Certificate { host: "h".into() };
+        let refused = ConnectionOutcome::Refused(problem.clone());
         assert_eq!(check_address(&backend, "https://h").await, Err(problem));
         assert_eq!(add(&backend, &sub).await, refused);
         let store = ConnectionStore::default();

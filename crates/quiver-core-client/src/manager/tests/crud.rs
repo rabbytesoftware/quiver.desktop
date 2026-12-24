@@ -218,6 +218,56 @@ async fn a_code_and_a_token_go_only_to_the_https_address_a_core_moved_to() {
     assert!(!told_over_http(&core));
 }
 
+fn only_the_code_is_redirected(seen: &Seen) -> String {
+    match (seen.scheme, seen.path()) {
+        ("http", "/v0/auth/pairing/redeem") => moved_to_https(307, seen),
+        (_, "/v0/auth/pairing/redeem") => ok(r#"{"data":{"token":"secret-token"}}"#),
+        _ => ok("{}"),
+    }
+}
+
+fn codes_over_http(core: &TwoWayCore) -> usize {
+    let seen = core.seen();
+    let over_http = seen.iter().filter(|seen| seen.scheme == "http");
+    over_http.filter(|seen| seen.has("123456")).count()
+}
+
+#[tokio::test]
+async fn a_code_that_is_redirected_is_redeemed_over_https_and_never_twice_over_http() {
+    let _serialised = crate::SOCKET_TESTS.lock().await;
+    let core = TwoWayCore::start(&KNOWN, only_the_code_is_redirected).await;
+    let h = local_harness();
+    for _ in 0..2 {
+        let added = h
+            .manager
+            .add_connection("Lab".into(), core.address("http"), "123456".into())
+            .await
+            .unwrap();
+        assert_eq!(added.url, Some(core.address("https")));
+    }
+    assert_eq!(codes_over_http(&core), 1);
+    let checked = h.manager.check_remote_health(&core.address("http")).await;
+    assert_eq!(checked.unwrap(), core.address("https"));
+    let over_http = asked(&core).into_iter().filter(|(way, _)| *way == "http");
+    assert_eq!(over_http.count(), 3);
+}
+
+#[tokio::test]
+async fn a_code_redirected_to_a_core_nobody_vouches_for_goes_no_further() {
+    let _serialised = crate::SOCKET_TESTS.lock().await;
+    let core = TwoWayCore::start(&TestAuthority::new(), only_the_code_is_redirected).await;
+    let h = local_harness();
+    for _ in 0..2 {
+        let added = h
+            .manager
+            .add_connection("Lab".into(), core.address("http"), "123456".into())
+            .await;
+        assert!(matches!(added, Err(Error::Certificate { .. })), "{added:?}");
+    }
+    assert_eq!(codes_over_http(&core), 1);
+    assert_eq!(h.manager.remotes.all(), Vec::new());
+}
+
 #[tokio::test]
 async fn a_saved_http_remote_that_moved_is_saved_and_reached_over_https_from_then_on() {
     let _serialised = crate::SOCKET_TESTS.lock().await;
@@ -326,8 +376,7 @@ async fn a_core_nobody_vouches_for_gets_no_code_and_no_token() {
 
     assert_eq!(active_id(&h.manager).await, "local");
     assert_eq!(h.manager.remotes.all(), vec![old]);
-    let health = ("http", "/v0/health".to_owned());
-    assert_eq!(asked(&core), vec![health.clone(), health]);
+    assert_eq!(asked(&core), vec![("http", "/v0/health".to_owned())]);
     assert!(!told_over_http(&core));
 }
 

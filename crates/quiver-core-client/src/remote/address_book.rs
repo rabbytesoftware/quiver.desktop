@@ -1,3 +1,4 @@
+use super::HttpsOnly;
 use crate::Result;
 
 pub trait AddressBook: Send + Sync {
@@ -5,4 +6,6 @@ pub trait AddressBook: Send + Sync {
         &self,
         address: &str,
     ) -> Result<()>;
+
+    fn https_only(&self) -> &HttpsOnly;
 }

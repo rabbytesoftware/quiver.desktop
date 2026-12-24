@@ -1,4 +1,4 @@
-use super::address_problem::certificate_text;
+use super::address_problem::AddressProblem;
 use crate::domain::ConnectionStatus;
 use crate::i18n::{en::remote, Key, Params, Translator};
 use crate::Error;
@@ -7,7 +7,7 @@ use crate::Error;
 pub enum ConnectionOutcome {
     Connected { status: ConnectionStatus },
     ConnectFailed,
-    CertificateRefused { host: String },
+    Refused(AddressProblem),
     Added,
     AddFailed,
     Renamed,
@@ -23,7 +23,7 @@ pub fn toast_key(outcome: &ConnectionOutcome) -> Key {
         } => remote::TOAST_DISCONNECTED,
         ConnectionOutcome::Connected { .. } => remote::TOAST_CONNECTED,
         ConnectionOutcome::ConnectFailed => remote::TOAST_CONNECT_FAILED,
-        ConnectionOutcome::CertificateRefused { .. } => remote::CERTIFICATE_INVALID,
+        ConnectionOutcome::Refused(problem) => problem.key(),
         ConnectionOutcome::Added => remote::TOAST_ADDED,
         ConnectionOutcome::AddFailed => remote::TOAST_ADD_FAILED,
         ConnectionOutcome::Renamed => remote::TOAST_RENAMED,
@@ -38,8 +38,8 @@ pub fn toast_for(
     outcome: &ConnectionOutcome,
     name: &str,
 ) -> String {
-    if let ConnectionOutcome::CertificateRefused { host } = outcome {
-        return certificate_text(tr, host);
+    if let ConnectionOutcome::Refused(problem) = outcome {
+        return problem.text(tr);
     }
     tr.t_with(toast_key(outcome), &Params::new().with("name", name))
 }
@@ -49,9 +49,9 @@ impl ConnectionOutcome {
         error: Error,
         otherwise: Self,
     ) -> Self {
-        match error {
-            Error::Certificate { host } => Self::CertificateRefused { host },
-            _ => otherwise,
+        match AddressProblem::from(error) {
+            AddressProblem::Unreachable => otherwise,
+            problem => Self::Refused(problem),
         }
     }
 
@@ -60,7 +60,7 @@ impl ConnectionOutcome {
             Self::Connected { status } => *status == ConnectionStatus::Disconnected,
             Self::Added | Self::Renamed | Self::Removed => false,
             Self::ConnectFailed
-            | Self::CertificateRefused { .. }
+            | Self::Refused(_)
             | Self::AddFailed
             | Self::RenameFailed
             | Self::RemoveFailed => true,
@@ -91,7 +91,7 @@ mod tests {
             toast_for(&tr, &ConnectionOutcome::ConnectFailed, "Home"),
             "Couldn't switch to Home"
         );
-        let refused = ConnectionOutcome::CertificateRefused { host: "h".into() };
+        let refused = ConnectionOutcome::Refused(AddressProblem::Certificate { host: "h".into() });
         assert_eq!(
             toast_for(&tr, &refused, "Home"),
             "The certificate of h isn't valid"

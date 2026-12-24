@@ -4,6 +4,7 @@ use reqwest::redirect::Policy;
 use reqwest::Response;
 use url::Url;
 
+use super::HttpsOnly;
 use crate::transport::http::redirects::same_place_over_https;
 use crate::transport::http::{failure, is_https, named, over_https, web_address, web_client};
 use crate::{Error, Result};
@@ -12,34 +13,51 @@ const HEALTH: &str = "/v0/health";
 const VERSIONS: &str = "/versions";
 const ANSWERS_WITHIN: Duration = Duration::from_secs(10);
 
-pub(crate) async fn checked_address(address: &str) -> Result<String> {
-    match settled_address(address).await {
+pub(crate) async fn checked_address(
+    address: &str,
+    https_only: &HttpsOnly,
+) -> Result<String> {
+    match settled_address(address, https_only).await {
         Ok(settled) => Ok(settled),
         Err(error) => Err(named(error).await),
     }
 }
 
-pub(crate) async fn settled_address(address: &str) -> Result<String> {
+pub(crate) async fn settled_address(
+    address: &str,
+    https_only: &HttpsOnly,
+) -> Result<String> {
     let address = address.trim_end_matches('/');
     if is_https(&web_address(address)) {
         return Ok(address.to_owned());
     }
+    if !https_only.holds(address) && stays_on_http(address).await? {
+        return Ok(address.to_owned());
+    }
+    https_only.learn(address);
+    address_over_https(address).await
+}
+
+async fn stays_on_http(address: &str) -> Result<bool> {
     let health = ask(place(address, HEALTH)?).await?;
     if has_moved(&health) {
-        return address_over_https(address).await;
+        return Ok(false);
     }
     must_be_well(&health)?;
     let versions = ask(place(address, VERSIONS)?).await?;
-    if has_moved(&versions) {
-        return address_over_https(address).await;
-    }
-    Ok(address.to_owned())
+    Ok(!has_moved(&versions))
 }
 
 pub(crate) async fn address_over_https(address: &str) -> Result<String> {
     let secure = over_https(&place(address, HEALTH)?)
         .ok_or_else(|| Error::Health("only an http address can move to https".into()))?;
-    must_be_well(&ask(secure.clone()).await?)?;
+    let answer = ask(secure.clone()).await;
+    if let Err(reason) = answer.and_then(|answer| must_be_well(&answer)) {
+        return Err(Error::OnlyOverHttps {
+            host: secure.host_str().unwrap_or_default().to_owned(),
+            reason: Box::new(reason),
+        });
+    }
     let secure = secure.as_str();
     Ok(secure.strip_suffix(HEALTH).unwrap_or(secure).to_owned())
 }
@@ -98,7 +116,8 @@ mod tests {
                 _ => ok("{}"),
             })
             .await;
-            let settled = settled_address(&format!("{}/", core.address(PLAIN))).await;
+            let settled =
+                settled_address(&format!("{}/", core.address(PLAIN)), &HttpsOnly::default()).await;
             assert_eq!(settled.unwrap(), core.address(SECURE));
             let seen = core.seen();
             assert_eq!(asked_for(&seen), [(PLAIN, HEALTH), (SECURE, HEALTH)]);
@@ -110,7 +129,12 @@ mod tests {
         let _serialised = crate::SOCKET_TESTS.lock().await;
         let core = TwoWayCore::start(&KNOWN, |_| ok("{}")).await;
         let plain = core.address(PLAIN);
-        assert_eq!(settled_address(&plain).await.unwrap(), plain);
+        assert_eq!(
+            settled_address(&plain, &HttpsOnly::default())
+                .await
+                .unwrap(),
+            plain
+        );
         let wanted = [(PLAIN, HEALTH), (PLAIN, VERSIONS)];
         assert_eq!(asked_for(&core.seen()), wanted);
     }
@@ -123,7 +147,7 @@ mod tests {
             _ => ok("{}"),
         })
         .await;
-        let settled = settled_address(&core.address(PLAIN)).await;
+        let settled = settled_address(&core.address(PLAIN), &HttpsOnly::default()).await;
         assert_eq!(settled.unwrap(), core.address(SECURE));
         let wanted = [(PLAIN, HEALTH), (PLAIN, VERSIONS), (SECURE, HEALTH)];
         assert_eq!(asked_for(&core.seen()), wanted);
@@ -146,7 +170,12 @@ mod tests {
             })
             .await;
             let plain = core.address(PLAIN);
-            assert_eq!(settled_address(&plain).await.unwrap(), plain);
+            assert_eq!(
+                settled_address(&plain, &HttpsOnly::default())
+                    .await
+                    .unwrap(),
+                plain
+            );
         }
     }
 
@@ -158,7 +187,9 @@ mod tests {
             _ => ok("{}"),
         })
         .await;
-        assert!(settled_address(&core.address(PLAIN)).await.is_err());
+        assert!(settled_address(&core.address(PLAIN), &HttpsOnly::default())
+            .await
+            .is_err());
     }
 
     #[tokio::test]
@@ -166,9 +197,19 @@ mod tests {
         let _serialised = crate::SOCKET_TESTS.lock().await;
         let core = TwoWayCore::start(&KNOWN, |_| ok("{}")).await;
         let secure = core.address(SECURE);
-        assert_eq!(settled_address(&secure).await.unwrap(), secure);
+        assert_eq!(
+            settled_address(&secure, &HttpsOnly::default())
+                .await
+                .unwrap(),
+            secure
+        );
         let shouted = secure.replace(SECURE, "HTTPS");
-        assert_eq!(settled_address(&shouted).await.unwrap(), shouted);
+        assert_eq!(
+            settled_address(&shouted, &HttpsOnly::default())
+                .await
+                .unwrap(),
+            shouted
+        );
         assert_eq!(asked_for(&core.seen()), []);
     }
 
@@ -177,7 +218,12 @@ mod tests {
         let _serialised = crate::SOCKET_TESTS.lock().await;
         let core = TwoWayCore::start(&KNOWN, |_| ok("{}")).await;
         let address = core.address(PLAIN).replace("://", "://me:pw@");
-        assert_eq!(settled_address(&address).await.unwrap(), address);
+        assert_eq!(
+            settled_address(&address, &HttpsOnly::default())
+                .await
+                .unwrap(),
+            address
+        );
         let names_someone = |seen: &Seen| seen.has("authorization");
         assert_eq!(
             core.seen().iter().map(names_someone).collect::<Vec<_>>(),
@@ -188,20 +234,42 @@ mod tests {
     #[tokio::test]
     async fn an_address_that_leads_nowhere_safe_is_never_settled() {
         let _serialised = crate::SOCKET_TESTS.lock().await;
-        let answers: [fn(&Seen) -> String; 4] = [
+        let answers: [fn(&Seen) -> String; 3] = [
             |_| redirect(302, "https://example.invalid/v0/health"),
             |seen| moved_to_https(303, seen),
             |_| "HTTP/1.1 503 Busy\r\ncontent-length: 0\r\n\r\n".to_owned(),
-            |seen| match seen.scheme {
-                PLAIN => moved_to_https(301, seen),
-                _ => redirect(302, &format!("http://{}{HEALTH}", seen.host())),
-            },
         ];
         for answer in answers {
             let core = TwoWayCore::start(&KNOWN, answer).await;
-            let settled = settled_address(&core.address(PLAIN)).await;
+            let settled = settled_address(&core.address(PLAIN), &HttpsOnly::default()).await;
             assert!(matches!(settled, Err(Error::Health(_))), "{settled:?}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_server_that_led_to_https_once_is_never_asked_over_http_again() {
+        let _serialised = crate::SOCKET_TESTS.lock().await;
+        let core = TwoWayCore::start(&KNOWN, |seen| match seen.scheme {
+            PLAIN => moved_to_https(301, seen),
+            _ => redirect(302, &format!("http://{}{HEALTH}", seen.host())),
+        })
+        .await;
+        let https_only = HttpsOnly::default();
+        let address = core.address(PLAIN);
+        for path in ["", "/another"] {
+            let settled = settled_address(&format!("{address}{path}"), &https_only).await;
+            assert_eq!(
+                settled.unwrap_err().to_string(),
+                "the Core redirects to https, where none answers: \
+                 the health check answered 302 Found"
+            );
+        }
+        let wanted = [
+            (PLAIN, HEALTH),
+            (SECURE, HEALTH),
+            (SECURE, "/another/v0/health"),
+        ];
+        assert_eq!(asked_for(&core.seen()), wanted);
     }
 
     #[tokio::test]
@@ -209,7 +277,7 @@ mod tests {
         let _serialised = crate::SOCKET_TESTS.lock().await;
         let stranger = TestAuthority::new();
         let core = TwoWayCore::start(&stranger, |seen| moved_to_https(301, seen)).await;
-        let settled = checked_address(&core.address(PLAIN)).await;
+        let settled = checked_address(&core.address(PLAIN), &HttpsOnly::default()).await;
         assert!(matches!(settled, Err(Error::Certificate { host }) if host == "127.0.0.1"));
         assert_eq!(asked_for(&core.seen()), [(PLAIN, HEALTH)]);
     }

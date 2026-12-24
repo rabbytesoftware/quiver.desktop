@@ -33,15 +33,13 @@ pub(super) fn move_to_https(
 ) -> Option<Error> {
     let core_place = Url::parse(core).ok()?;
     let is_an_arrow_s = is_an_arrow_s(&core_place, asked);
-    let has_moved = same_place_over_https(asked, status, headers).is_some();
-    if has_moved && !is_an_arrow_s {
-        return Some(Error::Moved);
+    if is_an_arrow_s {
+        return same_place_over_https(asked, status, headers).map(|_| Error::PageMoved);
     }
     let target = target_of_a_move(asked, status, headers)?;
     let leads_to_https =
         over_https(asked).is_some() && is_https(target.as_str()) && target.host() == asked.host();
-    let may_have_moved = has_moved || (leads_to_https && !is_an_arrow_s);
-    may_have_moved.then_some(Error::MayHaveMoved)
+    leads_to_https.then_some(Error::Moved)
 }
 
 fn target_of_a_move(
@@ -214,15 +212,15 @@ mod tests {
 
     #[test]
     fn a_redirect_to_https_on_the_same_host_is_no_answer_unless_an_arrow_leads_elsewhere() {
-        const MOVED: &str = "the Core moved to https";
-        const MAYBE: &str = "the Core redirects to https";
+        const MOVED: &str = "the Core redirects to https";
+        const PAGE: &str = "the page redirects to https, where no Core answers";
         for (path, location, wanted) in [
             ("/v0/arrow", "https://h/home/v0/arrow", Some(MOVED)),
-            ("/v0/arrow", "https://h:8443/home/v0/arrow", Some(MAYBE)),
-            ("/v0/arrow", "https://h/login", Some(MAYBE)),
+            ("/v0/arrow", "https://h:8443/home/v0/arrow", Some(MOVED)),
+            ("/v0/arrow", "https://h/login", Some(MOVED)),
             ("/v0/arrow", "https://other/home/v0/arrow", None),
             ("/v0/arrow", "http://h/login", None),
-            ("/v0/ui/chat/a", "https://h/home/v0/ui/chat/a", Some(MAYBE)),
+            ("/v0/ui/chat/a", "https://h/home/v0/ui/chat/a", Some(PAGE)),
             ("/v0/ui/chat/a", "https://h:8443/", None),
             ("/v0/ui/chat/a", "https://h/home/v0/ui/chat/b", None),
         ] {

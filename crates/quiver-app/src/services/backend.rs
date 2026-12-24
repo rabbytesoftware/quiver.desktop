@@ -36,6 +36,7 @@ impl NativeBackend {
 fn backend_error(err: quiver_core_client::Error) -> Error {
     match err {
         quiver_core_client::Error::Certificate { host } => Error::Certificate { host },
+        quiver_core_client::Error::OnlyOverHttps { host, .. } => Error::OnlyOverHttps { host },
         _ => Error::Backend(err.to_string()),
     }
 }
@@ -62,7 +63,8 @@ impl Backend for NativeBackend {
         &self,
         url: &str,
     ) -> Result<String> {
-        quiver_core_client::check_remote_health(url)
+        self.manager
+            .check_remote_health(url)
             .await
             .map_err(backend_error)
     }
@@ -119,10 +121,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_bad_certificate_keeps_its_name_on_the_way_to_the_screens() {
+    fn what_the_screens_name_keeps_its_host_on_the_way_there() {
         let certificate = CoreError::Certificate { host: "h".into() };
         let wanted = Error::Certificate { host: "h".into() };
         assert_eq!(backend_error(certificate), wanted);
+        let nobody = CoreError::OnlyOverHttps {
+            host: "h".into(),
+            reason: Box::new(CoreError::Connect("refused".into())),
+        };
+        let wanted = Error::OnlyOverHttps { host: "h".into() };
+        assert_eq!(backend_error(nobody), wanted);
         let down = CoreError::Connect("refused".into());
         let wanted = Error::Backend("connect failed: refused".into());
         assert_eq!(backend_error(down), wanted);

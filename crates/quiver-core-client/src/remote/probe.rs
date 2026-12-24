@@ -5,7 +5,7 @@ use std::time::Duration;
 use ::http::{Request, Response};
 use tokio::time::timeout;
 
-use super::checked_address;
+use super::{checked_address, HttpsOnly};
 use crate::transport::http::{named, HttpTransport};
 use crate::transport::Transport;
 use crate::{Error, Result};
@@ -62,13 +62,16 @@ fn healthy(answer: &Response<Vec<u8>>) -> Result<()> {
 
 fn unhealthy(error: Error) -> Error {
     match error {
-        Error::Certificate { .. } => error,
+        Error::Certificate { .. } | Error::OnlyOverHttps { .. } => error,
         _ => Error::Health(format!("health check failed: {error}")),
     }
 }
 
-pub async fn check_remote_health(url: &str) -> Result<String> {
-    let address = checked_address(url).await?;
+pub(crate) async fn check_remote_health(
+    url: &str,
+    https_only: &HttpsOnly,
+) -> Result<String> {
+    let address = checked_address(url, https_only).await?;
     probe_health(&HttpTransport::new(&address, None)).await?;
     Ok(address)
 }

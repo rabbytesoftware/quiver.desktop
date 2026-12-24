@@ -6,17 +6,20 @@ use futures_util::future::{BoxFuture, FutureExt as _, Shared};
 use http::{Request, Response};
 
 use super::address::{address_over_https, settled_address};
-use super::known::{Attempt, Known};
+use super::refused_pages::RefusedPages;
 use super::AddressBook;
 use crate::transport::http::HttpTransport;
 use crate::transport::{StreamResponse, Transport, WsStream};
 use crate::{Error, Result};
 
+type Attempt = Shared<BoxFuture<'static, Result<Arc<HttpTransport>>>>;
+
 pub(super) struct SettlingTransport {
     address: String,
     token: String,
     book: Arc<dyn AddressBook>,
-    known: Mutex<Known>,
+    attempt: Mutex<Option<Attempt>>,
+    refused: RefusedPages,
 }
 
 impl SettlingTransport {
@@ -29,38 +32,54 @@ impl SettlingTransport {
             address: address.trim_end_matches('/').to_owned(),
             token,
             book,
-            known: Mutex::default(),
+            attempt: Mutex::default(),
+            refused: RefusedPages::default(),
         }
+    }
+
+    async fn settled_for(
+        &self,
+        path: &str,
+    ) -> Result<Arc<HttpTransport>> {
+        let mut settled = self.settled().await?;
+        if !self.may_get_the_token(&settled) {
+            settled = self.settled().await?;
+        }
+        if !settled.is_secure() && self.refused.holds(path) {
+            return Err(Error::PageMoved);
+        }
+        Ok(settled)
     }
 
     fn settled(&self) -> Attempt {
-        let mut known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
-        let usable = known
-            .attempt
-            .take()
-            .filter(|attempt| !matches!(attempt.peek(), Some(Err(_))));
-        let attempt = usable.unwrap_or_else(|| self.settle(&known));
-        known.attempt.insert(attempt).clone()
+        let mut attempt = self.attempt.lock().unwrap_or_else(PoisonError::into_inner);
+        let usable = attempt.take().filter(|attempt| self.is_usable(attempt));
+        attempt
+            .insert(usable.unwrap_or_else(|| self.settle()))
+            .clone()
     }
 
-    fn find(
+    fn is_usable(
         &self,
-        known: &Known,
-    ) -> BoxFuture<'static, Result<String>> {
-        let address = self.address.clone();
-        if known.has_moved {
-            return async move { address_over_https(&address).await }.boxed();
+        attempt: &Attempt,
+    ) -> bool {
+        match attempt.peek() {
+            None => true,
+            Some(Ok(settled)) => self.may_get_the_token(settled),
+            Some(Err(_)) => false,
         }
-        async move { settled_address(&address).await }.boxed()
     }
 
-    fn settle(
+    fn may_get_the_token(
         &self,
-        known: &Known,
-    ) -> Attempt {
+        settled: &HttpTransport,
+    ) -> bool {
+        settled.is_secure() || !self.book.https_only().holds(&self.address)
+    }
+
+    fn settle(&self) -> Attempt {
         let (address, token) = (self.address.clone(), self.token.clone());
-        let finding = self.find(known);
-        let settling = tokio::spawn(settle(address, finding, token, Arc::clone(&self.book)));
+        let settling = tokio::spawn(settle(address, token, Arc::clone(&self.book)));
         let settled = async {
             let ended = settling.await;
             ended.unwrap_or_else(|error| Err(Error::Protocol(error.to_string())))
@@ -72,43 +91,56 @@ impl SettlingTransport {
         &self,
         req: Request<Vec<u8>>,
     ) -> Result<Response<Vec<u8>>> {
-        let settled = self.settled().await?;
-        self.look_at(&settled, settled.request(req).await)
+        let path = req.uri().path().to_owned();
+        let settled = self.settled_for(&path).await?;
+        let answer = settled.request(req).await;
+        self.look_at(&settled, &path, answer).await
     }
 
-    fn look_at<T>(
+    async fn look_at<T>(
         &self,
         used: &Arc<HttpTransport>,
+        path: &str,
         answer: Result<T>,
     ) -> Result<T> {
         let failed = answer.as_ref().err().filter(|_| !used.is_secure());
-        if let Some(error) = failed {
-            self.forget(used, error);
+        match failed {
+            None => {}
+            Some(Error::PageMoved) => self.follow_the_page(path).await,
+            Some(Error::Moved) => self.book.https_only().learn(&self.address),
+            Some(_) => self.forget(used),
         }
         answer
+    }
+
+    async fn follow_the_page(
+        &self,
+        path: &str,
+    ) {
+        match address_over_https(&self.address).await {
+            Ok(_) => self.book.https_only().learn(&self.address),
+            Err(_) => self.refused.add(path),
+        }
     }
 
     fn forget(
         &self,
         gone: &Arc<HttpTransport>,
-        error: &Error,
     ) {
-        let mut known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
-        known.has_moved |= matches!(error, Error::Moved);
-        let settled = known.attempt.as_ref().and_then(Shared::peek);
+        let mut attempt = self.attempt.lock().unwrap_or_else(PoisonError::into_inner);
+        let settled = attempt.as_ref().and_then(Shared::peek);
         if matches!(settled, Some(Ok(settled)) if Arc::ptr_eq(settled, gone)) {
-            known.attempt = None;
+            *attempt = None;
         }
     }
 }
 
 async fn settle(
     address: String,
-    finding: BoxFuture<'static, Result<String>>,
     token: String,
     book: Arc<dyn AddressBook>,
 ) -> Result<Arc<HttpTransport>> {
-    let settled = finding
+    let settled = settled_address(&address, book.https_only())
         .await
         .inspect_err(|error| log::warn!("[remote] the address isn't settled: {error}"))?;
     if settled != address {
@@ -125,7 +157,7 @@ impl Transport for SettlingTransport {
     ) -> Result<Response<Vec<u8>>> {
         let again = req.method().is_safe().then(|| req.clone());
         let answer = self.ask(req).await;
-        let is_redirected = matches!(answer, Err(Error::Moved | Error::MayHaveMoved));
+        let is_redirected = matches!(answer, Err(Error::Moved | Error::PageMoved));
         let Some(again) = again.filter(|_| is_redirected) else {
             return answer;
         };
@@ -133,7 +165,7 @@ impl Transport for SettlingTransport {
         if !settled.is_secure() {
             return answer;
         }
-        self.look_at(&settled, settled.request(again).await)
+        settled.request(again).await
     }
 
     async fn request_stream(
@@ -141,16 +173,20 @@ impl Transport for SettlingTransport {
         req: Request<Vec<u8>>,
         deadline: Duration,
     ) -> Result<StreamResponse> {
-        let settled = self.settled().await?;
-        self.look_at(&settled, settled.request_stream(req, deadline).await)
+        let path = req.uri().path().to_owned();
+        let settled = self.settled_for(&path).await?;
+        let answer = settled.request_stream(req, deadline).await;
+        self.look_at(&settled, &path, answer).await
     }
 
     async fn open_ws(
         &self,
         path: &str,
     ) -> Result<WsStream> {
-        let settled = self.settled().await?;
-        self.look_at(&settled, settled.open_ws(path).await)
+        let page = path.split('?').next().unwrap_or(path);
+        let settled = self.settled_for(page).await?;
+        let answer = settled.open_ws(path).await;
+        self.look_at(&settled, page, answer).await
     }
 }
 

@@ -148,6 +148,7 @@ impl RemoteView {
 mod tests {
     use gpui::{AppContext, TestAppContext};
     use quiver_state::domain::{ConnectionStatus, LOCAL_CONNECTION_ID};
+    use quiver_state::remote::AddressProblem;
 
     use super::*;
     use crate::views::starting::testing::{core_app, wait_for};
@@ -162,7 +163,7 @@ mod tests {
             (connected(ConnectionStatus::Starting), ToastKind::Success),
             (connected(ConnectionStatus::Disconnected), ToastKind::Error),
             (O::ConnectFailed, ToastKind::Error),
-            (O::CertificateRefused { host: "h".into() }, ToastKind::Error),
+            (O::Refused(AddressProblem::Unreachable), ToastKind::Error),
             (O::Added, ToastKind::Success),
             (O::AddFailed, ToastKind::Error),
             (O::Renamed, ToastKind::Success),

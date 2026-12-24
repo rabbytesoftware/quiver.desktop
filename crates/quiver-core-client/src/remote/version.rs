@@ -35,7 +35,7 @@ pub(super) async fn negotiate_version(transport: &dyn Transport) -> Result<Strin
         Err(error) => named(error).await,
     };
     match error {
-        Error::Certificate { .. } => Err(error),
+        Error::Certificate { .. } | Error::OnlyOverHttps { .. } => Err(error),
         _ => Ok(KNOWN[0].to_owned()),
     }
 }

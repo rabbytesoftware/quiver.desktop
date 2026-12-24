@@ -1,10 +1,14 @@
+use super::device_id::device_id;
 use super::status::Tick;
+use super::switch::retire_streams_and_teardown;
 use super::testing::{hand_ticks, Announcing, RecordingEvents};
 use super::*;
 use crate::bridge::FrameSink;
-use crate::stores::{MemorySecretStore, MemorySettingsStore};
+use crate::local::LocalConfig;
+use crate::stores::{MemorySecretStore, MemorySettingsStore, SecretStore as _};
 use crate::transport::http::HttpTransport;
-use crate::types::ConnectionKind;
+use crate::types::{ConnectionConfig, ConnectionKind};
+use crate::Error;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tokio::sync::mpsc::UnboundedSender;

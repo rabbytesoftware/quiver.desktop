@@ -2,11 +2,12 @@
 
 mod address;
 mod address_book;
-mod known;
+mod https_only;
 mod missing_routes;
 mod new_route;
 mod pairing;
 mod probe;
+mod refused_pages;
 mod settling_transport;
 #[cfg(test)]
 pub(crate) mod testing;
@@ -23,11 +24,13 @@ use crate::Result;
 
 pub(crate) use address::checked_address;
 pub use address_book::AddressBook;
+pub use https_only::HttpsOnly;
 pub use missing_routes::MissingRoutes;
 pub use new_route::NewRoute;
+pub(crate) use pairing::pair;
 pub use pairing::redeem_pairing_code;
-pub(crate) use probe::is_well;
-pub use probe::{check_remote_health, probe_health};
+pub use probe::probe_health;
+pub(crate) use probe::{check_remote_health, is_well};
 use settling_transport::SettlingTransport;
 use version::negotiate_version;
 

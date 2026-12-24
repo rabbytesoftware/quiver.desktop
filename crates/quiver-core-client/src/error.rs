@@ -16,11 +16,13 @@ pub enum Error {
         port: u16,
         reason: String,
     },
-    #[error("the Core moved to https")]
-    Moved,
     #[error("the Core redirects to https")]
-    MayHaveMoved,
-    #[error("the certificate of {host} isn't valid")]
+    Moved,
+    #[error("the page redirects to https, where no Core answers")]
+    PageMoved,
+    #[error("the Core redirects to https, where none answers: {reason}")]
+    OnlyOverHttps { host: String, reason: Box<Error> },
+    #[error("the certificate isn't valid")]
     Certificate { host: String },
     #[error("cannot remove local connection")]
     CannotRemoveLocal,

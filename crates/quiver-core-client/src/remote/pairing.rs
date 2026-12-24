@@ -2,9 +2,30 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::transport::http::named;
+use super::{checked_address, HttpsOnly};
+use crate::transport::http::{named, HttpTransport};
 use crate::transport::Transport;
 use crate::{Error, Result};
+
+pub(crate) async fn pair(
+    address: &str,
+    https_only: &HttpsOnly,
+    code: &str,
+    device_id: &str,
+    label: &str,
+) -> Result<(String, String)> {
+    let address = checked_address(address, https_only).await?;
+    let settled = HttpTransport::new(&address, None);
+    match redeem_pairing_code(&settled, code, device_id, label).await {
+        Ok(token) => return Ok((address, token)),
+        Err(Error::Moved) => https_only.learn(&address),
+        Err(error) => return Err(error),
+    }
+    let address = checked_address(&address, https_only).await?;
+    let secure = HttpTransport::new(&address, None);
+    let token = redeem_pairing_code(&secure, code, device_id, label).await?;
+    Ok((address, token))
+}
 
 pub async fn redeem_pairing_code(
     transport: &dyn Transport,
@@ -64,7 +85,7 @@ pub async fn redeem_pairing_code(
 
 fn refused(error: Error) -> Error {
     match error {
-        Error::Certificate { .. } => error,
+        Error::Certificate { .. } | Error::Moved => error,
         _ => Error::Pairing(format!("pairing: {error}")),
     }
 }

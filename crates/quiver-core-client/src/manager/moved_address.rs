@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use tokio::sync::{Mutex, RwLock};
 
-use super::connections_of;
+use super::merge::connections_of;
 use super::saved_remotes::SavedRemotes;
-use crate::remote::AddressBook;
+use crate::remote::{AddressBook, HttpsOnly};
 use crate::types::{EventSink, QuiverConnection};
 use crate::Result;
 
@@ -14,6 +14,7 @@ pub(super) struct MovedAddress {
     pub active: Arc<RwLock<Box<dyn QuiverConnection>>>,
     pub switching: Arc<Mutex<()>>,
     pub remotes: Arc<SavedRemotes>,
+    pub https_only: Arc<HttpsOnly>,
     pub events: Arc<dyn EventSink>,
 }
 
@@ -34,5 +35,9 @@ impl AddressBook for MovedAddress {
         log::info!("[remote] {} moved to https", self.id);
         tokio::spawn(self.clone().tell());
         Ok(())
+    }
+
+    fn https_only(&self) -> &HttpsOnly {
+        &self.https_only
     }
 }

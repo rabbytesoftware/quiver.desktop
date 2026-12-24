@@ -2,11 +2,12 @@
 
 use std::sync::Arc;
 
-use quiver_core_client::{AddressBook, QuiverConnection, RemoteConnection};
+use quiver_core_client::{AddressBook, HttpsOnly, QuiverConnection, RemoteConnection};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-struct NoBook;
+#[derive(Default)]
+struct NoBook(HttpsOnly);
 
 impl AddressBook for NoBook {
     fn moved_to(
@@ -14,6 +15,10 @@ impl AddressBook for NoBook {
         address: &str,
     ) -> quiver_core_client::Result<()> {
         panic!("nothing moved to {address}")
+    }
+
+    fn https_only(&self) -> &HttpsOnly {
+        &self.0
     }
 }
 
@@ -47,7 +52,7 @@ async fn version_negotiation_picks_supported_version() {
         "name".into(),
         server.uri(),
         "secret".into(),
-        Arc::new(NoBook),
+        Arc::new(NoBook::default()),
     )
     .await
     .unwrap();

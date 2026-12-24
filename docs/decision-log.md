@@ -389,16 +389,26 @@ Supersedes 2026-11-10. From the RFC of the new look:
   a remote that is down settles its address on the way, and none of them carries a token before that. An https address is never asked over http again.
 - A Core can begin to redirect while Quiver is connected, and a proxy can redirect only some paths. The request that
   meets the redirect has carried its token over http, and nothing can take that back. `HttpTransport` refuses the
-  answer with `Error::Moved`, for whole answers, streams and WebSocket upgrades. From then on that connection asks only
-  the https address for health, and sends no token before it answers there. While it doesn't, the remote stays
-  unreachable, until it is connected to anew.
+  answer with `Error::Moved`, for whole answers, streams and WebSocket upgrades. A redirect of Core's own paths to any
+  https address on the same host counts, so also one to another port or to a login page.
+- What was learnt belongs to the server, a host and a port, not to one connection. `HttpsOnly` in the manager holds it
+  until Quiver ends. From then on no remote on that server, saved or new, sends a token or a code over http, and its
+  health is asked over https only. A transport that was settled over http before counts for nothing any more, also one
+  whose settling was still under way. It isn't saved: after a restart the two questions without a token come first
+  again, and a token goes over http once more at most.
+- While no Core answers over https, the remote isn't connected, even if a proxy leaves the health check on http. The
+  error is `Error::OnlyOverHttps`. Adding or switching to such a remote is refused with "<host> redirects to https, where
+  no Quiver answers".
+- A redirect that meets the pairing code is the same. The https address is asked for its health and the code is redeemed
+  there. It goes over http once at most.
 - A request that changes nothing is then sent once more, but only over https. One that changes something isn't: it may
   have done its work before it was redirected.
-- A redirect of Core's own paths to https on the same host but another port or path is refused with
-  `Error::MayHaveMoved`. The address is settled again, and nothing is concluded from it.
-- An arrow's page under `/v0/ui/` may redirect to an https service of its own, so such a redirect goes to the page.
-  Only the requested address itself over https counts there too, as `MayHaveMoved`: an arrow that redirects its own
-  pages must not take the whole connection to an https that nobody serves.
+- An arrow's page under `/v0/ui/` may redirect to an https service of its own, so such a redirect goes to the page. Only
+  the requested address itself over https doesn't (`Error::PageMoved`), because a proxy in front of Core may have moved.
+  Core's health is asked over https at the connection's own address, without a token. If Core answers, the whole
+  connection moves and the page is asked for again over https. If not, that page alone fails, and `RefusedPages` answers
+  every further load of it without sending anything. It remembers 100 pages of an arrow, without their queries. An arrow
+  with more gets no page at all over http until Quiver connects again, so the list can't grow without end.
 - Any other error over http has the address settled again before the next token: the two questions it costs are cheap.
 - The transport hands a new address to an `AddressBook`. The manager's one saves it before the token goes out, and tells
   the screens once no switch is under way, so they get the right active connection. `SavedRemotes` owns the saved
@@ -409,7 +419,7 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - A remote can be removed while a switch to it settles. The switch looks for its entry when it puts the connection in
   place, under the lock of `SavedRemotes`, so no removal comes between the two. It ends with "not found" when the entry
   is gone.
-- https is never tried without a redirect. A Core that answers over http without one stays on http, as before.
+- https is never tried without a redirect, now or earlier on that server. A Core that answers over http without one stays on http, as before.
 - What a person sees when the certificate isn't valid: "The certificate of <host> isn't valid", under the address in the
   dialog for a new remote and in the toast at a switch. The connection in use stays in use. That is so for an address
   saved with https too, which used to be switched to and shown as disconnected.
