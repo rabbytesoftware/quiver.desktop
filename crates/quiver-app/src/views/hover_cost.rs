@@ -14,7 +14,7 @@ use crate::model::AppModel;
 
 const ARROWS: usize = 1000;
 const FOUND: usize = 200;
-const HOVERS: u32 = 60;
+const HOVERS: usize = 60;
 const APP: &str = "github.com/generated/arrow-00000";
 
 fn hovered(
@@ -26,15 +26,17 @@ fn hovered(
         let id = Box::leak(card.into_boxed_str());
         window.debug_bounds(id).expect(id).center()
     });
-    let mut slowest = Duration::ZERO;
-    let begun = Instant::now();
-    for (_, at) in (0..HOVERS).zip(places.into_iter().cycle()) {
-        let from = Instant::now();
-        window.simulate_mouse_move(at, None, Modifiers::none());
-        slowest = slowest.max(from.elapsed());
-    }
-    let average = begun.elapsed() / HOVERS;
-    println!("{page}: {average:?} for one hover, {slowest:?} at most");
+    let mut costs: Vec<Duration> = (0..HOVERS)
+        .zip(places.into_iter().cycle())
+        .map(|(_, at)| {
+            let from = Instant::now();
+            window.simulate_mouse_move(at, None, Modifiers::none());
+            from.elapsed()
+        })
+        .collect();
+    costs.sort();
+    let (median, slowest) = (costs[costs.len() / 2], costs[costs.len() - 1]);
+    println!("{page}: {median:?} for one hover, {slowest:?} at most");
 }
 
 fn measure<V: Render>(
@@ -64,17 +66,12 @@ fn extension(number: usize) -> SearchEntry {
     }
 }
 
-fn extensions_page(
+fn found_extensions(
+    page: &str,
+    path: SearchPath,
     app: Entity<AppModel>,
     cx: &mut TestAppContext,
 ) {
-    let parent = AppInField {
-        namespace: APP.into(),
-        name: "Generated Arrow 00000".into(),
-        icon: None,
-        accepts: Vec::new(),
-    };
-    let path = SearchPath::in_app(parent, "");
     let (_, window) = cx.add_window_view(|window, cx| SearchView::new(app, path, window, cx));
     let store = window.update(|_, cx| session(cx)).store.clone();
     store.begin_pass(SearchJob {
@@ -86,7 +83,16 @@ fn extensions_page(
     }
     window.run_until_parked();
     let cards = [0, 1].map(|number| format!("search.tile.{}", extension(number).namespace));
-    hovered("extensions of an app", cards, window);
+    hovered(page, cards, window);
+}
+
+fn parent() -> AppInField {
+    AppInField {
+        namespace: APP.into(),
+        name: "Generated Arrow 00000".into(),
+        icon: None,
+        accepts: Vec::new(),
+    }
 }
 
 #[gpui::test]
@@ -105,5 +111,8 @@ fn hovering_over_cards_with_a_thousand_arrows(cx: &mut TestAppContext) {
     let cards = [0, 1].map(|index: usize| format!("recommended.tile.{}", found[index]));
     let shown = app.clone();
     measure("popular", cards, cx, |cx| RecommendedView::new(shown, cx));
-    extensions_page(app, cx);
+    let extensions = SearchPath::in_app(parent(), "");
+    found_extensions("extensions of an app", extensions, app.clone(), cx);
+    let search = SearchPath::everything("extension");
+    found_extensions("search that finds extensions", search, app, cx);
 }
