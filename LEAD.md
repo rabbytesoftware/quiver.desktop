@@ -67,3 +67,6 @@ The joining begins. Merge the arrow page: claude/atlantis-page at 3c6f2e7d, revi
 - An assertion that a thing is still drawn must not be met by an earlier frame (J27): look through the page's tests for that as well.
 - J18 waits for claude/atlantis-windows.
 Then the full checks, STATUS `WORKING joined page <hash of the merge>` with their numbers and what you decided in each conflict, and wait for this file again. Next come motion with Settings, the windows, the sidebar, the console and the end-to-end tests, each named here with its hash.
+
+## 19:56Z
+The arrow page has three more small commits: claude/atlantis-page at aec00fc5 (its points 27 to 29), reviewed. Take it instead of 3c6f2e7d, or merge it after it when that merge is done already; the words of the last note hold for both.
