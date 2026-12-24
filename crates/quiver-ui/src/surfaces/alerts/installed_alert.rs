@@ -3,7 +3,9 @@ use std::rc::Rc;
 use gpui::{App, Global, Window};
 
 use crate::surfaces::alerts::alert_answer::AlertAnswer;
+use crate::surfaces::alerts::alert_notice::AlertNotice;
 use crate::surfaces::alerts::alert_request::AlertRequest;
+use crate::surfaces::alerts::alert_sight::AlertSight;
 use crate::surfaces::alerts::system_alert::SystemAlert;
 
 struct InstalledAlert(Rc<dyn SystemAlert>);
@@ -33,4 +35,17 @@ pub fn ask_first(
         }
     };
     alert.ask(request, Box::new(on_answer), window, cx);
+}
+
+pub fn tell_in_alert(
+    notice: AlertNotice,
+    on_sight: impl FnOnce(AlertSight, &mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let Some(alert) = cx.try_global::<InstalledAlert>() else {
+        return on_sight(AlertSight::NotShown, window, cx);
+    };
+    let alert = alert.0.clone();
+    alert.tell(notice, Box::new(on_sight), window, cx);
 }

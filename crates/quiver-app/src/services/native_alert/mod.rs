@@ -8,14 +8,14 @@ mod sheet;
 mod task_dialog;
 
 use gpui::{App, Window};
-use quiver_ui::{AlertAnswer, AlertRequest, AnswerFn, SystemAlert};
+use quiver_ui::{AlertAnswer, AlertNotice, AlertRequest, AnswerFn, SightFn, SystemAlert};
 
 #[cfg(target_os = "linux")]
-use gtk_alert::ask;
+use gtk_alert::{ask, tell};
 #[cfg(target_os = "macos")]
-use sheet::ask;
+use sheet::{ask, tell};
 #[cfg(windows)]
-use task_dialog::ask;
+use task_dialog::{ask, tell};
 
 pub struct NativeAlert;
 
@@ -35,5 +35,19 @@ impl SystemAlert for NativeAlert {
             cx.update(|window, cx| on_answer(answer, window, cx)).ok();
         });
         asking.detach();
+    }
+
+    fn tell(
+        &self,
+        notice: AlertNotice,
+        on_sight: SightFn,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let telling = window.spawn(cx, async move |cx| {
+            let sight = tell(&notice, cx).await;
+            cx.update(|window, cx| on_sight(sight, window, cx)).ok();
+        });
+        telling.detach();
     }
 }

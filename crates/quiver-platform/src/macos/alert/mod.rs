@@ -1,3 +1,4 @@
+mod notice;
 mod question;
 
 use std::cell::Cell;
@@ -12,6 +13,7 @@ use super::tone::appearance_of;
 use super::HostView;
 use crate::Tone;
 
+pub use notice::Notice;
 pub use question::Question;
 
 const ESCAPE: &str = "\u{1b}";
@@ -24,10 +26,29 @@ pub fn ask_over(
     tone: Tone,
     answer: impl FnOnce(bool) + 'static,
 ) -> bool {
+    show_over(parent, |main| alert_asking(question, main), tone, answer)
+}
+
+#[must_use]
+pub fn tell_over(
+    parent: &HostView,
+    notice: &Notice,
+    tone: Tone,
+    seen: impl FnOnce() + 'static,
+) -> bool {
+    show_over(parent, |main| alert_telling(notice, main), tone, |_| seen())
+}
+
+fn show_over(
+    parent: &HostView,
+    alert: impl FnOnce(MainThreadMarker) -> Retained<NSAlert>,
+    tone: Tone,
+    answer: impl FnOnce(bool) + 'static,
+) -> bool {
     let Some((window, main)) = parent.window().zip(MainThreadMarker::new()) else {
         return false;
     };
-    let alert = alert_for(question, main);
+    let alert = alert(main);
     let sheet = alert.window();
     objc2_app_kit::NSAppearanceCustomization::setAppearance(
         &*sheet,
@@ -44,7 +65,7 @@ pub fn ask_over(
     true
 }
 
-fn alert_for(
+fn alert_asking(
     question: &Question,
     main: MainThreadMarker,
 ) -> Retained<NSAlert> {
@@ -59,5 +80,16 @@ fn alert_for(
     }
     let cancel = alert.addButtonWithTitle(&NSString::from_str(&question.cancel));
     cancel.setKeyEquivalent(&NSString::from_str(ESCAPE));
+    alert
+}
+
+fn alert_telling(
+    notice: &Notice,
+    main: MainThreadMarker,
+) -> Retained<NSAlert> {
+    let alert = NSAlert::new(main);
+    alert.setMessageText(&NSString::from_str(&notice.line));
+    alert.setAlertStyle(NSAlertStyle::Warning);
+    alert.addButtonWithTitle(&NSString::from_str(&notice.agree));
     alert
 }

@@ -2,11 +2,15 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::{App, VisualTestContext, Window};
-use quiver_ui::{install_alert, AlertAnswer, AlertRequest, AnswerFn, SystemAlert};
+use quiver_ui::{
+    install_alert, AlertAnswer, AlertNotice, AlertRequest, AlertSight, AnswerFn, SightFn,
+    SystemAlert,
+};
 
 #[derive(Clone, Default)]
 pub(crate) struct AlertInHand {
     asked: Rc<RefCell<Option<(AlertRequest, AnswerFn)>>>,
+    told: Rc<RefCell<Option<(AlertNotice, SightFn)>>>,
 }
 
 impl SystemAlert for AlertInHand {
@@ -18,6 +22,17 @@ impl SystemAlert for AlertInHand {
         _: &mut App,
     ) {
         self.asked.replace(Some((request, on_answer)));
+    }
+
+    fn tell(
+        &self,
+        notice: AlertNotice,
+        on_sight: SightFn,
+        _: &mut Window,
+        _: &mut App,
+    ) {
+        let open = self.told.replace(Some((notice, on_sight)));
+        assert!(open.is_none(), "two notices at once");
     }
 }
 
@@ -31,6 +46,21 @@ impl AlertInHand {
     pub(crate) fn question(&self) -> Option<AlertRequest> {
         let asked = self.asked.borrow();
         asked.as_ref().map(|(request, _)| request.clone())
+    }
+
+    pub(crate) fn notice(&self) -> Option<AlertNotice> {
+        let told = self.told.borrow();
+        told.as_ref().map(|(notice, _)| notice.clone())
+    }
+
+    pub(crate) fn sight(
+        &self,
+        sight: AlertSight,
+        cx: &mut VisualTestContext,
+    ) {
+        let (_, on_sight) = self.told.take().unwrap();
+        cx.update(|window, cx| on_sight(sight, window, cx));
+        cx.run_until_parked();
     }
 
     pub(crate) fn answer(

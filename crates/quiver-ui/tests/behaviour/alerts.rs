@@ -2,12 +2,15 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gpui::{App, Empty, TestAppContext, Window};
-use quiver_ui::{ask_first, install_alert};
-use quiver_ui::{AlertAnswer, AlertRequest, AlertRole, AnswerFn, SystemAlert};
+use quiver_ui::{ask_first, install_alert, tell_in_alert};
+use quiver_ui::{
+    AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight, AnswerFn, SightFn, SystemAlert,
+};
 
 struct Answers {
     with: AlertAnswer,
     heard: Rc<RefCell<Vec<AlertRequest>>>,
+    told: Rc<RefCell<Vec<AlertNotice>>>,
 }
 
 impl SystemAlert for Answers {
@@ -20,6 +23,17 @@ impl SystemAlert for Answers {
     ) {
         self.heard.borrow_mut().push(request);
         on_answer(self.with, window, cx);
+    }
+
+    fn tell(
+        &self,
+        notice: AlertNotice,
+        on_sight: SightFn,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.told.borrow_mut().push(notice);
+        on_sight(AlertSight::Seen, window, cx);
     }
 }
 
@@ -48,6 +62,7 @@ fn only_a_yes_goes_ahead(cx: &mut TestAppContext) {
         let alert = Answers {
             with,
             heard: Rc::clone(&heard),
+            told: Rc::default(),
         };
         cx.update(|cx| install_alert(cx, alert));
         assert_eq!(went(cx), expected, "{with:?}");
@@ -58,4 +73,35 @@ fn only_a_yes_goes_ahead(cx: &mut TestAppContext) {
 #[gpui::test]
 fn without_an_alert_nothing_goes_ahead(cx: &mut TestAppContext) {
     assert!(!went(cx));
+}
+
+fn notice() -> AlertNotice {
+    AlertNotice {
+        line: "Couldn't save a.txt".into(),
+        agree: "OK".into(),
+    }
+}
+
+fn sight(cx: &mut TestAppContext) -> Option<AlertSight> {
+    let sight = Rc::new(Cell::new(None));
+    let had = sight.clone();
+    let (_, window) = cx.add_window_view(|_, _| Empty);
+    window.update(|window, cx| {
+        tell_in_alert(notice(), move |it, _, _| had.set(Some(it)), window, cx);
+    });
+    sight.get()
+}
+
+#[gpui::test]
+fn a_notice_says_whether_it_was_seen(cx: &mut TestAppContext) {
+    assert_eq!(sight(cx), Some(AlertSight::NotShown));
+    let told = Rc::default();
+    let alert = Answers {
+        with: AlertAnswer::Cancel,
+        heard: Rc::default(),
+        told: Rc::clone(&told),
+    };
+    cx.update(|cx| install_alert(cx, alert));
+    assert_eq!(sight(cx), Some(AlertSight::Seen));
+    assert_eq!(*told.borrow(), [notice()]);
 }
