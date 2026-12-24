@@ -58,3 +58,6 @@ To 8: keys typed into an arrow page's own X window never reach GPUI, so a click 
 12. quiver-ui's open_questions.rs is tested only from quiver-app (views/alert_in_hand.rs): put a test beside it.
 13. docs/decision-log.md says that a toast waits until somebody can see it, and that keys still reach the window: both follow what 8 and 10 change.
 Then FINISHED with the new hash.
+
+## 19:21Z
+14. Found by the end-to-end session, and the worst one left: on Linux Quiver itself ends (status 1, GDK `BadWindow` on destroy or unmap) now and then when the window of an arrow closes: on Stop, and when Quiver closes after its Core was killed. 2 of 30 runs, also with older code. Likely, not proven: when the run ends by itself, `pump.rs` (`window_gone`) lets the page go on another thread, so the `Destroy` of page_guard.rs:19 can come after the `Settle` that the window waits for (embedded/mod.rs, `settled`); the window is then gone before its page. Prove the reason first. The page is always gone before its window goes, however the closing began, and not by waiting longer. An error of X on a window that has gone doesn't end Quiver. Test the order without a screen, and run the scenario `arrow_window` of claude/atlantis-e2e (12c9769e) at least 60 times, three boxes at once.
