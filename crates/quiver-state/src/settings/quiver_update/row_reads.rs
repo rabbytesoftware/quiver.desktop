@@ -77,6 +77,15 @@ impl RowReads {
         self.is_next_run_over = false;
     }
 
+    pub fn expect_the_run_of(
+        &mut self,
+        job: &str,
+    ) {
+        self.expect_a_run();
+        let over = self.run_that_is_over.take();
+        self.run_that_is_over = over.filter(|run| !run.is_of(job));
+    }
+
     pub fn is_over(
         &self,
         run: &LastReturn,

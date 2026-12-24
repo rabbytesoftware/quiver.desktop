@@ -27,6 +27,7 @@ pub struct UpdateCard {
     read_for: Option<(ArrowState, String)>,
     seen_version: String,
     has_found_nothing: bool,
+    was_queue_read: bool,
     has_job_since_click: bool,
     was_unread_at_click: bool,
 }
@@ -76,7 +77,7 @@ impl UpdateCard {
 
     pub fn hear(
         &mut self,
-        downloads: &HostDownloads,
+        read: Option<&HostDownloads>,
         closed_runs: &BTreeSet<ClosedRun>,
         name_of: impl Fn(&str) -> Option<String>,
         tr: &Translator,
@@ -85,26 +86,31 @@ impl UpdateCard {
             self.newest_job = NewestJob::NoneOfTheRow;
             return;
         };
+        let nothing_read = HostDownloads::default();
+        let downloads = read.unwrap_or(&nothing_read);
         let jobs = downloads.queue.jobs.iter();
         let newest = jobs
             .filter(|job| job.concerns(&entry.namespace))
             .max_by_key(|job| parse_rfc3339_ms(&job.queued_at));
         let newest_id = newest.map(|job| job.id.clone());
         let is_active = newest.is_some_and(|job| job.stage.is_active());
-        let is_another = newest_id.is_some() && newest_id != self.newest_id;
-        let has_newer_job = is_another && (is_active || self.newest_id.is_some());
+        let is_newer = is_active || self.was_queue_read;
+        let another = newest_id
+            .clone()
+            .filter(|id| is_newer && self.newest_id.as_ref() != Some(id));
         self.newest_job = NewestJob::of(entry, downloads, name_of, tr);
         self.is_run_closed = self.last_run().is_some_and(|last| {
             let job = last.job_id.as_ref();
             let is_job_closed = job.is_some_and(|job| downloads.closed_failures.contains(job));
             is_job_closed || closed_runs.contains(&ClosedRun::of(last))
         });
-        if has_newer_job {
+        if let Some(newer) = another {
             self.has_job_since_click = true;
-            self.reads.expect_a_run();
+            self.reads.expect_the_run_of(&newer);
             self.forget_errors();
         }
         self.newest_id = newest_id;
+        self.was_queue_read = read.is_some();
     }
 
     pub fn has_failed_since(

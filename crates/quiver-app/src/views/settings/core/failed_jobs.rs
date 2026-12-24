@@ -45,8 +45,8 @@ impl CoreSettings {
         let tries = services.starts.tries();
         let closed = tries.closed_runs_of(&self.host, namespace.unwrap_or_default());
         let name_of = |row: &str| services.arrows.entry(row).map(|entry| entry.name);
-        services.downloads.read(&self.host, |downloads| {
-            card.hear(downloads, &closed, name_of, &translator);
+        services.downloads.store().read(|hosts| {
+            card.hear(hosts.get(&self.host), &closed, name_of, &translator);
         });
         if *card == before {
             return;

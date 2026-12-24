@@ -43,7 +43,7 @@ impl UpdateCard {
         let mut downloads = HostDownloads::default();
         downloads.queue.jobs = jobs;
         let closed = BTreeSet::new();
-        self.hear(&downloads, &closed, |_| None, &Translator::default());
+        self.hear(Some(&downloads), &closed, |_| None, &Translator::default());
     }
 }
 
@@ -307,7 +307,12 @@ fn a_failure_that_was_closed_stays_closed_when_its_job_has_left_the_queue() {
             closed_failures: closed_jobs.iter().map(|id| (*id).into()).collect(),
             ..HostDownloads::default()
         };
-        card.hear(&downloads, &closed_runs, |_| None, &Translator::default());
+        card.hear(
+            Some(&downloads),
+            &closed_runs,
+            |_| None,
+            &Translator::default(),
+        );
         let told = card.rows().unwrap().problem.is_some();
         assert_eq!(told, is_told, "{closed_jobs:?} {closed_runs:?}");
     }
@@ -400,20 +405,22 @@ fn another_version_ends_the_errors_whatever_came_between() {
 
 #[test]
 fn an_answer_that_was_lost_says_nothing_once_the_job_is_there() {
-    let lost = Err(Error::HostChanged);
-    let changed = Error::HostChanged.to_string();
-    for (jobs, wanted) in [
-        (vec![], changed),
-        (vec![job(1, ROW)], "wrong checksum".to_owned()),
+    let changed = || Error::HostChanged.to_string();
+    let checksum = || "wrong checksum".to_owned();
+    for (before, after, wanted) in [
+        (vec![], vec![], changed()),
+        (vec![job(1, ROW)], vec![failed_job(1)], checksum()),
+        (vec![failed_job(1)], vec![failed_job(1)], checksum()),
+        (vec![], vec![failed_job(1)], checksum()),
     ] {
         let mut card = shown_card();
         card.read_anew(detail("a1", None));
+        card.hears(vec![]);
         card.begin_update();
-        card.hears(jobs.clone());
-        card.answered(&lost);
-        let failed = jobs.iter().map(|_| failed_job(1));
-        card.hears(failed.collect());
-        assert_eq!(problem(&card), Some(wanted), "{jobs:?}");
+        card.hears(before.clone());
+        card.answered(&Err(Error::HostChanged));
+        card.hears(after.clone());
+        assert_eq!(problem(&card), Some(wanted), "{before:?} {after:?}");
     }
 }
 
@@ -421,8 +428,34 @@ fn an_answer_that_was_lost_says_nothing_once_the_job_is_there() {
 fn a_queue_that_is_read_late_ends_no_answer() {
     let mut card = shown_card();
     card.update_error = Some(failure());
+    card.hear(None, &BTreeSet::new(), |_| None, &Translator::default());
     card.hears(vec![failed_job(1)]);
     assert_eq!(problem(&card), Some("nope".into()));
+}
+
+#[test]
+fn the_run_of_a_job_first_heard_when_it_had_failed_is_not_the_older_one() {
+    let answer = Ok(StartAnswer::Sent);
+    for (is_heard_first, is_read_first) in [(true, false), (false, false), (false, true)] {
+        let mut card = shown_card();
+        card.hears(vec![]);
+        card.begin_update();
+        if is_heard_first {
+            card.hears(vec![failed_job(1)]);
+        }
+        if is_read_first {
+            card.read_anew(detail("a1", Some(failed_run("1"))));
+        }
+        card.answered(&answer);
+        card.hears(vec![failed_job(1)]);
+        card.read_anew(detail("a1", Some(failed_run("1"))));
+        card.hears(vec![]);
+        assert_eq!(
+            problem(&card),
+            Some("exit 1".into()),
+            "{is_heard_first} {is_read_first}"
+        );
+    }
 }
 
 #[test]
