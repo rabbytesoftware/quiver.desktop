@@ -1,7 +1,7 @@
-//! `PageHeader`: the title block at the top of a page (title, optional description, actions at the right).
-
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, App, FontWeight, SharedString, Window};
+
+use quiver_theme::FontFamily;
 
 use crate::style::theme::ActiveQuiver;
 use crate::text::tracked::TrackedText;
@@ -32,7 +32,6 @@ impl PageHeader {
 }
 
 impl ParentElement for PageHeader {
-    /// Children are the actions at the right edge.
     fn extend(
         &mut self,
         elements: impl IntoIterator<Item = AnyElement>,
@@ -61,7 +60,8 @@ impl RenderOnce for PageHeader {
                     .gap(px(4.))
                     .min_w_0()
                     .child(
-                        TrackedText::new(self.title, 24., 30., -0.4, p.foreground)
+                        TrackedText::new(self.title, 44., 44., -1.76, p.foreground)
+                            .family(FontFamily::Display.family())
                             .weight(FontWeight::SEMIBOLD),
                     )
                     .when_some(self.description, |d, text| {

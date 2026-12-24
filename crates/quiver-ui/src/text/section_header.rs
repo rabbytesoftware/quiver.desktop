@@ -1,9 +1,9 @@
-//! `SectionHeader`: a shelf title (18px) on a hairline with an optional "View all" link at the right.
-
 use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{div, px, App, ClickEvent, CursorStyle, ElementId, FontWeight, SharedString, Window};
+
+use quiver_theme::FontFamily;
 
 use crate::inspect::{probe, Kind};
 use crate::style::theme::ActiveQuiver;
@@ -30,7 +30,6 @@ impl SectionHeader {
         }
     }
 
-    /// The link on the right ("View all 13 ->"). `probe_id` is its e2e id.
     pub fn link(
         mut self,
         label: impl Into<SharedString>,
@@ -54,19 +53,18 @@ impl RenderOnce for SectionHeader {
             .id(self.id.clone())
             .relative()
             .child(probe(probe_id, Kind::Other, self.title.clone(), true, ""))
-            // The section's width, not its content's: a shelf with one tile must not pull the link next to the title.
             .w_full()
             .flex()
             .justify_between()
-            .items_end()
+            .items_baseline()
             .pb(px(12.))
-            .mb(px(16.))
+            .mb(px(18.))
             .border_b_1()
             .border_color(p.line)
-            // The title takes the room the link leaves, so the link always ends the row.
             .child(
                 div().flex_1().min_w_0().child(
-                    TrackedText::new(self.title, 18., 22., -0.3, p.foreground)
+                    TrackedText::new(self.title, 22., 24.2, -0.66, p.foreground)
+                        .family(FontFamily::Display.family())
                         .weight(FontWeight::SEMIBOLD),
                 ),
             )
@@ -78,10 +76,10 @@ impl RenderOnce for SectionHeader {
                         .relative()
                         .text_size(px(12.))
                         .line_height(px(16.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(p.foreground)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(p.muted_foreground)
                         .cursor(CursorStyle::PointingHand)
-                        .hover(|s| s.text_color(p.muted_foreground))
+                        .hover(|s| s.text_color(p.foreground))
                         .on_click(move |e, w, cx| on_click(e, w, cx))
                         .child(label.clone())
                         .when_some(probe_id, |d, id| {
