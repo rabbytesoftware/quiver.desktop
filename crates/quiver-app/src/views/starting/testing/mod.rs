@@ -1,5 +1,6 @@
 mod modals_of;
 mod no_release;
+mod page_and_modals;
 mod picks_last;
 
 use std::sync::Arc;
@@ -22,6 +23,7 @@ use self::no_release::NoRelease;
 use crate::model::AppModel;
 
 pub use self::modals_of::ModalsOf;
+pub use self::page_and_modals::PageAndModals;
 pub use self::picks_last::PicksTheLast;
 
 pub const GAME: &str = "github.com/acme/game@stable";

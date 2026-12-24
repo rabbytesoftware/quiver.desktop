@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use gpui::{App, FocusHandle, Global, Window, WindowId};
 
+use crate::keyboard::drawn_controls::{frame_drawn, place_of};
 use crate::surfaces::modals::borrowed_keyboard::BorrowedKeyboard;
 use crate::surfaces::modals::open_modal::OpenModal;
 
@@ -61,6 +62,7 @@ fn give_the_top_one_the_keyboard(
     window: &mut Window,
     cx: &mut App,
 ) {
+    frame_drawn(window, cx);
     let id = window.window_handle().window_id();
     forget_closed_windows(cx);
     let modals = cx.default_global::<OpenModals>();
@@ -72,15 +74,19 @@ fn give_the_top_one_the_keyboard(
     }
     if let Some(top) = open.last_mut() {
         match top.has_the_keyboard(window, cx) {
-            true => top.left_at = window.focused(cx),
-            false => top.take_the_keyboard(window),
+            true => {
+                top.left_at = window
+                    .focused(cx)
+                    .map(|focused| place_of(focused, window, cx))
+            }
+            false => top.take_the_keyboard(window, cx),
         }
     }
     let focused = window.focused(cx);
     let modals = cx.default_global::<OpenModals>();
     modals.known.insert(id, open);
     if let Some(keyboard) = modals.keyboard.get_mut(&id) {
-        keyboard.is_at(focused);
+        keyboard.record_where_it_is(focused);
     }
 }
 

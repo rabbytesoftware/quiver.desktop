@@ -1,9 +1,12 @@
 use gpui::{App, FocusHandle, Window};
 
+use crate::keyboard::drawn_controls::give_the_keyboard;
+use crate::keyboard::keyboard_place::KeyboardPlace;
+
 pub(crate) struct OpenModal {
     pub popup: FocusHandle,
     pub first: Option<FocusHandle>,
-    pub left_at: Option<FocusHandle>,
+    pub left_at: Option<KeyboardPlace>,
 }
 
 impl OpenModal {
@@ -18,10 +21,12 @@ impl OpenModal {
     pub(crate) fn take_the_keyboard(
         &mut self,
         window: &mut Window,
+        cx: &mut App,
     ) {
         let left_at = self.left_at.take();
-        let still_there = left_at.filter(|field| !field.is_focused(window));
-        let first = || self.first.clone().unwrap_or_else(|| self.popup.clone());
-        window.focus(&still_there.unwrap_or_else(first));
+        if let Some(place) = left_at.filter(|place| !place.control.is_focused(window)) {
+            return give_the_keyboard(place, window, cx);
+        }
+        window.focus(self.first.as_ref().unwrap_or(&self.popup));
     }
 }

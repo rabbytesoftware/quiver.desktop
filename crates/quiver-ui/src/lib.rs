@@ -6,6 +6,7 @@ mod choices;
 mod fields;
 mod gallery;
 pub mod inspect;
+mod keyboard;
 mod motion;
 mod painted_window;
 mod pictures;

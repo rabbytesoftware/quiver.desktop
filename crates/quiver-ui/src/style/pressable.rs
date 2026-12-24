@@ -3,6 +3,7 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use gpui::{div, App, ClickEvent, Div, ElementId, FocusHandle, Stateful, Window};
 
+use crate::keyboard::drawn_controls::control_drawn;
 use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::focus_ring::FocusRing;
 use crate::style::reveal::revealed;
@@ -52,6 +53,7 @@ impl Pressable {
         if !self.enabled {
             return (element, None);
         }
+        control_drawn(focus, window, cx);
         let ring = focus.is_focused(window).then(|| {
             let revealed = revealed(&key, window, cx);
             self.ring.element().child(revealed)

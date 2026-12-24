@@ -175,6 +175,12 @@ finished is removed.
 When the last one closes, `BorrowedKeyboard` gives it back to where it was when the first one opened, unless the person
 has moved it elsewhere meanwhile. So a dialog names its first field with `first_focus` and never takes the focus itself.
 
+The control that opened a dialog can go, with the dialog or after it: the row of a removed host, the button of an
+uninstalled app. `quiver-ui/src/keyboard` knows what can be pressed in each frame, in its order, and by which view it was
+drawn. A place given back to is followed until the person moves the keyboard. Once its control is gone, the keyboard goes
+to what stands there now in the same view: the next control, or the one before when it was the last. No view names it.
+A control that can be pressed and doesn't go through `Pressable` says so with `control_drawn`.
+
 ## Motion
 
 A person can ask their system for less motion. `quiver_platform::motion` has the answer as a `MotionPreference`, read at
