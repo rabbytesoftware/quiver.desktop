@@ -262,7 +262,7 @@ impl RenderOnce for LargeCard {
     ) -> impl IntoElement {
         let (selector, fit) = (self.id.to_string(), self.fit);
         let banner = self.banner(window, cx);
-        let is_drawn = self.art.banner.is_none();
+        let is_drawn = self.art.is_drawn(cx);
         let ground = ground(
             self.surface.as_ref(),
             is_drawn,

@@ -83,10 +83,10 @@ impl RenderOnce for LargeArt {
         cx: &mut App,
     ) -> impl IntoElement {
         let drawn = self.drawn(cx.quiver().drawn);
-        let Some(url) = self.art.banner.clone() else {
+        let Some(banner) = self.art.banner_photo() else {
             return drawn;
         };
-        filling().child(Photo::new(url).corners(self.corners).stand_in(drawn))
+        filling().child(banner.corners(self.corners).stand_in(drawn))
     }
 }
 

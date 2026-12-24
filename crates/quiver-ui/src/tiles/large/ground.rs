@@ -24,7 +24,16 @@ pub(super) fn ground(
         .rounded_t(px(corner))
         .bg(palette.block);
     let Some(surface) = surface else {
-        let dots = || DotPattern::Art.in_color(white().opacity(DOT_OPACITY));
+        let dots = || {
+            let ink = white().opacity(DOT_OPACITY);
+            div()
+                .debug_selector(|| "large-ground-dots".into())
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .child(DotPattern::Art.in_color(ink))
+        };
         return whole.children(is_drawn.then(dots));
     };
     if fit.is_stacked {

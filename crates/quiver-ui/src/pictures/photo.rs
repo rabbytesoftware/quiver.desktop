@@ -27,6 +27,14 @@ impl Photo {
         }
     }
 
+    pub(crate) fn is_loaded(
+        &self,
+        cx: &mut App,
+    ) -> bool {
+        let source = self.source.as_ref();
+        source.is_some_and(|source| RasterCache::holds(source, cx))
+    }
+
     pub fn radius(
         self,
         radius: f32,
@@ -58,10 +66,7 @@ impl RenderOnce for Photo {
         cx: &mut App,
     ) -> impl IntoElement {
         let corners = self.corners;
-        let is_shown = self
-            .source
-            .as_ref()
-            .is_some_and(|source| RasterCache::holds(source, cx));
+        let is_shown = self.is_loaded(cx);
         let picture = self.source.map(|source| {
             canvas(
                 move |bounds, window, cx| {

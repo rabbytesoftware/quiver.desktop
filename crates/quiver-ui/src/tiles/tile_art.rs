@@ -40,7 +40,7 @@ pub struct TileArt {
     pub(crate) letter: SharedString,
     pub(crate) hue: f32,
     pub(crate) icon: Option<SharedString>,
-    pub(crate) banner: Option<SharedString>,
+    banner: Option<SharedString>,
     source: Option<SharedString>,
 }
 
@@ -76,6 +76,18 @@ impl TileArt {
     ) -> Self {
         self.banner = url.filter(|url| !url.is_empty());
         self
+    }
+
+    pub(crate) fn banner_photo(&self) -> Option<Photo> {
+        self.banner.clone().map(Photo::new)
+    }
+
+    pub(crate) fn is_drawn(
+        &self,
+        cx: &mut App,
+    ) -> bool {
+        self.banner_photo()
+            .is_none_or(|banner| !banner.is_loaded(cx))
     }
 
     pub fn arrow_icon(&self) -> ArrowIcon {
@@ -168,6 +180,7 @@ impl TileArt {
             None => (SHADE, 1.0),
         };
         div()
+            .debug_selector(|| "tile-banner-title".into())
             .absolute()
             .left_0()
             .right_0()
@@ -195,13 +208,14 @@ impl RenderOnce for TileArt {
         cx: &mut App,
     ) -> impl IntoElement {
         let drawn = self.drawn(cx.quiver().mode);
-        let Some(url) = self.banner.clone() else {
+        let Some(banner) = self.banner_photo() else {
             return drawn;
         };
+        let title = (!self.is_drawn(cx)).then(|| self.banner_title());
         filling()
             .overflow_hidden()
-            .child(Photo::new(url).stand_in(drawn))
-            .child(self.banner_title())
+            .child(banner.stand_in(drawn))
+            .children(title)
     }
 }
 

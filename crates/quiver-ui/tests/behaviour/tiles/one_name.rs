@@ -1,0 +1,130 @@
+use std::future::pending;
+
+use gpui::http_client::{AsyncBody, FakeHttpClient, Response, StatusCode};
+use gpui::prelude::*;
+use gpui::{div, px, Context, SharedString, TestAppContext, VisualTestContext, Window};
+use quiver_ui::{ArtHeader, LargeCard, LargeCardFit, Tile, TileArt};
+
+use crate::open;
+use crate::photo::PNG;
+
+const LOADING: &str = "http://pictures.example/loading.png";
+const FAILING: &str = "http://pictures.example/failing.png";
+const THERE: &str = "http://pictures.example/there.png";
+const WIDTH: f32 = 288.0;
+const PAGE: f32 = 1000.0;
+const HEADER: f32 = 240.0;
+
+type Build = fn(TileArt) -> gpui::AnyElement;
+
+const CARD: Build = |art| Tile::new("card", "github.com/id/doom", WIDTH, art).into_any_element();
+const LARGE: Build = |art| {
+    let fit = LargeCardFit::page(PAGE);
+    LargeCard::new("card", fit, art, None).into_any_element()
+};
+const DIALOG: Build = |art| ArtHeader::new(HEADER, art, None).into_any_element();
+
+struct Host {
+    banner: Option<SharedString>,
+    build: Build,
+}
+
+impl Render for Host {
+    fn render(
+        &mut self,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let art = TileArt::new("DOOM", "id", "D", 20.0).banner(self.banner.clone());
+        div().w(px(PAGE)).child((self.build)(art))
+    }
+}
+
+fn serve_pictures(cx: &mut TestAppContext) {
+    let client = FakeHttpClient::create(|request| async move {
+        let asked = request.uri().to_string();
+        if asked == LOADING {
+            return pending().await;
+        }
+        let (status, bytes) = match asked == THERE {
+            true => (StatusCode::OK, PNG.to_vec()),
+            false => (StatusCode::NOT_FOUND, Vec::new()),
+        };
+        Ok(Response::builder()
+            .status(status)
+            .body(AsyncBody::from(bytes))?)
+    });
+    cx.update(|cx| cx.set_http_client(client));
+}
+
+fn window_with<'a>(
+    banner: Option<&'static str>,
+    build: Build,
+    cx: &'a mut TestAppContext,
+) -> &'a mut VisualTestContext {
+    let banner = banner.map(SharedString::from);
+    let (_, cx) = open(cx, move |_, _| Host { banner, build });
+    for _ in 0..3 {
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+    }
+    cx.run_until_parked();
+    cx
+}
+
+fn is_there<const N: usize>(
+    parts: [&'static str; N],
+    banner: Option<&'static str>,
+    build: Build,
+    cx: &mut TestAppContext,
+) -> [bool; N] {
+    window_with(banner, build, cx);
+    let fresh = window_with(banner, build, cx);
+    parts.map(|part| fresh.debug_bounds(part).is_some())
+}
+
+#[gpui::test]
+fn a_card_has_one_name_while_its_banner_loads_when_it_fails_and_when_it_is_there(
+    cx: &mut TestAppContext
+) {
+    const NAMES: [&str; 2] = ["tile-drawn", "tile-banner-title"];
+    serve_pictures(cx);
+    for (banner, expected) in [
+        (None, [true, false]),
+        (Some(LOADING), [true, false]),
+        (Some(FAILING), [true, false]),
+        (Some(THERE), [false, true]),
+    ] {
+        assert_eq!(is_there(NAMES, banner, CARD, cx), expected, "{banner:?}");
+    }
+}
+
+#[gpui::test]
+fn a_large_card_and_a_header_have_dots_as_long_as_their_art_is_drawn(cx: &mut TestAppContext) {
+    const PARTS: [&str; 2] = ["large-art-drawn", "large-ground-dots"];
+    serve_pictures(cx);
+    for build in [LARGE, DIALOG] {
+        for (banner, is_drawn) in [
+            (None, true),
+            (Some(LOADING), true),
+            (Some(FAILING), true),
+            (Some(THERE), false),
+        ] {
+            let shown = is_there(PARTS, banner, build, cx);
+            assert_eq!(shown, [is_drawn, is_drawn], "{banner:?}");
+        }
+    }
+}
+
+#[gpui::test]
+fn nothing_moves_when_the_banner_comes(cx: &mut TestAppContext) {
+    serve_pictures(cx);
+    for build in [CARD, LARGE] {
+        let [drawn, loading, failing, there] = [None, Some(LOADING), Some(FAILING), Some(THERE)]
+            .map(|banner| {
+                let window = window_with(banner, build, cx);
+                window.debug_bounds("card").unwrap()
+            });
+        assert_eq!([loading, failing, there], [drawn; 3]);
+    }
+}
