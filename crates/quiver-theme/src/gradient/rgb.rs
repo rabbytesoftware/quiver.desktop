@@ -7,6 +7,7 @@ pub(crate) use mixing::{mean, mix_linear, mix_oklab};
 pub use rgba::Rgba;
 
 pub(crate) const CHANNELS: usize = 3;
+const HAIR: f64 = 1e-9;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Rgb([u8; CHANNELS]);
@@ -53,7 +54,7 @@ pub(crate) fn combine(
 }
 
 pub(crate) fn byte(value: f64) -> u8 {
-    let target = value.round();
+    let target = (value + HAIR).round();
     (0..u8::BITS).rev().fold(0, |found, bit| {
         Some(found | (1 << bit))
             .filter(|candidate| f64::from(*candidate) <= target)
@@ -74,6 +75,8 @@ mod tests {
             (0.5, 1),
             (127.49, 127),
             (229.5, 230),
+            (229.5 - 1e-13, 230),
+            (229.499_999, 229),
             (254.5, 255),
             (300.0, 255),
             (f64::NAN, 0),
