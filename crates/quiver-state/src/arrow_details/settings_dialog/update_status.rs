@@ -40,6 +40,13 @@ mod tests {
     use crate::arrow_details::banner::example_game::{game, job, run, with_update, GAME};
     use crate::domain::{ArrowState as S, DownloadStage, DownloadVerb};
 
+    fn newer(can_update: bool) -> UpdateStatus {
+        UpdateStatus {
+            label: keys::UPDATE_AVAILABLE,
+            can_update,
+        }
+    }
+
     #[test]
     fn an_update_is_offered_in_every_state_core_accepts_it_in() {
         for (state, can_update) in [
@@ -55,13 +62,9 @@ mod tests {
             (S::Removed, false),
             (S::Outdated, true),
         ] {
-            let newer = UpdateStatus {
-                label: keys::UPDATE_AVAILABLE,
-                can_update,
-            };
             assert_eq!(
                 UpdateStatus::of(&with_update(state), None),
-                newer,
+                newer(can_update),
                 "{state:?}"
             );
             if state == S::Outdated {
@@ -90,10 +93,7 @@ mod tests {
                     ..with_update(state)
                 };
                 let status = UpdateStatus::of(&detail, None);
-                assert_eq!(
-                    status.can_update, can_update,
-                    "{state:?} {active:?} {side:?}"
-                );
+                assert_eq!(status, newer(can_update), "{state:?} {active:?} {side:?}");
             }
         }
     }
@@ -113,10 +113,7 @@ mod tests {
                 for state in [S::Ready, S::Running, S::Outdated] {
                     let downloads = job(verb, stage, None);
                     let status = UpdateStatus::of(&with_update(state), downloads.active_job(GAME));
-                    assert_eq!(
-                        status.can_update, can_update,
-                        "{stage:?} {verb:?} {state:?}"
-                    );
+                    assert_eq!(status, newer(can_update), "{stage:?} {verb:?} {state:?}");
                 }
             }
         }
