@@ -1,10 +1,8 @@
 WORKING 1
-2026-12-24T16:36:19Z
+2026-12-24T16:43:50Z
 
-Question: where the Linux setting for animations is read.
+Question: what stands still and what goes on when the system asks for less motion.
 
-Crowbar reads `gtk-enable-animations` from `gtk::Settings` on its GTK thread (`crates/webview/src/backend/native/linux/desktop_settings.rs`). In Quiver, `gtk` is a dependency of `quiver-app` only, and the GTK thread is `quiver-app/src/services/gtk_thread.rs`. `quiver-platform/Cargo.toml` has `x11rb` but no `gtk`.
+`FlickerSpinner` (`crates/quiver-ui/src/spinners/flicker_spinner.rs`) and the bar without a number (`crates/quiver-ui/src/progress/sweep.rs`) are the only sign that work goes on. Crowbar keeps its spinner turning in that case (`Motion::essential_loop`). What I'd choose: both keep their steps, for the same reason. The blinking dots of `GlyphKind::Running` (`spinners/status_glyph.rs`) say nothing the still glyph doesn't, so they stand on their first frame.
 
-What I'd choose: `quiver-platform` has the type and reads macOS and Windows. The Linux part, a few lines on the GTK thread, goes in `quiver-app/src/services`, as another of the places docs/architecture.md lists because they need a type of GTK. That needs no new line in any Cargo.toml. The other way is `gtk` as a dependency of `quiver-platform` and the GTK thread moved there.
-
-I go on with my choice where nothing else depends on it. It can be moved later without touching the rest.
+I go on with that.
