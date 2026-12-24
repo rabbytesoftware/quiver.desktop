@@ -11,7 +11,7 @@ use crate::remote::RemoteConnection;
 use crate::types::{CoreStatus, QuiverConnection};
 use crate::Result;
 
-type Announcing = Option<JoinHandle<()>>;
+pub type Announcing = Option<JoinHandle<()>>;
 
 impl ConnectionManager {
     pub(super) fn book_for(
@@ -29,10 +29,8 @@ impl ConnectionManager {
     pub async fn switch_connection(
         &self,
         id: &str,
-    ) -> Result<()> {
-        self.switch_to(id, self.build_connection(id))
-            .await
-            .map(|_announce| ())
+    ) -> Result<Announcing> {
+        self.switch_to(id, self.build_connection(id)).await
     }
 
     pub(super) async fn switch_to<F>(
