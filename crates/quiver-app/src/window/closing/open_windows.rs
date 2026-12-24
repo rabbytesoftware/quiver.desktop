@@ -38,7 +38,7 @@ fn let_go(
     cx: &mut App,
 ) {
     let id = window.window_handle().window_id();
-    quiver_ui::end_question(id, cx);
+    quiver_ui::end_alert(id, cx);
     let Some(tended) = cx.default_global::<OpenWindows>().0.remove(&id) else {
         return;
     };

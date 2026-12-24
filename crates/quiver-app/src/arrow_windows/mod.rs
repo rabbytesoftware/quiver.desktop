@@ -69,7 +69,6 @@ impl OwnWindows {
         let own = OwnWindow {
             window,
             unsaved: UnsavedFiles::default(),
-            notice: None,
             on_failure: Box::new(on_failure),
         };
         cx.global_mut::<Self>().open.insert(arrow.to_owned(), own);

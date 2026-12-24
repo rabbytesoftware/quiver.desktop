@@ -101,7 +101,7 @@ pub use surfaces::alerts::alert_role::AlertRole;
 pub use surfaces::alerts::alert_sight::AlertSight;
 pub use surfaces::alerts::installed_alert::{ask_first, install_alert, tell_in_alert};
 pub use surfaces::alerts::open_alert::OpenAlert;
-pub use surfaces::alerts::open_questions::end_question;
+pub use surfaces::alerts::open_alerts::{end_alert, has_an_alert};
 pub use surfaces::alerts::system_alert::{AnswerFn, SightFn, SystemAlert};
 pub use surfaces::layers::layer::{layer, Layer};
 pub use surfaces::menus::installed_menu::{install_menu, open_menu, open_menu_until_closed};

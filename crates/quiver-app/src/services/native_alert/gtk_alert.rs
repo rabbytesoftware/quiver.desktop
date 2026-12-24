@@ -5,12 +5,14 @@ use gtk::glib;
 use gtk::glib::prelude::{CastNone as _, ObjectExt as _};
 use gtk::prelude::{
     DialogExt as _, GtkWindowExt as _, MessageDialogExt as _, StyleContextExt as _, WidgetExt as _,
+    WindowGroupExt as _,
 };
 use quiver_platform::linux::{keep_over, WindowShield};
 use quiver_ui::{
     ActiveQuiver as _, AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight, OpenAlert,
     SightFn,
 };
+use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 use tokio::sync::oneshot;
 
 use crate::services::{gtk_thread, tone_of, X11Windows};
@@ -49,10 +51,10 @@ fn open(
     window: &mut Window,
     cx: &mut App,
 ) -> OpenAlert {
-    let (end, ended) = oneshot::channel();
+    let (forward, asked) = unbounded_channel();
     let dialog = move || {
         let dialog = dialog();
-        close_when(ended, &dialog);
+        come_forward_until_let_go(asked, &dialog);
         dialog
     };
     let showing = window.spawn(cx, async move |cx| {
@@ -61,7 +63,7 @@ fn open(
             .ok();
     });
     showing.detach();
-    OpenAlert::ended_by(move || drop(end))
+    OpenAlert::default().brought_forward_by(move || drop(forward.send(())))
 }
 
 fn sight_of(response: Option<gtk::ResponseType>) -> AlertSight {
@@ -71,17 +73,28 @@ fn sight_of(response: Option<gtk::ResponseType>) -> AlertSight {
     }
 }
 
-fn close_when(
-    ended: oneshot::Receiver<()>,
+fn come_forward_until_let_go(
+    mut asked: UnboundedReceiver<()>,
     dialog: &gtk::MessageDialog,
 ) {
     let dialog = dialog.downgrade();
     glib::MainContext::default().spawn_local(async move {
-        ended.await.ok();
+        while asked.recv().await.is_some() {
+            if let Some(dialog) = dialog.upgrade() {
+                dialog.present_with_time(now(&dialog));
+            }
+        }
         if let Some(dialog) = dialog.upgrade() {
             dialog.close();
         }
     });
+}
+
+fn now(dialog: &gtk::MessageDialog) -> u32 {
+    let window = dialog.window().and_downcast::<gdkx11::X11Window>();
+    window.map_or(gtk::gdk::ffi::GDK_CURRENT_TIME as u32, |window| {
+        gdkx11::functions::x11_get_server_time(&window)
+    })
 }
 
 async fn response_to(
@@ -144,13 +157,15 @@ fn dialog_telling(notice: &AlertNotice) -> gtk::MessageDialog {
 }
 
 fn dialog_saying(line: &str) -> gtk::MessageDialog {
-    gtk::MessageDialog::new(
+    let dialog = gtk::MessageDialog::new(
         None::<&gtk::Window>,
         gtk::DialogFlags::MODAL,
         gtk::MessageType::Warning,
         gtk::ButtonsType::None,
         line,
-    )
+    );
+    gtk::WindowGroup::new().add_window(&dialog);
+    dialog
 }
 
 fn add(
@@ -223,7 +238,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_dialog_ends_when_its_notice_is_let_go() {
-        let (end, ended) = oneshot::channel::<()>();
+        let (forward, asked) = unbounded_channel();
         let (reply, response) = oneshot::channel();
         let notice = AlertNotice {
             line: "Couldn't save a.txt".into(),
@@ -231,11 +246,12 @@ mod tests {
         };
         gtk_thread::post(Box::new(move || {
             let dialog = dialog_telling(&notice);
-            close_when(ended, &dialog);
+            come_forward_until_let_go(asked, &dialog);
             show(&dialog, None, reply);
         }))
         .unwrap();
-        drop(end);
+        forward.send(()).unwrap();
+        drop(forward);
         assert_eq!(response.await, Ok(gtk::ResponseType::DeleteEvent));
     }
 

@@ -5,6 +5,7 @@ use quiver_theme::gradient::Backing;
 use quiver_theme::{FontFamily, Mode, Radius, Tokens};
 
 use crate::style::quiver_theme::QuiverTheme;
+use crate::surfaces::alerts::alert_guard::AlertGuard;
 use crate::surfaces::modals::tab_keys::bind_tab_keys;
 
 const SELECTION_OPACITY: f32 = 0.3;
@@ -76,7 +77,9 @@ pub fn window_root(
     window: &mut Window,
     cx: &mut App,
 ) -> Entity<Root> {
-    cx.new(|cx| Root::new(view, window, cx))
+    let view = view.into();
+    let guarded = cx.new(|cx| AlertGuard::around(view, window, cx));
+    cx.new(|cx| Root::new(guarded, window, cx))
 }
 
 #[cfg(test)]

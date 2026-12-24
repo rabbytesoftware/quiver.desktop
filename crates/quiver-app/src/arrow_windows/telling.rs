@@ -36,8 +36,7 @@ impl OwnWindows {
         arrow: &str,
         cx: &mut App,
     ) -> Option<OwnWindow> {
-        let mut own = cx.global_mut::<Self>().open.remove(arrow)?;
-        drop(own.notice.take());
+        let own = cx.global_mut::<Self>().open.remove(arrow)?;
         for line in own.unsaved.untold() {
             tell_in_main(line, cx);
         }
@@ -64,10 +63,7 @@ impl OwnWindows {
             }
             Self::tell_next(&told, window, cx);
         };
-        let open = tell_in_alert(notice, on_sight, window, cx);
-        if let Some(own) = cx.global_mut::<Self>().open.get_mut(arrow) {
-            own.notice = Some(open);
-        }
+        tell_in_alert(notice, on_sight, window, cx);
     }
 
     fn was_told(
@@ -75,7 +71,6 @@ impl OwnWindows {
         cx: &mut App,
     ) {
         if let Some(own) = cx.global_mut::<Self>().open.get_mut(arrow) {
-            own.notice = None;
             own.unsaved.take_told();
         }
     }

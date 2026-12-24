@@ -91,12 +91,7 @@ fn sight(cx: &mut TestAppContext) -> Option<AlertSight> {
     let (had, early) = (sight.clone(), sight.clone());
     let (_, window) = cx.add_window_view(|_, _| Empty);
     window.update(|window, cx| {
-        drop(tell_in_alert(
-            notice(),
-            move |it, _, _| had.set(Some(it)),
-            window,
-            cx,
-        ));
+        tell_in_alert(notice(), move |it, _, _| had.set(Some(it)), window, cx);
         assert_eq!(early.get(), None);
     });
     window.run_until_parked();

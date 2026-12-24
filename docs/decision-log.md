@@ -404,8 +404,9 @@ Supersedes 2026-11-10. From the RFC of the new look:
   can't be shown, a toast in the main window tells it. The alert ends with its window, on macOS before the window
   closes, because GPUI closes a window without ending its sheet. Toasts then tell what nobody has answered yet, one by
   one. What a person cancels in WebView2's window is no failure, and neither is what ends with its page.
-- The time of a toast begins when the main window draws it. A hidden or minimized window draws nothing, so a toast waits
-  there until somebody can see it.
+- The time of a toast runs only while the main window is the active one, and begins again when it comes back. A window
+  that is hidden draws nothing, and one that is covered may go on drawing, so drawing alone doesn't say that somebody
+  can see it.
 - At most five files wait to be told at a time, and at most five toasts for them. The rest is only logged, so a page
   that asks for hundreds of files can't bury its window under alerts.
 - A second file within the second is refused and told in the same way. The same address or the same name again isn't
@@ -794,10 +795,13 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   answer to a window that closes meanwhile is to end the process. A window whose id isn't found gets an alert that
   doesn't lie over it.
 - A window asks one question at a time, and the question ends with its window, which means Cancel.
-- GTK's dialog doesn't keep clicks from a window of GPUI, and openbox and xfwm4 don't either: each click on Remove
+- GTK's dialog doesn't keep clicks or keys from a window of GPUI, and openbox doesn't either: each click on Remove
   opened one more alert. So `WindowShield` lays an invisible X11 window over the one behind the alert, an arrow's page
-  too, and it takes the clicks until the alert ends. Keys still reach the window when it has the focus, so Ctrl-W closes
-  it and the question with it. macOS and Windows do that themselves.
+  too, and it takes the clicks until the alert ends. `AlertGuard` stops every key press and release in a window that has
+  an alert, shortcuts too, and gives the focus back to the dialog when the window is activated. macOS and Windows do
+  that themselves.
+- Each dialog of GTK has a `WindowGroup` of its own. In the group that all windows share, a modal one takes the clicks
+  and keys of every other arrow's page.
 - Escape, closing it and an alert that can't be shown all mean Cancel. Without an installed alert nothing goes ahead.
 - Return never goes ahead when something is lost. On Linux it means Cancel, and on macOS the button that removes has no
   key. On Windows GPUI gives Return to the first button, so Cancel stands first there.

@@ -1,6 +1,7 @@
 use gpui::prelude::*;
 use gpui::{canvas, div, px, AnyView, Bounds, Context, FocusHandle, Pixels, Render, Window};
 use quiver_arrow_host::PageBounds;
+use quiver_ui::has_an_alert;
 
 use crate::menu::{CloseWindow, FocusPage, ReloadPage, ARROW_WINDOW};
 use crate::services::ArrowWindows;
@@ -23,8 +24,9 @@ impl ArrowView {
     ) -> Self {
         let focus = cx.focus_handle();
         focus.focus(window);
-        cx.observe_window_activation(window, |view, window, _| {
-            if window.is_window_active() {
+        cx.observe_window_activation(window, |view, window, cx| {
+            let id = window.window_handle().window_id();
+            if window.is_window_active() && !has_an_alert(id, cx) {
                 view.windows.focus(&view.arrow);
             }
         })
