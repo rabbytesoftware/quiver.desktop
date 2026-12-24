@@ -1,5 +1,5 @@
-WORKING 32 to 40 done 5f001728, checks
-2026-12-24T20:21:08Z
+FINISHED 5f0017280315cbc3b9c8e1ac46604621b5f5ef5d
+2026-12-24T20:23:20Z
 
 # Report
 
@@ -73,15 +73,15 @@ What was written for 13 (`cb4e350a`) and for the way of 19:07Z (`3ad157bc`) is o
 
 ## Checks on 5f001728
 - `cargo fmt --all --check`: passed
-- `xvfb-run -a cargo test --workspace --no-fail-fast`: 2759 passed, 0 failed, 1 ignored
+- `xvfb-run -a cargo test --workspace --no-fail-fast`: 2767 passed, 0 failed, 1 ignored
 - `cargo clippy --workspace --all-targets -- -D warnings`: passed
 - `cargo xtask check-layout`, `check-deps`, `check-ids`: passed
 - `cargo check --workspace --tests --target x86_64-pc-windows-msvc`, with stand-ins for the C tools: passed
-- 23 to 31 were read by somebody who wrote nothing. Mended after it: the card known by its place in the list, and a type in a file with another name. A second reading of that change found no fault.
+- 23 to 31 were read by somebody who wrote nothing. Mended after it: the card known by its place in the list, and a type in a file with another name. A second reading of that change found no fault. 32 to 40 were read by nobody else yet.
 - At `5bda7778` `check-layout` failed (a test file over 500 lines); it is mended since `788ea58f`.
 
 ## Not checked
-- macOS: not compiled since e049a18. Behind it now are the merge (`quiver-platform/src/macos/alert.rs`, `services/native_alert/sheet.rs`) and `services/motion/mod.rs`.
+- macOS: not compiled since e049a18. Behind it now are the merge (`quiver-platform/src/macos/alert.rs`, `services/native_alert/sheet.rs`), `services/motion/mod.rs` and the new folder `quiver-platform/src/macos/load`.
 - Windows only compiles; its tests have not run.
 - A held key on a real X11 session.
 - The end-to-end scenarios were not run, and nobody looked at the toast or the X on a screen.
