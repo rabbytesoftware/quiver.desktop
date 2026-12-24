@@ -719,7 +719,8 @@ one.
 - The place to land is read in every frame, so a banner that moves when its page is read is still met. A frame without
   that place, or with it out of view, ends the flight. So does a press, another page and another size of the window. The
   picture is then where it belongs, because a perch hides it only for a flight that is under way.
-- The time begins with the first frame, not with the press: a page that takes long to build would eat the beginning.
+- The time begins with the second frame. The first one builds the page, and one that takes long would eat the beginning.
+- A place of a large card names its arrow too: another download or another featured arrow may stand there on the way back.
 - The name is on the page while a card is opened, and on the picture while it goes back to a small card. A large card has
   its name in its words.
 - A drawn picture looks different on a card and on a banner, so it changes from one to the other on its way. A photo is

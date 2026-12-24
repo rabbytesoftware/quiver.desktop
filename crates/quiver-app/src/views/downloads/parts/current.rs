@@ -56,8 +56,9 @@ fn large_card(
     let art = tiles::art(&build_tile(&card.tile));
     let icon = art.arrow_icon();
     let line = card.line(&app.translator);
-    let opened = tiles::opened(&card.tile, LARGE, ArtLook::Banner);
-    let perch = app.flight.perch(LARGE);
+    let place = format!("{LARGE}:{}", card.namespace);
+    let opened = tiles::opened(&card.tile, place.clone(), ArtLook::Banner);
+    let perch = app.flight.perch(place);
     let opens = view.app.clone();
     let buttons = card.buttons.iter();
     let buttons = buttons.map(|button| banner_button(card, *button, controls, view, cx));

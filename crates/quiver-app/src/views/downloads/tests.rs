@@ -197,6 +197,21 @@ fn a_card_opens_the_version_its_job_names(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_place_of_the_large_card_belongs_to_its_arrow(cx: &mut TestAppContext) {
+    let (app, _) = with_downloads(cx);
+    let shown = app.clone();
+    let (view, window) = open(cx, shown);
+    let current = view.read_with(window, |view, _| view.page.current.clone());
+    let place = format!("downloads.current:{}", current.expect("a job").namespace);
+    click(window, "downloads.current.banner");
+    app.read_with(window, |app, _| {
+        assert!(app.flight.place_of(&place).is_some());
+        let opened = app.history.opened_card().map(|card| card.place.clone());
+        assert_eq!(opened, Some(place.into()));
+    });
+}
+
+#[gpui::test]
 fn the_cards_of_both_grids_have_the_menu_of_their_arrow(cx: &mut TestAppContext) {
     let (app, _) = with_downloads(cx);
     cx.update(|cx| install_menu(cx, PicksFromTheMenu("Open")));

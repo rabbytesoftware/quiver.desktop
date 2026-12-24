@@ -75,6 +75,7 @@ mod tests {
     fn pressed(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
         let (app, cx) = library(cx);
         press(CARD, cx);
+        draw_after(Duration::ZERO, cx);
         (app, cx)
     }
 
@@ -84,6 +85,7 @@ mod tests {
     ) {
         app.update(cx, |app, cx| app.back(cx));
         draw_after(Duration::ZERO, cx);
+        draw_after(Duration::ZERO, cx);
     }
 
     #[gpui::test]
@@ -92,6 +94,7 @@ mod tests {
         let card = bounds(CARD, cx);
         press(CARD, cx);
         assert!(is_flying(&app, cx));
+        draw_after(Duration::ZERO, cx);
         let begun = bounds(PICTURE, cx);
         assert_eq!((begun.left(), begun.right()), (card.left(), card.right()));
         draw_after(HALFWAY, cx);

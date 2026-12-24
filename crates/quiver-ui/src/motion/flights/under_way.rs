@@ -12,7 +12,8 @@ const END: f32 = 1.0;
 
 pub(super) struct UnderWay {
     trip: Trip,
-    course: Option<(Glide, Size<Pixels>)>,
+    window: Option<Size<Pixels>>,
+    glide: Option<Glide>,
     share: f32,
     landing: Option<Landing>,
 }
@@ -21,7 +22,8 @@ impl UnderWay {
     pub fn new(trip: Trip) -> Self {
         Self {
             trip,
-            course: None,
+            window: None,
+            glide: None,
             share: START,
             landing: None,
         }
@@ -32,16 +34,22 @@ impl UnderWay {
         now: Instant,
         window: Size<Pixels>,
     ) -> Option<Self> {
-        let (glide, begun_in) = self.course.unwrap_or_else(|| {
+        let Some(begun_in) = self.window else {
+            return Some(Self {
+                window: Some(window),
+                ..self
+            });
+        };
+        let glide = self.glide.unwrap_or_else(|| {
             let mut glide = Glide::resting(START);
             glide.go_to(END, self.trip.way.pace(), now);
-            (glide, window)
+            glide
         });
         if !glide.is_running(now) || begun_in != window {
             return None;
         }
         Some(Self {
-            course: Some((glide, begun_in)),
+            glide: Some(glide),
             share: glide.value(now),
             landing: None,
             ..self
@@ -56,7 +64,7 @@ impl UnderWay {
     }
 
     pub fn is_on_its_course(&self) -> bool {
-        self.course.is_some()
+        self.window.is_some()
     }
 
     pub fn find_landing(

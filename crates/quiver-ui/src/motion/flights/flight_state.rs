@@ -141,7 +141,9 @@ mod tests {
     fn it_leaves_the_card_grows_whole_and_ends_on_the_banner() {
         for (way, span) in [(FlightWay::Outward, OUTWARD), (FlightWay::Back, BACK)] {
             let (mut flight, start) = (taken_off(way), Instant::now());
-            assert_eq!(frame(&mut flight, start, Some(BANNER)), Some(CARD));
+            for _ in 0..2 {
+                assert_eq!(frame(&mut flight, start, Some(BANNER)), Some(CARD));
+            }
             for part in 1..4 {
                 let now = start + span * part / 4;
                 let shown = frame(&mut flight, now, Some(BANNER)).unwrap();
@@ -157,11 +159,16 @@ mod tests {
     }
 
     #[test]
-    fn its_time_begins_with_the_first_frame_that_shows_it() {
+    fn its_time_begins_once_a_frame_has_shown_it() {
         let mut flight = taken_off(FlightWay::Outward);
         assert!(!flight.is_awaited_at("banner"), "nothing is drawn yet");
-        let late = Instant::now() + Duration::from_secs(5);
-        assert_eq!(frame(&mut flight, late, Some(BANNER)), Some(CARD));
+        let start = Instant::now();
+        let slow = Duration::from_secs(5);
+        for now in [start, start + slow] {
+            assert_eq!(frame(&mut flight, now, Some(BANNER)), Some(CARD));
+        }
+        let halfway = frame(&mut flight, start + slow + OUTWARD / 2, Some(BANNER));
+        assert!(halfway.is_some_and(|shown| shown.left() > CARD.left()));
         assert!(flight.is_awaited_at("banner"));
         assert!(!flight.is_awaited_at("another"));
     }
@@ -169,6 +176,7 @@ mod tests {
     #[test]
     fn it_follows_a_banner_that_moves_on_its_page() {
         let (mut flight, start) = (taken_off(FlightWay::Outward), Instant::now());
+        frame(&mut flight, start, Some(BANNER));
         frame(&mut flight, start, Some(BANNER));
         let moved = Bounds::new(BANNER.origin + point(px(0.0), px(40.0)), BANNER.size);
         let now = start + OUTWARD / 2;
@@ -189,6 +197,7 @@ mod tests {
     #[test]
     fn a_resize_ends_it() {
         let (mut flight, start) = (taken_off(FlightWay::Outward), Instant::now());
+        frame(&mut flight, start, Some(BANNER));
         frame(&mut flight, start, Some(BANNER));
         let narrower = size(px(800.0), px(800.0));
         flight.begin_frame(start + OUTWARD / 2, narrower);

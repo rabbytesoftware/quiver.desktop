@@ -1,6 +1,6 @@
 use gpui::Rgba;
 
-use crate::tiles::drawn_mark::DrawnMark;
+use crate::tiles::drawn_mark::{between, DrawnMark};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct DrawnLook {
@@ -10,32 +10,6 @@ pub(crate) struct DrawnLook {
     pub ghost_right: f32,
     pub ghost_bottom: f32,
     pub mark: DrawnMark,
-}
-
-fn between(
-    from: f32,
-    to: f32,
-    share: f32,
-) -> f32 {
-    from + (to - from) * share
-}
-
-impl DrawnMark {
-    fn towards(
-        self,
-        other: Self,
-        share: f32,
-    ) -> Self {
-        Self {
-            left: between(self.left, other.left, share),
-            top: between(self.top, other.top, share),
-            side: between(self.side, other.side, share),
-            radius: between(self.radius, other.radius, share),
-            text: between(self.text, other.text, share).round(),
-            tracking: between(self.tracking, other.tracking, share),
-            opacity: between(self.opacity, other.opacity, share),
-        }
-    }
 }
 
 impl DrawnLook {
