@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use super::engine::{parse_patch_response, ConfigView, PatchResult, Rejection};
+use super::engine::{parse_patch_response, ConfigView, PatchResult};
 use super::path::PathStatus;
 use crate::arrow_details::invoke::ActionFailure;
 use crate::core_api::{CoreApi, CoreApiExt, Method};
@@ -36,16 +36,14 @@ pub async fn patch_config(
     parse_patch_response(response.status, &response.status_text, body.as_ref())
 }
 
-/// Patches, then re-reads: the daemon owns `restart_required` and `corrected`, so the answer is never
-/// merged in by hand.
 pub async fn patch_and_reload(
     raw: &dyn RawFetch,
     api: &dyn CoreApi,
     patch: &Value,
-) -> Result<(Vec<Rejection>, ConfigView), String> {
+) -> Result<(PatchResult, ConfigView), String> {
     let result = patch_config(raw, patch).await.map_err(|f| f.message)?;
     let view = load_config(api).await?;
-    Ok((result.rejected, view))
+    Ok((result, view))
 }
 
 fn path_status(value: Option<Value>) -> Result<PathStatus, ActionFailure> {
@@ -125,10 +123,10 @@ mod tests {
             422,
             r#"{"success":false,"error":null,"data":{"applied":[],"rejected":[{"key":"logger.level","message":"unusable"}]}}"#,
         );
-        let (rejected, view) = patch_and_reload(&raw, &api, &json!({"logger": {"level": "x"}}))
+        let (result, view) = patch_and_reload(&raw, &api, &json!({"logger": {"level": "x"}}))
             .await
             .unwrap();
-        assert_eq!(rejected[0].message, "unusable");
+        assert_eq!(result.rejected[0].message, "unusable");
         assert_eq!(view.configured["logger"]["level"], "info");
         assert_eq!(api.calls_to(Method::Get, CONFIG_PATH), 1);
     }

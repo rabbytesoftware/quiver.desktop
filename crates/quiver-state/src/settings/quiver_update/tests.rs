@@ -15,11 +15,11 @@ fn facts() -> UpdateFacts<'static> {
     }
 }
 
-fn up_to_date() -> UpdateRows {
+fn unchecked() -> UpdateRows {
     UpdateRows {
         installed: Some("stable-26.5".into()),
-        available: None,
-        note: UpdateNote::None,
+        available: AvailableVersion::Unknown,
+        problem: None,
         retry: None,
         can_check: true,
         can_update: true,
@@ -48,20 +48,25 @@ fn only_a_failure_that_may_pass_is_worth_another_try() {
 
 #[test]
 fn a_release_counts_as_available_only_when_it_is_another_one() {
+    let ahead = AvailableVersion::Ahead("stable-26.6".into());
     for (available, wanted) in [
-        (None, None),
-        (Some("stable-26.6"), Some("stable-26.6")),
-        (Some("stable-26.5"), None),
-        (Some("v26.5"), None),
-        (Some("github.com/a/b@stable-26.5"), None),
+        (None, AvailableVersion::UpToDate),
+        (Some("stable-26.6"), ahead),
+        (Some("stable-26.5"), AvailableVersion::UpToDate),
+        (Some("v26.5"), AvailableVersion::UpToDate),
+        (
+            Some("github.com/a/b@stable-26.5"),
+            AvailableVersion::UpToDate,
+        ),
     ] {
         let rows = update_rows(&UpdateFacts {
             available,
+            is_checked: true,
             ..facts()
         });
         let wanted = UpdateRows {
-            available: wanted.map(Into::into),
-            ..up_to_date()
+            available: wanted,
+            ..unchecked()
         };
         assert_eq!(rows, wanted, "{available:?}");
     }
@@ -81,7 +86,7 @@ fn nothing_can_be_pressed_while_it_updates() {
         let wanted = UpdateRows {
             can_check: false,
             can_update: false,
-            ..up_to_date()
+            ..unchecked()
         };
         assert_eq!(update_rows(&facts), wanted);
     }
@@ -95,7 +100,7 @@ fn a_check_locks_only_the_check() {
     });
     let wanted = UpdateRows {
         can_check: false,
-        ..up_to_date()
+        ..unchecked()
     };
     assert_eq!(rows, wanted);
 }
@@ -116,9 +121,9 @@ fn retry_repeats_what_failed() {
             ..facts()
         });
         let wanted = UpdateRows {
-            note: UpdateNote::Failure("nope".into()),
+            problem: Some("nope".into()),
             retry,
-            ..up_to_date()
+            ..unchecked()
         };
         assert_eq!(rows, wanted);
     }
@@ -137,27 +142,27 @@ fn a_run_that_failed_is_told_once_nothing_else_goes_on() {
         failed_run: Some(&run),
         ..facts()
     };
-    let note = UpdateNote::FailedRun(Some("exit 1".into()));
-    assert_eq!(update_rows(&failed).note, note);
+    assert_eq!(update_rows(&failed).problem, Some("exit 1".into()));
     let updating = UpdateFacts {
         state: ArrowState::Updating,
         ..failed
     };
-    assert_eq!(update_rows(&updating).note, UpdateNote::None);
+    assert_eq!(update_rows(&updating).problem, None);
 }
 
 #[test]
-fn it_says_up_to_date_only_after_a_check_that_found_nothing() {
-    for (is_checked, available, wanted) in [
-        (false, None, UpdateNote::None),
-        (true, None, UpdateNote::UpToDate),
-        (true, Some("stable-26.6"), UpdateNote::None),
+fn what_is_available_is_unknown_until_a_check_succeeded() {
+    let refused = failure(None);
+    for (is_checked, check_error, wanted) in [
+        (false, None, AvailableVersion::Unknown),
+        (false, Some(&refused), AvailableVersion::Unknown),
+        (true, None, AvailableVersion::UpToDate),
     ] {
         let rows = update_rows(&UpdateFacts {
             is_checked,
-            available,
+            check_error,
             ..facts()
         });
-        assert_eq!(rows.note, wanted);
+        assert_eq!(rows.available, wanted);
     }
 }

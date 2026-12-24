@@ -10,8 +10,9 @@ mod tests;
 
 use self::configs::Configs;
 use super::auto_register::{auto_register_rejection, is_auto_register_on};
-use super::engine::{ConfigView, EngineState, Rejection};
+use super::engine::{ConfigView, Rejection};
 use super::log_level::normalise_level;
+use super::EngineState;
 
 pub use auto_register_note::AutoRegisterNote;
 pub use auto_register_row::AutoRegisterRow;

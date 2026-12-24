@@ -37,23 +37,36 @@ async fn one_press_checks_both_parts_of_quiver(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-async fn a_newer_core_is_installed_from_its_row(cx: &mut TestAppContext) {
+async fn a_newer_version_is_installed_from_the_row_of_its_part(cx: &mut TestAppContext) {
     let (app, api) = with_two_versions(cx);
     let mut open = OpenSettings::of(app, api, SettingsTab::General, cx);
-    open.find_a_release(QuiverPart::Core);
-    open.press("settings.about.core.update");
-    let update = update_of(&stable());
-    open.api.wait_call(Method::Post, &update).await;
+    for (part, button, namespace) in [
+        (QuiverPart::Core, "settings.about.core.update", stable()),
+        (
+            QuiverPart::Desktop,
+            "settings.about.desktop.update",
+            QuiverPart::Desktop.namespace().to_owned(),
+        ),
+    ] {
+        open.find_a_release(part);
+        open.press(button);
+        let update = update_of(&namespace);
+        open.api.wait_call(Method::Post, &update).await;
+    }
 }
 
 #[gpui::test]
 async fn a_check_that_failed_is_made_again(cx: &mut TestAppContext) {
     let (app, api) = with_two_versions(cx);
     let mut open = OpenSettings::of(app, api, SettingsTab::General, cx);
-    open.fail_the_check(QuiverPart::Core);
-    open.press("settings.about.core.retry");
-    let check = check_of(QuiverPart::Core);
-    open.api.wait_call(Method::Patch, &check).await;
+    for (part, button) in [
+        (QuiverPart::Core, "settings.about.core.retry"),
+        (QuiverPart::Desktop, "settings.about.desktop.retry"),
+    ] {
+        open.fail_the_check(part);
+        open.press(button);
+        open.api.wait_call(Method::Patch, &check_of(part)).await;
+    }
 }
 
 #[gpui::test]

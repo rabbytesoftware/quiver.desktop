@@ -1,10 +1,12 @@
 use gpui::Context;
+use quiver_state::arrow_details::invoke::ActionFailure;
 use quiver_state::domain::QUIVER_CORE_NAMESPACE;
 use quiver_state::queries::arrow::fetch_channels;
-use quiver_state::settings::engine_io::{load_config, load_path, patch_and_reload, setup_path};
+use quiver_state::settings::engine_io::{load_config, load_path, setup_path};
+use quiver_state::settings::ConfigPatches;
 use serde_json::Value;
 
-use super::{to_failure, CoreSettings};
+use super::CoreSettings;
 use crate::demo::settings as demo;
 
 impl CoreSettings {
@@ -53,10 +55,9 @@ impl CoreSettings {
         cx: &mut Context<Self>,
     ) {
         self.engine.begin_patch();
-        let api = self.app.read(cx).services.api.clone();
-        let raw = self.raw.clone();
+        let asked = self.patches.send(patch);
         self.ask(
-            async move { patch_and_reload(raw.as_ref(), api.as_ref(), &patch).await },
+            ConfigPatches::answer_to(asked),
             |settings, answer, cx| {
                 settings.engine.patched(answer);
                 settings.engine_changed(cx);
@@ -74,7 +75,9 @@ impl CoreSettings {
         let api = self.app.read(cx).services.api.clone();
         self.ask(
             async move { fetch_channels(api.as_ref(), QUIVER_CORE_NAMESPACE).await },
-            |settings, channels, _| settings.channels = Some(channels.map_err(to_failure)),
+            |settings, channels, _| {
+                settings.channels = Some(channels.map_err(|error| ActionFailure::from(&error)));
+            },
             cx,
         );
         cx.notify();

@@ -54,6 +54,7 @@ impl SettingsView {
         follow_store(cx, &connections, Self::read_tabs);
         let core_versions = app.read(cx).core_versions.clone();
         observe_store(cx, &core_versions);
+        cx.on_release(Self::send_what_is_left).detach();
         let core = cx.new(|cx| CoreSettings::new(app.clone(), cx));
         let following = [
             cx.observe(&app, |view, _, cx| view.read_tabs(cx)),

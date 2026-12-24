@@ -1,19 +1,24 @@
+mod never_answers;
 mod sent_patches;
 mod takes_patches;
 
-use gpui::{AppContext, Entity, TestAppContext};
+use std::sync::Arc;
+
+use gpui::{App, AppContext, Entity, TestAppContext};
 use quiver_state::arrow_details::invoke::ActionFailure;
 use quiver_state::core_api::{FakeCoreApi, Method};
 use quiver_state::domain::{ArrowState, RuntimeUpdate, QUIVER_CORE_NAMESPACE};
 use quiver_state::namespace::{encode_uri_component, namespace_segment};
 use quiver_state::persistence::ArrowCatalogRecord;
-use quiver_state::settings::QuiverPart;
+use quiver_state::settings::{ConfigPatches, QuiverPart};
+use quiver_state::transport::api::RawFetch;
 use serde_json::json;
 
 use super::CoreSettings;
 use crate::model::AppModel;
 use crate::views::starting::testing::core_app;
 
+pub use never_answers::NeverAnswers;
 pub use sent_patches::SentPatches;
 
 pub const LONG_AGO: &str = "2026-11-01T10:00:00Z";
@@ -42,19 +47,31 @@ pub fn check_of(part: QuiverPart) -> String {
     format!("/v0/arrow/{}", namespace_segment(part.namespace()))
 }
 
-pub fn with_two_versions(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
-    let (app, core) = core_app(cx);
-    let encoded = encode_uri_component(&stable());
+fn know(
+    core: &FakeCoreApi,
+    namespace: &str,
+) {
+    let encoded = encode_uri_component(namespace);
     core.route(
         Method::Get,
         &format!("/v0/arrow/{encoded}"),
-        json!({"namespace": stable(), "name": "Quiver Core", "state": "ready", "user_installed": true}),
+        json!({
+            "namespace": namespace, "name": "Quiver", "state": "ready", "user_installed": true,
+            "resolved_ref": "v1", "available": {"ref": "v99", "commit": "c"},
+        }),
     );
     core.route(
         Method::Get,
         &format!("/v0/arrow/{encoded}/manifest"),
-        json!({"namespace": QUIVER_CORE_NAMESPACE, "name": "Quiver Core", "targets": {}}),
+        json!({"namespace": namespace, "name": "Quiver", "targets": {}}),
     );
+}
+
+pub fn with_two_versions(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
+    let (app, core) = core_app(cx);
+    for part in [stable(), QuiverPart::Desktop.namespace().to_owned()] {
+        know(&core, &part);
+    }
     app.update(cx, |model, _| {
         let arrows = &model.services.arrows;
         let desktop = QuiverPart::Desktop.namespace().to_owned();
@@ -84,4 +101,17 @@ pub fn core_settings(
     cx: &mut TestAppContext,
 ) -> Entity<CoreSettings> {
     cx.new(|cx| CoreSettings::new(app, cx))
+}
+
+impl CoreSettings {
+    pub fn send_through(
+        &mut self,
+        raw: Arc<dyn RawFetch>,
+        cx: &App,
+    ) {
+        let model = self.app.read(cx);
+        let (host, api) = (model.services.host.clone(), model.services.api.clone());
+        self.patches = ConfigPatches::to_host(host, raw.clone(), api, model.handle());
+        self.raw = raw;
+    }
 }

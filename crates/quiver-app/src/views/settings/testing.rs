@@ -60,7 +60,7 @@ impl<'a> OpenSettings<'a> {
         window.run_until_parked();
         let sent = SentPatches::default();
         let core = view.read_with(window, |view, _| view.core.clone());
-        core.update(window, |core, _| core.raw = sent.answering());
+        core.update(window, |core, cx| core.send_through(sent.answering(), cx));
         Self {
             app,
             view,
@@ -112,8 +112,7 @@ impl<'a> OpenSettings<'a> {
         found: Result<Option<String>, ActionFailure>,
     ) {
         self.core.update(self.window, |core, cx| {
-            core.card_mut(part).checked(found);
-            cx.notify();
+            core.checked(part, found, cx);
         });
         self.window.run_until_parked();
     }
@@ -147,10 +146,25 @@ impl<'a> OpenSettings<'a> {
         field: &str,
         text: &str,
     ) {
+        self.type_without_enter(field, text);
+        self.window.simulate_keystrokes("enter");
+    }
+
+    pub fn type_without_enter(
+        &mut self,
+        field: &str,
+        text: &str,
+    ) {
         self.press(field);
         self.window.simulate_keystrokes("secondary-a");
         self.window.simulate_input(text);
-        self.window.simulate_keystrokes("enter");
+    }
+
+    pub fn leave(self) -> SentPatches {
+        self.window.update(|window, _| window.remove_window());
+        drop((self.view, self.core));
+        self.window.run_until_parked();
+        self.sent
     }
 
     pub async fn sent(&mut self) -> Value {

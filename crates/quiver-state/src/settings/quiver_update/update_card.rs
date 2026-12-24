@@ -1,6 +1,7 @@
 use super::{update_rows, UpdateFacts, UpdateRows};
-use crate::arrow_details::invoke::ActionFailure;
+use crate::arrow_details::invoke::{ActionFailure, StartAnswer};
 use crate::domain::{ArrowEntry, ArrowState, LastReturn, Outcome};
+use crate::{Error, Result};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct UpdateCard {
@@ -43,7 +44,7 @@ impl UpdateCard {
 
     pub fn checked(
         &mut self,
-        found: Result<Option<String>, ActionFailure>,
+        found: std::result::Result<Option<String>, ActionFailure>,
     ) {
         self.is_check_sent = false;
         match found {
@@ -53,6 +54,34 @@ impl UpdateCard {
             }
             Err(failure) => self.check_error = Some(failure),
         }
+    }
+
+    pub fn answered(
+        &mut self,
+        answer: &Result<StartAnswer>,
+    ) {
+        self.is_update_sent = false;
+        match answer {
+            Ok(StartAnswer::UpToDate) => {
+                self.available = None;
+                self.is_checked = true;
+            }
+            Ok(StartAnswer::ReleaseFailed(failure)) => {
+                self.update_error = Some(ActionFailure {
+                    status: None,
+                    message: failure.detail.clone(),
+                });
+            }
+            Ok(_) | Err(Error::Replaced { .. }) => {}
+            Err(error) => self.update_error = Some(error.into()),
+        }
+    }
+
+    pub fn is_all_told(answer: &Result<StartAnswer>) -> bool {
+        matches!(
+            answer,
+            Err(_) | Ok(StartAnswer::UpToDate | StartAnswer::ReleaseFailed(_))
+        )
     }
 
     pub fn rows(&self) -> Option<UpdateRows> {
@@ -88,8 +117,11 @@ impl UpdateCard {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arrow_details::banner::Action;
+    use crate::arrow_details::release_variables::{ReleaseFailure, ReleaseResolveErrorKind};
+    use crate::consent::ConsentQuestion;
+    use crate::domain::{example_steps, StepStatus};
     use crate::library::fixtures::plain;
-    use crate::settings::UpdateNote;
 
     fn failure() -> ActionFailure {
         ActionFailure {
@@ -133,15 +165,18 @@ mod tests {
             (Outcome::Cancelled, ArrowState::Ready, false),
             (Outcome::Unknown, ArrowState::Ready, false),
         ] {
+            let mut steps = example_steps(&[StepStatus::Failed]);
+            steps[0].error = Some("exit 1".into());
             let card = UpdateCard {
                 entry: entry(state, "v1"),
                 last_run: Some(LastReturn {
                     outcome,
+                    steps,
                     ..LastReturn::default()
                 }),
                 ..UpdateCard::default()
             };
-            let told = card.rows().unwrap().note == UpdateNote::FailedRun(None);
+            let told = card.rows().unwrap().problem.is_some();
             assert_eq!(told, is_told, "{outcome:?} {state:?}");
         }
     }
@@ -181,5 +216,55 @@ mod tests {
             ..UpdateCard::default()
         };
         assert_eq!(card, wanted);
+    }
+
+    fn after(answer: &Result<StartAnswer>) -> UpdateCard {
+        let mut card = UpdateCard {
+            available: Some("v2".into()),
+            is_update_sent: true,
+            ..UpdateCard::default()
+        };
+        card.answered(answer);
+        card
+    }
+
+    #[test]
+    fn the_card_tells_what_came_of_an_update_and_leaves_the_rest_to_others() {
+        let ahead = || UpdateCard {
+            available: Some("v2".into()),
+            ..UpdateCard::default()
+        };
+        let failed = |update_error: ActionFailure| UpdateCard {
+            update_error: Some(update_error),
+            ..ahead()
+        };
+        let current = UpdateCard {
+            is_checked: true,
+            ..UpdateCard::default()
+        };
+        let no_asset = StartAnswer::ReleaseFailed(ReleaseFailure {
+            kind: ReleaseResolveErrorKind::NoAsset,
+            detail: "nope".into(),
+        });
+        let question = StartAnswer::AskConsent(ConsentQuestion {
+            arrow: "Quiver Core".into(),
+            action: Action::Update,
+            groups: Vec::new(),
+            permissions: Vec::new(),
+        });
+        let namespace = "github.com/acme/app@v1".to_owned();
+        let changed = ActionFailure::from(&Error::HostChanged);
+        for (answer, card, is_all_told) in [
+            (Ok(StartAnswer::Sent), ahead(), false),
+            (Ok(StartAnswer::UnderWay), ahead(), false),
+            (Ok(question), ahead(), false),
+            (Ok(StartAnswer::UpToDate), current, true),
+            (Ok(no_asset), failed(failure()), true),
+            (Err(Error::Replaced { namespace }), ahead(), true),
+            (Err(Error::HostChanged), failed(changed), true),
+        ] {
+            let told = (after(&answer), UpdateCard::is_all_told(&answer));
+            assert_eq!(told, (card, is_all_told), "{answer:?}");
+        }
     }
 }

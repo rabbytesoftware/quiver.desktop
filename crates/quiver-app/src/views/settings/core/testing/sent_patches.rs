@@ -26,4 +26,14 @@ impl SentPatches {
     pub async fn next(&mut self) -> Value {
         self.told.recv().await.unwrap()
     }
+
+    pub async fn all(self) -> Vec<Value> {
+        let Self { tell, mut told } = self;
+        drop(tell);
+        let mut sent = Vec::new();
+        while let Some(patch) = told.recv().await {
+            sent.push(patch);
+        }
+        sent
+    }
 }

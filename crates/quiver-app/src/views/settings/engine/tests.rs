@@ -1,10 +1,13 @@
+use std::sync::Arc;
+
 use gpui::TestAppContext;
 use quiver_state::core_api::Method;
-use quiver_state::settings::{EngineState, QuiverPart, SettingsTab};
+use quiver_state::settings::{EngineState, PatchResult, QuiverPart, SettingsTab};
 use serde_json::{json, Value};
 
+use crate::demo::settings as demo;
 use crate::views::settings::core::testing::{
-    check_of, failure, stable, update_of, with_two_versions,
+    check_of, failure, stable, update_of, with_two_versions, NeverAnswers,
 };
 use crate::views::settings::core::CoreSettings;
 use crate::views::settings::testing::OpenSettings;
@@ -83,6 +86,50 @@ async fn a_port_that_is_no_number_is_not_sent_and_the_field_shows_the_real_one(
     let end = json!({"netbridge": {"ephemeral_port_end": 7200}});
     assert_eq!(open.sent().await, end);
     assert_eq!(open.typed("ephemeral_port_end"), "7999");
+}
+
+#[gpui::test]
+async fn what_was_typed_is_sent_when_the_page_is_left(cx: &mut TestAppContext) {
+    let mut open = OpenSettings::on(SettingsTab::Engine, cx)
+        .with_config()
+        .await;
+    open.type_without_enter("settings.engine.port-end", "7200");
+    let end = json!({"netbridge": {"ephemeral_port_end": 7200}});
+    assert_eq!(open.leave().all().await, [end]);
+}
+
+#[gpui::test]
+async fn what_is_no_value_is_dropped_when_the_page_is_left(cx: &mut TestAppContext) {
+    let mut open = OpenSettings::on(SettingsTab::Engine, cx)
+        .with_config()
+        .await;
+    open.type_without_enter("settings.engine.port-end", "many");
+    assert_eq!(open.leave().all().await, Vec::<Value>::new());
+}
+
+#[gpui::test]
+async fn a_second_field_keeps_its_text_until_it_is_answered(cx: &mut TestAppContext) {
+    let mut open = OpenSettings::on(SettingsTab::Engine, cx)
+        .with_config()
+        .await;
+    open.core.update(open.window, |core, cx| {
+        core.send_through(Arc::new(NeverAnswers), cx);
+    });
+    open.type_into("settings.engine.port-start", "7100");
+    open.type_into("settings.engine.port-end", "7200");
+    open.core.update(open.window, |core, cx| {
+        let mut config = demo::config();
+        config.configured["netbridge"]["ephemeral_port_start"] = json!(7100);
+        let result = PatchResult {
+            applied: vec!["netbridge.ephemeral_port_start".into()],
+            rejected: Vec::new(),
+        };
+        core.engine.patched(Ok((result, config)));
+        core.engine_changed(cx);
+    });
+    open.window.run_until_parked();
+    let typed = ["ephemeral_port_start", "ephemeral_port_end"].map(|port| open.typed(port));
+    assert_eq!(typed, ["7100", "7200"]);
 }
 
 #[gpui::test]

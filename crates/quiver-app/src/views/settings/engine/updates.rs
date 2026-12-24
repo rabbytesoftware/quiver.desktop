@@ -2,12 +2,12 @@ use gpui::prelude::*;
 use gpui::{App, Context, SharedString};
 use quiver_state::domain::ArrowChannel;
 use quiver_state::i18n::en::{screens, settings as keys};
-use quiver_state::settings::{ChannelRow, EngineModel, QuiverPart, UpdateRows};
+use quiver_state::settings::{AvailableVersion, ChannelRow, EngineModel, QuiverPart, UpdateRows};
 use quiver_ui::inspect::Kind;
 use quiver_ui::{IconName, Select, SelectOption};
 use serde_json::{json, Value};
 
-use crate::views::settings::part_updates::{words_of, PartUpdates, UpdateIds};
+use crate::views::settings::part_updates::{PartUpdates, UpdateIds};
 use crate::views::settings::rows::{
     action_button, reported, value_text, SettingRow, SettingSection,
 };
@@ -33,7 +33,7 @@ pub(super) fn updates(
     cx: &Context<SettingsView>,
 ) -> SettingSection {
     let title = view.app.read(cx).t(keys::ENGINE_SELF_UPDATE_TITLE);
-    let rows = view.core.read(cx).card(QuiverPart::Core).rows();
+    let rows = view.core.read(cx).updates.card(QuiverPart::Core).rows();
     SettingSection::new(title)
         .child(channel_row(view, &model.channel, cx))
         .children(rows.iter().flat_map(|rows| core_rows(view, rows, cx)))
@@ -105,8 +105,13 @@ fn core_rows(
     cx: &App,
 ) -> [SettingRow; 3] {
     let app = view.app.read(cx);
-    let version = |name, label, version: &Option<String>, otherwise| {
-        let version = version.clone().unwrap_or_else(|| app.t(otherwise));
+    let unknown = || app.t(keys::ENGINE_SELF_UPDATE_UNKNOWN);
+    let available = match &rows.available {
+        AvailableVersion::Unknown => unknown(),
+        AvailableVersion::UpToDate => app.t(keys::ENGINE_SELF_UPDATE_CURRENT),
+        AvailableVersion::Ahead(version) => version.clone(),
+    };
+    let version = |name, label, version| {
         let value = value_text(format!("settings.core.{name}.value"), version, cx);
         SettingRow::new(format!("settings.core.{name}"), app.t(label)).child(value)
     };
@@ -121,21 +126,12 @@ fn core_rows(
         .children(updates.retry_button())
         .child(updates.check_button(CHECK))
         .children(updates.update_button());
+    let installed = rows.installed.clone().unwrap_or_else(unknown);
     [
-        version(
-            "installed",
-            keys::ENGINE_SELF_UPDATE_INSTALLED,
-            &rows.installed,
-            keys::ENGINE_SELF_UPDATE_UNKNOWN,
-        ),
-        version(
-            "available",
-            keys::ENGINE_SELF_UPDATE_AVAILABLE,
-            &rows.available,
-            keys::ENGINE_SELF_UPDATE_CURRENT,
-        ),
-        match words_of(&rows.note, &app.translator) {
-            Some(note) => actions.described(note),
+        version("installed", keys::ENGINE_SELF_UPDATE_INSTALLED, installed),
+        version("available", keys::ENGINE_SELF_UPDATE_AVAILABLE, available),
+        match &rows.problem {
+            Some(problem) => actions.described(problem.clone()),
             None => actions,
         },
     ]
