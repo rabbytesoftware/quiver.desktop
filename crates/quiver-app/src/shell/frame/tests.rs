@@ -159,3 +159,18 @@ fn a_press_on_the_page_and_a_pointer_that_leaves_the_window_send_the_card_away(
         assert_eq!(shell_of(&app, cx).sidebar, expected, "left at {x}");
     }
 }
+
+#[gpui::test]
+fn a_press_in_the_console_is_none_on_the_page(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    hide_and_leave(&app, cx);
+    app.update(cx, |app, cx| app.set_console_open(true, cx));
+    cx.run_until_parked();
+    let page = cx.debug_bounds("page").unwrap();
+    peek(&app, cx);
+    press("console.input", cx);
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Peeking);
+    let on_the_page = page.origin + point(px(600.0), px(300.0));
+    cx.simulate_click(on_the_page, Modifiers::none());
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Hidden);
+}
