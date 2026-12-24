@@ -4,14 +4,23 @@ use std::rc::Rc;
 use gpui::{Pixels, Point};
 
 use crate::console::drawn_line::DrawnLine;
+use crate::console::letter_around::LetterAround;
 use crate::console::line_place::LinePlace;
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct DrawnLines {
+    letter_around: LetterAround,
     lines: Rc<RefCell<Vec<DrawnLine>>>,
 }
 
 impl DrawnLines {
+    pub fn new(letter_around: LetterAround) -> Self {
+        Self {
+            letter_around,
+            lines: Rc::default(),
+        }
+    }
+
     pub fn forget(&self) {
         self.lines.borrow_mut().clear();
     }
@@ -44,7 +53,7 @@ impl DrawnLines {
     ) -> Option<LinePlace> {
         let lines = self.lines.borrow();
         let line = lines.iter().find(|line| line.row.contains(&at))?;
-        Some(line.place(line.texts.gap_at(at)))
+        Some(line.place(line.texts.gap_at(at, self.letter_around)))
     }
 
     pub fn nearest_gap(
@@ -54,6 +63,6 @@ impl DrawnLines {
         let lines = self.lines.borrow();
         let starts_above = |line: &&DrawnLine| line.row.top() <= at.y;
         let line = lines.iter().rfind(starts_above).or(lines.first())?;
-        Some(line.place(line.texts.gap_at(at)))
+        Some(line.place(line.texts.gap_at(at, self.letter_around)))
     }
 }

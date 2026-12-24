@@ -21,7 +21,9 @@ use gpui::{
     WeakFocusHandle, Window,
 };
 use quiver_core_client::console::ConsoleExecManager;
-use quiver_state::console::{ConsoleController, ConsoleEffect, Selected, Support, TimerKind};
+use quiver_state::console::{
+    letter_at, ConsoleController, ConsoleEffect, Selected, Support, TimerKind,
+};
 use quiver_state::domain::ConnectionStatus;
 use quiver_state::i18n::en::console as words;
 use quiver_ui::{ConsolePanel, DrawnLines, InputState};
@@ -94,7 +96,7 @@ impl ConsoleDock {
             controller: ConsoleController::default(),
             input,
             log: LogList::new(),
-            drawn: DrawnLines::default(),
+            drawn: DrawnLines::new(letter_at),
             drag: None,
             shown_selection: None,
             pressed: None,

@@ -4,6 +4,7 @@ use quiver_state::console::{Step, TextPlace};
 pub(super) struct Pressed {
     pub letter: Option<TextPlace>,
     pub line: Option<TextPlace>,
+    pub nearest: Option<TextPlace>,
 }
 
 impl Pressed {
@@ -12,7 +13,8 @@ impl Pressed {
         step: Step,
     ) -> Option<TextPlace> {
         match step {
-            Step::Letters | Step::Words => self.letter,
+            Step::Letters => self.nearest,
+            Step::Words => self.letter,
             Step::Lines => self.line,
         }
     }

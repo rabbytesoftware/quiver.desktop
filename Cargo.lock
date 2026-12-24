@@ -5694,7 +5694,6 @@ dependencies = [
  "quiver-theme",
  "resvg",
  "tempfile",
- "unicode-segmentation",
 ]
 
 [[package]]

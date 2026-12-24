@@ -67,11 +67,12 @@ impl ConsoleDock {
         cx: &mut Context<Self>,
     ) {
         let at = event.position;
+        let was_pressed_here = self.drag.as_ref().is_some_and(|drag| drag.began_at(at));
         match event.click_count {
             _ if event.modifiers.shift => self.extend_to(at, window, cx),
-            1 => self.begin_at(at, cx),
-            2 => self.select_a(Step::Words, at, window, cx),
-            _ => self.select_a(Step::Lines, at, window, cx),
+            2 if was_pressed_here => self.select_a(Step::Words, at, window, cx),
+            3.. if was_pressed_here => self.select_a(Step::Lines, at, window, cx),
+            _ => self.begin_at(at, cx),
         }
         cx.notify();
     }
@@ -104,18 +105,23 @@ impl ConsoleDock {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let before = self.drag.take();
-        if let Some(opened) = before.as_ref().and_then(|press| press.opened) {
-            self.put_back(opened, cx);
-        }
-        let pressed = before.map_or_else(|| self.pressed_at(at, cx), |press| press.pressed);
-        self.drag = Some(Drag::selecting(at, pressed));
-        self.controller.state.select_nothing();
-        let place = pressed.place(step);
-        let Some(unit) = place.and_then(|place| self.unit_of(place, step, cx)) else {
+        let Some(before) = self.drag.take() else {
             return;
         };
-        self.controller.state.select(unit, step);
+        if let Some(opened) = before.opened {
+            self.put_back(opened, cx);
+        }
+        let pressed = before.pressed;
+        self.drag = Some(Drag::selecting(at, pressed));
+        self.controller.state.select_nothing();
+        let unit = pressed
+            .place(step)
+            .and_then(|place| self.unit_of(place, step, cx));
+        let nothing = pressed.nearest.map(Selected::nothing_at);
+        let Some(origin) = unit.or(nothing) else {
+            return;
+        };
+        self.controller.state.select(origin, step);
         self.take_the_keyboard(window, cx);
     }
 
@@ -233,9 +239,11 @@ impl ConsoleDock {
     ) -> Pressed {
         let letter = self.drawn.letter_at(at);
         let line = self.drawn.gap_on_a_line(at);
+        let nearest = self.drawn.nearest_gap(self.log.inside(at));
         Pressed {
             letter: letter.and_then(|place| self.place_of(place, cx)),
             line: line.and_then(|place| self.place_of(place, cx)),
+            nearest: nearest.and_then(|place| self.place_of(place, cx)),
         }
     }
 

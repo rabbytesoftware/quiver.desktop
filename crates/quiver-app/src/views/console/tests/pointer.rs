@@ -87,11 +87,6 @@ impl Rig<'_> {
         self.let_go(to, 1);
     }
 
-    pub(super) fn copied(&mut self) -> Option<String> {
-        let copied = self.cx.read_from_clipboard()?;
-        copied.text()
-    }
-
     pub(super) fn expanded(&self) -> Option<u64> {
         self.dock
             .read_with(self.cx, |dock, _| dock.controller.state.expanded_id)

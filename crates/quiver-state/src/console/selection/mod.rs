@@ -7,6 +7,7 @@ mod step;
 mod text_place;
 mod words;
 
+pub use letters::letter_at;
 pub use selected::Selected;
 pub use selected_text::selected_text;
 pub use selecting::Selecting;

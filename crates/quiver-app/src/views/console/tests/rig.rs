@@ -6,7 +6,7 @@ use gpui::{
     point, px, size, Entity, Focusable, Modifiers, ScrollDelta, ScrollHandle, ScrollWheelEvent,
     TestAppContext, TouchPhase, VisualTestContext,
 };
-use quiver_state::console::{ConsoleEntry, NewEntry, TimerKind, FLUSH_MS};
+use quiver_state::console::{ConsoleEffect, ConsoleEntry, NewEntry, TimerKind, FLUSH_MS};
 use quiver_theme::Mode;
 
 use super::page::Page;
@@ -246,4 +246,26 @@ impl<'a> Rig<'a> {
         executor.advance_clock(Duration::from_millis(milliseconds));
         self.cx.run_until_parked();
     }
+}
+
+pub(super) fn with_only(
+    entries: Vec<NewEntry>,
+    cx: &mut TestAppContext,
+) -> Rig<'_> {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    rig.dock
+        .update(rig.cx, |dock, _| dock.controller.state.clear());
+    rig.says(entries);
+    rig
+}
+
+pub(super) fn run_a_command(rig: &mut Rig) {
+    rig.dock.update(rig.cx, |dock, cx| {
+        let started = dock.controller.submit("list", 0).unwrap();
+        let line = "list".into();
+        assert_eq!(started, [ConsoleEffect::StartExec { run: 0, line }]);
+        cx.notify();
+    });
+    rig.cx.run_until_parked();
 }

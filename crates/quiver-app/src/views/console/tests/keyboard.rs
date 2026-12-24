@@ -1,7 +1,7 @@
 use gpui::{Context, TestAppContext};
 use quiver_state::console::{ConsoleCommand, ConsoleEffect, NewEntry, Note, Support, Tone};
 
-use super::entries::{CANCEL, SELECT_ALL};
+use super::keys::{CANCEL, SELECT_ALL};
 use super::rig::{Rig, NOW};
 use crate::model::AppModel;
 use crate::shell::testing::tap;

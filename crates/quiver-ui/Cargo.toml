@@ -17,7 +17,6 @@ futures-util = { workspace = true, features = ["io"] }
 log.workspace = true
 lyon.workspace = true
 resvg.workspace = true
-unicode-segmentation.workspace = true
 image = { version = "0.25", default-features = false }
 
 [features]

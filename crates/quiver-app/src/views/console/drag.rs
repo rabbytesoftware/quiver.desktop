@@ -4,6 +4,7 @@ use super::opened::Opened;
 use super::pressed::Pressed;
 
 const STARTS_AFTER: f64 = 2.0;
+const STILL_THE_SAME_PLACE: f64 = 5.0;
 
 pub(super) struct Drag {
     began: Point<Pixels>,
@@ -50,6 +51,13 @@ impl Drag {
         self.at = at;
         self.has_left_its_place |= (at - self.began).magnitude() > STARTS_AFTER;
         self.is_a_click &= !self.has_left_its_place;
+    }
+
+    pub(super) fn began_at(
+        &self,
+        at: Point<Pixels>,
+    ) -> bool {
+        (at - self.began).magnitude() <= STILL_THE_SAME_PLACE
     }
 
     pub(super) fn is_selecting(&self) -> bool {
