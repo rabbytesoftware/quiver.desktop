@@ -40,3 +40,9 @@ The first review of 8674cd2f agrees. Two small points are left.
 1. quiver-ui/src/text/cut_text.rs: CutText is a public widget and has no entry in the gallery. Add one, with a name that fits and one that is cut.
 2. No test presses the new keyboard stops: a swatch (swatch_page/swatch_row.rs), a PickerButton (controls/picker_button.rs) and the knob (texture_dial/knob_keys.rs:19, Space). Add Enter and Space for each.
 A second review is being read; its points may follow. Then FINISHED with the new hash.
+
+## 18:35Z
+The second review of 8674cd2f: its earlier points are fixed, three faults came with the fixes. Fix each with a test.
+3. A click on the search of the sidebar makes the list below it jump by 100 px or more. fields/search_input.rs:170 with shown_in_focus.rs asks for scrolling, and the tree's `revealing` (quiver-ui/src/style/reveal.rs:30-50) takes it because `is_over` compares only left and right. A scroll area takes only what its own content asked for: set aside any earlier request before the content is laid out. The buttons above the tree have the same fault with the keyboard.
+4. style/pressable.rs:52 stops tracking the focus when a button is disabled: Enter on "More presets" up to the last page greys it, and the next Tab starts at the top of the window. The same for "Previous presets" and for adding or removing a dot at its limit (theme_field/color_action.rs:45). The place in the Tab order must not be lost. Test it by pressing a button until it disables.
+5. style/reveal.rs:6: a click on a field within 40 px of an edge scrolls the page under the pointer. A field comes into view when the keyboard brought the focus, or when it is really cut.
