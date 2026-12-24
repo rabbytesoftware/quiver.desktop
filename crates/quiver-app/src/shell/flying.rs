@@ -35,7 +35,7 @@ mod tests {
     const CARD: &str = "library.tile.github.com/rabbyte/factorio";
     const BANNER: &str = "arrow.hero.banner";
     const PICTURE: &str = "flying-art";
-    const OVERLAY: &str = "tile-overlay";
+    const OVERLAY: &str = "library.tile.github.com/rabbyte/factorio.overlay";
     const HALFWAY: Duration = Duration::from_millis(200);
     const OUTWARD: Duration = Duration::from_millis(460);
     const BACK: Duration = Duration::from_millis(400);
@@ -145,7 +145,12 @@ mod tests {
         assert_eq!(bounds(OVERLAY, cx), bounds(PICTURE, cx));
         draw_after(BACK - HALFWAY, cx);
         assert!(!is_flying(&app, cx));
-        assert_ne!(bounds(OVERLAY, cx), bounds(PICTURE, cx));
+        let (overlay, card) = (bounds(OVERLAY, cx), bounds(CARD, cx));
+        assert_eq!(
+            (overlay.origin, overlay.size.width),
+            (card.origin, card.size.width)
+        );
+        assert!(is_whole(overlay));
     }
 
     #[gpui::test]

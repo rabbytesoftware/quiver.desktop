@@ -724,6 +724,10 @@ one.
 - A place of a large card names its arrow too: another download or another featured arrow may stand there on the way back.
 - The name is on the page while a card is opened, and on the picture while it goes back to a small card. A large card has
   its name in its words.
+- The badge and the bar of progress go back with the picture too. `Tile` hands them to the flight in every frame, so they
+  are what the card shows by now and not what it showed when it was pressed.
+- The letters of a drawn picture are drawn anew as they grow. That takes at most 0.6 ms of a frame at 1440 px, and 1 ms
+  on a screen of twice the density, in a debug build with nothing drawn before, so their size goes in no steps.
 - A drawn picture looks different on a card and on a banner, so it changes from one to the other on its way. A photo is
   only scaled: `Photo::only_moved` takes the last raster and never asks for the sizes in between. The banner asks for its
   own size meanwhile.

@@ -198,7 +198,7 @@ impl RenderOnce for Tile {
         let has_actions = is_raised && !self.actions.is_empty();
         let actions = has_actions.then(|| corner().children(self.actions));
         let badge = self.badge.filter(|_| !is_raised);
-        let overlay = overlay(badge, bar);
+        let overlay = overlay(&self.id, badge, bar);
         let ring = focus.is_focused(window).then(|| {
             let ring = FocusRing::around(palette.tint, Radius::BADGE, 0.0);
             ring.element().child(revealed(&self.id, window, cx))
@@ -263,14 +263,16 @@ fn corner() -> Div {
 }
 
 fn overlay(
+    id: &ElementId,
     badge: Option<Badge>,
     bar: Option<Div>,
 ) -> Option<Div> {
     if badge.is_none() && bar.is_none() {
         return None;
     }
+    let selector = format!("{id}.overlay");
     let overlay = div()
-        .debug_selector(|| "tile-overlay".into())
+        .debug_selector(move || selector)
         .absolute()
         .left_0()
         .top_0()
