@@ -29,3 +29,10 @@ The second review of 3c0f6f56 agrees, and found the same two faults as points 2 
 ## 18:46Z
 On 81bee050; two reviews of it are being read now, their points may follow.
 1. page/downloads/under_way.rs, `tell_the_newest`: when it can't be told which of two saves failed, the toast names the wrong file. Don't name one then: say that a file couldn't be saved, without a name, and say nothing about a save that later finishes. With one save under way the name stays.
+
+## 18:49Z
+The behaviour review agrees with 81bee050. Three rare faults are left; fix each, with a test where it can be tested.
+2. arrow_windows/hosting.rs `not_saved` and model/toasts/mod.rs `show_and_then`: when an arrow stops by itself while Quiver's main window is closed or hidden, the toast about its file runs out unseen. The time of a toast begins when the main window shows it.
+3. native_alert/mod.rs, gtk_alert.rs and sheet.rs, `ask`: a question doesn't end with its window, only a notice does. With the main window closed while "Remove ...?" is up (Ctrl-W, Cmd-W), the alert stays behind and its answer does nothing. A question ends with its window too, and counts as not confirmed.
+4. gtk_alert.rs `keep_over`: nothing in Quiver blocks the window behind an alert on Linux. Try under a real window manager whether a second click on Remove opens a second alert over the first. If it does, one question is up at a time and the window behind takes no clicks, as on macOS and Windows.
+The rules review is still being read; its points may follow. Then FINISHED with the new hash.
