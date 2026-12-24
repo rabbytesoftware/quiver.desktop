@@ -1,34 +1,14 @@
-use std::cell::{Cell, RefCell};
-use std::rc::Rc;
-use std::sync::Arc;
+mod one_button;
+mod setup;
 
-use gpui::prelude::*;
-use gpui::{div, TestAppContext, VisualTestContext};
+use gpui::{TestAppContext, VisualTestContext};
 use quiver_arrow_host::{HostToWindow, WindowToHost};
-use quiver_state::persistence::InMemoryKeyValueStore;
-use quiver_theme::gradient::Backing;
-use quiver_theme::Mode;
 use quiver_ui::{AlertNotice, AlertSight};
-use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::testing::{fake_windows, FakeLauncher};
 use super::*;
 use crate::menu::{CloseWindow, ReloadPage};
-use crate::services::ParentHandle;
 use crate::views::alert_in_hand::AlertInHand;
-use crate::window::testing::wear;
-
-struct OneButton;
-
-impl Render for OneButton {
-    fn render(
-        &mut self,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> impl IntoElement {
-        div().id("button").tab_index(0)
-    }
-}
+use setup::Setup;
 
 fn notice(name: &str) -> AlertNotice {
     AlertNotice {
@@ -39,93 +19,6 @@ fn notice(name: &str) -> AlertNotice {
 
 const DOOM: &str = "github.com/id/doom";
 const NAME: &str = "DOOM";
-
-struct Setup {
-    launcher: Arc<FakeLauncher>,
-    seen: Rc<RefCell<Vec<String>>>,
-    page_stays: Rc<Cell<bool>>,
-    runtime: tokio::runtime::Runtime,
-    events: UnboundedReceiver<WindowEvent>,
-}
-
-impl Setup {
-    fn new(cx: &mut TestAppContext) -> Self {
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
-        let (windows, launcher) = fake_windows();
-        let seen = Rc::new(RefCell::new(Vec::new()));
-        let page_stays = Rc::new(Cell::new(false));
-        let stays = page_stays.clone();
-        let (waited, stopped, told) = (seen.clone(), seen.clone(), seen.clone());
-        let deps = OwnWindowsDeps {
-            windows: windows.clone(),
-            pages: None,
-            store: Arc::new(InMemoryKeyValueStore::default()),
-            backing: Backing::Opaque,
-            on_comeback: Rc::new(|_| {}),
-            find_parent: Rc::new(|_, _| Some(ParentHandle::nowhere())),
-            page_gone: Rc::new(move || {
-                waited.borrow_mut().push("page gone".to_owned());
-                stays
-                    .get()
-                    .then(|| -> PagesGone { Box::pin(std::future::pending()) })
-            }),
-            not_saved: Rc::new(move |name, _| told.borrow_mut().push(format!("not saved {name}"))),
-            not_saved_line: Rc::new(|file, _| file.to_owned()),
-            not_saved_notice: Rc::new(|name, _| notice(name)),
-            closed_by_person: Rc::new(move |arrow, _| {
-                stopped.borrow_mut().push(format!("stop {arrow}"))
-            }),
-        };
-        cx.update(|cx| {
-            wear(cx, Mode::Light);
-            crate::menu::install(cx);
-            OwnWindows::install(deps, cx);
-        });
-        Self {
-            events: windows.subscribe(),
-            launcher,
-            seen,
-            page_stays,
-            runtime,
-        }
-    }
-
-    fn open(
-        &self,
-        cx: &mut TestAppContext,
-    ) -> AnyWindowHandle {
-        let _in_runtime = self.runtime.enter();
-        let failed = self.seen.clone();
-        cx.update(|cx| {
-            let header = |_: &mut Window, cx: &mut App| cx.new(|_| OneButton).into();
-            OwnWindows::open(cx, "local", DOOM, NAME, header, move |_| {
-                failed.borrow_mut().push("failed".to_owned());
-            });
-        });
-        cx.windows()[0]
-    }
-
-    fn page_says(
-        &mut self,
-        message: WindowToHost,
-        cx: &mut TestAppContext,
-    ) {
-        self.launcher.page_says(message);
-        self.runtime.block_on(self.events.recv());
-        cx.run_until_parked();
-    }
-
-    fn page_did_not_save(
-        &mut self,
-        name: &str,
-        cx: &mut TestAppContext,
-    ) {
-        let name = name.to_owned();
-        self.page_says(WindowToHost::NotSaved { name }, cx);
-    }
-}
 
 #[gpui::test]
 fn an_arrow_opens_in_a_window_of_its_own_that_has_the_keyboard(cx: &mut TestAppContext) {

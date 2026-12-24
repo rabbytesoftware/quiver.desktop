@@ -1,99 +1,13 @@
-use std::sync::Mutex;
+mod echo_upstream;
+mod fake_launcher;
+mod fake_page;
+mod kill_signal;
 
-use async_trait::async_trait;
-use quiver_arrow_host::{ArrowRequest, ArrowResponse, Headers, ProtocolRequest, WsRelay};
-use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
-use tokio::sync::oneshot;
+use quiver_arrow_host::{Headers, PageBounds, ProtocolRequest, WindowToHost};
 
+use self::echo_upstream::EchoUpstream;
+use self::fake_launcher::FakeLauncher;
 use super::*;
-use crate::services::Error;
-use quiver_arrow_host::{PageBounds, WindowToHost};
-
-struct FakePage {
-    args: PageArgs,
-    from_host: UnboundedReceiver<HostToWindow>,
-    to_host: UnboundedSender<WindowToHost>,
-    killed: oneshot::Receiver<()>,
-}
-
-impl FakePage {
-    fn told(&mut self) -> Vec<HostToWindow> {
-        std::iter::from_fn(|| self.from_host.try_recv().ok()).collect()
-    }
-}
-
-struct KillSignal(Option<oneshot::Sender<()>>);
-
-impl Drop for KillSignal {
-    fn drop(&mut self) {
-        if let Some(tx) = self.0.take() {
-            let _ = tx.send(());
-        }
-    }
-}
-
-#[derive(Default)]
-struct FakeLauncher {
-    launched: Mutex<Vec<FakePage>>,
-    fail: Mutex<bool>,
-}
-
-impl FakeLauncher {
-    fn take(
-        &self,
-        index: usize,
-    ) -> FakePage {
-        self.launched.lock().unwrap().remove(index)
-    }
-
-    fn count(&self) -> usize {
-        self.launched.lock().unwrap().len()
-    }
-}
-
-impl PageLauncher for FakeLauncher {
-    fn launch(
-        &self,
-        args: &PageArgs,
-    ) -> Result<PageChannels> {
-        if *self.fail.lock().unwrap() {
-            return Err(Error::Page("no helper binary".into()));
-        }
-        let (to_page, from_host) = unbounded_channel();
-        let (to_host, from_page) = unbounded_channel();
-        let (kill_tx, killed) = oneshot::channel();
-        self.launched.lock().unwrap().push(FakePage {
-            args: args.clone(),
-            from_host,
-            to_host,
-            killed,
-        });
-        Ok(PageChannels {
-            to_page,
-            from_page,
-            guard: Box::new(KillSignal(Some(kill_tx))),
-        })
-    }
-}
-
-struct EchoUpstream;
-
-#[async_trait]
-impl ArrowUpstream for EchoUpstream {
-    async fn request(
-        &self,
-        req: ArrowRequest,
-    ) -> quiver_arrow_host::Result<ArrowResponse> {
-        Ok(ArrowResponse::new(200, req.uri.into_bytes()))
-    }
-
-    async fn open_ws(
-        &self,
-        _: &str,
-    ) -> quiver_arrow_host::Result<Box<dyn WsRelay>> {
-        Err(quiver_arrow_host::Error::Upstream("unused".into()))
-    }
-}
 
 fn windows() -> (ArrowWindows, Arc<FakeLauncher>) {
     let launcher = Arc::new(FakeLauncher::default());
