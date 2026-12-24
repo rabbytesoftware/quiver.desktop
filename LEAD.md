@@ -79,3 +79,14 @@ What Settings merges later takes `run_failure.rs` from the page unchanged: one o
 After the checks of the page merges, one mend of your own, since the session of the page is over:
 J28. quiver-state/src/arrow_details/tries/kept_tries.rs, `begin` calls `close` (seen in tries/turn.rs, `shown_on`): the reason of an earlier failed try is forgotten at the click, so a "no" to the question about consent, or a request that couldn't be sent, loses it. The reason goes only once Core has taken the new try. claude/atlantis-shell did the same for the update of Quiver (quiver-app/src/views/settings/core/updates.rs, `send_update`); follow that. Tests: consent refused, request not sent, try taken.
 When Settings is named here later (with motion): notice/of_job.rs stays as the page has it, and shell's `keep_the_run_of_the_job` goes if the page's listener gives a failed dependency its reason in Settings too; a test shows that it does.
+
+## 20:21Z
+J28 is right, also that a request that couldn't reach Core puts its own reason in place of the old one. Push STATUS.md as soon as the checks of 395df091 are through.
+The next part is the sidebar, before motion: claude/atlantis-sidebar at 75f44a7d, reviewed. A few commits follow that touch tests only, and maybe the silent keychain; they are named here later.
+- About 23 files conflict. views/remote/actions.rs is gone on its side and changed on yours: find where it went and carry the change over, with its test.
+- For a removal, views/starting/removing.rs and quiver-state/src/store/removals_under_way.rs are the owners: the arrow page's buttons, J10 and J16's callers all look at the one record, and it ends as the sidebar's point 26 says. A failure of a removal shows once, where the arrow page now shows failures.
+- What the lists and the page changed in store/arrows_state.rs and listeners/ stays, together with the read after an accepted removal: look that the two reads don't chase each other.
+- Its keyboard mends in the sidebar are replaced when motion comes (quiver-ui/src/style/tab_place.rs); don't build on them.
+- The files under views/settings that conflict come new with Settings later: settle them plainly.
+- Demo functions are async on your branch, so its tests need the `.await`.
+Then the full checks, the scan for tests that pass on an old frame over what the sidebar brought, and STATUS `WORKING joined sidebar <hash>`.
