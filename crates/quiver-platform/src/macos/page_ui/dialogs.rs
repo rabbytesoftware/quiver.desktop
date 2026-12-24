@@ -1,5 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::time::Instant;
 
 use block2::RcBlock;
 use objc2::rc::Retained;
@@ -9,6 +10,7 @@ use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 use objc2_web_kit::WKWebView;
 
 use super::dialog_answer::DialogAnswer;
+use super::dialog_pace::DialogPace;
 use super::open_dialog::OpenDialog;
 
 const AGREE: &str = "OK";
@@ -17,6 +19,7 @@ const FIELD: NSRect = NSRect::new(NSPoint::ZERO, NSSize::new(260.0, 24.0));
 
 #[derive(Default)]
 pub(super) struct Dialogs {
+    pace: RefCell<DialogPace>,
     open: RefCell<Option<OpenDialog>>,
     are_over: Cell<bool>,
 }
@@ -74,7 +77,7 @@ impl Dialogs {
             return;
         };
         let is_busy = self.are_over.get() || self.open.borrow().is_some();
-        if is_busy {
+        if is_busy || !self.pace.borrow_mut().allows(Instant::now()) {
             return;
         }
         let sheet = alert.window();
@@ -89,6 +92,7 @@ impl Dialogs {
         let ended = RcBlock::new(move |response: NSModalResponse| {
             answer.give(response == NSAlertFirstButtonReturn);
             if let Some(dialogs) = dialogs.upgrade() {
+                dialogs.pace.borrow_mut().answered(Instant::now());
                 drop(dialogs.open.take());
             }
         });
