@@ -32,7 +32,7 @@ pub(super) fn show_failure(
     failed: &FailedTry,
     cx: &mut Context<AppModel>,
 ) {
-    log::warn!("{}: {:?}", failed.arrow, failed.failure);
+    log::warn!("{}: {}", failed.arrow, failed.failure.kind());
     if model.route() == from {
         return open_page(model, &failed.arrow, cx);
     }

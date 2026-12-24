@@ -20,6 +20,15 @@ impl TryFailure {
         }
     }
 
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Refused(_) => "refused",
+            Self::OtherPlatform(_) => "made for another platform",
+            Self::FixValues(_) => "values to fix",
+            Self::ReleaseFailed(_) => "no release",
+        }
+    }
+
     pub fn of_start(answer: &Result<StartAnswer>) -> Option<Self> {
         match answer {
             Err(err) => Self::of_error(err),
@@ -114,6 +123,21 @@ mod tests {
             (Ok(StartAnswer::OpenParent("app".into())), None),
         ] {
             assert_eq!(TryFailure::of_start(&answer), expected, "{answer:?}");
+        }
+    }
+
+    #[test]
+    fn the_kind_of_a_failure_repeats_nothing_that_was_said() {
+        for (failure, kind) in [
+            (TryFailure::Refused("hunter2".into()), "refused"),
+            (
+                TryFailure::OtherPlatform("linux/arm64".into()),
+                "made for another platform",
+            ),
+            (TryFailure::FixValues(vec![]), "values to fix"),
+            (TryFailure::ReleaseFailed(offline()), "no release"),
+        ] {
+            assert_eq!(failure.kind(), kind);
         }
     }
 
