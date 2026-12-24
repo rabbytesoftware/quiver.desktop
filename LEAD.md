@@ -126,3 +126,11 @@ From the review of the code at e4ea4948; with 49 to 58 this is all of it. It fou
 61. Characters made of several code points are cut in half: quiver-ui/src/console/line_texts.rs:115-135, quiver-state/src/console/selection/words.rs:18-20 and selected.rs:87-95. A drag onto the right half of "é" written as e with U+0301, of "⚠️" or of a family emoji copies its first code point, and a double click on a word with such a letter takes a part of it, as with file names on macOS. Step and cut by grapheme; `unicode-segmentation` is in Cargo.lock already, use that. Tests with these three.
 62. If the release of the button never comes, because the window loses the focus while the drag is past an edge, the log goes on scrolling. Losing the focus ends the drag, and what was selected stays.
 Then the full checks, one reader who wrote nothing, and FINISHED with the hash.
+
+## 20:45Z
+At 0b23d983, `.github/workflows/ci.yml` (job `build`, line 224) runs `cargo test --workspace` on macOS and Windows, and the console view tests can only pass on Linux there:
+
+- `crates/quiver-app/src/views/console/tests/entries.rs:12`: `COPY` is `"ctrl-c"`. On macOS `keys.rs:48` doesn't treat it as the copy key, so `copy_of` copies nothing. It has to be the platform's copy key, with the cancel cases still pressing `ctrl-c`.
+- `tests/selecting.rs` (lines 43, 59, 74, 140, 274): expected text is joined with `"\n"`, while `copying.rs:8-11` writes `"\r\n"` on Windows. The expected text has to use the system's line end.
+
+Found by reading; neither was run.
