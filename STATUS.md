@@ -1,9 +1,44 @@
-WORKING points 24 to 33
-2026-12-24T21:05Z
+FINISHED 198a9091f9839c08500a57db237c5ea2a8d913fe
+2026-12-24T21:37Z
 
 No open questions.
 
 # Report
+
+Points 24 to 33:
+- 24. claude/atlantis-motion at 89513f4e is merged (433347e6). No test that either side had added is missing. Where the sides met:
+  - Toasts: one model for the passing toast, the unsaved files (one after the other, told again when cut short) and the pinned ones with an X. The time of the first two runs only while the main window is the active one.
+  - The log file starts after the claim of the data folder, so a second start writes nothing. What a start that is stuck finds out is told to the person, but its debug line goes nowhere.
+  - One Question in quiver-platform for both the sheet and motion's task dialog on Windows. notice.rs and open_sheet.rs stay in macos/alert/. The notice about a file on Windows still uses GPUI's prompt.
+- 25. kept_focus.rs keeps CameFrom and gives back after the frame that follows the answer, with what_is_left. Tests through window_root: the control stays, goes with the answer, goes during the alert. In an arrow's window: goes with the answer and during the alert, and Reload still reaches the page.
+- 26. follow_toast looks away while there is an alert and until the focus is back. Both cases are tested.
+- 27. end_the_frame is called all the same, and a dialog that first opens behind an alert records what the guard keeps. The test types into the fields; it doesn't use a real input method.
+- 28. On Linux an Enter that was held answered after a quarter of a second, and Quiver's window then got the rest of it as new presses, because GPUI doesn't mark repeats under X11. The GTK dialog now stays until every key is let go. Tried under openbox and xfwm4 with Enter, Space and Escape, held and tapped, and under openbox with Shift tapped meanwhile.
+  Windows, from the documentation and GPUI's code, not tried: the dialog ends when the key goes down, so Quiver's window hears the release alone, or repeats with bit 30 of WM_KEYDOWN set. presses.rs ignores both, and a test sends a held press and then a release.
+- 29. The wait is in the clean-up now, blocking, at most 3 seconds, after the windows are gone. On macOS and Windows the pages end there directly, because their queue doesn't run any more. One test ends GPUI's real loop with its last window under Xvfb, and one is for all_gone_and_their_files_done. Tried with a Downloads folder that hung for 1.5 seconds: the windows went at once and Quiver ended when the files were done. With one that hung for ever it ended after 3 seconds and said so in the log.
+- 30. Tested as asked. A focused window that goes during the walk counts as elsewhere.
+- 31. Tested with a block that counts. That test is compiled for macOS here and has never run.
+- 32. The UnmapNotify goes to the root as well, tested under Xvfb. Not tried with a taskbar.
+- 33. Said in the decision log.
+
+Checks on 198a9091, all exit 0:
+- cargo fmt --all --check
+- cargo test --workspace --no-fail-fast: 2882 passed, 0 failed, 1 ignored (a measurement that is run by hand)
+- cargo clippy --workspace --all-targets -- -D warnings
+- cargo xtask check-layout, check-deps, check-ids
+- clippy with all targets for x86_64-pc-windows-msvc and for aarch64-apple-darwin, quiver-app, quiver-platform and quiver-ui: type-checked, never run. The C tools and what gpui and gpui_media generate from Apple's headers were stand-ins.
+
+An arrow's window was opened and closed 180 times on the merged code (f20b0340, three X servers at once): no X error, no window left over. The scenario arrow_window was not run again after the merge: claude/atlantis-e2e at 12c9769e and motion conflict in about 20 files, most of them of the scenarios.
+
+One reader who wrote nothing compared the merge with both sides and read the commits up to f20b0340. It found no behaviour lost. Its one fault, Shift ending a held answer, is fixed in 198a9091, which was not reviewed again.
+
+macOS and Windows code changed since the last report: quiver-platform/src/macos/ (alert/, load/, page_saving/place_answer.rs, mod.rs), windows/mod.rs; in quiver-app services/native_alert/sheet.rs and task_dialog.rs, embedded/thread/ui.rs, embedded/mod.rs, window/closing/quitting.rs, window/main_window.rs.
+
+To see on real machines, besides the list below:
+- macOS and Windows: quit while a page saves a file, and the file is whole or gone.
+- Windows: a question answered with Enter, tapped and held.
+
+# Earlier report, on f5e0fa1c
 
 Points 15 to 23:
 - 15. An arrow's page gets the keyboard back when the last alert of its window ends and that window is the active one.
