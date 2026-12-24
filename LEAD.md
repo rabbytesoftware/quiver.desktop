@@ -137,3 +137,9 @@ Then FINISHED with the hash.
 From the last review of the behaviour at 5f001728; with 41 to 46 this is all of it. 32 to 37 hold, 36 and 40 hold inside one grid.
 47. (40) Tab across the border of a grid: quiver-ui/src/tiles/card_grid.rs:66-84. A grid that is wholly out of view draws nothing, and the neighbours of the holder never reach into another grid, so Tab and Shift+Tab skip whole grids (Search, Downloads, Home), and Tab from a chip above goes to the first card in view instead of the first card. Always draw the first and the last card, besides the view and the holder with its neighbours, all in order. Test: two grids in one `ScrollArea` with the view far away, Tab and Shift+Tab across the border, and into a grid from a control before and after it. See that an empty grid and one of a single card stay right.
 48. The same for the tree of the sidebar: quiver-app/src/views/sidebar/tree/rows_in_view.rs:57-58, the first and the last row are always drawn.
+
+## 20:42Z
+6fda2fe6 is right in its code; both reviews agree on that, and it goes to the joining now. Two tests pass without what they are for; mend them in commits of their own:
+49. (43) `the_tab_of_a_removed_host_leaves_the_keyboard_to_the_rail`: `rail` is whatever place is nearest, so without the rail's own place it is the whole window's, and everything holds. Also assert that it isn't the whole window's place (take that as shell/tests.rs does from the sidebar's grip), or test it in the kit with a control before the rail.
+50. (45) quiver-app/src/shell/tests.rs, `tab_from_the_place_around_the_window_begins_at_its_first_control`: from the last stop Tab wraps to the first control too, so the order isn't seen. Pin a toast in the test: without the mend Tab goes to its X.
+Take each mend out once and see its test fail. Then FINISHED with the hash.
