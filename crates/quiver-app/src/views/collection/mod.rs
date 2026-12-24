@@ -49,7 +49,6 @@ impl CollectionView {
             (a.services.clone(), a.demo)
         };
         observe_store(cx, services.arrows.store());
-        // The demo has no daemon: it is seeded, never fetched.
         let feed = if demo {
             crate::demo::collections::seed_detail(&detail, &id);
             None

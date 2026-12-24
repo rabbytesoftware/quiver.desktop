@@ -16,8 +16,6 @@ pub(super) const REMOVE_MODAL: &str = "remote-remove";
 /// The Remote dialogs the command palette closes when it opens (`CLOSE_OTHER_OVERLAYS`).
 pub(super) const DIALOGS: [&str; 3] = [ADD_MODAL, RENAME_MODAL, REMOVE_MODAL];
 
-/// Switches to connection `id` and toasts what the status became (or that the switch failed). Shared by
-/// the Remote rows and the command palette, so "switch and toast" is written once.
 pub(crate) fn connect_to(
     app: &Entity<AppModel>,
     id: String,
