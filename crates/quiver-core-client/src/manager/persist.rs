@@ -24,6 +24,26 @@ pub(super) fn save_remote_configs(
     settings.set(CONNECTIONS_STORE, STORE_KEY, value)
 }
 
+pub(super) fn saved_address(
+    settings: &dyn SettingsStore,
+    id: &str,
+) -> Option<String> {
+    let mut configs = load_remote_configs(settings).into_iter();
+    configs.find(|config| config.id == id)?.url
+}
+
+pub(super) fn save_address(
+    settings: &dyn SettingsStore,
+    id: &str,
+    address: &str,
+) -> Result<()> {
+    let mut configs = load_remote_configs(settings);
+    for config in configs.iter_mut().filter(|config| config.id == id) {
+        config.url = Some(address.to_owned());
+    }
+    save_remote_configs(settings, &configs)
+}
+
 /// This installation's stable device-pairing id -- minted once, on first
 /// use, and persisted so every pairing this app ever performs (across every
 /// remote it is ever pointed at) is attributed to the same device, letting

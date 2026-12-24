@@ -12,7 +12,7 @@ use tokio::task::JoinHandle;
 
 use crate::bridge::WsBridgeManager;
 use crate::local::{self, LocalConfig, LocalConnection};
-use crate::remote::{redeem_pairing_code, RemoteConnection};
+use crate::remote::{redeem_pairing_code, settled_address, RemoteConnection};
 use crate::self_announce::SelfAnnounce;
 use crate::stores::{SecretStore, SettingsStore};
 use crate::transport::http::HttpTransport;
@@ -24,7 +24,7 @@ use crate::types::{
 use crate::{Error, Result};
 
 use merge::merge_connections;
-use persist::{device_id, load_remote_configs, save_remote_configs};
+use persist::{device_id, load_remote_configs, save_address, save_remote_configs, saved_address};
 use switch::retire_streams_and_teardown;
 
 /// The label a paired device shows up under in `quiver auth devices list` on
@@ -154,21 +154,14 @@ impl ConnectionManager {
         self.deps.events.emit_connection_changed(&state);
     }
 
-    /// `code` is a one-time device-pairing code (see `quiver auth generate` on
-    /// the core side), not a bearer token: this daemon has no auth surface to
-    /// redeem it against unless it is bound to `tcp://`, and the redeemed
-    /// token that comes back is what actually authenticates every request
-    /// this connection ever makes.
     pub async fn add_connection(
         &self,
         name: String,
         url: String,
         code: String,
     ) -> Result<ConnectionConfig> {
+        let url = settled_address(&url).await?;
         let device_id = device_id(self.deps.settings.as_ref())?;
-        // Tokenless and thrown away after this one call: there is nothing to
-        // authenticate this probe with, since the token it is fetching is the
-        // only one that will ever exist for this pairing.
         let pairing_probe = HttpTransport::new(url.clone(), None);
         let token = redeem_pairing_code(&pairing_probe, &code, &device_id, DEVICE_LABEL).await?;
 
@@ -203,24 +196,38 @@ impl ConnectionManager {
         Ok(())
     }
 
-    /// Make `id` the active connection: build it, start it, and only then retire
-    /// the one it replaces. A switch that cannot be completed leaves the current
-    /// connection and its streams exactly as they were.
     pub async fn switch_connection(
         &self,
         id: &str,
     ) -> Result<()> {
-        self.switch_to(async move {
-            // Build first, then start, and only then hand the connection over
-            // to be installed: a switch that cannot be completed must leave the
-            // current connection and its streams exactly as they were, and
-            // `switch_to` never touches `active` until this future is Ok.
-            let conn = self.build_connection(id).await?;
-            let status = conn.start(self.deps.events.as_ref()).await;
-            Ok((conn, status))
-        })
-        .await
-        .map(|_announce| ())
+        let has_moved = self.settle_saved_address(id).await?;
+        let switched = self
+            .switch_to(async move {
+                let conn = self.build_connection(id).await?;
+                let status = conn.start(self.deps.events.as_ref()).await;
+                Ok((conn, status))
+            })
+            .await;
+        if has_moved {
+            self.emit_connection_changed().await;
+        }
+        switched.map(|_announce| ())
+    }
+
+    async fn settle_saved_address(
+        &self,
+        id: &str,
+    ) -> Result<bool> {
+        let settings = self.deps.settings.as_ref();
+        let Some(saved) = saved_address(settings, id) else {
+            return Ok(false);
+        };
+        let address = settled_address(&saved).await?;
+        if address == saved {
+            return Ok(false);
+        }
+        save_address(settings, id, &address)?;
+        Ok(true)
     }
 
     async fn build_connection(

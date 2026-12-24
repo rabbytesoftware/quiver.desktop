@@ -1,4 +1,6 @@
 use super::*;
+use crate::remote::two_way_core::{moved_to_https, ok, Seen, TwoWayCore};
+use crate::transport::http::test_authority::{TestAuthority, KNOWN};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -97,6 +99,11 @@ async fn switching_to_an_unknown_connection_changes_nothing() {
 async fn adding_a_connection_redeems_the_code_and_stores_the_token_apart() {
     let _serialised = crate::FD_TESTS.lock().await;
     let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v0/health"))
+        .respond_with(ResponseTemplate::new(200))
+        .mount(&server)
+        .await;
     Mock::given(method("POST"))
         .and(path("/v0/auth/pairing/redeem"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
@@ -132,6 +139,11 @@ async fn adding_a_connection_redeems_the_code_and_stores_the_token_apart() {
 async fn a_refused_pairing_code_saves_nothing() {
     let _serialised = crate::FD_TESTS.lock().await;
     let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v0/health"))
+        .respond_with(ResponseTemplate::new(200))
+        .mount(&server)
+        .await;
     Mock::given(method("POST"))
         .respond_with(ResponseTemplate::new(403))
         .mount(&server)
@@ -147,4 +159,119 @@ async fn a_refused_pairing_code_saves_nothing() {
     assert!(matches!(err, Error::Pairing(_)), "got {err:?}");
     assert!(load_remote_configs(h.settings.as_ref()).is_empty());
     assert!(h.events.changes.lock().unwrap().is_empty());
+}
+
+fn core_behind_https(seen: &Seen) -> String {
+    if seen.scheme == "http" {
+        return moved_to_https(301, seen);
+    }
+    match seen.path() {
+        "/v0/auth/pairing/redeem" => ok(r#"{"data":{"token":"secret-token"}}"#),
+        _ => ok("{}"),
+    }
+}
+
+fn asked(core: &TwoWayCore) -> Vec<(&'static str, String)> {
+    let seen = core.seen();
+    seen.iter()
+        .map(|seen| (seen.scheme, seen.path().to_owned()))
+        .collect()
+}
+
+fn told_over_http(core: &TwoWayCore) -> bool {
+    let secrets = ["authorization", "secret-token", "123456"];
+    core.seen()
+        .iter()
+        .filter(|seen| seen.scheme == "http")
+        .any(|seen| secrets.iter().any(|secret| seen.has(secret)))
+}
+
+#[tokio::test]
+async fn a_code_and_a_token_go_only_to_the_https_address_a_core_moved_to() {
+    let _serialised = crate::FD_TESTS.lock().await;
+    let core = TwoWayCore::start(&KNOWN, core_behind_https).await;
+    let h = local_harness();
+
+    let added = h
+        .manager
+        .add_connection("Lab".into(), core.address("http"), "123456".into())
+        .await
+        .unwrap();
+    assert_eq!(added.url, Some(core.address("https")));
+    h.manager.switch_connection(&added.id).await.unwrap();
+
+    let wanted = [
+        ("http", "/v0/health"),
+        ("https", "/v0/health"),
+        ("https", "/v0/auth/pairing/redeem"),
+        ("https", "/versions"),
+        ("https", "/versions"),
+        ("https", "/v0/health"),
+    ];
+    assert_eq!(
+        asked(&core),
+        wanted.map(|(way, path)| (way, path.to_owned()))
+    );
+    assert!(!told_over_http(&core));
+}
+
+#[tokio::test]
+async fn a_saved_http_remote_that_moved_is_saved_and_reached_over_https_from_then_on() {
+    let _serialised = crate::FD_TESTS.lock().await;
+    let core = TwoWayCore::start(&KNOWN, core_behind_https).await;
+    let h = local_harness();
+    let old = saved_remote(&h, core.address("http"));
+
+    h.manager.switch_connection(&old.id).await.unwrap();
+    h.manager.switch_connection(&old.id).await.unwrap();
+
+    let moved = ConnectionConfig {
+        url: Some(core.address("https")),
+        ..old
+    };
+    assert_eq!(
+        load_remote_configs(h.settings.as_ref()),
+        vec![moved.clone()]
+    );
+    let told = h.events.changes.lock().unwrap().clone();
+    assert_eq!(told.len(), 1);
+    assert!(told[0].connections.contains(&moved));
+    let over_http = asked(&core).into_iter().filter(|(way, _)| *way == "http");
+    assert_eq!(over_http.count(), 1);
+    assert!(!told_over_http(&core));
+}
+
+#[tokio::test]
+async fn a_core_nobody_vouches_for_gets_no_code_and_no_token() {
+    let _serialised = crate::FD_TESTS.lock().await;
+    let core = TwoWayCore::start(&TestAuthority::new(), core_behind_https).await;
+    let h = local_harness();
+    let old = saved_remote(&h, core.address("http"));
+
+    let added = h
+        .manager
+        .add_connection("Lab".into(), core.address("http"), "123456".into())
+        .await;
+    assert!(matches!(added, Err(Error::Health(_))), "{added:?}");
+    let switched = h.manager.switch_connection(&old.id).await;
+    assert!(matches!(switched, Err(Error::Health(_))), "{switched:?}");
+
+    assert_eq!(active_id(&h.manager).await, "local");
+    assert_eq!(load_remote_configs(h.settings.as_ref()), vec![old]);
+    let health = ("http", "/v0/health".to_owned());
+    assert_eq!(asked(&core), vec![health.clone(), health]);
+    assert!(!told_over_http(&core));
+}
+
+fn saved_remote(
+    h: &Harness,
+    address: String,
+) -> ConnectionConfig {
+    let config = ConnectionConfig {
+        url: Some(address),
+        ..remote("lab", "Lab")
+    };
+    save(h, std::slice::from_ref(&config));
+    h.secrets.set("lab", "secret-token").unwrap();
+    config
 }
