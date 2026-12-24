@@ -2,27 +2,26 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    div, linear_color_stop, linear_gradient, px, relative, white, AnyElement, App, ClickEvent, Div,
-    ElementId, FontWeight, Hsla, SharedString, Window,
+    div, px, white, AnyElement, App, ClickEvent, Div, ElementId, FontWeight, Hsla, SharedString,
+    Window,
 };
-use quiver_theme::art::{Side, Surface};
-use quiver_theme::{Color, FontFamily};
+use quiver_theme::art::Surface;
+use quiver_theme::FontFamily;
 
 use crate::buttons::round_button::RoundButton;
 use crate::inspect::{probe, Kind};
 use crate::pictures::arrow_icon::ArrowIcon;
-use crate::pictures::dot_pattern::DotPattern;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
-use crate::style::palette::{hsla, Palette};
+use crate::style::palette::hsla;
 use crate::style::pressable::{ClickFn, Pressable};
 use crate::text::tracked_text::TrackedText;
+use crate::tiles::large::ground::ground;
 use crate::tiles::large::large_art::LargeArt;
 use crate::tiles::large::large_card_fit::LargeCardFit;
 use crate::tiles::tile_art::TileArt;
 
-const DOT_OPACITY: f32 = 0.14;
 const SOURCE: f32 = 11.0;
 const SOURCE_LINE: f32 = 1.4 * SOURCE;
 const SOURCE_OPACITY: f32 = 0.75;
@@ -272,50 +271,4 @@ fn acting(
         .pt(px(ACTIONS_ABOVE))
         .children(actions)
         .children(details)
-}
-
-fn ground(
-    surface: Option<&Surface>,
-    is_drawn: bool,
-    fit: LargeCardFit,
-    palette: &Palette,
-) -> Div {
-    let whole = div()
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full()
-        .bg(palette.block);
-    let Some(surface) = surface else {
-        let dots = || DotPattern::Art.in_color(white().opacity(DOT_OPACITY));
-        return whole.children(is_drawn.then(dots));
-    };
-    if fit.is_stacked {
-        return whole.bg(hsla(surface.bottom()));
-    }
-    match surface.side() {
-        Side::Flat(color) => whole.bg(hsla(color)),
-        Side::Gradient(samples) => whole.bg(hsla(samples[0])).children(bands(&samples)),
-    }
-}
-
-fn bands(samples: &[Color]) -> Vec<Div> {
-    let steps = samples.len().saturating_sub(1).max(1) as f32;
-    let pairs = samples.windows(2).enumerate();
-    pairs
-        .map(|(index, pair)| {
-            let shade = linear_gradient(
-                180.0,
-                linear_color_stop(hsla(pair[0]), 0.0),
-                linear_color_stop(hsla(pair[1]), 1.0),
-            );
-            div()
-                .absolute()
-                .left_0()
-                .w_full()
-                .top(relative(index as f32 / steps))
-                .h(relative(1.0 / steps))
-                .bg(shade)
-        })
-        .collect()
 }

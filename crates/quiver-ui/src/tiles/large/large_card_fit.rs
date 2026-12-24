@@ -55,7 +55,11 @@ pub struct LargeCardFit {
 impl LargeCardFit {
     pub fn page(width: f32) -> Self {
         let (title, gap) = (PAGE_TITLE.of(width), PAGE_GAP.of(width));
-        Self::at(width, title, gap, PAGE_PADDING_Y.of(width))
+        let padding_y = PAGE_PADDING_Y.of(width);
+        if !is_tight(width) {
+            return Self::at(width, title, gap, padding_y);
+        }
+        Self::at(width, title, TIGHT_GAP, padding_y.min(TIGHT_PADDING_Y))
     }
 
     pub fn download(width: f32) -> Self {
@@ -88,18 +92,20 @@ impl LargeCardFit {
             description: DESCRIPTION,
             control_height: CONTROL_HEIGHT,
         };
-        if is_stacked || width > TIGHT_UNTIL {
+        if !is_tight(width) {
             return roomy;
         }
         Self {
             padding_x: TIGHT_PADDING_X,
-            padding_y: padding_y.min(TIGHT_PADDING_Y),
-            gap: TIGHT_GAP,
             description: TIGHT_DESCRIPTION,
             control_height: TIGHT_CONTROL_HEIGHT,
             ..roomy
         }
     }
+}
+
+fn is_tight(width: f32) -> bool {
+    width > STACKED_UNTIL && width <= TIGHT_UNTIL
 }
 
 #[cfg(test)]
@@ -133,5 +139,20 @@ mod tests {
         assert_eq!(page, [26.0, 40.0, 52.0]);
         let download = [500.0, 1000.0, 2000.0].map(|width| LargeCardFit::download(width).title);
         assert_eq!(download, [24.0, 32.0, 36.0]);
+    }
+
+    #[test]
+    fn a_download_keeps_its_space_where_a_page_gets_tighter() {
+        let space = |fit: LargeCardFit| (fit.padding_y, fit.gap);
+        for (width, page) in [
+            (760.0, (19.76, 7.6)),
+            (800.0, (12.0, 4.0)),
+            (1000.0, (26.0, 10.0)),
+        ] {
+            let (padding, gap) = space(LargeCardFit::page(width));
+            assert!((padding - page.0).abs() < 0.01, "at {width}");
+            assert!((gap - page.1).abs() < 0.01, "at {width}");
+            assert_eq!(space(LargeCardFit::download(width)), (16.0, 6.0));
+        }
     }
 }
