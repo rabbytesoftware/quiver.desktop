@@ -30,6 +30,7 @@ use pump::Pump;
 use state::State;
 use window::Window;
 
+use crate::e2e_bridge::state_changed;
 use crate::services::Result;
 
 #[derive(Clone)]
@@ -129,6 +130,7 @@ impl ArrowWindows {
             _guard: link.guard,
         };
         state.windows.insert(namespace.to_string(), window);
+        state_changed();
         if let Some(bounds) = state.bounds.get(namespace).copied() {
             state.tell(namespace, HostToWindow::Bounds(bounds));
         }

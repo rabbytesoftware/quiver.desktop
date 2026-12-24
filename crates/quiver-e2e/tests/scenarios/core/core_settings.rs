@@ -3,8 +3,8 @@ use serde_json::{json, Value};
 use crate::support::app::App;
 use crate::support::daemon::Daemon;
 use crate::support::env::Env;
+use crate::support::events::wait::LONG;
 use crate::support::home::Home;
-use crate::support::wait::{eventually, LONG};
 
 async fn configured(
     core: &Daemon,
@@ -18,11 +18,12 @@ async fn configured(
 }
 
 async fn until_configured(
+    home: &Home,
     core: &Daemon,
     path: &[&str],
     want: Value,
 ) {
-    eventually(&format!("{} to be {want}", path.join(".")), LONG, || {
+    home.until(&format!("{} to be {want}", path.join(".")), LONG, || {
         let want = want.clone();
         async move { (configured(core, path).await == want).then_some(()) }
     })
@@ -70,7 +71,7 @@ async fn core_subsystems_are_settings_and_land_in_the_daemon() {
 
     let interval = ["arrows", "version_check_interval"];
     retype(&mut app, "settings.config.version-check-interval", "12h").await;
-    until_configured(&core, &interval, json!("12h")).await;
+    until_configured(&home, &core, &interval, json!("12h")).await;
     app.matching(
         json!({"id": "settings.config.version-check-interval", "state_contains": "value=12h"}),
     )
@@ -83,17 +84,23 @@ async fn core_subsystems_are_settings_and_land_in_the_daemon() {
     assert_eq!(configured(&core, &interval).await, json!("12h"));
 
     retype(&mut app, "settings.config.retries", "5").await;
-    until_configured(&core, &["arrows", "auto_retry", "retries"], json!(5)).await;
+    until_configured(&home, &core, &["arrows", "auto_retry", "retries"], json!(5)).await;
 
     let retry = ["arrows", "auto_retry", "enabled"];
     let before = configured(&core, &retry).await;
     app.click("settings.config.auto-retry").await;
-    until_configured(&core, &retry, json!(!before.as_bool().unwrap_or(true))).await;
+    until_configured(
+        &home,
+        &core,
+        &retry,
+        json!(!before.as_bool().unwrap_or(true)),
+    )
+    .await;
 
     app.click("settings.config.version-check-interval.reset")
         .await;
     let defaults = core.get("/v0/config").await.expect("config").json()["defaults"]["arrows"]
         ["version_check_interval"]
         .clone();
-    until_configured(&core, &interval, defaults).await;
+    until_configured(&home, &core, &interval, defaults).await;
 }

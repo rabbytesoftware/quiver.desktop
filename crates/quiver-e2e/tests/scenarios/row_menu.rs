@@ -1,57 +1,36 @@
 use crate::support::app::App;
 use crate::support::arrows::wait_arrow;
 use crate::support::daemon::Daemon;
+use crate::support::desktop::native_menu::{choose, opened};
 use crate::support::env::Env;
 use crate::support::home::Home;
 use crate::support::lifecycle::register;
 use serde_json::json;
 
 const SLOW: &str = "github.com/rabbytesoftware/e2e-slow";
+const STEPS: [(&str, &str); 3] = [
+    ("Install", "ready"),
+    ("Start", "running"),
+    ("Stop", "ready"),
+];
 
 async fn open_menu(
     app: &mut App,
     row: &str,
+    first: &str,
     nth: usize,
 ) -> Vec<String> {
     if let Err(e) = app.bridge.right_click(row).await {
         app.fail(&format!("right-click {row}: {e}")).await;
     }
-    app.signal(&format!("menu.native.open.{nth}")).await;
-    let state = app.bridge.state().await.expect("state.dump");
-    let menu = &state["nativeMenu"];
-    assert_eq!(menu["shown"], nth, "{menu}");
-    assert_eq!(menu["open"], true, "{menu}");
-    let items: Vec<String> = menu["items"]
-        .as_array()
-        .expect("items")
-        .iter()
-        .map(|i| i.as_str().unwrap_or_default().to_owned())
-        .collect();
-    assert_eq!(
-        items.first().map(String::as_str),
-        Some("Open details"),
-        "{items:?}"
-    );
-    assert_eq!(items.get(1).map(String::as_str), Some("-"), "{items:?}");
-    items
-}
-
-async fn choose(
-    app: &mut App,
-    items: &[String],
-    label: &str,
-    nth: usize,
-) {
-    let position = items
-        .iter()
-        .filter(|i| *i != "-")
-        .position(|i| i == label)
-        .unwrap_or_else(|| panic!("{label} is not in the menu: {items:?}"));
-    let keys = format!("{} Return", vec!["Down"; position + 1].join(" "));
-    if let Err(e) = app.bridge.os_key(&keys).await {
-        app.fail(&format!("choose {label}: {e}")).await;
+    let items = opened(app, nth).await;
+    assert_eq!(items[0], first, "{items:?}");
+    let starts = items.iter().any(|item| item == "Start");
+    assert_eq!(starts, first == "Start", "{items:?}");
+    for other in ["Settings…", "Inspect…"] {
+        assert!(items.iter().any(|item| item == other), "{items:?}");
     }
-    app.signal(&format!("menu.native.closed.{nth}")).await;
+    items
 }
 
 #[tokio::test]
@@ -91,7 +70,7 @@ async fn the_row_menu_is_the_os_menu_and_runs_what_the_page_offers() {
     app.gone_matching(json!({"id": tile, "state_contains": "lifted"}))
         .await;
 
-    open_menu(&mut app, &row, 1).await;
+    open_menu(&mut app, &row, "Install", 1).await;
     app.shot("menu-open").await;
     if let Err(e) = app.bridge.os_key("Escape").await {
         app.fail(&format!("escape: {e}")).await;
@@ -99,29 +78,14 @@ async fn the_row_menu_is_the_os_menu_and_runs_what_the_page_offers() {
     app.signal("menu.native.closed.1").await;
     assert!(app.find("screen.home").await.is_some());
 
-    let items = open_menu(&mut app, &row, 2).await;
-    choose(&mut app, &items, "Open details", 2).await;
+    app.click(&row).await;
     app.node("screen.arrow").await;
 
-    let items = open_menu(&mut app, &row, 3).await;
-    assert!(!items.iter().any(|i| i == "Start"), "{items:?}");
-    choose(&mut app, &items, "Install", 3).await;
-    wait_arrow(&core, &slow, "installed from the menu", |a| {
-        a.state == "ready"
-    })
-    .await;
-
-    let items = open_menu(&mut app, &row, 4).await;
-    choose(&mut app, &items, "Start", 4).await;
-    wait_arrow(&core, &slow, "started from the menu", |a| {
-        a.state == "running"
-    })
-    .await;
-    let items = open_menu(&mut app, &row, 5).await;
-    assert!(!items.iter().any(|i| i == "Start"), "{items:?}");
-    choose(&mut app, &items, "Stop", 5).await;
-    wait_arrow(&core, &slow, "stopped from the menu", |a| {
-        a.state == "ready"
-    })
-    .await;
+    for (nth, (action, state)) in STEPS.into_iter().enumerate() {
+        let nth = nth + 2;
+        let items = open_menu(&mut app, &row, action, nth).await;
+        choose(&mut app, &items, action, nth).await;
+        wait_arrow(&core, &slow, state, |arrow| arrow.state == state).await;
+        app.gone("arrow.progress").await;
+    }
 }

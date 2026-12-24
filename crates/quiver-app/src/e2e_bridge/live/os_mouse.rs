@@ -3,6 +3,10 @@ use std::process::Command;
 
 use quiver_platform::window::MAIN_WINDOW;
 
+use super::target::Target;
+
+const MEANS_MORE: &str = r"\.[]{}()*+?^$|";
+
 fn xdotool(args: &[&str]) -> Result<String, String> {
     let out = Command::new("xdotool")
         .args(args)
@@ -30,8 +34,23 @@ fn window_info(id: &str) -> Result<HashMap<String, i32>, String> {
 }
 
 pub(super) fn main_window() -> Result<String, String> {
+    window_titled(MAIN_WINDOW.title)
+}
+
+fn only(title: &str) -> String {
+    let mut pattern = String::from("^");
+    for letter in title.chars() {
+        if MEANS_MORE.contains(letter) {
+            pattern.push('\\');
+        }
+        pattern.push(letter);
+    }
+    pattern.push('$');
+    pattern
+}
+
+fn window_titled(title: &str) -> Result<String, String> {
     let pid = std::process::id().to_string();
-    let title = format!("^{}$", MAIN_WINDOW.title);
     let found = xdotool(&[
         "search",
         "--onlyvisible",
@@ -39,9 +58,10 @@ pub(super) fn main_window() -> Result<String, String> {
         "--pid",
         &pid,
         "--name",
-        &title,
+        &only(title),
     ])?;
-    let id = found.lines().next().ok_or("the main window isn't shown")?;
+    let first = found.lines().next();
+    let id = first.ok_or_else(|| format!("no window titled {title:?} is shown"))?;
     Ok(id.trim().to_owned())
 }
 
@@ -56,56 +76,51 @@ fn bring_forward(id: &str) -> Result<(), String> {
     xdotool(&["windowactivate", "--sync", id]).map(drop)
 }
 
-fn window_origin() -> Result<(i32, i32), String> {
-    let main = main_window()?;
-    bring_forward(&main)?;
-    let place = window_info(&main)?;
-    let read = |key: &str| {
-        place
-            .get(key)
-            .copied()
-            .ok_or_else(|| format!("no {key} in xwininfo output"))
-    };
-    Ok((
-        read("Absolute upper-left X")?,
-        read("Absolute upper-left Y")?,
-    ))
+fn read(
+    place: &HashMap<String, i32>,
+    key: &str,
+) -> Result<i32, String> {
+    let value = place.get(key).copied();
+    value.ok_or_else(|| format!("no {key} in xwininfo output"))
 }
 
-fn to_screen(
-    x: f32,
-    y: f32,
-) -> Result<(String, String), String> {
-    let (ox, oy) = window_origin()?;
-    Ok((
-        (ox + x.round() as i32).to_string(),
-        (oy + y.round() as i32).to_string(),
-    ))
+pub fn check_in_sight(target: &Target) -> Result<(), String> {
+    let place = window_info(&window_titled(&target.window)?)?;
+    let (width, height) = (read(&place, "Width")?, read(&place, "Height")?);
+    let (x, y) = target.pixel();
+    let is_in_sight = (0..width).contains(&x) && (0..height).contains(&y);
+    match is_in_sight {
+        true => Ok(()),
+        false => Err(format!("{x}, {y} is outside the window: scroll there")),
+    }
 }
 
-pub fn move_to(
-    x: f32,
-    y: f32,
-) -> Result<(), String> {
-    let (sx, sy) = to_screen(x, y)?;
+fn to_screen(target: &Target) -> Result<(String, String), String> {
+    let window = window_titled(&target.window)?;
+    bring_forward(&window)?;
+    let place = window_info(&window)?;
+    let left = read(&place, "Absolute upper-left X")?;
+    let top = read(&place, "Absolute upper-left Y")?;
+    let (x, y) = target.pixel();
+    Ok(((left + x).to_string(), (top + y).to_string()))
+}
+
+pub fn move_to(target: &Target) -> Result<(), String> {
+    let (sx, sy) = to_screen(target)?;
     xdotool(&["mousemove", &sx, &sy]).map(drop)
 }
 
 pub fn click(
-    x: f32,
-    y: f32,
+    target: &Target,
     double: bool,
 ) -> Result<(), String> {
-    move_to(x, y)?;
+    move_to(target)?;
     let repeat = if double { "2" } else { "1" };
     xdotool(&["click", "--repeat", repeat, "--delay", "20", "1"]).map(drop)
 }
 
-pub fn right_click(
-    x: f32,
-    y: f32,
-) -> Result<(), String> {
-    move_to(x, y)?;
+pub fn right_click(target: &Target) -> Result<(), String> {
+    move_to(target)?;
     xdotool(&["click", "3"]).map(drop)
 }
 
@@ -116,12 +131,11 @@ pub fn key(keys: &str) -> Result<(), String> {
 }
 
 pub fn scroll(
-    x: f32,
-    y: f32,
+    target: &Target,
     dx: f32,
     dy: f32,
 ) -> Result<(), String> {
-    move_to(x, y)?;
+    move_to(target)?;
     for (delta, negative, positive) in [(dy, "4", "5"), (dx, "6", "7")] {
         let notches = (delta.abs() / 40.0).ceil() as u32;
         if notches == 0 {

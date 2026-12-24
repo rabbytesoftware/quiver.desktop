@@ -1,9 +1,5 @@
-//! The bridge server: JSON-RPC over localhost TCP, delegating UI actions to a [`Driver`].
-//!
-//! GPUI-free on purpose: `quiver-app` implements [`Driver`] on top of the real window and this module
-//! stays unit-testable with a fake.
-
 use crate::protocol::{Node, Ping, Request, Response, Tree, PORT_LINE_PREFIX};
+use crate::seen_state::SeenState;
 use crate::signals::Signals;
 use crate::{Error, Result};
 use async_trait::async_trait;
@@ -71,12 +67,11 @@ pub trait Driver: Send + Sync + 'static {
     ) -> std::result::Result<(), String>;
 }
 
-/// Shared handles the app keeps to feed the bridge.
 #[derive(Clone)]
 pub struct BridgeHandles {
     pub signals: Signals,
-    /// Bumped by the app on every painted frame; `wait.node` re-checks the tree on each bump.
     pub frames: watch::Sender<u64>,
+    pub states: watch::Sender<u64>,
 }
 
 impl BridgeHandles {
@@ -84,6 +79,7 @@ impl BridgeHandles {
         Self {
             signals: Signals::default(),
             frames: watch::channel(0).0,
+            states: watch::channel(1).0,
         }
     }
 }
@@ -206,6 +202,13 @@ async fn dispatch<D: Driver>(
                 })
         }
         "state.dump" => Ok(d.state().await),
+        "wait.state" => {
+            let after = p["after"].as_u64().unwrap_or_default();
+            tokio::time::timeout(timeout, state_after(d, h, after))
+                .await
+                .map(|seen| json!(seen))
+                .map_err(|_| (-32001, format!("no other state than {after} came")))
+        }
         "logs.recent" => Ok(json!(d.logs(p["n"].as_u64().unwrap_or(100) as usize).await)),
         "window.screenshot" => {
             use base64::Engine as _;
@@ -294,6 +297,18 @@ async fn wait_node<D: Driver>(
             return json!(null);
         }
     }
+}
+
+async fn state_after<D: Driver>(
+    driver: &D,
+    handles: &BridgeHandles,
+    after: u64,
+) -> SeenState {
+    let mut revisions = handles.states.subscribe();
+    let newer = revisions.wait_for(|revision| *revision > after).await;
+    let revision = newer.map_or(after, |revision| *revision);
+    let state = driver.state().await;
+    SeenState { revision, state }
 }
 
 impl From<Error> for std::io::Error {
@@ -413,6 +428,18 @@ mod tests {
         ));
         assert_eq!(b.state().await.unwrap()["screen"], "home");
         assert_eq!(b.screenshot_png().await.unwrap(), vec![1, 2, 3]);
+    }
+
+    #[tokio::test]
+    async fn a_state_is_seen_once_and_then_only_when_it_changes() {
+        let (mut b, h) = start().await;
+        let first = b.wait_state(0, 5_000).await.unwrap();
+        assert_eq!(first.state["screen"], "home");
+        let same = b.wait_state(first.revision, 50).await;
+        assert!(matches!(same, Err(Error::Rpc { code: -32001, .. })));
+        h.states.send_modify(|revision| *revision += 1);
+        let next = b.wait_state(first.revision, 5_000).await.unwrap();
+        assert!(next.revision > first.revision);
     }
 
     #[tokio::test]

@@ -1,16 +1,18 @@
-//! The app under test, launched with the bridge on a wiped home, and the waits a scenario builds on.
-//! Every wait is on a named signal or on an element appearing/disappearing: nothing here sleeps.
-
 use std::path::PathBuf;
 
 use quiver_e2e::app::AppProcess;
 use quiver_e2e::client::Bridge;
 use quiver_e2e::protocol::Node;
+use quiver_e2e::seen_state::SeenState;
+use serde_json::Value;
 
+use super::desktop::window_manager::close;
 use super::env::Env;
+use super::events::wait::{within, LONG};
 use super::home::Home;
 
-/// Generous: a cold daemon boot plus the first frames in software rendering.
+const MAIN_TITLE: &str = "Quiver";
+
 pub const WAIT_MS: u64 = 90_000;
 
 pub struct App {
@@ -20,7 +22,6 @@ pub struct App {
 }
 
 impl App {
-    /// Starts the app against `home` and connects the bridge.
     pub async fn launch(
         env: &Env,
         home: &Home,
@@ -36,7 +37,13 @@ impl App {
         }
     }
 
-    /// The window is up, the daemon answered and the sidebar has settled out of its loading state.
+    pub async fn quit(mut self) {
+        close(MAIN_TITLE);
+        let exit = within("Quiver to close", LONG, self.proc.wait_exit()).await;
+        let exit = exit.expect("the app to exit");
+        assert!(exit.success(), "the app ended with {exit}");
+    }
+
     pub async fn wait_ready(&mut self) {
         self.signal("core.ready").await;
         self.node("sidebar.list").await;
@@ -58,7 +65,6 @@ impl App {
         self.signal(&format!("route:{path}")).await;
     }
 
-    /// Waits for `id` to be painted and returns it.
     pub async fn node(
         &mut self,
         id: &str,
@@ -69,8 +75,6 @@ impl App {
         }
     }
 
-    /// Fails the test with what the app shows right now: every painted id (with its state), the app's state dump
-    /// and its last log lines, which is what a timeout needs to be understood.
     pub async fn fail(
         &mut self,
         what: &str,
@@ -96,7 +100,6 @@ impl App {
         );
     }
 
-    /// Waits for a node by filter (`id` or `prefix`, `label_contains`, `state_contains`) and returns it.
     pub async fn matching(
         &mut self,
         filter: serde_json::Value,
@@ -111,7 +114,6 @@ impl App {
         }
     }
 
-    /// Waits until no node matches the filter (a state that wears off: `lifted`, `focused`).
     pub async fn gone_matching(
         &mut self,
         filter: serde_json::Value,
@@ -123,6 +125,31 @@ impl App {
         {
             self.fail(&format!("node {filter} never went away: {e}"))
                 .await;
+        }
+    }
+
+    pub async fn until_state(
+        &mut self,
+        what: &str,
+        holds: impl Fn(&Value) -> bool,
+    ) -> Value {
+        match tokio::time::timeout(LONG, self.state_that(holds)).await {
+            Ok(Ok(state)) => state,
+            Ok(Err(e)) => self.fail(&format!("{what}: {e}")).await,
+            Err(_) => self.fail(&format!("{what}: it never came")).await,
+        }
+    }
+
+    async fn state_that(
+        &mut self,
+        holds: impl Fn(&Value) -> bool,
+    ) -> quiver_e2e::Result<Value> {
+        let mut seen = SeenState::default();
+        loop {
+            seen = self.bridge.wait_state(seen.revision, WAIT_MS).await?;
+            if holds(&seen.state) {
+                return Ok(seen.state);
+            }
         }
     }
 
@@ -146,7 +173,6 @@ impl App {
         &mut self,
         id: &str,
     ) {
-        // Enabled, not just painted: a button waits on form state that follows the typing by a frame.
         self.matching(serde_json::json!({"id": id, "enabled": true}))
             .await;
         if let Err(e) = self.bridge.click(id).await {
@@ -154,7 +180,6 @@ impl App {
         }
     }
 
-    /// Every painted element whose id starts with `prefix`.
     pub async fn with_prefix(
         &mut self,
         prefix: &str,
@@ -169,49 +194,38 @@ impl App {
             .collect()
     }
 
-    /// Clicks the field `id`, waits until it reports `[focused]` (the click is an OS event the app handles
-    /// asynchronously: typing before it landed would go nowhere) and types `text`.
     pub async fn type_into(
         &mut self,
         id: &str,
         text: &str,
     ) {
-        self.click(id).await;
-        self.matching(serde_json::json!({"id": id, "state_contains": "[focused]"}))
+        self.matching(serde_json::json!({"id": id, "enabled": true}))
             .await;
-        if let Err(e) = self.bridge.type_text(None, text).await {
+        if let Err(e) = self.bridge.type_text(Some(id), text).await {
             self.fail(&format!("type into {id}: {e}")).await;
         }
     }
 
-    /// [`App::type_into`], then enter.
     pub async fn enter_text(
         &mut self,
         id: &str,
         text: &str,
     ) {
         self.type_into(id, text).await;
-        self.bridge.key("enter").await.expect("press enter");
+        self.bridge.os_key("Return").await.expect("press Return");
     }
 
-    /// Saves what the window shows next to the test's results: a green run leaves the screens its assertions were
-    /// made against.
     pub async fn shot(
         &mut self,
         name: &str,
     ) {
         let Some(dir) = &self.evidence else { return };
-        // The bridge reports a frame once it is painted; the window system shows it a moment later (a frame or
-        // two under Xvfb and software Vulkan). Evidence only: no assertion waits on this.
-        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
         if let Ok(png) = self.bridge.screenshot_png().await {
             let _ = std::fs::write(dir.join(format!("{name}.png")), png);
         }
     }
 }
 
-/// The X server's window tree and the window manager processes, for a timeout that looks like "the window never
-/// showed" (an unmapped window is never redrawn, so its tree stops changing).
 fn x_windows() -> String {
     let run = |program: &str, args: &[&str]| {
         std::process::Command::new(program)

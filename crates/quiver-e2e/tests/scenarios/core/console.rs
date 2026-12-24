@@ -3,8 +3,8 @@ use serde_json::{json, Value};
 use crate::support::app::App;
 use crate::support::daemon::Daemon;
 use crate::support::env::Env;
+use crate::support::events::wait::LONG;
 use crate::support::home::Home;
-use crate::support::wait::{eventually, LONG};
 
 const LINE: &str = "console.line.";
 const LEVELS: [&str; 4] = ["debug", "info", "warn", "error"];
@@ -61,7 +61,7 @@ async fn audited(
     code: i64,
     times: usize,
 ) {
-    eventually(
+    home.until(
         &format!("the daemon to audit `{command}` at code {code}, {times} times"),
         LONG,
         || async { (audits(home, command, code) >= times).then_some(()) },

@@ -5,6 +5,7 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use super::window::Window;
 use super::WindowEvent;
+use crate::e2e_bridge::state_changed;
 
 #[derive(Default)]
 pub(super) struct State {
@@ -39,6 +40,7 @@ impl State {
     ) {
         if let Some(window) = self.windows.remove(namespace) {
             window.pump.abort();
+            state_changed();
         }
     }
 }

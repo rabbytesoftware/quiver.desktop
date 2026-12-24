@@ -1,6 +1,6 @@
 # Native Quiver Desktop (GPUI, Rust workspace). The Tauri/bun Makefile is kept as Makefile.tauri until the
 # final cleanup commit removes it.
-.PHONY: help dev dev-local build test play-box play-box-online gate fmt clippy fetch-sidecar fetch-sidecar-local package \
+.PHONY: help dev dev-local build test play-box play-box-online gate fmt clippy check-ids fetch-sidecar fetch-sidecar-local package \
 	test-e2e-box check-release clean
 
 .DEFAULT_GOAL := help
@@ -28,7 +28,8 @@ help:
 	@echo "  make test               - cargo test --workspace"
 	@echo "  make fmt                - cargo fmt --all"
 	@echo "  make clippy             - cargo clippy --workspace --all-targets -D warnings"
-	@echo "  make gate               - the whole PR gate: fmt, clippy (+ e2e-bridge feature), test, deny, audit, machete, check-deps, check-layout"
+	@echo "  make gate               - the whole PR gate: fmt, clippy (+ e2e-bridge feature), test, deny, audit, machete, check-deps, check-layout, check-ids"
+	@echo "  make check-ids          - fail when a scenario asks for an element id the app never reports"
 	@echo "  make fetch-sidecar      - download the quiver.core release binary for this platform into target/sidecar/"
 	@echo "                            (core-version.local pins an exact tag; otherwise the newest stable)"
 	@echo "  make package            - build a release and assemble the bundle for this OS in target/bundle/"
@@ -77,6 +78,9 @@ fmt:
 
 clippy:
 	@$(CARGO) clippy --workspace --all-targets -- -D warnings
+
+check-ids:
+	@$(CARGO) xtask check-ids
 
 gate:
 	@$(CARGO) xtask gate

@@ -1,27 +1,34 @@
 use std::rc::Rc;
 
-use gpui::{point, px, size, App, Bounds, Pixels, PlatformDisplay, Window, WindowBounds};
+use gpui::{point, px, size, App, Bounds, Pixels, PlatformDisplay, Point, Window, WindowBounds};
 use quiver_platform::placement::{Frame, SavedWindow, Screen, SeenWindow};
 
 pub(in super::super) fn after(
     before: Option<SavedWindow>,
+    origin: Option<Point<Pixels>>,
     window: &Window,
     cx: &App,
 ) -> Option<SavedWindow> {
     let Some(display) = window.display(cx) else {
         return before;
     };
-    SavedWindow::after(before, name_of(&display), seen(window))
+    SavedWindow::after(before, name_of(&display), seen(window, origin))
 }
 
-fn seen(window: &Window) -> SeenWindow {
+fn seen(
+    window: &Window,
+    origin: Option<Point<Pixels>>,
+) -> SeenWindow {
     match window.window_bounds() {
         WindowBounds::Fullscreen(_) => SeenWindow::FullScreen,
         WindowBounds::Maximized(bounds) => SeenWindow::Maximized(frame_of(bounds)),
         WindowBounds::Windowed(bounds) if window.is_maximized() => {
             SeenWindow::Maximized(frame_of(bounds))
         }
-        WindowBounds::Windowed(bounds) => SeenWindow::Free(frame_of(bounds)),
+        WindowBounds::Windowed(bounds) => {
+            let origin = origin.unwrap_or(bounds.origin);
+            SeenWindow::Free(frame_of(Bounds { origin, ..bounds }))
+        }
     }
 }
 

@@ -14,7 +14,6 @@ use quiver_theme::gradient::Backing;
 use tokio::runtime::{EnterGuard, Handle};
 
 use super::super::testing::{fake_windows, FakeLauncher};
-use super::super::window_header::{DETAILS, STOP};
 use super::super::OwnWindowsDeps;
 use super::*;
 use crate::model::Route;
@@ -23,6 +22,9 @@ use crate::views::consent::{CONFIRM, CONSENT_MODAL};
 use crate::views::starting::testing::{
     core_app, press, wait_for, ModalsOf, GAME, START_GAME, STOP_GAME,
 };
+
+const DETAILS: &str = "arrow-window.github.com/acme/game.details";
+const STOP: &str = "arrow-window.github.com/acme/game.stop";
 
 struct Setup {
     app: Entity<AppModel>,

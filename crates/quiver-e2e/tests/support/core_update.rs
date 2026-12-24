@@ -6,11 +6,11 @@ use crate::support::app::App;
 use crate::support::arrows::wait_arrow;
 use crate::support::daemon::Daemon;
 use crate::support::env::{required, Env};
+use crate::support::events::wait::{LONG, SHORT};
 use crate::support::home::Home;
 use crate::support::lifecycle::{execute, install};
-use crate::support::procs::{alive, daemon_version, kill, pgrep};
+use crate::support::procs::{alive, daemon_version, pgrep};
 use crate::support::upstream::{ReleaseOptions, Upstream};
-use crate::support::wait::{eventually, LONG, SHORT};
 use crate::support::NS_CORE;
 
 pub const UP_TO_DATE: &str = "Up to date";
@@ -70,14 +70,17 @@ impl Run<'_> {
         &self,
         tag: &str,
     ) {
-        eventually(&format!("the daemon to report {tag}"), LONG * 2, || async {
-            (daemon_version(self.core).await.as_deref() == Some(tag)).then_some(())
-        })
-        .await;
-        eventually("the new daemon to answer", LONG, || async {
-            self.core.healthy().await.then_some(())
-        })
-        .await;
+        let reported = format!("the daemon to report {tag}");
+        self.core
+            .until(&reported, LONG * 2, || async {
+                (daemon_version(self.core).await.as_deref() == Some(tag)).then_some(())
+            })
+            .await;
+        self.core
+            .until("the new daemon to answer", LONG, || async {
+                self.core.healthy().await.then_some(())
+            })
+            .await;
         wait_arrow(self.core, &self.identity, &format!("{tag} settled"), |a| {
             a.resolved_ref.as_deref() == Some(tag) && a.available.is_none() && a.state == "ready"
         })
@@ -87,10 +90,11 @@ impl Run<'_> {
             sha256(&self.home.self_binary()),
             sha256(&self.upstream.built_asset(tag))
         );
-        eventually("the previous binary to be removed", SHORT, || async {
-            leftovers(self.home).is_empty().then_some(())
-        })
-        .await;
+        self.home
+            .until("the previous binary to be removed", SHORT, || async {
+                leftovers(self.home).is_empty().then_some(())
+            })
+            .await;
         assert!(self.home.socket().exists());
         assert!(
             alive(self.app_pid),
@@ -168,11 +172,5 @@ impl Setup {
         open_engine(&mut self.app).await;
         self.app.click("settings.core.check").await;
         value(&mut self.app, "available", tag).await;
-    }
-}
-
-impl Drop for Setup {
-    fn drop(&mut self) {
-        kill(self.supervised_pid);
     }
 }

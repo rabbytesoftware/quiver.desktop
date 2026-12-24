@@ -1,14 +1,11 @@
-//! SCENARIO 1 -- bootstrap from a genuinely empty QUIVER_HOME, driving the real shipped artifact rather than the
-//! per-repo unit tests that only exercise pieces of this in isolation.
-
 use std::os::unix::fs::PermissionsExt;
 
 use crate::support::app::App;
 use crate::support::arrows::{arrow, channels, library, wait_arrow};
 use crate::support::daemon::Daemon;
 use crate::support::env::{optional, Env};
+use crate::support::events::wait::LONG;
 use crate::support::home::Home;
-use crate::support::wait::{eventually, LONG};
 use crate::support::{NS_CORE, NS_DESKTOP};
 
 #[tokio::test]
@@ -18,7 +15,6 @@ async fn a_clean_home_comes_up_self_installed() {
     };
     let home = Home::fresh(&env, "bootstrap");
 
-    // The precondition, recorded BEFORE the app starts: by the first assertion the daemon has already installed.
     assert!(
         !home.self_binary().exists(),
         "the home must start without a self-installed Core"
@@ -30,12 +26,12 @@ async fn a_clean_home_comes_up_self_installed() {
     app.shot("bootstrap-ready").await;
     let core = Daemon::unix(home.socket());
 
-    // quiver.core leaves a binary at <QUIVER_HOME>/self/quiver.
     let binary = home.self_binary();
-    let meta = eventually("quiver.core to self-install", LONG, || async {
-        std::fs::metadata(&binary).ok()
-    })
-    .await;
+    let meta = home
+        .until("quiver.core to self-install", LONG, || async {
+            std::fs::metadata(&binary).ok()
+        })
+        .await;
     assert!(
         meta.is_file() && meta.len() > 0,
         "{} is not a non-empty file",
@@ -47,7 +43,6 @@ async fn a_clean_home_comes_up_self_installed() {
         binary.display()
     );
 
-    // quiver.core is its own user-installed arrow, filed under a selector.
     let (status, detail) = arrow(&core, NS_CORE).await;
     let detail = detail.expect("quiver.core is in the catalog");
     assert_eq!(status, 200);
@@ -59,7 +54,6 @@ async fn a_clean_home_comes_up_self_installed() {
     assert!(detail.user_installed);
     assert!(detail.resolved_ref.is_some_and(|r| !r.is_empty()));
 
-    // quiver.desktop is filed under a channel of its repository, never a pin of its version.
     let names = channels(&core, NS_DESKTOP).await;
     assert!(
         !names.is_empty(),
@@ -67,8 +61,6 @@ async fn a_clean_home_comes_up_self_installed() {
     );
     let channel = optional("QUIVER_E2E_BUILD_CHANNEL").unwrap_or_else(|| names[0].clone());
     let identity = format!("{NS_DESKTOP}@{channel}");
-    // The announce is fire-and-forget on connect, so the row lands (and is adopted into the library) a moment after
-    // the window is ready.
     let desktop = wait_arrow(
         &core,
         &identity,
@@ -87,8 +79,6 @@ async fn a_clean_home_comes_up_self_installed() {
         .map(|(_, v)| v);
     assert_eq!(versions, Some(vec![channel.clone()]));
 
-    // The sidebar the user actually sees lists both self-arrows, by the name in each arrow's manifest.
-    // Rows are keyed by the bare namespace: the catalog identity's selector is not part of the id.
     for (ns, name) in [(NS_CORE, "Quiver Core"), (NS_DESKTOP, "Quiver Desktop")] {
         let row = app.node(&format!("sidebar.row.{ns}")).await;
         assert_eq!(row.label, name);

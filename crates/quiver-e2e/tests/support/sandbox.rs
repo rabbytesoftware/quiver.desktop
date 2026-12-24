@@ -143,6 +143,7 @@ impl<'a> TreeLine<'a> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TitledWindow {
+    pub id: u32,
     pub rect: Rect,
     pub pages: Vec<Rect>,
 }
@@ -169,7 +170,9 @@ pub fn window_titled(title: &str) -> Option<TitledWindow> {
         .filter(|line| line.can_be_a_page() && is_viewable(line.id))
         .map(|line| line.rect)
         .collect();
+    let digits = window.id.trim_start_matches("0x");
     Some(TitledWindow {
+        id: u32::from_str_radix(digits, 16).expect("the id of a window"),
         rect: window.rect,
         pages,
     })

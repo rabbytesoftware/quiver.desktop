@@ -6,10 +6,13 @@ use tokio::process::{Child, Command};
 use crate::support::app::App;
 use crate::support::arrows::{arrow, library};
 use crate::support::daemon::Daemon;
+use crate::support::desktop::native_menu::{choose, opened};
 use crate::support::env::{optional, Env};
+use crate::support::events::wait::LONG;
 use crate::support::home::Home;
-use crate::support::wait::{eventually, LONG};
 use crate::support::NS_DESKTOP;
+
+const SWITCH: &str = "Switch to this connection";
 
 struct RemoteDaemon {
     _child: Child,
@@ -33,7 +36,7 @@ async fn start_remote(
         .spawn()
         .expect("start the remote daemon");
     let api = Daemon::tcp(port);
-    eventually("the remote daemon to answer", LONG, || async {
+    home.until("the remote daemon to answer", LONG, || async {
         api.healthy().await.then_some(())
     })
     .await;
@@ -84,13 +87,14 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
     app.wait_ready().await;
     let local = Daemon::unix(home.socket());
 
-    let registered = eventually("the local daemon to list quiver.desktop", LONG, || async {
-        library(&local)
-            .await
-            .into_iter()
-            .find(|(ns, _)| ns == NS_DESKTOP)
-    })
-    .await;
+    let registered = local
+        .until("the local daemon to list quiver.desktop", LONG, || async {
+            library(&local)
+                .await
+                .into_iter()
+                .find(|(ns, _)| ns == NS_DESKTOP)
+        })
+        .await;
     assert!(
         !registered.1.is_empty(),
         "no selector filed for quiver.desktop"
@@ -101,10 +105,11 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
         .1
         .is_some_and(|a| a.user_installed));
 
-    let binary = eventually("the self-installed core", LONG, || async {
-        home.self_binary().exists().then(|| home.self_binary())
-    })
-    .await;
+    let binary = home
+        .until("the self-installed core", LONG, || async {
+            home.self_binary().exists().then(|| home.self_binary())
+        })
+        .await;
     let remote = start_remote(&env, &binary, port).await;
     let before = remote.api.get("/v0/arrow?user_installed=true").await;
     assert!(
@@ -151,7 +156,8 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
         "adding a connection must not switch to it"
     );
     app.click(&format!("remote.row.{id}.menu")).await;
-    app.click(&format!("remote.row.{id}.switch")).await;
+    let items = opened(&mut app, 1).await;
+    choose(&mut app, &items, SWITCH, 1).await;
     app.signal(&format!("connection.ready:{id}")).await;
     app.shot("remote-active").await;
 

@@ -181,14 +181,14 @@ fn open_for(
         on_shown: deps.on_shown.clone(),
     };
     let (closing, closed) = (deps.clone(), arrow.to_owned());
-    let (windows, shown) = (deps.windows.clone(), arrow.to_owned());
+    let (windows, shown, named) = (deps.windows.clone(), arrow.to_owned(), title.to_owned());
     open_window(
         plan,
         cx,
         move |by, cx| OwnWindows::gone(&closing, &closed, by, cx),
         |window, cx| {
             let header = header(window, cx);
-            cx.new(|cx| ArrowView::new(windows, shown, header, window, cx))
+            cx.new(|cx| ArrowView::new(windows, shown, named, header, window, cx))
         },
     )
 }

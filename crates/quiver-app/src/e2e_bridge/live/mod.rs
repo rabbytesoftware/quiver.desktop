@@ -5,9 +5,13 @@ mod input;
 mod logs;
 mod os_mouse;
 mod screenshot;
+mod target;
 
-use gpui::{AnyWindowHandle, App};
+use gpui::{
+    canvas, deferred, px, AnyWindowHandle, App, IntoElement, Styled as _, Window, WindowId,
+};
 use quiver_e2e::server::{serve, BridgeHandles};
+use quiver_ui::inspect;
 use serde_json::Value;
 use std::sync::{Arc, LazyLock};
 
@@ -22,27 +26,37 @@ pub fn signal(name: &str) {
     HANDLES.signals.raise(name);
 }
 
-pub fn frame_painted() {
-    let frame = quiver_ui::inspect::begin_frame();
-    if frame == 1 {
-        signal("first-frame");
-    }
-    HANDLES.frames.send_replace(frame);
+pub fn state_changed() {
+    HANDLES.states.send_modify(|revision| *revision += 1);
 }
 
-fn frame_settled() {
-    quiver_ui::inspect::settle();
-    HANDLES.frames.send_replace(quiver_ui::inspect::frame());
+pub fn frame_painted(
+    window: &Window,
+    title: &str,
+) {
+    inspect::begin_frame(window.window_handle().window_id(), title.to_owned());
+    signal("first-frame");
+    tree_changed();
 }
 
-pub fn settle_marker() -> impl gpui::IntoElement {
-    use gpui::{canvas, deferred, px, Styled as _};
-    deferred(
-        canvas(|_, _, _| (), |_, _, _, _| frame_settled())
-            .absolute()
-            .size(px(0.)),
-    )
-    .with_priority(usize::MAX)
+pub fn window_closed(window: WindowId) {
+    inspect::forget(window);
+    tree_changed();
+}
+
+fn tree_changed() {
+    HANDLES.frames.send_replace(inspect::frame());
+}
+
+pub fn settle_marker() -> impl IntoElement {
+    let settle = canvas(
+        |_, _, _| (),
+        |_, (), window, _| {
+            inspect::settle(window.window_handle().window_id());
+            tree_changed();
+        },
+    );
+    deferred(settle.absolute().size(px(0.))).with_priority(usize::MAX)
 }
 
 pub(crate) fn start(
@@ -58,7 +72,11 @@ pub(crate) fn start(
         return;
     };
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
-    let driver = Arc::new(driver::GpuiDriver::new(tx, state));
+    let driver = Arc::new(driver::GpuiDriver::new(
+        tx,
+        state,
+        HANDLES.frames.subscribe(),
+    ));
     runtime.spawn(async move {
         if let Err(e) = serve(port, driver, HANDLES.clone()).await {
             log::error!("e2e bridge stopped: {e}");

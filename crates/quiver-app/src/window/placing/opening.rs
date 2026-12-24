@@ -8,6 +8,7 @@ const STEP: Pixels = px(24.0);
 pub(in super::super) struct Opening {
     pub bounds: WindowBounds,
     pub display: Option<DisplayId>,
+    pub returns_to: Option<Point<Pixels>>,
 }
 
 impl Opening {
@@ -24,9 +25,13 @@ impl Opening {
             return Self {
                 bounds: WindowBounds::Windowed(Bounds::centered(None, first, cx)),
                 display: None,
+                returns_to: None,
             };
         };
         let bounds = beside(bounds_of(place.frame), &taken);
+        let is_kept = saved
+            .is_some_and(|saved| (saved.frame.x, saved.frame.y) == (place.frame.x, place.frame.y));
+        let returns_to = (is_kept && !place.maximized).then_some(bounds.origin);
         Self {
             bounds: match place.maximized {
                 true => WindowBounds::Maximized(bounds),
@@ -36,6 +41,7 @@ impl Opening {
                 .iter()
                 .find(|display| Some(name_of(display)) == place.screen)
                 .map(|display| display.id()),
+            returns_to,
         }
     }
 }

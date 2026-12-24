@@ -9,6 +9,17 @@ use crate::support::upstream::Upstream;
 
 const UPDATABLE_REPO: &str = "rabbytesoftware/e2e-updatable";
 
+async fn resize(
+    app: &mut App,
+    width: u32,
+    height: u32,
+) {
+    app.bridge
+        .call("window.resize", json!({"width": width, "height": height}))
+        .await
+        .expect("resize");
+}
+
 #[tokio::test]
 async fn the_pre_playtest_qol_fixes() {
     let Some(env) = Env::load("qol") else { return };
@@ -29,10 +40,7 @@ async fn the_pre_playtest_qol_fixes() {
     })
     .await;
 
-    app.bridge
-        .call("window.resize", json!({"width": 1000, "height": 520}))
-        .await
-        .expect("resize");
+    resize(&mut app, 1000, 520).await;
     app.click(&format!("sidebar.row.{updatable}")).await;
     app.node("screen.arrow").await;
     let readme = app.node("arrow.readme").await;
@@ -71,6 +79,7 @@ async fn the_pre_playtest_qol_fixes() {
         "focusing the search field opened the results"
     );
     app.shot("03-search-focused").await;
+    resize(&mut app, 1200, 760).await;
     app.type_into("sidebar.search", "redis").await;
     app.route("/search").await;
     app.node("screen.search").await;

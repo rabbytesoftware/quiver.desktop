@@ -3,7 +3,7 @@ use serde_json::Value;
 use super::app::App;
 use super::arrows::{runtime, wait_arrow};
 use super::daemon::{enc, Daemon};
-use super::wait::{eventually, LONG};
+use super::events::wait::LONG;
 
 pub async fn register(
     core: &Daemon,
@@ -67,7 +67,7 @@ pub async fn wait_surface(
     identity: &str,
     ready: bool,
 ) -> Value {
-    eventually(
+    core.until(
         &format!("{identity}: a surface with ready={ready}"),
         LONG,
         || async {
@@ -82,7 +82,7 @@ pub async fn wait_no_surface(
     core: &Daemon,
     identity: &str,
 ) {
-    eventually(&format!("{identity}: no surface"), LONG, || async {
+    core.until(&format!("{identity}: no surface"), LONG, || async {
         surface(core, identity).await.is_null().then_some(())
     })
     .await;

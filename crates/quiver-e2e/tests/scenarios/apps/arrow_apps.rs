@@ -7,11 +7,11 @@ use crate::support::arrow_windows::{
 };
 use crate::support::daemon::Daemon;
 use crate::support::env::{required, Env};
+use crate::support::events::process_end::end_of;
+use crate::support::events::wait::{within, SHORT};
 use crate::support::home::Home;
 use crate::support::lifecycle::{open_in_app, runtime_of, wait_no_surface, wait_surface};
-use crate::support::procs::alive;
 use crate::support::sandbox::{run_dir, socket_name, tcp_listeners, ui_request, window_titled};
-use crate::support::wait::{eventually, SHORT};
 
 #[path = "arrow_apps_chat.rs"]
 mod chat;
@@ -177,10 +177,7 @@ async fn stop_on_the_page_closes_the_window_and_ends_the_process() {
     wait_open(&mut app, &[]).await;
     wait_no_window(&title).await;
     wait_no_surface(&core, &identity).await;
-    eventually("the run's process to end", SHORT, || async {
-        (!alive(pid)).then_some(())
-    })
-    .await;
+    within("the run's process to end", SHORT, end_of(pid)).await;
     let (status, _) = ui_request(&home.socket(), &identity, "/", &[]).await;
     assert_eq!(status, 503);
     app.node("arrow.action.start").await;

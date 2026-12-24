@@ -5,9 +5,10 @@ use crate::support::lifecycle::runtime_of;
 use crate::support::arrows::wait_arrow;
 use crate::support::core_update::*;
 use crate::support::env::required;
+use crate::support::events::process_end::end_of;
+use crate::support::events::wait::{within, LONG, SHORT};
 use crate::support::procs::{alive, daemon_version};
 use crate::support::upstream::ReleaseOptions;
-use crate::support::wait::{eventually, LONG, SHORT};
 use crate::support::NS_CORE;
 
 #[tokio::test]
@@ -96,7 +97,7 @@ async fn a_release_whose_checksum_does_not_match_is_refused_and_nothing_changes(
     s.offer(&v2, options).await;
     s.app.click("settings.core.update").await;
     let (core, identity) = (s.core.clone(), s.identity.clone());
-    eventually("the update to be refused", LONG, || async {
+    core.until("the update to be refused", LONG, || async {
         (runtime_of(&core, &identity).await["last_return"]["outcome"] == "failed").then_some(())
     })
     .await;
@@ -132,15 +133,16 @@ async fn a_build_that_never_becomes_healthy_is_rolled_back() {
     s.offer(&v2, options).await;
     s.app.click("settings.core.update").await;
     let log = s.home.quiver().join("logs").join("self-update.log");
-    eventually("the swap to give up on the new build", LONG * 2, || async {
-        std::fs::read_to_string(&log)
-            .ok()
-            .filter(|l| l.contains("rolling back"))
-            .map(|_| ())
-    })
-    .await;
+    s.home
+        .until("the swap to give up on the new build", LONG * 2, || async {
+            std::fs::read_to_string(&log)
+                .ok()
+                .filter(|l| l.contains("rolling back"))
+                .map(|_| ())
+        })
+        .await;
     let core = s.core.clone();
-    eventually("the daemon back on the old build", LONG, || async {
+    core.until("the daemon back on the old build", LONG, || async {
         (daemon_version(&core).await.as_deref() == Some(v1.as_str())).then_some(())
     })
     .await;
@@ -152,10 +154,11 @@ async fn a_build_that_never_becomes_healthy_is_rolled_back() {
         sha256(&s.home.self_binary()),
         sha256(&s.upstream.built_asset(&v1))
     );
-    eventually("the aside binary to be gone", SHORT, || async {
-        leftovers(&s.home).is_empty().then_some(())
-    })
-    .await;
+    s.home
+        .until("the aside binary to be gone", SHORT, || async {
+            leftovers(&s.home).is_empty().then_some(())
+        })
+        .await;
     assert_eq!(daemons().len(), 1);
     assert!(alive(s.supervised_pid) && alive(s.app_pid));
     s.app.shot("10-settings-after-rollback").await;
@@ -175,9 +178,7 @@ async fn closing_the_window_stops_the_daemon_and_leaves_no_quiver_process() {
         .success());
     let exit = s.app.proc.wait_exit().await.expect("the app to exit");
     assert!(exit.success(), "the app ended with {exit}");
-    eventually("the daemon to stop with the app", LONG, || async {
-        (daemons().is_empty() && !alive(current[0])).then_some(())
-    })
-    .await;
+    within("the daemon to stop with the app", LONG, end_of(current[0])).await;
+    assert_eq!(daemons(), Vec::<u32>::new());
     assert!(daemon_version(&s.core).await.is_none());
 }
