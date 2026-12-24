@@ -10,13 +10,6 @@ pub enum MenuLine {
 }
 
 impl MenuLine {
-    pub fn command(&self) -> Option<&MenuCommand> {
-        match self {
-            Self::Item(item) => Some(&item.command),
-            Self::Heading(_) | Self::Submenu(..) | Self::Separator => None,
-        }
-    }
-
     pub(super) fn named(
         key: Key,
         command: MenuCommand,
@@ -48,49 +41,24 @@ impl MenuLine {
 }
 
 #[cfg(test)]
-pub(super) mod fixtures {
-    use super::*;
-    use crate::i18n::{Locale, Translator};
-
-    pub(in crate::sidebar::menu) fn written(lines: &[MenuLine]) -> String {
-        let lines: Vec<String> = lines.iter().map(written_line).collect();
-        lines.join("|")
-    }
-
-    fn written_line(line: &MenuLine) -> String {
-        let translator = Translator::new(Locale::En);
-        match line {
-            MenuLine::Heading(label) => format!("[{}]", label.read(&translator)),
-            MenuLine::Item(item) if item.is_checked => {
-                format!("✓{}", item.label.read(&translator))
-            }
-            MenuLine::Item(item) => item.label.read(&translator),
-            MenuLine::Submenu(label, lines) => {
-                format!("{}({})", label.read(&translator), written(lines))
-            }
-            MenuLine::Separator => "-".into(),
-        }
-    }
-}
-
-#[cfg(test)]
 mod tests {
-    use super::fixtures::written;
     use super::*;
+
+    fn item(name: &str) -> MenuLine {
+        MenuLine::labelled(MenuLabel::Own(name.into()), MenuCommand::Settings)
+    }
 
     #[test]
     fn separators_stand_only_between_groups_that_have_something() {
-        let item =
-            |name: &str| MenuLine::labelled(MenuLabel::Own(name.into()), MenuCommand::Settings);
         for (groups, expected) in [
-            (vec![], ""),
-            (vec![vec![], vec![item("a")], vec![]], "a"),
+            (vec![], vec![]),
+            (vec![vec![], vec![item("a")], vec![]], vec![item("a")]),
             (
                 vec![vec![item("a"), item("b")], vec![], vec![item("c")]],
-                "a|b|-|c",
+                vec![item("a"), item("b"), MenuLine::Separator, item("c")],
             ),
         ] {
-            assert_eq!(written(&MenuLine::separated(groups)), expected);
+            assert_eq!(MenuLine::separated(groups), expected);
         }
     }
 }
