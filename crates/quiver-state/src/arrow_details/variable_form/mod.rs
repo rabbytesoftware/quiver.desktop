@@ -1,21 +1,16 @@
+mod field_error;
+mod field_kind;
 mod form_field;
 mod secret_state;
 
 use std::collections::BTreeMap;
 
+pub use field_error::FieldError;
+pub use field_kind::FieldKind;
 pub use form_field::{applies_from_next_start, form_fields, FormField};
 pub use secret_state::SecretState;
 
 use crate::domain::{ArrowVariable, VariableType};
-
-#[derive(Clone, PartialEq, Debug)]
-pub enum FieldKind {
-    Text,
-    Secret,
-    Switch,
-    Select(Vec<String>),
-    Number { min: Option<f64>, max: Option<f64> },
-}
 
 pub fn field_kind(variable: &ArrowVariable) -> FieldKind {
     if variable.sensitive == Some(true) {
@@ -59,25 +54,6 @@ pub fn range_hint(
     }
     let side = |v: Option<f64>, open: &str| v.map_or_else(|| open.to_owned(), |v| format!("{v}"));
     Some(format!("{}–{}", side(min, "−∞"), side(max, "∞")))
-}
-
-#[derive(Clone, PartialEq, Debug)]
-pub enum FieldError {
-    NotANumber,
-    BelowMin(f64),
-    AboveMax(f64),
-    NotAnOption,
-}
-
-impl FieldError {
-    pub fn message(&self) -> String {
-        match self {
-            Self::NotANumber => "Enter a number".into(),
-            Self::BelowMin(min) => format!("At least {min}"),
-            Self::AboveMax(max) => format!("At most {max}"),
-            Self::NotAnOption => "Pick one of the listed values".into(),
-        }
-    }
 }
 
 fn number_error(
