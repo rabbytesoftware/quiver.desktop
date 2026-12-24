@@ -3,6 +3,7 @@ mod ended_download;
 mod ends;
 mod page_downloads;
 mod started_download;
+mod tally;
 mod turn;
 mod under_way;
 

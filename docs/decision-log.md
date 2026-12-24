@@ -385,9 +385,13 @@ Supersedes 2026-11-10. From the RFC of the new look:
   a `blob:` never changes and nothing else can be saved on macOS. A failure of one of several is held back until it is
   sure which one it was.
 - Nobody here knows whether WebKit reports a download that Quiver refused as one that failed. So when an address is
-  refused while it is being saved, its next failure without a file's name counts for the refusal and not for the one
-  that runs. If WebKit doesn't report refusals, a real failure after one is seen only when the page closes, which cleans
-  up.
+  refused while it is being saved, its next failure without a file's name counts for the refusal, and the one that runs
+  is left alone. If WebKit doesn't report refusals, that failure was a real one. It is held, and told by a toast when
+  the page closes.
+- Another save of the same address doesn't wait behind a failure that is held. When a failure more comes, it is told at
+  once with the newest name. No file is taken away as long as one of them may still run.
+- A page that closes still says which files it couldn't save, so a closed window's messages are heard until the page is
+  gone. What the engine breaks off because the page closes isn't told.
 - wry says rightly on macOS whether a download is whole. On Linux it says "failed" for every download after the first one
   that failed, so Quiver listens to each download itself. On Windows wry hides WebView2's own window for downloads
   (`SetHandled(true)`) and can't be told not to, so Quiver doesn't use wry's handlers there and answers WebView2 itself.

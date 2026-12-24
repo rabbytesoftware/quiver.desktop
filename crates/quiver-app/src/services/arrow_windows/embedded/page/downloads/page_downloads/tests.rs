@@ -5,6 +5,7 @@ use tempfile::TempDir;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
 use super::*;
+use crate::services::arrow_windows::embedded::page::downloads::CutOff;
 use crate::services::arrow_windows::embedded::parent::ParentHandle;
 use crate::services::arrow_windows::embedded::thread::FakeThread;
 
@@ -254,11 +255,30 @@ fn what_is_cut_off_or_given_up_leaves_nothing_and_is_not_told() {
         std::fs::write(written, "half").unwrap();
     }
     setup.downloads.was_given_up(&given_up);
+    setup.downloads.close();
+    setup.ends(&cut_off, false);
     setup.downloads.cut_off();
     setup.ends(&cut_off, true);
     assert_eq!(setup.begin("c.txt", now + 2 * SECOND), None);
     assert_eq!(setup.files(), Vec::<String>::new());
     assert_eq!(setup.told(), []);
+}
+
+#[test]
+fn a_failure_that_was_held_is_told_when_the_page_closes() {
+    let mut setup = Setup::new();
+    let now = Instant::now();
+    let written = setup.begin("a.txt", now).unwrap();
+    if cfg!(not(windows)) {
+        std::fs::write(written, "half").unwrap();
+    }
+    assert_eq!(setup.begin("a.txt", now), None);
+    setup.ends_without_a_name(false);
+    assert_eq!(setup.told(), []);
+    drop(CutOff(setup.downloads.clone()));
+    assert_eq!(setup.told(), [not_saved("a.txt")]);
+    assert_eq!(setup.files(), Vec::<String>::new());
+    assert_eq!(setup.begin("a.txt", now + SECOND), None);
 }
 
 #[test]

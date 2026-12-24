@@ -33,7 +33,7 @@ use waiting::Waiting;
 
 pub(super) struct Page {
     native: NativePage,
-    _downloads: CutOff,
+    downloads: CutOff,
     parent: ParentHandle,
     waiting: Waiting,
     bounds: Option<PageBounds>,
@@ -56,7 +56,7 @@ impl Page {
         native.hear_downloads(&downloads)?;
         Ok(Self {
             native,
-            _downloads: CutOff(downloads),
+            downloads: CutOff(downloads),
             parent,
             waiting,
             bounds: None,
@@ -113,6 +113,12 @@ impl Page {
         if let Err(error) = self.native.web().load_url(url) {
             log::warn!("an arrow's page did not load an address: {error}");
         }
+    }
+}
+
+impl Drop for Page {
+    fn drop(&mut self) {
+        self.downloads.0.close();
     }
 }
 

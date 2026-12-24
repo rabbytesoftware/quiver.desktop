@@ -9,6 +9,7 @@ use quiver_platform::links::LinkRule;
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::ended_download::EndedDownload;
+use super::ends::Ends;
 use super::started_download::StartedDownload;
 use super::turn::Turn;
 use super::under_way::UnderWay;
@@ -81,10 +82,11 @@ impl PageDownloads {
         if let Some(place) = &ends.whole {
             self.keep(place);
         }
-        for place in &ends.failed {
-            self.discard(place);
-            self.has_failed(name_of(place), &ErrorKind::Interrupted.into());
-        }
+        self.let_go(&ends);
+    }
+
+    pub(in super::super) fn close(&self) {
+        self.under_way().close();
     }
 
     #[cfg(any(test, windows))]
@@ -99,9 +101,19 @@ impl PageDownloads {
     }
 
     pub(super) fn cut_off(&self) {
-        let left = self.under_way().stop();
-        for place in &left {
+        let left = self.under_way().take_what_is_left();
+        self.let_go(&left);
+    }
+
+    fn let_go(
+        &self,
+        ends: &Ends,
+    ) {
+        for place in &ends.discarded {
             self.discard(place);
+        }
+        for place in &ends.told {
+            self.has_failed(name_of(place), &ErrorKind::Interrupted.into());
         }
     }
 

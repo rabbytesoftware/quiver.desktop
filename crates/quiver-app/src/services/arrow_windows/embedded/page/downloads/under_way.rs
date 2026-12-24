@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use quiver_platform::downloads::DownloadPlace;
@@ -6,13 +6,13 @@ use quiver_platform::downloads::DownloadPlace;
 use super::ended_download::EndedDownload;
 use super::ends::Ends;
 use super::started_download::StartedDownload;
+use super::tally::Tally;
 use super::turn::Turn;
 
 #[derive(Debug, Default)]
 pub(super) struct UnderWay {
     started: Vec<StartedDownload>,
-    failed: Vec<String>,
-    refused: HashMap<String, usize>,
+    tallies: BTreeMap<String, Tally>,
     last_turn: Option<Turn>,
     is_over: bool,
 }
@@ -55,7 +55,7 @@ impl UnderWay {
         from: &str,
     ) {
         if self.runs(from) {
-            *self.refused.entry(from.to_owned()).or_default() += 1;
+            self.tallies.entry(from.to_owned()).or_default().refused += 1;
         }
     }
 
@@ -63,26 +63,27 @@ impl UnderWay {
         &mut self,
         ended: &EndedDownload,
     ) -> Ends {
+        if self.is_over {
+            return Ends::default();
+        }
         match (&ended.written, ended.is_whole) {
             (Some(written), true) => Ends {
                 whole: self.take_file(written),
-                failed: Vec::new(),
+                ..Ends::default()
             },
-            (Some(written), false) => Ends {
-                whole: None,
-                failed: self.take_file(written).into_iter().collect(),
-            },
-            (None, true) => Ends {
-                whole: self.take_longest_from(&ended.from),
-                failed: self.take_all_that_failed(&ended.from),
-            },
-            (None, false) => {
-                self.fail(&ended.from);
+            (Some(written), false) => {
+                let failed: Vec<_> = self.take_file(written).into_iter().collect();
                 Ends {
                     whole: None,
-                    failed: self.take_all_that_failed(&ended.from),
+                    discarded: failed.clone(),
+                    told: failed,
                 }
             }
+            (None, true) => Ends {
+                whole: self.take_longest_from(&ended.from),
+                ..self.take_all_that_failed(&ended.from)
+            },
+            (None, false) => self.fail(&ended.from),
         }
     }
 
@@ -90,11 +91,24 @@ impl UnderWay {
         self.is_over
     }
 
-    pub fn stop(&mut self) -> Vec<DownloadPlace> {
+    pub fn close(&mut self) {
         self.is_over = true;
-        self.failed.clear();
-        self.refused.clear();
-        self.started.drain(..).map(|one| one.place).collect()
+    }
+
+    pub fn take_what_is_left(&mut self) -> Ends {
+        let tallies = std::mem::take(&mut self.tallies);
+        let told = tallies
+            .iter()
+            .flat_map(|(from, tally)| {
+                let running: Vec<_> = self.places_from(from).collect();
+                running.into_iter().take(tally.held(self.count(from)))
+            })
+            .collect();
+        Ends {
+            whole: None,
+            discarded: self.started.drain(..).map(|one| one.place).collect(),
+            told,
+        }
     }
 
     pub fn take_file(
@@ -127,7 +141,7 @@ impl UnderWay {
     ) -> DownloadPlace {
         let StartedDownload { from, place } = self.started.remove(at);
         if !self.runs(&from) {
-            self.refused.remove(&from);
+            self.tallies.remove(&from);
         }
         place
     }
@@ -136,35 +150,78 @@ impl UnderWay {
         &self,
         from: &str,
     ) -> bool {
-        self.started.iter().any(|one| one.from == from)
+        self.count(from) > 0
+    }
+
+    fn count(
+        &self,
+        from: &str,
+    ) -> usize {
+        self.places_from(from).count()
+    }
+
+    fn places_from(
+        &self,
+        from: &str,
+    ) -> impl DoubleEndedIterator<Item = DownloadPlace> + '_ {
+        let from = from.to_owned();
+        self.started
+            .iter()
+            .filter(move |one| one.from == from)
+            .map(|one| one.place.clone())
     }
 
     fn fail(
         &mut self,
         from: &str,
-    ) {
-        if let Some(refused) = self.refused.get_mut(from).filter(|left| **left > 0) {
-            *refused -= 1;
-            return;
+    ) -> Ends {
+        let tally = self.tallies.entry(from.to_owned()).or_default();
+        if tally.refused > 0 {
+            tally.refused -= 1;
+            tally.excused += 1;
+            return Ends::default();
         }
-        self.failed.push(from.to_owned());
+        tally.failed += 1;
+        let ends = self.take_all_that_failed(from);
+        if !ends.discarded.is_empty() {
+            return ends;
+        }
+        self.tell_the_newest(from)
     }
 
     fn take_all_that_failed(
         &mut self,
         from: &str,
-    ) -> Vec<DownloadPlace> {
-        let failed = self.failed.iter().filter(|one| *one == from).count();
-        let left = self.started.iter().filter(|one| one.from == from).count();
-        if failed < left {
-            return Vec::new();
+    ) -> Ends {
+        let tally = self.tallies.get(from).copied().unwrap_or_default();
+        let running: Vec<_> = self.places_from(from).collect();
+        if tally.failed < running.len() {
+            return Ends::default();
         }
-        self.failed.retain(|one| one != from);
-        self.refused.remove(from);
-        self.started
-            .extract_if(.., |one| one.from == from)
-            .map(|one| one.place)
-            .collect()
+        self.tallies.remove(from);
+        self.started.retain(|one| one.from != from);
+        let told = running.iter().take(tally.held(running.len())).cloned();
+        Ends {
+            whole: None,
+            told: told.collect(),
+            discarded: running,
+        }
+    }
+
+    fn tell_the_newest(
+        &mut self,
+        from: &str,
+    ) -> Ends {
+        let tally = self.tallies.get(from).copied().unwrap_or_default();
+        if tally.excused == 0 {
+            return Ends::default();
+        }
+        let newest = self.places_from(from).nth_back(tally.told);
+        self.tallies.entry(from.to_owned()).or_default().told += 1;
+        Ends {
+            told: newest.into_iter().collect(),
+            ..Ends::default()
+        }
     }
 }
 
@@ -219,7 +276,8 @@ mod tests {
     ) -> Ends {
         Ends {
             whole: whole.cloned(),
-            failed: failed.iter().copied().cloned().collect(),
+            discarded: failed.iter().copied().cloned().collect(),
+            told: failed.iter().copied().cloned().collect(),
         }
     }
 
@@ -279,6 +337,24 @@ mod tests {
         (under_way, place)
     }
 
+    fn held_and_saved_again(folder: &Path) -> (UnderWay, [DownloadPlace; 2]) {
+        let mut under_way = UnderWay::default();
+        let [first, second] = ["a", "a (1)"].map(|name| place(folder, name));
+        std::fs::write(&first.written, "half").unwrap();
+        std::fs::write(&second.written, "the whole").unwrap();
+        under_way.begin(StartedDownload {
+            from: FILE.to_owned(),
+            place: first.clone(),
+        });
+        under_way.refuse(FILE);
+        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
+        under_way.begin(StartedDownload {
+            from: FILE.to_owned(),
+            place: second.clone(),
+        });
+        (under_way, [first, second])
+    }
+
     #[test]
     fn a_refusal_that_is_reported_is_not_the_end_of_the_one_that_runs() {
         let (mut under_way, running) = with_one(1);
@@ -305,7 +381,45 @@ mod tests {
 
         let (mut under_way, running) = with_one(1);
         assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
-        assert_eq!(under_way.stop(), [running]);
+        assert_eq!(under_way.take_what_is_left(), ends(None, &[&running]));
+    }
+
+    #[test]
+    fn a_second_save_does_not_wait_behind_a_failure_that_is_held() {
+        let folder = tempfile::tempdir().unwrap();
+        let (mut under_way, [first, second]) = held_and_saved_again(folder.path());
+        let only_told = Ends {
+            told: vec![second.clone()],
+            ..Ends::default()
+        };
+        assert_eq!(under_way.end(&ended(None, false)), only_told);
+        let left = Ends {
+            whole: None,
+            discarded: vec![first.clone(), second.clone()],
+            told: vec![first],
+        };
+        assert_eq!(under_way.take_what_is_left(), left);
+    }
+
+    #[test]
+    fn a_second_save_is_kept_while_a_failure_is_held_and_that_is_told_at_the_end() {
+        let folder = tempfile::tempdir().unwrap();
+        let (mut under_way, [first, second]) = held_and_saved_again(folder.path());
+        assert_eq!(under_way.end(&ended(None, true)), ends(Some(&second), &[]));
+        assert_eq!(under_way.take_what_is_left(), ends(None, &[&first]));
+    }
+
+    #[test]
+    fn of_two_that_run_the_one_that_goes_on_is_kept_and_one_failure_is_told_once() {
+        let folder = tempfile::tempdir().unwrap();
+        let (mut under_way, [first, second]) = held_and_saved_again(folder.path());
+        assert_eq!(under_way.end(&ended(None, false)).discarded, []);
+        let kept = Ends {
+            whole: Some(second),
+            discarded: vec![first],
+            told: Vec::new(),
+        };
+        assert_eq!(under_way.end(&ended(None, true)), kept);
     }
 
     #[test]
@@ -353,8 +467,14 @@ mod tests {
         let (mut under_way, [first, second]) = with_two(Path::new("/d"));
         assert_eq!(under_way.take_file(&first.written), Some(first));
         assert!(!under_way.is_over());
-        assert_eq!(under_way.stop(), [second]);
-        assert_eq!(under_way.stop(), []);
+        under_way.close();
         assert!(under_way.is_over());
+        assert_eq!(under_way.end(&ended(None, false)), ends(None, &[]));
+        let left = Ends {
+            discarded: vec![second],
+            ..Ends::default()
+        };
+        assert_eq!(under_way.take_what_is_left(), left);
+        assert_eq!(under_way.take_what_is_left(), Ends::default());
     }
 }
