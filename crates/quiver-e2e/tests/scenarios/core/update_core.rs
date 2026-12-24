@@ -1,6 +1,5 @@
-use crate::support::lifecycle::runtime_of;
-
 use crate::support::arrows::wait_arrow;
+use crate::support::checks::queue::wait_job;
 use crate::support::core_update::*;
 use crate::support::env::required;
 use crate::support::events::process_end::end_of;
@@ -91,10 +90,9 @@ async fn a_release_whose_checksum_does_not_match_is_refused_and_nothing_changes(
     s.offer(&v2, options).await;
     s.app.click("settings.core.update").await;
     let (core, identity) = (s.core.clone(), s.identity.clone());
-    core.until("the update to be refused", LONG, || async {
-        (runtime_of(&core, &identity).await["last_return"]["outcome"] == "failed").then_some(())
-    })
-    .await;
+    let refused = wait_job(&core, NS_CORE, "refused", |job| job["stage"] == "failed").await;
+    let reason = refused["failure"].to_string();
+    assert!(reason.contains("checksum"), "{refused}");
     wait_arrow(&core, &identity, "outdated again", |a| {
         a.state == "outdated"
     })

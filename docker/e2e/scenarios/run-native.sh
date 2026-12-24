@@ -261,13 +261,14 @@ play_online() {
 declare -a PASSED=() FAILED=()
 
 kill_arrow_processes() {
-	local left
-	left="$(grep -lsz "^HOME=$SPEC_HOMES/" /proc/[0-9]*/environ | cut -d/ -f3)"
-	[ -n "$left" ] || return 0
-	printf '%s
-' "$left" >"$RUN_DIR/left"
-	pkill -KILL -F "$RUN_DIR/left"
-	pidwait -F "$RUN_DIR/left"
+	local left pid
+	mapfile -t left < <(grep -lsz "^HOME=$SPEC_HOMES/" /proc/[0-9]*/environ | cut -d/ -f3)
+	[ "${#left[@]}" -gt 0 ] || return 0
+	kill -KILL "${left[@]}" 2>/dev/null
+	for pid in "${left[@]}"; do
+		printf '%s\n' "$pid" >"$RUN_DIR/leaving"
+		pidwait -F "$RUN_DIR/leaving"
+	done
 	return 0
 }
 
