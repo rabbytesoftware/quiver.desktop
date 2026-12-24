@@ -1,0 +1,2 @@
+## 16:20Z
+From a check on a real Mac (`cargo check -p quiver-app --tests`): crates/quiver-app/src/services/arrow_windows/embedded/page/gate.rs:121 has `#[cfg_attr(target_os = "macos", expect(dead_code))]`, and the compiler says the expectation is unfulfilled when tests are built. No attribute may silence a lint at all: with point 3.4 and 3.5 (the gate registered in one place, the choice a function of the gate) the function is either used on macOS or isn't compiled there. The attribute goes. Look for others of its kind in what you change.
