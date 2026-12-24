@@ -181,11 +181,11 @@ impl SavedSettings {
             .secrets
             .get(from)
             .map_err(|message| refused(from, message))?;
-        if let Some(value) = value {
-            self.secrets
-                .set(to, &value)
-                .map_err(|message| refused(to, message))?;
-        }
+        let written = match value {
+            Some(value) => self.secrets.set(to, &value),
+            None => self.secrets.delete(to),
+        };
+        written.map_err(|message| refused(to, message))?;
         self.record_in_keychain(to)
     }
 

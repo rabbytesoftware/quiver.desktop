@@ -84,3 +84,26 @@ fn two_versions_that_traded_places_keep_their_secrets() {
     let left = BTreeMap::from([token_of(NIGHTLY, "one")]);
     assert_eq!(rig.secrets.all(), left);
 }
+
+#[test]
+fn a_replaced_secret_goes_when_the_version_leaves_before_the_rename() {
+    let rig = rig();
+    rig.fill(GAME, "one");
+    rig.fill(NIGHTLY, "two");
+    rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+    rig.saved.forget(HOST, NIGHTLY).unwrap();
+    rig.saved.settle(HOST);
+    assert_eq!(rig.secrets.all(), BTreeMap::new());
+}
+
+#[test]
+fn a_replaced_secret_never_stands_in_for_one_that_is_missing() {
+    let rig = rig();
+    rig.fill(GAME, "one");
+    rig.fill(NIGHTLY, "two");
+    rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+    rig.secrets.delete(&secret(GAME, "TOKEN")).unwrap();
+    rig.saved.settle(HOST);
+    assert_eq!(rig.secrets.all(), BTreeMap::new());
+    assert_eq!(rig.held(NIGHTLY), values(&[("PORT", "1")]));
+}

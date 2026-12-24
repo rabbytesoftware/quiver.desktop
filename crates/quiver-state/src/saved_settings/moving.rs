@@ -39,14 +39,9 @@ fn replace_entry(
 ) {
     let mut arrow = saved.arrows.remove(from).unwrap_or_default();
     arrow.switched = true;
-    let Some(mut loser) = saved.arrows.insert(to.into(), arrow.clone()) else {
+    let Some(loser) = saved.arrows.insert(to.into(), arrow) else {
         return;
     };
-    let is_overwritten =
-        |name: &String, owner: &String| owner == to && arrow.keychain.contains_key(name);
-    loser
-        .keychain
-        .retain(|name, owner| !is_overwritten(name, owner));
     saved.discard(host, loser);
 }
 

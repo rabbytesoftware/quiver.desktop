@@ -135,7 +135,7 @@ locked keychain never loses it. No secret is written to an account that another 
 - Two versions that traded places wait for each other. Both secrets can still be read from where they are. A new value for
   one of them is kept for the next run, and that frees an account.
 
-A secret that couldn't be deleted is listed in the file and deleted later.
+A secret that was replaced or couldn't be deleted is listed in the file and deleted later.
 
 ### Hosts without the new routes
 
