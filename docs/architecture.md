@@ -218,8 +218,9 @@ The same start, uninstall or removal is never sent twice at once. A second start
 does one of a method that the arrow already runs. Stop of an arrow that has stopped answers `UpToDate`.
 
 `Starts::tries` keeps the last failure of each arrow on each host: what was tried, and Core's message, the platform, the
-fields that don't fit or the release that wasn't found. A new try, a success or closing it clears it. An uninstall that
-takes too long to follow is no failure, and neither are `HostChanged` and `Replaced`.
+fields that don't fit or the release that wasn't found. It goes when it is closed, when Core has taken a later try, or
+when a later try fails and gives its own reason. A try that ends in a question about consent leaves it. An uninstall
+that takes too long to follow is no failure. `HostChanged` and `Replaced` are none either, and leave an earlier one.
 
 In `quiver-app`, `views/starting` is the way to it for the sidebar and the cards. It opens the consent dialog, or the
 arrow's page when a try failed. When the person went to another page meanwhile, a toast says what failed and for which

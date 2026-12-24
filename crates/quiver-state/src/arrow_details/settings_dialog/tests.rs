@@ -6,7 +6,7 @@ use crate::arrow_details::banner::Action;
 use crate::arrow_details::channel::{ChannelFacts, ChannelKind, ChannelSelection};
 use crate::arrow_details::page::NoticeAction;
 use crate::arrow_details::removal::Removal;
-use crate::arrow_details::tries::{Tried, Tries, TryFailure};
+use crate::arrow_details::tries::{Tried, Tries, TryEnd, TryFailure};
 use crate::arrow_details::version::SwitchAffordance;
 use crate::domain::{
     AcceptedType, ArrowDependency, ArrowDetail, ArrowEntry, ArrowState, DependencyType,
@@ -259,7 +259,9 @@ fn a_refused_extension_offers_the_next_step_of_the_banner() {
     let tries = Tries::default();
     let install = Tried::Action(Action::Install);
     let turn = tries.begin(HOST, &row.namespace, install).unwrap();
-    turn.end(Some(TryFailure::OtherPlatform("linux/amd64".into())));
+    turn.end(TryEnd::Failed(TryFailure::OtherPlatform(
+        "linux/amd64".into(),
+    )));
     let read = lines(row.clone(), &HostDownloads::default(), &tries, &[]);
     let next = read[0]
         .notice
@@ -317,7 +319,9 @@ fn an_extension_says_in_its_row_what_core_refused() {
     let row = theme(S::Outdated);
     let tries = Tries::default();
     let turn = tries.begin(HOST, &row.namespace, Tried::Uninstall).unwrap();
-    turn.end(Some(TryFailure::Refused("another arrow needs it".into())));
+    turn.end(TryEnd::Failed(TryFailure::Refused(
+        "another arrow needs it".into(),
+    )));
     let nothing = HostDownloads::default();
     let failed = with_job(row.clone(), DownloadStage::Failed);
     for (downloads, tries, refusal) in [

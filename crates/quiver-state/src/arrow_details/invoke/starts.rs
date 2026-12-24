@@ -6,7 +6,7 @@ use super::attempt::Attempt;
 use super::leaving::{check_it_can_leave, still_there};
 use super::{KeychainLimits, OwnRelease, StartAnswer, StartRequest};
 use crate::arrow_details::banner::UNINSTALL;
-use crate::arrow_details::tries::{Tried, Tries, TryFailure, Turn};
+use crate::arrow_details::tries::{Tried, Tries, TryEnd, Turn};
 use crate::core_api::CoreApi;
 use crate::domain::ArrowDetail;
 use crate::extensions::{removal_answer, RemovalAnswer};
@@ -118,7 +118,7 @@ impl Starts {
         };
         let turn = turn.shown_on(&request.shown_on);
         let answer = self.attempt(request, &turn).await;
-        turn.end(TryFailure::of_start(&answer));
+        turn.end(TryEnd::of_start(&answer));
         answer
     }
 
@@ -165,7 +165,7 @@ impl Starts {
             return Ok(RemovalAnswer::UnderWay);
         };
         let answer = self.remove(host, namespace).await;
-        turn.end(TryFailure::of_removal(&answer));
+        turn.end(TryEnd::of_removal(&answer));
         answer
     }
 
@@ -198,7 +198,7 @@ impl Starts {
             return Ok(());
         };
         let answer = self.leave(host, namespace).await;
-        turn.end(TryFailure::of_leaving(&answer));
+        turn.end(TryEnd::of_leaving(&answer));
         answer
     }
 }

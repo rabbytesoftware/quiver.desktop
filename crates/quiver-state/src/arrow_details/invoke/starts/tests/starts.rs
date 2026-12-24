@@ -77,6 +77,42 @@ async fn a_start_core_refused_is_kept_until_the_next_one_is_accepted() {
 }
 
 #[tokio::test]
+async fn an_earlier_failure_stays_when_the_next_start_asks_or_is_not_sent() {
+    let rig = rig();
+    refuse(&rig, Method::Post, &format!("{RUN}/backup"));
+    assert!(rig.starts.start(&backup()).await.is_err());
+    let kept = failed(Tried::Action(Action::Run("backup".into())));
+    let asked = rig.ask(Action::Start).await;
+    assert!(matches!(asked, StartAnswer::AskConsent(_)));
+    assert_eq!(shown(&rig), kept);
+    let host = rig.host.clone();
+    let answer = while_reading(&rig, move || host.enter("another")).await;
+    assert_eq!(answer, Err(Error::HostChanged));
+    assert_eq!(shown(&rig), kept);
+}
+
+#[tokio::test]
+async fn a_start_that_cannot_reach_core_is_told_instead_of_the_earlier_failure() {
+    let rig = rig();
+    refuse(&rig, Method::Post, &format!("{RUN}/backup"));
+    assert!(rig.starts.start(&backup()).await.is_err());
+    let away = ApiError::new("no route to host", 0);
+    let (seen, error) = (rig.starts.tries().clone(), away.clone());
+    rig.api.route_fn(Method::Get, PATH, move |_| {
+        assert!(seen.failed(LOCAL_CONNECTION_ID, GAME).is_some());
+        let error = error.clone();
+        async move { Err(error) }
+    });
+    let answer = rig.starts.start(&request(Action::Start)).await;
+    assert_eq!(answer, Err(away.clone().into()));
+    let told = FailedTry {
+        failure: TryFailure::Refused(Error::from(away).to_string()),
+        ..failed(Tried::Action(Action::Start)).unwrap()
+    };
+    assert_eq!(shown(&rig), Some(told));
+}
+
+#[tokio::test]
 async fn an_uninstall_and_a_removal_core_refused_are_kept() {
     let rig = rig();
     refuse(&rig, Method::Post, &format!("{RUN}/uninstall"));
