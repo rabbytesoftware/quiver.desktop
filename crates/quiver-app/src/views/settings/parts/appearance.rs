@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, App, Context, Entity, IntoElement, SharedString};
-use quiver_state::i18n::en::settings as keys;
+use quiver_state::i18n::en::appearance as keys;
 use quiver_state::i18n::Key;
 use quiver_state::shell::SidebarSide;
 use quiver_state::theme::ThemeMode;
@@ -13,28 +13,12 @@ use crate::views::settings::SettingsView;
 const CHOICE_GAP: f32 = 6.0;
 const EDITOR_GAP: f32 = 10.0;
 const THEMES: [(ThemeMode, &str, Key); 2] = [
-    (
-        ThemeMode::Auto,
-        "settings.theme.auto",
-        keys::APPEARANCE_AUTO,
-    ),
-    (
-        ThemeMode::Manual,
-        "settings.theme.manual",
-        keys::APPEARANCE_MANUAL,
-    ),
+    (ThemeMode::Auto, "settings.theme.auto", keys::AUTO),
+    (ThemeMode::Manual, "settings.theme.manual", keys::MANUAL),
 ];
 const SIDES: [(SidebarSide, &str, Key); 2] = [
-    (
-        SidebarSide::Left,
-        "settings.side.left",
-        keys::APPEARANCE_LEFT,
-    ),
-    (
-        SidebarSide::Right,
-        "settings.side.right",
-        keys::APPEARANCE_RIGHT,
-    ),
+    (SidebarSide::Left, "settings.side.left", keys::LEFT),
+    (SidebarSide::Right, "settings.side.right", keys::RIGHT),
 ];
 
 pub fn appearance(
@@ -43,13 +27,13 @@ pub fn appearance(
 ) -> impl IntoElement {
     let palette = cx.quiver().palette;
     let app = view.app.read(cx);
-    let titles = [keys::APPEARANCE_THEME_TITLE, keys::APPEARANCE_LAYOUT_TITLE];
+    let titles = [keys::THEME_TITLE, keys::LAYOUT_TITLE];
     let [theme_title, layout_title] = titles.map(|key| app.t(key));
     let side = row(
         &palette,
         "settings.sidebar",
-        app.t(keys::APPEARANCE_SIDEBAR_SIDE),
-        Some(app.t(keys::APPEARANCE_SIDEBAR_SIDE_DESCRIPTION).into()),
+        app.t(keys::SIDEBAR_SIDE),
+        Some(app.t(keys::SIDEBAR_SIDE_DESCRIPTION).into()),
         vec![choices(SIDES, app.shell.sidebar_side, view, set_side, cx)],
     );
     div()
@@ -69,7 +53,7 @@ fn theme_rows(
     let color_theme = row(
         &palette,
         "settings.theme",
-        app.t(keys::APPEARANCE_COLOR_THEME),
+        app.t(keys::COLOR_THEME),
         None,
         vec![choices(THEMES, mode, view, set_mode, cx)],
     );
@@ -167,17 +151,17 @@ fn hear(
 fn words(app: &AppModel) -> PickerWords {
     let t = |key| SharedString::from(app.t(key));
     PickerWords {
-        presets: t(keys::APPEARANCE_PRESETS),
-        strength: t(keys::APPEARANCE_STRENGTH),
-        texture: t(keys::APPEARANCE_TEXTURE),
-        follow_system: t(keys::APPEARANCE_FOLLOW_SYSTEM),
-        light: t(keys::APPEARANCE_LIGHT),
-        dark: t(keys::APPEARANCE_DARK),
-        add_color: t(keys::APPEARANCE_ADD_COLOR),
-        remove_color: t(keys::APPEARANCE_REMOVE_COLOR),
-        change_harmony: t(keys::APPEARANCE_CHANGE_HARMONY),
-        previous_presets: t(keys::APPEARANCE_PREVIOUS_PRESETS),
-        more_presets: t(keys::APPEARANCE_MORE_PRESETS),
+        presets: t(keys::PRESETS),
+        strength: t(keys::STRENGTH),
+        texture: t(keys::TEXTURE),
+        follow_system: t(keys::FOLLOW_SYSTEM),
+        light: t(keys::LIGHT),
+        dark: t(keys::DARK),
+        add_color: t(keys::ADD_COLOR),
+        remove_color: t(keys::REMOVE_COLOR),
+        change_harmony: t(keys::CHANGE_HARMONY),
+        previous_presets: t(keys::PREVIOUS_PRESETS),
+        more_presets: t(keys::MORE_PRESETS),
     }
 }
 

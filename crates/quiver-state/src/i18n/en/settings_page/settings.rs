@@ -3,27 +3,6 @@ use crate::i18n::message::{Key, Message};
 pub const TITLE: Key = Key::new("settings.title");
 pub const TAB_GENERAL: Key = Key::new("settings.tab.general");
 pub const TAB_APPEARANCE: Key = Key::new("settings.tab.appearance");
-pub const APPEARANCE_THEME_TITLE: Key = Key::new("settings.appearance.theme.title");
-pub const APPEARANCE_COLOR_THEME: Key = Key::new("settings.appearance.theme.label");
-pub const APPEARANCE_AUTO: Key = Key::new("settings.appearance.theme.auto");
-pub const APPEARANCE_MANUAL: Key = Key::new("settings.appearance.theme.manual");
-pub const APPEARANCE_PRESETS: Key = Key::new("settings.appearance.theme.presets");
-pub const APPEARANCE_STRENGTH: Key = Key::new("settings.appearance.theme.strength");
-pub const APPEARANCE_TEXTURE: Key = Key::new("settings.appearance.theme.texture");
-pub const APPEARANCE_FOLLOW_SYSTEM: Key = Key::new("settings.appearance.theme.followSystem");
-pub const APPEARANCE_LIGHT: Key = Key::new("settings.appearance.theme.light");
-pub const APPEARANCE_DARK: Key = Key::new("settings.appearance.theme.dark");
-pub const APPEARANCE_ADD_COLOR: Key = Key::new("settings.appearance.theme.addColor");
-pub const APPEARANCE_REMOVE_COLOR: Key = Key::new("settings.appearance.theme.removeColor");
-pub const APPEARANCE_CHANGE_HARMONY: Key = Key::new("settings.appearance.theme.changeHarmony");
-pub const APPEARANCE_PREVIOUS_PRESETS: Key = Key::new("settings.appearance.theme.previousPresets");
-pub const APPEARANCE_MORE_PRESETS: Key = Key::new("settings.appearance.theme.morePresets");
-pub const APPEARANCE_LAYOUT_TITLE: Key = Key::new("settings.appearance.layout.title");
-pub const APPEARANCE_SIDEBAR_SIDE: Key = Key::new("settings.appearance.sidebar.label");
-pub const APPEARANCE_SIDEBAR_SIDE_DESCRIPTION: Key =
-    Key::new("settings.appearance.sidebar.description");
-pub const APPEARANCE_LEFT: Key = Key::new("settings.appearance.sidebar.left");
-pub const APPEARANCE_RIGHT: Key = Key::new("settings.appearance.sidebar.right");
 pub const TAB_ENGINE: Key = Key::new("settings.tab.engine");
 pub const TAB_DEVELOPER: Key = Key::new("settings.tab.developer");
 pub const TAB_REMOTE: Key = Key::new("settings.tab.remote");
@@ -175,26 +154,6 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (TITLE, Message::Text("Settings")),
     (TAB_GENERAL, Message::Text("General")),
     (TAB_APPEARANCE, Message::Text("Appearance")),
-    (APPEARANCE_THEME_TITLE, Message::Text("Theme")),
-    (APPEARANCE_COLOR_THEME, Message::Text("Color theme")),
-    (APPEARANCE_AUTO, Message::Text("Auto")),
-    (APPEARANCE_MANUAL, Message::Text("Manual")),
-    (APPEARANCE_PRESETS, Message::Text("Presets")),
-    (APPEARANCE_STRENGTH, Message::Text("Strength")),
-    (APPEARANCE_TEXTURE, Message::Text("Texture")),
-    (APPEARANCE_FOLLOW_SYSTEM, Message::Text("Follow the system's light or dark")),
-    (APPEARANCE_LIGHT, Message::Text("Light")),
-    (APPEARANCE_DARK, Message::Text("Dark")),
-    (APPEARANCE_ADD_COLOR, Message::Text("Add a color")),
-    (APPEARANCE_REMOVE_COLOR, Message::Text("Remove a color")),
-    (APPEARANCE_CHANGE_HARMONY, Message::Text("Change the harmony")),
-    (APPEARANCE_PREVIOUS_PRESETS, Message::Text("Previous presets")),
-    (APPEARANCE_MORE_PRESETS, Message::Text("More presets")),
-    (APPEARANCE_LAYOUT_TITLE, Message::Text("Layout")),
-    (APPEARANCE_SIDEBAR_SIDE, Message::Text("Sidebar side")),
-    (APPEARANCE_SIDEBAR_SIDE_DESCRIPTION, Message::Text("Which side the sidebar appears on")),
-    (APPEARANCE_LEFT, Message::Text("Left")),
-    (APPEARANCE_RIGHT, Message::Text("Right")),
     (TAB_ENGINE, Message::Text("Engine")),
     (TAB_DEVELOPER, Message::Text("Developer")),
     (TAB_REMOTE, Message::Text("Remote control")),
