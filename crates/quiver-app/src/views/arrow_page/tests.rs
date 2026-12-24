@@ -1,4 +1,4 @@
-use gpui::{px, Entity, TestAppContext};
+use gpui::{Entity, TestAppContext};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::page::{NoticeAction, NoticeSource, PageNotice};
 use quiver_state::arrow_details::reading::ReadFailure;
