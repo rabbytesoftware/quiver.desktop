@@ -16,6 +16,23 @@ pub struct SavedHost {
 }
 
 impl SavedHost {
+    pub(super) fn mark_not_saved(
+        &mut self,
+        name: &SecretName,
+    ) {
+        let arrow = self.arrows.entry(name.arrow.clone()).or_default();
+        arrow.not_saved.insert(name.variable.clone());
+    }
+
+    pub(super) fn take_mark_off(
+        &mut self,
+        name: &SecretName,
+    ) {
+        if let Some(arrow) = self.arrows.get_mut(&name.arrow) {
+            arrow.not_saved.remove(&name.variable);
+        }
+    }
+
     pub(super) fn put(
         &mut self,
         name: &SecretName,
@@ -24,6 +41,7 @@ impl SavedHost {
         let arrow = self.arrows.entry(name.arrow.clone()).or_default();
         arrow.values.insert(name.variable.clone(), value.into());
         arrow.values.retain(|_, value| !value.is_empty());
+        arrow.not_saved.remove(&name.variable);
         let Some(account) = arrow.accounts.remove(&name.variable) else {
             return;
         };

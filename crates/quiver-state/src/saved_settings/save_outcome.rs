@@ -2,4 +2,5 @@
 pub enum SaveOutcome {
     Saved,
     ForNextRun,
+    Overtaken,
 }

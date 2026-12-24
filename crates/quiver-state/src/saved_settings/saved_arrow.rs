@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -10,12 +10,14 @@ pub struct SavedArrow {
     pub values: BTreeMap<String, String>,
     #[serde(alias = "keychain")]
     pub accounts: BTreeMap<String, String>,
+    pub not_saved: BTreeSet<String>,
     pub allowed: BTreeMap<String, Vec<ConsentPermission>>,
     pub switched: bool,
 }
 
 impl SavedArrow {
     pub(super) fn is_empty(&self) -> bool {
-        self.values.is_empty() && self.accounts.is_empty() && self.allowed.is_empty()
+        let has_no_value = self.values.is_empty() && self.accounts.is_empty();
+        has_no_value && self.not_saved.is_empty() && self.allowed.is_empty()
     }
 }

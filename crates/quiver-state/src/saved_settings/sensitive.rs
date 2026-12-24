@@ -19,6 +19,13 @@ impl SavedSettings {
         self.unsaved.read(|unsaved| unsaved.is_refused(name))
     }
 
+    pub fn is_in_memory(
+        &self,
+        name: &SecretName,
+    ) -> bool {
+        self.unsaved.read(|unsaved| unsaved.get(name).is_some())
+    }
+
     pub fn run_accepted(
         &self,
         host: &str,
@@ -30,8 +37,15 @@ impl SavedSettings {
             let was_sent = sent.get(&name.variable).map(String::as_str) == Some(value);
             was_sent && name.belongs_to(host, arrow) && read.contains(&name.variable)
         };
-        let _writing = hold(&self.writing);
-        self.unsaved.update(|unsaved| unsaved.use_up(was_used));
+        let used_up = self.change(host, |saved, unsaved| {
+            for name in unsaved.used_up(was_used) {
+                unsaved.remove(&name);
+                saved.take_mark_off(&name);
+            }
+        });
+        if let Err(err) = used_up {
+            log::warn!("saved settings: {err}");
+        }
     }
 
     fn plan(

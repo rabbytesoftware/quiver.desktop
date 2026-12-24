@@ -21,6 +21,7 @@ fn an_ordinary_value_is_in_the_file_and_a_sensitive_one_only_in_the_keychain() {
             "arrows": {GAME: {
                 "values": {"PORT": "25565"},
                 "accounts": {"TOKEN": account},
+                "not_saved": [],
                 "allowed": {},
                 "switched": false,
             }},
@@ -52,13 +53,20 @@ fn a_value_outside_the_limits_is_not_saved() {
     assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
 }
 
+fn not_saved() -> SavedArrow {
+    SavedArrow {
+        not_saved: ["TOKEN".into()].into(),
+        ..SavedArrow::default()
+    }
+}
+
 #[test]
 fn a_refused_keychain_keeps_the_value_for_the_next_run_and_out_of_the_file() {
     let rig = rig();
     rig.secrets.refuse();
     assert_eq!(rig.save(&token(), "hunter2"), Ok(SaveOutcome::ForNextRun));
     assert!(rig.saved.is_for_next_run(&secret(GAME, "TOKEN")));
-    assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+    assert_eq!(rig.saved.of(HOST, GAME), not_saved());
     assert_eq!(
         rig.for_run(GAME, &[token()]),
         Ok(values(&[("TOKEN", "hunter2")]))
@@ -71,6 +79,7 @@ fn a_refused_keychain_keeps_the_value_for_the_next_run_and_out_of_the_file() {
     assert!(rig.saved.is_for_next_run(&secret(GAME, "TOKEN")));
     rig.saved.run_accepted(HOST, GAME, &["TOKEN".into()], &sent);
     assert_eq!(rig.for_run(GAME, &[token()]), Ok(values(&[])));
+    assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
 }
 
 #[test]
@@ -79,7 +88,7 @@ fn a_new_secret_the_keychain_refuses_replaces_the_old_one_for_good() {
     rig.save(&token(), "old").unwrap();
     rig.secrets.refuse();
     assert_eq!(rig.save(&token(), "new"), Ok(SaveOutcome::ForNextRun));
-    assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+    assert_eq!(rig.saved.of(HOST, GAME), not_saved());
     let sent = values(&[("TOKEN", "new")]);
     rig.saved.run_accepted(HOST, GAME, &["TOKEN".into()], &sent);
     rig.secrets.accept();

@@ -82,7 +82,8 @@ fn a_secret_cleared_or_removed_while_it_is_written_does_not_come_back() {
         rig.save_token(GAME, "one");
         let saved = rig.saved.clone();
         rig.secrets.before_next_use(move || change(&saved).unwrap());
-        rig.save_token(GAME, "new");
+        assert_eq!(rig.save_token(GAME, "new"), SaveOutcome::Overtaken);
+        assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
         assert_eq!(rig.held(GAME), BTreeMap::new());
         assert_eq!(rig.kept_secrets(), BTreeMap::new());
     }
@@ -97,7 +98,7 @@ fn of_two_secrets_written_at_once_the_newer_one_stays() {
         tokio::runtime::Handle::current().block_on(save).unwrap();
     };
     rig.secrets.before_next_use(newer);
-    rig.save_token(GAME, "older");
+    assert_eq!(rig.save_token(GAME, "older"), SaveOutcome::Overtaken);
     let left = BTreeMap::from([token_of(GAME, "newer")]);
     assert_eq!(rig.kept_secrets(), left);
 }
@@ -109,7 +110,7 @@ fn a_switch_over_a_secret_that_is_being_written_wins() {
     let saved = rig.saved.clone();
     rig.secrets
         .before_next_use(move || saved.move_to(HOST, BETA, NIGHTLY).unwrap());
-    rig.save_token(NIGHTLY, "one");
+    assert_eq!(rig.save_token(NIGHTLY, "one"), SaveOutcome::Overtaken);
     let left = BTreeMap::from([token_of(NIGHTLY, "two")]);
     assert_eq!(rig.kept_secrets(), left);
 }
@@ -119,7 +120,8 @@ fn a_new_account_is_only_on_the_list_to_delete_until_its_secret_is_written() {
     let rig = rig();
     rig.save_token(GAME, "one");
     rig.clean();
-    let before = rig.saved.read_host(HOST).unwrap();
+    let mut before = rig.saved.read_host(HOST).unwrap();
+    before.mark_not_saved(&secret(GAME, "TOKEN"));
     let file = rig.file.clone();
     let (tell, told) = mpsc::channel();
     rig.secrets

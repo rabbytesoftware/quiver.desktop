@@ -12,9 +12,11 @@ impl SavedSettings {
         writing: &mut MutexGuard<'_, Writing>,
         name: &SecretName,
         value: &str,
+        note: impl FnOnce(&mut SavedHost),
     ) -> crate::Result<SecretName> {
         let account = name.new_account();
         self.change_if_listed(writing, &name.host, |saved, unsaved| {
+            note(saved);
             saved.to_delete.insert(account.clone());
             unsaved.begin(name, value, &account);
         })?;
@@ -63,15 +65,18 @@ impl SavedSettings {
         value: &str,
     ) -> crate::Result<SaveOutcome> {
         let is_kept = self.is_kept_in(account, value);
-        let mut outcome = SaveOutcome::Saved;
+        let mut outcome = SaveOutcome::Overtaken;
         let change = |saved: &mut SavedHost, unsaved: &mut UnsavedValues, name: &SecretName| {
             if is_kept {
                 unsaved.remove(name);
                 saved.record_written(name, account);
+                saved.take_mark_off(name);
+                outcome = SaveOutcome::Saved;
                 return;
             }
             unsaved.refuse(name);
             saved.put(name, NOTHING);
+            saved.mark_not_saved(name);
             outcome = SaveOutcome::ForNextRun;
         };
         self.end(account, change, UnsavedValues::refuse)?;
@@ -83,7 +88,8 @@ impl SavedSettings {
         name: &SecretName,
         value: &str,
     ) -> crate::Result<SaveOutcome> {
-        let account = self.begin(&mut hold(&self.writing), name, value)?;
+        let mark = |saved: &mut SavedHost| saved.mark_not_saved(name);
+        let account = self.begin(&mut hold(&self.writing), name, value, mark)?;
         let (saved, value) = (self.clone(), value.to_string());
         tokio::task::spawn_blocking(move || saved.write(&account, &value))
             .await

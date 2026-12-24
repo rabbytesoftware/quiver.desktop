@@ -10,7 +10,7 @@ impl SavedSettings {
         name: &SecretName,
     ) -> crate::Result<Option<(SecretName, String)>> {
         let mut writing = hold(&self.writing);
-        if self.unsaved.read(|unsaved| unsaved.get(name).is_some()) {
+        if self.is_in_memory(name) {
             return Ok(None);
         }
         let arrow = self.read_host(&name.host)?.arrows.remove(&name.arrow);
@@ -18,7 +18,7 @@ impl SavedSettings {
         let Some(value) = in_file else {
             return Ok(None);
         };
-        let account = self.begin(&mut writing, name, &value)?;
+        let account = self.begin(&mut writing, name, &value, |_| ())?;
         Ok(Some((account, value)))
     }
 

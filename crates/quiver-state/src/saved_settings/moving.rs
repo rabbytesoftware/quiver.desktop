@@ -8,6 +8,7 @@ fn split_missing(
     names: &HashSet<&str>,
 ) -> SavedArrow {
     saved.values.retain(|name, _| names.contains(name.as_str()));
+    saved.not_saved.retain(|name| names.contains(name.as_str()));
     let (kept, dropped) = std::mem::take(&mut saved.accounts)
         .into_iter()
         .partition(|(name, _)| names.contains(name.as_str()));
@@ -107,11 +108,12 @@ impl SavedSettings {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, BTreeSet};
 
     use super::*;
     use crate::domain::VariableType;
     use crate::saved_settings::tests::rig::*;
+    use crate::saved_settings::SaveOutcome;
 
     #[test]
     fn a_switch_moves_everything_and_drops_what_the_new_version_lacks() {
@@ -140,6 +142,7 @@ mod tests {
                 values: values(&[("PORT", "1")]),
                 accounts: values(&[("TOKEN", &account)]),
                 allowed: BTreeMap::from([("_execute".into(), port_permission())]),
+                not_saved: BTreeSet::new(),
                 switched: false,
             }
         );
@@ -234,7 +237,7 @@ mod tests {
         let saved = rig.saved.clone();
         rig.secrets
             .before_next_use(move || saved.move_to(HOST, GAME, NIGHTLY).unwrap());
-        rig.save_token(GAME, "new");
+        assert_eq!(rig.save_token(GAME, "new"), SaveOutcome::Saved);
         assert_eq!(rig.held(NIGHTLY), filled("new"));
         assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
         let left = BTreeMap::from([token_of(NIGHTLY, "new")]);

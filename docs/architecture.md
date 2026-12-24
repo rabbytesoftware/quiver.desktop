@@ -136,8 +136,12 @@ belongs to which arrow. So a switch or a removal only changes the file, at once,
    replaces goes on the list.
 
 A value that was switched to another version meanwhile goes with it. One that was cleared, removed or replaced meanwhile
-stays on the list. So does one that was being written when Quiver closed. When the keychain refuses a value, the value
+stays on the list, and saving it answers `Overtaken`. So does one that was being written when Quiver closed. When the keychain refuses a value, the value
 stays in memory until a run that carried it was accepted, and the old one goes.
+
+While a new value isn't in the keychain, the file has its variable under `not_saved`, never the value. When Quiver closes
+before the keychain has it, the field says at the next start that the value wasn't saved. An older value stays until
+then, and saving or clearing the field takes the mark off.
 
 A value can become sensitive with a new version of the arrow. The next run moves it to the keychain, in a task of its
 own. It stays in the file until the keychain has it, so it isn't lost when the keychain refuses it.
