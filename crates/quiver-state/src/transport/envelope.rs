@@ -21,17 +21,20 @@ impl Envelope {
     pub(super) fn parse(body: &str) -> Option<Self> {
         serde_json::from_str::<Option<Self>>(body).ok().flatten()
     }
+}
 
-    pub(super) fn into_error(
-        self,
-        status: u16,
-        status_line: String,
-    ) -> ApiError {
-        ApiError {
-            code: self.code.filter(|code| !code.is_empty()),
-            detail: self.detail.map(Box::new),
-            ..ApiError::new(self.error.unwrap_or(status_line), status)
-        }
+pub(super) fn refusal(
+    envelope: Option<Envelope>,
+    status: u16,
+    status_line: String,
+) -> ApiError {
+    let Some(envelope) = envelope else {
+        return ApiError::new(status_line, status);
+    };
+    ApiError {
+        code: envelope.code.filter(|code| !code.is_empty()),
+        detail: envelope.detail.map(Box::new),
+        ..ApiError::new(envelope.error.unwrap_or(status_line), status)
     }
 }
 
@@ -42,9 +45,11 @@ mod tests {
     use super::*;
 
     fn error(body: &str) -> ApiError {
-        Envelope::parse(body)
-            .unwrap()
-            .into_error(422, "422 Unprocessable Entity".into())
+        refusal(
+            Envelope::parse(body),
+            422,
+            "422 Unprocessable Entity".into(),
+        )
     }
 
     #[test]
@@ -69,6 +74,14 @@ mod tests {
         let err = error(r#"{"success":false,"code":"internal"}"#);
         assert_eq!(err.message, "422 Unprocessable Entity");
         assert_eq!(err.code.as_deref(), Some("internal"));
+    }
+
+    #[test]
+    fn a_failure_without_an_envelope_reads_as_the_status_line() {
+        assert_eq!(
+            error("garbage"),
+            ApiError::new("422 Unprocessable Entity", 422)
+        );
     }
 
     #[test]

@@ -1,44 +1,68 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-#[path = "contract/arrows.rs"]
-mod arrows;
+#[path = "contract/answers.rs"]
+mod answers;
+#[path = "contract/arrow_details.rs"]
+mod arrow_details;
+#[path = "contract/arrow_events.rs"]
+mod arrow_events;
 #[path = "contract/downloads.rs"]
 mod downloads;
 #[path = "contract/example.rs"]
 mod example;
+#[path = "contract/extensions.rs"]
+mod extensions;
+#[path = "contract/library.rs"]
+mod library;
 #[path = "contract/methods.rs"]
 mod methods;
 #[path = "contract/requests.rs"]
 mod requests;
 #[path = "contract/runs.rs"]
 mod runs;
+#[path = "contract/search.rs"]
+mod search;
 
 use std::collections::BTreeSet;
 
-use example::{folder, text};
+use example::{example_names, text, Check};
 
-const READERS: &[&str] = &[
-    include_str!("contract/arrows.rs"),
-    include_str!("contract/downloads.rs"),
-    include_str!("contract/methods.rs"),
-    include_str!("contract/requests.rs"),
-    include_str!("contract/runs.rs"),
-];
+const COMMIT_LENGTH: usize = 40;
+
+fn checks() -> Vec<Check> {
+    [
+        arrow_details::CHECKS,
+        arrow_events::CHECKS,
+        downloads::CHECKS,
+        extensions::CHECKS,
+        library::CHECKS,
+        methods::CHECKS,
+        answers::CHECKS,
+        requests::CHECKS,
+        runs::CHECKS,
+        search::CHECKS,
+    ]
+    .concat()
+}
 
 #[test]
-fn every_example_has_a_reader_and_core_is_named() {
-    let examples: BTreeSet<String> = std::fs::read_dir(folder())
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .filter(|name| name != "source.txt")
-        .collect();
-    assert!(!examples.is_empty());
-    for name in examples {
-        let quoted = format!("\"{name}\"");
-        assert!(READERS.iter().any(|r| r.contains(&quoted)), "{name}");
+fn every_example_has_a_check() {
+    let checked: BTreeSet<String> = checks().iter().map(|(name, _)| (*name).into()).collect();
+    assert_eq!(checked, example_names());
+}
+
+#[test]
+fn every_example_reads_as_expected() {
+    for (name, check) in checks() {
+        println!("{name}");
+        check(&text(name));
     }
-    let commit = text("source.txt");
-    let is_a_commit =
-        commit.trim().len() == 40 && commit.trim().chars().all(|c| c.is_ascii_hexdigit());
-    assert!(is_a_commit, "{commit}");
+}
+
+#[test]
+fn the_source_is_a_commit() {
+    let source = text("source.txt");
+    let commit = source.trim();
+    assert_eq!(commit.len(), COMMIT_LENGTH);
+    assert!(commit.chars().all(|c| c.is_ascii_hexdigit()));
 }

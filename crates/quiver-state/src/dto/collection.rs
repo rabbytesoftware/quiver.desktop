@@ -4,7 +4,7 @@ use super::extension::{to_accepted_types, to_extends, AcceptedTypeDto, ExtendsDt
 use crate::domain::{CollectionArrow, CollectionDetail, CollectionListItem, CollectionMedia};
 use crate::namespace::split_namespace;
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 pub struct CollectionMediaDto {
     #[serde(default)]
     pub icon: Option<String>,
@@ -12,7 +12,7 @@ pub struct CollectionMediaDto {
     pub banner: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct CollectionArrowDto {
     /// `owner/repo@version` -- core sends no separate version field for a member arrow.
     pub namespace: String,
@@ -44,7 +44,7 @@ pub struct CollectionListItemDto {
     pub followed: bool,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct CollectionDetailDto {
     pub namespace: String,
     pub name: String,

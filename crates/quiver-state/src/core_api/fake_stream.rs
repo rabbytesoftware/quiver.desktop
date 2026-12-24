@@ -1,48 +1,7 @@
 use async_trait::async_trait;
-use serde_json::Value;
 use tokio::sync::mpsc;
 
-use super::{CloseInfo, CoreStream, StreamEvent};
-
-#[derive(Clone)]
-pub struct FakeStreamHandle {
-    tx: mpsc::UnboundedSender<StreamEvent>,
-}
-
-impl FakeStreamHandle {
-    pub(super) fn new(tx: mpsc::UnboundedSender<StreamEvent>) -> Self {
-        Self { tx }
-    }
-
-    pub fn send_text(
-        &self,
-        text: impl Into<String>,
-    ) {
-        let _ = self.tx.send(StreamEvent::Message(text.into()));
-    }
-
-    pub fn send_json(
-        &self,
-        value: Value,
-    ) {
-        self.send_text(value.to_string());
-    }
-
-    pub fn close(
-        &self,
-        info: Option<(u16, &str)>,
-    ) {
-        let info = info.map(|(code, reason)| CloseInfo {
-            code,
-            reason: reason.into(),
-        });
-        let _ = self.tx.send(StreamEvent::Closed(info));
-    }
-
-    pub fn is_dropped(&self) -> bool {
-        self.tx.is_closed()
-    }
-}
+use super::{CoreStream, StreamEvent};
 
 pub(super) struct FakeStream {
     rx: mpsc::UnboundedReceiver<StreamEvent>,
@@ -58,5 +17,28 @@ impl FakeStream {
 impl CoreStream for FakeStream {
     async fn next(&mut self) -> StreamEvent {
         self.rx.recv().await.unwrap_or(StreamEvent::Closed(None))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core_api::{CloseInfo, FakeStreamHandle};
+
+    #[tokio::test]
+    async fn streams_are_driven_by_the_test() {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let handle = FakeStreamHandle::new(tx);
+        let mut stream = FakeStream::new(rx);
+        handle.send_text("hi");
+        handle.close(Some((1000, "completed")));
+        assert_eq!(stream.next().await, StreamEvent::Message("hi".into()));
+        assert_eq!(
+            stream.next().await,
+            StreamEvent::Closed(Some(CloseInfo {
+                code: 1000,
+                reason: "completed".into()
+            }))
+        );
     }
 }

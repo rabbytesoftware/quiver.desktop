@@ -6,8 +6,12 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde_json::Value;
 
-use super::envelope::Envelope;
+use super::envelope::{refusal, Envelope};
 use crate::core_api::{ApiError, ApiResult, Method};
+
+const ACCEPTED: u16 = 202;
+const NO_CONTENT: u16 = 204;
+const MAX_DOUBLINGS: u32 = 20;
 
 /// Header the shell's proxy sets when ITS upstream is down (as opposed to the daemon answering 502).
 pub const PROXY_ERROR_HEADER: &str = "x-quiver-proxy";
@@ -71,6 +75,28 @@ pub struct RetryConfig {
     pub sleeper: Arc<dyn Sleeper>,
 }
 
+impl RetryConfig {
+    fn attempts_for(
+        &self,
+        method: Method,
+    ) -> u32 {
+        if method != Method::Get {
+            return 1;
+        }
+        self.attempts.max(1)
+    }
+
+    fn backoff(
+        &self,
+        attempt: u32,
+    ) -> Duration {
+        let doublings = (attempt - 1).min(MAX_DOUBLINGS);
+        self.base_delay
+            .saturating_mul(1 << doublings)
+            .min(self.max_delay)
+    }
+}
+
 impl Default for RetryConfig {
     fn default() -> Self {
         Self {
@@ -89,51 +115,35 @@ pub async fn api_request(
     body: Option<String>,
     retry: &RetryConfig,
 ) -> Result<ApiResult<Option<Value>>, ApiError> {
-    let max_attempts = if method == Method::Get {
-        retry.attempts.max(1)
-    } else {
-        1
-    };
-    let mut attempt = 1u32;
-    loop {
-        let res = raw.fetch(method, path, body.clone()).await?;
-        if res.is_proxy_failure() {
-            if attempt < max_attempts {
-                let backoff = retry
-                    .base_delay
-                    .saturating_mul(1u32 << (attempt - 1).min(20));
-                retry.sleeper.sleep(backoff.min(retry.max_delay)).await;
-                attempt += 1;
-                continue;
-            }
-            return Err(ApiError::new(res.body, res.status));
-        }
-        let envelope = Envelope::parse(&res.body);
-        if res.is_ok() && (res.status == 204 || envelope.is_none()) {
-            return Ok(ApiResult {
-                status: res.status,
-                data: None,
-            });
-        }
-        let success = envelope.as_ref().is_some_and(|e| e.success);
-        if res.status == 202 && !success {
-            return Ok(ApiResult {
-                status: res.status,
-                data: None,
-            });
-        }
-        if !res.is_ok() || !success {
-            let status_line = format!("{} {}", res.status, res.status_text);
-            return Err(match envelope {
-                Some(envelope) => envelope.into_error(res.status, status_line),
-                None => ApiError::new(status_line, res.status),
-            });
-        }
-        return Ok(ApiResult {
-            status: res.status,
-            data: envelope.and_then(|e| e.data),
-        });
+    let attempts = retry.attempts_for(method);
+    let mut attempt = 1;
+    let mut answer = raw.fetch(method, path, body.clone()).await?;
+    while answer.is_proxy_failure() && attempt < attempts {
+        retry.sleeper.sleep(retry.backoff(attempt)).await;
+        attempt += 1;
+        answer = raw.fetch(method, path, body.clone()).await?;
     }
+    read_answer(answer)
+}
+
+fn read_answer(answer: RawResponse) -> Result<ApiResult<Option<Value>>, ApiError> {
+    if answer.is_proxy_failure() {
+        return Err(ApiError::new(answer.body, answer.status));
+    }
+    let status = answer.status;
+    let envelope = Envelope::parse(&answer.body);
+    let succeeded = envelope.as_ref().is_some_and(|e| e.success);
+    let has_no_body = answer.is_ok() && (status == NO_CONTENT || envelope.is_none());
+    let is_bare_acknowledgement = status == ACCEPTED && !succeeded;
+    if has_no_body || is_bare_acknowledgement {
+        return Ok(ApiResult { status, data: None });
+    }
+    if !answer.is_ok() || !succeeded {
+        let status_line = format!("{status} {}", answer.status_text);
+        return Err(refusal(envelope, status, status_line));
+    }
+    let data = envelope.and_then(|e| e.data);
+    Ok(ApiResult { status, data })
 }
 
 /// `GET /v0/health`, once, no retry. The daemon's health body is not enveloped, so only the status counts.

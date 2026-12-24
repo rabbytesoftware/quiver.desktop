@@ -3,7 +3,7 @@ use serde::Deserialize;
 use super::search::{to_search_entry, SearchResultDto};
 use crate::domain::{Home, HomeShelf};
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct HomeShelfDto {
     pub id: String,
     pub title: String,
@@ -14,7 +14,7 @@ pub struct HomeShelfDto {
 }
 
 /// `GET /v0/home`. Each arrow is the same DTO `GET /v0/search` returns.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct HomeDto {
     #[serde(default)]
     pub shelves: Option<Vec<HomeShelfDto>>,

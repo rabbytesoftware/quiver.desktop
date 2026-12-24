@@ -28,12 +28,17 @@ fn extends_crowbar() -> Option<Extends> {
     })
 }
 
-fn themes() -> Vec<AcceptedType> {
-    vec![AcceptedType {
-        key: "theme".into(),
-        label: "Theme".into(),
-        plural: "Themes".into(),
-    }]
+fn accepted_types() -> Vec<AcceptedType> {
+    [
+        ("extension", "Extension", "Extensions"),
+        ("theme", "Theme", "Themes"),
+    ]
+    .map(|(key, label, plural)| AcceptedType {
+        key: key.into(),
+        label: label.into(),
+        plural: plural.into(),
+    })
+    .to_vec()
 }
 
 fn detail(dto: ArrowDetailDto) -> ArrowDetail {
@@ -62,7 +67,7 @@ fn a_library_row_keeps_everything_the_list_says() {
             ..ArrowCatalogRecord::default()
         }
     );
-    assert_eq!(records[0].accepts, themes());
+    assert_eq!(records[0].accepts, accepted_types());
     assert_eq!(
         (
             records[2].confidence,
@@ -123,7 +128,10 @@ fn an_arrow_keeps_its_methods_size_and_platform_warnings() {
 #[test]
 fn a_host_that_sends_no_methods_is_told_apart_from_an_arrow_without_any() {
     let parent = detail(example!("arrow_detail_parent.json"));
-    assert_eq!((parent.methods, parent.accepts), (Some(vec![]), themes()));
+    assert_eq!(
+        (parent.methods, parent.accepts),
+        (Some(vec![]), accepted_types())
+    );
     let extension: ArrowDetailDto = example!("arrow_detail_extension.json");
     let older = detail(ArrowDetailDto {
         methods: None,

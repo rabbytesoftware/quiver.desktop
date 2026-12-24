@@ -10,7 +10,7 @@ pub fn to_active_run(dto: Option<ActiveRunDto>) -> Option<ActiveRun> {
     dto
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct RuntimeUpdateDto {
     pub namespace: String,
     pub state: ArrowState,

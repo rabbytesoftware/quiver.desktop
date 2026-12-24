@@ -101,3 +101,8 @@ Asset names stay selectable by `quiver-release`: `Quiver_<v>_<arch>.AppImage`, `
 - **Installed names** follow `ARROW.md` and the sidecar lookup: `quiverdesktop[.exe]` and the
   quiver.core sidecar as `quiver[.exe]`.
 - **Removal of the Tauri tree** is its own commit; the old sources are reachable in git history (`git show b599652^:src-tauri/...`).
+
+## 2026-12-23 — Bodies grouped by subject in `quiver-state/src/dto`
+
+The RFC lists the new bodies directly in `dto/`. With one type in each file that is more than 15 files, so they are in
+`dto/download/`, `dto/extension/` and `dto/methods/`, and each folder's `mod.rs` exports its types.

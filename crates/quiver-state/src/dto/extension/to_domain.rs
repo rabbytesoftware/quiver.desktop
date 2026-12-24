@@ -3,7 +3,7 @@ use crate::domain::{AcceptedType, Extends};
 
 pub fn to_extends(dto: ExtendsDto) -> Extends {
     Extends {
-        namespace: dto.parent,
+        namespace: dto.namespace,
         extension_type: dto.extension_type,
     }
 }

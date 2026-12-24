@@ -7,7 +7,8 @@ use async_trait::async_trait;
 use serde_json::Value;
 use tokio::sync::{mpsc, Notify};
 
-use super::fake_stream::{FakeStream, FakeStreamHandle};
+use super::fake_stream::FakeStream;
+use super::fake_stream_handle::FakeStreamHandle;
 use super::{ApiError, ApiResult, CoreApi, CoreStream, Method};
 
 type Reply = Result<ApiResult<Option<Value>>, ApiError>;
@@ -28,11 +29,24 @@ struct Inner {
     calls: Vec<Call>,
     streams: Vec<(String, FakeStreamHandle)>,
     failing_opens: HashMap<String, u32>,
-    greetings: HashMap<String, String>,
+    first_messages: HashMap<String, String>,
     reachable: bool,
 }
 
 impl Inner {
+    fn record_call(
+        &mut self,
+        method: Method,
+        path: &str,
+        body: Option<Value>,
+    ) {
+        self.calls.push(Call {
+            method,
+            path: path.to_string(),
+            body,
+        });
+    }
+
     fn responder(
         &self,
         method: Method,
@@ -61,7 +75,7 @@ impl Inner {
         path: &str,
         handle: FakeStreamHandle,
     ) {
-        if let Some(text) = self.greetings.get(path) {
+        if let Some(text) = self.first_messages.get(path) {
             handle.send_text(text.clone());
         }
         self.streams.push((path.to_string(), handle));
@@ -155,12 +169,12 @@ impl FakeCoreApi {
         self.lock().failing_opens.insert(path.into(), count);
     }
 
-    pub fn greet(
+    pub fn send_on_open(
         &self,
         path: &str,
         text: &str,
     ) {
-        self.lock().greetings.insert(path.into(), text.into());
+        self.lock().first_messages.insert(path.into(), text.into());
     }
 
     pub fn calls(&self) -> Vec<Call> {
@@ -230,17 +244,13 @@ impl CoreApi for FakeCoreApi {
     ) -> Reply {
         let responder = {
             let mut inner = self.lock();
-            inner.calls.push(Call {
-                method,
-                path: path.to_string(),
-                body: body.clone(),
-            });
+            inner.record_call(method, path, body.clone());
             inner.responder(method, path)
         };
-        match responder {
-            Some(r) => r(body).await,
-            None => Err(ApiError::new(format!("no route for {method} {path}"), 404)),
-        }
+        let Some(respond) = responder else {
+            return Err(ApiError::new(format!("no route for {method} {path}"), 404));
+        };
+        respond(body).await
     }
 
     async fn open_stream(
@@ -248,8 +258,11 @@ impl CoreApi for FakeCoreApi {
         path: &str,
     ) -> Result<Box<dyn CoreStream>, ApiError> {
         let (tx, rx) = mpsc::unbounded_channel();
-        let refused = self.lock().take_refusal(path);
-        self.lock().record_stream(path, FakeStreamHandle::new(tx));
+        let refused = {
+            let mut inner = self.lock();
+            inner.record_stream(path, FakeStreamHandle::new(tx));
+            inner.take_refusal(path)
+        };
         self.opened.notify_waiters();
         if refused {
             return Err(ApiError::transport("connection refused"));
@@ -265,7 +278,7 @@ impl CoreApi for FakeCoreApi {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core_api::{CloseInfo, CoreApiExt, StreamEvent};
+    use crate::core_api::CoreApiExt;
 
     #[tokio::test]
     async fn routes_answer_and_calls_are_logged() {
@@ -281,22 +294,5 @@ mod tests {
         );
         assert_eq!(api.get_json("/v0/missing").await.unwrap_err().status, 404);
         assert_eq!(api.calls().len(), 3);
-    }
-
-    #[tokio::test]
-    async fn streams_are_driven_by_the_test() {
-        let api = FakeCoreApi::new();
-        let mut stream = api.open_stream("/v0/arrow").await.unwrap();
-        let handle = api.wait_stream("/v0/arrow", 0).await;
-        handle.send_text("hi");
-        handle.close(Some((1000, "completed")));
-        assert_eq!(stream.next().await, StreamEvent::Message("hi".into()));
-        assert_eq!(
-            stream.next().await,
-            StreamEvent::Closed(Some(CloseInfo {
-                code: 1000,
-                reason: "completed".into()
-            }))
-        );
     }
 }
