@@ -117,3 +117,8 @@ At 408badd8:
 ## 21:37Z
 needs_attention.rs: put `arrow.notice` and the picture after the refused Stop back, and have it check that the reason of the refused Stop is told, not only that a line is there: the standing line of a detached arrow is there before the press too. The app doesn't tell it yet; that is being mended in claude/atlantis-join (J39), so the scenario stays red until then. Never take a check out because the app doesn't pass it: say it in STATUS.md, as you did with the others.
 "Core keeps the new version on its row after a rolled-back swap": if it still happens now that each release has a commit of its own, write what Core answered (row before, after the swap, after the way back), its log around both starts, and logs/self-update.log. If it doesn't, say so: then it was the fixture. One more try either way with two releases on the same commit, since a release may be published twice from one commit.
+
+## 21:40Z
+When the whole run has ended, before FINISHED, read the note of 21:37Z above again, both parts:
+- crates/quiver-e2e/tests/scenarios/core/needs_attention.rs at c4462b0a checks for "lost track". That is the standing line, there before the press too, so the scenario must not accept it. Check the reason of the refused Stop; it stays red until the app tells it.
+- The row after a rolled-back swap: answer in STATUS.md whether it still happens, with what is asked there, including the try with two releases on the same commit.
