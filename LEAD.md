@@ -38,3 +38,6 @@ More points on 74d35fa6, from the second review. Every fault gets fixed; test wh
 6. quiver-core-client/src/self_announce/flow.rs:196 and :258: arguments of a macro at column 0. Bind `let reason = …` as the other lines do.
 7. quiver-ui/src/surfaces/toast.rs:60: close_through does nothing, without a sign, when it is called before on_close. Hand the focus handle to on_close.
 8. The cause of a decode failure is dropped whole in listeners/followed_downloads.rs:25, listeners/runtime_stream.rs:17, remote/pairing.rs:78 and self_announce/api.rs:82. Keep serde's `classify()`, line and column, which hold no values.
+
+## 18:26Z
+At b4ebad00, `crates/quiver-app/tests/core_api.rs:66` still has a trailing comment in `an_unreachable_daemon_is_a_proxy_marked_502_so_reads_retry_and_writes_do_not`, a function this push changed. A changed function carries no comments: remove it.
