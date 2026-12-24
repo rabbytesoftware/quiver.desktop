@@ -1,5 +1,5 @@
 use gpui::Context;
-use quiver_state::settings::QuiverPart;
+use quiver_state::settings::{NewestJob, QuiverPart};
 
 use super::CoreSettings;
 
@@ -8,20 +8,36 @@ impl CoreSettings {
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        let app = self.app.read(cx);
-        let downloads = &app.services.downloads;
-        let mut has_changed = false;
         for part in QuiverPart::ALL {
-            let card = self.updates.card_mut(part);
-            let last_job = downloads.read(&self.host, |downloads| {
-                card.newest_job(downloads, &app.translator)
-            });
-            has_changed |= last_job != card.last_job;
-            card.last_job = last_job;
+            self.read_job_of(part, cx);
         }
-        if has_changed {
-            cx.notify();
+    }
+
+    fn read_job_of(
+        &mut self,
+        part: QuiverPart,
+        cx: &mut Context<Self>,
+    ) {
+        let app = self.app.read(cx);
+        let card = self.updates.card_mut(part);
+        let newest = app.services.downloads.read(&self.host, |downloads| {
+            card.newest_job_in(downloads, &app.translator)
+        });
+        if newest == card.newest_job {
+            return;
         }
+        let job_of = |newest: &NewestJob| newest.failed_update().map(|failed| failed.job.clone());
+        let (before, now) = (job_of(&card.newest_job), job_of(&newest));
+        card.newest_job = newest;
+        let entry = card
+            .entry
+            .as_ref()
+            .filter(|_| now.is_some() && now != before);
+        if let Some(entry) = entry {
+            let namespace = entry.namespace.clone();
+            self.read_detail(part, namespace, cx);
+        }
+        cx.notify();
     }
 }
 
@@ -39,7 +55,7 @@ mod tests {
     use crate::model::AppModel;
     use crate::views::consent::{CANCEL, CONSENT_MODAL};
     use crate::views::settings::core::testing::{
-        core_settings, stable, update_of, want_consent, with_two_versions,
+        core_settings, fail_a_step, stable, update_of, want_consent, with_two_versions,
     };
     use crate::views::starting::testing::{press, wait_for, ModalsOf, GAME};
 
@@ -128,6 +144,34 @@ mod tests {
         ]);
         app.read_with(cx, |app, _| app.services.downloads.set_queue(HOST, again));
         wait_for(&settings, cx, |settings| problem(settings).is_some()).await;
+    }
+
+    #[gpui::test]
+    async fn a_job_that_fails_at_a_step_reads_its_run_and_takes_it_along(cx: &mut TestAppContext) {
+        let (app, core) = with_two_versions(cx);
+        let settings = core_settings(app.clone(), cx);
+        wait_for(&settings, cx, |settings| {
+            settings.updates.card(CORE).row.is_some()
+        })
+        .await;
+        let error = "exit status 1";
+        fail_a_step(&core, &stable(), "2", error);
+        core.route_status(Method::Post, &update_of(&stable()), 202, None);
+        let jobs = queue_of(&[("2", &stable(), DownloadStage::Failed)]);
+        app.read_with(cx, |app, _| {
+            let mut jobs = jobs;
+            jobs.jobs[0].failure.as_mut().unwrap().code = "step_failed".into();
+            app.services.downloads.set_queue(HOST, jobs);
+        });
+        let says = |settings: &CoreSettings| problem(settings).as_deref() == Some(error);
+        wait_for(&settings, cx, says).await;
+
+        update(&settings, cx);
+        wait_for(&settings, cx, is_answered).await;
+        settings.read_with(cx, |settings, _| {
+            assert!(settings.updates.card(CORE).last_run.is_some());
+            assert_eq!(problem(settings), None);
+        });
     }
 
     #[gpui::test]

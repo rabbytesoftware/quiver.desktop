@@ -8,7 +8,6 @@ mod page_notice;
 
 pub use notice_action::NoticeAction;
 pub use notice_source::NoticeSource;
-pub use of_job::reason_of_job;
 pub use page_notice::PageNotice;
 
 use self::of_job::of_job;

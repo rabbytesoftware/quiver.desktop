@@ -2,6 +2,7 @@ pub mod banner;
 pub mod inference;
 pub mod inspect;
 pub mod invoke;
+mod last_line;
 pub mod live;
 pub mod page;
 pub mod platform;

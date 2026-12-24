@@ -775,11 +775,18 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 - A check that found nothing new says so in a toast, once every part that was checked has answered. It names Quiver only
   when both parts were checked, and otherwise the part that was.
 - An update that failed says why: first the answer to the request, then the newest job of the row, then its last run. The
-  job is the one the page of an arrow tells, in the same words. Every update of such a Core is a job, so the last run
-  counts only where the row has none. A newer job that is done, cancelled or under way ends an older failure, and so does
-  a version of the row that has reached what the job was for: Core can also be replaced without a job. While an
-  update is asked for, what failed before is hidden. It is closed, on the page of the arrow too, once Core has taken the
-  update, and is back when nothing began: after a "no" to the question of consent, or a request that didn't arrive.
+  job is the one the page of an arrow tells. It says what its own run said, which names the job, or else what Core says
+  of the job. The last run counts only where the queue has no job of the row, for every update of a Core with a queue is
+  a job. A newer job that is waiting, running, done or cancelled ends an older failure. The failure of a switch or an
+  install belongs to the page, so Settings says nothing then.
+- A failure is also over when the row was updated since without a job. Core says so by offering nothing newer or by a
+  later time of installing. A name decides only when it has a number: `nightly-latest` is the same name for every build.
+  What follows a `+` doesn't count in the order.
+- Whether a release is a newer one is told by its number, or else by its commit, so a tag that moved counts as new.
+- While an update is asked for, what failed before is hidden. It is closed, on the page of the arrow too, once Core has
+  taken the update, and is back when nothing began: after a "no" to the question of consent, or a request that didn't
+  arrive. An update that was asked for and made no job leaves the older failure as the newest one, so it is told again
+  after a restart of Quiver too: no update happened.
 - "Updates" in General checks both parts of Quiver at once. Quiver Desktop offers its update only while this computer
   is in use, for Core installs it, and the Core of another host would install it there.
 - What was typed or sent for one Core is dropped when another host is shown.

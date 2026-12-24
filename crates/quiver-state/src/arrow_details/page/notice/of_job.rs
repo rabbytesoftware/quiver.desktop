@@ -16,41 +16,23 @@ fn failed_verb(verb: DownloadVerb) -> Key {
     }
 }
 
-fn step_that_failed<'a>(
-    job: &DownloadJob,
-    last_return: Option<&'a LastReturn>,
-) -> Option<&'a LastReturn> {
-    let failure = job.failure.as_ref();
-    let has_failed_step = failure.is_some_and(|failure| failure.code == STEP_FAILED);
-    last_return.filter(|_| has_failed_step)
-}
-
-pub fn reason_of_job(
-    job: &DownloadJob,
-    last_return: Option<&LastReturn>,
-    tr: &Translator,
-) -> Option<String> {
-    let said = job.failure.as_ref().map(|failure| failure.message.clone());
-    let of_step = step_that_failed(job, last_return).and_then(reason_of);
-    match said.filter(|said| !said.is_empty()) {
-        Some(said) => Some(because(said, of_step, tr)),
-        None => of_step,
-    }
-}
-
 pub(super) fn of_job(
     job: &DownloadJob,
     name: &str,
     last_return: Option<&LastReturn>,
     tr: &Translator,
 ) -> PageNotice {
+    let failure = job.failure.as_ref();
+    let has_failed_step = failure.is_some_and(|failure| failure.code == STEP_FAILED);
+    let last = last_return.filter(|_| has_failed_step);
     let named = Params::new().with("name", name);
     let line = tr.t_with(failed_verb(job.verb), &named);
+    let said = failure.map(|failure| failure.message.clone());
     PageNotice {
-        line: because(line, reason_of_job(job, last_return, tr), tr),
+        line: because(because(line, said, tr), last.and_then(reason_of), tr),
         source: NoticeSource::Job {
             id: job.id.clone(),
-            run: step_that_failed(job, last_return).map(ClosedRun::of),
+            run: last.map(ClosedRun::of),
         },
         action: None,
     }

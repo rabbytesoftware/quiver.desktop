@@ -58,6 +58,21 @@ pub fn want_consent(
     core.route(Method::Get, &path, detail);
 }
 
+pub fn fail_a_step(
+    core: &FakeCoreApi,
+    namespace: &str,
+    job: &str,
+    error: &str,
+) {
+    let mut detail = detail_of(namespace);
+    detail["last_return"] = json!({
+        "job_id": job, "method": "_update", "outcome": "failed",
+        "steps": [{"index": 0, "title": "Swapping", "type": "run", "status": "failed", "error": error}],
+    });
+    let path = format!("/v0/arrow/{}", encode_uri_component(namespace));
+    core.route(Method::Get, &path, detail);
+}
+
 fn know(
     core: &FakeCoreApi,
     namespace: &str,

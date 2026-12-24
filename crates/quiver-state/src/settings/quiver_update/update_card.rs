@@ -1,6 +1,6 @@
-use super::{update_rows, LastJob, UpdateFacts, UpdateRows};
+use super::{update_rows, InstalledRow, NewestJob, Release, UpdateFacts, UpdateRows};
 use crate::arrow_details::invoke::{ActionFailure, StartAnswer};
-use crate::domain::{ArrowEntry, ArrowState, LastReturn, Outcome};
+use crate::domain::{ArrowDetail, ArrowEntry, ArrowState, LastReturn, Outcome};
 use crate::downloads::HostDownloads;
 use crate::i18n::Translator;
 use crate::{Error, Result};
@@ -8,14 +8,15 @@ use crate::{Error, Result};
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct UpdateCard {
     pub entry: Option<ArrowEntry>,
-    pub available: Option<String>,
+    pub available: Option<Release>,
     pub is_checked: bool,
     pub is_update_sent: bool,
     pub is_check_sent: bool,
     pub update_error: Option<ActionFailure>,
     pub check_error: Option<ActionFailure>,
     pub last_run: Option<LastReturn>,
-    pub last_job: LastJob,
+    pub newest_job: NewestJob,
+    pub row: Option<InstalledRow>,
     last_run_for: Option<(ArrowState, String)>,
 }
 
@@ -46,7 +47,7 @@ impl UpdateCard {
 
     pub fn checked(
         &mut self,
-        found: std::result::Result<Option<String>, ActionFailure>,
+        found: std::result::Result<Option<Release>, ActionFailure>,
     ) {
         self.is_check_sent = false;
         match found {
@@ -95,29 +96,48 @@ impl UpdateCard {
         )
     }
 
-    pub fn newest_job(
+    pub fn read(
+        &mut self,
+        detail: Option<ArrowDetail>,
+    ) {
+        let Some(detail) = detail else {
+            let row = self.row.take().unwrap_or_else(InstalledRow::unread);
+            self.row = Some(InstalledRow {
+                is_behind: true,
+                ..row
+            });
+            return;
+        };
+        self.row = Some(InstalledRow::of(&detail));
+        self.last_run = detail.last_return;
+    }
+
+    pub fn newest_job_in(
         &self,
         downloads: &HostDownloads,
         tr: &Translator,
-    ) -> LastJob {
+    ) -> NewestJob {
         let entry = self.entry.as_ref();
-        entry.map_or(LastJob::Unknown, |entry| {
-            LastJob::of(entry, downloads, self.last_run.as_ref(), tr)
+        entry.map_or(NewestJob::NoneOfTheRow, |entry| {
+            NewestJob::of(entry, downloads, self.last_run.as_ref(), tr)
         })
     }
 
     pub fn rows(&self) -> Option<UpdateRows> {
         let entry = self.entry.as_ref()?;
+        let commit = self.row.as_ref().map(|row| row.commit.as_str());
+        let installed = Release::at(&entry.version, commit.unwrap_or_default());
         Some(update_rows(&UpdateFacts {
-            installed: &entry.version,
-            available: self.available.as_deref(),
+            installed: &installed,
+            available: self.available.as_ref(),
+            row: self.row.as_ref(),
             state: entry.state,
             is_checked: self.is_checked,
             is_update_sent: self.is_update_sent,
             is_check_sent: self.is_check_sent,
             update_error: self.update_error.as_ref(),
             check_error: self.check_error.as_ref(),
-            last_job: &self.last_job,
+            newest_job: &self.newest_job,
             failed_run: self.failed_run(entry.state),
         }))
     }
@@ -269,13 +289,34 @@ mod tests {
     }
 
     #[test]
+    fn a_row_that_could_not_be_read_keeps_what_was_known_and_may_be_behind() {
+        let known = InstalledRow {
+            commit: "a1".into(),
+            installed_at: Some(1),
+            is_behind: false,
+        };
+        let behind = InstalledRow {
+            is_behind: true,
+            ..known.clone()
+        };
+        for (before, after) in [(None, InstalledRow::unread()), (Some(known), behind)] {
+            let mut card = UpdateCard {
+                row: before,
+                ..UpdateCard::default()
+            };
+            card.read(None);
+            assert_eq!(card.row, Some(after));
+        }
+    }
+
+    #[test]
     fn a_check_that_failed_keeps_what_was_found_before() {
         let mut card = UpdateCard::default();
-        card.checked(Ok(Some("v2".into())));
+        card.checked(Ok(Some(Release::named("v2"))));
         card.begin_check();
         card.checked(Err(failure()));
         let wanted = UpdateCard {
-            available: Some("v2".into()),
+            available: Some(Release::named("v2")),
             is_checked: true,
             check_error: Some(failure()),
             ..UpdateCard::default()
@@ -285,7 +326,7 @@ mod tests {
 
     fn after(answer: &Result<StartAnswer>) -> UpdateCard {
         let mut card = UpdateCard {
-            available: Some("v2".into()),
+            available: Some(Release::named("v2")),
             is_update_sent: true,
             ..UpdateCard::default()
         };
@@ -296,7 +337,7 @@ mod tests {
     #[test]
     fn the_card_tells_what_came_of_an_update_and_leaves_the_rest_to_others() {
         let ahead = || UpdateCard {
-            available: Some("v2".into()),
+            available: Some(Release::named("v2")),
             ..UpdateCard::default()
         };
         let failed = |update_error: ActionFailure| UpdateCard {

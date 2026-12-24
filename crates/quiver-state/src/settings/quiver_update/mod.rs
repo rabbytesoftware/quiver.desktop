@@ -1,9 +1,12 @@
 mod about_line;
 mod available_version;
-mod last_job;
+mod failed_update;
+mod installed_row;
+mod newest_job;
 mod nothing_new;
 mod quiver_part;
 mod quiver_updates;
+mod release;
 #[cfg(test)]
 mod tests;
 mod update_card;
@@ -18,10 +21,13 @@ use crate::domain::ArrowState;
 
 pub use about_line::AboutLine;
 pub use available_version::AvailableVersion;
-pub use last_job::LastJob;
+pub use failed_update::FailedUpdate;
+pub use installed_row::InstalledRow;
+pub use newest_job::NewestJob;
 pub use nothing_new::NothingNew;
 pub use quiver_part::QuiverPart;
 pub use quiver_updates::QuiverUpdates;
+pub use release::Release;
 pub use update_card::UpdateCard;
 pub use update_rows::UpdateRows;
 pub use update_step::UpdateStep;
@@ -33,7 +39,7 @@ fn update_rows(facts: &UpdateFacts<'_>) -> UpdateRows {
     let is_updating = facts.state == ArrowState::Updating || facts.is_update_sent;
     let failed = what_failed(facts);
     UpdateRows {
-        installed: (!facts.installed.is_empty()).then(|| facts.installed.to_owned()),
+        installed: Some(facts.installed.name.clone()).filter(|name| !name.is_empty()),
         available: available_version(facts),
         problem: problem(facts, failed.map(|(_, error)| error), is_updating),
         retry: failed
@@ -45,26 +51,12 @@ fn update_rows(facts: &UpdateFacts<'_>) -> UpdateRows {
 }
 
 fn available_version(facts: &UpdateFacts<'_>) -> AvailableVersion {
-    let is_ahead = |available: &&str| !is_same_release(available, facts.installed);
+    let is_ahead = |available: &&Release| !available.is_same_as(facts.installed);
     match facts.available.filter(is_ahead) {
-        Some(version) => AvailableVersion::Ahead(version.to_owned()),
+        Some(release) => AvailableVersion::Ahead(release.name.clone()),
         None if facts.is_checked => AvailableVersion::UpToDate,
         None => AvailableVersion::Unknown,
     }
-}
-
-fn is_same_release(
-    available: &str,
-    installed: &str,
-) -> bool {
-    !installed.is_empty()
-        && (available == installed || number_of(available) == number_of(installed))
-}
-
-fn number_of(release: &str) -> &str {
-    let release = release.trim();
-    let release = release.rsplit_once('@').map_or(release, |(_, name)| name);
-    release.trim_start_matches(|letter: char| !letter.is_ascii_digit())
 }
 
 fn what_failed<'a>(facts: &UpdateFacts<'a>) -> Option<(UpdateStep, &'a ActionFailure)> {
@@ -93,9 +85,10 @@ fn problem(
     if is_updating {
         return None;
     }
-    if *facts.last_job == LastJob::Unknown {
+    if *facts.newest_job == NewestJob::NoneOfTheRow {
         return facts.failed_run.and_then(reason_of);
     }
-    let failure = facts.last_job.failure_at(facts.installed, facts.available);
-    failure.map(str::to_owned)
+    let (failed, row) = (facts.newest_job.failed_update()?, facts.row?);
+    let is_over = failed.is_over(facts.installed, row, facts.available);
+    (!is_over).then(|| failed.reason.clone())
 }

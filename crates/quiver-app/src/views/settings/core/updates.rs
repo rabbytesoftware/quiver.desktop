@@ -8,7 +8,7 @@ use quiver_state::i18n::en::{screens, settings as keys};
 use quiver_state::i18n::{Params, Translator};
 use quiver_state::queries::arrow::fetch_arrow_detail;
 use quiver_state::queries::mutations::Mutations;
-use quiver_state::settings::{NothingNew, QuiverPart, UpdateCard, UpdateStep};
+use quiver_state::settings::{NothingNew, QuiverPart, Release, UpdateCard, UpdateStep};
 use quiver_state::Result;
 use quiver_ui::ToastKind;
 
@@ -27,14 +27,14 @@ impl CoreSettings {
                 .filter(|_| part.is_updated_by(&self.host))
                 .cloned();
             if let Some(namespace) = self.updates.card_mut(part).show(entry) {
-                self.read_last_run(part, namespace, cx);
+                self.read_detail(part, namespace, cx);
             }
         }
         self.read_jobs(cx);
         cx.notify();
     }
 
-    fn read_last_run(
+    pub(super) fn read_detail(
         &self,
         part: QuiverPart,
         namespace: String,
@@ -44,10 +44,8 @@ impl CoreSettings {
         self.ask(
             async move { fetch_arrow_detail(api.as_ref(), &namespace).await },
             move |settings, detail, cx| {
-                if let Ok(detail) = detail {
-                    settings.updates.card_mut(part).last_run = detail.last_return;
-                    settings.read_jobs(cx);
-                }
+                settings.updates.card_mut(part).read(detail.ok());
+                settings.read_jobs(cx);
             },
             cx,
         );
@@ -77,8 +75,8 @@ impl CoreSettings {
             async move { mutations.recheck_arrow(part.namespace()).await },
             move |settings, found, cx| {
                 let found = found.map(|found| {
-                    let ahead = found.available.map(|version| version.reference);
-                    ahead.filter(|reference| !reference.is_empty())
+                    let ahead = found.available.map(Release::from);
+                    ahead.filter(|release| !release.name.is_empty())
                 });
                 let found = found.map_err(|error| ActionFailure::from(&error));
                 settings.checked(part, found, cx);
@@ -91,7 +89,7 @@ impl CoreSettings {
     pub fn checked(
         &mut self,
         part: QuiverPart,
-        found: std::result::Result<Option<String>, ActionFailure>,
+        found: std::result::Result<Option<Release>, ActionFailure>,
         cx: &mut Context<Self>,
     ) {
         self.updates.card_mut(part).checked(found);
@@ -126,7 +124,7 @@ impl CoreSettings {
     ) {
         let card = self.updates.card_mut(part);
         card.begin_update();
-        let failed_before = card.last_job.failed_id();
+        let failed_before = card.newest_job.failed_update().cloned();
         let (app, settings) = (self.app.clone(), cx.weak_entity());
         let model = app.read(cx);
         let (starts, from) = (model.services.starts.clone(), AskedFrom::page_of(model));
@@ -140,9 +138,9 @@ impl CoreSettings {
             };
             let asked = Asked { request, from };
             cx.update(|cx| {
-                if let Some(job) = failed_before.filter(|_| UpdateCard::has_begun(&answer)) {
+                if let Some(failed) = failed_before.filter(|_| UpdateCard::has_begun(&answer)) {
                     let downloads = &app.read(cx).services.downloads;
-                    downloads.close_failure(&asked.request.host, &job);
+                    downloads.close_failure(&asked.request.host, &failed.job);
                 }
                 tell(&app, &settings, part, asked, answer, cx);
             })
@@ -247,7 +245,7 @@ mod tests {
 
     fn sent_card() -> UpdateCard {
         let mut card = UpdateCard::default();
-        card.available = Some("v2".into());
+        card.available = Some(Release::named("v2"));
         card.begin_update();
         card
     }
@@ -306,7 +304,7 @@ mod tests {
         let (app, _core) = with_two_versions(cx);
         let settings = core_settings(app.clone(), cx);
         for (parts, found, told) in [
-            (vec![CORE], Ok(Some("v99".to_owned())), None),
+            (vec![CORE], Ok(Some(Release::named("v99"))), None),
             (vec![CORE], Err(failure("no answer")), None),
             (vec![CORE], Ok(None), Some("Quiver Core is up to date")),
             (
