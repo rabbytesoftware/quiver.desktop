@@ -291,7 +291,7 @@ fn an_apps_page_shows_what_is_installed_until_something_is_typed() {
     for (asked, label, types, vault, network) in [
         (
             nothing_typed,
-            text::ADDONS_COUNT,
+            text::EXTENSIONS_COUNT,
             2,
             vec!["github.com/a/rust-tool", "github.com/a/lint"],
             vec![],

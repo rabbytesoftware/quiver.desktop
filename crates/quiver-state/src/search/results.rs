@@ -112,7 +112,7 @@ fn split_shelves(
 fn count_label(input: &ResultsInput<'_>) -> Key {
     let is_whole_page = input.has_no_words() && !is_narrowed(input.selection);
     match input.app_page {
-        Some(_) if is_whole_page => text::ADDONS_COUNT,
+        Some(_) if is_whole_page => text::EXTENSIONS_COUNT,
         _ => text::RESULTS_COUNT,
     }
 }

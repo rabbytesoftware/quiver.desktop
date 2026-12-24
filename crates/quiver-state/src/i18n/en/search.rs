@@ -45,7 +45,7 @@ pub const INSPECTOR_ASKED: Key = Key::new("search.inspector.asked");
 pub const INSPECTOR_RUNNING: Key = Key::new("search.inspector.running");
 pub const INSPECTOR_CLOSE: Key = Key::new("search.inspector.close");
 pub const SHELF_INSTALLED: Key = Key::new("search.shelf.installed");
-pub const ADDONS_COUNT: Key = Key::new("search.addons.count");
+pub const EXTENSIONS_COUNT: Key = Key::new("search.extensions.count");
 pub const FOR_LABEL: Key = Key::new("search.for.label");
 pub const FOR_PLACEHOLDER: Key = Key::new("search.for.placeholder");
 pub const FOR_PLACEHOLDER_COUNT: Key = Key::new("search.for.placeholderCount");
@@ -149,10 +149,10 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
     (INSPECTOR_CLOSE, Message::Text("Close")),
     (SHELF_INSTALLED, Message::Text("Installed")),
     (
-        ADDONS_COUNT,
+        EXTENSIONS_COUNT,
         Message::Plural {
-            one: "{count} addon",
-            other: "{count} addons",
+            one: "{count} extension",
+            other: "{count} extensions",
         },
     ),
     (FOR_LABEL, Message::Text("For")),

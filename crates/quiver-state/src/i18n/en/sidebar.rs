@@ -9,7 +9,6 @@ pub const ARROWS_EMPTY_TITLE: Key = Key::new("sidebar.arrows.empty.title");
 pub const ARROWS_EMPTY_BODY: Key = Key::new("sidebar.arrows.empty.body");
 pub const ARROWS_ERROR_TITLE: Key = Key::new("sidebar.arrows.error.title");
 pub const ARROWS_ERROR_BODY: Key = Key::new("sidebar.arrows.error.body");
-pub const ARROWS_ERROR_ACTION: Key = Key::new("sidebar.arrows.error.action");
 pub const MENU_HIDE: Key = Key::new("sidebar.menu.hide");
 pub const MENU_ON_THE_RIGHT: Key = Key::new("sidebar.menu.onTheRight");
 pub const MENU_NEW_FOLDER: Key = Key::new("sidebar.menu.newFolder");
@@ -43,7 +42,6 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
             "Your arrows are still installed. This list fills in once the connection is back.",
         ),
     ),
-    (ARROWS_ERROR_ACTION, Message::Text("Check Engine settings")),
     (MENU_HIDE, Message::Text("Hide Sidebar")),
     (MENU_ON_THE_RIGHT, Message::Text("Sidebar on the Right")),
     (MENU_NEW_FOLDER, Message::Text("New folder")),
