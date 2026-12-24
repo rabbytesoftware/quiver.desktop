@@ -175,9 +175,10 @@ impl ConsoleDock {
         cx: &App,
     ) {
         let step = self.controller.state.step().unwrap_or(Step::Letters);
+        self.begin_with_a_whole(step, cx);
         let at = self.log.inside(at);
         let letter = match step {
-            Step::Words => self.drawn.letter_at(at),
+            Step::Words => self.drawn.letter_in_the_nearest_line(at),
             Step::Letters | Step::Lines => None,
         };
         let place = letter.or_else(|| self.drawn.nearest_gap(at));
@@ -186,6 +187,17 @@ impl ConsoleDock {
             return;
         };
         self.controller.state.select_up_to(other, step);
+    }
+
+    fn begin_with_a_whole(
+        &mut self,
+        step: Step,
+        cx: &App,
+    ) {
+        let begins_at = self.controller.state.empty_origin();
+        if let Some(whole) = begins_at.and_then(|place| self.unit_of(place, step, cx)) {
+            self.controller.state.select(whole, step);
+        }
     }
 
     fn scroll_past_the_edge(

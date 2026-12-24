@@ -56,13 +56,30 @@ impl DrawnLines {
         Some(line.place(line.texts.gap_at(at, self.letter_around)))
     }
 
+    pub fn letter_in_the_nearest_line(
+        &self,
+        at: Point<Pixels>,
+    ) -> Option<LinePlace> {
+        let lines = self.lines.borrow();
+        let line = nearest_line(&lines, at)?;
+        let letter = line.texts.letter_at(at)?;
+        Some(line.place(letter))
+    }
+
     pub fn nearest_gap(
         &self,
         at: Point<Pixels>,
     ) -> Option<LinePlace> {
         let lines = self.lines.borrow();
-        let starts_above = |line: &&DrawnLine| line.row.top() <= at.y;
-        let line = lines.iter().rfind(starts_above).or(lines.first())?;
+        let line = nearest_line(&lines, at)?;
         Some(line.place(line.texts.gap_at(at, self.letter_around)))
     }
+}
+
+fn nearest_line(
+    lines: &[DrawnLine],
+    at: Point<Pixels>,
+) -> Option<&DrawnLine> {
+    let starts_above = |line: &&DrawnLine| line.row.top() <= at.y;
+    lines.iter().rfind(starts_above).or(lines.first())
 }

@@ -1,5 +1,5 @@
 use super::ConsoleState;
-use crate::console::selection::{Selected, Selecting, Step};
+use crate::console::selection::{Selected, Selecting, Step, TextPlace};
 use crate::console::{ConsoleEntry, EntryText};
 
 impl ConsoleState {
@@ -23,6 +23,12 @@ impl ConsoleState {
 
     pub fn select_nothing(&mut self) {
         self.selection = None;
+    }
+
+    pub fn empty_origin(&self) -> Option<TextPlace> {
+        let origin = self.selection?.origin;
+        let is_empty = origin.first() == origin.last();
+        is_empty.then_some(origin.first())
     }
 
     pub fn step(&self) -> Option<Step> {

@@ -1,10 +1,10 @@
-use gpui::{Pixels, Point, Task};
+use gpui::{px, Pixels, Point, Task};
 
 use super::opened::Opened;
 use super::pressed::Pressed;
 
 const STARTS_AFTER: f64 = 2.0;
-const STILL_THE_SAME_PLACE: f64 = 5.0;
+const STILL_THE_SAME_PLACE: f32 = 5.0;
 
 pub(super) struct Drag {
     began: Point<Pixels>,
@@ -57,7 +57,8 @@ impl Drag {
         &self,
         at: Point<Pixels>,
     ) -> bool {
-        (at - self.began).magnitude() <= STILL_THE_SAME_PLACE
+        let moved = at - self.began;
+        moved.x.abs().max(moved.y.abs()) <= px(STILL_THE_SAME_PLACE)
     }
 
     pub(super) fn is_selecting(&self) -> bool {

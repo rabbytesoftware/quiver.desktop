@@ -2,9 +2,8 @@ use std::ops::Range;
 
 use gpui::{point, px, Pixels, Point, TextLayout};
 
-use crate::console::letter_around::LetterAround;
-
 use crate::console::console_line::GAP;
+use crate::console::letter_around::LetterAround;
 
 const LAST_ROW: f32 = 1.0;
 const TIME: usize = 0;
@@ -127,10 +126,11 @@ fn letter_under(
     text: &TextLayout,
     at: Point<Pixels>,
 ) -> Option<usize> {
-    if !text.bounds().contains(&at) {
+    let bounds = text.bounds();
+    if !(bounds.left()..bounds.right()).contains(&at.x) {
         return None;
     }
-    text.index_for_position(at).ok()
+    text.index_for_position(within(text, at)).ok()
 }
 
 fn gap_at(

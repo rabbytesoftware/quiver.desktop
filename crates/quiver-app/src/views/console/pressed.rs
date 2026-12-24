@@ -13,8 +13,7 @@ impl Pressed {
         step: Step,
     ) -> Option<TextPlace> {
         match step {
-            Step::Letters => self.nearest,
-            Step::Words => self.letter,
+            Step::Letters | Step::Words => self.letter,
             Step::Lines => self.line,
         }
     }
