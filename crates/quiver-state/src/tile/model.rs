@@ -1,4 +1,6 @@
+mod carrying;
 mod drawn_art;
+mod target;
 mod tile_art;
 mod tile_input;
 mod tile_kind;
@@ -16,6 +18,7 @@ pub use tile_kind::TileKind;
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct TileModel {
     pub namespace: String,
+    pub target: String,
     pub kind: TileKind,
     pub art: TileArt,
     pub badge: Option<TileBadge>,
@@ -44,6 +47,7 @@ pub fn hue_for(namespace: &str) -> u16 {
 pub fn build_tile(input: &TileInput) -> TileModel {
     TileModel {
         namespace: input.namespace.clone(),
+        target: input.target(),
         kind: input.kind,
         art: art(input),
         badge: badge(input),
@@ -65,13 +69,18 @@ fn art(input: &TileInput) -> TileArt {
         initial: initial.map_or_else(|| "?".into(), |letter| letter.to_uppercase().collect()),
         icon: input.icon.clone(),
         name: input.name.clone(),
-        publisher: owner_of(bare_namespace(&input.namespace)).to_owned(),
+        publisher: publisher(input),
         hue: hue_for(&input.namespace),
     };
     match input.banner.clone().filter(|url| !url.is_empty()) {
         Some(url) => TileArt::Banner { url, drawn },
         None => TileArt::Drawn(drawn),
     }
+}
+
+fn publisher(input: &TileInput) -> Option<String> {
+    let is_extension = input.marks.extends.is_some();
+    (!is_extension).then(|| owner_of(bare_namespace(&input.namespace)).to_owned())
 }
 
 fn badge(input: &TileInput) -> Option<TileBadge> {
@@ -140,8 +149,8 @@ mod tests {
             panic!("expected a drawn tile")
         };
         assert_eq!(
-            (initial.as_str(), publisher.as_str(), name.as_str()),
-            ("P", "rabbyte", "PostgreSQL")
+            (initial.as_str(), publisher.as_deref(), name.as_str()),
+            ("P", Some("rabbyte"), "PostgreSQL")
         );
         let empty = TileInput {
             banner: Some(String::new()),

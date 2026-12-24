@@ -80,6 +80,8 @@ pub struct ArrowListResponseItemDto {
     #[serde(default)]
     pub stars: Option<u64>,
     #[serde(default)]
+    pub startable: Option<bool>,
+    #[serde(default)]
     pub host_confidence: Option<String>,
 }
 
@@ -160,6 +162,7 @@ fn to_arrow_catalog_record(
         parent: arrow.parent.clone(),
         compatible_os: arrow.compatible_os.clone().unwrap_or_default(),
         stars: arrow.stars,
+        startable: arrow.startable,
     }
 }
 

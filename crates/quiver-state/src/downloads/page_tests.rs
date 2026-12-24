@@ -269,3 +269,33 @@ fn the_cards_that_wait_are_numbered_after_the_one_that_installs() {
     let places = page.places(&crate::i18n::Translator::default());
     assert_eq!(places, ["Installing", "Next", "2nd", "3rd"]);
 }
+
+#[test]
+fn the_page_takes_its_colours_from_the_download_at_the_front() {
+    let queued = vec![job("next", DownloadStage::Queued, Some(0))];
+    let page = downloads_page(&with_jobs(queued), row);
+    let art = PageArt {
+        namespace: "next@stable".into(),
+        banner: None,
+        icon: None,
+    };
+    assert_eq!(page.art(), NamedArt::Shown(art));
+    let nothing = DownloadsPage::default();
+    assert_eq!(nothing.art(), NamedArt::Nothing);
+    assert_eq!((nothing.is_empty(), page.is_empty()), (true, false));
+}
+
+#[test]
+fn a_tile_shows_the_version_on_its_way_and_what_the_library_knows() {
+    let page = downloads_page(&example(), row);
+    let card = page.current.expect("the example downloads one");
+    let entry = row(&card.namespace);
+    for (row, version) in [(entry.as_ref(), "v1.5.0"), (None, "v1.5.0")] {
+        let tile = card.tile(row);
+        assert_eq!(
+            (tile.name.as_str(), tile.version.as_str()),
+            ("Crowbar", version)
+        );
+        assert_eq!(tile.icon.as_deref(), Some("Crowbar.png"));
+    }
+}

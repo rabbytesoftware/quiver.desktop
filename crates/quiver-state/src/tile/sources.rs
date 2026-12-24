@@ -1,5 +1,6 @@
 use super::badge::BadgePolicy;
 use super::model::{TileInput, TileKind};
+use super::working::steps_done;
 use super::{Interface, Marks};
 use crate::arrow_details::RunState;
 use crate::domain::{ArrowEntry, CollectionListItem, SearchEntry};
@@ -19,9 +20,10 @@ impl TileInput {
             version: entry.version.clone(),
             state: Some(entry.state.into()),
             user_installed: true,
-            can_start: true,
+            can_start: entry.can_start(),
             interface: Interface::from(entry),
             marks: Marks::from(entry),
+            steps_done: steps_done(entry),
             ..Self::arrow(&entry.namespace, &entry.name)
         }
     }
@@ -178,6 +180,23 @@ mod tests {
                 (tile.namespace.as_str(), tile.button),
                 ("github.com/a/b@stable", button)
             );
+        }
+    }
+
+    #[test]
+    fn an_arrow_without_execute_has_no_start() {
+        for (startable, button) in [
+            (None, Some(CardButton::Start)),
+            (Some(true), Some(CardButton::Start)),
+            (Some(false), None),
+        ] {
+            let row = ArrowEntry {
+                state: ArrowState::Ready,
+                startable,
+                ..entry("github.com/a/b@stable", "B")
+            };
+            let tile = build_tile(&TileInput::from_arrow_entry(&row));
+            assert_eq!(tile.button, button, "{startable:?}");
         }
     }
 

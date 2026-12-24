@@ -2,7 +2,7 @@ use super::TileKind;
 use crate::arrow_details::RunState;
 use crate::tile::{BadgePolicy, Interface, Marks};
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub struct TileInput {
     pub kind: TileKind,
     pub namespace: String,
@@ -19,6 +19,7 @@ pub struct TileInput {
     pub policy: BadgePolicy,
     pub marks: Marks,
     pub interface: Interface,
+    pub steps_done: Option<f32>,
     pub page_of: Option<String>,
     pub host_platform: Option<String>,
 }
@@ -44,6 +45,7 @@ impl TileInput {
             policy: BadgePolicy::ActivityOnly,
             marks: Marks::default(),
             interface: Interface::None,
+            steps_done: None,
             page_of: None,
             host_platform: None,
         }

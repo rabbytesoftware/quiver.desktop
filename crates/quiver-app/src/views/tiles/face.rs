@@ -1,10 +1,11 @@
 use gpui::{ParentElement, SharedString};
 use quiver_state::domain::InferenceConfidence;
 use quiver_state::tile::{
-    PlatformFamily, PlatformMark, TileArt, TileBadge, TileBadgeKind, TileModel,
+    build_tile, PlatformFamily, PlatformMark, TileArt, TileBadge, TileBadgeKind, TileInput,
+    TileModel,
 };
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{Badge, BadgeTone, GlyphKind, Level, System, TileArt as Art};
+use quiver_ui::{ArrowIcon, Badge, BadgeTone, GlyphKind, Level, System, TileArt as Art};
 
 use crate::model::AppModel;
 
@@ -13,10 +14,17 @@ pub fn art(model: &TileModel) -> Art {
         TileArt::Banner { url, drawn } => (drawn, Some(SharedString::from(url.clone()))),
         TileArt::Drawn(drawn) => (drawn, None),
     };
-    let (name, publisher) = (drawn.name.clone(), drawn.publisher.clone());
+    let (name, publisher) = (
+        drawn.name.clone(),
+        drawn.publisher.clone().unwrap_or_default(),
+    );
     Art::new(name, publisher, drawn.initial.clone(), f32::from(drawn.hue))
         .banner(banner)
         .icon(model.icon.clone().map(Into::into))
+}
+
+pub fn icon_of(card: &TileInput) -> ArrowIcon {
+    art(&build_tile(card)).arrow_icon()
 }
 
 pub(super) fn badge(

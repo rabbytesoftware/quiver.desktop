@@ -8,6 +8,8 @@ pub mod path;
 pub mod relevance;
 pub mod resolve;
 pub mod results;
+mod running_settings;
+mod search_page;
 pub mod sort;
 
 pub use app_page::AppPage;
@@ -25,4 +27,6 @@ pub use resolve::{
     looks_like_namespace, pick_target, should_check_collection, NamespaceTarget, TargetKind,
 };
 pub use results::{build_results, EmptyState, ResultsInput, ResultsModel, SourceLine};
+pub use running_settings::running_search_settings;
+pub use search_page::{art_of, types_of, SearchPage};
 pub use sort::{sort_entries, SortKey, DEFAULT_SORT, SORT_KEYS};

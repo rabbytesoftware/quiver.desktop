@@ -72,6 +72,7 @@ fn the_page_of_an_app_has_no_for_and_goes_back_to_the_app(cx: &mut TestAppContex
         namespace: "github.com/rabbyte/minecraft".into(),
         name: "Minecraft Server".into(),
         icon: None,
+        accepts: Vec::new(),
     };
     let path = SearchPath::in_app(parent.clone(), "");
     app.update(cx, |app, cx| {

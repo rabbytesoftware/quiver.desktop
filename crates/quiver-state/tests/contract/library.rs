@@ -37,6 +37,7 @@ fn crowbar() -> ArrowListResponseItemDto {
         parent: None,
         compatible_os: strings(["darwin/arm64", "linux/amd64"]),
         stars: Some(1240),
+        startable: None,
         host_confidence: None,
     }
 }
@@ -62,6 +63,7 @@ fn jira() -> ArrowListResponseItemDto {
         parent: Some("github.com/char2cs/crowbar@stable".into()),
         compatible_os: strings(["darwin/arm64", "linux/amd64"]),
         stars: None,
+        startable: None,
         host_confidence: None,
     }
 }
@@ -87,6 +89,7 @@ fn blender() -> ArrowListResponseItemDto {
         parent: None,
         compatible_os: strings(["darwin/arm64", "windows/arm64"]),
         stars: Some(0),
+        startable: None,
         host_confidence: Some("high".into()),
     }
 }

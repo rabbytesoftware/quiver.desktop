@@ -5,12 +5,11 @@ use crate::domain::{is_quiver_own_component, ArrowDetail, ArrowEntry, DownloadJo
 use crate::downloads::HostDownloads;
 use crate::i18n::Translator;
 use crate::library::ListedArrow;
-use crate::namespace::{selector_of, with_selector};
+use crate::namespace::at_version;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Featured {
     pub namespace: String,
-    pub source: String,
     pub main: Option<Action>,
     pub beside: Option<Action>,
     pub block: Option<ProgressBlock>,
@@ -28,26 +27,30 @@ impl Featured {
                 namespace: listed.found.namespace.clone(),
                 ..ArrowDetail::default()
             };
-            return Self::from_detail(&absent, version, downloads, translator);
+            return Self {
+                namespace: at_version(&listed.found.namespace, version),
+                ..Self::from_detail(&absent, true, downloads, translator)
+            };
         };
-        Self::from_detail(&detail_of(row), &row.version, downloads, translator)
+        Self::from_detail(&detail_of(row), row.can_start(), downloads, translator)
     }
 
     fn from_detail(
         detail: &ArrowDetail,
-        version: &str,
+        can_start: bool,
         downloads: &HostDownloads,
         translator: &Translator,
     ) -> Self {
         let namespace = detail.namespace.clone();
         let job = downloads.active_job(&namespace);
         let situation = Situation::of(detail, job);
-        let can_run = !is_quiver_own_component(&namespace);
+        let is_own = is_quiver_own_component(&namespace);
+        let can_run = can_start && !is_own;
         let main = main_action(situation, job.or(downloads.failed_job(&namespace)));
         Self {
-            source: with_version(&namespace, version),
-            main: main.and_then(|action| offered(action, can_run)),
-            beside: beside(situation, detail, job).filter(|_| can_run),
+            main: main.and_then(|action| offered(action, is_own, can_run)),
+            beside: beside(situation, detail, job)
+                .and_then(|action| offered(action, is_own, can_run)),
             block: block(situation, detail, job, downloads, translator),
             namespace,
         }
@@ -65,24 +68,16 @@ fn detail_of(row: &ArrowEntry) -> ArrowDetail {
     }
 }
 
-fn with_version(
-    namespace: &str,
-    version: &str,
-) -> String {
-    match selector_of(namespace) {
-        "" => with_selector(namespace, version),
-        _ => namespace.to_owned(),
-    }
-}
-
 fn offered(
     action: Action,
+    is_own: bool,
     can_run: bool,
 ) -> Option<Action> {
     match action {
-        Action::Reinstall if !can_run => Some(Action::Install),
-        Action::Install | Action::Update => Some(action),
-        _ => can_run.then_some(action),
+        Action::Reinstall if is_own => Some(Action::Install),
+        Action::Start | Action::Restart | Action::Stop => can_run.then_some(action),
+        Action::AddToLibrary => (!is_own).then_some(action),
+        _ => Some(action),
     }
 }
 
@@ -180,20 +175,29 @@ mod tests {
     }
 
     #[test]
+    fn nothing_starts_what_has_nothing_to_execute() {
+        use Action::Update;
+        for (state, main) in [
+            (ArrowState::Ready, None),
+            (ArrowState::Outdated, Some(Update)),
+        ] {
+            let mut package = listed(APP, Some(state));
+            if let Some(row) = &mut package.row {
+                row.startable = Some(false);
+            }
+            let featured = shown(&package, &HostDownloads::default());
+            assert_eq!((featured.main, featured.beside), (main, None));
+        }
+    }
+
+    #[test]
     fn it_names_the_version_it_acts_on() {
-        for (state, namespace, source) in [
-            (None, APP, "github.com/a/app@v2"),
-            (
-                Some(ArrowState::Ready),
-                "github.com/a/app@stable",
-                "github.com/a/app@stable",
-            ),
+        for (state, namespace) in [
+            (None, "github.com/a/app@v2"),
+            (Some(ArrowState::Ready), "github.com/a/app@stable"),
         ] {
             let featured = shown(&listed(APP, state), &HostDownloads::default());
-            assert_eq!(
-                (featured.namespace.as_str(), featured.source.as_str()),
-                (namespace, source)
-            );
+            assert_eq!(featured.namespace, namespace);
         }
     }
 

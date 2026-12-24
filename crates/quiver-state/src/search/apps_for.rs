@@ -6,6 +6,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use super::path::AppInField;
+use crate::domain::AcceptedType;
 use crate::extensions::has_installed_version;
 use crate::namespace::{bare_namespace, name_in};
 
@@ -55,25 +56,26 @@ fn describe(
     input: &AppsForInput<'_>,
     namespace: &str,
 ) -> AppInField {
-    let of = |name: &str, icon: &Option<String>| AppInField {
+    let of = |name: &str, icon: &Option<String>, accepts: &[AcceptedType]| AppInField {
         namespace: namespace.to_owned(),
         name: name.to_owned(),
         icon: icon.clone(),
+        accepts: accepts.to_vec(),
     };
     let kept = input
         .library
         .iter()
         .find(|entry| bare_namespace(&entry.namespace) == namespace);
     if let Some(entry) = kept {
-        return of(&entry.name, &entry.icon);
+        return of(&entry.name, &entry.icon, &entry.accepts);
     }
     let found = input
         .answer
         .iter()
         .find(|entry| bare_namespace(&entry.namespace) == namespace);
     match found {
-        Some(entry) => of(&entry.name, &entry.icon),
-        None => of(name_in(namespace), &None),
+        Some(entry) => of(&entry.name, &entry.icon, &entry.accepts),
+        None => of(name_in(namespace), &None, &[]),
     }
 }
 
@@ -155,6 +157,7 @@ mod tests {
                 namespace: format!("h/o/{name}"),
                 name: name.into(),
                 icon: None,
+                accepts: vec![],
             },
             matches,
         }
@@ -177,14 +180,24 @@ mod tests {
             ("lens", "nothing", vec![]),
         ] {
             let library = [kept("h/o/zed", "zed")];
-            assert_eq!(
-                found(&library, words, filter),
-                ForGroup {
-                    apps: expected,
-                    total: 4
-                },
-                "{words}, {filter}"
-            );
+            let mut group = found(&library, words, filter);
+            for found in &mut group.apps {
+                found.app.accepts.clear();
+            }
+            let expected = ForGroup {
+                apps: expected,
+                total: 4,
+            };
+            assert_eq!(group, expected, "{words}, {filter}");
+        }
+    }
+
+    #[test]
+    fn an_app_brings_its_types_from_the_library_and_else_from_the_answer() {
+        let in_the_library = [kept("h/o/zed", "zed")];
+        for (library, types) in [(&in_the_library[..], 0), (&[][..], 1)] {
+            let group = found(library, "", "zed");
+            assert_eq!(group.apps[0].app.accepts.len(), types);
         }
     }
 

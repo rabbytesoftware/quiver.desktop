@@ -115,6 +115,7 @@ mod tests {
             namespace: "github.com/char2cs/crowbar@stable".into(),
             name: "Crowbar".into(),
             icon: None,
+            accepts: vec![],
         }
     }
 

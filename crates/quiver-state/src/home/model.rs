@@ -7,6 +7,8 @@ use super::shelves::{is_snapshot_empty, popular_shelf, PopularShelf};
 use crate::collections::sorted_collections;
 use crate::domain::{is_quiver_own_component, ArrowEntry, CollectionListItem};
 use crate::i18n::{en::home as text, Translator};
+use crate::theme::{NamedArt, PageArt};
+use crate::tile::TileInput;
 
 pub use home_input::HomeInput;
 pub use home_section::HomeSection;
@@ -17,6 +19,7 @@ const LIBRARY_PREVIEW: usize = 8;
 #[derive(Clone, PartialEq, Debug)]
 pub struct HomeModel {
     pub empty: bool,
+    pub is_unreachable: bool,
     pub sections: Vec<HomeSection>,
     pub recents: Vec<ArrowEntry>,
     pub popular: PopularShelf,
@@ -26,6 +29,15 @@ pub struct HomeModel {
 }
 
 impl HomeModel {
+    pub fn art(&self) -> Option<NamedArt> {
+        let shown = TileInput::from_listed(self.popular.hero.as_ref()?);
+        Some(NamedArt::Shown(PageArt {
+            namespace: shown.namespace,
+            banner: shown.banner,
+            icon: shown.icon,
+        }))
+    }
+
     pub fn link_text(
         &self,
         section: HomeSection,
@@ -62,6 +74,7 @@ pub fn build_home(input: &HomeInput<'_>) -> HomeModel {
     .filter_map(|(section, has_something)| has_something.then_some(section))
     .collect();
     HomeModel {
+        is_unreachable: input.is_unreachable(),
         empty: sections.is_empty() && !input.is_loading(),
         sections,
         recents,
@@ -102,6 +115,7 @@ mod tests {
     use crate::domain::{Home, HomeShelf, SearchEntry};
     use crate::library::fixtures::{entry, extension, used};
     use crate::search::relevance::fixtures::entry as found;
+    use crate::store::CatalogStatus;
 
     fn input<'a>(
         arrows: &'a [ArrowEntry],
@@ -113,9 +127,11 @@ mod tests {
             collections,
             home,
             category: None,
-            catalog_loading: false,
+            catalog: CatalogStatus::Ready,
+            is_connected: true,
             collections_loading: false,
             home_loading: false,
+            home_failed: false,
             show_self_components: true,
         }
     }
@@ -155,6 +171,47 @@ mod tests {
 
     fn names(entries: &[ArrowEntry]) -> Vec<&str> {
         entries.iter().map(|entry| entry.name.as_str()).collect()
+    }
+
+    #[test]
+    fn a_host_that_answers_nothing_is_unreachable_until_something_is_known() {
+        let kept = [entry("a", "a")];
+        for (arrows, is_connected, catalog, home_failed, expected) in [
+            (&[][..], true, CatalogStatus::Ready, true, true),
+            (&[][..], false, CatalogStatus::Error, false, true),
+            (&[][..], true, CatalogStatus::Error, false, false),
+            (&kept[..], false, CatalogStatus::Error, true, false),
+        ] {
+            let model = build_home(&HomeInput {
+                catalog,
+                is_connected,
+                home_failed,
+                ..input(arrows, &[], None)
+            });
+            assert_eq!(model.is_unreachable, expected, "{catalog:?}");
+        }
+    }
+
+    #[test]
+    fn the_page_wears_the_picture_of_its_large_card() {
+        let home = home_of(&["h/o/one", "h/o/two"], false);
+        let kept = ArrowEntry {
+            banner: Some("kept.png".into()),
+            ..entry("h/o/one@stable", "one")
+        };
+        for (arrows, namespace, banner) in [
+            (&[kept][..], "h/o/one@stable", Some("kept.png")),
+            (&[][..], "h/o/one", None),
+        ] {
+            let art = PageArt {
+                namespace: namespace.into(),
+                banner: banner.map(Into::into),
+                icon: None,
+            };
+            let model = build_home(&input(arrows, &[], Some(&home)));
+            assert_eq!(model.art(), Some(NamedArt::Shown(art)));
+        }
+        assert_eq!(build_home(&input(&[], &[], None)).art(), None);
     }
 
     #[test]
@@ -243,13 +300,16 @@ mod tests {
 
     #[test]
     fn it_is_not_empty_while_something_still_loads() {
-        for (catalog_loading, collections_loading, home_loading) in [
+        for (is_catalog_loading, collections_loading, home_loading) in [
             (true, false, false),
             (false, true, false),
             (false, false, true),
         ] {
             let model = build_home(&HomeInput {
-                catalog_loading,
+                catalog: match is_catalog_loading {
+                    true => CatalogStatus::Loading,
+                    false => CatalogStatus::Ready,
+                },
                 collections_loading,
                 home_loading,
                 ..input(&[], &[], None)

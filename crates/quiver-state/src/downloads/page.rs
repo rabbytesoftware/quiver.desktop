@@ -1,12 +1,30 @@
 use super::reorder::arrange;
 use super::{share_of, DownloadCard, DownloadFacts, FinishedDownload, HostDownloads};
 use crate::domain::{ArrowEntry, DownloadJob, DownloadStage};
+use crate::theme::{NamedArt, PageArt};
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DownloadsPage {
     pub current: Option<DownloadCard>,
     pub waiting: Vec<DownloadCard>,
     pub finished: Vec<FinishedDownload>,
+}
+
+impl DownloadsPage {
+    pub fn is_empty(&self) -> bool {
+        self.current.is_none() && self.waiting.is_empty() && self.finished.is_empty()
+    }
+
+    pub fn art(&self) -> NamedArt {
+        let Some(card) = &self.current else {
+            return NamedArt::Nothing;
+        };
+        NamedArt::Shown(PageArt {
+            namespace: card.namespace.clone(),
+            banner: card.banner.clone(),
+            icon: card.icon.clone(),
+        })
+    }
 }
 
 fn first_in(

@@ -1,5 +1,6 @@
 mod actions;
 mod amounts;
+mod arrow_share;
 mod button;
 mod card;
 mod card_stage;
@@ -10,6 +11,7 @@ mod job_step;
 mod page;
 mod reorder;
 mod store;
+mod tile;
 mod words;
 
 pub use actions::DownloadActions;

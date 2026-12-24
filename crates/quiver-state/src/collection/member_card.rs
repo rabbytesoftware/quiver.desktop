@@ -4,7 +4,7 @@ use crate::library::rows::row_named;
 use crate::namespace::{bare_namespace, name_in};
 use crate::tile::{BadgePolicy, Marks, TileInput};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum MemberCard {
     Arrow(Box<TileInput>),
     Unresolved { route: String, name: String },

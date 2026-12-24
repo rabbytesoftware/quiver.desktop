@@ -60,7 +60,7 @@ pub(super) fn card(
         .as_ref()
         .map(|action| icon_button(view, action, &featured, ink, height, cx));
     LargeCard::new(ID, fit, art, surface)
-        .source(featured.source.clone())
+        .source(featured.namespace.clone())
         .description(input.description)
         .children(progress)
         .children(main)
