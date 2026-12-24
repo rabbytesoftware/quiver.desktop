@@ -93,3 +93,9 @@ From both reviews of e71cdc1c; 13 to 18 are mended. Paths under crates/.
 21. quiver-app/src/views/sidebar/parts/drag.rs:65-73 (`is_lifted`): when the shown host changes while a card is held, a row of the other host dims, though the drop does nothing. Compare the card's host with the shown one.
 22. quiver-app/src/views/removal/mod.rs:73-74: the turn is free as soon as the yes is sent, and nothing says yet that the removal is under way, so a waiting question for the same arrow is asked again. `can_still_go` has to know the removals that were said yes to and have no answer from Core yet.
 Then FINISHED with the hash.
+
+## 19:48Z
+19 to 22 are right at 476339eb. The two small things you left open are to be mended as well:
+23. A removal is under way until its row says so: from the yes until the row uninstalls, is gone or is at rest again after a failure; a refusal by Core ends it at once. Then no question can come between Core's answer and the row's new state. A lost connection or a change of host ends it too, so that nothing stays blocked.
+24. `remove_from`: a removal that needs no question looks at the same record, so a second press sends nothing.
+Each with a test on signals, one of them for an answer that arrives before the row's state and one for the other order. One owner for the record. Then FINISHED with the hash.
