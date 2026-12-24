@@ -41,13 +41,19 @@ impl PartialEq for ParentHandle {
 impl Eq for ParentHandle {}
 
 impl ParentHandle {
+    #[cfg(target_os = "macos")]
+    pub(crate) fn of(window: &Window) -> Option<Self> {
+        let view = quiver_platform::macos::KeptView::of(window)?;
+        Some(Self::new(Source::View(view), window))
+    }
+
     #[cfg(target_os = "linux")]
     pub(crate) fn of(window: &Window) -> Option<Self> {
         let source = Source::BiggestOfThisProcess(std::sync::OnceLock::new());
         Some(Self::new(source, window))
     }
 
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
     pub(crate) fn of(window: &Window) -> Option<Self> {
         let raw = HasWindowHandle::window_handle(window).ok()?.as_raw();
         Some(Self::new(Source::Known(raw), window))
