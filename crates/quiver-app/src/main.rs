@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use quiver_app::model::AppModel;
 use quiver_app::services::{AppServices, Error};
 use quiver_app::{app, demo, display, logging, window};
 
@@ -17,19 +18,22 @@ fn main() -> ExitCode {
     display::use_x11();
     window::prepare();
     logging::start();
-    let code = run(std::env::args().any(|arg| arg == DEMO));
+    let is_demo = std::env::args().any(|arg| arg == DEMO);
+    let code = match is_demo {
+        true => run(demo_services(), Some(demo::seed)),
+        false => run(AppServices::start().map(Arc::new), None),
+    };
     log::logger().flush();
     code
 }
 
-fn run(demo_mode: bool) -> ExitCode {
-    match services(demo_mode) {
+fn run(
+    services: Result<Arc<AppServices>, Error>,
+    seed: Option<fn(&AppModel)>,
+) -> ExitCode {
+    match services {
         Ok(services) => {
-            app::run(
-                services,
-                demo_mode,
-                demo_mode.then_some(demo::seed as fn(&_)),
-            );
+            app::run(services, seed.is_some(), seed);
             ExitCode::SUCCESS
         }
         Err(err) => {
@@ -40,10 +44,7 @@ fn run(demo_mode: bool) -> ExitCode {
     }
 }
 
-fn services(demo_mode: bool) -> Result<Arc<AppServices>, Error> {
-    if !demo_mode {
-        return AppServices::start().map(Arc::new);
-    }
+fn demo_services() -> Result<Arc<AppServices>, Error> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
