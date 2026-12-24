@@ -4,6 +4,7 @@ use gpui_component::Root;
 use quiver_theme::gradient::Backing;
 use quiver_theme::{FontFamily, Mode, Radius, Tokens};
 
+use crate::keyboard::presses::forget_a_press_elsewhere;
 use crate::style::quiver_theme::QuiverTheme;
 use crate::surfaces::modals::tab_keys::bind_tab_keys;
 
@@ -20,6 +21,7 @@ pub fn install(
     if !cx.has_global::<Theme>() {
         gpui_component::init(cx);
         bind_tab_keys(cx);
+        forget_a_press_elsewhere(cx);
     }
     let quiver = QuiverTheme::new(mode, backing, tokens);
     cx.set_global(quiver);

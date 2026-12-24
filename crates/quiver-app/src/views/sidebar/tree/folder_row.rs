@@ -91,7 +91,6 @@ fn shown_row(
     TreeRow::new(selector.clone(), Icon::new(icon), folder.name.clone())
         .look(look)
         .focus_through(named.map(|row| row.focus.clone()))
-        .capture_key_up(cx.listener(|sidebar, _, _, cx| sidebar.key_let_go(cx)))
         .on_click(press)
         .on_menu(move |place, window, cx| {
             let folder = menu_folder.clone();

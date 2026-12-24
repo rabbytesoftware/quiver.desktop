@@ -11,7 +11,7 @@ use quiver_state::domain::{
 };
 use quiver_state::extensions::ExtensionsSection;
 use quiver_state::namespace::namespace_segment;
-use quiver_ui::install_menu;
+use quiver_ui::{focus_next, install_menu};
 use serde_json::json;
 
 use super::testing::{only_for_windows, page_of, page_shown, path_of, serve, PageRig};
@@ -102,13 +102,11 @@ async fn the_main_action_and_stop_are_sent(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-async fn after_a_dialog_the_keyboard_is_on_the_button_that_replaced_its_opener(
-    cx: &mut TestAppContext
-) {
+async fn the_button_that_replaced_the_opener_of_a_dialog_is_one_tab_away(cx: &mut TestAppContext) {
     let rig = page_shown(&ALONE, json!({}), cx).await;
     let (app, page) = (rig.app.clone(), rig.page.clone());
     let window = PageAndModals::in_a_window(page.clone(), app.clone(), rig.window);
-    (0..PLACE_OF_THE_MAIN_ACTION).for_each(|_| window.update(|window, _| window.focus_next()));
+    (0..PLACE_OF_THE_MAIN_ACTION).for_each(|_| window.update(focus_next));
     page.update(window, |page, cx| {
         page.open_settings(SettingsSection::General, cx);
     });
@@ -116,6 +114,9 @@ async fn after_a_dialog_the_keyboard_is_on_the_button_that_replaced_its_opener(
     turn(&app, ArrowState::Running, window);
     app.update(window, |app, cx| app.close_modal(SETTINGS, cx));
     window.run_until_parked();
+    press_key(window, "enter");
+    assert_eq!(rig.core.calls_to(Method::Post, STOP_GAME), 0);
+    window.update(focus_next);
     press_key(window, "enter");
     rig.core.wait_call(Method::Post, STOP_GAME).await;
 }

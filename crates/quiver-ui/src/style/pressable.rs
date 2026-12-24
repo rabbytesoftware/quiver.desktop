@@ -3,7 +3,8 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use gpui::{div, App, ClickEvent, Div, ElementId, FocusHandle, Stateful, Window};
 
-use crate::keyboard::drawn_controls::control_drawn;
+use crate::keyboard::keyboards::control_drawn;
+use crate::keyboard::presses::clicked;
 use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::focus_ring::FocusRing;
 use crate::style::reveal::revealed;
@@ -50,17 +51,16 @@ impl Pressable {
             .debug_selector(move || selector)
             .relative()
             .flex_none();
+        control_drawn(focus, window, cx);
         if !self.enabled {
             return (element, None);
         }
-        control_drawn(focus, window, cx);
         let ring = focus.is_focused(window).then(|| {
             let revealed = revealed(&key, window, cx);
             self.ring.element().child(revealed)
         });
-        let element = reachable(element, focus).when_some(self.on_click, |element, act| {
-            element.on_click(move |event, window, cx| act(event, window, cx))
-        });
+        let element = reachable(element, focus)
+            .when_some(self.on_click, |element, act| clicked(element, focus, act));
         (element, ring)
     }
 }

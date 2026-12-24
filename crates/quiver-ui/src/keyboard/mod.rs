@@ -1,4 +1,5 @@
-pub(crate) mod drawn_control;
-pub(crate) mod drawn_controls;
 pub(crate) mod keyboard_place;
-pub(crate) mod neighbours;
+pub(crate) mod keyboards;
+pub(crate) mod presses;
+pub(crate) mod steps;
+pub(crate) mod window_keyboard;

@@ -5,7 +5,6 @@ use super::super::Sidebar;
 pub(in crate::views::sidebar) struct NamedRow {
     pub folder: String,
     pub focus: FocusHandle,
-    is_key_down: bool,
 }
 
 impl NamedRow {
@@ -16,7 +15,6 @@ impl NamedRow {
         Self {
             folder: folder.to_owned(),
             focus: cx.focus_handle().tab_stop(true),
-            is_key_down: false,
         }
     }
 }
@@ -28,19 +26,8 @@ impl Sidebar {
         cx: &mut Context<Self>,
     ) {
         self.finish_naming(cx);
-        if let Some(row) = &mut self.named_row {
-            row.is_key_down = true;
+        if let Some(row) = &self.named_row {
             window.focus(&row.focus);
-        }
-    }
-
-    pub(super) fn key_let_go(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) {
-        let row = self.named_row.as_mut();
-        if row.is_some_and(|row| std::mem::take(&mut row.is_key_down)) {
-            cx.stop_propagation();
         }
     }
 }

@@ -47,6 +47,8 @@ pub use fields::number_field::NumberField;
 pub use fields::path_part::PathPart;
 pub use fields::search_input::SearchInput;
 pub use gallery::{load_fonts, run_gallery};
+pub use keyboard::keyboard_place::KeyboardPlace;
+pub use keyboard::steps::{focus_next, focus_previous};
 pub use motion::moment::Moment;
 pub use motion::wanted_motion::WantedMotion;
 pub use painted_window::window_paint::WindowPaint;

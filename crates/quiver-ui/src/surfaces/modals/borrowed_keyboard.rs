@@ -1,6 +1,5 @@
 use gpui::{App, FocusHandle, Window};
 
-use crate::keyboard::drawn_controls::{give_the_keyboard, place_of};
 use crate::keyboard::keyboard_place::KeyboardPlace;
 
 #[derive(Default)]
@@ -15,9 +14,7 @@ impl BorrowedKeyboard {
         cx: &App,
     ) -> Self {
         Self {
-            came_from: window
-                .focused(cx)
-                .map(|focused| place_of(focused, window, cx)),
+            came_from: KeyboardPlace::now(window, cx),
             left_at: None,
         }
     }
@@ -38,7 +35,7 @@ impl BorrowedKeyboard {
             return;
         }
         match self.came_from {
-            Some(before) => give_the_keyboard(before, window, cx),
+            Some(before) => before.take_the_keyboard(window, cx),
             None => window.blur(),
         }
     }

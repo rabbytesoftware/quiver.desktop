@@ -176,6 +176,29 @@ fn the_keyboard_reaches_every_row_of_a_long_library(cx: &mut TestAppContext) {
     app.read_with(cx, |app, _| assert_eq!(app.route(), &last));
 }
 
+#[gpui::test]
+fn a_row_that_is_gone_keeps_the_keyboard_and_tab_leads_to_the_next(cx: &mut TestAppContext) {
+    cx.update(crate::menu::install);
+    let (app, sidebar, cx) = open(cx);
+    let names = ["first", "second", "third"].map(|name| format!("github.com/acme/{name}"));
+    with_rows(&app, &names, cx);
+    cx.update(|window, cx| {
+        sidebar.update(cx, |sidebar, cx| sidebar.name_folder(FOLDER, window, cx));
+    });
+    cx.run_until_parked();
+    tap("enter", cx);
+    tap("tab", cx);
+    tap("tab", cx);
+    let left = [names[0].clone(), names[2].clone()];
+    with_rows(&app, &left, cx);
+    tap("enter", cx);
+    app.read_with(cx, |app, _| assert_eq!(app.route(), &Route::Home));
+    tap("tab", cx);
+    tap("enter", cx);
+    let next = Route::arrow(&names[2]);
+    app.read_with(cx, |app, _| assert_eq!(app.route(), &next));
+}
+
 fn is_open(
     app: &Entity<AppModel>,
     cx: &VisualTestContext,

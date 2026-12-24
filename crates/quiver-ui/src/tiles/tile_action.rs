@@ -1,7 +1,9 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{px, App, ClickEvent, Div, FontWeight, SharedString, Stateful, Window};
+use gpui::{
+    px, App, ClickEvent, Div, ElementId, FocusHandle, FontWeight, SharedString, Stateful, Window,
+};
 use quiver_theme::Radius;
 
 use crate::buttons::icon_button::IconButton;
@@ -10,6 +12,7 @@ use crate::inspect::{probe, Kind};
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
+use crate::style::focus::keyed_focus;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable};
 use crate::surfaces::tooltips::tip::tooltip;
@@ -66,15 +69,18 @@ impl RenderOnce for TileAction {
             cx.stop_propagation();
             on_click(event, window, cx);
         };
+        let what_it_does = ElementId::from((ElementId::from(id.clone()), label.clone()));
+        let focus = keyed_focus(&what_it_does, window, cx);
         if let Some(icon) = icon {
             return IconButton::new(id, icon)
                 .look(IconButtonLook::Corner)
                 .tooltip(tooltip(label))
+                .focus_through(&focus)
                 .on_click(act)
                 .child(reported)
                 .into_any_element();
         }
-        words(id, label, Rc::new(act), window, cx)
+        words(id, label, &focus, Rc::new(act), window, cx)
             .child(reported)
             .into_any_element()
     }
@@ -83,6 +89,7 @@ impl RenderOnce for TileAction {
 fn words(
     id: SharedString,
     label: SharedString,
+    focus: &FocusHandle,
     on_click: ClickFn,
     window: &mut Window,
     cx: &mut App,
@@ -94,8 +101,9 @@ fn words(
         ring: FocusRing::around(palette.tint, Radius::BADGE, 0.0),
         on_click: Some(on_click),
     };
-    pressable
-        .element(window, cx)
+    let (element, ring) = pressable.apart_through(focus, window, cx);
+    element
+        .children(ring)
         .flex()
         .items_center()
         .h(px(HEIGHT))

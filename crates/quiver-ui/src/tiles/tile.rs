@@ -1,19 +1,23 @@
+use std::rc::Rc;
+
 use gpui::prelude::*;
 use gpui::{
-    black, div, px, relative, white, AnyElement, App, Div, ElementId, Interactivity, SharedString,
-    Stateful, StatefulInteractiveElement, Window,
+    black, div, px, relative, white, AnyElement, App, ClickEvent, Div, ElementId, Interactivity,
+    SharedString, Stateful, StatefulInteractiveElement, Window,
 };
 use quiver_theme::Radius;
 
 use crate::badges::badge::Badge;
 use crate::inspect::{probe, Kind};
-use crate::keyboard::drawn_controls::control_drawn;
+use crate::keyboard::keyboards::control_drawn;
+use crate::keyboard::presses::clicked;
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
+use crate::style::pressable::ClickFn;
 use crate::style::reveal::revealed;
 use crate::tiles::caption_words::CaptionWords;
 use crate::tiles::tile_action::TileAction;
@@ -45,6 +49,7 @@ pub struct Tile {
     caption: CaptionWords,
     is_dragged: bool,
     probe: Option<(SharedString, SharedString)>,
+    on_click: Option<ClickFn>,
 }
 
 impl Tile {
@@ -69,6 +74,7 @@ impl Tile {
             caption: CaptionWords::default(),
             is_dragged: false,
             probe: None,
+            on_click: None,
         }
     }
 
@@ -142,6 +148,14 @@ impl Tile {
         label: impl Into<SharedString>,
     ) -> Self {
         self.probe = Some((id.into(), label.into()));
+        self
+    }
+
+    pub fn on_click(
+        mut self,
+        act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_click = Some(Rc::new(act));
         self
     }
 
@@ -243,6 +257,7 @@ impl RenderOnce for Tile {
             .track_focus(&focus)
             .tab_stop(true)
             .no_pointer_focus()
+            .when_some(self.on_click, |tile, act| clicked(tile, &focus, act))
             .on_hover(move |is_hovered, _, cx| {
                 hovered.update(cx, |hovered, cx| {
                     *hovered = *is_hovered;

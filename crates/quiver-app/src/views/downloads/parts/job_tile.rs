@@ -1,4 +1,3 @@
-use gpui::prelude::*;
 use gpui::{App, Entity, SharedString};
 use quiver_state::namespace::bare_namespace;
 use quiver_state::tile::{build_tile, TileInput};

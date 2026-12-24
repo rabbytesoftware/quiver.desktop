@@ -1,10 +1,11 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, px, App, ElementId, FontWeight, Keystroke, MouseButton, SharedString, Window};
+use gpui::{div, px, App, ElementId, FontWeight, MouseButton, SharedString, Window};
 
 use crate::inspect::{probe, Kind};
-use crate::keyboard::drawn_controls::control_drawn;
+use crate::keyboard::keyboards::control_drawn;
+use crate::keyboard::presses::is_a_press;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::sidebar::small_buttons::small_button_look::SmallButtonLook;
@@ -17,7 +18,6 @@ const PADDING: f32 = 8.0;
 const RADIUS: f32 = 7.0;
 const GAP: f32 = 5.0;
 const ICON: f32 = 12.0;
-const PRESSING_KEYS: [&str; 2] = ["enter", "space"];
 
 type PressFn = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -117,7 +117,7 @@ impl RenderOnce for SmallButton {
                 press(window, cx);
             })
             .on_key_down(move |event, window, cx| {
-                if !is_a_press(&event.keystroke) {
+                if !is_a_press(event) {
                     return;
                 }
                 cx.stop_propagation();
@@ -128,8 +128,4 @@ impl RenderOnce for SmallButton {
             .children(ring)
             .child(reported)
     }
-}
-
-fn is_a_press(key: &Keystroke) -> bool {
-    !key.modifiers.modified() && PRESSING_KEYS.contains(&key.key.as_str())
 }

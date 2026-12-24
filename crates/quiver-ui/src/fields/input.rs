@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{
-    div, font, px, App, Div, ElementId, Entity, Font, FontWeight, Hsla, Pixels, Stateful,
-    StyleRefinement, TextRun, Window,
+    div, font, px, App, Div, ElementId, Entity, Focusable, Font, FontWeight, Hsla, Pixels,
+    Stateful, StyleRefinement, TextRun, Window,
 };
 use gpui_component::input::{Copy as CopyText, Cut as CutText, Input as Editor, SelectAll};
 pub use gpui_component::input::{InputEvent, InputState};
@@ -9,6 +9,7 @@ use quiver_theme::{FontFamily, Radius};
 
 use crate::fields::input_look::InputLook;
 use crate::fields::one_line::one_line;
+use crate::keyboard::keyboards::control_drawn;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::keyed_container_focus;
 use crate::style::palette::Palette;
@@ -116,6 +117,7 @@ impl RenderOnce for Input {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
+        control_drawn(&self.state.focus_handle(cx), window, cx);
         let within = keyed_container_focus(&self.id, window, cx);
         let (line, editor) = (self.line(&palette), self.editor());
         let selector = self.id.to_string();

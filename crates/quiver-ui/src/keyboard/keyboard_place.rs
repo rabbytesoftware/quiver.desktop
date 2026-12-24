@@ -1,78 +1,78 @@
-use gpui::FocusHandle;
+use gpui::{App, FocusHandle, Window};
 
-use crate::keyboard::drawn_control::DrawnControl;
-use crate::keyboard::neighbours::Neighbours;
+use crate::keyboard::keyboards::{keyboard_of, keyboard_to_change};
 
 #[derive(Clone)]
-pub(crate) struct KeyboardPlace {
-    pub control: FocusHandle,
-    neighbours: Option<Neighbours>,
+pub struct KeyboardPlace {
+    pub(crate) control: FocusHandle,
+    before: Vec<FocusHandle>,
 }
 
 impl KeyboardPlace {
-    pub(crate) fn of(
+    pub fn now(
+        window: &Window,
+        cx: &App,
+    ) -> Option<Self> {
+        let control = window.focused(cx)?;
+        let known = keyboard_of(window, cx).and_then(|keyboard| keyboard.place.as_ref());
+        let known = known.filter(|place| place.control == control).cloned();
+        Some(known.unwrap_or_else(|| Self::behind(Vec::new(), control)))
+    }
+
+    pub(crate) fn behind(
+        before: Vec<FocusHandle>,
         control: FocusHandle,
-        drawn: &[DrawnControl],
     ) -> Self {
-        let index = drawn.iter().position(|other| other.focus == control);
-        let neighbours = index.map(|index| Neighbours::of(index, drawn));
-        Self {
-            control,
-            neighbours,
-        }
+        Self { control, before }
     }
 
-    pub(crate) fn can_be_followed(&self) -> bool {
-        self.neighbours.is_some()
+    pub(crate) fn held_by(
+        self,
+        container: FocusHandle,
+    ) -> Self {
+        Self::behind(self.before, container)
     }
 
-    pub(crate) fn has_now(
+    pub fn take_the_keyboard(
+        self,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        window.focus(&self.control);
+        keyboard_to_change(window, cx).place = Some(self);
+    }
+
+    pub(crate) fn last_before_that_is_there(
         &self,
-        drawn: &[DrawnControl],
-    ) -> Option<FocusHandle> {
-        if drawn.iter().any(|other| other.focus == self.control) {
-            return Some(self.control.clone());
-        }
-        self.neighbours.as_ref()?.what_stands_there(drawn)
+        window: &mut Window,
+        cx: &App,
+    ) -> Option<&FocusHandle> {
+        let mut nearest_first = self.before.iter().rev();
+        nearest_first.find(|control| is_a_tab_stop(control, window, cx))
+    }
+
+    pub(crate) fn is_gone(
+        &self,
+        window: &mut Window,
+        cx: &App,
+    ) -> bool {
+        !is_a_tab_stop(&self.control, window, cx)
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use gpui::{AppContext, Empty, TestAppContext};
-
-    use super::*;
-
-    fn controls<const N: usize>(cx: &mut TestAppContext) -> [DrawnControl; N] {
-        cx.update(|cx| {
-            let view = cx.new(|_| Empty).entity_id();
-            [(); N].map(|()| DrawnControl {
-                focus: cx.focus_handle(),
-                view,
-            })
-        })
+fn is_a_tab_stop(
+    control: &FocusHandle,
+    window: &mut Window,
+    cx: &App,
+) -> bool {
+    let focused = window.focused(cx);
+    window.focus(control);
+    window.focus_next();
+    window.focus_prev();
+    let came_back = control.is_focused(window);
+    match focused {
+        Some(focused) => window.focus(&focused),
+        None => window.blur(),
     }
-
-    #[gpui::test]
-    fn a_control_that_goes_leaves_its_place_to_what_stands_there(cx: &mut TestAppContext) {
-        let [add, first, second, last, new] = &controls::<5>(cx);
-        let [elsewhere] = &controls::<1>(cx);
-        let before = [add, first, second, last, elsewhere].map(Clone::clone);
-        let cases: [(&DrawnControl, &[&DrawnControl], Option<&DrawnControl>); 8] = [
-            (second, &[add, first, second, last], Some(second)),
-            (second, &[add, first, last, elsewhere], Some(last)),
-            (second, &[add, last, elsewhere], Some(last)),
-            (last, &[add, first, second, elsewhere], Some(second)),
-            (last, &[add, elsewhere], Some(add)),
-            (first, &[add, new, elsewhere], Some(new)),
-            (add, &[new, first, elsewhere], Some(new)),
-            (first, &[elsewhere], None),
-        ];
-        for (index, (gone, now, expected)) in cases.into_iter().enumerate() {
-            let now: Vec<DrawnControl> = now.iter().copied().cloned().collect();
-            let place = KeyboardPlace::of(gone.focus.clone(), &before);
-            let expected = expected.map(|control| control.focus.clone());
-            assert_eq!(place.has_now(&now), expected, "case {index}");
-        }
-    }
+    came_back
 }

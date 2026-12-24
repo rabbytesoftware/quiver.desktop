@@ -1,17 +1,21 @@
+use std::rc::Rc;
+
 use gpui::prelude::*;
 use gpui::{
-    div, px, transparent_black, AnyElement, App, Div, ElementId, FocusHandle, FontWeight, Hsla,
-    Interactivity, SharedString, Stateful, StatefulInteractiveElement, Window,
+    div, px, transparent_black, AnyElement, App, ClickEvent, Div, ElementId, FocusHandle,
+    FontWeight, Hsla, Interactivity, SharedString, Stateful, StatefulInteractiveElement, Window,
 };
 use quiver_theme::{FontFamily, Radius};
 
-use crate::keyboard::drawn_controls::control_drawn;
+use crate::keyboard::keyboards::control_drawn;
+use crate::keyboard::presses::clicked;
 use crate::sidebar::rows::drop_line::DropLine;
 use crate::sidebar::rows::row_look::{hover_wash, RowLook};
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
+use crate::style::pressable::ClickFn;
 use crate::style::reveal::revealed;
 
 const HEIGHT: f32 = 36.0;
@@ -45,6 +49,7 @@ pub struct TreeRow {
     is_marked: bool,
     is_still: bool,
     focus: Option<FocusHandle>,
+    on_click: Option<ClickFn>,
 }
 
 impl TreeRow {
@@ -71,6 +76,7 @@ impl TreeRow {
             is_marked: false,
             is_still: false,
             focus: None,
+            on_click: None,
         }
     }
 
@@ -143,6 +149,14 @@ impl TreeRow {
         is_still: bool,
     ) -> Self {
         self.is_still = is_still;
+        self
+    }
+
+    pub fn on_click(
+        mut self,
+        act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_click = Some(Rc::new(act));
         self
     }
 
@@ -228,6 +242,7 @@ impl RenderOnce for TreeRow {
                     .tab_stop(true)
                     .no_pointer_focus()
             })
+            .when_some(self.on_click, |row, act| clicked(row, &focus, act))
             .when(look == RowLook::Carried, |row| {
                 row.w(px(CARRIED_WIDTH)).m_0()
             })
