@@ -237,3 +237,26 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - On Linux a `blob:` download starts as a page load. wry's navigation handler can only allow or refuse one, so Quiver
   answers WebKitGTK's `decide-policy` itself and turns a page's own `blob:` into a download.
 - Quiver could fetch a file from the arrow's own address itself where WebKit can't. That isn't built.
+
+## 2026-12-24 — A remote Core that moved from http to https
+
+- Before Quiver sends anything secret to an `http` or `tcp` remote, it asks `<address>/v0/health` without a token and
+  without following a redirect. That happens when a remote is added, before the pairing code is sent, and at every
+  switch to a saved one, before its token is sent. `settled_address` in `quiver-core-client/src/remote/address.rs`
+  decides.
+- One answer moves a remote: a 301, 302, 307 or 308 to the same address over https. The host and the path must be the
+  same. The port is 443 when the old address had the default one, else the same port. Then the health check must
+  succeed over https with a valid certificate. The https address is used and saved before the token goes out, and
+  nothing brings it back to http.
+- Everything else ends there: no answer, an error, a redirect to another place, a bad certificate. Nothing secret was
+  sent, a saved address stays as it was, and the connection in use stays in use. So a remote saved with an `http`
+  address that can't be reached is no longer switched to and shown as disconnected.
+- https is never tried without a redirect. A Core that answers over http without one stays on http, as before.
+- What a person sees when the certificate isn't valid: in the dialog for a new remote "Couldn't reach that address.
+  Check the URL and try again.", and no field for the code. At a switch the toast "Couldn't switch to <name>". The
+  reason is in the log only.
+- The tests run a server that speaks http and https on one port, with a certificate from an authority made for the
+  test. `web_client` trusts that authority in this crate's tests only. The check of the certificate stays on.
+- `drain_request` reads a whole request before a test server answers. A socket closed with unread data is reset, and on
+  Windows the client then loses the answer.
+- A pairing code is redeemed without a token, because the token it returns is the only one there will be.
