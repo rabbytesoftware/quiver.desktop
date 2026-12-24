@@ -2,18 +2,19 @@
 //! soon as a query is committed) and Lane B (a provider discovery pass, started after stillness or
 //! on Enter and streamed back), merged into the [`SearchStore`].
 
+mod control;
+mod local_lane;
+mod network_lane;
+
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tokio::task::AbortHandle;
 
+use self::control::Control;
 use super::search::{SearchJob, SearchStore};
-use crate::core_api::{CloseInfo, CoreApi, CoreApiExt, CoreStream, Method, StreamEvent};
-use crate::dto::search::{
-    to_discovery_summary, to_search_entry, DiscoverRequestDto, DiscoveryJobDto,
-    DiscoveryJobStartedDto, SearchResultDto,
-};
+use crate::core_api::{CloseInfo, CoreApi, CoreApiExt};
+use crate::dto::search::{to_discovery_summary, DiscoveryJobDto};
 use crate::namespace::encode_uri_component;
 use crate::search::SearchAsk;
 
@@ -37,21 +38,6 @@ pub trait PlatformSource: Send + Sync {
 /// Neither lane is ever called with a blank query -- core 400s on Lane A, and the mock trims first.
 fn is_blank(q: &str) -> bool {
     q.trim().is_empty()
-}
-
-#[derive(Default)]
-struct Control {
-    ask: SearchAsk,
-    idle: Option<AbortHandle>,
-    safety: Option<AbortHandle>,
-    socket: Option<(u64, AbortHandle)>,
-    next_socket: u64,
-    // Two lifetimes, two counters: a query change invalidates the local fetch AND the pass, but
-    // submit invalidates only the pass -- collapsing these into one counter is what let submit
-    // discard a local fetch still wanted.
-    query_generation: u64,
-    pass_generation: u64,
-    disposed: bool,
 }
 
 struct Shared {
@@ -104,7 +90,6 @@ impl SearchController {
         }
     }
 
-    /// Enter: fire the pass now.
     pub fn submit(&self) {
         let generation = {
             let mut c = self.shared.ctl();
@@ -125,42 +110,6 @@ impl SearchController {
             c.disposed = true;
         }
         self.shared.store.clear();
-    }
-}
-
-impl Control {
-    fn clear_idle(&mut self) {
-        if let Some(h) = self.idle.take() {
-            h.abort();
-        }
-    }
-
-    /// Closing the socket is the cancel -- there is no cancel endpoint (spec 1.3).
-    fn stop_pass(&mut self) {
-        if let Some(h) = self.safety.take() {
-            h.abort();
-        }
-        if let Some((_, h)) = self.socket.take() {
-            h.abort();
-        }
-    }
-
-    fn cancel_pass(&mut self) {
-        self.pass_generation += 1;
-        self.clear_idle();
-        self.stop_pass();
-    }
-
-    fn cancel_all(&mut self) {
-        self.query_generation += 1;
-        self.cancel_pass();
-    }
-
-    fn is_current(
-        &self,
-        generation: u64,
-    ) -> bool {
-        !self.disposed && self.pass_generation == generation
     }
 }
 
@@ -205,58 +154,6 @@ impl Shared {
         self.platform
             .get_or_init(|| self.platform_source.platform())
             .await
-    }
-
-    async fn local_path(&self) -> String {
-        let os = encode_uri_component(self.platform().await);
-        let ask = self.ask();
-        let words = encode_uri_component(&ask.words);
-        let extends = ask
-            .extends
-            .map(|app| format!("&extends={}", encode_uri_component(&app)))
-            .unwrap_or_default();
-        format!("/v0/search?q={words}&limit={SEARCH_LIMIT}&os={os}{extends}")
-    }
-
-    async fn run_local(
-        self: Arc<Self>,
-        generation: u64,
-    ) {
-        if is_blank(&self.ask().words) {
-            return;
-        }
-        let path = self.local_path().await;
-        let result = self.api.get::<Vec<SearchResultDto>>(&path).await;
-        if !self.query_is_current(generation) {
-            return;
-        }
-        match result {
-            Ok(found) => {
-                self.store.record_marks(&found);
-                self.store
-                    .set_local(found.into_iter().map(to_search_entry).collect());
-            }
-            Err(_) => self.store.set_local_error(),
-        }
-    }
-
-    async fn requery(
-        self: Arc<Self>,
-        generation: u64,
-    ) {
-        let path = self.local_path().await;
-        let result = self.api.get::<Vec<SearchResultDto>>(&path).await;
-        if !self.is_current(generation) {
-            return;
-        }
-        match result {
-            Ok(found) => {
-                self.store.record_marks(&found);
-                self.store
-                    .settle(found.into_iter().map(to_search_entry).collect());
-            }
-            Err(_) => self.store.settle_failed(),
-        }
     }
 
     fn arm(self: &Arc<Self>) {
@@ -304,24 +201,6 @@ impl Shared {
         self.connect(generation, path, os, 0);
     }
 
-    async fn ask_the_network(
-        &self,
-        ask: SearchAsk,
-    ) -> Option<DiscoveryJobStartedDto> {
-        let request = serde_json::to_value(DiscoverRequestDto {
-            q: ask.words,
-            extends: ask.extends,
-            extension_type: None,
-        })
-        .ok()?;
-        let answer = self
-            .api
-            .request(Method::Post, "/v0/search/discover", Some(request))
-            .await
-            .ok()?;
-        serde_json::from_value(answer.data?).ok()
-    }
-
     fn connect(
         self: &Arc<Self>,
         generation: u64,
@@ -356,34 +235,6 @@ impl Shared {
         };
         self.on_close(generation, id, path, os, reconnects, close)
             .await;
-    }
-
-    async fn read_until_closed(
-        &self,
-        generation: u64,
-        mut stream: Box<dyn CoreStream>,
-    ) -> Option<CloseInfo> {
-        loop {
-            match stream.next().await {
-                StreamEvent::Message(text) => self.receive(generation, &text),
-                StreamEvent::Closed(info) => return info,
-            }
-        }
-    }
-
-    fn receive(
-        &self,
-        generation: u64,
-        text: &str,
-    ) {
-        if !self.is_current(generation) {
-            return;
-        }
-        let Ok(found) = serde_json::from_str::<SearchResultDto>(text) else {
-            return;
-        };
-        self.store.record_marks(std::slice::from_ref(&found));
-        self.store.receive(to_search_entry(found));
     }
 
     async fn on_close(
