@@ -133,3 +133,6 @@ When the whole run has ended, before FINISHED, read the note of 21:37Z above aga
 6. `tell_when_announced` (services/backend.rs) has no test.
 7. support/arrows.rs, support/core_update.rs and quiver-e2e/src/protocol.rs: one type in each file.
 FINISHED with the hash, the scenarios you touched run ten times each.
+
+## 22:45Z
+One run for the joining session, which has no Core: take claude/atlantis-join at b810579e in a worktree of its own (with your 13b77cbe merged there only as far as the scenarios need it, not pushed to its branch), and run arrow_apps and arrow_window 25 times each. The question is whether `BadWindow` or any other X error still ends Quiver, now that the windows' part is joined. Write per scenario how many runs passed, and for each that failed its message, the last lines of the app's log and which step it was. Bound every long command with a timeout and keep looking for notes meanwhile. The seven points of before go on; if both can't run at once, this run goes first.
