@@ -1,5 +1,5 @@
-WORKING 49 50
-2026-12-24T20:42:47Z
+WORKING 49 50 done 89513f4e, checks
+2026-12-24T20:44:27Z
 
 # Report
 
@@ -83,13 +83,18 @@ What was written for 13 (`cb4e350a`) and for the way of 19:07Z (`3ad157bc`) is o
 - 47: `CardGrid` always draws its first and last card. Tested with two grids and a button before and after them, from far away in both directions, with an empty grid and with one card.
 - 48: the same for the tree of the sidebar. The test that a long library draws only what is near now allows the last card.
 
-## Checks on 6fda2fe6
+**After the notes of 20:42Z** (tests only, up to `89513f4e`)
+- 49: the test also asserts that the rail's holder isn't that of the whole window, which it takes from the sidebar's grip.
+- 50: a toast is pinned in the test, so the order is seen.
+- Each mend was taken out once: without the rail's place the first test fails, without the order of the window's place the second does.
+
+## Checks on 89513f4e
 - `cargo fmt --all --check`: passed
 - `xvfb-run -a cargo test --workspace --no-fail-fast`: 2775 passed, 0 failed, 1 ignored
 - `cargo clippy --workspace --all-targets -- -D warnings`: passed
 - `cargo xtask check-layout`, `check-deps`, `check-ids`: passed
 - `cargo check --workspace --tests --target x86_64-pc-windows-msvc`, with stand-ins for the C tools: passed
-- 23 to 31 were read by somebody who wrote nothing. Mended after it: the card known by its place in the list, and a type in a file with another name. A second reading of that change found no fault. What came after 5f001728 (41 to 48) was read by nobody else yet.
+- 23 to 31 were read by somebody who wrote nothing. Mended after it: the card known by its place in the list, and a type in a file with another name. A second reading of that change found no fault. What came after 5f001728 was read by the two reviews up to 6fda2fe6.
 - At `d92cc3d2` clippy refused a type in a test; it is mended since `6fda2fe6`.
 - At `5bda7778` `check-layout` failed (a test file over 500 lines); it is mended since `788ea58f`.
 
