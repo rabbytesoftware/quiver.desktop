@@ -31,7 +31,8 @@ pub(crate) async fn settled_address(
     if is_https(&web_address(address)) {
         return Ok(address.to_owned());
     }
-    if !https_only.holds(address) && stays_on_http(address).await? {
+    let stays = !https_only.holds(address) && stays_on_http(address).await?;
+    if stays && !https_only.holds(address) {
         return Ok(address.to_owned());
     }
     https_only.learn(address);
@@ -96,6 +97,8 @@ fn must_be_well(answer: &Response) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
     use crate::remote::testing::{moved_to_https, ok, redirect, Seen, TwoWayCore};
     use crate::transport::http::test_authority::{TestAuthority, KNOWN};
@@ -270,6 +273,20 @@ mod tests {
             (SECURE, "/another/v0/health"),
         ];
         assert_eq!(asked_for(&core.seen()), wanted);
+    }
+
+    #[tokio::test]
+    async fn what_is_learnt_while_an_address_is_asked_about_counts_for_it() {
+        let _serialised = crate::SOCKET_TESTS.lock().await;
+        let https_only = Arc::new(HttpsOnly::default());
+        let learning = Arc::clone(&https_only);
+        let core = TwoWayCore::start(&KNOWN, move |seen| {
+            learning.learn(&format!("http://{}", seen.host()));
+            ok("{}")
+        })
+        .await;
+        let settled = settled_address(&core.address(PLAIN), &https_only).await;
+        assert_eq!(settled.unwrap(), core.address(SECURE));
     }
 
     #[tokio::test]

@@ -256,7 +256,6 @@ impl LocalSetup {
         local_config(&self.checkout)
     }
 
-    /// A connection manager on the local connection, not started, with in-memory stores.
     pub fn manager(&self) -> (Arc<ConnectionManager>, Arc<ChannelEvents>) {
         let events = Arc::new(ChannelEvents::new());
         let manager = ConnectionManager::new(ManagerDeps {

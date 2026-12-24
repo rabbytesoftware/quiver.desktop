@@ -134,7 +134,6 @@ impl WsSession {
     }
 }
 
-/// Owns one daemon socket until either side ends it.
 async fn run_socket(
     upstream: Arc<dyn ArrowUpstream>,
     target: String,
