@@ -17,3 +17,12 @@ P15 An installed arrow that runs and has an update offers no Update anywhere (se
 
 ## 17:39Z
 Q5 A name on a banner still breaks one word per line at 22f55a91 ("E2E Needs Tool", "E2E Broken": the arrow's own page, window 1200x775). Likely, not proven: quiver-ui/src/tiles/large/large_card.rs, title(): a child with min_w_0 and without flex_1; text/wrapped_text.rs, offered(), answers MinContent with the longest word. A name breaks only when the line is full, at every width; test it in the banner's own layout, with those two names, at 800, 1200 and 1440.
+
+## 18:23Z
+Both questions on 9281bf75 are answered, and three points stay. Every fault gets fixed, with a test.
+1. settings_section.rs:64: yes, an arrow that was installed as a dependency shows the section Version when it has an update.
+2. notice/of_job.rs:28: yes, when there is a reason of the program itself, leave Core's sentence out, so the reason fits at 800.
+3. The test of the settings dialog that hangs now and then (2 of 150 runs, also on ae922335; seen once: a_draft_stays_behind_when_another_version_is_shown): find the cause. If the app can hang the same way, it is the app that gets mended.
+4. The notice on the page takes one line, not two rows, at 800 and 1440.
+5. A failed job whose arrow has no row in the library shows the program's own reason on Downloads too, when Core gave one.
+A review of 9281bf75 is being read meanwhile; its points may follow.
