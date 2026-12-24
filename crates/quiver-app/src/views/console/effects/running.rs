@@ -38,7 +38,10 @@ impl ConsoleDock {
                     let _on_the_runtime = runtime.enter();
                     running.start(exec_id(run), transport, line, Lines(frames), EXEC_DEADLINE);
                 }
-                Err(err) => log::warn!("a command of the console could not be started: {err}"),
+                Err(err) => {
+                    log::warn!("a command of the console could not be started: {err}");
+                    drop(frames);
+                }
             }
             show_output(run, arriving, dock, cx).await;
         });
