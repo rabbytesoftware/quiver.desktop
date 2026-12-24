@@ -7,7 +7,7 @@ use gpui::{
 };
 use quiver_theme::{FontFamily, Radius};
 
-use crate::presses::clicked;
+use crate::presses::{clicked, forget_a_press_on};
 use crate::sidebar::rows::drop_line::DropLine;
 use crate::sidebar::rows::row_look::{hover_wash, RowLook};
 use crate::sidebar::rows::row_title::RowTitle;
@@ -202,6 +202,9 @@ impl RenderOnce for TreeRow {
             ring.element().child(revealed)
         });
         note_the_holder(&self.id, &focus, window, cx);
+        if !focus.is_focused(window) {
+            forget_a_press_on(&focus, cx);
+        }
         let hovered = window.use_keyed_state(child_id(&self.id, "hovered"), cx, |_, _| false);
         let is_reached = *hovered.read(cx) || focus.contains_focused(window, cx);
         let shows_trailing = self.shows_trailing_at_rest() || is_reached;

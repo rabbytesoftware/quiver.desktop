@@ -12,7 +12,7 @@ use quiver_state::settings::preferences::save_build_indicator;
 use quiver_state::settings::SettingsTab;
 use quiver_state::shell::{SidebarPresence, SidebarSide};
 use quiver_state::sidebar::OverviewEvent;
-use quiver_ui::WantedMotion;
+use quiver_ui::{CameFrom, WantedMotion};
 
 use super::testing::{Opened, HEIGHT, HERE, LAB, OF_HERE, OF_LAB, OPENING};
 use crate::model::{build_indicator, close_modal, AppModel, Route};
@@ -415,12 +415,17 @@ fn the_tab_of_a_removed_host_leaves_the_keyboard_to_the_rail(cx: &mut TestAppCon
     let nas = tab_of(&opened, NAS);
     opened.cx.update(|window, _| window.focus(&nas));
     opened.cx.run_until_parked();
+    let rail = opened
+        .cx
+        .update(|window, cx| CameFrom::now(window, cx)?.place(cx));
+    assert!(rail.is_some());
     drop(nas);
     opened.app.read_with(opened.cx, |app, _| {
         let hosts = vec![local_connection(), remote(LAB, "Home Lab")];
         app.services.connections.set_from_event(hosts, HERE);
     });
     opened.cx.run_until_parked();
+    assert_eq!(opened.cx.update(|window, cx| window.focused(cx)), rail);
     tap("enter", opened.cx);
     tap("enter", opened.cx);
     assert_eq!(opened.switches(), 0);

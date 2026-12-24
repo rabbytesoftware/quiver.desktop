@@ -850,3 +850,8 @@ These used to be comments:
   counts as new presses.
 - A list that draws only what is in view also draws the row or card with the keyboard and the ones beside it, in the
   order of the list. So it keeps the keyboard while the list scrolls, and Tab goes on from it.
+  The first and the last are always drawn too, so Tab and Shift+Tab get into a list whose ends are out of view.
+- The place around the whole window can't know where in the window its control stood. Tab goes from it to the first
+  control of the window, and Shift+Tab to the last.
+- A press is over when its control loses the keyboard or the window loses the focus, for its release then comes up
+  somewhere else.

@@ -52,3 +52,40 @@ fn an_enter_that_answered_a_question_of_the_mouse_presses_nothing(cx: &mut TestA
     release_alone(cx);
     assert_eq!(*heard.0.borrow(), ["other", "question"]);
 }
+
+#[gpui::test]
+fn a_press_whose_release_went_elsewhere_is_over(cx: &mut TestAppContext) {
+    let leaves: [fn(&mut VisualTestContext); 2] = [
+        |cx| {
+            cx.deactivate_window();
+            cx.update(|window, _| window.activate_window());
+        },
+        |cx| {
+            cx.update(|window, _| window.focus_next());
+            cx.run_until_parked();
+            cx.update(|window, _| window.focus_prev());
+        },
+    ];
+    for (way, leave) in leaves.into_iter().enumerate() {
+        let (heard, cx) = shown(cx);
+        cx.update(|window, _| window.focus_next());
+        cx.simulate_keystrokes("enter");
+        leave(cx);
+        cx.run_until_parked();
+        release_alone(cx);
+        assert_eq!(*heard.0.borrow(), [""; 0], "{way}");
+        tap(cx, "enter");
+        assert_eq!(*heard.0.borrow(), ["other"], "{way}");
+    }
+}
+
+#[gpui::test]
+fn a_release_with_another_key_held_ends_the_press_too(cx: &mut TestAppContext) {
+    let (heard, cx) = shown(cx);
+    cx.update(|window, _| window.focus_next());
+    cx.simulate_keystrokes("enter");
+    let keystroke = Keystroke::parse("shift-enter").unwrap();
+    cx.simulate_event(KeyUpEvent { keystroke });
+    release_alone(cx);
+    assert_eq!(*heard.0.borrow(), [""; 0]);
+}

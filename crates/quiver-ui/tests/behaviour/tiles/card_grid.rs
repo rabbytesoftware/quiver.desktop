@@ -1,3 +1,5 @@
+mod two_grids;
+
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -7,8 +9,9 @@ use gpui::{
     div, point, px, Context, ElementId, ScrollDelta, ScrollWheelEvent, SharedString,
     TestAppContext, VisualTestContext, Window,
 };
-use quiver_ui::{CardGrid, ScrollArea, Tile, TileArt, UnloadedTile};
+use quiver_ui::{is_the_holder, CardGrid, ScrollArea, Tile, TileArt, UnloadedTile};
 
+use self::two_grids::{id_in, TwoGrids};
 use crate::{focus_first, open};
 
 const COUNT: usize = 400;
@@ -83,7 +86,7 @@ fn the_keyboard_walks_down_the_list_and_the_page_follows(cx: &mut TestAppContext
     }
     let built = host.read_with(cx, |host, _| host.built.borrow().clone());
     assert!(built.contains(&40), "{built:?}");
-    assert!(!built.contains(&0), "{built:?}");
+    assert!(!built.contains(&COLUMNS), "{built:?}");
 }
 
 fn scroll(
@@ -158,5 +161,74 @@ fn a_card_out_of_view_keeps_its_place_in_the_order_of_tab(cx: &mut TestAppContex
             let reached = cx.update(|window, cx| window.focused(cx));
             assert_eq!(reached, beside, "{card}");
         }
+    }
+}
+
+fn reached(
+    counts: [usize; 2],
+    cx: &mut VisualTestContext,
+) -> Option<(usize, usize)> {
+    cx.run_until_parked();
+    let mut cards = (0..2).flat_map(|grid| (0..counts[grid]).map(move |card| (grid, card)));
+    cx.update(|_, cx| cards.find(|(grid, card)| is_the_holder(&id_in(*grid, *card).into(), cx)))
+}
+
+fn go(
+    step: fn(&mut Window),
+    times: usize,
+    cx: &mut VisualTestContext,
+) {
+    for _ in 0..times {
+        cx.update(|window, _| step(window));
+        cx.run_until_parked();
+    }
+}
+
+#[gpui::test]
+fn tab_goes_into_a_grid_and_across_to_the_next_one_from_far_away(cx: &mut TestAppContext) {
+    const MANY: usize = 60;
+    const AWAY: f32 = 9000.0;
+    let (next, previous): (fn(&mut Window), fn(&mut Window)) =
+        (Window::focus_next, Window::focus_prev);
+    let counts = [MANY, MANY];
+    let (_, cx) = open(cx, move |_, _| TwoGrids(counts));
+    cx.update(|window, _| window.activate_window());
+    focus_first(cx);
+    scroll(-AWAY, cx);
+    go(next, 1, cx);
+    assert_eq!(reached(counts, cx), Some((0, 0)), "in from above");
+    go(previous, 2, cx);
+    scroll(AWAY, cx);
+    go(previous, 1, cx);
+    assert_eq!(reached(counts, cx), Some((1, MANY - 1)), "in from below");
+    go(previous, MANY - 1, cx);
+    assert_eq!(reached(counts, cx), Some((1, 0)));
+    for by in [AWAY, -AWAY] {
+        scroll(by, cx);
+        go(previous, 1, cx);
+        assert_eq!(reached(counts, cx), Some((0, MANY - 1)), "up, {by}");
+        scroll(by, cx);
+        go(next, 1, cx);
+        assert_eq!(reached(counts, cx), Some((1, 0)), "down, {by}");
+    }
+}
+
+#[gpui::test]
+fn an_empty_grid_is_passed_over_and_a_single_card_is_reached_once(cx: &mut TestAppContext) {
+    for (counts, wanted) in [
+        ([0, 0], vec![]),
+        ([0, 1], vec![(1, 0)]),
+        ([1, 0], vec![(0, 0)]),
+        ([1, 2], vec![(0, 0), (1, 0), (1, 1)]),
+    ] {
+        let (_, cx) = open(cx, move |_, _| TwoGrids(counts));
+        cx.update(|window, _| window.activate_window());
+        focus_first(cx);
+        for card in wanted {
+            go(Window::focus_next, 1, cx);
+            assert_eq!(reached(counts, cx), Some(card), "{counts:?}");
+        }
+        go(Window::focus_next, 1, cx);
+        assert_eq!(reached(counts, cx), None, "after both, {counts:?}");
     }
 }

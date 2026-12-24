@@ -12,13 +12,13 @@ pub(super) struct RowsInView {
     at: f32,
     skipped: f32,
     drawn: Vec<AnyElement>,
-    around_the_holder: Option<Band>,
+    always_drawn: [Option<Band>; 3],
 }
 
 impl RowsInView {
     pub(super) fn new(
         scroll: &ScrollHandle,
-        around_the_holder: Option<Band>,
+        always_drawn: [Option<Band>; 3],
         window: &Window,
     ) -> Self {
         let from = -f32::from(scroll.offset().y);
@@ -32,7 +32,7 @@ impl RowsInView {
             at: 0.0,
             skipped: 0.0,
             drawn: Vec::new(),
-            around_the_holder,
+            always_drawn,
         }
     }
 
@@ -51,11 +51,11 @@ impl RowsInView {
     ) {
         let (top, height) = (self.at, count as f32 * TreeRow::PITCH);
         self.at += height;
-        let is_beside_the_holder = self
-            .around_the_holder
-            .is_some_and(|(from, to)| self.at > from && top < to);
+        let bottom = self.at;
+        let is_in = |(from, to): &Band| bottom > *from && top < *to;
+        let is_always_drawn = self.always_drawn.iter().flatten().any(is_in);
         let is_out_of_view = self.at < self.from || top > self.to;
-        if is_out_of_view && !is_beside_the_holder {
+        if is_out_of_view && !is_always_drawn {
             self.skipped += height;
             return;
         }
@@ -107,7 +107,7 @@ mod tests {
             at: 0.0,
             skipped: 0.0,
             drawn: Vec::new(),
-            around_the_holder,
+            always_drawn: [around_the_holder, None, None],
         };
         let drawn = RefCell::new(Vec::new());
         for row in 0..ROWS {

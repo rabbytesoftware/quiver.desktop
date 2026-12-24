@@ -155,7 +155,7 @@ impl Render for AppShell {
         self.follow_keyboard(window, cx);
         self.follow_toast(window, cx);
         let frame = self.frame(page, window, cx);
-        let frame = frame.keeps_place(WHOLE, window, cx);
+        let frame = frame.keeps_place(WHOLE, window, cx).before_every_group();
         let app = self.app.read(cx);
         let root = div()
             .size_full()

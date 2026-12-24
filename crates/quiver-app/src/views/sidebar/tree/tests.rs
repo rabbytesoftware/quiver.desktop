@@ -2,6 +2,7 @@ use gpui::{
     point, px, size, Entity, Modifiers, MouseDownEvent, MouseUpEvent, ScrollDelta,
     ScrollWheelEvent, TestAppContext, VisualTestContext,
 };
+use quiver_state::domain::ConnectionStatus;
 use quiver_state::library::placement::{Dragged, Landing};
 use quiver_state::library::tree::LibraryTree;
 
@@ -249,6 +250,68 @@ fn a_row_that_is_scrolled_out_of_view_keeps_its_place_in_the_order(cx: &mut Test
             app.read_with(cx, |app, _| assert_eq!(app.route(), &page, "{by} {keys}"));
         }
     }
+}
+
+#[gpui::test]
+fn tab_goes_into_the_tree_at_its_first_and_its_last_row_from_far_away(cx: &mut TestAppContext) {
+    const ROWS: usize = 200;
+    const AWAY: f32 = 4000.0;
+    cx.update(crate::menu::install);
+    let names: Vec<String> = (0..ROWS)
+        .map(|row| format!("github.com/long/{row}"))
+        .collect();
+    let (app, sidebar, cx) = open(cx);
+    cx.simulate_resize(size(px(300.0), px(500.0)));
+    with_rows(&app, &names, cx);
+    cx.update(|window, cx| {
+        sidebar.update(cx, |sidebar, cx| sidebar.name_folder(FOLDER, window, cx));
+    });
+    cx.run_until_parked();
+    tap("enter", cx);
+    tap("shift-tab", cx);
+    scroll(-AWAY, &sidebar, cx);
+    let was_open = is_open(&app, cx);
+    tap("tab", cx);
+    tap("enter", cx);
+    assert_ne!(is_open(&app, cx), was_open, "the folder is the first row");
+    (0..=ROWS).for_each(|_| tap("tab", cx));
+    scroll(AWAY, &sidebar, cx);
+    tap("shift-tab", cx);
+    tap("enter", cx);
+    let last = Route::arrow(&names[ROWS - 1]);
+    app.read_with(cx, |app, _| assert_eq!(app.route(), &last));
+}
+
+#[gpui::test]
+fn retry_keeps_the_keyboard_while_the_tree_is_scrolled(cx: &mut TestAppContext) {
+    const ROWS: usize = 200;
+    cx.update(crate::menu::install);
+    let names: Vec<String> = (0..ROWS)
+        .map(|row| format!("github.com/long/{row}"))
+        .collect();
+    let (app, sidebar, cx) = open(cx);
+    cx.simulate_resize(size(px(300.0), px(500.0)));
+    with_rows(&app, &names, cx);
+    app.read_with(cx, |app, _| {
+        let status = &app.services.status;
+        status.set_status(ConnectionStatus::Disconnected);
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        sidebar.update(cx, |sidebar, cx| sidebar.name_folder(FOLDER, window, cx));
+    });
+    cx.run_until_parked();
+    tap("enter", cx);
+    tap("shift-tab", cx);
+    let retry = cx.update(|window, cx| window.focused(cx));
+    let is_told = sidebar.read_with(cx, |sidebar, _| sidebar.library.list.is_unreachable);
+    assert!(is_told && cx.debug_bounds("sidebar.notice.retry").is_some());
+    scroll(-4000.0, &sidebar, cx);
+    assert_eq!(cx.update(|window, cx| window.focused(cx)), retry);
+    let was_open = is_open(&app, cx);
+    tap("tab", cx);
+    tap("enter", cx);
+    assert_ne!(is_open(&app, cx), was_open, "the folder is the next row");
 }
 
 fn is_open(

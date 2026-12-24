@@ -82,7 +82,7 @@ fn rows_of(
     window: &Window,
     cx: &Context<Sidebar>,
 ) -> Vec<AnyElement> {
-    let mut rows = RowsInView::new(&library.scroll, around_the_holder(library, cx), window);
+    let mut rows = RowsInView::new(&library.scroll, always_drawn(library, cx), window);
     if library.list.is_unreachable {
         rows.add(1, || vec![unreachable(drawn, cx).into_any_element()]);
     }
@@ -95,23 +95,28 @@ fn rows_of(
     rows.finish()
 }
 
-fn around_the_holder(
+fn always_drawn(
     library: &Library,
     cx: &App,
-) -> Option<Band> {
-    let mut top = match library.list.is_unreachable {
-        true => TreeRow::PITCH,
-        false => 0.0,
-    };
+) -> [Option<Band>; 3] {
+    let is_told = usize::from(library.list.is_unreachable);
+    let is_empty = usize::from(library.list.rows.is_empty());
+    let above = std::iter::repeat_n((false, 1), is_told + is_empty);
     let rows = library.list.rows.iter();
-    for (has_the_keyboard, count) in rows.flat_map(|row| holders_in(row, cx)) {
+    let rows = above.chain(rows.flat_map(|row| holders_in(row, cx)));
+    let (mut top, mut holder) = (0.0, None);
+    for (has_the_keyboard, count) in rows {
         let bottom = top + count as f32 * TreeRow::PITCH;
-        if has_the_keyboard {
-            return Some((top - HALF_A_ROW, bottom + HALF_A_ROW));
-        }
+        holder = holder.or(has_the_keyboard.then_some((top, bottom)));
         top = bottom;
     }
-    None
+    let first = (0.0, TreeRow::PITCH);
+    let last = (top - TreeRow::PITCH, top);
+    [Some(first), holder, Some(last)].map(|row| row.map(with_the_rows_beside))
+}
+
+fn with_the_rows_beside((top, bottom): Band) -> Band {
+    (top - HALF_A_ROW, bottom + HALF_A_ROW)
 }
 
 fn holders_in(

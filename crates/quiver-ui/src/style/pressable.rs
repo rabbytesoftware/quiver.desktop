@@ -3,7 +3,7 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use gpui::{div, App, ClickEvent, Div, ElementId, FocusHandle, Stateful, Window};
 
-use crate::presses::clicked;
+use crate::presses::{clicked, forget_a_press_on};
 use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::focus_ring::FocusRing;
 use crate::style::reveal::revealed;
@@ -51,6 +51,9 @@ impl Pressable {
             .relative()
             .flex_none();
         let element = in_order(element, focus, self.enabled);
+        if !self.enabled || !focus.is_focused(window) {
+            forget_a_press_on(focus, cx);
+        }
         let ring = focus.is_focused(window).then(|| {
             let revealed = revealed(&key, window, cx);
             self.ring.element().child(revealed)

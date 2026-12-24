@@ -12,6 +12,7 @@ pub struct PlaceNode {
     pub place: Entity<TabPlace>,
     pub container: AnyElement,
     pub holder: Option<AnyElement>,
+    pub order: isize,
 }
 
 impl IntoElement for PlaceNode {
@@ -58,7 +59,10 @@ impl Element for PlaceNode {
         window.set_focus_handle(&around, cx);
         self.place
             .update(cx, |place, cx| place.record_drawing(window, cx));
-        let mut holder = div().size_0().track_focus(&holder).into_any_element();
+        let mut holder = div()
+            .size_0()
+            .track_focus(&holder.tab_index(self.order))
+            .into_any_element();
         holder.prepaint_as_root(bounds.origin, AvailableSpace::min_size(), window, cx);
         self.holder = Some(holder);
         self.container.prepaint(window, cx);

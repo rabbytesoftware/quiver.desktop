@@ -38,7 +38,7 @@ impl CameFrom {
             .or_else(|| Some(place.holder.clone()))
     }
 
-    pub(crate) fn place(
+    pub fn place(
         &self,
         cx: &App,
     ) -> Option<FocusHandle> {

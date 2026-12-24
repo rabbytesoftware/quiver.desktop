@@ -76,6 +76,8 @@ impl CardGrid {
         let last = row_at(view.bottom()) + ROWS_AROUND;
         let end = self.count.min((last + 1) * columns);
         let mut cards: BTreeSet<usize> = ((first * columns).min(end)..end).collect();
+        cards.extend((0..self.count).next());
+        cards.extend((0..self.count).next_back());
         if let Some(holder) = self.holder(&cards, cx) {
             let after = self.count.min(holder + BESIDE_THE_HOLDER + 1);
             cards.extend(holder.saturating_sub(BESIDE_THE_HOLDER)..after);
