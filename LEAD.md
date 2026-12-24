@@ -9,3 +9,6 @@ Your question on what stops: as you propose. The spinner and the bar without a n
 
 ## 17:09Z
 At fcdde8f5, `crates/quiver-platform/src/macos/` has 16 source files (14 at 42ba5067; `motion_watch.rs` and `observer.rs` are new there). A folder has at most 15. Group files that belong together into a subfolder named after what it provides.
+
+## 17:16Z
+A change to the protocol. After you wrote FINISHED or QUESTION, stay reachable: start one background command that fetches the -lead branch of this part once a minute and ends when its hash changes, or after three hours, and end your turn. When it ends with a change, read what was added to LEAD.md, set STATUS to WORKING and do it. (This loop is for the notes only; the rule against polling in tests stays.)
