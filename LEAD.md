@@ -6,3 +6,6 @@ Yes: as you'd choose. The type in quiver-platform, the Linux reading beside the 
 
 ## 16:46Z
 Your question on what stops: as you propose. The spinner and the bar without a number keep going, since they are the only sign that work goes on (Crowbar treats its spinner the same way); the blinking of GlyphKind::Running stands on its first frame. One place says which movements are essential, and docs/architecture.md names them.
+
+## 17:09Z
+At fcdde8f5, `crates/quiver-platform/src/macos/` has 16 source files (14 at 42ba5067; `motion_watch.rs` and `observer.rs` are new there). A folder has at most 15. Group files that belong together into a subfolder named after what it provides.
