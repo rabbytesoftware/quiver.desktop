@@ -21,3 +21,11 @@ When a stage is checked or done, STATUS.md also holds the results of its checks 
 
 ## 17:16Z
 A change to the protocol. After you wrote FINISHED or QUESTION, stay reachable: start one background command that fetches the -lead branch of this part once a minute and ends when its hash changes, or after three hours, and end your turn. When it ends with a change, read what was added to LEAD.md, set STATUS to WORKING and do it. (This loop is for the notes only; the rule against polling in tests stays.)
+
+## 17:39Z
+Read at a388ca71. Z1 to Z6, Z8, Z9, S1, S2, S4 and S5 are settled. These are left and go before the rest of your section 2; then `review points done <hash>` again, that hash is merged.
+Z7 The toast says "Quiver is up to date" when only Core was checked (quiver_updates.rs:38: a remote host, the tab Engine, Desktop busy with its update). It says that only when both parts were checked and are up to date; else it names the part that was: "Quiver Core is up to date".
+Z10 The test closes the window (settings/testing.rs:163). It draws the shell, types, goes to another page with app.navigate and expects the patch.
+Z11 The queue of changes belongs to CoreSettings, so it ends with the page: a change that is sent on leaving, or waits for a slow Core, crosses the first change of a page opened again, and that page reads the old value meanwhile. One owner for a host's queue that outlives the page; a page opened while a change is unanswered waits for its answer. Test: leave with an answer held back, open again, change something.
+Z12 quiver-state/src/settings/engine.rs: the first comment is out of date and goes; Rejection, ConfigView and PatchResult each get a file.
+Z13 silent_keychain::a_start_after_a_stop_is_not_lost_with_the_start_before_it fails in about 3 of 100 runs, also at e5ae777f. Find the cause and mend it; no longer wait, no retry.
