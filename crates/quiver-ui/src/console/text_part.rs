@@ -11,11 +11,22 @@ pub struct TextPart {
     pub tone: TextTone,
 }
 
+pub(super) fn selection(
+    wash: Hsla,
+    palette: &Palette,
+) -> HighlightStyle {
+    HighlightStyle {
+        color: Some(palette.foreground),
+        background_color: Some(wash),
+        ..HighlightStyle::default()
+    }
+}
+
 pub(super) fn styled(
     parts: &[TextPart],
     selected: Range<usize>,
     palette: &Palette,
-    selection: Hsla,
+    selection: HighlightStyle,
 ) -> StyledText {
     let text: String = parts.iter().map(|part| part.text.as_str()).collect();
     let told_apart = highlights(parts, palette);
@@ -26,20 +37,16 @@ pub(super) fn styled(
 pub(super) fn plain(
     text: SharedString,
     selected: Range<usize>,
-    selection: Hsla,
+    selection: HighlightStyle,
 ) -> StyledText {
     StyledText::new(text).with_highlights(marked(selected, selection))
 }
 
 fn marked(
     selected: Range<usize>,
-    selection: Hsla,
+    selection: HighlightStyle,
 ) -> Option<(Range<usize>, HighlightStyle)> {
-    let style = HighlightStyle {
-        background_color: Some(selection),
-        ..HighlightStyle::default()
-    };
-    (!selected.is_empty()).then_some((selected, style))
+    (!selected.is_empty()).then_some((selected, selection))
 }
 
 fn highlights(
@@ -91,5 +98,32 @@ mod tests {
                 (6..10, Some(palette.tint), Some(FontWeight::SEMIBOLD)),
             ]
         );
+    }
+
+    #[test]
+    fn selected_text_has_the_ink_of_text_whatever_its_tone() {
+        for mode in [Mode::Light, Mode::Dark] {
+            let palette = Palette::of(&Tokens::neutral(mode, Backing::Opaque));
+            let parts = [TextPart {
+                text: "quiet".into(),
+                tone: TextTone::Quiet,
+            }];
+            let selected = selection(palette.tint, &palette);
+            let told_apart = highlights(&parts, &palette);
+            let seen: Vec<_> = combine_highlights(told_apart, marked(1..3, selected)).collect();
+            let quiet = palette.muted_foreground;
+            let inks: Vec<_> = seen
+                .iter()
+                .map(|(at, style)| (at.clone(), style.color))
+                .collect();
+            assert_eq!(
+                inks,
+                [
+                    (0..1, Some(quiet)),
+                    (1..3, Some(palette.foreground)),
+                    (3..5, Some(quiet))
+                ]
+            );
+        }
     }
 }
