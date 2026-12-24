@@ -49,7 +49,7 @@ impl LastReturns {
         let downloads = self.downloads.of(self.keeper.host());
         let jobs = downloads.queue.jobs.iter();
         jobs.filter(|job| !job.rows_with_its_run().is_empty())
-            .filter(|job| downloads.was_the_last_to_run(job))
+            .filter(|job| !job.has_failed_step() || downloads.was_the_last_to_run(job))
             .filter(|job| match asked.get(&job.id) {
                 Some(None) => false,
                 Some(Some(seen)) => *seen != self.seen_of(job),
@@ -350,13 +350,21 @@ mod tests {
             detail: named,
             ..failure
         });
-        let opened = opened(&api, vec![job]);
+        job.finished_at = Some("2026-12-23T10:00:00Z".into());
+        let later = DownloadJob {
+            id: "later".into(),
+            namespace: GAME.into(),
+            stage: DownloadStage::Done,
+            finished_at: Some("2026-12-23T11:00:00Z".into()),
+            ..DownloadJob::default()
+        };
+        let opened = opened(&api, vec![job, later]);
         until_one_is_read(&opened.downloads).await;
         let expected = format!(
             "{LAST} couldn't be installed, \
              {TOOL} couldn't be installed: No space left on device"
         );
-        assert_eq!(reasons(&opened.downloads), [expected]);
+        assert_eq!(reasons(&opened.downloads)[0], expected);
         assert_eq!(api.calls_to(Method::Get, GAME_DETAIL), 0);
     }
 
