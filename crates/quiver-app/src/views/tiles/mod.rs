@@ -5,13 +5,13 @@ mod launch;
 
 use gpui::{App, Entity};
 use quiver_state::arrow_details::{ArrowActionKind, RunState};
-use quiver_state::domain::{ArrowEntry, SearchEntry};
+use quiver_state::domain::ArrowEntry;
 use quiver_state::i18n::en::arrow;
 use quiver_state::library::{LibraryArrow, ListedArrow};
 use quiver_state::namespace::bare_namespace;
 use quiver_state::queries::mutations::{Mutations, Variables};
 use quiver_state::tile::{
-    build_tile, BadgePolicy, RevealFacts, TileArt, TileBadgeKind, TileInput, TileKind, TileModel,
+    build_tile, RevealFacts, TileArt, TileBadgeKind, TileInput, TileKind, TileModel,
 };
 use quiver_ui::{
     CardArt, Tile, TileArtKind, TileBadge, TileReveal, TileSize, TileStart, TileStatus,
@@ -61,6 +61,16 @@ pub fn listed_input(listed: &ListedArrow) -> TileInput {
     }
 }
 
+pub fn shelf_input(listed: &ListedArrow) -> TileInput {
+    TileInput {
+        reveal: RevealFacts {
+            text: listed.found.versions.last().cloned().unwrap_or_default(),
+            ..RevealFacts::default()
+        },
+        ..listed_input(listed)
+    }
+}
+
 pub fn library_arrows(app: &AppModel) -> Vec<LibraryArrow> {
     app.services.arrows.store().read(|state| {
         state
@@ -70,34 +80,6 @@ pub fn library_arrows(app: &AppModel) -> Vec<LibraryArrow> {
             .map(LibraryArrow::from)
             .collect()
     })
-}
-
-/// The model of a search / shelf result.
-pub fn discovered_input(
-    entry: &SearchEntry,
-    policy: BadgePolicy,
-) -> TileInput {
-    TileInput {
-        kind: TileKind::Arrow,
-        description: entry.description.clone(),
-        icon: entry.icon.clone(),
-        banner: entry.banner.clone(),
-        tags: entry.tags.clone(),
-        state: Some(if entry.installed {
-            RunState::Ready
-        } else {
-            RunState::Absent
-        }),
-        user_installed: entry.installed,
-        start_label: entry.installed.then_some(arrow::ACTION_START),
-        policy,
-        // A shelf tile (old `shelf-section.tsx`) says the newest version only.
-        reveal: RevealFacts {
-            text: entry.versions.last().cloned().unwrap_or_default(),
-            ..RevealFacts::default()
-        },
-        ..TileInput::arrow(bare_namespace(&entry.namespace), &entry.name)
-    }
 }
 
 fn run_action(

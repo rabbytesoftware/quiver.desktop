@@ -16,8 +16,6 @@ pub fn library(
     cx: &mut Context<HomeView>,
 ) -> impl IntoElement {
     let app = view.app.clone();
-    // The tile width the old `columnRule(preview.len())` gives in this much room: as many columns as fit at
-    // the 190 px minimum (capped by how many arrows there are), stretched to fill the row.
     let width = tile_width(model.library_preview.len(), content);
     let (title, link) = {
         let a = app.read(cx);

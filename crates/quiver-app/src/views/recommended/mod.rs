@@ -7,7 +7,6 @@ use quiver_state::i18n::en::{design, recommended as keys};
 use quiver_state::i18n::Params;
 use quiver_state::queries::keys::home_key;
 use quiver_state::recommended::build_recommended;
-use quiver_state::tile::BadgePolicy;
 use quiver_ui::{ActiveQuiver, TileSize};
 
 use crate::bridge::observe_store;
@@ -16,7 +15,7 @@ use crate::views::grid_page::{
     chip, error_state, grid_tile_width, notice, page, page_header, skeleton, tile_grid,
 };
 use crate::views::screen_probe;
-use crate::views::tiles::{discovered_input, tile};
+use crate::views::tiles::{library_arrows, shelf_input, tile};
 
 pub struct RecommendedView {
     app: Entity<AppModel>,
@@ -30,6 +29,8 @@ impl RecommendedView {
     ) -> Self {
         let home = app.read(cx).home.store().clone();
         observe_store(cx, &home);
+        let arrows = app.read(cx).services.arrows.store().clone();
+        observe_store(cx, &arrows);
         Self {
             app,
             category: None,
@@ -55,7 +56,8 @@ impl Render for RecommendedView {
         let p = cx.quiver().palette;
         let app = self.app.clone();
         let home = app.read(cx).home.snapshot();
-        let model = build_recommended(home.data.as_ref(), self.category.as_deref());
+        let library = library_arrows(app.read(cx));
+        let model = build_recommended(home.data.as_ref(), &library, self.category.as_deref());
         let first_load = home.data.is_none() && home.error.is_none();
         let (title, subtitle, all) = {
             let a = app.read(cx);
@@ -94,9 +96,15 @@ impl Render for RecommendedView {
                 ));
             }
             let width = grid_tile_width(&app, window, model.arrows.len(), cx);
-            let tiles = model.arrows.iter().map(|entry| {
-                let input = discovered_input(entry, BadgePolicy::ActivityOnly);
-                tile("recommended", &input, TileSize::Custom(width), &app, cx).into_any_element()
+            let tiles = model.arrows.iter().map(|listed| {
+                tile(
+                    "recommended",
+                    &shelf_input(listed),
+                    TileSize::Custom(width),
+                    &app,
+                    cx,
+                )
+                .into_any_element()
             });
             div()
                 .child(chips)
@@ -133,7 +141,7 @@ mod tests {
             assert_eq!(v.category, None);
         });
         let model = app.read_with(cx, |m, _| {
-            build_recommended(m.home.snapshot().data.as_ref(), Some("game"))
+            build_recommended(m.home.snapshot().data.as_ref(), &[], Some("game"))
         });
         assert_eq!(model.arrows.len(), 5, "the demo shelf has five game arrows");
     }

@@ -1,3 +1,4 @@
+mod home_eyebrow;
 mod home_input;
 mod home_section;
 
@@ -11,6 +12,7 @@ use crate::i18n::{
 };
 use crate::library::LibraryArrow;
 
+pub use home_eyebrow::HomeEyebrow;
 pub use home_input::HomeInput;
 pub use home_section::HomeSection;
 
@@ -19,6 +21,7 @@ const LIBRARY_PREVIEW: usize = 8;
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct HomeModel {
+    pub eyebrow: HomeEyebrow,
     pub empty: bool,
     pub sections: Vec<HomeSection>,
     pub recents: Vec<ArrowEntry>,
@@ -69,7 +72,7 @@ pub fn build_home(input: &HomeInput<'_>) -> HomeModel {
         })
         .collect();
     let recents = last_used(&library);
-    let popular = popular_shelf(input.home, input.category);
+    let popular = popular_shelf(input.home, input.arrows, input.category);
     let sections: Vec<HomeSection> = [
         (HomeSection::Continue, !recents.is_empty()),
         (HomeSection::Popular, popular.hero.is_some()),
@@ -81,6 +84,7 @@ pub fn build_home(input: &HomeInput<'_>) -> HomeModel {
     .filter_map(|(section, has_something)| has_something.then_some(section))
     .collect();
     HomeModel {
+        eyebrow: eyebrow(input, &library),
         empty: sections.is_empty() && !input.is_loading(),
         sections,
         recents,
@@ -88,6 +92,19 @@ pub fn build_home(input: &HomeInput<'_>) -> HomeModel {
         library_preview: first_by_name(&library),
         library_total: library.len(),
         collections: by_name(input.collections),
+    }
+}
+
+fn eyebrow(
+    input: &HomeInput<'_>,
+    library: &[&LibraryArrow],
+) -> HomeEyebrow {
+    let installed = library
+        .iter()
+        .filter(|arrow| arrow.run_state().is_installed());
+    HomeEyebrow {
+        host: input.remote.is_on().then(|| input.host_name.to_owned()),
+        installed: installed.count(),
     }
 }
 
@@ -124,9 +141,10 @@ fn is_filling(input: &HomeInput<'_>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{Home, HomeShelf, SearchEntry};
+    use crate::domain::{ArrowState, Home, HomeShelf, SearchEntry};
     use crate::library::fixtures::{entry, extension, used};
     use crate::search::relevance::fixtures::entry as found;
+    use crate::settings::RemoteControl;
 
     fn input<'a>(
         arrows: &'a [LibraryArrow],
@@ -138,6 +156,8 @@ mod tests {
             collections,
             home,
             category: None,
+            remote: RemoteControl::Off,
+            host_name: "Workshop",
             catalog_loading: false,
             collections_loading: false,
             home_loading: false,
@@ -180,6 +200,27 @@ mod tests {
 
     fn names(entries: &[ArrowEntry]) -> Vec<&str> {
         entries.iter().map(|entry| entry.name.as_str()).collect()
+    }
+
+    #[test]
+    fn the_eyebrow_counts_what_is_installed_and_names_a_host_only_with_remote_control() {
+        let mut waiting: LibraryArrow = entry("b", "b").into();
+        waiting.entry.state = ArrowState::Absent;
+        let arrows = [
+            entry("a", "a").into(),
+            waiting,
+            extension("theme", "a", Some("a")),
+        ];
+        for (remote, host) in [
+            (RemoteControl::Off, None),
+            (RemoteControl::On, Some("Workshop".to_owned())),
+        ] {
+            let model = build_home(&HomeInput {
+                remote,
+                ..input(&arrows, &[], None)
+            });
+            assert_eq!(model.eyebrow, HomeEyebrow { host, installed: 2 });
+        }
     }
 
     #[test]

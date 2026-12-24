@@ -7,6 +7,8 @@ pub const POPULAR_NOW: Key = Key::new("home.popularNow");
 pub const YOUR_LIBRARY: Key = Key::new("home.yourLibrary");
 pub const ARROWS_COUNT: Key = Key::new("home.arrowsCount");
 pub const FOLLOWED_COUNT: Key = Key::new("home.followedCount");
+pub const ON_HOST: Key = Key::new("home.onHost");
+pub const INSTALLED_COUNT: Key = Key::new("home.installedCount");
 pub const LIBRARY: Key = Key::new("home.library");
 pub const COLLECTIONS: Key = Key::new("home.collections");
 pub const RECOMMENDED: Key = Key::new("home.recommended");
@@ -35,6 +37,14 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
         },
     ),
     (FOLLOWED_COUNT, Message::Text("{count} followed")),
+    (ON_HOST, Message::Text("On {host}")),
+    (
+        INSTALLED_COUNT,
+        Message::Plural {
+            one: "{count} arrow installed",
+            other: "{count} arrows installed",
+        },
+    ),
     (LIBRARY, Message::Text("Library")),
     (COLLECTIONS, Message::Text("Collections")),
     (RECOMMENDED, Message::Text("Recommended")),

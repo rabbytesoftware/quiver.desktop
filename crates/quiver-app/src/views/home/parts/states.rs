@@ -26,7 +26,6 @@ fn notice(
         .gap(px(8.))
         .py(px(96.))
         .child(
-            // Old empty-home title: semibold, tracking -0.2px (line box kept at the default 1.618).
             TrackedText::new(title, 18., 18. * 1.618, -0.2, p.foreground)
                 .weight(FontWeight::SEMIBOLD),
         )

@@ -27,8 +27,6 @@ pub fn collections(
     };
     let width = tile_width(model.collections.len(), content);
     let tiles = model.collections.iter().map(|item| {
-        // The list payload names no members, so how many are already in the library is unknown here: the
-        // badge says the count only.
         let label = collection_badge_label(&app.read(cx).translator, item.arrow_count, None);
         let input = TileInput::from_collection_item(item, label);
         let go = app.clone();

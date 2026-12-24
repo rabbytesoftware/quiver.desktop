@@ -4,10 +4,10 @@ use gpui::prelude::*;
 use gpui::{div, px, Context, Entity, Render, Window};
 use quiver_state::domain::{CollectionListItem, ConnectionStatus};
 use quiver_state::home::{build_home, HomeInput};
-use quiver_state::library::LibraryArrow;
 use quiver_state::queries::collection::fetch_followed_collections;
 use quiver_state::queries::keys::followed_collections_key;
 use quiver_state::queries::Query;
+use quiver_state::settings::RemoteControl;
 use quiver_state::store::CatalogStatus;
 use quiver_ui::{ActiveQuiver, ScrollArea};
 
@@ -15,11 +15,11 @@ use crate::bridge::observe_store;
 use crate::model::AppModel;
 use crate::views::grid_page::{start_feed, Feed};
 use crate::views::screen_probe;
+use crate::views::tiles::library_arrows;
 
 pub struct HomeView {
     pub(super) app: Entity<AppModel>,
     pub(super) category: Option<String>,
-    /// The collections you follow: Home previews four of them and links to the Collections page.
     followed: Query<Vec<CollectionListItem>>,
     _followed_feed: Option<Feed>,
 }
@@ -36,7 +36,6 @@ impl HomeView {
         observe_store(cx, services.status.store());
         let followed = Query::default();
         observe_store(cx, followed.store());
-        // The demo has no daemon: it is seeded, never fetched.
         let feed = if app.read(cx).demo {
             crate::demo::collections::seed_followed(&followed);
             None
@@ -64,16 +63,11 @@ impl Render for HomeView {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let p = cx.quiver().palette;
-        // The sections' width outright (the main area inside the 24px + 40px padding): GPUI leaves a column's
-        // children at their content width here, so a shelf with one tile shrank and its header's link sat
-        // against the title.
         let sidebar = self.app.read(cx).shell.sidebar_width as f32;
         let content = (f32::from(window.viewport_size().width) - sidebar - 64.).max(0.);
         let app = self.app.read(cx);
-        let (arrows, catalog) = app.services.arrows.store().read(|s| {
-            let arrows = s.arrows.values().cloned().map(LibraryArrow::from);
-            (arrows.collect::<Vec<_>>(), s.catalog)
-        });
+        let arrows = library_arrows(app);
+        let catalog = app.services.arrows.store().read(|state| state.catalog);
         let home = app.home.snapshot();
         let followed = self.followed.snapshot();
         let connected = app.services.status.status() == ConnectionStatus::Ready;
@@ -82,8 +76,9 @@ impl Render for HomeView {
             collections: followed.data.as_deref().unwrap_or_default(),
             home: home.data.as_ref(),
             category: self.category.as_deref(),
+            remote: RemoteControl::default(),
+            host_name: "",
             catalog_loading: catalog == CatalogStatus::Loading,
-            // Until the first answer or error, so Home does not flash its empty state before the list lands.
             collections_loading: followed.data.is_none() && followed.error.is_none(),
             home_loading: home.loading && home.data.is_none(),
             show_self_components: app.show_self_components,
@@ -125,8 +120,6 @@ mod tests {
     use crate::views::grid_page::testing::demo_app;
     use quiver_state::home::HomeSection;
 
-    /// Home lost its Collections section once: the view fed `build_home` an empty list. The followed
-    /// collections must reach the model, in name order, so the section and its "View all" link exist.
     #[gpui::test]
     fn home_previews_the_followed_collections(cx: &mut gpui::TestAppContext) {
         let app = demo_app(cx);
@@ -138,6 +131,8 @@ mod tests {
                 collections: &followed,
                 home: None,
                 category: None,
+                remote: RemoteControl::default(),
+                host_name: "",
                 catalog_loading: false,
                 collections_loading: false,
                 home_loading: false,

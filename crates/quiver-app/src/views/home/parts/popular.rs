@@ -6,13 +6,12 @@ use quiver_state::domain::Home;
 use quiver_state::i18n::en::{design, home as keys};
 use quiver_state::recommended::build_recommended;
 use quiver_state::search::tile_width;
-use quiver_state::tile::BadgePolicy;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, SectionHeader, TileSize};
 
 use crate::model::Route;
 use crate::views::home::HomeView;
-use crate::views::tiles::{discovered_input, tile};
+use crate::views::tiles::{library_arrows, shelf_input, tile};
 
 fn chip(
     id: String,
@@ -59,7 +58,8 @@ pub fn popular(
     cx: &mut Context<HomeView>,
 ) -> impl IntoElement {
     let app = view.app.clone();
-    let recommended = build_recommended(home, view.category.as_deref());
+    let library = library_arrows(app.read(cx));
+    let recommended = build_recommended(home, &library, view.category.as_deref());
     let (title, link, all) = {
         let a = app.read(cx);
         (
@@ -95,12 +95,15 @@ pub fn popular(
             },
         ));
     }
-    // The tile size follows the room there is, as on every grid page: a window too narrow for two wide tiles
-    // gets the smaller ones, several to a row, not one wide tile and a gap.
     let width = tile_width(recommended.arrows.len(), content);
-    let tiles = recommended.arrows.iter().map(|entry| {
-        let input = discovered_input(entry, BadgePolicy::ActivityOnly);
-        tile("home.popular", &input, TileSize::Custom(width), &app, cx)
+    let tiles = recommended.arrows.iter().map(|listed| {
+        tile(
+            "home.popular",
+            &shelf_input(listed),
+            TileSize::Custom(width),
+            &app,
+            cx,
+        )
     });
     div()
         .child(SectionHeader::new("home-popular", title).link(

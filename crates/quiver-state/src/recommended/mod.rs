@@ -3,43 +3,43 @@
 //! its own config), so everything it holds is shown.
 
 use crate::domain::{Home, SearchEntry};
-use crate::home::visible_shelves;
+use crate::library::{LibraryArrow, ListedArrow};
 
 /// Category chips offered above the grid.
 pub const CATEGORY_TAKE: usize = 8;
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct RecommendedModel {
-    /// Everything the snapshot holds that you do not already have.
     pub total: usize,
     pub categories: Vec<String>,
-    /// "N loaded".
     pub loaded: usize,
-    pub arrows: Vec<SearchEntry>,
+    pub arrows: Vec<ListedArrow>,
     pub show_skeleton: bool,
 }
 
-/// `category` is a tag chip (None is "All").
 pub fn build_recommended(
     home: Option<&Home>,
+    library: &[LibraryArrow],
     category: Option<&str>,
 ) -> RecommendedModel {
-    let all: Vec<SearchEntry> = visible_shelves(home)
+    let all: Vec<SearchEntry> = home
         .into_iter()
-        .flat_map(|s| s.arrows)
+        .flat_map(|home| &home.shelves)
+        .flat_map(|shelf| shelf.arrows.iter().cloned())
         .collect();
     let categories = categories_of(&all);
-    let matching: Vec<SearchEntry> = all
-        .iter()
-        .filter(|a| category.is_none_or(|c| a.tags.iter().any(|t| t == c)))
-        .cloned()
+    let total = all.len();
+    let arrows: Vec<ListedArrow> = all
+        .into_iter()
+        .filter(|entry| category.is_none_or(|wanted| entry.tags.iter().any(|tag| tag == wanted)))
+        .map(|entry| ListedArrow::of(entry, library.iter()))
         .collect();
     RecommendedModel {
-        total: all.len(),
+        total,
         categories,
-        loaded: matching.len(),
-        arrows: matching,
-        show_skeleton: all.is_empty() && home.is_some_and(|h| h.refreshing),
+        loaded: arrows.len(),
+        arrows,
+        show_skeleton: total == 0 && home.is_some_and(|home| home.refreshing),
     }
 }
 
@@ -60,6 +60,7 @@ fn categories_of(all: &[SearchEntry]) -> Vec<String> {
 mod tests {
     use super::*;
     use crate::domain::HomeShelf;
+    use crate::library::fixtures::plain;
     use crate::search::relevance::fixtures::entry;
 
     fn open(
@@ -85,38 +86,90 @@ mod tests {
         }
     }
 
-    #[test]
-    fn everything_the_snapshot_holds_is_shown_and_the_count_says_how_many() {
-        let h = home((0..30).map(|i| open(i, &[])).collect());
-        let all = build_recommended(Some(&h), None);
-        assert_eq!((all.loaded, all.total, all.arrows.len()), (30, 30, 30));
+    fn new(found: &SearchEntry) -> ListedArrow {
+        ListedArrow {
+            found: found.clone(),
+            row: None,
+        }
     }
 
     #[test]
-    fn a_category_chip_narrows_to_arrows_carrying_the_tag() {
-        let h = home(vec![
+    fn a_category_narrows_the_arrows_and_not_the_total() {
+        let arrows = [
             open(0, &["game"]),
             open(1, &["chat", "game"]),
             open(2, &["database"]),
-        ]);
-        let model = build_recommended(Some(&h), Some("game"));
-        assert_eq!(model.arrows.len(), 2);
-        assert_eq!(model.categories, ["game", "chat", "database"]);
-        assert_eq!(model.total, 3);
+        ];
+        let home = home(arrows.to_vec());
+        for (category, shown) in [
+            (None, vec![0, 1, 2]),
+            (Some("game"), vec![0, 1]),
+            (Some("music"), vec![]),
+        ] {
+            assert_eq!(
+                build_recommended(Some(&home), &[], category),
+                RecommendedModel {
+                    total: 3,
+                    categories: ["game", "chat", "database"].map(str::to_owned).to_vec(),
+                    loaded: shown.len(),
+                    arrows: shown.into_iter().map(|i| new(&arrows[i])).collect(),
+                    show_skeleton: false,
+                },
+                "{category:?}"
+            );
+        }
     }
 
     #[test]
-    fn held_arrows_never_appear_and_an_empty_refreshing_snapshot_shows_the_skeleton() {
-        let held = SearchEntry {
+    fn what_the_person_has_stays_and_is_counted_with_its_row() {
+        let library = [plain("github.com/x/a0@stable")];
+        let mine = SearchEntry {
             installed: true,
-            ..entry("h", "h")
+            ..open(0, &[])
         };
-        assert_eq!(build_recommended(Some(&home(vec![held])), None).total, 0);
-        let refreshing = Home {
-            shelves: vec![],
-            refreshing: true,
-        };
-        assert!(build_recommended(Some(&refreshing), None).show_skeleton);
-        assert!(!build_recommended(None, None).show_skeleton);
+        let other = open(1, &[]);
+        let home = home(vec![mine.clone(), other.clone()]);
+        assert_eq!(
+            build_recommended(Some(&home), &library, None),
+            RecommendedModel {
+                total: 2,
+                categories: vec![],
+                loaded: 2,
+                arrows: vec![
+                    ListedArrow {
+                        found: mine,
+                        row: Some(library[0].entry.clone()),
+                    },
+                    new(&other),
+                ],
+                show_skeleton: false,
+            }
+        );
+    }
+
+    #[test]
+    fn placeholders_show_only_while_an_empty_snapshot_fills() {
+        for (snapshot, show_skeleton) in [
+            (
+                Some(Home {
+                    shelves: vec![],
+                    refreshing: true,
+                }),
+                true,
+            ),
+            (Some(home(vec![])), false),
+            (None, false),
+        ] {
+            assert_eq!(
+                build_recommended(snapshot.as_ref(), &[], None),
+                RecommendedModel {
+                    total: 0,
+                    categories: vec![],
+                    loaded: 0,
+                    arrows: vec![],
+                    show_skeleton,
+                }
+            );
+        }
     }
 }
