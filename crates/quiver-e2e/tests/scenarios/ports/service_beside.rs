@@ -14,10 +14,9 @@ const CLIENT_NAME: &str = "E2E Needs Service";
 const SERVICE_NAME: &str = "E2E Service";
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn one_question_starts_an_arrow_with_its_service_and_stop_ends_both() {
-    let Some(mut pair) = Pair::installed("service_beside").await else {
-        return;
-    };
+    let mut pair = Pair::installed("service_beside").await;
     pair.app.click("arrow.action.start").await;
     pair.app.node("consent").await;
     let own = format!("consent.port.{CLIENT_PORT}");
@@ -48,10 +47,9 @@ async fn one_question_starts_an_arrow_with_its_service_and_stop_ends_both() {
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn a_service_the_person_started_runs_on_when_the_arrow_stops() {
-    let Some(mut pair) = Pair::installed("service_first").await else {
-        return;
-    };
+    let mut pair = Pair::installed("service_first").await;
     pair.app.enter_text("sidebar.search", SERVICE).await;
     let banner = json!({"id": "arrow.hero.banner", "label_contains": SERVICE_NAME});
     pair.app.matching(banner).await;

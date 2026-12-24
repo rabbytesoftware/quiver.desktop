@@ -1,7 +1,8 @@
 # E2E Echo App
 
-A `listen` interface that waits a few seconds before it binds, so the spec can
-see an arrow app that is open but not ready yet, and that answers
+A `listen` interface that waits at the pipe `~/echo.gate`, when there is one,
+before it binds, so a scenario can see an arrow app that is open but not ready
+yet, and that answers
 `/headers` with the request headers it received, so the spec can prove what
 the daemon and the desktop strip on the way.
 
@@ -24,7 +25,7 @@ targets:
           timeout: "1m"
       execute:
         - type: run
-          command: 'python3 ./server.py "${ARROW_UI_LISTEN}" 5'
+          command: 'python3 ./server.py "${ARROW_UI_LISTEN}"'
           title: "Serve"
           timeout: "3100s"
           ui:

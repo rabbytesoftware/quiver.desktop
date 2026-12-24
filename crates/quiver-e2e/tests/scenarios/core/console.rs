@@ -63,10 +63,9 @@ async fn audited(
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn the_build_indicator_and_the_daemon_console() {
-    let Some(env) = Env::load("console") else {
-        return;
-    };
+    let env = Env::load("console");
     let home = Home::fresh(&env, "console");
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;

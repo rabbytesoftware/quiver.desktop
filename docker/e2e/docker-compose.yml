@@ -1,6 +1,6 @@
 # E2E verification box for the native app. `make test-e2e-box` runs
 #   docker compose -f docker/e2e/docker-compose.yml run --rm e2e scenarios/run-native.sh
-# (headless shell scenarios: scenarios/run-all.sh). To poke around with the desktop visible in a browser:
+# To poke around with the desktop visible in a browser:
 #   docker compose -f docker/e2e/docker-compose.yml up --build
 # then open http://localhost:6080/vnc.html
 services:
@@ -19,6 +19,8 @@ services:
       # on the host at the path the sibling-repo dev convention already uses
       # (see quiver.desktop's own Makefile QUIVER_CORE_DEV_PATH).
       - ${QUIVER_CORE_DEV_PATH:-../../../quiver.core-self-update}:/workspace/quiver.core
+      # ...and one of quiver.chat with its interface built (`make frontend`), the arrow of the chat scenario.
+      - ${QUIVER_CHAT_DEV_PATH:-../../../quiver.chat}:/workspace/quiver.chat:ro
       # Everything a run produces, on the host, surviving the container.
       - ./results:/workspace/results
       # Build outputs live in named volumes rather than in the bind mounts: the host checkouts are macOS or

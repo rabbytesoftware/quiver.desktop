@@ -23,10 +23,9 @@ async fn glyph(
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn sidebar_rows_show_the_glyph_of_their_state() {
-    let Some(env) = Env::load("glyphs") else {
-        return;
-    };
+    let env = Env::load("glyphs");
     let upstream = Upstream::load();
     let updatable = required("QUIVER_E2E_UPDATABLE_NS");
     let home = Home::fresh(&env, "glyphs");
@@ -58,10 +57,9 @@ async fn sidebar_rows_show_the_glyph_of_their_state() {
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn an_arrow_that_ran_through_a_swap_of_core_still_shows_as_running_and_stops() {
-    let Some(mut s) = Setup::start("glyphs_swap").await else {
-        return;
-    };
+    let mut s = Setup::start("glyphs_swap").await;
     let fixture = required("QUIVER_E2E_FIXTURE_NS");
     let v2 = s.tags[1].clone();
     glyph(&mut s.app, &fixture, "running").await;

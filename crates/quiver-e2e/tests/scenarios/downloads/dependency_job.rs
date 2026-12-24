@@ -10,13 +10,13 @@ use crate::support::upstream::Upstream;
 const ARROW: &str = "github.com/rabbytesoftware/e2e-needs-tool";
 const TOOL: &str = "github.com/rabbytesoftware/e2e-tool";
 const PAYLOAD: &str = "payload.bin";
+const BAR: &str = ".progress";
 const SIZE_OF_BOTH: u64 = 8_000_000;
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn an_arrow_and_what_it_needs_are_one_job_with_one_bar() {
-    let Some(env) = Env::load("dependency_job") else {
-        return;
-    };
+    let env = Env::load("dependency_job");
     let upstream = Upstream::load();
     let gate = upstream.hold("rabbytesoftware/e2e-needs-tool", "v1", PAYLOAD);
     let home = Home::fresh(&env, "dependency_job");
@@ -30,8 +30,10 @@ async fn an_arrow_and_what_it_needs_are_one_job_with_one_bar() {
     let queued = jobs(&core).await;
     assert_eq!(queued.len(), 1, "{queued:?}");
     assert_eq!(queued[0]["total"], SIZE_OF_BOTH, "{queued:?}");
-    let bars = app.with_prefix("arrow.progress").await;
-    assert_eq!(bars.len(), 1, "{bars:?}");
+    let shown = app.with_prefix("").await;
+    let bars = shown.iter().filter(|node| node.id.ends_with(BAR));
+    let bars: Vec<&str> = bars.map(|bar| bar.id.as_str()).collect();
+    assert_eq!(bars, ["arrow.progress"]);
     app.shot("one-bar").await;
 
     let _through = gate.open();

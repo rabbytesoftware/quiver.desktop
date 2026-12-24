@@ -54,10 +54,9 @@ fn find_pipe(folder: &std::path::Path) -> Option<std::path::PathBuf> {
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn a_method_runs_beside_its_arrow_and_a_second_one_is_refused() {
-    let Some(env) = Env::load("method_beside") else {
-        return;
-    };
+    let env = Env::load("method_beside");
     let home = Home::fresh(&env, "method_beside");
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;

@@ -116,8 +116,8 @@ pub struct Setup {
 }
 
 impl Setup {
-    pub async fn start(name: &str) -> Option<Self> {
-        let env = Env::load("update_core")?;
+    pub async fn start(name: &str) -> Self {
+        let env = Env::load("update_core");
         let home = Home::fresh(&env, name);
         home.show_own_components();
         let mut app = App::launch(&env, &home).await;
@@ -140,7 +140,7 @@ impl Setup {
         })
         .await;
         let app_pid = app.proc.pid().expect("app pid");
-        Some(Self {
+        Self {
             app,
             core,
             home,
@@ -149,7 +149,7 @@ impl Setup {
             identity,
             app_pid,
             supervised_pid: running.active_run.and_then(|r| r.pid).expect("pid"),
-        })
+        }
     }
 
     pub fn run(&self) -> Run<'_> {

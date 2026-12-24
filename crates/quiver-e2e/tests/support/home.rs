@@ -18,7 +18,7 @@ impl Home {
         name: &str,
     ) -> Self {
         let root = env.tmp.join(name);
-        let _ = std::fs::remove_dir_all(&root);
+        assert!(!root.exists(), "{} is left of another run", root.display());
         std::fs::create_dir_all(root.join(".quiver")).expect("create the test home");
         let evidence = env.evidence_dir();
         let home = Self { root, evidence };
@@ -107,6 +107,14 @@ impl Home {
         std::fs::set_permissions(&path, may_run).expect("let the stand-in run");
     }
 
+    fn keep_what_core_logged(&self) -> std::io::Result<()> {
+        let logs = self.quiver().join("logs");
+        match &self.evidence {
+            Some(evidence) if logs.is_dir() => keep_logs(&logs, &evidence.join("daemon-logs")),
+            _ => Ok(()),
+        }
+    }
+
     fn programs(&self) -> PathBuf {
         self.root.join("stand-ins")
     }
@@ -127,8 +135,8 @@ impl Home {
 impl Drop for Home {
     fn drop(&mut self) {
         end_everything_in(&self.root);
-        if let Some(evidence) = &self.evidence {
-            keep_logs(&self.quiver().join("logs"), &evidence.join("daemon-logs"));
+        if let Err(error) = self.keep_what_core_logged() {
+            eprintln!("the logs of Core are lost: {error}");
         }
         if let Err(error) = std::fs::remove_dir_all(&self.root) {
             eprintln!("{} is still there: {error}", self.root.display());
@@ -139,11 +147,13 @@ impl Drop for Home {
 fn keep_logs(
     logs: &Path,
     evidence: &Path,
-) {
-    std::fs::create_dir_all(evidence).ok();
-    for log in std::fs::read_dir(logs).into_iter().flatten().flatten() {
-        std::fs::copy(log.path(), evidence.join(log.file_name())).ok();
+) -> std::io::Result<()> {
+    std::fs::create_dir_all(evidence)?;
+    for log in std::fs::read_dir(logs)? {
+        let log = log?;
+        std::fs::copy(log.path(), evidence.join(log.file_name()))?;
     }
+    Ok(())
 }
 
 impl AsRef<Path> for Home {

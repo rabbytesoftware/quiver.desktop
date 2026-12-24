@@ -1,7 +1,4 @@
-use std::process::Stdio;
-
 use serde_json::json;
-use tokio::process::{Child, Command};
 
 use crate::support::app::App;
 use crate::support::arrows::{arrow, library};
@@ -9,43 +6,11 @@ use crate::support::daemon::Daemon;
 use crate::support::desktop::native_menu::{choose, opened};
 use crate::support::env::{optional, Env};
 use crate::support::events::wait::LONG;
+use crate::support::headless_core::HeadlessCore;
 use crate::support::home::Home;
 use crate::support::NS_DESKTOP;
 
 const SWITCH: &str = "Switch to this connection";
-
-struct RemoteDaemon {
-    _child: Child,
-    api: Daemon,
-    home: Home,
-}
-
-async fn start_remote(
-    env: &Env,
-    binary: &std::path::Path,
-    port: u16,
-) -> RemoteDaemon {
-    let home = Home::fresh(env, "auto_register_remote");
-    let log = std::fs::File::create(home.root.join("daemon.out")).expect("daemon log");
-    let child = Command::new(binary)
-        .args(["daemon", "--host", &format!("tcp://127.0.0.1:{port}")])
-        .envs(home.env())
-        .stdout(Stdio::from(log.try_clone().expect("clone")))
-        .stderr(Stdio::from(log))
-        .kill_on_drop(true)
-        .spawn()
-        .expect("start the remote daemon");
-    let api = Daemon::tcp(port);
-    home.until("the remote daemon to answer", LONG, || async {
-        api.healthy().await.then_some(())
-    })
-    .await;
-    RemoteDaemon {
-        _child: child,
-        api,
-        home,
-    }
-}
 
 async fn mint_code(api: &Daemon) -> String {
     let reply = api
@@ -75,10 +40,9 @@ async fn redeem(
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn only_the_local_daemon_learns_about_the_desktop() {
-    let Some(env) = Env::load("auto_register") else {
-        return;
-    };
+    let env = Env::load("auto_register");
     let port: u16 = optional("QUIVER_E2E_TCP_PORT")
         .and_then(|p| p.parse().ok())
         .unwrap_or(40299);
@@ -110,7 +74,7 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
             home.self_binary().exists().then(|| home.self_binary())
         })
         .await;
-    let remote = start_remote(&env, &binary, port).await;
+    let remote = HeadlessCore::on_a_port(&env, "auto_register_remote", &binary, port).await;
     let before = remote.api.get("/v0/arrow?user_installed=true").await;
     assert!(
         before.is_ok_and(|r| r.status == 401 || r.status == 200),
@@ -135,7 +99,7 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
         .await
         .is_err()
     {
-        let out = std::fs::read_to_string(remote.home.root.join("daemon.out")).unwrap_or_default();
+        let out = remote.printed();
         let tail: Vec<&str> = out
             .lines()
             .rev()
@@ -180,7 +144,7 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
         .iter()
         .all(|(ns, _)| ns != NS_DESKTOP));
 
-    let served = std::fs::read_to_string(remote.home.root.join("daemon.out")).unwrap_or_default();
+    let served = remote.printed();
     assert!(
         served.contains("/v0/auth/pairing/redeem"),
         "the remote daemon's log does not show the app's pairing: {served}"

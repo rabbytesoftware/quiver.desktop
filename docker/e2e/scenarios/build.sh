@@ -121,15 +121,8 @@ build_scenarios() {
 
 # --- quiver.chat -----------------------------------------------------------
 
-# The first arrow app, built from the checkout mounted at /workspace/quiver.chat
-# (read-only) into the two release archives its ARROW.md fetches from the
-# `nightly` release: quiver-chat-linux-<arm64|amd64>.tar.gz, each holding one
-# binary named like the archive. These are the linux half of the chat
-# Makefile's `release-archives`, which also cross-builds macOS and Windows and
-# needs `zip`. The Go server embeds frontend/out, so a checkout that has not
-# built its frontend gets it built here.
 build_chat() {
-	[ -d "$CHAT_CHECKOUT" ] || { echo "[chat] no checkout at $CHAT_CHECKOUT, skipped"; return 0; }
+	[ -f "$CHAT_CHECKOUT/ARROW.md" ] || { echo "[chat] no checkout at $CHAT_CHECKOUT, skipped"; return 0; }
 	step "building quiver.chat release archives"
 	mkdir -p "$CHAT_SRC"
 	find "$CHAT_SRC" -mindepth 1 -maxdepth 1 ! -name node_modules -exec rm -rf {} +
@@ -150,7 +143,6 @@ build_chat() {
 	ls -la "$CHAT_DIST"
 }
 
-# `build.sh chat` builds only the quiver.chat archives.
 main() {
 	if [ "${1:-}" = chat ]; then
 		build_chat
@@ -158,7 +150,6 @@ main() {
 	fi
 	sync_sources
 	build_core
-	[ "${CORE_ONLY:-0}" = "1" ] && { step "build complete (core only)"; return; }
 	build_chat
 	build_desktop
 	build_scenarios

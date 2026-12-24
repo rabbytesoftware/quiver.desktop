@@ -25,10 +25,14 @@ mod failed_install;
 mod generic_outdated_badge;
 #[path = "scenarios/glyphs.rs"]
 mod glyphs;
+#[path = "scenarios/core/headless_update.rs"]
+mod headless_update;
 #[path = "scenarios/method_beside.rs"]
 mod method_beside;
 #[path = "scenarios/modals.rs"]
 mod modals;
+#[path = "scenarios/core/needs_attention.rs"]
+mod needs_attention;
 #[path = "scenarios/apps/page_links.rs"]
 mod page_links;
 #[path = "scenarios/ports/port_added.rs"]

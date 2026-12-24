@@ -11,10 +11,9 @@ use crate::support::sandbox::ui_request;
 const TITLE: &str = "E2E Short App";
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn the_window_closes_with_the_run_that_serves_it_and_start_opens_it_again() {
-    let Some(env) = Env::load("arrow_apps") else {
-        return;
-    };
+    let env = Env::load("arrow_apps");
     let ns = required("QUIVER_E2E_SHORT_NS");
     let home = Home::fresh(&env, "arrow_apps_short");
     let mut app = App::launch(&env, &home).await;

@@ -9,10 +9,9 @@ use crate::support::lifecycle::{execute, install};
 use crate::support::procs::alive;
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn an_arrow_without_a_window_runs_on_while_quiver_is_closed() {
-    let Some(env) = Env::load("quit_and_return") else {
-        return;
-    };
+    let env = Env::load("quit_and_return");
     let supervised = required("QUIVER_E2E_FIXTURE_NS");
     let home = Home::fresh(&env, "quit_and_return");
     let mut app = App::launch(&env, &home).await;

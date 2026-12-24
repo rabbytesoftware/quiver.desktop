@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The E2E Echo App's interface: server.py SOCKET [DELAY_SECONDS].
+"""The E2E Echo App's interface: server.py SOCKET.
 
-Sleeps DELAY_SECONDS, then serves HTTP on the unix socket SOCKET. GET
+Waits at the pipe ~/echo.gate if there is one, then serves HTTP on the unix socket SOCKET. GET
 /headers answers the request line and headers it received as JSON; any other
 path answers a small HTML page.
 """
@@ -9,13 +9,15 @@ path answers a small HTML page.
 import http.server
 import json
 import os
+import pathlib
 import signal
 import socketserver
 import sys
-import time
 
 SOCKET = sys.argv[1]
-time.sleep(float(sys.argv[2]) if len(sys.argv) > 2 else 0)
+GATE = pathlib.Path.home() / "echo.gate"
+if GATE.exists():
+    os.close(os.open(GATE, os.O_RDONLY))
 
 PAGE = (
     b"<!doctype html><html><head><title>E2E Echo App</title></head>"

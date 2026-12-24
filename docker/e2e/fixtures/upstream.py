@@ -79,6 +79,7 @@ LOG_PATH = Path(os.environ.get("UPSTREAM_LOG", "/workspace/results/upstream.log"
 CERT = os.environ.get("UPSTREAM_CERT", "/workspace/run/tls/server.pem")
 KEY = os.environ.get("UPSTREAM_KEY", "/workspace/run/tls/server.key")
 PORT = int(os.environ.get("UPSTREAM_PORT", "443"))
+READY_FD = os.environ.get("UPSTREAM_READY_FD")
 
 _log_lock = threading.Lock()
 
@@ -427,6 +428,8 @@ def main():
     server.socket = context.wrap_socket(server.socket, server_side=True)
     log_event(event="started", port=PORT, state=str(STATE))
     print(f"[upstream] listening on :{PORT} (state={STATE})", flush=True)
+    if READY_FD:
+        os.write(int(READY_FD), b"ready\n")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

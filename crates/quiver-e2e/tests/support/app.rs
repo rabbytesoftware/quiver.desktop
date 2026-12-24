@@ -221,7 +221,7 @@ impl App {
     ) {
         let Some(dir) = &self.evidence else { return };
         if let Ok(png) = self.bridge.screenshot_png().await {
-            let _ = std::fs::write(dir.join(format!("{name}.png")), png);
+            std::fs::write(dir.join(format!("{name}.png")), png).expect("keep the picture");
         }
     }
 }

@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use crate::support::app::App;
-use crate::support::arrows::{has_a_queue, wait_arrow};
+use crate::support::arrows::wait_arrow;
 use crate::support::daemon::Daemon;
 use crate::support::env::Env;
 use crate::support::home::Home;
@@ -35,10 +35,9 @@ async fn assert_not_shown(
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn the_banner_follows_the_arrow_through_install_start_and_stop() {
-    let Some(env) = Env::load("arrow_page") else {
-        return;
-    };
+    let env = Env::load("arrow_page");
     let home = Home::fresh(&env, "arrow_page");
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;
@@ -77,22 +76,10 @@ async fn the_banner_follows_the_arrow_through_install_start_and_stop() {
     wait_arrow(&core, &slow, "stopped", |arrow| arrow.state == "ready").await;
 }
 
-async fn assert_version_can_be_picked(app: &mut App) {
-    app.matching(json!({"id": SETTINGS_CHANNEL, "state_contains": "value="}))
-        .await;
-}
-
-async fn assert_version_is_only_told(app: &mut App) {
-    app.matching(json!({"id": "arrow.settings.version", "state_contains": "selected"}))
-        .await;
-    assert_not_shown(app, &[SETTINGS_CHANNEL]).await;
-}
-
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn the_version_is_picked_on_the_page_before_adding_and_in_settings_after() {
-    let Some(env) = Env::load("arrow_page_version") else {
-        return;
-    };
+    let env = Env::load("arrow_page_version");
     let home = Home::fresh(&env, "arrow_page_version");
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;
@@ -105,10 +92,8 @@ async fn the_version_is_picked_on_the_page_before_adding_and_in_settings_after()
     assert_not_shown(&mut app, &["arrow.version.channel", "arrow.settings"]).await;
     app.click("arrow.open-settings").await;
     app.click("arrow.settings.version").await;
-    match has_a_queue(&core).await {
-        true => assert_version_can_be_picked(&mut app).await,
-        false => assert_version_is_only_told(&mut app).await,
-    }
+    app.matching(json!({"id": SETTINGS_CHANNEL, "state_contains": "value="}))
+        .await;
     app.shot("settings-version").await;
     app.bridge.key("escape").await.expect("press escape");
     app.gone("arrow.settings").await;

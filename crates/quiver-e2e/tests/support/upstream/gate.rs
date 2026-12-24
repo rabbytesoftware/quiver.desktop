@@ -14,7 +14,10 @@ impl Gate {
         release: &Path,
         asset: &str,
     ) -> Self {
-        let pipe = release.join(format!(".{asset}.gate"));
+        Self::at(release.join(format!(".{asset}.gate")))
+    }
+
+    pub fn at(pipe: PathBuf) -> Self {
         let made = Command::new("mkfifo").arg(&pipe).status();
         assert!(made.expect("run mkfifo").success(), "make {pipe:?}");
         Self { pipe }

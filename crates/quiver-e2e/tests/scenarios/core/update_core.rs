@@ -12,10 +12,9 @@ use crate::support::upstream::ReleaseOptions;
 use crate::support::NS_CORE;
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn update_from_the_arrow_page_swaps_the_daemon_and_the_app_stays_up() {
-    let Some(mut s) = Setup::start("update_core_page").await else {
-        return;
-    };
+    let mut s = Setup::start("update_core_page").await;
     let (v1, v2) = (s.tags[0].clone(), s.tags[1].clone());
     open_engine(&mut s.app).await;
     value(&mut s.app, "installed", &v1).await;
@@ -48,10 +47,9 @@ async fn update_from_the_arrow_page_swaps_the_daemon_and_the_app_stays_up() {
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn update_from_settings_swaps_the_daemon_and_settings_shows_the_new_version() {
-    let Some(mut s) = Setup::start("update_core_settings").await else {
-        return;
-    };
+    let mut s = Setup::start("update_core_settings").await;
     let v2 = s.tags[1].clone();
     s.offer(&v2, ReleaseOptions::default()).await;
     s.app.click("settings.core.update").await;
@@ -68,10 +66,9 @@ async fn update_from_settings_swaps_the_daemon_and_settings_shows_the_new_versio
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn a_second_update_can_be_offered_after_the_first_swap() {
-    let Some(mut s) = Setup::start("update_core_twice").await else {
-        return;
-    };
+    let mut s = Setup::start("update_core_twice").await;
     let (v2, v3) = (s.tags[1].clone(), s.tags[2].clone());
     s.offer(&v2, ReleaseOptions::default()).await;
     s.app.click("settings.core.update").await;
@@ -83,10 +80,9 @@ async fn a_second_update_can_be_offered_after_the_first_swap() {
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn a_release_whose_checksum_does_not_match_is_refused_and_nothing_changes() {
-    let Some(mut s) = Setup::start("update_core_checksum").await else {
-        return;
-    };
+    let mut s = Setup::start("update_core_checksum").await;
     let (v1, v2) = (s.tags[0].clone(), s.tags[1].clone());
     let (before, binary) = (daemons(), sha256(&s.home.self_binary()));
     let options = ReleaseOptions {
@@ -120,10 +116,9 @@ async fn a_release_whose_checksum_does_not_match_is_refused_and_nothing_changes(
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn a_build_that_never_becomes_healthy_is_rolled_back() {
-    let Some(mut s) = Setup::start("update_core_rollback").await else {
-        return;
-    };
+    let mut s = Setup::start("update_core_rollback").await;
     let (v1, v2) = (s.tags[0].clone(), s.tags[1].clone());
     let options = ReleaseOptions {
         binary_of: Some(&v1),
@@ -165,10 +160,9 @@ async fn a_build_that_never_becomes_healthy_is_rolled_back() {
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn closing_the_window_stops_the_daemon_and_leaves_no_quiver_process() {
-    let Some(mut s) = Setup::start("update_core_quit").await else {
-        return;
-    };
+    let mut s = Setup::start("update_core_quit").await;
     let current = daemons();
     assert_eq!(current.len(), 1);
     assert!(Command::new("wmctrl")

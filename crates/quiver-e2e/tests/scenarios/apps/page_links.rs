@@ -6,7 +6,7 @@ use crate::support::desktop::window_manager::click_at;
 use crate::support::env::Env;
 use crate::support::home::Home;
 use crate::support::lifecycle::open_in_app;
-use crate::support::sandbox::window_titled;
+use crate::support::screen::window_titled;
 
 const LINKS: &str = "github.com/rabbytesoftware/e2e-links";
 const TITLE: &str = "E2E Links";
@@ -14,10 +14,9 @@ const DRAWN: &str = "/drawn";
 const WEB: &str = "https://quiver.example/opened";
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn a_web_link_opens_the_browser_and_an_unknown_one_does_nothing() {
-    let Some(env) = Env::load("page_links") else {
-        return;
-    };
+    let env = Env::load("page_links");
     let home = Home::fresh(&env, "page_links");
     let browser = Browser::standing_in(&home);
     let mut app = App::launch(&env, &home).await;
@@ -31,7 +30,7 @@ async fn a_web_link_opens_the_browser_and_an_unknown_one_does_nothing() {
     })
     .await;
 
-    let window = window_titled(TITLE).expect("the arrow's window");
+    let window = window_titled(TITLE);
     let page = window.pages.first().expect("its page");
     let middle = page.x + page.width / 2;
     let quarter = page.height / 4;

@@ -1,6 +1,6 @@
 use std::process::Command;
 
-use crate::support::sandbox::Rect;
+use crate::support::screen::Rect;
 
 fn run(
     program: &str,

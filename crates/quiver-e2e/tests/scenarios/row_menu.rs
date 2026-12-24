@@ -34,10 +34,9 @@ async fn open_menu(
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn the_row_menu_is_the_os_menu_and_runs_what_the_page_offers() {
-    let Some(env) = Env::load("row_menu") else {
-        return;
-    };
+    let env = Env::load("row_menu");
     let home = Home::fresh(&env, "row_menu");
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;

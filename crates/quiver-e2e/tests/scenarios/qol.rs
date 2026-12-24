@@ -21,8 +21,9 @@ async fn resize(
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn the_pre_playtest_qol_fixes() {
-    let Some(env) = Env::load("qol") else { return };
+    let env = Env::load("qol");
     let upstream = Upstream::load();
     let updatable = required("QUIVER_E2E_UPDATABLE_NS");
     let home = Home::fresh(&env, "qol");

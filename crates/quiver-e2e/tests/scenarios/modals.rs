@@ -17,10 +17,9 @@ async fn close_with_escape(
 }
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn settings_and_inspect_open_from_the_page_and_close_again() {
-    let Some(env) = Env::load("modals") else {
-        return;
-    };
+    let env = Env::load("modals");
     let home = Home::fresh(&env, "modals");
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;

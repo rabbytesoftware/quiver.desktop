@@ -11,10 +11,9 @@ const PORT: &str = "GAME_PORT";
 const USUAL: u16 = 40311;
 
 #[tokio::test]
+#[ignore = "runs only in the E2E box"]
 async fn a_server_asks_once_before_it_opens_its_port() {
-    let Some(env) = Env::load("server_port") else {
-        return;
-    };
+    let env = Env::load("server_port");
     let home = Home::fresh(&env, "server_port");
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;
@@ -29,11 +28,11 @@ async fn a_server_asks_once_before_it_opens_its_port() {
     app.shot("the-question").await;
     app.click("consent.cancel").await;
     app.gone("consent").await;
-    app.node("arrow.action.start").await;
+    app.click("arrow.action.start").await;
+    app.node("consent").await;
     assert_eq!(state_of(&core, &server).await, "ready");
     assert!(!is_listening(USUAL).await, "it runs after a No");
 
-    app.click("arrow.action.start").await;
     app.click("consent.confirm").await;
     app.node("arrow.action.stop").await;
     let port = assert_answers(&core, &server, PORT).await;
