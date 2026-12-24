@@ -12,7 +12,8 @@ fn a_process_quiver_lost_is_said_and_cannot_be_closed_away() {
 
 #[test]
 fn a_stop_core_could_not_carry_out_is_told_until_it_is_closed() {
-    const NOT_SURE: &str = "the number of its program belongs to another one by now";
+    const NOT_SURE: &str = "the program was started by an earlier version of Quiver \
+        and can't be recognised, so it isn't ended";
     let downloads = HostDownloads::default();
     for (state, afterwards) in [
         (S::Detached, Some(NoticeSource::LostTrack)),
@@ -57,4 +58,16 @@ fn a_process_quiver_lost_goes_before_any_other_failure_than_a_stop() {
     };
     let notice = page_of(&input(&detail, &HostDownloads::default())).notice;
     assert_eq!(notice.unwrap().source, NoticeSource::LostTrack);
+}
+
+#[test]
+fn a_stop_that_failed_without_a_step_is_told_without_a_reason() {
+    let detail = ArrowDetail {
+        last_return: Some(LastReturn {
+            steps: Vec::new(),
+            ..failed("_stop", None)
+        }),
+        ..game(S::Detached)
+    };
+    assert_eq!(line_of(&detail).as_deref(), Some("Couldn't stop Game"));
 }
