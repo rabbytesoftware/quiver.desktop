@@ -73,14 +73,13 @@ pub(super) async fn call(
     })
 }
 
-/// `GET` and decode `data` as `T`.
 pub(super) async fn fetch<T: serde::de::DeserializeOwned>(
     transport: &dyn Transport,
     path: &str,
 ) -> Result<T> {
     let data = call(transport, "GET", path, None).await?;
     serde_json::from_value(data.unwrap_or(serde_json::Value::Null))
-        .map_err(|e| Error::Protocol(format!("unexpected response from {path}: {e}")))
+        .map_err(|_| Error::Protocol(format!("unexpected response from {path}")))
 }
 
 #[cfg(test)]

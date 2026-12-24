@@ -75,7 +75,7 @@ pub async fn redeem_pairing_code(
     }
 
     let envelope: RedeemEnvelope = serde_json::from_slice(resp.body())
-        .map_err(|e| Error::Pairing(format!("pairing: malformed response: {e}")))?;
+        .map_err(|_| Error::Pairing("pairing: malformed response".into()))?;
 
     envelope
         .data

@@ -22,7 +22,7 @@ fn on_message(
         Ok(DownloadMessageDto::Progress(progress)) => {
             downloads.set_progress(keeper.host(), to_download_progress(progress));
         }
-        Err(err) => log::warn!("downloads: ignoring a malformed message: {err}"),
+        Err(_) => log::warn!("downloads: ignoring a malformed message"),
     }
 }
 

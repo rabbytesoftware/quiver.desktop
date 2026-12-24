@@ -37,7 +37,7 @@ use super::api::{call, fetch};
 use super::namespace::{namespace_segment, with_selector};
 use super::{AnnouncedRows, SelfAnnounceConfig, QUIVER_DESKTOP_NAMESPACE};
 use crate::transport::Transport;
-use crate::Error;
+use crate::{answered, Error};
 
 /// The channel a build tag belongs to: the release pipeline only ever stamps `stable-*`.
 const STABLE_CHANNEL: &str = "stable";
@@ -124,7 +124,8 @@ async fn register(
     match call(transport, "POST", &path, None).await {
         Ok(_) => true,
         Err(err) => {
-            log::error!("core-store: failed to self-announce quiver.desktop: {err}");
+            let reason = err.without_what_core_said();
+            log::error!("core-store: failed to self-announce quiver.desktop: {reason}");
             false
         }
     }
@@ -160,7 +161,6 @@ async fn selector_for(
         .unwrap_or_default()
 }
 
-/// Every channel quiver.desktop publishes, the one a refless add would pick first; `None` when unknown.
 async fn listed_channels(transport: &dyn Transport) -> Option<Vec<String>> {
     let path = format!(
         "/v0/arrow/{}/channels",
@@ -170,7 +170,8 @@ async fn listed_channels(transport: &dyn Transport) -> Option<Vec<String>> {
         Ok(list) => Some(list.channels.into_iter().map(|c| c.name).collect()),
         Err(err) => {
             log::error!(
-                "core-store: could not read quiver.desktop channels; announcing refless: {err}"
+                "core-store: could not read quiver.desktop channels; announcing refless: {}",
+                err.without_what_core_said()
             );
             None
         }
@@ -187,23 +188,23 @@ async fn adopt(
     match call(transport, "POST", &path, Some(body)).await {
         Ok(_) => true,
         Err(Error::Api {
-            status: 400 | 404,
-            message,
+            status: status @ (400 | 404),
             ..
         }) => {
             log::debug!(
-				"core-store: {tag} is not a release {identity} can adopt; leaving the plain registration: {message}"
+				"core-store: {tag} is not a release {identity} can adopt; leaving the plain registration: {}",
+answered(status)
 			);
             false
         }
         Err(err) => {
-            log::error!("core-store: failed to adopt {tag} for {identity}: {err}");
+            let reason = err.without_what_core_said();
+            log::error!("core-store: failed to adopt {tag} for {identity}: {reason}");
             false
         }
     }
 }
 
-/// Every quiver.desktop identity in the library and the ref each resolved to; `None` when the catalog cannot be read.
 async fn known_rows(transport: &dyn Transport) -> Option<HashMap<String, String>> {
     match fetch::<Vec<ArrowItem>>(transport, "/v0/arrow?user_installed=true").await {
         Ok(items) => {
@@ -225,14 +226,14 @@ async fn known_rows(transport: &dyn Transport) -> Option<HashMap<String, String>
         }
         Err(err) => {
             log::error!(
-				"core-store: could not list the catalog; leaving any stale quiver.desktop rows: {err}"
-			);
+                "core-store: could not list the catalog; leaving any stale quiver.desktop rows: {}",
+                err.without_what_core_said()
+            );
             None
         }
     }
 }
 
-/// Removes every recorded identity but `current`; one the library no longer holds, or core no longer has, just leaves the record.
 async fn forget_earlier_announces(
     transport: &dyn Transport,
     record: &dyn AnnouncedRows,
@@ -253,7 +254,8 @@ async fn forget_earlier_announces(
         match call(transport, "DELETE", &path, None).await {
             Ok(_) | Err(Error::Api { status: 404, .. }) => record.drop_identity(identity),
             Err(err) => log::error!(
-				"core-store: could not remove the stale {identity} row; retrying on the next announce: {err}"
+				"core-store: could not remove the stale {identity} row; retrying on the next announce: {}",
+err.without_what_core_said()
 			),
         }
     }))

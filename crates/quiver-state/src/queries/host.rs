@@ -112,7 +112,8 @@ impl Host {
             (Ok(platform), _) => Some(platform),
             (Err(_), ConnectionKind::Local) => Some(this_computer.to_string()),
             (Err(err), ConnectionKind::Remote) => {
-                log::info!("host: {} did not say its platform: {err}", host.id);
+                let reason = err.without_what_core_said();
+                log::info!("host: {} did not say its platform: {reason}", host.id);
                 None
             }
         };

@@ -62,7 +62,7 @@ impl ApiError {
     pub fn without_what_core_said(&self) -> String {
         match self.status {
             0 => self.message.clone(),
-            status => format!("quiver.core answered {status}"),
+            status => quiver_core_client::answered(status),
         }
     }
 

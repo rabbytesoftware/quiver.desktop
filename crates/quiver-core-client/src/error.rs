@@ -55,4 +55,49 @@ pub enum Error {
     },
 }
 
+impl Error {
+    pub fn without_what_core_said(&self) -> String {
+        match self {
+            Self::Api { status, .. } => answered(*status),
+            Self::OpenWs { path, source } => {
+                format!("open ws {path}: {}", source.without_what_core_said())
+            }
+            told_by_quiver => told_by_quiver.to_string(),
+        }
+    }
+}
+
+pub fn answered(status: u16) -> String {
+    format!("quiver.core answered {status}")
+}
+
 pub type Result<T> = std::result::Result<T, Error>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn refused() -> Error {
+        Error::Api {
+            status: 422,
+            message: "hunter2".into(),
+            code: None,
+            detail: None,
+        }
+    }
+
+    #[test]
+    fn a_line_of_the_log_repeats_nothing_core_said() {
+        let opening = Error::OpenWs {
+            path: "/v0/runtime".into(),
+            source: Box::new(refused()),
+        };
+        for (error, line) in [
+            (refused(), "quiver.core answered 422"),
+            (opening, "open ws /v0/runtime: quiver.core answered 422"),
+            (Error::Connect("refused".into()), "connect failed: refused"),
+        ] {
+            assert_eq!(error.without_what_core_said(), line);
+        }
+    }
+}
