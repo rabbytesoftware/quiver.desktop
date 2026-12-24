@@ -13,6 +13,7 @@ use quiver_state::downloads::{downloads_page, Clock, DownloadsPage, DropTarget};
 use quiver_state::i18n::en::nav;
 use quiver_ui::PageHeader;
 
+pub use self::asking::{close_failed_job, press_job};
 use self::system_clock::system_clock;
 use crate::bridge::follow_store;
 use crate::model::{AppModel, Route};

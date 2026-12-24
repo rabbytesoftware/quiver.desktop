@@ -89,7 +89,7 @@ pub(super) fn systems(marks: &[PlatformMark]) -> (Vec<System>, Option<System>) {
     (all, own.map(|mark| system(mark.family)))
 }
 
-fn system(family: PlatformFamily) -> System {
+pub fn system(family: PlatformFamily) -> System {
     match family {
         PlatformFamily::Linux => System::Linux,
         PlatformFamily::MacOs => System::MacOs,

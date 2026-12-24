@@ -16,7 +16,7 @@ pub struct SearchSession {
 }
 
 impl SearchSession {
-    pub(super) fn new(
+    pub fn new(
         api: Arc<dyn CoreApi>,
         handle: Handle,
     ) -> Self {

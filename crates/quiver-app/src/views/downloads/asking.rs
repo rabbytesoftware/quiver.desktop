@@ -17,10 +17,8 @@ impl DownloadsView {
         button: JobButton,
         cx: &mut Context<Self>,
     ) {
-        self.ask(
-            cx,
-            |queue| async move { queue.press(&job_id, button).await },
-        );
+        self.app
+            .update(cx, |app, cx| press_job(app, job_id, button, cx));
     }
 
     pub(super) fn move_job(
@@ -48,14 +46,45 @@ impl DownloadsView {
     ) where
         F: Future<Output = Result<()>> + Send + 'static,
     {
-        self.app.update(cx, |app, cx| {
-            let services = &app.services;
-            let queue = DownloadMutations::new(services.api.clone(), services.host.clone());
-            let request = request(DownloadActions::new(services.downloads.clone(), queue));
-            let handle = app.handle().clone();
-            spawn_action(cx, &handle, request, tell_refusal);
-        });
+        self.app.update(cx, |app, cx| ask(app, request, cx));
     }
+}
+
+fn queue_of(app: &AppModel) -> DownloadActions {
+    let services = &app.services;
+    let queue = DownloadMutations::new(services.api.clone(), services.host.clone());
+    DownloadActions::new(services.downloads.clone(), queue)
+}
+
+fn ask<F>(
+    app: &AppModel,
+    request: impl FnOnce(DownloadActions) -> F,
+    cx: &mut Context<AppModel>,
+) where
+    F: Future<Output = Result<()>> + Send + 'static,
+{
+    let (request, handle) = (request(queue_of(app)), app.handle().clone());
+    spawn_action(cx, &handle, request, tell_refusal);
+}
+
+pub fn press_job(
+    app: &AppModel,
+    job_id: String,
+    button: JobButton,
+    cx: &mut Context<AppModel>,
+) {
+    ask(
+        app,
+        |queue| async move { queue.press(&job_id, button).await },
+        cx,
+    );
+}
+
+pub fn close_failed_job(
+    app: &AppModel,
+    job_id: &str,
+) {
+    queue_of(app).close_failure(job_id);
 }
 
 fn tell_refusal(

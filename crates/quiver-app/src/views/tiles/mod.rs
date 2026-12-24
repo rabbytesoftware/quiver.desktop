@@ -14,7 +14,7 @@ use crate::model::{AppModel, Route};
 use crate::views::carried_arrow::CarriedArrow;
 
 pub use cards::Cards;
-pub use face::{art, icon_of};
+pub use face::{art, icon_of, system};
 pub use strip::strip;
 
 pub fn tile(
