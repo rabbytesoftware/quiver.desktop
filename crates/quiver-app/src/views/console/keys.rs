@@ -58,7 +58,9 @@ impl ConsoleDock {
     ) {
         self.controller.state.step_history(direction);
         let recalled = self.controller.state.draft.clone();
-        self.write(recalled, window, cx);
+        if recalled != self.input.read(cx).value().as_ref() {
+            self.write(recalled, window, cx);
+        }
     }
 
     fn complete(

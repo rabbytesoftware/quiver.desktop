@@ -163,3 +163,22 @@ fn ctrl_c_ends_what_runs_and_says_nothing_when_nothing_does(cx: &mut TestAppCont
         |dock: &mut ConsoleDock, _: &mut Context<ConsoleDock>| dock.controller.cancel_running();
     assert_eq!(rig.dock.update(rig.cx, cancelled_again), []);
 }
+
+#[gpui::test]
+fn an_arrow_key_with_nowhere_to_go_leaves_the_caret_where_it_is(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    rig.write("list");
+    tap("enter", rig.cx);
+    for (keys, line, wanted) in [("up", "", "list"), ("down", "ab", "ab")] {
+        rig.write(line);
+        tap(keys, rig.cx);
+        assert_eq!(rig.written(), wanted);
+        tap("home", rig.cx);
+        tap(keys, rig.cx);
+        rig.write("x");
+        assert_eq!(rig.written(), format!("x{wanted}"));
+        tap("ctrl-a", rig.cx);
+        tap("backspace", rig.cx);
+    }
+}
