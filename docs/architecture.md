@@ -141,6 +141,11 @@ The file lists the secrets that have to be deleted. An account goes on that list
 comes off when the file says whose it is. So a secret that was cleared, removed or replaced in between, or that was
 written just before Quiver closed, is deleted later. An account that a version still uses is never deleted.
 
+Removing a connection deletes its values, answers and secrets, also those in memory. The file first keeps only the
+secrets to delete, without waiting for the keychain. What can't be deleted then is tried again at every connect, for all
+hosts in the file, although the host is gone from the list. From the moment it is removed nothing is saved for that host.
+A host that is only missing from the list keeps everything, because a damaged list reads as an empty one.
+
 The system can show a question for the keychain and keep it open for minutes. Whatever changes whose a secret is holds
 `using_keychain` meanwhile, so a switch or a removal waits for a secret that is being written.
 

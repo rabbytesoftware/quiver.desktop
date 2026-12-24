@@ -35,9 +35,8 @@ impl SettingsKeeper {
         self.seen.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(super) fn settle(&self) {
-        let host = self.host.clone();
-        drop(self.saved.in_order(move |saved| saved.settle(&host)));
+    pub(super) fn settle_every_host(&self) {
+        drop(self.saved.in_order(SavedSettings::settle_every_host));
     }
 
     fn change(

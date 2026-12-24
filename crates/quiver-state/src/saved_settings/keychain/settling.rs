@@ -9,7 +9,8 @@ impl SavedSettings {
         self.secrets
             .delete(name)
             .map_err(|message| refused(name, message))?;
-        self.change_host(&name.host, |saved| {
+        let writing = hold(&self.writing);
+        self.apply(&writing, &name.host, |saved| {
             saved.to_delete.remove(name);
         })
     }
@@ -26,6 +27,13 @@ impl SavedSettings {
             }
         }
         Ok(())
+    }
+
+    pub fn settle_every_host(&self) {
+        match self.file.hosts() {
+            Ok(hosts) => hosts.iter().for_each(|host| self.settle(host)),
+            Err(err) => log::warn!("saved settings: {err}"),
+        }
     }
 
     pub fn settle(

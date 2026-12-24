@@ -67,6 +67,12 @@ impl SettingsStore for FileSettings {
 }
 
 impl SettingsFile for FileSettings {
+    fn hosts(&self) -> Result<Vec<String>, String> {
+        self.file(ARROW_SETTINGS_FILE)
+            .map(|store| store.keys())
+            .map_err(|err| err.to_string())
+    }
+
     fn read(
         &self,
         host: &str,
@@ -83,6 +89,16 @@ impl SettingsFile for FileSettings {
     ) -> Result<(), String> {
         self.file(ARROW_SETTINGS_FILE)
             .and_then(|store| store.set(host, &value))
+            .map_err(|err| err.to_string())
+    }
+
+    fn remove(
+        &self,
+        host: &str,
+    ) -> Result<(), String> {
+        self.file(ARROW_SETTINGS_FILE)
+            .and_then(|store| store.remove(host))
+            .map(drop)
             .map_err(|err| err.to_string())
     }
 }
@@ -163,6 +179,9 @@ mod tests {
         let again = FileSettings::new(dir.path());
         assert_eq!(again.read("local"), Ok(Some(serde_json::json!({"a": 1}))));
         assert!(dir.path().join("arrow-settings.json").exists());
+        assert_eq!(again.hosts(), Ok(vec!["local".to_string()]));
+        again.remove("local").unwrap();
+        assert_eq!(FileSettings::new(dir.path()).hosts(), Ok(vec![]));
 
         std::fs::write(dir.path().join("arrow-settings.json"), "nope").unwrap();
         assert!(FileSettings::new(dir.path()).read("local").is_err());

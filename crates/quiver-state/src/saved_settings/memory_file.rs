@@ -31,6 +31,10 @@ impl MemorySettingsFile {
 }
 
 impl SettingsFile for MemorySettingsFile {
+    fn hosts(&self) -> Result<Vec<String>, String> {
+        Ok(self.lock().keys().cloned().collect())
+    }
+
     fn read(
         &self,
         host: &str,
@@ -48,6 +52,14 @@ impl SettingsFile for MemorySettingsFile {
             event();
         }
         self.lock().insert(host.into(), value);
+        Ok(())
+    }
+
+    fn remove(
+        &self,
+        host: &str,
+    ) -> Result<(), String> {
+        self.lock().remove(host);
         Ok(())
     }
 }

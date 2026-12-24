@@ -14,10 +14,11 @@ impl SavedSettings {
         name: &SecretName,
         value: &str,
     ) -> crate::Result<()> {
-        self.save_ordinary(name, NOTHING)?;
-        self.for_next_run
-            .update(|kept| kept.insert(name.clone(), value.into()));
-        Ok(())
+        self.change_host(&name.host, |saved| {
+            saved.put(name, NOTHING);
+            self.for_next_run
+                .update(|kept| kept.insert(name.clone(), value.into()));
+        })
     }
 
     pub(super) fn save_sensitive(

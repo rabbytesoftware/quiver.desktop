@@ -13,3 +13,20 @@ pub struct SavedHost {
     pub held: BTreeSet<String>,
     pub finished_switches: BTreeSet<String>,
 }
+
+impl SavedHost {
+    pub(super) fn put(
+        &mut self,
+        name: &SecretName,
+        value: &str,
+    ) {
+        let arrow = self.arrows.entry(name.arrow.clone()).or_default();
+        arrow.values.insert(name.variable.clone(), value.into());
+        arrow.values.retain(|_, value| !value.is_empty());
+        let Some(owner) = arrow.keychain.remove(&name.variable) else {
+            return;
+        };
+        let owned = SecretName::new(&name.host, &owner, &name.variable);
+        self.to_delete.insert(owned);
+    }
+}

@@ -5,11 +5,13 @@ mod library;
 #[cfg(any(test, feature = "testing"))]
 mod memory_file;
 mod moving;
+mod removed_host;
 mod save_outcome;
 mod saved_arrow;
 mod saved_host;
 mod sensitive;
 mod settings_file;
+mod writing;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -26,6 +28,7 @@ pub use sensitive::is_sensitive;
 pub use settings_file::SettingsFile;
 
 use self::in_order::WorkQueue;
+use self::writing::Writing;
 use crate::arrow_details::variable_form::validate;
 use crate::domain::ArrowVariable;
 use crate::observable::Store;
@@ -37,7 +40,7 @@ const NOTHING: &str = "";
 pub struct SavedSettings {
     file: Arc<dyn SettingsFile>,
     secrets: Arc<dyn Secrets>,
-    writing: Arc<Mutex<()>>,
+    writing: Arc<Mutex<Writing>>,
     using_keychain: Arc<Mutex<()>>,
     for_next_run: Store<BTreeMap<SecretName, String>>,
     queue: WorkQueue,
@@ -51,7 +54,7 @@ pub fn in_memory_settings() -> SavedSettings {
     )
 }
 
-fn hold(lock: &Mutex<()>) -> MutexGuard<'_, ()> {
+fn hold<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -84,12 +87,25 @@ impl SavedSettings {
         serde_json::from_value(value).map_err(|err| Error::SettingsFile(err.to_string()))
     }
 
-    fn change_host(
+    fn write_host(
         &self,
+        host: &str,
+        saved: SavedHost,
+    ) -> crate::Result<()> {
+        if saved == SavedHost::default() {
+            return self.file.remove(host).map_err(Error::SettingsFile);
+        }
+        let value =
+            serde_json::to_value(saved).map_err(|err| Error::SettingsFile(err.to_string()))?;
+        self.file.write(host, value).map_err(Error::SettingsFile)
+    }
+
+    fn apply(
+        &self,
+        _writing: &MutexGuard<'_, Writing>,
         host: &str,
         change: impl FnOnce(&mut SavedHost),
     ) -> crate::Result<()> {
-        let _writing = hold(&self.writing);
         let before = self.read_host(host)?;
         let mut after = before.clone();
         change(&mut after);
@@ -97,11 +113,21 @@ impl SavedSettings {
         if after == before {
             return Ok(());
         }
-        let value =
-            serde_json::to_value(after).map_err(|err| Error::SettingsFile(err.to_string()))?;
-        self.file.write(host, value).map_err(Error::SettingsFile)?;
+        self.write_host(host, after)?;
         self.for_next_run.notify();
         Ok(())
+    }
+
+    fn change_host(
+        &self,
+        host: &str,
+        change: impl FnOnce(&mut SavedHost),
+    ) -> crate::Result<()> {
+        let writing = hold(&self.writing);
+        if writing.removed_hosts.contains(host) {
+            return Err(Error::HostChanged);
+        }
+        self.apply(&writing, host, change)
     }
 
     fn change_arrow(
@@ -156,16 +182,7 @@ impl SavedSettings {
         name: &SecretName,
         value: &str,
     ) -> crate::Result<()> {
-        self.change_host(&name.host, |saved| {
-            let arrow = saved.arrows.entry(name.arrow.clone()).or_default();
-            arrow.values.insert(name.variable.clone(), value.into());
-            arrow.values.retain(|_, value| !value.is_empty());
-            let Some(owner) = arrow.keychain.remove(&name.variable) else {
-                return;
-            };
-            let owned = SecretName::new(&name.host, &owner, &name.variable);
-            saved.to_delete.insert(owned);
-        })
+        self.change_host(&name.host, |saved| saved.put(name, value))
     }
 
     pub fn values_for_run(
