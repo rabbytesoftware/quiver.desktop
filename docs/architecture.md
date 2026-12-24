@@ -134,8 +134,13 @@ arrows of one host never reach the tree of another.
 The last readable form of `library.json` is kept beside it, in `library.backup.json`. A saved tree that can't be read is
 never overwritten: it is kept in the file under another name, `<host>.unreadable-1` and so on, and the host gets its
 tree from the backup. A file that isn't JSON at all is kept as `library.json.unreadable-1`, and the backup takes its
-place for every host. A host that is only in the backup comes back too. Without a backup the host starts with a new
-tree. If the broken one can't be set aside, nothing is saved in this session.
+place for every host, as it does for a file that is gone. Without a backup the host starts with a new tree. If the
+broken one can't be set aside, nothing is saved in this session.
+
+`services/saved_files/backed_up_file.rs` is the only writer of a file with a backup. It writes the backup first, so the
+backup is never older than the file. When the file then can't be written, the backup goes back to what the file has, so
+a save that failed doesn't come back later. A readable file takes nothing from its backup: a host that is only in the
+backup leaves it at the next start. A damaged backup beside a readable file is set aside and written anew.
 
 `SettingsStore` keeps a change in memory only when the file has it, so what couldn't be written is written the next
 time. Each file is synced before it replaces the last one.

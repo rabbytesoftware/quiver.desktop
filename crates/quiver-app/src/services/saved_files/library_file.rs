@@ -1,24 +1,22 @@
-mod files;
-
 use std::path::Path;
 
 use quiver_state::persistence::{KeyValueStore, RecoverableStore};
 
-use self::files::Files;
+use super::backed_up_file::BackedUpFile;
 
 pub struct LibraryFile {
-    files: Result<Files, String>,
+    file: Result<BackedUpFile, String>,
 }
 
 impl LibraryFile {
     pub fn open(path: &Path) -> Self {
         Self {
-            files: Files::open(path),
+            file: BackedUpFile::open(path),
         }
     }
 
-    fn files(&self) -> Result<&Files, String> {
-        self.files.as_ref().map_err(Clone::clone)
+    fn file(&self) -> Result<&BackedUpFile, String> {
+        self.file.as_ref().map_err(Clone::clone)
     }
 }
 
@@ -27,9 +25,10 @@ impl KeyValueStore for LibraryFile {
         &self,
         key: &str,
     ) -> Result<Option<String>, String> {
-        self.files()?
-            .library
-            .get(key)
+        let saved = self.file()?.get(key).map_err(|err| err.to_string())?;
+        saved
+            .map(serde_json::from_value)
+            .transpose()
             .map_err(|err| err.to_string())
     }
 
@@ -38,7 +37,9 @@ impl KeyValueStore for LibraryFile {
         key: &str,
         value: &str,
     ) -> Result<(), String> {
-        self.files()?.set(key, value).map_err(|err| err.to_string())
+        self.file()?
+            .write(key, Some(value.into()))
+            .map_err(|err| err.to_string())
     }
 }
 
@@ -47,7 +48,7 @@ impl RecoverableStore for LibraryFile {
         &self,
         key: &str,
     ) -> Result<String, String> {
-        self.files()?.set_aside(key).map_err(|err| err.to_string())
+        self.file()?.set_aside(key).map_err(|err| err.to_string())
     }
 }
 
@@ -155,12 +156,12 @@ mod tests {
     }
 
     #[test]
-    fn a_host_that_is_missing_in_the_file_comes_back_too() {
+    fn a_host_that_is_missing_in_a_readable_file_stays_away() {
         let rig = Rig::with_folders();
         let mut file = rig.read(LIBRARY_FILE);
         file.as_object_mut().unwrap().remove(HOST).unwrap();
         rig.write(file.to_string().as_bytes());
-        assert_eq!(rig.folders(HOST), ["Games"]);
+        assert_eq!(rig.folders(HOST), [""; 0]);
         assert_eq!(rig.folders(REMOTE), ["Tools"]);
     }
 
