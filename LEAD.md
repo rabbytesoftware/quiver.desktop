@@ -23,3 +23,9 @@ W5 quiver-app/src/views/settings/parts/appearance.rs:213: debug_bounds(..).is_no
 W6 quiver-app/src/services/motion/mod.rs:18: when the watch can't start, the setting that was already read is thrown away, so somebody who asked for less motion gets all of it. Use what was read in that case too.
 W7 Closing the last pinned toast with the keyboard leaves nobody with the keyboard: it goes back to where it was.
 Then the full checks and FINISHED with the new hash.
+
+## 18:20Z
+Two points on 74d35fa6, both rare. Fix each with a test.
+1. shell/toast_keyboard.rs:21-24 records what has the keyboard also while a dialog is open. Tab to the X of a pinned toast, click something that opens a dialog, close the dialog, press Enter on the last toast: the keyboard goes to a field that is gone, and the keys are dead. Don't record `came_from` while a modal is open; test it with a dialog in between.
+2. quiver-state/transport/ws_manager.rs:163 cuts the query from the path it prints, but `reason` comes from services/core_api/mod.rs:134 with the whole path. Build that message from the path without its query.
+Then FINISHED with the new hash.
