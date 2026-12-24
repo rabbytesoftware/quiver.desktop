@@ -6,7 +6,8 @@ use tokio::runtime::{Builder, Runtime};
 
 use crate::domain::{ArrowVariable, ConsentPermission, DownloadJob, VariableType, INTERNET};
 use crate::saved_settings::{
-    MemorySecrets, MemorySettingsFile, SaveOutcome, SavedSettings, SecretName, SettingsFile,
+    MemorySecrets, MemorySettingsFile, SaveOutcome, SavedArrow, SavedSettings, SecretName,
+    SettingsFile, UnsavedValues,
 };
 
 pub(crate) const HOST: &str = "local";
@@ -111,7 +112,7 @@ impl Rig {
         host: &str,
         arrow: &str,
     ) -> SecretName {
-        let label = &self.saved.of(host, arrow).keychain["TOKEN"];
+        let label = &self.saved.of(host, arrow).accounts["TOKEN"];
         SecretName::new(host, label, "TOKEN")
     }
 
@@ -120,13 +121,51 @@ impl Rig {
             .unwrap();
     }
 
+    pub(crate) fn mark(
+        &self,
+        arrow: &str,
+        variables: &[&str],
+    ) {
+        let names = variables.iter().map(|variable| secret(arrow, variable));
+        self.saved
+            .change_host(HOST, |saved| {
+                names.for_each(|name| saved.mark_not_saved(&name));
+            })
+            .unwrap();
+    }
+
+    pub(crate) fn fill_and_allow(
+        &self,
+        arrow: &str,
+        password: &str,
+    ) -> SavedArrow {
+        self.fill(arrow, password);
+        self.saved
+            .allow(HOST, arrow, "_execute", &port_permission())
+            .unwrap();
+        self.saved.of(HOST, arrow)
+    }
+
+    pub(crate) fn protect(&self) {
+        let name = secret(GAME, "TOKEN");
+        let moving = async { self.saved.protect(&name).unwrap().unwrap().await };
+        self.wait(moving).unwrap().unwrap();
+    }
+
+    pub(crate) fn until_nothing_is_written(&self) {
+        let mut changes = self.saved.store().subscribe();
+        while !self.saved.store().read(UnsavedValues::is_empty) {
+            self.wait(changes.changed()).unwrap();
+        }
+    }
+
     pub(crate) fn kept_secrets(&self) -> BTreeMap<SecretName, String> {
         self.clean();
         let mut left = self.secrets.all();
         let mut owned = BTreeMap::new();
         for host in self.file.hosts().unwrap() {
             for (arrow, saved) in self.saved.read_host(&host).unwrap().arrows {
-                for (variable, label) in saved.keychain {
+                for (variable, label) in saved.accounts {
                     let secret = left.remove(&SecretName::new(&host, &label, &variable));
                     let name = SecretName::new(&host, &arrow, &variable);
                     owned.extend(secret.map(|secret| (name, secret)));

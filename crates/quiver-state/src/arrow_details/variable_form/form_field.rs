@@ -20,7 +20,11 @@ fn secret_state(
     if settings.is_for_next_run(name) {
         return SecretState::ForNextRun;
     }
-    match saved.keychain.contains_key(&name.variable) {
+    if saved.not_saved.contains(&name.variable) && !settings.is_in_memory(name) {
+        return SecretState::NotSaved;
+    }
+    let is_in_file = saved.values.contains_key(&name.variable);
+    match is_in_file || saved.accounts.contains_key(&name.variable) {
         true => SecretState::Saved,
         false => SecretState::Empty,
     }
@@ -109,6 +113,9 @@ mod tests {
         let token = variable("TOKEN", VariableType::String, Some("x"), true);
         let key = variable("KEY", VariableType::String, None, true);
         let pin = variable("PIN", VariableType::Number, None, true);
+        let was_ordinary = variable("SEED", VariableType::String, None, false);
+        saved.save(HOST, GAME, &was_ordinary, "1").await.unwrap();
+        let seed = variable("SEED", VariableType::String, None, true);
         saved.save(HOST, GAME, &slots, "8").await.unwrap();
         saved.save(HOST, GAME, &token, "hunter2").await.unwrap();
         secrets.refuse();
@@ -121,6 +128,7 @@ mod tests {
                 token,
                 key,
                 pin,
+                seed,
                 variable(RELEASE_VARIABLE_NAMES[0], VariableType::String, None, false),
             ],
             ..ArrowDetail::default()
@@ -138,9 +146,39 @@ mod tests {
                 row("TOKEN", "", Some(SecretState::Saved)),
                 row("KEY", "", Some(SecretState::ForNextRun)),
                 row("PIN", "", Some(SecretState::Empty)),
+                row("SEED", "", Some(SecretState::Saved)),
             ]
         );
         assert_eq!(SecretState::ForNextRun.label(), Some(settings::NOT_SAVED));
+    }
+
+    #[tokio::test]
+    async fn a_field_says_at_the_next_start_that_its_value_was_not_saved() {
+        let (secrets, file) = (MemorySecrets::default(), MemorySettingsFile::default());
+        let open = |file| SavedSettings::new(Arc::new(file), Arc::new(secrets.clone()));
+        let saved = open(file.clone());
+        let token = variable("TOKEN", VariableType::String, None, true);
+        saved.save(HOST, GAME, &token, "one").await.unwrap();
+        let (tell, told) = std::sync::mpsc::channel();
+        let written = file.clone();
+        secrets.before_next_use(move || tell.send(written.lock().clone()).unwrap());
+        saved.save(HOST, GAME, &token, "typed last").await.unwrap();
+        let closed_in_between = told.recv().unwrap();
+        assert!(!format!("{closed_in_between:?}").contains("typed last"));
+
+        let file_at_the_next_start = MemorySettingsFile::default();
+        *file_at_the_next_start.lock() = closed_in_between;
+        let next = open(file_at_the_next_start);
+        let detail = ArrowDetail {
+            namespace: GAME.into(),
+            variables: vec![token.clone()],
+            ..ArrowDetail::default()
+        };
+        let state = || form_fields(HOST, &detail, &next)[0].secret;
+        assert_eq!(state(), Some(SecretState::NotSaved));
+        assert_eq!(SecretState::NotSaved.label(), Some(settings::NOT_SAVED));
+        next.save(HOST, GAME, &token, "again").await.unwrap();
+        assert_eq!(state(), Some(SecretState::Saved));
     }
 
     #[test]

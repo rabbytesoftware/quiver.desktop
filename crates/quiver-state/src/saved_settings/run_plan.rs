@@ -21,9 +21,9 @@ impl RunPlan {
                 plan.known.insert(name.variable, value.into());
                 continue;
             }
-            let owner = saved.keychain.get(&name.variable).cloned();
-            let account = owner.map(|arrow| SecretName { arrow, ..name });
-            plan.accounts.extend(account);
+            let account = saved.accounts.get(&name.variable);
+            plan.accounts
+                .extend(account.map(|account| name.in_account(account)));
         }
         plan
     }

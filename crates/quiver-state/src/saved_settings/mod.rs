@@ -111,7 +111,7 @@ impl SavedSettings {
         let before = (self.read_host(host)?, self.unsaved.snapshot());
         let (mut saved, mut unsaved) = before.clone();
         change(&mut saved, &mut unsaved);
-        saved.arrows.retain(|_, arrow| !arrow.is_empty());
+        saved.arrows.retain(|_, arrow| arrow.is_worth_keeping());
         if saved == before.0 && unsaved == before.1 {
             return Ok(());
         }

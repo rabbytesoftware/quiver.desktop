@@ -71,7 +71,7 @@ impl<'a> Attempt<'a> {
     async fn send(
         &self,
         detail: &ArrowDetail,
-        values: &RunValues,
+        values: &mut RunValues,
     ) -> Result<StartAnswer> {
         let (namespace, mutations) = (&self.request.namespace, &self.mutations);
         let variables = &values.variables;
@@ -95,6 +95,7 @@ impl<'a> Attempt<'a> {
     fn use_up(
         &self,
         detail: &ArrowDetail,
+        sent: &Variables,
     ) {
         let platform = self.starts.host.platform().unwrap_or_default();
         let read = run_that_reads(&self.request.action)
@@ -104,7 +105,7 @@ impl<'a> Attempt<'a> {
         let request = self.request;
         self.starts
             .saved
-            .run_accepted(&request.host, &request.namespace, &read);
+            .run_accepted(&request.host, &request.namespace, &read, sent);
     }
 
     fn read_again(&self) {
@@ -120,13 +121,16 @@ impl<'a> Attempt<'a> {
     async fn deliver(
         &self,
         detail: &ArrowDetail,
-        values: &RunValues,
+        values: &mut RunValues,
     ) -> Result<StartAnswer> {
         self.starts.still_on(&self.request.host)?;
+        if self.request.action != Action::Restart {
+            self.turn.later.mark_sent();
+        }
         self.register(detail).await?;
         let answer = self.send(detail, values).await?;
         if answer == StartAnswer::Sent {
-            self.use_up(detail);
+            self.use_up(detail, &values.variables);
         }
         self.read_again();
         Ok(answer)
@@ -158,7 +162,7 @@ impl<'a> Attempt<'a> {
             Ok(release) => values.variables.extend(release),
             Err(failure) => return Ok(StartAnswer::ReleaseFailed(failure)),
         }
-        let answer = self.deliver(&detail, &values).await;
+        let answer = self.deliver(&detail, &mut values).await;
         let refusal = answer.as_ref().err();
         match refusal.and_then(|err| parent_to_open(err, &detail)) {
             Some(parent) => Ok(parent),

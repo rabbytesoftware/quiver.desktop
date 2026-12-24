@@ -192,10 +192,11 @@ takes too long to follow is no failure, and neither are `HostChanged` and `Repla
 
 In `quiver-app`, `views/starting` is the way to it for the sidebar and the cards. It opens the consent dialog, or the
 arrow's page when a try failed. When the person went to another page meanwhile, a toast says what failed and for which
-arrow, and the reason waits on the arrow's page. A late `OpenParent` is told in the same way. An answer that arrives after the host
-changed is dropped, and a host change closes the consent dialog. The dialog gives a yes back to who asked for it. An update card in Settings calls `Starts` itself,
-because the card shows the result, also after a yes. It hands over every other answer, and every answer that comes after
-Settings was closed. The old arrow page still calls `Mutations`, so it never asks for consent.
+arrow, and the reason waits on the arrow's page. A late `OpenParent` is told in the same way. An answer that arrives
+after the host changed is dropped, and a host change closes the consent dialog. The dialog gives a yes back to who asked
+for it. An update card in Settings calls `Starts` itself, because the card shows the result, also after a yes. It hands
+over every other answer, and every answer that comes after Settings was closed. The old arrow page still calls
+`Mutations`, so it never asks for consent.
 
 A `StartRequest` names its host. A start takes one `PinnedApi` for that host and uses it to the end, so a switch in
 between can't send one host's secrets to another. A request made for another host answers `HostChanged`.
@@ -222,10 +223,13 @@ An arrow is known by its host and its namespace with the version.
 ### Saved settings
 
 Ordinary values and answers are in `arrow-settings.json`. A sensitive value is only in the system's keychain, and the
-file says that there is one. A value the keychain refuses is kept in memory until a run was accepted.
+file says that there is one. A value the keychain refuses is kept in memory for the next run.
 
-The file also has the library as Desktop last read it. A complete read from that host, together with its download
-queue, says what happened to an arrow that was in it and is missing now:
+Every field of that file has to be there when it is read. A field added after the release needs a default for the files
+that are already on people's machines.
+
+The file also has the library as Desktop last read it. A complete read from that host, together with its download queue,
+says what happened to an arrow that was in it and is missing now:
 
 - A job is switching it: it stays in the saved library until the job has ended.
 - A finished job switched it, and the version it went to is there: its values move. They replace everything that version
@@ -257,12 +261,22 @@ belongs to which arrow. So a switch or a removal only changes the file, at once,
    replaces goes on the list.
 
 A value that was switched to another version meanwhile goes with it. One that was cleared, removed or replaced meanwhile
-stays on the list. So does one that was being written when Quiver closed. When the keychain refuses a value, the value
-stays in memory for the next run, and the old one goes.
+stays on the list, and saving it answers `Overtaken`. So does one that was being written when Quiver closed. When the
+keychain refuses a value, the value stays in memory until a run that carried it was accepted, and the old one goes.
+
+While a new value isn't in the keychain, the file has its variable under `not_saved`, never the value. When Quiver
+closes before the keychain has it, the field says at the next start that the value wasn't saved. An older value stays
+until then, and saving or clearing the field takes the mark off.
+
+A mark isn't a value. A version that has only marks is one with nothing saved: a switch from it replaces nothing, and
+values can move to it. The other version gets its marks, but only for variables that it has no value of.
+
+A value can become sensitive with a new version of the arrow. The next run moves it to the keychain, in a task of its
+own. It stays in the file until the keychain has it, so it isn't lost when the keychain refuses it.
 
 The clean-up deletes the accounts on the list after every change and at every connect, one after the other in the
-background. It skips an account that an arrow uses or that is being written. One that fails waits for the next time and
-stops no other. An account may also have only the name of an arrow, without the random part. It is read like any other.
+background. It skips an account that is being written or deleted. One that fails waits for the next time and stops no
+other. One that isn't answered for 60 seconds is left behind, and the next one follows.
 
 Removing a connection deletes its values, answers and secrets, also those in memory:
 
@@ -286,8 +300,14 @@ The system can show a question for the keychain and keep it open for minutes. On
   and stops nothing.
 - A run waits at most 60 seconds, says that the keychain didn't answer, and is never sent later. `KeychainLimits` has
   both times.
-- Another click on the same arrow replaces a run that waits for a secret, which then answers `Replaced`. `Tries` knows
-  the last click of each arrow, so the first click made again lets the run go on. A stop is never replaced.
+- A restart that stopped slowly still has 3 seconds to read a secret that came meanwhile. A Stop, an Uninstall or a
+  removal from the library during the restart cancels its start. Another method doesn't, unless the start is waiting
+  for a secret.
+- Another click on the same arrow replaces a run that waits for a secret, which then answers `Replaced`. A stop is never
+  replaced. `Tries` hears of every click before it answers `UnderWay`, so a run gives up only while the last click is
+  another one, and a Start after a Start and a Stop is never lost.
+- A Start that was sent before a Stop isn't the one clicked after it: that one is sent too, and only its failure is
+  kept.
 - A run reads the file again after the keychain answered. When its accounts changed meanwhile, it asks for the new ones.
 
 Locks are taken in this order, and none is held while one before it is taken: `seen` of a host's messages, `writing`,
@@ -377,8 +397,8 @@ touches a system directly in four places, because each needs a type of wry, muda
 | `presenting.rs` | Windows: the switch that turns composition off. It is off |
 
 Light or dark is the person's choice, or the system's while Quiver runs: `shell/window_look.rs` follows both, and
-`window_care.rs` gives the blur the new tone. A window's root paints nothing. What shows behind the content is the theme's to paint. A new window that would lie
-exactly on another opens 24 px further down and to the right.
+`window_care.rs` gives the blur the new tone. A window's root paints nothing. What shows behind the content is the
+theme's to paint. A new window that would lie exactly on another opens 24 px further down and to the right.
 
 Closing the main window or quitting closes the arrows' windows first, sends no Stop, and ends the Core that Quiver
 started. A Core that Quiver only found is left alone. The first Ctrl+C or termination signal quits that way. A second

@@ -1,10 +1,13 @@
 use std::future::Future;
 use std::time::Duration;
 
+use tokio::time::Instant;
+
 use super::attempt::Attempt;
 use super::run_values::RunValues;
 use super::StartAnswer;
 use crate::arrow_details::banner::STOP;
+use crate::arrow_details::tries::LaterClick;
 use crate::arrow_details::variable_form::invalid_fields;
 use crate::domain::{ArrowDetail, ArrowState, LastReturn};
 use crate::queries::mutations::Variables;
@@ -79,16 +82,17 @@ impl Attempt<'_> {
         detail: &ArrowDetail,
         values: &RunValues,
     ) -> Result<Variables> {
-        match values.missing_until {
-            Some(until) => self.all_values(detail, until).await,
-            None => Ok(values.variables.clone()),
-        }
+        let Some(latest) = values.missing_until else {
+            return Ok(values.variables.clone());
+        };
+        let soon = Instant::now() + self.starts.limits.to_end;
+        self.all_values(detail, latest.max(soon)).await
     }
 
     pub(super) async fn restart(
         &self,
         detail: &ArrowDetail,
-        values: &RunValues,
+        values: &mut RunValues,
     ) -> Result<StartAnswer> {
         let namespace = &self.request.namespace;
         let arrows = &self.starts.arrows;
@@ -102,18 +106,21 @@ impl Attempt<'_> {
                 namespace: namespace.clone(),
             });
         }
-        let variables = self.values_to_start(detail, values).await?;
-        let invalid = invalid_fields(&detail.variables, &variables);
+        values.variables = self.values_to_start(detail, values).await?;
+        let invalid = invalid_fields(&detail.variables, &values.variables);
         if !invalid.is_empty() {
             return Ok(StartAnswer::FixValues(invalid));
         }
         self.starts.still_on(&self.request.host)?;
-        if !self.turn.is_last_click() {
+        if self.turn.later.try_give_up_after(LaterClick::End) {
             return Err(Error::Replaced {
                 namespace: namespace.clone(),
             });
         }
-        self.mutations.execute_arrow(namespace, &variables).await?;
+        self.turn.later.mark_sent();
+        self.mutations
+            .execute_arrow(namespace, &values.variables)
+            .await?;
         Ok(StartAnswer::Sent)
     }
 }

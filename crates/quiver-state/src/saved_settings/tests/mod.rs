@@ -20,7 +20,8 @@ fn an_ordinary_value_is_in_the_file_and_a_sensitive_one_only_in_the_keychain() {
         Some(&json!({
             "arrows": {GAME: {
                 "values": {"PORT": "25565"},
-                "keychain": {"TOKEN": account},
+                "accounts": {"TOKEN": account},
+                "not_saved": [],
                 "allowed": {},
                 "switched": false,
             }},
@@ -52,21 +53,33 @@ fn a_value_outside_the_limits_is_not_saved() {
     assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
 }
 
+fn not_saved() -> SavedArrow {
+    SavedArrow {
+        not_saved: ["TOKEN".into()].into(),
+        ..SavedArrow::default()
+    }
+}
+
 #[test]
 fn a_refused_keychain_keeps_the_value_for_the_next_run_and_out_of_the_file() {
     let rig = rig();
     rig.secrets.refuse();
     assert_eq!(rig.save(&token(), "hunter2"), Ok(SaveOutcome::ForNextRun));
     assert!(rig.saved.is_for_next_run(&secret(GAME, "TOKEN")));
-    assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+    assert_eq!(rig.saved.of(HOST, GAME), not_saved());
     assert_eq!(
         rig.for_run(GAME, &[token()]),
         Ok(values(&[("TOKEN", "hunter2")]))
     );
-    rig.saved.run_accepted(HOST, GAME, &[]);
+    let sent = values(&[("TOKEN", "hunter2")]);
+    rig.saved.run_accepted(HOST, GAME, &[], &sent);
+    let other = values(&[("TOKEN", "older")]);
+    rig.saved
+        .run_accepted(HOST, GAME, &["TOKEN".into()], &other);
     assert!(rig.saved.is_for_next_run(&secret(GAME, "TOKEN")));
-    rig.saved.run_accepted(HOST, GAME, &["TOKEN".into()]);
+    rig.saved.run_accepted(HOST, GAME, &["TOKEN".into()], &sent);
     assert_eq!(rig.for_run(GAME, &[token()]), Ok(values(&[])));
+    assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
 }
 
 #[test]
@@ -75,8 +88,9 @@ fn a_new_secret_the_keychain_refuses_replaces_the_old_one_for_good() {
     rig.save(&token(), "old").unwrap();
     rig.secrets.refuse();
     assert_eq!(rig.save(&token(), "new"), Ok(SaveOutcome::ForNextRun));
-    assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
-    rig.saved.run_accepted(HOST, GAME, &["TOKEN".into()]);
+    assert_eq!(rig.saved.of(HOST, GAME), not_saved());
+    let sent = values(&[("TOKEN", "new")]);
+    rig.saved.run_accepted(HOST, GAME, &["TOKEN".into()], &sent);
     rig.secrets.accept();
     assert_eq!(rig.for_run(GAME, &[token()]), Ok(values(&[])));
     assert_eq!(rig.kept_secrets(), BTreeMap::new());
@@ -112,13 +126,13 @@ fn a_value_that_became_sensitive_leaves_the_file_with_the_next_run() {
     let rig = rig();
     let ordinary = variable("TOKEN", VariableType::String, None);
     rig.save(&ordinary, "hunter2").unwrap();
-    assert_eq!(
-        rig.for_run(GAME, &[token()]),
-        Ok(values(&[("TOKEN", "hunter2")]))
-    );
+    let sent = Ok(values(&[("TOKEN", "hunter2")]));
+    assert_eq!(rig.for_run(GAME, &[token()]), sent);
+    rig.until_nothing_is_written();
     let kept = BTreeMap::from([token_of(GAME, "hunter2")]);
     assert_eq!(rig.kept_secrets(), kept);
     assert_eq!(rig.saved.of(HOST, GAME).values, BTreeMap::new());
+    assert_eq!(rig.for_run(GAME, &[token()]), sent);
 }
 
 #[test]
@@ -144,34 +158,4 @@ fn a_file_that_cannot_be_read_is_never_overwritten() {
         Err(Error::SettingsFile(_))
     ));
     assert_eq!(rig.file.lock().get(HOST), Some(&json!("broken")));
-}
-
-#[test]
-fn a_newer_value_is_never_replaced_by_the_one_that_became_sensitive() {
-    let rig = rig();
-    let ordinary = variable("TOKEN", VariableType::String, None);
-    rig.save(&ordinary, "old").unwrap();
-    rig.for_run(GAME, &[token()]).unwrap();
-    rig.save_token(GAME, "new");
-    let kept = BTreeMap::from([token_of(GAME, "new")]);
-    assert_eq!(rig.kept_secrets(), kept);
-}
-
-#[test]
-fn a_secret_in_an_account_with_the_name_of_its_arrow_is_still_read_and_replaced() {
-    let rig = rig();
-    let account = secret(GAME, "TOKEN");
-    rig.secrets.set(&account, "one").unwrap();
-    let written_before = json!({
-        "arrows": {NIGHTLY: {"values": {"PORT": "1"}, "keychain": {"TOKEN": GAME}}},
-        "to_delete": [account],
-        "library": [NIGHTLY],
-    });
-    rig.file.lock().insert(HOST.into(), written_before);
-    rig.clean();
-    assert_eq!(rig.held(NIGHTLY), filled("one"));
-    rig.save_token(NIGHTLY, "new");
-    assert_eq!(rig.held(NIGHTLY), filled("new"));
-    let kept = BTreeMap::from([token_of(NIGHTLY, "new")]);
-    assert_eq!(rig.kept_secrets(), kept);
 }

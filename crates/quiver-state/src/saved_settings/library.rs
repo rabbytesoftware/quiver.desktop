@@ -14,8 +14,8 @@ impl SavedSettings {
         host: &str,
         arrow: &str,
     ) -> bool {
-        let in_file = saved.arrows.get(arrow).is_some_and(|kept| !kept.is_empty());
-        in_file || self.unsaved.read(|unsaved| unsaved.has(host, arrow))
+        self.unsaved
+            .read(|unsaved| saved.has_values(unsaved, host, arrow))
     }
 
     fn forget_every_version(
@@ -80,8 +80,7 @@ impl SavedSettings {
         job: &DownloadJob,
     ) -> crate::Result<()> {
         let saved = self.read_host(host)?;
-        let switch = unseen_switch(&saved.library, &saved.finished_switches, library, job);
-        match switch.filter(|(from, _)| self.holds(&saved, host, from)) {
+        match unseen_switch(&saved.library, &saved.finished_switches, library, job) {
             Some((from, to)) => self.move_to(host, from, to),
             None => Ok(()),
         }
@@ -92,19 +91,19 @@ impl SavedSettings {
         host: &str,
         library: &BTreeSet<String>,
         jobs: &[DownloadJob],
-    ) -> crate::Result<BTreeSet<String>> {
+        waiting: &BTreeSet<String>,
+    ) -> crate::Result<()> {
         let saved = self.read_host(host)?;
         let missing = &saved.library - library;
-        let waiting = &missing & &switching(jobs);
-        let undecided = bare_names(&waiting);
+        let undecided = bare_names(waiting);
         for bare in &bare_names(&(&missing | &saved.held)) - &undecided {
             self.follow_versions(host, library, jobs, &bare)?;
         }
         for bare in &undecided {
-            let beside = &versions_of(&missing, bare) - &waiting;
+            let beside = &versions_of(&missing, bare) - waiting;
             self.hold_what_has_values(host, &beside)?;
         }
-        Ok(waiting)
+        Ok(())
     }
 
     pub fn count_switches(
@@ -128,7 +127,9 @@ impl SavedSettings {
         for job in jobs {
             self.follow_finished(host, library, job)?;
         }
-        let waiting = self.follow_missing(host, library, jobs)?;
+        let missing = &self.read_host(host)?.library - library;
+        let waiting = &missing & &switching(jobs);
+        self.follow_missing(host, library, jobs, &waiting)?;
         self.change_host(host, |saved| {
             saved.held = &saved.held - library;
             saved.library = library | &waiting;

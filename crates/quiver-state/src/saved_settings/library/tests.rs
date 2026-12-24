@@ -1,9 +1,7 @@
-use serde_json::json;
-
 use super::*;
 use crate::domain::{DownloadStage, DownloadVerb};
 use crate::saved_settings::tests::rig::*;
-use crate::saved_settings::{Secrets, SettingsFile};
+use crate::saved_settings::SavedArrow;
 
 fn finished(
     id: &str,
@@ -151,23 +149,6 @@ fn a_version_missing_beside_a_switch_on_its_way_is_held() {
     assert_eq!(rig.held(NIGHTLY), filled("two"));
     assert_eq!(rig.known(), library(&[GAME, BETA]));
     assert_eq!(rig.held_versions(), library(&[NIGHTLY]));
-}
-
-#[test]
-fn a_file_from_before_these_sets_reads_and_loses_nothing() {
-    let kept =
-        json!({GAME: {"values": {"PORT": "1"}, "keychain": {}, "allowed": {}, "switched": false}});
-    for before in [
-        json!({"arrows": kept, "to_delete": []}),
-        json!({"arrows": kept, "to_delete": [], "library": [GAME]}),
-    ] {
-        let rig = rig();
-        rig.file.write(HOST, before).unwrap();
-        assert_eq!(rig.held(GAME), values(&[("PORT", "1")]));
-        rig.read(&[GAME], &[]);
-        rig.read(&[NIGHTLY], &[]);
-        assert_eq!(rig.held(NIGHTLY), values(&[("PORT", "1")]));
-    }
 }
 
 #[test]
@@ -328,14 +309,43 @@ fn a_switch_seen_live_counts_at_once() {
 }
 
 #[test]
-fn a_file_without_the_recorded_jobs_still_follows_a_switch() {
+fn values_move_to_a_version_that_has_only_a_mark() {
     let rig = rig();
-    let kept = json!({"values": {"PORT": "1"}, "keychain": {"TOKEN": GAME}, "allowed": {}, "switched": false});
-    let before = json!({"arrows": {GAME: kept}, "to_delete": [], "library": [GAME], "held": []});
-    rig.file.write(HOST, before).unwrap();
-    rig.secrets.set(&secret(GAME, "TOKEN"), "one").unwrap();
-    rig.read(&[NIGHTLY], &[finished("j", GAME, NIGHTLY)]);
+    rig.read(&[GAME], &[]);
+    rig.fill(GAME, "one");
+    rig.mark(NIGHTLY, &["TOKEN"]);
+    rig.read(&[NIGHTLY], &[]);
     assert_eq!(rig.held(NIGHTLY), filled("one"));
+    assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+    assert_eq!(rig.held_versions(), library(&[]));
     let left = BTreeMap::from([token_of(NIGHTLY, "one")]);
     assert_eq!(rig.kept_secrets(), left);
+}
+
+#[test]
+fn a_finished_switch_from_a_version_with_only_a_mark_leaves_the_other_as_it_was() {
+    for there_before in [&[GAME] as &[&str], &[GAME, NIGHTLY]] {
+        let rig = rig();
+        rig.read(there_before, &[]);
+        let before = rig.fill_and_allow(NIGHTLY, "two");
+        rig.mark(GAME, &["TOKEN", "OLD_KEY"]);
+        rig.read(&[NIGHTLY], &[finished("1", GAME, NIGHTLY)]);
+        let with_the_news = SavedArrow {
+            not_saved: ["OLD_KEY".into()].into(),
+            ..before
+        };
+        assert_eq!(rig.saved.of(HOST, NIGHTLY), with_the_news);
+        assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+        let left = BTreeMap::from([token_of(NIGHTLY, "two")]);
+        assert_eq!(rig.kept_secrets(), left);
+    }
+}
+
+#[test]
+fn a_missing_version_with_only_a_mark_is_not_held() {
+    let rig = rig();
+    rig.read(&[GAME, NIGHTLY], &[]);
+    rig.mark(GAME, &["TOKEN"]);
+    rig.read(&[NIGHTLY], &[]);
+    assert_eq!(rig.held_versions(), library(&[]));
 }

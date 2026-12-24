@@ -7,6 +7,7 @@ pub enum SecretState {
     Empty,
     Saved,
     ForNextRun,
+    NotSaved,
 }
 
 impl SecretState {
@@ -14,7 +15,7 @@ impl SecretState {
         match self {
             Self::Empty => None,
             Self::Saved => Some(settings::SAVED),
-            Self::ForNextRun => Some(settings::NOT_SAVED),
+            Self::ForNextRun | Self::NotSaved => Some(settings::NOT_SAVED),
         }
     }
 }

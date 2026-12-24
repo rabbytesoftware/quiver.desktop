@@ -19,16 +19,33 @@ impl SavedSettings {
         self.unsaved.read(|unsaved| unsaved.is_refused(name))
     }
 
+    pub fn is_in_memory(
+        &self,
+        name: &SecretName,
+    ) -> bool {
+        self.unsaved.read(|unsaved| unsaved.get(name).is_some())
+    }
+
     pub fn run_accepted(
         &self,
         host: &str,
         arrow: &str,
         read: &[String],
+        sent: &BTreeMap<String, String>,
     ) {
-        let was_read =
-            |name: &SecretName| name.belongs_to(host, arrow) && read.contains(&name.variable);
-        let _writing = hold(&self.writing);
-        self.unsaved.update(|unsaved| unsaved.use_up(was_read));
+        let was_used = |name: &SecretName, value: &str| {
+            let was_sent = sent.get(&name.variable).map(String::as_str) == Some(value);
+            was_sent && name.belongs_to(host, arrow) && read.contains(&name.variable)
+        };
+        let used_up = self.change(host, |saved, unsaved| {
+            for name in unsaved.used_up(was_used) {
+                unsaved.remove(&name);
+                saved.take_mark_off(&name);
+            }
+        });
+        if let Err(err) = used_up {
+            log::warn!("saved settings: {err}");
+        }
     }
 
     fn plan(
@@ -59,11 +76,15 @@ impl SavedSettings {
         variables: &[ArrowVariable],
     ) {
         let saved = self.of(host, arrow);
-        variables
+        let names = variables
             .iter()
             .filter(|variable| is_sensitive(variable) && saved.values.contains_key(&variable.name))
-            .map(|variable| SecretName::new(host, arrow, &variable.name))
-            .for_each(|name| self.protect_later(name));
+            .map(|variable| SecretName::new(host, arrow, &variable.name));
+        for name in names {
+            if let Err(err) = self.protect(&name) {
+                log::warn!("saved settings: {err}");
+            }
+        }
     }
 
     fn ask_for(
@@ -123,7 +144,18 @@ impl SavedSettings {
                 Ok(Ok(answer)) => {
                     values.extend(answer.map(|value| (account.variable, value)));
                 }
-                _ => log::warn!("{arrow}: ending without {}", account.variable),
+                Ok(Err(message)) => {
+                    log::warn!(
+                        "{arrow}: ending without a secret: {}",
+                        refused(&account, message)
+                    );
+                }
+                Err(_) => {
+                    log::warn!(
+                        "{arrow}: ending without {}, the keychain is silent",
+                        account.variable
+                    );
+                }
             }
         }
         Ok(values)

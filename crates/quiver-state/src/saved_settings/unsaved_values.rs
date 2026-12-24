@@ -87,12 +87,18 @@ impl UnsavedValues {
         self.values.retain(|name, _| !is_gone(name));
     }
 
-    pub(super) fn use_up(
-        &mut self,
-        was_read: impl Fn(&SecretName) -> bool,
-    ) {
-        self.values
-            .retain(|name, kept| kept.written_to.is_some() || !was_read(name));
+    pub(super) fn used_up(
+        &self,
+        was_used: impl Fn(&SecretName, &str) -> bool,
+    ) -> Vec<SecretName> {
+        let is_over = |name: &SecretName, kept: &UnsavedValue| {
+            kept.written_to.is_none() && was_used(name, &kept.value)
+        };
+        let values = self.values.iter();
+        values
+            .filter(|(name, kept)| is_over(name, kept))
+            .map(|(name, _)| name.clone())
+            .collect()
     }
 
     pub(super) fn carry(
