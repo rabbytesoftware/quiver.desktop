@@ -59,3 +59,7 @@ In general: when a scenario finds a fault in the app that isn't in one of your p
 
 ## 19:00Z
 On b6c4d3b6: well found. claude/atlantis-join takes the mend and its test over, because it is changing tile_art.rs itself: take it out here, like 790cad62 and ws_manager.rs. A scenario that shows it may stay.
+
+## 19:05Z
+3. Found by the console session: `enter_text` of the harness can put a line break inside the text it types (1 run in 5 failed with three runs at once); only the console scenario works around it. Find the reason and mend it in the harness for every scenario; the workaround goes when both are merged.
+Name the newest hash in the first line of STATUS.md when you are done; it still says 38702c96.
