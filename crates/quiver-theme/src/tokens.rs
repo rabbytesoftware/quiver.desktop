@@ -1,14 +1,8 @@
 use crate::color::Color;
 use crate::gradient::Backing;
+use crate::mode::Mode;
 use crate::signals::Signals;
 use crate::tint::Tint;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum Mode {
-    #[default]
-    Light,
-    Dark,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tokens {
@@ -42,6 +36,10 @@ pub struct Tokens {
 }
 
 impl Tokens {
+    pub const ROW_WASH: f32 = 0.08;
+    pub const BAR_WASH: f32 = 0.07;
+    pub const RESTING_TAB_INK: f32 = 0.7;
+
     pub fn neutral(
         mode: Mode,
         backing: Backing,
@@ -53,7 +51,7 @@ impl Tokens {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::color::Oklch;
+    use crate::oklch::Oklch;
 
     #[test]
     fn the_neutral_look_is_the_one_on_the_boards() {

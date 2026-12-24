@@ -1,7 +1,8 @@
 use crate::backing::pane_alpha;
 use crate::color::Color;
 use crate::gradient::{Backing, Conditions, Rgb, Rgba, Scheme, SpaceTheme, Tint as Solved};
-use crate::tokens::{Mode, Tokens};
+use crate::mode::Mode;
+use crate::tokens::Tokens;
 
 const CHANNEL_MAX: f64 = 255.0;
 const DEEP_SHARE: f32 = 0.14;

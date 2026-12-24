@@ -3,8 +3,9 @@ use crate::art::edge_color::{bottom_edge, covering, left_edge, left_samples};
 use crate::art::foot::Foot;
 use crate::art::picture::Picture;
 use crate::art::side::Side;
-use crate::color::{Color, Oklch};
+use crate::color::Color;
 use crate::contrast::{ink_on, NEAR_BLACK};
+use crate::oklch::Oklch;
 use crate::tint::Tint;
 
 const ONE_COLOR_SHARE: f32 = 0.4;

@@ -30,7 +30,7 @@ const LINEAR_FROM_LMS: [[f64; CHANNELS]; CHANNELS] = [
     [-0.004_196_086_3, -0.703_418_614_7, 1.707_614_701],
 ];
 
-pub fn mix_oklab(
+pub(crate) fn mix_oklab(
     from: Rgb,
     to: Rgb,
     share: f64,
@@ -40,15 +40,7 @@ pub fn mix_oklab(
     transform(&LINEAR_FROM_LMS, cones).map(encode)
 }
 
-pub fn mix_linear(
-    from: Rgb,
-    to: Rgb,
-    share: f64,
-) -> [f64; CHANNELS] {
-    mix_linear_exact(from.exact(), to.exact(), share)
-}
-
-pub(crate) fn mix_linear_exact(
+pub(crate) fn mix_linear(
     from: [f64; CHANNELS],
     to: [f64; CHANNELS],
     share: f64,
@@ -121,6 +113,14 @@ mod tests {
     const GREEN: [u8; 3] = [0, 255, 0];
     const BLUE: [u8; 3] = [0, 0, 255];
 
+    fn mix_linear_of(
+        from: Rgb,
+        to: Rgb,
+        share: f64,
+    ) -> [f64; 3] {
+        mix_linear(from.exact(), to.exact(), share)
+    }
+
     const CASES: &[Case] = &[
         (mix_oklab, RED, BLUE, 0.5, [140.362, 83.033, 162.308]),
         (mix_oklab, RED, BLUE, 0.25, [197.884, 73.02, 108.952]),
@@ -133,8 +133,8 @@ mod tests {
         ),
         (mix_oklab, RED, BLUE, 0.0, [255.0, 0.0, 0.0]),
         (mix_oklab, RED, BLUE, 1.0, [0.0, 0.0, 255.0]),
-        (mix_linear, RED, GREEN, 0.45, [195.681, 178.86, 0.0]),
-        (mix_linear, RED, BLUE, 0.5, [187.516, 0.0, 187.516]),
+        (mix_linear_of, RED, GREEN, 0.45, [195.681, 178.86, 0.0]),
+        (mix_linear_of, RED, BLUE, 0.5, [187.516, 0.0, 187.516]),
     ];
 
     #[test]

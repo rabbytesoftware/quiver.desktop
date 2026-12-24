@@ -53,10 +53,12 @@ fn ground_alpha(backing: Backing) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::color::{Color, Oklch};
+    use crate::color::Color;
     use crate::contrast::contrast;
+    use crate::mode::Mode;
+    use crate::oklch::Oklch;
     use crate::painted::{color_of, conditions};
-    use crate::tokens::{Mode, Tokens};
+    use crate::tokens::Tokens;
 
     const MODES: [Mode; 2] = [Mode::Light, Mode::Dark];
     const TEXT: f32 = 4.5;
@@ -68,6 +70,15 @@ mod tests {
     fn hues() -> impl Iterator<Item = Tint> {
         let hues = (0_u8..24).map(|step| Oklch::new(0.6, 0.15, f32::from(step) * 15.0));
         hues.map(|hue| Tint::of(hue.to_color()))
+    }
+
+    fn is_same(
+        shown: Color,
+        wanted: Color,
+    ) -> bool {
+        let channels = |color: Color| [color.r, color.g, color.b, color.a];
+        let mut pairs = channels(shown).into_iter().zip(channels(wanted));
+        pairs.all(|(shown, wanted)| (shown - wanted).abs() < 1e-4)
     }
 
     #[test]
@@ -83,7 +94,7 @@ mod tests {
                 let ground = tint.tokens(mode, backing).ground;
                 assert!((painted.alpha() - alpha).abs() < 1e-9, "{painted:?}");
                 let shown = color_of(painted).with_alpha(1.0);
-                assert_eq!(shown.to_rgba8(), ground.to_rgba8(), "{mode:?} {backing:?}");
+                assert!(is_same(shown, ground), "{mode:?} {backing:?}: {shown:?}");
             }
         }
     }
@@ -122,28 +133,44 @@ mod tests {
         std::iter::once(picked).chain(auto)
     }
 
-    fn lowest_muted(
-        (tokens, coat): &(Tokens, WindowCoat),
+    fn lowest_contrast(
+        coat: &WindowCoat,
+        ink: Color,
         wash: Color,
     ) -> f32 {
         let veil = color_of(coat.veil.expect("a veil"));
         let over = |desktop: Color| {
-            let seen = color_of(solid(coat)).over(veil.over(desktop));
-            contrast(tokens.sidebar_muted_foreground, wash.over(seen))
+            let ground = wash.over(color_of(solid(coat)).over(veil.over(desktop)));
+            contrast(ink.over(ground), ground)
         };
         over(Color::BLACK).min(over(Color::WHITE))
     }
 
+    fn quiet_text((tokens, coat): &(Tokens, WindowCoat)) -> [f32; 3] {
+        let (ink, muted) = (tokens.sidebar_foreground, tokens.sidebar_muted_foreground);
+        let resting_tab = ink.faded(Tokens::RESTING_TAB_INK);
+        [
+            lowest_contrast(coat, muted, Color::BLACK.faded(0.0)),
+            lowest_contrast(coat, muted, ink.faded(Tokens::ROW_WASH)),
+            lowest_contrast(coat, resting_tab, ink.faded(Tokens::BAR_WASH)),
+        ]
+    }
+
     #[test]
-    fn on_windows_muted_text_reads_and_on_a_row_s_wash_too() {
-        const CLEAR: Color = Color::rgba(0.0, 0.0, 0.0, 0.0);
-        const FLOORS: [(Mode, f32, f32); 2] = [(Mode::Light, 4.2, 4.0), (Mode::Dark, 4.0, 3.8)];
-        for (mode, plain, washed) in FLOORS {
-            for look in sidebar_looks(mode) {
-                let ratios = [CLEAR, look.0.sidebar_soft].map(|wash| lowest_muted(&look, wash));
-                assert!(ratios[0] >= plain, "{mode:?} {look:?}: {ratios:?}");
-                assert!(ratios[1] >= washed, "{mode:?} {look:?}: {ratios:?}");
-            }
+    fn on_windows_muted_text_and_a_resting_tab_read_on_what_they_stand_on() {
+        const FLOORS: [(Mode, [f32; 3]); 2] = [
+            (Mode::Light, [4.4, 3.9, 2.9]),
+            (Mode::Dark, [4.2, 3.6, 2.8]),
+        ];
+        for (mode, floors) in FLOORS {
+            let looks: Vec<_> = sidebar_looks(mode).map(|look| quiet_text(&look)).collect();
+            let least =
+                [0, 1, 2].map(|text| looks.iter().map(|look| look[text]).fold(f32::MAX, f32::min));
+            let is_read = least
+                .iter()
+                .zip(floors)
+                .all(|(least, floor)| *least >= floor);
+            assert!(is_read, "{mode:?}: {least:?}, not {floors:?}");
         }
     }
 

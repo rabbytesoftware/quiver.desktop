@@ -1,5 +1,6 @@
-use crate::color::{Color, Oklch};
-use crate::tokens::Mode;
+use crate::color::Color;
+use crate::mode::Mode;
+use crate::oklch::Oklch;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Signals {

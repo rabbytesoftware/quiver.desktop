@@ -1,7 +1,8 @@
 use crate::color::Color;
 use crate::gradient::{Backing, SpaceTheme, Tint as Solved};
+use crate::mode::Mode;
 use crate::painted::conditions;
-use crate::tokens::{Mode, Tokens};
+use crate::tokens::Tokens;
 
 const MUTED_INK_SHARE: f32 = 0.9;
 

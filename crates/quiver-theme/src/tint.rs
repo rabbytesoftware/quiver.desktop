@@ -1,9 +1,11 @@
 use crate::backing::resting_pane_alpha;
-use crate::color::{Color, Oklch};
+use crate::color::Color;
 use crate::gradient::Backing;
 use crate::lightness::Lightness;
+use crate::mode::Mode;
+use crate::oklch::Oklch;
 use crate::signals::Signals;
-use crate::tokens::{Mode, Tokens};
+use crate::tokens::Tokens;
 
 const FULL_CHROMA: f32 = 0.15;
 const CONSOLE_WASH: f32 = 0.035;

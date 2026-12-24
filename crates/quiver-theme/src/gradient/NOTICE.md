@@ -13,6 +13,8 @@ Changed from Crowbar's crate:
   under the gradient on that glass, and the grounds a theme's ink is solved over. `backdrop/conditions.rs`, `fill.rs`,
   `fill/paint.rs` and `tint/painted.rs` read it.
 - `mean` in `rgb/mixing.rs` is taken out of `tint/painted.rs`, for `quiver-theme`'s edge colour.
+- What no other part of Quiver calls is not public, and `mix_linear` in `rgb/mixing.rs` is Crowbar's `mix_linear_exact`: the
+  wrapper of that name had no caller.
 - It is a module of `quiver-theme`, not a crate: `lib.rs` is `mod.rs`, `gradient.rs` is `fill.rs`, `preset.rs` is
   `presets.rs`, with their folders, and the images are in `texture/images/`.
 - The comments are removed, and the code is formatted by Quiver's `rustfmt.toml`.

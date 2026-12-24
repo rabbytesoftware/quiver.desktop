@@ -14,7 +14,7 @@ const READABLE_CONTRAST: f64 = 4.5;
 const BLACK: Rgb = Rgb::new(0, 0, 0);
 const WHITE: Rgb = Rgb::new(255, 255, 255);
 
-pub fn contrast_ratio(
+pub(crate) fn contrast_ratio(
     a: Rgb,
     b: Rgb,
 ) -> f64 {
@@ -22,14 +22,14 @@ pub fn contrast_ratio(
     (first.max(second) + FLARE) / (first.min(second) + FLARE)
 }
 
-pub fn titles(accent: Rgb) -> (Rgb, Rgb) {
+pub(crate) fn titles(accent: Rgb) -> (Rgb, Rgb) {
     (
         blend(accent, BLACK, TEXT_TINT),
         blend(accent, WHITE, TEXT_TINT),
     )
 }
 
-pub fn readable_on_white(accent: Rgb) -> Rgb {
+pub(crate) fn readable_on_white(accent: Rgb) -> Rgb {
     std::iter::successors(Some(accent), |&color| {
         Some(blend(color, BLACK, BUBBLE_STEP))
     })

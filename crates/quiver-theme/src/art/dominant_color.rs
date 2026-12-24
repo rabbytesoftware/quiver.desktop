@@ -1,5 +1,6 @@
 use crate::art::picture::{mean, Picture};
-use crate::color::{Color, Oklch};
+use crate::color::Color;
+use crate::oklch::Oklch;
 
 const BINS: usize = 36;
 const DEGREES: f32 = 360.0;

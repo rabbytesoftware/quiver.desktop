@@ -2,10 +2,8 @@ mod contrast;
 mod mixing;
 mod rgba;
 
-pub(crate) use contrast::blend;
-pub use contrast::{contrast_ratio, readable_on_white, titles};
-pub(crate) use mixing::{mean, mix_linear_exact};
-pub use mixing::{mix_linear, mix_oklab};
+pub(crate) use contrast::{blend, contrast_ratio, readable_on_white, titles};
+pub(crate) use mixing::{mean, mix_linear, mix_oklab};
 pub use rgba::Rgba;
 
 pub(crate) const CHANNELS: usize = 3;

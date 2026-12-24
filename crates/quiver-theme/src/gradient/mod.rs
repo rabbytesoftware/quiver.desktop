@@ -18,7 +18,7 @@ pub use fill::fill;
 pub use harmony::Harmony;
 pub use presets::{pages, Preset};
 pub(crate) use rgb::mean;
-pub use rgb::{contrast_ratio, mix_linear, mix_oklab, readable_on_white, titles, Rgb, Rgba};
+pub use rgb::{Rgb, Rgba};
 pub use space_theme::SpaceTheme;
 pub use texture::{Error, Texture, TextureKind, Tile, Turn};
 pub use tint::Tint;

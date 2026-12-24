@@ -1,5 +1,5 @@
 use crate::gradient::fill::paint::Paint;
-use crate::gradient::rgb::{combine, mix_linear_exact, mix_oklab, Rgb, Rgba, CHANNELS};
+use crate::gradient::rgb::{combine, mix_linear, mix_oklab, Rgb, Rgba, CHANNELS};
 
 pub(crate) const LAST_STOP: u16 = 11;
 const STRIPS: u16 = 64;
@@ -42,7 +42,7 @@ fn solve(
     let base = mix_oklab(first, second, base_mix_at(across, down));
     let ceiling = down * MAX_ALPHA;
     let under = paint.exact(base);
-    let target = paint.exact(mix_linear_exact(base, third.exact(), ceiling));
+    let target = paint.exact(mix_linear(base, third.exact(), ceiling));
     let required = under.into_iter().zip(target).map(needed);
     let alpha = required.fold(ceiling, f64::max).min(1.0);
     let color = combine(under, target, |under, target| {

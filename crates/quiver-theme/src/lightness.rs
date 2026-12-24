@@ -1,4 +1,4 @@
-use crate::tokens::Mode;
+use crate::mode::Mode;
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Lightness {
