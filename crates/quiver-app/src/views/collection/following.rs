@@ -1,11 +1,25 @@
 use gpui::Context;
 use quiver_state::i18n::en::design;
-use quiver_state::i18n::Params;
+use quiver_state::i18n::{Key, Params};
 use quiver_state::queries::mutations::Mutations;
 use quiver_ui::ToastKind;
 
 use super::CollectionView;
 use crate::bridge::spawn_action;
+
+fn told(is_followed: bool) -> Key {
+    match is_followed {
+        true => design::COLLECTION_FOLLOWED,
+        false => design::COLLECTION_UNFOLLOWED,
+    }
+}
+
+fn failed(is_followed: bool) -> Key {
+    match is_followed {
+        true => design::COLLECTION_FOLLOW_FAILED,
+        false => design::COLLECTION_UNFOLLOW_FAILED,
+    }
+}
 
 impl CollectionView {
     pub(super) fn set_followed(
@@ -16,7 +30,8 @@ impl CollectionView {
         let app = self.app.read(cx);
         let handle = app.handle().clone();
         let mutations = Mutations::new(app.services.api.clone(), app.services.queries.clone());
-        if app.demo {
+        let is_demo = app.demo;
+        if is_demo {
             self.flip_demo(is_followed);
         }
         let id = self.id.clone();
@@ -32,28 +47,31 @@ impl CollectionView {
             view.is_follow_pending = false;
             cx.notify();
             match result {
-                Ok(()) => view.tell(is_followed, cx),
-                Err(error) => log::warn!("following {} failed: {error}", view.id),
+                Ok(()) => view.tell(ToastKind::Success, told(is_followed), cx),
+                Err(error) => {
+                    log::warn!("following {} failed: {error}", view.id);
+                    if is_demo {
+                        view.flip_demo(!is_followed);
+                    }
+                    view.tell(ToastKind::Error, failed(is_followed), cx);
+                }
             }
         });
     }
 
     fn tell(
         &self,
-        is_followed: bool,
+        kind: ToastKind,
+        key: Key,
         cx: &mut Context<Self>,
     ) {
         let Some(detail) = self.detail.snapshot().data else {
             return;
         };
-        let key = match is_followed {
-            true => design::COLLECTION_FOLLOWED,
-            false => design::COLLECTION_UNFOLLOWED,
-        };
         let name = Params::new().with("name", detail.item.name);
         self.app.update(cx, |app, cx| {
             let words = app.translator.t_with(key, &name);
-            app.show_toast(ToastKind::Success, words, cx);
+            app.show_toast(kind, words, cx);
         });
     }
 

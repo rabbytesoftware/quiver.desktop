@@ -85,7 +85,7 @@ fn follow_button(
 
 #[cfg(test)]
 mod tests {
-    use gpui::TestAppContext;
+    use gpui::{Entity, TestAppContext};
     use quiver_state::core_api::Method;
     use quiver_ui::ToastKind;
 
@@ -94,13 +94,45 @@ mod tests {
     use crate::views::showing::{click, show};
     use crate::views::starting::testing::{core_app, wait_for};
 
+    const FOLLOW: &str = "/v0/collection/github.com%2Frabbyte%2Fgame-servers/follow";
+
+    fn is_followed(
+        view: &Entity<CollectionView>,
+        cx: &TestAppContext,
+    ) -> Option<bool> {
+        view.read_with(cx, |view, _| {
+            view.detail.snapshot().data.map(|read| read.item.followed)
+        })
+    }
+
+    #[gpui::test]
+    async fn a_follow_that_fails_is_told(cx: &mut TestAppContext) {
+        let (app, core) = core_app(cx);
+        let shown = app.clone();
+        let (view, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
+        let refused = ("Couldn't unfollow Game Servers", ToastKind::Error, true);
+        let left = ("Unfollowed Game Servers", ToastKind::Success, false);
+        let lost = ("Couldn't follow Game Servers", ToastKind::Error, false);
+        core.route_error(Method::Delete, FOLLOW, 503, "no answer");
+        core.route_error(Method::Post, FOLLOW, 503, "no answer");
+        for (line, kind, expected) in [refused, left, lost] {
+            if kind == ToastKind::Success {
+                core.route_status(Method::Delete, FOLLOW, 204, None);
+            }
+            click(window, "collection.follow");
+            let told = Some((kind, line.into()));
+            wait_for(&app, window, |app| app.toast() == told).await;
+            window.run_until_parked();
+            assert_eq!(is_followed(&view, window), Some(expected), "{line}");
+        }
+    }
+
     #[gpui::test]
     async fn follow_flips_and_says_so(cx: &mut TestAppContext) {
         let (app, core) = core_app(cx);
         let shown = app.clone();
         let (view, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
-        let follow = "/v0/collection/github.com%2Frabbyte%2Fgame-servers/follow";
-        core.route_status(Method::Delete, follow, 204, None);
+        core.route_status(Method::Delete, FOLLOW, 204, None);
         click(window, "collection.follow");
         wait_for(&app, window, |app| app.toast().is_some()).await;
         let toast = app.read_with(window, |app, _| app.toast());
@@ -108,9 +140,6 @@ mod tests {
             toast,
             Some((ToastKind::Success, "Unfollowed Game Servers".into()))
         );
-        let is_followed = view.read_with(window, |view, _| {
-            view.detail.snapshot().data.map(|read| read.item.followed)
-        });
-        assert_eq!(is_followed, Some(false));
+        assert_eq!(is_followed(&view, window), Some(false));
     }
 }

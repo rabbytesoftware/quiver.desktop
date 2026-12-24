@@ -55,6 +55,8 @@ pub const COLLECTION_UNRESOLVED_RETRY: Key = Key::new("collection.unresolved.ret
 pub const COLLECTION_UNRESOLVED: Key = Key::new("collection.unresolved.count");
 pub const COLLECTION_FOLLOWED: Key = Key::new("collection.followed");
 pub const COLLECTION_UNFOLLOWED: Key = Key::new("collection.unfollowed");
+pub const COLLECTION_FOLLOW_FAILED: Key = Key::new("collection.follow.failed");
+pub const COLLECTION_UNFOLLOW_FAILED: Key = Key::new("collection.unfollow.failed");
 pub const COLLECTION_FOLLOWING: Key = Key::new("collection.following");
 pub const COLLECTION_FOLLOW: Key = Key::new("collection.follow");
 pub const REMOTE_THIS_DEVICE: Key = Key::new("remote.thisDevice");
@@ -177,6 +179,14 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
     (COLLECTION_UNRESOLVED, Message::Text("{count} unresolved")),
     (COLLECTION_FOLLOWED, Message::Text("Following {name}")),
     (COLLECTION_UNFOLLOWED, Message::Text("Unfollowed {name}")),
+    (
+        COLLECTION_FOLLOW_FAILED,
+        Message::Text("Couldn't follow {name}"),
+    ),
+    (
+        COLLECTION_UNFOLLOW_FAILED,
+        Message::Text("Couldn't unfollow {name}"),
+    ),
     (COLLECTION_FOLLOWING, Message::Text("Following")),
     (COLLECTION_FOLLOW, Message::Text("Follow")),
     (REMOTE_THIS_DEVICE, Message::Text("This device")),
