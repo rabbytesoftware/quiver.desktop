@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use super::slow_transport::SlowTransport;
-use crate::local::sidecar::core_slot::CoreSlot;
+use crate::local::sidecar::cores::{CoreSlot, HeldCore};
 use crate::local::sidecar::hearing::overheard::Overheard;
-use crate::local::sidecar::held_core::HeldCore;
 use crate::local::sidecar::testing::StandIn;
+use crate::local::StarterId;
 
 pub struct AskedCore {
     pub transport: Arc<SlowTransport>,
@@ -17,7 +17,7 @@ impl AskedCore {
         let (transport, slot) = (Arc::new(SlowTransport::default()), CoreSlot::default());
         let cores = [slot.clone(), CoreSlot::default()];
         let core = Self {
-            socket: Overheard::by(cores, transport.clone()),
+            socket: Overheard::by(cores, transport.clone(), StarterId::new()),
             transport,
             slot,
         };

@@ -5,9 +5,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tokio::process::{Child, Command};
 use tokio::time::sleep;
 
-use super::core_process::CoreProcess;
-use super::process::{log_end, log_output};
-use super::LOOK_AGAIN;
+use super::CoreProcess;
+use crate::local::sidecar::process::{log_end, log_output};
+use crate::local::sidecar::LOOK_AGAIN;
 
 #[derive(Clone)]
 pub(super) struct RunningCore {

@@ -1,4 +1,3 @@
-use super::process::request_shutdown;
 use super::process::{describe_event, pump_events, read_stream, CoreEvent};
 use super::*;
 use crate::transport::WsStream;
@@ -8,6 +7,8 @@ use std::result::Result;
 use std::time::Duration;
 
 mod one_core_at_a_time;
+mod starting_core;
+mod whose_core;
 
 enum Peer {
     Healthy,
@@ -51,9 +52,10 @@ async fn what_a_core_says_is_told_from_a_refusal_and_from_silence() {
         (Peer::Absent, Reply::Refused),
         (Peer::Hung, Reply::Silent),
     ] {
-        let peer = Overheard::by(Default::default(), Arc::new(StubTransport(peer)));
-        assert_eq!(health(&peer).await, reply);
-        assert_eq!(request_shutdown(&peer).await, reply);
+        let peer = Arc::new(StubTransport(peer));
+        let peer = Overheard::by(Default::default(), peer, StarterId::new());
+        assert_eq!(peer.health().await.reply, reply);
+        assert_eq!(peer.request_shutdown().await, reply);
     }
 }
 

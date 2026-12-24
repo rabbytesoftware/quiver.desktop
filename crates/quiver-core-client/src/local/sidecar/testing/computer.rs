@@ -3,18 +3,26 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use ::http::{Request, Response};
+use serde_json::json;
 use tokio::sync::Notify;
 
 use super::{Socket, StandIn};
-use crate::local::sidecar::core_process::CoreProcess;
-use crate::local::sidecar::starts_core::StartsCore;
+use crate::local::sidecar::cores::{CoreProcess, StartsCore};
 use crate::local::sidecar::SidecarManager;
+use crate::local::StarterId;
 use crate::transport::{Transport, WsStream};
 use crate::Error;
 
+const OK: u16 = 200;
+const UNAVAILABLE: u16 = 503;
+const DATA: &str = "its data is being prepared";
+const FOLDER: &str = "another Core still uses this folder";
+
 pub struct Computer {
+    pub starter: StarterId,
+    named: Mutex<Option<String>>,
     socket: Mutex<Socket>,
-    opens: Socket,
+    opens: Mutex<Socket>,
     asked_to_stop: AtomicUsize,
     started: AtomicUsize,
     begun: Notify,
@@ -26,7 +34,7 @@ impl StartsCore for Computer {
     fn start(&self) -> crate::Result<Box<dyn CoreProcess>> {
         self.started.fetch_add(1, Ordering::SeqCst);
         *self.ours.lock().unwrap() = StandIn::default();
-        self.now(self.opens);
+        self.now(*self.opens.lock().unwrap());
         self.begun.notify_one();
         Ok(Box::new(self.ours()))
     }
@@ -38,13 +46,18 @@ impl Transport for Computer {
         &self,
         asked: Request<Vec<u8>>,
     ) -> crate::Result<Response<Vec<u8>>> {
-        if asked.method() == "POST" {
+        let is_a_request = asked.method() == "POST";
+        if is_a_request {
             self.asked_to_stop.fetch_add(1, Ordering::SeqCst);
             self.asked.notify_one();
         }
         let socket = *self.socket.lock().unwrap();
         match socket {
-            Socket::Answers => Ok(Response::new(Vec::new())),
+            Socket::Answers => Ok(self.says(OK, "ok", "")),
+            Socket::Starts if is_a_request => Ok(self.says(OK, "ok", "")),
+            Socket::WaitsForFolder if is_a_request => Ok(self.says(OK, "ok", "")),
+            Socket::Starts => Ok(self.says(UNAVAILABLE, "starting", DATA)),
+            Socket::WaitsForFolder => Ok(self.says(UNAVAILABLE, "starting", FOLDER)),
             Socket::Refuses => Err(Error::Connect("refused".into())),
             Socket::Busy => Err(Error::Busy("held".into())),
             Socket::Silent => pending().await,
@@ -62,8 +75,10 @@ impl Transport for Computer {
 impl Computer {
     pub fn without_a_core() -> Self {
         Self {
+            starter: StarterId::new(),
+            named: Mutex::default(),
             socket: Mutex::new(Socket::Refuses),
-            opens: Socket::Answers,
+            opens: Mutex::new(Socket::Answers),
             asked_to_stop: AtomicUsize::default(),
             started: AtomicUsize::default(),
             begun: Notify::new(),
@@ -73,10 +88,44 @@ impl Computer {
     }
 
     pub fn whose_core_starts_slowly() -> Self {
+        Self::whose_core_starts_as(Socket::Refuses)
+    }
+
+    pub fn whose_core_starts_as(opens: Socket) -> Self {
         Self {
-            opens: Socket::Refuses,
+            opens: Mutex::new(opens),
             ..Self::without_a_core()
         }
+    }
+
+    pub fn next_starts_as(
+        &self,
+        opens: Socket,
+    ) {
+        *self.opens.lock().unwrap() = opens;
+    }
+
+    pub fn names(
+        &self,
+        id: impl ToString,
+    ) {
+        self.named.lock().unwrap().replace(id.to_string());
+    }
+
+    pub fn names_nobody(&self) {
+        self.named.lock().unwrap().take();
+    }
+
+    fn says(
+        &self,
+        code: u16,
+        status: &str,
+        reason: &str,
+    ) -> Response<Vec<u8>> {
+        let named = self.named.lock().unwrap().clone();
+        let said = json!({"status": status, "reason": reason, "started_by": named});
+        let answer = Response::builder().status(code);
+        answer.body(said.to_string().into_bytes()).unwrap()
     }
 
     pub async fn has_begun(&self) {
@@ -88,7 +137,7 @@ impl Computer {
     }
 
     pub fn sidecar(self: &Arc<Self>) -> SidecarManager {
-        SidecarManager::starting(self.clone(), self.clone())
+        SidecarManager::starting(self.clone(), self.clone(), self.starter.clone())
     }
 
     pub fn now(

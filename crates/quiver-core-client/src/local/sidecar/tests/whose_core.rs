@@ -1,0 +1,79 @@
+use super::*;
+use crate::local::sidecar::testing::{Computer, Socket};
+
+const STRANGER: &str = "a-run-before-this-one";
+
+async fn with_a_core_that_names_us() -> (Arc<Computer>, SidecarManager) {
+    let computer = Arc::new(Computer::without_a_core());
+    computer.names(&computer.starter);
+    let sidecar = computer.sidecar();
+    sidecar.ensure_running().await.unwrap();
+    (computer, sidecar)
+}
+
+async fn asked_to_stop(
+    computer: &Arc<Computer>,
+    sidecar: &SidecarManager,
+) -> usize {
+    sidecar.quit().await;
+    let [_, asked] = computer.counted();
+    asked
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_core_that_replaced_ours_is_still_ours() {
+    let (computer, sidecar) = with_a_core_that_names_us().await;
+    computer.ours_ends();
+    sidecar.ensure_running().await.unwrap();
+    assert_eq!(computer.counted(), [1, 0]);
+    assert_eq!(asked_to_stop(&computer, &sidecar).await, 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_core_started_after_ours_was_stopped_is_never_asked_to_stop() {
+    for has_ours_ended in [true, false] {
+        let (computer, sidecar) = with_a_core_that_names_us().await;
+        if has_ours_ended {
+            computer.ours_ends();
+        }
+        computer.names_nobody();
+        let asked = asked_to_stop(&computer, &sidecar).await;
+        let kills = computer.ours().kills();
+        assert_eq!((asked, kills), (0, 0), "{has_ours_ended}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_core_left_by_an_earlier_run_is_adopted_and_stays() {
+    let computer = Arc::new(Computer::without_a_core());
+    computer.names(STRANGER);
+    computer.now(Socket::Answers);
+    let sidecar = computer.sidecar();
+    sidecar.ensure_running().await.unwrap();
+    sidecar.reap().await;
+    sidecar.quit().await;
+    assert_eq!(computer.counted(), [0, 0]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_older_core_that_names_nobody_is_ours_by_its_handle() {
+    let computer = Arc::new(Computer::without_a_core());
+    let sidecar = computer.sidecar();
+    sidecar.ensure_running().await.unwrap();
+    assert_eq!(asked_to_stop(&computer, &sidecar).await, 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn no_core_is_started_before_the_one_that_replaced_ours_has_closed() {
+    let (computer, sidecar) = with_a_core_that_names_us().await;
+    computer.ours_ends();
+    sidecar.reap().await;
+    assert_eq!(computer.counted(), [1, 1]);
+    let closing = tokio::time::timeout(Duration::from_secs(5), sidecar.ensure_running()).await;
+    assert!(closing.is_err(), "it still answers");
+
+    computer.now(Socket::Refuses);
+
+    sidecar.ensure_running().await.unwrap();
+    assert_eq!(computer.counted(), [2, 1]);
+}

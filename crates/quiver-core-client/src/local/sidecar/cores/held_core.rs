@@ -1,16 +1,26 @@
-use super::core_process::CoreProcess;
-use super::known_phase::KnownPhase;
+use super::successor::Successor;
+use super::CoreProcess;
+use crate::local::sidecar::hearing::{Heard, KnownCore};
 
-pub(super) struct HeldCore {
+pub(in crate::local::sidecar) struct HeldCore {
     pub process: Box<dyn CoreProcess>,
-    pub phase: KnownPhase,
+    pub known: KnownCore,
 }
 
 impl HeldCore {
     pub fn just_started(process: Box<dyn CoreProcess>) -> Self {
         Self {
             process,
-            phase: KnownPhase::default(),
+            known: KnownCore::default(),
+        }
+    }
+
+    pub fn successor(heard: Heard) -> Self {
+        let known = KnownCore::default();
+        known.hear(heard);
+        Self {
+            process: Box::new(Successor::known_as(known.clone())),
+            known,
         }
     }
 }

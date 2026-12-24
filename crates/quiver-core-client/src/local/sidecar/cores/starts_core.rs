@@ -1,6 +1,6 @@
-use super::core_process::CoreProcess;
+use super::CoreProcess;
 use crate::Result;
 
-pub(super) trait StartsCore: Send + Sync {
+pub(in crate::local::sidecar) trait StartsCore: Send + Sync {
     fn start(&self) -> Result<Box<dyn CoreProcess>>;
 }

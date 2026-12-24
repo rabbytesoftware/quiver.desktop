@@ -2,13 +2,13 @@ use std::process::Stdio;
 
 use tokio::process::Command;
 
-use super::core_process::CoreProcess;
-use super::home::{effective_home, resolve_binary_path};
 use super::running_core::RunningCore;
-use super::starts_core::StartsCore;
+use super::{CoreProcess, StartsCore};
+use crate::local::sidecar::home::{effective_home, resolve_binary_path};
 use crate::local::LocalConfig;
 use crate::{Error, Result};
 
+const STARTED_BY: &str = "QUIVER_STARTED_BY";
 #[cfg(windows)]
 const NO_CONSOLE_WINDOW: u32 = 0x0800_0000;
 
@@ -33,6 +33,7 @@ impl StartsCore for LocalConfig {
 
         let mut command = Command::new(&program);
         command
+            .env(STARTED_BY, self.started_by.to_string())
             .args(["daemon", "--host", &self.host.host_arg(dev_home.is_some())])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())

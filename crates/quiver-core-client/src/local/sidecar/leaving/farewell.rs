@@ -2,8 +2,7 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
-use super::hearing::Reply;
-use super::phase::Phase;
+use crate::local::sidecar::hearing::{Phase, Reply};
 
 const ENDS_WITHIN: Duration = Duration::from_secs(60);
 
@@ -11,6 +10,7 @@ pub(super) struct Farewell {
     begun: Instant,
     closing: Option<Instant>,
     is_request_left: bool,
+    is_request_taken: bool,
 }
 
 impl Farewell {
@@ -19,6 +19,7 @@ impl Farewell {
             begun: Instant::now(),
             closing: None,
             is_request_left: false,
+            is_request_taken: false,
         }
     }
 
@@ -26,11 +27,10 @@ impl Farewell {
         &self,
         phase: Phase,
     ) -> bool {
-        match phase {
-            Phase::Closing => false,
-            Phase::Migrating => !self.is_request_left,
-            Phase::Starting | Phase::Serving => true,
+        if self.is_request_taken || phase.is_over() {
+            return false;
         }
+        phase != Phase::Migrating || !self.is_request_left
     }
 
     pub fn asked(
@@ -38,13 +38,17 @@ impl Farewell {
         reply: Reply,
     ) {
         self.is_request_left |= reply == Reply::Silent;
+        self.is_request_taken |= reply == Reply::Good;
     }
 
     pub fn seen_in(
         &mut self,
         phase: Phase,
     ) {
-        if phase == Phase::Closing {
+        if phase.is_getting_ready() {
+            self.begun = Instant::now();
+        }
+        if phase.is_over() {
             self.closing.get_or_insert_with(Instant::now);
         }
     }

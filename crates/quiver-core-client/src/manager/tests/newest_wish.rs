@@ -1,5 +1,5 @@
 use super::*;
-use crate::local::Computer;
+use crate::local::{Computer, Socket};
 use crate::manager::testing::{HeldConnection, Scripted, Tick};
 
 type Switched = Result<Option<JoinHandle<()>>>;
@@ -325,7 +325,7 @@ async fn a_core_started_for_a_switch_that_is_dropped_is_asked_to_stop() {
 
     assert!(matches!(back, Ok(None)));
     assert!(is_superseded(&switching.await.unwrap()));
-    let [started, asked_to_stop] = computer.counted();
-    assert_eq!((started, computer.ours().kills()), (1, 0));
-    assert!(asked_to_stop > 0);
+    computer.now(Socket::Answers);
+    computer.is_asked_to_stop().await;
+    assert_eq!((computer.counted(), computer.ours().kills()), ([1, 1], 0));
 }

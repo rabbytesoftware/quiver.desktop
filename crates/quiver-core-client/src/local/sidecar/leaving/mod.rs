@@ -1,14 +1,13 @@
+mod farewell;
+
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use tokio::time::{sleep, timeout};
 
-use super::core_slot::CoreSlot;
-use super::farewell::Farewell;
+use self::farewell::Farewell;
+use super::cores::{CoreSlot, HeldCore};
 use super::hearing::{Overheard, Reply};
-use super::held_core::HeldCore;
-use super::phase::Phase;
-use super::process::{health, request_shutdown};
 use super::LOOK_AGAIN;
 
 const QUITS_WITHIN: Duration = Duration::from_secs(10);
@@ -47,29 +46,49 @@ impl Leaving {
         *self.farewell() = Farewell::begun_now();
     }
 
+    pub fn is_running(&self) -> bool {
+        self.core.is_running()
+    }
+
     pub async fn ask(&self) -> Option<Reply> {
         let _asking = self.asking.lock().await;
-        self.look();
         if !self.is_request_due() {
             return None;
         }
-        let reply = request_shutdown(&self.socket).await;
+        let heard = self.socket.health().await.reply;
+        if !self.is_request_due() {
+            return None;
+        }
+        if !heard.is_from_somebody() {
+            return Some(heard);
+        }
+        let reply = self.socket.request_shutdown().await;
+        self.asked(reply);
+        self.is_request_due().then_some(reply)
+    }
+
+    fn asked(
+        &self,
+        reply: Reply,
+    ) {
         log::debug!("[local] asked quiver.core to shut down: {reply:?}");
         self.farewell().asked(reply);
-        if reply == Reply::Good {
-            log::info!("[local] quiver.core shuts down");
-            self.core.close();
+        if reply != Reply::Good {
+            return;
         }
-        self.look();
-        self.is_request_due().then_some(reply)
+        if self.core.phase().is_getting_ready() {
+            return log::info!("[local] quiver.core shuts down once it has started");
+        }
+        log::info!("[local] quiver.core shuts down");
+        self.core.close();
     }
 
     pub async fn finish(&self) {
         while self.core.is_running() {
-            self.ask().await;
-            if self.core.phase() == Phase::Migrating {
-                health(&self.socket).await;
+            if self.ask().await.is_none() {
+                self.socket.health().await;
             }
+            self.look();
             self.kill_if_overdue();
             sleep(LOOK_AGAIN).await;
         }
@@ -102,6 +121,7 @@ impl Leaving {
     }
 
     fn is_request_due(&self) -> bool {
+        self.look();
         let phase = self.core.phase();
         self.farewell().is_request_due(phase)
     }

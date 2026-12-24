@@ -1,31 +1,34 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use super::hearing::Reply;
-use super::phase::Phase;
+use super::standing::Standing;
+use super::{Heard, Phase};
 
 #[derive(Clone, Default)]
-pub(super) struct KnownPhase {
-    phase: Arc<Mutex<Phase>>,
+pub(in crate::local::sidecar) struct KnownCore {
+    standing: Arc<Mutex<Standing>>,
 }
 
-impl KnownPhase {
-    pub fn now(&self) -> Phase {
-        *self.lock()
+impl KnownCore {
+    pub fn phase(&self) -> Phase {
+        self.lock().phase
+    }
+
+    pub fn has_lost_its_socket(&self) -> bool {
+        self.lock().has_lost_its_socket
     }
 
     pub fn hear(
         &self,
-        reply: Reply,
+        heard: Heard,
     ) {
-        let mut phase = self.lock();
-        *phase = phase.after(reply);
+        self.lock().hear(heard);
     }
 
     pub fn close(&self) {
-        *self.lock() = Phase::Closing;
+        self.lock().phase = Phase::Closing;
     }
 
-    fn lock(&self) -> MutexGuard<'_, Phase> {
-        self.phase.lock().unwrap_or_else(PoisonError::into_inner)
+    fn lock(&self) -> MutexGuard<'_, Standing> {
+        self.standing.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
