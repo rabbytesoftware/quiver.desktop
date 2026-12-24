@@ -46,6 +46,8 @@ pub struct InstalledVersionDto {
     /// Set once quiver.core stamps it on a completed `execute`; absent until then.
     #[serde(default)]
     pub last_used_at: Option<String>,
+    #[serde(default)]
+    pub startable: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -162,7 +164,7 @@ fn to_arrow_catalog_record(
         parent: arrow.parent.clone(),
         compatible_os: arrow.compatible_os.clone().unwrap_or_default(),
         stars: arrow.stars,
-        startable: arrow.startable,
+        startable: version.startable.or(arrow.startable),
     }
 }
 

@@ -127,6 +127,7 @@ mod tests {
                 last_used_at: Some("2026-12-23T08:00:00Z".into()),
                 origin: Some(ArrowOrigin::Declared),
                 stars: Some(1240),
+                startable: Some(true),
                 ..known()
             }
         );

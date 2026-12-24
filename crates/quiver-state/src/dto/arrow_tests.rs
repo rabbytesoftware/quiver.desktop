@@ -392,7 +392,8 @@ fn maps_a_real_adopted_older_build_with_a_newer_release_available() {
 #[test]
 fn a_row_says_whether_it_can_be_started_once_core_tells() {
     let list = items(json!([
-        {"namespace": "tool", "name": "T", "versions": [{"ref": "s", "state": "ready"}], "startable": false},
+        {"namespace": "tool", "name": "T", "startable": true,
+         "versions": [{"ref": "s", "state": "ready", "startable": false}]},
         {"namespace": "game", "name": "G", "versions": [{"ref": "s", "state": "ready"}], "startable": true},
         {"namespace": "old", "name": "O", "versions": [{"ref": "s", "state": "ready"}]}
     ]));
