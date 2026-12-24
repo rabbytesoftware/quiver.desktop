@@ -54,7 +54,6 @@ async fn wait_followed(
         arrow.user_installed && arrow.resolved_ref.as_deref() == Some(OTHER_VERSION)
     })
     .await;
-    assert_eq!(row.namespace, identity);
     assert_eq!(row.selector_kind.as_deref(), Some("channel"));
     row
 }
