@@ -6,6 +6,7 @@ mod asked_dialog;
 mod feeds;
 mod frame;
 mod history;
+mod host_changes;
 mod hosts;
 mod modals;
 mod named_art;

@@ -1,24 +1,21 @@
 use crate::i18n::message::{Key, Message};
 
 pub const TITLE: Key = Key::new("remote.title");
-pub const SUBTITLE: Key = Key::new("remote.subtitle");
+pub const DESCRIPTION: Key = Key::new("remote.description");
+pub const CONNECTIONS: Key = Key::new("remote.connections");
 pub const ADD_BUTTON: Key = Key::new("remote.addButton");
 pub const LOCAL_SUBTITLE: Key = Key::new("remote.local.subtitle");
 pub const STATUS_STARTING: Key = Key::new("remote.status.starting");
 pub const STATUS_READY: Key = Key::new("remote.status.ready");
 pub const STATUS_DISCONNECTED: Key = Key::new("remote.status.disconnected");
-pub const STATUS_DISCONNECTED_REASON: Key = Key::new("remote.status.disconnectedReason");
-pub const ACTION_RETRY: Key = Key::new("remote.action.retry");
-pub const ACTION_SWITCH_TO_LOCAL: Key = Key::new("remote.action.switchToLocal");
-pub const MENU_MORE: Key = Key::new("remote.menu.more");
+pub const STATUS_UNREACHABLE: Key = Key::new("remote.status.unreachable");
+pub const STATUS_NOT_CONNECTED: Key = Key::new("remote.status.notConnected");
+pub const ACTION_SWITCH: Key = Key::new("remote.action.switch");
+pub const ACTION_REMOVE: Key = Key::new("remote.action.remove");
 pub const MENU_SWITCH: Key = Key::new("remote.menu.switch");
 pub const MENU_RENAME: Key = Key::new("remote.menu.rename");
 pub const MENU_REMOVE: Key = Key::new("remote.menu.remove");
-pub const EMPTY_TITLE: Key = Key::new("remote.empty.title");
-pub const EMPTY_DESCRIPTION: Key = Key::new("remote.empty.description");
 pub const ADD_TITLE: Key = Key::new("remote.add.title");
-pub const ADD_DESCRIPTION: Key = Key::new("remote.add.description");
-pub const ADD_DESCRIPTION_PAIRING: Key = Key::new("remote.add.descriptionPairing");
 pub const ADD_NAME_LABEL: Key = Key::new("remote.add.name.label");
 pub const ADD_NAME_PLACEHOLDER: Key = Key::new("remote.add.name.placeholder");
 pub const ADD_URL_LABEL: Key = Key::new("remote.add.url.label");
@@ -53,25 +50,22 @@ pub const TOAST_RENAME_FAILED: Key = Key::new("remote.toast.renameFailed");
 pub const TOAST_REMOVE_FAILED: Key = Key::new("remote.toast.removeFailed");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
-    (TITLE, Message::Text("Remote Control")),
-    (SUBTITLE, Message::Text("Manage your saved connections.")),
-    (ADD_BUTTON, Message::Text("Add remote")),
-    (LOCAL_SUBTITLE, Message::Text("This device")),
+    (TITLE, Message::Text("Remote control")),
+    (DESCRIPTION, Message::Text("Use quiver.core on other computers from this window")),
+    (CONNECTIONS, Message::Text("Connections")),
+    (ADD_BUTTON, Message::Text("Add host")),
+    (LOCAL_SUBTITLE, Message::Text("This computer")),
     (STATUS_STARTING, Message::Text("Connecting…")),
     (STATUS_READY, Message::Text("Connected")),
     (STATUS_DISCONNECTED, Message::Text("Disconnected")),
-    (STATUS_DISCONNECTED_REASON, Message::Text("Couldn't reach the daemon. Check the URL, that Quiver is running there, and that the pairing hasn't expired.")),
-    (ACTION_RETRY, Message::Text("Retry")),
-    (ACTION_SWITCH_TO_LOCAL, Message::Text("Switch to Local")),
-    (MENU_MORE, Message::Text("More actions")),
-    (MENU_SWITCH, Message::Text("Switch to this connection")),
-    (MENU_RENAME, Message::Text("Rename")),
-    (MENU_REMOVE, Message::Text("Remove")),
-    (EMPTY_TITLE, Message::Text("No remote daemons yet")),
-    (EMPTY_DESCRIPTION, Message::Text("Add one to connect to Quiver running elsewhere on your network.")),
+    (STATUS_UNREACHABLE, Message::Text("Unreachable")),
+    (STATUS_NOT_CONNECTED, Message::Text("Not connected")),
+    (ACTION_SWITCH, Message::Text("Switch to")),
+    (ACTION_REMOVE, Message::Text("Remove")),
+    (MENU_SWITCH, Message::Text("Switch to")),
+    (MENU_RENAME, Message::Text("Rename…")),
+    (MENU_REMOVE, Message::Text("Remove…")),
     (ADD_TITLE, Message::Text("Add a remote connection")),
-    (ADD_DESCRIPTION, Message::Text("Point this app at a Quiver daemon running on another machine.")),
-    (ADD_DESCRIPTION_PAIRING, Message::Text("Almost there — enter the pairing code from that machine.")),
     (ADD_NAME_LABEL, Message::Text("Name")),
     (ADD_NAME_PLACEHOLDER, Message::Text("Home Lab")),
     (ADD_URL_LABEL, Message::Text("URL")),

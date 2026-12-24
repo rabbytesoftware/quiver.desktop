@@ -22,6 +22,17 @@ impl HostCrossing {
         self.asked.as_ref().map_or(&self.on, |ask| &ask.host)
     }
 
+    pub fn host_and_status<'a>(
+        &'a self,
+        active: &'a str,
+        status: ConnectionStatus,
+    ) -> (&'a str, ConnectionStatus) {
+        match self.is_under_way() {
+            true => (self.shown(), ConnectionStatus::Starting),
+            false => (active, status),
+        }
+    }
+
     pub fn is_under_way(&self) -> bool {
         self.asked.is_some()
     }

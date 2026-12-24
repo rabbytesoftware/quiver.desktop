@@ -119,6 +119,10 @@ pub fn port_patch(
     serde_json::json!({ "netbridge": { key: port } })
 }
 
+pub fn port_reset_patch(key: &str) -> Value {
+    serde_json::json!({ "netbridge": { key: null } })
+}
+
 #[derive(Clone, PartialEq, Debug)]
 pub struct EngineState {
     pub view: Option<ConfigView>,

@@ -689,3 +689,19 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 - Unfinished: the task dialog on Windows is titled "Warning", because GPUI has no way to say otherwise.
 - A question that lists the extensions which go with an app is a dialog of Quiver's own, because the system's has no
   room for a list.
+
+## 2026-12-24 — Settings and the hosts in it
+
+- Turning Remote control off means this computer: Quiver goes back to it, and a host kept from an earlier run is left
+  at the start. The hosts stay saved and are there again when it is turned on.
+- Removing the host in use goes back to this computer, as its question says. Before, the one that was removed stayed
+  on screen as a host that can't be reached.
+- "Switch to" stands beside this computer too. It is the way back for whoever has the sidebar hidden.
+- "Updates" in General checks both parts of Quiver at once. Quiver Desktop offers its update only while this computer
+  is in use, for Core installs it, and the Core of another host would install it there.
+- What was typed or sent for one Core is dropped when another host is shown.
+- The Developer tab is always there. Controls that changed nothing are gone from it.
+
+A list that stands still, because Quiver isn't connected to its host yet, counts as an empty place: it moves the window
+and opens the sidebar's menu. "New folder" is off there, in the menu and in the foot. A list without rows shows the
+dashed place of an empty library.

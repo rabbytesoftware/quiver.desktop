@@ -17,9 +17,9 @@ use quiver_state::sidebar::ResizeDrag;
 use quiver_theme::{FontFamily, TypeScale};
 use quiver_ui::ActiveQuiver;
 
+use crate::demo::Scenario;
 use crate::model::{AppModel, Route};
 use crate::views::console::ConsoleDock;
-use crate::views::settings::DevMock;
 use crate::views::sidebar::{HostsRail, Sidebar};
 use crate::window::buttons_of;
 
@@ -52,7 +52,7 @@ impl AppShell {
         let console = cx.new(|cx| ConsoleDock::new(app.clone(), window, cx));
         let sidebar_focus = cx.focus_handle();
         cx.observe(&app, |_, _, cx| cx.notify()).detach();
-        cx.observe_global::<DevMock>(|_, cx| cx.notify()).detach();
+        cx.observe_global::<Scenario>(|_, cx| cx.notify()).detach();
         cx.observe_window_bounds(window, Self::read_window_buttons)
             .detach();
         Self {

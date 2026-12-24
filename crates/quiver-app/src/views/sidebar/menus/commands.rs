@@ -5,6 +5,7 @@ use quiver_state::sidebar::MenuCommand;
 
 use super::MenuSubject;
 use crate::model::Route;
+use crate::views::remote::open_adding;
 use crate::views::sidebar::Sidebar;
 
 impl Sidebar {
@@ -22,9 +23,8 @@ impl Sidebar {
                 self.app.update(cx, |app, cx| app.put_sidebar_on(side, cx));
             }
             MenuCommand::Settings => self.open_settings(SettingsTab::General, cx),
-            MenuCommand::ManageHosts | MenuCommand::AddHost => {
-                self.open_settings(SettingsTab::Remote, cx);
-            }
+            MenuCommand::ManageHosts => self.open_settings(SettingsTab::Remote, cx),
+            MenuCommand::AddHost => open_adding(&self.app, window, cx),
             command if self.library.host() == host => {
                 self.carry_out_in_library(subject, command, window, cx);
             }

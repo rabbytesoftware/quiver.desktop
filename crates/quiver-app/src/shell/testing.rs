@@ -9,11 +9,18 @@ use quiver_theme::Mode;
 use super::AppShell;
 use crate::demo::testing::demo_app;
 use crate::model::AppModel;
+use crate::views::sidebar::Sidebar;
 use crate::window::testing::{rooted, wear};
 
 pub(super) const WIDTH: f32 = 1200.0;
 pub(super) const HEIGHT: f32 = 800.0;
 const SLIDE: Duration = Duration::from_millis(200);
+
+impl AppShell {
+    pub(crate) fn sidebar(&self) -> Entity<Sidebar> {
+        self.sidebar.clone()
+    }
+}
 
 pub(super) fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
     let app = demo_app(cx);

@@ -26,6 +26,7 @@ use crate::model::AppModel;
 use crate::views::menus::AsksForMenu;
 use crate::window::WindowGrip;
 
+pub(in crate::views) use self::hosts::icon_of;
 pub use self::hosts::HostsRail;
 
 pub struct Sidebar {
