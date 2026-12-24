@@ -1,4 +1,5 @@
-use crate::domain::{is_quiver_own_component, ArrowDetail, ArrowState};
+use crate::arrow_details::banner::has_started;
+use crate::domain::{is_quiver_own_component, ArrowDetail, ArrowState, DownloadJob};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Removal {
@@ -8,10 +9,10 @@ pub enum Removal {
 
 pub fn offered_removal(
     detail: &ArrowDetail,
-    has_job: bool,
+    job: Option<&DownloadJob>,
 ) -> Option<Removal> {
     let has_run = detail.active_run.is_some() || detail.side_run.is_some();
-    if has_run || has_job || is_quiver_own_component(&detail.namespace) {
+    if has_run || job.is_some_and(has_started) || is_quiver_own_component(&detail.namespace) {
         return None;
     }
     match detail.state {
@@ -26,7 +27,7 @@ pub fn offered_removal(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::ActiveRun;
+    use crate::domain::{ActiveRun, DownloadStage};
 
     fn detail(state: ArrowState) -> ArrowDetail {
         ArrowDetail {
@@ -49,28 +50,38 @@ mod tests {
             (S::Detached, None),
             (S::Installing, None),
         ] {
-            assert_eq!(offered_removal(&detail(state), false), offered);
+            assert_eq!(offered_removal(&detail(state), None), offered);
         }
         let browsed = ArrowDetail {
             user_installed: false,
             ..detail(S::Absent)
         };
-        assert_eq!(offered_removal(&browsed, false), None);
+        assert_eq!(offered_removal(&browsed, None), None);
     }
 
     #[test]
-    fn nothing_is_offered_while_it_is_busy_or_for_quivers_own() {
+    fn only_steps_that_run_hold_it_back_and_quivers_own_have_none() {
         let ready = detail(ArrowState::Ready);
-        assert_eq!(offered_removal(&ready, true), None);
+        for (stage, offered) in [
+            (DownloadStage::Queued, Some(Removal::Uninstall)),
+            (DownloadStage::Downloading, Some(Removal::Uninstall)),
+            (DownloadStage::Installing, None),
+        ] {
+            let job = DownloadJob {
+                stage,
+                ..DownloadJob::default()
+            };
+            assert_eq!(offered_removal(&ready, Some(&job)), offered);
+        }
         let beside = ArrowDetail {
             side_run: Some(ActiveRun::default()),
             ..ready.clone()
         };
-        assert_eq!(offered_removal(&beside, false), None);
+        assert_eq!(offered_removal(&beside, None), None);
         let own = ArrowDetail {
             namespace: "github.com/rabbytesoftware/quiver.core@stable".into(),
             ..ready
         };
-        assert_eq!(offered_removal(&own, false), None);
+        assert_eq!(offered_removal(&own, None), None);
     }
 }

@@ -7,6 +7,7 @@ pub mod glance;
 pub mod header;
 pub mod inference;
 pub mod invoke;
+pub mod live;
 pub mod old_page;
 pub mod platform;
 pub mod removal;

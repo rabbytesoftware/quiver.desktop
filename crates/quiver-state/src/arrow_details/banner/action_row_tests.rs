@@ -223,7 +223,10 @@ fn an_update_that_downloads_leaves_start_and_stop_where_they_were() {
 fn nothing_starts_while_a_switch_waits() {
     let waiting = job(DownloadVerb::Switch, DownloadStage::Queued, Some(1));
     let shown = row_with(&with_update(S::Ready), &waiting);
-    assert!(shown.block.is_some());
+    assert_eq!(
+        job_buttons_of(&shown),
+        [JobButton::DownloadNow, JobButton::Cancel]
+    );
     assert_eq!(
         ActionRow {
             block: None,

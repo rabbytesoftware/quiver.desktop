@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use std::sync::Arc;
 
-use super::arrows::*;
+use super::{ArrowStore, CatalogStatus};
 use crate::domain::{ActiveRun, ArrowOrigin, InferenceConfidence, LastReturn, Outcome};
 use crate::domain::{ArrowState, RuntimeUpdate};
 use crate::persistence::entity_cache::tests::rec;
@@ -152,6 +152,20 @@ fn preserves_the_last_outcome_when_a_later_frame_omits_it_including_across_set_c
         store.entry("a@1").unwrap().last_return.unwrap().outcome,
         Outcome::Success
     );
+}
+
+#[test]
+fn rows_shown_before_a_complete_read_never_make_the_library_ready() {
+    let store = ArrowStore::default();
+    store.show_rows(&[record("a@1")]);
+    assert_eq!(store.catalog(), CatalogStatus::Loading);
+    store.set_catalog_error();
+    store.show_rows(&[record("a@1"), record("b@1")]);
+    assert_eq!(store.catalog(), CatalogStatus::Error);
+    assert_eq!(store.entries().len(), 2);
+    store.set_catalog(&[record("a@1")]);
+    store.show_rows(&[record("a@1"), record("b@1")]);
+    assert_eq!(store.catalog(), CatalogStatus::Ready);
 }
 
 #[test]

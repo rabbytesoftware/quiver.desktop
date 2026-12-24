@@ -1,5 +1,6 @@
 use super::{job_buttons, CardStage, DownloadFacts, HostDownloads, JobButton, JobStep};
 use crate::domain::{ArrowEntry, DownloadJob, DownloadVerb};
+use crate::namespace::name_in;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DownloadCard {
@@ -21,11 +22,7 @@ pub(super) fn name_of(
     entry: Option<&ArrowEntry>,
     namespace: &str,
 ) -> String {
-    let Some(entry) = entry else {
-        let bare = crate::namespace::bare_namespace(namespace);
-        return bare.rsplit('/').next().unwrap_or(bare).to_string();
-    };
-    entry.name.clone()
+    entry.map_or_else(|| name_in(namespace).into(), |entry| entry.name.clone())
 }
 
 impl DownloadCard {

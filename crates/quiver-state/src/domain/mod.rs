@@ -6,6 +6,8 @@ pub mod collection;
 pub mod connection;
 pub mod detail;
 pub mod download;
+#[cfg(test)]
+mod example_step;
 pub mod extension;
 pub mod home;
 pub mod method;
@@ -20,6 +22,8 @@ pub use collection::*;
 pub use connection::*;
 pub use detail::*;
 pub use download::*;
+#[cfg(test)]
+pub(crate) use example_step::*;
 pub use extension::*;
 pub use home::*;
 pub use method::*;

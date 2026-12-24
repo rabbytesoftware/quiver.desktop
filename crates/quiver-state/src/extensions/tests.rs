@@ -88,6 +88,28 @@ fn each_version_of_an_app_shows_its_own_extensions() {
 }
 
 #[test]
+fn the_version_it_sits_under_is_installed_first_then_used_last_and_never_a_toss_up() {
+    let used = |namespace: &str, state, at: &str| app(namespace, state, at);
+    let shown = |entries: &[ArrowEntry]| version_shown(entries, APP).map(|e| e.namespace.clone());
+    let newer_absent = used(NIGHTLY, S::Absent, "2026-12-23T10:00:00Z");
+    let mut entries = [used(STABLE, S::Ready, "2026-12-20T10:00:00Z"), newer_absent];
+    assert_eq!(shown(&entries).as_deref(), Some(STABLE));
+    entries[1].state = S::Installing;
+    assert_eq!(shown(&entries).as_deref(), Some(STABLE));
+    entries[1].state = S::Ready;
+    assert_eq!(shown(&entries).as_deref(), Some(NIGHTLY));
+    for tie in [Some("2026-12-20T10:00:00Z".to_string()), None] {
+        entries
+            .iter_mut()
+            .for_each(|entry| entry.last_used_at = tie.clone());
+        assert_eq!(shown(&entries).as_deref(), Some(NIGHTLY));
+        entries.reverse();
+        assert_eq!(shown(&entries).as_deref(), Some(NIGHTLY));
+    }
+    assert_eq!(shown(&[]), None);
+}
+
+#[test]
 fn an_extension_whose_app_is_not_in_the_library_is_an_ordinary_row() {
     let alone = [extension("Dawn", "theme", S::Absent, None)];
     assert!(is_listed_alone(&alone, &alone[0]));

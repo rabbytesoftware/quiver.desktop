@@ -1,11 +1,11 @@
-use crate::domain::{ArrowDetail, ArrowEntry, ArrowState};
+use std::cmp::Reverse;
+
+use crate::arrow_details::status::RunState;
+use crate::domain::{ArrowDetail, ArrowEntry};
 use crate::namespace::bare_namespace;
 
-pub fn is_installed(state: ArrowState) -> bool {
-    !matches!(
-        state,
-        ArrowState::Absent | ArrowState::Installing | ArrowState::Removed
-    )
+fn is_installed(entry: &ArrowEntry) -> bool {
+    RunState::from(entry.state).is_installed()
 }
 
 fn versions_of<'a>(
@@ -17,15 +17,20 @@ fn versions_of<'a>(
         .filter(move |entry| bare_namespace(&entry.namespace) == app)
 }
 
-fn last_used<'a>(
+pub fn version_shown<'a>(
     entries: &'a [ArrowEntry],
     app: &'a str,
 ) -> Option<&'a ArrowEntry> {
-    let rank = |entry: &&ArrowEntry| (is_installed(entry.state), entry.last_used_at.clone());
-    versions_of(entries, app).max_by_key(rank)
+    versions_of(entries, app).max_by_key(|entry| {
+        (
+            is_installed(entry),
+            entry.last_used_at.as_deref(),
+            Reverse(entry.namespace.as_str()),
+        )
+    })
 }
 
-fn row_of<'a>(
+pub fn row_of<'a>(
     entries: &'a [ArrowEntry],
     extension: &'a ArrowEntry,
 ) -> Option<&'a ArrowEntry> {
@@ -34,7 +39,7 @@ fn row_of<'a>(
     let parent = entries
         .iter()
         .find(|entry| Some(entry.namespace.as_str()) == recorded);
-    parent.or_else(|| last_used(entries, &extends.namespace))
+    parent.or_else(|| version_shown(entries, &extends.namespace))
 }
 
 pub fn extensions_of(
@@ -62,6 +67,6 @@ pub fn missing_parent(
     detail: &ArrowDetail,
 ) -> Option<String> {
     let app = &detail.extends.as_ref()?.namespace;
-    let has_parent = versions_of(entries, app).any(|entry| is_installed(entry.state));
+    let has_parent = versions_of(entries, app).any(is_installed);
     (!has_parent).then(|| app.clone())
 }

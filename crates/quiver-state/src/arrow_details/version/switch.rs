@@ -1,6 +1,9 @@
+use quiver_core_client::NewRoute;
+
 use super::channel::ChannelFacts;
 use crate::arrow_details::header::SwitchAffordance;
-use crate::domain::{is_quiver_own_component, ArrowDetail, ArrowState};
+use crate::domain::{is_quiver_own_component, ArrowDetail, ArrowState, DownloadJob};
+use crate::queries::Host;
 
 pub fn is_at_rest(state: ArrowState) -> bool {
     matches!(
@@ -11,15 +14,18 @@ pub fn is_at_rest(state: ArrowState) -> bool {
 
 pub fn switch_affordance(
     detail: &ArrowDetail,
-    host_can_switch: bool,
-    has_job: bool,
+    host: &Host,
+    job: Option<&DownloadJob>,
 ) -> SwitchAffordance {
+    let host_can_switch = [NewRoute::Downloads, NewRoute::Switch]
+        .into_iter()
+        .all(|route| host.supports(route));
     let has_choice = detail.user_installed && !detail.channels.is_empty();
     if !host_can_switch || !has_choice || is_quiver_own_component(&detail.namespace) {
         return SwitchAffordance::Hidden;
     }
     let has_run = detail.active_run.is_some() || detail.side_run.is_some();
-    let is_busy = !is_at_rest(detail.state) || has_run || has_job;
+    let is_busy = !is_at_rest(detail.state) || has_run || job.is_some();
     match is_busy {
         true => SwitchAffordance::Disabled,
         false => SwitchAffordance::Enabled,
@@ -42,9 +48,16 @@ pub fn is_older(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
     use crate::arrow_details::channel::ChannelKind;
+    use crate::core_api::{ApiError, FakeCoreApi};
     use crate::domain::{ActiveRun, ArrowChannel, ChannelKind as WireKind};
+
+    fn host() -> Host {
+        Host::new(Arc::new(FakeCoreApi::new()), Arc::default())
+    }
 
     fn detail(state: ArrowState) -> ArrowDetail {
         ArrowDetail {
@@ -67,13 +80,13 @@ mod tests {
         use ArrowState as S;
         for state in [S::Absent, S::Removed, S::Ready, S::Outdated] {
             assert_eq!(
-                switch_affordance(&detail(state), true, false),
+                switch_affordance(&detail(state), &host(), None),
                 SwitchAffordance::Enabled
             );
         }
         for state in [S::Running, S::Detached, S::Installing, S::Stopping] {
             assert_eq!(
-                switch_affordance(&detail(state), true, false),
+                switch_affordance(&detail(state), &host(), None),
                 SwitchAffordance::Disabled
             );
         }
@@ -82,20 +95,33 @@ mod tests {
             ..detail(S::Ready)
         };
         assert_eq!(
-            switch_affordance(&beside, true, false),
+            switch_affordance(&beside, &host(), None),
             SwitchAffordance::Disabled
         );
         assert_eq!(
-            switch_affordance(&detail(S::Ready), true, true),
+            switch_affordance(&detail(S::Ready), &host(), Some(&DownloadJob::default())),
             SwitchAffordance::Disabled
         );
+    }
+
+    #[tokio::test]
+    async fn an_older_host_never_offers_it() {
+        for route in [NewRoute::Downloads, NewRoute::Switch] {
+            let older = host();
+            let refused = async { Err(ApiError::new("404 page not found", 404).into()) };
+            let answer: crate::Result<()> = older.ask(route, refused).await;
+            assert!(answer.is_err());
+            assert_eq!(
+                switch_affordance(&detail(ArrowState::Ready), &older, None),
+                SwitchAffordance::Hidden
+            );
+        }
     }
 
     #[test]
     fn it_is_hidden_where_there_is_nothing_to_switch() {
         let ready = detail(ArrowState::Ready);
         let hidden = SwitchAffordance::Hidden;
-        assert_eq!(switch_affordance(&ready, false, false), hidden);
         for namespace in [
             "github.com/rabbytesoftware/quiver.desktop@stable",
             "github.com/rabbytesoftware/quiver.core@stable",
@@ -104,18 +130,18 @@ mod tests {
                 namespace: namespace.into(),
                 ..ready.clone()
             };
-            assert_eq!(switch_affordance(&own, true, false), hidden);
+            assert_eq!(switch_affordance(&own, &host(), None), hidden);
         }
         let single = ArrowDetail {
             channels: vec![],
             ..ready.clone()
         };
-        assert_eq!(switch_affordance(&single, true, false), hidden);
+        assert_eq!(switch_affordance(&single, &host(), None), hidden);
         let browsed = ArrowDetail {
             user_installed: false,
             ..ready
         };
-        assert_eq!(switch_affordance(&browsed, true, false), hidden);
+        assert_eq!(switch_affordance(&browsed, &host(), None), hidden);
     }
 
     #[test]

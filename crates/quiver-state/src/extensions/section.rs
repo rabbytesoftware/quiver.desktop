@@ -1,5 +1,6 @@
-use super::installed::{extensions_of, is_installed};
+use super::installed::extensions_of;
 use super::{ExtensionGroup, ExtensionRow};
+use crate::arrow_details::status::RunState;
 use crate::domain::{AcceptedType, ArrowDetail, ArrowEntry};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -37,7 +38,7 @@ pub fn extensions_section(
     if detail.accepts.is_empty() {
         return ExtensionsSection::Nothing;
     }
-    if !is_installed(detail.state) {
+    if !RunState::from(detail.state).is_installed() {
         return ExtensionsSection::Search(detail.accepts.clone());
     }
     let extensions = extensions_of(entries, &detail.namespace);

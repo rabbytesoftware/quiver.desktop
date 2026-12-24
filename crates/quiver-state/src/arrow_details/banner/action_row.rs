@@ -47,7 +47,8 @@ pub fn action_row(
         job,
         has_execute: has_execute(detail, platform),
     };
-    let main = main_action(banner.situation, job.is_some(), failed, banner.has_execute);
+    let can_run = |action: &Action| *action != Action::Start || banner.has_execute;
+    let main = main_action(banner.situation, job.or(failed)).filter(can_run);
     let row = ActionRow {
         info: main
             .as_ref()

@@ -44,23 +44,11 @@ impl JobStep {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::StepProgress;
+    use crate::domain::example_steps;
 
     fn run(statuses: &[StepStatus]) -> ActiveRun {
         ActiveRun {
-            steps: statuses
-                .iter()
-                .enumerate()
-                .map(|(index, status)| StepProgress {
-                    index: index as u32,
-                    title: format!("Step {}", index + 1),
-                    status: *status,
-                    step_type: "run".into(),
-                    error: None,
-                    note: None,
-                    output: None,
-                })
-                .collect(),
+            steps: example_steps(statuses),
             ..ActiveRun::default()
         }
     }

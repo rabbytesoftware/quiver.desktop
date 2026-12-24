@@ -1,7 +1,7 @@
 use crate::domain::{
-    ActiveRun, ArrowDetail, ArrowLifecycle, ArrowRequirement, ArrowState, ArrowStepDefinition,
-    ArrowTarget, AvailableVersion, DownloadFailure, DownloadJob, DownloadQueue, DownloadStage,
-    DownloadVerb, MethodKind, OfferedMethod, StepProgress, StepStatus,
+    example_step, ActiveRun, ArrowDetail, ArrowLifecycle, ArrowRequirement, ArrowState,
+    ArrowStepDefinition, ArrowTarget, AvailableVersion, DownloadFailure, DownloadJob,
+    DownloadQueue, DownloadStage, DownloadVerb, MethodKind, OfferedMethod, StepStatus,
 };
 use crate::downloads::HostDownloads;
 use ArrowState as S;
@@ -91,15 +91,7 @@ pub(super) fn with_update(state: ArrowState) -> ArrowDetail {
 pub(super) fn run(method: &str) -> ActiveRun {
     ActiveRun {
         method: method.into(),
-        steps: vec![StepProgress {
-            index: 0,
-            title: "Copying".into(),
-            status: StepStatus::Running,
-            step_type: "run".into(),
-            error: None,
-            note: None,
-            output: None,
-        }],
+        steps: vec![example_step(0, "Copying", StepStatus::Running)],
         ..ActiveRun::default()
     }
 }

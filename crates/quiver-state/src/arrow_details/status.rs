@@ -58,6 +58,10 @@ impl RunState {
         }
     }
 
+    pub fn is_installed(self) -> bool {
+        !matches!(self, Self::Absent | Self::Installing | Self::Removed)
+    }
+
     /// A lifecycle action is in flight (installing, updating, stopping, draining, uninstalling).
     pub fn is_busy(self) -> bool {
         matches!(

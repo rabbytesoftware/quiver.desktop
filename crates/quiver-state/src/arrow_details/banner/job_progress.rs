@@ -61,7 +61,7 @@ pub fn has_started(job: &DownloadJob) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{DownloadProgress, DownloadVerb, StepProgress, StepStatus};
+    use crate::domain::{example_steps, DownloadProgress, DownloadVerb, StepStatus};
     use crate::downloads::JobButton;
 
     fn job(
@@ -140,17 +140,8 @@ mod tests {
 
     #[test]
     fn an_installing_job_shows_the_step_and_no_buttons() {
-        let step = |index, status| StepProgress {
-            index,
-            title: format!("Step {}", index + 1),
-            status,
-            step_type: "run".into(),
-            error: None,
-            note: None,
-            output: None,
-        };
         let run = ActiveRun {
-            steps: vec![step(0, StepStatus::Completed), step(1, StepStatus::Running)],
+            steps: example_steps(&[StepStatus::Completed, StepStatus::Running]),
             ..ActiveRun::default()
         };
         let installing = job(DownloadStage::Installing, None);

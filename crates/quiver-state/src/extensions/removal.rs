@@ -1,9 +1,10 @@
 use serde_json::Value;
 
-use super::{is_installed, RemovalAnswer, RemovalQuestion};
+use super::{RemovalAnswer, RemovalQuestion};
+use crate::arrow_details::status::RunState;
 use crate::core_api::ApiError;
 use crate::domain::ArrowEntry;
-use crate::namespace::bare_namespace;
+use crate::namespace::name_in;
 use crate::Error;
 
 const REMOVAL_FAILED: &str = "extension_removal_failed";
@@ -14,11 +15,7 @@ fn name_of(
     namespace: &str,
 ) -> String {
     let entry = entries.iter().find(|entry| entry.namespace == namespace);
-    let bare = bare_namespace(namespace);
-    entry.map_or_else(
-        || bare.rsplit('/').next().unwrap_or(bare).to_string(),
-        |entry| entry.name.clone(),
-    )
+    entry.map_or_else(|| name_in(namespace).into(), |entry| entry.name.clone())
 }
 
 pub fn removal_question(
@@ -27,7 +24,9 @@ pub fn removal_question(
 ) -> RemovalQuestion {
     let mut extensions: Vec<String> = entries
         .iter()
-        .filter(|entry| entry.parent.as_deref() == Some(namespace) && is_installed(entry.state))
+        .filter(|entry| {
+            entry.parent.as_deref() == Some(namespace) && RunState::from(entry.state).is_installed()
+        })
         .map(|entry| entry.name.clone())
         .collect();
     extensions.sort_by_key(|name| name.to_lowercase());
