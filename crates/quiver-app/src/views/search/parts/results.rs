@@ -1,147 +1,126 @@
 use gpui::prelude::*;
-use gpui::{div, px, Context, IntoElement};
-use quiver_state::i18n::en::{app, search as keys};
+use gpui::{div, px, Context, Div};
+use quiver_state::i18n::en::{app, search as text};
+use quiver_state::i18n::Key;
 use quiver_state::library::ListedArrow;
 use quiver_state::search::{EmptyState, ResultsModel};
 use quiver_state::tile::TileInput;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Button, TrackedText};
+use quiver_ui::{ActiveQuiver, Button, CardGrid, RuledLabel};
 
-use crate::views::grid_page::{notice, skeleton, tile_grid};
-use crate::views::search::SearchView;
-use crate::views::tiles::tile;
+use crate::views::grid_page::placeholders;
+use crate::views::search::{SearchView, SCREEN};
+use crate::views::tiles::Cards;
 
-/// Uppercase mono label, its count and a hairline to the edge.
-fn shelf_label(
-    id: &'static str,
-    label: String,
-    count: String,
+const COLUMNS: usize = 3;
+const LABEL_ABOVE: f32 = 20.0;
+const LABEL_BELOW: f32 = 14.0;
+const NOTHING_ABOVE: f32 = 22.0;
+const NOTHING_TEXT: f32 = 13.0;
+const NOTHING_GAP: f32 = 12.0;
+
+pub(in crate::views::search) fn results(
+    view: &SearchView,
     cx: &Context<SearchView>,
-) -> impl IntoElement {
-    let p = cx.quiver().palette;
+) -> Div {
+    let model = &view.results;
+    if let Some(empty) = &model.empty {
+        return nothing(view, empty, cx);
+    }
+    if model.narrowed_to_nothing {
+        return words("search.empty", text::NARROW_EMPTY, view, cx);
+    }
+    let vault = (!model.vault.is_empty()).then(|| {
+        labelled("search.shelf.vault", model.vault_title, view, cx).child(cards(
+            view,
+            model.vault.len(),
+            |results| &results.vault,
+        ))
+    });
+    let has_network = !model.network.is_empty() || model.discovering;
+    let network = has_network.then(|| {
+        let waiting = model
+            .discovering
+            .then(|| placeholders(SCREEN, COLUMNS, COLUMNS));
+        labelled("search.shelf.network", text::SHELF_NETWORK, view, cx)
+            .child(cards(view, model.network.len(), |results| &results.network))
+            .children(waiting)
+    });
+    div().children(vault).children(network)
+}
+
+fn cards(
+    view: &SearchView,
+    count: usize,
+    shelf: fn(&ResultsModel) -> &[ListedArrow],
+) -> CardGrid {
+    let page_of = view.path.app.as_ref().map(|app| app.namespace.clone());
+    let results = view.results.clone();
+    let cards = Cards {
+        screen: SCREEN,
+        count,
+        columns: COLUMNS,
+        has_heading: page_of.is_some(),
+    };
+    cards.grid(&view.app, move |index| TileInput {
+        page_of: page_of.clone(),
+        ..TileInput::from_listed(&shelf(&results)[index])
+    })
+}
+
+fn labelled(
+    id: &'static str,
+    title: Key,
+    view: &SearchView,
+    cx: &Context<SearchView>,
+) -> Div {
+    let title = view.app.read(cx).t(title);
+    let reported = probe(id, Kind::Other, title.clone(), true, "");
+    div().child(
+        div()
+            .relative()
+            .mt(px(LABEL_ABOVE))
+            .mb(px(LABEL_BELOW))
+            .child(RuledLabel::new(title))
+            .child(reported),
+    )
+}
+
+fn nothing(
+    view: &SearchView,
+    empty: &EmptyState,
+    cx: &Context<SearchView>,
+) -> Div {
+    if *empty != EmptyState::Unreachable {
+        return words("search.empty", empty.text(), view, cx);
+    }
+    let retry = view.app.read(cx).t(app::CRASH_RETRY);
+    let (session, ask) = (view.session.clone(), view.path.ask());
+    let button = Button::new("search.error.retry")
+        .label(retry.clone())
+        .child(probe("search.error.retry", Kind::Button, retry, true, ""))
+        .on_click(move |_, _, _| session.restart(ask.clone()));
+    words("search.error", empty.text(), view, cx)
+        .flex()
+        .flex_col()
+        .items_start()
+        .gap(px(NOTHING_GAP))
+        .child(button)
+}
+
+fn words(
+    id: &'static str,
+    key: Key,
+    view: &SearchView,
+    cx: &Context<SearchView>,
+) -> Div {
+    let said = view.app.read(cx).t(key);
+    let reported = probe(id, Kind::Other, said.clone(), true, "");
     div()
         .relative()
-        .flex()
-        .items_center()
-        .gap(px(10.))
-        .mb(px(14.))
-        .child(
-            // Board SearchAfter: 9px mono, letter-spacing 1.4px (line box kept at the default 1.618).
-            TrackedText::new(
-                label.to_uppercase(),
-                9.,
-                9. * 1.618,
-                1.4,
-                p.muted_foreground,
-            )
-            .family("JetBrains Mono"),
-        )
-        .child(
-            div()
-                .font_family("JetBrains Mono")
-                .text_size(px(9.))
-                .text_color(p.muted_foreground)
-                .child(count.clone()),
-        )
-        .child(div().flex_1().h(px(1.)).bg(p.line))
-        .child(probe(id, Kind::Other, label, true, count))
-}
-
-fn tiles(
-    view: &SearchView,
-    listed: &[ListedArrow],
-    width: f32,
-    cx: &Context<SearchView>,
-) -> gpui::Div {
-    tile_grid(listed.iter().map(|arrow| {
-        tile(
-            "search",
-            &TileInput::from_listed(arrow),
-            width,
-            &view.app,
-            cx,
-        )
-        .into_any_element()
-    }))
-}
-
-pub fn shelves(
-    view: &SearchView,
-    model: &ResultsModel,
-    width: f32,
-    cx: &mut Context<SearchView>,
-) -> impl IntoElement {
-    let a = view.app.read(cx);
-    let (vault, network, so_far) = (
-        a.t(model.vault_title),
-        a.t(keys::SHELF_NETWORK),
-        a.translator.t_with(
-            keys::SHELF_SO_FAR,
-            &quiver_state::i18n::Params::count(model.network.len()),
-        ),
-    );
-    let mut out = div().flex().flex_col().gap(px(22.));
-    if !model.vault.is_empty() {
-        out = out.child(
-            div()
-                .child(shelf_label(
-                    "search.shelf.vault",
-                    vault,
-                    model.vault.len().to_string(),
-                    cx,
-                ))
-                .child(tiles(view, &model.vault, width, cx)),
-        );
-    }
-    if !model.network.is_empty() || model.discovering {
-        let count = if model.discovering {
-            so_far
-        } else {
-            model.network.len().to_string()
-        };
-        out = out.child(
-            div()
-                .child(shelf_label("search.shelf.network", network, count, cx))
-                .child(tiles(view, &model.network, width, cx))
-                .when(model.discovering, |d| {
-                    d.child(div().mt(px(19.)).child(skeleton("search", 2, width, cx)))
-                }),
-        );
-    }
-    out
-}
-
-pub fn empty(
-    view: &SearchView,
-    state: &EmptyState,
-    narrowed_to_nothing: bool,
-    cx: &mut Context<SearchView>,
-) -> impl IntoElement {
-    let a = view.app.read(cx);
-    if narrowed_to_nothing {
-        return notice(
-            "search.empty",
-            a.t(keys::NARROW_EMPTY),
-            String::new(),
-            None,
-            cx,
-        )
-        .into_any_element();
-    }
-    let text = a.t(state.text());
-    let action = (*state == EmptyState::Unreachable).then(|| {
-        let retry = a.t(app::CRASH_RETRY);
-        let query = view.query.clone();
-        let session = view.session.clone();
-        Button::new("search.error.retry")
-            .label(retry.clone())
-            .child(probe("search.error.retry", Kind::Button, retry, true, ""))
-            .on_click(move |_, _, _| session.restart(&query))
-    });
-    let id = if *state == EmptyState::Unreachable {
-        "search.error"
-    } else {
-        "search.empty"
-    };
-    notice(id, text, String::new(), action, cx).into_any_element()
+        .mt(px(NOTHING_ABOVE))
+        .text_size(px(NOTHING_TEXT))
+        .text_color(cx.quiver().palette.muted_foreground)
+        .child(said)
+        .child(reported)
 }

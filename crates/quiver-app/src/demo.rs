@@ -1,4 +1,7 @@
+pub mod arrow;
 pub mod collections;
+pub mod downloads;
+mod extensions;
 mod library;
 mod popular;
 pub mod route;
@@ -7,6 +10,7 @@ pub mod search;
 #[cfg(test)]
 pub mod testing;
 
+use std::path::Path;
 use std::sync::Arc;
 
 use quiver_core_client::stores::MemorySecretStore;
@@ -21,14 +25,13 @@ use crate::services::{AppServices, KeyringSecrets, NativeReleaseSource, Services
 const MANY_ARROWS: usize = 200;
 
 pub fn services(
-    runtime: &'static tokio::runtime::Runtime
+    runtime: &'static tokio::runtime::Runtime,
+    folder: &Path,
 ) -> crate::services::Result<Arc<AppServices>> {
-    let scratch = std::env::temp_dir().join(format!("quiver-demo-{}", std::process::id()));
-    std::fs::create_dir_all(&scratch)
-        .map_err(|e| crate::services::Error::Runtime(e.to_string()))?;
+    std::fs::create_dir_all(folder).map_err(|e| crate::services::Error::Runtime(e.to_string()))?;
     let config = ServicesConfig {
-        data_dir: scratch.clone(),
-        local: LocalConfig::new(scratch.to_str(), None),
+        data_dir: folder.to_owned(),
+        local: LocalConfig::new(folder.to_str(), None),
         secrets: Arc::new(MemorySecretStore::default()),
         arrow_secrets: Arc::new(KeyringSecrets::new(Arc::new(
             quiver_platform::MemorySecretStore::new(),
@@ -97,13 +100,14 @@ fn show_library(model: &AppModel) {
     }
     let generated = DemoLibrary::generated(count);
     show(model, &boards.without_spinners().and(generated));
-    let stopped = state_of(screens::APP_NAMESPACE, ArrowState::Ready);
+    let stopped = state_of(screens::RUNNING_APP, ArrowState::Ready);
     model.services.arrows.apply_runtime_update(stopped);
 }
 
 pub fn seed(model: &AppModel) {
     screens::seed(model);
     show_library(model);
+    downloads::seed(model);
     follow_library(model);
     model
         .home

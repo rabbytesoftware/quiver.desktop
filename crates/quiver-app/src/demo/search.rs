@@ -1,9 +1,8 @@
-//! Demo data for Search: a small pool of arrows (two the library already holds), narrowed by the
-//! query exactly as a real answer would be, then pushed through the store the way a finished pass is.
-
 use quiver_state::domain::{DiscoveryProvider, DiscoverySummary, SearchEntry};
-use quiver_state::search::matches_query;
+use quiver_state::search::{matches_query, SearchAsk};
 use quiver_state::store::{SearchJob, SearchStore};
+
+use super::extensions;
 
 fn entry(
     namespace: &str,
@@ -35,14 +34,17 @@ fn entry(
 
 fn pool() -> Vec<SearchEntry> {
     vec![
-        entry(
-            "github.com/rabbyte/minecraft",
-            "Minecraft Server",
-            "Vanilla Minecraft dedicated server with automatic world backups.",
-            &["game", "server", "java"],
-            true,
-            870,
-        ),
+        SearchEntry {
+            accepts: extensions::accepts(),
+            ..entry(
+                "github.com/rabbyte/minecraft",
+                "Minecraft Server",
+                "Vanilla Minecraft dedicated server with automatic world backups.",
+                &["game", "server", "java"],
+                true,
+                870,
+            )
+        },
         entry(
             "github.com/rabbyte/valheim",
             "Valheim Server",
@@ -126,18 +128,46 @@ fn pool() -> Vec<SearchEntry> {
     ]
 }
 
+fn answers(
+    ask: &SearchAsk,
+    entry: &SearchEntry,
+) -> bool {
+    let app = entry.extends.as_ref().map(|extends| &extends.namespace);
+    let is_asked = ask.extends.is_none() || ask.extends.as_ref() == app;
+    is_asked && (ask.words.trim().is_empty() || matches_query(entry, &ask.words))
+}
+
+fn summary(words: &str) -> DiscoverySummary {
+    let provider = |host: &str, ok: bool| DiscoveryProvider {
+        host: host.into(),
+        ok,
+        returned: 0,
+        reason: None,
+        retry_after: None,
+    };
+    DiscoverySummary {
+        job_id: "demo".into(),
+        query: words.into(),
+        found: 0,
+        verified: 0,
+        skipped: 0,
+        providers: vec![provider("github.com", true), provider("gitlab.com", false)],
+    }
+}
+
 pub fn seed(
     store: &SearchStore,
-    query: &str,
+    ask: &SearchAsk,
 ) {
-    store.set_query(query);
-    if query.trim().is_empty() {
+    store.set_query(ask.clone());
+    if ask.extends.is_none() && ask.words.trim().is_empty() {
         return;
     }
     let (held, open): (Vec<_>, Vec<_>) = pool()
         .into_iter()
-        .filter(|e| matches_query(e, query))
-        .partition(|e| e.installed);
+        .chain(extensions::pool())
+        .filter(|entry| answers(ask, entry))
+        .partition(|entry| entry.installed);
     store.set_local(held.clone());
     store.begin_pass(SearchJob {
         id: "demo".into(),
@@ -146,20 +176,6 @@ pub fn seed(
     for entry in open {
         store.receive(entry);
     }
-    let provider = |host: &str, ok: bool| DiscoveryProvider {
-        host: host.into(),
-        ok,
-        returned: 0,
-        reason: None,
-        retry_after: None,
-    };
-    store.end_pass(DiscoverySummary {
-        job_id: "demo".into(),
-        query: query.into(),
-        found: 0,
-        verified: 0,
-        skipped: 0,
-        providers: vec![provider("github.com", true), provider("gitlab.com", false)],
-    });
+    store.end_pass(summary(&ask.words));
     store.settle(held);
 }

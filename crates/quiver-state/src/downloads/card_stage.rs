@@ -23,6 +23,10 @@ impl CardStage {
         }
     }
 
+    pub fn has_started(self) -> bool {
+        self == Self::Installing
+    }
+
     pub fn label(
         self,
         verb: DownloadVerb,

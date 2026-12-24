@@ -1,6 +1,3 @@
-//! Locale formatting of numbers, percentages, dates and relative times. English only for now:
-//! the catalogue ships one locale. Dates are rendered in UTC; a time zone is a view concern.
-
 use super::CivilTime;
 
 /// `1234.5` -> `1,234.5` (grouping, at most 3 fraction digits like `Intl.NumberFormat`).
@@ -58,69 +55,15 @@ pub fn format_percent(fraction: f64) -> String {
     format!("{}%", format_number((fraction * 100.0).round()))
 }
 
-const MINUTE: i64 = 60_000;
-const HOUR: i64 = 60 * MINUTE;
-const DAY: i64 = 24 * HOUR;
-
-const UNITS: [(&str, i64); 7] = [
-    ("year", 365 * DAY),
-    ("month", 30 * DAY),
-    ("week", 7 * DAY),
-    ("day", DAY),
-    ("hour", HOUR),
-    ("minute", MINUTE),
-    ("second", 1000),
-];
-
-/// "3 hours ago", "in 3 hours", "yesterday", "last week", "now": the largest unit that fits.
-pub fn format_relative_time(
-    value_ms: i64,
-    now_ms: i64,
-) -> String {
-    let delta = value_ms - now_ms;
-    for (unit, ms) in UNITS {
-        if delta.abs() >= ms {
-            return relative(delta / ms, unit);
-        }
-    }
-    "now".into()
-}
-
-fn relative(
-    amount: i64,
-    unit: &str,
-) -> String {
-    let word = match (amount, unit) {
-        (-1, "day") => Some("yesterday"),
-        (1, "day") => Some("tomorrow"),
-        (-1, _) => Some(match unit {
-            "year" => "last year",
-            "month" => "last month",
-            "week" => "last week",
-            "hour" => "1 hour ago",
-            "minute" => "1 minute ago",
-            _ => "1 second ago",
-        }),
-        (1, _) => Some(match unit {
-            "year" => "next year",
-            "month" => "next month",
-            "week" => "next week",
-            "hour" => "in 1 hour",
-            "minute" => "in 1 minute",
-            _ => "in 1 second",
-        }),
-        _ => None,
+pub fn format_ordinal(place: usize) -> String {
+    let suffix = match (place % 100, place % 10) {
+        (11..=13, _) => "th",
+        (_, 1) => "st",
+        (_, 2) => "nd",
+        (_, 3) => "rd",
+        _ => "th",
     };
-    if let Some(word) = word {
-        return word.into();
-    }
-    let n = amount.abs();
-    let plural = if n == 1 { "" } else { "s" };
-    if amount < 0 {
-        format!("{} {unit}{plural} ago", format_number(n as f64))
-    } else {
-        format!("in {} {unit}{plural}", format_number(n as f64))
-    }
+    format!("{place}{suffix}")
 }
 
 const MONTHS: [&str; 12] = [
@@ -140,16 +83,44 @@ pub fn format_date(ms: i64) -> String {
     format!("{} {}, {}", month_name(time.month), time.day, time.year)
 }
 
-pub fn format_date_time(ms: i64) -> String {
+pub fn format_time(
+    ms: i64,
+    has_24_hours: bool,
+) -> String {
     let CivilTime { hour, minute, .. } = CivilTime::of_epoch_ms(ms);
-    let meridiem = if hour < 12 { "AM" } else { "PM" };
-    let twelve = if hour % 12 == 0 { 12 } else { hour % 12 };
-    format!("{}, {twelve}:{minute:02} {meridiem}", format_date(ms))
+    match (has_24_hours, hour) {
+        (true, _) => format!("{hour:02}:{minute:02}"),
+        (false, 0) => format!("12:{minute:02} AM"),
+        (false, 1..=11) => format!("{hour}:{minute:02} AM"),
+        (false, 12) => format!("12:{minute:02} PM"),
+        (false, _) => format!("{}:{minute:02} PM", hour - 12),
+    }
+}
+
+pub fn format_month_day_time(ms: i64) -> String {
+    let CivilTime {
+        month,
+        day,
+        hour,
+        minute,
+        ..
+    } = CivilTime::of_epoch_ms(ms);
+    format!("{month:02}-{day:02} {hour:02}:{minute:02}")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_short_moment_is_the_month_the_day_and_the_time() {
+        for (ms, expected) in [
+            (1_791_122_529_000, "10-04 14:02"),
+            (1_767_324_960_000, "01-02 03:36"),
+        ] {
+            assert_eq!(format_month_day_time(ms), expected);
+        }
+    }
 
     #[test]
     fn numbers_use_the_separators_the_reader_expects() {
@@ -161,6 +132,19 @@ mod tests {
     }
 
     #[test]
+    fn a_place_in_a_row_is_an_ordinal() {
+        for (place, said) in [
+            (2, "2nd"),
+            (3, "3rd"),
+            (4, "4th"),
+            (12, "12th"),
+            (21, "21st"),
+        ] {
+            assert_eq!(format_ordinal(place), said);
+        }
+    }
+
+    #[test]
     fn percent_takes_a_fraction_not_a_percentage() {
         assert_eq!(format_percent(0.4), "40%");
         assert_eq!(format_percent(40.0), "4,000%");
@@ -168,33 +152,22 @@ mod tests {
 
     #[test]
     fn dates_render_in_utc_from_any_epoch() {
-        let noon = 1_772_721_000_000; // 2026-03-05T14:30:00Z
+        let noon = 1_772_721_000_000;
         assert_eq!(format_date(noon), "Mar 5, 2026");
-        assert_eq!(format_date_time(noon), "Mar 5, 2026, 2:30 PM");
         assert_eq!(format_date(0), "Jan 1, 1970");
-        assert_eq!(format_date_time(0), "Jan 1, 1970, 12:00 AM");
-    }
-
-    fn ago(delta_ms: i64) -> String {
-        format_relative_time(-delta_ms, 0)
     }
 
     #[test]
-    fn relative_time_uses_the_largest_unit_that_fits() {
-        assert_eq!(ago(45_000), "45 seconds ago");
-        assert_eq!(ago(90_000), "1 minute ago");
-        assert_eq!(ago(3 * HOUR), "3 hours ago");
-        assert_eq!(ago(10 * DAY), "last week");
-        assert_eq!(ago(60 * DAY), "2 months ago");
-        assert_eq!(ago(400 * DAY), "last year");
-    }
-
-    #[test]
-    fn relative_time_keeps_the_direction_and_prefers_words() {
-        assert_eq!(ago(-3 * HOUR), "in 3 hours");
-        assert_eq!(ago(DAY), "yesterday");
-        assert_eq!(ago(-DAY), "tomorrow");
-        assert_eq!(ago(0), "now");
-        assert_eq!(ago(500), "now");
+    fn a_time_is_written_in_twelve_or_in_twenty_four_hours() {
+        for (minutes, twelve, twenty_four) in [
+            (0, "12:00 AM", "00:00"),
+            (9 * 60 + 5, "9:05 AM", "09:05"),
+            (12 * 60, "12:00 PM", "12:00"),
+            (13 * 60 + 24, "1:24 PM", "13:24"),
+        ] {
+            let ms = minutes * 60_000;
+            assert_eq!(format_time(ms, false), twelve);
+            assert_eq!(format_time(ms, true), twenty_four);
+        }
     }
 }

@@ -7,6 +7,10 @@ use crate::{Error, Result};
 #[derive(Debug, Clone, PartialEq)]
 pub enum TryFailure {
     Refused(String),
+    ExtensionStays {
+        extensions: Vec<String>,
+        message: String,
+    },
     OtherPlatform(String),
     FixValues(Vec<(String, FieldError)>),
     ReleaseFailed(ReleaseFailure),
@@ -23,6 +27,7 @@ impl TryFailure {
     pub fn kind(&self) -> &'static str {
         match self {
             Self::Refused(_) => "refused",
+            Self::ExtensionStays { .. } => "an extension stays",
             Self::OtherPlatform(_) => "made for another platform",
             Self::FixValues(_) => "values to fix",
             Self::ReleaseFailed(_) => "no release",
@@ -48,9 +53,14 @@ impl TryFailure {
     pub fn of_removal(answer: &Result<RemovalAnswer>) -> Option<Self> {
         match answer {
             Err(err) => Self::of_error(err),
-            Ok(RemovalAnswer::Refused(message) | RemovalAnswer::ExtensionStays { message, .. }) => {
-                Some(Self::Refused(message.clone()))
-            }
+            Ok(RemovalAnswer::Refused(message)) => Some(Self::Refused(message.clone())),
+            Ok(RemovalAnswer::ExtensionStays {
+                extensions,
+                message,
+            }) => Some(Self::ExtensionStays {
+                extensions: extensions.clone(),
+                message: message.clone(),
+            }),
             Ok(RemovalAnswer::Started | RemovalAnswer::UnderWay | RemovalAnswer::StillGoing) => {
                 None
             }
@@ -131,6 +141,13 @@ mod tests {
         for (failure, kind) in [
             (TryFailure::Refused("hunter2".into()), "refused"),
             (
+                TryFailure::ExtensionStays {
+                    extensions: vec!["Linear".into()],
+                    message: "hunter2".into(),
+                },
+                "an extension stays",
+            ),
+            (
                 TryFailure::OtherPlatform("linux/arm64".into()),
                 "made for another platform",
             ),
@@ -147,10 +164,14 @@ mod tests {
             extensions: vec!["Linear".into()],
             message: "a service cannot start".into(),
         };
+        let named = Some(TryFailure::ExtensionStays {
+            extensions: vec!["Linear".into()],
+            message: "a service cannot start".into(),
+        });
         for (answer, expected) in [
             (Err(refused()), said()),
             (Err(Error::HostChanged), None),
-            (Ok(stays), said()),
+            (Ok(stays), named),
             (
                 Ok(RemovalAnswer::Refused("a service cannot start".into())),
                 said(),

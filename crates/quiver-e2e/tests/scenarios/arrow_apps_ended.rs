@@ -1,17 +1,17 @@
-//! The run that serves the interface ends by itself: the pane goes back to the arrow's page, and Start brings it back.
-
 use serde_json::json;
 
 use crate::support::app::App;
-use crate::support::arrow_windows::{wait_embedded, wait_open, wait_pages};
+use crate::support::arrow_windows::{wait_no_window, wait_open, wait_window};
 use crate::support::daemon::Daemon;
 use crate::support::env::{required, Env};
 use crate::support::home::Home;
 use crate::support::lifecycle::{open_in_app, start_from_page, wait_no_surface, wait_surface};
 use crate::support::sandbox::ui_request;
 
+const TITLE: &str = "E2E Short App";
+
 #[tokio::test]
-async fn when_the_run_serving_the_interface_ends_the_pane_returns_to_the_arrow_page() {
+async fn the_window_closes_with_the_run_that_serves_it_and_start_opens_it_again() {
     let Some(env) = Env::load("arrow_apps") else {
         return;
     };
@@ -24,24 +24,19 @@ async fn when_the_run_serving_the_interface_ends_the_pane_returns_to_the_arrow_p
     let surface = wait_surface(&core, &identity, true).await;
     assert_eq!(
         surface,
-        json!({"title": "E2E Short App", "mode": "static", "path": "/", "ready": true})
+        json!({"title": TITLE, "mode": "static", "path": "/", "ready": true})
     );
     wait_open(&mut app, &[&ns]).await;
-    wait_pages(&mut app, 1).await;
-    wait_embedded(&mut app, 1).await;
+    wait_window(TITLE).await;
 
-    // The run is `sleep 12`: nothing stops it.
     wait_no_surface(&core, &identity).await;
-    app.node("screen.arrow").await;
     wait_open(&mut app, &[]).await;
-    wait_pages(&mut app, 0).await;
-    wait_embedded(&mut app, 0).await;
+    wait_no_window(TITLE).await;
+    app.node("arrow.action.start").await;
     let (status, _) = ui_request(&home.socket(), &identity, "/", &[]).await;
     assert_eq!(status, 503);
     app.shot("short-ended").await;
 
-    // Its run completed, so Home shows it twice: under Recents and under Library. Two tiles of one arrow, and
-    // only the hovered one lifts (they shared their hover state when both were `home-tile-<ns>`).
     app.click("sidebar.tab.home").await;
     let (recent, library) = (
         format!("home.recents.tile.{ns}"),
@@ -64,10 +59,8 @@ async fn when_the_run_serving_the_interface_ends_the_pane_returns_to_the_arrow_p
     app.click(&library).await;
     app.node("screen.arrow").await;
 
-    // And it starts again.
     start_from_page(&mut app, &ns).await;
     wait_surface(&core, &identity, true).await;
     wait_open(&mut app, &[&ns]).await;
-    wait_pages(&mut app, 1).await;
-    wait_embedded(&mut app, 1).await;
+    wait_window(TITLE).await;
 }

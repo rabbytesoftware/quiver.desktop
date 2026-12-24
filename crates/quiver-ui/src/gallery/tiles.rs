@@ -3,11 +3,15 @@ use gpui::{div, px, AnyElement, App, Div};
 
 use super::layout::{gid, row, section};
 use crate::{
-    ArrowIcon, Badge, BadgeTone, GlyphKind, Level, LevelMeter, ParentBadge, System, Tile,
-    TileAction, TileArt, TileStrip,
+    ArrowIcon, ArtHeader, Badge, BadgeTone, BannerNotice, BannerRole, Button, ButtonSize,
+    ButtonTone, GlyphKind, IconName, LargeCard, LargeCardFit, Level, LevelMeter, ParentBadge,
+    RoundButton, System, Tile, TileAction, TileArt, TileStrip,
 };
 
 const WIDTH: f32 = 288.0;
+const LARGE_WIDTH: f32 = 1000.0;
+const HEADER_WIDTH: f32 = 820.0;
+const HEADER_ART: f32 = 240.0;
 const COLUMN_GAP: f32 = 14.0;
 const METER_WIDTH: f32 = 240.0;
 const EVERY_SYSTEM: [System; 3] = [System::Linux, System::MacOs, System::Windows];
@@ -20,7 +24,7 @@ const LEVELS: [(&str, Level); 3] = [
 pub(super) fn page(cx: &App) -> Vec<AnyElement> {
     let states = vec![
         tile("PostgreSQL", 255.0)
-            .action(Some(TileAction::new("Start", |_, _, _| {})))
+            .actions([TileAction::new("g-tile-start", "Start", |_, _, _| {})])
             .into_any_element(),
         tile("Caddy", 145.0)
             .progress(Some(0.4))
@@ -36,9 +40,18 @@ pub(super) fn page(cx: &App) -> Vec<AnyElement> {
             ))
             .into_any_element(),
     ];
+    let queued = tile("Blender", 60.0)
+        .heading(Some("Install · 4.2.1".into()))
+        .caption("312.4 MB")
+        .badge(Some(Badge::new("Next")))
+        .actions([
+            TileAction::new("g-tile-now", "Download now", |_, _, _| {})
+                .icon(IconName::ArrowLineDown),
+            TileAction::new("g-tile-cancel", "Cancel", |_, _, _| {}).icon(IconName::XBold),
+        ]);
     let strips = vec![
         strip(plain_strip()),
-        strip(plain_strip().auto_made(Some(Level::Medium))),
+        strip(plain_strip().auto_made(Some(Level::Medium), "Auto-made")),
         strip(plain_strip().parent(Some(parent()))),
     ];
     let meters = LEVELS.map(|(word, level)| {
@@ -49,9 +62,65 @@ pub(super) fn page(cx: &App) -> Vec<AnyElement> {
     });
     vec![
         section("Tile", vec![side_by_side(states)], cx),
+        section("Two actions", vec![queued.into_any_element()], cx),
+        section(
+            "Large card",
+            vec![
+                large_card("g-large-card", None),
+                large_card("g-large-told", Some(told())),
+            ],
+            cx,
+        ),
+        section("Header of a dialog", vec![art_header()], cx),
+        section("Card grid", vec![super::lists::grid()], cx),
         section("Tile strip", vec![side_by_side(strips)], cx),
         section("Level meter", vec![row("levels", meters.into(), cx)], cx),
     ]
+}
+
+fn told() -> BannerNotice {
+    let size = LargeCardFit::page(LARGE_WIDTH).description;
+    let line = "Couldn’t start PostgreSQL: the port 5432 is taken";
+    BannerNotice::new("g-large-notice", line, size, LargeCard::ink(None))
+        .action("Configure", |_, _, _| {})
+        .on_close("Close", |_, _, _| {})
+}
+
+fn art_header() -> AnyElement {
+    let art = TileArt::new("PostgreSQL", "rabbytesoftware", "P", 255.0);
+    let header = ArtHeader::new(HEADER_ART, art, None)
+        .source("github.com/rabbytesoftware/postgres@17.2.0")
+        .on_close("g-header-close", "Close", |_, _, _| {});
+    div().w(px(HEADER_WIDTH)).child(header).into_any_element()
+}
+
+fn large_card(
+    id: &'static str,
+    notice: Option<BannerNotice>,
+) -> AnyElement {
+    let ink = LargeCard::ink(None);
+    let fit = LargeCardFit::page(LARGE_WIDTH);
+    let open = RoundButton::new(
+        gid(format!("{id}-open")),
+        IconName::ArrowUpRight,
+        "Open details",
+        ink,
+        fit.control_height,
+        |_, _, _| {},
+    );
+    let install = Button::new(gid(format!("{id}-install")))
+        .tone(ButtonTone::Banner(BannerRole::Main, ink))
+        .size(ButtonSize::Large)
+        .height(fit.control_height)
+        .label("Install");
+    let art = TileArt::new("PostgreSQL", "rabbytesoftware", "P", 255.0);
+    let card = LargeCard::new(id, fit, art, None)
+        .source("github.com/rabbytesoftware/postgres@17.2.0")
+        .description("PostgreSQL 17 with the timescale extension preinstalled.")
+        .notice(notice)
+        .child(install)
+        .details(open);
+    div().w(px(LARGE_WIDTH)).child(card).into_any_element()
 }
 
 fn side_by_side(tiles: Vec<AnyElement>) -> AnyElement {

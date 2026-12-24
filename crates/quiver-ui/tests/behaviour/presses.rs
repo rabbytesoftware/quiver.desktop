@@ -49,7 +49,7 @@ impl Render for Host {
                     .on_click(move |_, _, cx| button(cx)),
             )
             .child(Chip::new("chip", "Games").on_click(move |_, _, cx| chip(cx)))
-            .child(SmallButton::new("small", "Undo", move |_, _, cx| small(cx)))
+            .child(SmallButton::new("small", "Undo", move |_, cx| small(cx)))
             .child(
                 div()
                     .id("card")

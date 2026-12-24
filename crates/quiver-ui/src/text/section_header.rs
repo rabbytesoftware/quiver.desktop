@@ -1,11 +1,11 @@
-use std::rc::Rc;
-
 use gpui::prelude::*;
-use gpui::{div, px, App, ClickEvent, CursorStyle, ElementId, FontWeight, SharedString, Window};
+use gpui::{div, px, App, ClickEvent, ElementId, FontWeight, SharedString, Window};
 
 use quiver_theme::FontFamily;
 
+use crate::buttons::word_button::WordButton;
 use crate::inspect::{probe, Kind};
+use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::text::tracked_text::TrackedText;
 
@@ -14,16 +14,12 @@ const MARGIN_BELOW: f32 = 18.0;
 const TITLE: f32 = 22.0;
 const TITLE_LINE: f32 = 24.2;
 const TITLE_TRACKING: f32 = -0.66;
-const LINK: f32 = 12.0;
-const LINK_LINE: f32 = 16.0;
-
-type ClickFn = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 #[derive(IntoElement)]
 pub struct SectionHeader {
     id: ElementId,
     title: SharedString,
-    link: Option<(SharedString, ClickFn, Option<SharedString>)>,
+    link: Option<WordButton>,
 }
 
 impl SectionHeader {
@@ -41,10 +37,11 @@ impl SectionHeader {
     pub fn link(
         mut self,
         label: impl Into<SharedString>,
-        probe_id: impl Into<SharedString>,
+        id: impl Into<ElementId>,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.link = Some((label.into(), Rc::new(on_click), Some(probe_id.into())));
+        let link = WordButton::new(id, label, on_click);
+        self.link = Some(link.icon(IconName::ArrowRight).weight(FontWeight::SEMIBOLD));
         self
     }
 }
@@ -76,24 +73,6 @@ impl RenderOnce for SectionHeader {
                         .weight(FontWeight::SEMIBOLD),
                 ),
             )
-            .when_some(self.link, |d, (label, on_click, probe_id)| {
-                d.child(
-                    div()
-                        .id((self.id, "link"))
-                        .flex_none()
-                        .relative()
-                        .text_size(px(LINK))
-                        .line_height(px(LINK_LINE))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(p.muted_foreground)
-                        .cursor(CursorStyle::PointingHand)
-                        .hover(|s| s.text_color(p.foreground))
-                        .on_click(move |e, w, cx| on_click(e, w, cx))
-                        .child(label.clone())
-                        .when_some(probe_id, |d, id| {
-                            d.child(probe(id, Kind::Button, label, true, ""))
-                        }),
-                )
-            })
+            .children(self.link)
     }
 }

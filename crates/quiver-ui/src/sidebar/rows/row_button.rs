@@ -3,7 +3,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::prelude::*;
-use gpui::{div, px, App, ClickEvent, ElementId, SharedString, Window};
+use gpui::{px, App, ClickEvent, ElementId, SharedString, Window};
 use quiver_theme::Radius;
 
 use crate::inspect::{probe, Kind};
@@ -14,8 +14,9 @@ use crate::motion::pace::Pace;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
+use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
-use crate::style::pressable::ClickFn;
+use crate::style::pressable::{ClickFn, Pressable};
 
 const PADDING: f32 = 6.0;
 const ICON: f32 = 12.0;
@@ -78,25 +79,27 @@ impl RenderOnce for RowButton {
         let turn = glided(child_id(&self.id, "turn"), self.turned, TURN, window, cx);
         let palette = cx.quiver().palette;
         let ink = palette.sidebar_foreground;
-        let selector = self.id.to_string();
-        let reported = probe(selector.clone(), Kind::Button, self.label, true, "");
-        div()
-            .id(self.id)
-            .debug_selector(move || selector)
-            .relative()
-            .flex_none()
+        let reported = probe(self.id.to_string(), Kind::Button, self.label, true, "");
+        let button = Pressable {
+            id: self.id,
+            enabled: true,
+            ring: FocusRing::around(palette.tint, Radius::ROW, 0.0),
+            on_click: self.on_click.map(kept_to_itself),
+        };
+        button
+            .element(window, cx)
             .p(px(PADDING))
             .rounded(px(Radius::ROW))
             .text_color(palette.sidebar_muted_foreground)
-            .cursor_pointer()
             .hover(move |style| style.bg(ink.opacity(HOVER_WASH)).text_color(ink))
-            .when_some(self.on_click, |button, act| {
-                button.on_click(move |event, window, cx| {
-                    cx.stop_propagation();
-                    act(event, window, cx);
-                })
-            })
             .child(Icon::new(self.icon).size(ICON).rotate(turn * FRAC_PI_2))
             .child(reported)
     }
+}
+
+fn kept_to_itself(act: ClickFn) -> ClickFn {
+    Rc::new(move |event, window, cx| {
+        cx.stop_propagation();
+        act(event, window, cx);
+    })
 }

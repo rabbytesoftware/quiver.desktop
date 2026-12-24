@@ -9,8 +9,10 @@ use crate::{
     IconButton, IconButtonLook, IconName, ProgressBlock, Tag, TagTone,
 };
 
-const SIZES: [(&str, ButtonSize); 3] = [
+const ON_BANNER_AROUND: f32 = 10.0;
+const SIZES: [(&str, ButtonSize); 4] = [
     ("Small", ButtonSize::Small),
+    ("Beside a heading", ButtonSize::BesideAHeading),
     ("Medium", ButtonSize::Medium),
     ("Large", ButtonSize::Large),
 ];
@@ -43,12 +45,12 @@ pub fn page(cx: &App) -> Vec<AnyElement> {
         ),
         section(
             "IconButton",
-            vec![row("header, dialog, card", icon_buttons(), cx)],
+            vec![row("header, sidebar, dialog, card", icon_buttons(), cx)],
             cx,
         ),
         section(
             "Badge and Tag",
-            vec![row("badge", badges(), cx), row("tag", tags(), cx)],
+            vec![row("badge", badges(), cx), row("tag", tags(cx), cx)],
             cx,
         ),
     ]
@@ -102,6 +104,10 @@ fn banner(
 fn icon_buttons() -> Vec<AnyElement> {
     vec![
         IconButton::new("g-icon-header", IconName::SidebarSimple).into_any_element(),
+        IconButton::new("g-icon-mirrored", IconName::SidebarSimple)
+            .look(IconButtonLook::Sidebar)
+            .mirrored(true)
+            .into_any_element(),
         IconButton::new("g-icon-selected", IconName::Gear)
             .selected(true)
             .into_any_element(),
@@ -110,6 +116,9 @@ fn icon_buttons() -> Vec<AnyElement> {
             .into_any_element(),
         IconButton::new("g-icon-dialog", IconName::X)
             .look(IconButtonLook::Dialog)
+            .into_any_element(),
+        IconButton::new("g-icon-art", IconName::X)
+            .look(IconButtonLook::Art)
             .into_any_element(),
         IconButton::new("g-icon-corner", IconName::Pause)
             .look(IconButtonLook::Corner)
@@ -130,7 +139,7 @@ fn badges() -> Vec<AnyElement> {
     ]
 }
 
-fn tags() -> Vec<AnyElement> {
+fn tags(cx: &App) -> Vec<AnyElement> {
     vec![
         Tag::new("Auto-made").into_any_element(),
         Tag::new("Connected")
@@ -138,6 +147,11 @@ fn tags() -> Vec<AnyElement> {
             .into_any_element(),
         Tag::new("Offline")
             .tone(TagTone::Negative)
+            .into_any_element(),
+        div()
+            .p(px(ON_BANNER_AROUND))
+            .bg(cx.quiver().palette.block)
+            .child(Tag::new("2 unresolved").tone(TagTone::OnBanner))
             .into_any_element(),
     ]
 }

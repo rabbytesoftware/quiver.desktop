@@ -1,4 +1,6 @@
 pub(crate) mod chip;
+pub(crate) mod filter_row;
+pub(crate) mod section_row;
 pub(crate) mod select;
 pub(crate) mod select_look;
 pub(crate) mod select_option;

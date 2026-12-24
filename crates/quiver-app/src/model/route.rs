@@ -1,6 +1,4 @@
-//! Where the user is. Mirrors the router paths of the Tauri app, so the sidebar's decisions
-//! (`quiver_state::sidebar::active_destination`) keep working on `path()`.
-
+use quiver_state::search::{AppInField, SearchPath};
 use quiver_state::settings::SettingsTab;
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -11,6 +9,11 @@ pub enum Route {
     Search {
         query: String,
     },
+    Extensions {
+        app: AppInField,
+        words: String,
+    },
+    Downloads,
     Library,
     Collections,
     Collection {
@@ -19,7 +22,6 @@ pub enum Route {
     Arrow {
         namespace: String,
     },
-    Remote,
     Settings {
         tab: SettingsTab,
     },
@@ -32,16 +34,26 @@ impl Route {
         }
     }
 
+    pub fn results(path: SearchPath) -> Self {
+        match path.app {
+            Some(app) => Self::Extensions {
+                app,
+                words: path.words,
+            },
+            None => Self::Search { query: path.words },
+        }
+    }
+
     pub fn path(&self) -> String {
         match self {
             Self::Home => "/".into(),
             Self::Recommended => "/recommended".into(),
-            Self::Search { .. } => "/search".into(),
+            Self::Search { .. } | Self::Extensions { .. } => "/search".into(),
+            Self::Downloads => "/downloads".into(),
             Self::Library => "/library".into(),
             Self::Collections => "/collections".into(),
             Self::Collection { id } => format!("/collections/{id}"),
             Self::Arrow { namespace } => format!("/arrow/{namespace}"),
-            Self::Remote => "/remote".into(),
             Self::Settings {
                 tab: SettingsTab::General,
             } => "/settings".into(),
@@ -59,23 +71,34 @@ impl Route {
             } => "/settings/developer".into(),
         }
     }
-
-    /// The e2e screen name (`screen.<name>`).
     pub fn screen(&self) -> &'static str {
         match self {
             Self::Home => "home",
             Self::Recommended => "recommended",
-            Self::Search { .. } => "search",
+            Self::Search { .. } | Self::Extensions { .. } => "search",
+            Self::Downloads => "downloads",
             Self::Library => "library",
             Self::Collections => "collections",
             Self::Collection { .. } => "collection",
             Self::Arrow { .. } => "arrow",
-            Self::Remote => "remote",
             Self::Settings { .. } => "settings",
         }
     }
+    pub fn is_on_the_page_of(
+        &self,
+        shown: &Self,
+    ) -> bool {
+        let both_settings = matches!(
+            (self, shown),
+            (Self::Settings { .. }, Self::Settings { .. })
+        );
+        self == shown || both_settings
+    }
 
-    /// The arrow whose page this is, for the sidebar's selected row.
+    pub fn is_results(&self) -> bool {
+        matches!(self, Self::Search { .. } | Self::Extensions { .. })
+    }
+
     pub fn arrow_namespace(&self) -> Option<&str> {
         match self {
             Self::Arrow { namespace } => Some(namespace),
@@ -99,12 +122,12 @@ mod tests {
         ] {
             assert_eq!(active_destination(&route.path()), Some(Destination::Home));
         }
-        let engine = Route::Settings {
-            tab: SettingsTab::Engine,
+        let remote = Route::Settings {
+            tab: SettingsTab::Remote,
         };
         assert_eq!(
-            active_destination(&engine.path()),
-            Some(Destination::Settings)
+            active_destination(&remote.path()),
+            Some(Destination::Remote)
         );
     }
 

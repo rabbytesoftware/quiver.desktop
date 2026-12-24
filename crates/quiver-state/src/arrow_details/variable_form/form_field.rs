@@ -70,16 +70,20 @@ fn shown(
         .unwrap_or_default()
 }
 
+pub fn settable(detail: &ArrowDetail) -> impl Iterator<Item = &ArrowVariable> {
+    detail
+        .variables
+        .iter()
+        .filter(|variable| !RELEASE_VARIABLE_NAMES.contains(&variable.name.as_str()))
+}
+
 pub fn form_fields(
     host: &str,
     detail: &ArrowDetail,
     settings: &SavedSettings,
 ) -> Vec<FormField> {
     let saved = settings.of(host, &detail.namespace);
-    detail
-        .variables
-        .iter()
-        .filter(|variable| !RELEASE_VARIABLE_NAMES.contains(&variable.name.as_str()))
+    settable(detail)
         .map(|variable| {
             let name = SecretName::new(host, &detail.namespace, &variable.name);
             let value = shown(variable, &saved);

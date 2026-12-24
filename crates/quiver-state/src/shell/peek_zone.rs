@@ -20,7 +20,7 @@ impl PeekZone {
         x: f64,
         y: f64,
     ) -> bool {
-        self.distance_from_edge(x) <= EDGE
+        (0.0..=EDGE).contains(&self.distance_from_edge(x))
             && y >= HEADER_HEIGHT
             && y <= self.window_height - BOTTOM_CLEAR
     }
@@ -28,8 +28,11 @@ impl PeekZone {
     pub fn keeps(
         &self,
         x: f64,
+        y: f64,
     ) -> bool {
-        self.distance_from_edge(x) <= CARD_INSET + self.card_width + SLACK
+        let across = 0.0..=CARD_INSET + self.card_width + SLACK;
+        let down = 0.0..=self.window_height;
+        across.contains(&self.distance_from_edge(x)) && down.contains(&y)
     }
 
     fn distance_from_edge(
@@ -64,7 +67,15 @@ mod tests {
             ("above the corner", SidebarSide::Left, 6.0, 784.0, true),
             ("in the corner", SidebarSide::Left, 0.0, 785.0, false),
             ("off the edge", SidebarSide::Left, 7.0, 400.0, false),
+            ("out of the window", SidebarSide::Left, -1.0, 400.0, false),
             ("right edge", SidebarSide::Right, 1194.0, 400.0, true),
+            (
+                "out of the window on the right",
+                SidebarSide::Right,
+                1201.0,
+                400.0,
+                false,
+            ),
             (
                 "off the right edge",
                 SidebarSide::Right,
@@ -78,14 +89,19 @@ mod tests {
     }
 
     #[test]
-    fn the_card_stays_until_the_pointer_is_eight_pixels_past_it() {
-        for (side, x, expected) in [
-            (SidebarSide::Left, 310.0, true),
-            (SidebarSide::Left, 311.0, false),
-            (SidebarSide::Right, 890.0, true),
-            (SidebarSide::Right, 889.0, false),
+    fn the_card_stays_until_the_pointer_is_eight_pixels_past_it_on_any_side() {
+        for (side, x, y, expected) in [
+            (SidebarSide::Left, 310.0, 400.0, true),
+            (SidebarSide::Left, 311.0, 400.0, false),
+            (SidebarSide::Left, 0.0, 400.0, true),
+            (SidebarSide::Left, -1.0, 400.0, false),
+            (SidebarSide::Left, 100.0, -1.0, false),
+            (SidebarSide::Left, 100.0, 801.0, false),
+            (SidebarSide::Right, 890.0, 400.0, true),
+            (SidebarSide::Right, 889.0, 400.0, false),
+            (SidebarSide::Right, 1201.0, 400.0, false),
         ] {
-            assert_eq!(zone(side).keeps(x), expected, "{side:?} at {x}");
+            assert_eq!(zone(side).keeps(x, y), expected, "{side:?} at {x}, {y}");
         }
     }
 }

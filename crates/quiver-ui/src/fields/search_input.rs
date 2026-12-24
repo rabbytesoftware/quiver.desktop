@@ -1,11 +1,14 @@
+use std::rc::Rc;
+
 use gpui::prelude::*;
 use gpui::{
     div, px, App, Div, ElementId, Entity, Focusable, FontWeight, SharedString, Stateful, Window,
 };
-use gpui_component::input::Input as Editor;
+use gpui_component::input::{Backspace, Escape, Input as Editor};
 use quiver_theme::Radius;
 
 use crate::fields::input::InputState;
+use crate::fields::one_line::one_line;
 use crate::fields::path_part::PathPart;
 use crate::inspect::{probe, Kind};
 use crate::pictures::icon::Icon;
@@ -19,18 +22,28 @@ const LEFT: f32 = 10.0;
 const RIGHT: f32 = 5.0;
 const GAP: f32 = 8.0;
 const TEXT: f32 = 13.0;
+const PAGE_HEIGHT: f32 = 30.0;
+const PAGE_CORNER: f32 = 9.0;
+const PAGE_TEXT: f32 = 12.5;
 const WASH: f32 = 0.07;
 const CLEAR_ICON: f32 = 12.0;
 const CLEAR_PADDING: f32 = 6.0;
 const CLEAR_HOVER: f32 = 0.12;
+
+type ActFn = Rc<dyn Fn(&mut Window, &mut App)>;
 
 #[derive(IntoElement)]
 pub struct SearchInput {
     id: ElementId,
     state: Entity<InputState>,
     path: Vec<PathPart>,
+    is_on_page: bool,
+    is_tall: bool,
     field_probe: Option<SharedString>,
     clear_probe: Option<SharedString>,
+    on_clear: Option<ActFn>,
+    on_backspace_when_empty: Option<ActFn>,
+    on_escape: Option<ActFn>,
 }
 
 impl SearchInput {
@@ -42,9 +55,47 @@ impl SearchInput {
             id: id.into(),
             state: state.clone(),
             path: Vec::new(),
+            is_on_page: false,
+            is_tall: false,
             field_probe: None,
             clear_probe: None,
+            on_clear: None,
+            on_backspace_when_empty: None,
+            on_escape: None,
         }
+    }
+
+    pub fn on_clear(
+        mut self,
+        act: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_clear = Some(Rc::new(act));
+        self
+    }
+
+    pub fn on_backspace_when_empty(
+        mut self,
+        act: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_backspace_when_empty = Some(Rc::new(act));
+        self
+    }
+
+    pub fn on_escape(
+        mut self,
+        act: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_escape = Some(Rc::new(act));
+        self
+    }
+
+    fn clears(&self) -> ActFn {
+        let state = self.state.clone();
+        self.on_clear.clone().unwrap_or_else(|| {
+            Rc::new(move |window, cx| {
+                state.update(cx, |state, cx| state.set_value("", window, cx));
+            })
+        })
     }
 
     pub fn path(
@@ -52,6 +103,16 @@ impl SearchInput {
         path: Vec<PathPart>,
     ) -> Self {
         self.path = path;
+        self
+    }
+
+    pub fn on_page(mut self) -> Self {
+        self.is_on_page = true;
+        self
+    }
+
+    pub fn tall(mut self) -> Self {
+        self.is_tall = true;
         self
     }
 
@@ -69,7 +130,7 @@ impl SearchInput {
         &self,
         palette: &Palette,
     ) -> Stateful<Div> {
-        let state = self.state.clone();
+        let clear = self.clears();
         let (wash, ink) = (
             palette.sidebar_foreground.opacity(CLEAR_HOVER),
             palette.sidebar_foreground,
@@ -86,9 +147,7 @@ impl SearchInput {
             .text_color(palette.sidebar_muted_foreground)
             .cursor_pointer()
             .hover(move |style| style.bg(wash).text_color(ink))
-            .on_click(move |_, window, cx| {
-                state.update(cx, |state, cx| state.set_value("", window, cx));
-            })
+            .on_click(move |_, window, cx| clear(window, cx))
             .child(Icon::new(IconName::X).size(CLEAR_ICON))
             .children(
                 self.clear_probe
@@ -108,32 +167,54 @@ impl RenderOnce for SearchInput {
         let state = self.state.read(cx);
         let value = state.value();
         let is_focused = state.focus_handle(cx).is_focused(window);
-        let clear = (!value.is_empty()).then(|| self.clear_button(&palette));
+        let is_bare = value.is_empty() && self.path.is_empty();
+        let clear = (!is_bare).then(|| self.clear_button(&palette));
+        let (edited, leave) = (self.state.clone(), self.on_backspace_when_empty);
         let field_probe = self
             .field_probe
             .map(|id| probe(id, Kind::Input, "Search", true, seen(&value, is_focused)));
+        let is_low = self.is_on_page && !self.is_tall;
+        let [height, corner, text] = match is_low {
+            true => [PAGE_HEIGHT, PAGE_CORNER, PAGE_TEXT],
+            false => [HEIGHT, Radius::FIELD, TEXT],
+        };
+        let (ink, quiet) = match self.is_on_page {
+            true => (palette.foreground, palette.muted_foreground),
+            false => (palette.sidebar_foreground, palette.sidebar_muted_foreground),
+        };
         let editor = Editor::new(&self.state)
             .appearance(false)
             .bordered(false)
             .focus_bordered(false)
             .px_0()
-            .text_size(px(TEXT));
-        div()
-            .id(self.id)
+            .text_size(px(text));
+        let selector = self.id.to_string();
+        one_line(div().id(self.id))
+            .debug_selector(move || selector)
+            .when_some(leave, |field, leave| {
+                field.capture_action(move |_: &Backspace, window, cx| {
+                    if edited.read(cx).value().is_empty() {
+                        leave(window, cx);
+                    }
+                })
+            })
+            .when_some(self.on_escape, |field, escape| {
+                field.capture_action(move |_: &Escape, window, cx| escape(window, cx))
+            })
             .relative()
             .flex()
             .items_center()
             .gap(px(GAP))
             .w_full()
-            .h(px(HEIGHT))
+            .h(px(height))
             .pl(px(LEFT))
             .pr(px(RIGHT))
-            .rounded(px(Radius::FIELD))
-            .bg(palette.sidebar_foreground.opacity(WASH))
-            .text_color(palette.sidebar_foreground)
-            .text_size(px(TEXT))
+            .rounded(px(corner))
+            .bg(ink.opacity(WASH))
+            .text_color(ink)
+            .text_size(px(text))
             .font_weight(FontWeight::MEDIUM)
-            .child(Icon::new(IconName::MagnifyingGlass).color(palette.sidebar_muted_foreground))
+            .child(Icon::new(IconName::MagnifyingGlass).color(quiet))
             .children(self.path)
             .child(div().flex_1().min_w_0().child(editor))
             .children(clear)

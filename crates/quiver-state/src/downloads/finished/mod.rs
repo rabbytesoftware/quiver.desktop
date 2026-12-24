@@ -1,19 +1,20 @@
+mod clock;
 mod result;
 
+pub use clock::Clock;
 pub use result::FinishedResult;
 
-use super::card::name_of;
+use super::tile::tile_of;
 use crate::arrow_details::banner::Action;
 use crate::arrow_details::invoke::StartRequest;
 use crate::domain::{ArrowEntry, DownloadJob, DownloadVerb};
 use crate::namespace::selector_of;
+use crate::tile::TileInput;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FinishedDownload {
     pub job: DownloadJob,
-    pub name: String,
-    pub icon: Option<String>,
-    pub banner: Option<String>,
+    pub tile: TileInput,
     pub result: FinishedResult,
 }
 
@@ -24,9 +25,7 @@ impl FinishedDownload {
     ) -> Option<Self> {
         Some(Self {
             result: FinishedResult::of(job)?,
-            name: name_of(entry, &job.namespace),
-            icon: entry.and_then(|entry| entry.icon.clone()),
-            banner: entry.and_then(|entry| entry.banner.clone()),
+            tile: tile_of(job, entry),
             job: job.clone(),
         })
     }

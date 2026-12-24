@@ -5,6 +5,7 @@ use gpui::{
 };
 
 use crate::style::ids::child_id;
+use crate::style::reveal::revealing;
 use crate::style::style_merge;
 use crate::surfaces::scrolling::scroll_drag::ScrollDrag;
 use crate::surfaces::scrolling::scroll_thumb::ScrollThumb;
@@ -88,6 +89,7 @@ impl RenderOnce for ScrollArea {
             .group(group)
             .debug_selector(move || selector)
             .child(viewport)
+            .child(revealing(handle.clone()))
             .child(dragging(drag, handle))
             .child(down)
             .when(self.is_horizontal, |area| area.child(across));

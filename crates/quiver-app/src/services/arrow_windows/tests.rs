@@ -9,35 +9,16 @@ use super::*;
 use crate::services::Error;
 use quiver_arrow_host::{PageBounds, WindowToHost};
 
-/// The test's end of one fake helper.
-struct FakeHelper {
-    args: HelperArgs,
-    /// What the supervisor sent the helper.
+struct FakePage {
+    args: PageArgs,
     from_host: UnboundedReceiver<HostToWindow>,
-    /// What the helper tells the supervisor.
     to_host: UnboundedSender<WindowToHost>,
-    /// Resolves when the supervisor dropped the process handle (the helper "was killed").
     killed: oneshot::Receiver<()>,
 }
 
-impl FakeHelper {
-    /// The next message that is not a show/hide or a position (those are checked on their own).
-    async fn command(&mut self) -> Option<HostToWindow> {
-        loop {
-            match self.from_host.recv().await? {
-                HostToWindow::Visible { .. } | HostToWindow::Bounds(_) => {}
-                other => return Some(other),
-            }
-        }
-    }
-
-    /// Everything the supervisor sent so far, in order.
-    fn drain(&mut self) -> Vec<HostToWindow> {
-        let mut all = Vec::new();
-        while let Ok(m) = self.from_host.try_recv() {
-            all.push(m);
-        }
-        all
+impl FakePage {
+    fn told(&mut self) -> Vec<HostToWindow> {
+        std::iter::from_fn(|| self.from_host.try_recv().ok()).collect()
     }
 }
 
@@ -53,7 +34,7 @@ impl Drop for KillSignal {
 
 #[derive(Default)]
 struct FakeLauncher {
-    launched: Mutex<Vec<FakeHelper>>,
+    launched: Mutex<Vec<FakePage>>,
     fail: Mutex<bool>,
 }
 
@@ -61,7 +42,7 @@ impl FakeLauncher {
     fn take(
         &self,
         index: usize,
-    ) -> FakeHelper {
+    ) -> FakePage {
         self.launched.lock().unwrap().remove(index)
     }
 
@@ -70,26 +51,26 @@ impl FakeLauncher {
     }
 }
 
-impl HelperLauncher for FakeLauncher {
+impl PageLauncher for FakeLauncher {
     fn launch(
         &self,
-        args: &HelperArgs,
-    ) -> Result<HelperLink> {
+        args: &PageArgs,
+    ) -> Result<PageChannels> {
         if *self.fail.lock().unwrap() {
-            return Err(Error::Helper("no helper binary".into()));
+            return Err(Error::Page("no helper binary".into()));
         }
-        let (to_helper, from_host) = unbounded_channel();
-        let (to_host, from_helper) = unbounded_channel();
+        let (to_page, from_host) = unbounded_channel();
+        let (to_host, from_page) = unbounded_channel();
         let (kill_tx, killed) = oneshot::channel();
-        self.launched.lock().unwrap().push(FakeHelper {
+        self.launched.lock().unwrap().push(FakePage {
             args: args.clone(),
             from_host,
             to_host,
             killed,
         });
-        Ok(HelperLink {
-            to_helper,
-            from_helper,
+        Ok(PageChannels {
+            to_page,
+            from_page,
             guard: Box::new(KillSignal(Some(kill_tx))),
         })
     }
@@ -124,37 +105,44 @@ fn windows() -> (ArrowWindows, Arc<FakeLauncher>) {
     (windows, launcher)
 }
 
-fn ns(n: usize) -> String {
-    format!("github.com/user/app{n}")
+const CHAT: &str = "github.com/user/chat";
+const BOARD: &str = "github.com/user/board";
+const BOUNDS: PageBounds = PageBounds {
+    x: 0.0,
+    y: 46.0,
+    width: 900.0,
+    height: 534.0,
+};
+
+fn open(
+    windows: &ArrowWindows,
+    namespace: &str,
+) -> Result<()> {
+    windows.open_in(namespace, "Chat", ParentHandle::nowhere())
+}
+
+fn open_now(windows: &ArrowWindows) -> serde_json::Value {
+    windows.snapshot()["open"].clone()
 }
 
 #[tokio::test]
-async fn showing_an_app_starts_one_helper_on_its_registered_url_and_title() {
+async fn a_page_opens_on_the_address_of_its_arrow_and_gets_the_keyboard() {
     let (windows, launcher) = windows();
-    windows.show(&ns(1), "App 1").await.unwrap();
-    windows.show(&ns(1), "App 1").await.unwrap();
-
-    assert_eq!(launcher.count(), 1);
-    let helper = launcher.take(0);
-    assert_eq!(helper.args.title, "App 1");
-    assert!(
-        helper.args.url.starts_with("arrow-app://"),
-        "{}",
-        helper.args.url
-    );
-    assert!(
-        helper.args.url.ends_with(".localhost/"),
-        "{}",
-        helper.args.url
-    );
-    assert_eq!(windows.visible(), Some(ns(1)));
+    open(&windows, CHAT).unwrap();
+    let mut helper = launcher.take(0);
+    assert_eq!(helper.args.title, "Chat");
+    assert!(helper.args.url.starts_with("arrow-app://"));
+    assert!(helper.args.url.ends_with(".localhost/"));
+    assert_eq!(helper.told(), [HostToWindow::Focus]);
+    assert_eq!(open_now(&windows), serde_json::json!([CHAT]));
 }
 
 #[tokio::test]
 async fn protocol_requests_are_answered_through_the_arrow_host_with_the_same_id() {
     let (windows, launcher) = windows();
-    windows.show(&ns(1), "App").await.unwrap();
+    open(&windows, CHAT).unwrap();
     let mut helper = launcher.take(0);
+    assert_eq!(helper.from_host.recv().await, Some(HostToWindow::Focus));
 
     let url = helper.args.url.clone();
     helper
@@ -168,200 +156,136 @@ async fn protocol_requests_are_answered_through_the_arrow_host_with_the_same_id(
         }))
         .unwrap();
 
-    let Some(HostToWindow::ProtocolResponse(resp)) = helper.command().await else {
+    let Some(HostToWindow::ProtocolResponse(answer)) = helper.from_host.recv().await else {
         panic!("expected a protocol response");
     };
-    assert_eq!((resp.id, resp.status), (41, 200));
-    assert_eq!(resp.body, b"/v0/ui/github.com%2Fuser%2Fapp1/page?x=1");
-    assert!(resp.headers.contains("content-security-policy"));
+    assert_eq!((answer.id, answer.status), (41, 200));
+    assert_eq!(answer.body, b"/v0/ui/github.com%2Fuser%2Fchat/page?x=1");
+    assert!(answer.headers.contains("content-security-policy"));
 }
 
 #[tokio::test]
-async fn the_fifth_app_closes_and_kills_the_least_recently_used_helper() {
+async fn any_number_of_arrows_stays_open() {
     let (windows, launcher) = windows();
-    for n in 1..=4 {
-        windows.show(&ns(n), "App").await.unwrap();
+    let mut names: Vec<String> = (0..9).map(|n| format!("github.com/user/{n}")).collect();
+    for name in names.iter().rev() {
+        open(&windows, name).unwrap();
     }
-    let mut events = windows.subscribe();
-    let mut oldest = launcher.take(0);
-
-    windows.show(&ns(5), "App").await.unwrap();
-
-    assert_eq!(oldest.command().await, Some(HostToWindow::Close));
-    oldest.killed.await.unwrap();
-    assert_eq!(
-        events.recv().await,
-        Some(WindowEvent::Evicted { namespace: ns(1) })
-    );
-    assert_eq!(windows.open_apps(), vec![ns(2), ns(3), ns(4), ns(5)]);
-    // The three survivors are untouched.
-    assert_eq!(launcher.count(), 4);
+    names.sort_unstable();
+    assert_eq!(open_now(&windows), serde_json::json!(names));
     for helper in launcher.launched.lock().unwrap().iter_mut() {
         assert!(helper.killed.try_recv().is_err());
     }
 }
 
 #[tokio::test]
-async fn reload_tells_only_that_helper_and_bumps_its_key() {
+async fn only_the_page_that_is_named_is_told_to_reload_or_to_take_the_keyboard() {
     let (windows, launcher) = windows();
-    windows.show(&ns(1), "A").await.unwrap();
-    windows.show(&ns(2), "B").await.unwrap();
-    let mut first = launcher.take(0);
-    let mut second = launcher.take(0);
+    open(&windows, CHAT).unwrap();
+    open(&windows, BOARD).unwrap();
+    let (mut chat, mut board) = (launcher.take(0), launcher.take(0));
+    chat.told();
+    board.told();
+    windows.reload(CHAT);
+    windows.focus(CHAT);
+    assert_eq!(chat.told(), [HostToWindow::Reload, HostToWindow::Focus]);
+    assert_eq!(board.told(), []);
+}
 
-    windows.reload(&ns(1));
-
-    assert_eq!(first.command().await, Some(HostToWindow::Reload));
-    assert!(
-        second
-            .drain()
-            .iter()
-            .all(|m| matches!(m, HostToWindow::Visible { .. } | HostToWindow::Bounds(_))),
-        "the other app was not told to reload"
-    );
+#[tokio::test]
+async fn a_page_lies_where_its_window_says_also_when_that_was_said_first() {
+    let (windows, launcher) = windows();
+    windows.set_bounds(CHAT, BOUNDS);
+    open(&windows, CHAT).unwrap();
+    let mut chat = launcher.take(0);
     assert_eq!(
-        (windows.reload_key(&ns(1)), windows.reload_key(&ns(2))),
-        (1, 0)
+        chat.told(),
+        [HostToWindow::Bounds(BOUNDS), HostToWindow::Focus]
     );
+
+    let wider = PageBounds {
+        width: 1200.0,
+        ..BOUNDS
+    };
+    windows.set_bounds(CHAT, wider);
+    windows.set_bounds(CHAT, wider);
+    assert_eq!(chat.told(), [HostToWindow::Bounds(wider)]);
 }
 
 #[tokio::test]
-async fn stop_closes_and_kills_the_helper_and_forgets_the_app() {
+async fn stop_ends_the_page_and_forgets_where_it_lay() {
     let (windows, launcher) = windows();
-    windows.show(&ns(1), "A").await.unwrap();
-    let mut helper = launcher.take(0);
+    windows.set_bounds(CHAT, BOUNDS);
+    open(&windows, CHAT).unwrap();
+    let chat = launcher.take(0);
 
-    assert!(windows.stop(&ns(1)));
-    assert_eq!(helper.command().await, Some(HostToWindow::Close));
-    helper.killed.await.unwrap();
-    assert!(windows.open_apps().is_empty());
-    assert_eq!(windows.visible(), None);
-    assert!(!windows.stop(&ns(1)));
+    windows.stop(CHAT);
+    chat.killed.await.unwrap();
+    assert_eq!(open_now(&windows), serde_json::json!([]));
+
+    open(&windows, CHAT).unwrap();
+    assert_eq!(launcher.take(0).told(), [HostToWindow::Focus]);
 }
 
 #[tokio::test]
-async fn an_app_stopped_by_the_daemon_loses_its_window_but_live_ones_keep_theirs() {
-    let (windows, launcher) = windows();
-    windows.show(&ns(1), "A").await.unwrap();
-    windows.show(&ns(2), "B").await.unwrap();
-    let first = launcher.take(0);
-    let mut second = launcher.take(0);
-
-    windows.prune(&HashSet::from([ns(1)]));
-
-    let mut first = first;
-    assert!(
-        first.killed.try_recv().is_err(),
-        "a live app's helper must not be killed"
-    );
-    assert_eq!(second.command().await, Some(HostToWindow::Close));
-    second.killed.await.unwrap();
-    assert_eq!(windows.open_apps(), vec![ns(1)]);
+async fn a_page_that_ends_is_forgotten_and_told_and_another_can_open() {
+    for (ends, told) in [
+        (
+            Some(WindowToHost::Closed),
+            WindowEvent::Closed {
+                namespace: CHAT.into(),
+            },
+        ),
+        (
+            Some(WindowToHost::Failed),
+            WindowEvent::Failed {
+                namespace: CHAT.into(),
+            },
+        ),
+        (
+            None,
+            WindowEvent::Closed {
+                namespace: CHAT.into(),
+            },
+        ),
+    ] {
+        let (windows, launcher) = windows();
+        let mut events = windows.subscribe();
+        open(&windows, CHAT).unwrap();
+        let chat = launcher.take(0);
+        if let Some(ends) = ends {
+            chat.to_host.send(ends).unwrap();
+        }
+        drop(chat.to_host);
+        assert_eq!(events.recv().await, Some(told));
+        chat.killed.await.unwrap();
+        assert_eq!(open_now(&windows), serde_json::json!([]));
+        open(&windows, CHAT).unwrap();
+        assert_eq!(launcher.count(), 1);
+    }
 }
 
 #[tokio::test]
-async fn the_user_closing_the_window_forgets_the_app_and_says_so() {
-    let (windows, launcher) = windows();
-    let mut events = windows.subscribe();
-    windows.show(&ns(1), "A").await.unwrap();
-    let helper = launcher.take(0);
-
-    helper.to_host.send(WindowToHost::Closed).unwrap();
-
-    assert_eq!(
-        events.recv().await,
-        Some(WindowEvent::Closed { namespace: ns(1) })
-    );
-    helper.killed.await.unwrap();
-    assert!(windows.open_apps().is_empty());
-
-    // Opening it again makes a fresh helper.
-    windows.show(&ns(1), "A").await.unwrap();
-    assert_eq!(launcher.count(), 1);
-}
-
-#[tokio::test]
-async fn a_helper_that_dies_is_treated_as_closed() {
-    let (windows, launcher) = windows();
-    let mut events = windows.subscribe();
-    windows.show(&ns(1), "A").await.unwrap();
-    let helper = launcher.take(0);
-    drop(helper.to_host);
-
-    assert_eq!(
-        events.recv().await,
-        Some(WindowEvent::Closed { namespace: ns(1) })
-    );
-    assert!(windows.open_apps().is_empty());
-}
-
-#[tokio::test]
-async fn a_launch_failure_leaves_nothing_open() {
+async fn a_launch_that_fails_leaves_nothing_open() {
     let (windows, launcher) = windows();
     *launcher.fail.lock().unwrap() = true;
-    assert!(windows.show(&ns(1), "A").await.is_err());
-    assert!(windows.open_apps().is_empty());
-    assert_eq!(windows.visible(), None);
+    assert!(open(&windows, CHAT).is_err());
+    assert_eq!(open_now(&windows), serde_json::json!([]));
 }
 
 #[tokio::test]
-async fn shutdown_kills_every_helper_is_idempotent_and_opens_nothing_after() {
+async fn shutdown_ends_every_page_can_come_twice_and_nothing_opens_after_it() {
     let (windows, launcher) = windows();
-    windows.show(&ns(1), "A").await.unwrap();
-    windows.show(&ns(2), "B").await.unwrap();
-    let mut a = launcher.take(0);
-    let mut b = launcher.take(0);
+    open(&windows, CHAT).unwrap();
+    open(&windows, BOARD).unwrap();
+    let (chat, board) = (launcher.take(0), launcher.take(0));
 
     windows.shutdown();
     windows.shutdown();
+    chat.killed.await.unwrap();
+    board.killed.await.unwrap();
+    assert_eq!(open_now(&windows), serde_json::json!([]));
 
-    for helper in [&mut a, &mut b] {
-        assert_eq!(helper.command().await, Some(HostToWindow::Close));
-    }
-    a.killed.await.unwrap();
-    b.killed.await.unwrap();
-    assert!(windows.open_apps().is_empty());
-
-    windows.show(&ns(3), "C").await.unwrap();
+    open(&windows, CHAT).unwrap();
     assert_eq!(launcher.count(), 0);
-}
-
-#[tokio::test]
-async fn only_the_visible_apps_page_is_shown_and_it_follows_the_reported_rectangle() {
-    let (windows, launcher) = windows();
-    let bounds = PageBounds {
-        x: 240.0,
-        y: 56.0,
-        width: 960.0,
-        height: 744.0,
-    };
-    windows.set_bounds("a@x", bounds);
-    windows.show("a@x", "A").await.unwrap();
-    windows.show("b@x", "B").await.unwrap();
-    let mut a = launcher.take(0);
-    let mut b = launcher.take(0);
-    assert_eq!(
-        a.drain(),
-        vec![
-            HostToWindow::Bounds(bounds),
-            HostToWindow::Visible { visible: true },
-            HostToWindow::Visible { visible: false },
-        ]
-    );
-    assert_eq!(b.drain(), vec![HostToWindow::Visible { visible: true }]);
-
-    let moved = PageBounds {
-        width: 800.0,
-        ..bounds
-    };
-    windows.set_bounds("b@x", moved);
-    windows.set_bounds("b@x", moved);
-    assert_eq!(
-        b.drain(),
-        vec![HostToWindow::Bounds(moved)],
-        "a repeat is not resent"
-    );
-
-    windows.hide();
-    assert_eq!(b.drain(), vec![HostToWindow::Visible { visible: false }]);
 }

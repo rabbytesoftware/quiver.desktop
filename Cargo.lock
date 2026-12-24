@@ -4707,6 +4707,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e3e0adef53c21f888deb4fa59fc59f7eb17404926ee8a6f59f5df0fd7f9f3272"
 dependencies = [
  "bitflags 2.13.2",
+ "block2",
  "objc2",
  "objc2-core-foundation",
 ]
@@ -5014,6 +5015,16 @@ checksum = "f8ed6a7761f76e3b9f92dfb0a60a6a6477c61024b775147ff0973a02653abaf2"
 dependencies = [
  "digest 0.10.7",
  "hmac",
+]
+
+[[package]]
+name = "pem"
+version = "3.0.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1d30c53c26bc5b31a98cd02d20f25a7c8567146caf63ed593a9d87b2775291be"
+dependencies = [
+ "base64 0.22.1",
+ "serde_core",
 ]
 
 [[package]]
@@ -5510,7 +5521,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-trait",
- "base64 0.22.1",
  "embed-resource",
  "futures-util",
  "gdkx11",
@@ -5518,7 +5528,6 @@ dependencies = [
  "gpui-component",
  "gtk",
  "http",
- "image",
  "libc",
  "log",
  "muda",
@@ -5551,7 +5560,6 @@ name = "quiver-arrow-host"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
  "http",
  "log",
  "serde",
@@ -5574,12 +5582,16 @@ dependencies = [
  "hyper",
  "hyper-util",
  "log",
+ "native-tls",
+ "rcgen",
  "reqwest",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror 1.0.69",
  "tokio",
+ "tokio-native-tls",
+ "tokio-rustls",
  "tokio-tungstenite",
  "url",
  "uuid",
@@ -5604,9 +5616,11 @@ name = "quiver-platform"
 version = "0.1.0"
 dependencies = [
  "block2",
+ "chrono",
  "dirs 6.0.0",
  "keyring",
  "libc",
+ "log",
  "objc2",
  "objc2-app-kit",
  "objc2-core-foundation",
@@ -5927,6 +5941,19 @@ checksum = "22e18b0f0062d30d4230b2e85ff77fdfe4326feb054b9783a3460d8435c8ab91"
 dependencies = [
  "crossbeam-deque",
  "crossbeam-utils",
+]
+
+[[package]]
+name = "rcgen"
+version = "0.13.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75e669e5202259b5314d1ea5397316ad400819437857b90861765f24c4cf80a2"
+dependencies = [
+ "pem",
+ "ring",
+ "rustls-pki-types",
+ "time",
+ "yasna",
 ]
 
 [[package]]
@@ -9312,6 +9339,15 @@ name = "y4m"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7a5a4b21e1a62b67a2970e6831bc091d7b87e119e7f9791aef9702e3bef04448"
+
+[[package]]
+name = "yasna"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e17bb3549cc1321ae1296b9cdc2698e2b6cb1992adfa19a8c72e5b7a738f44cd"
+dependencies = [
+ "time",
+]
 
 [[package]]
 name = "yazi"

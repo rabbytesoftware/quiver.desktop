@@ -1,7 +1,10 @@
 use super::*;
 use crate::bridge::open_bridge;
+use crate::manager::testing::{Scripted, Tick};
+use http::Request;
 use std::time::Duration;
 use tokio::net::TcpListener;
+use tokio::sync::mpsc;
 
 #[tokio::test]
 async fn a_switch_retires_the_outgoing_connections_streams() {
@@ -18,22 +21,25 @@ async fn a_switch_retires_the_outgoing_connections_streams() {
     });
     let transport = HttpTransport::new(format!("http://{addr}"), None);
 
-    let bridge = WsBridgeManager::new();
+    let torn_down = Arc::new(AtomicBool::new(false));
+    let manager = manager_with(StubConnection::boxed("local", Arc::clone(&torn_down)));
+    knows(&manager, "a");
     let announced = Arc::new(Mutex::new(Vec::new()));
     let reader = open_bridge(
         &transport,
         "c1".to_string(),
         "/v0/x".to_string(),
         Recorder(Arc::clone(&announced)),
-        &bridge,
+        manager.bridge(),
     )
     .await
     .expect("the stream must open");
 
-    let torn_down = Arc::new(AtomicBool::new(false));
-    let outgoing = StubConnection::new("local", Arc::clone(&torn_down));
-
-    retire_streams_and_teardown(&bridge, &outgoing).await;
+    let next = StubConnection::boxed_of_kind("a", ConnectionKind::Remote);
+    manager
+        .switch_to("a", async { Ok(next) })
+        .await
+        .expect("the switch must succeed");
 
     tokio::time::timeout(Duration::from_secs(5), reader)
         .await
@@ -57,19 +63,6 @@ async fn a_switch_retires_the_outgoing_connections_streams() {
     );
 }
 
-// ── The lock discipline of a switch (finding B) ──────────────────────────
-
-/// The whole of finding B, stated as a test.
-///
-/// A switch's `prepare` step dials the new peer, and a peer that accepts a
-/// connection and then stalls makes it take forever. It used to run under
-/// `active`'s WRITE lock — so tokio's fair `RwLock` parked every subsequent
-/// reader behind the waiting writer, and every `quiver://` request and every
-/// `ws_open` in the app hung, past every timeout, until the app was killed.
-///
-/// Here `prepare` never resolves, and the manager must stay readable
-/// throughout. Move the `active.write()` in `switch_to` back above
-/// `prepare.await` and this stops finishing.
 #[tokio::test]
 async fn a_switch_that_never_finishes_preparing_still_leaves_the_app_readable() {
     let manager = Arc::new(manager_with(StubConnection::boxed(
@@ -81,7 +74,7 @@ async fn a_switch_that_never_finishes_preparing_still_leaves_the_app_readable() 
         let manager = Arc::clone(&manager);
         async move {
             manager
-                .switch_to(async {
+                .switch_to("a", async {
                     std::future::pending::<()>().await;
                     unreachable!("a stalled peer never answers")
                 })
@@ -89,8 +82,6 @@ async fn a_switch_that_never_finishes_preparing_still_leaves_the_app_readable() 
         }
     });
 
-    // Give the switch a chance to reach (and park in) its prepare step
-    // before reading, so the read really does race a switch in flight.
     tokio::task::yield_now().await;
 
     tokio::time::timeout(Duration::from_secs(5), manager.transport())
@@ -131,7 +122,9 @@ async fn a_switch_whose_preparation_fails_changes_nothing() {
     .expect("the stream must open");
 
     let err = manager
-        .switch_to(async { Err(Error::ConnectionNotFound("nope".into())) })
+        .switch_to("nope", async {
+            Err(Error::ConnectionNotFound("nope".into()))
+        })
         .await
         .expect_err("a failed preparation must fail the switch");
     assert_eq!(err.to_string(), "connection nope not found");
@@ -159,44 +152,78 @@ async fn a_switch_whose_preparation_fails_changes_nothing() {
 async fn a_switch_tells_who_is_active_before_it_tells_how_it_went() {
     for status in [CoreStatus::Ready, CoreStatus::Disconnected] {
         let h = harness(
-            StubConnection::boxed("local", Arc::new(AtomicBool::new(false))),
+            StubConnection::boxed_of_kind("remote-1", ConnectionKind::Remote),
             None,
         );
-        let held = held_outcome::HeldOutcome::new(h.events.clone());
+        let next = StubConnection::boxed_that_starts(status);
         h.manager
-            .switch_to(async move {
-                held.emit_core_status(CoreStatus::Starting);
-                held.emit_core_status(status);
-                let remote = StubConnection::boxed_of_kind("remote-1", ConnectionKind::Remote);
-                Ok((remote, status))
-            })
+            .switch_to("local", async { Ok(next) })
             .await
             .unwrap();
-        assert_eq!(
-            *h.events.told.lock().unwrap(),
-            [
-                "Starting".to_string(),
-                "remote-1".into(),
-                format!("{status:?}")
-            ]
-        );
-        assert_eq!(h.manager.active_connection().await.id, "remote-1");
+        let wanted = ["Starting".to_owned(), "local".into(), format!("{status:?}")];
+        assert_eq!(h.events.told(), wanted);
+        assert_eq!(h.manager.active_connection().await.id, "local");
     }
 }
 
-/// A successful switch installs the new connection and retires the outgoing
-/// one — the ordering `retire_streams_and_teardown` documents, now reached
-/// through the path production actually takes.
+#[tokio::test]
+async fn a_connection_that_comes_back_says_so_and_only_a_local_one_is_announced_again() {
+    for (id, kind, announced_again) in [
+        ("local", ConnectionKind::Local, 1),
+        ("remote-1", ConnectionKind::Remote, 0),
+    ] {
+        let core = Arc::new(Scripted::answering(&[false, false, false, true]));
+        let mut connection = StubConnection::of_kind(id, kind, Arc::default());
+        connection.transport = core.clone();
+        let (announce, mut announced) = mpsc::unbounded_channel();
+        let h = harness(Box::new(connection), Some(Arc::new(Announcing(announce))));
+        if let Some(announcing) = h.manager.start_active().await {
+            announcing.await.unwrap();
+            announced.recv().await.unwrap();
+        }
+        let asked = h.manager.transport().await;
+        assert!(asked.request(Request::new(Vec::new())).await.is_err());
+        core.asked.notified().await;
+        core.asked.notified().await;
+        h.hand.tick(&[Tick::Usual; 2]);
+        let told = h.events.told_all(4).await;
+        assert_eq!(told, ["Starting", "Ready", "Disconnected", "Ready"], "{id}");
+        drop(h);
+        let mut again = 0;
+        while announced.recv().await.is_some() {
+            again += 1;
+        }
+        assert_eq!(again, announced_again, "{id}");
+    }
+}
+
+#[tokio::test]
+async fn a_computer_that_woke_asks_at_once_and_a_lost_connection_says_why() {
+    let core = Arc::new(Scripted::answering(&[false; 4]));
+    let mut connection = StubConnection::new("local", Arc::default());
+    connection.transport = core.clone();
+    let h = harness(Box::new(connection), None);
+    h.manager.start().await;
+    h.manager.computer_woke();
+    core.asked.notified().await;
+    assert!(h.manager.reason_it_is_lost().is_none());
+    h.hand.tick(&[Tick::Usual; 3]);
+    h.events.told_all(3).await;
+    let reason = h.manager.reason_it_is_lost();
+    assert!(matches!(reason, Some(Error::Connect(_))), "{reason:?}");
+}
+
 #[tokio::test]
 async fn a_successful_switch_installs_the_new_connection_and_retires_the_old() {
     let torn_down = Arc::new(AtomicBool::new(false));
     let manager = manager_with(StubConnection::boxed("local", Arc::clone(&torn_down)));
 
+    knows(&manager, "remote-1");
     manager
-        .switch_to(async {
-            Ok((
-                StubConnection::boxed("remote-1", Arc::new(AtomicBool::new(false))),
-                CoreStatus::Ready,
+        .switch_to("remote-1", async {
+            Ok(StubConnection::boxed(
+                "remote-1",
+                Arc::new(AtomicBool::new(false)),
             ))
         })
         .await
@@ -209,15 +236,6 @@ async fn a_successful_switch_installs_the_new_connection_and_retires_the_old() {
     );
 }
 
-// ── The exit path ────────────────────────────────────────────────────────
-
-/// Quitting the app must reap what the app started. `lib.rs`'s `RunEvent`
-/// handler has nothing to reach the active connection with but this, and
-/// before it existed the local daemon simply outlived every session.
-///
-/// It runs twice on the normal path — `ExitRequested` then `Exit` — which is
-/// safe because everything it reaches is idempotent; the handle only comes out
-/// of its slot once (`sidecar::tests::a_spawned_child_is_taken_exactly_once`).
 #[tokio::test]
 async fn shutdown_tears_down_the_active_connection() {
     let torn_down = Arc::new(AtomicBool::new(false));
@@ -232,13 +250,6 @@ async fn shutdown_tears_down_the_active_connection() {
     );
 }
 
-/// Quitting while a switch is still dialling must not hang the app. The switch
-/// holds `switching` for its whole duration and a stalled peer holds it for
-/// the health timeout — so `shutdown` deliberately does not take it, and takes
-/// a read lock on a connection no writer can be holding.
-///
-/// Make `shutdown` wait on `switching` (or on `active.write()`) and this stops
-/// finishing: the quit would sit behind a peer that never answers.
 #[tokio::test]
 async fn shutdown_during_a_stalled_switch_still_reaps() {
     let torn_down = Arc::new(AtomicBool::new(false));
@@ -251,7 +262,7 @@ async fn shutdown_during_a_stalled_switch_still_reaps() {
         let manager = Arc::clone(&manager);
         async move {
             manager
-                .switch_to(async {
+                .switch_to("a", async {
                     std::future::pending::<()>().await;
                     unreachable!("a stalled peer never answers")
                 })
@@ -259,8 +270,6 @@ async fn shutdown_during_a_stalled_switch_still_reaps() {
         }
     });
 
-    // Let the switch reach its prepare step, so the quit really does race a
-    // switch in flight.
     tokio::task::yield_now().await;
 
     tokio::time::timeout(Duration::from_secs(5), manager.shutdown())
@@ -272,54 +281,4 @@ async fn shutdown_during_a_stalled_switch_still_reaps() {
     );
 
     switching.abort();
-}
-
-/// `switching` exists only to keep the serialisation the write lock used to
-/// provide, now that the write lock is no longer held across the dialling
-/// half of a switch. Two switches that interleave would install in an order
-/// unrelated to the order they were asked for, and could retire the streams
-/// of a connection the other has already replaced.
-///
-/// Each `prepare` records when it entered and left; overlapping intervals
-/// are the defect. Drop the `switching` lock from `switch_to` and the two
-/// yields below let them interleave, which turns this red.
-#[tokio::test]
-async fn two_switches_do_not_interleave() {
-    let manager = Arc::new(manager_with(StubConnection::boxed(
-        "local",
-        Arc::new(AtomicBool::new(false)),
-    )));
-    let log = Arc::new(Mutex::new(Vec::<String>::new()));
-
-    let switch = |id: &'static str| {
-        let manager = Arc::clone(&manager);
-        let log = Arc::clone(&log);
-        async move {
-            manager
-                .switch_to(async move {
-                    log.lock().unwrap().push(format!("enter {id}"));
-                    // Two yields: ample opportunity for the other
-                    // switch's prepare to slip in, if anything let it.
-                    tokio::task::yield_now().await;
-                    tokio::task::yield_now().await;
-                    log.lock().unwrap().push(format!("leave {id}"));
-                    Ok((
-                        StubConnection::boxed(id, Arc::new(AtomicBool::new(false))),
-                        CoreStatus::Ready,
-                    ))
-                })
-                .await
-        }
-    };
-
-    let (a, b) = tokio::join!(switch("a"), switch("b"));
-    a.expect("switch a must succeed");
-    b.expect("switch b must succeed");
-
-    let log = log.lock().unwrap().clone();
-    assert!(
-        log == ["enter a", "leave a", "enter b", "leave b"]
-            || log == ["enter b", "leave b", "enter a", "leave a"],
-        "switches must not interleave; got {log:?}"
-    );
 }

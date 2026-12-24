@@ -20,6 +20,7 @@ impl Dismissal {
         let dismissal = self.clone();
         move |event, window, cx| {
             if event.keystroke.key == "escape" {
+                cx.stop_propagation();
                 dismissal.dismiss(window, cx);
             }
         }

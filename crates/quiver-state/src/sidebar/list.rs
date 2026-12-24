@@ -1,83 +1,80 @@
 mod arrow_row;
 mod folder_row;
+mod host_lists;
 mod list_input;
-mod list_notice;
-mod row_children;
 mod sidebar_list;
 mod sidebar_row;
 
-use crate::domain::{is_quiver_own_component, AcceptedType, ArrowEntry};
+use crate::domain::{
+    is_quiver_own_component, AcceptedType, ArrowEntry, ArrowState, ConnectionStatus,
+};
 use crate::extensions::extensions_of;
-use crate::library::tree::{Folder, LibraryTree, TreeNode};
+use crate::library::tree::{Folder, TreeNode};
 use crate::store::CatalogStatus;
 
 pub use arrow_row::ArrowRow;
 pub use folder_row::FolderRow;
-pub use list_input::ListInput;
-pub use list_notice::ListNotice;
-pub use row_children::RowChildren;
+pub use host_lists::HostLists;
+use list_input::ListInput;
 pub use sidebar_list::SidebarList;
 pub use sidebar_row::SidebarRow;
 
-pub fn build_list(input: &ListInput<'_>) -> SidebarList {
-    let rows: Vec<SidebarRow> = input
-        .tree
-        .nodes
-        .iter()
-        .flat_map(|node| match node {
-            TreeNode::Arrow { namespace } => arrow_rows(input, namespace, None),
-            TreeNode::Folder(folder) => folder_rows(input, folder),
-        })
-        .collect();
-    let notice = match input.catalog {
-        CatalogStatus::Error => Some(ListNotice::Unreachable),
-        CatalogStatus::Loading if rows.is_empty() => Some(ListNotice::Loading),
-        CatalogStatus::Loading | CatalogStatus::Ready => None,
-    };
-    SidebarList { rows, notice }
+fn build_list(input: &ListInput<'_>) -> SidebarList {
+    let rows = input.tree.nodes.iter().filter_map(|node| match node {
+        TreeNode::Arrow { namespace } => {
+            let row = arrow_row(input, namespace, None)?;
+            Some(SidebarRow::Arrow(Box::new(row)))
+        }
+        TreeNode::Folder(folder) => Some(SidebarRow::Folder(folder_row(input, folder))),
+    });
+    SidebarList {
+        rows: rows.collect(),
+        is_unreachable: input.catalog == CatalogStatus::Error
+            || input.status == ConnectionStatus::Disconnected,
+    }
 }
 
-fn folder_rows(
+fn folder_row(
     input: &ListInput<'_>,
     folder: &Folder,
-) -> Vec<SidebarRow> {
-    let mut rows = vec![SidebarRow::Folder(FolderRow {
+) -> FolderRow {
+    let arrows = folder
+        .arrows
+        .iter()
+        .filter_map(|namespace| arrow_row(input, namespace, Some(&folder.id)));
+    FolderRow {
         id: folder.id.clone(),
         name: folder.name.clone(),
-        open: folder.open,
-    })];
-    if !folder.open {
-        return rows;
+        is_open: folder.open,
+        arrows: arrows.collect(),
     }
-    for namespace in &folder.arrows {
-        rows.extend(arrow_rows(input, namespace, Some(&folder.id)));
-    }
-    rows
 }
 
-fn arrow_rows(
+fn arrow_row(
     input: &ListInput<'_>,
     namespace: &str,
     folder: Option<&str>,
-) -> Vec<SidebarRow> {
-    let Some(arrow) = shown_arrow(input, namespace) else {
-        return Vec::new();
-    };
-    let extensions = extensions_of(input.arrows, namespace);
-    let children = children_of(input.tree, namespace, &extensions);
+) -> Option<ArrowRow> {
+    let arrow = shown_arrow(input, namespace)?;
     let row = ArrowRow {
         entry: arrow.clone(),
-        depth: usize::from(folder.is_some()),
         folder: folder.map(str::to_owned),
         app: None,
         type_label: type_label(arrow, &[]),
-        children,
+        extensions: Vec::new(),
+        is_folded: false,
+        has_state: has_state(input, arrow),
     };
-    let mut rows = vec![SidebarRow::Arrow(Box::new(row.clone()))];
-    if children == RowChildren::Shown {
-        rows.extend(extensions.into_iter().map(|child| child_row(&row, child)));
-    }
-    rows
+    let extensions: Vec<ArrowRow> = extensions_of(input.arrows, namespace)
+        .into_iter()
+        .map(|extension| extension_row(input, &row, extension))
+        .collect();
+    let is_folded = !extensions.is_empty() && input.tree.folded.contains(namespace);
+    Some(ArrowRow {
+        extensions,
+        is_folded,
+        ..row
+    })
 }
 
 fn shown_arrow<'a>(
@@ -93,32 +90,27 @@ fn shown_arrow<'a>(
         .find(|arrow| arrow.namespace == namespace)
 }
 
-fn children_of(
-    tree: &LibraryTree,
-    namespace: &str,
-    extensions: &[ArrowEntry],
-) -> RowChildren {
-    if extensions.is_empty() {
-        return RowChildren::None;
-    }
-    if tree.folded.contains(namespace) {
-        return RowChildren::Folded;
-    }
-    RowChildren::Shown
+fn has_state(
+    input: &ListInput<'_>,
+    arrow: &ArrowEntry,
+) -> bool {
+    input.catalog == CatalogStatus::Ready || arrow.state != ArrowState::Absent
 }
 
-fn child_row(
-    parent: &ArrowRow,
-    child: ArrowEntry,
-) -> SidebarRow {
-    SidebarRow::Arrow(Box::new(ArrowRow {
-        depth: parent.depth + 1,
-        folder: parent.folder.clone(),
-        app: Some(parent.entry.namespace.clone()),
-        type_label: type_label(&child, &parent.entry.accepts),
-        children: RowChildren::None,
-        entry: child,
-    }))
+fn extension_row(
+    input: &ListInput<'_>,
+    app: &ArrowRow,
+    extension: ArrowEntry,
+) -> ArrowRow {
+    ArrowRow {
+        folder: app.folder.clone(),
+        app: Some(app.entry.namespace.clone()),
+        type_label: type_label(&extension, &app.entry.accepts),
+        extensions: Vec::new(),
+        is_folded: false,
+        has_state: has_state(input, &extension),
+        entry: extension,
+    }
 }
 
 fn type_label(
@@ -134,6 +126,7 @@ mod tests {
     use super::*;
     use crate::library::fixtures::{extension, plain};
     use crate::library::tree::fixtures::{folder, tree};
+    use crate::library::tree::LibraryTree;
 
     fn app() -> ArrowEntry {
         ArrowEntry {
@@ -155,6 +148,7 @@ mod tests {
             arrows,
             tree,
             catalog,
+            status: ConnectionStatus::Ready,
             show_self_components: true,
         })
     }
@@ -162,80 +156,83 @@ mod tests {
     fn row(arrow: &ArrowEntry) -> ArrowRow {
         ArrowRow {
             entry: arrow.clone(),
-            depth: 0,
             folder: None,
             app: None,
             type_label: None,
-            children: RowChildren::None,
+            extensions: Vec::new(),
+            is_folded: false,
+            has_state: true,
         }
-    }
-
-    fn folder_row(open: bool) -> SidebarRow {
-        SidebarRow::Folder(FolderRow {
-            id: "f".into(),
-            name: "F".into(),
-            open,
-        })
     }
 
     fn arrow_row(row: ArrowRow) -> SidebarRow {
         SidebarRow::Arrow(Box::new(row))
     }
 
+    fn folder_of(
+        is_open: bool,
+        arrows: Vec<ArrowRow>,
+    ) -> FolderRow {
+        FolderRow {
+            id: "f".into(),
+            name: "F".into(),
+            is_open,
+            arrows,
+        }
+    }
+
     #[test]
-    fn rows_follow_the_tree_and_each_level_steps_in() {
+    fn rows_follow_the_tree_and_an_app_holds_its_extensions() {
         let theme = extension("dark@v1", "app", Some("app@v1"));
         let arrows = [plain("a"), app(), theme.clone()];
         let tree = tree(vec![folder("f", &["app@v1"]), TreeNode::arrow("a")]);
-        let in_folder = ArrowRow {
-            depth: 1,
-            folder: Some("f".into()),
-            children: RowChildren::Shown,
-            ..row(&app())
-        };
-        let child = ArrowRow {
-            depth: 2,
+        let of_the_app = ArrowRow {
             folder: Some("f".into()),
             app: Some("app@v1".into()),
             type_label: Some("Theme".into()),
             ..row(&theme)
         };
+        let in_the_folder = ArrowRow {
+            folder: Some("f".into()),
+            extensions: vec![of_the_app],
+            ..row(&app())
+        };
+        let folder = folder_of(true, vec![in_the_folder]);
+        assert_eq!(folder.rows_inside(), 2);
         assert_eq!(
             list(&arrows, &tree, CatalogStatus::Ready),
             SidebarList {
-                rows: vec![
-                    folder_row(true),
-                    arrow_row(in_folder),
-                    arrow_row(child),
-                    arrow_row(row(&plain("a"))),
-                ],
-                notice: None,
+                rows: vec![SidebarRow::Folder(folder), arrow_row(row(&plain("a")))],
+                is_unreachable: false,
             }
         );
     }
 
     #[test]
-    fn a_folded_row_keeps_its_children_to_itself() {
-        let arrows = [app(), extension("dark@v1", "app", Some("app@v1"))];
-        let mut tree = tree(vec![TreeNode::arrow("app@v1")]);
+    fn a_folded_app_and_a_closed_folder_keep_what_they_hold() {
+        let theme = extension("dark@v1", "app", Some("app@v1"));
+        let mut tree = tree(vec![TreeNode::arrow("app@v1"), folder("f", &["a"])]);
         tree.toggle_children("app@v1");
+        tree.toggle_folder("f");
         let folded = ArrowRow {
-            children: RowChildren::Folded,
+            extensions: vec![ArrowRow {
+                app: Some("app@v1".into()),
+                type_label: Some("Theme".into()),
+                ..row(&theme)
+            }],
+            is_folded: true,
             ..row(&app())
         };
+        let a = ArrowRow {
+            folder: Some("f".into()),
+            ..row(&plain("a"))
+        };
         assert_eq!(
-            list(&arrows, &tree, CatalogStatus::Ready).rows,
-            [arrow_row(folded)]
-        );
-    }
-
-    #[test]
-    fn a_closed_folder_is_one_row() {
-        let mut tree = tree(vec![folder("f", &["a"])]);
-        tree.toggle_folder("f");
-        assert_eq!(
-            list(&[plain("a")], &tree, CatalogStatus::Ready).rows,
-            [folder_row(false)]
+            list(&[app(), theme, plain("a")], &tree, CatalogStatus::Ready).rows,
+            [
+                arrow_row(folded),
+                SidebarRow::Folder(folder_of(false, vec![a]))
+            ]
         );
     }
 
@@ -257,6 +254,7 @@ mod tests {
                 arrows: std::slice::from_ref(&own),
                 tree: &tree,
                 catalog: CatalogStatus::Ready,
+                status: ConnectionStatus::Ready,
                 show_self_components,
             })
             .rows
@@ -268,33 +266,17 @@ mod tests {
     #[test]
     fn the_rows_it_knew_stay_when_core_is_away() {
         let known = tree(vec![TreeNode::arrow("a")]);
-        let a = arrow_row(row(&plain("a")));
-        let nothing = tree(vec![]);
-        for (catalog, tree, rows, notice) in [
-            (
-                CatalogStatus::Error,
-                &known,
-                vec![a.clone()],
-                Some(ListNotice::Unreachable),
-            ),
-            (CatalogStatus::Loading, &known, vec![a], None),
-            (
-                CatalogStatus::Loading,
-                &nothing,
-                vec![],
-                Some(ListNotice::Loading),
-            ),
-            (
-                CatalogStatus::Error,
-                &nothing,
-                vec![],
-                Some(ListNotice::Unreachable),
-            ),
-            (CatalogStatus::Ready, &nothing, vec![], None),
+        for (catalog, is_unreachable) in [
+            (CatalogStatus::Error, true),
+            (CatalogStatus::Loading, false),
+            (CatalogStatus::Ready, false),
         ] {
             assert_eq!(
-                list(&[plain("a")], tree, catalog),
-                SidebarList { rows, notice },
+                list(&[plain("a")], &known, catalog),
+                SidebarList {
+                    rows: vec![arrow_row(row(&plain("a")))],
+                    is_unreachable,
+                },
                 "{catalog:?}"
             );
         }

@@ -24,7 +24,6 @@ e2e-bridge = ["quiver-ui/inspect", "dep:quiver-e2e"]
 [dependencies]
 anyhow.workspace = true
 async-trait.workspace = true
-base64 = "0.22"
 futures-util.workspace = true
 reqwest.workspace = true
 gpui.workspace = true
@@ -46,7 +45,6 @@ tokio.workspace = true
 tokio-tungstenite.workspace = true
 raw-window-handle.workspace = true
 wry = "0.53"
-image = { version = "0.25", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
@@ -71,9 +69,8 @@ tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 wiremock.workspace = true
 
-# Reserved for the views and the arrow-window helper that land after the services.
 [package.metadata.cargo-machete]
-ignored = ["anyhow", "base64", "quiver-e2e"]
+ignored = ["quiver-e2e"]
 
 [target.'cfg(windows)'.build-dependencies]
 embed-resource = "3"

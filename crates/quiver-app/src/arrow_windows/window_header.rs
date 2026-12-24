@@ -1,18 +1,16 @@
 use gpui::prelude::*;
-use gpui::{div, px, App, Context, Entity, FontWeight, IntoElement, SharedString, Window};
+use gpui::{div, px, App, Context, Entity, FontWeight, IntoElement, Window};
 use quiver_platform::window::ARROW_WINDOW;
-use quiver_state::arrow_details::{compute_status, RunState};
+use quiver_state::arrow_details::state_label;
 use quiver_state::domain::ArrowEntry;
 use quiver_state::i18n::en::arrowapp;
-use quiver_state::namespace::bare_namespace;
-use quiver_state::tile::{hue_for, initial_of};
 use quiver_theme::FontFamily;
-use quiver_ui::{
-    ActiveQuiver, ArrowIcon, Badge, Button, ButtonSize, ButtonTone, Icon, IconName, Palette,
-};
+use quiver_ui::inspect::{probe, Kind};
+use quiver_ui::{ActiveQuiver, Badge, Button, ButtonSize, ButtonTone, Icon, IconName, Palette};
 
 use crate::bridge::observe_store;
-use crate::model::{AppModel, Route};
+use crate::model::AppModel;
+use crate::views::arrow_page::icon_of;
 use crate::window::{bring_main_forward, close_window, ClosedBy};
 
 const GAP: f32 = 12.0;
@@ -34,15 +32,6 @@ fn left_edge() -> f32 {
         true => PAST_THE_WINDOW_BUTTONS,
         false => EDGE,
     }
-}
-
-fn icon(entry: &ArrowEntry) -> ArrowIcon {
-    let picture = entry.icon.clone().map(SharedString::from);
-    ArrowIcon::new(
-        initial_of(&entry.name),
-        f32::from(hue_for(&entry.namespace)),
-    )
-    .picture(picture)
 }
 
 fn name(entry: &ArrowEntry) -> impl IntoElement {
@@ -68,12 +57,15 @@ fn version(
 
 fn button(
     id: &'static str,
+    label: String,
     button: Button,
 ) -> impl IntoElement {
     div()
+        .relative()
         .flex_none()
         .debug_selector(move || id.into())
         .child(button)
+        .child(probe(id, Kind::Button, label, true, ""))
 }
 
 impl WindowHeader {
@@ -103,16 +95,16 @@ impl WindowHeader {
         &self,
         cx: &App,
     ) -> impl IntoElement {
-        let (app, route) = (self.app.clone(), Route::arrow(bare_namespace(&self.arrow)));
+        let (app, arrow) = (self.app.clone(), self.arrow.clone());
         let label = self.app.read(cx).t(arrowapp::DETAILS);
         let details = Button::new(DETAILS)
             .size(ButtonSize::Small)
-            .label(label)
+            .label(label.clone())
             .on_click(move |_, _, cx| {
-                app.update(cx, |model, cx| model.navigate(route.clone(), cx));
+                app.update(cx, |model, cx| model.open_arrow(&arrow, None, cx));
                 bring_main_forward(cx);
             });
-        button(DETAILS, details)
+        button(DETAILS, label, details)
     }
 
     fn stop(
@@ -125,9 +117,9 @@ impl WindowHeader {
             .size(ButtonSize::Small)
             .tone(ButtonTone::Destructive)
             .child(Icon::new(IconName::X).size(STOP_ICON).color(ink))
-            .label(label)
+            .label(label.clone())
             .on_click(|_, window, cx| close_window(window, ClosedBy::Person, cx));
-        button(STOP, stop)
+        button(STOP, label, stop)
     }
 }
 
@@ -139,7 +131,6 @@ impl Render for WindowHeader {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let entry = self.entry(cx);
-        let status = compute_status(RunState::from(entry.state), true, false);
         div()
             .size_full()
             .flex()
@@ -152,9 +143,9 @@ impl Render for WindowHeader {
             .border_color(palette.line)
             .text_color(palette.foreground)
             .font_family(FontFamily::Sans.family())
-            .child(icon(&entry))
+            .child(icon_of(&entry.name, &entry.namespace, entry.icon.as_ref()))
             .child(name(&entry))
-            .child(Badge::new(self.app.read(cx).t(status.label)))
+            .child(Badge::new(self.app.read(cx).t(state_label(entry.state))))
             .child(version(&entry, &palette))
             .child(div().flex_1())
             .child(self.details(cx))

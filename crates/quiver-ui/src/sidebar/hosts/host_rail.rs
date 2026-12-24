@@ -3,27 +3,23 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use gpui::{
     black, div, linear_color_stop, linear_gradient, point, px, transparent_white, white, App,
-    BoxShadow, ClickEvent, Div, ElementId, FontWeight, SharedString, Window,
+    BoxShadow, ClickEvent, Div, ElementId, SharedString, Window,
 };
 use quiver_theme::gradient::SidebarSide;
-use quiver_theme::Radius;
 
-use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
+use crate::sidebar::foot::foot_button::FootButton;
 use crate::sidebar::hosts::host_tab::HostTab;
-use crate::sidebar::rows::row_look::hover_wash;
 use crate::style::active_quiver::ActiveQuiver;
-use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
-use crate::style::pressable::{ClickFn, Pressable};
+use crate::style::pressable::ClickFn;
 
 const WIDTH: f32 = 110.0;
 const TOP: f32 = 44.0;
 const FOOT: f32 = 48.0;
 const FOOT_PADDING: f32 = 8.0;
-const BACK_HEIGHT: f32 = 36.0;
+const BACK_ICON: f32 = 16.0;
 const BACK_GAP: f32 = 6.0;
-const BACK_TEXT: f32 = 13.0;
 const EDGE_LIGHT: f32 = 0.08;
 const SHADOW_REACH: f32 = 9.0;
 const SHADOW_BLUR: f32 = 17.0;
@@ -68,35 +64,23 @@ impl HostRail {
 impl RenderOnce for HostRail {
     fn render(
         self,
-        window: &mut Window,
+        _: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let (ink, wash) = (palette.sidebar_foreground, hover_wash(&palette));
+        let ink = palette.sidebar_foreground;
         let (angle, reach) = match self.side {
             SidebarSide::Left => (90.0, SHADOW_REACH),
             SidebarSide::Right => (270.0, -SHADOW_REACH),
         };
-        let back = Pressable {
-            id: child_id(&self.id, "back"),
-            enabled: true,
-            ring: FocusRing::around(palette.tint, Radius::ROW, 0.0),
-            on_click: Some(self.on_back),
-        };
-        let foot = back
-            .element(window, cx)
-            .flex_1()
-            .h(px(BACK_HEIGHT))
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap(px(BACK_GAP))
-            .rounded(px(Radius::ROW))
-            .text_size(px(BACK_TEXT))
-            .font_weight(FontWeight::MEDIUM)
-            .hover(move |style| style.bg(wash))
-            .child(Icon::new(IconName::ArrowLeft))
-            .child(self.back);
+        let on_back = self.on_back;
+        let back = FootButton::new(
+            child_id(&self.id, "back"),
+            IconName::ArrowLeft,
+            self.back,
+            move |event, window, cx| on_back(event, window, cx),
+        )
+        .spaced(BACK_ICON, BACK_GAP);
         div()
             .relative()
             .flex()
@@ -129,7 +113,7 @@ impl RenderOnce for HostRail {
                     .items_center()
                     .h(px(FOOT))
                     .px(px(FOOT_PADDING))
-                    .child(foot),
+                    .child(back),
             )
     }
 }

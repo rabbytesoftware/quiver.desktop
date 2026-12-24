@@ -7,7 +7,7 @@ use quiver_state::theme::ThemeMode;
 use quiver_ui::{ActiveQuiver, Chip, PickerEvent, PickerWords, ThemePicker};
 
 use super::rows::{row, section};
-use crate::model::{save_shell, save_theme, AppModel};
+use crate::model::{save_theme, AppModel};
 use crate::views::settings::SettingsView;
 
 const CHOICE_GAP: f32 = 6.0;
@@ -34,7 +34,13 @@ pub fn appearance(
         "settings.sidebar",
         app.t(keys::SIDEBAR_SIDE),
         Some(app.t(keys::SIDEBAR_SIDE_DESCRIPTION).into()),
-        vec![choices(SIDES, app.shell.sidebar_side, view, set_side, cx)],
+        vec![choices(
+            SIDES,
+            app.shell.sidebar_side,
+            view,
+            AppModel::put_sidebar_on,
+            cx,
+        )],
     );
     div()
         .flex()
@@ -68,7 +74,7 @@ fn choices<T: Copy + PartialEq + 'static>(
     offered: [(T, &'static str, Key); 2],
     chosen: T,
     view: &SettingsView,
-    pick: fn(&mut AppModel, T),
+    pick: fn(&mut AppModel, T, &mut Context<AppModel>),
     cx: &App,
 ) -> AnyElement {
     let chips = offered.map(|(value, id, label)| {
@@ -86,30 +92,21 @@ fn choices<T: Copy + PartialEq + 'static>(
 
 fn choose<T>(
     app: &Entity<AppModel>,
-    pick: fn(&mut AppModel, T),
+    pick: fn(&mut AppModel, T, &mut Context<AppModel>),
     value: T,
     cx: &mut App,
 ) {
-    app.update(cx, |app, cx| {
-        pick(app, value);
-        cx.notify();
-    });
+    app.update(cx, |app, cx| pick(app, value, cx));
 }
 
 fn set_mode(
     app: &mut AppModel,
     mode: ThemeMode,
+    cx: &mut Context<AppModel>,
 ) {
     app.theme.choice.mode = mode;
     save_theme(app.services.key_value.as_ref(), &app.theme.choice);
-}
-
-fn set_side(
-    app: &mut AppModel,
-    side: SidebarSide,
-) {
-    app.shell.set_side(side);
-    save_shell(app.services.key_value.as_ref(), &app.shell);
+    cx.notify();
 }
 
 fn picker(
@@ -135,7 +132,9 @@ fn picker(
 fn hear(
     app: &mut AppModel,
     event: PickerEvent,
+    cx: &mut Context<AppModel>,
 ) {
+    cx.notify();
     let manual = &mut app.theme.choice.manual;
     match event {
         PickerEvent::Previewed(look) => {
@@ -175,6 +174,7 @@ mod tests {
 
     use super::*;
     use crate::demo::testing::demo_app;
+    use crate::model::Route;
 
     fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
         let app = demo_app(cx);
@@ -182,9 +182,10 @@ mod tests {
             let tokens = Tokens::neutral(Mode::Light, Backing::Opaque);
             quiver_ui::install(cx, Mode::Light, Backing::Opaque, &tokens);
         });
+        let tab = SettingsTab::Appearance;
+        app.update(cx, |app, cx| app.navigate(Route::Settings { tab }, cx));
         let model = app.clone();
-        let (_, cx) =
-            cx.add_window_view(|_, cx| SettingsView::new(model, SettingsTab::Appearance, cx));
+        let (_, cx) = cx.add_window_view(|_, cx| SettingsView::new(model, cx));
         (app, cx)
     }
 

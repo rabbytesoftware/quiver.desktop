@@ -1,3 +1,4 @@
+use crate::arrow_details::banner::Action;
 use crate::i18n::{Key, Params, Translator};
 
 const NAME: &str = "name";
@@ -7,6 +8,7 @@ pub enum MenuLabel {
     Text(Key),
     About(Key, String),
     Own(String),
+    Of(Action),
 }
 
 impl MenuLabel {
@@ -20,6 +22,7 @@ impl MenuLabel {
                 translator.t_with(*key, &Params::new().with(NAME, name.clone()))
             }
             Self::Own(text) => text.clone(),
+            Self::Of(action) => action.label(translator),
         }
     }
 }

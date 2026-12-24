@@ -12,12 +12,12 @@ when it is built with the `e2e-bridge` feature.
 * Release builds never enable the feature: `make build`, the `build-native` action and `cargo xtask package` do not.
   `cargo xtask check-release-artifact <binary>...` fails when a binary contains the strings `QUIVER_E2E_PORT` or
   `quiver_e2e`. CI runs it on the release build (`native-release-artifact` job), `cargo xtask package` runs it on
-  the app and helper before bundling, and `scenarios/build.sh` asserts the opposite for the box's binary.
+  the app before bundling, and `scenarios/build.sh` asserts the opposite for the box's binary.
 
 ## The box (`make test-e2e-box`)
 
 `docker/e2e` is a disposable Linux desktop: Xvfb + openbox on `:1`, Mesa lavapipe (software Vulkan), WebKitGTK
-for the arrow-app helper, ImageMagick/xdotool/scrot, Rust, and Go to build quiver.core. No browser driver, node or
+for the pages of the arrows, ImageMagick/xdotool/scrot, Rust, and Go to build quiver.core. No browser driver, node or
 bun.
 
 ```
@@ -83,10 +83,44 @@ freshly seeded stand-in, and `QUIVER_E2E_TEST_NAME`). Ids the views report are l
 suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `connection.ready:<id>`,
 `route:<path>`.
 
+### Ids of the list pages
+
+`<ns>` is the namespace without its version.
+
+| Page | Ids |
+| --- | --- |
+| Every list page | `screen.<page>`, `<page>.back`, `<page>.tile.<ns>` (state `lifted` while it is raised), `<page>.skeleton`, `<page>.error`, `<page>.error.retry`, `<page>.error.engine` (only while disconnected) |
+| Every card | `tile.<ns>.start` (the button of a raised card), `tile.<ns>.badge` |
+| `home` | `home.featured.<action>` (`install`, `reinstall`, `update`, `switch`, `start`, `stop`, `restart`, `add-to-library`), `home.featured.progress`, `home.featured.details`, `home.chip.all`, `home.chip.<tag>`, `home.popular.browse-all`, `home.library.view-all`, `home.collections.view-all`, `home.empty`, `home.empty.search`. Its cards are `home.recents.tile.<ns>`, `home.popular.tile.<ns>`, `home.library.tile.<ns>` and `home.collections.tile.<id>` |
+| `library` | `library.filter.{all,running,updates}`, `library.filtered-empty`, `library.empty`, `library.empty.search` |
+| `recommended` | `recommended.chip.all`, `recommended.chip.<tag>`, `recommended.empty` |
+| `collections` | `collections.empty` |
+| `collection` | `collection.follow` (state `checked`), `collection.unresolved.<ns>` |
+| `search` (also an app's extensions) | `search.count`, `search.sort.{relevance,name,stars}`, `search.for.field`, `search.for.clear`, `search.for.<ns>`, `search.facet.{type,tag,host}.<value>`, `search.facets.clear`, `search.shelf.{vault,network}`, `search.sources`, `search.inspector`, `search.empty`, `search.error`, `search.error.retry` |
+| `downloads` | `downloads.current.banner`, `downloads.{pause,resume,now,cancel}`, `downloads.progress`, `downloads.now.<ns>`, `downloads.cancel.<ns>`, `downloads.again.<job>`, `downloads.clear`, `downloads.empty` |
+
+### Ids of an arrow's page
+
+| Part | Ids |
+| --- | --- |
+| The page | `screen.arrow`, `arrow.missing`, `arrow.error.{retry,engine}` |
+| Banner | `arrow.hero.banner` (label: the name), `arrow.action.<action>` (the actions of `home.featured`, and `run` for a custom method), `arrow.progress` (label: what it does, state: the step), `arrow.job.{pause,resume,now,cancel}`, `arrow.preview`, `arrow.preview.steps`, `arrow.preview.configure`, `arrow.more`, `arrow.notice`, `arrow.notice.{action,close}` |
+| Under the banner | `arrow.open-settings`, `arrow.open-inspect`, `arrow.parent`, `arrow.auto-made`, `arrow.link.<link>` |
+| Side card | `arrow.version.{channel,version}` (before the arrow is in the library), `arrow.own-versions`, `arrow.build-match`, `arrow.runs-on`, `arrow.requirements`, `arrow.network`, `arrow.maintainers` |
+| Extensions | `arrow.extensions`, `arrow.extensions.search`, `arrow.extensions.kind.<kind>`, `arrow.extensions.open-in-search`, `arrow.extensions.none` |
+| Settings | `arrow.settings`, `arrow.settings.{general,variables,version,extensions,dependencies}` (state `selected`), `arrow.settings.value.<variable>` (state `value=<value>`, empty for a secret), `arrow.settings.version.{channel,version}`, `arrow.settings.{apply,cancel,close,update,uninstall,remove,ask-again}` |
+| Inspect | `arrow.inspect`, `arrow.inspect.{what-it-does,manifest}` (state `selected`), `arrow.inspect.platform`, `arrow.inspect.close` |
+
+The window of an arrow is not on the bridge. The scenarios see it in `state.dump` (`arrowWindows`) and in the tree of
+X windows, where it has the arrow's name as its title.
+
 ## Bridge protocol
 
 Newline-delimited JSON-RPC 2.0 over TCP, `127.0.0.1:<port>`. The app prints `QUIVER_BRIDGE_PORT=<port>` on stdout
 when it listens (`QUIVER_E2E_PORT=0` picks a free port). Element ids are the stable ids components report.
+A click, a scroll and a screenshot are for the main window; it is brought forward first when another one has the
+keyboard.
+`cargo xtask check-ids` fails when a scenario asks for an id the app never reports.
 Source of truth: `crates/quiver-e2e/src/protocol.rs` and `server.rs`.
 
 | Method | Params | Result |
@@ -141,6 +175,6 @@ home. On Linux without a display run it under `xvfb-run -a` with `ZED_ALLOW_EMUL
 
 | Variable | Values |
 | --- | --- |
-| `QUIVER_DEMO_ROUTE` | `recommended`, `library`, `collections`, `collection:<namespace>`, `search:<query>`, `settings[:appearance\|engine\|developer]`, `remote`, `arrow-app`, `arrow:<namespace>[:settings\|:methods]` (an unknown namespace is the 404 state, `arrow:error` the load error) |
+| `QUIVER_DEMO_ROUTE` | `recommended`, `library`, `downloads`, `collections`, `collection:<namespace>`, `search:<query>`, `extensions:<namespace>` (an app's extensions), `settings[:appearance\|engine\|developer]`, `remote`, `arrow:<namespace>[:settings\|variables\|inspect]` (with a dialog open; an unknown namespace is the 404 state, `arrow:error` the load error) |
 | `QUIVER_DEMO_THEME` | `light`, `dark`: the Manual theme in that scheme |
 | `QUIVER_DEMO_SIDEBAR` | `left\|right[:<width>]` |

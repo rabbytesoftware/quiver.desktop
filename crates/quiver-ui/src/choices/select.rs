@@ -1,9 +1,13 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, px, App, Div, ElementId, Hsla, KeyDownEvent, SharedString, Stateful, Window};
+use gpui::{
+    black, div, px, transparent_black, App, Div, ElementId, Hsla, KeyDownEvent, SharedString,
+    Stateful, Window,
+};
 use quiver_theme::Radius;
 
+use crate::buttons::face::Face;
 use crate::choices::select_look::SelectLook;
 use crate::choices::select_option::SelectOption;
 use crate::choices::select_shape::SelectShape;
@@ -15,12 +19,16 @@ use crate::style::palette::Palette;
 use crate::style::pressable::{ClickFn, Pressable, DISABLED_OPACITY};
 use crate::surfaces::menus::installed_menu::open_menu;
 use crate::surfaces::menus::menu_line::MenuLine;
+use crate::surfaces::menus::menu_place::MenuPlace;
+use crate::surfaces::menus::opener_bounds::OpenerBounds;
 
 const CARET: f32 = 12.0;
 const BORDER: f32 = 1.0;
+const ART_WASH: f32 = 0.22;
+const ART_LINE: f32 = 0.38;
 
 type ChangeFn = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
-type OpenFn = Rc<dyn Fn(&mut Window, &mut App)>;
+type OpenFn = Rc<dyn Fn(MenuPlace, &mut Window, &mut App)>;
 
 #[derive(IntoElement)]
 pub struct Select {
@@ -122,20 +130,43 @@ impl Select {
     fn opener(&self) -> OpenFn {
         let (lines, options) = (self.lines(), self.options.clone());
         let change = self.on_change.clone();
-        Rc::new(move |window, cx| {
+        Rc::new(move |place, window, cx| {
             let pick = picking(options.clone(), change.clone());
-            open_menu(lines.clone(), pick, window, cx);
+            open_menu(place, lines.clone(), pick, window, cx);
         })
     }
 
-    fn line(
+    fn face(
+        &self,
+        palette: &Palette,
+    ) -> Face {
+        let plain = Face {
+            background: transparent_black(),
+            text: palette.foreground,
+            line: palette.line,
+        };
+        match self.look {
+            SelectLook::Art(ink) => Face {
+                background: black().opacity(ART_WASH),
+                text: ink,
+                line: ink.opacity(ART_LINE),
+            },
+            _ if self.is_invalid => Face {
+                line: palette.destructive,
+                ..plain
+            },
+            _ => plain,
+        }
+    }
+
+    fn hovered(
         &self,
         palette: &Palette,
     ) -> Hsla {
-        if self.is_invalid {
-            return palette.destructive;
+        match self.look {
+            SelectLook::Art(_) => black().opacity(ART_WASH),
+            _ => palette.soft,
         }
-        palette.line
     }
 }
 
@@ -147,30 +178,33 @@ impl RenderOnce for Select {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let shape = self.look.shape();
-        let (label, line, open) = (self.shown(), self.line(&palette), self.opener());
-        let caret = caret(shape.caret);
+        let (label, face, open) = (self.shown(), self.face(&palette), self.opener());
+        let hovered = self.hovered(&palette);
+        let (caret, bounds) = (caret(shape.caret), OpenerBounds::default());
         let pressable = Pressable {
             id: self.id,
             enabled: !self.is_disabled,
-            ring: FocusRing::over_the_border(palette.foreground, Radius::CONTROL, BORDER),
+            ring: FocusRing::over_the_border(face.text, Radius::CONTROL, BORDER),
             on_click: Some(clicking(open.clone())),
         };
         let trigger = dressed(pressable.element(window, cx), shape)
-            .border_color(line)
-            .text_color(palette.foreground)
+            .bg(face.background)
+            .border_color(face.line)
+            .text_color(face.text)
             .child(div().flex_1().min_w_0().truncate().child(label))
-            .child(caret);
+            .child(caret)
+            .child(bounds.follow());
         if self.is_disabled {
             return trigger.opacity(DISABLED_OPACITY);
         }
         trigger
-            .hover(move |style| style.bg(palette.soft))
+            .hover(move |style| style.bg(hovered))
             .on_key_down(move |event, window, cx| {
                 if !opens(event) {
                     return;
                 }
                 cx.stop_propagation();
-                open(window, cx);
+                open(bounds.place(), window, cx);
             })
     }
 }
@@ -188,7 +222,7 @@ fn picking(
 }
 
 fn clicking(open: OpenFn) -> ClickFn {
-    Rc::new(move |_, window, cx| open(window, cx))
+    Rc::new(move |click, window, cx| open(MenuPlace::of(click), window, cx))
 }
 
 fn dressed(
@@ -200,7 +234,10 @@ fn dressed(
         .items_center()
         .h(px(shape.height))
         .min_w(px(shape.min_width))
-        .max_w_full()
+        .map(|trigger| match shape.max_width {
+            Some(most) => trigger.max_w(px(most)),
+            None => trigger.max_w_full(),
+        })
         .pl(px(shape.left - BORDER))
         .pr(px(shape.right - BORDER))
         .rounded(px(Radius::CONTROL))

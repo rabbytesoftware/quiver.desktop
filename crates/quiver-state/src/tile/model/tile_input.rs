@@ -1,26 +1,31 @@
-use super::{RevealFacts, TileKind};
-use crate::arrow_details::RunState;
-use crate::i18n::Key;
+use super::TileKind;
+use crate::arrow_details::banner::Action;
+use crate::domain::ArrowState;
+use crate::downloads::CardJob;
+use crate::namespace::bare_namespace;
 use crate::tile::{BadgePolicy, Interface, Marks};
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub struct TileInput {
     pub kind: TileKind,
     pub namespace: String,
+    pub opens: String,
     pub name: String,
     pub version: String,
     pub description: String,
     pub icon: Option<String>,
     pub banner: Option<String>,
-    pub state: Option<RunState>,
+    pub state: Option<ArrowState>,
     pub user_installed: bool,
-    pub update_ahead: bool,
-    pub start_label: Option<Key>,
+    pub can_start: bool,
     pub custom_badge: Option<String>,
     pub policy: BadgePolicy,
-    pub reveal: RevealFacts,
     pub marks: Marks,
     pub interface: Interface,
+    pub steps_done: Option<f32>,
+    pub job: Option<CardJob>,
+    pub offered: Vec<Action>,
+    pub runs_a_method: bool,
     pub page_of: Option<String>,
     pub host_platform: Option<String>,
 }
@@ -33,6 +38,7 @@ impl TileInput {
         Self {
             kind: TileKind::Arrow,
             namespace: namespace.into(),
+            opens: bare_namespace(namespace).into(),
             name: name.into(),
             version: String::new(),
             description: String::new(),
@@ -40,13 +46,15 @@ impl TileInput {
             banner: None,
             state: None,
             user_installed: false,
-            update_ahead: false,
-            start_label: None,
+            can_start: false,
             custom_badge: None,
             policy: BadgePolicy::ActivityOnly,
-            reveal: RevealFacts::default(),
             marks: Marks::default(),
             interface: Interface::None,
+            steps_done: None,
+            job: None,
+            offered: Vec::new(),
+            runs_a_method: false,
             page_of: None,
             host_platform: None,
         }

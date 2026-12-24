@@ -1,5 +1,6 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -7,6 +8,10 @@ use quiver_app::services::{AppServices, Error};
 use quiver_app::{app, demo, display, logging, window};
 
 const DEMO: &str = "--demo";
+
+fn demo_folder() -> PathBuf {
+    std::env::temp_dir().join(format!("quiver-demo-{}", std::process::id()))
+}
 
 fn main() -> ExitCode {
     display::use_x11();
@@ -43,5 +48,5 @@ fn services(demo_mode: bool) -> Result<Arc<AppServices>, Error> {
         .enable_all()
         .build()
         .map_err(|err| Error::Runtime(err.to_string()))?;
-    demo::services(Box::leak(Box::new(runtime)))
+    demo::services(Box::leak(Box::new(runtime)), &demo_folder())
 }

@@ -1,25 +1,22 @@
-//! One connection (RemoteAfter): icon, name and caption, a plain-text label, a plain-text status and the
-//! actions menu. Local gets no menu while it is the active connection.
-
 use gpui::prelude::*;
 use gpui::{
     div, hsla, linear_color_stop, linear_gradient, px, App, Context, FontWeight, IntoElement,
     SharedString, Window,
 };
-use quiver_state::domain::ConnectionStatus;
+use quiver_state::domain::{ConnectionStatus, LOCAL_CONNECTION_ID};
 use quiver_state::i18n::en::{design, remote, screens};
 use quiver_state::remote::ConnectionRowView;
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    open_menu, ActiveQuiver, Button, ButtonSize, Icon, IconButton, IconName, MenuLine, Tag,
-    TagTone, TrackedText,
+    open_menu, ActiveQuiver, Button, ButtonSize, Icon, IconButton, IconName, MenuLine, MenuPlace,
+    Tag, TagTone, TrackedText,
 };
 
 use super::confirm_modals::{open_remove, open_rename};
+use crate::model::AppModel;
 use crate::views::remote::RemoteView;
 
-/// A stable hue per connection, like the arrow tiles' colour.
 fn hue(id: &str) -> f32 {
     let sum: u32 = id.bytes().map(u32::from).sum();
     (sum * 37 % 360) as f32 / 360.0
@@ -67,7 +64,7 @@ fn actions_menu(
     let pick = move |index: usize, window: &mut Window, cx: &mut App| {
         let (this, id, name) = (this.clone(), clicked.clone(), name.clone());
         if index < first_remote {
-            this.update(cx, |view, cx| view.connect(id, name, cx));
+            this.update(cx, |view, cx| view.connect(&id, cx));
             return;
         }
         if index == first_remote {
@@ -76,8 +73,17 @@ fn actions_menu(
         }
         open_remove(this, id, name, is_active, cx);
     };
-    let trigger = IconButton::new(SharedString::from(menu_id), IconName::DotsThree)
-        .on_click(move |_, window, cx| open_menu(lines.clone(), pick.clone(), window, cx));
+    let trigger = IconButton::new(SharedString::from(menu_id), IconName::DotsThree).on_click(
+        move |click, window, cx| {
+            open_menu(
+                MenuPlace::of(click),
+                lines.clone(),
+                pick.clone(),
+                window,
+                cx,
+            )
+        },
+    );
     div().relative().child(trigger).child(probe(
         format!("remote.row.{id}.menu"),
         Kind::Button,
@@ -85,6 +91,14 @@ fn actions_menu(
         true,
         "",
     ))
+}
+
+fn why_it_is_lost(app: &AppModel) -> String {
+    let problem = app.services.status.problem();
+    problem.map_or_else(
+        || app.t(remote::STATUS_DISCONNECTED_REASON),
+        |problem| problem.text(&app.translator),
+    )
 }
 
 pub fn connection_row(
@@ -115,25 +129,14 @@ pub fn connection_row(
     let (reason, retry_label, local_label) = {
         let m = view.app.read(cx);
         (
-            m.t(remote::STATUS_DISCONNECTED_REASON),
+            why_it_is_lost(m),
             m.t(remote::ACTION_RETRY),
             m.t(remote::ACTION_SWITCH_TO_LOCAL),
         )
     };
-    let local_name = view
-        .app
-        .read(cx)
-        .services
-        .connections
-        .snapshot()
-        .connections
-        .iter()
-        .find(|c| c.id == "local")
-        .map(|c| c.name.clone())
-        .unwrap_or_default();
     let this = cx.entity();
     let status_cell = if disconnected {
-        let (retry_this, retry_id, retry_name) = (this.clone(), row.id.clone(), row.name.clone());
+        let (retry_this, retry_id) = (this.clone(), row.id.clone());
         let local_this = this;
         div()
             .flex_none()
@@ -147,8 +150,7 @@ pub fn connection_row(
                     .size(ButtonSize::Small)
                     .label(retry_label)
                     .on_click(move |_, _, cx| {
-                        let (id, name) = (retry_id.clone(), retry_name.clone());
-                        retry_this.update(cx, |v, cx| v.connect(id, name, cx))
+                        retry_this.update(cx, |view, cx| view.connect(&retry_id, cx));
                     }),
             )
             .when(row.is_remote, |d| {
@@ -157,8 +159,9 @@ pub fn connection_row(
                         .size(ButtonSize::Small)
                         .label(local_label)
                         .on_click(move |_, _, cx| {
-                            let name = local_name.clone();
-                            local_this.update(cx, |v, cx| v.connect("local".into(), name, cx))
+                            local_this.update(cx, |view, cx| {
+                                view.connect(LOCAL_CONNECTION_ID, cx);
+                            });
                         }),
                 )
             })

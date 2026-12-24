@@ -21,6 +21,7 @@ pub mod library;
 pub mod listeners;
 pub mod namespace;
 pub mod observable;
+pub mod page_state;
 pub mod persistence;
 pub mod queries;
 pub mod recommended;

@@ -1,9 +1,6 @@
-use super::model::{TileInput, TileKind};
+use super::model::TileInput;
 use super::Interface;
 use crate::arrow_details::banner::Action;
-use crate::arrow_details::RunState;
-use crate::domain::is_quiver_own_component;
-use crate::extensions::button_of;
 use crate::i18n::{
     en::{arrow, design},
     Key,
@@ -31,43 +28,42 @@ impl CardButton {
         }
     }
 
-    pub(super) fn of(input: &TileInput) -> Option<Self> {
-        if input.kind == TileKind::Collection {
-            return None;
-        }
-        let state = match input.state {
-            Some(state) if input.user_installed => state,
-            _ => RunState::Absent,
-        };
-        match input.page_of {
-            Some(_) => Self::on_app_page(input, state),
-            None => Self::in_a_list(input, state),
+    pub fn action(self) -> Option<Action> {
+        match self {
+            Self::Get | Self::Install => Some(Action::Install),
+            Self::Update => Some(Action::Update),
+            Self::Start => Some(Action::Start),
+            Self::Stop => Some(Action::Stop),
+            Self::Open => None,
         }
     }
 
-    fn on_app_page(
-        input: &TileInput,
-        state: RunState,
-    ) -> Option<Self> {
-        match (button_of(state), state) {
-            (Some(Action::Install), _) => Some(Self::Install),
-            (Some(Action::Update), _) => Some(Self::Update),
-            (None, RunState::Ready) if input.update_ahead => Some(Self::Update),
-            _ => None,
+    pub(super) fn of(input: &TileInput) -> Option<Self> {
+        input
+            .offered
+            .iter()
+            .find_map(|offered| match input.page_of {
+                Some(_) => Self::on_app_page(offered),
+                None => Self::in_a_list(offered, input.interface),
+            })
+    }
+
+    fn on_app_page(offered: &Action) -> Option<Self> {
+        match offered.clone().of_a_version()? {
+            Action::Update => Some(Self::Update),
+            _ => Some(Self::Install),
         }
     }
 
     fn in_a_list(
-        input: &TileInput,
-        state: RunState,
+        offered: &Action,
+        interface: Interface,
     ) -> Option<Self> {
-        let can_run = !is_quiver_own_component(&input.namespace);
-        match state {
-            RunState::Absent => Some(Self::Get),
-            RunState::Ready if input.update_ahead => None,
-            RunState::Ready if can_run => input.start_label.map(|_| Self::Start),
-            RunState::Detached if can_run => Some(Self::Stop),
-            RunState::Running if input.interface == Interface::Window => Some(Self::Open),
+        match offered {
+            Action::Install | Action::Reinstall => Some(Self::Get),
+            Action::Start => Some(Self::Start),
+            Action::Stop if interface == Interface::Window => Some(Self::Open),
+            Action::Stop => Some(Self::Stop),
             _ => None,
         }
     }
@@ -76,92 +72,92 @@ impl CardButton {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arrow_details::banner::example_game::{game, PLATFORM};
+    use crate::arrow_details::banner::Offer;
+    use crate::domain::{ArrowDetail, ArrowState};
+    use crate::downloads::HostDownloads;
+    use CardButton::{Get, Install, Open, Start, Stop, Update};
 
-    fn card(state: RunState) -> TileInput {
+    fn card(state: ArrowState) -> TileInput {
         TileInput {
             user_installed: true,
             state: Some(state),
-            start_label: Some(arrow::ACTION_START),
+            can_start: true,
             ..TileInput::arrow("github.com/rabbyte/postgres", "PostgreSQL")
         }
     }
 
-    fn in_both_places(input: &TileInput) -> (Option<CardButton>, Option<CardButton>) {
+    fn in_both_places(input: TileInput) -> (Option<CardButton>, Option<CardButton>) {
+        let input = input.with_downloads(&HostDownloads::default());
         let on_app_page = TileInput {
             page_of: Some("github.com/char2cs/crowbar".into()),
             ..input.clone()
         };
-        (CardButton::of(input), CardButton::of(&on_app_page))
+        (CardButton::of(&input), CardButton::of(&on_app_page))
     }
 
     #[test]
-    fn a_card_in_a_list_has_the_one_thing_to_do_now() {
-        for (state, expected) in [
-            (RunState::Absent, Some(CardButton::Get)),
-            (RunState::Ready, Some(CardButton::Start)),
-            (RunState::Detached, Some(CardButton::Stop)),
-            (RunState::Running, None),
-            (RunState::Outdated, None),
-            (RunState::Installing, None),
-            (RunState::Removed, None),
+    fn a_card_has_the_one_thing_to_do_where_it_is() {
+        for (state, in_a_list, on_app_page) in [
+            (ArrowState::Absent, Some(Get), Some(Install)),
+            (ArrowState::Ready, Some(Start), None),
+            (ArrowState::Detached, Some(Stop), None),
+            (ArrowState::Running, Some(Stop), None),
+            (ArrowState::Outdated, Some(Start), Some(Update)),
+            (ArrowState::Installing, None, None),
+            (ArrowState::Updating, None, None),
+            (ArrowState::Removed, Some(Get), Some(Install)),
         ] {
-            assert_eq!(CardButton::of(&card(state)), expected, "{state:?}");
+            let buttons = in_both_places(card(state));
+            assert_eq!(buttons, (in_a_list, on_app_page), "{state:?}");
         }
     }
 
     #[test]
-    fn what_there_is_to_run_and_to_open_changes_the_button() {
-        let nothing_to_run = TileInput {
-            start_label: None,
-            ..card(RunState::Ready)
-        };
+    fn a_card_has_a_button_where_the_page_has_one() {
+        let startable = [
+            (ArrowState::Absent, Some(Action::Install), Some(Get)),
+            (ArrowState::Installing, None, None),
+            (ArrowState::Updating, None, None),
+            (ArrowState::Ready, Some(Action::Start), Some(Start)),
+            (ArrowState::Running, Some(Action::Stop), Some(Stop)),
+            (ArrowState::Stopping, None, None),
+            (ArrowState::Draining, None, None),
+            (ArrowState::Detached, Some(Action::Stop), Some(Stop)),
+            (ArrowState::Uninstalling, None, None),
+            (ArrowState::Removed, Some(Action::Reinstall), Some(Get)),
+            (ArrowState::Outdated, Some(Action::Update), Some(Start)),
+        ];
+        let without_execute = [
+            (ArrowState::Absent, Some(Action::Install), Some(Get)),
+            (ArrowState::Ready, None, None),
+            (ArrowState::Removed, Some(Action::Reinstall), Some(Get)),
+            (ArrowState::Outdated, Some(Action::Update), None),
+        ];
+        let cases = startable.into_iter().map(|case| (true, case));
+        let others = without_execute.into_iter().map(|case| (false, case));
+        for (can_start, (state, on_page, on_card)) in cases.chain(others) {
+            let page = ArrowDetail {
+                startable: Some(can_start),
+                ..game(state)
+            };
+            let input = TileInput {
+                can_start,
+                ..card(state)
+            };
+            let main = Offer::of(&page, &HostDownloads::default(), PLATFORM).main;
+            let shown = (main, in_both_places(input).0);
+            assert_eq!(shown, (on_page, on_card), "{state:?} {can_start}");
+        }
+    }
+
+    #[test]
+    fn an_interface_that_answers_is_opened() {
         let with_window = TileInput {
             interface: Interface::Window,
-            ..card(RunState::Running)
+            ..card(ArrowState::Running)
         };
-        let found = TileInput {
-            user_installed: false,
-            ..card(RunState::Ready)
-        };
-        let collection = TileInput {
-            kind: TileKind::Collection,
-            ..card(RunState::Ready)
-        };
-        for (input, expected) in [
-            (nothing_to_run, None),
-            (with_window, Some(CardButton::Open)),
-            (found, Some(CardButton::Get)),
-            (collection, None),
-        ] {
-            assert_eq!(CardButton::of(&input), expected, "{input:?}");
-        }
-    }
-
-    #[test]
-    fn only_a_card_on_an_apps_page_offers_install_and_update() {
-        let ahead = TileInput {
-            update_ahead: true,
-            ..card(RunState::Ready)
-        };
-        for (input, in_a_list, on_app_page) in [
-            (
-                card(RunState::Absent),
-                Some(CardButton::Get),
-                Some(CardButton::Install),
-            ),
-            (card(RunState::Removed), None, Some(CardButton::Install)),
-            (card(RunState::Installing), None, None),
-            (card(RunState::Outdated), None, Some(CardButton::Update)),
-            (ahead, None, Some(CardButton::Update)),
-            (card(RunState::Ready), Some(CardButton::Start), None),
-            (card(RunState::Updating), None, None),
-        ] {
-            assert_eq!(
-                in_both_places(&input),
-                (in_a_list, on_app_page),
-                "{input:?}"
-            );
-        }
+        assert_eq!(in_both_places(with_window), (Some(Open), None));
     }
 
     #[test]
@@ -170,30 +166,18 @@ mod tests {
             "github.com/rabbytesoftware/quiver.desktop",
             "github.com/rabbytesoftware/quiver.core",
         ] {
-            let own = |state| TileInput {
-                namespace: namespace.into(),
-                ..card(state)
-            };
-            let ahead = TileInput {
-                update_ahead: true,
-                ..own(RunState::Ready)
-            };
-            for (input, in_a_list, on_app_page) in [
-                (
-                    own(RunState::Absent),
-                    Some(CardButton::Get),
-                    Some(CardButton::Install),
-                ),
-                (own(RunState::Outdated), None, Some(CardButton::Update)),
-                (ahead, None, Some(CardButton::Update)),
-                (own(RunState::Ready), None, None),
-                (own(RunState::Detached), None, None),
+            for (state, in_a_list, on_app_page) in [
+                (ArrowState::Absent, Some(Get), Some(Install)),
+                (ArrowState::Outdated, None, Some(Update)),
+                (ArrowState::Ready, None, None),
+                (ArrowState::Detached, None, None),
             ] {
-                assert_eq!(
-                    in_both_places(&input),
-                    (in_a_list, on_app_page),
-                    "{input:?}"
-                );
+                let own = TileInput {
+                    namespace: namespace.into(),
+                    ..card(state)
+                };
+                let buttons = in_both_places(own);
+                assert_eq!(buttons, (in_a_list, on_app_page), "{namespace} {state:?}");
             }
         }
     }

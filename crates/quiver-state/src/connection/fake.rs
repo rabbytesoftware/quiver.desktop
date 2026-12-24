@@ -7,19 +7,24 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
 use super::{Backend, ConnectionsSnapshot};
 use crate::domain::{local_connection, ConnectionConfig, ConnectionStatus, LOCAL_CONNECTION_ID};
+use crate::remote::AddressProblem;
 use crate::{Error, Result};
 
 type SnapshotFuture = Pin<Box<dyn Future<Output = Result<ConnectionsSnapshot>> + Send>>;
+type SwitchFuture = Pin<Box<dyn Future<Output = Result<()>> + Send>>;
+type SwitchFn = Arc<dyn Fn(String) -> SwitchFuture + Send + Sync>;
 type SnapshotFn = Arc<dyn Fn() -> SnapshotFuture + Send + Sync>;
 
 struct Inner {
     get_connections: SnapshotFn,
+    switch: Option<SwitchFn>,
     status: Vec<UnboundedSender<ConnectionStatus>>,
     changed: Vec<UnboundedSender<ConnectionsSnapshot>>,
     calls: Vec<String>,
+    refused_host: Option<String>,
+    problem: Option<AddressProblem>,
 }
 
-/// In-memory [`Backend`] for tests: a canned connection list, hand-emitted events, a call log.
 pub struct FakeBackend {
     inner: Mutex<Inner>,
 }
@@ -41,9 +46,12 @@ impl FakeBackend {
                 get_connections: Arc::new(|| {
                     Box::pin(async { Err(Error::Backend("unset".into())) })
                 }),
+                switch: None,
                 status: vec![],
                 changed: vec![],
                 calls: vec![],
+                refused_host: None,
+                problem: None,
             }),
         };
         fake.set_connections(snapshot);
@@ -52,6 +60,27 @@ impl FakeBackend {
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn refuse_the_certificate_of(
+        &self,
+        host: &str,
+    ) {
+        self.lock().refused_host = Some(host.to_owned());
+    }
+
+    pub fn set_problem(
+        &self,
+        problem: AddressProblem,
+    ) {
+        self.lock().problem = Some(problem);
+    }
+
+    fn trusted(&self) -> Result<()> {
+        match self.lock().refused_host.clone() {
+            Some(host) => Err(Error::Certificate { host }),
+            None => Ok(()),
+        }
     }
 
     pub fn set_connections(
@@ -64,7 +93,6 @@ impl FakeBackend {
         });
     }
 
-    /// Answers `get_connections` through a future, so a test can park it (race tests).
     pub fn set_get_connections<F, Fut>(
         &self,
         f: F,
@@ -73,6 +101,16 @@ impl FakeBackend {
         Fut: Future<Output = Result<ConnectionsSnapshot>> + Send + 'static,
     {
         self.lock().get_connections = Arc::new(move || Box::pin(f()));
+    }
+
+    pub fn answer_switches_with<F, Fut>(
+        &self,
+        answer: F,
+    ) where
+        F: Fn(String) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<()>> + Send + 'static,
+    {
+        self.lock().switch = Some(Arc::new(move |id| Box::pin(answer(id))));
     }
 
     pub fn fail_get_connections(&self) {
@@ -135,6 +173,10 @@ impl Backend for FakeBackend {
         rx
     }
 
+    fn problem(&self) -> Option<AddressProblem> {
+        self.lock().problem.clone()
+    }
+
     fn on_connections_changed(&self) -> UnboundedReceiver<ConnectionsSnapshot> {
         let (tx, rx) = unbounded_channel();
         self.lock().changed.push(tx);
@@ -148,9 +190,10 @@ impl Backend for FakeBackend {
     async fn check_remote_health(
         &self,
         url: &str,
-    ) -> Result<()> {
+    ) -> Result<String> {
         self.record(format!("check_remote_health {url}"));
-        Ok(())
+        self.trusted()?;
+        Ok(url.to_owned())
     }
 
     async fn add_connection(
@@ -160,6 +203,7 @@ impl Backend for FakeBackend {
         code: &str,
     ) -> Result<ConnectionConfig> {
         self.record(format!("add_connection {name} {url} {code}"));
+        self.trusted()?;
         Ok(ConnectionConfig {
             id: "new".into(),
             name: name.into(),
@@ -185,7 +229,11 @@ impl Backend for FakeBackend {
         id: &str,
     ) -> Result<()> {
         self.record(format!("switch_connection {id}"));
-        Ok(())
+        let answer = self.lock().switch.clone();
+        match answer {
+            Some(answer) => answer(id.to_owned()).await,
+            None => self.trusted(),
+        }
     }
 
     async fn rename_connection(

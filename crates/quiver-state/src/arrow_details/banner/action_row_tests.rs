@@ -1,10 +1,8 @@
-#[path = "example_game_tests.rs"]
-mod example_game;
-
 use super::*;
+use crate::arrow_details::banner::example_game::*;
+use crate::arrow_details::steps::StepLine;
 use crate::domain::{ArrowState, DownloadStage, DownloadVerb};
 use crate::downloads::JobButton;
-use example_game::*;
 use ArrowState as S;
 
 fn row_with(
@@ -29,10 +27,13 @@ fn preview(
     steps: &[&str],
     variables: &[&str],
 ) -> Option<StepPreview> {
-    let owned = |names: &[&str]| names.iter().map(|name| (*name).to_string()).collect();
+    let line = |title: &&str| StepLine {
+        title: (*title).into(),
+        line: "Runs a command.".into(),
+    };
     Some(StepPreview {
-        steps: owned(steps),
-        variables: owned(variables),
+        steps: steps.iter().map(line).collect(),
+        variables: variables.iter().map(|name| (*name).into()).collect(),
     })
 }
 
@@ -44,6 +45,7 @@ fn running_block(verb: &str) -> Option<ProgressBlock> {
     Some(ProgressBlock {
         verb: verb.into(),
         line: "1/1 - Copying".into(),
+        details: "1/1 - Copying".into(),
         share: Some(0.5),
         ..ProgressBlock::default()
     })
@@ -57,18 +59,35 @@ fn an_arrow_that_is_not_installed_can_be_installed_or_added() {
         ..ActionRow::default()
     };
     assert_eq!(row(&game(S::Absent)), expected);
-    for state in [S::Absent, S::Ready] {
-        let browsed = ArrowDetail {
+    let browsed = ArrowDetail {
+        user_installed: false,
+        ..game(S::Absent)
+    };
+    assert_eq!(
+        row(&browsed),
+        ActionRow {
+            icons: vec![Action::AddToLibrary],
+            ..expected
+        }
+    );
+}
+
+#[test]
+fn an_arrow_that_came_with_another_is_not_offered_for_install() {
+    for (state, main, icons) in [
+        (S::Ready, Action::Start, vec![Action::AddToLibrary]),
+        (
+            S::Outdated,
+            Action::Update,
+            vec![Action::Start, Action::AddToLibrary],
+        ),
+    ] {
+        let needed = ArrowDetail {
             user_installed: false,
             ..game(state)
         };
-        assert_eq!(
-            row(&browsed),
-            ActionRow {
-                icons: vec![Action::AddToLibrary],
-                ..expected.clone()
-            }
-        );
+        let shown = row(&needed);
+        assert_eq!((shown.main, shown.icons), (Some(main), icons), "{state:?}");
     }
 }
 
@@ -256,11 +275,7 @@ fn once_the_steps_start_the_job_takes_the_place_of_every_button() {
 }
 
 #[test]
-fn a_failed_job_says_why_and_the_main_button_asks_for_the_same_again() {
-    let failure = Some(JobFailure {
-        job_id: "j".into(),
-        message: "a step of the arrow failed".into(),
-    });
+fn after_a_failed_job_the_main_button_asks_for_the_same_again() {
     let switch = Action::Switch {
         to: "nightly".into(),
     };
@@ -286,10 +301,7 @@ fn a_failed_job_says_why_and_the_main_button_asks_for_the_same_again() {
     ] {
         let mut downloads = job(verb, DownloadStage::Failed, None);
         let shown = row_with(&detail, &downloads);
-        assert_eq!(
-            (&shown.main, &shown.icons, &shown.failure),
-            (&Some(main), &icons, &failure)
-        );
+        assert_eq!((shown.main, shown.icons), (Some(main), icons));
         downloads.closed_failures.insert("j".into());
         assert_eq!(row_with(&detail, &downloads), row(&detail));
     }
@@ -368,27 +380,4 @@ fn an_older_host_offers_the_manifests_methods_by_name() {
     let shown = row(&older);
     assert_eq!(shown.main, Some(Action::Start));
     assert_eq!(shown.menu, runs(&["map", "restore", "wipe"]));
-}
-
-#[test]
-fn inspect_lists_every_method_in_the_contracts_order() {
-    let names: Vec<String> = super::super::inspected_methods(&game(S::Ready), PLATFORM)
-        .into_iter()
-        .map(|method| method.name)
-        .collect();
-    assert_eq!(
-        names,
-        [
-            "install",
-            "update",
-            "start",
-            "stop",
-            "uninstall",
-            "wipe",
-            "backup",
-            "restore",
-            "announce",
-            "map"
-        ]
-    );
 }

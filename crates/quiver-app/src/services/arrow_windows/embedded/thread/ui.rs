@@ -7,7 +7,6 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 use super::PageThread;
 use crate::services::arrow_windows::embedded::page_job::PageJob;
 use crate::services::arrow_windows::embedded::pages::Pages;
-use crate::services::arrow_windows::embedded::ParentSlot;
 
 thread_local! {
     static PAGES: RefCell<Pages> = RefCell::new(Pages::default());
@@ -29,7 +28,6 @@ impl UiThread {
 
     pub fn pump(
         &self,
-        parent: ParentSlot,
         cx: &App,
     ) {
         let Some(mut inbox) = self.inbox.lock().ok().and_then(|mut inbox| inbox.take()) else {
@@ -37,8 +35,7 @@ impl UiThread {
         };
         cx.spawn(async move |_| {
             while let Some(job) = inbox.recv().await {
-                let parent = parent.lock().ok().and_then(|slot| slot.clone());
-                PAGES.with(|pages| pages.borrow_mut().run(job, parent.as_ref()));
+                PAGES.with(|pages| pages.borrow_mut().run(job));
             }
         })
         .detach();

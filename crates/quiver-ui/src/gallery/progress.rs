@@ -38,7 +38,7 @@ fn bar(
     name: &str,
     state: &'static str,
 ) -> DotBar {
-    let facts = [state, "24 MB/s", "1 min left", "118 MB/s on disk"];
+    let facts = [state, "24 MB/s", "1 min left"];
     DotBar::new(
         gid(format!("g-bar-{name}")),
         facts.map(Into::into).into(),

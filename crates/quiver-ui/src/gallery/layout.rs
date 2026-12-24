@@ -1,11 +1,8 @@
-//! Section and row scaffolding for the gallery pages.
-
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, App, FontWeight, SharedString};
 
 use crate::style::active_quiver::ActiveQuiver;
 
-/// A titled block of rows.
 pub fn section(
     title: &'static str,
     rows: Vec<AnyElement>,
@@ -28,7 +25,6 @@ pub fn section(
         .into_any_element()
 }
 
-/// A captioned horizontal row of demo items.
 pub fn row(
     caption: impl Into<SharedString>,
     items: Vec<AnyElement>,
@@ -51,7 +47,6 @@ pub fn row(
         .into_any_element()
 }
 
-/// Gallery ids are built at runtime; GPUI wants an `ElementId`.
 pub fn gid(name: String) -> gpui::ElementId {
     gpui::ElementId::Name(name.into())
 }

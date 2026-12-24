@@ -1,7 +1,9 @@
 mod actions;
 mod amounts;
+mod arrow_share;
 mod button;
 mod card;
+mod card_job;
 mod card_stage;
 mod facts;
 mod finished;
@@ -10,14 +12,17 @@ mod job_step;
 mod page;
 mod reorder;
 mod store;
+mod tile;
+mod words;
 
 pub use actions::DownloadActions;
 pub use amounts::{amounts, rate_text, share_of, size_text, time_left_text, Amounts};
 pub use button::{job_buttons, JobButton};
 pub use card::DownloadCard;
+pub use card_job::CardJob;
 pub use card_stage::{verb_label, CardStage};
 pub use facts::DownloadFacts;
-pub use finished::{FinishedDownload, FinishedResult};
+pub use finished::{Clock, FinishedDownload, FinishedResult};
 pub use host_downloads::HostDownloads;
 pub use job_step::JobStep;
 pub use page::{current_share, downloads_page, DownloadsPage};

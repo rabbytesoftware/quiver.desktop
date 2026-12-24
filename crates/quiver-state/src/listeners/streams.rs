@@ -60,6 +60,7 @@ struct Lifecycle {
 struct Inner {
     deps: ListenerDeps,
     generation: Arc<AtomicU64>,
+    turn: AtomicU64,
     lifecycle: Mutex<Lifecycle>,
 }
 
@@ -97,6 +98,7 @@ pub async fn setup_listeners(deps: ListenerDeps) -> Listeners {
     let inner = Arc::new(Inner {
         deps,
         generation: Arc::new(AtomicU64::new(0)),
+        turn: AtomicU64::new(0),
         lifecycle: Mutex::default(),
     });
     let looping = inner.clone();
@@ -123,6 +125,10 @@ impl Inner {
 
     fn generation(&self) -> u64 {
         self.generation.load(Ordering::SeqCst)
+    }
+
+    fn turn(&self) -> u64 {
+        self.turn.load(Ordering::SeqCst)
     }
 
     fn stop_streams(&self) {
@@ -162,7 +168,7 @@ impl Inner {
         status: ConnectionStatus,
     ) {
         if status == ConnectionStatus::Ready {
-            let generation = self.generation();
+            let (generation, turn) = (self.generation(), self.turn());
             self.spawn_announce();
             let this = self.clone();
             tokio::spawn(async move {
@@ -170,10 +176,13 @@ impl Inner {
                     log::error!("core-store: could not start the streams: {err}");
                     return;
                 }
-                this.set_ready_if_current(generation);
+                this.set_ready_if_current(turn);
             });
             return;
         }
+        self.turn.fetch_add(1, Ordering::SeqCst);
+        let problem = self.deps.backend.problem();
+        self.deps.status.set_problem(problem);
         self.deps.status.set_status(status);
         if status == ConnectionStatus::Starting {
             self.generation.fetch_add(1, Ordering::SeqCst);
@@ -184,9 +193,9 @@ impl Inner {
 
     fn set_ready_if_current(
         &self,
-        generation: u64,
+        turn: u64,
     ) {
-        if self.generation() == generation {
+        if self.turn() == turn {
             self.deps.status.set_status(ConnectionStatus::Ready);
         }
     }
@@ -205,7 +214,7 @@ impl Inner {
     }
 
     async fn adopt_running_core(self: &Arc<Self>) {
-        let generation = self.generation();
+        let (generation, turn) = (self.generation(), self.turn());
         if !self.deps.api.is_reachable().await {
             return;
         }
@@ -222,7 +231,7 @@ impl Inner {
         if let Err(err) = self.begin_streams(generation).await {
             log::error!("core-store: failed to adopt an already-running core: {err}");
         }
-        self.set_ready_if_current(generation);
+        self.set_ready_if_current(turn);
     }
 
     fn start_streams(

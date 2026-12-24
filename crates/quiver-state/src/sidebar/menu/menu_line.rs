@@ -1,4 +1,5 @@
 use super::{MenuCommand, MenuItem, MenuLabel};
+use crate::arrow_details::banner::Action;
 use crate::i18n::Key;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,6 +18,10 @@ impl MenuLine {
         Self::labelled(MenuLabel::Text(key), command)
     }
 
+    pub(super) fn acting(action: Action) -> Self {
+        Self::labelled(MenuLabel::Of(action.clone()), MenuCommand::Act(action))
+    }
+
     pub(super) fn labelled(
         label: MenuLabel,
         command: MenuCommand,
@@ -28,7 +33,7 @@ impl MenuLine {
         })
     }
 
-    pub(super) fn separated(groups: impl IntoIterator<Item = Vec<Self>>) -> Vec<Self> {
+    pub(crate) fn separated(groups: impl IntoIterator<Item = Vec<Self>>) -> Vec<Self> {
         let filled = groups.into_iter().filter(|group| !group.is_empty());
         filled
             .reduce(|mut lines, group| {

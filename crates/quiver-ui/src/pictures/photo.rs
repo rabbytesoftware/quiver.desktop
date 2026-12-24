@@ -10,7 +10,7 @@ use crate::pictures::rasters::raster_cache::RasterCache;
 #[derive(IntoElement)]
 pub struct Photo {
     source: Option<Resource>,
-    radius: f32,
+    corners: Corners<Pixels>,
     stand_in: Option<AnyElement>,
 }
 
@@ -22,16 +22,23 @@ impl Photo {
         };
         Self {
             source,
-            radius: 0.0,
+            corners: Corners::default(),
             stand_in: None,
         }
     }
 
     pub fn radius(
-        mut self,
+        self,
         radius: f32,
     ) -> Self {
-        self.radius = radius;
+        self.corners(Corners::all(px(radius)))
+    }
+
+    pub fn corners(
+        mut self,
+        corners: Corners<Pixels>,
+    ) -> Self {
+        self.corners = corners;
         self
     }
 
@@ -50,7 +57,7 @@ impl RenderOnce for Photo {
         _: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let radius = self.radius;
+        let corners = self.corners;
         let is_shown = self
             .source
             .as_ref()
@@ -64,7 +71,7 @@ impl RenderOnce for Photo {
                 },
                 move |bounds, picture, window, _| {
                     let Some(picture) = picture else { return };
-                    paint_exact(picture, bounds, radius, window);
+                    paint_exact(picture, bounds, corners, window);
                 },
             )
             .absolute()
@@ -85,7 +92,7 @@ impl RenderOnce for Photo {
 fn paint_exact(
     picture: Arc<RenderImage>,
     bounds: Bounds<Pixels>,
-    radius: f32,
+    corners: Corners<Pixels>,
     window: &mut Window,
 ) {
     let scale = window.scale_factor();
@@ -94,7 +101,7 @@ fn paint_exact(
         origin: bounds.origin.map(snapped),
         size: bounds.size.map(snapped),
     };
-    let corners = Corners::all(px(radius)).clamp_radii_for_quad_size(frame.size);
+    let corners = corners.clamp_radii_for_quad_size(frame.size);
     let painted = window.paint_image(frame, corners, picture, 0, false);
     if let Err(error) = painted {
         log::warn!("a picture could not be painted: {error}");

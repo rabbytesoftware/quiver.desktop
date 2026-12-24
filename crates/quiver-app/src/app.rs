@@ -6,6 +6,7 @@ use quiver_state::theme::ThemeMode;
 use crate::arrow_windows::{host_arrows, OwnWindows, OwnWindowsDeps};
 use crate::demo::route;
 use crate::model::AppModel;
+use crate::services::native_alert::NativeAlert;
 use crate::services::system_menu::NativeMenu;
 use crate::services::AppServices;
 use crate::window::{backing, open_main_window};
@@ -17,6 +18,7 @@ pub fn run(
 ) {
     let runtime = services.handle().clone();
     let _in_runtime = runtime.enter();
+    let _returns = services.watch_returns();
     let http = crate::services::http::ReqwestHttp::new(runtime.clone());
     Application::new()
         .with_assets(quiver_ui::assets())
@@ -38,6 +40,7 @@ fn launch(
     crate::fonts::load(cx);
     crate::menu::install(cx);
     quiver_ui::install_menu(cx, NativeMenu);
+    quiver_ui::install_alert(cx, NativeAlert);
     if model.read(cx).demo {
         model.update(cx, |model, _| wear_environment(model));
     }
@@ -59,6 +62,10 @@ fn open_windows(
     let _window = open_main_window(cx, backing);
     OwnWindows::install(OwnWindowsDeps::of(model, backing, cx), cx);
     host_arrows(model, cx);
+    model.update(cx, |model, cx| {
+        model.tell_what_was_unreadable(cx);
+        model.tell_every_unsaved_edit(cx);
+    });
     #[cfg(feature = "e2e-bridge")]
     if let Some(window) = _window {
         crate::e2e_bridge::attach(cx, window, model);
@@ -69,9 +76,16 @@ fn show_the_route_asked_for(
     model: &Entity<AppModel>,
     cx: &mut App,
 ) {
-    if let Some(route) = route::from_environment() {
-        model.update(cx, |model, cx| model.navigate(route, cx));
-    }
+    let Some(route) = route::from_environment() else {
+        return;
+    };
+    let dialog = route::dialog_from_environment();
+    model.update(cx, |model, cx| {
+        model.navigate(route.clone(), cx);
+        if let Some(arrow) = route.arrow_namespace().filter(|_| dialog.is_some()) {
+            model.open_arrow(arrow, dialog, cx);
+        }
+    });
 }
 
 fn wear_environment(model: &mut AppModel) {

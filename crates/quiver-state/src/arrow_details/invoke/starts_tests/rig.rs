@@ -101,6 +101,16 @@ impl Rig {
         self.api.route(Method::Get, PATH, detail);
     }
 
+    pub(super) fn is_not_installed(&self) {
+        self.change_detail(|detail| {
+            detail["state"] = json!("absent");
+            detail["user_installed"] = json!(true);
+            for field in ["installed_at", "active_run", "last_return"] {
+                detail[field] = Value::Null;
+            }
+        });
+    }
+
     pub(super) fn in_library(
         &self,
         state: ArrowState,

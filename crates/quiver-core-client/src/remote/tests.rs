@@ -1,21 +1,17 @@
+use super::probe::probe_within;
+use super::testing::{ok, TwoWayCore};
 use super::*;
+use crate::transport::http::test_authority::TestAuthority;
 use crate::transport::WsStream;
 use crate::Error;
 use ::http::{Request, Response};
 use std::result::Result;
 use std::time::Duration;
 
-/// A `Transport` double that answers every `request()` the same way, so
-/// `negotiate_version`'s fallback branches can be driven without a real
-/// peer. `open_ws` is never exercised by these tests, so it always errors.
 enum StubMode {
-    /// A response the peer actually sent — status + body.
     Status(u16, String),
-    /// The peer was never reached at all (dead host, dropped connection).
     Unreachable,
-    /// The peer accepted the connection and then said nothing, ever. This
-    /// is finding B's actual trigger, and the only mode whose request
-    /// cannot end on its own.
+    BadCertificate(u16),
     Stalls,
 }
 
@@ -65,6 +61,11 @@ impl Transport for StubTransport {
                 .body(body.clone().into_bytes())
                 .map_err(|e| Error::Protocol(e.to_string())),
             StubMode::Unreachable => Err(Error::Connect("connection refused".into())),
+            StubMode::BadCertificate(port) => Err(Error::Tls {
+                host: "127.0.0.1".into(),
+                port: *port,
+                reason: "refused".into(),
+            }),
             StubMode::Stalls => std::future::pending().await,
         }
     }
@@ -81,26 +82,21 @@ impl Transport for StubTransport {
 async fn negotiate_version_picks_supported() {
     let json = r#"{"success":true,"data":{"version":"1.0","build_id":"1","api":{"supported":["v0"],"latest":"v0","min_client_version":"1.0.0"}}}"#;
     let transport = StubTransport::ok(json);
-    let v = negotiate_version(&transport).await;
+    let v = negotiate_version(&transport).await.unwrap();
     assert_eq!(v, "v0");
 }
 
 #[tokio::test]
 async fn negotiate_version_falls_back_on_404() {
     let transport = StubTransport::not_found();
-    let v = negotiate_version(&transport).await;
+    let v = negotiate_version(&transport).await.unwrap();
     assert_eq!(v, "v0");
 }
 
-/// The case that fires when a user adds a connection to a dead host: the
-/// transport never reaches the peer at all (`Err(Error::Connect)`),
-/// which is a distinct code path from `not_found()`'s `Ok` with a 404
-/// status — both must land on the same "v0" fallback, but only this one
-/// exercises `negotiate_version`'s `Err(_) => return "v0"` arm.
 #[tokio::test]
 async fn negotiate_version_falls_back_when_the_peer_is_unreachable() {
     let transport = StubTransport::unreachable();
-    let v = negotiate_version(&transport).await;
+    let v = negotiate_version(&transport).await.unwrap();
     assert_eq!(v, "v0");
 }
 
@@ -127,25 +123,24 @@ async fn an_unreachable_peer_is_an_error() {
     assert!(probe_health(&StubTransport::unreachable()).await.is_err());
 }
 
-/// Finding B, at its source. A peer that accepts a connection and then
-/// stalls used to leave this call pending forever — and it ran under
-/// `ConnectionManager`'s write lock, so it took every `quiver://` request
-/// in the app with it. `HEALTH_TIMEOUT` is what ends it. Without the
-/// bound this test does not fail, it HANGS, so it is wrapped: a suite that
-/// never finishes is a worse signal than one that goes red.
 #[tokio::test]
 async fn a_stalled_peer_ends_at_the_health_deadline_rather_than_never() {
-    let err = tokio::time::timeout(
-        Duration::from_secs(5),
-        probe_health(&StubTransport::stalls()),
-    )
-    .await
-    .expect("the health probe must be bounded — an unbounded one wedges the app")
-    .unwrap_err();
-    assert!(
-        err.to_string().contains("timed out"),
-        "the failure must say the peer never answered; got {err:?}"
-    );
+    let answer = probe_within(&StubTransport::stalls(), Duration::ZERO).await;
+    let wanted = "health check failed: timed out after 0ms";
+    assert_eq!(answer.unwrap_err().to_string(), wanted);
+}
+
+#[tokio::test]
+async fn finding_out_about_a_certificate_has_a_limit_of_its_own() {
+    let _serialised = crate::SOCKET_TESTS.lock().await;
+    let stranger = TwoWayCore::start(&TestAuthority::new(), |_| ok("{}")).await;
+    let refused = StubTransport {
+        mode: StubMode::BadCertificate(stranger.port()),
+    };
+    let answer = probe_within(&refused, Duration::ZERO).await;
+    assert!(matches!(answer, Err(Error::Certificate { host }) if host == "127.0.0.1"));
+    let version = negotiate_version(&refused).await;
+    assert!(matches!(version, Err(Error::Certificate { .. })));
 }
 
 // ── Pairing-code redemption ───────────────────────────────────────────

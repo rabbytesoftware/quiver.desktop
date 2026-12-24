@@ -18,15 +18,20 @@ use crate::Result;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ArrowWindowsState {
     arrows: BTreeMap<Place, Hosted>,
+    asked: Vec<WindowCommand>,
 }
 
 fn opens_a_window(request: &StartRequest) -> bool {
     request.action.method() == Some(EXECUTE)
 }
 
+fn is_going_on(answer: &Result<StartAnswer>) -> bool {
+    matches!(answer, Ok(StartAnswer::Sent | StartAnswer::UnderWay))
+}
+
 impl ArrowWindowsState {
     pub fn is_empty(&self) -> bool {
-        self.arrows.is_empty()
+        self.arrows.is_empty() && self.asked.is_empty()
     }
 
     pub fn holds(
@@ -61,6 +66,9 @@ impl ArrowWindowsState {
         answer: &Result<StartAnswer>,
     ) {
         let place = Place::of(request);
+        if request.action == Action::Stop && !is_going_on(answer) {
+            return self.forget_closed(&place);
+        }
         let Some(hosted) = self
             .arrows
             .get_mut(&place)
@@ -77,25 +85,35 @@ impl ArrowWindowsState {
         }
     }
 
+    fn forget_closed(
+        &mut self,
+        place: &Place,
+    ) {
+        self.arrows
+            .retain(|held, hosted| held != place || hosted.phase != Phase::Closed);
+    }
+
     pub fn open_own_window(
         &mut self,
         host: &str,
         core: &CoreView,
         arrow: &str,
-    ) -> Option<WindowCommand> {
+    ) -> bool {
         let place = Place::new(host, arrow);
         if self
             .arrows
             .get(&place)
             .is_some_and(|hosted| hosted.has_window)
         {
-            return Some(WindowCommand::BringForward(arrow.into()));
+            self.asked.push(WindowCommand::BringForward(arrow.into()));
+            return true;
         }
         if !core.entry(arrow).is_some_and(answers) {
-            return None;
+            return false;
         }
         self.arrows.insert(place, Hosted::open());
-        Some(WindowCommand::Open(arrow.into()))
+        self.asked.push(WindowCommand::Open(arrow.into()));
+        true
     }
 
     pub fn follow(
@@ -103,11 +121,15 @@ impl ArrowWindowsState {
         host: &str,
         core: &CoreView,
     ) -> Vec<WindowCommand> {
-        let mut commands = self.leave_other_hosts(host);
+        let mut commands = std::mem::take(&mut self.asked);
+        commands.extend(self.leave_other_hosts(host));
         if *core == CoreView::Away {
             return commands;
         }
         self.arrows.retain(|place, hosted| {
+            if place.host != host {
+                return true;
+            }
             let after = hosted.after(core.entry(&place.arrow));
             commands.extend(hosted.command(&place.arrow, after.as_ref()));
             let is_kept = after.is_some();
@@ -124,7 +146,7 @@ impl ArrowWindowsState {
         let arrows = std::mem::take(&mut self.arrows);
         let (here, left): (BTreeMap<_, _>, BTreeMap<_, _>) = arrows
             .into_iter()
-            .partition(|(place, _)| place.host == host);
+            .partition(|(place, hosted)| place.host == host || hosted.waits_for_its_window());
         self.arrows = here;
         left.into_iter()
             .filter(|(_, hosted)| hosted.has_window)
@@ -142,6 +164,7 @@ impl ArrowWindowsState {
         let is_running = core
             .entry(arrow)
             .is_some_and(|entry| entry.state == ArrowState::Running);
+        let entry = core.entry(arrow);
         let Some(hosted) = self.arrows.get_mut(&place) else {
             return ClosedWindow::OnlyClosed;
         };
@@ -150,7 +173,7 @@ impl ArrowWindowsState {
             self.arrows.remove(&place);
             return ClosedWindow::OnlyClosed;
         }
-        hosted.lose_window();
+        hosted.lose_window(entry);
         ClosedWindow::StopArrow
     }
 

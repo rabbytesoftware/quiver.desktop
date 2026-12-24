@@ -175,6 +175,7 @@ jobs:
     - run: cargo machete
     - run: cargo xtask check-deps
     - run: cargo xtask check-layout
+    - run: cargo xtask check-ids
 
   # GPUI needs a Vulkan device (lavapipe) and a display for the rendering tests: Xvfb + Mesa software Vulkan,
   # as in the dev container.

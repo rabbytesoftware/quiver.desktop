@@ -1,18 +1,19 @@
 mod arrow_menu;
-mod arrow_menu_items;
+mod arrow_now;
 mod menu_command;
 mod menu_item;
 mod menu_label;
 mod menu_line;
+mod row_menu;
 
-use crate::arrow_details::{ArrowActionKind, ArrowFacts};
-use crate::domain::is_quiver_own_component;
+use crate::arrow_details::removal::{offered_removals, Removal};
+use crate::domain::{ArrowDetail, DownloadJob};
 use crate::i18n::en::{arrow, sidebar as text};
 use crate::settings::RemoteControl;
 use crate::shell::SidebarSide;
 
 pub use arrow_menu::ArrowMenu;
-pub use arrow_menu_items::{arrow_menu_items, ArrowMenuItem};
+pub use arrow_now::ArrowNow;
 pub use menu_command::MenuCommand;
 pub use menu_item::MenuItem;
 pub use menu_label::MenuLabel;
@@ -61,31 +62,34 @@ pub fn host_menu() -> Vec<MenuLine> {
     ]
 }
 
-pub fn drop_on_page_menu(facts: &ArrowFacts) -> Option<Vec<MenuLine>> {
-    if is_quiver_own_component(&facts.namespace) {
+fn removing(removal: Removal) -> MenuLine {
+    match removal {
+        Removal::Uninstall => MenuLine::named(text::MENU_UNINSTALL, MenuCommand::Uninstall),
+        Removal::RemoveFromLibrary => MenuLine::named(
+            arrow::ACTION_REMOVE_FROM_LIBRARY,
+            MenuCommand::RemoveFromLibrary,
+        ),
+    }
+}
+
+pub fn drop_on_page_menu(
+    detail: &ArrowDetail,
+    job: Option<&DownloadJob>,
+) -> Option<Vec<MenuLine>> {
+    let removals = offered_removals(detail, job);
+    if removals.is_empty() {
         return None;
     }
-    let mut lines = vec![
-        MenuLine::Heading(MenuLabel::Own(facts.name.clone())),
-        MenuLine::named(
-            arrow::ACTION_REMOVE_FROM_LIBRARY,
-            MenuCommand::Run(ArrowActionKind::RemoveFromLibrary),
-        ),
-    ];
-    if facts.state.is_installed() {
-        lines.push(MenuLine::named(
-            text::MENU_UNINSTALL,
-            MenuCommand::Run(ArrowActionKind::Uninstall),
-        ));
-    }
+    let mut lines = vec![MenuLine::Heading(MenuLabel::Own(detail.name.clone()))];
+    lines.extend(removals.into_iter().map(removing));
     Some(lines)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrow_details::facts::fixtures::installed;
-    use crate::arrow_details::RunState;
+    use crate::arrow_details::banner::example_game::game;
+    use crate::domain::ArrowState;
 
     fn sidebar_on_the_right(
         command: MenuCommand,
@@ -156,40 +160,19 @@ mod tests {
     }
 
     #[test]
-    fn a_row_dropped_on_the_page_can_leave_the_library_or_be_uninstalled() {
-        let heading = MenuLine::Heading(MenuLabel::Own("Caddy".into()));
+    fn a_row_dropped_on_the_page_offers_what_its_settings_offer() {
+        let heading = || MenuLine::Heading(MenuLabel::Own(game(ArrowState::Ready).name));
         let remove = MenuLine::named(
             arrow::ACTION_REMOVE_FROM_LIBRARY,
-            MenuCommand::Run(ArrowActionKind::RemoveFromLibrary),
+            MenuCommand::RemoveFromLibrary,
         );
-        let uninstall = MenuLine::named(
-            text::MENU_UNINSTALL,
-            MenuCommand::Run(ArrowActionKind::Uninstall),
-        );
-        let not_installed = vec![heading.clone(), remove.clone()];
-        let is_installed = vec![heading, remove, uninstall];
+        let uninstall = MenuLine::named(text::MENU_UNINSTALL, MenuCommand::Uninstall);
         for (state, expected) in [
-            (RunState::Absent, &not_installed),
-            (RunState::Installing, &not_installed),
-            (RunState::Removed, &not_installed),
-            (RunState::Ready, &is_installed),
+            (ArrowState::Absent, Some(vec![heading(), remove])),
+            (ArrowState::Ready, Some(vec![heading(), uninstall])),
+            (ArrowState::Running, None),
         ] {
-            let menu = drop_on_page_menu(&installed(state));
-            assert_eq!(menu.as_ref(), Some(expected), "{state:?}");
-        }
-    }
-
-    #[test]
-    fn quivers_own_arrows_have_no_menu_when_dropped_on_the_page() {
-        for namespace in [
-            "github.com/rabbytesoftware/quiver.desktop@stable",
-            "github.com/rabbytesoftware/quiver.core@stable",
-        ] {
-            let own = ArrowFacts {
-                namespace: namespace.into(),
-                ..installed(RunState::Ready)
-            };
-            assert_eq!(drop_on_page_menu(&own), None, "{namespace}");
+            assert_eq!(drop_on_page_menu(&game(state), None), expected, "{state:?}");
         }
     }
 }

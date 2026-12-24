@@ -1,6 +1,3 @@
-//! What the box can observe about an arrow app from outside both processes: the OS's TCP listeners, the daemon's
-//! run directory, the `/v0/ui` proxy with chosen headers, and the X windows the helper opens.
-
 use std::collections::BTreeSet;
 use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::path::Path;
@@ -12,7 +9,9 @@ use tokio::net::UnixStream;
 use super::daemon::enc;
 use super::home::Home;
 
-/// Every TCP listener (`/proc/net/tcp[6]`, state 0A), as `local-address-hex:port-hex`.
+const PAGE_AT_LEAST: i32 = 50;
+const ONE_DEEPER: usize = 3;
+
 pub fn tcp_listeners() -> BTreeSet<String> {
     ["/proc/net/tcp", "/proc/net/tcp6"]
         .iter()
@@ -32,7 +31,6 @@ pub fn tcp_listeners() -> BTreeSet<String> {
         .collect()
 }
 
-/// The first 12 hex digits of the sha256 of the namespace: the name of the arrow's socket in the run directory.
 pub fn socket_name(identity: &str) -> String {
     let out = Command::new("sh")
         .arg("-c")
@@ -44,7 +42,6 @@ pub fn socket_name(identity: &str) -> String {
     format!("{}.sock", String::from_utf8_lossy(&out.stdout).trim())
 }
 
-/// `(mode, socket file names)` of `<QUIVER_HOME>/run`.
 pub fn run_dir(home: &Home) -> (u32, Vec<String>) {
     let dir = home.quiver().join("run");
     let mode = std::fs::metadata(&dir)
@@ -61,7 +58,6 @@ pub fn run_dir(home: &Home) -> (u32, Vec<String>) {
     (mode, sockets)
 }
 
-/// One request to `/v0/ui/<identity><rest>` on the daemon's socket with exactly these extra headers.
 pub async fn ui_request(
     socket: &Path,
     identity: &str,
@@ -90,93 +86,91 @@ pub async fn ui_request(
     (status, body.to_string())
 }
 
-/// A window's rectangle on the display.
-#[derive(Debug, Clone, Copy)]
-pub struct PageRect {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rect {
     pub x: i32,
     pub y: i32,
     pub width: i32,
     pub height: i32,
 }
 
-/// The main window's position on the display and the mapped windows directly inside it that are big enough to
-/// be a page (the arrow apps' webviews are child windows of the main window).
-#[derive(Debug)]
-pub struct PageWindows {
-    pub main_x: i32,
-    pub main_y: i32,
-    pub pages: Vec<PageRect>,
+impl Rect {
+    fn parse(
+        size: &str,
+        place: &str,
+    ) -> Option<Self> {
+        let (width, height) = size.split_once('+')?.0.split_once('x')?;
+        let (x, y) = place.trim_start_matches('+').split_once('+')?;
+        Some(Self {
+            x: x.parse().ok()?,
+            y: y.parse().ok()?,
+            width: width.parse().ok()?,
+            height: height.parse().ok()?,
+        })
+    }
 }
 
-/// Reads the X window tree (`xwininfo -root -tree`). Lines look like
-/// `     0x400003 "Quiver": ("quiver" "Quiver")  1200x800+0+0  +10+30`: id, name, class, size and position
-/// inside the parent, and the position on the display. Children are indented deeper than their parent.
-pub fn page_windows() -> PageWindows {
+struct TreeLine<'a> {
+    depth: usize,
+    id: &'a str,
+    title: Option<&'a str>,
+    rect: Rect,
+}
+
+impl<'a> TreeLine<'a> {
+    fn parse(line: &'a str) -> Option<Self> {
+        let (id, rest) = line.trim().split_once(' ')?;
+        if !id.starts_with("0x") {
+            return None;
+        }
+        let mut geometry = rest.split_whitespace().rev();
+        let (place, size) = (geometry.next()?, geometry.next()?);
+        Some(Self {
+            depth: line.len() - line.trim_start().len(),
+            id,
+            title: rest.trim_start().strip_prefix('"').and_then(|rest| {
+                let (title, _) = rest.split_once('"')?;
+                Some(title)
+            }),
+            rect: Rect::parse(size, place)?,
+        })
+    }
+
+    fn can_be_a_page(&self) -> bool {
+        self.rect.width >= PAGE_AT_LEAST && self.rect.height >= PAGE_AT_LEAST
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TitledWindow {
+    pub rect: Rect,
+    pub pages: Vec<Rect>,
+}
+
+fn is_viewable(id: &str) -> bool {
+    Command::new("xwininfo")
+        .args(["-id", id])
+        .output()
+        .is_ok_and(|out| String::from_utf8_lossy(&out.stdout).contains("IsViewable"))
+}
+
+pub fn window_titled(title: &str) -> Option<TitledWindow> {
     let out = Command::new("xwininfo")
         .args(["-root", "-tree"])
         .output()
         .expect("run xwininfo");
-    let text = String::from_utf8_lossy(&out.stdout).into_owned();
-    let mut seen = PageWindows {
-        main_x: 0,
-        main_y: 0,
-        pages: Vec::new(),
-    };
-    let mut main_indent = None;
-    for line in text.lines() {
-        let indent = line.len() - line.trim_start().len();
-        let Some((id, rest)) = line.trim().split_once(' ') else {
-            continue;
-        };
-        if !id.starts_with("0x") {
-            continue;
-        }
-        let mut geometry = rest.split_whitespace().rev();
-        let (Some(absolute), Some(size)) = (geometry.next(), geometry.next()) else {
-            continue;
-        };
-        let parse = |s: &str| -> Option<(i32, i32, i32, i32)> {
-            let (wh, pos) = s.split_once('+')?;
-            let (w, h) = wh.split_once('x')?;
-            let (x, y) = pos.split_once('+')?;
-            Some((
-                x.parse().ok()?,
-                y.parse().ok()?,
-                w.parse().ok()?,
-                h.parse().ok()?,
-            ))
-        };
-        let Some((_, _, width, height)) = parse(size) else {
-            continue;
-        };
-        let Some((ax, ay, _, _)) = parse(&format!("0x0+{}", absolute.trim_start_matches('+')))
-        else {
-            continue;
-        };
-        match main_indent {
-            None if rest.contains("\"Quiver\"") && width >= 600 => {
-                main_indent = Some(indent);
-                seen.main_x = ax;
-                seen.main_y = ay;
-            }
-            Some(main) if indent <= main => main_indent = None,
-            Some(main) if indent == main + 3 && width >= 50 && height >= 50 => {
-                let viewable = Command::new("xwininfo")
-                    .args(["-id", id])
-                    .output()
-                    .map(|o| String::from_utf8_lossy(&o.stdout).contains("IsViewable"))
-                    .unwrap_or(false);
-                if viewable {
-                    seen.pages.push(PageRect {
-                        x: ax,
-                        y: ay,
-                        width,
-                        height,
-                    });
-                }
-            }
-            _ => {}
-        }
-    }
-    seen
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mut lines = text.lines().filter_map(TreeLine::parse);
+    let window = lines
+        .find(|line| line.title == Some(title) && line.can_be_a_page() && is_viewable(line.id))?;
+    let pages = lines
+        .take_while(|line| line.depth > window.depth)
+        .filter(|line| line.depth == window.depth + ONE_DEEPER)
+        .filter(|line| line.can_be_a_page() && is_viewable(line.id))
+        .map(|line| line.rect)
+        .collect();
+    Some(TitledWindow {
+        rect: window.rect,
+        pages,
+    })
 }

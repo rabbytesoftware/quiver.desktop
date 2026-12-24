@@ -44,14 +44,7 @@ impl Marks {
         &self,
         host_platform: Option<&str>,
     ) -> Vec<PlatformMark> {
-        PlatformFamily::ALL
-            .into_iter()
-            .filter(|family| self.compatible_os.iter().any(|os| family.builds(os)))
-            .map(|family| PlatformMark {
-                family,
-                is_host: host_platform.is_some_and(|platform| family.builds(platform)),
-            })
-            .collect()
+        PlatformMark::all_of(&self.compatible_os, host_platform)
     }
 
     pub fn corner(

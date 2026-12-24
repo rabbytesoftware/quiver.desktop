@@ -4,7 +4,8 @@
 
 use crate::arrow_details::channel::ChannelFacts;
 use crate::arrow_details::invoke::ActionFailure;
-use crate::arrow_details::status::{ArrowProblem, RunState};
+use crate::arrow_details::run_failure::reason_of;
+use crate::domain::{ArrowState, LastReturn};
 
 /// quiver.core's own release channels (`GET /v0/arrow/<core>/channels`).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -88,12 +89,12 @@ pub struct CoreUpdateRows {
 pub struct CoreUpdateInput<'a> {
     pub resolved_ref: &'a str,
     pub available_ref: Option<&'a str>,
-    pub state: RunState,
+    pub state: ArrowState,
     pub update_pending: bool,
     pub recheck_pending: bool,
     pub update_error: Option<&'a ActionFailure>,
     pub recheck_error: Option<&'a ActionFailure>,
-    pub problem: Option<&'a ArrowProblem>,
+    pub failed_run: Option<&'a LastReturn>,
 }
 
 /// `stable-26.5.91` and `v26.5.91` (or a tag that ends the resolved ref) name the same release.
@@ -119,15 +120,13 @@ fn what_failed<'a>(input: &CoreUpdateInput<'a>) -> Option<(CoreUpdateStep, &'a A
 fn note(
     failure: Option<&ActionFailure>,
     is_updating: bool,
-    problem: Option<&ArrowProblem>,
+    failed_run: Option<&LastReturn>,
 ) -> CoreUpdateNote {
-    match (failure, is_updating, problem) {
+    match (failure, is_updating, failed_run) {
         (Some(failure), ..) => CoreUpdateNote::Failure(failure.message.clone()),
         (None, true, _) => CoreUpdateNote::Restarts,
-        (None, false, Some(ArrowProblem::Failed { detail })) => {
-            CoreUpdateNote::FailedRun(detail.clone())
-        }
-        (None, false, _) => CoreUpdateNote::None,
+        (None, false, Some(run)) => CoreUpdateNote::FailedRun(reason_of(run)),
+        (None, false, None) => CoreUpdateNote::None,
     }
 }
 
@@ -135,12 +134,12 @@ pub fn build_core_update(input: &CoreUpdateInput<'_>) -> CoreUpdateRows {
     let available = input
         .available_ref
         .filter(|available| !same_release(available, input.resolved_ref));
-    let is_updating = input.state == RunState::Updating || input.update_pending;
+    let is_updating = input.state == ArrowState::Updating || input.update_pending;
     let failed = what_failed(input);
     CoreUpdateRows {
         installed: (!input.resolved_ref.is_empty()).then(|| input.resolved_ref.to_owned()),
         available: available.map(str::to_owned),
-        note: note(failed.map(|(_, err)| err), is_updating, input.problem),
+        note: note(failed.map(|(_, err)| err), is_updating, input.failed_run),
         retry: failed
             .filter(|(_, err)| is_retryable(err))
             .map(|(step, _)| step),
@@ -153,17 +152,18 @@ pub fn build_core_update(input: &CoreUpdateInput<'_>) -> CoreUpdateRows {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::{example_steps, Outcome, StepStatus};
 
     fn input() -> CoreUpdateInput<'static> {
         CoreUpdateInput {
             resolved_ref: "stable-26.5",
             available_ref: None,
-            state: RunState::Ready,
+            state: ArrowState::Ready,
             update_pending: false,
             recheck_pending: false,
             update_error: None,
             recheck_error: None,
-            problem: None,
+            failed_run: None,
         }
     }
 
@@ -221,7 +221,7 @@ mod tests {
     fn while_updating_the_controls_lock_and_the_note_says_it_restarts() {
         for i in [
             CoreUpdateInput {
-                state: RunState::Updating,
+                state: ArrowState::Updating,
                 ..input()
             },
             CoreUpdateInput {
@@ -257,17 +257,21 @@ mod tests {
 
     #[test]
     fn a_failed_run_is_reported_when_nothing_else_is_going_on() {
-        let problem = ArrowProblem::Failed {
-            detail: Some("exit 1".into()),
+        let mut steps = example_steps(&[StepStatus::Failed]);
+        steps[0].error = Some("exit 1".into());
+        let failed = LastReturn {
+            outcome: Outcome::Failed,
+            steps,
+            ..LastReturn::default()
         };
         let rows = build_core_update(&CoreUpdateInput {
-            problem: Some(&problem),
+            failed_run: Some(&failed),
             ..input()
         });
         assert_eq!(rows.note, CoreUpdateNote::FailedRun(Some("exit 1".into())));
         let updating = CoreUpdateInput {
-            problem: Some(&problem),
-            state: RunState::Updating,
+            failed_run: Some(&failed),
+            state: ArrowState::Updating,
             ..input()
         };
         assert_eq!(build_core_update(&updating).note, CoreUpdateNote::Restarts);

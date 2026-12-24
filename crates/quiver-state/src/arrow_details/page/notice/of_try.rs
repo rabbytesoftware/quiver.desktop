@@ -1,0 +1,71 @@
+use super::because::because;
+use super::{NoticeAction, NoticeSource, PageNotice};
+use crate::arrow_details::platform::platform_name;
+use crate::arrow_details::release_variables::release_error_message_key;
+use crate::arrow_details::tries::{FailedTry, Tried, TryFailure};
+use crate::arrow_details::variable_form::FieldError;
+use crate::i18n::en::arrow_page::{failed_tries, page};
+use crate::i18n::{Params, Translator};
+
+const NEXT: &str = ", ";
+
+fn fields_line(fields: &[(String, FieldError)]) -> String {
+    let lines: Vec<String> = fields
+        .iter()
+        .map(|(name, error)| format!("{name}: {}", error.message()))
+        .collect();
+    lines.join(NEXT)
+}
+
+fn stays_line(
+    extensions: &[String],
+    message: &str,
+    tr: &Translator,
+) -> String {
+    let named = Params::new().with("extensions", extensions.join(NEXT));
+    let line = tr.t_with(failed_tries::EXTENSION_STAYS, &named);
+    because(line, Some(message.into()), tr)
+}
+
+fn reason(
+    failure: &TryFailure,
+    tr: &Translator,
+) -> String {
+    match failure {
+        TryFailure::Refused(message) => message.clone(),
+        TryFailure::ExtensionStays {
+            extensions,
+            message,
+        } => stays_line(extensions, message, tr),
+        TryFailure::OtherPlatform(platform) => tr.t_with(
+            page::OTHER_PLATFORM,
+            &Params::new().with("platform", platform_name(platform)),
+        ),
+        TryFailure::FixValues(fields) => fields_line(fields),
+        TryFailure::ReleaseFailed(failure) => tr.t(release_error_message_key(failure.kind.wire())),
+    }
+}
+
+fn action(failed: &FailedTry) -> Option<NoticeAction> {
+    match (&failed.failure, &failed.tried) {
+        (TryFailure::OtherPlatform(_), Tried::Action(action)) => Some(NoticeAction::Anyway {
+            action: action.clone(),
+            arrow: failed.acts_on.clone(),
+        }),
+        (TryFailure::FixValues(_), _) => Some(NoticeAction::Configure),
+        _ => None,
+    }
+}
+
+pub(super) fn of_try(
+    failed: &FailedTry,
+    name: &str,
+    tr: &Translator,
+) -> PageNotice {
+    let reason = reason(&failed.failure, tr);
+    PageNotice {
+        line: because(failed.tried.failed_line(name, tr), Some(reason), tr),
+        source: NoticeSource::Try,
+        action: action(failed),
+    }
+}

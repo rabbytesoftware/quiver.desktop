@@ -10,8 +10,6 @@ pub struct WindowSpec {
     pub macos_overlay_titlebar: bool,
 }
 
-pub const TITLEBAR_ROW: f32 = 34.;
-
 impl WindowSpec {
     pub fn overlay_titlebar(&self) -> bool {
         cfg!(target_os = "macos") && self.macos_overlay_titlebar

@@ -18,6 +18,7 @@ pub struct OwnWindowsDeps {
     pub pages: Option<Arc<EmbeddedPages>>,
     pub store: Arc<dyn KeyValueStore>,
     pub backing: Backing,
+    pub on_shown: Rc<dyn Fn()>,
     pub expect_window: Rc<dyn Fn() -> FindParent>,
     pub wait_for_page_to_go: Rc<dyn Fn()>,
     pub closed_by_person: ArrowClosed,
@@ -36,6 +37,7 @@ impl OwnWindowsDeps {
             pages: services.pages.clone(),
             store: services.key_value.clone(),
             backing,
+            on_shown: services.on_shown(),
             expect_window: Rc::new(|| {
                 let arrival = Arrival::expected();
                 Box::new(move |window| arrival.of(window))

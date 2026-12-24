@@ -38,6 +38,17 @@ fn from_manifest(
     methods
 }
 
+pub fn available_methods(
+    detail: &ArrowDetail,
+    platform: &str,
+) -> Vec<String> {
+    custom_methods(detail, platform)
+        .into_iter()
+        .filter(|method| method.is_available_in(detail.state))
+        .map(|method| method.name)
+        .collect()
+}
+
 pub fn custom_methods(
     detail: &ArrowDetail,
     platform: &str,

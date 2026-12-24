@@ -59,6 +59,13 @@ impl ApiError {
         Self::new(message, 0)
     }
 
+    pub fn without_what_core_said(&self) -> String {
+        match self.status {
+            0 => self.message.clone(),
+            status => format!("quiver.core answered {status}"),
+        }
+    }
+
     pub fn is_not_found(&self) -> bool {
         self.status == 404
     }

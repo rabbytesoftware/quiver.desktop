@@ -1,6 +1,5 @@
 use std::time::Instant;
 
-use gpui::AnyWindowHandle;
 use quiver_arrow_host::{ProtocolRequest, WindowToHost};
 use quiver_platform::links::{LinkRule, LinkTarget};
 #[cfg(target_os = "macos")]
@@ -10,7 +9,7 @@ use wry::http::Request;
 use super::pace::Pace;
 use super::reply::PageReply;
 use super::waiting::Waiting;
-use super::{PageHome, PageWork};
+use super::PageWork;
 use crate::services::arrow_windows::embedded::asks::PageAsk;
 use crate::services::arrow_windows::embedded::page_job::PageJob;
 
@@ -122,18 +121,9 @@ impl PageGate {
     #[cfg_attr(target_os = "macos", expect(dead_code))]
     pub fn presses(
         &self,
-        window: AnyWindowHandle,
         chord: &'static str,
     ) {
-        self.asks(PageAsk::Press(window, chord));
-    }
-
-    #[cfg_attr(target_os = "macos", expect(dead_code))]
-    pub fn own_window(&self) -> Option<AnyWindowHandle> {
-        match &self.work.home {
-            PageHome::MainWindow => None,
-            PageHome::Own(parent) => Some(parent.window()),
-        }
+        self.asks(PageAsk::Press(self.work.parent.window(), chord));
     }
 
     fn asks(
@@ -171,6 +161,7 @@ mod tests {
     use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
     use super::*;
+    use crate::services::arrow_windows::embedded::parent::ParentHandle;
     use crate::services::arrow_windows::embedded::thread::FakeThread;
 
     const PAGE: &str = "arrow-app://0123abcd.localhost/";
@@ -192,7 +183,7 @@ mod tests {
             let work = PageWork {
                 id: ID,
                 url: PAGE.to_owned(),
-                home: PageHome::MainWindow,
+                parent: ParentHandle::nowhere(),
                 speaker: PageSpeaker::default(),
                 places: Default::default(),
                 events: sent,
@@ -308,6 +299,14 @@ mod tests {
             body: b"hello".to_vec(),
         };
         assert_eq!(setup.events(), [WindowToHost::ProtocolRequest(wanted)]);
+    }
+
+    #[test]
+    fn a_shortcut_is_pressed_in_the_window_of_the_page() {
+        let mut setup = Setup::new();
+        setup.gate.presses("ctrl-w");
+        let window = ParentHandle::nowhere().window();
+        assert!(setup.asked() == [PageAsk::Press(window, "ctrl-w")]);
     }
 
     #[test]

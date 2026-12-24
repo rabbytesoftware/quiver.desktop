@@ -44,6 +44,26 @@ impl DownloadStore {
             .read(|hosts| hosts.get(host).cloned().unwrap_or_default())
     }
 
+    pub fn arrow_share(
+        &self,
+        host: &str,
+        namespace: &str,
+    ) -> Option<f32> {
+        self.store
+            .read(|hosts| hosts.get(host)?.arrow_share(namespace))
+    }
+
+    pub fn read<T>(
+        &self,
+        host: &str,
+        read: impl FnOnce(&HostDownloads) -> T,
+    ) -> T {
+        self.store.read(|hosts| match hosts.get(host) {
+            Some(downloads) => read(downloads),
+            None => read(&HostDownloads::default()),
+        })
+    }
+
     fn change(
         &self,
         host: &str,
