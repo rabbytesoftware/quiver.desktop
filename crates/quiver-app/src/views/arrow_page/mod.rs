@@ -1,3 +1,5 @@
+mod art;
+mod dialog_header;
 mod extensions;
 mod hero;
 mod icon;
@@ -26,7 +28,6 @@ use self::overview::Readme;
 use self::shown_arrow::ShownArrow;
 use crate::model::AppModel;
 use crate::views::grid_page::{back_link, content_width, page, placeholders};
-use crate::views::measured_banner::MeasuredBanner;
 
 const SCREEN: &str = "arrow";
 const HERO_ABOVE: f32 = 14.0;
@@ -39,7 +40,6 @@ const PLACEHOLDERS: usize = 4;
 pub struct ArrowPageView {
     app: Entity<AppModel>,
     arrow: Entity<ShownArrow>,
-    banner: Entity<MeasuredBanner>,
     extensions: Entity<Extensions>,
     preview: OpenPreview,
     readme: Readme,
@@ -55,7 +55,7 @@ impl ArrowPageView {
     ) -> Self {
         let shown = app.clone();
         let arrow = cx.new(|cx| ShownArrow::new(shown, namespace, cx));
-        let banner = cx.new(|_| MeasuredBanner::default());
+        let banner = arrow.read(cx).banner().clone();
         let extensions = cx.new(|cx| Extensions::new(app.clone(), arrow.clone(), window, cx));
         let following = [
             cx.observe(&arrow, |view, _, cx| view.refresh(cx)),
@@ -65,7 +65,6 @@ impl ArrowPageView {
         let mut view = Self {
             app,
             arrow,
-            banner,
             extensions,
             preview: OpenPreview::new(cx.focus_handle()),
             readme: Readme::default(),

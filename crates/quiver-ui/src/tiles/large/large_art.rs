@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, relative, white, App, Div, Window};
+use gpui::{div, px, relative, white, App, Corners, Div, Pixels, Window};
 use quiver_theme::{DrawnTone, Oklch};
 
 use crate::pictures::photo::Photo;
@@ -22,12 +22,15 @@ const MARK_CHROMA: f32 = 0.17;
 const MIDDLE: f32 = 0.5;
 
 #[derive(IntoElement)]
-pub(crate) struct LargeArt(pub TileArt);
+pub(crate) struct LargeArt {
+    pub art: TileArt,
+    pub corners: Corners<Pixels>,
+}
 
 impl LargeArt {
     fn mark(&self) -> Div {
-        let ink = hsla(Oklch::new(MARK_LIGHTNESS, MARK_CHROMA, self.0.hue).to_color());
-        let letter = art_text::letter(self.0.letter.clone(), MARK_TEXT, MARK_TRACKING, ink);
+        let ink = hsla(Oklch::new(MARK_LIGHTNESS, MARK_CHROMA, self.art.hue).to_color());
+        let letter = art_text::letter(self.art.letter.clone(), MARK_TEXT, MARK_TRACKING, ink);
         let drawn = div()
             .size_full()
             .flex()
@@ -35,7 +38,7 @@ impl LargeArt {
             .justify_center()
             .bg(white().opacity(MARK_OPACITY))
             .child(letter);
-        let icon = self.0.icon.clone();
+        let icon = self.art.icon.clone();
         let square = div()
             .absolute()
             .left(relative(MIDDLE))
@@ -54,10 +57,14 @@ impl LargeArt {
         tone: DrawnTone,
     ) -> Div {
         let ink = white().opacity(GHOST_OPACITY);
-        let ghost = art_text::letter(self.0.letter.clone(), GHOST_TEXT, GHOST_TRACKING, ink);
+        let ghost = art_text::letter(self.art.letter.clone(), GHOST_TEXT, GHOST_TRACKING, ink);
         filling()
             .debug_selector(|| "large-art-drawn".into())
-            .bg(hsla(tone.of_hue(self.0.hue)))
+            .rounded_tl(self.corners.top_left)
+            .rounded_tr(self.corners.top_right)
+            .rounded_br(self.corners.bottom_right)
+            .rounded_bl(self.corners.bottom_left)
+            .bg(hsla(tone.of_hue(self.art.hue)))
             .child(
                 div()
                     .absolute()
@@ -76,10 +83,10 @@ impl RenderOnce for LargeArt {
         cx: &mut App,
     ) -> impl IntoElement {
         let drawn = self.drawn(cx.quiver().drawn);
-        let Some(url) = self.0.banner.clone() else {
+        let Some(url) = self.art.banner.clone() else {
             return drawn;
         };
-        filling().child(Photo::new(url).stand_in(drawn))
+        filling().child(Photo::new(url).corners(self.corners).stand_in(drawn))
     }
 }
 

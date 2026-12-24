@@ -34,9 +34,6 @@ impl ArrowPageView {
         let arrow = self.arrow.read(cx);
         let asked = arrow.asked().to_owned();
         let hero = arrow.page().map(|page| page.hero.clone());
-        let banner = hero.as_ref().and_then(|hero| hero.banner.clone());
-        self.banner
-            .update(cx, |shown, cx| shown.follow(banner.as_deref(), cx));
         let Some(hero) = hero else {
             return;
         };

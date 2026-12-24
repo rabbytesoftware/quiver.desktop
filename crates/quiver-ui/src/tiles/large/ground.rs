@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, linear_color_stop, linear_gradient, relative, white, Div};
+use gpui::{div, linear_color_stop, linear_gradient, px, relative, white, Div};
 use quiver_theme::art::{Side, Surface};
 use quiver_theme::Color;
 
@@ -13,6 +13,7 @@ pub(super) fn ground(
     surface: Option<&Surface>,
     is_drawn: bool,
     fit: LargeCardFit,
+    corner: f32,
     palette: &Palette,
 ) -> Div {
     let whole = div()
@@ -20,6 +21,7 @@ pub(super) fn ground(
         .top_0()
         .left_0()
         .size_full()
+        .rounded_t(px(corner))
         .bg(palette.block);
     let Some(surface) = surface else {
         let dots = || DotPattern::Art.in_color(white().opacity(DOT_OPACITY));
@@ -30,11 +32,14 @@ pub(super) fn ground(
     }
     match surface.side() {
         Side::Flat(color) => whole.bg(hsla(color)),
-        Side::Gradient(samples) => whole.bg(hsla(samples[0])).children(bands(&samples)),
+        Side::Gradient(samples) => whole.bg(hsla(samples[0])).children(bands(&samples, corner)),
     }
 }
 
-fn bands(samples: &[Color]) -> Vec<Div> {
+fn bands(
+    samples: &[Color],
+    corner: f32,
+) -> Vec<Div> {
     let steps = samples.len().saturating_sub(1).max(1) as f32;
     let pairs = samples.windows(2).enumerate();
     pairs
@@ -50,6 +55,7 @@ fn bands(samples: &[Color]) -> Vec<Div> {
                 .w_full()
                 .top(relative(index as f32 / steps))
                 .h(relative(1.0 / steps))
+                .when(index == 0, |band| band.rounded_t(px(corner)))
                 .bg(shade)
         })
         .collect()

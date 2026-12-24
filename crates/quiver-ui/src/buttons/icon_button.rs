@@ -182,7 +182,9 @@ impl RenderOnce for IconButton {
         let element = match self.look {
             IconButtonLook::Banner(..) => plate.under(element),
             IconButtonLook::Corner => plate.on(element).shadow(elevation::corner_action()),
-            IconButtonLook::Header | IconButtonLook::Dialog => plate.on(element),
+            IconButtonLook::Header | IconButtonLook::Dialog | IconButtonLook::Art => {
+                plate.on(element)
+            }
         };
         element
             .child(Icon::new(self.icon).size(shape.icon))

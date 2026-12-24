@@ -276,3 +276,12 @@ async fn it_closes_when_another_host_is_shown(cx: &mut TestAppContext) {
     })
     .await;
 }
+
+#[gpui::test]
+async fn the_cross_on_the_art_closes_it(cx: &mut TestAppContext) {
+    let mut rig = shown(&ALONE, json!({}), cx).await;
+    turn_to(&mut rig, SettingsSection::General);
+    assert!(is_open(&rig));
+    press(rig.window, CLOSE);
+    assert!(!is_open(&rig));
+}

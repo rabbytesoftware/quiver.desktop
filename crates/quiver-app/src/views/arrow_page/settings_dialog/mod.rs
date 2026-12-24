@@ -23,13 +23,16 @@ use quiver_ui::{ActiveQuiver, Dialog, Palette, ScrollArea};
 use self::general::GeneralFacts;
 use self::variables::VariablesSection;
 use self::version::VersionSection;
+use super::dialog_header::dialog_header;
 use super::shown_arrow::ShownArrow;
 use crate::bridge::{follow_store, spawn_action};
 use crate::model::AppModel;
 
 pub const SETTINGS: &str = "arrow.settings";
 const BODY: &str = "arrow.settings.body";
+const CLOSE: &str = "arrow.settings.close";
 const WIDTH: f32 = 820.0;
+const ART_WIDTH: f32 = 240.0;
 const HEIGHT: f32 = 540.0;
 const BODY_PADDING_X: f32 = 28.0;
 const BODY_ABOVE: f32 = 8.0;
@@ -42,7 +45,7 @@ pub struct SettingsDialog {
     usage: Option<Usage>,
     variables: Entity<VariablesSection>,
     version: Entity<VersionSection>,
-    _following: [Subscription; 3],
+    _following: [Subscription; 4],
 }
 
 pub fn open(
@@ -75,7 +78,9 @@ impl SettingsDialog {
         let id = host.id();
         let variables = cx.new(|cx| VariablesSection::new(arrow.clone(), id.clone(), cx));
         let version = cx.new(|cx| VersionSection::new(arrow.clone(), id.clone(), cx));
+        let banner = arrow.read(cx).banner().clone();
         let following = [
+            cx.observe(&banner, |_, _, cx| cx.notify()),
             cx.observe(&arrow, |_, _, cx| cx.notify()),
             cx.observe(&variables, |_, _, cx| cx.notify()),
             cx.observe(&version, |_, _, cx| cx.notify()),
@@ -221,11 +226,14 @@ impl Render for SettingsDialog {
             .min_h_0()
             .child(navigation)
             .child(ScrollArea::new(BODY).child(body));
+        let header = dialog_header(CLOSE, ART_WIDTH, &self.arrow, close, cx);
         Dialog::new(SETTINGS)
             .open(true)
             .width(WIDTH)
             .h(px(HEIGHT))
+            .show_close(false)
             .on_dismiss(move |_, cx| close(&app, cx))
+            .children(header)
             .child(columns)
             .children(self.footer(shown, &tr, cx))
             .child(probe(SETTINGS, Kind::Dialog, detail.name, true, ""))

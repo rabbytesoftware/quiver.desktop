@@ -2,8 +2,8 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, white, AnyElement, App, ClickEvent, Div, ElementId, FontWeight, Hsla, SharedString,
-    Window,
+    div, px, white, AnyElement, App, ClickEvent, Corners, Div, ElementId, FontWeight, Hsla,
+    SharedString, Window,
 };
 use quiver_theme::art::Surface;
 use quiver_theme::FontFamily;
@@ -23,6 +23,7 @@ use crate::tiles::large::large_art::LargeArt;
 use crate::tiles::large::large_card_fit::LargeCardFit;
 use crate::tiles::tile_art::TileArt;
 
+const SQUARE: f32 = 0.0;
 const SOURCE: f32 = 11.0;
 const SOURCE_LINE: f32 = 1.4 * SOURCE;
 const SOURCE_OPACITY: f32 = 0.75;
@@ -205,7 +206,10 @@ impl LargeCard {
         cx: &mut App,
     ) -> AnyElement {
         let (width, height) = (self.fit.banner_width, self.fit.banner_height());
-        let art = LargeArt(self.art.clone());
+        let art = LargeArt {
+            art: self.art.clone(),
+            corners: Corners::default(),
+        };
         let Some(act) = self.on_banner.clone() else {
             return self.still(art).into_any_element();
         };
@@ -249,7 +253,13 @@ impl RenderOnce for LargeCard {
         let (selector, fit) = (self.id.to_string(), self.fit);
         let banner = self.banner(window, cx);
         let is_drawn = self.art.banner.is_none();
-        let ground = ground(self.surface.as_ref(), is_drawn, fit, &cx.quiver().palette);
+        let ground = ground(
+            self.surface.as_ref(),
+            is_drawn,
+            fit,
+            SQUARE,
+            &cx.quiver().palette,
+        );
         let card = div()
             .id(self.id.clone())
             .debug_selector(move || selector)
@@ -266,7 +276,7 @@ impl RenderOnce for LargeCard {
     }
 }
 
-fn naming(
+pub(super) fn naming(
     source: SharedString,
     ink: Hsla,
 ) -> TrackedText {

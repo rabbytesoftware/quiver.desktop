@@ -4,17 +4,20 @@ mod tab;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, App, Context, Div, Entity, IntoElement, Render, SharedString, Subscription, Window,
+    div, px, App, Context, Div, Entity, Hsla, IntoElement, Render, SharedString, Subscription,
+    Window,
 };
 use quiver_state::arrow_details::inspect::Inspected;
 use quiver_state::i18n::Translator;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    ActiveQuiver, Dialog, Palette, ScrollArea, Select, SelectLook, SelectOption, TabItem, Tabs,
+    ActiveQuiver, Dialog, LargeCard, Palette, ScrollArea, Select, SelectLook, SelectOption,
+    TabItem, Tabs,
 };
 
 use self::manifest::ManifestText;
 use self::tab::Tab;
+use super::dialog_header::dialog_header;
 use super::shown_arrow::ShownArrow;
 use crate::bridge::follow_store;
 use crate::model::AppModel;
@@ -22,10 +25,12 @@ use crate::model::AppModel;
 pub const INSPECT: &str = "arrow.inspect";
 const TABS: &str = "arrow.inspect.tabs";
 const BODY: &str = "arrow.inspect.body";
+const CLOSE: &str = "arrow.inspect.close";
 const WIDTH: f32 = 700.0;
+const ART_WIDTH: f32 = 300.0;
 const HEIGHT: f32 = 700.0;
 const TABS_PADDING: f32 = 26.0;
-const TABS_ABOVE: f32 = 4.0;
+const SELECT_ABOVE: f32 = 6.0;
 const BODY_PADDING_X: f32 = 26.0;
 const BODY_ABOVE: f32 = 22.0;
 const BODY_BELOW: f32 = 26.0;
@@ -36,7 +41,7 @@ pub struct InspectDialog {
     tab: Tab,
     platform: Option<String>,
     manifest: Option<Entity<ManifestText>>,
-    _following: Subscription,
+    _following: [Subscription; 2],
 }
 
 pub fn open(
@@ -62,7 +67,11 @@ impl InspectDialog {
     ) -> Self {
         let host = arrow.read(cx).app().read(cx).services.host.clone();
         follow_store(cx, host.store(), Self::close_on_another_host);
-        let following = cx.observe(&arrow, |_, _, cx| cx.notify());
+        let banner = arrow.read(cx).banner().clone();
+        let following = [
+            cx.observe(&arrow, |_, _, cx| cx.notify()),
+            cx.observe(&banner, |_, _, cx| cx.notify()),
+        ];
         Self {
             arrow,
             host: host.id(),
@@ -127,7 +136,6 @@ impl InspectDialog {
         div()
             .flex_none()
             .px(px(TABS_PADDING))
-            .pt(px(TABS_ABOVE))
             .border_b_1()
             .border_color(palette.line)
             .child(tabs)
@@ -136,6 +144,7 @@ impl InspectDialog {
     fn platforms(
         &self,
         inspected: &Inspected,
+        ink: Hsla,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
         const ID: &str = "arrow.inspect.platform";
@@ -150,7 +159,7 @@ impl InspectDialog {
         let shown = inspected.platform.clone();
         let reported = format!("value={shown}");
         let select = Select::new(ID)
-            .look(SelectLook::Version)
+            .look(SelectLook::Art(ink))
             .options(options)
             .value(Some(shown.into()))
             .on_change(cx.processor(|dialog, value: SharedString, _, cx| {
@@ -158,7 +167,13 @@ impl InspectDialog {
                 cx.notify();
             }));
         let probed = probe(ID, Kind::Select, "platform", true, reported);
-        Some(div().relative().child(select).child(probed))
+        Some(
+            div()
+                .relative()
+                .mt(px(SELECT_ABOVE))
+                .child(select)
+                .child(probed),
+        )
     }
 
     fn body(
@@ -193,13 +208,18 @@ impl Render for InspectDialog {
         let Some(inspected) = self.inspected(cx) else {
             return Dialog::new(INSPECT);
         };
-        let platforms = self.platforms(&inspected, cx);
+        let banner = self.arrow.read(cx).banner().read(cx);
+        let ink = LargeCard::ink(banner.surface().as_ref());
+        let platforms = self.platforms(&inspected, ink, cx);
+        let header = dialog_header(CLOSE, ART_WIDTH, &self.arrow, close, cx)
+            .map(|header| header.children(platforms));
         Dialog::new(INSPECT)
             .open(true)
             .width(WIDTH)
             .h(px(HEIGHT))
+            .show_close(false)
             .on_dismiss(move |_, cx| close(&app, cx))
-            .children(platforms)
+            .children(header)
             .child(self.tabs(&tr, &palette, cx))
             .child(self.body(&inspected, &palette, &tr))
             .child(probe(INSPECT, Kind::Dialog, "inspect", true, ""))

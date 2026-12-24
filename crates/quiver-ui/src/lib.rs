@@ -107,6 +107,7 @@ pub use theme_picker::picker::ThemePicker;
 pub use theme_picker::picker_event::PickerEvent;
 pub use theme_picker::picker_words::PickerWords;
 pub use tiles::card_grid::CardGrid;
+pub use tiles::large::art_header::ArtHeader;
 pub use tiles::large::banner_notice::BannerNotice;
 pub use tiles::large::large_card::LargeCard;
 pub use tiles::large::large_card_fit::LargeCardFit;

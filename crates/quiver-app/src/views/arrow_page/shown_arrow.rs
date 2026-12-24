@@ -1,3 +1,4 @@
+use gpui::prelude::*;
 use gpui::{Context, Entity};
 use quiver_state::arrow_details::channel::ChannelSelection;
 use quiver_state::arrow_details::page::ArrowPage;
@@ -11,6 +12,7 @@ use super::shown::Shown;
 use crate::bridge::follow_store;
 use crate::model::AppModel;
 use crate::services::AppServices;
+use crate::views::measured_banner::MeasuredBanner;
 
 pub struct ShownArrow {
     app: Entity<AppModel>,
@@ -19,6 +21,7 @@ pub struct ShownArrow {
     reading: Option<AbortHandle>,
     shown: Shown,
     picked: ChannelSelection,
+    banner: Entity<MeasuredBanner>,
 }
 
 fn demo_read(
@@ -71,6 +74,7 @@ impl ShownArrow {
             reading,
             shown: Shown::default(),
             picked: ChannelSelection::default(),
+            banner: cx.new(|_| MeasuredBanner::default()),
         };
         arrow.look_again(cx);
         arrow
@@ -103,6 +107,10 @@ impl ShownArrow {
 
     pub fn failure(&self) -> Option<&ReadFailure> {
         self.shown.failure.as_ref()
+    }
+
+    pub fn banner(&self) -> &Entity<MeasuredBanner> {
+        &self.banner
     }
 
     pub fn picked(&self) -> &ChannelSelection {
@@ -138,7 +146,18 @@ impl ShownArrow {
         }
         self.keep_the_pick(found.detail.as_ref());
         self.shown = found;
+        self.follow_the_banner(cx);
         cx.notify();
+    }
+
+    fn follow_the_banner(
+        &self,
+        cx: &mut Context<Self>,
+    ) {
+        let shown = self.shown.page.as_ref();
+        let url = shown.and_then(|page| page.hero.banner.clone());
+        self.banner
+            .update(cx, |banner, cx| banner.follow(url.as_deref(), cx));
     }
 
     fn keep_the_pick(

@@ -113,6 +113,9 @@ fn icon_buttons() -> Vec<AnyElement> {
         IconButton::new("g-icon-dialog", IconName::X)
             .look(IconButtonLook::Dialog)
             .into_any_element(),
+        IconButton::new("g-icon-art", IconName::X)
+            .look(IconButtonLook::Art)
+            .into_any_element(),
         IconButton::new("g-icon-corner", IconName::Pause)
             .look(IconButtonLook::Corner)
             .into_any_element(),
