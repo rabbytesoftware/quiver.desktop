@@ -6,10 +6,10 @@ use crate::domain::{
 use crate::downloads::HostDownloads;
 use ArrowState as S;
 
-pub(super) const GAME: &str = "github.com/acme/game@stable";
-pub(super) const PLATFORM: &str = "linux/amd64";
+pub(in crate::arrow_details) const GAME: &str = "github.com/acme/game@stable";
+pub(in crate::arrow_details) const PLATFORM: &str = "linux/amd64";
 
-pub(super) fn offered(
+pub(in crate::arrow_details) fn offered(
     name: &str,
     kind: MethodKind,
     available_in: &[ArrowState],
@@ -22,7 +22,7 @@ pub(super) fn offered(
     }
 }
 
-pub(super) fn methods() -> Vec<OfferedMethod> {
+pub(in crate::arrow_details) fn methods() -> Vec<OfferedMethod> {
     let lifecycle = ["install", "update", "execute", "stop", "uninstall"]
         .map(|name| offered(name, MethodKind::Lifecycle, &[]));
     let custom = [
@@ -36,7 +36,7 @@ pub(super) fn methods() -> Vec<OfferedMethod> {
     lifecycle.into_iter().chain(custom).collect()
 }
 
-pub(super) fn step(
+pub(in crate::arrow_details) fn step(
     title: &str,
     command: &str,
 ) -> ArrowStepDefinition {
@@ -47,7 +47,7 @@ pub(super) fn step(
     .unwrap()
 }
 
-pub(super) fn game(state: ArrowState) -> ArrowDetail {
+pub(in crate::arrow_details) fn game(state: ArrowState) -> ArrowDetail {
     let lifecycle = ArrowLifecycle {
         install: vec![step("Unpack", "tar"), step("Accept", "accept ${TOKEN}")],
         update: vec![step("Unpack", "tar")],
@@ -77,7 +77,7 @@ pub(super) fn game(state: ArrowState) -> ArrowDetail {
     }
 }
 
-pub(super) fn with_update(state: ArrowState) -> ArrowDetail {
+pub(in crate::arrow_details) fn with_update(state: ArrowState) -> ArrowDetail {
     ArrowDetail {
         available: Some(AvailableVersion {
             reference: "v2".into(),
@@ -87,7 +87,7 @@ pub(super) fn with_update(state: ArrowState) -> ArrowDetail {
     }
 }
 
-pub(super) fn run(method: &str) -> ActiveRun {
+pub(in crate::arrow_details) fn run(method: &str) -> ActiveRun {
     ActiveRun {
         method: method.into(),
         steps: vec![example_step(0, "Copying", StepStatus::Running)],
@@ -95,7 +95,7 @@ pub(super) fn run(method: &str) -> ActiveRun {
     }
 }
 
-pub(super) fn job(
+pub(in crate::arrow_details) fn job(
     verb: DownloadVerb,
     stage: DownloadStage,
     position: Option<u32>,

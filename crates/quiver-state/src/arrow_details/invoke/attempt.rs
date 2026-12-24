@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::checks::{adds_to_library, parent_to_open};
 use super::run_values::RunValues;
 use super::{StartAnswer, StartRequest, Starts};
-use crate::arrow_details::banner::{Action, StepPreview};
+use crate::arrow_details::banner::{variables_read, Action};
 use crate::arrow_details::tries::{Tried, Turn};
 use crate::arrow_details::variable_form::invalid_fields;
 use crate::core_api::CoreApi;
@@ -99,8 +99,7 @@ impl<'a> Attempt<'a> {
     ) {
         let platform = self.starts.host.platform().unwrap_or_default();
         let read = run_that_reads(&self.request.action)
-            .and_then(|run| StepPreview::of(detail, &platform, &run))
-            .map(|preview| preview.variables)
+            .map(|run| variables_read(detail, &platform, &run))
             .unwrap_or_default();
         let request = self.request;
         self.starts
@@ -138,7 +137,7 @@ impl<'a> Attempt<'a> {
 
     fn has_stopped_already(&self) -> bool {
         let state = self.starts.arrows.live_state(&self.request.namespace);
-        let has_stopped = matches!(state, Some(ArrowState::Ready | ArrowState::Outdated));
+        let has_stopped = state.is_some_and(ArrowState::has_stopped);
         has_stopped && self.request.action == Action::Stop
     }
 

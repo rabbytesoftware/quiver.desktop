@@ -5,6 +5,7 @@ use super::facts::ArrowFacts;
 use super::old_page::switch::can_switch;
 use super::platform::platform_supported_notice;
 use super::status::{compute_status, problem_message, ArrowProblem, ArrowStatus, LastRunFacts};
+pub use super::version::SwitchAffordance;
 use crate::i18n::{Key, Params, Translator};
 
 /// What sits at the right of the namespace.
@@ -23,15 +24,6 @@ pub enum VersionControl {
         switch: SwitchAffordance,
     },
     None,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum SwitchAffordance {
-    /// Nothing published to switch to.
-    Hidden,
-    Enabled,
-    /// A switch needs the row at rest (not in flight, running or detached), or one is already running.
-    Disabled,
 }
 
 /// "Not available for this Mac": the header badge when no target matches this machine.

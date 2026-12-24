@@ -28,6 +28,6 @@ impl Turn {
 
 impl Drop for Turn {
     fn drop(&mut self) {
-        self.tries.is_over(self);
+        self.tries.forget(self);
     }
 }

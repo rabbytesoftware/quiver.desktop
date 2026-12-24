@@ -7,10 +7,6 @@ use crate::i18n::Translator;
 
 const HALF_A_STEP: f32 = 0.5;
 
-pub(in crate::arrow_details) fn method_of(run: &ActiveRun) -> &str {
-    run.method.trim_start_matches('_')
-}
-
 fn verb(
     method: &str,
     state: ArrowState,
@@ -51,7 +47,7 @@ pub fn run_block(
     state: ArrowState,
     tr: &Translator,
 ) -> ProgressBlock {
-    let method = run.map(method_of).unwrap_or_default();
+    let method = run.map(ActiveRun::method_name).unwrap_or_default();
     ProgressBlock {
         verb: verb(method, state, tr),
         line: run

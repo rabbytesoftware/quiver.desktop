@@ -1,7 +1,7 @@
 use quiver_core_client::NewRoute;
 
 use super::channel::ChannelFacts;
-use crate::arrow_details::header::SwitchAffordance;
+use super::SwitchAffordance;
 use crate::domain::{is_quiver_own_component, ArrowDetail, ArrowState, DownloadJob};
 use crate::queries::Host;
 

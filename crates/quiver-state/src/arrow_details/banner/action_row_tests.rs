@@ -1,10 +1,8 @@
-#[path = "example_game_tests.rs"]
-mod example_game;
-
 use super::*;
+use crate::arrow_details::banner::example_game::*;
+use crate::arrow_details::steps::StepLine;
 use crate::domain::{ArrowState, DownloadStage, DownloadVerb};
 use crate::downloads::JobButton;
-use example_game::*;
 use ArrowState as S;
 
 fn row_with(
@@ -29,10 +27,13 @@ fn preview(
     steps: &[&str],
     variables: &[&str],
 ) -> Option<StepPreview> {
-    let owned = |names: &[&str]| names.iter().map(|name| (*name).to_string()).collect();
+    let line = |title: &&str| StepLine {
+        title: (*title).into(),
+        line: "Runs a command.".into(),
+    };
     Some(StepPreview {
-        steps: owned(steps),
-        variables: owned(variables),
+        steps: steps.iter().map(line).collect(),
+        variables: variables.iter().map(|name| (*name).into()).collect(),
     })
 }
 
@@ -368,27 +369,4 @@ fn an_older_host_offers_the_manifests_methods_by_name() {
     let shown = row(&older);
     assert_eq!(shown.main, Some(Action::Start));
     assert_eq!(shown.menu, runs(&["map", "restore", "wipe"]));
-}
-
-#[test]
-fn inspect_lists_every_method_in_the_contracts_order() {
-    let names: Vec<String> = super::super::inspected_methods(&game(S::Ready), PLATFORM)
-        .into_iter()
-        .map(|method| method.name)
-        .collect();
-    assert_eq!(
-        names,
-        [
-            "install",
-            "update",
-            "start",
-            "stop",
-            "uninstall",
-            "wipe",
-            "backup",
-            "restore",
-            "announce",
-            "map"
-        ]
-    );
 }

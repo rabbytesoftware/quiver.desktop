@@ -52,7 +52,7 @@ pub fn action_row(
     let row = ActionRow {
         info: main
             .as_ref()
-            .and_then(|action| StepPreview::of(detail, platform, action)),
+            .and_then(|action| StepPreview::of(detail, platform, action, tr)),
         icons: banner.icons(main.as_ref()),
         menu: banner.menu(),
         block: banner.block(downloads, tr),

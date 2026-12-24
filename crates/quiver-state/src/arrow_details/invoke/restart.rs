@@ -25,7 +25,7 @@ fn follow(
     state: Option<ArrowState>,
 ) -> Stop {
     match (before, state) {
-        (_, Some(ArrowState::Ready | ArrowState::Outdated)) => Stop::Done,
+        (_, Some(state)) if state.has_stopped() => Stop::Done,
         (_, Some(ArrowState::Stopping | ArrowState::Draining)) => Stop::Begun,
         (Stop::Asked, Some(ArrowState::Running)) => Stop::Asked,
         _ => Stop::Failed,
@@ -36,7 +36,7 @@ fn last_stop(
     arrows: &ArrowStore,
     namespace: &str,
 ) -> Option<LastReturn> {
-    let is_stop = |last: &LastReturn| last.method.trim_start_matches('_') == STOP;
+    let is_stop = |last: &LastReturn| last.method_name() == STOP;
     arrows.entry(namespace)?.last_return.filter(is_stop)
 }
 

@@ -1,4 +1,4 @@
-use crate::arrow_details::banner::{method_of, Action, UNINSTALL};
+use crate::arrow_details::banner::{Action, UNINSTALL};
 use crate::domain::ArrowDetail;
 use crate::i18n::en::arrow_page::failed_tries as keys;
 use crate::i18n::{Key, Params, Translator};
@@ -69,7 +69,7 @@ impl Tried {
         self.method().is_some_and(|method| {
             runs.into_iter()
                 .flatten()
-                .any(|run| method_of(run) == method)
+                .any(|run| run.method_name() == method)
         })
     }
 }

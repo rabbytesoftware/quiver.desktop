@@ -16,7 +16,7 @@ fn last_return(entry: Option<&ArrowEntry>) -> Option<LastReturn> {
 }
 
 fn is_failed_stop(last: &LastReturn) -> bool {
-    last.outcome == Outcome::Failed && last.method.trim_start_matches('_') == STOP
+    last.outcome == Outcome::Failed && last.method_name() == STOP
 }
 
 impl Hosted {

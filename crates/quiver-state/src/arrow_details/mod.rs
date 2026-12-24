@@ -13,6 +13,7 @@ pub mod platform;
 pub mod removal;
 pub mod run_failure;
 pub mod status;
+pub mod steps;
 pub mod tries;
 pub mod usage;
 pub mod variable_form;

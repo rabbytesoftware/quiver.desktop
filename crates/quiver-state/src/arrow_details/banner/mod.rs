@@ -2,6 +2,9 @@ mod action;
 mod action_row;
 mod banner_parts;
 mod custom_method;
+#[cfg(test)]
+#[path = "example_game_tests.rs"]
+pub(in crate::arrow_details) mod example_game;
 mod job_failure;
 mod job_progress;
 mod main_action;
@@ -16,9 +19,7 @@ pub use action_row::{action_row, ActionRow};
 pub use custom_method::{custom_methods, CustomMethod};
 pub use job_failure::JobFailure;
 pub use job_progress::{has_started, job_block};
-pub use methods::{inspected_methods, InspectedMethod};
-pub(in crate::arrow_details) use progress::method_of;
 pub use progress::run_block;
 pub use progress_block::ProgressBlock;
 pub use situation::Situation;
-pub use step_preview::StepPreview;
+pub use step_preview::{variables_read, StepPreview};

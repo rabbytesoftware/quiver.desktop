@@ -47,7 +47,6 @@ type StepParts<'a> = (
     Vec<(&'a str, Option<String>)>,
 );
 
-/// One declared step, with its manifest YAML rebuilt for the step inspector.
 pub fn step_spec(
     step: &ArrowStepDefinition,
     platform: &str,

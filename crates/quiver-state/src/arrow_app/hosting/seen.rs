@@ -10,7 +10,7 @@ pub(super) enum Seen {
 }
 
 fn is_of_a_run(last: &LastReturn) -> bool {
-    last.method.trim_start_matches('_') == EXECUTE
+    last.method_name() == EXECUTE
 }
 
 pub(super) fn answers(entry: &ArrowEntry) -> bool {

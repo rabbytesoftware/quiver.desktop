@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use super::clicks::Clicks;
-use super::{FailedTry, Tried, Turn};
+use super::{ClosedRun, FailedTry, Tried, Turn};
+use crate::domain::LastReturn;
 use crate::namespace::bare_namespace;
 use crate::observable::Store;
 
@@ -10,6 +11,7 @@ type OnHost = (String, String);
 #[derive(Clone, Default)]
 pub struct Tries {
     failed: Store<BTreeMap<OnHost, FailedTry>>,
+    closed_runs: Store<BTreeMap<OnHost, ClosedRun>>,
     clicks: Clicks,
 }
 
@@ -45,6 +47,29 @@ impl Tries {
         }
     }
 
+    pub fn closed_runs(&self) -> &Store<BTreeMap<OnHost, ClosedRun>> {
+        &self.closed_runs
+    }
+
+    pub fn closed_run(
+        &self,
+        host: &str,
+        arrow: &str,
+    ) -> Option<ClosedRun> {
+        self.closed_runs
+            .read(|closed| closed.get(&on_host(host, arrow)).cloned())
+    }
+
+    pub fn close_run(
+        &self,
+        host: &str,
+        arrow: &str,
+        last: &LastReturn,
+    ) {
+        self.closed_runs
+            .update(|closed| closed.insert(on_host(host, arrow), ClosedRun::of(last)));
+    }
+
     pub(super) fn keep(
         &self,
         host: &str,
@@ -71,7 +96,7 @@ impl Tries {
         })
     }
 
-    pub(super) fn is_over(
+    pub(super) fn forget(
         &self,
         turn: &Turn,
     ) {

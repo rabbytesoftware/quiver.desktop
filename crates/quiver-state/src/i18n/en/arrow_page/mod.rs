@@ -5,3 +5,4 @@ pub mod console;
 pub mod downloads;
 pub mod failed_tries;
 pub mod settings;
+pub mod steps;

@@ -13,6 +13,7 @@ pub mod home;
 pub mod method;
 pub mod platform_inference;
 pub mod release;
+mod runs;
 pub mod search;
 pub mod step;
 pub mod usage;

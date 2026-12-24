@@ -1,6 +1,5 @@
 use super::action::EXECUTE;
 use super::job_progress::has_started;
-use super::progress::method_of;
 use crate::domain::{ArrowDetail, ArrowState, DownloadJob, DownloadVerb};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,7 +20,7 @@ fn runs_another_method(detail: &ArrowDetail) -> bool {
         return false;
     };
     let is_up = matches!(detail.state, ArrowState::Running | ArrowState::Detached);
-    !(is_up && method_of(run) == EXECUTE)
+    !(is_up && run.method_name() == EXECUTE)
 }
 
 fn at_rest(
