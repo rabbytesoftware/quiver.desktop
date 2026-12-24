@@ -10,7 +10,7 @@ use quiver_state::queries::Query;
 use quiver_state::settings::preferences::{load_remote_control, load_show_self_components};
 use quiver_state::settings::RemoteControl;
 use quiver_state::shell::{ShellSettings, WindowButtons, WindowTheme};
-use quiver_state::sidebar::{Overview, OverviewEvent};
+use quiver_state::sidebar::{HostCrossing, Overview, OverviewEvent};
 use quiver_state::theme::NamedArt;
 use tokio::runtime::Handle;
 
@@ -19,7 +19,7 @@ use super::history::History;
 use super::modals::ModalStack;
 use super::route::Route;
 use super::toast::Toast;
-use super::{feeds, shell_state};
+use super::{feeds, hosts, shell_state};
 use crate::services::AppServices;
 
 pub struct AppModel {
@@ -36,6 +36,7 @@ pub struct AppModel {
     pub show_self_components: bool,
     pub remote_control: RemoteControl,
     pub overview: Overview,
+    pub crossing: Store<HostCrossing>,
     pub hosting: ArrowWindowsState,
     pub console_open: bool,
     pub(super) toast: Option<Toast>,
@@ -56,6 +57,7 @@ impl AppModel {
         let (shell, theme) = shell_state::load(services.key_value.as_ref());
         let show_self_components = load_show_self_components(services.key_value.as_ref());
         let remote_control = load_remote_control(services.key_value.as_ref());
+        let crossing = Store::new(hosts::crossing_on(&services.connections.snapshot()));
         Self {
             services,
             translator: Translator::new(Locale::En),
@@ -70,6 +72,7 @@ impl AppModel {
             show_self_components,
             remote_control,
             overview: Overview::Closed,
+            crossing,
             hosting: ArrowWindowsState::default(),
             console_open: false,
             toast: None,
@@ -83,6 +86,7 @@ impl AppModel {
         demo: bool,
     ) -> Entity<AppModel> {
         let model = cx.new(|_| Self::new(services, demo));
+        hosts::follow_connections(&model, cx);
         cx.set_global(AppHandle(model.clone()));
         model
     }
@@ -107,9 +111,8 @@ impl AppModel {
         route: Route,
         cx: &mut Context<Self>,
     ) {
-        let event = arrival_at(&route);
+        self.turn_overview(arrival_at(&route), cx);
         if self.history.push(route) {
-            self.turn_overview(event, cx);
             cx.notify();
         }
     }

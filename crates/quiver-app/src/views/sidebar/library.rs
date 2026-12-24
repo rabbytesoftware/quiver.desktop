@@ -1,7 +1,6 @@
 use gpui::{Context, ScrollHandle};
-use quiver_state::sidebar::{build_list, ListInput, SidebarList};
+use quiver_state::sidebar::{HostLists, SidebarList};
 
-use super::hosts::Crossing;
 use crate::model::AppModel;
 
 #[derive(Default)]
@@ -9,11 +8,24 @@ pub(super) struct Library {
     pub list: SidebarList,
     pub scroll: ScrollHandle,
     pub open_arrow: Option<String>,
+    pub is_still: bool,
     host: String,
     shows_own_arrows: bool,
 }
 
 impl Library {
+    pub(super) fn of(
+        host: &str,
+        app: &AppModel,
+    ) -> Self {
+        let mut library = Self {
+            host: host.to_owned(),
+            ..Self::default()
+        };
+        library.read(app);
+        library
+    }
+
     pub(super) fn host(&self) -> &str {
         &self.host
     }
@@ -22,19 +34,18 @@ impl Library {
         &mut self,
         app: &AppModel,
     ) {
-        let (catalog, arrows) = app.services.arrows.with_status();
+        let services = &app.services;
+        let lists = HostLists {
+            library: &services.library,
+            arrows: &services.arrows,
+            cache: &services.cache,
+            status: services.status.status(),
+            show_self_components: app.show_self_components,
+        };
         self.shows_own_arrows = app.show_self_components;
+        self.is_still = !services.library.is_of(&self.host);
+        self.list = lists.list_of(&self.host);
         self.follow_page(app);
-        let library = app.services.library.store();
-        self.host = library.read(|tree| tree.host().to_owned());
-        self.list = library.read(|tree| {
-            build_list(&ListInput {
-                arrows: &arrows,
-                tree,
-                catalog,
-                show_self_components: app.show_self_components,
-            })
-        });
     }
 
     pub(super) fn follow_page(
@@ -59,26 +70,7 @@ impl super::Sidebar {
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        let app = self.app.clone();
-        let app = app.read(cx);
-        let store = app.services.library.clone();
-        let is_same = store.is_of(self.library.host());
-        let is_waiting = self
-            .hosts
-            .crossing
-            .as_ref()
-            .is_some_and(Crossing::is_waiting);
-        if is_same && is_waiting {
-            return;
-        }
-        if is_same {
-            self.library.read(app);
-            return cx.notify();
-        }
-        let mut entered = Library::default();
-        entered.read(app);
-        let left = std::mem::replace(&mut self.library, entered);
-        self.arrive(left, cx);
+        self.library.read(self.app.read(cx));
         cx.notify();
     }
 }

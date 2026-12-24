@@ -33,6 +33,16 @@ impl LibraryStore {
         self.tree.read(|tree| tree.host == host)
     }
 
+    pub fn saved_tree(
+        &self,
+        host: &str,
+    ) -> LibraryTree {
+        LibraryTree::load(self.saved.as_ref(), host).unwrap_or_else(|error| {
+            log::warn!("the library kept of {host} cannot be shown: {error}");
+            LibraryTree::empty(host)
+        })
+    }
+
     fn saving(&self) -> MutexGuard<'_, Saving> {
         self.saving.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -94,6 +104,17 @@ impl LibraryStore {
         if *saving == Saving::On {
             self.save();
         }
+    }
+
+    pub fn edit_of(
+        &self,
+        host: &str,
+        change: impl FnOnce(&mut LibraryTree),
+    ) {
+        self.edit(|tree| match tree.host == host {
+            true => change(tree),
+            false => log::warn!("{host} is no longer the host in use, so its library stays"),
+        });
     }
 
     fn save(&self) {

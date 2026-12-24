@@ -12,6 +12,7 @@ use super::super::Sidebar;
 use super::arrow_row::arrow_rows;
 use super::folder_naming::FolderNaming;
 use super::rows_in_view::RowsInView;
+use super::Drawn;
 use crate::views::menus::AsksForMenu;
 
 const RENAMING_CLICK: usize = 2;
@@ -21,16 +22,14 @@ const REMOVE: &str = "sidebar.folder.remove";
 
 pub(super) fn add_folder_rows(
     rows: &mut RowsInView,
-    sidebar: &Sidebar,
+    drawn: &Drawn<'_>,
     folder: &FolderRow,
     cx: &Context<Sidebar>,
 ) {
-    rows.add(1, || {
-        vec![folder_row(sidebar, folder, cx).into_any_element()]
-    });
+    rows.add(1, || vec![folder_row(drawn, folder, cx).into_any_element()]);
     let mut inside = rows.inside();
     for arrow in &folder.arrows {
-        inside.add(arrow.rows(), || arrow_rows(sidebar, arrow, cx));
+        inside.add(arrow.rows(), || arrow_rows(drawn, arrow, cx));
     }
     let shown = match folder.is_open {
         true => folder.rows_inside(),
@@ -46,17 +45,17 @@ pub(super) fn add_folder_rows(
 }
 
 fn folder_row(
-    sidebar: &Sidebar,
+    drawn: &Drawn<'_>,
     folder: &FolderRow,
     cx: &Context<Sidebar>,
 ) -> TreeRow {
-    let naming = sidebar
-        .naming
-        .as_ref()
-        .filter(|naming| naming.folder == folder.id);
-    match naming {
-        Some(naming) => named_row(sidebar, naming, cx),
-        None => shown_row(sidebar, folder, cx),
+    if drawn.is_still {
+        return shown_row(drawn.sidebar, folder, cx).still(true);
+    }
+    let naming = drawn.sidebar.naming.as_ref();
+    match naming.filter(|naming| naming.folder == folder.id) {
+        Some(naming) => named_row(drawn.sidebar, naming, cx),
+        None => shown_row(drawn.sidebar, folder, cx),
     }
 }
 
@@ -75,8 +74,7 @@ fn shown_row(
     };
     let id = folder.id.clone();
     let press = cx.listener(move |sidebar, event: &ClickEvent, window, cx| {
-        let library = &sidebar.app.read(cx).services.library;
-        library.edit(|tree| tree.toggle_folder(&id));
+        sidebar.edit_library(|tree| tree.toggle_folder(&id), cx);
         if event.click_count() == RENAMING_CLICK {
             sidebar.name_folder(&id, window, cx);
         }

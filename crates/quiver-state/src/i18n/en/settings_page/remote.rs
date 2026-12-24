@@ -43,7 +43,6 @@ pub const REMOVE_DESCRIPTION: Key = Key::new("remote.remove.description");
 pub const REMOVE_ACTIVE_WARNING: Key = Key::new("remote.remove.activeWarning");
 pub const REMOVE_CANCEL: Key = Key::new("remote.remove.cancel");
 pub const REMOVE_SUBMIT: Key = Key::new("remote.remove.submit");
-pub const TOAST_CONNECTED: Key = Key::new("remote.toast.connected");
 pub const TOAST_DISCONNECTED: Key = Key::new("remote.toast.disconnected");
 pub const TOAST_ADDED: Key = Key::new("remote.toast.added");
 pub const TOAST_RENAMED: Key = Key::new("remote.toast.renamed");
@@ -97,7 +96,6 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (REMOVE_ACTIVE_WARNING, Message::Text("This is your current connection — removing it switches you back to Local.")),
     (REMOVE_CANCEL, Message::Text("Cancel")),
     (REMOVE_SUBMIT, Message::Text("Remove")),
-    (TOAST_CONNECTED, Message::Text("Connected to {name}")),
     (TOAST_DISCONNECTED, Message::Text("Couldn't reach {name}")),
     (TOAST_ADDED, Message::Text("Added {name}")),
     (TOAST_RENAMED, Message::Text("Renamed to {name}")),

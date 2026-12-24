@@ -14,6 +14,7 @@ pub struct ArrowRow {
     pub type_label: Option<String>,
     pub extensions: Vec<ArrowRow>,
     pub is_folded: bool,
+    pub has_state: bool,
 }
 
 impl ArrowRow {
@@ -30,7 +31,7 @@ impl ArrowRow {
 
     pub fn is_dim(&self) -> bool {
         let state = RunState::from(self.entry.state);
-        !state.is_installed() && !state.is_busy()
+        self.has_state && !state.is_installed() && !state.is_busy()
     }
 
     pub fn glyph(&self) -> StatusGlyph {
@@ -76,6 +77,7 @@ mod tests {
             type_label: None,
             extensions: Vec::new(),
             is_folded: false,
+            has_state: true,
         }
     }
 
@@ -95,6 +97,15 @@ mod tests {
         ] {
             assert_eq!(row.second_line(), expected);
         }
+    }
+
+    #[test]
+    fn a_row_is_dim_only_once_its_state_is_known() {
+        let mut row = row("a");
+        row.entry.state = ArrowState::Absent;
+        assert!(row.is_dim());
+        row.has_state = false;
+        assert!(!row.is_dim());
     }
 
     #[test]

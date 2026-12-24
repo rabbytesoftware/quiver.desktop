@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
-use gpui::{TestAppContext, VisualTestContext};
+use gpui::{Entity, TestAppContext, VisualTestContext};
 use quiver_state::core_api::{ApiError, Method};
 use quiver_state::settings::{RemoteControl, SettingsTab};
 use quiver_state::shell::{SidebarPresence, SidebarSide};
 use serde_json::json;
 use tokio::sync::Notify;
 
-use crate::model::Route;
+use super::MenuSubject;
+use crate::model::{AppModel, Route};
 use crate::shell::testing::tap;
 use crate::views::menus::testing::{right_click, MenuInHand};
 use crate::views::sidebar::testing::{
@@ -16,6 +17,7 @@ use crate::views::sidebar::testing::{
 use crate::views::starting::testing::{GAME, STOP_GAME};
 
 const ANOTHER_HOST: &str = "lab";
+const PRESSES_TO_THE_FIRST_ROW: usize = 5;
 const GAME_DETAIL: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
 
 fn choose(
@@ -145,15 +147,54 @@ async fn a_row_is_marked_at_the_press_while_its_menu_is_still_read(cx: &mut Test
     assert!(!sidebar.read_with(cx, |sidebar, _| sidebar.has_menu_open()));
 }
 
+fn go_to_another_host(
+    app: &Entity<AppModel>,
+    cx: &mut VisualTestContext,
+) {
+    app.read_with(cx, |app, _| {
+        app.services.library.enter(ANOTHER_HOST);
+        app.crossing.update(|crossing| {
+            crossing.moved_to(ANOTHER_HOST);
+        });
+    });
+    cx.run_until_parked();
+}
+
 #[gpui::test]
 fn a_menu_of_one_host_changes_nothing_on_another(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
     let (app, _, cx) = open(cx);
     right_click("sidebar.folder.folder-1", cx);
-    app.read_with(cx, |app, _| app.services.library.enter(ANOTHER_HOST));
-    cx.run_until_parked();
+    go_to_another_host(&app, cx);
     menu.pick("New folder", cx);
     assert_eq!(folder_names(&app, cx), Vec::<String>::new());
+}
+
+#[gpui::test]
+fn what_is_about_the_sidebar_works_after_the_host_changed(cx: &mut TestAppContext) {
+    let menu = cx.update(MenuInHand::install);
+    let (app, _, cx) = open(cx);
+    right_click("sidebar.tree", cx);
+    go_to_another_host(&app, cx);
+    menu.pick("Hide Sidebar", cx);
+    let shell = app.read_with(cx, |app, _| app.shell);
+    assert_eq!(shell.sidebar, SidebarPresence::Hidden);
+}
+
+#[gpui::test]
+async fn the_menu_key_opens_the_menu_of_an_arrow_too(cx: &mut TestAppContext) {
+    let menu = cx.update(MenuInHand::install);
+    cx.update(crate::menu::install);
+    let (core, sidebar, cx) = open_with_core(cx);
+    core.route_error(Method::Get, GAME_DETAIL, 404, "gone");
+    for _ in 0..PRESSES_TO_THE_FIRST_ROW {
+        tap("tab", cx);
+    }
+    tap("menu", cx);
+    let subject = sidebar.read_with(cx, |sidebar, _| sidebar.menu_open_on.clone());
+    assert_eq!(subject, Some(MenuSubject::Arrow(GAME.into())));
+    menu.opened().await;
+    assert_eq!(menu.labels()[..2], ["Stop", "Restart"]);
 }
 
 #[gpui::test]

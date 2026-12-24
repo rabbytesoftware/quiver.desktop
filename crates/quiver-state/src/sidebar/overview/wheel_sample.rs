@@ -3,6 +3,7 @@ use std::time::Duration;
 use super::WheelPhase;
 
 const SIDEWAYS_RATIO: f64 = 1.2;
+pub const WHEEL_RESTS_AFTER: Duration = Duration::from_millis(130);
 const NEW_GESTURE_AFTER: Duration = Duration::from_millis(280);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -31,6 +32,12 @@ impl WheelSample {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_wheel_has_rested_well_before_a_new_gesture_can_begin() {
+        assert_eq!(WHEEL_RESTS_AFTER, Duration::from_millis(130));
+        assert_eq!(NEW_GESTURE_AFTER, Duration::from_millis(280));
+    }
 
     #[test]
     fn a_movement_is_sideways_only_when_it_is_clearly_so() {

@@ -11,24 +11,25 @@ use super::super::menus::MenuSubject;
 use super::super::Sidebar;
 use super::glyph::glyph;
 use super::picture::picture;
+use super::Drawn;
 use crate::model::Route;
 use crate::views::menus::AsksForMenu;
 
 const NAME: &str = "name";
 
 pub(super) fn arrow_rows(
-    sidebar: &Sidebar,
+    drawn: &Drawn<'_>,
     arrow: &ArrowRow,
     cx: &Context<Sidebar>,
 ) -> Vec<AnyElement> {
-    let row = arrow_row(sidebar, arrow, cx).into_any_element();
+    let row = arrow_row(drawn, arrow, cx).into_any_element();
     if arrow.extensions.is_empty() {
         return vec![row];
     }
     let extensions = arrow
         .extensions
         .iter()
-        .map(|extension| arrow_row(sidebar, extension, cx).into_any_element())
+        .map(|extension| arrow_row(drawn, extension, cx).into_any_element())
         .collect();
     let fold = RowFold::new(
         SharedString::from(format!("sidebar.fold.{}", arrow.entry.namespace)),
@@ -40,10 +41,11 @@ pub(super) fn arrow_rows(
 }
 
 fn arrow_row(
-    sidebar: &Sidebar,
+    drawn: &Drawn<'_>,
     arrow: &ArrowRow,
     cx: &Context<Sidebar>,
 ) -> TreeRow {
+    let sidebar = drawn.sidebar;
     let entry = &arrow.entry;
     let bare = bare_namespace(&entry.namespace);
     let is_selected = sidebar.library.open_arrow.as_ref() == Some(&entry.namespace);
@@ -68,6 +70,7 @@ fn arrow_row(
         .look(look)
         .note(note)
         .dimmed(arrow.is_dim())
+        .still(drawn.is_still)
         .mark(glyph(arrow, cx))
         .on_click(move |_, _, cx| app.update(cx, |model, cx| model.navigate(page.clone(), cx)))
         .on_menu(move |window, cx| {
@@ -98,11 +101,14 @@ fn caret(
         keys::FOLD_EXTENSIONS,
         &Params::new().with(NAME, arrow.entry.name.clone()),
     );
-    let library = app.services.library.clone();
+    let view = cx.entity();
     RowButton::caret(
         SharedString::from(format!("sidebar.caret.{namespace}")),
         label,
         !arrow.is_folded,
     )
-    .on_click(move |_, _, _| library.edit(|tree| tree.toggle_children(&namespace)))
+    .on_click(move |_, _, cx| {
+        let sidebar = view.read(cx);
+        sidebar.edit_library(|tree| tree.toggle_children(&namespace), cx);
+    })
 }

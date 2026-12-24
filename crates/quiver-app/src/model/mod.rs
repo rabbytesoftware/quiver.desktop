@@ -3,6 +3,7 @@ mod app_model;
 mod feeds;
 mod frame;
 mod history;
+mod hosts;
 mod modals;
 mod named_art;
 mod own_window;

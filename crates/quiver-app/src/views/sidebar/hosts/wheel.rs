@@ -1,19 +1,14 @@
-use std::time::Duration;
-
 use gpui::prelude::*;
 use gpui::{
     canvas, App, Context, DispatchPhase, Entity, Hitbox, HitboxBehavior, ScrollWheelEvent,
     TouchPhase, Window,
 };
 use quiver_state::sidebar::{
-    ListRest, OverviewEvent, PullStep, SwipeStep, WheelPhase, WheelSample,
+    HostCrossing, ListRest, OverviewEvent, PullStep, SwipeStep, WheelPhase, WheelSample,
+    WHEEL_RESTS_AFTER,
 };
-use quiver_ui::SlideStage;
 
-use super::crossing::Crossing;
 use crate::views::sidebar::Sidebar;
-
-const RESTS_AFTER: Duration = Duration::from_millis(130);
 
 pub(in crate::views::sidebar) fn wheel_listener(sidebar: Entity<Sidebar>) -> impl IntoElement {
     canvas(
@@ -146,40 +141,26 @@ impl Sidebar {
         hosts: &[String],
         cx: &mut Context<Self>,
     ) {
-        if self.is_crossing() {
-            return;
-        }
+        let app = self.app.clone();
+        let crossing = app.read(cx).crossing.clone();
         match step {
             SwipeStep::Rest => return,
             SwipeStep::Follow(slide) => {
-                let crossing = Crossing::held(slide, hosts[slide.to].clone());
-                self.hosts.crossing = Some(crossing);
+                crossing.update(|crossing| crossing.held(&hosts[slide.to], slide.progress));
             }
             SwipeStep::GoTo(slide) => {
-                self.release(SlideStage::Going, cx);
-                self.switch_to(&hosts[slide.to], cx);
+                app.update(cx, |app, cx| app.go_to_host(&hosts[slide.to], cx));
             }
-            SwipeStep::SpringBack => self.release(SlideStage::Returning, cx),
+            SwipeStep::SpringBack => crossing.update(HostCrossing::let_go),
         }
-        cx.notify();
-    }
-
-    fn release(
-        &mut self,
-        stage: SlideStage,
-        cx: &mut Context<Self>,
-    ) {
-        if let Some(crossing) = &mut self.hosts.crossing {
-            crossing.stage = stage;
-            self.settle(cx);
-        }
+        self.follow_crossing(cx);
     }
 
     fn wait_for_rest(
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        let timer = cx.background_executor().timer(RESTS_AFTER);
+        let timer = cx.background_executor().timer(WHEEL_RESTS_AFTER);
         self.hosts.wheel_rest = Some(cx.spawn(async move |sidebar, cx| {
             timer.await;
             sidebar.update(cx, Self::wheel_rested).ok();

@@ -11,6 +11,9 @@ use crate::window::testing::rooted;
 
 pub(super) use crate::views::remote::testing::LAB;
 
+pub(super) const HERE: &str = "local";
+pub(super) const OF_LAB: &str = "lab-things";
+pub(super) const OF_HERE: &str = "here-things";
 pub(super) const HEIGHT: f32 = 800.0;
 const WIDTH: f32 = 1200.0;
 const OPENING: Duration = Duration::from_millis(460);
@@ -24,8 +27,16 @@ pub(super) struct Opened<'a> {
 impl<'a> Opened<'a> {
     pub(super) fn new(cx: &'a mut TestAppContext) -> Self {
         let (app, backend) = app_with_lab(cx);
+        app.read_with(cx, |app, _| {
+            let library = &app.services.library;
+            for (host, folder) in [(LAB, OF_LAB), (HERE, OF_HERE)] {
+                library.enter(host);
+                library.edit(|tree| tree.add_folder(folder, folder));
+            }
+        });
         let model = app.clone();
         let (_, cx) = rooted(cx, |window, cx| AppShell::new(model, window, cx));
+        cx.update(|window, _| window.activate_window());
         cx.simulate_resize(size(px(WIDTH), px(HEIGHT)));
         Self { app, backend, cx }
     }
@@ -51,6 +62,29 @@ impl<'a> Opened<'a> {
     ) -> f32 {
         let bounds = self.cx.debug_bounds(selector).expect(selector);
         f32::from(bounds.left())
+    }
+
+    pub(super) fn has_drawn(
+        &mut self,
+        selector: &'static str,
+    ) -> bool {
+        self.cx.debug_bounds(selector).is_some()
+    }
+
+    pub(super) fn shown_host(&self) -> String {
+        self.app.read_with(self.cx, |app, _| {
+            app.crossing.read(|crossing| crossing.shown().to_owned())
+        })
+    }
+
+    pub(super) fn folders_of(
+        &self,
+        host: &str,
+    ) -> Vec<String> {
+        self.app.read_with(self.cx, |app, _| {
+            let tree = app.services.library.saved_tree(host);
+            tree.folders().map(|folder| folder.name.clone()).collect()
+        })
     }
 
     pub(super) fn is_open(&self) -> bool {

@@ -27,6 +27,10 @@ pub enum Error {
     NotStopped { namespace: String },
     #[error("Quiver is connected to another host now")]
     HostChanged,
+    #[error("another switch came after this one")]
+    Superseded,
+    #[error("the host was removed")]
+    HostRemoved,
 }
 
 impl Error {
@@ -40,7 +44,6 @@ impl Error {
         }
     }
 
-    /// Whether this is an API 404.
     pub fn is_not_found(&self) -> bool {
         matches!(self, Error::Api(e) if e.is_not_found())
     }

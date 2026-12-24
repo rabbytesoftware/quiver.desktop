@@ -1,9 +1,9 @@
 use gpui::prelude::*;
-use gpui::{div, Context, Div};
+use gpui::{div, App, Context, Div, Window};
 use quiver_state::i18n::en::sidebar as keys;
 use quiver_state::sidebar::{host_tabs, HostTab, OverviewEvent};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{tooltip, IconButton, IconButtonLook};
+use quiver_ui::{IconButton, IconButtonLook};
 
 use super::host_look::{icon_of, said, status_of};
 use crate::model::AppModel;
@@ -25,7 +25,7 @@ pub(in crate::views::sidebar) fn host_button(
         .look(IconButtonLook::Sidebar)
         .status(status_of(status))
         .selected(model.overview.is_open())
-        .tooltip(tooltip(label.clone()))
+        .focus_through(&sidebar.hosts.button)
         .on_click(move |_, _, cx| {
             app.update(cx, |app, cx| {
                 app.turn_overview(OverviewEvent::HostButton, cx)
@@ -33,7 +33,7 @@ pub(in crate::views::sidebar) fn host_button(
         })
         .child(probe(HOSTS, Kind::Button, label, true, said(status)));
     let view = cx.entity();
-    let menu = move |window: &mut gpui::Window, cx: &mut gpui::App| {
+    let menu = move |window: &mut Window, cx: &mut App| {
         view.update(cx, |sidebar, cx| sidebar.open_host_menu(window, cx));
     };
     Some(div().flex_none().on_menu(menu).child(button))
@@ -43,6 +43,7 @@ pub(super) fn hosts_of(model: &AppModel) -> Vec<HostTab> {
     let services = &model.services;
     host_tabs(
         &services.connections.snapshot(),
+        &model.crossing.snapshot(),
         services.status.status(),
         model.remote_control,
     )

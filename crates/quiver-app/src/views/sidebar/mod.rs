@@ -12,7 +12,8 @@ mod tests;
 mod tree;
 
 use gpui::prelude::*;
-use gpui::{div, Context, Div, Entity, MouseButton, Render, Subscription, Task, Window};
+use gpui::{div, App, Context, Div, Entity, MouseButton, Render, Subscription, Task, Window};
+use quiver_state::library::tree::LibraryTree;
 use quiver_ui::ActiveQuiver;
 
 use self::hosts::Hosts;
@@ -51,8 +52,11 @@ impl Sidebar {
         follow_store(cx, services.library.store(), Self::read_library);
         let core_versions = app.read(cx).core_versions.clone();
         observe_store(cx, &core_versions);
-        let mut library = Library::default();
-        library.read(app.read(cx));
+        follow_store(cx, services.status.store(), Self::read_library);
+        observe_store(cx, services.connections.store());
+        let crossing = app.read(cx).crossing.clone();
+        follow_store(cx, &crossing, Self::follow_crossing);
+        let library = crossing.read(|crossing| Library::of(crossing.shown(), app.read(cx)));
         let following = cx.observe_in(&app, window, |sidebar, _, window, cx| {
             sidebar.follow_app(window, cx);
         });
@@ -60,7 +64,7 @@ impl Sidebar {
             search: SearchField::new(&app, window, cx),
             app,
             library,
-            hosts: Hosts::new(cx.background_executor().now()),
+            hosts: Hosts::new(cx),
             naming: None,
             named_row: None,
             menu_open_on: None,
@@ -72,6 +76,22 @@ impl Sidebar {
 
     pub fn has_menu_open(&self) -> bool {
         self.menu_open_on.is_some()
+    }
+
+    pub fn has_keyboard(
+        &self,
+        window: &Window,
+    ) -> bool {
+        self.has_menu_open() || self.hosts.has_keyboard(window)
+    }
+
+    fn edit_library(
+        &self,
+        change: impl FnOnce(&mut LibraryTree),
+        cx: &App,
+    ) {
+        let library = &self.app.read(cx).services.library;
+        library.edit_of(self.library.host(), change);
     }
 
     fn follow_app(
@@ -126,7 +146,9 @@ impl Render for Sidebar {
                 cx.listener(|sidebar, event, window, _| sidebar.grip.travel(event, window)),
             )
             .on_right_click(move |window, cx| {
-                view.update(cx, |sidebar, cx| sidebar.open_sidebar_menu(window, cx));
+                view.update(cx, |sidebar, cx| {
+                    sidebar.open_sidebar_menu(window, cx);
+                });
             })
             .child(header::header(self, window, cx))
             .child(search::search(self, cx))

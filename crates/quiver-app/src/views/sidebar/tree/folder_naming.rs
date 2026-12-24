@@ -34,7 +34,7 @@ impl Sidebar {
         let app = self.app.read(cx);
         let (library, name) = (&app.services.library, app.t(keys::MENU_NEW_FOLDER));
         let id = library.store().read(|tree| tree.next_folder_id());
-        library.edit(|tree| tree.add_folder(&id, &name));
+        self.edit_library(|tree| tree.add_folder(&id, &name), cx);
         id
     }
 
@@ -43,6 +43,9 @@ impl Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.library.is_still {
+            return;
+        }
         let id = self.new_folder(cx);
         self.name_folder(&id, window, cx);
     }
@@ -81,8 +84,7 @@ impl Sidebar {
             return;
         };
         let name = naming.input.read(cx).value();
-        let library = &self.app.read(cx).services.library;
-        library.edit(|tree| tree.rename_folder(&naming.folder, &name));
+        self.edit_library(|tree| tree.rename_folder(&naming.folder, &name), cx);
         cx.notify();
     }
 
@@ -92,8 +94,7 @@ impl Sidebar {
         cx: &mut Context<Self>,
     ) {
         self.naming = None;
-        let library = &self.app.read(cx).services.library;
-        library.edit(|tree| tree.remove_folder(id));
+        self.edit_library(|tree| tree.remove_folder(id), cx);
         cx.notify();
     }
 }

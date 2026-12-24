@@ -6,6 +6,8 @@ use gpui::{
     VisualTestContext,
 };
 
+use quiver_state::domain::ConnectionStatus;
+
 use super::testing::open;
 use crate::window::{WindowGrip, WindowPull};
 
@@ -51,4 +53,16 @@ fn only_the_empty_places_of_the_sidebar_move_the_window(cx: &mut TestAppContext)
         ..MouseDownEvent::default()
     });
     assert_eq!(pulls.take(), [WindowPull::Zoom]);
+}
+
+#[gpui::test]
+fn the_list_says_at_once_that_its_host_is_away(cx: &mut TestAppContext) {
+    let (app, _, cx) = open(cx);
+    assert!(cx.debug_bounds("sidebar.notice.retry").is_none());
+    app.read_with(cx, |app, _| {
+        let status = &app.services.status;
+        status.set_status(ConnectionStatus::Disconnected);
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("sidebar.notice.retry").is_some());
 }

@@ -8,25 +8,9 @@ use crate::model::Route;
 use crate::views::sidebar::Sidebar;
 
 impl Sidebar {
-    pub(super) fn carry_out_on_host(
+    pub(super) fn carry_out(
         &mut self,
         host: &str,
-        subject: &MenuSubject,
-        command: Option<MenuCommand>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(command) = command else {
-            return;
-        };
-        if self.library.host() != host {
-            return log::warn!("the menu belongs to {host}, which is no longer shown");
-        }
-        self.carry_out(subject, command, window, cx);
-    }
-
-    fn carry_out(
-        &mut self,
         subject: &MenuSubject,
         command: MenuCommand,
         window: &mut Window,
@@ -41,12 +25,14 @@ impl Sidebar {
             MenuCommand::ManageHosts | MenuCommand::AddHost => {
                 self.open_settings(SettingsTab::Remote, cx);
             }
-            MenuCommand::NewFolder => self.add_folder(window, cx),
-            command => self.carry_out_on(subject, command, window, cx),
+            command if self.library.host() == host => {
+                self.carry_out_in_library(subject, command, window, cx);
+            }
+            _ => log::warn!("the menu belongs to {host}, which is no longer shown"),
         }
     }
 
-    fn carry_out_on(
+    fn carry_out_in_library(
         &mut self,
         subject: &MenuSubject,
         command: MenuCommand,
@@ -54,6 +40,7 @@ impl Sidebar {
         cx: &mut Context<Self>,
     ) {
         match (subject, command) {
+            (_, MenuCommand::NewFolder) => self.add_folder(window, cx),
             (MenuSubject::Folder(id), MenuCommand::RenameFolder) => {
                 self.name_folder(id, window, cx);
             }
@@ -94,8 +81,8 @@ impl Sidebar {
         landing: &Landing,
         cx: &Context<Self>,
     ) {
-        let library = &self.app.read(cx).services.library;
-        library.edit(|tree| tree.drop_at(&Dragged::Arrow(arrow.to_owned()), landing));
+        let arrow = Dragged::Arrow(arrow.to_owned());
+        self.edit_library(|tree| tree.drop_at(&arrow, landing), cx);
     }
 
     fn open_settings(

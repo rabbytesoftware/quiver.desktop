@@ -26,6 +26,13 @@ impl ArrowMenu {
         }
     }
 
+    pub(super) fn without_actions(self) -> Self {
+        Self {
+            actions: Vec::new(),
+            ..self
+        }
+    }
+
     pub fn of_row(
         &self,
         tree: &LibraryTree,

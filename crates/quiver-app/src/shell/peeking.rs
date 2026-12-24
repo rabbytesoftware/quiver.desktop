@@ -62,8 +62,8 @@ impl AppShell {
         window: &Window,
         cx: &App,
     ) -> KeyboardPlace {
-        let has_menu = self.sidebar.read(cx).has_menu_open();
-        match has_menu || self.sidebar_focus.contains_focused(window, cx) {
+        let has_keyboard = self.sidebar.read(cx).has_keyboard(window);
+        match has_keyboard || self.sidebar_focus.contains_focused(window, cx) {
             true => KeyboardPlace::InSidebar,
             false => KeyboardPlace::Elsewhere,
         }

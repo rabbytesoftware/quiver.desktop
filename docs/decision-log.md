@@ -553,7 +553,11 @@ asks Core for the arrow when it opens and waits at most 2 seconds. Without an an
 knows the state but not the methods, so the menu is shorter and never wrong.
 
 A menu belongs to the host it was opened on. It isn't shown when the host changed while it was read, and a pick after
-that does nothing, because the same arrow can be on both hosts.
+that does nothing, because the same arrow can be on both hosts. What is about the sidebar itself, such as hiding it, works
+all the same.
+
+The arrow's page, the large cards on Home and the main button of a card don't ask `Offer` yet. They keep their own rules
+until the new page of an arrow joins.
 
 ## 2026-12-24 — Keys while nothing has the focus
 
@@ -582,3 +586,14 @@ beside the old one and puts it in place at the end. A newer wish drops an older 
 - The first start isn't dropped by a switch, only by quitting. A switch that comes meanwhile waits for it.
 - The streams of the old connection are closed before it is torn down. A reader that saw its Core end would announce a
   lost stream, and the page would connect again.
+
+## 2026-12-24 — Which host the sidebar shows
+
+`HostCrossing` in `quiver-state` is the only one that knows which host is shown, which one is asked for and which list
+slides. The host rail, the Remote page and a swipe all ask `AppModel::go_to_host`.
+
+- A host is shown when it is chosen, not when it answers, with the folders and arrows saved for it. No state is shown
+  before its Core says one, and nothing in the list can be pressed: a click would act on the host that is still in use.
+- A host that can't be reached is still the one in use, as after a restart. Only a switch that was refused goes back.
+- An answer to an older choice is silent. Success is never announced, because the list is there to see.
+- `HostLists` picks the list: the live one for the host in use, else the saved tree over the saved rows.

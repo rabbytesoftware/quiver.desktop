@@ -3,7 +3,6 @@ mod host_button;
 mod host_look;
 mod panes;
 mod rail;
-mod switching;
 #[cfg(test)]
 mod testing;
 #[cfg(test)]
@@ -12,35 +11,50 @@ mod wheel;
 
 use std::time::Instant;
 
-use gpui::Task;
-use quiver_state::sidebar::{HostSwipe, OverviewPull};
+use gpui::{Context, FocusHandle, Task, Window};
+use quiver_state::sidebar::{CrossingSlide, HostSwipe, OverviewPull};
 
-pub(super) use self::crossing::Crossing;
 pub(super) use self::host_button::host_button;
 pub(super) use self::panes::panes;
 pub use self::rail::HostsRail;
 pub(super) use self::wheel::wheel_listener;
 
+use super::library::Library;
+use super::Sidebar;
+
 pub(super) struct Hosts {
-    pub crossing: Option<Crossing>,
+    slide: Option<CrossingSlide>,
+    beside: Option<Library>,
+    pub has_moved: bool,
     pub pulled: Option<f32>,
     pull: OverviewPull,
     swipe: HostSwipe,
     opened_at: Instant,
     wheel_rest: Option<Task<()>>,
-    settling: Option<Task<()>>,
+    sliding: Option<Task<()>>,
+    button: FocusHandle,
 }
 
 impl Hosts {
-    pub(super) fn new(opened_at: Instant) -> Self {
+    pub(super) fn new(cx: &Context<Sidebar>) -> Self {
         Self {
-            crossing: None,
+            slide: None,
+            beside: None,
+            has_moved: false,
             pulled: None,
             pull: OverviewPull::default(),
             swipe: HostSwipe::default(),
-            opened_at,
+            opened_at: cx.background_executor().now(),
             wheel_rest: None,
-            settling: None,
+            sliding: None,
+            button: cx.focus_handle().tab_stop(true),
         }
+    }
+
+    pub(super) fn has_keyboard(
+        &self,
+        window: &Window,
+    ) -> bool {
+        self.button.is_focused(window)
     }
 }

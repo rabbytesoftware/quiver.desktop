@@ -1,21 +1,25 @@
 mod arrow_row;
 mod folder_row;
+mod host_lists;
 mod list_input;
 mod sidebar_list;
 mod sidebar_row;
 
-use crate::domain::{is_quiver_own_component, AcceptedType, ArrowEntry};
+use crate::domain::{
+    is_quiver_own_component, AcceptedType, ArrowEntry, ArrowState, ConnectionStatus,
+};
 use crate::extensions::extensions_of;
 use crate::library::tree::{Folder, TreeNode};
 use crate::store::CatalogStatus;
 
 pub use arrow_row::ArrowRow;
 pub use folder_row::FolderRow;
-pub use list_input::ListInput;
+pub use host_lists::HostLists;
+use list_input::ListInput;
 pub use sidebar_list::SidebarList;
 pub use sidebar_row::SidebarRow;
 
-pub fn build_list(input: &ListInput<'_>) -> SidebarList {
+fn build_list(input: &ListInput<'_>) -> SidebarList {
     let rows = input.tree.nodes.iter().filter_map(|node| match node {
         TreeNode::Arrow { namespace } => {
             let row = arrow_row(input, namespace, None)?;
@@ -25,7 +29,8 @@ pub fn build_list(input: &ListInput<'_>) -> SidebarList {
     });
     SidebarList {
         rows: rows.collect(),
-        is_unreachable: input.catalog == CatalogStatus::Error,
+        is_unreachable: input.catalog == CatalogStatus::Error
+            || input.status == ConnectionStatus::Disconnected,
     }
 }
 
@@ -58,10 +63,11 @@ fn arrow_row(
         type_label: type_label(arrow, &[]),
         extensions: Vec::new(),
         is_folded: false,
+        has_state: has_state(input, arrow),
     };
     let extensions: Vec<ArrowRow> = extensions_of(input.arrows, namespace)
         .into_iter()
-        .map(|extension| extension_row(&row, extension))
+        .map(|extension| extension_row(input, &row, extension))
         .collect();
     let is_folded = !extensions.is_empty() && input.tree.folded.contains(namespace);
     Some(ArrowRow {
@@ -84,7 +90,15 @@ fn shown_arrow<'a>(
         .find(|arrow| arrow.namespace == namespace)
 }
 
+fn has_state(
+    input: &ListInput<'_>,
+    arrow: &ArrowEntry,
+) -> bool {
+    input.catalog == CatalogStatus::Ready || arrow.state != ArrowState::Absent
+}
+
 fn extension_row(
+    input: &ListInput<'_>,
     app: &ArrowRow,
     extension: ArrowEntry,
 ) -> ArrowRow {
@@ -94,6 +108,7 @@ fn extension_row(
         type_label: type_label(&extension, &app.entry.accepts),
         extensions: Vec::new(),
         is_folded: false,
+        has_state: has_state(input, &extension),
         entry: extension,
     }
 }
@@ -133,6 +148,7 @@ mod tests {
             arrows,
             tree,
             catalog,
+            status: ConnectionStatus::Ready,
             show_self_components: true,
         })
     }
@@ -145,6 +161,7 @@ mod tests {
             type_label: None,
             extensions: Vec::new(),
             is_folded: false,
+            has_state: true,
         }
     }
 
@@ -237,6 +254,7 @@ mod tests {
                 arrows: std::slice::from_ref(&own),
                 tree: &tree,
                 catalog: CatalogStatus::Ready,
+                status: ConnectionStatus::Ready,
                 show_self_components,
             })
             .rows

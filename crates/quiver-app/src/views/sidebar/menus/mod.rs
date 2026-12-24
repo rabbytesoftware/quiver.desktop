@@ -82,7 +82,9 @@ impl Sidebar {
         move |command, window, cx| {
             view.update(cx, |sidebar, cx| {
                 sidebar.unmark(&subject, cx);
-                sidebar.carry_out_on_host(&host, &subject, command, window, cx);
+                if let Some(command) = command {
+                    sidebar.carry_out(&host, &subject, command, window, cx);
+                }
             });
         }
     }
