@@ -1,2 +1,11 @@
 ## 16:28Z
 A change to the protocol. STATUS.md may have more than two lines: after a blank line, the text of an open question (file and line, what you'd choose and why), and at the end the report. Only about the code, in your own words, nothing from the brief. That is where questions and reports are read; answers come here. A question that is answered goes out of the file, and line 1 is WORKING again as long as you have other work.
+
+## 16:51Z
+Your question on left_on_page.rs:30: no menu, always one alert of the system. A drop is easily made by accident, so both removals are asked, the uninstall too, also for an arrow without installed extensions.
+- The alert asks for the uninstall when the rule allows it, and for the removal from the library otherwise. When both are allowed, after an uninstall that failed, it asks for the uninstall; the other stays where it is offered today.
+- Never two alerts for one drop: with installed extensions it is the question that exists already, which names them.
+- Cancel puts the row back and changes nothing. If the arrow's state changes while the alert is open, the answer goes by the rule as it is then; when that removal isn't allowed any more, nothing happens.
+- The uninstall from the arrow's own Settings stays as it is: is_needed doesn't change for the other places.
+- drop_on_page_menu and what only it used go away, with their tests. The words come from the ones that exist for these two removals, no new explaining text.
+Then finish the suite and say `dragging done <hash>`.
