@@ -56,3 +56,14 @@ Then the full checks, STATUS `WORKING lists done <hash>` with their numbers and 
 The change of 0d8f4c0d is right. One test is left:
 J27. shell/flying/homeward_tests.rs:406-407, `a_second_card_of_the_arrow_keeps_its_badge_meanwhile`: the second assertion can't fail, because GPUI 0.2.2 doesn't clear `debug_bounds` between frames, so what Home drew there before the flight still answers. Let the card stand somewhere else on the way back, or assert on something that each frame sets anew; it must fail when the layer doesn't draw that badge. Look through the other tests that read `debug_bounds` after a change for the same trap, and mend those too.
 No new review after this if nothing else changes. Go on with the first part as soon as its name and hash stand here.
+
+## 19:44Z
+The joining begins. Merge the arrow page: claude/atlantis-page at 3c6f2e7d, reviewed and done.
+- It has the row for the buttons that wrap (`wrapping_box`); its version is the one that stays, for both.
+- You deleted `arrow_details/invoke/starts_tests/`, the page changed it: carry each of its changes over to where these tests live now, and list them in STATUS.md, so that none is lost. The same for `starting/testing/mod.rs` and `remote/testing.rs`.
+- `demo_app`, `demo_services` and `core_app` are async on your side: the page's tests await them.
+- large_card.rs, tile_art.rs and photo.rs: the look of both sides stays, the lists' for the cards, the page's for its hero, with one owner for what they share.
+- A failed job's reason needs `job_id`, which Core has from cd8b4ce8 of claude/atlantis-downloads.
+- An assertion that a thing is still drawn must not be met by an earlier frame (J27): look through the page's tests for that as well.
+- J18 waits for claude/atlantis-windows.
+Then the full checks, STATUS `WORKING joined page <hash of the merge>` with their numbers and what you decided in each conflict, and wait for this file again. Next come motion with Settings, the windows, the sidebar, the console and the end-to-end tests, each named here with its hash.
