@@ -39,3 +39,10 @@ Every fault that is found gets fixed, with a test, also a rare one. Nothing goes
 ## 18:28Z
 `crates/quiver-app/src/views/sidebar/parts/drag/ending.rs`, `listen_for_another_button` (c87829a3): `ended_with` is cleared only by the release of that button. When that release never arrives (let go outside the window, which your decision log says isn't told on every system), it stays set, and the release of the next ordinary click of that button is swallowed: outside macOS the menu opens on release, so the next right click opens none.
 Right: a new press of that button (with no drag under way) clears `ended_with`. Test: end a drag with the right button, send no release, then right click a folder row and see its menu.
+
+## 18:35Z
+On 1245df23:
+1. The hosts button in the first launch: leave it as you have it, drawn only while Remote control is on.
+2. silent_keychain.rs:448 is mended on another branch; leave it.
+3. A carried app dims its unfolded extensions too, like a folder its contents.
+A review of 1245df23 is being read meanwhile; its points may follow. Then FINISHED with the new hash.
