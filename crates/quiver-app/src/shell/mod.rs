@@ -133,6 +133,7 @@ impl Render for AppShell {
         let page = self.page(window, cx);
         self.follow_keyboard(window, cx);
         let frame = self.frame(page, window, cx);
+        self.app.update(cx, |app, cx| app.toast_is_shown(cx));
         let app = self.app.read(cx);
         let root = div()
             .size_full()

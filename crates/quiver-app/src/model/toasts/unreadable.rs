@@ -92,6 +92,7 @@ mod tests {
         ] {
             let shown = app.read_with(cx, |app, _| app.toast());
             assert_eq!(shown, line.map(|line| (ToastKind::Error, line.into())));
+            app.update(cx, |app, cx| app.toast_is_shown(cx));
             cx.executor().advance_clock(A_TOAST);
             cx.run_until_parked();
         }

@@ -16,7 +16,8 @@ const SHOWN_FOR: Duration = Duration::from_millis(2600);
 pub(super) struct Toast {
     kind: ToastKind,
     message: SharedString,
-    _end: Task<()>,
+    at_its_end: fn(&mut AppModel),
+    end: Option<Task<()>>,
 }
 
 impl AppModel {
@@ -27,23 +28,38 @@ impl AppModel {
         at_its_end: fn(&mut Self),
         cx: &mut Context<Self>,
     ) {
-        let end = cx.spawn(async move |model, cx| {
-            cx.background_executor().timer(SHOWN_FOR).await;
-            let ended = model.update(cx, |model, cx| {
-                model.toast = None;
-                at_its_end(model);
-                model.show_waiting_toast(cx);
-                cx.notify();
-            });
-            if ended.is_err() {
-                log::debug!("the app closed while a toast was shown");
-            }
-        });
         self.toast = Some(Toast {
             kind,
             message,
-            _end: end,
+            at_its_end,
+            end: None,
         });
+        cx.notify();
+    }
+
+    pub fn toast_is_shown(
+        &mut self,
+        cx: &Context<Self>,
+    ) {
+        let Some(toast) = self.toast.as_mut().filter(|toast| toast.end.is_none()) else {
+            return;
+        };
+        toast.end = Some(cx.spawn(async move |model, cx| {
+            cx.background_executor().timer(SHOWN_FOR).await;
+            if model.update(cx, Self::end_toast).is_err() {
+                log::debug!("the app closed while a toast was shown");
+            }
+        }));
+    }
+
+    fn end_toast(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(toast) = self.toast.take() {
+            (toast.at_its_end)(self);
+        }
+        self.show_waiting_toast(cx);
         cx.notify();
     }
 
@@ -110,6 +126,7 @@ mod tests {
         app: &Entity<AppModel>,
         cx: &mut TestAppContext,
     ) -> Option<(ToastKind, SharedString)> {
+        app.update(cx, |app, cx| app.toast_is_shown(cx));
         cx.executor()
             .advance_clock(Duration::from_millis(milliseconds));
         cx.run_until_parked();
@@ -133,6 +150,18 @@ mod tests {
             shown_after(2000, &app, cx),
             Some((ToastKind::Error, "second".into()))
         );
+        assert_eq!(shown_after(600, &app, cx), None);
+    }
+
+    #[gpui::test]
+    fn the_time_of_a_toast_begins_when_it_is_shown(cx: &mut TestAppContext) {
+        let app = demo_app(cx);
+        app.update(cx, |app, cx| app.show_toast(ToastKind::Error, "unseen", cx));
+        cx.executor().advance_clock(SHOWN_FOR * 2);
+        cx.run_until_parked();
+        let unseen = Some((ToastKind::Error, "unseen".into()));
+        assert_eq!(app.read_with(cx, |app, _| app.toast()), unseen);
+        assert_eq!(shown_after(2000, &app, cx), unseen);
         assert_eq!(shown_after(600, &app, cx), None);
     }
 
