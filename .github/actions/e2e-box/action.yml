@@ -1,0 +1,49 @@
+name: 'E2E box'
+description: 'Runs the end-to-end scenarios in docker/e2e. quiver.desktop is checked out at ./quiver.desktop.'
+
+inputs:
+  core-ref:
+    description: 'The quiver.core the box builds, feature/atlantis if empty'
+    default: ''
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Checkout quiver.core
+      uses: actions/checkout@v4
+      with:
+        repository: rabbytesoftware/quiver.core
+        ref: ${{ inputs.core-ref || 'feature/atlantis' }}
+        path: quiver.core
+
+    - name: Checkout quiver.chat
+      uses: actions/checkout@v4
+      with:
+        repository: rabbytesoftware/quiver.chat
+        ref: 7c881bb74e581c82aae138720b92014293cc61b7
+        path: quiver.chat
+
+    - name: Build the interface of quiver.chat
+      shell: bash
+      working-directory: quiver.chat/frontend
+      run: npm ci && npm run build
+
+    - name: Run the scenarios in the box
+      shell: bash
+      env:
+        QUIVER_CORE_DEV_PATH: ${{ github.workspace }}/quiver.core
+        QUIVER_CHAT_DEV_PATH: ${{ github.workspace }}/quiver.chat
+      run: make -C quiver.desktop test-e2e-box
+
+    - name: Make the results readable
+      if: always()
+      shell: bash
+      run: sudo chown -R "$(id -u):$(id -g)" quiver.desktop/docker/e2e/results
+
+    - name: Upload results
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: e2e-box-results
+        path: quiver.desktop/docker/e2e/results/
+        if-no-files-found: ignore

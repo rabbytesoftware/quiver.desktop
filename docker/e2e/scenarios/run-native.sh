@@ -11,6 +11,7 @@ APP_DIR="$RUN_DIR/native-app"
 NATIVE_RESULTS="$RESULTS/native"
 SPEC_HOMES=/tmp/quiver-e2e
 FILTERS=("$@")
+SECONDS_A_SCENARIO=600
 
 case "$(uname -m)" in
 	aarch64) CORE_ARCH=arm64 ;;
@@ -260,7 +261,14 @@ play_online() {
 declare -a PASSED=() FAILED=()
 
 kill_arrow_processes() {
-	end_all -f '[q]uiver-chat-linux-|[s]erver\.py |[h]ttp\.server |^cat answer$|^sleep 3000$'
+	local left
+	left="$(grep -lsz "^HOME=$SPEC_HOMES/" /proc/[0-9]*/environ | cut -d/ -f3)"
+	[ -n "$left" ] || return 0
+	printf '%s
+' "$left" >"$RUN_DIR/left"
+	pkill -KILL -F "$RUN_DIR/left"
+	pidwait -F "$RUN_DIR/left"
+	return 0
 }
 
 # Test names, from the test binary itself. A name containing a filter passed on the command line selects it.
@@ -291,7 +299,7 @@ run_test() {
 	case "$name" in *arrow_apps* | *arrow_window*) seed_arrow_apps ;; esac
 	: >"$RESULTS/upstream.log"
 
-	QUIVER_E2E_TEST_NAME="$name" \
+	QUIVER_E2E_TEST_NAME="$name" timeout --kill-after=10 "$SECONDS_A_SCENARIO" \
 		bash -c 'cd "$1" && exec cargo test -p quiver-e2e --test scenarios -- --exact --include-ignored --nocapture "$2"' _ "$DESK_SRC" "$name" \
 		2>&1 | tee "$NATIVE_RESULTS/$safe.log"
 	local code="${PIPESTATUS[0]}"
@@ -302,6 +310,7 @@ run_test() {
 	kill_everything
 	kill_arrow_processes
 
+	[ "$code" != "124" ] || record "test $name: it was not over after $SECONDS_A_SCENARIO seconds"
 	if [ "$code" = "0" ]; then
 		PASSED+=("$name"); record "test $name: PASS"
 	else

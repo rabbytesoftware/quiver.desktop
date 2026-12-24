@@ -194,6 +194,15 @@ impl App {
             .collect()
     }
 
+    pub async fn resize(
+        &mut self,
+        (width, height): (u32, u32),
+    ) {
+        let size = serde_json::json!({"width": width, "height": height});
+        let resized = self.bridge.call("window.resize", size).await;
+        resized.expect("resize the window");
+    }
+
     pub async fn type_into(
         &mut self,
         id: &str,

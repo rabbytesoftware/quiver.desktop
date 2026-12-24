@@ -1,5 +1,3 @@
-use std::process::Command;
-
 use crate::support::lifecycle::runtime_of;
 
 use crate::support::arrows::wait_arrow;
@@ -162,16 +160,10 @@ async fn a_build_that_never_becomes_healthy_is_rolled_back() {
 #[tokio::test]
 #[ignore = "runs only in the E2E box"]
 async fn closing_the_window_stops_the_daemon_and_leaves_no_quiver_process() {
-    let mut s = Setup::start("update_core_quit").await;
+    let s = Setup::start("update_core_quit").await;
     let current = daemons();
     assert_eq!(current.len(), 1);
-    assert!(Command::new("wmctrl")
-        .args(["-c", "Quiver"])
-        .status()
-        .expect("wmctrl")
-        .success());
-    let exit = s.app.proc.wait_exit().await.expect("the app to exit");
-    assert!(exit.success(), "the app ended with {exit}");
+    s.app.quit().await;
     within("the daemon to stop with the app", LONG, end_of(current[0])).await;
     assert_eq!(daemons(), Vec::<u32>::new());
     assert!(daemon_version(&s.core).await.is_none());

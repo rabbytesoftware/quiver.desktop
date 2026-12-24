@@ -39,23 +39,31 @@ mod needs_attention;
 mod page_links;
 #[path = "scenarios/ports/port_added.rs"]
 mod port_added;
-#[path = "scenarios/qol.rs"]
-mod qol;
 #[path = "scenarios/downloads/queue.rs"]
 mod queue;
 #[path = "scenarios/quit_and_return.rs"]
 mod quit_and_return;
+#[path = "scenarios/readme_width.rs"]
+mod readme_width;
 #[path = "scenarios/row_menu.rs"]
 mod row_menu;
+#[path = "scenarios/scroll_position.rs"]
+mod scroll_position;
+#[path = "scenarios/search_focus.rs"]
+mod search_focus;
 #[path = "scenarios/core/self_update_while_running.rs"]
 mod self_update_while_running;
 #[path = "scenarios/ports/server_port.rs"]
 mod server_port;
 #[path = "scenarios/ports/service_beside.rs"]
 mod service_beside;
+#[path = "scenarios/update_button.rs"]
+mod update_button;
 #[path = "scenarios/core/update_core.rs"]
 mod update_core;
 #[path = "scenarios/downloads/update_running.rs"]
 mod update_running;
+#[path = "scenarios/version_picker.rs"]
+mod version_picker;
 #[path = "scenarios/window_place.rs"]
 mod window_place;

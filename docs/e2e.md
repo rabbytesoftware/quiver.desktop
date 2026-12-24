@@ -22,7 +22,7 @@ bun.
 
 ```
 QUIVER_CORE_DEV_PATH=../quiver.core make test-e2e-box               # all scenarios
-QUIVER_CORE_DEV_PATH=../quiver.core make test-e2e-box TESTS="update_core qol"   # names containing these
+QUIVER_CORE_DEV_PATH=../quiver.core make test-e2e-box TESTS="update_core glyphs"   # names containing these
 SKIP_BUILD=1 docker compose -f docker/e2e/docker-compose.yml run --rm e2e scenarios/run-native.sh
 docker compose -f docker/e2e/docker-compose.yml up --build                          # watch: http://localhost:6080/vnc.html
 ```
@@ -53,7 +53,7 @@ final screenshot).
 The stand-in serves whatever sits in a release's directory at `releases/download/<tag>/<asset>` (including the
 `checksums.txt` quiver.core verifies against) and answers `releases/expanded_assets/<tag>`.
 
-`queue`, `update_running`, `dependency_job`, `port_added` and `arrow_page` (picking a version) need a Core with the
+`queue`, `update_running`, `dependency_job`, `port_added` and `version_picker` need a Core with the
 download queue. A Core without `/v0/download` fails the first three with "this Core has no queue".
 
 Not ported from the WebDriver era: shell scenarios 2 (sideload), 3 (desktop update) and the quit-lifecycle one
@@ -94,7 +94,7 @@ freshly seeded stand-in, and `QUIVER_E2E_TEST_NAME`). Ids the views report are l
 `cmd`, `out:stdout|stderr`, `note:<tone>`), `consent` (the dialog that asks for permissions, label: its title) with
 `consent.confirm`, `consent.cancel` and `consent.port.<port>` (state: the service that opens it, empty for the arrow
 itself), `tile.<namespace>.badge` (label: the badge text) and the `[focused]`
-suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `connection.ready:<id>`,
+suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `connection.ready:<id>`, `connection.announced:<id>` (after a switch: announcing Quiver to that Core is over, or was left out),
 `route:<path>`.
 
 ### Ids of the list pages

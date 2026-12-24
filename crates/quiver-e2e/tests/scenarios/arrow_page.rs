@@ -9,11 +9,7 @@ use crate::support::lifecycle::register;
 use crate::support::upstream::Gate;
 
 const SLOW: &str = "github.com/rabbytesoftware/e2e-slow";
-const UPDATABLE: &str = "github.com/rabbytesoftware/e2e-updatable";
-const NOT_ADDED: &str = "github.com/rabbytesoftware/e2e-required";
 const ACTIONS: &str = "arrow.action.";
-const SETTINGS_CHANNEL: &str = "arrow.settings.version.channel";
-const BANNER: &str = "arrow.hero.banner";
 
 async fn actions(app: &mut App) -> Vec<String> {
     let shown = app.with_prefix(ACTIONS).await;
@@ -77,34 +73,4 @@ async fn the_banner_follows_the_arrow_through_install_start_and_stop() {
     app.click("arrow.action.stop").await;
     app.node("arrow.action.start").await;
     wait_arrow(&core, &slow, "stopped", |arrow| arrow.state == "ready").await;
-}
-
-#[tokio::test]
-#[ignore = "runs only in the E2E box"]
-async fn the_version_is_picked_on_the_page_before_adding_and_in_settings_after() {
-    let env = Env::load("arrow_page_version");
-    let home = Home::fresh(&env, "arrow_page_version");
-    let mut app = App::launch(&env, &home).await;
-    app.wait_ready().await;
-    let core = Daemon::unix(home.socket());
-    register(&core, UPDATABLE).await;
-
-    app.click(&format!("sidebar.row.{UPDATABLE}")).await;
-    app.matching(json!({"id": BANNER, "label_contains": "E2E Updatable"}))
-        .await;
-    assert_not_shown(&mut app, &["arrow.version.channel", "arrow.settings"]).await;
-    app.click("arrow.open-settings").await;
-    app.click("arrow.settings.version").await;
-    app.matching(json!({"id": SETTINGS_CHANNEL, "state_contains": "value="}))
-        .await;
-    app.shot("settings-version").await;
-    app.bridge.key("escape").await.expect("press escape");
-    app.gone("arrow.settings").await;
-
-    app.enter_text("sidebar.search", NOT_ADDED).await;
-    app.matching(json!({"id": BANNER, "label_contains": "E2E Required"}))
-        .await;
-    let channel = app.node("arrow.version.channel").await;
-    assert_ne!(channel.state, "value=", "nothing is picked: {channel:?}");
-    app.shot("page-not-in-library").await;
 }

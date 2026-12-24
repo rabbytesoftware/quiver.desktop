@@ -4,7 +4,7 @@ use crate::support::app::App;
 use crate::support::arrows::{arrow, library};
 use crate::support::daemon::Daemon;
 use crate::support::desktop::native_menu::{choose, opened};
-use crate::support::env::{optional, Env};
+use crate::support::env::{required, Env};
 use crate::support::events::wait::LONG;
 use crate::support::headless_core::HeadlessCore;
 use crate::support::home::Home;
@@ -43,9 +43,8 @@ async fn redeem(
 #[ignore = "runs only in the E2E box"]
 async fn only_the_local_daemon_learns_about_the_desktop() {
     let env = Env::load("auto_register");
-    let port: u16 = optional("QUIVER_E2E_TCP_PORT")
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(40299);
+    let port = required("QUIVER_E2E_TCP_PORT");
+    let port: u16 = port.parse().expect("a port in QUIVER_E2E_TCP_PORT");
     let home = Home::fresh(&env, "auto_register");
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;
@@ -123,6 +122,7 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
     let items = opened(&mut app, 1).await;
     choose(&mut app, &items, SWITCH, 1).await;
     app.signal(&format!("connection.ready:{id}")).await;
+    app.signal(&format!("connection.announced:{id}")).await;
     app.shot("remote-active").await;
 
     let token = redeem(

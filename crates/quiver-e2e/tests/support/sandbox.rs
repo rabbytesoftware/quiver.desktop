@@ -7,6 +7,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 
 use super::daemon::enc;
+use super::events::wait::{within, SHORT};
 use super::home::Home;
 
 pub fn tcp_listeners() -> BTreeSet<String> {
@@ -56,6 +57,16 @@ pub fn run_dir(home: &Home) -> (u32, Vec<String>) {
 }
 
 pub async fn ui_request(
+    socket: &Path,
+    identity: &str,
+    rest: &str,
+    headers: &[(&str, &str)],
+) -> (u16, String) {
+    let what = format!("Core to answer {rest} of {identity}");
+    within(&what, SHORT, answer(socket, identity, rest, headers)).await
+}
+
+async fn answer(
     socket: &Path,
     identity: &str,
     rest: &str,
