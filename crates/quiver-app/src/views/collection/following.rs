@@ -1,9 +1,27 @@
-use gpui::Context;
+use gpui::{Context, WeakEntity};
 use quiver_state::queries::mutations::Mutations;
+use quiver_state::Result;
 
 use super::follow_asked::FollowAsked;
 use super::CollectionView;
 use crate::bridge::spawn_action;
+use crate::model::AppModel;
+
+fn answered(
+    asked: &FollowAsked,
+    answer: &Result<()>,
+    page: &WeakEntity<CollectionView>,
+    app: &mut AppModel,
+    cx: &mut Context<AppModel>,
+) {
+    asked.tell(answer, app, cx);
+    let Some(page) = page.upgrade() else {
+        return;
+    };
+    let goes_back = app.demo && answer.is_err();
+    let back_to = goes_back.then_some(!asked.is_followed);
+    page.update(cx, |page, cx| page.follow_answered(back_to, cx));
+}
 
 impl CollectionView {
     pub(super) fn set_followed(
@@ -34,17 +52,10 @@ impl CollectionView {
         };
         self.is_follow_pending = true;
         cx.notify();
-        let page = cx.weak_entity();
-        self.app.update(cx, |_, cx| {
+        let (app, page) = (self.app.clone(), cx.weak_entity());
+        app.update(cx, |_, cx| {
             spawn_action(cx, &handle, request, move |app, answer, cx| {
-                asked.tell(&answer, app, cx);
-                let Some(page) = page.upgrade() else {
-                    return;
-                };
-                let goes_back = app.demo && answer.is_err();
-                page.update(cx, |page, cx| {
-                    page.follow_answered(goes_back.then_some(!is_followed), cx);
-                });
+                answered(&asked, &answer, &page, app, cx);
             });
         });
     }
@@ -83,7 +94,6 @@ mod tests {
     use tokio::sync::Notify;
 
     use super::*;
-    use crate::model::AppModel;
     use crate::views::collection::tests::GAMES;
     use crate::views::showing::{click, show};
     use crate::views::starting::testing::{core_app, wait_for};
