@@ -95,6 +95,8 @@ icon_names! {
     "warning-circle" { WarningCircle: regular },
     "windows-logo" { WindowsLogo: regular },
     "x" { X: regular, XBold: bold },
+    "arrow-up-right" { ArrowUpRight: quiver },
+    "update" { Update: quiver },
     "feather" { Feather: quiver },
     "star" { Star: quiver },
     "os-apple" { OsApple: quiver },

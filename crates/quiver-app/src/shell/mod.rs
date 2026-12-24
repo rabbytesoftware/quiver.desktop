@@ -75,7 +75,7 @@ impl Render for AppShell {
                 // A new page takes the keyboard from whatever had it (a browser moves focus to what was clicked;
                 // GPUI leaves it where it was, so typing after clicking a sidebar row still went into the search
                 // field). Search itself is reached by typing in that field, which keeps it.
-                if !matches!(route, crate::model::Route::Search { .. }) {
+                if !route.is_results() {
                     window.blur();
                 }
                 let view = outlet::page_for(&route, &self.app, window, cx);

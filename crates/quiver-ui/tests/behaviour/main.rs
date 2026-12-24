@@ -8,13 +8,14 @@ mod modals;
 mod number_field;
 mod photo;
 mod presses;
+mod rows_and_words;
 mod search_input;
 mod select;
 mod sidebar;
 mod slider;
 mod switch;
 mod tabs;
-mod tile;
+mod tiles;
 
 use gpui::{AppContext, Entity, TestAppContext, VisualTestContext};
 use gpui_component::Root;

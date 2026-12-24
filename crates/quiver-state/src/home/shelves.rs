@@ -17,7 +17,6 @@ pub(super) fn popular_shelf(
     PopularShelf {
         hero: first_arrow(home, library),
         preview: popular.arrows.into_iter().take(POPULAR_PREVIEW).collect(),
-        loaded: popular.loaded,
         categories: popular.categories,
     }
 }
@@ -33,7 +32,6 @@ fn first_arrow(
     Some(ListedArrow::of(first.clone(), library))
 }
 
-/// True when the snapshot holds no arrow at all, held or not.
 pub fn is_snapshot_empty(home: Option<&Home>) -> bool {
     home.is_none_or(|h| h.shelves.iter().all(|s| s.arrows.is_empty()))
 }
@@ -92,16 +90,15 @@ mod tests {
             refreshing: false,
         };
         let listed = |number: usize| ListedArrow::of(tagged(number), &library);
-        for (category, preview, loaded) in [
-            (None, [0, 1, 2, 3, 4, 5], 16),
-            (Some("game"), [1, 3, 5, 7, 9, 11], 8),
+        for (category, preview) in [
+            (None, [0, 1, 2, 3, 4, 5]),
+            (Some("game"), [1, 3, 5, 7, 9, 11]),
         ] {
             assert_eq!(
                 popular_shelf(Some(&home), &library, category),
                 PopularShelf {
                     hero: Some(listed(0)),
                     preview: preview.map(listed).to_vec(),
-                    loaded,
                     categories: vec!["chat".into(), "game".into()],
                 }
             );

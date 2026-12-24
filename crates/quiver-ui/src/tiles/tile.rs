@@ -1,9 +1,7 @@
-use std::rc::Rc;
-
 use gpui::prelude::*;
 use gpui::{
-    black, div, px, relative, white, App, ClickEvent, Div, ElementId, FontWeight, SharedString,
-    Window,
+    black, div, px, relative, white, AnyElement, App, Div, ElementId, Interactivity, SharedString,
+    Stateful, StatefulInteractiveElement, Window,
 };
 use quiver_theme::Radius;
 
@@ -12,43 +10,38 @@ use crate::inspect::{probe, Kind};
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
 use crate::style::active_quiver::ActiveQuiver;
-use crate::style::elevation;
+use crate::style::focus::{keyed_focus, FocusableExt};
+use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
-use crate::style::palette::Palette;
-use crate::style::pressable::ClickFn;
-use crate::text::tracked_text::TrackedText;
+use crate::style::reveal::revealed;
 use crate::tiles::tile_action::TileAction;
 use crate::tiles::tile_art::TileArt;
+use crate::tiles::tile_caption::TileCaption;
 use crate::tiles::tile_lift::lifted;
 use crate::tiles::tile_strip::{TileStrip, HEIGHT as STRIP};
 
 const CORNER: f32 = 10.0;
-const ACTION_HEIGHT: f32 = 24.0;
-const ACTION_PADDING: f32 = 9.0;
-const ACTION_TEXT: f32 = 11.0;
-const CAPTION_TOP: f32 = 9.0;
-const CAPTION_TEXT: f32 = 12.0;
-const CAPTION_LINE: f32 = 1.35 * CAPTION_TEXT;
-const CAPTION_LINES: usize = 2;
-const CAPTION_HEIGHT: f32 = 32.0;
+const ACTIONS_GAP: f32 = 4.0;
 const BAR_HEIGHT: f32 = 8.0;
 const BAR_PADDING: f32 = 2.0;
 const BAR_OPACITY: f32 = 0.46;
 const BAR_PACE: Pace = Pace::spring(500);
+const DRAGGED: f32 = 0.35;
 const LIFTED: &str = "lifted";
 
 #[derive(IntoElement)]
 pub struct Tile {
     id: ElementId,
+    base: Stateful<Div>,
     source: SharedString,
     width: f32,
     art: TileArt,
     strip: Option<TileStrip>,
     badge: Option<Badge>,
-    action: Option<TileAction>,
+    actions: Vec<TileAction>,
     progress: Option<f32>,
-    caption: SharedString,
-    on_click: Option<ClickFn>,
+    caption: TileCaption,
+    is_dragged: bool,
     probe: Option<(SharedString, SharedString)>,
 }
 
@@ -59,17 +52,20 @@ impl Tile {
         width: f32,
         art: TileArt,
     ) -> Self {
+        let id = id.into();
+        let selector = id.to_string();
         Self {
-            id: id.into(),
+            base: div().id(id.clone()).debug_selector(move || selector),
+            id,
             source: source.into(),
             width,
             art,
             strip: None,
             badge: None,
-            action: None,
+            actions: Vec::new(),
             progress: None,
-            caption: SharedString::default(),
-            on_click: None,
+            caption: TileCaption::default(),
+            is_dragged: false,
             probe: None,
         }
     }
@@ -90,11 +86,11 @@ impl Tile {
         self
     }
 
-    pub fn action(
+    pub fn actions(
         mut self,
-        action: Option<TileAction>,
+        actions: impl IntoIterator<Item = TileAction>,
     ) -> Self {
-        self.action = action;
+        self.actions = actions.into_iter().collect();
         self
     }
 
@@ -106,19 +102,27 @@ impl Tile {
         self
     }
 
+    pub fn heading(
+        mut self,
+        heading: Option<SharedString>,
+    ) -> Self {
+        self.caption.heading = heading;
+        self
+    }
+
     pub fn caption(
         mut self,
         caption: impl Into<SharedString>,
     ) -> Self {
-        self.caption = caption.into();
+        self.caption.text = caption.into();
         self
     }
 
-    pub fn on_click(
+    pub fn dragged(
         mut self,
-        act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        is_dragged: bool,
     ) -> Self {
-        self.on_click = Some(Rc::new(act));
+        self.is_dragged = is_dragged;
         self
     }
 
@@ -130,6 +134,47 @@ impl Tile {
         self.probe = Some((id.into(), label.into()));
         self
     }
+
+    pub fn height(
+        width: f32,
+        has_heading: bool,
+    ) -> f32 {
+        width / 2.0 + TileCaption::height(has_heading)
+    }
+
+    fn corner(
+        badge: Option<Badge>,
+        actions: Vec<TileAction>,
+        is_raised: bool,
+    ) -> Option<Div> {
+        let corner = div()
+            .absolute()
+            .right(px(CORNER))
+            .top(px(CORNER))
+            .flex()
+            .gap(px(ACTIONS_GAP));
+        if is_raised {
+            return (!actions.is_empty()).then(|| corner.children(actions));
+        }
+        badge.map(|badge| corner.child(badge))
+    }
+}
+
+impl InteractiveElement for Tile {
+    fn interactivity(&mut self) -> &mut Interactivity {
+        self.base.interactivity()
+    }
+}
+
+impl StatefulInteractiveElement for Tile {}
+
+impl ParentElement for Tile {
+    fn extend(
+        &mut self,
+        elements: impl IntoIterator<Item = AnyElement>,
+    ) {
+        self.base.extend(elements);
+    }
 }
 
 impl RenderOnce for Tile {
@@ -139,33 +184,32 @@ impl RenderOnce for Tile {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
+        let focus = keyed_focus(&self.id, window, cx);
         let hovered = window.use_keyed_state(child_id(&self.id, "hovered"), cx, |_, _| false);
-        let is_hovered = *hovered.read(cx);
-        let lift = lifted(child_id(&self.id, "lift"), is_hovered, window, cx);
+        let is_raised = *hovered.read(cx) || focus.contains_focused(window, cx);
+        let lift = lifted(child_id(&self.id, "lift"), is_raised, window, cx);
         let bar = self.progress.map(|fraction| {
             let id = child_id(&self.id, "bar");
             art_bar(glided(id, fraction, BAR_PACE, window, cx))
         });
-        let corner = match self.action.filter(|_| is_hovered) {
-            Some(action) => Some(action_chip(&self.id, &self.source, action, &palette)),
-            None => self
-                .badge
-                .filter(|_| !is_hovered)
-                .map(|badge| in_the_corner().child(badge).into_any_element()),
-        };
+        let ring = focus.is_focused(window).then(|| {
+            let ring = FocusRing::around(palette.tint, Radius::BADGE, 0.0);
+            ring.element().child(revealed(&self.id, window, cx))
+        });
         let art = div()
             .absolute()
             .left_0()
             .top(px(-lift))
             .size_full()
             .overflow_hidden()
-            .child(self.art.naming(is_hovered.then_some(self.source)))
-            .children(corner)
+            .child(self.art.naming(is_raised.then_some(self.source)))
+            .children(Self::corner(self.badge, self.actions, is_raised))
             .children(bar);
         let picture = div()
             .relative()
             .w_full()
             .h(px(self.width / 2.0))
+            .bg(palette.soft)
             .children(self.strip.filter(|_| lift > 0.0))
             .child(art);
         let state = match lift >= STRIP {
@@ -175,63 +219,26 @@ impl RenderOnce for Tile {
         let reported = self
             .probe
             .map(|(id, label)| probe(id, Kind::Button, label, true, state));
-        let selector = self.id.to_string();
-        div()
-            .id(self.id)
-            .debug_selector(move || selector)
+        self.base
             .relative()
             .flex_none()
             .w(px(self.width))
+            .cursor_pointer()
+            .track_focus(&focus)
+            .tab_stop(true)
+            .no_pointer_focus()
             .on_hover(move |is_hovered, _, cx| {
                 hovered.update(cx, |hovered, cx| {
                     *hovered = *is_hovered;
                     cx.notify();
                 });
             })
-            .when_some(self.on_click, |tile, act| {
-                tile.cursor_pointer()
-                    .on_click(move |event, window, cx| act(event, window, cx))
-            })
+            .when(self.is_dragged, |tile| tile.opacity(DRAGGED))
             .child(picture)
-            .child(caption(self.caption, &palette))
+            .child(self.caption)
+            .children(ring)
             .children(reported)
     }
-}
-
-fn in_the_corner() -> Div {
-    div().absolute().right(px(CORNER)).top(px(CORNER))
-}
-
-fn action_chip(
-    tile: &ElementId,
-    source: &SharedString,
-    action: TileAction,
-    palette: &Palette,
-) -> gpui::AnyElement {
-    let (label, act) = (action.label, action.on_click);
-    let reported = format!("tile.{source}.start");
-    let selector = format!("{tile}-action");
-    in_the_corner()
-        .id(child_id(tile, "action"))
-        .debug_selector(move || selector)
-        .flex()
-        .items_center()
-        .h(px(ACTION_HEIGHT))
-        .px(px(ACTION_PADDING))
-        .rounded(px(Radius::BADGE))
-        .bg(palette.card)
-        .text_color(palette.foreground)
-        .text_size(px(ACTION_TEXT))
-        .font_weight(FontWeight::SEMIBOLD)
-        .shadow(elevation::corner_action())
-        .cursor_pointer()
-        .on_click(move |event, window, cx| {
-            cx.stop_propagation();
-            act(event, window, cx);
-        })
-        .child(label.clone())
-        .child(probe(reported, Kind::Button, label, true, ""))
-        .into_any_element()
 }
 
 fn art_bar(fraction: f32) -> impl IntoElement {
@@ -244,22 +251,4 @@ fn art_bar(fraction: f32) -> impl IntoElement {
         .p(px(BAR_PADDING))
         .bg(black().opacity(BAR_OPACITY))
         .child(div().h_full().w(relative(fraction)).bg(white()))
-}
-
-fn caption(
-    text: SharedString,
-    palette: &Palette,
-) -> impl IntoElement {
-    let text = TrackedText::new(
-        text,
-        CAPTION_TEXT,
-        CAPTION_LINE,
-        0.0,
-        palette.muted_foreground,
-    )
-    .max_lines(CAPTION_LINES);
-    div()
-        .mt(px(CAPTION_TOP))
-        .min_h(px(CAPTION_HEIGHT))
-        .child(text)
 }

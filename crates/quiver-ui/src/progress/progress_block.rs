@@ -24,6 +24,7 @@ pub struct ProgressBlock {
     fraction: f32,
     ink: Hsla,
     width: f32,
+    height: f32,
     children: Vec<AnyElement>,
 }
 
@@ -39,6 +40,7 @@ impl ProgressBlock {
             fraction,
             ink: white(),
             width: WIDTH,
+            height: HEIGHT,
             children: Vec::new(),
         }
     }
@@ -48,6 +50,14 @@ impl ProgressBlock {
         ink: Hsla,
     ) -> Self {
         self.ink = ink;
+        self
+    }
+
+    pub fn height(
+        mut self,
+        height: f32,
+    ) -> Self {
+        self.height = height;
         self
     }
 
@@ -106,7 +116,7 @@ impl RenderOnce for ProgressBlock {
             .justify_center()
             .overflow_hidden()
             .w(px(self.width))
-            .h(px(HEIGHT))
+            .h(px(self.height))
             .px(px(PADDING))
             .rounded(px(Radius::CONTROL))
             .bg(face.background)

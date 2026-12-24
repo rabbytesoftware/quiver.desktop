@@ -1,85 +1,35 @@
-//! Home when there is nothing to show: empty library, or Core could not be reached.
-
 use gpui::prelude::*;
-use gpui::{div, px, Context, FontWeight, IntoElement};
-use quiver_state::i18n::en::{app, home as keys, sidebar};
+use gpui::{Context, Div};
+use quiver_state::i18n::en::home as text;
 use quiver_state::queries::keys::home_key;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Button, TrackedText};
+use quiver_ui::Button;
 
+use super::titled;
 use crate::model::Route;
-use crate::views::home::HomeView;
+use crate::views::grid_page::{error_state, notice};
+use crate::views::home::{HomeView, SCREEN};
 
-fn notice(
-    title: String,
-    body: String,
-    action: Button,
-    screen: &'static str,
+pub(in crate::views::home) fn empty(
+    view: &HomeView,
     cx: &Context<HomeView>,
-) -> impl IntoElement {
-    let p = cx.quiver().palette;
-    div()
-        .relative()
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap(px(8.))
-        .py(px(96.))
-        .child(
-            TrackedText::new(title, 18., 18. * 1.618, -0.2, p.foreground)
-                .weight(FontWeight::SEMIBOLD),
-        )
-        .child(
-            div()
-                .text_size(px(13.))
-                .text_color(p.muted_foreground)
-                .child(body),
-        )
-        .child(div().mt(px(8.)).child(action))
-        .child(probe(screen, Kind::Other, screen, true, ""))
-}
-
-pub fn empty_state(
-    view: &mut HomeView,
-    cx: &mut Context<HomeView>,
-) -> impl IntoElement {
-    let a = view.app.read(cx);
-    let (title, body, cta) = (
-        a.t(keys::EMPTY_TITLE),
-        a.t(keys::EMPTY_DESCRIPTION),
-        a.t(keys::EMPTY_CTA),
-    );
-    let go = view.app.clone();
+) -> Div {
+    let model = view.app.read(cx);
+    let (words, search) = (model.t(text::EMPTY_TITLE), model.t(text::EMPTY_CTA));
+    let app = view.app.clone();
     let action = Button::new("home.empty.search")
-        .label(cta.clone())
-        .child(probe("home.empty.search", Kind::Button, cta, true, ""))
+        .label(search.clone())
+        .child(probe("home.empty.search", Kind::Button, search, true, ""))
         .on_click(move |_, _, cx| {
-            go.update(cx, |m, cx| {
-                m.navigate(
-                    Route::Search {
-                        query: String::new(),
-                    },
-                    cx,
-                )
-            });
+            let query = String::new();
+            app.update(cx, |model, cx| model.navigate(Route::Search { query }, cx));
         });
-    notice(title, body, action, "home.empty", cx)
+    titled(view, cx).child(notice("home.empty", words, Some(action)))
 }
 
-pub fn error_state(
-    view: &mut HomeView,
-    cx: &mut Context<HomeView>,
-) -> impl IntoElement {
-    let a = view.app.read(cx);
-    let (title, body, retry) = (
-        a.t(sidebar::ARROWS_ERROR_TITLE),
-        a.t(sidebar::ARROWS_ERROR_BODY),
-        a.t(app::CRASH_RETRY),
-    );
-    let queries = a.services.queries.clone();
-    let action = Button::new("home.error.retry")
-        .label(retry.clone())
-        .child(probe("home.error.retry", Kind::Button, retry, true, ""))
-        .on_click(move |_, _, _| queries.invalidate(&home_key()));
-    notice(title, body, action, "home.error", cx)
+pub(in crate::views::home) fn unreachable(
+    view: &HomeView,
+    cx: &Context<HomeView>,
+) -> Div {
+    titled(view, cx).child(error_state(SCREEN, home_key(), &view.app, cx))
 }

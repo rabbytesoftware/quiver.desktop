@@ -1,6 +1,5 @@
-//! Route -> page view.
-
 use gpui::{AnyView, AppContext, Context, Entity, Window};
+use quiver_state::search::SearchPath;
 
 use super::AppShell;
 use crate::model::{AppModel, Route};
@@ -17,7 +16,7 @@ use crate::views::settings::SettingsView;
 pub(super) fn page_for(
     route: &Route,
     app: &Entity<AppModel>,
-    _: &mut Window,
+    window: &mut Window,
     cx: &mut Context<AppShell>,
 ) -> AnyView {
     match route {
@@ -26,9 +25,16 @@ pub(super) fn page_for(
             .new(|cx| ArrowPageView::new(app.clone(), namespace.clone(), cx))
             .into(),
         Route::Recommended => cx.new(|cx| RecommendedView::new(app.clone(), cx)).into(),
-        Route::Search { query } => cx
-            .new(|cx| SearchView::new(app.clone(), query.clone(), cx))
-            .into(),
+        Route::Search { query } => {
+            let path = SearchPath::everything(query);
+            cx.new(|cx| SearchView::new(app.clone(), path, window, cx))
+                .into()
+        }
+        Route::Extensions { app: parent, words } => {
+            let path = SearchPath::in_app(parent.clone(), words);
+            cx.new(|cx| SearchView::new(app.clone(), path, window, cx))
+                .into()
+        }
         Route::Library => cx.new(|cx| LibraryView::new(app.clone(), cx)).into(),
         Route::Collections => cx.new(|cx| CollectionsView::new(app.clone(), cx)).into(),
         Route::Collection { id } => cx

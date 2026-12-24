@@ -1,26 +1,23 @@
-//! Collections (`CollectionsAfter`): the collections you follow, one tile each. The badge on the art
-//! says how many arrows are inside and whether you hold them all. Which collections you follow can
-//! only change from a collection's own page (Follow / Following); there is nothing to create or
-//! rename here, because quiver.core owns collections (they are git repositories).
-
 use gpui::prelude::*;
-use gpui::{div, Context, Entity, Render, Window};
+use gpui::{Context, Entity, Window};
 use quiver_state::collections::{collection_badge_label, sorted_collections};
 use quiver_state::domain::CollectionListItem;
-use quiver_state::i18n::en::{collections as keys, home};
+use quiver_state::i18n::en::home;
 use quiver_state::queries::collection::fetch_followed_collections;
 use quiver_state::queries::keys::followed_collections_key;
 use quiver_state::queries::Query;
 use quiver_state::tile::TileInput;
 
 use crate::bridge::observe_store;
-use crate::model::{AppModel, Route};
+use crate::model::AppModel;
 use crate::views::grid_page::{
-    error_state, grid_tile_width, notice, page, page_header, skeleton, start_feed, tile_grid, Feed,
+    below_the_header, error_state, notice, page, page_header, skeleton, start_feed, Feed,
 };
-use crate::views::screen_probe;
-use crate::views::tiles::tile;
-use crate::views::tiles::COMPACT_WIDTH;
+use crate::views::tiles::card_grid;
+
+const SCREEN: &str = "collections";
+const COLUMNS: usize = 4;
+const PLACEHOLDERS: usize = 4;
 
 pub struct CollectionsView {
     app: Entity<AppModel>,
@@ -35,28 +32,45 @@ impl CollectionsView {
     ) -> Self {
         let followed = Query::default();
         observe_store(cx, followed.store());
-        let (services, demo) = {
-            let a = app.read(cx);
-            (a.services.clone(), a.demo)
-        };
-        // The demo has no daemon: it is seeded, never fetched.
-        let feed = if demo {
-            crate::demo::collections::seed_followed(&followed);
-            None
-        } else {
-            Some(start_feed(
-                &services,
-                followed.clone(),
-                followed_collections_key(),
-                |api| async move { fetch_followed_collections(api.as_ref()).await },
-            ))
-        };
+        let feed = follow(&app, &followed, cx);
         Self {
             app,
             followed,
             _feed: feed,
         }
     }
+
+    fn cards(
+        &self,
+        followed: &[CollectionListItem],
+        cx: &Context<Self>,
+    ) -> Vec<TileInput> {
+        let translator = self.app.read(cx).translator;
+        sorted_collections(followed)
+            .iter()
+            .map(|item| {
+                let badge = collection_badge_label(&translator, item.arrow_count);
+                TileInput::from_collection_item(item, badge)
+            })
+            .collect()
+    }
+}
+
+pub fn follow<V: 'static>(
+    app: &Entity<AppModel>,
+    followed: &Query<Vec<CollectionListItem>>,
+    cx: &Context<V>,
+) -> Option<Feed> {
+    let app = app.read(cx);
+    if app.demo {
+        crate::demo::collections::seed_followed(followed);
+        return None;
+    }
+    let key = followed_collections_key();
+    let feed = start_feed(&app.services, followed.clone(), key, |api| async move {
+        fetch_followed_collections(api.as_ref()).await
+    });
+    Some(feed)
 }
 
 impl Render for CollectionsView {
@@ -65,72 +79,30 @@ impl Render for CollectionsView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let app = self.app.clone();
-        let state = self.followed.snapshot();
-        let items = sorted_collections(state.data.as_deref().unwrap_or_default());
-        let (title, subtitle) = {
-            let a = app.read(cx);
-            (
-                a.t(home::COLLECTIONS),
-                a.translator.t_with(
-                    keys::SUBTITLE,
-                    &quiver_state::i18n::Params::count(items.len()),
-                ),
-            )
+        let read = self.followed.snapshot();
+        let app = self.app.read(cx);
+        let title = app.t(home::COLLECTIONS);
+        let body = match (read.data.as_deref(), read.error.is_some()) {
+            (None, true) => error_state(SCREEN, followed_collections_key(), &self.app, cx),
+            (None, false) => below_the_header(skeleton(
+                SCREEN,
+                PLACEHOLDERS,
+                COLUMNS,
+                &self.app,
+                window,
+                cx,
+            )),
+            (Some([]), _) => notice("collections.empty", app.t(home::EMPTY_TITLE), None),
+            (Some(followed), _) => {
+                let cards = self.cards(followed, cx);
+                let grid = card_grid(SCREEN, cards, COLUMNS, &self.app, window, cx);
+                below_the_header(grid)
+            }
         };
-        let header = page_header(&app, "collections", title, Some(subtitle), vec![], cx);
-        let body = if state.data.is_none() && state.error.is_some() {
-            error_state("collections", &app, followed_collections_key(), cx).into_any_element()
-        } else if state.data.is_none() {
-            skeleton("collections", 4, COMPACT_WIDTH, cx).into_any_element()
-        } else if items.is_empty() {
-            let a = app.read(cx);
-            let (title, body) = (a.t(home::EMPTY_TITLE), a.t(home::EMPTY_DESCRIPTION));
-            notice("collections.empty", title, body, None, cx).into_any_element()
-        } else {
-            let width = grid_tile_width(&app, window, items.len(), cx);
-            let tiles = items.iter().map(|item| {
-                let label = collection_badge_label(&app.read(cx).translator, item.arrow_count);
-                let input = TileInput::from_collection_item(item, label);
-                let go = app.clone();
-                let id = item.namespace.clone();
-                tile("collections", &input, width, &app, cx)
-                    .on_click(move |_, _, cx| {
-                        let route = Route::Collection { id: id.clone() };
-                        go.update(cx, |m, cx| m.navigate(route, cx));
-                    })
-                    .into_any_element()
-            });
-            tile_grid(tiles).into_any_element()
-        };
-        div()
-            .id("collections")
-            .relative()
-            .size_full()
-            .child(page(
-                "collections.scroll",
-                div().flex().flex_col().child(header).child(body),
-            ))
-            .child(screen_probe("collections"))
+        let header = page_header(SCREEN, title, &self.app, cx);
+        page(SCREEN, &self.app, header.child(body), cx)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::demo::testing::demo_app;
-
-    #[gpui::test]
-    fn the_demo_followed_list_is_seeded_and_sorted_by_name(cx: &mut gpui::TestAppContext) {
-        let app = demo_app(cx);
-        let view = cx.new(|cx| CollectionsView::new(app, cx));
-        let names: Vec<String> = view.read_with(cx, |v, _| {
-            let data = v.followed.snapshot().data.unwrap_or_default();
-            sorted_collections(&data)
-                .into_iter()
-                .map(|c| c.name)
-                .collect()
-        });
-        assert_eq!(names, ["Game Servers", "Monitoring Stack"]);
-    }
-}
+mod tests;

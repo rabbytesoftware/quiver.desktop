@@ -7,16 +7,9 @@ pub fn collection_badge_label(
 ) -> String {
     tr.t_count(design::COLLECTION_ARROWS, arrow_count)
 }
-
-/// Followed collections, by name.
 pub fn sorted_collections(collections: &[CollectionListItem]) -> Vec<CollectionListItem> {
     let mut sorted = collections.to_vec();
-    sorted.sort_by(|a, b| {
-        a.name
-            .to_lowercase()
-            .cmp(&b.name.to_lowercase())
-            .then_with(|| a.name.cmp(&b.name))
-    });
+    sorted.sort_by_key(|collection| (collection.name.to_lowercase(), collection.name.clone()));
     sorted
 }
 

@@ -1,13 +1,10 @@
 use crate::domain::{ArrowEntry, CollectionListItem, Home};
-use crate::settings::RemoteControl;
 
 pub struct HomeInput<'a> {
     pub arrows: &'a [ArrowEntry],
     pub collections: &'a [CollectionListItem],
     pub home: Option<&'a Home>,
     pub category: Option<&'a str>,
-    pub remote: RemoteControl,
-    pub host_name: &'a str,
     pub catalog_loading: bool,
     pub collections_loading: bool,
     pub home_loading: bool,

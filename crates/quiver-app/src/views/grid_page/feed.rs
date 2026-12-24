@@ -9,8 +9,6 @@ use serde::de::DeserializeOwned;
 use serde::Serialize;
 
 use crate::services::AppServices;
-
-/// A running read; dropping it stops the loop.
 pub struct Feed(tokio::task::JoinHandle<()>);
 
 impl Drop for Feed {
@@ -18,10 +16,6 @@ impl Drop for Feed {
         self.0.abort();
     }
 }
-
-/// Reads with `fetch` once the connection is ready, again whenever something invalidates `key`, and
-/// mirrors what a mutation wrote optimistically into the query client's cache for `key` (follow /
-/// unfollow flip `followed` before Core answers, and roll back on error).
 pub fn start_feed<T, F, Fut>(
     services: &Arc<AppServices>,
     query: Query<T>,

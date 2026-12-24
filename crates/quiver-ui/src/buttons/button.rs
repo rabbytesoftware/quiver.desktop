@@ -29,6 +29,7 @@ pub struct Button {
     id: ElementId,
     tone: ButtonTone,
     size: ButtonSize,
+    height: Option<f32>,
     is_loading: bool,
     is_disabled: bool,
     on_click: Option<ClickFn>,
@@ -42,6 +43,7 @@ impl Button {
             id: id.into(),
             tone: ButtonTone::default(),
             size: ButtonSize::default(),
+            height: None,
             is_loading: false,
             is_disabled: false,
             on_click: None,
@@ -63,6 +65,14 @@ impl Button {
         size: ButtonSize,
     ) -> Self {
         self.size = size;
+        self
+    }
+
+    pub fn height(
+        mut self,
+        height: f32,
+    ) -> Self {
+        self.height = Some(height);
         self
     }
 
@@ -110,7 +120,11 @@ impl Button {
     }
 
     fn metrics(&self) -> ButtonMetrics {
-        let metrics = self.size.metrics();
+        let sized = self.size.metrics();
+        let metrics = ButtonMetrics {
+            height: self.height.unwrap_or(sized.height),
+            ..sized
+        };
         if !self.is_on_a_banner() {
             return metrics;
         }

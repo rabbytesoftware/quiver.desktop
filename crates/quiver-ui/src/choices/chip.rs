@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{px, App, ClickEvent, ElementId, FontWeight, SharedString, Window};
-use quiver_theme::Radius;
+use gpui::{div, px, App, ClickEvent, ElementId, FontWeight, SharedString, Window};
+use quiver_theme::{FontFamily, Radius};
 
 use crate::inspect::{probe, Kind};
 use crate::pictures::icon::Icon;
@@ -16,12 +16,15 @@ const PADDING: f32 = 12.0;
 const GAP: f32 = 6.0;
 const TEXT: f32 = 12.0;
 const ICON: f32 = 14.0;
+const COUNT_TEXT: f32 = 10.0;
+const COUNT_OPACITY: f32 = 0.7;
 
 #[derive(IntoElement)]
 pub struct Chip {
     id: ElementId,
     label: SharedString,
     icon: Option<IconName>,
+    count: Option<usize>,
     is_selected: bool,
     on_click: Option<ClickFn>,
 }
@@ -35,6 +38,7 @@ impl Chip {
             id: id.into(),
             label: label.into(),
             icon: None,
+            count: None,
             is_selected: false,
             on_click: None,
         }
@@ -46,6 +50,21 @@ impl Chip {
     ) -> Self {
         self.icon = Some(icon);
         self
+    }
+
+    pub fn count(
+        mut self,
+        count: usize,
+    ) -> Self {
+        self.count = Some(count);
+        self
+    }
+
+    fn spoken(&self) -> SharedString {
+        match self.count {
+            Some(count) => format!("{} {count}", self.label).into(),
+            None => self.label.clone(),
+        }
     }
 
     pub fn selected(
@@ -76,13 +95,7 @@ impl RenderOnce for Chip {
             true => "selected",
             false => "",
         };
-        let reported = probe(
-            self.id.to_string(),
-            Kind::Tab,
-            self.label.clone(),
-            true,
-            state,
-        );
+        let reported = probe(self.id.to_string(), Kind::Tab, self.spoken(), true, state);
         let selector = self.id.to_string();
         let base = Pressable {
             id: self.id,
@@ -104,6 +117,7 @@ impl RenderOnce for Chip {
             .whitespace_nowrap()
             .children(self.icon.map(|icon| Icon::new(icon).size(ICON)))
             .child(self.label)
+            .children(self.count.map(count))
             .child(reported);
         if self.is_selected {
             return chip.bg(palette.foreground).text_color(palette.solid);
@@ -114,4 +128,13 @@ impl RenderOnce for Chip {
             .px(px(PADDING - 1.0))
             .hover(move |style| style.bg(palette.soft))
     }
+}
+
+fn count(count: usize) -> impl IntoElement {
+    div()
+        .font_family(FontFamily::Mono.family())
+        .font_weight(FontWeight::MEDIUM)
+        .text_size(px(COUNT_TEXT))
+        .opacity(COUNT_OPACITY)
+        .child(count.to_string())
 }

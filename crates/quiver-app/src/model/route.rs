@@ -1,6 +1,4 @@
-//! Where the user is. Mirrors the router paths of the Tauri app, so the sidebar's decisions
-//! (`quiver_state::sidebar::active_destination`) keep working on `path()`.
-
+use quiver_state::search::{AppInField, SearchPath};
 use quiver_state::settings::SettingsTab;
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -10,6 +8,10 @@ pub enum Route {
     Recommended,
     Search {
         query: String,
+    },
+    Extensions {
+        app: AppInField,
+        words: String,
     },
     Library,
     Collections,
@@ -32,11 +34,21 @@ impl Route {
         }
     }
 
+    pub fn results(path: SearchPath) -> Self {
+        match path.app {
+            Some(app) => Self::Extensions {
+                app,
+                words: path.words,
+            },
+            None => Self::Search { query: path.words },
+        }
+    }
+
     pub fn path(&self) -> String {
         match self {
             Self::Home => "/".into(),
             Self::Recommended => "/recommended".into(),
-            Self::Search { .. } => "/search".into(),
+            Self::Search { .. } | Self::Extensions { .. } => "/search".into(),
             Self::Library => "/library".into(),
             Self::Collections => "/collections".into(),
             Self::Collection { id } => format!("/collections/{id}"),
@@ -59,13 +71,11 @@ impl Route {
             } => "/settings/developer".into(),
         }
     }
-
-    /// The e2e screen name (`screen.<name>`).
     pub fn screen(&self) -> &'static str {
         match self {
             Self::Home => "home",
             Self::Recommended => "recommended",
-            Self::Search { .. } => "search",
+            Self::Search { .. } | Self::Extensions { .. } => "search",
             Self::Library => "library",
             Self::Collections => "collections",
             Self::Collection { .. } => "collection",
@@ -74,8 +84,10 @@ impl Route {
             Self::Settings { .. } => "settings",
         }
     }
+    pub fn is_results(&self) -> bool {
+        matches!(self, Self::Search { .. } | Self::Extensions { .. })
+    }
 
-    /// The arrow whose page this is, for the sidebar's selected row.
     pub fn arrow_namespace(&self) -> Option<&str> {
         match self {
             Self::Arrow { namespace } => Some(namespace),

@@ -7,6 +7,7 @@ pub const DOWNLOADS: Key = Key::new("nav.downloads");
 pub const REMOTE: Key = Key::new("nav.remote");
 pub const SETTINGS: Key = Key::new("nav.settings");
 pub const BACK: Key = Key::new("nav.back");
+pub const BACK_TO: Key = Key::new("nav.backTo");
 pub const FORWARD: Key = Key::new("nav.forward");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
@@ -17,5 +18,6 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (REMOTE, Message::Text("Remote")),
     (SETTINGS, Message::Text("Settings")),
     (BACK, Message::Text("Go back")),
+    (BACK_TO, Message::Text("Back to")),
     (FORWARD, Message::Text("Go forward")),
 ];

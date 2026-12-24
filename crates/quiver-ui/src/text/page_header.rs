@@ -9,9 +9,9 @@ use crate::text::tracked_text::TrackedText;
 const GAP: f32 = 16.0;
 const TITLE: f32 = 44.0;
 const TITLE_TRACKING: f32 = -1.76;
-const TEXT_GAP: f32 = 4.0;
-const DESCRIPTION: f32 = 13.0;
-const DESCRIPTION_LINE: f32 = 18.0;
+const TEXT_GAP: f32 = 8.0;
+const DESCRIPTION: f32 = 14.0;
+const DESCRIPTION_LINE: f32 = 20.0;
 const ACTIONS_GAP: f32 = 8.0;
 
 #[derive(IntoElement)]
@@ -60,7 +60,6 @@ impl RenderOnce for PageHeader {
             .items_end()
             .justify_between()
             .gap(px(GAP))
-            .pb(px(GAP))
             .child(
                 div()
                     .flex()

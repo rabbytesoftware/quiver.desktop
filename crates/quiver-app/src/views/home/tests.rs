@@ -1,0 +1,76 @@
+use gpui::TestAppContext;
+
+use super::*;
+use crate::demo::apply_scenario;
+use crate::views::showing::{app_of_the_boards, click, is_shown, show};
+
+#[gpui::test]
+fn every_link_of_discover_goes_to_its_page(cx: &mut TestAppContext) {
+    let app = app_of_the_boards(cx);
+    let shown = app.clone();
+    let (_, window) = show(cx, |cx| HomeView::new(shown, cx));
+    for (link, page) in [
+        ("home.popular.browse-all", Route::Recommended),
+        ("home.library.view-all", Route::Library),
+        ("home.collections.view-all", Route::Collections),
+        (
+            "home.featured.details",
+            Route::arrow("github.com/aetherforge/terraria-server"),
+        ),
+    ] {
+        click(window, link);
+        let route = app.read_with(window, |app, _| app.route().clone());
+        assert_eq!(route, page, "{link}");
+    }
+}
+
+#[gpui::test]
+fn a_tag_narrows_popular_and_leaves_the_large_card(cx: &mut TestAppContext) {
+    let app = app_of_the_boards(cx);
+    let (view, window) = show(cx, |cx| HomeView::new(app, cx));
+    click(window, "home.chip.game");
+    let category = view.read_with(window, |view, _| view.category.clone());
+    assert_eq!(category.as_deref(), Some("game"));
+    assert!(is_shown(window, "home.featured"));
+    click(window, "home.chip.all");
+    assert_eq!(
+        view.read_with(window, |view, _| view.category.clone()),
+        None
+    );
+}
+
+#[gpui::test]
+fn discover_names_the_featured_arrow_for_its_colours(cx: &mut TestAppContext) {
+    let app = app_of_the_boards(cx);
+    let shown = app.clone();
+    let (_, window) = show(cx, |cx| HomeView::new(shown, cx));
+    let first = app.read_with(window, |app, _| {
+        app.home.snapshot().data.as_ref().and_then(first_arrow)
+    });
+    assert!(first.is_some());
+    assert_eq!(app.read_with(window, |app, _| app.named_art()), first);
+}
+
+#[gpui::test]
+fn a_device_with_nothing_yet_leads_to_the_search(cx: &mut TestAppContext) {
+    let app = app_of_the_boards(cx);
+    app.read_with(cx, |app, _| {
+        apply_scenario(app, "empty");
+        app.home
+            .store()
+            .update(|home| home.data = Some(Home::default()));
+    });
+    let shown = app.clone();
+    let (view, window) = show(cx, |cx| HomeView::new(shown, cx));
+    view.update(window, |view, cx| {
+        view.followed
+            .store()
+            .update(|read| read.data = Some(vec![]));
+        cx.notify();
+    });
+    window.run_until_parked();
+    click(window, "home.empty.search");
+    let route = app.read_with(window, |app, _| app.route().clone());
+    let query = String::new();
+    assert_eq!(route, Route::Search { query });
+}

@@ -1,10 +1,10 @@
 use super::badge::BadgePolicy;
-use super::model::{os_families, RevealFacts, TileInput, TileKind};
-use super::Marks;
+use super::model::{TileInput, TileKind};
+use super::{Interface, Marks};
 use crate::arrow_details::RunState;
 use crate::domain::{ArrowEntry, CollectionListItem, SearchEntry};
-use crate::i18n::en::arrow;
 use crate::library::ListedArrow;
+use crate::namespace::name_in;
 
 fn newest(entry: &SearchEntry) -> String {
     entry.versions.last().cloned().unwrap_or_default()
@@ -19,12 +19,9 @@ impl TileInput {
             version: entry.version.clone(),
             state: Some(entry.state.into()),
             user_installed: true,
-            start_label: Some(arrow::ACTION_START),
+            can_start: true,
+            interface: Interface::from(entry),
             marks: Marks::from(entry),
-            reveal: RevealFacts {
-                text: entry.version.clone(),
-                ..RevealFacts::default()
-            },
             ..Self::arrow(&entry.namespace, &entry.name)
         }
     }
@@ -35,7 +32,6 @@ impl TileInput {
         };
         Self {
             policy: BadgePolicy::WithLibraryState,
-            reveal: search_reveal(&listed.found),
             ..Self::from_arrow_entry(row)
         }
     }
@@ -54,7 +50,6 @@ impl TileInput {
             state: Some(state),
             user_installed: entry.installed,
             policy: BadgePolicy::WithLibraryState,
-            reveal: search_reveal(entry),
             marks: Marks::from(entry),
             ..Self::arrow(&entry.namespace, &entry.name)
         }
@@ -67,31 +62,10 @@ impl TileInput {
         Self {
             kind: TileKind::Collection,
             description: item.description.clone(),
-            reveal: RevealFacts {
-                text: count_label.clone(),
-                ..RevealFacts::default()
-            },
+            version: name_in(&item.namespace).to_owned(),
             custom_badge: Some(count_label),
             ..Self::arrow(&item.namespace, &item.name)
         }
-    }
-}
-
-pub fn search_reveal(entry: &SearchEntry) -> RevealFacts {
-    use crate::domain::SearchProvenance;
-    use crate::i18n::en::search;
-    let held = entry.installed || entry.provenance.is_some();
-    let held_as = held.then_some(match entry.provenance {
-        Some(SearchProvenance::Dependency) => search::PROVENANCE_DEPENDENCY,
-        Some(SearchProvenance::Collection) => search::PROVENANCE_COLLECTION,
-        Some(SearchProvenance::Seen) => search::PROVENANCE_SEEN,
-        _ => search::PROVENANCE_INSTALLED,
-    });
-    RevealFacts {
-        text: newest(entry),
-        held_as,
-        os: (!held).then(|| os_families(&entry.compatible_os)),
-        stars: entry.stars,
     }
 }
 
@@ -150,7 +124,6 @@ mod tests {
             TileInput::from_listed(&kept),
             TileInput {
                 policy: BadgePolicy::WithLibraryState,
-                reveal: search_reveal(&found),
                 ..TileInput::from_arrow_entry(&row)
             }
         );
@@ -232,9 +205,8 @@ mod tests {
             state: ArrowState::Ready,
             ..entry
         };
-        assert!(build_tile(&TileInput::from_arrow_entry(&ready))
-            .hover_action
-            .is_some());
+        let tile = build_tile(&TileInput::from_arrow_entry(&ready));
+        assert_eq!(tile.button, Some(CardButton::Start));
     }
 
     #[test]
@@ -252,6 +224,6 @@ mod tests {
             tile.badge.unwrap().kind,
             TileBadgeKind::Custom("3 arrows".into())
         );
-        assert!(tile.hover_action.is_none());
+        assert_eq!((tile.button, tile.version.as_str()), (None, "c"));
     }
 }

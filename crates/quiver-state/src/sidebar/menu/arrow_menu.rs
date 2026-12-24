@@ -47,6 +47,19 @@ impl ArrowMenu<'_> {
         ])
     }
 
+    pub fn of_found_card(can_add: bool) -> Vec<MenuLine> {
+        let install = MenuLine::named(arrow::ACTION_INSTALL, MenuCommand::Run(K::Install));
+        let add = MenuLine::named(
+            arrow::ACTION_ADD_TO_LIBRARY,
+            MenuCommand::Run(K::AddToLibrary),
+        );
+        MenuLine::separated([
+            vec![MenuLine::named(arrow::ACTION_OPEN, MenuCommand::OpenPage)],
+            vec![install],
+            can_add.then_some(add).into_iter().collect(),
+        ])
+    }
+
     fn actions(&self) -> Vec<MenuLine> {
         compute_actions(self.facts)
             .iter()
@@ -248,6 +261,22 @@ mod tests {
             MenuLine::named(text::MENU_SETTINGS, MenuCommand::ArrowSettings),
             inspect(),
         ]
+    }
+
+    #[test]
+    fn a_card_of_something_found_offers_to_install_it_and_to_keep_it() {
+        let install = run(arrow::ACTION_INSTALL, K::Install);
+        let add = run(arrow::ACTION_ADD_TO_LIBRARY, K::AddToLibrary);
+        let separator = || MenuLine::Separator;
+        for (can_add, expected) in [
+            (
+                true,
+                vec![open_page(), separator(), install.clone(), separator(), add],
+            ),
+            (false, vec![open_page(), separator(), install.clone()]),
+        ] {
+            assert_eq!(ArrowMenu::of_found_card(can_add), expected);
+        }
     }
 
     #[test]

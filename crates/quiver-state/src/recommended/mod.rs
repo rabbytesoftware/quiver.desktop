@@ -1,18 +1,11 @@
-//! The Popular page that "View all" on Home's lead shelf leads to (port of `src/features/recommended`):
-//! the shelf's arrows and category chips from their tags. Core's snapshot has no paging (a shelf's size is
-//! its own config), so everything it holds is shown.
-
 use crate::domain::{ArrowEntry, Home, SearchEntry};
 use crate::library::ListedArrow;
-
-/// Category chips offered above the grid.
-pub const CATEGORY_TAKE: usize = 8;
+const CATEGORY_TAKE: usize = 8;
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct RecommendedModel {
     pub total: usize,
     pub categories: Vec<String>,
-    pub loaded: usize,
     pub arrows: Vec<ListedArrow>,
     pub show_skeleton: bool,
 }
@@ -37,14 +30,10 @@ pub fn build_recommended(
     RecommendedModel {
         total,
         categories,
-        loaded: arrows.len(),
         arrows,
         show_skeleton: total == 0 && home.is_some_and(|home| home.refreshing),
     }
 }
-
-/// Every tag at least one arrow carries, in first-seen order (unlike result facets, a tag all arrows share is
-/// still a category).
 fn categories_of(all: &[SearchEntry]) -> Vec<String> {
     let mut tags: Vec<String> = Vec::new();
     for tag in all.iter().flat_map(|a| a.tags.iter()) {
@@ -111,7 +100,6 @@ mod tests {
                 RecommendedModel {
                     total: 3,
                     categories: ["game", "chat", "database"].map(str::to_owned).to_vec(),
-                    loaded: shown.len(),
                     arrows: shown.into_iter().map(|i| new(&arrows[i])).collect(),
                     show_skeleton: false,
                 },
@@ -121,7 +109,7 @@ mod tests {
     }
 
     #[test]
-    fn what_the_person_has_stays_and_is_counted_with_its_row() {
+    fn what_the_person_has_stays_with_its_row() {
         let library = [plain("github.com/x/a0@stable")];
         let mine = SearchEntry {
             installed: true,
@@ -134,7 +122,6 @@ mod tests {
             RecommendedModel {
                 total: 2,
                 categories: vec![],
-                loaded: 2,
                 arrows: vec![
                     ListedArrow {
                         found: mine,
@@ -165,7 +152,6 @@ mod tests {
                 RecommendedModel {
                     total: 0,
                     categories: vec![],
-                    loaded: 0,
                     arrows: vec![],
                     show_skeleton,
                 }

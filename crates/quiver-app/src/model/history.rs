@@ -1,7 +1,4 @@
 use super::route::Route;
-
-/// Back/forward history. Navigating to the page you are on adds nothing (the sidebar rule
-/// `blocks_reselect`); navigating from the middle drops the forward entries, like a browser.
 #[derive(Debug)]
 pub struct History {
     entries: Vec<Route>,
@@ -22,6 +19,10 @@ impl History {
         &self.entries[self.index]
     }
 
+    pub fn previous(&self) -> Option<&Route> {
+        self.index.checked_sub(1).map(|index| &self.entries[index])
+    }
+
     pub fn can_go_back(&self) -> bool {
         self.index > 0
     }
@@ -29,8 +30,6 @@ impl History {
     pub fn can_go_forward(&self) -> bool {
         self.index + 1 < self.entries.len()
     }
-
-    /// Returns whether the current route changed.
     pub fn push(
         &mut self,
         route: Route,
@@ -43,8 +42,6 @@ impl History {
         self.index += 1;
         true
     }
-
-    /// Replaces the current entry (typing in search must not pile up history).
     pub fn replace(
         &mut self,
         route: Route,
@@ -76,6 +73,17 @@ impl History {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_page_before_is_the_one_back_goes_to() {
+        let mut history = History::default();
+        assert_eq!(history.previous(), None);
+        history.push(Route::Library);
+        history.push(Route::Remote);
+        assert_eq!(history.previous(), Some(&Route::Library));
+        history.back();
+        assert_eq!(history.previous(), Some(&Route::Home));
+    }
 
     #[test]
     fn push_dedupes_and_truncates_the_forward_entries() {

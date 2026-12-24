@@ -34,8 +34,9 @@ pub const TILE_UNINSTALLING: Key = Key::new("tile.badge.uninstalling");
 pub const TILE_INSTALLING: Key = Key::new("tile.badge.installing");
 pub const TILE_UPDATE: Key = Key::new("tile.badge.update");
 pub const TILE_INSTALLED: Key = Key::new("tile.badge.installed");
+pub const TILE_INSTALLED_VERSION: Key = Key::new("tile.heading.installed");
+pub const TILE_UPDATE_VERSION: Key = Key::new("tile.heading.update");
 pub const TILE_NOT_INSTALLED: Key = Key::new("tile.badge.notInstalled");
-pub const TILE_NOT_IN_LIBRARY: Key = Key::new("tile.badge.notInLibrary");
 pub const VERB_INSTALLING: Key = Key::new("arrow.progress.verb.installing");
 pub const VERB_UPDATING: Key = Key::new("arrow.progress.verb.updating");
 pub const VERB_UNINSTALLING: Key = Key::new("arrow.progress.verb.uninstalling");
@@ -48,11 +49,13 @@ pub const LIBRARY_FILTER_ALL: Key = Key::new("library.filter.all");
 pub const LIBRARY_FILTER_RUNNING: Key = Key::new("library.filter.running");
 pub const LIBRARY_FILTER_UPDATES: Key = Key::new("library.filter.updates");
 pub const POPULAR_TITLE: Key = Key::new("popular.title");
-pub const POPULAR_LOADED: Key = Key::new("popular.loaded");
 pub const POPULAR_ALL: Key = Key::new("popular.all");
 pub const COLLECTION_ARROWS: Key = Key::new("collection.arrowCount");
 pub const COLLECTION_UNRESOLVED_TITLE: Key = Key::new("collection.unresolved.title");
 pub const COLLECTION_UNRESOLVED_RETRY: Key = Key::new("collection.unresolved.retry");
+pub const COLLECTION_UNRESOLVED: Key = Key::new("collection.unresolved.count");
+pub const COLLECTION_FOLLOWED: Key = Key::new("collection.followed");
+pub const COLLECTION_UNFOLLOWED: Key = Key::new("collection.unfollowed");
 pub const COLLECTION_FOLLOWING: Key = Key::new("collection.following");
 pub const COLLECTION_FOLLOW: Key = Key::new("collection.follow");
 pub const REMOTE_THIS_DEVICE: Key = Key::new("remote.thisDevice");
@@ -124,8 +127,15 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
     (TILE_INSTALLING, Message::Text("Installing…")),
     (TILE_UPDATE, Message::Text("Update")),
     (TILE_INSTALLED, Message::Text("Installed")),
+    (
+        TILE_INSTALLED_VERSION,
+        Message::Text("Installed · {version}"),
+    ),
+    (
+        TILE_UPDATE_VERSION,
+        Message::Text("Update available · {version}"),
+    ),
     (TILE_NOT_INSTALLED, Message::Text("Not installed")),
-    (TILE_NOT_IN_LIBRARY, Message::Text("Not in library")),
     (VERB_INSTALLING, Message::Text("Installing")),
     (VERB_UPDATING, Message::Text("Updating")),
     (VERB_UNINSTALLING, Message::Text("Uninstalling")),
@@ -144,7 +154,6 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
     (LIBRARY_FILTER_RUNNING, Message::Text("Running")),
     (LIBRARY_FILTER_UPDATES, Message::Text("Updates")),
     (POPULAR_TITLE, Message::Text("Popular")),
-    (POPULAR_LOADED, Message::Text("{count} loaded")),
     (POPULAR_ALL, Message::Text("All")),
     (
         COLLECTION_ARROWS,
@@ -161,6 +170,9 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
         COLLECTION_UNRESOLVED_RETRY,
         Message::Text("Retry to load this arrow."),
     ),
+    (COLLECTION_UNRESOLVED, Message::Text("{count} unresolved")),
+    (COLLECTION_FOLLOWED, Message::Text("Following {name}")),
+    (COLLECTION_UNFOLLOWED, Message::Text("Unfollowed {name}")),
     (COLLECTION_FOLLOWING, Message::Text("Following")),
     (COLLECTION_FOLLOW, Message::Text("Follow")),
     (REMOTE_THIS_DEVICE, Message::Text("This device")),

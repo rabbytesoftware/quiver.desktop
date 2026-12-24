@@ -4,6 +4,5 @@ use crate::library::ListedArrow;
 pub struct PopularShelf {
     pub hero: Option<ListedArrow>,
     pub preview: Vec<ListedArrow>,
-    pub loaded: usize,
     pub categories: Vec<String>,
 }

@@ -1,16 +1,44 @@
-//! The chrome the tile-grid screens (Recommended, Search, Library, Collections, Collection) share:
-//! back link + header, filter chips, loading / empty / error states and the
-//! feed that keeps a Core read fresh. None of it decides anything; the screens pass what
-//! `quiver-state` said.
-
-mod chips;
+mod back_link;
 mod feed;
-mod header;
 mod layout;
 mod states;
 
-pub use chips::{chip, counted_chip};
+use gpui::prelude::*;
+use gpui::{div, px, App, Div, Entity};
+use quiver_ui::{Chip, PageHeader};
+
+use crate::model::AppModel;
+
+pub use back_link::back_link;
 pub use feed::{start_feed, Feed};
-pub use header::{back_link, page_header};
-pub use layout::{grid_tile_width, page, tile_grid, GRID_GAP_X, GRID_GAP_Y};
-pub use states::{error_state, notice, skeleton};
+pub use layout::{content_width, page, page_no_wider_than};
+pub use states::{error_state, notice, placeholders, skeleton, unreachable_core};
+
+const TITLE_ABOVE: f32 = 12.0;
+const CHIPS_ABOVE: f32 = 18.0;
+const CHIP_GAP: f32 = 8.0;
+const CARDS_ABOVE: f32 = 28.0;
+
+pub fn page_header(
+    screen: &str,
+    title: String,
+    app: &Entity<AppModel>,
+    cx: &App,
+) -> Div {
+    div()
+        .child(back_link(screen, app, cx))
+        .child(div().mt(px(TITLE_ABOVE)).child(PageHeader::new(title)))
+}
+
+pub fn chip_row(chips: impl IntoIterator<Item = Chip>) -> Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .gap(px(CHIP_GAP))
+        .mt(px(CHIPS_ABOVE))
+        .children(chips)
+}
+
+pub fn below_the_header(content: impl IntoElement) -> Div {
+    div().mt(px(CARDS_ABOVE)).child(content)
+}

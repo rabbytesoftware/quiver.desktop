@@ -4,8 +4,8 @@ use gpui::{div, px, AnyElement, Context};
 use super::layout::{row, section};
 use super::state::Gallery;
 use crate::{
-    tooltip, IconButton, IconName, PageHeader, PathPart, ScrollArea, SearchInput, SectionHeader,
-    TabItem, Tabs, Toast,
+    tooltip, BackLink, Icon, IconButton, IconName, PageHeader, PathPart, RuledLabel, ScrollArea,
+    SearchInput, SectionHeader, TabItem, Tabs, Toast,
 };
 use crate::{ActiveQuiver, ArrowIcon};
 
@@ -88,5 +88,14 @@ fn headers() -> Vec<AnyElement> {
         PageHeader::new("Library")
             .description("13 installed arrows")
             .into_any_element(),
+        BackLink::new(
+            "g-back",
+            "Back to",
+            Icon::new(IconName::Compass).size(px(BackLink::PAGE_ICON)),
+            "Discover",
+            |_, _, _| {},
+        )
+        .into_any_element(),
+        RuledLabel::new("From the network").into_any_element(),
     ]
 }

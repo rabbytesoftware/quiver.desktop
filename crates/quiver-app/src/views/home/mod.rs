@@ -1,24 +1,26 @@
 mod parts;
 
 use gpui::prelude::*;
-use gpui::{div, px, Context, Entity, Render, Window};
-use quiver_state::domain::{CollectionListItem, ConnectionStatus};
-use quiver_state::home::{build_home, HomeInput};
-use quiver_state::queries::collection::fetch_followed_collections;
-use quiver_state::queries::keys::followed_collections_key;
+use gpui::{Context, Entity, Window};
+use quiver_state::domain::{CollectionListItem, ConnectionStatus, Home};
+use quiver_state::home::{build_home, HomeInput, HomeModel};
 use quiver_state::queries::Query;
 use quiver_state::store::CatalogStatus;
-use quiver_ui::ScrollArea;
+use quiver_state::theme::{NamedArt, PageArt};
 
 use crate::bridge::observe_store;
-use crate::model::AppModel;
-use crate::views::grid_page::{start_feed, Feed};
-use crate::views::screen_probe;
+use crate::model::{AppModel, Route};
+use crate::views::collections;
+use crate::views::grid_page::{page, Feed};
+use crate::views::measured_banner::MeasuredBanner;
+
+const SCREEN: &str = "home";
 
 pub struct HomeView {
-    pub(super) app: Entity<AppModel>,
-    pub(super) category: Option<String>,
+    app: Entity<AppModel>,
+    category: Option<String>,
     followed: Query<Vec<CollectionListItem>>,
+    banner: Entity<MeasuredBanner>,
     _followed_feed: Option<Feed>,
 }
 
@@ -28,31 +30,91 @@ impl HomeView {
         cx: &mut Context<Self>,
     ) -> Self {
         let services = app.read(cx).services.clone();
-        observe_store(cx, services.arrows.store());
         let home = app.read(cx).home.store().clone();
         observe_store(cx, &home);
+        observe_store(cx, services.arrows.store());
         observe_store(cx, services.status.store());
-        observe_store(cx, services.connections.store());
+        observe_store(cx, services.downloads.store());
+        observe_store(cx, services.host.store());
         let followed = Query::default();
         observe_store(cx, followed.store());
-        let feed = if app.read(cx).demo {
-            crate::demo::collections::seed_followed(&followed);
-            None
-        } else {
-            Some(start_feed(
-                &services,
-                followed.clone(),
-                followed_collections_key(),
-                |api| async move { fetch_followed_collections(api.as_ref()).await },
-            ))
-        };
-        Self {
+        let banner = cx.new(|_| MeasuredBanner::default());
+        cx.observe(&banner, |_, _, cx| cx.notify()).detach();
+        cx.observe_self(|view, cx| view.show_art(cx)).detach();
+        let followed_feed = collections::follow(&app, &followed, cx);
+        let view = Self {
             app,
             category: None,
             followed,
-            _followed_feed: feed,
-        }
+            banner,
+            _followed_feed: followed_feed,
+        };
+        view.show_art(cx);
+        view
     }
+
+    fn model(
+        &self,
+        cx: &Context<Self>,
+    ) -> HomeModel {
+        let app = self.app.read(cx);
+        let (catalog, arrows) = app.services.arrows.with_status();
+        let home = app.home.snapshot();
+        let followed = self.followed.snapshot();
+        build_home(&HomeInput {
+            arrows: &arrows,
+            collections: followed.data.as_deref().unwrap_or_default(),
+            home: home.data.as_ref(),
+            category: self.category.as_deref(),
+            catalog_loading: catalog == CatalogStatus::Loading,
+            collections_loading: followed.data.is_none() && followed.error.is_none(),
+            home_loading: home.loading && home.data.is_none(),
+            show_self_components: app.show_self_components,
+        })
+    }
+
+    fn is_unreachable(
+        &self,
+        cx: &Context<Self>,
+    ) -> bool {
+        let app = self.app.read(cx);
+        let (catalog, arrows) = app.services.arrows.with_status();
+        let home = app.home.snapshot();
+        let is_connected = app.services.status.status() == ConnectionStatus::Ready;
+        let has_no_shelves = home.error.is_some() && home.data.is_none();
+        let has_no_library = !is_connected && catalog == CatalogStatus::Error;
+        arrows.is_empty() && (has_no_shelves || has_no_library)
+    }
+
+    fn show_art(
+        &self,
+        cx: &mut Context<Self>,
+    ) {
+        let home = self.app.read(cx).home.snapshot();
+        let Some(featured) = home.data.as_ref().and_then(first_arrow) else {
+            return;
+        };
+        self.app
+            .update(cx, |app, cx| app.name_art(Route::Home, featured, cx));
+    }
+
+    fn choose(
+        &mut self,
+        category: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.category = category;
+        cx.notify();
+    }
+}
+
+fn first_arrow(home: &Home) -> Option<NamedArt> {
+    let first = home.shelves.iter().find_map(|shelf| shelf.arrows.first())?;
+    Some(NamedArt::Shown(PageArt {
+        namespace: first.namespace.clone(),
+        banner: first.banner.clone(),
+        icon: first.icon.clone(),
+    }))
 }
 
 impl Render for HomeView {
@@ -61,86 +123,15 @@ impl Render for HomeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let sidebar = self.app.read(cx).shell.sidebar_width as f32;
-        let content = (f32::from(window.viewport_size().width) - sidebar - 64.).max(0.);
-        let app = self.app.read(cx);
-        let (catalog, arrows) = app.services.arrows.with_status();
-        let home = app.home.snapshot();
-        let followed = self.followed.snapshot();
-        let connections = app.services.connections.snapshot();
-        let connected = app.services.status.status() == ConnectionStatus::Ready;
-        let model = build_home(&HomeInput {
-            arrows: &arrows,
-            collections: followed.data.as_deref().unwrap_or_default(),
-            home: home.data.as_ref(),
-            category: self.category.as_deref(),
-            remote: app.remote_control,
-            host_name: connections
-                .active()
-                .map_or("", |connection| connection.name.as_str()),
-            catalog_loading: catalog == CatalogStatus::Loading,
-            collections_loading: followed.data.is_none() && followed.error.is_none(),
-            home_loading: home.loading && home.data.is_none(),
-            show_self_components: app.show_self_components,
-        });
-        let failed = home.error.is_some() && home.data.is_none() && arrows.is_empty();
-        let body = if failed || (!connected && arrows.is_empty() && catalog == CatalogStatus::Error)
-        {
-            parts::error_state(self, cx).into_any_element()
-        } else if model.empty {
-            parts::empty_state(self, cx).into_any_element()
-        } else {
-            parts::sections(self, &model, home.data.as_ref(), content, cx).into_any_element()
+        let model = self.model(cx);
+        let body = match (self.is_unreachable(cx), model.empty) {
+            (true, _) => parts::unreachable(self, cx),
+            (false, true) => parts::empty(self, cx),
+            (false, false) => parts::shelves(self, &model, window, cx),
         };
-        div()
-            .id("home")
-            .relative()
-            .size_full()
-            .child(
-                ScrollArea::new("home.scroll").child(
-                    div()
-                        .w_full()
-                        .px(px(40.))
-                        .pl(px(24.))
-                        .pt(px(24.))
-                        .pb(px(32.))
-                        .child(body),
-                ),
-            )
-            .child(screen_probe("home"))
+        page(SCREEN, &self.app, body, cx)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::demo::testing::demo_app;
-    use quiver_state::home::HomeSection;
-    use quiver_state::settings::RemoteControl;
-
-    #[gpui::test]
-    fn home_previews_the_followed_collections(cx: &mut gpui::TestAppContext) {
-        let app = demo_app(cx);
-        let view = cx.new(|cx| HomeView::new(app, cx));
-        let (sections, names, total) = view.read_with(cx, |v, _| {
-            let followed = v.followed.snapshot().data.unwrap_or_default();
-            let model = build_home(&HomeInput {
-                arrows: &[],
-                collections: &followed,
-                home: None,
-                category: None,
-                remote: RemoteControl::default(),
-                host_name: "",
-                catalog_loading: false,
-                collections_loading: false,
-                home_loading: false,
-                show_self_components: false,
-            });
-            let names: Vec<String> = model.collections.iter().map(|c| c.name.clone()).collect();
-            (model.sections, names, model.collections.len())
-        });
-        assert!(sections.contains(&HomeSection::Collections));
-        assert_eq!(names, ["Game Servers", "Monitoring Stack"]);
-        assert_eq!(total, 2);
-    }
-}
+mod tests;

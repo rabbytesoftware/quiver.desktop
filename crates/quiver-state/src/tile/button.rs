@@ -1,7 +1,7 @@
 use super::model::{TileInput, TileKind};
 use super::Interface;
 use crate::arrow_details::banner::Action;
-use crate::arrow_details::RunState;
+use crate::arrow_details::{ArrowActionKind, RunState};
 use crate::domain::is_quiver_own_component;
 use crate::extensions::button_of;
 use crate::i18n::{
@@ -28,6 +28,16 @@ impl CardButton {
             Self::Open => arrow::ACTION_OPEN,
             Self::Install => arrow::ACTION_INSTALL,
             Self::Update => arrow::ACTION_UPDATE,
+        }
+    }
+
+    pub fn action(self) -> Option<ArrowActionKind> {
+        match self {
+            Self::Get | Self::Install => Some(ArrowActionKind::Install),
+            Self::Update => Some(ArrowActionKind::Update),
+            Self::Start => Some(ArrowActionKind::Execute),
+            Self::Stop => Some(ArrowActionKind::Stop),
+            Self::Open => None,
         }
     }
 
@@ -65,7 +75,7 @@ impl CardButton {
         match state {
             RunState::Absent => Some(Self::Get),
             RunState::Ready if input.update_ahead => None,
-            RunState::Ready if can_run => input.start_label.map(|_| Self::Start),
+            RunState::Ready if can_run && input.can_start => Some(Self::Start),
             RunState::Detached if can_run => Some(Self::Stop),
             RunState::Running if input.interface == Interface::Window => Some(Self::Open),
             _ => None,
@@ -81,7 +91,7 @@ mod tests {
         TileInput {
             user_installed: true,
             state: Some(state),
-            start_label: Some(arrow::ACTION_START),
+            can_start: true,
             ..TileInput::arrow("github.com/rabbyte/postgres", "PostgreSQL")
         }
     }
@@ -112,7 +122,7 @@ mod tests {
     #[test]
     fn what_there_is_to_run_and_to_open_changes_the_button() {
         let nothing_to_run = TileInput {
-            start_label: None,
+            can_start: false,
             ..card(RunState::Ready)
         };
         let with_window = TileInput {

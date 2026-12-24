@@ -1,9 +1,5 @@
-//! The status badge on a tile's art.
-
 use crate::arrow_details::status::{RunState, StatusGlyph};
 use crate::i18n::{en::design, Key};
-
-/// Which text the badge carries. `Custom` is a label the caller owns (e.g. "12 arrows" on a collection).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum TileBadgeKind {
     Running,
@@ -21,12 +17,10 @@ pub enum TileBadgeKind {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct TileBadge {
     pub kind: TileBadgeKind,
-    /// The glyph in front of the label: spinner while busy, dotted square when running, ...
     pub glyph: Option<StatusGlyph>,
 }
 
 impl TileBadge {
-    /// The label's catalogue key, or `None` for a custom label.
     pub fn label(&self) -> Option<Key> {
         Some(match self.kind {
             TileBadgeKind::Running => design::TILE_RUNNING,
@@ -42,10 +36,6 @@ impl TileBadge {
         })
     }
 }
-
-/// Whether the steady states get a badge. The screens that list only your own arrows (Home, Library)
-/// stay quiet about the unremarkable case; Search and Collection mix installed and not-installed
-/// arrows, so there "Installed" / "Not installed" are information.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BadgePolicy {
     ActivityOnly,

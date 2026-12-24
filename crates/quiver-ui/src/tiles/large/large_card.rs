@@ -1,0 +1,287 @@
+use std::rc::Rc;
+
+use gpui::prelude::*;
+use gpui::{
+    div, linear_color_stop, linear_gradient, px, relative, white, AnyElement, App, ClickEvent, Div,
+    ElementId, FontWeight, Hsla, SharedString, Window,
+};
+use quiver_theme::art::{Side, Surface};
+use quiver_theme::{Color, FontFamily};
+
+use crate::inspect::{probe, Kind};
+use crate::pictures::arrow_icon::ArrowIcon;
+use crate::pictures::dot_pattern::DotPattern;
+use crate::style::active_quiver::ActiveQuiver;
+use crate::style::focus_ring::FocusRing;
+use crate::style::ids::child_id;
+use crate::style::palette::{hsla, Palette};
+use crate::style::pressable::{ClickFn, Pressable};
+use crate::text::tracked_text::TrackedText;
+use crate::tiles::large::large_art::LargeArt;
+use crate::tiles::large::large_card_fit::LargeCardFit;
+use crate::tiles::tile_art::TileArt;
+
+const DOT_OPACITY: f32 = 0.14;
+const SOURCE: f32 = 11.0;
+const SOURCE_LINE: f32 = 1.4 * SOURCE;
+const SOURCE_OPACITY: f32 = 0.75;
+const TITLE_LINE: f32 = 0.95;
+const TITLE_TRACKING: f32 = -0.045;
+const TITLE_ICON: f32 = 1.05;
+const TITLE_ICON_RADIUS: f32 = 0.2;
+const TITLE_ICON_GAP: f32 = 0.3;
+const DESCRIPTION_LINE: f32 = 1.45;
+const DESCRIPTION_LINES: usize = 2;
+const DESCRIPTION_WIDTH: f32 = 400.0;
+const DESCRIPTION_OPACITY: f32 = 0.86;
+const ACTIONS_GAP: f32 = 10.0;
+const ACTIONS_ABOVE: f32 = 14.0;
+
+#[derive(IntoElement)]
+pub struct LargeCard {
+    id: ElementId,
+    fit: LargeCardFit,
+    art: TileArt,
+    surface: Option<Surface>,
+    source: SharedString,
+    icon: Option<ArrowIcon>,
+    description: SharedString,
+    notes: Vec<AnyElement>,
+    actions: Vec<AnyElement>,
+    on_banner: Option<ClickFn>,
+}
+
+impl LargeCard {
+    pub fn new(
+        id: impl Into<ElementId>,
+        fit: LargeCardFit,
+        art: TileArt,
+        surface: Option<Surface>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            fit,
+            art,
+            surface,
+            source: SharedString::default(),
+            icon: None,
+            description: SharedString::default(),
+            notes: Vec::new(),
+            actions: Vec::new(),
+            on_banner: None,
+        }
+    }
+
+    pub fn ink(surface: Option<&Surface>) -> Hsla {
+        surface.map_or_else(white, |surface| hsla(surface.ink()))
+    }
+
+    pub fn source(
+        mut self,
+        source: impl Into<SharedString>,
+    ) -> Self {
+        self.source = source.into();
+        self
+    }
+
+    pub fn icon(
+        mut self,
+        icon: ArrowIcon,
+    ) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
+    pub fn description(
+        mut self,
+        description: impl Into<SharedString>,
+    ) -> Self {
+        self.description = description.into();
+        self
+    }
+
+    pub fn note(
+        mut self,
+        note: impl IntoElement,
+    ) -> Self {
+        self.notes.push(note.into_any_element());
+        self
+    }
+
+    pub fn on_banner(
+        mut self,
+        act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_banner = Some(Rc::new(act));
+        self
+    }
+
+    fn title(
+        &self,
+        ink: Hsla,
+    ) -> Div {
+        let size = self.fit.title;
+        let (line, tracking) = (TITLE_LINE * size, TITLE_TRACKING * size);
+        let name = TrackedText::new(self.art.name.clone(), size, line, tracking, ink)
+            .weight(FontWeight::SEMIBOLD)
+            .family(FontFamily::Display.family())
+            .wrap();
+        let icon = self.icon.clone().map(|icon| {
+            icon.size(TITLE_ICON * size)
+                .radius(TITLE_ICON_RADIUS * size)
+        });
+        div()
+            .flex()
+            .items_center()
+            .gap(px(TITLE_ICON_GAP * size))
+            .children(icon)
+            .child(div().min_w_0().child(name))
+    }
+
+    fn banner(
+        &self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let (width, height) = (self.fit.banner_width, self.fit.banner_height());
+        let art = LargeArt(self.art.clone());
+        let Some(act) = self.on_banner.clone() else {
+            let still = div().relative().flex_none().w(px(width)).h(px(height));
+            return still.child(art).into_any_element();
+        };
+        let id = child_id(&self.id, "banner");
+        let name = self.art.name.clone();
+        let reported = probe(format!("{}.banner", self.id), Kind::Button, name, true, "");
+        let pressable = Pressable {
+            id,
+            enabled: true,
+            ring: FocusRing::around(cx.quiver().palette.tint, 0.0, 0.0),
+            on_click: Some(act),
+        };
+        let (banner, ring) = pressable.apart(window, cx);
+        banner
+            .w(px(width))
+            .h(px(height))
+            .child(art)
+            .children(ring)
+            .child(reported)
+            .into_any_element()
+    }
+}
+
+impl ParentElement for LargeCard {
+    fn extend(
+        &mut self,
+        elements: impl IntoIterator<Item = AnyElement>,
+    ) {
+        self.actions.extend(elements);
+    }
+}
+
+impl RenderOnce for LargeCard {
+    fn render(
+        self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> impl IntoElement {
+        let (fit, ink) = (self.fit, Self::ink(self.surface.as_ref()));
+        let banner = self.banner(window, cx);
+        let title = self.title(ink);
+        let is_drawn = self.art.banner.is_none();
+        let ground = ground(self.surface.as_ref(), is_drawn, fit, &cx.quiver().palette);
+        let source = TrackedText::new(
+            self.source,
+            SOURCE,
+            SOURCE_LINE,
+            0.0,
+            ink.opacity(SOURCE_OPACITY),
+        )
+        .family(FontFamily::Mono.family())
+        .wrap();
+        let faded = ink.opacity(DESCRIPTION_OPACITY);
+        let line = DESCRIPTION_LINE * fit.description;
+        let description = TrackedText::new(self.description, fit.description, line, 0.0, faded)
+            .max_lines(DESCRIPTION_LINES);
+        let actions = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(ACTIONS_GAP))
+            .mt_auto()
+            .pt(px(ACTIONS_ABOVE))
+            .children(self.actions);
+        let words = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .px(px(fit.padding_x))
+            .py(px(fit.padding_y))
+            .gap(px(fit.gap))
+            .child(div().mb_auto().child(source))
+            .child(title)
+            .child(div().max_w(px(DESCRIPTION_WIDTH)).child(description))
+            .children(self.notes)
+            .child(actions)
+            .child(div().mt_auto());
+        let selector = self.id.to_string();
+        let card = div()
+            .id(self.id)
+            .debug_selector(move || selector)
+            .relative()
+            .flex()
+            .w_full()
+            .child(ground);
+        if fit.is_stacked {
+            return card.flex_col().child(banner).child(words);
+        }
+        card.child(words)
+            .child(div().flex().flex_none().items_center().child(banner))
+    }
+}
+
+fn ground(
+    surface: Option<&Surface>,
+    is_drawn: bool,
+    fit: LargeCardFit,
+    palette: &Palette,
+) -> Div {
+    let whole = div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .bg(palette.block);
+    let Some(surface) = surface else {
+        let dots = || DotPattern::Art.in_color(white().opacity(DOT_OPACITY));
+        return whole.children(is_drawn.then(dots));
+    };
+    if fit.is_stacked {
+        return whole.bg(hsla(surface.bottom()));
+    }
+    match surface.side() {
+        Side::Flat(color) => whole.bg(hsla(color)),
+        Side::Gradient(samples) => whole.bg(hsla(samples[0])).children(bands(&samples)),
+    }
+}
+
+fn bands(samples: &[Color]) -> Vec<Div> {
+    let steps = samples.len().saturating_sub(1).max(1) as f32;
+    let pairs = samples.windows(2).enumerate();
+    pairs
+        .map(|(index, pair)| {
+            let shade = linear_gradient(
+                180.0,
+                linear_color_stop(hsla(pair[0]), 0.0),
+                linear_color_stop(hsla(pair[1]), 1.0),
+            );
+            div()
+                .absolute()
+                .left_0()
+                .w_full()
+                .top(relative(index as f32 / steps))
+                .h(relative(1.0 / steps))
+                .bg(shade)
+        })
+        .collect()
+}

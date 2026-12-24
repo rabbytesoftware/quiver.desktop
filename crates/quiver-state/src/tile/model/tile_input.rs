@@ -1,6 +1,5 @@
-use super::{RevealFacts, TileKind};
+use super::TileKind;
 use crate::arrow_details::RunState;
-use crate::i18n::Key;
 use crate::tile::{BadgePolicy, Interface, Marks};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -15,10 +14,9 @@ pub struct TileInput {
     pub state: Option<RunState>,
     pub user_installed: bool,
     pub update_ahead: bool,
-    pub start_label: Option<Key>,
+    pub can_start: bool,
     pub custom_badge: Option<String>,
     pub policy: BadgePolicy,
-    pub reveal: RevealFacts,
     pub marks: Marks,
     pub interface: Interface,
     pub page_of: Option<String>,
@@ -41,10 +39,9 @@ impl TileInput {
             state: None,
             user_installed: false,
             update_ahead: false,
-            start_label: None,
+            can_start: false,
             custom_badge: None,
             policy: BadgePolicy::ActivityOnly,
-            reveal: RevealFacts::default(),
             marks: Marks::default(),
             interface: Interface::None,
             page_of: None,

@@ -1,91 +1,106 @@
 use gpui::prelude::*;
-use gpui::{div, px, App, Entity, FontWeight, IntoElement, SharedString};
+use gpui::{div, px, App, Div, Entity, FontWeight, SharedString, Window};
 use quiver_state::i18n::en::{app, sidebar};
 use quiver_state::queries::keys::QueryKey;
+use quiver_state::tile::columns_that_fit;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Button};
+use quiver_ui::{ActiveQuiver, Button, CardGrid, Tile};
 
+use super::content_width;
 use crate::model::AppModel;
 
-/// Title, body and an optional action, centred; `id` is its e2e probe (`<screen>.empty`, `.error`).
+const NOTICE_AROUND: f32 = 96.0;
+const NOTICE_GAP: f32 = 16.0;
+const NOTICE_TEXT: f32 = 18.0;
+const CAPTION_ABOVE: f32 = 10.0;
+const CAPTION_LINE: f32 = 12.0;
+const CAPTION_SHARE: f32 = 0.7;
+
 pub fn notice(
     id: impl Into<SharedString>,
-    title: String,
-    body: String,
+    words: String,
     action: Option<Button>,
-    cx: &App,
-) -> impl IntoElement {
-    let p = cx.quiver().palette;
+) -> Div {
     let id: SharedString = id.into();
+    let reported = probe(id, Kind::Other, words.clone(), true, "");
     div()
         .relative()
         .flex()
         .flex_col()
         .items_center()
-        .gap(px(8.))
-        .py(px(96.))
+        .gap(px(NOTICE_GAP))
+        .py(px(NOTICE_AROUND))
         .child(
             div()
-                .text_size(px(18.))
+                .text_size(px(NOTICE_TEXT))
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(title),
+                .child(words),
         )
-        .child(
-            div()
-                .text_size(px(13.))
-                .text_color(p.muted_foreground)
-                .child(body),
-        )
-        .children(action.map(|a| div().mt(px(8.)).child(a)))
-        .child(probe(id.clone(), Kind::Other, id, true, ""))
+        .children(action)
+        .child(reported)
 }
 
 pub fn error_state(
     screen: &str,
-    app_model: &Entity<AppModel>,
     key: QueryKey,
+    app: &Entity<AppModel>,
     cx: &App,
-) -> impl IntoElement {
-    let a = app_model.read(cx);
-    let (title, body, retry) = (
-        a.t(sidebar::ARROWS_ERROR_TITLE),
-        a.t(sidebar::ARROWS_ERROR_BODY),
-        a.t(app::CRASH_RETRY),
+) -> Div {
+    let queries = app.read(cx).services.queries.clone();
+    unreachable_core(screen, app, cx, move || queries.invalidate(&key))
+}
+
+pub fn unreachable_core(
+    screen: &str,
+    app: &Entity<AppModel>,
+    cx: &App,
+    try_again: impl Fn() + 'static,
+) -> Div {
+    let model = app.read(cx);
+    let (words, retry) = (
+        model.t(sidebar::ARROWS_ERROR_TITLE),
+        model.t(app::CRASH_RETRY),
     );
-    let queries = a.services.queries.clone();
     let id = format!("{screen}.error.retry");
     let action = Button::new(SharedString::from(id.clone()))
         .label(retry.clone())
         .child(probe(id, Kind::Button, retry, true, ""))
-        .on_click(move |_, _, _| queries.invalidate(&key));
-    notice(format!("{screen}.error"), title, body, Some(action), cx)
+        .on_click(move |_, _, _| try_again());
+    notice(format!("{screen}.error"), words, Some(action))
 }
 
 pub fn skeleton(
     screen: &str,
     count: usize,
-    width: f32,
+    columns: usize,
+    app: &Entity<AppModel>,
+    window: &Window,
     cx: &App,
-) -> impl IntoElement {
-    let p = cx.quiver().palette;
-    let block = move |i: usize| {
+) -> Div {
+    let columns = columns_that_fit(columns, content_width(app.read(cx), window));
+    placeholders(screen, count, columns)
+}
+
+pub fn placeholders(
+    screen: &str,
+    count: usize,
+    columns: usize,
+) -> Div {
+    let height = |width| Tile::height(width, false);
+    let grid = CardGrid::new(count, columns, height, |_, width, _, cx| {
+        let soft = cx.quiver().palette.soft_strong;
+        let caption = div()
+            .h(px(CAPTION_LINE))
+            .w(px(width * CAPTION_SHARE))
+            .bg(soft);
         div()
-            .id(("skeleton", i))
-            .w(px(width))
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .child(div().h(px(width / 2.)).rounded(px(12.)).bg(p.soft_strong))
-            .child(
-                div()
-                    .h(px(12.))
-                    .w(px(width * 0.7))
-                    .rounded(px(4.))
-                    .bg(p.soft_strong),
-            )
-    };
+            .child(div().h(px(width / 2.0)).bg(soft))
+            .child(caption.mt(px(CAPTION_ABOVE)))
+            .into_any_element()
+    });
     let id = format!("{screen}.skeleton");
-    super::tile_grid((0..count).map(|i| block(i).into_any_element()))
+    div()
         .relative()
-        .child(probe(id, Kind::Other, "Loading", true, ""))
+        .child(grid)
+        .child(probe(id, Kind::Other, "", true, ""))
 }
