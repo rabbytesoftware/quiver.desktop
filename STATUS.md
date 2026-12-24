@@ -1,10 +1,7 @@
-FINISHED 14e5eaeb
-2026-12-24T18:00Z
+WORKING two answers: the same name is the same file, and a limit for alerts
+2026-12-24T18:20Z
 
-# Open questions
-
-1. crates/quiver-app/src/services/arrow_windows/embedded/page/downloads/page_downloads.rs, came_too_soon: "the same file" means "the same address". A page that makes a new blob for each click has two addresses after a double click, so the person sees "Couldn't save export.json" although the first one was saved. I would also count the same suggested name within that second as the same file. The price: two different files of one name in one second would lose the second with only a log line. Not built.
-2. crates/quiver-app/src/arrow_windows/unsaved_files.rs: a page that asks for hundreds of differently named files at once gets as many alerts, one after the other, and the window is blocked meanwhile. I would keep a small limit and log the rest. Not built, because it leaves failures untold.
+No open questions.
 
 # Report
 
