@@ -46,6 +46,13 @@ mod tests {
         ) -> Result<(), String> {
             Err("QuotaExceededError".into())
         }
+
+        fn set_aside(
+            &self,
+            _: &str,
+        ) -> Result<String, String> {
+            Err("QuotaExceededError".into())
+        }
     }
 
     fn seeded() -> EntityCache {

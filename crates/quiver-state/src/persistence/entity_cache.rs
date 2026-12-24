@@ -149,6 +149,13 @@ pub(crate) mod tests {
         ) -> Result<(), String> {
             Err("QuotaExceeded".into())
         }
+
+        fn set_aside(
+            &self,
+            _: &str,
+        ) -> Result<String, String> {
+            Err("QuotaExceeded".into())
+        }
     }
 
     #[test]

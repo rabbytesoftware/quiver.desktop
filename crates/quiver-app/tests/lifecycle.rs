@@ -93,5 +93,5 @@ async fn the_library_of_the_host_is_saved_in_its_own_file() {
     }
     services.shutdown_async().await;
     let saved = FileKeyValue::open(setup.data.path().join(LIBRARY_FILE));
-    assert_eq!(LibraryTree::load(&saved, LOCAL_CONNECTION_ID), expected);
+    assert_eq!(LibraryTree::load(&saved, LOCAL_CONNECTION_ID), Ok(expected));
 }

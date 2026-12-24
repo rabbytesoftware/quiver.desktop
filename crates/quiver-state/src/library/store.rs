@@ -1,6 +1,7 @@
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::merging::CatalogUpdate;
+use super::saving::Saving;
 use super::tree::LibraryTree;
 use crate::observable::Store;
 use crate::persistence::KeyValueStore;
@@ -9,7 +10,7 @@ use crate::persistence::KeyValueStore;
 pub struct LibraryStore {
     tree: Store<LibraryTree>,
     saved: Arc<dyn KeyValueStore>,
-    saving: Arc<Mutex<()>>,
+    saving: Arc<Mutex<Saving>>,
 }
 
 impl LibraryStore {
@@ -32,31 +33,69 @@ impl LibraryStore {
         self.tree.read(|tree| tree.host == host)
     }
 
+    fn saving(&self) -> MutexGuard<'_, Saving> {
+        self.saving.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn keep_aside(
+        &self,
+        host: &str,
+    ) -> Saving {
+        match self.saved.set_aside(host) {
+            Ok(aside) => {
+                log::warn!("the unreadable library of {host} is kept as {aside}");
+                Saving::On
+            }
+            Err(error) => {
+                log::error!("nothing is saved for {host}, so it stays as it is: {error}");
+                Saving::Off
+            }
+        }
+    }
+
     pub fn enter(
         &self,
         host: &str,
     ) {
-        self.tree.set(LibraryTree::load(self.saved.as_ref(), host));
+        let mut saving = self.saving();
+        let (tree, allowed) = match LibraryTree::load(self.saved.as_ref(), host) {
+            Ok(tree) => (tree, Saving::On),
+            Err(error) => {
+                log::error!("the saved library of {host} cannot be read: {error}");
+                (LibraryTree::empty(host), self.keep_aside(host))
+            }
+        };
+        *saving = allowed;
+        self.tree.set(tree);
     }
 
     pub fn follow(
         &self,
         update: &CatalogUpdate<'_>,
     ) {
+        self.edit(|tree| tree.follow(update));
+    }
+
+    pub fn edit(
+        &self,
+        change: impl FnOnce(&mut LibraryTree),
+    ) {
+        let saving = self.saving();
         let has_changed = self.tree.update_quiet(|tree| {
             let before = tree.clone();
-            tree.follow(update);
+            change(tree);
             *tree != before
         });
         if !has_changed {
             return;
         }
         self.tree.notify();
-        self.save();
+        if *saving == Saving::On {
+            self.save();
+        }
     }
 
     fn save(&self) {
-        let _one_at_a_time = self.saving.lock().unwrap_or_else(PoisonError::into_inner);
         if let Err(error) = self.tree.snapshot().save(self.saved.as_ref()) {
             log::error!("the library of this host could not be saved: {error}");
         }
@@ -65,14 +104,46 @@ impl LibraryStore {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
     use super::*;
     use crate::domain::ArrowEntry;
     use crate::library::fixtures::plain;
     use crate::library::merging::ReplacedRow;
     use crate::library::tree::fixtures::{folder, tree, HOST};
     use crate::library::tree::TreeNode;
-    use crate::persistence::InMemoryKeyValueStore;
+    use crate::persistence::{aside_name, InMemoryKeyValueStore};
     use crate::store::CatalogStatus;
+
+    #[derive(Default)]
+    struct Stuck {
+        written: AtomicUsize,
+    }
+
+    impl KeyValueStore for Stuck {
+        fn get(
+            &self,
+            key: &str,
+        ) -> Result<Option<String>, String> {
+            Ok((key == HOST).then(|| "{not a tree".into()))
+        }
+
+        fn set(
+            &self,
+            _: &str,
+            _: &str,
+        ) -> Result<(), String> {
+            self.written.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+
+        fn set_aside(
+            &self,
+            _: &str,
+        ) -> Result<String, String> {
+            Err("the disk is full".into())
+        }
+    }
 
     struct Rig {
         saved: Arc<InMemoryKeyValueStore>,
@@ -111,7 +182,45 @@ mod tests {
         ));
         let expected = tree(vec![folder("f", &["a@v2"]), TreeNode::arrow("b")]);
         assert_eq!(rig.library.store().snapshot(), expected);
-        assert_eq!(LibraryTree::load(rig.saved.as_ref(), HOST), expected);
+        assert_eq!(LibraryTree::load(rig.saved.as_ref(), HOST), Ok(expected));
+    }
+
+    #[test]
+    fn an_edit_is_shown_and_saved() {
+        let rig = rig(vec![TreeNode::arrow("a")]);
+        rig.library.edit(|tree| tree.toggle_children("a"));
+        let mut expected = tree(vec![TreeNode::arrow("a")]);
+        expected.toggle_children("a");
+        assert_eq!(rig.library.store().snapshot(), expected);
+        assert_eq!(LibraryTree::load(rig.saved.as_ref(), HOST), Ok(expected));
+    }
+
+    #[test]
+    fn a_library_that_cannot_be_read_is_kept_beside_the_new_one() {
+        let rig = rig(vec![]);
+        rig.saved.set(HOST, "{not a tree").unwrap();
+        rig.library.enter(HOST);
+        assert_eq!(rig.library.store().snapshot(), LibraryTree::empty(HOST));
+        rig.library.follow(&ready(&[plain("a")], &[]));
+        assert_eq!(
+            LibraryTree::load(rig.saved.as_ref(), HOST),
+            Ok(tree(vec![TreeNode::arrow("a")]))
+        );
+        let aside = rig.saved.get(&aside_name(HOST, |_| false));
+        assert_eq!(aside, Ok(Some("{not a tree".into())));
+    }
+
+    #[test]
+    fn a_library_that_cannot_be_kept_aside_is_never_written_over() {
+        let saved = Arc::new(Stuck::default());
+        let library = LibraryStore::new(saved.clone());
+        library.enter(HOST);
+        library.edit(|tree| tree.add_folder("folder-1", "Games"));
+        assert_eq!(library.store().read(|tree| tree.folders().count()), 1);
+        assert_eq!(saved.written.load(Ordering::SeqCst), 0);
+        library.enter("home-lab");
+        library.edit(|tree| tree.add_folder("folder-1", "Games"));
+        assert_eq!(saved.written.load(Ordering::SeqCst), 1);
     }
 
     #[test]

@@ -113,6 +113,26 @@ impl SettingsStore {
         Ok(existed)
     }
 
+    pub fn contains(
+        &self,
+        key: &str,
+    ) -> bool {
+        self.lock().contains_key(key)
+    }
+
+    pub fn rename(
+        &self,
+        from: &str,
+        to: &str,
+    ) -> Result<()> {
+        let mut entries = self.lock();
+        let Some(value) = entries.remove(from) else {
+            return Ok(());
+        };
+        entries.insert(to.to_owned(), value);
+        self.write(&entries)
+    }
+
     fn write(
         &self,
         entries: &BTreeMap<String, Value>,
@@ -219,6 +239,22 @@ mod tests {
                 ("local".to_owned(), "a".to_owned()),
                 ("home-lab".to_owned(), "b".to_owned()),
             ])
+        );
+    }
+
+    #[test]
+    fn a_renamed_key_keeps_its_value_whatever_its_shape() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(LIBRARY_FILE);
+        std::fs::write(&path, r#"{"local":{"nodes":7}}"#).unwrap();
+        let store = SettingsStore::open(&path).unwrap();
+        store.rename("local", "local.unreadable").unwrap();
+        store.rename("gone", "nowhere").unwrap();
+        let written: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(
+            written,
+            serde_json::json!({"local.unreadable": {"nodes": 7}})
         );
     }
 
