@@ -388,6 +388,7 @@ impl ConsoleController {
             return fx;
         }
         if matches!(frame, LogFrame::Ready { reset: true, .. }) {
+            self.stop_reading(&mut fx);
             fx.push(self.read_anew());
         }
         match self.replay.as_mut() {

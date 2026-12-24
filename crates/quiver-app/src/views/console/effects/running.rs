@@ -66,10 +66,12 @@ async fn show_output(
             return;
         }
     }
-    dock.update(cx, |dock, cx| {
+    let told = dock.update(cx, |dock, cx| {
         dock.controller.exec_closed(run);
         dock.commands.remove(&run);
         cx.notify();
-    })
-    .ok();
+    });
+    if told.is_err() {
+        log::debug!("the console was gone before its command ended");
+    }
 }

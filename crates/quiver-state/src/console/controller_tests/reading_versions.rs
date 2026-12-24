@@ -95,6 +95,16 @@ fn a_closed_console_stops_asking_and_an_opened_one_asks_anew() {
 }
 
 #[test]
+fn a_core_that_started_again_leaves_no_wait_from_before() {
+    let mut rig = live();
+    let fx = rig.c.on_commands(rig.read, None);
+    rig.apply(fx);
+    assert_eq!(rig.timers, [TimerKind::Reading]);
+    rig.deliver(0, json!({"type": "ready", "seq": 1, "reset": true}));
+    assert!(!rig.timers.contains(&TimerKind::Reading));
+}
+
+#[test]
 fn a_console_that_goes_asks_no_more() {
     let mut rig = asking();
     let fx = rig.c.on_versions(rig.read, None);

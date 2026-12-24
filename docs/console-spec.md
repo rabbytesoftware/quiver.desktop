@@ -132,7 +132,8 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 - The log stays at its newest line while the person is there. Once they scroll away it stays where they left it, and it
   follows again when they are back at the end, or run a command. A record that is pressed stays
   where it is. It moves only as far as it needs to be seen when it opens, to its first line when it is taller than the
-  log, and its first line comes to the top when it is closed from further down. A daemon that restarted
+  log, and its first line comes to the top when it is closed from further down. At the end of the log what is
+  above comes down instead, for nothing is left to fill the space. A daemon that restarted
   starts the log again at its newest line.
 - The buffer holds 5000 entries, oldest dropped first, and only the lines in sight are drawn. Frames are read off the
   window's thread and folded in together every 50 ms.

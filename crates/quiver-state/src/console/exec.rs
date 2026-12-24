@@ -3,16 +3,15 @@ use super::frames::{parse_exec_frame, ExecFrame};
 
 const LONGEST_LINE: usize = 1 << 20;
 const ESCAPE_STARTS: char = '\u{1b}';
-const ESCAPE: &str = "\u{1b}[";
 
 fn without_sequences(text: &str) -> String {
     let mut shown = String::with_capacity(text.len());
     let mut rest = text;
-    while let Some((before, sequence)) = rest.split_once(ESCAPE) {
+    while let Some((before, sequence)) = rest.split_once(ESCAPE_STARTS) {
         shown.push_str(before);
         let ended = after_sequence(sequence);
         if ended.is_none() {
-            shown.push_str(ESCAPE);
+            shown.push(ESCAPE_STARTS);
         }
         rest = ended.unwrap_or(sequence);
     }
@@ -31,9 +30,13 @@ fn shows_something(text: &str) -> bool {
 }
 
 fn after_sequence(sequence: &str) -> Option<&str> {
+    let is_command = |letter: char| letter.is_ascii_alphabetic();
+    if let Some(letters) = sequence.strip_prefix(['(', ')']) {
+        return letters.strip_prefix(|letter: char| letter.is_ascii_alphanumeric());
+    }
     let is_parameter = |letter: char| letter.is_ascii_digit() || matches!(letter, ';' | '?');
-    let command = sequence.trim_start_matches(is_parameter);
-    command.strip_prefix(|letter: char| letter.is_ascii_alphabetic())
+    let command = sequence.strip_prefix('[')?.trim_start_matches(is_parameter);
+    command.strip_prefix(is_command)
 }
 
 fn last_state(line: &str) -> &str {
@@ -218,6 +221,8 @@ mod tests {
             &["50%\r\u{1b}[0m\n"][..],
             &["40%\r50%\r", "\u{1b}", "[0m\n"][..],
             &["40%\r\u{1b}[31m50%\u{1b}[0m\r\n"][..],
+            &["40%\r50%\r\u{1b}(B\u{1b}[m\n"][..],
+            &["40%\r\u{1b}", "(B50%\n"][..],
         ] {
             let mut run = ExecOutput::default();
             let steps = frames
