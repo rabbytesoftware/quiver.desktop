@@ -19,3 +19,6 @@ Right: a change of the shown host ends every drag, whatever is carried. The test
 
 ## 17:16Z
 A change to the protocol. After you wrote FINISHED or QUESTION, stay reachable: start one background command that fetches the -lead branch of this part once a minute and ends when its hash changes, or after three hours, and end your turn. When it ends with a change, read what was added to LEAD.md, set STATUS to WORKING and do it. (This loop is for the notes only; the rule against polling in tests stays.)
+
+## 17:36Z
+The 17:10Z note is wrong, nothing to change for it: `show_host` in `crates/quiver-app/src/views/sidebar/hosts/crossing.rs` calls `stop_drag` on every change of the shown host, so a card and a row on both hosts end their drag too.
