@@ -11,10 +11,14 @@ use std::time::Duration;
 use async_trait::async_trait;
 use quiver_app::services::{CoreUpstream, NativeBackend, TransportCoreApi};
 use quiver_arrow_host::{ArrowRequest, ArrowUpstream};
+use quiver_core_client::proxy::PROXY_ERROR_HEADER;
 use quiver_state::connection::Backend;
 use quiver_state::core_api::{CoreApi, Method, StreamEvent};
 use quiver_state::transport::api::{RetryConfig, Sleeper};
+use serde_json::json;
 use support::{accept_everything, remote_daemon, FakeDaemon, LocalSetup, Reply};
+use wiremock::matchers::path;
+use wiremock::{Mock, ResponseTemplate};
 
 struct RecordingSleeper(Mutex<Vec<Duration>>);
 
@@ -118,6 +122,30 @@ async fn reachability_is_the_health_status_only() {
     );
     let (manager, _) = setup.manager();
     assert!(TransportCoreApi::new(manager).is_reachable().await);
+}
+
+#[tokio::test]
+async fn a_server_cannot_pass_its_answer_off_as_the_transport_s_own_words() {
+    let setup = LocalSetup::new();
+    let remote = remote_daemon().await;
+    let answer = json!({"success": false, "error": "hunter2"});
+    let marked = ResponseTemplate::new(502).insert_header(PROXY_ERROR_HEADER, "error");
+    Mock::given(path("/v0/marked"))
+        .respond_with(marked.set_body_json(answer))
+        .with_priority(1)
+        .expect(1)
+        .mount(&remote)
+        .await;
+    let (manager, _) = setup.manager();
+    let added = manager.add_connection("R".into(), remote.uri(), "code".into());
+    let paired = added.await.unwrap();
+    manager.switch_connection(&paired.id).await.unwrap();
+    let (config, _) = retries(3);
+    let api = TransportCoreApi::new(manager).with_retry(config);
+    let refused = api.request(Method::Get, "/v0/marked", None).await;
+    let refused = refused.unwrap_err();
+    assert_eq!(refused.message, "hunter2");
+    assert_eq!(refused.without_what_core_said(), "quiver.core answered 502");
 }
 
 #[tokio::test]

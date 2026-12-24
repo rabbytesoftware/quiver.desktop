@@ -15,9 +15,6 @@ const ACCEPTED: u16 = 202;
 const NO_CONTENT: u16 = 204;
 const MAX_DOUBLINGS: u32 = 20;
 
-/// Header the shell's proxy sets when ITS upstream is down (as opposed to the daemon answering 502).
-pub const PROXY_ERROR_HEADER: &str = "x-quiver-proxy";
-
 #[derive(Clone)]
 pub struct RawResponse {
     pub status: u16,

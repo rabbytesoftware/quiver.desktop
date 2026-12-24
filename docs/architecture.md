@@ -169,6 +169,12 @@ finished is removed.
   runs. The sidebar keeps the list of the host it leaves, so both lists are there while they
   slide. A gesture of the wheel ends when no movement comes for 130 ms, because GPUI doesn't say it on every system.
 
+## Dialogs and the keyboard
+
+`OpenModals` in `quiver-ui` knows the dialogs and sheets that are drawn in each window. The one on top has the keyboard.
+When the last one closes, `BorrowedKeyboard` gives it back to where it was when the first one opened, unless the person
+has moved it elsewhere meanwhile. So a dialog names its first field with `first_focus` and never takes the focus itself.
+
 ## Motion
 
 A person can ask their system for less motion. `quiver_platform::motion` has the answer as a `MotionPreference`, read at
@@ -227,7 +233,8 @@ file:
 - An error of a request is logged through `Error::without_what_core_said`, which `quiver-core-client` and `quiver-state`
   both have. It keeps the status and leaves out what Core answered. When no answer came (`ApiError::is_unanswered`), the
   transport's own words are kept, also with the 502 or 504 that it uses itself. `malformed` says of an answer that can't
-  be read what kind of mistake it has and where, and quotes nothing. What a person typed into a search isn't named.
+  be read what kind of mistake it has, and where if serde knows the place, and quotes nothing. What a person typed into
+  a search isn't named.
 - A type that holds one of these doesn't show it in `Debug`: `AddSubmission`, `PairingCode`, `ActiveRun`, `LastReturn`,
   `SwitchRequestDto`, `FormField`, `RawResponse` and `Headers`. A new one follows them.
 - The E2E bridge hears the same cleaned lines through `e2e_bridge::logged`, which does nothing in a release.
@@ -330,8 +337,7 @@ them with their X, the second one after the first.
 
 Toasts are shown one at a time (`model/toasts`). A `ToastLifetime` is `Auto`, which ends after 2.6 seconds or when
 another toast is shown, or `Pinned`. An `Auto` one covers a pinned one, which is there again afterwards. When the X
-had the keyboard and goes, `ToastKeyboard` gives the keyboard back to where it was. It
-leaves out what a dialog had meanwhile, because that is gone with the dialog.
+had the keyboard and goes, `ToastKeyboard` gives the keyboard back to where it was.
 
 The clean-up never deletes a secret that a kept copy names, so its account waits on the list until the copy is gone. The
 file, its backup and the kept copies are for the person's own account only.
@@ -455,8 +461,9 @@ The test that counts open descriptors runs in a process of its own, so no other 
 
 ### Answers through the local proxy
 
-- A failure of the proxy itself is marked with `x-quiver-proxy`, and only a marked one is tried again. An error that
-  quiver.core answered isn't marked. Every answer exposes the header, because a page can't read it otherwise.
+- A failure of the proxy itself is marked with `x-quiver-proxy`. An error that quiver.core answered isn't marked.
+  `TransportCoreApi` goes without this proxy: it builds its own failures, tries only those again, and never takes the
+  header of an answer for one. Every answer exposes the header, because a page can't read it otherwise.
 - Every answer forbids being shown in a frame, so no web page can show quiver.core's answers inside itself.
 - `Host` isn't passed on, because it names the local proxy and not the remote host.
 

@@ -1,3 +1,5 @@
+const NO_POSITION: usize = 0;
+
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum Error {
     #[error("connect failed: {0}")]
@@ -73,7 +75,10 @@ pub fn answered(status: u16) -> String {
 
 pub fn malformed(error: &serde_json::Error) -> String {
     let (kind, line, column) = (error.classify(), error.line(), error.column());
-    format!("{kind:?} at line {line}, column {column}")
+    match line {
+        NO_POSITION => format!("{kind:?}"),
+        _ => format!("{kind:?} at line {line}, column {column}"),
+    }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -110,5 +115,7 @@ mod tests {
     fn a_malformed_answer_is_placed_and_not_quoted() {
         let wrong = serde_json::from_str::<u8>(r#""hunter2""#).unwrap_err();
         assert_eq!(malformed(&wrong), "Data at line 1, column 9");
+        let wrong = serde_json::from_value::<u8>("hunter2".into()).unwrap_err();
+        assert_eq!(malformed(&wrong), "Data");
     }
 }

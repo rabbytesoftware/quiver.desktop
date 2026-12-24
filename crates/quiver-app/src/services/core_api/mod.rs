@@ -9,7 +9,7 @@ use http::{header, Request};
 use quiver_core_client::ConnectionManager;
 use quiver_state::core_api::{ApiError, ApiResult, CoreApi, CoreStream, Method, PinnedApi};
 use quiver_state::transport::api::{
-    api_request, core_is_reachable, RawFetch, RawResponse, RetryConfig, PROXY_ERROR_HEADER,
+    api_request, core_is_reachable, RawFetch, RawResponse, RetryConfig,
 };
 use serde_json::Value;
 
@@ -105,7 +105,7 @@ impl RawFetch for TransportCoreApi {
                     .canonical_reason()
                     .unwrap_or_default()
                     .to_string(),
-                proxy_error: resp.headers().contains_key(PROXY_ERROR_HEADER),
+                proxy_error: false,
                 body: String::from_utf8_lossy(resp.body()).into_owned(),
             }),
             Ok(Err(e)) => Ok(proxy_failure(502, format!("quiver proxy: {e}"))),
