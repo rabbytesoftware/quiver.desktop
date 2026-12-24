@@ -6,7 +6,7 @@
 use gpui::prelude::*;
 use gpui::{canvas, div, px, Context, FontWeight, IntoElement};
 use quiver_arrow_host::PageBounds;
-use quiver_state::arrow_app::hosting::{pane_body, PaneBody};
+use quiver_state::arrow_app::old_pane::{pane_body, PaneBody};
 use quiver_state::i18n::en::{arrowapp, screens};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, Spinner};

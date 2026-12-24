@@ -10,7 +10,7 @@ mod parts;
 
 use gpui::prelude::*;
 use gpui::{div, Context, Entity, Render, Task, Window};
-use quiver_state::arrow_app::hosting::{host_step, HostStep};
+use quiver_state::arrow_app::old_pane::{host_step, HostStep};
 use quiver_state::arrow_app::surface_namespaces;
 use quiver_state::i18n::en::screens;
 use quiver_state::i18n::Params;
@@ -98,7 +98,7 @@ impl ArrowAppView {
     ) {
         if let WindowEvent::Evicted { namespace } = event {
             let m = self.app.read(cx);
-            let name = quiver_state::arrow_app::hosting::eviction_name(
+            let name = quiver_state::arrow_app::old_pane::eviction_name(
                 &namespace,
                 m.services
                     .arrows

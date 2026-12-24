@@ -3,8 +3,7 @@ mod facet_column;
 use std::collections::BTreeMap;
 
 use super::narrow::{count_values, Facet, FacetKind, Selection};
-use crate::domain::SearchEntry;
-use crate::tile::{AcceptedType, MarksBook};
+use crate::domain::{AcceptedType, SearchEntry};
 
 pub use facet_column::FacetColumn;
 
@@ -14,25 +13,23 @@ const RESULTS_A_TAG_MUST_LEAVE_OUT: usize = 2;
 
 pub fn offered_facets(
     answer: &[SearchEntry],
-    marks: &MarksBook,
     accepts: &[AcceptedType],
     asked_hosts: &[&str],
     selection: &Selection,
 ) -> FacetColumn {
     FacetColumn {
-        types: types(answer, marks, accepts, selection),
-        tags: tags(answer, marks, selection),
-        hosts: hosts(answer, marks, asked_hosts, selection),
+        types: types(answer, accepts, selection),
+        tags: tags(answer, selection),
+        hosts: hosts(answer, asked_hosts, selection),
     }
 }
 
 fn types(
     answer: &[SearchEntry],
-    marks: &MarksBook,
     accepts: &[AcceptedType],
     selection: &Selection,
 ) -> Vec<Facet> {
-    let counts = count_values(answer, FacetKind::Type, marks);
+    let counts = count_values(answer, FacetKind::Type);
     accepts
         .iter()
         .map(|accepted| Facet {
@@ -46,10 +43,9 @@ fn types(
 
 fn tags(
     answer: &[SearchEntry],
-    marks: &MarksBook,
     selection: &Selection,
 ) -> Vec<Facet> {
-    let mut counts = count_values(answer, FacetKind::Tag, marks);
+    let mut counts = count_values(answer, FacetKind::Tag);
     counts.retain(|tag, count| {
         let tells_apart = *count + RESULTS_A_TAG_MUST_LEAVE_OUT <= answer.len();
         tells_apart || selection.has(FacetKind::Tag, tag)
@@ -59,11 +55,10 @@ fn tags(
 
 fn hosts(
     answer: &[SearchEntry],
-    marks: &MarksBook,
     asked: &[&str],
     selection: &Selection,
 ) -> Vec<Facet> {
-    let mut counts = count_values(answer, FacetKind::Host, marks);
+    let mut counts = count_values(answer, FacetKind::Host);
     if counts.is_empty() {
         counts = asked.iter().map(|host| (*host, 0)).collect();
     }
@@ -106,7 +101,7 @@ fn split_at_most(
 mod tests {
     use super::super::relevance::fixtures::entry;
     use super::*;
-    use crate::tile::{Extends, Marks};
+    use crate::domain::Extends;
 
     fn tagged(
         namespace: &str,
@@ -146,7 +141,6 @@ mod tests {
     ) -> FacetColumn {
         offered_facets(
             answer,
-            &MarksBook::default(),
             &[],
             &["github.com"],
             selection,
@@ -228,23 +222,18 @@ mod tests {
             label: key.into(),
             plural: plural.into(),
         });
-        let mut marks = MarksBook::default();
-        marks.record(
-            "github.com/a/one",
-            Marks {
-                extends: Some(Extends {
-                    namespace: "github.com/x/app".into(),
-                    extension_type: "tool".into(),
-                }),
-                ..Marks::default()
-            },
-        );
         let selection = Selection {
             extension_type: Some("tool".into()),
             ..Selection::default()
         };
-        let answer = [entry("github.com/a/one", "One")];
-        let offered = offered_facets(&answer, &marks, &accepts, &[], &selection);
+        let answer = [SearchEntry {
+            extends: Some(Extends {
+                namespace: "github.com/x/app".into(),
+                extension_type: "tool".into(),
+            }),
+            ..entry("github.com/a/one", "One")
+        }];
+        let offered = offered_facets(&answer, &accepts, &[], &selection);
         let labelled = |facet: Facet, label: &str| Facet {
             label: label.into(),
             ..facet

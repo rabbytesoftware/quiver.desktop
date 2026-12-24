@@ -138,7 +138,8 @@ fn badge(input: &TileInput) -> Option<TileBadge> {
 mod tests {
     use super::*;
     use crate::arrow_details::facts::{LifecycleFacts, StepSpec};
-    use crate::tile::{BadgePolicy, Extends, Marks};
+    use crate::domain::Extends;
+    use crate::tile::{BadgePolicy, Marks};
 
     fn lifecycle_with_execute() -> LifecycleFacts {
         LifecycleFacts {
@@ -334,7 +335,6 @@ mod tests {
             compatible_os: vec!["linux/amd64".into()],
             stars: Some(57),
             level: Some(InferenceConfidence::High),
-            ..Marks::default()
         };
         let platforms = marks.platforms(Some("linux/amd64"));
         for (page_of, corner) in [

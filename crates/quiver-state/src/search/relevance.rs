@@ -80,6 +80,7 @@ pub(crate) mod fixtures {
             source: None,
             origin: None,
             confidence: None,
+            ..SearchEntry::default()
         }
     }
 }

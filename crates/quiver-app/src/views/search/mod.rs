@@ -15,7 +15,6 @@ use crate::bridge::observe_store;
 use crate::model::AppModel;
 use crate::views::grid_page::{page, skeleton};
 use crate::views::screen_probe;
-use crate::views::tiles::library_arrows;
 
 pub struct SearchView {
     pub(super) app: Entity<AppModel>,
@@ -74,13 +73,12 @@ impl Render for SearchView {
         let state = self.session.store.snapshot();
         let app = self.app.read(cx);
         let show_self = app.show_self_components;
-        let library = library_arrows(app);
+        let library = app.services.arrows.entries();
         let current = state.query == self.query;
         let model = build_results(&ResultsInput {
             query: &self.query,
             app_page: None,
             library: &library,
-            marks: &state.marks,
             phase: state.phase,
             local: if current { &state.local } else { &[] },
             streamed: if current { &state.streamed } else { &[] },
@@ -153,8 +151,7 @@ mod tests {
                 query: "rust",
                 app_page: None,
                 library: &[],
-                marks: &state.marks,
-                phase: state.phase,
+                    phase: state.phase,
                 local: &state.local,
                 streamed: &state.streamed,
                 summary: state.summary.as_ref(),

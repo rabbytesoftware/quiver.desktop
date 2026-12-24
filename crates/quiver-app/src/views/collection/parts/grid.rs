@@ -6,6 +6,7 @@ use quiver_state::arrow_details::RunState;
 use quiver_state::collection::{grid_items, is_member_installed, GridItem, MemberTile};
 use quiver_state::domain::CollectionDetail;
 use quiver_state::i18n::en::design;
+use quiver_state::namespace::name_in;
 use quiver_state::queries::keys::collection_key;
 use quiver_state::tile::{BadgePolicy, TileInput};
 use quiver_ui::inspect::{probe, Kind};
@@ -35,7 +36,6 @@ fn input(
     }
 }
 
-/// A member that did not resolve: same width as a tile, tap to read the collection again.
 fn unresolved(
     view: &CollectionView,
     route: &str,
@@ -50,12 +50,7 @@ fn unresolved(
     let queries = a.services.queries.clone();
     let key = collection_key(&view.id);
     let id = format!("collection.unresolved.{route}");
-    let name = route
-        .split('@')
-        .next()
-        .and_then(|bare| bare.rsplit('/').next())
-        .unwrap_or(route)
-        .to_owned();
+    let name = name_in(route).to_owned();
     div()
         .id(gpui::SharedString::from(id.replace('.', "-")))
         .relative()
@@ -108,13 +103,7 @@ pub fn members(
 ) -> impl IntoElement {
     let width =
         crate::views::grid_page::grid_tile_width(&view.app, window, detail.arrows.len(), cx);
-    let library: Vec<String> = view
-        .app
-        .read(cx)
-        .services
-        .arrows
-        .store()
-        .read(|s| s.arrows.keys().cloned().collect());
+    let library = view.app.read(cx).services.arrows.entries();
     let cells = grid_items(&detail.arrows)
         .into_iter()
         .zip(&detail.arrows)

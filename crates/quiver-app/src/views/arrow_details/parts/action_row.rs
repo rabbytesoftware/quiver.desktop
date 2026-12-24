@@ -3,7 +3,8 @@
 
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context, IntoElement, SharedString, Styled};
-use quiver_state::arrow_details::{ActionButton, ActionSlot, ArrowActionKind, ArrowActionVariant};
+use quiver_state::arrow_details::old_page::action_row::{ActionButton, ActionSlot};
+use quiver_state::arrow_details::old_page::actions::{ArrowActionKind, ArrowActionVariant};
 use quiver_state::i18n::en::{arrow, design};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{

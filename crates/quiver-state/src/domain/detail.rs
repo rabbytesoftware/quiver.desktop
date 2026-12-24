@@ -1,7 +1,13 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
-use super::arrow::{ActiveRun, ArrowOrigin, ArrowState, InferenceConfidence, LastReturnDetail};
+use super::arrow::{ActiveRun, ArrowOrigin, ArrowState, InferenceConfidence, LastReturn};
+use super::extension::{AcceptedType, Extends};
+use super::method::OfferedMethod;
+use super::platform_inference::PlatformInference;
 use super::step::ArrowTarget;
+use super::usage::Usage;
 
 /// A named credit -- quiver.core's `domain.Credit`: maintainers and credits are both arrays of this, never plain strings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,6 +61,15 @@ pub enum PortProtocol {
     Udp,
 }
 
+impl PortProtocol {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Tcp => "TCP",
+            Self::Udp => "UDP",
+        }
+    }
+}
+
 /// quiver.core's `netbridge.PortDef` -- name/protocol/default/required only. No live "currently bound" flag exists in core; don't invent one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArrowPort {
@@ -92,10 +107,10 @@ pub struct ArrowChannel {
     pub members: Option<Vec<String>>,
 }
 
-/// How a catalog identity's selector is followed, as quiver.core classified it once when the row was created.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SelectorKind {
+    #[default]
     Pin,
     Channel,
     Constraint,
@@ -128,14 +143,13 @@ pub struct ArrowDependency {
     pub dep_type: DependencyType,
 }
 
-/// The merged result of the six per-arrow endpoints -- everything the Arrow Details page needs
-/// beyond the reactive `ArrowEntry`. `user_installed` is the one authoritative signal for "in the library".
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct ArrowDetail {
     pub origin: Option<ArrowOrigin>,
     pub confidence: Option<InferenceConfidence>,
-    /// Machine codes from an inferred manifest's generator, e.g. `assumed_arch`; empty for a declared arrow.
     pub warnings: Vec<String>,
+    pub platform_inferences: BTreeMap<String, PlatformInference>,
+    pub general_warnings: Vec<String>,
     pub namespace: String,
     pub name: String,
     pub description: String,
@@ -148,28 +162,30 @@ pub struct ArrowDetail {
     pub netbridge: Vec<ArrowPort>,
     pub variables: Vec<ArrowVariable>,
     pub targets: Vec<ArrowTarget>,
+    pub methods: Option<Vec<OfferedMethod>>,
     pub state: ArrowState,
     pub user_installed: bool,
     pub installed_at: Option<String>,
-    /// The part of `namespace` after its first `@`; it never changes for the life of the row.
+    pub last_used_at: Option<String>,
     pub selector: String,
     pub selector_kind: SelectorKind,
-    /// The ref this row resolved to. Empty until one is resolved.
     pub resolved_ref: String,
     pub installed_commit: String,
-    /// What the last version check found ahead of `resolved_ref`, or `None` when current.
     pub available: Option<AvailableVersion>,
-    /// True exactly when `available` is set (unless the payload says otherwise).
     pub outdated: bool,
     pub active_run: Option<ActiveRun>,
-    pub last_return: Option<LastReturnDetail>,
-    /// Always a list, empty when there is nothing to show.
+    pub last_return: Option<LastReturn>,
+    pub side_run: Option<ActiveRun>,
+    pub last_side_return: Option<LastReturn>,
     pub channels: Vec<ArrowChannel>,
-    /// The arrow's ARROW.md, raw; `None` when the readme endpoint 404s.
     pub readme: Option<String>,
     pub dependencies: Vec<ArrowDependency>,
-    /// namespace@ref of every installed arrow that declares a dependency on this one.
     pub dependents: Vec<String>,
+    pub extends: Option<Extends>,
+    pub accepts: Vec<AcceptedType>,
+    pub parent: Option<String>,
+    pub stars: Option<u64>,
+    pub usage: Option<Usage>,
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use crate::domain::{ActiveRun, ArrowState, LastReturn, LastReturnDetail, RuntimeUpdate};
+use crate::domain::{ActiveRun, ArrowState, LastReturn, RuntimeUpdate};
 
 /// `surface` is absent on a daemon that predates arrow apps, or when the run serves no page; the
 /// domain type already reads null and absent alike as `None`.
@@ -21,7 +21,7 @@ pub struct RuntimeUpdateDto {
     #[serde(default)]
     pub side_run: Option<ActiveRunDto>,
     #[serde(default)]
-    pub last_side_return: Option<LastReturnDetail>,
+    pub last_side_return: Option<LastReturn>,
 }
 
 pub fn to_runtime_update(dto: RuntimeUpdateDto) -> RuntimeUpdate {
@@ -30,6 +30,8 @@ pub fn to_runtime_update(dto: RuntimeUpdateDto) -> RuntimeUpdate {
         state: dto.state,
         active_run: to_active_run(dto.active_run),
         last_return: dto.last_return,
+        side_run: to_active_run(dto.side_run),
+        last_side_return: dto.last_side_return,
     }
 }
 

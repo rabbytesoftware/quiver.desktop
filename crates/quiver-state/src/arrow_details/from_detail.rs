@@ -10,7 +10,7 @@ use super::status::{LastRunFacts, RunState};
 use crate::domain::StepStatus as WireStepStatus;
 use crate::domain::{
     is_inferred, is_platform_supported, target_for_platform, ActiveRun, ArrowCredit, ArrowDetail,
-    ArrowStepDefinition, Outcome, Overridable, SignalKind,
+    ArrowStepDefinition, LastReturn, Overridable, SignalKind,
 };
 
 /// The value that applies on `platform`: the plain scalar, or the platform's entry, or `default`.
@@ -195,17 +195,17 @@ pub fn facts_from_detail(
     }
 }
 
-/// The outcome of the last run, as the header's problem chip reads it.
-pub fn last_run_facts(detail: &ArrowDetail) -> Option<LastRunFacts> {
-    let last = detail.last_return.as_ref()?;
-    Some(LastRunFacts {
-        failed: last.outcome == Outcome::Failed,
-        failed_step_error: last
-            .steps
-            .iter()
-            .find(|s| s.status == WireStepStatus::Failed)
-            .and_then(|s| s.error.clone()),
-    })
+pub fn last_run_facts(last: &LastReturn) -> LastRunFacts {
+    let failed = last
+        .steps
+        .iter()
+        .find(|step| step.status == WireStepStatus::Failed);
+    LastRunFacts {
+        method: last.method.clone(),
+        outcome: last.outcome,
+        failed_step_error: failed.and_then(|step| step.error.clone()),
+        failed_step_output: failed.and_then(|step| step.output.clone()),
+    }
 }
 
 fn credit(c: &ArrowCredit) -> CreditFacts {

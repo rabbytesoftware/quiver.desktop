@@ -12,7 +12,7 @@ use tokio::net::TcpListener;
 /// and with it that the socket came back.
 #[tokio::test]
 async fn a_switch_retires_the_outgoing_connections_streams() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let addr = listener.local_addr().expect("addr");
@@ -122,7 +122,7 @@ async fn a_switch_that_never_finishes_preparing_still_leaves_the_app_readable() 
 /// halves live inside `prepare` rather than around it.
 #[tokio::test]
 async fn a_switch_whose_preparation_fails_changes_nothing() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let addr = listener.local_addr().expect("addr");
@@ -170,6 +170,35 @@ async fn a_switch_whose_preparation_fails_changes_nothing() {
 
     bridge.close_all();
     let _ = tokio::time::timeout(Duration::from_secs(5), reader).await;
+}
+
+#[tokio::test]
+async fn a_switch_tells_who_is_active_before_it_tells_how_it_went() {
+    for status in [CoreStatus::Ready, CoreStatus::Disconnected] {
+        let h = harness(
+            StubConnection::boxed("local", Arc::new(AtomicBool::new(false))),
+            None,
+        );
+        let held = held_outcome::HeldOutcome::new(h.events.clone());
+        h.manager
+            .switch_to(async move {
+                held.emit_core_status(CoreStatus::Starting);
+                held.emit_core_status(status);
+                let remote = StubConnection::boxed_of_kind("remote-1", ConnectionKind::Remote);
+                Ok((remote, status))
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            *h.events.told.lock().unwrap(),
+            [
+                "Starting".to_string(),
+                "remote-1".into(),
+                format!("{status:?}")
+            ]
+        );
+        assert_eq!(h.manager.active_connection().await.id, "remote-1");
+    }
 }
 
 /// A successful switch installs the new connection and retires the outgoing

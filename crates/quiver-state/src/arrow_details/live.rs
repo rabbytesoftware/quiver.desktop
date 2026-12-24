@@ -1,0 +1,72 @@
+use crate::domain::{ArrowDetail, ArrowEntry};
+
+pub fn with_live(
+    detail: ArrowDetail,
+    entry: Option<&ArrowEntry>,
+) -> ArrowDetail {
+    let Some(entry) = entry else {
+        return detail;
+    };
+    ArrowDetail {
+        state: entry.state,
+        active_run: entry.active_run.clone(),
+        side_run: entry.side_run.clone(),
+        last_return: entry.last_return.clone().or(detail.last_return),
+        last_side_return: entry.last_side_return.clone().or(detail.last_side_return),
+        ..detail
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::{ActiveRun, ArrowState, LastReturn};
+
+    fn run(method: &str) -> ActiveRun {
+        ActiveRun {
+            method: method.into(),
+            ..ActiveRun::default()
+        }
+    }
+
+    fn last(method: &str) -> LastReturn {
+        LastReturn {
+            method: method.into(),
+            ..LastReturn::default()
+        }
+    }
+
+    #[test]
+    fn the_live_row_lies_over_what_was_read_once() {
+        let read = ArrowDetail {
+            name: "Game".into(),
+            state: ArrowState::Ready,
+            active_run: Some(run("_install")),
+            last_return: Some(last("_install")),
+            last_side_return: Some(last("map")),
+            ..ArrowDetail::default()
+        };
+        let live = ArrowEntry {
+            state: ArrowState::Running,
+            active_run: Some(run("_execute")),
+            side_run: Some(run("backup")),
+            last_side_return: Some(last("announce")),
+            ..ArrowEntry::default()
+        };
+        assert_eq!(
+            with_live(read.clone(), Some(&live)),
+            ArrowDetail {
+                name: "Game".into(),
+                state: ArrowState::Running,
+                active_run: Some(run("_execute")),
+                side_run: Some(run("backup")),
+                last_return: Some(last("_install")),
+                last_side_return: Some(last("announce")),
+                ..ArrowDetail::default()
+            }
+        );
+        let ended = with_live(read.clone(), Some(&ArrowEntry::default()));
+        assert_eq!((ended.active_run, ended.side_run), (None, None));
+        assert_eq!(with_live(read.clone(), None), read);
+    }
+}

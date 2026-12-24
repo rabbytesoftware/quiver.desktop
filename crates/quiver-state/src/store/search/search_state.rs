@@ -1,12 +1,10 @@
 use super::{SearchJob, SearchPhase};
 use crate::domain::{DiscoverySummary, SearchEntry};
-use crate::tile::MarksBook;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SearchState {
     pub query: String,
     pub extends: Option<String>,
-    pub marks: MarksBook,
     pub phase: SearchPhase,
     pub local: Vec<SearchEntry>,
     pub streamed: Vec<SearchEntry>,
@@ -23,7 +21,6 @@ impl Default for SearchState {
         Self {
             query: String::new(),
             extends: None,
-            marks: MarksBook::default(),
             phase: SearchPhase::Idle,
             local: vec![],
             streamed: vec![],
@@ -41,7 +38,6 @@ impl SearchState {
     pub(super) fn clear_results(&mut self) {
         self.phase = SearchPhase::Idle;
         self.local.clear();
-        self.marks = MarksBook::default();
         self.streamed.clear();
         self.job = None;
         self.summary = None;

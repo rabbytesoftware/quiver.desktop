@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::arrow::{ArrowOrigin, InferenceConfidence};
+use super::extension::{AcceptedType, Extends};
 
 /// `None` on a [`SearchEntry`] when the server cannot say, not when there is none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -12,7 +13,7 @@ pub enum SearchProvenance {
     Seen,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct SearchEntry {
     pub namespace: String,
     pub name: String,
@@ -29,6 +30,9 @@ pub struct SearchEntry {
     pub source: Option<String>,
     pub origin: Option<ArrowOrigin>,
     pub confidence: Option<InferenceConfidence>,
+    pub host_confidence: Option<InferenceConfidence>,
+    pub extends: Option<Extends>,
+    pub accepts: Vec<AcceptedType>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,6 +91,7 @@ mod tests {
             source: None,
             origin: None,
             confidence: None,
+            ..SearchEntry::default()
         }
     }
 

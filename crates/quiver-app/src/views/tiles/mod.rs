@@ -4,12 +4,8 @@
 mod launch;
 
 use gpui::{App, Entity};
-use quiver_state::arrow_details::{ArrowActionKind, RunState};
-use quiver_state::domain::ArrowEntry;
-use quiver_state::i18n::en::arrow;
-use quiver_state::library::{LibraryArrow, ListedArrow};
+use quiver_state::library::ListedArrow;
 use quiver_state::namespace::bare_namespace;
-use quiver_state::queries::mutations::{Mutations, Variables};
 use quiver_state::tile::{
     build_tile, RevealFacts, TileArt, TileBadgeKind, TileInput, TileKind, TileModel,
 };
@@ -17,8 +13,8 @@ use quiver_ui::{
     CardArt, Tile, TileArtKind, TileBadge, TileReveal, TileSize, TileStart, TileStatus,
 };
 
-use crate::bridge::spawn_detached;
 use crate::model::{AppModel, Route};
+use crate::views::starting;
 
 fn status(kind: &TileBadgeKind) -> TileStatus {
     match kind {
@@ -35,69 +31,14 @@ fn status(kind: &TileBadgeKind) -> TileStatus {
     }
 }
 
-/// The model of a library arrow. Its Start button is offered for an arrow at rest: the catalog row does
-/// not carry the manifest, so "has something to run" is left to Core (it refuses a no-op execute).
-pub fn library_input(entry: &ArrowEntry) -> TileInput {
-    TileInput {
-        description: entry.description.clone(),
-        icon: entry.icon.clone(),
-        banner: entry.banner.clone(),
-        tags: entry.tags.clone(),
-        state: Some(RunState::from(entry.state)),
-        user_installed: true,
-        start_label: Some(arrow::ACTION_START),
-        reveal: RevealFacts {
-            text: entry.version.clone(),
-            ..RevealFacts::default()
-        },
-        ..TileInput::arrow(bare_namespace(&entry.namespace), &entry.name)
-    }
-}
-
-pub fn listed_input(listed: &ListedArrow) -> TileInput {
-    TileInput {
-        namespace: bare_namespace(&listed.found.namespace).to_owned(),
-        ..TileInput::from_listed(listed)
-    }
-}
-
 pub fn shelf_input(listed: &ListedArrow) -> TileInput {
     TileInput {
         reveal: RevealFacts {
             text: listed.found.versions.last().cloned().unwrap_or_default(),
             ..RevealFacts::default()
         },
-        ..listed_input(listed)
+        ..TileInput::from_listed(listed)
     }
-}
-
-pub fn library_arrows(app: &AppModel) -> Vec<LibraryArrow> {
-    app.services.arrows.store().read(|state| {
-        state
-            .arrows
-            .values()
-            .cloned()
-            .map(LibraryArrow::from)
-            .collect()
-    })
-}
-
-fn run_action(
-    app: &AppModel,
-    namespace: String,
-    kind: ArrowActionKind,
-) {
-    let mutations = Mutations::new(app.services.api.clone(), app.services.queries.clone());
-    spawn_detached(app.handle(), async move {
-        let vars = Variables::new();
-        let outcome = match kind {
-            ArrowActionKind::Stop => mutations.stop(&namespace, &vars).await,
-            _ => mutations.execute_arrow(&namespace, &vars).await,
-        };
-        if let Err(err) = outcome {
-            log::warn!("{kind:?} on {namespace} failed: {err}");
-        }
-    });
 }
 
 /// A tile for `input`. `screen` namespaces the e2e id: `<screen>.tile.<namespace>`. It must be unique per shelf
@@ -114,7 +55,7 @@ pub fn tile(
     let gated;
     let input = if input.start_label.is_some() && input.kind == TileKind::Arrow {
         gated = TileInput {
-            start_label: launch::launch_of(&input.namespace, app, cx).flatten(),
+            start_label: launch::launch_of(bare_namespace(&input.namespace), app, cx).flatten(),
             ..input.clone()
         };
         &gated
@@ -194,12 +135,13 @@ fn tile_from_model(
         TileArt::Banner { url, .. } => Some(gpui::SharedString::from(url.clone())),
         TileArt::Drawn(_) => None,
     };
-    let mut tile = Tile::new(gpui::SharedString::from(id), namespace.clone(), art)
+    let page = bare_namespace(&namespace).to_owned();
+    let mut tile = Tile::new(gpui::SharedString::from(id), page.clone(), art)
         .media(banner, model.icon.clone().map(Into::into))
         .size(size)
         .caption(model.caption.clone())
         .badge(badge)
-        .probe(format!("{screen}.tile.{namespace}"), name.to_owned());
+        .probe(format!("{screen}.tile.{page}"), name.to_owned());
     if let Some(hover) = &model.hover {
         tile = tile.hover(
             hover.title.clone(),
@@ -207,15 +149,15 @@ fn tile_from_model(
         );
     }
     if let Some(action) = model.hover_action {
-        let (app, ns) = (app.clone(), namespace.clone());
+        let app = app.clone();
         tile = tile.start(Some(TileStart::new(t(action.label), move |_, _, cx| {
-            run_action(app.read(cx), ns.clone(), action.kind);
+            starting::run(&app, &namespace, action.kind, cx);
         })));
     }
     let app = app.clone();
     tile.on_click(move |_, _, cx| {
         let route = Route::Arrow {
-            namespace: namespace.clone(),
+            namespace: page.clone(),
         };
         app.update(cx, |m, cx| m.navigate(route, cx));
     })

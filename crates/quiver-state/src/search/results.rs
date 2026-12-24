@@ -5,7 +5,7 @@ mod results_model;
 mod shelves;
 mod source_line;
 
-use self::answer::{known_marks, whole_answer};
+use self::answer::whole_answer;
 use self::shelves::Shelves;
 use super::narrow::{apply_selection, is_narrowed};
 use super::offered::{offered_facets, FacetColumn};
@@ -13,7 +13,6 @@ use super::sort::sort_entries;
 use crate::domain::SearchEntry;
 use crate::i18n::{en::search as text, Key};
 use crate::store::SearchPhase;
-use crate::tile::MarksBook;
 
 pub use empty_state::EmptyState;
 pub use results_input::ResultsInput;
@@ -22,9 +21,8 @@ pub use source_line::SourceLine;
 
 pub fn build_results(input: &ResultsInput<'_>) -> ResultsModel {
     let extensions = input.extensions();
-    let marks = known_marks(input, &extensions);
     let answer = whole_answer(input, &extensions);
-    let narrowed = apply_selection(&answer, input.selection, &marks);
+    let narrowed = apply_selection(&answer, input.selection);
     let shown = sort_entries(&narrowed, input.sort);
     let count = shown.len();
     let Shelves { vault, network } = Shelves::of(input, shown, &extensions);
@@ -44,7 +42,7 @@ pub fn build_results(input: &ResultsInput<'_>) -> ResultsModel {
         sortable: is_settled(input),
         source_line: input.summary.map(SourceLine::of),
         empty: EmptyState::of(input, &answer),
-        facets: facets(input, &answer, &marks),
+        facets: facets(input, &answer),
         answer,
     }
 }
@@ -72,7 +70,6 @@ fn is_settled(input: &ResultsInput<'_>) -> bool {
 fn facets(
     input: &ResultsInput<'_>,
     answer: &[SearchEntry],
-    marks: &MarksBook,
 ) -> FacetColumn {
     let accepts = input.app_page.map_or(&[][..], |page| page.accepts);
     let asked: Vec<&str> = input
@@ -82,7 +79,7 @@ fn facets(
             hosts.map(|provider| provider.host.as_str()).collect()
         })
         .unwrap_or_default();
-    offered_facets(answer, marks, accepts, &asked, input.selection)
+    offered_facets(answer, accepts, &asked, input.selection)
 }
 
 #[cfg(test)]
@@ -93,7 +90,7 @@ mod tests {
     use crate::library::ListedArrow;
     use crate::search::narrow::{Facet, Selection};
     use crate::search::AppPage;
-    use crate::tile::AcceptedType;
+    use crate::domain::AcceptedType;
 
     const APP: &str = "github.com/x/app@stable";
 
@@ -150,7 +147,6 @@ mod tests {
                 }),
                 facets: offered_facets(
                     &answer,
-                    &MarksBook::default(),
                     &[],
                     &["github.com", "github.com"],
                     &Selection::default()
@@ -179,7 +175,7 @@ mod tests {
             ResultsModel {
                 total: 1,
                 narrowed_to_nothing: true,
-                facets: offered_facets(&answer, &MarksBook::default(), &[], &[], &selection),
+                facets: offered_facets(&answer, &[], &[], &selection),
                 answer,
                 ..nothing_found()
             }
@@ -228,8 +224,8 @@ mod tests {
     fn an_apps_page_shows_what_is_installed_until_something_is_typed() {
         let library = [
             plain(APP),
-            extension("github.com/a/rust-tool@v1", "github.com/x/app", Some(APP)),
             extension("github.com/a/lint@v1", "github.com/x/app", Some(APP)),
+            extension("github.com/a/rust-tool@v1", "github.com/x/app", Some(APP)),
         ];
         let accepts = [AcceptedType {
             key: "theme".into(),
@@ -242,10 +238,10 @@ mod tests {
         };
         let new = network("github.com/b/rust-new", "rust new");
         let streamed = [new.clone()];
-        let installed = super::super::app_page::installed_in(&[&library[1], &library[2]]);
+        let installed = super::super::app_page::installed_in(&library[1..]);
         let listed = |number: usize| ListedArrow {
             found: installed[number].clone(),
-            row: Some(library[number + 1].entry.clone()),
+            row: Some(library[number + 1].clone()),
         };
         let nothing_typed = ResultsInput {
             phase: SearchPhase::Idle,
@@ -271,9 +267,9 @@ mod tests {
             (
                 typed,
                 text::RESULTS_COUNT,
-                vec![listed(0)],
+                vec![listed(1)],
                 vec![without_row(&new)],
-                vec![installed[0].clone(), new.clone()],
+                vec![installed[1].clone(), new.clone()],
                 1,
             ),
         ] {

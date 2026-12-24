@@ -1,5 +1,4 @@
-use super::rows::row_of;
-use super::LibraryArrow;
+use super::rows::row_named;
 use crate::domain::{ArrowEntry, SearchEntry};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -9,11 +8,11 @@ pub struct ListedArrow {
 }
 
 impl ListedArrow {
-    pub fn of<'a>(
+    pub fn of(
         found: SearchEntry,
-        rows: impl DoubleEndedIterator<Item = &'a LibraryArrow> + Clone,
+        rows: &[ArrowEntry],
     ) -> Self {
-        let row = row_of(&found.namespace, rows).map(|row| row.entry.clone());
+        let row = row_named(rows, &found.namespace).cloned();
         Self { found, row }
     }
 }
@@ -28,12 +27,12 @@ mod tests {
     fn an_arrow_of_the_library_brings_its_row() {
         let library = [used("github.com/a/b@stable", "2026-01-01T00:00:00Z")];
         for (namespace, row) in [
-            ("github.com/a/b", Some(library[0].entry.clone())),
+            ("github.com/a/b", Some(library[0].clone())),
             ("github.com/a/c", None),
         ] {
             let found = entry(namespace, "x");
             assert_eq!(
-                ListedArrow::of(found.clone(), library.iter()),
+                ListedArrow::of(found.clone(), &library),
                 ListedArrow { found, row }
             );
         }

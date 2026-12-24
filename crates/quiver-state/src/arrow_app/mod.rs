@@ -1,9 +1,14 @@
-//! The pane an arrow with its own interface shows (port of `src/features/arrow-app`, the non-rendering
-//! half). The open-app cap and eviction (`MAX_OPEN_APPS`, `admit`, `ArrowAppRegistry`), the page origin and
-//! the WebSocket bridge's trust and socket scoping live in `quiver-arrow-host`, where they are already
-//! ported with their tests; this module decides only what the pane shows.
+mod closed_window;
+mod core_view;
+mod hosted;
+mod hosting;
+pub mod old_pane;
+mod window_command;
 
-pub mod hosting;
+pub use closed_window::ClosedWindow;
+pub use core_view::CoreView;
+pub use hosting::ArrowWindowsState;
+pub use window_command::WindowCommand;
 
 use crate::domain::ArrowEntry;
 use crate::i18n::{
@@ -124,6 +129,7 @@ mod tests {
             last_used_at: None,
             origin: None,
             confidence: None,
+            ..ArrowEntry::default()
         }
     }
 

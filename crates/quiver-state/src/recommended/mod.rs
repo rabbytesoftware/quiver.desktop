@@ -2,8 +2,8 @@
 //! the shelf's arrows and category chips from their tags. Core's snapshot has no paging (a shelf's size is
 //! its own config), so everything it holds is shown.
 
-use crate::domain::{Home, SearchEntry};
-use crate::library::{LibraryArrow, ListedArrow};
+use crate::domain::{ArrowEntry, Home, SearchEntry};
+use crate::library::ListedArrow;
 
 /// Category chips offered above the grid.
 pub const CATEGORY_TAKE: usize = 8;
@@ -19,7 +19,7 @@ pub struct RecommendedModel {
 
 pub fn build_recommended(
     home: Option<&Home>,
-    library: &[LibraryArrow],
+    library: &[ArrowEntry],
     category: Option<&str>,
 ) -> RecommendedModel {
     let all: Vec<SearchEntry> = home
@@ -32,7 +32,7 @@ pub fn build_recommended(
     let arrows: Vec<ListedArrow> = all
         .into_iter()
         .filter(|entry| category.is_none_or(|wanted| entry.tags.iter().any(|tag| tag == wanted)))
-        .map(|entry| ListedArrow::of(entry, library.iter()))
+        .map(|entry| ListedArrow::of(entry, library))
         .collect();
     RecommendedModel {
         total,
@@ -138,7 +138,7 @@ mod tests {
                 arrows: vec![
                     ListedArrow {
                         found: mine,
-                        row: Some(library[0].entry.clone()),
+                        row: Some(library[0].clone()),
                     },
                     new(&other),
                 ],

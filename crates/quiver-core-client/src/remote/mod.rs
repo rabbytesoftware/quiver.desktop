@@ -1,5 +1,6 @@
 //! A connection to a quiver.core somebody else runs, over https with a bearer token.
 
+mod new_route;
 mod pairing;
 mod probe;
 mod version;
@@ -13,9 +14,11 @@ use crate::transport::Transport;
 use crate::types::{ConnectionConfig, ConnectionKind, CoreStatus, EventSink, QuiverConnection};
 use crate::Result;
 
+pub use new_route::NewRoute;
 pub use pairing::redeem_pairing_code;
 pub use probe::{check_remote_health, probe_health};
 use version::negotiate_version;
+pub use version::MissingRoutes;
 
 pub struct RemoteConnection {
     config: ConnectionConfig,

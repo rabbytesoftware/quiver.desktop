@@ -1,0 +1,28 @@
+use super::PlatformCheck;
+use crate::arrow_details::banner::Action;
+use crate::domain::ConsentPermission;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct StartRequest {
+    pub host: String,
+    pub namespace: String,
+    pub action: Action,
+    pub allowed: Vec<ConsentPermission>,
+    pub platform_check: PlatformCheck,
+}
+
+impl StartRequest {
+    pub fn new(
+        host: &str,
+        namespace: &str,
+        action: Action,
+    ) -> Self {
+        Self {
+            host: host.into(),
+            namespace: namespace.into(),
+            action,
+            allowed: Vec::new(),
+            platform_check: PlatformCheck::Ask,
+        }
+    }
+}

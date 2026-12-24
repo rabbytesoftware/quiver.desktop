@@ -6,8 +6,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{AppContext as _, Context};
-use quiver_state::arrow_details::invoke::{
-    needs_platform_check, needs_release, ActionFailure, UpdateOutcome as Outcome, UP_TO_DATE_MS,
+use quiver_state::arrow_details::invoke::ActionFailure;
+use quiver_state::arrow_details::old_page::invoke::{
+    needs_platform_check, needs_release, UpdateOutcome as Outcome, UP_TO_DATE_MS,
 };
 use quiver_state::arrow_details::release_variables::{
     install_tag_for, update_target, ReleaseFailure,
@@ -304,7 +305,7 @@ impl ArrowDetailsView {
             &detail,
             &quiver_platform::platform_key(),
         );
-        let model = quiver_state::arrow_details::methods::build_methods(&facts);
+        let model = quiver_state::arrow_details::old_page::methods::build_methods(&facts);
         let app = self.app.clone();
         let view = cx.new(|cx| super::methods_modal::MethodsModal::new(app, model, cx));
         open_modal(cx, "arrow-methods", view.into());

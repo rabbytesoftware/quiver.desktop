@@ -48,7 +48,6 @@ impl Shared {
         let Ok(found) = serde_json::from_str::<SearchResultDto>(text) else {
             return;
         };
-        self.store.record_marks(std::slice::from_ref(&found));
         self.store.receive(to_search_entry(found));
     }
 }

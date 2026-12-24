@@ -31,7 +31,6 @@ impl Shared {
         }
         match result {
             Ok(found) => {
-                self.store.record_marks(&found);
                 self.store
                     .set_local(found.into_iter().map(to_search_entry).collect());
             }
@@ -50,7 +49,6 @@ impl Shared {
         }
         match result {
             Ok(found) => {
-                self.store.record_marks(&found);
                 self.store
                     .settle(found.into_iter().map(to_search_entry).collect());
             }

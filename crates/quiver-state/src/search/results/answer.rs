@@ -1,16 +1,14 @@
 use std::collections::BTreeSet;
 
-use super::super::app_page::{installed_in, library_marks};
+use super::super::app_page::installed_in;
 use super::super::relevance::relevant_local;
 use super::ResultsInput;
-use crate::domain::{is_quiver_own_component, SearchEntry};
-use crate::library::LibraryArrow;
+use crate::domain::{is_quiver_own_component, ArrowEntry, SearchEntry};
 use crate::namespace::bare_namespace;
-use crate::tile::MarksBook;
 
 pub(super) fn whole_answer(
     input: &ResultsInput<'_>,
-    extensions: &[&LibraryArrow],
+    extensions: &[ArrowEntry],
 ) -> Vec<SearchEntry> {
     let mut kept = installed_in(extensions);
     kept.extend_from_slice(input.local);
@@ -21,15 +19,6 @@ pub(super) fn whole_answer(
         .filter(|entry| input.show_self_components || !is_quiver_own_component(&entry.namespace))
         .filter(|entry| seen.insert(bare_namespace(&entry.namespace).to_owned()))
         .collect()
-}
-
-pub(super) fn known_marks(
-    input: &ResultsInput<'_>,
-    extensions: &[&LibraryArrow],
-) -> MarksBook {
-    let mut marks = library_marks(extensions);
-    marks.merge(input.marks);
-    marks
 }
 
 #[cfg(test)]

@@ -62,6 +62,7 @@ pub fn seed(model: &AppModel) {
             }),
         }),
         last_return: None,
+        ..RuntimeUpdate::default()
     });
 }
 

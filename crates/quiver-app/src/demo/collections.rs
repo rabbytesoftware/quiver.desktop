@@ -66,6 +66,7 @@ fn member(
         description: name.map(|_| description.into()),
         icon: None,
         banner: None,
+        ..CollectionArrow::default()
     }
 }
 

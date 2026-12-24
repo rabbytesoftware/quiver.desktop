@@ -1,7 +1,7 @@
 use super::super::app_page::list_on_app_page;
 use super::ResultsInput;
-use crate::domain::{is_held, SearchEntry};
-use crate::library::{LibraryArrow, ListedArrow};
+use crate::domain::{is_held, ArrowEntry, SearchEntry};
+use crate::library::ListedArrow;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Shelves {
@@ -13,7 +13,7 @@ impl Shelves {
     pub(super) fn of(
         input: &ResultsInput<'_>,
         shown: Vec<SearchEntry>,
-        extensions: &[&LibraryArrow],
+        extensions: &[ArrowEntry],
     ) -> Self {
         let shown = shown.into_iter();
         let (vault, network) = match input.app_page {
@@ -21,7 +21,7 @@ impl Shelves {
                 .map(|found| list_on_app_page(found, extensions))
                 .partition(|listed| listed.found.installed),
             None => shown
-                .map(|found| ListedArrow::of(found, input.library.iter()))
+                .map(|found| ListedArrow::of(found, input.library))
                 .partition(|listed| listed.row.is_some() || is_held(&listed.found)),
         };
         Self { vault, network }
@@ -46,11 +46,11 @@ mod tests {
 
     fn with_row(
         found: SearchEntry,
-        arrow: &LibraryArrow,
+        arrow: &ArrowEntry,
     ) -> ListedArrow {
         ListedArrow {
             found,
-            row: Some(arrow.entry.clone()),
+            row: Some(arrow.clone()),
         }
     }
 
@@ -80,9 +80,9 @@ mod tests {
     #[test]
     fn each_version_of_an_app_shows_what_is_installed_in_it() {
         let mut mine = extension("github.com/a/mine@stable", APP, Some(STABLE));
-        mine.entry.state = ArrowState::Outdated;
+        mine.state = ArrowState::Outdated;
         let mut later = extension("github.com/a/later@stable", APP, Some(STABLE));
-        later.entry.state = ArrowState::Installing;
+        later.state = ArrowState::Installing;
         let library = [plain(STABLE), plain(BETA), mine.clone(), later.clone()];
         let found = ["mine", "later"].map(|name| held(&format!("github.com/a/{name}"), name));
         let [found_mine, found_later] = found.clone();

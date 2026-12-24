@@ -6,10 +6,9 @@ mod row_children;
 mod sidebar_list;
 mod sidebar_row;
 
-use crate::domain::is_quiver_own_component;
-use crate::library::merging::extensions_under;
+use crate::domain::{is_quiver_own_component, AcceptedType, ArrowEntry};
+use crate::extensions::extensions_of;
 use crate::library::tree::{Folder, LibraryTree, TreeNode};
-use crate::library::LibraryArrow;
 use crate::store::CatalogStatus;
 
 pub use arrow_row::ArrowRow;
@@ -64,14 +63,14 @@ fn arrow_rows(
     let Some(arrow) = shown_arrow(input, namespace) else {
         return Vec::new();
     };
-    let extensions = extensions_under(arrow, input.arrows);
+    let extensions = extensions_of(input.arrows, namespace);
     let children = children_of(input.tree, namespace, &extensions);
     let row = ArrowRow {
-        entry: arrow.entry.clone(),
+        entry: arrow.clone(),
         depth: usize::from(folder.is_some()),
         folder: folder.map(str::to_owned),
         app: None,
-        type_label: arrow.type_key().map(str::to_owned),
+        type_label: type_label(arrow, &[]),
         children,
     };
     let mut rows = vec![SidebarRow::Arrow(Box::new(row.clone()))];
@@ -79,7 +78,7 @@ fn arrow_rows(
         rows.extend(
             extensions
                 .into_iter()
-                .map(|child| child_row(&row, arrow, child)),
+                .map(|child| child_row(&row, child)),
         );
     }
     rows
@@ -88,20 +87,20 @@ fn arrow_rows(
 fn shown_arrow<'a>(
     input: &ListInput<'a>,
     namespace: &str,
-) -> Option<&'a LibraryArrow> {
+) -> Option<&'a ArrowEntry> {
     if !input.show_self_components && is_quiver_own_component(namespace) {
         return None;
     }
     input
         .arrows
         .iter()
-        .find(|arrow| arrow.entry.namespace == namespace)
+        .find(|arrow| arrow.namespace == namespace)
 }
 
 fn children_of(
     tree: &LibraryTree,
     namespace: &str,
-    extensions: &[&LibraryArrow],
+    extensions: &[ArrowEntry],
 ) -> RowChildren {
     if extensions.is_empty() {
         return RowChildren::None;
@@ -114,17 +113,24 @@ fn children_of(
 
 fn child_row(
     parent: &ArrowRow,
-    app: &LibraryArrow,
-    child: &LibraryArrow,
+    child: ArrowEntry,
 ) -> SidebarRow {
     SidebarRow::Arrow(Box::new(ArrowRow {
-        entry: child.entry.clone(),
         depth: parent.depth + 1,
         folder: parent.folder.clone(),
         app: Some(parent.entry.namespace.clone()),
-        type_label: child.type_label_in(app),
+        type_label: type_label(&child, &parent.entry.accepts),
         children: RowChildren::None,
+        entry: child,
     }))
+}
+
+fn type_label(
+    arrow: &ArrowEntry,
+    accepts: &[AcceptedType],
+) -> Option<String> {
+    let extends = arrow.extends.as_ref()?;
+    Some(extends.label_in(accepts))
 }
 
 #[cfg(test)]
@@ -132,10 +138,9 @@ mod tests {
     use super::*;
     use crate::library::fixtures::{extension, plain};
     use crate::library::tree::fixtures::{folder, tree};
-    use crate::tile::AcceptedType;
 
-    fn app() -> LibraryArrow {
-        LibraryArrow {
+    fn app() -> ArrowEntry {
+        ArrowEntry {
             accepts: vec![AcceptedType {
                 key: "theme".into(),
                 label: "Theme".into(),
@@ -146,7 +151,7 @@ mod tests {
     }
 
     fn list(
-        arrows: &[LibraryArrow],
+        arrows: &[ArrowEntry],
         tree: &LibraryTree,
         catalog: CatalogStatus,
     ) -> SidebarList {
@@ -158,9 +163,9 @@ mod tests {
         })
     }
 
-    fn row(arrow: &LibraryArrow) -> ArrowRow {
+    fn row(arrow: &ArrowEntry) -> ArrowRow {
         ArrowRow {
-            entry: arrow.entry.clone(),
+            entry: arrow.clone(),
             depth: 0,
             folder: None,
             app: None,
@@ -250,7 +255,7 @@ mod tests {
     #[test]
     fn quivers_own_arrows_leave_when_they_are_hidden() {
         let own = plain("github.com/rabbytesoftware/quiver.core@v1");
-        let tree = tree(vec![TreeNode::arrow(&own.entry.namespace)]);
+        let tree = tree(vec![TreeNode::arrow(&own.namespace)]);
         let rows = |show_self_components| {
             build_list(&ListInput {
                 arrows: std::slice::from_ref(&own),

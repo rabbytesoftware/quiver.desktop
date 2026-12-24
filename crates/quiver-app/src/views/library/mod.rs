@@ -5,8 +5,9 @@ use gpui::prelude::*;
 use gpui::{div, Context, Entity, Render, Window};
 use quiver_state::domain::ArrowState;
 use quiver_state::i18n::en::{app, home, library as keys, search, sidebar};
-use quiver_state::library::{build_library, LibraryArrow, LibraryFilter};
+use quiver_state::library::{build_library, LibraryFilter};
 use quiver_state::store::CatalogStatus;
+use quiver_state::tile::TileInput;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, Button, ButtonVariant, TileSize};
 
@@ -16,7 +17,7 @@ use crate::views::grid_page::{
     chip, grid_tile_width, notice, page, page_header, skeleton, tile_grid,
 };
 use crate::views::screen_probe;
-use crate::views::tiles::{library_input, tile};
+use crate::views::tiles::tile;
 
 pub struct LibraryView {
     app: Entity<AppModel>,
@@ -53,19 +54,13 @@ impl Render for LibraryView {
     ) -> impl IntoElement {
         let p = cx.quiver().palette;
         let app = self.app.clone();
-        let (arrows, catalog) = app
-            .read(cx)
-            .services
-            .arrows
-            .store()
-            .read(|s| (s.arrows.values().cloned().collect::<Vec<_>>(), s.catalog));
+        let (catalog, arrows) = app.read(cx).services.arrows.with_status();
         let updates: Vec<String> = arrows
             .iter()
             .filter(|a| a.state == ArrowState::Outdated)
             .map(|a| a.namespace.clone())
             .collect();
         let show_self = app.read(cx).show_self_components;
-        let arrows: Vec<LibraryArrow> = arrows.into_iter().map(LibraryArrow::from).collect();
         let model = build_library(&arrows, &updates, show_self, self.filter);
         let (title, subtitle) = {
             let a = app.read(cx);
@@ -137,7 +132,7 @@ impl Render for LibraryView {
                 let tiles = model.shown.iter().map(|entry| {
                     tile(
                         "library",
-                        &library_input(entry),
+                        &TileInput::from_arrow_entry(entry),
                         TileSize::Custom(width),
                         &app,
                         cx,

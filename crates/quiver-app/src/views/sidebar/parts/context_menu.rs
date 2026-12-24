@@ -8,18 +8,17 @@
 
 use gpui::{Context, IntoElement, Pixels, Point};
 use quiver_platform::platform_key;
-use quiver_state::arrow_details::{facts_from_detail, ArrowActionKind, ArrowFacts, RunState};
+use quiver_state::arrow_details::{facts_from_detail, ArrowFacts, RunState};
 use quiver_state::i18n::en::arrow;
 use quiver_state::namespace::bare_namespace;
 use quiver_state::queries::arrow::fetch_arrow_detail;
-use quiver_state::queries::mutations::{Mutations, Variables};
 use quiver_state::sidebar::{arrow_menu_items, ArrowMenuItem};
 use quiver_ui::{ContextMenu, MenuItem};
 
 use super::super::Sidebar;
-use crate::bridge::spawn_detached;
 use crate::model::{AppModel, Route};
 use crate::services::native_menu::{popup, MenuAnchor, MenuEntry, Picked};
+use crate::views::starting;
 
 /// How long the menu waits for the arrow's detail before it opens from the row's own facts.
 const DETAIL_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
@@ -32,33 +31,6 @@ pub struct RowMenu {
     pub position: Point<Pixels>,
 }
 
-fn run(
-    model: &AppModel,
-    namespace: String,
-    item: &ArrowMenuItem,
-) {
-    let mutations = Mutations::new(model.services.api.clone(), model.services.queries.clone());
-    let kind = item.kind;
-    spawn_detached(model.handle(), async move {
-        let vars = Variables::new();
-        let outcome = match kind {
-            ArrowActionKind::Execute => mutations.execute_arrow(&namespace, &vars).await,
-            ArrowActionKind::Stop => mutations.stop(&namespace, &vars).await,
-            ArrowActionKind::Install | ArrowActionKind::Reinstall => {
-                mutations.install(&namespace, &vars).await
-            }
-            ArrowActionKind::Update => mutations.update(&namespace, &vars).await.map(drop),
-            ArrowActionKind::Uninstall => mutations.uninstall(&namespace, &vars).await,
-            ArrowActionKind::RemoveFromLibrary => mutations.remove_arrow(&namespace).await,
-            _ => Ok(()),
-        };
-        if let Err(err) = outcome {
-            log::warn!("{kind:?} on {namespace} failed: {err}");
-        }
-    });
-}
-
-/// "Open details", or an item that needs input: the arrow's page. Anything else runs from here.
 fn choose(
     app: &gpui::Entity<AppModel>,
     namespace: &str,
@@ -66,10 +38,10 @@ fn choose(
     cx: &mut gpui::App,
 ) {
     match item {
-        Some(item) if !item.via_details => run(app.read(cx), namespace.to_owned(), item),
+        Some(item) if !item.via_details => starting::run(app, namespace, item.kind, cx),
         _ => {
             let route = Route::Arrow {
-                namespace: namespace.to_owned(),
+                namespace: bare_namespace(namespace).to_owned(),
             };
             app.update(cx, |m, cx| m.navigate(route, cx));
         }
@@ -94,7 +66,7 @@ impl Sidebar {
             .arrows
             .entries()
             .into_iter()
-            .find(|a| bare_namespace(&a.namespace) == namespace)
+            .find(|a| a.namespace == namespace)
         else {
             return;
         };
@@ -212,4 +184,49 @@ pub fn context_menu(
         );
     }
     Some(menu)
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+    use quiver_state::arrow_details::ArrowActionKind;
+    use quiver_state::core_api::Method;
+
+    use super::*;
+    use crate::views::starting::testing::{core_app, GAME, STOP_GAME};
+
+    fn stop(via_details: bool) -> ArrowMenuItem {
+        ArrowMenuItem {
+            kind: ArrowActionKind::Stop,
+            label: arrow::ACTION_STOP,
+            via_details,
+        }
+    }
+
+    #[gpui::test]
+    async fn an_item_runs_on_the_version_of_its_own_row(cx: &mut TestAppContext) {
+        let (app, core) = core_app(cx);
+        cx.update(|cx| choose(&app, GAME, Some(&stop(false)), cx));
+        core.wait_call(Method::Post, STOP_GAME).await;
+        assert_eq!(
+            app.read_with(cx, |model, _| model.route().clone()),
+            Route::Home
+        );
+    }
+
+    #[gpui::test]
+    fn details_and_an_item_that_needs_input_open_the_page(cx: &mut TestAppContext) {
+        let (app, core) = core_app(cx);
+        for item in [None, Some(stop(true))] {
+            app.update(cx, |model, cx| model.navigate(Route::Home, cx));
+            cx.update(|cx| choose(&app, GAME, item.as_ref(), cx));
+            assert_eq!(
+                app.read_with(cx, |model, _| model.route().clone()),
+                Route::Arrow {
+                    namespace: bare_namespace(GAME).to_owned()
+                }
+            );
+        }
+        assert_eq!(core.calls(), []);
+    }
 }

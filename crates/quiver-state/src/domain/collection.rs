@@ -1,15 +1,18 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+use super::extension::{AcceptedType, Extends};
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CollectionArrow {
     pub namespace: String,
     pub version: Option<String>,
     pub resolved: bool,
     pub name: Option<String>,
     pub description: Option<String>,
-    /// The member's own icon and banner (from its resolved manifest); absent when it has none.
     pub icon: Option<String>,
     pub banner: Option<String>,
+    pub extends: Option<Extends>,
+    pub accepts: Vec<AcceptedType>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,6 +63,7 @@ mod tests {
             description: None,
             icon: None,
             banner: None,
+            ..CollectionArrow::default()
         }
     }
 

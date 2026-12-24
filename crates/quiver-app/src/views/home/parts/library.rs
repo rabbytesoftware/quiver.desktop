@@ -3,11 +3,12 @@ use gpui::{div, px, Context, IntoElement};
 use quiver_state::home::HomeModel;
 use quiver_state::i18n::en::home as keys;
 use quiver_state::search::tile_width;
+use quiver_state::tile::TileInput;
 use quiver_ui::{SectionHeader, TileSize};
 
 use crate::model::Route;
 use crate::views::home::HomeView;
-use crate::views::tiles::{library_input, tile};
+use crate::views::tiles::tile;
 
 pub fn library(
     view: &HomeView,
@@ -28,7 +29,7 @@ pub fn library(
     let tiles = model.library_preview.iter().map(|entry| {
         tile(
             "home.library",
-            &library_input(entry),
+            &TileInput::from_arrow_entry(entry),
             TileSize::Custom(width),
             &app,
             cx,

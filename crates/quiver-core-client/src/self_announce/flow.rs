@@ -177,7 +177,6 @@ async fn listed_channels(transport: &dyn Transport) -> Option<Vec<String>> {
     }
 }
 
-/// Whether the declared state now stands: adopted.
 async fn adopt(
     transport: &dyn Transport,
     identity: &str,
@@ -190,6 +189,7 @@ async fn adopt(
         Err(Error::Api {
             status: 400 | 404,
             message,
+            ..
         }) => {
             log::debug!(
 				"core-store: {tag} is not a release {identity} can adopt; leaving the plain registration: {message}"

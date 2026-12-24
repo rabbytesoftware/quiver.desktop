@@ -1,6 +1,7 @@
 //! Runtime state of an arrow and what the UI shows for it (badge label, status glyph, problem chip).
 //! Port of `lib/status.ts`, with the glyph vocabulary of the new design.
 
+use crate::domain::Outcome;
 use crate::i18n::{en::arrow, en::design, Key};
 
 /// quiver.core's runtime state of an arrow row.
@@ -167,12 +168,12 @@ pub enum ArrowProblem {
     },
 }
 
-/// The outcome of the last run, as the detail read reports it.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct LastRunFacts {
-    pub failed: bool,
-    /// The first failed step's `error`, if any.
+    pub method: String,
+    pub outcome: Outcome,
     pub failed_step_error: Option<String>,
+    pub failed_step_output: Option<String>,
 }
 
 pub fn problem_message(
@@ -182,10 +183,13 @@ pub fn problem_message(
     if state == RunState::Detached {
         return Some(ArrowProblem::Detached);
     }
-    let last = last_return.filter(|l| l.failed)?;
-    Some(ArrowProblem::Failed {
-        detail: last.failed_step_error.clone(),
-    })
+    let last = last_return?;
+    match last.outcome {
+        Outcome::Failed => Some(ArrowProblem::Failed {
+            detail: last.failed_step_error.clone(),
+        }),
+        Outcome::Success | Outcome::Cancelled | Outcome::Unknown => None,
+    }
 }
 
 #[cfg(test)]
@@ -266,8 +270,9 @@ mod tests {
             Some(ArrowProblem::Detached)
         );
         let failed = LastRunFacts {
-            failed: true,
+            outcome: Outcome::Failed,
             failed_step_error: Some("exit 1".into()),
+            ..LastRunFacts::default()
         };
         assert_eq!(
             problem_message(RunState::Ready, Some(&failed)),
@@ -275,11 +280,13 @@ mod tests {
                 detail: Some("exit 1".into())
             })
         );
-        let ok = LastRunFacts {
-            failed: false,
-            failed_step_error: None,
-        };
-        assert_eq!(problem_message(RunState::Ready, Some(&ok)), None);
+        for outcome in [Outcome::Success, Outcome::Cancelled, Outcome::Unknown] {
+            let ended = LastRunFacts {
+                outcome,
+                ..LastRunFacts::default()
+            };
+            assert_eq!(problem_message(RunState::Ready, Some(&ended)), None);
+        }
         assert_eq!(problem_message(RunState::Ready, None), None);
     }
 }

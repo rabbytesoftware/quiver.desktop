@@ -1,12 +1,9 @@
-use crate::domain::SearchEntry;
-use crate::library::LibraryArrow;
-use crate::tile::MarksBook;
+use crate::domain::{ArrowEntry, SearchEntry};
 
 #[derive(Clone, Copy, Debug)]
 pub struct AppsForInput<'a> {
     pub answer: &'a [SearchEntry],
-    pub marks: &'a MarksBook,
-    pub library: &'a [LibraryArrow],
+    pub library: &'a [ArrowEntry],
     pub words: &'a str,
     pub filter: &'a str,
 }

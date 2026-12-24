@@ -4,10 +4,8 @@ mod search_phase;
 mod search_state;
 
 use crate::domain::{DiscoverySummary, SearchEntry};
-use crate::dto::search::SearchResultDto;
 use crate::observable::Store;
 use crate::search::SearchAsk;
-use crate::tile::Marks;
 
 pub use search_job::SearchJob;
 pub use search_phase::SearchPhase;
@@ -40,18 +38,6 @@ impl SearchStore {
             s.query = ask.words;
             s.extends = ask.extends;
             s.clear_results();
-        });
-    }
-
-    pub fn record_marks(
-        &self,
-        found: &[SearchResultDto],
-    ) {
-        self.store.update_quiet(|s| {
-            for result in found {
-                s.marks
-                    .record(&result.namespace, Marks::of_search_result(result));
-            }
         });
     }
 
@@ -149,11 +135,12 @@ impl SearchStore {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::namespace::name_in;
 
     pub(crate) fn entry(namespace: &str) -> SearchEntry {
         SearchEntry {
             namespace: namespace.into(),
-            name: namespace.rsplit('/').next().unwrap_or(namespace).into(),
+            name: name_in(namespace).into(),
             description: String::new(),
             tags: vec![],
             icon: None,
@@ -167,6 +154,7 @@ pub(crate) mod tests {
             source: Some("github.com".into()),
             origin: None,
             confidence: None,
+            ..SearchEntry::default()
         }
     }
 

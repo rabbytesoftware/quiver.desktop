@@ -4,7 +4,7 @@
 use serde::Deserialize;
 
 pub use super::discover_request::DiscoverRequestDto;
-use super::extension::{AcceptedTypeDto, ExtendsDto};
+use super::extension::{to_accepted_types, to_extends, AcceptedTypeDto, ExtendsDto};
 use crate::domain::{
     parse_arrow_origin, parse_inference_confidence, DiscoveryProvider, DiscoverySummary,
     SearchEntry, SearchProvenance,
@@ -128,6 +128,9 @@ pub fn to_search_entry(dto: SearchResultDto) -> SearchEntry {
         known: dto.known,
         stars: dto.stars,
         source: dto.source,
+        host_confidence: parse_inference_confidence(dto.host_confidence.as_deref()),
+        extends: dto.extends.map(to_extends),
+        accepts: to_accepted_types(dto.accepts),
     }
 }
 
@@ -189,7 +192,7 @@ mod tests {
     }
 
     #[test]
-    fn defaults_absent_media_source_lists_and_stars() {
+    fn leaves_absent_media_source_lists_and_stars_out() {
         let e = to_search_entry(
             serde_json::from_value(
                 json!({"namespace": "n", "name": "n", "installed": true, "known": true}),

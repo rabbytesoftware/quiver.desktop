@@ -29,6 +29,7 @@ fn entry(
         source: Some("github.com".into()),
         origin: None,
         confidence: None,
+        ..SearchEntry::default()
     }
 }
 

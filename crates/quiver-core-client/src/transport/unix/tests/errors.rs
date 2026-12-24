@@ -2,7 +2,7 @@ use super::*;
 
 #[tokio::test]
 async fn a_missing_socket_is_a_connect_error() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let t = UnixTransport::new("/tmp/qvx-definitely-not-here.sock");
     let err = t.request(get("/v0/health")).await.unwrap_err();
@@ -11,7 +11,7 @@ async fn a_missing_socket_is_a_connect_error() {
 
 #[tokio::test]
 async fn open_ws_on_a_missing_socket_is_a_connect_error() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let t = UnixTransport::new("/tmp/qvx-definitely-not-here.sock");
     // `.unwrap_err()` needs the `Ok` type to be `Debug`, and `WsStream`
@@ -23,7 +23,7 @@ async fn open_ws_on_a_missing_socket_is_a_connect_error() {
 
 #[tokio::test]
 async fn open_ws_completes_the_upgrade_against_a_real_peer() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let sock = test_socket("ws");
     let listener = UnixListener::bind(&sock).unwrap();
@@ -60,7 +60,7 @@ async fn open_ws_completes_the_upgrade_against_a_real_peer() {
 /// connection that then received nothing.
 #[tokio::test]
 async fn a_uri_without_a_path_and_query_fails_to_build_a_request() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let sock = test_socket("fallback");
     let listener = serve(&sock);
@@ -96,7 +96,7 @@ async fn a_uri_without_a_path_and_query_fails_to_build_a_request() {
 /// error, not a panic or a silently truncated body.
 #[tokio::test]
 async fn a_truncated_body_is_a_protocol_error() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let sock = test_socket("trunc");
     let listener = serve(&sock);
@@ -120,7 +120,7 @@ async fn a_truncated_body_is_a_protocol_error() {
 /// mangled into a different route.
 #[tokio::test]
 async fn an_invalid_ws_path_is_a_protocol_error() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let sock = test_socket("wsbadpath");
     let _listener = UnixListener::bind(&sock).unwrap();
@@ -135,7 +135,7 @@ async fn an_invalid_ws_path_is_a_protocol_error() {
 /// the WebSocket handshake fails the upgrade with a protocol error.
 #[tokio::test]
 async fn a_peer_that_closes_before_the_upgrade_is_a_protocol_error() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let sock = test_socket("wsclose");
     let listener = UnixListener::bind(&sock).unwrap();
@@ -155,7 +155,7 @@ async fn a_peer_that_closes_before_the_upgrade_is_a_protocol_error() {
 /// request fails to send it with a protocol error, rather than hanging.
 #[tokio::test]
 async fn a_peer_that_closes_before_reading_is_a_protocol_error() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let sock = test_socket("closefast");
     let listener = UnixListener::bind(&sock).unwrap();

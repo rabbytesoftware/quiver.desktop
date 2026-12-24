@@ -15,7 +15,7 @@ use crate::views::grid_page::{
     chip, error_state, grid_tile_width, notice, page, page_header, skeleton, tile_grid,
 };
 use crate::views::screen_probe;
-use crate::views::tiles::{library_arrows, shelf_input, tile};
+use crate::views::tiles::{shelf_input, tile};
 
 pub struct RecommendedView {
     app: Entity<AppModel>,
@@ -56,7 +56,7 @@ impl Render for RecommendedView {
         let p = cx.quiver().palette;
         let app = self.app.clone();
         let home = app.read(cx).home.snapshot();
-        let library = library_arrows(app.read(cx));
+        let library = app.read(cx).services.arrows.entries();
         let model = build_recommended(home.data.as_ref(), &library, self.category.as_deref());
         let first_load = home.data.is_none() && home.error.is_none();
         let (title, subtitle, all) = {

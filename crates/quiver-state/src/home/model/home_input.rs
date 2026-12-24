@@ -1,9 +1,8 @@
-use crate::domain::{CollectionListItem, Home};
-use crate::library::LibraryArrow;
+use crate::domain::{ArrowEntry, CollectionListItem, Home};
 use crate::settings::RemoteControl;
 
 pub struct HomeInput<'a> {
-    pub arrows: &'a [LibraryArrow],
+    pub arrows: &'a [ArrowEntry],
     pub collections: &'a [CollectionListItem],
     pub home: Option<&'a Home>,
     pub category: Option<&'a str>,

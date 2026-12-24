@@ -1,0 +1,62 @@
+use super::reorder::arrange;
+use super::{share_of, DownloadCard, DownloadFacts, FinishedDownload, HostDownloads};
+use crate::domain::{ArrowEntry, DownloadJob, DownloadStage};
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DownloadsPage {
+    pub current: Option<DownloadCard>,
+    pub waiting: Vec<DownloadCard>,
+    pub finished: Vec<FinishedDownload>,
+}
+
+fn first_in(
+    jobs: &[DownloadJob],
+    stage: DownloadStage,
+) -> Option<&DownloadJob> {
+    jobs.iter().find(|job| job.stage == stage)
+}
+
+fn current_job(downloads: &HostDownloads) -> Option<&DownloadJob> {
+    let jobs = &downloads.queue.jobs;
+    first_in(jobs, DownloadStage::Downloading)
+        .or_else(|| first_in(jobs, DownloadStage::Installing))
+        .or_else(|| jobs.iter().find(|job| job.is_front()))
+}
+
+pub fn current_share(downloads: &HostDownloads) -> Option<f32> {
+    let job = current_job(downloads)?;
+    let paused = downloads.is_paused(job);
+    let facts = DownloadFacts::of(job, downloads.progress.as_ref(), paused);
+    share_of(facts.received, facts.total)
+}
+
+pub fn downloads_page(
+    downloads: &HostDownloads,
+    row: impl Fn(&str) -> Option<ArrowEntry>,
+) -> DownloadsPage {
+    let entry_of =
+        |job: &DownloadJob| row(&job.namespace).or_else(|| job.switch_to.as_deref().and_then(&row));
+    let card = |job: &DownloadJob| DownloadCard::of(job, downloads, entry_of(job).as_ref());
+    let jobs = &downloads.queue.jobs;
+    let current = current_job(downloads);
+    let installing = jobs
+        .iter()
+        .filter(|job| job.stage == DownloadStage::Installing);
+    let waiting = arrange(jobs, downloads.moving.as_ref());
+    DownloadsPage {
+        current: current.map(card),
+        waiting: installing
+            .chain(waiting)
+            .filter(|job| current.is_none_or(|current| current.id != job.id))
+            .map(card)
+            .collect(),
+        finished: jobs
+            .iter()
+            .filter_map(|job| FinishedDownload::of(job, entry_of(job).as_ref()))
+            .collect(),
+    }
+}
+
+#[cfg(test)]
+#[path = "page_tests.rs"]
+mod tests;

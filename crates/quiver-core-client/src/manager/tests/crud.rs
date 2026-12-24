@@ -95,7 +95,7 @@ async fn switching_to_an_unknown_connection_changes_nothing() {
 /// (never in the saved config), save the connection and announce the change.
 #[tokio::test]
 async fn adding_a_connection_redeems_the_code_and_stores_the_token_apart() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/v0/auth/pairing/redeem"))
@@ -130,7 +130,7 @@ async fn adding_a_connection_redeems_the_code_and_stores_the_token_apart() {
 
 #[tokio::test]
 async fn a_refused_pairing_code_saves_nothing() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .respond_with(ResponseTemplate::new(403))

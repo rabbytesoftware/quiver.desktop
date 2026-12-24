@@ -1,17 +1,17 @@
 //! The full Library view that "View all N arrows" on Home leads to (port of `src/features/library`),
 //! with the new design's All / Running / Updates chips.
 
-mod library_arrow;
+#[cfg(test)]
+pub(crate) mod fixtures;
 mod listed_arrow;
 pub mod merging;
 pub mod placement;
 pub mod rows;
+mod store;
 pub mod tree;
 
-#[cfg(test)]
-pub(crate) use library_arrow::fixtures;
-pub use library_arrow::LibraryArrow;
 pub use listed_arrow::ListedArrow;
+pub use store::LibraryStore;
 
 use crate::arrow_details::RunState;
 use crate::domain::{is_quiver_own_component, ArrowEntry};
@@ -62,15 +62,14 @@ pub struct LibraryModel {
 }
 
 pub fn build_library(
-    arrows: &[LibraryArrow],
+    arrows: &[ArrowEntry],
     updates: &[String],
     show_self_components: bool,
     filter: LibraryFilter,
 ) -> LibraryModel {
     let mut all: Vec<&ArrowEntry> = arrows
         .iter()
-        .filter(|arrow| !arrow.is_extension())
-        .map(|arrow| &arrow.entry)
+        .filter(|arrow| arrow.extends.is_none())
         .filter(|arrow| show_self_components || !is_quiver_own_component(&arrow.namespace))
         .collect();
     all.sort_by_key(|arrow| (arrow.name.to_lowercase(), arrow.name.clone()));
@@ -88,7 +87,7 @@ pub fn build_library(
 
 #[cfg(test)]
 mod tests {
-    use super::library_arrow::fixtures::{entry, extension};
+    use super::fixtures::{entry, extension};
     use super::*;
     use crate::domain::ArrowState;
 
@@ -96,15 +95,14 @@ mod tests {
         ns: &str,
         name: &str,
         state: ArrowState,
-    ) -> LibraryArrow {
+    ) -> ArrowEntry {
         ArrowEntry {
             state,
             ..entry(ns, name)
         }
-        .into()
     }
 
-    fn library() -> Vec<LibraryArrow> {
+    fn library() -> Vec<ArrowEntry> {
         vec![
             arrow("b", "bravo", ArrowState::Running),
             arrow("a", "Alpha", ArrowState::Ready),

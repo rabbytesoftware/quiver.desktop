@@ -13,13 +13,15 @@ use std::sync::Arc;
 
 use gpui::{AnyView, App, AppContext, Context, Entity, Global, SharedString};
 use quiver_platform::window::{MAIN_WINDOW, TITLEBAR_ROW};
+use quiver_state::arrow_app::ArrowWindowsState;
 use quiver_state::console::CoreVersions;
 use quiver_state::domain::Home;
 use quiver_state::i18n::{Key, Locale, Translator};
 use quiver_state::observable::Store;
 use quiver_state::queries::Query;
 use quiver_state::remote::{RemoteOverlays, ToastStack, TOAST_DURATION_MS};
-use quiver_state::settings::preferences::load_show_self_components;
+use quiver_state::settings::preferences::{load_remote_control, load_show_self_components};
+use quiver_state::settings::RemoteControl;
 use quiver_state::shell::{ShellSettings, SidebarSide, ThemePreference};
 use tokio::runtime::Handle;
 
@@ -48,6 +50,8 @@ pub struct AppModel {
     pub theme: ThemePreference,
     /// Quiver's own components (core, desktop) show in lists only when the user asked for them.
     pub show_self_components: bool,
+    pub remote_control: RemoteControl,
+    pub hosting: ArrowWindowsState,
     /// The console dock is open. It is a dock, not a route.
     pub console_open: bool,
     /// The Remote feature's app-wide overlays: the command palette (`cmd_*`). The Add / Rename / Remove
@@ -71,6 +75,7 @@ impl AppModel {
         }
         let (shell, theme) = shell_state::load(services.key_value.as_ref());
         let show_self_components = load_show_self_components(services.key_value.as_ref());
+        let remote_control = load_remote_control(services.key_value.as_ref());
         Self {
             services,
             translator: Translator::new(Locale::En),
@@ -81,6 +86,8 @@ impl AppModel {
             shell,
             theme,
             show_self_components,
+            remote_control,
+            hosting: ArrowWindowsState::default(),
             console_open: false,
             remote: RemoteOverlays::default(),
             toasts: ToastStack::default(),

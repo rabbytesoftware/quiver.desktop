@@ -3,12 +3,13 @@ use gpui::{div, px, Context, IntoElement};
 use quiver_state::i18n::en::{app, search as keys};
 use quiver_state::library::ListedArrow;
 use quiver_state::search::{EmptyState, ResultsModel};
+use quiver_state::tile::TileInput;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, Button, ButtonVariant, TrackedText};
 
 use crate::views::grid_page::{notice, skeleton, tile_grid};
 use crate::views::search::SearchView;
-use crate::views::tiles::{listed_input, tile};
+use crate::views::tiles::tile;
 
 /// Uppercase mono label, its count and a hairline to the edge.
 fn shelf_label(
@@ -55,7 +56,7 @@ fn tiles(
     tile_grid(listed.iter().map(|arrow| {
         tile(
             "search",
-            &listed_input(arrow),
+            &TileInput::from_listed(arrow),
             quiver_ui::TileSize::Custom(width),
             &view.app,
             cx,

@@ -3,38 +3,13 @@ mod replaced_row;
 
 use std::collections::BTreeSet;
 
-use super::rows::version_used_last;
 use super::tree::{LibraryTree, TreeNode};
-use super::LibraryArrow;
+use crate::domain::ArrowEntry;
+use crate::extensions::is_listed_alone;
 use crate::store::CatalogStatus;
 
 pub use catalog_update::CatalogUpdate;
 pub use replaced_row::ReplacedRow;
-
-pub fn parent_row<'a>(
-    arrow: &LibraryArrow,
-    arrows: &'a [LibraryArrow],
-) -> Option<&'a LibraryArrow> {
-    let extends = arrow.extends.as_ref()?;
-    let installed_in = arrow.parent.as_deref();
-    let apps = || arrows.iter().filter(|app| !app.is_extension());
-    apps()
-        .find(|app| Some(app.entry.namespace.as_str()) == installed_in)
-        .or_else(|| version_used_last(&extends.namespace, apps()))
-}
-
-pub fn extensions_under<'a>(
-    app: &LibraryArrow,
-    arrows: &'a [LibraryArrow],
-) -> Vec<&'a LibraryArrow> {
-    arrows
-        .iter()
-        .filter(|arrow| {
-            parent_row(arrow, arrows)
-                .is_some_and(|parent| parent.entry.namespace == app.entry.namespace)
-        })
-        .collect()
-}
 
 impl LibraryTree {
     pub fn follow(
@@ -54,12 +29,12 @@ impl LibraryTree {
 
     fn merge(
         &mut self,
-        arrows: &[LibraryArrow],
+        arrows: &[ArrowEntry],
     ) {
         let rows: Vec<&str> = arrows
             .iter()
-            .filter(|arrow| parent_row(arrow, arrows).is_none())
-            .map(|arrow| arrow.entry.namespace.as_str())
+            .filter(|arrow| is_listed_alone(arrows, arrow))
+            .map(|arrow| arrow.namespace.as_str())
             .collect();
         let known: BTreeSet<&str> = rows.iter().copied().collect();
         self.keep_arrows(|arrow| known.contains(arrow));
@@ -96,10 +71,10 @@ impl LibraryTree {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::library::library_arrow::fixtures::{extension, plain, used};
+    use crate::library::fixtures::{extension, plain};
     use crate::library::tree::fixtures::{folder, tree, HOST};
 
-    fn ready(arrows: &[LibraryArrow]) -> CatalogUpdate<'_> {
+    fn ready(arrows: &[ArrowEntry]) -> CatalogUpdate<'_> {
         CatalogUpdate {
             host: HOST,
             status: CatalogStatus::Ready,
@@ -118,7 +93,7 @@ mod tests {
         }
     }
 
-    fn arrows(namespaces: &[&str]) -> Vec<LibraryArrow> {
+    fn arrows(namespaces: &[&str]) -> Vec<ArrowEntry> {
         namespaces
             .iter()
             .map(|namespace| plain(namespace))
@@ -168,35 +143,6 @@ mod tests {
     }
 
     #[test]
-    fn an_extension_belongs_to_the_row_it_is_in_or_to_the_version_used_last() {
-        let list = [
-            plain("app@never"),
-            used("app@old", "2026-01-01T00:00:00Z"),
-            used("app@recent", "2026-02-01T00:00:00Z"),
-            plain("other@v1"),
-        ];
-        let cases = [
-            (extension("x", "app", Some("app@old")), Some("app@old")),
-            (extension("x", "app", None), Some("app@recent")),
-            (extension("x", "app", Some("app@gone")), Some("app@recent")),
-            (extension("x", "other", None), Some("other@v1")),
-            (extension("x", "missing", None), None),
-            (plain("x"), None),
-        ];
-        for (arrow, expected) in cases {
-            let found = parent_row(&arrow, &list).map(|app| app.entry.namespace.as_str());
-            assert_eq!(found, expected, "{arrow:?}");
-        }
-    }
-
-    #[test]
-    fn the_first_version_wins_when_none_was_used() {
-        let list = [plain("app@a"), plain("app@b")];
-        let found = parent_row(&extension("x", "app", None), &list);
-        assert_eq!(found, Some(&list[0]));
-    }
-
-    #[test]
     fn extensions_that_name_each_other_stay_ordinary_rows() {
         let list = [
             extension("a", "b", Some("b")),
@@ -205,19 +151,6 @@ mod tests {
         let mut merged = tree(vec![]);
         merged.follow(&ready(&list));
         assert_eq!(merged, tree(["a", "b"].map(TreeNode::arrow).to_vec()));
-    }
-
-    #[test]
-    fn each_version_shows_its_own_extensions() {
-        let list = [
-            used("app@old", "2026-01-01T00:00:00Z"),
-            used("app@recent", "2026-02-01T00:00:00Z"),
-            extension("in-old", "app", Some("app@old")),
-            extension("not-installed", "app", None),
-        ];
-        for (app, expected) in [(&list[0], &list[2]), (&list[1], &list[3])] {
-            assert_eq!(extensions_under(app, &list), [expected]);
-        }
     }
 
     #[test]

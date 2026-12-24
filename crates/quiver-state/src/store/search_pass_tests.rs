@@ -8,6 +8,7 @@ use tokio::sync::Notify;
 use super::search::{SearchPhase, SearchStore};
 use super::search_pass::{PlatformSource, SearchController, IDLE_BEFORE_PASS, PASS_DEADLINE};
 use crate::core_api::{FakeCoreApi, FakeStreamHandle, Method};
+use crate::domain::SearchEntry;
 use crate::search::SearchAsk;
 
 struct Linux;
@@ -378,15 +379,15 @@ async fn an_apps_page_asks_core_and_the_network_only_about_that_app() {
     stream.send_json(streamed);
     rig.wait_for(|s| s.streamed.len() == 1).await;
     let state = rig.store.snapshot();
-    let type_of = |namespace: &str| {
-        let marks = state.marks.of(namespace)?;
-        marks.extends.clone().map(|extends| extends.extension_type)
+    let type_of = |found: &[SearchEntry]| {
+        let extends = found[0].extends.clone();
+        extends.map(|extends| extends.extension_type)
     };
     assert_eq!(
         (
             state.extends.as_deref(),
-            type_of("github.com/a/tool"),
-            type_of("github.com/b/theme")
+            type_of(&state.local),
+            type_of(&state.streamed)
         ),
         (
             Some("github.com/x/app"),

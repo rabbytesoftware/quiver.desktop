@@ -1,7 +1,9 @@
 use super::model::{TileInput, TileKind};
 use super::Interface;
+use crate::arrow_details::banner::Action;
 use crate::arrow_details::RunState;
 use crate::domain::is_quiver_own_component;
+use crate::extensions::button_of;
 use crate::i18n::{
     en::{arrow, design},
     Key,
@@ -47,10 +49,10 @@ impl CardButton {
         input: &TileInput,
         state: RunState,
     ) -> Option<Self> {
-        match state {
-            RunState::Absent | RunState::Removed => Some(Self::Install),
-            RunState::Outdated => Some(Self::Update),
-            RunState::Ready if input.update_ahead => Some(Self::Update),
+        match (button_of(state), state) {
+            (Some(Action::Install), _) => Some(Self::Install),
+            (Some(Action::Update), _) => Some(Self::Update),
+            (None, RunState::Ready) if input.update_ahead => Some(Self::Update),
             _ => None,
         }
     }

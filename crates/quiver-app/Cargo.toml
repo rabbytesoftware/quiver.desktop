@@ -63,6 +63,7 @@ muda = { version = "0.17", default-features = false }
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
+quiver-state = { workspace = true, features = ["testing"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 wiremock.workspace = true

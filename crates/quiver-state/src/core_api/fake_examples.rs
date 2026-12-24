@@ -17,23 +17,20 @@ pub const DOWNLOAD_QUEUE_EMPTY: &str = example!("download_queue_empty.json");
 pub const RUNTIME_LAST_SIDE_RETURN: &str = example!("runtime_last_side_return.json");
 pub const RUNTIME_SIDE_RUN: &str = example!("runtime_side_run.json");
 
+const ACCEPTED_JOB: &str = example!("accepted_job.json");
+const DOWNLOAD_LIST: &str = example!("download_list.json");
+const GAME_DETAIL: &str = example!("arrow_detail.json");
 const OK: u16 = 200;
 const ACCEPTED: u16 = 202;
 const DOWNLOAD_PATH: &str = "/v0/download";
 
 const ANSWERS: &[(Method, &str, u16, &str)] = &[
-    (
-        Method::Get,
-        DOWNLOAD_PATH,
-        OK,
-        example!("download_list.json"),
-    ),
     (Method::Get, "/v0/arrow", OK, example!("arrow_list.json")),
     (
         Method::Get,
         "/v0/arrow/github.com%2Facme%2Fgame%40stable",
         OK,
-        example!("arrow_detail.json"),
+        GAME_DETAIL,
     ),
     (
         Method::Get,
@@ -57,19 +54,19 @@ const ANSWERS: &[(Method, &str, u16, &str)] = &[
         Method::Post,
         "/v0/arrow/github.com%2Fchar2cs%2Fcrowbar%40stable/switch",
         ACCEPTED,
-        example!("accepted_job.json"),
+        ACCEPTED_JOB,
     ),
     (
         Method::Post,
         "/v0/runtime/github.com%2Facme%2Fblender%40stable/install",
         ACCEPTED,
-        example!("accepted_job.json"),
+        ACCEPTED_JOB,
     ),
     (
         Method::Post,
         "/v0/runtime/github.com%2Fchar2cs%2Fcrowbar%40stable/update",
         ACCEPTED,
-        example!("accepted_job.json"),
+        ACCEPTED_JOB,
     ),
     (
         Method::Get,
@@ -105,6 +102,11 @@ impl FakeCoreApi {
             let data = serde_json::from_str::<Value>(body)?;
             fake.route_status(*method, path, *status, Some(data));
         }
+        fake.answer_downloads(&serde_json::from_str(DOWNLOAD_LIST)?);
+        fake.answer_update_with_new_port(
+            &serde_json::from_str(GAME_DETAIL)?,
+            serde_json::from_str(ACCEPTED_JOB)?,
+        );
         fake.send_on_open(DOWNLOAD_PATH, DOWNLOAD_QUEUE);
         Ok(fake)
     }

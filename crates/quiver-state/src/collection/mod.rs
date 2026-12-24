@@ -2,11 +2,11 @@
 
 mod membership;
 
-pub use membership::{installed_members, is_member_installed};
+pub use membership::is_member_installed;
 
 use crate::domain::{collection_arrow_route, CollectionArrow, CollectionDetail};
 use crate::i18n::{en::design, Key};
-use crate::namespace::owner_of;
+use crate::namespace::{name_in, owner_of};
 
 /// One cell of the member grid. The new design puts an unresolved member in the grid at the same
 /// width and gap as the tiles; it used to surface only in a dialog.
@@ -27,18 +27,10 @@ pub struct MemberTile {
     pub banner: Option<String>,
 }
 
-/// A resolved member always carries a name (quiver.core sets it in the same branch as `resolved: true`);
-/// this is a display floor, not a real fallback path.
 pub fn display_name(arrow: &CollectionArrow) -> String {
     match arrow.name.as_deref() {
         Some(name) if !name.is_empty() => name.to_owned(),
-        _ => arrow
-            .namespace
-            .rsplit('/')
-            .next()
-            .filter(|s| !s.is_empty())
-            .unwrap_or(&arrow.namespace)
-            .to_owned(),
+        _ => name_in(&arrow.namespace).to_owned(),
     }
 }
 
@@ -135,6 +127,7 @@ mod tests {
             description: None,
             icon: None,
             banner: None,
+            ..CollectionArrow::default()
         }
     }
 

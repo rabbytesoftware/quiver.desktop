@@ -14,9 +14,7 @@ mod sources;
 pub use badge::{badge_for, BadgePolicy, TileBadge, TileBadgeKind};
 pub use button::CardButton;
 pub use interface::Interface;
-pub use marks::{
-    AcceptedType, Extends, Marks, MarksBook, PlatformFamily, PlatformMark, TileCorner,
-};
+pub use marks::{Marks, PlatformFamily, PlatformMark, TileCorner};
 pub use model::{
     build_tile, hue_for, os_families, DrawnArt, HoverContent, RevealFacts, TileAction, TileArt,
     TileInput, TileKind, TileModel,

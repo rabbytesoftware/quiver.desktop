@@ -10,6 +10,14 @@ use crate::{Error, Result};
 /// connection id. Same as the Tauri app, so existing tokens are found.
 pub const KEYRING_SERVICE: &str = "quiver.desktop";
 
+pub fn arrow_secret_account(
+    host: &str,
+    arrow: &str,
+    variable: &str,
+) -> String {
+    format!("arrow:{host}:{arrow}:{variable}")
+}
+
 pub trait SecretStore: Send + Sync {
     fn set(
         &self,
@@ -141,6 +149,14 @@ mod tests {
     #[test]
     fn the_service_name_is_the_one_existing_secrets_live_under() {
         assert_eq!(KEYRING_SERVICE, "quiver.desktop");
+    }
+
+    #[test]
+    fn an_arrows_secret_is_named_apart_from_the_hosts_own() {
+        assert_eq!(
+            arrow_secret_account("local", "github.com/acme/game@stable", "TOKEN"),
+            "arrow:local:github.com/acme/game@stable:TOKEN"
+        );
     }
 
     #[test]

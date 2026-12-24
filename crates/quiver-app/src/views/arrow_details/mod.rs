@@ -16,7 +16,8 @@ mod values;
 use gpui::prelude::*;
 use gpui::{div, Context, Entity, KeyDownEvent, MouseDownEvent, Render, Subscription, Window};
 use quiver_state::arrow_details::channel::ChannelSelection;
-use quiver_state::arrow_details::invoke::InvokeState;
+use quiver_state::arrow_details::live::with_live;
+use quiver_state::arrow_details::old_page::invoke::InvokeState;
 use quiver_state::arrow_details::ArrowActionKind;
 use quiver_state::domain::ArrowDetail;
 use quiver_state::namespace::bare_namespace;
@@ -144,29 +145,24 @@ impl ArrowDetailsView {
         view
     }
 
-    /// The detail with the live runtime (state, active run) laid over the one-time read.
     pub(super) fn merged(
         &self,
         cx: &gpui::App,
     ) -> Option<ArrowDetail> {
         let model = self.app.read(cx);
-        let mut detail = self.load.read(|l| l.detail.clone())?;
+        let read = self.load.read(|l| l.detail.clone())?;
         let entry = model.services.arrows.store().read(|s| {
             s.arrows
                 .values()
                 .find(|e| is_row_of(&e.namespace, &self.namespace))
                 .cloned()
         });
-        if let Some(entry) = entry {
-            detail.state = entry.state;
-            // The demo has no runtime stream: its detail carries the run it wants to show.
-            detail.active_run = if model.demo {
-                entry.active_run.or(detail.active_run)
-            } else {
-                entry.active_run
-            };
-        }
-        Some(detail)
+        let shown_by_demo = read.active_run.clone().filter(|_| model.demo);
+        let detail = with_live(read, entry.as_ref());
+        Some(ArrowDetail {
+            active_run: detail.active_run.or(shown_by_demo),
+            ..detail
+        })
     }
 
     /// Defaults of the manifest seed the form once per arrow.

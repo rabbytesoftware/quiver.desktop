@@ -1,0 +1,244 @@
+mod no_pages;
+mod services_config;
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use quiver_arrow_host::ArrowHosts;
+use quiver_core_client::bridge::WsBridgeManager;
+use quiver_core_client::console::ConsoleExecManager;
+use quiver_core_client::self_announce::LocalSelfAnnounce;
+use quiver_core_client::{
+    ConnectionManager, ManagerDeps, MissingRoutes, SelfAnnounce, SelfAnnounceConfig,
+};
+use quiver_platform::{fdlimit, LIBRARY_FILE};
+use quiver_state::arrow_details::invoke::Starts;
+use quiver_state::connection::{
+    setup_connection_listeners, Backend, ConnectionListeners, ConnectionStore,
+};
+use quiver_state::core_api::CoreApi;
+use quiver_state::downloads::DownloadStore;
+use quiver_state::library::LibraryStore;
+use quiver_state::listeners::{setup_listeners, ListenerDeps, Listeners};
+use quiver_state::persistence::{EntityCache, KeyValueStore};
+use quiver_state::queries::{Host, QueryClient};
+use quiver_state::saved_settings::SavedSettings;
+use quiver_state::store::{ArrowStore, StatusStore};
+use quiver_state::transport::ws_manager::WsManager;
+use tokio::runtime::{Handle, Runtime};
+
+use crate::services::announce::{NoAnnounce, StoredRows};
+use crate::services::arrow_host::CoreUpstream;
+use crate::services::arrow_windows::{ArrowWindows, EmbeddedPages, HelperLauncher};
+use crate::services::backend::NativeBackend;
+use crate::services::core_api::TransportCoreApi;
+use crate::services::events::ChannelEvents;
+use crate::services::own_release::ReleaseOfThisApp;
+use crate::services::release_vars::ReleaseSource;
+use crate::services::settings::{FileKeyValue, FileSettings};
+use crate::services::{Error, Result};
+
+use self::no_pages::NoPages;
+pub use self::services_config::ServicesConfig;
+
+const STATE_FILE: &str = "state.json";
+
+pub struct AppServices {
+    pub manager: Arc<ConnectionManager>,
+    pub events: Arc<ChannelEvents>,
+    pub api: Arc<dyn CoreApi>,
+    pub backend: Arc<dyn Backend>,
+    pub ws: WsManager,
+    pub arrows: ArrowStore,
+    pub library: LibraryStore,
+    pub status: StatusStore,
+    pub host: Host,
+    pub downloads: DownloadStore,
+    pub saved: SavedSettings,
+    pub starts: Starts,
+    pub connections: ConnectionStore,
+    pub queries: QueryClient,
+    pub cache: Arc<EntityCache>,
+    pub key_value: Arc<dyn KeyValueStore>,
+    pub arrow_windows: ArrowWindows,
+    pub pages: Option<Arc<EmbeddedPages>>,
+    pub release: Arc<dyn ReleaseSource>,
+    pub console: Arc<ConsoleExecManager>,
+    handle: Handle,
+    shut_down: tokio::sync::Mutex<bool>,
+    listeners: Mutex<Option<(Listeners, ConnectionListeners)>>,
+    runtime: Mutex<Option<Runtime>>,
+}
+
+impl AppServices {
+    pub fn start() -> Result<Self> {
+        let outcome = fdlimit::raise();
+        let level = match outcome {
+            fdlimit::Outcome::Failed(_) => log::Level::Warn,
+            _ => log::Level::Info,
+        };
+        log::log!(level, "{outcome}");
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .thread_name("quiver-runtime")
+            .build()
+            .map_err(|e| Error::Runtime(e.to_string()))?;
+        let services = runtime.block_on(Self::build(ServicesConfig::from_environment()?));
+        *services
+            .runtime
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(runtime);
+        Ok(services)
+    }
+
+    pub async fn build(config: ServicesConfig) -> Self {
+        let events = Arc::new(ChannelEvents::new());
+        let settings = Arc::new(FileSettings::new(&config.data_dir));
+        let key_value: Arc<dyn KeyValueStore> =
+            Arc::new(FileKeyValue::open(config.data_dir.join(STATE_FILE)));
+        let arrows = ArrowStore::default();
+        let library = LibraryStore::new(Arc::new(FileKeyValue::open(
+            config.data_dir.join(LIBRARY_FILE),
+        )));
+
+        let on_adopted = {
+            let arrows = arrows.clone();
+            Arc::new(move || arrows.refresh_catalog())
+        };
+        let build = config.release.build_info();
+        let announce: Arc<dyn SelfAnnounce> = Arc::new(LocalSelfAnnounce::new(
+            SelfAnnounceConfig {
+                build_tag: build.tag,
+                build_channel: build.channel,
+            },
+            Some(Arc::new(StoredRows::local(key_value.clone()))),
+            Some(on_adopted),
+        ));
+
+        let manager = Arc::new(ConnectionManager::new(ManagerDeps {
+            local: config.local,
+            settings: settings.clone(),
+            secrets: config.secrets,
+            events: events.clone(),
+            bridge: Arc::new(WsBridgeManager::new()),
+            self_announce: Some(announce),
+        }));
+        let api: Arc<dyn CoreApi> = Arc::new(TransportCoreApi::new(manager.clone()));
+        let backend: Arc<dyn Backend> = Arc::new(NativeBackend::new(
+            manager.clone(),
+            events.clone(),
+            config.platform,
+        ));
+
+        let status = StatusStore::default();
+        let connections = ConnectionStore::default();
+        let queries = QueryClient::new();
+        let cache = Arc::new(EntityCache::with_persistence(key_value.clone()));
+        let ws = WsManager::new(api.clone());
+        let host = Host::new(api.clone(), Arc::new(MissingRoutes::default()));
+        let downloads = DownloadStore::default();
+        let saved = SavedSettings::new(settings, config.arrow_secrets);
+
+        let connection_listeners =
+            setup_connection_listeners(backend.clone(), connections.clone()).await;
+        let listeners = setup_listeners(ListenerDeps {
+            api: api.clone(),
+            ws: ws.clone(),
+            backend: backend.clone(),
+            cache: cache.clone(),
+            key_value: key_value.clone(),
+            arrows: arrows.clone(),
+            library: library.clone(),
+            status: status.clone(),
+            host: host.clone(),
+            downloads: downloads.clone(),
+            saved: saved.clone(),
+            queries: Some(queries.clone()),
+            announce: Arc::new(NoAnnounce),
+        })
+        .await;
+        if config.start_local {
+            let start = manager.clone();
+            tokio::spawn(async move { start.start().await });
+        }
+
+        let upstream = Arc::new(CoreUpstream::new(manager.clone()));
+        let launcher = config.pages.clone().map_or_else(
+            || Arc::new(NoPages) as Arc<dyn HelperLauncher>,
+            |pages| pages as Arc<dyn HelperLauncher>,
+        );
+        let starts = Starts::new(
+            api.clone(),
+            host.clone(),
+            arrows.clone(),
+            saved.clone(),
+            queries.clone(),
+            Arc::new(ReleaseOfThisApp::new(config.release.clone())),
+        );
+        let arrow_windows = ArrowWindows::new(launcher, Arc::new(ArrowHosts::new()), upstream);
+
+        Self {
+            manager,
+            events,
+            api,
+            backend,
+            ws,
+            arrows,
+            library,
+            status,
+            host,
+            downloads,
+            saved,
+            starts,
+            connections,
+            queries,
+            cache,
+            key_value,
+            arrow_windows,
+            pages: config.pages,
+            release: config.release,
+            console: Arc::new(ConsoleExecManager::new()),
+            handle: Handle::current(),
+            shut_down: tokio::sync::Mutex::new(false),
+            listeners: Mutex::new(Some((listeners, connection_listeners))),
+            runtime: Mutex::new(None),
+        }
+    }
+
+    pub fn handle(&self) -> &Handle {
+        &self.handle
+    }
+
+    pub async fn shutdown_async(&self) {
+        let mut done = self.shut_down.lock().await;
+        if *done {
+            return;
+        }
+        self.arrow_windows.shutdown();
+        self.listeners
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        self.console.cancel_all();
+        self.manager.bridge().close_all();
+        self.manager.shutdown().await;
+        *done = true;
+    }
+
+    pub fn shutdown(&self) {
+        self.handle.block_on(self.shutdown_async());
+    }
+}
+
+impl Drop for AppServices {
+    fn drop(&mut self) {
+        let runtime = self
+            .runtime
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(runtime) = runtime {
+            runtime.block_on(self.shutdown_async());
+            runtime.shutdown_background();
+        }
+    }
+}

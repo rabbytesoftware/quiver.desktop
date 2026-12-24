@@ -11,7 +11,7 @@ use quiver_ui::{ActiveQuiver, SectionHeader, TileSize};
 
 use crate::model::Route;
 use crate::views::home::HomeView;
-use crate::views::tiles::{library_arrows, shelf_input, tile};
+use crate::views::tiles::{shelf_input, tile};
 
 fn chip(
     id: String,
@@ -58,7 +58,7 @@ pub fn popular(
     cx: &mut Context<HomeView>,
 ) -> impl IntoElement {
     let app = view.app.clone();
-    let library = library_arrows(app.read(cx));
+    let library = app.read(cx).services.arrows.entries();
     let recommended = build_recommended(home, &library, view.category.as_deref());
     let (title, link, all) = {
         let a = app.read(cx);

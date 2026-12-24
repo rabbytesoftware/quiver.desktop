@@ -4,22 +4,23 @@
 
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context};
-use quiver_state::arrow_details::invoke::ActionFailure;
+use quiver_state::arrow_details::banner::Action;
+use quiver_state::arrow_details::invoke::{ActionFailure, StartAnswer, StartRequest};
 use quiver_state::arrow_details::status::{problem_message, LastRunFacts};
 use quiver_state::arrow_details::{last_run_facts, RunState};
-use quiver_state::domain::QUIVER_CORE_NAMESPACE;
+use quiver_state::domain::{ArrowEntry, QUIVER_CORE_NAMESPACE};
 use quiver_state::i18n::en::{arrow, settings as keys};
 use quiver_state::namespace::bare_namespace;
 use quiver_state::queries::arrow::fetch_arrow_detail;
-use quiver_state::queries::mutations::{Mutations, UpdateOutcome, Variables};
+use quiver_state::queries::mutations::Mutations;
 use quiver_state::settings::core_update::{build_core_update, CoreUpdateInput, CoreUpdateNote};
 use quiver_ui::ActiveQuiver;
 
 use super::engine_actions::to_failure;
 use super::rows::{probed, row, small_button};
 use crate::bridge::spawn_action;
-use crate::services::resolve_release_variables;
 use crate::views::settings::SettingsView;
+use crate::views::starting;
 
 #[derive(Default)]
 pub struct UpdateCard {
@@ -54,9 +55,20 @@ impl Which {
     }
 }
 
+fn row_of(
+    entries: &[ArrowEntry],
+    which: Which,
+) -> String {
+    entries
+        .iter()
+        .find(|entry| bare_namespace(&entry.namespace) == which.namespace())
+        .map_or_else(
+            || which.namespace().to_owned(),
+            |entry| entry.namespace.clone(),
+        )
+}
+
 impl SettingsView {
-    /// Reads the arrow's detail for its last run once per (state, version): after an update ends, failed
-    /// or not, the state changes and the note follows.
     fn read_last_run(
         &mut self,
         which: Which,
@@ -78,7 +90,7 @@ impl SettingsView {
             async move { fetch_arrow_detail(api.as_ref(), &identity).await },
             move |this: &mut Self, result, cx| {
                 if let Ok(detail) = result {
-                    this.card(which).last_run = last_run_facts(&detail);
+                    this.card(which).last_run = detail.last_return.as_ref().map(last_run_facts);
                     cx.notify();
                 }
             },
@@ -135,38 +147,44 @@ impl SettingsView {
         card.update_pending = true;
         card.update_error = None;
         card.recheck_error = None;
-        let tag = card.available.clone();
-        let (mutations, handle) = self.mutations(cx);
-        let release = self.app.read(cx).services.release.clone();
-        spawn_action(
-            cx,
-            &handle,
-            async move {
-                let vars: Variables =
-                    resolve_release_variables(release.as_ref(), which.namespace(), tag.as_deref())
-                        .await
-                        .map_err(|f| ActionFailure {
-                            status: None,
-                            message: f.detail,
-                        })?
-                        .into_iter()
-                        .collect();
-                mutations
-                    .update(which.namespace(), &vars)
-                    .await
-                    .map_err(to_failure)
-            },
-            move |this: &mut Self, result, cx| {
-                let card = this.card(which);
-                card.update_pending = false;
-                match result {
-                    Ok(UpdateOutcome::Current) => card.available = None,
-                    Ok(UpdateOutcome::Started) => {}
-                    Err(failure) => card.update_error = Some(failure),
-                }
-                cx.notify();
-            },
+        let model = self.app.read(cx);
+        let services = &model.services;
+        let request = StartRequest::new(
+            &services.host.id(),
+            &row_of(&services.arrows.entries(), which),
+            Action::Update,
         );
+        let (starts, handle) = (services.starts.clone(), model.handle().clone());
+        let sent = request.clone();
+        let work = async move { starts.start(&sent).await };
+        spawn_action(cx, &handle, work, move |this: &mut Self, answer, cx| {
+            this.update_answered(which, request, answer, cx);
+        });
+        cx.notify();
+    }
+
+    fn update_answered(
+        &mut self,
+        which: Which,
+        request: StartRequest,
+        answer: quiver_state::Result<StartAnswer>,
+        cx: &mut Context<Self>,
+    ) {
+        let card = self.card(which);
+        card.update_pending = false;
+        match answer {
+            Ok(StartAnswer::UpToDate) => card.available = None,
+            Ok(StartAnswer::ReleaseFailed(failure)) => {
+                card.update_error = Some(ActionFailure {
+                    status: None,
+                    message: failure.detail,
+                });
+            }
+            Ok(other) => self
+                .app
+                .update(cx, |model, cx| starting::answered(model, request, other, cx)),
+            Err(err) => card.update_error = Some(to_failure(err)),
+        }
         cx.notify();
     }
 
@@ -326,4 +344,66 @@ pub fn update_rows(
             controls,
         ),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{AppContext, TestAppContext};
+    use quiver_state::arrow_details::release_variables::{ReleaseFailure, ReleaseResolveErrorKind};
+    use quiver_state::settings::SettingsTab;
+    use quiver_state::Error;
+
+    use super::*;
+    use crate::views::starting::testing::core_app;
+
+    fn failure(message: &str) -> ActionFailure {
+        ActionFailure {
+            status: None,
+            message: message.into(),
+        }
+    }
+
+    #[gpui::test]
+    fn the_card_shows_what_came_of_its_update(cx: &mut TestAppContext) {
+        let (app, _core) = core_app(cx);
+        let view = cx.new(|cx| SettingsView::new(app, SettingsTab::Engine, cx));
+        let newer = Some("v2".to_owned());
+        let unresolved = ReleaseFailure {
+            kind: ReleaseResolveErrorKind::NoAsset,
+            detail: "no build for this computer".into(),
+        };
+        for (answer, available, update_error) in [
+            (Ok(StartAnswer::Sent), newer.clone(), None),
+            (Ok(StartAnswer::UpToDate), None, None),
+            (
+                Ok(StartAnswer::ReleaseFailed(unresolved)),
+                newer.clone(),
+                Some(failure("no build for this computer")),
+            ),
+            (
+                Err(Error::HostChanged),
+                newer.clone(),
+                Some(to_failure(Error::HostChanged)),
+            ),
+        ] {
+            let request = StartRequest::new("local", QUIVER_CORE_NAMESPACE, Action::Update);
+            view.update(cx, |view, cx| {
+                view.core = UpdateCard {
+                    available: newer.clone(),
+                    update_pending: true,
+                    ..UpdateCard::default()
+                };
+                view.update_answered(Which::Core, request, answer, cx);
+                let card = &view.core;
+                assert_eq!(
+                    (
+                        card.available.clone(),
+                        card.update_pending,
+                        card.update_error.clone()
+                    ),
+                    (available, false, update_error)
+                );
+            });
+        }
+    }
 }

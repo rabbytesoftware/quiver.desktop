@@ -6,7 +6,7 @@ use super::*;
 /// it must be skipped, and must NOT be mistaken for the stream ending.
 #[tokio::test]
 async fn text_frames_reach_the_sink_verbatim_and_other_frames_are_skipped() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     const FRAME: &str = r#"{"id":"a","name":"arrow"}"#;
 
@@ -69,7 +69,7 @@ async fn text_frames_reach_the_sink_verbatim_and_other_frames_are_skipped() {
 /// never wrote it.
 #[tokio::test]
 async fn a_frame_sent_by_the_webview_reaches_the_daemon_verbatim() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     const FRAME: &str = r#"{"op":"subscribe","id":"a"}"#;
 
@@ -143,15 +143,11 @@ fn sending_over_a_connection_whose_writer_has_ended_is_an_error() {
     assert_eq!(err.to_string(), "ws connection c1 is closed");
 }
 
-/// A dial that fails must fail the open, with an error naming the route and
-/// the cause — and must leave nothing behind: an entry for a connection that
-/// never existed would accept `ws_send` calls forever and never deliver one.
 #[tokio::test]
 async fn a_dial_that_fails_leaves_no_connection_behind() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
-    let (listener, transport) = listening().await;
-    drop(listener); // the port is now both free and known-unused
+    let transport = HttpTransport::new("http://127.0.0.1:0".to_string(), None);
 
     let manager = WsBridgeManager::new();
     let err = open_bridge(
@@ -182,7 +178,7 @@ async fn a_dial_that_fails_leaves_no_connection_behind() {
 /// end the writer.
 #[tokio::test]
 async fn a_writer_whose_socket_died_stops_draining() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let (listener, transport) = listening().await;
     // The peer resets only when told to. It has to complete the upgrade

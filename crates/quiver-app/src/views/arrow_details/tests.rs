@@ -1,7 +1,6 @@
 use gpui::{TestAppContext, VisualTestContext};
-use quiver_state::arrow_details::{
-    build_action_row, facts_from_detail, ActionSlot, ArrowActionKind, RunState,
-};
+use quiver_state::arrow_details::old_page::action_row::{build_action_row, ActionSlot};
+use quiver_state::arrow_details::{facts_from_detail, ArrowActionKind, RunState};
 use quiver_state::domain::ArrowState;
 use quiver_theme::Mode;
 

@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
 use crate::domain::SearchEntry;
-use crate::tile::MarksBook;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum FacetKind {
@@ -57,12 +56,11 @@ pub fn host_of(entry: &SearchEntry) -> &str {
 pub(super) fn values_of<'a>(
     entry: &'a SearchEntry,
     kind: FacetKind,
-    marks: &'a MarksBook,
 ) -> Vec<&'a str> {
     match kind {
-        FacetKind::Type => marks
-            .of(&entry.namespace)
-            .and_then(|marks| marks.extends.as_ref())
+        FacetKind::Type => entry
+            .extends
+            .as_ref()
             .map(|extends| extends.extension_type.as_str())
             .into_iter()
             .collect(),
@@ -74,12 +72,11 @@ pub(super) fn values_of<'a>(
 pub(super) fn count_values<'a>(
     entries: &'a [SearchEntry],
     kind: FacetKind,
-    marks: &'a MarksBook,
 ) -> BTreeMap<&'a str, usize> {
     let mut counts = BTreeMap::new();
     let values = entries
         .iter()
-        .flat_map(|entry| values_of(entry, kind, marks));
+        .flat_map(|entry| values_of(entry, kind));
     for value in values {
         *counts.entry(value).or_default() += 1;
     }
@@ -89,10 +86,9 @@ pub(super) fn count_values<'a>(
 pub fn apply_selection(
     entries: &[SearchEntry],
     selection: &Selection,
-    marks: &MarksBook,
 ) -> Vec<SearchEntry> {
     let answers = |entry: &SearchEntry, kind: FacetKind| {
-        let has_chosen = values_of(entry, kind, marks)
+        let has_chosen = values_of(entry, kind)
             .iter()
             .any(|value| selection.has(kind, value));
         selection.chosen(kind).is_empty() || has_chosen
@@ -140,7 +136,8 @@ fn flipped(
 mod tests {
     use super::super::relevance::fixtures::entry;
     use super::*;
-    use crate::tile::{Extends, Marks};
+    use crate::domain::Extends;
+    use crate::namespace::name_in;
 
     fn tagged(
         namespace: &str,
@@ -152,31 +149,25 @@ mod tests {
         }
     }
 
-    fn entries() -> Vec<SearchEntry> {
-        vec![
-            tagged("github.com/a/one", &["server", "java"]),
-            tagged("github.com/b/two", &["server", "proxy"]),
-            tagged("codeberg.org/d/four", &["proxy"]),
-        ]
+    fn extending(
+        extension_type: &str,
+        found: SearchEntry,
+    ) -> SearchEntry {
+        SearchEntry {
+            extends: Some(Extends {
+                namespace: "github.com/x/app".into(),
+                extension_type: extension_type.into(),
+            }),
+            ..found
+        }
     }
 
-    fn marks() -> MarksBook {
-        let mut marks = MarksBook::default();
-        for (namespace, extension_type) in
-            [("github.com/a/one", "theme"), ("github.com/b/two", "tool")]
-        {
-            marks.record(
-                namespace,
-                Marks {
-                    extends: Some(Extends {
-                        namespace: "github.com/x/app".into(),
-                        extension_type: extension_type.into(),
-                    }),
-                    ..Marks::default()
-                },
-            );
-        }
-        marks
+    fn entries() -> Vec<SearchEntry> {
+        vec![
+            extending("theme", tagged("github.com/a/one", &["server", "java"])),
+            extending("tool", tagged("github.com/b/two", &["server", "proxy"])),
+            tagged("codeberg.org/d/four", &["proxy"]),
+        ]
     }
 
     fn selection(
@@ -205,10 +196,10 @@ mod tests {
             (selection(Some("theme"), &[], &[]), vec!["one"]),
             (selection(Some("theme"), &["proxy"], &[]), vec![]),
         ] {
-            let found = apply_selection(&entries(), &chosen, &marks());
+            let found = apply_selection(&entries(), &chosen);
             let names: Vec<&str> = found
                 .iter()
-                .filter_map(|entry| entry.namespace.rsplit('/').next())
+                .map(|entry| name_in(&entry.namespace))
                 .collect();
             assert_eq!(names, expected, "{chosen:?}");
         }

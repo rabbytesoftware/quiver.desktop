@@ -119,6 +119,80 @@ The window's thread isn't a thread of the async runtime. `app::run` enters the r
 `tokio::spawn` that a view reaches without a handle doesn't stop the app. GPUI has no HTTP client of its own, so
 `app::run` gives it one for remote images.
 
+## Arrows in quiver-state
+
+Every decision behind the arrow page, an app's extensions, downloads and saved settings is in `quiver-state`.
+
+| Module | What it decides |
+| --- | --- |
+| `arrow_details/banner` | The main button, the icon buttons, the menu and the progress block, from the state and the job |
+| `arrow_details/invoke` | Every start of a method |
+| `arrow_details/version` | Channels, when Switch is offered, and the release of Quiver's own row |
+| `arrow_details/variable_form` | The settings form and its limits, filled from what is saved |
+| `consent` | Which permissions to ask for, and which an earlier yes covers |
+| `extensions` | What is installed in an app, and what removing the app takes with it |
+| `downloads` | The queue as the page shows it |
+| `saved_settings` | An arrow's values and answers on one host |
+| `arrow_app/hosting.rs` | When an arrow's window opens, comes forward and closes |
+
+`arrow_details/old_page` and `arrow_app/old_pane.rs` serve the views from before this design. They go away with them.
+
+### Starting a method
+
+`Starts::start` is the only place that starts a method. It reads the arrow's detail, then checks that an extension has
+its app, that the host has a build, that the permissions were agreed to and that the saved values are valid. When one of
+these needs the person, it answers with a `StartAnswer` and has sent nothing. The caller asks and calls again with the
+answer in the `StartRequest`. Restart asks before it stops anything, and gives up when the stop fails or takes more
+than five minutes.
+
+A `StartRequest` names its host. A start takes one `PinnedApi` for that host and uses it to the end, so a switch in
+between can't send one host's secrets to another. A request made for another host answers `HostChanged`.
+
+A run or an update of Quiver's own row also carries its release, which `OwnRelease` finds.
+
+### Saved settings
+
+Ordinary values and answers are in `arrow-settings.json`. A sensitive value is only in the system's keychain, and the
+file says that there is one. A value the keychain refuses is kept in memory until a run was accepted.
+
+The file also has the library as Desktop last read it. An arrow that was in it and is missing now was removed while
+Desktop was away, so its values, answers and secrets are deleted. This needs a complete read from that host and its
+download queue: the queue says whether the arrow was switched to another version instead. Values of an arrow that was
+never in the library stay, because they can be filled in before it is added.
+
+After a switch, the file names the account a secret still has. The secret gets its new account at the next chance, so a
+locked keychain never loses it. A secret that couldn't be deleted is listed in the file and deleted later.
+
+### Hosts without the new routes
+
+A 404 without a `code` means that the host doesn't have the route. `Host::supports` then says no until the next
+connection, and the part isn't shown. A 404 with a `code` is about the arrow or the job.
+
+### Connections and the library
+
+- Connecting to another host makes it the active one first, then tells who is active, then how it went. `Host` follows
+  the second message, so it never names a host that is no longer active, even when the new one doesn't answer.
+- The connection manager doesn't hold its lock while it dials: a reader would wait behind the switch. One switch runs at
+  a time, and one that fails to prepare changes nothing.
+- The streams are open before the status says ready, because quiver.core doesn't repeat what it sent before.
+- `CatalogStatus::Ready` means that the whole library was read from the active host. A live message only changes rows:
+  after a failed read the status stays `Error` until a read succeeds.
+- A live message has no version, so the library is read again for it. An arrow that the read doesn't list isn't asked
+  for twice.
+- State for an arrow that isn't in the library yet is kept until its row arrives, for 256 arrows at most.
+- The demo doesn't start the local connection. One that fails would clear the rows the demo filled in.
+
+### Socket tests in quiver-core-client
+
+Tests that open a socket take `SOCKET_TESTS` and run one at a time, because the deadlines they use are real and short.
+The test that counts open descriptors runs in a process of its own, so no other test changes the count.
+
+### Quiver's own row
+
+Nothing in the manifest of Quiver Desktop can name the file to install, so its URL and checksum are found when Install
+or Update is clicked. A release without a checksum is refused: quiver.core checks it, and would fail after the app was
+already closed.
+
 ## Arrow apps
 
 Arrow apps render in a wry child webview embedded over the main window's pane body

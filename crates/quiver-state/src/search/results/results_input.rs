@@ -1,20 +1,17 @@
 use super::super::app_page::AppPage;
 use super::super::narrow::Selection;
 use super::super::sort::SortKey;
-use crate::domain::{DiscoverySummary, SearchEntry};
-use crate::library::LibraryArrow;
+use crate::domain::{ArrowEntry, DiscoverySummary, SearchEntry};
 use crate::store::SearchPhase;
-use crate::tile::MarksBook;
 
 #[derive(Clone, Copy)]
 pub struct ResultsInput<'a> {
     pub query: &'a str,
     pub app_page: Option<&'a AppPage<'a>>,
-    pub library: &'a [LibraryArrow],
+    pub library: &'a [ArrowEntry],
     pub phase: SearchPhase,
     pub local: &'a [SearchEntry],
     pub streamed: &'a [SearchEntry],
-    pub marks: &'a MarksBook,
     pub summary: Option<&'a DiscoverySummary>,
     pub local_error: bool,
     pub pass_failed: bool,
@@ -23,12 +20,12 @@ pub struct ResultsInput<'a> {
     pub sort: SortKey,
 }
 
-impl<'a> ResultsInput<'a> {
+impl ResultsInput<'_> {
     pub(super) fn has_no_words(&self) -> bool {
         self.query.trim().is_empty()
     }
 
-    pub(super) fn extensions(&self) -> Vec<&'a LibraryArrow> {
+    pub(super) fn extensions(&self) -> Vec<ArrowEntry> {
         self.app_page
             .map(|page| page.extensions(self.library))
             .unwrap_or_default()
@@ -43,7 +40,6 @@ pub(super) mod fixtures {
     use crate::domain::DiscoveryProvider;
     use crate::search::relevance::fixtures::entry;
 
-    static NO_MARKS: LazyLock<MarksBook> = LazyLock::new(MarksBook::default);
     static NO_SELECTION: LazyLock<Selection> = LazyLock::new(Selection::default);
 
     pub(in crate::search::results) fn settled<'a>(query: &'a str) -> ResultsInput<'a> {
@@ -54,7 +50,6 @@ pub(super) mod fixtures {
             phase: SearchPhase::Settled,
             local: &[],
             streamed: &[],
-            marks: &NO_MARKS,
             summary: None,
             local_error: false,
             pass_failed: false,

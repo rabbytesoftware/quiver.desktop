@@ -6,7 +6,8 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use super::path::AppInField;
-use crate::namespace::bare_namespace;
+use crate::extensions::has_installed_version;
+use crate::namespace::{bare_namespace, name_in};
 
 pub use app_for::AppFor;
 pub use apps_for_input::AppsForInput;
@@ -29,7 +30,7 @@ pub fn apps_for(input: &AppsForInput<'_>) -> ForGroup {
         (
             Reverse(is_named(&found.app, input.words)),
             Reverse(found.matches),
-            Reverse(is_installed(input, &found.app.namespace)),
+            Reverse(has_installed_version(input.library, &found.app.namespace)),
             found.app.name.to_lowercase(),
         )
     });
@@ -40,13 +41,10 @@ pub fn apps_for(input: &AppsForInput<'_>) -> ForGroup {
 fn apps_found<'a>(input: &AppsForInput<'a>) -> BTreeMap<&'a str, usize> {
     let mut found = BTreeMap::new();
     for entry in input.answer {
-        let Some(marks) = input.marks.of(&entry.namespace) else {
-            continue;
-        };
-        if !marks.accepts.is_empty() {
+        if !entry.accepts.is_empty() {
             found.entry(bare_namespace(&entry.namespace)).or_insert(0);
         }
-        if let Some(extends) = &marks.extends {
+        if let Some(extends) = &entry.extends {
             *found.entry(bare_namespace(&extends.namespace)).or_insert(0) += 1;
         }
     }
@@ -65,7 +63,6 @@ fn describe(
     let kept = input
         .library
         .iter()
-        .map(|arrow| &arrow.entry)
         .find(|entry| bare_namespace(&entry.namespace) == namespace);
     if let Some(entry) = kept {
         return of(&entry.name, &entry.icon);
@@ -76,7 +73,7 @@ fn describe(
         .find(|entry| bare_namespace(&entry.namespace) == namespace);
     match found {
         Some(entry) => of(&entry.name, &entry.icon),
-        None => of(namespace.rsplit('/').next().unwrap_or(namespace), &None),
+        None => of(name_in(namespace), &None),
     }
 }
 
@@ -88,75 +85,61 @@ fn is_named(
     !words.is_empty() && app.name.to_lowercase().contains(&words)
 }
 
-fn is_installed(
-    input: &AppsForInput<'_>,
-    namespace: &str,
-) -> bool {
-    input
-        .library
-        .iter()
-        .filter(|arrow| bare_namespace(&arrow.entry.namespace) == namespace)
-        .any(|arrow| arrow.run_state().is_installed())
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::path::SearchPath;
     use super::super::relevance::fixtures::entry;
     use super::*;
-    use crate::domain::SearchEntry;
+    use crate::domain::{AcceptedType, ArrowEntry, Extends, SearchEntry};
     use crate::i18n::{Locale, Translator};
     use crate::library::fixtures::entry as kept;
-    use crate::library::LibraryArrow;
-    use crate::tile::{AcceptedType, Extends, Marks, MarksBook};
 
-    fn extending(app: &str) -> Marks {
-        Marks {
+    fn result(name: &str) -> SearchEntry {
+        entry(&format!("h/o/{name}"), name)
+    }
+
+    fn extending(
+        app: &str,
+        name: &str,
+    ) -> SearchEntry {
+        SearchEntry {
             extends: Some(Extends {
                 namespace: app.into(),
                 extension_type: "tool".into(),
             }),
-            ..Marks::default()
+            ..result(name)
         }
     }
 
-    fn accepting() -> Marks {
-        Marks {
+    fn accepting(name: &str) -> SearchEntry {
+        SearchEntry {
             accepts: vec![AcceptedType {
                 key: "tool".into(),
                 label: "Tool".into(),
                 plural: "Tools".into(),
             }],
-            ..Marks::default()
+            ..result(name)
         }
     }
 
-    fn sample() -> (Vec<SearchEntry>, MarksBook) {
-        let mut marks = MarksBook::default();
-        let answer = [
-            ("h/o/git-lens", extending("h/o/code")),
-            ("h/o/git-graph", extending("h/o/code")),
-            ("h/o/git-notes", extending("h/o/notes")),
-            ("h/o/git-app", accepting()),
-            ("h/o/zed", accepting()),
-            ("h/o/plain", Marks::default()),
+    fn sample() -> [SearchEntry; 6] {
+        [
+            extending("h/o/code", "git-lens"),
+            extending("h/o/code", "git-graph"),
+            extending("h/o/notes", "git-notes"),
+            accepting("git-app"),
+            accepting("zed"),
+            result("plain"),
         ]
-        .map(|(namespace, mark)| {
-            marks.record(namespace, mark);
-            entry(namespace, namespace.rsplit('/').next().unwrap())
-        });
-        (answer.to_vec(), marks)
     }
 
     fn found(
-        library: &[LibraryArrow],
+        library: &[ArrowEntry],
         words: &str,
         filter: &str,
     ) -> ForGroup {
-        let (answer, marks) = sample();
         apps_for(&AppsForInput {
-            answer: &answer,
-            marks: &marks,
+            answer: &sample(),
             library,
             words,
             filter,
@@ -193,7 +176,7 @@ mod tests {
             ("lens", " Z", vec![app("zed", 0)]),
             ("lens", "nothing", vec![]),
         ] {
-            let library = [kept("h/o/zed", "zed").into()];
+            let library = [kept("h/o/zed", "zed")];
             assert_eq!(
                 found(&library, words, filter),
                 ForGroup {

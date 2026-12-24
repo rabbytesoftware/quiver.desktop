@@ -1,14 +1,13 @@
 use std::collections::BTreeMap;
 
-use quiver_state::domain::{
-    ActiveRun, ArrowState, LastReturnDetail, Outcome, StepProgress, StepStatus,
-};
+use quiver_state::domain::{ActiveRun, ArrowState, LastReturn, Outcome, StepProgress, StepStatus};
 use quiver_state::dto::runtime::RuntimeUpdateDto;
 use serde_json::json;
 
 use super::example::{assert_reads, Check};
 
 const EXECUTION: &str = "9c1e4b7a-d206-4f58-8e3d-75a1f0c62b94";
+const SIDE_EXECUTION: &str = "b7206fd4-1c8e-4a35-93d9-e8f5a04c7b12";
 const INSTALLATION: &str = "41aa6d0e-58c3-4b92-a7f1-0c9e2d84b635";
 
 pub const CHECKS: &[Check] = &[
@@ -83,11 +82,13 @@ fn run(
 }
 
 fn ended(
+    execution_id: &str,
     method: &str,
     outcome: Outcome,
     steps: Vec<StepProgress>,
-) -> LastReturnDetail {
-    LastReturnDetail {
+) -> LastReturn {
+    LastReturn {
+        execution_id: Some(execution_id.into()),
         method: method.into(),
         outcome,
         variables: BTreeMap::new(),
@@ -116,17 +117,17 @@ fn backing_up() -> RuntimeUpdateDto {
 fn backed_up() -> RuntimeUpdateDto {
     let steps = vec![step("Saving the world", StepStatus::Completed)];
     RuntimeUpdateDto {
-        last_side_return: Some(ended("backup", Outcome::Success, steps)),
+        last_side_return: Some(ended(SIDE_EXECUTION, "backup", Outcome::Success, steps)),
         ..running_game()
     }
 }
 
-fn unknown() -> LastReturnDetail {
+fn unknown() -> LastReturn {
     let steps = vec![step("Starting the server", StepStatus::Running)];
-    ended("_execute", Outcome::Unknown, steps)
+    ended(EXECUTION, "_execute", Outcome::Unknown, steps)
 }
 
-fn failed() -> LastReturnDetail {
+fn failed() -> LastReturn {
     let steps = vec![
         StepProgress {
             step_type: "fetch".into(),
@@ -139,5 +140,5 @@ fn failed() -> LastReturnDetail {
             ..step("Unpacking", StepStatus::Failed)
         },
     ];
-    ended("_install", Outcome::Failed, steps)
+    ended(INSTALLATION, "_install", Outcome::Failed, steps)
 }

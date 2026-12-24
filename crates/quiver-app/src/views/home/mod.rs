@@ -7,7 +7,6 @@ use quiver_state::home::{build_home, HomeInput};
 use quiver_state::queries::collection::fetch_followed_collections;
 use quiver_state::queries::keys::followed_collections_key;
 use quiver_state::queries::Query;
-use quiver_state::settings::RemoteControl;
 use quiver_state::store::CatalogStatus;
 use quiver_ui::{ActiveQuiver, ScrollArea};
 
@@ -15,7 +14,6 @@ use crate::bridge::observe_store;
 use crate::model::AppModel;
 use crate::views::grid_page::{start_feed, Feed};
 use crate::views::screen_probe;
-use crate::views::tiles::library_arrows;
 
 pub struct HomeView {
     pub(super) app: Entity<AppModel>,
@@ -34,6 +32,7 @@ impl HomeView {
         let home = app.read(cx).home.store().clone();
         observe_store(cx, &home);
         observe_store(cx, services.status.store());
+        observe_store(cx, services.connections.store());
         let followed = Query::default();
         observe_store(cx, followed.store());
         let feed = if app.read(cx).demo {
@@ -66,18 +65,20 @@ impl Render for HomeView {
         let sidebar = self.app.read(cx).shell.sidebar_width as f32;
         let content = (f32::from(window.viewport_size().width) - sidebar - 64.).max(0.);
         let app = self.app.read(cx);
-        let arrows = library_arrows(app);
-        let catalog = app.services.arrows.store().read(|state| state.catalog);
+        let (catalog, arrows) = app.services.arrows.with_status();
         let home = app.home.snapshot();
         let followed = self.followed.snapshot();
+        let connections = app.services.connections.snapshot();
         let connected = app.services.status.status() == ConnectionStatus::Ready;
         let model = build_home(&HomeInput {
             arrows: &arrows,
             collections: followed.data.as_deref().unwrap_or_default(),
             home: home.data.as_ref(),
             category: self.category.as_deref(),
-            remote: RemoteControl::default(),
-            host_name: "",
+            remote: app.remote_control,
+            host_name: connections
+                .active()
+                .map_or("", |connection| connection.name.as_str()),
             catalog_loading: catalog == CatalogStatus::Loading,
             collections_loading: followed.data.is_none() && followed.error.is_none(),
             home_loading: home.loading && home.data.is_none(),

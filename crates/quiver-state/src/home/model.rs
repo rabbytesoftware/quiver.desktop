@@ -5,12 +5,12 @@ mod home_section;
 use std::cmp::Reverse;
 
 use super::shelves::{is_snapshot_empty, popular_shelf, PopularShelf};
+use crate::arrow_details::RunState;
 use crate::domain::{is_quiver_own_component, ArrowEntry, CollectionListItem};
 use crate::i18n::{
     en::{design, home as text},
     Translator,
 };
-use crate::library::LibraryArrow;
 
 pub use home_eyebrow::HomeEyebrow;
 pub use home_input::HomeInput;
@@ -64,12 +64,10 @@ impl HomeModel {
 }
 
 pub fn build_home(input: &HomeInput<'_>) -> HomeModel {
-    let library: Vec<&LibraryArrow> = input
+    let library: Vec<&ArrowEntry> = input
         .arrows
         .iter()
-        .filter(|arrow| {
-            input.show_self_components || !is_quiver_own_component(&arrow.entry.namespace)
-        })
+        .filter(|arrow| input.show_self_components || !is_quiver_own_component(&arrow.namespace))
         .collect();
     let recents = last_used(&library);
     let popular = popular_shelf(input.home, input.arrows, input.category);
@@ -97,32 +95,32 @@ pub fn build_home(input: &HomeInput<'_>) -> HomeModel {
 
 fn eyebrow(
     input: &HomeInput<'_>,
-    library: &[&LibraryArrow],
+    library: &[&ArrowEntry],
 ) -> HomeEyebrow {
     let installed = library
         .iter()
-        .filter(|arrow| arrow.run_state().is_installed());
+        .filter(|arrow| RunState::from(arrow.state).is_installed());
     HomeEyebrow {
         host: input.remote.is_on().then(|| input.host_name.to_owned()),
         installed: installed.count(),
     }
 }
 
-fn last_used(library: &[&LibraryArrow]) -> Vec<ArrowEntry> {
+fn last_used(library: &[&ArrowEntry]) -> Vec<ArrowEntry> {
     let mut used: Vec<&ArrowEntry> = library
         .iter()
-        .map(|arrow| &arrow.entry)
+        .copied()
         .filter(|entry| entry.last_used_at.is_some())
         .collect();
     used.sort_by_key(|entry| Reverse(entry.last_used_at.as_deref()));
     used.into_iter().take(CONTINUE_LIMIT).cloned().collect()
 }
 
-fn first_by_name(library: &[&LibraryArrow]) -> Vec<ArrowEntry> {
+fn first_by_name(library: &[&ArrowEntry]) -> Vec<ArrowEntry> {
     let mut apps: Vec<&ArrowEntry> = library
         .iter()
-        .filter(|arrow| !arrow.is_extension())
-        .map(|arrow| &arrow.entry)
+        .copied()
+        .filter(|arrow| arrow.extends.is_none())
         .collect();
     apps.sort_by_key(|entry| (entry.name.to_lowercase(), entry.name.clone()));
     apps.into_iter().take(LIBRARY_PREVIEW).cloned().collect()
@@ -147,7 +145,7 @@ mod tests {
     use crate::settings::RemoteControl;
 
     fn input<'a>(
-        arrows: &'a [LibraryArrow],
+        arrows: &'a [ArrowEntry],
         collections: &'a [CollectionListItem],
         home: Option<&'a Home>,
     ) -> HomeInput<'a> {
@@ -204,10 +202,12 @@ mod tests {
 
     #[test]
     fn the_eyebrow_counts_what_is_installed_and_names_a_host_only_with_remote_control() {
-        let mut waiting: LibraryArrow = entry("b", "b").into();
-        waiting.entry.state = ArrowState::Absent;
+        let waiting = ArrowEntry {
+            state: ArrowState::Absent,
+            ..entry("b", "b")
+        };
         let arrows = [
-            entry("a", "a").into(),
+            entry("a", "a"),
             waiting,
             extension("theme", "a", Some("a")),
         ];
@@ -227,7 +227,7 @@ mod tests {
     fn continue_is_the_three_last_used() {
         let arrows = [
             used("a", "2026-01-01"),
-            entry("b", "b").into(),
+            entry("b", "b"),
             used("c", "2026-03-01"),
             used("d", "2026-02-01"),
             used("e", "2026-04-01"),
@@ -238,8 +238,8 @@ mod tests {
 
     #[test]
     fn the_library_shows_eight_apps_by_name_and_counts_extensions_too() {
-        let mut arrows: Vec<LibraryArrow> = (0..9)
-            .map(|n| entry(&format!("n{n}"), &format!("Arrow {}", 8 - n)).into())
+        let mut arrows: Vec<ArrowEntry> = (0..9)
+            .map(|n| entry(&format!("n{n}"), &format!("Arrow {}", 8 - n)))
             .collect();
         arrows.push(extension("a-theme", "n1", Some("n1")));
         let model = build_home(&input(&arrows, &[], None));
@@ -256,8 +256,8 @@ mod tests {
     #[test]
     fn quivers_own_arrows_hide_when_the_person_hid_them() {
         let arrows = [
-            entry("github.com/rabbytesoftware/quiver.core", "Core").into(),
-            entry("x", "X").into(),
+            entry("github.com/rabbytesoftware/quiver.core", "Core"),
+            entry("x", "X"),
         ];
         for (show_self_components, expected) in [(true, vec!["Core", "X"]), (false, vec!["X"])] {
             let model = build_home(&HomeInput {
@@ -327,8 +327,8 @@ mod tests {
     #[test]
     fn a_heading_says_how_many_and_where_the_rest_is() {
         let translator = Translator::new(crate::i18n::Locale::En);
-        let one = [entry("x", "X").into()];
-        let two = [entry("x", "X").into(), entry("y", "Y").into()];
+        let one = [entry("x", "X")];
+        let two = [entry("x", "X"), entry("y", "Y")];
         let followed = [collection("c")];
         let home = home_of(&["p", "q"], false);
         for (arrows, section, count, link) in [

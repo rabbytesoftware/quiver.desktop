@@ -3,11 +3,7 @@
 use gpui::prelude::*;
 use gpui::{div, px, uniform_list, AnyElement, Context, FontWeight, IntoElement, Window};
 use quiver_state::i18n::en::sidebar as keys;
-use quiver_state::library::merging::CatalogUpdate;
-use quiver_state::library::tree::LibraryTree;
-use quiver_state::library::LibraryArrow;
 use quiver_state::sidebar::{build_list, ListInput, ListNotice, SidebarRow};
-use quiver_state::store::CatalogStatus;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, FlickerSpinner, Palette, TrackedText};
 
@@ -21,20 +17,8 @@ pub fn arrow_list(
 ) -> impl IntoElement {
     let p = cx.quiver().palette;
     let app = sidebar.app.read(cx);
-    let (entries, catalog) = app
-        .services
-        .arrows
-        .store()
-        .read(|s| (s.arrows.values().cloned().collect::<Vec<_>>(), s.catalog));
-    let arrows: Vec<LibraryArrow> = entries.into_iter().map(LibraryArrow::from).collect();
-    let host = app.services.connections.snapshot().active_id;
-    let mut tree = LibraryTree::empty(&host);
-    tree.follow(&CatalogUpdate {
-        host: &host,
-        status: CatalogStatus::Ready,
-        arrows: &arrows,
-        replaced: &[],
-    });
+    let (catalog, arrows) = app.services.arrows.with_status();
+    let tree = app.services.library.store().snapshot();
     let list = build_list(&ListInput {
         arrows: &arrows,
         tree: &tree,

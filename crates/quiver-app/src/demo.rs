@@ -5,7 +5,10 @@ use std::sync::Arc;
 
 use quiver_core_client::stores::MemorySecretStore;
 use quiver_core_client::LocalConfig;
-use quiver_state::domain::{ArrowState, Home, HomeShelf, RuntimeUpdate, SearchEntry};
+use quiver_state::domain::{
+    ArrowState, Home, HomeShelf, RuntimeUpdate, SearchEntry, LOCAL_CONNECTION_ID,
+};
+use quiver_state::library::merging::CatalogUpdate;
 use quiver_state::persistence::ArrowCatalogRecord;
 
 pub mod collections;
@@ -14,10 +17,8 @@ pub mod screens;
 pub mod search;
 
 use crate::model::AppModel;
-use crate::services::{AppServices, NativeReleaseSource, ServicesConfig};
+use crate::services::{AppServices, KeyringSecrets, NativeReleaseSource, ServicesConfig};
 
-/// Services for the demo: a scratch data dir, an in-memory keyring, no helper process. The daemon
-/// is not found, so the connection simply stays down.
 pub fn services(
     runtime: &'static tokio::runtime::Runtime
 ) -> crate::services::Result<Arc<AppServices>> {
@@ -28,6 +29,9 @@ pub fn services(
         data_dir: scratch.clone(),
         local: LocalConfig::new(scratch.to_str(), None),
         secrets: Arc::new(MemorySecretStore::default()),
+        arrow_secrets: Arc::new(KeyringSecrets::new(Arc::new(
+            quiver_platform::MemorySecretStore::new(),
+        ))),
         pages: None,
         release: Arc::new(NativeReleaseSource::new()),
         platform: quiver_platform::platform_key(),
@@ -216,6 +220,7 @@ fn popular(
         source: None,
         origin: None,
         confidence: None,
+        ..SearchEntry::default()
     }
 }
 
@@ -242,6 +247,7 @@ fn generated_records(count: usize) -> Vec<ArrowCatalogRecord> {
             last_used_at: None,
             origin: None,
             confidence: None,
+            ..ArrowCatalogRecord::default()
         })
         .collect()
 }
@@ -260,12 +266,23 @@ fn library_records(rows: &[Row]) -> Vec<ArrowCatalogRecord> {
             last_used_at: r.used.map(Into::into),
             origin: None,
             confidence: None,
+            ..ArrowCatalogRecord::default()
         })
         .collect()
 }
 
-/// The Developer tab's mock scenarios: `normal` is the seeded library, `extreme` 200 generated arrows,
-/// `empty` a first run.
+fn follow_library(model: &AppModel) {
+    let services = &model.services;
+    let (status, arrows) = services.arrows.with_status();
+    services.library.enter(LOCAL_CONNECTION_ID);
+    services.library.follow(&CatalogUpdate {
+        host: LOCAL_CONNECTION_ID,
+        status,
+        arrows: &arrows,
+        replaced: &[],
+    });
+}
+
 pub fn apply_scenario(
     model: &AppModel,
     scenario: &str,
@@ -290,16 +307,16 @@ pub fn apply_scenario(
             state,
             active_run: None,
             last_return: None,
+            ..RuntimeUpdate::default()
         });
     }
+    follow_library(model);
 }
 
-/// Fills the arrow store and the home query.
 pub fn seed(model: &AppModel) {
     screens::seed(model);
     let rows = library();
     let records = library_records(&rows);
-    // A long-list measurement must not include spinners: every busy arrow animates at the display rate.
     let calm = generated_count() > 0;
     let generated = generated_records(generated_count());
     let mut catalog = records.clone();
@@ -311,6 +328,7 @@ pub fn seed(model: &AppModel) {
             state: ArrowState::Ready,
             active_run: None,
             last_return: None,
+            ..RuntimeUpdate::default()
         });
     }
     for (r, record) in rows.iter().zip(&records) {
@@ -319,6 +337,7 @@ pub fn seed(model: &AppModel) {
             state: if calm { ArrowState::Ready } else { r.state },
             active_run: None,
             last_return: None,
+            ..RuntimeUpdate::default()
         });
     }
     if calm {
@@ -327,8 +346,10 @@ pub fn seed(model: &AppModel) {
             state: ArrowState::Ready,
             active_run: None,
             last_return: None,
+            ..RuntimeUpdate::default()
         });
     }
+    follow_library(model);
     let shelf = HomeShelf {
         id: "popular".into(),
         title: "Popular".into(),

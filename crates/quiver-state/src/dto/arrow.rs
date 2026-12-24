@@ -2,16 +2,16 @@ use indexmap::IndexMap;
 use serde::Deserialize;
 
 pub use super::arrow_event::ArrowEventDto;
-use super::extension::{AcceptedTypeDto, ExtendsDto};
+use super::extension::{to_accepted_types, to_extends, AcceptedTypeDto, ExtendsDto};
 use super::manifest::{to_arrow_dependencies, to_targets, ArrowDependencyDto, ArrowManifestDto};
-use super::methods::MethodDto;
+use super::methods::{to_offered_methods, MethodDto};
 pub use super::platform_inference::PlatformInferenceDto;
 use super::runtime::{to_active_run, ActiveRunDto};
 use super::search::MediaDto;
-use super::usage::UsageDto;
+use super::usage::{to_usage, UsageDto};
 use crate::domain::{
     parse_arrow_origin, parse_inference_confidence, parse_selector_kind, ArrowChannel, ArrowDetail,
-    ArrowMedia, ArrowState, AvailableVersion, LastReturnDetail, RuntimeUpdate,
+    ArrowMedia, ArrowState, AvailableVersion, LastReturn, PlatformInference, RuntimeUpdate,
 };
 use crate::namespace::selector_of;
 use crate::persistence::ArrowCatalogRecord;
@@ -83,10 +83,6 @@ pub struct ArrowListResponseItemDto {
     pub host_confidence: Option<String>,
 }
 
-/// `GET /v0/arrow/:ns`. `namespace` is the catalog identity, `bare@selector`, always -- an
-/// uncatalogued refless read is resolved live and reported under the repository's default channel.
-/// The row-state fields are optional because an older core sends none of them; the mapper reads
-/// that as a pin with nothing resolved.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct ArrowDetailDto {
     pub namespace: String,
@@ -96,10 +92,8 @@ pub struct ArrowDetailDto {
     #[serde(default)]
     pub license: Option<String>,
     pub state: ArrowState,
-    /// Null for an arrow with no `tags:`, exactly as above.
     #[serde(default)]
     pub tags: Option<Vec<String>>,
-    /// Omitted while the arrow is not on disk.
     #[serde(default)]
     pub installed_at: Option<String>,
     #[serde(default)]
@@ -112,7 +106,6 @@ pub struct ArrowDetailDto {
     pub resolved_ref: Option<String>,
     #[serde(default)]
     pub installed_commit: Option<String>,
-    /// Omitted when current.
     #[serde(default)]
     pub available: Option<AvailableVersion>,
     #[serde(default)]
@@ -120,7 +113,7 @@ pub struct ArrowDetailDto {
     #[serde(default)]
     pub active_run: Option<ActiveRunDto>,
     #[serde(default)]
-    pub last_return: Option<LastReturnDetail>,
+    pub last_return: Option<LastReturn>,
     #[serde(default)]
     pub origin: Option<String>,
     #[serde(default)]
@@ -139,59 +132,82 @@ pub struct ArrowDetailDto {
     pub usage: Option<UsageDto>,
 }
 
+fn to_media_url(url: Option<String>) -> Option<String> {
+    url.filter(|url| !url.is_empty())
+}
+
+fn to_arrow_catalog_record(
+    arrow: &ArrowListResponseItemDto,
+    version: &InstalledVersionDto,
+    connection_id: &str,
+) -> ArrowCatalogRecord {
+    let media = arrow.media.clone().unwrap_or_default();
+    ArrowCatalogRecord {
+        connection_id: connection_id.to_string(),
+        namespace: format!("{}@{}", arrow.namespace, version.reference),
+        name: arrow.name.clone(),
+        description: arrow.description.clone(),
+        tags: arrow.tags.clone().unwrap_or_default(),
+        icon: to_media_url(media.icon),
+        banner: to_media_url(media.banner),
+        version: version.resolved_ref.clone().unwrap_or_default(),
+        last_used_at: version.last_used_at.clone(),
+        origin: Some(parse_arrow_origin(arrow.origin.as_deref())),
+        confidence: parse_inference_confidence(arrow.confidence.as_deref()),
+        host_confidence: parse_inference_confidence(arrow.host_confidence.as_deref()),
+        extends: arrow.extends.clone().map(to_extends),
+        accepts: to_accepted_types(arrow.accepts.clone()),
+        parent: arrow.parent.clone(),
+        compatible_os: arrow.compatible_os.clone().unwrap_or_default(),
+        stars: arrow.stars,
+    }
+}
+
+fn to_arrow_versions<'a>(
+    arrow: &'a ArrowListResponseItemDto,
+    connection_id: &'a str,
+) -> impl Iterator<Item = ArrowCatalogRecord> + 'a {
+    arrow
+        .versions
+        .iter()
+        .map(move |version| to_arrow_catalog_record(arrow, version, connection_id))
+}
+
 pub fn to_arrow_catalog_records(
     items: &[ArrowListResponseItemDto],
     connection_id: &str,
 ) -> Vec<ArrowCatalogRecord> {
     items
         .iter()
-        .flat_map(|arrow| {
-            arrow.versions.iter().map(move |v| ArrowCatalogRecord {
-                connection_id: connection_id.to_string(),
-                namespace: format!("{}@{}", arrow.namespace, v.reference),
-                name: arrow.name.clone(),
-                description: arrow.description.clone(),
-                tags: arrow.tags.clone().unwrap_or_default(),
-                icon: arrow
-                    .media
-                    .as_ref()
-                    .and_then(|m| m.icon.clone())
-                    .filter(|s| !s.is_empty()),
-                banner: arrow
-                    .media
-                    .as_ref()
-                    .and_then(|m| m.banner.clone())
-                    .filter(|s| !s.is_empty()),
-                version: v.resolved_ref.clone().unwrap_or_default(),
-                last_used_at: v.last_used_at.clone(),
-                origin: Some(parse_arrow_origin(arrow.origin.as_deref())),
-                confidence: parse_inference_confidence(arrow.confidence.as_deref()),
-            })
-        })
+        .flat_map(|arrow| to_arrow_versions(arrow, connection_id))
         .collect()
 }
 
+fn to_initial_versions(
+    arrow: &ArrowListResponseItemDto
+) -> impl Iterator<Item = RuntimeUpdate> + '_ {
+    arrow.versions.iter().map(|version| RuntimeUpdate {
+        namespace: format!("{}@{}", arrow.namespace, version.reference),
+        state: version.state,
+        ..RuntimeUpdate::default()
+    })
+}
+
 pub fn to_initial_runtime_updates(items: &[ArrowListResponseItemDto]) -> Vec<RuntimeUpdate> {
-    items
-        .iter()
-        .flat_map(|arrow| {
-            arrow.versions.iter().map(move |v| RuntimeUpdate {
-                namespace: format!("{}@{}", arrow.namespace, v.reference),
-                state: v.state,
-                active_run: None,
-                last_return: None,
-            })
-        })
-        .collect()
+    items.iter().flat_map(to_initial_versions).collect()
+}
+
+fn to_platform_inference(dto: PlatformInferenceDto) -> PlatformInference {
+    PlatformInference {
+        confidence: parse_inference_confidence(Some(&dto.confidence)),
+        warnings: dto.warnings.unwrap_or_default(),
+    }
 }
 
 fn to_available(dto: Option<AvailableVersion>) -> Option<AvailableVersion> {
     dto.filter(|a| !a.reference.is_empty())
 }
 
-/// Merges the six real endpoints into the one shape the Arrow Details page consumes. `channels`
-/// comes from `/channels`, `readme` from `/readme` (`None` when that 404s), `dependencies` and
-/// `dependents` from the two dependency-graph endpoints, empty when nothing 200s back.
 pub fn to_arrow_detail(
     detail: ArrowDetailDto,
     manifest: ArrowManifestDto,
@@ -232,6 +248,22 @@ pub fn to_arrow_detail(
         origin: Some(parse_arrow_origin(detail.origin.as_deref())),
         confidence: parse_inference_confidence(inference.confidence.as_deref()),
         warnings: inference.warnings.unwrap_or_default(),
+        platform_inferences: inference
+            .platforms
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(platform, read)| (platform, to_platform_inference(read)))
+            .collect(),
+        general_warnings: inference.general_warnings.unwrap_or_default(),
+        methods: detail.methods.map(to_offered_methods),
+        last_used_at: detail.last_used_at,
+        side_run: None,
+        last_side_return: None,
+        extends: detail.extends.map(to_extends),
+        accepts: to_accepted_types(detail.accepts),
+        parent: detail.parent,
+        stars: detail.stars,
+        usage: detail.usage.map(to_usage),
         channels,
         readme,
         dependencies: to_arrow_dependencies(dependencies),

@@ -1,7 +1,7 @@
 mod popular_shelf;
 
-use crate::domain::Home;
-use crate::library::{LibraryArrow, ListedArrow};
+use crate::domain::{ArrowEntry, Home};
+use crate::library::ListedArrow;
 use crate::recommended::build_recommended;
 
 pub use popular_shelf::PopularShelf;
@@ -10,7 +10,7 @@ const POPULAR_PREVIEW: usize = 6;
 
 pub(super) fn popular_shelf(
     home: Option<&Home>,
-    library: &[LibraryArrow],
+    library: &[ArrowEntry],
     category: Option<&str>,
 ) -> PopularShelf {
     let popular = build_recommended(home, library, category);
@@ -24,13 +24,13 @@ pub(super) fn popular_shelf(
 
 fn first_arrow(
     home: Option<&Home>,
-    library: &[LibraryArrow],
+    library: &[ArrowEntry],
 ) -> Option<ListedArrow> {
     let first = home?
         .shelves
         .iter()
         .find_map(|shelf| shelf.arrows.first())?;
-    Some(ListedArrow::of(first.clone(), library.iter()))
+    Some(ListedArrow::of(first.clone(), library))
 }
 
 /// True when the snapshot holds no arrow at all, held or not.
@@ -91,7 +91,7 @@ mod tests {
             ],
             refreshing: false,
         };
-        let listed = |number: usize| ListedArrow::of(tagged(number), library.iter());
+        let listed = |number: usize| ListedArrow::of(tagged(number), &library);
         for (category, preview, loaded) in [
             (None, [0, 1, 2, 3, 4, 5], 16),
             (Some("game"), [1, 3, 5, 7, 9, 11], 8),

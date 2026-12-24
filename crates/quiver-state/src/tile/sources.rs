@@ -9,19 +9,6 @@ use crate::i18n::en::arrow;
 use crate::library::ListedArrow;
 
 impl TileInput {
-    pub fn with_marks(
-        self,
-        marks: Option<&Marks>,
-    ) -> Self {
-        Self {
-            marks: marks.cloned().unwrap_or_default(),
-            ..self
-        }
-    }
-
-    /// A library arrow (Home recents, Library). Every arrow the reactive store holds is `user_installed`
-    /// by construction (the listener only seeds library arrows). Start is assumed to exist: the entry
-    /// carries no lifecycle, and Core refuses an `execute` that has nothing to run.
     pub fn from_arrow_entry(entry: &ArrowEntry) -> Self {
         Self {
             description: entry.description.clone(),
@@ -31,6 +18,7 @@ impl TileInput {
             state: Some(entry.state.into()),
             user_installed: true,
             start_label: Some(arrow::ACTION_START),
+            marks: Marks::from(entry),
             reveal: RevealFacts {
                 text: entry.version.clone(),
                 ..RevealFacts::default()
@@ -65,6 +53,7 @@ impl TileInput {
             user_installed: entry.installed,
             policy: BadgePolicy::WithLibraryState,
             reveal: search_reveal(entry),
+            marks: Marks::from(entry),
             ..Self::arrow(&entry.namespace, &entry.name)
         }
     }
@@ -130,6 +119,7 @@ mod tests {
             source: None,
             origin: None,
             confidence: None,
+            ..SearchEntry::default()
         }
     }
 
@@ -217,6 +207,7 @@ mod tests {
             last_used_at: None,
             origin: None,
             confidence: None,
+            ..ArrowEntry::default()
         };
         let tile = build_tile(&TileInput::from_arrow_entry(&entry));
         assert_eq!(tile.badge.unwrap().kind, TileBadgeKind::Running);

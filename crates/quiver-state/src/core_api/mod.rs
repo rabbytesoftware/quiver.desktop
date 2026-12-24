@@ -10,15 +10,27 @@ use serde_json::Value;
 #[cfg(any(test, feature = "testing"))]
 mod fake;
 #[cfg(any(test, feature = "testing"))]
+mod fake_change;
+#[cfg(any(test, feature = "testing"))]
+mod fake_downloads;
+#[cfg(any(test, feature = "testing"))]
 pub mod fake_examples;
+#[cfg(any(test, feature = "testing"))]
+mod fake_queue;
 #[cfg(any(test, feature = "testing"))]
 mod fake_stream;
 #[cfg(any(test, feature = "testing"))]
 mod fake_stream_handle;
 #[cfg(any(test, feature = "testing"))]
-pub use fake::FakeCoreApi;
+mod fake_update;
+#[cfg(any(test, feature = "testing"))]
+pub use fake::{Call, FakeCoreApi};
 #[cfg(any(test, feature = "testing"))]
 pub use fake_stream_handle::FakeStreamHandle;
+
+mod pinned_api;
+
+pub use pinned_api::PinnedApi;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
@@ -121,6 +133,8 @@ pub trait CoreApi: Send + Sync {
         &self,
         path: &str,
     ) -> Result<Box<dyn CoreStream>, ApiError>;
+
+    async fn pin(&self) -> PinnedApi;
 
     /// `GET /v0/health` answered 2xx. Probed once, never retried.
     async fn is_reachable(&self) -> bool;
