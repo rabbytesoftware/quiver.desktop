@@ -385,3 +385,35 @@ fn a_state_that_came_before_the_new_row_wins_over_the_old_rows() {
     store.set_catalog(&[record("a@nightly")]);
     assert_eq!(state_of(&store, "a@nightly"), Some(ArrowState::Ready));
 }
+
+#[test]
+fn a_last_return_that_was_read_never_replaces_a_live_one() {
+    let last = |method: &str| LastReturn {
+        method: method.into(),
+        ..LastReturn::default()
+    };
+    let store = ArrowStore::default();
+    store.set_catalog(&["a@1", "b@1"].map(|namespace| ArrowCatalogRecord {
+        namespace: namespace.into(),
+        ..ArrowCatalogRecord::default()
+    }));
+    store.apply_runtime_update(RuntimeUpdate {
+        namespace: "a@1".into(),
+        state: ArrowState::Running,
+        last_return: Some(last("_update")),
+        ..RuntimeUpdate::default()
+    });
+    for namespace in ["a@1", "b@1", "ghost@1"] {
+        store.add_last_return(namespace, last("_install"));
+    }
+    let shown = ["a@1", "b@1", "ghost@1"].map(|namespace| {
+        let row = store.entry(namespace)?;
+        Some((row.state, row.last_return))
+    });
+    let expected = [
+        Some((ArrowState::Running, Some(last("_update")))),
+        Some((ArrowState::Absent, Some(last("_install")))),
+        None,
+    ];
+    assert_eq!(shown, expected);
+}
