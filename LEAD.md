@@ -56,3 +56,6 @@ On 444db463:
 1. 790cad62 (the banner that wraps one word on each line, in quiver-ui) is mended already on claude/atlantis-page and claude/atlantis-join with `wrapping_box`: take your change out, and keep only a scenario that would catch it.
 2. crates/quiver-state/src/transport/ws_manager.rs is still changed here: put the file back as it was; claude/atlantis-console has it.
 In general: when a scenario finds a fault in the app that isn't in one of your points, write it in STATUS.md with file, line and how to see it, and leave the mending to me.
+
+## 19:00Z
+On b6c4d3b6: well found. claude/atlantis-join takes the mend and its test over, because it is changing tile_art.rs itself: take it out here, like 790cad62 and ws_manager.rs. A scenario that shows it may stay.
