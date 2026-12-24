@@ -122,7 +122,7 @@ pub fn click(
 
 pub fn right_click(target: &Target) -> Result<(), String> {
     move_to(target)?;
-    xdotool(&["click", "3"]).map(drop)
+    xdotool(&["click", "--delay", NO_DELAY, "3"]).map(drop)
 }
 
 pub fn key(keys: &str) -> Result<(), String> {

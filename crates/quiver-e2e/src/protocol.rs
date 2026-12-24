@@ -1,23 +1,3 @@
-//! Wire types of the control bridge: newline-delimited JSON-RPC 2.0 over a localhost TCP socket.
-//!
-//! Methods (params -> result):
-//! - `app.ping` -> [`Ping`]
-//! - `ui.tree` -> [`Tree`] (every element painted in the last frame, with its stable id)
-//! - `ui.find` `{id}` -> `Node | null`
-//! - `ui.click` `{id}`, `ui.hover` `{id}`, `ui.double_click` `{id}`, `ui.right_click` `{id}`
-//! - `ui.type` `{id?, text}` focuses `id` (when given) and types `text`
-//! - `ui.key` `{keys}` presses a chord such as `"enter"`, `"cmd-k"`, `"ctrl-shift-p"`
-//! - `os.key` `{keys}` presses keys through the window system (X11 keysyms such as `"Down Return"`), for
-//!   what the app does not draw itself: the OS's own context menu takes the keyboard while it is up
-//! - `ui.scroll` `{id, dx, dy}` (logical pixels)
-//! - `wait.signal` `{signal, timeout_ms}` waits for a named signal raised by the app (latched: a signal
-//!   that already fired returns at once). Never a sleep.
-//! - `wait.node` `{id, present, timeout_ms}` waits for an element to appear or disappear
-//! - `state.dump` -> arbitrary JSON snapshot of the app state
-//! - `logs.recent` `{n}` -> `[String]`
-//! - `window.screenshot` -> `{png_base64}`
-//! - `window.resize` `{width, height}`
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

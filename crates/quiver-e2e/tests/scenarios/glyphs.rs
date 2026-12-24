@@ -9,7 +9,7 @@ use crate::support::events::process_end::end_of;
 use crate::support::events::wait::{within, SHORT};
 use crate::support::home::Home;
 use crate::support::lifecycle::{execute, install, register};
-use crate::support::upstream::{ReleaseOptions, Upstream};
+use crate::support::upstream::{Gate, ReleaseOptions, Upstream};
 
 const SLOW: &str = "github.com/rabbytesoftware/e2e-slow";
 
@@ -39,9 +39,11 @@ async fn sidebar_rows_show_the_glyph_of_their_state() {
         .find(&format!("sidebar.row.{SLOW}.glyph"))
         .await
         .is_none());
+    let gate = Gate::at(home.root.join("slow.gate"));
     assert_eq!(runtime(&core, &slow, "install").await, 202);
     glyph(&mut app, SLOW, "busy").await;
     app.shot("glyph-busy").await;
+    let _through = gate.open();
     wait_arrow(&core, &slow, "installed", |a| a.state == "ready").await;
     app.gone(&format!("sidebar.row.{SLOW}.glyph")).await;
 

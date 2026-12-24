@@ -1,7 +1,7 @@
 use super::rect::Rect;
-use super::tree_line::TreeLine;
+use super::tree::Tree;
 
-const ONE_DEEPER: usize = 3;
+const PAGE_AT_LEAST: i32 = 50;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TitledWindow {
@@ -12,21 +12,23 @@ pub struct TitledWindow {
 
 impl TitledWindow {
     pub fn of(
-        window: &TreeLine,
-        below: &[TreeLine],
-    ) -> Self {
-        let pages = below
-            .iter()
-            .take_while(|line| line.depth > window.depth)
-            .filter(|line| line.depth == window.depth + ONE_DEEPER)
-            .filter(|line| line.can_be_a_page() && line.is_viewable())
-            .map(|line| line.rect)
-            .collect();
-        let digits = window.id.trim_start_matches("0x");
-        Self {
-            id: u32::from_str_radix(digits, 16).expect("the id of a window"),
-            rect: window.rect,
-            pages,
-        }
+        tree: &Tree,
+        window: u32,
+    ) -> Option<Self> {
+        let below = tree.children(window).into_iter();
+        Some(Self {
+            id: window,
+            rect: shown_page(tree, window)?,
+            pages: below.filter_map(|page| shown_page(tree, page)).collect(),
+        })
     }
+}
+
+fn shown_page(
+    tree: &Tree,
+    window: u32,
+) -> Option<Rect> {
+    let rect = tree.rect(window)?;
+    let can_be_a_page = rect.width >= PAGE_AT_LEAST && rect.height >= PAGE_AT_LEAST;
+    (can_be_a_page && tree.is_viewable(window)).then_some(rect)
 }

@@ -203,7 +203,7 @@ impl Upstream {
         let log = std::fs::read_to_string(log).expect("the log of the stand-in");
         log.lines()
             .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
-            .filter(|entry| entry["path"] == request_path)
+            .filter(|entry| entry["event"] == "request" && entry["path"] == request_path)
             .collect()
     }
 }

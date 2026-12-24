@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Runs the native end-to-end scenarios (`cargo test -p quiver-e2e --test scenarios`) in this box: the release-profile
-# app built WITH the e2e bridge, on the box's X display (Xvfb + openbox, Mesa lavapipe), against a real quiver.core
-# daemon built from source and the GitHub stand-in.
-#
-#   make test-e2e-box                         # all scenarios
-#   make test-e2e-box TESTS="update_core qol" # only tests whose name contains one of these
-#   SKIP_BUILD=1 docker compose -f docker/e2e/docker-compose.yml run --rm e2e scenarios/run-native.sh
-#
-# Every test starts from a wiped home and a freshly seeded upstream, so they cannot lean on one another: the list
-# of tests comes from `--list` and each runs on its own (`--exact`).
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -227,9 +217,6 @@ RELAUNCH
 	chmod +x /usr/local/bin/relaunch
 }
 
-# `make play-box`: no tests. Seeds the stand-in with the baseline and every fixture arrow, starts the app the way a
-# user would (an installed bundle, a fresh home, the real daemon), and keeps the box up so it can be used by hand
-# through noVNC (http://localhost:6080/vnc.html). `relaunch` restarts the app on a fresh home.
 play() {
 	local play_home=/tmp/quiver-play
 	seed_baseline
@@ -243,8 +230,6 @@ play() {
 }
 [ "${PLAYGROUND:-0}" = "1" ] && play
 
-# `make play-box-online`: the same hand-driven box, but on the real internet. Nothing is seeded: the app talks to
-# the real github.com, so any arrow published there (and runnable on linux) can be searched for and installed.
 play_online() {
 	local play_home=/tmp/quiver-play
 	if ! curl -fsS -o /dev/null --max-time 10 https://api.github.com/zen; then
@@ -275,7 +260,7 @@ play_online() {
 declare -a PASSED=() FAILED=()
 
 kill_arrow_processes() {
-	end_all -f 'quiver-chat-linux-|server\.py |http\.server |^cat answer$|^sleep 3000$'
+	end_all -f '[q]uiver-chat-linux-|[s]erver\.py |[h]ttp\.server |^cat answer$|^sleep 3000$'
 }
 
 # Test names, from the test binary itself. A name containing a filter passed on the command line selects it.

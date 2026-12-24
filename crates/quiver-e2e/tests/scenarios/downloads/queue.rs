@@ -12,6 +12,7 @@ use crate::support::lifecycle::register;
 use crate::support::procs::pgrep;
 use crate::support::upstream::{Gate, Upstream};
 
+const FROM_THE_HALF: &str = "bytes=2000000-";
 const ARROWS: [&str; 3] = [
     "github.com/rabbytesoftware/e2e-download-1",
     "github.com/rabbytesoftware/e2e-download-2",
@@ -74,8 +75,8 @@ async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
 
     restart_core(&mut app, &core).await;
     gates[2].reached().await;
-    let asked = upstream.last_range(held).expect("a download that goes on");
-    assert_ne!(asked, "bytes=0-", "it began again");
+    let asked = upstream.last_range(held);
+    assert_eq!(asked.as_deref(), Some(FROM_THE_HALF));
     app.node("arrow.progress").await;
     app.shot("after-the-restart").await;
 

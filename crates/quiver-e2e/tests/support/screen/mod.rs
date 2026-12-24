@@ -1,35 +1,20 @@
 mod rect;
 mod titled_window;
-mod tree_line;
-
-use std::process::Command;
+mod tree;
 
 pub use rect::Rect;
 pub use titled_window::TitledWindow;
 
-use tree_line::TreeLine;
+use tree::Tree;
 
 use super::events::x_events::XEvents;
 
-fn is_shown_as(
-    line: &TreeLine,
-    title: &str,
-) -> bool {
-    line.title == Some(title) && line.can_be_a_page() && line.is_viewable()
-}
-
 pub fn windows_titled(title: &str) -> Vec<TitledWindow> {
-    let out = Command::new("xwininfo")
-        .args(["-root", "-tree"])
-        .output()
-        .expect("run xwininfo");
-    let text = String::from_utf8_lossy(&out.stdout);
-    let lines: Vec<TreeLine> = text.lines().filter_map(TreeLine::parse).collect();
-    lines
-        .iter()
-        .enumerate()
-        .filter(|(_, line)| is_shown_as(line, title))
-        .map(|(at, line)| TitledWindow::of(line, &lines[at + 1..]))
+    let tree = Tree::of_the_screen();
+    let windows = tree.all().into_iter();
+    windows
+        .filter(|window| tree.title(*window).as_deref() == Some(title))
+        .filter_map(|window| TitledWindow::of(&tree, window))
         .collect()
 }
 

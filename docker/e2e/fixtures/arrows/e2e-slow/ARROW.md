@@ -1,6 +1,6 @@
 # E2E Slow
 
-A three-step install that waits in its second step, for the E2E box to watch while it runs.
+A three-step install that waits in its second step at the pipe `~/slow.gate`, when there is one, for the E2E box to watch while it runs.
 
 ```arrow
 schema: "arrow@v0"
@@ -19,7 +19,7 @@ targets:
           title: "Prepare"
           timeout: "30s"
         - type: run
-          command: "sleep 20"
+          command: 'test ! -p "$HOME/slow.gate" || true < "$HOME/slow.gate" || true'
           title: "Settle"
           timeout: "60s"
         - type: run

@@ -122,7 +122,10 @@ build_scenarios() {
 # --- quiver.chat -----------------------------------------------------------
 
 build_chat() {
-	[ -f "$CHAT_CHECKOUT/ARROW.md" ] || { echo "[chat] no checkout at $CHAT_CHECKOUT, skipped"; return 0; }
+	[ -f "$CHAT_CHECKOUT/frontend/out/index.html" ] || {
+		echo "[chat] no checkout with a built interface at $CHAT_CHECKOUT, its scenario will fail"
+		return 0
+	}
 	step "building quiver.chat release archives"
 	mkdir -p "$CHAT_SRC"
 	find "$CHAT_SRC" -mindepth 1 -maxdepth 1 ! -name node_modules -exec rm -rf {} +
@@ -130,9 +133,6 @@ build_chat() {
 		--exclude=./.git --exclude=./dist --exclude=./frontend/node_modules \
 		--exclude=./frontend/.next --exclude=./quiver-chat \
 		. | tar -C "$CHAT_SRC" -xf -
-	if [ ! -f "$CHAT_SRC/frontend/out/index.html" ]; then
-		( cd "$CHAT_SRC/frontend" && npm ci && npm run build )
-	fi
 	mkdir -p "$CHAT_DIST"
 	local arch
 	for arch in arm64 amd64; do

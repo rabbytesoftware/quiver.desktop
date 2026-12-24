@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""The E2E Echo App's interface: server.py SOCKET.
-
-Waits at the pipe ~/echo.gate if there is one, then serves HTTP on the unix socket SOCKET. GET
-/headers answers the request line and headers it received as JSON; any other
-path answers a small HTML page.
-"""
-
+import contextlib
 import http.server
 import json
 import os
@@ -16,7 +10,7 @@ import sys
 
 SOCKET = sys.argv[1]
 GATE = pathlib.Path.home() / "echo.gate"
-if GATE.exists():
+with contextlib.suppress(FileNotFoundError):
     os.close(os.open(GATE, os.O_RDONLY))
 
 PAGE = (

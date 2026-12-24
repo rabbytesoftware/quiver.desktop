@@ -2,6 +2,8 @@ use std::process::Command;
 
 use crate::support::screen::Rect;
 
+const NO_DELAY: &str = "0";
+
 fn run(
     program: &str,
     args: &[&str],
@@ -31,5 +33,8 @@ pub fn click_at(
     y: i32,
 ) {
     let (x, y) = (x.to_string(), y.to_string());
-    run("xdotool", &["mousemove", &x, &y, "click", "1"]);
+    run(
+        "xdotool",
+        &["mousemove", &x, &y, "click", "--delay", NO_DELAY, "1"],
+    );
 }

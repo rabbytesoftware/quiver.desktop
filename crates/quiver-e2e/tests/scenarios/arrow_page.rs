@@ -6,6 +6,7 @@ use crate::support::daemon::Daemon;
 use crate::support::env::Env;
 use crate::support::home::Home;
 use crate::support::lifecycle::register;
+use crate::support::upstream::Gate;
 
 const SLOW: &str = "github.com/rabbytesoftware/e2e-slow";
 const UPDATABLE: &str = "github.com/rabbytesoftware/e2e-updatable";
@@ -50,6 +51,7 @@ async fn the_banner_follows_the_arrow_through_install_start_and_stop() {
     assert_not_shown(&mut app, &["arrow.progress"]).await;
     app.shot("page-not-installed").await;
 
+    let gate = Gate::at(home.root.join("slow.gate"));
     app.click("arrow.action.install").await;
     app.matching(json!({"id": "arrow.progress", "state_contains": "Settle"}))
         .await;
@@ -57,6 +59,7 @@ async fn the_banner_follows_the_arrow_through_install_start_and_stop() {
     let progress = app.node("arrow.progress").await;
     assert_eq!(progress.label, "Installing");
     app.shot("page-installing").await;
+    let _through = gate.open();
 
     wait_arrow(&core, &slow, "installed", |arrow| arrow.state == "ready").await;
     app.gone("arrow.progress").await;
