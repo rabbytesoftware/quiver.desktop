@@ -135,6 +135,8 @@ pub struct ArrowEntry {
     pub banner: Option<String>,
     pub version: String,
     pub state: ArrowState,
+    #[serde(default)]
+    pub awaits_state: bool,
     pub active_run: Option<ActiveRun>,
     pub last_return: Option<LastReturn>,
     pub side_run: Option<ActiveRun>,

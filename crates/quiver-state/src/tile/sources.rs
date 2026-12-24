@@ -18,7 +18,7 @@ impl TileInput {
             icon: entry.icon.clone(),
             banner: entry.banner.clone(),
             version: entry.version.clone(),
-            state: Some(entry.state),
+            state: (!entry.awaits_state).then_some(entry.state),
             user_installed: true,
             can_start: entry.can_start(),
             interface: Interface::from(entry),

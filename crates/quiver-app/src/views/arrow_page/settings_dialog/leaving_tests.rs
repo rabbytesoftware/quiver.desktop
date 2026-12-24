@@ -168,8 +168,9 @@ async fn a_dependency_keeps_its_settings_when_the_library_is_read_without_it(
     cx: &mut TestAppContext
 ) {
     for (state, live) in [
-        ("ready", ArrowState::Ready),
-        ("installing", ArrowState::Installing),
+        ("ready", Some(ArrowState::Ready)),
+        ("installing", Some(ArrowState::Installing)),
+        ("ready", None),
     ] {
         let mut rig = shown(&ALONE, json!({"user_installed": false, "state": state}), cx).await;
         rig.core.route(Method::Get, LIBRARY, json!([]));
@@ -183,10 +184,12 @@ async fn a_dependency_keeps_its_settings_when_the_library_is_read_without_it(
         });
         wait_for(&rig.app, rig.window, |model| !has_a_row(model)).await;
         library.send_json(installed);
-        let runtime = rig.core.wait_stream("/v0/runtime", 0).await;
-        runtime.send_json(json!({"namespace": GAME, "state": state}));
+        if live.is_some() {
+            let runtime = rig.core.wait_stream("/v0/runtime", 0).await;
+            runtime.send_json(json!({"namespace": GAME, "state": state}));
+        }
         wait_for(&rig.app, rig.window, |model| {
-            model.services.arrows.live_state(GAME) == Some(live)
+            has_a_row(model) && model.services.arrows.live_state(GAME) == live
         })
         .await;
         library.send_json(json!({"reconnected": true}));

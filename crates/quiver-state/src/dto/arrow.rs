@@ -231,6 +231,7 @@ pub fn to_arrow_detail(
         variables: manifest.variables.unwrap_or_default(),
         targets: to_targets(manifest.targets.unwrap_or_default()),
         state: detail.state,
+        awaits_state: false,
         user_installed: detail.user_installed,
         installed_at: detail.installed_at,
         selector_kind: parse_selector_kind(detail.selector_kind.as_deref()),

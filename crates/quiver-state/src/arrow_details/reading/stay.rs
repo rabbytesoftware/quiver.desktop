@@ -21,17 +21,16 @@ impl Stay {
         stay
     }
 
-    fn has_a_row(&self) -> bool {
-        let identity = identity_of(&self.arrows, &self.asked);
-        self.arrows.entry(&identity).is_some()
+    fn identity(&self) -> String {
+        identity_of(&self.arrows, &self.asked)
     }
 
     pub fn look_again(&mut self) {
-        self.has_begun |= self.has_a_row();
+        self.has_begun |= self.arrows.entry(&self.identity()).is_some();
     }
 
     pub fn is_over(&self) -> bool {
-        self.has_begun && self.arrows.was_read() && !self.has_a_row()
+        self.has_begun && self.arrows.is_without(&self.identity())
     }
 }
 
@@ -76,5 +75,21 @@ mod tests {
         assert!(!stay.is_over());
         arrows.set_catalog_error();
         assert!(!stay.is_over());
+    }
+
+    #[test]
+    fn a_row_that_a_frame_brings_after_a_failed_read_counts_when_it_goes() {
+        let arrows = ArrowStore::default();
+        arrows.set_catalog(&[row("game@v1")]);
+        let stay = Stay::of(arrows.clone(), "game@v1");
+        arrows.reset();
+        arrows.set_catalog_error();
+        let is_over_with = |rows: &[ArrowCatalogRecord]| {
+            arrows.show_rows(rows);
+            stay.is_over()
+        };
+        assert!(!is_over_with(&[row("tool@v1")]));
+        assert!(!is_over_with(&[row("tool@v1"), row("game@v1")]));
+        assert!(is_over_with(&[row("tool@v1")]));
     }
 }

@@ -12,7 +12,8 @@ const MAX_PENDING_RUNTIME: usize = 256;
 pub struct ArrowsState {
     pub arrows: IndexMap<String, ArrowEntry>,
     pub catalog: CatalogStatus,
-    pub(super) was_read: bool,
+    was_read: bool,
+    known: HashSet<String>,
     runtime: IndexMap<String, RuntimeUpdate>,
     live_namespaces: HashSet<String>,
     pending_runtime: IndexMap<String, RuntimeUpdate>,
@@ -25,6 +26,7 @@ impl Default for ArrowsState {
             arrows: IndexMap::new(),
             catalog: CatalogStatus::Loading,
             was_read: false,
+            known: HashSet::new(),
             runtime: IndexMap::new(),
             live_namespaces: HashSet::new(),
             pending_runtime: IndexMap::new(),
@@ -62,7 +64,10 @@ impl ArrowsState {
         &self,
         namespace: &str,
     ) -> Option<ArrowState> {
-        let known = self.arrows.get(namespace).map(|entry| entry.state);
+        let row = self.arrows.get(namespace);
+        let known = row
+            .filter(|entry| !entry.awaits_state)
+            .map(|entry| entry.state);
         let pending = self.pending_runtime.get(namespace);
         known.or_else(|| pending.map(|update| update.state))
     }
@@ -108,7 +113,16 @@ impl ArrowsState {
             .retain(|namespace, _| arrows.contains_key(namespace));
         self.live_namespaces
             .retain(|namespace| arrows.contains_key(namespace));
+        self.known.extend(arrows.keys().cloned());
         self.arrows = arrows;
+    }
+
+    pub(super) fn is_without(
+        &self,
+        namespace: &str,
+    ) -> bool {
+        let is_known = self.was_read || self.known.contains(namespace);
+        is_known && !self.arrows.contains_key(namespace)
     }
 
     pub(super) fn set_catalog(
