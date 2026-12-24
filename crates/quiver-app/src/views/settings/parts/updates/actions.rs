@@ -5,50 +5,44 @@ use gpui::{App, Context};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::{ActionFailure, StartAnswer, StartRequest};
 use quiver_state::arrow_details::{last_run_facts, RunState};
-use quiver_state::domain::ArrowEntry;
+use quiver_state::domain::{ArrowEntry, QUIVER_CORE_NAMESPACE};
 use quiver_state::extensions::version_shown;
 use quiver_state::queries::arrow::fetch_arrow_detail;
 use quiver_state::queries::mutations::Mutations;
+use quiver_state::settings::UpdateCard;
 
-use super::{UpdateCard, Which};
 use crate::bridge::spawn_action;
 use crate::views::settings::parts::engine_actions::to_failure;
 use crate::views::settings::SettingsView;
 use crate::views::starting;
 
-pub(super) fn version_used(
-    entries: &[ArrowEntry],
-    component: &str,
-) -> String {
-    version_shown(entries, component)
-        .map_or_else(|| component.to_owned(), |entry| entry.namespace.clone())
+fn version_used(entries: &[ArrowEntry]) -> String {
+    version_shown(entries, QUIVER_CORE_NAMESPACE).map_or_else(
+        || QUIVER_CORE_NAMESPACE.to_owned(),
+        |entry| entry.namespace.clone(),
+    )
 }
 
 impl SettingsView {
     pub(super) fn card(
         &mut self,
-        which: Which,
         cx: &Context<Self>,
     ) -> &mut UpdateCard {
         let host = self.app.read(cx).services.host.id();
-        let card = match which {
-            Which::Core => &mut self.core,
-        };
-        card.follow_host(&host);
-        card
+        self.core.follow_host(&host);
+        &mut self.core
     }
 
     fn ask<R: Send + 'static>(
         &mut self,
-        which: Which,
         work: impl Future<Output = R> + Send + 'static,
         show: impl FnOnce(&mut UpdateCard, R) + 'static,
         cx: &mut Context<Self>,
     ) {
-        let host = self.card(which, cx).host.clone();
+        let host = self.card(cx).host.clone();
         let handle = self.app.read(cx).handle().clone();
         spawn_action(cx, &handle, work, move |view: &mut Self, result, cx| {
-            let card = view.card(which, cx);
+            let card = view.card(cx);
             if card.host == host {
                 show(card, result);
                 cx.notify();
@@ -58,12 +52,11 @@ impl SettingsView {
 
     pub(super) fn read_last_run(
         &mut self,
-        which: Which,
         row: &ArrowEntry,
         cx: &mut Context<Self>,
     ) {
         let key = (RunState::from(row.state), row.version.clone());
-        let card = self.card(which, cx);
+        let card = self.card(cx);
         if card.last_run_for.as_ref() == Some(&key) {
             return;
         }
@@ -72,7 +65,6 @@ impl SettingsView {
         let namespace = row.namespace.clone();
         let read = async move { fetch_arrow_detail(api.as_ref(), &namespace).await };
         self.ask(
-            which,
             read,
             |card, detail| {
                 if let Ok(detail) = detail {
@@ -85,15 +77,13 @@ impl SettingsView {
 
     pub(super) fn recheck(
         &mut self,
-        which: Which,
         cx: &mut Context<Self>,
     ) {
-        self.card(which, cx).begin_recheck();
+        self.card(cx).begin_recheck();
         let services = &self.app.read(cx).services;
         let mutations = Mutations::new(services.api.clone(), services.queries.clone());
-        let check = async move { mutations.recheck_arrow(which.namespace()).await };
+        let check = async move { mutations.recheck_arrow(QUIVER_CORE_NAMESPACE).await };
         self.ask(
-            which,
             check,
             |card, found| {
                 card.recheck_pending = false;
@@ -112,40 +102,37 @@ impl SettingsView {
 
     pub(super) fn run_update(
         &mut self,
-        which: Which,
         cx: &mut Context<Self>,
     ) {
         let services = &self.app.read(cx).services;
-        let namespace = version_used(&services.arrows.entries(), which.namespace());
+        let namespace = version_used(&services.arrows.entries());
         let request = StartRequest::new(&services.host.id(), &namespace, Action::Update);
-        self.send_update(which, request, cx);
+        self.send_update(request, cx);
     }
 
     fn send_update(
         &mut self,
-        which: Which,
         request: StartRequest,
         cx: &mut Context<Self>,
     ) {
-        self.card(which, cx).begin_update();
+        self.card(cx).begin_update();
         let model = self.app.read(cx);
         let (starts, handle) = (model.services.starts.clone(), model.handle().clone());
         let sent = request.clone();
         let work = async move { starts.start(&sent).await };
         spawn_action(cx, &handle, work, move |view: &mut Self, answer, cx| {
-            view.update_answered(which, request, answer, cx);
+            view.update_answered(request, answer, cx);
         });
         cx.notify();
     }
 
     pub(super) fn update_answered(
         &mut self,
-        which: Which,
         request: StartRequest,
         answer: quiver_state::Result<StartAnswer>,
         cx: &mut Context<Self>,
     ) {
-        let card = self.card(which, cx);
+        let card = self.card(cx);
         if card.host != request.host {
             return;
         }
@@ -159,25 +146,162 @@ impl SettingsView {
                 });
             }
             Err(err) => card.update_error = Some(to_failure(err)),
-            other => self.hand_over(which, request, other, cx),
+            other => self.hand_over(request, other, cx),
         }
         cx.notify();
     }
 
     fn hand_over(
         &mut self,
-        which: Which,
         request: StartRequest,
         answer: quiver_state::Result<StartAnswer>,
         cx: &mut Context<Self>,
     ) {
         let view = cx.weak_entity();
         let on_yes = Rc::new(move |allowed: StartRequest, cx: &mut App| {
-            view.update(cx, |view, cx| view.send_update(which, allowed, cx))
+            view.update(cx, |view, cx| view.send_update(allowed, cx))
                 .ok();
         });
         self.app.update(cx, |model, cx| {
             starting::answered(model, request, answer, on_yes, cx)
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+    use quiver_state::arrow_details::release_variables::{ReleaseFailure, ReleaseResolveErrorKind};
+    use quiver_state::consent::ConsentQuestion;
+    use quiver_state::core_api::Method;
+    use quiver_state::domain::ArrowState;
+    use quiver_state::settings::SettingsTab;
+    use quiver_state::Error;
+
+    use super::*;
+    use crate::model::Route;
+    use crate::views::consent::{CONFIRM, CONSENT_MODAL};
+    use crate::views::settings::parts::updates::testing::{
+        failure, nightly, settings, stable, update_of, with_two_versions, LONG_AGO, TODAY,
+    };
+    use crate::views::starting::testing::{core_app, press, wait_for, ModalsOf};
+
+    fn request() -> StartRequest {
+        StartRequest::new("local", &stable(), Action::Update)
+    }
+
+    fn pending_card(host: &str) -> UpdateCard {
+        UpdateCard {
+            host: host.into(),
+            available: Some("v2".into()),
+            update_pending: true,
+            ..UpdateCard::default()
+        }
+    }
+
+    #[test]
+    fn the_version_that_is_used_is_the_one_that_is_updated() {
+        let version = |namespace: String, used: &str| ArrowEntry {
+            namespace,
+            state: ArrowState::Ready,
+            last_used_at: Some(used.into()),
+            ..ArrowEntry::default()
+        };
+        let versions = [version(nightly(), LONG_AGO), version(stable(), TODAY)];
+        assert_eq!(version_used(&versions), stable());
+        assert_eq!(version_used(&[]), QUIVER_CORE_NAMESPACE);
+    }
+
+    #[gpui::test]
+    async fn the_update_is_sent_for_the_version_that_is_used(cx: &mut TestAppContext) {
+        let (app, core) = with_two_versions(cx);
+        let view = settings(app, cx);
+        view.update(cx, |view, cx| view.run_update(cx));
+        core.wait_call(Method::Post, &update_of(&stable())).await;
+        assert_eq!(core.calls_to(Method::Post, &update_of(&nightly())), 0);
+    }
+
+    #[gpui::test]
+    fn the_card_shows_what_came_of_its_update(cx: &mut TestAppContext) {
+        let (app, _core) = core_app(cx);
+        let view = settings(app, cx);
+        let unresolved = ReleaseFailure {
+            kind: ReleaseResolveErrorKind::NoAsset,
+            detail: "no build for this computer".into(),
+        };
+        let answered = |available: Option<&str>, update_error| UpdateCard {
+            available: available.map(Into::into),
+            update_pending: false,
+            update_error,
+            ..pending_card("local")
+        };
+        for (answer, expected) in [
+            (Ok(StartAnswer::Sent), answered(Some("v2"), None)),
+            (Ok(StartAnswer::UpToDate), answered(None, None)),
+            (
+                Ok(StartAnswer::ReleaseFailed(unresolved)),
+                answered(Some("v2"), Some(failure("no build for this computer"))),
+            ),
+            (
+                Err(Error::HostChanged),
+                answered(Some("v2"), Some(to_failure(Error::HostChanged))),
+            ),
+        ] {
+            view.update(cx, |view, cx| {
+                view.core = pending_card("local");
+                view.update_answered(request(), answer, cx);
+                assert_eq!(view.core, expected);
+            });
+        }
+    }
+
+    #[gpui::test]
+    fn a_card_drops_the_answer_of_another_host(cx: &mut TestAppContext) {
+        let (app, _core) = core_app(cx);
+        app.update(cx, |model, _| model.services.host.enter("home-lab"));
+        let view = settings(app, cx);
+        view.update(cx, |view, cx| {
+            view.core = pending_card("home-lab");
+            view.update_answered(request(), Ok(StartAnswer::UpToDate), cx);
+            assert_eq!(view.core, pending_card("home-lab"));
+        });
+    }
+
+    #[gpui::test]
+    async fn a_failure_after_a_yes_shows_on_the_card_and_leaves_the_page_open(
+        cx: &mut TestAppContext
+    ) {
+        let (app, core) = with_two_versions(cx);
+        core.route_error(Method::Post, &update_of(&stable()), 422, "no room left");
+        let page = Route::Settings {
+            tab: SettingsTab::Engine,
+        };
+        app.update(cx, |model, cx| model.navigate(page.clone(), cx));
+        let view = settings(app.clone(), cx);
+        let question = StartAnswer::AskConsent(ConsentQuestion {
+            arrow: "Quiver Core".into(),
+            action: Action::Update,
+            groups: Vec::new(),
+            permissions: Vec::new(),
+        });
+        view.update(cx, |view, cx| {
+            view.update_answered(request(), Ok(question), cx);
+        });
+        let shown = app.clone();
+        let (_, window) = cx.add_window_view(move |_, _| ModalsOf(shown));
+        window.run_until_parked();
+        press(window, CONFIRM);
+        wait_for(&view, window, |view| view.core.update_error.is_some()).await;
+        view.read_with(window, |view, _| {
+            let refused = ActionFailure {
+                status: Some(422),
+                message: "no room left".into(),
+            };
+            assert_eq!(view.core.update_error, Some(refused));
+        });
+        app.read_with(window, |model, _| {
+            assert_eq!(model.route(), &page);
+            assert!(!model.modals.is_open(CONSENT_MODAL));
         });
     }
 }

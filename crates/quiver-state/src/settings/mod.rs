@@ -9,6 +9,7 @@ pub mod path;
 pub mod preferences;
 mod remote_control;
 pub mod tabs;
+mod update_card;
 
 pub use auto_register::{
     auto_register_patch, auto_register_rejection, auto_register_reset_patch, is_auto_register_on,
@@ -19,3 +20,4 @@ pub use log_level::{normalise_level, Level};
 pub use path::{path_state, PathState, PathStatus, PathStore};
 pub use remote_control::RemoteControl;
 pub use tabs::{tab_groups, tab_shown, SettingsGroup, SettingsTab, TabGroup};
+pub use update_card::UpdateCard;

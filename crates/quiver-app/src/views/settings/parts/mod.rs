@@ -20,4 +20,3 @@ pub use engine_ports::PortInputs;
 pub use general::general;
 pub use mock::{applied_scenario_label, DevMock};
 pub use tabs_bar::tabs_bar;
-pub use updates::UpdateCard;

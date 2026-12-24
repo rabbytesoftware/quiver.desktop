@@ -4,7 +4,7 @@ use gpui::prelude::*;
 use gpui::{div, px, Context, Entity, Render, Window};
 use quiver_state::arrow_details::invoke::ActionFailure;
 use quiver_state::domain::ArrowChannel;
-use quiver_state::settings::{EngineState, PathStore, SettingsTab};
+use quiver_state::settings::{EngineState, PathStore, SettingsTab, UpdateCard};
 use quiver_ui::{ScrollArea, ThemePicker};
 
 use crate::bridge::observe_store;
@@ -13,7 +13,7 @@ use crate::views::screen_probe;
 
 const PAGE_WIDTH: f32 = 792.0;
 
-pub use parts::{applied_scenario_label, DevMock, UpdateCard};
+pub use parts::{applied_scenario_label, DevMock};
 
 pub struct SettingsView {
     pub(super) app: Entity<AppModel>,

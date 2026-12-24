@@ -1,11 +1,6 @@
 mod actions;
 mod rows;
-mod update_card;
-mod which;
+#[cfg(test)]
+mod testing;
 
 pub use rows::update_rows;
-pub use update_card::UpdateCard;
-pub use which::Which;
-
-#[cfg(test)]
-mod tests;

@@ -11,7 +11,7 @@ use serde_json::json;
 
 use super::notices::{banner, failure};
 use super::rows::{probed, reset_button, row, row_with_reset, section, small_button};
-use super::updates::{update_rows, Which};
+use super::updates::update_rows;
 use crate::views::settings::SettingsView;
 
 fn level_options(
@@ -292,7 +292,7 @@ pub fn engine(
         notices.push(failure(&p, error.clone()).into_any_element());
     }
     let mut updates = vec![channel_row(view, &model, cx)];
-    updates.extend(update_rows(view, Which::Core, cx));
+    updates.extend(update_rows(view, cx));
     let command_line = super::command_line::command_line(view, cx);
     div()
         .flex()

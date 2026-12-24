@@ -1,23 +1,23 @@
-use quiver_state::arrow_details::invoke::ActionFailure;
-use quiver_state::arrow_details::status::{problem_message, LastRunFacts};
-use quiver_state::arrow_details::RunState;
-use quiver_state::domain::ArrowEntry;
-use quiver_state::settings::core_update::{build_core_update, CoreUpdateInput, CoreUpdateRows};
+use super::core_update::{build_core_update, CoreUpdateInput, CoreUpdateRows};
+use crate::arrow_details::invoke::ActionFailure;
+use crate::arrow_details::status::{problem_message, LastRunFacts};
+use crate::arrow_details::RunState;
+use crate::domain::ArrowEntry;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct UpdateCard {
-    pub(super) host: String,
-    pub(super) available: Option<String>,
-    pub(super) update_pending: bool,
-    pub(super) recheck_pending: bool,
-    pub(super) update_error: Option<ActionFailure>,
-    pub(super) recheck_error: Option<ActionFailure>,
-    pub(super) last_run: Option<LastRunFacts>,
-    pub(super) last_run_for: Option<(RunState, String)>,
+    pub host: String,
+    pub available: Option<String>,
+    pub update_pending: bool,
+    pub recheck_pending: bool,
+    pub update_error: Option<ActionFailure>,
+    pub recheck_error: Option<ActionFailure>,
+    pub last_run: Option<LastRunFacts>,
+    pub last_run_for: Option<(RunState, String)>,
 }
 
 impl UpdateCard {
-    pub(super) fn follow_host(
+    pub fn follow_host(
         &mut self,
         host: &str,
     ) {
@@ -29,19 +29,19 @@ impl UpdateCard {
         }
     }
 
-    pub(super) fn begin_update(&mut self) {
+    pub fn begin_update(&mut self) {
         self.update_pending = true;
         self.update_error = None;
         self.recheck_error = None;
     }
 
-    pub(super) fn begin_recheck(&mut self) {
+    pub fn begin_recheck(&mut self) {
         self.recheck_pending = true;
         self.update_error = None;
         self.recheck_error = None;
     }
 
-    pub(super) fn rows(
+    pub fn rows(
         &self,
         row: &ArrowEntry,
     ) -> CoreUpdateRows {
