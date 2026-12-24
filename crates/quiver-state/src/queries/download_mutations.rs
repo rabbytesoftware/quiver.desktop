@@ -5,6 +5,7 @@ use serde::Serialize;
 
 use super::host::Host;
 use super::mutations::Variables;
+use super::switch_outcome::SwitchOutcome;
 use crate::core_api::{ApiResult, CoreApi, Method};
 use crate::dto::download::DownloadMoveRequestDto;
 use crate::dto::switch_request::SwitchRequestDto;
@@ -14,12 +15,6 @@ use crate::{Error, Result};
 pub const DOWNLOADS_PATH: &str = "/v0/download";
 pub const FRONT: u32 = 0;
 const ACCEPTED: u16 = 202;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SwitchOutcome {
-    Queued,
-    Moved,
-}
 
 #[derive(Clone)]
 pub struct DownloadMutations {

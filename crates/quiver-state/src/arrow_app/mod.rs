@@ -5,6 +5,7 @@
 
 mod closed_window;
 mod core_view;
+mod hosted;
 mod hosting;
 pub mod old_pane;
 mod window_command;

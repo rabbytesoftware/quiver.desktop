@@ -10,6 +10,8 @@ use serde_json::Value;
 #[cfg(any(test, feature = "testing"))]
 mod fake;
 #[cfg(any(test, feature = "testing"))]
+mod fake_change;
+#[cfg(any(test, feature = "testing"))]
 mod fake_downloads;
 #[cfg(any(test, feature = "testing"))]
 pub mod fake_examples;

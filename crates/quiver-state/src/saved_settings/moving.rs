@@ -46,19 +46,14 @@ impl SavedSettings {
         to: &str,
     ) -> crate::Result<()> {
         self.change_host(host, |saved| move_arrow(saved, host, from, to))?;
-        let moves = |name: &SecretName| name.host == host && name.arrow == from;
+        let moves = |name: &SecretName| name.belongs_to(host, from);
         if !self.for_next_run.read(|kept| kept.keys().any(moves)) {
             return Ok(());
         }
         self.for_next_run.update(|kept| {
             *kept = std::mem::take(kept)
                 .into_iter()
-                .map(|(mut name, value)| {
-                    if moves(&name) {
-                        name.arrow = to.into();
-                    }
-                    (name, value)
-                })
+                .map(|(name, value)| (name.moved(host, from, to), value))
                 .collect();
         });
         Ok(())
@@ -75,7 +70,7 @@ impl SavedSettings {
             };
             saved.discard(host, removed);
         })?;
-        self.drop_for_next_run(|name| name.host == host && name.arrow == arrow);
+        self.drop_for_next_run(|name| name.belongs_to(host, arrow));
         Ok(())
     }
 

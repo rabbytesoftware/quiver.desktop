@@ -1,14 +1,8 @@
 use std::collections::BTreeMap;
 
+use super::hosted::Hosted;
 use super::{ClosedWindow, CoreView, WindowCommand};
 use crate::domain::{ArrowEntry, ArrowState};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Hosted {
-    Starting,
-    Running,
-    Open,
-}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ArrowWindowsState {

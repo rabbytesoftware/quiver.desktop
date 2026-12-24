@@ -1,5 +1,6 @@
 mod action;
 mod action_row;
+mod banner_parts;
 mod custom_method;
 mod job_failure;
 mod job_progress;

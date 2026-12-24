@@ -1,17 +1,10 @@
+mod drop_target;
+mod pending_move;
+
+pub use drop_target::DropTarget;
+pub use pending_move::PendingMove;
+
 use crate::domain::DownloadJob;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PendingMove {
-    pub job_id: String,
-    pub position: u32,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum DropTarget {
-    Now,
-    Before(String),
-    After(String),
-}
 
 fn in_order(jobs: &[DownloadJob]) -> Vec<&DownloadJob> {
     let mut placed: Vec<&DownloadJob> = jobs.iter().filter(|j| j.position.is_some()).collect();

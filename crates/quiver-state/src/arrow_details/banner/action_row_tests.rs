@@ -1,8 +1,8 @@
 use super::*;
 use crate::domain::{
     ActiveRun, ArrowLifecycle, ArrowRequirement, ArrowState, ArrowStepDefinition, ArrowTarget,
-    AvailableVersion, DownloadFailure, DownloadQueue, DownloadStage, DownloadVerb, MethodKind,
-    OfferedMethod, StepProgress, StepStatus,
+    AvailableVersion, DownloadFailure, DownloadJob, DownloadQueue, DownloadStage, DownloadVerb,
+    MethodKind, OfferedMethod, StepProgress, StepStatus,
 };
 use crate::downloads::JobButton;
 use ArrowState as S;

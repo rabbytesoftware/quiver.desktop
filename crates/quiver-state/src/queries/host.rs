@@ -3,31 +3,15 @@ use std::sync::Arc;
 
 use quiver_core_client::{MissingRoutes, NewRoute};
 
+use super::host_state::HostState;
 use crate::core_api::{ApiError, CoreApi, CoreApiExt};
-use crate::domain::{ConnectionConfig, ConnectionKind, LOCAL_CONNECTION_ID};
+use crate::domain::{ConnectionConfig, ConnectionKind};
 use crate::dto::platform::PlatformDto;
 use crate::observable::Store;
 use crate::{Error, Result};
 
 const PLATFORM_PATH: &str = "/v0/system/platform";
 const NOT_FOUND: u16 = 404;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HostState {
-    pub id: String,
-    pub platform: Option<String>,
-    pub connected: u64,
-}
-
-impl Default for HostState {
-    fn default() -> Self {
-        Self {
-            id: LOCAL_CONNECTION_ID.into(),
-            platform: None,
-            connected: 0,
-        }
-    }
-}
 
 #[derive(Clone)]
 pub struct Host {
@@ -150,7 +134,7 @@ impl Host {
 mod tests {
     use super::*;
     use crate::core_api::{FakeCoreApi, Method};
-    use crate::domain::local_connection;
+    use crate::domain::{local_connection, LOCAL_CONNECTION_ID};
 
     const THIS_COMPUTER: &str = "darwin/arm64";
 

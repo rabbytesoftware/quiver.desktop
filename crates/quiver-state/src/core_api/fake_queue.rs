@@ -1,5 +1,6 @@
 use serde_json::{json, Value};
 
+use super::fake_change::Change;
 use super::{ApiError, ApiResult};
 
 const NOT_FOUND: u16 = 404;
@@ -8,14 +9,6 @@ const OK: u16 = 200;
 const ENDED_AT: &str = "2026-12-23T14:10:00Z";
 
 pub(super) type Answer = Result<ApiResult<Option<Value>>, ApiError>;
-
-#[derive(Debug, Clone, Copy)]
-pub(super) enum Change {
-    Pause,
-    Resume,
-    Move(usize),
-    Cancel,
-}
 
 pub(super) struct FakeQueue {
     paused: bool,
@@ -72,9 +65,12 @@ impl FakeQueue {
 
     fn renumber(&mut self) {
         for (position, job) in self.waiting.iter_mut().enumerate() {
-            let downloads = position == 0 && !self.paused;
+            let stage = match position == 0 && !self.paused {
+                true => "downloading",
+                false => "queued",
+            };
             job["position"] = json!(position);
-            job["stage"] = json!(if downloads { "downloading" } else { "queued" });
+            job["stage"] = json!(stage);
         }
     }
 
@@ -94,15 +90,28 @@ impl FakeQueue {
         }
     }
 
-    fn set_paused(
+    fn check_front(place: usize) -> Result<(), ApiError> {
+        match place {
+            0 => Ok(()),
+            _ => Err(refuse(REFUSED, "download_not_front")),
+        }
+    }
+
+    fn pause(
         &mut self,
         place: usize,
-        paused: bool,
     ) -> Result<(), ApiError> {
-        if place != 0 {
-            return Err(refuse(REFUSED, "download_not_front"));
-        }
-        self.paused = paused;
+        Self::check_front(place)?;
+        self.paused = true;
+        Ok(())
+    }
+
+    fn resume(
+        &mut self,
+        place: usize,
+    ) -> Result<(), ApiError> {
+        Self::check_front(place)?;
+        self.paused = false;
         Ok(())
     }
 
@@ -134,8 +143,8 @@ impl FakeQueue {
     ) -> Answer {
         let place = self.place_of(id)?;
         match change {
-            Change::Pause => self.set_paused(place, true)?,
-            Change::Resume => self.set_paused(place, false)?,
+            Change::Pause => self.pause(place)?,
+            Change::Resume => self.resume(place)?,
             Change::Move(to) => self.move_job(place, to),
             Change::Cancel => self.cancel(place),
         }

@@ -3,7 +3,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::Value;
 
-use super::fake_queue::{Answer, Change, FakeQueue};
+use super::fake_change::Change;
+use super::fake_queue::{Answer, FakeQueue};
 use super::{ApiResult, FakeCoreApi, Method};
 
 const PATH: &str = "/v0/download";
