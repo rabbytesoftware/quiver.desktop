@@ -27,7 +27,6 @@ pub const MENU_MOVE_TO: Key = Key::new("sidebar.menu.moveTo");
 pub const MENU_MOVE_NAME_TO: Key = Key::new("sidebar.menu.moveNameTo");
 pub const MENU_TOP_LEVEL: Key = Key::new("sidebar.menu.topLevel");
 pub const MENU_INSPECT: Key = Key::new("sidebar.menu.inspect");
-pub const MENU_UNINSTALL: Key = Key::new("sidebar.menu.uninstall");
 pub const ADDED: Key = Key::new("sidebar.toast.added");
 pub const ALREADY_ADDED: Key = Key::new("sidebar.toast.alreadyAdded");
 
@@ -59,7 +58,6 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (MENU_MOVE_NAME_TO, Message::Text("Move {name} to")),
     (MENU_TOP_LEVEL, Message::Text("Library")),
     (MENU_INSPECT, Message::Text("Inspect…")),
-    (MENU_UNINSTALL, Message::Text("Uninstall…")),
     (ADDED, Message::Text("Added {name} to your Library.")),
     (
         ALREADY_ADDED,

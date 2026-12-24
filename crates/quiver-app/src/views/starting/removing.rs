@@ -2,8 +2,9 @@ use std::future::Future;
 
 use gpui::{App, Context, Entity, Window};
 use quiver_state::arrow_details::invoke::Starts;
-use quiver_state::arrow_details::removal::Removal as Kind;
+use quiver_state::arrow_details::removal::{is_still_offered, Removal as Kind};
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
+use quiver_state::domain::ArrowDetail;
 use quiver_state::extensions::removal_question;
 use quiver_state::i18n::en::arrow_page::failed_tries::ANOTHER_HOST;
 use quiver_state::i18n::Params;
@@ -38,6 +39,21 @@ impl Removal {
             kind,
             from,
         }
+    }
+
+    fn is_overtaken_since(
+        &self,
+        asked_about: &ArrowDetail,
+        model: &AppModel,
+    ) -> bool {
+        let services = &model.services;
+        if services.host.id() != self.host {
+            return false;
+        }
+        let row = services.arrows.entry(&self.arrow);
+        let downloads = services.downloads.of(&self.host);
+        let job = downloads.active_job(&self.arrow);
+        !is_still_offered(self.kind, asked_about, row.as_ref(), job)
     }
 
     fn send<W>(
@@ -142,6 +158,33 @@ pub fn remove_from(
     if !question.is_needed() {
         return go(cx);
     }
+    removal::ask(app, question, go, window, cx);
+}
+
+pub fn ask_and_remove(
+    app: &Entity<AppModel>,
+    detail: ArrowDetail,
+    kind: Kind,
+    from: AskedFrom,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if app.update(cx, tell_when_core_is_away) {
+        return;
+    }
+    let model = app.read(cx);
+    let removal = Removal::new(model, &detail.namespace, kind, from);
+    let entries = model.services.arrows.entries();
+    let question = removal_question(&entries, &detail.namespace, kind);
+    let on = app.clone();
+    let go = move |cx: &mut App| {
+        on.update(cx, |model, cx| {
+            match removal.is_overtaken_since(&detail, model) {
+                true => log::info!("{} no longer allows its removal", removal.arrow),
+                false => removal.clone().go(model, cx),
+            }
+        });
+    };
     removal::ask(app, question, go, window, cx);
 }
 

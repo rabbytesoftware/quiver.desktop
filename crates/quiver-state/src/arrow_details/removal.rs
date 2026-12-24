@@ -1,5 +1,8 @@
 use crate::arrow_details::banner::{has_started, UNINSTALL};
-use crate::domain::{is_quiver_own_component, ArrowDetail, ArrowState, DownloadJob, Outcome};
+use crate::arrow_details::live::with_live;
+use crate::domain::{
+    is_quiver_own_component, ArrowDetail, ArrowEntry, ArrowState, DownloadJob, Outcome,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Removal {
@@ -47,6 +50,25 @@ pub fn offered_removals(
         | ArrowState::Detached
         | ArrowState::Uninstalling => Vec::new(),
     }
+}
+
+pub fn removal_to_ask(
+    detail: &ArrowDetail,
+    job: Option<&DownloadJob>,
+) -> Option<Removal> {
+    offered_removals(detail, job).into_iter().next()
+}
+
+pub fn is_still_offered(
+    removal: Removal,
+    asked_about: &ArrowDetail,
+    row: Option<&ArrowEntry>,
+    job: Option<&DownloadJob>,
+) -> bool {
+    row.is_some_and(|row| {
+        let now = with_live(asked_about.clone(), Some(row));
+        offered_removals(&now, job).contains(&removal)
+    })
 }
 
 #[cfg(test)]
@@ -125,6 +147,37 @@ mod tests {
                     "{method} {outcome:?}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn the_uninstall_is_asked_before_the_library() {
+        let failed = after(S::Ready, "uninstall", Outcome::Failed);
+        for (shown, expected) in [
+            (failed, Some(Removal::Uninstall)),
+            (detail(S::Ready), Some(Removal::Uninstall)),
+            (detail(S::Absent), Some(Removal::RemoveFromLibrary)),
+            (detail(S::Running), None),
+        ] {
+            assert_eq!(removal_to_ask(&shown, None), expected, "{:?}", shown.state);
+        }
+    }
+
+    #[test]
+    fn an_answer_counts_only_while_the_removal_is_offered() {
+        let row = |state| ArrowEntry {
+            namespace: "github.com/acme/game@stable".into(),
+            state,
+            ..ArrowEntry::default()
+        };
+        for (now, expected) in [
+            (Some(row(S::Ready)), true),
+            (Some(row(S::Running)), false),
+            (Some(row(S::Absent)), false),
+            (None, false),
+        ] {
+            let still = is_still_offered(Removal::Uninstall, &detail(S::Ready), now.as_ref(), None);
+            assert_eq!(still, expected, "{now:?}");
         }
     }
 

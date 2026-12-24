@@ -51,14 +51,27 @@ impl ArrowAsked {
         window: &Window,
         cx: &App,
     ) -> Task<()> {
+        self.read_first(
+            |asked, detail, window, cx| {
+                asked.show(detail.as_ref(), lines, on_close, window, cx);
+            },
+            window,
+            cx,
+        )
+    }
+
+    pub fn read_first(
+        self,
+        act: impl FnOnce(Self, Option<ArrowDetail>, &mut Window, &mut App) + 'static,
+        window: &Window,
+        cx: &App,
+    ) -> Task<()> {
         let detail = self.read(cx);
         window.spawn(cx, async move |cx| {
             let detail = detail.await;
-            let shown = cx.update(|window, cx| {
-                self.show(detail.as_ref(), lines, on_close, window, cx);
-            });
-            if shown.is_err() {
-                log::debug!("the window closed before the menu of its arrow opened");
+            let done = cx.update(|window, cx| act(self, detail, window, cx));
+            if done.is_err() {
+                log::debug!("the window closed before its arrow was read");
             }
         })
     }
@@ -74,19 +87,8 @@ impl ArrowAsked {
         if !self.is_on_its_host(cx) {
             return on_close(None, window, cx);
         }
+        let lines = self.look_at(read, lines, cx);
         let model = self.app.read(cx);
-        let services = &model.services;
-        let row = services.arrows.row_named(&self.arrow);
-        let now = ArrowNow {
-            read,
-            row: row.as_ref(),
-            downloads: &services.downloads.of(&self.host),
-            platform: &services.host.platform().unwrap_or_default(),
-        };
-        let lines = lines(&now, model);
-        if lines.is_empty() {
-            return on_close(None, window, cx);
-        }
         let translator = model.translator;
         let place = self.place;
         let on_close = move |picked: Option<MenuCommand>, window: &mut Window, cx: &mut App| {
@@ -126,7 +128,25 @@ impl ArrowAsked {
         async move { reading.await.ok().flatten() }
     }
 
-    fn is_on_its_host(
+    pub fn look_at<T>(
+        &self,
+        read: Option<&ArrowDetail>,
+        look: impl FnOnce(&ArrowNow<'_>, &AppModel) -> T,
+        cx: &App,
+    ) -> T {
+        let model = self.app.read(cx);
+        let services = &model.services;
+        let row = services.arrows.row_named(&self.arrow);
+        let now = ArrowNow {
+            read,
+            row: row.as_ref(),
+            downloads: &services.downloads.of(&self.host),
+            platform: &services.host.platform().unwrap_or_default(),
+        };
+        look(&now, model)
+    }
+
+    pub fn is_on_its_host(
         &self,
         cx: &App,
     ) -> bool {

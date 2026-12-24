@@ -1,6 +1,6 @@
-use super::{drop_on_page_menu, MenuLine};
 use crate::arrow_details::banner::Offer;
 use crate::arrow_details::live::known_by_row;
+use crate::arrow_details::removal::{removal_to_ask, Removal};
 use crate::domain::{ArrowDetail, ArrowEntry};
 use crate::downloads::HostDownloads;
 use crate::tile::Interface;
@@ -32,12 +32,9 @@ impl ArrowNow<'_> {
         Offer::of(detail, self.downloads, self.platform)
     }
 
-    pub fn dropped_on_page(&self) -> Vec<MenuLine> {
-        let Some(detail) = self.detail() else {
-            return Vec::new();
-        };
-        let job = self.downloads.active_job(&detail.namespace);
-        drop_on_page_menu(&detail, job).unwrap_or_default()
+    pub fn removal_to_ask(&self) -> Option<Removal> {
+        let detail = self.detail()?;
+        removal_to_ask(&detail, self.downloads.active_job(&detail.namespace))
     }
 
     pub fn interface(&self) -> Interface {
@@ -108,8 +105,12 @@ mod tests {
     }
 
     #[test]
-    fn a_dropped_row_offers_its_removals_or_nothing() {
-        let offered = |state| {
+    fn a_row_asks_for_the_removal_of_the_arrow_that_was_just_read() {
+        for (state, expected) in [
+            (ArrowState::Ready, Some(Removal::Uninstall)),
+            (ArrowState::Absent, Some(Removal::RemoveFromLibrary)),
+            (ArrowState::Running, None),
+        ] {
             let (read, row) = (game(state), plain(GAME));
             let now = ArrowNow {
                 read: Some(&read),
@@ -117,13 +118,8 @@ mod tests {
                 downloads: &HostDownloads::default(),
                 platform: PLATFORM,
             };
-            now.dropped_on_page()
-        };
-        for state in [ArrowState::Ready, ArrowState::Running] {
-            let expected = drop_on_page_menu(&game(state), None).unwrap_or_default();
-            assert_eq!(offered(state), expected, "{state:?}");
+            assert_eq!(now.removal_to_ask(), expected, "{state:?}");
         }
-        assert_eq!(offered(ArrowState::Running), []);
     }
 
     #[test]

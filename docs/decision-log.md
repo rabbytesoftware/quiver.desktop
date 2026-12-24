@@ -731,7 +731,8 @@ dashed place of an empty library.
 - The list scrolls at its edges only while the pointer is over its width.
 - The arrow of a card is in the library only when quiver.core lists it. Until then `AwaitedLanding` keeps the place. If
   that place is gone by then, the arrow stays at the end, where new ones come.
-- A row dropped on the page opens the system's menu with what the arrow allows. An uninstall that failed allows two
-  things, and a question with one answer couldn't offer both.
+- A row dropped on the page is always asked about, also for an uninstall that Settings doesn't ask about, because a drop
+  is easily made by accident. After an uninstall that failed, the question is the uninstall again. A yes counts only
+  while the arrow still allows that removal.
 - The way back to a drag that nobody ended is the next move without a pressed button: a release outside the window isn't
   told on every system.

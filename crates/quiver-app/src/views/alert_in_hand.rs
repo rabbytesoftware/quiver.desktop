@@ -3,10 +3,12 @@ use std::rc::Rc;
 
 use gpui::{App, VisualTestContext, Window};
 use quiver_ui::{install_alert, AlertAnswer, AlertRequest, AnswerFn, SystemAlert};
+use tokio::sync::Notify;
 
 #[derive(Clone, Default)]
 pub(crate) struct AlertInHand {
     asked: Rc<RefCell<Option<(AlertRequest, AnswerFn)>>>,
+    arrived: Rc<Notify>,
 }
 
 impl SystemAlert for AlertInHand {
@@ -18,6 +20,7 @@ impl SystemAlert for AlertInHand {
         _: &mut App,
     ) {
         self.asked.replace(Some((request, on_answer)));
+        self.arrived.notify_one();
     }
 }
 
@@ -26,6 +29,12 @@ impl AlertInHand {
         let alert = Self::default();
         install_alert(cx, alert.clone());
         alert
+    }
+
+    pub(crate) async fn asked(&self) {
+        while self.asked.borrow().is_none() {
+            self.arrived.notified().await;
+        }
     }
 
     pub(crate) fn question(&self) -> Option<AlertRequest> {

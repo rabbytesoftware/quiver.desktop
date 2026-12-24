@@ -19,7 +19,7 @@ pub use adding::add_to_library;
 pub use answers::answered;
 pub use asked::Asked;
 pub use asked_from::AskedFrom;
-pub use removing::remove_from;
+pub use removing::{ask_and_remove, remove_from};
 
 pub fn act(
     app: &Entity<AppModel>,

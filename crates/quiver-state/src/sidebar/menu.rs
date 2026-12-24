@@ -7,9 +7,7 @@ mod menu_label;
 mod menu_line;
 mod row_menu;
 
-use crate::arrow_details::removal::{offered_removals, Removal};
-use crate::domain::{ArrowDetail, DownloadJob};
-use crate::i18n::en::{arrow, sidebar as text};
+use crate::i18n::en::sidebar as text;
 use crate::settings::RemoteControl;
 use crate::shell::SidebarSide;
 
@@ -69,34 +67,9 @@ pub fn host_menu() -> Vec<MenuLine> {
     ]
 }
 
-fn removing(removal: Removal) -> MenuLine {
-    match removal {
-        Removal::Uninstall => MenuLine::named(text::MENU_UNINSTALL, MenuCommand::Uninstall),
-        Removal::RemoveFromLibrary => MenuLine::named(
-            arrow::ACTION_REMOVE_FROM_LIBRARY,
-            MenuCommand::RemoveFromLibrary,
-        ),
-    }
-}
-
-pub fn drop_on_page_menu(
-    detail: &ArrowDetail,
-    job: Option<&DownloadJob>,
-) -> Option<Vec<MenuLine>> {
-    let removals = offered_removals(detail, job);
-    if removals.is_empty() {
-        return None;
-    }
-    let mut lines = vec![MenuLine::Heading(MenuLabel::Own(detail.name.clone()))];
-    lines.extend(removals.into_iter().map(removing));
-    Some(lines)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrow_details::banner::example_game::game;
-    use crate::domain::ArrowState;
 
     fn sidebar_on_the_right(
         command: MenuCommand,
@@ -179,22 +152,5 @@ mod tests {
                 MenuLine::named(text::MENU_ADD_HOST, MenuCommand::AddHost),
             ]
         );
-    }
-
-    #[test]
-    fn a_row_dropped_on_the_page_offers_what_its_settings_offer() {
-        let heading = || MenuLine::Heading(MenuLabel::Own(game(ArrowState::Ready).name));
-        let remove = MenuLine::named(
-            arrow::ACTION_REMOVE_FROM_LIBRARY,
-            MenuCommand::RemoveFromLibrary,
-        );
-        let uninstall = MenuLine::named(text::MENU_UNINSTALL, MenuCommand::Uninstall);
-        for (state, expected) in [
-            (ArrowState::Absent, Some(vec![heading(), remove])),
-            (ArrowState::Ready, Some(vec![heading(), uninstall])),
-            (ArrowState::Running, None),
-        ] {
-            assert_eq!(drop_on_page_menu(&game(state), None), expected, "{state:?}");
-        }
     }
 }

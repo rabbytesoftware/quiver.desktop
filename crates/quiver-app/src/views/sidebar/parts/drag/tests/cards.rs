@@ -1,17 +1,16 @@
 use gpui::{point, px, AppContext, Entity, TestAppContext, VisualTestContext};
 use quiver_state::core_api::{FakeCoreApi, Method};
-use quiver_state::domain::LOCAL_CONNECTION_ID;
+use quiver_state::domain::{ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
 use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
 use quiver_state::library::tree::{Folder, TreeNode};
 use quiver_ui::ToastKind;
-use quiver_ui::{AlertAnswer, AlertRole};
+use quiver_ui::{AlertAnswer, AlertRequest, AlertRole};
 use serde_json::json;
 
 use super::card_beside::{CardBeside, CARD, PAGE};
 use super::hand::{at, carry, is_at_rest, let_go};
 use crate::model::AppModel;
 use crate::views::alert_in_hand::AlertInHand;
-use crate::views::menus::testing::MenuInHand;
 use crate::views::sidebar::testing::record;
 use crate::views::sidebar::Sidebar;
 use crate::views::starting::testing::{
@@ -170,19 +169,55 @@ fn a_card_that_is_let_go_beside_the_list_adds_nothing(cx: &mut TestAppContext) {
     }
 }
 
+fn question(
+    title: &str,
+    message: &str,
+    go: &str,
+) -> AlertRequest {
+    AlertRequest {
+        title: title.to_owned().into(),
+        message: message.to_owned().into(),
+        cancel: "Cancel".into(),
+        go: go.to_owned().into(),
+        role: AlertRole::Destructive,
+    }
+}
+
+impl Rig<'_> {
+    fn is_ready(&self) {
+        let detail = json!({
+            "namespace": GAME, "name": "Game", "description": "", "tags": null,
+            "state": "ready", "user_installed": true
+        });
+        self.core.route(Method::Get, GAME_PATH, detail);
+        self.turns(ArrowState::Ready);
+    }
+
+    fn turns(
+        &self,
+        state: ArrowState,
+    ) {
+        self.app.read_with(self.cx, |app, _| {
+            app.services.arrows.apply_runtime_update(RuntimeUpdate {
+                namespace: GAME.into(),
+                state,
+                ..RuntimeUpdate::default()
+            });
+        });
+    }
+}
+
 #[gpui::test]
-async fn a_row_on_the_page_asks_what_its_arrow_allows(cx: &mut TestAppContext) {
-    let (menu, alert) = cx.update(|cx| (MenuInHand::install(cx), AlertInHand::install(cx)));
+async fn a_row_on_the_page_asks_to_leave_the_library(cx: &mut TestAppContext) {
+    let alert = cx.update(AlertInHand::install);
     let mut rig = Rig::new(NEW, "New", cx);
     is_not_installed(&rig.core);
     rig.leave_the_row_on_the_page();
-    menu.opened().await;
-    assert_eq!(menu.labels(), ["Game", "Remove from Library"]);
-    menu.pick("Remove from Library", rig.cx);
-    let question = alert.question().expect("the system asks");
+    alert.asked().await;
+    let deletes = "Its files and saved settings will be deleted.";
     assert_eq!(
-        (question.title.as_ref(), question.role),
-        ("Remove Game?", AlertRole::Destructive)
+        alert.question(),
+        Some(question("Remove Game?", deletes, "Remove"))
     );
     assert_eq!(rig.core.calls_to(Method::Delete, GAME_PATH), 0);
     alert.answer(AlertAnswer::Go, rig.cx);
@@ -190,18 +225,34 @@ async fn a_row_on_the_page_asks_what_its_arrow_allows(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-async fn an_installed_row_on_the_page_can_be_uninstalled(cx: &mut TestAppContext) {
-    let menu = cx.update(MenuInHand::install);
+async fn an_installed_row_on_the_page_asks_for_the_uninstall(cx: &mut TestAppContext) {
+    let alert = cx.update(AlertInHand::install);
     let mut rig = Rig::new(NEW, "New", cx);
-    let detail = json!({
-        "namespace": GAME, "name": "Game", "description": "", "tags": null,
-        "state": "ready", "user_installed": true
-    });
-    rig.core.route(Method::Get, GAME_PATH, detail);
+    rig.is_ready();
+    let before = rig.nodes();
+    for (answer, turns_to) in [
+        (AlertAnswer::Cancel, ArrowState::Ready),
+        (AlertAnswer::Go, ArrowState::Running),
+    ] {
+        rig.leave_the_row_on_the_page();
+        alert.asked().await;
+        assert_eq!(
+            alert.question(),
+            Some(question("Uninstall Game?", "", "Uninstall"))
+        );
+        rig.turns(turns_to);
+        alert.answer(answer, rig.cx);
+        assert_eq!(
+            rig.core.calls_to(Method::Post, UNINSTALL_GAME),
+            0,
+            "{turns_to:?}"
+        );
+        assert_eq!(rig.nodes(), before);
+    }
+    rig.turns(ArrowState::Ready);
     rig.leave_the_row_on_the_page();
-    menu.opened().await;
-    assert_eq!(menu.labels(), ["Game", "Uninstall…"]);
-    menu.pick("Uninstall…", rig.cx);
+    alert.asked().await;
+    alert.answer(AlertAnswer::Go, rig.cx);
     rig.core.wait_call(Method::Post, UNINSTALL_GAME).await;
 }
 
