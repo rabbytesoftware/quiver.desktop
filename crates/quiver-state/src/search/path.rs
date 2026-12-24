@@ -1,5 +1,4 @@
 mod app_in_field;
-mod page_shown;
 mod path_step;
 mod search_ask;
 
@@ -8,7 +7,6 @@ use crate::i18n::{en::search as text, Key};
 use crate::namespace::bare_namespace;
 
 pub use app_in_field::AppInField;
-pub use page_shown::PageShown;
 pub use path_step::PathStep;
 pub use search_ask::SearchAsk;
 
@@ -57,14 +55,16 @@ impl SearchPath {
         self.app.is_none() && looks_like_namespace(&self.words)
     }
 
-    pub fn away_from_results(&self) -> Self {
-        Self::everything(&self.words)
+    pub fn on_another_page(&self) -> Self {
+        match self.app {
+            Some(_) => Self::default(),
+            None => self.clone(),
+        }
     }
 
     pub fn after_typing(
         &self,
         words: &str,
-        page: PageShown,
     ) -> PathStep {
         let next = Self {
             words: words.to_owned(),
@@ -73,38 +73,30 @@ impl SearchPath {
         if next.asks_for_something() {
             return PathStep::Results(next);
         }
-        match page {
-            PageShown::Results => PathStep::Discover,
-            PageShown::Other => PathStep::Stay,
-        }
+        PathStep::Stay
     }
 
     pub fn after_backspace_at_start(&self) -> PathStep {
-        if self.app.is_none() {
-            return PathStep::Stay;
+        match self.app {
+            Some(_) if self.words.is_empty() => PathStep::Discover,
+            _ => PathStep::Stay,
         }
-        self.away_from_results()
-            .after_typing(&self.words, PageShown::Results)
     }
 
-    pub fn after_clear(
-        &self,
-        page: PageShown,
-    ) -> PathStep {
-        if self.words.is_empty() {
-            return self.after_backspace_at_start();
+    pub fn after_clear(&self) -> PathStep {
+        match self.words.as_str() {
+            "" => self.after_backspace_at_start(),
+            _ => self.after_typing(""),
         }
-        self.after_typing("", page)
     }
 
     pub fn after_enter(
         &self,
         place: Option<NamespaceTarget>,
-        page: PageShown,
     ) -> PathStep {
         match place {
             Some(place) if self.names_a_place() => PathStep::Open(place),
-            _ => self.after_typing(&self.words, page),
+            _ => self.after_typing(&self.words),
         }
     }
 
@@ -132,50 +124,36 @@ mod tests {
 
     #[test]
     fn typing_searches_where_the_field_is() {
-        for (path, words, page, expected) in [
+        for (path, words, expected) in [
             (
                 SearchPath::default(),
                 "git",
-                PageShown::Other,
                 PathStep::Results(SearchPath::everything("git")),
             ),
-            (
-                in_crowbar(""),
-                "git",
-                PageShown::Results,
-                PathStep::Results(in_crowbar("git")),
-            ),
-            (
-                in_crowbar("git"),
-                "",
-                PageShown::Results,
-                PathStep::Results(in_crowbar("")),
-            ),
-            (
-                SearchPath::everything("git"),
-                "",
-                PageShown::Results,
-                PathStep::Discover,
-            ),
-            (
-                SearchPath::everything("git"),
-                " ",
-                PageShown::Other,
-                PathStep::Stay,
-            ),
+            (in_crowbar(""), "git", PathStep::Results(in_crowbar("git"))),
+            (in_crowbar("git"), "", PathStep::Results(in_crowbar(""))),
         ] {
-            assert_eq!(path.after_typing(words, page), expected, "{path:?}");
+            assert_eq!(path.after_typing(words), expected, "{path:?}");
         }
     }
 
     #[test]
-    fn backspace_at_the_start_takes_the_app_away() {
+    fn emptying_a_general_search_stays_on_its_page() {
+        let general = SearchPath::everything("git");
+        for words in ["", " "] {
+            assert_eq!(general.after_typing(words), PathStep::Stay, "{words:?}");
+        }
+        assert_eq!(general.after_clear(), PathStep::Stay);
+        assert_eq!(SearchPath::default().after_clear(), PathStep::Stay);
+        assert_eq!(SearchPath::default().after_enter(None), PathStep::Stay);
+    }
+
+    #[test]
+    fn backspace_leaves_an_app_only_when_there_are_no_words() {
         for (path, expected) in [
             (in_crowbar(""), PathStep::Discover),
-            (
-                in_crowbar("git"),
-                PathStep::Results(SearchPath::everything("git")),
-            ),
+            (in_crowbar("git"), PathStep::Stay),
+            (SearchPath::everything("git"), PathStep::Stay),
             (SearchPath::default(), PathStep::Stay),
         ] {
             assert_eq!(path.after_backspace_at_start(), expected, "{path:?}");
@@ -187,10 +165,8 @@ mod tests {
         for (path, expected) in [
             (in_crowbar("git"), PathStep::Results(in_crowbar(""))),
             (in_crowbar(""), PathStep::Discover),
-            (SearchPath::everything("git"), PathStep::Discover),
-            (SearchPath::default(), PathStep::Stay),
         ] {
-            assert_eq!(path.after_clear(PageShown::Results), expected, "{path:?}");
+            assert_eq!(path.after_clear(), expected, "{path:?}");
         }
     }
 
@@ -210,7 +186,7 @@ mod tests {
                 PathStep::Results(in_crowbar("github.com/a/b")),
             ),
         ] {
-            assert_eq!(path.after_enter(found.cloned(), PageShown::Other), expected);
+            assert_eq!(path.after_enter(found.cloned()), expected);
         }
     }
 
@@ -231,12 +207,19 @@ mod tests {
     }
 
     #[test]
-    fn the_app_takes_the_place_of_the_placeholder_until_the_page_is_left() {
+    fn the_app_takes_the_place_of_the_placeholder() {
         assert_eq!(in_crowbar("").placeholder(), None);
         assert_eq!(SearchPath::default().placeholder(), Some(text::PLACEHOLDER));
-        assert_eq!(
-            in_crowbar("git").away_from_results(),
-            SearchPath::everything("git")
-        );
+    }
+
+    #[test]
+    fn leaving_an_apps_page_clears_the_words_and_a_general_search_keeps_them() {
+        for (path, expected) in [
+            (in_crowbar("git"), SearchPath::default()),
+            (in_crowbar(""), SearchPath::default()),
+            (SearchPath::everything("git"), SearchPath::everything("git")),
+        ] {
+            assert_eq!(path.on_another_page(), expected, "{path:?}");
+        }
     }
 }

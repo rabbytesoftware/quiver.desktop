@@ -22,7 +22,7 @@ pub use columns::{column_cap, columns_that_fit, COLUMN_GAP, MIN_TILE, SEARCH_COL
 pub use lookup::resolve_namespace;
 pub use narrow::{apply_selection, host_of, is_narrowed, toggle, Facet, FacetKind, Selection};
 pub use offered::{offered_facets, FacetColumn};
-pub use path::{AppInField, PageShown, PathStep, SearchAsk, SearchPath};
+pub use path::{AppInField, PathStep, SearchAsk, SearchPath};
 pub use relevance::{matches_query, relevant_local};
 pub use resolve::{
     looks_like_namespace, pick_target, should_check_collection, NamespaceTarget, TargetKind,
