@@ -70,7 +70,8 @@ fn tabs(
     input: &ShelfInput<'_>,
     tr: &Translator,
 ) -> Vec<ExtensionTab> {
-    let has_choice = input.accepts.len() > 1 && (has_words(input) || !kept(input).is_empty());
+    let has_kept = kept(input).iter().any(|group| !group.rows.is_empty());
+    let has_choice = input.accepts.len() > 1 && (has_words(input) || has_kept);
     if !has_choice {
         return Vec::new();
     }
@@ -278,6 +279,17 @@ mod tests {
                 ..ExtensionShelf::default()
             }
         );
+    }
+
+    #[test]
+    fn an_app_without_extensions_has_no_kinds_to_choose_from() {
+        let empty = kinds().into_iter().map(|kind| ExtensionGroup {
+            kind,
+            rows: Vec::new(),
+        });
+        let section = ExtensionsSection::Installed(empty.collect());
+        let shown = shelf(&section, "", None, &ResultsModel::default());
+        assert_eq!((shown.tabs, shown.cards), (Vec::new(), Vec::new()));
     }
 
     #[test]
