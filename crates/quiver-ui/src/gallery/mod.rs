@@ -1,7 +1,3 @@
-//! The component gallery: every component in every state the app uses, light and dark.
-//!
-//! `QUIVER_GALLERY_MODE=dark` and `QUIVER_GALLERY_PAGE=<name>` pick the initial view (screenshots).
-
 mod actions;
 mod forms;
 mod layout;
@@ -122,7 +118,6 @@ impl Render for Gallery {
     }
 }
 
-/// Registers font files (TTF/OTF bytes) with the text system. Call once at start-up, before any window.
 pub fn load_fonts(
     cx: &mut App,
     fonts: Vec<std::borrow::Cow<'static, [u8]>>,

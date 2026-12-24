@@ -54,7 +54,7 @@ pub(super) fn leaving_tree(
     cx: &Context<Sidebar>,
 ) -> RowTree {
     let rows = rows_of(sidebar, library, window, cx);
-    RowTree::new(TREE, &library.scroll, rows).still()
+    RowTree::new(TREE, &library.scroll, rows).still(true)
 }
 
 fn rows_of(

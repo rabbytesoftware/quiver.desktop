@@ -16,7 +16,7 @@ pub(in crate::views::sidebar) fn panes(
     };
     let left = crossing.left.as_ref().unwrap_or(&sidebar.library);
     let leaving = leaving_tree(sidebar, left, window, cx);
-    let leaving = LeavingPane::new(leaving, crossing.towards, crossing.stage);
+    let leaving = LeavingPane::new(PANES, leaving, crossing.towards, crossing.stage);
     let shown = match crossing.left {
         Some(_) => tree(sidebar, window, cx),
         None => div(),

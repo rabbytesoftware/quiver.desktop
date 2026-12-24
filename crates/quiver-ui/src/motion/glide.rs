@@ -144,6 +144,8 @@ fn shown_now(
 mod tests {
     use std::time::Duration;
 
+    use gpui::{div, IntoElement, Render, TestAppContext};
+
     use super::*;
     use crate::motion::cubic_bezier::CubicBezier;
     use crate::motion::easing::Easing;
@@ -203,5 +205,42 @@ mod tests {
         glide.go_to(10.0, PACE, start);
         glide.go_to(10.0, PACE, start + HALF);
         assert!(is_near(&glide, start + HALF, 5.0));
+    }
+
+    struct Following {
+        held: Option<f32>,
+        shown: f32,
+    }
+
+    impl Render for Following {
+        fn render(
+            &mut self,
+            window: &mut Window,
+            cx: &mut Context<Self>,
+        ) -> impl IntoElement {
+            self.shown = followed("following", self.held, 1.0, PACE, window, cx);
+            div()
+        }
+    }
+
+    #[gpui::test]
+    fn what_is_followed_glides_to_its_rest_from_where_it_was_let_go(cx: &mut TestAppContext) {
+        let (view, cx) = cx.add_window_view(|_, _| Following {
+            held: Some(0.4),
+            shown: 0.0,
+        });
+        let mut shown_after = |span: Duration, held: Option<f32>| {
+            cx.executor().advance_clock(span);
+            view.update(cx, |view, cx| {
+                view.held = held;
+                cx.notify();
+            });
+            cx.run_until_parked();
+            view.read_with(cx, |view, _| view.shown)
+        };
+        assert_eq!(shown_after(SPAN, Some(0.4)), 0.4);
+        assert_eq!(shown_after(Duration::ZERO, None), 0.4);
+        assert!((shown_after(HALF, None) - 0.7).abs() < 1e-3);
+        assert_eq!(shown_after(HALF, None), 1.0);
     }
 }

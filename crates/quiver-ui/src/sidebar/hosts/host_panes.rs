@@ -51,27 +51,21 @@ impl RenderOnce for HostPanes {
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let (shown_id, leaving_id) = (child_id(&self.id, "shown"), child_id(&self.id, "leaving"));
-        let slide_id = child_id(&self.id, "slide");
         let slid = self.leaving.map(|leaving| {
             let stage = leaving.stage;
+            let slide_id = child_id(&self.id, &leaving.name);
             let progress = followed(slide_id, stage.held(), stage.rest(), SLIDE, window, cx);
             (leaving.pane, leaving.towards.sign(), progress)
         });
         let rest = slid
             .as_ref()
             .map_or(0.0, |(_, sign, progress)| sign * (1.0 - progress));
-        let leaving = slid.map(|(pane, sign, progress)| {
-            pane_at(-sign * progress)
-                .id(leaving_id)
-                .child(pane)
-                .child(div().absolute().top_0().left_0().size_full().occlude())
-        });
+        let leaving = slid.map(|(pane, sign, progress)| pane_at(-sign * progress).child(pane));
         div()
             .relative()
             .size_full()
             .overflow_hidden()
-            .child(pane_at(rest).id(shown_id).child(self.shown))
+            .child(pane_at(rest).child(self.shown))
             .children(leaving)
     }
 }

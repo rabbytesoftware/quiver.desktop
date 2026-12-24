@@ -1,3 +1,5 @@
+mod hosts;
+
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context};
 use quiver_theme::gradient::SidebarSide;
@@ -5,9 +7,9 @@ use quiver_theme::gradient::SidebarSide;
 use super::layout::{gid, row, section};
 use super::state::Gallery;
 use crate::{
-    ActiveQuiver, AppFrame, ArrowIcon, BuildReadout, DropLine, HostIcon, HostRail, HostStatus,
-    HostTab, Icon, IconName, ModeBar, ModeTab, NoticeRow, RowButton, RowField, RowFold, RowLook,
-    RowTree, SidebarGrip, SidebarMeasure, SidebarPlace, SmallButton, SmallButtonLook, TreeRow,
+    ActiveQuiver, AppFrame, ArrowIcon, BuildReadout, DropLine, Icon, IconName, ModeBar, ModeTab,
+    NoticeRow, RowButton, RowField, RowFold, RowLook, RowTree, SidebarGrip, SidebarMeasure,
+    SidebarPlace, SmallButton, SmallButtonLook, TreeRow,
 };
 
 const WIDTHS: [f32; 3] = [244.0, 294.0, 430.0];
@@ -15,7 +17,6 @@ const TREE_WIDTH: f32 = 310.0;
 const TREE_HEIGHT: f32 = 200.0;
 const LONG_TREE: usize = 12;
 const TAIL: f32 = 28.0;
-const RAIL_HEIGHT: f32 = 420.0;
 const FRAME_WIDTH: f32 = 520.0;
 const FRAME_HEIGHT: f32 = 220.0;
 const FRAME_SIDEBAR: f32 = 200.0;
@@ -42,7 +43,6 @@ pub(super) fn page(
     cx: &mut Context<Gallery>,
 ) -> Vec<AnyElement> {
     let bars = WIDTHS.map(|width| mode_bar(gallery, width, cx));
-    let rails = [SidebarSide::Left, SidebarSide::Right].map(|side| rail(side, cx));
     vec![
         section("App frame", frames(cx), cx),
         section(
@@ -66,12 +66,10 @@ pub(super) fn page(
             )],
             cx,
         ),
-        section("Host rail", vec![row("left, right", rails.into(), cx)], cx),
-        section(
-            "Host icon",
-            vec![row("ready, starting, offline", host_icons(), cx)],
-            cx,
-        ),
+        hosts::rails(cx),
+        hosts::icons(cx),
+        hosts::panes(gallery, cx),
+        hosts::foot(cx),
     ]
 }
 
@@ -244,30 +242,4 @@ fn on_the_ground(cx: &Context<Gallery>) -> gpui::Div {
 
 fn arrow_icon() -> ArrowIcon {
     ArrowIcon::new("P", 255.0).size(18.0).radius(4.0)
-}
-
-fn rail(
-    side: SidebarSide,
-    cx: &Context<Gallery>,
-) -> AnyElement {
-    let tabs = vec![
-        HostTab::new("g-host-here", "This computer", IconName::Desktop)
-            .status(HostStatus::Ready)
-            .selected(true),
-        HostTab::new("g-host-nas", "nas", IconName::HardDrives).status(HostStatus::Starting),
-        HostTab::new("g-host-vps", "vps", IconName::Cloud).status(HostStatus::Offline),
-        HostTab::new("g-host-add", "Add host", IconName::Plus),
-    ];
-    let id = gid(format!("g-rail-{side:?}"));
-    div()
-        .h(px(RAIL_HEIGHT))
-        .bg(cx.quiver().palette.ground)
-        .child(HostRail::new(id, side, "Back", |_, _, _| {}).tabs(tabs))
-        .into_any_element()
-}
-
-fn host_icons() -> Vec<AnyElement> {
-    [HostStatus::Ready, HostStatus::Starting, HostStatus::Offline]
-        .map(|status| HostIcon::new(IconName::Desktop, status).into_any_element())
-        .into()
 }

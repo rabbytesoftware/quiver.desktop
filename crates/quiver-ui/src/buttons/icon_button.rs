@@ -1,7 +1,10 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, App, ClickEvent, Corners, Div, Edges, ElementId, Pixels, Window};
+use gpui::{
+    div, px, AnyElement, App, ClickEvent, Corners, Div, Edges, ElementId, FocusHandle, Pixels,
+    Window,
+};
 
 use crate::buttons::banner_role::BannerRole;
 use crate::buttons::face::Face;
@@ -13,6 +16,7 @@ use crate::sidebar::hosts::host_icon::HostIcon;
 use crate::sidebar::hosts::host_status::HostStatus;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
+use crate::style::focus::keyed_focus;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable};
 use crate::surfaces::tooltips::tip::Tip;
@@ -35,6 +39,7 @@ pub struct IconButton {
     is_attached: bool,
     on_click: Option<ClickFn>,
     tooltip: Option<Tip>,
+    focus: Option<FocusHandle>,
     children: Vec<AnyElement>,
 }
 
@@ -55,6 +60,7 @@ impl IconButton {
             is_attached: false,
             on_click: None,
             tooltip: None,
+            focus: None,
             children: Vec::new(),
         }
     }
@@ -128,6 +134,14 @@ impl IconButton {
         self
     }
 
+    pub fn focus_through(
+        mut self,
+        focus: &FocusHandle,
+    ) -> Self {
+        self.focus = Some(focus.clone());
+        self
+    }
+
     fn picture(
         &self,
         size: f32,
@@ -186,13 +200,15 @@ impl RenderOnce for IconButton {
             true => self.look.selected(&palette),
             false => rest.background,
         };
+        let own_focus = || keyed_focus(&self.id, window, cx);
+        let focus = self.focus.clone().unwrap_or_else(own_focus);
         let pressable = Pressable {
             id: self.id,
             enabled: !self.is_disabled,
             ring: FocusRing::around(palette.tint, shape.radius, shape.border),
             on_click: self.on_click,
         };
-        let (element, ring) = pressable.apart(window, cx);
+        let (element, ring) = pressable.apart_through(&focus, window, cx);
         let plate = Plate {
             rest: Face { background, ..rest },
             hover,

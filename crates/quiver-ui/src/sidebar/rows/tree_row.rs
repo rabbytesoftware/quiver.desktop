@@ -42,6 +42,7 @@ pub struct TreeRow {
     is_dimmed: bool,
     is_dragged: bool,
     is_marked: bool,
+    is_still: bool,
     focus: Option<FocusHandle>,
 }
 
@@ -67,6 +68,7 @@ impl TreeRow {
             is_dimmed: false,
             is_dragged: false,
             is_marked: false,
+            is_still: false,
             focus: None,
         }
     }
@@ -132,6 +134,14 @@ impl TreeRow {
         focus: Option<FocusHandle>,
     ) -> Self {
         self.focus = focus;
+        self
+    }
+
+    pub fn still(
+        mut self,
+        is_still: bool,
+    ) -> Self {
+        self.is_still = is_still;
         self
     }
 
@@ -207,7 +217,7 @@ impl RenderOnce for TreeRow {
             .when(look.washes_on_hover(), |row| {
                 row.hover(move |style| style.bg(wash))
             })
-            .when(look.is_pressed_to_open(), |row| {
+            .when(look.is_pressed_to_open() && !self.is_still, |row| {
                 row.cursor_pointer()
                     .track_focus(&focus)
                     .tab_stop(true)

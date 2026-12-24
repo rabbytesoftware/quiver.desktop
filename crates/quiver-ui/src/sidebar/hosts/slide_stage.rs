@@ -20,3 +20,19 @@ impl SlideStage {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_held_slide_stays_under_the_fingers_and_a_free_one_goes_to_its_rest() {
+        for (stage, held, rest) in [
+            (SlideStage::Held(0.4), Some(0.4), 0.0),
+            (SlideStage::Going, None, 1.0),
+            (SlideStage::Returning, None, 0.0),
+        ] {
+            assert_eq!((stage.held(), stage.rest()), (held, rest), "{stage:?}");
+        }
+    }
+}

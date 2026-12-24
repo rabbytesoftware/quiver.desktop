@@ -2,6 +2,7 @@
 
 mod button;
 mod dialog_title;
+mod hosts;
 mod measures;
 mod modals;
 mod number_field;

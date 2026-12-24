@@ -26,6 +26,7 @@ pub struct SmallButton {
     label: SharedString,
     icon: Option<IconName>,
     look: SmallButtonLook,
+    is_still: bool,
     on_press: PressFn,
 }
 
@@ -40,6 +41,7 @@ impl SmallButton {
             label: label.into(),
             icon: None,
             look: SmallButtonLook::default(),
+            is_still: false,
             on_press: Rc::new(on_press),
         }
     }
@@ -57,6 +59,14 @@ impl SmallButton {
         look: SmallButtonLook,
     ) -> Self {
         self.look = look;
+        self
+    }
+
+    pub fn still(
+        mut self,
+        is_still: bool,
+    ) -> Self {
+        self.is_still = is_still;
         self
     }
 }
@@ -94,8 +104,9 @@ impl RenderOnce for SmallButton {
             .cursor_pointer()
             .when_some(paint.fill, |button, fill| button.bg(fill))
             .hover(move |style| style.bg(paint.hover))
-            .track_focus(&focus)
-            .tab_stop(true)
+            .when(!self.is_still, |button| {
+                button.track_focus(&focus).tab_stop(true)
+            })
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 cx.stop_propagation();
                 window.prevent_default();

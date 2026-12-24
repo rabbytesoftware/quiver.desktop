@@ -23,6 +23,7 @@ pub(super) struct Gallery {
     pub folder_open: bool,
     pub folder_name: Entity<InputState>,
     pub tree_scroll: ScrollHandle,
+    pub is_on_nas: bool,
     pub reached: f32,
     pub choice: usize,
     pub picker: Entity<ThemePicker>,
@@ -55,6 +56,7 @@ impl Gallery {
             folder_open: true,
             folder_name: cx.new(|cx| InputState::new(window, cx).default_value("Renamed")),
             tree_scroll: ScrollHandle::new(),
+            is_on_nas: false,
             reached: 0.45,
             choice: 0,
             picker,
@@ -88,7 +90,6 @@ impl Gallery {
     }
 }
 
-/// An `on_dismiss` callback that runs `f` on the gallery and re-renders it.
 pub(super) fn dismiss(
     cx: &Context<Gallery>,
     f: fn(&mut Gallery),

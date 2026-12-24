@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, App, ElementId, ScrollHandle, Window};
+use gpui::{div, px, AnyElement, App, Div, ElementId, ScrollHandle, Window};
 
 use crate::motion::glide::{entered, followed};
 use crate::motion::pace::Pace;
@@ -19,6 +19,7 @@ pub struct RowTree {
     rows: Vec<AnyElement>,
     pull: Option<f32>,
     is_still: bool,
+    is_settled: bool,
 }
 
 impl RowTree {
@@ -33,6 +34,7 @@ impl RowTree {
             rows,
             pull: None,
             is_still: false,
+            is_settled: false,
         }
     }
 
@@ -44,8 +46,19 @@ impl RowTree {
         self
     }
 
-    pub fn still(mut self) -> Self {
-        self.is_still = true;
+    pub fn still(
+        mut self,
+        is_still: bool,
+    ) -> Self {
+        self.is_still = is_still;
+        self
+    }
+
+    pub fn settled(
+        mut self,
+        is_settled: bool,
+    ) -> Self {
+        self.is_settled = is_settled;
         self
     }
 
@@ -54,11 +67,20 @@ impl RowTree {
         window: &mut Window,
         cx: &mut App,
     ) -> f32 {
-        if self.is_still {
+        if self.is_settled {
             return 1.0;
         }
         entered(child_id(&self.id, "entrance"), ENTRANCE, window, cx)
     }
+}
+
+fn untouched() -> Div {
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .block_mouse_except_scroll()
 }
 
 impl RenderOnce for RowTree {
@@ -95,5 +117,6 @@ impl RenderOnce for RowTree {
             .size_full()
             .child(list)
             .child(revealing(self.scroll))
+            .when(self.is_still, |tree| tree.child(untouched()))
     }
 }
