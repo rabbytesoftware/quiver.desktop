@@ -33,7 +33,6 @@ impl Pages {
             PageJob::Load(id, url) => self.with_page(id, |page| page.load(&url)),
             PageJob::Wear(look) => self.wear(look),
             PageJob::Rescale(window, scale) => self.rescale(window, scale),
-            #[cfg(any(test, not(target_os = "macos")))]
             PageJob::SaveTo(id, download, written) => {
                 self.with_page(id, |page| page.save_to(download, written));
             }

@@ -67,10 +67,8 @@ fn go_on(
         Some(written) => save_to(written, args, download, desk),
         None => unsafe { args.SetCancel(true) },
     };
-    let gone_on = answered.and_then(|()| unsafe { deferral.Complete() });
-    if let Err(error) = gone_on {
-        log::warn!("a download of an arrow's page could not go on: {error}");
-    }
+    log_failure("answered", answered);
+    log_failure("gone on with", unsafe { deferral.Complete() });
 }
 
 fn save_to(
@@ -82,8 +80,7 @@ fn save_to(
     follow(args, download, written, desk).or_else(|error| {
         log::warn!("a download of an arrow's page could not begin: {error}");
         desk.has_ended(EndedDownload {
-            from: address_of(download)?,
-            written: Some(written.to_owned()),
+            written: written.to_owned(),
             is_whole: false,
         });
         unsafe { args.SetCancel(true) }
@@ -134,8 +131,7 @@ fn hear_a_change(
     }
     let is_whole = state == COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED;
     desk.has_ended(EndedDownload {
-        from: address_of(download)?,
-        written: Some(written.to_owned()),
+        written: written.to_owned(),
         is_whole,
     });
     if !is_whole {
@@ -143,6 +139,15 @@ fn hear_a_change(
         cancel_for_good(download, listener);
     }
     Ok(())
+}
+
+fn log_failure(
+    done: &str,
+    outcome: Result<()>,
+) {
+    if let Err(error) = outcome {
+        log::warn!("a download of an arrow's page could not be {done}: {error}");
+    }
 }
 
 fn cancel_for_good(

@@ -67,19 +67,7 @@ impl Setup {
         is_whole: bool,
     ) {
         self.downloads.has_ended(&EndedDownload {
-            from: FILE.to_owned(),
-            written: Some(written.to_owned()),
-            is_whole,
-        });
-    }
-
-    fn ends_without_a_name(
-        &self,
-        is_whole: bool,
-    ) {
-        self.downloads.has_ended(&EndedDownload {
-            from: FILE.to_owned(),
-            written: None,
+            written: written.to_owned(),
             is_whole,
         });
     }
@@ -108,7 +96,7 @@ fn given(name: &str) -> SuggestedName {
 
 fn not_saved(name: &str) -> WindowToHost {
     WindowToHost::NotSaved {
-        name: Some(name.to_owned()),
+        name: name.to_owned(),
     }
 }
 
@@ -172,23 +160,6 @@ fn a_double_click_that_makes_a_new_address_is_the_same_file() {
             .begin(OTHER_FILE.to_owned(), &free(suggested), now);
         assert_eq!(begun, None);
         assert_eq!(setup.told(), [], "{again}");
-    }
-}
-
-#[test]
-fn the_same_file_refused_while_it_is_saved_does_not_end_the_first() {
-    for reports in [0, 1] {
-        let mut setup = Setup::new();
-        let now = Instant::now();
-        let written = setup.begin("a.txt", now).unwrap();
-        std::fs::write(&written, "text").unwrap();
-        assert_eq!(setup.begin("a.txt", now), None);
-        for _ in 0..reports {
-            setup.ends_without_a_name(false);
-        }
-        setup.ends_without_a_name(true);
-        assert_eq!(setup.files(), ["a.txt"]);
-        assert_eq!(setup.told(), []);
     }
 }
 
@@ -265,47 +236,10 @@ fn what_is_cut_off_or_given_up_leaves_nothing_and_is_not_told() {
     }
     setup.downloads.was_given_up(&given_up);
     setup.downloads.close();
-    setup.ends(&cut_off, false);
     setup.downloads.cut_off();
     setup.ends(&cut_off, true);
     assert_eq!(setup.begin("c.txt", now + 2 * SECOND), None);
     assert_eq!(setup.files(), Vec::<String>::new());
-    assert_eq!(setup.told(), []);
-}
-
-#[test]
-fn a_failure_that_was_held_is_told_when_the_page_closes() {
-    let mut setup = Setup::new();
-    let now = Instant::now();
-    let written = setup.begin("a.txt", now).unwrap();
-    if cfg!(not(windows)) {
-        std::fs::write(written, "half").unwrap();
-    }
-    assert_eq!(setup.begin("a.txt", now), None);
-    setup.ends_without_a_name(false);
-    assert_eq!(setup.told(), []);
-    setup.downloads.close();
-    setup.downloads.cut_off();
-    assert_eq!(setup.told(), [not_saved("a.txt")]);
-    assert_eq!(setup.files(), Vec::<String>::new());
-    assert_eq!(setup.begin("a.txt", now + SECOND), None);
-}
-
-#[test]
-fn a_failure_of_one_of_two_with_one_address_is_told_without_a_name() {
-    let mut setup = Setup::new();
-    let now = Instant::now();
-    assert!(setup.begin("a.txt", now).is_some());
-    assert_eq!(setup.begin("a.txt", now), None);
-    setup.ends_without_a_name(false);
-    let again = setup.begin("a.txt", now + SECOND).unwrap();
-    setup.ends_without_a_name(false);
-    assert_eq!(setup.told(), [WindowToHost::NotSaved { name: None }]);
-    std::fs::write(again, "text").unwrap();
-    setup.ends_without_a_name(true);
-    setup.downloads.close();
-    setup.downloads.cut_off();
-    assert_eq!(setup.files(), ["a (1).txt"]);
     assert_eq!(setup.told(), []);
 }
 

@@ -82,6 +82,7 @@ impl AppShell {
         if self.resizing.is_some() {
             return;
         }
+        self.look_where_the_keyboard_is(window, cx);
         let keyboard = self.keyboard;
         let zone = self.peek_zone(window, cx);
         self.app.update(cx, |app, cx| {
@@ -94,7 +95,7 @@ impl AppShell {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        self.keyboard = self.keyboard_place(window, cx);
+        self.look_where_the_keyboard_is(window, cx);
         let keyboard = self.keyboard;
         let zone = self.peek_zone(window, cx);
         let at = match is_seen_leaving(window) {
@@ -103,6 +104,16 @@ impl AppShell {
         };
         self.app
             .update(cx, |app, cx| app.keyboard_at(&zone, at, keyboard, cx));
+    }
+
+    fn look_where_the_keyboard_is(
+        &mut self,
+        window: &Window,
+        cx: &App,
+    ) {
+        if !has_an_alert(window.window_handle().window_id(), cx) {
+            self.keyboard = self.keyboard_place(window, cx);
+        }
     }
 
     fn peek_zone(

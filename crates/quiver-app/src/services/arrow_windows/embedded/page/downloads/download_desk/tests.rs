@@ -1,5 +1,6 @@
 use std::sync::mpsc;
 use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
 
 use quiver_arrow_host::WindowToHost;
 use quiver_platform::downloads::DownloadPlaces;
@@ -50,7 +51,7 @@ impl Setup {
         Self {
             folder,
             places,
-            desk: DownloadDesk::of(&work, PageDownloads::of(&work)),
+            desk: DownloadDesk::of(&work),
             files,
             answers: Answers::default(),
             events,
@@ -95,8 +96,7 @@ async fn a_folder_that_answers_nothing_holds_up_no_thread_but_the_one_for_files(
 
     std::fs::write(&written, "text").unwrap();
     setup.desk.has_ended(EndedDownload {
-        from: FILE.to_owned(),
-        written: Some(written),
+        written,
         is_whole: true,
     });
     setup.files.clone().has_done_what_was_posted().await;
@@ -132,4 +132,42 @@ async fn a_download_the_person_gave_up_is_forgotten_and_its_name_is_free() {
     let mut places = setup.places.lock().unwrap();
     let again = places.as_mut().unwrap().promise("a.txt").unwrap();
     assert_eq!(again.written, written);
+}
+
+#[tokio::test]
+async fn what_has_ended_before_the_page_closes_counts_and_what_the_closing_ends_does_not() {
+    let mut setup = Setup::new();
+    let now = Instant::now();
+    for (after, name) in (0..).zip(["whole.txt", "failed.txt", "cut.txt"]) {
+        let suggested = SuggestedName::AsThePageGaveIt(name.to_owned());
+        let from = format!("{FILE}{after}");
+        let begun = now + after * Duration::from_secs(1);
+        setup.desk.begin(from, suggested, begun, |_| {});
+    }
+    setup.files.clone().has_done_what_was_posted().await;
+    let (go_on, waiting) = mpsc::channel::<()>();
+    setup.files.post(move || waiting.recv().unwrap()).unwrap();
+    for (name, is_whole) in [("whole.txt", true), ("failed.txt", false)] {
+        let written = setup.part(name);
+        std::fs::write(&written, "text").unwrap();
+        setup.desk.has_ended(EndedDownload { written, is_whole });
+    }
+    let written = setup.part("cut.txt");
+    std::fs::write(&written, "te").unwrap();
+    setup.desk.close();
+    setup.desk.has_ended(EndedDownload {
+        written,
+        is_whole: false,
+    });
+    drop(CutOff(setup.desk.clone()));
+    go_on.send(()).unwrap();
+    setup.files.clone().has_done_what_was_posted().await;
+
+    let name = "failed.txt".to_owned();
+    let told = [(); 2].map(|()| setup.events.try_recv().unwrap());
+    assert_eq!(told, [WindowToHost::NotSaved { name }, WindowToHost::Gone]);
+    let whole = std::fs::read_to_string(setup.folder.path().join("whole.txt"));
+    assert_eq!(whole.unwrap(), "text");
+    #[cfg(not(windows))]
+    assert_eq!(setup.folder.path().read_dir().unwrap().count(), 1);
 }

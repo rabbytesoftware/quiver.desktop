@@ -1,58 +1,38 @@
-#[cfg(any(test, not(target_os = "macos")))]
 use std::cell::RefCell;
-#[cfg(any(test, not(target_os = "macos")))]
 use std::path::PathBuf;
-#[cfg(any(test, not(target_os = "macos")))]
 use std::rc::Rc;
-#[cfg(any(test, not(target_os = "macos")))]
 use std::sync::Arc;
-#[cfg(any(test, not(target_os = "macos")))]
 use std::time::Instant;
 
-#[cfg(any(test, not(target_os = "macos")))]
 use super::ended_download::EndedDownload;
 use super::page_downloads::PageDownloads;
-#[cfg(any(test, not(target_os = "macos")))]
 use super::suggested_name::SuggestedName;
-#[cfg(any(test, not(target_os = "macos")))]
 use super::unanswered::Unanswered;
 use crate::services::arrow_windows::embedded::files_thread::FilesThread;
 use crate::services::arrow_windows::embedded::page::PageWork;
-#[cfg(any(test, not(target_os = "macos")))]
 use crate::services::arrow_windows::embedded::page_job::PageJob;
-#[cfg(any(test, not(target_os = "macos")))]
 use crate::services::arrow_windows::embedded::thread::PageThread;
 
 #[derive(Clone)]
 pub(in crate::services::arrow_windows::embedded) struct DownloadDesk {
     downloads: PageDownloads,
     files: FilesThread,
-    #[cfg(any(test, not(target_os = "macos")))]
     page: u64,
-    #[cfg(any(test, not(target_os = "macos")))]
     thread: Arc<dyn PageThread>,
-    #[cfg(any(test, not(target_os = "macos")))]
     unanswered: Rc<RefCell<Unanswered>>,
 }
 
 impl DownloadDesk {
-    pub(in super::super) fn of(
-        work: &PageWork,
-        downloads: PageDownloads,
-    ) -> Self {
+    pub(in super::super) fn of(work: &PageWork) -> Self {
         Self {
-            downloads,
+            downloads: PageDownloads::of(work),
             files: work.files.clone(),
-            #[cfg(any(test, not(target_os = "macos")))]
             page: work.id,
-            #[cfg(any(test, not(target_os = "macos")))]
             thread: work.thread.clone(),
-            #[cfg(any(test, not(target_os = "macos")))]
             unanswered: Rc::default(),
         }
     }
 
-    #[cfg(any(test, not(target_os = "macos")))]
     pub fn begin(
         &self,
         from: String,
@@ -74,7 +54,6 @@ impl DownloadDesk {
         }
     }
 
-    #[cfg(any(test, not(target_os = "macos")))]
     pub(in super::super) fn answer(
         &self,
         download: u64,
@@ -86,11 +65,13 @@ impl DownloadDesk {
         }
     }
 
-    #[cfg(any(test, not(target_os = "macos")))]
     pub fn has_ended(
         &self,
         ended: EndedDownload,
     ) {
+        if self.downloads.is_over() {
+            return;
+        }
         self.post(move |downloads| downloads.has_ended(&ended));
     }
 
@@ -104,7 +85,6 @@ impl DownloadDesk {
 
     pub(in super::super) fn close(&self) {
         self.downloads.close();
-        #[cfg(any(test, not(target_os = "macos")))]
         self.refuse_what_waits();
     }
 
@@ -115,7 +95,6 @@ impl DownloadDesk {
         });
     }
 
-    #[cfg(any(test, not(target_os = "macos")))]
     fn refuse_what_waits(&self) {
         let waiting = self.unanswered.borrow_mut().take_all();
         for answer in waiting {

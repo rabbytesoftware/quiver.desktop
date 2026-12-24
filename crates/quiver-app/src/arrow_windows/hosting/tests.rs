@@ -248,7 +248,7 @@ async fn a_file_a_page_could_not_save_is_told_in_its_window(cx: &mut TestAppCont
     let (setup, _) = Setup::opened(cx);
     let alert = cx.update(AlertInHand::install);
     let mut events = setup.windows.subscribe();
-    let name = Some("a.txt".to_owned());
+    let name = "a.txt".to_owned();
     setup.launcher.page_says(WindowToHost::NotSaved { name });
     events.recv().await.unwrap();
     cx.run_until_parked();
@@ -261,8 +261,8 @@ async fn a_file_a_page_could_not_save_is_told_in_its_window(cx: &mut TestAppCont
     assert_eq!(setup.app.read_with(cx, |model, _| model.toast()), None);
 
     cx.update(|cx| OwnWindows::close(cx, GAME));
-    cx.update(|cx| OwnWindows::not_saved(GAME, None, cx));
-    for line in ["Couldn't save a.txt", "Couldn't save a file"] {
+    cx.update(|cx| OwnWindows::not_saved(GAME, "b.txt".to_owned(), cx));
+    for line in ["Couldn't save a.txt", "Couldn't save b.txt"] {
         let toast = setup.app.read_with(cx, |model, _| model.toast());
         assert_eq!(toast, Some((ToastKind::Error, line.into())));
         setup.app.update(cx, |model, cx| model.toast_is_shown(cx));

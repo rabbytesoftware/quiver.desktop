@@ -9,8 +9,6 @@ use quiver_platform::links::LinkRule;
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::ended_download::EndedDownload;
-use super::ends::Ends;
-use super::started_download::StartedDownload;
 use super::suggested_name::SuggestedName;
 use super::turn::Turn;
 use super::under_way::UnderWay;
@@ -19,7 +17,7 @@ use crate::services::arrow_windows::embedded::page::PageWork;
 use crate::services::arrow_windows::embedded::Places;
 
 #[derive(Clone)]
-pub(in crate::services::arrow_windows::embedded) struct PageDownloads {
+pub(super) struct PageDownloads {
     rule: LinkRule,
     pace: Pace,
     places: Places,
@@ -28,7 +26,7 @@ pub(in crate::services::arrow_windows::embedded) struct PageDownloads {
 }
 
 impl PageDownloads {
-    pub(in super::super) fn of(work: &PageWork) -> Self {
+    pub fn of(work: &PageWork) -> Self {
         Self {
             rule: LinkRule::of_page(&work.url),
             pace: Pace::default(),
@@ -44,7 +42,7 @@ impl PageDownloads {
         suggested: &SuggestedName,
         now: Instant,
     ) -> Option<PathBuf> {
-        if self.under_way().is_over() {
+        if self.is_over() {
             return None;
         }
         if !self.rule.may_save(&from) {
@@ -53,7 +51,7 @@ impl PageDownloads {
         }
         let name = self.name_the_page_gave(suggested);
         let turn = Turn {
-            from: from.clone(),
+            from,
             name: DownloadPlaces::file_name(&name),
         };
         if !self.pace.allows(now) {
@@ -64,12 +62,11 @@ impl PageDownloads {
         match self.with_places(|places| places.promise(&name)) {
             Ok(place) => {
                 let written = place.written.clone();
-                self.under_way().begin(StartedDownload { from, place });
+                self.under_way().begin(place);
                 Some(written)
             }
             Err(error) => {
-                self.under_way().refuse(&from);
-                self.has_failed(Some(DownloadPlaces::file_name(&name)), &error);
+                self.has_failed(DownloadPlaces::file_name(&name), &error);
                 None
             }
         }
@@ -79,15 +76,15 @@ impl PageDownloads {
         &self,
         ended: &EndedDownload,
     ) {
-        let ends = self.under_way().end(ended);
-        if let Some(place) = &ends.whole {
-            self.keep(place);
+        let place = self.under_way().take(&ended.written);
+        let Some(place) = place else {
+            return;
+        };
+        if ended.is_whole {
+            return self.keep(&place);
         }
-        self.let_go(&ends);
-    }
-
-    pub(in super::super) fn close(&self) {
-        self.under_way().close();
+        self.discard(&place);
+        self.has_failed(name_of(&place), &ErrorKind::Interrupted.into());
     }
 
     #[cfg(any(test, windows))]
@@ -95,34 +92,29 @@ impl PageDownloads {
         &self,
         written: &Path,
     ) {
-        let place = self.under_way().take_file(written);
+        let place = self.under_way().take(written);
         if let Some(place) = place {
             self.discard(&place);
         }
     }
 
-    pub(super) fn cut_off(&self) {
-        let left = self.under_way().take_what_is_left();
-        self.let_go(&left);
+    pub fn is_over(&self) -> bool {
+        self.under_way().is_over()
     }
 
-    pub(super) fn is_gone(&self) {
-        self.events.send(WindowToHost::Gone).ok();
+    pub fn close(&self) {
+        self.under_way().close();
     }
 
-    fn let_go(
-        &self,
-        ends: &Ends,
-    ) {
-        for place in &ends.discarded {
+    pub fn cut_off(&self) {
+        let left = self.under_way().take_all();
+        for place in &left {
             self.discard(place);
         }
-        for place in &ends.told {
-            self.has_failed(Some(name_of(place)), &ErrorKind::Interrupted.into());
-        }
-        for _ in 0..ends.unnamed {
-            self.has_failed(None, &ErrorKind::Interrupted.into());
-        }
+    }
+
+    pub fn is_gone(&self) {
+        self.events.send(WindowToHost::Gone).ok();
     }
 
     fn name_the_page_gave(
@@ -130,9 +122,9 @@ impl PageDownloads {
         suggested: &SuggestedName,
     ) -> String {
         match suggested {
-            #[cfg(any(test, target_os = "linux"))]
+            #[cfg(any(test, not(windows)))]
             SuggestedName::AsThePageGaveIt(name) => name.clone(),
-            #[cfg(any(test, not(target_os = "linux")))]
+            #[cfg(any(test, windows))]
             SuggestedName::FreeInItsFolder(file) => without_the_number(file, |name| {
                 file.with_file_name(name).exists() || self.under_way().has_a_file_named(name)
             }),
@@ -143,13 +135,12 @@ impl PageDownloads {
         &self,
         turn: Turn,
     ) {
-        self.under_way().refuse(&turn.from);
         if self.under_way().repeats_the_last(&turn) {
             log::warn!("an arrow's page asked for the same file again at once");
             return;
         }
         let error = io::Error::other("another one began less than a second before");
-        self.has_failed(Some(turn.name), &error);
+        self.has_failed(turn.name, &error);
     }
 
     fn keep(
@@ -160,7 +151,7 @@ impl PageDownloads {
             Ok(file) => announce(&file),
             Err(error) => {
                 self.discard(place);
-                self.has_failed(Some(name_of(place)), &error);
+                self.has_failed(name_of(place), &error);
             }
         }
     }
@@ -176,7 +167,7 @@ impl PageDownloads {
 
     fn has_failed(
         &self,
-        name: Option<String>,
+        name: String,
         error: &io::Error,
     ) {
         log::warn!("a download of an arrow's page failed: {error}");
@@ -201,7 +192,7 @@ impl PageDownloads {
     }
 }
 
-#[cfg(any(test, not(target_os = "linux")))]
+#[cfg(any(test, windows))]
 fn without_the_number(
     suggested: &Path,
     is_taken: impl Fn(&str) -> bool,
@@ -213,7 +204,7 @@ fn without_the_number(
         .unwrap_or_else(|| name.to_string())
 }
 
-#[cfg(any(test, not(target_os = "linux")))]
+#[cfg(any(test, windows))]
 fn unnumbered(
     (stem, ending): (&str, &str),
     is_taken: impl Fn(&str) -> bool,
@@ -225,7 +216,7 @@ fn unnumbered(
     was_numbered.then_some(without)
 }
 
-#[cfg(any(test, not(target_os = "linux")))]
+#[cfg(any(test, windows))]
 fn numbered(stem: &str) -> Option<(&str, u32)> {
     let (asked, number) = stem.strip_suffix(')')?.rsplit_once(" (")?;
     let is_written_as_wry_does = number.starts_with(|digit| ('1'..='9').contains(&digit));

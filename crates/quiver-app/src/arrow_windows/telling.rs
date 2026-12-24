@@ -2,26 +2,22 @@ use gpui::{App, Window};
 use quiver_ui::{tell_in_alert, AlertSight};
 
 use super::own_window::OwnWindow;
-use super::unsaved_file::UnsavedFile;
 use super::OwnWindows;
 
 impl OwnWindows {
     pub(super) fn not_saved(
         arrow: &str,
-        name: Option<String>,
+        name: String,
         cx: &mut App,
     ) {
         let line_of = cx.global::<Self>().deps.not_saved_line.clone();
-        let line = line_of(name.as_deref(), cx);
+        let line = line_of(&name, cx);
         let Some(own) = cx.global_mut::<Self>().open.get_mut(arrow) else {
             return tell_in_main(&line, cx);
         };
         let window = own.window;
         let is_telling = own.unsaved.told_now().is_some();
-        own.unsaved.add(UnsavedFile {
-            name,
-            line: line.clone(),
-        });
+        own.unsaved.add(line.clone());
         if is_telling {
             return;
         }

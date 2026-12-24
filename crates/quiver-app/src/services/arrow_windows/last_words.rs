@@ -24,7 +24,7 @@ impl LastWords {
 
     fn tell_not_saved(
         &self,
-        name: Option<String>,
+        name: String,
     ) {
         if let Some(inner) = self.inner.upgrade() {
             inner.not_saved(&self.namespace, name);

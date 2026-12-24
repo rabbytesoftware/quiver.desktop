@@ -277,9 +277,7 @@ async fn a_page_that_ends_is_forgotten_and_told_and_another_can_open() {
 
 #[tokio::test]
 async fn what_a_page_could_not_save_is_told_after_its_window_closed_too() {
-    let not_saved = |name: &str| WindowToHost::NotSaved {
-        name: Some(name.into()),
-    };
+    let not_saved = |name: &str| WindowToHost::NotSaved { name: name.into() };
     let (windows, launcher) = windows();
     let mut events = windows.subscribe();
     open(&windows, CHAT).unwrap();
@@ -292,7 +290,7 @@ async fn what_a_page_could_not_save_is_told_after_its_window_closed_too() {
     for name in ["a.txt", "b.txt"] {
         let told = WindowEvent::NotSaved {
             namespace: CHAT.into(),
-            name: Some(name.into()),
+            name: name.into(),
         };
         assert_eq!(events.recv().await, Some(told));
     }
@@ -309,7 +307,7 @@ async fn what_a_page_could_not_save_is_told_after_its_window_closed_too() {
         },
         WindowEvent::NotSaved {
             namespace: BOARD.into(),
-            name: Some("c.txt".into()),
+            name: "c.txt".into(),
         },
     ] {
         assert_eq!(events.recv().await, Some(told));

@@ -122,13 +122,10 @@ pub(super) fn not_saved_notice(
 
 pub(super) fn not_saved_line(
     app: &Entity<AppModel>,
-    file: Option<&str>,
+    file: &str,
     cx: &App,
 ) -> String {
     let translator = app.read(cx).translator;
-    let Some(file) = file else {
-        return translator.t(arrowapp::A_FILE_NOT_SAVED);
-    };
     let words = Params::new().with("name", file.to_owned());
     translator.t_with(arrowapp::NOT_SAVED, &words)
 }

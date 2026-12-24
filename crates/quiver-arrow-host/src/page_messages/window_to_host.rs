@@ -8,5 +8,5 @@ pub enum WindowToHost {
     Gone,
     ProtocolRequest(ProtocolRequest),
     Shim { json: String },
-    NotSaved { name: Option<String> },
+    NotSaved { name: String },
 }

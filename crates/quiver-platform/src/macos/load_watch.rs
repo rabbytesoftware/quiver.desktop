@@ -1,10 +1,16 @@
+use std::cell::OnceCell;
+
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject, Sel};
 use objc2::{define_class, msg_send, DefinedClass as _, MainThreadOnly};
 use objc2_foundation::{NSError, NSObject, NSObjectProtocol};
-use objc2_web_kit::{WKNavigation, WKNavigationDelegate, WKWebView};
+use objc2_web_kit::{
+    WKDownload, WKNavigation, WKNavigationAction, WKNavigationDelegate, WKNavigationResponse,
+    WKWebView,
+};
 
 use super::load_listener::LoadListener;
+use super::page_saving::{DownloadListener, PageSaving};
 
 pub type Watching = Retained<LoadWatch>;
 
@@ -57,6 +63,16 @@ define_class!(
             }
             (self.ivars().ended)();
         }
+
+        #[unsafe(method(webView:navigationAction:didBecomeDownload:))]
+        fn link_is_saved(&self, _view: &WKWebView, _action: &WKNavigationAction, download: &WKDownload) {
+            self.saves(download);
+        }
+
+        #[unsafe(method(webView:navigationResponse:didBecomeDownload:))]
+        fn answer_is_saved(&self, _view: &WKWebView, _response: &WKNavigationResponse, download: &WKDownload) {
+            self.saves(download);
+        }
     }
 );
 
@@ -69,9 +85,30 @@ impl LoadWatch {
         let watch = Self::alloc(view.mtm()).set_ivars(LoadListener {
             inner,
             ended: Box::new(ended),
+            saving: OnceCell::new(),
         });
         let watch: Retained<Self> = unsafe { msg_send![super(watch), init] };
         unsafe { view.setNavigationDelegate(Some(ProtocolObject::from_ref(&*watch))) };
         Some(watch)
+    }
+
+    pub fn tell_downloads_to(
+        &self,
+        listener: impl DownloadListener + 'static,
+    ) {
+        let saving = PageSaving::heard_by(listener, self.mtm());
+        if self.ivars().saving.set(saving).is_err() {
+            log::warn!("somebody hears the downloads of a page already");
+        }
+    }
+
+    fn saves(
+        &self,
+        download: &WKDownload,
+    ) {
+        match self.ivars().saving.get() {
+            Some(saving) => saving.answers_for(download),
+            None => log::warn!("a page saves something and nobody says where to"),
+        }
     }
 }

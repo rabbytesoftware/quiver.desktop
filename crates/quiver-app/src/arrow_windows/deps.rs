@@ -13,7 +13,7 @@ use crate::services::{ArrowWindows, EmbeddedPages, PagesGone, ParentHandle};
 
 pub type ArrowClosed = Rc<dyn Fn(&str, &mut App)>;
 pub type NotSaved = Rc<dyn Fn(&str, &mut App)>;
-pub type NotSavedLine = Rc<dyn Fn(Option<&str>, &App) -> String>;
+pub type NotSavedLine = Rc<dyn Fn(&str, &App) -> String>;
 pub type NotSavedNotice = Rc<dyn Fn(&str, &App) -> AlertNotice>;
 pub type FindParent = Rc<dyn Fn(&Window, &App) -> Option<ParentHandle>>;
 

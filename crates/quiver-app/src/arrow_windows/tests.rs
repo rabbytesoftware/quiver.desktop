@@ -72,7 +72,7 @@ impl Setup {
                     .then(|| -> PagesGone { Box::pin(std::future::pending()) })
             }),
             not_saved: Rc::new(move |name, _| told.borrow_mut().push(format!("not saved {name}"))),
-            not_saved_line: Rc::new(|file, _| file.unwrap_or("a file").to_owned()),
+            not_saved_line: Rc::new(|file, _| file.to_owned()),
             not_saved_notice: Rc::new(|name, _| notice(name)),
             closed_by_person: Rc::new(move |arrow, _| {
                 stopped.borrow_mut().push(format!("stop {arrow}"))
@@ -122,7 +122,7 @@ impl Setup {
         name: &str,
         cx: &mut TestAppContext,
     ) {
-        let name = Some(name.to_owned());
+        let name = name.to_owned();
         self.page_says(WindowToHost::NotSaved { name }, cx);
     }
 }
@@ -262,7 +262,7 @@ fn what_nobody_has_seen_when_the_window_goes_is_told_in_the_main_window(cx: &mut
     assert_eq!(setup.seen.take(), told);
     assert_eq!(alert.notice(), None);
 
-    cx.update(|cx| OwnWindows::not_saved(DOOM, Some("c.txt".to_owned()), cx));
+    cx.update(|cx| OwnWindows::not_saved(DOOM, "c.txt".to_owned(), cx));
     assert_eq!(setup.seen.take(), ["not saved c.txt"]);
 }
 

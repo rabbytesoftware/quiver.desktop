@@ -7,7 +7,6 @@ mod telling;
 mod testing;
 #[cfg(test)]
 mod tests;
-mod unsaved_file;
 mod unsaved_files;
 mod window_header;
 

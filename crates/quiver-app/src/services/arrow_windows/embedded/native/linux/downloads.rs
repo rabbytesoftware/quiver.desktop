@@ -58,8 +58,7 @@ fn save_to(
     }
     download.cancel();
     desk.has_ended(EndedDownload {
-        from: address_of(download),
-        written: Some(written),
+        written,
         is_whole: false,
     });
 }
@@ -83,8 +82,7 @@ fn hear_its_end(
             return;
         };
         desk.has_ended(EndedDownload {
-            from: address_of(download),
-            written: Some(PathBuf::from(written.as_str())),
+            written: PathBuf::from(written.as_str()),
             is_whole: !has_failed.get(),
         });
     });
