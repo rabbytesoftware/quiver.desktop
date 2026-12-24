@@ -2,8 +2,10 @@ use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
+use gtk::glib;
 use webkit2gtk::{
-    Download, DownloadExt as _, URIRequestExt as _, WebContextExt as _, WebViewExt as _,
+    Download, DownloadError, DownloadExt as _, URIRequestExt as _, WebContextExt as _,
+    WebViewExt as _,
 };
 use wry::{WebView, WebViewExtUnix as _};
 
@@ -27,13 +29,14 @@ fn hear_its_end(
 ) {
     let has_failed = Rc::new(Cell::new(false));
     let failing = Rc::clone(&has_failed);
-    download.connect_failed(move |_, error| {
-        log::warn!("WebKitGTK gave up a download: {error}");
+    download.connect_failed(move |download, error| {
         failing.set(true);
+        if !was_refused(download, error) {
+            log::warn!("WebKitGTK gave up a download: {error}");
+        }
     });
     download.connect_finished(move |download| {
         let Some(written) = download.destination() else {
-            log::warn!("a download of an arrow's page ended before it had a place");
             return;
         };
         downloads.has_ended(&EndedDownload {
@@ -42,6 +45,13 @@ fn hear_its_end(
             is_whole: !has_failed.get(),
         });
     });
+}
+
+fn was_refused(
+    download: &Download,
+    error: &glib::Error,
+) -> bool {
+    download.destination().is_none() && error.matches(DownloadError::CancelledByUser)
 }
 
 fn address_of(download: &Download) -> String {
