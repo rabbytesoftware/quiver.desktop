@@ -1,22 +1,16 @@
-//! The console's state: the buffer, the log cursor, the prompt draft and history. Pure data and the
-//! rules for changing it; a store wraps it where it is wired to the view.
-
 use super::commands::ConsoleCommand;
 use super::entries::{ConsoleEntry, NewEntry, Note, StreamState, Support, Tone};
-use super::frames::LogFrame;
+use super::frames::{LogFrame, LogRecord};
 use super::history::{push_history, step_history, Direction, HistoryCursor};
 use super::ring::append_capped;
 use super::versions::{supports_console, CoreVersions};
 
-/// The most lines kept; the oldest go first. Matches the daemon's own ring.
 pub const BUFFER_CAP: usize = 5000;
-/// The most commands remembered for Up and Down.
 pub const HISTORY_CAP: usize = 200;
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct ConsoleState {
     pub open: bool,
-    /// The connection every field below belongs to.
     pub connection_id: Option<String>,
     pub support: Support,
     pub versions: Option<CoreVersions>,
@@ -25,15 +19,13 @@ pub struct ConsoleState {
     pub stream: StreamState,
     pub entries: Vec<ConsoleEntry>,
     next_id: u64,
-    /// The highest log `seq` shown; the stream resumes after it.
     pub cursor: Option<u64>,
     pub expanded_id: Option<u64>,
-    /// Bumped to bring the log back to its newest line (a command was run).
     pub tail: u64,
+    pub revision: u64,
     pub draft: String,
     pub history: Vec<String>,
     pub history_cursor: HistoryCursor,
-    /// Commands started and not yet finished.
     pub running: usize,
 }
 
@@ -52,6 +44,7 @@ impl Default for ConsoleState {
             cursor: None,
             expanded_id: None,
             tail: 0,
+            revision: 0,
             draft: String::new(),
             history: vec![],
             history_cursor: HistoryCursor::default(),
@@ -71,11 +64,11 @@ fn numbered(
         .collect()
 }
 
-impl ConsoleState {
-    pub fn toggle(&mut self) {
-        self.open = !self.open;
-    }
+fn starts_again(frame: &LogFrame) -> bool {
+    matches!(frame, LogFrame::Ready { reset: true, .. })
+}
 
+impl ConsoleState {
     pub fn set_open(
         &mut self,
         open: bool,
@@ -83,8 +76,6 @@ impl ConsoleState {
         self.open = open;
     }
 
-    /// Starts a clean slate for `connection_id`; a no-op when it is the one already shown. History is the
-    /// user's, not the connection's, so it survives a switch (as do `open`, the ids and the draft's owner).
     pub fn adopt(
         &mut self,
         connection_id: &str,
@@ -96,6 +87,7 @@ impl ConsoleState {
             open: self.open,
             connection_id: Some(connection_id.to_owned()),
             next_id: self.next_id,
+            revision: self.revision + 1,
             history: std::mem::take(&mut self.history),
             ..Self::default()
         };
@@ -128,79 +120,78 @@ impl ConsoleState {
         self.stream = stream;
     }
 
-    /// Folds frames from the log stream into the buffer. Hand it a whole replay, `ready` included, in one
-    /// call: a `ready` that says `reset` (the daemon restarted) discards the daemon lines already held
-    /// before the replay is shown.
     pub fn ingest(
         &mut self,
-        frames: &[LogFrame],
+        frames: Vec<LogFrame>,
     ) {
-        let reset = frames
-            .iter()
-            .any(|f| matches!(f, LogFrame::Ready { reset: true, .. }));
-        let mut cursor = if reset { None } else { self.cursor };
-        let mut added = Vec::new();
-        if reset {
-            added.push(NewEntry::Note {
-                tone: Tone::Info,
-                note: Note::Restarted,
-            });
+        if frames.iter().any(starts_again) {
+            self.forget_the_log();
         }
-        for frame in frames {
-            match frame {
-                // A reconnect replays from the cursor, but a record can still arrive twice (a replay
-                // racing the live feed); the cursor is what makes that harmless.
-                LogFrame::Log(record) => {
-                    if cursor.is_some_and(|c| record.seq <= c) {
-                        continue;
-                    }
-                    cursor = Some(record.seq);
-                    added.push(NewEntry::Log(record.clone()));
-                }
-                // Nothing to show: it only ends the replay, and `reset` was read above.
-                LogFrame::Ready { .. } => {}
-                LogFrame::Raw(text) => added.push(NewEntry::Raw(text.clone())),
-            }
+        let entries = frames
+            .into_iter()
+            .filter_map(|frame| self.entry_of(frame))
+            .collect();
+        self.push(entries);
+    }
+
+    fn forget_the_log(&mut self) {
+        self.entries
+            .retain(|entry| !matches!(entry.body, NewEntry::Log(_)));
+        self.cursor = None;
+        self.expanded_id = None;
+        self.revision += 1;
+        self.push(vec![NewEntry::Note {
+            tone: Tone::Info,
+            note: Note::Restarted,
+        }]);
+    }
+
+    fn entry_of(
+        &mut self,
+        frame: LogFrame,
+    ) -> Option<NewEntry> {
+        match frame {
+            LogFrame::Log(record) => self.unseen(record).map(NewEntry::Log),
+            LogFrame::Ready { .. } => None,
+            LogFrame::Raw(text) => Some(NewEntry::Raw(text)),
         }
-        // A restarted daemon's lines are another process's: keep the user's own commands and what they
-        // printed, drop the old log.
-        let kept: Vec<ConsoleEntry> = if reset {
-            self.entries
-                .iter()
-                .filter(|e| !matches!(e.body, NewEntry::Log(_)))
-                .cloned()
-                .collect()
-        } else {
-            std::mem::take(&mut self.entries)
-        };
-        self.cursor = cursor;
-        if reset {
-            self.expanded_id = None;
+    }
+
+    fn unseen(
+        &mut self,
+        record: LogRecord,
+    ) -> Option<LogRecord> {
+        if self.cursor.is_some_and(|cursor| record.seq <= cursor) {
+            return None;
         }
-        let count = added.len() as u64;
-        self.entries = append_capped(&kept, &numbered(added, self.next_id), BUFFER_CAP);
-        self.next_id += count;
+        self.cursor = Some(record.seq);
+        Some(record)
     }
 
     pub fn push(
         &mut self,
         entries: Vec<NewEntry>,
     ) {
-        if entries.is_empty() {
-            return;
-        }
-        let count = entries.len() as u64;
         let numbered = numbered(entries, self.next_id);
-        self.entries = append_capped(&self.entries, &numbered, BUFFER_CAP);
-        self.next_id += count;
+        self.next_id += numbered.len() as u64;
+        append_capped(&mut self.entries, numbered, BUFFER_CAP);
+    }
+
+    pub fn index_of(
+        &self,
+        id: u64,
+    ) -> Option<usize> {
+        self.entries
+            .binary_search_by_key(&id, |entry| entry.id)
+            .ok()
     }
 
     pub fn clear(&mut self) {
         self.entries.clear();
         self.expanded_id = None;
+        self.revision += 1;
     }
 
-    /// Asks the log to jump to, and keep following, its newest line.
     pub fn follow_tail(&mut self) {
         self.tail += 1;
     }
@@ -209,10 +200,9 @@ impl ConsoleState {
         &mut self,
         id: u64,
     ) {
-        self.expanded_id = if self.expanded_id == Some(id) {
-            None
-        } else {
-            Some(id)
+        self.expanded_id = match self.expanded_id == Some(id) {
+            true => None,
+            false => Some(id),
         };
     }
 
@@ -289,7 +279,7 @@ mod tests {
     #[test]
     fn ingest_advances_the_cursor_and_drops_records_at_or_below_it() {
         let mut s = ConsoleState::default();
-        s.ingest(&[
+        s.ingest(vec![
             record(1),
             record(2),
             LogFrame::Ready {
@@ -298,17 +288,17 @@ mod tests {
             },
         ]);
         assert_eq!((seqs(&s), s.cursor), (vec![1, 2], Some(2)));
-        s.ingest(&[record(2), record(3)]);
+        s.ingest(vec![record(2), record(3)]);
         assert_eq!((seqs(&s), s.cursor), (vec![1, 2, 3], Some(3)));
     }
 
     #[test]
     fn a_reset_discards_the_old_daemons_lines_but_keeps_the_users_own() {
         let mut s = ConsoleState::default();
-        s.ingest(&[record(1), record(2)]);
+        s.ingest(vec![record(1), record(2)]);
         s.push(vec![cmd("arrow list")]);
         s.toggle_expanded(1);
-        s.ingest(&[
+        s.ingest(vec![
             record(1),
             LogFrame::Ready {
                 seq: 1,
@@ -338,7 +328,7 @@ mod tests {
     #[test]
     fn raw_frames_are_shown_as_text() {
         let mut s = ConsoleState::default();
-        s.ingest(&[LogFrame::Raw("odd".into())]);
+        s.ingest(vec![LogFrame::Raw("odd".into())]);
         assert_eq!(s.entries[0].body, NewEntry::Raw("odd".into()));
     }
 
@@ -355,6 +345,8 @@ mod tests {
         );
         s.push(vec![]);
         assert_eq!(s.entries.len(), BUFFER_CAP);
+        assert_eq!(s.index_of((BUFFER_CAP + 11) as u64), Some(BUFFER_CAP - 1));
+        assert_eq!(s.index_of(1), None);
     }
 
     #[test]
@@ -362,7 +354,7 @@ mod tests {
         let mut s = ConsoleState::default();
         s.adopt("local");
         s.set_open(true);
-        s.ingest(&[record(5)]);
+        s.ingest(vec![record(5)]);
         s.remember("arrow list");
         s.set_draft("half typed");
         s.adopt("local");
@@ -415,8 +407,6 @@ mod tests {
         assert!(s.entries.is_empty());
         s.follow_tail();
         assert_eq!(s.tail, 1);
-        s.toggle();
-        assert!(s.open);
         s.run_started();
         s.run_ended();
         s.run_ended();

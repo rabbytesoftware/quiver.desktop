@@ -1,11 +1,14 @@
 use gpui::{KeyBinding, NoAction};
 
 use super::actions::{
-    CloseWindow, Copy, Cut, FocusNext, FocusPage, FocusPrevious, GoBack, GoForward, OpenSettings,
-    Paste, Quit, ReloadPage, SelectAll, ToggleConsole,
+    CancelCommand, CloseConsole, CloseWindow, CompleteCommand, Copy, Cut, FocusNext, FocusPage,
+    FocusPrevious, GoBack, GoForward, NewerCommand, OlderCommand, OpenSettings, Paste, Quit,
+    ReloadPage, SelectAll, ToggleConsole,
 };
 
 pub const ARROW_WINDOW: &str = "ArrowWindow";
+pub const CONSOLE: &str = "Console";
+const CONSOLE_PROMPT: &str = "Console > Input";
 const TEXT_FIELD: &str = "Input";
 const MENU_ONLY: &str = "QuiverPageEdit";
 const WALKING_KEYS: [&str; 2] = ["tab", "shift-tab"];
@@ -19,7 +22,14 @@ const SHELL_KEYS: [&str; 6] = [
 ];
 
 pub(super) fn bindings() -> Vec<KeyBinding> {
-    [shell(), arrow_window(), text_field(), edit_menu()].concat()
+    [
+        shell(),
+        arrow_window(),
+        text_field(),
+        console(),
+        edit_menu(),
+    ]
+    .concat()
 }
 
 fn shell() -> Vec<KeyBinding> {
@@ -54,6 +64,17 @@ fn text_field() -> Vec<KeyBinding> {
     ["alt-left", "alt-right"]
         .map(|keys| KeyBinding::new(keys, NoAction, Some(TEXT_FIELD)))
         .into()
+}
+
+fn console() -> Vec<KeyBinding> {
+    let prompt = Some(CONSOLE_PROMPT);
+    vec![
+        KeyBinding::new("escape", CloseConsole, Some(CONSOLE)),
+        KeyBinding::new("up", OlderCommand, prompt),
+        KeyBinding::new("down", NewerCommand, prompt),
+        KeyBinding::new("tab", CompleteCommand, prompt),
+        KeyBinding::new("ctrl-c", CancelCommand, prompt),
+    ]
 }
 
 fn edit_menu() -> Vec<KeyBinding> {
@@ -122,6 +143,25 @@ mod tests {
             assert_eq!(name(pressed(keys, &contexts)), None, "{keys}");
         }
         assert_eq!(name(pressed("secondary-r", &[ROOT])), None);
+    }
+
+    #[test]
+    fn the_console_s_prompt_has_keys_of_its_own_and_no_other_field_has_them() {
+        let own = [ROOT, CONSOLE, TEXT_FIELD];
+        for (keys, wanted) in [
+            ("escape", CloseConsole.name()),
+            ("up", OlderCommand.name()),
+            ("down", NewerCommand.name()),
+            ("tab", CompleteCommand.name()),
+            ("ctrl-c", CancelCommand.name()),
+        ] {
+            assert_eq!(name(pressed(keys, &own)), Some(wanted), "{keys}");
+            assert_ne!(
+                name(pressed(keys, &[ROOT, TEXT_FIELD])),
+                Some(wanted),
+                "{keys}"
+            );
+        }
     }
 
     #[test]

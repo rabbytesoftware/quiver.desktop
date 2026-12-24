@@ -63,7 +63,7 @@ pub fn seed(model: &AppModel) {
 }
 
 pub fn console_entries() -> Vec<NewEntry> {
-    use quiver_state::console::frames::{field_kind, LogField, LogLevel, LogRecord};
+    use quiver_state::console::{LogField, LogLevel, LogRecord};
     use serde_json::json;
 
     let log = |seq: u64,
@@ -72,28 +72,18 @@ pub fn console_entries() -> Vec<NewEntry> {
                component: &str,
                msg: &str,
                fields: serde_json::Value| {
-        let fields = fields
-            .as_object()
-            .map(|map| {
-                map.iter()
-                    .map(|(key, value)| LogField {
-                        key: key.clone(),
-                        value: match value {
-                            serde_json::Value::String(s) => s.clone(),
-                            other => other.to_string(),
-                        },
-                        kind: field_kind(key, value),
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
+        let field = |(key, value): (&String, &serde_json::Value)| LogField {
+            key: key.clone(),
+            value: value.clone(),
+        };
+        let fields = fields.as_object().into_iter().flatten().map(field);
         NewEntry::Log(LogRecord {
             seq,
             iso: format!("2026-10-11T09:30:{time}Z"),
             level,
             component: component.into(),
             msg: msg.into(),
-            fields,
+            fields: fields.collect(),
         })
     };
     let out = |text: &str| NewEntry::Out {

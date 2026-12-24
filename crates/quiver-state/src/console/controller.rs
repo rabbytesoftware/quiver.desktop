@@ -1,81 +1,24 @@
-//! Everything the console does that is not rendering: noticing whether the daemon has a console, keeping
-//! the log stream open while the console is, and running commands.
-//!
-//! Sans-IO. Each call returns the [`ConsoleEffect`]s the owner must carry out (open a socket, fetch
-//! `/versions`, start a timer, run a command) and the owner reports back what happened. What the user sees
-//! is in the [`ConsoleState`] it owns.
-
 use std::collections::HashMap;
 
 use super::commands::{render_help, ConsoleCommand};
+use super::console_effect::ConsoleEffect;
 use super::entries::{NewEntry, Note, Stream, StreamState, Support, Tone};
 use super::exec::ExecOutput;
 use super::frames::{parse_log_frame, LogFrame};
 use super::state::ConsoleState;
 use super::stream::{LogStream, StreamAction};
+use super::timer_kind::TimerKind;
 use super::versions::CoreVersions;
 
-/// Frames from the stream are folded into the state in batches, not one render each.
 pub const FLUSH_MS: u64 = 50;
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum TimerKind {
-    /// The reconnect backoff.
-    Backoff,
-    /// The batch flush.
-    Flush,
-}
-
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub enum ConsoleEffect {
-    /// Report the answer with `on_versions(epoch, ..)`.
-    FetchVersions {
-        epoch: u64,
-    },
-    /// Report the answer with `on_commands(epoch, .., for_help)`.
-    FetchCommands {
-        epoch: u64,
-        for_help: bool,
-    },
-    /// Report its events with `stream_opened`, `stream_message` and `stream_closed` under `attempt`.
-    OpenStream {
-        path: String,
-        attempt: u64,
-    },
-    /// Close it without reporting the close.
-    CloseStream {
-        attempt: u64,
-    },
-    /// Report the expiry with `timer_elapsed(kind)`.
-    StartTimer {
-        kind: TimerKind,
-        ms: u64,
-    },
-    CancelTimer {
-        kind: TimerKind,
-    },
-    /// Send `line` exactly as typed; report each NDJSON line with `exec_frame(run, ..)`.
-    StartExec {
-        run: u64,
-        line: String,
-    },
-    /// Close the connection, which cancels the command on the daemon.
-    CancelExec {
-        run: u64,
-    },
-}
 
 #[derive(Debug, Default)]
 pub struct ConsoleController {
     pub state: ConsoleState,
     ready: bool,
-    /// Bumped on every connection change, so a slow answer for the previous connection is ignored.
     epoch: u64,
     stream: LogStream,
     queue: Vec<LogFrame>,
-    /// The replay of the connection being made, held back until its `ready`. A `ready` that says `reset`
-    /// means the daemon restarted and the replay replaces what is shown, which cannot be decided until the
-    /// whole replay is in hand. `None` once the replay is over (live frames pass straight through).
     replay: Option<Vec<LogFrame>>,
     flush_pending: bool,
     runs: HashMap<u64, (u64, ExecOutput)>,
@@ -118,8 +61,6 @@ impl ConsoleController {
                     kind: TimerKind::Backoff,
                 }),
                 StreamAction::State(state) => {
-                    // Every new socket begins with a replay -- and its frames can beat `open`, so this
-                    // starts at the attempt, not at the open.
                     match state {
                         StreamState::Connecting | StreamState::Reconnecting => {
                             self.replay = Some(vec![])
@@ -145,7 +86,7 @@ impl ConsoleController {
         }
         if !self.queue.is_empty() {
             let frames = std::mem::take(&mut self.queue);
-            self.state.ingest(&frames);
+            self.state.ingest(frames);
         }
     }
 
@@ -162,11 +103,6 @@ impl ConsoleController {
         fx
     }
 
-    pub fn toggle(&mut self) -> Vec<ConsoleEffect> {
-        self.set_open(!self.state.open)
-    }
-
-    /// The connection or its readiness changed.
     pub fn sync(
         &mut self,
         connection_id: &str,
@@ -193,7 +129,6 @@ impl ConsoleController {
         fx
     }
 
-    /// `None` is a daemon that could not be reached: keep what is known; the next `ready` tries again.
     pub fn on_versions(
         &mut self,
         epoch: u64,
@@ -215,8 +150,6 @@ impl ConsoleController {
         fx
     }
 
-    /// `commands` is `None` when the table could not be had: help and completion are conveniences, the
-    /// console works without them.
     pub fn on_commands(
         &mut self,
         epoch: u64,
@@ -262,8 +195,6 @@ impl ConsoleController {
         if text.is_empty() {
             return fx;
         }
-        // Running a command shows its result: whatever the log was scrolled to, it returns to the newest
-        // line, as a terminal does.
         self.state.follow_tail();
         self.state.remember(text);
         if text == "clear" {
@@ -303,7 +234,6 @@ impl ConsoleController {
         fx
     }
 
-    /// One NDJSON line of a running command. Frames of a cancelled or finished run are dropped.
     pub fn exec_frame(
         &mut self,
         run: u64,
@@ -322,8 +252,6 @@ impl ConsoleController {
         }
     }
 
-    /// The command's connection ended without an `exit` frame: the console never waits on a command that
-    /// is gone.
     pub fn exec_closed(
         &mut self,
         run: u64,
@@ -354,13 +282,7 @@ impl ConsoleController {
         }
     }
 
-    /// The user cancels the commands that are running (Ctrl+C, the Cancel button): their connections are
-    /// closed, which cancels them on the daemon, and `note` (the console's own words) says so. Nothing
-    /// happens when no command runs.
-    pub fn cancel_running(
-        &mut self,
-        note: &str,
-    ) -> Vec<ConsoleEffect> {
+    pub fn cancel_running(&mut self) -> Vec<ConsoleEffect> {
         let mut fx = Vec::new();
         if self.runs.is_empty() {
             return fx;
@@ -368,7 +290,7 @@ impl ConsoleController {
         self.cancel_runs(&mut fx);
         self.state.push(vec![NewEntry::Note {
             tone: Tone::Info,
-            note: Note::Text(note.to_owned()),
+            note: Note::Cancelled,
         }]);
         fx
     }

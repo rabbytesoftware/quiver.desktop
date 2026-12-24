@@ -32,7 +32,6 @@ fn table() -> Vec<ConsoleCommand> {
     ]
 }
 
-/// Carries out the effects the way an owner would, recording what matters.
 #[derive(Default)]
 struct Rig {
     c: ConsoleController,
@@ -81,7 +80,6 @@ impl Rig {
         self.apply(fx);
     }
 
-    /// `/versions` answers, then the command table (when it was asked for).
     fn learn(
         &mut self,
         versions: CoreVersions,

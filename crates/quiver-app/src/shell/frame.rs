@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{
-    div, px, AnyView, Context, DragMoveEvent, KeyDownEvent, MouseDownEvent, MouseUpEvent, Pixels,
-    Window,
+    div, AnyView, Context, Corners, DragMoveEvent, KeyDownEvent, MouseDownEvent, MouseUpEvent,
+    Pixels, Window,
 };
 use quiver_state::i18n::en::sidebar as keys;
 use quiver_state::shell::{KeyboardPlace, SidebarPresence, CARD_INSET};
@@ -27,12 +27,8 @@ pub(super) fn number(length: Pixels) -> f64 {
     f64::from(f32::from(length))
 }
 
-pub fn top_corners(app: &AppModel) -> (Pixels, Pixels) {
-    if app.titlebar_inset() > 0.0 {
-        return (px(0.0), px(0.0));
-    }
-    let corners = page_corners(painted(app.shell.sidebar_side), place_of(app.shell.sidebar));
-    (corners.top_left, corners.top_right)
+pub fn page_card_corners(app: &AppModel) -> Corners<Pixels> {
+    page_corners(painted(app.shell.sidebar_side), place_of(app.shell.sidebar))
 }
 
 impl AppShell {

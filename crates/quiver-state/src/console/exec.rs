@@ -1,10 +1,6 @@
-//! One running console command: turns its NDJSON frames into entries. A line split across frames is
-//! joined, ANSI escapes are stripped, and an unterminated last line is flushed when the command ends.
-
 use super::entries::{NewEntry, Note, Stream, Tone};
 use super::frames::{parse_exec_frame, ExecFrame};
 
-/// Removes `ESC [ <digits ; ?>* <letter>` sequences, and one trailing carriage return.
 fn clean(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
@@ -31,11 +27,9 @@ fn clean(text: &str) -> String {
     out.strip_suffix('\r').map_or(out.clone(), str::to_owned)
 }
 
-/// What a frame did to the run.
 #[derive(Debug, Default, PartialEq)]
 pub struct ExecStep {
     pub entries: Vec<NewEntry>,
-    /// The run is over; the owner stops counting it as running.
     pub ended: bool,
 }
 
@@ -73,7 +67,6 @@ impl ExecOutput {
             .collect()
     }
 
-    /// An unterminated last line is still output.
     pub fn flush(&mut self) -> Vec<NewEntry> {
         let mut out = Vec::new();
         for (stream, pending) in [
@@ -103,15 +96,8 @@ impl ExecOutput {
             note,
         };
         match parse_exec_frame(text) {
-            ExecFrame::Out { stderr, data } => ExecStep {
-                entries: self.lines(
-                    if stderr {
-                        Stream::Stderr
-                    } else {
-                        Stream::Stdout
-                    },
-                    &data,
-                ),
+            ExecFrame::Out { stream, data } => ExecStep {
+                entries: self.lines(stream, &data),
                 ended: false,
             },
             ExecFrame::Exit { code, error } => {
@@ -145,7 +131,6 @@ impl ExecOutput {
         }
     }
 
-    /// The run was cancelled or its connection left: nothing more is shown.
     pub fn abandon(&mut self) {
         self.finished = true;
     }

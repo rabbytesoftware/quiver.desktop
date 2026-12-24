@@ -1,9 +1,7 @@
 use serde_json::Value;
 
-/// The console capability `GET /versions` advertises in `features`.
 pub const CONSOLE_FEATURE: &str = "console.v1";
 
-/// `GET /versions`, as this client reads it. Everything beyond `version` is optional on the wire.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct CoreVersions {
     pub version: String,
@@ -24,7 +22,6 @@ fn text(
         .to_owned()
 }
 
-/// A daemon that predates the console sends no `features`, which reads as none.
 pub fn parse_versions(data: &Value) -> Option<CoreVersions> {
     data.is_object().then(|| CoreVersions {
         version: text(data, "version"),

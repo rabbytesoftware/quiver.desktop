@@ -25,7 +25,7 @@ use crate::window::buttons_of;
 
 use toast::toast;
 
-pub use frame::top_corners;
+pub use frame::page_card_corners;
 pub use window_look::{system_mode, WindowLook};
 
 pub struct AppShell {
