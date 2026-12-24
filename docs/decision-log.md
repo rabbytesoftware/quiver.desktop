@@ -199,8 +199,9 @@ These used to be comments in `quiver-ui`:
   scroll area sets an earlier one aside before its content is laid out and gives it back afterwards: it moves only for
   what stands in it. What is under the pointer moves only when it is cut.
 - **The place in the order of Tab is kept.** A button that is disabled stays in the order, though Tab doesn't stop there.
-  A row of Settings and its page (`KeepsPlace`) take the keyboard when the control that had it has gone, such as a reset
-  that was pressed. GPUI would begin at the top of the window.
+  When the control that had the keyboard has gone, such as a reset that was pressed, the first control left in its row
+  of Settings takes it, or the first one of the page when the row has gone (`KeepsPlace`). Whoever names another place
+  goes first. GPUI would begin at the top of the window.
 - **Dialog width** is in pixels: a percentage width measured a wrapping description as one line and squeezed the
   footer out.
 - **Scrolled content** is at least as wide as its viewport, so a page with one tile does not shrink its headers.

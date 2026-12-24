@@ -111,7 +111,7 @@ fn escape_leaves_every_page_where_it_is(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_keyboard_stays_in_the_row_whose_reset_has_gone(cx: &mut TestAppContext) {
+fn the_control_of_a_row_takes_the_keyboard_when_its_reset_has_gone(cx: &mut TestAppContext) {
     let mut walk = Walk::on(SettingsTab::Engine, cx);
     walk.change_the_config();
     walk.press("settings.search");
@@ -120,6 +120,5 @@ fn the_keyboard_stays_in_the_row_whose_reset_has_gone(cx: &mut TestAppContext) {
     }
     walk.standing_on("settings.engine.port-start.reset");
     walk.reset_the_config();
-    walk.tap("tab");
     walk.standing_on("settings.engine.port-start");
 }

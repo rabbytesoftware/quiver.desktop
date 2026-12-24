@@ -13,7 +13,7 @@ pub trait KeepsPlace: InteractiveElement + Sized {
         cx: &mut App,
     ) -> Self {
         let id = child_id(&id.into(), "place");
-        let place = window.use_keyed_state(id, cx, |window, cx| TabPlace::new(window, cx));
+        let place = window.use_keyed_state(id, cx, TabPlace::new);
         let focus = place.read(cx).focus.clone();
         self.track_focus(&focus).no_pointer_focus()
     }
