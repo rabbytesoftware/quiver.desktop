@@ -63,8 +63,8 @@ are expected as Rust tests over the bridge. The first one, a Core without an app
 `headless_update`.
 
 The chat scenario needs a checkout of quiver.chat, from `QUIVER_CHAT_DEV_PATH` (`../quiver.chat` if unset), with its
-interface built once: `npm ci && npm run build` in its `frontend`. The box has no node. Without it only that scenario
-fails.
+interface built once: `npm ci && npm run build` in its `frontend`. The box has no node. Without the
+checkout compose stops and names the missing folder; without the built interface only that scenario fails.
 
 ## Writing a scenario (`crates/quiver-e2e/tests/`)
 
