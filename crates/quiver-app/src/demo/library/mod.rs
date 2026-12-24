@@ -1,0 +1,84 @@
+mod row;
+mod rows;
+
+use quiver_state::domain::ArrowState;
+use quiver_state::persistence::ArrowCatalogRecord;
+
+use row::Row;
+
+const DEMO_ARROWS: &str = "QUIVER_DEMO_ARROWS";
+
+pub struct DemoLibrary {
+    pub records: Vec<ArrowCatalogRecord>,
+    pub states: Vec<ArrowState>,
+}
+
+fn record_of(row: &Row) -> ArrowCatalogRecord {
+    ArrowCatalogRecord {
+        connection_id: "local".into(),
+        namespace: format!("github.com/rabbyte/{}", row.slug),
+        name: row.name.into(),
+        description: row.description.into(),
+        tags: row.tags.iter().map(|tag| (*tag).into()).collect(),
+        banner: row.banner.then(|| "demo".into()),
+        version: row.version.into(),
+        last_used_at: row.used.map(Into::into),
+        ..ArrowCatalogRecord::default()
+    }
+}
+
+fn generated_record(number: usize) -> ArrowCatalogRecord {
+    ArrowCatalogRecord {
+        connection_id: "local".into(),
+        namespace: format!("github.com/generated/arrow-{number:05}"),
+        name: format!("Generated Arrow {number:05}"),
+        description: format!("Generated library entry number {number} for list measurements."),
+        version: "v1.0.0".into(),
+        ..ArrowCatalogRecord::default()
+    }
+}
+
+pub fn generated_count() -> usize {
+    std::env::var(DEMO_ARROWS)
+        .ok()
+        .and_then(|count| count.parse().ok())
+        .unwrap_or(0)
+}
+
+impl DemoLibrary {
+    pub fn empty() -> Self {
+        Self {
+            records: Vec::new(),
+            states: Vec::new(),
+        }
+    }
+
+    pub fn of_the_boards() -> Self {
+        let rows = rows::rows();
+        Self {
+            records: rows.iter().map(record_of).collect(),
+            states: rows.iter().map(|row| row.state).collect(),
+        }
+    }
+
+    pub fn generated(count: usize) -> Self {
+        Self {
+            records: (0..count).map(generated_record).collect(),
+            states: vec![ArrowState::Ready; count],
+        }
+    }
+
+    pub fn without_spinners(mut self) -> Self {
+        self.states.fill(ArrowState::Ready);
+        self
+    }
+
+    pub fn and(
+        mut self,
+        more: Self,
+    ) -> Self {
+        self.records.extend(more.records);
+        self.states.extend(more.states);
+        self
+    }
+}
