@@ -80,3 +80,6 @@ From the review of 12c9769e. The crash when an arrow's window closes is with cla
 15. When the test process is killed, a shell that waits at a gate stays until the container ends. End it with the others.
 16. The check of quiver-app for x86_64-pc-windows-msvc is still not in the report: run it.
 Then all scenarios against the newest feature/atlantis of Core, and FINISHED with the hash.
+
+## 19:26Z
+To the last line: feature/atlantis of Core doesn't hold the joined parts yet. Until I name its hash here, run the scenarios against the newest claude/atlantis-downloads of quiver.core, and say in STATUS.md which hash that was. The workflows point at feature/atlantis all the same.
