@@ -1,22 +1,7 @@
-use super::library::{filled, BETA};
-use super::*;
+use std::collections::BTreeMap;
 
-fn token_of(
-    arrow: &str,
-    password: &str,
-) -> (SecretName, String) {
-    (secret(arrow, "TOKEN"), password.to_string())
-}
-
-impl Rig {
-    fn save_token(
-        &self,
-        arrow: &str,
-        password: &str,
-    ) -> SaveOutcome {
-        self.saved.save(HOST, arrow, &token(), password).unwrap()
-    }
-}
+use crate::saved_settings::tests::rig::*;
+use crate::saved_settings::{SaveOutcome, Secrets};
 
 #[test]
 fn a_new_secret_waits_until_the_switched_version_has_its_own_account() {

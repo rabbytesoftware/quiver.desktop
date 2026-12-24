@@ -1,15 +1,12 @@
 mod consents;
+mod keychain;
 mod library;
 #[cfg(any(test, feature = "testing"))]
 mod memory_file;
-#[cfg(any(test, feature = "testing"))]
-mod memory_secrets;
 mod moving;
 mod save_outcome;
 mod saved_arrow;
 mod saved_host;
-mod secret_name;
-mod secrets;
 mod sensitive;
 mod settings_file;
 
@@ -17,14 +14,13 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 #[cfg(any(test, feature = "testing"))]
-pub use memory_file::MemorySettingsFile;
+pub use keychain::MemorySecrets;
+pub use keychain::{SecretName, Secrets};
 #[cfg(any(test, feature = "testing"))]
-pub use memory_secrets::MemorySecrets;
+pub use memory_file::MemorySettingsFile;
 pub use save_outcome::SaveOutcome;
 pub use saved_arrow::SavedArrow;
 pub use saved_host::SavedHost;
-pub use secret_name::SecretName;
-pub use secrets::Secrets;
 pub use sensitive::is_sensitive;
 pub use settings_file::SettingsFile;
 

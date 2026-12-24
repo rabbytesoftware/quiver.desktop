@@ -8,11 +8,7 @@ fn is_moving(
     job: &DownloadJob,
     arrow: &str,
 ) -> bool {
-    let has_ended = matches!(
-        job.stage,
-        DownloadStage::Done | DownloadStage::Failed | DownloadStage::Cancelled
-    );
-    job.switch_to.is_some() && job.namespace == arrow && !has_ended
+    job.switch_to.is_some() && job.namespace == arrow && job.stage.is_active()
 }
 
 fn finished_switch(job: &DownloadJob) -> Option<(&str, &str)> {
@@ -179,3 +175,6 @@ impl SavedSettings {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;
