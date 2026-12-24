@@ -133,3 +133,11 @@ Windows comes next; it has motion at 89513f4e in it already.
 
 ## 21:37Z
 J39. For after the merges of console and Settings: on an arrow that is `detached`, a Stop that Core couldn't carry out (the run `_stop` failed, the state is `detached` again) shows nothing new. crates/quiver-state/src/arrow_details/page/notice/mod.rs, `notice`: `has_lost_track` answers before `of_run`, so the line stays "lost track" and the reason in the last return is never told. A failed stop that isn't closed by the person goes before the standing line; closed, the standing line is back. The same for a stop that failed on a row that keeps running. Tests with the last return Core writes for it (docs/spec/runtime.md of Core, "Stop asks once more whose the number is", `ErrNotRecognised`), and the text a person reads names the arrow and that its program couldn't be told for sure.
+
+## 21:42Z
+Windows are ready: claude/atlantis-windows at 198a9091, both reviews agree. Take it after Settings (0be02c42).
+- It has motion at 89513f4e in it since 433347e6, so what is new are its own commits before and after that merge.
+- The ids of windows on X11 are done differently here and in claude/atlantis-e2e: the way of the windows stays.
+- new dependency for building on Windows: `embed-resource`. "Remove from Library" could end Quiver on X11 (`BadWindow`) until now: say in STATUS.md that the scenarios of arrows' windows pass after this merge, arrow_window with its repeats too.
+- `presses.rs`, `style/tab_place`, `surfaces/alerts`: one owner each, as before.
+A few rare mends of windows follow in a later small hash; don't wait for them. claude/atlantis-e2e is named when its whole run is over.
