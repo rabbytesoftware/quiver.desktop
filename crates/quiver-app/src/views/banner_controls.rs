@@ -1,5 +1,6 @@
 use gpui::prelude::*;
 use gpui::{Hsla, SharedString};
+use quiver_state::arrow_details::banner::Action;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
     tooltip, BannerRole, Button, ButtonSize, ButtonTone, Icon, IconButton, IconButtonLook, IconName,
@@ -41,5 +42,17 @@ impl BannerControls {
             .height(self.height)
             .tooltip(tooltip(label.clone()))
             .child(probe(id, Kind::Button, label, true, ""))
+    }
+}
+
+pub fn action_icon(action: &Action) -> Option<IconName> {
+    match action {
+        Action::Install | Action::Reinstall => Some(IconName::DownloadSimple),
+        Action::Update | Action::Switch { .. } => Some(IconName::Update),
+        Action::Restart => Some(IconName::ArrowClockwise),
+        Action::Start => Some(IconName::PlayFill),
+        Action::Stop => Some(IconName::StopFill),
+        Action::AddToLibrary => Some(IconName::Plus),
+        Action::Run(_) => None,
     }
 }

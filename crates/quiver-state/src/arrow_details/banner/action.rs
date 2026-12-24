@@ -32,6 +32,20 @@ impl Action {
         }
     }
 
+    pub fn id(&self) -> &'static str {
+        match self {
+            Self::Install => "install",
+            Self::Reinstall => "reinstall",
+            Self::Update => "update",
+            Self::Switch { .. } => "switch",
+            Self::Start => "start",
+            Self::Stop => "stop",
+            Self::Restart => "restart",
+            Self::AddToLibrary => "add-to-library",
+            Self::Run(_) => "run",
+        }
+    }
+
     pub fn label(
         &self,
         tr: &Translator,

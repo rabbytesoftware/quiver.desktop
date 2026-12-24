@@ -13,7 +13,7 @@ use quiver_ui::{
 };
 
 use crate::model::Route;
-use crate::views::banner_controls::BannerControls;
+use crate::views::banner_controls::{action_icon, BannerControls};
 use crate::views::grid_page::content_width;
 use crate::views::home::HomeView;
 use crate::views::{starting, tiles};
@@ -79,7 +79,7 @@ fn main_button(
     };
     let run = running(view, action, featured);
     controls
-        .labelled(id_of(action), role, icon(action), label)
+        .labelled(id_of(action), role, action_icon(action), label)
         .on_click(move |_, _, cx| run(cx))
 }
 
@@ -93,7 +93,7 @@ fn icon_button(
     let label = action.label(&view.app.read(cx).translator);
     let run = running(view, action, featured);
     let button = controls
-        .icon_only(id_of(action), icon(action)?, label)
+        .icon_only(id_of(action), action_icon(action)?, label)
         .on_click(move |_, _, cx| run(cx));
     Some(button)
 }
@@ -129,30 +129,7 @@ fn running(
 }
 
 fn id_of(action: &Action) -> SharedString {
-    let name = match action {
-        Action::Install => "install",
-        Action::Reinstall => "reinstall",
-        Action::Update => "update",
-        Action::Switch { .. } => "switch",
-        Action::Start => "start",
-        Action::Stop => "stop",
-        Action::Restart => "restart",
-        Action::AddToLibrary => "add-to-library",
-        Action::Run(_) => "run",
-    };
-    format!("{ID}.{name}").into()
-}
-
-fn icon(action: &Action) -> Option<IconName> {
-    match action {
-        Action::Install | Action::Reinstall => Some(IconName::DownloadSimple),
-        Action::Update | Action::Switch { .. } => Some(IconName::Update),
-        Action::Restart => Some(IconName::ArrowClockwise),
-        Action::Start => Some(IconName::PlayFill),
-        Action::Stop => Some(IconName::StopFill),
-        Action::AddToLibrary => Some(IconName::Plus),
-        Action::Run(_) => None,
-    }
+    format!("{ID}.{}", action.id()).into()
 }
 
 #[cfg(test)]
