@@ -141,9 +141,21 @@ Lowest contrast on Windows over pure black and pure white, in steps of 0.05 (a v
 | Manual, every preset that can | muted text 3.8:1 on a row's wash too | 1.00 | 1.00 |
 
 - **Muted text at 0.60 and 0.35** got 1.96:1 in light and 2.28:1 in dark with no colour. So on `Backing::Untinted` the
-  sidebar's muted text is a mix that takes 90% of its main text: at least 4.2:1 in light and 4.0:1 in dark (4.47 and
-  4.26 measured), and at least 4.0:1 and 3.8:1 on a row's wash (4.09 and 3.80 measured), with no colour and in Auto.
-  macOS and Linux keep their muted text.
+  sidebar's muted text is a mix that takes 90% of its main text. macOS and Linux keep their muted text.
+- **See-through ink.** Text and icons have solid colours, with one exception the board gives: a tab of the mode bar that is
+  not picked is the sidebar's text at 70% (`.modes button`). It is under the 3:1 of an icon in the worst case on Windows.
+  The sidebar's old tab strip has it too until the mode bar takes its place. The clear button of the search field only has
+  a see-through ground on hover (12% of the text, `.cb:hover`); its icon is solid.
+
+Lowest contrast of those, with no colour and in Auto over 24 hues. `quiver-theme`'s tests hold the Windows values,
+rounded down to a tenth:
+
+| Text | On | Windows, light | Windows, dark | Linux, light | Linux, dark |
+| --- | --- | --- | --- | --- | --- |
+| Muted | the sidebar | 4.47 | 4.26 | 5.94 | 8.05 |
+| Muted | a row's wash on hover, 8% of the text | 3.96 | 3.66 | 5.07 | 6.68 |
+| A tab not picked, 70% of the text | the mode bar's wash, 7% of the text | 2.93 | 2.80 | 5.62 | 7.39 |
+
 - **Manual at 0.60 and 0.35**, over the 63 presets at strengths 0.3, 0.55 and 0.8 with the sidebar on either side: 37 of
   378 looks in light and 230 of 378 in dark have main text under 4.5:1 (lowest 3.42 and 2.16).
 - **Manual at 1.00** still leaves 1 look in light (4.47) and 36 in dark (lowest 3.58) under 4.5:1. All blend three
@@ -156,7 +168,7 @@ Lowest contrast on Windows over pure black and pure white, in steps of 0.05 (a v
 These used to be comments in `quiver-ui`:
 
 - **Layers.** GPUI aborts the process when a deferred element draws another one, and a dropdown inside a dialog is that.
-  `surfaces/layer.rs` hands a nested layer to the one around it, which draws it after its own content.
+  `surfaces/layers/` hands a nested layer to the one around it, which draws it after its own content.
 - **Dialog width** is in pixels: a percentage width measured a wrapping description as one line and squeezed the footer out.
 - **Scrolled content** is at least as wide as its viewport, so a page with one tile does not shrink its headers.
 - **Letter spacing** does not exist in GPUI. `text/shaped_text.rs` shapes the line and paints every glyph further along.
@@ -171,17 +183,30 @@ These used to be comments in `quiver-ui`:
 A page names its art (`NamedArt` in `quiver-state`), and `ArtCache` answers with a colour:
 
 - **Opened**: an arrow's own page. It is also what a page that names nothing shows, until the next arrow is opened.
-- **Shown**: the featured arrow in Discover, the app a search is inside of, the head of the download queue.
-- **Hue**: a collection's own colour.
+- **Shown**: the featured arrow in Discover, the app a search is inside of, a collection, the head of the download queue.
 - **Nothing**, before any arrow was opened: the board's resting green.
+
+A collection has the colour of its banner's edge, or the hue of its name when it has no banner or could not be read. While it
+is being read the window keeps the colour it has.
 
 An arrow's page reads its art from its own row in the library until its details arrive. A route that names a version
 takes that version's row and no other.
 
 ## 2026-12-23 — Pictures at the pixels they cover
 
-- A drawing is made at most 4096 pixels long, whatever size it says it has. Bitmaps are limited by the `image` crate, which
-  refuses more than 512 MiB.
-- The pictures kept for the screen take at most 128 MiB. Over that, the ones not shown for longest go, also while the
-  window is resized.
+- A drawing is made at most 4096 pixels long, whatever size it says it has. A bitmap may take 128 MiB while it is decoded;
+  one that needs more is not shown.
+- A download stops at 32 MiB. The bytes are counted while they arrive, whatever the header says.
+- The pictures drawn for the screen and the files they came from take at most 128 MiB together. Over that, the ones not
+  used for longest go, also while the window is resized. A file that went is downloaded again when its picture is needed at
+  another size.
+- At most 1024 pictures that failed, and sizes only seen in passing, are remembered. The file of a picture that failed is not
+  kept.
 - A picture that could not be read is not asked for on every frame. It is asked for again when another page is opened.
+
+## 2026-12-23 — The toast
+
+- It comes in as on the board: it fades in and rises 10 pixels in 0.4 s on the board's spring. The board also grows it from
+  96% of its size. GPUI 0.2.2 cannot scale an element, so that part is left out.
+- There is one toast. A new message takes the place of the one shown, without a second entrance, and gets the whole 2.6 s.
+- It is never wider than the window less 20 pixels on each side. A longer message wraps.
