@@ -12,6 +12,27 @@ The frames live in one host mounted above the router, so leaving the page (sideb
 
 Details in the header opens the full arrow details page inside a large dialog. The dialog sits over the app and never unmounts it. Actions inside it (stop, switch selector) work as on the page, and when the arrow stops the view returns to the details page and the dialog goes with it.
 
+## In a window of its own
+
+`OwnWindows::open` opens an arrow in its own window: a header 46 px high and the page under it. Opening it again brings
+the window forward. The close button and Cmd or Ctrl+W do the same thing: the page goes, the window closes and the arrow
+stops. Quitting Quiver, or closing its main window, closes these windows without a Stop.
+
+- **Keys.** The page gets the keyboard when its window opens and each time the window becomes active. On macOS the page
+  sees every key first, and only what it doesn't use, with Cmd or Control, reaches Quiver. On Windows and Linux a page
+  gives nothing back, so a native handler on the webview takes Ctrl+Q, Ctrl+W and Ctrl+R and nothing else.
+- **Links.** Addresses of the arrow itself stay in the page, also when the page asks for a new window. `http`, `https`,
+  `mailto` and `tel` links to anywhere else open in the system's browser. `about:`, `blob:` and `data:` load inside the
+  page and never in a new window. Every other scheme is refused. `quiver-platform::links` has the rule.
+- **Before the page draws.** The window's own colour shows. On macOS the web view stays hidden until its page has
+  finished or failed, and never longer than 3 seconds. On Windows and Linux the web view has that colour until it has
+  finished. After that a page without a background is white, as in a browser.
+- **When nothing answers.** The window's colour for 3 seconds, then the web view as it is, blank. After 300 seconds the
+  handler answers 504 and the page shows "the arrow did not answer in time". A request that is dropped without an answer
+  gets a 500 at once.
+- **On Windows nothing may be painted over the page.** GPUI's picture lies above the web view, which shows only where
+  GPUI paints nothing.
+
 ## Request path
 
 The iframe loads `arrow-app://<host>/`, where the host is `<hex>.localhost`. On Windows, wry rewrites that origin to `http://arrow-app.<hex>.localhost/`, and the app accepts both forms. The `.localhost` suffix is what keeps the Windows origin a secure context: a plain `http://arrow-app.<hex>` origin is not one, and pages there lose `crypto.randomUUID`, `crypto.subtle` and the clipboard API.
@@ -50,7 +71,8 @@ An arrow's page is untrusted. It shares a webview process with the app's own pag
 - **Child frame behaviour differs by engine.** On WKWebView (macOS) iframes get no Tauri IPC or init scripts, and each custom-scheme origin has its own `localStorage`. On WebView2 (Windows) Tauri's init script does run in the iframe: `window.__TAURI_INTERNALS__`, `window.ipc` and `window.chrome.webview` exist there, and the init script logs a `TypeError` about `plugins` to the frame's console. Calling a command from the frame does not execute it, in debug and release builds: an `arrow_ws_open` invoked from the arrow's frame never opened its socket, while the same call from the shell did. That refusal comes from Tauri, not from this app, so the shell still relays everything for the page and never relies on the frame lacking the object. WebKitGTK (Linux) has not been checked.
 - **At most 4 apps are kept alive.** The shell keeps recently used arrow apps mounted and hidden so state survives switching. Opening a fifth drops the least recently used one that is not visible.
 - **At most 8 sockets per arrow.** Further `new WebSocket` calls close at once with code 1006.
-- **Arrow pages can navigate their own frame away.** The sandbox blocks top navigation and popups, but nothing stops a page from navigating its own iframe to an external site, and links are not handed to the system browser. A document that is not the arrow's gets no Tauri IPC, its messages fail the origin check, and the shell stops relaying to it (see Outbound trust). It can not load `quiver://` content: the navigation carries no `Origin` and is refused. One race remains: a `hello` is consumed by the next `load`, so if the arrow's own page navigates its frame away within the grace period (before its own `load` is judged), the foreign document can inherit that trust and keep receiving the host's outbound frames until the frame loads again. Only the arrow's own page can win this race. The foreign document still can not send `hello`, `ws-open`, `ws-send` or `ws-close`, because its inbound messages fail the origin check, and the arrow gains nothing it could not already do by putting the data in the URL it navigates to.
+- **An arrow's page can't leave the arrow.** A link or a redirect of the page itself to another site opens in the system's browser instead. A message from a document that isn't the arrow's is dropped.
+- **Redirects of the arrow's own server.** The handler passes a 3xx answer on as it is, and web engines don't follow a redirect of a custom scheme. A page that sends itself to `http://localhost:<port>` leaves through the browser, because the arrow's address in Quiver is `arrow-app://`.
 
 ## Trying one locally
 

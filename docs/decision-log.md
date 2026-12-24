@@ -44,8 +44,8 @@ it was removed. Arrow apps now render in a wry **child webview** placed over the
   `unimplemented!()`, so the main window's XID is found with x11-dl (the biggest window of this process via
   `_NET_WM_PID`), lazily on the page thread (resolving it during window creation left the first frame
   unpainted). A dedicated `quiver-gtk` thread runs `gtk::init` + `gtk::main`; jobs reach it through a glib channel
-  (deprecated API, `#[allow(deprecated)]` with a comment). On a Wayland session `display::prefer_x11()` drops
-  `WAYLAND_DISPLAY` when `DISPLAY` is set so the app runs through XWayland (a child X window cannot live in a
+  (deprecated API, `#[allow(deprecated)]` with a comment). `display::use_x11()` drops
+  `WAYLAND_DISPLAY` and sets `GDK_BACKEND=x11` so the app runs through XWayland (a child X window cannot live in a
   Wayland surface).
 - **macOS / Windows**: webviews are created on the UI thread from a GPUI foreground task (`thread_ui.rs`) with the
   window's own handle. **Written but never compiled-and-run on those OSes.**
@@ -106,3 +106,44 @@ Asset names stay selectable by `quiver-release`: `Quiver_<v>_<arch>.AppImage`, `
 
 The RFC lists the new bodies directly in `dto/`. With one type in each file that is more than 15 files, so they are in
 `dto/download/`, `dto/extension/` and `dto/methods/`, and each folder's `mod.rs` exports its types.
+
+## 2026-12-23 — The window is see-through as Crowbar's is
+
+- macOS: a transparent window with a `HudWindow` blur view behind GPUI's, from `window-vibrancy`. The view's light or dark
+  is the app's, not the system's. If it can't be made, that is logged and the window works without it.
+- Windows: GPUI's `Blurred`, which adds no tint. Linux: opaque, with the system's frame.
+- Crowbar is on a later GPUI. In 0.2.2 `Blurred` on macOS uses a private call and its own material, so the view is ours.
+- GPUI 0.2.2 on Windows composes its picture above child windows, in an opaque window too. A web page shows only where
+  GPUI paints nothing. If a page can't be seen on a machine, `WANTED` in `window/presenting.rs` is the one switch: it sets
+  `GPUI_DISABLE_DIRECT_COMPOSITION` before GPUI starts and makes every window opaque.
+- The manifest for per-monitor DPI and the current common controls comes from GPUI's default feature `windows-manifest`.
+  A second one in `quiver.rc` would stop the link.
+
+## 2026-12-23 — Pages: hidden until loaded, whole pixels, their own keys
+
+- wry's background colour does nothing on macOS, and a web view is white until it draws. The page lies hidden in a view
+  painted with the window's colour. wry reports the start and the end of a load but no failure, so `LoadWatch` stands in
+  front of wry's navigation delegate, passes everything on, and hears failures and a dead web process as well. A limit of
+  3 seconds covers a load that never ends.
+- wry gives WebKitGTK a colour out of 255 where it wants parts of one, so on Linux the colour is set on the web view
+  directly.
+- A page's edges are rounded in pixels of the screen, each edge on its own, so neighbours share an edge. They are rounded
+  again when the window moves to a screen with another scale.
+- GPUI's view on macOS takes every key of its window. `page_keys` replaces `performKeyEquivalent:` and `keyDown:` on that
+  class once and hands keys to the page while a page has the focus.
+- On Linux the web view is in another X11 client's window and GPUI holds the focus. `quiver-platform::linux` gives the page
+  the X focus and listens for its loss, as Crowbar does. Only pages in their own window take it.
+- A key script in the page was rejected: the page could send the same message and quit Quiver.
+
+## 2026-12-23 — Why the unsafe blocks of the windows are safe
+
+- `macos/host_view.rs`: the pointer is the live window's view, taken on the main thread and retained at once.
+- `macos/page_keys.rs`, `method_swap.rs`: the replacements have the signatures AppKit declares for those two methods, and
+  the old methods stay on the class under the names the replacements call.
+- `macos/load_watch.rs`: wry's delegate is retained as long as the watch. The web view holds its delegate weakly, so the
+  page keeps the watch.
+- `macos/tone.rs`: `wear_menu` needs a pointer to a live `NSMenu`. muda's menu outlives the call.
+- `windows/menu_tone.rs`: entries 135 and 136 of `uxtheme.dll` have no name in the system's headers. tao, the window
+  library of Tauri, uses 135 with the same signature. If either is missing, the menus stay as the system has them.
+- `arrow_windows/embedded/parent.rs`: a raw handle is sent between threads as a number. It is used on the page thread, and
+  its page is gone before its window. On Linux closing waits up to a second for that.
