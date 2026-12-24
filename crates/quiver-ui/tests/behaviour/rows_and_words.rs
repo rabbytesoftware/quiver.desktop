@@ -1,10 +1,10 @@
 use gpui::prelude::*;
 use gpui::{div, px, Context, Modifiers, TestAppContext, Window};
-use quiver_ui::{FilterRow, SectionHeader, UnloadedTile, WordButton};
+use quiver_ui::{FilterRow, IconName, NavRow, SectionHeader, UnloadedTile, WordButton};
 
 use crate::{centre, focus_first, open, tap};
 
-const EVERY: [&str; 4] = ["filter", "word", "unloaded", "link"];
+const EVERY: [&str; 6] = ["filter", "nav", "nav-on", "word", "unloaded", "link"];
 
 #[derive(Default)]
 struct Host {
@@ -18,7 +18,7 @@ impl Render for Host {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let host = cx.entity();
-        let [filter, word, unloaded, link] = EVERY.map(|name| {
+        let [filter, nav, chosen, word, unloaded, link] = EVERY.map(|name| {
             let host = host.clone();
             move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| {
                 host.update(cx, |host, _| host.presses.push(name));
@@ -27,6 +27,8 @@ impl Render for Host {
         div()
             .w(px(400.0))
             .child(FilterRow::new("filter", "game", 12, filter).selected(true))
+            .child(NavRow::new("nav", IconName::Gear, "General", nav))
+            .child(NavRow::new("nav-on", IconName::Cpu, "Engine", chosen).selected(true))
             .child(div().flex().child(WordButton::new("word", "Clear", word)))
             .child(UnloadedTile::new(
                 "unloaded",
