@@ -179,6 +179,11 @@ smallest place around it that is still drawn then holds the keyboard (`TabPlace`
 Tab goes on to its first control. The kit's containers are such places: a card, the buttons of a large card, a list of
 rows, a `ScrollArea` with the body of a page or a dialog, a dialog or sheet itself, and around them all the shell's page.
 Another container becomes one with `keeps_place`. A control that is only disabled keeps the keyboard.
+A place never takes a click: one on its empty space is left to what is around it.
+
+A `RowTree` and a `CardGrid` draw only what is in view, and besides that the row or card with the keyboard, so scrolling
+takes it from nobody (`is_the_holder`). A button that means something else after a press is another control: its id says
+what it does, or its focus goes by its label (`focus_of_meaning`), as on the cards, whose id stays the same.
 
 What borrows the keyboard remembers where it came from with `CameFrom`: the control and the places around it.
 `ModalsInWindow` does so for dialogs, `ToastKeyboard` for a pinned toast. Afterwards the control has the keyboard again

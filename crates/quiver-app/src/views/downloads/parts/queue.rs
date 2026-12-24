@@ -30,10 +30,16 @@ pub(in crate::views::downloads) fn queue(
     let shown = cx.entity();
     let height = |width| Tile::height(width, true);
     let count = page.waiting.len();
-    let grid = CardGrid::new(count, COLUMNS, height, move |index, width, _, cx| {
-        let (card, place) = (&page.waiting[index], places[index].clone());
-        slot(&shown, card, place, width, cx).into_any_element()
-    });
+    let grid = CardGrid::new(
+        "downloads.queue",
+        count,
+        COLUMNS,
+        height,
+        move |index, width, _, cx| {
+            let (card, place) = (&page.waiting[index], places[index].clone());
+            slot(&shown, card, place, width, cx).into_any_element()
+        },
+    );
     Some(div().child(heading(title, None, cx)).child(grid))
 }
 

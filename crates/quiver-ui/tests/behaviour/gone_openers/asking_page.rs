@@ -8,6 +8,7 @@ pub struct AskingPage {
     pub disabled: Option<&'static str>,
     pub open: Vec<&'static str>,
     pub pressed: Vec<&'static str>,
+    pub dialogs_are_in_the_page: bool,
 }
 
 impl AskingPage {
@@ -60,10 +61,14 @@ impl Render for AskingPage {
             .keeps_place("page", window, cx)
             .children(self.button("first", cx))
             .children(row);
-        div()
-            .size_full()
-            .child(page)
-            .child(self.dialog("lower", ["lower first", "lower opener"], cx))
-            .child(self.dialog("upper", ["upper first", "upper last"], cx))
+        let dialogs = [
+            self.dialog("lower", ["lower first", "lower opener"], cx),
+            self.dialog("upper", ["upper first", "upper last"], cx),
+        ];
+        let whole = div().size_full();
+        match self.dialogs_are_in_the_page {
+            true => whole.child(page.children(dialogs)),
+            false => whole.child(page).children(dialogs),
+        }
     }
 }

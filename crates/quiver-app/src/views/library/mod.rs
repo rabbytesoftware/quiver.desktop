@@ -100,6 +100,7 @@ impl LibraryView {
         }
         let model = self.model.clone();
         let cards = Cards {
+            id: SCREEN,
             screen: SCREEN,
             count: model.shown.len(),
             columns: COLUMNS,

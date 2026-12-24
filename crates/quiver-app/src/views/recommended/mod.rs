@@ -93,6 +93,7 @@ impl RecommendedView {
             view.update(cx, |view, cx| view.choose(tag, cx));
         });
         let cards = Cards {
+            id: SCREEN,
             screen: SCREEN,
             count: model.arrows.len(),
             columns: COLUMNS,

@@ -101,6 +101,7 @@ impl Render for CollectionsView {
             PageState::Shown => {
                 let shown = self.page.clone();
                 let cards = Cards {
+                    id: SCREEN,
                     screen: SCREEN,
                     count: shown.cards.len(),
                     columns: COLUMNS,

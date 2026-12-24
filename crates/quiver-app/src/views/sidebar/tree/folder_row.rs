@@ -4,12 +4,13 @@ use quiver_state::i18n::en::sidebar as keys;
 use quiver_state::sidebar::FolderRow;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    Icon, IconName, RowField, RowFold, RowLook, SmallButton, SmallButtonLook, TreeRow,
+    is_the_holder, Icon, IconName, RowField, RowFold, RowLook, SmallButton, SmallButtonLook,
+    TreeRow,
 };
 
 use super::super::menus::MenuSubject;
 use super::super::Sidebar;
-use super::arrow_row::arrow_rows;
+use super::arrow_row::add_arrow_rows;
 use super::folder_naming::FolderNaming;
 use super::rows_in_view::RowsInView;
 use super::Drawn;
@@ -26,10 +27,14 @@ pub(super) fn add_folder_rows(
     folder: &FolderRow,
     cx: &Context<Sidebar>,
 ) {
-    rows.add(1, || vec![folder_row(drawn, folder, cx).into_any_element()]);
+    let row = || vec![folder_row(drawn, folder, cx).into_any_element()];
+    match is_the_holder(&row_id(&folder.id).into(), cx) {
+        true => rows.add_whether_in_view_or_not(1, row),
+        false => rows.add(1, row),
+    }
     let mut inside = rows.inside();
     for arrow in &folder.arrows {
-        inside.add(arrow.rows(), || arrow_rows(drawn, arrow, cx));
+        add_arrow_rows(&mut inside, drawn, arrow, cx);
     }
     let shown = match folder.is_open {
         true => folder.rows_inside(),

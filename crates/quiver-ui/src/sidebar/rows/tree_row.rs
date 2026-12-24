@@ -18,6 +18,7 @@ use crate::style::ids::child_id;
 use crate::style::pressable::ClickFn;
 use crate::style::reveal::revealed;
 use crate::style::tab_place::keeps_place::KeepsPlace;
+use crate::style::tab_place::keyboard_holder::note_the_holder;
 use crate::text::cut_text::CutText;
 
 const HEIGHT: f32 = 36.0;
@@ -200,6 +201,7 @@ impl RenderOnce for TreeRow {
             let ring = FocusRing::around(palette.tint, Radius::ROW, BORDER);
             ring.element().child(revealed)
         });
+        note_the_holder(&self.id, &focus, window, cx);
         let hovered = window.use_keyed_state(child_id(&self.id, "hovered"), cx, |_, _| false);
         let is_reached = *hovered.read(cx) || focus.contains_focused(window, cx);
         let shows_trailing = self.shows_trailing_at_rest() || is_reached;

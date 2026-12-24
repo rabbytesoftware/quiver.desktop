@@ -33,9 +33,15 @@ pub(in crate::views::downloads) fn finished(
     let (shown, clock) = (view.app.clone(), view.clock);
     let height = |width| Tile::height(width, true);
     let count = page.finished.len();
-    let grid = CardGrid::new(count, COLUMNS, height, move |index, width, _, cx| {
-        tile(&page.finished[index], &clock, width, &shown, cx).into_any_element()
-    });
+    let grid = CardGrid::new(
+        "downloads.finished",
+        count,
+        COLUMNS,
+        height,
+        move |index, width, _, cx| {
+            tile(&page.finished[index], &clock, width, &shown, cx).into_any_element()
+        },
+    );
     Some(div().child(heading(title, Some(clear), cx)).child(grid))
 }
 

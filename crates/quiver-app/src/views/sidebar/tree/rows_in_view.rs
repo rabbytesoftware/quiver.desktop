@@ -54,6 +54,16 @@ impl RowsInView {
         self.drawn.extend(draw());
     }
 
+    pub(super) fn add_whether_in_view_or_not(
+        &mut self,
+        count: usize,
+        draw: impl FnOnce() -> Vec<AnyElement>,
+    ) {
+        self.at += count as f32 * TreeRow::PITCH;
+        self.leave_room();
+        self.drawn.extend(draw());
+    }
+
     pub(super) fn add_fold(
         &mut self,
         count: usize,

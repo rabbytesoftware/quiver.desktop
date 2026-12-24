@@ -1,4 +1,4 @@
-use gpui::{App, FocusHandle, WeakEntity, WeakFocusHandle, Window};
+use gpui::{App, Entity, FocusHandle, WeakEntity, WeakFocusHandle, Window};
 
 use crate::style::tab_place::places::places_around;
 use crate::style::tab_place::TabPlace;
@@ -30,17 +30,28 @@ impl CameFrom {
         if self.places.is_empty() {
             return control;
         }
-        let place = self.place(cx)?;
-        let is_there = |control: &FocusHandle| place.contains(control, window);
-        control.filter(is_there).or(Some(place))
+        let place = self.nearest_place(cx)?;
+        let place = place.read(cx);
+        let is_there = |control: &FocusHandle| place.around.contains(control, window);
+        control
+            .filter(is_there)
+            .or_else(|| Some(place.holder.clone()))
     }
 
     pub(crate) fn place(
         &self,
         cx: &App,
     ) -> Option<FocusHandle> {
+        let place = self.nearest_place(cx)?;
+        Some(place.read(cx).holder.clone())
+    }
+
+    fn nearest_place(
+        &self,
+        cx: &App,
+    ) -> Option<Entity<TabPlace>> {
         let mut places = self.places.iter().filter_map(WeakEntity::upgrade);
-        places.find_map(|place| place.read(cx).if_drawn())
+        places.find(|place| place.read(cx).is_drawn)
     }
 
     pub(crate) fn has_the_keyboard(

@@ -5,19 +5,38 @@ use quiver_state::i18n::Params;
 use quiver_state::namespace::bare_namespace;
 use quiver_state::sidebar::ArrowRow;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{RowButton, RowFold, RowLook, TreeRow};
+use quiver_ui::{is_the_holder, RowButton, RowFold, RowLook, TreeRow};
 
 use super::super::menus::MenuSubject;
 use super::super::Sidebar;
 use super::glyph::glyph;
 use super::picture::picture;
+use super::rows_in_view::RowsInView;
 use super::Drawn;
 use crate::model::Route;
 use crate::views::menus::AsksForMenu;
 
 const NAME: &str = "name";
 
-pub(super) fn arrow_rows(
+pub(super) fn add_arrow_rows(
+    rows: &mut RowsInView,
+    drawn: &Drawn<'_>,
+    arrow: &ArrowRow,
+    cx: &Context<Sidebar>,
+) {
+    let draw = || arrow_rows(drawn, arrow, cx);
+    let mut own = std::iter::once(arrow).chain(&arrow.extensions);
+    match own.any(|row| is_the_holder(&row_id(&row.entry.namespace).into(), cx)) {
+        true => rows.add_whether_in_view_or_not(arrow.rows(), draw),
+        false => rows.add(arrow.rows(), draw),
+    }
+}
+
+fn row_id(namespace: &str) -> SharedString {
+    format!("sidebar.row.{namespace}").into()
+}
+
+fn arrow_rows(
     drawn: &Drawn<'_>,
     arrow: &ArrowRow,
     cx: &Context<Sidebar>,
@@ -61,11 +80,7 @@ fn arrow_row(
     };
     let (view, menu_row) = (cx.entity(), arrow.clone());
     let (app, page) = (sidebar.app.clone(), Route::arrow(&entry.namespace));
-    let row = TreeRow::new(
-        SharedString::from(format!("sidebar.row.{}", entry.namespace)),
-        picture(entry),
-        entry.name.clone(),
-    );
+    let row = TreeRow::new(row_id(&entry.namespace), picture(entry), entry.name.clone());
     let row = row
         .look(look)
         .note(note)

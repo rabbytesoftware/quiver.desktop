@@ -15,16 +15,22 @@ const HUE_STEP: f32 = 50.0;
 
 pub(super) fn grid() -> AnyElement {
     let height = |width| Tile::height(width, false);
-    let grid = CardGrid::new(GRID_CARDS, GRID_COLUMNS, height, |index, width, _, _| {
-        let id = gid(format!("g-grid-{index}"));
-        if index + 1 == GRID_CARDS {
-            let (name, failure) = ("ark-survival", "This arrow didn’t load");
-            let tile = UnloadedTile::new(id, width, name, failure, "Try again", |_, _, _| {});
-            return tile.into_any_element();
-        }
-        let art = TileArt::new("Caddy", "rabbytesoftware", "C", index as f32 * HUE_STEP);
-        Tile::new(id, "github.com/rabbytesoftware/caddy", width, art).into_any_element()
-    });
+    let grid = CardGrid::new(
+        "g-grid",
+        GRID_CARDS,
+        GRID_COLUMNS,
+        height,
+        |index, width, _, _| {
+            let id = gid(format!("g-grid-{index}"));
+            if index + 1 == GRID_CARDS {
+                let (name, failure) = ("ark-survival", "This arrow didn’t load");
+                let tile = UnloadedTile::new(id, width, name, failure, "Try again", |_, _, _| {});
+                return tile.into_any_element();
+            }
+            let art = TileArt::new("Caddy", "rabbytesoftware", "C", index as f32 * HUE_STEP);
+            Tile::new(id, "github.com/rabbytesoftware/caddy", width, art).into_any_element()
+        },
+    );
     div().w(px(GRID_WIDTH)).child(grid).into_any_element()
 }
 

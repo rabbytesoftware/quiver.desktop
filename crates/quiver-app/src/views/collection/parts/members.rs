@@ -19,19 +19,25 @@ pub(in crate::views::collection) fn members(
     let title = view.app.read(cx).t(sidebar::ARROWS);
     let (app, id, page) = (view.app.clone(), view.id.clone(), view.page.clone());
     let height = |width| Tile::height(width, false);
-    let grid = CardGrid::new(count, COLUMNS, height, move |index, width, _, cx| {
-        let CollectionPage::Shown { members, .. } = page.as_ref() else {
-            return div().into_any_element();
-        };
-        match &members[index] {
-            MemberCard::Arrow(card) => {
-                tile(SCREEN, card.as_ref().clone(), width, &app, cx).into_any_element()
+    let grid = CardGrid::new(
+        "collection.arrows",
+        count,
+        COLUMNS,
+        height,
+        move |index, width, _, cx| {
+            let CollectionPage::Shown { members, .. } = page.as_ref() else {
+                return div().into_any_element();
+            };
+            match &members[index] {
+                MemberCard::Arrow(card) => {
+                    tile(SCREEN, card.as_ref().clone(), width, &app, cx).into_any_element()
+                }
+                MemberCard::Unresolved { route, name } => {
+                    unresolved(route, name, width, &id, &app, cx).into_any_element()
+                }
             }
-            MemberCard::Unresolved { route, name } => {
-                unresolved(route, name, width, &id, &app, cx).into_any_element()
-            }
-        }
-    });
+        },
+    );
     div()
         .mt(px(ABOVE))
         .child(SectionHeader::new("collection-arrows", title))

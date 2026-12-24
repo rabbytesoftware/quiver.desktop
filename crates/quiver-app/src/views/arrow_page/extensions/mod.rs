@@ -201,6 +201,7 @@ impl Extensions {
     fn cards(&self) -> Option<Cards> {
         let count = self.shelf.cards.len();
         (count > 0).then_some(Cards {
+            id: ID,
             screen: ID,
             count,
             columns: COLUMNS,

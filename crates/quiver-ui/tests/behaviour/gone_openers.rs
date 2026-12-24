@@ -6,7 +6,14 @@ use self::asking_page::AskingPage;
 use crate::{open, tap};
 
 fn on_the_opener(cx: &mut TestAppContext) -> (Entity<AskingPage>, &mut VisualTestContext) {
-    let (page, cx) = open(cx, |_, _| AskingPage::default());
+    on_the_opener_of(AskingPage::default(), cx)
+}
+
+fn on_the_opener_of(
+    page: AskingPage,
+    cx: &mut TestAppContext,
+) -> (Entity<AskingPage>, &mut VisualTestContext) {
+    let (page, cx) = open(cx, |_, _| page);
     cx.update(|window, _| window.activate_window());
     cx.run_until_parked();
     cx.update(|window, _| window.focus_next());
@@ -108,4 +115,26 @@ fn a_disabled_opener_has_the_keyboard_again_when_it_is_enabled(cx: &mut TestAppC
     assert_eq!(pressed_with(&page, cx, ["enter", "enter"]), nothing);
     change(&page, cx, |page| page.disabled = None);
     assert_eq!(pressed_with(&page, cx, ["enter"]), ["opener"]);
+}
+
+#[gpui::test]
+fn a_dialog_in_the_page_leaves_the_place_around_its_opener_too(cx: &mut TestAppContext) {
+    for gone in ["opener", "row"] {
+        let asking = AskingPage {
+            dialogs_are_in_the_page: true,
+            ..AskingPage::default()
+        };
+        let (page, cx) = on_the_opener_of(asking, cx);
+        change(&page, cx, |page| page.open.push("lower"));
+        change(&page, cx, |page| {
+            page.gone.push(gone);
+            page.open.clear();
+        });
+        let next = match gone {
+            "row" => "first",
+            _ => "beside",
+        };
+        let pressed = pressed_with(&page, cx, ["enter", "enter", "tab", "enter"]);
+        assert_eq!(pressed, [next]);
+    }
 }

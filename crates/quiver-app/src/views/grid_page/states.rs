@@ -40,17 +40,23 @@ pub fn placeholders(
     columns: usize,
 ) -> Div {
     let height = |width| Tile::height(width, false);
-    let grid = CardGrid::new(count, columns, height, |_, width, _, cx| {
-        let soft = cx.quiver().palette.soft_strong;
-        let caption = div()
-            .h(px(CAPTION_LINE))
-            .w(px(width * CAPTION_SHARE))
-            .bg(soft);
-        div()
-            .child(div().h(px(width / 2.0)).bg(soft))
-            .child(caption.mt(px(CAPTION_ABOVE)))
-            .into_any_element()
-    });
+    let grid = CardGrid::new(
+        SharedString::from(format!("{screen}.placeholders")),
+        count,
+        columns,
+        height,
+        |_, width, _, cx| {
+            let soft = cx.quiver().palette.soft_strong;
+            let caption = div()
+                .h(px(CAPTION_LINE))
+                .w(px(width * CAPTION_SHARE))
+                .bg(soft);
+            div()
+                .child(div().h(px(width / 2.0)).bg(soft))
+                .child(caption.mt(px(CAPTION_ABOVE)))
+                .into_any_element()
+        },
+    );
     let id = format!("{screen}.skeleton");
     div()
         .relative()

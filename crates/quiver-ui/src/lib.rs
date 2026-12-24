@@ -101,6 +101,8 @@ pub use style::palette::Palette;
 pub use style::quiver_theme::QuiverTheme;
 pub use style::tab_place::came_from::CameFrom;
 pub use style::tab_place::keeps_place::KeepsPlace;
+pub use style::tab_place::kept::Kept;
+pub use style::tab_place::keyboard_holder::is_the_holder;
 pub use style::tint_glide::TintGlide;
 pub use surfaces::alerts::alert_answer::AlertAnswer;
 pub use surfaces::alerts::alert_request::AlertRequest;

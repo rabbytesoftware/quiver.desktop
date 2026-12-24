@@ -19,6 +19,7 @@ use crate::style::ids::child_id;
 use crate::style::pressable::ClickFn;
 use crate::style::reveal::revealed;
 use crate::style::tab_place::keeps_place::KeepsPlace;
+use crate::style::tab_place::keyboard_holder::note_the_holder;
 use crate::tiles::caption_words::CaptionWords;
 use crate::tiles::tile_action::TileAction;
 use crate::tiles::tile_art::TileArt;
@@ -209,6 +210,7 @@ impl RenderOnce for Tile {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let focus = keyed_focus(&self.id, window, cx);
+        note_the_holder(&self.id, &focus, window, cx);
         let hovered = window.use_keyed_state(child_id(&self.id, "hovered"), cx, |_, _| false);
         let is_raised = *hovered.read(cx) || focus.contains_focused(window, cx);
         let lift = lifted(child_id(&self.id, "lift"), is_raised, window, cx);

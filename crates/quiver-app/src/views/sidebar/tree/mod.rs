@@ -15,7 +15,7 @@ use quiver_state::sidebar::SidebarRow;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{Icon, IconName, NoticeRow, RowLook, RowTree, SmallButton, TreeRow};
 
-use self::arrow_row::arrow_rows;
+use self::arrow_row::add_arrow_rows;
 use self::folder_row::add_folder_rows;
 use self::rows_in_view::RowsInView;
 use super::library::Library;
@@ -112,7 +112,7 @@ fn add_rows(
 ) {
     match row {
         SidebarRow::Folder(folder) => add_folder_rows(rows, drawn, folder, cx),
-        SidebarRow::Arrow(arrow) => rows.add(arrow.rows(), || arrow_rows(drawn, arrow, cx)),
+        SidebarRow::Arrow(arrow) => add_arrow_rows(rows, drawn, arrow, cx),
     }
 }
 

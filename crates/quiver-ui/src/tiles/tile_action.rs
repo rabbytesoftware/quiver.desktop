@@ -1,9 +1,7 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{
-    px, App, ClickEvent, Div, ElementId, FocusHandle, FontWeight, SharedString, Stateful, Window,
-};
+use gpui::{px, App, ClickEvent, Div, FocusHandle, FontWeight, SharedString, Stateful, Window};
 use quiver_theme::Radius;
 
 use crate::buttons::icon_button::IconButton;
@@ -12,7 +10,7 @@ use crate::inspect::{probe, Kind};
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
-use crate::style::focus::keyed_focus;
+use crate::style::focus::focus_of_meaning;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable};
 use crate::surfaces::tooltips::tip::tooltip;
@@ -69,8 +67,7 @@ impl RenderOnce for TileAction {
             cx.stop_propagation();
             on_click(event, window, cx);
         };
-        let what_it_does = ElementId::from((ElementId::from(id.clone()), label.clone()));
-        let focus = keyed_focus(&what_it_does, window, cx);
+        let focus = focus_of_meaning(&id.clone().into(), &label, window, cx);
         if let Some(icon) = icon {
             return IconButton::new(id, icon)
                 .look(IconButtonLook::Corner)

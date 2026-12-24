@@ -1,13 +1,17 @@
 pub(crate) mod came_from;
 pub(crate) mod keeps_place;
+pub(crate) mod kept;
+pub(crate) mod keyboard_holder;
+pub(crate) mod place_node;
 pub(crate) mod places;
 
 use gpui::{Context, FocusHandle, FocusOutEvent, Subscription, WeakFocusHandle, Window};
 
-use self::places::register;
+use self::places::{is_a_wider_place, register};
 
 pub struct TabPlace {
-    focus: FocusHandle,
+    around: FocusHandle,
+    holder: FocusHandle,
     is_drawn: bool,
     had_the_keyboard: Option<WeakFocusHandle>,
     _losing: Subscription,
@@ -18,24 +22,20 @@ impl TabPlace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let focus = cx.focus_handle().tab_stop(false);
+        let around = cx.focus_handle();
         register(cx.weak_entity(), window, cx);
-        let losing = cx.on_focus_out(&focus, window, Self::left);
+        let losing = cx.on_focus_out(&around, window, Self::left);
         Self {
-            focus,
+            around,
+            holder: cx.focus_handle().tab_stop(false),
             is_drawn: false,
             had_the_keyboard: None,
             _losing: losing,
         }
     }
 
-    pub(crate) fn if_drawn(&self) -> Option<FocusHandle> {
-        self.is_drawn.then(|| self.focus.clone())
-    }
-
-    pub fn begin_frame(&mut self) -> FocusHandle {
+    pub fn begin_frame(&mut self) {
         self.is_drawn = false;
-        self.focus.clone()
     }
 
     pub fn is_drawn_in(
@@ -59,7 +59,7 @@ impl TabPlace {
         window: &Window,
         cx: &Context<Self>,
     ) {
-        if self.focus.contains_focused(window, cx) {
+        if self.around.contains_focused(window, cx) {
             let focused = window.focused(cx);
             self.had_the_keyboard = focused.map(|focused| focused.downgrade());
         }
@@ -72,7 +72,7 @@ impl TabPlace {
         cx: &mut Context<Self>,
     ) {
         let blurred = event.blurred.upgrade();
-        let is_there = |blurred: &FocusHandle| self.focus.contains(blurred, window);
+        let is_there = |blurred: &FocusHandle| self.around.contains(blurred, window);
         let is_named = window.focused(cx) != blurred;
         if is_named || blurred.as_ref().is_some_and(is_there) {
             return;
@@ -89,12 +89,10 @@ impl TabPlace {
         cx: &mut Context<Self>,
     ) {
         let focused = window.focused(cx);
-        let is_in_a_wider_place = focused
-            .as_ref()
-            .is_some_and(|focused| focused.contains(&self.focus, window));
-        let is_free = focused == blurred || is_in_a_wider_place;
+        let is_wider = |focused: &FocusHandle| is_a_wider_place(focused, &self.around, window, cx);
+        let is_free = focused == blurred || focused.as_ref().is_some_and(is_wider);
         if is_free && self.is_drawn {
-            window.focus(&self.focus);
+            window.focus(&self.holder);
         }
     }
 }

@@ -1,4 +1,7 @@
-use gpui::{point, px, App, BoxShadow, ElementId, FocusHandle, Hsla, InteractiveElement, Window};
+use gpui::{
+    point, px, App, BoxShadow, ElementId, FocusHandle, Hsla, InteractiveElement, SharedString,
+    Window,
+};
 
 pub fn keyed_focus(
     id: &ElementId,
@@ -10,6 +13,16 @@ pub fn keyed_focus(
         .use_keyed_state(key, cx, |_, cx| cx.focus_handle().tab_stop(true))
         .read(cx)
         .clone()
+}
+
+pub(crate) fn focus_of_meaning(
+    id: &ElementId,
+    meaning: &SharedString,
+    window: &mut Window,
+    cx: &mut App,
+) -> FocusHandle {
+    let id = ElementId::from((id.clone(), meaning.clone()));
+    keyed_focus(&id, window, cx)
 }
 
 pub trait FocusableExt: InteractiveElement + Sized {

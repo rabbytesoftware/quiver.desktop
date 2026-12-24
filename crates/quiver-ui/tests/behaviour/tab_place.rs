@@ -1,5 +1,8 @@
 use gpui::prelude::*;
-use gpui::{div, px, Context, Entity, FocusHandle, TestAppContext, VisualTestContext, Window};
+use gpui::{
+    div, point, px, Context, Entity, FocusHandle, Modifiers, TestAppContext, VisualTestContext,
+    Window,
+};
 use quiver_ui::{Button, KeepsPlace};
 
 use crate::{focus_first, open, tap};
@@ -63,12 +66,16 @@ impl Render for Host {
                 .children(beside.map(|beside| beside.disabled(self.is_beside_off)))
                 .children(field)
         });
-        let page = page.unwrap_or_else(div);
-        let page = page
-            .w(px(400.0))
-            .child(first)
-            .children(row.filter(|_| self.gone != "row, though built"))
-            .child(last);
+        let row = row.filter(|_| self.gone != "row, though built");
+        let shown = div().child(first).children(row).child(last);
+        let page = match page {
+            Some(page) => page
+                .w(px(400.0))
+                .h(px(300.0))
+                .child(shown)
+                .into_any_element(),
+            None => shown.w(px(400.0)).into_any_element(),
+        };
         div().track_focus(&self.around).child(page)
     }
 }
@@ -222,4 +229,16 @@ fn what_had_the_keyboard_last_behind_another_window_is_what_counts(cx: &mut Test
         cx.simulate_keystrokes("tab");
         assert_eq!(pressed(&host, cx), Some("last"), "{is_page_first}");
     }
+}
+
+#[gpui::test]
+fn a_click_on_empty_space_is_left_to_what_is_around_the_place(cx: &mut TestAppContext) {
+    let (host, cx) = on_the_second(true, cx);
+    let last = cx.debug_bounds("last").unwrap();
+    let empty = point(px(200.0), px(290.0));
+    assert!(last.bottom() < empty.y);
+    cx.simulate_click(empty, Modifiers::none());
+    cx.run_until_parked();
+    let around = host.read_with(cx, |host, _| host.around.clone());
+    assert!(cx.update(|window, _| around.is_focused(window)));
 }

@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, px, Context, TestAppContext, Window};
+use gpui::{div, point, px, Context, ScrollDelta, ScrollWheelEvent, TestAppContext, Window};
 use quiver_ui::{CardGrid, ScrollArea, Tile, TileArt};
 
 use crate::{focus_first, open};
@@ -25,7 +25,7 @@ impl Render for Host {
         let built = self.built.clone();
         built.borrow_mut().clear();
         let height = |width| Tile::height(width, false);
-        let grid = CardGrid::new(COUNT, COLUMNS, height, move |index, width, _, _| {
+        let grid = CardGrid::new("grid", COUNT, COLUMNS, height, move |index, width, _, _| {
             built.borrow_mut().insert(index);
             let art = TileArt::new("DOOM", "id", "D", 20.0);
             Tile::new(
@@ -64,4 +64,26 @@ fn the_keyboard_walks_down_the_list_and_the_page_follows(cx: &mut TestAppContext
     let built = host.read_with(cx, |host, _| host.built.borrow().clone());
     assert!(built.contains(&40), "{built:?}");
     assert!(!built.contains(&0), "{built:?}");
+}
+
+#[gpui::test]
+fn a_card_that_is_scrolled_out_of_view_keeps_the_keyboard(cx: &mut TestAppContext) {
+    let (host, cx) = open(cx, |_, _| Host::default());
+    cx.update(|window, _| window.activate_window());
+    focus_first(cx);
+    cx.update(|window, _| window.focus_next());
+    cx.run_until_parked();
+    let card = cx.update(|window, cx| window.focused(cx));
+    assert!(card.is_some());
+    for (by, is_beyond) in [(-6000.0, true), (6000.0, false)] {
+        cx.simulate_event(ScrollWheelEvent {
+            position: point(px(500.0), px(300.0)),
+            delta: ScrollDelta::Pixels(point(px(0.0), px(by))),
+            ..ScrollWheelEvent::default()
+        });
+        cx.run_until_parked();
+        let built = host.read_with(cx, |host, _| host.built.borrow().clone());
+        assert_eq!(!built.contains(&(2 * COLUMNS)), is_beyond, "{built:?}");
+        assert_eq!(cx.update(|window, cx| window.focused(cx)), card, "{by}");
+    }
 }
