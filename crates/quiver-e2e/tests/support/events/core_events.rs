@@ -2,7 +2,7 @@ use futures_util::stream::{select_all, SelectAll};
 use futures_util::StreamExt;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::StatusCode;
-use tokio_tungstenite::tungstenite::{Error, Message, Result};
+use tokio_tungstenite::tungstenite::{Error, Message};
 use tokio_tungstenite::{client_async, WebSocketStream};
 
 use crate::support::daemon::Daemon;
@@ -20,7 +20,7 @@ pub struct CoreEvents {
 }
 
 impl CoreEvents {
-    pub async fn of(core: &Daemon) -> Result<Self> {
+    pub async fn of(core: &Daemon) -> Result<Self, Box<Error>> {
         let mut channels = Vec::new();
         for path in CHANNELS {
             match open(core, path).await {
@@ -55,11 +55,12 @@ fn is_unknown(error: &Error) -> bool {
 pub async fn open(
     core: &Daemon,
     path: &str,
-) -> Result<WebSocketStream<Box<dyn Wire>>> {
+) -> Result<WebSocketStream<Box<dyn Wire>>, Box<Error>> {
     let mut request = format!("ws://localhost{path}").into_client_request()?;
     if let Some(bearer) = core.authorization() {
         request.headers_mut().insert("Authorization", bearer);
     }
-    let (channel, _) = client_async(request, core.connect().await?).await?;
+    let connected = core.connect().await.map_err(Error::from)?;
+    let (channel, _) = client_async(request, connected).await?;
     Ok(channel)
 }
