@@ -1,2 +1,2 @@
-WORKING harness
-2026-12-24T16:22:55Z
+WORKING fault found: black window at start on X11
+2026-12-24T16:56:46Z
