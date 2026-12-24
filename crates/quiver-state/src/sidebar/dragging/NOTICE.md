@@ -2,8 +2,8 @@
 
 Copyright (c) the Crowbar authors (https://github.com/char2cs/crowbar)
 
-Licensed under the GNU Affero General Public License, Version 3. Full license text:
-https://github.com/char2cs/crowbar/blob/develop/LICENSE
+Used here under the license of this repository, the GNU General Public License, Version 3, with permission of the
+copyright holder. Full license text: [`LICENSE`](../../../../../LICENSE).
 
 Taken from `app/desktop/crates/sidebar/src/tree/reorder/` of the branch `develop`:
 
