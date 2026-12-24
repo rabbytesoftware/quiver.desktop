@@ -2,9 +2,9 @@ use gpui::TestAppContext;
 use quiver_state::arrow_app::ArrowWindowsState;
 use quiver_state::core_api::Method;
 
-use super::testing::{core_app, wait_for, GAME, START_GAME, STOP_GAME};
+use super::testing::{core_app, press, wait_for, ModalsOf, GAME, START_GAME, STOP_GAME};
 use super::*;
-use crate::views::consent::CONSENT_MODAL;
+use crate::views::consent::{CONFIRM, CONSENT_MODAL};
 
 #[gpui::test]
 async fn a_start_that_needs_consent_asks_and_sends_nothing(cx: &mut TestAppContext) {
@@ -15,6 +15,21 @@ async fn a_start_that_needs_consent_asks_and_sends_nothing(cx: &mut TestAppConte
     app.read_with(cx, |model, _| {
         assert_eq!(model.hosting, ArrowWindowsState::default());
     });
+}
+
+#[gpui::test]
+async fn an_allowed_start_is_sent_and_waits_for_its_window(cx: &mut TestAppContext) {
+    let (app, core) = core_app(cx);
+    cx.update(|cx| run(&app, GAME, ArrowActionKind::Execute, cx));
+    wait_for(&app, cx, |model| model.modals.is_open(CONSENT_MODAL)).await;
+    let shown = app.clone();
+    let (_, window) = cx.add_window_view(move |_, _| ModalsOf(shown));
+    window.run_until_parked();
+    press(window, CONFIRM);
+    core.wait_call(Method::Post, START_GAME).await;
+    let mut waiting = ArrowWindowsState::default();
+    waiting.start_asked(&StartRequest::new("local", GAME, Action::Start));
+    app.read_with(window, |model, _| assert_eq!(model.hosting, waiting));
 }
 
 #[gpui::test]

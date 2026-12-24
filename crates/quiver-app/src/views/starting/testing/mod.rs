@@ -1,10 +1,10 @@
+mod modals_of;
+mod no_release;
+
 use std::sync::Arc;
 
-use async_trait::async_trait;
-use gpui::prelude::*;
-use gpui::{div, Context, Entity, Modifiers, TestAppContext, VisualTestContext, Window};
-use quiver_state::arrow_details::invoke::{OwnRelease, Starts};
-use quiver_state::arrow_details::release_variables::ReleaseFailure;
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+use quiver_state::arrow_details::invoke::Starts;
 use quiver_state::core_api::{CoreApi, FakeCoreApi, Method};
 use quiver_state::saved_settings::in_memory_settings;
 use quiver_theme::gradient::Backing;
@@ -12,7 +12,10 @@ use quiver_theme::{Mode, Tokens};
 use serde_json::json;
 use tokio::sync::mpsc;
 
+use self::no_release::NoRelease;
 use crate::model::AppModel;
+
+pub use self::modals_of::ModalsOf;
 
 pub const GAME: &str = "github.com/acme/game@stable";
 pub const START_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/execute";
@@ -20,18 +23,6 @@ pub const STOP_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/stop"
 pub const UNINSTALL_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/uninstall";
 const GAME_MANIFEST: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable/manifest";
 const ACCEPTED: u16 = 202;
-
-struct NoRelease;
-
-#[async_trait]
-impl OwnRelease for NoRelease {
-    async fn variables(
-        &self,
-        _: Option<&str>,
-    ) -> Result<Vec<(String, String)>, ReleaseFailure> {
-        Ok(Vec::new())
-    }
-}
 
 fn core_with_the_game() -> FakeCoreApi {
     let core = FakeCoreApi::with_examples().unwrap();
@@ -74,19 +65,6 @@ pub fn core_app(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
         AppModel::install(cx, services, true)
     });
     (app, core)
-}
-
-pub struct ModalsOf(pub Entity<AppModel>);
-
-impl Render for ModalsOf {
-    fn render(
-        &mut self,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let modals = &self.0.read(cx).modals;
-        div().size_full().children(modals.views().cloned())
-    }
 }
 
 pub fn press(
