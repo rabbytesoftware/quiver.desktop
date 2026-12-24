@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{hold, SavedHost, SavedSettings, SecretName};
+use super::{SavedHost, SavedSettings};
 use crate::domain::{DownloadJob, DownloadStage};
 use crate::namespace::bare_namespace;
 
@@ -46,8 +46,7 @@ impl SavedSettings {
         arrow: &str,
     ) -> bool {
         let in_file = saved.arrows.get(arrow).is_some_and(|kept| !kept.is_empty());
-        let belongs = |name: &SecretName| name.belongs_to(host, arrow);
-        in_file || self.for_next_run.read(|kept| kept.keys().any(belongs))
+        in_file || self.unsaved.read(|unsaved| unsaved.has(host, arrow))
     }
 
     fn forget_every_version(
@@ -56,7 +55,8 @@ impl SavedSettings {
         bare: &str,
     ) -> crate::Result<()> {
         let is_version = |arrow: &str| bare_namespace(arrow) == bare;
-        self.change_host(host, |saved| {
+        self.change(host, |saved, unsaved| {
+            unsaved.forget(|name| name.host == host && is_version(&name.arrow));
             let (gone, kept) = std::mem::take(&mut saved.arrows)
                 .into_iter()
                 .partition(|(arrow, _)| is_version(arrow));
@@ -66,9 +66,7 @@ impl SavedSettings {
             for arrow in gone.into_values() {
                 saved.discard(host, arrow);
             }
-        })?;
-        self.drop_for_next_run(|name| name.host == host && is_version(&name.arrow));
-        Ok(())
+        })
     }
 
     fn clear_switch<'a>(
@@ -112,7 +110,7 @@ impl SavedSettings {
         let missing = &versions_of(&saved.library, bare) - &there;
         let new = &(&there - &saved.library) - &saved.held;
         match self.clear_switch(host, &missing, &new)? {
-            Some((from, to)) => self.switch_version(host, from, to),
+            Some((from, to)) => self.move_to(host, from, to),
             None => self.hold_what_has_values(host, &missing),
         }
     }
@@ -131,7 +129,7 @@ impl SavedSettings {
         let has_left = saved.library.contains(from) && !library.contains(from);
         let has_values = self.holds(&saved, host, from);
         if is_news && has_left && has_values && library.contains(to) {
-            return self.switch_version(host, from, to);
+            return self.move_to(host, from, to);
         }
         Ok(())
     }
@@ -163,7 +161,6 @@ impl SavedSettings {
         library: &BTreeSet<String>,
         jobs: &[DownloadJob],
     ) -> crate::Result<()> {
-        let _using = hold(&self.using_keychain);
         for job in jobs {
             self.follow_finished(host, library, job)?;
         }

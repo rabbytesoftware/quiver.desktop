@@ -1,84 +1,33 @@
 use std::collections::BTreeMap;
+use std::sync::mpsc;
 
 use crate::saved_settings::tests::rig::*;
 use crate::saved_settings::{SaveOutcome, SavedHost, SavedSettings, Secrets, NOTHING};
+use crate::Error;
 
 #[test]
-fn a_new_secret_waits_until_the_switched_version_has_its_own_account() {
+fn a_new_secret_never_replaces_the_one_a_switch_took_along() {
     let rig = rig();
     rig.fill(GAME, "one");
     rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
     assert_eq!(rig.save_token(GAME, "new"), SaveOutcome::Saved);
     let both = [token_of(NIGHTLY, "one"), token_of(GAME, "new")];
-    assert_eq!(rig.secrets.all(), BTreeMap::from(both));
-    assert_eq!(rig.held(NIGHTLY), filled("one"));
-    assert_eq!(
-        rig.for_run(GAME, &[token()]),
-        Ok(values(&[("TOKEN", "new")]))
-    );
+    assert_eq!(rig.kept_secrets(), BTreeMap::from(both));
 }
 
 #[test]
-fn a_new_secret_is_kept_for_the_next_run_when_the_account_cannot_be_freed() {
-    let rig = rig();
-    rig.fill(GAME, "one");
-    rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
-    rig.secrets.damage(&secret(GAME, "TOKEN"));
-    assert_eq!(rig.save_token(GAME, "new"), SaveOutcome::ForNextRun);
-    let left = BTreeMap::from([token_of(GAME, "one")]);
-    assert_eq!(rig.secrets.all(), left);
-    assert_eq!(
-        rig.for_run(GAME, &[token()]),
-        Ok(values(&[("TOKEN", "new")]))
-    );
-    rig.secrets.accept();
-    rig.saved.settle(HOST);
-    let left = BTreeMap::from([token_of(NIGHTLY, "one")]);
-    assert_eq!(rig.secrets.all(), left);
-    assert_eq!(rig.held(NIGHTLY), filled("one"));
-}
-
-#[test]
-fn a_chain_of_switches_never_writes_over_a_secret_that_still_has_to_move() {
-    let rig = rig();
-    rig.fill(BETA, "one");
-    rig.fill(GAME, "two");
-    rig.saved.move_to(HOST, BETA, NIGHTLY).unwrap();
-    rig.saved.move_to(HOST, GAME, BETA).unwrap();
-    rig.saved.settle(HOST);
-    let both = [token_of(NIGHTLY, "one"), token_of(BETA, "two")];
-    assert_eq!(rig.secrets.all(), BTreeMap::from(both));
-    assert_eq!(rig.held(NIGHTLY), filled("one"));
-    assert_eq!(rig.held(BETA), filled("two"));
-}
-
-#[test]
-fn two_versions_that_traded_places_keep_their_secrets() {
+fn versions_that_traded_places_keep_their_secrets_and_take_new_ones() {
     let rig = rig();
     rig.fill(GAME, "one");
     rig.fill(NIGHTLY, "two");
-    rig.saved.move_to(HOST, GAME, BETA).unwrap();
-    rig.saved.move_to(HOST, NIGHTLY, GAME).unwrap();
-    rig.saved.move_to(HOST, BETA, NIGHTLY).unwrap();
-    rig.saved.settle(HOST);
-    assert_eq!(rig.held(GAME), filled("two"));
-    assert_eq!(rig.held(NIGHTLY), filled("one"));
+    for (from, to) in [(GAME, BETA), (NIGHTLY, GAME), (BETA, NIGHTLY)] {
+        rig.saved.move_to(HOST, from, to).unwrap();
+    }
+    let traded = [token_of(GAME, "two"), token_of(NIGHTLY, "one")];
+    assert_eq!(rig.kept_secrets(), BTreeMap::from(traded));
     assert_eq!(rig.save_token(GAME, "new"), SaveOutcome::Saved);
-    assert_eq!(rig.held(GAME), filled("new"));
-    assert_eq!(rig.held(NIGHTLY), filled("one"));
     let both = [token_of(GAME, "new"), token_of(NIGHTLY, "one")];
-    assert_eq!(rig.secrets.all(), BTreeMap::from(both));
-}
-
-#[test]
-fn a_replaced_secret_goes_when_the_version_leaves_before_the_rename() {
-    let rig = rig();
-    rig.fill(GAME, "one");
-    rig.fill(NIGHTLY, "two");
-    rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
-    rig.saved.forget(HOST, NIGHTLY).unwrap();
-    rig.saved.settle(HOST);
-    assert_eq!(rig.secrets.all(), BTreeMap::new());
+    assert_eq!(rig.kept_secrets(), BTreeMap::from(both));
 }
 
 #[test]
@@ -87,10 +36,10 @@ fn a_replaced_secret_never_stands_in_for_one_that_is_missing() {
     rig.fill(GAME, "one");
     rig.fill(NIGHTLY, "two");
     rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
-    rig.secrets.delete(&secret(GAME, "TOKEN")).unwrap();
-    rig.saved.settle(HOST);
-    assert_eq!(rig.secrets.all(), BTreeMap::new());
+    let account = rig.account(HOST, NIGHTLY);
+    rig.secrets.delete(&account).unwrap();
     assert_eq!(rig.held(NIGHTLY), values(&[("PORT", "1")]));
+    assert_eq!(rig.kept_secrets(), BTreeMap::new());
 }
 
 #[test]
@@ -98,85 +47,161 @@ fn one_damaged_secret_does_not_stop_the_others() {
     let rig = rig();
     rig.fill(GAME, "one");
     rig.fill(OTHER, "two");
-    rig.saved.save(HOST, OTHER, &old_key(), "old").unwrap();
-    rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
-    rig.saved.move_to(HOST, OTHER, UNRELATED).unwrap();
-    rig.secrets.damage(&secret(GAME, "TOKEN"));
-    assert_eq!(rig.save_token(BETA, "new"), SaveOutcome::Saved);
-    rig.saved.save(HOST, UNRELATED, &old_key(), "").unwrap();
-    let left = [
-        token_of(GAME, "one"),
-        token_of(BETA, "new"),
-        token_of(UNRELATED, "two"),
-    ];
-    assert_eq!(rig.secrets.all(), BTreeMap::from(left));
-}
-
-#[test]
-fn a_secret_that_cannot_be_deleted_does_not_stop_the_others() {
-    let rig = rig();
-    for arrow in [GAME, NIGHTLY] {
-        rig.fill(arrow, "one");
-    }
-    rig.secrets.damage(&secret(NIGHTLY, "TOKEN"));
-    for arrow in [GAME, NIGHTLY] {
+    let account = rig.account(HOST, GAME);
+    rig.secrets.damage(&account);
+    for arrow in [GAME, OTHER] {
         rig.saved.forget(HOST, arrow).unwrap();
     }
-    rig.saved.settle(HOST);
-    let left = BTreeMap::from([token_of(NIGHTLY, "one")]);
-    assert_eq!(rig.secrets.all(), left);
+    rig.clean();
+    let damaged = BTreeMap::from([(account, "one".to_string())]);
+    assert_eq!(rig.secrets.all(), damaged);
+    assert_eq!(rig.save_token(GAME, "new"), SaveOutcome::Saved);
+    assert_eq!(rig.held(GAME), values(&[("TOKEN", "new")]));
     rig.secrets.accept();
-    rig.saved.settle(HOST);
-    assert_eq!(rig.secrets.all(), BTreeMap::new());
+    let left = BTreeMap::from([token_of(GAME, "new")]);
+    assert_eq!(rig.kept_secrets(), left);
 }
 
+type Change = fn(&SavedSettings) -> crate::Result<()>;
+
 #[test]
-fn a_secret_cleared_or_removed_during_its_rename_does_not_come_back() {
-    let clear = |saved: &SavedSettings| saved.save_ordinary(&secret(NIGHTLY, "TOKEN"), NOTHING);
-    let remove = |saved: &SavedSettings| saved.forget_version(HOST, NIGHTLY);
-    let changes: [fn(&SavedSettings) -> crate::Result<()>; 2] = [clear, remove];
+fn a_secret_cleared_or_removed_while_it_is_written_does_not_come_back() {
+    let changes: [Change; 3] = [
+        |saved| saved.put(&secret(GAME, "TOKEN"), NOTHING),
+        |saved| saved.forget(HOST, GAME),
+        |saved| saved.keep_library(HOST, &library(&[OTHER]), &[]),
+    ];
     for change in changes {
         let rig = rig();
-        rig.fill(GAME, "one");
-        rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+        rig.read(&[GAME, OTHER], &[]);
+        rig.save_token(GAME, "one");
         let saved = rig.saved.clone();
         rig.secrets.before_next_use(move || change(&saved).unwrap());
-        rig.saved.settle(HOST);
-        assert_eq!(rig.saved.of(HOST, NIGHTLY).keychain, BTreeMap::new());
-        assert_eq!(rig.secrets.all(), BTreeMap::new());
+        rig.save_token(GAME, "new");
+        assert_eq!(rig.held(GAME), BTreeMap::new());
+        assert_eq!(rig.kept_secrets(), BTreeMap::new());
     }
 }
 
 #[test]
-fn a_secret_replaced_during_its_rename_does_not_pass_for_the_new_one() {
+fn of_two_secrets_written_at_once_the_newer_one_stays() {
+    let rig = rig();
+    let saved = rig.saved.clone();
+    let newer = move || {
+        let save = async { saved.store_secret(&secret(GAME, "TOKEN"), "newer").await };
+        tokio::runtime::Handle::current().block_on(save).unwrap();
+    };
+    rig.secrets.before_next_use(newer);
+    rig.save_token(GAME, "older");
+    let left = BTreeMap::from([token_of(GAME, "newer")]);
+    assert_eq!(rig.kept_secrets(), left);
+}
+
+#[test]
+fn a_switch_over_a_secret_that_is_being_written_wins() {
     let rig = rig();
     rig.fill(BETA, "two");
-    rig.fill(GAME, "one");
-    rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
     let saved = rig.saved.clone();
     rig.secrets
-        .before_next_use(move || saved.switch_version(HOST, BETA, NIGHTLY).unwrap());
-    rig.saved.settle(HOST);
-    assert_eq!(rig.held(NIGHTLY), filled("two"));
-    rig.saved.settle(HOST);
-    assert_eq!(rig.held(NIGHTLY), filled("two"));
+        .before_next_use(move || saved.move_to(HOST, BETA, NIGHTLY).unwrap());
+    rig.save_token(NIGHTLY, "one");
     let left = BTreeMap::from([token_of(NIGHTLY, "two")]);
-    assert_eq!(rig.secrets.all(), left);
+    assert_eq!(rig.kept_secrets(), left);
 }
 
 #[test]
 fn an_account_is_on_the_list_to_delete_until_its_secret_is_recorded() {
     let rig = rig();
-    let (file, account) = (rig.file.clone(), secret(GAME, "TOKEN"));
-    let (tell, told) = std::sync::mpsc::channel();
+    let file = rig.file.clone();
+    let (tell, told) = mpsc::channel();
     rig.secrets
         .before_next_use(move || tell.send(file.lock().get(HOST).cloned()).unwrap());
     rig.save_token(GAME, "one");
     let during: SavedHost = serde_json::from_value(told.recv().unwrap().unwrap()).unwrap();
     let expected = SavedHost {
-        to_delete: [account].into(),
+        to_delete: [rig.account(HOST, GAME)].into(),
         ..SavedHost::default()
     };
     assert_eq!(during, expected);
     assert_eq!(rig.saved.read_host(HOST).unwrap().to_delete, [].into());
+}
+
+#[test]
+fn a_clean_up_leaves_an_account_alone_while_it_is_written() {
+    let rig = rig();
+    let saved = rig.saved.clone();
+    let (tell, told) = mpsc::channel();
+    rig.secrets.before_next_use(move || {
+        saved.forget(HOST, GAME).unwrap();
+        saved.delete_unused(HOST);
+        let listed = saved.read_host(HOST).unwrap().to_delete;
+        tell.send(listed.len()).unwrap();
+    });
+    rig.save_token(GAME, "one");
+    assert_eq!(told.recv(), Ok(1));
+    assert_eq!(rig.kept_secrets(), BTreeMap::new());
+}
+
+#[test]
+fn a_run_has_the_value_that_is_still_being_written() {
+    let rig = rig();
+    let (saved, name) = (rig.saved.clone(), secret(GAME, "TOKEN"));
+    let (tell, told) = mpsc::channel();
+    rig.secrets.before_next_use(move || {
+        let variables = [token()];
+        let values = saved.values_for_run(HOST, GAME, &variables);
+        let values = tokio::runtime::Handle::current().block_on(values);
+        tell.send((values, saved.is_for_next_run(&name))).unwrap();
+    });
+    rig.save_token(GAME, "one");
+    let expected = (Ok(values(&[("TOKEN", "one")])), false);
+    assert_eq!(told.recv(), Ok(expected));
+}
+
+#[test]
+fn two_runs_that_need_the_same_secret_ask_for_it_once() {
+    let rig = rig();
+    rig.fill(GAME, "one");
+    let before = rig.secrets.reads();
+    let (go, wait_go) = mpsc::channel::<()>();
+    rig.secrets.before_next_use(move || wait_go.recv().unwrap());
+    let variables = [port(), token()];
+    let run = || rig.saved.values_for_run(HOST, GAME, &variables);
+    let answers = rig.wait(async { tokio::join!(run(), run(), async { go.send(()).unwrap() }) });
+    assert_eq!(
+        (answers.0, answers.1),
+        (Ok(filled("one")), Ok(filled("one")))
+    );
+    assert_eq!(rig.secrets.reads(), before + 1);
+}
+
+#[test]
+fn a_run_has_the_secret_that_was_typed_while_it_waited_for_the_old_one() {
+    let rig = rig();
+    rig.fill(GAME, "one");
+    let saved = rig.saved.clone();
+    rig.secrets.before_next_use(move || {
+        let save = async { saved.store_secret(&secret(GAME, "TOKEN"), "new").await };
+        tokio::runtime::Handle::current().block_on(save).unwrap();
+    });
+    assert_eq!(rig.held(GAME), filled("new"));
+}
+
+#[test]
+fn an_old_secret_stays_until_the_file_names_the_new_one() {
+    let rig = rig();
+    rig.save_token(GAME, "one");
+    let before = rig.file.lock().clone();
+    let file = rig.file.clone();
+    rig.secrets.before_next_use(move || {
+        file.lock().insert(HOST.into(), "broken".into());
+    });
+    let answer = rig.save(&token(), "new");
+    assert!(matches!(answer, Err(Error::SettingsFile(_))));
+    assert!(rig.saved.is_for_next_run(&secret(GAME, "TOKEN")));
+    rig.clean();
+    assert_eq!(rig.secrets.all().len(), 2);
+    *rig.file.lock() = before;
+    let old = rig.secrets.get(&rig.account(HOST, GAME));
+    assert_eq!(old, Ok(Some("one".into())));
 }

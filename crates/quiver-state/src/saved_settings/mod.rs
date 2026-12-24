@@ -1,19 +1,20 @@
 mod consents;
-mod in_order;
 mod keychain;
 mod library;
 #[cfg(any(test, feature = "testing"))]
 mod memory_file;
 mod moving;
 mod removed_host;
+mod run_plan;
 mod save_outcome;
 mod saved_arrow;
 mod saved_host;
 mod sensitive;
 mod settings_file;
+mod unsaved_value;
+mod unsaved_values;
 mod writing;
 
-use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 #[cfg(any(test, feature = "testing"))]
@@ -26,8 +27,9 @@ pub use saved_arrow::SavedArrow;
 pub use saved_host::SavedHost;
 pub use sensitive::is_sensitive;
 pub use settings_file::SettingsFile;
+pub use unsaved_values::UnsavedValues;
 
-use self::in_order::WorkQueue;
+use self::keychain::{CleaningQueue, Readings};
 use self::writing::Writing;
 use crate::arrow_details::variable_form::validate;
 use crate::domain::ArrowVariable;
@@ -41,9 +43,9 @@ pub struct SavedSettings {
     file: Arc<dyn SettingsFile>,
     secrets: Arc<dyn Secrets>,
     writing: Arc<Mutex<Writing>>,
-    using_keychain: Arc<Mutex<()>>,
-    for_next_run: Store<BTreeMap<SecretName, String>>,
-    queue: WorkQueue,
+    unsaved: Store<UnsavedValues>,
+    readings: Readings,
+    cleaning: CleaningQueue,
 }
 
 #[cfg(any(test, feature = "testing"))]
@@ -67,14 +69,14 @@ impl SavedSettings {
             file,
             secrets,
             writing: Arc::default(),
-            using_keychain: Arc::default(),
-            for_next_run: Store::default(),
-            queue: WorkQueue::default(),
+            unsaved: Store::default(),
+            readings: Readings::default(),
+            cleaning: CleaningQueue::default(),
         }
     }
 
-    pub fn store(&self) -> &Store<BTreeMap<SecretName, String>> {
-        &self.for_next_run
+    pub fn store(&self) -> &Store<UnsavedValues> {
+        &self.unsaved
     }
 
     fn read_host(
@@ -104,18 +106,40 @@ impl SavedSettings {
         &self,
         _writing: &MutexGuard<'_, Writing>,
         host: &str,
-        change: impl FnOnce(&mut SavedHost),
+        change: impl FnOnce(&mut SavedHost, &mut UnsavedValues),
     ) -> crate::Result<()> {
-        let before = self.read_host(host)?;
-        let mut after = before.clone();
-        change(&mut after);
-        after.arrows.retain(|_, arrow| !arrow.is_empty());
-        if after == before {
+        let before = (self.read_host(host)?, self.unsaved.snapshot());
+        let (mut saved, mut unsaved) = before.clone();
+        change(&mut saved, &mut unsaved);
+        saved.arrows.retain(|_, arrow| !arrow.is_empty());
+        if saved == before.0 && unsaved == before.1 {
             return Ok(());
         }
-        self.write_host(host, after)?;
-        self.for_next_run.notify();
+        if saved != before.0 {
+            self.write_host(host, saved)?;
+        }
+        self.unsaved.set(unsaved);
         Ok(())
+    }
+
+    fn change_if_listed(
+        &self,
+        writing: &MutexGuard<'_, Writing>,
+        host: &str,
+        change: impl FnOnce(&mut SavedHost, &mut UnsavedValues),
+    ) -> crate::Result<()> {
+        match writing.removed_hosts.contains(host) {
+            true => Err(Error::HostChanged),
+            false => self.apply(writing, host, change),
+        }
+    }
+
+    fn change(
+        &self,
+        host: &str,
+        change: impl FnOnce(&mut SavedHost, &mut UnsavedValues),
+    ) -> crate::Result<()> {
+        self.change_if_listed(&hold(&self.writing), host, change)
     }
 
     fn change_host(
@@ -123,11 +147,7 @@ impl SavedSettings {
         host: &str,
         change: impl FnOnce(&mut SavedHost),
     ) -> crate::Result<()> {
-        let writing = hold(&self.writing);
-        if writing.removed_hosts.contains(host) {
-            return Err(Error::HostChanged);
-        }
-        self.apply(&writing, host, change)
+        self.change(host, |saved, _| change(saved))
     }
 
     fn change_arrow(
@@ -155,7 +175,18 @@ impl SavedSettings {
         }
     }
 
-    pub fn save(
+    fn put(
+        &self,
+        name: &SecretName,
+        value: &str,
+    ) -> crate::Result<()> {
+        self.change(&name.host, |saved, unsaved| {
+            unsaved.remove(name);
+            saved.put(name, value);
+        })
+    }
+
+    pub async fn save(
         &self,
         host: &str,
         arrow: &str,
@@ -167,45 +198,11 @@ impl SavedSettings {
         }
         let name = SecretName::new(host, arrow, &variable.name);
         if is_sensitive(variable) && !value.is_empty() {
-            return self.save_sensitive(&name, value);
+            return self.store_secret(&name, value).await;
         }
-        let using = is_sensitive(variable).then(|| hold(&self.using_keychain));
-        self.save_ordinary(&name, value)?;
-        self.drop_for_next_run(|kept| *kept == name);
-        drop(using);
-        self.settle(host);
+        self.put(&name, value)?;
+        drop(self.clean_up(host));
         Ok(SaveOutcome::Saved)
-    }
-
-    pub(super) fn save_ordinary(
-        &self,
-        name: &SecretName,
-        value: &str,
-    ) -> crate::Result<()> {
-        self.change_host(&name.host, |saved| saved.put(name, value))
-    }
-
-    pub fn values_for_run(
-        &self,
-        host: &str,
-        arrow: &str,
-        variables: &[ArrowVariable],
-    ) -> crate::Result<BTreeMap<String, String>> {
-        self.fit(host, arrow, variables)?;
-        self.protect(host, arrow, variables)?;
-        let _using = hold(&self.using_keychain);
-        let saved = self
-            .read_host(host)?
-            .arrows
-            .remove(arrow)
-            .unwrap_or_default();
-        let mut values = self.sensitive_values(host, arrow, &saved, variables)?;
-        let ordinary = variables
-            .iter()
-            .filter_map(|variable| saved.values.get_key_value(&variable.name))
-            .map(|(name, value)| (name.clone(), value.clone()));
-        values.extend(ordinary);
-        Ok(values)
     }
 }
 

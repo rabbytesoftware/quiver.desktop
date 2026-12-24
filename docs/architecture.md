@@ -127,19 +127,21 @@ queue, says what happened to an arrow that was in it and is missing now:
 A `removed` message deletes at once. Values of an arrow that was never in the library stay, because they can be filled
 in before it is added.
 
-After a switch, the file names the account a secret still has. The secret gets its new account at the next chance, so a
-locked keychain never loses it. No secret is written to an account that another version still uses:
+Every sensitive value is written to a new account, with a name that is never used again, and the file says which account
+belongs to which arrow. So a switch or a removal only changes the file, at once, and never waits for the keychain:
 
-- Every rename and every deletion is tried on its own. One that fails waits for the next time and stops no other.
-- Saving a sensitive value tries the pending renames first. The value is kept for the next run when the keychain
-  refuses it, or when its own account still has the secret of another version.
-- A rename waits until its new account is free, so a chain of switches is renamed from its end.
-- Two versions that traded places wait for each other, and both secrets can still be read from where they are. A new value
-  for one of them replaces its old secret, which frees the account of the other.
+1. The account goes on the file's list of secrets to delete, and the value is kept in memory.
+2. The value is written to the keychain, without holding a lock.
+3. The file names the account for the arrow that has the value by then, and takes it off the list. The account it
+   replaces goes on the list.
 
-The file lists the secrets that have to be deleted. An account goes on that list before a secret is written to it, and
-comes off when the file says whose it is. So a secret that was cleared, removed or replaced in between, or that was
-written just before Quiver closed, is deleted later. An account that a version still uses is never deleted.
+A value that was switched to another version meanwhile goes with it. One that was cleared, removed or replaced meanwhile
+stays on the list. So does one that was being written when Quiver closed. When the keychain refuses a value, the value
+stays in memory for the next run, and the old one goes.
+
+The clean-up deletes the accounts on the list after every change and at every connect, one after the other in the
+background. It skips an account that an arrow uses or that is being written. One that fails waits for the next time and
+stops no other. An account may also have only the name of an arrow, without the random part. It is read like any other.
 
 Removing a connection deletes its values, answers and secrets, also those in memory:
 
@@ -149,22 +151,20 @@ Removing a connection deletes its values, answers and secrets, also those in mem
 
 When Quiver closes in between, the next connect finds the note. A host that is still in the list keeps everything and
 loses the note. The removal of a host that isn't in the list is finished. A removal that is still under way is left
-alone.
- What can't be deleted then is tried again at every connect, for all
-hosts in the file, although the host is gone from the list. From the moment it is removed nothing is saved for that host.
-A host without the note that is missing from the list keeps everything, because a damaged list reads as an empty one.
+alone. A host without the note that is missing from the list keeps everything, because a damaged list reads as an empty
+one.
 
-The system can show a question for the keychain and keep it open for minutes. Whatever changes whose a secret is holds
-`using_keychain` meanwhile, so a switch or a removal waits for a secret that is being written.
+A secret that can't be deleted is tried again at every connect, for all hosts in the file, although its host is gone
+from the list. From the moment a host is removed nothing is saved for it.
 
-- The window's thread never calls what can wait there: `save`, `values_for_run`, `move_to`, `forget`, `keep_library` and
-  `settle`. It adds that work to `SavedSettings::in_order` from a task. Work runs there one after the other, off the
-  window's thread and off the threads that read messages.
-- Messages of a host only add work. A removal never overtakes the switch before it, and a run that follows a switch waits
-  until the values have moved.
-- Locks are taken in this order, and none is held while one before it is taken: `seen` of a host's messages,
-  `using_keychain`, `writing`, and last the ones inside a store, the file or the keychain. `seen` is released before
-  `using_keychain` is asked for.
+The system can show a question for the keychain and keep it open for minutes. Only what needs that very secret waits:
+
+- A run reads the secrets of its own arrow, and the ones it doesn't have are asked for once, however many runs wait.
+- A run reads the file again after the keychain answered. When its accounts changed meanwhile, it asks for the new ones.
+
+Locks are taken in this order, and none is held while one before it is taken: `seen` of a host's messages, `writing`,
+and last the ones inside a store, the file, the keychain, or the list of secrets being read. None is held while the
+keychain is asked.
 
 ### Hosts without the new routes
 

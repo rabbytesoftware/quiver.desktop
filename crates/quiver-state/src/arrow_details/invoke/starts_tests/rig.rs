@@ -43,6 +43,18 @@ pub(super) fn rig_with(saved: SavedSettings) -> Rig {
 }
 
 impl Rig {
+    pub(super) async fn save(
+        &self,
+        arrow: &str,
+        variable: &ArrowVariable,
+        value: &str,
+    ) {
+        self.saved
+            .save(LOCAL_CONNECTION_ID, arrow, variable, value)
+            .await
+            .unwrap();
+    }
+
     pub(super) async fn ask(
         &self,
         action: Action,

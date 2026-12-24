@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct SecretName {
@@ -17,6 +18,13 @@ impl SecretName {
             host: host.into(),
             arrow: arrow.into(),
             variable: variable.into(),
+        }
+    }
+
+    pub(super) fn new_account(&self) -> Self {
+        Self {
+            arrow: format!("{}#{}", self.arrow, Uuid::new_v4()),
+            ..self.clone()
         }
     }
 

@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
-use super::keychain::refused;
-use super::{hold, SaveOutcome, SavedArrow, SavedSettings, SecretName, NOTHING};
+use super::keychain::{refused, Reading};
+use super::run_plan::RunPlan;
+use super::{hold, SavedSettings, SecretName};
 use crate::domain::ArrowVariable;
 
 pub fn is_sensitive(variable: &ArrowVariable) -> bool {
@@ -9,68 +10,11 @@ pub fn is_sensitive(variable: &ArrowVariable) -> bool {
 }
 
 impl SavedSettings {
-    fn keep_for_next_run(
-        &self,
-        name: &SecretName,
-        value: &str,
-    ) -> crate::Result<()> {
-        self.change_host(&name.host, |saved| {
-            saved.put(name, NOTHING);
-            self.for_next_run
-                .update(|kept| kept.insert(name.clone(), value.into()));
-        })
-    }
-
-    pub(super) fn save_sensitive(
-        &self,
-        name: &SecretName,
-        value: &str,
-    ) -> crate::Result<SaveOutcome> {
-        let using = hold(&self.using_keychain);
-        if let Err(err) = self.write_secret(name, value) {
-            log::warn!("saved settings: {err}");
-            self.keep_for_next_run(name, value)?;
-            return Ok(SaveOutcome::ForNextRun);
-        }
-        self.drop_for_next_run(|kept| kept == name);
-        drop(using);
-        self.settle(&name.host);
-        Ok(SaveOutcome::Saved)
-    }
-
-    pub(super) fn protect(
-        &self,
-        host: &str,
-        arrow: &str,
-        variables: &[ArrowVariable],
-    ) -> crate::Result<()> {
-        let saved = self.of(host, arrow);
-        let unprotected = variables
-            .iter()
-            .filter(|variable| is_sensitive(variable))
-            .filter_map(|variable| saved.values.get_key_value(&variable.name));
-        for (variable, value) in unprotected {
-            self.save_sensitive(&SecretName::new(host, arrow, variable), value)?;
-        }
-        Ok(())
-    }
-
-    pub(super) fn drop_for_next_run(
-        &self,
-        matches: impl Fn(&SecretName) -> bool,
-    ) {
-        if !self.for_next_run.read(|kept| kept.keys().any(&matches)) {
-            return;
-        }
-        self.for_next_run
-            .update(|kept| kept.retain(|name, _| !matches(name)));
-    }
-
     pub fn is_for_next_run(
         &self,
         name: &SecretName,
     ) -> bool {
-        self.for_next_run.read(|kept| kept.contains_key(name))
+        self.unsaved.read(|unsaved| unsaved.is_refused(name))
     }
 
     pub fn run_accepted(
@@ -79,42 +23,85 @@ impl SavedSettings {
         arrow: &str,
         read: &[String],
     ) {
-        self.drop_for_next_run(|name| {
-            name.belongs_to(host, arrow) && read.contains(&name.variable)
-        });
+        let was_read =
+            |name: &SecretName| name.belongs_to(host, arrow) && read.contains(&name.variable);
+        let _writing = hold(&self.writing);
+        self.unsaved.update(|unsaved| unsaved.use_up(was_read));
     }
 
-    fn sensitive_value(
-        &self,
-        name: &SecretName,
-        saved: &SavedArrow,
-    ) -> crate::Result<Option<String>> {
-        if let Some(value) = self.for_next_run.read(|kept| kept.get(name).cloned()) {
-            return Ok(Some(value));
-        }
-        let Some(owner) = saved.keychain.get(&name.variable) else {
-            return Ok(None);
-        };
-        self.secrets
-            .get(&SecretName::new(&name.host, owner, &name.variable))
-            .map_err(|message| refused(name, message))
-    }
-
-    pub(super) fn sensitive_values(
+    fn plan(
         &self,
         host: &str,
         arrow: &str,
-        saved: &SavedArrow,
         variables: &[ArrowVariable],
+    ) -> crate::Result<RunPlan> {
+        let _writing = hold(&self.writing);
+        let saved = self
+            .read_host(host)?
+            .arrows
+            .remove(arrow)
+            .unwrap_or_default();
+        let names = variables
+            .iter()
+            .map(|variable| SecretName::new(host, arrow, &variable.name))
+            .collect();
+        Ok(self
+            .unsaved
+            .read(|unsaved| RunPlan::of(names, &saved, unsaved)))
+    }
+
+    fn protect_what_became_sensitive(
+        &self,
+        host: &str,
+        arrow: &str,
+        variables: &[ArrowVariable],
+    ) {
+        let saved = self.of(host, arrow);
+        variables
+            .iter()
+            .filter(|variable| is_sensitive(variable) && saved.values.contains_key(&variable.name))
+            .map(|variable| SecretName::new(host, arrow, &variable.name))
+            .for_each(|name| self.protect_later(name));
+    }
+
+    fn ask_for(
+        &self,
+        plan: &RunPlan,
+    ) -> Vec<(SecretName, Reading)> {
+        plan.accounts
+            .iter()
+            .map(|account| (account.clone(), self.read_secret(account)))
+            .collect()
+    }
+
+    async fn read_all(
+        &self,
+        plan: &RunPlan,
     ) -> crate::Result<BTreeMap<String, String>> {
-        let mut values = BTreeMap::new();
-        for variable in variables {
-            let name = SecretName::new(host, arrow, &variable.name);
-            let Some(value) = self.sensitive_value(&name, saved)? else {
-                continue;
-            };
-            values.insert(name.variable, value);
+        let mut values = plan.known.clone();
+        for (account, reading) in self.ask_for(plan) {
+            let answer = reading
+                .await
+                .map_err(|message| refused(&account, message))?;
+            values.extend(answer.map(|value| (account.variable, value)));
         }
         Ok(values)
+    }
+
+    pub async fn values_for_run(
+        &self,
+        host: &str,
+        arrow: &str,
+        variables: &[ArrowVariable],
+    ) -> crate::Result<BTreeMap<String, String>> {
+        self.fit(host, arrow, variables)?;
+        self.protect_what_became_sensitive(host, arrow, variables);
+        loop {
+            let plan = self.plan(host, arrow, variables)?;
+            let values = self.read_all(&plan).await;
+            if plan.accounts.is_empty() || self.plan(host, arrow, variables)? == plan {
+                return values;
+            }
+        }
     }
 }

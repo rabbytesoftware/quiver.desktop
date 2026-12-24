@@ -1,9 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::future::Future;
 use std::sync::Arc;
+
+use tokio::runtime::{Builder, Runtime};
 
 use crate::domain::{ArrowVariable, ConsentPermission, DownloadJob, VariableType, INTERNET};
 use crate::saved_settings::{
-    MemorySecrets, MemorySettingsFile, SaveOutcome, SavedSettings, SecretName,
+    MemorySecrets, MemorySettingsFile, SaveOutcome, SavedSettings, SecretName, SettingsFile,
 };
 
 pub(crate) const HOST: &str = "local";
@@ -11,12 +14,12 @@ pub(crate) const GAME: &str = "game@stable";
 pub(crate) const NIGHTLY: &str = "game@nightly";
 pub(crate) const BETA: &str = "game@beta";
 pub(crate) const OTHER: &str = "other@stable";
-pub(crate) const UNRELATED: &str = "unrelated@stable";
 
 pub(crate) struct Rig {
     pub(crate) file: MemorySettingsFile,
     pub(crate) secrets: MemorySecrets,
     pub(crate) saved: SavedSettings,
+    runtime: Runtime,
 }
 
 pub(crate) fn rig() -> Rig {
@@ -26,6 +29,7 @@ pub(crate) fn rig() -> Rig {
         file,
         secrets,
         saved,
+        runtime: Builder::new_current_thread().enable_all().build().unwrap(),
     }
 }
 
@@ -82,7 +86,61 @@ impl Rig {
         variable: &ArrowVariable,
         value: &str,
     ) -> crate::Result<SaveOutcome> {
-        self.saved.save(HOST, GAME, variable, value)
+        self.save_on(HOST, GAME, variable, value)
+    }
+
+    pub(crate) fn save_on(
+        &self,
+        host: &str,
+        arrow: &str,
+        variable: &ArrowVariable,
+        value: &str,
+    ) -> crate::Result<SaveOutcome> {
+        self.wait(self.saved.save(host, arrow, variable, value))
+    }
+
+    pub(crate) fn wait<T>(
+        &self,
+        work: impl Future<Output = T>,
+    ) -> T {
+        self.runtime.block_on(work)
+    }
+
+    pub(crate) fn account(
+        &self,
+        host: &str,
+        arrow: &str,
+    ) -> SecretName {
+        let label = &self.saved.of(host, arrow).keychain["TOKEN"];
+        SecretName::new(host, label, "TOKEN")
+    }
+
+    pub(crate) fn clean(&self) {
+        self.wait(async { self.saved.clean_up_every_host().await })
+            .unwrap();
+    }
+
+    pub(crate) fn kept_secrets(&self) -> BTreeMap<SecretName, String> {
+        self.clean();
+        let mut left = self.secrets.all();
+        let mut owned = BTreeMap::new();
+        for host in self.file.hosts().unwrap() {
+            for (arrow, saved) in self.saved.read_host(&host).unwrap().arrows {
+                for (variable, label) in saved.keychain {
+                    let secret = left.remove(&SecretName::new(&host, &label, &variable));
+                    let name = SecretName::new(&host, &arrow, &variable);
+                    owned.extend(secret.map(|secret| (name, secret)));
+                }
+            }
+        }
+        for (account, secret) in left {
+            let nobody = format!("nobody: {}", account.arrow);
+            owned.insert(
+                SecretName::new(&account.host, &nobody, &account.variable),
+                secret,
+            );
+        }
+        owned
     }
 
     pub(crate) fn for_run(
@@ -90,7 +148,7 @@ impl Rig {
         arrow: &str,
         variables: &[ArrowVariable],
     ) -> crate::Result<BTreeMap<String, String>> {
-        self.saved.values_for_run(HOST, arrow, variables)
+        self.wait(self.saved.values_for_run(HOST, arrow, variables))
     }
 }
 
@@ -104,8 +162,8 @@ impl Rig {
         arrow: &str,
         password: &str,
     ) {
-        self.saved.save(HOST, arrow, &port(), "1").unwrap();
-        self.saved.save(HOST, arrow, &token(), password).unwrap();
+        self.save_on(HOST, arrow, &port(), "1").unwrap();
+        self.save_token(arrow, password);
     }
 
     pub(crate) fn save_token(
@@ -113,7 +171,7 @@ impl Rig {
         arrow: &str,
         password: &str,
     ) -> SaveOutcome {
-        self.saved.save(HOST, arrow, &token(), password).unwrap()
+        self.save_on(HOST, arrow, &token(), password).unwrap()
     }
 
     pub(crate) fn read(
@@ -124,7 +182,6 @@ impl Rig {
         self.saved
             .keep_library(HOST, &library(arrows), jobs)
             .unwrap();
-        self.saved.settle(HOST);
     }
 
     pub(crate) fn held(

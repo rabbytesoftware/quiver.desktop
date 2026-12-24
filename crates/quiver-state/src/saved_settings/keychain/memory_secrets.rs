@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::{SecretName, Secrets};
@@ -12,6 +12,7 @@ pub struct MemorySecrets {
     refuses: Arc<AtomicBool>,
     damaged: Arc<Mutex<BTreeSet<SecretName>>>,
     event: Arc<Mutex<Option<Event>>>,
+    reads: Arc<AtomicUsize>,
 }
 
 impl MemorySecrets {
@@ -20,6 +21,10 @@ impl MemorySecrets {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
+    }
+
+    pub fn reads(&self) -> usize {
+        self.reads.load(Ordering::SeqCst)
     }
 
     pub fn refuse(&self) {
@@ -83,6 +88,7 @@ impl Secrets for MemorySecrets {
         &self,
         name: &SecretName,
     ) -> Result<Option<String>, String> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
         self.interrupt();
         self.check(name)?;
         Ok(self.open()?.get(name).cloned())
@@ -102,6 +108,7 @@ impl Secrets for MemorySecrets {
         &self,
         name: &SecretName,
     ) -> Result<(), String> {
+        self.interrupt();
         self.check(name)?;
         self.open()?.remove(name);
         Ok(())

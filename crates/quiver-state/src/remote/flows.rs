@@ -68,8 +68,7 @@ fn forget_saved(
     if let Err(err) = saved.forget_host(id) {
         log::error!("remote: what was saved for {id} could not be deleted: {err}");
     }
-    let host = id.to_string();
-    drop(saved.in_order(move |saved| saved.settle(&host)));
+    drop(saved.clean_up(id));
 }
 
 fn keep_saved(

@@ -20,6 +20,7 @@ serde.workspace = true
 serde_json = { workspace = true, features = ["preserve_order"] }
 thiserror.workspace = true
 tokio.workspace = true
+uuid.workspace = true
 
 [features]
 # Fakes (FakeCoreApi, FakeBackend, in-memory stores) for other crates' tests.

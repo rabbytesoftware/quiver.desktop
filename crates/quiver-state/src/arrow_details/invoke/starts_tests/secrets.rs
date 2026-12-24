@@ -36,6 +36,7 @@ async fn a_refused_secret_waits_for_the_run_that_reads_it() {
     secrets.refuse();
     rig.saved
         .save(LOCAL_CONNECTION_ID, GAME, &token(), "new")
+        .await
         .unwrap();
     let backup = Action::Run("backup".into());
     for action in [Action::AddToLibrary, Action::Stop, backup] {

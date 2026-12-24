@@ -23,7 +23,7 @@ impl Rig {
         &self,
         arrow: &str,
     ) {
-        self.saved.save(HOST, arrow, &old_key(), "old").unwrap();
+        self.save_on(HOST, arrow, &old_key(), "old").unwrap();
     }
 
     fn recorded(&self) -> BTreeSet<String> {
@@ -41,7 +41,7 @@ fn a_switch_without_a_job_takes_the_values_along() {
     assert_eq!(rig.held(GAME), values(&[]));
     assert_eq!(rig.known(), library(&[NIGHTLY, OTHER]));
     let moved = BTreeMap::from([(secret(NIGHTLY, "TOKEN"), "one".to_string())]);
-    assert_eq!(rig.secrets.all(), moved);
+    assert_eq!(rig.kept_secrets(), moved);
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn a_held_version_goes_with_the_last_one_even_when_that_was_removed_live() {
     rig.read(&[OTHER], &[]);
     assert_eq!(rig.held(GAME), values(&[]));
     assert_eq!(rig.held_versions(), library(&[]));
-    assert_eq!(rig.secrets.all(), BTreeMap::new());
+    assert_eq!(rig.kept_secrets(), BTreeMap::new());
 }
 
 #[test]
@@ -216,7 +216,7 @@ fn when_no_version_is_left_everything_is_forgotten() {
     assert_eq!(rig.held(NIGHTLY), values(&[]));
     assert_eq!(rig.held(OTHER), filled("three"));
     let left = BTreeMap::from([(secret(OTHER, "TOKEN"), "three".to_string())]);
-    assert_eq!(rig.secrets.all(), left);
+    assert_eq!(rig.kept_secrets(), left);
     assert_eq!(rig.known(), library(&[OTHER]));
 }
 
@@ -251,7 +251,7 @@ fn an_old_job_never_replaces_what_the_target_got_since() {
     assert_eq!(rig.held(GAME), filled("three"));
     assert_eq!(rig.held_versions(), library(&[GAME]));
     let both = [token_of(NIGHTLY, "two"), token_of(GAME, "three")];
-    assert_eq!(rig.secrets.all(), BTreeMap::from(both));
+    assert_eq!(rig.kept_secrets(), BTreeMap::from(both));
 }
 
 #[test]
@@ -271,7 +271,7 @@ fn a_real_switch_to_a_held_version_replaces_everything_it_had() {
     assert!(!rig.saved.has_allowed(HOST, NIGHTLY));
     assert_eq!(rig.held_versions(), library(&[]));
     let left = BTreeMap::from([token_of(NIGHTLY, "one")]);
-    assert_eq!(rig.secrets.all(), left);
+    assert_eq!(rig.kept_secrets(), left);
 }
 
 #[test]
@@ -284,7 +284,7 @@ fn a_version_removed_and_switched_to_in_one_absence_has_the_new_values() {
     rig.read(&[NIGHTLY], &[finished("j", GAME, NIGHTLY)]);
     assert_eq!(rig.held(NIGHTLY), filled("one"));
     let left = BTreeMap::from([token_of(NIGHTLY, "one")]);
-    assert_eq!(rig.secrets.all(), left);
+    assert_eq!(rig.kept_secrets(), left);
 }
 
 #[test]
@@ -297,7 +297,7 @@ fn a_version_that_was_never_in_the_library_replaces_nothing() {
     assert_eq!(rig.held(GAME), filled("one"));
     assert_eq!(rig.held(NIGHTLY), filled("two"));
     let both = [token_of(GAME, "one"), token_of(NIGHTLY, "two")];
-    assert_eq!(rig.secrets.all(), BTreeMap::from(both));
+    assert_eq!(rig.kept_secrets(), BTreeMap::from(both));
 }
 
 #[test]
@@ -330,5 +330,5 @@ fn a_file_without_the_recorded_jobs_still_follows_a_switch() {
     rig.read(&[NIGHTLY], &[finished("j", GAME, NIGHTLY)]);
     assert_eq!(rig.held(NIGHTLY), filled("one"));
     let left = BTreeMap::from([token_of(NIGHTLY, "one")]);
-    assert_eq!(rig.secrets.all(), left);
+    assert_eq!(rig.kept_secrets(), left);
 }

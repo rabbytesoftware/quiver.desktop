@@ -70,12 +70,9 @@ impl Starts {
         host: &str,
         detail: &ArrowDetail,
     ) -> Result<Variables> {
-        let (host, arrow) = (host.to_string(), detail.namespace.clone());
-        let variables = detail.variables.clone();
         self.saved
-            .in_order(move |saved| saved.values_for_run(&host, &arrow, &variables))
+            .values_for_run(host, &detail.namespace, &detail.variables)
             .await
-            .map_err(|err| Error::Backend(err.to_string()))?
     }
 
     pub(super) async fn values_to_end(

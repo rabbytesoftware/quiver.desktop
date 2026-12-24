@@ -21,7 +21,7 @@ impl SavedSettings {
         host: &str,
     ) -> crate::Result<()> {
         let mut writing = hold(&self.writing);
-        self.apply(&writing, host, |saved| saved.being_removed = true)?;
+        self.apply(&writing, host, |saved, _| saved.being_removed = true)?;
         writing.removals_under_way.insert(host.into());
         Ok(())
     }
@@ -32,7 +32,7 @@ impl SavedSettings {
         host: &str,
     ) -> crate::Result<()> {
         writing.removals_under_way.remove(host);
-        self.apply(writing, host, |saved| saved.being_removed = false)
+        self.apply(writing, host, |saved, _| saved.being_removed = false)
     }
 
     fn drop_host(
@@ -42,8 +42,10 @@ impl SavedSettings {
     ) -> crate::Result<()> {
         writing.removals_under_way.remove(host);
         writing.removed_hosts.insert(host.into());
-        self.drop_for_next_run(|name| name.host == host);
-        self.apply(writing, host, |saved| only_what_is_to_delete(saved, host))
+        self.apply(writing, host, |saved, unsaved| {
+            unsaved.forget(|name| name.host == host);
+            only_what_is_to_delete(saved, host);
+        })
     }
 
     pub fn cancel_removal(
@@ -97,16 +99,18 @@ mod tests {
     use std::collections::BTreeMap;
     use std::sync::Arc;
 
+    use serde_json::Value;
+
     use super::*;
     use crate::saved_settings::tests::rig::*;
-    use crate::saved_settings::{SaveOutcome, SecretName};
+    use crate::saved_settings::{SaveOutcome, SecretName, UnsavedValues};
     use crate::Error;
 
     const REMOTE: &str = "remote";
 
     fn fill_remote(rig: &Rig) {
         for (variable, value) in [(port(), "1"), (token(), "one")] {
-            rig.saved.save(REMOTE, GAME, &variable, value).unwrap();
+            rig.save_on(REMOTE, GAME, &variable, value).unwrap();
         }
         rig.saved
             .allow(REMOTE, GAME, "_execute", &port_permission())
@@ -116,16 +120,18 @@ mod tests {
             .unwrap();
     }
 
-    fn remote_token() -> SecretName {
-        SecretName::new(REMOTE, GAME, "TOKEN")
+    fn everything(rig: &Rig) -> (BTreeMap<String, Value>, BTreeMap<SecretName, String>) {
+        let secrets = rig.kept_secrets();
+        (rig.file.lock().clone(), secrets)
     }
 
     fn assert_only_local_is_left(rig: &Rig) {
+        rig.clean();
         assert_eq!(rig.file.lock().keys().collect::<Vec<_>>(), [HOST]);
         let left = BTreeMap::from([token_of(GAME, "two")]);
-        assert_eq!(rig.secrets.all(), left);
+        assert_eq!(rig.kept_secrets(), left);
         assert_eq!(rig.held(GAME), filled("two"));
-        assert!(rig.saved.store().read(BTreeMap::is_empty));
+        assert!(rig.saved.store().read(UnsavedValues::is_empty));
     }
 
     #[test]
@@ -134,11 +140,10 @@ mod tests {
         rig.fill(GAME, "two");
         fill_remote(&rig);
         rig.secrets.refuse();
-        let kept = rig.saved.save(REMOTE, NIGHTLY, &token(), "in memory");
+        let kept = rig.save_on(REMOTE, NIGHTLY, &token(), "in memory");
         assert_eq!(kept, Ok(SaveOutcome::ForNextRun));
         rig.secrets.accept();
         rig.saved.forget_host(REMOTE).unwrap();
-        rig.saved.settle(REMOTE);
         assert_only_local_is_left(&rig);
     }
 
@@ -147,16 +152,17 @@ mod tests {
         let rig = rig();
         rig.fill(GAME, "two");
         fill_remote(&rig);
-        rig.secrets.damage(&remote_token());
+        let account = rig.account(REMOTE, GAME);
+        rig.secrets.damage(&account);
         rig.saved.forget_host(REMOTE).unwrap();
-        rig.saved.settle(REMOTE);
+        rig.clean();
         let waiting = SavedHost {
-            to_delete: [remote_token()].into(),
+            to_delete: [account].into(),
             ..SavedHost::default()
         };
         assert_eq!(rig.saved.read_host(REMOTE), Ok(waiting));
         rig.secrets.accept();
-        connect(&restart(&rig), &[HOST]);
+        connect(&rig, &restart(&rig), &[HOST]);
         assert_only_local_is_left(&rig);
     }
 
@@ -173,25 +179,11 @@ mod tests {
                     secrets.refuse();
                 }
             });
-            let answer = rig.saved.save(REMOTE, NIGHTLY, &token(), "new");
+            let answer = rig.save_on(REMOTE, NIGHTLY, &token(), "new");
             assert_eq!(answer, Err(Error::HostChanged));
             rig.secrets.accept();
-            rig.saved.settle(REMOTE);
             assert_only_local_is_left(&rig);
         }
-    }
-
-    #[test]
-    fn a_host_removed_while_a_secret_moves_leaves_nothing() {
-        let rig = rig();
-        rig.fill(GAME, "two");
-        fill_remote(&rig);
-        rig.saved.move_to(REMOTE, GAME, NIGHTLY).unwrap();
-        let saved = rig.saved.clone();
-        rig.secrets
-            .before_next_use(move || saved.forget_host(REMOTE).unwrap());
-        rig.saved.settle(REMOTE);
-        assert_only_local_is_left(&rig);
     }
 
     #[test]
@@ -200,10 +192,9 @@ mod tests {
         rig.fill(GAME, "two");
         fill_remote(&rig);
         rig.saved.forget_host(REMOTE).unwrap();
-        rig.saved.settle(REMOTE);
         rig.secrets.refuse();
         for variable in [port(), token()] {
-            let answer = rig.saved.save(REMOTE, GAME, &variable, "1");
+            let answer = rig.save_on(REMOTE, GAME, &variable, "1");
             assert_eq!(answer, Err(Error::HostChanged));
         }
         rig.secrets.accept();
@@ -215,11 +206,13 @@ mod tests {
     }
 
     fn connect(
+        rig: &Rig,
         saved: &SavedSettings,
         listed: &[&str],
     ) {
         saved.end_removals(&library(listed));
-        saved.settle_every_host();
+        rig.wait(async { saved.clean_up_every_host().await })
+            .unwrap();
     }
 
     #[test]
@@ -236,7 +229,7 @@ mod tests {
             rig.fill(GAME, "two");
             fill_remote(&rig);
             closed_after(&rig.saved);
-            connect(&restart(&rig), &[HOST]);
+            connect(&rig, &restart(&rig), &[HOST]);
             assert_only_local_is_left(&rig);
         }
     }
@@ -246,22 +239,22 @@ mod tests {
         let rig = rig();
         rig.fill(GAME, "two");
         fill_remote(&rig);
-        let before = (rig.file.lock().clone(), rig.secrets.all());
+        let before = everything(&rig);
         rig.saved.begin_removal(REMOTE).unwrap();
         let saved = restart(&rig);
-        connect(&saved, &[HOST, REMOTE]);
-        assert_eq!((rig.file.lock().clone(), rig.secrets.all()), before);
-        connect(&saved, &[HOST]);
-        assert_eq!((rig.file.lock().clone(), rig.secrets.all()), before);
+        connect(&rig, &saved, &[HOST, REMOTE]);
+        assert_eq!(everything(&rig), before);
+        connect(&rig, &saved, &[HOST]);
+        assert_eq!(everything(&rig), before);
     }
 
     #[test]
     fn a_host_missing_from_a_damaged_list_keeps_everything() {
         let rig = rig();
         fill_remote(&rig);
-        let before = (rig.file.lock().clone(), rig.secrets.all());
-        connect(&restart(&rig), &[]);
-        assert_eq!((rig.file.lock().clone(), rig.secrets.all()), before);
+        let before = everything(&rig);
+        connect(&rig, &restart(&rig), &[]);
+        assert_eq!(everything(&rig), before);
     }
 
     #[test]
@@ -271,7 +264,7 @@ mod tests {
         rig.saved.begin_removal(REMOTE).unwrap();
         let before = rig.file.lock().clone();
         for listed in [&[REMOTE] as &[&str], &[]] {
-            connect(&rig.saved, listed);
+            connect(&rig, &rig.saved, listed);
             assert_eq!(*rig.file.lock(), before);
         }
     }

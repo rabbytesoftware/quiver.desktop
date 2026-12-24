@@ -220,7 +220,7 @@ impl Inner {
             &snapshot.active_id,
         );
         let listed = snapshot.connections.iter().map(|host| host.id.clone());
-        keeper.connected(listed.collect());
+        keeper.connected(&listed.collect());
         let streams = Streams {
             _arrow: open_catalog(deps, &self.generation, link, keeper.clone()),
             _refresh: deps

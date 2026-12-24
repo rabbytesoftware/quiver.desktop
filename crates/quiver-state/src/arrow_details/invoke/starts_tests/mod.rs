@@ -195,33 +195,21 @@ fn variable(
 #[tokio::test]
 async fn a_run_carries_the_saved_values() {
     let rig = rig();
-    let save = |variable: &ArrowVariable, value: &str| {
-        rig.saved
-            .save(LOCAL_CONNECTION_ID, GAME, variable, value)
-            .unwrap();
-    };
-    save(&variable("GAME_PORT", "number", false), "25565");
-    save(&token(), "hunter2");
+    rig.save(GAME, &variable("GAME_PORT", "number", false), "25565")
+        .await;
+    rig.save(GAME, &token(), "hunter2").await;
     rig.ask(Action::Run("backup".into())).await;
-    assert_eq!(
-        rig.posts(),
-        [(
-            format!("{RUN}/backup"),
-            values(json!({"GAME_PORT": "25565", "TOKEN": "hunter2"}))
-        )]
-    );
+    let sent = values(json!({"GAME_PORT": "25565", "TOKEN": "hunter2"}));
+    assert_eq!(rig.posts(), [(format!("{RUN}/backup"), sent)]);
 }
 
 #[tokio::test]
-async fn a_run_right_after_a_switch_carries_the_values_that_are_still_moving() {
+async fn a_run_right_after_a_switch_carries_the_values_that_moved() {
     let rig = rig();
+    rig.save("game@old", &token(), "hunter2").await;
     rig.saved
-        .save(LOCAL_CONNECTION_ID, "game@old", &token(), "hunter2")
+        .move_to(LOCAL_CONNECTION_ID, "game@old", GAME)
         .unwrap();
-    drop(
-        rig.saved
-            .in_order(|saved| saved.move_to(LOCAL_CONNECTION_ID, "game@old", GAME)),
-    );
     rig.ask(Action::Run("backup".into())).await;
     let sent = values(json!({"TOKEN": "hunter2"}));
     assert_eq!(rig.posts(), [(format!("{RUN}/backup"), sent)]);
@@ -233,6 +221,7 @@ async fn a_saved_value_the_new_version_refuses_is_shown_and_never_holds_a_stop()
     let loose = variable("GAME_PORT", "string", false);
     rig.saved
         .save(LOCAL_CONNECTION_ID, GAME, &loose, "70000")
+        .await
         .unwrap();
     assert_eq!(
         rig.ask(Action::Run("backup".into())).await,

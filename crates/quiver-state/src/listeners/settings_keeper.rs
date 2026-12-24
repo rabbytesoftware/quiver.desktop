@@ -37,25 +37,20 @@ impl SettingsKeeper {
 
     pub(super) fn connected(
         &self,
-        listed: BTreeSet<String>,
+        listed: &BTreeSet<String>,
     ) {
-        drop(self.saved.in_order(move |saved| {
-            saved.end_removals(&listed);
-            saved.settle_every_host();
-        }));
+        self.saved.end_removals(listed);
+        drop(self.saved.clean_up_every_host());
     }
 
-    fn change(
+    fn finish(
         &self,
-        change: impl FnOnce(&SavedSettings, &str) -> crate::Result<()> + Send + 'static,
+        changed: crate::Result<()>,
     ) {
-        let host = self.host.clone();
-        drop(self.saved.in_order(move |saved| {
-            if let Err(err) = change(saved, &host) {
-                log::error!("saved settings: {err}");
-            }
-            saved.settle(&host);
-        }));
+        if let Err(err) = changed {
+            log::error!("saved settings: {err}");
+        }
+        drop(self.saved.clean_up(&self.host));
     }
 
     pub(super) fn replaced(
@@ -68,8 +63,7 @@ impl SettingsKeeper {
             library.remove(old);
             library.insert(new.into());
         }
-        let (old, new) = (old.to_string(), new.to_string());
-        self.change(move |saved, host| saved.move_to(host, &old, &new));
+        self.finish(self.saved.move_to(&self.host, old, new));
     }
 
     pub(super) fn removed(
@@ -80,8 +74,7 @@ impl SettingsKeeper {
         if let Some(library) = &mut seen.library {
             library.remove(arrow);
         }
-        let arrow = arrow.to_string();
-        self.change(move |saved, host| saved.forget(host, &arrow));
+        self.finish(self.saved.forget(&self.host, arrow));
     }
 
     pub(super) fn library_is_unknown(&self) {
@@ -118,7 +111,7 @@ impl SettingsKeeper {
             return;
         };
         let jobs = self.downloads.of(&self.host).queue.jobs;
-        self.change(move |saved, host| saved.keep_library(host, &library, &jobs));
+        self.finish(self.saved.keep_library(&self.host, &library, &jobs));
     }
 }
 
@@ -144,38 +137,28 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn messages_never_wait_for_the_keychain_and_are_followed_in_order() {
-        let secrets = MemorySecrets::default();
+    async fn messages_are_followed_at_once_while_the_keychain_is_silent() {
+        let (secrets, token) = (MemorySecrets::default(), token());
         let file = Arc::new(MemorySettingsFile::default());
         let saved = SavedSettings::new(file, Arc::new(secrets.clone()));
-        let save = |arrow: &str, value: &str| {
-            saved
-                .save(LOCAL_CONNECTION_ID, arrow, &token(), value)
-                .unwrap()
-        };
-        save("a@v0", "one");
-        let before = saved.of(LOCAL_CONNECTION_ID, "a@v0");
+        let save = |arrow| saved.save(LOCAL_CONNECTION_ID, arrow, &token, "one");
+        save("a@v0").await.unwrap();
         let keeper =
             SettingsKeeper::new(saved.clone(), DownloadStore::default(), LOCAL_CONNECTION_ID);
-        let (asked, wait_asked) = mpsc::channel();
         let (go, wait_go) = mpsc::channel::<()>();
-        secrets.before_next_use(move || {
-            asked.send(()).unwrap();
-            wait_go.recv().unwrap();
-        });
-        std::thread::scope(|threads| {
-            threads.spawn(|| save("b@v0", "two"));
-            wait_asked.recv().unwrap();
+        secrets.before_next_use(move || wait_go.recv().unwrap());
+        let follow = async {
             keeper.replaced("a@v0", "a@v1");
+            assert!(!saved.of(LOCAL_CONNECTION_ID, "a@v1").keychain.is_empty());
             keeper.removed("a@v1");
-            assert_eq!(saved.of(LOCAL_CONNECTION_ID, "a@v0"), before);
+            for arrow in ["a@v0", "a@v1"] {
+                assert_eq!(saved.of(LOCAL_CONNECTION_ID, arrow), SavedArrow::default());
+            }
             go.send(()).unwrap();
-        });
-        saved.in_order(|_| ()).await.unwrap();
-        for arrow in ["a@v0", "a@v1"] {
-            assert_eq!(saved.of(LOCAL_CONNECTION_ID, arrow), SavedArrow::default());
-        }
-        let left: Vec<String> = secrets.all().into_values().collect();
-        assert_eq!(left, ["two"]);
+        };
+        let (written, ()) = tokio::join!(save("b@v0"), follow);
+        written.unwrap();
+        saved.clean_up_every_host().await.unwrap();
+        assert_eq!(secrets.all().len(), 1);
     }
 }

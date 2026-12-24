@@ -3,6 +3,8 @@ pub(super) mod rig;
 use serde_json::json;
 
 use self::rig::*;
+use std::collections::BTreeMap;
+
 use super::*;
 use crate::arrow_details::variable_form::FieldError;
 use crate::domain::VariableType;
@@ -12,12 +14,13 @@ fn an_ordinary_value_is_in_the_file_and_a_sensitive_one_only_in_the_keychain() {
     let rig = rig();
     assert_eq!(rig.save(&port(), "25565"), Ok(SaveOutcome::Saved));
     assert_eq!(rig.save(&token(), "hunter2"), Ok(SaveOutcome::Saved));
+    let account = rig.account(HOST, GAME).arrow;
     assert_eq!(
         rig.file.lock().get(HOST),
         Some(&json!({
             "arrows": {GAME: {
                 "values": {"PORT": "25565"},
-                "keychain": {"TOKEN": GAME},
+                "keychain": {"TOKEN": account},
                 "allowed": {},
                 "switched": false,
             }},
@@ -29,7 +32,7 @@ fn an_ordinary_value_is_in_the_file_and_a_sensitive_one_only_in_the_keychain() {
         }))
     );
     assert_eq!(
-        rig.secrets.all(),
+        rig.kept_secrets(),
         BTreeMap::from([(secret(GAME, "TOKEN"), "hunter2".to_string())])
     );
     assert_eq!(
@@ -76,8 +79,7 @@ fn a_new_secret_the_keychain_refuses_replaces_the_old_one_for_good() {
     rig.saved.run_accepted(HOST, GAME, &["TOKEN".into()]);
     rig.secrets.accept();
     assert_eq!(rig.for_run(GAME, &[token()]), Ok(values(&[])));
-    rig.saved.settle(HOST);
-    assert_eq!(rig.secrets.all(), BTreeMap::new());
+    assert_eq!(rig.kept_secrets(), BTreeMap::new());
 }
 
 #[test]
@@ -102,7 +104,7 @@ fn clearing_a_field_removes_the_value_where_it_was() {
     rig.save(&port(), "").unwrap();
     rig.save(&token(), "").unwrap();
     assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
-    assert_eq!(rig.secrets.all(), BTreeMap::new());
+    assert_eq!(rig.kept_secrets(), BTreeMap::new());
 }
 
 #[test]
@@ -114,8 +116,9 @@ fn a_value_that_became_sensitive_leaves_the_file_with_the_next_run() {
         rig.for_run(GAME, &[token()]),
         Ok(values(&[("TOKEN", "hunter2")]))
     );
+    let kept = BTreeMap::from([token_of(GAME, "hunter2")]);
+    assert_eq!(rig.kept_secrets(), kept);
     assert_eq!(rig.saved.of(HOST, GAME).values, BTreeMap::new());
-    assert_eq!(rig.secrets.all().len(), 1);
 }
 
 #[test]
@@ -141,4 +144,33 @@ fn a_file_that_cannot_be_read_is_never_overwritten() {
         Err(Error::SettingsFile(_))
     ));
     assert_eq!(rig.file.lock().get(HOST), Some(&json!("broken")));
+}
+
+#[test]
+fn a_newer_value_is_never_replaced_by_the_one_that_became_sensitive() {
+    let rig = rig();
+    let ordinary = variable("TOKEN", VariableType::String, None);
+    rig.save(&ordinary, "old").unwrap();
+    rig.for_run(GAME, &[token()]).unwrap();
+    rig.save_token(GAME, "new");
+    let kept = BTreeMap::from([token_of(GAME, "new")]);
+    assert_eq!(rig.kept_secrets(), kept);
+}
+
+#[test]
+fn a_secret_in_an_account_with_the_name_of_its_arrow_is_still_read_and_replaced() {
+    let rig = rig();
+    let account = secret(GAME, "TOKEN");
+    rig.secrets.set(&account, "one").unwrap();
+    let written_before = json!({
+        "arrows": {NIGHTLY: {"values": {"PORT": "1"}, "keychain": {"TOKEN": GAME}}},
+        "to_delete": [],
+        "library": [NIGHTLY],
+    });
+    rig.file.lock().insert(HOST.into(), written_before);
+    assert_eq!(rig.held(NIGHTLY), filled("one"));
+    rig.save_token(NIGHTLY, "new");
+    assert_eq!(rig.held(NIGHTLY), filled("new"));
+    let kept = BTreeMap::from([token_of(NIGHTLY, "new")]);
+    assert_eq!(rig.kept_secrets(), kept);
 }
