@@ -3,6 +3,7 @@ use url::Url;
 use super::address::Address;
 use super::LinkTarget;
 
+const FILE_OF_A_PAGE: &str = "blob:";
 const FRAME_SCHEME: &str = "about";
 const EXTERNAL_SCHEMES: [&str; 4] = ["http", "https", "mailto", "tel"];
 
@@ -22,6 +23,21 @@ impl LinkRule {
             .flatten()
             .collect();
         Self { own }
+    }
+
+    pub fn may_save(
+        &self,
+        link: &str,
+    ) -> bool {
+        self.is_own_file(link) || self.decide(link) == LinkTarget::Page
+    }
+
+    pub fn is_own_file(
+        &self,
+        link: &str,
+    ) -> bool {
+        link.strip_prefix(FILE_OF_A_PAGE)
+            .is_some_and(|maker| self.decide(maker) == LinkTarget::Page)
     }
 
     pub fn decide(
@@ -82,6 +98,25 @@ mod tests {
         let rule = LinkRule::of_page(PAGE);
         for (link, wanted) in CASES {
             assert_eq!(rule.decide(link), wanted, "{link}");
+        }
+    }
+
+    #[test]
+    fn a_page_saves_only_what_is_its_own() {
+        const CASES: [(&str, bool, bool); 8] = [
+            ("arrow-app://0123abcd.localhost/a.zip", true, false),
+            ("http://arrow-app.0123abcd.localhost/a.zip", true, false),
+            ("blob:arrow-app://0123abcd.localhost/7f", true, true),
+            ("blob:http://arrow-app.0123abcd.localhost/7f", true, true),
+            ("blob:arrow-app://ffff.localhost/7f", false, false),
+            ("blob:null/7f", false, false),
+            ("data:text/plain,a", false, false),
+            ("https://example.com/a.zip", false, false),
+        ];
+        let rule = LinkRule::of_page(PAGE);
+        for (link, may_save, is_own_file) in CASES {
+            assert_eq!(rule.may_save(link), may_save, "{link}");
+            assert_eq!(rule.is_own_file(link), is_own_file, "{link}");
         }
     }
 

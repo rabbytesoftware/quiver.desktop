@@ -2,6 +2,7 @@
 
 mod colour;
 mod dialog_words;
+pub mod downloads;
 mod error;
 pub mod fdlimit;
 pub mod links;

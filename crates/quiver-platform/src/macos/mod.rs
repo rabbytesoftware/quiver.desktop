@@ -1,4 +1,5 @@
 mod about_panel;
+mod finished_download;
 mod frost;
 mod host_view;
 mod kept_view;
@@ -12,6 +13,7 @@ mod quitting;
 mod tone;
 
 pub use about_panel::show_about_panel;
+pub use finished_download::announce_finished_download;
 pub use frost::frost_window;
 pub use host_view::HostView;
 pub use kept_view::KeptView;
