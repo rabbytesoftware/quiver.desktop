@@ -38,6 +38,7 @@ impl SettingsView {
     ) -> Self {
         let services = app.read(cx).services.clone();
         observe_store(cx, services.arrows.store());
+        observe_store(cx, services.host.store());
         let mut view = Self {
             app,
             tab,

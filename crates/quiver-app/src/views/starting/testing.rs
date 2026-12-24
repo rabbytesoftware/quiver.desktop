@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use gpui::{Entity, TestAppContext};
+use gpui::prelude::*;
+use gpui::{div, Context, Entity, Modifiers, TestAppContext, VisualTestContext, Window};
 use quiver_state::arrow_details::invoke::{OwnRelease, Starts};
 use quiver_state::arrow_details::release_variables::ReleaseFailure;
 use quiver_state::core_api::{CoreApi, FakeCoreApi, Method};
@@ -15,6 +16,7 @@ use crate::model::AppModel;
 pub const GAME: &str = "github.com/acme/game@stable";
 pub const START_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/execute";
 pub const STOP_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/stop";
+pub const UNINSTALL_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/uninstall";
 const GAME_MANIFEST: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable/manifest";
 const ACCEPTED: u16 = 202;
 
@@ -43,7 +45,7 @@ fn core_with_the_game() -> FakeCoreApi {
             ]}
         }),
     );
-    for path in [START_GAME, STOP_GAME] {
+    for path in [START_GAME, STOP_GAME, UNINSTALL_GAME] {
         core.route_status(Method::Post, path, ACCEPTED, None);
     }
     core
@@ -72,18 +74,39 @@ pub fn core_app(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
     (app, core)
 }
 
-pub async fn wait_model(
-    app: &Entity<AppModel>,
+pub struct ModalsOf(pub Entity<AppModel>);
+
+impl Render for ModalsOf {
+    fn render(
+        &mut self,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let modals = &self.0.read(cx).modals;
+        div().size_full().children(modals.views().cloned())
+    }
+}
+
+pub fn press(
+    window: &mut VisualTestContext,
+    button: &'static str,
+) {
+    let bounds = window.debug_bounds(button).unwrap();
+    window.simulate_click(bounds.center(), Modifiers::none());
+}
+
+pub async fn wait_for<T: 'static>(
+    entity: &Entity<T>,
     cx: &mut TestAppContext,
-    wanted: impl Fn(&AppModel) -> bool,
+    wanted: impl Fn(&T) -> bool,
 ) {
     let (tell, mut changes) = mpsc::unbounded_channel();
     let _watching = cx.update(|cx| {
-        cx.observe(app, move |_, _| {
+        cx.observe(entity, move |_, _| {
             tell.send(()).ok();
         })
     });
-    while !app.read_with(cx, |model, _| wanted(model)) {
+    while !entity.read_with(cx, |state, _| wanted(state)) {
         changes.recv().await.unwrap();
     }
 }

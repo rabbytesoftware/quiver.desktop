@@ -3,8 +3,10 @@ mod removing;
 #[cfg(test)]
 pub(crate) mod testing;
 
-use gpui::{App, Entity};
-use quiver_state::arrow_details::banner::{Action, EXECUTE};
+use std::rc::Rc;
+
+use gpui::{App, Context, Entity};
+use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::{StartAnswer, StartRequest};
 use quiver_state::arrow_details::ArrowActionKind;
 
@@ -36,19 +38,13 @@ pub fn run(
     start(app, StartRequest::new(&host, namespace, action), cx);
 }
 
-fn opens_a_window(request: &StartRequest) -> bool {
-    request.action.method() == Some(EXECUTE)
-}
-
 pub fn start(
     app: &Entity<AppModel>,
     request: StartRequest,
     cx: &mut App,
 ) {
     app.update(cx, |model, cx| {
-        if opens_a_window(&request) {
-            model.hosting.started_here(&request.namespace);
-        }
+        model.hosting.start_asked(&request);
         let (starts, handle) = (model.services.starts.clone(), model.handle().clone());
         let sent = request.clone();
         let work = async move { starts.start(&sent).await };
@@ -62,20 +58,13 @@ fn finish(
     model: &mut AppModel,
     request: StartRequest,
     answer: quiver_state::Result<StartAnswer>,
-    cx: &mut gpui::Context<AppModel>,
+    cx: &mut Context<AppModel>,
 ) {
-    let was_sent = matches!(answer, Ok(StartAnswer::Sent | StartAnswer::UnderWay));
-    if opens_a_window(&request) && !was_sent {
-        model.hosting.start_failed(&request.namespace);
-    }
-    match answer {
-        Ok(answer) => answered(model, request, answer, cx),
-        Err(err) => log::warn!(
-            "{:?} on {} failed: {err}",
-            request.action,
-            request.namespace
-        ),
-    }
+    let host = model.services.host.id();
+    model.hosting.start_answered(&request, &answer, &host);
+    let app = cx.entity();
+    let on_yes = Rc::new(move |allowed, cx: &mut App| start(&app, allowed, cx));
+    answered(model, request, answer, on_yes, cx);
 }
 
 #[cfg(test)]
