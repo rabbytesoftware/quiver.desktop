@@ -1,4 +1,4 @@
-use crate::gradient::backdrop::{Backing, Conditions, Scheme, Strength};
+use crate::gradient::backdrop::{Conditions, Scheme, Strength};
 use crate::gradient::rgb::{Rgba, CHANNELS};
 
 #[derive(Debug, Clone, Copy)]
@@ -14,9 +14,10 @@ impl Paint {
         opacity: f64,
     ) -> Self {
         let strength = Strength::of(opacity, conditions.backing());
-        let (layer, veil) = match conditions.backing() {
-            Backing::Translucent => (strength.translucent_alpha(), strength.window_alpha()),
-            Backing::Opaque => (strength.layer_alpha(), 1.0),
+        let (layer, veil) = if conditions.backing().is_see_through() {
+            (strength.translucent_alpha(), strength.window_alpha())
+        } else {
+            (strength.layer_alpha(), 1.0)
         };
         Self {
             scheme: conditions.scheme(),
@@ -50,6 +51,7 @@ impl Paint {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gradient::backdrop::Backing;
     use crate::gradient::test_support::near;
 
     #[test]

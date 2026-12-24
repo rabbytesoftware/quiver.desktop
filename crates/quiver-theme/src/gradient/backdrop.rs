@@ -7,6 +7,7 @@ mod sampler;
 mod scheme;
 mod sidebar_side;
 mod strength;
+mod veil;
 
 pub use backing::Backing;
 pub use conditions::Conditions;

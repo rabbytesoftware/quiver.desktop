@@ -100,10 +100,10 @@ fn paint_components(
 }
 
 fn behind_everything(quiver: &QuiverTheme) -> Hsla {
-    match quiver.backing {
-        Backing::Opaque => quiver.palette.solid,
-        Backing::Translucent => Hsla::transparent_black(),
+    if quiver.backing.is_see_through() {
+        return Hsla::transparent_black();
     }
+    quiver.palette.solid
 }
 
 pub fn window_root(
@@ -133,12 +133,12 @@ mod tests {
     #[gpui::test]
     fn the_window_s_root_paints_nothing_over_a_see_through_window(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            for backing in [Backing::Opaque, Backing::Translucent] {
+            for backing in [Backing::Opaque, Backing::Translucent, Backing::Untinted] {
                 let tokens = Tokens::neutral(Mode::Dark, backing);
                 install(cx, Mode::Dark, backing, &tokens);
                 let wanted = match backing {
                     Backing::Opaque => hsla(tokens.solid),
-                    Backing::Translucent => Hsla::transparent_black(),
+                    Backing::Translucent | Backing::Untinted => Hsla::transparent_black(),
                 };
                 assert_eq!(Theme::global(cx).colors.background, wanted, "{backing:?}");
             }

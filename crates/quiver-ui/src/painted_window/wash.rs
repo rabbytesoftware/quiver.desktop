@@ -75,7 +75,7 @@ impl Wash {
     }
 }
 
-fn color_of(color: gradient::Rgba) -> Rgba {
+pub(super) fn color_of(color: gradient::Rgba) -> Rgba {
     let [r, g, b] = color
         .channels()
         .map(|channel| (channel / CHANNEL_MAX) as f32);

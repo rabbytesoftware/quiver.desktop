@@ -59,10 +59,10 @@ impl TextureKnob {
 }
 
 pub(super) fn knob_side(backing: Backing) -> f32 {
-    match backing {
-        Backing::Translucent => TRANSLUCENT_SIDE,
-        Backing::Opaque => OPAQUE_SIDE,
+    if backing.is_see_through() {
+        return TRANSLUCENT_SIDE;
     }
+    OPAQUE_SIDE
 }
 
 #[cfg(test)]

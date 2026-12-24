@@ -20,14 +20,13 @@ impl Painted {
         conditions: Conditions,
     ) -> Self {
         let fill = fill(theme, conditions);
-        let under = Rgba::new(nominal_under(conditions.scheme()).exact(), 1.0);
         let texture = theme.texture();
         let lit = 1.0 - texture.opacity() * texture.kind().shade();
-        let [width, height] = WINDOW;
-        let shown = |at: [f64; 2]| {
-            let seen = fill.sample(at, WINDOW).over(under);
+        let shown = |under: Rgb, at: [f64; 2]| {
+            let seen = fill.sample(at, WINDOW).over(Rgba::new(under.exact(), 1.0));
             Rgb::rounded(seen.channels().map(|channel| channel * lit))
         };
+        let [width, height] = WINDOW;
         let down = |row: u8| height * f64::from(row) / f64::from(ROWS);
         let side = conditions.sidebar();
         let from_edge = |x: f64| match side {
@@ -36,13 +35,17 @@ impl Painted {
         };
         let wide = f64::from(conditions.sidebar_width());
         let across = [0.0, wide / 2.0, wide];
-        let sidebar: Vec<Rgb> = (0..=ROWS)
-            .flat_map(|row| across.map(|x| shown([from_edge(x), down(row)])))
+        let mut texts: Vec<[f64; 2]> = (0..=ROWS)
+            .flat_map(|row| across.map(|x| [from_edge(x), down(row)]))
             .collect();
-        let tabs = FIRST_TABS_PAST_SIDEBAR.map(|past| shown([from_edge(wide + past), TAB_ROW]));
+        let nominal = nominal_under(conditions.scheme());
+        let behind_sidebar = mean(texts.iter().map(|&at| shown(nominal, at)));
+        texts.extend(FIRST_TABS_PAST_SIDEBAR.map(|past| [from_edge(wide + past), TAB_ROW]));
+        let on = |under: Rgb| texts.iter().map(move |&at| (under, at));
+        let under_text = conditions.grounds().into_iter().flat_map(on);
         Self {
-            behind_sidebar: mean(sidebar.iter().copied()),
-            under_text: sidebar.into_iter().chain(tabs).collect(),
+            under_text: under_text.map(|(under, at)| shown(under, at)).collect(),
+            behind_sidebar,
         }
     }
 
@@ -84,5 +87,21 @@ mod tests {
         let [white, black] = [255, 0].map(|shade| painted.worst(Rgb::from([shade; 3])));
         let against = |color| contrast_ratio(Rgb::from([0; 3]), color);
         assert!(against(white) > against(black), "{white:?} {black:?}");
+    }
+
+    #[test]
+    fn over_untinted_glass_the_ink_is_solved_for_a_black_and_a_white_desktop() {
+        let blend = theme(&[[255, 255, 0], [0, 0, 255]], 0.4);
+        let worst = |backing: Backing| {
+            let conditions = Conditions::new(Scheme::Light, backing);
+            let painted = Painted::of(&blend, conditions);
+            [0, 255].map(|shade| {
+                let ink = Rgb::from([shade; 3]);
+                contrast_ratio(ink, painted.worst(ink))
+            })
+        };
+        let (tinted, untinted) = (worst(Backing::Translucent), worst(Backing::Untinted));
+        assert!(untinted[0] < tinted[0], "{untinted:?} {tinted:?}");
+        assert!(untinted[1] < tinted[1], "{untinted:?} {tinted:?}");
     }
 }

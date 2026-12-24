@@ -1,4 +1,9 @@
-use crate::gradient::backdrop::{Backing, Scheme, SidebarSide};
+use crate::gradient::backdrop::{
+    nominal_under,
+    veil::{over_any_desktop, veil},
+    Backing, Scheme, SidebarSide,
+};
+use crate::gradient::rgb::{Rgb, Rgba};
 
 const NOMINAL_SIDEBAR: f32 = 260.0;
 
@@ -55,6 +60,17 @@ impl Conditions {
 
     pub fn backing(self) -> Backing {
         self.backing
+    }
+
+    pub fn veil(self) -> Option<Rgba> {
+        (self.backing == Backing::Untinted).then(|| veil(self.scheme))
+    }
+
+    pub(crate) fn grounds(self) -> Vec<Rgb> {
+        let Some(veil) = self.veil() else {
+            return vec![nominal_under(self.scheme)];
+        };
+        over_any_desktop(veil).to_vec()
     }
 }
 

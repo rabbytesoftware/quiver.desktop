@@ -1,10 +1,10 @@
 use gpui::prelude::*;
 use gpui::{canvas, div, App, ContentMask, Div, ElementId, Window};
-use quiver_theme::gradient::{fill, Backing, Conditions, Fill, SpaceTheme, TextureKind};
+use quiver_theme::gradient::{fill, Conditions, Fill, SpaceTheme, TextureKind};
 use quiver_theme::is_painted;
 
 use crate::painted_window::grain::Grain;
-use crate::painted_window::wash::Wash;
+use crate::painted_window::wash::{color_of, Wash};
 use crate::style::theme::ActiveQuiver;
 
 #[derive(IntoElement)]
@@ -35,14 +35,19 @@ impl RenderOnce for WindowPaint {
         cx: &mut App,
     ) -> impl IntoElement {
         let has_nothing_picked = !is_painted(&self.theme);
-        if has_nothing_picked && self.conditions.backing() == Backing::Opaque {
+        if has_nothing_picked && !self.conditions.backing().is_see_through() {
             return sheet().bg(cx.quiver().palette.ground);
         }
+        let veil = self
+            .conditions
+            .veil()
+            .map(|veil| sheet().bg(color_of(veil)));
         let texture = self.theme.texture();
         let color = fill(&self.theme, self.conditions);
         let washed = washed((self.id.clone(), "wash"), color, window, cx);
         let grained = grained((self.id, "grain"), texture.kind(), window, cx);
         sheet()
+            .children(veil)
             .child(washed)
             .child(grained.opacity(texture.opacity() as f32))
     }

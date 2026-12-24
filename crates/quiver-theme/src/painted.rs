@@ -92,7 +92,7 @@ fn opaque(color: Rgb) -> Color {
     Color::from_bytes(color.channels())
 }
 
-fn color_of(color: Rgba) -> Color {
+pub(crate) fn color_of(color: Rgba) -> Color {
     let [r, g, b] = color
         .channels()
         .map(|channel| (channel / CHANNEL_MAX) as f32);

@@ -27,6 +27,11 @@ pub(super) fn page(
             vec![painted(gallery, Backing::Translucent, cx)],
             cx,
         ),
+        section(
+            "See-through window the system does not tint",
+            vec![painted(gallery, Backing::Untinted, cx)],
+            cx,
+        ),
     ]
 }
 
@@ -39,6 +44,7 @@ fn painted(
     let id = match backing {
         Backing::Opaque => "g-opaque",
         Backing::Translucent => "g-see-through",
+        Backing::Untinted => "g-untinted",
     };
     div()
         .relative()

@@ -1,7 +1,7 @@
 mod overlay;
 mod paint;
 
-use crate::gradient::backdrop::{Backing, Conditions, Fill, Scheme};
+use crate::gradient::backdrop::{Conditions, Fill, Scheme};
 use crate::gradient::color_dot::ColorDot;
 use crate::gradient::rgb::{mix_oklab, Rgb, Rgba, CHANNELS};
 use crate::gradient::space_theme::SpaceTheme;
@@ -38,11 +38,11 @@ fn blend(
 }
 
 fn blank(conditions: Conditions) -> Rgba {
-    let (shade, alpha) = match (conditions.backing(), conditions.scheme()) {
-        (Backing::Translucent, Scheme::Light) => (0.0, 0.0),
-        (Backing::Translucent, Scheme::Dark) => (0.0, BLANK_VEIL),
-        (Backing::Opaque, Scheme::Light) => (LIGHT_BLANK, 1.0),
-        (Backing::Opaque, Scheme::Dark) => (DARK_BLANK, 1.0),
+    let (shade, alpha) = match (conditions.backing().is_see_through(), conditions.scheme()) {
+        (true, Scheme::Light) => (0.0, 0.0),
+        (true, Scheme::Dark) => (0.0, BLANK_VEIL),
+        (false, Scheme::Light) => (LIGHT_BLANK, 1.0),
+        (false, Scheme::Dark) => (DARK_BLANK, 1.0),
     };
     Rgba::new([shade; CHANNELS], alpha)
 }
@@ -61,6 +61,7 @@ fn base(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gradient::backdrop::Backing;
     use crate::gradient::test_support::{near, theme};
 
     type Painted = ([f64; 3], f64);

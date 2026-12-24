@@ -110,8 +110,33 @@ Zen Browser 1.24.3b. Quiver takes that working code with its tests instead of wr
 - **Licence.** Those two crates are MPL-2.0 and Quiver is GPL-3.0. MPL-2.0 allows that mix as long as the files stay
   under MPL-2.0. Our code carries no file headers, so each folder that comes from them holds the licence text and
   Zen's notice: `crates/quiver-theme/src/gradient/` (maths, presets and the texture images) and
-  `crates/quiver-ui/src/theme_picker/` (the four Manual controls). Code that is ours never goes in those folders,
-  and code taken from them never leaves them.
+  `crates/quiver-ui/src/theme_picker/` (the four Manual controls). Our own code goes in
+  those folders only where it changes theirs (the Windows veil does), and code taken from them never leaves them.
 - **Kept close to its source.** The names and the split into files are Crowbar's, so a fix there can be carried here.
 - `deny.toml` already allowed MPL-2.0; the two crates now say `MIT AND MPL-2.0`.
 - `quiver-theme` is built optimised in the dev profile: it works through every pixel of a picture.
+
+## 2026-12-23 — On Windows the window lays a veil over the blur
+
+The window is see-through on macOS and Windows and opaque on Linux, as Crowbar's is. macOS tints the glass for light or
+dark; GPUI's blur on Windows does not, so dark text could stand on a black wallpaper. `Backing::Untinted` names that
+glass, and `WindowPaint` first paints the ground Crowbar assumes for the mode, at 0.60 in light and 0.35 in dark
+(`crates/quiver-theme/src/gradient/backdrop/veil.rs`). The ink of a Manual theme is solved over that veil with a black
+and with a white desktop behind it. macOS keeps Crowbar's values.
+
+Measured in steps of 0.05, over pure black and pure white, the lower of the two (1.00 hides the desktop):
+
+| Look | Rule | Light | Dark |
+| --- | --- | --- | --- |
+| Nothing picked, Auto | main text 4.5:1 | 0.60 (4.74) | 0.35 (4.51) |
+| Nothing picked, Auto | muted text 3.8:1 on a row's wash too | 0.95 (3.99) | 0.80 (4.13) |
+| Manual, every preset that can | main text 4.5:1 | 0.90 | 1.00 |
+| Manual, every preset that can | muted text 3.8:1 on a row's wash too | 1.00 | 1.00 |
+
+- **Muted text at 0.60 and 0.35** gets 1.93:1 in light and 2.24:1 in dark, and 1.68:1 and 1.85:1 on a row's wash.
+- **Manual at 0.60 and 0.35**, over the 63 presets at strengths 0.3, 0.55 and 0.8 with the sidebar on either side: 37 of
+  378 looks in light and 230 of 378 in dark have main text under 4.5:1 (lowest 3.42 and 2.16).
+- **Manual at 1.00** still leaves 1 look in light (4.47) and 36 in dark (lowest 3.58) under 4.5:1. All blend three
+  colours: one ink cannot read on all of them, and the same is true in Crowbar.
+- `quiver-theme`'s tests hold the first row for the pair in use. The final pair is chosen on a Windows machine with real
+  wallpapers.
