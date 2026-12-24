@@ -118,3 +118,11 @@ From the review of the use of e4ea4948. 39 to 42 and 46 to 48 are mended, 38 mos
 56. views/console/log_list.rs:150-152: a restart of Core moves the log to its end while something is selected. The selection wins, as with new lines; say so in docs/console-spec.md.
 57. A double click in an empty column to the left, or below the last line, selects nothing instead of a word away from the pointer. A click in the prompt's row outside its field takes the selection away too.
 58. Escape sequences are taken out of a command's output only. See whether a log record or a frame that can't be read can hold them; if so, take them out there in the same place.
+
+## 20:33Z
+From the review of the code at e4ea4948; with 49 to 58 this is all of it. It found 52 on its own too. Paths under crates/.
+59. The worst one: quiver-app/src/views/console/keys.rs:42-56. On Windows and Linux, Ctrl+C with text selected in the prompt cancels the command that runs and copies nothing. With a selection, wherever it is, the copy key copies and leaves the command alone. Tests with a command that runs: text selected in the prompt, in the log, and first one and then the other. STATUS.md and docs/console-spec.md say the same as the code.
+60. quiver-state/src/console/rows/entry_text.rs:43-61: a record with an empty message and no fields copies its JSON shifted by one letter, since the pieces count a separator that `ConsoleRow::text()` leaves out. Both come from one layout.
+61. Characters made of several code points are cut in half: quiver-ui/src/console/line_texts.rs:115-135, quiver-state/src/console/selection/words.rs:18-20 and selected.rs:87-95. A drag onto the right half of "é" written as e with U+0301, of "⚠️" or of a family emoji copies its first code point, and a double click on a word with such a letter takes a part of it, as with file names on macOS. Step and cut by grapheme; `unicode-segmentation` is in Cargo.lock already, use that. Tests with these three.
+62. If the release of the button never comes, because the window loses the focus while the drag is past an edge, the log goes on scrolling. Losing the focus ends the drag, and what was selected stays.
+Then the full checks, one reader who wrote nothing, and FINISHED with the hash.
