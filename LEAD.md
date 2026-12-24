@@ -59,3 +59,6 @@ From the rules review of 86d32c5d; the design review is still being read. The sh
 32. console/commands.rs:22-25: an answer without `commands` counts as an empty list. Treat it as unreadable, and log it as reads.rs does.
 33. views/console/tests/cancelling.rs catches the old fault only by chance. Hold the first request until the second has arrived, on a signal, so that it fails each time on the old code.
 34. Older, in transport/ws_manager/: a host that vanishes without closing the connection is noticed only when the socket fails, so the app shows it as there. Ask with a ping, and take a connection as lost when nothing came for a while; tokio's paused clock in the test. Say in STATUS.md which times you chose and why.
+
+## 19:09Z
+To 34: Core pings the shared streams every 30 s and closes after 60 s without a pong (internal/api/ws/client.go), but it doesn't ping the console's stream (endpoints/console/handlers/log_session.go); it answers a ping on both. So Desktop pings by itself on both, and the console's stream gets the same care as the shared ones, from one place.
