@@ -102,3 +102,8 @@ To 40: besides OSC, `ESC 7`, `ESC 8`, `ESC =`, `ESC M`, colours with `:`, and CS
 
 ## 20:10Z
 `crates/quiver-ui/src/console/line_wash.rs` declares two types, `LineWash` and `RoundedRow`. One type a file, named after it: move `RoundedRow`, with its test, into a file of its own.
+
+## 20:30Z
+e4ea4948 is being reviewed. Meanwhile, small:
+49. Look at it: pictures from the scenario's box of a selection over several lines, light and dark, of a selection in a line that wraps, and of the top corners of the log at 800 and 1440 px. Mend what isn't right and write in STATUS.md what you saw. The pictures aren't committed.
+50. docs/console-spec.md, "Selecting and copying": "so do a press in the prompt, writing there" lacks its "and".
