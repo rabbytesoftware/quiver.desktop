@@ -29,6 +29,8 @@ pub enum Error {
     KeyboardFocus(String),
     #[error("the window's place: {0}")]
     WindowPlace(String),
+    #[error("the windows of this process: {0}")]
+    ProcessWindows(String),
     #[error("no home directory could be determined for this user")]
     NoHome,
 }

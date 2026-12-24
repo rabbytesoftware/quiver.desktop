@@ -1,44 +1,52 @@
 use gpui::Window;
+#[cfg(target_os = "linux")]
+use quiver_platform::linux::ProcessWindows;
 
 #[cfg(target_os = "linux")]
 use super::source::{xlib, Source};
-#[cfg(target_os = "linux")]
-use super::x11_lookup;
 use super::ParentHandle;
 
 pub(crate) struct Arrival {
     #[cfg(target_os = "linux")]
-    before: Vec<std::ffi::c_ulong>,
+    before: Vec<u32>,
 }
 
+#[cfg(target_os = "linux")]
 impl Arrival {
-    #[cfg(target_os = "linux")]
     pub fn expected() -> Self {
+        let before = ProcessWindows::on_the_screen().and_then(|screen| screen.own());
         Self {
-            before: x11_lookup::of_this_process(),
+            before: before.unwrap_or_else(|error| {
+                log::warn!("could not tell which windows were open: {error}");
+                Vec::new()
+            }),
         }
     }
 
-    #[cfg(not(target_os = "linux"))]
-    pub fn expected() -> Self {
-        Self {}
-    }
-
-    #[cfg(target_os = "linux")]
     pub fn of(
         self,
         window: &Window,
     ) -> Option<ParentHandle> {
-        let id = x11_lookup::biggest_except(&self.before)?;
-        Some(ParentHandle::new(Source::Known(xlib(id)), window))
+        let id = self.id()?;
+        Some(ParentHandle::new(Source::Known(xlib(id.into())), window))
     }
 
-    #[cfg(target_os = "linux")]
     pub fn id(self) -> Option<u32> {
-        u32::try_from(x11_lookup::biggest_except(&self.before)?).ok()
+        let new =
+            ProcessWindows::on_the_screen().and_then(|screen| screen.biggest_except(&self.before));
+        new.unwrap_or_else(|error| {
+            log::warn!("could not find a new window: {error}");
+            None
+        })
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+impl Arrival {
+    pub fn expected() -> Self {
+        Self {}
     }
 
-    #[cfg(not(target_os = "linux"))]
     pub fn of(
         self,
         window: &Window,
