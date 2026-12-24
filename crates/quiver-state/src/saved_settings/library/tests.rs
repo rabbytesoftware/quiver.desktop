@@ -315,6 +315,19 @@ fn finished_switches_are_recorded_while_they_are_in_the_queue() {
 }
 
 #[test]
+fn a_switch_seen_live_counts_at_once() {
+    let rig = rig();
+    let first = finished("j", GAME, NIGHTLY);
+    rig.read(&[GAME], &[]);
+    rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+    let live = [first, finished("k", NIGHTLY, BETA)];
+    rig.saved.count_switches(HOST, &live).unwrap();
+    assert_eq!(rig.recorded(), library(&["j"]));
+    rig.saved.count_switches(HOST, &live[1..]).unwrap();
+    assert_eq!(rig.recorded(), library(&[]));
+}
+
+#[test]
 fn a_file_without_the_recorded_jobs_still_follows_a_switch() {
     let rig = rig();
     let kept = json!({"values": {"PORT": "1"}, "keychain": {"TOKEN": GAME}, "allowed": {}, "switched": false});

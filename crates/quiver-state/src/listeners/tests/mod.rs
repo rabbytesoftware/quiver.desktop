@@ -9,7 +9,8 @@ use super::SelfAnnounceHook;
 use crate::connection::{ConnectionsSnapshot, FakeBackend};
 use crate::core_api::{FakeCoreApi, FakeStreamHandle, Method};
 use crate::domain::{
-    local_connection, ArrowState, ConnectionConfig, ConnectionKind, ConnectionStatus, Outcome,
+    local_connection, ArrowState, ArrowVariable, ConnectionConfig, ConnectionKind,
+    ConnectionStatus, Outcome, VariableType,
 };
 use crate::downloads::DownloadStore;
 use crate::library::LibraryStore;
@@ -22,6 +23,19 @@ use crate::store::{ArrowStore, StatusStore};
 use crate::transport::ws_manager::WsManager;
 
 const LIST: &str = "/v0/arrow?user_installed=true";
+
+fn port() -> ArrowVariable {
+    ArrowVariable {
+        name: "PORT".into(),
+        description: String::new(),
+        var_type: VariableType::Number,
+        default: None,
+        values: None,
+        min: None,
+        max: None,
+        sensitive: None,
+    }
+}
 
 struct Hook {
     announced: mpsc::UnboundedSender<()>,

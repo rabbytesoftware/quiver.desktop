@@ -21,6 +21,12 @@ pub(super) struct LibraryKeeper {
     connection: Arc<watch::Sender<u64>>,
 }
 
+fn report(changed: crate::Result<()>) {
+    if let Err(err) = changed {
+        log::error!("saved settings: {err}");
+    }
+}
+
 impl LibraryKeeper {
     pub(super) fn new(
         saved: SavedSettings,
@@ -57,9 +63,7 @@ impl LibraryKeeper {
         &self,
         changed: crate::Result<()>,
     ) {
-        if let Err(err) = changed {
-            log::error!("saved settings: {err}");
-        }
+        report(changed);
         drop(self.saved.clean_up(&self.host));
     }
 
@@ -87,6 +91,7 @@ impl LibraryKeeper {
         }
         if switching(&self.jobs()).contains(arrow) {
             seen.half_done.insert(arrow.into());
+            return;
         }
         self.finish(self.saved.forget(&self.host, arrow));
     }
@@ -121,10 +126,12 @@ impl LibraryKeeper {
         &self,
         seen: &Seen,
     ) {
-        match seen.is_decided {
-            true => self.tree.follow(LibraryRead::Live(&self.jobs())),
-            false => self.tree.follow(LibraryRead::WithoutQueue),
+        if !seen.is_decided {
+            return self.tree.follow(LibraryRead::WithoutQueue);
         }
+        let jobs = self.jobs();
+        self.tree.follow(LibraryRead::Live(&jobs));
+        report(self.saved.count_switches(&self.host, &jobs));
     }
 
     pub(super) fn library_changed(&self) {

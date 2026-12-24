@@ -1,22 +1,8 @@
 use std::collections::BTreeSet;
 
 use super::*;
-use crate::domain::{ArrowVariable, VariableType};
 use crate::saved_settings::{MemorySecrets, MemorySettingsFile};
 use crate::store::CatalogStatus;
-
-fn port() -> ArrowVariable {
-    ArrowVariable {
-        name: "PORT".into(),
-        description: String::new(),
-        var_type: VariableType::Number,
-        default: None,
-        values: None,
-        min: None,
-        max: None,
-        sensitive: None,
-    }
-}
 
 fn port_of(
     rig: &Rig,

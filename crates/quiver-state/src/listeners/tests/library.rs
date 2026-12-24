@@ -265,7 +265,7 @@ async fn a_switch_of_a_newer_core_is_followed_whichever_stream_comes_back_first(
 }
 
 #[tokio::test]
-async fn a_switch_that_failed_halfway_leaves_the_arrow_where_it_was() {
+async fn a_switch_that_failed_halfway_leaves_the_arrow_where_it_was_with_its_values() {
     let rig = rig();
     let before = tree(vec![folder("f", &["a@v0"])]);
     arrange(&rig, before.nodes.clone());
@@ -274,6 +274,8 @@ async fn a_switch_that_failed_halfway_leaves_the_arrow_where_it_was() {
         .answer_downloads(&queue_with_the_switch("installing"));
     let _l = rig.ready_with("a@v0").await;
     wait_jobs(&rig, 1).await;
+    rig.saved.save("local", "a@v0", &port(), "1").await.unwrap();
+    let saved = rig.saved.of("local", "a@v0");
     let arrow = rig.api.wait_stream("/v0/arrow", 0).await;
     arrow.send_json(json!({"event": "removed", "namespace": "a@v0"}));
     arrow.send_json(json!({"event": "upserted", "namespace": "a@v1", "name": "A", "version": "1"}));
@@ -286,4 +288,5 @@ async fn a_switch_that_failed_halfway_leaves_the_arrow_where_it_was() {
         .await;
     assert_eq!(rig.api.calls_to(Method::Get, LIST), reads + 1);
     wait_library(&rig, &before).await;
+    assert_eq!(rig.saved.of("local", "a@v0"), saved);
 }

@@ -208,7 +208,8 @@ queue, says what happened to an arrow that was in it and is missing now:
 - A job is switching it: it stays in the saved library until the job has ended.
 - A finished job switched it, and the version it went to is there: its values move. They replace everything that version
   had, secrets too, as when Desktop sees the switch happen. A finished job counts once. The file lists the finished
-  switches of the last queue under `finished_switches`, so an old job that is still in the queue moves nothing.
+  switches of the last queue under `finished_switches`, and one that was seen live too, so an old job that is still in
+  the queue moves nothing.
 - One version of the arrow is newly missing and one is new, with nothing saved: it was switched, and its values move. A
   switch doesn't always have a job, for example when the arrow isn't installed.
 - An install job names the new version: it was installed, so it gets nothing, and the values of the missing one stay
@@ -221,7 +222,8 @@ queue, says what happened to an arrow that was in it and is missing now:
 - No version is left in the library: the arrow was removed, and the values, answers and secrets of all its versions are
   deleted, held ones too.
 
-A `removed` message deletes at once. Values of an arrow that was never in the library stay, because they can be filled
+A `removed` message deletes at once, but not while a job is switching the arrow: the library is read again when the job
+has ended, and that decides. Values of an arrow that was never in the library stay, because they can be filled
 in before it is added.
 
 Every sensitive value is written to a new account, with a name that is never used again, and the file says which account
