@@ -29,8 +29,8 @@ fn a_secret_the_loser_kept_for_its_next_run_goes_too() {
 fn a_secret_of_the_loser_that_still_waits_for_its_new_account_goes_too() {
     let rig = rig();
     rig.fill(BETA, "two");
-    rig.saved.move_to(HOST, BETA, NIGHTLY).unwrap();
     rig.fill(GAME, "one");
+    rig.saved.move_to(HOST, BETA, NIGHTLY).unwrap();
     rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
     rig.saved.settle(HOST);
     assert_eq!(rig.held(NIGHTLY), filled("one"));
