@@ -62,7 +62,8 @@ impl ConsoleDock {
             .appearance(false)
             .bordered(false)
             .focus_bordered(false)
-            .h_full();
+            .px_0()
+            .text_size(px(TEXT));
         let probe = probe("console.input", Kind::Input, "command", has_console, state);
         div()
             .debug_selector(|| "console.input".into())
@@ -70,6 +71,8 @@ impl ConsoleDock {
             .flex_1()
             .min_w_0()
             .h_full()
+            .flex()
+            .items_center()
             .child(input)
             .child(probe)
     }
