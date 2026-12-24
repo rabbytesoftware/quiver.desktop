@@ -89,8 +89,7 @@ async fn a_command_says_that_the_core_is_away(cx: &mut TestAppContext) {
     rig.open();
     rig.write("list");
     tap("enter", rig.cx);
-    rig.wait_for(|dock| dock.controller.state.running == 0)
-        .await;
+    rig.wait_for(|dock| dock.commands.is_empty()).await;
     let said = rig.newest();
     let is_told = matches!(
         &said,

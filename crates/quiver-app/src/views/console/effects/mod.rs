@@ -1,3 +1,4 @@
+mod lines;
 mod reads;
 mod running;
 mod stream;

@@ -119,7 +119,9 @@ impl<'a> Rig<'a> {
     }
 
     pub(super) fn is_at_newest(&self) -> bool {
-        self.height_of(self.count() - 1).is_some()
+        let list = self.dock.read_with(self.cx, |dock, _| dock.log.state());
+        let newest = list.bounds_for_item(self.count() - 1);
+        newest.is_some_and(|newest| newest.bottom() == list.viewport_bounds().bottom())
     }
 
     pub(super) fn turn_the_wheel(

@@ -13,7 +13,7 @@ fn cancelling_closes_every_running_command_once_and_says_so() {
             ConsoleEffect::CancelExec { run: 1 }
         ]
     );
-    assert_eq!(rig.c.state.running, 0);
+    assert_eq!(rig.c.runs.len(), 0);
     assert!(rig.texts().last().is_some_and(|t| t.contains("Cancelled")));
     assert!(rig.c.cancel_running().is_empty(), "nothing left to cancel");
 }

@@ -26,7 +26,6 @@ pub struct ConsoleState {
     pub draft: String,
     pub history: Vec<String>,
     pub history_cursor: HistoryCursor,
-    pub running: usize,
 }
 
 impl Default for ConsoleState {
@@ -48,7 +47,6 @@ impl Default for ConsoleState {
             draft: String::new(),
             history: vec![],
             history_cursor: HistoryCursor::default(),
-            running: 0,
         }
     }
 }
@@ -231,14 +229,6 @@ impl ConsoleState {
         self.history_cursor = step.cursor;
         self.draft = step.text;
     }
-
-    pub fn run_started(&mut self) {
-        self.running += 1;
-    }
-
-    pub fn run_ended(&mut self) {
-        self.running = self.running.saturating_sub(1);
-    }
 }
 
 #[cfg(test)]
@@ -396,7 +386,7 @@ mod tests {
     }
 
     #[test]
-    fn clear_toggle_tail_and_run_counting() {
+    fn clear_toggle_and_tail() {
         let mut s = ConsoleState::default();
         s.push(vec![cmd("a")]);
         s.toggle_expanded(1);
@@ -407,9 +397,5 @@ mod tests {
         assert!(s.entries.is_empty());
         s.follow_tail();
         assert_eq!(s.tail, 1);
-        s.run_started();
-        s.run_ended();
-        s.run_ended();
-        assert_eq!(s.running, 0);
     }
 }

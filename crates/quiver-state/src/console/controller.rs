@@ -22,7 +22,7 @@ pub struct ConsoleController {
     queue: Vec<LogFrame>,
     replay: Option<Vec<LogFrame>>,
     flush_pending: bool,
-    runs: HashMap<u64, (u64, ExecOutput)>,
+    runs: HashMap<u64, ExecOutput>,
     next_run: u64,
 }
 
@@ -223,10 +223,9 @@ impl ConsoleController {
             }]);
             return fx;
         }
-        self.state.run_started();
         let run = self.next_run;
         self.next_run += 1;
-        self.runs.insert(run, (self.epoch, ExecOutput::default()));
+        self.runs.insert(run, ExecOutput::default());
         fx.push(ConsoleEffect::StartExec {
             run,
             line: text.to_owned(),
@@ -239,16 +238,13 @@ impl ConsoleController {
         run: u64,
         text: &str,
     ) {
-        let Some((epoch, output)) = self.runs.get_mut(&run) else {
+        let Some(output) = self.runs.get_mut(&run) else {
             return;
         };
-        let (epoch, step) = (*epoch, output.on_frame(text));
+        let step = output.on_frame(text);
         self.state.push(step.entries);
         if step.ended {
             self.runs.remove(&run);
-            if epoch == self.epoch {
-                self.state.run_ended();
-            }
         }
     }
 
@@ -256,13 +252,10 @@ impl ConsoleController {
         &mut self,
         run: u64,
     ) {
-        let Some((epoch, mut output)) = self.runs.remove(&run) else {
+        let Some(mut output) = self.runs.remove(&run) else {
             return;
         };
         self.state.push(output.flush());
-        if epoch == self.epoch {
-            self.state.run_ended();
-        }
     }
 
     fn cancel_runs(
@@ -272,13 +265,10 @@ impl ConsoleController {
         let mut ids: Vec<u64> = self.runs.keys().copied().collect();
         ids.sort_unstable();
         for run in ids {
-            if let Some((_, mut output)) = self.runs.remove(&run) {
+            if let Some(mut output) = self.runs.remove(&run) {
                 output.abandon();
             }
             fx.push(ConsoleEffect::CancelExec { run });
-        }
-        while self.state.running > 0 {
-            self.state.run_ended();
         }
     }
 

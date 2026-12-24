@@ -9,6 +9,8 @@ use crate::views::console::ConsoleDock;
 const LINES: u64 = 200;
 const OVER_THE_LOG: f32 = 500.0;
 const OVER_THE_PAGE: f32 = 100.0;
+const LINES_OF_JSON: f32 = 7.0;
+const LINE_HEIGHT: f32 = 18.0;
 const MOST_IN_SIGHT: usize = 20;
 
 fn line(seq: u64) -> NewEntry {
@@ -40,7 +42,7 @@ fn a_press_on_a_line_of_the_log_opens_it_and_another_closes_it(cx: &mut TestAppC
     rig.press_line(above);
     assert_eq!(rig.first_shown(), first);
     let open = rig.height_of(above).unwrap();
-    assert!(open > 6.0 * closed, "{open} from {closed}");
+    assert_eq!(open, closed + LINES_OF_JSON * LINE_HEIGHT);
     rig.press_line(above);
     assert_eq!(rig.height_of(above), Some(closed));
     rig.press_line(below);

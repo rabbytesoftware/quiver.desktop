@@ -1,5 +1,5 @@
 use gpui::{Context, TestAppContext};
-use quiver_state::console::{ConsoleCommand, NewEntry, Note, Tone};
+use quiver_state::console::{ConsoleCommand, ConsoleEffect, NewEntry, Note, Tone};
 
 use super::rig::{Rig, NOW};
 use crate::model::AppModel;
@@ -98,7 +98,8 @@ fn ctrl_c_ends_what_runs_and_says_nothing_when_nothing_does(cx: &mut TestAppCont
     assert_eq!(rig.count(), before);
     rig.dock.update(rig.cx, |dock, cx| {
         let started = dock.controller.submit("list", 0);
-        assert!(!started.is_empty());
+        let line = "list".into();
+        assert_eq!(started, [ConsoleEffect::StartExec { run: 0, line }]);
         cx.notify();
     });
     tap("ctrl-c", rig.cx);
@@ -107,6 +108,7 @@ fn ctrl_c_ends_what_runs_and_says_nothing_when_nothing_does(cx: &mut TestAppCont
         note: Note::Cancelled,
     };
     assert_eq!(rig.newest(), cancelled);
-    let running = |dock: &ConsoleDock| dock.controller.state.running;
-    assert_eq!(rig.dock.read_with(rig.cx, |dock, _| running(dock)), 0);
+    let cancelled_again =
+        |dock: &mut ConsoleDock, _: &mut Context<ConsoleDock>| dock.controller.cancel_running();
+    assert_eq!(rig.dock.update(rig.cx, cancelled_again), []);
 }

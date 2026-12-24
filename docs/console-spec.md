@@ -72,7 +72,7 @@ Opened with `level=debug` and, on reconnect, `since=<highest seq shown>`. Withou
 - **The replay is held until its `ready`**, then folded in together. The connection counts as back with its first frame. A `ready` with `reset: true` means the daemon restarted (or `since` was newer than its newest record): the daemon lines already shown belong to another process and are discarded before the replay is shown, with a "Daemon restarted" note. The user's own commands and their output stay.
 - A replay begins when an attempt begins, so what a lost connection had only half sent is dropped and asked for again.
 - A record at or below the cursor is dropped, so a replay racing the live feed shows each line once.
-- A dropped connection is let go at once, so nothing it still sends is shown, and the next one starts from the cursor after a backoff (1s doubling to 30s). "Reconnecting…" stands right of the prompt meanwhile. This is also how a client that fell 256 records behind recovers: the daemon closes it with no frame at all (there are no `gap` frames), and the reconnect's `since` replays what it missed.
+- A dropped connection is let go at once, so nothing it still sends is shown, and the next one starts from the cursor after a backoff (1s doubling to 30s). The bridge tells of a lost connection once it has tried again itself, a second or more after the loss, and "Reconnecting…" stands right of the prompt from then on. This is also how a client that fell 256 records behind recovers: the daemon closes it with no frame at all (there are no `gap` frames), and the reconnect's `since` replays what it missed.
 - Switching connection stops the stream, discards the buffer and re-asks the new daemon.
 - A frame that does not decode is shown as raw text; nothing throws.
 
@@ -122,14 +122,15 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 - In a message, `key=` is quiet and its value stands out, and so does the name at the end of an arrow's namespace.
 - A long message wraps in its own column.
 - A click on a record opens its JSON under the message. Another click closes it, and only one is open at a time.
-- "Reconnecting…" stands right of the prompt from the moment a connection is lost until the first frame of the next one.
+- "Reconnecting…" stands right of the prompt from the moment the loss is told until the first frame of the next connection.
   When the whole connection to the daemon is lost, the stream is stopped and nothing is shown there.
 - The panel follows the theme, light and dark.
 
 ### Scrolling
 
 - The log stays at its newest line while the person is there. Once they scroll away it stays where they left it, and it
-  follows again when they are back at the end, or run a command.
+  follows again when they are back at the end, or run a command. Opening a record keeps the place too, and a daemon that
+  restarted starts the log again at its newest line.
 - The buffer holds 5000 entries, oldest dropped first, and only the lines in sight are drawn. Frames are read off the
   window's thread and folded in together every 50 ms.
 

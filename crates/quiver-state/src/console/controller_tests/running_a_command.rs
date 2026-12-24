@@ -33,7 +33,7 @@ fn shows_output_a_line_at_a_time_and_a_clean_exit_adds_nothing() {
     rig.exec(0, out("c\n"));
     rig.exec(0, exit(0));
     assert_eq!(rig.texts(), ["$ list", "a", "bc"]);
-    assert_eq!(rig.c.state.running, 0);
+    assert_eq!(rig.c.runs.len(), 0);
 }
 
 #[test]
@@ -64,7 +64,7 @@ fn shows_a_line_the_daemon_rejects_as_an_error_note_in_its_own_words() {
         0,
         json!({"type":"error","status":400,"message":"quoting is not supported"}),
     );
-    assert_eq!(rig.c.state.running, 0);
+    assert_eq!(rig.c.runs.len(), 0);
     assert!(rig
         .texts()
         .last()
@@ -102,11 +102,11 @@ fn counts_several_runs_at_once() {
     let mut rig = live();
     rig.submit("a");
     rig.submit("b");
-    assert_eq!(rig.c.state.running, 2);
+    assert_eq!(rig.c.runs.len(), 2);
     rig.exec(0, exit(0));
-    assert_eq!(rig.c.state.running, 1);
+    assert_eq!(rig.c.runs.len(), 1);
     rig.exec(1, exit(0));
-    assert_eq!(rig.c.state.running, 0);
+    assert_eq!(rig.c.runs.len(), 0);
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn a_connection_that_ends_before_an_exit_frame_stops_counting_as_running() {
     rig.submit("a");
     rig.exec(0, out("partial"));
     rig.c.exec_closed(rig.execs[0].0);
-    assert_eq!(rig.c.state.running, 0);
+    assert_eq!(rig.c.runs.len(), 0);
     assert_eq!(rig.texts().last().map(String::as_str), Some("partial"));
 }
 

@@ -1,22 +1,9 @@
 use gpui::{AsyncApp, Context, WeakEntity, Window};
-use quiver_core_client::bridge::FrameSink;
 use quiver_core_client::console::EXEC_DEADLINE;
-use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
+use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
+use super::lines::Lines;
 use crate::views::console::ConsoleDock;
-
-struct Lines(UnboundedSender<String>);
-
-impl FrameSink for Lines {
-    fn send(
-        &self,
-        frame: String,
-    ) {
-        if self.0.send(frame).is_err() {
-            log::debug!("a command of the console said something after it was dropped");
-        }
-    }
-}
 
 pub(in crate::views::console) fn exec_id(run: u64) -> String {
     format!("native-console-{run}")
@@ -43,13 +30,15 @@ impl ConsoleDock {
         let model = self.app.read(cx);
         let (frames, arriving) = unbounded_channel();
         let (running, manager) = (self.running.clone(), model.services.manager.clone());
-        let started = model.handle().spawn(async move {
-            let transport = manager.transport().await;
-            running.start(exec_id(run), transport, line, Lines(frames), EXEC_DEADLINE);
-        });
+        let runtime = model.handle().clone();
+        let transport = runtime.spawn(async move { manager.transport().await });
         let reading = cx.spawn(async move |dock, cx| {
-            if let Err(err) = started.await {
-                log::warn!("a command of the console could not be started: {err}");
+            match transport.await {
+                Ok(transport) => {
+                    let _on_the_runtime = runtime.enter();
+                    running.start(exec_id(run), transport, line, Lines(frames), EXEC_DEADLINE);
+                }
+                Err(err) => log::warn!("a command of the console could not be started: {err}"),
             }
             show_output(run, arriving, dock, cx).await;
         });
