@@ -15,8 +15,7 @@ pub struct SavedArrow {
 
 impl SavedArrow {
     pub(super) fn has_values(&self) -> bool {
-        let is_filled = !self.values.is_empty() || !self.accounts.is_empty();
-        is_filled || !self.allowed.is_empty()
+        !self.values.is_empty() || !self.accounts.is_empty()
     }
 
     pub(super) fn has_value_of(
@@ -27,6 +26,7 @@ impl SavedArrow {
     }
 
     pub(super) fn is_worth_keeping(&self) -> bool {
-        self.has_values() || !self.not_saved.is_empty()
+        let says_more = !self.not_saved.is_empty() || !self.allowed.is_empty();
+        self.has_values() || says_more
     }
 }

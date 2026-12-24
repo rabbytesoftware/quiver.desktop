@@ -349,3 +349,29 @@ fn a_missing_version_with_only_a_mark_is_not_held() {
     rig.read(&[NIGHTLY], &[]);
     assert_eq!(rig.held_versions(), library(&[]));
 }
+
+#[test]
+fn values_move_to_a_version_that_has_only_an_answer() {
+    let rig = rig();
+    rig.read(&[GAME], &[]);
+    rig.fill(GAME, "one");
+    rig.saved
+        .allow(HOST, NIGHTLY, "_execute", &port_permission())
+        .unwrap();
+    rig.read(&[NIGHTLY], &[]);
+    assert_eq!(rig.held(NIGHTLY), filled("one"));
+    assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+    assert_eq!(rig.held_versions(), library(&[]));
+}
+
+#[test]
+fn a_missing_version_with_only_an_answer_is_not_held_and_its_answer_stays() {
+    let rig = rig();
+    rig.read(&[GAME, NIGHTLY], &[]);
+    rig.saved
+        .allow(HOST, GAME, "_execute", &port_permission())
+        .unwrap();
+    rig.read(&[NIGHTLY], &[]);
+    assert_eq!(rig.held_versions(), library(&[]));
+    assert_eq!(rig.saved.allowed(HOST, GAME, "_execute"), port_permission());
+}

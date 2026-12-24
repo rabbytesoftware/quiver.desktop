@@ -32,7 +32,7 @@ fn rename_version(
     }
 }
 
-fn carry_marks(
+fn carry_the_news(
     saved: &mut SavedHost,
     from: &str,
     to: &str,
@@ -41,11 +41,12 @@ fn carry_marks(
         return;
     };
     let there = saved.arrows.entry(to.into()).or_default();
-    let marks = left.not_saved.into_iter();
-    let news: Vec<String> = marks
-        .filter(|variable| !there.has_value_of(variable))
-        .collect();
-    there.not_saved.extend(news);
+    let mut marks = left.not_saved;
+    marks.retain(|variable| !there.has_value_of(variable));
+    there.not_saved.extend(marks);
+    for (method, permissions) in left.allowed {
+        there.allowed.entry(method).or_insert(permissions);
+    }
 }
 
 fn replace_entry(
@@ -72,7 +73,7 @@ impl SavedSettings {
         self.change(host, |saved, unsaved| {
             rename_version(saved, from, to);
             if !saved.has_values(unsaved, host, from) {
-                return carry_marks(saved, from, to);
+                return carry_the_news(saved, from, to);
             }
             replace_entry(saved, host, from, to);
             unsaved.carry(host, from, to);
@@ -128,7 +129,7 @@ mod tests {
     use std::collections::{BTreeMap, BTreeSet};
 
     use super::*;
-    use crate::domain::VariableType;
+    use crate::domain::{ConsentPermission, VariableType};
     use crate::saved_settings::tests::rig::*;
     use crate::saved_settings::SaveOutcome;
 
@@ -257,6 +258,26 @@ mod tests {
             not_saved: ["OLD_KEY".into()].into(),
             ..before
         };
+        assert_eq!(rig.saved.of(HOST, NIGHTLY), with_the_news);
+        assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+        assert_eq!(rig.held(NIGHTLY), filled("two"));
+        let left = BTreeMap::from([token_of(NIGHTLY, "two")]);
+        assert_eq!(rig.kept_secrets(), left);
+    }
+
+    #[test]
+    fn a_version_with_only_answers_replaces_nothing_and_gives_the_answers_that_are_news() {
+        let rig = rig();
+        let before = rig.fill_and_allow(NIGHTLY, "two");
+        let answer = [ConsentPermission::default()];
+        for method in ["_execute", "backup"] {
+            rig.saved.allow(HOST, GAME, method, &answer).unwrap();
+        }
+        rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+        let mut with_the_news = before;
+        with_the_news
+            .allowed
+            .insert("backup".into(), answer.to_vec());
         assert_eq!(rig.saved.of(HOST, NIGHTLY), with_the_news);
         assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
         assert_eq!(rig.held(NIGHTLY), filled("two"));

@@ -268,8 +268,9 @@ While a new value isn't in the keychain, the file has its variable under `not_sa
 closes before the keychain has it, the field says at the next start that the value wasn't saved. An older value stays
 until then, and saving or clearing the field takes the mark off.
 
-A mark isn't a value. A version that has only marks is one with nothing saved: a switch from it replaces nothing, and
-values can move to it. The other version gets its marks, but only for variables that it has no value of.
+Marks and answers aren't values. A version that has only these is one with nothing saved: a switch from it replaces
+nothing, and values can move to it. The other version gets its marks, but only for variables that it has no value of,
+and its answers, but only for methods that it has no answer for.
 
 A value can become sensitive with a new version of the arrow. The next run moves it to the keychain, in a task of its
 own. It stays in the file until the keychain has it, so it isn't lost when the keychain refuses it.
