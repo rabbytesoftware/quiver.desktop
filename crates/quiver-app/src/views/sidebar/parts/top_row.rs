@@ -85,11 +85,8 @@ pub fn top_row(
             .text_size(px(11.5))
             .font_weight(FontWeight::MEDIUM)
             .hover(|s| s.bg(p.sidebar_element_hover))
-            // The old `ConnectionSwitcher`: the chip opens the command palette.
             .on_click(|_, _, cx| crate::views::remote::open_palette(cx))
             .child(dot)
-            // Painted by `TrackedText` so a long name ends in "…": gpui only ellipsizes text whose box
-            // has a definite width, and this one is flex-shrunk.
             .child(
                 TrackedText::inherit_color(name.clone(), 11.5, 14., 0.).weight(FontWeight::MEDIUM),
             )
