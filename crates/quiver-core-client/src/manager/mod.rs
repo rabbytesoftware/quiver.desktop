@@ -24,7 +24,7 @@ use crate::types::{
 use crate::{Error, Result};
 
 use merge::merge_connections;
-use persist::{device_id, load_remote_configs, save_address, save_remote_configs, saved_address};
+use persist::{change_remote_configs, device_id, load_remote_configs, save_address, saved_address};
 use switch::retire_streams_and_teardown;
 
 /// The label a paired device shows up under in `quiver auth devices list` on
@@ -172,9 +172,10 @@ impl ConnectionManager {
         self.deps.secrets.set(&id, &token)?;
 
         let settings = self.deps.settings.as_ref();
-        let mut configs = load_remote_configs(settings);
-        configs.push(config.clone());
-        save_remote_configs(settings, &configs)?;
+        change_remote_configs(settings, |configs| {
+            configs.push(config.clone());
+            Ok(())
+        })?;
 
         self.emit_connection_changed().await;
         Ok(config)
@@ -188,9 +189,10 @@ impl ConnectionManager {
             return Err(Error::CannotRemoveLocal);
         }
         let settings = self.deps.settings.as_ref();
-        let mut configs = load_remote_configs(settings);
-        configs.retain(|c| c.id != id);
-        save_remote_configs(settings, &configs)?;
+        change_remote_configs(settings, |configs| {
+            configs.retain(|c| c.id != id);
+            Ok(())
+        })?;
         let _ = self.deps.secrets.delete(id);
         self.emit_connection_changed().await;
         Ok(())
@@ -295,12 +297,12 @@ impl ConnectionManager {
             return Err(Error::CannotRenameLocal);
         }
         let settings = self.deps.settings.as_ref();
-        let mut configs = load_remote_configs(settings);
-        match configs.iter_mut().find(|c| c.id == id) {
-            Some(cfg) => cfg.name = name.clone(),
-            None => return Err(Error::ConnectionNotFound(id.to_string())),
-        }
-        save_remote_configs(settings, &configs)?;
+        change_remote_configs(settings, |configs| {
+            let saved = configs.iter_mut().find(|c| c.id == id);
+            let saved = saved.ok_or_else(|| Error::ConnectionNotFound(id.to_string()))?;
+            saved.name.clone_from(&name);
+            Ok(())
+        })?;
         // Keep active in-memory config in sync. `switching` first, like every
         // other writer of `active` — see `start`: a writer that waits on the
         // RwLock itself blocks every reader behind it.

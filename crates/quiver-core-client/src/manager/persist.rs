@@ -1,5 +1,7 @@
 //! Saved connections and the device id, kept in the host's settings store.
 
+use std::sync::{Mutex, PoisonError};
+
 use crate::stores::SettingsStore;
 use crate::types::ConnectionConfig;
 use crate::Result;
@@ -9,6 +11,8 @@ const STORE_KEY: &str = "connections";
 const DEVICE_STORE: &str = "device.json";
 const DEVICE_ID_KEY: &str = "device_id";
 
+static CHANGING: Mutex<()> = Mutex::new(());
+
 pub(super) fn load_remote_configs(settings: &dyn SettingsStore) -> Vec<ConnectionConfig> {
     let Some(value) = settings.get(CONNECTIONS_STORE, STORE_KEY) else {
         return vec![];
@@ -16,7 +20,17 @@ pub(super) fn load_remote_configs(settings: &dyn SettingsStore) -> Vec<Connectio
     serde_json::from_value(value).unwrap_or_default()
 }
 
-pub(super) fn save_remote_configs(
+pub(super) fn change_remote_configs(
+    settings: &dyn SettingsStore,
+    change: impl FnOnce(&mut Vec<ConnectionConfig>) -> Result<()>,
+) -> Result<()> {
+    let _alone = CHANGING.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut configs = load_remote_configs(settings);
+    change(&mut configs)?;
+    save_remote_configs(settings, &configs)
+}
+
+fn save_remote_configs(
     settings: &dyn SettingsStore,
     configs: &[ConnectionConfig],
 ) -> Result<()> {
@@ -37,11 +51,12 @@ pub(super) fn save_address(
     id: &str,
     address: &str,
 ) -> Result<()> {
-    let mut configs = load_remote_configs(settings);
-    for config in configs.iter_mut().filter(|config| config.id == id) {
-        config.url = Some(address.to_owned());
-    }
-    save_remote_configs(settings, &configs)
+    change_remote_configs(settings, |configs| {
+        for config in configs.iter_mut().filter(|config| config.id == id) {
+            config.url = Some(address.to_owned());
+        }
+        Ok(())
+    })
 }
 
 /// This installation's stable device-pairing id -- minted once, on first
@@ -63,4 +78,33 @@ pub(super) fn device_id(settings: &dyn SettingsStore) -> Result<String> {
         serde_json::Value::String(id.clone()),
     )?;
     Ok(id)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::thread;
+
+    use super::*;
+    use crate::local::default_config;
+    use crate::stores::MemorySettingsStore;
+
+    const CHANGES: usize = 32;
+
+    #[test]
+    fn changes_made_at_the_same_time_are_all_kept() {
+        let settings = MemorySettingsStore::new();
+        thread::scope(|scope| {
+            for _ in 0..CHANGES {
+                scope.spawn(|| {
+                    change_remote_configs(&settings, |configs| {
+                        configs.push(default_config());
+                        Ok(())
+                    })
+                    .unwrap();
+                });
+            }
+        });
+        let saved = load_remote_configs(&settings);
+        assert_eq!(saved, vec![default_config(); CHANGES]);
+    }
 }

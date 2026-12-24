@@ -28,7 +28,11 @@ fn save(
     h: &Harness,
     configs: &[ConnectionConfig],
 ) {
-    save_remote_configs(h.settings.as_ref(), configs).unwrap();
+    change_remote_configs(h.settings.as_ref(), |saved| {
+        *saved = configs.to_vec();
+        Ok(())
+    })
+    .unwrap();
 }
 
 #[tokio::test]
