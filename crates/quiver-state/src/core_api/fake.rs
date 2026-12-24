@@ -88,7 +88,6 @@ impl Inner {
     }
 }
 
-/// In-memory [`CoreApi`] for tests: canned routes, a call log, and streams the test drives by hand.
 #[derive(Clone, Default)]
 pub struct FakeCoreApi {
     inner: Arc<Mutex<Inner>>,

@@ -45,13 +45,6 @@ async fn a_truncated_body_is_a_protocol_error() {
     assert!(matches!(err, Error::Protocol(_)), "got {err:?}");
 }
 
-/// `send()` spans both the connect phase and everything after a
-/// connection is established. A peer that accepts the TCP connection and
-/// then closes before sending a byte back must surface as `Protocol`, not
-/// `Connect` — `reqwest::Error::is_connect()` is `false` for this case,
-/// matching unix.rs's identical distinction between `UnixStream::connect`
-/// (Connect) and `send_request` (Protocol), and its equivalent test
-/// (`a_peer_that_closes_before_reading_is_a_protocol_error`).
 #[tokio::test]
 async fn a_peer_that_accepts_then_closes_before_responding_is_a_protocol_error() {
     let _serialised = crate::SOCKET_TESTS.lock().await;
@@ -73,9 +66,6 @@ async fn a_peer_that_accepts_then_closes_before_responding_is_a_protocol_error()
 async fn open_ws_against_a_dead_port_is_a_connect_error() {
     let _serialised = crate::SOCKET_TESTS.lock().await;
 
-    // `.unwrap_err()` needs `Ok`'s type to be `Debug`, and `WsStream`
-    // isn't. `.err().unwrap()` drops the `Ok` value instead of formatting
-    // it, sidestepping that bound — same fix as unix.rs's equivalent test.
     let err = unreachable()
         .await
         .open_ws("/v0/arrow")

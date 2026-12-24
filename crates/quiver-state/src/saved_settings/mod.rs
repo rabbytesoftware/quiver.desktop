@@ -1,4 +1,5 @@
 mod consents;
+mod library;
 #[cfg(any(test, feature = "testing"))]
 mod memory_file;
 #[cfg(any(test, feature = "testing"))]

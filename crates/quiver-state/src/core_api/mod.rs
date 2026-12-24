@@ -119,8 +119,6 @@ pub trait CoreStream: Send {
 
 #[async_trait]
 pub trait CoreApi: Send + Sync {
-    /// One daemon call, envelope already unwrapped (see `transport::api::api_request`). `data` is
-    /// `None` for a 204 or a bare acknowledgement.
     async fn request(
         &self,
         method: Method,
@@ -128,7 +126,6 @@ pub trait CoreApi: Send + Sync {
         body: Option<Value>,
     ) -> Result<ApiResult<Option<Value>>, ApiError>;
 
-    /// Opens the stream at `path` (e.g. `/v0/arrow`). An `Err` means the connection could not be made.
     async fn open_stream(
         &self,
         path: &str,
@@ -136,7 +133,6 @@ pub trait CoreApi: Send + Sync {
 
     async fn pin(&self) -> PinnedApi;
 
-    /// `GET /v0/health` answered 2xx. Probed once, never retried.
     async fn is_reachable(&self) -> bool;
 }
 

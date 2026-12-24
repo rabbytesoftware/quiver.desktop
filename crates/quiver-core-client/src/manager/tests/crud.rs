@@ -91,8 +91,6 @@ async fn switching_to_an_unknown_connection_changes_nothing() {
     assert_eq!(active_id(&h.manager).await, "local");
 }
 
-/// Pairing a new remote: redeem the code, keep the token in the secret store
-/// (never in the saved config), save the connection and announce the change.
 #[tokio::test]
 async fn adding_a_connection_redeems_the_code_and_stores_the_token_apart() {
     let _serialised = crate::SOCKET_TESTS.lock().await;
@@ -121,7 +119,6 @@ async fn adding_a_connection_redeems_the_code_and_stores_the_token_apart() {
         .unwrap()
         .contains("secret-token"));
     assert_eq!(h.events.changes.lock().unwrap().len(), 1);
-    // The same device id is reused by every later pairing.
     assert_eq!(
         device_id(h.settings.as_ref()).unwrap(),
         device_id(h.settings.as_ref()).unwrap()

@@ -26,13 +26,6 @@ async fn open_ws_completes_the_upgrade_against_a_real_peer() {
 // `reqwest::StatusCode`, so the builder never enters an error state).
 // These mirror the unreachable arms unix.rs documents rather than tests.
 
-/// An authority-form URI (no `path_and_query`) drives `request()` down the
-/// `unwrap_or_else` fallback to `req.uri().path()`, which for that URI form
-/// is always `""` — so the request targets the bare base URL. Unlike
-/// unix.rs's hyper-based transport (where an empty request target fails to
-/// build), reqwest happily sends that as a request for `/`. Capturing the
-/// actual request line is what proves the fallback ran, rather than merely
-/// that some request succeeded.
 #[tokio::test]
 async fn a_uri_without_a_path_and_query_falls_back_to_the_bare_base_url() {
     let _serialised = crate::SOCKET_TESTS.lock().await;
@@ -43,7 +36,7 @@ async fn a_uri_without_a_path_and_query_falls_back_to_the_bare_base_url() {
 
     let req = Request::builder()
         .method("GET")
-        .uri("localhost:1234") // authority-form: no path_and_query
+        .uri("localhost:1234")
         .body(Vec::new())
         .unwrap();
 
@@ -70,11 +63,6 @@ async fn a_uri_without_a_path_and_query_falls_back_to_the_bare_base_url() {
     );
 }
 
-/// `request()` must forward both an arbitrary caller-set header and the
-/// Authorization bearer onto the wire — two lines (the header-copy loop,
-/// and the `auth_header` branch inside `request()`) that none of the
-/// tests above exercise, since `get()` sets no extra headers and every
-/// prior `.request()` call used a tokenless transport.
 #[tokio::test]
 async fn a_request_forwards_custom_headers_and_the_bearer_token() {
     let _serialised = crate::SOCKET_TESTS.lock().await;
@@ -112,13 +100,6 @@ async fn a_request_forwards_custom_headers_and_the_bearer_token() {
     );
 }
 
-/// The inbound `Host` header (as set by callers dialing through the
-/// `quiver://localhost` URI scheme) names the local proxy, not the remote
-/// peer this transport actually talks to. Forwarding it verbatim would
-/// silently address the request to the wrong virtual host on any
-/// vhosted/proxied deployment — and reqwest will not override an
-/// explicitly-set Host — so `request()` must drop it and let reqwest
-/// derive the correct one from the target URL instead.
 #[tokio::test]
 async fn an_inbound_host_header_is_not_forwarded_to_the_remote_peer() {
     let _serialised = crate::SOCKET_TESTS.lock().await;
@@ -180,14 +161,6 @@ async fn open_ws_with_an_invalid_token_is_a_protocol_error() {
 
 // ── Request timeouts (finding B) ─────────────────────────────────────────
 
-/// `reqwest::Client::new()` sets no timeouts at all, so a peer that accepts
-/// a connection and then never answers pinned the calling task — and its
-/// socket — for the life of the app. `RemoteConnection::start` is one such
-/// caller, and it used to run under `ConnectionManager`'s write lock.
-///
-/// Without `REQUEST_TIMEOUT` this test does not fail, it HANGS, so the
-/// assertion is wrapped in a wait an order of magnitude longer than the
-/// (cfg(test)-shortened) bound it is checking.
 #[tokio::test]
 async fn a_peer_that_accepts_and_then_says_nothing_ends_at_the_request_timeout() {
     let _serialised = crate::SOCKET_TESTS.lock().await;
@@ -196,8 +169,6 @@ async fn a_peer_that_accepts_and_then_says_nothing_ends_at_the_request_timeout()
     let addr = listener.local_addr().unwrap();
     let t = HttpTransport::new(format!("http://{addr}"), None);
 
-    // Accept and hold: the connection stays open, and nothing is ever
-    // written back.
     let held = tokio::spawn(async move {
         let (sock, _) = listener.accept().await.unwrap();
         std::future::pending::<()>().await;
@@ -296,30 +267,16 @@ fn an_ipv6_host_loses_its_uri_brackets() {
     assert_eq!(target("wss://[::1]/v0/arrow"), ("::1".to_string(), 443));
 }
 
-/// The other half of finding E: `client_async` performed no TLS handshake,
-/// so a `wss://` dial spoke PLAINTEXT WebSocket at what was supposed to be
-/// a TLS listener. Against a plaintext WS server that upgrade SUCCEEDS,
-/// which is precisely the silent failure — the app would have believed it
-/// had an encrypted stream.
-///
-/// Here the peer is a real, plaintext WebSocket server and the transport is
-/// `https://`, so `ws_url` produces `wss://`. A transport that actually
-/// negotiates TLS cannot complete this handshake; the pre-fix one completed
-/// it happily. Revert `client_async_tls_with_config` to `client_async` and
-/// this goes red.
 #[tokio::test]
 async fn a_wss_dial_refuses_to_complete_against_a_plaintext_peer() {
     let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
-    // `https://` so `ws_url` derives `wss://` — the same derivation
-    // `ws_url_derives_wss_from_https` pins above.
     let t = HttpTransport::new(format!("https://{addr}"), None);
 
     let server = async {
         if let Ok((s, _)) = listener.accept().await {
-            // A plaintext WebSocket server: it speaks HTTP, not TLS.
             let _ = tokio_tungstenite::accept_async(s).await;
         }
     };
@@ -332,11 +289,6 @@ async fn a_wss_dial_refuses_to_complete_against_a_plaintext_peer() {
     assert!(matches!(err, Error::Protocol(_)), "got {err:?}");
 }
 
-/// `open_ws` inserts its own Authorization header — a separate code path
-/// from `request()`'s — so a passing `request()` token test does not prove
-/// this one works. The peer captures the raw handshake bytes and then
-/// hangs up before answering, which both proves the header was sent and
-/// exercises the upgrade failing against a peer that never completes it.
 #[tokio::test]
 async fn open_ws_sends_a_bearer_header_before_the_peer_hangs_up() {
     let _serialised = crate::SOCKET_TESTS.lock().await;

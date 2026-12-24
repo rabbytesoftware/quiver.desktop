@@ -155,10 +155,17 @@ A run or an update of Quiver's own row also carries its release, which `OwnRelea
 Ordinary values and answers are in `arrow-settings.json`. A sensitive value is only in the system's keychain, and the
 file says that there is one. A value the keychain refuses is kept in memory until a run was accepted.
 
-The file also has the library as Desktop last read it. An arrow that was in it and is missing now was removed while
-Desktop was away, so its values, answers and secrets are deleted. This needs a complete read from that host and its
-download queue: the queue says whether the arrow was switched to another version instead. Values of an arrow that was
-never in the library stay, because they can be filled in before it is added.
+The file also has the library as Desktop last read it. A complete read from that host, together with its download
+queue, says what happened to an arrow that was in it and is missing now:
+
+- A job is switching it: everything waits for the job.
+- One version of the arrow is missing and one is new, with nothing saved: it was switched, and its values move. A switch
+  doesn't always have a job, for example when the arrow isn't installed.
+- Another version of the arrow is still there: its values stay, because it isn't sure which of the two happened.
+- No version is left: the arrow was removed, and the values, answers and secrets of all its versions are deleted.
+
+A `removed` message deletes at once. Values of an arrow that was never in the library stay, because they can be filled
+in before it is added.
 
 After a switch, the file names the account a secret still has. The secret gets its new account at the next chance, so a
 locked keychain never loses it. A secret that couldn't be deleted is listed in the file and deleted later.
@@ -186,6 +193,17 @@ connection, and the part isn't shown. A 404 with a `code` is about the arrow or 
 
 Tests that open a socket take `SOCKET_TESTS` and run one at a time, because the deadlines they use are real and short.
 The test that counts open descriptors runs in a process of its own, so no other test changes the count.
+
+- A test that resets a connection does so after the upgrade has finished on both sides. On Windows a reset also throws
+  away what was sent before it, and the dial would fail instead.
+- A test that waits for a stream to end has a time limit only so that a mistake fails and doesn't hang the run.
+
+### Answers through the local proxy
+
+- A failure of the proxy itself is marked with `x-quiver-proxy`, and only a marked one is tried again. An error that
+  quiver.core answered isn't marked. Every answer exposes the header, because a page can't read it otherwise.
+- Every answer forbids being shown in a frame. `docs/arrow-apps.md` says why.
+- `Host` isn't passed on, because it names the local proxy and not the remote host.
 
 ### Quiver's own row
 

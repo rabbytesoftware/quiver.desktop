@@ -8,6 +8,7 @@ mod catalog_stream;
 mod download_stream;
 mod host_link;
 mod runtime_stream;
+mod seen;
 mod settings_keeper;
 mod streams;
 

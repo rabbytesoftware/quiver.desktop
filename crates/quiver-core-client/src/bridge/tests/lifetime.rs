@@ -28,14 +28,6 @@ async fn daemon_initiated_close_retires_the_connection() {
     );
 }
 
-/// The reader parks on `read.next()`. Against a daemon that has stopped reading, the
-/// half-close that retiring performs is never noticed and never answered, so nothing but
-/// explicit cancellation can end the reader — and this test hangs.
-///
-/// The reader finishing IS the assertion: it awaits the writer, so by the time it returns
-/// both split halves are dropped and the socket is closed by ownership. Counting
-/// descriptors here would add nothing and would only make the test race every other test
-/// that opens one.
 #[tokio::test]
 async fn explicit_close_releases_the_socket_against_a_daemon_that_never_reacts() {
     let _serialised = crate::SOCKET_TESTS.lock().await;
@@ -54,7 +46,6 @@ async fn explicit_close_releases_the_socket_against_a_daemon_that_never_reacts()
     .await
     .unwrap();
 
-    // Exactly what `ws_close` does, and the only thing it does.
     manager.close("c1");
 
     reader
@@ -62,10 +53,6 @@ async fn explicit_close_releases_the_socket_against_a_daemon_that_never_reacts()
         .expect("retiring a connection must end its reader, whatever the daemon does");
 }
 
-/// A page load orphans every connection the old page owned: its JS is gone and will never
-/// call `ws_close` for ids it no longer remembers. Nothing else can notice — a `Channel`
-/// keeps working across a reload — so `close_all` is all that stands between a reload and
-/// a permanently stranded socket.
 #[tokio::test]
 async fn close_all_retires_connections_a_reloaded_page_abandoned() {
     let _serialised = crate::SOCKET_TESTS.lock().await;
@@ -91,7 +78,6 @@ async fn close_all_retires_connections_a_reloaded_page_abandoned() {
 
     assert!(manager.connections.lock().unwrap().is_empty());
 
-    // The reader has finished, so anything it was going to announce, it has.
     let announced = seen.lock().unwrap().clone();
     assert!(
         announced.is_empty(),

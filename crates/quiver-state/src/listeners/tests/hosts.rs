@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use super::*;
 use crate::domain::{ArrowVariable, VariableType};
 use crate::store::CatalogStatus;
@@ -120,8 +122,8 @@ fn remember(
     host: &str,
     arrows: &[&str],
 ) {
-    let known = arrows.iter().map(ToString::to_string).collect();
-    rig.saved.keep_library(host, known, &[]).unwrap();
+    let known: BTreeSet<String> = arrows.iter().map(ToString::to_string).collect();
+    rig.saved.keep_library(host, &known, &[]).unwrap();
     for arrow in arrows {
         rig.saved.save(host, arrow, &port(), "1").unwrap();
     }
@@ -140,7 +142,7 @@ async fn wait_forgotten(
 #[tokio::test]
 async fn only_a_complete_read_makes_the_library_ready_or_forgets_anything() {
     let rig = rig();
-    remember(&rig, "local", &["a@v1", "a@v2", "a@gone"]);
+    remember(&rig, "local", &["a@v1", "a@v2", "b@gone"]);
     rig.api
         .answer_downloads(&json!({"paused": true, "jobs": []}));
     rig.api.route_error(Method::Get, LIST, 500, "boom");
@@ -160,13 +162,13 @@ async fn only_a_complete_read_makes_the_library_ready_or_forgets_anything() {
     rig.wait_arrows(|a| a.entry("a@v3").is_some()).await;
     assert!(rig.arrows.entry("a@v1").is_some());
     assert_eq!(rig.arrows.catalog(), CatalogStatus::Error);
-    for kept in ["a@v1", "a@v2", "a@gone"] {
+    for kept in ["a@v1", "a@v2", "b@gone"] {
         assert_eq!(port_of(&rig, kept).as_deref(), Some("1"));
     }
     rig.api
         .route(Method::Get, LIST, library(&["v1", "v2", "v3"]));
     rig.arrows.refresh_catalog();
-    wait_forgotten(&rig, "a@gone").await;
+    wait_forgotten(&rig, "b@gone").await;
     assert_eq!(rig.arrows.catalog(), CatalogStatus::Ready);
     for kept in ["a@v1", "a@v2"] {
         assert_eq!(port_of(&rig, kept).as_deref(), Some("1"));
@@ -176,16 +178,16 @@ async fn only_a_complete_read_makes_the_library_ready_or_forgets_anything() {
 #[tokio::test]
 async fn an_arrow_removed_while_desktop_was_away_is_forgotten_on_that_host_only() {
     let rig = rig();
-    remember(&rig, "local", &["a@v1", "a@gone"]);
-    remember(&rig, "another", &["a@gone"]);
+    remember(&rig, "local", &["a@v1", "b@gone"]);
+    remember(&rig, "another", &["b@gone"]);
     rig.saved.save("local", "a@not-yet", &port(), "1").unwrap();
     rig.api
         .answer_downloads(&json!({"paused": false, "jobs": []}));
     let _l = rig.ready().await;
-    wait_forgotten(&rig, "a@gone").await;
+    wait_forgotten(&rig, "b@gone").await;
     assert_eq!(port_of(&rig, "a@v1").as_deref(), Some("1"));
     assert_eq!(port_of(&rig, "a@not-yet").as_deref(), Some("1"));
-    let elsewhere = rig.saved.of("another", "a@gone");
+    let elsewhere = rig.saved.of("another", "b@gone");
     assert_eq!(elsewhere.values.get("PORT").map(String::as_str), Some("1"));
 }
 

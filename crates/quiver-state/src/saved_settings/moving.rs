@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashSet};
+use std::collections::HashSet;
 
 use super::{SavedArrow, SavedHost, SavedSettings, SecretName};
 use crate::domain::{ArrowVariable, DownloadJob, DownloadStage};
@@ -41,14 +41,6 @@ fn move_arrow(
     saved.discard(host, before);
 }
 
-fn is_moving(
-    job: &DownloadJob,
-    arrow: &str,
-) -> bool {
-    let has_ended_in_place = matches!(job.stage, DownloadStage::Failed | DownloadStage::Cancelled);
-    job.switch_to.is_some() && job.namespace == arrow && !has_ended_in_place
-}
-
 impl SavedSettings {
     pub fn move_to(
         &self,
@@ -84,23 +76,6 @@ impl SavedSettings {
         })?;
         self.drop_for_next_run(|name| name.belongs_to(host, arrow));
         Ok(())
-    }
-
-    pub fn keep_library(
-        &self,
-        host: &str,
-        mut library: BTreeSet<String>,
-        jobs: &[DownloadJob],
-    ) -> crate::Result<()> {
-        let known = self.read_host(host)?.library;
-        let missing = known.difference(&library).cloned();
-        let (moving, gone): (Vec<String>, Vec<String>) =
-            missing.partition(|arrow| jobs.iter().any(|job| is_moving(job, arrow)));
-        for arrow in &gone {
-            self.forget(host, arrow)?;
-        }
-        library.extend(moving);
-        self.change_host(host, |saved| saved.library = library)
     }
 
     pub(super) fn fit(

@@ -95,7 +95,6 @@ impl QuiverConnection for StubConnection {
     }
 }
 
-/// Collects what the manager tells the host.
 #[derive(Default)]
 struct RecordingEvents {
     changes: Mutex<Vec<ConnectionsState>>,
