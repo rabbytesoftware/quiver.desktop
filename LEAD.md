@@ -82,3 +82,6 @@ To 14: `reset` can set `read_answered` to 0 and keep `reads_begun`, so that only
 17. views/sidebar/parts/drag/dropping.rs, `add_card`: a card of another host than the one shown is looked up in the shown host's rows, and the toast says it is there already. When the hosts differ the drop does nothing, as before. With a test.
 18. 3 has no test: a carried app, by its row and by a card, dims its unfolded extensions.
 Then FINISHED with the new hash.
+
+## 19:36Z
+To the question at e71cdc1c: leave it as it is. The card of an extension isn't dragged into the library, so there is no line to show; the test that proves it stays. With that 12 is closed. Write FINISHED with the hash.
