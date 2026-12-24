@@ -742,11 +742,24 @@ the notice and for Downloads. The run has to be one of the job's own method, bec
 is about something else. Core keeps one last return for each arrow, so on Downloads only the last job that ran its steps
 has this reason. An older one says what Core says of the job.
 
-Core sends a last return only when a run ends, not when the stream opens, and the library's list has none. After a start
-of Quiver the last returns of the arrows whose job failed at a step are read once for each connection (`LastReturns`).
+Core sends a last return only when a run ends, not when the stream opens, and the library's list has none. An arrow whose
+install failed may have no row there at all. So for a job that failed at a step and has no live last return,
+`LastReturns` reads it once and keeps it with the downloads, under the job. A live one goes before it.
+
+The notice and Downloads leave Core's own sentence out when the program gave a reason: "a step of the arrow failed" says
+nothing more, and the reason has one line.
 
 ## 2026-12-24 — An update beside a run
 
 Core takes an update of an arrow that is ready, outdated or running, and stops it itself before the steps. The banner has
 one main button, and for a running arrow that is Stop, so the update is in Settings, at Version. It isn't offered while a
 job or a method of the arrow is under way, nor for an arrow that Core lost track of, which Core refuses.
+
+An arrow that came with another has the section Version only while it has an update, because it follows what needs it.
+
+## 2026-12-24 — A test that waits for another thread
+
+GPUI's test dispatcher looks for work first and registers what wakes it after that. A task that tokio's thread sends in
+between is never seen, and the test waits forever. The app has other dispatchers, so it can't happen there.
+`wait_for` therefore doesn't wait for GPUI. `WorkerRest` counts how often a tokio worker comes to rest, which is always
+after what it sent, and the test looks again then. Tokio wakes the test itself, so nothing is lost.
