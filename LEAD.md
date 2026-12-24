@@ -26,3 +26,8 @@ Both questions on 9281bf75 are answered, and three points stay. Every fault gets
 4. The notice on the page takes one line, not two rows, at 800 and 1440.
 5. A failed job whose arrow has no row in the library shows the program's own reason on Downloads too, when Core gave one.
 A review of 9281bf75 is being read meanwhile; its points may follow.
+
+## 18:26Z
+The first review of 9281bf75 agrees and found two rare faults. Fix both with a test.
+6. settings_dialog/mod.rs:155, follow_the_arrow: when the arrow is removed elsewhere, Settings closes but the question about removing it (the app's dialog and the system's alert) stays open, and a yes then fails without a word. Close the question with Settings.
+7. quiver-state/listeners/last_returns.rs:77 marks a namespace as asked also when the read failed, so the reason is missing until the connection is made anew. Mark it only when it was read, and try again with the next change of jobs or rows.
