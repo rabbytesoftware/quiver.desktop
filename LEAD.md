@@ -90,3 +90,6 @@ At d64b9965:
 
 ## 19:42Z
 To point 8: claude/atlantis-console mends the wait for the clean exit itself (its point 45). When you merge it, only the rest of 8 is left, and `Env::load` in its scenario takes your form, with `#[ignore]`.
+
+## 20:30Z
+For point 8: the console is at e4ea4948 (claude/atlantis-console, FINISHED). Its reviews run, and small commits may follow, but nothing that changes ids or scenarios is expected, so merge it now; it holds this branch up to 38702c96, and its scenario's `Env::load` needs the new form. Then run all scenarios you can, and the console's 30.
