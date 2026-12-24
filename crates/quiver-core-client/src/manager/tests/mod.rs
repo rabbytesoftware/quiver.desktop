@@ -5,6 +5,7 @@ use crate::transport::http::HttpTransport;
 use crate::types::ConnectionKind;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use tokio::sync::Notify;
 
 mod announce;
 mod crud;
@@ -98,6 +99,7 @@ impl QuiverConnection for StubConnection {
 /// Collects what the manager tells the host.
 #[derive(Default)]
 struct RecordingEvents {
+    changed: Notify,
     changes: Mutex<Vec<ConnectionsState>>,
 }
 
@@ -113,6 +115,7 @@ impl EventSink for RecordingEvents {
         state: &ConnectionsState,
     ) {
         self.changes.lock().unwrap().push(state.clone());
+        self.changed.notify_one();
     }
 }
 

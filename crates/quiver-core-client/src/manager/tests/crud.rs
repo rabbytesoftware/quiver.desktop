@@ -1,6 +1,8 @@
 use super::*;
 use crate::remote::two_way_core::{moved_to_https, ok, Seen, TwoWayCore};
 use crate::transport::http::test_authority::{TestAuthority, KNOWN};
+use tokio::sync::{mpsc, oneshot};
+use tokio::task::block_in_place;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -28,11 +30,11 @@ fn save(
     h: &Harness,
     configs: &[ConnectionConfig],
 ) {
-    change_remote_configs(h.settings.as_ref(), |saved| {
+    let change = h.manager.remotes.change(|saved| {
         *saved = configs.to_vec();
         Ok(())
-    })
-    .unwrap();
+    });
+    change.unwrap();
 }
 
 #[tokio::test]
@@ -97,8 +99,6 @@ async fn switching_to_an_unknown_connection_changes_nothing() {
     assert_eq!(active_id(&h.manager).await, "local");
 }
 
-/// Pairing a new remote: redeem the code, keep the token in the secret store
-/// (never in the saved config), save the connection and announce the change.
 #[tokio::test]
 async fn adding_a_connection_redeems_the_code_and_stores_the_token_apart() {
     let _serialised = crate::FD_TESTS.lock().await;
@@ -126,13 +126,12 @@ async fn adding_a_connection_redeems_the_code_and_stores_the_token_apart() {
 
     assert_eq!(config.kind, ConnectionKind::Remote);
     assert_eq!(h.secrets.get(&config.id).unwrap(), "secret-token");
-    let saved = load_remote_configs(h.settings.as_ref());
+    let saved = h.manager.remotes.all();
     assert_eq!(saved, vec![config]);
     assert!(!serde_json::to_string(&saved)
         .unwrap()
         .contains("secret-token"));
     assert_eq!(h.events.changes.lock().unwrap().len(), 1);
-    // The same device id is reused by every later pairing.
     assert_eq!(
         device_id(h.settings.as_ref()).unwrap(),
         device_id(h.settings.as_ref()).unwrap()
@@ -161,7 +160,7 @@ async fn a_refused_pairing_code_saves_nothing() {
         .unwrap_err();
 
     assert!(matches!(err, Error::Pairing(_)), "got {err:?}");
-    assert!(load_remote_configs(h.settings.as_ref()).is_empty());
+    assert!(h.manager.remotes.all().is_empty());
     assert!(h.events.changes.lock().unwrap().is_empty());
 }
 
@@ -227,16 +226,14 @@ async fn a_saved_http_remote_that_moved_is_saved_and_reached_over_https_from_the
     let old = saved_remote(&h, core.address("http"));
 
     h.manager.switch_connection(&old.id).await.unwrap();
+    h.events.changed.notified().await;
     h.manager.switch_connection(&old.id).await.unwrap();
 
     let moved = ConnectionConfig {
         url: Some(core.address("https")),
         ..old
     };
-    assert_eq!(
-        load_remote_configs(h.settings.as_ref()),
-        vec![moved.clone()]
-    );
+    assert_eq!(h.manager.remotes.all(), vec![moved.clone()]);
     let told = h.events.changes.lock().unwrap().clone();
     assert_eq!(told.len(), 1);
     assert!(told[0].connections.contains(&moved));
@@ -272,10 +269,43 @@ async fn a_saved_http_remote_that_is_down_is_switched_to_and_reached_when_it_is_
     let transport = h.manager.transport().await;
     let answer = transport.request(request).await.unwrap();
     assert_eq!(answer.status().as_u16(), 200);
-    let saved = load_remote_configs(h.settings.as_ref());
+    let saved = h.manager.remotes.all();
     assert_eq!(saved[0].url, Some(core.address("https")));
     assert_eq!(h.manager.get_connections().await.connections[1], saved[0]);
     assert!(!told_over_http(&core));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_remote_removed_while_a_switch_to_it_settles_is_not_installed() {
+    let _serialised = crate::FD_TESTS.lock().await;
+    let h = Arc::new(local_harness());
+    let (asked, mut is_asked) = mpsc::unbounded_channel();
+    let removed = Arc::new(Mutex::new(None::<oneshot::Receiver<()>>));
+    let wait = Arc::clone(&removed);
+    let core = TwoWayCore::start(&KNOWN, move |_| {
+        asked.send(()).unwrap();
+        let wait = wait.lock().unwrap().take();
+        if let Some(wait) = wait {
+            block_in_place(|| wait.blocking_recv()).unwrap();
+        }
+        ok("{}")
+    })
+    .await;
+    let old = saved_remote(&h, core.address("http"));
+    let (go_on, waits) = oneshot::channel();
+    *removed.lock().unwrap() = Some(waits);
+
+    let switching = tokio::spawn({
+        let h = Arc::clone(&h);
+        async move { h.manager.switch_connection("lab").await }
+    });
+    is_asked.recv().await.unwrap();
+    h.manager.remove_connection(&old.id).await.unwrap();
+    go_on.send(()).unwrap();
+
+    let switched = switching.await.unwrap().unwrap_err().to_string();
+    assert_eq!(switched, "connection lab not found");
+    assert_eq!(active_id(&h.manager).await, "local");
 }
 
 #[tokio::test]
@@ -297,7 +327,7 @@ async fn a_core_nobody_vouches_for_gets_no_code_and_no_token() {
     );
 
     assert_eq!(active_id(&h.manager).await, "local");
-    assert_eq!(load_remote_configs(h.settings.as_ref()), vec![old]);
+    assert_eq!(h.manager.remotes.all(), vec![old]);
     let health = ("http", "/v0/health".to_owned());
     assert_eq!(asked(&core), vec![health.clone(), health]);
     assert!(!told_over_http(&core));
