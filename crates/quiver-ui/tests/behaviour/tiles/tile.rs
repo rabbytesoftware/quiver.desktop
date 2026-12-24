@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{div, px, Context, Modifiers, TestAppContext, VisualTestContext, Window};
-use quiver_ui::{ArrowIcon, Tile, TileAction, TileArt, TileStrip};
+use quiver_ui::{ArrowIcon, Badge, Tile, TileAction, TileArt, TileStrip};
 
 use crate::{centre, focus_first, open, tap};
 
@@ -113,4 +113,34 @@ fn an_action_that_turned_into_another_is_one_tab_away(cx: &mut TestAppContext) {
     assert_eq!(pressed(cx), (0, 0));
     cx.simulate_keystrokes("tab");
     assert_eq!(pressed(cx), (1, 0));
+}
+
+struct Badged(&'static str);
+
+impl Render for Badged {
+    fn render(
+        &mut self,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let around = div().debug_selector(|| "badge".into()).absolute().inset_0();
+        let art = TileArt::new("DOOM", "id", "D", 20.0);
+        let badge = Badge::new(self.0).child(around);
+        let tile = Tile::new("tile", "github.com/x/doom", WIDTH, art).badge(Some(badge));
+        div().p(px(40.)).child(tile)
+    }
+}
+
+#[gpui::test]
+fn a_long_badge_is_cut_and_stands_in_the_corner_like_a_short_one(cx: &mut TestAppContext) {
+    const LONG: &str = "Waiting for An Application With Quite A Long Name Indeed to close";
+    let [short, long] = ["Running", LONG].map(|label| {
+        let (_, cx) = open(cx, move |_, _| Badged(label));
+        let tile = cx.debug_bounds("tile").unwrap();
+        (cx.debug_bounds("badge").unwrap(), tile)
+    });
+    assert_eq!(short.0.top_right(), long.0.top_right());
+    assert_eq!(short.0.size.height, long.0.size.height);
+    assert!(long.0.left() > long.1.left());
+    assert!(short.0.size.width < px(WIDTH / 2.0));
 }

@@ -7,6 +7,7 @@ use crate::spinners::glyph_kind::GlyphKind;
 use crate::spinners::status_glyph::StatusGlyph;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
+use crate::text::cut_text::CutText;
 
 const HEIGHT: f32 = 22.0;
 const PADDING: f32 = 8.0;
@@ -73,6 +74,7 @@ impl RenderOnce for Badge {
             .relative()
             .flex()
             .flex_none()
+            .max_w_full()
             .items_center()
             .gap(px(GAP))
             .h(px(HEIGHT))
@@ -82,10 +84,9 @@ impl RenderOnce for Badge {
             .text_color(text)
             .text_size(px(TEXT))
             .font_weight(FontWeight::SEMIBOLD)
-            .whitespace_nowrap()
             .shadow(elevation::chip())
             .children(glyph)
-            .child(self.label)
+            .child(div().min_w_0().child(CutText::new(self.label)))
             .children(self.children)
     }
 }

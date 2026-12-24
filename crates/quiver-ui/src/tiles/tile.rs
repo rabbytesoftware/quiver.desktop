@@ -304,7 +304,7 @@ fn overlay(
         .left_0()
         .top_0()
         .size_full()
-        .children(badge.map(|badge| corner().child(badge)))
+        .children(badge.map(|badge| corner().left(px(CORNER)).justify_end().child(badge)))
         .children(bar);
     Some(overlay)
 }
