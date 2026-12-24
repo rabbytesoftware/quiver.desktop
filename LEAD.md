@@ -29,3 +29,8 @@ Z10 The test closes the window (settings/testing.rs:163). It draws the shell, ty
 Z11 The queue of changes belongs to CoreSettings, so it ends with the page: a change that is sent on leaving, or waits for a slow Core, crosses the first change of a page opened again, and that page reads the old value meanwhile. One owner for a host's queue that outlives the page; a page opened while a change is unanswered waits for its answer. Test: leave with an answer held back, open again, change something.
 Z12 quiver-state/src/settings/engine.rs: the first comment is out of date and goes; Rejection, ConfigView and PatchResult each get a file.
 Z13 silent_keychain::a_start_after_a_stop_is_not_lost_with_the_start_before_it fails in about 3 of 100 runs, also at e5ae777f. Find the cause and mend it; no longer wait, no retry.
+
+## 18:18Z
+Two things on 1240f3fb go back to how they were, because nobody asked for them: Escape that empties the search of Settings, and the changed text of the PATH line in Engine (the separator and the full stop). The toast for a change that is refused after the page was left stays.
+Also: no test walks every page of Settings at 800x600; add it. row_menu.rs should check the menu's separator again. Then FINISHED with the new hash.
+Every fault that is found gets fixed, with a test, also a rare one. Nothing goes on a list of things known and left, except what the points here say to leave.
