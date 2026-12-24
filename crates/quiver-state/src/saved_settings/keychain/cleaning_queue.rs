@@ -6,22 +6,22 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 use tokio::sync::oneshot;
 use tokio::time::timeout;
 
-use super::clean_up::CleanUp;
+use super::cleaning_job::CleaningJob;
 use super::{refused, SecretName};
 use crate::saved_settings::{hold, SavedSettings};
 use crate::Error;
 
 pub(super) const LONGEST_DELETION: Duration = Duration::from_secs(60);
 
-pub(in crate::saved_settings) type CleaningQueue = Arc<OnceLock<UnboundedSender<CleanUp>>>;
+pub(in crate::saved_settings) type CleaningQueue = Arc<OnceLock<UnboundedSender<CleaningJob>>>;
 
-async fn run(mut queue: UnboundedReceiver<CleanUp>) {
-    while let Some(clean_up) = queue.recv().await {
-        clean_up.run().await;
+async fn run(mut queue: UnboundedReceiver<CleaningJob>) {
+    while let Some(job) = queue.recv().await {
+        job.run().await;
     }
 }
 
-fn start() -> UnboundedSender<CleanUp> {
+fn start() -> UnboundedSender<CleaningJob> {
     let (add, queue) = unbounded_channel();
     tokio::spawn(run(queue));
     add
@@ -84,8 +84,8 @@ impl SavedSettings {
     ) -> oneshot::Receiver<()> {
         let (done, wait_done) = oneshot::channel();
         let saved = self.clone();
-        let clean_up = CleanUp { saved, hosts, done };
-        if self.cleaning.get_or_init(start).send(clean_up).is_err() {
+        let job = CleaningJob { saved, hosts, done };
+        if self.cleaning.get_or_init(start).send(job).is_err() {
             log::warn!("saved settings: the clean-up waits for the next start");
         }
         wait_done

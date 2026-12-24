@@ -3,7 +3,7 @@ use std::sync::{mpsc, Arc};
 
 use tokio::sync::oneshot;
 
-use super::cleaning::LONGEST_DELETION;
+use super::cleaning_queue::LONGEST_DELETION;
 use crate::domain::VariableType;
 use crate::saved_settings::tests::rig::*;
 use crate::saved_settings::{
@@ -267,6 +267,19 @@ fn a_value_that_became_sensitive_stays_when_the_file_fails() {
     *rig.file.lock() = before;
     let sent = Ok(values(&[("TOKEN", "one")]));
     assert_eq!(rig.for_run(GAME, &[token()]), sent);
+}
+
+#[test]
+fn a_value_that_became_sensitive_stays_when_the_keychain_panics() {
+    let rig = was_ordinary();
+    rig.secrets.before_next_use(|| panic!("the keychain broke"));
+    let name = secret(GAME, "TOKEN");
+    let moving = async { rig.saved.protect(&name).unwrap().unwrap().await };
+    let ended = rig.wait(moving).unwrap();
+    assert!(matches!(ended, Err(Error::Backend(_))));
+    let sent = Ok(values(&[("TOKEN", "one")]));
+    assert_eq!(rig.for_run(GAME, &[token()]), sent);
+    assert_eq!(rig.saved.of(HOST, GAME).values, values(&[("TOKEN", "one")]));
 }
 
 #[test]

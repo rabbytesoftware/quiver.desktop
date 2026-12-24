@@ -39,6 +39,6 @@ impl<R: PartialEq, A: Clone> Click<R, A> {
     ) -> Option<Answer<A>> {
         let answer = self.answer.upgrade()?;
         let is_same = self.request == *request && answer.peek().is_none();
-        (is_same && self.later.joins_again()).then_some(answer)
+        (is_same && self.later.try_join()).then_some(answer)
     }
 }

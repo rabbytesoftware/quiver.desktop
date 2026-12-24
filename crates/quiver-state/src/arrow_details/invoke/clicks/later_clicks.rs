@@ -20,7 +20,7 @@ impl LaterClicks {
             .send_modify(|progress| progress.later = progress.later.max(click));
     }
 
-    pub(super) fn joins_again(&self) -> bool {
+    pub(super) fn try_join(&self) -> bool {
         self.progress.send_if_modified(|progress| {
             let joins = progress.can_be_joined();
             if joins {
@@ -35,7 +35,7 @@ impl LaterClicks {
             .send_modify(|progress| progress.stage = Stage::Sent);
     }
 
-    pub(in crate::arrow_details::invoke) fn gives_up_after(
+    pub(in crate::arrow_details::invoke) fn try_give_up_after(
         &self,
         click: LaterClick,
     ) -> bool {
@@ -48,9 +48,9 @@ impl LaterClicks {
         })
     }
 
-    pub(in crate::arrow_details::invoke) async fn given_up(&self) {
+    pub(in crate::arrow_details::invoke) async fn give_up_after_another(&self) {
         let mut changes = self.progress.subscribe();
-        while !self.gives_up_after(LaterClick::Another) {
+        while !self.try_give_up_after(LaterClick::Another) {
             changes.changed().await.ok();
         }
     }

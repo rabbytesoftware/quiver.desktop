@@ -24,7 +24,7 @@ impl SavedSettings {
         Ok(account)
     }
 
-    pub(super) fn is_kept_in(
+    pub(super) fn try_keep_in(
         &self,
         account: &SecretName,
         value: &str,
@@ -64,7 +64,7 @@ impl SavedSettings {
         account: &SecretName,
         value: &str,
     ) -> crate::Result<SaveOutcome> {
-        let is_kept = self.is_kept_in(account, value);
+        let is_kept = self.try_keep_in(account, value);
         let mut outcome = SaveOutcome::Overtaken;
         let change = |saved: &mut SavedHost, unsaved: &mut UnsavedValues, name: &SecretName| {
             if is_kept {

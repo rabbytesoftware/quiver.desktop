@@ -70,7 +70,7 @@ mod tests {
                 if is_sent {
                     later.mark_sent();
                 }
-                later.given_up().await;
+                later.give_up_after_another().await;
                 Ok(StartAnswer::UpToDate)
             };
             work.boxed()
@@ -107,7 +107,7 @@ mod tests {
         let request = StartRequest::new("local", "game@stable", Action::Start);
         let first = clicks.begin_or_join_start(&request, |later| {
             let work = async move {
-                later.given_up().await;
+                later.give_up_after_another().await;
                 std::future::pending().await
             };
             work.boxed()

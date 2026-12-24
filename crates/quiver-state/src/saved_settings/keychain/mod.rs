@@ -1,6 +1,6 @@
 mod accounts;
-mod clean_up;
-mod cleaning;
+mod cleaning_job;
+mod cleaning_queue;
 #[cfg(any(test, feature = "testing"))]
 mod memory_secrets;
 mod protecting;
@@ -9,7 +9,7 @@ mod secret_name;
 mod secrets;
 mod storing;
 
-pub(super) use cleaning::CleaningQueue;
+pub(super) use cleaning_queue::CleaningQueue;
 #[cfg(any(test, feature = "testing"))]
 pub use memory_secrets::MemorySecrets;
 pub(super) use reading::{Reading, Readings};

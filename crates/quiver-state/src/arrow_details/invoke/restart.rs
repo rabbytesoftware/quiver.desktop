@@ -112,7 +112,7 @@ impl Attempt<'_> {
             return Ok(StartAnswer::FixValues(invalid));
         }
         self.starts.still_on(&self.request.host)?;
-        if self.later.gives_up_after(LaterClick::End) {
+        if self.later.try_give_up_after(LaterClick::End) {
             return Err(Error::Replaced {
                 namespace: namespace.clone(),
             });
