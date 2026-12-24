@@ -95,7 +95,7 @@ build_desktop_at() {
 		CARGO_TARGET_DIR="$CARGO_TARGET" \
 		CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_STRIP=false \
 		QUIVER_DESKTOP_RELEASE_TAG="$tag" \
-		cargo build --release -p quiver-app --features e2e-bridge )
+		cargo build --locked --release -p quiver-app --features e2e-bridge )
 	local built
 	built="$(built_app_binary)" || fail "cargo produced neither quiverdesktop nor quiver in $CARGO_TARGET/release"
 	cp "$built" "$out"
@@ -112,7 +112,7 @@ build_desktop() {
 # The scenarios test binary, compiled here so `run-native.sh` only has to run it.
 build_scenarios() {
 	step "building the scenarios test target (quiver-e2e)"
-	( cd "$DESK_SRC" && CARGO_TARGET_DIR="$CARGO_TARGET" cargo test -p quiver-e2e --test scenarios --no-run ) \
+	( cd "$DESK_SRC" && CARGO_TARGET_DIR="$CARGO_TARGET" cargo test --locked -p quiver-e2e --test scenarios --no-run ) \
 		|| fail "crates/quiver-e2e has no scenarios test target yet (crates/quiver-e2e/tests/scenarios.rs)"
 }
 

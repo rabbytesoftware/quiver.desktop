@@ -16,7 +16,12 @@ services:
       # on the host at the path the sibling-repo dev convention already uses
       # (see quiver.desktop's own Makefile QUIVER_CORE_DEV_PATH).
       - ${QUIVER_CORE_DEV_PATH:-../../../quiver.core-self-update}:/workspace/quiver.core
-      - ${QUIVER_CHAT_DEV_PATH:-../../../quiver.chat}:/workspace/quiver.chat:ro
+      - type: bind
+        source: ${QUIVER_CHAT_DEV_PATH:-../../../quiver.chat}
+        target: /workspace/quiver.chat
+        read_only: true
+        bind:
+          create_host_path: false
       # Everything a run produces, on the host, surviving the container.
       - ./results:/workspace/results
       # Build outputs live in named volumes rather than in the bind mounts: the host checkouts are macOS or

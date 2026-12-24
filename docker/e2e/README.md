@@ -18,5 +18,5 @@ GitHub stand-in `upstream.py`, its launcher, trust store, seed commit, fixture a
 ## Arrow apps
 
 One scenario drives quiver.chat. Its checkout is taken from `QUIVER_CHAT_DEV_PATH` (`../quiver.chat` beside this
-repository if unset) and needs its interface built once with `make frontend`: the box has no node. Without it that
-scenario fails, and the others run.
+repository if unset) and needs its interface built once with `make frontend`: the box has no node. Without the
+checkout compose stops and names the missing folder; without the interface that scenario fails, and the others run.

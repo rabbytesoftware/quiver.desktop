@@ -117,7 +117,7 @@ publish_channel() {
 
 seed_small_arrows() {
 	local fixture n
-	for fixture in e2e-live e2e-server; do
+	for fixture in e2e-live e2e-server e2e-desktop; do
 		publish_manifest "rabbytesoftware/$fixture" develop "$E2E_DIR/fixtures/arrows/$fixture/ARROW.md"
 		publish_channel "$fixture" stable-1.0 "$E2E_DIR/fixtures/arrows/$fixture/ARROW.md"
 	done
@@ -276,7 +276,7 @@ kill_arrow_processes() {
 
 # Test names, from the test binary itself. A name containing a filter passed on the command line selects it.
 list_tests() {
-	( cd "$DESK_SRC" && cargo test -p quiver-e2e --test scenarios -- --list --format terse 2>/dev/null ) \
+	( cd "$DESK_SRC" && cargo test --locked -p quiver-e2e --test scenarios -- --list --format terse 2>/dev/null ) \
 		| sed -n 's/: test$//p'
 }
 
@@ -303,7 +303,7 @@ run_test() {
 	: >"$RESULTS/upstream.log"
 
 	QUIVER_E2E_TEST_NAME="$name" timeout --kill-after="$SECONDS_TO_LEAVE" "$SECONDS_A_SCENARIO" \
-		bash -c 'cd "$1" && exec cargo test -p quiver-e2e --test scenarios -- --exact --include-ignored --nocapture "$2"' _ "$DESK_SRC" "$name" \
+		bash -c 'cd "$1" && exec cargo test --locked -p quiver-e2e --test scenarios -- --exact --include-ignored --nocapture "$2"' _ "$DESK_SRC" "$name" \
 		2>&1 | tee "$NATIVE_RESULTS/$safe.log"
 	local code="${PIPESTATUS[0]}"
 

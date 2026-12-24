@@ -43,13 +43,14 @@ fn backend_error(err: quiver_core_client::Error) -> Error {
 async fn tell_when_announced(
     id: String,
     announcing: Announcing,
+    tell: impl FnOnce(&str),
 ) {
     if let Some(announcing) = announcing {
         if let Err(error) = announcing.await {
             log::warn!("announcing Quiver to {id} broke off: {error}");
         }
     }
-    crate::e2e_bridge::signal(&format!("connection.announced:{id}"));
+    tell(&format!("connection.announced:{id}"));
 }
 
 #[async_trait]
@@ -117,7 +118,11 @@ impl Backend for NativeBackend {
             .switch_connection(id)
             .await
             .map_err(backend_error)?;
-        tokio::spawn(tell_when_announced(id.to_owned(), announcing));
+        tokio::spawn(tell_when_announced(
+            id.to_owned(),
+            announcing,
+            crate::e2e_bridge::signal,
+        ));
         Ok(())
     }
 
@@ -137,7 +142,44 @@ impl Backend for NativeBackend {
 mod tests {
     use quiver_core_client::Error as CoreError;
 
+    use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
+
     use super::*;
+
+    async fn heard_of(
+        announcing: impl FnOnce(UnboundedSender<String>) -> Announcing
+    ) -> Vec<String> {
+        let (say, mut heard) = unbounded_channel();
+        let announcing = announcing(say.clone());
+        let tell = move |signal: &str| say.send(signal.to_owned()).unwrap();
+        tell_when_announced("box".into(), announcing, tell).await;
+        let mut all = Vec::new();
+        while let Some(signal) = heard.recv().await {
+            all.push(signal);
+        }
+        all
+    }
+
+    #[tokio::test]
+    async fn an_announcing_is_told_once_it_is_over() {
+        let heard = heard_of(|say| {
+            Some(tokio::spawn(async move {
+                say.send("announced".into()).unwrap();
+            }))
+        });
+        assert_eq!(heard.await, ["announced", "connection.announced:box"]);
+    }
+
+    #[tokio::test]
+    async fn an_announcing_that_was_left_out_or_broke_off_is_told_too() {
+        assert_eq!(heard_of(|_| None).await, ["connection.announced:box"]);
+        let broken = |_| {
+            let announcing = tokio::spawn(std::future::pending());
+            announcing.abort();
+            Some(announcing)
+        };
+        assert_eq!(heard_of(broken).await, ["connection.announced:box"]);
+    }
 
     #[test]
     fn what_the_screens_name_keeps_its_host_on_the_way_there() {

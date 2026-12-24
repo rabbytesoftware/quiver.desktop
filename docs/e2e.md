@@ -56,6 +56,8 @@ own (`fixtures/tag-release.sh`, the same tag always the same commit), and `build
 
 `queue`, `update_running`, `dependency_job`, `port_added` and `version_picker` need a Core with the
 download queue. A Core without `/v0/download` fails the first three with "this Core has no queue".
+`version_picker` and `switch_waits` also need a Core that switches versions, and `switch_waits` one whose jobs have
+`waiting_for`.
 
 Not ported from the WebDriver era: shell scenarios 2 (sideload), 3 (desktop update) and the quit-lifecycle one
 clicked the Tauri window with xdotool and read pixels (`find-button.py`); they, and `demo-up.sh`, were deleted and
@@ -63,8 +65,8 @@ are expected as Rust tests over the bridge. The first one, a Core without an app
 `headless_update`.
 
 The chat scenario needs a checkout of quiver.chat, from `QUIVER_CHAT_DEV_PATH` (`../quiver.chat` if unset), with its
-interface built once: `npm ci && npm run build` in its `frontend`. The box has no node. Without it only that scenario
-fails.
+interface built once: `npm ci && npm run build` in its `frontend`. The box has no node. Without the
+checkout compose stops and names the missing folder; without the built interface only that scenario fails.
 
 ## Writing a scenario (`crates/quiver-e2e/tests/`)
 

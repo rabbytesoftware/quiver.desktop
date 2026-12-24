@@ -59,6 +59,8 @@ mod server_port;
 mod service_beside;
 #[path = "scenarios/core/started_by_an_older_core.rs"]
 mod started_by_an_older_core;
+#[path = "scenarios/downloads/switch_waits.rs"]
+mod switch_waits;
 #[path = "scenarios/update_button.rs"]
 mod update_button;
 #[path = "scenarios/core/update_core.rs"]

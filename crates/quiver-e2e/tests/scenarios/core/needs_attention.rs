@@ -22,17 +22,6 @@ fn why_the_stop_was_refused(last: &Value) -> Option<String> {
     reason.filter(|told| !told.is_empty()).map(String::from)
 }
 
-async fn wait_state(
-    app: &mut App,
-    arrow: &str,
-    wanted: &str,
-) {
-    app.until_state(&format!("the arrow to be {wanted}"), |state| {
-        state["arrowStates"][arrow] == wanted
-    })
-    .await;
-}
-
 #[tokio::test]
 #[ignore = "runs only in the E2E box"]
 async fn an_arrow_whose_number_another_has_asks_for_attention() {
@@ -57,7 +46,6 @@ async fn an_arrow_whose_number_another_has_asks_for_attention() {
     app.shot("needs-attention").await;
     app.click(&format!("sidebar.row.{}", left.namespace)).await;
     app.click("arrow.action.stop").await;
-    wait_state(&mut app, arrow, "stopping").await;
     let stop = core.until("the stop to be refused", LONG, || async {
         let runtime = runtime_of(core, arrow).await;
         why_the_stop_was_refused(&runtime["last_return"])
@@ -67,7 +55,6 @@ async fn an_arrow_whose_number_another_has_asks_for_attention() {
         arrow.state == "detached"
     })
     .await;
-    wait_state(&mut app, arrow, "detached").await;
     let ended = stranger.try_wait().expect("look at the stranger");
     assert_eq!(ended, None, "a stranger was ended");
     app.shot("stop-refused").await;

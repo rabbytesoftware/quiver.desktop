@@ -1,38 +1,13 @@
-use serde::Deserialize;
+mod active_run;
+mod arrow_detail;
+mod available_ref;
+
 use serde_json::{json, Value};
 
 use super::daemon::{enc, Daemon};
 use super::events::wait::LONG;
 
-#[derive(Debug, Clone, Deserialize, Default)]
-pub struct ArrowDetail {
-    pub namespace: String,
-    #[serde(default)]
-    pub state: String,
-    #[serde(default)]
-    pub user_installed: bool,
-    pub selector_kind: Option<String>,
-    pub resolved_ref: Option<String>,
-    pub available: Option<Ref>,
-    pub active_run: Option<ActiveRun>,
-}
-
-impl ArrowDetail {
-    pub fn pid(&self) -> Option<u32> {
-        self.active_run.as_ref().and_then(|run| run.pid)
-    }
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct Ref {
-    #[serde(rename = "ref")]
-    pub name: String,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct ActiveRun {
-    pub pid: Option<u32>,
-}
+pub use arrow_detail::ArrowDetail;
 
 pub async fn arrow(
     d: &Daemon,
