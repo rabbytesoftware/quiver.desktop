@@ -13,12 +13,13 @@ pub(super) fn overview(
     page: &ArrowPage,
     window: &mut Window,
     cx: &mut Context<ArrowPageView>,
-) -> Div {
+) -> Option<Div> {
     let tr = view.app.read(cx).translator;
     let readme = view.readme.drawn(window, cx);
-    div()
-        .flex_1()
-        .min_w_0()
-        .children(readme)
-        .children(requirements::requirements(&page.requirements, &tr, cx))
+    let requirements = requirements::requirements(&page.requirements, &tr, cx);
+    if readme.is_none() && requirements.is_none() {
+        return None;
+    }
+    let shown = div().flex_1().min_w_0();
+    Some(shown.children(readme).children(requirements))
 }

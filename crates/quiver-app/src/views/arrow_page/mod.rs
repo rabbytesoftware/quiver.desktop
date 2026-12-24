@@ -109,11 +109,14 @@ impl ArrowPageView {
         if is_stacked {
             return row
                 .flex_col()
-                .child(overview.w(px(width)).flex_none())
+                .children(overview.map(|overview| overview.w(px(width)).flex_none()))
                 .children(side);
         }
         let side = side.map(|side| div().flex_none().w(px(SIDE_WIDTH)).child(side));
-        row.items_start().child(overview).children(side)
+        row.items_start()
+            .justify_end()
+            .children(overview)
+            .children(side)
     }
 
     fn found(
