@@ -786,8 +786,10 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   after it was read, so it doesn't come back when the queue is cleared.
 - A row that was replaced without a job before Quiver first read it after the failure can't be told from one that wasn't:
   Core stamps the time of installing for an install, not for an update, and a job doesn't name its commit.
-- Two releases are the same when their commits are, whatever their names say, for a tag can be moved. Where a commit isn't
-  known, only names with a number decide: `nightly-latest` is the same name for every build.
+- When an update is there goes by Core's rule: the installed release and the offered one are the same only when the name and
+  the commit are. So two numbers that differ are two releases, though one commit made both. With the same number, or
+  where one of the names has none, the commits decide: `nightly-latest` is the same name for every build. Without the
+  commits only the numbers can.
 - What Core answers of a row is read when the row changes, when one of its jobs fails, after a check that found nothing and
   each time Core is back. A read that failed waits for one of these too. Only the answer of the newest read counts, and
   none of an earlier visit to the same host does. A check that found nothing says so when that answer is there. What a
@@ -829,3 +831,14 @@ These used to be comments:
 - A Core that replaced itself may never have left `Ready`. The arrow queries are thrown away then, so the feed of the
   build reads `/versions` again after each of those.
 - `Store::update_quiet` is for a caller that compares first: what looks the same draws nothing.
+
+## 2026-12-24 — A test of the app that stands still with every thread idle
+
+It is GPUI 0.2.2, in what runs the tests only: `executor.rs`, `block_internal`. It looks for something to run
+(`TestDispatcher::tick`), finds nothing, and only then says whom to wake (`set_unparker`). A thread of tokio that hands
+over an answer between the two wakes nobody, and the test waits for good. Any test that waits for an answer can meet it.
+With that gap held open for 3 ms, 10 of 12 runs of a test of the arrow's dialog stood still; with one more look after
+`set_unparker`, none did. The app itself runs on the dispatcher of its system and doesn't have that gap.
+
+`BackgroundExecutor` and the dispatcher of the tests give no way to close it from outside, short of asking again and
+again, so a run that stands still like this is run again.
