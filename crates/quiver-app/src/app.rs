@@ -39,7 +39,7 @@ pub fn run(
             model.update(cx, |m, _| {
                 m.shell.set_side(side);
                 if let Some(width) = width {
-                    m.shell.set_width(width);
+                    m.shell.commit_width(width);
                 }
             });
         }

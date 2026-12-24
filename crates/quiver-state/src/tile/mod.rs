@@ -11,7 +11,7 @@ mod sources;
 
 pub use badge::{badge_for, BadgePolicy, TileBadge, TileBadgeKind};
 pub use marks::{
-    AcceptedType, ExtensionOf, Marks, MarksBook, PlatformFamily, PlatformMark, TileCorner,
+    AcceptedType, Extends, Marks, MarksBook, PlatformFamily, PlatformMark, TileCorner,
 };
 pub use model::{
     build_tile, hue_for, os_families, DrawnArt, HoverContent, RevealFacts, TileAction, TileArt,

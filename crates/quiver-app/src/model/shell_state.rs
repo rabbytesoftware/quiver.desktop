@@ -17,6 +17,7 @@ pub fn load(store: &dyn KeyValueStore) -> (ShellSettings, ThemePreference) {
     let settings = ShellSettings::from_stored(
         shell.get("sidebarSide").and_then(Value::as_str),
         shell.get("sidebarWidth").and_then(Value::as_f64),
+        shell.get("sidebarHidden").and_then(Value::as_bool),
     );
     let theme = normalise_theme_preference(store.get(THEME_STORAGE_KEY).ok().flatten().as_deref());
     (settings, theme)
@@ -29,6 +30,7 @@ pub fn save_shell(
     let value = json!({
         "sidebarSide": settings.sidebar_side.as_stored(),
         "sidebarWidth": settings.sidebar_width,
+        "sidebarHidden": !settings.sidebar.is_docked(),
     });
     if let Err(err) = store.set(SHELL_STORAGE_KEY, &value.to_string()) {
         log::warn!("could not save the shell settings: {err}");

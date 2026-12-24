@@ -14,6 +14,7 @@ pub mod engine_model;
 pub mod log_level;
 pub mod path;
 pub mod preferences;
+mod remote_control;
 pub mod tabs;
 
 pub use auto_register::{
@@ -23,4 +24,5 @@ pub use engine::{parse_patch_response, ConfigView, EngineState, PatchResult, Rej
 pub use engine_model::{build_engine_model, EngineModel};
 pub use log_level::{normalise_level, Level};
 pub use path::{path_state, PathState, PathStatus, PathStore};
+pub use remote_control::RemoteControl;
 pub use tabs::{visible_tabs, SettingsTab, TabItem};

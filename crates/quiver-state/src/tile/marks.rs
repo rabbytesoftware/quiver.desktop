@@ -1,5 +1,5 @@
 mod accepted_type;
-mod extension_of;
+mod extends;
 mod marks_book;
 mod platform_family;
 mod platform_mark;
@@ -12,7 +12,7 @@ use crate::dto::search::SearchResultDto;
 use crate::namespace::bare_namespace;
 
 pub use accepted_type::AcceptedType;
-pub use extension_of::ExtensionOf;
+pub use extends::Extends;
 pub use marks_book::MarksBook;
 pub use platform_family::PlatformFamily;
 pub use platform_mark::PlatformMark;
@@ -20,7 +20,7 @@ pub use tile_corner::TileCorner;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Marks {
-    pub extension: Option<ExtensionOf>,
+    pub extends: Option<Extends>,
     pub accepts: Vec<AcceptedType>,
     pub compatible_os: Vec<String>,
     pub stars: Option<u64>,
@@ -30,7 +30,7 @@ pub struct Marks {
 impl Marks {
     pub fn of_library_arrow(item: &ArrowListResponseItemDto) -> Self {
         Self {
-            extension: ExtensionOf::read(item.extends.as_ref()),
+            extends: Extends::read(item.extends.as_ref()),
             accepts: AcceptedType::read_all(item.accepts.as_deref()),
             compatible_os: item.compatible_os.clone().unwrap_or_default(),
             stars: item.stars,
@@ -40,7 +40,7 @@ impl Marks {
 
     pub fn of_search_result(result: &SearchResultDto) -> Self {
         Self {
-            extension: ExtensionOf::read(result.extends.as_ref()),
+            extends: Extends::read(result.extends.as_ref()),
             accepts: AcceptedType::read_all(result.accepts.as_deref()),
             compatible_os: result.compatible_os.clone().unwrap_or_default(),
             stars: result.stars,
@@ -50,7 +50,7 @@ impl Marks {
 
     pub fn of_collection_arrow(arrow: &CollectionArrowDto) -> Self {
         Self {
-            extension: ExtensionOf::read(arrow.extends.as_ref()),
+            extends: Extends::read(arrow.extends.as_ref()),
             accepts: AcceptedType::read_all(arrow.accepts.as_deref()),
             ..Self::default()
         }
@@ -75,10 +75,9 @@ impl Marks {
         page_of: Option<&str>,
         host_platform: Option<&str>,
     ) -> TileCorner {
-        let on_parents_page = |extension: &&ExtensionOf| {
-            page_of.map(bare_namespace) == Some(extension.parent.as_str())
-        };
-        match self.extension.as_ref().filter(|e| !on_parents_page(e)) {
+        let on_parents_page =
+            |extends: &&Extends| page_of.map(bare_namespace) == Some(extends.namespace.as_str());
+        match self.extends.as_ref().filter(|e| !on_parents_page(e)) {
             Some(extension) => TileCorner::Extension(extension.clone()),
             None => TileCorner::Platforms(self.platforms(host_platform)),
         }
@@ -94,7 +93,7 @@ mod tests {
 
     fn crowbar() -> Marks {
         Marks {
-            extension: None,
+            extends: None,
             accepts: vec![AcceptedType {
                 key: "theme".into(),
                 label: "Theme".into(),
@@ -108,8 +107,8 @@ mod tests {
 
     fn jira() -> Marks {
         Marks {
-            extension: Some(ExtensionOf {
-                parent: "github.com/char2cs/crowbar".into(),
+            extends: Some(Extends {
+                namespace: "github.com/char2cs/crowbar".into(),
                 extension_type: "extension".into(),
             }),
             compatible_os: vec!["darwin/arm64".into(), "linux/amd64".into()],
@@ -159,7 +158,7 @@ mod tests {
         assert_eq!(
             Marks::of_collection_arrow(&arrow),
             Marks {
-                extension: jira().extension,
+                extends: jira().extends,
                 ..Marks::default()
             }
         );
@@ -186,7 +185,7 @@ mod tests {
 
     #[test]
     fn an_extension_shows_its_app_except_on_the_page_of_that_app() {
-        let app = TileCorner::Extension(jira().extension.unwrap());
+        let app = TileCorner::Extension(jira().extends.unwrap());
         let platforms = TileCorner::Platforms(jira().platforms(None));
         for (page_of, expected) in [
             (None, &app),

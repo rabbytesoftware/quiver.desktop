@@ -1,33 +1,47 @@
-//! Rail side and width. Bounded at the nav collapse point and the design ceiling.
-
 use super::geometry::SidebarSide;
+use super::sidebar_presence::SidebarPresence;
 
-pub const SIDEBAR_MIN: f64 = 160.0;
-pub const SIDEBAR_MAX: f64 = 320.0;
-pub const SIDEBAR_DEFAULT: f64 = 246.0;
+pub const SIDEBAR_MIN: f64 = 250.0;
+pub const SIDEBAR_MAX: f64 = 640.0;
+pub const SIDEBAR_DEFAULT: f64 = 294.0;
 pub const SHELL_STORAGE_KEY: &str = "quiver.shell";
 
-/// Anything but "right" is the left edge.
+const CLOSES_BELOW: f64 = SIDEBAR_MIN / 2.0;
+const WINDOW_SHARE: f64 = 0.8;
+
 pub fn normalise_side(value: Option<&str>) -> SidebarSide {
-    if value == Some("right") {
-        SidebarSide::Right
-    } else {
-        SidebarSide::Left
+    match value {
+        Some("right") => SidebarSide::Right,
+        _ => SidebarSide::Left,
     }
 }
 
-/// A missing or non-finite width is the default; anything else is clamped into the bounds.
 pub fn normalise_width(value: Option<f64>) -> f64 {
     match value {
-        Some(w) if w.is_finite() => w.clamp(SIDEBAR_MIN, SIDEBAR_MAX),
+        Some(width) if width.is_finite() => width.clamp(SIDEBAR_MIN, SIDEBAR_MAX),
         _ => SIDEBAR_DEFAULT,
     }
+}
+
+pub fn widest_in(window_width: f64) -> f64 {
+    (window_width * WINDOW_SHARE).clamp(SIDEBAR_MIN, SIDEBAR_MAX)
+}
+
+pub fn settled_width(
+    width: f64,
+    window_width: f64,
+) -> f64 {
+    if width < CLOSES_BELOW {
+        return 0.0;
+    }
+    width.clamp(SIDEBAR_MIN, widest_in(window_width))
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct ShellSettings {
     pub sidebar_side: SidebarSide,
     pub sidebar_width: f64,
+    pub sidebar: SidebarPresence,
 }
 
 impl Default for ShellSettings {
@@ -35,19 +49,25 @@ impl Default for ShellSettings {
         Self {
             sidebar_side: SidebarSide::Left,
             sidebar_width: SIDEBAR_DEFAULT,
+            sidebar: SidebarPresence::Docked,
         }
     }
 }
 
 impl ShellSettings {
-    /// Reads the two persisted values back, normalising whatever was on disk.
     pub fn from_stored(
         side: Option<&str>,
         width: Option<f64>,
+        hidden: Option<bool>,
     ) -> Self {
+        let sidebar = match hidden {
+            Some(true) => SidebarPresence::Hidden,
+            _ => SidebarPresence::Docked,
+        };
         Self {
             sidebar_side: normalise_side(side),
             sidebar_width: normalise_width(width),
+            sidebar,
         }
     }
 
@@ -58,12 +78,26 @@ impl ShellSettings {
         self.sidebar_side = side;
     }
 
-    /// A drag past either end clamps to the end.
-    pub fn set_width(
+    pub fn commit_width(
         &mut self,
         width: f64,
     ) {
-        self.sidebar_width = normalise_width(Some(width));
+        if width <= 0.0 {
+            self.sidebar = SidebarPresence::Hidden;
+            return;
+        }
+        self.sidebar = SidebarPresence::Docked;
+        self.sidebar_width = normalise_width(Some(width.round()));
+    }
+
+    pub fn docked_width(
+        &self,
+        window_width: f64,
+    ) -> f64 {
+        if !self.sidebar.is_docked() {
+            return 0.0;
+        }
+        self.sidebar_width.min(widest_in(window_width))
     }
 }
 
@@ -72,54 +106,109 @@ mod tests {
     use super::*;
 
     #[test]
-    fn docks_left_at_the_design_width_and_bounds_match_the_nav_collapse() {
-        let s = ShellSettings::default();
+    fn it_starts_docked_on_the_left_at_the_width_of_the_board() {
         assert_eq!(
-            (s.sidebar_side, s.sidebar_width),
-            (SidebarSide::Left, 246.0)
+            ShellSettings::default(),
+            ShellSettings {
+                sidebar_side: SidebarSide::Left,
+                sidebar_width: 294.0,
+                sidebar: SidebarPresence::Docked,
+            }
         );
-        assert_eq!((SIDEBAR_MIN, SIDEBAR_MAX), (160.0, 320.0));
     }
 
     #[test]
-    fn width_clamps_a_drag_from_both_ends() {
-        let mut s = ShellSettings::default();
-        s.set_width(200.0);
-        assert_eq!(s.sidebar_width, 200.0);
-        s.set_width(10.0);
-        assert_eq!(s.sidebar_width, SIDEBAR_MIN);
-        s.set_width(9999.0);
-        assert_eq!(s.sidebar_width, SIDEBAR_MAX);
+    fn a_width_settles_in_the_bounds_or_closes() {
+        for (width, window, expected) in [
+            (124.0, 1200.0, 0.0),
+            (125.0, 1200.0, 250.0),
+            (400.0, 1200.0, 400.0),
+            (900.0, 1200.0, 640.0),
+            (900.0, 700.0, 560.0),
+        ] {
+            assert_eq!(
+                settled_width(width, window),
+                expected,
+                "{width} in {window}"
+            );
+        }
     }
 
     #[test]
-    fn side_moves_the_rail() {
-        let mut s = ShellSettings::default();
-        s.set_side(SidebarSide::Right);
-        assert_eq!(s.sidebar_side.as_stored(), "right");
+    fn closing_keeps_the_width_for_the_next_time() {
+        let mut shell = ShellSettings::default();
+        shell.commit_width(420.4);
+        shell.commit_width(0.0);
+        assert_eq!(
+            shell,
+            ShellSettings {
+                sidebar_width: 420.0,
+                sidebar: SidebarPresence::Hidden,
+                ..ShellSettings::default()
+            }
+        );
+        shell.commit_width(300.0);
+        assert_eq!(
+            shell,
+            ShellSettings {
+                sidebar_width: 300.0,
+                ..ShellSettings::default()
+            }
+        );
     }
 
     #[test]
-    fn a_stored_choice_reads_back_and_bad_values_are_repaired() {
+    fn only_a_docked_sidebar_takes_room_and_a_small_window_squeezes_it() {
+        for (sidebar, window, expected) in [
+            (SidebarPresence::Docked, 1200.0, 294.0),
+            (SidebarPresence::Docked, 350.0, 280.0),
+            (SidebarPresence::Hidden, 1200.0, 0.0),
+            (SidebarPresence::Peeking, 1200.0, 0.0),
+        ] {
+            let shell = ShellSettings {
+                sidebar,
+                ..ShellSettings::default()
+            };
+            assert_eq!(
+                shell.docked_width(window),
+                expected,
+                "{sidebar:?} in {window}"
+            );
+        }
+    }
+
+    #[test]
+    fn what_was_stored_reads_back_and_bad_values_are_repaired() {
+        let right = ShellSettings {
+            sidebar_side: SidebarSide::Right,
+            sidebar_width: 300.0,
+            sidebar: SidebarPresence::Hidden,
+        };
+        let wide = |sidebar_width| ShellSettings {
+            sidebar_width,
+            ..ShellSettings::default()
+        };
+        for (side, width, hidden, expected) in [
+            (Some("right"), Some(300.0), Some(true), right),
+            (Some("up"), None, None, ShellSettings::default()),
+            (None, Some(f64::NAN), Some(false), ShellSettings::default()),
+            (None, Some(50.0), None, wide(SIDEBAR_MIN)),
+            (None, Some(900.0), None, wide(SIDEBAR_MAX)),
+        ] {
+            assert_eq!(ShellSettings::from_stored(side, width, hidden), expected);
+        }
+    }
+
+    #[test]
+    fn the_sidebar_moves_to_the_other_side() {
+        let mut shell = ShellSettings::default();
+        shell.set_side(SidebarSide::Right);
         assert_eq!(
-            ShellSettings::from_stored(Some("right"), Some(200.0)).sidebar_side,
-            SidebarSide::Right
-        );
-        assert_eq!(
-            ShellSettings::from_stored(Some("up"), None),
-            ShellSettings::default()
-        );
-        assert_eq!(
-            ShellSettings::from_stored(None, Some(f64::NAN)).sidebar_width,
-            SIDEBAR_DEFAULT
-        );
-        assert_eq!(
-            ShellSettings::from_stored(None, Some(50.0)).sidebar_width,
-            SIDEBAR_MIN
-        );
-        assert_eq!(
-            ShellSettings::from_stored(None, Some(900.0)).sidebar_width,
-            SIDEBAR_MAX
+            shell,
+            ShellSettings {
+                sidebar_side: SidebarSide::Right,
+                ..ShellSettings::default()
+            }
         );
     }
 }

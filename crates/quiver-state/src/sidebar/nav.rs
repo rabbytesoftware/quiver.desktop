@@ -1,61 +1,38 @@
+mod mode_labels;
+
 use crate::i18n::{en::nav, Key};
 
+pub use mode_labels::ModeLabels;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Destination {
-    Home,
-    Remote,
-    Settings,
+pub enum Mode {
+    Discover,
+    Library,
+    Downloads,
 }
 
-impl Destination {
-    pub fn path(self) -> &'static str {
-        match self {
-            Self::Home => "/",
-            Self::Remote => "/remote",
-            Self::Settings => "/settings",
-        }
-    }
+impl Mode {
+    pub const ALL: [Self; 3] = [Self::Discover, Self::Library, Self::Downloads];
 
     pub fn label(self) -> Key {
         match self {
-            Self::Home => nav::HOME,
-            Self::Remote => nav::REMOTE,
-            Self::Settings => nav::SETTINGS,
+            Self::Discover => nav::DISCOVER,
+            Self::Library => nav::LIBRARY,
+            Self::Downloads => nav::DOWNLOADS,
         }
     }
-}
 
-pub const DESTINATIONS: [Destination; 3] = [
-    Destination::Home,
-    Destination::Remote,
-    Destination::Settings,
-];
-
-/// Pages that hang off Home keep it lit (the sidebar keeps Home highlighted on them).
-const HOME_CHILDREN: [&str; 3] = ["/library", "/collections", "/recommended"];
-
-fn under(
-    pathname: &str,
-    base: &str,
-) -> bool {
-    pathname == base
-        || pathname
-            .strip_prefix(base)
-            .is_some_and(|rest| rest.starts_with('/'))
-}
-
-pub fn active_destination(pathname: &str) -> Option<Destination> {
-    if pathname == "/" || HOME_CHILDREN.iter().any(|base| under(pathname, base)) {
-        return Some(Destination::Home);
+    pub fn path(self) -> &'static str {
+        match self {
+            Self::Discover => "/",
+            Self::Library => "/library",
+            Self::Downloads => "/downloads",
+        }
     }
-    DESTINATIONS
-        .into_iter()
-        .find(|d| d.path() != "/" && under(pathname, d.path()))
-}
 
-/// Clicking the row that is already active must not push a duplicate history entry.
-pub fn blocks_reselect(is_active: bool) -> bool {
-    is_active
+    pub fn lit_at(path: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|mode| mode.path() == path)
+    }
 }
 
 #[cfg(test)]
@@ -63,33 +40,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_root_and_each_destination_light_their_own_segment() {
-        assert_eq!(active_destination("/"), Some(Destination::Home));
-        assert_eq!(active_destination("/remote"), Some(Destination::Remote));
-        assert_eq!(active_destination("/settings"), Some(Destination::Settings));
-        assert_eq!(
-            active_destination("/settings/engine"),
-            Some(Destination::Settings)
-        );
-    }
-
-    #[test]
-    fn pages_that_hang_off_home_keep_home_lit() {
-        for path in ["/library", "/collections", "/recommended", "/library/x"] {
-            assert_eq!(active_destination(path), Some(Destination::Home), "{path}");
+    fn only_the_page_of_a_tab_lights_it() {
+        for (path, expected) in [
+            ("/", Some(Mode::Discover)),
+            ("/library", Some(Mode::Library)),
+            ("/downloads", Some(Mode::Downloads)),
+            ("/recommended", None),
+            ("/collections", None),
+            ("/search", None),
+            ("/settings", None),
+            ("/arrow/github.com/a/b", None),
+        ] {
+            assert_eq!(Mode::lit_at(path), expected, "{path}");
         }
-    }
-
-    #[test]
-    fn a_shared_prefix_is_not_a_match_and_other_routes_light_nothing() {
-        assert_eq!(active_destination("/settingsx"), None);
-        assert_eq!(active_destination("/search"), None);
-        assert_eq!(active_destination("/arrow/github.com/a/b"), None);
-    }
-
-    #[test]
-    fn reselecting_the_active_row_is_blocked() {
-        assert!(blocks_reselect(true));
-        assert!(!blocks_reselect(false));
     }
 }

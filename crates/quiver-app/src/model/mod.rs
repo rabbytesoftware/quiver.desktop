@@ -239,7 +239,7 @@ impl AppModel {
         width: f64,
         cx: &mut Context<Self>,
     ) {
-        self.shell.set_width(width);
+        self.shell.commit_width(width);
         shell_state::save_shell(self.services.key_value.as_ref(), &self.shell);
         cx.notify();
     }

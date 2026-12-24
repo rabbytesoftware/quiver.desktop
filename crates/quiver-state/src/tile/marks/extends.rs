@@ -1,15 +1,15 @@
 use crate::dto::extension::ExtendsDto;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ExtensionOf {
-    pub parent: String,
+pub struct Extends {
+    pub namespace: String,
     pub extension_type: String,
 }
 
-impl ExtensionOf {
+impl Extends {
     pub fn read(extends: Option<&ExtendsDto>) -> Option<Self> {
         extends.map(|extends| Self {
-            parent: extends.parent.clone(),
+            namespace: extends.parent.clone(),
             extension_type: extends.extension_type.clone(),
         })
     }

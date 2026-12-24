@@ -1,7 +1,7 @@
-use super::{ExtensionOf, PlatformMark};
+use super::{Extends, PlatformMark};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TileCorner {
-    Extension(ExtensionOf),
+    Extension(Extends),
     Platforms(Vec<PlatformMark>),
 }

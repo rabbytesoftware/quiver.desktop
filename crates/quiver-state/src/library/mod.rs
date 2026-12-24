@@ -6,6 +6,8 @@ pub mod merging;
 pub mod placement;
 pub mod tree;
 
+#[cfg(test)]
+pub(crate) use library_arrow::fixtures;
 pub use library_arrow::LibraryArrow;
 
 use crate::arrow_details::RunState;

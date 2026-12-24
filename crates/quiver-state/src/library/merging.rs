@@ -8,7 +8,7 @@ pub fn parent_row<'a>(
     arrow: &LibraryArrow,
     arrows: &'a [LibraryArrow],
 ) -> Option<&'a LibraryArrow> {
-    let extension = arrow.extension.as_ref()?;
+    let extends = arrow.extends.as_ref()?;
     let installed_in = arrow.parent.as_deref();
     let apps = || arrows.iter().filter(|app| !app.is_extension());
     apps()
@@ -16,7 +16,7 @@ pub fn parent_row<'a>(
         .or_else(|| {
             apps()
                 .rev()
-                .filter(|app| bare_namespace(&app.entry.namespace) == extension.parent)
+                .filter(|app| bare_namespace(&app.entry.namespace) == extends.namespace)
                 .max_by_key(|app| app.entry.last_used_at.as_deref())
         })
 }

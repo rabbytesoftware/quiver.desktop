@@ -1,11 +1,12 @@
 use crate::domain::ArrowEntry;
 use crate::dto::arrow::ArrowListResponseItemDto;
-use crate::tile::ExtensionOf;
+use crate::tile::{AcceptedType, Extends};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LibraryArrow {
     pub entry: ArrowEntry,
-    pub extension: Option<ExtensionOf>,
+    pub extends: Option<Extends>,
+    pub accepts: Vec<AcceptedType>,
     pub parent: Option<String>,
 }
 
@@ -13,7 +14,8 @@ impl From<ArrowEntry> for LibraryArrow {
     fn from(entry: ArrowEntry) -> Self {
         Self {
             entry,
-            extension: None,
+            extends: None,
+            accepts: Vec::new(),
             parent: None,
         }
     }
@@ -25,14 +27,30 @@ impl LibraryArrow {
         item: &ArrowListResponseItemDto,
     ) -> Self {
         Self {
-            extension: ExtensionOf::read(item.extends.as_ref()),
+            extends: Extends::read(item.extends.as_ref()),
+            accepts: AcceptedType::read_all(item.accepts.as_deref()),
             parent: item.parent.clone().filter(|parent| !parent.is_empty()),
             ..self
         }
     }
 
     pub fn is_extension(&self) -> bool {
-        self.extension.is_some()
+        self.extends.is_some()
+    }
+
+    pub fn type_key(&self) -> Option<&str> {
+        self.extends
+            .as_ref()
+            .map(|extends| extends.extension_type.as_str())
+    }
+
+    pub fn type_label_in(
+        &self,
+        app: &Self,
+    ) -> Option<String> {
+        let key = self.type_key()?;
+        let accepted = app.accepts.iter().find(|accepted| accepted.key == key);
+        Some(accepted.map_or(key, |accepted| &accepted.label).to_owned())
     }
 }
 
@@ -83,8 +101,8 @@ pub(crate) mod fixtures {
         parent: Option<&str>,
     ) -> LibraryArrow {
         LibraryArrow {
-            extension: Some(ExtensionOf {
-                parent: extends.into(),
+            extends: Some(Extends {
+                namespace: extends.into(),
                 extension_type: "theme".into(),
             }),
             parent: parent.map(Into::into),
@@ -110,10 +128,17 @@ mod tests {
         assert_eq!(
             read,
             [
-                plain("github.com/char2cs/crowbar"),
                 LibraryArrow {
-                    extension: Some(ExtensionOf {
-                        parent: "github.com/char2cs/crowbar".into(),
+                    accepts: vec![AcceptedType {
+                        key: "theme".into(),
+                        label: "Theme".into(),
+                        plural: "Themes".into(),
+                    }],
+                    ..plain("github.com/char2cs/crowbar")
+                },
+                LibraryArrow {
+                    extends: Some(Extends {
+                        namespace: "github.com/char2cs/crowbar".into(),
                         extension_type: "extension".into(),
                     }),
                     parent: Some("github.com/char2cs/crowbar@stable".into()),
