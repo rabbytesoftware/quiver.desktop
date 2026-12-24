@@ -1,7 +1,7 @@
-WORKING fault found: Settings is silent when Core's update is refused
-2026-12-24T19:42:20Z
+WORKING all but point 8, which waits for the console branch
+2026-12-24T19:45:34Z
 
-Interim, at cb538f9d. Only point 8 (`console.rs`) is open: it waits until claude/atlantis-console is finished. A second reader is going through the new commits.
+Interim, at 41379d59. Only the rest of point 8 (`console.rs`) is open: it waits until claude/atlantis-console is finished. A second reader went through cb538f9d, and what was found is mended. The last whole run and the checks come after that merge.
 
 ## New fault of the app
 **Settings doesn't say why an update of Core was refused, with a Core that has the queue.** Core now refuses a wrong checksum as a failed job, before any run. `quiver-state/src/settings/core_update.rs:121` only knows the last run, so no reason is shown and Update is simply offered again. To see it: `update_core::a_release_whose_checksum…`. The scenario stays red until that is mended.
