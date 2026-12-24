@@ -17,6 +17,16 @@ pub enum TryFailure {
 }
 
 impl TryFailure {
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Refused(_) => "refused",
+            Self::ExtensionStays { .. } => "an extension stays",
+            Self::OtherPlatform(_) => "not for this platform",
+            Self::FixValues(_) => "values that don't fit",
+            Self::ReleaseFailed(_) => "no release",
+        }
+    }
+
     fn of_error(err: &Error) -> Option<Self> {
         match err {
             Error::HostChanged | Error::Replaced { .. } => None,
@@ -51,9 +61,12 @@ impl TryFailure {
                 extensions: extensions.clone(),
                 message: message.clone(),
             }),
-            Ok(RemovalAnswer::Started | RemovalAnswer::UnderWay | RemovalAnswer::StillGoing) => {
-                None
-            }
+            Ok(
+                RemovalAnswer::Started
+                | RemovalAnswer::UnderWay
+                | RemovalAnswer::StillGoing
+                | RemovalAnswer::Gone,
+            ) => None,
         }
     }
 
@@ -147,9 +160,38 @@ mod tests {
             (Ok(RemovalAnswer::Started), None),
             (Ok(RemovalAnswer::UnderWay), None),
             (Ok(RemovalAnswer::StillGoing), None),
+            (Ok(RemovalAnswer::Gone), None),
         ] {
             assert_eq!(TryFailure::of_removal(&answer), expected, "{answer:?}");
         }
+    }
+
+    #[test]
+    fn the_kind_of_a_failure_quotes_nothing() {
+        const SECRET: &str = "hunter2";
+        let said = || SECRET.to_string();
+        let failures = [
+            TryFailure::Refused(said()),
+            TryFailure::ExtensionStays {
+                extensions: vec![said()],
+                message: said(),
+            },
+            TryFailure::OtherPlatform(said()),
+            TryFailure::FixValues(vec![(said(), FieldError::NotANumber)]),
+            TryFailure::ReleaseFailed(ReleaseFailure {
+                kind: ReleaseResolveErrorKind::Offline,
+                detail: said(),
+            }),
+        ];
+        let kinds = failures.map(|failure| failure.kind());
+        let expected = [
+            "refused",
+            "an extension stays",
+            "not for this platform",
+            "values that don't fit",
+            "no release",
+        ];
+        assert_eq!(kinds, expected);
     }
 
     #[test]

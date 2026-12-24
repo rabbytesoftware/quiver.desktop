@@ -129,6 +129,7 @@ fn a_stop_that_failed_keeps_stop_as_the_main_button() {
         page.notice,
         Some(PageNotice {
             line: "Couldn't stop Game: it did not end".into(),
+            short: "Couldn't stop: it did not end".into(),
             source: NoticeSource::Run(run),
             action: None,
         })
@@ -210,6 +211,7 @@ fn a_try_that_failed_says_why_and_what_can_be_done() {
             page.notice,
             Some(PageNotice {
                 line: line.into(),
+                short: line.replacen(" Game", "", 1),
                 source: NoticeSource::Try,
                 action,
             })
@@ -222,16 +224,22 @@ fn a_try_that_failed_says_why_and_what_can_be_done() {
 #[test]
 fn a_failed_job_says_what_core_says_and_the_step_that_broke_it() {
     let detail = ArrowDetail {
-        last_return: Some(failed("_update", Some("exit status 1"))),
+        last_return: Some(failed("_update", Some("of an older run"))),
         ..game(S::Outdated)
     };
     let mut downloads = job(DownloadVerb::Update, DownloadStage::Failed, None);
-    let run = detail.last_return.as_ref().map(ClosedRun::of);
+    let last = LastReturn {
+        job_id: Some("j".into()),
+        ..failed("_update", Some("exit status 1"))
+    };
+    let run = Some(ClosedRun::of(&last));
+    downloads.last_returns.insert("j".into(), last);
     let line = |downloads: &HostDownloads| page_of(&input(&detail, downloads)).notice;
     assert_eq!(
         line(&downloads),
         Some(PageNotice {
-            line: "Couldn't update Game: a step of the arrow failed: exit status 1".into(),
+            line: "Couldn't update Game: exit status 1".into(),
+            short: "Couldn't update: exit status 1".into(),
             source: NoticeSource::Job {
                 id: "j".into(),
                 run,
@@ -246,6 +254,7 @@ fn a_failed_job_says_what_core_says_and_the_step_that_broke_it() {
         line(&downloads),
         Some(PageNotice {
             line: "Couldn't update Game: a file is not the one the manifest names".into(),
+            short: "Couldn't update: a file is not the one the manifest names".into(),
             source: NoticeSource::Job {
                 id: "j".into(),
                 run: None,

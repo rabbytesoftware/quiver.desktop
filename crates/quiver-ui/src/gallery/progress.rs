@@ -1,11 +1,12 @@
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, Context};
+use gpui::{div, AnyElement, Context};
 
 use super::layout::{gid, section};
 use super::state::Gallery;
-use crate::{Button, DotBar};
+use crate::{BarNumbers, Button, DotBar};
 
 const WIDTH: f32 = 900.0;
+const NARROW: f32 = 420.0;
 const STEP: f32 = 0.25;
 
 pub(super) fn page(
@@ -13,7 +14,6 @@ pub(super) fn page(
     cx: &mut Context<Gallery>,
 ) -> Vec<AnyElement> {
     let reached = gallery.reached;
-    let percent = format!("{:.0}%", reached * 100.0);
     let further = Button::new("g-further")
         .label("Further")
         .on_click(cx.listener(|this, _, _, cx| {
@@ -21,13 +21,12 @@ pub(super) fn page(
             cx.notify();
         }));
     let bars = [
-        bar("moving", "Downloading").progress(reached, percent.clone()),
-        bar("paused", "Paused")
-            .progress(reached, percent)
-            .paused(true),
-        bar("unmeasured", "Downloading"),
+        bar("moving", "Downloading", Some(reached), WIDTH),
+        bar("narrow", "Downloading", Some(reached), NARROW),
+        bar("paused", "Paused", Some(reached), WIDTH).paused(true),
+        bar("unmeasured", "Downloading", None, WIDTH),
     ]
-    .map(|bar| div().w(px(WIDTH)).child(bar).into_any_element());
+    .map(IntoElement::into_any_element);
     vec![
         section("Dot bar", bars.into(), cx),
         div().flex().child(further).into_any_element(),
@@ -36,12 +35,17 @@ pub(super) fn page(
 
 fn bar(
     name: &str,
-    state: &'static str,
+    stage: &'static str,
+    reached: Option<f32>,
+    width: f32,
 ) -> DotBar {
-    let facts = [state, "24 MB/s", "1 min left"];
-    DotBar::new(
-        gid(format!("g-bar-{name}")),
-        facts.map(Into::into).into(),
-        "1.4 GB of 3.2 GB",
-    )
+    let numbers = BarNumbers {
+        percent: reached.map(|share| format!("{:.0}%", share * 100.0).into()),
+        stage: stage.into(),
+        step: None,
+        speed: Some("24 MB/s".into()),
+        time_left: Some("1 min left".into()),
+        size: Some("1.4 GB of 3.2 GB".into()),
+    };
+    DotBar::new(gid(format!("g-bar-{name}")), width, numbers).reached(reached)
 }

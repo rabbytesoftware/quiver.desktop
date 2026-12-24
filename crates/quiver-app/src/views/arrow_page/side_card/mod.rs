@@ -11,11 +11,12 @@ use gpui::{div, px, AnyElement, App, Context, Div, FontWeight};
 use quiver_state::arrow_details::page::SideCard;
 use quiver_state::i18n::{Key, Translator};
 use quiver_theme::FontFamily;
-use quiver_ui::{ActiveQuiver, Palette};
+use quiver_ui::{card_edge, ActiveQuiver, Palette};
 
 use super::ArrowPageView;
 use crate::views::caption::caption;
 
+const CARD: &str = "arrow.side-card";
 const PADDING_Y: f32 = 4.0;
 const SECTION_PADDING_Y: f32 = 16.0;
 const SECTION_PADDING_X: f32 = 20.0;
@@ -105,9 +106,36 @@ pub(super) fn side_card(
         return None;
     }
     let card = div()
+        .debug_selector(|| CARD.into())
         .py(px(PADDING_Y))
         .bg(palette.card)
+        .shadow(card_edge(palette.line))
         .text_color(palette.foreground)
         .children(sections);
     Some(card)
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+    use serde_json::json;
+
+    use super::*;
+    use crate::views::arrow_page::testing::page_shown;
+    use crate::views::starting::testing::GAME;
+
+    #[gpui::test]
+    async fn the_side_card_stands_alone_without_a_readme(cx: &mut TestAppContext) {
+        const ABOVE_THE_CARD: f32 = 34.0;
+        let mut rig = page_shown(&[(GAME, None)], json!({}), cx).await;
+        for (width, is_stacked) in [(1440.0, false), (800.0, true)] {
+            rig.in_a_window_of(width);
+            let mut bounds = |id| rig.window.debug_bounds(id).unwrap();
+            let (hero, card) = (bounds("arrow.hero"), bounds(CARD));
+            let row = bounds("arrow.open-settings");
+            assert_eq!(card.top() - row.bottom(), px(ABOVE_THE_CARD), "{width}");
+            assert_eq!(card.right(), hero.right(), "{width}");
+            assert_eq!(card.left() == hero.left(), is_stacked, "{width}");
+        }
+    }
 }

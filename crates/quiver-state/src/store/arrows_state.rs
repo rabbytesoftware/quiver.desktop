@@ -12,6 +12,7 @@ const MAX_PENDING_RUNTIME: usize = 256;
 pub struct ArrowsState {
     pub arrows: IndexMap<String, ArrowEntry>,
     pub catalog: CatalogStatus,
+    pub(super) was_read: bool,
     runtime: IndexMap<String, RuntimeUpdate>,
     live_namespaces: HashSet<String>,
     pending_runtime: IndexMap<String, RuntimeUpdate>,
@@ -23,6 +24,7 @@ impl Default for ArrowsState {
         Self {
             arrows: IndexMap::new(),
             catalog: CatalogStatus::Loading,
+            was_read: false,
             runtime: IndexMap::new(),
             live_namespaces: HashSet::new(),
             pending_runtime: IndexMap::new(),
@@ -115,6 +117,7 @@ impl ArrowsState {
     ) {
         self.show_rows(records);
         self.catalog = CatalogStatus::Ready;
+        self.was_read = true;
     }
 
     fn keep_pending(

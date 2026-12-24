@@ -137,7 +137,8 @@ async fn a_restart_never_starts_with_a_value_that_became_invalid_meanwhile() {
     let saved = rig.saved.clone();
     stops_when_asked(&rig, move || {
         let loose = variable("GAME_PORT", "string", false);
-        let save = saved.save(LOCAL_CONNECTION_ID, GAME, &loose, "70000");
+        let saving = saved.start_saving(LOCAL_CONNECTION_ID, GAME);
+        let save = saving.save(&loose, "70000");
         save.now_or_never().unwrap().unwrap();
         question.answer.send(()).unwrap();
     });

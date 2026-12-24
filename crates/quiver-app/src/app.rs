@@ -39,7 +39,7 @@ fn launch(
     crate::fonts::load(cx);
     crate::menu::install(cx);
     quiver_ui::install_menu(cx, NativeMenu);
-    quiver_ui::install_alert(cx, NativeAlert);
+    quiver_ui::install_alert(cx, NativeAlert::default());
     if model.read(cx).demo {
         model.update(cx, |model, _| wear_environment(model));
     }

@@ -38,7 +38,8 @@ impl FollowAsked {
             let words = app.translator.t_with(self.told(), &name);
             return app.show_toast(ToastKind::Success, words, cx);
         };
-        log::warn!("following {} failed: {error}", self.id);
+        let reason = error.without_what_core_said();
+        log::warn!("following {} failed: {reason}", self.id);
         let words = app.translator.t_with(self.failed(), &name);
         app.show_toast(ToastKind::Error, words, cx);
     }

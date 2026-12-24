@@ -36,7 +36,7 @@ pub(super) fn show_failure(
     failed: &FailedTry,
     cx: &mut Context<AppModel>,
 ) {
-    log::warn!("{}: {:?}", failed.acts_on, failed.failure);
+    log::warn!("{}: {}", failed.acts_on, failed.failure.kind());
     if from.is_shown_in(model) {
         return from.open(model, &failed.shown_on, cx);
     }

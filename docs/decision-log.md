@@ -562,6 +562,9 @@ is opened again, not saved yet, and masked again. It goes when the page is left.
 arrow is switched to another version, and not when another version is shown because the first one is gone. A save that
 fails once the window is closed is told in a toast, with the names of the variables and never a value.
 
+Both close when the arrow is gone, because they have nothing to draw. One that stayed in the list of open dialogs would
+count as open: a save that fails would be told in a dialog that nobody sees.
+
 A masked field is neither copied nor cut. `gpui-component` copies the text itself, so the kit's `Input` takes both
 actions before the editor gets them.
 
@@ -693,6 +696,37 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 - Unfinished: the task dialog on Windows is titled "Warning", because GPUI has no way to say otherwise.
 - A question that lists the extensions which go with an app is a dialog of Quiver's own, because the system's has no
   room for a list.
+- A question that has no point any more is withdrawn: `ask_first` gives an `OpenQuestion`, and withdrawing drops the task
+  that waits for the answer. The sheet on macOS and GTK's dialog close with it. Windows has no way to close a task dialog
+  from outside in GPUI, so there it stays, and its answer does nothing.
+- One question is open at a time, in all of Quiver. On Linux the window behind GTK's dialog still takes clicks, so
+  `ask_first` drops a question while another one is open. The one that is open ends with its answer, or with the
+  window it belonged to.
+
+## 2026-12-24 — A save whose arrow is gone
+
+Values are saved one after the other, and one that goes to the keychain can take minutes. When the arrow was removed in
+between, the values after that were written anew, and settings that were promised to be deleted came back. So a save
+remembers how often its arrow had left, and what is left of it is refused once that number has changed.
+
+It is a number and not a mark, because an arrow can leave and come back while a save waits. It is counted where the
+settings are deleted or moved, under the same lock as the write, so nothing comes between the look and the write. A switch
+refuses the rest as well: the values were typed for the version that is gone, and the new one may have other limits.
+
+## 2026-12-24 — One name on a card
+
+A card with a banner has its name on the banner, and the drawn picture that stands in for one that isn't there had its
+own as well, so both were seen. The stand-in has no name now. It is drawn once, above either, and doesn't move when the
+banner comes. The dots behind a large card and in the header of a dialog belong to a drawn picture only, and whether a
+banner has an address says nothing about whether it is there. `TileArt::is_drawn` answers for them and asks the cache of
+pictures. The cache keeps saying yes while any size of the picture is left, because that size may be the one on the
+screen.
+
+## 2026-12-24 — The room after a number
+
+`gpui-component` keeps 10 px free after the caret of a field, and scrolls the text to the left when they aren't there. A
+field that stands against the right is as wide as its text, so the kit gives it these 10 px. 6 of them lie in the padding,
+and the number stands where it stood.
 
 ## 2026-12-24 — "Open" after the window of an arrow was closed
 
@@ -748,7 +782,6 @@ one.
   banner, name and description until the arrow is read. Without that the picture would land on nothing.
 - A list starts at its top when it is shown again. A card that was further down is not on the screen then, and the page
   only changes.
-- A card whose banner isn't loaded drew its name twice, once with the stand-in. The name is now drawn once, above either.
 
 ## 2026-12-24 — A test of the app ends its own runtime
 
@@ -762,9 +795,56 @@ one.
   another thread queues in between waits for ever, and the test hangs. A worker of the runtime that goes to rest
   therefore wakes the test itself, through `TestWaker`. `demo_services` learns how, and every app for a test is built
   with it, so a test has it from its first wait on. Building one is async for that alone.
+- `wait_for` looks again whenever a worker has come to rest, which is always after what it sent. So it also hears of a
+  change in a store, which no entity tells.
 
 ## 2026-12-24 — The box a wrapped text stands in
 
 Taffy, which lays out for GPUI, measures a text in a row at the width of its longest word as well, and can keep that
 width while the height is that of the full width. The second line of a name then lay over the description. A column
 stretches the text to its own width, so the texts of the large card and of a dialog's header stand in `wrapping_box`.
+The page of an arrow gives its README the width in pixels when the side card stands below it, because the lists of
+`gpui-component` lost their text to the same measurement.
+
+## 2026-12-24 — Why a run failed
+
+"process exited with non-zero code: 7" helps nobody, so the reason is the last line that the failed step printed, and
+the step's own error only when it printed nothing. A line that was written over itself counts as it was left. Colours
+and other control codes are taken out.
+
+A job of the download queue only knows that a step failed. `run_that_broke` takes the arrow's last return only when its
+`job_id` is the job's own, for the notice and for Downloads. Core leaves the id out for a run without a job, and keeps
+one last return for each arrow. When it names another job or none, the notice and Downloads say what Core says of the
+job.
+
+Core sends a last return only when a run ends, not when the stream opens, and a frame that was missed never comes again.
+What a row has may then be of an older run, and an arrow whose install failed may have no row at all. So the last return
+is read anew for each job that failed at a step (`LastReturns`), and kept under the job, also when another run of the
+arrow ended since. The notice and Downloads take it from there. One that couldn't be read is asked for again when its
+job or the row of its arrow changes, and on a new connection.
+
+An arrow that has left the library already is no failure of its removal, so a late yes ends without a word.
+
+`Stay` remembers that an arrow had a row in the library, and is over once the row is gone. A failed read keeps the rows,
+so it changes nothing about that. The row alone doesn't decide: a dependency that was installed a moment ago has one
+only until the library is read again. It hasn't left while Core says that it is installed.
+
+A program can print a secret. What it printed is shown, and never written to the log: the log has the arrow and the kind
+of failure.
+
+The notice and Downloads leave Core's own sentence out when the program gave a reason: "a step of the arrow failed" says
+nothing more, and the reason has one line.
+
+## 2026-12-24 — An update beside a run
+
+Core takes an update of an arrow that is ready, outdated or running, and stops it itself before the steps. The banner has
+one main button, and for a running arrow that is Stop, so the update is in Settings, at Version. It isn't offered while a
+job or a method of the arrow is under way, nor for an arrow that Core lost track of, which Core refuses.
+
+An arrow that came with another has the section Version only while it has an update, because it follows what needs it.
+
+## 2026-12-24 — A settings file while it is written
+
+`SettingsStore` keeps one lock for writing and one for its entries. The entries are only locked to read or to replace
+them, never while the file is written, so the window's thread can always read. A file that isn't a JSON object is an
+error when it is opened, because an empty store in its place would be written over it.

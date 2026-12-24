@@ -1,3 +1,4 @@
+use quiver_core_client::malformed;
 use serde_json::Value;
 
 use crate::domain::{LastReturn, Outcome, RuntimeUpdate};
@@ -14,7 +15,10 @@ fn is_successful_update(last_return: Option<&LastReturn>) -> bool {
 
 fn read_update(data: &Value) -> Option<RuntimeUpdate> {
     serde_json::from_value::<RuntimeUpdateDto>(data.clone())
-        .inspect_err(|err| log::warn!("core-store: ignoring a malformed runtime frame: {err}"))
+        .inspect_err(|err| {
+            let place = malformed(err);
+            log::warn!("core-store: ignoring a malformed runtime frame: {place}");
+        })
         .ok()
         .map(to_runtime_update)
 }

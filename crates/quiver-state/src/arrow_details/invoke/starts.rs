@@ -3,14 +3,13 @@ use std::sync::Arc;
 use tokio::time::Instant;
 
 use super::attempt::Attempt;
-use super::leaving::check_it_can_leave;
+use super::leaving::{check_it_can_leave, still_there};
 use super::{KeychainLimits, OwnRelease, StartAnswer, StartRequest};
 use crate::arrow_details::banner::UNINSTALL;
 use crate::arrow_details::tries::{Tried, Tries, TryFailure, Turn};
 use crate::core_api::CoreApi;
 use crate::domain::ArrowDetail;
 use crate::extensions::{removal_answer, RemovalAnswer};
-use crate::queries::arrow::fetch_arrow_detail;
 use crate::queries::keys::arrow_detail_prefix;
 use crate::queries::mutations::{Mutations, Variables};
 use crate::queries::{Host, QueryClient};
@@ -123,13 +122,26 @@ impl Starts {
         answer
     }
 
+    pub async fn has_left(
+        &self,
+        host: &str,
+        namespace: &str,
+    ) -> Result<bool> {
+        let api = self.pinned_to(host).await?;
+        let found = still_there(api.as_ref(), namespace).await?;
+        Ok(found.is_none())
+    }
+
     async fn remove(
         &self,
         host: &str,
         namespace: &str,
     ) -> Result<RemovalAnswer> {
         let api = self.pinned_to(host).await?;
-        let detail = fetch_arrow_detail(api.as_ref(), namespace).await?;
+        let Some(detail) = still_there(api.as_ref(), namespace).await? else {
+            self.queries.invalidate(&arrow_detail_prefix());
+            return Ok(RemovalAnswer::Gone);
+        };
         if Tried::Uninstall.is_running_in(&detail) {
             return Ok(RemovalAnswer::UnderWay);
         }
@@ -163,11 +175,17 @@ impl Starts {
         namespace: &str,
     ) -> Result<()> {
         let api = self.pinned_to(host).await?;
-        check_it_can_leave(api.as_ref(), &self.host, namespace).await?;
+        let Some(detail) = still_there(api.as_ref(), namespace).await? else {
+            self.queries.invalidate(&arrow_detail_prefix());
+            return Ok(());
+        };
+        check_it_can_leave(api.as_ref(), &self.host, &detail).await?;
         self.still_on(host)?;
         Mutations::new(api, self.queries.clone())
             .remove_arrow(namespace)
-            .await
+            .await?;
+        self.queries.invalidate(&arrow_detail_prefix());
+        Ok(())
     }
 
     pub async fn remove_from_library(

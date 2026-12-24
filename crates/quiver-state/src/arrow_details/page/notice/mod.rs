@@ -5,6 +5,7 @@ mod of_job;
 mod of_run;
 mod of_try;
 mod page_notice;
+mod said;
 
 pub use notice_action::NoticeAction;
 pub use notice_source::NoticeSource;
@@ -37,8 +38,10 @@ fn standing(
     source: NoticeSource,
     tr: &Translator,
 ) -> PageNotice {
+    let line = tr.t(line);
     PageNotice {
-        line: tr.t(line),
+        short: line.clone(),
+        line,
         source,
         action: None,
     }
@@ -62,7 +65,7 @@ pub(in crate::arrow_details) fn notice_of_a_row(
         return Some(of_try(failed, &entry.name, tr));
     }
     let job = failed_job(downloads, &entry.namespace)?;
-    let last = entry.last_return.as_ref();
+    let last = downloads.last_return_of(job);
     Some(of_job(job, &entry.name, last, tr))
 }
 
@@ -79,7 +82,7 @@ pub(super) fn notice(
         return Some(of_try(failed, &detail.name, tr));
     }
     if let Some(job) = failed_job(downloads, &detail.namespace) {
-        let last = detail.last_return.as_ref();
+        let last = downloads.last_return_of(job);
         return Some(of_job(job, &detail.name, last, tr));
     }
     if has_lost_track(detail) {

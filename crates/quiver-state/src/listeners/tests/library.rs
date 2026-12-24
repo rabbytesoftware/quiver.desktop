@@ -274,7 +274,11 @@ async fn a_switch_that_failed_halfway_leaves_the_arrow_where_it_was_with_its_val
         .answer_downloads(&queue_with_the_switch("installing"));
     let _l = rig.ready_with("a@v0").await;
     wait_jobs(&rig, 1).await;
-    rig.saved.save("local", "a@v0", &port(), "1").await.unwrap();
+    rig.saved
+        .start_saving("local", "a@v0")
+        .save(&port(), "1")
+        .await
+        .unwrap();
     let saved = rig.saved.of("local", "a@v0");
     let arrow = rig.api.wait_stream("/v0/arrow", 0).await;
     arrow.send_json(json!({"event": "removed", "namespace": "a@v0"}));

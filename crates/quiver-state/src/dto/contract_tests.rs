@@ -151,6 +151,7 @@ fn a_run_beside_the_arrow_reaches_the_domain_with_its_steps() {
         to_runtime_update(ended).last_side_return,
         Some(LastReturn {
             execution_id: Some("b7206fd4-1c8e-4a35-93d9-e8f5a04c7b12".into()),
+            job_id: None,
             method: "backup".into(),
             outcome: Outcome::Success,
             variables: BTreeMap::new(),

@@ -16,7 +16,8 @@ async fn a_saved_value_the_new_version_refuses_is_shown_and_never_holds_a_stop()
     let rig = rig();
     let loose = variable("GAME_PORT", "string", false);
     rig.saved
-        .save(LOCAL_CONNECTION_ID, GAME, &loose, "70000")
+        .start_saving(LOCAL_CONNECTION_ID, GAME)
+        .save(&loose, "70000")
         .await
         .unwrap();
     assert_eq!(

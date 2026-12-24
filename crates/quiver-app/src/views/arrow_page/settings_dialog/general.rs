@@ -25,7 +25,7 @@ fn named(
 
 impl SettingsDialog {
     fn remove(
-        &self,
+        &mut self,
         removal: Removal,
         window: &mut Window,
         cx: &mut App,
@@ -36,7 +36,8 @@ impl SettingsDialog {
         };
         let (app, namespace) = (arrow.app().clone(), detail.namespace.clone());
         let from = AskedFrom::dialog_of_the_arrow(app.read(cx), SETTINGS);
-        starting::remove_from(&app, &namespace, removal, from, window, cx);
+        let asked = starting::remove_from(&app, &namespace, removal, from, window, cx);
+        self.asked_removal = asked.or(self.asked_removal.take());
     }
 
     fn ask_again(

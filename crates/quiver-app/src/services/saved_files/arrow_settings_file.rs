@@ -137,7 +137,7 @@ mod tests {
         password: &str,
     ) {
         for (variable, value) in [(port(), "1"), (token(), password)] {
-            let answer = saved.save(HOST, GAME, &variable, value).await;
+            let answer = saved.start_saving(HOST, GAME).save(&variable, value).await;
             assert_eq!(answer, Ok(SaveOutcome::Saved));
         }
     }
@@ -287,7 +287,11 @@ mod tests {
         std::fs::create_dir(rig.path("arrow-settings.json.tmp")).unwrap();
         let saved = rig.start();
         std::fs::remove_dir(rig.path("arrow-settings.json.tmp")).unwrap();
-        assert!(saved.save(HOST, GAME, &port(), "1").await.is_err());
+        assert!(saved
+            .start_saving(HOST, GAME)
+            .save(&port(), "1")
+            .await
+            .is_err());
         let removed = flows::remove(&FakeBackend::new(), &saved, HOST).await;
         assert_eq!(removed, ConnectionOutcome::RemoveFailed);
         assert_eq!(rig.read(ARROW_SETTINGS_FILE), damaged.as_bytes());
@@ -299,7 +303,11 @@ mod tests {
         std::fs::create_dir(rig.path(ARROW_SETTINGS_FILE)).unwrap();
         let saved = rig.start();
         assert!(saved.unreadable().snapshot());
-        assert!(saved.save(HOST, GAME, &port(), "1").await.is_err());
+        assert!(saved
+            .start_saving(HOST, GAME)
+            .save(&port(), "1")
+            .await
+            .is_err());
         assert!(rig.path(ARROW_SETTINGS_FILE).is_dir());
         assert!(!rig.path(KEPT).exists());
     }
@@ -329,7 +337,11 @@ mod tests {
         let saved = rig.start();
         for (name, value) in [("PORT", "1"), ("TOKEN", "hunter2")] {
             let ordinary = variable(name, false);
-            saved.save(HOST, GAME, &ordinary, value).await.unwrap();
+            saved
+                .start_saving(HOST, GAME)
+                .save(&ordinary, value)
+                .await
+                .unwrap();
         }
         for name in [ARROW_SETTINGS_FILE, BACKUP] {
             assert!(rig.has(name, "hunter2"), "{name}");

@@ -183,7 +183,8 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | --- | --- |
 | `arrow_details/banner` | The main button, the icon buttons, the menu and the progress block, from the state and the job |
 | `arrow_details/page` | Everything on the page of an arrow, from its detail, the library and the queue |
-| `arrow_details/page/notice` | The one line of the banner about what went wrong, and what closing it closes |
+| `arrow_details/page/notice` | The one line of the banner about what went wrong, without the arrow's name, the whole line for its tooltip, and what closing it closes |
+| `arrow_details/run_failure` | Why a run failed, and which run broke a job, for the banner and for Downloads |
 | `arrow_details/settings_dialog` | The sections of an arrow's Settings and their rows |
 | `arrow_details/removal` | Whether an arrow is uninstalled or leaves the library, or neither |
 | `arrow_details/inspect` | The steps of each method, as the manifest declares them for a platform |
@@ -231,6 +232,33 @@ A `StartRequest` names its host. A start takes one `PinnedApi` for that host and
 between can't send one host's secrets to another. A request made for another host answers `HostChanged`.
 
 A run or an update of Quiver's own row also carries its release, which `OwnRelease` finds.
+
+### The page of an arrow
+
+`views/arrow_page` draws the page `/arrow/<namespace>` in the main window. `ShownArrow` reads the arrow, and
+`arrow_details/page` decides what stands on it. The arrow's interface is never on this page: it has a window of its own.
+
+| Part | What it has |
+| --- | --- |
+| `hero/` | The large card: the address, the name, the description or what went wrong, the buttons or what is under way, the menu and the steps of a start |
+| `meta_row.rs` | The tags, the app an extension is for, Settings and Inspect |
+| `extensions/` | The extensions of an app: a field that searches them, a tab for each kind, and cards |
+| `overview/` | The README, and what the arrow needs while it isn't installed |
+| `side_card/` | The version, the build, the maintainers, the network, the requirements, the systems and the links |
+| `settings_dialog/` | General, Variables, Version, Extensions and Dependencies, each only when there is something in it |
+| `inspect_dialog/` | The steps of each method for a platform, and the manifest |
+
+- The side card stands beside the overview, and under it when the page is 760 px wide or less. An overview with neither
+  a README nor requirements is left out.
+- The extensions of an installed app stand above the overview. Those of an app that isn't installed stand under it, and
+  show nothing until something is typed.
+- An installed app that takes more than one kind of extension shows a tab for each, also when it has none.
+- Settings and Inspect close when the arrow is gone. The page then says that it couldn't be loaded.
+- Settings also close when the arrow leaves the library, although Core still shows a preview of it, and when no section is
+  left. What was typed goes, and nothing is saved for it any more. A question about removing an arrow ends when that arrow
+  leaves the library, wherever it was asked. An arrow that Core says is installed hasn't left, also when its row
+  is gone.
+- The detail is read again when the arrow leaves the library, here or elsewhere.
 
 ### The window of a started arrow
 
@@ -314,6 +342,11 @@ While a new value isn't in the keychain, the file has its variable under `not_sa
 closes before the keychain has it, the field says at the next start that the value wasn't saved. An older value stays
 until then, and saving or clearing the field takes the mark off.
 
+Several values are saved one after the other by one `Saving`. It remembers how often the arrow had left when it began:
+removed, switched to another version, or missing from the library because another client removed it. Once the arrow has
+left again, every value that is still to be saved answers `ArrowGone`, so nothing is written for an arrow whose settings
+were deleted. The Settings of the arrow say it at the field, or a toast does when they are closed.
+
 Marks and answers aren't values. A version that has only these is one with nothing saved: a switch from it replaces
 nothing, and values can move to it. The other version gets its marks, but only for variables that it has no value of,
 and its answers, but only for methods that it has no answer for. When values replace those of a version, its own marks
@@ -359,8 +392,9 @@ The system can show a question for the keychain and keep it open for minutes. On
 - A run reads the file again after the keychain answered. When its accounts changed meanwhile, it asks for the new ones.
 
 Locks are taken in this order, and none is held while one before it is taken: `seen` of a host's messages, `writing`,
-and last the ones inside a store, the file, the keychain, or the list of secrets being read. None is held while the
-keychain is asked. `seen` is held until a message was followed, so a removal never overtakes the switch before it.
+and last the ones inside a store, the file, the keychain, the counted departures, or the list of secrets being read.
+None is held while the keychain is asked. `writing` is held while the file is written, so the window's thread never
+takes it. A `SettingsStore` gives what it has while it writes. `seen` is held until a message was followed, so a removal never overtakes the switch before it.
 
 ### Hosts without the new routes
 

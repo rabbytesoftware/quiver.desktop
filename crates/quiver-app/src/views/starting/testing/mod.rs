@@ -16,9 +16,9 @@ use quiver_state::saved_settings::{in_memory_settings, SavedSettings};
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
 use serde_json::json;
-use tokio::sync::mpsc;
 
 use self::no_release::NoRelease;
+use crate::demo::testing::TestWaker;
 use crate::model::AppModel;
 
 pub use self::modals_of::ModalsOf;
@@ -147,13 +147,13 @@ pub async fn wait_for<T: 'static>(
     cx: &mut TestAppContext,
     wanted: impl Fn(&T) -> bool,
 ) {
-    let (tell, mut changes) = mpsc::unbounded_channel();
-    let _watching = cx.update(|cx| {
-        cx.observe(entity, move |_, _| {
-            tell.send(()).ok();
-        })
-    });
-    while !entity.read_with(cx, |state, _| wanted(state)) {
-        changes.recv().await.unwrap();
+    let mut rests = cx.update(TestWaker::of).rests();
+    loop {
+        rests.borrow_and_update();
+        cx.run_until_parked();
+        if entity.read_with(cx, |state, _| wanted(state)) {
+            return;
+        }
+        rests.changed().await.unwrap();
     }
 }

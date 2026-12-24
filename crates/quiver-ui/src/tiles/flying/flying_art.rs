@@ -72,8 +72,8 @@ impl RenderOnce for FlyingArt {
         let card = self.art.look(mode, self.size);
         let banner = large_art::look(&self.art, tone, self.size);
         let drawn = self.drawn(&card.towards(banner, self.share));
-        let picture = match self.art.banner {
-            Some(url) => filling().child(Photo::new(url).only_moved().stand_in(drawn)),
+        let picture = match self.art.banner_photo() {
+            Some(banner) => filling().child(banner.only_moved().stand_in(drawn)),
             None => drawn,
         };
         div()

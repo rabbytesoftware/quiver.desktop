@@ -8,8 +8,8 @@ use super::cleaning_queue::LONGEST_DELETION;
 use crate::domain::VariableType;
 use crate::saved_settings::tests::rig::*;
 use crate::saved_settings::{
-    MemorySecrets, MemorySettingsFile, SaveOutcome, SavedArrow, SavedHost, SavedSettings, Secrets,
-    UnsavedValues, NOTHING,
+    hold, MemorySecrets, MemorySettingsFile, SaveOutcome, SavedArrow, SavedHost, SavedSettings,
+    Secrets, UnsavedValues, NOTHING,
 };
 use crate::Error;
 
@@ -75,7 +75,7 @@ type Change = fn(&SavedSettings) -> crate::Result<()>;
 #[test]
 fn a_secret_cleared_or_removed_while_it_is_written_does_not_come_back() {
     let changes: [Change; 3] = [
-        |saved| saved.put(&secret(GAME, "TOKEN"), NOTHING),
+        |saved| saved.put(&hold(&saved.writing), &secret(GAME, "TOKEN"), NOTHING),
         |saved| saved.forget(HOST, GAME),
         |saved| saved.keep_library(HOST, &library(&[OTHER]), &[]),
     ];
@@ -97,7 +97,7 @@ fn of_two_secrets_written_at_once_the_newer_one_stays() {
     let rig = rig();
     let saved = rig.saved.clone();
     let newer = move || {
-        let save = async { saved.store_secret(&secret(GAME, "TOKEN"), "newer").await };
+        let save = async { saved.start_saving(HOST, GAME).save(&token(), "newer").await };
         tokio::runtime::Handle::current().block_on(save).unwrap();
     };
     rig.secrets.before_next_use(newer);
@@ -195,7 +195,7 @@ fn a_run_has_the_secret_that_was_typed_while_it_waited_for_the_old_one() {
     rig.fill(GAME, "one");
     let saved = rig.saved.clone();
     rig.secrets.before_next_use(move || {
-        let save = async { saved.store_secret(&secret(GAME, "TOKEN"), "new").await };
+        let save = async { saved.start_saving(HOST, GAME).save(&token(), "new").await };
         tokio::runtime::Handle::current().block_on(save).unwrap();
     });
     assert_eq!(rig.held(GAME), filled("new"));
@@ -288,7 +288,7 @@ fn a_newer_value_is_never_replaced_by_the_one_that_became_sensitive() {
     let rig = was_ordinary();
     let saved = rig.saved.clone();
     rig.secrets.before_next_use(move || {
-        let save = async { saved.store_secret(&secret(GAME, "TOKEN"), "new").await };
+        let save = async { saved.start_saving(HOST, GAME).save(&token(), "new").await };
         tokio::runtime::Handle::current().block_on(save).unwrap();
     });
     rig.protect();

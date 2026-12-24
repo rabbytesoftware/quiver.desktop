@@ -1,22 +1,21 @@
 use std::collections::BTreeSet;
 
-use super::because::because;
+use super::said::Said;
 use super::{NoticeSource, PageNotice};
 use crate::arrow_details::banner::{Action, EXECUTE, INSTALL, STOP, UNINSTALL, UPDATE};
 use crate::arrow_details::run_failure::reason_of;
 use crate::arrow_details::tries::{ClosedRun, Tried};
 use crate::domain::{ArrowDetail, ArrowState, LastReturn, Outcome};
-use crate::i18n::en::arrow_page::page;
-use crate::i18n::{Params, Translator};
+use crate::i18n::Translator;
 
-fn line(
+fn said(
     last: &LastReturn,
     name: &str,
     tr: &Translator,
-) -> String {
+) -> Said {
     let tried = match last.method_name() {
         EXECUTE => {
-            return tr.t_with(page::RUN_FAILED, &Params::new().with("name", name));
+            return Said::of_the_run(name, tr);
         }
         INSTALL => Tried::Action(Action::Install),
         UPDATE => Tried::Action(Action::Update),
@@ -24,7 +23,7 @@ fn line(
         UNINSTALL => Tried::Uninstall,
         custom => Tried::Action(Action::Run(custom.into())),
     };
-    tried.failed_line(name, tr)
+    Said::of_a_try(&tried, name, tr)
 }
 
 fn is_about_now(
@@ -53,8 +52,10 @@ pub(super) fn of_run(
     .flatten()
     .filter(|last| last.outcome == Outcome::Failed)
     .find(|last| !closed.contains(&ClosedRun::of(last)))?;
+    let said = said(last, &detail.name, tr).because(reason_of(last).as_deref(), tr);
     Some(PageNotice {
-        line: because(line(last, &detail.name, tr), reason_of(last), tr),
+        line: said.line,
+        short: said.short,
         source: NoticeSource::Run(ClosedRun::of(last)),
         action: None,
     })

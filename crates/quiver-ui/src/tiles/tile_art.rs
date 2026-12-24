@@ -51,7 +51,7 @@ pub struct TileArt {
     pub(crate) letter: SharedString,
     pub(crate) hue: f32,
     pub(crate) icon: Option<SharedString>,
-    pub(crate) banner: Option<SharedString>,
+    banner: Option<SharedString>,
     source: Option<SharedString>,
 }
 
@@ -87,6 +87,18 @@ impl TileArt {
     ) -> Self {
         self.banner = url.filter(|url| !url.is_empty());
         self
+    }
+
+    pub(crate) fn banner_photo(&self) -> Option<Photo> {
+        self.banner.clone().map(Photo::new)
+    }
+
+    pub(crate) fn is_drawn(
+        &self,
+        cx: &mut App,
+    ) -> bool {
+        self.banner_photo()
+            .is_none_or(|banner| !banner.is_loaded(cx))
     }
 
     pub fn arrow_icon(&self) -> ArrowIcon {
@@ -209,8 +221,8 @@ impl RenderOnce for TileArt {
         cx: &mut App,
     ) -> impl IntoElement {
         let (drawn, named) = (self.drawn(cx.quiver().mode), self.named());
-        let picture = match self.banner {
-            Some(url) => filling().child(Photo::new(url).stand_in(drawn)),
+        let picture = match self.banner_photo() {
+            Some(banner) => filling().child(banner.stand_in(drawn)),
             None => drawn,
         };
         picture.child(named)

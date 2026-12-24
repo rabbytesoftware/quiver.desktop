@@ -32,6 +32,10 @@ impl ArrowState {
     pub fn is_installed(self) -> bool {
         !matches!(self, Self::Absent | Self::Installing | Self::Removed)
     }
+
+    pub fn is_nowhere(self) -> bool {
+        matches!(self, Self::Absent | Self::Removed)
+    }
 }
 
 #[cfg(test)]

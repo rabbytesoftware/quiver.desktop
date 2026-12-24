@@ -68,9 +68,9 @@ fn tabs(
     input: &ShelfInput<'_>,
     tr: &Translator,
 ) -> Vec<ExtensionTab> {
-    let has_kept = kept(input).iter().any(|group| !group.rows.is_empty());
-    let has_choice = input.accepts.len() > 1 && (has_words(input) || has_kept);
-    if !has_choice {
+    let is_installed = matches!(input.section, ExtensionsSection::Installed(_));
+    let has_choice = has_words(input) || is_installed;
+    if input.accepts.len() < 2 || !has_choice {
         return Vec::new();
     }
     let kinds: Vec<ExtensionTab> = input
@@ -91,6 +91,10 @@ fn tabs(
 }
 
 fn said_of_nothing(input: &ShelfInput<'_>) -> Option<Key> {
+    if !has_words(input) {
+        let is_installed = matches!(input.section, ExtensionsSection::Installed(_));
+        return is_installed.then_some(page::NO_EXTENSION);
+    }
     match &input.found.empty {
         Some(EmptyState::Unreachable) => Some(EmptyState::Unreachable.text()),
         Some(_) => Some(page::NO_EXTENSION),
@@ -121,10 +125,7 @@ impl ExtensionShelf {
             .position(|tab| tab.kind.as_deref() == input.kind);
         Self {
             placeholder: tr.t_with(page::SEARCH_EXTENSIONS, &search),
-            line: has_words
-                .then(|| said_of_nothing(input))
-                .flatten()
-                .filter(|_| cards.is_empty()),
+            line: said_of_nothing(input).filter(|_| cards.is_empty()),
             goes_on: has_words && !cards.is_empty(),
             cards: cards
                 .into_iter()
@@ -279,14 +280,16 @@ mod tests {
     }
 
     #[test]
-    fn an_app_without_extensions_has_no_kinds_to_choose_from() {
+    fn an_app_without_extensions_shows_its_kinds_and_says_that_there_is_none() {
         let empty = kinds().into_iter().map(|kind| ExtensionGroup {
             kind,
             rows: Vec::new(),
         });
         let section = ExtensionsSection::Installed(empty.collect());
         let shown = shelf(&section, "", None, &ResultsModel::default());
-        assert_eq!((shown.tabs, shown.cards), (Vec::new(), Vec::new()));
+        assert_eq!(counts(&shown), [("All", 0), ("Themes", 0), ("Tools", 0)]);
+        assert_eq!((names(&shown), shown.goes_on), (Vec::new(), false));
+        assert_eq!(shown.line, Some(page::NO_EXTENSION));
     }
 
     #[test]

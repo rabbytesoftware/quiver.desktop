@@ -128,7 +128,7 @@ pub async fn api_request(
 
 fn read_answer(answer: RawResponse) -> Result<ApiResult<Option<Value>>, ApiError> {
     if answer.is_proxy_failure() {
-        return Err(ApiError::new(answer.body, answer.status));
+        return Err(ApiError::unanswered(answer.body, answer.status));
     }
     let status = answer.status;
     let envelope = Envelope::parse(&answer.body);

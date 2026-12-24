@@ -1,4 +1,5 @@
 mod consents;
+mod departures;
 mod file;
 mod keychain;
 mod library;
@@ -8,6 +9,7 @@ mod run_plan;
 mod save_outcome;
 mod saved_arrow;
 mod saved_host;
+mod saving;
 mod sensitive;
 mod unsaved_value;
 mod unsaved_values;
@@ -24,13 +26,13 @@ pub use keychain::{SecretName, Secrets};
 pub use save_outcome::SaveOutcome;
 pub use saved_arrow::SavedArrow;
 pub use saved_host::SavedHost;
+pub use saving::Saving;
 pub use sensitive::is_sensitive;
 pub use unsaved_values::UnsavedValues;
 
+use self::departures::Departures;
 use self::keychain::{CleaningQueue, Readings};
 use self::writing::Writing;
-use crate::arrow_details::variable_form::validate;
-use crate::domain::ArrowVariable;
 use crate::observable::Store;
 use crate::Error;
 
@@ -41,6 +43,7 @@ pub struct SavedSettings {
     file: Arc<dyn SettingsFile>,
     secrets: Arc<dyn Secrets>,
     writing: Arc<Mutex<Writing>>,
+    departures: Arc<Departures>,
     unsaved: Store<UnsavedValues>,
     readings: Readings,
     cleaning: CleaningQueue,
@@ -69,6 +72,7 @@ impl SavedSettings {
             file,
             secrets,
             writing: Arc::default(),
+            departures: Arc::default(),
             unsaved: Store::default(),
             readings: Readings::default(),
             cleaning: CleaningQueue::default(),
@@ -160,32 +164,14 @@ impl SavedSettings {
 
     fn put(
         &self,
+        writing: &MutexGuard<'_, Writing>,
         name: &SecretName,
         value: &str,
     ) -> crate::Result<()> {
-        self.change(&name.host, |saved, unsaved| {
+        self.change_if_listed(writing, &name.host, |saved, unsaved| {
             unsaved.remove(name);
             saved.put(name, value);
         })
-    }
-
-    pub async fn save(
-        &self,
-        host: &str,
-        arrow: &str,
-        variable: &ArrowVariable,
-        value: &str,
-    ) -> crate::Result<SaveOutcome> {
-        if let Some(invalid) = validate(variable, value) {
-            return Err(Error::InvalidValue(invalid));
-        }
-        let name = SecretName::new(host, arrow, &variable.name);
-        if is_sensitive(variable) && !value.is_empty() {
-            return self.store_secret(&name, value).await;
-        }
-        self.put(&name, value)?;
-        drop(self.clean_up(host));
-        Ok(SaveOutcome::Saved)
     }
 }
 

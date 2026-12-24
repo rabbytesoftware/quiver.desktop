@@ -70,7 +70,7 @@ pub fn downloads_page(
             .collect(),
         finished: jobs
             .iter()
-            .filter_map(|job| FinishedDownload::of(job, entry_of(job).as_ref()))
+            .filter_map(|job| FinishedDownload::of(job, downloads, entry_of(job).as_ref()))
             .collect(),
     }
 }

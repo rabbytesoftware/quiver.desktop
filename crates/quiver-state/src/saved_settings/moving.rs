@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use super::{SavedArrow, SavedHost, SavedSettings};
+use super::{hold, SavedArrow, SavedHost, SavedSettings};
 use crate::domain::ArrowVariable;
 
 fn split_missing(
@@ -64,7 +64,9 @@ impl SavedSettings {
         from: &str,
         to: &str,
     ) -> crate::Result<()> {
-        self.change(host, |saved, unsaved| {
+        let writing = hold(&self.writing);
+        self.departures.count(host, from);
+        self.change_if_listed(&writing, host, |saved, unsaved| {
             rename_version(saved, from, to);
             if !saved.has_values(unsaved, host, from) {
                 return carry_the_news(saved, from, to);
@@ -79,7 +81,9 @@ impl SavedSettings {
         host: &str,
         arrow: &str,
     ) -> crate::Result<()> {
-        self.change(host, |saved, unsaved| {
+        let writing = hold(&self.writing);
+        self.departures.count(host, arrow);
+        self.change_if_listed(&writing, host, |saved, unsaved| {
             unsaved.forget(|name| name.belongs_to(host, arrow));
             saved.library.remove(arrow);
             saved.held.remove(arrow);

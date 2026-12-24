@@ -171,6 +171,13 @@ pub fn value(
         .child(text.into())
 }
 
+pub fn line_above_rows(
+    text: impl Into<SharedString>,
+    palette: &Palette,
+) -> Div {
+    value(text, palette).pb(px(DESCRIBED_PADDING))
+}
+
 pub fn failed_line(
     id: String,
     message: String,

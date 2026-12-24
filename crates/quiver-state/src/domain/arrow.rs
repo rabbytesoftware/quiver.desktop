@@ -74,6 +74,8 @@ pub enum Outcome {
 pub struct LastReturn {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub execution_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job_id: Option<String>,
     pub method: String,
     pub outcome: Outcome,
     #[serde(default)]

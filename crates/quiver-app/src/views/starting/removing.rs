@@ -2,18 +2,20 @@ use std::future::Future;
 
 use gpui::{App, Context, Entity, Window};
 use quiver_state::arrow_details::invoke::Starts;
+use quiver_state::arrow_details::reading::Stay;
 use quiver_state::arrow_details::removal::Removal as Kind;
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
 use quiver_state::extensions::removal_question;
 use quiver_state::i18n::en::arrow_page::failed_tries::ANOTHER_HOST;
 use quiver_state::i18n::Params;
 use quiver_ui::ToastKind;
+use tokio::runtime::Handle;
 
 use super::answers::{show_failure, tell_when_core_is_away};
 use super::AskedFrom;
 use crate::bridge::spawn_action;
 use crate::model::AppModel;
-use crate::views::removal;
+use crate::views::removal::{self, AskedRemoval};
 
 #[derive(Clone)]
 struct Removal {
@@ -130,9 +132,9 @@ pub fn remove_from(
     from: AskedFrom,
     window: &mut Window,
     cx: &mut App,
-) {
+) -> Option<AskedRemoval> {
     if app.update(cx, tell_when_core_is_away) {
-        return;
+        return None;
     }
     let model = app.read(cx);
     let removal = Removal::new(model, namespace, kind, from);
@@ -140,9 +142,62 @@ pub fn remove_from(
     let on = app.clone();
     let go = move |cx: &mut App| on.update(cx, |model, cx| removal.clone().go(model, cx));
     if !question.is_needed() {
-        return go(cx);
+        go(cx);
+        return None;
     }
-    removal::ask(app, question, go, window, cx);
+    let asked = removal::ask(app, question, go, window, cx)?;
+    withdraw_when_it_leaves(app, namespace.to_owned(), asked.clone(), cx);
+    Some(asked)
+}
+
+fn withdraw_when_it_leaves(
+    app: &Entity<AppModel>,
+    arrow: String,
+    asked: AskedRemoval,
+    cx: &mut App,
+) {
+    let model = app.read(cx);
+    let (arrows, starts) = (model.services.arrows.clone(), model.services.starts.clone());
+    let (host, handle) = (model.services.host.id(), model.handle().clone());
+    let mut rows = arrows.store().subscribe();
+    let mut stay = Stay::of(arrows, &arrow);
+    let app = app.clone();
+    cx.spawn(async move |cx| {
+        while asked.is_open() && !is_gone(&stay, &starts, &host, &arrow, &handle).await {
+            if rows.changed().await.is_err() {
+                return;
+            }
+            stay.look_again();
+        }
+        cx.update(|cx| asked.withdraw(&app, cx)).ok();
+    })
+    .detach();
+}
+
+async fn is_gone(
+    stay: &Stay,
+    starts: &Starts,
+    host: &str,
+    arrow: &str,
+    handle: &Handle,
+) -> bool {
+    if !stay.is_over() {
+        return false;
+    }
+    let (starts, host, asked) = (starts.clone(), host.to_owned(), arrow.to_owned());
+    let asking = handle.spawn(async move { starts.has_left(&host, &asked).await });
+    match asking.await {
+        Ok(Ok(has_left)) => has_left,
+        Ok(Err(err)) => {
+            let why = err.without_what_core_said();
+            log::warn!("{arrow}: whether it has left could not be read: {why}");
+            false
+        }
+        Err(err) => {
+            log::error!("{arrow}: whether it has left could not be asked: {err}");
+            false
+        }
+    }
 }
 
 #[cfg(test)]

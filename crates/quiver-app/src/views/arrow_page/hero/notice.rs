@@ -17,7 +17,8 @@ pub(super) fn notice(
     cx: &mut Context<ArrowPageView>,
 ) -> BannerNotice {
     let tr = view.app.read(cx).translator;
-    let mut shown = BannerNotice::new(NOTICE, notice.line.clone(), size, ink);
+    let mut shown =
+        BannerNotice::new(NOTICE, notice.short.clone(), size, ink).whole(notice.line.clone());
     if let Some(action) = &notice.action {
         let (label, action) = (action.label(&tr), action.clone());
         shown = shown.action(

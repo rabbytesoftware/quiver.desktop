@@ -1,4 +1,5 @@
 mod followed;
+mod page_and_modals;
 mod page_rig;
 
 use gpui::prelude::*;

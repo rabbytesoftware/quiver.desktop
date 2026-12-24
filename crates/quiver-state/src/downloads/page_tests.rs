@@ -3,7 +3,8 @@ use crate::arrow_details::banner::Action;
 use crate::arrow_details::invoke::StartRequest;
 use crate::core_api::fake_examples::{DOWNLOAD_PROGRESS, DOWNLOAD_QUEUE};
 use crate::domain::{
-    example_step, ActiveRun, DownloadFailure, DownloadQueue, DownloadVerb, StepStatus,
+    example_step, ActiveRun, DownloadFailure, DownloadQueue, DownloadVerb, LastReturn, Outcome,
+    StepProgress, StepStatus,
 };
 use crate::downloads::{CardStage, DownloadStore, FinishedResult, JobButton, JobStep, PendingMove};
 use crate::dto::download::{to_download_progress, to_download_queue};
@@ -235,6 +236,57 @@ fn finished_jobs_say_what_they_did_and_cancelled_ones_are_left_out() {
         ]
     );
     assert_eq!(ids(&page), (None, vec![]));
+}
+
+#[test]
+fn a_failed_job_gives_the_reason_of_the_run_that_names_it_also_after_another() {
+    let failed = |id: &str, code: &str, finished_at: &str| DownloadJob {
+        id: id.into(),
+        verb: DownloadVerb::Update,
+        failure: Some(DownloadFailure {
+            code: code.into(),
+            message: "what Core says".into(),
+            detail: None,
+        }),
+        finished_at: Some(finished_at.into()),
+        ..job("game", DownloadStage::Failed, None)
+    };
+    let last = |job_id: Option<&str>| LastReturn {
+        job_id: job_id.map(Into::into),
+        method: "_update".into(),
+        outcome: Outcome::Failed,
+        steps: vec![StepProgress {
+            error: Some("exit status 1".into()),
+            output: Some("Unpacking\n\u{1b}[31mNo space left\u{1b}[0m\n".into()),
+            ..example_step(0, "Unpacking", StepStatus::Failed)
+        }],
+        ..LastReturn::default()
+    };
+    let reasons = |code: &str, runs: [Option<&str>; 2]| -> Vec<String> {
+        let jobs = vec![
+            failed("1", "step_failed", "2026-12-23T10:00:00Z"),
+            failed("2", code, "2026-12-23T11:00:00Z"),
+        ];
+        let mut downloads = with_jobs(jobs);
+        for (id, run) in ["1", "2"].into_iter().zip(runs) {
+            downloads.last_returns.insert(id.into(), last(run));
+        }
+        let finished = downloads_page(&downloads, |_| None).finished;
+        let words = finished.into_iter().map(|finished| match finished.result {
+            FinishedResult::Failed { message } => message,
+            other => format!("{other:?}"),
+        });
+        words.collect()
+    };
+    let (core, program) = ("what Core says", "No space left");
+    for (code, runs, expected) in [
+        ("step_failed", [Some("1"), Some("2")], [program, program]),
+        ("step_failed", [Some("2"), Some("2")], [core, program]),
+        ("step_failed", [None, None], [core, core]),
+        ("checksum_mismatch", [Some("1"), Some("2")], [program, core]),
+    ] {
+        assert_eq!(reasons(code, runs), expected, "{code} {runs:?}");
+    }
 }
 
 #[test]

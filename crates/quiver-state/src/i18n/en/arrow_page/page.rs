@@ -34,6 +34,7 @@ pub const CLOSE: Key = Key::new("arrowPage.close");
 pub const ANYWAY: Key = Key::new("arrowPage.anyway");
 pub const BECAUSE: Key = Key::new("arrowPage.because");
 pub const RUN_FAILED: Key = Key::new("arrowPage.runFailed");
+pub const RUN_FAILED_SHORT: Key = Key::new("arrowPage.runFailedShort");
 pub const LOST_TRACK: Key = Key::new("arrowPage.lostTrack");
 pub const OTHER_PLATFORM: Key = Key::new("arrowPage.otherPlatform");
 pub const SEARCH_EXTENSIONS: Key = Key::new("arrowPage.searchExtensions");
@@ -79,6 +80,7 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (ANYWAY, Message::Text("{action} anyway")),
     (BECAUSE, Message::Text("{line}: {reason}")),
     (RUN_FAILED, Message::Text("The last run of {name} failed")),
+    (RUN_FAILED_SHORT, Message::Text("The last run failed")),
     (
         LOST_TRACK,
         Message::Text("Quiver lost track of this process. It may still be running."),

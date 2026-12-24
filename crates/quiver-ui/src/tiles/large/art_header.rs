@@ -112,7 +112,7 @@ impl RenderOnce for ArtHeader {
     ) -> impl IntoElement {
         let fit = LargeCardFit::header(self.art_width);
         let ink = LargeCard::ink(self.surface.as_ref());
-        let is_drawn = self.art.banner.is_none();
+        let is_drawn = self.art.is_drawn(cx);
         let (palette, corner) = (cx.quiver().palette, Radius::CONTROL);
         let ground = ground(self.surface.as_ref(), is_drawn, fit, corner, &palette);
         let title = self.title(fit.title, ink);

@@ -101,18 +101,22 @@ impl ArrowPageView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
-        let is_stacked = content_width(self.app.read(cx), window) <= STACKED_UNTIL;
+        let width = content_width(self.app.read(cx), window);
+        let is_stacked = width <= STACKED_UNTIL;
         let overview = overview::overview(self, page, window, cx);
         let side = side_card::side_card(self, &page.side, cx);
         let row = div().flex().mt(px(COLUMNS_ABOVE)).gap(px(COLUMNS_GAP));
         if is_stacked {
             return row
                 .flex_col()
-                .child(overview.w_full().flex_none())
+                .children(overview.map(|overview| overview.w(px(width)).flex_none()))
                 .children(side);
         }
         let side = side.map(|side| div().flex_none().w(px(SIDE_WIDTH)).child(side));
-        row.items_start().child(overview).children(side)
+        row.items_start()
+            .justify_end()
+            .children(overview)
+            .children(side)
     }
 
     fn found(

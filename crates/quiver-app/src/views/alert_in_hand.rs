@@ -19,6 +19,10 @@ impl SystemAlert for AlertInHand {
     ) {
         self.asked.replace(Some((request, on_answer)));
     }
+
+    fn withdraw(&self) {
+        self.asked.take();
+    }
 }
 
 impl AlertInHand {

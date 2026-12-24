@@ -1,6 +1,9 @@
+mod card_facts;
 mod card_words;
 mod finished_words;
 mod places;
+
+pub use card_facts::CardFacts;
 
 use super::verb_label;
 use crate::domain::DownloadVerb;

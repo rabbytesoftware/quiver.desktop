@@ -57,7 +57,7 @@ impl PageLauncher for FakeLauncher {
         args: &PageArgs,
     ) -> Result<PageChannels> {
         if *self.fail.lock().unwrap() {
-            return Err(Error::Page("no helper binary".into()));
+            return Err(Error::Page("no web view".into()));
         }
         let (to_page, from_host) = unbounded_channel();
         let (to_host, from_page) = unbounded_channel();
@@ -129,11 +129,11 @@ fn open_now(windows: &ArrowWindows) -> serde_json::Value {
 async fn a_page_opens_on_the_address_of_its_arrow_and_gets_the_keyboard() {
     let (windows, launcher) = windows();
     open(&windows, CHAT).unwrap();
-    let mut helper = launcher.take(0);
-    assert_eq!(helper.args.title, "Chat");
-    assert!(helper.args.url.starts_with("arrow-app://"));
-    assert!(helper.args.url.ends_with(".localhost/"));
-    assert_eq!(helper.told(), [HostToWindow::Focus]);
+    let mut page = launcher.take(0);
+    assert_eq!(page.args.title, "Chat");
+    assert!(page.args.url.starts_with("arrow-app://"));
+    assert!(page.args.url.ends_with(".localhost/"));
+    assert_eq!(page.told(), [HostToWindow::Focus]);
     assert_eq!(open_now(&windows), serde_json::json!([CHAT]));
 }
 
@@ -141,12 +141,11 @@ async fn a_page_opens_on_the_address_of_its_arrow_and_gets_the_keyboard() {
 async fn protocol_requests_are_answered_through_the_arrow_host_with_the_same_id() {
     let (windows, launcher) = windows();
     open(&windows, CHAT).unwrap();
-    let mut helper = launcher.take(0);
-    assert_eq!(helper.from_host.recv().await, Some(HostToWindow::Focus));
+    let mut page = launcher.take(0);
+    assert_eq!(page.from_host.recv().await, Some(HostToWindow::Focus));
 
-    let url = helper.args.url.clone();
-    helper
-        .to_host
+    let url = page.args.url.clone();
+    page.to_host
         .send(WindowToHost::ProtocolRequest(ProtocolRequest {
             id: 41,
             method: "GET".into(),
@@ -156,7 +155,7 @@ async fn protocol_requests_are_answered_through_the_arrow_host_with_the_same_id(
         }))
         .unwrap();
 
-    let Some(HostToWindow::ProtocolResponse(answer)) = helper.from_host.recv().await else {
+    let Some(HostToWindow::ProtocolResponse(answer)) = page.from_host.recv().await else {
         panic!("expected a protocol response");
     };
     assert_eq!((answer.id, answer.status), (41, 200));
@@ -173,8 +172,8 @@ async fn any_number_of_arrows_stays_open() {
     }
     names.sort_unstable();
     assert_eq!(open_now(&windows), serde_json::json!(names));
-    for helper in launcher.launched.lock().unwrap().iter_mut() {
-        assert!(helper.killed.try_recv().is_err());
+    for page in launcher.launched.lock().unwrap().iter_mut() {
+        assert!(page.killed.try_recv().is_err());
     }
 }
 

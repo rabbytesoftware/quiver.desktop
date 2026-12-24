@@ -16,7 +16,8 @@ async fn while_reading(
         }
     });
     rig.saved
-        .save(LOCAL_CONNECTION_ID, GAME, &token(), "hunter2")
+        .start_saving(LOCAL_CONNECTION_ID, GAME)
+        .save(&token(), "hunter2")
         .await
         .unwrap();
     let request = StartRequest::new(LOCAL_CONNECTION_ID, GAME, Action::Run("backup".into()));
