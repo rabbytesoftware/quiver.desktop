@@ -129,8 +129,9 @@ header is the arrow's own and has no ids. `state.dump` has the open windows and 
 
 Newline-delimited JSON-RPC 2.0 over TCP, `127.0.0.1:<port>`. The app prints `QUIVER_BRIDGE_PORT=<port>` on stdout
 when it listens (`QUIVER_E2E_PORT=0` picks a free port). Element ids are the stable ids components report.
-A click, a pointer and a scroll go to the window that shows the element, which is brought forward first. Keys, a
-resize and a screenshot are for the main window.
+A click, a pointer and a scroll go to the window that shows the element, which is brought forward first. An
+element outside its window is waited for and then refused: scroll to it. Keys, a resize and a screenshot are for the
+main window.
 Source of truth: `crates/quiver-e2e/src/protocol.rs` and `server.rs`.
 
 | Method | Params | Result |

@@ -11,6 +11,12 @@ pub struct Target {
     pub y: f32,
 }
 
+impl Target {
+    fn pixel(&self) -> (i32, i32) {
+        (self.x.round() as i32, self.y.round() as i32)
+    }
+}
+
 fn xdotool(args: &[&str]) -> Result<String, String> {
     let out = Command::new("xdotool")
         .args(args)
@@ -80,28 +86,33 @@ fn bring_forward(id: &str) -> Result<(), String> {
     xdotool(&["windowactivate", "--sync", id]).map(drop)
 }
 
-fn window_origin(title: &str) -> Result<(i32, i32), String> {
-    let window = window_titled(title)?;
-    bring_forward(&window)?;
-    let place = window_info(&window)?;
-    let read = |key: &str| {
-        place
-            .get(key)
-            .copied()
-            .ok_or_else(|| format!("no {key} in xwininfo output"))
-    };
-    Ok((
-        read("Absolute upper-left X")?,
-        read("Absolute upper-left Y")?,
-    ))
+fn read(
+    place: &HashMap<String, i32>,
+    key: &str,
+) -> Result<i32, String> {
+    let value = place.get(key).copied();
+    value.ok_or_else(|| format!("no {key} in xwininfo output"))
+}
+
+pub fn check_in_sight(target: &Target) -> Result<(), String> {
+    let place = window_info(&window_titled(&target.window)?)?;
+    let (width, height) = (read(&place, "Width")?, read(&place, "Height")?);
+    let (x, y) = target.pixel();
+    let is_in_sight = (0..width).contains(&x) && (0..height).contains(&y);
+    match is_in_sight {
+        true => Ok(()),
+        false => Err(format!("{x}, {y} is outside the window: scroll there")),
+    }
 }
 
 fn to_screen(target: &Target) -> Result<(String, String), String> {
-    let (ox, oy) = window_origin(&target.window)?;
-    Ok((
-        (ox + target.x.round() as i32).to_string(),
-        (oy + target.y.round() as i32).to_string(),
-    ))
+    let window = window_titled(&target.window)?;
+    bring_forward(&window)?;
+    let place = window_info(&window)?;
+    let left = read(&place, "Absolute upper-left X")?;
+    let top = read(&place, "Absolute upper-left Y")?;
+    let (x, y) = target.pixel();
+    Ok(((left + x).to_string(), (top + y).to_string()))
 }
 
 pub fn move_to(target: &Target) -> Result<(), String> {

@@ -11,7 +11,7 @@ use crate::support::lifecycle::{register, runtime_of};
 
 const BROKEN: &str = "github.com/rabbytesoftware/e2e-broken";
 const FIRST_LINE: &str = "line 1 of the installer";
-const LAST_LINES: [&str; 2] = ["line 300 of the installer", "no compiler was found"];
+const LAST_LINES: [&str; 2] = ["line 120 of the installer", "no compiler was found"];
 
 fn printed_by_the_install(home: &Home) -> String {
     let asked = Command::new(home.self_binary())

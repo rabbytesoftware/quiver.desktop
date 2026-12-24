@@ -40,5 +40,6 @@ async fn an_arrow_and_what_it_needs_are_one_job_with_one_bar() {
     let tool = wait_arrow(&core, TOOL, "installed", |tool| tool.state == "ready").await;
     assert!(!tool.user_installed, "nobody asked for it: {tool:?}");
     assert_eq!(jobs(&core).await.len(), 1);
-    app.node("arrow.action.install").await;
+    app.gone("arrow.progress").await;
+    app.gone("arrow.action.install").await;
 }

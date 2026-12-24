@@ -1,5 +1,5 @@
 use super::commands::{Command, Reply};
-use super::{logs, screenshot, StateSnapshot};
+use super::{input, logs, screenshot, StateSnapshot};
 use async_trait::async_trait;
 use quiver_e2e::protocol::{Node, Tree};
 use quiver_e2e::server::Driver;
@@ -30,6 +30,19 @@ impl GpuiDriver {
             commands,
             state,
             frames,
+        }
+    }
+
+    async fn in_sight(
+        &self,
+        id: &str,
+    ) -> Result<(), String> {
+        let mut frames = self.frames.clone();
+        let seen = frames.wait_for(|_| input::check_in_sight(id).is_ok());
+        let seen = tokio::time::timeout(ANSWER_WITHIN, seen).await;
+        match seen {
+            Ok(_) => Ok(()),
+            Err(_) => input::check_in_sight(id),
         }
     }
 
@@ -96,6 +109,7 @@ impl Driver for GpuiDriver {
         id: &str,
         double: bool,
     ) -> Result<(), String> {
+        self.in_sight(id).await?;
         let id = id.to_string();
         self.ask(|reply| Command::Click { id, double, reply }).await
     }
@@ -104,6 +118,7 @@ impl Driver for GpuiDriver {
         &self,
         id: &str,
     ) -> Result<(), String> {
+        self.in_sight(id).await?;
         let id = id.to_string();
         self.ask(|reply| Command::Hover { id, reply }).await
     }
@@ -112,6 +127,7 @@ impl Driver for GpuiDriver {
         &self,
         id: &str,
     ) -> Result<(), String> {
+        self.in_sight(id).await?;
         let id = id.to_string();
         self.ask(|reply| Command::RightClick { id, reply }).await
     }
@@ -152,6 +168,7 @@ impl Driver for GpuiDriver {
         dx: f32,
         dy: f32,
     ) -> Result<(), String> {
+        self.in_sight(id).await?;
         let id = id.to_string();
         self.ask(|reply| Command::Scroll { id, dx, dy, reply })
             .await

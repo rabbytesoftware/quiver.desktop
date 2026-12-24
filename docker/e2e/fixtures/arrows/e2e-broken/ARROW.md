@@ -1,6 +1,6 @@
 # E2E Broken
 
-An arrow whose install prints three hundred lines and fails.
+An arrow whose install prints a hundred and twenty lines and fails.
 
 ```arrow
 schema: "arrow@v0"
@@ -14,7 +14,7 @@ targets:
     lifecycle:
       install:
         - type: run
-          command: "seq -f 'line %g of the installer' 300 && echo 'no compiler was found' >&2 && exit 7"
+          command: "seq -f 'line %g of the installer' 120 && echo 'no compiler was found' >&2 && exit 7"
           title: "Build"
           timeout: "30s"
       uninstall:

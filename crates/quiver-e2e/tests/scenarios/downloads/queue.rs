@@ -23,12 +23,17 @@ fn row(arrow: &str) -> String {
     format!("sidebar.row.{arrow}")
 }
 
-async fn restart_core(core: &Daemon) {
+async fn restart_core(
+    app: &mut App,
+    core: &Daemon,
+) {
     let running = pgrep(&["-f", "quiver[^ ]* daemon"]);
     assert_eq!(running.len(), 1, "{running:?}");
     let asked = core.post("/v0/system/shutdown", None).await;
     assert_eq!(asked.expect("ask Core to stop").status, 200);
     within("Core to stop", SHORT, end_of(running[0])).await;
+    app.click("sidebar.notice.retry").await;
+    app.gone("sidebar.notice").await;
 }
 
 #[tokio::test]
@@ -66,7 +71,7 @@ async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
         .await;
     app.shot("last-one-first").await;
 
-    restart_core(&core).await;
+    restart_core(&mut app, &core).await;
     gates[2].reached().await;
     let again = received(&core, ARROWS[2]).await;
     assert!(again >= before, "it began again: {again} of {before}");

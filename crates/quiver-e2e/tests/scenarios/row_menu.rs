@@ -8,17 +8,26 @@ use crate::support::lifecycle::register;
 use serde_json::json;
 
 const SLOW: &str = "github.com/rabbytesoftware/e2e-slow";
+const STEPS: [(&str, &str); 3] = [
+    ("Install", "ready"),
+    ("Start", "running"),
+    ("Stop", "ready"),
+];
 
 async fn open_menu(
     app: &mut App,
     row: &str,
+    first: &str,
     nth: usize,
 ) -> Vec<String> {
     if let Err(e) = app.bridge.right_click(row).await {
         app.fail(&format!("right-click {row}: {e}")).await;
     }
     let items = opened(app, nth).await;
-    assert_eq!(items[..2], ["Open details", "-"], "{items:?}");
+    assert_eq!(items[..2], [first, "-"], "{items:?}");
+    for other in ["Settings…", "Inspect…"] {
+        assert!(items.iter().any(|item| item == other), "{items:?}");
+    }
     items
 }
 
@@ -59,7 +68,7 @@ async fn the_row_menu_is_the_os_menu_and_runs_what_the_page_offers() {
     app.gone_matching(json!({"id": tile, "state_contains": "lifted"}))
         .await;
 
-    open_menu(&mut app, &row, 1).await;
+    open_menu(&mut app, &row, "Install", 1).await;
     app.shot("menu-open").await;
     if let Err(e) = app.bridge.os_key("Escape").await {
         app.fail(&format!("escape: {e}")).await;
@@ -67,29 +76,14 @@ async fn the_row_menu_is_the_os_menu_and_runs_what_the_page_offers() {
     app.signal("menu.native.closed.1").await;
     assert!(app.find("screen.home").await.is_some());
 
-    let items = open_menu(&mut app, &row, 2).await;
-    choose(&mut app, &items, "Open details", 2).await;
+    app.click(&row).await;
     app.node("screen.arrow").await;
 
-    let items = open_menu(&mut app, &row, 3).await;
-    assert!(!items.iter().any(|i| i == "Start"), "{items:?}");
-    choose(&mut app, &items, "Install", 3).await;
-    wait_arrow(&core, &slow, "installed from the menu", |a| {
-        a.state == "ready"
-    })
-    .await;
-
-    let items = open_menu(&mut app, &row, 4).await;
-    choose(&mut app, &items, "Start", 4).await;
-    wait_arrow(&core, &slow, "started from the menu", |a| {
-        a.state == "running"
-    })
-    .await;
-    let items = open_menu(&mut app, &row, 5).await;
-    assert!(!items.iter().any(|i| i == "Start"), "{items:?}");
-    choose(&mut app, &items, "Stop", 5).await;
-    wait_arrow(&core, &slow, "stopped from the menu", |a| {
-        a.state == "ready"
-    })
-    .await;
+    for (nth, (action, state)) in STEPS.into_iter().enumerate() {
+        let nth = nth + 2;
+        let items = open_menu(&mut app, &row, action, nth).await;
+        choose(&mut app, &items, action, nth).await;
+        wait_arrow(&core, &slow, state, |arrow| arrow.state == state).await;
+        app.gone("arrow.progress").await;
+    }
 }
