@@ -41,10 +41,6 @@ pub struct ExecOutput {
 }
 
 impl ExecOutput {
-    pub fn finished(&self) -> bool {
-        self.finished
-    }
-
     fn lines(
         &mut self,
         stream: Stream,
@@ -212,7 +208,7 @@ mod tests {
         run.on_frame(&frame("stdout", "tail"));
         let step = run.on_frame(r#"{"type":"exit","code":0,"error":""}"#);
         assert_eq!(step.entries, [out(Stream::Stdout, "tail")]);
-        assert!(step.ended && run.finished());
+        assert!(step.ended);
     }
 
     #[test]

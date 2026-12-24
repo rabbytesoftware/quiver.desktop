@@ -1,0 +1,112 @@
+use gpui::{Context, TestAppContext};
+use quiver_state::console::{ConsoleCommand, NewEntry, Note, Tone};
+
+use super::rig::{Rig, NOW};
+use crate::model::AppModel;
+use crate::shell::testing::tap;
+use crate::views::console::ConsoleDock;
+
+#[gpui::test]
+fn an_opened_console_has_the_keyboard_and_escape_closes_it(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    assert!(!rig.has_keyboard());
+    rig.open();
+    assert!(rig.has_keyboard());
+    tap("escape", rig.cx);
+    assert!(!rig.app.read_with(rig.cx, |model, _| model.console_open));
+    assert!(!rig.has_keyboard());
+}
+
+#[gpui::test]
+fn a_closed_console_gives_the_keyboard_back_to_what_had_it(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    let page = rig.page.read_with(rig.cx, |page, _| page.focus.clone());
+    rig.cx.update(|window, _| window.focus(&page));
+    rig.open();
+    assert!(rig.has_keyboard());
+    tap("escape", rig.cx);
+    assert!(rig.cx.update(|window, _| page.is_focused(window)));
+}
+
+#[gpui::test]
+fn a_closed_console_leaves_the_keyboard_where_someone_took_it(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    let page = rig.page.read_with(rig.cx, |page, _| page.focus.clone());
+    rig.open();
+    rig.cx.update(|window, _| window.focus(&page));
+    let close = |model: &mut AppModel, cx: &mut Context<AppModel>| model.toggle_console(cx);
+    rig.app.update(rig.cx, close);
+    rig.cx.run_until_parked();
+    assert!(rig.cx.update(|window, _| page.is_focused(window)));
+}
+
+#[gpui::test]
+fn enter_runs_what_is_written_and_the_arrow_keys_bring_it_back(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    for command in ["clear", "help"] {
+        rig.write(command);
+        tap("enter", rig.cx);
+        assert_eq!(rig.written(), "");
+    }
+    rig.dock.read_with(rig.cx, |dock, _| {
+        let asked = NewEntry::Cmd {
+            text: "help".into(),
+            at: NOW,
+        };
+        assert_eq!(dock.controller.state.entries[0].body, asked);
+    });
+    rig.write("li");
+    for (key, wanted) in [
+        ("up", "help"),
+        ("up", "clear"),
+        ("up", "clear"),
+        ("down", "help"),
+        ("down", "li"),
+    ] {
+        tap(key, rig.cx);
+        assert_eq!(rig.written(), wanted, "{key}");
+    }
+}
+
+#[gpui::test]
+fn tab_completes_a_command_and_keeps_the_keyboard(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    let table = vec![ConsoleCommand {
+        path: vec!["install".into()],
+        short: String::new(),
+        usage: String::new(),
+    }];
+    rig.dock.update(rig.cx, |dock, _| {
+        dock.controller.state.set_commands(table);
+    });
+    for (typed, wanted) in [("ins", "install "), ("x", "install x")] {
+        rig.write(typed);
+        tap("tab", rig.cx);
+        assert_eq!(rig.written(), wanted);
+        assert!(rig.has_keyboard());
+    }
+}
+
+#[gpui::test]
+fn ctrl_c_ends_what_runs_and_says_nothing_when_nothing_does(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    let before = rig.count();
+    tap("ctrl-c", rig.cx);
+    assert_eq!(rig.count(), before);
+    rig.dock.update(rig.cx, |dock, cx| {
+        let started = dock.controller.submit("list", 0);
+        assert!(!started.is_empty());
+        cx.notify();
+    });
+    tap("ctrl-c", rig.cx);
+    let cancelled = NewEntry::Note {
+        tone: Tone::Info,
+        note: Note::Cancelled,
+    };
+    assert_eq!(rig.newest(), cancelled);
+    let running = |dock: &ConsoleDock| dock.controller.state.running;
+    assert_eq!(rig.dock.read_with(rig.cx, |dock, _| running(dock)), 0);
+}

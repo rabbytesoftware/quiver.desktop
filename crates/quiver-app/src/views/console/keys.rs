@@ -69,7 +69,7 @@ impl ConsoleDock {
     ) {
         let typed = self.input.read(cx).value();
         let completed = complete_line(&typed, &self.controller.state.commands).line;
-        if completed != *typed {
+        if completed != typed.as_ref() {
             self.controller.state.set_draft(&completed);
             self.write(completed, window, cx);
         }

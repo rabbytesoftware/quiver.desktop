@@ -1,4 +1,5 @@
 use super::*;
+use crate::console::frames::parse_log_frame;
 use crate::console::versions::CONSOLE_FEATURE;
 use serde_json::json;
 
@@ -91,7 +92,8 @@ impl Rig {
             .any(|e| matches!(e, ConsoleEffect::FetchCommands { .. }));
         self.apply(fx);
         if wants_commands {
-            self.c.on_commands(epoch, Some(table()), false);
+            self.c
+                .on_commands(epoch, Some(table()), CommandsFor::Completion);
         }
     }
 
@@ -109,7 +111,7 @@ impl Rig {
         frame: serde_json::Value,
     ) {
         let attempt = self.sockets[socket].0;
-        let fx = self.c.stream_message(attempt, &frame.to_string());
+        let fx = self.c.stream_frame(attempt, parse_log_frame(&frame));
         self.apply(fx);
     }
 

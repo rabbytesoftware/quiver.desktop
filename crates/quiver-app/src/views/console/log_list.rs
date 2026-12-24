@@ -95,8 +95,12 @@ impl LogList {
     }
 
     fn is_at_newest(&self) -> bool {
-        let scrolled = -self.list.scroll_px_offset_for_scrollbar().y;
-        let most = self.list.max_offset_for_scrollbar().height;
-        scrolled + px(CLOSE_ENOUGH) >= most
+        let Some(newest) = self.list.item_count().checked_sub(1) else {
+            return true;
+        };
+        let foot = self.list.viewport_bounds().bottom() + px(CLOSE_ENOUGH);
+        self.list
+            .bounds_for_item(newest)
+            .is_some_and(|newest| newest.bottom() <= foot)
     }
 }

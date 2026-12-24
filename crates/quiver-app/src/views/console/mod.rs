@@ -4,12 +4,14 @@ mod log_list;
 mod place;
 mod prompt;
 mod row;
+mod system_time;
 
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::prelude::*;
-use gpui::{div, Context, Entity, Focusable, Render, Subscription, Task, Window};
+use gpui::{div, Context, Entity, Focusable, Render, Subscription, Task, WeakFocusHandle, Window};
 use quiver_core_client::console::ConsoleExecManager;
 use quiver_state::console::{ConsoleController, ConsoleEffect, Support, TimerKind};
 use quiver_state::domain::ConnectionStatus;
@@ -24,6 +26,7 @@ use crate::views::screen_probe;
 
 use effects::exec_id;
 use log_list::LogList;
+use system_time::system_time;
 
 pub struct ConsoleDock {
     app: Entity<AppModel>,
@@ -34,12 +37,23 @@ pub struct ConsoleDock {
     commands: HashMap<u64, Task<()>>,
     streams: HashMap<u64, (StreamSubscription, Task<()>)>,
     timers: HashMap<TimerKind, Task<()>>,
+    now_ms: Rc<dyn Fn() -> i64>,
+    keyboard_before: Option<WeakFocusHandle>,
     _subscriptions: [Subscription; 2],
 }
 
 impl ConsoleDock {
     pub fn new(
         app: Entity<AppModel>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::by_the_clock(app, Rc::new(system_time), window, cx)
+    }
+
+    fn by_the_clock(
+        app: Entity<AppModel>,
+        now_ms: Rc<dyn Fn() -> i64>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -64,6 +78,8 @@ impl ConsoleDock {
             commands: HashMap::new(),
             streams: HashMap::new(),
             timers: HashMap::new(),
+            now_ms,
+            keyboard_before: None,
             _subscriptions: subscriptions,
         };
         dock.sync_connection(cx);
@@ -78,7 +94,7 @@ impl ConsoleDock {
         cx: &mut Context<Self>,
     ) {
         self.controller.state.support = Support::Supported;
-        let entries = crate::demo::screens::console_entries();
+        let entries = crate::demo::console::console_entries();
         self.controller.state.push(entries);
         if std::env::var_os("QUIVER_DEMO_CONSOLE").is_some() {
             self.app
@@ -102,15 +118,24 @@ impl ConsoleDock {
     }
 
     fn move_the_keyboard(
-        &self,
+        &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if self.controller.state.open {
+            self.keyboard_before = window.focused(cx).map(|had_it| had_it.downgrade());
             return self.input.update(cx, |input, cx| input.focus(window, cx));
         }
-        if self.input.read(cx).focus_handle(cx).is_focused(window) {
-            window.blur();
+        let before = self
+            .keyboard_before
+            .take()
+            .and_then(|had_it| had_it.upgrade());
+        if !self.input.read(cx).focus_handle(cx).is_focused(window) {
+            return;
+        }
+        match before {
+            Some(had_it) => window.focus(&had_it),
+            None => window.blur(),
         }
     }
 

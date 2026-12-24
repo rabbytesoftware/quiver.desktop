@@ -57,7 +57,7 @@ fn works_without_help_and_completion_when_the_command_table_cannot_be_fetched() 
     let epoch = rig.c.epoch;
     let fx = rig.c.on_versions(epoch, Some(supported()));
     rig.apply(fx);
-    rig.c.on_commands(epoch, None, false);
+    rig.c.on_commands(epoch, None, CommandsFor::Completion);
     assert_eq!(rig.c.state.support, Support::Supported);
     assert!(!rig.c.state.commands_loaded);
 }

@@ -1,0 +1,120 @@
+use gpui::TestAppContext;
+use quiver_state::console::{LogField, LogLevel, LogRecord, NewEntry, BUFFER_CAP};
+use serde_json::json;
+
+use super::rig::Rig;
+use crate::shell::testing::tap;
+use crate::views::console::ConsoleDock;
+
+const LINES: u64 = 200;
+const OVER_THE_LOG: f32 = 500.0;
+const OVER_THE_PAGE: f32 = 100.0;
+const MOST_IN_SIGHT: usize = 20;
+
+fn line(seq: u64) -> NewEntry {
+    NewEntry::Log(LogRecord {
+        seq,
+        iso: "2026-10-11T09:30:01Z".into(),
+        level: LogLevel::Info,
+        component: "arrow".into(),
+        msg: format!("line {seq}"),
+        fields: vec![LogField {
+            key: "took".into(),
+            value: json!("3ms"),
+        }],
+    })
+}
+
+fn lines() -> Vec<NewEntry> {
+    (0..LINES).map(line).collect()
+}
+
+#[gpui::test]
+fn a_press_on_a_line_of_the_log_opens_it_and_another_closes_it(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    rig.says(lines());
+    let (above, below) = (rig.count() - 9, rig.count() - 8);
+    let closed = rig.height_of(above).unwrap();
+    let first = rig.first_shown();
+    rig.press_line(above);
+    assert_eq!(rig.first_shown(), first);
+    let open = rig.height_of(above).unwrap();
+    assert!(open > 6.0 * closed, "{open} from {closed}");
+    rig.press_line(above);
+    assert_eq!(rig.height_of(above), Some(closed));
+    rig.press_line(below);
+    rig.press_line(above);
+    assert_eq!(rig.height_of(above), Some(open));
+    let still_open = rig
+        .dock
+        .read_with(rig.cx, |dock, _| dock.controller.state.expanded_id);
+    let id = |dock: &ConsoleDock| dock.controller.state.entries[above].id;
+    assert_eq!(
+        still_open,
+        Some(rig.dock.read_with(rig.cx, |dock, _| id(dock)))
+    );
+}
+
+#[gpui::test]
+fn the_log_stays_at_its_newest_line_until_someone_scrolls_away(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    rig.says(lines());
+    assert!(rig.is_at_newest());
+    rig.says(vec![line(LINES)]);
+    assert!(rig.is_at_newest());
+
+    rig.turn_the_wheel(OVER_THE_LOG, 200.0);
+    let left_at = rig.first_shown();
+    rig.says(lines());
+    assert_eq!(rig.first_shown(), left_at);
+    assert!(!rig.is_at_newest());
+
+    rig.write("clear");
+    tap("enter", rig.cx);
+    rig.says(lines());
+    assert!(rig.is_at_newest());
+
+    rig.turn_the_wheel(OVER_THE_LOG, 200.0);
+    rig.turn_the_wheel(OVER_THE_LOG, -200.0);
+    rig.says(vec![line(LINES)]);
+    assert!(rig.is_at_newest());
+}
+
+#[gpui::test]
+fn the_wheel_over_the_console_leaves_the_page_where_it_is(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    rig.turn_the_wheel(OVER_THE_LOG, -120.0);
+    assert_eq!(rig.page_moved_by(), 0.0);
+    rig.turn_the_wheel(OVER_THE_PAGE, -120.0);
+    assert_eq!(rig.page_moved_by(), -120.0);
+}
+
+#[gpui::test]
+fn a_far_turn_of_the_wheel_that_stops_short_of_the_newest_line_stays_there(
+    cx: &mut TestAppContext
+) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    rig.says(lines());
+    rig.turn_the_wheel(OVER_THE_LOG, 200.0);
+    rig.says(lines());
+    rig.turn_the_wheel(OVER_THE_LOG, -2000.0);
+    let left_at = rig.first_shown();
+    rig.says(vec![line(LINES)]);
+    assert!(!rig.is_at_newest());
+    assert_eq!(rig.first_shown(), left_at);
+}
+
+#[gpui::test]
+fn of_thousands_of_lines_only_those_in_sight_are_drawn(cx: &mut TestAppContext) {
+    let mut rig = Rig::new(cx);
+    rig.open();
+    let more_than_kept = BUFFER_CAP as u64 + LINES;
+    rig.says((0..more_than_kept).map(line).collect());
+    assert_eq!(rig.count(), BUFFER_CAP);
+    assert!(rig.is_at_newest());
+    assert!(rig.drawn() <= MOST_IN_SIGHT, "{}", rig.drawn());
+}

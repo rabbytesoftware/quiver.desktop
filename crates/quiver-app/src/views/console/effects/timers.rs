@@ -18,6 +18,7 @@ impl ConsoleDock {
         let waiting = cx.spawn(async move |dock, cx| {
             elapsed.await;
             dock.update(cx, |dock, cx| {
+                dock.timers.remove(&kind);
                 let effects = dock.controller.timer_elapsed(kind);
                 dock.run_effects(effects, cx);
             })

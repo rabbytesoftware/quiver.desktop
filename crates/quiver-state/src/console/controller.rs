@@ -1,10 +1,11 @@
 use std::collections::HashMap;
 
 use super::commands::{render_help, ConsoleCommand};
+use super::commands_for::CommandsFor;
 use super::console_effect::ConsoleEffect;
 use super::entries::{NewEntry, Note, Stream, StreamState, Support, Tone};
 use super::exec::ExecOutput;
-use super::frames::{parse_log_frame, LogFrame};
+use super::frames::LogFrame;
 use super::state::ConsoleState;
 use super::stream::{LogStream, StreamAction};
 use super::timer_kind::TimerKind;
@@ -143,7 +144,7 @@ impl ConsoleController {
         if self.state.support == Support::Supported && !self.state.commands_loaded {
             fx.push(ConsoleEffect::FetchCommands {
                 epoch,
-                for_help: false,
+                wanted: CommandsFor::Completion,
             });
         }
         self.reconcile(&mut fx);
@@ -154,23 +155,22 @@ impl ConsoleController {
         &mut self,
         epoch: u64,
         commands: Option<Vec<ConsoleCommand>>,
-        for_help: bool,
+        wanted: CommandsFor,
     ) {
         if epoch != self.epoch {
             return;
         }
-        match commands {
-            Some(commands) => {
-                self.state.set_commands(commands);
-                if for_help {
-                    self.show_help();
-                }
-            }
-            None if for_help => self.state.push(vec![NewEntry::Note {
+        let was_read = commands.is_some();
+        if let Some(commands) = commands {
+            self.state.set_commands(commands);
+        }
+        match (wanted, was_read) {
+            (CommandsFor::Completion, _) => {}
+            (CommandsFor::Help, true) => self.show_help(),
+            (CommandsFor::Help, false) => self.state.push(vec![NewEntry::Note {
                 tone: Tone::Error,
                 note: Note::HelpUnavailable,
             }]),
-            None => {}
         }
     }
 
@@ -211,7 +211,7 @@ impl ConsoleController {
             } else {
                 fx.push(ConsoleEffect::FetchCommands {
                     epoch: self.epoch,
-                    for_help: true,
+                    wanted: CommandsFor::Help,
                 });
             }
             return fx;
@@ -304,16 +304,15 @@ impl ConsoleController {
         self.apply_stream(actions, &mut fx);
     }
 
-    pub fn stream_message(
+    pub fn stream_frame(
         &mut self,
         attempt: u64,
-        text: &str,
+        frame: LogFrame,
     ) -> Vec<ConsoleEffect> {
         let mut fx = Vec::new();
         if !self.stream.accepts(attempt) {
             return fx;
         }
-        let frame = parse_log_frame(text);
         match self.replay.as_mut() {
             None => self.queue.push(frame),
             Some(held) => {

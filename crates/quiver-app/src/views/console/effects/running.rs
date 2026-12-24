@@ -29,7 +29,7 @@ impl ConsoleDock {
         cx: &mut Context<Self>,
     ) {
         let line = self.input.read(cx).value();
-        let effects = self.controller.submit(&line, now_ms());
+        let effects = self.controller.submit(&line, (self.now_ms)());
         self.write(String::new(), window, cx);
         self.run_effects(effects, cx);
     }

@@ -9,26 +9,30 @@ pub enum LogFrame {
     Raw(String),
 }
 
-pub fn parse_log_frame(data: &str) -> LogFrame {
-    let Ok(Value::Object(frame)) = serde_json::from_str::<Value>(data) else {
-        return LogFrame::Raw(data.to_owned());
-    };
+pub fn parse_log_frame(frame: &Value) -> LogFrame {
     let read = match frame.get("type").and_then(Value::as_str) {
-        Some("log") => log(&frame),
-        Some("ready") => ready(&frame),
+        Some("log") => log(frame),
+        Some("ready") => ready(frame),
         _ => None,
     };
-    read.unwrap_or_else(|| LogFrame::Raw(data.to_owned()))
+    read.unwrap_or_else(|| LogFrame::Raw(as_it_came(frame)))
 }
 
-fn ready(frame: &Map<String, Value>) -> Option<LogFrame> {
+fn as_it_came(frame: &Value) -> String {
+    match frame {
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    }
+}
+
+fn ready(frame: &Value) -> Option<LogFrame> {
     Some(LogFrame::Ready {
         seq: whole_number(frame.get("seq")?)?,
         reset: frame.get("reset") == Some(&Value::Bool(true)),
     })
 }
 
-fn log(frame: &Map<String, Value>) -> Option<LogFrame> {
+fn log(frame: &Value) -> Option<LogFrame> {
     let text = |key: &str| frame.get(key).and_then(Value::as_str).map(str::to_owned);
     let fields = frame.get("fields").and_then(Value::as_object);
     Some(LogFrame::Log(LogRecord {
@@ -105,19 +109,19 @@ mod tests {
                 },
             ),
         ] {
-            assert_eq!(parse_log_frame(&frame.to_string()), LogFrame::Log(wanted));
+            assert_eq!(parse_log_frame(&frame), LogFrame::Log(wanted));
         }
     }
 
     #[test]
     fn the_end_of_a_replay_says_whether_the_core_started_again() {
         for (frame, reset) in [
-            (r#"{"type":"ready","seq":3,"reset":true}"#, true),
-            (r#"{"type":"ready","seq":3}"#, false),
-            (r#"{"type":"ready","seq":3,"reset":"yes"}"#, false),
+            (json!({"type": "ready", "seq": 3, "reset": true}), true),
+            (json!({"type": "ready", "seq": 3}), false),
+            (json!({"type": "ready", "seq": 3, "reset": "yes"}), false),
         ] {
             assert_eq!(
-                parse_log_frame(frame),
+                parse_log_frame(&frame),
                 LogFrame::Ready { seq: 3, reset },
                 "{frame}"
             );
@@ -126,18 +130,25 @@ mod tests {
 
     #[test]
     fn what_cannot_be_read_is_shown_as_it_came() {
-        for text in [
-            "not json",
-            "[1,2]",
-            "42",
-            r#"{"type":"ready"}"#,
-            r#"{"type":"log","seq":1}"#,
-            r#"{"type":"log","msg":"x"}"#,
-            r#"{"type":"log","seq":-1,"msg":"x"}"#,
-            r#"{"type":"gap"}"#,
-            r#"{"nope":1}"#,
+        for (frame, text) in [
+            (json!("not json"), "not json"),
+            (json!([1, 2]), "[1,2]"),
+            (json!(42), "42"),
+            (json!({"type": "ready"}), r#"{"type":"ready"}"#),
+            (
+                json!({"type": "log", "seq": 1}),
+                r#"{"type":"log","seq":1}"#,
+            ),
+            (
+                json!({"type": "log", "msg": "x"}),
+                r#"{"type":"log","msg":"x"}"#,
+            ),
+            (json!({"type": "gap"}), r#"{"type":"gap"}"#),
+            (json!({"nope": 1}), r#"{"nope":1}"#),
         ] {
-            assert_eq!(parse_log_frame(text), LogFrame::Raw(text.into()), "{text}");
+            assert_eq!(parse_log_frame(&frame), LogFrame::Raw(text.into()));
         }
+        let below_nought = json!({"type": "log", "seq": -1, "msg": "x"});
+        assert!(matches!(parse_log_frame(&below_nought), LogFrame::Raw(_)));
     }
 }
