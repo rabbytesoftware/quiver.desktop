@@ -203,3 +203,10 @@ The review of Settings' 7d3e79a5..4a5ba4cf agrees; two small things to mend with
 - docs/decision-log.md:789-792 there says Settings goes by Core's rule for two releases from one commit, and two lines on says otherwise. `is_same_as` (release.rs:24) takes "v26.5" and "stable-26.5", or "nightly" and "stable", on one commit as one release, where Core calls them two. The code stays; the text says plainly where it differs and why.
 - `downloads/heard_jobs.rs:48`: `was_active` is never emptied, and the map is copied whole at each message while another copy of the downloads is held. Keep only what can still decide which job of an arrow is the newest, so it grows with the arrows and not with every job ever heard; it still outlives a Core without a queue. A test for it.
 The history stays as it is, no commit is rewritten.
+
+## 22:56Z
+A rule of the owner: never bring external libraries into Quiver's own code. No vendor folder, no copied or patched crate. The idea of a changed gpui in the tree is off for good.
+So `vendor/xattr` goes, after the join of Settings, in a commit of its own:
+- xattr 0.2.3 (needed by zed-async-tar, from gpui_http_client 0.2.2) only fails because libc 0.2.190 and later no longer have `ENOATTR` on Linux; 0.2.188 still has it. Remove the folder and `[patch.crates-io]`, take xattr 0.2.3 from crates.io, and hold libc in the workspace at the newest version that still has the name. If a crate in Cargo.lock asks for a newer libc, take the version of that crate before it did so, and say which. No fork, no git source.
+- docs/decision-log.md:12-15 says the reason of the held version and when it can go (when gpui no longer needs that xattr); what names `vendor/` elsewhere (deny.toml, the xtask checks, CI, the installer's list of licences) goes too.
+- Full checks with Rust 1.101.0, the Windows type check, cargo deny and audit as CI runs them: an older libc must bring no advisory.
