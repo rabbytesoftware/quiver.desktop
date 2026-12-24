@@ -119,3 +119,8 @@ To 32, the ways it shows, each a test with the stand-ins: a question opened and 
 40. quiver-ui/src/tiles/card_grid.rs, `cards.extend(...)` at a3a072dd: the card that holds the keyboard is painted after the cards in view, so after scrolling away Tab leaves the grid, and Shift+Tab goes to the last card in view. Draw it together with the card before and the card after it, all in the order of the list. Tests: scrolled away below and above, then Tab and Shift+Tab. The same for the rows of the sidebar and for any other list that keeps its holder.
 What stays as it is, with a sentence in the decision log: a dialog or toast that closes gives the keyboard back to its opener, so a second Enter presses that; and a held Enter counts as new presses on X11, because GPUI 0.2.2 doesn't say that a key repeats there.
 Then FINISHED with the hash.
+
+## 20:25Z
+5f001728 is being reviewed. Meanwhile, small:
+41. docs/e2e.md:102 still says `collection.follow` with the state `checked`; since 37 a followed collection reports `collection.unfollow` (views/collection/parts/hero.rs:18-19). Look for other ids that 32 to 40 changed, in docs/e2e.md and in the scenarios of e2e/.
+42. arrow_page/tests/where_the_keyboard_goes.rs:47 stops after the first Enter; let it go on: Enter twice, then Tab.
