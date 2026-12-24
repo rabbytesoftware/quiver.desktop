@@ -1,6 +1,8 @@
 mod certificate;
+mod connection_mark;
 mod failure;
 pub(crate) mod limits;
+mod marking_body;
 pub(crate) mod redirects;
 #[cfg(test)]
 pub(crate) mod test_authority;
@@ -18,8 +20,11 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use url::Url;
 
 pub(crate) use certificate::named;
+use connection_mark::ConnectionMark;
 pub(crate) use failure::failure;
+use failure::failure_before_an_answer;
 use limits::{Limits, SHIPPED};
+use marking_body::MarkingBody;
 pub(crate) use web_address::{is_https, over_https, web_address};
 pub(crate) use web_client::web_client;
 
@@ -120,6 +125,41 @@ impl HttpTransport {
             .unwrap_or(refused)
     }
 
+    fn asking(
+        &self,
+        req: Request<Vec<u8>>,
+        mark: ConnectionMark,
+    ) -> reqwest::RequestBuilder {
+        let uri = req.uri();
+        let place = uri.path_and_query().map_or(uri.path(), |it| it.as_str());
+        let url = self.url(place);
+        let (parts, body) = req.into_parts();
+        let body = reqwest::Body::wrap(MarkingBody::new(body, mark));
+        let mut headers = parts.headers;
+        headers.remove(http::header::HOST);
+        let asking = self.client.request(parts.method, url).headers(headers);
+        let asking = asking.body(body);
+        match self.auth_header() {
+            Some(auth) => asking.header(http::header::AUTHORIZATION, auth),
+            None => asking,
+        }
+    }
+
+    async fn answer_to(
+        &self,
+        req: Request<Vec<u8>>,
+        deadline: Option<Duration>,
+    ) -> Result<reqwest::Response, Error> {
+        let mark = ConnectionMark::default();
+        let asking = self.asking(req, mark.clone());
+        let asking = match deadline {
+            Some(deadline) => asking.timeout(deadline),
+            None => asking,
+        };
+        let answer = asking.send().await;
+        answer.map_err(|error| failure_before_an_answer(error, &mark))
+    }
+
     fn auth_header(&self) -> Option<String> {
         self.token.as_ref().map(|t| format!("Bearer {t}"))
     }
@@ -131,32 +171,7 @@ impl Transport for HttpTransport {
         &self,
         req: Request<Vec<u8>>,
     ) -> Result<Response<Vec<u8>>, Error> {
-        let path_and_query = req
-            .uri()
-            .path_and_query()
-            .map(|pq| pq.as_str().to_string())
-            .unwrap_or_else(|| req.uri().path().to_string());
-
-        let (parts, body) = req.into_parts();
-        let mut out = self
-            .client
-            .request(parts.method, self.url(&path_and_query))
-            .body(body);
-
-        for (name, value) in parts.headers.iter() {
-            if *name == http::header::HOST {
-                continue;
-            }
-            out = out.header(name, value);
-        }
-        if let Some(auth) = self.auth_header() {
-            out = out.header(reqwest::header::AUTHORIZATION, auth);
-        }
-
-        let resp = match out.send().await {
-            Ok(resp) => resp,
-            Err(error) => return Err(failure(error)),
-        };
+        let resp = self.answer_to(req, None).await?;
         let status = resp.status();
         self.refuse_a_move(&resp)?;
         let mut headers = resp.headers().clone();
@@ -179,32 +194,7 @@ impl Transport for HttpTransport {
         req: Request<Vec<u8>>,
         deadline: Duration,
     ) -> Result<StreamResponse, Error> {
-        let path_and_query = req
-            .uri()
-            .path_and_query()
-            .map(|pq| pq.as_str().to_string())
-            .unwrap_or_else(|| req.uri().path().to_string());
-
-        let (parts, body) = req.into_parts();
-        let mut out = self
-            .client
-            .request(parts.method, self.url(&path_and_query))
-            .timeout(deadline)
-            .body(body);
-        for (name, value) in parts.headers.iter() {
-            if *name == http::header::HOST {
-                continue;
-            }
-            out = out.header(name, value);
-        }
-        if let Some(auth) = self.auth_header() {
-            out = out.header(reqwest::header::AUTHORIZATION, auth);
-        }
-
-        let mut resp = match out.send().await {
-            Ok(resp) => resp,
-            Err(error) => return Err(failure(error)),
-        };
+        let mut resp = self.answer_to(req, Some(deadline)).await?;
         self.refuse_a_move(&resp)?;
         let status = resp.status().as_u16();
 

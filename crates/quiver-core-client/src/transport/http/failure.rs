@@ -2,6 +2,7 @@ use std::error::Error as _;
 use std::io;
 use std::iter::{once, successors};
 
+use super::connection_mark::ConnectionMark;
 use crate::Error;
 
 pub(crate) fn failure(error: reqwest::Error) -> Error {
@@ -17,6 +18,17 @@ pub(crate) fn failure(error: reqwest::Error) -> Error {
         return Error::Connect(reason);
     }
     Error::Protocol(reason)
+}
+
+pub(super) fn failure_before_an_answer(
+    error: reqwest::Error,
+    mark: &ConnectionMark,
+) -> Error {
+    let never_connected = error.is_timeout() && !mark.is_connected();
+    match failure(error) {
+        Error::Protocol(reason) if never_connected => Error::Connect(reason),
+        other => other,
+    }
 }
 
 fn causes(error: &reqwest::Error) -> impl Iterator<Item = &(dyn std::error::Error + 'static)> {

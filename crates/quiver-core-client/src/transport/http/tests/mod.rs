@@ -84,6 +84,7 @@ fn a_transport_with_a_token_sends_a_bearer() {
     assert_eq!(t.auth_header().as_deref(), Some("Bearer abc"));
 }
 
+mod over_before_an_answer;
 mod requests;
 mod streaming;
 mod websocket;
