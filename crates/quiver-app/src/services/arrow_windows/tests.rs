@@ -9,14 +9,14 @@ use super::*;
 use crate::services::Error;
 use quiver_arrow_host::{PageBounds, WindowToHost};
 
-struct FakeHelper {
-    args: HelperArgs,
+struct FakePage {
+    args: PageArgs,
     from_host: UnboundedReceiver<HostToWindow>,
     to_host: UnboundedSender<WindowToHost>,
     killed: oneshot::Receiver<()>,
 }
 
-impl FakeHelper {
+impl FakePage {
     fn told(&mut self) -> Vec<HostToWindow> {
         std::iter::from_fn(|| self.from_host.try_recv().ok()).collect()
     }
@@ -34,7 +34,7 @@ impl Drop for KillSignal {
 
 #[derive(Default)]
 struct FakeLauncher {
-    launched: Mutex<Vec<FakeHelper>>,
+    launched: Mutex<Vec<FakePage>>,
     fail: Mutex<bool>,
 }
 
@@ -42,7 +42,7 @@ impl FakeLauncher {
     fn take(
         &self,
         index: usize,
-    ) -> FakeHelper {
+    ) -> FakePage {
         self.launched.lock().unwrap().remove(index)
     }
 
@@ -51,26 +51,26 @@ impl FakeLauncher {
     }
 }
 
-impl HelperLauncher for FakeLauncher {
+impl PageLauncher for FakeLauncher {
     fn launch(
         &self,
-        args: &HelperArgs,
-    ) -> Result<HelperLink> {
+        args: &PageArgs,
+    ) -> Result<PageChannels> {
         if *self.fail.lock().unwrap() {
-            return Err(Error::Helper("no helper binary".into()));
+            return Err(Error::Page("no helper binary".into()));
         }
-        let (to_helper, from_host) = unbounded_channel();
-        let (to_host, from_helper) = unbounded_channel();
+        let (to_page, from_host) = unbounded_channel();
+        let (to_host, from_page) = unbounded_channel();
         let (kill_tx, killed) = oneshot::channel();
-        self.launched.lock().unwrap().push(FakeHelper {
+        self.launched.lock().unwrap().push(FakePage {
             args: args.clone(),
             from_host,
             to_host,
             killed,
         });
-        Ok(HelperLink {
-            to_helper,
-            from_helper,
+        Ok(PageChannels {
+            to_page,
+            from_page,
             guard: Box::new(KillSignal(Some(kill_tx))),
         })
     }

@@ -4,7 +4,7 @@ use quiver_arrow_host::{HostToWindow, WindowToHost};
 use tokio::sync::mpsc::unbounded_channel;
 
 use super::launched::Launched;
-use crate::services::{HelperArgs, HelperLauncher, HelperLink, Result};
+use crate::services::{PageArgs, PageChannels, PageLauncher, Result};
 
 #[derive(Default)]
 pub struct FakeLauncher(Mutex<Launched>);
@@ -35,20 +35,20 @@ impl FakeLauncher {
     }
 }
 
-impl HelperLauncher for FakeLauncher {
+impl PageLauncher for FakeLauncher {
     fn launch(
         &self,
-        args: &HelperArgs,
-    ) -> Result<HelperLink> {
-        let (to_helper, told) = unbounded_channel();
-        let (page, from_helper) = unbounded_channel();
+        args: &PageArgs,
+    ) -> Result<PageChannels> {
+        let (to_page, told) = unbounded_channel();
+        let (page, from_page) = unbounded_channel();
         let mut launched = self.0.lock().unwrap();
         launched.args.push(args.clone());
         launched.told.push(told);
         launched.pages.push(page);
-        Ok(HelperLink {
-            to_helper,
-            from_helper,
+        Ok(PageChannels {
+            to_page,
+            from_page,
             guard: Box::new(()),
         })
     }

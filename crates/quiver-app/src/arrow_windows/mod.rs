@@ -72,7 +72,7 @@ impl OwnWindows {
             .ok()
             .flatten();
         let shown = parent
-            .ok_or_else(|| Error::Helper("the arrow's window has no handle".to_owned()))
+            .ok_or_else(|| Error::Page("the arrow's window has no handle".to_owned()))
             .and_then(|parent| deps.windows.open_in(arrow, title, parent));
         if let Err(error) = shown {
             log::error!("could not show {arrow} in its window: {error}");

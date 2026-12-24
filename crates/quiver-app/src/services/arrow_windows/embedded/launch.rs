@@ -8,16 +8,16 @@ use super::page::PageWork;
 use super::page_guard::PageGuard;
 use super::page_job::PageJob;
 use super::thread::PageThread;
-use crate::services::arrow_windows::HelperLink;
+use crate::services::arrow_windows::PageChannels;
 
 pub(super) fn launch(
     work: PageWork,
-    from_helper: UnboundedReceiver<WindowToHost>,
+    from_page: UnboundedReceiver<WindowToHost>,
     patience: impl Future<Output = ()> + Send + 'static,
-) -> HelperLink {
+) -> PageChannels {
     let (id, thread) = (work.id, work.thread.clone());
     thread.post(PageJob::Open(Box::new(work)));
-    let (to_helper, commands) = unbounded_channel();
+    let (to_page, commands) = unbounded_channel();
     let waiting = thread.clone();
     let tasks = [
         tokio::spawn(async move {
@@ -26,9 +26,9 @@ pub(super) fn launch(
         }),
         tokio::spawn(relay(thread.clone(), id, commands)),
     ];
-    HelperLink {
-        to_helper,
-        from_helper,
+    PageChannels {
+        to_page,
+        from_page,
         guard: Box::new(PageGuard { thread, id, tasks }),
     }
 }
@@ -56,8 +56,8 @@ mod tests {
 
     fn launched(
         patience: impl Future<Output = ()> + Send + 'static
-    ) -> (HelperLink, UnboundedReceiver<String>) {
-        let (events, from_helper) = unbounded_channel();
+    ) -> (PageChannels, UnboundedReceiver<String>) {
+        let (events, from_page) = unbounded_channel();
         let (thread, jobs) = FakeThread::new();
         let work = PageWork {
             id: 7,
@@ -69,14 +69,14 @@ mod tests {
             asks: unbounded_channel().0,
             thread: Arc::new(thread),
         };
-        (launch(work, from_helper, patience), jobs)
+        (launch(work, from_page, patience), jobs)
     }
 
     #[tokio::test]
     async fn commands_reach_the_page_s_thread_after_the_page_and_in_order() {
         let (link, mut jobs) = launched(pending());
-        link.to_helper.send(HostToWindow::Focus).unwrap();
-        link.to_helper.send(HostToWindow::Reload).unwrap();
+        link.to_page.send(HostToWindow::Focus).unwrap();
+        link.to_page.send(HostToWindow::Reload).unwrap();
         for wanted in ["open 7", "tell 7 Focus", "tell 7 Reload"] {
             assert_eq!(jobs.recv().await.as_deref(), Some(wanted));
         }
@@ -89,7 +89,7 @@ mod tests {
             ended.await.ok();
         });
         assert_eq!(jobs.recv().await.as_deref(), Some("open 7"));
-        link.to_helper.send(HostToWindow::Reload).unwrap();
+        link.to_page.send(HostToWindow::Reload).unwrap();
         assert_eq!(jobs.recv().await.as_deref(), Some("tell 7 Reload"));
         end.send(()).unwrap();
         assert_eq!(jobs.recv().await.as_deref(), Some("draw 7"));
@@ -101,7 +101,7 @@ mod tests {
         assert_eq!(jobs.recv().await.as_deref(), Some("open 7"));
         drop(link.guard);
         assert_eq!(jobs.recv().await.as_deref(), Some("destroy 7"));
-        link.to_helper.closed().await;
+        link.to_page.closed().await;
         assert_eq!(jobs.recv().await, None);
     }
 }

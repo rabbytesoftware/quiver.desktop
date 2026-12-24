@@ -4,10 +4,10 @@ use quiver_arrow_host::{ArrowHosts, ArrowUpstream, ProtocolService};
 
 use super::recorder::ProtocolLog;
 use super::state::State;
-use super::{HelperLauncher, WindowEvent};
+use super::{PageLauncher, WindowEvent};
 
 pub(super) struct Inner {
-    pub launcher: Arc<dyn HelperLauncher>,
+    pub launcher: Arc<dyn PageLauncher>,
     pub hosts: Arc<ArrowHosts>,
     pub protocol: ProtocolService,
     pub upstream: Arc<dyn ArrowUpstream>,

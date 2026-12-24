@@ -21,7 +21,7 @@ use quiver_platform::downloads::DownloadPlaces;
 use quiver_platform::{DialogWords, PageSpeaker};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
-use super::{HelperArgs, HelperLauncher, HelperLink};
+use super::{PageArgs, PageChannels, PageLauncher};
 #[cfg(target_os = "linux")]
 use crate::services::Error;
 use crate::services::Result;
@@ -157,7 +157,7 @@ impl EmbeddedPages {
         });
         match started {
             Ok(thread) => Ok(thread.clone()),
-            Err(error) => Err(Error::Helper(error.clone())),
+            Err(error) => Err(Error::Page(error.clone())),
         }
     }
 
@@ -173,12 +173,12 @@ impl Default for EmbeddedPages {
     }
 }
 
-impl HelperLauncher for EmbeddedPages {
+impl PageLauncher for EmbeddedPages {
     fn launch(
         &self,
-        args: &HelperArgs,
-    ) -> Result<HelperLink> {
-        let (events, from_helper) = unbounded_channel();
+        args: &PageArgs,
+    ) -> Result<PageChannels> {
+        let (events, from_page) = unbounded_channel();
         let work = PageWork {
             id: self.next_id.fetch_add(1, Ordering::Relaxed),
             url: args.url.clone(),
@@ -196,6 +196,6 @@ impl HelperLauncher for EmbeddedPages {
             asks: self.asks.clone(),
             thread: self.page_thread()?,
         };
-        Ok(launch::launch(work, from_helper, end_of(patience())))
+        Ok(launch::launch(work, from_page, end_of(patience())))
     }
 }

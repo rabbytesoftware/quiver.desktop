@@ -29,7 +29,7 @@ impl State {
         message: HostToWindow,
     ) {
         if let Some(window) = self.windows.get(namespace) {
-            window.to_helper.send(message).ok();
+            window.to_page.send(message).ok();
         }
     }
 

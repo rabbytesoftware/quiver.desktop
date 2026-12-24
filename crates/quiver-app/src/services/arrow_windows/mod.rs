@@ -1,8 +1,8 @@
 mod embedded;
-mod helper_args;
-mod helper_link;
 mod inner;
 mod launcher;
+mod page_args;
+mod page_channels;
 mod pump;
 mod recorder;
 mod state;
@@ -20,9 +20,9 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
 pub(crate) use embedded::Arrival;
 pub use embedded::{EmbeddedPages, PageLook, ParentHandle};
-pub use helper_args::HelperArgs;
-pub use helper_link::HelperLink;
-pub use launcher::HelperLauncher;
+pub use launcher::PageLauncher;
+pub use page_args::PageArgs;
+pub use page_channels::PageChannels;
 pub use window_event::WindowEvent;
 
 use inner::Inner;
@@ -39,7 +39,7 @@ pub struct ArrowWindows {
 
 impl ArrowWindows {
     pub fn new(
-        launcher: Arc<dyn HelperLauncher>,
+        launcher: Arc<dyn PageLauncher>,
         hosts: Arc<ArrowHosts>,
         upstream: Arc<dyn ArrowUpstream>,
     ) -> Self {
@@ -71,7 +71,7 @@ impl ArrowWindows {
         if state.shut_down {
             return Ok(());
         }
-        let args = HelperArgs {
+        let args = PageArgs {
             url: app_url(&self.inner.hosts.register(namespace)),
             title: title.to_string(),
             parent,
@@ -93,37 +93,37 @@ impl ArrowWindows {
         &self,
         state: &mut State,
         namespace: &str,
-        args: &HelperArgs,
+        args: &PageArgs,
     ) -> Result<()> {
         let link = self.inner.launcher.launch(args)?;
         let generation = state.next_generation;
         state.next_generation += 1;
-        let (deliveries, to_page) = unbounded_channel();
+        let (deliver, deliveries) = unbounded_channel();
         let host = self.inner.hosts.register(namespace);
         let answers = self.inner.protocol.answers_of_page(host.clone());
         let sockets = WsSession::new(
             host,
             self.inner.hosts.clone(),
             self.inner.upstream.clone(),
-            deliveries,
+            deliver,
         );
         let pump = tokio::spawn(
             Pump {
                 inner: Arc::downgrade(&self.inner),
                 protocol: self.inner.protocol.clone(),
                 sockets,
-                to_page,
+                deliveries,
                 log: self.inner.log.clone(),
                 namespace: namespace.to_string(),
                 generation,
-                from_helper: link.from_helper,
-                to_helper: link.to_helper.clone(),
+                from_page: link.from_page,
+                to_page: link.to_page.clone(),
             }
             .run(),
         );
         let window = Window {
             generation,
-            to_helper: link.to_helper,
+            to_page: link.to_page,
             _answers: answers,
             pump,
             _guard: link.guard,

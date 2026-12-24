@@ -30,7 +30,7 @@ use tokio::runtime::{Handle, Runtime};
 
 use crate::services::announce::{NoAnnounce, StoredRows};
 use crate::services::arrow_host::CoreUpstream;
-use crate::services::arrow_windows::{ArrowWindows, EmbeddedPages, HelperLauncher};
+use crate::services::arrow_windows::{ArrowWindows, EmbeddedPages, PageLauncher};
 use crate::services::backend::NativeBackend;
 use crate::services::core_api::TransportCoreApi;
 use crate::services::events::ChannelEvents;
@@ -171,8 +171,8 @@ impl AppServices {
 
         let upstream = Arc::new(CoreUpstream::new(manager.clone()));
         let launcher = config.pages.clone().map_or_else(
-            || Arc::new(NoPages) as Arc<dyn HelperLauncher>,
-            |pages| pages as Arc<dyn HelperLauncher>,
+            || Arc::new(NoPages) as Arc<dyn PageLauncher>,
+            |pages| pages as Arc<dyn PageLauncher>,
         );
         let starts = Starts::new(
             api.clone(),

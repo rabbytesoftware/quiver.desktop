@@ -1,9 +1,9 @@
-use super::{HelperArgs, HelperLink};
+use super::{PageArgs, PageChannels};
 use crate::services::Result;
 
-pub trait HelperLauncher: Send + Sync {
+pub trait PageLauncher: Send + Sync {
     fn launch(
         &self,
-        args: &HelperArgs,
-    ) -> Result<HelperLink>;
+        args: &PageArgs,
+    ) -> Result<PageChannels>;
 }
