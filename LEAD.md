@@ -145,3 +145,7 @@ da6c51e9 is taken; it goes into claude/atlantis-join. Two things:
 1. Point 4 of before (the scenario for "Waiting for ... to close"): push what you have at once, so it isn't lost, marked in STATUS as not run if so. A Core with `waiting_for` exists: claude/atlantis-switch2 of quiver.core at 077ba18c (internal/api/v0/dto/download/job.go:15). Run the scenario 10 times against that Core with Desktop 0abd75f0: a switch while the app is open says whom it waits for in Downloads and on the page, goes on when the app is closed, and still says it after Core and Desktop were started again. Run version_picker with it 10 times too.
 2. When a Core with output, downloads and switching in one is there, I name it, and the whole set runs on it once more. Go on fetching this file; bound every long command with a timeout.
 A new rule of the owner, for everybody: never bring external libraries into Quiver's own code (no vendor folder, no copied or patched crate).
+
+## 23:25Z
+At c6b745f0:
+- crates/quiver-e2e/tests/scenarios/downloads/switch_waits.rs: it looks at the waiting line in Downloads only. The note of 23:23Z also asks for the line on the arrow's page, and that it is still said after Core and Desktop were started again. Add both before the 10 runs.
