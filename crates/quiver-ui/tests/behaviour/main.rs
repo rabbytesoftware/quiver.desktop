@@ -15,6 +15,7 @@ mod slider;
 mod switch;
 mod tabs;
 mod tiles;
+mod tooltip;
 
 use gpui::{AppContext, Entity, TestAppContext, VisualTestContext};
 use gpui_component::Root;

@@ -112,3 +112,26 @@ pub(crate) fn paint_mask(
         log::warn!("{path} could not be painted: {error}");
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{point, px, TestAppContext};
+
+    use super::*;
+
+    #[gpui::test]
+    fn a_mirrored_icon_has_its_left_on_the_right(cx: &mut TestAppContext) {
+        let bounds = Bounds::new(point(px(10.0), px(20.0)), size(px(16.0), px(16.0)));
+        cx.add_empty_window().update(|window, _| {
+            let scale = window.scale_factor();
+            let corner = |icon: Icon| {
+                let top_left = bounds.origin.map(|side| side * scale);
+                let placed = icon.placed(bounds, window).apply(top_left);
+                placed.map(|side| side / scale)
+            };
+            let icon = Icon::new(IconName::SidebarSimple);
+            assert_eq!(corner(icon.clone()), bounds.origin);
+            assert_eq!(corner(icon.mirrored(true)), bounds.top_right());
+        });
+    }
+}

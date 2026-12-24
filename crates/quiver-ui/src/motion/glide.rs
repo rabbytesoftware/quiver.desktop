@@ -143,6 +143,19 @@ mod tests {
     }
 
     #[test]
+    fn a_glide_ends_exactly_on_its_target() {
+        let start = Instant::now();
+        let easing = Pace {
+            curve: Easing::Bezier(CubicBezier::DEFAULT),
+            ..PACE
+        };
+        let glide = Glide::begun(0.1, 0.3, easing, start);
+        for after in [SPAN, 2 * SPAN] {
+            assert_eq!(glide.value(start + after), 0.3, "{after:?}");
+        }
+    }
+
+    #[test]
     fn a_glide_moves_to_its_target_and_rests_there() {
         let start = Instant::now();
         let mut glide = Glide::resting(0.0);
