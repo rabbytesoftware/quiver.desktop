@@ -1,68 +1,52 @@
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use tokio::process::Child;
-use tokio::time::{sleep, timeout};
+use tokio::time::{sleep, timeout_at, Instant};
 
-use super::process::{health_ok, kill, reap_when_exited, take_spawned};
-use crate::transport::Transport;
+use super::core_process::CoreProcess;
+use super::core_slot::CoreSlot;
 
-const GONE_WITHIN: Duration = Duration::from_secs(10);
+const ENDS_WITHIN: Duration = Duration::from_secs(60);
 const LOOK_AGAIN: Duration = Duration::from_millis(200);
 
 #[derive(Clone, Default)]
 pub(super) struct Leaving {
-    core: Arc<Mutex<Option<Child>>>,
+    core: CoreSlot,
+    asked: Arc<Mutex<Option<Instant>>>,
 }
 
 impl Leaving {
-    pub fn watch(
+    pub fn begin(
         &self,
-        core: Child,
+        core: Box<dyn CoreProcess>,
     ) {
-        *self.lock() = Some(core);
-        tokio::spawn(reap_when_exited(Arc::clone(&self.core)));
+        self.core.put(core);
+        *self.asked.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
     }
 
-    pub async fn finish(
-        &self,
-        transport: &dyn Transport,
-    ) {
-        if self.lock().is_none() {
-            return;
-        }
-        let gone = timeout(GONE_WITHIN, self.until_gone(transport)).await;
-        let stays = gone.is_err() && health_ok(transport).await;
-        let Some(mut core) = take_spawned(&self.core) else {
+    pub fn kill(&self) {
+        self.core.kill();
+    }
+
+    pub async fn finish(&self) {
+        let asked = *self.asked.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(asked) = asked else {
             return;
         };
-        if !stays {
+        if timeout_at(asked + ENDS_WITHIN, self.until_ended())
+            .await
+            .is_ok()
+        {
             return;
         }
-        log::warn!("[local] the last quiver.core did not leave in {GONE_WITHIN:?}");
-        kill(&mut core);
-        core.wait().await.ok();
+        log::warn!("[local] quiver.core did not end in {ENDS_WITHIN:?} and is killed");
+        self.kill();
+        self.until_ended().await;
     }
 
-    async fn until_gone(
-        &self,
-        transport: &dyn Transport,
-    ) {
-        while self.is_running() || health_ok(transport).await {
+    async fn until_ended(&self) {
+        while self.core.is_running() {
             sleep(LOOK_AGAIN).await;
         }
     }
-
-    fn is_running(&self) -> bool {
-        let mut core = self.lock();
-        core.as_mut()
-            .is_some_and(|core| matches!(core.try_wait(), Ok(None)))
-    }
-
-    fn lock(&self) -> MutexGuard<'_, Option<Child>> {
-        self.core.lock().unwrap_or_else(PoisonError::into_inner)
-    }
 }
-
-#[cfg(all(test, unix))]
-mod tests;

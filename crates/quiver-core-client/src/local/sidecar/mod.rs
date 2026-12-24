@@ -1,19 +1,24 @@
+mod core_process;
+mod core_program;
+mod core_slot;
 mod home;
 mod leaving;
 mod process;
+mod running_core;
+mod starts_core;
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::process::Child;
-
-use crate::transport::Transport;
-use crate::{Error, Result};
+use tokio::time::sleep;
 
 use super::config::LocalConfig;
-use home::{effective_home, resolve_binary_path};
+use crate::transport::Transport;
+use crate::{Error, Result};
+use core_slot::CoreSlot;
 use leaving::Leaving;
-use process::{health_ok, kill, request_shutdown, spawn_supervisor, take_spawned};
+use process::{health_ok, request_shutdown};
+use starts_core::StartsCore;
 
 const HEALTH_RETRY: Duration = Duration::from_millis(200);
 const HEALTH_MAX_ATTEMPTS: u32 = 25;
@@ -21,16 +26,20 @@ const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(3);
 
 #[derive(Clone)]
 pub struct SidecarManager {
-    config: LocalConfig,
-    child: Arc<Mutex<Option<Child>>>,
+    program: Arc<dyn StartsCore>,
+    own: CoreSlot,
     leaving: Leaving,
 }
 
 impl SidecarManager {
     pub fn new(config: LocalConfig) -> Self {
+        Self::starting(Arc::new(config))
+    }
+
+    fn starting(program: Arc<dyn StartsCore>) -> Self {
         Self {
-            config,
-            child: Arc::default(),
+            program,
+            own: CoreSlot::default(),
             leaving: Leaving::default(),
         }
     }
@@ -39,92 +48,52 @@ impl SidecarManager {
         &self,
         transport: &dyn Transport,
     ) -> Result<()> {
-        self.leaving.finish(transport).await;
-        if health_ok(transport).await {
-            log::info!("[local] a daemon is already listening — not spawning another");
+        self.leaving.finish().await;
+        if self.is_answered(transport).await {
             return Ok(());
         }
-        self.spawn().await?;
+        self.replace_own().await;
+        self.own.put(self.program.start()?);
         self.wait_for_ready(transport).await
     }
 
-    async fn spawn(&self) -> Result<()> {
-        let dev_home = self.config.dev_home.as_deref();
-        let effective_home = effective_home(dev_home);
-        let program = match resolve_binary_path(&effective_home) {
-            Some(installed) => {
-                log::info!(
-                    "[local] using self-installed quiver.core at {}",
-                    installed.display()
-                );
-                installed
-            }
-            None => self.config.bundled_binary.clone().ok_or_else(|| {
-                Error::Daemon(
-                    "no quiver.core binary: none self-installed and no bundled sidecar".into(),
-                )
-            })?,
-        };
-
-        let mut command = tokio::process::Command::new(&program);
-        command
-            .args([
-                "daemon",
-                "--host",
-                &self.config.host.host_arg(dev_home.is_some()),
-            ])
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped());
-        #[cfg(windows)]
-        command.creation_flags(0x0800_0000);
-        if let Some(home) = dev_home {
-            command.env("QUIVER_HOME", home);
+    async fn is_answered(
+        &self,
+        transport: &dyn Transport,
+    ) -> bool {
+        if self.own.is_running() {
+            return self.wait_for_ready(transport).await.is_ok();
         }
-
-        let mut child = command
-            .spawn()
-            .map_err(|e| Error::Daemon(format!("spawn {}: {e}", program.display())))?;
-
-        log::info!(
-            "[local] spawned quiver.core (pid {})",
-            child
-                .id()
-                .map_or_else(|| "?".to_string(), |p| p.to_string())
-        );
-
-        let stdout = child.stdout.take();
-        let stderr = child.stderr.take();
-
-        if let Some(mut displaced) = take_spawned(&self.child) {
-            kill(&mut displaced);
+        let is_adopted = health_ok(transport).await;
+        if is_adopted {
+            log::info!("[local] a quiver.core already answers, none is started");
         }
-        self.store(child);
-
-        spawn_supervisor(Arc::clone(&self.child), stdout, stderr);
-        Ok(())
+        is_adopted
     }
 
-    fn store(
-        &self,
-        child: Child,
-    ) {
-        *self.child.lock().unwrap_or_else(|e| e.into_inner()) = Some(child);
+    async fn replace_own(&self) {
+        let Some(silent) = self.own.take() else {
+            return;
+        };
+        log::warn!("[local] our quiver.core answers no more and is killed");
+        self.leaving.begin(silent);
+        self.leaving.kill();
+        self.leaving.finish().await;
     }
 
     pub async fn reap(
         &self,
         transport: &dyn Transport,
     ) {
-        let Some(mut child) = take_spawned(&self.child) else {
-            log::debug!("[local] nothing to reap: this app did not spawn the local daemon");
-            return;
+        let Some(core) = self.own.take() else {
+            return log::debug!("[local] no quiver.core of ours is running");
         };
-        match request_shutdown(transport, SHUTDOWN_TIMEOUT).await {
-            true => log::info!("[local] asked quiver.core to shut down"),
-            false => kill(&mut child),
+        self.leaving.begin(core);
+        if request_shutdown(transport, SHUTDOWN_TIMEOUT).await {
+            return log::info!("[local] asked quiver.core to shut down");
         }
-        self.leaving.watch(child);
+        log::warn!("[local] quiver.core took no request to shut down and is killed");
+        self.leaving.kill();
     }
 
     async fn wait_for_ready(
@@ -135,7 +104,7 @@ impl SidecarManager {
             if health_ok(transport).await {
                 return Ok(());
             }
-            tokio::time::sleep(HEALTH_RETRY).await;
+            sleep(HEALTH_RETRY).await;
         }
         Err(Error::Daemon(format!(
             "quiver.core did not answer in {HEALTH_MAX_ATTEMPTS} tries"

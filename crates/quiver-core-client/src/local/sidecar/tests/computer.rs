@@ -1,0 +1,83 @@
+use std::future::pending;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+
+use ::http::{Request, Response};
+
+use super::socket::Socket;
+use super::stand_in::StandIn;
+use crate::local::sidecar::core_process::CoreProcess;
+use crate::local::sidecar::starts_core::StartsCore;
+use crate::transport::{Transport, WsStream};
+use crate::Error;
+
+pub struct Computer {
+    socket: Mutex<Socket>,
+    asked_to_stop: AtomicUsize,
+    started: AtomicUsize,
+    ours: Mutex<StandIn>,
+}
+
+impl StartsCore for Computer {
+    fn start(&self) -> crate::Result<Box<dyn CoreProcess>> {
+        self.started.fetch_add(1, Ordering::SeqCst);
+        *self.ours.lock().unwrap() = StandIn::default();
+        self.now(Socket::Answers);
+        Ok(Box::new(self.ours()))
+    }
+}
+
+#[async_trait::async_trait]
+impl Transport for Computer {
+    async fn request(
+        &self,
+        asked: Request<Vec<u8>>,
+    ) -> crate::Result<Response<Vec<u8>>> {
+        if asked.method() == "POST" {
+            self.asked_to_stop.fetch_add(1, Ordering::SeqCst);
+        }
+        let socket = *self.socket.lock().unwrap();
+        match socket {
+            Socket::Answers => Ok(Response::new(Vec::new())),
+            Socket::Refuses => Err(Error::Connect("refused".into())),
+            Socket::Silent => pending().await,
+        }
+    }
+
+    async fn open_ws(
+        &self,
+        _path: &str,
+    ) -> crate::Result<WsStream> {
+        unreachable!("a sidecar opens no stream")
+    }
+}
+
+impl Computer {
+    pub fn without_a_core() -> Self {
+        Self {
+            socket: Mutex::new(Socket::Refuses),
+            asked_to_stop: AtomicUsize::default(),
+            started: AtomicUsize::default(),
+            ours: Mutex::default(),
+        }
+    }
+
+    pub fn now(
+        &self,
+        socket: Socket,
+    ) {
+        *self.socket.lock().unwrap() = socket;
+    }
+
+    pub fn ours(&self) -> StandIn {
+        self.ours.lock().unwrap().clone()
+    }
+
+    pub fn ours_ends(&self) {
+        self.ours().end();
+    }
+
+    pub fn counted(&self) -> [usize; 2] {
+        [&self.started, &self.asked_to_stop].map(|count| count.load(Ordering::SeqCst))
+    }
+}

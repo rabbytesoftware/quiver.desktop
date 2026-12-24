@@ -599,9 +599,14 @@ beside the old one and puts it in place at the end. A newer wish drops an older 
 There is one `SidecarManager` for the local Core, whichever connection uses it. It ends only the Core it started: one
 that already answered belongs to somebody else.
 
-- A Core that was asked to shut down can answer `/v0/health` a little longer. Coming back to this computer waits until
-  its process has ended and its socket is silent, because after its own update another process answers there. After
-  10 seconds a Core that still answers is killed. One that is silent is left to finish what it saves.
+- No Core is started before the one we asked to shut down has ended. It is silent while it saves, for almost a minute
+  in the worst case, and two of them would use the same databases. After 60 seconds, counted from the question, it is
+  killed. A newer wish or quitting ends the wait and not the Core.
+- Something that answers is never a reason to kill. When ours has ended, whoever answers is adopted.
+- Whether ours still runs is looked at before it is asked to shut down. After a crash, or after its own update, the
+  one that answers isn't our child, and it goes on when Quiver leaves.
+- Our own Core is replaced after 25 questions without an answer, not after one, and it is killed when it takes no
+  request to shut down.
 - A question about health has 2 seconds. A Core opens its socket before it can answer, so silence counts as one try of
   25 and not as a failure.
 - The exit of the process is collected by asking for it. Its pipes say nothing about it, for the programs it started
