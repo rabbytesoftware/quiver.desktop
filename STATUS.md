@@ -1,5 +1,7 @@
-FINISHED da6c51e9
-2026-12-24T23:22:02Z
+WORKING switch_waits against Core 077ba18c
+2026-12-24T23:24:17Z
+
+`switch_waits` (the switch that waits for an open app) is pushed; it has not run yet against a Core that has `waiting_for`.
 
 da6c51e9 holds claude/atlantis-join at 0abd75f0 and claude/atlantis-console through it.
 
