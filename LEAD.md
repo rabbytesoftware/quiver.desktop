@@ -67,3 +67,9 @@ Both reviews are now in: points 3 to 11. Then FINISHED with the new hash.
 At 1ac0d210, two parts of point 8 behave but no test would fail without them:
 - `crates/quiver-state/src/listeners/catalog_stream.rs:40-100`: `begin_read` and `answer_read` are only called by hand in the tests of `awaited_landings.rs`. Without `answer_read` in the stream a waiting place never expires and every test still passes. Test that a read of the library through the stream answers the read it began.
 - `crates/quiver-app/src/views/starting/removing.rs:89`: nothing tests that a removal forgets the waiting place.
+
+## 19:14Z
+From one review of b86a3ee0; 3 to 11 are mended, the rules review is still being read.
+12. views/sidebar/parts/drag/dropping.rs:41-52, `as_listed`: a card of an extension that isn't in the library yet, whose app is installed, shows a drop line that is then ignored: the row appears under its app, or in the app's closed fold. `stays_with_its_app` is set only when the card has a row already. No line for a card that will be listed with its app; the drop adds it, with the toast. Test it from the Extensions section of an app's page.
+13. quiver-state/src/library/placement/awaited_landings.rs:47-60, `still_waits`: such an entry waits for the whole session, because the row is listed with its app and the tree holds only rows that are listed alone (library/merging.rs:37-45). If the extension is listed alone later, it jumps to the old place. Forget the entry once its row is listed with its app, with a test.
+14. store/arrows_state.rs:39-43: the counters of the reads are shared by all hosts and survive a reset. After host A, B and A again within one read, `land` can run before A's list is read, finds no row and drops the place, so the arrow goes to the end. A read counts only for the host it was asked of. With a test.
