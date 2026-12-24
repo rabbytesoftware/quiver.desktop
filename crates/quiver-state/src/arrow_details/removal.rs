@@ -1,8 +1,12 @@
+mod removals_under_way;
+
 use crate::arrow_details::banner::{has_started, UNINSTALL};
 use crate::arrow_details::live::with_live;
 use crate::domain::{
     is_quiver_own_component, ArrowDetail, ArrowEntry, ArrowState, DownloadJob, Outcome,
 };
+
+pub use removals_under_way::RemovalsUnderWay;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Removal {
@@ -73,12 +77,16 @@ pub fn is_still_offered(
 
 pub fn can_still_go(
     removal: Removal,
+    row_when_asked: Option<&ArrowEntry>,
     row: Option<&ArrowEntry>,
 ) -> bool {
-    row.is_some_and(|row| match removal {
+    let Some(row) = row else {
+        return row_when_asked.is_none();
+    };
+    match removal {
         Removal::Uninstall => row.state.is_installed() && row.state != ArrowState::Uninstalling,
         Removal::RemoveFromLibrary => true,
-    })
+    }
 }
 
 #[cfg(test)]
@@ -260,7 +268,10 @@ mod tests {
             (RemoveFromLibrary, Some(row(ArrowState::Absent)), true),
             (RemoveFromLibrary, None, false),
         ] {
-            assert_eq!(can_still_go(removal, row.as_ref()), expected, "{row:?}");
+            let before = ArrowEntry::default();
+            let can = can_still_go(removal, Some(&before), row.as_ref());
+            assert_eq!(can, expected, "{row:?}");
         }
+        assert!(can_still_go(Uninstall, None, None), "it never had a row");
     }
 }

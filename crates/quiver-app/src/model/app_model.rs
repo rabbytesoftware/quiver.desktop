@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use gpui::{AnyView, App, AppContext, Context, Entity, SharedString, Task};
 use quiver_state::arrow_app::ArrowWindowsState;
+use quiver_state::arrow_details::removal::RemovalsUnderWay;
 use quiver_state::console::CoreVersions;
 use quiver_state::domain::Home;
 use quiver_state::first_launch::{CardPointer, FirstLaunch};
@@ -49,6 +50,7 @@ pub struct AppModel {
     pub hosting: ArrowWindowsState,
     pub landings: AwaitedLandings,
     pub removal_turns: Arc<Semaphore>,
+    pub removals: RemovalsUnderWay,
     pub console_open: bool,
     pub(super) toast: Option<Toast>,
     pub(super) asked_dialog: Option<AskedDialog>,
@@ -102,6 +104,7 @@ impl AppModel {
             crossing,
             hosting: ArrowWindowsState::default(),
             landings: AwaitedLandings::default(),
+            removals: RemovalsUnderWay::default(),
             removal_turns: Arc::new(Semaphore::new(REMOVALS_ASKED_AT_ONCE)),
             console_open: false,
             toast: None,

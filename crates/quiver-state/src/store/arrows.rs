@@ -57,7 +57,7 @@ impl ArrowStore {
         names.find(|name| is_same_arrow(name, bare)).map(Into::into)
     }
 
-    pub fn row_in_any_case(
+    fn row_in_any_case(
         &self,
         namespace: &str,
     ) -> Option<ArrowEntry> {

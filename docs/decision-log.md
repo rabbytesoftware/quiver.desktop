@@ -741,7 +741,7 @@ dashed place of an empty library.
 - A card whose arrow is in the library already moves its row to where it is dropped, and the toast says that it was there.
 - A card of an extension that is in the library moves nothing and shows no line, because the extension stays with its app.
 - Removals are asked about one after the other, whoever asks. The next question comes when the one before is answered or
-  goes away, and is left out when its arrow can't be removed any more.
+  goes away, and is left out when its arrow can't be removed any more or its removal has no answer from Core yet.
 - A card of an app in the library dims its row too, because the drop moves that row.
 - Quiver knows a row whose repository is written in other capitals. The capitals of a version count.
 - The way back to a drag that nobody ended is the next move without a pressed button: a release outside the window isn't
