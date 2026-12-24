@@ -3,7 +3,7 @@ use crate::support::arrows::wait_arrow;
 use crate::support::daemon::Daemon;
 use crate::support::env::{required, Env};
 use crate::support::events::process_end::end_of;
-use crate::support::events::wait::{within, LONG, SHORT};
+use crate::support::events::wait::{within, SHORT};
 use crate::support::home::Home;
 use crate::support::lifecycle::{execute, install};
 use crate::support::procs::alive;
@@ -43,5 +43,5 @@ async fn an_arrow_without_a_window_runs_on_while_quiver_is_closed() {
     within("the arrow's process to end", SHORT, end_of(pid)).await;
     wait_arrow(&core, &arrow, "stopped", |arrow| arrow.state == "ready").await;
     app.node("arrow.action.start").await;
-    within("Quiver to close", LONG, app.quit()).await;
+    app.quit().await;
 }

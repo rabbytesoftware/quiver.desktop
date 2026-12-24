@@ -25,6 +25,8 @@ async fn open_menu(
     }
     let items = opened(app, nth).await;
     assert_eq!(items[0], first, "{items:?}");
+    let starts = items.iter().any(|item| item == "Start");
+    assert_eq!(starts, first == "Start", "{items:?}");
     for other in ["Settings…", "Inspect…"] {
         assert!(items.iter().any(|item| item == other), "{items:?}");
     }

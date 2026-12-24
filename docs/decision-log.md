@@ -711,6 +711,9 @@ between, and a time limit only ends a wait that failed.
   it also places the cursor. Typed at once, the text went in ahead of the click.
 - Return in a text field goes through the window system. GPUI's `dispatch_keystroke` types a line break as well, which a
   keyboard doesn't do, and it stayed in the text of the console's prompt when the cursor stood before a closing quote.
+- A home moves `HOME` and leaves `QUIVER_HOME` at `$HOME/.quiver`: Quiver dials the socket under the first and Core finds
+  its folder by the second.
+- A download that is held stops at a FIFO beside the file, `.<file>.gate`, and leaves `.<file>.reached` before it waits.
 - A picture is taken two frames later: a frame is painted before the window system shows it.
 - A request to Core is written in one piece, head and body. Core may answer and close without reading a body it doesn't
   need, and a body that comes after that resets the connection and loses the answer.

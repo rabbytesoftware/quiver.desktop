@@ -33,17 +33,6 @@ pub async fn wait_job(
     .await
 }
 
-pub async fn received(
-    core: &Daemon,
-    namespace: &str,
-) -> u64 {
-    let jobs = jobs(core).await;
-    let own = jobs.iter().find(|job| is_of(job, namespace));
-    let job = own.unwrap_or_else(|| panic!("no job of {namespace}: {jobs:?}"));
-    assert_eq!(job["stage"], "downloading", "{job}");
-    job["received"].as_u64().unwrap_or_default()
-}
-
 pub async fn wait_done(
     core: &Daemon,
     namespace: &str,

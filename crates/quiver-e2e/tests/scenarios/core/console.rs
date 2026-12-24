@@ -1,18 +1,3 @@
-//! SCENARIO -- the build indicator and the daemon console, driven through the real built app and the real
-//! quiver.core it spawned. No mock: what is asserted is the wire contract of the console spec as the shipped
-//! daemon honours it, and the window a person actually sees.
-//!
-//! The daemon under test must have the console (`features` has `console.v1`): build the box with a quiver.core
-//! that includes it (QUIVER_CORE_DEV_PATH).
-//!
-//! Claims that cannot be checked natively, and what stands in:
-//! * "the console is `inert` until opened": the native dock is not drawn at all while closed (`screen.console` is
-//!   absent), which is the stronger form; asserted as absence.
-//! * "expands a line to its raw JSON on click": the native row has no expanded view yet, so only the typed row is
-//!   checked (its `log:<level>` kind and its text); see the report.
-//! * the indicator's `title` tooltip: not exposed, the `sidebar.build` state (the lines it draws) is checked
-//!   against the version the daemon reports instead.
-
 use serde_json::json;
 
 use crate::support::app::App;
@@ -23,7 +8,6 @@ use crate::support::home::Home;
 
 const LINE: &str = "console.line.";
 
-/// Types a command the way a person does; returns once its echo (`> <line>`) is in the log pane.
 async fn run(
     app: &mut App,
     line: &str,
@@ -46,8 +30,6 @@ async fn note(
     .label
 }
 
-/// How many times the daemon's own log file says it ran `command` to `code`: the pane only holds what streamed,
-/// the file does not depend on that.
 fn audits(
     home: &Home,
     command: &str,
@@ -90,7 +72,6 @@ async fn the_build_indicator_and_the_daemon_console() {
     app.wait_ready().await;
     let core = Daemon::unix(home.socket());
 
-    // The daemon advertises the console.
     let versions = core.get("/versions").await.expect("versions");
     assert_eq!(versions.status, 200);
     let features = versions.json()["features"].clone();
@@ -99,13 +80,11 @@ async fn the_build_indicator_and_the_daemon_console() {
         "features: {features}"
     );
 
-    // Both builds in the rail, once the daemon has answered; the core line names the version the daemon reports.
     let build = app
         .matching(json!({"id": "sidebar.build", "state_contains": "core "}))
         .await;
     assert!(build.state.contains("app "), "indicator: {}", build.state);
     if let Some(version) = versions.json()["version"].as_str() {
-        // The rail writes `stable-26.5.90` as the channel and the number: `stable 26.5.90`.
         let shown = version.replacen('-', " ", 1);
         assert!(
             build.state.contains(&shown),
@@ -115,13 +94,11 @@ async fn the_build_indicator_and_the_daemon_console() {
     }
     app.shot("console-indicator").await;
 
-    // Unreachable until opened: not drawn at all.
     assert!(
         app.find("screen.console").await.is_none(),
         "the console is drawn while closed"
     );
 
-    // Opens from the indicator and shows the daemon's own log, typed.
     app.click("sidebar.build").await;
     app.node("screen.console").await;
     app.matching(json!({"prefix": LINE, "state_contains": "log:"}))
@@ -140,14 +117,12 @@ async fn the_build_indicator_and_the_daemon_console() {
     }
     app.shot("console-open").await;
 
-    // Runs a command on the daemon and prints what it said.
     run(&mut app, "version").await;
     app.matching(
         json!({"prefix": LINE, "state_contains": "out:", "label_contains": "daemon stable"}),
     )
     .await;
 
-    // Runs a read command to a clean exit; the daemon records the run in the log the console shows.
     run(&mut app, "list").await;
     audited(&home, "list", 0).await;
     app.matching(
@@ -162,7 +137,6 @@ async fn the_build_indicator_and_the_daemon_console() {
         "a clean exit must say nothing extra"
     );
 
-    // Refuses what the daemon does not offer, in the daemon's own words.
     run(&mut app, "daemon").await;
     let refused = note(&mut app, "Refused (403)").await;
     assert_eq!(
@@ -177,7 +151,6 @@ async fn the_build_indicator_and_the_daemon_console() {
     );
     app.shot("console-refused").await;
 
-    // The console does no quoting of its own: the daemon says so.
     run(&mut app, "install \"github.com/char2cs/crowbar\"").await;
     let refused = note(&mut app, "Refused (400)").await;
     assert!(
@@ -186,7 +159,6 @@ async fn the_build_indicator_and_the_daemon_console() {
         "{refused}"
     );
 
-    // --server is accepted and runs on this daemon all the same: honoured, it would dial 127.0.0.1:1 and fail.
     let before = audits(&home, "version", 0);
     run(&mut app, "version --server tcp://127.0.0.1:1").await;
     home.until(
@@ -196,17 +168,14 @@ async fn the_build_indicator_and_the_daemon_console() {
     )
     .await;
 
-    // Never waits on a confirmation: a destructive command without --yes refuses at once.
     run(&mut app, "arrow remove github.com/example/not-there").await;
     app.matching(json!({"prefix": LINE, "label_contains": "requires --yes"}))
         .await;
     note(&mut app, "Exited with code 2").await;
 
-    // The daemon logs each command it ran.
     audited(&home, "version", 0).await;
     audited(&home, "arrow remove", 2).await;
 
-    // On the wire: what the console must never run, and what it rejects.
     for line in ["daemon", "self-update /tmp/x", "context list"] {
         let r = core
             .post("/v0/console/exec", Some(json!({ "line": line })))
@@ -231,7 +200,6 @@ async fn the_build_indicator_and_the_daemon_console() {
         assert_eq!(r.status, 400, "{}", &line[..line.len().min(40)]);
     }
 
-    // Lists the commands it will run, with no bare add.
     let commands = core.get("/v0/console/commands").await.expect("commands");
     assert_eq!(commands.status, 200);
     let names: Vec<String> = commands.json()["commands"]
@@ -261,7 +229,6 @@ async fn the_build_indicator_and_the_daemon_console() {
         "{names:?}"
     );
 
-    // Closes from the indicator.
     app.click("sidebar.build").await;
     app.gone("screen.console").await;
 }

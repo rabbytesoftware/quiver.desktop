@@ -37,9 +37,7 @@ Endpoints, matched on the Host header:
     GET /{user}/{repo}/releases/download/{tag}/{asset}
     GET /{user}/{repo}/releases/latest/download/{asset}
         Release assets, and GitHub's own "always the newest release" alias
-        for one. An asset answers a Range and has an ETag, so a cut download
-        can go on. A FIFO named .{asset}.gate beside one holds every download
-        at its middle until a scenario opens it (Upstream::hold). Served from state/releases/{user}/{repo}/{tag}/{asset}.
+        for one. Served from state/releases/{user}/{repo}/{tag}/{asset}.
     GET  /{user}/{repo}/info/refs?service=git-upload-pack
     POST /{user}/{repo}/git-upload-pack
         Real git smart-HTTP, delegated to git's own http-backend CGI over
@@ -169,7 +167,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def route(self, method):
         parsed = urllib.parse.urlparse(self.path)
         host = self.vhost()
-        log_event(event="request", method=method, host=host, path=self.path)
+        log_event(event="request", method=method, host=host, path=self.path,
+                  range=self.headers.get("Range"))
         try:
             if host == "raw.githubusercontent.com":
                 self.route_raw(parsed)

@@ -1,59 +1,17 @@
 use serde_json::json;
 
-use crate::support::app::App;
 use crate::support::arrows::wait_arrow;
 use crate::support::checks::server::{assert_answers, is_listening, state_of};
-use crate::support::daemon::Daemon;
-use crate::support::env::Env;
-use crate::support::home::Home;
-use crate::support::lifecycle::install;
 
-const CLIENT: &str = "github.com/rabbytesoftware/e2e-needs-service";
-const SERVICE: &str = "github.com/rabbytesoftware/e2e-service";
+#[path = "pair.rs"]
+mod pair;
+
+use pair::{Pair, CLIENT, SERVICE};
+
 const CLIENT_PORT: &str = "CLIENT_PORT";
 const SERVICE_PORT: &str = "SERVICE_PORT";
 const CLIENT_NAME: &str = "E2E Needs Service";
 const SERVICE_NAME: &str = "E2E Service";
-
-struct Pair {
-    _home: Home,
-    app: App,
-    core: Daemon,
-    client: String,
-    service: String,
-}
-
-impl Pair {
-    async fn installed(name: &str) -> Option<Self> {
-        let env = Env::load(name)?;
-        let home = Home::fresh(&env, name);
-        let mut app = App::launch(&env, &home).await;
-        app.wait_ready().await;
-        let core = Daemon::unix(home.socket());
-        let client = install(&core, CLIENT).await;
-        let service = wait_arrow(&core, SERVICE, "installed with it", |arrow| {
-            arrow.state == "ready"
-        })
-        .await
-        .namespace;
-        app.click(&format!("sidebar.row.{CLIENT}")).await;
-        Some(Self {
-            _home: home,
-            app,
-            core,
-            client,
-            service,
-        })
-    }
-
-    async fn stop_client(&mut self) {
-        self.app.click("arrow.action.stop").await;
-        wait_arrow(&self.core, &self.client, "stopped", |arrow| {
-            arrow.state == "ready"
-        })
-        .await;
-    }
-}
 
 #[tokio::test]
 async fn one_question_starts_an_arrow_with_its_service_and_stop_ends_both() {

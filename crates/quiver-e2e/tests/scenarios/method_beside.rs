@@ -1,4 +1,7 @@
-use serde_json::json;
+use std::fs::{File, OpenOptions};
+use std::io::Write;
+
+use serde_json::{json, Value};
 
 use crate::support::app::App;
 use crate::support::arrows::wait_arrow;
@@ -13,16 +16,16 @@ const METHODS: &str = "github.com/rabbytesoftware/e2e-methods";
 const REPORT: &str = "report";
 const REFUSED: u16 = 422;
 
-async fn wait_beside(
+async fn wait_side_run(
     core: &Daemon,
     identity: &str,
-    is_running: bool,
+    what: &str,
+    holds: impl Fn(&Value) -> bool,
 ) {
-    let what = format!("a method beside {identity}: {is_running}");
-    core.until(&what, LONG, || async {
+    core.until(what, LONG, || async {
         let runtime = runtime_of(core, identity).await;
         assert_eq!(runtime["state"], "running", "{runtime}");
-        (runtime["side_run"].is_null() != is_running).then_some(())
+        holds(&runtime["side_run"]).then_some(())
     })
     .await;
 }
@@ -30,9 +33,12 @@ async fn wait_beside(
 fn answer(
     home: &Home,
     text: &str,
-) {
+) -> File {
     let pipe = find_pipe(&home.quiver()).expect("the pipe of the arrow");
-    std::fs::write(pipe, text).expect("answer the method");
+    let pipe = OpenOptions::new().read(true).write(true).open(pipe);
+    let mut pipe = pipe.expect("open the pipe");
+    pipe.write_all(text.as_bytes()).expect("answer the method");
+    pipe
 }
 
 fn find_pipe(folder: &std::path::Path) -> Option<std::path::PathBuf> {
@@ -65,7 +71,7 @@ async fn a_method_runs_beside_its_arrow_and_a_second_one_is_refused() {
     app.click("arrow.more").await;
     let items = opened(&mut app, 1).await;
     choose(&mut app, &items, "backup", 1).await;
-    wait_beside(&core, &arrow, true).await;
+    wait_side_run(&core, &arrow, "the method to run", |run| !run.is_null()).await;
     app.matching(json!({"id": "arrow.progress", "state_contains": "Wait for the answer"}))
         .await;
     app.node("arrow.action.stop").await;
@@ -79,8 +85,8 @@ async fn a_method_runs_beside_its_arrow_and_a_second_one_is_refused() {
     assert_eq!(second.status, REFUSED, "{}", second.body);
     assert!(second.body.contains("method_running"), "{}", second.body);
 
-    answer(&home, "done\n");
-    wait_beside(&core, &arrow, false).await;
+    drop(answer(&home, "done\n"));
+    wait_side_run(&core, &arrow, "the method to end", Value::is_null).await;
     app.gone("arrow.progress").await;
     app.click("arrow.action.stop").await;
     wait_arrow(&core, &arrow, "stopped", |arrow| arrow.state == "ready").await;

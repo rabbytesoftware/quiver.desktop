@@ -38,10 +38,10 @@ impl GpuiDriver {
         id: &str,
     ) -> Result<(), String> {
         let mut frames = self.frames.clone();
-        let seen = frames.wait_for(|_| input::check_in_sight(id).is_ok());
-        let seen = tokio::time::timeout(ANSWER_WITHIN, seen).await;
-        match seen {
-            Ok(_) => Ok(()),
+        let shown =
+            async { while input::check_in_sight(id).is_err() && frames.changed().await.is_ok() {} };
+        match tokio::time::timeout(ANSWER_WITHIN, shown).await {
+            Ok(()) => Ok(()),
             Err(_) => input::check_in_sight(id),
         }
     }

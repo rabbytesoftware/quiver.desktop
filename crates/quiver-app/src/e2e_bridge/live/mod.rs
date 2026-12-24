@@ -5,6 +5,7 @@ mod input;
 mod logs;
 mod os_mouse;
 mod screenshot;
+mod target;
 
 use gpui::{
     canvas, deferred, px, AnyWindowHandle, App, IntoElement, Styled as _, Window, WindowId,

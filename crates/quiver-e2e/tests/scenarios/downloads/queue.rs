@@ -2,7 +2,7 @@ use serde_json::json;
 
 use crate::support::app::App;
 use crate::support::arrows::wait_arrow;
-use crate::support::checks::queue::{received, wait_done, wait_job};
+use crate::support::checks::queue::{wait_done, wait_job};
 use crate::support::daemon::Daemon;
 use crate::support::env::Env;
 use crate::support::events::process_end::end_of;
@@ -66,15 +66,16 @@ async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
     let first = wait_job(&core, ARROWS[2], "at the front", |job| job["position"] == 0);
     first.await;
     gates[2].reached().await;
-    let before = received(&core, ARROWS[2]).await;
+    let held = "/rabbytesoftware/e2e-download-3/releases/download/v1/payload.bin";
+    assert_eq!(upstream.last_range(held), None);
     app.matching(json!({"id": "arrow.progress", "label_contains": "Downloading"}))
         .await;
     app.shot("last-one-first").await;
 
     restart_core(&mut app, &core).await;
     gates[2].reached().await;
-    let again = received(&core, ARROWS[2]).await;
-    assert!(again >= before, "it began again: {again} of {before}");
+    let asked = upstream.last_range(held).expect("a download that goes on");
+    assert_ne!(asked, "bytes=0-", "it began again");
     app.node("arrow.progress").await;
     app.shot("after-the-restart").await;
 

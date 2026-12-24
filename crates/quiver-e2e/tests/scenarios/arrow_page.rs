@@ -77,15 +77,12 @@ async fn the_banner_follows_the_arrow_through_install_start_and_stop() {
     wait_arrow(&core, &slow, "stopped", |arrow| arrow.state == "ready").await;
 }
 
-async fn assert_version_can_be_picked(
-    app: &mut App,
-    core_can_switch: bool,
-) {
-    if core_can_switch {
-        app.matching(json!({"id": SETTINGS_CHANNEL, "state_contains": "value="}))
-            .await;
-        return;
-    }
+async fn assert_version_can_be_picked(app: &mut App) {
+    app.matching(json!({"id": SETTINGS_CHANNEL, "state_contains": "value="}))
+        .await;
+}
+
+async fn assert_version_is_only_told(app: &mut App) {
     app.matching(json!({"id": "arrow.settings.version", "state_contains": "selected"}))
         .await;
     assert_not_shown(app, &[SETTINGS_CHANNEL]).await;
@@ -108,7 +105,10 @@ async fn the_version_is_picked_on_the_page_before_adding_and_in_settings_after()
     assert_not_shown(&mut app, &["arrow.version.channel", "arrow.settings"]).await;
     app.click("arrow.open-settings").await;
     app.click("arrow.settings.version").await;
-    assert_version_can_be_picked(&mut app, has_a_queue(&core).await).await;
+    match has_a_queue(&core).await {
+        true => assert_version_can_be_picked(&mut app).await,
+        false => assert_version_is_only_told(&mut app).await,
+    }
     app.shot("settings-version").await;
     app.bridge.key("escape").await.expect("press escape");
     app.gone("arrow.settings").await;

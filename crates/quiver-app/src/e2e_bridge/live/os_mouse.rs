@@ -3,19 +3,9 @@ use std::process::Command;
 
 use quiver_platform::window::MAIN_WINDOW;
 
+use super::target::Target;
+
 const MEANS_MORE: &str = r"\.[]{}()*+?^$|";
-
-pub struct Target {
-    pub window: String,
-    pub x: f32,
-    pub y: f32,
-}
-
-impl Target {
-    fn pixel(&self) -> (i32, i32) {
-        (self.x.round() as i32, self.y.round() as i32)
-    }
-}
 
 fn xdotool(args: &[&str]) -> Result<String, String> {
     let out = Command::new("xdotool")

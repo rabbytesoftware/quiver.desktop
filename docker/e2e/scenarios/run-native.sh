@@ -116,17 +116,14 @@ seed_baseline() {
 	git_tag rabbytesoftware/e2e-required stable-1.0
 }
 
-# One file of a few megabytes, the same in every release that has it.
 PAYLOAD="$RUN_DIR/payload.bin"
 [ -f "$PAYLOAD" ] || head -c 4000000 /dev/urandom >"$PAYLOAD"
 
-# publish_channel REPO TAG MANIFEST: a release on the stable channel, serving MANIFEST.
 publish_channel() {
 	publish_manifest "rabbytesoftware/$1" "$2" "$3"
 	git_tag "rabbytesoftware/$1" "$2"
 }
 
-# The small arrows of the queue, the ports, the services and the methods.
 seed_small_arrows() {
 	local fixture n
 	for fixture in e2e-live e2e-server; do
@@ -286,7 +283,7 @@ declare -a PASSED=() FAILED=()
 
 # Arrow processes a killed daemon leaves behind: the arrow-apps fixtures and the supervised fixture's sleep.
 kill_arrow_processes() {
-	pkill -f 'quiver-chat-linux-|server\.py |^sleep 3000$' 2>/dev/null || true
+	pkill -f 'quiver-chat-linux-|server\.py |http\.server |^cat answer$|^sleep 3000$' 2>/dev/null || true
 }
 
 # Test names, from the test binary itself. A name containing a filter passed on the command line selects it.

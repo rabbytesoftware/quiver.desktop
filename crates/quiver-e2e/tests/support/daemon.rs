@@ -31,7 +31,6 @@ pub struct Reply {
 }
 
 impl Reply {
-    /// The envelope's `data` (every v0 answer is `{success, error, data}`), or the raw document when unwrapped.
     pub fn data<T: DeserializeOwned>(&self) -> Option<T> {
         let doc: Value = serde_json::from_str(&self.body).ok()?;
         let inner = match doc.get("success") {
@@ -46,7 +45,6 @@ impl Reply {
     }
 }
 
-/// The catalog identity of a namespace, percent-encoded the way the product encodes it in a route.
 pub fn enc(ns: &str) -> String {
     ns.replace('%', "%25")
         .replace('@', "%40")

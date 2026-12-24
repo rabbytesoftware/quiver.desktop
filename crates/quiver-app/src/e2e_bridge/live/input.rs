@@ -1,5 +1,6 @@
 use super::commands::Reply;
-use super::os_mouse::{self, Target};
+use super::os_mouse;
+use super::target::Target;
 use gpui::{px, size, AnyWindowHandle, AppContext as _, AsyncApp, Keystroke, Modifiers};
 use quiver_ui::inspect;
 
