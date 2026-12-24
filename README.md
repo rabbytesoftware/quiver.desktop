@@ -48,7 +48,7 @@ You need a stable Rust toolchain. On Linux install the GPUI system libraries lis
 | `make dev-local` | Run against a sibling quiver.core checkout (`QUIVER_CORE_DEV_PATH`) |
 | `cargo run -p quiver-app -- --demo` | Run over seeded in-memory data, no daemon (design review, screenshots) |
 | `make build` | Release build of the workspace binaries (no e2e bridge) |
-| `make test` | `cargo test --workspace` |
+| `make test` | `cargo test --workspace` without `WAYLAND_DISPLAY`, so on Linux the windows of tests open on X11 |
 | `make gate` | The PR gate: fmt, clippy `-D warnings`, test, cargo-deny, cargo-audit, machete, dependency direction, file layout |
 | `make package` | Assemble the installer/bundle for this OS in `target/bundle/` |
 | `make test-e2e-box` | End-to-end scenarios against a real quiver.core in the Linux desktop container (Docker) |

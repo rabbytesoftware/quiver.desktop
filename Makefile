@@ -70,7 +70,7 @@ build:
 	@$(CARGO) build --release -p quiver-app
 
 test:
-	@$(CARGO) test --workspace
+	@env -u WAYLAND_DISPLAY $(CARGO) test --workspace
 
 fmt:
 	@$(CARGO) fmt --all
