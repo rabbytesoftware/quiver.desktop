@@ -14,7 +14,7 @@ fn is_successful_update(last_return: Option<&LastReturn>) -> bool {
 
 fn read_update(data: &Value) -> Option<RuntimeUpdate> {
     serde_json::from_value::<RuntimeUpdateDto>(data.clone())
-        .inspect_err(|err| log::warn!("core-store: ignoring a malformed runtime frame: {err}"))
+        .inspect_err(|_| log::warn!("core-store: ignoring a malformed runtime frame"))
         .ok()
         .map(to_runtime_update)
 }
