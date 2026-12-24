@@ -206,7 +206,8 @@ impl Inner {
         &self,
         err: &crate::Error,
     ) {
-        log::error!("entity-stream: seed failed for {ARROW_ENDPOINT}: {err}");
+        let reason = err.without_what_core_said();
+        log::error!("entity-stream: seed failed for {ARROW_ENDPOINT}: {reason}");
         if self.is_disposed() {
             return;
         }

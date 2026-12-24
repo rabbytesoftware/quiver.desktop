@@ -49,7 +49,11 @@ impl CollectionView {
             match result {
                 Ok(()) => view.tell(ToastKind::Success, told(is_followed), cx),
                 Err(error) => {
-                    log::warn!("following {} failed: {error}", view.id);
+                    log::warn!(
+                        "following {} failed: {}",
+                        view.id,
+                        error.without_what_core_said()
+                    );
                     if is_demo {
                         view.flip_demo(!is_followed);
                     }

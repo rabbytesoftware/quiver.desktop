@@ -33,7 +33,10 @@ impl SearchView {
         let read = async move { running_search_settings(api.as_ref()).await };
         spawn_action(cx, &handle, read, |view: &mut Self, settings, cx| {
             view.running_settings = settings
-                .inspect_err(|error| log::warn!("the settings of the search are unknown: {error}"))
+                .inspect_err(|error| {
+                    let reason = error.without_what_core_said();
+                    log::warn!("the settings of the search are unknown: {reason}");
+                })
                 .ok();
             cx.notify();
         });

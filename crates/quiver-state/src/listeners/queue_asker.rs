@@ -33,7 +33,10 @@ impl QueueAsker {
             match self.read().await {
                 Ok(queue) => return Some(queue),
                 Err(_) if !self.host.supports(NewRoute::Downloads) => return None,
-                Err(err) => log::debug!("downloads: the queue could not be read: {err}"),
+                Err(err) => log::debug!(
+                    "downloads: the queue could not be read: {}",
+                    err.without_what_core_said()
+                ),
             }
             backoff.wait().await;
         }
