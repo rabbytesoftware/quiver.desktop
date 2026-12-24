@@ -14,6 +14,7 @@ dirs = "6"
 keyring.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 url.workspace = true
 
@@ -36,7 +37,7 @@ raw-window-handle.workspace = true
 window-vibrancy = "0.8"
 
 [target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = ["Win32_System_LibraryLoader", "Win32_System_Power", "Win32_UI_WindowsAndMessaging"] }
+windows = { workspace = true, features = ["Win32_System_LibraryLoader", "Win32_System_Pipes", "Win32_System_Power", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 tempfile.workspace = true

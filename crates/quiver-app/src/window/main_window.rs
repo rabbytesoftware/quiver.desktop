@@ -65,12 +65,12 @@ pub fn open_main_window(
     Some(main)
 }
 
-pub fn bring_main_forward(cx: &mut App) {
+pub fn bring_main_forward(cx: &mut App) -> bool {
     let Some(&MainWindow(main)) = cx.try_global::<MainWindow>() else {
-        return;
+        return false;
     };
     main.update(cx, |_, window, _| window.activate_window())
-        .ok();
+        .is_ok()
 }
 
 fn dress(
@@ -138,11 +138,15 @@ mod tests {
         arrow
             .update(cx, |_, window, _| window.activate_window())
             .unwrap();
-        cx.update(bring_main_forward);
+        assert!(!cx.update(bring_main_forward));
         assert!(cx.update(|cx| cx.active_window()) == Some(arrow));
 
         cx.update(|cx| cx.set_global(MainWindow(main)));
-        cx.update(bring_main_forward);
+        assert!(cx.update(bring_main_forward));
         assert!(cx.update(|cx| cx.active_window()) == Some(main));
+
+        main.update(cx, |_, window, _| window.remove_window())
+            .unwrap();
+        assert!(!cx.update(bring_main_forward));
     }
 }

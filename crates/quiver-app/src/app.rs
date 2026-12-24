@@ -2,9 +2,11 @@ use std::sync::Arc;
 
 use gpui::{App, Application, Entity};
 use quiver_state::theme::ThemeMode;
+use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::arrow_windows::{host_arrows, OwnWindows, OwnWindowsDeps};
 use crate::demo::route;
+use crate::instance::{come_when_called, Call};
 use crate::model::AppModel;
 use crate::services::system_menu::NativeMenu;
 use crate::services::AppServices;
@@ -14,6 +16,7 @@ pub fn run(
     services: Arc<AppServices>,
     demo: bool,
     seed: Option<fn(&AppModel)>,
+    calls: Option<UnboundedReceiver<Call>>,
 ) {
     let runtime = services.handle().clone();
     let _in_runtime = runtime.enter();
@@ -28,6 +31,9 @@ pub fn run(
                 seed(model.read(cx));
             }
             launch(&model, cx);
+            if let Some(calls) = calls {
+                come_when_called(calls, cx);
+            }
         });
 }
 

@@ -66,7 +66,8 @@ it was removed. Arrow apps now render in a wry **child webview** placed over the
   `QUIVER_RELEASE_ASSET_URL`/`QUIVER_RELEASE_CHECKSUM` and the UI drives them over the Core API
   (`quiver-state::arrow_details`, `settings`). Fetching the sidecar Core binary and resolving
   `core-version.local`/channels happen at BUILD time (`scripts/*.mjs`, Makefile); `xtask` takes that over.
-- No deep links, tray, single-instance or window-state persistence exist in the Tauri app: none ported.
+- No deep links, tray, single-instance or window-state persistence exist in the Tauri app: none ported. Later built:
+  the place of a window, and one Quiver for each data folder (2026-12-24).
 - New crate `quiver-e2e` (bridge protocol/server/client/MCP/scenarios) is outside the prescribed layout:
   the bridge's wire types must be shared by the app (feature `e2e-bridge`) and the test driver.
 
@@ -506,3 +507,30 @@ Supersedes 2026-11-10. From the RFC of the new look:
   that a stream ended: only then is the descriptor back, and a reconnect can't overtake it. Its reader ends without the
   peer, because a Core that hangs never closes its end. An entry is taken out only if its generation is still its own,
   because an id can be used again. A WebSocket over https goes through the TLS of the system, with its trust store.
+
+## 2026-12-24 — One Quiver for each data folder
+
+- Quiver keeps its settings and folders in memory and writes whole files. Two of them on one data folder would put each
+  other's old state back. So a second start brings the first one's window forward and ends with success, before it has
+  read or written anything there. That holds for a development build on the same folder too, and on macOS for one that
+  is forced with `open -n`.
+- What counts is the lock on `instance.lock` in the data folder (`File::try_lock` of the standard library). The system
+  frees it when a process ends, however it ends. The file stays and means nothing by itself, so nothing has to be
+  deleted after a crash.
+- The lock is taken in `main.rs` before anything opens a file there. When it can't be tried at all, on a file system
+  without locks or without the right to write, that isn't "another one is running": it is logged and Quiver starts.
+- The doorbell is how the second one reaches the first: a socket on macOS and Linux, a named pipe on Windows, named
+  after a hash of the folder. It knows one word, and that word can only bring the window forward. The answer comes after
+  the window did, so a Quiver that is ending, whose window is gone, gives none.
+- Without an answer the second one tries the lock and the bell again for 10 seconds. That covers the start after an
+  update of Quiver itself, while the old one is still ending: the new one gets the lock as soon as it is free. After 10
+  seconds it says that Quiver is already running and doesn't answer, and ends with a failure. On Windows that is a
+  message box, because an app without a console has no other place before it has a window.
+- The socket lies in `XDG_RUNTIME_DIR`. Without one it lies in `quiver-<user id>` in the system's folder for temporary
+  files, made for this user alone. A folder there that belongs to somebody else, that others may enter or that is a link
+  isn't used. Then there is no bell, and a second start ends with the message.
+- Names of pipes are shared by the whole computer. Another user could take the name first. Then the first Quiver has no
+  bell, and that user could tell a second start that a window came. Nothing else is said over the pipe.
+- Windows lets a program come forward only if the one in front allows it. The second start is in front, so it gives the
+  right to the process at the other end of the pipe.
+- The demo takes no lock: it keeps nothing. The end-to-end tests have data folders of their own and run side by side.

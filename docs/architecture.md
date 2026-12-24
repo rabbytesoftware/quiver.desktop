@@ -382,6 +382,12 @@ touches a system directly in four places, because each needs a type of wry, muda
 - `embedded/native/linux/` and `embedded/photograph.rs`: GTK, gdkx11 and WebKitGTK.
 - `services/native_menu/`: the system's menu, through muda or GTK.
 
+## One Quiver for each data folder
+
+`main.rs` claims the data folder before anything opens a file in it. `quiver-app/src/instance/` holds the lock
+(`quiver-platform::instance`) and hangs a doorbell. A second start rings it, the first window comes forward, and the
+second one ends. Whatever touches the data folder at a start comes after the claim, a log file too.
+
 ## Windows
 
 `quiver-app/src/window/` opens every window and looks after it. `quiver-platform::placement` holds the arithmetic.
