@@ -27,7 +27,7 @@ const NOTE_TEXT: f32 = 10.5;
 const NOTE_LINE: f32 = 13.0;
 const LIT: f32 = 1.0;
 const DIMMED: f32 = 0.5;
-const DRAGGED: f32 = 0.4;
+pub(crate) const DRAGGED: f32 = 0.4;
 const CARRIED_WIDTH: f32 = 236.0;
 
 #[derive(IntoElement)]

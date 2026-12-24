@@ -1,20 +1,20 @@
 use super::{ArrowRow, DropMark, FolderRow, SidebarList, SidebarRow};
 use crate::library::placement::{Dragged, Landing};
 
-fn last_row_of(arrow: &ArrowRow) -> &str {
-    let last = match arrow.is_folded {
-        true => None,
-        false => arrow.extensions.last(),
-    };
-    &last.unwrap_or(arrow).entry.namespace
+fn after_arrow(arrow: &ArrowRow) -> DropMark {
+    let key = arrow.entry.namespace.clone();
+    match arrow.is_folded || arrow.extensions.is_empty() {
+        true => DropMark::Below(key),
+        false => DropMark::AfterFold(key),
+    }
 }
 
-fn last_row_in(folder: &FolderRow) -> &str {
-    let last = match folder.is_open {
-        true => folder.arrows.last(),
-        false => None,
-    };
-    last.map_or(&folder.id, last_row_of)
+fn after_folder(folder: &FolderRow) -> DropMark {
+    let key = folder.id.clone();
+    match folder.is_open && !folder.arrows.is_empty() {
+        true => DropMark::AfterFold(key),
+        false => DropMark::Below(key),
+    }
 }
 
 impl SidebarRow {
@@ -25,10 +25,10 @@ impl SidebarRow {
         }
     }
 
-    fn last_row(&self) -> &str {
+    fn mark_after(&self) -> DropMark {
         match self {
-            Self::Arrow(arrow) => last_row_of(arrow),
-            Self::Folder(folder) => last_row_in(folder),
+            Self::Arrow(arrow) => after_arrow(arrow),
+            Self::Folder(folder) => after_folder(folder),
         }
     }
 }
@@ -83,27 +83,24 @@ impl SidebarList {
                 is_there.then(|| DropMark::Into(id.clone()))
             }
             Landing::Before(over) => {
-                self.last_row_beside(dragged, over)?;
+                self.mark_after(dragged, over)?;
                 Some(DropMark::Above(over.clone()))
             }
-            Landing::After(over) => {
-                let last = self.last_row_beside(dragged, over)?;
-                Some(DropMark::Below(last.to_owned()))
-            }
+            Landing::After(over) => self.mark_after(dragged, over),
         }
     }
 
-    fn last_row_beside(
+    fn mark_after(
         &self,
         dragged: &Dragged,
         over: &str,
-    ) -> Option<&str> {
+    ) -> Option<DropMark> {
         if let Some(row) = self.top_row(over) {
-            return Some(row.last_row());
+            return Some(row.mark_after());
         }
         match dragged {
             Dragged::Folder(_) => None,
-            Dragged::Arrow(_) => self.foldered_row(over).map(last_row_of),
+            Dragged::Arrow(_) => self.foldered_row(over).map(after_arrow),
         }
     }
 }
@@ -166,14 +163,19 @@ mod tests {
         Some(DropMark::Below(row.into()))
     }
 
+    fn after_fold(row: &str) -> Option<DropMark> {
+        Some(DropMark::AfterFold(row.into()))
+    }
+
     #[test]
     fn the_mark_is_after_everything_a_row_holds() {
         let dragged = Dragged::Arrow("new".into());
         for (landing, expected) in [
             (Landing::End, Some(DropMark::AfterTheRows)),
             (Landing::Before("app".into()), above("app")),
-            (Landing::After("app".into()), below("x")),
-            (Landing::After("open".into()), below("z")),
+            (Landing::After("app".into()), after_fold("app")),
+            (Landing::After("open".into()), after_fold("open")),
+            (Landing::After("b".into()), after_fold("b")),
             (Landing::After("closed".into()), below("closed")),
             (Landing::After("empty".into()), below("empty")),
             (Landing::After("folded".into()), below("folded")),

@@ -4,8 +4,8 @@ use super::arrows_state::ArrowsState;
 use super::catalog_status::CatalogStatus;
 use crate::domain::{ArrowEntry, ArrowState, RuntimeUpdate};
 use crate::library::rows::row_named;
-use crate::namespace::is_row_of;
 use crate::namespace::name_in;
+use crate::namespace::{is_row_of, is_same_arrow};
 use crate::observable::Store;
 use crate::persistence::ArrowCatalogRecord;
 
@@ -36,6 +36,20 @@ impl ArrowStore {
         namespace: &str,
     ) -> Option<ArrowEntry> {
         self.store.read(|s| s.arrows.get(namespace).cloned())
+    }
+
+    pub fn row_in_any_case(
+        &self,
+        namespace: &str,
+    ) -> Option<ArrowEntry> {
+        self.store.read(|s| {
+            let same = || {
+                s.arrows
+                    .values()
+                    .find(|row| is_same_arrow(&row.namespace, namespace))
+            };
+            s.arrows.get(namespace).or_else(same).cloned()
+        })
     }
 
     pub fn row_named(

@@ -10,6 +10,7 @@ const ROW_BORDER: f32 = 1.0;
 const INSET_IN_A_ROW: f32 = INSET - ROW_MARGIN_X - ROW_BORDER;
 const ABOVE_A_ROW: f32 = -(LIFT + ROW_MARGIN_Y + ROW_BORDER);
 const BELOW_A_ROW: f32 = ABOVE_A_ROW + TreeRow::PITCH;
+const BETWEEN_ROWS: f32 = -LIFT;
 const IN_THE_TAIL: f32 = 6.0;
 const THICKNESS: f32 = 2.0;
 const DOT: f32 = 4.0;
@@ -32,6 +33,13 @@ impl DropLine {
         Self {
             top: BELOW_A_ROW,
             inset: INSET_IN_A_ROW,
+        }
+    }
+
+    pub fn between_rows() -> Self {
+        Self {
+            top: BETWEEN_ROWS,
+            inset: INSET,
         }
     }
 

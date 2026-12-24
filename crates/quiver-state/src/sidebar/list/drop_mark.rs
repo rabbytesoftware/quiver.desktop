@@ -2,6 +2,7 @@
 pub enum DropMark {
     Above(String),
     Below(String),
+    AfterFold(String),
     Into(String),
     AfterTheRows,
 }

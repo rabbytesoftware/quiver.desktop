@@ -37,6 +37,14 @@ pub fn is_row_of(
     row == route || (!route.contains('@') && bare_namespace(row) == route)
 }
 
+pub fn is_same_arrow(
+    one: &str,
+    other: &str,
+) -> bool {
+    bare_namespace(one).eq_ignore_ascii_case(bare_namespace(other))
+        && selector_of(one) == selector_of(other)
+}
+
 pub fn at_version(
     ns: &str,
     version: &str,
@@ -104,6 +112,20 @@ pub fn owner_of(namespace: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn capitals_count_in_a_version_only() {
+        const ROW: &str = "github.com/acme/game@Beta";
+        for (other, expected) in [
+            ("github.com/acme/game@Beta", true),
+            ("GitHub.com/Acme/Game@Beta", true),
+            ("github.com/acme/game@beta", false),
+            ("github.com/acme/game", false),
+            ("github.com/acme/games@Beta", false),
+        ] {
+            assert_eq!(is_same_arrow(ROW, other), expected, "{other}");
+        }
+    }
 
     #[test]
     fn the_name_is_the_last_part_without_the_selector() {
