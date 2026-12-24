@@ -78,3 +78,34 @@ pub(in crate::views::search) fn sources(
     let button = WordButton::new("search.sources", words, open).mono();
     Some(div().mt(px(SOURCES_ABOVE)).flex().child(button))
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+    use quiver_state::search::{SearchPath, SortKey};
+
+    use crate::views::search::tests::show;
+    use crate::views::showing::{app_of_the_boards, click};
+
+    #[gpui::test]
+    fn a_sort_is_chosen_with_one_press(cx: &mut TestAppContext) {
+        let app = app_of_the_boards(cx);
+        let (view, window) = show(&app, SearchPath::everything("server"), cx);
+        for (button, sort) in [
+            ("search.sort.stars", SortKey::Stars),
+            ("search.sort.name", SortKey::Name),
+            ("search.sort.relevance", SortKey::Relevance),
+        ] {
+            click(window, button);
+            assert_eq!(view.read_with(window, |view, _| view.sort), sort);
+        }
+    }
+
+    #[gpui::test]
+    fn the_line_of_the_sources_opens_what_the_search_did(cx: &mut TestAppContext) {
+        let app = app_of_the_boards(cx);
+        let (view, window) = show(&app, SearchPath::everything("rust"), cx);
+        click(window, "search.sources");
+        assert!(view.read_with(window, |view, _| view.is_inspector_open));
+    }
+}

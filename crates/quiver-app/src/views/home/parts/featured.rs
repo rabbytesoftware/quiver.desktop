@@ -154,3 +154,55 @@ fn icon(action: &Action) -> Option<IconName> {
         Action::Run(_) => None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+    use quiver_state::core_api::Method;
+    use serde_json::json;
+
+    use crate::views::home::HomeView;
+    use crate::views::showing::{click, show};
+    use crate::views::starting::testing::core_app;
+
+    #[gpui::test]
+    async fn both_buttons_of_the_large_card_ask_core(cx: &mut TestAppContext) {
+        const FEATURED: &str = "github.com%2Faetherforge%2Fterraria-server%40v1";
+        let (app, core) = core_app(cx);
+        app.read_with(cx, |app, _| crate::demo::seed(app));
+        let paths = [
+            format!("/v0/arrow/{FEATURED}"),
+            format!("/v0/runtime/{FEATURED}/install"),
+        ];
+        for path in &paths {
+            core.route_status(Method::Post, path, 202, None);
+        }
+        let host = app.read_with(cx, |app, _| app.services.host.platform());
+        let platform = host.unwrap_or_default();
+        let detail = json!({
+            "namespace": "github.com/aetherforge/terraria-server@v1", "name": "Terraria Server",
+            "description": "", "state": "absent", "user_installed": false
+        });
+        core.route(Method::Get, &paths[0], detail);
+        let manifest = json!({
+            "namespace": "github.com/aetherforge/terraria-server", "name": "Terraria Server",
+            "tags": null, "variables": [], "manifest": {},
+            "targets": { platform: {
+                "requirements": {"cpu_cores": 1, "memory_gb": 1, "disk_gb": 1}, "methods": null,
+                "lifecycle": {"install": [], "update": [], "execute": [], "stop": [], "uninstall": []}
+            }}
+        });
+        core.route(
+            Method::Get,
+            &format!("/v0/arrow/{FEATURED}/manifest"),
+            manifest,
+        );
+        let shown = app.clone();
+        let (_, window) = show(cx, |cx| HomeView::new(shown, cx));
+        let buttons = ["home.featured.add-to-library", "home.featured.install"];
+        for (button, path) in buttons.into_iter().zip(&paths) {
+            click(window, button);
+            core.wait_call(Method::Post, path).await;
+        }
+    }
+}

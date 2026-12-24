@@ -82,3 +82,31 @@ fn follow_button(
         .child(reported)
         .on_click(cx.listener(move |view, _, _, cx| view.set_followed(!is_followed, cx)))
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+    use quiver_state::core_api::Method;
+
+    use crate::views::collection::tests::GAMES;
+    use crate::views::collection::CollectionView;
+    use crate::views::showing::{click, show};
+    use crate::views::starting::testing::{core_app, wait_for};
+
+    #[gpui::test]
+    async fn follow_flips_and_says_so(cx: &mut TestAppContext) {
+        let (app, core) = core_app(cx);
+        let shown = app.clone();
+        let (view, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
+        let follow = "/v0/collection/github.com%2Frabbyte%2Fgame-servers/follow";
+        core.route_status(Method::Delete, follow, 204, None);
+        click(window, "collection.follow");
+        wait_for(&app, window, |app| app.toast().is_some()).await;
+        let toast = app.read_with(window, |app, _| app.toast());
+        assert_eq!(toast, Some("Unfollowed Game Servers".into()));
+        let is_followed = view.read_with(window, |view, _| {
+            view.detail.snapshot().data.map(|read| read.item.followed)
+        });
+        assert_eq!(is_followed, Some(false));
+    }
+}

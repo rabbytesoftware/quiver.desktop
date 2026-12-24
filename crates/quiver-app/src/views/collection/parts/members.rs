@@ -56,3 +56,28 @@ fn unresolved(
         queries.invalidate(&key);
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+
+    use crate::views::collection::tests::GAMES;
+    use crate::views::collection::CollectionView;
+    use crate::views::showing::{app_of_the_boards, is_shown, show};
+
+    #[gpui::test]
+    fn a_member_that_did_not_resolve_keeps_its_place_among_the_cards(cx: &mut TestAppContext) {
+        let app = app_of_the_boards(cx);
+        let shown = app.clone();
+        let (_, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
+        for cell in [
+            "collection.tile.github.com/rabbyte/minecraft",
+            "collection.unresolved.github.com/rabbyte/ark-survival",
+        ] {
+            let is_there = is_shown(window, cell)
+                || is_shown(window, &format!("{cell}@v1.21.4"))
+                || is_shown(window, &format!("{cell}@v3.1.0"));
+            assert!(is_there, "{cell}");
+        }
+    }
+}

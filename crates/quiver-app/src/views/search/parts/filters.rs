@@ -105,3 +105,28 @@ fn clear(
     let corner = div().absolute().right_0().top(px(CLEAR_TOP));
     Some(corner.child(button.underlined()))
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{TestAppContext, VisualTestContext};
+    use quiver_state::search::SearchPath;
+
+    use crate::views::search::tests::show;
+    use crate::views::showing::{app_of_the_boards, click, is_shown};
+
+    #[gpui::test]
+    fn a_tag_narrows_the_answer_and_clear_brings_it_back(cx: &mut TestAppContext) {
+        let app = app_of_the_boards(cx);
+        let (view, window) = show(&app, SearchPath::everything("server"), cx);
+        let count =
+            |window: &mut VisualTestContext| view.read_with(window, |view, _| view.results.count);
+        let whole = count(window);
+        let host = "search.facet.host.github.com";
+        assert!(!is_shown(window, "search.facets.clear"));
+        click(window, "search.facet.tag.java");
+        assert!(count(window) < whole);
+        assert!(is_shown(window, host));
+        click(window, "search.facets.clear");
+        assert_eq!(count(window), whole);
+    }
+}
