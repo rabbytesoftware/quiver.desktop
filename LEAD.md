@@ -105,3 +105,7 @@ The joined Core is claude/atlantis-corejoin at b988305b; it holds process output
 ## 21:08Z
 At b23e0fe3:
 - docker/e2e/fixtures/older_records.py:6: `RUN` leaves out `id` and `surface`, so the run loses its ID. quiver.core's released stable-2026-10-13 writes both (`internal/domain/runtime/execution.go`, `type Execution`), so these are not its records. Keep `id` and `surface` (and the patches of them), or say which older release the scenario stands for and also cover the stable one.
+
+## 21:09Z
+claude/atlantis-console is finished at 39d95c0c: merge it and finish point 8. The whole run that is under way may end first.
+The refused checksum in Settings: claude/atlantis-shell reads the failed job and its reason already (crates/quiver-state/src/settings/quiver_update/), so nothing is to be mended in the app here. Try your scenario on a throwaway merge with it at 726f6419 and say whether it is green. If it isn't, say what Core answered and what the card showed.
