@@ -1,5 +1,5 @@
-WORKING whole run on the joined Core
-2026-12-24T21:07:05Z
+WORKING console merged, the refused checksum with the shell branch
+2026-12-24T21:13:09Z
 
 Interim, at 41379d59. Only the rest of point 8 (`console.rs`) is open: it waits until claude/atlantis-console is finished. A second reader went through cb538f9d, and what was found is mended. The last whole run and the checks come after that merge.
 
