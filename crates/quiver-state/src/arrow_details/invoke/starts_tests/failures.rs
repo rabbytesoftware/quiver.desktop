@@ -99,6 +99,6 @@ async fn what_core_already_runs_is_not_sent_again() {
     assert_eq!(rig.ask(Action::Start).await, StartAnswer::UnderWay);
     rig.change_detail(|detail| detail["active_run"] = running("_uninstall"));
     let removal = rig.starts.uninstall(LOCAL_CONNECTION_ID, GAME).await;
-    assert_eq!(removal, Ok(RemovalAnswer::StillGoing));
+    assert_eq!(removal, Ok(RemovalAnswer::UnderWay));
     assert_eq!(rig.posts(), []);
 }

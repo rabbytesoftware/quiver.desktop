@@ -42,7 +42,9 @@ impl TryFailure {
             Ok(RemovalAnswer::Refused(message) | RemovalAnswer::ExtensionStays { message, .. }) => {
                 Some(Self::Refused(message.clone()))
             }
-            Ok(RemovalAnswer::Started | RemovalAnswer::StillGoing) => None,
+            Ok(RemovalAnswer::Started | RemovalAnswer::UnderWay | RemovalAnswer::StillGoing) => {
+                None
+            }
         }
     }
 
@@ -130,6 +132,7 @@ mod tests {
                 said(),
             ),
             (Ok(RemovalAnswer::Started), None),
+            (Ok(RemovalAnswer::UnderWay), None),
             (Ok(RemovalAnswer::StillGoing), None),
         ] {
             assert_eq!(TryFailure::of_removal(&answer), expected, "{answer:?}");

@@ -180,8 +180,8 @@ these needs the person, it answers with a `StartAnswer` and has sent nothing. Th
 answer in the `StartRequest`. Restart asks before it stops anything, and gives up when the stop fails or takes more
 than five minutes.
 
-The same start, uninstall or removal is never sent twice at once. A second start answers `UnderWay`, as does a start of
-a method that the arrow already runs. A second uninstall answers `StillGoing`.
+The same start, uninstall or removal is never sent twice at once. A second start or uninstall answers `UnderWay`, as
+does one of a method that the arrow already runs.
 
 `Starts::tries` keeps the last failure of each arrow on each host: what was tried, and Core's message, the platform, the
 fields that don't fit or the release that wasn't found. A new try, a success or closing it clears it. An uninstall that

@@ -129,7 +129,7 @@ impl Starts {
         let api = self.pinned_to(host).await?;
         let detail = fetch_arrow_detail(api.as_ref(), namespace).await?;
         if Tried::Uninstall.is_running_in(&detail) {
-            return Ok(RemovalAnswer::StillGoing);
+            return Ok(RemovalAnswer::UnderWay);
         }
         let until = Instant::now() + self.limits.to_end;
         let variables = self.values_to_end(host, &detail, until).await;
@@ -148,7 +148,7 @@ impl Starts {
     ) -> Result<RemovalAnswer> {
         self.still_on(host)?;
         let Some(turn) = self.tries.begin(host, namespace, Tried::Uninstall) else {
-            return Ok(RemovalAnswer::StillGoing);
+            return Ok(RemovalAnswer::UnderWay);
         };
         let answer = self.remove(host, namespace).await;
         turn.end(TryFailure::of_removal(&answer));
