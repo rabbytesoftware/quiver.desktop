@@ -50,3 +50,11 @@ From one review of 1bf5ae31; 1 to 7 are mended, the rules review is still being 
 9. Linux, gtk_alert.rs:133-139: `MODAL` without a group of its own grabs every window of the GTK thread, so while one arrow asks something the page of another arrow takes no click and no key. Give each dialog a `gtk::WindowGroup` of its own, or leave `MODAL` out now that the shield is there. Try it with two arrows that each show a notice.
 10. shell/mod.rs:136 with model/toasts/mod.rs:40: a window that is covered goes on drawing on Windows and on Linux with a compositor, so "Couldn't save x" runs out behind an arrow window. Its time runs only while the main window is the active one. Test with an inactive window.
 Not here: the Enter that answers a question opens it again, because GPUI clicks when the key is released (installed_alert.rs:37-47). claude/atlantis-motion mends that for every control: a click by keyboard needs its key to go down there. Leave it.
+
+## 19:12Z
+The rules review of 1bf5ae31 is read; with 8 to 10 this is all of it. It found 8 and 10 too, and nothing that wouldn't build on macOS or Windows.
+To 8: keys typed into an arrow page's own X window never reach GPUI, so a click on the shield also hands the focus back to the dialog. Test the part of GPUI without a screen, with a stand-in alert: Tab, Enter as press and release, and a shortcut do nothing behind an open question.
+11. linux/x_server.rs: `LONGEST_CLASS` is also the length that is read for `_NET_WM_PID`; give the two names of their own.
+12. quiver-ui's open_questions.rs is tested only from quiver-app (views/alert_in_hand.rs): put a test beside it.
+13. docs/decision-log.md says that a toast waits until somebody can see it, and that keys still reach the window: both follow what 8 and 10 change.
+Then FINISHED with the new hash.
