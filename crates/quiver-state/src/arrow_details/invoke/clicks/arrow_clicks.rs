@@ -102,6 +102,23 @@ mod tests {
     }
 
     #[test]
+    fn a_run_that_is_giving_up_is_not_joined_either() {
+        let mut clicks = ArrowClicks::default();
+        let request = StartRequest::new("local", "game@stable", Action::Start);
+        let first = clicks.begin_or_join_start(&request, |later| {
+            let work = async move {
+                later.given_up().await;
+                std::future::pending().await
+            };
+            work.boxed()
+        });
+        let _stop = click(&mut clicks, Action::Stop, false);
+        assert_eq!(first.clone().now_or_never(), None);
+        let third = click(&mut clicks, Action::Start, false);
+        assert!(!first.ptr_eq(&third));
+    }
+
+    #[test]
     fn a_run_that_was_sent_before_a_stop_is_not_the_one_clicked_after_it() {
         let mut clicks = ArrowClicks::default();
         let first = click(&mut clicks, Action::Start, true);
