@@ -20,6 +20,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use gpui::{App, Window};
+use quiver_platform::{DialogWords, PageSpeaker};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
 use super::{HelperArgs, HelperLauncher, HelperLink};
@@ -49,6 +50,7 @@ pub struct EmbeddedPages {
     parent: ParentSlot,
     next_id: AtomicU64,
     asks: Asks,
+    words: Mutex<DialogWords>,
     asked: Mutex<Option<UnboundedReceiver<PageAsk>>>,
     #[cfg(target_os = "linux")]
     look: Mutex<PageLook>,
@@ -65,6 +67,7 @@ impl EmbeddedPages {
             parent: Arc::default(),
             next_id: AtomicU64::new(1),
             asks,
+            words: Mutex::default(),
             asked: Mutex::new(Some(asked)),
             #[cfg(target_os = "linux")]
             look: Mutex::default(),
@@ -100,6 +103,13 @@ impl EmbeddedPages {
         if let Some(asked) = asked {
             asks::answer(asked, cx);
         }
+    }
+
+    pub fn word_dialogs(
+        &self,
+        words: DialogWords,
+    ) {
+        *self.words.lock().unwrap_or_else(PoisonError::into_inner) = words;
     }
 
     pub fn wear(
@@ -200,6 +210,14 @@ impl HelperLauncher for EmbeddedPages {
             id: self.next_id.fetch_add(1, Ordering::Relaxed),
             url: args.url.clone(),
             home: args.home.clone(),
+            speaker: PageSpeaker {
+                name: args.title.clone(),
+                words: self
+                    .words
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone(),
+            },
             events,
             asks: self.asks.clone(),
             thread: self.page_thread()?,

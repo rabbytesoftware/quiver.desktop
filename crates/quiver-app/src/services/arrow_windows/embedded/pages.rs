@@ -62,6 +62,7 @@ impl Pages {
         main: Option<&ParentHandle>,
     ) {
         let (id, events) = (work.id, work.events.clone());
+        let name = work.speaker.name.clone();
         let outcome = match opened(work, main, self.look) {
             Ok(page) => {
                 let open = OpenPage {
@@ -74,7 +75,7 @@ impl Pages {
                 WindowToHost::Ready
             }
             Err(error) => {
-                log::error!("could not open the arrow app's page: {error}");
+                log::error!("could not open the page of {name}: {error}");
                 WindowToHost::Failed
             }
         };
@@ -140,6 +141,7 @@ fn opened(
 mod tests {
     use std::sync::Arc;
 
+    use quiver_platform::PageSpeaker;
     use tokio::sync::mpsc::unbounded_channel;
 
     use super::*;
@@ -160,6 +162,7 @@ mod tests {
             id: 7,
             url: "arrow-app://ab.localhost/".to_owned(),
             home: PageHome::MainWindow,
+            speaker: PageSpeaker::default(),
             events,
             asks: unbounded_channel().0,
             thread: Arc::new(FakeThread::new().0),

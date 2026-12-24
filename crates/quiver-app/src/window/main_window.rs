@@ -2,6 +2,8 @@ use std::sync::Arc;
 
 use gpui::{AnyWindowHandle, App, AppContext as _, Global};
 use quiver_platform::window::MAIN_WINDOW;
+use quiver_platform::DialogWords;
+use quiver_state::i18n::en::arrowapp;
 use quiver_ui::{install, QuiverTheme};
 
 use super::closing::{close_all_but, forget_closed, quitting, remember_all};
@@ -74,9 +76,18 @@ fn dress(
     pages: Arc<EmbeddedPages>,
     cx: &mut App,
 ) {
+    pages.word_dialogs(dialog_words(cx));
     pages.wear(page_look::look(cx));
     cx.observe_global::<QuiverTheme>(move |cx| pages.wear(page_look::look(cx)))
         .detach();
+}
+
+fn dialog_words(cx: &App) -> DialogWords {
+    let app = app_model(cx).read(cx);
+    DialogWords {
+        agree: app.t(arrowapp::DIALOG_AGREE),
+        cancel: app.t(arrowapp::DIALOG_CANCEL),
+    }
 }
 
 fn end_with(

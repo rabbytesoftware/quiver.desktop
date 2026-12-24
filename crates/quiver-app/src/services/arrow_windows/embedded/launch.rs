@@ -47,6 +47,7 @@ async fn relay(
 mod tests {
     use std::future::pending;
 
+    use quiver_platform::PageSpeaker;
     use tokio::sync::oneshot;
 
     use super::*;
@@ -62,6 +63,7 @@ mod tests {
             id: 7,
             url: "arrow-app://ab.localhost/".to_owned(),
             home: PageHome::MainWindow,
+            speaker: PageSpeaker::default(),
             events,
             asks: unbounded_channel().0,
             thread: Arc::new(thread),

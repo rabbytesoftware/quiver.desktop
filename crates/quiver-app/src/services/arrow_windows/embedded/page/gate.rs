@@ -3,6 +3,8 @@ use std::time::Instant;
 use gpui::AnyWindowHandle;
 use quiver_arrow_host::{ProtocolRequest, WindowToHost};
 use quiver_platform::links::{LinkRule, LinkTarget};
+#[cfg(target_os = "macos")]
+use quiver_platform::PageSpeaker;
 use wry::http::Request;
 
 use super::link_pace::LinkPace;
@@ -102,6 +104,11 @@ impl PageGate {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    pub fn speaker(&self) -> PageSpeaker {
+        self.work.speaker.clone()
+    }
+
     pub fn has_drawn(&self) {
         self.work.thread.post(PageJob::Draw(self.work.id));
     }
@@ -158,6 +165,7 @@ mod tests {
     use std::sync::Arc;
 
     use quiver_arrow_host::Headers;
+    use quiver_platform::PageSpeaker;
     use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
     use super::*;
@@ -183,6 +191,7 @@ mod tests {
                 id: ID,
                 url: PAGE.to_owned(),
                 home: PageHome::MainWindow,
+                speaker: PageSpeaker::default(),
                 events: sent,
                 asks,
                 thread: Arc::new(thread),

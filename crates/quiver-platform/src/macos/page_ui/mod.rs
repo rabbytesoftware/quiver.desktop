@@ -1,10 +1,9 @@
 mod dialog_answer;
 mod dialog_pace;
+mod dialog_text;
 mod dialogs;
 mod open_dialog;
 mod ui_listener;
-
-use std::rc::Rc;
 
 use block2::DynBlock;
 use objc2::rc::Retained;
@@ -13,6 +12,8 @@ use objc2::{define_class, msg_send, DefinedClass as _, MainThreadOnly};
 use objc2_foundation::{NSObject, NSObjectProtocol, NSString};
 use objc2_web_kit::{WKFrameInfo, WKUIDelegate, WKWebView};
 
+use crate::PageSpeaker;
+use dialogs::Dialogs;
 use ui_listener::UiListener;
 
 pub type WatchingUi = Retained<PageUi>;
@@ -72,13 +73,14 @@ define_class!(
 impl PageUi {
     pub fn on(
         view: &WKWebView,
+        speaker: PageSpeaker,
         closed: impl Fn() + 'static,
     ) -> Option<WatchingUi> {
         let inner = unsafe { view.UIDelegate() }?;
         let watch = Self::alloc(view.mtm()).set_ivars(UiListener {
             inner,
             closed: Box::new(closed),
-            dialogs: Rc::default(),
+            dialogs: Dialogs::of(speaker),
         });
         let watch: Retained<Self> = unsafe { msg_send![super(watch), init] };
         unsafe { view.setUIDelegate(Some(ProtocolObject::from_ref(&*watch))) };

@@ -41,7 +41,8 @@ impl NativePage {
         holder.fill_with(&web);
         let loading = gate.clone();
         let load = LoadWatch::on(&web, move || loading.has_drawn());
-        let ui = PageUi::on(&web, move || gate.has_closed());
+        let speaker = gate.speaker();
+        let ui = PageUi::on(&web, speaker, move || gate.has_closed());
         let page = Self {
             view,
             holder,

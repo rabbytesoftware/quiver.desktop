@@ -1,6 +1,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 mod colour;
+mod dialog_words;
 mod error;
 pub mod fdlimit;
 pub mod links;
@@ -9,6 +10,7 @@ pub mod linux;
 #[cfg(target_os = "macos")]
 pub mod macos;
 pub mod menu;
+mod page_speaker;
 pub mod paths;
 pub mod placement;
 mod platform_key;
@@ -20,8 +22,10 @@ pub mod window;
 pub mod windows;
 
 pub use colour::Colour;
+pub use dialog_words::DialogWords;
 pub use error::{Error, Result};
 pub use menu::{macos_menu, MenuAction, MenuItemSpec, MenuSpec, SubmenuSpec};
+pub use page_speaker::PageSpeaker;
 pub use paths::{AppPaths, PathEnv, APP_IDENTIFIER};
 pub use platform_key::{go_platform, platform_key};
 pub use secrets::{KeyringStore, MemorySecretStore, SecretStore, KEYRING_SERVICE};

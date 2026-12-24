@@ -11,27 +11,37 @@ use objc2_web_kit::WKWebView;
 
 use super::dialog_answer::DialogAnswer;
 use super::dialog_pace::DialogPace;
+use super::dialog_text::{body_of, headline_of};
 use super::open_dialog::OpenDialog;
+use crate::PageSpeaker;
 
-const AGREE: &str = "OK";
-const CANCEL: &str = "Cancel";
+const ESCAPE: &str = "\u{1b}";
 const FIELD: NSRect = NSRect::new(NSPoint::ZERO, NSSize::new(260.0, 24.0));
 
-#[derive(Default)]
 pub(super) struct Dialogs {
+    speaker: PageSpeaker,
     pace: RefCell<DialogPace>,
     open: RefCell<Option<OpenDialog>>,
     are_over: Cell<bool>,
 }
 
 impl Dialogs {
+    pub fn of(speaker: PageSpeaker) -> Rc<Self> {
+        Rc::new(Self {
+            speaker,
+            pace: RefCell::default(),
+            open: RefCell::default(),
+            are_over: Cell::default(),
+        })
+    }
+
     pub fn tell(
         self: &Rc<Self>,
         view: &WKWebView,
         text: &NSString,
         done: impl FnOnce() + 'static,
     ) {
-        self.show(telling(view, text), view, move |_| done());
+        self.show(self.telling(view, text), view, move |_| done());
     }
 
     pub fn confirm(
@@ -40,7 +50,7 @@ impl Dialogs {
         text: &NSString,
         done: impl FnOnce(bool) + 'static,
     ) {
-        self.show(asking(view, text), view, done);
+        self.show(self.asking(view, text), view, done);
     }
 
     pub fn ask(
@@ -50,12 +60,14 @@ impl Dialogs {
         proposed: Option<&NSString>,
         done: impl FnOnce(Option<Retained<NSString>>) + 'static,
     ) {
-        let alert = asking(view, text);
+        let alert = self.asking(view, text);
         let field = NSTextField::initWithFrame(NSTextField::alloc(view.mtm()), FIELD);
         if let Some(proposed) = proposed {
             field.setStringValue(proposed);
         }
         alert.setAccessoryView(Some(&field));
+        alert.layout();
+        alert.window().setInitialFirstResponder(Some(&field));
         self.show(alert, view, move |agreed| {
             done(agreed.then(|| field.stringValue()));
         });
@@ -64,6 +76,29 @@ impl Dialogs {
     pub fn end(&self) {
         self.are_over.set(true);
         drop(self.open.take());
+    }
+
+    fn telling(
+        &self,
+        view: &WKWebView,
+        text: &NSString,
+    ) -> Retained<NSAlert> {
+        let alert = NSAlert::new(view.mtm());
+        alert.setMessageText(&NSString::from_str(&headline_of(&self.speaker.name)));
+        alert.setInformativeText(&NSString::from_str(&body_of(&text.to_string())));
+        alert.addButtonWithTitle(&NSString::from_str(&self.speaker.words.agree));
+        alert
+    }
+
+    fn asking(
+        &self,
+        view: &WKWebView,
+        text: &NSString,
+    ) -> Retained<NSAlert> {
+        let alert = self.telling(view, text);
+        let cancel = alert.addButtonWithTitle(&NSString::from_str(&self.speaker.words.cancel));
+        cancel.setKeyEquivalent(&NSString::from_str(ESCAPE));
+        alert
     }
 
     fn show(
@@ -98,23 +133,4 @@ impl Dialogs {
         });
         alert.beginSheetModalForWindow_completionHandler(&parent, Some(&ended));
     }
-}
-
-fn telling(
-    view: &WKWebView,
-    text: &NSString,
-) -> Retained<NSAlert> {
-    let alert = NSAlert::new(view.mtm());
-    alert.setMessageText(text);
-    alert.addButtonWithTitle(&NSString::from_str(AGREE));
-    alert
-}
-
-fn asking(
-    view: &WKWebView,
-    text: &NSString,
-) -> Retained<NSAlert> {
-    let alert = telling(view, text);
-    alert.addButtonWithTitle(&NSString::from_str(CANCEL));
-    alert
 }

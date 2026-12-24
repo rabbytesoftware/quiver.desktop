@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use quiver_arrow_host::WindowToHost;
+use quiver_platform::PageSpeaker;
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::PageHome;
@@ -12,6 +13,7 @@ pub(in super::super) struct PageWork {
     pub id: u64,
     pub url: String,
     pub home: PageHome,
+    pub speaker: PageSpeaker,
     pub events: UnboundedSender<WindowToHost>,
     pub asks: Asks,
     pub thread: Arc<dyn PageThread>,
