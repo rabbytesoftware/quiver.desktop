@@ -105,3 +105,18 @@ The scenario of the refused checksum in claude/atlantis-e2e is what found 14; it
 
 ## 20:04Z
 To 19: claude/atlantis-page is at 14b0c187 now, and the files for a job's reason moved a little (arrow_details/run_failure.rs, arrow_details/job_failure/). Take them from there, unchanged.
+
+## 20:18Z
+From the review of adedb61f. 15, 16, 18, 20 to 23 hold; what is left is all about when what the card knows was read, and what ends a reason. Before you mend them one by one, look whether one place can hold it: what was read of the row with the number of the read, and one function that says from that, the queue and the last request what the card shows. Paths under crates/.
+24. quiver-state/src/settings/quiver_update/update_card.rs `show` with quiver-app/src/views/settings/core/updates.rs `read_detail`: a detail that couldn't be read is never read again. `last_run_for` is set before the answer, and a rolling tag has the same state and version before and after an update, so after Core's restart the old commit stays and a build that is installed is offered again. A failed read isn't remembered, and it is read again when the connection is back. Test: a detail that fails, then Core back.
+25. failed_update.rs `is_over`, `!row.is_behind`: Core also has nothing left to offer when the update can't be done, because the release has no manifest or was withdrawn; the job is failed, `available` is empty, and the reason is never shown. That nothing is offered means "updated since" only when the installed commit changed after the job, or `installed_at` is later than its end. Test: a failed job, `available: null`, the same commit.
+26. update_card.rs `update_error`, `check_error`, and mod.rs `problem`: an earlier refusal or check error stays, with its Retry, under a later update that worked or failed from somewhere else, and hides that job's reason. Both go when a newer job of the row appears, when the row is updating, or when its version or commit changes.
+27. (18) With no job of the row and a failed last run, that run's reason shows under the new update between `Sent` and the first word of the queue. It goes once the request was taken.
+28. A failure the person closed comes back when finished jobs are cleared from the queue, told from the last run. Closed stays closed for that run.
+29. release.rs `is_same_as`: when both commits are known they decide, for a tag with a number too, since a tag can be moved. The same in `is_over`: a target without a commit is reached only by 25's evidence.
+30. `card.available` stays after an update that worked, so a rolling tag shows "Ahead" until the next check when the job installed a newer build than the check had found. It goes with the change of the commit.
+31. After a check that finds nothing the row is read again, so that "up to date" never stands above an old failure.
+32. `read_detail`: two reads can answer out of order, and the older one puts the old state back. Only the answer of the newest read counts.
+33. failed_jobs.rs `read_job_of` clones the whole list of arrows for each part at each message of the downloads. It looks up the one row.
+34. STATUS.md says that a failed dependency is named without its reason on this branch until quiver-state/src/listeners/last_returns.rs comes with the join.
+Each with a test that fails without it. Then FINISHED with the hash.
