@@ -136,6 +136,8 @@ async fn a_command_shows_what_it_said_and_a_clean_exit_adds_nothing(
         json!({"prefix": LINE, "state_contains": "log:", "label_contains": "quiver list"}),
     )
     .await;
+    app.matching(json!({"id": "console.output", "state_contains": " 0 running"}))
+        .await;
     let rows = app.with_prefix(LINE).await;
     assert!(rows.iter().all(|row| row.state != "note:error"));
 }

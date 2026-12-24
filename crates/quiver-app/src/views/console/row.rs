@@ -25,7 +25,8 @@ impl ConsoleDock {
         self.log.follow(&self.controller.state);
         self.hold_what_was_pressed(cx);
         let state = &self.controller.state;
-        let count = format!("{} lines", state.entries.len());
+        let (lines, running) = (state.entries.len(), self.controller.running());
+        let count = format!("{lines} lines, {running} running");
         let lines = match state.support {
             Support::Unsupported => self.no_console(cx),
             Support::Unknown | Support::Supported => {
