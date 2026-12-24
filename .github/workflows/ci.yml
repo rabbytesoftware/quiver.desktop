@@ -199,7 +199,7 @@ jobs:
     - run: cargo clippy --workspace --all-targets -- -D warnings
     - name: Clippy with the e2e bridge feature (debug-only code must stay warning free too)
       run: cargo clippy -p quiver-app --all-targets --features e2e-bridge -- -D warnings
-    - run: env -u WAYLAND_DISPLAY xvfb-run -a cargo test --workspace
+    - run: env -u WAYLAND_DISPLAY xvfb-run -a cargo test --workspace --no-fail-fast
 
   # The per-platform arms (cfg(windows), cfg(target_os = "macos")) that no Linux job builds: a release build of
   # the app plus the workspace tests. UNVERIFIED on GitHub: the rendering tests need a GPU session; if the
@@ -221,7 +221,7 @@ jobs:
         toolchain: ${{ env.RUST_VERSION }}
 
     - run: cargo build --release -p quiver-app
-    - run: cargo test --workspace
+    - run: cargo test --workspace --no-fail-fast
 
   # The bridge must never ship: build the way release-native.yml does (no e2e-bridge), then scan the binaries.
   release-artifact:
