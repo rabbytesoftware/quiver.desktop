@@ -1,14 +1,14 @@
 use gpui::{Empty, TestAppContext, VisualTestContext};
 use quiver_state::arrow_details::removal::Removal;
 use quiver_state::core_api::{FakeCoreApi, Method};
-use quiver_ui::{AlertAnswer, AlertRequest, AlertRole};
+use quiver_ui::{AlertAnswer, AlertRequest, AlertRole, ToastKind};
 
 use super::*;
 use crate::views::alert_in_hand::AlertInHand;
-use crate::views::starting;
 use crate::views::starting::testing::{
     core_app, is_not_installed, keep, press, wait_for, ModalsOf, GAME, GAME_PATH, UNINSTALL_GAME,
 };
+use crate::views::starting::{remove_from, AskedFrom};
 
 const MAPS: &str = "github.com/acme/maps@stable";
 const WITH_MAPS: &[(&str, Option<&str>)] = &[(GAME, None), (MAPS, Some(GAME))];
@@ -31,7 +31,10 @@ fn asking<'a>(
     let alert = cx.update(AlertInHand::install);
     app.update(cx, |model, _| keep(model, rows));
     let (_, asked) = cx.add_window_view(|_, _| Empty);
-    asked.update(|window, cx| starting::remove(&app, GAME, removal, window, cx));
+    asked.update(|window, cx| {
+        let from = AskedFrom::page_of(app.read(cx));
+        remove_from(&app, GAME, removal, from, window, cx);
+    });
     let shown = app.clone();
     let (_, window) = cx.add_window_view(move |_, _| ModalsOf(shown));
     window.run_until_parked();
@@ -113,12 +116,16 @@ fn without_a_yes_the_arrow_stays(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_yes_after_the_host_changed_removes_nothing(cx: &mut TestAppContext) {
+fn a_yes_after_the_host_changed_removes_nothing_and_says_so(cx: &mut TestAppContext) {
     let asked = asking(ALONE, Removal::RemoveFromLibrary, cx);
     asked.go_to(OTHER_HOST);
     asked.alert.answer(AlertAnswer::Go, asked.window);
     asked.window.run_until_parked();
     assert_eq!(asked.core.calls(), []);
+    let line = "Couldn't remove game from your library: another host is in use";
+    asked.app.read_with(asked.window, |model, _| {
+        assert_eq!(model.toast(), Some((ToastKind::Error, line.into())));
+    });
 }
 
 #[gpui::test]

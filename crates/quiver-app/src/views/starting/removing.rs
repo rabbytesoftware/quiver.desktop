@@ -5,6 +5,9 @@ use quiver_state::arrow_details::invoke::Starts;
 use quiver_state::arrow_details::removal::Removal as Kind;
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
 use quiver_state::extensions::removal_question;
+use quiver_state::i18n::en::arrow_page::failed_tries::ANOTHER_HOST;
+use quiver_state::i18n::Params;
+use quiver_ui::ToastKind;
 
 use super::answers::{show_failure, tell_when_core_is_away};
 use super::AskedFrom;
@@ -16,6 +19,7 @@ use crate::views::removal;
 struct Removal {
     host: String,
     arrow: String,
+    name: String,
     kind: Kind,
     from: AskedFrom,
 }
@@ -30,6 +34,7 @@ impl Removal {
         Self {
             host: model.services.host.id(),
             arrow: namespace.into(),
+            name: model.services.arrows.name_of(namespace),
             kind,
             from,
         }
@@ -59,7 +64,8 @@ impl Removal {
             return;
         }
         if model.services.host.id() != self.host {
-            return log::warn!("{} is on {}, which is not in use", self.arrow, self.host);
+            log::warn!("{} is on {}, which is not in use", self.arrow, self.host);
+            return self.tell_another_host(model, cx);
         }
         match self.kind {
             Kind::Uninstall => {
@@ -82,6 +88,17 @@ impl Removal {
             Kind::Uninstall => Tried::Uninstall,
             Kind::RemoveFromLibrary => Tried::RemoveFromLibrary,
         }
+    }
+
+    fn tell_another_host(
+        &self,
+        model: &mut AppModel,
+        cx: &mut Context<AppModel>,
+    ) {
+        let line = self.tried().failed_line(&self.name, &model.translator);
+        let told = Params::new().with("line", line);
+        let told = model.translator.t_with(ANOTHER_HOST, &told);
+        model.show_toast(ToastKind::Error, told, cx);
     }
 
     fn ended(
@@ -134,7 +151,6 @@ mod tests {
 
     use super::*;
     use crate::model::Route;
-    use crate::views::starting::remove;
     use crate::views::starting::testing::{
         core_app, is_not_installed, wait_for, GAME, GAME_PATH, UNINSTALL_GAME,
     };
@@ -143,7 +159,10 @@ mod tests {
     async fn uninstalling_is_sent_for_an_arrow_without_extensions(cx: &mut TestAppContext) {
         let (app, core) = core_app(cx);
         let (_, window) = cx.add_window_view(|_, _| Empty);
-        window.update(|window, cx| remove(&app, GAME, Kind::Uninstall, window, cx));
+        window.update(|window, cx| {
+            let from = AskedFrom::page_of(app.read(cx));
+            remove_from(&app, GAME, Kind::Uninstall, from, window, cx);
+        });
         core.wait_call(Method::Post, UNINSTALL_GAME).await;
     }
 
