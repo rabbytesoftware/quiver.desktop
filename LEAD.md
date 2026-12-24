@@ -55,3 +55,10 @@ From one review of 73618b74; 8 to 13 are fixed. The other review is still being 
 16. A question of Remove or Uninstall asked from the page or a menu also stays when the arrow leaves elsewhere. End it in the same way.
 17. 4310b045 left lines that still print an error of an answer as it is: views/menus/arrow_asked.rs:114, views/search/reading.rs:93, views/sidebar/search/mod.rs:174, reading/slow_parts.rs:18, invoke/checks.rs:79, listeners/followed_downloads.rs:25. claude/atlantis-motion (282957e6) already has `Error::without_what_core_said` in the client: use the same name and way here, so that one is left after the joining.
 18. A read of the reason that always fails is tried again on every change of any row. Try again only when this job or this arrow's own row changes.
+
+## 19:04Z
+The second review of 73618b74 is read; this is all of it. It found 15 too, and adds:
+19. To 15: a yes to a question that is still open for an arrow that has left says "it is installed or being installed" (quiver-state/src/arrow_details/invoke/leaving.rs:34-37, `StillInstalled`), which is false. An arrow that is no longer in the library is no failure of the removal: end quietly.
+20. To 15: `render` in settings_dialog/mod.rs returns a `Dialog` that was never opened when no section is left, while the modal still counts as open. That state may not exist: without a section Settings closes.
+21. quiver-state/src/listeners/last_returns.rs, `follow()`: loop, for, if is a third level that isn't a guard. Give the `for` a method of its own.
+Then FINISHED with the new hash.
