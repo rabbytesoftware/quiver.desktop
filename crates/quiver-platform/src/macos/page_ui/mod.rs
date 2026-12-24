@@ -1,11 +1,15 @@
+mod dialog;
+mod dialog_answer;
 mod ui_listener;
 
+use block2::DynBlock;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, ProtocolObject, Sel};
+use objc2::runtime::{AnyObject, Bool, ProtocolObject, Sel};
 use objc2::{define_class, msg_send, DefinedClass as _, MainThreadOnly};
-use objc2_foundation::{NSObject, NSObjectProtocol};
-use objc2_web_kit::{WKUIDelegate, WKWebView};
+use objc2_foundation::{NSObject, NSObjectProtocol, NSString};
+use objc2_web_kit::{WKFrameInfo, WKUIDelegate, WKWebView};
 
+use dialog::{ask, confirm, tell};
 use ui_listener::UiListener;
 
 pub type WatchingUi = Retained<PageUi>;
@@ -37,6 +41,27 @@ define_class!(
         #[unsafe(method(webViewDidClose:))]
         fn closed(&self, _view: &WKWebView) {
             (self.ivars().closed)();
+        }
+
+        #[unsafe(method(webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:))]
+        fn alerts(&self, view: &WKWebView, message: &NSString, _frame: &WKFrameInfo, done: &DynBlock<dyn Fn()>) {
+            let done = done.copy();
+            tell(view, message, move || done.call(()));
+        }
+
+        #[unsafe(method(webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:))]
+        fn confirms(&self, view: &WKWebView, message: &NSString, _frame: &WKFrameInfo, done: &DynBlock<dyn Fn(Bool)>) {
+            let done = done.copy();
+            confirm(view, message, move |agreed| done.call((Bool::new(agreed),)));
+        }
+
+        #[unsafe(method(webView:runJavaScriptTextInputPanelWithPrompt:defaultText:initiatedByFrame:completionHandler:))]
+        fn prompts(&self, view: &WKWebView, message: &NSString, text: Option<&NSString>, _frame: &WKFrameInfo, done: &DynBlock<dyn Fn(*mut NSString)>) {
+            let done = done.copy();
+            ask(view, message, text, move |answer| {
+                let answer = answer.as_deref().map_or(std::ptr::null(), std::ptr::from_ref);
+                done.call((answer.cast_mut(),));
+            });
         }
     }
 );
