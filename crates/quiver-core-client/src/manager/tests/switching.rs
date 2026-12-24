@@ -21,22 +21,25 @@ async fn a_switch_retires_the_outgoing_connections_streams() {
     });
     let transport = HttpTransport::new(format!("http://{addr}"), None);
 
-    let bridge = WsBridgeManager::new();
+    let torn_down = Arc::new(AtomicBool::new(false));
+    let manager = manager_with(StubConnection::boxed("local", Arc::clone(&torn_down)));
+    knows(&manager, "a");
     let announced = Arc::new(Mutex::new(Vec::new()));
     let reader = open_bridge(
         &transport,
         "c1".to_string(),
         "/v0/x".to_string(),
         Recorder(Arc::clone(&announced)),
-        &bridge,
+        manager.bridge(),
     )
     .await
     .expect("the stream must open");
 
-    let torn_down = Arc::new(AtomicBool::new(false));
-    let outgoing = StubConnection::new("local", Arc::clone(&torn_down));
-
-    retire_streams_and_teardown(&bridge, &outgoing).await;
+    let next = StubConnection::boxed_of_kind("a", ConnectionKind::Remote);
+    manager
+        .switch_to("a", async { Ok(next) })
+        .await
+        .expect("the switch must succeed");
 
     tokio::time::timeout(Duration::from_secs(5), reader)
         .await

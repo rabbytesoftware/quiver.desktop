@@ -7,7 +7,7 @@ use super::saved_remotes::SavedRemotes;
 use crate::types::{ConnectionsState, EventSink, QuiverConnection};
 
 pub(super) struct Listing {
-    pub active: Arc<RwLock<Box<dyn QuiverConnection>>>,
+    pub active: Arc<RwLock<Arc<dyn QuiverConnection>>>,
     pub remotes: Arc<SavedRemotes>,
     pub events: Arc<dyn EventSink>,
     pub telling: Mutex<()>,

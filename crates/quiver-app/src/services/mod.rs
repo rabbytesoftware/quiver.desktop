@@ -1,17 +1,3 @@
-//! The non-view glue of the native app: adapters that implement the traits of
-//! the pure crates over each other, the arrow window supervisor and the
-//! start/stop lifecycle. Views call [`AppServices`]; nothing here draws.
-//!
-//! * [`settings`] / [`secrets`]: `quiver-core-client`'s stores over `quiver-platform`.
-//! * [`events`]: the connection layer's [`EventSink`](quiver_core_client::EventSink)
-//!   fanned out to channels, which is what `quiver-state` listens on.
-//! * [`core_api`]: `quiver-state`'s `CoreApi` over the ACTIVE transport.
-//! * [`backend`]: `quiver-state`'s `Backend` over the connection manager.
-//! * [`release_vars`]: this app's own release asset and build stamp.
-//! * [`arrow_host`] / [`arrow_windows`]: arrow apps, one embedded webview each.
-//! * [`native_menu`]: the OS's own context menu.
-//! * [`lifecycle`]: build everything, tear everything down.
-
 mod announce;
 mod arrow_host;
 mod arrow_windows;
@@ -26,6 +12,7 @@ mod gtk_thread;
 pub mod http;
 mod library_file;
 mod lifecycle;
+pub mod native_alert;
 pub mod native_menu;
 mod own_release;
 mod release_vars;

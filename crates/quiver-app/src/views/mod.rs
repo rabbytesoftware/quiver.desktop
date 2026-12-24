@@ -1,3 +1,5 @@
+#[cfg(test)]
+pub(crate) mod alert_in_hand;
 pub mod arrow_page;
 pub mod banner_controls;
 pub mod caption;

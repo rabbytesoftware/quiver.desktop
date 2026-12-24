@@ -598,15 +598,35 @@ and Minimise did nothing. `in_active_window` now runs them right after the key.
 beside the old one and puts it in place at the end. A newer wish drops an older one until then:
 
 - A switch that is dropped answers `Superseded`, which nobody is told. The same host twice is one switch.
-- Going back to the host in place only drops the pending switch. If that host is lost, it is connected anew.
+- Going back to the host in place only drops the pending switch. If that host is lost, it is connected anew, and stays
+  lost if that is refused.
 - Removing the remote that is being switched to drops the switch as well. A new name is taken over at the end.
-- A dropped start is always followed by `teardown`. Dropping the future alone would leave the Core that it started.
+- A dropped start of another host is always followed by `teardown`. Dropping the future alone would leave the Core that
+  it started. A dropped start of the host in place leaves its Core to that connection, which ends it when it goes.
 - What a dropped switch learnt about an address is kept: that a server moved to https is saved when it is learnt.
 - A lost local Core is started again in its own connection. A second connection to the same socket would be shut down
   together with the first one.
-- The first start isn't dropped by a switch, only by quitting. A switch that comes meanwhile waits for it.
+- The first start is a wish like any other, so a local Core that accepts and never answers holds no switch. A first
+  start that comes after a switch does nothing.
 - The streams of the old connection are closed before it is torn down. A reader that saw its Core end would announce a
   lost stream, and the page would connect again.
+- Nobody waits for the old connection to end. The new one is in place and told before the old one is torn down, and
+  no lock on the active connection is held while a Core is asked something.
+- The name of a remote is read from the saved ones, so a rename changes one place.
+- `HostCrossing` numbers its asks. An answer to an older one never undoes a later press on the same host.
+
+## 2026-12-24 — The end of a local Core
+
+There is one `SidecarManager` for the local Core, whichever connection uses it. It ends only the Core it started: one
+that already answered belongs to somebody else.
+
+- A Core that was asked to shut down can answer `/v0/health` a little longer. Coming back to this computer waits until
+  its process has ended and its socket is silent, because after its own update another process answers there. After
+  10 seconds a Core that still answers is killed. One that is silent is left to finish what it saves.
+- A question about health has 2 seconds. A Core opens its socket before it can answer, so silence counts as one try of
+  25 and not as a failure.
+- The exit of the process is collected by asking for it. Its pipes say nothing about it, for the programs it started
+  keep them open, and a process nobody collects still looks alive to a Core that replaces itself.
 
 ## 2026-12-24 — Which host the sidebar shows
 
@@ -624,4 +644,18 @@ slides. The host rail, the Remote page and a swipe all ask `AppModel::go_to_host
 A menu opens at the pointer, or under what has the focus when a key asked for it. GPUI gives a key no place, so
 `OpenerBounds` keeps the bounds that were painted last. On macOS and Windows `muda` turns them into a place on the
 screen. On Linux GTK wants pixels of the whole screen divided by its own scale, which is a whole number, while GPUI's
-scale needn't be.
+scale needn't be. Wayland tells no window where it is on the screen. GPUI says zero there, so the place is right only for a
+window in the corner of the screen, and what the compositor makes of it is only seen on a real one.
+
+## 2026-12-24 — A question before something is lost
+
+"Remove {name}?" is asked by the system: a sheet of the window on macOS, GTK's message dialog on Linux, the task dialog
+on Windows. The kit has the request and `ask_first`, the app installs `NativeAlert`, and tests install one that records.
+
+- Escape, closing it and an alert that can't be shown all mean Cancel. Without an installed alert nothing goes ahead.
+- On Linux Return means Cancel when something is lost. On macOS the button that removes is marked as destructive, and
+  the system decides how it takes Return.
+- On Windows GPUI opens the task dialog. It is titled "Warning", and its first button, the one that goes ahead, takes
+  Return. GPUI has no way to say otherwise.
+- A question that lists the extensions which go with an app is a dialog of Quiver's own, because the system's has no
+  room for a list.

@@ -1,5 +1,6 @@
 mod crossing_slide;
 mod crossing_stage;
+mod host_ask;
 mod host_crossing;
 mod host_slide;
 mod host_swipe;
@@ -19,6 +20,7 @@ use crate::settings::RemoteControl;
 
 pub use crossing_slide::CrossingSlide;
 pub use crossing_stage::CrossingStage;
+pub use host_ask::HostAsk;
 pub use host_crossing::HostCrossing;
 pub use host_slide::HostSlide;
 pub use host_swipe::HostSwipe;

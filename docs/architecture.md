@@ -155,7 +155,8 @@ time. Each file is synced before it replaces the last one.
 - A hidden sidebar is still drawn, past the edge of the window, so the Tab key reaches it. The focus in it brings it in
   as a card, as the pointer at the edge does. `AppFrame` gives the order of the keyboard: sidebar, its edge, page.
 - The overview of the hosts is open or closed in `AppModel::overview`, and `quiver-state` decides what turns it and
-  which host a swipe goes to. The sidebar keeps the list of the host it leaves, so both lists are there while they
+  which host a swipe goes to. `HostCrossing` has the host that is shown and the one in use, which differ while a switch
+  runs. The sidebar keeps the list of the host it leaves, so both lists are there while they
   slide. A gesture of the wheel ends when no movement comes for 130 ms, because GPUI doesn't say it on every system.
 
 ## Starting the app
@@ -400,6 +401,7 @@ touches a system directly in four places, because each needs a type of wry, muda
   messages, and to free the text those calls return (`take_pwstr`).
 - `embedded/native/linux/` and `embedded/photograph.rs`: GTK, gdkx11 and WebKitGTK.
 - `services/native_menu/`: the system's menu, through muda or GTK.
+- `services/native_alert/`: the system's question before something is lost, as a sheet, a GTK dialog or a task dialog.
 
 ## Windows
 

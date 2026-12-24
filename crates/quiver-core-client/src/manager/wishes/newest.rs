@@ -22,6 +22,14 @@ impl Newest {
         self.number
     }
 
+    pub fn first(
+        &mut self,
+        host: &str,
+    ) -> Option<u64> {
+        let is_free = matches!(self.wanted, Wanted::Nothing);
+        is_free.then(|| self.ask(host))
+    }
+
     pub fn answered(
         &mut self,
         number: u64,
@@ -42,10 +50,6 @@ impl Newest {
 
     pub fn close(&mut self) {
         self.wanted = Wanted::NothingMore;
-    }
-
-    pub fn is_closed(&self) -> bool {
-        matches!(self.wanted, Wanted::NothingMore)
     }
 
     pub fn why_dropped(
@@ -97,6 +101,19 @@ mod tests {
     }
 
     #[test]
+    fn the_first_wish_never_drops_another_one() {
+        let mut newest = Newest::default();
+        assert_eq!(newest.first("a"), Some(1));
+        assert_eq!(newest.first("a"), None);
+        let mut asked = Newest::default();
+        asked.ask("b");
+        assert_eq!((asked.first("a"), said(&asked, 1)), (None, None));
+        let mut closed = Newest::default();
+        closed.close();
+        assert_eq!(closed.first("a"), None);
+    }
+
+    #[test]
     fn a_host_that_is_removed_is_wanted_no_more() {
         let mut newest = Newest::default();
         let wish = newest.ask("a");
@@ -113,7 +130,6 @@ mod tests {
         newest.close();
         let after = newest.ask("b");
         newest.answered(after);
-        assert!(newest.is_closed());
         for wish in [before, after] {
             assert_eq!(said(&newest, wish), Some(Error::Superseded.to_string()));
         }

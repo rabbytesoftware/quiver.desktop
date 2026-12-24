@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use tokio::sync::RwLock;
 
 use super::saved_remotes::SavedRemotes;
@@ -5,7 +7,7 @@ use crate::local;
 use crate::types::{ConnectionConfig, ConnectionsState, QuiverConnection};
 
 pub(super) async fn connections_of(
-    active: &RwLock<Box<dyn QuiverConnection>>,
+    active: &RwLock<Arc<dyn QuiverConnection>>,
     remotes: &SavedRemotes,
 ) -> ConnectionsState {
     let active_config = active.read().await.config().clone();
@@ -39,6 +41,7 @@ fn merge_connections(
     for remote in remotes {
         if remote.id == active_id {
             list.push(ConnectionConfig {
+                name: remote.name,
                 url: remote.url,
                 ..active_config.clone()
             });

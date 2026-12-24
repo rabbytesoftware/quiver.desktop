@@ -60,11 +60,4 @@ impl QuiverConnection for HeldConnection {
     fn config(&self) -> &ConnectionConfig {
         &self.config
     }
-
-    fn set_name(
-        &mut self,
-        name: String,
-    ) {
-        self.config.name = name;
-    }
 }

@@ -13,8 +13,8 @@ pub use menu::{
 };
 pub use nav::{Mode, ModeLabels};
 pub use overview::{
-    host_tabs, CrossingSlide, CrossingStage, HostCrossing, HostSlide, HostSwipe, HostTab, ListRest,
-    Overview, OverviewEvent, OverviewPull, PullStep, SwipeStep, SwitchAnswer, WheelPhase,
+    host_tabs, CrossingSlide, CrossingStage, HostAsk, HostCrossing, HostSlide, HostSwipe, HostTab,
+    ListRest, Overview, OverviewEvent, OverviewPull, PullStep, SwipeStep, SwitchAnswer, WheelPhase,
     WheelSample, WHEEL_RESTS_AFTER,
 };
 pub use resize::{KeyStep, ResizeDrag, ResizeKey};

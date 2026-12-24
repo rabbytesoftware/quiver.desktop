@@ -1,10 +1,12 @@
-use super::{CrossingSlide, CrossingStage, SwitchAnswer};
+use super::{CrossingSlide, CrossingStage, HostAsk, SwitchAnswer};
 use crate::domain::ConnectionStatus;
+use crate::remote::ConnectionOutcome;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct HostCrossing {
     on: String,
-    asked: Option<String>,
+    asked: Option<HostAsk>,
+    asks: u64,
     slide: Option<CrossingSlide>,
 }
 
@@ -17,7 +19,7 @@ impl HostCrossing {
     }
 
     pub fn shown(&self) -> &str {
-        self.asked.as_deref().unwrap_or(&self.on)
+        self.asked.as_ref().map_or(&self.on, |ask| &ask.host)
     }
 
     pub fn is_under_way(&self) -> bool {
@@ -33,23 +35,33 @@ impl HostCrossing {
         &mut self,
         host: &str,
         status: ConnectionStatus,
-    ) -> Option<String> {
+    ) -> Option<HostAsk> {
         if self.shown() == host {
             return self.tried_again(status);
         }
         self.slide_to(host);
-        self.asked = Some(host.to_owned());
-        self.asked.clone()
+        self.ask(host)
     }
 
     fn tried_again(
         &mut self,
         status: ConnectionStatus,
-    ) -> Option<String> {
+    ) -> Option<HostAsk> {
         if self.is_under_way() || status != ConnectionStatus::Disconnected {
             return None;
         }
-        self.asked = Some(self.on.clone());
+        self.ask(&self.on.clone())
+    }
+
+    fn ask(
+        &mut self,
+        host: &str,
+    ) -> Option<HostAsk> {
+        self.asks += 1;
+        self.asked = Some(HostAsk {
+            host: host.to_owned(),
+            number: self.asks,
+        });
         self.asked.clone()
     }
 
@@ -82,14 +94,33 @@ impl HostCrossing {
         }
     }
 
-    pub fn arrived(
+    pub fn answered(
+        &mut self,
+        ask: &HostAsk,
+        outcome: &ConnectionOutcome,
+    ) -> SwitchAnswer {
+        let has_arrived = matches!(outcome, ConnectionOutcome::Connected { .. });
+        if self.asked.as_ref() != Some(ask) {
+            if has_arrived && self.is_under_way() {
+                self.on.clone_from(&ask.host);
+            }
+            return SwitchAnswer::Overtaken;
+        }
+        match outcome {
+            ConnectionOutcome::Connected { .. } => self.on.clone_from(&ask.host),
+            ConnectionOutcome::Superseded => {}
+            _ => self.go_back_from(&ask.host),
+        }
+        self.asked = None;
+        SwitchAnswer::Awaited
+    }
+
+    fn go_back_from(
         &mut self,
         host: &str,
-    ) -> SwitchAnswer {
-        self.on = host.to_owned();
-        match self.asked.take_if(|asked| asked == host) {
-            Some(_) => SwitchAnswer::Awaited,
-            None => SwitchAnswer::Overtaken,
+    ) {
+        if self.on != host {
+            self.slide_to(&self.on.clone());
         }
     }
 
@@ -104,21 +135,6 @@ impl HostCrossing {
             self.slide_to(host);
         }
         self.on = host.to_owned();
-    }
-
-    pub fn failed(
-        &mut self,
-        host: &str,
-    ) -> SwitchAnswer {
-        if self.asked.as_deref() != Some(host) {
-            return SwitchAnswer::Overtaken;
-        }
-        if self.on != host {
-            let on = self.on.clone();
-            self.slide_to(&on);
-        }
-        self.asked = None;
-        SwitchAnswer::Awaited
     }
 
     fn slide_to(
@@ -176,9 +192,33 @@ mod tests {
     ) -> HostCrossing {
         HostCrossing {
             on: on.into(),
-            asked: asked.map(Into::into),
+            asked: asked.map(|host| ask(host, 1)),
+            asks: 1,
             slide,
         }
+    }
+
+    fn ask(
+        host: &str,
+        number: u64,
+    ) -> HostAsk {
+        HostAsk {
+            host: host.into(),
+            number,
+        }
+    }
+
+    fn arrived() -> ConnectionOutcome {
+        ConnectionOutcome::Connected {
+            status: ConnectionStatus::Ready,
+        }
+    }
+
+    fn pressed(
+        crossing: &mut HostCrossing,
+        host: &str,
+    ) -> HostAsk {
+        crossing.chosen(host, ConnectionStatus::Ready).unwrap()
     }
 
     fn after(steps: impl FnOnce(&mut HostCrossing)) -> HostCrossing {
@@ -191,78 +231,108 @@ mod tests {
     fn a_press_shows_the_host_at_once_and_asks_for_it_once() {
         let mut crossing = HostCrossing::on(HERE);
         assert_eq!(crossing.chosen(HERE, ConnectionStatus::Ready), None);
-        assert_eq!(
-            crossing.chosen(LAB, ConnectionStatus::Ready),
-            Some(LAB.into())
-        );
+        let lab = pressed(&mut crossing, LAB);
+        assert_eq!(lab, ask(LAB, 1));
         assert_eq!(crossing.shown(), LAB);
         assert_eq!(crossing.chosen(LAB, ConnectionStatus::Ready), None);
         let going = slide(HERE, LAB, CrossingStage::Going);
         assert_eq!(crossing, state(HERE, Some(LAB), Some(going)));
         crossing.slid();
         assert_eq!(crossing, state(HERE, Some(LAB), None));
-        assert_eq!(crossing.arrived(LAB), SwitchAnswer::Awaited);
-        assert_eq!(crossing, HostCrossing::on(LAB));
+        assert_eq!(crossing.answered(&lab, &arrived()), SwitchAnswer::Awaited);
+        assert_eq!(crossing, state(LAB, None, None));
     }
 
     #[test]
     fn going_back_while_the_switch_runs_works_at_once() {
         let mut crossing = HostCrossing::on(HERE);
-        let asked = [LAB, HERE].map(|host| crossing.chosen(host, ConnectionStatus::Ready));
-        assert_eq!(asked, [LAB, HERE].map(|host| Some(host.to_owned())));
+        let [lab, here] = [LAB, HERE].map(|host| pressed(&mut crossing, host));
         let back = slide(HERE, LAB, CrossingStage::Returning);
-        assert_eq!(crossing, state(HERE, Some(HERE), Some(back)));
+        assert_eq!(crossing.slide(), Some(&back));
         crossing.slid();
-        assert_eq!(crossing.arrived(LAB), SwitchAnswer::Overtaken);
-        assert_eq!(crossing, state(LAB, Some(HERE), None));
-        assert_eq!(crossing.arrived(HERE), SwitchAnswer::Awaited);
-        assert_eq!(crossing, HostCrossing::on(HERE));
+        assert_eq!(crossing.answered(&lab, &arrived()), SwitchAnswer::Overtaken);
+        assert_eq!((crossing.on.as_str(), crossing.shown()), (LAB, HERE));
+        assert_eq!(crossing.answered(&here, &arrived()), SwitchAnswer::Awaited);
+        assert_eq!((crossing.on.as_str(), crossing.asked), (HERE, None));
     }
 
     #[test]
-    fn a_failure_of_an_older_switch_says_nothing() {
-        let crossing = after(|crossing| {
-            assert!(crossing.chosen(LAB, ConnectionStatus::Ready).is_some());
-            assert!(crossing.chosen(NAS, ConnectionStatus::Ready).is_some());
-            crossing.slid();
-            assert_eq!(crossing.failed(LAB), SwitchAnswer::Overtaken);
-        });
-        assert_eq!(crossing, state(HERE, Some(NAS), None));
+    fn a_late_answer_to_an_older_press_undoes_nothing() {
+        for late in [
+            ConnectionOutcome::Superseded,
+            ConnectionOutcome::HostRemoved,
+            ConnectionOutcome::ConnectFailed,
+        ] {
+            for hosts in [[LAB, HERE, LAB], [LAB, NAS, LAB]] {
+                let mut crossing = HostCrossing::on(HERE);
+                let [first, _, last] = hosts.map(|host| pressed(&mut crossing, host));
+                crossing.slid();
+                let before = crossing.clone();
+                assert_eq!(crossing.answered(&first, &late), SwitchAnswer::Overtaken);
+                assert_eq!(crossing, before, "{late:?}");
+                assert_eq!(crossing.answered(&last, &arrived()), SwitchAnswer::Awaited);
+                assert_eq!((crossing.shown(), crossing.is_under_way()), (LAB, false));
+                let settled = crossing.clone();
+                crossing.answered(&first, &arrived());
+                assert_eq!(crossing, settled);
+            }
+        }
+    }
+
+    #[test]
+    fn a_retry_that_another_start_answered_ends_where_it_was() {
+        let mut crossing = HostCrossing::on(HERE);
+        let retry = crossing.chosen(HERE, ConnectionStatus::Disconnected);
+        let answer = crossing.answered(&retry.unwrap(), &ConnectionOutcome::Superseded);
+        assert_eq!(answer, SwitchAnswer::Awaited);
+        assert_eq!(crossing, state(HERE, None, None));
     }
 
     #[test]
     fn a_refused_switch_slides_back_to_where_quiver_is() {
         let going = || slide(HERE, LAB, CrossingStage::Going);
-        for (under_way, expected) in [
-            (Some(going()), slide(HERE, LAB, CrossingStage::Returning)),
-            (None, slide(LAB, HERE, CrossingStage::Going)),
+        for refusal in [
+            ConnectionOutcome::ConnectFailed,
+            ConnectionOutcome::HostRemoved,
         ] {
-            let mut crossing = state(HERE, Some(LAB), under_way);
-            assert_eq!(crossing.failed(LAB), SwitchAnswer::Awaited);
-            assert_eq!(crossing, state(HERE, None, Some(expected)));
+            for (under_way, expected) in [
+                (Some(going()), slide(HERE, LAB, CrossingStage::Returning)),
+                (None, slide(LAB, HERE, CrossingStage::Going)),
+            ] {
+                let mut crossing = state(HERE, Some(LAB), under_way);
+                let answer = crossing.answered(&ask(LAB, 1), &refusal);
+                assert_eq!(answer, SwitchAnswer::Awaited);
+                assert_eq!(crossing, state(HERE, None, Some(expected)));
+            }
         }
     }
 
     #[test]
     fn a_refusal_after_an_older_switch_went_through_stays_on_that_host() {
-        let mut crossing = state(HERE, Some(NAS), None);
-        assert_eq!(crossing.arrived(LAB), SwitchAnswer::Overtaken);
-        assert_eq!(crossing.failed(NAS), SwitchAnswer::Awaited);
+        let mut crossing = HostCrossing::on(HERE);
+        let [lab, nas] = [LAB, NAS].map(|host| pressed(&mut crossing, host));
+        crossing.slid();
+        assert_eq!(crossing.answered(&lab, &arrived()), SwitchAnswer::Overtaken);
+        let refusal = ConnectionOutcome::ConnectFailed;
+        assert_eq!(crossing.answered(&nas, &refusal), SwitchAnswer::Awaited);
         let back = slide(NAS, LAB, CrossingStage::Going);
-        assert_eq!(crossing, state(LAB, None, Some(back)));
+        assert_eq!((crossing.shown(), crossing.slide()), (LAB, Some(&back)));
     }
 
     #[test]
     fn letting_go_of_a_neighbour_returns_or_goes_there() {
         let held = after(|crossing| crossing.held(LAB, 0.25));
         let expected = slide(HERE, LAB, CrossingStage::Held(0.25));
-        assert_eq!(held, state(HERE, None, Some(expected)));
+        assert_eq!((held.shown(), held.slide()), (HERE, Some(&expected)));
         let mut returning = held.clone();
         returning.let_go();
         let expected = slide(HERE, LAB, CrossingStage::Returning);
-        assert_eq!(returning, state(HERE, None, Some(expected)));
+        assert_eq!(
+            (returning.shown(), returning.slide()),
+            (HERE, Some(&expected))
+        );
         let mut going = held;
-        assert_eq!(going.chosen(LAB, ConnectionStatus::Ready), Some(LAB.into()));
+        assert_eq!(pressed(&mut going, LAB), ask(LAB, 1));
         let expected = slide(HERE, LAB, CrossingStage::Going);
         assert_eq!(going, state(HERE, Some(LAB), Some(expected)));
     }
@@ -286,7 +356,7 @@ mod tests {
     fn a_switch_made_elsewhere_slides_too() {
         let crossing = after(|crossing| crossing.moved_to(LAB));
         let going = slide(HERE, LAB, CrossingStage::Going);
-        assert_eq!(crossing, state(LAB, None, Some(going)));
+        assert_eq!((crossing.shown(), crossing.slide()), (LAB, Some(&going)));
         let same = after(|crossing| crossing.moved_to(HERE));
         assert_eq!(same, HostCrossing::on(HERE));
         let mut first = HostCrossing::default();
@@ -305,13 +375,12 @@ mod tests {
     fn a_host_that_is_lost_is_tried_again_where_it_is() {
         let mut crossing = HostCrossing::on(LAB);
         assert_eq!(crossing.chosen(LAB, ConnectionStatus::Ready), None);
-        assert_eq!(
-            crossing.chosen(LAB, ConnectionStatus::Disconnected),
-            Some(LAB.into())
-        );
+        let retry = crossing.chosen(LAB, ConnectionStatus::Disconnected);
+        assert_eq!(retry, Some(ask(LAB, 1)));
         assert_eq!(crossing.slide(), None);
         assert_eq!(crossing.chosen(LAB, ConnectionStatus::Disconnected), None);
-        assert_eq!(crossing.failed(LAB), SwitchAnswer::Awaited);
-        assert_eq!(crossing, HostCrossing::on(LAB));
+        let answer = crossing.answered(&ask(LAB, 1), &ConnectionOutcome::ConnectFailed);
+        assert_eq!(answer, SwitchAnswer::Awaited);
+        assert_eq!(crossing, state(LAB, None, None));
     }
 }
