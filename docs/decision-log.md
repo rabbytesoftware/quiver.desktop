@@ -200,8 +200,10 @@ These used to be comments in `quiver-ui`:
   what stands in it. What is under the pointer moves only when it is cut.
 - **The place in the order of Tab is kept.** A button that is disabled stays in the order, though Tab doesn't stop there.
   When the control that had the keyboard has gone, such as a reset that was pressed, the first control left in its row
-  of Settings takes it, or the first one of the page when the row has gone (`KeepsPlace`). Whoever names another place
-  goes first. GPUI would begin at the top of the window.
+  of Settings takes it, or the first one of the page when the row has gone (`KeepsPlace`). A row that is still drawn keeps
+  the place even so: a disabled control of it has the keyboard then, or the row itself. Whoever names another place goes
+  first. GPUI would begin at the top of the window. It tells nothing of what goes while the window is behind another one,
+  so a place remembers then that it had the keyboard, and looks again when the window is active.
 - **Dialog width** is in pixels: a percentage width measured a wrapping description as one line and squeezed the
   footer out.
 - **Scrolled content** is at least as wide as its viewport, so a page with one tile does not shrink its headers.

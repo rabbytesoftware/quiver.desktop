@@ -6,6 +6,7 @@ use gpui::{div, App, ClickEvent, Div, ElementId, FocusHandle, Stateful, Window};
 use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::focus_ring::FocusRing;
 use crate::style::reveal::revealed;
+use crate::style::tab_place::held_place::HeldPlace;
 
 pub(crate) const DISABLED_OPACITY: f32 = 0.4;
 
@@ -50,6 +51,9 @@ impl Pressable {
             .relative()
             .flex_none();
         let element = in_order(element, focus, self.enabled);
+        if !self.enabled {
+            HeldPlace::pass_to(focus, window, cx);
+        }
         let ring = focus.is_focused(window).then(|| {
             let revealed = revealed(&key, window, cx);
             self.ring.element().child(revealed)

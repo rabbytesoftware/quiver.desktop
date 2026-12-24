@@ -1,8 +1,9 @@
 use gpui::TestAppContext;
-use quiver_state::settings::SettingsTab;
+use quiver_state::settings::{QuiverPart, SettingsTab};
 
 use super::walk::Walk;
 use crate::model::Route;
+use crate::views::settings::core::testing::failure;
 
 const STOPS_BEFORE_THE_PAGE: usize = 6;
 
@@ -121,4 +122,23 @@ fn the_control_of_a_row_takes_the_keyboard_when_its_reset_has_gone(cx: &mut Test
     walk.standing_on("settings.engine.port-start.reset");
     walk.reset_the_config();
     walk.standing_on("settings.engine.port-start");
+}
+
+#[gpui::test]
+fn a_row_keeps_the_keyboard_while_its_only_control_left_is_disabled(cx: &mut TestAppContext) {
+    const STOPS_BEFORE_RETRY: usize = 11;
+    let mut walk = Walk::on(SettingsTab::Engine, cx);
+    walk.with_core(|core, cx| core.checked(QuiverPart::Core, Err(failure("no answer")), cx));
+    walk.press("settings.search");
+    for _ in 0..STOPS_BEFORE_RETRY {
+        walk.tap("tab");
+    }
+    walk.standing_on("settings.core.retry");
+    walk.with_core(|core, cx| {
+        core.updates.begin_check(QuiverPart::Core);
+        cx.notify();
+    });
+    walk.standing_on("settings.core.check");
+    walk.tap("tab");
+    walk.standing_on("settings.engine.path.setup");
 }

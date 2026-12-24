@@ -10,6 +10,7 @@ struct Host {
     pressed: Vec<&'static str>,
     gone: &'static str,
     is_page_first: bool,
+    is_beside_off: bool,
     around: FocusHandle,
 }
 
@@ -22,6 +23,7 @@ impl Host {
             pressed: Vec::new(),
             gone: "nothing",
             is_page_first,
+            is_beside_off: false,
             around: cx.focus_handle(),
         }
     }
@@ -53,8 +55,9 @@ impl Render for Host {
             (false, [row, page]) => [page, row],
         };
         let row = row.map(|row| {
-            row.children((self.gone != "going").then_some(going))
-                .child(beside)
+            let beside = (self.gone != "both").then_some(beside);
+            row.children((self.gone != "going" && self.gone != "both").then_some(going))
+                .children(beside.map(|beside| beside.disabled(self.is_beside_off)))
         });
         let page = page.unwrap_or_else(div);
         let page = page
@@ -124,6 +127,45 @@ fn a_place_that_was_named_keeps_the_keyboard(cx: &mut TestAppContext) {
             cx.run_until_parked();
             let focused = cx.update(|window, cx| window.focused(cx));
             assert_eq!(focused, Some(named), "{gone} {is_page_first}");
+        }
+    }
+}
+
+#[gpui::test]
+fn a_row_that_is_still_drawn_keeps_the_place_without_a_control_to_press(cx: &mut TestAppContext) {
+    for is_page_first in [true, false] {
+        for gone in ["going", "both"] {
+            for (key, next) in [("tab", "last"), ("shift-tab", "first")] {
+                let (host, cx) = on_the_second(is_page_first, cx);
+                host.update(cx, |host, _| host.is_beside_off = true);
+                leave_out(gone, &host, cx);
+                cx.run_until_parked();
+                let has_ring = cx.debug_bounds("beside-focused").is_some();
+                assert_eq!(has_ring, gone == "going", "{gone}");
+                cx.simulate_keystrokes(key);
+                assert_eq!(pressed(&host, cx), Some(next), "{gone} {key}");
+            }
+        }
+    }
+}
+
+#[gpui::test]
+fn a_control_that_goes_behind_another_window_leaves_the_keyboard_to_its_row(
+    cx: &mut TestAppContext
+) {
+    for is_page_first in [true, false] {
+        for (gone, next) in [
+            ("nothing", "going"),
+            ("going", "beside"),
+            ("row", "first"),
+            ("row, though built", "first"),
+        ] {
+            let (host, cx) = on_the_second(is_page_first, cx);
+            cx.deactivate_window();
+            leave_out(gone, &host, cx);
+            cx.run_until_parked();
+            cx.update(|window, _| window.activate_window());
+            assert_eq!(pressed(&host, cx), Some(next), "{gone} {is_page_first}");
         }
     }
 }

@@ -1,5 +1,6 @@
 use gpui::{
-    point, px, size, Bounds, Entity, FocusHandle, Pixels, TestAppContext, VisualTestContext,
+    point, px, size, Bounds, Context, Entity, FocusHandle, Pixels, TestAppContext,
+    VisualTestContext,
 };
 use quiver_state::settings::{ConfigView, SettingsTab};
 
@@ -9,6 +10,7 @@ use crate::shell::testing::tap;
 use crate::shell::AppShell;
 use crate::views::remote::testing::app_with_lab;
 use crate::views::settings::core::testing::list_two_versions;
+use crate::views::settings::core::CoreSettings;
 use crate::views::settings::testing::change_all;
 use crate::views::settings::SettingsView;
 use crate::views::showing::click;
@@ -92,16 +94,23 @@ impl<'a> Walk<'a> {
         &mut self,
         config: ConfigView,
     ) {
+        self.with_core(|core, cx| {
+            core.engine.loaded(Ok(config));
+            core.engine_changed(cx);
+        });
+    }
+
+    pub fn with_core(
+        &mut self,
+        change: impl FnOnce(&mut CoreSettings, &mut Context<CoreSettings>),
+    ) {
         let view = self
             .shell
             .read_with(self.window, |shell, _| shell.shown::<SettingsView>());
         let core = view
             .unwrap()
             .read_with(self.window, |view, _| view.core.clone());
-        core.update(self.window, |core, cx| {
-            core.engine.loaded(Ok(config));
-            core.engine_changed(cx);
-        });
+        core.update(self.window, change);
         self.window.run_until_parked();
     }
 
