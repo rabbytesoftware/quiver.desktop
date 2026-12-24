@@ -1,28 +1,28 @@
 use std::sync::Arc;
 
-use super::late::Late;
+use super::slow_transport::SlowTransport;
 use crate::local::sidecar::core_slot::CoreSlot;
 use crate::local::sidecar::hearing::overheard::Overheard;
 use crate::local::sidecar::held_core::HeldCore;
 use crate::local::sidecar::testing::StandIn;
 
-pub struct Here {
-    pub late: Arc<Late>,
+pub struct AskedCore {
+    pub transport: Arc<SlowTransport>,
     pub slot: CoreSlot,
     pub socket: Overheard,
 }
 
-impl Here {
+impl AskedCore {
     pub fn with_a_new_core() -> Self {
-        let (late, slot) = (Arc::new(Late::default()), CoreSlot::default());
+        let (transport, slot) = (Arc::new(SlowTransport::default()), CoreSlot::default());
         let cores = [slot.clone(), CoreSlot::default()];
-        let here = Self {
-            socket: Overheard::by(cores, late.clone()),
-            late,
+        let core = Self {
+            socket: Overheard::by(cores, transport.clone()),
+            transport,
             slot,
         };
-        here.starts_a_core();
-        here
+        core.starts_a_core();
+        core
     }
 
     pub fn starts_a_core(&self) {

@@ -8,12 +8,12 @@ use crate::transport::{StreamResponse, Transport, WsStream};
 use crate::{Error, Result};
 
 #[derive(Default)]
-pub struct Late {
+pub struct SlowTransport {
     pub answers: Notify,
 }
 
 #[async_trait]
-impl Transport for Late {
+impl Transport for SlowTransport {
     async fn request(
         &self,
         _asked: Request<Vec<u8>>,

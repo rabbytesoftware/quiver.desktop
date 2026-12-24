@@ -633,7 +633,7 @@ that already answered belongs to somebody else.
 - One rule, `Phase`, tells a Core that closes from one that hangs, for Retry, for a switch and for quitting. A socket
   that refuses after its Core had answered means that the Core is closing, whoever asked it to: Quiver, its own update
   or `quiver` on the command line. It is waited for and never killed for that. A Core that had answered and is silent
-  now hangs. Only then it is replaced after 25 questions, or killed after 10 seconds at quitting.
+  or busy now hangs. Only then it is replaced after 25 questions, or killed after 10 seconds at quitting.
 - A Core opens its socket before it migrates its databases, and until it serves it is silent. One that never answered
   is therefore never killed at quitting. The request to stop is left with it, once, and it reads it when it serves.
   Retry and a switch end it only after the whole minute.

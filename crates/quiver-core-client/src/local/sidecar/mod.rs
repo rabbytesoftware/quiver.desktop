@@ -96,7 +96,7 @@ impl SidecarManager {
             if reply == Reply::Good || self.own.phase() == Phase::Closing {
                 return reply;
             }
-            heard = reply.unless_silent(heard);
+            heard = reply.heard_or(heard);
             sleep(LOOK_AGAIN).await;
         }
         heard

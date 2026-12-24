@@ -44,7 +44,7 @@ impl Reply {
         }
     }
 
-    pub fn unless_silent(
+    pub fn heard_or(
         self,
         before: Self,
     ) -> Self {
@@ -71,10 +71,10 @@ mod tests {
     }
 
     #[test]
-    fn silence_does_not_undo_what_was_heard_before() {
-        assert_eq!(Reply::Silent.unless_silent(Reply::Bad), Reply::Bad);
-        assert_eq!(Reply::Busy.unless_silent(Reply::Bad), Reply::Bad);
-        assert_eq!(Reply::Good.unless_silent(Reply::Bad), Reply::Good);
-        assert_eq!(Reply::Silent.unless_silent(Reply::Silent), Reply::Silent);
+    fn nobody_there_does_not_undo_what_was_heard_before() {
+        assert_eq!(Reply::Silent.heard_or(Reply::Bad), Reply::Bad);
+        assert_eq!(Reply::Busy.heard_or(Reply::Bad), Reply::Bad);
+        assert_eq!(Reply::Good.heard_or(Reply::Bad), Reply::Good);
+        assert_eq!(Reply::Silent.heard_or(Reply::Silent), Reply::Silent);
     }
 }
