@@ -66,7 +66,7 @@ impl EntryText {
         letter: usize,
     ) -> Option<usize> {
         let piece = self.pieces().get(piece)?.clone();
-        Some((piece.start + letter).min(piece.end))
+        Some(piece.start.saturating_add(letter).min(piece.end))
     }
 
     pub fn within_pieces(

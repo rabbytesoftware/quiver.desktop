@@ -5,6 +5,14 @@ use quiver_state::console::{selected_text, EntryText};
 use super::ConsoleDock;
 
 impl ConsoleDock {
+    pub(super) fn select_nothing(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.controller.state.select_nothing();
+        cx.notify();
+    }
+
     pub(super) fn copy<A: Action>(
         &mut self,
         _: &A,

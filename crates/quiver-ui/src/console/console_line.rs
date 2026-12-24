@@ -171,9 +171,9 @@ impl RenderOnce for ConsoleLine {
         let selection = cx.theme().selection;
         let mut selected = self.selected.into_iter();
         let mut next = || selected.next().unwrap_or_default();
+        let cells = [&self.time, &self.level, &self.source].map(|cell| cell.len());
         let time = plain(self.time, next(), selection);
         let is_level_selected = !next().is_empty();
-        let level_letters = self.level.len();
         let chip = (!self.level.is_empty()).then_some(LevelChip {
             word: self.level,
             wash: match is_level_selected {
@@ -188,8 +188,8 @@ impl RenderOnce for ConsoleLine {
             .map(|line| styled(line, next(), &palette, selection))
             .collect();
         let texts = LineTexts {
+            cells,
             time: time.layout().clone(),
-            level_letters,
             source: source.layout().clone(),
             message: message.iter().map(|line| line.layout().clone()).collect(),
         };

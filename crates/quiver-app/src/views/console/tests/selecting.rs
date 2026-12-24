@@ -6,6 +6,7 @@ use crate::shell::testing::tap;
 
 const LINES: usize = 200;
 const HEAD: f32 = 1.0;
+const SOURCE: f32 = 162.0;
 const MESSAGE: f32 = 246.0;
 const END: f32 = 890.0;
 const IN_THE_PROMPT: f32 = 5.0;
@@ -160,7 +161,7 @@ fn a_drag_past_the_edge_scrolls_until_it_is_let_go(cx: &mut TestAppContext) {
     assert_eq!(rig.first_shown(), seen);
     let copied = copy_of(&mut rig).unwrap();
     assert_eq!(copied.lines().last(), Some("line 199"));
-    assert_eq!(copied.lines().count(), LINES - first);
+    assert_eq!(copied.lines().count(), LINES - seen);
 }
 
 #[gpui::test]
@@ -218,4 +219,66 @@ fn the_menu_copies_the_selection_and_the_prompt_takes_it_away(cx: &mut TestAppCo
     rig.hold(prompt);
     rig.let_go(prompt, 1);
     assert!(!rig.has_a_selection());
+}
+
+#[gpui::test]
+fn what_is_written_in_the_prompt_is_copied_from_it(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha")], cx);
+    let (from, to) = (rig.on_line(0, HEAD), rig.on_line(0, END));
+    rig.drag(from, to);
+    rig.write("list");
+    assert!(!rig.has_a_selection());
+    rig.drag(from, to);
+    tap("ctrl-a", rig.cx);
+    assert_eq!(copy_of(&mut rig), Some("list".into()));
+}
+
+#[gpui::test]
+fn a_double_click_keeps_its_word_when_the_pointer_moves(cx: &mut TestAppContext) {
+    let mut rig = with_only(vec![out("alpha beta gamma")], cx);
+    let on_beta = rig.on_line(0, MESSAGE + 60.0);
+    rig.click_again(on_beta);
+    for (x, wanted) in [
+        (61.0, "beta"),
+        (50.0, "beta"),
+        (2.0, "alpha beta"),
+        (200.0, "beta gamma"),
+    ] {
+        rig.press(on_beta, 1, Modifiers::none());
+        rig.let_go(on_beta, 1);
+        rig.press(on_beta, 2, Modifiers::none());
+        let to = rig.on_line(0, MESSAGE + x);
+        rig.pull(to);
+        rig.let_go(to, 2);
+        assert_eq!(copy_of(&mut rig).as_deref(), Some(wanted), "{x}");
+    }
+}
+
+#[gpui::test]
+fn a_double_click_leaves_another_record_open_and_a_third_click_is_one_again(
+    cx: &mut TestAppContext
+) {
+    let mut rig = with_only(vec![record("alpha"), record("beta")], cx);
+    rig.press_line(0);
+    let first = rig.expanded();
+    let on_beta = rig.on_line(1, MESSAGE + 5.0);
+    rig.click_again(on_beta);
+    assert_eq!(rig.expanded(), first);
+    rig.press(on_beta, 3, Modifiers::none());
+    rig.let_go(on_beta, 3);
+    assert_eq!(rig.expanded(), first.map(|first| first + 1));
+    assert!(!rig.has_a_selection());
+}
+
+#[gpui::test]
+fn a_source_that_is_cut_is_copied_whole(cx: &mut TestAppContext) {
+    let mut named = record("hello");
+    if let NewEntry::Log(record) = &mut named {
+        record.component = "a_source_longer_than_its_cell".into();
+    }
+    let mut rig = with_only(vec![named], cx);
+    let (from, to) = (rig.on_line(0, SOURCE), rig.on_line(0, MESSAGE - 1.0));
+    rig.drag(from, to);
+    let whole = Some("a_source_longer_than_its_cell".into());
+    assert_eq!(copy_of(&mut rig), whole);
 }

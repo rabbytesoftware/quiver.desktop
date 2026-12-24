@@ -36,6 +36,21 @@ impl Selected {
         Self { head, ..self }
     }
 
+    pub fn where_it_began(self) -> Self {
+        Self::nothing_at(self.anchor)
+    }
+
+    pub fn reaching(
+        self,
+        place: TextPlace,
+    ) -> Self {
+        let (first, last) = (self.first(), self.last());
+        if place < first {
+            return Self::nothing_at(last).up_to(place);
+        }
+        Self::nothing_at(first).up_to(place.max(last))
+    }
+
     pub fn is_empty(&self) -> bool {
         self.anchor == self.head
     }
@@ -105,6 +120,24 @@ mod tests {
         let selected = Selected::nothing_at(place(1, 2)).up_to(place(1, 90));
         assert_eq!(selected.within(1, "aéb"), 1..4);
         assert_eq!(selected.within(1, ""), 0..0);
+    }
+
+    #[test]
+    fn a_selection_that_reaches_further_keeps_what_it_began_with() {
+        let word = Selected::nothing_at(place(4, 2)).up_to(place(4, 6));
+        for (reached, wanted) in [
+            (place(4, 4), word),
+            (
+                place(5, 1),
+                Selected::nothing_at(place(4, 2)).up_to(place(5, 1)),
+            ),
+            (
+                place(3, 1),
+                Selected::nothing_at(place(4, 6)).up_to(place(3, 1)),
+            ),
+        ] {
+            assert_eq!(word.reaching(reached), wanted, "{reached:?}");
+        }
     }
 
     #[test]

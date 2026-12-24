@@ -3,6 +3,7 @@ mod drag;
 mod effects;
 mod keys;
 mod log_list;
+mod opened;
 mod place;
 mod prompt;
 mod row;
@@ -162,6 +163,7 @@ impl ConsoleDock {
         let host = services.connections.snapshot().active_id;
         let is_ready = services.status.status() == ConnectionStatus::Ready;
         if self.controller.state.connection_id.as_ref() != Some(&host) {
+            self.drag = None;
             self.empty_the_prompt(cx);
         }
         let effects = self.controller.sync(&host, is_ready);

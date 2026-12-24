@@ -102,7 +102,7 @@ impl ConsoleDock {
     ) {
         match event {
             InputEvent::PressEnter { .. } => self.run_line(window, cx),
-            InputEvent::Change => self.take_draft(&input.read(cx).value()),
+            InputEvent::Change => self.take_draft(&input.read(cx).value(), cx),
             InputEvent::Focus | InputEvent::Blur => cx.notify(),
         }
     }
@@ -110,10 +110,11 @@ impl ConsoleDock {
     fn take_draft(
         &mut self,
         typed: &str,
+        cx: &mut Context<Self>,
     ) {
-        let state = &mut self.controller.state;
-        if typed != state.draft {
-            state.set_draft(typed);
+        if typed != self.controller.state.draft {
+            self.controller.state.set_draft(typed);
+            self.select_nothing(cx);
         }
     }
 }

@@ -8,5 +8,6 @@ pub(crate) mod line_look;
 pub(crate) mod line_place;
 pub(crate) mod line_texts;
 pub(crate) mod line_wash;
+pub(crate) mod rounded_row;
 pub(crate) mod text_part;
 pub(crate) mod text_tone;

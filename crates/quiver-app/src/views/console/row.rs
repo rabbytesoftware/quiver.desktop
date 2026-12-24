@@ -8,6 +8,7 @@ use quiver_state::i18n::en::console as words;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, ConsoleLine, ConsolePanel, LineLook, TextPart, TextTone};
 
+use super::opened::Opened;
 use super::ConsoleDock;
 
 const PADDING_Y: f32 = 4.0;
@@ -137,15 +138,37 @@ impl ConsoleDock {
         id: u64,
         cx: &mut Context<Self>,
     ) {
-        let state = &mut self.controller.state;
+        let before = self.controller.state.expanded_id;
+        self.controller.state.toggle_expanded(id);
+        self.keep_under_the_pointer(id, before, cx);
+    }
+
+    pub(super) fn put_back(
+        &mut self,
+        opened: Opened,
+        cx: &mut Context<Self>,
+    ) {
+        let before = self.controller.state.expanded_id;
+        self.controller.state.expanded_id = opened.before;
+        self.keep_under_the_pointer(opened.line, before, cx);
+    }
+
+    fn keep_under_the_pointer(
+        &mut self,
+        id: u64,
+        open_before: Option<u64>,
+        cx: &mut Context<Self>,
+    ) {
+        let state = &self.controller.state;
         let Some(index) = state.index_of(id) else {
             return;
         };
         let stood = self.log.below_the_head(index).unwrap_or_default();
-        let open_before = state.expanded_id.filter(|open| *open != id);
-        state.toggle_expanded(id);
-        if let Some(before) = open_before.and_then(|open| state.index_of(open)) {
-            self.log.measure_again(before);
+        let others = [open_before, state.expanded_id].into_iter().flatten();
+        for other in others.filter(|other| *other != id) {
+            if let Some(index) = state.index_of(other) {
+                self.log.measure_again(index);
+            }
         }
         if stood <= px(0.0) {
             self.log.begin_at(index);

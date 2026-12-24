@@ -142,13 +142,14 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 ### Selecting and copying
 
 - Dragging selects text over one or several lines: every column of a line and the JSON of an opened record. A double
-  click selects a word, and Shift with a click extends the selection. A click takes it away, and so does a press in the
-  prompt. A double click leaves its record as it was.
+  click selects a word, and Shift with a click extends the selection. A click takes it away, and so do a press in the
+  prompt, writing there and selecting all of it. A double click leaves its record as it was.
 - Only a click opens or closes a record, never a drag, a double click or a click with Shift.
 - Dragging past the upper or lower edge scrolls the log.
 - A selection belongs to the text. It stays while lines arrive and while the log scrolls, also over lines that aren't
   drawn, and it shrinks when its first lines leave the log. As long as there is one, lines that arrive don't move the log.
-- What is copied is the text as it is seen, a line for each line. A long message that wraps is one line.
+- What is copied is the text as it is seen, a line for each line. A long message that wraps is one
+  line, and a source that is cut for want of room is copied whole.
 - Making a selection gives the prompt the keyboard, so the key for copying arrives.
 
 ### Keys

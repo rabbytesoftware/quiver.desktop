@@ -8,9 +8,11 @@ use gpui::{
 use quiver_state::console::{Selected, TextPlace};
 use quiver_ui::LinePlace;
 
+use super::opened::Opened;
 use super::{ConsoleDock, Drag};
 
 const SCROLLS_EVERY: Duration = Duration::from_millis(32);
+const CLICKS_FOR_A_WORD: usize = 2;
 const PART_OF_THE_WAY: f32 = 0.25;
 
 impl ConsoleDock {
@@ -41,7 +43,10 @@ impl ConsoleDock {
         let Some(drag) = self.drag.as_mut().filter(|drag| drag.is_a_click) else {
             return;
         };
-        drag.opened = Some(entry);
+        drag.opened = Some(Opened {
+            line: entry,
+            before: self.controller.state.expanded_id,
+        });
         self.open_line(entry, cx);
     }
 
@@ -52,11 +57,11 @@ impl ConsoleDock {
         cx: &mut Context<Self>,
     ) {
         let at = event.position;
-        match event.click_count {
+        let is_a_second_click = event.click_count.is_multiple_of(CLICKS_FOR_A_WORD);
+        match is_a_second_click {
             _ if event.modifiers.shift => self.extend_to(at, window, cx),
-            1 => self.begin_at(at, cx),
-            2 => self.select_a_word(at, window, cx),
-            _ => {}
+            true => self.select_a_word(at, window, cx),
+            false => self.begin_at(at, cx),
         }
         cx.notify();
     }
@@ -69,8 +74,9 @@ impl ConsoleDock {
         let (Some(letter), Some(gap)) = (self.letter_at(at, cx), self.gap_at(at, cx)) else {
             return;
         };
-        self.controller.state.select(Selected::nothing_at(gap));
-        self.drag = Some(Drag::beginning(at, letter));
+        let nothing = Selected::nothing_at(gap);
+        self.controller.state.select(nothing);
+        self.drag = Some(Drag::beginning(at, letter, nothing));
     }
 
     fn extend_to(
@@ -79,10 +85,12 @@ impl ConsoleDock {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(letter) = self.letter_at(at, cx) else {
+        let (Some(letter), Some(gap)) = (self.letter_at(at, cx), self.gap_at(at, cx)) else {
             return;
         };
-        self.drag = Some(Drag::selecting(at, letter));
+        let pressed = self.controller.state.pressed_at();
+        let origin = pressed.map_or(Selected::nothing_at(gap), Selected::where_it_began);
+        self.drag = Some(Drag::selecting(at, letter, origin));
         self.select_up_to(at, cx);
         self.take_the_keyboard(window, cx);
     }
@@ -95,7 +103,7 @@ impl ConsoleDock {
     ) {
         let first_press = self.drag.take();
         if let Some(opened) = first_press.as_ref().and_then(|press| press.opened) {
-            self.open_line(opened, cx);
+            self.put_back(opened, cx);
         }
         let pressed = first_press.map(|press| press.letter);
         let Some(letter) = pressed.or_else(|| self.letter_at(at, cx)) else {
@@ -106,10 +114,9 @@ impl ConsoleDock {
             return;
         };
         let text = self.text_of(&state.entries[index], cx).text();
-        self.controller
-            .state
-            .select(Selected::word_at(letter, &text));
-        self.drag = Some(Drag::selecting(at, letter));
+        let word = Selected::word_at(letter, &text);
+        self.controller.state.select(word);
+        self.drag = Some(Drag::selecting(at, letter, word));
         self.take_the_keyboard(window, cx);
     }
 
@@ -138,6 +145,18 @@ impl ConsoleDock {
         cx.notify();
     }
 
+    fn end_at(
+        &mut self,
+        at: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.drag.as_ref().is_some_and(Drag::is_selecting) {
+            self.select_up_to(at, cx);
+            cx.notify();
+        }
+        self.let_go();
+    }
+
     fn let_go(&mut self) {
         if let Some(drag) = &mut self.drag {
             drag.is_held = false;
@@ -150,12 +169,10 @@ impl ConsoleDock {
         at: Point<Pixels>,
         cx: &App,
     ) {
-        let Some(gap) = self.gap_at(at, cx) else {
+        let (Some(gap), Some(drag)) = (self.gap_at(at, cx), &self.drag) else {
             return;
         };
-        let state = &mut self.controller.state;
-        let pressed = state.pressed_at().unwrap_or(Selected::nothing_at(gap));
-        state.select(pressed.up_to(gap));
+        self.controller.state.select(drag.origin.reaching(gap));
     }
 
     fn scroll_past_the_edge(
@@ -246,7 +263,7 @@ fn follow_the_pointer(
     });
     window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
         if phase.capture() && event.button == MouseButton::Left {
-            let_go.update(cx, |dock, _| dock.let_go());
+            let_go.update(cx, |dock, cx| dock.end_at(event.position, cx));
         }
     });
 }
