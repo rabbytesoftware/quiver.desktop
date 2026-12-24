@@ -1,4 +1,5 @@
 mod answers;
+mod asked;
 mod removing;
 #[cfg(test)]
 pub(crate) mod testing;
@@ -14,6 +15,7 @@ use crate::bridge::spawn_action;
 use crate::model::AppModel;
 
 pub use answers::answered;
+pub use asked::Asked;
 
 pub fn run(
     app: &Entity<AppModel>,
@@ -46,25 +48,26 @@ pub fn start(
     app.update(cx, |model, cx| {
         model.hosting.start_asked(&request);
         let (starts, handle) = (model.services.starts.clone(), model.handle().clone());
+        let from = model.route().clone();
         let sent = request.clone();
         let work = async move { starts.start(&sent).await };
         spawn_action(cx, &handle, work, move |model, answer, cx| {
-            finish(model, request, answer, cx);
+            finish(model, Asked { request, from }, answer, cx);
         });
     });
 }
 
-fn finish(
+pub fn finish(
     model: &mut AppModel,
-    request: StartRequest,
+    asked: Asked,
     answer: quiver_state::Result<StartAnswer>,
     cx: &mut Context<AppModel>,
 ) {
     let host = model.services.host.id();
-    model.hosting.start_answered(&request, &answer, &host);
+    model.hosting.start_answered(&asked.request, &answer, &host);
     let app = cx.entity();
     let on_yes = Rc::new(move |allowed, cx: &mut App| start(&app, allowed, cx));
-    answered(model, request, answer, on_yes, cx);
+    answered(model, asked, answer, on_yes, cx);
 }
 
 #[cfg(test)]

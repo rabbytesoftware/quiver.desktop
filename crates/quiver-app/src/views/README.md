@@ -26,7 +26,7 @@ let m = app.read(cx);
 m.services      // Arc<AppServices>: arrows, status, connections, queries, api, backend, console, ...
 m.t(KEY)        // translator: `quiver_state::i18n::en::<ns>::KEY`; plurals: m.translator.t_count(KEY, n)
 m.route()       // &Route (Home, Recommended, Search{query}, Library, Collections, Collection{id},
-                //          Arrow{namespace}, ArrowApp{namespace}, Remote, Settings{tab})
+                //          Arrow{namespace}, Remote, Settings{tab})
 m.home          // Query<Home> (`GET /v0/home`, kept fresh by a feed)
 m.remote_control, m.hosting (the arrow windows started here), m.show_self_components, m.shell (rail width/side), m.theme, m.console_open (dock, not a route)
 ```
@@ -54,7 +54,8 @@ spawn_detached(m.handle(), async move { ... });       // outcome reaches views t
 ```
 
 Every start of a method goes through `starting::run(&app, namespace, kind, cx)`, with the namespace of the row and its
-version. It asks for consent and opens the arrow's page when something is missing. Never call `Mutations` for that.
+version. It asks for consent, and opens the arrow's page when something is missing or failed, or says it in a toast when
+the person left the page they clicked on. Never call `Mutations` for that.
 
 Build other mutations with `Mutations::new(m.services.api.clone(), m.services.queries.clone())`. Navigate with
 `navigate(cx, Route::Arrow { namespace })` or `app.update(cx, |m, cx| m.navigate(route, cx))`;

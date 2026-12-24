@@ -1,7 +1,7 @@
 use std::future::Future;
 use std::rc::Rc;
 
-use gpui::{App, Context};
+use gpui::{App, Context, Entity, WeakEntity};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::{ActionFailure, StartAnswer, StartRequest};
 use quiver_state::arrow_details::{last_run_facts, RunState};
@@ -12,9 +12,10 @@ use quiver_state::queries::mutations::Mutations;
 use quiver_state::settings::UpdateCard;
 
 use crate::bridge::spawn_action;
+use crate::model::AppModel;
 use crate::views::settings::parts::engine_actions::to_failure;
 use crate::views::settings::SettingsView;
-use crate::views::starting;
+use crate::views::starting::{self, Asked};
 
 fn version_used(entries: &[ArrowEntry]) -> String {
     version_shown(entries, QUIVER_CORE_NAMESPACE).map_or_else(
@@ -116,24 +117,32 @@ impl SettingsView {
         cx: &mut Context<Self>,
     ) {
         self.card(cx).begin_update();
-        let model = self.app.read(cx);
-        let (starts, handle) = (model.services.starts.clone(), model.handle().clone());
+        let (app, view) = (self.app.clone(), cx.weak_entity());
+        let model = app.read(cx);
+        let (starts, from) = (model.services.starts.clone(), model.route().clone());
         let sent = request.clone();
-        let work = async move { starts.start(&sent).await };
-        spawn_action(cx, &handle, work, move |view: &mut Self, answer, cx| {
-            view.update_answered(request, answer, cx);
-        });
+        let answer = model
+            .handle()
+            .spawn(async move { starts.start(&sent).await });
+        cx.spawn(async move |_, cx| {
+            let Ok(answer) = answer.await else {
+                return;
+            };
+            let asked = Asked { request, from };
+            cx.update(|cx| tell(&app, &view, asked, answer, cx)).ok();
+        })
+        .detach();
         cx.notify();
     }
 
-    pub(super) fn update_answered(
+    fn update_answered(
         &mut self,
-        request: StartRequest,
+        asked: Asked,
         answer: quiver_state::Result<StartAnswer>,
         cx: &mut Context<Self>,
     ) {
         let card = self.card(cx);
-        if card.host != request.host {
+        if card.host != asked.request.host {
             return;
         }
         card.update_pending = false;
@@ -146,26 +155,41 @@ impl SettingsView {
                 });
             }
             Err(err) => card.update_error = Some(to_failure(err)),
-            other => self.hand_over(request, other, cx),
+            other => self.hand_over(asked, other, cx),
         }
         cx.notify();
     }
 
     fn hand_over(
         &mut self,
-        request: StartRequest,
+        asked: Asked,
         answer: quiver_state::Result<StartAnswer>,
         cx: &mut Context<Self>,
     ) {
-        let view = cx.weak_entity();
+        let (app, view) = (self.app.clone(), cx.weak_entity());
         let on_yes = Rc::new(move |allowed: StartRequest, cx: &mut App| {
-            view.update(cx, |view, cx| view.send_update(allowed, cx))
-                .ok();
+            let Some(view) = view.upgrade() else {
+                return starting::start(&app, allowed, cx);
+            };
+            view.update(cx, |view, cx| view.send_update(allowed, cx));
         });
         self.app.update(cx, |model, cx| {
-            starting::answered(model, request, answer, on_yes, cx)
+            starting::answered(model, asked, answer, on_yes, cx)
         });
     }
+}
+
+fn tell(
+    app: &Entity<AppModel>,
+    view: &WeakEntity<SettingsView>,
+    asked: Asked,
+    answer: quiver_state::Result<StartAnswer>,
+    cx: &mut App,
+) {
+    let Some(view) = view.upgrade() else {
+        return app.update(cx, |model, cx| starting::finish(model, asked, answer, cx));
+    };
+    view.update(cx, |view, cx| view.update_answered(asked, answer, cx));
 }
 
 #[cfg(test)]
@@ -186,8 +210,11 @@ mod tests {
     };
     use crate::views::starting::testing::{core_app, press, wait_for, ModalsOf};
 
-    fn request() -> StartRequest {
-        StartRequest::new("local", &stable(), Action::Update)
+    fn asked() -> Asked {
+        Asked {
+            request: StartRequest::new("local", &stable(), Action::Update),
+            from: Route::Home,
+        }
     }
 
     fn pending_card(host: &str) -> UpdateCard {
@@ -249,7 +276,7 @@ mod tests {
         ] {
             view.update(cx, |view, cx| {
                 view.core = pending_card("local");
-                view.update_answered(request(), answer, cx);
+                view.update_answered(asked(), answer, cx);
                 assert_eq!(view.core, expected);
             });
         }
@@ -262,7 +289,7 @@ mod tests {
         let view = settings(app, cx);
         view.update(cx, |view, cx| {
             view.core = pending_card("home-lab");
-            view.update_answered(request(), Ok(StartAnswer::UpToDate), cx);
+            view.update_answered(asked(), Ok(StartAnswer::UpToDate), cx);
             assert_eq!(view.core, pending_card("home-lab"));
         });
     }
@@ -285,7 +312,7 @@ mod tests {
             permissions: Vec::new(),
         });
         view.update(cx, |view, cx| {
-            view.update_answered(request(), Ok(question), cx);
+            view.update_answered(asked(), Ok(question), cx);
         });
         let shown = app.clone();
         let (_, window) = cx.add_window_view(move |_, _| ModalsOf(shown));
@@ -303,5 +330,21 @@ mod tests {
             assert_eq!(model.route(), &page);
             assert!(!model.modals.is_open(CONSENT_MODAL));
         });
+    }
+
+    #[gpui::test]
+    async fn what_core_refused_is_told_when_the_settings_are_closed(cx: &mut TestAppContext) {
+        let (app, core) = with_two_versions(cx);
+        core.route_error(Method::Post, &update_of(&stable()), 422, "no room left");
+        let page = Route::Settings {
+            tab: SettingsTab::Engine,
+        };
+        app.update(cx, |model, cx| model.navigate(page, cx));
+        let view = settings(app.clone(), cx);
+        view.update(cx, |view, cx| view.run_update(cx));
+        drop(view);
+        app.update(cx, |model, cx| model.navigate(Route::Library, cx));
+        wait_for(&app, cx, |model| model.toast().is_some()).await;
+        app.read_with(cx, |model, _| assert_eq!(model.route(), &Route::Library));
     }
 }

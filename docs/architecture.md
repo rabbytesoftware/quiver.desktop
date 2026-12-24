@@ -108,11 +108,18 @@ tree. A version that was switched takes the old one's place and fold first. Arro
 Desktop doesn't always see a switch happen, so the tree finds it in this order:
 
 - The live message names the version that was replaced.
-- The library and the download queue were both read: a finished job says from which version to which. It counts once,
-  because the tree keeps the ids of the finished jobs of the last queue under `finished_switches`.
-- Exactly one placed version of an arrow is gone, and exactly one new version came: the new one takes its place.
+- A finished job says from which version to which, and the library shows it. It counts once: the tree keeps the ids of
+  the finished jobs under `finished_switches`, and one that was seen live counts at once.
+- Exactly one placed version of an arrow is gone, and exactly one new version came: the new one takes its place. A
+  version that an install job names was installed, so it takes nobody's place.
 
 While the queue is unknown, or a job is still switching the arrow, a missing row stays and a new version of it waits.
+When that job ends halfway, the library is read again before anything is decided.
+
+The arrows and the downloads have a stream each, and either can come back first or alone. So when the arrows' stream
+comes back, the library and the queue are both forgotten and both read again. `QueueAsker` reads the queue until there
+is an answer, or a 404 of a Core without downloads. An answer counts only for the connection it was asked on, and never
+replaces what the downloads' stream has said since.
 
 `version_switch` has the rules for the last two and for what a running job means. Known limit: a version that was
 removed while another was added somewhere else, in one absence, looks like a switch.
@@ -122,8 +129,11 @@ the messages of a host: it brings the library and the queue together and gives t
 tree. When the host changes, the arrows are emptied first and the tree of the new host is loaded after that, so the
 arrows of one host never reach the tree of another.
 
-A saved tree that can't be read is never overwritten. It is kept in the file under another name, `<host>.unreadable-1`
-and so on, and the host starts with a new tree. If that fails too, nothing is saved for the host in this session.
+The last readable form of `library.json` is kept beside it, in `library.backup.json`. A saved tree that can't be read is
+never overwritten: it is kept in the file under another name, `<host>.unreadable-1` and so on, and the host gets its
+tree from the backup. A file that isn't JSON at all is kept as `library.json.unreadable-1`, and the backup takes its
+place for every host, as it does when the file is gone. Without a backup the host starts with a new tree. If the broken
+one can't be set aside, nothing is saved in this session.
 
 ## Notes for the views
 
@@ -175,10 +185,12 @@ fields that don't fit or the release that wasn't found. A new try, a success or 
 takes too long to follow is no failure, and neither is `HostChanged`.
 
 In `quiver-app`, `views/starting` is the way to it for the sidebar and the cards. It opens the consent dialog, or the
-arrow's page when a try failed. `ArrowWindowsState` decides which starts open a window. An answer that arrives after the
-host changed is dropped, and a host change closes the consent dialog. The dialog gives a yes back to who asked for it.
-An update card in Settings calls `Starts` itself, because the card shows the result, also after a yes. It hands over
-every other answer. The old arrow page still calls `Mutations`, so it never asks for consent.
+arrow's page when a try failed. When the person went to another page meanwhile, a toast says what failed and for which
+arrow, and the reason waits on the arrow's page. `ArrowWindowsState` decides which starts open a window. An answer that
+arrives after the host changed is dropped, and a host change closes the consent dialog. The dialog gives a yes back to
+who asked for it. An update card in Settings calls `Starts` itself, because the card shows the result, also after a yes.
+It hands over every other answer, and every answer that comes after Settings was closed. The old arrow page still calls
+`Mutations`, so it never asks for consent.
 
 A `StartRequest` names its host. A start takes one `PinnedApi` for that host and uses it to the end, so a switch in
 between can't send one host's secrets to another. A request made for another host answers `HostChanged`.

@@ -2,42 +2,66 @@ use std::future::Future;
 
 use gpui::{App, Context, Entity};
 use quiver_state::arrow_details::invoke::Starts;
-use quiver_state::arrow_details::tries::TryFailure;
+use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
 use quiver_state::extensions::removal_question;
 
 use super::answers::{open_page, show_failure};
 use crate::bridge::spawn_action;
-use crate::model::AppModel;
+use crate::model::{AppModel, Route};
 
-fn send<W>(
-    model: &AppModel,
-    namespace: &str,
-    remove: impl FnOnce(Starts, String, String) -> W,
-    cx: &mut Context<AppModel>,
-) where
-    W: Future<Output = Option<TryFailure>> + Send + 'static,
-{
-    let (starts, host) = (model.services.starts.clone(), model.services.host.id());
-    let namespace = namespace.to_owned();
-    let work = remove(starts, host.clone(), namespace.clone());
-    let handle = model.handle().clone();
-    spawn_action(cx, &handle, work, move |model, failure, cx| {
-        ended(model, &host, &namespace, failure, cx);
-    });
+struct Removal {
+    host: String,
+    arrow: String,
+    tried: Tried,
+    from: Route,
 }
 
-fn ended(
-    model: &mut AppModel,
-    host: &str,
-    namespace: &str,
-    failure: Option<TryFailure>,
-    cx: &mut Context<AppModel>,
-) {
-    let Some(failure) = failure else {
-        return;
-    };
-    if model.services.host.id() == host {
-        show_failure(model, namespace, &failure, cx);
+impl Removal {
+    fn new(
+        model: &AppModel,
+        namespace: &str,
+        tried: Tried,
+    ) -> Self {
+        Self {
+            host: model.services.host.id(),
+            arrow: namespace.into(),
+            tried,
+            from: model.route().clone(),
+        }
+    }
+
+    fn send<W>(
+        self,
+        model: &AppModel,
+        remove: impl FnOnce(Starts, String, String) -> W,
+        cx: &mut Context<AppModel>,
+    ) where
+        W: Future<Output = Option<TryFailure>> + Send + 'static,
+    {
+        let starts = model.services.starts.clone();
+        let work = remove(starts, self.host.clone(), self.arrow.clone());
+        spawn_action(cx, model.handle(), work, move |model, failure, cx| {
+            self.ended(model, failure, cx);
+        });
+    }
+
+    fn ended(
+        self,
+        model: &mut AppModel,
+        failure: Option<TryFailure>,
+        cx: &mut Context<AppModel>,
+    ) {
+        let Some(failure) = failure else {
+            return;
+        };
+        let failed = FailedTry {
+            arrow: self.arrow,
+            tried: self.tried,
+            failure,
+        };
+        if model.services.host.id() == self.host {
+            show_failure(model, &self.from, &failed, cx);
+        }
     }
 }
 
@@ -54,7 +78,7 @@ pub(super) fn uninstall(
         let remove = |starts: Starts, host: String, namespace: String| async move {
             TryFailure::of_removal(&starts.uninstall(&host, &namespace).await)
         };
-        send(model, namespace, remove, cx);
+        Removal::new(model, namespace, Tried::Uninstall).send(model, remove, cx);
     });
 }
 
@@ -67,7 +91,7 @@ pub(super) fn remove_from_library(
         let remove = |starts: Starts, host: String, namespace: String| async move {
             TryFailure::of_leaving(&starts.remove_from_library(&host, &namespace).await)
         };
-        send(model, namespace, remove, cx);
+        Removal::new(model, namespace, Tried::RemoveFromLibrary).send(model, remove, cx);
     });
 }
 
@@ -80,7 +104,6 @@ mod tests {
     use quiver_state::persistence::ArrowCatalogRecord;
 
     use super::*;
-    use crate::model::Route;
     use crate::views::starting::run;
     use crate::views::starting::testing::{core_app, wait_for, GAME, UNINSTALL_GAME};
 
@@ -125,7 +148,11 @@ mod tests {
         let (app, _core) = core_app(cx);
         app.update(cx, |model, cx| {
             let refused = Some(TryFailure::Refused("no".into()));
-            ended(model, "another", GAME, refused, cx);
+            let removal = Removal {
+                host: "another".into(),
+                ..Removal::new(model, GAME, Tried::Uninstall)
+            };
+            removal.ended(model, refused, cx);
             assert_eq!(model.route(), &Route::Home);
         });
     }
