@@ -18,10 +18,18 @@ impl DownloadCard {
         let amounts = amounts(&self.facts, translator);
         let stage = translator.t(self.stage.label(self.verb));
         let step = self.step.as_ref().map(|step| step.text(translator));
-        [Some(stage), step, amounts.rate, amounts.time_left]
-            .into_iter()
-            .flatten()
-            .collect()
+        let size = Params::new().with("size", amounts.received);
+        let on_disk = translator.t_with(downloads::ON_DISK, &size);
+        [
+            Some(stage),
+            step,
+            amounts.rate,
+            amounts.time_left,
+            Some(on_disk),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 
     pub fn amount_text(
@@ -53,6 +61,7 @@ mod tests {
     use super::*;
     use crate::domain::DownloadVerb;
     use crate::downloads::{CardStage, DownloadFacts, JobStep};
+    use crate::tile::TileInput;
 
     const RECEIVED: u64 = 45_400_000;
     const RATE: u64 = 3_200_000;
@@ -66,9 +75,7 @@ mod tests {
         DownloadCard {
             job_id: "1".into(),
             namespace: "github.com/x/a@v2".into(),
-            name: "A".into(),
-            icon: None,
-            banner: None,
+            tile: TileInput::arrow("github.com/x/a@v2", "A"),
             verb: DownloadVerb::Install,
             version: "v2".into(),
             stage,
@@ -96,22 +103,22 @@ mod tests {
         for (card, facts, amount) in [
             (
                 card(CardStage::Downloading, total, None),
-                vec!["Downloading", "3.2 MB/s", "38 s left"],
+                vec!["Downloading", "3.2 MB/s", "38 s left", "45.4 MB on disk"],
                 "45.4 MB of 168.0 MB",
             ),
             (
                 card(CardStage::Downloading, None, None),
-                vec!["Downloading", "3.2 MB/s"],
+                vec!["Downloading", "3.2 MB/s", "45.4 MB on disk"],
                 "45.4 MB",
             ),
             (
                 card(CardStage::Paused, total, None),
-                vec!["Paused"],
+                vec!["Paused", "45.4 MB on disk"],
                 "45.4 MB of 168.0 MB",
             ),
             (
                 card(CardStage::Installing, total, Some(step)),
-                vec!["Installing", "2/4 - Unpacking"],
+                vec!["Installing", "2/4 - Unpacking", "45.4 MB on disk"],
                 "45.4 MB of 168.0 MB",
             ),
         ] {

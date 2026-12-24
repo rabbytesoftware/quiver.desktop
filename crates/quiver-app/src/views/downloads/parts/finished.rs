@@ -1,8 +1,6 @@
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use gpui::prelude::*;
 use gpui::{div, App, Context, Div, Entity};
-use quiver_state::downloads::FinishedDownload;
+use quiver_state::downloads::{Clock, FinishedDownload, FinishedResult};
 use quiver_state::i18n::en::app::CRASH_RETRY;
 use quiver_state::i18n::en::arrow_page::downloads as text;
 use quiver_ui::inspect::{probe, Kind};
@@ -12,6 +10,7 @@ use super::heading::heading;
 use super::job_tile::JobTile;
 use super::queue::COLUMNS;
 use crate::model::AppModel;
+use crate::views::downloads::system_clock::now;
 use crate::views::downloads::DownloadsView;
 use crate::views::starting;
 
@@ -28,21 +27,22 @@ pub(in crate::views::downloads) fn finished(
     let app = view.app.read(cx);
     let (title, label) = (app.t(text::FINISHED), app.t(text::CLEAR));
     let clear = Button::new(CLEAR)
-        .size(ButtonSize::Small)
+        .size(ButtonSize::BesideAHeading)
         .label(label.clone())
         .child(probe(CLEAR, Kind::Button, label, true, ""))
         .on_click(cx.listener(|view, _, _, cx| view.clear_finished(cx)));
-    let shown = view.app.clone();
+    let (shown, clock) = (view.app.clone(), now(view.clock));
     let height = |width| Tile::height(width, true);
     let count = page.finished.len();
     let grid = CardGrid::new(count, COLUMNS, height, move |index, width, _, cx| {
-        tile(&page.finished[index], width, &shown, cx).into_any_element()
+        tile(&page.finished[index], &clock, width, &shown, cx).into_any_element()
     });
     Some(div().child(heading(title, Some(clear), cx)).child(grid))
 }
 
 fn tile(
     finished: &FinishedDownload,
+    clock: &Clock,
     width: f32,
     app: &Entity<AppModel>,
     cx: &App,
@@ -50,13 +50,12 @@ fn tile(
     let model = app.read(cx);
     let translator = model.translator;
     let job = &finished.job;
-    let row = model.services.arrows.entry(&job.namespace);
     let shown = JobTile {
         job_id: job.id.clone(),
-        card: finished.tile(row.as_ref()),
+        card: finished.tile.clone(),
         badge: translator.t(finished.result.label()),
         line: finished.line(&translator),
-        facts: finished.outcome_text(now_ms()),
+        facts: finished.outcome_text(clock, &translator),
     };
     let request = finished.try_again(&model.services.host.id());
     let again = request.map(|request| {
@@ -66,11 +65,9 @@ fn tile(
             starting::start(&app, request.clone(), cx);
         })
     });
-    shown.show(width, app, cx).actions(again)
-}
-
-fn now_ms() -> i64 {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH);
-    let millis = since.map_or(0, |since| since.as_millis());
-    i64::try_from(millis).unwrap_or(i64::MAX)
+    let has_failed = matches!(finished.result, FinishedResult::Failed { .. });
+    shown
+        .show(width, app, cx)
+        .caption_whole_in_a_tooltip(has_failed)
+        .actions(again)
 }

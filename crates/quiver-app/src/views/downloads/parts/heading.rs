@@ -7,7 +7,7 @@ const TEXT: f32 = 20.0;
 const LINE: f32 = 1.2 * TEXT;
 const TRACKING: f32 = -0.03 * TEXT;
 const ABOVE: f32 = 32.0;
-const BELOW: f32 = 18.0;
+const BELOW: f32 = 12.0;
 
 pub(super) fn heading(
     words: String,

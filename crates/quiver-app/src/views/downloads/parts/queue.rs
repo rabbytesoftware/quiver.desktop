@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{div, px, App, Context, Div, Entity};
-use quiver_state::downloads::{share_of, CardStage, DownloadCard, DropTarget, JobButton};
+use quiver_state::downloads::{share_of, DownloadCard, DropTarget, JobButton};
 use quiver_state::i18n::en::arrow_page::downloads as text;
 use quiver_state::namespace::bare_namespace;
 use quiver_ui::{ActiveQuiver, CardGrid, IconName, Tile, TileAction};
@@ -46,7 +46,7 @@ fn slot(
 ) -> Div {
     let tile = tile(view, card, place, width, cx);
     let slot = div().relative().w(px(width));
-    if card.stage == CardStage::Installing {
+    if !card.can_be_moved() {
         return slot.child(tile);
     }
     let (over, dropped) = (view.clone(), view.clone());
@@ -68,11 +68,11 @@ fn carried_by(
     cx: &App,
 ) -> Tile {
     let host = view.read(cx).app.read(cx).services.host.id();
-    let icon = tiles::icon_of(&card.tile(None));
+    let icon = tiles::icon_of(&card.tile);
     let is_lifted = CarriedArrow::is_lifted(&host, &card.namespace, cx);
     let carried = CarriedJob {
         id: card.job_id.clone(),
-        arrow: CarriedArrow::new(host, &card.namespace, card.name.clone(), icon),
+        arrow: CarriedArrow::new(host, &card.namespace, card.tile.name.clone(), icon),
     };
     tile.dragged(card.is_moving || is_lifted)
         .on_drag(carried, CarriedJob::lift)
@@ -106,10 +106,9 @@ fn tile(
 ) -> Tile {
     let app = &view.read(cx).app;
     let model = app.read(cx);
-    let row = model.services.arrows.entry(&card.namespace);
     let shown = JobTile {
         job_id: card.job_id.clone(),
-        card: card.tile(row.as_ref()),
+        card: card.tile.clone(),
         badge: place,
         line: card.line(&model.translator),
         facts: card.waiting_text(&model.translator),

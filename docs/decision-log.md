@@ -232,3 +232,12 @@ control, and the running method's progress in the banner, does not.
 
 `no_pointer_focus` now stops the focus after the press is heard: GPUI does not mark an element as pressed once a click's
 default action is prevented.
+
+## 2026-12-24 — When a download finished
+
+Downloads says "Today 1:24 PM", "Yesterday 9:02 PM", and the date before that. The day is that of this place, so the
+offset comes from `chrono`, which GPUI's component crate already brings, for the moment the job ended and not for now:
+a job from before the clocks changed keeps its hour. Twelve or twenty-four hours is what the system is set to
+(`quiver_platform::clock`): the preferred hour format on macOS, the short time format on Windows, `LC_TIME` on Linux.
+The setting is read when the page opens and when the day changes, not on each draw. Nothing on the page counts, so it
+is drawn again by itself only at midnight.

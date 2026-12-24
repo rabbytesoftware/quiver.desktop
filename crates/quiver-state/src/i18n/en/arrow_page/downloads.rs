@@ -23,6 +23,10 @@ pub const MINUTES_LEFT: Key = Key::new("downloads.minutesLeft");
 pub const HOURS_LEFT: Key = Key::new("downloads.hoursLeft");
 pub const STEP: Key = Key::new("downloads.step");
 pub const OF_TOTAL: Key = Key::new("downloads.ofTotal");
+pub const ON_DISK: Key = Key::new("downloads.onDisk");
+pub const TODAY: Key = Key::new("downloads.finished.today");
+pub const YESTERDAY: Key = Key::new("downloads.finished.yesterday");
+pub const ON_DATE: Key = Key::new("downloads.finished.onDate");
 pub const NEXT: Key = Key::new("downloads.next");
 pub const QUEUE: Key = Key::new("downloads.queue");
 pub const FINISHED: Key = Key::new("downloads.finished");
@@ -55,6 +59,10 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (HOURS_LEFT, Message::Text("{hours} h {minutes} min left")),
     (STEP, Message::Text("{index}/{total} - {title}")),
     (OF_TOTAL, Message::Text("{received} of {total}")),
+    (ON_DISK, Message::Text("{size} on disk")),
+    (TODAY, Message::Text("Today {time}")),
+    (YESTERDAY, Message::Text("Yesterday {time}")),
+    (ON_DATE, Message::Text("{date} {time}")),
     (NEXT, Message::Text("Next")),
     (QUEUE, Message::Text("Queue")),
     (FINISHED, Message::Text("Finished")),

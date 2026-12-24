@@ -1,16 +1,23 @@
+use std::cell::Cell;
+use std::time::Duration;
+
 use gpui::{point, px, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext};
 use quiver_state::core_api::{ApiError, FakeCoreApi, Method};
-use quiver_state::domain::{DownloadQueue, LOCAL_CONNECTION_ID};
+use quiver_state::domain::{
+    DownloadFailure, DownloadJob, DownloadQueue, DownloadStage, DownloadVerb, LOCAL_CONNECTION_ID,
+};
 use quiver_state::theme::NamedArt;
+use quiver_ui::install_menu;
 use serde_json::json;
 
 use super::*;
 use crate::demo::downloads::seed;
-use crate::views::showing::{click, is_shown, point_at, show};
-use crate::views::starting::testing::{core_app, wait_for};
+use crate::views::showing::{click, is_shown, point_at, right_click, show, PicksFromTheMenu};
+use crate::views::starting::testing::{core_app, wait_for, GAME};
 
 const ACCEPTED: u16 = 202;
 const MOVE_POSTGRES: &str = "/v0/download/postgres/move";
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 const PAST_THE_DRAG_THRESHOLD: f32 = 12.0;
 
 fn with_downloads(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
@@ -89,6 +96,101 @@ async fn each_button_asks_core_and_the_card_waits_for_the_answer(cx: &mut TestAp
         core.wait_call(method, path).await;
         assert!(is_shown(window, "downloads.tile.minecraft"), "{button}");
     }
+}
+
+#[gpui::test]
+async fn a_paused_download_is_resumed(cx: &mut TestAppContext) {
+    const RESUME: &str = "/v0/download/caddy/resume";
+    let (app, core) = with_downloads(cx);
+    core.route_status(Method::Post, RESUME, ACCEPTED, None);
+    app.read_with(cx, |app, _| {
+        let downloads = &app.services.downloads;
+        let queue = downloads.of(LOCAL_CONNECTION_ID).queue;
+        let paused = DownloadQueue {
+            paused: true,
+            ..queue
+        };
+        downloads.set_queue(LOCAL_CONNECTION_ID, paused);
+    });
+    let (_, window) = show(cx, |cx| DownloadsView::new(app, cx));
+    click(window, "downloads.resume");
+    core.wait_call(Method::Post, RESUME).await;
+}
+
+fn with_a_failed_update(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
+    let (app, core) = with_downloads(cx);
+    let failed = DownloadJob {
+        id: "game".into(),
+        namespace: GAME.into(),
+        verb: DownloadVerb::Update,
+        stage: DownloadStage::Failed,
+        failure: Some(DownloadFailure::default()),
+        ..DownloadJob::default()
+    };
+    app.read_with(cx, |app, _| {
+        let queue = DownloadQueue {
+            paused: false,
+            jobs: vec![failed],
+        };
+        app.services.downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+    });
+    (app, core)
+}
+
+#[gpui::test]
+async fn a_failed_job_is_tried_again(cx: &mut TestAppContext) {
+    const UPDATE: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/update";
+    let (app, core) = with_a_failed_update(cx);
+    let detail = json!({
+        "namespace": GAME, "name": "Game", "description": "", "state": "outdated",
+        "user_installed": true
+    });
+    let detail_path = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
+    core.route(Method::Get, detail_path, detail);
+    core.route_status(Method::Post, UPDATE, ACCEPTED, None);
+    let (_, window) = show(cx, |cx| DownloadsView::new(app, cx));
+    point_at(window, "downloads.tile.game");
+    click(window, "downloads.again.game");
+    core.wait_call(Method::Post, UPDATE).await;
+}
+
+#[gpui::test]
+fn a_card_opens_the_version_its_job_names(cx: &mut TestAppContext) {
+    let (app, _core) = with_a_failed_update(cx);
+    let shown = app.clone();
+    let (_, window) = show(cx, |cx| DownloadsView::new(shown, cx));
+    click(window, "downloads.tile.game");
+    assert_eq!(route(&app, window), Route::arrow(GAME));
+}
+
+#[gpui::test]
+fn the_cards_of_both_grids_have_the_menu_of_their_arrow(cx: &mut TestAppContext) {
+    let (app, _) = with_downloads(cx);
+    cx.update(|cx| install_menu(cx, PicksFromTheMenu("Open")));
+    let shown = app.clone();
+    let (_, window) = show(cx, |cx| DownloadsView::new(shown, cx));
+    for (card, arrow) in [
+        ("downloads.tile.minecraft", "github.com/rabbyte/minecraft"),
+        ("downloads.tile.valheim", "github.com/rabbyte/valheim"),
+    ] {
+        right_click(window, card);
+        assert_eq!(route(&app, window), Route::arrow(arrow), "{card}");
+    }
+}
+
+#[gpui::test]
+fn the_page_is_drawn_again_when_the_day_changes(cx: &mut TestAppContext) {
+    let (app, _) = with_downloads(cx);
+    let (view, window) = show(cx, |cx| DownloadsView::new(app, cx));
+    let drawn = Rc::new(Cell::new(0));
+    let counted = drawn.clone();
+    let _watching =
+        window.update(|_, cx| cx.observe(&view, move |_, _| counted.set(counted.get() + 1)));
+    window.run_until_parked();
+    assert_eq!(drawn.get(), 0);
+    window.executor().advance_clock(DAY);
+    window.run_until_parked();
+    assert_eq!(drawn.get(), 1);
 }
 
 #[gpui::test]

@@ -4,7 +4,7 @@ use quiver_state::namespace::bare_namespace;
 use quiver_state::tile::{build_tile, TileInput};
 use quiver_ui::{Badge, Tile};
 
-use crate::model::{AppModel, Route};
+use crate::model::AppModel;
 use crate::views::tiles;
 
 pub(super) struct JobTile {
@@ -27,19 +27,20 @@ impl JobTile {
             ..self.card
         };
         let shown = build_tile(&card);
-        let page = bare_namespace(&card.namespace).to_owned();
         let id = format!("downloads.tile.{}", self.job_id);
-        let opens = app.clone();
+        let probe = format!("downloads.tile.{}", bare_namespace(&card.namespace));
+        let (opens, page) = (app.clone(), tiles::page_of(&card));
         let named = SharedString::from(id.clone());
-        Tile::new(named, card.namespace, width, tiles::art(&shown))
+        let tile = Tile::new(named, card.namespace.clone(), width, tiles::art(&shown))
             .strip(tiles::strip(&id, &shown, app, cx))
             .badge(Some(Badge::new(self.badge)))
             .heading(Some(self.line.into()))
             .caption(self.facts)
-            .probe(format!("downloads.tile.{page}"), card.name)
+            .probe(probe, card.name.clone())
             .on_click(move |_, _, cx| {
-                let page = Route::arrow(page.clone());
+                let page = page.clone();
                 opens.update(cx, |app, cx| app.navigate(page, cx));
-            })
+            });
+        tiles::with_menu(tile, card, app)
     }
 }

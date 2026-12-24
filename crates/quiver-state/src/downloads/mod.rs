@@ -20,7 +20,7 @@ pub use button::{job_buttons, JobButton};
 pub use card::DownloadCard;
 pub use card_stage::{verb_label, CardStage};
 pub use facts::DownloadFacts;
-pub use finished::{FinishedDownload, FinishedResult};
+pub use finished::{Clock, FinishedDownload, FinishedResult};
 pub use host_downloads::HostDownloads;
 pub use job_step::JobStep;
 pub use page::{current_share, downloads_page, DownloadsPage};

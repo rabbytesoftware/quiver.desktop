@@ -1,33 +1,51 @@
-use super::{DownloadCard, FinishedDownload};
-use crate::domain::ArrowEntry;
+use crate::domain::{ArrowEntry, DownloadJob};
+use crate::namespace::name_in;
 use crate::tile::TileInput;
 
-impl DownloadCard {
-    pub fn tile(
-        &self,
-        row: Option<&ArrowEntry>,
-    ) -> TileInput {
-        let known = row.map(TileInput::from_arrow_entry);
-        TileInput {
-            version: self.version.clone(),
-            icon: self.icon.clone(),
-            banner: self.banner.clone(),
-            ..known.unwrap_or_else(|| TileInput::arrow(&self.namespace, &self.name))
-        }
+pub(super) fn tile_of(
+    job: &DownloadJob,
+    row: Option<&ArrowEntry>,
+) -> TileInput {
+    let unknown = || TileInput {
+        opens: job.namespace.clone(),
+        ..TileInput::arrow(&job.namespace, name_in(&job.namespace))
+    };
+    TileInput {
+        version: job.target_ref.clone(),
+        ..row.map_or_else(unknown, TileInput::from_arrow_entry)
     }
 }
 
-impl FinishedDownload {
-    pub fn tile(
-        &self,
-        row: Option<&ArrowEntry>,
-    ) -> TileInput {
-        let known = row.map(TileInput::from_arrow_entry);
-        TileInput {
-            version: self.job.target_ref.clone(),
-            icon: self.icon.clone(),
-            banner: self.banner.clone(),
-            ..known.unwrap_or_else(|| TileInput::arrow(&self.job.namespace, &self.name))
-        }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const GAME: &str = "github.com/a/game@stable";
+
+    #[test]
+    fn a_card_shows_the_version_on_its_way_and_opens_the_one_its_job_names() {
+        let job = DownloadJob {
+            namespace: GAME.into(),
+            target_ref: "v2".into(),
+            ..DownloadJob::default()
+        };
+        let row = ArrowEntry {
+            namespace: GAME.into(),
+            name: "Game".into(),
+            icon: Some("game.png".into()),
+            version: "v1".into(),
+            ..ArrowEntry::default()
+        };
+        let known = TileInput {
+            version: "v2".into(),
+            ..TileInput::from_arrow_entry(&row)
+        };
+        let unknown = TileInput {
+            opens: GAME.into(),
+            version: "v2".into(),
+            ..TileInput::arrow(GAME, "game")
+        };
+        assert_eq!(tile_of(&job, Some(&row)), known);
+        assert_eq!(tile_of(&job, None), unknown);
     }
 }

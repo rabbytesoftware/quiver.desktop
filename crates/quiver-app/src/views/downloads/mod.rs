@@ -2,16 +2,18 @@ mod asking;
 mod carried_job;
 mod dragging;
 mod parts;
+mod system_clock;
 
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, px, Context, Entity, Window};
+use gpui::{div, px, Context, Entity, Task, Window};
 use quiver_core_client::NewRoute;
-use quiver_state::downloads::{downloads_page, DownloadsPage, DropTarget};
+use quiver_state::downloads::{downloads_page, Clock, DownloadsPage, DropTarget};
 use quiver_state::i18n::en::nav;
 use quiver_ui::PageHeader;
 
+use self::system_clock::system_clock;
 use crate::bridge::follow_store;
 use crate::model::{AppModel, Route};
 use crate::views::grid_page::page_no_wider_than;
@@ -26,6 +28,8 @@ pub struct DownloadsView {
     page: Rc<DownloadsPage>,
     over: Option<DropTarget>,
     banner: Entity<MeasuredBanner>,
+    clock: Clock,
+    _next_day: Task<()>,
 }
 
 impl DownloadsView {
@@ -44,9 +48,29 @@ impl DownloadsView {
             page: Rc::default(),
             over: None,
             banner,
+            clock: system_clock(),
+            _next_day: Self::follow_the_days(cx),
         };
         view.refresh(cx);
         view
+    }
+
+    fn follow_the_days(cx: &Context<Self>) -> Task<()> {
+        cx.spawn(async move |view, cx| loop {
+            let wait = system_clock().until_tomorrow();
+            cx.background_executor().timer(wait).await;
+            if view.update(cx, Self::start_the_day).is_err() {
+                return;
+            }
+        })
+    }
+
+    fn start_the_day(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.clock = system_clock();
+        cx.notify();
     }
 
     fn refresh(
@@ -67,7 +91,7 @@ impl DownloadsView {
         }
         self.page = Rc::new(page);
         let banner = self.page.current.as_ref();
-        let banner = banner.and_then(|card| card.banner.as_deref());
+        let banner = banner.and_then(|card| card.tile.banner.as_deref());
         self.banner.update(cx, |shown, cx| shown.follow(banner, cx));
         cx.notify();
     }

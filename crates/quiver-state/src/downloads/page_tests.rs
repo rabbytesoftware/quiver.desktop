@@ -7,6 +7,7 @@ use crate::domain::{
 };
 use crate::downloads::{CardStage, DownloadStore, FinishedResult, JobButton, JobStep, PendingMove};
 use crate::dto::download::{to_download_progress, to_download_queue};
+use crate::tile::TileInput;
 
 const CROWBAR: &str = "github.com/char2cs/crowbar@stable";
 const BLENDER: &str = "github.com/acme/blender@stable";
@@ -82,9 +83,10 @@ fn the_page_shows_the_download_and_what_waits_after_it() {
             current: Some(DownloadCard {
                 job_id: "0d6b8a54-3f1e-4c7d-9b60-2ae5d7f4c913".into(),
                 namespace: CROWBAR.into(),
-                name: "Crowbar".into(),
-                icon: Some("Crowbar.png".into()),
-                banner: None,
+                tile: TileInput {
+                    version: "v1.5.0".into(),
+                    ..TileInput::from_arrow_entry(&row(CROWBAR).unwrap())
+                },
                 verb: DownloadVerb::Update,
                 version: "v1.5.0".into(),
                 stage: CardStage::Downloading,
@@ -101,9 +103,11 @@ fn the_page_shows_the_download_and_what_waits_after_it() {
             waiting: vec![DownloadCard {
                 job_id: "77af2c19-e05b-4d86-8f3a-61b9c4d20e7f".into(),
                 namespace: BLENDER.into(),
-                name: "blender".into(),
-                icon: None,
-                banner: None,
+                tile: TileInput {
+                    opens: BLENDER.into(),
+                    version: "v5.1.0".into(),
+                    ..TileInput::arrow(BLENDER, "blender")
+                },
                 verb: DownloadVerb::Install,
                 version: "v5.1.0".into(),
                 stage: CardStage::Waiting,
@@ -286,16 +290,13 @@ fn the_page_takes_its_colours_from_the_download_at_the_front() {
 }
 
 #[test]
-fn a_tile_shows_the_version_on_its_way_and_what_the_library_knows() {
-    let page = downloads_page(&example(), row);
-    let card = page.current.expect("the example downloads one");
-    let entry = row(&card.namespace);
-    for (row, version) in [(entry.as_ref(), "v1.5.0"), (None, "v1.5.0")] {
-        let tile = card.tile(row);
-        assert_eq!(
-            (tile.name.as_str(), tile.version.as_str()),
-            ("Crowbar", version)
-        );
-        assert_eq!(tile.icon.as_deref(), Some("Crowbar.png"));
-    }
+fn a_finished_switch_opens_the_version_it_went_to() {
+    let switched = DownloadJob {
+        verb: DownloadVerb::Switch,
+        namespace: "left@stable".into(),
+        switch_to: Some(CROWBAR.into()),
+        ..job("left", DownloadStage::Done, None)
+    };
+    let page = downloads_page(&with_jobs(vec![switched]), row);
+    assert_eq!(page.finished[0].tile.opens, CROWBAR);
 }

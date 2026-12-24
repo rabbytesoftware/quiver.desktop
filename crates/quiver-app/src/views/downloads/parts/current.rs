@@ -2,13 +2,11 @@ use gpui::prelude::*;
 use gpui::{div, point, px, BoxShadow, Context, Div, SharedString, Window};
 use quiver_state::downloads::{share_of, CardStage, DownloadCard, DropTarget};
 use quiver_state::i18n::format::format_percent;
-use quiver_state::namespace::bare_namespace;
 use quiver_state::tile::build_tile;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, DotBar, LargeCard, LargeCardFit};
 
 use super::banner_buttons::banner_button;
-use crate::model::Route;
 use crate::views::banner_controls::BannerControls;
 use crate::views::downloads::carried_job::CarriedJob;
 use crate::views::downloads::{DownloadsView, WIDEST};
@@ -54,10 +52,10 @@ fn large_card(
         ink: LargeCard::ink(surface.as_ref()),
         height: fit.control_height,
     };
-    let art = tiles::art(&build_tile(&card.tile(None)));
+    let art = tiles::art(&build_tile(&card.tile));
     let icon = art.arrow_icon();
     let line = card.line(&app.translator);
-    let page = Route::arrow(bare_namespace(&card.namespace));
+    let page = tiles::page_of(&card.tile);
     let opens = view.app.clone();
     let buttons = card.buttons.iter();
     let buttons = buttons.map(|button| banner_button(card, *button, controls, view, cx));

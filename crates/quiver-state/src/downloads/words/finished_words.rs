@@ -1,7 +1,6 @@
 use super::line;
 use crate::console::frames::parse_rfc3339_ms;
-use crate::downloads::{size_text, FinishedDownload, FinishedResult};
-use crate::i18n::format::format_relative_time;
+use crate::downloads::{size_text, Clock, FinishedDownload, FinishedResult};
 use crate::i18n::Translator;
 
 impl FinishedDownload {
@@ -14,18 +13,24 @@ impl FinishedDownload {
 
     pub fn outcome_text(
         &self,
-        now_ms: i64,
+        clock: &Clock,
+        translator: &Translator,
     ) -> String {
         if let FinishedResult::Failed { message } = &self.result {
-            return message.clone();
+            return on_one_line(message);
         }
         let size = size_text(self.job.total.unwrap_or(self.job.received));
         let finished_at = self.job.finished_at.as_deref().and_then(parse_rfc3339_ms);
         match finished_at {
-            Some(at) => format!("{size} · {}", format_relative_time(at, now_ms)),
+            Some(at) => format!("{size} · {}", clock.when(at, translator)),
             None => size,
         }
     }
+}
+
+fn on_one_line(message: &str) -> String {
+    let words: Vec<&str> = message.split_whitespace().collect();
+    words.join(" ")
 }
 
 #[cfg(test)]
@@ -33,7 +38,11 @@ mod tests {
     use super::*;
     use crate::domain::{DownloadFailure, DownloadJob, DownloadStage};
 
-    const FIVE_MINUTES_LATER: i64 = 1_772_721_300_000;
+    const FIVE_MINUTES_LATER: Clock = Clock {
+        now_ms: 1_772_721_300_000,
+        has_24_hours: false,
+        offset_ms: |_| 0,
+    };
 
     fn finished(
         stage: DownloadStage,
@@ -44,7 +53,7 @@ mod tests {
             total: Some(98_100_000),
             finished_at: finished_at.map(Into::into),
             failure: (stage == DownloadStage::Failed).then(|| DownloadFailure {
-                message: "The checksum does not match.".into(),
+                message: "The checksum\n  does not match.".into(),
                 ..DownloadFailure::default()
             }),
             ..DownloadJob::default()
@@ -56,11 +65,12 @@ mod tests {
     fn it_says_its_size_and_when_or_why_it_failed() {
         let at = Some("2026-03-05T14:30:00Z");
         for (stage, at, said) in [
-            (DownloadStage::Done, at, "98.1 MB · 5 minutes ago"),
+            (DownloadStage::Done, at, "98.1 MB · Today 2:30 PM"),
             (DownloadStage::Done, None, "98.1 MB"),
             (DownloadStage::Failed, at, "The checksum does not match."),
         ] {
-            let text = finished(stage, at).outcome_text(FIVE_MINUTES_LATER);
+            let text =
+                finished(stage, at).outcome_text(&FIVE_MINUTES_LATER, &Translator::default());
             assert_eq!(text, said);
         }
     }

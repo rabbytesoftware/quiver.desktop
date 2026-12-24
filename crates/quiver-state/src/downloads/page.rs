@@ -21,8 +21,8 @@ impl DownloadsPage {
         };
         NamedArt::Shown(PageArt {
             namespace: card.namespace.clone(),
-            banner: card.banner.clone(),
-            icon: card.icon.clone(),
+            banner: card.tile.banner.clone(),
+            icon: card.tile.icon.clone(),
         })
     }
 }
