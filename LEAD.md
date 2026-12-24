@@ -24,3 +24,20 @@ From a review of the design and behaviour of 675be515. The look fits closely; th
 10. `model::hosts::tests::the_last_host_that_was_chosen_wins` fails now and then: find the cause.
 11. Look at the console on the screen, at 1440 and 800, light and dark, with a long line, an error and an opened JSON, and say in STATUS.md what you saw. Run the end-to-end scenario you wrote.
 A second review, on the rules, is still being read; its points may follow.
+
+## 18:24Z
+The second review of 675be515, on the rules. These join the eleven points; every one gets fixed, with a test where it behaves.
+12. quiver-state/transport/ws_manager.rs:69-90, `release`: it empties the list under one lock, lets go, then takes the lock of the channels. A subscribe between the two is added to a channel that is then removed, and never gets a frame. `keep_open` (:200) has the same gap. Take the channels' lock first, as `subscribe` does, hold it for the whole of it, and drop the callback after both locks are free. Test it without depending on the scheduler.
+13. The mend of 2628ae8b is held only by chance (views/console/tests/stream.rs:74, which hangs when it fails). Make the fault impossible by type: `open_channel` takes the first callback and builds the list itself.
+14. effects/reads.rs:19 and :34 drop errors in silence. When the first read of /versions fails no log opens and nothing says so. Log both; quiver-state decides what a failed read does: say it, and read again.
+15. ConsoleLine and ConsolePanel have no entry in the gallery.
+16. ws_manager.rs:282 (`yield_now`) and :332 (a sleep of 60 s) in tests: wait on signals.
+17. Reopening has two owners: WsManager and the console's own LogStream (console/stream.rs:114), so each loss opens one connection too many and waits twice. One owner.
+18. The list of commands is never read again on the same connection, so after an update of Core `help` and Tab show the old one (controller.rs, near :144).
+19. views/console/keys.rs:106: an edit of a recalled command is lost with the next Up or Down.
+20. console/exec.rs:44: output without a new line grows `pending` without a limit and is split again with every frame. Give it a limit; a line that rewrites itself with `\r` shows its last state.
+21. controller.rs:306: the held replay has no limit when `ready` never comes.
+22. quiver-core-client/src/console/mod.rs:41: check_line, MAX_LINE_BYTES and LineTooLong have no caller in the app. A typed line has to be checked: call it.
+23. console/frames/timestamp.rs:12, :67: checked arithmetic, and the written text when it overflows.
+24. demo/console.rs:94 compares only the length: compare the values.
+25. The end-to-end scenario: claude/atlantis-e2e has moved console.rs to scenarios/core/ and off the polling helper. Write yours on top of that file, with its waits on signals.
