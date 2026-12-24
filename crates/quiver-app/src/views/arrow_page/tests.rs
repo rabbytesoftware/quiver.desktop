@@ -170,8 +170,8 @@ async fn a_dialog_waits_until_the_arrow_is_read(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_page_shows_the_banner_of_its_card_before_it_is_read(cx: &mut TestAppContext) {
-    let (app, core) = core_app(cx);
+async fn a_page_shows_the_banner_of_its_card_before_it_is_read(cx: &mut TestAppContext) {
+    let (app, core) = core_app(cx).await;
     core.route_fn(Method::Get, &path_of(GAME), |_| std::future::pending());
     app.update(cx, |model, cx| {
         model.demo = false;
@@ -333,7 +333,7 @@ async fn an_arrow_that_was_read_stays_while_core_is_away(cx: &mut TestAppContext
 
 #[gpui::test]
 async fn an_arrow_never_read_is_read_when_core_is_back(cx: &mut TestAppContext) {
-    let (app, core) = core_app(cx);
+    let (app, core) = core_app(cx).await;
     serve(&core, GAME, json!({}));
     app.update(cx, |model, _| model.demo = false);
     set_status(&app, ConnectionStatus::Disconnected, cx);
@@ -453,7 +453,7 @@ async fn failed(
     status: u16,
     cx: &mut TestAppContext,
 ) -> PageRig<'_> {
-    let (app, core) = core_app(cx);
+    let (app, core) = core_app(cx).await;
     core.route_error(Method::Get, &path_of(GAME), status, "not today");
     app.update(cx, |model, _| {
         model.demo = false;

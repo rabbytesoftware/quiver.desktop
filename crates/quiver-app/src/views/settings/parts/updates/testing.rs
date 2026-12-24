@@ -33,8 +33,8 @@ pub fn update_of(namespace: &str) -> String {
     format!("/v0/runtime/{}/update", encode_uri_component(namespace))
 }
 
-pub fn with_two_versions(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
-    let (app, core) = core_app(cx);
+pub async fn with_two_versions(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
+    let (app, core) = core_app(cx).await;
     let encoded = encode_uri_component(&stable());
     core.route(
         Method::Get,

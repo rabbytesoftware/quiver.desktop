@@ -25,7 +25,7 @@ fn press_times(
 async fn a_person_reaches_the_hosts_and_switches_with_the_keyboard_alone(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
     cx.update(crate::menu::install);
-    let (app, backend) = app_with_lab(cx);
+    let (app, backend) = app_with_lab(cx).await;
     let model = app.clone();
     app.update(cx, |app, cx| {
         let tab = SettingsTab::General;

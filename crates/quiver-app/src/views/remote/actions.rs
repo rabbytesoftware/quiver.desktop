@@ -111,7 +111,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_connection_that_stays_is_reported_as_a_failure(cx: &mut TestAppContext) {
-        let (app, _core) = core_app(cx);
+        let (app, _core) = core_app(cx).await;
         let view = cx.new(|cx| RemoteView::new(app.clone(), cx));
         view.update(cx, |view, cx| {
             view.remove(LOCAL_CONNECTION_ID.into(), "This computer".into(), cx);
@@ -123,7 +123,7 @@ mod tests {
 
     #[gpui::test]
     async fn the_page_goes_to_a_host_as_the_sidebar_does(cx: &mut TestAppContext) {
-        let (app, backend) = app_with_lab(cx);
+        let (app, backend) = app_with_lab(cx).await;
         let view = cx.new(|cx| RemoteView::new(app.clone(), cx));
         view.update(cx, |view, cx| {
             view.connect(LAB, cx);

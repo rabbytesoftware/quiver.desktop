@@ -53,16 +53,17 @@ fn core_with_the_game() -> FakeCoreApi {
     core
 }
 
-pub fn core_app(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
-    core_app_saving(in_memory_settings(), cx)
+pub async fn core_app(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
+    core_app_saving(in_memory_settings(), cx).await
 }
 
-pub fn core_app_saving(
+pub async fn core_app_saving(
     saved: SavedSettings,
     cx: &mut TestAppContext,
 ) -> (Entity<AppModel>, FakeCoreApi) {
     cx.executor().allow_parking();
     let mut services = crate::demo::testing::demo_services(cx);
+    cx.update(TestWaker::of).learn().await;
     let core = core_with_the_game();
     let api: Arc<dyn CoreApi> = Arc::new(core.clone());
     let wired = Arc::get_mut(&mut services).unwrap();
@@ -148,7 +149,6 @@ pub async fn wait_for<T: 'static>(
     cx: &mut TestAppContext,
     wanted: impl Fn(&T) -> bool,
 ) {
-    cx.update(TestWaker::of).learn().await;
     let (tell, mut changes) = mpsc::unbounded_channel();
     let _watching = cx.update(|cx| {
         cx.observe(entity, move |_, _| {

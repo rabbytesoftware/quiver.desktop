@@ -241,7 +241,7 @@ mod tests {
 
     #[gpui::test]
     async fn the_update_is_sent_for_the_version_that_is_used(cx: &mut TestAppContext) {
-        let (app, core) = with_two_versions(cx);
+        let (app, core) = with_two_versions(cx).await;
         let view = settings(app, cx);
         view.update(cx, |view, cx| view.run_update(cx));
         core.wait_call(Method::Post, &update_of(&stable())).await;
@@ -249,8 +249,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_card_shows_what_came_of_its_update(cx: &mut TestAppContext) {
-        let (app, _core) = core_app(cx);
+    async fn the_card_shows_what_came_of_its_update(cx: &mut TestAppContext) {
+        let (app, _core) = core_app(cx).await;
         let view = settings(app, cx);
         let unresolved = ReleaseFailure {
             kind: ReleaseResolveErrorKind::NoAsset,
@@ -289,8 +289,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_card_drops_the_answer_of_another_host(cx: &mut TestAppContext) {
-        let (app, _core) = core_app(cx);
+    async fn a_card_drops_the_answer_of_another_host(cx: &mut TestAppContext) {
+        let (app, _core) = core_app(cx).await;
         app.update(cx, |model, _| model.services.host.enter("home-lab"));
         let view = settings(app, cx);
         view.update(cx, |view, cx| {
@@ -304,7 +304,7 @@ mod tests {
     async fn a_failure_after_a_yes_shows_on_the_card_and_leaves_the_page_open(
         cx: &mut TestAppContext
     ) {
-        let (app, core) = with_two_versions(cx);
+        let (app, core) = with_two_versions(cx).await;
         core.route_error(Method::Post, &update_of(&stable()), 422, "no room left");
         let page = Route::Settings {
             tab: SettingsTab::Engine,
@@ -340,7 +340,7 @@ mod tests {
 
     #[gpui::test]
     async fn what_core_refused_is_told_when_the_settings_are_closed(cx: &mut TestAppContext) {
-        let (app, core) = with_two_versions(cx);
+        let (app, core) = with_two_versions(cx).await;
         core.route_error(Method::Post, &update_of(&stable()), 422, "no room left");
         let page = Route::Settings {
             tab: SettingsTab::Engine,

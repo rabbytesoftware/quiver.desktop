@@ -27,9 +27,10 @@ fn remote(
     }
 }
 
-pub(crate) fn app_with_lab(cx: &mut TestAppContext) -> (Entity<AppModel>, Arc<FakeBackend>) {
+pub(crate) async fn app_with_lab(cx: &mut TestAppContext) -> (Entity<AppModel>, Arc<FakeBackend>) {
     cx.executor().allow_parking();
     let mut services = demo_services(cx);
+    cx.update(TestWaker::of).learn().await;
     let backend = Arc::new(FakeBackend::new());
     Arc::get_mut(&mut services).unwrap().backend = backend.clone();
     let hosts = vec![
@@ -53,7 +54,6 @@ pub(crate) async fn until(
     cx: &TestAppContext,
     is_so: impl Fn(&HostCrossing) -> bool,
 ) {
-    cx.update(TestWaker::of).learn().await;
     let crossing = app.read_with(cx, |app, _| app.crossing.clone());
     let mut changes = crossing.subscribe();
     while !crossing.read(&is_so) {

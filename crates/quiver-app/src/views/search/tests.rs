@@ -56,7 +56,7 @@ fn the_page_of_an_app_goes_back_to_the_app(cx: &mut TestAppContext) {
 
 #[gpui::test]
 async fn the_types_of_an_app_that_is_not_in_the_library_are_read(cx: &mut TestAppContext) {
-    let (app, core) = core_app(cx);
+    let (app, core) = core_app(cx).await;
     app.update(cx, |app, _| app.demo = false);
     let parent = "github.com%2Facme%2Fbuilder";
     core.route(

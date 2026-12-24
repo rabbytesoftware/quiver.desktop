@@ -113,8 +113,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn each_answer_leads_where_it_should(cx: &mut TestAppContext) {
-        let (app, _core) = core_app(cx);
+    async fn each_answer_leads_where_it_should(cx: &mut TestAppContext) {
+        let (app, _core) = core_app(cx).await;
         let (home, game) = (Route::Home, Route::arrow(GAME));
         let refused = || Err(Error::Api(ApiError::new("a service cannot start", 422)));
         let other = StartAnswer::OtherPlatform("linux/amd64".into());
@@ -149,8 +149,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn an_answer_that_comes_late_never_takes_a_person_away(cx: &mut TestAppContext) {
-        let (app, _core) = core_app(cx);
+    async fn an_answer_that_comes_late_never_takes_a_person_away(cx: &mut TestAppContext) {
+        let (app, _core) = core_app(cx).await;
         let refused = Err(Error::Api(ApiError::new("a service cannot start", 422)));
         let parent = Ok(StartAnswer::OpenParent(APP.into()));
         let told = Some((ToastKind::Error, "Couldn't start game".into()));
@@ -169,9 +169,11 @@ mod tests {
     }
 
     #[gpui::test]
-    fn what_was_asked_in_a_window_over_the_page_leaves_the_page_alone(cx: &mut TestAppContext) {
+    async fn what_was_asked_in_a_window_over_the_page_leaves_the_page_alone(
+        cx: &mut TestAppContext
+    ) {
         const SETTINGS: &str = "settings";
-        let (app, _core) = core_app(cx);
+        let (app, _core) = core_app(cx).await;
         let told = Some((ToastKind::Error, "Couldn't start game".into()));
         let over = cx.new(|_| crate::views::starting::testing::ModalsOf(app.clone()));
         app.update(cx, |model, cx| {

@@ -41,11 +41,11 @@ fn turn_wheel(
     opened.after(FRAME);
 }
 
-fn rail_alone(
+async fn rail_alone(
     cx: &mut TestAppContext,
     grip: WindowGrip,
 ) -> (Entity<AppModel>, Entity<Sidebar>, &mut VisualTestContext) {
-    let (app, _) = app_with_lab(cx);
+    let (app, _) = app_with_lab(cx).await;
     cx.update(crate::menu::install);
     let slot: Rc<RefCell<Option<Entity<Sidebar>>>> = Rc::default();
     let (built, model) = (slot.clone(), app.clone());
@@ -63,8 +63,8 @@ fn rail_alone(
 }
 
 #[gpui::test]
-fn the_host_button_moves_the_window_aside_for_the_hosts(cx: &mut TestAppContext) {
-    let mut opened = Opened::new(cx);
+async fn the_host_button_moves_the_window_aside_for_the_hosts(cx: &mut TestAppContext) {
+    let mut opened = Opened::new(cx).await;
     assert_eq!(opened.left("page"), 294.0);
     opened.open_overview();
     assert_eq!(opened.left("page"), 294.0 + 110.0);
@@ -80,9 +80,9 @@ fn the_host_button_moves_the_window_aside_for_the_hosts(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-fn back_the_page_and_the_button_of_the_sidebar_close_the_overview(cx: &mut TestAppContext) {
+async fn back_the_page_and_the_button_of_the_sidebar_close_the_overview(cx: &mut TestAppContext) {
     for closes in ["hosts.rail-back", "page", "sidebar.toggle"] {
-        let mut opened = Opened::new(&mut *cx);
+        let mut opened = Opened::new(&mut *cx).await;
         opened.open_overview();
         press(opened.cx, closes);
         assert!(!opened.is_open(), "{closes}");
@@ -90,8 +90,8 @@ fn back_the_page_and_the_button_of_the_sidebar_close_the_overview(cx: &mut TestA
 }
 
 #[gpui::test]
-fn on_the_right_the_hosts_come_in_from_the_right(cx: &mut TestAppContext) {
-    let mut opened = Opened::new(cx);
+async fn on_the_right_the_hosts_come_in_from_the_right(cx: &mut TestAppContext) {
+    let mut opened = Opened::new(cx).await;
     opened.app.update(opened.cx, |app, cx| {
         app.put_sidebar_on(SidebarSide::Right, cx);
     });
@@ -101,8 +101,8 @@ fn on_the_right_the_hosts_come_in_from_the_right(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_peeking_sidebar_stays_while_the_hosts_are_shown(cx: &mut TestAppContext) {
-    let mut opened = Opened::new(cx);
+async fn a_peeking_sidebar_stays_while_the_hosts_are_shown(cx: &mut TestAppContext) {
+    let mut opened = Opened::new(cx).await;
     opened.app.update(opened.cx, |app, cx| {
         app.shell.sidebar = SidebarPresence::Peeking;
         cx.notify();
@@ -119,8 +119,8 @@ fn a_peeking_sidebar_stays_while_the_hosts_are_shown(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn add_host_goes_to_the_settings_of_remote_control(cx: &mut TestAppContext) {
-    let mut opened = Opened::new(cx);
+async fn add_host_goes_to_the_settings_of_remote_control(cx: &mut TestAppContext) {
+    let mut opened = Opened::new(cx).await;
     opened.open_overview();
     press(opened.cx, "hosts.add");
     assert!(!opened.is_open());
@@ -132,7 +132,9 @@ fn add_host_goes_to_the_settings_of_remote_control(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn moving_through_the_pages_and_a_sidebar_that_hides_close_the_overview(cx: &mut TestAppContext) {
+async fn moving_through_the_pages_and_a_sidebar_that_hides_close_the_overview(
+    cx: &mut TestAppContext
+) {
     type Act = fn(&mut AppModel, &mut Context<AppModel>);
     let acts: [(&str, Act); 4] = [
         ("back", AppModel::back),
@@ -140,7 +142,7 @@ fn moving_through_the_pages_and_a_sidebar_that_hides_close_the_overview(cx: &mut
         ("hidden", AppModel::hide_sidebar),
         ("narrow", |app, cx| app.resize_sidebar(0.0, cx)),
     ];
-    let opened = Opened::new(cx);
+    let opened = Opened::new(cx).await;
     opened.app.update(opened.cx, |app, cx| {
         app.navigate(Route::arrow("github.com/acme/app"), cx);
         for (name, act) in acts {
@@ -153,13 +155,13 @@ fn moving_through_the_pages_and_a_sidebar_that_hides_close_the_overview(cx: &mut
 }
 
 #[gpui::test]
-fn escape_and_back_by_keyboard_return_to_the_host_button(cx: &mut TestAppContext) {
+async fn escape_and_back_by_keyboard_return_to_the_host_button(cx: &mut TestAppContext) {
     for (reaches, closes) in [
         ("shift-tab", "enter"),
         ("shift-tab", "escape"),
         ("tab", "escape"),
     ] {
-        let (app, sidebar, cx) = rail_alone(cx, WindowGrip::default());
+        let (app, sidebar, cx) = rail_alone(cx, WindowGrip::default()).await;
         app.update(cx, |app, cx| {
             app.turn_overview(OverviewEvent::PulledDown, cx);
         });
@@ -172,8 +174,8 @@ fn escape_and_back_by_keyboard_return_to_the_host_button(cx: &mut TestAppContext
 }
 
 #[gpui::test]
-fn a_peeking_sidebar_stays_while_the_keyboard_is_in_it(cx: &mut TestAppContext) {
-    let mut opened = Opened::new(cx);
+async fn a_peeking_sidebar_stays_while_the_keyboard_is_in_it(cx: &mut TestAppContext) {
+    let mut opened = Opened::new(cx).await;
     opened.app.update(opened.cx, |app, cx| {
         app.shell.sidebar = SidebarPresence::Peeking;
         cx.notify();
@@ -198,10 +200,10 @@ fn a_peeking_sidebar_stays_while_the_keyboard_is_in_it(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
-fn the_host_button_has_a_menu_for_the_hosts(cx: &mut TestAppContext) {
+async fn the_host_button_has_a_menu_for_the_hosts(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
     for label in ["Manage hosts…", "Add host…"] {
-        let mut opened = Opened::new(&mut *cx);
+        let mut opened = Opened::new(&mut *cx).await;
         right_click("sidebar.hosts", opened.cx);
         menu.pick(label, opened.cx);
         opened.after(FRAME);
@@ -211,11 +213,11 @@ fn the_host_button_has_a_menu_for_the_hosts(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_top_of_the_rail_moves_the_window(cx: &mut TestAppContext) {
+async fn the_top_of_the_rail_moves_the_window(cx: &mut TestAppContext) {
     let pulls: Rc<RefCell<Vec<WindowPull>>> = Rc::default();
     let seen = pulls.clone();
     let grip = WindowGrip::pulling(move |pull, _| seen.borrow_mut().push(pull));
-    let (_, _, cx) = rail_alone(cx, grip);
+    let (_, _, cx) = rail_alone(cx, grip).await;
     for (name, expected) in [
         ("hosts.top", vec![WindowPull::Move]),
         ("hosts.tab.lab", vec![]),
@@ -231,7 +233,7 @@ fn the_top_of_the_rail_moves_the_window(cx: &mut TestAppContext) {
 
 #[gpui::test]
 async fn a_host_that_is_chosen_slides_in_with_the_list_that_was_kept(cx: &mut TestAppContext) {
-    let mut opened = Opened::new(cx);
+    let mut opened = Opened::new(cx).await;
     opened.open_overview();
     let rest = opened.left("sidebar.tree");
     assert!(!opened.has_drawn("sidebar.folder.lab-things"));
@@ -250,7 +252,7 @@ async fn a_host_that_is_chosen_slides_in_with_the_list_that_was_kept(cx: &mut Te
 
 #[gpui::test]
 async fn nothing_in_the_list_of_a_host_works_before_quiver_is_there(cx: &mut TestAppContext) {
-    let mut opened = Opened::new(cx);
+    let mut opened = Opened::new(cx).await;
     opened.backend.answer_switches_with(|_| pending());
     opened.open_overview();
     press(opened.cx, "hosts.tab.lab");
@@ -268,8 +270,8 @@ async fn nothing_in_the_list_of_a_host_works_before_quiver_is_there(cx: &mut Tes
 }
 
 #[gpui::test]
-fn the_list_beside_follows_the_fingers(cx: &mut TestAppContext) {
-    let mut opened = Opened::new(cx);
+async fn the_list_beside_follows_the_fingers(cx: &mut TestAppContext) {
+    let mut opened = Opened::new(cx).await;
     turn_wheel(&mut opened, (0.0, 0.0), TouchPhase::Started);
     turn_wheel(&mut opened, (-60.0, 0.0), TouchPhase::Moved);
     assert!(opened.has_drawn("sidebar.folder.lab-things"));
@@ -282,7 +284,7 @@ fn the_list_beside_follows_the_fingers(cx: &mut TestAppContext) {
 
 #[gpui::test]
 async fn a_switch_that_fails_comes_back_and_says_so(cx: &mut TestAppContext) {
-    let mut opened = Opened::new(cx);
+    let mut opened = Opened::new(cx).await;
     opened.backend.refuse_the_certificate_of("nas");
     opened.open_overview();
     let rest = opened.left("sidebar.tree");
@@ -298,7 +300,7 @@ async fn a_switch_that_fails_comes_back_and_says_so(cx: &mut TestAppContext) {
 
 #[gpui::test]
 async fn two_fingers_sideways_follow_and_then_switch(cx: &mut TestAppContext) {
-    let mut opened = Opened::new(cx);
+    let mut opened = Opened::new(cx).await;
     turn_wheel(&mut opened, (0.0, 0.0), TouchPhase::Started);
     turn_wheel(&mut opened, (-60.0, 0.0), TouchPhase::Moved);
     assert_eq!(opened.left("sidebar.tree"), -294.0 * 0.25);
@@ -312,8 +314,10 @@ async fn two_fingers_sideways_follow_and_then_switch(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn pulling_the_list_down_opens_the_hosts_and_a_short_pull_springs_back(cx: &mut TestAppContext) {
-    let mut opened = Opened::new(cx);
+async fn pulling_the_list_down_opens_the_hosts_and_a_short_pull_springs_back(
+    cx: &mut TestAppContext
+) {
+    let mut opened = Opened::new(cx).await;
     turn_wheel(&mut opened, (0.0, 100.0), TouchPhase::Moved);
     opened.after(REST);
     assert!(!opened.is_open());

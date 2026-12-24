@@ -107,7 +107,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_follow_that_fails_is_told(cx: &mut TestAppContext) {
-        let (app, core) = core_app(cx);
+        let (app, core) = core_app(cx).await;
         let shown = app.clone();
         let (view, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
         let refused = ("Couldn't unfollow Game Servers", ToastKind::Error, true);
@@ -129,7 +129,7 @@ mod tests {
 
     #[gpui::test]
     async fn follow_flips_and_says_so(cx: &mut TestAppContext) {
-        let (app, core) = core_app(cx);
+        let (app, core) = core_app(cx).await;
         let shown = app.clone();
         let (view, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
         core.route_status(Method::Delete, FOLLOW, 204, None);

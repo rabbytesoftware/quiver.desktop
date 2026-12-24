@@ -187,7 +187,6 @@ mod tests {
     use tokio::sync::Notify;
 
     use super::*;
-    use crate::demo::testing::TestWaker;
     use crate::views::menus::testing::MenuInHand;
     use crate::views::showing::show as show_view;
     use crate::views::starting::testing::{core_app, GAME, STOP_GAME};
@@ -207,9 +206,8 @@ mod tests {
 
     impl<'a> Asking<'a> {
         async fn new(cx: &'a mut TestAppContext) -> Self {
-            cx.update(TestWaker::of).learn().await;
             let menu = cx.update(MenuInHand::install);
-            let (app, core) = core_app(cx);
+            let (app, core) = core_app(cx).await;
             app.update(cx, |app, _| app.demo = false);
             let (_, cx) = show_view(cx, |_| gpui::Empty);
             Self {

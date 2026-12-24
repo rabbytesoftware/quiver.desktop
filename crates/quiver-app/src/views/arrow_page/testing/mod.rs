@@ -143,7 +143,7 @@ async fn app_with(
     extra: Value,
     cx: &mut TestAppContext,
 ) -> (Entity<AppModel>, FakeCoreApi) {
-    let (app, core) = core_app_saving(saved, cx);
+    let (app, core) = core_app_saving(saved, cx).await;
     serve(&core, NIGHTLY, extra.clone());
     serve(&core, GAME, extra);
     core.route_status(Method::Post, &path_of(NIGHTLY), 201, None);

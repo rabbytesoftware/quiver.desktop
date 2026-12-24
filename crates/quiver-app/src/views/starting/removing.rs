@@ -159,7 +159,7 @@ mod tests {
 
     #[gpui::test]
     async fn uninstalling_is_sent_for_an_arrow_without_extensions(cx: &mut TestAppContext) {
-        let (app, core) = core_app(cx);
+        let (app, core) = core_app(cx).await;
         let (_, window) = cx.add_window_view(|_, _| Empty);
         window.update(|window, cx| {
             let from = AskedFrom::page_of(app.read(cx));
@@ -170,7 +170,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_removal_core_refuses_opens_the_page_of_the_arrow(cx: &mut TestAppContext) {
-        let (app, core) = core_app(cx);
+        let (app, core) = core_app(cx).await;
         is_not_installed(&core);
         let page = Route::arrow(GAME);
         let refusal = TryFailure::Refused("another arrow needs it".into());
@@ -193,8 +193,10 @@ mod tests {
     }
 
     #[gpui::test]
-    fn another_host_is_named_as_the_reason_before_a_core_that_is_away(cx: &mut TestAppContext) {
-        let (app, core) = core_app(cx);
+    async fn another_host_is_named_as_the_reason_before_a_core_that_is_away(
+        cx: &mut TestAppContext
+    ) {
+        let (app, core) = core_app(cx).await;
         app.update(cx, |model, cx| {
             model
                 .services
@@ -214,8 +216,8 @@ mod tests {
     }
 
     #[gpui::test]
-    fn what_a_host_refused_opens_nothing_once_another_is_shown(cx: &mut TestAppContext) {
-        let (app, _core) = core_app(cx);
+    async fn what_a_host_refused_opens_nothing_once_another_is_shown(cx: &mut TestAppContext) {
+        let (app, _core) = core_app(cx).await;
         app.update(cx, |model, cx| {
             let refused = Some(TryFailure::Refused("no".into()));
             let removal = Removal {

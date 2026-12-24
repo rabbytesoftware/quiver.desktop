@@ -201,7 +201,7 @@ mod tests {
                 (Method::Patch, &check),
             ),
         ] {
-            let (app, core) = with_two_versions(cx);
+            let (app, core) = with_two_versions(cx).await;
             let host = app.read_with(cx, |model, _| model.services.host.id());
             let view = settings(app, cx);
             view.update(cx, |view, _| view.core = UpdateCard { host, ..card });

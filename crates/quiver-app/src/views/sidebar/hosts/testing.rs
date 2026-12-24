@@ -25,8 +25,8 @@ pub(super) struct Opened<'a> {
 }
 
 impl<'a> Opened<'a> {
-    pub(super) fn new(cx: &'a mut TestAppContext) -> Self {
-        let (app, backend) = app_with_lab(cx);
+    pub(super) async fn new(cx: &'a mut TestAppContext) -> Self {
+        let (app, backend) = app_with_lab(cx).await;
         app.read_with(cx, |app, _| {
             let library = &app.services.library;
             for (host, folder) in [(LAB, OF_LAB), (HERE, OF_HERE)] {

@@ -148,7 +148,7 @@ mod tests {
     #[gpui::test]
     async fn both_buttons_of_the_large_card_ask_core(cx: &mut TestAppContext) {
         const FEATURED: &str = "github.com%2Faetherforge%2Fterraria-server%40v1";
-        let (app, core) = core_app(cx);
+        let (app, core) = core_app(cx).await;
         app.read_with(cx, |app, _| crate::demo::seed(app));
         let paths = [
             format!("/v0/arrow/{FEATURED}"),

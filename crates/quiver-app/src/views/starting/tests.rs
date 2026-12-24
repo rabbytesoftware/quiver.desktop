@@ -11,7 +11,7 @@ use crate::views::consent::{CONFIRM, CONSENT_MODAL};
 
 #[gpui::test]
 async fn a_start_that_needs_consent_asks_and_sends_nothing(cx: &mut TestAppContext) {
-    let (app, core) = core_app(cx);
+    let (app, core) = core_app(cx).await;
     cx.update(|cx| act(&app, GAME, Action::Start, cx));
     wait_for(&app, cx, |model| model.modals.is_open(CONSENT_MODAL)).await;
     assert_eq!(core.calls_to(Method::Post, START_GAME), 0);
@@ -22,7 +22,7 @@ async fn a_start_that_needs_consent_asks_and_sends_nothing(cx: &mut TestAppConte
 
 #[gpui::test]
 async fn an_allowed_start_is_sent_and_waits_for_its_window(cx: &mut TestAppContext) {
-    let (app, core) = core_app(cx);
+    let (app, core) = core_app(cx).await;
     cx.update(|cx| act(&app, GAME, Action::Start, cx));
     wait_for(&app, cx, |model| model.modals.is_open(CONSENT_MODAL)).await;
     let shown = app.clone();
@@ -37,7 +37,7 @@ async fn an_allowed_start_is_sent_and_waits_for_its_window(cx: &mut TestAppConte
 
 #[gpui::test]
 async fn a_stop_is_sent_and_is_no_start_of_a_window(cx: &mut TestAppContext) {
-    let (app, core) = core_app(cx);
+    let (app, core) = core_app(cx).await;
     cx.update(|cx| act(&app, GAME, Action::Stop, cx));
     app.read_with(cx, |model, _| {
         assert_eq!(model.hosting, ArrowWindowsState::default());
@@ -45,11 +45,11 @@ async fn a_stop_is_sent_and_is_no_start_of_a_window(cx: &mut TestAppContext) {
     core.wait_call(Method::Post, STOP_GAME).await;
 }
 
-fn told_at_once_and_not_kept(
+async fn told_at_once_and_not_kept(
     press: impl FnOnce(&Entity<AppModel>, &mut Window, &mut App),
     cx: &mut TestAppContext,
 ) {
-    let (app, _core) = core_app(cx);
+    let (app, _core) = core_app(cx).await;
     let (_, window) = cx.add_window_view(|_, _| Empty);
     let status = app.read_with(window, |model, _| model.services.status.clone());
     status.set_status(ConnectionStatus::Disconnected);
@@ -68,8 +68,8 @@ fn told_at_once_and_not_kept(
 }
 
 #[gpui::test]
-fn a_start_while_core_is_away_is_told_and_not_kept(cx: &mut TestAppContext) {
-    told_at_once_and_not_kept(|app, _, cx| act(app, GAME, Action::Start, cx), cx);
+async fn a_start_while_core_is_away_is_told_and_not_kept(cx: &mut TestAppContext) {
+    told_at_once_and_not_kept(|app, _, cx| act(app, GAME, Action::Start, cx), cx).await;
 }
 
 fn leaves(removal: Removal) -> impl FnOnce(&Entity<AppModel>, &mut Window, &mut App) {
@@ -80,11 +80,11 @@ fn leaves(removal: Removal) -> impl FnOnce(&Entity<AppModel>, &mut Window, &mut 
 }
 
 #[gpui::test]
-fn an_uninstall_while_core_is_away_is_told_and_not_kept(cx: &mut TestAppContext) {
-    told_at_once_and_not_kept(leaves(Removal::Uninstall), cx);
+async fn an_uninstall_while_core_is_away_is_told_and_not_kept(cx: &mut TestAppContext) {
+    told_at_once_and_not_kept(leaves(Removal::Uninstall), cx).await;
 }
 
 #[gpui::test]
-fn a_removal_while_core_is_away_is_told_and_asks_nothing(cx: &mut TestAppContext) {
-    told_at_once_and_not_kept(leaves(Removal::RemoveFromLibrary), cx);
+async fn a_removal_while_core_is_away_is_told_and_asks_nothing(cx: &mut TestAppContext) {
+    told_at_once_and_not_kept(leaves(Removal::RemoveFromLibrary), cx).await;
 }

@@ -115,7 +115,7 @@ async fn a_row_moves_to_a_folder_to_a_new_one_and_out_again(cx: &mut TestAppCont
 #[gpui::test]
 async fn an_item_runs_on_the_version_of_its_own_row(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
-    let (core, _, cx) = open_with_core(cx);
+    let (core, _, cx) = open_with_core(cx).await;
     core.route(
         Method::Get,
         GAME_DETAIL,
@@ -134,7 +134,7 @@ async fn an_item_runs_on_the_version_of_its_own_row(cx: &mut TestAppContext) {
 #[gpui::test]
 async fn settings_and_inspect_open_right_away_from_a_row(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
-    let (core, sidebar, cx) = open_with_core(cx);
+    let (core, sidebar, cx) = open_with_core(cx).await;
     serve(&core, GAME, json!({}));
     let app = sidebar.read_with(cx, |sidebar, _| sidebar.app.clone());
     for (label, dialog) in [
@@ -155,7 +155,7 @@ async fn settings_and_inspect_open_right_away_from_a_row(cx: &mut TestAppContext
 #[gpui::test]
 async fn a_row_is_marked_at_the_press_while_its_menu_is_still_read(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
-    let (core, sidebar, cx) = open_with_core(cx);
+    let (core, sidebar, cx) = open_with_core(cx).await;
     let answers = Arc::new(Notify::new());
     let held = answers.clone();
     core.route_fn(Method::Get, GAME_DETAIL, move |_| {
@@ -213,7 +213,7 @@ fn what_is_about_the_sidebar_works_after_the_host_changed(cx: &mut TestAppContex
 async fn the_menu_key_opens_the_menu_of_an_arrow_too(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
     cx.update(crate::menu::install);
-    let (core, sidebar, cx) = open_with_core(cx);
+    let (core, sidebar, cx) = open_with_core(cx).await;
     core.route_error(Method::Get, GAME_DETAIL, 404, "gone");
     for _ in 0..PRESSES_TO_THE_FIRST_ROW {
         tap("tab", cx);

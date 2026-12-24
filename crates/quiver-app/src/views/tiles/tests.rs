@@ -67,7 +67,7 @@ fn press_its_button(window: &mut VisualTestContext) {
 
 #[gpui::test]
 async fn the_button_of_a_lost_arrow_stops_the_version_on_the_card(cx: &mut TestAppContext) {
-    let (app, core) = core_app(cx);
+    let (app, core) = core_app(cx).await;
     let card = game(ArrowState::Detached);
     let (_, window) = show(cx, |_| OneCard { app, card });
     press_its_button(window);
@@ -76,7 +76,7 @@ async fn the_button_of_a_lost_arrow_stops_the_version_on_the_card(cx: &mut TestA
 
 #[gpui::test]
 async fn a_start_from_a_card_asks_for_consent_like_any_other(cx: &mut TestAppContext) {
-    let (app, _core) = core_app(cx);
+    let (app, _core) = core_app(cx).await;
     let (shown, card) = (app.clone(), game(ArrowState::Ready));
     let (_, window) = show(cx, |_| OneCard { app: shown, card });
     press_its_button(window);
@@ -109,8 +109,8 @@ fn shows_its_interface(app: &AppModel) {
 }
 
 #[gpui::test]
-fn open_on_a_card_asks_for_the_arrows_own_window(cx: &mut TestAppContext) {
-    let (app, _core) = core_app(cx);
+async fn open_on_a_card_asks_for_the_arrows_own_window(cx: &mut TestAppContext) {
+    let (app, _core) = core_app(cx).await;
     app.read_with(cx, |app, _| shows_its_interface(app));
     let row = app.read_with(cx, |app, _| app.services.arrows.entry(GAME));
     let (shown, card) = (app.clone(), TileInput::from_arrow_entry(&row.unwrap()));
@@ -123,8 +123,8 @@ fn open_on_a_card_asks_for_the_arrows_own_window(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_card_opens_the_page_of_its_arrow(cx: &mut TestAppContext) {
-    let (app, _core) = core_app(cx);
+async fn a_card_opens_the_page_of_its_arrow(cx: &mut TestAppContext) {
+    let (app, _core) = core_app(cx).await;
     let (shown, card) = (app.clone(), game(ArrowState::Ready));
     let (_, window) = show(cx, |_| OneCard { app: shown, card });
     click(window, &format!("page.tile.{GAME}"));
@@ -133,8 +133,8 @@ fn a_card_opens_the_page_of_its_arrow(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_card_keeps_its_place_when_its_arrow_is_installed(cx: &mut TestAppContext) {
-    let (app, _core) = core_app(cx);
+async fn a_card_keeps_its_place_when_its_arrow_is_installed(cx: &mut TestAppContext) {
+    let (app, _core) = core_app(cx).await;
     let found = TileInput::arrow("github.com/acme/game", "Game");
     let places = [found, game(ArrowState::Ready)].map(|card| {
         let shown = app.clone();
@@ -156,8 +156,8 @@ fn a_card_keeps_its_place_when_its_arrow_is_installed(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_card_of_the_library_opens_the_version_it_has(cx: &mut TestAppContext) {
-    let (app, _core) = core_app(cx);
+async fn a_card_of_the_library_opens_the_version_it_has(cx: &mut TestAppContext) {
+    let (app, _core) = core_app(cx).await;
     let row = ArrowEntry {
         namespace: GAME.into(),
         name: "Game".into(),
@@ -171,8 +171,8 @@ fn a_card_of_the_library_opens_the_version_it_has(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_carried_card_is_lifted_until_it_is_dropped(cx: &mut TestAppContext) {
-    let (app, _core) = core_app(cx);
+async fn a_carried_card_is_lifted_until_it_is_dropped(cx: &mut TestAppContext) {
+    let (app, _core) = core_app(cx).await;
     let (shown, card) = (app.clone(), game(ArrowState::Ready));
     let (_, window) = show(cx, |_| OneCard { app: shown, card });
     let host = app.read_with(window, |app, _| app.services.host.id());
@@ -191,7 +191,7 @@ fn a_carried_card_is_lifted_until_it_is_dropped(cx: &mut TestAppContext) {
 #[gpui::test]
 async fn a_pick_in_the_menu_of_a_card_is_carried_out(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
-    let (app, core) = core_app(cx);
+    let (app, core) = core_app(cx).await;
     let detail = json!({
         "namespace": GAME, "name": "Game", "description": "", "state": "running",
         "user_installed": true, "methods": []
@@ -213,7 +213,7 @@ async fn a_pick_in_the_menu_of_a_card_is_carried_out(cx: &mut TestAppContext) {
 #[gpui::test]
 async fn the_menu_of_the_focused_card_opens_at_the_card_with_the_keyboard(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
-    let (app, core) = core_app(cx);
+    let (app, core) = core_app(cx).await;
     core.route_error(Method::Get, GAME_DETAIL, 404, "gone");
     let (_, window) = show(cx, |_| OneCard {
         app: app.clone(),
@@ -238,7 +238,7 @@ async fn the_menu_of_the_focused_card_opens_at_the_card_with_the_keyboard(cx: &m
 #[gpui::test]
 async fn settings_and_inspect_open_right_away_from_a_card(cx: &mut TestAppContext) {
     let menu = cx.update(MenuInHand::install);
-    let (app, core) = core_app(cx);
+    let (app, core) = core_app(cx).await;
     serve(&core, GAME, json!({}));
     let (shown, card) = (app.clone(), game(ArrowState::Ready));
     let (_, window) = show(cx, |_| OneCard { app: shown, card });
@@ -260,7 +260,7 @@ async fn settings_and_inspect_open_right_away_from_a_card(cx: &mut TestAppContex
 #[gpui::test]
 async fn a_method_of_the_arrow_runs_from_the_menu_of_its_card(cx: &mut TestAppContext) {
     const BACKUP: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/backup";
-    let (app, core) = core_app(cx);
+    let (app, core) = core_app(cx).await;
     let detail = json!({
         "namespace": GAME, "name": "Game", "description": "", "state": "ready",
         "user_installed": true,
@@ -279,10 +279,10 @@ async fn a_method_of_the_arrow_runs_from_the_menu_of_its_card(cx: &mut TestAppCo
 }
 
 #[gpui::test]
-fn a_card_whose_arrow_is_in_the_queue_does_not_offer_it_again(cx: &mut TestAppContext) {
+async fn a_card_whose_arrow_is_in_the_queue_does_not_offer_it_again(cx: &mut TestAppContext) {
     const FOUND: &str = "page.tile.github.com/acme/game";
     const GET: &str = "tile.github.com/acme/game.start";
-    let (app, _core) = core_app(cx);
+    let (app, _core) = core_app(cx).await;
     let lines = Rc::new(RefCell::new(Vec::new()));
     let kept = KeepsTheMenu(lines.clone());
     cx.update(|cx| install_menu(cx, kept));
@@ -319,8 +319,8 @@ fn a_card_whose_arrow_is_in_the_queue_does_not_offer_it_again(cx: &mut TestAppCo
 }
 
 #[gpui::test]
-fn the_badge_of_an_extension_opens_the_app_it_extends(cx: &mut TestAppContext) {
-    let (app, _core) = core_app(cx);
+async fn the_badge_of_an_extension_opens_the_app_it_extends(cx: &mut TestAppContext) {
+    let (app, _core) = core_app(cx).await;
     let extends = Extends {
         namespace: GAME.into(),
         ..Extends::default()
@@ -345,7 +345,7 @@ fn the_badge_of_an_extension_opens_the_app_it_extends(cx: &mut TestAppContext) {
 
 #[gpui::test]
 async fn get_asks_for_the_version_the_card_shows(cx: &mut TestAppContext) {
-    let (app, core) = core_app(cx);
+    let (app, core) = core_app(cx).await;
     let card = TileInput {
         version: "1.4.0".into(),
         state: Some(ArrowState::Absent),
@@ -360,9 +360,9 @@ async fn get_asks_for_the_version_the_card_shows(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_card_that_comes_under_a_still_pointer_waits_for_it_to_move(cx: &mut TestAppContext) {
+async fn a_card_that_comes_under_a_still_pointer_waits_for_it_to_move(cx: &mut TestAppContext) {
     const BUTTON: &str = "tile.github.com/acme/game.start";
-    let (app, _core) = core_app(cx);
+    let (app, _core) = core_app(cx).await;
     let (_, window) = show(cx, |_| gpui::Empty);
     let at = point(px(200.0), px(120.0));
     window.simulate_mouse_move(at, None, Modifiers::none());

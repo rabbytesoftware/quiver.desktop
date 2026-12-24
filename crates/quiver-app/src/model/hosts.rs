@@ -140,7 +140,6 @@ mod tests {
     use tokio::sync::{oneshot, Mutex};
 
     use super::*;
-    use crate::demo::testing::TestWaker;
     use crate::views::remote::testing::{app_with_lab, until, LAB, NAS};
 
     const HERE: &str = "local";
@@ -198,7 +197,7 @@ mod tests {
 
     #[gpui::test]
     async fn back_while_the_switch_runs_goes_back_and_says_nothing(cx: &mut TestAppContext) {
-        let (app, backend) = app_with_lab(cx);
+        let (app, backend) = app_with_lab(cx).await;
         let [here, lab, _] = answered_by_hand(&backend);
         go(&app, LAB, cx);
         go(&app, HERE, cx);
@@ -214,8 +213,7 @@ mod tests {
 
     #[gpui::test]
     async fn an_answer_to_the_first_press_that_comes_last_undoes_nothing(cx: &mut TestAppContext) {
-        let (app, backend) = app_with_lab(cx);
-        cx.update(TestWaker::of).learn().await;
+        let (app, backend) = app_with_lab(cx).await;
         let (tell, mut asked) = unbounded_channel();
         backend.answer_switches_with(move |_| {
             let (answer, waits) = oneshot::channel();
@@ -242,7 +240,7 @@ mod tests {
 
     #[gpui::test]
     async fn the_last_host_that_was_chosen_wins(cx: &mut TestAppContext) {
-        let (app, backend) = app_with_lab(cx);
+        let (app, backend) = app_with_lab(cx).await;
         let (tell, mut asked) = unbounded_channel();
         let [_, lab, nas] = told_and_answered_by_hand(&backend, tell);
         for host in [LAB, NAS, NAS] {
@@ -263,7 +261,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_host_that_does_not_answer_is_still_the_one_in_use(cx: &mut TestAppContext) {
-        let (app, _) = app_with_lab(cx);
+        let (app, _) = app_with_lab(cx).await;
         app.read_with(cx, |app, _| {
             app.services
                 .status
@@ -277,7 +275,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_switch_that_is_refused_goes_back(cx: &mut TestAppContext) {
-        let (app, backend) = app_with_lab(cx);
+        let (app, backend) = app_with_lab(cx).await;
         for (answer, said) in [
             (Error::HostRemoved, None),
             (
@@ -295,7 +293,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_lost_host_is_asked_again_where_it_is(cx: &mut TestAppContext) {
-        let (app, backend) = app_with_lab(cx);
+        let (app, backend) = app_with_lab(cx).await;
         app.update(cx, |app, cx| app.retry_host(cx));
         assert_eq!(backend.call_count("switch_connection local"), 0);
         app.update(cx, |app, cx| {
@@ -314,7 +312,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_host_that_became_active_elsewhere_is_followed(cx: &mut TestAppContext) {
-        let (app, backend) = app_with_lab(cx);
+        let (app, backend) = app_with_lab(cx).await;
         go(&app, "gone", cx);
         assert_eq!(backend.calls(), Vec::<String>::new());
         app.read_with(cx, |app, _| {
@@ -327,9 +325,9 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_sign_of_a_toast_says_how_it_went(cx: &mut TestAppContext) {
+    async fn the_sign_of_a_toast_says_how_it_went(cx: &mut TestAppContext) {
         use ConnectionOutcome as O;
-        let (app, _) = app_with_lab(cx);
+        let (app, _) = app_with_lab(cx).await;
         let lost = O::Connected {
             status: ConnectionStatus::Disconnected,
         };

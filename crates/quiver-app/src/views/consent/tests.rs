@@ -42,8 +42,10 @@ fn ask_on(
     open(model, request, question(), on_yes, cx);
 }
 
-fn asking(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi, &mut VisualTestContext) {
-    let (app, core) = core_app(cx);
+async fn asking(
+    cx: &mut TestAppContext
+) -> (Entity<AppModel>, FakeCoreApi, &mut VisualTestContext) {
+    let (app, core) = core_app(cx).await;
     app.update(cx, |model, cx| {
         ask_on("local", model, cx);
     });
@@ -61,8 +63,8 @@ fn is_asking(
 }
 
 #[gpui::test]
-fn cancel_and_closing_run_nothing(cx: &mut TestAppContext) {
-    let (app, core, window) = asking(cx);
+async fn cancel_and_closing_run_nothing(cx: &mut TestAppContext) {
+    let (app, core, window) = asking(cx).await;
     press(window, CANCEL);
     assert!(!is_asking(&app, window));
     app.update(window, |model, cx| {
@@ -77,15 +79,15 @@ fn cancel_and_closing_run_nothing(cx: &mut TestAppContext) {
 
 #[gpui::test]
 async fn the_verb_starts_the_arrow_with_what_was_allowed(cx: &mut TestAppContext) {
-    let (app, core, window) = asking(cx);
+    let (app, core, window) = asking(cx).await;
     press(window, CONFIRM);
     assert!(!is_asking(&app, window));
     core.wait_call(Method::Post, START_GAME).await;
 }
 
 #[gpui::test]
-fn the_yes_keeps_the_answer_about_another_platform(cx: &mut TestAppContext) {
-    let (app, _core) = core_app(cx);
+async fn the_yes_keeps_the_answer_about_another_platform(cx: &mut TestAppContext) {
+    let (app, _core) = core_app(cx).await;
     let accepted = StartRequest {
         platform_check: PlatformCheck::Accepted,
         ..StartRequest::new("local", GAME, Action::Start)
@@ -110,7 +112,7 @@ fn the_yes_keeps_the_answer_about_another_platform(cx: &mut TestAppContext) {
 
 #[gpui::test]
 async fn another_host_closes_the_question_of_the_last_one(cx: &mut TestAppContext) {
-    let (app, core, window) = asking(cx);
+    let (app, core, window) = asking(cx).await;
     app.update(window, |model, _| model.services.host.enter("home-lab"));
     wait_for(&app, window, |model| !model.modals.is_open(CONSENT_MODAL)).await;
     app.update(window, |model, cx| ask_on("local", model, cx));

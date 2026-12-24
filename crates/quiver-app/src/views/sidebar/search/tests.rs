@@ -173,7 +173,7 @@ fn closing_the_hosts_empties_the_field_before_it_searches(cx: &mut TestAppContex
 
 #[gpui::test]
 async fn enter_opens_the_arrow_that_was_named(cx: &mut TestAppContext) {
-    let (core, sidebar, cx) = open_with_core(cx);
+    let (core, sidebar, cx) = open_with_core(cx).await;
     let encoded = PLACE.replace('/', "%2F");
     let missing = format!("/v0/collection/{encoded}");
     core.route_error(Method::Get, &missing, 404, "not found");

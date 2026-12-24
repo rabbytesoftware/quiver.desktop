@@ -136,7 +136,7 @@ mod tests {
 
     #[gpui::test]
     async fn the_demo_flips_at_once_and_back_when_it_is_refused(cx: &mut TestAppContext) {
-        let (app, core) = core_app(cx);
+        let (app, core) = core_app(cx).await;
         let answers = refuses_when_told(&core);
         let shown = app.clone();
         let (view, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
@@ -150,7 +150,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_refusal_is_told_after_the_page_was_left(cx: &mut TestAppContext) {
-        let (app, core) = core_app(cx);
+        let (app, core) = core_app(cx).await;
         let answers = refuses_when_told(&core);
         let shown = app.clone();
         let (view, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));

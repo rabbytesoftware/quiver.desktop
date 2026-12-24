@@ -751,7 +751,8 @@ one.
 - A test that counts what was asked on another thread first waits until it hears of it.
 - GPUI's test dispatcher can lose a wake-up. It sees that nothing is queued and only then says how to wake it, so what
   another thread queues in between waits for ever, and the test hangs. A worker of the runtime that goes to rest
-  therefore wakes the test itself, through `TestWaker`. What waits for an answer from the runtime calls `learn` first.
+  therefore wakes the test itself, through `TestWaker`. `core_app` and `app_with_lab` learn how, so a test that is built
+  with them has it from its first wait on. They are async for that alone.
 
 ## 2026-12-24 — The box a wrapped text stands in
 

@@ -316,7 +316,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_search_that_is_asked_again_gets_no_picture(cx: &mut TestAppContext) {
-        let (app, core) = core_app(cx);
+        let (app, core) = core_app(cx).await;
         app.read_with(cx, |app, _| crate::demo::seed(app));
         let (app, cx) = open_with(app, cx);
         opened_from(search(), SEARCH_CARD, &app, cx);
