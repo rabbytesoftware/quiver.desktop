@@ -1,3 +1,10 @@
+use gpui::prelude::*;
+use gpui::{div, px, white, Div};
+
+use crate::pictures::photo::Photo;
+use crate::tiles::art_text;
+use crate::tiles::tile_art::TileArt;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct DrawnMark {
     pub left: f32,
@@ -18,6 +25,37 @@ pub(crate) fn between(
 }
 
 impl DrawnMark {
+    pub fn square(
+        self,
+        art: &TileArt,
+        icon: Option<Photo>,
+    ) -> Div {
+        let ink = art.letter_ink();
+        let letter = art_text::letter(art.letter.clone(), self.text, self.tracking, ink);
+        let drawn = div()
+            .size_full()
+            .rounded(px(self.radius))
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(white().opacity(self.opacity))
+            .child(letter);
+        let square = div().absolute().size(px(self.side));
+        match icon {
+            Some(icon) => square.child(icon.radius(self.radius).stand_in(drawn)),
+            None => square.child(drawn),
+        }
+    }
+
+    pub fn placed(
+        self,
+        art: &TileArt,
+        icon: Option<Photo>,
+    ) -> Div {
+        let square = self.square(art, icon);
+        square.left(px(self.left)).top(px(self.top))
+    }
+
     pub fn towards(
         self,
         other: Self,

@@ -1,6 +1,7 @@
 pub(crate) mod art_text;
 mod caption_words;
 pub(crate) mod card_grid;
+pub(crate) mod filling;
 pub(crate) mod flying;
 pub(crate) mod large;
 pub(crate) mod level;

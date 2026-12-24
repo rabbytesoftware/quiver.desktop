@@ -6,6 +6,7 @@ use crate::pictures::dot_pattern::DotPattern;
 use crate::pictures::photo::Photo;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::tiles::art_text;
+use crate::tiles::filling::filling;
 use crate::tiles::flying::drawn_look::DrawnLook;
 use crate::tiles::large::large_art;
 use crate::tiles::tile_art::{TileArt, GHOST_OPACITY, GHOST_TRACKING};
@@ -35,37 +36,6 @@ impl FlyingArt {
         }
     }
 
-    fn mark(
-        &self,
-        look: &DrawnLook,
-    ) -> Div {
-        let mark = look.mark;
-        let ink = self.art.letter_ink();
-        let letter = art_text::letter(self.art.letter.clone(), mark.text, mark.tracking, ink);
-        let drawn = div()
-            .size_full()
-            .rounded(px(mark.radius))
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(white().opacity(mark.opacity))
-            .child(letter);
-        let square = div()
-            .absolute()
-            .left(px(mark.left))
-            .top(px(mark.top))
-            .size(px(mark.side));
-        match self.art.icon.clone() {
-            Some(url) => square.child(
-                Photo::new(url)
-                    .radius(mark.radius)
-                    .only_moved()
-                    .stand_in(drawn),
-            ),
-            None => square.child(drawn),
-        }
-    }
-
     fn drawn(
         &self,
         look: &DrawnLook,
@@ -73,6 +43,11 @@ impl FlyingArt {
         let ink = white().opacity(GHOST_OPACITY);
         let letter = self.art.letter.clone();
         let ghost = art_text::letter(letter, look.ghost_text, GHOST_TRACKING, ink);
+        let icon = self
+            .art
+            .icon
+            .clone()
+            .map(|url| Photo::new(url).only_moved());
         filling()
             .bg(Hsla::from(look.ground))
             .child(DotPattern::Art.in_color(white().opacity(look.dots)))
@@ -83,7 +58,7 @@ impl FlyingArt {
                     .bottom(px(look.ghost_bottom))
                     .child(ghost),
             )
-            .child(self.mark(look))
+            .child(look.mark.placed(&self.art, icon))
     }
 }
 
@@ -108,15 +83,6 @@ impl RenderOnce for FlyingArt {
             .child(picture)
             .children(self.named)
     }
-}
-
-fn filling() -> Div {
-    div()
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full()
-        .overflow_hidden()
 }
 
 #[cfg(test)]

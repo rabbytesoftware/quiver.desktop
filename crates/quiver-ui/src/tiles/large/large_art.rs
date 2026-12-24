@@ -6,6 +6,7 @@ use crate::pictures::photo::Photo;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::palette::hsla;
 use crate::tiles::art_text;
+use crate::tiles::filling::filling;
 use crate::tiles::flying::drawn_look::DrawnLook;
 use crate::tiles::flying::drawn_mark::DrawnMark;
 use crate::tiles::tile_art::{TileArt, GHOST_OPACITY, GHOST_TRACKING};
@@ -13,10 +14,15 @@ use crate::tiles::tile_art::{TileArt, GHOST_OPACITY, GHOST_TRACKING};
 const GHOST_TEXT: f32 = 320.0;
 const GHOST_RIGHT: f32 = 20.0;
 const GHOST_BOTTOM: f32 = -60.0;
-const MARK: f32 = 132.0;
-const MARK_TEXT: f32 = 76.0;
-const MARK_TRACKING: f32 = -0.04;
-const MARK_OPACITY: f32 = 0.95;
+const MARK: DrawnMark = DrawnMark {
+    left: 0.0,
+    top: 0.0,
+    side: 132.0,
+    radius: 0.0,
+    text: 76.0,
+    tracking: -0.04,
+    opacity: 0.95,
+};
 const MIDDLE: f32 = 0.5;
 
 pub(crate) fn look(
@@ -24,7 +30,7 @@ pub(crate) fn look(
     tone: DrawnTone,
     size: Size<Pixels>,
 ) -> DrawnLook {
-    let beside = |side: Pixels| (f32::from(side) - MARK) * MIDDLE;
+    let beside = |side: Pixels| (f32::from(side) - MARK.side) * MIDDLE;
     DrawnLook {
         ground: hsla(tone.of_hue(art.hue)).into(),
         dots: 0.0,
@@ -34,11 +40,7 @@ pub(crate) fn look(
         mark: DrawnMark {
             left: beside(size.width),
             top: beside(size.height),
-            side: MARK,
-            radius: 0.0,
-            text: MARK_TEXT,
-            tracking: MARK_TRACKING,
-            opacity: MARK_OPACITY,
+            ..MARK
         },
     }
 }
@@ -50,36 +52,15 @@ pub(crate) struct LargeArt {
 }
 
 impl LargeArt {
-    fn mark(&self) -> Div {
-        let ink = self.art.letter_ink();
-        let letter = art_text::letter(self.art.letter.clone(), MARK_TEXT, MARK_TRACKING, ink);
-        let drawn = div()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(white().opacity(MARK_OPACITY))
-            .child(letter);
-        let icon = self.art.icon.clone();
-        let square = div()
-            .absolute()
-            .left(relative(MIDDLE))
-            .top(relative(MIDDLE))
-            .ml(px(-MARK / 2.0))
-            .mt(px(-MARK / 2.0))
-            .size(px(MARK));
-        match icon {
-            Some(url) => square.child(Photo::new(url).stand_in(drawn)),
-            None => square.child(drawn),
-        }
-    }
-
     fn drawn(
         &self,
         tone: DrawnTone,
     ) -> Div {
         let ink = white().opacity(GHOST_OPACITY);
         let ghost = art_text::letter(self.art.letter.clone(), GHOST_TEXT, GHOST_TRACKING, ink);
+        let icon = self.art.icon.clone().map(Photo::new);
+        let mark = MARK.square(&self.art, icon);
+        let half = px(-MARK.side * MIDDLE);
         filling()
             .debug_selector(|| "large-art-drawn".into())
             .rounded_tl(self.corners.top_left)
@@ -94,7 +75,12 @@ impl LargeArt {
                     .bottom(px(GHOST_BOTTOM))
                     .child(ghost),
             )
-            .child(self.mark())
+            .child(
+                mark.left(relative(MIDDLE))
+                    .top(relative(MIDDLE))
+                    .ml(half)
+                    .mt(half),
+            )
     }
 }
 
@@ -110,13 +96,4 @@ impl RenderOnce for LargeArt {
         };
         filling().child(Photo::new(url).corners(self.corners).stand_in(drawn))
     }
-}
-
-fn filling() -> Div {
-    div()
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full()
-        .overflow_hidden()
 }

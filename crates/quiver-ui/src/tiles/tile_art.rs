@@ -11,6 +11,7 @@ use crate::pictures::photo::Photo;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::palette::hsla;
 use crate::tiles::art_text;
+use crate::tiles::filling::filling;
 use crate::tiles::flying::drawn_look::DrawnLook;
 use crate::tiles::flying::drawn_mark::DrawnMark;
 
@@ -21,9 +22,17 @@ pub(crate) const GHOST_OPACITY: f32 = 0.1;
 const GHOST_RIGHT: f32 = -0.02;
 const GHOST_BOTTOM: f32 = -0.18;
 const MARGIN: f32 = 14.0;
-const MARK: f32 = 28.0;
-const MARK_TEXT: f32 = 14.0;
-const MARK_OPACITY: f32 = 0.94;
+const MARK: DrawnMark = DrawnMark {
+    left: MARGIN,
+    top: MARGIN,
+    side: 28.0,
+    radius: Radius::BADGE,
+    text: 14.0,
+    tracking: 0.0,
+    opacity: 0.94,
+};
+const INK_LIGHTNESS: f32 = 0.45;
+const INK_CHROMA: f32 = 0.17;
 const FOOT_BOTTOM: f32 = 13.0;
 const FOOT_GAP: f32 = 7.0;
 const TITLE: f32 = 24.0;
@@ -104,7 +113,7 @@ impl TileArt {
     }
 
     pub(crate) fn letter_ink(&self) -> Hsla {
-        hsla(Oklch::new(0.45, 0.17, self.hue).to_color())
+        hsla(Oklch::new(INK_LIGHTNESS, INK_CHROMA, self.hue).to_color())
     }
 
     pub(crate) fn look(
@@ -118,42 +127,8 @@ impl TileArt {
             ghost_text: GHOST_TEXT,
             ghost_right: GHOST_RIGHT * f32::from(size.width),
             ghost_bottom: GHOST_BOTTOM * f32::from(size.height),
-            mark: DrawnMark {
-                left: MARGIN,
-                top: MARGIN,
-                side: MARK,
-                radius: Radius::BADGE,
-                text: MARK_TEXT,
-                tracking: 0.0,
-                opacity: MARK_OPACITY,
-            },
+            mark: MARK,
         }
-    }
-
-    fn mark(&self) -> Div {
-        let square = div()
-            .absolute()
-            .left(px(MARGIN))
-            .top(px(MARGIN))
-            .size(px(MARK))
-            .rounded(px(Radius::BADGE));
-        let letter = art_text::letter(self.letter.clone(), MARK_TEXT, 0.0, self.letter_ink());
-        let drawn = square
-            .bg(white().opacity(MARK_OPACITY))
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(letter);
-        let Some(url) = self.icon.clone() else {
-            return drawn;
-        };
-        let stand_in = drawn.left_0().top_0();
-        div()
-            .absolute()
-            .left(px(MARGIN))
-            .top(px(MARGIN))
-            .size(px(MARK))
-            .child(Photo::new(url).radius(Radius::BADGE).stand_in(stand_in))
     }
 
     fn drawn(
@@ -162,9 +137,9 @@ impl TileArt {
     ) -> Div {
         let ghost_ink = white().opacity(GHOST_OPACITY);
         let ghost = art_text::letter(self.letter.clone(), GHOST_TEXT, GHOST_TRACKING, ghost_ink);
+        let icon = self.icon.clone().map(Photo::new);
         filling()
             .debug_selector(|| "tile-drawn".into())
-            .overflow_hidden()
             .bg(self.background(mode))
             .child(DotPattern::Art.in_color(white().opacity(PATTERN_OPACITY)))
             .child(
@@ -174,7 +149,7 @@ impl TileArt {
                     .bottom(relative(GHOST_BOTTOM))
                     .child(ghost),
             )
-            .child(self.mark())
+            .child(MARK.placed(self, icon))
     }
 
     fn foot(&self) -> Div {
@@ -236,10 +211,6 @@ impl RenderOnce for TileArt {
             Some(url) => filling().child(Photo::new(url).stand_in(drawn)),
             None => drawn,
         };
-        picture.overflow_hidden().child(named)
+        picture.child(named)
     }
-}
-
-fn filling() -> Div {
-    div().absolute().top_0().left_0().size_full()
 }
