@@ -68,7 +68,7 @@ async fn the_banner_follows_the_arrow_through_install_start_and_stop() {
     app.node("arrow.action.stop").await;
     app.gone("arrow.action.start").await;
     wait_arrow(&core, &slow, "running", |arrow| arrow.state == "running").await;
-    assert_not_shown(&mut app, &["arrow.action.uninstall"]).await;
+    assert_eq!(actions(&mut app).await, ["stop"]);
     app.shot("page-running").await;
 
     app.click("arrow.action.stop").await;

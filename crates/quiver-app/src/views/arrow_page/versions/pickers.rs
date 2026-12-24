@@ -39,7 +39,7 @@ impl VersionPickers<'_> {
         options: Vec<SelectOption>,
         value: Option<&str>,
     ) -> AnyElement {
-        let id = SharedString::from(format!("{}.{}", self.place, picker.id()));
+        let id = SharedString::from(picker.id_in(self.place));
         let on_pick = self.on_pick.clone();
         let shown = value.unwrap_or_default().to_string();
         let reported = format!("value={shown}");

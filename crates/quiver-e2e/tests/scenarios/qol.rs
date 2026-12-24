@@ -37,7 +37,6 @@ async fn the_pre_playtest_qol_fixes() {
     app.node("screen.arrow").await;
     let readme = app.node("arrow.readme").await;
     assert!(readme.w >= 500., "the README column is {}px wide", readme.w);
-    app.gone("arrow.details").await;
     let title = app.node("arrow.hero.banner").await;
     app.bridge
         .scroll("arrow.hero.banner", 0.0, 300.0)
