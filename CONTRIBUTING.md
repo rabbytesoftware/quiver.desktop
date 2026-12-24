@@ -9,8 +9,9 @@ the working agreement. `make gate` is what CI enforces.
   `crates/quiver-state/src/<feature>/` as plain Rust with unit tests. Views call it.
 - **A view** lives in `crates/quiver-app/src/views/<feature>/` (`mod.rs` plus `parts/`). It reads state, renders and
   sends an action; it holds no business logic. How to write one: `crates/quiver-app/src/views/README.md`.
-- **A reusable widget** lives in `crates/quiver-ui/src/<component>.rs`, one file per component, named after its
-  Coss UI counterpart, and is added to the gallery (`cargo run -p quiver-ui --example gallery`).
+- **A reusable widget** lives in `crates/quiver-ui/src/<subject>/`, in the folder of what it is about (`buttons`,
+  `choices`, `fields`, `surfaces/modals`, `sidebar/rows`), one type a file, and is added to the gallery
+  (`cargo run -p quiver-ui --example gallery`).
 - **Colours, radii, sizes** come from `quiver-theme` tokens. Never hard-code a colour in a view.
 - **Talking to quiver.core, secrets, settings, paths** live in `quiver-core-client` / `quiver-platform`.
   Arrow-app rules live in `quiver-arrow-host`.

@@ -140,13 +140,15 @@ Lowest contrast on Windows over pure black and pure white, in steps of 0.05 (a v
 | Manual, every preset that can | main text 4.5:1 | 0.90 | 1.00 |
 | Manual, every preset that can | muted text 3.8:1 on a row's wash too | 1.00 | 1.00 |
 
-- **Muted text at 0.60 and 0.35** gets 1.96:1 in light and 2.28:1 in dark with no colour (1.70 and 1.88 on a row's
-  wash), and 3.40:1 and 2.43:1 in Auto with coloured art (2.89 and 1.99).
+- **Muted text at 0.60 and 0.35** got 1.96:1 in light and 2.28:1 in dark with no colour. So on `Backing::Untinted` the
+  sidebar's muted text is a mix that takes 90% of its main text: at least 4.2:1 in light and 4.0:1 in dark (4.47 and
+  4.26 measured), and at least 4.0:1 and 3.8:1 on a row's wash (4.09 and 3.80 measured), with no colour and in Auto.
+  macOS and Linux keep their muted text.
 - **Manual at 0.60 and 0.35**, over the 63 presets at strengths 0.3, 0.55 and 0.8 with the sidebar on either side: 37 of
   378 looks in light and 230 of 378 in dark have main text under 4.5:1 (lowest 3.42 and 2.16).
 - **Manual at 1.00** still leaves 1 look in light (4.47) and 36 in dark (lowest 3.58) under 4.5:1. All blend three
   colours: one ink cannot read on all of them, and the same is true in Crowbar.
-- `quiver-theme`'s tests hold the first two rows for the pair in use. The final pair is chosen on a Windows machine with
+- `quiver-theme`'s tests hold the first two rows for the pair in use, and muted text. The final pair is chosen on a Windows machine with
   real wallpapers.
 
 ## 2026-12-23 — What GPUI 0.2.2 makes the component kit do
@@ -157,6 +159,29 @@ These used to be comments in `quiver-ui`:
   `surfaces/layer.rs` hands a nested layer to the one around it, which draws it after its own content.
 - **Dialog width** is in pixels: a percentage width measured a wrapping description as one line and squeezed the footer out.
 - **Scrolled content** is at least as wide as its viewport, so a page with one tile does not shrink its headers.
-- **Letter spacing** does not exist in GPUI. `text/tracked.rs` shapes the line and paints every glyph further along.
+- **Letter spacing** does not exist in GPUI. `text/shaped_text.rs` shapes the line and paints every glyph further along.
 - **Text styles** are merged field by field (`style/style_merge.rs`): GPUI's own refinement replaces the whole style, and a
   caller's size erased a filled button's colour.
+
+- **Which glass it is** comes from the window as it was made: `system_backing()` says what the system offers, the code
+  that opens the window hands `install` what it got, and everything else reads `QuiverTheme::backing`.
+
+## 2026-12-23 — Which art Auto takes its colour from
+
+A page names its art (`NamedArt` in `quiver-state`), and `ArtCache` answers with a colour:
+
+- **Opened**: an arrow's own page. It is also what a page that names nothing shows, until the next arrow is opened.
+- **Shown**: the featured arrow in Discover, the app a search is inside of, the head of the download queue.
+- **Hue**: a collection's own colour.
+- **Nothing**, before any arrow was opened: the board's resting green.
+
+An arrow's page reads its art from its own row in the library until its details arrive. A route that names a version
+takes that version's row and no other.
+
+## 2026-12-23 — Pictures at the pixels they cover
+
+- A drawing is made at most 4096 pixels long, whatever size it says it has. Bitmaps are limited by the `image` crate, which
+  refuses more than 512 MiB.
+- The pictures kept for the screen take at most 128 MiB. Over that, the ones not shown for longest go, also while the
+  window is resized.
+- A picture that could not be read is not asked for on every frame. It is asked for again when another page is opened.
