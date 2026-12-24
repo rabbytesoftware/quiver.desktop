@@ -779,14 +779,21 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   of the job. The last run counts only where the queue has no job of the row, for every update of a Core with a queue is
   a job. A newer job that is waiting, running, done or cancelled ends an older failure. The failure of a switch or an
   install belongs to the page, so Settings says nothing then.
-- A failure is also over when the row was updated since without a job. Core says so by offering nothing newer or by a
-  later time of installing. A name decides only when it has a number: `nightly-latest` is the same name for every build.
-  What follows a `+` doesn't count in the order.
-- Whether a release is a newer one is told by its number, or else by its commit, so a tag that moved counts as new.
-- While an update is asked for, what failed before is hidden. It is closed, on the page of the arrow too, once Core has
-  taken the update, and is back when nothing began: after a "no" to the question of consent, or a request that didn't
-  arrive. An update that was asked for and made no job leaves the older failure as the newest one, so it is told again
-  after a restart of Quiver too: no update happened.
+- A failure is also over when the row was updated since without a job: its commit is another one than the first that was
+  read after the failure was known, or it was installed after the job ended. That Core offers nothing is no evidence,
+  for a release that was withdrawn or has no manifest can't be offered either. "Up to date" isn't said above a failure
+  that is still told.
+- A row that was replaced without a job before Quiver first read it after the failure can't be told from one that wasn't:
+  Core stamps the time of installing for an install, not for an update, and a job doesn't name its commit.
+- Two releases are the same when their commits are, whatever their names say, for a tag can be moved. Where a commit isn't
+  known, only names with a number decide: `nightly-latest` is the same name for every build.
+- What Core answers of a row is read when the row changes, when one of its jobs fails, after a check that found nothing and
+  each time Core is back. Only the answer of the newest read counts. What a check found goes when the commit changes.
+- A refused update or check is told until the row updates, has a newer job, another version or another commit.
+- While an update is asked for, what failed before is hidden. The job and the last run are closed, on the page of the arrow
+  too, once Core has taken the update, and are back when nothing began: after a "no" to the question of consent, or a
+  request that didn't arrive. A failure that was closed stays closed when its job has left the queue and the last run
+  still tells of it.
 - "Updates" in General checks both parts of Quiver at once. Quiver Desktop offers its update only while this computer
   is in use, for Core installs it, and the Core of another host would install it there.
 - What was typed or sent for one Core is dropped when another host is shown.
