@@ -211,6 +211,8 @@ queue, says what happened to an arrow that was in it and is missing now:
   switches of the last queue under `finished_switches`, so an old job that is still in the queue moves nothing.
 - One version of the arrow is newly missing and one is new, with nothing saved: it was switched, and its values move. A
   switch doesn't always have a job, for example when the arrow isn't installed.
+- An install job names the new version: it was installed, so it gets nothing, and the values of the missing one stay
+  under `held`.
 - Another version of the arrow is still there: its values stay, because it isn't sure what happened. The file lists the
   version under `held`. A held version isn't newly missing at the next read, so it neither stops the switch of another
   version nor gives its values to one that is added later. When it is read again, it is no longer held.

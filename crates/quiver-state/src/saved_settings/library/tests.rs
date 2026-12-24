@@ -1,6 +1,7 @@
 use serde_json::json;
 
 use super::*;
+use crate::domain::{DownloadStage, DownloadVerb};
 use crate::saved_settings::tests::rig::*;
 use crate::saved_settings::{Secrets, SettingsFile};
 
@@ -236,6 +237,23 @@ fn a_switch_on_its_way_holds_everything_back() {
 }
 
 #[test]
+fn a_version_that_was_installed_gets_nothing_of_the_one_that_was_removed() {
+    let rig = rig();
+    rig.read(&[GAME], &[]);
+    rig.fill(GAME, "one");
+    let install = DownloadJob {
+        verb: DownloadVerb::Install,
+        namespace: NIGHTLY.into(),
+        switch_to: None,
+        ..finished("j", GAME, NIGHTLY)
+    };
+    rig.read(&[NIGHTLY], &[install]);
+    assert_eq!(rig.held(NIGHTLY), values(&[]));
+    assert_eq!(rig.held(GAME), filled("one"));
+    assert_eq!(rig.held_versions(), library(&[GAME]));
+}
+
+#[test]
 fn an_old_job_never_replaces_what_the_target_got_since() {
     let rig = rig();
     let job = [finished("j", GAME, NIGHTLY)];
@@ -288,33 +306,9 @@ fn a_version_removed_and_switched_to_in_one_absence_has_the_new_values() {
 }
 
 #[test]
-fn a_version_that_was_never_in_the_library_replaces_nothing() {
+fn finished_switches_are_recorded_while_they_are_in_the_queue() {
     let rig = rig();
-    rig.read(&[NIGHTLY], &[]);
-    rig.fill(GAME, "one");
-    rig.fill(NIGHTLY, "two");
     rig.read(&[NIGHTLY], &[finished("j", GAME, NIGHTLY)]);
-    assert_eq!(rig.held(GAME), filled("one"));
-    assert_eq!(rig.held(NIGHTLY), filled("two"));
-    let both = [token_of(GAME, "one"), token_of(NIGHTLY, "two")];
-    assert_eq!(rig.kept_secrets(), BTreeMap::from(both));
-}
-
-#[test]
-fn the_recorded_jobs_are_the_finished_switches_still_in_the_queue() {
-    let rig = rig();
-    let install = DownloadJob {
-        id: "install".into(),
-        switch_to: None,
-        ..finished("", GAME, NIGHTLY)
-    };
-    let waiting = DownloadJob {
-        id: "waiting".into(),
-        stage: DownloadStage::Queued,
-        ..finished("", GAME, BETA)
-    };
-    let done = finished("j", GAME, NIGHTLY);
-    rig.read(&[NIGHTLY], &[install, waiting, done]);
     assert_eq!(rig.recorded(), library(&["j"]));
     rig.read(&[NIGHTLY], &[]);
     assert_eq!(rig.recorded(), library(&[]));

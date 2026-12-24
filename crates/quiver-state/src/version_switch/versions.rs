@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+use super::jobs::installed;
+use crate::domain::DownloadJob;
 use crate::namespace::bare_namespace;
 
 pub fn versions_of(
@@ -20,20 +22,25 @@ pub fn bare_names(arrows: &BTreeSet<String>) -> BTreeSet<String> {
         .collect()
 }
 
-fn the_only(arrows: &BTreeSet<String>) -> Option<&String> {
-    arrows.first().filter(|_| arrows.len() == 1)
+fn the_only<'a>(mut arrows: impl Iterator<Item = &'a String>) -> Option<&'a str> {
+    let first = arrows.next()?;
+    arrows.next().is_none().then_some(first)
 }
 
-pub fn only_switch<'a>(
+pub fn guessed_switch<'a>(
     missing: &'a BTreeSet<String>,
-    new: &'a BTreeSet<String>,
+    came: &'a BTreeSet<String>,
+    jobs: &[DownloadJob],
 ) -> Option<(&'a str, &'a str)> {
-    Some((the_only(missing)?, the_only(new)?))
+    let installed = installed(jobs);
+    let unexplained = came.iter().filter(|arrow| !installed.contains(*arrow));
+    Some((the_only(missing.iter())?, the_only(unexplained)?))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::DownloadVerb;
 
     fn arrows(names: &[&str]) -> BTreeSet<String> {
         names.iter().map(ToString::to_string).collect()
@@ -46,18 +53,30 @@ mod tests {
         assert_eq!(bare_names(&library), arrows(&["a", "ab", "b"]));
     }
 
+    fn install(arrow: &str) -> DownloadJob {
+        DownloadJob {
+            verb: DownloadVerb::Install,
+            namespace: arrow.into(),
+            ..DownloadJob::default()
+        }
+    }
+
     #[test]
-    fn one_missing_version_and_one_new_one_are_a_switch() {
+    fn one_missing_version_and_one_that_came_by_itself_are_a_switch() {
         let (none, one, two) = (arrows(&[]), arrows(&["a@v1"]), arrows(&["a@v2", "a@v3"]));
-        let new = arrows(&["a@v9"]);
-        for (missing, new, expected) in [
-            (&one, &new, Some(("a@v1", "a@v9"))),
-            (&none, &new, None),
-            (&one, &none, None),
-            (&two, &new, None),
-            (&one, &two, None),
+        let came = arrows(&["a@v2"]);
+        for (missing, came, jobs, expected) in [
+            (&one, &came, vec![], Some(("a@v1", "a@v2"))),
+            (&none, &came, vec![], None),
+            (&one, &none, vec![], None),
+            (&two, &one, vec![], None),
+            (&one, &two, vec![], None),
+            (&one, &came, vec![install("a@v2")], None),
+            (&one, &came, vec![install("a@v9")], Some(("a@v1", "a@v2"))),
+            (&one, &two, vec![install("a@v3")], Some(("a@v1", "a@v2"))),
         ] {
-            assert_eq!(only_switch(missing, new), expected, "{missing:?} {new:?}");
+            let found = guessed_switch(missing, came, &jobs);
+            assert_eq!(found, expected, "{missing:?} {came:?} {jobs:?}");
         }
     }
 }
