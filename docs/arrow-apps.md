@@ -114,8 +114,8 @@ An arrow's page is untrusted. Each page is a web view of its own, and nothing of
   one a second for each page. The file goes into Downloads under a free name (`a.txt`, then `a (1).txt`), never over
   another file, and Quiver never opens it. Signs that a system would read as a path, a device or a hidden file are
   taken out of the name. macOS is told that the download finished, so the Dock's stack shows it, and Windows shows
-  WebView2's own window for downloads. A file that can't be saved is told in a toast. Everything else is refused, with a
-  line in the log. `PageDownloads` in `embedded/page/downloads/page_downloads.rs` decides.
+  WebView2's own window for downloads. A file that can't be saved is told in an alert on the arrow's window. Everything
+  else is refused, with a line in the log. `PageDownloads` in `embedded/page/downloads/page_downloads.rs` decides.
 - **On macOS and Linux only a `blob:` can be saved.** Neither WKWebView nor WebKitGTK downloads from a custom scheme: the
   download fails before Quiver is asked. An answer sent as an attachment isn't saved there either. A page that wants to
   offer a file on every system fetches it and saves the `blob:`. WebView2 downloads from the arrow's own address too.

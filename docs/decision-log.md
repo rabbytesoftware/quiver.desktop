@@ -366,6 +366,7 @@ Supersedes 2026-11-10. From the RFC of the new look:
   folder in one go.
 - The name a page suggests is only a name. wry joins it to the folder, and an absolute one would replace the folder, so
   Quiver keeps the last part of it, cleans that and joins it itself.
+- A leading dot is taken off that name, so a page can't put a hidden file in Downloads: `.env` is saved as `env`.
 - wry numbers a name that is taken in Downloads before Quiver sees it (macOS and Linux), and puts the number before the
   first dot: `report.v2.pdf` becomes `report (1).v2.pdf`, and a second `.env` becomes ` (1).env`. `page_downloads.rs`
   takes that number off and Quiver gives its own, before the last dot. wry gives the lowest number that is free, so the
@@ -373,7 +374,8 @@ Supersedes 2026-11-10. From the RFC of the new look:
   itself, while `a.b.txt` is there, gets the number in Quiver's place too: the two can't be told apart.
 - A name counts as taken when a file or a link has it, or when a running download was given it. Capital letters don't
   make a name different, because they don't on macOS and Windows. A place is free only when the system says "not found".
-  Any other error refuses the download. When a download ends, well or badly, its name is free again.
+  Any other error refuses the download. When a download ends, well or badly, its name is free again. When somebody took
+  `a (1).txt` before that download ended, the file becomes `a (2).txt`.
 - On macOS and Linux a file is written as `<name>.part` beside its place and gets its name when it is whole. So what is
   cut off, by a closed window, by an error or by a Quiver that is killed, never lies there under its final name. A
   `.part` stays only after a Quiver that ended without closing its pages. The name is looked at again at the end, and
@@ -382,12 +384,22 @@ Supersedes 2026-11-10. From the RFC of the new look:
   Windows name the file. wry names none on macOS. There the whole one of several with one address is the longest, because
   a `blob:` never changes and nothing else can be saved on macOS. A failure of one of several is held back until it is
   sure which one it was.
+- Nobody here knows whether WebKit reports a download that Quiver refused as one that failed. So when an address is
+  refused while it is being saved, its next failure without a file's name counts for the refusal and not for the one
+  that runs. If WebKit doesn't report refusals, a real failure after one is seen only when the page closes, which cleans
+  up.
 - wry says rightly on macOS whether a download is whole. On Linux it says "failed" for every download after the first one
   that failed, so Quiver listens to each download itself. On Windows wry hides WebView2's own window for downloads
   (`SetHandled(true)`) and can't be told not to, so Quiver doesn't use wry's handlers there and answers WebView2 itself.
 - A person sees a finished file in the system's own way: the Dock on macOS, WebView2's window on Windows, nothing on
-  Linux. A failure is a toast on every system, with the name of the file. What a person cancels in WebView2's window is
-  no failure, and neither is what ends with its page.
+  Linux. A failure is told by the system's own alert on the arrow's window, with the name of the file, because that is
+  where the person looks. Several are told one after the other, and none twice at once. When the window is gone or the
+  alert can't be shown, it is a toast in the main window. What a person cancels in WebView2's window is no failure, and
+  neither is what ends with its page.
+- A second file within the second is refused and told in the same way. The same address again isn't: that is a double
+  click, and the file is being saved.
+- WebView2 offers to resume a download that broke off. Quiver has told its failure and freed its name by then, so it
+  cancels it. One that the person paused stays paused.
 - There is no limit for the size, but a disk with less than 1 GB free counts as full. That is looked at when a download
   begins. One that fills the disk later fails like any other.
 - Each saved file is marked as coming from the web: `com.apple.quarantine` on macOS, `Zone.Identifier` on Windows. It is
@@ -560,6 +572,8 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - The doorbell is how the second one reaches the first: a socket on macOS and Linux, a named pipe on Windows, named
   after a hash of the folder. It knows one word, and that word can only bring the window forward. The answer comes after
   the window did, so a Quiver that is ending, whose window is gone, gives none.
+- That hash is SHA-256, so `quiver-platform` uses `sha2`. The address has to be the same in two builds of Quiver, and
+  the standard library's hash may change with the version of Rust.
 - Without an answer the second one tries the lock and the bell again for 10 seconds. That covers the start after an
   update of Quiver itself, while the old one is still ending: the new one gets the lock as soon as it is free. After 10
   seconds it says that Quiver is already running and doesn't answer, and ends with a failure. On Windows that is a
@@ -567,7 +581,8 @@ Supersedes 2026-11-10. From the RFC of the new look:
   line on the error output, which only a terminal shows.
 - The socket lies in `XDG_RUNTIME_DIR`. Without one it lies in `quiver-<user id>` in the system's folder for temporary
   files, made for this user alone. A folder there that belongs to somebody else, that others may enter or that is a link
-  isn't used. Then there is no bell, and a second start ends with the message.
+  isn't used. Then there is no bell, the log says why, and a second start ends with the message. Only the first Quiver
+  makes the folder.
 - Names of pipes are shared by the whole computer, so another user could take the name first. The first Quiver makes its
   pipe only where nobody else has one of that name, and with rights for this user alone. When the name is taken it has no
   bell, and that is logged. The second one asks which process is at the other end and whose it is, and believes an answer

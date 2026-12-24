@@ -428,7 +428,8 @@ touches a system directly in five places, because each needs a type of wry, muda
   messages, and to free the text those calls return (`take_pwstr`).
 - `embedded/native/linux/`: GTK, gdkx11 and WebKitGTK.
 - `services/native_menu/`: the system's menu, through muda or GTK.
-- `services/native_alert/`: the system's question before something is lost, as a sheet, a GTK dialog or a task dialog.
+- `services/native_alert/`: the system's question before something is lost, and its notice that a page's file wasn't
+  saved, as a sheet, a GTK dialog or a task dialog.
 
 ## One Quiver for each data folder
 
