@@ -1,5 +1,5 @@
-WORKING point 8 on top of the console branch
-2026-12-24T20:29:32Z
+WORKING all scenarios on dc7dc75b
+2026-12-24T20:40:22Z
 
 Interim, at 41379d59. Only the rest of point 8 (`console.rs`) is open: it waits until claude/atlantis-console is finished. A second reader went through cb538f9d, and what was found is mended. The last whole run and the checks come after that merge.
 
