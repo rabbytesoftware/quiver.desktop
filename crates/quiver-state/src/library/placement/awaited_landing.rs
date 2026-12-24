@@ -6,6 +6,7 @@ pub struct AwaitedLanding {
     pub host: String,
     pub arrow: String,
     pub landing: Landing,
+    pub asked_after_read: u64,
 }
 
 impl AwaitedLanding {
@@ -39,6 +40,7 @@ mod tests {
                 host: HOST.into(),
                 arrow: "new".into(),
                 landing,
+                asked_after_read: 0,
             };
             let mut changed = before();
             awaited.put_into(&mut changed, "new@v1");

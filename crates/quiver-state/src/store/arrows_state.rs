@@ -12,6 +12,8 @@ const MAX_PENDING_RUNTIME: usize = 256;
 pub struct ArrowsState {
     pub arrows: IndexMap<String, ArrowEntry>,
     pub catalog: CatalogStatus,
+    pub(super) reads_begun: u64,
+    pub(super) read_answered: u64,
     runtime: IndexMap<String, RuntimeUpdate>,
     live_namespaces: HashSet<String>,
     pending_runtime: IndexMap<String, RuntimeUpdate>,
@@ -23,6 +25,8 @@ impl Default for ArrowsState {
         Self {
             arrows: IndexMap::new(),
             catalog: CatalogStatus::Loading,
+            reads_begun: 0,
+            read_answered: 0,
             runtime: IndexMap::new(),
             live_namespaces: HashSet::new(),
             pending_runtime: IndexMap::new(),
@@ -32,6 +36,14 @@ impl Default for ArrowsState {
 }
 
 impl ArrowsState {
+    pub(super) fn reset(&mut self) {
+        *self = Self {
+            reads_begun: self.reads_begun,
+            read_answered: self.read_answered,
+            ..Self::default()
+        };
+    }
+
     pub(super) fn follow_replacement(
         &mut self,
         replaced: &str,

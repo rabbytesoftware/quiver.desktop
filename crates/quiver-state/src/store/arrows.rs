@@ -51,35 +51,29 @@ impl ArrowStore {
         &self,
         bare: &str,
     ) -> Option<String> {
-        self.store.read(|s| {
-            let mut names = s.arrows.keys().map(|row| bare_namespace(row));
-            names.find(|name| is_same_arrow(name, bare)).map(Into::into)
-        })
+        let rows = self.entries();
+        let mut names = rows.iter().map(|row| bare_namespace(&row.namespace));
+        names.find(|name| is_same_arrow(name, bare)).map(Into::into)
     }
 
     pub fn row_in_any_case(
         &self,
         namespace: &str,
     ) -> Option<ArrowEntry> {
-        self.store.read(|s| {
-            let same = || {
-                s.arrows
-                    .values()
-                    .find(|row| is_same_arrow(&row.namespace, namespace))
-            };
-            s.arrows.get(namespace).or_else(same).cloned()
-        })
+        let same = self.store.read(|s| {
+            let mut rows = s.arrows.values();
+            rows.find(|row| is_same_arrow(&row.namespace, namespace))
+                .cloned()
+        });
+        self.entry(namespace).or(same)
     }
 
     pub fn row_named(
         &self,
         namespace: &str,
     ) -> Option<ArrowEntry> {
-        let versions: Vec<ArrowEntry> = self.store.read(|s| {
-            let rows = s.arrows.values();
-            let named = rows.filter(|row| is_row_of(&row.namespace, namespace));
-            named.cloned().collect()
-        });
+        let mut versions = self.entries();
+        versions.retain(|row| is_row_of(&row.namespace, namespace));
         row_named(&versions, namespace).cloned()
     }
 
@@ -164,7 +158,30 @@ impl ArrowStore {
     }
 
     pub fn reset(&self) {
-        self.store.set(ArrowsState::default());
+        self.store.update(ArrowsState::reset);
+    }
+
+    pub fn reads_begun(&self) -> u64 {
+        self.store.read(|s| s.reads_begun)
+    }
+
+    pub fn read_answered(&self) -> u64 {
+        self.store.read(|s| s.read_answered)
+    }
+
+    pub fn begin_read(&self) -> u64 {
+        self.store.update_quiet(|s| {
+            s.reads_begun += 1;
+            s.reads_begun
+        })
+    }
+
+    pub fn answer_read(
+        &self,
+        read: u64,
+    ) {
+        self.store
+            .update(|s| s.read_answered = s.read_answered.max(read));
     }
 
     pub fn refresh_catalog(&self) {

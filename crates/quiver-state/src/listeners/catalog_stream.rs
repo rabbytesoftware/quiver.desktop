@@ -34,6 +34,7 @@ struct Catalog {
     seeded: Mutex<Vec<RuntimeUpdate>>,
     listed: Mutex<Option<BTreeSet<String>>>,
     reseeder: Mutex<Option<Reseeder>>,
+    read: AtomicU64,
 }
 
 impl Catalog {
@@ -46,6 +47,7 @@ impl Catalog {
         if pinned.host != self.connection_id {
             return Err(Error::HostChanged);
         }
+        let read = self.arrows.begin_read();
         let items: Vec<ArrowListResponseItemDto> = pinned.api.get(LIBRARY).await?;
         let records = to_arrow_catalog_records(&items, &self.connection_id);
         *self.seeded.lock().unwrap_or_else(PoisonError::into_inner) =
@@ -56,6 +58,7 @@ impl Catalog {
                 .map(|record| record.namespace.clone())
                 .collect(),
         );
+        self.read.store(read, Ordering::SeqCst);
         Ok(records)
     }
 
@@ -94,6 +97,7 @@ impl Catalog {
             Some(library) => self.keeper.library_was_read(library),
             None => self.keeper.library_changed(),
         }
+        self.arrows.answer_read(self.read.load(Ordering::SeqCst));
     }
 
     fn seed_failed(&self) {
@@ -177,6 +181,7 @@ pub(super) fn open_catalog(
         seeded: Mutex::default(),
         listed: Mutex::default(),
         reseeder: Mutex::default(),
+        read: AtomicU64::default(),
     });
     let stream = subscribe_arrow_stream(&deps.ws, deps.cache.clone(), catalog.options());
     let reseeder = stream.reseeder();

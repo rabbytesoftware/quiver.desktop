@@ -1,4 +1,5 @@
 mod awaited_landing;
+mod awaited_landings;
 mod dragged;
 mod drop_target;
 mod landing;
@@ -6,6 +7,7 @@ mod landing;
 use super::tree::{LibraryTree, TreeNode};
 
 pub use awaited_landing::AwaitedLanding;
+pub use awaited_landings::AwaitedLandings;
 pub use dragged::Dragged;
 pub use drop_target::DropTarget;
 pub use landing::Landing;
