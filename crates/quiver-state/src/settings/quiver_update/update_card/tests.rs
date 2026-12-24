@@ -273,8 +273,10 @@ fn a_failure_that_was_closed_stays_closed_when_its_job_has_left_the_queue() {
         let mut card = UpdateCard::default();
         card.show(entry(ArrowState::Ready, "v1"));
         card.read_anew(detail("a1", Some(last.clone())));
-        let mut downloads = HostDownloads::default();
-        downloads.closed_failures = closed_jobs.iter().map(|id| (*id).into()).collect();
+        let downloads = HostDownloads {
+            closed_failures: closed_jobs.iter().map(|id| (*id).into()).collect(),
+            ..HostDownloads::default()
+        };
         card.hear(&downloads, &closed_runs, |_| None, &Translator::default());
         let told = card.rows().unwrap().problem.is_some();
         assert_eq!(told, is_told, "{closed_jobs:?} {closed_runs:?}");
