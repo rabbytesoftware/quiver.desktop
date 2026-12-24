@@ -176,7 +176,13 @@ mod tests {
     use crate::demo::testing::demo_app;
     use crate::model::Route;
 
-    fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
+    fn open(
+        cx: &mut TestAppContext
+    ) -> (
+        Entity<AppModel>,
+        Entity<SettingsView>,
+        &mut VisualTestContext,
+    ) {
         let app = demo_app(cx);
         cx.update(|cx| {
             let tokens = Tokens::neutral(Mode::Light, Backing::Opaque);
@@ -185,8 +191,8 @@ mod tests {
         let tab = SettingsTab::Appearance;
         app.update(cx, |app, cx| app.navigate(Route::Settings { tab }, cx));
         let model = app.clone();
-        let (_, cx) = cx.add_window_view(|_, cx| SettingsView::new(model, cx));
-        (app, cx)
+        let (view, cx) = cx.add_window_view(|_, cx| SettingsView::new(model, cx));
+        (app, view, cx)
     }
 
     fn saved(
@@ -209,10 +215,14 @@ mod tests {
 
     #[gpui::test]
     fn the_editor_shows_in_manual_and_what_it_makes_is_kept(cx: &mut TestAppContext) {
-        let (app, cx) = open(cx);
+        let (app, view, cx) = open(cx);
         let mode = app.read_with(cx, |app, _| app.theme.choice.mode);
         assert_eq!(mode, ThemeMode::Auto);
+        let has_editor =
+            |cx: &VisualTestContext| view.read_with(cx, |view, _| view.picker.is_some());
+        assert!(!has_editor(cx), "drawn in Auto");
         press("settings.theme.manual", cx);
+        assert!(has_editor(cx), "not drawn in Manual");
         press("theme-swatch-0-0", cx);
         press("theme-scheme-dark", cx);
         let mut look = SpaceTheme::default();
@@ -231,7 +241,7 @@ mod tests {
 
     #[gpui::test]
     fn the_side_picked_moves_the_sidebar(cx: &mut TestAppContext) {
-        let (app, cx) = open(cx);
+        let (app, _, cx) = open(cx);
         press("settings.side.right", cx);
         let side = app.read_with(cx, |app, _| app.shell.sidebar_side);
         assert_eq!(side, SidebarSide::Right);
