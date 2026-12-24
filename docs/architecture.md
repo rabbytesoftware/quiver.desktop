@@ -236,10 +236,14 @@ changes.
 
 The file has a backup and the same writer as `library.json`. When Quiver starts, a file or a host's entry that can't be
 read is set aside in the same way, and its last readable form takes its place. Without one the host starts with nothing
-saved. What can't be set aside is never written over, and a file that can't be opened stays where it is. An entry that
-was set aside is no host. A toast says once that the saved settings couldn't be read, and the library tells it in the
-same way; `model/unreadable.rs` shows the two one after the other. The clean-up never deletes a secret that a kept copy names, so its account waits on the list
-until the copy is gone. The file, its backup and the kept copies are for the person's own account only.
+saved. An entry that can be read is written to the backup again, so both have the same. What can't be set aside is never
+written over, and a file that can't be opened stays where it is. An entry that was set aside is no host.
+
+A toast says once that the saved settings couldn't be read, and the library tells it in the same way.
+`model/unreadable.rs` shows the two one after the other.
+
+The clean-up never deletes a secret that a kept copy names, so its account waits on the list until the copy is gone. The
+file, its backup and the kept copies are for the person's own account only.
 
 The file also has the library as Desktop last read it. A complete read from that host, together with its download queue,
 says what happened to an arrow that was in it and is missing now:

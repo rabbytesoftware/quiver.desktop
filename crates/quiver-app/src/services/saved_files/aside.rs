@@ -27,7 +27,7 @@ fn set_file_aside(path: &Path) -> io::Result<()> {
 }
 
 fn keep_from_others(path: &Path) {
-    if !path.exists() {
+    if !path.is_file() {
         return;
     }
     if let Err(err) = keep_private(path) {
