@@ -4,7 +4,7 @@ import sqlite3
 import sys
 
 AGGREGATE = {"Ref", "State", "Execution", "LastReturn", "PendingDepSync"}
-RUN = {"method", "steps", "variables", "pid", "workDir"}
+RUN = {"id", "method", "steps", "variables", "pid", "workDir", "surface"}
 
 
 def only(fields, value):

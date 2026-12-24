@@ -42,9 +42,10 @@ impl GpuiDriver {
 
     async fn once_painted(
         &self,
+        id: &str,
         act: impl Fn(Reply) -> Command,
     ) -> Result<(), String> {
-        self.changes_shown().await?;
+        self.changes_shown(Some(id)).await?;
         let mut frames = self.frames.clone();
         let limit = Instant::now() + ANSWER_WITHIN;
         loop {
@@ -60,15 +61,22 @@ impl GpuiDriver {
         }
     }
 
-    async fn changes_shown(&self) -> Result<(), String> {
+    async fn changes_shown(
+        &self,
+        over: Option<&str>,
+    ) -> Result<(), String> {
         for _ in 0..FRAMES_UNTIL_SHOWN {
-            self.next_frame().await?;
+            self.next_frame(over).await?;
         }
         Ok(())
     }
 
-    async fn next_frame(&self) -> Result<(), String> {
-        let frame = self.ask(|reply| Command::NextFrame { reply });
+    async fn next_frame(
+        &self,
+        over: Option<&str>,
+    ) -> Result<(), String> {
+        let over = over.map(str::to_owned);
+        let frame = self.ask(|reply| Command::NextFrame { over, reply });
         tokio::time::timeout(ANSWER_WITHIN, frame)
             .await
             .map_err(|_| "the window draws no frames".to_owned())??;
@@ -86,7 +94,7 @@ impl GpuiDriver {
             .await
             .map_err(|_| format!("{id:?} never took the keyboard"))?
             .map_err(|_| "the app is shutting down".to_owned())?;
-        self.next_frame().await
+        self.next_frame(Some(id)).await
     }
 
     async fn enter(&self) -> Result<(), String> {
@@ -141,7 +149,7 @@ impl Driver for GpuiDriver {
         id: &str,
         double: bool,
     ) -> Result<(), String> {
-        self.once_painted(|reply| Command::Click {
+        self.once_painted(id, |reply| Command::Click {
             id: id.to_owned(),
             double,
             reply,
@@ -153,7 +161,7 @@ impl Driver for GpuiDriver {
         &self,
         id: &str,
     ) -> Result<(), String> {
-        self.once_painted(|reply| Command::Hover {
+        self.once_painted(id, |reply| Command::Hover {
             id: id.to_owned(),
             reply,
         })
@@ -164,7 +172,7 @@ impl Driver for GpuiDriver {
         &self,
         id: &str,
     ) -> Result<(), String> {
-        self.once_painted(|reply| Command::RightClick {
+        self.once_painted(id, |reply| Command::RightClick {
             id: id.to_owned(),
             reply,
         })
@@ -214,7 +222,7 @@ impl Driver for GpuiDriver {
         dx: f32,
         dy: f32,
     ) -> Result<(), String> {
-        self.once_painted(|reply| Command::Scroll {
+        self.once_painted(id, |reply| Command::Scroll {
             id: id.to_owned(),
             dx,
             dy,
@@ -235,7 +243,7 @@ impl Driver for GpuiDriver {
     }
 
     async fn screenshot_png(&self) -> Result<Vec<u8>, String> {
-        self.changes_shown().await?;
+        self.changes_shown(None).await?;
         tokio::task::spawn_blocking(screenshot::capture_window)
             .await
             .map_err(|e| e.to_string())?

@@ -54,7 +54,7 @@ publish_manifest() {
 
 git_tag() {
 	local repo="$1" tag="$2"
-	git --git-dir="$UPSTREAM_STATE/git/${repo}.git" tag -f "$tag" HEAD >/dev/null \
+	"$QUIVER_E2E_TAG_RELEASE" "$UPSTREAM_STATE/git/${repo}.git" "$tag" >/dev/null \
 		|| fail "could not tag $repo with $tag"
 	info "upstream: $repo now advertises tag $tag"
 }

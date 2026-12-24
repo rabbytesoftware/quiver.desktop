@@ -31,8 +31,6 @@ seed_repo() {
 
 	local work commit
 	work="$(mktemp -d)"
-	# The same commit build.sh stamped into quiver.core as main.commit. A bare
-	# repository a run before this one seeded differently is seeded again.
 	commit="$("$HERE/seed-commit.sh" "$work" "$manifest" "$branch")"
 	if [ "$(git --git-dir="$bare" rev-parse -q --verify "refs/heads/$branch" 2>/dev/null)" = "$commit" ]; then
 		rm -rf "$work"

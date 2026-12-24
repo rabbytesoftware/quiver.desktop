@@ -40,6 +40,15 @@ pub fn right_click(id: &str) -> Result<(), Refusal> {
     Ok(os_mouse::right_click(&shown(id)?)?)
 }
 
+pub fn window_over(
+    cx: &AsyncApp,
+    id: &str,
+) -> Option<AnyWindowHandle> {
+    let over = inspect::window_over(id)?;
+    let open = cx.update(|cx| cx.windows()).ok()?;
+    open.into_iter().find(|window| window.window_id() == over)
+}
+
 pub fn on_next_frame(
     cx: &mut AsyncApp,
     window: AnyWindowHandle,

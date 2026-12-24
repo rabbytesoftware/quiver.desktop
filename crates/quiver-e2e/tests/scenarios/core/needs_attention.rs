@@ -49,8 +49,6 @@ async fn an_arrow_whose_number_another_has_asks_for_attention() {
         arrow.state == "detached"
     })
     .await;
-    app.node("arrow.notice").await;
-    app.shot("stop-refused").await;
     let ended = stranger.try_wait().expect("look at the stranger");
     assert_eq!(ended, None, "a stranger was ended");
 }

@@ -56,15 +56,12 @@ sync_sources() {
 build_core_at() {
 	local version="$1" out="$2"
 	echo "[core] building $version -> $out"
-	# Stamped the way stable-release.yml stamps a release: the channel names
-	# the row quiver.core files itself under (quiver.core@stable), the commit
-	# is the one the stand-in repository's tags name (fixtures/seed-commit.sh
-	# gives upstream-up.sh the same one). buildID is cosmetic here (it only
-	# reaches `quiver version`), so it is pinned rather than derived from the
-	# clock, to keep two runs of this script byte-comparable.
-	local commit channel=stable
+	local seed commit channel=stable
 	case "$version" in nightly*) channel=nightly ;; esac
-	commit="$("$E2E_DIR/fixtures/seed-commit.sh" "$(mktemp -d)" "$CORE_SRC/ARROW.md" develop)"
+	seed="$(mktemp -d)"
+	"$E2E_DIR/fixtures/seed-commit.sh" "$seed" "$CORE_SRC/ARROW.md" develop >/dev/null
+	commit="$("$E2E_DIR/fixtures/tag-release.sh" "$seed/.git" "$version")"
+	rm -rf "$seed"
 	( cd "$CORE_SRC" && CGO_ENABLED=0 go build \
 		-ldflags "-X main.version=${version} -X main.commit=${commit} -X main.channel=${channel} -X main.buildID=9000" \
 		-o "$out" ./cmd/quiver )

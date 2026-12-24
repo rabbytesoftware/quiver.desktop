@@ -46,12 +46,13 @@ Environment the tests read (same names the WebDriver runner exported): `QUIVER_E
 `QUIVER_E2E_UPDATABLE_NS`, `QUIVER_E2E_VERSION_CHECK_TTL`, `QUIVER_E2E_RESULTS`, `QUIVER_E2E_UPSTREAM_STATE`,
 `QUIVER_E2E_UPSTREAM_LOG`, `QUIVER_E2E_CORE_MANIFEST`, `QUIVER_E2E_CORE_TAGS`, `QUIVER_E2E_CORE_ASSETS`,
 `QUIVER_E2E_CORE_ASSET`, `QUIVER_E2E_CHAT_NS`/`_MANIFEST`, `QUIVER_E2E_ECHO_NS`, `QUIVER_E2E_SHORT_NS`,
-`QUIVER_E2E_STATIC_NS`, `QUIVER_E2E_TCP_PORT`, `QUIVER_E2E_OLDER_RECORDS`, `QUIVER_E2E_ARROWS` (the folder of the fixture arrows); plus `QUIVER_E2E_TEST_NAME` (new). Results land in
+`QUIVER_E2E_STATIC_NS`, `QUIVER_E2E_TCP_PORT`, `QUIVER_E2E_OLDER_RECORDS`, `QUIVER_E2E_TAG_RELEASE`, `QUIVER_E2E_ARROWS` (the folder of the fixture arrows); plus `QUIVER_E2E_TEST_NAME` (new). Results land in
 `docker/e2e/results/native/` (`SUMMARY.txt`, one `.log` and one directory per test, `upstream.log`, daemon logs, a
 final screenshot).
 
 The stand-in serves whatever sits in a release's directory at `releases/download/<tag>/<asset>` (including the
-`checksums.txt` quiver.core verifies against) and answers `releases/expanded_assets/<tag>`.
+`checksums.txt` quiver.core verifies against) and answers `releases/expanded_assets/<tag>`. Every tag has a commit of its
+own (`fixtures/tag-release.sh`, the same tag always the same commit), and `build.sh` stamps a Core with the commit of its tag.
 
 `queue`, `update_running`, `dependency_job`, `port_added` and `version_picker` need a Core with the
 download queue. A Core without `/v0/download` fails the first three with "this Core has no queue".

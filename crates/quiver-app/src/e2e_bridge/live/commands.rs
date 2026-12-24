@@ -24,6 +24,7 @@ pub enum Command {
         reply: Reply,
     },
     NextFrame {
+        over: Option<String>,
         reply: Reply,
     },
     Key {
@@ -69,7 +70,10 @@ fn execute(
             input::type_text(cx, window, &text).map_err(Refusal::Failed),
             reply,
         ),
-        Command::NextFrame { reply } => return input::on_next_frame(cx, window, reply),
+        Command::NextFrame { over, reply } => {
+            let drawn = over.and_then(|id| input::window_over(cx, &id));
+            return input::on_next_frame(cx, drawn.unwrap_or(window), reply);
+        }
         Command::Key { chord, reply } => (
             input::press(cx, window, &chord).map_err(Refusal::Failed),
             reply,

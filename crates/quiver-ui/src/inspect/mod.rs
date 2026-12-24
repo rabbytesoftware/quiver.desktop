@@ -14,7 +14,7 @@ use gpui::{canvas, px, SharedString};
 
 pub use kind::Kind;
 #[cfg(feature = "inspect")]
-pub use live::{begin_frame, find, forget, frame, settle, snapshot, title_over};
+pub use live::{begin_frame, find, forget, frame, settle, snapshot, title_over, window_over};
 pub use node::Node;
 
 #[cfg(feature = "inspect")]
