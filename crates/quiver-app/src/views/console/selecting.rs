@@ -5,14 +5,14 @@ use gpui::{
     canvas, App, Context, Div, Entity, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     Pixels, Point, Task, Window,
 };
-use quiver_state::console::{Selected, TextPlace};
+use quiver_state::console::{Selected, Step, TextPlace};
 use quiver_ui::LinePlace;
 
 use super::opened::Opened;
+use super::pressed::Pressed;
 use super::{ConsoleDock, Drag};
 
 const SCROLLS_EVERY: Duration = Duration::from_millis(32);
-const CLICKS_FOR_A_WORD: usize = 2;
 const PART_OF_THE_WAY: f32 = 0.25;
 
 impl ConsoleDock {
@@ -30,9 +30,20 @@ impl ConsoleDock {
             .child(pointer.absolute().size_0())
     }
 
-    pub(super) fn is_selecting(&self) -> bool {
+    pub(super) fn selected(
+        &self,
+        cx: &App,
+    ) -> Option<Selected> {
+        let state = &self.controller.state;
+        state.selected(|entry| self.text_of(entry, cx))
+    }
+
+    pub(super) fn is_selecting(
+        &self,
+        cx: &App,
+    ) -> bool {
         let is_dragged = self.drag.as_ref().is_some_and(Drag::is_selecting);
-        is_dragged || self.controller.state.selected().is_some()
+        is_dragged || self.selected(cx).is_some()
     }
 
     pub(super) fn press_line(
@@ -59,11 +70,11 @@ impl ConsoleDock {
         cx: &mut Context<Self>,
     ) {
         let at = event.position;
-        let is_a_second_click = event.click_count.is_multiple_of(CLICKS_FOR_A_WORD);
-        match is_a_second_click {
+        match event.click_count {
             _ if event.modifiers.shift => self.extend_to(at, window, cx),
-            true => self.select_a_word(at, window, cx),
-            false => self.begin_at(at, cx),
+            1 => self.begin_at(at, cx),
+            2 => self.select_a(Step::Words, at, window, cx),
+            _ => self.select_a(Step::Lines, at, window, cx),
         }
         cx.notify();
     }
@@ -73,12 +84,9 @@ impl ConsoleDock {
         at: Point<Pixels>,
         cx: &App,
     ) {
-        let (Some(letter), Some(gap)) = (self.letter_at(at, cx), self.gap_at(at, cx)) else {
-            return;
-        };
-        let nothing = Selected::nothing_at(gap);
-        self.controller.state.select(nothing);
-        self.drag = Some(Drag::beginning(at, letter, nothing));
+        self.drag = Some(Drag::beginning(at, self.pressed_at(at, cx)));
+        self.controller.state.select_nothing();
+        self.select_up_to(at, cx);
     }
 
     fn extend_to(
@@ -87,38 +95,30 @@ impl ConsoleDock {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (Some(letter), Some(gap)) = (self.letter_at(at, cx), self.gap_at(at, cx)) else {
-            return;
-        };
-        let pressed = self.controller.state.pressed_at();
-        let origin = pressed.map_or(Selected::nothing_at(gap), Selected::where_it_began);
-        self.drag = Some(Drag::selecting(at, letter, origin));
+        self.drag = Some(Drag::selecting(at, self.pressed_at(at, cx)));
         self.select_up_to(at, cx);
         self.take_the_keyboard(window, cx);
     }
 
-    fn select_a_word(
+    fn select_a(
         &mut self,
+        step: Step,
         at: Point<Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let first_press = self.drag.take();
-        if let Some(opened) = first_press.as_ref().and_then(|press| press.opened) {
+        let before = self.drag.take();
+        if let Some(opened) = before.as_ref().and_then(|press| press.opened) {
             self.put_back(opened, cx);
         }
-        let pressed = first_press.map(|press| press.letter);
-        let Some(letter) = pressed.or_else(|| self.letter_at(at, cx)) else {
+        let pressed = before.map_or_else(|| self.pressed_at(at, cx), |press| press.pressed);
+        self.drag = Some(Drag::selecting(at, pressed));
+        self.controller.state.select_nothing();
+        let place = pressed.place(step);
+        let Some(unit) = place.and_then(|place| self.unit_of(place, step, cx)) else {
             return;
         };
-        let state = &self.controller.state;
-        let Some(index) = state.index_of(letter.entry) else {
-            return;
-        };
-        let text = self.text_of(&state.entries[index], cx).text();
-        let word = Selected::word_at(letter, &text);
-        self.controller.state.select(word);
-        self.drag = Some(Drag::selecting(at, letter, word));
+        self.controller.state.select(unit, step);
         self.take_the_keyboard(window, cx);
     }
 
@@ -159,7 +159,7 @@ impl ConsoleDock {
         self.let_go();
     }
 
-    fn let_go(&mut self) {
+    pub(super) fn let_go(&mut self) {
         if let Some(drag) = &mut self.drag {
             drag.is_held = false;
             drag.scrolling = None;
@@ -171,14 +171,21 @@ impl ConsoleDock {
         at: Point<Pixels>,
         cx: &App,
     ) {
-        let gap = self.gap_at(at, cx);
-        let (Some(gap), Some(drag)) = (gap, self.drag.as_mut()) else {
+        let step = self.controller.state.step().unwrap_or(Step::Letters);
+        let at = self.log.inside(at);
+        let place = match step {
+            Step::Letters => None,
+            Step::Words | Step::Lines => self.pressed_at(at, cx).place(step),
+        };
+        let unit = place.and_then(|place| self.unit_of(place, step, cx));
+        let nearest = || {
+            let gap = self.place_of(self.drawn.nearest_gap(at)?, cx)?;
+            Some(Selected::nothing_at(gap))
+        };
+        let Some(other) = unit.or_else(nearest) else {
             return;
         };
-        if self.controller.state.pressed_at().is_none() {
-            drag.origin = Selected::nothing_at(gap);
-        }
-        self.controller.state.select(drag.origin.reaching(gap));
+        self.controller.state.select_up_to(other, step);
     }
 
     fn scroll_past_the_edge(
@@ -225,22 +232,28 @@ impl ConsoleDock {
         });
     }
 
-    fn letter_at(
+    fn pressed_at(
         &self,
         at: Point<Pixels>,
         cx: &App,
-    ) -> Option<TextPlace> {
-        let place = self.drawn.letter_at(self.log.inside(at))?;
-        self.place_of(place, cx)
+    ) -> Pressed {
+        let letter = self.drawn.letter_at(at);
+        let line = self.drawn.gap_on_a_line(at);
+        Pressed {
+            letter: letter.and_then(|place| self.place_of(place, cx)),
+            line: line.and_then(|place| self.place_of(place, cx)),
+        }
     }
 
-    fn gap_at(
+    fn unit_of(
         &self,
-        at: Point<Pixels>,
+        place: TextPlace,
+        step: Step,
         cx: &App,
-    ) -> Option<TextPlace> {
-        let place = self.drawn.gap_at(self.log.inside(at))?;
-        self.place_of(place, cx)
+    ) -> Option<Selected> {
+        let state = &self.controller.state;
+        let entry = &state.entries[state.index_of(place.entry)?];
+        Some(Selected::of(place, step, &self.text_of(entry, cx).text()))
     }
 
     fn place_of(

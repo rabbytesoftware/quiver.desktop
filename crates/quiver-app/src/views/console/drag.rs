@@ -1,7 +1,7 @@
 use gpui::{Pixels, Point, Task};
-use quiver_state::console::{Selected, TextPlace};
 
 use super::opened::Opened;
+use super::pressed::Pressed;
 
 const STARTS_AFTER: f64 = 2.0;
 
@@ -9,8 +9,7 @@ pub(super) struct Drag {
     began: Point<Pixels>,
     has_left_its_place: bool,
     pub(super) at: Point<Pixels>,
-    pub(super) letter: TextPlace,
-    pub(super) origin: Selected,
+    pub(super) pressed: Pressed,
     pub(super) is_held: bool,
     pub(super) is_a_click: bool,
     pub(super) opened: Option<Opened>,
@@ -20,15 +19,13 @@ pub(super) struct Drag {
 impl Drag {
     pub(super) fn beginning(
         at: Point<Pixels>,
-        letter: TextPlace,
-        origin: Selected,
+        pressed: Pressed,
     ) -> Self {
         Self {
             began: at,
             has_left_its_place: false,
             at,
-            letter,
-            origin,
+            pressed,
             is_held: true,
             is_a_click: true,
             opened: None,
@@ -38,12 +35,11 @@ impl Drag {
 
     pub(super) fn selecting(
         at: Point<Pixels>,
-        letter: TextPlace,
-        origin: Selected,
+        pressed: Pressed,
     ) -> Self {
         Self {
             is_a_click: false,
-            ..Self::beginning(at, letter, origin)
+            ..Self::beginning(at, pressed)
         }
     }
 

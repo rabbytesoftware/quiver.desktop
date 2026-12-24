@@ -98,7 +98,7 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 - A connection that ends before an `exit` frame becomes one `error` frame, so the console never waits on a command that is gone.
 - **Confirmations never prompt.** A destructive command without `--yes`/`-y` refuses at once ("requires --yes/-y when not running interactively") on stderr. The UI just shows that output; it never waits on a prompt.
 - A line over 4096 bytes is never sent. A note says so.
-- Output is shown a line at a time; a line split across frames is joined; terminal escapes are stripped, whatever their kind, and one that never ended is shown as it came; a line that rewrites itself with `\r` shows its last state; output without a line break is cut after 1 MiB; a frame over 1 MiB is replaced by a marker.
+- Output is shown a line at a time; a line split across frames is joined; terminal escapes are stripped, whatever their kind, there and in the records of the log, and one that never ended is shown as it came; a line that rewrites itself with `\r` shows its last state; output without a line break is cut after 1 MiB; a frame over 1 MiB is replaced by a marker.
 - Cancelling closes the connection, even while the command is silent, which cancels it on the daemon. What the command had written without a line end is shown before the note.
 - Only a bare `help` and `clear` are handled in the client. `help <command>` goes to the daemon.
 
@@ -135,23 +135,29 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
   where it is. It moves only as far as it needs to be seen when it opens, to its first line when it is taller than the
   log, and its first line comes to the top when it is closed from further down. At the end of the log what is
   above comes down instead, for nothing is left to fill the space. A daemon that restarted
-  starts the log again at its newest line.
+  starts the log again at its newest line, unless something is selected.
 - The buffer holds 5000 entries, oldest dropped first, and only the lines in sight are drawn. Frames are read off the
   window's thread and folded in together every 50 ms.
 
 ### Selecting and copying
 
-- Dragging selects text over one or several lines: every column of a line and the JSON of an opened record. A double
-  click selects a word, and Shift with a click extends the selection. A click takes it away, and so do a press in the
-  prompt and writing there. Text that is selected in the prompt after that is copied instead. A double click leaves its
-  record as it was.
-- Only a click opens or closes a record, never a drag, a double click or a click with Shift.
-- Dragging past the upper or lower edge scrolls the log.
+- Dragging selects text over one or several lines: every column of a line and the JSON of an opened record. A second
+  press in the same place selects the word, a third the line. A double click where no letter stands selects nothing.
+  Dragging on after them grows word by word or line by line, and Shift with a click extends what is selected, which
+  always keeps the word or line it began with.
+- Only a click opens or closes a record, never a drag or a click with Shift. A second press puts the record back as it
+  was before the first, and the ones after it change nothing.
+- There is one selection at a time. A click in the log takes it away, and so do a press in the prompt's row, writing
+  there and selecting text there with the keyboard.
+- Dragging past the upper or lower edge scrolls the log. The drag ends when the window loses the focus, and what was
+  selected stays.
 - A selection belongs to the text. It stays while lines arrive and while the log scrolls, also over lines that aren't
-  drawn, and it shrinks when its first lines leave the log. As long as there is one, lines that arrive don't move the log.
+  drawn, and it shrinks when its first lines leave the log. As long as there is one, neither lines that arrive nor a
+  daemon that restarted move the log. What holds neither a letter nor a line end is no selection.
 - Selected text has the colour of plain text on the theme's selection, whatever its colour was.
-- What is copied is the text as it is seen, a line for each line. A long message that wraps is one
-  line, and a source that is cut for want of room is copied whole.
+- What is copied is the text as it is seen, a line for each line, with the system's own line ends. A long message that
+  wraps is one line, and a source that is cut for want of room is copied whole. A letter is never cut, whatever it is
+  made of.
 - Making a selection gives the prompt the keyboard, so the key for copying arrives.
 
 ### Keys
@@ -161,7 +167,7 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 | Enter           | Runs the line. A bare `help` and `clear` are answered here                                              |
 | Up, Down        | Walks the last 200 commands, kept across connection switches. Down past the newest brings back the draft, and a recalled command that was changed is one |
 | Tab             | Completes a command word                                                                                |
-| Ctrl+C          | Cancels what runs. Where Ctrl+C is the key for copying, it copies the selection first and leaves what runs alone, and it copies from the prompt when nothing runs |
+| Ctrl+C          | Cancels what runs. On Windows and Linux it copies what is selected, in the log or in the prompt, and then leaves what runs alone |
 | Cmd+C on macOS  | Copies the selection, as Edit, Copy does everywhere                                                      |
 | Escape          | Closes the console                                                                                      |
 

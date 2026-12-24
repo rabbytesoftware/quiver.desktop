@@ -3,9 +3,10 @@ use std::ops::Range;
 use super::{ConsoleRow, PartTone, RowPart};
 use crate::console::entries::{ConsoleEntry, NewEntry};
 use crate::console::frames::{json_lines, JsonLine, LogRecord};
+use crate::console::selection::Selected;
 use crate::i18n::Translator;
 
-const BETWEEN_CELLS: usize = 1;
+const LINE_END: char = '\n';
 const INDENT: &str = "  ";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,32 +33,29 @@ impl EntryText {
     }
 
     pub fn text(&self) -> String {
-        let mut text = self.row.text();
-        for line in &self.details {
-            text.push('\n');
-            text.extend(line.iter().map(|part| part.text.as_str()));
-        }
-        text
+        self.laid_out().0
     }
 
-    pub fn pieces(&self) -> Vec<Range<usize>> {
-        let row = &self.row;
-        let mut pieces = Vec::new();
-        let mut at = 0;
-        for cell in [row.time.len(), row.chip.len(), row.source.len()] {
-            pieces.push(at..at + cell);
-            at += match cell {
-                0 => 0,
-                _ => cell + BETWEEN_CELLS,
-            };
+    fn laid_out(&self) -> (String, Vec<Range<usize>>) {
+        let (mut text, mut pieces) = self.row.laid_out();
+        for line in &self.details {
+            text.push(LINE_END);
+            let starts = text.len();
+            text.extend(line.iter().map(|part| part.text.as_str()));
+            pieces.push(starts..text.len());
         }
-        let lines = std::iter::once(&row.parts).chain(&self.details);
-        for line in lines {
-            let length: usize = line.iter().map(|part| part.text.len()).sum();
-            pieces.push(at..at + length);
-            at += length + BETWEEN_CELLS;
-        }
-        pieces
+        (text, pieces)
+    }
+
+    pub(in crate::console) fn shows(
+        &self,
+        selected: &Selected,
+        entry: u64,
+    ) -> bool {
+        let text = self.text();
+        let selected = selected.within(entry, &text);
+        let mut pieces = self.within_pieces(&selected).into_iter();
+        text[selected].contains(LINE_END) || pieces.any(|piece| !piece.is_empty())
     }
 
     pub fn place_of(
@@ -65,7 +63,7 @@ impl EntryText {
         piece: usize,
         letter: usize,
     ) -> Option<usize> {
-        let piece = self.pieces().get(piece)?.clone();
+        let piece = self.laid_out().1.get(piece)?.clone();
         Some(piece.start.saturating_add(letter).min(piece.end))
     }
 
@@ -78,7 +76,7 @@ impl EntryText {
             let ends = selected.end.clamp(piece.start, piece.end);
             starts - piece.start..ends - piece.start
         };
-        self.pieces().into_iter().map(part).collect()
+        self.laid_out().1.into_iter().map(part).collect()
     }
 }
 
@@ -141,7 +139,8 @@ mod tests {
         let opened = text_of(&record(), Some(3));
         let text = opened.text();
         let pieces: Vec<&str> = opened
-            .pieces()
+            .laid_out()
+            .1
             .into_iter()
             .map(|piece| &text[piece])
             .collect();
@@ -153,6 +152,19 @@ mod tests {
             "}",
         ];
         assert_eq!(pieces, [&["t", "INFO", "", "hi"][..], &json[..]].concat());
+    }
+
+    #[test]
+    fn a_record_without_a_message_has_its_json_where_the_text_has_it() {
+        let mut entry = record();
+        if let NewEntry::Log(record) = &mut entry.body {
+            record.msg.clear();
+        }
+        let opened = text_of(&entry, Some(3));
+        let (text, pieces) = opened.laid_out();
+        assert_eq!((&text[..6], &text[pieces[3].clone()]), ("t INFO", ""));
+        assert_eq!(&text[pieces[4].clone()], "{");
+        assert_eq!(&text[pieces[5].clone()], "  \"time\": \"t\",");
     }
 
     #[test]

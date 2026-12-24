@@ -1,6 +1,7 @@
 use serde_json::{Map, Value};
 
 use crate::console::entries::Stream;
+use crate::console::escapes::without_escapes;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ExecFrame {
@@ -12,7 +13,7 @@ pub enum ExecFrame {
 
 pub fn parse_exec_frame(text: &str) -> ExecFrame {
     let Ok(Value::Object(frame)) = serde_json::from_str::<Value>(text) else {
-        return ExecFrame::Raw(text.to_owned());
+        return ExecFrame::Raw(without_escapes(text));
     };
     let read = match frame.get("type").and_then(Value::as_str) {
         Some("out") => out(&frame),
@@ -20,7 +21,7 @@ pub fn parse_exec_frame(text: &str) -> ExecFrame {
         Some("error") => Some(error(&frame)),
         _ => None,
     };
-    read.unwrap_or_else(|| ExecFrame::Raw(text.to_owned()))
+    read.unwrap_or_else(|| ExecFrame::Raw(without_escapes(text)))
 }
 
 fn said(

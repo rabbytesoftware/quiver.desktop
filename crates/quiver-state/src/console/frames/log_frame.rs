@@ -1,6 +1,7 @@
 use serde_json::{Map, Value};
 
 use super::{LogField, LogLevel, LogRecord};
+use crate::console::escapes::without_escapes;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum LogFrame {
@@ -20,7 +21,7 @@ pub fn parse_log_frame(frame: &Value) -> LogFrame {
 
 fn as_it_came(frame: &Value) -> String {
     match frame {
-        Value::String(text) => text.clone(),
+        Value::String(text) => without_escapes(text),
         other => other.to_string(),
     }
 }
@@ -33,7 +34,7 @@ fn ready(frame: &Value) -> Option<LogFrame> {
 }
 
 fn log(frame: &Value) -> Option<LogFrame> {
-    let text = |key: &str| frame.get(key).and_then(Value::as_str).map(str::to_owned);
+    let text = |key: &str| frame.get(key).and_then(Value::as_str).map(without_escapes);
     let fields = frame.get("fields").and_then(Value::as_object);
     Some(LogFrame::Log(LogRecord {
         seq: whole_number(frame.get("seq")?)?,
@@ -47,10 +48,24 @@ fn log(frame: &Value) -> Option<LogFrame> {
 
 fn fields_of(fields: &Map<String, Value>) -> Vec<LogField> {
     let field = |(key, value): (&String, &Value)| LogField {
-        key: key.clone(),
-        value: value.clone(),
+        key: without_escapes(key),
+        value: read_without_escapes(value),
     };
     fields.iter().map(field).collect()
+}
+
+fn read_without_escapes(value: &Value) -> Value {
+    match value {
+        Value::String(text) => without_escapes(text).into(),
+        Value::Array(values) => values.iter().map(read_without_escapes).collect(),
+        Value::Object(fields) => {
+            let read = |(key, value): (&String, &Value)| {
+                (without_escapes(key), read_without_escapes(value))
+            };
+            fields.iter().map(read).collect()
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) => value.clone(),
+    }
 }
 
 fn whole_number(value: &Value) -> Option<u64> {
@@ -152,5 +167,31 @@ mod tests {
         ] {
             assert_eq!(parse_log_frame(&frame), LogFrame::Raw(text.into()));
         }
+    }
+
+    #[test]
+    fn nothing_of_a_frame_keeps_its_escapes() {
+        let red = "\u{1b}[31mred\u{1b}[0m";
+        let frame = json!({
+            "type": "log", "seq": 1, "time": red, "component": red, "msg": red,
+            "fields": {red: red, "nested": {red: [red, 1]}}
+        });
+        let field = |key: &str, value| LogField {
+            key: key.into(),
+            value,
+        };
+        let read = LogFrame::Log(LogRecord {
+            seq: 1,
+            iso: "red".into(),
+            level: LogLevel::Info,
+            component: "red".into(),
+            msg: "red".into(),
+            fields: vec![
+                field("red", json!("red")),
+                field("nested", json!({"red": ["red", 1]})),
+            ],
+        });
+        assert_eq!(parse_log_frame(&frame), read);
+        assert_eq!(parse_log_frame(&json!(red)), LogFrame::Raw("red".into()));
     }
 }

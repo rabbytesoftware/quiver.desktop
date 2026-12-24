@@ -31,6 +31,7 @@ impl ConsoleDock {
                 .child(self.app.read(cx).t(words::STREAM_RECONNECTING))
         });
         div()
+            .capture_any_mouse_down(cx.listener(|dock, _, _, cx| dock.select_nothing(cx)))
             .flex_none()
             .h(px(HEIGHT))
             .flex()
@@ -68,7 +69,6 @@ impl ConsoleDock {
         let probe = probe("console.input", Kind::Input, "command", has_console, state);
         div()
             .debug_selector(|| "console.input".into())
-            .capture_any_mouse_down(cx.listener(|dock, _, _, cx| dock.select_nothing(cx)))
             .on_key_down(|event, _, cx| {
                 if event.keystroke.key == ENTER {
                     cx.stop_propagation();

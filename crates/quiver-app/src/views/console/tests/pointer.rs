@@ -87,16 +87,6 @@ impl Rig<'_> {
         self.let_go(to, 1);
     }
 
-    pub(super) fn click_again(
-        &mut self,
-        at: Point<Pixels>,
-    ) {
-        for click_count in [1, 2] {
-            self.press(at, click_count, Modifiers::none());
-            self.let_go(at, click_count);
-        }
-    }
-
     pub(super) fn copied(&mut self) -> Option<String> {
         let copied = self.cx.read_from_clipboard()?;
         copied.text()
@@ -108,8 +98,18 @@ impl Rig<'_> {
     }
 
     pub(super) fn has_a_selection(&self) -> bool {
-        self.dock.read_with(self.cx, |dock, _| {
-            dock.controller.state.selected().is_some()
-        })
+        self.dock
+            .read_with(self.cx, |dock, cx| dock.selected(cx).is_some())
+    }
+
+    pub(super) fn click_times(
+        &mut self,
+        times: usize,
+        at: Point<Pixels>,
+    ) {
+        for click_count in 1..=times {
+            self.press(at, click_count, Modifiers::none());
+            self.let_go(at, click_count);
+        }
     }
 }

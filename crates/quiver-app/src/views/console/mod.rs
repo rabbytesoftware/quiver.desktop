@@ -5,6 +5,7 @@ mod keys;
 mod log_list;
 mod opened;
 mod place;
+mod pressed;
 mod prompt;
 mod row;
 mod selecting;
@@ -50,7 +51,7 @@ pub struct ConsoleDock {
     timers: HashMap<TimerKind, Task<()>>,
     now_ms: Rc<dyn Fn() -> i64>,
     keyboard_before: Option<WeakFocusHandle>,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 4],
 }
 
 impl ConsoleDock {
@@ -76,6 +77,12 @@ impl ConsoleDock {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let subscriptions = [
             cx.subscribe_in(&input, window, Self::prompt_changed),
+            cx.observe_in(&input, window, Self::prompt_moved),
+            cx.observe_window_activation(window, |dock, window, _| {
+                if !window.is_window_active() {
+                    dock.let_go();
+                }
+            }),
             cx.observe_in(&app, window, |dock, _, window, cx| {
                 dock.follow_model(window, cx);
             }),

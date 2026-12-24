@@ -21,10 +21,8 @@ impl ConsoleDock {
         &mut self,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        if self.is_selecting() {
-            self.log.keep_place();
-        }
-        self.log.follow(&self.controller.state);
+        let head = self.drawn.first().filter(|_| self.is_selecting(cx));
+        self.log.follow(&self.controller.state, head);
         self.drawn.forget();
         self.hold_what_was_pressed(cx);
         let state = &self.controller.state;
@@ -75,7 +73,7 @@ impl ConsoleDock {
         let text = self.text_of(entry, cx);
         let (id, label) = (format!("console.line.{}", entry.id), text.row.text());
         let probe = probe(id.clone(), Kind::Text, label, true, kind_of(&entry.body));
-        let line = line_of(entry.id, text, state.selected())
+        let line = line_of(entry.id, text, self.selected(cx))
             .drawn_as(entry.id, self.drawn.clone())
             .corner(px(ConsolePanel::INNER_RADIUS));
         let line = match &entry.body {

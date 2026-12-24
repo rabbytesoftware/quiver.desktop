@@ -1,4 +1,7 @@
 use gpui::{point, px, Pixels, Point, TextLayout};
+use unicode_segmentation::UnicodeSegmentation;
+
+use crate::console::console_line::GAP;
 
 const LAST_ROW: f32 = 1.0;
 const TIME: usize = 0;
@@ -17,10 +20,13 @@ impl LineTexts {
     pub(super) fn letter_at(
         &self,
         at: Point<Pixels>,
-    ) -> (usize, usize) {
+    ) -> Option<(usize, usize)> {
         let piece = self.piece_at(at);
-        let letter = self.text_of(piece).map_or(0, |text| letter_at(text, at));
-        (piece, self.of_the_whole(piece, letter, at))
+        let letter = match self.text_of(piece) {
+            Some(text) => letter_under(text, at),
+            None => self.is_on_the_level(at).then_some(0),
+        };
+        letter.map(|letter| (piece, letter))
     }
 
     pub(super) fn gap_at(
@@ -83,6 +89,15 @@ impl LineTexts {
         }
     }
 
+    fn is_on_the_level(
+        &self,
+        at: Point<Pixels>,
+    ) -> bool {
+        let starts = self.time.bounds().right() + px(GAP);
+        let ends = self.source.bounds().left() - px(GAP);
+        self.cells[LEVEL] > 0 && (starts..ends).contains(&at.x)
+    }
+
     fn side_of_the_level(
         &self,
         at: Point<Pixels>,
@@ -104,24 +119,30 @@ fn within(
     point(at.x.max(bounds.left()), at.y.clamp(bounds.top(), last_row))
 }
 
-fn letter_at(
+fn letter_under(
     text: &TextLayout,
     at: Point<Pixels>,
-) -> usize {
-    text.index_for_position(within(text, at))
-        .unwrap_or_else(|nearest| nearest)
+) -> Option<usize> {
+    if !text.bounds().contains(&at) {
+        return None;
+    }
+    text.index_for_position(at).ok()
 }
 
 fn gap_at(
     text: &TextLayout,
     at: Point<Pixels>,
 ) -> usize {
-    let letter = letter_at(text, at);
+    let nearest = text.index_for_position(within(text, at));
+    let nearest = nearest.unwrap_or_else(|nearest| nearest);
     let words = text.text();
-    let Some(width) = words.get(letter..).and_then(|rest| rest.chars().next()) else {
-        return letter;
+    let mut letters = words.grapheme_indices(true);
+    let Some((letter, written)) =
+        letters.find(|(starts, written)| nearest < starts + written.len())
+    else {
+        return nearest;
     };
-    let next = letter + width.len_utf8();
+    let next = letter + written.len();
     let (Some(starts), Some(ends)) = (
         text.position_for_index(letter),
         text.position_for_index(next),
