@@ -3,6 +3,7 @@ use std::time::Duration;
 use super::*;
 use crate::core_api::fake_examples::ARROW_UPSERTED;
 use crate::core_api::ApiResult;
+use crate::domain::LOCAL_CONNECTION_ID;
 use crate::library::tree::fixtures::{counted, folder, tree};
 use crate::library::tree::{LibraryTree, TreeNode};
 use crate::store::CatalogStatus;
@@ -58,10 +59,12 @@ async fn a_complete_read_fills_the_library_of_the_host_it_came_from() {
 }
 
 async fn wait_answered(rig: &Rig) -> u64 {
-    let answered = rig.wait_arrows(|arrows| arrows.read_answered() == arrows.reads_begun());
+    let answered = rig.wait_arrows(|arrows| {
+        arrows.read_answered_by(LOCAL_CONNECTION_ID) == Some(arrows.reads_begun())
+    });
     let answered = tokio::time::timeout(LONGEST_WAIT, answered).await;
     assert_eq!(answered, Ok(()), "a read was never answered");
-    rig.arrows.read_answered()
+    rig.arrows.reads_begun()
 }
 
 #[tokio::test]
@@ -72,15 +75,15 @@ async fn a_read_is_begun_before_it_asks_and_answered_when_it_is_listed() {
     let (tell, mut asked) = mpsc::unbounded_channel();
     let arrows = rig.arrows.clone();
     rig.api.route_fn(Method::Get, LIST, move |_| {
-        tell.send((arrows.reads_begun(), arrows.read_answered()))
-            .unwrap();
+        let answered = arrows.read_answered_by(LOCAL_CONNECTION_ID);
+        tell.send((arrows.reads_begun(), answered)).unwrap();
         async {
             let data = Some(example_library("v1"));
             Ok(ApiResult { status: 200, data })
         }
     });
     rig.arrows.refresh_catalog();
-    assert_eq!(asked.recv().await, Some((before + 1, before)));
+    assert_eq!(asked.recv().await, Some((before + 1, Some(before))));
     assert_eq!(wait_answered(&rig).await, before + 1);
 }
 
@@ -93,8 +96,11 @@ async fn a_read_that_failed_answers_nothing() {
     rig.arrows.refresh_catalog();
     rig.wait_arrows(|arrows| arrows.catalog() == CatalogStatus::Error)
         .await;
-    let counted = (rig.arrows.reads_begun(), rig.arrows.read_answered());
-    assert_eq!(counted, (before + 1, before));
+    let answered = rig.arrows.read_answered_by(LOCAL_CONNECTION_ID);
+    assert_eq!(
+        (rig.arrows.reads_begun(), answered),
+        (before + 1, Some(before))
+    );
 }
 
 #[tokio::test]

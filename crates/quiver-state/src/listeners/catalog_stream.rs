@@ -97,7 +97,8 @@ impl Catalog {
             Some(library) => self.keeper.library_was_read(library),
             None => self.keeper.library_changed(),
         }
-        self.arrows.answer_read(self.read.load(Ordering::SeqCst));
+        let read = self.read.load(Ordering::SeqCst);
+        self.arrows.answer_read(&self.connection_id, read);
     }
 
     fn seed_failed(&self) {

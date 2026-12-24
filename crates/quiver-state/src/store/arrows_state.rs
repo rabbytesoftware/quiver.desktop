@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexMap;
 
+use super::answered_read::AnsweredRead;
 use super::catalog_status::CatalogStatus;
 use super::live_overlay::{patch_overlay, resolve_overlay, to_entry};
 use crate::domain::{ArrowEntry, ArrowState, RuntimeUpdate};
@@ -13,7 +14,7 @@ pub struct ArrowsState {
     pub arrows: IndexMap<String, ArrowEntry>,
     pub catalog: CatalogStatus,
     pub(super) reads_begun: u64,
-    pub(super) read_answered: u64,
+    pub(super) read_answered: Option<AnsweredRead>,
     runtime: IndexMap<String, RuntimeUpdate>,
     live_namespaces: HashSet<String>,
     pending_runtime: IndexMap<String, RuntimeUpdate>,
@@ -26,7 +27,7 @@ impl Default for ArrowsState {
             arrows: IndexMap::new(),
             catalog: CatalogStatus::Loading,
             reads_begun: 0,
-            read_answered: 0,
+            read_answered: None,
             runtime: IndexMap::new(),
             live_namespaces: HashSet::new(),
             pending_runtime: IndexMap::new(),
@@ -39,7 +40,6 @@ impl ArrowsState {
     pub(super) fn reset(&mut self) {
         *self = Self {
             reads_begun: self.reads_begun,
-            read_answered: self.read_answered,
             ..Self::default()
         };
     }

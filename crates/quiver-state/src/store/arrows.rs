@@ -1,5 +1,6 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
+use super::answered_read::AnsweredRead;
 use super::arrows_state::ArrowsState;
 use super::catalog_status::CatalogStatus;
 use crate::domain::{ArrowEntry, ArrowState, RuntimeUpdate};
@@ -165,8 +166,14 @@ impl ArrowStore {
         self.store.read(|s| s.reads_begun)
     }
 
-    pub fn read_answered(&self) -> u64 {
-        self.store.read(|s| s.read_answered)
+    pub fn read_answered_by(
+        &self,
+        host: &str,
+    ) -> Option<u64> {
+        self.store.read(|s| {
+            let read = s.read_answered.as_ref()?;
+            (read.host == host).then_some(read.number)
+        })
     }
 
     pub fn begin_read(&self) -> u64 {
@@ -178,10 +185,12 @@ impl ArrowStore {
 
     pub fn answer_read(
         &self,
-        read: u64,
+        host: &str,
+        number: u64,
     ) {
+        let host = host.to_owned();
         self.store
-            .update(|s| s.read_answered = s.read_answered.max(read));
+            .update(|s| s.read_answered = Some(AnsweredRead { host, number }));
     }
 
     pub fn refresh_catalog(&self) {

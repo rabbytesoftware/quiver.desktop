@@ -1,4 +1,5 @@
 use super::AwaitedLanding;
+use crate::extensions::is_listed_alone;
 use crate::library::LibraryStore;
 use crate::namespace::bare_namespace;
 use crate::store::ArrowStore;
@@ -50,8 +51,12 @@ impl AwaitedLanding {
         library: &LibraryStore,
     ) -> bool {
         let Some(row) = arrows.row_of_card(&self.arrow) else {
-            return arrows.read_answered() <= self.asked_after_read;
+            let answered = arrows.read_answered_by(&self.host);
+            return answered.is_none_or(|read| read <= self.asked_after_read);
         };
+        if !is_listed_alone(&arrows.entries(), &row) {
+            return false;
+        }
         let is_placed = library.store().read(|tree| tree.holds(&row.namespace));
         if is_placed {
             library.edit_of(&self.host, |tree| self.put_into(tree, &row.namespace));
@@ -65,6 +70,7 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
+    use crate::domain::Extends;
     use crate::library::placement::Landing;
     use crate::library::tree::fixtures::{folder, tree, HOST};
     use crate::library::tree::TreeNode;
@@ -132,7 +138,7 @@ mod tests {
     #[test]
     fn a_read_from_before_the_add_says_nothing() {
         let mut rig = Rig::waiting();
-        rig.arrows.answer_read(1);
+        rig.arrows.answer_read(HOST, 1);
         rig.landings.land(HOST, &rig.arrows, &rig.library);
         rig.lists(&[ROW]);
         assert_eq!(rig.nodes_after_landing(), [folder("f", &[ROW])]);
@@ -142,7 +148,43 @@ mod tests {
     fn a_later_read_without_the_arrow_ends_the_wait() {
         let mut rig = Rig::waiting();
         let read = rig.arrows.begin_read();
-        rig.arrows.answer_read(read);
+        rig.arrows.answer_read(HOST, read);
+        rig.landings.land(HOST, &rig.arrows, &rig.library);
+        rig.lists(&[ROW]);
+        assert_eq!(rig.nodes_after_landing(), at_the_end());
+    }
+
+    #[test]
+    fn a_read_of_another_host_says_nothing() {
+        let mut rig = Rig::waiting();
+        let read = rig.arrows.begin_read();
+        rig.arrows.answer_read("lab", read);
+        rig.arrows.reset();
+        rig.landings.land(HOST, &rig.arrows, &rig.library);
+        rig.arrows.answer_read("lab", read);
+        rig.landings.land(HOST, &rig.arrows, &rig.library);
+        rig.lists(&[ROW]);
+        assert_eq!(rig.nodes_after_landing(), [folder("f", &[ROW])]);
+    }
+
+    #[test]
+    fn an_extension_that_came_with_its_app_waits_no_longer() {
+        const APP: &str = "github.com/acme/app@stable";
+        let mut rig = Rig::waiting();
+        let with_its_app = ArrowCatalogRecord {
+            namespace: ROW.into(),
+            parent: Some(APP.into()),
+            extends: Some(Extends {
+                namespace: "github.com/acme/app".into(),
+                extension_type: "theme".into(),
+            }),
+            ..ArrowCatalogRecord::default()
+        };
+        let app = ArrowCatalogRecord {
+            namespace: APP.into(),
+            ..ArrowCatalogRecord::default()
+        };
+        rig.arrows.set_catalog(&[app, with_its_app]);
         rig.landings.land(HOST, &rig.arrows, &rig.library);
         rig.lists(&[ROW]);
         assert_eq!(rig.nodes_after_landing(), at_the_end());
