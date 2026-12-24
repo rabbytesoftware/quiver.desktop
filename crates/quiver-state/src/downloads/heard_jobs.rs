@@ -1,17 +1,34 @@
-mod heard_job;
+mod heard_row;
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
-use self::heard_job::HeardJob;
+use self::heard_row::HeardRow;
 use crate::console::frames::parse_rfc3339_ms;
 use crate::domain::DownloadJob;
+use crate::namespace::is_row_of;
 
 const NOT_HEARD_YET: u64 = u64::MAX;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HeardJobs {
-    jobs: BTreeMap<String, HeardJob>,
+    rows: Arc<BTreeMap<String, HeardRow>>,
+    was_active: Arc<BTreeMap<String, bool>>,
     last_rank: u64,
+}
+
+fn rows_of(job: &DownloadJob) -> impl Iterator<Item = &String> {
+    [Some(&job.namespace), job.switch_to.as_ref()]
+        .into_iter()
+        .flatten()
+}
+
+fn is_active_in(
+    queue: &[DownloadJob],
+    id: &str,
+) -> bool {
+    let mut jobs = queue.iter();
+    jobs.any(|job| job.id == id && job.stage.is_active())
 }
 
 impl HeardJobs {
@@ -25,9 +42,10 @@ impl HeardJobs {
         for job in self.begun(queue) {
             self.begin(job);
         }
-        for job in queue {
-            self.keep(job);
-        }
+        let stages = queue
+            .iter()
+            .map(|job| (job.id.clone(), job.stage.is_active()));
+        Arc::make_mut(&mut self.was_active).extend(stages);
     }
 
     pub fn newest<'a>(
@@ -35,7 +53,7 @@ impl HeardJobs {
         queue: &'a [DownloadJob],
         row: &str,
     ) -> Option<&'a DownloadJob> {
-        let order = |job: &&DownloadJob| (self.rank(job), parse_rfc3339_ms(&job.queued_at));
+        let order = |job: &&DownloadJob| (self.rank(job, row), parse_rfc3339_ms(&job.queued_at));
         let of_the_row = || queue.iter().filter(|job| job.concerns(row));
         let newest = of_the_row().max_by_key(order)?;
         if self.is_outlived(newest, row) {
@@ -49,24 +67,28 @@ impl HeardJobs {
         &self,
         row: &str,
     ) -> u64 {
-        let begun = self.of_row(row).map(|heard| heard.begun);
+        let begun = self.heard_of(row).map(|heard| heard.last_begun);
         begun.max().unwrap_or_default()
     }
 
-    fn of_row<'a>(
+    fn heard_of<'a>(
         &'a self,
         row: &'a str,
-    ) -> impl Iterator<Item = &'a HeardJob> {
-        let heard = self.jobs.values();
-        heard.filter(move |heard| heard.job.concerns(row))
+    ) -> impl Iterator<Item = &'a HeardRow> {
+        let rows = self.rows.iter();
+        rows.filter(move |(heard, _)| is_row_of(heard, row))
+            .map(|(_, heard)| heard)
     }
 
     fn rank(
         &self,
         job: &DownloadJob,
+        row: &str,
     ) -> u64 {
-        let heard = self.jobs.get(&job.id);
-        heard.map_or(NOT_HEARD_YET, |heard| heard.rank)
+        let ranks = self
+            .heard_of(row)
+            .filter_map(|heard| heard.ranks.get(&job.id));
+        ranks.max().copied().unwrap_or(NOT_HEARD_YET)
     }
 
     fn is_outlived(
@@ -74,23 +96,16 @@ impl HeardJobs {
         job: &DownloadJob,
         row: &str,
     ) -> bool {
-        let rank = self.rank(job);
-        self.of_row(row).any(|heard| heard.rank > rank)
-    }
-
-    fn was_active(
-        &self,
-        job: &DownloadJob,
-    ) -> Option<bool> {
-        let heard = self.jobs.get(&job.id)?;
-        Some(heard.job.stage.is_active())
+        let rank = self.rank(job, row);
+        let mut ranks = self.heard_of(row).flat_map(|heard| heard.ranks.values());
+        ranks.any(|other| *other > rank)
     }
 
     fn begun<'a>(
         &self,
         queue: &'a [DownloadJob],
     ) -> Vec<&'a DownloadJob> {
-        let has_begun = |job: &&DownloadJob| match self.was_active(job) {
+        let has_begun = |job: &&DownloadJob| match self.was_active.get(&job.id) {
             Some(was_active) => !was_active && job.stage.is_active(),
             None => true,
         };
@@ -103,8 +118,9 @@ impl HeardJobs {
         &self,
         queue: &'a [DownloadJob],
     ) -> Vec<&'a DownloadJob> {
-        let has_ended =
-            |job: &&DownloadJob| self.was_active(job) == Some(true) && !job.stage.is_active();
+        let has_ended = |job: &&DownloadJob| {
+            self.was_active.get(&job.id) == Some(&true) && !job.stage.is_active()
+        };
         let mut ended: Vec<_> = queue.iter().filter(has_ended).collect();
         ended.sort_by_key(|job| job.finished_at.as_deref().and_then(parse_rfc3339_ms));
         ended
@@ -115,19 +131,16 @@ impl HeardJobs {
         job: &DownloadJob,
         queue: &[DownloadJob],
     ) {
-        let newest = self
-            .of_row(&job.namespace)
-            .max_by_key(|heard| heard.rank)
-            .map(|heard| &heard.job.id);
-        let is_newest_active = queue
-            .iter()
-            .any(|other| Some(&other.id) == newest && other.stage.is_active());
-        if is_newest_active {
-            return;
-        }
         self.last_rank += 1;
-        if let Some(heard) = self.jobs.get_mut(&job.id) {
-            heard.rank = self.last_rank;
+        for row in rows_of(job) {
+            let Some(heard) = Arc::make_mut(&mut self.rows).get_mut(row) else {
+                continue;
+            };
+            let newest = heard.newest();
+            if newest.is_some_and(|newest| is_active_in(queue, newest)) {
+                continue;
+            }
+            heard.ranks.insert(job.id.clone(), self.last_rank);
         }
     }
 
@@ -136,20 +149,11 @@ impl HeardJobs {
         job: &DownloadJob,
     ) {
         self.last_rank += 1;
-        let begun = HeardJob {
-            job: job.clone(),
-            begun: self.last_rank,
-            rank: self.last_rank,
-        };
-        self.jobs.insert(job.id.clone(), begun);
-    }
-
-    fn keep(
-        &mut self,
-        job: &DownloadJob,
-    ) {
-        if let Some(heard) = self.jobs.get_mut(&job.id) {
-            heard.job = job.clone();
+        for row in rows_of(job) {
+            let rows = Arc::make_mut(&mut self.rows);
+            let heard = rows.entry(row.clone()).or_default();
+            heard.ranks.insert(job.id.clone(), self.last_rank);
+            heard.last_begun = self.last_rank;
         }
     }
 }
@@ -278,5 +282,34 @@ mod tests {
             let heard = heard(&[both(Downloading, Queued), later.clone()]);
             assert_eq!(heard.last_begun(ROW), wanted, "{later:?}");
         }
+    }
+
+    #[test]
+    fn a_switch_that_ends_last_is_the_newest_of_the_row_that_waits_for_nothing() {
+        let switch = |stage| DownloadJob {
+            switch_to: Some("a@nightly".into()),
+            ..job("switch", 1, stage)
+        };
+        let of_nightly = |stage| DownloadJob {
+            namespace: "a@nightly".into(),
+            ..job("nightly", 2, stage)
+        };
+        let waiting = || job("stable", 3, Queued);
+        let queues = [
+            vec![switch(Downloading), of_nightly(Queued)],
+            vec![switch(Downloading), of_nightly(Failed), waiting()],
+            vec![switch(Failed), of_nightly(Failed), waiting()],
+        ];
+        let (heard, last) = (heard(&queues), &queues[2]);
+        let newest = [ROW, "a@nightly"].map(|row| heard.newest(last, row).unwrap().id.as_str());
+        assert_eq!(newest, ["stable", "switch"]);
+    }
+
+    #[test]
+    fn a_copy_shares_what_was_heard() {
+        let heard = heard(&[vec![job("a", 1, Failed)]]);
+        let copy = heard.clone();
+        assert!(Arc::ptr_eq(&heard.rows, &copy.rows));
+        assert!(Arc::ptr_eq(&heard.was_active, &copy.was_active));
     }
 }
