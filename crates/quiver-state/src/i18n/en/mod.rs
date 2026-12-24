@@ -41,6 +41,7 @@ const GROUPS: &[&[(Key, Message)]] = &[
     screens::MESSAGES,
     arrow_page::consent::MESSAGES,
     arrow_page::downloads::MESSAGES,
+    arrow_page::settings::MESSAGES,
 ];
 
 pub(super) fn lookup(key: Key) -> Option<Message> {

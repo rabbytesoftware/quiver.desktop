@@ -3,7 +3,16 @@
 //! the WebSocket bridge's trust and socket scoping live in `quiver-arrow-host`, where they are already
 //! ported with their tests; this module decides only what the pane shows.
 
-pub mod hosting;
+mod closed_window;
+mod core_view;
+mod hosting;
+pub mod old_pane;
+mod window_command;
+
+pub use closed_window::ClosedWindow;
+pub use core_view::CoreView;
+pub use hosting::ArrowWindowsState;
+pub use window_command::WindowCommand;
 
 use crate::domain::ArrowEntry;
 use crate::i18n::{

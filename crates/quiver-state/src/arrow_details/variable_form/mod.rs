@@ -2,7 +2,13 @@
 //! `arrow-details-screen.tsx`): which control a variable gets, the values it starts with and whether
 //! a typed value is acceptable. The values are plain strings, as the daemon takes them.
 
+mod form_field;
+mod secret_state;
+
 use std::collections::BTreeMap;
+
+pub use form_field::{applies_from_next_start, form_fields, FormField};
+pub use secret_state::SecretState;
 
 use crate::domain::{ArrowVariable, VariableType};
 
@@ -88,8 +94,21 @@ impl FieldError {
     }
 }
 
-/// `None` when `value` is acceptable for `variable`. An empty value is acceptable (the daemon
-/// applies the manifest default); only a value that is there and wrong is refused.
+fn number_error(
+    value: &str,
+    min: Option<f64>,
+    max: Option<f64>,
+) -> Option<FieldError> {
+    let parsed = value.trim().parse::<f64>();
+    let Some(number) = parsed.ok().filter(|number| number.is_finite()) else {
+        return Some(FieldError::NotANumber);
+    };
+    if let Some(min) = min.filter(|min| number < *min) {
+        return Some(FieldError::BelowMin(min));
+    }
+    max.filter(|max| number > *max).map(FieldError::AboveMax)
+}
+
 pub fn validate(
     variable: &ArrowVariable,
     value: &str,
@@ -97,23 +116,17 @@ pub fn validate(
     if value.is_empty() {
         return None;
     }
-    match field_kind(variable) {
-        FieldKind::Number { min, max } => {
-            let Ok(n) = value.trim().parse::<f64>() else {
-                return Some(FieldError::NotANumber);
-            };
-            if !n.is_finite() {
-                return Some(FieldError::NotANumber);
-            }
-            if let Some(min) = min.filter(|m| n < *m) {
-                return Some(FieldError::BelowMin(min));
-            }
-            max.filter(|m| n > *m).map(FieldError::AboveMax)
+    match variable.var_type {
+        VariableType::Number => number_error(value, variable.min, variable.max),
+        VariableType::Select => {
+            let is_offered = variable
+                .values
+                .iter()
+                .flatten()
+                .any(|option| option == value);
+            (!is_offered).then_some(FieldError::NotAnOption)
         }
-        FieldKind::Select(options) => {
-            (!options.iter().any(|o| o == value)).then_some(FieldError::NotAnOption)
-        }
-        _ => None,
+        VariableType::Boolean | VariableType::String => None,
     }
 }
 
@@ -212,6 +225,15 @@ mod tests {
         assert_eq!(validate(&v, "abc"), Some(FieldError::NotANumber));
         assert_eq!(validate(&v, "NaN"), Some(FieldError::NotANumber));
         assert_eq!(validate(&v, ""), None);
+    }
+
+    #[test]
+    fn a_sensitive_value_has_the_same_limits() {
+        let mut pin = var("pin", VariableType::Number);
+        pin.sensitive = Some(true);
+        pin.max = Some(9999.0);
+        assert_eq!(validate(&pin, "10000"), Some(FieldError::AboveMax(9999.0)));
+        assert_eq!(validate(&pin, "1234"), None);
     }
 
     #[test]
