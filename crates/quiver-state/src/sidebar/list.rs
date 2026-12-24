@@ -268,7 +268,7 @@ mod tests {
     fn the_rows_it_knew_stay_when_core_is_away() {
         let known = tree(vec![TreeNode::arrow("a")]);
         let a = arrow_row(row(&plain("a")));
-        let nothing = LibraryTree::default();
+        let nothing = tree(vec![]);
         for (catalog, tree, rows, notice) in [
             (
                 CatalogStatus::Error,

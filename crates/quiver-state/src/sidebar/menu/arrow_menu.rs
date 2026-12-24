@@ -301,7 +301,7 @@ mod tests {
     fn an_extension_stays_under_its_app() {
         let facts = installed(RunState::Ready);
         assert_eq!(
-            menu(&facts, &[]).of_row(&LibraryTree::default()),
+            menu(&facts, &[]).of_row(&tree(vec![])),
             MenuLine::separated([vec![start()], dialogs()])
         );
     }

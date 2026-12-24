@@ -27,8 +27,10 @@ pub fn arrow_list(
         .store()
         .read(|s| (s.arrows.values().cloned().collect::<Vec<_>>(), s.catalog));
     let arrows: Vec<LibraryArrow> = entries.into_iter().map(LibraryArrow::from).collect();
-    let mut tree = LibraryTree::default();
+    let host = app.services.connections.snapshot().active_id;
+    let mut tree = LibraryTree::empty(&host);
     tree.follow(&CatalogUpdate {
+        host: &host,
         status: CatalogStatus::Ready,
         arrows: &arrows,
         replaced: &[],

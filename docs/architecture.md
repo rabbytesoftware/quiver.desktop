@@ -100,9 +100,18 @@ state and its version from that row.
 
 ## Library tree
 
-The saved tree has the order, the folders and what is folded. `LibraryTree::follow` is the only way a catalog reaches
-it: a row that changed version takes its old place first, and arrows are added and removed after that, only from a
-catalog that is `Ready`. A catalog that is still loading, or that failed, would otherwise empty the tree.
+The saved tree has the order, the folders and what is folded. Each host has its own. A tree knows its host: it is saved
+under it, and it ignores a catalog that comes from another. `LibraryTree::follow` is the only way a catalog reaches it:
+a row that changed version takes its old place first, and arrows are added and removed after that, only from a catalog
+that is `Ready`. A catalog that is still loading, or that failed, would otherwise empty the tree.
+
+## Notes for the views
+
+- A card acts on the version it shows. `TileInput::from_listed` has the namespace of the row, with its version, and a
+  view passes it on as it is. The old tiles don't: `listed_input` in `quiver-app/src/views/tiles` replaces it with the
+  bare namespace, because the old routes and the old sidebar compare bare ones. The new tiles must not copy that.
+- GPUI ends a text in "…" only when its box has a definite width. In a box that shrinks, such as a host's name in the
+  sidebar's top row, `TrackedText` paints the text and shortens it.
 
 ## Starting the app
 

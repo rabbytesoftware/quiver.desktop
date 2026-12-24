@@ -41,6 +41,9 @@ impl LibraryTree {
         &mut self,
         update: &CatalogUpdate<'_>,
     ) {
+        if update.host != self.host {
+            return;
+        }
         for row in update.replaced {
             self.replace_arrow(row);
         }
@@ -94,10 +97,11 @@ impl LibraryTree {
 mod tests {
     use super::*;
     use crate::library::library_arrow::fixtures::{extension, plain, used};
-    use crate::library::tree::fixtures::{folder, tree};
+    use crate::library::tree::fixtures::{folder, tree, HOST};
 
     fn ready(arrows: &[LibraryArrow]) -> CatalogUpdate<'_> {
         CatalogUpdate {
+            host: HOST,
             status: CatalogStatus::Ready,
             arrows,
             replaced: &[],
@@ -146,7 +150,7 @@ mod tests {
     #[test]
     fn merging_twice_changes_nothing() {
         let list = arrows(&["b", "a"]);
-        let mut merged = LibraryTree::default();
+        let mut merged = tree(vec![]);
         merged.follow(&ready(&list));
         let once = merged.clone();
         merged.follow(&ready(&list));
@@ -156,7 +160,7 @@ mod tests {
     #[test]
     fn an_extension_is_a_row_only_while_its_app_is_not_in_the_library() {
         let theme = extension("theme@v1", "app", None);
-        let mut merged = LibraryTree::default();
+        let mut merged = tree(vec![]);
         merged.follow(&ready(std::slice::from_ref(&theme)));
         assert_eq!(merged, tree(vec![TreeNode::arrow("theme@v1")]));
         merged.follow(&ready(&[theme, plain("app@stable")]));
@@ -198,7 +202,7 @@ mod tests {
             extension("a", "b", Some("b")),
             extension("b", "a", Some("a")),
         ];
-        let mut merged = LibraryTree::default();
+        let mut merged = tree(vec![]);
         merged.follow(&ready(&list));
         assert_eq!(merged, tree(["a", "b"].map(TreeNode::arrow).to_vec()));
     }
@@ -233,6 +237,18 @@ mod tests {
     }
 
     #[test]
+    fn a_tree_never_follows_the_catalog_of_another_host() {
+        let saved = tree(vec![folder("f", &["a"]), TreeNode::arrow("b")]);
+        let mut followed = saved.clone();
+        followed.follow(&CatalogUpdate {
+            host: "home-lab",
+            replaced: &[replaced("a", "c")],
+            ..ready(&arrows(&["c"]))
+        });
+        assert_eq!(followed, saved);
+    }
+
+    #[test]
     fn a_row_that_changes_version_keeps_its_place_and_its_fold() {
         let mut before = tree(vec![
             TreeNode::arrow("a"),
@@ -247,8 +263,8 @@ mod tests {
             let mut changed = before.clone();
             changed.follow(&CatalogUpdate {
                 status,
-                arrows: &list,
                 replaced: &[replaced("app@v1", "app@v2")],
+                ..ready(&list)
             });
             assert_eq!(changed, expected, "{status:?}");
         }

@@ -10,34 +10,47 @@ use crate::persistence::KeyValueStore;
 pub use folder::Folder;
 pub use tree_node::TreeNode;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LibraryTree {
+    #[serde(skip)]
+    pub(super) host: String,
     pub nodes: Vec<TreeNode>,
     #[serde(default)]
     pub folded: BTreeSet<String>,
 }
 
 impl LibraryTree {
+    pub fn empty(host: &str) -> Self {
+        Self {
+            host: host.to_owned(),
+            nodes: Vec::new(),
+            folded: BTreeSet::new(),
+        }
+    }
+
     pub fn load(
         store: &dyn KeyValueStore,
         host: &str,
     ) -> Self {
         let Ok(Some(saved)) = store.get(host) else {
-            return Self::default();
+            return Self::empty(host);
         };
-        serde_json::from_str(&saved).unwrap_or_else(|error| {
+        let read = serde_json::from_str(&saved).unwrap_or_else(|error| {
             log::warn!("the saved library of {host} cannot be read: {error}");
-            Self::default()
-        })
+            Self::empty(host)
+        });
+        Self {
+            host: host.to_owned(),
+            ..read
+        }
     }
 
     pub fn save(
         &self,
         store: &dyn KeyValueStore,
-        host: &str,
     ) -> Result<(), String> {
         let text = serde_json::to_string(self).map_err(|error| error.to_string())?;
-        store.set(host, &text)
+        store.set(&self.host, &text)
     }
 
     pub fn folders(&self) -> impl Iterator<Item = &Folder> {
@@ -223,17 +236,19 @@ pub(crate) mod fixtures {
         })
     }
 
+    pub(crate) const HOST: &str = "local";
+
     pub(crate) fn tree(nodes: Vec<TreeNode>) -> LibraryTree {
         LibraryTree {
             nodes,
-            folded: BTreeSet::new(),
+            ..LibraryTree::empty(HOST)
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::fixtures::{folder, tree};
+    use super::fixtures::{folder, tree, HOST};
     use super::*;
     use crate::persistence::InMemoryKeyValueStore;
 
@@ -250,19 +265,19 @@ mod tests {
         let store = InMemoryKeyValueStore::new();
         let mut saved = sample();
         saved.toggle_children("a");
-        saved.save(&store, "local").unwrap();
-        assert_eq!(LibraryTree::load(&store, "local"), saved);
+        saved.save(&store).unwrap();
+        assert_eq!(LibraryTree::load(&store, HOST), saved);
         assert_eq!(
             LibraryTree::load(&store, "home-lab"),
-            LibraryTree::default()
+            LibraryTree::empty("home-lab")
         );
     }
 
     #[test]
     fn a_tree_that_cannot_be_read_starts_empty() {
         let store = InMemoryKeyValueStore::new();
-        store.set("local", "{not a tree").unwrap();
-        assert_eq!(LibraryTree::load(&store, "local"), LibraryTree::default());
+        store.set(HOST, "{not a tree").unwrap();
+        assert_eq!(LibraryTree::load(&store, HOST), LibraryTree::empty(HOST));
     }
 
     #[test]
