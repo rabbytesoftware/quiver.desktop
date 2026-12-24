@@ -100,8 +100,7 @@ impl ArrowReader {
         match fetch_arrow_detail(api, &wanted.identity).await {
             Ok(detail) => read.update(|read| read.show(detail)),
             Err(err) => {
-                let why = err.without_quotes();
-                log::warn!("{}: it could not be read: {why}", wanted.identity);
+                log::warn!("{}: it could not be read: {err}", wanted.identity);
                 return read.update(|read| read.fail(ReadFailure::of(&err)));
             }
         }

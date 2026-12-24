@@ -17,6 +17,10 @@ pub(super) struct LastReturns {
     pub(super) connection_id: String,
 }
 
+fn is_an_answer(answer: &Result<Option<LastReturn>>) -> bool {
+    answer.as_ref().err().is_none_or(Error::is_not_found)
+}
+
 impl LastReturns {
     fn queue(&self) -> DownloadQueue {
         self.downloads.of(&self.connection_id).queue
@@ -55,22 +59,18 @@ impl LastReturns {
         fetch_last_return(pinned.api.as_ref(), &self.arrow_of(job)).await
     }
 
-    async fn is_read(
+    fn keep(
         &self,
         job: &DownloadJob,
-    ) -> bool {
-        match self.ask(job).await {
+        answer: &Result<Option<LastReturn>>,
+    ) {
+        match answer {
             Ok(Some(last)) => {
                 let host = &self.connection_id;
-                self.downloads.add_last_return(host, &job.id, last);
-                true
+                self.downloads.add_last_return(host, &job.id, last.clone());
             }
-            Ok(None) => true,
-            Err(err) => {
-                let why = err.without_quotes();
-                log::warn!("{}: its last run could not be read: {why}", job.namespace);
-                err.is_not_found()
-            }
+            Ok(None) => {}
+            Err(err) => log::warn!("{}: its last run could not be read: {err}", job.namespace),
         }
     }
 
@@ -81,7 +81,9 @@ impl LastReturns {
         loop {
             let seen = self.queue();
             for job in self.to_ask(&read) {
-                if self.is_read(&job).await {
+                let answer = self.ask(&job).await;
+                self.keep(&job, &answer);
+                if is_an_answer(&answer) {
                     read.insert(job.id);
                 }
             }

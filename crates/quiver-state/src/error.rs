@@ -1,6 +1,9 @@
 use crate::arrow_details::variable_form::FieldError;
 use crate::core_api::ApiError;
 
+const MISSING: &str = "missing field";
+const UNEXPECTED_SHAPE: &str = "its shape is unexpected";
+
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
@@ -45,18 +48,12 @@ impl Error {
         what: &'static str,
         err: serde_json::Error,
     ) -> Self {
-        Error::Decode {
-            what,
-            message: err.to_string(),
-        }
-    }
-
-    pub(crate) fn without_quotes(&self) -> String {
-        match self {
-            Self::Decode { what, .. } => format!("could not decode {what}"),
-            Self::NotStopped { namespace, .. } => format!("{namespace} did not stop"),
-            other => other.to_string(),
-        }
+        let said = err.to_string();
+        let message = match said.starts_with(MISSING) {
+            true => said,
+            false => UNEXPECTED_SHAPE.into(),
+        };
+        Error::Decode { what, message }
     }
 
     pub fn is_not_found(&self) -> bool {
@@ -68,27 +65,27 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 #[cfg(test)]
 mod tests {
+    use serde::Deserialize;
+    use serde_json::json;
+
     use super::*;
 
+    #[derive(Debug, Deserialize)]
+    struct Printed {
+        #[serde(rename = "output")]
+        _output: u32,
+    }
+
     #[test]
-    fn what_goes_to_the_log_never_quotes_what_was_printed() {
-        const SECRET: &str = "hunter2";
-        let decode = serde_json::from_value::<u32>(SECRET.into()).unwrap_err();
-        let not_stopped = Error::NotStopped {
-            namespace: "game".into(),
-            reason: Some(SECRET.into()),
-        };
-        for (err, logged) in [
-            (
-                Error::decode("an arrow", decode),
-                "could not decode an arrow",
-            ),
-            (not_stopped, "game did not stop"),
+    fn an_answer_that_cannot_be_decoded_is_never_quoted() {
+        for (answer, said) in [
+            (json!({"output": "hunter2"}), UNEXPECTED_SHAPE),
+            (json!("hunter2"), UNEXPECTED_SHAPE),
+            (json!({}), "missing field `output`"),
         ] {
-            assert!(err.to_string().contains(SECRET), "{logged}");
-            assert_eq!(err.without_quotes(), logged);
+            let err = serde_json::from_value::<Printed>(answer).unwrap_err();
+            let expected = format!("could not decode a run: {said}");
+            assert_eq!(Error::decode("a run", err).to_string(), expected);
         }
-        let kept = Error::ArrowGone;
-        assert_eq!(kept.without_quotes(), kept.to_string());
     }
 }
