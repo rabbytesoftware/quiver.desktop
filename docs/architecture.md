@@ -232,6 +232,27 @@ between can't send one host's secrets to another. A request made for another hos
 
 A run or an update of Quiver's own row also carries its release, which `OwnRelease` finds.
 
+### The page of an arrow
+
+`views/arrow_page` draws the page `/arrow/<namespace>` in the main window. `ShownArrow` reads the arrow, and
+`arrow_details/page` decides what stands on it. The arrow's interface is never on this page: it has a window of its own.
+
+| Part | What it has |
+| --- | --- |
+| `hero/` | The large card: the address, the name, the description or what went wrong, the buttons or what is under way, the menu and the steps of a start |
+| `meta_row.rs` | The tags, the app an extension is for, Settings and Inspect |
+| `extensions/` | The extensions of an app: a field that searches them, a tab for each kind, and cards |
+| `overview/` | The README, and what the arrow needs while it isn't installed |
+| `side_card/` | The version, the build, the maintainers, the network, the requirements, the systems and the links |
+| `settings_dialog/` | General, Variables, Version, Extensions and Dependencies, each only when there is something in it |
+| `inspect_dialog/` | The steps of each method for a platform, and the manifest |
+
+- The side card stands beside the overview, and under it when the page is 760 px wide or less.
+- The extensions of an installed app stand above the overview. Those of an app that isn't installed stand under it, and
+  show nothing until something is typed.
+- An installed app that takes more than one kind of extension shows a tab for each, also when it has none.
+- Settings and Inspect close when the arrow is gone. The page then says that it couldn't be loaded.
+
 ### The window of a started arrow
 
 `views/starting` tells `ArrowWindowsState` (`AppModel.hosting`) of every start and of its answer.
@@ -313,6 +334,11 @@ keychain refuses a value, the value stays in memory until a run that carried it 
 While a new value isn't in the keychain, the file has its variable under `not_saved`, never the value. When Quiver
 closes before the keychain has it, the field says at the next start that the value wasn't saved. An older value stays
 until then, and saving or clearing the field takes the mark off.
+
+Several values are saved one after the other by one `Saving`. It remembers how often the arrow had left when it began:
+removed, switched to another version, or missing from the library because another client removed it. Once the arrow has
+left again, every value that is still to be saved answers `ArrowGone`, so nothing is written for an arrow whose settings
+were deleted. The Settings of the arrow say it at the field, or a toast does when they are closed.
 
 Marks and answers aren't values. A version that has only these is one with nothing saved: a switch from it replaces
 nothing, and values can move to it. The other version gets its marks, but only for variables that it has no value of,

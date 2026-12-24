@@ -14,6 +14,10 @@ brings the window forward. The close button and Cmd or Ctrl+W do the same thing:
 the arrow stops. A page that calls `window.close()` closes its window the same way. Quitting Quiver, or closing its
 main window, closes these windows without a Stop. Nothing limits how many of them are open.
 
+An arrow's interface used to lie in Quiver's main window. It left it so that what a person sees is what runs: starting an
+arrow opens its window, and closing the window stops the arrow. In the main window an arrow could run without being
+seen, menus and dialogs had to hide the web view that lay over them, and only 4 arrows could be open.
+
 The header has the arrow's icon, name, state and version, Details and Stop. Details brings Quiver's main window forward
 on the arrow's page and leaves this window open. Stop does what the close button does.
 

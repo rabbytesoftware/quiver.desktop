@@ -562,6 +562,9 @@ is opened again, not saved yet, and masked again. It goes when the page is left.
 arrow is switched to another version, and not when another version is shown because the first one is gone. A save that
 fails once the window is closed is told in a toast, with the names of the variables and never a value.
 
+Both close when the arrow is gone, because they have nothing to draw. One that stayed in the list of open dialogs would
+count as open: a save that fails would be told in a dialog that nobody sees.
+
 A masked field is neither copied nor cut. `gpui-component` copies the text itself, so the kit's `Input` takes both
 actions before the editor gets them.
 
@@ -693,3 +696,29 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 - Unfinished: the task dialog on Windows is titled "Warning", because GPUI has no way to say otherwise.
 - A question that lists the extensions which go with an app is a dialog of Quiver's own, because the system's has no
   room for a list.
+- One question is open at a time, in all of Quiver. On Linux the window behind GTK's dialog still takes clicks, so
+  `ask_first` drops a question while another one is open. The one that is open ends with its answer, or with the
+  window it belonged to.
+
+## 2026-12-24 — A save whose arrow is gone
+
+Values are saved one after the other, and one that goes to the keychain can take minutes. When the arrow was removed in
+between, the values after that were written anew, and settings that were promised to be deleted came back. So a save
+remembers how often its arrow had left, and what is left of it is refused once that number has changed.
+
+It is a number and not a mark, because an arrow can leave and come back while a save waits. It is counted where the
+settings are deleted or moved, under the same lock as the write, so nothing comes between the look and the write. A switch
+refuses the rest as well: the values were typed for the version that is gone, and the new one may have other limits.
+
+## 2026-12-24 — One name on a card
+
+A card with a banner has its name on the banner, and the drawn stand-in has its own. Whether a banner has an address says
+nothing about whether it is there, so a banner that loaded or failed had both names. `TileArt::is_drawn` answers for the
+name, for the dots behind a large card and for the header of a dialog, and asks the cache of pictures. The cache keeps
+saying yes while any size of the picture is left, because that size may be the one on the screen.
+
+## 2026-12-24 — The room after a number
+
+`gpui-component` keeps 10 px free after the caret of a field, and scrolls the text to the left when they aren't there. A
+field that stands against the right is as wide as its text, so the kit gives it these 10 px. 6 of them lie in the padding,
+and the number stands where it stood.

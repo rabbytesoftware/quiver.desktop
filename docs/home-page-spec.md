@@ -12,6 +12,13 @@ The title is Discover, and nothing stands beside it.
 The first arrow of quiver.core's first shelf that has one. It stays the same when a category is chosen. The window takes
 its colours from the picture this card shows.
 
+- The card has the arrow's address with the version it acts on, its name and its description. Its banner stands beside
+  the words, and above them in a narrow window.
+- It has what the arrow offers first (Install, Reinstall, Update, Start or Stop), the next thing it offers as an icon
+  (Add to Library, Start or Restart), and a round button that opens the arrow's page.
+- While a job or a method of the arrow is under way, the card shows its progress and leaves out what can't be done
+  meanwhile.
+
 ## Shelves
 
 They stand in this order, and a shelf with nothing in it is left out.
@@ -29,10 +36,12 @@ They stand in this order, and a shelf with nothing in it is left out.
   page (`/recommended`) has the same rules and shows every arrow.
 - Your library shows apps only. The number in its link has the extensions too.
 - An arrow that was never used isn't in Continue.
+- Quiver's own arrows are in Continue and in Your library only when Settings shows them.
 
 ## While it loads
 
 - Placeholders stand in for Popular while quiver.core fills an empty snapshot for the first time.
+- When quiver.core can't be reached and nothing is known yet, the page says so and offers to try again.
 - The page is empty only when nothing is left to load and no shelf has anything. Until each list has answered or failed,
   it isn't called empty, so the empty page never flashes before the lists arrive.
 
