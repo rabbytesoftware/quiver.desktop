@@ -11,6 +11,8 @@ mod arrow_page;
 mod arrow_window;
 #[path = "scenarios/core/auto_register.rs"]
 mod auto_register;
+#[path = "scenarios/banner_name.rs"]
+mod banner_name;
 #[path = "scenarios/core/bootstrap.rs"]
 mod bootstrap;
 #[path = "scenarios/core/console.rs"]

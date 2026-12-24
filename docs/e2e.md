@@ -83,7 +83,7 @@ not copy it):
 | `screen` | the windows as the X server sees them: `windows_titled(title)`, `window_titled(title)` (fails unless there is exactly one), `until_shown(title, holds)`, which waits for the server's own events (`x_events`). |
 | `arrow_windows` | the windows of arrows: `wait_window(title)` (exactly one, with its page), `wait_no_window(title)`, `wait_at_rest(app, identity)`; and what the app knows of them (`wait_open`, `wait_served`). |
 | `checks` | `printed` (what an arrow prints, from Core's output channel), `queue` (the jobs of the download queue), `server` (whether an arrow answers on its port). |
-| `desktop` | the desktop around Quiver: `browser` (a stand-in for `xdg-open`), `native_menu`, `window_manager`. |
+| `desktop` | the desktop around Quiver: `browser` (a stand-in for `xdg-open`), `ink` (how wide and high the white on a picture is), `native_menu`, `window_manager`. |
 | `folder_events`, `process_end` | what the file system says (`Home::until(what, limit, check)` is the way in) and the end of a process (`end_of(pid)`). |
 | `wait` | `within(what, limit, wait)`: a time limit that ends a wait which failed. Nothing here sleeps or asks again by the clock. |
 
