@@ -191,7 +191,7 @@ mod tests {
     use quiver_state::collection::{grid_items, GridItem};
 
     use super::*;
-    use crate::views::grid_page::testing::demo_app;
+    use crate::demo::testing::demo_app;
 
     #[gpui::test]
     fn a_collection_names_its_banner_once_it_is_read(cx: &mut gpui::TestAppContext) {

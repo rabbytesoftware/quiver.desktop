@@ -121,7 +121,7 @@ impl Render for CollectionsView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::views::grid_page::testing::demo_app;
+    use crate::demo::testing::demo_app;
 
     #[gpui::test]
     fn the_demo_followed_list_is_seeded_and_sorted_by_name(cx: &mut gpui::TestAppContext) {

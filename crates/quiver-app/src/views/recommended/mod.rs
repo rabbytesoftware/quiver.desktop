@@ -117,7 +117,7 @@ impl Render for RecommendedView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::views::grid_page::testing::demo_app;
+    use crate::demo::testing::demo_app;
 
     #[gpui::test]
     fn a_chip_narrows_the_grid_to_its_tag(cx: &mut gpui::TestAppContext) {

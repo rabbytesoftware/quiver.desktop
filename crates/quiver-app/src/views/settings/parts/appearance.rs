@@ -190,7 +190,7 @@ mod tests {
     use quiver_theme::{Mode, Tokens};
 
     use super::*;
-    use crate::views::grid_page::testing::demo_app;
+    use crate::demo::testing::demo_app;
 
     fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
         let app = demo_app(cx);

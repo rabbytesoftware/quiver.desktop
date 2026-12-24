@@ -156,7 +156,7 @@ impl Render for LibraryView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::views::grid_page::testing::demo_app;
+    use crate::demo::testing::demo_app;
 
     #[gpui::test]
     fn the_view_starts_on_all_and_each_chip_has_its_own_e2e_key(cx: &mut gpui::TestAppContext) {

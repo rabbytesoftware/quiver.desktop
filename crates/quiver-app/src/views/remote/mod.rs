@@ -6,7 +6,6 @@ mod palette;
 mod parts;
 
 pub use palette::{open_palette, CommandPalette};
-pub use parts::toast;
 
 use gpui::prelude::*;
 use gpui::{div, px, Context, Entity, Render, Window};

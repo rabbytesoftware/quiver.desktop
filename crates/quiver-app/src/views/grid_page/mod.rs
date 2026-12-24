@@ -8,8 +8,6 @@ mod feed;
 mod header;
 mod layout;
 mod states;
-#[cfg(test)]
-pub mod testing;
 
 pub use chips::{chip, counted_chip};
 pub use feed::{start_feed, Feed};

@@ -162,7 +162,7 @@ impl Render for ConsoleDock {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::views::grid_page::testing::demo_app;
+    use crate::demo::testing::demo_app;
     use gpui::{point, Modifiers, ScrollDelta, ScrollWheelEvent, TestAppContext, TouchPhase};
 
     /// A tall scrolling page with the console drawn over its top (as in the shell).

@@ -12,6 +12,8 @@ pub mod collections;
 pub mod route;
 pub mod screens;
 pub mod search;
+#[cfg(test)]
+pub mod testing;
 
 use crate::model::AppModel;
 use crate::services::{AppServices, NativeReleaseSource, ServicesConfig};

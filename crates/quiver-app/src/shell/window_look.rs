@@ -182,8 +182,8 @@ mod tests {
     use quiver_theme::{painted_tokens, Color, Tint, Tokens, WindowCoat};
 
     use super::*;
+    use crate::demo::testing::demo_app;
     use crate::model::Route;
-    use crate::views::grid_page::testing::demo_app;
 
     const NAMESPACE: &str = "github.com/a/b";
     const COLLECTION: &str = "github.com/a/collection";

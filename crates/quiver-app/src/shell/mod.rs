@@ -3,6 +3,7 @@
 
 mod mock_indicator;
 mod outlet;
+mod toast;
 mod window_look;
 mod worn;
 
@@ -14,9 +15,11 @@ use quiver_ui::ActiveQuiver;
 
 use crate::model::{AppModel, Route};
 use crate::views::console::ConsoleDock;
-use crate::views::remote::{toast, CommandPalette};
+use crate::views::remote::CommandPalette;
 use crate::views::settings::DevMock;
 use crate::views::sidebar::Sidebar;
+
+use toast::toast;
 
 pub use window_look::{system_mode, WindowLook};
 

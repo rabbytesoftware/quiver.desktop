@@ -121,7 +121,7 @@ impl Render for HomeView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::views::grid_page::testing::demo_app;
+    use crate::demo::testing::demo_app;
     use quiver_state::home::HomeSection;
 
     /// Home lost its Collections section once: the view fed `build_home` an empty list. The followed

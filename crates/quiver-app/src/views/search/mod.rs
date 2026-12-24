@@ -136,7 +136,7 @@ impl Render for SearchView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::views::grid_page::testing::demo_app;
+    use crate::demo::testing::demo_app;
 
     #[gpui::test]
     fn the_demo_answer_for_rust_has_one_vault_hit_one_network_hit_and_a_refusal(

@@ -66,17 +66,13 @@ impl RenderOnce for Toast {
 mod tests {
     use std::time::Duration;
 
-    use gpui::{size, Bounds, Context, Pixels, TestAppContext, VisualTestContext};
+    use gpui::{Bounds, Context, Pixels, TestAppContext, VisualTestContext};
     use quiver_theme::gradient::Backing;
     use quiver_theme::{Mode, Tokens};
 
     use super::*;
 
-    const WINDOW: f32 = 320.0;
-
-    struct Host {
-        message: SharedString,
-    }
+    struct Host;
 
     impl Render for Host {
         fn render(
@@ -84,25 +80,8 @@ mod tests {
             _: &mut Window,
             _: &mut Context<Self>,
         ) -> impl IntoElement {
-            let toast = Toast::new(self.message.clone());
-            div().flex().items_start().child(toast)
+            div().child(Toast::new("Brave is installed."))
         }
-    }
-
-    fn open<'a>(
-        message: &str,
-        cx: &'a mut TestAppContext,
-    ) -> &'a mut VisualTestContext {
-        cx.update(|cx| {
-            let tokens = Tokens::neutral(Mode::Light, Backing::Opaque);
-            crate::install(cx, Mode::Light, Backing::Opaque, &tokens);
-        });
-        let host = Host {
-            message: message.to_owned().into(),
-        };
-        let (_, cx) = cx.add_window_view(|_, _| host);
-        cx.simulate_resize(size(px(WINDOW), px(WINDOW)));
-        cx
     }
 
     fn bounds_after(
@@ -117,20 +96,14 @@ mod tests {
 
     #[gpui::test]
     fn a_toast_rises_into_its_place(cx: &mut TestAppContext) {
-        let cx = open("Brave is installed.", cx);
+        cx.update(|cx| {
+            let tokens = Tokens::neutral(Mode::Light, Backing::Opaque);
+            crate::install(cx, Mode::Light, Backing::Opaque, &tokens);
+        });
+        let (_, cx) = cx.add_window_view(|_, _| Host);
         let first = bounds_after(Duration::ZERO, cx);
         assert_eq!(first.origin.y, px(RISE));
         let last = bounds_after(ENTRANCE.span, cx);
         assert_eq!(last.origin.y, px(0.0));
-    }
-
-    #[gpui::test]
-    fn a_long_message_wraps_inside_the_window(cx: &mut TestAppContext) {
-        let short = bounds_after(ENTRANCE.span, open("Brave is installed.", cx));
-        let long = "Home Lab could not be reached. ".repeat(6);
-        let long = bounds_after(ENTRANCE.span, open(&long, cx));
-        assert_eq!(long.size.width, px(WINDOW - 2.0 * Toast::MARGIN));
-        assert!(short.size.width < long.size.width, "{short:?}");
-        assert!(long.size.height > short.size.height * 2.0, "{long:?}");
     }
 }

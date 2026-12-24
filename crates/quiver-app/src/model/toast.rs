@@ -44,7 +44,7 @@ mod tests {
     use gpui::{Entity, TestAppContext};
 
     use super::*;
-    use crate::views::grid_page::testing::demo_app;
+    use crate::demo::testing::demo_app;
 
     fn shown_after(
         milliseconds: u64,
