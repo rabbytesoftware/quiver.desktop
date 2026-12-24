@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod button;
-mod long_words;
+mod dialog_title;
 mod measures;
 mod modals;
 mod number_field;

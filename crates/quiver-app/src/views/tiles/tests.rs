@@ -1,3 +1,5 @@
+mod keeps_the_menu;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -12,9 +14,10 @@ use quiver_state::core_api::Method;
 use quiver_state::domain::{ArrowEntry, DownloadJob, DownloadQueue, Extends, LOCAL_CONNECTION_ID};
 use quiver_state::sidebar::MenuCommand;
 use quiver_state::tile::{BadgePolicy, Marks};
-use quiver_ui::{install_menu, MenuLine, PickFn, SystemMenu};
+use quiver_ui::{install_menu, MenuLine};
 use serde_json::json;
 
+use self::keeps_the_menu::KeepsTheMenu;
 use super::*;
 use crate::views::consent::CONSENT_MODAL;
 use crate::views::showing::{click, is_shown, point_at, right_click, show, PicksFromTheMenu};
@@ -152,20 +155,6 @@ async fn a_method_of_the_arrow_runs_from_the_menu_of_its_card(cx: &mut TestAppCo
     let (_, window) = show(cx, |_| OneCard { app, card });
     right_click(window, CARD);
     core.wait_call(Method::Post, BACKUP).await;
-}
-
-struct KeepsTheMenu(Rc<RefCell<Vec<MenuLine>>>);
-
-impl SystemMenu for KeepsTheMenu {
-    fn open(
-        &self,
-        lines: Vec<MenuLine>,
-        _: PickFn,
-        _: &mut Window,
-        _: &mut App,
-    ) {
-        self.0.replace(lines);
-    }
 }
 
 #[gpui::test]
