@@ -3,6 +3,7 @@ mod pressing_twice;
 mod settings_in_the_shell;
 mod walk;
 mod walking;
+mod words_and_buttons;
 
 use gpui::TestAppContext;
 use quiver_state::core_api::Method;

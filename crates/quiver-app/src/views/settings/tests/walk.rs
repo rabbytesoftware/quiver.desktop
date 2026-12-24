@@ -58,6 +58,22 @@ impl<'a> Walk<'a> {
         Self { app, shell, window }
     }
 
+    pub fn is_as_wide_as(
+        &mut self,
+        width: f32,
+    ) {
+        self.window.simulate_resize(size(px(width), px(HEIGHT)));
+        self.window.run_until_parked();
+    }
+
+    pub fn bounds(
+        &mut self,
+        selector: &'static str,
+    ) -> Bounds<Pixels> {
+        let bounds = self.window.debug_bounds(selector);
+        bounds.unwrap_or_else(|| panic!("{selector} is not drawn"))
+    }
+
     pub fn go_to(
         &mut self,
         tab: SettingsTab,
