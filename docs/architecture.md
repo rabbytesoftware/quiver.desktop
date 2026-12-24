@@ -150,9 +150,8 @@ A value can become sensitive with a new version of the arrow. The next run moves
 own. It stays in the file until the keychain has it, so it isn't lost when the keychain refuses it.
 
 The clean-up deletes the accounts on the list after every change and at every connect, one after the other in the
-background. It skips an account that an arrow uses or that is being written or deleted. One that fails waits for the
-next time and stops no other. One that isn't answered for 60 seconds is left behind, and the next one follows. An
-account may also have only the name of an arrow, without the random part. It is read like any other.
+background. It skips an account that is being written or deleted. One that fails waits for the next time and stops no
+other. One that isn't answered for 60 seconds is left behind, and the next one follows.
 
 Removing a connection deletes its values, answers and secrets, also those in memory:
 

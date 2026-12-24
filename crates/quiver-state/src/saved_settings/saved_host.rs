@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
 use super::{SavedArrow, SecretName, UnsavedValues};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
 pub struct SavedHost {
     pub arrows: BTreeMap<String, SavedArrow>,
     pub to_delete: BTreeSet<SecretName>,

@@ -1,8 +1,6 @@
-use serde_json::json;
-
 use super::*;
 use crate::saved_settings::tests::rig::*;
-use crate::saved_settings::{SavedArrow, Secrets, SettingsFile};
+use crate::saved_settings::SavedArrow;
 
 fn finished(
     id: &str,
@@ -150,23 +148,6 @@ fn a_version_missing_beside_a_switch_on_its_way_is_held() {
     assert_eq!(rig.held(NIGHTLY), filled("two"));
     assert_eq!(rig.known(), library(&[GAME, BETA]));
     assert_eq!(rig.held_versions(), library(&[NIGHTLY]));
-}
-
-#[test]
-fn a_file_from_before_these_sets_reads_and_loses_nothing() {
-    let kept =
-        json!({GAME: {"values": {"PORT": "1"}, "keychain": {}, "allowed": {}, "switched": false}});
-    for before in [
-        json!({"arrows": kept, "to_delete": []}),
-        json!({"arrows": kept, "to_delete": [], "library": [GAME]}),
-    ] {
-        let rig = rig();
-        rig.file.write(HOST, before).unwrap();
-        assert_eq!(rig.held(GAME), values(&[("PORT", "1")]));
-        rig.read(&[GAME], &[]);
-        rig.read(&[NIGHTLY], &[]);
-        assert_eq!(rig.held(NIGHTLY), values(&[("PORT", "1")]));
-    }
 }
 
 #[test]
@@ -318,19 +299,6 @@ fn the_recorded_jobs_are_the_finished_switches_still_in_the_queue() {
     assert_eq!(rig.recorded(), library(&["j"]));
     rig.read(&[NIGHTLY], &[]);
     assert_eq!(rig.recorded(), library(&[]));
-}
-
-#[test]
-fn a_file_without_the_recorded_jobs_still_follows_a_switch() {
-    let rig = rig();
-    let kept = json!({"values": {"PORT": "1"}, "keychain": {"TOKEN": GAME}, "allowed": {}, "switched": false});
-    let before = json!({"arrows": {GAME: kept}, "to_delete": [], "library": [GAME], "held": []});
-    rig.file.write(HOST, before).unwrap();
-    rig.secrets.set(&secret(GAME, "TOKEN"), "one").unwrap();
-    rig.read(&[NIGHTLY], &[finished("j", GAME, NIGHTLY)]);
-    assert_eq!(rig.held(NIGHTLY), filled("one"));
-    let left = BTreeMap::from([token_of(NIGHTLY, "one")]);
-    assert_eq!(rig.kept_secrets(), left);
 }
 
 #[test]

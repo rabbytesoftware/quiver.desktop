@@ -159,22 +159,3 @@ fn a_file_that_cannot_be_read_is_never_overwritten() {
     ));
     assert_eq!(rig.file.lock().get(HOST), Some(&json!("broken")));
 }
-
-#[test]
-fn a_secret_in_an_account_with_the_name_of_its_arrow_is_still_read_and_replaced() {
-    let rig = rig();
-    let account = secret(GAME, "TOKEN");
-    rig.secrets.set(&account, "one").unwrap();
-    let written_before = json!({
-        "arrows": {NIGHTLY: {"values": {"PORT": "1"}, "keychain": {"TOKEN": GAME}}},
-        "to_delete": [account],
-        "library": [NIGHTLY],
-    });
-    rig.file.lock().insert(HOST.into(), written_before);
-    rig.clean();
-    assert_eq!(rig.held(NIGHTLY), filled("one"));
-    rig.save_token(NIGHTLY, "new");
-    assert_eq!(rig.held(NIGHTLY), filled("new"));
-    let kept = BTreeMap::from([token_of(NIGHTLY, "new")]);
-    assert_eq!(rig.kept_secrets(), kept);
-}

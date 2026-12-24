@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -30,13 +31,10 @@ impl SavedSettings {
     fn unused_accounts(
         &self,
         host: &str,
-    ) -> crate::Result<Vec<SecretName>> {
+    ) -> crate::Result<BTreeSet<SecretName>> {
         let writing = hold(&self.writing);
         let saved = self.read_host(host)?;
-        let is_unused = |account: &&SecretName| {
-            !saved.is_used(account) && !writing.accounts_in_use.contains(account)
-        };
-        Ok(saved.to_delete.iter().filter(is_unused).cloned().collect())
+        Ok(&saved.to_delete - &writing.accounts_in_use)
     }
 
     fn delete_account(
@@ -71,7 +69,7 @@ impl SavedSettings {
     ) {
         let accounts = self.unused_accounts(host).unwrap_or_else(|err| {
             log::warn!("saved settings: {err}");
-            Vec::new()
+            BTreeSet::new()
         });
         for account in accounts {
             if let Err(err) = self.delete_in_time(account).await {

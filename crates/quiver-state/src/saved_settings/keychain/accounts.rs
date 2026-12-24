@@ -2,15 +2,6 @@ use super::SecretName;
 use crate::saved_settings::{SavedArrow, SavedHost};
 
 impl SavedHost {
-    pub(super) fn is_used(
-        &self,
-        account: &SecretName,
-    ) -> bool {
-        self.arrows
-            .values()
-            .any(|saved| saved.accounts.get(&account.variable) == Some(&account.arrow))
-    }
-
     pub(in crate::saved_settings) fn discard(
         &mut self,
         host: &str,

@@ -5,10 +5,8 @@ use serde::{Deserialize, Serialize};
 use crate::domain::ConsentPermission;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
 pub struct SavedArrow {
     pub values: BTreeMap<String, String>,
-    #[serde(alias = "keychain")]
     pub accounts: BTreeMap<String, String>,
     pub not_saved: BTreeSet<String>,
     pub allowed: BTreeMap<String, Vec<ConsentPermission>>,
