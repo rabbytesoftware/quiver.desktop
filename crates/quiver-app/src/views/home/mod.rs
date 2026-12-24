@@ -5,7 +5,7 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use gpui::{Context, Entity, Window};
 use quiver_state::domain::{CollectionListItem, ConnectionStatus};
-use quiver_state::home::{build_home, HomeInput, HomeModel};
+use quiver_state::home::{build_home, HomeInput, HomeModel, HomeSection};
 use quiver_state::queries::Query;
 use quiver_state::tile::TileInput;
 
@@ -22,6 +22,7 @@ pub struct HomeView {
     category: Option<String>,
     followed: Query<Vec<CollectionListItem>>,
     model: Rc<HomeModel>,
+    shelves: Vec<(HomeSection, Rc<[TileInput]>)>,
     banner: Entity<MeasuredBanner>,
     _followed_feed: Option<Feed>,
 }
@@ -47,6 +48,7 @@ impl HomeView {
             category: None,
             followed,
             model: Rc::default(),
+            shelves: Vec::new(),
             banner,
             _followed_feed: followed_feed,
         };
@@ -62,6 +64,9 @@ impl HomeView {
         if *self.model == model {
             return;
         }
+        let translator = self.app.read(cx).translator;
+        let filled = |section: &HomeSection| (*section, model.cards(*section, &translator).into());
+        self.shelves = model.sections.iter().map(filled).collect();
         self.model = Rc::new(model);
         self.show_art(cx);
         cx.notify();

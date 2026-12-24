@@ -1,3 +1,4 @@
+mod cards;
 mod home_input;
 mod home_section;
 

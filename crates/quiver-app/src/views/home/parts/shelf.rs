@@ -1,6 +1,7 @@
+use std::rc::Rc;
+
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context, Div, SharedString};
-use quiver_state::collections::collection_cards;
 use quiver_state::home::HomeSection;
 use quiver_state::i18n::en::design;
 use quiver_state::tile::TileInput;
@@ -19,6 +20,7 @@ const PLACEHOLDERS: usize = 6;
 pub(super) fn shelf(
     view: &HomeView,
     section: HomeSection,
+    on_it: &Rc<[TileInput]>,
     cx: &Context<HomeView>,
 ) -> Div {
     let chips = (section == HomeSection::Popular).then(|| chips(view, cx));
@@ -26,7 +28,7 @@ pub(super) fn shelf(
         .mt(px(ABOVE))
         .child(header(view, section, cx))
         .children(chips)
-        .child(cards(view, section, cx))
+        .child(cards(view, section, on_it))
 }
 
 fn name(section: HomeSection) -> &'static str {
@@ -79,13 +81,13 @@ fn chips(
 fn cards(
     view: &HomeView,
     section: HomeSection,
-    cx: &Context<HomeView>,
+    on_it: &Rc<[TileInput]>,
 ) -> AnyElement {
     let columns = section.columns();
     if section == HomeSection::Skeleton {
         return placeholders(SCREEN, PLACEHOLDERS, columns).into_any_element();
     }
-    let cards = cards_of(view, section, cx);
+    let cards = on_it.clone();
     let shelf = Cards {
         screen: name(section),
         count: cards.len(),
@@ -95,30 +97,4 @@ fn cards(
     shelf
         .grid(&view.app, move |index| cards[index].clone())
         .into_any_element()
-}
-
-fn cards_of(
-    view: &HomeView,
-    section: HomeSection,
-    cx: &Context<HomeView>,
-) -> Vec<TileInput> {
-    let model = &view.model;
-    match section {
-        HomeSection::Continue => {
-            let recents = model.recents.iter();
-            recents.map(TileInput::from_arrow_entry).collect()
-        }
-        HomeSection::Library => {
-            let library = model.library_preview.iter();
-            library.map(TileInput::from_arrow_entry).collect()
-        }
-        HomeSection::Popular => {
-            let listed = model.popular.preview.iter();
-            listed.map(TileInput::from_listed).collect()
-        }
-        HomeSection::Collections => {
-            collection_cards(&model.collections, &view.app.read(cx).translator)
-        }
-        HomeSection::Skeleton => Vec::new(),
-    }
 }

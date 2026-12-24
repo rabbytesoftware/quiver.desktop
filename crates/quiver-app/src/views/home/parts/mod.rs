@@ -18,17 +18,15 @@ pub(super) fn shelves(
     window: &Window,
     cx: &Context<HomeView>,
 ) -> Div {
-    let model = &view.model;
-    let hero = model
+    let hero = view
+        .model
         .popular
         .hero
         .as_ref()
         .map(|first| featured::card(view, first, window, cx));
-    let shelves: Vec<Div> = model
-        .sections
-        .iter()
-        .map(|section| shelf::shelf(view, *section, cx))
-        .collect();
+    let shelves = view.shelves.iter();
+    let shelves = shelves.map(|(section, cards)| shelf::shelf(view, *section, cards, cx));
+    let shelves: Vec<Div> = shelves.collect();
     div()
         .child(titled(view, cx))
         .children(hero)
