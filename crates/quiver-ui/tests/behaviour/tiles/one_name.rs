@@ -3,6 +3,8 @@ use std::future::pending;
 use gpui::http_client::{AsyncBody, FakeHttpClient, Response, StatusCode};
 use gpui::prelude::*;
 use gpui::{div, px, Context, SharedString, TestAppContext, VisualTestContext, Window};
+use quiver_theme::art::Surface;
+use quiver_theme::Oklch;
 use quiver_ui::{ArtHeader, LargeCard, LargeCardFit, Tile, TileArt};
 
 use crate::open;
@@ -21,6 +23,11 @@ const CARD: Build = |art| Tile::new("card", "github.com/id/doom", WIDTH, art).in
 const LARGE: Build = |art| {
     let fit = LargeCardFit::page(PAGE);
     LargeCard::new("card", fit, art, None).into_any_element()
+};
+const MEASURED: Build = |art| {
+    let fit = LargeCardFit::page(PAGE);
+    let surface = Surface::flat(Oklch::new(0.5, 0.1, 20.0).to_color());
+    LargeCard::new("card", fit, art, Some(surface)).into_any_element()
 };
 const DIALOG: Build = |art| ArtHeader::new(HEADER, art, None).into_any_element();
 
@@ -103,7 +110,7 @@ fn a_card_has_one_name_while_its_banner_loads_when_it_fails_and_when_it_is_there
 fn a_large_card_and_a_header_have_dots_as_long_as_their_art_is_drawn(cx: &mut TestAppContext) {
     const PARTS: [&str; 2] = ["large-art-drawn", "large-ground-dots"];
     serve_pictures(cx);
-    for build in [LARGE, DIALOG] {
+    for build in [LARGE, MEASURED, DIALOG] {
         for (banner, is_drawn) in [
             (None, true),
             (Some(LOADING), true),
