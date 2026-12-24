@@ -15,9 +15,6 @@ pub struct AddSubmission {
     pub code: String,
 }
 
-/// A daemon worth pairing with is one worth reaching first: stage one collects Name and URL and
-/// health-checks the URL before stage two ever asks for a pairing code that only the right machine could
-/// accept anyway.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct AddConnectionForm {
     pub stage: AddStage,
@@ -25,6 +22,7 @@ pub struct AddConnectionForm {
     pub url: String,
     pub code: PairingCode,
     pub problem: Option<AddressProblem>,
+    found: Option<String>,
     pub checking: bool,
 }
 
@@ -46,7 +44,14 @@ impl AddConnectionForm {
         url: &str,
     ) {
         self.url = url.to_owned();
+        self.found = None;
         self.problem = None;
+    }
+
+    fn address(&self) -> String {
+        self.found
+            .clone()
+            .unwrap_or_else(|| self.url.trim().to_owned())
     }
 
     pub fn can_continue(&self) -> bool {
@@ -59,17 +64,20 @@ impl AddConnectionForm {
         }
         self.problem = None;
         self.checking = true;
-        Some(self.url.trim().to_owned())
+        Some(self.address())
     }
 
     pub fn finish_check(
         &mut self,
-        checked: Result<(), AddressProblem>,
+        checked: Result<String, AddressProblem>,
     ) {
         self.checking = false;
-        self.problem = checked.err();
-        if self.problem.is_none() {
-            self.stage = AddStage::Pairing;
+        match checked {
+            Ok(address) => {
+                self.found = Some(address);
+                self.stage = AddStage::Pairing;
+            }
+            Err(problem) => self.problem = Some(problem),
         }
     }
 
@@ -90,7 +98,7 @@ impl AddConnectionForm {
     ) -> Option<AddSubmission> {
         self.can_submit(busy).then(|| AddSubmission {
             name: self.name.trim().to_owned(),
-            url: self.url.trim().to_owned(),
+            url: self.address(),
             code: self.code.value(),
         })
     }
@@ -137,14 +145,34 @@ mod tests {
         form.set_url("https://other");
         assert_eq!(form.problem, None, "editing the URL withdraws the error");
         form.begin_check();
-        form.finish_check(Ok(()));
+        form.finish_check(Ok("https://home".into()));
         assert_eq!(form.stage, AddStage::Pairing);
+    }
+
+    #[test]
+    fn the_address_that_was_found_is_the_one_used_until_another_is_typed() {
+        let mut form = filled();
+        form.set_url("http://home");
+        form.begin_check();
+        form.finish_check(Ok("https://home".into()));
+        form.code.paste("123456");
+        let wanted = AddSubmission {
+            name: "Home".into(),
+            url: "https://home".into(),
+            code: "123456".into(),
+        };
+        assert_eq!(form.submit(false), Some(wanted));
+        form.back();
+        assert_eq!(form.begin_check().as_deref(), Some("https://home"));
+        form.finish_check(Err(AddressProblem::Unreachable));
+        form.set_url("http://other");
+        assert_eq!(form.begin_check().as_deref(), Some("http://other"));
     }
 
     #[test]
     fn submit_needs_a_complete_code_and_is_trimmed() {
         let mut form = filled();
-        form.finish_check(Ok(()));
+        form.finish_check(Ok("https://home:9".into()));
         assert_eq!(form.submit(false), None);
         form.code.paste("123456");
         assert_eq!(form.submit(true), None, "busy blocks a second submit");
@@ -161,7 +189,7 @@ mod tests {
     #[test]
     fn back_returns_to_details_and_reopening_starts_clean() {
         let mut form = filled();
-        form.finish_check(Ok(()));
+        form.finish_check(Ok("https://home".into()));
         form.back();
         assert_eq!(form.stage, AddStage::Details);
         form.reset();

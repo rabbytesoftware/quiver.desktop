@@ -32,7 +32,7 @@ pub trait Backend: Send + Sync {
     async fn check_remote_health(
         &self,
         url: &str,
-    ) -> Result<()>;
+    ) -> Result<String>;
     async fn add_connection(
         &self,
         name: &str,

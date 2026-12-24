@@ -1,7 +1,6 @@
 use crate::core_api::ApiError;
 
-/// The one error type of this crate.
-#[derive(Debug, Clone, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
     Api(#[from] ApiError),

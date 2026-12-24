@@ -11,9 +11,8 @@ use crate::domain::ConnectionStatus;
 pub async fn check_address(
     backend: &dyn Backend,
     url: &str,
-) -> std::result::Result<(), AddressProblem> {
-    backend.check_remote_health(url).await?;
-    Ok(())
+) -> std::result::Result<String, AddressProblem> {
+    Ok(backend.check_remote_health(url).await?)
 }
 
 pub async fn connect(
@@ -100,7 +99,10 @@ mod tests {
         assert_eq!(add(&backend, &sub).await, ConnectionOutcome::Added);
         assert_eq!(rename(&backend, "a", "B").await, ConnectionOutcome::Renamed);
         assert_eq!(remove(&backend, "a").await, ConnectionOutcome::Removed);
-        assert_eq!(check_address(&backend, "http://h").await, Ok(()));
+        assert_eq!(
+            check_address(&backend, "http://h").await,
+            Ok("http://h".into())
+        );
         assert_eq!(backend.call_count("add_connection Home http://h 123456"), 1);
     }
 

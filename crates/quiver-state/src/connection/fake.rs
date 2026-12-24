@@ -164,9 +164,10 @@ impl Backend for FakeBackend {
     async fn check_remote_health(
         &self,
         url: &str,
-    ) -> Result<()> {
+    ) -> Result<String> {
         self.record(format!("check_remote_health {url}"));
-        self.trusted()
+        self.trusted()?;
+        Ok(url.to_owned())
     }
 
     async fn add_connection(

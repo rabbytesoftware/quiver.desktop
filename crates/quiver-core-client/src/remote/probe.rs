@@ -56,7 +56,8 @@ fn unhealthy(error: Error) -> Error {
     }
 }
 
-pub async fn check_remote_health(url: &str) -> Result<()> {
+pub async fn check_remote_health(url: &str) -> Result<String> {
     let address = checked_address(url).await?;
-    probe_health(&HttpTransport::new(address, None)).await
+    probe_health(&HttpTransport::new(&address, None)).await?;
+    Ok(address)
 }

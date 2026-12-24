@@ -265,6 +265,8 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - The transport hands a new address to an `AddressBook`. The manager's one saves it before the token goes out, and tells
   the screens once no switch is under way, so they get the right active connection. `SavedRemotes` owns the saved
   remotes and the lock every change of them is made under, because this one can come at any moment.
+- Continue in the dialog hands back the address it settled, and Add uses that one, so a Core found over https isn't
+  asked over http a second time.
 - A remote can be removed while a switch to it settles. The switch looks for its entry again before it puts the
   connection in place, and ends with "not found" when it is gone.
 - https is never tried without a redirect. A Core that answers over http without one stays on http, as before.

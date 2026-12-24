@@ -61,7 +61,7 @@ impl Backend for NativeBackend {
     async fn check_remote_health(
         &self,
         url: &str,
-    ) -> Result<()> {
+    ) -> Result<String> {
         quiver_core_client::check_remote_health(url)
             .await
             .map_err(backend_error)
@@ -109,5 +109,22 @@ impl Backend for NativeBackend {
             .rename_connection(id, name.into())
             .await
             .map_err(backend_error)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use quiver_core_client::Error as CoreError;
+
+    use super::*;
+
+    #[test]
+    fn a_bad_certificate_keeps_its_name_on_the_way_to_the_screens() {
+        let certificate = CoreError::Certificate { host: "h".into() };
+        let wanted = Error::Certificate { host: "h".into() };
+        assert_eq!(backend_error(certificate), wanted);
+        let down = CoreError::Connect("refused".into());
+        let wanted = Error::Backend("connect failed: refused".into());
+        assert_eq!(backend_error(down), wanted);
     }
 }
