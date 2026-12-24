@@ -185,10 +185,7 @@ async fn what_was_read_stays_when_reading_again_fails() {
         .route_error(Method::Get, &path_of(STABLE), 500, "the disk is full");
     rig.reader.queries.invalidate(&arrow_detail_key(STABLE));
     let read = rig.until(|read| read.failure.is_some()).await;
-    assert_eq!(
-        read.failure,
-        Some(ReadFailure::Refused("the disk is full".into()))
-    );
+    assert_eq!(read.failure, Some(ReadFailure::Refused));
     assert_eq!(read.detail.unwrap().readme.as_deref(), Some("# Stable"));
 }
 

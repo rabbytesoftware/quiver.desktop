@@ -9,6 +9,9 @@ pub struct PageNotice {
 
 impl PageNotice {
     pub fn can_be_closed(&self) -> bool {
-        self.source != NoticeSource::LostTrack
+        match self.source {
+            NoticeSource::Try | NoticeSource::Job { .. } | NoticeSource::Run(_) => true,
+            NoticeSource::CoreAway | NoticeSource::LostTrack => false,
+        }
     }
 }

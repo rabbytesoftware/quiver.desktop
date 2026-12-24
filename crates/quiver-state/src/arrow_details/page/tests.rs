@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use serde_json::json;
 
 use super::*;
@@ -7,7 +9,7 @@ use crate::arrow_details::tries::{ClosedRun, FailedTry, Tried, TryFailure};
 use crate::arrow_details::variable_form::FieldError;
 use crate::domain::{
     example_step, AcceptedType, ArrowDetail, ArrowEntry, ArrowOrigin, ArrowRequirement, ArrowState,
-    DownloadStage, DownloadVerb, Extends, LastReturn, Outcome, StepStatus,
+    ConnectionStatus, DownloadStage, DownloadVerb, Extends, LastReturn, Outcome, StepStatus,
 };
 use crate::downloads::HostDownloads;
 use crate::i18n::en::arrow_page::page;
@@ -15,6 +17,7 @@ use crate::i18n::Translator;
 use ArrowState as S;
 
 const APP: &str = "github.com/char2cs/crowbar";
+static NONE_CLOSED: BTreeSet<ClosedRun> = BTreeSet::new();
 
 fn failed(
     method: &str,
@@ -40,8 +43,9 @@ fn input<'a>(
         entries: &[],
         downloads,
         platform: PLATFORM,
+        status: ConnectionStatus::Ready,
         failed_try: None,
-        closed_run: None,
+        closed_runs: &NONE_CLOSED,
     }
 }
 
@@ -119,12 +123,13 @@ fn a_stop_that_failed_keeps_stop_as_the_main_button() {
         ..game(S::Running)
     };
     let page = page_of(&input(&detail, &HostDownloads::default()));
+    let run = ClosedRun::of(detail.last_return.as_ref().unwrap());
     assert_eq!(page.row.main, Some(Action::Stop));
     assert_eq!(
         page.notice,
         Some(PageNotice {
             line: "Couldn't stop Game: it did not end".into(),
-            source: NoticeSource::Run,
+            source: NoticeSource::Run(run),
             action: None,
         })
     );
@@ -133,7 +138,7 @@ fn a_stop_that_failed_keeps_stop_as_the_main_button() {
 #[test]
 fn a_closed_run_stays_closed_and_the_next_one_shows() {
     let first = failed("_execute", Some("exit status 1"));
-    let closed = ClosedRun::of(&first);
+    let closed = BTreeSet::from([ClosedRun::of(&first)]);
     let second = LastReturn {
         execution_id: Some("run-2".into()),
         ..first.clone()
@@ -145,7 +150,7 @@ fn a_closed_run_stays_closed_and_the_next_one_shows() {
             ..game(S::Ready)
         };
         let page = page_of(&PageInput {
-            closed_run: Some(&closed),
+            closed_runs: &closed,
             ..input(&detail, &downloads)
         });
         assert_eq!(page.notice.is_some(), is_shown);
@@ -170,6 +175,15 @@ fn a_try_that_failed_says_why_and_what_can_be_done() {
             TryFailure::OtherPlatform(PLATFORM.into()),
             "Couldn't install Game: not made for Linux · x86_64",
             Some(NoticeAction::Anyway(Action::Install)),
+        ),
+        (
+            Tried::Uninstall,
+            TryFailure::ExtensionStays {
+                extensions: vec!["Linear".into(), "Jira".into()],
+                message: "exit status 1".into(),
+            },
+            "Couldn't uninstall Game: Linear, Jira couldn't be removed: exit status 1",
+            None,
         ),
         (
             start(),
@@ -207,12 +221,16 @@ fn a_failed_job_says_what_core_says_and_the_step_that_broke_it() {
         ..game(S::Outdated)
     };
     let mut downloads = job(DownloadVerb::Update, DownloadStage::Failed, None);
+    let run = detail.last_return.as_ref().map(ClosedRun::of);
     let line = |downloads: &HostDownloads| page_of(&input(&detail, downloads)).notice;
     assert_eq!(
         line(&downloads),
         Some(PageNotice {
             line: "Couldn't update Game: a step of the arrow failed: exit status 1".into(),
-            source: NoticeSource::Job("j".into()),
+            source: NoticeSource::Job {
+                id: "j".into(),
+                run,
+            },
             action: None,
         })
     );
@@ -220,9 +238,77 @@ fn a_failed_job_says_what_core_says_and_the_step_that_broke_it() {
     failure.code = "checksum_mismatch".into();
     failure.message = "a file is not the one the manifest names".into();
     assert_eq!(
-        line(&downloads).map(|notice| notice.line).as_deref(),
-        Some("Couldn't update Game: a file is not the one the manifest names")
+        line(&downloads),
+        Some(PageNotice {
+            line: "Couldn't update Game: a file is not the one the manifest names".into(),
+            source: NoticeSource::Job {
+                id: "j".into(),
+                run: None,
+            },
+            action: None,
+        })
     );
+}
+
+#[test]
+fn both_of_two_failures_can_be_closed_one_after_the_other() {
+    let detail = ArrowDetail {
+        last_return: Some(failed("_execute", None)),
+        last_side_return: Some(failed("backup", None)),
+        ..game(S::Ready)
+    };
+    let downloads = HostDownloads::default();
+    let mut closed = BTreeSet::new();
+    for line in [
+        Some("The last run of Game failed"),
+        Some("Couldn't run backup on Game"),
+        None,
+    ] {
+        let notice = page_of(&PageInput {
+            closed_runs: &closed,
+            ..input(&detail, &downloads)
+        })
+        .notice;
+        assert_eq!(notice.as_ref().map(|notice| notice.line.as_str()), line);
+        if let Some(NoticeSource::Run(run)) = notice.map(|notice| notice.source) {
+            closed.insert(run);
+        }
+    }
+}
+
+#[test]
+fn no_failure_from_before_shows_while_a_job_is_under_way() {
+    let detail = ArrowDetail {
+        last_return: Some(failed("_install", None)),
+        last_side_return: Some(failed("backup", None)),
+        ..game(S::Ready)
+    };
+    let mut downloads = job(DownloadVerb::Update, DownloadStage::Failed, None);
+    let waiting = job(DownloadVerb::Update, DownloadStage::Queued, Some(0));
+    downloads.queue.jobs.extend(waiting.queue.jobs);
+    assert_eq!(page_of(&input(&detail, &downloads)).notice, None);
+}
+
+#[test]
+fn a_core_that_is_away_is_said_first_and_cannot_be_closed_away() {
+    let detail = ArrowDetail {
+        last_return: Some(failed("_execute", None)),
+        ..game(S::Ready)
+    };
+    let downloads = HostDownloads::default();
+    for (status, is_away) in [
+        (ConnectionStatus::Disconnected, true),
+        (ConnectionStatus::Starting, false),
+    ] {
+        let notice = page_of(&PageInput {
+            status,
+            ..input(&detail, &downloads)
+        })
+        .notice
+        .unwrap();
+        assert_eq!(notice.source == NoticeSource::CoreAway, is_away);
+        assert_eq!(notice.can_be_closed(), !is_away);
+    }
 }
 
 #[test]

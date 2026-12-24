@@ -42,7 +42,7 @@ impl ArrowPageView {
         cx: &mut Context<Self>,
     ) {
         match action {
-            NoticeAction::Anyway(action) => self.act(action, cx),
+            NoticeAction::Anyway(action) => self.act_anyway(action, cx),
             NoticeAction::Configure => {
                 settings_dialog::open(&self.arrow, SettingsSection::Variables, cx);
             }
@@ -62,13 +62,14 @@ impl ArrowPageView {
         let (host, tries) = (services.host.id(), services.starts.tries());
         match source {
             NoticeSource::Try => tries.close(&host, &detail.namespace),
-            NoticeSource::Run => {
-                if let Some(last) = &detail.last_return {
-                    tries.close_run(&host, &detail.namespace, last);
+            NoticeSource::Run(run) => tries.close_run(&host, &detail.namespace, run),
+            NoticeSource::Job { id, run } => {
+                close_failed_job(self.app.read(cx), id);
+                if let Some(run) = run {
+                    tries.close_run(&host, &detail.namespace, run);
                 }
             }
-            NoticeSource::Job(job) => close_failed_job(self.app.read(cx), job),
-            NoticeSource::LostTrack => {}
+            NoticeSource::CoreAway | NoticeSource::LostTrack => {}
         }
     }
 }

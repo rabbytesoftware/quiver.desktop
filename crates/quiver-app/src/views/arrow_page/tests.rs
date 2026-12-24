@@ -1,14 +1,19 @@
-use gpui::TestAppContext;
-use quiver_state::arrow_details::page::{NoticeSource, PageNotice};
+use gpui::{Entity, TestAppContext};
+use quiver_state::arrow_details::banner::Action;
+use quiver_state::arrow_details::page::{NoticeAction, NoticeSource, PageNotice};
 use quiver_state::arrow_details::reading::ReadFailure;
+use quiver_state::arrow_details::tries::ClosedRun;
 use quiver_state::core_api::Method;
-use quiver_state::domain::{ArrowState, DownloadJob, DownloadQueue, DownloadStage, RuntimeUpdate};
+use quiver_state::domain::{
+    ArrowState, ConnectionStatus, DownloadJob, DownloadQueue, DownloadStage, LastReturn, Outcome,
+    RuntimeUpdate,
+};
 use quiver_state::extensions::ExtensionsSection;
 use quiver_ui::install_menu;
 use serde_json::json;
 
-use super::testing::{page_of, page_shown, path_of, PageRig};
-use crate::model::{ArrowDialog, Route};
+use super::testing::{only_for_windows, page_of, page_shown, path_of, serve, PageRig};
+use crate::model::{AppModel, ArrowDialog, Route};
 use crate::views::arrow_page::inspect_dialog::INSPECT;
 use crate::views::arrow_page::settings_dialog::SETTINGS;
 use crate::views::starting::testing::{
@@ -182,6 +187,96 @@ async fn a_refused_start_is_said_until_it_is_closed(cx: &mut TestAppContext) {
     assert_eq!(rig.shown().notice, None);
 }
 
+fn has_failed(method: &str) -> LastReturn {
+    LastReturn {
+        method: method.into(),
+        outcome: Outcome::Failed,
+        ..LastReturn::default()
+    }
+}
+
+#[gpui::test]
+async fn each_press_closes_the_failure_it_stands_beside(cx: &mut TestAppContext) {
+    let rig = page_shown(&ALONE, json!({}), cx).await;
+    rig.app.update(rig.window, |model, _| {
+        model.services.arrows.apply_runtime_update(RuntimeUpdate {
+            namespace: GAME.into(),
+            state: ArrowState::Ready,
+            last_return: Some(has_failed("_execute")),
+            last_side_return: Some(has_failed("backup")),
+            ..RuntimeUpdate::default()
+        });
+    });
+    rig.window.run_until_parked();
+    let source = |rig: &PageRig<'_>| rig.shown().notice.map(|notice| notice.source);
+    for method in ["_execute", "backup"] {
+        let run = ClosedRun::of(&has_failed(method));
+        assert_eq!(source(&rig), Some(NoticeSource::Run(run)));
+        press(rig.window, "arrow.notice.close");
+        rig.window.run_until_parked();
+    }
+    assert_eq!(source(&rig), None);
+}
+
+#[gpui::test]
+async fn install_anyway_installs_what_is_not_made_for_the_host(cx: &mut TestAppContext) {
+    const INSTALL_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/install";
+    let extra = json!({"state": "absent", "user_installed": false});
+    let rig = page_shown(&NOT_KEPT, extra, cx).await;
+    only_for_windows(&rig.core, GAME);
+    rig.core
+        .route_status(Method::Post, &path_of(GAME), 201, None);
+    rig.core.route_status(Method::Post, INSTALL_GAME, 202, None);
+    press(rig.window, "arrow.action.install");
+    wait_for(&rig.arrow(), rig.window, |arrow| {
+        arrow.page().is_some_and(|page| page.notice.is_some())
+    })
+    .await;
+    rig.window.run_until_parked();
+    let action = rig.shown().notice.and_then(|notice| notice.action);
+    assert_eq!(action, Some(NoticeAction::Anyway(Action::Install)));
+    assert_eq!(rig.core.calls_to(Method::Post, INSTALL_GAME), 0);
+    press(rig.window, "arrow.notice.action");
+    rig.core.wait_call(Method::Post, INSTALL_GAME).await;
+}
+
+fn set_status(
+    app: &Entity<AppModel>,
+    status: ConnectionStatus,
+    cx: &mut TestAppContext,
+) {
+    app.read_with(cx, |model, _| model.services.status.set_status(status));
+}
+
+#[gpui::test]
+async fn an_arrow_that_was_read_stays_while_core_is_away(cx: &mut TestAppContext) {
+    let rig = page_shown(&ALONE, json!({}), cx).await;
+    set_status(&rig.app, ConnectionStatus::Disconnected, rig.window);
+    wait_for(&rig.arrow(), rig.window, |arrow| {
+        let page = arrow.page().unwrap();
+        page.notice.as_ref().map(|notice| &notice.source) == Some(&NoticeSource::CoreAway)
+    })
+    .await;
+}
+
+#[gpui::test]
+async fn an_arrow_never_read_is_read_when_core_is_back(cx: &mut TestAppContext) {
+    let (app, core) = core_app(cx);
+    serve(&core, GAME, json!({}));
+    app.update(cx, |model, _| model.demo = false);
+    set_status(&app, ConnectionStatus::Disconnected, cx);
+    let rig = page_of(app, core, GAME, cx);
+    let failure = rig
+        .arrow()
+        .read_with(rig.window, |arrow, _| arrow.failure());
+    assert_eq!(failure, Some(ReadFailure::Refused));
+    press(rig.window, "arrow.error.retry");
+    press(rig.window, "arrow.error.engine");
+    assert!(matches!(route(&rig), Route::Settings { .. }));
+    set_status(&rig.app, ConnectionStatus::Ready, rig.window);
+    wait_for(&rig.arrow(), rig.window, |arrow| arrow.page().is_some()).await;
+}
+
 #[gpui::test]
 async fn a_download_is_steered_from_the_banner(cx: &mut TestAppContext) {
     let mut rig = page_shown(&ALONE, json!({}), cx).await;
@@ -200,7 +295,11 @@ async fn a_failed_download_is_closed_on_this_computer(cx: &mut TestAppContext) {
     let mut rig = page_shown(&ALONE, json!({}), cx).await;
     queue(&mut rig, DownloadStage::Failed);
     let source = rig.shown().notice.map(|notice: PageNotice| notice.source);
-    assert_eq!(source, Some(NoticeSource::Job(JOB.into())));
+    let expected = NoticeSource::Job {
+        id: JOB.into(),
+        run: None,
+    };
+    assert_eq!(source, Some(expected));
     press(rig.window, "arrow.notice.close");
     rig.window.run_until_parked();
     assert_eq!(rig.shown().notice, None);
@@ -273,9 +372,9 @@ async fn a_refused_read_can_be_tried_again(cx: &mut TestAppContext) {
     let rig = failed(500, cx).await;
     let failure = rig
         .arrow()
-        .read_with(rig.window, |arrow, _| arrow.failure().cloned());
-    assert!(matches!(failure, Some(ReadFailure::Refused(_))));
-    super::testing::serve(&rig.core, GAME, json!({}));
-    press(rig.window, "arrow.missing.retry");
+        .read_with(rig.window, |arrow, _| arrow.failure());
+    assert_eq!(failure, Some(ReadFailure::Refused));
+    serve(&rig.core, GAME, json!({}));
+    press(rig.window, "arrow.error.retry");
     wait_for(&rig.arrow(), rig.window, |arrow| arrow.page().is_some()).await;
 }

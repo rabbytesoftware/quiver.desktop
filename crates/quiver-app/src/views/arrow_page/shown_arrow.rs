@@ -5,7 +5,7 @@ use quiver_state::arrow_details::page::ArrowPage;
 use quiver_state::arrow_details::reading::{identity_of, ArrowReader, ReadArrow, ReadFailure};
 use quiver_state::domain::{ArrowDetail, DownloadJob};
 use quiver_state::observable::Store;
-use quiver_state::queries::keys::arrow_detail_key;
+use quiver_state::queries::keys::{arrow_detail_key, QueryKey};
 use tokio::task::AbortHandle;
 
 use super::shown::Shown;
@@ -61,6 +61,7 @@ impl ShownArrow {
         follow_store(cx, services.arrows.store(), Self::look_again);
         follow_store(cx, services.downloads.store(), Self::look_again);
         follow_store(cx, services.host.store(), Self::look_again);
+        follow_store(cx, services.status.store(), Self::look_again);
         follow_store(cx, services.starts.tries().store(), Self::look_again);
         follow_store(cx, services.starts.tries().closed_runs(), Self::look_again);
         let reading = (!is_demo).then(|| {
@@ -72,7 +73,7 @@ impl ShownArrow {
             asked,
             read,
             reading,
-            shown: Shown::default(),
+            shown: Shown::nothing(),
             picked: ChannelSelection::default(),
             banner: cx.new(|_| MeasuredBanner::default()),
         };
@@ -84,13 +85,12 @@ impl ShownArrow {
         &self.app
     }
 
-    pub fn read_again(
+    pub fn key(
         &self,
         cx: &gpui::App,
-    ) {
+    ) -> QueryKey {
         let services = &self.app.read(cx).services;
-        let identity = identity_of(&services.arrows, &self.asked);
-        services.queries.invalidate(&arrow_detail_key(&identity));
+        arrow_detail_key(&identity_of(&services.arrows, &self.asked))
     }
 
     pub fn asked(&self) -> &str {
@@ -105,8 +105,8 @@ impl ShownArrow {
         self.shown.page.as_ref()
     }
 
-    pub fn failure(&self) -> Option<&ReadFailure> {
-        self.shown.failure.as_ref()
+    pub fn failure(&self) -> Option<ReadFailure> {
+        self.shown.failure
     }
 
     pub fn banner(&self) -> &Entity<MeasuredBanner> {

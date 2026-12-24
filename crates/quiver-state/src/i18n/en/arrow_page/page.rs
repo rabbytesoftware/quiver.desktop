@@ -31,7 +31,6 @@ pub const LINKS: Key = Key::new("arrowPage.links");
 pub const NOT_FOUND: Key = Key::new("arrowPage.notFound");
 pub const NOT_LOADED: Key = Key::new("arrowPage.notLoaded");
 pub const GO_TO_DISCOVER: Key = Key::new("arrowPage.goToDiscover");
-pub const TRY_AGAIN: Key = Key::new("arrowPage.tryAgain");
 pub const CLOSE: Key = Key::new("arrowPage.close");
 pub const ANYWAY: Key = Key::new("arrowPage.anyway");
 pub const BECAUSE: Key = Key::new("arrowPage.because");
@@ -78,7 +77,6 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (NOT_FOUND, Message::Text("Not found")),
     (NOT_LOADED, Message::Text("Couldn't load this arrow")),
     (GO_TO_DISCOVER, Message::Text("Go to Discover")),
-    (TRY_AGAIN, Message::Text("Try again")),
     (CLOSE, Message::Text("Close")),
     (ANYWAY, Message::Text("{action} anyway")),
     (BECAUSE, Message::Text("{line}: {reason}")),

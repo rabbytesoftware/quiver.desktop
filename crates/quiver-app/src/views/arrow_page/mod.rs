@@ -19,6 +19,7 @@ mod versions;
 use gpui::prelude::*;
 use gpui::{div, px, Context, Div, Entity, IntoElement, Render, Subscription, Window};
 use quiver_state::arrow_details::page::ArrowPage;
+use quiver_state::arrow_details::reading::ReadFailure;
 use quiver_state::domain::ArrowDetail;
 use quiver_state::extensions::ExtensionsSection;
 
@@ -27,7 +28,7 @@ use self::hero::OpenPreview;
 use self::overview::Readme;
 use self::shown_arrow::ShownArrow;
 use crate::model::AppModel;
-use crate::views::grid_page::{back_link, content_width, page, placeholders};
+use crate::views::grid_page::{back_link, content_width, failed_read, page, placeholders};
 
 const SCREEN: &str = "arrow";
 const HERO_ABOVE: f32 = 14.0;
@@ -139,11 +140,12 @@ impl Render for ArrowPageView {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let arrow = self.arrow.read(cx);
-        let failure = arrow.failure().cloned();
+        let (failure, key) = (arrow.failure(), arrow.key(cx));
         let shown = arrow.detail().cloned().zip(arrow.page().cloned());
         let body = match (shown, failure) {
             (Some((detail, page)), _) => self.found(&detail, &page, window, cx),
-            (None, Some(failure)) => missing::missing(self, &failure, cx),
+            (None, Some(ReadFailure::NotFound)) => missing::missing(self, cx),
+            (None, Some(ReadFailure::Refused)) => failed_read(SCREEN, key, &self.app, cx),
             (None, None) => placeholders(SCREEN, PLACEHOLDERS, PLACEHOLDERS),
         };
         let back = back_link(SCREEN, &self.app, cx);

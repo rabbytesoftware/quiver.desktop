@@ -1,0 +1,67 @@
+mod because;
+mod notice_action;
+mod notice_source;
+mod of_job;
+mod of_run;
+mod of_try;
+mod page_notice;
+
+pub use notice_action::NoticeAction;
+pub use notice_source::NoticeSource;
+pub use page_notice::PageNotice;
+
+use self::of_job::of_job;
+use self::of_run::of_run;
+use self::of_try::of_try;
+use super::PageInput;
+use crate::arrow_details::banner::EXECUTE;
+use crate::domain::{ActiveRun, ArrowDetail, ArrowState, ConnectionStatus};
+use crate::i18n::en::arrow_page::page;
+use crate::i18n::en::sidebar;
+use crate::i18n::{Key, Translator};
+
+fn is_the_run(run: &ActiveRun) -> bool {
+    run.method_name() == EXECUTE
+}
+
+fn has_lost_track(detail: &ArrowDetail) -> bool {
+    detail.state == ArrowState::Detached && detail.active_run.as_ref().is_none_or(is_the_run)
+}
+
+fn standing(
+    line: Key,
+    source: NoticeSource,
+    tr: &Translator,
+) -> PageNotice {
+    PageNotice {
+        line: tr.t(line),
+        source,
+        action: None,
+    }
+}
+
+pub(super) fn notice(
+    input: &PageInput<'_>,
+    tr: &Translator,
+) -> Option<PageNotice> {
+    let (detail, downloads) = (input.detail, input.downloads);
+    if input.status == ConnectionStatus::Disconnected {
+        let line = sidebar::ARROWS_ERROR_TITLE;
+        return Some(standing(line, NoticeSource::CoreAway, tr));
+    }
+    if let Some(failed) = input.failed_try {
+        return Some(of_try(failed, &detail.name, tr));
+    }
+    let has_job = downloads.active_job(&detail.namespace).is_some();
+    let failed_job = downloads.failed_job(&detail.namespace).filter(|_| !has_job);
+    if let Some(job) = failed_job {
+        return Some(of_job(job, detail, tr));
+    }
+    if has_lost_track(detail) {
+        return Some(standing(page::LOST_TRACK, NoticeSource::LostTrack, tr));
+    }
+    if has_job {
+        return None;
+    }
+    of_run(detail, input.closed_runs, tr)
+}

@@ -89,6 +89,16 @@ fn manifest(namespace: &str) -> Value {
     })
 }
 
+pub fn only_for_windows(
+    core: &FakeCoreApi,
+    namespace: &str,
+) {
+    let mut manifest = manifest(namespace);
+    manifest["targets"] = json!({"windows/amd64": target("serve.exe")});
+    let path = format!("{}/manifest", path_of(namespace));
+    core.route(Method::Get, &path, manifest);
+}
+
 pub fn serve(
     core: &FakeCoreApi,
     namespace: &str,

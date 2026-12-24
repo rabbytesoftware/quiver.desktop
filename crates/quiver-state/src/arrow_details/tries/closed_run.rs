@@ -1,6 +1,6 @@
 use crate::domain::LastReturn;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ClosedRun {
     run: Option<String>,
     method: String,
@@ -12,12 +12,5 @@ impl ClosedRun {
             run: last.execution_id.clone(),
             method: last.method.clone(),
         }
-    }
-
-    pub fn is(
-        &self,
-        last: &LastReturn,
-    ) -> bool {
-        *self == Self::of(last)
     }
 }
