@@ -13,6 +13,7 @@ pub mod grid_page;
 pub mod hero_fit;
 pub mod home;
 pub mod library;
+pub mod menus;
 pub mod recommended;
 pub mod remote;
 pub mod search;

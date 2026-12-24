@@ -1,5 +1,7 @@
 use gpui::Context;
-use quiver_state::shell::{page_inset, PeekZone, ShellSettings, SidebarSide, WindowButtons};
+use quiver_state::shell::{
+    page_inset, PeekZone, ShellSettings, SidebarPresence, SidebarSide, WindowButtons,
+};
 
 use super::{save_shell, AppModel};
 
@@ -17,6 +19,15 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) {
         self.shell.sidebar = self.shell.sidebar.toggled();
+        self.save_sidebar();
+        cx.notify();
+    }
+
+    pub fn hide_sidebar(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.shell.sidebar = SidebarPresence::Hidden;
         self.save_sidebar();
         cx.notify();
     }
@@ -78,7 +89,6 @@ impl AppModel {
 #[cfg(test)]
 mod tests {
     use gpui::{Entity, TestAppContext};
-    use quiver_state::shell::SidebarPresence;
 
     use super::*;
     use crate::demo::testing::demo_app;

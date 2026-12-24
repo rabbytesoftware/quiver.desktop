@@ -21,7 +21,7 @@ impl SystemMenu for PicksTheLast {
     ) {
         let last = lines.len() - 1;
         self.0.borrow_mut().push(lines);
-        on_pick(last, window, cx);
+        on_pick(Some(last), window, cx);
     }
 }
 

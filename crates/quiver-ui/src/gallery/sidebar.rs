@@ -113,7 +113,7 @@ fn tree(
             this.folder_open = !this.folder_open;
             cx.notify();
         }));
-    let remove = SmallButton::new("g-remove", "Remove folder", |_, _, _| {})
+    let remove = SmallButton::new("g-remove", "Remove folder", |_, _| {})
         .icon(IconName::Trash)
         .look(SmallButtonLook::Danger);
     let inside = ["PostgreSQL", "Redis"].map(|name| {
@@ -129,7 +129,7 @@ fn tree(
                 .look(RowLook::Open)
                 .trailing(caret),
         )
-        .child(RowFold::new("g-fold", is_open, inside.into()))
+        .child(RowFold::new("g-fold", is_open, inside.len(), inside.into()))
         .child(
             TreeRow::new("g-editing", Icon::new(IconName::FolderOpen), "Renamed")
                 .look(RowLook::Editing)
@@ -139,7 +139,7 @@ fn tree(
             NoticeRow::new("Can't reach quiver.core.").action(SmallButton::new(
                 "g-retry",
                 "Retry",
-                |_, _, _| {},
+                |_, _| {},
             )),
         )
         .child(tail)

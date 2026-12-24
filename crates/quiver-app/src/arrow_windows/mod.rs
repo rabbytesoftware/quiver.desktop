@@ -15,7 +15,7 @@ use crate::services::{Error, WindowEvent};
 use crate::window::{close_window, open_window, ClosedBy, WindowMemory, WindowPlan, ARROW_HEADER};
 use arrow_view::ArrowView;
 pub use deps::{FindParent, OwnWindowsDeps};
-pub use hosting::host_arrows;
+pub use hosting::{host_arrows, open_own_window};
 use own_window::OwnWindow;
 
 pub struct OwnWindows {

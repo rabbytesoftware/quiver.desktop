@@ -8,6 +8,10 @@ pub const ARROWS_EMPTY_TITLE: Key = Key::new("sidebar.arrows.empty.title");
 pub const ARROWS_EMPTY_BODY: Key = Key::new("sidebar.arrows.empty.body");
 pub const ARROWS_ERROR_TITLE: Key = Key::new("sidebar.arrows.error.title");
 pub const ARROWS_ERROR_BODY: Key = Key::new("sidebar.arrows.error.body");
+pub const UNREACHABLE: Key = Key::new("sidebar.unreachable");
+pub const RETRY: Key = Key::new("sidebar.retry");
+pub const FOLDER_NAME: Key = Key::new("sidebar.folderName");
+pub const FOLD_EXTENSIONS: Key = Key::new("sidebar.foldExtensions");
 pub const MENU_HIDE: Key = Key::new("sidebar.menu.hide");
 pub const MENU_SHOW: Key = Key::new("sidebar.menu.show");
 pub const MENU_ON_THE_RIGHT: Key = Key::new("sidebar.menu.onTheRight");
@@ -43,6 +47,10 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
             "Your arrows are still installed. This list fills in once the connection is back.",
         ),
     ),
+    (UNREACHABLE, Message::Text("Can't reach quiver.core.")),
+    (RETRY, Message::Text("Retry")),
+    (FOLDER_NAME, Message::Text("Folder name")),
+    (FOLD_EXTENSIONS, Message::Text("Fold extensions of {name}")),
     (MENU_HIDE, Message::Text("Hide Sidebar")),
     (MENU_SHOW, Message::Text("Show Sidebar")),
     (MENU_ON_THE_RIGHT, Message::Text("Sidebar on the Right")),

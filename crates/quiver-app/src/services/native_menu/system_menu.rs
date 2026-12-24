@@ -2,18 +2,23 @@ use std::time::Duration;
 
 use muda::{
     CheckMenuItem, ContextMenu, IsMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem,
+    Submenu,
 };
 use quiver_platform::Tone;
+use quiver_ui::MenuLine;
 use raw_window_handle::RawWindowHandle;
 
-use super::{record, MenuAnchor, MenuEntry, Picked};
+use super::fillable::Fillable;
+use super::{record, MenuAnchor, Picked};
 
 const LOOKS_FOR_A_CHOICE: usize = 20;
+const ACCESS_KEY: char = '&';
+const KEPT_AS_WRITTEN: &str = "&&";
 const BETWEEN_LOOKS: Duration = Duration::from_millis(25);
 
 pub async fn popup(
     anchor: MenuAnchor,
-    entries: Vec<MenuEntry>,
+    lines: Vec<MenuLine>,
     tone: Tone,
     cx: &gpui::AsyncApp,
 ) -> Picked {
@@ -21,10 +26,10 @@ pub async fn popup(
         return Picked::Unavailable;
     };
     let menu = Menu::new();
-    let ids = fill(&menu, &entries);
+    let ids = fill(&menu, &lines);
     while MenuEvent::receiver().try_recv().is_ok() {}
     wear(&menu, tone);
-    record::opened(&entries);
+    record::opened(&lines);
     let shown = show(&menu, window);
     record::closed();
     if !shown {
@@ -40,29 +45,44 @@ pub async fn popup(
 }
 
 fn fill(
-    menu: &Menu,
-    entries: &[MenuEntry],
+    menu: &dyn Fillable,
+    lines: &[MenuLine],
 ) -> Vec<MenuId> {
-    entries.iter().map(|entry| add(menu, entry)).collect()
+    lines.iter().flat_map(|line| add(menu, line)).collect()
 }
 
 fn add(
-    menu: &Menu,
-    entry: &MenuEntry,
-) -> MenuId {
-    match entry {
-        MenuEntry::Item(label) => append(menu, &MenuItem::new(label, true, None)),
-        MenuEntry::Checked(label) => append(menu, &CheckMenuItem::new(label, true, true, None)),
-        MenuEntry::Separator => append(menu, &PredefinedMenuItem::separator()),
+    menu: &dyn Fillable,
+    line: &MenuLine,
+) -> Vec<MenuId> {
+    match line {
+        MenuLine::Heading(label) => append(menu, &MenuItem::new(shown(label), false, None)),
+        MenuLine::Item(label) => append(menu, &MenuItem::new(shown(label), true, None)),
+        MenuLine::Checked(label) => {
+            append(menu, &CheckMenuItem::new(shown(label), true, true, None))
+        }
+        MenuLine::Separator => append(menu, &PredefinedMenuItem::separator()),
+        MenuLine::Submenu(label, lines) => {
+            let submenu = Submenu::new(shown(label), true);
+            let mut ids = append(menu, &submenu);
+            ids.extend(fill(&submenu, lines));
+            ids
+        }
     }
 }
 
+fn shown(label: &str) -> String {
+    label.replace(ACCESS_KEY, KEPT_AS_WRITTEN)
+}
+
 fn append(
-    menu: &Menu,
-    item: &impl IsMenuItem,
-) -> MenuId {
-    menu.append(item).ok();
-    item.id().clone()
+    menu: &dyn Fillable,
+    item: &dyn IsMenuItem,
+) -> Vec<MenuId> {
+    if let Err(error) = menu.add(item) {
+        log::warn!("a line of the menu is missing: {error}");
+    }
+    vec![item.id().clone()]
 }
 
 fn chosen(ids: &[MenuId]) -> Option<usize> {

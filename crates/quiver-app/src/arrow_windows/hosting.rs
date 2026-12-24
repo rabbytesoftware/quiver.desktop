@@ -59,6 +59,20 @@ fn follow_core(
     }
 }
 
+pub fn open_own_window(
+    app: &Entity<AppModel>,
+    arrow: &str,
+    cx: &mut App,
+) {
+    let (host, core) = shown_core(app.read(cx));
+    let command = app.update(cx, |model, _| {
+        model.hosting.open_own_window(&host, &core, arrow)
+    });
+    if let Some(command) = command {
+        carry_out(command, app, cx);
+    }
+}
+
 fn carry_out(
     command: WindowCommand,
     app: &Entity<AppModel>,

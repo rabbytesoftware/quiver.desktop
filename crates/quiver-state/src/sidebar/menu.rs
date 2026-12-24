@@ -1,9 +1,9 @@
 mod arrow_menu;
-mod arrow_menu_items;
 mod menu_command;
 mod menu_item;
 mod menu_label;
 mod menu_line;
+mod row_menu;
 
 use crate::arrow_details::{ArrowActionKind, ArrowFacts};
 use crate::domain::is_quiver_own_component;
@@ -12,7 +12,6 @@ use crate::settings::RemoteControl;
 use crate::shell::SidebarSide;
 
 pub use arrow_menu::ArrowMenu;
-pub use arrow_menu_items::{arrow_menu_items, ArrowMenuItem};
 pub use menu_command::MenuCommand;
 pub use menu_item::MenuItem;
 pub use menu_label::MenuLabel;

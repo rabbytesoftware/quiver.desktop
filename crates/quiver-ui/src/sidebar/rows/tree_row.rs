@@ -8,6 +8,8 @@ use quiver_theme::{FontFamily, Radius};
 use crate::sidebar::rows::drop_line::DropLine;
 use crate::sidebar::rows::row_look::{hover_wash, RowLook};
 use crate::style::active_quiver::ActiveQuiver;
+use crate::style::focus::{keyed_focus, FocusableExt};
+use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
 
 const HEIGHT: f32 = 36.0;
@@ -34,6 +36,7 @@ pub struct TreeRow {
     picture: AnyElement,
     title: AnyElement,
     note: Option<SharedString>,
+    mark: Option<AnyElement>,
     trailing: Vec<AnyElement>,
     is_dimmed: bool,
     is_dragged: bool,
@@ -57,6 +60,7 @@ impl TreeRow {
             picture: picture.into_any_element(),
             title: title.into_any_element(),
             note: None,
+            mark: None,
             trailing: Vec::new(),
             is_dimmed: false,
             is_dragged: false,
@@ -77,6 +81,14 @@ impl TreeRow {
         note: Option<SharedString>,
     ) -> Self {
         self.note = note;
+        self
+    }
+
+    pub fn mark(
+        mut self,
+        mark: Option<impl IntoElement>,
+    ) -> Self {
+        self.mark = mark.map(IntoElement::into_any_element);
         self
     }
 
@@ -141,8 +153,13 @@ impl RenderOnce for TreeRow {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
+        let focus = keyed_focus(&self.id, window, cx);
+        let ring = focus
+            .is_focused(window)
+            .then(|| FocusRing::around(palette.tint, Radius::ROW, BORDER).element());
         let hovered = window.use_keyed_state(child_id(&self.id, "hovered"), cx, |_, _| false);
-        let shows_trailing = self.shows_trailing_at_rest() || *hovered.read(cx);
+        let is_reached = *hovered.read(cx) || focus.contains_focused(window, cx);
+        let shows_trailing = self.shows_trailing_at_rest() || is_reached;
         let (look, wash) = (self.look, hover_wash(&palette));
         let opacity = match self.is_dimmed {
             true => DIMMED,
@@ -172,15 +189,23 @@ impl RenderOnce for TreeRow {
                 });
             })
             .when(look.washes_on_hover(), |row| {
-                row.cursor_pointer().hover(move |style| style.bg(wash))
+                row.hover(move |style| style.bg(wash))
+            })
+            .when(look.is_pressed_to_open(), |row| {
+                row.cursor_pointer()
+                    .track_focus(&focus)
+                    .tab_stop(true)
+                    .no_pointer_focus()
             })
             .when(look == RowLook::Carried, |row| {
                 row.w(px(CARRIED_WIDTH)).m_0()
             })
             .child(picture(self.picture).opacity(opacity))
             .child(label(self.title, self.note, look.note_ink(&palette)).opacity(opacity))
+            .children(self.mark)
             .when(shows_trailing, |row| row.child(cluster(self.trailing)))
-            .when(self.is_marked, |row| row.child(DropLine::above_a_row()));
+            .when(self.is_marked, |row| row.child(DropLine::above_a_row()))
+            .children(ring);
         look.dress(row, &palette)
             .when(self.is_dragged, |row| row.opacity(DRAGGED))
     }

@@ -1,4 +1,3 @@
-use super::RowChildren;
 use crate::arrow_details::{RunState, StatusGlyph};
 use crate::domain::ArrowEntry;
 use crate::library::placement::DropTarget;
@@ -9,14 +8,21 @@ const REPOSITORY_SEGMENT: usize = 2;
 #[derive(Clone, Debug, PartialEq)]
 pub struct ArrowRow {
     pub entry: ArrowEntry,
-    pub depth: usize,
     pub folder: Option<String>,
     pub app: Option<String>,
     pub type_label: Option<String>,
-    pub children: RowChildren,
+    pub extensions: Vec<ArrowRow>,
+    pub is_folded: bool,
 }
 
 impl ArrowRow {
+    pub fn rows(&self) -> usize {
+        match self.is_folded {
+            true => 1,
+            false => 1 + self.extensions.len(),
+        }
+    }
+
     pub fn is_draggable(&self) -> bool {
         self.app.is_none()
     }
@@ -61,11 +67,11 @@ mod tests {
     fn row(namespace: &str) -> ArrowRow {
         ArrowRow {
             entry: entry(namespace, "Name"),
-            depth: 0,
             folder: None,
             app: None,
             type_label: None,
-            children: RowChildren::None,
+            extensions: Vec::new(),
+            is_folded: false,
         }
     }
 
@@ -85,6 +91,16 @@ mod tests {
         ] {
             assert_eq!(row.second_line(), expected);
         }
+    }
+
+    #[test]
+    fn a_folded_row_counts_alone() {
+        let app = |is_folded| ArrowRow {
+            extensions: vec![row("x"), row("y")],
+            is_folded,
+            ..row("app")
+        };
+        assert_eq!([app(false), app(true)].map(|row| row.rows()), [3, 1]);
     }
 
     #[test]

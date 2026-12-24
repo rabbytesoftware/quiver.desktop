@@ -22,10 +22,24 @@ pub fn open_menu(
     window: &mut Window,
     cx: &mut App,
 ) {
+    let on_close = |picked: Option<usize>, window: &mut Window, cx: &mut App| {
+        if let Some(line) = picked {
+            on_pick(line, window, cx);
+        }
+    };
+    open_menu_until_closed(lines, on_close, window, cx);
+}
+
+pub fn open_menu_until_closed(
+    lines: Vec<MenuLine>,
+    on_close: impl FnOnce(Option<usize>, &mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) {
     let Some(menu) = cx.try_global::<InstalledMenu>() else {
         log::warn!("no system menu is installed, so none was opened");
-        return;
+        return on_close(None, window, cx);
     };
     let menu = menu.0.clone();
-    menu.open(lines, Box::new(on_pick), window, cx);
+    menu.open(lines, Box::new(on_close), window, cx);
 }

@@ -1,28 +1,36 @@
 mod footer;
 mod header;
+mod library;
+mod menus;
 mod parts;
+#[cfg(test)]
+mod testing;
+mod tree;
 
 use std::time::Duration;
 
 use gpui::prelude::*;
-use gpui::{
-    div, App, Context, Entity, Render, Subscription, Task, UniformListScrollHandle, Window,
-};
+use gpui::{div, App, Context, Entity, Render, Subscription, Task, Window};
 use quiver_state::search::{
     commit_target, needs_namespace_lookup, resolve_namespace, submit_action, CommitTarget,
     NamespaceTarget, SubmitAction, TargetKind,
 };
 use quiver_ui::{ActiveQuiver, InputEvent, InputState};
 
-use crate::bridge::{observe_store, spawn_action};
+use self::library::Library;
+use self::menus::MenuSubject;
+use self::tree::FolderNaming;
+use crate::bridge::{follow_store, observe_store, spawn_action};
 use crate::model::{AppModel, Route};
+use crate::views::menus::AsksForMenu;
 
 pub struct Sidebar {
     pub(super) app: Entity<AppModel>,
     pub(super) search: Entity<InputState>,
-    pub(super) list_scroll: UniformListScrollHandle,
-    /// A native row menu is up.
-    pub(super) menu_busy: bool,
+    library: Library,
+    naming: Option<FolderNaming>,
+    menu_open_on: Option<MenuSubject>,
+    reading_menu: Option<Task<()>>,
     debounce: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
@@ -35,8 +43,8 @@ impl Sidebar {
     ) -> Self {
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search Arrows"));
         let services = app.read(cx).services.clone();
-        observe_store(cx, services.arrows.store());
-        observe_store(cx, services.library.store());
+        follow_store(cx, services.arrows.store(), Self::read_library);
+        follow_store(cx, services.library.store(), Self::read_library);
         observe_store(cx, services.status.store());
         observe_store(cx, services.connections.store());
         let core_versions = app.read(cx).core_versions.clone();
@@ -45,17 +53,20 @@ impl Sidebar {
             cx.observe_in(&app, window, Self::route_changed),
             cx.subscribe_in(&search, window, Self::search_event),
         ];
+        let mut library = Library::default();
+        library.read(app.read(cx));
         Self {
             app,
             search,
-            list_scroll: UniformListScrollHandle::new(),
-            menu_busy: false,
+            library,
+            naming: None,
+            menu_open_on: None,
+            reading_menu: None,
             debounce: None,
             _subscriptions: subscriptions,
         }
     }
 
-    /// The URL is the source of truth for a results page: keep the field in step with it.
     fn route_changed(
         &mut self,
         app: Entity<AppModel>,
@@ -67,6 +78,9 @@ impl Sidebar {
                 self.search
                     .update(cx, |input, cx| input.set_value(query, window, cx));
             }
+        }
+        if self.library.is_out_of_date(self.app.read(cx)) {
+            self.read_library(cx);
         }
         cx.notify();
     }
@@ -96,7 +110,6 @@ impl Sidebar {
         });
     }
 
-    /// What Enter does once the lookup (if any) has answered.
     fn submit(
         &mut self,
         text: &str,
@@ -136,9 +149,6 @@ impl Sidebar {
         let text = input.read(cx).value().to_string();
         match event {
             InputEvent::Change => {
-                // A line break is not part of a query: Enter in this single-line field propagates, and the
-                // keystroke's text ("\n") is then inserted after PressEnter has run. Debouncing a search for
-                // that edit replaced the page Enter had just opened with results for "<draft>\n".
                 if text.ends_with(['\n', '\r']) {
                     return;
                 }
@@ -161,8 +171,6 @@ impl Sidebar {
                     self.submit(&text, None, cx);
                     return;
                 }
-                // Enter on something namespace-shaped goes there if it exists. A daemon that does not
-                // answer reads as "nothing there": the draft is searched for instead.
                 let (api, handle) = {
                     let app = self.app.read(cx);
                     (app.services.api.clone(), app.handle().clone())
@@ -188,15 +196,19 @@ impl Render for Sidebar {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let ink = cx.quiver().palette.sidebar_foreground;
+        let view = cx.entity();
         div()
             .size_full()
             .flex()
             .flex_col()
             .overflow_hidden()
             .text_color(ink)
+            .on_menu(move |window, cx| {
+                view.update(cx, |sidebar, cx| sidebar.open_sidebar_menu(window, cx));
+            })
             .child(header::header(self, cx))
             .child(parts::search_and_tabs(self, cx))
-            .child(parts::arrow_list(self, window, cx))
+            .child(tree::tree(self, window, cx))
             .child(footer::footer(self, cx))
     }
 }
