@@ -1,12 +1,14 @@
 use std::ptr;
 
-use windows::core::{w, Result};
+use windows::core::{w, Error, Result};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindowLongPtrW, SetWindowLongPtrW,
     GWLP_USERDATA, GWLP_WNDPROC, WINDOW_EX_STYLE, WINDOW_LONG_PTR_INDEX, WM_SETTINGCHANGE,
     WS_POPUP,
 };
+
+const NOT_SET: isize = 0;
 
 type Act = Box<dyn Fn()>;
 type Procedure = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT;
@@ -23,18 +25,26 @@ impl ListeningWindow {
         let handle = never_shown()?;
         set(handle, GWLP_USERDATA, ptr::from_ref::<Act>(&act) as isize);
         let procedure: Procedure = hear;
-        Ok(Self {
+        let window = Self {
             handle,
             own_procedure: set(handle, GWLP_WNDPROC, procedure as usize as isize),
             _act: act,
-        })
+        };
+        if window.own_procedure == NOT_SET {
+            return Err(Error::from_win32());
+        }
+        Ok(window)
     }
 }
 
 impl Drop for ListeningWindow {
     fn drop(&mut self) {
-        set(self.handle, GWLP_WNDPROC, self.own_procedure);
-        let _nothing_left_to_do = unsafe { DestroyWindow(self.handle) };
+        if self.own_procedure != NOT_SET {
+            set(self.handle, GWLP_WNDPROC, self.own_procedure);
+        }
+        if let Err(error) = unsafe { DestroyWindow(self.handle) } {
+            log::warn!("the window that hears of settings stays: {error}");
+        }
     }
 }
 

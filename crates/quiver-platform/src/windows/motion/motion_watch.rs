@@ -1,7 +1,7 @@
 use std::sync::mpsc::{sync_channel, SyncSender};
 use std::thread::{self, JoinHandle};
 
-use windows::core::Result as Answer;
+use windows::core::{Error as LastError, Result as Answer};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, GetMessageW, GetWindowThreadProcessId, PostThreadMessageW, MSG, WM_QUIT,
@@ -11,6 +11,9 @@ use super::animations::wanted_now;
 use super::listening_window::ListeningWindow;
 use crate::motion::MotionPreference;
 use crate::{Error, Result};
+
+const ENDED: i32 = 0;
+const BROKEN: i32 = -1;
 
 #[derive(Debug)]
 pub struct MotionWatch {
@@ -37,8 +40,12 @@ impl MotionWatch {
 impl Drop for MotionWatch {
     fn drop(&mut self) {
         let end = unsafe { PostThreadMessageW(self.listening, WM_QUIT, WPARAM(0), LPARAM(0)) };
-        if let (Ok(()), Some(thread)) = (end, self.thread.take()) {
-            thread.join().ok();
+        if let Err(error) = end {
+            return log::warn!("{}", failed(error));
+        }
+        let ended = self.thread.take().map(JoinHandle::join);
+        if let Some(Err(_)) = ended {
+            log::warn!("the thread that hears of settings ended in a panic");
         }
     }
 }
@@ -58,8 +65,12 @@ fn listen(
         return;
     }
     let mut message = MSG::default();
-    while unsafe { GetMessageW(&mut message, None, 0, 0) }.0 > 0 {
-        unsafe { DispatchMessageW(&message) };
+    loop {
+        match unsafe { GetMessageW(&mut message, None, 0, 0) }.0 {
+            ENDED => return,
+            BROKEN => return log::warn!("{}", failed(LastError::from_win32())),
+            _ => unsafe { DispatchMessageW(&message) },
+        };
     }
 }
 
@@ -71,9 +82,21 @@ fn failed(error: impl std::fmt::Display) -> Error {
 mod tests {
     use std::sync::mpsc::channel;
 
-    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SendMessageW, WM_SETTINGCHANGE};
+    use windows::core::w;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, SendMessageW, WM_SETTINGCHANGE};
 
     use super::*;
+
+    fn next_after(window: Option<HWND>) -> Option<HWND> {
+        unsafe { FindWindowExW(None, window, w!("STATIC"), w!("Quiver")) }.ok()
+    }
+
+    fn window_of(thread: u32) -> HWND {
+        std::iter::successors(next_after(None), |window| next_after(Some(*window)))
+            .find(|window| unsafe { GetWindowThreadProcessId(*window, None) } == thread)
+            .unwrap()
+    }
 
     #[test]
     fn the_setting_is_told_at_once_and_at_each_change_as_long_as_somebody_listens() {
@@ -82,9 +105,8 @@ mod tests {
         let watch = watch.unwrap();
         let now = wanted_now().unwrap();
         assert_eq!(tells.recv(), Ok(now));
-        let window =
-            unsafe { FindWindowW(windows::core::w!("STATIC"), windows::core::w!("Quiver")) };
-        unsafe { SendMessageW(window.unwrap(), WM_SETTINGCHANGE, None, None) };
+        let window = window_of(watch.listening);
+        unsafe { SendMessageW(window, WM_SETTINGCHANGE, None, None) };
         assert_eq!(tells.recv(), Ok(now));
         drop(watch);
         assert!(tells.recv().is_err());
