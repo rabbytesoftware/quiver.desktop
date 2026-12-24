@@ -13,6 +13,7 @@ pub mod old_page;
 pub mod page;
 pub mod platform;
 pub mod reading;
+pub mod readme;
 pub mod removal;
 pub mod run_failure;
 pub mod settings_dialog;
