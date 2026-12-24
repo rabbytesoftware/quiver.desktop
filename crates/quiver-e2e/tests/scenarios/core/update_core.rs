@@ -17,6 +17,8 @@ async fn update_from_the_arrow_page_swaps_the_daemon_and_the_app_stays_up() {
     let (v1, v2) = (s.tags[0].clone(), s.tags[1].clone());
     open_engine(&mut s.app).await;
     value(&mut s.app, "installed", &v1).await;
+    value(&mut s.app, "available", NOT_CHECKED).await;
+    s.app.click("settings.core.check").await;
     value(&mut s.app, "available", UP_TO_DATE).await;
     assert!(s.app.find("settings.core.update").await.is_none());
     assert!(s.app.node("settings.core.check").await.enabled);
@@ -41,6 +43,7 @@ async fn update_from_the_arrow_page_swaps_the_daemon_and_the_app_stays_up() {
     assert!(s.upstream.hits(&format!("{served}/checksums.txt")) >= 1);
     open_engine(&mut s.app).await;
     value(&mut s.app, "installed", &v2).await;
+    s.app.click("settings.core.check").await;
     value(&mut s.app, "available", UP_TO_DATE).await;
     s.app.shot("05-settings-after-swap").await;
 }

@@ -12,6 +12,7 @@ use crate::support::procs::pgrep;
 pub use run::Run;
 pub use setup::Setup;
 
+pub const NOT_CHECKED: &str = "Unknown";
 pub const UP_TO_DATE: &str = "Up to date";
 
 pub fn daemons() -> Vec<u32> {
