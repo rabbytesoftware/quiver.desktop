@@ -30,3 +30,7 @@ J18, for the day page and windows are both merged: they both change `SystemAlert
 
 ## 19:00Z
 J19. A fault found by the end-to-end session: a card whose banner can't be loaded shows its name twice, once in the drawn stand-in and once as the title of the banner (quiver-ui/src/tiles/tile_art.rs). Its mend and test are in b6c4d3b6 on claude/atlantis-e2e. Take it over with J10, which changes the same file, if it isn't right here already.
+
+## 19:05Z
+At 79092683 `crates/quiver-ui/src/tiles/` holds 16 source files (filling.rs is new). The limit is 15, and `cargo xtask check-layout` does not count it, so it stays green.
+Right: at most 15, for example by moving the shared box and the arrow's mark into a folder named after what they draw (flying/ is not it, since tile_art.rs and large_art.rs use them too).
