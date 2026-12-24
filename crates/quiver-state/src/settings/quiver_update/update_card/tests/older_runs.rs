@@ -63,30 +63,50 @@ fn a_run_is_over_with_its_job_when_the_row_was_installed_later() {
 }
 
 #[test]
-fn a_run_first_read_after_the_click_is_the_older_one() {
+fn only_a_run_from_before_the_click_is_the_older_one() {
     let sent = Ok(StartAnswer::Sent);
-    let question = Err(Error::Replaced {
+    let replaced = Err(Error::Replaced {
         namespace: ROW.into(),
     });
-    for (answer, state, is_told) in [
-        (&sent, ArrowState::Ready, false),
-        (&sent, ArrowState::Updating, true),
-        (&question, ArrowState::Ready, true),
+    for (answer, is_asked_before, is_known, is_told) in [
+        (&sent, true, false, false),
+        (&sent, false, true, false),
+        (&sent, false, false, true),
+        (&replaced, true, true, true),
     ] {
-        for is_read_first in [true, false] {
+        let mut card = shown_card();
+        let before = card.reads.begin();
+        let run = || Some(failed_run("1"));
+        card.entry.as_mut().unwrap().last_return = run().filter(|_| is_known);
+        card.begin_update();
+        let number = match is_asked_before {
+            true => before,
+            false => card.reads.begin(),
+        };
+        card.answered(answer);
+        card.read(number, Some(detail("a1", run())));
+        card.read_anew(detail("a1", run()));
+        assert_eq!(
+            problem(&card).is_some(),
+            is_told,
+            "{is_asked_before} {is_known}"
+        );
+    }
+}
+
+#[test]
+fn a_newer_job_ends_the_run_of_an_older_one_also_when_it_made_none() {
+    for (last, wanted) in [("1", None), ("2", Some("exit 1".to_owned()))] {
+        for is_read_before in [true, false] {
             let mut card = shown_card();
-            card.begin_update();
-            let read = |card: &mut UpdateCard| {
+            card.hears(vec![]);
+            if is_read_before {
                 card.read_anew(detail("a1", Some(failed_run("1"))));
-            };
-            if is_read_first && state == ArrowState::Ready {
-                read(&mut card);
             }
-            card.answered(answer);
-            card.show(entry(state, "v1"));
-            card.show(entry(ArrowState::Ready, "v1"));
-            read(&mut card);
-            assert_eq!(problem(&card).is_some(), is_told, "{answer:?} {state:?}");
+            card.hears(vec![failed_job(2)]);
+            card.read_anew(detail("a1", Some(failed_run(last))));
+            card.hears(vec![]);
+            assert_eq!(problem(&card), wanted, "{last} {is_read_before}");
         }
     }
 }

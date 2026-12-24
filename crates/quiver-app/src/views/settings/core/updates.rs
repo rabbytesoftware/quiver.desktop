@@ -275,7 +275,11 @@ fn tell(
     answer: Result<StartAnswer>,
     cx: &mut App,
 ) {
-    let Some(settings) = settings.upgrade() else {
+    let settings = settings.upgrade().filter(|settings| {
+        let card = settings.read(cx).updates.card(part);
+        card.is_for(&asked.request.namespace)
+    });
+    let Some(settings) = settings else {
         return app.update(cx, |model, cx| starting::finish(model, asked, answer, cx));
     };
     settings.update(cx, |settings, cx| {
@@ -287,7 +291,7 @@ fn tell(
 mod tests {
     use gpui::TestAppContext;
     use quiver_state::consent::ConsentQuestion;
-    use quiver_state::core_api::Method;
+    use quiver_state::core_api::{ApiError, Method};
     use quiver_state::settings::SettingsTab;
     use quiver_state::Error;
 
@@ -401,6 +405,22 @@ mod tests {
             settings.update_answered(CORE, asked(), Ok(StartAnswer::UpToDate), cx);
             assert_eq!(settings.updates.card(CORE), &sent_card());
         });
+    }
+
+    #[gpui::test]
+    fn an_answer_for_a_row_that_is_not_shown_any_more_is_told_elsewhere(cx: &mut TestAppContext) {
+        let (app, _core) = with_two_versions(cx);
+        let settings = core_settings(app.clone(), cx);
+        let before = settings.read_with(cx, |settings, _| settings.updates.clone());
+        let asked = Asked {
+            request: StartRequest::new("local", &nightly(), Action::Update),
+            from: AskedFrom::Page(engine_page()),
+        };
+        let shown = settings.downgrade();
+        let refused = Error::Api(ApiError::new("no room left", 422));
+        cx.update(|cx| tell(&app, &shown, CORE, asked, Err(refused), cx));
+        settings.read_with(cx, |settings, _| assert_eq!(settings.updates, before));
+        assert!(app.read_with(cx, |model, _| model.toast()).is_some());
     }
 
     #[gpui::test]

@@ -7,6 +7,7 @@ use crate::domain::{
 };
 use crate::library::fixtures::plain;
 
+mod newer_jobs;
 mod older_runs;
 
 fn failure() -> ActionFailure {
@@ -172,7 +173,7 @@ fn a_check_forgets_what_failed_and_an_update_hides_it() {
     checking.begin_check();
     let sent = UpdateCard {
         is_update_sent: true,
-        was_unread_at_click: true,
+        click: Some(Click::default()),
         ..failed
     };
     assert_eq!(updating, sent);
@@ -226,14 +227,39 @@ fn an_older_failure_is_over_only_when_an_update_has_begun_or_told_something_else
 }
 
 #[test]
-fn a_row_that_could_not_be_read_is_asked_for_again() {
-    let mut card = UpdateCard::default();
-    let ready = || entry(ArrowState::Ready, "nightly-latest");
-    assert!(card.show(ready()).is_some());
-    assert!(card.show(ready()).is_none());
+fn a_row_that_could_not_be_read_is_asked_for_again_only_when_it_changes() {
+    let mut card = shown_card();
     let number = card.reads.begin();
     card.read(number, None);
-    assert!(card.show(ready()).is_some());
+    for (version, is_asked) in [("v1", false), ("v1", false), ("v2", true)] {
+        let asked = card.show(entry(ArrowState::Ready, version));
+        assert_eq!(asked.is_some(), is_asked, "{version}");
+    }
+}
+
+#[test]
+fn a_card_begins_anew_with_another_row_of_the_part() {
+    let mut card = shown_card();
+    card.hears(vec![failed_job(1)]);
+    card.read_anew(detail("a1", Some(failed_run("1"))));
+    card.update_error = Some(failure());
+    let older = card.reads.begin();
+    let other = ArrowEntry {
+        version: "v1".into(),
+        ..plain("github.com/acme/app@v2")
+    };
+    assert_eq!(
+        card.show(Some(other.clone())),
+        Some(other.namespace.clone())
+    );
+    let mut wanted = UpdateCard {
+        reads: card.reads.of_another_visit(),
+        ..UpdateCard::default()
+    };
+    wanted.show(Some(other));
+    assert_eq!(card, wanted);
+    assert!(card.is_for("github.com/acme/app@v2") && !card.is_for(ROW));
+    assert!(card.reads.begin() > older);
 }
 
 #[test]
@@ -267,28 +293,10 @@ fn the_errors_go_when_the_row_updates_or_has_another_version() {
         (ArrowState::Updating, "v1", false),
         (ArrowState::Ready, "v2", false),
     ] {
-        let mut card = card_with_errors();
-        card.show(entry(ArrowState::Ready, "v1"));
-        assert!(has_errors(&card));
+        let mut card = shown_card();
+        card.update_error = Some(failure());
         card.show(entry(state, version));
         assert_eq!(has_errors(&card), is_kept, "{state:?} {version}");
-    }
-}
-
-#[test]
-fn the_errors_go_with_a_newer_job_of_the_row_and_of_no_other() {
-    for (jobs, is_kept) in [
-        (vec![job(1, ROW)], true),
-        (vec![job(1, ROW), job(2, "github.com/acme/other@v1")], true),
-        (vec![job(1, ROW), job(2, ROW)], false),
-        (vec![], true),
-    ] {
-        let mut card = card_with_errors();
-        card.show(entry(ArrowState::Ready, "v1"));
-        card.hears(vec![job(1, ROW)]);
-        card.update_error = Some(failure());
-        card.hears(jobs.clone());
-        assert_eq!(has_errors(&card), is_kept, "{jobs:?}");
     }
 }
 
@@ -403,34 +411,4 @@ fn another_version_ends_the_errors_whatever_came_between() {
             assert_eq!(has_errors(&card), is_kept, "{what} {version}");
         }
     }
-}
-
-#[test]
-fn an_answer_that_was_lost_says_nothing_once_the_job_is_there() {
-    let changed = || Error::HostChanged.to_string();
-    let checksum = || "wrong checksum".to_owned();
-    for (before, after, wanted) in [
-        (vec![], vec![], changed()),
-        (vec![job(1, ROW)], vec![failed_job(1)], checksum()),
-        (vec![failed_job(1)], vec![failed_job(1)], checksum()),
-        (vec![], vec![failed_job(1)], checksum()),
-    ] {
-        let mut card = shown_card();
-        card.read_anew(detail("a1", None));
-        card.hears(vec![]);
-        card.begin_update();
-        card.hears(before.clone());
-        card.answered(&Err(Error::HostChanged));
-        card.hears(after.clone());
-        assert_eq!(problem(&card), Some(wanted), "{before:?} {after:?}");
-    }
-}
-
-#[test]
-fn a_queue_that_is_read_late_ends_no_answer() {
-    let mut card = shown_card();
-    card.update_error = Some(failure());
-    card.hear(None, &BTreeSet::new(), |_| None, &Translator::default());
-    card.hears(vec![failed_job(1)]);
-    assert_eq!(problem(&card), Some("nope".into()));
 }

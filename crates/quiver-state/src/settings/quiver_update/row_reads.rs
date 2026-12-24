@@ -1,8 +1,10 @@
+mod click;
 mod read_row;
 
 use super::FailedUpdate;
 use crate::domain::LastReturn;
 
+pub use click::Click;
 pub use read_row::ReadRow;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -12,7 +14,9 @@ pub struct RowReads {
     has_failed: bool,
     at_failure: Option<(String, String)>,
     run_that_is_over: Option<LastReturn>,
-    is_next_run_over: bool,
+    read_as: u64,
+    click: Option<Click>,
+    newest_job: Option<String>,
 }
 
 impl RowReads {
@@ -61,48 +65,67 @@ impl RowReads {
                 false => Some((failed.job.clone(), commit)),
             };
         }
-        self.end_older_run(&row);
+        self.end_run_before_a_move(&row);
         self.row = Some(row);
+        self.read_as = self.newest;
         self.end_run_of(failed);
+        self.end_run_before_the_click();
     }
 
-    pub fn end_run(&mut self) {
-        match &self.row {
-            Some(row) => self.run_that_is_over = row.last_run.clone(),
-            None => self.is_next_run_over = true,
+    pub fn click(
+        &self,
+        known: Option<&LastReturn>,
+    ) -> Click {
+        Click {
+            newest_read: self.newest,
+            known_run: known.and_then(|run| run.execution_id.clone()),
         }
     }
 
-    pub fn expect_a_run(&mut self) {
-        self.is_next_run_over = false;
+    pub fn end_runs_before(
+        &mut self,
+        click: Click,
+    ) {
+        self.click = Some(click);
+        self.end_run_before_the_click();
     }
 
-    pub fn expect_the_run_of(
+    pub fn end_runs_but_that_of(
         &mut self,
         job: &str,
     ) {
-        self.expect_a_run();
-        let over = self.run_that_is_over.take();
-        self.run_that_is_over = over.filter(|run| !run.is_of(job));
+        self.newest_job = Some(job.to_owned());
     }
 
     pub fn is_over(
         &self,
         run: &LastReturn,
     ) -> bool {
-        self.run_that_is_over.as_ref() == Some(run)
+        let is_of_an_older_job = self.newest_job.as_ref().is_some_and(|job| !run.is_of(job));
+        is_of_an_older_job || self.run_that_is_over.as_ref() == Some(run)
     }
 
-    fn end_older_run(
+    fn last_run(&self) -> Option<&LastReturn> {
+        self.row.as_ref()?.last_run.as_ref()
+    }
+
+    fn end_run_before_a_move(
         &mut self,
         row: &ReadRow,
     ) {
-        if std::mem::take(&mut self.is_next_run_over) {
-            self.run_that_is_over = row.last_run.clone();
-        }
         let before = self.row.as_ref();
-        if let Some(before) = before.filter(|before| row.has_moved_from(&before.commit)) {
-            self.run_that_is_over = before.last_run.clone();
+        let left = before.filter(|before| row.has_moved_from(&before.commit));
+        if let Some(run) = left.and_then(|before| before.last_run.as_ref()) {
+            self.run_that_is_over = Some(run.clone());
+        }
+    }
+
+    fn end_run_before_the_click(&mut self) {
+        let (Some(click), Some(run)) = (&self.click, self.last_run()) else {
+            return;
+        };
+        if click.is_after(run, self.read_as) {
+            self.run_that_is_over = Some(run.clone());
         }
     }
 
@@ -113,8 +136,7 @@ impl RowReads {
         let Some(failed) = failed.filter(|failed| self.was_updated_since(failed)) else {
             return;
         };
-        let run = self.row.as_ref().and_then(|row| row.last_run.as_ref());
-        if let Some(run) = run.filter(|run| run.is_of(&failed.job)) {
+        if let Some(run) = self.last_run().filter(|run| run.is_of(&failed.job)) {
             self.run_that_is_over = Some(run.clone());
         }
     }

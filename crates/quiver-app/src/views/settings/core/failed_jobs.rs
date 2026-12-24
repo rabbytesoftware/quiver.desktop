@@ -90,7 +90,7 @@ mod tests {
             verb: DownloadVerb::Update,
             target_ref: "v99".into(),
             stage: *stage,
-            queued_at: (*id).into(),
+            queued_at: format!("2026-12-24T10:0{id}:00Z"),
             failure: (*stage == DownloadStage::Failed).then(|| DownloadFailure {
                 code: "checksum_mismatch".into(),
                 message: WRONG.into(),
@@ -276,11 +276,19 @@ mod tests {
         })
         .await;
         install_a_build(&core, &stable(), "b2");
+        let last = settings.update(cx, |settings, _| {
+            settings.updates.card_mut(CORE).reads.begin()
+        });
         app.read_with(cx, |app, _| {
             app.services
                 .status
                 .set_status(ConnectionStatus::Disconnected);
             app.services.status.set_status(ConnectionStatus::Ready);
+        });
+        cx.run_until_parked();
+        settings.read_with(cx, |settings, _| {
+            let reads = &settings.updates.card(CORE).reads;
+            assert!(!reads.is_newest(last), "the row is asked for again");
         });
         wait_for(&settings, cx, |it| commit_of(it).as_deref() == Some("b2")).await;
     }
