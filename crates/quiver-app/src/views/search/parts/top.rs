@@ -31,19 +31,24 @@ pub(in crate::views::search) fn top(
             .text_color(cx.quiver().palette.muted_foreground)
             .child(words)
     });
-    let sorts = model
-        .sortable
-        .then(|| SORT_KEYS.map(|key| sort_button(view, key, cx)));
+    let sorts = model.sortable.then(|| {
+        div()
+            .flex()
+            .flex_none()
+            .ml_auto()
+            .gap(px(GAP))
+            .children(SORT_KEYS.map(|key| sort_button(view, key, cx)))
+    });
     div()
         .relative()
         .flex()
+        .flex_wrap()
         .items_center()
-        .gap(px(GAP))
+        .gap_x(px(GAP))
         .min_h(px(HEIGHT))
         .child(div().flex_none().child(caption(&count, cx)))
         .children(status)
-        .child(div().flex_1())
-        .children(sorts.into_iter().flatten())
+        .children(sorts)
         .child(probe("search.count", Kind::Text, count, true, ""))
 }
 
@@ -81,7 +86,7 @@ pub(in crate::views::search) fn sources(
 
 #[cfg(test)]
 mod tests {
-    use gpui::TestAppContext;
+    use gpui::{px, size, TestAppContext};
     use quiver_state::search::{SearchPath, SortKey};
 
     use crate::views::search::tests::show;
@@ -98,6 +103,26 @@ mod tests {
         ] {
             click(window, button);
             assert_eq!(view.read_with(window, |view, _| view.sort), sort);
+        }
+    }
+
+    #[gpui::test]
+    fn the_sorts_stay_together_and_inside_a_narrow_page(cx: &mut TestAppContext) {
+        const SORTS: [&str; 3] = [
+            "search.sort.relevance",
+            "search.sort.name",
+            "search.sort.stars",
+        ];
+        let app = app_of_the_boards(cx);
+        let (_, window) = show(&app, SearchPath::everything("server"), cx);
+        for width in [1440.0, 800.0, 506.0] {
+            window.simulate_resize(size(px(width), px(600.0)));
+            window.run_until_parked();
+            let sorts = SORTS.map(|id| window.debug_bounds(id).expect(id));
+            for (sort, id) in sorts.iter().zip(SORTS) {
+                assert!(sort.right() <= px(width), "{width} {id}");
+                assert_eq!(sort.top(), sorts[0].top(), "{width} {id}");
+            }
         }
     }
 
