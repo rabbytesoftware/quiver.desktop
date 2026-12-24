@@ -4,7 +4,7 @@ use quiver_state::core_api::{FakeCoreApi, Method};
 use quiver_state::settings::{ConfigView, QuiverPart, SettingsTab};
 use serde_json::{json, Value};
 
-use super::core::testing::{failure, SentPatches};
+use super::core::testing::failure;
 use super::core::CoreSettings;
 use super::SettingsView;
 use crate::demo::settings as demo;
@@ -14,9 +14,9 @@ use crate::views::showing::click;
 use crate::views::starting::testing::{core_app, wait_for};
 use crate::window::testing::rooted;
 
-const CONFIG: &str = "/v0/config";
-const WIDTH: f32 = 1440.0;
-const HEIGHT: f32 = 3200.0;
+pub(super) const CONFIG: &str = "/v0/config";
+pub(super) const WIDTH: f32 = 1440.0;
+pub(super) const HEIGHT: f32 = 3200.0;
 
 pub(super) struct OpenSettings<'a> {
     pub app: Entity<AppModel>,
@@ -25,10 +25,10 @@ pub(super) struct OpenSettings<'a> {
     pub api: FakeCoreApi,
     pub menu: MenuInHand,
     pub window: &'a mut VisualTestContext,
-    sent: SentPatches,
+    sent: usize,
 }
 
-fn envelope(config: &ConfigView) -> Value {
+pub(super) fn envelope(config: &ConfigView) -> Value {
     json!({
         "running": config.running,
         "configured": config.configured,
@@ -52,15 +52,18 @@ impl<'a> OpenSettings<'a> {
         cx: &'a mut TestAppContext,
     ) -> Self {
         api.route(Method::Get, CONFIG, envelope(&demo::config()));
+        api.route(
+            Method::Patch,
+            CONFIG,
+            json!({"applied": [], "rejected": []}),
+        );
         let menu = cx.update(MenuInHand::install);
         app.update(cx, |app, cx| app.navigate(Route::Settings { tab }, cx));
         let model = app.clone();
         let (view, window) = rooted(cx, |window, cx| SettingsView::new(model, window, cx));
         window.simulate_resize(size(px(WIDTH), px(HEIGHT)));
         window.run_until_parked();
-        let sent = SentPatches::default();
         let core = view.read_with(window, |view, _| view.core.clone());
-        core.update(window, |core, cx| core.send_through(sent.answering(), cx));
         Self {
             app,
             view,
@@ -68,7 +71,7 @@ impl<'a> OpenSettings<'a> {
             api,
             menu,
             window,
-            sent,
+            sent: 0,
         }
     }
 
@@ -160,18 +163,12 @@ impl<'a> OpenSettings<'a> {
         self.window.simulate_input(text);
     }
 
-    pub fn leave(self) -> SentPatches {
-        self.window.update(|window, _| window.remove_window());
-        drop((self.view, self.core));
-        self.window.run_until_parked();
-        self.sent
-    }
-
     pub async fn sent(&mut self) -> Value {
-        let patch = self.sent.next().await;
+        self.sent += 1;
+        self.api.wait_calls(Method::Patch, CONFIG, self.sent).await;
         wait_for(&self.core, self.window, |core| !core.engine.loading).await;
         self.window.run_until_parked();
-        patch
+        self.api.bodies(Method::Patch, CONFIG).pop().unwrap()
     }
 
     pub fn app<T>(

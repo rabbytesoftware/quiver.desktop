@@ -1,3 +1,6 @@
+mod leaving;
+mod settings_in_the_shell;
+
 use gpui::TestAppContext;
 use quiver_state::core_api::Method;
 use quiver_state::settings::preferences::load_locale;

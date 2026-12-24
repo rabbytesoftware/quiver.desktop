@@ -20,6 +20,11 @@ impl AppShell {
     pub(crate) fn sidebar(&self) -> Entity<Sidebar> {
         self.sidebar.clone()
     }
+
+    pub(crate) fn shown<V: 'static>(&self) -> Option<Entity<V>> {
+        let (_, page) = self.page.as_ref()?;
+        page.clone().downcast().ok()
+    }
 }
 
 pub(super) fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {

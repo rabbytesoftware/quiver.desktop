@@ -1,11 +1,8 @@
-//! The Engine tab's calls to Core: read `GET /v0/config`, patch it, read and set up `PATH`. Decisions on
-//! what the answers mean are in `engine` / `path`; this only moves them (port of `engine-api.ts`,
-//! `path-api.ts` and the engine store's load/patch).
-
 use serde_json::Value;
 
-use super::engine::{parse_patch_response, ConfigView, PatchResult};
+use super::engine::parse_patch_response;
 use super::path::PathStatus;
+use super::{ConfigView, PatchResult};
 use crate::arrow_details::invoke::ActionFailure;
 use crate::core_api::{CoreApi, CoreApiExt, Method};
 use crate::dto::path::{to_path_status, PathStatusDto};
@@ -19,8 +16,6 @@ pub async fn load_config(api: &dyn CoreApi) -> Result<ConfigView, String> {
     ConfigView::from_json(&value).ok_or_else(|| "the daemon sent an unreadable config".to_owned())
 }
 
-/// Core answers a fully rejected patch with a 422 whose body still carries the per-key reasons, so this
-/// reads the raw envelope instead of going through the usual "non-2xx is an error" rule.
 pub async fn patch_config(
     raw: &dyn RawFetch,
     patch: &Value,
@@ -76,7 +71,6 @@ pub async fn load_path(api: &dyn CoreApi) -> Result<PathStatus, ActionFailure> {
     )
 }
 
-/// Only ever called from an explicit user action: Core never edits `PATH` on its own.
 pub async fn setup_path(api: &dyn CoreApi) -> Result<PathStatus, ActionFailure> {
     path_status(
         api.send(Method::Post, PATH_PATH, None)

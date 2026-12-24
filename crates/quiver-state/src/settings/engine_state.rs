@@ -1,7 +1,7 @@
 mod patch_round;
 
 use self::patch_round::PatchRound;
-use super::engine::{ConfigView, PatchResult, Rejection};
+use super::{ConfigView, PatchResult, Rejection};
 
 const PORTS: &str = "netbridge";
 

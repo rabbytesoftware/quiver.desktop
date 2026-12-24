@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::future::pending;
 
 use gpui::TestAppContext;
 use quiver_state::core_api::Method;
@@ -7,10 +7,10 @@ use serde_json::{json, Value};
 
 use crate::demo::settings as demo;
 use crate::views::settings::core::testing::{
-    check_of, failure, stable, update_of, with_two_versions, NeverAnswers,
+    check_of, failure, stable, update_of, with_two_versions,
 };
 use crate::views::settings::core::CoreSettings;
-use crate::views::settings::testing::OpenSettings;
+use crate::views::settings::testing::{OpenSettings, CONFIG};
 use crate::views::starting::testing::wait_for;
 
 const PATH: &str = "/v0/system/path";
@@ -89,32 +89,11 @@ async fn a_port_that_is_no_number_is_not_sent_and_the_field_shows_the_real_one(
 }
 
 #[gpui::test]
-async fn what_was_typed_is_sent_when_the_page_is_left(cx: &mut TestAppContext) {
-    let mut open = OpenSettings::on(SettingsTab::Engine, cx)
-        .with_config()
-        .await;
-    open.type_without_enter("settings.engine.port-end", "7200");
-    let end = json!({"netbridge": {"ephemeral_port_end": 7200}});
-    assert_eq!(open.leave().all().await, [end]);
-}
-
-#[gpui::test]
-async fn what_is_no_value_is_dropped_when_the_page_is_left(cx: &mut TestAppContext) {
-    let mut open = OpenSettings::on(SettingsTab::Engine, cx)
-        .with_config()
-        .await;
-    open.type_without_enter("settings.engine.port-end", "many");
-    assert_eq!(open.leave().all().await, Vec::<Value>::new());
-}
-
-#[gpui::test]
 async fn a_second_field_keeps_its_text_until_it_is_answered(cx: &mut TestAppContext) {
     let mut open = OpenSettings::on(SettingsTab::Engine, cx)
         .with_config()
         .await;
-    open.core.update(open.window, |core, cx| {
-        core.send_through(Arc::new(NeverAnswers), cx);
-    });
+    open.api.route_fn(Method::Patch, CONFIG, |_| pending());
     open.type_into("settings.engine.port-start", "7100");
     open.type_into("settings.engine.port-end", "7200");
     open.core.update(open.window, |core, cx| {

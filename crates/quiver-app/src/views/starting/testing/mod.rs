@@ -13,6 +13,7 @@ use quiver_state::namespace::{bare_namespace, name_in};
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::queries::Host;
 use quiver_state::saved_settings::{in_memory_settings, SavedSettings};
+use quiver_state::settings::ConfigQueues;
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
 use serde_json::json;
@@ -77,6 +78,7 @@ pub fn core_app_saving(
         Arc::new(NoRelease),
         KeychainLimits::default(),
     );
+    wired.core_config = ConfigQueues::new(api.clone(), wired.handle().clone());
     wired.api = api;
     let app = cx.update(|cx| {
         let (mode, backing) = (Mode::Light, Backing::Opaque);

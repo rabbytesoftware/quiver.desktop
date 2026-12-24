@@ -1,13 +1,15 @@
-use gpui::Context;
+use gpui::{App, Context, Entity, WeakEntity};
 use quiver_state::arrow_details::invoke::ActionFailure;
 use quiver_state::domain::QUIVER_CORE_NAMESPACE;
 use quiver_state::queries::arrow::fetch_channels;
-use quiver_state::settings::engine_io::{load_config, load_path, setup_path};
-use quiver_state::settings::ConfigPatches;
+use quiver_state::settings::engine_io::{load_path, setup_path};
+use quiver_state::settings::{answer_of, Patched};
+use quiver_ui::ToastKind;
 use serde_json::Value;
 
 use super::CoreSettings;
 use crate::demo::settings as demo;
+use crate::model::AppModel;
 
 impl CoreSettings {
     pub(super) fn load(
@@ -37,9 +39,9 @@ impl CoreSettings {
         cx: &mut Context<Self>,
     ) {
         self.engine.begin_load();
-        let api = self.app.read(cx).services.api.clone();
+        let asked = self.app.read(cx).services.core_config.read(&self.host);
         self.ask(
-            async move { load_config(api.as_ref()).await },
+            answer_of(asked),
             |settings, config, cx| {
                 settings.engine.loaded(config);
                 settings.engine_changed(cx);
@@ -55,16 +57,31 @@ impl CoreSettings {
         cx: &mut Context<Self>,
     ) {
         self.engine.begin_patch();
-        let asked = self.patches.send(patch);
-        self.ask(
-            ConfigPatches::answer_to(asked),
-            |settings, answer, cx| {
-                settings.engine.patched(answer);
-                settings.engine_changed(cx);
-            },
-            cx,
-        );
+        let (app, settings) = (self.app.clone(), cx.weak_entity());
+        let (model, host) = (app.read(cx), self.host.clone());
+        let asked = model.services.core_config.patch(&host, patch);
+        let answer = model.handle().spawn(answer_of(asked));
+        cx.spawn(async move |_, cx| {
+            let answer = answer.await.unwrap_or_else(|error| Err(error.to_string()));
+            cx.update(|cx| {
+                if app.read(cx).services.host.id() != host {
+                    return log::info!("settings: {host} is left, its answer was {answer:?}");
+                }
+                tell(&app, &settings, answer, cx);
+            })
+            .ok();
+        })
+        .detach();
         cx.notify();
+    }
+
+    fn patch_answered(
+        &mut self,
+        answer: Patched,
+        cx: &mut Context<Self>,
+    ) {
+        self.engine.patched(answer);
+        self.engine_changed(cx);
     }
 
     pub fn load_channels(
@@ -108,5 +125,30 @@ impl CoreSettings {
             cx,
         );
         cx.notify();
+    }
+}
+
+fn tell(
+    app: &Entity<AppModel>,
+    settings: &WeakEntity<CoreSettings>,
+    answer: Patched,
+    cx: &mut App,
+) {
+    if let Some(settings) = settings.upgrade() {
+        return settings.update(cx, |settings, cx| settings.patch_answered(answer, cx));
+    }
+    if let Some(message) = refusal_in(answer) {
+        app.update(cx, |app, cx| app.show_toast(ToastKind::Error, message, cx));
+    }
+}
+
+fn refusal_in(answer: Patched) -> Option<String> {
+    match answer {
+        Ok((result, _)) => result
+            .rejected
+            .into_iter()
+            .next()
+            .map(|first| first.message),
+        Err(message) => Some(message),
     }
 }

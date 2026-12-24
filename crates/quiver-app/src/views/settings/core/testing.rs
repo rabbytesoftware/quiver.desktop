@@ -1,25 +1,15 @@
-mod never_answers;
-mod sent_patches;
-mod takes_patches;
-
-use std::sync::Arc;
-
-use gpui::{App, AppContext, Entity, TestAppContext};
+use gpui::{AppContext, Entity, TestAppContext};
 use quiver_state::arrow_details::invoke::ActionFailure;
 use quiver_state::core_api::{FakeCoreApi, Method};
 use quiver_state::domain::{ArrowState, RuntimeUpdate, QUIVER_CORE_NAMESPACE};
 use quiver_state::namespace::{encode_uri_component, namespace_segment};
 use quiver_state::persistence::ArrowCatalogRecord;
-use quiver_state::settings::{ConfigPatches, QuiverPart};
-use quiver_state::transport::api::RawFetch;
+use quiver_state::settings::QuiverPart;
 use serde_json::json;
 
 use super::CoreSettings;
 use crate::model::AppModel;
 use crate::views::starting::testing::core_app;
-
-pub use never_answers::NeverAnswers;
-pub use sent_patches::SentPatches;
 
 pub const LONG_AGO: &str = "2026-11-01T10:00:00Z";
 pub const TODAY: &str = "2026-12-24T10:00:00Z";
@@ -101,17 +91,4 @@ pub fn core_settings(
     cx: &mut TestAppContext,
 ) -> Entity<CoreSettings> {
     cx.new(|cx| CoreSettings::new(app, cx))
-}
-
-impl CoreSettings {
-    pub fn send_through(
-        &mut self,
-        raw: Arc<dyn RawFetch>,
-        cx: &App,
-    ) {
-        let model = self.app.read(cx);
-        let (host, api) = (model.services.host.clone(), model.services.api.clone());
-        self.patches = ConfigPatches::to_host(host, raw.clone(), api, model.handle());
-        self.raw = raw;
-    }
 }

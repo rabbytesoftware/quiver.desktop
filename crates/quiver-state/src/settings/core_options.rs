@@ -245,7 +245,7 @@ pub fn parse_option(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::settings::engine::{ConfigView, Rejection};
+    use crate::settings::{ConfigView, Rejection};
     use serde_json::json;
 
     fn state(
