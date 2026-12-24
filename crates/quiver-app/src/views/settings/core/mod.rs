@@ -1,4 +1,5 @@
 mod calls;
+mod failed_jobs;
 #[cfg(test)]
 pub(in crate::views::settings) mod testing;
 mod updates;
