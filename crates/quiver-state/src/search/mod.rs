@@ -1,7 +1,3 @@
-//! Search UI logic: query matching, sort, facets, column cap, the sidebar field's commit rules and the
-//! results screen model (port of `src/features/search`). The two-lane pass itself lives in
-//! `store::search_pass`.
-
 pub mod app_page;
 pub mod apps_for;
 pub mod bar;

@@ -18,7 +18,7 @@ pub fn sections(
     let mut out = div().w_full().flex().flex_col().gap(px(38.));
     for section in &model.sections {
         out = match section {
-            HomeSection::Recents => out.child(
+            HomeSection::Continue => out.child(
                 div()
                     .w(px(width))
                     .child(recents::recents(view, model, width, cx)),
@@ -28,18 +28,11 @@ pub fn sections(
                     .w(px(width))
                     .child(library::library(view, model, width, cx)),
             ),
-            HomeSection::LeadShelf | HomeSection::TrailingShelves => {
-                // The lead shelf and the shelves after it are one "Popular" block on Home.
-                if matches!(section, HomeSection::LeadShelf) {
-                    out.child(
-                        div()
-                            .w(px(width))
-                            .child(popular::popular(view, home, width, cx)),
-                    )
-                } else {
-                    out
-                }
-            }
+            HomeSection::Popular => out.child(
+                div()
+                    .w(px(width))
+                    .child(popular::popular(view, home, width, cx)),
+            ),
             HomeSection::Skeleton => out.child(div().w(px(width)).child(skeleton::skeleton(cx))),
             HomeSection::Collections => out.child(
                 div()

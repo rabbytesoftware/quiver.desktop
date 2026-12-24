@@ -22,7 +22,7 @@ pub fn library(
     let (title, link) = {
         let a = app.read(cx);
         (
-            a.t(keys::LIBRARY),
+            a.t(keys::YOUR_LIBRARY),
             a.translator
                 .t_count(keys::VIEW_ALL_ARROWS, model.library_total),
         )

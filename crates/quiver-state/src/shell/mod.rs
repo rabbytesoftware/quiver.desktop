@@ -1,7 +1,3 @@
-//! The window shell: rail side and width, theme preference, traffic-light geometry
-//! (port of `src/features/shell`). Persisted values are exposed as plain `normalise_*` functions;
-//! storing them is the persistence layer's job.
-
 mod geometry;
 mod peek_zone;
 mod sidebar_presence;

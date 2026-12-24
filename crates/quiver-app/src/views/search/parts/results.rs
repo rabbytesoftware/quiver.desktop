@@ -1,5 +1,3 @@
-//! The two shelves ("In your library", "From the network") and the empty state.
-
 use gpui::prelude::*;
 use gpui::{div, px, Context, IntoElement};
 use quiver_state::domain::SearchEntry;

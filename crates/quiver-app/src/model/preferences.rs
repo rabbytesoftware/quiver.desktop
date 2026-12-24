@@ -1,5 +1,3 @@
-//! The saved choice that views outside Settings also depend on: whether the build indicator is shown.
-
 use quiver_state::console::build_info::{
     describe_desktop, BuildChannel, BuildIndicatorSetting, DesktopStamp,
 };

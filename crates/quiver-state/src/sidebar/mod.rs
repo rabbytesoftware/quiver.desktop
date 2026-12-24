@@ -1,6 +1,3 @@
-//! Sidebar logic: primary navigation, the arrow list, the row context menu and the resize handle
-//! (port of `src/features/sidebar`). Rendering lives in `quiver-ui`.
-
 mod destination;
 mod list;
 mod menu;
@@ -14,7 +11,7 @@ pub use list::{
 };
 pub use menu::{
     arrow_menu_items, drop_on_page_menu, folder_menu, host_menu, sidebar_menu, ArrowMenu,
-    ArrowMenuItem, Interface, MenuCommand, MenuItem, MenuLabel, MenuLine,
+    ArrowMenuItem, MenuCommand, MenuItem, MenuLabel, MenuLine,
 };
 pub use nav::{Mode, ModeLabels};
 pub use overview::{

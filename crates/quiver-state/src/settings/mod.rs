@@ -1,9 +1,3 @@
-//! Settings screen logic: the engine tab (config patches, defaults/running/configured diffs, rejection
-//! handling), automatic arrow registration (Fletcher), log levels, PATH setup state and
-//! the tab list (port of `src/features/settings`).
-//!
-//! The screen is a modal in the new design; the logic is unchanged.
-
 pub mod auto_register;
 pub mod core_options;
 pub mod core_update;

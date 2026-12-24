@@ -1,13 +1,10 @@
-//! Home (`HomeAfter` / `HomeLowerAfter`): Recents, Library, then Popular with category chips and
-//! every tile its shelf holds, then a preview of the collections you follow. The decisions come from `quiver_state::home::build_home` and
-//! `quiver_state::recommended::build_recommended`.
-
 mod parts;
 
 use gpui::prelude::*;
 use gpui::{div, px, Context, Entity, Render, Window};
 use quiver_state::domain::{CollectionListItem, ConnectionStatus};
 use quiver_state::home::{build_home, HomeInput};
+use quiver_state::library::LibraryArrow;
 use quiver_state::queries::collection::fetch_followed_collections;
 use quiver_state::queries::keys::followed_collections_key;
 use quiver_state::queries::Query;
@@ -73,11 +70,10 @@ impl Render for HomeView {
         let sidebar = self.app.read(cx).shell.sidebar_width as f32;
         let content = (f32::from(window.viewport_size().width) - sidebar - 64.).max(0.);
         let app = self.app.read(cx);
-        let (arrows, catalog) = app
-            .services
-            .arrows
-            .store()
-            .read(|s| (s.arrows.values().cloned().collect::<Vec<_>>(), s.catalog));
+        let (arrows, catalog) = app.services.arrows.store().read(|s| {
+            let arrows = s.arrows.values().cloned().map(LibraryArrow::from);
+            (arrows.collect::<Vec<_>>(), s.catalog)
+        });
         let home = app.home.snapshot();
         let followed = self.followed.snapshot();
         let connected = app.services.status.status() == ConnectionStatus::Ready;
@@ -85,6 +81,7 @@ impl Render for HomeView {
             arrows: &arrows,
             collections: followed.data.as_deref().unwrap_or_default(),
             home: home.data.as_ref(),
+            category: self.category.as_deref(),
             catalog_loading: catalog == CatalogStatus::Loading,
             // Until the first answer or error, so Home does not flash its empty state before the list lands.
             collections_loading: followed.data.is_none() && followed.error.is_none(),
@@ -140,17 +137,14 @@ mod tests {
                 arrows: &[],
                 collections: &followed,
                 home: None,
+                category: None,
                 catalog_loading: false,
                 collections_loading: false,
                 home_loading: false,
                 show_self_components: false,
             });
-            let names: Vec<String> = model
-                .collections_preview
-                .iter()
-                .map(|c| c.name.clone())
-                .collect();
-            (model.sections, names, model.collections_total)
+            let names: Vec<String> = model.collections.iter().map(|c| c.name.clone()).collect();
+            (model.sections, names, model.collections.len())
         });
         assert!(sections.contains(&HomeSection::Collections));
         assert_eq!(names, ["Game Servers", "Monitoring Stack"]);

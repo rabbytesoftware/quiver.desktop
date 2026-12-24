@@ -6,7 +6,6 @@ use gpui::{div, px, Context, IntoElement};
 use quiver_state::collections::collection_badge_label;
 use quiver_state::home::HomeModel;
 use quiver_state::i18n::en::home as keys;
-use quiver_state::i18n::Params;
 use quiver_state::search::{tile_width, COLUMN_GAP};
 use quiver_state::tile::TileInput;
 use quiver_ui::{SectionHeader, TileSize};
@@ -24,16 +23,10 @@ pub fn collections(
     let app = view.app.clone();
     let (title, link) = {
         let a = app.read(cx);
-        (
-            a.t(keys::COLLECTIONS),
-            a.translator.t_with(
-                keys::VIEW_ALL_COLLECTIONS,
-                &Params::count(model.collections_total),
-            ),
-        )
+        (a.t(keys::COLLECTIONS), a.t(keys::VIEW_ALL))
     };
-    let width = tile_width(model.collections_preview.len(), content);
-    let tiles = model.collections_preview.iter().map(|item| {
+    let width = tile_width(model.collections.len(), content);
+    let tiles = model.collections.iter().map(|item| {
         // The list payload names no members, so how many are already in the library is unknown here: the
         // badge says the count only.
         let label = collection_badge_label(&app.read(cx).translator, item.arrow_count, None);

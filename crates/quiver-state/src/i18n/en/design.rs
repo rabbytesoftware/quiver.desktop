@@ -63,6 +63,7 @@ pub const APP_MENU_SETTINGS: Key = Key::new("arrowApp.menu.settings");
 pub const APP_MENU_METHODS: Key = Key::new("arrowApp.menu.methods");
 pub const APP_MENU_OPEN_PAGE: Key = Key::new("arrowApp.menu.openPage");
 pub const APP_MENU_UNINSTALL: Key = Key::new("arrowApp.menu.uninstall");
+pub const TILE_GET: Key = Key::new("tile.get");
 
 pub(super) const MESSAGES: &[(Key, Message)] = &[
     (STEP_OF, Message::Text("{title} · {index} of {total}")),
@@ -174,4 +175,5 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
     (APP_MENU_METHODS, Message::Text("Methods")),
     (APP_MENU_OPEN_PAGE, Message::Text("Open arrow page")),
     (APP_MENU_UNINSTALL, Message::Text("Uninstall…")),
+    (TILE_GET, Message::Text("Get")),
 ];

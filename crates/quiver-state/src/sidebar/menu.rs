@@ -1,6 +1,5 @@
 mod arrow_menu;
 mod arrow_menu_items;
-mod interface;
 mod menu_command;
 mod menu_item;
 mod menu_label;
@@ -13,7 +12,6 @@ use crate::shell::SidebarSide;
 
 pub use arrow_menu::ArrowMenu;
 pub use arrow_menu_items::{arrow_menu_items, ArrowMenuItem};
-pub use interface::Interface;
 pub use menu_command::MenuCommand;
 pub use menu_item::MenuItem;
 pub use menu_label::MenuLabel;

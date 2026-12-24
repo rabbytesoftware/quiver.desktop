@@ -3,8 +3,6 @@ use crate::arrow_details::{compute_actions, ArrowActionKind, ArrowFacts};
 use crate::i18n::Key;
 
 use ArrowActionKind as K;
-
-/// Actions the sidebar can run straight from the menu; the rest need the details page.
 fn is_direct(kind: ArrowActionKind) -> bool {
     matches!(
         kind,
@@ -26,13 +24,8 @@ fn is_release_action(kind: ArrowActionKind) -> bool {
 pub struct ArrowMenuItem {
     pub kind: ArrowActionKind,
     pub label: Key,
-    /// Needs input or sequencing the details page owns: the menu item navigates there instead of running.
     pub via_details: bool,
 }
-
-/// The menu mirrors the details page's own action set (`compute_actions`), so the two can never disagree
-/// about what an arrow can do right now. An action that asks for variables, or is Quiver's own
-/// self-update, is routed to the details page rather than guessed at.
 pub fn arrow_menu_items(facts: &ArrowFacts) -> Vec<ArrowMenuItem> {
     compute_actions(facts)
         .into_iter()

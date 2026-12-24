@@ -1,8 +1,9 @@
-use super::{Interface, MenuCommand, MenuItem, MenuLabel, MenuLine};
+use super::{MenuCommand, MenuItem, MenuLabel, MenuLine};
 use crate::arrow_details::{compute_actions, ArrowAction, ArrowActionKind, ArrowFacts, RunState};
 use crate::domain::is_quiver_own_component;
 use crate::i18n::en::{arrow, sidebar as text};
 use crate::library::tree::LibraryTree;
+use crate::tile::Interface;
 
 use ArrowActionKind as K;
 

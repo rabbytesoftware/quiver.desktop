@@ -1,7 +1,3 @@
-//! Search results (`SearchAfter`): "N results", the source line and sort at the top, then the
-//! "In your library" and "From the network" shelves of the one tile. The query comes from the route (the
-//! sidebar field commits it); the pass itself runs in `quiver_state::store::search_pass`.
-
 mod parts;
 pub mod session;
 

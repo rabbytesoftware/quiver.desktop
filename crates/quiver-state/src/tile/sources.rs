@@ -2,11 +2,22 @@
 
 use super::badge::BadgePolicy;
 use super::model::{os_families, RevealFacts, TileInput, TileKind};
+use super::Marks;
 use crate::arrow_details::RunState;
 use crate::domain::{ArrowEntry, CollectionListItem, SearchEntry};
 use crate::i18n::en::arrow;
 
 impl TileInput {
+    pub fn with_marks(
+        self,
+        marks: Option<&Marks>,
+    ) -> Self {
+        Self {
+            marks: marks.cloned().unwrap_or_default(),
+            ..self
+        }
+    }
+
     /// A library arrow (Home recents, Library). Every arrow the reactive store holds is `user_installed`
     /// by construction (the listener only seeds library arrows). Start is assumed to exist: the entry
     /// carries no lifecycle, and Core refuses an `execute` that has nothing to run.

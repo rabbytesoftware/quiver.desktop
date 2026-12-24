@@ -64,8 +64,7 @@ pub fn popular(
         let a = app.read(cx);
         (
             a.t(design::POPULAR_TITLE),
-            a.translator
-                .t_count(keys::VIEW_ALL_RECOMMENDED, recommended.total),
+            a.t(keys::VIEW_ALL),
             a.t(design::POPULAR_ALL),
         )
     };

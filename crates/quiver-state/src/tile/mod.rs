@@ -5,11 +5,15 @@
 //! hover Start button top-right. A tile renders what [`TileModel`] says and decides nothing.
 
 mod badge;
+mod button;
+mod interface;
 mod marks;
 mod model;
 mod sources;
 
 pub use badge::{badge_for, BadgePolicy, TileBadge, TileBadgeKind};
+pub use button::CardButton;
+pub use interface::Interface;
 pub use marks::{
     AcceptedType, Extends, Marks, MarksBook, PlatformFamily, PlatformMark, TileCorner,
 };

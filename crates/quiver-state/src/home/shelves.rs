@@ -1,4 +1,28 @@
-use crate::domain::{is_held, Home, HomeShelf};
+mod popular_shelf;
+
+use crate::domain::{is_held, Home, HomeShelf, SearchEntry};
+use crate::recommended::build_recommended;
+
+pub use popular_shelf::PopularShelf;
+
+const POPULAR_PREVIEW: usize = 6;
+
+pub(super) fn popular_shelf(
+    home: Option<&Home>,
+    category: Option<&str>,
+) -> PopularShelf {
+    let popular = build_recommended(home, category);
+    let preview: Vec<SearchEntry> = popular.arrows.into_iter().take(POPULAR_PREVIEW).collect();
+    PopularShelf {
+        hero: visible_shelves(home)
+            .into_iter()
+            .flat_map(|shelf| shelf.arrows)
+            .next(),
+        preview,
+        loaded: popular.loaded,
+        categories: popular.categories,
+    }
+}
 
 /// The shelves with held arrows dropped, and any shelf left empty removed.
 pub fn visible_shelves(home: Option<&Home>) -> Vec<HomeShelf> {
@@ -79,5 +103,33 @@ mod tests {
             shelves: vec![shelf("a", vec![open("x")])],
             refreshing: false
         })));
+    }
+
+    #[test]
+    fn popular_shows_six_of_a_category_and_the_hero_stays() {
+        let tagged = |number: usize| crate::domain::SearchEntry {
+            tags: vec![["chat", "game"][number % 2].into()],
+            ..open(&format!("n{number:02}"))
+        };
+        let home = Home {
+            shelves: vec![shelf("popular", (0..16).map(tagged).collect())],
+            refreshing: false,
+        };
+        let categories = vec!["chat".to_owned(), "game".to_owned()];
+        let picked = |numbers: &[usize]| numbers.iter().map(|n| tagged(*n)).collect();
+        for (category, preview, loaded) in [
+            (None, picked(&[0, 1, 2, 3, 4, 5]), 16),
+            (Some("game"), picked(&[1, 3, 5, 7, 9, 11]), 8),
+        ] {
+            assert_eq!(
+                popular_shelf(Some(&home), category),
+                PopularShelf {
+                    hero: Some(tagged(0)),
+                    preview,
+                    loaded,
+                    categories: categories.clone(),
+                }
+            );
+        }
     }
 }

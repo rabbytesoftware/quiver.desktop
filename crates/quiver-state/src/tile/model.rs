@@ -1,9 +1,11 @@
 //! Everything a tile needs: art, badge, caption, hover content and hover action.
 
 use super::badge::{badge_for, BadgePolicy, TileBadge, TileBadgeKind};
+use super::{CardButton, Interface, Marks, TileCorner};
 use crate::arrow_details::actions::{launch_label, ArrowActionKind};
 use crate::arrow_details::facts::LifecycleFacts;
 use crate::arrow_details::status::RunState;
+use crate::domain::InferenceConfidence;
 use crate::i18n::{en::arrow, Key};
 use crate::namespace::{bare_namespace, owner_of};
 
@@ -34,6 +36,10 @@ pub struct TileInput {
     pub policy: BadgePolicy,
     /// What the hover lift uncovers under the art (the old tiles' 30px strip).
     pub reveal: RevealFacts,
+    pub marks: Marks,
+    pub interface: Interface,
+    pub page_of: Option<String>,
+    pub host_platform: Option<String>,
 }
 
 /// The strip under a lifted tile (old `ArrowTile` / search `ArrowCard`): the arrow's mark, then a mono line. A
@@ -91,6 +97,10 @@ impl TileInput {
             custom_badge: None,
             policy: BadgePolicy::ActivityOnly,
             reveal: RevealFacts::default(),
+            marks: Marks::default(),
+            interface: Interface::None,
+            page_of: None,
+            host_platform: None,
         }
     }
 }
@@ -141,6 +151,10 @@ pub struct TileModel {
     pub caption: String,
     pub hover: Option<HoverContent>,
     pub hover_action: Option<TileAction>,
+    pub button: Option<CardButton>,
+    pub corner: TileCorner,
+    pub stars: Option<u64>,
+    pub level: Option<InferenceConfidence>,
     /// `media.icon`, for the strip under the lifted art of any tile (a drawn tile also puts it in its mark).
     pub icon: Option<String>,
 }
@@ -225,6 +239,12 @@ pub fn build_tile(input: &TileInput) -> TileModel {
             tags: input.tags.clone(),
         }),
         hover_action: hover_action(input),
+        button: CardButton::of(input),
+        corner: input
+            .marks
+            .corner(input.page_of.as_deref(), input.host_platform.as_deref()),
+        stars: input.marks.stars,
+        level: input.marks.level,
         icon: input.icon.clone().filter(|i| !i.is_empty()),
     }
 }
@@ -233,6 +253,7 @@ pub fn build_tile(input: &TileInput) -> TileModel {
 mod tests {
     use super::*;
     use crate::arrow_details::facts::StepSpec;
+    use crate::tile::Extends;
 
     fn lifecycle_with_execute() -> LifecycleFacts {
         LifecycleFacts {
@@ -415,5 +436,39 @@ mod tests {
                 .kind,
             TileBadgeKind::Running
         );
+    }
+
+    #[test]
+    fn a_tile_hands_on_what_its_marks_say() {
+        let extends = Extends {
+            namespace: "github.com/char2cs/crowbar".into(),
+            extension_type: "theme".into(),
+        };
+        let marks = Marks {
+            extends: Some(extends.clone()),
+            compatible_os: vec!["linux/amd64".into()],
+            stars: Some(57),
+            level: Some(InferenceConfidence::High),
+            ..Marks::default()
+        };
+        let platforms = marks.platforms(Some("linux/amd64"));
+        for (page_of, corner) in [
+            (None, TileCorner::Extension(extends)),
+            (
+                Some("github.com/char2cs/crowbar".to_owned()),
+                TileCorner::Platforms(platforms),
+            ),
+        ] {
+            let tile = build_tile(&TileInput {
+                marks: marks.clone(),
+                page_of,
+                host_platform: Some("linux/amd64".into()),
+                ..installed(RunState::Ready)
+            });
+            assert_eq!(
+                (tile.corner, tile.stars, tile.level),
+                (corner, Some(57), Some(InferenceConfidence::High))
+            );
+        }
     }
 }

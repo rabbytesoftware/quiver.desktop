@@ -2,13 +2,16 @@
 
 use crate::i18n::message::{Key, Message};
 
-pub const RECENTS: Key = Key::new("home.recents");
+pub const CONTINUE: Key = Key::new("home.continue");
+pub const POPULAR_NOW: Key = Key::new("home.popularNow");
+pub const YOUR_LIBRARY: Key = Key::new("home.yourLibrary");
+pub const ARROWS_COUNT: Key = Key::new("home.arrowsCount");
+pub const FOLLOWED_COUNT: Key = Key::new("home.followedCount");
 pub const LIBRARY: Key = Key::new("home.library");
 pub const COLLECTIONS: Key = Key::new("home.collections");
 pub const RECOMMENDED: Key = Key::new("home.recommended");
 pub const VIEW_ALL_ARROWS: Key = Key::new("home.viewAllArrows");
-pub const VIEW_ALL_RECOMMENDED: Key = Key::new("home.viewAllRecommended");
-pub const VIEW_ALL_COLLECTIONS: Key = Key::new("home.viewAllCollections");
+pub const VIEW_ALL: Key = Key::new("home.viewAll");
 pub const EMPTY_TITLE: Key = Key::new("home.empty.title");
 pub const EMPTY_DESCRIPTION: Key = Key::new("home.empty.description");
 pub const EMPTY_CTA: Key = Key::new("home.empty.cta");
@@ -21,7 +24,17 @@ pub const FIRST_LAUNCH_UNPACK: Key = Key::new("firstLaunch.step.unpack");
 pub const FIRST_LAUNCH_REGISTER: Key = Key::new("firstLaunch.step.register");
 
 pub(super) const MESSAGES: &[(Key, Message)] = &[
-    (RECENTS, Message::Text("Recents")),
+    (CONTINUE, Message::Text("Continue")),
+    (POPULAR_NOW, Message::Text("Popular right now")),
+    (YOUR_LIBRARY, Message::Text("Your library")),
+    (
+        ARROWS_COUNT,
+        Message::Plural {
+            one: "{count} arrow",
+            other: "{count} arrows",
+        },
+    ),
+    (FOLLOWED_COUNT, Message::Text("{count} followed")),
     (LIBRARY, Message::Text("Library")),
     (COLLECTIONS, Message::Text("Collections")),
     (RECOMMENDED, Message::Text("Recommended")),
@@ -32,20 +45,7 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
             other: "View all {count} arrows",
         },
     ),
-    (
-        VIEW_ALL_RECOMMENDED,
-        Message::Plural {
-            one: "View {count} arrow",
-            other: "View all {count}",
-        },
-    ),
-    (
-        VIEW_ALL_COLLECTIONS,
-        Message::Plural {
-            one: "View {count} collection",
-            other: "View all {count} collections",
-        },
-    ),
+    (VIEW_ALL, Message::Text("View all")),
     (EMPTY_TITLE, Message::Text("Nothing here yet")),
     (
         EMPTY_DESCRIPTION,

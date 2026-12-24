@@ -19,7 +19,7 @@ pub fn recents(
     cx: &mut Context<HomeView>,
 ) -> impl IntoElement {
     let app = view.app.clone();
-    let title = app.read(cx).t(keys::RECENTS);
+    let title = app.read(cx).t(keys::CONTINUE);
     // Exactly three equal columns that fill the row (the old `repeat(3, minmax(0,1fr))`, deliberately not the
     // column cap: Recents is a curated top 3, not an organic result count), so a wider window grows the tiles.
     let width = equal_columns_width(RECENTS_COLUMNS, content);
