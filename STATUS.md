@@ -1,5 +1,5 @@
-WORKING whole run on 60037960
-2026-12-24T20:47:02Z
+WORKING an arrow an older Core started, on the joined Core
+2026-12-24T20:57:03Z
 
 Interim, at 41379d59. Only the rest of point 8 (`console.rs`) is open: it waits until claude/atlantis-console is finished. A second reader went through cb538f9d, and what was found is mended. The last whole run and the checks come after that merge.
 
