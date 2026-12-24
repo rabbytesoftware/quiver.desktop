@@ -83,7 +83,7 @@ fn read_text(path: &Path) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-pub(super) fn files_set_aside(path: &Path) -> io::Result<Vec<String>> {
+pub(super) fn texts_set_aside(path: &Path) -> io::Result<Vec<String>> {
     let original = name_of(path);
     files_beside(path)?
         .into_iter()

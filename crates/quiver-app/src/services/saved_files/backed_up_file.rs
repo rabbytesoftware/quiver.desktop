@@ -5,7 +5,7 @@ use quiver_platform::{Result, SettingsStore};
 use quiver_state::persistence::original_name;
 use serde_json::Value;
 
-use super::aside::{files_set_aside, open_or_set_aside, set_key_aside};
+use super::aside::{open_or_set_aside, set_key_aside, texts_set_aside};
 use super::found::Found;
 
 const BACKUP: &str = "backup.json";
@@ -166,8 +166,8 @@ impl BackedUpFile {
         let entries = self.file.entries().into_iter();
         let kept = entries.filter(|(name, _)| original_name(name).is_some());
         let mut copies: Vec<String> = kept.map(|(_, entry)| entry.to_string()).collect();
-        copies.extend(files_set_aside(path)?);
-        copies.extend(files_set_aside(&backup_of(path))?);
+        copies.extend(texts_set_aside(path)?);
+        copies.extend(texts_set_aside(&backup_of(path))?);
         Ok(copies)
     }
 }
