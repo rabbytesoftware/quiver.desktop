@@ -2,12 +2,15 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, Context, Entity, Focusable, KeyDownEvent, TestAppContext, VisualTestContext};
-use gpui_component::Root;
+use gpui::{
+    div, Context, Entity, Focusable, KeyDownEvent, TestAppContext, VisualTestContext, WindowOptions,
+};
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
 
 use super::*;
+use crate::surfaces::alerts::open_alert::OpenAlert;
+use crate::surfaces::alerts::open_alerts::{end_alert, keep_alert};
 use crate::{Dialog, Input, InputState};
 
 const LOWER: [usize; 2] = [0, 1];
@@ -79,17 +82,21 @@ fn asking(cx: &mut TestAppContext) -> (Entity<Asking>, &mut VisualTestContext) {
     });
     let slot = Rc::new(RefCell::new(None));
     let built = slot.clone();
-    let (_, cx) = cx.add_window_view(move |window, cx| {
-        let fields = [(); 3].map(|()| cx.new(|cx| InputState::new(window, cx)));
-        let asking = cx.new(|_| Asking {
-            fields,
-            first: 0,
-            is_upper_open: false,
-            heard: Vec::new(),
-        });
-        built.replace(Some(asking.clone()));
-        Root::new(asking, window, cx)
+    let window = cx.update(|cx| {
+        let root = move |window: &mut Window, cx: &mut App| {
+            let fields = [(); 3].map(|()| cx.new(|cx| InputState::new(window, cx)));
+            let asking = cx.new(|_| Asking {
+                fields,
+                first: 0,
+                is_upper_open: false,
+                heard: Vec::new(),
+            });
+            built.replace(Some(asking.clone()));
+            crate::window_root(asking, window, cx)
+        };
+        cx.open_window(WindowOptions::default(), root).unwrap()
     });
+    let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
     let asking = slot.take().unwrap();
     cx.run_until_parked();
     (asking, cx)
@@ -152,4 +159,29 @@ fn the_first_field_of_each_step_has_the_keyboard(cx: &mut TestAppContext) {
     change(&asking, cx, |asking| asking.first = 1);
     cx.simulate_input("cd");
     assert_eq!(typed(&asking, cx), ["ab", "cd", ""]);
+}
+
+#[gpui::test]
+fn no_field_has_the_keyboard_behind_an_alert_and_the_top_one_has_it_afterwards(
+    cx: &mut TestAppContext
+) {
+    let (asking, cx) = asking(cx);
+    cx.simulate_keystrokes("tab");
+    let focused = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, cx| window.focused(cx))
+    };
+    let field = |index: usize, cx: &mut VisualTestContext| {
+        asking.read_with(cx, |asking, cx| asking.fields[index].focus_handle(cx))
+    };
+    let window = cx.update(|window, _| window.window_handle().window_id());
+    for (is_upper_open, expected) in [(false, LOWER[1]), (true, UPPER)] {
+        cx.update(|_, cx| keep_alert(window, OpenAlert::default(), cx));
+        change(&asking, cx, |asking| asking.is_upper_open = is_upper_open);
+        assert_eq!(focused(cx), None);
+
+        cx.update(|_, cx| end_alert(window, cx));
+        let expected = field(expected, cx);
+        assert_eq!(focused(cx), Some(expected));
+    }
 }

@@ -24,7 +24,7 @@ pub fn observe_alerts<Observer: 'static>(
     cx.observe_global_in::<OpenAlerts>(window, changed)
 }
 
-pub(super) fn keep_alert(
+pub(crate) fn keep_alert(
     window: WindowId,
     alert: OpenAlert,
     cx: &mut App,

@@ -3,9 +3,11 @@ use gpui::{
     VisualTestContext,
 };
 use quiver_state::shell::{SidebarPresence, SidebarSide};
+use quiver_ui::{tell_in_alert, AlertNotice, AlertSight};
 
 use crate::model::{AppModel, Route};
 use crate::shell::testing::{let_it_slide, move_to, open, press, shell_of, tap, HEIGHT, WIDTH};
+use crate::views::alert_in_hand::AlertInHand;
 
 const MOST_TAB_STOPS: usize = 100;
 
@@ -158,4 +160,28 @@ fn a_press_on_the_page_and_a_pointer_that_leaves_the_window_send_the_card_away(
         });
         assert_eq!(shell_of(&app, cx).sidebar, expected, "left at {x}");
     }
+}
+
+#[gpui::test]
+fn the_sidebar_the_keyboard_brought_stays_while_its_window_has_an_alert(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    let alert = cx.update(|_, cx| AlertInHand::install(cx));
+    hide_and_leave(&app, cx);
+    step(gpui::Window::focus_next, cx);
+    let focused = cx.update(|window, cx| window.focused(cx));
+    assert!(focused.is_some());
+
+    let notice = AlertNotice {
+        line: "not saved a.txt".into(),
+        agree: "OK".into(),
+    };
+    cx.update(|window, cx| tell_in_alert(notice, |_, _, _| {}, window, cx));
+    cx.run_until_parked();
+    move_to(700.0, 300.0, cx);
+    assert_eq!(cx.update(|window, cx| window.focused(cx)), None);
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Peeking);
+
+    alert.sight(AlertSight::Seen, cx);
+    assert_eq!(cx.update(|window, cx| window.focused(cx)), focused);
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Peeking);
 }

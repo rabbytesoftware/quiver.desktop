@@ -332,8 +332,9 @@ Supersedes 2026-11-10. From the RFC of the new look:
   window. A page is told gone after GTK's thread has done what was queued before at the same priority or a higher one,
   and the X server has answered what GTK asked until then. Work of a lower priority may still come later. For that, and
   for whatever else X refuses, an error trap stays on GTK's display: such an error is a line in the log.
-- Quiver's own thread never waits for GTK's. A GTK thread that hangs leaves a hidden window behind and nothing else.
-  Quitting waits 3 seconds for the pages, says so in the log when they aren't gone by then, and ends.
+- When a window closes, Quiver's own thread doesn't wait for GTK's. A GTK thread that hangs leaves a hidden window
+  behind and nothing else. Quitting waits 3 seconds for the pages, says so in the log when they aren't gone by then,
+  and ends.
 - `embedded/native/windows.rs`: the calls are WebView2's own COM methods on the thread that made the web view, with
   pointers to live local values. The texts they return are the caller's to free, and `take_pwstr` copies and frees
   each once. `GetKeyState` has no precondition.
@@ -808,6 +809,12 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   an alert, shortcuts too, and gives the focus back to the dialog when the window is activated. An arrow's page has a
   window of its own, whose keys GPUI never hears, so a click on the shield gives the focus back too. macOS and Windows
   do that themselves.
+- The dialog asks for the focus with the server's time only when its window is activated or the shield is clicked. At
+  first it is a plain `present`, so an alert about a download that failed in the background doesn't jump in front of
+  what the person types elsewhere. The wheel over the shield asks for nothing.
+- Text composed by an input method goes past GPUI's key events straight to the focused field. So nothing in a window
+  holds the focus while it has an alert. `AlertGuard` remembers where it was and returns it afterwards, unless the
+  answer moved it, and dialogs inside the window take none meanwhile.
 - When the last alert of an arrow's window ends and that window is the active one, its page gets the keyboard back. The
   activation alone doesn't do it: it may come while the alert is still there, as on Windows.
 - Each dialog of GTK has a `WindowGroup` of its own. In the group that all windows share, a modal one takes the clicks

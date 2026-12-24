@@ -3,6 +3,7 @@ use gpui::{
     canvas, App, Context, DispatchPhase, MouseExitEvent, MouseMoveEvent, Pixels, Point, Window,
 };
 use quiver_state::shell::{KeyboardPlace, PeekZone};
+use quiver_ui::has_an_alert;
 
 use super::frame::number;
 use super::AppShell;
@@ -32,6 +33,9 @@ impl AppShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if has_an_alert(window.window_handle().window_id(), cx) {
+            return;
+        }
         let focused = window.focused(cx);
         if focused == self.focused && !is_seen_leaving(window) {
             return;
@@ -57,7 +61,7 @@ impl AppShell {
         canvas(|_, _, _| {}, listen).absolute().size_0()
     }
 
-    pub(super) fn keyboard(
+    pub(super) fn keyboard_place(
         &self,
         window: &Window,
         cx: &App,
@@ -78,7 +82,7 @@ impl AppShell {
         if self.resizing.is_some() {
             return;
         }
-        let keyboard = self.keyboard(window, cx);
+        let keyboard = self.keyboard;
         let zone = self.peek_zone(window, cx);
         self.app.update(cx, |app, cx| {
             app.pointer_at(&zone, place_of(at), keyboard, cx);
@@ -90,7 +94,8 @@ impl AppShell {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        let keyboard = self.keyboard(window, cx);
+        self.keyboard = self.keyboard_place(window, cx);
+        let keyboard = self.keyboard;
         let zone = self.peek_zone(window, cx);
         let at = match is_seen_leaving(window) {
             true => OUTSIDE,

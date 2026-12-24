@@ -37,6 +37,9 @@ impl ArrowView {
         })
         .detach();
         cx.on_focus_lost(window, |view, window, cx| {
+            if has_an_alert(window.window_handle().window_id(), cx) {
+                return;
+            }
             let focus = view.focus.clone();
             window.defer(cx, move |window, _| window.focus(&focus));
         })

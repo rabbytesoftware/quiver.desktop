@@ -13,6 +13,7 @@ mod worn;
 
 use gpui::prelude::*;
 use gpui::{div, px, AnyView, Context, Entity, FocusHandle, MouseButton, Render, Window};
+use quiver_state::shell::KeyboardPlace;
 use quiver_state::sidebar::ResizeDrag;
 use quiver_theme::{FontFamily, TypeScale};
 use quiver_ui::ActiveQuiver;
@@ -36,6 +37,7 @@ pub struct AppShell {
     console: Entity<ConsoleDock>,
     sidebar_focus: FocusHandle,
     focused: Option<FocusHandle>,
+    keyboard: KeyboardPlace,
     page: Option<(Route, AnyView)>,
     resizing: Option<ResizeDrag>,
 }
@@ -65,6 +67,7 @@ impl AppShell {
             console,
             sidebar_focus,
             focused: None,
+            keyboard: KeyboardPlace::Elsewhere,
             page: None,
             resizing: None,
         }

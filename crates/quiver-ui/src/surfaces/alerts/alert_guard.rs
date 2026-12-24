@@ -1,10 +1,13 @@
 use gpui::prelude::*;
-use gpui::{div, AnyView, App, Context, KeyDownEvent, KeyUpEvent, KeystrokeEvent, Window};
+use gpui::{
+    div, AnyView, App, Context, FocusHandle, KeyDownEvent, KeyUpEvent, KeystrokeEvent, Window,
+};
 
-use crate::surfaces::alerts::open_alerts::{bring_alert_forward, has_an_alert};
+use crate::surfaces::alerts::open_alerts::{bring_alert_forward, has_an_alert, observe_alerts};
 
 pub(crate) struct AlertGuard {
     view: AnyView,
+    left_at: Option<FocusHandle>,
 }
 
 impl AlertGuard {
@@ -19,16 +22,53 @@ impl AlertGuard {
             }
         })
         .detach();
-        Self { view }
+        observe_alerts(window, cx, |guard, window, cx| {
+            guard.keep_the_focus(window, cx);
+            guard.give_the_focus_back(window, cx);
+        })
+        .detach();
+        Self {
+            view,
+            left_at: None,
+        }
+    }
+
+    fn keep_the_focus(
+        &mut self,
+        window: &mut Window,
+        cx: &App,
+    ) {
+        if !has_an_alert(window.window_handle().window_id(), cx) {
+            return;
+        }
+        if let Some(focused) = window.focused(cx) {
+            self.left_at = Some(focused);
+            window.blur();
+        }
+    }
+
+    fn give_the_focus_back(
+        &mut self,
+        window: &mut Window,
+        cx: &App,
+    ) {
+        if has_an_alert(window.window_handle().window_id(), cx) {
+            return;
+        }
+        let left_at = self.left_at.take();
+        if let Some(left_at) = left_at.filter(|_| window.focused(cx).is_none()) {
+            window.focus(&left_at);
+        }
     }
 }
 
 impl Render for AlertGuard {
     fn render(
         &mut self,
-        _: &mut Window,
-        _: &mut Context<Self>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        self.keep_the_focus(window, cx);
         div()
             .size_full()
             .capture_key_down(|_: &KeyDownEvent, window, cx| stop_behind_an_alert(window, cx))
@@ -125,5 +165,41 @@ mod tests {
 
         cx.update(|_, cx| end_alert(id, cx));
         assert_eq!(press(cx), ["down", "down", "shortcut", "up"]);
+    }
+
+    #[gpui::test]
+    fn the_focus_returns_after_an_alert_unless_its_answer_moved_it(cx: &mut TestAppContext) {
+        let [before, during, after] = cx.update(|cx| [(); 3].map(|()| cx.focus_handle()));
+        let keys = Keys {
+            focus: before.clone(),
+            heard: Heard::default(),
+        };
+        let (_, cx) = cx.add_window_view(|window, cx| {
+            before.focus(window);
+            let view = cx.new(|_| keys);
+            AlertGuard::around(view.into(), window, cx)
+        });
+        let id = cx.update(|window, _| window.window_handle().window_id());
+        let focused = |cx: &mut gpui::VisualTestContext| {
+            cx.run_until_parked();
+            cx.update(|window, cx| window.focused(cx))
+        };
+        for (asked_for, moved_to, expected) in [
+            (None, None, &before),
+            (Some(&during), None, &during),
+            (None, Some(&after), &after),
+        ] {
+            cx.update(|_, cx| keep_alert(id, OpenAlert::default(), cx));
+            assert_eq!(focused(cx), None);
+            cx.update(|window, _| asked_for.map(|focus| focus.focus(window)));
+            assert_eq!(focused(cx), None);
+            cx.update(|window, cx| {
+                end_alert(id, cx);
+                if let Some(focus) = moved_to {
+                    focus.focus(window);
+                }
+            });
+            assert_eq!(focused(cx).as_ref(), Some(expected));
+        }
     }
 }

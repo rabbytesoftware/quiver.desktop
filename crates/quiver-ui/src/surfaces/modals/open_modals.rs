@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use gpui::{App, FocusHandle, Global, Window, WindowId};
 
+use crate::surfaces::alerts::open_alerts::has_an_alert;
 use crate::surfaces::modals::open_modal::OpenModal;
 
 #[derive(Default)]
@@ -44,7 +45,8 @@ fn give_the_top_one_the_keyboard(
         let before = known.iter().rfind(|before| before.popup == modal.popup);
         modal.left_at = before.and_then(|before| before.left_at.clone());
     }
-    if let Some(top) = open.last_mut() {
+    let top = open.last_mut().filter(|_| !has_an_alert(id, cx));
+    if let Some(top) = top {
         match top.has_the_keyboard(window, cx) {
             true => top.left_at = window.focused(cx),
             false => top.take_the_keyboard(window),
