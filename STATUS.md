@@ -1,9 +1,26 @@
-FINISHED 3c25c252719be7537a9923854493e1576b19537e
-2026-12-24T21:51Z
+FINISHED 400fcb7cfd7d15e3e5b15269c0384a64810103b9
+2026-12-24T22:05Z
 
 No open questions.
 
 # Report
+
+Points 38 to 40:
+- 38. The test plays the files thread itself. It gets a job only when somebody waits for the files, says then that they are done, and Quiver may end only after that. It fails without end_pages and without wait_for_pages. No file is written. It passed 100 times in a row.
+- 39. clean_up_with is split out of end_with, and the test sets up only that. No test calls end_with any more, so none registers the handlers of the signals.
+- 40. env -u WAYLAND_DISPLAY in the Makefile (test) and in ci.yml (the Linux job). cargo xtask gate runs the tests too, so it takes the variable away as well. The macOS and Windows job is as it was. CONTRIBUTING.md and the table in README.md say it. Not tried on a Wayland desktop; the changed line of ci.yml has not run on GitHub.
+
+Checks on 400fcb7c, all exit 0:
+- cargo fmt --all --check
+- cargo test --workspace --no-fail-fast: 2886 passed, 0 failed, 1 ignored (a measurement that is run by hand)
+- cargo clippy --workspace --all-targets -- -D warnings
+- cargo clippy -p quiver-app --all-targets --features e2e-bridge -- -D warnings, as CI has it
+- cargo xtask check-layout, check-deps, check-ids
+- clippy with all targets for x86_64-pc-windows-msvc and for aarch64-apple-darwin, quiver-app and quiver-platform: type-checked, never run, with stand-ins as before
+
+These three commits were not read by a separate reviewer. No macOS or Windows code changed.
+
+# Earlier report, on 3c25c252
 
 Points 34 to 37:
 - 34. The windows were taken off the screen already: applicationShouldTerminate, which the Dock and a logout ask too, calls orderOut on each (quiver-platform/src/macos/quitting.rs, it came with motion). That may not have reached the screen, because the main thread waits right after it and no turn of the event loop comes. Now CATransaction::flush sends it at once. Type-checked only: whether the windows really go at once has to be seen on a Mac.
