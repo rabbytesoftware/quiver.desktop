@@ -40,3 +40,6 @@ The second review of 9281bf75. Every one gets fixed, with a test.
 11. store/arrows_state.rs, add_last_return fills only an empty one: after a reconnect an older run's line is given as the reason of a job that failed meanwhile. The reason must belong to that job's run.
 12. downloads/host_downloads.rs, was_the_last_to_run compares times as text. Core drops trailing zeros and writes an offset: parse both first.
 13. variables/saving.rs:65 takes the `writing` lock on the window's thread, and that lock is held while the file is written. The window's thread never waits for a file.
+
+## 18:49Z
+`crates/quiver-platform/src/settings.rs:36-37`: the doc comment on `SettingsStore::open` is still there although 471d75ad changed that function (it now sets `writing`). The comment should go; if the reason it gives is still needed, it belongs in `docs/decision-log.md`.
