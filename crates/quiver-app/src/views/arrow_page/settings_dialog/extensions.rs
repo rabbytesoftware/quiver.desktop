@@ -130,7 +130,8 @@ impl SettingsDialog {
         let entry = &line.entry;
         let state = line
             .state
-            .map(|state| mono_value(tr.t(state), palette).into_any_element());
+            .clone()
+            .map(|state| mono_value(state, palette).into_any_element());
         let start = line
             .button
             .clone()

@@ -7,7 +7,9 @@ use crate::domain::{
     example_step, ActiveRun, DownloadFailure, DownloadQueue, DownloadVerb, LastReturn, Outcome,
     StepProgress, StepStatus,
 };
-use crate::downloads::{CardStage, DownloadStore, FinishedResult, JobButton, JobStep, PendingMove};
+use crate::downloads::{
+    CardJob, CardStage, DownloadStore, FinishedResult, JobButton, JobStep, PendingMove,
+};
 use crate::dto::download::{to_download_progress, to_download_queue};
 use crate::i18n::Translator;
 use crate::tile::TileInput;
@@ -90,9 +92,12 @@ fn the_page_shows_the_download_and_what_waits_after_it() {
                     version: "v1.5.0".into(),
                     ..TileInput::from_arrow_entry(&row(CROWBAR).unwrap())
                 },
-                verb: DownloadVerb::Update,
                 version: "v1.5.0".into(),
-                stage: CardStage::Downloading,
+                job: CardJob {
+                    stage: CardStage::Downloading,
+                    verb: DownloadVerb::Update,
+                    waits_for: None,
+                },
                 facts: DownloadFacts {
                     received: 47_185_920,
                     total: Some(176_160_768),
@@ -111,9 +116,12 @@ fn the_page_shows_the_download_and_what_waits_after_it() {
                     version: "v5.1.0".into(),
                     ..TileInput::arrow(BLENDER, "blender")
                 },
-                verb: DownloadVerb::Install,
                 version: "v5.1.0".into(),
-                stage: CardStage::Waiting,
+                job: CardJob {
+                    stage: CardStage::Waiting,
+                    verb: DownloadVerb::Install,
+                    waits_for: None,
+                },
                 facts: DownloadFacts::default(),
                 step: None,
                 buttons: vec![JobButton::DownloadNow, JobButton::Cancel],
@@ -142,7 +150,7 @@ fn a_paused_queue_pauses_the_card_at_the_front() {
     let mut paused = example();
     paused.queue.paused = true;
     let current = downloads_page(&paused, row).current.unwrap();
-    assert_eq!(current.stage, CardStage::Paused);
+    assert_eq!(current.job.stage, CardStage::Paused);
     assert_eq!(current.buttons, [JobButton::Resume, JobButton::Cancel]);
     assert_eq!(
         (current.facts.rate, current.facts.eta_seconds),
@@ -361,4 +369,27 @@ fn a_finished_switch_opens_the_version_it_went_to() {
     };
     let page = downloads_page(&with_jobs(vec![switched]), row);
     assert_eq!(page.finished[0].tile.opens, CROWBAR);
+}
+
+#[test]
+fn a_job_that_waits_for_an_app_to_close_says_so_wherever_it_stands() {
+    let job = |id: &str, waiting_for: Option<&str>| DownloadJob {
+        namespace: CROWBAR.into(),
+        verb: DownloadVerb::Switch,
+        waiting_for: waiting_for.map(Into::into),
+        ..job(id, DownloadStage::Installing, None)
+    };
+    let words = Translator::default();
+    for (waiting_for, stage, reach) in [
+        (Some(CROWBAR), "Waiting for Crowbar to close", Some(1.0)),
+        (Some(BLENDER), "Waiting for blender to close", Some(1.0)),
+        (None, "Switching", None),
+    ] {
+        let jobs = vec![job("now", waiting_for), job("then", waiting_for)];
+        let page = downloads_page(&with_jobs(jobs), row);
+        let current = page.current.as_ref().unwrap();
+        assert_eq!(current.facts_text(&words).stage, stage);
+        assert_eq!(current.reach(), reach);
+        assert_eq!(page.places(&words), [stage]);
+    }
 }

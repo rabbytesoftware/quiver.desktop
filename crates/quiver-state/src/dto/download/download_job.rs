@@ -26,4 +26,6 @@ pub struct DownloadJobDto {
     pub failure: Option<DownloadFailureDto>,
     #[serde(default)]
     pub finished_at: Option<String>,
+    #[serde(default)]
+    pub waiting_for: Option<String>,
 }

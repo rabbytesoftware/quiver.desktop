@@ -22,7 +22,7 @@ impl DownloadCard {
         &self,
         translator: &Translator,
     ) -> String {
-        line(self.verb, &self.version, translator)
+        line(self.job.verb, &self.version, translator)
     }
 
     pub fn facts_text(
@@ -31,7 +31,7 @@ impl DownloadCard {
     ) -> CardFacts {
         let amounts = amounts(&self.facts, translator);
         CardFacts {
-            stage: translator.t(self.stage.label(self.verb)),
+            stage: self.job.text(translator),
             step: self.step.as_ref().map(|step| step.text(translator)),
             size: size_of(&amounts, translator),
             speed: amounts.rate,
@@ -53,7 +53,7 @@ impl DownloadCard {
 mod tests {
     use super::*;
     use crate::domain::DownloadVerb;
-    use crate::downloads::{CardStage, DownloadFacts, JobStep};
+    use crate::downloads::{CardJob, CardStage, DownloadFacts, JobStep};
     use crate::tile::TileInput;
 
     const RECEIVED: u64 = 45_400_000;
@@ -69,9 +69,12 @@ mod tests {
             job_id: "1".into(),
             namespace: "github.com/x/a@v2".into(),
             tile: TileInput::arrow("github.com/x/a@v2", "A"),
-            verb: DownloadVerb::Install,
             version: "v2".into(),
-            stage,
+            job: CardJob {
+                stage,
+                verb: DownloadVerb::Install,
+                waits_for: None,
+            },
             facts: DownloadFacts {
                 received: RECEIVED,
                 total,

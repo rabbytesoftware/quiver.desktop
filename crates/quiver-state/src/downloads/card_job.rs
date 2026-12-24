@@ -1,19 +1,41 @@
 use super::{CardStage, HostDownloads};
-use crate::domain::DownloadVerb;
-use crate::i18n::Key;
+use crate::domain::{DownloadJob, DownloadVerb};
+use crate::i18n::en::arrow_page::downloads;
+use crate::i18n::{Params, Translator};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardJob {
     pub stage: CardStage,
     pub verb: DownloadVerb,
+    pub waits_for: Option<String>,
 }
 
 impl CardJob {
-    pub fn label(self) -> Key {
-        self.stage.label(self.verb)
+    pub fn of(
+        job: &DownloadJob,
+        paused: bool,
+        name_of: impl Fn(&str) -> String,
+    ) -> Self {
+        let stage = CardStage::of(job, paused);
+        let waits_for = job.waiting_for.as_deref();
+        Self {
+            stage,
+            verb: job.verb,
+            waits_for: waits_for.filter(|_| stage.has_started()).map(name_of),
+        }
     }
 
-    pub fn has_started(self) -> bool {
+    pub fn text(
+        &self,
+        tr: &Translator,
+    ) -> String {
+        match self.waits_for.as_deref() {
+            Some(name) => tr.t_with(downloads::WAITING_FOR, &Params::new().with("name", name)),
+            None => tr.t(self.stage.label(self.verb)),
+        }
+    }
+
+    pub fn has_started(&self) -> bool {
         self.stage.has_started()
     }
 }
@@ -22,12 +44,10 @@ impl HostDownloads {
     pub fn card_job(
         &self,
         namespace: &str,
+        name_of: impl Fn(&str) -> String,
     ) -> Option<CardJob> {
         let job = self.active_job(namespace)?;
-        Some(CardJob {
-            stage: CardStage::of(job, self.is_paused(job)),
-            verb: job.verb,
-        })
+        Some(CardJob::of(job, self.is_paused(job), name_of))
     }
 }
 
@@ -65,9 +85,35 @@ mod tests {
             let job = expected.map(|stage| CardJob {
                 stage,
                 verb: DownloadVerb::Install,
+                waits_for: None,
             });
-            assert_eq!(downloads.card_job("github.com/a/b"), job, "{stage:?}");
-            assert_eq!(downloads.card_job("github.com/a/c"), None);
+            assert_eq!(
+                downloads.card_job("github.com/a/b", str::to_owned),
+                job,
+                "{stage:?}"
+            );
+            assert_eq!(downloads.card_job("github.com/a/c", str::to_owned), None);
+        }
+    }
+
+    #[test]
+    fn a_job_that_waits_for_an_app_to_close_says_so_until_it_goes_on() {
+        let text = |stage, waiting_for: Option<&str>| {
+            let job = DownloadJob {
+                verb: DownloadVerb::Switch,
+                stage,
+                waiting_for: waiting_for.map(Into::into),
+                ..DownloadJob::default()
+            };
+            CardJob::of(&job, false, |_| "Game".into()).text(&Translator::default())
+        };
+        let game = Some("github.com/a/b@v1");
+        for (stage, waiting_for, expected) in [
+            (DownloadStage::Installing, game, "Waiting for Game to close"),
+            (DownloadStage::Installing, None, "Switching"),
+            (DownloadStage::Downloading, game, "Downloading"),
+        ] {
+            assert_eq!(text(stage, waiting_for), expected);
         }
     }
 }

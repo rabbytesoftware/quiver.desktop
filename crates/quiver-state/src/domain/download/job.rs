@@ -22,6 +22,7 @@ pub struct DownloadJob {
     pub switch_to: Option<String>,
     pub failure: Option<DownloadFailure>,
     pub finished_at: Option<String>,
+    pub waiting_for: Option<String>,
 }
 
 impl DownloadJob {

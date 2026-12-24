@@ -234,7 +234,7 @@ fn an_extension_offers_what_its_state_allows() {
             entry: row.clone(),
             button,
             uninstall,
-            state,
+            state: state.map(|state| Translator::default().t(state)),
             notice: None,
         };
         let read = lines(row, &HostDownloads::default(), &Tries::default(), &[]);
@@ -288,12 +288,21 @@ fn an_extension_with_a_job_says_where_it_is_and_offers_nothing() {
             entry: theme(S::Outdated),
             button: None,
             uninstall: None,
-            state: Some(state),
+            state: Some(Translator::default().t(state)),
             notice: None,
         };
         let read = lines(theme(S::Outdated), &queue, &Tries::default(), &[]);
         assert_eq!(read, [expected], "{stage:?}");
     }
+}
+
+#[test]
+fn an_extension_whose_job_waits_for_its_app_says_so() {
+    let mut queue = with_job(theme(S::Outdated), DownloadStage::Installing);
+    queue.queue.jobs[0].waiting_for = Some(theme(S::Outdated).namespace);
+    let read = lines(theme(S::Outdated), &queue, &Tries::default(), &[]);
+    let name = theme(S::Outdated).name;
+    assert_eq!(read[0].state, Some(format!("Waiting for {name} to close")));
 }
 
 fn with_job(
@@ -465,6 +474,9 @@ fn nothing_that_is_being_removed_offers_its_removal() {
         let model = SettingsModel::of(&input, &Translator::default());
         assert_eq!(model.management, []);
         let line = &model.extensions[0];
-        assert_eq!((line.uninstall, line.state), (None, state));
+        assert_eq!(
+            (line.uninstall, line.state.clone()),
+            (None, state.map(|state| Translator::default().t(state)))
+        );
     }
 }

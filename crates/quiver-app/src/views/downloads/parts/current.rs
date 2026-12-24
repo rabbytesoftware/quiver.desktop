@@ -101,7 +101,7 @@ fn bar(
         size: Some(facts.size.into()),
     };
     let bar = DotBar::new(PROGRESS, width_of(view, window, cx), numbers)
-        .reached(reached)
-        .paused(card.stage == CardStage::Paused);
+        .reached(card.reach())
+        .paused(card.job.stage == CardStage::Paused);
     div().relative().child(bar).child(reported)
 }

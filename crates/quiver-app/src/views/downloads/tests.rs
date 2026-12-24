@@ -400,3 +400,37 @@ async fn a_host_without_downloads_leads_to_discover(cx: &mut TestAppContext) {
     let (_, window) = open(cx, shown);
     assert_eq!(route(&app, window), Route::Home);
 }
+
+#[gpui::test]
+async fn nothing_moves_when_a_job_waits_for_an_app_and_goes_on(cx: &mut TestAppContext) {
+    let mut before = None;
+    for waiting_for in [None, Some(GAME.to_owned()), None] {
+        let (app, _) = core_app(cx).await;
+        let job = |id: &str| DownloadJob {
+            id: id.into(),
+            namespace: GAME.into(),
+            stage: DownloadStage::Installing,
+            total: Some(1),
+            received: 1,
+            waiting_for: waiting_for.clone(),
+            ..DownloadJob::default()
+        };
+        let queue = DownloadQueue {
+            jobs: vec![job("now"), job("then")],
+            ..DownloadQueue::default()
+        };
+        app.read_with(cx, |app, _| {
+            let downloads = &app.services.downloads;
+            downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+        });
+        let (_, window) = open(cx, app);
+        window.run_until_parked();
+        let places = [
+            "downloads.current",
+            "downloads.progress",
+            "downloads.tile.then",
+        ]
+        .map(|part| window.debug_bounds(part).expect(part));
+        assert_eq!(*before.get_or_insert(places), places);
+    }
+}

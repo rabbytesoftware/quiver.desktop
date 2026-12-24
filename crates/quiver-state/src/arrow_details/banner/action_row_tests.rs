@@ -9,7 +9,13 @@ fn row_with(
     detail: &ArrowDetail,
     downloads: &HostDownloads,
 ) -> ActionRow {
-    action_row(detail, downloads, PLATFORM, &Translator::default())
+    action_row(
+        detail,
+        downloads,
+        PLATFORM,
+        str::to_owned,
+        &Translator::default(),
+    )
 }
 
 fn row(detail: &ArrowDetail) -> ActionRow {

@@ -12,11 +12,12 @@ pub fn heading(
         let version = Params::new().with("version", tile.version.clone());
         Some(translator.t_with(key, &version))
     };
-    match badge.kind {
+    match &badge.kind {
         TileBadgeKind::NotInstalled => None,
         TileBadgeKind::Installed => with_version(design::TILE_INSTALLED_VERSION),
         TileBadgeKind::Update => with_version(design::TILE_UPDATE_VERSION),
-        _ => badge.label().map(|key| translator.t(key)),
+        TileBadgeKind::Custom(_) => None,
+        _ => Some(badge.text(translator)),
     }
 }
 

@@ -8,6 +8,7 @@ pub const STAGE_DOWNLOADING: Key = Key::new("downloads.stage.downloading");
 pub const STAGE_PAUSED: Key = Key::new("downloads.stage.paused");
 pub const STAGE_INSTALLING: Key = Key::new("downloads.stage.installing");
 pub const STAGE_UPDATING: Key = Key::new("downloads.stage.updating");
+pub const WAITING_FOR: Key = Key::new("downloads.waitingFor");
 pub const STAGE_SWITCHING: Key = Key::new("downloads.stage.switching");
 pub const PAUSE: Key = Key::new("downloads.pause");
 pub const RESUME: Key = Key::new("downloads.resume");
@@ -44,6 +45,7 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (STAGE_INSTALLING, Message::Text("Installing")),
     (STAGE_UPDATING, Message::Text("Updating")),
     (STAGE_SWITCHING, Message::Text("Switching")),
+    (WAITING_FOR, Message::Text("Waiting for {name} to close")),
     (PAUSE, Message::Text("Pause")),
     (RESUME, Message::Text("Resume")),
     (CANCEL, Message::Text("Cancel")),

@@ -29,7 +29,8 @@ pub(super) fn card(
 ) -> LargeCard {
     let app = view.app.read(cx);
     let downloads = app.services.downloads.of(&app.services.host.id());
-    let featured = Featured::of(listed, &downloads, &app.translator);
+    let name_of = |namespace: &str| app.services.arrows.name_of(namespace);
+    let featured = Featured::of(listed, &downloads, name_of, &app.translator);
     let fit = LargeCardFit::page(content_width(app, window));
     let surface = view.banner.read(cx).surface();
     let controls = BannerControls {

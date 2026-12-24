@@ -2,7 +2,7 @@ use super::progress::share_done;
 use super::ProgressBlock;
 use crate::domain::{ActiveRun, DownloadJob};
 use crate::downloads::{
-    amounts, job_buttons, Amounts, CardStage, DownloadFacts, HostDownloads, JobStep,
+    amounts, job_buttons, Amounts, CardJob, CardStage, DownloadFacts, HostDownloads, JobStep,
 };
 use crate::i18n::Translator;
 
@@ -38,10 +38,21 @@ pub fn job_block(
     job: &DownloadJob,
     downloads: &HostDownloads,
     run: Option<&ActiveRun>,
+    name_of: impl Fn(&str) -> String,
     tr: &Translator,
 ) -> ProgressBlock {
     let paused = downloads.is_paused(job);
-    let stage = CardStage::of(job, paused);
+    let card_job = CardJob::of(job, paused, name_of);
+    let (stage, verb) = (card_job.stage, card_job.text(tr));
+    if card_job.waits_for.is_some() {
+        return ProgressBlock {
+            details: verb.clone(),
+            verb,
+            share: run.and_then(share_done),
+            job_id: Some(job.id.clone()),
+            ..ProgressBlock::default()
+        };
+    }
     let facts = DownloadFacts::of(job, downloads.progress.as_ref(), paused);
     let amounts = amounts(&facts, tr);
     let line = match stage {
@@ -55,7 +66,7 @@ pub fn job_block(
         CardStage::Downloading | CardStage::Paused => (amounts_line(&amounts), amounts.share),
     };
     ProgressBlock {
-        verb: tr.t(stage.label(job.verb)),
+        verb,
         line,
         details,
         share,
@@ -93,7 +104,13 @@ mod tests {
         downloads: &HostDownloads,
         run: Option<&ActiveRun>,
     ) -> ProgressBlock {
-        job_block(job, downloads, run, &Translator::default())
+        job_block(
+            job,
+            downloads,
+            run,
+            |_| "Game".into(),
+            &Translator::default(),
+        )
     }
 
     #[test]
@@ -167,6 +184,29 @@ mod tests {
                 verb: "Updating".into(),
                 line: "2/2 - Step 2".into(),
                 details: "2/2 - Step 2".into(),
+                share: Some(0.75),
+                job_id: Some("1".into()),
+                buttons: vec![],
+            }
+        );
+    }
+
+    #[test]
+    fn a_job_that_waits_for_an_app_to_close_says_only_that_and_its_bar_stays() {
+        let run = ActiveRun {
+            steps: example_steps(&[StepStatus::Completed, StepStatus::Running]),
+            ..ActiveRun::default()
+        };
+        let waiting = DownloadJob {
+            waiting_for: Some("github.com/a/game@v1".into()),
+            ..job(DownloadStage::Installing, None)
+        };
+        assert_eq!(
+            block(&waiting, &HostDownloads::default(), Some(&run)),
+            ProgressBlock {
+                verb: "Waiting for Game to close".into(),
+                line: String::new(),
+                details: "Waiting for Game to close".into(),
                 share: Some(0.75),
                 job_id: Some("1".into()),
                 buttons: vec![],

@@ -1294,3 +1294,16 @@ A host that vanishes closes nothing, so its streams looked alive until the socke
 - The watch asks `/v0/health` more often and mostly notices first. The minute is for a stream that is lost while the rest
   of the connection works.
 - The ping has the time left until the minute is over: a socket that takes no more would hold it forever.
+
+## 2026-12-24 — A job that waits for an app to close
+
+Core can hold a job until an app is closed, and names that arrow in `waiting_for`. The job stays in its stage, so whether
+it can be moved or cancelled doesn't change. Only the words do: `CardJob::text` says "Waiting for {name} to close" on the
+Downloads page, on the arrow's page and its card, and beside an extension in Settings. Nothing goes on meanwhile, so
+nothing moves: the bar stands where it was, and the badge of a card has no turning glyph. A name can be long, so a badge
+is cut at the edge of its card. A Core that never sends the field changes nothing.
+
+## 2026-12-24 — A stop that failed on a process Quiver lost
+
+A lost process has a standing line that can't be closed. A stop that Core couldn't carry out goes before it, because it
+is news and the standing line isn't. Closed, the standing line is back. Any other failure waits behind it as before.

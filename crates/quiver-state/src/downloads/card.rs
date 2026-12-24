@@ -1,16 +1,17 @@
 use super::tile::tile_of;
-use super::{job_buttons, CardStage, DownloadFacts, HostDownloads, JobButton, JobStep};
-use crate::domain::{ArrowEntry, DownloadJob, DownloadVerb};
+use super::{job_buttons, share_of, CardJob, DownloadFacts, HostDownloads, JobButton, JobStep};
+use crate::domain::{ArrowEntry, DownloadJob};
 use crate::tile::TileInput;
+
+const WHOLE: f32 = 1.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DownloadCard {
     pub job_id: String,
     pub namespace: String,
     pub tile: TileInput,
-    pub verb: DownloadVerb,
     pub version: String,
-    pub stage: CardStage,
+    pub job: CardJob,
     pub facts: DownloadFacts,
     pub step: Option<JobStep>,
     pub buttons: Vec<JobButton>,
@@ -22,19 +23,19 @@ impl DownloadCard {
         job: &DownloadJob,
         downloads: &HostDownloads,
         entry: Option<&ArrowEntry>,
+        name_of: impl Fn(&str) -> String,
     ) -> Self {
         let paused = downloads.is_paused(job);
-        let stage = CardStage::of(job, paused);
+        let card_job = CardJob::of(job, paused, name_of);
         let run = entry
             .and_then(|entry| entry.active_run.as_ref())
-            .filter(|_| stage == CardStage::Installing);
+            .filter(|_| card_job.has_started() && card_job.waits_for.is_none());
         Self {
             job_id: job.id.clone(),
             namespace: job.namespace.clone(),
             tile: tile_of(job, entry),
-            verb: job.verb,
             version: job.target_ref.clone(),
-            stage,
+            job: card_job,
             facts: DownloadFacts::of(job, downloads.progress.as_ref(), paused),
             step: run.and_then(JobStep::of),
             buttons: job_buttons(job, paused),
@@ -45,8 +46,13 @@ impl DownloadCard {
         }
     }
 
+    pub fn reach(&self) -> Option<f32> {
+        let share = share_of(self.facts.received, self.facts.total);
+        share.or_else(|| self.job.waits_for.as_ref().map(|_| WHOLE))
+    }
+
     pub fn can_be_moved(&self) -> bool {
-        self.stage != CardStage::Installing
+        !self.job.has_started()
     }
 }
 
@@ -66,7 +72,7 @@ mod tests {
                 stage,
                 ..DownloadJob::default()
             };
-            let card = DownloadCard::of(&job, &HostDownloads::default(), None);
+            let card = DownloadCard::of(&job, &HostDownloads::default(), None, str::to_owned);
             assert_eq!(card.can_be_moved(), can_be_moved, "{stage:?}");
         }
     }
