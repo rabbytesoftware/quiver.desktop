@@ -4,7 +4,6 @@ use std::rc::Rc;
 use gpui::{App, Context, Entity, WeakEntity};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::{ActionFailure, StartAnswer, StartRequest};
-use quiver_state::arrow_details::{last_run_facts, RunState};
 use quiver_state::domain::{ArrowEntry, QUIVER_CORE_NAMESPACE};
 use quiver_state::extensions::version_shown;
 use quiver_state::queries::arrow::fetch_arrow_detail;
@@ -16,7 +15,7 @@ use crate::bridge::spawn_action;
 use crate::model::AppModel;
 use crate::views::settings::parts::engine_actions::to_failure;
 use crate::views::settings::SettingsView;
-use crate::views::starting::{self, Asked};
+use crate::views::starting::{self, Asked, AskedFrom};
 
 fn version_used(entries: &[ArrowEntry]) -> String {
     version_shown(entries, QUIVER_CORE_NAMESPACE).map_or_else(
@@ -57,7 +56,7 @@ impl SettingsView {
         row: &ArrowEntry,
         cx: &mut Context<Self>,
     ) {
-        let key = (RunState::from(row.state), row.version.clone());
+        let key = (row.state, row.version.clone());
         let card = self.card(cx);
         if card.last_run_for.as_ref() == Some(&key) {
             return;
@@ -70,7 +69,7 @@ impl SettingsView {
             read,
             |card, detail| {
                 if let Ok(detail) = detail {
-                    card.last_run = detail.last_return.as_ref().map(last_run_facts);
+                    card.last_run = detail.last_return;
                 }
             },
             cx,
@@ -120,7 +119,7 @@ impl SettingsView {
         self.card(cx).begin_update();
         let (app, view) = (self.app.clone(), cx.weak_entity());
         let model = app.read(cx);
-        let (starts, from) = (model.services.starts.clone(), model.route().clone());
+        let (starts, from) = (model.services.starts.clone(), AskedFrom::page_of(model));
         let sent = request.clone();
         let answer = model
             .handle()
@@ -214,7 +213,7 @@ mod tests {
     fn asked() -> Asked {
         Asked {
             request: StartRequest::new("local", &stable(), Action::Update),
-            from: Route::Home,
+            from: AskedFrom::Page(Route::Home),
         }
     }
 

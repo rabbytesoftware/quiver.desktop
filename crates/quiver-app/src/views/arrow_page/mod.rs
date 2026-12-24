@@ -1,136 +1,161 @@
-use gpui::prelude::*;
-use gpui::{div, AnyElement, App, Context, Entity, IntoElement, Render, Window};
-use quiver_state::namespace::bare_namespace;
+mod art;
+mod dialog_header;
+mod extensions;
+mod hero;
+mod icon;
+mod inspect_dialog;
+mod meta_row;
+mod missing;
+mod opening;
+mod overview;
+mod settings_dialog;
+mod shown;
+mod shown_arrow;
+mod side_card;
+#[cfg(test)]
+pub(crate) mod testing;
+mod versions;
 
-use crate::bridge::observe_store;
-use crate::demo::screens::APP_NAMESPACE;
+use gpui::prelude::*;
+use gpui::{div, px, Context, Div, Entity, IntoElement, Render, Subscription, Window};
+use quiver_state::arrow_details::page::ArrowPage;
+use quiver_state::arrow_details::reading::ReadFailure;
+use quiver_state::domain::ArrowDetail;
+use quiver_state::extensions::ExtensionsSection;
+
+use self::extensions::Extensions;
+use self::hero::OpenPreview;
+pub(crate) use self::icon::icon_of;
+use self::overview::Readme;
+use self::settings_dialog::SettingsDialog;
+use self::shown_arrow::ShownArrow;
 use crate::model::AppModel;
-use crate::views::arrow_app::ArrowAppView;
-use crate::views::arrow_details::ArrowDetailsView;
+use crate::views::grid_page::{back_link, content_width, failed_read, page, placeholders};
+
+const SCREEN: &str = "arrow";
+const HERO_ABOVE: f32 = 14.0;
+const COLUMNS_ABOVE: f32 = 34.0;
+const COLUMNS_GAP: f32 = 44.0;
+const SIDE_WIDTH: f32 = 340.0;
+const STACKED_UNTIL: f32 = 760.0;
+const PLACEHOLDERS: usize = 4;
 
 pub struct ArrowPageView {
     app: Entity<AppModel>,
-    namespace: String,
-    details: Entity<ArrowDetailsView>,
-    app_view: Option<Entity<ArrowAppView>>,
+    arrow: Entity<ShownArrow>,
+    extensions: Entity<Extensions>,
+    preview: OpenPreview,
+    readme: Readme,
+    settings: Option<Entity<SettingsDialog>>,
+    _following: [Subscription; 3],
 }
 
 impl ArrowPageView {
     pub fn new(
         app: Entity<AppModel>,
         namespace: String,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let services = app.read(cx).services.clone();
-        observe_store(cx, services.arrows.store());
-        cx.observe(&app, |_, _, cx| cx.notify()).detach();
-        let details = cx.new(|cx| ArrowDetailsView::new(app.clone(), namespace.clone(), cx));
-        Self {
+        let shown = app.clone();
+        let arrow = cx.new(|cx| ShownArrow::new(shown, namespace, cx));
+        let banner = arrow.read(cx).banner().clone();
+        let extensions = cx.new(|cx| Extensions::new(app.clone(), arrow.clone(), window, cx));
+        let following = [
+            cx.observe(&arrow, |view, _, cx| view.refresh(cx)),
+            cx.observe(&app, |view, _, cx| view.open_the_asked_dialog(cx)),
+            cx.observe(&banner, |_, _, cx| cx.notify()),
+        ];
+        let mut view = Self {
             app,
-            namespace,
-            details,
-            app_view: None,
-        }
+            arrow,
+            extensions,
+            preview: OpenPreview::new(cx.focus_handle()),
+            readme: Readme::default(),
+            settings: None,
+            _following: following,
+        };
+        view.refresh(cx);
+        view
     }
 
-    fn shows_its_interface(
-        &self,
-        cx: &App,
-    ) -> bool {
-        let model = self.app.read(cx);
-        if model.demo {
-            return self.namespace == APP_NAMESPACE;
+    fn refresh(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let page = self.arrow.read(cx).page();
+        let has_preview = page.is_some_and(|page| page.row.info.is_some());
+        self.readme
+            .follow(page.and_then(|page| page.readme.as_deref()));
+        if !has_preview {
+            self.preview.close();
         }
-        let services = &model.services;
-        let entries = services.arrows.entries();
-        let bare = bare_namespace(&self.namespace);
-        let Some(entry) = entries
-            .iter()
-            .find(|entry| bare_namespace(&entry.namespace) == bare)
-        else {
-            return false;
-        };
-        let run = entry.active_run.as_ref();
-        let is_in_its_window = model.hosting.holds(&services.host.id(), &entry.namespace);
-        run.is_some_and(|run| run.surface.is_some()) && !is_in_its_window
+        self.show_art(cx);
+        self.open_the_asked_dialog(cx);
+        cx.notify();
+    }
+
+    fn columns(
+        &self,
+        page: &ArrowPage,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let is_stacked = content_width(self.app.read(cx), window) <= STACKED_UNTIL;
+        let overview = overview::overview(self, page, window, cx);
+        let side = side_card::side_card(self, &page.side, cx);
+        let row = div().flex().mt(px(COLUMNS_ABOVE)).gap(px(COLUMNS_GAP));
+        if is_stacked {
+            return row
+                .flex_col()
+                .child(overview.w_full().flex_none())
+                .children(side);
+        }
+        let side = side.map(|side| div().flex_none().w(px(SIDE_WIDTH)).child(side));
+        row.items_start().child(overview).children(side)
+    }
+
+    fn found(
+        &self,
+        detail: &ArrowDetail,
+        page: &ArrowPage,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let hero = hero::hero(self, detail, page, window, cx);
+        let top = div()
+            .mt(px(HERO_ABOVE))
+            .child(hero)
+            .child(meta_row::meta_row(self, &page.meta, cx));
+        let columns = self.columns(page, window, cx);
+        let extensions = self.extensions.clone();
+        match page.extensions {
+            ExtensionsSection::Nothing => top.child(columns),
+            ExtensionsSection::Installed(_) => top.child(extensions).child(columns),
+            ExtensionsSection::Search => top.child(columns).child(extensions),
+        }
     }
 }
 
 impl Render for ArrowPageView {
     fn render(
         &mut self,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        div().size_full().child(self.page(cx))
-    }
-}
-
-impl ArrowPageView {
-    fn page(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        if !self.shows_its_interface(cx) {
-            self.app_view = None;
-            return self.details.clone().into_any_element();
-        }
-        let (app, namespace) = (self.app.clone(), self.namespace.clone());
-        let details = self.details.clone();
-        self.app_view
-            .get_or_insert_with(|| cx.new(|cx| ArrowAppView::new(app, namespace, details, cx)))
-            .clone()
-            .into_any_element()
+        let arrow = self.arrow.read(cx);
+        let (failure, key) = (arrow.failure(), arrow.key(cx));
+        let shown = arrow.whole();
+        let body = match (shown, failure) {
+            (Some((detail, page)), _) => self.found(&detail, &page, window, cx),
+            (None, Some(ReadFailure::NotFound)) => missing::missing(self, cx),
+            (None, Some(ReadFailure::Refused)) => failed_read(SCREEN, key, &self.app, cx),
+            (None, None) => placeholders(SCREEN, PLACEHOLDERS, PLACEHOLDERS),
+        };
+        let back = back_link(SCREEN, &self.app, cx);
+        page(SCREEN, &self.app, div().child(back).child(body), cx)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use gpui::TestAppContext;
-    use quiver_state::arrow_details::banner::Action;
-    use quiver_state::arrow_details::invoke::StartRequest;
-    use quiver_state::domain::{ActiveRun, ArrowState, ArrowSurface, RuntimeUpdate, SurfaceMode};
-    use quiver_state::persistence::ArrowCatalogRecord;
-
-    use super::*;
-    use crate::views::starting::testing::{core_app, GAME};
-
-    fn run_the_game(model: &AppModel) {
-        let arrows = &model.services.arrows;
-        arrows.set_catalog(&[ArrowCatalogRecord {
-            namespace: GAME.into(),
-            ..ArrowCatalogRecord::default()
-        }]);
-        arrows.apply_runtime_update(RuntimeUpdate {
-            namespace: GAME.into(),
-            state: ArrowState::Running,
-            active_run: Some(ActiveRun {
-                surface: Some(ArrowSurface {
-                    mode: SurfaceMode::Listen,
-                    path: "/".into(),
-                    ready: true,
-                }),
-                ..ActiveRun::default()
-            }),
-            ..RuntimeUpdate::default()
-        });
-    }
-
-    #[gpui::test]
-    fn an_arrow_with_a_window_of_its_own_isnt_shown_in_the_page_too(cx: &mut TestAppContext) {
-        let (app, _) = core_app(cx);
-        app.update(cx, |model, _| {
-            model.demo = false;
-            run_the_game(model);
-        });
-        let shown = app.clone();
-        let page = cx.new(|cx| ArrowPageView::new(shown, bare_namespace(GAME).into(), cx));
-        assert!(page.read_with(cx, |page, cx| page.shows_its_interface(cx)));
-
-        app.update(cx, |model, _| {
-            let start = StartRequest::new("local", GAME, Action::Start);
-            model.hosting.start_asked(&start, None);
-        });
-        assert!(!page.read_with(cx, |page, cx| page.shows_its_interface(cx)));
-    }
-}
+mod tests;

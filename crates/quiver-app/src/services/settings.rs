@@ -6,9 +6,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
 use quiver_core_client::stores::SettingsStore;
-use quiver_platform::ARROW_SETTINGS_FILE;
 use quiver_state::persistence::KeyValueStore;
-use quiver_state::saved_settings::SettingsFile;
 
 /// One `quiver_platform::SettingsStore` per file name, opened lazily under the app data dir, so
 /// `connections.json` and `device.json` keep the names and locations the Tauri app used.
@@ -63,43 +61,6 @@ impl SettingsStore for FileSettings {
         self.file(file)
             .and_then(|store| store.set(key, &value))
             .map_err(|e| quiver_core_client::Error::Settings(e.to_string()))
-    }
-}
-
-impl SettingsFile for FileSettings {
-    fn hosts(&self) -> Result<Vec<String>, String> {
-        self.file(ARROW_SETTINGS_FILE)
-            .map(|store| store.keys())
-            .map_err(|err| err.to_string())
-    }
-
-    fn read(
-        &self,
-        host: &str,
-    ) -> Result<Option<serde_json::Value>, String> {
-        self.file(ARROW_SETTINGS_FILE)
-            .and_then(|store| store.get(host))
-            .map_err(|err| err.to_string())
-    }
-
-    fn write(
-        &self,
-        host: &str,
-        value: serde_json::Value,
-    ) -> Result<(), String> {
-        self.file(ARROW_SETTINGS_FILE)
-            .and_then(|store| store.set(host, &value))
-            .map_err(|err| err.to_string())
-    }
-
-    fn remove(
-        &self,
-        host: &str,
-    ) -> Result<(), String> {
-        self.file(ARROW_SETTINGS_FILE)
-            .and_then(|store| store.remove(host))
-            .map(drop)
-            .map_err(|err| err.to_string())
     }
 }
 
@@ -166,25 +127,6 @@ mod tests {
         assert!(settings
             .set("device.json", "device_id", serde_json::json!("x"))
             .is_err());
-    }
-
-    #[test]
-    fn what_is_saved_for_arrows_has_its_own_file_and_a_bad_one_is_reported() {
-        let dir = tempfile::tempdir().unwrap();
-        let settings = FileSettings::new(dir.path());
-        assert_eq!(settings.read("local"), Ok(None));
-        settings
-            .write("local", serde_json::json!({"a": 1}))
-            .unwrap();
-        let again = FileSettings::new(dir.path());
-        assert_eq!(again.read("local"), Ok(Some(serde_json::json!({"a": 1}))));
-        assert!(dir.path().join("arrow-settings.json").exists());
-        assert_eq!(again.hosts(), Ok(vec!["local".to_string()]));
-        again.remove("local").unwrap();
-        assert_eq!(FileSettings::new(dir.path()).hosts(), Ok(vec![]));
-
-        std::fs::write(dir.path().join("arrow-settings.json"), "nope").unwrap();
-        assert!(FileSettings::new(dir.path()).read("local").is_err());
     }
 
     #[test]

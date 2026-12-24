@@ -308,6 +308,7 @@ async fn leaving_the_library_replaces_a_run_that_waits() {
     let click = backup();
     let then = async {
         question.is_open.await.unwrap();
+        rig.is_not_installed();
         leave(&rig).await;
         question.answer.send(()).unwrap();
     };

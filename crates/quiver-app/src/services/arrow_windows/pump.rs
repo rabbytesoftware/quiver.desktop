@@ -13,12 +13,12 @@ pub(super) struct Pump {
     pub inner: Weak<Inner>,
     pub protocol: ProtocolService,
     pub sockets: WsSession,
-    pub to_page: UnboundedReceiver<String>,
+    pub deliveries: UnboundedReceiver<String>,
     pub log: Arc<ProtocolLog>,
     pub namespace: String,
     pub generation: u64,
-    pub from_helper: UnboundedReceiver<WindowToHost>,
-    pub to_helper: UnboundedSender<HostToWindow>,
+    pub from_page: UnboundedReceiver<WindowToHost>,
+    pub to_page: UnboundedSender<HostToWindow>,
 }
 
 impl Pump {
@@ -26,8 +26,8 @@ impl Pump {
         let mut answering = JoinSet::new();
         let ended = loop {
             let ended = tokio::select! {
-                message = self.from_helper.recv() => self.hear(message, &mut answering),
-                Some(json) = self.to_page.recv() => self.deliver(json),
+                message = self.from_page.recv() => self.hear(message, &mut answering),
+                Some(json) = self.deliveries.recv() => self.deliver(json),
             };
             if let Some(ended) = ended {
                 break ended;
@@ -61,7 +61,7 @@ impl Pump {
         &self,
         json: String,
     ) -> Option<WindowEvent> {
-        self.to_helper.send(HostToWindow::Deliver { json }).ok();
+        self.to_page.send(HostToWindow::Deliver { json }).ok();
         None
     }
 
@@ -69,14 +69,12 @@ impl Pump {
         &self,
         request: ProtocolRequest,
     ) -> impl Future<Output = ()> {
-        let (protocol, to_helper) = (self.protocol.clone(), self.to_helper.clone());
+        let (protocol, to_page) = (self.protocol.clone(), self.to_page.clone());
         let (log, namespace) = (self.log.clone(), self.namespace.clone());
         async move {
             let response = protocol.answer(request.clone()).await;
             log.record(&namespace, &request, &response);
-            to_helper
-                .send(HostToWindow::ProtocolResponse(response))
-                .ok();
+            to_page.send(HostToWindow::ProtocolResponse(response)).ok();
         }
     }
 

@@ -4,7 +4,7 @@ use tokio::task::JoinHandle;
 
 pub(super) struct Window {
     pub generation: u64,
-    pub to_helper: UnboundedSender<HostToWindow>,
+    pub to_page: UnboundedSender<HostToWindow>,
     pub _answers: PageAnswers,
     pub pump: JoinHandle<()>,
     pub _guard: Box<dyn Send>,

@@ -3,7 +3,10 @@ use tokio::sync::oneshot;
 
 use super::*;
 use crate::remote::look;
-use crate::remote::testing::{ok, redirect, Book, DownOrUp, Seen, TwoWayCore};
+use crate::remote::testing::{
+    moved_to_https, ok, redirect, Book, DownOrUp, LeavingBook, Seen, TwoWayCore,
+};
+use crate::remote::HttpsOnly;
 use crate::transport::http::test_authority::{TestAuthority, KNOWN};
 
 type Told = (&'static str, String, bool);
@@ -392,4 +395,37 @@ async fn only_an_address_over_http_that_failed_itself_is_settled_again() {
         transport.look_at(used, "/v0/arrow", answer).await.ok();
         assert_eq!(transport.attempt.lock().unwrap().is_some(), is_kept);
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_that_moved_is_learnt_though_nobody_waits_for_it_any_more() {
+    let _serialised = crate::SOCKET_TESTS.lock().await;
+    let (asked, is_asked) = oneshot::channel();
+    let (go_on, waits) = oneshot::channel::<()>();
+    let held = Mutex::new(Some((asked, waits)));
+    let core = TwoWayCore::start(&KNOWN, move |seen| {
+        match (seen.scheme, seen.path()) {
+            ("http", PAGE) => return moved_to_https(302, seen),
+            ("http", _) => return ok("{}"),
+            _ => {}
+        }
+        if let Some((asked, waits)) = held.lock().unwrap().take() {
+            asked.send(()).unwrap();
+            tokio::task::block_in_place(|| waits.blocking_recv()).unwrap();
+        }
+        ok("{}")
+    })
+    .await;
+    let https_only = Arc::new(HttpsOnly::default());
+    let (book, has_left) = LeavingBook::about(&https_only);
+    let address = core.address("http");
+    let transport = SettlingTransport::new(address.clone(), "secret".into(), Arc::new(book));
+    tokio::select! {
+        answer = transport.request(page(PAGE)) => panic!("https still waits: {answer:?}"),
+        asked = is_asked => asked.unwrap(),
+    }
+    drop(transport);
+    go_on.send(()).unwrap();
+    has_left.await.unwrap();
+    assert!(https_only.holds(&address));
 }

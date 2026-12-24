@@ -40,17 +40,11 @@ pub fn open_main_window(
         pages: services.pages.clone(),
         on_shown: services.on_shown(),
     };
-    let cleaned = services.clone();
     let opened = open_window(
         plan,
         cx,
-        move |_, cx| clean_up(&cleaned, cx),
-        |window, cx| {
-            if let Some(pages) = &services.pages {
-                pages.attach(window);
-            }
-            cx.new(|cx| AppShell::new(app, window, cx))
-        },
+        |_, cx| close_the_others(cx),
+        |window, cx| cx.new(|cx| AppShell::new(app, window, cx)),
     );
     let main = match opened {
         Ok(main) => main,
@@ -96,23 +90,20 @@ fn end_with(
     cx: &mut App,
 ) {
     cx.on_window_closed(forget_closed).detach();
-    quitting::end_dialogs_first();
+    quitting::prepare_dialogs_for_quitting();
     quitting::when_closed(main, cx, quit_soon);
     quitting::when_told(termination::asked_to_end(services.handle()), cx, quit_soon);
     quitting::clean_up_first(cx, move |cx| {
         remember_all(cx);
-        clean_up(&services, cx);
+        close_the_others(cx);
+        services.shutdown();
     });
 }
 
-fn clean_up(
-    services: &AppServices,
-    cx: &mut App,
-) {
+fn close_the_others(cx: &mut App) {
     if let Some(&MainWindow(main)) = cx.try_global::<MainWindow>() {
         close_all_but(main, cx);
     }
-    services.shutdown();
 }
 
 #[cfg(test)]

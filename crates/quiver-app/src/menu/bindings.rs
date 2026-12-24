@@ -1,13 +1,14 @@
 use gpui::{KeyBinding, NoAction};
 
 use super::actions::{
-    CloseWindow, Copy, Cut, GoBack, GoForward, OpenSettings, Paste, Quit, ReloadPage, SelectAll,
-    ToggleConsole,
+    CloseWindow, Copy, Cut, FocusNext, FocusPage, FocusPrevious, GoBack, GoForward, OpenSettings,
+    Paste, Quit, ReloadPage, SelectAll, ToggleConsole,
 };
 
 pub const ARROW_WINDOW: &str = "ArrowWindow";
 const TEXT_FIELD: &str = "Input";
 const MENU_ONLY: &str = "QuiverPageEdit";
+const WALKING_KEYS: [&str; 2] = ["tab", "shift-tab"];
 const SHELL_KEYS: [&str; 6] = [
     "secondary-[",
     "secondary-]",
@@ -31,13 +32,17 @@ fn shell() -> Vec<KeyBinding> {
         KeyBinding::new("alt-right", GoForward, None),
         KeyBinding::new("secondary-,", OpenSettings, None),
         KeyBinding::new("secondary-`", ToggleConsole, None),
+        KeyBinding::new("tab", FocusNext, None),
+        KeyBinding::new("shift-tab", FocusPrevious, None),
     ]
 }
 
 fn arrow_window() -> Vec<KeyBinding> {
     let scope = Some(ARROW_WINDOW);
     let silenced = SHELL_KEYS.map(|keys| KeyBinding::new(keys, NoAction, scope));
+    let to_the_page = WALKING_KEYS.map(|keys| KeyBinding::new(keys, FocusPage, scope));
     let mut bindings = Vec::from(silenced);
+    bindings.extend(to_the_page);
     bindings.push(KeyBinding::new("secondary-r", ReloadPage, scope));
     bindings
 }
@@ -108,6 +113,8 @@ mod tests {
             ("secondary-r", Some(ReloadPage.name())),
             ("secondary-w", Some(CloseWindow.name())),
             ("secondary-q", Some(Quit.name())),
+            ("tab", Some(FocusPage.name())),
+            ("shift-tab", Some(FocusPage.name())),
         ] {
             assert_eq!(name(pressed(keys, &contexts)), wanted, "{keys}");
         }

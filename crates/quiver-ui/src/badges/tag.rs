@@ -53,6 +53,7 @@ impl RenderOnce for Tag {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
+        let (background, line) = self.tone.background_and_line(&palette);
         let label = TrackedText::new(self.label, TEXT, TEXT, TRACKING, self.tone.text(&palette))
             .weight(FontWeight::MEDIUM)
             .family(FontFamily::Mono.family());
@@ -65,7 +66,8 @@ impl RenderOnce for Tag {
             .px(px(PADDING - BORDER))
             .rounded(px(Radius::BADGE))
             .border_1()
-            .border_color(palette.line)
+            .border_color(line)
+            .bg(background)
             .child(label)
             .children(self.children)
     }

@@ -1,6 +1,3 @@
-//! Connection configuration, the status vocabulary and the traits the host
-//! application implements to observe the connection layer.
-
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -8,8 +5,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::transport::Transport;
 
-/// Whether quiver.core is up, coming up, or gone. Serialised as snake_case,
-/// which is what the `core://status` event carried.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum CoreStatus {
@@ -18,9 +13,6 @@ pub enum CoreStatus {
     Disconnected,
 }
 
-/// Which kind of connection this is. Serialised as the lowercase strings
-/// (`"local"`, `"remote"`) the `kind` field always held, so saved connections
-/// and the frontend wire format are unchanged.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum ConnectionKind {
@@ -28,9 +20,6 @@ pub enum ConnectionKind {
     Remote,
 }
 
-/// Only the local sidecar connection may register quiver.desktop in the Core
-/// catalog. A remote core is somebody else's machine: announcing there would
-/// file this desktop's build in a catalog it does not own.
 pub fn should_announce_self(kind: ConnectionKind) -> bool {
     kind == ConnectionKind::Local
 }
@@ -44,16 +33,12 @@ pub struct ConnectionConfig {
     pub api_version: String,
 }
 
-/// The connection list and which entry is active: the payload of the
-/// connection-changed event and the answer to "what connections exist?".
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ConnectionsState {
     pub connections: Vec<ConnectionConfig>,
     pub active_id: String,
 }
 
-/// Receives the connection layer's events. The application implements this
-/// (the Tauri build emitted `core://status` and `connection://changed`).
 pub trait EventSink: Send + Sync + 'static {
     fn emit_core_status(
         &self,
@@ -70,12 +55,11 @@ pub trait EventSink: Send + Sync + 'static {
 pub trait QuiverConnection: Send + Sync {
     async fn start(&self) -> CoreStatus;
     async fn teardown(&self);
+    async fn quit(&self) {
+        self.teardown().await;
+    }
     fn transport(&self) -> Arc<dyn Transport>;
     fn config(&self) -> &ConnectionConfig;
-    fn set_name(
-        &mut self,
-        name: String,
-    );
 }
 
 #[cfg(test)]

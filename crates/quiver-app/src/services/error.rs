@@ -5,7 +5,7 @@ pub enum Error {
     #[error(transparent)]
     Platform(#[from] quiver_platform::Error),
     #[error("arrow app page: {0}")]
-    Helper(String),
+    Page(String),
     #[error("could not start the async runtime: {0}")]
     Runtime(String),
 }

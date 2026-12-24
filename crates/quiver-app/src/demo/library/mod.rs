@@ -1,9 +1,10 @@
 mod row;
 mod rows;
 
-use quiver_state::domain::ArrowState;
+use quiver_state::domain::{AcceptedType, ArrowState};
 use quiver_state::persistence::ArrowCatalogRecord;
 
+use super::extensions;
 use row::Row;
 
 const DEMO_ARROWS: &str = "QUIVER_DEMO_ARROWS";
@@ -23,7 +24,15 @@ fn record_of(row: &Row) -> ArrowCatalogRecord {
         banner: row.banner.then(|| "demo".into()),
         version: row.version.into(),
         last_used_at: row.used.map(Into::into),
+        accepts: accepts(row.slug),
         ..ArrowCatalogRecord::default()
+    }
+}
+
+fn accepts(slug: &str) -> Vec<AcceptedType> {
+    match extensions::APP.ends_with(slug) {
+        true => extensions::accepts(),
+        false => Vec::new(),
     }
 }
 

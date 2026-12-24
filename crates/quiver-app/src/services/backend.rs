@@ -1,5 +1,3 @@
-//! `quiver-state`'s [`Backend`] (what the old `invoke()` commands did) over the connection manager.
-
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -19,8 +17,6 @@ pub struct NativeBackend {
 }
 
 impl NativeBackend {
-    /// `platform` is this machine's `"os/arch"` key (`quiver_platform::platform_key()`), taken as a
-    /// parameter so a test does not depend on the machine it runs on.
     pub fn new(
         manager: Arc<ConnectionManager>,
         events: Arc<ChannelEvents>,
@@ -38,6 +34,8 @@ fn backend_error(err: quiver_core_client::Error) -> Error {
     match err {
         quiver_core_client::Error::Certificate { host } => Error::Certificate { host },
         quiver_core_client::Error::OnlyOverHttps { host, .. } => Error::OnlyOverHttps { host },
+        quiver_core_client::Error::Superseded => Error::Superseded,
+        quiver_core_client::Error::ConnectionNotFound(_) => Error::HostRemoved,
         _ => Error::Backend(err.to_string()),
     }
 }

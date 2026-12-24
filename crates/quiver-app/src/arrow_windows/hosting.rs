@@ -1,6 +1,6 @@
 use gpui::{App, AppContext as _, Entity};
-use quiver_state::arrow_app::{ClosedWindow, CoreView, WindowCommand};
-use quiver_state::arrow_details::ArrowActionKind;
+use quiver_state::arrow_app::{ClosedWindow, WindowCommand};
+use quiver_state::arrow_details::banner::Action;
 use quiver_state::i18n::en::arrowapp;
 use quiver_state::i18n::Params;
 use quiver_state::observable::Store;
@@ -38,12 +38,6 @@ fn follow_changes<T: 'static>(
     .detach();
 }
 
-fn shown_core(model: &AppModel) -> (String, CoreView) {
-    let services = &model.services;
-    let core = CoreView::of(services.status.status(), &services.arrows);
-    (services.host.id(), core)
-}
-
 fn follow_core(
     app: &Entity<AppModel>,
     cx: &mut App,
@@ -52,7 +46,7 @@ fn follow_core(
     if model.hosting.is_empty() {
         return;
     }
-    let (host, core) = shown_core(model);
+    let (host, core) = model.shown_core();
     let commands = app.update(cx, |model, _| model.hosting.follow(&host, &core));
     for command in commands {
         carry_out(command, app, cx);
@@ -109,12 +103,12 @@ pub(super) fn closed_by_person(
     arrow: &str,
     cx: &mut App,
 ) {
-    let (host, core) = shown_core(app.read(cx));
+    let (host, core) = app.read(cx).shown_core();
     let closed = app.update(cx, |model, _| {
         model.hosting.closed_by_person(&host, &core, arrow)
     });
     if closed == ClosedWindow::StopArrow {
-        starting::run(app, arrow, ArrowActionKind::Stop, cx);
+        starting::act(app, arrow, Action::Stop, cx);
     }
 }
 

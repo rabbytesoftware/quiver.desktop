@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{
-    div, px, Animation, AnimationExt, AnyElement, App, ElementId, MouseButton, StyleRefinement,
-    Window,
+    div, px, Animation, AnimationExt, AnyElement, App, ElementId, FocusHandle, MouseButton,
+    StyleRefinement, Window,
 };
 use quiver_theme::Radius;
 
@@ -14,6 +14,7 @@ use crate::surfaces::modals::close_button::{close_button, in_the_corner};
 use crate::surfaces::modals::dismissal::Dismissal;
 use crate::surfaces::modals::modal_layer::{popup_focus, ModalLayer, ENTER};
 use crate::surfaces::modals::placement::Placement;
+use crate::surfaces::modals::tab_keys::keep_tab_inside;
 
 const WIDTH: f32 = 512.0;
 const INSET: f32 = 16.0;
@@ -34,6 +35,7 @@ pub struct Dialog {
     has_close: bool,
     width: f32,
     dismissal: Dismissal,
+    first: Option<FocusHandle>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
 }
@@ -46,6 +48,7 @@ impl Dialog {
             has_close: true,
             width: WIDTH,
             dismissal: Dismissal::default(),
+            first: None,
             children: Vec::new(),
             style: StyleRefinement::default(),
         }
@@ -80,6 +83,14 @@ impl Dialog {
         act: impl Fn(&mut Window, &mut App) + 'static,
     ) -> Self {
         self.dismissal = Dismissal::new(act);
+        self
+    }
+
+    pub fn first_focus(
+        mut self,
+        first: &FocusHandle,
+    ) -> Self {
+        self.first = Some(first.clone());
         self
     }
 }
@@ -119,8 +130,7 @@ impl RenderOnce for Dialog {
                 CLOSE_TOP,
             )
         });
-        let mut popup = div()
-            .id(child_id(&self.id, "popup"))
+        let mut popup = keep_tab_inside(div().id(child_id(&self.id, "popup")), &focus)
             .debug_selector(move || key)
             .track_focus(&focus)
             .relative()
@@ -150,6 +160,7 @@ impl RenderOnce for Dialog {
             inset: INSET,
             popup: entering.into_any_element(),
             dismissal: self.dismissal,
+            first: self.first,
         };
         layer.into_element(window, cx)
     }

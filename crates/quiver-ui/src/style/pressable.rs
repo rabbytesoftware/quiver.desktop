@@ -5,6 +5,7 @@ use gpui::{div, App, ClickEvent, Div, ElementId, FocusHandle, Stateful, Window};
 
 use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::focus_ring::FocusRing;
+use crate::style::reveal::revealed;
 
 pub(crate) const DISABLED_OPACITY: f32 = 0.4;
 
@@ -33,7 +34,16 @@ impl Pressable {
         cx: &mut App,
     ) -> (Stateful<Div>, Option<Div>) {
         let focus = keyed_focus(&self.id, window, cx);
-        let selector = self.id.to_string();
+        self.apart_through(&focus, window, cx)
+    }
+
+    pub(crate) fn apart_through(
+        self,
+        focus: &FocusHandle,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (Stateful<Div>, Option<Div>) {
+        let (key, selector) = (self.id.clone(), self.id.to_string());
         let element = div()
             .id(self.id)
             .debug_selector(move || selector)
@@ -42,8 +52,11 @@ impl Pressable {
         if !self.enabled {
             return (element, None);
         }
-        let ring = focus.is_focused(window).then(|| self.ring.element());
-        let element = reachable(element, &focus).when_some(self.on_click, |element, act| {
+        let ring = focus.is_focused(window).then(|| {
+            let revealed = revealed(&key, window, cx);
+            self.ring.element().child(revealed)
+        });
+        let element = reachable(element, focus).when_some(self.on_click, |element, act| {
             element.on_click(move |event, window, cx| act(event, window, cx))
         });
         (element, ring)

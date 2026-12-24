@@ -42,7 +42,7 @@ impl Render for Host {
             .flex_col()
             .child(ModeBar::new("bar", BAR_WIDTH, tabs, pick).selected(self.place))
             .child(row)
-            .child(RowFold::new("fold", self.is_open, vec![inside]))
+            .child(RowFold::new("fold", self.is_open, 1, vec![inside]))
     }
 }
 

@@ -1,5 +1,3 @@
-//! The connection to the quiver.core this app spawns and supervises itself.
-
 mod config;
 mod host;
 mod sidecar;
@@ -12,12 +10,11 @@ use crate::transport::Transport;
 use crate::types::{ConnectionConfig, ConnectionKind, CoreStatus, QuiverConnection};
 
 pub use config::LocalConfig;
-use host::transport_for;
 pub use host::LocalHost;
+#[cfg(test)]
+pub(crate) use sidecar::testing::{Computer, Socket};
 use sidecar::SidecarManager;
 
-/// The local connection's config as it is before anyone renames it. The
-/// connection list shows this when another connection is active.
 pub(crate) fn default_config() -> ConnectionConfig {
     ConnectionConfig {
         id: "local".into(),
@@ -28,9 +25,9 @@ pub(crate) fn default_config() -> ConnectionConfig {
     }
 }
 
+#[derive(Clone)]
 pub struct LocalConnection {
     config: ConnectionConfig,
-    transport: Arc<dyn Transport>,
     sidecar: SidecarManager,
     host: LocalHost,
 }
@@ -40,9 +37,19 @@ impl LocalConnection {
         let host = config.host.clone();
         Self {
             config: default_config(),
-            transport: transport_for(&host),
             sidecar: SidecarManager::new(config),
             host,
+        }
+    }
+}
+
+#[cfg(test)]
+impl LocalConnection {
+    pub(crate) fn on(computer: &Arc<Computer>) -> Self {
+        Self {
+            config: default_config(),
+            sidecar: computer.sidecar(),
+            host: LocalConfig::new(None, None).host,
         }
     }
 }
@@ -51,7 +58,7 @@ impl LocalConnection {
 impl QuiverConnection for LocalConnection {
     async fn start(&self) -> CoreStatus {
         log::info!("[local] starting — host: {:?}", self.host);
-        if let Err(error) = self.sidecar.ensure_running(self.transport.as_ref()).await {
+        if let Err(error) = self.sidecar.ensure_running().await {
             log::error!("[local] sidecar did not become ready: {error}");
             return CoreStatus::Disconnected;
         }
@@ -59,24 +66,19 @@ impl QuiverConnection for LocalConnection {
         CoreStatus::Ready
     }
 
-    /// Stop the daemon this connection spawned, and only that one. See
-    /// [`SidecarManager::reap`].
     async fn teardown(&self) {
-        self.sidecar.reap(self.transport.as_ref()).await;
+        self.sidecar.reap().await;
+    }
+
+    async fn quit(&self) {
+        self.sidecar.quit().await;
     }
 
     fn transport(&self) -> Arc<dyn Transport> {
-        Arc::clone(&self.transport)
+        self.sidecar.transport()
     }
 
     fn config(&self) -> &ConnectionConfig {
         &self.config
-    }
-
-    fn set_name(
-        &mut self,
-        name: String,
-    ) {
-        self.config.name = name;
     }
 }

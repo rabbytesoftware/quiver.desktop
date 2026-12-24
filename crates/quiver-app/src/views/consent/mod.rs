@@ -10,7 +10,6 @@ use quiver_state::i18n::en::arrow_page::consent as keys;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{Button, Dialog, DialogFooter, DialogHeader, DialogPanel, DialogTitle};
 
-use crate::bridge::follow_store;
 use crate::model::AppModel;
 
 pub type OnYes = Rc<dyn Fn(StartRequest, &mut App)>;
@@ -34,21 +33,16 @@ pub fn open(
     cx: &mut Context<AppModel>,
 ) {
     let app = cx.entity();
-    let host = model.services.host.clone();
-    let asked_on = request.host.clone();
-    let dialog = cx.new(|cx| {
-        follow_store(cx, host.store(), ConsentDialog::close_on_another_host);
-        ConsentDialog {
-            app,
-            request,
-            question,
-            on_yes,
-        }
-    });
-    if host.id() != asked_on {
+    if model.services.host.id() != request.host {
         return;
     }
-    model.open_modal(CONSENT_MODAL, dialog.into(), cx);
+    let dialog = cx.new(|_| ConsentDialog {
+        app,
+        request,
+        question,
+        on_yes,
+    });
+    model.open_modal_of_this_host(CONSENT_MODAL, dialog.into(), cx);
 }
 
 fn close(
@@ -70,15 +64,6 @@ fn button(
 }
 
 impl ConsentDialog {
-    fn close_on_another_host(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) {
-        if self.app.read(cx).services.host.id() != self.request.host {
-            close(&self.app, cx);
-        }
-    }
-
     fn allowed_request(&self) -> StartRequest {
         StartRequest {
             allowed: self.question.permissions.clone(),

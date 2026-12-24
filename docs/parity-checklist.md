@@ -35,8 +35,8 @@ one intentional deviation.
 | # | Behaviour | Native home | Status | Evidence |
 |---|---|---|---|---|
 | A1 | `arrow-app` scheme, host allow-list, CSP, script injection | arrow-host | done | arrow-host unit tests (scheme, hosts, csp, inject); e2e `arrow_apps` |
-| A2 | WebSocket relay path built from registered host | arrow-host | done | `WsSession` + `WsRelay` unit tests; the shim reaches the host through `window.ipc` and the embedded page (decision log); not exercised end to end against a real WS app |
-| A3 | 4-app cap, keep-alive, Reload, Stop, Details | arrow-host + app | done | arrow-host registry tests; e2e `arrow_apps` (4-app cap, Reload, Stop: PASS) |
+| A2 | WebSocket relay path built from registered host | arrow-host | done | `WsSession` + `WsRelay` unit tests; the shim reaches the host through `window.ipc` and the page's window (decision log); not exercised end to end against a real WS app |
+| A3 | A window for each arrow, Reload, Stop, Details | app | done | `arrow_windows` and `services/arrow_windows` unit tests; the scenarios `arrow_apps` were rewritten for the window of its own and have not been run since. The limit of 4 apps is gone (decision log, 2026-12-23) |
 | A4 | Sandbox/isolation (no daemon base leaked, header stripping) | arrow-host | partial | arrow-host handler tests; e2e checks daemon-side isolation and header stripping. Arrow apps are a wry child webview, not an iframe, so there is no sandbox attribute to observe. Opening one needs a sidebar click plus Start, which cannot be injected on macOS (xdotool path is X11 only), so in-page claims stay unobserved here; a probe arrow installed and ran on a real daemon but the app never loaded its page. The page drops messages of a document that isn't the arrow's own, and the page can't leave the arrow (`embedded/page/gate.rs`, `quiver-platform::links`) |
 ## Console, menus, platform
 | # | Behaviour | Native home | Status | Evidence |

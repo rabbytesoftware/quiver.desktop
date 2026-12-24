@@ -1,10 +1,10 @@
 use gpui::prelude::*;
 use gpui::{App, Context, Entity, Window, WindowAppearance};
-use quiver_state::shell::SidebarSide;
-use quiver_theme::gradient::{Conditions, SidebarSide as PaintedSide};
+use quiver_theme::gradient::Conditions;
 use quiver_theme::{conditions, Mode};
 use quiver_ui::{ActiveQuiver, TintGlide, WindowPaint};
 
+use super::painted_side::painted;
 use super::worn::Worn;
 use crate::model::AppModel;
 use crate::services::ArtReader;
@@ -14,6 +14,7 @@ pub struct WindowLook {
     art: Entity<ArtReader>,
     page: String,
     system: Mode,
+    window_width: f64,
     glide: TintGlide,
     worn: Option<Worn>,
     is_stepping: bool,
@@ -24,6 +25,10 @@ pub fn system_mode(appearance: WindowAppearance) -> Mode {
         WindowAppearance::Dark | WindowAppearance::VibrantDark => Mode::Dark,
         WindowAppearance::Light | WindowAppearance::VibrantLight => Mode::Light,
     }
+}
+
+fn width_of(window: &Window) -> f64 {
+    f64::from(f32::from(window.viewport_size().width))
 }
 
 impl WindowLook {
@@ -42,6 +47,11 @@ impl WindowLook {
             look.dress(window, cx);
         })
         .detach();
+        cx.observe_window_bounds(window, |look, window, cx| {
+            look.window_width = width_of(window);
+            look.dress(window, cx);
+        })
+        .detach();
         let model = app.read(cx);
         let page = model.route().path();
         let glide = TintGlide::resting(model.theme.tint());
@@ -50,6 +60,7 @@ impl WindowLook {
             art,
             page,
             system: system_mode(window.appearance()),
+            window_width: width_of(window),
             glide,
             worn: None,
             is_stepping: false,
@@ -75,13 +86,9 @@ impl WindowLook {
         cx: &App,
     ) -> Conditions {
         let shell = self.app.read(cx).shell;
-        let side = match shell.sidebar_side {
-            SidebarSide::Left => PaintedSide::Left,
-            SidebarSide::Right => PaintedSide::Right,
-        };
         conditions(self.mode(cx), cx.quiver().backing)
-            .with_sidebar(side)
-            .with_sidebar_width(shell.sidebar_width as f32)
+            .with_sidebar(painted(shell.sidebar_side))
+            .with_sidebar_width(shell.shown_width(self.window_width) as f32)
     }
 
     fn dress(

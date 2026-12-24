@@ -1,4 +1,23 @@
-use crate::domain::{ArrowDetail, ArrowEntry};
+use super::banner::EXECUTE;
+use crate::domain::{ArrowDetail, ArrowEntry, OfferedMethod};
+
+pub fn known_by_row(row: &ArrowEntry) -> ArrowDetail {
+    let start = OfferedMethod {
+        name: EXECUTE.into(),
+        ..OfferedMethod::default()
+    };
+    ArrowDetail {
+        namespace: row.namespace.clone(),
+        name: row.name.clone(),
+        state: row.state,
+        user_installed: true,
+        active_run: row.active_run.clone(),
+        side_run: row.side_run.clone(),
+        methods: Some(vec![start]),
+        startable: row.startable,
+        ..ArrowDetail::default()
+    }
+}
 
 pub fn with_live(
     detail: ArrowDetail,
@@ -13,6 +32,7 @@ pub fn with_live(
         side_run: entry.side_run.clone(),
         last_return: entry.last_return.clone().or(detail.last_return),
         last_side_return: entry.last_side_return.clone().or(detail.last_side_return),
+        startable: entry.startable,
         ..detail
     }
 }
@@ -51,6 +71,7 @@ mod tests {
             active_run: Some(run("_execute")),
             side_run: Some(run("backup")),
             last_side_return: Some(last("announce")),
+            startable: Some(false),
             ..ArrowEntry::default()
         };
         assert_eq!(
@@ -62,6 +83,7 @@ mod tests {
                 side_run: Some(run("backup")),
                 last_return: Some(last("_install")),
                 last_side_return: Some(last("announce")),
+                startable: Some(false),
                 ..ArrowDetail::default()
             }
         );

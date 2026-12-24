@@ -1,0 +1,16 @@
+use std::collections::BTreeMap;
+
+use crate::arrow_details::tries::Tries;
+use crate::domain::{ArrowDetail, ArrowEntry, Usage};
+use crate::downloads::HostDownloads;
+
+pub struct SettingsInput<'a> {
+    pub host: &'a str,
+    pub detail: &'a ArrowDetail,
+    pub fresh_usage: Option<&'a Usage>,
+    pub entries: &'a [ArrowEntry],
+    pub downloads: &'a HostDownloads,
+    pub tries: &'a Tries,
+    pub dependents: &'a BTreeMap<String, Vec<String>>,
+    pub has_allowed: bool,
+}

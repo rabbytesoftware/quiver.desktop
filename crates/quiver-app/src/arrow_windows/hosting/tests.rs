@@ -9,7 +9,6 @@ use quiver_state::core_api::{FakeCoreApi, Method};
 use quiver_state::domain::{
     ActiveRun, ArrowState, ArrowSurface, ConnectionStatus, RuntimeUpdate, SurfaceMode,
 };
-use quiver_state::namespace::bare_namespace;
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_theme::gradient::Backing;
 use tokio::runtime::{EnterGuard, Handle};
@@ -46,7 +45,7 @@ impl Setup {
             services.status.set_status(ConnectionStatus::Ready);
             let deps = OwnWindowsDeps {
                 windows: windows.clone(),
-                expect_window: Rc::new(|| Box::new(|window| Some(ParentHandle::nowhere(window)))),
+                expect_window: Rc::new(|| Box::new(|_| Some(ParentHandle::nowhere()))),
                 ..OwnWindowsDeps::of(&app, Backing::Opaque, cx)
             };
             OwnWindows::install(deps, cx);
@@ -99,6 +98,17 @@ impl Setup {
         cx.run_until_parked();
     }
 
+    fn open_own_window(
+        &self,
+        cx: &mut TestAppContext,
+    ) {
+        let runtime = self.runtime(cx);
+        let _in_runtime: EnterGuard = runtime.enter();
+        self.app
+            .update(cx, |model, cx| model.open_own_window(GAME, cx));
+        cx.run_until_parked();
+    }
+
     fn opened(cx: &mut TestAppContext) -> (Self, AnyWindowHandle) {
         let setup = Self::new(cx);
         setup.ask(Action::Start, cx);
@@ -134,7 +144,7 @@ fn own_window(cx: &mut TestAppContext) -> Option<AnyWindowHandle> {
 #[gpui::test]
 async fn an_allowed_start_opens_the_window_once_the_interface_answers(cx: &mut TestAppContext) {
     let setup = Setup::new(cx);
-    cx.update(|cx| starting::run(&setup.app, GAME, ArrowActionKind::Execute, cx));
+    cx.update(|cx| starting::act(&setup.app, GAME, Action::Start, cx));
     wait_for(&setup.app, cx, |model| model.modals.is_open(CONSENT_MODAL)).await;
     let shown = setup.app.clone();
     let (_, window) = cx.add_window_view(move |_, _| ModalsOf(shown));
@@ -160,13 +170,33 @@ async fn stop_in_the_window_closes_it_and_stops_the_arrow(cx: &mut TestAppContex
 }
 
 #[gpui::test]
+fn a_running_arrow_is_opened_in_its_own_window_and_then_brought_forward(cx: &mut TestAppContext) {
+    let setup = Setup::new(cx);
+    setup.becomes(ArrowState::Running, Some(true), cx);
+    assert!(own_window(cx).is_none());
+    setup.open_own_window(cx);
+    let window = own_window(cx);
+    assert!(window.is_some());
+
+    let main = AnyWindowHandle::from(cx.add_window(|_, _| gpui::Empty));
+    main.update(cx, |_, window, _| window.activate_window())
+        .unwrap();
+    assert!(cx.update(|cx| cx.active_window()) == Some(main));
+    setup.open_own_window(cx);
+    assert!(own_window(cx) == window);
+    assert!(cx.update(|cx| cx.active_window()) == window);
+    let route = setup.app.read_with(cx, |model, _| model.route().clone());
+    assert_eq!(route, Route::Home);
+}
+
+#[gpui::test]
 fn details_shows_the_arrows_page_and_leaves_the_window_open(cx: &mut TestAppContext) {
     let (setup, window) = Setup::opened(cx);
     let mut shown = VisualTestContext::from_window(window, cx);
     shown.run_until_parked();
     press(&mut shown, DETAILS);
     let route = setup.app.read_with(cx, |model, _| model.route().clone());
-    assert_eq!(route, Route::arrow(bare_namespace(GAME)));
+    assert_eq!(route, Route::arrow(GAME));
     assert!(own_window(cx) == Some(window));
 }
 

@@ -58,3 +58,36 @@ async fn an_answer_for_one_host_is_never_used_or_saved_for_another() {
         assert_eq!(rig.saved.allowed(host, GAME, "execute"), []);
     }
 }
+
+#[tokio::test]
+async fn a_restart_starts_nothing_on_the_host_shown_once_it_has_stopped() {
+    let rig = rig();
+    rig.in_library(ArrowState::Running);
+    let (arrows, api, host) = (rig.arrows.clone(), rig.api.clone(), rig.host.clone());
+    let stop = format!("{RUN}/stop");
+    rig.api.route_fn(Method::Post, &stop, move |_| {
+        for state in [ArrowState::Stopping, ArrowState::Ready] {
+            arrows.apply_runtime_update(RuntimeUpdate {
+                namespace: GAME.into(),
+                state,
+                ..RuntimeUpdate::default()
+            });
+        }
+        host.enter("another");
+        api.set_active_host("another");
+        async {
+            Ok(ApiResult {
+                status: 202,
+                data: None,
+            })
+        }
+    });
+    let agreed = StartRequest {
+        allowed: internet(&["GAME_PORT"]),
+        ..StartRequest::new(LOCAL_CONNECTION_ID, GAME, Action::Restart)
+    };
+    assert_eq!(rig.starts.start(&agreed).await, Err(Error::HostChanged));
+    let paths: Vec<String> = rig.posts().into_iter().map(|(path, _)| path).collect();
+    assert_eq!(paths, [stop]);
+    assert_eq!(rig.api.calls_on("another"), []);
+}

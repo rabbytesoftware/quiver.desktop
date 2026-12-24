@@ -10,7 +10,7 @@ mod settings_page;
 mod shell;
 
 pub use arrow_page::{arrow, arrowapp, console};
-pub use discover::{collections, home, recommended, search};
+pub use discover::{home, recommended, search};
 pub use settings_page::{appearance, mock, remote, settings};
 pub use shell::{app, nav, sidebar};
 
@@ -30,13 +30,16 @@ const GROUPS: &[&[(Key, Message)]] = &[
     home::MESSAGES,
     library::MESSAGES,
     recommended::MESSAGES,
-    collections::MESSAGES,
     remote::MESSAGES,
     screens::MESSAGES,
     arrow_page::consent::MESSAGES,
     arrow_page::downloads::MESSAGES,
     arrow_page::failed_tries::MESSAGES,
     arrow_page::settings::MESSAGES,
+    arrow_page::steps::MESSAGES,
+    arrow_page::page::MESSAGES,
+    arrow_page::arrow_settings::MESSAGES,
+    arrow_page::inspect::MESSAGES,
 ];
 
 pub(super) fn lookup(key: Key) -> Option<Message> {

@@ -35,9 +35,14 @@ fn ask_first(class: &AnyClass) -> bool {
 extern "C-unwind" fn should_terminate(
     _delegate: &AnyObject,
     _selector: Sel,
-    _app: *const NSApplication,
+    app: *const NSApplication,
 ) -> NSApplicationTerminateReply {
     end_every_dialog();
+    if let Some(app) = unsafe { app.as_ref() } {
+        app.windows()
+            .iter()
+            .for_each(|window| window.orderOut(None));
+    }
     NSApplicationTerminateReply::TerminateNow
 }
 

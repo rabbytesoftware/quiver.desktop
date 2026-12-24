@@ -1,13 +1,18 @@
 use crate::i18n::message::{Key, Message};
 
 pub const RESIZE: Key = Key::new("sidebar.resize");
+pub const CONSOLE: Key = Key::new("sidebar.console");
 pub const ARROWS: Key = Key::new("sidebar.arrows");
-pub const ARROWS_LOADING: Key = Key::new("sidebar.arrows.loading");
-pub const ARROWS_EMPTY_TITLE: Key = Key::new("sidebar.arrows.empty.title");
-pub const ARROWS_EMPTY_BODY: Key = Key::new("sidebar.arrows.empty.body");
 pub const ARROWS_ERROR_TITLE: Key = Key::new("sidebar.arrows.error.title");
-pub const ARROWS_ERROR_BODY: Key = Key::new("sidebar.arrows.error.body");
+pub const UNREACHABLE: Key = Key::new("sidebar.unreachable");
+pub const RETRY: Key = Key::new("sidebar.retry");
+pub const FOLDER_NAME: Key = Key::new("sidebar.folderName");
+pub const FOLD_EXTENSIONS: Key = Key::new("sidebar.foldExtensions");
+pub const HOSTS: Key = Key::new("sidebar.hosts");
+pub const ADD_HOST: Key = Key::new("sidebar.addHost");
 pub const MENU_HIDE: Key = Key::new("sidebar.menu.hide");
+pub const HIDE: Key = Key::new("sidebar.hide");
+pub const SHOW: Key = Key::new("sidebar.show");
 pub const MENU_ON_THE_RIGHT: Key = Key::new("sidebar.menu.onTheRight");
 pub const MENU_NEW_FOLDER: Key = Key::new("sidebar.menu.newFolder");
 pub const MENU_NEW_FOLDER_MORE: Key = Key::new("sidebar.menu.newFolderMore");
@@ -26,21 +31,18 @@ pub const MENU_UNINSTALL: Key = Key::new("sidebar.menu.uninstall");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (RESIZE, Message::Text("Resize sidebar")),
+    (CONSOLE, Message::Text("Daemon console")),
     (ARROWS, Message::Text("Arrows")),
-    (ARROWS_LOADING, Message::Text("Loading arrows")),
-    (ARROWS_EMPTY_TITLE, Message::Text("No arrows yet")),
-    (
-        ARROWS_EMPTY_BODY,
-        Message::Text("Arrows you install show up here."),
-    ),
     (ARROWS_ERROR_TITLE, Message::Text("Can’t reach quiver.core")),
-    (
-        ARROWS_ERROR_BODY,
-        Message::Text(
-            "Your arrows are still installed. This list fills in once the connection is back.",
-        ),
-    ),
+    (UNREACHABLE, Message::Text("Can't reach quiver.core.")),
+    (RETRY, Message::Text("Retry")),
+    (FOLDER_NAME, Message::Text("Folder name")),
+    (FOLD_EXTENSIONS, Message::Text("Fold extensions of {name}")),
+    (HOSTS, Message::Text("Hosts")),
+    (ADD_HOST, Message::Text("Add host")),
     (MENU_HIDE, Message::Text("Hide Sidebar")),
+    (HIDE, Message::Text("Hide sidebar")),
+    (SHOW, Message::Text("Show sidebar")),
     (MENU_ON_THE_RIGHT, Message::Text("Sidebar on the Right")),
     (MENU_NEW_FOLDER, Message::Text("New folder")),
     (MENU_NEW_FOLDER_MORE, Message::Text("New folder…")),

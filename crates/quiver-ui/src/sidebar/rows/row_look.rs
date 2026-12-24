@@ -72,6 +72,13 @@ impl RowLook {
         }
     }
 
+    pub(crate) fn is_pressed_to_open(self) -> bool {
+        matches!(
+            self,
+            Self::Plain | Self::Open | Self::Selected | Self::Nesting
+        )
+    }
+
     pub(crate) fn washes_on_hover(self) -> bool {
         matches!(self, Self::Plain | Self::Open)
     }

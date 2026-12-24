@@ -1,4 +1,4 @@
-use gpui::FontWeight;
+use gpui::{FontWeight, Hsla};
 use quiver_theme::FontFamily;
 
 use crate::choices::select_shape::SelectShape;
@@ -9,6 +9,7 @@ pub enum SelectLook {
     Setting,
     Dialog,
     Version,
+    Art(Hsla),
 }
 
 impl SelectLook {
@@ -17,6 +18,7 @@ impl SelectLook {
             Self::Setting => SelectShape {
                 height: 36.0,
                 min_width: 170.0,
+                max_width: None,
                 left: 14.0,
                 right: 34.0,
                 caret: 12.0,
@@ -27,6 +29,7 @@ impl SelectLook {
             Self::Dialog => SelectShape {
                 height: 32.0,
                 min_width: 128.0,
+                max_width: None,
                 left: 12.0,
                 right: 32.0,
                 caret: 10.0,
@@ -37,9 +40,21 @@ impl SelectLook {
             Self::Version => SelectShape {
                 height: 28.0,
                 min_width: 0.0,
+                max_width: None,
                 left: 10.0,
                 right: 26.0,
                 caret: 10.0,
+                text: 12.0,
+                weight: FontWeight::MEDIUM,
+                family: FontFamily::Mono,
+            },
+            Self::Art(_) => SelectShape {
+                height: 28.0,
+                min_width: 0.0,
+                max_width: Some(230.0),
+                left: 12.0,
+                right: 28.0,
+                caret: 8.0,
                 text: 12.0,
                 weight: FontWeight::MEDIUM,
                 family: FontFamily::Mono,

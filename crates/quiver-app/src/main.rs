@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use std::io;
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -56,7 +57,11 @@ fn demo_services() -> Result<Arc<AppServices>, Error> {
         .enable_all()
         .build()
         .map_err(|error| Error::Runtime(error.to_string()))?;
-    demo::services(Box::leak(Box::new(runtime)))
+    demo::services(Box::leak(Box::new(runtime)), &demo_folder())
+}
+
+fn demo_folder() -> PathBuf {
+    std::env::temp_dir().join(format!("quiver-demo-{}", std::process::id()))
 }
 
 fn could_not_start(error: &Error) -> ExitCode {

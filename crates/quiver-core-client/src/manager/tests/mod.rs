@@ -1,5 +1,4 @@
 use super::device_id::device_id;
-use super::switch::retire_streams_and_teardown;
 use super::testing::{hand_ticks, Announcing, Hand, RecordingEvents};
 use super::*;
 use crate::bridge::FrameSink;
@@ -13,6 +12,8 @@ use std::sync::Mutex;
 
 mod announce;
 mod crud;
+mod newest_wish;
+mod quitting;
 mod switching;
 
 struct StubConnection {
@@ -23,11 +24,6 @@ struct StubConnection {
 }
 
 impl StubConnection {
-    /// `id` is what a test reads back to tell which connection is active.
-    /// The transport is real but points nowhere: `switch_to` never dials,
-    /// and the tests below only need `transport()` to RESOLVE — that it
-    /// resolves at all, while a switch is mid-flight, is the property
-    /// finding B is about.
     fn new(
         id: &str,
         torn_down: Arc<AtomicBool>,
@@ -94,13 +90,6 @@ impl QuiverConnection for StubConnection {
     fn config(&self) -> &ConnectionConfig {
         &self.config
     }
-
-    fn set_name(
-        &mut self,
-        name: String,
-    ) {
-        self.config.name = name;
-    }
 }
 
 struct Harness {
@@ -115,11 +104,24 @@ fn harness(
     active: Box<dyn QuiverConnection>,
     self_announce: Option<Arc<dyn SelfAnnounce>>,
 ) -> Harness {
+    let local = LocalConnection::new(local_config());
+    harness_on(active, local, self_announce)
+}
+
+fn local_config() -> LocalConfig {
+    LocalConfig::new(Some("/tmp/quiver-manager-tests"), None)
+}
+
+fn harness_on(
+    active: Box<dyn QuiverConnection>,
+    local: LocalConnection,
+    self_announce: Option<Arc<dyn SelfAnnounce>>,
+) -> Harness {
     let events = Arc::new(RecordingEvents::default());
     let settings = Arc::new(MemorySettingsStore::new());
     let secrets = Arc::new(MemorySecretStore::new());
     let deps = ManagerDeps {
-        local: LocalConfig::new(Some("/tmp/quiver-manager-tests"), None),
+        local: local_config(),
         settings: settings.clone(),
         secrets: secrets.clone(),
         events: events.clone(),
@@ -129,7 +131,7 @@ fn harness(
     };
     let (hand, source) = hand_ticks();
     Harness {
-        manager: ConnectionManager::with_connection(active, deps, source),
+        manager: ConnectionManager::with_connection(active, local, deps, source),
         hand,
         events,
         settings,
@@ -137,9 +139,6 @@ fn harness(
     }
 }
 
-/// A manager whose active connection is a stub, so the lock discipline can
-/// be driven without a daemon. `ConnectionManager::new` would install a real
-/// `LocalConnection` instead.
 fn manager_with(active: Box<dyn QuiverConnection>) -> ConnectionManager {
     harness(active, None).manager
 }
@@ -160,8 +159,6 @@ async fn active_id(m: &ConnectionManager) -> String {
     m.active.read().await.config().id.clone()
 }
 
-/// Records the frames a stream announced, so the test can assert on what the
-/// frontend was NOT told.
 struct Recorder(Arc<Mutex<Vec<String>>>);
 
 impl FrameSink for Recorder {

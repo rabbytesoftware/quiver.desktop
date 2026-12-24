@@ -1,5 +1,3 @@
-//! Gallery page: dialog and sheet.
-
 use gpui::prelude::*;
 use gpui::{div, AnyElement, Context};
 
@@ -7,9 +5,11 @@ use super::layout::{row, section};
 use super::state::{dismiss as g_dismiss, Gallery};
 use crate::{
     Button, ButtonTone, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel,
-    DialogTitle, Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetSide,
+    DialogTitle, Popover, Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetSide,
     SheetTitle,
 };
+
+const POPOVER_WIDTH: f32 = 300.0;
 
 pub(super) fn page(
     g: &mut Gallery,
@@ -61,6 +61,20 @@ pub(super) fn page(
                         .label("Remove"),
                 ),
         );
+    let open_popover = Button::new("g-open-popover")
+        .label("Open popover")
+        .on_click(cx.listener(|this, _, window, cx| {
+            this.popover_open = true;
+            window.focus(&this.popover_focus);
+            cx.notify();
+        }));
+    let popover = g.popover_open.then(|| {
+        let dismiss = g_dismiss(cx, |this| this.popover_open = false);
+        Popover::new("g-popover", POPOVER_WIDTH, &g.popover_focus, dismiss)
+            .child(div().child("Reads"))
+            .child(div().child("server-name, motd"))
+    });
+    let popover = div().child(open_popover).children(popover);
     let side = g.sheet_open.unwrap_or_default();
     let sheet = Sheet::new("g-sheet")
         .open(g.sheet_open.is_some())
@@ -77,6 +91,15 @@ pub(super) fn page(
         section(
             "Dialog",
             vec![row("popup", vec![open_dialog.into_any_element()], cx)],
+            cx,
+        ),
+        section(
+            "Popover",
+            vec![row(
+                "beside its button",
+                vec![popover.into_any_element()],
+                cx,
+            )],
             cx,
         ),
         section(

@@ -1,32 +1,44 @@
-//! The left rail (`SidebarAfter`): back/forward and the build indicator on top, the search field,
-//! the Home/Remote/Settings tabs, the arrow list and the resize handle.
-
+mod footer;
+mod header;
+mod hosts;
+mod library;
+mod menus;
 mod parts;
-
-use std::time::Duration;
+mod search;
+#[cfg(test)]
+mod testing;
+#[cfg(test)]
+mod tests;
+mod tree;
 
 use gpui::prelude::*;
-use gpui::{
-    div, px, App, Context, Entity, Render, Subscription, Task, UniformListScrollHandle, Window,
-};
-use quiver_state::search::{
-    commit_target, needs_namespace_lookup, resolve_namespace, submit_action, CommitTarget,
-    NamespaceTarget, SubmitAction, TargetKind,
-};
-use quiver_state::shell::SidebarSide;
-use quiver_ui::{ActiveQuiver, InputEvent, InputState};
+use gpui::{div, App, Context, Div, Entity, MouseButton, Render, Subscription, Task, Window};
+use quiver_state::library::tree::LibraryTree;
+use quiver_ui::{ActiveQuiver, MenuPlace};
 
-use crate::bridge::{observe_store, spawn_action};
-use crate::model::{AppModel, Route};
+use self::hosts::Hosts;
+use self::library::Library;
+use self::menus::MenuSubject;
+use self::search::SearchField;
+use self::tree::{FolderNaming, NamedRow};
+use crate::bridge::{follow_store, observe_store};
+use crate::model::AppModel;
+use crate::views::menus::AsksForMenu;
+use crate::window::WindowGrip;
+
+pub use self::hosts::HostsRail;
 
 pub struct Sidebar {
     pub(super) app: Entity<AppModel>,
-    pub(super) search: Entity<InputState>,
-    pub(super) list_scroll: UniformListScrollHandle,
-    /// A native row menu is up.
-    pub(super) menu_busy: bool,
-    debounce: Option<Task<()>>,
-    _subscriptions: Vec<Subscription>,
+    search: SearchField,
+    library: Library,
+    hosts: Hosts,
+    naming: Option<FolderNaming>,
+    named_row: Option<NamedRow>,
+    menu_open_on: Option<MenuSubject>,
+    reading_menu: Option<Task<()>>,
+    grip: WindowGrip,
+    _following: Subscription,
 }
 
 impl Sidebar {
@@ -35,151 +47,79 @@ impl Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search Arrows"));
         let services = app.read(cx).services.clone();
-        observe_store(cx, services.arrows.store());
-        observe_store(cx, services.library.store());
-        observe_store(cx, services.status.store());
-        observe_store(cx, services.connections.store());
+        follow_store(cx, services.arrows.store(), Self::read_library);
+        follow_store(cx, services.library.store(), Self::read_library);
         let core_versions = app.read(cx).core_versions.clone();
         observe_store(cx, &core_versions);
-        let subscriptions = vec![
-            cx.observe_in(&app, window, Self::route_changed),
-            cx.subscribe_in(&search, window, Self::search_event),
-        ];
+        follow_store(cx, services.status.store(), Self::read_library);
+        observe_store(cx, services.connections.store());
+        let crossing = app.read(cx).crossing.clone();
+        follow_store(cx, &crossing, Self::follow_crossing);
+        let library = crossing.read(|crossing| Library::of(crossing.shown(), app.read(cx)));
+        let following = cx.observe_in(&app, window, |sidebar, _, window, cx| {
+            sidebar.follow_app(window, cx);
+        });
         Self {
+            search: SearchField::new(&app, window, cx),
             app,
-            search,
-            list_scroll: UniformListScrollHandle::new(),
-            menu_busy: false,
-            debounce: None,
-            _subscriptions: subscriptions,
+            library,
+            hosts: Hosts::new(cx),
+            naming: None,
+            named_row: None,
+            menu_open_on: None,
+            reading_menu: None,
+            grip: WindowGrip::default(),
+            _following: following,
         }
     }
 
-    /// The URL is the source of truth for a results page: keep the field in step with it.
-    fn route_changed(
+    pub fn has_menu_open(&self) -> bool {
+        self.menu_open_on.is_some()
+    }
+
+    pub fn has_keyboard(
+        &self,
+        window: &Window,
+    ) -> bool {
+        self.has_menu_open() || self.hosts.has_keyboard(window)
+    }
+
+    fn edit_library(
+        &self,
+        change: impl FnOnce(&mut LibraryTree),
+        cx: &App,
+    ) {
+        let library = &self.app.read(cx).services.library;
+        library.edit_of(self.library.host(), change);
+    }
+
+    fn follow_app(
         &mut self,
-        app: Entity<AppModel>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Route::Search { query } = app.read(cx).route().clone() {
-            if self.search.read(cx).value().as_ref() != query {
-                self.search
-                    .update(cx, |input, cx| input.set_value(query, window, cx));
-            }
+        self.follow_route(window, cx);
+        self.library.follow_page(self.app.read(cx));
+        if self.library.is_out_of_date(self.app.read(cx)) {
+            self.read_library(cx);
         }
         cx.notify();
     }
+}
 
-    fn showing_results(
+impl Sidebar {
+    fn tree_area(
         &self,
-        cx: &App,
-    ) -> bool {
-        matches!(self.app.read(cx).route(), Route::Search { .. })
-    }
-
-    fn commit(
-        &mut self,
-        target: CommitTarget,
-        cx: &mut Context<Self>,
-    ) {
-        let (route, replace) = match target {
-            CommitTarget::Home { replace } => (Route::Home, replace),
-            CommitTarget::Results { query, replace } => (Route::Search { query }, replace),
-        };
-        self.app.update(cx, |app, cx| {
-            if replace {
-                app.replace(route, cx);
-            } else {
-                app.navigate(route, cx);
-            }
-        });
-    }
-
-    /// What Enter does once the lookup (if any) has answered.
-    fn submit(
-        &mut self,
-        text: &str,
-        resolved: Option<NamespaceTarget>,
-        cx: &mut Context<Self>,
-    ) {
-        match submit_action(text, resolved, self.showing_results(cx)) {
-            SubmitAction::GoTo(target) => {
-                let route = match target.kind {
-                    TargetKind::Arrow => Route::arrow(target.namespace),
-                    TargetKind::Collection => Route::Collection {
-                        id: target.namespace,
-                    },
-                };
-                self.app.update(cx, |app, cx| app.navigate(route, cx));
-            }
-            SubmitAction::Search {
-                request_submit,
-                then,
-            } => {
-                if let Some(query) = request_submit {
-                    crate::views::search::session::session(cx).request_submit(&query);
-                }
-                self.commit(then, cx);
-            }
-        }
-        cx.notify();
-    }
-
-    fn search_event(
-        &mut self,
-        input: &Entity<InputState>,
-        event: &InputEvent,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let text = input.read(cx).value().to_string();
-        match event {
-            InputEvent::Change => {
-                // A line break is not part of a query: Enter in this single-line field propagates, and the
-                // keystroke's text ("\n") is then inserted after PressEnter has run. Debouncing a search for
-                // that edit replaced the page Enter had just opened with results for "<draft>\n".
-                if text.ends_with(['\n', '\r']) {
-                    return;
-                }
-                if text.is_empty() && !self.showing_results(cx) {
-                    return;
-                }
-                let target = commit_target(&text, self.showing_results(cx));
-                self.debounce = Some(cx.spawn(async move |this, cx| {
-                    cx.background_executor()
-                        .timer(Duration::from_millis(
-                            quiver_state::search::LOCAL_DEBOUNCE_MS,
-                        ))
-                        .await;
-                    this.update(cx, |this, cx| this.commit(target, cx)).ok();
-                }));
-            }
-            InputEvent::PressEnter { .. } => {
-                self.debounce = None;
-                if !needs_namespace_lookup(&text) {
-                    self.submit(&text, None, cx);
-                    return;
-                }
-                // Enter on something namespace-shaped goes there if it exists. A daemon that does not
-                // answer reads as "nothing there": the draft is searched for instead.
-                let (api, handle) = {
-                    let app = self.app.read(cx);
-                    (app.services.api.clone(), app.handle().clone())
-                };
-                let draft = text.clone();
-                spawn_action(
-                    cx,
-                    &handle,
-                    async move { resolve_namespace(api.as_ref(), &draft).await.ok().flatten() },
-                    move |this: &mut Sidebar, resolved, cx| this.submit(&text, resolved, cx),
-                );
-            }
-            _ => {}
-        }
-        cx.notify();
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Div {
+        div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(hosts::panes(self, window, cx))
+            .child(hosts::wheel_listener(cx.entity()))
     }
 }
 
@@ -189,28 +129,31 @@ impl Render for Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
-        let (width, side) = {
-            let shell = self.app.read(cx).shell;
-            (shell.sidebar_width as f32, shell.sidebar_side)
-        };
+        let ink = cx.quiver().palette.sidebar_foreground;
+        let view = cx.entity();
         div()
-            .id("sidebar")
-            .relative()
-            .flex_none()
-            .w(px(width))
-            .h_full()
+            .size_full()
             .flex()
             .flex_col()
             .overflow_hidden()
-            .text_color(p.sidebar_foreground)
-            .when(side == SidebarSide::Left, |d| d.border_r_1())
-            .when(side == SidebarSide::Right, |d| d.border_l_1())
-            .border_color(p.sidebar_line)
-            .child(parts::top_row(self, cx))
-            .child(parts::search_and_tabs(self, cx))
-            .child(parts::arrow_list(self, window, cx))
-            .children(parts::build_footer(self, cx))
-            .child(parts::resize_handle(self, cx))
+            .text_color(ink)
+            .capture_any_mouse_down(cx.listener(|sidebar, _, _, _| sidebar.grip.let_go()))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|sidebar, event, window, _| sidebar.grip.press(event, window)),
+            )
+            .on_mouse_move(
+                cx.listener(|sidebar, event, window, _| sidebar.grip.travel(event, window)),
+            )
+            .on_right_click(move |window, cx| {
+                view.update(cx, |sidebar, cx| {
+                    sidebar.open_sidebar_menu(MenuPlace::AtPointer, window, cx);
+                });
+            })
+            .child(header::header(self, window, cx))
+            .child(search::search(self, cx))
+            .child(parts::tabs(self, cx))
+            .child(self.tree_area(window, cx))
+            .child(footer::footer(self, window, cx))
     }
 }

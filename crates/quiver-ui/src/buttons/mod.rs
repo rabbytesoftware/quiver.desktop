@@ -9,3 +9,5 @@ pub(crate) mod icon_button;
 pub(crate) mod icon_button_look;
 pub(crate) mod icon_button_shape;
 pub(crate) mod plate;
+pub(crate) mod round_button;
+pub(crate) mod word_button;

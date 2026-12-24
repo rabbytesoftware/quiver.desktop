@@ -1,33 +1,44 @@
-use super::RowChildren;
-use crate::arrow_details::{RunState, StatusGlyph};
+use crate::arrow_details::StatusGlyph;
 use crate::domain::ArrowEntry;
 use crate::library::placement::DropTarget;
 use crate::namespace::bare_namespace;
+use crate::tile::runs_a_method_at_rest;
 
 const REPOSITORY_SEGMENT: usize = 2;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ArrowRow {
     pub entry: ArrowEntry,
-    pub depth: usize,
     pub folder: Option<String>,
     pub app: Option<String>,
     pub type_label: Option<String>,
-    pub children: RowChildren,
+    pub extensions: Vec<ArrowRow>,
+    pub is_folded: bool,
+    pub has_state: bool,
 }
 
 impl ArrowRow {
+    pub fn rows(&self) -> usize {
+        match self.is_folded {
+            true => 1,
+            false => 1 + self.extensions.len(),
+        }
+    }
+
     pub fn is_draggable(&self) -> bool {
         self.app.is_none()
     }
 
     pub fn is_dim(&self) -> bool {
-        let state = RunState::from(self.entry.state);
-        !state.is_installed() && !state.is_busy()
+        let state = self.entry.state;
+        self.has_state && !state.is_installed() && !state.is_busy()
     }
 
     pub fn glyph(&self) -> StatusGlyph {
-        StatusGlyph::for_state(self.entry.state.into(), true, false)
+        match runs_a_method_at_rest(&self.entry) {
+            true => StatusGlyph::Busy,
+            false => StatusGlyph::of(self.entry.state),
+        }
     }
 
     pub fn drop_target(&self) -> DropTarget {
@@ -55,17 +66,18 @@ impl ArrowRow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::ArrowState;
+    use crate::domain::{ActiveRun, ArrowState};
     use crate::library::fixtures::entry;
 
     fn row(namespace: &str) -> ArrowRow {
         ArrowRow {
             entry: entry(namespace, "Name"),
-            depth: 0,
             folder: None,
             app: None,
             type_label: None,
-            children: RowChildren::None,
+            extensions: Vec::new(),
+            is_folded: false,
+            has_state: true,
         }
     }
 
@@ -88,6 +100,25 @@ mod tests {
     }
 
     #[test]
+    fn a_row_is_dim_only_once_its_state_is_known() {
+        let mut row = row("a");
+        row.entry.state = ArrowState::Absent;
+        assert!(row.is_dim());
+        row.has_state = false;
+        assert!(!row.is_dim());
+    }
+
+    #[test]
+    fn a_folded_row_counts_alone() {
+        let app = |is_folded| ArrowRow {
+            extensions: vec![row("x"), row("y")],
+            is_folded,
+            ..row("app")
+        };
+        assert_eq!([app(false), app(true)].map(|row| row.rows()), [3, 1]);
+    }
+
+    #[test]
     fn a_row_is_dim_until_its_arrow_is_installed_or_on_its_way() {
         for (state, expected) in [
             (ArrowState::Absent, true),
@@ -98,6 +129,22 @@ mod tests {
             let mut row = row("a");
             row.entry.state = state;
             assert_eq!(row.is_dim(), expected, "{state:?}");
+        }
+    }
+
+    #[test]
+    fn a_method_at_rest_is_busy_like_any_other_work() {
+        let run = || Some(ActiveRun::default());
+        for (state, active_run, expected) in [
+            (ArrowState::Ready, None, StatusGlyph::Ready),
+            (ArrowState::Ready, run(), StatusGlyph::Busy),
+            (ArrowState::Outdated, None, StatusGlyph::UpdateAvailable),
+            (ArrowState::Outdated, run(), StatusGlyph::Busy),
+            (ArrowState::Running, run(), StatusGlyph::Running),
+        ] {
+            let mut row = row("a");
+            (row.entry.state, row.entry.active_run) = (state, active_run);
+            assert_eq!(row.glyph(), expected, "{state:?}");
         }
     }
 

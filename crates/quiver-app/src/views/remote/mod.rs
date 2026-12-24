@@ -1,11 +1,7 @@
-//! Remote Control (`RemoteAfter`): the saved connections, one row each, and the Add / Rename / Remove
-//! dialogs. The flows and their outcomes are `quiver_state::remote`'s; this draws them.
-
 mod actions;
-mod palette;
 mod parts;
-
-pub use palette::{open_palette, CommandPalette};
+#[cfg(test)]
+pub(crate) mod testing;
 
 use gpui::prelude::*;
 use gpui::{div, px, Context, Entity, Render, Window};
@@ -19,7 +15,6 @@ use crate::views::screen_probe;
 
 pub struct RemoteView {
     pub(super) app: Entity<AppModel>,
-    /// An Add is in flight: the dialog's submit is disabled meanwhile.
     pub(super) add_busy: bool,
 }
 

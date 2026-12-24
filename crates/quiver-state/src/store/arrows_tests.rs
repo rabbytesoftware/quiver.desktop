@@ -73,6 +73,28 @@ fn projects_catalog_records_with_neutral_runtime_state() {
 }
 
 #[test]
+fn an_arrow_is_called_by_the_name_of_its_row_with_and_without_a_version() {
+    let store = ArrowStore::default();
+    let named = |namespace: &str, name: &str| ArrowCatalogRecord {
+        name: name.into(),
+        ..record(namespace)
+    };
+    store.set_catalog(&[
+        named("github.com/a/game@stable", "The Game"),
+        named("github.com/a/tool@nightly", "The Tool"),
+    ]);
+    for (namespace, expected) in [
+        ("github.com/a/game@stable", "The Game"),
+        ("github.com/a/game", "The Game"),
+        ("github.com/a/tool", "The Tool"),
+        ("github.com/a/game@nightly", "game"),
+        ("github.com/a/other", "other"),
+    ] {
+        assert_eq!(store.name_of(namespace), expected, "{namespace}");
+    }
+}
+
+#[test]
 fn preserves_the_overlay_for_arrows_still_present_across_a_reseed() {
     let store = ArrowStore::default();
     let rec = record("a@1");

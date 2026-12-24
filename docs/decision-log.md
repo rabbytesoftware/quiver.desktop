@@ -182,6 +182,9 @@ These used to be comments in `quiver-ui`:
 
 - **Layers.** GPUI aborts the process when a deferred element draws another one, and a dropdown inside a dialog is that.
   `surfaces/layers/` hands a nested layer to the one around it, which draws it after its own content.
+- **Dialogs over each other.** Only the one on top has the keyboard, which is the one that was drawn last. When it
+  goes, the one below gets the keyboard back at the field where it was. If each open dialog took it, they would take it
+  from each other on every draw without an end.
 - **Dialog width** is in pixels: a percentage width measured a wrapping description as one line and squeezed the
   footer out.
 - **Scrolled content** is at least as wide as its viewport, so a page with one tile does not shrink its headers.
@@ -255,8 +258,8 @@ default action is prevented.
 Supersedes 2026-11-10. From the RFC of the new look:
 
 - Starting an arrow opens its window and closing the window stops the arrow, so what a person sees is what runs.
-- An arrow started from the sidebar or a card is never shown inside Quiver's own window. The code for that stays until
-  the old arrow page is replaced.
+- An arrow is never shown inside Quiver's own window. The code that did it, with the picture that stood in for the page
+  while a menu covered it, is gone.
 - The limit of 4 open apps goes with it. It dropped the least recently used page to save memory, and in this design to
   close a page is to stop its arrow, which Quiver must not do on its own.
 - A restart keeps the window and loads the page again when the new run answers. Closing and opening it would lose its
@@ -312,6 +315,7 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - `macos/quitting.rs`: the class is the one of the live delegate, asked on the main thread. `class_addMethod` adds and
   never replaces, so a GPUI that brings the method itself keeps its own, and Quiver says so in the log. The function has
   the signature AppKit declares for `applicationShouldTerminate:`, and `Q@:@` is its encoding on 64-bit systems.
+  AppKit passes the running application, and a null pointer is taken for none.
 - `macos/finished_download.rs`: posting a notification needs a name and a text, and both outlive the call.
 - `macos/kept_view.rs`: the view is retained on the main thread. The value may go to another thread, where nothing
   touches the view: it is used and released on the main thread only, and dropped elsewhere it stays retained.
@@ -491,12 +495,14 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - A look makes no handshakes to find a bad certificate, as a start does: it runs again and again.
 - When the local Core comes back, Quiver enters itself in its catalog again. A remote never gets that. A local Core that
   died isn't started by the watch.
-- A switch says Starting, then which connection is active, then how it went. When the new connection can't be put in
-  place, the old one stays, its status is told again and its watch goes on.
+- A switch says nothing until the new connection is put in place: the old one works until then, and its status is its
+  own. Then it says Starting, which connection is active, and how it went. When the new connection can't be put in
+  place, the old one stays, its status is told again and its watch goes on. A lost host that is connected anew says
+  Starting from the beginning, because there is nothing left to keep.
 - Every start holds `switching`, and no lock on the active connection is held for writing across a long wait: tokio's
-  `RwLock` is fair, so one waiting writer would stop every request. `shutdown` doesn't wait for `switching`, or quitting
-  would wait for a switch to a computer that doesn't answer. It ends the watch first, so the Core that is shut down
-  isn't reported as lost.
+  `RwLock` is fair, so one waiting writer would stop every request. `shutdown` drops what is wished for before it takes
+  `switching`, so quitting never waits for a computer that doesn't answer. It ends the watch before the connection, so
+  the Core that is shut down isn't reported as lost.
 - The ticks are handed in. Tests send them by hand, read how long each wait would have been and wait for nothing.
 - `Ready` is said after the streams were opened, so it can be late. `streams.rs` counts the statuses that came since, and
   a late `Ready` is dropped. That is a count of its own. The generation of the streams doesn't change on `Disconnected`,
@@ -534,3 +540,184 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - Windows lets a program come forward only if the one in front allows it. The second start is in front, so it gives the
   right to the process at the other end of the pipe.
 - The demo takes no lock: it keeps nothing. The end-to-end tests have data folders of their own and run side by side.
+
+## 2026-12-24 — When a download finished
+
+Downloads says "Today 1:24 PM", "Yesterday 9:02 PM", and the date before that. The day is that of this place, so the
+offset comes from `chrono`, which GPUI's component crate already brings, for the moment the job ended and not for now:
+a job from before the clocks changed keeps its hour. Twelve or twenty-four hours is what the system is set to
+(`quiver_platform::clock`): the preferred hour format on macOS, the short time format on Windows, `LC_TIME` on Linux.
+The time and the setting are read when the page opens, when a job ends, when the window becomes active (a computer that
+slept may have missed a midnight) and when the day changes, not on each draw. Nothing on the page counts, so it is
+drawn again by itself only at midnight. A system that does not tell its format is logged once and gets twelve hours.
+On Linux the desktop's own setting (`clock-format` of `org.gnome.desktop.interface`) is not read, because nothing in
+the app reads the settings portal yet.
+
+The large card leaves out the "on disk" of the board: it would be the first number of "45.4 MB of 168.0 MB" again.
+
+## 2026-12-24 — A card whose arrow has a job
+
+While a job of its arrow waits, downloads or runs its steps, a card does not offer the same again: Get, Install and
+Update go, from its button and from its menu, and Start goes too while a switch waits. Stop and Restart stay until the
+steps run. The badge of an arrow that does nothing else says the job, in the words of the Downloads page (Waiting,
+Downloading, Paused); once the steps run it has the board's own "Installing…" or "Updating…". An arrow that runs keeps
+"Running". `CardJob` in `quiver-state` decides it for every page.
+
+A method that runs on an arrow at rest gives its card "Working…" and no button, and its menu has only Open: Core
+refuses a start while anything runs. A method beside a running arrow leaves Open and Stop.
+
+## 2026-12-24 — Opening an arrow's window from a page
+
+A page asks `AppModel` for the window and `arrow_windows` opens it, as after a start. A page that called `arrow_windows`
+itself would close a circle: the windows are built out of the views. So `ArrowWindowsState` keeps what was asked until
+the next look, which follows at once.
+
+## 2026-12-24 — A start refused with `no_app`
+
+Core refuses to start an arrow that placed no app with 422 `no_app`. It is told like every other refusal. The library is
+read again as well, because a card that still had Start was drawn from an older answer, and the new one has
+`startable: false`.
+
+## 2026-12-24 — How the page of an arrow is cut
+
+`views/arrow_page` has a folder for each part of the page (hero, extensions, overview, side card) and one for each
+window over it (settings, inspect), instead of one `parts` folder: a folder holds at most fifteen files. What the parts
+say is decided in `quiver-state`, in `arrow_details/{banner,page,settings_dialog,inspect}`, and is built when a store
+changes. The views keep the result and draw it.
+
+Both windows live beside the page. Settings stays with the page when it is closed, so what was typed is there when it
+is opened again, not saved yet, and masked again. It goes when the page is left. What was typed goes along when the
+arrow is switched to another version, and not when another version is shown because the first one is gone. A save that
+fails once the window is closed is told in a toast, with the names of the variables and never a value.
+
+A masked field is neither copied nor cut. `gpui-component` copies the text itself, so the kit's `Input` takes both
+actions before the editor gets them.
+
+## 2026-12-24 — A restart stays until the steps of an update run
+
+A waiting or loading update does not touch what runs, so Restart stays in the menu of a running arrow until the job
+runs its steps. An arrow that came with another and is not in the library is started and updated like one that is: it
+is installed, so Install is not offered, and Add to library is.
+
+## 2026-12-24 — What an arrow offers
+
+`Offer::of` in `quiver-state` says what an arrow offers now, for its card, its row in the sidebar and its page. A menu
+asks Core for the arrow when it opens and waits at most 2 seconds. Without an answer it is made from the row, which
+knows the state but not the methods, so the menu is shorter and never wrong.
+
+A menu belongs to the host it was opened on. It isn't shown when the host changed while it was read, and a pick after
+that does nothing, because the same arrow can be on both hosts. What is about the sidebar itself, such as hiding it, works
+all the same.
+
+The banner, the large card on Home and the button of a card take their main action from `Offer` as well. A card shows only
+what fits where it is: Get, Start, Stop or Open in a list, and Install or Update on the page of an app. A card in a
+list says Start while an update waits. An arrow that can't be started and has an update has no button there: the update is
+in its menu and on its page. Whether an arrow can start is `ArrowDetail::startable`, which a row fills in when Core's
+detail doesn't say it.
+
+Before the page is read, a row and a card know what Core's library list says. A newer release is always the state
+`outdated` there: Core sets it when it finds the release and again when a run ends. One thing the list can't say: Core
+lists an arrow when a person added any of its versions, so a version that came as a dependency beside it looks added too.
+Its page offers Add to Library, its row and its card don't.
+
+## 2026-12-24 — Keys while nothing has the focus
+
+GPUI sends a key to what has the focus, or else to the outermost element, which is outside `Root`. So `Root` never heard
+Tab before the first click, or after what had the focus was gone. `menu/bindings.rs` binds Tab and Shift-Tab for that
+case. A binding without a context counts as the deepest one, so it also acts where `Root`'s own would. Both do the same.
+
+In an arrow's own window Tab belongs to the page: there it gives the page the keyboard, whatever of Quiver has the focus.
+When what had the focus is gone, that window takes it back itself, or the key would go to Quiver's buttons.
+
+GPUI takes a window out of its list while it handles a key. A command that asked for its window there got none, so Close
+and Minimise did nothing. `in_active_window` now runs them right after the key.
+
+## 2026-12-24 — The newest wish for a host wins
+
+`ConnectionManager` holds one wish at a time (`manager/wishes.rs`). A switch asks for a host, prepares the connection
+beside the old one and puts it in place at the end. A newer wish drops an older one until then:
+
+- A switch that is dropped answers `Superseded`, which nobody is told. The same host twice is one switch.
+- Going back to the host in place only drops the pending switch. If that host is lost, it is connected anew, and stays
+  lost if that is refused.
+- Removing the remote that is being switched to drops the switch as well. A new name is taken over at the end.
+- A dropped start of another host is always followed by `teardown`. Dropping the future alone would leave the Core that
+  it started. A dropped start of the host in place leaves its Core to that connection, which ends it when it goes.
+- What a dropped switch learnt about an address is kept: that a server moved to https is saved when it is learnt.
+- A lost local Core is started again in its own connection. A second connection to the same socket would be shut down
+  together with the first one.
+- The first start is a wish like any other, so a local Core that accepts and never answers holds no switch. A first
+  start that comes after a switch does nothing.
+- The streams of the old connection are closed before it is torn down. A reader that saw its Core end would announce a
+  lost stream, and the page would connect again.
+- The status doesn't wait for the old connection to end: the new one is in place and told before the old one is torn
+  down. The next switch does wait for it. No lock on the active connection is held while a Core is asked something.
+- The name of a remote is read from the saved ones, so a rename changes one place.
+- `HostCrossing` numbers its asks. An answer to an older one never undoes a later press on the same host.
+
+## 2026-12-24 — The end of a local Core
+
+There is one `SidecarManager` for the local Core, whichever connection uses it. It ends only the Core it started: one
+that already answered belongs to somebody else.
+
+- No Core is started before the one that is leaving has ended. A Core that shuts down closes its socket first and then
+  saves, for almost a minute in the worst case, and two of them would use the same databases. After 60 seconds it is
+  killed. The minute runs from the request, whoever waits, and once more from the moment the Core begins to close, for
+  only then it saves. A newer wish or quitting ends the wait and not the Core.
+- One rule, `Phase`, tells a Core that closes from one that hangs, for Retry, for a switch and for quitting. A socket
+  that refuses after its Core had answered means that the Core is closing, whoever asked it to: Quiver, its own update
+  or `quiver` on the command line. It is waited for and never killed for that. A Core that had answered and is silent
+  now hangs. Only then it is replaced after 25 questions, or killed after 10 seconds at quitting.
+- A Core opens its socket before it migrates its databases, and until it serves it is silent. One that never answered
+  is therefore never killed at quitting. The request to stop is left with it, once, and it reads it when it serves.
+  Retry and a switch end it only after the whole minute.
+- A Core that never opened its socket refuses because it is still starting. It is asked again until it can take the
+  request.
+- Every question to the local Core feeds that rule, whoever asks it: `Overheard` is the only way to its socket. A
+  question that is dropped before its answer counts as silence, for a socket that is closed refuses at once. A pipe
+  that is busy on Windows is held by somebody, so it is silent too.
+- Nobody is asked to shut down again after a refusal. Whoever answers then may be somebody else's.
+- Something that answers is never a reason to kill. When ours has ended, whoever answers is adopted.
+- Whether ours still runs is looked at before it is asked to shut down. After a crash, or after its own update, the
+  one that answers isn't our child, and it goes on when Quiver leaves. An error of that look isn't an end.
+- A Core that another host replaces is seen to in the background until it has ended. One that was still starting is
+  asked as soon as it opens its socket, and one that hangs is killed after a minute.
+- Quitting sees to the local Core whichever host is in use. The windows are gone at once, and the wait for the Core is
+  in a task. GPUI ends with its last window on Linux and Windows, so there the main thread waits for that task with
+  nothing left on the screen. When macOS ends Quiver by itself, from the Dock or at a log out, no task can run any
+  more: the windows are taken off the screen first, and then the main thread waits.
+- A question about health has 2 seconds. A Core opens its socket before it can answer, so silence counts as one try of
+  25 and not as a failure.
+- The exit of the process is collected by asking for it. Its pipes say nothing about it, for the programs it started
+  keep them open, and a process nobody collects still looks alive to a Core that replaces itself.
+
+## 2026-12-24 — Which host the sidebar shows
+
+`HostCrossing` in `quiver-state` is the only one that knows which host is shown, which one is asked for and which list
+slides. The host rail, the Remote page and a swipe all ask `AppModel::go_to_host`.
+
+- A host is shown when it is chosen, not when it answers, with the folders and arrows saved for it. No state is shown
+  before its Core says one, and nothing in the list can be pressed: a click would act on the host that is still in use.
+- A host that can't be reached is still the one in use, as after a restart. Only a switch that was refused goes back.
+- An answer to an older choice is silent. Success is never announced, because the list is there to see.
+- `HostLists` picks the list: the live one for the host in use, else the saved tree over the saved rows.
+
+## 2026-12-24 — Where a menu opens
+
+A menu opens at the pointer, or under what has the focus when a key asked for it. GPUI gives a key no place, so
+`OpenerBounds` keeps the bounds that were painted last. On macOS and Windows `muda` turns them into a place on the
+screen. On Linux GTK wants pixels of the whole screen divided by its own scale, which is a whole number, while GPUI's
+scale needn't be. Wayland tells no window where it is on the screen. GPUI says zero there, so the place is right only
+for a window in the corner of the screen, and what the compositor makes of it is only seen on a real one.
+
+## 2026-12-24 — A question before something is lost
+
+"Remove {name}?" is asked by the system: a sheet of the window on macOS, GTK's message dialog on Linux, the task dialog
+on Windows. The kit has the request and `ask_first`, the app installs `NativeAlert`, and tests install one that records.
+
+- Escape, closing it and an alert that can't be shown all mean Cancel. Without an installed alert nothing goes ahead.
+- Return never goes ahead when something is lost. On Linux it means Cancel, and on macOS the button that removes has no
+  key. On Windows GPUI gives Return to the first button, so Cancel stands first there.
+- Unfinished: the task dialog on Windows is titled "Warning", because GPUI has no way to say otherwise.
+- A question that lists the extensions which go with an app is a dialog of Quiver's own, because the system's has no
+  room for a list.

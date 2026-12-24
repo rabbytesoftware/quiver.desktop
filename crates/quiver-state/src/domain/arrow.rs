@@ -2,24 +2,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::arrow_state::ArrowState;
 use super::extension::{AcceptedType, Extends};
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ArrowState {
-    #[default]
-    Absent,
-    Installing,
-    Updating,
-    Ready,
-    Running,
-    Stopping,
-    Draining,
-    Detached,
-    Uninstalling,
-    Removed,
-    Outdated,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -162,6 +146,14 @@ pub struct ArrowEntry {
     pub parent: Option<String>,
     pub compatible_os: Vec<String>,
     pub stars: Option<u64>,
+    #[serde(default)]
+    pub startable: Option<bool>,
+}
+
+impl ArrowEntry {
+    pub fn can_start(&self) -> bool {
+        self.startable.unwrap_or(true)
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]

@@ -1,9 +1,3 @@
-//! SCENARIO (new) -- the desktop registers ITSELF in the catalog of its LOCAL daemon only. With a real
-//! quiver.core: the local connection files quiver.desktop; then a REMOTE connection (a second daemon this test
-//! starts on a TCP port) is added through the app's own Remote screen, and neither the remote daemon's catalog
-//! nor its log shows a registration. Exactly one announcer exists in the app (`services/announce.rs`); this is
-//! the proof end to end that a remote daemon is never made to know this desktop.
-
 use std::process::Stdio;
 
 use serde_json::json;
@@ -23,7 +17,6 @@ struct RemoteDaemon {
     home: Home,
 }
 
-/// A second quiver.core on loopback TCP with a home of its own (the self-installed binary of the app's daemon).
 async fn start_remote(
     env: &Env,
     binary: &std::path::Path,
@@ -51,7 +44,6 @@ async fn start_remote(
     }
 }
 
-/// A one-time pairing code from a daemon's own loopback.
 async fn mint_code(api: &Daemon) -> String {
     let reply = api
         .post("/v0/auth/pairing", None)
@@ -63,7 +55,6 @@ async fn mint_code(api: &Daemon) -> String {
         .to_string()
 }
 
-/// Redeems a code for a bearer token of a device named `device`.
 async fn redeem(
     api: &Daemon,
     code: &str,
@@ -93,7 +84,6 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
     app.wait_ready().await;
     let local = Daemon::unix(home.socket());
 
-    // The LOCAL connection registered quiver.desktop (under a channel of its repository).
     let registered = eventually("the local daemon to list quiver.desktop", LONG, || async {
         library(&local)
             .await
@@ -111,7 +101,6 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
         .1
         .is_some_and(|a| a.user_installed));
 
-    // A second daemon, remote to the app: its own home, TCP only.
     let binary = eventually("the self-installed core", LONG, || async {
         home.self_binary().exists().then(|| home.self_binary())
     })
@@ -123,9 +112,8 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
         "the remote daemon should answer"
     );
 
-    // Add it as a remote connection through the Remote screen, pairing like a person would.
     app.click("sidebar.tab.remote").await;
-    app.route("/remote").await;
+    app.route("/settings/remote").await;
     app.click("remote.add").await;
     app.node("remote.add.name").await;
     app.type_into("remote.add.name", "Lab").await;
@@ -157,8 +145,6 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
         .await;
     app.shot("remote-added").await;
 
-    // Make it the active connection and wait until the app is connected to it: the moment an announce, if any,
-    // would have been fired.
     let id = row.id.trim_start_matches("remote.row.").to_string();
     assert!(
         !row.state.contains("selected"),
@@ -169,7 +155,6 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
     app.signal(&format!("connection.ready:{id}")).await;
     app.shot("remote-active").await;
 
-    // The remote daemon's catalog has no quiver.desktop: asked with a bearer token of a device of its own.
     let token = redeem(
         &remote.api,
         &mint_code(&remote.api).await,
@@ -189,8 +174,6 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
         .iter()
         .all(|(ns, _)| ns != NS_DESKTOP));
 
-    // ...and neither does its request log (every request the daemon served is one JSON line on its stdout; a read of
-    // the desktop's arrow is not a registration, a POST/PUT/DELETE naming it is). It must hold the pairing the app did, so an empty log cannot pass for a clean one.
     let served = std::fs::read_to_string(remote.home.root.join("daemon.out")).unwrap_or_default();
     assert!(
         served.contains("/v0/auth/pairing/redeem"),
@@ -205,8 +188,6 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
         "the remote daemon was told about the desktop: {writes:?}"
     );
 
-    // A detail read resolves from upstream whether or not the daemon holds the arrow; what it must not be is a
-    // row the user installed.
     assert!(
         arrow(&authed, &identity)
             .await

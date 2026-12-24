@@ -84,9 +84,16 @@ impl ShapedText {
     ) -> Vec<Range<usize>> {
         let mut rows = Vec::new();
         for word in self.words() {
-            self.flow(word, width, &mut rows);
+            for piece in self.pieces(word, width) {
+                self.flow(piece, width, &mut rows);
+            }
         }
         rows
+    }
+
+    pub(super) fn longest_word(&self) -> Pixels {
+        let widths = self.words().into_iter().map(|word| self.width_of(&word));
+        widths.fold(px(0.0), Pixels::max)
     }
 
     pub(super) fn cut_from(
@@ -160,6 +167,24 @@ impl ShapedText {
             words.push(start..read);
         }
         words
+    }
+
+    fn pieces(
+        &self,
+        word: Range<usize>,
+        width: Option<Pixels>,
+    ) -> Vec<Range<usize>> {
+        let Some(width) = width.filter(|width| self.width_of(&word) > *width) else {
+            return vec![word];
+        };
+        let mut pieces = Vec::new();
+        let mut from = word.start;
+        while from < word.end {
+            let end = self.last_that_fits(from, width).clamp(from + 1, word.end);
+            pieces.push(from..end);
+            from = end;
+        }
+        pieces
     }
 
     fn flow(

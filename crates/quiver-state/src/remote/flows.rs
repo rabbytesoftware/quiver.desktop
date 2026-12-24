@@ -1,7 +1,3 @@
-//! The four connection mutations and what each one means for the screen (port of
-//! `use-connection-actions.ts`): the outcome to toast, and for a switch the list update the daemon never
-//! announces itself.
-
 use super::add_form::AddSubmission;
 use super::address_problem::AddressProblem;
 use super::outcome::ConnectionOutcome;
@@ -103,6 +99,7 @@ mod tests {
     use crate::saved_settings::{
         in_memory_settings, MemorySecrets, MemorySettingsFile, SavedArrow,
     };
+    use crate::Error;
 
     #[tokio::test]
     async fn a_switch_marks_the_new_connection_active_and_reports_the_status_it_ended_in() {
@@ -169,8 +166,8 @@ mod tests {
     #[tokio::test]
     async fn a_connection_whose_removal_cannot_be_noted_stays() {
         let (backend, file) = (FakeBackend::new(), MemorySettingsFile::default());
+        let saved = SavedSettings::new(Arc::new(file.clone()), Arc::new(MemorySecrets::default()));
         file.lock().insert("a".into(), "broken".into());
-        let saved = SavedSettings::new(Arc::new(file), Arc::new(MemorySecrets::default()));
         let answer = remove(&backend, &saved, "a").await;
         assert_eq!(answer, ConnectionOutcome::RemoveFailed);
         assert_eq!(backend.calls(), Vec::<String>::new());
@@ -193,5 +190,24 @@ mod tests {
         let switched = connect(&backend, &store, "r1", || ConnectionStatus::Ready).await;
         assert_eq!(switched, refused);
         assert_eq!(store.snapshot().active_id, "local");
+    }
+
+    #[tokio::test]
+    async fn a_switch_that_was_overtaken_or_whose_host_is_gone_changes_nothing() {
+        let backend = FakeBackend::new();
+        let store = ConnectionStore::default();
+        for (answer, expected) in [
+            (Error::Superseded, ConnectionOutcome::Superseded),
+            (Error::HostRemoved, ConnectionOutcome::HostRemoved),
+        ] {
+            let error = std::sync::Mutex::new(Some(answer));
+            backend.answer_switches_with(move |_| {
+                let error = error.lock().unwrap().take();
+                async move { Err(error.unwrap()) }
+            });
+            let outcome = connect(&backend, &store, "r1", || ConnectionStatus::Ready).await;
+            assert_eq!(outcome, expected);
+            assert_eq!(store.snapshot().active_id, LOCAL_CONNECTION_ID);
+        }
     }
 }

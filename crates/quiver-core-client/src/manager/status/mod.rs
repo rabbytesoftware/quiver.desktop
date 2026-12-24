@@ -50,6 +50,10 @@ impl Status {
         self.keeper.status()
     }
 
+    pub fn settled(&self) -> CoreStatus {
+        self.keeper.settled()
+    }
+
     pub fn reason(&self) -> Option<Error> {
         self.keeper.reason()
     }

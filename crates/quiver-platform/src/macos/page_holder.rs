@@ -82,15 +82,6 @@ impl PageHolder {
         let size = NSSize::new(frame.width, frame.height);
         self.holder.view().setFrame(NSRect::new(origin, size));
     }
-
-    pub fn show(&self) {
-        self.holder.view().setHidden(false);
-    }
-
-    pub fn hide(&self) {
-        give_keys_back(&self.host);
-        self.holder.view().setHidden(true);
-    }
 }
 
 impl HasWindowHandle for PageHolder {

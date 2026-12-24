@@ -19,7 +19,7 @@ pub(super) struct SettlingTransport {
     token: String,
     book: Arc<dyn AddressBook>,
     attempt: Mutex<Option<Attempt>>,
-    refused: RefusedPages,
+    refused: Arc<RefusedPages>,
 }
 
 impl SettlingTransport {
@@ -33,7 +33,7 @@ impl SettlingTransport {
             token,
             book,
             attempt: Mutex::default(),
-            refused: RefusedPages::default(),
+            refused: Arc::default(),
         }
     }
 
@@ -117,9 +117,16 @@ impl SettlingTransport {
         &self,
         path: &str,
     ) {
-        match address_over_https(&self.address).await {
-            Ok(_) => self.book.https_only().learn(&self.address),
-            Err(_) => self.refused.add(path),
+        let (address, path) = (self.address.clone(), path.to_owned());
+        let (book, refused) = (Arc::clone(&self.book), Arc::clone(&self.refused));
+        let following = tokio::spawn(async move {
+            match address_over_https(&address).await {
+                Ok(_) => book.https_only().learn(&address),
+                Err(_) => refused.add(&path),
+            }
+        });
+        if let Err(error) = following.await {
+            log::error!("[remote] the page that moved wasn't followed: {error}");
         }
     }
 

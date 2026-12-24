@@ -1,25 +1,19 @@
-//! What the helper windows asked the host for, kept so the e2e state dump can show it. The web content lives in
-//! another OS process: the host-side answer (status, CSP) is the one thing about a page that can be read here.
-
 use std::collections::VecDeque;
 use std::sync::{Mutex, PoisonError};
 
 use quiver_arrow_host::{ProtocolRequest, ProtocolResponse};
 use serde_json::{json, Value};
 
-/// Enough for a test to see every page load, not a log that grows with the session.
 const KEEP: usize = 256;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Exchange {
     namespace: String,
     method: String,
-    /// Path and query only: the host label is derived from the namespace and says nothing more.
     path: String,
     status: u16,
     csp: Option<String>,
     content_type: Option<String>,
-    /// Names of the headers the page sent, so a test can assert the sensitive ones were never part of it.
     request_headers: Vec<String>,
 }
 

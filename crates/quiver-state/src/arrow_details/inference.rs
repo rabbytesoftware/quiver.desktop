@@ -1,9 +1,5 @@
-//! Notes for an arrow whose manifest Fletcher inferred from release downloads.
-
 use crate::domain::{is_inferred, ArrowDetail, InferenceConfidence};
 use crate::i18n::{en::arrow, Key};
-
-/// The message for a generator warning code; `None` for a code this build does not know.
 pub fn warning_key(code: &str) -> Option<Key> {
     Some(match code {
         "assumed_arch" => arrow::INFERRED_WARNING_ASSUMED_ARCH,

@@ -1,6 +1,6 @@
 use super::*;
 use crate::arrow_details::banner::Action;
-use crate::domain::{ActiveRun, ArrowSurface, ConnectionStatus, LastReturn, SurfaceMode};
+use crate::domain::{ActiveRun, ArrowSurface, ConnectionStatus, LastReturn, Outcome, SurfaceMode};
 use crate::store::ArrowStore;
 use crate::Error;
 use WindowCommand::{BringForward, Close, Open, Reload};
@@ -75,19 +75,34 @@ fn a_window_opens_once_when_the_interface_answers() {
 fn an_arrow_started_elsewhere_opens_nothing_until_asked() {
     let mut windows = ArrowWindowsState::default();
     assert_eq!(windows.follow(HOST, &answering()), []);
-    assert_eq!(
-        windows.open_own_window(HOST, &answering(), "doom"),
-        Some(Open("doom".into()))
-    );
-    assert_eq!(
-        windows.open_own_window(HOST, &answering(), "doom"),
-        Some(BringForward("doom".into()))
-    );
+    for expected in [Open("doom".into()), BringForward("doom".into())] {
+        assert!(windows.open_own_window(HOST, &answering(), "doom"));
+        assert_eq!(windows.follow(HOST, &answering()), [expected]);
+        assert_eq!(windows.follow(HOST, &answering()), []);
+    }
     let without = doom(ArrowState::Running, None);
+    let mut nothing = ArrowWindowsState::default();
+    assert!(!nothing.open_own_window(HOST, &without, "doom"));
+    assert!(nothing.is_empty());
+}
+
+#[test]
+fn a_window_is_brought_forward_while_core_is_away() {
+    let mut windows = opened();
+    assert!(windows.open_own_window(HOST, &CoreView::Away, "doom"));
     assert_eq!(
-        ArrowWindowsState::default().open_own_window(HOST, &without, "doom"),
-        None
+        windows.follow(HOST, &CoreView::Away),
+        [BringForward("doom".into())]
     );
+}
+
+#[test]
+fn an_arrow_whose_stop_failed_after_its_window_closed_is_opened_again() {
+    let mut windows = opened();
+    windows.closed_by_person(HOST, &answering(), "doom");
+    assert_eq!(windows.follow(HOST, &answering()), []);
+    assert!(windows.open_own_window(HOST, &answering(), "doom"));
+    assert_eq!(windows.follow(HOST, &answering()), [Open("doom".into())]);
 }
 
 #[test]
@@ -382,5 +397,62 @@ fn an_earlier_run_that_ended_does_not_end_a_new_start() {
     let mut windows = ArrowWindowsState::default();
     windows.start_asked(&start("doom"), Some(&ended_run("_execute")));
     assert_eq!(windows.follow(HOST, &ended("_execute")), []);
+    assert_eq!(windows.follow(HOST, &answering()), [Open("doom".into())]);
+}
+
+fn ran_on(id: &str) -> CoreView {
+    CoreView::Here(vec![ArrowEntry {
+        last_return: Some(LastReturn {
+            execution_id: Some(id.into()),
+            method: "_stop".into(),
+            outcome: Outcome::Failed,
+            ..LastReturn::default()
+        }),
+        ..arrow("doom", ArrowState::Running, Some(true))
+    }])
+}
+
+#[test]
+fn an_arrow_whose_window_was_closed_and_that_runs_on_can_be_opened_again() {
+    let stop = request("doom", Action::Stop);
+    let sent = Ok(StartAnswer::Sent);
+    let asked = Ok(StartAnswer::OtherPlatform("linux/amd64".into()));
+    let refused = Err(Error::HostChanged);
+    for (before, answer, after, is_held) in [
+        (answering(), &sent, answering(), true),
+        (answering(), &refused, answering(), false),
+        (answering(), &asked, answering(), false),
+        (answering(), &sent, ran_on("1"), false),
+        (ran_on("1"), &sent, ran_on("1"), true),
+        (ran_on("1"), &sent, ran_on("2"), false),
+    ] {
+        let mut windows = opened();
+        windows.closed_by_person(HOST, &before, "doom");
+        windows.start_answered(&stop, answer);
+        assert_eq!(windows.follow(HOST, &after), [], "{answer:?} {after:?}");
+        assert_eq!(windows.holds(HOST, "doom"), is_held, "{answer:?} {after:?}");
+        assert!(windows.open_own_window(HOST, &after, "doom"));
+        assert_eq!(windows.follow(HOST, &after), [Open("doom".into())]);
+    }
+}
+
+#[test]
+fn a_restart_whose_stop_failed_keeps_its_window() {
+    let mut windows = opened();
+    windows.start_asked(&restart(), None);
+    assert_eq!(windows.follow(HOST, &stopping()), []);
+    assert_eq!(windows.follow(HOST, &ran_on("1")), []);
+    windows.start_answered(&restart(), &Err(Error::HostChanged));
+    assert_eq!(windows.follow(HOST, &ran_on("1")), []);
+    assert_eq!(windows, opened());
+}
+
+#[test]
+fn a_start_answered_after_coming_back_opens_its_window() {
+    let mut windows = ArrowWindowsState::default();
+    windows.start_asked(&start("doom"), None);
+    assert_eq!(windows.follow("home-lab", &answering()), []);
+    assert_eq!(windows.follow(HOST, &doom(ArrowState::Ready, None)), []);
+    windows.start_answered(&start("doom"), &Ok(StartAnswer::Sent));
     assert_eq!(windows.follow(HOST, &answering()), [Open("doom".into())]);
 }

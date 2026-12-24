@@ -27,7 +27,7 @@ impl ConnectionManager {
             Ok(())
         })?;
 
-        self.emit_connection_changed().await;
+        self.listing.tell().await;
         Ok(config)
     }
 
@@ -42,8 +42,9 @@ impl ConnectionManager {
             configs.retain(|c| c.id != id);
             Ok(())
         })?;
+        self.wishes.removed(id);
         let _ = self.deps.secrets.delete(id);
-        self.emit_connection_changed().await;
+        self.listing.tell().await;
         Ok(())
     }
 
@@ -58,17 +59,10 @@ impl ConnectionManager {
         self.remotes.change(|configs| {
             let saved = configs.iter_mut().find(|c| c.id == id);
             let saved = saved.ok_or_else(|| Error::ConnectionNotFound(id.to_string()))?;
-            saved.name.clone_from(&name);
+            saved.name = name;
             Ok(())
         })?;
-        let _switching = self.switching.lock().await;
-        {
-            let mut guard = self.active.write().await;
-            if guard.config().id == id {
-                guard.set_name(name);
-            }
-        }
-        self.emit_connection_changed().await;
+        self.listing.tell().await;
         Ok(())
     }
 }

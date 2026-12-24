@@ -1,5 +1,6 @@
 mod anchor;
-mod entry;
+#[cfg(not(target_os = "linux"))]
+mod fillable;
 #[cfg(target_os = "linux")]
 mod gtk_menu;
 mod picked;
@@ -8,7 +9,6 @@ mod record;
 mod system_menu;
 
 pub use anchor::MenuAnchor;
-pub use entry::MenuEntry;
 #[cfg(target_os = "linux")]
 pub use gtk_menu::popup;
 pub use picked::Picked;

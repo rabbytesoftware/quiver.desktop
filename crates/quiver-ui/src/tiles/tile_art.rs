@@ -35,12 +35,12 @@ const SHADE_NAMED_FROM: f32 = 0.45;
 
 #[derive(Debug, Clone, PartialEq, IntoElement)]
 pub struct TileArt {
-    name: SharedString,
+    pub(crate) name: SharedString,
     owner: SharedString,
-    letter: SharedString,
-    hue: f32,
-    icon: Option<SharedString>,
-    banner: Option<SharedString>,
+    pub(crate) letter: SharedString,
+    pub(crate) hue: f32,
+    pub(crate) icon: Option<SharedString>,
+    pub(crate) banner: Option<SharedString>,
     source: Option<SharedString>,
 }
 
@@ -134,10 +134,8 @@ impl TileArt {
     ) -> Div {
         let ghost_ink = white().opacity(GHOST_OPACITY);
         let ghost = art_text::letter(self.letter.clone(), GHOST_TEXT, GHOST_TRACKING, ghost_ink);
-        let line = match self.source.clone() {
-            Some(source) => art_text::source(source),
-            None => art_text::owner(&self.owner),
-        };
+        let owner = (!self.owner.is_empty()).then(|| art_text::owner(&self.owner));
+        let line = self.source.clone().map(art_text::source).or(owner);
         let foot = div()
             .absolute()
             .left(px(MARGIN))
@@ -147,7 +145,7 @@ impl TileArt {
             .flex_col()
             .gap(px(FOOT_GAP))
             .child(art_text::title(self.name.clone(), TITLE))
-            .child(line);
+            .children(line);
         filling()
             .debug_selector(|| "tile-drawn".into())
             .overflow_hidden()

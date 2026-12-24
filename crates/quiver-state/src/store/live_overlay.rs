@@ -3,6 +3,11 @@ use crate::persistence::ArrowCatalogRecord;
 
 const NEUTRAL_STATE: ArrowState = ArrowState::Absent;
 
+pub fn rows_without_state(records: &[ArrowCatalogRecord]) -> Vec<ArrowEntry> {
+    let rows = records.iter().map(|record| to_entry(record, None));
+    rows.collect()
+}
+
 pub(super) fn to_entry(
     record: &ArrowCatalogRecord,
     overlay: Option<&RuntimeUpdate>,
@@ -29,6 +34,7 @@ pub(super) fn to_entry(
         parent: record.parent.clone(),
         compatible_os: record.compatible_os.clone(),
         stars: record.stars,
+        startable: record.startable,
     }
 }
 

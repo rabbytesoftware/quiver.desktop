@@ -74,3 +74,10 @@ pub fn dialog(line: Hsla) -> Vec<BoxShadow> {
         outline(line, 1.0),
     ]
 }
+
+pub fn floating_sidebar(line: Hsla) -> Vec<BoxShadow> {
+    vec![
+        shadow(black().opacity(0.4), 24.0, 50.0, -12.0),
+        outline(line, 1.0),
+    ]
+}

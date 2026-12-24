@@ -1,4 +1,3 @@
-use crate::arrow_details::RunState;
 use crate::domain::{AcceptedType, ArrowEntry, SearchEntry, SearchProvenance};
 use crate::extensions::extensions_of;
 use crate::library::rows::row_named;
@@ -25,7 +24,7 @@ impl AppPage<'_> {
 pub(super) fn installed_in(extensions: &[ArrowEntry]) -> Vec<SearchEntry> {
     extensions
         .iter()
-        .filter(|row| RunState::from(row.state).is_installed())
+        .filter(|row| row.state.is_installed())
         .map(found_in_library)
         .collect()
 }
@@ -36,7 +35,7 @@ pub(super) fn list_on_app_page(
 ) -> ListedArrow {
     let mut listed = ListedArrow::of(found, extensions);
     let row = listed.row.as_ref();
-    listed.found.installed = row.is_some_and(|row| RunState::from(row.state).is_installed());
+    listed.found.installed = row.is_some_and(|row| row.state.is_installed());
     listed
 }
 

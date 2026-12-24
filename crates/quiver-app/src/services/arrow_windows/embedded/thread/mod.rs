@@ -10,7 +10,7 @@ use super::page_job::PageJob;
 #[cfg(test)]
 pub(super) use fake::FakeThread;
 #[cfg(target_os = "linux")]
-pub(super) use gtk::{with_pages, GtkThread};
+pub(super) use gtk::GtkThread;
 #[cfg(not(target_os = "linux"))]
 pub(super) use ui::UiThread;
 

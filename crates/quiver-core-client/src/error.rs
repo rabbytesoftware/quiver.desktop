@@ -1,9 +1,9 @@
-//! The one error type of this crate.
-
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum Error {
     #[error("connect failed: {0}")]
     Connect(String),
+    #[error("connect failed: {0}")]
+    Busy(String),
     #[error("protocol error: {0}")]
     Protocol(String),
     #[error("{0}")]
@@ -30,6 +30,8 @@ pub enum Error {
     CannotRenameLocal,
     #[error("connection {0} not found")]
     ConnectionNotFound(String),
+    #[error("another switch came after this one")]
+    Superseded,
     #[error("{0}")]
     Settings(String),
     #[error("{0}")]

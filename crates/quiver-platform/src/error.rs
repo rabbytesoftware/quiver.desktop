@@ -21,6 +21,8 @@ pub enum Error {
     },
     #[error("secret store: {0}")]
     Secret(String),
+    #[error("the time format of the system: {0}")]
+    TimeFormat(String),
     #[error("the window's blur: {0}")]
     Blur(String),
     #[error("the keyboard focus: {0}")]

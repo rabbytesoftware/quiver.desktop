@@ -7,7 +7,7 @@ use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::settings::SettingsTab;
 use serde_json::json;
 
-use crate::model::AppModel;
+use crate::model::{AppModel, Route};
 use crate::views::settings::SettingsView;
 use crate::views::starting::testing::core_app;
 
@@ -73,5 +73,7 @@ pub fn settings(
     app: Entity<AppModel>,
     cx: &mut TestAppContext,
 ) -> Entity<SettingsView> {
-    cx.new(|cx| SettingsView::new(app, SettingsTab::Engine, cx))
+    let tab = SettingsTab::Engine;
+    app.update(cx, |app, cx| app.navigate(Route::Settings { tab }, cx));
+    cx.new(|cx| SettingsView::new(app, cx))
 }

@@ -1,11 +1,7 @@
-//! Real pointer input through the OS.
-//!
-//! GPUI 0.2.2 keeps `Window::dispatch_event` unusable from outside (its return type is private), so the bridge
-//! injects pointer events the way a user's hardware would: through the window system. That also exercises the
-//! platform input path, not just GPUI's dispatcher. Implemented for X11 via `xdotool` (the Linux e2e box);
-//! other platforms report a clear error until a driver is added.
-
+use std::collections::HashMap;
 use std::process::Command;
+
+use quiver_platform::window::MAIN_WINDOW;
 
 fn xdotool(args: &[&str]) -> Result<String, String> {
     let out = Command::new("xdotool")
@@ -19,8 +15,7 @@ fn xdotool(args: &[&str]) -> Result<String, String> {
     }
 }
 
-/// The numbers `xwininfo` reports for one X window.
-fn window_info(id: &str) -> Result<std::collections::HashMap<String, i32>, String> {
+fn window_info(id: &str) -> Result<HashMap<String, i32>, String> {
     let info = Command::new("xwininfo")
         .args(["-id", id])
         .output()
@@ -34,21 +29,40 @@ fn window_info(id: &str) -> Result<std::collections::HashMap<String, i32>, Strin
         .collect())
 }
 
-/// Top-left of the app window on the display (window coordinates start there). The arrow apps' pages are
-/// child windows of the same process, so the main window is the biggest one the process shows.
-fn window_origin() -> Result<(i32, i32), String> {
+pub(super) fn main_window() -> Result<String, String> {
     let pid = std::process::id().to_string();
-    let ids = xdotool(&["search", "--onlyvisible", "--pid", &pid])?;
-    // `xdotool getwindowgeometry` reports the position of the window's frame under a reparenting window manager
-    // (openbox puts a 20px title bar above the client), which sent every click 20px too low; `xwininfo` reports
-    // where the client area really is, and window coordinates start there.
-    let main = ids
-        .lines()
-        .filter_map(|id| window_info(id.trim()).ok())
-        .max_by_key(|w| w.get("Width").unwrap_or(&0) * w.get("Height").unwrap_or(&0))
-        .ok_or("no visible window for this process")?;
+    let title = format!("^{}$", MAIN_WINDOW.title);
+    let found = xdotool(&[
+        "search",
+        "--onlyvisible",
+        "--all",
+        "--pid",
+        &pid,
+        "--name",
+        &title,
+    ])?;
+    let id = found.lines().next().ok_or("the main window isn't shown")?;
+    Ok(id.trim().to_owned())
+}
+
+fn is_active(id: &str) -> bool {
+    xdotool(&["getactivewindow"]).is_ok_and(|active| active.trim() == id)
+}
+
+fn bring_forward(id: &str) -> Result<(), String> {
+    if is_active(id) {
+        return Ok(());
+    }
+    xdotool(&["windowactivate", "--sync", id]).map(drop)
+}
+
+fn window_origin() -> Result<(i32, i32), String> {
+    let main = main_window()?;
+    bring_forward(&main)?;
+    let place = window_info(&main)?;
     let read = |key: &str| {
-        main.get(key)
+        place
+            .get(key)
             .copied()
             .ok_or_else(|| format!("no {key} in xwininfo output"))
     };
@@ -95,14 +109,12 @@ pub fn right_click(
     xdotool(&["click", "3"]).map(drop)
 }
 
-/// X11 keysyms (`"Down Return"`), each pressed and released in turn, to whichever window has the keyboard.
 pub fn key(keys: &str) -> Result<(), String> {
     let mut args = vec!["key", "--delay", "80"];
     args.extend(keys.split_whitespace());
     xdotool(&args).map(drop)
 }
 
-/// Wheel notches: X11 buttons 4/5 are up/down, 6/7 left/right. One notch is about 40 logical pixels.
 pub fn scroll(
     x: f32,
     y: f32,

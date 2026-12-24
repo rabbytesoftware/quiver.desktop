@@ -8,6 +8,7 @@ use serde::Deserialize;
 use crate::domain::{
     ArrowChannel, ArrowCredit, ArrowDependency, ArrowLifecycle, ArrowMethod, ArrowPort,
     ArrowRequirement, ArrowState, ArrowStepDefinition, ArrowTarget, ArrowVariable, DependencyType,
+    Exposes,
 };
 
 #[derive(Debug, Clone, Deserialize)]
@@ -51,6 +52,8 @@ pub struct TargetManifestDto {
     pub lifecycle: ArrowLifecycle,
     #[serde(default)]
     pub methods: Option<IndexMap<String, MethodDto>>,
+    #[serde(default)]
+    pub expose: Option<Exposes>,
 }
 
 /// The manifest's `metadata:` block as its author wrote it. Every list here can arrive as JSON
@@ -151,6 +154,7 @@ pub(super) fn to_targets(dto: IndexMap<String, TargetManifestDto>) -> Vec<ArrowT
             platform,
             requirement: target.requirements,
             lifecycle: target.lifecycle,
+            exposes: target.expose.unwrap_or_default(),
             methods: target
                 .methods
                 .unwrap_or_default()

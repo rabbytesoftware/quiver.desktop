@@ -1,0 +1,184 @@
+use gpui::{
+    px, size, Entity, Modifiers, MouseDownEvent, MouseUpEvent, TestAppContext, VisualTestContext,
+};
+use quiver_state::library::placement::{Dragged, Landing};
+use quiver_state::library::tree::LibraryTree;
+
+use super::super::testing::{
+    folder_names, open, press, record, tree_of, APP, FOLDER, OLD_FOLDER, THEME,
+};
+use crate::model::{AppModel, Route};
+use crate::shell::testing::tap;
+
+#[gpui::test]
+fn a_row_opens_the_page_of_its_arrow(cx: &mut TestAppContext) {
+    let (app, _, cx) = open(cx);
+    press("sidebar.row.github.com/acme/dark", cx);
+    app.read_with(cx, |app, _| assert_eq!(app.route(), &Route::arrow(THEME)));
+}
+
+#[gpui::test]
+fn the_caret_folds_the_extensions_and_opens_no_page(cx: &mut TestAppContext) {
+    let (app, _, cx) = open(cx);
+    let row = "sidebar.row.github.com/acme/app";
+    let at = cx.debug_bounds(row).unwrap().center();
+    cx.simulate_mouse_move(at, None, Modifiers::none());
+    let other = "sidebar.row.github.com/acme/other";
+    let before = cx.debug_bounds(other).unwrap().top();
+    press("sidebar.caret.github.com/acme/app", cx);
+    assert!(tree_of(&app, cx).folded.contains(APP));
+    let after = cx.debug_bounds(other).unwrap().top();
+    assert_eq!(f32::from(before - after), 40.0);
+    app.read_with(cx, |app, _| assert_eq!(app.route(), &Route::Home));
+}
+
+#[gpui::test]
+fn a_folder_closes_over_its_rows_and_the_rows_below_move_up(cx: &mut TestAppContext) {
+    let (_, _, cx) = open(cx);
+    let other = "sidebar.row.github.com/acme/other";
+    let before = cx.debug_bounds(other).unwrap().top();
+    press("sidebar.folder.folder-1", cx);
+    let after = cx.debug_bounds(other).unwrap().top();
+    assert_eq!(f32::from(before - after), 80.0);
+}
+
+#[gpui::test]
+fn a_second_click_names_a_folder_with_its_old_name_selected(cx: &mut TestAppContext) {
+    let (app, _, cx) = open(cx);
+    let at = cx.debug_bounds("sidebar.folder.folder-1").unwrap().center();
+    cx.simulate_event(MouseDownEvent {
+        position: at,
+        click_count: 2,
+        ..Default::default()
+    });
+    cx.simulate_event(MouseUpEvent {
+        position: at,
+        click_count: 2,
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    cx.simulate_input("Games");
+    cx.simulate_keystrokes("enter");
+    assert_eq!(folder_names(&app, cx), ["Games"]);
+}
+
+#[gpui::test]
+fn escape_and_leaving_the_field_keep_the_typed_name(cx: &mut TestAppContext) {
+    let (app, sidebar, cx) = open(cx);
+    let name = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            sidebar.update(cx, |sidebar, cx| sidebar.name_folder(FOLDER, window, cx));
+        });
+        cx.run_until_parked();
+    };
+    name(cx);
+    cx.simulate_input("One");
+    cx.simulate_keystrokes("escape");
+    assert_eq!(folder_names(&app, cx), ["One"]);
+    name(cx);
+    cx.simulate_input("Two");
+    cx.update(|window, _| window.blur());
+    cx.run_until_parked();
+    assert_eq!(folder_names(&app, cx), ["Two"]);
+}
+
+#[gpui::test]
+fn a_new_folder_is_named_at_once_and_can_be_removed_there(cx: &mut TestAppContext) {
+    let (app, sidebar, cx) = open(cx);
+    cx.update(|window, cx| sidebar.update(cx, |sidebar, cx| sidebar.add_folder(window, cx)));
+    cx.run_until_parked();
+    assert_eq!(folder_names(&app, cx), ["New folder", OLD_FOLDER]);
+    press("sidebar.folder.remove", cx);
+    assert_eq!(folder_names(&app, cx), [OLD_FOLDER]);
+}
+
+fn with_rows(
+    app: &Entity<AppModel>,
+    namespaces: &[String],
+    cx: &mut VisualTestContext,
+) {
+    app.read_with(cx, |app, _| {
+        let services = &app.services;
+        let records: Vec<_> = namespaces.iter().map(|name| record(name, name)).collect();
+        services.arrows.set_catalog(&records);
+        services
+            .library
+            .edit(|tree| add_at_the_end(tree, namespaces));
+    });
+    cx.run_until_parked();
+}
+
+fn add_at_the_end(
+    tree: &mut LibraryTree,
+    namespaces: &[String],
+) {
+    for name in namespaces {
+        tree.drop_at(&Dragged::Arrow(name.clone()), &Landing::End);
+    }
+}
+
+#[gpui::test]
+fn each_version_of_an_arrow_opens_and_marks_its_own_row(cx: &mut TestAppContext) {
+    let (app, sidebar, cx) = open(cx);
+    let versions = ["stable", "beta"].map(|name| format!("github.com/acme/game@{name}"));
+    with_rows(&app, &versions, cx);
+    for (row, version) in [
+        ("sidebar.row.github.com/acme/game@beta", &versions[1]),
+        ("sidebar.row.github.com/acme/game@stable", &versions[0]),
+    ] {
+        press(row, cx);
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.route(), &Route::arrow(version));
+        });
+        sidebar.read_with(cx, |sidebar, _| {
+            assert_eq!(sidebar.library.open_arrow.as_ref(), Some(version));
+        });
+    }
+}
+
+#[gpui::test]
+fn the_page_a_card_opened_without_a_version_marks_one_row(cx: &mut TestAppContext) {
+    let (app, sidebar, cx) = open(cx);
+    with_rows(&app, &["github.com/acme/game@stable".into()], cx);
+    app.update(cx, |app, cx| {
+        app.navigate(Route::arrow("github.com/acme/game"), cx);
+    });
+    cx.run_until_parked();
+    sidebar.read_with(cx, |sidebar, _| {
+        let open = sidebar.library.open_arrow.as_deref();
+        assert_eq!(open, Some("github.com/acme/game@stable"));
+    });
+}
+
+#[gpui::test]
+fn the_keyboard_reaches_every_row_of_a_long_library(cx: &mut TestAppContext) {
+    const ROWS: usize = 60;
+    let (app, sidebar, cx) = open(cx);
+    cx.simulate_resize(size(px(300.0), px(500.0)));
+    let names: Vec<String> = (0..ROWS)
+        .map(|row| format!("github.com/long/{row}"))
+        .collect();
+    with_rows(&app, &names, cx);
+    cx.update(|window, cx| {
+        sidebar.update(cx, |sidebar, cx| sidebar.name_folder(FOLDER, window, cx));
+    });
+    cx.run_until_parked();
+    tap("enter", cx);
+    assert!(
+        is_open(&app, cx),
+        "the Enter that ends a name folds nothing"
+    );
+    for _ in 0..ROWS {
+        tap("tab", cx);
+    }
+    tap("enter", cx);
+    let last = Route::arrow(&names[ROWS - 1]);
+    app.read_with(cx, |app, _| assert_eq!(app.route(), &last));
+}
+
+fn is_open(
+    app: &Entity<AppModel>,
+    cx: &VisualTestContext,
+) -> bool {
+    tree_of(app, cx).folders().all(|folder| folder.open)
+}

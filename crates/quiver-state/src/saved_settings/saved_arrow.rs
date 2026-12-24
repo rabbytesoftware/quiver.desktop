@@ -15,8 +15,7 @@ pub struct SavedArrow {
 
 impl SavedArrow {
     pub(super) fn has_values(&self) -> bool {
-        let is_filled = !self.values.is_empty() || !self.accounts.is_empty();
-        is_filled || !self.allowed.is_empty()
+        !self.values.is_empty() || !self.accounts.is_empty()
     }
 
     pub(super) fn has_value_of(
@@ -26,7 +25,23 @@ impl SavedArrow {
         self.values.contains_key(variable) || self.accounts.contains_key(variable)
     }
 
+    pub(super) fn add_news(
+        &mut self,
+        other: &Self,
+    ) {
+        for variable in &other.not_saved {
+            if !self.has_value_of(variable) {
+                self.not_saved.insert(variable.clone());
+            }
+        }
+        for (method, permissions) in &other.allowed {
+            let answer = self.allowed.entry(method.clone());
+            answer.or_insert_with(|| permissions.clone());
+        }
+    }
+
     pub(super) fn is_worth_keeping(&self) -> bool {
-        self.has_values() || !self.not_saved.is_empty()
+        let says_more = !self.not_saved.is_empty() || !self.allowed.is_empty();
+        self.has_values() || says_more
     }
 }
