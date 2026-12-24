@@ -10,6 +10,7 @@ use quiver_state::domain::{
 };
 use quiver_state::extensions::ExtensionsSection;
 use quiver_state::namespace::namespace_segment;
+use quiver_state::queries::keys::arrow_detail_key;
 use quiver_ui::install_menu;
 use serde_json::json;
 
@@ -18,7 +19,7 @@ use crate::model::{AppModel, ArrowDialog, Route};
 use crate::views::arrow_page::inspect_dialog::INSPECT;
 use crate::views::arrow_page::settings_dialog::SETTINGS;
 use crate::views::starting::testing::{
-    core_app, press, wait_for, PicksTheLast, GAME, START_GAME, STOP_GAME,
+    core_app, press, press_key, wait_for, PicksTheLast, GAME, START_GAME, STOP_GAME,
 };
 
 const HOST: &str = "local";
@@ -132,6 +133,9 @@ async fn the_dialogs_open_from_the_row_below_the_banner(cx: &mut TestAppContext)
         assert!(!is_open(&rig, dialog), "{dialog}");
         press(rig.window, button);
         assert!(is_open(&rig, dialog), "{dialog}");
+        rig.app
+            .update(rig.window, |model, cx| model.close_modal(dialog, cx));
+        rig.window.run_until_parked();
     }
 }
 
@@ -328,6 +332,32 @@ async fn an_arrow_never_read_is_read_when_core_is_back(cx: &mut TestAppContext) 
     assert!(matches!(route(&rig), Route::Settings { .. }));
     set_status(&rig.app, ConnectionStatus::Ready, rig.window);
     wait_for(&rig.arrow(), rig.window, |arrow| arrow.page().is_some()).await;
+}
+
+#[gpui::test]
+async fn an_arrow_that_vanished_closes_its_dialog_and_leaves_the_keyboard_to_the_page(
+    cx: &mut TestAppContext
+) {
+    for (opener, dialog) in [
+        ("arrow.open-settings", SETTINGS),
+        ("arrow.open-inspect", INSPECT),
+    ] {
+        let rig = page_shown(&ALONE, json!({}), cx).await;
+        press(rig.window, opener);
+        assert!(is_open(&rig, dialog), "{dialog}");
+        rig.core
+            .route_error(Method::Get, &path_of(GAME), 404, "no such arrow");
+        let key = arrow_detail_key(GAME);
+        rig.app
+            .read_with(rig.window, |app, _| app.services.queries.invalidate(&key));
+        wait_for(&rig.arrow(), rig.window, |arrow| arrow.detail().is_none()).await;
+        rig.window.run_until_parked();
+        assert!(!is_open(&rig, dialog), "{dialog}");
+        rig.window.update(|window, _| window.focus_next());
+        rig.window.run_until_parked();
+        press_key(rig.window, "enter");
+        assert_eq!(route(&rig), Route::Home, "{dialog}");
+    }
 }
 
 #[gpui::test]

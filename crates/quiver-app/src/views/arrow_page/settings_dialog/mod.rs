@@ -97,10 +97,7 @@ impl SettingsDialog {
         let banner = arrow.read(cx).banner().clone();
         let following = [
             cx.observe(&banner, |_, _, cx| cx.notify()),
-            cx.observe(&arrow, |dialog, _, cx| {
-                dialog.read_again(cx);
-                cx.notify();
-            }),
+            cx.observe(&arrow, |dialog, _, cx| dialog.follow_the_arrow(cx)),
             cx.observe(&variables, |_, _, cx| cx.notify()),
             cx.observe(&version, |_, _, cx| cx.notify()),
         ];
@@ -153,6 +150,18 @@ impl SettingsDialog {
             has_allowed: services.saved.has_allowed(&self.host, &detail.namespace),
         };
         SettingsModel::of(&input, &model.translator)
+    }
+
+    fn follow_the_arrow(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let arrow = self.arrow.read(cx);
+        if arrow.detail().is_none() {
+            return close(&arrow.app().clone(), cx);
+        }
+        self.read_again(cx);
+        cx.notify();
     }
 
     fn read_again(
