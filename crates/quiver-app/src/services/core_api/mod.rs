@@ -1,31 +1,25 @@
-//! `quiver-state`'s [`CoreApi`] over whichever connection is ACTIVE.
-//!
-//! The transport is resolved on every call (like the `quiver://` proxy did), never cached, so a
-//! connection switch takes effect on the very next request and stream.
+mod route;
+mod ws_core_stream;
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use futures_util::StreamExt;
 use http::{header, Request};
-use quiver_core_client::transport::WsStream;
 use quiver_core_client::ConnectionManager;
-use quiver_state::core_api::{
-    ApiError, ApiResult, CloseInfo, CoreApi, CoreStream, Method, StreamEvent,
-};
+use quiver_state::core_api::{ApiError, ApiResult, CoreApi, CoreStream, Method, PinnedApi};
 use quiver_state::transport::api::{
     api_request, core_is_reachable, RawFetch, RawResponse, RetryConfig, PROXY_ERROR_HEADER,
 };
 use serde_json::Value;
-use tokio_tungstenite::tungstenite::Message;
 
-/// Upper bound on one request, the `quiver://` proxy's own ceiling: a daemon that accepts and then
-/// never answers must not pin a socket for the life of the app.
+use self::route::Route;
+use self::ws_core_stream::WsCoreStream;
+
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(300);
 
 pub struct TransportCoreApi {
-    manager: Arc<ConnectionManager>,
+    route: Route,
     retry: RetryConfig,
     timeout: Duration,
 }
@@ -33,7 +27,7 @@ pub struct TransportCoreApi {
 impl TransportCoreApi {
     pub fn new(manager: Arc<ConnectionManager>) -> Self {
         Self {
-            manager,
+            route: Route::Active(manager),
             retry: RetryConfig::default(),
             timeout: REQUEST_TIMEOUT,
         }
@@ -66,9 +60,6 @@ fn http_method(method: Method) -> http::Method {
     }
 }
 
-/// What the Tauri proxy answered when its upstream failed: a 502 (504 on timeout) carrying the
-/// `x-quiver-proxy` marker, which is exactly what makes `api_request` retry an idempotent read
-/// through a cold start instead of failing it.
 fn proxy_failure(
     status: u16,
     body: String,
@@ -99,8 +90,7 @@ impl RawFetch for TransportCoreApi {
             .body(body.unwrap_or_default().into_bytes())
             .map_err(|e| ApiError::transport(format!("bad request {path}: {e}")))?;
 
-        let manager = self.manager.clone();
-        let call = async move { manager.transport().await.request(request).await };
+        let call = async { self.route.transport().await.request(request).await };
         match tokio::time::timeout(self.timeout, call).await {
             Ok(Ok(resp)) => Ok(RawResponse {
                 status: resp.status().as_u16(),
@@ -137,45 +127,27 @@ impl CoreApi for TransportCoreApi {
         &self,
         path: &str,
     ) -> Result<Box<dyn CoreStream>, ApiError> {
-        let transport = self.manager.transport().await;
+        let transport = self.route.transport().await;
         let socket = transport
             .open_ws(path)
             .await
             .map_err(|e| ApiError::transport(format!("open {path}: {e}")))?;
-        Ok(Box::new(WsCoreStream {
-            socket: Some(socket),
-        }))
+        Ok(Box::new(WsCoreStream::new(socket)))
+    }
+
+    async fn pin(&self) -> PinnedApi {
+        let connection = self.route.connection().await;
+        PinnedApi {
+            host: connection.id.clone(),
+            api: Arc::new(Self {
+                route: Route::Fixed(connection),
+                retry: self.retry.clone(),
+                timeout: self.timeout,
+            }),
+        }
     }
 
     async fn is_reachable(&self) -> bool {
         core_is_reachable(self).await
-    }
-}
-
-/// Text frames until the daemon ends the stream; dropping it closes the socket.
-struct WsCoreStream {
-    /// `None` once the stream has ended.
-    socket: Option<WsStream>,
-}
-
-#[async_trait]
-impl CoreStream for WsCoreStream {
-    async fn next(&mut self) -> StreamEvent {
-        let mut close_info = None;
-        while let Some(socket) = self.socket.as_mut() {
-            match socket.next().await {
-                Some(Ok(Message::Text(text))) => return StreamEvent::Message(text),
-                Some(Ok(Message::Close(frame))) => {
-                    close_info = frame.map(|f| CloseInfo {
-                        code: u16::from(f.code),
-                        reason: f.reason.to_string(),
-                    });
-                }
-                // Pings, pongs and binary frames are not DTOs; keep reading.
-                Some(Ok(_)) => {}
-                Some(Err(_)) | None => self.socket = None,
-            }
-        }
-        StreamEvent::Closed(close_info)
     }
 }

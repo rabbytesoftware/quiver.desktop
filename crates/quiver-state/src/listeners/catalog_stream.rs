@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -17,6 +17,7 @@ use crate::persistence::{ArrowCatalogRecord, EntityCache};
 use crate::queries::keys::arrow_detail_prefix;
 use crate::queries::QueryClient;
 use crate::store::ArrowStore;
+use crate::Error;
 
 const LIBRARY: &str = "/v0/arrow?user_installed=true";
 
@@ -31,6 +32,7 @@ struct Catalog {
     link: Option<HostLink>,
     keeper: SettingsKeeper,
     seeded: Mutex<Vec<RuntimeUpdate>>,
+    listed: Mutex<Option<BTreeSet<String>>>,
     reseeder: Mutex<Option<Reseeder>>,
 }
 
@@ -40,17 +42,42 @@ impl Catalog {
     }
 
     async fn read(&self) -> crate::Result<Vec<ArrowCatalogRecord>> {
-        let items: Vec<ArrowListResponseItemDto> = self.api.get(LIBRARY).await?;
+        let pinned = self.api.pin().await;
+        if pinned.host != self.connection_id {
+            return Err(Error::HostChanged);
+        }
+        let items: Vec<ArrowListResponseItemDto> = pinned.api.get(LIBRARY).await?;
+        let records = to_arrow_catalog_records(&items, &self.connection_id);
         *self.seeded.lock().unwrap_or_else(PoisonError::into_inner) =
             to_initial_runtime_updates(&items);
-        Ok(to_arrow_catalog_records(&items, &self.connection_id))
+        *self.listed.lock().unwrap_or_else(PoisonError::into_inner) = Some(
+            records
+                .iter()
+                .map(|record| record.namespace.clone())
+                .collect(),
+        );
+        Ok(records)
     }
 
     fn take_seeded(&self) -> Vec<RuntimeUpdate> {
         std::mem::take(&mut *self.seeded.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
-    fn changed(&self) {
+    fn take_listed(&self) -> Option<BTreeSet<String>> {
+        self.listed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+    }
+
+    fn row_changed(&self) {
+        if self.is_current() {
+            self.arrows
+                .show_rows(&self.cache.arrows_for(&self.connection_id));
+        }
+    }
+
+    fn was_read(&self) {
         if !self.is_current() {
             return;
         }
@@ -61,7 +88,9 @@ impl Catalog {
             .into_iter()
             .filter(|update| visible.contains(update.namespace.as_str()))
             .for_each(|update| self.arrows.seed_initial_state(update));
-        self.keeper.follow_switches();
+        if let Some(library) = self.take_listed() {
+            self.keeper.library_was_read(library);
+        }
     }
 
     fn seed_failed(&self) {
@@ -89,6 +118,7 @@ impl Catalog {
             return;
         }
         self.arrows.forget_live_state();
+        self.keeper.library_is_unknown();
         if let Some(link) = &self.link {
             link.connect();
         }
@@ -106,7 +136,8 @@ impl Catalog {
     }
 
     fn options(self: &Arc<Self>) -> SubscribeArrowStreamOptions {
-        let (seed, changed, failed) = (self.clone(), self.clone(), self.clone());
+        let (seed, read, changed, failed) =
+            (self.clone(), self.clone(), self.clone(), self.clone());
         let (unversioned, reconnected, replaced) = (self.clone(), self.clone(), self.clone());
         let keeper = self.keeper.clone();
         SubscribeArrowStreamOptions {
@@ -115,7 +146,8 @@ impl Catalog {
                 let catalog = seed.clone();
                 Box::pin(async move { catalog.read().await })
             }),
-            on_change: Some(Arc::new(move || changed.changed())),
+            on_read: Some(Arc::new(move || read.was_read())),
+            on_change: Some(Arc::new(move || changed.row_changed())),
             on_seed_error: Some(Arc::new(move |_| failed.seed_failed())),
             on_unversioned_upsert: Some(Arc::new(move |_| unversioned.unversioned())),
             on_reconnect: Some(Arc::new(move || reconnected.reconnected())),
@@ -142,6 +174,7 @@ pub(super) fn open_catalog(
         link,
         keeper,
         seeded: Mutex::default(),
+        listed: Mutex::default(),
         reseeder: Mutex::default(),
     });
     let stream = subscribe_arrow_stream(&deps.ws, deps.cache.clone(), catalog.options());

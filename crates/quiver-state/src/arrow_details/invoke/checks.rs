@@ -1,4 +1,5 @@
-use super::{PlatformCheck, StartAnswer, StartRequest, Starts};
+use super::attempt::Attempt;
+use super::{PlatformCheck, StartAnswer};
 use crate::arrow_details::banner::Action;
 use crate::consent::{asked_by, uncovered, ConsentArrow, ConsentQuestion};
 use crate::domain::{is_platform_supported, ArrowDetail, ConsentPermission};
@@ -31,30 +32,28 @@ pub(super) fn parent_to_open(
     is_parent_missing(err).then(|| StartAnswer::OpenParent(extends.namespace.clone()))
 }
 
-impl Starts {
-    fn check_platform(
-        &self,
-        request: &StartRequest,
-        detail: &ArrowDetail,
-    ) -> Option<StartAnswer> {
-        let is_new = adds_to_library(&request.action) && !detail.user_installed;
-        if !is_new || request.platform_check == PlatformCheck::Accepted {
-            return None;
-        }
-        let platform = self.host.platform()?;
-        let is_supported = is_platform_supported(&detail.targets, &platform);
-        (!is_supported).then_some(StartAnswer::OtherPlatform(platform))
-    }
-
+impl Attempt<'_> {
     fn check_parent(
         &self,
-        request: &StartRequest,
         detail: &ArrowDetail,
     ) -> Option<StartAnswer> {
-        if !installs(&request.action) {
+        if !installs(&self.request.action) {
             return None;
         }
-        missing_parent(&self.arrows.entries(), detail).map(StartAnswer::OpenParent)
+        missing_parent(&self.starts.arrows.entries(), detail).map(StartAnswer::OpenParent)
+    }
+
+    fn check_platform(
+        &self,
+        detail: &ArrowDetail,
+    ) -> Option<StartAnswer> {
+        let is_new = adds_to_library(&self.request.action) && !detail.user_installed;
+        if !is_new || self.request.platform_check == PlatformCheck::Accepted {
+            return None;
+        }
+        let platform = self.starts.host.platform()?;
+        let is_supported = is_platform_supported(&detail.targets, &platform);
+        (!is_supported).then_some(StartAnswer::OtherPlatform(platform))
     }
 
     async fn named_in(
@@ -77,13 +76,13 @@ impl Starts {
 
     async fn check_consent(
         &self,
-        host: &str,
-        request: &StartRequest,
         detail: &ArrowDetail,
     ) -> Option<StartAnswer> {
+        let request = self.request;
         let method = request.action.method()?;
         let asked = asked_by(detail, method);
-        let mut allowed = self.saved.allowed(host, &request.namespace, method);
+        let saved = &self.starts.saved;
+        let mut allowed = saved.allowed(&request.host, &request.namespace, method);
         allowed.extend(request.allowed.clone());
         let new = uncovered(&asked, &allowed);
         if !new.is_empty() {
@@ -92,20 +91,20 @@ impl Starts {
             return Some(StartAnswer::AskConsent(question));
         }
         if !request.allowed.is_empty() {
-            self.remember(host, request, method);
+            self.remember(method);
         }
         None
     }
 
     fn remember(
         &self,
-        host: &str,
-        request: &StartRequest,
         method: &str,
     ) {
-        let saved = self
-            .saved
-            .allow(host, &request.namespace, method, &request.allowed);
+        let request = self.request;
+        let saved =
+            self.starts
+                .saved
+                .allow(&request.host, &request.namespace, method, &request.allowed);
         if let Err(err) = saved {
             log::error!("consent: the answer could not be saved: {err}");
         }
@@ -113,16 +112,14 @@ impl Starts {
 
     pub(super) async fn check(
         &self,
-        host: &str,
-        request: &StartRequest,
         detail: &ArrowDetail,
     ) -> Option<StartAnswer> {
-        if let Some(answer) = self.check_parent(request, detail) {
+        if let Some(answer) = self.check_parent(detail) {
             return Some(answer);
         }
-        if let Some(answer) = self.check_platform(request, detail) {
+        if let Some(answer) = self.check_platform(detail) {
             return Some(answer);
         }
-        self.check_consent(host, request, detail).await
+        self.check_consent(detail).await
     }
 }

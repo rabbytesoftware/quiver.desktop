@@ -9,7 +9,8 @@ use tokio::sync::{mpsc, Notify};
 
 use super::fake_stream::FakeStream;
 use super::fake_stream_handle::FakeStreamHandle;
-use super::{ApiError, ApiResult, CoreApi, CoreStream, Method};
+use super::{ApiError, ApiResult, CoreApi, CoreStream, Method, PinnedApi};
+use crate::domain::LOCAL_CONNECTION_ID;
 
 type Reply = Result<ApiResult<Option<Value>>, ApiError>;
 type Responder =
@@ -31,6 +32,8 @@ struct Inner {
     failing_opens: HashMap<String, u32>,
     first_messages: HashMap<String, String>,
     reachable: bool,
+    active_host: String,
+    served_by: Vec<String>,
 }
 
 impl Inner {
@@ -39,7 +42,10 @@ impl Inner {
         method: Method,
         path: &str,
         body: Option<Value>,
+        pinned: Option<&str>,
     ) {
+        let host = pinned.unwrap_or(&self.active_host).to_string();
+        self.served_by.push(host);
         self.calls.push(Call {
             method,
             path: path.to_string(),
@@ -87,12 +93,14 @@ impl Inner {
 pub struct FakeCoreApi {
     inner: Arc<Mutex<Inner>>,
     opened: Arc<Notify>,
+    pinned: Option<String>,
 }
 
 impl FakeCoreApi {
     pub fn new() -> Self {
         let fake = Self::default();
         fake.lock().reachable = true;
+        fake.set_active_host(LOCAL_CONNECTION_ID);
         fake
     }
 
@@ -151,6 +159,25 @@ impl FakeCoreApi {
         self.lock()
             .routes
             .insert((method, path.to_string()), responder);
+    }
+
+    pub fn set_active_host(
+        &self,
+        host: &str,
+    ) {
+        self.lock().active_host = host.into();
+    }
+
+    pub fn calls_on(
+        &self,
+        host: &str,
+    ) -> Vec<Call> {
+        let inner = self.lock();
+        let calls = inner.calls.iter().zip(&inner.served_by);
+        calls
+            .filter(|(_, served_by)| *served_by == host)
+            .map(|(call, _)| call.clone())
+            .collect()
     }
 
     pub fn set_reachable(
@@ -256,7 +283,7 @@ impl CoreApi for FakeCoreApi {
     ) -> Reply {
         let responder = {
             let mut inner = self.lock();
-            inner.record_call(method, path, body.clone());
+            inner.record_call(method, path, body.clone(), self.pinned.as_deref());
             inner.responder(method, path)
         };
         let Some(respond) = responder else {
@@ -280,6 +307,17 @@ impl CoreApi for FakeCoreApi {
             return Err(ApiError::transport("connection refused"));
         }
         Ok(Box::new(FakeStream::new(rx)))
+    }
+
+    async fn pin(&self) -> PinnedApi {
+        let host = self.lock().active_host.clone();
+        PinnedApi {
+            api: Arc::new(Self {
+                pinned: Some(host.clone()),
+                ..self.clone()
+            }),
+            host,
+        }
     }
 
     async fn is_reachable(&self) -> bool {

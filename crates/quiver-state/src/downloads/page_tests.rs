@@ -3,7 +3,7 @@ use crate::arrow_details::banner::Action;
 use crate::arrow_details::invoke::StartRequest;
 use crate::core_api::fake_examples::{DOWNLOAD_PROGRESS, DOWNLOAD_QUEUE};
 use crate::domain::{
-    ActiveRun, DownloadFailure, DownloadQueue, DownloadVerb, StepProgress, StepStatus,
+    example_step, ActiveRun, DownloadFailure, DownloadQueue, DownloadVerb, StepStatus,
 };
 use crate::downloads::{CardStage, DownloadStore, FinishedResult, JobButton, JobStep, PendingMove};
 use crate::dto::download::{to_download_progress, to_download_queue};
@@ -23,15 +23,7 @@ fn row(namespace: &str) -> Option<ArrowEntry> {
         icon: Some(format!("{name}.png")),
         active_run: Some(ActiveRun {
             method: "_install".into(),
-            steps: vec![StepProgress {
-                index: 0,
-                title: "Unpacking".into(),
-                status: StepStatus::Running,
-                step_type: "extract".into(),
-                error: None,
-                note: None,
-                output: None,
-            }],
+            steps: vec![example_step(0, "Unpacking", StepStatus::Running)],
             ..ActiveRun::default()
         }),
         ..ArrowEntry::default()
@@ -169,7 +161,12 @@ fn an_installing_job_stays_large_until_the_next_one_downloads() {
     ]);
     let page = downloads_page(&downloads, row);
     assert_eq!(ids(&page), (Some("next"), vec!["installing", "later"]));
-    assert!(page.waiting[0].step.is_some());
+    let still_unpacking = JobStep {
+        number: 1,
+        total: 1,
+        title: "Unpacking".into(),
+    };
+    assert_eq!(page.waiting[0].step, Some(still_unpacking));
 }
 
 #[test]
@@ -216,9 +213,9 @@ fn finished_jobs_say_what_they_did_and_cancelled_ones_are_left_out() {
     let results: Vec<(FinishedResult, Option<StartRequest>)> = page
         .finished
         .iter()
-        .map(|finished| (finished.result.clone(), finished.try_again()))
+        .map(|finished| (finished.result.clone(), finished.try_again("local")))
         .collect();
-    let again = StartRequest::new("failed@stable", Action::Install);
+    let again = StartRequest::new("local", "failed@stable", Action::Install);
     assert_eq!(
         results,
         [
@@ -247,12 +244,15 @@ fn trying_again_asks_for_the_same_thing() {
     let requests: Vec<Option<StartRequest>> = downloads_page(&with_jobs(jobs.to_vec()), row)
         .finished
         .iter()
-        .map(FinishedDownload::try_again)
+        .map(|finished| finished.try_again("local"))
         .collect();
     let to = "nightly".to_string();
     assert_eq!(
         requests,
-        [Action::Update, Action::Switch { to }]
-            .map(|action| Some(StartRequest::new("game@stable", action)))
+        [Action::Update, Action::Switch { to }].map(|action| Some(StartRequest::new(
+            "local",
+            "game@stable",
+            action
+        )))
     );
 }

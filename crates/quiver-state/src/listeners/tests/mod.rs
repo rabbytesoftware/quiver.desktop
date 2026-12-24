@@ -216,6 +216,7 @@ async fn adopts_the_connection_the_backend_reports_active() {
         connections: vec![local_connection(), remote],
         active_id: "remote-1".into(),
     });
+    rig.api.set_active_host("remote-1");
     let _l = rig.setup(None, true).await;
     rig.wait_arrows(|a| a.entry("a@v1").is_some()).await;
     assert_eq!(rig.cache.arrows_for("remote-1").len(), 1);

@@ -146,7 +146,7 @@ impl SavedSettings {
         Ok(SaveOutcome::Saved)
     }
 
-    fn save_ordinary(
+    pub(super) fn save_ordinary(
         &self,
         name: &SecretName,
         value: &str,
@@ -171,6 +171,7 @@ impl SavedSettings {
     ) -> crate::Result<BTreeMap<String, String>> {
         self.fit(host, arrow, variables)?;
         self.protect(host, arrow, variables)?;
+        let _using = hold(&self.using_keychain);
         let saved = self
             .read_host(host)?
             .arrows

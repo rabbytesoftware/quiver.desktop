@@ -81,16 +81,26 @@ impl Host {
         Ok(self.ask(NewRoute::Platform, read).await?.platform)
     }
 
+    pub fn enter(
+        &self,
+        id: &str,
+    ) {
+        if self.id() == id {
+            return;
+        }
+        self.state.update(|s| {
+            s.platform = None;
+            s.id = id.to_string();
+        });
+    }
+
     pub fn connect(
         &self,
         id: &str,
     ) {
         self.missing.forget(id);
-        self.state.update(|s| {
-            s.platform = s.platform.take().filter(|_| s.id == id);
-            s.id = id.to_string();
-            s.connected += 1;
-        });
+        self.enter(id);
+        self.state.update(|s| s.connected += 1);
     }
 
     pub async fn read_platform(

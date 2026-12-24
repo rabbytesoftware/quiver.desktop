@@ -9,6 +9,7 @@ use super::{SavedArrow, SecretName};
 pub struct SavedHost {
     pub arrows: BTreeMap<String, SavedArrow>,
     pub to_delete: BTreeSet<SecretName>,
+    pub library: BTreeSet<String>,
 }
 
 impl SavedHost {

@@ -24,6 +24,7 @@ mod gtk_thread;
 pub mod http;
 mod lifecycle;
 pub mod native_menu;
+mod own_release;
 mod release_vars;
 mod secrets;
 mod settings;

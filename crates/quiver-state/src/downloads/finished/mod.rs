@@ -31,7 +31,10 @@ impl FinishedDownload {
         })
     }
 
-    pub fn try_again(&self) -> Option<StartRequest> {
+    pub fn try_again(
+        &self,
+        host: &str,
+    ) -> Option<StartRequest> {
         if !matches!(self.result, FinishedResult::Failed { .. }) {
             return None;
         }
@@ -42,6 +45,6 @@ impl FinishedDownload {
                 to: selector_of(self.job.switch_to.as_deref()?).to_string(),
             },
         };
-        Some(StartRequest::new(&self.job.namespace, action))
+        Some(StartRequest::new(host, &self.job.namespace, action))
     }
 }

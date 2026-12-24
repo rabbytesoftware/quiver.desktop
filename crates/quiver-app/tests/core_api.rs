@@ -148,6 +148,33 @@ async fn the_transport_is_resolved_per_call_so_a_switch_reaches_the_new_daemon()
 }
 
 #[tokio::test]
+async fn a_pinned_api_stays_on_the_connection_it_was_taken_from() {
+    let setup = LocalSetup::new();
+    let daemon = FakeDaemon::bind(&setup.socket, accept_everything());
+    let remote = remote_daemon().await;
+    let (manager, _) = setup.manager();
+    let api = TransportCoreApi::new(manager.clone());
+    let before = api.pin().await;
+    let paired = manager
+        .add_connection("R".into(), remote.uri(), "code".into())
+        .await
+        .unwrap();
+    manager.switch_connection(&paired.id).await.unwrap();
+    let after = api.pin().await;
+    assert_eq!((before.host.as_str(), after.host), ("local", paired.id));
+    let secret = serde_json::json!({"variables": {"TOKEN": "hunter2"}});
+    before
+        .api
+        .request(Method::Post, "/v0/run", Some(secret))
+        .await
+        .unwrap();
+    let sent = ("POST".to_string(), "/v0/run".to_string());
+    assert_eq!(daemon.paths(), [sent]);
+    let on_remote = remote.received_requests().await.unwrap();
+    assert!(on_remote.iter().all(|r| r.url.path() != "/v0/run"));
+}
+
+#[tokio::test]
 async fn a_stream_yields_text_frames_then_the_close_the_daemon_sent() {
     let setup = LocalSetup::new();
     let _daemon = FakeDaemon::bind(

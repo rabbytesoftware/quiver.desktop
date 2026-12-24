@@ -30,12 +30,13 @@ fn on_message(
     data: &Value,
 ) {
     if is_reconnect_sentinel(data) {
+        keeper.queue_is_unknown();
         return;
     }
     match serde_json::from_value(data.clone()) {
         Ok(DownloadMessageDto::Queue(queue)) => {
             downloads.set_queue(keeper.host(), to_download_queue(queue));
-            keeper.follow_switches();
+            keeper.queue_was_read();
         }
         Ok(DownloadMessageDto::Progress(progress)) => {
             downloads.set_progress(keeper.host(), to_download_progress(progress));
@@ -58,6 +59,7 @@ fn subscribe(
 async fn wait_for_downloads(
     api: &dyn CoreApi,
     host: &Host,
+    keeper: &SettingsKeeper,
 ) {
     loop {
         let seen = host.connected();
@@ -68,6 +70,7 @@ async fn wait_for_downloads(
         if host.supports(NewRoute::Downloads) {
             return;
         }
+        keeper.queue_was_read();
         host.wait_connected_after(seen).await;
     }
 }
@@ -80,7 +83,7 @@ pub(super) fn open_downloads(
     keeper: SettingsKeeper,
 ) -> DownloadStream {
     let task = tokio::spawn(async move {
-        wait_for_downloads(api.as_ref(), &host).await;
+        wait_for_downloads(api.as_ref(), &host, &keeper).await;
         let _open = subscribe(&ws, &downloads, keeper);
         std::future::pending::<()>().await;
     });
@@ -95,7 +98,6 @@ mod tests {
     use crate::domain::LOCAL_CONNECTION_ID;
     use crate::downloads::HostDownloads;
     use crate::saved_settings::in_memory_settings;
-    use crate::store::ArrowStore;
 
     struct Rig {
         api: FakeCoreApi,
@@ -109,12 +111,8 @@ mod tests {
         let host = Host::new(core.clone(), Arc::default());
         let downloads = DownloadStore::default();
         let ws = WsManager::new(core.clone());
-        let keeper = SettingsKeeper::new(
-            in_memory_settings(),
-            ArrowStore::default(),
-            downloads.clone(),
-            LOCAL_CONNECTION_ID,
-        );
+        let keeper =
+            SettingsKeeper::new(in_memory_settings(), downloads.clone(), LOCAL_CONNECTION_ID);
         let stream = open_downloads(core, ws, host.clone(), downloads.clone(), keeper);
         Rig {
             api,

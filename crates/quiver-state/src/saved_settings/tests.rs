@@ -104,6 +104,7 @@ fn an_ordinary_value_is_in_the_file_and_a_sensitive_one_only_in_the_keychain() {
                 "switched": false,
             }},
             "to_delete": [],
+            "library": [],
         }))
     );
     assert_eq!(
@@ -138,8 +139,24 @@ fn a_refused_keychain_keeps_the_value_for_the_next_run_and_out_of_the_file() {
         rig.for_run(GAME, &[token()]),
         Ok(values(&[("TOKEN", "hunter2")]))
     );
-    rig.saved.run_accepted(HOST, GAME);
+    rig.saved.run_accepted(HOST, GAME, &[]);
+    assert!(rig.saved.is_for_next_run(&secret(GAME, "TOKEN")));
+    rig.saved.run_accepted(HOST, GAME, &["TOKEN".into()]);
     assert_eq!(rig.for_run(GAME, &[token()]), Ok(values(&[])));
+}
+
+#[test]
+fn a_new_secret_the_keychain_refuses_replaces_the_old_one_for_good() {
+    let rig = rig();
+    rig.save(&token(), "old").unwrap();
+    rig.secrets.refuse();
+    assert_eq!(rig.save(&token(), "new"), Ok(SaveOutcome::ForNextRun));
+    assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+    rig.saved.run_accepted(HOST, GAME, &["TOKEN".into()]);
+    rig.secrets.accept();
+    assert_eq!(rig.for_run(GAME, &[token()]), Ok(values(&[])));
+    rig.saved.settle(HOST);
+    assert_eq!(rig.secrets.all(), BTreeMap::new());
 }
 
 #[test]

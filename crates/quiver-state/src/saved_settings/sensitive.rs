@@ -4,6 +4,8 @@ use super::{hold, SaveOutcome, SavedArrow, SavedSettings, SecretName};
 use crate::domain::ArrowVariable;
 use crate::Error;
 
+const NOTHING: &str = "";
+
 pub fn is_sensitive(variable: &ArrowVariable) -> bool {
     variable.sensitive == Some(true)
 }
@@ -29,9 +31,7 @@ impl SavedSettings {
             log::warn!("saved settings: {}: {message}", name.variable);
             self.for_next_run
                 .update(|kept| kept.insert(name.clone(), value.into()));
-            self.change_arrow(&name.host, &name.arrow, |saved| {
-                saved.values.remove(&name.variable);
-            })?;
+            self.save_ordinary(name, NOTHING)?;
             return Ok(SaveOutcome::ForNextRun);
         }
         self.record_in_keychain(name)?;
@@ -99,8 +99,11 @@ impl SavedSettings {
         &self,
         host: &str,
         arrow: &str,
+        read: &[String],
     ) {
-        self.drop_for_next_run(|name| name.host == host && name.arrow == arrow);
+        self.drop_for_next_run(|name| {
+            name.belongs_to(host, arrow) && read.contains(&name.variable)
+        });
     }
 
     fn sensitive_value(
@@ -126,7 +129,6 @@ impl SavedSettings {
         saved: &SavedArrow,
         variables: &[ArrowVariable],
     ) -> crate::Result<BTreeMap<String, String>> {
-        let _using = hold(&self.using_keychain);
         let mut values = BTreeMap::new();
         for variable in variables {
             let name = SecretName::new(host, arrow, &variable.name);

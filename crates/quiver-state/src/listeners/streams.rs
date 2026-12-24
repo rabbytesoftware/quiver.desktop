@@ -24,9 +24,6 @@ use crate::saved_settings::SavedSettings;
 use crate::store::{ArrowStore, StatusStore};
 use crate::transport::ws_manager::{is_reconnect_sentinel, Subscription, WsManager};
 
-/// Arrows that are not in the library: core pushes one here when it refreshes a manifest it had
-/// served from an expired cache, so a screen that showed the old one re-reads. The library stream
-/// (`user_installed` defaulting to true) never carries these.
 const REFRESHED_ENDPOINT: &str = "/v0/arrow?user_installed=false";
 
 pub struct ListenerDeps {
@@ -34,19 +31,16 @@ pub struct ListenerDeps {
     pub ws: WsManager,
     pub backend: Arc<dyn Backend>,
     pub cache: Arc<EntityCache>,
-    /// Where the cache-version marker lives (`maybe_wipe_on_version_change`).
     pub key_value: Arc<dyn KeyValueStore>,
     pub arrows: ArrowStore,
     pub status: StatusStore,
     pub host: Host,
     pub downloads: DownloadStore,
     pub saved: SavedSettings,
-    /// Absent when nothing renders arrow details or collections, so there is nothing to refresh.
     pub queries: Option<QueryClient>,
     pub announce: Arc<dyn SelfAnnounceHook>,
 }
 
-/// Everything one connection's streams hold open. Dropping it closes them.
 struct Streams {
     _arrow: ArrowStream,
     _runtime: Subscription,
@@ -62,12 +56,10 @@ struct Lifecycle {
 
 struct Inner {
     deps: ListenerDeps,
-    /// Bumped on every `starting`: any start that began under an older generation must not land.
     generation: Arc<AtomicU64>,
     lifecycle: Mutex<Lifecycle>,
 }
 
-/// Dropping it stops the status loop and closes the streams.
 pub struct Listeners {
     inner: Arc<Inner>,
     task: JoinHandle<()>,
@@ -95,11 +87,10 @@ impl Drop for PendingGuard<'_> {
     }
 }
 
-/// Starts listening to core status and adopts an already-running core. Returns once that adoption
-/// has settled (like the TS `await setupListeners()`).
 pub async fn setup_listeners(deps: ListenerDeps) -> Listeners {
     maybe_wipe_on_version_change(&deps.cache, deps.key_value.as_ref());
     let mut statuses = deps.backend.on_core_status();
+    let mut connections = deps.backend.on_connections_changed();
     let inner = Arc::new(Inner {
         deps,
         generation: Arc::new(AtomicU64::new(0)),
@@ -107,8 +98,13 @@ pub async fn setup_listeners(deps: ListenerDeps) -> Listeners {
     });
     let looping = inner.clone();
     let task = tokio::spawn(async move {
-        while let Some(status) = statuses.recv().await {
-            looping.on_status(status);
+        loop {
+            tokio::select! {
+                biased;
+                Some(status) = statuses.recv() => looping.on_status(status),
+                Some(changed) = connections.recv() => looping.deps.host.enter(&changed.active_id),
+                else => return,
+            }
         }
     });
     inner.adopt_running_core().await;
@@ -139,17 +135,11 @@ impl Inner {
         ));
     }
 
-    /// The synchronous half of a status event, so events are handled in the order they arrive;
-    /// whatever has to wait is spawned.
     fn on_status(
         self: &Arc<Self>,
         status: ConnectionStatus,
     ) {
         if status == ConnectionStatus::Ready {
-            // Captured before begin_streams's own awaits, not read afterwards: it must see the
-            // generation this ready belongs to, even if a later `starting` (which bumps it) lands
-            // before it finishes. The announce is fire-and-forget on purpose -- it never blocks
-            // (or is blocked by) the primary catalog load begin_streams performs.
             let generation = self.generation();
             self.spawn_announce();
             let this = self.clone();
@@ -170,13 +160,6 @@ impl Inner {
         }
     }
 
-    /// The store must not claim ready before the streams exist: the runtime subscription
-    /// begin_streams just opened is the ONLY channel that confirms an action's progress, and the
-    /// daemon does not replay a broadcast fired before a subscriber existed. Reporting ready any
-    /// earlier lets a UI gated on this status act before anything is listening for the result, and
-    /// that action's outcome is then lost until a full reload re-seeds from a REST GET. Guarded on
-    /// generation for the same reason begin_streams itself is: a `starting` that superseded this
-    /// ready while it awaited must not resurrect it as ready afterwards.
     fn set_ready_if_current(
         &self,
         generation: u64,
@@ -217,7 +200,6 @@ impl Inner {
         if let Err(err) = self.begin_streams(generation).await {
             log::error!("core-store: failed to adopt an already-running core: {err}");
         }
-        // Only once the runtime stream this generation wanted is actually subscribed.
         self.set_ready_if_current(generation);
     }
 
@@ -234,7 +216,6 @@ impl Inner {
         }
         let keeper = SettingsKeeper::new(
             deps.saved.clone(),
-            deps.arrows.clone(),
             deps.downloads.clone(),
             &snapshot.active_id,
         );

@@ -46,10 +46,13 @@ impl Rig {
         &self,
         seed: SeedFn,
     ) -> SubscribeArrowStreamOptions {
-        let tx = self.changed_tx.clone();
+        let (tx, read) = (self.changed_tx.clone(), self.changed_tx.clone());
         SubscribeArrowStreamOptions {
             connection_id: "local".into(),
             seed,
+            on_read: Some(Arc::new(move || {
+                let _ = read.send(());
+            })),
             on_change: Some(Arc::new(move || {
                 let _ = tx.send(());
             })),
@@ -299,6 +302,44 @@ async fn reseeds_on_the_reconnect_sentinel_and_survives_a_failed_seed() {
 }
 
 #[tokio::test]
+async fn a_live_row_and_an_outrun_read_never_pass_for_a_complete_one() {
+    let rig = rig();
+    let gate = Arc::new(Semaphore::new(0));
+    let (asked, mut was_asked) = mpsc::unbounded_channel();
+    let (heard, mut hears) = mpsc::unbounded_channel();
+    let held = gate.clone();
+    let mut opts = rig.opts(Arc::new(move || {
+        let (held, asked) = (held.clone(), asked.clone());
+        Box::pin(async move {
+            let _ = asked.send(());
+            held.acquire().await.unwrap().forget();
+            Ok(vec![rec("local", "a@1")])
+        })
+    }));
+    let (read, changed) = (heard.clone(), heard);
+    let (reconnected, mut was_reconnected) = mpsc::unbounded_channel();
+    opts.on_reconnect = Some(Arc::new(move || {
+        let _ = reconnected.send(());
+    }));
+    opts.on_read = Some(Arc::new(move || {
+        let _ = read.send("read");
+    }));
+    opts.on_change = Some(Arc::new(move || {
+        let _ = changed.send("changed");
+    }));
+    let _s = subscribe_arrow_stream(&rig.ws, rig.cache.clone(), opts);
+    was_asked.recv().await.unwrap();
+    let handle = rig.api.wait_stream("/v0/arrow", 0).await;
+    handle.send_json(json!({"event":"upserted","namespace":"live@1","name":"L","version":"1"}));
+    handle.send_json(reconnect_sentinel());
+    was_reconnected.recv().await.unwrap();
+    gate.add_permits(2);
+    assert_eq!(hears.recv().await, Some("changed"));
+    assert_eq!(hears.recv().await, Some("read"));
+    assert!(hears.try_recv().is_err());
+}
+
+#[tokio::test]
 async fn coalesces_a_burst_of_reread_requests_into_one_more_seed() {
     let mut rig = rig();
     let gate = Arc::new(Semaphore::new(1));
@@ -354,7 +395,6 @@ async fn a_seed_superseded_by_a_newer_one_writes_nothing() {
     // Enqueue a newer seed while the first is parked: it bumps the generation.
     s.reseed();
     first_gate.add_permits(1);
-    rig.changed.recv().await.unwrap();
     rig.changed.recv().await.unwrap();
     let names: Vec<_> = rig
         .cache

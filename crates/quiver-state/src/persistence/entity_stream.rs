@@ -1,46 +1,21 @@
-//! Keeps the [`EntityCache`] in step with the daemon's catalog: a seed (`GET /v0/arrow`) and live
-//! frames from the `/v0/arrow` stream, applied strictly in arrival order by one worker.
-
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-use futures_util::future::BoxFuture;
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 
+use super::asked_versions::AskedVersions;
 use super::entity_cache::EntityCache;
 use super::live_record::{live_record, text};
 use super::schemas::ArrowCatalogRecord;
+pub use super::stream_options::{
+    ChangeFn, ReplacedFn, SeedErrorFn, SeedFn, SubscribeArrowStreamOptions, UpsertFn,
+};
 use crate::transport::ws_manager::{is_reconnect_sentinel, Subscription, WsManager};
 
 const ARROW_ENDPOINT: &str = "/v0/arrow";
 const REMOVED: &str = "removed";
-
-pub type ChangeFn = Arc<dyn Fn() + Send + Sync>;
-pub type SeedErrorFn = Arc<dyn Fn(&crate::Error) + Send + Sync>;
-pub type UpsertFn = Arc<dyn Fn(&str) + Send + Sync>;
-pub type ReplacedFn = Arc<dyn Fn(&str, &str) + Send + Sync>;
-
-pub type SeedFn =
-    Arc<dyn Fn() -> BoxFuture<'static, crate::Result<Vec<ArrowCatalogRecord>>> + Send + Sync>;
-
-pub struct SubscribeArrowStreamOptions {
-    pub connection_id: String,
-    pub seed: SeedFn,
-    pub on_change: Option<ChangeFn>,
-    pub on_seed_error: Option<SeedErrorFn>,
-    /// Called with the namespace of an upsert frame that carries no version -- a row just
-    /// registered, or one an update or adoption advanced in place. quiver.core's frames never carry
-    /// the resolved ref, so only a re-read of the catalog can supply it.
-    pub on_unversioned_upsert: Option<UpsertFn>,
-    /// Called when the socket reconnected, before the catalog is re-read: whatever the daemon did
-    /// while the stream was down (a swap restarts it) is unknown, so the re-read must be able to
-    /// repaint state the live frames had established.
-    pub on_reconnect: Option<ChangeFn>,
-    pub on_replaced: Option<ReplacedFn>,
-    pub on_removed: Option<UpsertFn>,
-}
 
 enum Cmd {
     Seed {
@@ -51,19 +26,16 @@ enum Cmd {
     Stop,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Seeded {
+    Applied,
+    Superseded,
+}
+
 #[derive(Default)]
 struct Reseed {
     pending: bool,
     again: bool,
-}
-
-#[derive(Default)]
-struct Asked {
-    /// Namespaces an unversioned frame asked a re-read for.
-    asked_for: HashSet<String>,
-    /// Those a re-read then showed are not library rows (dependency-only arrows, which the seed
-    /// never lists): asking again for those would re-read forever.
-    unlisted: HashSet<String>,
 }
 
 struct Inner {
@@ -72,15 +44,11 @@ struct Inner {
     disposed: AtomicBool,
     seed_generation: AtomicU64,
     reseed: Mutex<Reseed>,
-    asked: Mutex<Asked>,
+    asked: Mutex<AskedVersions>,
     tx: mpsc::UnboundedSender<Cmd>,
-    /// The runtime the stream was opened on. `reseed` is called from the UI thread, which is not a
-    /// runtime thread, so it must not reach for the ambient one.
     runtime: tokio::runtime::Handle,
 }
 
-/// Dropping it disposes the stream; `reseed` re-reads the whole catalog the way a reconnect does,
-/// coalescing a burst of requests into at most one more read.
 pub struct ArrowStream {
     inner: Arc<Inner>,
     subscription: Mutex<Option<Subscription>>,
@@ -112,7 +80,6 @@ pub fn subscribe_arrow_stream(
     }
 }
 
-/// A handle that can ask for a re-read without keeping the stream alive.
 #[derive(Clone)]
 pub struct Reseeder(Weak<Inner>);
 
@@ -150,6 +117,10 @@ impl Drop for ArrowStream {
 }
 
 impl Inner {
+    fn asked(&self) -> MutexGuard<'_, AskedVersions> {
+        self.asked.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn is_disposed(&self) -> bool {
         self.disposed.load(Ordering::SeqCst)
     }
@@ -208,24 +179,51 @@ impl Inner {
         });
     }
 
-    fn changed(&self) {
-        if !self.is_disposed() {
-            if let Some(cb) = &self.opts.on_change {
-                cb();
-            }
+    fn tell(
+        &self,
+        listener: Option<&ChangeFn>,
+    ) {
+        if self.is_disposed() {
+            return;
+        }
+        if let Some(tell) = listener {
+            tell();
         }
     }
 
-    fn should_ask_for(
+    fn take_frame(
         &self,
-        namespace: &str,
-    ) -> bool {
-        let mut asked = self.asked.lock().unwrap_or_else(PoisonError::into_inner);
-        if asked.unlisted.contains(namespace) {
-            return false;
+        frame: &Value,
+    ) {
+        if self.is_disposed() {
+            return;
         }
-        asked.asked_for.insert(namespace.to_string());
-        true
+        self.apply_frame(frame);
+        self.tell(self.opts.on_change.as_ref());
+    }
+
+    fn seed_failed(
+        &self,
+        err: &crate::Error,
+    ) {
+        log::error!("entity-stream: seed failed for {ARROW_ENDPOINT}: {err}");
+        if self.is_disposed() {
+            return;
+        }
+        if let Some(tell) = &self.opts.on_seed_error {
+            tell(err);
+        }
+    }
+
+    async fn take_seed(
+        &self,
+        generation: u64,
+    ) {
+        match self.apply_seed(generation).await {
+            Ok(Seeded::Applied) => self.tell(self.opts.on_read.as_ref()),
+            Ok(Seeded::Superseded) => {}
+            Err(err) => self.seed_failed(&err),
+        }
     }
 
     fn ask_for_version(
@@ -240,7 +238,7 @@ impl Inner {
         let Some(ask) = &self.opts.on_unversioned_upsert else {
             return;
         };
-        if self.should_ask_for(namespace) {
+        if self.asked().should_ask_for(namespace) {
             ask(namespace);
         }
     }
@@ -300,34 +298,23 @@ impl Inner {
     async fn apply_seed(
         &self,
         generation: u64,
-    ) -> crate::Result<()> {
+    ) -> crate::Result<Seeded> {
         let items = (self.opts.seed)().await?;
         if self.is_disposed() || generation != self.seed_generation.load(Ordering::SeqCst) {
-            return Ok(());
+            return Ok(Seeded::Superseded);
         }
-        let fresh: HashSet<&str> = items.iter().map(|i| i.namespace.as_str()).collect();
-        {
-            let mut asked = self.asked.lock().unwrap_or_else(PoisonError::into_inner);
-            let asked_for = std::mem::take(&mut asked.asked_for);
-            for namespace in asked_for {
-                if !fresh.contains(namespace.as_str()) {
-                    asked.unlisted.insert(namespace);
-                }
-            }
-            for namespace in &fresh {
-                asked.unlisted.remove(*namespace);
-            }
-        }
+        let listed: HashSet<&str> = items.iter().map(|i| i.namespace.as_str()).collect();
+        self.asked().note_listed(&listed);
         let connection_id = &self.opts.connection_id;
         for cached in self.cache.arrows_for(connection_id) {
-            if !fresh.contains(cached.namespace.as_str()) {
+            if !listed.contains(cached.namespace.as_str()) {
                 self.cache.remove(connection_id, &cached.namespace);
             }
         }
         for item in items.iter().cloned() {
             self.cache.upsert(item);
         }
-        Ok(())
+        Ok(Seeded::Applied)
     }
 }
 
@@ -338,27 +325,9 @@ async fn worker(
     while let Some(cmd) = rx.recv().await {
         match cmd {
             Cmd::Stop => return,
-            Cmd::Frame(frame) => {
-                if !inner.is_disposed() {
-                    inner.apply_frame(&frame);
-                    inner.changed();
-                }
-            }
+            Cmd::Frame(frame) => inner.take_frame(&frame),
             Cmd::Seed { generation, done } => {
-                // A failed seed must NOT poison the queue: it is absorbed here so later frames and
-                // reseeds still run. apply_seed errors before mutating the cache, so a failed
-                // reseed leaves the cache intact and a later reseed retries.
-                match inner.apply_seed(generation).await {
-                    Ok(()) => inner.changed(),
-                    Err(err) => {
-                        log::error!("entity-stream: seed failed for {ARROW_ENDPOINT}: {err}");
-                        if !inner.is_disposed() {
-                            if let Some(cb) = &inner.opts.on_seed_error {
-                                cb(&err);
-                            }
-                        }
-                    }
-                }
+                inner.take_seed(generation).await;
                 let _ = done.send(());
             }
         }
