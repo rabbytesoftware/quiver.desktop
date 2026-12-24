@@ -92,3 +92,10 @@ From the review of the code of aa5fa9d5; 26 to 37 are mended but for what stands
 44. quiver-app/src/views/console/tests/cancelling.rs:30-58 (33): the first request isn't held, so the test depends on which thread is faster. Hold the worker or the transport until the second command was submitted, and let go on a signal.
 45. quiver-e2e/tests/scenarios/core/console.rs:139-140: "a clean exit adds nothing" is asserted before anything says that the exit arrived in the app. Wait for the end of the run as the app knows it, then assert.
 The scenario's `Env::load` takes its new form when claude/atlantis-e2e merges this branch; leave it.
+
+## 19:43Z
+From the review of the design of aa5fa9d5; with 38 to 45 this is all of it. Each with a test.
+46. quiver-state/src/console/controller.rs:122-124: `set_open` clears `is_lost` whenever Core is ready, so after Escape and opening the console again "Reconnecting…" is gone while the log is still lost and old lines stand there. Only the first frame clears it, as docs/console-spec.md says.
+47. controller.rs:349-356 with exec.rs:160-162: stopping a command drops what it wrote without a line end, such as `Downloading 40%` or a question, and nobody ever saw it. Write it out before the note of the stop, as an exit and a lost connection do. A change of host still drops it.
+48. quiver-app/src/views/console/keys.rs:53-62: Up and Down with nowhere to go write the same text into the prompt again, so the caret jumps to the end and a selection is lost. Then nothing is written.
+To 40: besides OSC, `ESC 7`, `ESC 8`, `ESC =`, `ESC M`, colours with `:`, and CSI that ends in `~` or `@` or holds a space or `>` leave their body in a line too.
