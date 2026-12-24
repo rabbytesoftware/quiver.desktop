@@ -189,6 +189,12 @@ pub struct ArrowDetail {
     pub startable: Option<bool>,
 }
 
+impl ArrowDetail {
+    pub fn has_update(&self) -> bool {
+        self.state == ArrowState::Outdated || self.available.is_some()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::VariableType;

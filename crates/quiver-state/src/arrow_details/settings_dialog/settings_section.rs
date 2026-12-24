@@ -1,3 +1,4 @@
+use crate::arrow_details::status::RunState;
 use crate::arrow_details::variable_form::settable;
 use crate::domain::{is_quiver_own_component, AcceptedType, ArrowDetail, ArrowEntry};
 use crate::extensions::extensions_of;
@@ -59,7 +60,7 @@ impl SettingsSection {
         entries: &[ArrowEntry],
     ) -> bool {
         match self {
-            Self::General => detail.user_installed,
+            Self::General => detail.user_installed || RunState::from(detail.state).is_installed(),
             Self::Variables => settable(detail).next().is_some(),
             Self::Version => detail.user_installed && !is_quiver_own_component(&detail.namespace),
             Self::Extensions => !extensions_of(entries, &detail.namespace).is_empty(),

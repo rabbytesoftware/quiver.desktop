@@ -1,6 +1,7 @@
 use crate::arrow_details::banner::{has_started, UNINSTALL};
+use crate::arrow_details::live::with_live;
 use crate::domain::{
-    is_quiver_own_component, ArrowDetail, ArrowState, DownloadJob, LastReturn, Outcome,
+    is_quiver_own_component, ArrowDetail, ArrowEntry, ArrowState, DownloadJob, LastReturn, Outcome,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +48,18 @@ pub fn offered_removal(
         | ArrowState::Detached
         | ArrowState::Uninstalling => None,
     }
+}
+
+pub fn offered_removal_of_a_row(
+    entry: &ArrowEntry,
+    job: Option<&DownloadJob>,
+) -> Option<Removal> {
+    let kept = ArrowDetail {
+        namespace: entry.namespace.clone(),
+        user_installed: true,
+        ..ArrowDetail::default()
+    };
+    offered_removal(&with_live(kept, Some(entry)), job)
 }
 
 #[cfg(test)]
@@ -125,6 +138,26 @@ mod tests {
                 ..detail(S::Absent)
             };
             assert_eq!(offered_removal(&cut_off, None), offered, "{at}");
+        }
+    }
+
+    #[test]
+    fn a_row_offers_what_the_page_of_its_arrow_offers() {
+        for shown in [
+            detail(S::Ready),
+            detail(S::Running),
+            detail(S::Absent),
+            after("install", Outcome::Failed),
+            after("uninstall", Outcome::Success),
+        ] {
+            let row = ArrowEntry {
+                namespace: shown.namespace.clone(),
+                state: shown.state,
+                last_return: shown.last_return.clone(),
+                ..ArrowEntry::default()
+            };
+            let offered = offered_removal(&shown, None);
+            assert_eq!(offered_removal_of_a_row(&row, None), offered);
         }
     }
 

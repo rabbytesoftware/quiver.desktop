@@ -4,7 +4,7 @@ use quiver_state::arrow_details::settings_dialog::SettingsSection;
 use quiver_state::i18n::en::arrow_page::page as text;
 use quiver_ui::BannerNotice;
 
-use crate::views::arrow_page::{settings_dialog, ArrowPageView};
+use crate::views::arrow_page::ArrowPageView;
 use crate::views::downloads::close_failed_job;
 
 const NOTICE: &str = "arrow.notice";
@@ -37,14 +37,14 @@ pub(super) fn notice(
 
 impl ArrowPageView {
     fn answer(
-        &self,
+        &mut self,
         action: NoticeAction,
         cx: &mut Context<Self>,
     ) {
         match action {
             NoticeAction::Anyway(action) => self.act_anyway(action, cx),
             NoticeAction::Configure => {
-                settings_dialog::open(&self.arrow, SettingsSection::Variables, cx);
+                self.open_settings(SettingsSection::Variables, cx);
             }
         }
     }

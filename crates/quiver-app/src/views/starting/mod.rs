@@ -1,5 +1,6 @@
 mod answers;
 mod asked;
+mod asked_from;
 mod removing;
 #[cfg(test)]
 pub(crate) mod testing;
@@ -17,6 +18,7 @@ use crate::model::AppModel;
 
 pub use answers::answered;
 pub use asked::Asked;
+pub use asked_from::AskedFrom;
 
 pub fn run(
     app: &Entity<AppModel>,
@@ -24,13 +26,13 @@ pub fn run(
     kind: ArrowActionKind,
     cx: &mut App,
 ) {
+    let remove = |removal, cx: &mut App| {
+        let from = AskedFrom::page_of(app.read(cx));
+        removing::remove(app, namespace, removal, from, cx);
+    };
     let action = match kind {
-        ArrowActionKind::Uninstall => {
-            return removing::remove(app, namespace, Removal::Uninstall, cx)
-        }
-        ArrowActionKind::RemoveFromLibrary => {
-            return removing::remove(app, namespace, Removal::RemoveFromLibrary, cx)
-        }
+        ArrowActionKind::Uninstall => return remove(Removal::Uninstall, cx),
+        ArrowActionKind::RemoveFromLibrary => return remove(Removal::RemoveFromLibrary, cx),
         ArrowActionKind::AddToLibrary => Action::AddToLibrary,
         ArrowActionKind::Install => Action::Install,
         ArrowActionKind::Reinstall => Action::Reinstall,
@@ -43,9 +45,28 @@ pub fn run(
     start(app, StartRequest::new(&host, namespace, action), cx);
 }
 
+pub fn uninstall_from(
+    app: &Entity<AppModel>,
+    namespace: &str,
+    from: AskedFrom,
+    cx: &mut App,
+) {
+    removing::remove(app, namespace, Removal::Uninstall, from, cx);
+}
+
 pub fn start(
     app: &Entity<AppModel>,
     request: StartRequest,
+    cx: &mut App,
+) {
+    let from = AskedFrom::page_of(app.read(cx));
+    start_from(app, request, from, cx);
+}
+
+pub fn start_from(
+    app: &Entity<AppModel>,
+    request: StartRequest,
+    from: AskedFrom,
     cx: &mut App,
 ) {
     app.update(cx, |model, cx| {
@@ -53,7 +74,6 @@ pub fn start(
         model.hosting.start_asked(&request, entry.as_ref());
         cx.notify();
         let (starts, handle) = (model.services.starts.clone(), model.handle().clone());
-        let from = model.route().clone();
         let sent = request.clone();
         let work = async move { starts.start(&sent).await };
         spawn_action(cx, &handle, work, move |model, answer, cx| {
@@ -70,8 +90,10 @@ pub fn finish(
 ) {
     model.hosting.start_answered(&asked.request, &answer);
     cx.notify();
-    let app = cx.entity();
-    let on_yes = Rc::new(move |allowed, cx: &mut App| start(&app, allowed, cx));
+    let (app, from) = (cx.entity(), asked.from.clone());
+    let on_yes = Rc::new(move |allowed, cx: &mut App| {
+        start_from(&app, allowed, from.clone(), cx);
+    });
     answered(model, asked, answer, on_yes, cx);
 }
 

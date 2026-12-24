@@ -1,5 +1,5 @@
 use crate::arrow_details::banner::{Action, ActionRow};
-use crate::domain::{ArrowDetail, ArrowState};
+use crate::domain::ArrowDetail;
 use crate::i18n::en::arrow_page::arrow_settings as keys;
 use crate::i18n::Key;
 
@@ -14,9 +14,8 @@ impl UpdateStatus {
         detail: &ArrowDetail,
         row: &ActionRow,
     ) -> Self {
-        let is_behind = detail.state == ArrowState::Outdated || detail.available.is_some();
         Self {
-            label: match is_behind {
+            label: match detail.has_update() {
                 true => keys::UPDATE_AVAILABLE,
                 false => keys::UP_TO_DATE,
             },

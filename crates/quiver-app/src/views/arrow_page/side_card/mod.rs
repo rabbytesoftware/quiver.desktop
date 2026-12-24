@@ -2,6 +2,7 @@ mod build_match;
 mod links;
 mod maintainers;
 mod network;
+mod requirements;
 mod runs_on;
 mod versions;
 
@@ -82,6 +83,7 @@ pub(super) fn side_card(
         build_match::build_match(side, &tr, &palette, cx),
         maintainers::maintainers(side, &tr, cx),
         network::network(side, &tr, &palette, cx),
+        requirements::requirements(side, &tr, &palette, cx),
         runs_on::runs_on(side, &tr, &palette, cx),
         links::links(side, &tr, cx),
     ]

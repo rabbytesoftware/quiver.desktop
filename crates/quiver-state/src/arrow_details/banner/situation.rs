@@ -27,14 +27,10 @@ fn at_rest(
     detail: &ArrowDetail,
     job: Option<&DownloadJob>,
 ) -> Situation {
-    if !detail.user_installed {
-        return Situation::NotInstalled;
-    }
-    let has_update = detail.state == ArrowState::Outdated || detail.available.is_some();
     match job.map(|job| job.verb) {
         Some(DownloadVerb::Switch) => Situation::SwitchWaits,
         Some(_) => Situation::Installed,
-        None if has_update => Situation::UpdateAvailable,
+        None if detail.has_update() => Situation::UpdateAvailable,
         None => Situation::Installed,
     }
 }

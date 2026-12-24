@@ -1,8 +1,11 @@
+use super::SettingsInput;
 use crate::arrow_details::banner::Action;
+use crate::arrow_details::page::refusal_of_a_row;
+use crate::arrow_details::removal::{offered_removal_of_a_row, Removal};
 use crate::arrow_details::status::{compute_status, RunState};
 use crate::domain::ArrowEntry;
 use crate::extensions::{extensions_of, ExtensionRow};
-use crate::i18n::Key;
+use crate::i18n::{Key, Translator};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExtensionLine {
@@ -10,31 +13,52 @@ pub struct ExtensionLine {
     pub button: Option<Action>,
     pub can_uninstall: bool,
     pub state: Option<Key>,
+    pub refusal: Option<String>,
+}
+
+fn state_of(entry: &ArrowEntry) -> Option<Key> {
+    let state = RunState::from(entry.state);
+    let goes_without_saying = matches!(
+        state,
+        RunState::Ready | RunState::Outdated | RunState::Absent | RunState::Removed
+    );
+    (!goes_without_saying).then(|| compute_status(state, true, false).label)
 }
 
 impl ExtensionLine {
-    fn new(entry: ArrowEntry) -> Self {
-        let state = RunState::from(entry.state);
+    fn new(
+        entry: ArrowEntry,
+        input: &SettingsInput<'_>,
+        tr: &Translator,
+    ) -> Self {
+        let failed = input.tries.failed(input.host, &entry.namespace);
+        let refusal = refusal_of_a_row(&entry, failed.as_ref(), input.downloads, tr);
+        if let Some(job) = input.downloads.card_job(&entry.namespace) {
+            return Self {
+                entry,
+                button: None,
+                can_uninstall: false,
+                state: Some(job.label()),
+                refusal,
+            };
+        }
         let row = ExtensionRow::of(entry);
         Self {
+            can_uninstall: offered_removal_of_a_row(&row.entry, None) == Some(Removal::Uninstall),
+            state: state_of(&row.entry),
             entry: row.entry,
             button: row.button,
-            can_uninstall: matches!(state, RunState::Ready | RunState::Outdated),
-            state: (!matches!(
-                state,
-                RunState::Ready | RunState::Outdated | RunState::Absent | RunState::Removed
-            ))
-            .then(|| compute_status(state, true, false).label),
+            refusal,
         }
     }
 
     pub fn all_of(
-        entries: &[ArrowEntry],
-        app: &str,
+        input: &SettingsInput<'_>,
+        tr: &Translator,
     ) -> Vec<Self> {
-        extensions_of(entries, app)
+        extensions_of(input.entries, &input.detail.namespace)
             .into_iter()
-            .map(Self::new)
+            .map(|entry| Self::new(entry, input, tr))
             .collect()
     }
 }

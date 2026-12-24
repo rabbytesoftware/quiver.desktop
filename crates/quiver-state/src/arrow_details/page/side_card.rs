@@ -1,4 +1,4 @@
-use super::{PageLink, PortLine};
+use super::{PageLink, PortLine, Requirement};
 use crate::arrow_details::inference::{build_match, BuildMatch};
 use crate::arrow_details::release_variables::is_self_arrow;
 use crate::domain::{is_inferred, is_quiver_own_component, ArrowCredit, ArrowDetail};
@@ -14,6 +14,7 @@ pub struct SideCard {
     pub build_match: Option<BuildMatch>,
     pub maintainers: Vec<ArrowCredit>,
     pub ports: Vec<PortLine>,
+    pub requirements: Vec<Requirement>,
     pub platforms: Vec<PlatformMark>,
     pub links: Vec<PageLink>,
 }
@@ -61,6 +62,7 @@ impl SideCard {
                     number: port.default,
                 })
                 .collect(),
+            requirements: Requirement::all_of(detail, platform),
             platforms: PlatformMark::all_of(&compatible, Some(platform)),
             links: links(detail),
         }

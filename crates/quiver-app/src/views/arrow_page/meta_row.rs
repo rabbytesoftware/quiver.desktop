@@ -8,7 +8,7 @@ use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{tooltip, Button, ButtonSize, Chip, Icon, IconName, Tag, TipExt};
 
-use super::{inspect_dialog, settings_dialog, ArrowPageView};
+use super::{inspect_dialog, ArrowPageView};
 
 const ABOVE: f32 = 14.0;
 const GAP: f32 = 10.0;
@@ -72,7 +72,7 @@ fn settings(
         button(SETTINGS, tr.t(text::SETTINGS), IconName::Gear)
             .children(count)
             .on_click(cx.listener(|view, _, _, cx| {
-                settings_dialog::open(&view.arrow, SettingsSection::General, cx);
+                view.open_settings(SettingsSection::General, cx);
             }))
     })
 }

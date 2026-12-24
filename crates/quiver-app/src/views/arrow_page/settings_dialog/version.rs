@@ -5,10 +5,8 @@ use gpui::{div, px, App, Context, Div, Entity, IntoElement, Render, Subscription
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::channel::ChannelSelection;
 use quiver_state::arrow_details::invoke::StartRequest;
-use quiver_state::arrow_details::page::ArrowPage;
 use quiver_state::arrow_details::settings_dialog::{UpdateStatus, VersionPanel};
 use quiver_state::arrow_details::version::switch::switch_affordance;
-use quiver_state::domain::ArrowDetail;
 use quiver_state::i18n::en::arrow_page::{arrow_settings as keys, page};
 use quiver_state::i18n::Translator;
 use quiver_ui::{ActiveQuiver, Palette, SelectLook};
@@ -16,6 +14,7 @@ use quiver_ui::{ActiveQuiver, Palette, SelectLook};
 use super::row_button::RowButton;
 use super::rows::{first_heading, mono_value, next_heading, value, SettingRow};
 use super::{close, SETTINGS};
+use crate::bridge::follow_store;
 use crate::views::arrow_page::shown_arrow::ShownArrow;
 use crate::views::arrow_page::versions::VersionPickers;
 use crate::views::starting;
@@ -28,6 +27,8 @@ pub struct VersionSection {
     host: String,
     seen: Option<ChannelSelection>,
     picked: ChannelSelection,
+    panel: VersionPanel,
+    status: Option<UpdateStatus>,
     _following: Subscription,
 }
 
@@ -37,15 +38,17 @@ impl VersionSection {
         host: String,
         cx: &mut Context<Self>,
     ) -> Self {
-        let following = cx.observe(&arrow, |section, _, cx| {
-            section.read_again(cx);
-            cx.notify();
-        });
+        let services = arrow.read(cx).app().read(cx).services.clone();
+        follow_store(cx, services.host.store(), Self::built_again);
+        follow_store(cx, services.downloads.store(), Self::built_again);
+        let following = cx.observe(&arrow, |section, _, cx| section.read_again(cx));
         let mut section = Self {
             arrow,
             host,
             seen: None,
             picked: ChannelSelection::default(),
+            panel: VersionPanel::default(),
+            status: None,
             _following: following,
         };
         section.read_again(cx);
@@ -54,17 +57,27 @@ impl VersionSection {
 
     fn read_again(
         &mut self,
-        cx: &App,
+        cx: &mut Context<Self>,
     ) {
         let now = self.arrow.read(cx).detail().map(ChannelSelection::of);
-        if now == self.seen {
-            return;
+        if now != self.seen {
+            self.picked = now.clone().unwrap_or_default();
+            self.seen = now;
         }
-        self.picked = now.clone().unwrap_or_default();
-        self.seen = now;
+        self.built_again(cx);
     }
 
-    fn panel(
+    fn built_again(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.panel = self.panel_of(cx);
+        let whole = self.arrow.read(cx).whole();
+        self.status = whole.map(|(detail, page)| UpdateStatus::of(&detail, &page.row));
+        cx.notify();
+    }
+
+    fn panel_of(
         &self,
         cx: &App,
     ) -> VersionPanel {
@@ -78,11 +91,8 @@ impl VersionSection {
         VersionPanel::of(detail, affordance, &self.picked, &model.translator)
     }
 
-    pub fn is_changed(
-        &self,
-        cx: &App,
-    ) -> bool {
-        self.panel(cx).target.is_some()
+    pub fn is_changed(&self) -> bool {
+        self.panel.target.is_some()
     }
 
     pub fn cancel(
@@ -90,14 +100,14 @@ impl VersionSection {
         cx: &mut Context<Self>,
     ) {
         self.picked = self.seen.clone().unwrap_or_default();
-        cx.notify();
+        self.built_again(cx);
     }
 
     pub fn switch(
         &self,
         cx: &mut App,
     ) {
-        let Some(to) = self.panel(cx).target else {
+        let Some(to) = self.panel.target.clone() else {
             return;
         };
         self.start(Action::Switch { to }, cx);
@@ -120,13 +130,11 @@ impl VersionSection {
 
     fn updates(
         &self,
-        detail: &ArrowDetail,
-        page: &ArrowPage,
+        status: UpdateStatus,
         tr: &Translator,
         palette: &Palette,
         cx: &mut Context<Self>,
     ) -> Div {
-        let status = UpdateStatus::of(detail, &page.row);
         let update = status.can_update.then(|| {
             RowButton::Action
                 .drawn(format!("{SETTINGS}.update"), tr.t(keys::UPDATE), None)
@@ -156,7 +164,7 @@ impl VersionSection {
             on_pick: Rc::new(move |picker, value, _, cx| {
                 section.update(cx, |section, cx| {
                     picker.change(&mut section.picked, value);
-                    cx.notify();
+                    section.built_again(cx);
                 });
             }),
         };
@@ -202,15 +210,12 @@ impl Render for VersionSection {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let arrow = self.arrow.read(cx);
-        let tr = arrow.app().read(cx).translator;
-        let read = arrow.detail().cloned().zip(arrow.page().cloned());
-        let Some((detail, page)) = read else {
+        let tr = self.arrow.read(cx).app().read(cx).translator;
+        let Some(status) = self.status else {
             return div();
         };
-        let panel = self.panel(cx);
-        self.updates(&detail, &page, &tr, &palette, cx)
+        self.updates(status, &tr, &palette, cx)
             .child(next_heading(tr.t(keys::VERSION), &palette))
-            .child(self.following(&panel, &tr, &palette, cx))
+            .child(self.following(&self.panel, &tr, &palette, cx))
     }
 }

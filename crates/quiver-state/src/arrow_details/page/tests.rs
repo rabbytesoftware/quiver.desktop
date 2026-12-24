@@ -393,6 +393,23 @@ fn requirements_are_told_only_when_they_are_written() {
 }
 
 #[test]
+fn requirements_are_large_only_before_the_arrow_is_installed() {
+    for (state, is_large) in [
+        (S::Absent, true),
+        (S::Installing, true),
+        (S::Ready, false),
+        (S::Running, false),
+    ] {
+        let mut detail = game(state);
+        detail.targets[0].requirement.cpu_cores = 2.0;
+        let page = page_of(&input(&detail, &HostDownloads::default()));
+        let beside = page.side.requirements.len();
+        let large = page.requirements.len();
+        assert_eq!((beside, large > 0), (3, is_large), "{state:?}");
+    }
+}
+
+#[test]
 fn the_pickers_are_only_for_an_arrow_that_is_not_kept_yet() {
     let channel = json!({"name": "stable", "kind": "ordered", "latest": "v2"});
     let browsed = ArrowDetail {

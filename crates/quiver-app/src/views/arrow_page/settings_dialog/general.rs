@@ -1,9 +1,8 @@
 use gpui::prelude::*;
 use gpui::{div, App, Div};
 use quiver_state::arrow_details::removal::Removal;
-use quiver_state::arrow_details::settings_dialog::{InfoLine, Management};
+use quiver_state::arrow_details::settings_dialog::Management;
 use quiver_state::arrow_details::ArrowActionKind;
-use quiver_state::domain::{ArrowDetail, Usage};
 use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
 use quiver_state::i18n::{Params, Translator};
 use quiver_ui::{IconName, Palette};
@@ -13,15 +12,8 @@ use super::rows::{first_heading, mono_value, next_heading, SettingRow};
 use super::{SettingsDialog, SETTINGS};
 use crate::views::starting;
 
-pub(super) struct GeneralFacts<'a> {
-    pub detail: &'a ArrowDetail,
-    pub usage: Option<&'a Usage>,
-    pub management: Option<Management>,
-    pub has_allowed: bool,
-}
-
 fn named(
-    detail: &ArrowDetail,
+    name: &str,
     removal: Removal,
     tr: &Translator,
 ) -> String {
@@ -29,7 +21,7 @@ fn named(
         Removal::Uninstall => keys::UNINSTALL_NAMED,
         Removal::RemoveFromLibrary => keys::REMOVE_NAMED,
     };
-    tr.t_with(key, &Params::new().with("name", detail.name.as_str()))
+    tr.t_with(key, &Params::new().with("name", name))
 }
 
 impl SettingsDialog {
@@ -59,15 +51,19 @@ impl SettingsDialog {
         let Some(detail) = arrow.detail() else {
             return;
         };
-        let saved = &arrow.app().read(cx).services.saved;
-        if let Err(err) = saved.take_back(&self.host, &detail.namespace) {
-            log::error!("{}: {err}", detail.namespace);
-        }
+        let model = arrow.app().read(cx);
+        let saved = model.services.saved.clone();
+        let (host, namespace) = (self.host.clone(), detail.namespace.clone());
+        model.handle().spawn_blocking(move || {
+            if let Err(err) = saved.take_back(&host, &namespace) {
+                log::error!("{namespace}: {err}");
+            }
+        });
     }
 
     fn removal_row(
         &self,
-        detail: &ArrowDetail,
+        name: &str,
         management: Management,
         tr: &Translator,
         palette: &Palette,
@@ -82,7 +78,7 @@ impl SettingsDialog {
             .drawn(format!("{SETTINGS}.{verb}"), tr.t(label), Some(icon))
             .disabled(!is_possible)
             .on_click(cx.listener(move |dialog, _, _, cx| dialog.remove(removal, cx)));
-        let row = SettingRow::new(named(detail, removal, tr)).control(button);
+        let row = SettingRow::new(named(name, removal, tr)).control(button);
         if is_possible {
             return row.drawn(palette);
         }
@@ -98,10 +94,7 @@ impl SettingsDialog {
     ) -> Div {
         let button = RowButton::Action
             .drawn(format!("{SETTINGS}.ask-again"), tr.t(keys::ASK_AGAIN), None)
-            .on_click(cx.listener(|dialog, _, _, cx| {
-                dialog.ask_again(cx);
-                cx.notify();
-            }));
+            .on_click(cx.listener(|dialog, _, _, cx| dialog.ask_again(cx)));
         SettingRow::new(tr.t(keys::ALLOWED))
             .control(button)
             .drawn(palette)
@@ -109,22 +102,22 @@ impl SettingsDialog {
 
     pub(super) fn general(
         &self,
-        facts: &GeneralFacts<'_>,
+        name: &str,
         tr: &Translator,
         palette: &Palette,
         cx: &mut gpui::Context<Self>,
     ) -> Div {
-        let info = InfoLine::all_of(facts.detail, facts.usage);
-        let has_info = !info.is_empty();
-        let info = info.into_iter().map(|line| {
+        let model = &self.model;
+        let has_info = !model.info.is_empty();
+        let info = model.info.iter().map(|line| {
             SettingRow::new(tr.t(line.label))
-                .control(mono_value(line.value, palette))
+                .control(mono_value(line.value.clone(), palette))
                 .drawn(palette)
         });
-        let removal = facts
+        let removal = model
             .management
-            .map(|management| self.removal_row(facts.detail, management, tr, palette, cx));
-        let consent = facts.has_allowed.then(|| self.consent_row(tr, palette, cx));
+            .map(|management| self.removal_row(name, management, tr, palette, cx));
+        let consent = model.has_allowed.then(|| self.consent_row(tr, palette, cx));
         let heading = match has_info {
             true => next_heading(tr.t(keys::MANAGE), palette),
             false => first_heading(tr.t(keys::MANAGE), palette),

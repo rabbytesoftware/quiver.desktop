@@ -110,6 +110,7 @@ impl VariablesSection {
         let text = self.texts.get(&field.variable.name)?;
         let input = Input::new(SharedString::from(id_of(field)), &text.state)
             .look(InputLook::Row)
+            .masked(text.is_masked)
             .invalid(field.error.is_some());
         Some(input)
     }
@@ -167,7 +168,7 @@ impl VariablesSection {
         self.beside(field, "clear", keys::CLEAR, cx)
             .on_click(cx.listener(move |section, _, _, cx| {
                 section.draft.clear(&name);
-                cx.notify();
+                section.changed(cx);
             }))
             .into_any_element()
     }
@@ -183,15 +184,9 @@ impl VariablesSection {
             false => keys::REVEAL,
         };
         self.beside(field, "reveal", label, cx)
-            .on_click(cx.listener(move |section, _, window, cx| {
-                let was_revealed = section.revealed.remove(&name);
-                if !was_revealed {
+            .on_click(cx.listener(move |section, _, _, cx| {
+                if !section.revealed.remove(&name) {
                     section.revealed.insert(name.clone());
-                }
-                if let Some(text) = section.texts.get(&name) {
-                    text.state.update(cx, |state, cx| {
-                        state.set_masked(was_revealed, window, cx);
-                    });
                 }
                 cx.notify();
             }))

@@ -26,6 +26,7 @@ use quiver_state::extensions::ExtensionsSection;
 use self::extensions::Extensions;
 use self::hero::OpenPreview;
 use self::overview::Readme;
+use self::settings_dialog::SettingsDialog;
 use self::shown_arrow::ShownArrow;
 use crate::model::AppModel;
 use crate::views::grid_page::{back_link, content_width, failed_read, page, placeholders};
@@ -44,6 +45,7 @@ pub struct ArrowPageView {
     extensions: Entity<Extensions>,
     preview: OpenPreview,
     readme: Readme,
+    settings: Option<Entity<SettingsDialog>>,
     _following: [Subscription; 3],
 }
 
@@ -69,6 +71,7 @@ impl ArrowPageView {
             extensions,
             preview: OpenPreview::new(cx.focus_handle()),
             readme: Readme::default(),
+            settings: None,
             _following: following,
         };
         view.refresh(cx);
@@ -141,7 +144,7 @@ impl Render for ArrowPageView {
     ) -> impl IntoElement {
         let arrow = self.arrow.read(cx);
         let (failure, key) = (arrow.failure(), arrow.key(cx));
-        let shown = arrow.detail().cloned().zip(arrow.page().cloned());
+        let shown = arrow.whole();
         let body = match (shown, failure) {
             (Some((detail, page)), _) => self.found(&detail, &page, window, cx),
             (None, Some(ReadFailure::NotFound)) => missing::missing(self, cx),

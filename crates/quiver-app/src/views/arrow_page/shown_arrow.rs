@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use gpui::prelude::*;
 use gpui::{Context, Entity};
 use quiver_state::arrow_details::channel::ChannelSelection;
@@ -9,7 +11,7 @@ use quiver_state::queries::keys::{arrow_detail_key, QueryKey};
 use tokio::task::AbortHandle;
 
 use super::shown::Shown;
-use crate::bridge::follow_store;
+use crate::bridge::{follow_store, observe_store};
 use crate::model::AppModel;
 use crate::services::AppServices;
 use crate::views::measured_banner::MeasuredBanner;
@@ -58,6 +60,7 @@ impl ShownArrow {
             status: services.status.clone(),
         };
         follow_store(cx, &read, Self::look_again);
+        observe_store(cx, &app.read(cx).core_versions.clone());
         follow_store(cx, services.arrows.store(), Self::look_again);
         follow_store(cx, services.downloads.store(), Self::look_again);
         follow_store(cx, services.host.store(), Self::look_again);
@@ -98,11 +101,15 @@ impl ShownArrow {
     }
 
     pub fn detail(&self) -> Option<&ArrowDetail> {
-        self.shown.detail.as_ref()
+        self.shown.detail.as_deref()
     }
 
     pub fn page(&self) -> Option<&ArrowPage> {
-        self.shown.page.as_ref()
+        self.shown.page.as_deref()
+    }
+
+    pub fn whole(&self) -> Option<(Rc<ArrowDetail>, Rc<ArrowPage>)> {
+        self.shown.detail.clone().zip(self.shown.page.clone())
     }
 
     pub fn failure(&self) -> Option<ReadFailure> {
@@ -144,7 +151,7 @@ impl ShownArrow {
         if found == self.shown {
             return;
         }
-        self.keep_the_pick(found.detail.as_ref());
+        self.keep_the_pick(found.detail.as_deref());
         self.shown = found;
         self.follow_the_banner(cx);
         cx.notify();
@@ -165,7 +172,7 @@ impl ShownArrow {
         found: Option<&ArrowDetail>,
     ) {
         let versions = |detail: &ArrowDetail| (detail.selector.clone(), detail.channels.clone());
-        let before = self.shown.detail.as_ref().map(versions);
+        let before = self.shown.detail.as_deref().map(versions);
         if found.map(versions) == before {
             return;
         }

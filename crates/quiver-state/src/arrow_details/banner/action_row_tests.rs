@@ -59,18 +59,35 @@ fn an_arrow_that_is_not_installed_can_be_installed_or_added() {
         ..ActionRow::default()
     };
     assert_eq!(row(&game(S::Absent)), expected);
-    for state in [S::Absent, S::Ready] {
-        let browsed = ArrowDetail {
+    let browsed = ArrowDetail {
+        user_installed: false,
+        ..game(S::Absent)
+    };
+    assert_eq!(
+        row(&browsed),
+        ActionRow {
+            icons: vec![Action::AddToLibrary],
+            ..expected
+        }
+    );
+}
+
+#[test]
+fn an_arrow_that_came_with_another_is_not_offered_for_install() {
+    for (state, main, icons) in [
+        (S::Ready, Action::Start, vec![Action::AddToLibrary]),
+        (
+            S::Outdated,
+            Action::Update,
+            vec![Action::Start, Action::AddToLibrary],
+        ),
+    ] {
+        let needed = ArrowDetail {
             user_installed: false,
             ..game(state)
         };
-        assert_eq!(
-            row(&browsed),
-            ActionRow {
-                icons: vec![Action::AddToLibrary],
-                ..expected.clone()
-            }
-        );
+        let shown = row(&needed);
+        assert_eq!((shown.main, shown.icons), (Some(main), icons), "{state:?}");
     }
 }
 

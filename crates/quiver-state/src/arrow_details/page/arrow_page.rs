@@ -1,6 +1,7 @@
 use super::notice::notice;
 use super::{Hero, MetaRow, PageInput, PageNotice, Requirement, SideCard};
 use crate::arrow_details::banner::{action_row, ActionRow};
+use crate::arrow_details::status::RunState;
 use crate::extensions::{extensions_section, ExtensionsSection};
 use crate::i18n::Translator;
 
@@ -23,6 +24,11 @@ impl ArrowPage {
     ) -> Self {
         let detail = input.detail;
         let readme = detail.readme.clone();
+        let side = SideCard::of(detail, input.platform);
+        let requirements = match RunState::from(detail.state).is_installed() {
+            true => Vec::new(),
+            false => side.requirements.clone(),
+        };
         Self {
             hero: Hero::of(detail),
             row: action_row(detail, input.downloads, input.platform, tr),
@@ -30,8 +36,8 @@ impl ArrowPage {
             meta: MetaRow::of(input),
             extensions: extensions_section(detail, input.entries),
             readme: readme.filter(|text| !text.trim().is_empty()),
-            requirements: Requirement::all_of(detail, input.platform),
-            side: SideCard::of(detail, input.platform),
+            requirements,
+            side,
         }
     }
 }

@@ -543,3 +543,24 @@ the next look, which follows at once.
 Core refuses to start an arrow that placed no app with 422 `no_app`. It is told like every other refusal. The library is
 read again as well, because a card that still had Start was drawn from an older answer, and the new one has
 `startable: false`.
+
+## 2026-12-24 — How the page of an arrow is cut
+
+`views/arrow_page` has a folder for each part of the page (hero, extensions, overview, side card) and one for each
+window over it (settings, inspect), instead of one `parts` folder: a folder holds at most fifteen files. What the parts
+say is decided in `quiver-state`, in `arrow_details/{banner,page,settings_dialog,inspect}`, and is built when a store
+changes. The views keep the result and draw it.
+
+Both windows live beside the page. Settings stays with the page when it is closed, so what was typed is there when it
+is opened again, not saved yet, and masked again. It goes when the page is left. What was typed goes along when the
+arrow is switched to another version, and not when another version is shown because the first one is gone. A save that
+fails once the window is closed is told in a toast, with the names of the variables and never a value.
+
+A masked field is neither copied nor cut. `gpui-component` copies the text itself, so the kit's `Input` takes both
+actions before the editor gets them.
+
+## 2026-12-24 — A restart stays until the steps of an update run
+
+A waiting or loading update does not touch what runs, so Restart stays in the menu of a running arrow until the job
+runs its steps. An arrow that came with another and is not in the library is started and updated like one that is: it
+is installed, so Install is not offered, and Add to library is.

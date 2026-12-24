@@ -3,16 +3,15 @@ use gpui::{div, AnyElement, Context, Div};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::StartRequest;
 use quiver_state::arrow_details::settings_dialog::ExtensionLine;
-use quiver_state::arrow_details::ArrowActionKind;
 use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
 use quiver_state::i18n::Translator;
 use quiver_ui::Palette;
 
 use super::row_button::RowButton;
-use super::rows::{arrow_row, first_heading, mono_value};
+use super::rows::{arrow_row, failed_line, first_heading, mono_value};
 use super::{SettingsDialog, SETTINGS};
 use crate::views::arrow_page::icon::icon_of;
-use crate::views::starting;
+use crate::views::starting::{self, AskedFrom};
 
 impl SettingsDialog {
     fn start_button(
@@ -29,7 +28,7 @@ impl SettingsDialog {
             .on_click(cx.listener(move |dialog, _, _, cx| {
                 let app = dialog.arrow.read(cx).app().clone();
                 let request = StartRequest::new(&dialog.host, &namespace, action.clone());
-                starting::start(&app, request, cx);
+                starting::start_from(&app, request, AskedFrom::Modal(SETTINGS), cx);
             }))
             .into_any_element()
     }
@@ -46,7 +45,7 @@ impl SettingsDialog {
             .drawn(id, tr.t(keys::UNINSTALL), None)
             .on_click(cx.listener(move |dialog, _, _, cx| {
                 let app = dialog.arrow.read(cx).app().clone();
-                starting::run(&app, &namespace, ArrowActionKind::Uninstall, cx);
+                starting::uninstall_from(&app, &namespace, AskedFrom::Modal(SETTINGS), cx);
             }))
             .into_any_element()
     }
@@ -70,13 +69,18 @@ impl SettingsDialog {
             .can_uninstall
             .then(|| self.uninstall_button(line, tr, cx));
         let controls = state.into_iter().chain(start).chain(uninstall).collect();
-        arrow_row(
+        let refusal = line.refusal.clone().map(|message| {
+            let id = format!("{SETTINGS}.refused.{}", entry.namespace);
+            failed_line(id, message, palette)
+        });
+        let row = arrow_row(
             icon_of(&entry.name, &entry.namespace, entry.icon.as_ref()),
             entry.name.clone().into(),
             entry.namespace.clone().into(),
             controls,
             palette,
-        )
+        );
+        div().child(row).children(refusal)
     }
 
     pub(super) fn extensions(

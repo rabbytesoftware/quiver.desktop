@@ -1,9 +1,9 @@
 use quiver_state::arrow_details::invoke::StartRequest;
 
-use crate::model::Route;
+use super::AskedFrom;
 
 #[derive(Clone)]
 pub struct Asked {
     pub request: StartRequest,
-    pub from: Route,
+    pub from: AskedFrom,
 }

@@ -16,7 +16,7 @@ use crate::bridge::spawn_action;
 use crate::model::AppModel;
 use crate::views::settings::parts::engine_actions::to_failure;
 use crate::views::settings::SettingsView;
-use crate::views::starting::{self, Asked};
+use crate::views::starting::{self, Asked, AskedFrom};
 
 fn version_used(entries: &[ArrowEntry]) -> String {
     version_shown(entries, QUIVER_CORE_NAMESPACE).map_or_else(
@@ -120,7 +120,7 @@ impl SettingsView {
         self.card(cx).begin_update();
         let (app, view) = (self.app.clone(), cx.weak_entity());
         let model = app.read(cx);
-        let (starts, from) = (model.services.starts.clone(), model.route().clone());
+        let (starts, from) = (model.services.starts.clone(), AskedFrom::page_of(model));
         let sent = request.clone();
         let answer = model
             .handle()
@@ -214,7 +214,7 @@ mod tests {
     fn asked() -> Asked {
         Asked {
             request: StartRequest::new("local", &stable(), Action::Update),
-            from: Route::Home,
+            from: AskedFrom::Page(Route::Home),
         }
     }
 

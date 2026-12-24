@@ -3,16 +3,18 @@ use crate::arrow_details::banner::example_game::*;
 use crate::arrow_details::banner::{action_row, Action};
 use crate::arrow_details::channel::{ChannelFacts, ChannelKind, ChannelSelection};
 use crate::arrow_details::removal::Removal;
+use crate::arrow_details::tries::{Tried, Tries, TryFailure};
 use crate::arrow_details::version::SwitchAffordance;
 use crate::domain::{
-    AcceptedType, ArrowDependency, ArrowDetail, ArrowEntry, ArrowState, DependencyType, Extends,
-    Usage,
+    AcceptedType, ArrowDependency, ArrowDetail, ArrowEntry, ArrowState, DependencyType,
+    DownloadJob, DownloadQueue, DownloadStage, DownloadVerb, Extends, LastReturn, Outcome, Usage,
 };
 use crate::downloads::HostDownloads;
-use crate::i18n::en::arrow_page::arrow_settings as keys;
+use crate::i18n::en::arrow_page::{arrow, arrow_settings as keys, downloads};
 use crate::i18n::Translator;
 use ArrowState as S;
 
+const HOST: &str = "local";
 const DOCKER: &str = "github.com/acme/docker@stable";
 
 fn entry(
@@ -60,6 +62,10 @@ fn a_section_is_there_only_when_it_has_something_to_show() {
         user_installed: false,
         ..game(S::Absent)
     };
+    let needed = ArrowDetail {
+        user_installed: false,
+        ..game(S::Ready)
+    };
     let own = ArrowDetail {
         namespace: "github.com/rabbytesoftware/quiver.core@stable".into(),
         ..plain.clone()
@@ -68,6 +74,7 @@ fn a_section_is_there_only_when_it_has_something_to_show() {
         (needing_docker(), &library[..], T::ALL.to_vec()),
         (plain, &library[..1], vec![T::General, T::Version]),
         (browsed, &[][..], vec![T::Variables]),
+        (needed, &[][..], vec![T::General, T::Variables]),
         (own, &[][..], vec![T::General]),
         (ArrowDetail::default(), &[][..], vec![]),
     ] {
@@ -157,22 +164,147 @@ fn an_arrow_another_installed_one_needs_cannot_be_uninstalled() {
     assert_eq!(Management::of(&game(S::Running), None, &[]), None);
 }
 
+fn lines(
+    row: ArrowEntry,
+    downloads: &HostDownloads,
+    tries: &Tries,
+) -> Vec<ExtensionLine> {
+    let (detail, entries) = (game(S::Ready), [entry(GAME, "Game", S::Ready), row]);
+    let input = SettingsInput {
+        host: HOST,
+        detail: &detail,
+        fresh_usage: None,
+        entries: &entries,
+        downloads,
+        tries,
+        has_allowed: false,
+    };
+    SettingsModel::of(&input, &Translator::default()).extensions
+}
+
 #[test]
 fn an_extension_offers_what_its_state_allows() {
-    let library = |state| [entry(GAME, "Game", S::Ready), theme(state)];
-    for (state, button, can_uninstall, has_state) in [
-        (S::Absent, Some(Action::Install), false, false),
-        (S::Outdated, Some(Action::Update), true, false),
-        (S::Ready, None, true, false),
-        (S::Installing, None, false, true),
-        (S::Running, None, false, true),
+    let left = LastReturn {
+        method: "install".into(),
+        outcome: Outcome::Failed,
+        ..LastReturn::default()
+    };
+    let half_installed = ArrowEntry {
+        last_return: Some(left),
+        ..theme(S::Absent)
+    };
+    for (row, button, can_uninstall, state) in [
+        (theme(S::Absent), Some(Action::Install), false, None),
+        (half_installed, Some(Action::Install), true, None),
+        (theme(S::Outdated), Some(Action::Update), true, None),
+        (theme(S::Ready), None, true, None),
+        (
+            theme(S::Installing),
+            None,
+            false,
+            Some(arrow::STATE_INSTALLING),
+        ),
+        (theme(S::Running), None, false, Some(arrow::STATE_RUNNING)),
     ] {
-        let lines = ExtensionLine::all_of(&library(state), GAME);
-        assert_eq!(lines.len(), 1);
-        let line = &lines[0];
-        assert_eq!(line.button, button, "{state:?}");
-        assert_eq!(line.can_uninstall, can_uninstall, "{state:?}");
-        assert_eq!(line.state.is_some(), has_state, "{state:?}");
+        let expected = ExtensionLine {
+            entry: row.clone(),
+            button,
+            can_uninstall,
+            state,
+            refusal: None,
+        };
+        let read = lines(row, &HostDownloads::default(), &Tries::default());
+        assert_eq!(read, [expected]);
+    }
+}
+
+#[test]
+fn an_extension_with_a_job_says_where_it_is_and_offers_nothing() {
+    for (stage, state) in [
+        (DownloadStage::Queued, downloads::STAGE_WAITING),
+        (DownloadStage::Downloading, downloads::STAGE_DOWNLOADING),
+        (DownloadStage::Installing, downloads::STAGE_UPDATING),
+    ] {
+        let queue = with_job(theme(S::Outdated), stage);
+        let expected = ExtensionLine {
+            entry: theme(S::Outdated),
+            button: None,
+            can_uninstall: false,
+            state: Some(state),
+            refusal: None,
+        };
+        let read = lines(theme(S::Outdated), &queue, &Tries::default());
+        assert_eq!(read, [expected], "{stage:?}");
+    }
+}
+
+fn with_job(
+    row: ArrowEntry,
+    stage: DownloadStage,
+) -> HostDownloads {
+    let job = DownloadJob {
+        namespace: row.namespace,
+        verb: DownloadVerb::Update,
+        stage,
+        position: Some(0),
+        ..DownloadJob::default()
+    };
+    HostDownloads {
+        queue: DownloadQueue {
+            jobs: vec![job],
+            ..DownloadQueue::default()
+        },
+        ..HostDownloads::default()
+    }
+}
+
+#[test]
+fn an_extension_says_in_its_row_what_core_refused() {
+    let row = theme(S::Outdated);
+    let tries = Tries::default();
+    let turn = tries.begin(HOST, &row.namespace, Tried::Uninstall).unwrap();
+    turn.end(Some(TryFailure::Refused("another arrow needs it".into())));
+    let nothing = HostDownloads::default();
+    let failed = with_job(row.clone(), DownloadStage::Failed);
+    for (downloads, tries, refusal) in [
+        (
+            &nothing,
+            &tries,
+            "Couldn't uninstall Dusk: another arrow needs it",
+        ),
+        (&failed, &Tries::default(), "Couldn't update Dusk"),
+    ] {
+        let read = lines(row.clone(), downloads, tries);
+        assert_eq!(read[0].refusal.as_deref(), Some(refusal));
+        assert_eq!(read[0].button, Some(Action::Update));
+    }
+}
+
+#[test]
+fn the_stored_size_shows_until_the_fresh_one_is_read() {
+    let usage = |bytes| Usage {
+        bytes,
+        ..Usage::default()
+    };
+    let detail = ArrowDetail {
+        usage: Some(usage(1_000)),
+        ..game(S::Ready)
+    };
+    let fresh = usage(2_000);
+    for (read, bytes) in [(None, 1_000), (Some(&fresh), 2_000)] {
+        let input = SettingsInput {
+            host: HOST,
+            detail: &detail,
+            fresh_usage: read,
+            entries: &[],
+            downloads: &HostDownloads::default(),
+            tries: &Tries::default(),
+            has_allowed: false,
+        };
+        let model = SettingsModel::of(&input, &Translator::default());
+        let size = model.info.iter().find(|line| line.label == keys::SIZE);
+        let size = size.map(|line| line.value.clone());
+        assert_eq!(size, Some(crate::downloads::size_text(bytes)));
     }
 }
 

@@ -11,6 +11,7 @@ use quiver_state::saved_settings::{in_memory_settings, SavedSettings};
 use serde_json::{json, Value};
 
 use crate::model::AppModel;
+use crate::views::arrow_page::settings_dialog::SettingsDialog;
 use crate::views::arrow_page::shown_arrow::ShownArrow;
 use crate::views::starting::testing::{core_app_saving, keep, wait_for, ModalsOf, GAME};
 
@@ -26,6 +27,7 @@ pub struct Rig<'a> {
     pub app: Entity<AppModel>,
     pub core: FakeCoreApi,
     pub arrow: Entity<ShownArrow>,
+    pub settings: Option<Entity<SettingsDialog>>,
     pub window: &'a mut VisualTestContext,
 }
 
@@ -183,8 +185,26 @@ pub async fn shown_saving<'a>(
     cx: &'a mut TestAppContext,
 ) -> Rig<'a> {
     let (app, core) = app_with(saved, rows, extra, cx).await;
+    rig_of(app, core, GAME, cx).await
+}
+
+pub async fn shown_by_name<'a>(
+    asked: &str,
+    rows: &[(&str, Option<&str>)],
+    cx: &'a mut TestAppContext,
+) -> Rig<'a> {
+    let (app, core) = app_with(in_memory_settings(), rows, json!({}), cx).await;
+    rig_of(app, core, asked, cx).await
+}
+
+async fn rig_of<'a>(
+    app: Entity<AppModel>,
+    core: FakeCoreApi,
+    asked: &str,
+    cx: &'a mut TestAppContext,
+) -> Rig<'a> {
     let shown = app.clone();
-    let arrow = cx.new(|cx| ShownArrow::new(shown, GAME.into(), cx));
+    let arrow = cx.new(|cx| ShownArrow::new(shown, asked.into(), cx));
     is_read(&arrow, cx).await;
     let modals = app.clone();
     let (_, window) = cx.add_window_view(move |window, cx| {
@@ -195,6 +215,7 @@ pub async fn shown_saving<'a>(
         app,
         core,
         arrow,
+        settings: None,
         window,
     }
 }

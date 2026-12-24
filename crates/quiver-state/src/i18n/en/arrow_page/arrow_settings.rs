@@ -35,6 +35,7 @@ pub const HIDE: Key = Key::new("arrowDialog.hide");
 pub const CLEAR: Key = Key::new("arrowDialog.clear");
 pub const CANCEL: Key = Key::new("arrowDialog.cancel");
 pub const SAVE: Key = Key::new("arrowDialog.save");
+pub const NOT_SAVED: Key = Key::new("arrowDialog.notSaved");
 pub const SWITCH: Key = Key::new("arrowDialog.switch");
 pub const SWITCH_NOTE: Key = Key::new("arrowDialog.switchNote");
 pub const ROLLING: Key = Key::new("arrowDialog.rolling");
@@ -91,6 +92,10 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (CLEAR, Message::Text("Clear")),
     (CANCEL, Message::Text("Cancel")),
     (SAVE, Message::Text("Save")),
+    (
+        NOT_SAVED,
+        Message::Text("Couldn't save {variables} for {name}"),
+    ),
     (SWITCH, Message::Text("Switch")),
     (
         SWITCH_NOTE,

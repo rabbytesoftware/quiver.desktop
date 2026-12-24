@@ -37,7 +37,7 @@ async fn another_platform_is_shown_when_it_is_picked(cx: &mut TestAppContext) {
     let (rig, dialog) = inspecting(cx).await;
     rig.window.update(|_, cx| install_menu(cx, PicksTheLast));
     press(rig.window, "arrow.inspect.platform");
-    let shown = dialog.read_with(rig.window, |dialog, cx| dialog.inspected(cx).unwrap());
+    let shown = dialog.read_with(rig.window, |dialog, _| dialog.inspected.clone().unwrap());
     let line = shown.groups.iter().find(|group| group.method == "execute");
     let line = line.and_then(|group| group.rows[0].line.clone());
     assert_eq!(shown.platform, "windows/amd64");

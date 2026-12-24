@@ -1,0 +1,91 @@
+use gpui::{App, Context, Entity, WeakEntity};
+use quiver_state::arrow_details::variable_form::SavedChanges;
+use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
+use quiver_state::i18n::Params;
+use quiver_ui::ToastKind;
+
+use super::VariablesSection;
+use crate::model::AppModel;
+use crate::views::arrow_page::settings_dialog::SETTINGS;
+
+const NAMES: &str = ", ";
+
+fn tell(
+    model: &mut AppModel,
+    name: &str,
+    written: &SavedChanges,
+    cx: &mut Context<AppModel>,
+) {
+    let not_saved = written.not_saved();
+    if not_saved.is_empty() {
+        return;
+    }
+    let params = Params::new()
+        .with("variables", not_saved.join(NAMES))
+        .with("name", name);
+    let line = model.translator.t_with(keys::NOT_SAVED, &params);
+    model.show_toast(ToastKind::Error, line, cx);
+}
+
+fn ended(
+    app: &Entity<AppModel>,
+    section: &WeakEntity<VariablesSection>,
+    name: &str,
+    written: SavedChanges,
+    cx: &mut App,
+) {
+    for (variable, reason) in &written.failed {
+        log::warn!("{name}: {variable} could not be saved: {reason}");
+    }
+    let section = section.upgrade();
+    let is_shown = section.is_some() && app.read(cx).modals.is_open(SETTINGS);
+    if !is_shown {
+        app.update(cx, |model, cx| tell(model, name, &written, cx));
+    }
+    if let Some(section) = section {
+        section.update(cx, |section, cx| section.written(written, cx));
+    }
+}
+
+impl VariablesSection {
+    pub fn save(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let arrow = self.arrow.read(cx);
+        let Some(detail) = arrow.detail().filter(|_| self.can_be_saved()) else {
+            return;
+        };
+        let (app, name) = (arrow.app().clone(), detail.name.clone());
+        let model = app.read(cx);
+        let settings = model.services.saved.clone();
+        let (host, namespace) = (self.host.clone(), detail.namespace.clone());
+        let changes = self.draft.changes();
+        let work = async move { SavedChanges::write(&settings, &host, &namespace, changes).await };
+        let writing = model.handle().spawn(work);
+        self.is_saving = true;
+        cx.notify();
+        cx.spawn(async move |section, cx| {
+            let Ok(written) = writing.await else {
+                return;
+            };
+            cx.update(|cx| ended(&app, &section, &name, written, cx))
+                .ok();
+        })
+        .detach();
+    }
+
+    fn written(
+        &mut self,
+        written: SavedChanges,
+        cx: &mut Context<Self>,
+    ) {
+        for (name, value) in &written.done {
+            self.draft.drop_edit(name, value);
+        }
+        self.refused = written.failed;
+        self.is_saving = false;
+        self.read_again(cx);
+        self.changed(cx);
+    }
+}

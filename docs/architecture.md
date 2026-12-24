@@ -204,10 +204,10 @@ takes too long to follow is no failure, and neither are `HostChanged` and `Repla
 In `quiver-app`, `views/starting` is the way to it for the sidebar and the cards. It opens the consent dialog, or the
 arrow's page when a try failed. When the person went to another page meanwhile, a toast says what failed and for which
 arrow, and the reason waits on the arrow's page. A late `OpenParent` is told in the same way. An answer that arrives
-after the host changed is dropped, and a host change closes the consent dialog. The dialog gives a yes back to who asked
-for it. An update card in Settings calls `Starts` itself, because the card shows the result, also after a yes. It hands
-over every other answer, and every answer that comes after Settings was closed. The old arrow page still calls
-`Mutations`, so it never asks for consent.
+after the host changed is dropped. What was opened with `open_modal_of_this_host` closes when the host changes; `AppModel` sees to it. The dialog gives a yes back to who asked
+for it. A window over the page, such as an arrow's Settings, names itself in `AskedFrom::Modal`: while it is open it
+says a failure itself and the page stays. An update card in Settings calls `Starts` itself, because the card shows the result, also after a yes. It hands
+over every other answer, and every answer that comes after Settings was closed.
 
 A `StartRequest` names its host. A start takes one `PinnedApi` for that host and uses it to the end, so a switch in
 between can't send one host's secrets to another. A request made for another host answers `HostChanged`.

@@ -7,8 +7,9 @@ use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
 use quiver_state::extensions::removal_question;
 
 use super::answers::show_failure;
+use super::AskedFrom;
 use crate::bridge::spawn_action;
-use crate::model::{AppModel, Route};
+use crate::model::AppModel;
 use crate::views::removal;
 
 #[derive(Clone)]
@@ -16,7 +17,7 @@ struct Removal {
     host: String,
     arrow: String,
     kind: Kind,
-    from: Route,
+    from: AskedFrom,
 }
 
 impl Removal {
@@ -24,12 +25,13 @@ impl Removal {
         model: &AppModel,
         namespace: &str,
         kind: Kind,
+        from: AskedFrom,
     ) -> Self {
         Self {
             host: model.services.host.id(),
             arrow: namespace.into(),
             kind,
-            from: model.route().clone(),
+            from,
         }
     }
 
@@ -100,10 +102,11 @@ pub(super) fn remove(
     app: &Entity<AppModel>,
     namespace: &str,
     kind: Kind,
+    from: AskedFrom,
     cx: &mut App,
 ) {
     app.update(cx, |model, cx| {
-        let removal = Removal::new(model, namespace, kind);
+        let removal = Removal::new(model, namespace, kind, from);
         let question = removal_question(&model.services.arrows.entries(), namespace, kind);
         if !question.is_needed() {
             return removal.go(model, cx);
@@ -123,6 +126,7 @@ mod tests {
     use quiver_state::core_api::Method;
 
     use super::*;
+    use crate::model::Route;
     use crate::views::starting::run;
     use crate::views::starting::testing::{
         core_app, is_not_installed, wait_for, GAME, GAME_PATH, UNINSTALL_GAME,
@@ -168,7 +172,7 @@ mod tests {
             let refused = Some(TryFailure::Refused("no".into()));
             let removal = Removal {
                 host: "another".into(),
-                ..Removal::new(model, GAME, Kind::Uninstall)
+                ..Removal::new(model, GAME, Kind::Uninstall, AskedFrom::page_of(model))
             };
             removal.ended(model, refused, cx);
             assert_eq!(model.route(), &Route::Home);

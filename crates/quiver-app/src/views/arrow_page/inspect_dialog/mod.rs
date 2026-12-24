@@ -14,6 +14,7 @@ use quiver_ui::{
     ActiveQuiver, Dialog, LargeCard, Palette, ScrollArea, Select, SelectLook, SelectOption,
     TabItem, Tabs,
 };
+use std::rc::Rc;
 
 use self::manifest::ManifestText;
 use self::tab::Tab;
@@ -37,10 +38,10 @@ const BODY_BELOW: f32 = 26.0;
 
 pub struct InspectDialog {
     arrow: Entity<ShownArrow>,
-    host: String,
     tab: Tab,
     platform: Option<String>,
     manifest: Option<Entity<ManifestText>>,
+    inspected: Option<Rc<Inspected>>,
     _following: [Subscription; 2],
 }
 
@@ -50,7 +51,9 @@ pub fn open(
 ) {
     let app = arrow.read(cx).app().clone();
     let dialog = cx.new(|cx| InspectDialog::new(arrow.clone(), cx));
-    app.update(cx, |model, cx| model.open_modal(INSPECT, dialog.into(), cx));
+    app.update(cx, |model, cx| {
+        model.open_modal_of_this_host(INSPECT, dialog.into(), cx)
+    });
 }
 
 fn close(
@@ -66,30 +69,30 @@ impl InspectDialog {
         cx: &mut Context<Self>,
     ) -> Self {
         let host = arrow.read(cx).app().read(cx).services.host.clone();
-        follow_store(cx, host.store(), Self::close_on_another_host);
+        follow_store(cx, host.store(), Self::read_again);
         let banner = arrow.read(cx).banner().clone();
         let following = [
-            cx.observe(&arrow, |_, _, cx| cx.notify()),
+            cx.observe(&arrow, |dialog, _, cx| dialog.read_again(cx)),
             cx.observe(&banner, |_, _, cx| cx.notify()),
         ];
-        Self {
+        let mut dialog = Self {
             arrow,
-            host: host.id(),
             tab: Tab::WhatItDoes,
             platform: None,
             manifest: None,
+            inspected: None,
             _following: following,
-        }
+        };
+        dialog.read_again(cx);
+        dialog
     }
 
-    fn close_on_another_host(
+    fn read_again(
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        let app = self.arrow.read(cx).app().clone();
-        if app.read(cx).services.host.id() != self.host {
-            close(&app, cx);
-        }
+        self.inspected = self.inspect(cx).map(Rc::new);
+        cx.notify();
     }
 
     fn turn_to(
@@ -108,7 +111,7 @@ impl InspectDialog {
         cx.notify();
     }
 
-    fn inspected(
+    fn inspect(
         &self,
         cx: &App,
     ) -> Option<Inspected> {
@@ -164,7 +167,7 @@ impl InspectDialog {
             .value(Some(shown.into()))
             .on_change(cx.processor(|dialog, value: SharedString, _, cx| {
                 dialog.platform = Some(value.to_string());
-                cx.notify();
+                dialog.read_again(cx);
             }));
         let probed = probe(ID, Kind::Select, "platform", true, reported);
         Some(
@@ -205,7 +208,7 @@ impl Render for InspectDialog {
         let palette = cx.quiver().palette;
         let app = self.arrow.read(cx).app().clone();
         let tr = app.read(cx).translator;
-        let Some(inspected) = self.inspected(cx) else {
+        let Some(inspected) = self.inspected.clone() else {
             return Dialog::new(INSPECT);
         };
         let banner = self.arrow.read(cx).banner().read(cx);

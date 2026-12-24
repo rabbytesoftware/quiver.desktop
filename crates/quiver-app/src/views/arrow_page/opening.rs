@@ -6,6 +6,14 @@ use super::{inspect_dialog, settings_dialog, ArrowPageView};
 use crate::model::{ArrowDialog, Route};
 
 impl ArrowPageView {
+    pub(super) fn open_settings(
+        &mut self,
+        section: SettingsSection,
+        cx: &mut Context<Self>,
+    ) {
+        settings_dialog::open(&self.arrow, &mut self.settings, section, cx);
+    }
+
     pub(super) fn open_the_asked_dialog(
         &mut self,
         cx: &mut Context<Self>,
@@ -18,7 +26,7 @@ impl ArrowPageView {
         let dialog = self.app.update(cx, |app, _| app.take_dialog(&asked));
         match dialog {
             Some(ArrowDialog::Settings) if meta.has_settings => {
-                settings_dialog::open(&self.arrow, SettingsSection::General, cx);
+                self.open_settings(SettingsSection::General, cx);
             }
             Some(ArrowDialog::Inspect) if meta.can_inspect => {
                 inspect_dialog::open(&self.arrow, cx);

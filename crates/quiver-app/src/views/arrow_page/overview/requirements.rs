@@ -4,12 +4,10 @@ use quiver_state::arrow_details::page::Requirement;
 use quiver_state::i18n::en::arrow_page::page as text;
 use quiver_state::i18n::Translator;
 use quiver_theme::FontFamily;
-use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, Palette, TrackedText};
 
 use crate::views::caption::caption;
 
-const REQUIREMENTS: &str = "arrow.requirements";
 const HEADING: f32 = 16.0;
 const HEADING_LINE: f32 = 1.3 * HEADING;
 const HEADING_ABOVE: f32 = 18.0;
@@ -66,17 +64,6 @@ fn cell(
     }
 }
 
-fn spoken(
-    needs: &[Requirement],
-    tr: &Translator,
-) -> String {
-    let words = needs.iter().map(|need| {
-        let (label, unit) = (tr.t(need.label), tr.t(need.unit));
-        format!("{label} {}{} {unit}", need.whole, need.fraction)
-    });
-    words.collect::<Vec<_>>().join(", ")
-}
-
 pub(super) fn requirements(
     needs: &[Requirement],
     tr: &Translator,
@@ -87,15 +74,9 @@ pub(super) fn requirements(
     }
     let palette = cx.quiver().palette;
     let title = tr.t(text::REQUIREMENTS);
-    let heading = TrackedText::new(
-        title.clone(),
-        HEADING,
-        HEADING_LINE,
-        0.0,
-        palette.foreground,
-    )
-    .family(FontFamily::Display.family())
-    .weight(FontWeight::SEMIBOLD);
+    let heading = TrackedText::new(title, HEADING, HEADING_LINE, 0.0, palette.foreground)
+        .family(FontFamily::Display.family())
+        .weight(FontWeight::SEMIBOLD);
     let cells = needs.iter().enumerate();
     let cells = cells.map(|(index, need)| cell(index, need, tr, &palette, cx));
     let grid = div()
@@ -105,16 +86,13 @@ pub(super) fn requirements(
         .border_b_1()
         .border_color(palette.line)
         .children(cells);
-    let reported = probe(REQUIREMENTS, Kind::Other, title, true, spoken(needs, tr));
     let shown = div()
-        .relative()
         .child(
             div()
                 .mt(px(HEADING_ABOVE))
                 .mb(px(HEADING_BELOW))
                 .child(heading),
         )
-        .child(grid)
-        .child(reported);
+        .child(grid);
     Some(shown)
 }

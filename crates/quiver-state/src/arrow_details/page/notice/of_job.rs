@@ -2,7 +2,7 @@ use super::because::because;
 use super::{NoticeSource, PageNotice};
 use crate::arrow_details::run_failure::reason_of;
 use crate::arrow_details::tries::ClosedRun;
-use crate::domain::{ArrowDetail, DownloadJob, DownloadVerb};
+use crate::domain::{DownloadJob, DownloadVerb, LastReturn};
 use crate::i18n::en::arrow_page::failed_tries;
 use crate::i18n::{Key, Params, Translator};
 
@@ -18,13 +18,14 @@ fn failed_verb(verb: DownloadVerb) -> Key {
 
 pub(super) fn of_job(
     job: &DownloadJob,
-    detail: &ArrowDetail,
+    name: &str,
+    last_return: Option<&LastReturn>,
     tr: &Translator,
 ) -> PageNotice {
     let failure = job.failure.as_ref();
     let has_failed_step = failure.is_some_and(|failure| failure.code == STEP_FAILED);
-    let last = detail.last_return.as_ref().filter(|_| has_failed_step);
-    let named = Params::new().with("name", detail.name.as_str());
+    let last = last_return.filter(|_| has_failed_step);
+    let named = Params::new().with("name", name);
     let line = tr.t_with(failed_verb(job.verb), &named);
     let said = failure.map(|failure| failure.message.clone());
     PageNotice {

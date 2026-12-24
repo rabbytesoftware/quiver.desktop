@@ -8,7 +8,7 @@ use quiver_state::i18n::Params;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, Palette, Popover, WordButton};
 
-use crate::views::arrow_page::{settings_dialog, ArrowPageView};
+use crate::views::arrow_page::ArrowPageView;
 
 pub(super) const INFO: &str = "arrow.preview";
 const POPOVER: &str = "arrow.preview.steps";
@@ -76,7 +76,7 @@ fn uses(
         tr.t(text::CONFIGURE),
         cx.listener(|view, _, _, cx| {
             view.close_preview(cx);
-            settings_dialog::open(&view.arrow, SettingsSection::Variables, cx);
+            view.open_settings(SettingsSection::Variables, cx);
         }),
     );
     let row = div()

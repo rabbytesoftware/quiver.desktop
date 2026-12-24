@@ -32,7 +32,7 @@ impl SettingsDialog {
     ) -> bool {
         match shown {
             SettingsSection::Variables => self.variables.read(cx).is_changed(),
-            SettingsSection::Version => self.version.read(cx).is_changed(cx),
+            SettingsSection::Version => self.version.read(cx).is_changed(),
             _ => false,
         }
     }

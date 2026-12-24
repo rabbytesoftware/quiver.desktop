@@ -1,6 +1,7 @@
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Div, FontWeight, SharedString};
 use quiver_theme::FontFamily;
+use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ArrowIcon, Palette, TrackedText};
 
 const HEADING: f32 = 20.0;
@@ -22,6 +23,10 @@ const DESCRIPTION_ABOVE: f32 = 2.0;
 const ADDRESS: f32 = 11.5;
 const VALUE: f32 = 13.0;
 const ICON_GAP: f32 = 12.0;
+const FAILED: f32 = 11.5;
+const FAILED_LINE: f32 = 1.3 * FAILED;
+const FAILED_BELOW: f32 = 8.0;
+const FAILED_ABOVE: f32 = -4.0;
 
 pub struct SettingRow {
     label: SharedString,
@@ -164,6 +169,25 @@ pub fn value(
         .text_size(px(VALUE))
         .text_color(palette.muted_foreground)
         .child(text.into())
+}
+
+pub fn failed_line(
+    id: String,
+    message: String,
+    palette: &Palette,
+) -> Div {
+    let selector = id.clone();
+    div()
+        .debug_selector(move || selector)
+        .relative()
+        .mt(px(FAILED_ABOVE))
+        .pb(px(FAILED_BELOW))
+        .text_size(px(FAILED))
+        .line_height(px(FAILED_LINE))
+        .text_right()
+        .text_color(palette.destructive)
+        .child(message.clone())
+        .child(probe(id, Kind::Text, message, true, ""))
 }
 
 fn heading(

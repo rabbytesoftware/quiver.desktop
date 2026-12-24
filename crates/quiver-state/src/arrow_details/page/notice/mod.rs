@@ -15,7 +15,11 @@ use self::of_run::of_run;
 use self::of_try::of_try;
 use super::PageInput;
 use crate::arrow_details::banner::EXECUTE;
-use crate::domain::{ActiveRun, ArrowDetail, ArrowState, ConnectionStatus};
+use crate::arrow_details::tries::FailedTry;
+use crate::domain::{
+    ActiveRun, ArrowDetail, ArrowEntry, ArrowState, ConnectionStatus, DownloadJob,
+};
+use crate::downloads::HostDownloads;
 use crate::i18n::en::arrow_page::page;
 use crate::i18n::en::sidebar;
 use crate::i18n::{Key, Translator};
@@ -40,6 +44,28 @@ fn standing(
     }
 }
 
+fn failed_job<'a>(
+    downloads: &'a HostDownloads,
+    namespace: &str,
+) -> Option<&'a DownloadJob> {
+    let has_job = downloads.active_job(namespace).is_some();
+    downloads.failed_job(namespace).filter(|_| !has_job)
+}
+
+pub(in crate::arrow_details) fn refusal_of_a_row(
+    entry: &ArrowEntry,
+    failed: Option<&FailedTry>,
+    downloads: &HostDownloads,
+    tr: &Translator,
+) -> Option<String> {
+    if let Some(failed) = failed {
+        return Some(of_try(failed, &entry.name, tr).line);
+    }
+    let job = failed_job(downloads, &entry.namespace)?;
+    let notice = of_job(job, &entry.name, entry.last_return.as_ref(), tr);
+    Some(notice.line)
+}
+
 pub(super) fn notice(
     input: &PageInput<'_>,
     tr: &Translator,
@@ -52,15 +78,14 @@ pub(super) fn notice(
     if let Some(failed) = input.failed_try {
         return Some(of_try(failed, &detail.name, tr));
     }
-    let has_job = downloads.active_job(&detail.namespace).is_some();
-    let failed_job = downloads.failed_job(&detail.namespace).filter(|_| !has_job);
-    if let Some(job) = failed_job {
-        return Some(of_job(job, detail, tr));
+    if let Some(job) = failed_job(downloads, &detail.namespace) {
+        let last = detail.last_return.as_ref();
+        return Some(of_job(job, &detail.name, last, tr));
     }
     if has_lost_track(detail) {
         return Some(standing(page::LOST_TRACK, NoticeSource::LostTrack, tr));
     }
-    if has_job {
+    if downloads.active_job(&detail.namespace).is_some() {
         return None;
     }
     of_run(detail, input.closed_runs, tr)

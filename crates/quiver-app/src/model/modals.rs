@@ -1,47 +1,86 @@
 use gpui::{AnyView, SharedString};
 
-/// The modal layer: views that float over the whole window (Dialog, Sheet). A modal is a view that
-/// renders a `quiver_ui::Dialog`/`Sheet` with `.open(true)` and calls `close_modal(id)` from its
-/// `on_dismiss`. The shell draws them in the order they were opened; the last one is on top.
+struct OpenModal {
+    id: SharedString,
+    view: AnyView,
+    host: Option<String>,
+}
+
 #[derive(Default)]
 pub struct ModalStack {
-    entries: Vec<(SharedString, AnyView)>,
+    entries: Vec<OpenModal>,
 }
 
 impl ModalStack {
-    /// Opens a modal. Opening an id that is already open replaces its view and moves it to the top.
+    fn put(
+        &mut self,
+        modal: OpenModal,
+    ) {
+        self.close(&modal.id);
+        self.entries.push(modal);
+    }
+
     pub fn open(
         &mut self,
         id: impl Into<SharedString>,
         view: AnyView,
     ) {
-        let id = id.into();
-        self.entries.retain(|(open, _)| *open != id);
-        self.entries.push((id, view));
+        self.put(OpenModal {
+            id: id.into(),
+            view,
+            host: None,
+        });
+    }
+
+    pub fn open_on(
+        &mut self,
+        host: String,
+        id: impl Into<SharedString>,
+        view: AnyView,
+    ) {
+        self.put(OpenModal {
+            id: id.into(),
+            view,
+            host: Some(host),
+        });
+    }
+
+    fn keep(
+        &mut self,
+        stays: impl Fn(&OpenModal) -> bool,
+    ) -> bool {
+        let before = self.entries.len();
+        self.entries.retain(stays);
+        self.entries.len() != before
     }
 
     pub fn close(
         &mut self,
         id: &str,
     ) -> bool {
-        let before = self.entries.len();
-        self.entries.retain(|(open, _)| open.as_ref() != id);
-        self.entries.len() != before
+        self.keep(|open| open.id.as_ref() != id)
+    }
+
+    pub fn close_those_of_other_hosts(
+        &mut self,
+        host: &str,
+    ) -> bool {
+        self.keep(|open| open.host.as_ref().is_none_or(|on| on == host))
     }
 
     pub fn is_open(
         &self,
         id: &str,
     ) -> bool {
-        self.entries.iter().any(|(open, _)| open.as_ref() == id)
+        self.entries.iter().any(|open| open.id.as_ref() == id)
     }
 
     pub fn views(&self) -> impl Iterator<Item = &AnyView> {
-        self.entries.iter().map(|(_, view)| view)
+        self.entries.iter().map(|open| &open.view)
     }
 
     pub fn ids(&self) -> impl Iterator<Item = &SharedString> {
-        self.entries.iter().map(|(id, _)| id)
+        self.entries.iter().map(|open| &open.id)
     }
 }
 
@@ -75,5 +114,18 @@ mod tests {
         assert!(stack.close("methods"));
         assert!(!stack.close("methods"));
         assert!(stack.is_open("settings"));
+    }
+
+    #[gpui::test]
+    fn another_host_closes_only_what_was_opened_on_the_last_one(cx: &mut TestAppContext) {
+        let view = cx.new(|_| Empty);
+        let mut stack = ModalStack::default();
+        stack.open("rename", view.clone().into());
+        stack.open_on("local".into(), "settings", view.clone().into());
+        stack.open_on("studio".into(), "inspect", view.into());
+        assert!(stack.close_those_of_other_hosts("studio"));
+        assert!(!stack.close_those_of_other_hosts("studio"));
+        let left: Vec<_> = stack.ids().map(|id| id.to_string()).collect();
+        assert_eq!(left, ["rename", "inspect"]);
     }
 }

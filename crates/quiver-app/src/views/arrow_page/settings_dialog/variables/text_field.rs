@@ -6,8 +6,9 @@ use quiver_ui::{InputEvent, InputState};
 
 use super::VariablesSection;
 
-pub(super) struct TextField {
+pub(in crate::views::arrow_page::settings_dialog) struct TextField {
     pub state: Entity<InputState>,
+    pub is_masked: bool,
     placeholder: SharedString,
     _typing: Subscription,
 }
@@ -33,6 +34,7 @@ impl TextField {
         );
         Self {
             state,
+            is_masked,
             placeholder: SharedString::default(),
             _typing: typing,
         }
@@ -57,8 +59,7 @@ impl VariablesSection {
         typed: &str,
         cx: &mut Context<Self>,
     ) {
-        let shown = self.draft.fields();
-        let field = shown.iter().find(|field| field.variable.name == name);
+        let field = self.fields.iter().find(|field| field.variable.name == name);
         let is_known = field.is_some_and(|field| match field.secret {
             Some(state) => state != SecretState::Typed && typed.is_empty(),
             None => field.value == typed,
@@ -84,8 +85,12 @@ impl VariablesSection {
             .or_insert_with(|| TextField::new(field, window, cx));
         let label = field.secret.and_then(SecretState::label);
         let placeholder: SharedString = label.map(|key| tr.t(key)).unwrap_or_default().into();
-        let was_revealed =
-            field.secret != Some(SecretState::Typed) && self.revealed.remove(&field.variable.name);
+        if field.secret != Some(SecretState::Typed) {
+            self.revealed.remove(&field.variable.name);
+        }
+        let is_masked = field.secret.is_some() && !self.revealed.contains(&field.variable.name);
+        let is_turned = text.is_masked != is_masked;
+        text.is_masked = is_masked;
         let shown = text.state.read(cx).value();
         let wanted = wanted_text(field, shown.clone());
         let is_new = placeholder != text.placeholder;
@@ -94,8 +99,8 @@ impl VariablesSection {
             if is_new {
                 state.set_placeholder(placeholder, window, cx);
             }
-            if was_revealed {
-                state.set_masked(true, window, cx);
+            if is_turned {
+                state.set_masked(is_masked, window, cx);
             }
             if wanted != shown {
                 state.set_value(wanted, window, cx);

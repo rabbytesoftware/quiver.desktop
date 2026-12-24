@@ -11,16 +11,14 @@ mod version;
 use gpui::prelude::*;
 use gpui::{div, px, App, Context, Div, Entity, IntoElement, Render, Subscription, Window};
 use quiver_core_client::NewRoute;
-use quiver_state::arrow_details::settings_dialog::{
-    settings_sections, DependencyLine, ExtensionLine, Management, SettingsSection,
-};
+use quiver_state::arrow_details::settings_dialog::{SettingsInput, SettingsModel, SettingsSection};
 use quiver_state::domain::{ArrowDetail, Usage};
 use quiver_state::i18n::Translator;
 use quiver_state::queries::usage::fetch_usage;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, Dialog, Palette, ScrollArea};
+use std::rc::Rc;
 
-use self::general::GeneralFacts;
 use self::variables::VariablesSection;
 use self::version::VersionSection;
 use super::dialog_header::dialog_header;
@@ -43,6 +41,7 @@ pub struct SettingsDialog {
     host: String,
     asked: SettingsSection,
     usage: Option<Usage>,
+    model: Rc<SettingsModel>,
     variables: Entity<VariablesSection>,
     version: Entity<VersionSection>,
     _following: [Subscription; 4],
@@ -50,13 +49,18 @@ pub struct SettingsDialog {
 
 pub fn open(
     arrow: &Entity<ShownArrow>,
+    kept: &mut Option<Entity<SettingsDialog>>,
     section: SettingsSection,
     cx: &mut App,
 ) {
     let app = arrow.read(cx).app().clone();
-    let dialog = cx.new(|cx| SettingsDialog::new(arrow.clone(), section, cx));
+    let host = app.read(cx).services.host.id();
+    let still = kept.take().filter(|dialog| dialog.read(cx).host == host);
+    let dialog = still.unwrap_or_else(|| cx.new(|cx| SettingsDialog::new(arrow.clone(), host, cx)));
+    dialog.update(cx, |dialog, cx| dialog.opened_at(section, cx));
+    *kept = Some(dialog.clone());
     app.update(cx, |model, cx| {
-        model.open_modal(SETTINGS, dialog.into(), cx)
+        model.open_modal_of_this_host(SETTINGS, dialog.into(), cx)
     });
 }
 
@@ -70,41 +74,81 @@ pub fn close(
 impl SettingsDialog {
     fn new(
         arrow: Entity<ShownArrow>,
-        asked: SettingsSection,
+        host: String,
         cx: &mut Context<Self>,
     ) -> Self {
-        let host = arrow.read(cx).app().read(cx).services.host.clone();
-        follow_store(cx, host.store(), Self::close_on_another_host);
-        let id = host.id();
-        let variables = cx.new(|cx| VariablesSection::new(arrow.clone(), id.clone(), cx));
-        let version = cx.new(|cx| VersionSection::new(arrow.clone(), id.clone(), cx));
+        let services = arrow.read(cx).app().read(cx).services.clone();
+        follow_store(cx, services.arrows.store(), Self::read_again);
+        follow_store(cx, services.downloads.store(), Self::read_again);
+        follow_store(cx, services.starts.tries().store(), Self::read_again);
+        follow_store(cx, services.saved.store(), Self::read_again);
+        let variables = cx.new(|cx| VariablesSection::new(arrow.clone(), host.clone(), cx));
+        let version = cx.new(|cx| VersionSection::new(arrow.clone(), host.clone(), cx));
         let banner = arrow.read(cx).banner().clone();
         let following = [
             cx.observe(&banner, |_, _, cx| cx.notify()),
-            cx.observe(&arrow, |_, _, cx| cx.notify()),
+            cx.observe(&arrow, |dialog, _, cx| {
+                dialog.read_again(cx);
+                cx.notify();
+            }),
             cx.observe(&variables, |_, _, cx| cx.notify()),
             cx.observe(&version, |_, _, cx| cx.notify()),
         ];
-        let dialog = Self {
+        Self {
             arrow,
-            host: id,
-            asked,
+            host,
+            asked: SettingsSection::General,
             usage: None,
+            model: Rc::default(),
             variables,
             version,
             _following: following,
-        };
-        dialog.measure(cx);
-        dialog
+        }
     }
 
-    fn close_on_another_host(
+    fn opened_at(
+        &mut self,
+        section: SettingsSection,
+        cx: &mut Context<Self>,
+    ) {
+        self.asked = section;
+        self.variables
+            .update(cx, |variables, cx| variables.hide_secrets(cx));
+        self.read_again(cx);
+        self.measure(cx);
+        cx.notify();
+    }
+
+    fn model_of(
+        &self,
+        cx: &App,
+    ) -> SettingsModel {
+        let arrow = self.arrow.read(cx);
+        let model = arrow.app().read(cx);
+        let services = &model.services;
+        let Some(detail) = arrow.detail() else {
+            return SettingsModel::default();
+        };
+        let input = SettingsInput {
+            host: &self.host,
+            detail,
+            fresh_usage: self.usage.as_ref(),
+            entries: &services.arrows.entries(),
+            downloads: &services.downloads.of(&self.host),
+            tries: services.starts.tries(),
+            has_allowed: services.saved.has_allowed(&self.host, &detail.namespace),
+        };
+        SettingsModel::of(&input, &model.translator)
+    }
+
+    fn read_again(
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        let app = self.arrow.read(cx).app().clone();
-        if app.read(cx).services.host.id() != self.host {
-            close(&app, cx);
+        let model = self.model_of(cx);
+        if model != *self.model {
+            self.model = Rc::new(model);
+            cx.notify();
         }
     }
 
@@ -125,11 +169,12 @@ impl SettingsDialog {
         let namespace = detail.namespace.clone();
         let handle = model.handle().clone();
         let work = async move { fetch_usage(api.as_ref(), &host, &namespace).await };
-        spawn_action(cx, &handle, work, |dialog, read, cx| {
-            dialog.usage = read
-                .inspect_err(|err| log::warn!("the size of an arrow could not be read: {err}"))
-                .unwrap_or_default();
-            cx.notify();
+        spawn_action(cx, &handle, work, |dialog, read, cx| match read {
+            Ok(usage) => {
+                dialog.usage = usage;
+                dialog.read_again(cx);
+            }
+            Err(err) => log::warn!("the size of an arrow could not be read: {err}"),
         });
     }
 
@@ -142,25 +187,6 @@ impl SettingsDialog {
         cx.notify();
     }
 
-    fn general_section(
-        &self,
-        detail: &ArrowDetail,
-        tr: &Translator,
-        palette: &Palette,
-        cx: &mut Context<Self>,
-    ) -> Div {
-        let arrow = self.arrow.read(cx);
-        let services = &arrow.app().read(cx).services;
-        let job = arrow.job(cx);
-        let facts = GeneralFacts {
-            detail,
-            usage: self.usage.as_ref(),
-            management: Management::of(detail, job.as_ref(), &services.arrows.entries()),
-            has_allowed: services.saved.has_allowed(&self.host, &detail.namespace),
-        };
-        self.general(&facts, tr, palette, cx)
-    }
-
     fn body(
         &self,
         detail: &ArrowDetail,
@@ -169,27 +195,17 @@ impl SettingsDialog {
         palette: &Palette,
         cx: &mut Context<Self>,
     ) -> Div {
-        let entries = || {
-            let model = self.arrow.read(cx).app().read(cx);
-            model.services.arrows.entries()
-        };
+        let model = &self.model;
         match shown {
-            SettingsSection::General => self.general_section(detail, tr, palette, cx),
+            SettingsSection::General => self.general(&detail.name, tr, palette, cx),
             SettingsSection::Variables => div().child(self.variables.clone()),
             SettingsSection::Version => div().child(self.version.clone()),
             SettingsSection::Extensions => {
-                let lines = ExtensionLine::all_of(&entries(), &detail.namespace);
                 let title = shown.title(&detail.accepts, tr);
-                self.extensions(title, &lines, tr, palette, cx)
+                self.extensions(title, &model.extensions, tr, palette, cx)
             }
             SettingsSection::Dependencies => {
-                let entries = entries();
-                dependencies::dependencies(
-                    &DependencyLine::used_by(detail, &entries),
-                    &DependencyLine::depends_on(detail, &entries),
-                    tr,
-                    palette,
-                )
+                dependencies::dependencies(&model.used_by, &model.depends_on, tr, palette)
             }
         }
     }
@@ -203,18 +219,13 @@ impl Render for SettingsDialog {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let arrow = self.arrow.read(cx);
-        let (app, detail) = (arrow.app().clone(), arrow.detail().cloned());
-        let model = app.read(cx);
-        let tr = model.translator;
-        let Some(detail) = detail else {
+        let (app, whole) = (arrow.app().clone(), arrow.whole());
+        let tr = app.read(cx).translator;
+        let Some(((detail, _), shown)) = whole.zip(self.model.shown(self.asked)) else {
             return Dialog::new(SETTINGS);
         };
-        let sections = settings_sections(&detail, &model.services.arrows.entries());
-        let shown = sections.iter().find(|section| **section == self.asked);
-        let Some(shown) = shown.or(sections.first()).copied() else {
-            return Dialog::new(SETTINGS);
-        };
-        let navigation = self.navigation(&detail, &sections, shown, &tr, cx);
+        let sections = &self.model.sections;
+        let navigation = self.navigation(&detail, sections, shown, &tr, cx);
         let body = self
             .body(&detail, shown, &tr, &palette, cx)
             .px(px(BODY_PADDING_X))
@@ -236,9 +247,11 @@ impl Render for SettingsDialog {
             .children(header)
             .child(columns)
             .children(self.footer(shown, &tr, cx))
-            .child(probe(SETTINGS, Kind::Dialog, detail.name, true, ""))
+            .child(probe(SETTINGS, Kind::Dialog, detail.name.clone(), true, ""))
     }
 }
 
+#[cfg(test)]
+mod testing;
 #[cfg(test)]
 mod tests;

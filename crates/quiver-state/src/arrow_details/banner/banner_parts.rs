@@ -19,16 +19,17 @@ impl BannerParts<'_> {
         &self,
         main: Option<&Action>,
     ) -> Vec<Action> {
-        let can_add = !self.detail.user_installed && self.job.is_none();
-        match self.situation {
-            Situation::NotInstalled if can_add => vec![Action::AddToLibrary],
+        let is_installed = matches!(
+            self.situation,
             Situation::Installed | Situation::UpdateAvailable
-                if self.has_execute && main != Some(&Action::Start) =>
-            {
-                vec![Action::Start]
-            }
-            _ => Vec::new(),
-        }
+        );
+        let can_start = is_installed && self.has_execute && main != Some(&Action::Start);
+        let is_at_rest = is_installed || self.situation == Situation::NotInstalled;
+        let can_add = is_at_rest && !self.detail.user_installed && self.job.is_none();
+        [(can_start, Action::Start), (can_add, Action::AddToLibrary)]
+            .into_iter()
+            .filter_map(|(is_offered, action)| is_offered.then_some(action))
+            .collect()
     }
 
     pub(super) fn menu(&self) -> Vec<Action> {

@@ -1,33 +1,33 @@
 mod controls;
+mod saving;
 mod text_field;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, px, Context, Div, Entity, IntoElement, Render, Subscription, Window};
+use gpui::{div, App, Context, Div, Entity, IntoElement, Render, Subscription, Window};
+use quiver_state::arrow_details::reading::became;
 use quiver_state::arrow_details::variable_form::{
-    applies_from_next_start, form_fields, FormField, SavedChanges, VariableDraft,
+    applies_from_next_start, form_fields, FormField, VariableDraft,
 };
 use quiver_state::i18n::en::arrow_page::{arrow_settings as keys, settings};
 use quiver_state::i18n::Translator;
 use quiver_theme::FontFamily;
-use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, Palette};
 
 use self::text_field::TextField;
-use super::rows::{first_heading, value, SettingRow};
-use crate::bridge::{follow_store, spawn_action};
+use super::rows::{failed_line, first_heading, value, SettingRow};
+use crate::bridge::follow_store;
 use crate::views::arrow_page::shown_arrow::ShownArrow;
-
-const ERROR: f32 = 11.5;
-const ERROR_BELOW: f32 = 8.0;
-const ERROR_ABOVE: f32 = -4.0;
 
 pub struct VariablesSection {
     arrow: Entity<ShownArrow>,
     host: String,
+    version: String,
     pub(super) draft: VariableDraft,
-    texts: BTreeMap<String, TextField>,
+    fields: Rc<Vec<FormField>>,
+    pub(super) texts: BTreeMap<String, TextField>,
     revealed: BTreeSet<String>,
     pub(super) refused: BTreeMap<String, String>,
     pub(super) is_saving: bool,
@@ -53,7 +53,9 @@ impl VariablesSection {
         let mut section = Self {
             arrow,
             host,
+            version: String::new(),
             draft: VariableDraft::default(),
+            fields: Rc::default(),
             texts: BTreeMap::new(),
             revealed: BTreeSet::new(),
             refused: BTreeMap::new(),
@@ -66,7 +68,7 @@ impl VariablesSection {
 
     fn saved_fields(
         &self,
-        cx: &gpui::App,
+        cx: &App,
     ) -> Vec<FormField> {
         let arrow = self.arrow.read(cx);
         let saved = &arrow.app().read(cx).services.saved;
@@ -80,10 +82,44 @@ impl VariablesSection {
         cx: &mut Context<Self>,
     ) {
         let before = self.draft.clone();
+        self.follow_the_version(cx);
         self.draft.read_again(self.saved_fields(cx));
         if self.draft != before {
-            cx.notify();
+            self.changed(cx);
         }
+    }
+
+    fn follow_the_version(
+        &mut self,
+        cx: &App,
+    ) {
+        let arrow = self.arrow.read(cx);
+        let Some(detail) = arrow.detail() else {
+            return;
+        };
+        let now = detail.namespace.clone();
+        let arrows = &arrow.app().read(cx).services.arrows;
+        if !became(arrows, &self.version, &now) {
+            self.draft.drop_edits();
+            self.refused.clear();
+        }
+        self.version = now;
+    }
+
+    fn changed(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.fields = Rc::new(self.draft.fields());
+        cx.notify();
+    }
+
+    pub fn hide_secrets(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.revealed.clear();
+        cx.notify();
     }
 
     pub fn is_changed(&self) -> bool {
@@ -100,39 +136,7 @@ impl VariablesSection {
     ) {
         self.draft.drop_edits();
         self.refused.clear();
-        cx.notify();
-    }
-
-    pub fn save(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) {
-        let arrow = self.arrow.read(cx);
-        let Some(detail) = arrow.detail().filter(|_| self.can_be_saved()) else {
-            return;
-        };
-        let model = arrow.app().read(cx);
-        let (settings, handle) = (model.services.saved.clone(), model.handle().clone());
-        let (host, namespace) = (self.host.clone(), detail.namespace.clone());
-        let changes = self.draft.changes();
-        self.is_saving = true;
-        cx.notify();
-        let work = async move { SavedChanges::write(&settings, &host, &namespace, changes).await };
-        spawn_action(cx, &handle, work, Self::written);
-    }
-
-    fn written(
-        &mut self,
-        written: SavedChanges,
-        cx: &mut Context<Self>,
-    ) {
-        for (name, value) in &written.done {
-            self.draft.drop_edit(name, value);
-        }
-        self.refused = written.failed;
-        self.is_saving = false;
-        self.read_again(cx);
-        cx.notify();
+        self.changed(cx);
     }
 
     fn set(
@@ -143,7 +147,7 @@ impl VariablesSection {
     ) {
         self.draft.set(name, value);
         self.refused.remove(name);
-        cx.notify();
+        self.changed(cx);
     }
 
     fn row(
@@ -167,17 +171,7 @@ impl VariablesSection {
         }
         let failed = error.map(|message| {
             let id = format!("{}.error", id_of(field));
-            div()
-                .relative()
-                .flex()
-                .justify_end()
-                .mt(px(ERROR_ABOVE))
-                .pb(px(ERROR_BELOW))
-                .text_size(px(ERROR))
-                .line_height(px(ERROR))
-                .text_color(palette.destructive)
-                .child(message.clone())
-                .child(probe(id, Kind::Text, message, true, ""))
+            failed_line(id, message, palette)
         });
         div().child(row.drawn(palette)).children(failed)
     }
@@ -186,7 +180,7 @@ impl VariablesSection {
         &self,
         tr: &Translator,
         palette: &Palette,
-        cx: &gpui::App,
+        cx: &App,
     ) -> Option<Div> {
         let detail = self.arrow.read(cx).detail()?;
         let note = tr.t(settings::FROM_NEXT_START);
@@ -202,8 +196,8 @@ impl Render for VariablesSection {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let tr = self.arrow.read(cx).app().read(cx).translator;
-        let fields = self.draft.fields();
-        for field in &fields {
+        let fields = self.fields.clone();
+        for field in fields.iter() {
             self.keep_the_text(field, &tr, window, cx);
         }
         let rows: Vec<Div> = fields
@@ -216,3 +210,6 @@ impl Render for VariablesSection {
             .children(rows)
     }
 }
+
+#[cfg(test)]
+mod tests;

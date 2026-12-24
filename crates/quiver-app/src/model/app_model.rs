@@ -22,6 +22,7 @@ use super::modals::ModalStack;
 use super::route::Route;
 use super::toast::Toast;
 use super::{feeds, shell_state};
+use crate::bridge::follow_store;
 use crate::services::AppServices;
 
 pub struct AppModel {
@@ -84,7 +85,11 @@ impl AppModel {
         services: Arc<AppServices>,
         demo: bool,
     ) -> Entity<AppModel> {
-        let model = cx.new(|_| Self::new(services, demo));
+        let model = cx.new(|cx| {
+            let hosts = services.host.store().clone();
+            follow_store(cx, &hosts, Self::close_what_another_host_had);
+            Self::new(services, demo)
+        });
         cx.set_global(AppHandle(model.clone()));
         model
     }
@@ -168,6 +173,26 @@ impl AppModel {
     ) {
         self.modals.open(id, view);
         cx.notify();
+    }
+
+    pub fn open_modal_of_this_host(
+        &mut self,
+        id: impl Into<SharedString>,
+        view: AnyView,
+        cx: &mut Context<Self>,
+    ) {
+        self.modals.open_on(self.services.host.id(), id, view);
+        cx.notify();
+    }
+
+    fn close_what_another_host_had(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let host = self.services.host.id();
+        if self.modals.close_those_of_other_hosts(&host) {
+            cx.notify();
+        }
     }
 
     pub fn close_modal(

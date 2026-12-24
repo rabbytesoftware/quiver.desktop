@@ -12,7 +12,6 @@ use quiver_ui::{
     ActiveQuiver, Button, ButtonTone, Dialog, DialogFooter, DialogHeader, DialogPanel, DialogTitle,
 };
 
-use crate::bridge::follow_store;
 use crate::model::AppModel;
 use words::Words;
 
@@ -25,7 +24,6 @@ type OnYes = Rc<dyn Fn(&mut App)>;
 
 struct RemovalDialog {
     app: Entity<AppModel>,
-    host: String,
     question: RemovalQuestion,
     on_yes: OnYes,
 }
@@ -37,17 +35,12 @@ pub fn open(
     cx: &mut Context<AppModel>,
 ) {
     let app = cx.entity();
-    let host = model.services.host.clone();
-    let dialog = cx.new(|cx| {
-        follow_store(cx, host.store(), RemovalDialog::close_on_another_host);
-        RemovalDialog {
-            app,
-            host: host.id(),
-            question,
-            on_yes: Rc::new(on_yes),
-        }
+    let dialog = cx.new(|_| RemovalDialog {
+        app,
+        question,
+        on_yes: Rc::new(on_yes),
     });
-    model.open_modal(REMOVAL_MODAL, dialog.into(), cx);
+    model.open_modal_of_this_host(REMOVAL_MODAL, dialog.into(), cx);
 }
 
 fn close(
@@ -58,15 +51,6 @@ fn close(
 }
 
 impl RemovalDialog {
-    fn close_on_another_host(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) {
-        if self.app.read(cx).services.host.id() != self.host {
-            close(&self.app, cx);
-        }
-    }
-
     fn cancel_button(
         &self,
         label: String,

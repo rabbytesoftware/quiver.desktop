@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use quiver_state::arrow_details::live::with_live;
 use quiver_state::arrow_details::page::{ArrowPage, PageInput};
 use quiver_state::arrow_details::reading::{ReadArrow, ReadFailure};
@@ -8,8 +10,8 @@ use crate::model::AppModel;
 #[derive(PartialEq)]
 pub(super) struct Shown {
     pub(super) status: ConnectionStatus,
-    pub(super) detail: Option<ArrowDetail>,
-    pub(super) page: Option<ArrowPage>,
+    pub(super) detail: Option<Rc<ArrowDetail>>,
+    pub(super) page: Option<Rc<ArrowPage>>,
     pub(super) failure: Option<ReadFailure>,
 }
 
@@ -70,8 +72,8 @@ impl Shown {
         let detail = with_live(detail, entry.as_ref());
         Self {
             status,
-            page: Some(page_of(&detail, status, model)),
-            detail: Some(detail),
+            page: Some(Rc::new(page_of(&detail, status, model))),
+            detail: Some(Rc::new(detail)),
             failure: None,
         }
     }

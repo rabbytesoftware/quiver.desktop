@@ -13,6 +13,7 @@ mod side_card;
 pub use arrow_page::ArrowPage;
 pub use hero::Hero;
 pub use meta_row::MetaRow;
+pub(super) use notice::refusal_of_a_row;
 pub use notice::{NoticeAction, NoticeSource, PageNotice};
 pub use page_input::PageInput;
 pub use page_link::PageLink;
