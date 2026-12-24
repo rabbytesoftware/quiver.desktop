@@ -1,7 +1,7 @@
 use super::actions::*;
-use super::facts::fixtures::{discovered, installed, step};
-use super::facts::*;
-use super::status::RunState;
+use crate::arrow_details::facts::fixtures::{discovered, installed, step};
+use crate::arrow_details::facts::*;
+use crate::arrow_details::status::RunState;
 use crate::i18n::en::arrow;
 
 fn kinds(facts: &ArrowFacts) -> Vec<ArrowActionKind> {

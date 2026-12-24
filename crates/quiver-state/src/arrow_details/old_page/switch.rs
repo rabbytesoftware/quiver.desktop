@@ -6,7 +6,7 @@
 //! cannot resolve fails there with nothing lost. Only then is the old row uninstalled (when it was
 //! installed) and forgotten, and the new one installed in its place. Strictly sequential.
 
-use super::status::RunState;
+use crate::arrow_details::status::RunState;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SwitchStep {

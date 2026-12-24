@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use gpui::prelude::*;
 use gpui::{div, px, Context, Entity, FontWeight, Render, SharedString, Window};
-use quiver_state::arrow_details::methods::{MethodName, MethodRow, MethodsModel};
+use quiver_state::arrow_details::old_page::methods::{MethodName, MethodRow, MethodsModel};
 use quiver_state::arrow_details::StepSpec;
 use quiver_state::i18n::en::{arrow, design};
 use quiver_theme::FontFamily;

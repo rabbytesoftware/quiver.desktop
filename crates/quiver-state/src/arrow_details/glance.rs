@@ -2,7 +2,7 @@
 //! manifest (methods, settings, platforms, source).
 
 use super::facts::ArrowFacts;
-use super::methods::build_methods;
+use super::old_page::methods::build_methods;
 use super::platform::runs_on;
 
 /// What fills the left column of the body.
@@ -37,8 +37,8 @@ pub fn body_plan(
     let mut names: Vec<String> = Vec::new();
     for row in methods.lifecycle.iter().chain(methods.custom.iter()) {
         names.push(match &row.name {
-            super::methods::MethodName::Lifecycle(key) => verb(*key).to_lowercase(),
-            super::methods::MethodName::Custom(name) => name.clone(),
+            super::old_page::methods::MethodName::Lifecycle(key) => verb(*key).to_lowercase(),
+            super::old_page::methods::MethodName::Custom(name) => name.clone(),
         });
     }
     BodyPlan::Glance(Glance {

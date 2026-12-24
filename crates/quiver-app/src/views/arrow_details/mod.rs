@@ -16,7 +16,7 @@ mod values;
 use gpui::prelude::*;
 use gpui::{div, Context, Entity, KeyDownEvent, MouseDownEvent, Render, Subscription, Window};
 use quiver_state::arrow_details::channel::ChannelSelection;
-use quiver_state::arrow_details::invoke::InvokeState;
+use quiver_state::arrow_details::old_page::invoke::InvokeState;
 use quiver_state::arrow_details::ArrowActionKind;
 use quiver_state::domain::ArrowDetail;
 use quiver_state::namespace::bare_namespace;

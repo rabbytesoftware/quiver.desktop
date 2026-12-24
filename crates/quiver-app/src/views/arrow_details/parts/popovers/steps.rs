@@ -2,8 +2,8 @@
 
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context, FontWeight, IntoElement, SharedString};
-use quiver_state::arrow_details::progress::plain_text_for;
-use quiver_state::arrow_details::{ProgressControl, ProgressStep, StepState};
+use quiver_state::arrow_details::old_page::progress::plain_text_for;
+use quiver_state::arrow_details::old_page::progress::{ProgressControl, ProgressStep, StepState};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{

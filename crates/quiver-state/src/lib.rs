@@ -7,6 +7,7 @@ pub mod arrow_details;
 pub mod collection;
 pub mod collections;
 pub mod connection;
+pub mod consent;
 pub mod console;
 pub mod core_api;
 pub mod domain;

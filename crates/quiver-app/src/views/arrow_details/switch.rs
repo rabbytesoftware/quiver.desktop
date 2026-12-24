@@ -9,7 +9,7 @@ use gpui::{Context, Entity, Render, Window};
 use quiver_state::arrow_details::channel::{
     ChannelFacts, ChannelKind as FactsKind, ChannelSelection,
 };
-use quiver_state::arrow_details::switch::{
+use quiver_state::arrow_details::old_page::switch::{
     SwitchFailure, SwitchPlan, SwitchStep, UninstallProgress, UninstallWatch,
 };
 use quiver_state::arrow_details::RunState;

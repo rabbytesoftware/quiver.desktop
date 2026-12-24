@@ -5,7 +5,7 @@ mod steps;
 
 use gpui::prelude::*;
 use gpui::{black, div, px, AnyElement, Context, FontWeight, IntoElement};
-use quiver_state::arrow_details::progress::plain_text_for;
+use quiver_state::arrow_details::old_page::progress::plain_text_for;
 use quiver_state::i18n::en::arrow;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::layer;

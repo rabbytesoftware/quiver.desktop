@@ -4,8 +4,11 @@
 //! decision it needs is here.
 
 use super::actions::ArrowActionKind;
-use super::release_variables::{is_self_arrow, release_error_message_key, ReleaseFailure};
-use super::status::RunState;
+use crate::arrow_details::invoke::ActionFailure;
+use crate::arrow_details::release_variables::{
+    is_self_arrow, release_error_message_key, ReleaseFailure,
+};
+use crate::arrow_details::status::RunState;
 use crate::i18n::Key;
 
 /// How long "already up to date" stays on screen.
@@ -15,14 +18,6 @@ pub const UP_TO_DATE_MS: u64 = 4000;
 pub struct ReleaseError {
     pub message: Key,
     pub detail: String,
-}
-
-/// A mutation answered with an HTTP error.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct ActionFailure {
-    /// HTTP status when the failure came from Core's API.
-    pub status: Option<u16>,
-    pub message: String,
 }
 
 /// What the update call answered.

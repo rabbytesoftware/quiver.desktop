@@ -2,7 +2,7 @@
 //! fill as the progress and a Steps popover. No cancel: Core cannot cancel an install or update.
 
 use super::actions::ArrowActionKind;
-use super::facts::{ActiveRunFacts, RunStepFacts, StepSpec, StepStatus};
+use crate::arrow_details::facts::{ActiveRunFacts, RunStepFacts, StepSpec, StepStatus};
 use crate::i18n::{en::design, Key, Params, Translator};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

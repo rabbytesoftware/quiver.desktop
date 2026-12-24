@@ -3,9 +3,9 @@
 //! Verified against quiver.core's real gating: `execute` (the universal "Start") is hard-gated to
 //! `ready` only, for every arrow, with no manifest override. Never render it enabled outside `ready`.
 
-use super::facts::{ArrowFacts, LifecycleFacts, StepSpec};
-use super::release_variables::{is_self_arrow, RELEASE_VARIABLE_NAMES};
-use super::status::RunState;
+use crate::arrow_details::facts::{ArrowFacts, LifecycleFacts, StepSpec};
+use crate::arrow_details::release_variables::{is_self_arrow, RELEASE_VARIABLE_NAMES};
+use crate::arrow_details::status::RunState;
 use crate::i18n::{en::arrow, Key};
 
 /// What an action invokes. `Execute` is core's one universal "go" (`POST .../execute`); `Restart` is a

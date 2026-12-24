@@ -1,8 +1,8 @@
 use super::action_row::*;
 use super::actions::ArrowActionKind as K;
-use super::facts::fixtures::{discovered, installed};
-use super::facts::*;
-use super::status::RunState;
+use crate::arrow_details::facts::fixtures::{discovered, installed};
+use crate::arrow_details::facts::*;
+use crate::arrow_details::status::RunState;
 use crate::i18n::{en::arrow, en::design};
 
 fn updating_with_run() -> ArrowFacts {

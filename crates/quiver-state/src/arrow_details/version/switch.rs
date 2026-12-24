@@ -1,0 +1,134 @@
+use super::channel::ChannelFacts;
+use crate::arrow_details::header::SwitchAffordance;
+use crate::domain::{is_quiver_own_component, ArrowDetail, ArrowState};
+
+pub fn is_at_rest(state: ArrowState) -> bool {
+    matches!(
+        state,
+        ArrowState::Absent | ArrowState::Removed | ArrowState::Ready | ArrowState::Outdated
+    )
+}
+
+pub fn switch_affordance(
+    detail: &ArrowDetail,
+    host_can_switch: bool,
+    has_job: bool,
+) -> SwitchAffordance {
+    let has_choice = detail.user_installed && !detail.channels.is_empty();
+    if !host_can_switch || !has_choice || is_quiver_own_component(&detail.namespace) {
+        return SwitchAffordance::Hidden;
+    }
+    let has_run = detail.active_run.is_some() || detail.side_run.is_some();
+    let is_busy = !is_at_rest(detail.state) || has_run || has_job;
+    match is_busy {
+        true => SwitchAffordance::Disabled,
+        false => SwitchAffordance::Enabled,
+    }
+}
+
+pub fn is_older(
+    channels: &[ChannelFacts],
+    picked: &str,
+    installed: &str,
+) -> bool {
+    channels
+        .iter()
+        .filter_map(|channel| {
+            let place = |version: &str| channel.members.iter().position(|m| m == version);
+            Some(place(picked)? > place(installed)?)
+        })
+        .any(|older| older)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arrow_details::channel::ChannelKind;
+    use crate::domain::{ActiveRun, ArrowChannel, ChannelKind as WireKind};
+
+    fn detail(state: ArrowState) -> ArrowDetail {
+        ArrowDetail {
+            namespace: "github.com/acme/game@stable".into(),
+            user_installed: true,
+            state,
+            channels: vec![ArrowChannel {
+                name: "stable".into(),
+                kind: WireKind::Ordered,
+                latest: "v2".into(),
+                count: None,
+                members: None,
+            }],
+            ..ArrowDetail::default()
+        }
+    }
+
+    #[test]
+    fn only_an_arrow_at_rest_can_switch() {
+        use ArrowState as S;
+        for state in [S::Absent, S::Removed, S::Ready, S::Outdated] {
+            assert_eq!(
+                switch_affordance(&detail(state), true, false),
+                SwitchAffordance::Enabled
+            );
+        }
+        for state in [S::Running, S::Detached, S::Installing, S::Stopping] {
+            assert_eq!(
+                switch_affordance(&detail(state), true, false),
+                SwitchAffordance::Disabled
+            );
+        }
+        let beside = ArrowDetail {
+            side_run: Some(ActiveRun::default()),
+            ..detail(S::Ready)
+        };
+        assert_eq!(
+            switch_affordance(&beside, true, false),
+            SwitchAffordance::Disabled
+        );
+        assert_eq!(
+            switch_affordance(&detail(S::Ready), true, true),
+            SwitchAffordance::Disabled
+        );
+    }
+
+    #[test]
+    fn it_is_hidden_where_there_is_nothing_to_switch() {
+        let ready = detail(ArrowState::Ready);
+        let hidden = SwitchAffordance::Hidden;
+        assert_eq!(switch_affordance(&ready, false, false), hidden);
+        for namespace in [
+            "github.com/rabbytesoftware/quiver.desktop@stable",
+            "github.com/rabbytesoftware/quiver.core@stable",
+        ] {
+            let own = ArrowDetail {
+                namespace: namespace.into(),
+                ..ready.clone()
+            };
+            assert_eq!(switch_affordance(&own, true, false), hidden);
+        }
+        let single = ArrowDetail {
+            channels: vec![],
+            ..ready.clone()
+        };
+        assert_eq!(switch_affordance(&single, true, false), hidden);
+        let browsed = ArrowDetail {
+            user_installed: false,
+            ..ready
+        };
+        assert_eq!(switch_affordance(&browsed, true, false), hidden);
+    }
+
+    #[test]
+    fn a_version_further_down_the_list_is_older() {
+        let channels = [ChannelFacts {
+            name: "stable".into(),
+            kind: ChannelKind::Ordered,
+            latest: "v3".into(),
+            members: vec!["v3".into(), "v2".into(), "v1".into()],
+        }];
+        assert!(is_older(&channels, "v1", "v2"));
+        assert!(!is_older(&channels, "v3", "v2"));
+        assert!(!is_older(&channels, "v2", "v2"));
+        assert!(!is_older(&channels, "nightly", "v2"));
+    }
+}

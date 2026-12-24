@@ -39,6 +39,7 @@ const GROUPS: &[&[(Key, Message)]] = &[
     collections::MESSAGES,
     remote::MESSAGES,
     screens::MESSAGES,
+    arrow_page::consent::MESSAGES,
     arrow_page::downloads::MESSAGES,
 ];
 

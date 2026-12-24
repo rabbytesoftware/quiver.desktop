@@ -1,7 +1,7 @@
 //! The Methods modal (inspect only): the five lifecycle actions, then the arrow's own methods.
 //! Port of `methods-panel.tsx`'s row building, with the two groups of the new design.
 
-use super::facts::{ArrowFacts, StepSpec};
+use crate::arrow_details::facts::{ArrowFacts, StepSpec};
 use crate::i18n::{en::arrow, Key};
 
 #[derive(Clone, PartialEq, Eq, Debug)]

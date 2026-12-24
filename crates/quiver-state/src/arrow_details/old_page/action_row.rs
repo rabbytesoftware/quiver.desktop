@@ -3,9 +3,9 @@
 //! row's end.
 
 use super::actions::{compute_actions, ArrowAction, ArrowActionKind, ArrowActionVariant};
-use super::facts::{ArrowFacts, StepSpec};
 use super::progress::{build_progress, verb_for, ProgressControl};
-use super::status::RunState;
+use crate::arrow_details::facts::{ArrowFacts, StepSpec};
+use crate::arrow_details::status::RunState;
 use crate::i18n::{en::arrow, en::design, Key};
 
 /// What the ⓘ of a button previews.
