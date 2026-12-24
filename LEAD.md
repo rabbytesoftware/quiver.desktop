@@ -62,3 +62,9 @@ The second review of 73618b74 is read; this is all of it. It found 15 too, and a
 20. To 15: `render` in settings_dialog/mod.rs returns a `Dialog` that was never opened when no section is left, while the modal still counts as open. That state may not exist: without a section Settings closes.
 21. quiver-state/src/listeners/last_returns.rs, `follow()`: loop, for, if is a third level that isn't a guard. Give the `for` a method of its own.
 Then FINISHED with the new hash.
+
+## 19:21Z
+From one review of 3e382953, which agrees with 14 to 21; the other is still being read. Three rare faults are left around 15 and 16:
+22. quiver-state/src/arrow_details/reading/identity.rs:48, `is_out_of_the_library` counts only `Ready`. After a failed read the status stays `Error` while the rows are kept and `removed` still takes rows away, so a removal elsewhere isn't noticed and a Save is accepted. Every status but `Loading` counts as known.
+23. views/starting/removing.rs, `withdraw_when_it_leaves` gives up for good when the library hasn't been read yet, so a question asked that early stays. Keep watching, remember that the arrow was there once it shows up, and end the question when it goes. `VariablesSection` has the same gap: `was_in_library` is set only when the shown arrow or its saved values change, not when the rows do (variables/mod.rs, `read_again`). One owner for this memory, for all three.
+24. A dependency that was installed in this session has a row only from a live frame. Any later read of the library asks for `user_installed=true`, and `apply_seed` takes the row away, so Settings closes, typed values go and its question ends, though it is still installed. It hasn't left while its detail says that it is installed. Test it with a reconnect.
