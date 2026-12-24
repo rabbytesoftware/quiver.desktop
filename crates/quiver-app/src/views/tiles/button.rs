@@ -17,7 +17,7 @@ pub(super) fn button(
     let (acts_on, app) = (model.target.clone(), app.clone());
     let id = format!("tile.{}.start", bare_namespace(&card.namespace));
     let action = TileAction::new(id, label, move |_, _, cx| match button.action() {
-        Some(kind) => starting::run(&app, &acts_on, kind, cx),
+        Some(action) => starting::act(&app, &acts_on, action, cx),
         None => app.update(cx, |model, cx| model.open_own_window(&acts_on, cx)),
     });
     let is_on_app_page = card.page_of.is_some();

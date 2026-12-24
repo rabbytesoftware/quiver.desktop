@@ -1,4 +1,3 @@
-use crate::domain::Outcome;
 use crate::i18n::{en::arrow, en::design, Key};
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum RunState {
@@ -119,36 +118,6 @@ pub fn compute_status(
     };
     ArrowStatus { label, glyph }
 }
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub enum ArrowProblem {
-    Detached,
-    Failed { detail: Option<String> },
-}
-
-#[derive(Clone, PartialEq, Eq, Debug, Default)]
-pub struct LastRunFacts {
-    pub method: String,
-    pub outcome: Outcome,
-    pub failed_step_error: Option<String>,
-    pub failed_step_output: Option<String>,
-}
-
-pub fn problem_message(
-    state: RunState,
-    last_return: Option<&LastRunFacts>,
-) -> Option<ArrowProblem> {
-    if state == RunState::Detached {
-        return Some(ArrowProblem::Detached);
-    }
-    let last = last_return?;
-    match last.outcome {
-        Outcome::Failed => Some(ArrowProblem::Failed {
-            detail: last.failed_step_error.clone(),
-        }),
-        Outcome::Success | Outcome::Cancelled | Outcome::Unknown => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -212,32 +181,5 @@ mod tests {
             label(RunState::Detached, true, false),
             design::STATUS_NEEDS_ATTENTION
         );
-    }
-
-    #[test]
-    fn problem_is_detached_or_a_failed_run() {
-        assert_eq!(
-            problem_message(RunState::Detached, None),
-            Some(ArrowProblem::Detached)
-        );
-        let failed = LastRunFacts {
-            outcome: Outcome::Failed,
-            failed_step_error: Some("exit 1".into()),
-            ..LastRunFacts::default()
-        };
-        assert_eq!(
-            problem_message(RunState::Ready, Some(&failed)),
-            Some(ArrowProblem::Failed {
-                detail: Some("exit 1".into())
-            })
-        );
-        for outcome in [Outcome::Success, Outcome::Cancelled, Outcome::Unknown] {
-            let ended = LastRunFacts {
-                outcome,
-                ..LastRunFacts::default()
-            };
-            assert_eq!(problem_message(RunState::Ready, Some(&ended)), None);
-        }
-        assert_eq!(problem_message(RunState::Ready, None), None);
     }
 }

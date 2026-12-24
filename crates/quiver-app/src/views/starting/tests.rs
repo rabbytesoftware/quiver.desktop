@@ -9,7 +9,7 @@ use crate::views::consent::{CONFIRM, CONSENT_MODAL};
 #[gpui::test]
 async fn a_start_that_needs_consent_asks_and_sends_nothing(cx: &mut TestAppContext) {
     let (app, core) = core_app(cx);
-    cx.update(|cx| run(&app, GAME, ArrowActionKind::Execute, cx));
+    cx.update(|cx| act(&app, GAME, Action::Start, cx));
     wait_for(&app, cx, |model| model.modals.is_open(CONSENT_MODAL)).await;
     assert_eq!(core.calls_to(Method::Post, START_GAME), 0);
     app.read_with(cx, |model, _| {
@@ -20,7 +20,7 @@ async fn a_start_that_needs_consent_asks_and_sends_nothing(cx: &mut TestAppConte
 #[gpui::test]
 async fn an_allowed_start_is_sent_and_waits_for_its_window(cx: &mut TestAppContext) {
     let (app, core) = core_app(cx);
-    cx.update(|cx| run(&app, GAME, ArrowActionKind::Execute, cx));
+    cx.update(|cx| act(&app, GAME, Action::Start, cx));
     wait_for(&app, cx, |model| model.modals.is_open(CONSENT_MODAL)).await;
     let shown = app.clone();
     let (_, window) = cx.add_window_view(move |_, _| ModalsOf(shown));
@@ -35,7 +35,7 @@ async fn an_allowed_start_is_sent_and_waits_for_its_window(cx: &mut TestAppConte
 #[gpui::test]
 async fn a_stop_is_sent_and_is_no_start_of_a_window(cx: &mut TestAppContext) {
     let (app, core) = core_app(cx);
-    cx.update(|cx| run(&app, GAME, ArrowActionKind::Stop, cx));
+    cx.update(|cx| act(&app, GAME, Action::Stop, cx));
     app.read_with(cx, |model, _| {
         assert_eq!(model.hosting, ArrowWindowsState::default());
     });

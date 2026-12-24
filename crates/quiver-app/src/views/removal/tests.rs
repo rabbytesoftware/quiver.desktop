@@ -1,5 +1,5 @@
 use gpui::{TestAppContext, VisualTestContext};
-use quiver_state::arrow_details::ArrowActionKind;
+use quiver_state::arrow_details::removal::Removal;
 use quiver_state::core_api::{FakeCoreApi, Method};
 
 use super::*;
@@ -14,12 +14,12 @@ const OTHER_HOST: &str = "studio";
 
 fn asking<'a>(
     rows: &[(&str, Option<&str>)],
-    kind: ArrowActionKind,
+    removal: Removal,
     cx: &'a mut TestAppContext,
 ) -> (Entity<AppModel>, FakeCoreApi, &'a mut VisualTestContext) {
     let (app, core) = core_app(cx);
     app.update(cx, |model, _| keep(model, rows));
-    cx.update(|cx| starting::run(&app, GAME, kind, cx));
+    cx.update(|cx| starting::remove(&app, GAME, removal, cx));
     let shown = app.clone();
     let (_, window) = cx.add_window_view(move |_, _| ModalsOf(shown));
     window.run_until_parked();
@@ -35,7 +35,7 @@ fn is_asking(
 
 #[gpui::test]
 async fn an_app_with_extensions_is_uninstalled_only_after_a_yes(cx: &mut TestAppContext) {
-    let (app, core, window) = asking(WITH_MAPS, ArrowActionKind::Uninstall, cx);
+    let (app, core, window) = asking(WITH_MAPS, Removal::Uninstall, cx);
     assert!(is_asking(&app, window));
     assert_eq!(core.calls(), []);
     press(window, CONFIRM);
@@ -47,7 +47,7 @@ async fn leaves_only_after_a_yes(
     rows: &[(&str, Option<&str>)],
     cx: &mut TestAppContext,
 ) {
-    let (app, core, window) = asking(rows, ArrowActionKind::RemoveFromLibrary, cx);
+    let (app, core, window) = asking(rows, Removal::RemoveFromLibrary, cx);
     is_not_installed(&core);
     assert!(is_asking(&app, window));
     assert_eq!(core.calls(), []);
@@ -68,7 +68,7 @@ async fn an_arrow_without_extensions_leaves_the_library_only_after_a_yes(cx: &mu
 
 #[gpui::test]
 fn cancel_uninstalls_nothing(cx: &mut TestAppContext) {
-    let (app, core, window) = asking(WITH_MAPS, ArrowActionKind::Uninstall, cx);
+    let (app, core, window) = asking(WITH_MAPS, Removal::Uninstall, cx);
     press(window, CANCEL);
     assert!(!is_asking(&app, window));
     assert_eq!(core.calls(), []);
@@ -76,7 +76,7 @@ fn cancel_uninstalls_nothing(cx: &mut TestAppContext) {
 
 #[gpui::test]
 async fn the_question_goes_away_with_the_host_it_was_asked_on(cx: &mut TestAppContext) {
-    let (app, core, window) = asking(WITH_MAPS, ArrowActionKind::Uninstall, cx);
+    let (app, core, window) = asking(WITH_MAPS, Removal::Uninstall, cx);
     app.read_with(window, |model, _| model.services.host.enter(OTHER_HOST));
     starting::testing::wait_for(&app, window, |model| !model.modals.is_open(REMOVAL_MODAL)).await;
     assert_eq!(core.calls(), []);

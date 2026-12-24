@@ -1,7 +1,7 @@
 use super::model::{TileInput, TileKind};
 use super::Interface;
 use crate::arrow_details::banner::Action;
-use crate::arrow_details::{ArrowActionKind, RunState};
+use crate::arrow_details::RunState;
 use crate::domain::is_quiver_own_component;
 use crate::downloads::CardJob;
 use crate::extensions::button_of;
@@ -32,12 +32,12 @@ impl CardButton {
         }
     }
 
-    pub fn action(self) -> Option<ArrowActionKind> {
+    pub fn action(self) -> Option<Action> {
         match self {
-            Self::Get | Self::Install => Some(ArrowActionKind::Install),
-            Self::Update => Some(ArrowActionKind::Update),
-            Self::Start => Some(ArrowActionKind::Execute),
-            Self::Stop => Some(ArrowActionKind::Stop),
+            Self::Get | Self::Install => Some(Action::Install),
+            Self::Update => Some(Action::Update),
+            Self::Start => Some(Action::Start),
+            Self::Stop => Some(Action::Stop),
             Self::Open => None,
         }
     }
@@ -61,10 +61,10 @@ impl CardButton {
         self,
         job: Option<CardJob>,
     ) -> bool {
-        let (Some(job), Some(kind)) = (job, self.action()) else {
+        let (Some(job), Some(action)) = (job, self.action()) else {
             return true;
         };
-        job.allows(kind)
+        job.allows(&action)
     }
 
     fn on_app_page(

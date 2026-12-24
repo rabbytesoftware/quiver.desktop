@@ -145,7 +145,7 @@ fn own_window(cx: &mut TestAppContext) -> Option<AnyWindowHandle> {
 #[gpui::test]
 async fn an_allowed_start_opens_the_window_once_the_interface_answers(cx: &mut TestAppContext) {
     let setup = Setup::new(cx);
-    cx.update(|cx| starting::run(&setup.app, GAME, ArrowActionKind::Execute, cx));
+    cx.update(|cx| starting::act(&setup.app, GAME, Action::Start, cx));
     wait_for(&setup.app, cx, |model| model.modals.is_open(CONSENT_MODAL)).await;
     let shown = setup.app.clone();
     let (_, window) = cx.add_window_view(move |_, _| ModalsOf(shown));

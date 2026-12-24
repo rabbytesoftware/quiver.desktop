@@ -2,6 +2,7 @@ use gpui::prelude::*;
 use gpui::{div, AnyElement, Context, Div};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::StartRequest;
+use quiver_state::arrow_details::removal::Removal;
 use quiver_state::arrow_details::settings_dialog::ExtensionLine;
 use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
 use quiver_state::i18n::Translator;
@@ -45,7 +46,13 @@ impl SettingsDialog {
             .drawn(id, tr.t(keys::UNINSTALL), None)
             .on_click(cx.listener(move |dialog, _, _, cx| {
                 let app = dialog.arrow.read(cx).app().clone();
-                starting::uninstall_from(&app, &namespace, AskedFrom::Modal(SETTINGS), cx);
+                starting::remove_from(
+                    &app,
+                    &namespace,
+                    Removal::Uninstall,
+                    AskedFrom::Modal(SETTINGS),
+                    cx,
+                );
             }))
             .into_any_element()
     }

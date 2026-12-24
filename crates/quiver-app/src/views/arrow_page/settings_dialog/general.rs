@@ -2,7 +2,6 @@ use gpui::prelude::*;
 use gpui::{div, App, Div};
 use quiver_state::arrow_details::removal::Removal;
 use quiver_state::arrow_details::settings_dialog::Management;
-use quiver_state::arrow_details::ArrowActionKind;
 use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
 use quiver_state::i18n::{Params, Translator};
 use quiver_ui::{IconName, Palette};
@@ -35,12 +34,8 @@ impl SettingsDialog {
             return;
         };
         let (app, namespace) = (arrow.app().clone(), detail.namespace.clone());
-        let kind = match removal {
-            Removal::Uninstall => ArrowActionKind::Uninstall,
-            Removal::RemoveFromLibrary => ArrowActionKind::RemoveFromLibrary,
-        };
         super::close(&app, cx);
-        starting::run(&app, &namespace, kind, cx);
+        starting::remove(&app, &namespace, removal, cx);
     }
 
     fn ask_again(

@@ -11,7 +11,6 @@ use gpui::{App, Context, Entity};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::{StartAnswer, StartRequest};
 use quiver_state::arrow_details::removal::Removal;
-use quiver_state::arrow_details::ArrowActionKind;
 
 use crate::bridge::spawn_action;
 use crate::model::AppModel;
@@ -19,39 +18,26 @@ use crate::model::AppModel;
 pub use answers::answered;
 pub use asked::Asked;
 pub use asked_from::AskedFrom;
+pub use removing::remove_from;
 
-pub fn run(
+pub fn act(
     app: &Entity<AppModel>,
     namespace: &str,
-    kind: ArrowActionKind,
+    action: Action,
     cx: &mut App,
 ) {
-    let remove = |removal, cx: &mut App| {
-        let from = AskedFrom::page_of(app.read(cx));
-        removing::remove(app, namespace, removal, from, cx);
-    };
-    let action = match kind {
-        ArrowActionKind::Uninstall => return remove(Removal::Uninstall, cx),
-        ArrowActionKind::RemoveFromLibrary => return remove(Removal::RemoveFromLibrary, cx),
-        ArrowActionKind::AddToLibrary => Action::AddToLibrary,
-        ArrowActionKind::Install => Action::Install,
-        ArrowActionKind::Reinstall => Action::Reinstall,
-        ArrowActionKind::Update => Action::Update,
-        ArrowActionKind::Execute => Action::Start,
-        ArrowActionKind::Stop => Action::Stop,
-        ArrowActionKind::Restart => Action::Restart,
-    };
     let host = app.read(cx).services.host.id();
     start(app, StartRequest::new(&host, namespace, action), cx);
 }
 
-pub fn uninstall_from(
+pub fn remove(
     app: &Entity<AppModel>,
     namespace: &str,
-    from: AskedFrom,
+    removal: Removal,
     cx: &mut App,
 ) {
-    removing::remove(app, namespace, Removal::Uninstall, from, cx);
+    let from = AskedFrom::page_of(app.read(cx));
+    remove_from(app, namespace, removal, from, cx);
 }
 
 pub fn start(

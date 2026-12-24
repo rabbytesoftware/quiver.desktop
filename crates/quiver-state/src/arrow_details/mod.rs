@@ -1,11 +1,8 @@
 pub mod banner;
-pub mod facts;
-pub mod from_detail;
 pub mod inference;
 pub mod inspect;
 pub mod invoke;
 pub mod live;
-pub mod old_page;
 pub mod page;
 pub mod platform;
 pub mod reading;
@@ -20,9 +17,5 @@ pub mod usage;
 pub mod variable_form;
 pub mod version;
 
-pub use facts::{ArrowFacts, LifecycleFacts, StepSpec};
-pub use from_detail::{facts_from_detail, last_run_facts};
-pub use old_page::actions;
-pub use old_page::actions::{compute_actions, ArrowActionKind};
-pub use status::{compute_status, ArrowProblem, ArrowStatus, RunState, StatusGlyph};
+pub use status::{compute_status, ArrowStatus, RunState, StatusGlyph};
 pub use version::{channel, release_variables};

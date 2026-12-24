@@ -98,7 +98,7 @@ impl Removal {
     }
 }
 
-pub(super) fn remove(
+pub fn remove_from(
     app: &Entity<AppModel>,
     namespace: &str,
     kind: Kind,
@@ -122,12 +122,11 @@ pub(super) fn remove(
 #[cfg(test)]
 mod tests {
     use gpui::TestAppContext;
-    use quiver_state::arrow_details::ArrowActionKind;
     use quiver_state::core_api::Method;
 
     use super::*;
     use crate::model::Route;
-    use crate::views::starting::run;
+    use crate::views::starting::remove;
     use crate::views::starting::testing::{
         core_app, is_not_installed, wait_for, GAME, GAME_PATH, UNINSTALL_GAME,
     };
@@ -135,7 +134,7 @@ mod tests {
     #[gpui::test]
     async fn uninstalling_is_sent_for_an_arrow_without_extensions(cx: &mut TestAppContext) {
         let (app, core) = core_app(cx);
-        cx.update(|cx| run(&app, GAME, ArrowActionKind::Uninstall, cx));
+        cx.update(|cx| remove(&app, GAME, Kind::Uninstall, cx));
         core.wait_call(Method::Post, UNINSTALL_GAME).await;
     }
 
