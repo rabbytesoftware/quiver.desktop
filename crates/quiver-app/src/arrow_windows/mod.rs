@@ -5,6 +5,7 @@ mod own_window;
 mod telling;
 #[cfg(test)]
 mod testing;
+mod unsaved_file;
 mod unsaved_files;
 mod window_header;
 
@@ -122,8 +123,7 @@ impl OwnWindows {
             WindowEvent::Failed { namespace } => Self::failed(&namespace, cx),
             WindowEvent::Closed { namespace } => Self::closed_itself(&namespace, cx),
             WindowEvent::NotSaved { namespace, name } => {
-                let line_of = cx.global::<Self>().deps.not_saved_line.clone();
-                Self::not_saved(&namespace, line_of(name.as_deref(), cx), cx);
+                Self::not_saved(&namespace, name, cx);
             }
         }
     }
@@ -439,7 +439,7 @@ mod tests {
         assert_eq!(setup.seen.take(), told);
         assert_eq!(alert.notice(), None);
 
-        cx.update(|cx| OwnWindows::not_saved(DOOM, "c.txt".to_owned(), cx));
+        cx.update(|cx| OwnWindows::not_saved(DOOM, Some("c.txt".to_owned()), cx));
         assert_eq!(setup.seen.take(), ["not saved c.txt"]);
     }
 

@@ -261,13 +261,11 @@ async fn a_file_a_page_could_not_save_is_told_in_its_window(cx: &mut TestAppCont
     assert_eq!(setup.app.read_with(cx, |model, _| model.toast()), None);
 
     cx.update(|cx| OwnWindows::close(cx, GAME));
-    cx.update(|cx| {
-        let line = not_saved_line(&setup.app, None, cx);
-        OwnWindows::not_saved(GAME, line, cx);
-    });
+    cx.update(|cx| OwnWindows::not_saved(GAME, None, cx));
     for line in ["Couldn't save a.txt", "Couldn't save a file"] {
         let toast = setup.app.read_with(cx, |model, _| model.toast());
         assert_eq!(toast, Some((ToastKind::Error, line.into())));
+        setup.app.update(cx, |model, cx| model.toast_is_shown(cx));
         cx.executor().advance_clock(A_TOAST);
         cx.run_until_parked();
     }
