@@ -128,24 +128,12 @@ impl TileArt {
             .child(Photo::new(url).radius(Radius::BADGE).stand_in(stand_in))
     }
 
-    fn drawn(
+    fn ground(
         &self,
         mode: Mode,
     ) -> Div {
         let ghost_ink = white().opacity(GHOST_OPACITY);
         let ghost = art_text::letter(self.letter.clone(), GHOST_TEXT, GHOST_TRACKING, ghost_ink);
-        let owner = (!self.owner.is_empty()).then(|| art_text::owner(&self.owner));
-        let line = self.source.clone().map(art_text::source).or(owner);
-        let foot = div()
-            .absolute()
-            .left(px(MARGIN))
-            .right(px(MARGIN))
-            .bottom(px(FOOT_BOTTOM))
-            .flex()
-            .flex_col()
-            .gap(px(FOOT_GAP))
-            .child(art_text::title(self.name.clone(), TITLE))
-            .children(line);
         filling()
             .debug_selector(|| "tile-drawn".into())
             .overflow_hidden()
@@ -159,7 +147,22 @@ impl TileArt {
                     .child(ghost),
             )
             .child(self.mark())
-            .child(foot)
+    }
+
+    fn drawn_title(&self) -> Div {
+        let owner = (!self.owner.is_empty()).then(|| art_text::owner(&self.owner));
+        let line = self.source.clone().map(art_text::source).or(owner);
+        div()
+            .debug_selector(|| "tile-drawn-title".into())
+            .absolute()
+            .left(px(MARGIN))
+            .right(px(MARGIN))
+            .bottom(px(FOOT_BOTTOM))
+            .flex()
+            .flex_col()
+            .gap(px(FOOT_GAP))
+            .child(art_text::title(self.name.clone(), TITLE))
+            .children(line)
     }
 
     fn banner_title(&self) -> impl IntoElement {
@@ -168,6 +171,7 @@ impl TileArt {
             None => (SHADE, 1.0),
         };
         div()
+            .debug_selector(|| "tile-banner-title".into())
             .absolute()
             .left_0()
             .right_0()
@@ -194,13 +198,13 @@ impl RenderOnce for TileArt {
         _: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let drawn = self.drawn(cx.quiver().mode);
+        let ground = self.ground(cx.quiver().mode);
         let Some(url) = self.banner.clone() else {
-            return drawn;
+            return ground.child(self.drawn_title());
         };
         filling()
             .overflow_hidden()
-            .child(Photo::new(url).stand_in(drawn))
+            .child(Photo::new(url).stand_in(ground))
             .child(self.banner_title())
     }
 }
