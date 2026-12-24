@@ -1,4 +1,6 @@
+use std::cell::Cell;
 use std::path::Path;
+use std::rc::Rc;
 use std::time::Instant;
 
 use webview2_com::Microsoft::Web::WebView2::Win32::{
@@ -66,19 +68,24 @@ fn follow(
 ) -> Result<()> {
     unsafe { args.SetResultFilePath(&HSTRING::from(written)) }?;
     let (written, downloads) = (written.to_owned(), downloads.clone());
+    let listener = Rc::new(Cell::new(0));
+    let own = Rc::clone(&listener);
     let handler = StateChangedEventHandler::create(Box::new(move |download, _| {
         download.map_or(Ok(()), |download| {
-            tell_its_end(&download, &written, &downloads)
+            hear_a_change(&download, &written, &downloads, own.get())
         })
     }));
     let mut token = 0;
-    unsafe { download.add_StateChanged(&handler, &mut token) }
+    unsafe { download.add_StateChanged(&handler, &mut token) }?;
+    listener.set(token);
+    Ok(())
 }
 
-fn tell_its_end(
+fn hear_a_change(
     download: &ICoreWebView2DownloadOperation,
     written: &Path,
     downloads: &PageDownloads,
+    listener: i64,
 ) -> Result<()> {
     let mut state = COREWEBVIEW2_DOWNLOAD_STATE::default();
     let mut reason = COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON::default();
@@ -96,15 +103,27 @@ fn tell_its_end(
         return Ok(());
     }
     let is_whole = state == COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED;
-    if !is_whole {
-        log::warn!("WebView2 gave up a download: {reason:?}");
-    }
     downloads.has_ended(&EndedDownload {
         from: address_of(download)?,
         written: Some(written.to_owned()),
         is_whole,
     });
+    if !is_whole {
+        log::warn!("WebView2 gave up a download: {reason:?}");
+        cancel_for_good(download, listener);
+    }
     Ok(())
+}
+
+fn cancel_for_good(
+    download: &ICoreWebView2DownloadOperation,
+    listener: i64,
+) {
+    let unheard = unsafe { download.remove_StateChanged(listener) };
+    let cancelled = unheard.and_then(|()| unsafe { download.Cancel() });
+    if let Err(error) = cancelled {
+        log::warn!("a download that failed can still be resumed: {error}");
+    }
 }
 
 fn address_of(download: &ICoreWebView2DownloadOperation) -> Result<String> {
