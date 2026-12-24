@@ -20,7 +20,7 @@ async fn a_remote_connection_becoming_ready_is_never_announced() {
     knows(&h.manager, "home-lab");
     let handle = h
         .manager
-        .switch_to(async {
+        .switch_to("home-lab", async {
             Ok(StubConnection::boxed_of_kind(
                 "home-lab",
                 ConnectionKind::Remote,
@@ -52,7 +52,7 @@ async fn the_local_connection_becoming_ready_is_announced_over_its_own_transport
 
     let handle = h
         .manager
-        .switch_to(async { Ok(local) })
+        .switch_to("local", async { Ok(local) })
         .await
         .expect("the switch must succeed")
         .expect("a ready local connection must start an announce");
@@ -72,15 +72,15 @@ async fn a_local_connection_that_did_not_become_ready_is_not_announced() {
 
     let handle = h
         .manager
-        .switch_to(async { Ok(StubConnection::boxed_that_starts(CoreStatus::Disconnected)) })
+        .switch_to("local", async {
+            Ok(StubConnection::boxed_that_starts(CoreStatus::Disconnected))
+        })
         .await
         .expect("the switch must succeed");
 
     assert!(handle.is_none());
 }
 
-/// The startup path announces too: the local connection is active from the
-/// first moment, and becomes ready under `start`.
 #[tokio::test]
 async fn starting_the_local_connection_announces_it() {
     let (hook, mut announced) = recorder();

@@ -1,6 +1,6 @@
 use std::sync::{Mutex, PoisonError};
 
-use super::MenuEntry;
+use quiver_ui::MenuLine;
 
 const SEPARATOR: &str = "-";
 
@@ -24,11 +24,14 @@ pub fn record() -> MenuRecord {
         .clone()
 }
 
-pub(super) fn opened(entries: &[MenuEntry]) {
+pub(super) fn opened(lines: &[MenuLine]) {
     let mut record = RECORD.lock().unwrap_or_else(PoisonError::into_inner);
     record.shown += 1;
     record.open = true;
-    record.items = entries.iter().map(label_of).collect();
+    record.items = MenuLine::read_down(lines)
+        .into_iter()
+        .map(label_of)
+        .collect();
     crate::e2e_bridge::signal(&format!("menu.native.open.{}", record.shown));
 }
 
@@ -38,24 +41,12 @@ pub(super) fn closed() {
     crate::e2e_bridge::signal(&format!("menu.native.closed.{}", record.shown));
 }
 
-fn label_of(entry: &MenuEntry) -> String {
-    match entry {
-        MenuEntry::Item(label) | MenuEntry::Checked(label) => label.clone(),
-        MenuEntry::Separator => SEPARATOR.to_owned(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_record_names_every_entry_as_the_menu_shows_it() {
-        let entries = [
-            MenuEntry::Item("Open".into()),
-            MenuEntry::Separator,
-            MenuEntry::Checked("Dark".into()),
-        ];
-        assert_eq!(entries.each_ref().map(label_of), ["Open", "-", "Dark"]);
+fn label_of(line: &MenuLine) -> String {
+    match line {
+        MenuLine::Heading(label)
+        | MenuLine::Item(label)
+        | MenuLine::Checked(label)
+        | MenuLine::Submenu(label, _) => label.to_string(),
+        MenuLine::Separator => SEPARATOR.to_owned(),
     }
 }

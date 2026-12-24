@@ -2,10 +2,12 @@
 
 mod button;
 mod dialog_title;
+mod hosts;
 mod input;
 mod measures;
 mod modals;
 mod number_field;
+mod one_line_fields;
 mod photo;
 mod presses;
 mod rows_and_words;
@@ -16,6 +18,7 @@ mod slider;
 mod switch;
 mod tabs;
 mod tiles;
+mod tooltip;
 
 use gpui::{AppContext, Entity, TestAppContext, VisualTestContext};
 use gpui_component::Root;

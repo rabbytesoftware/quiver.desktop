@@ -3,11 +3,12 @@ use gpui::{
     div, font, px, App, Div, ElementId, Entity, Font, FontWeight, Hsla, Pixels, Stateful,
     StyleRefinement, TextRun, Window,
 };
-use gpui_component::input::{Copy as CopyText, Cut as CutText, Input as Editor};
+use gpui_component::input::{Copy as CopyText, Cut as CutText, Input as Editor, SelectAll};
 pub use gpui_component::input::{InputEvent, InputState};
 use quiver_theme::{FontFamily, Radius};
 
 use crate::fields::input_look::InputLook;
+use crate::fields::one_line::one_line;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::keyed_container_focus;
 use crate::style::palette::Palette;
@@ -118,8 +119,7 @@ impl RenderOnce for Input {
         let within = keyed_container_focus(&self.id, window, cx);
         let (line, editor) = (self.line(&palette), self.editor());
         let selector = self.id.to_string();
-        let field = div()
-            .id(self.id)
+        let field = one_line(div().id(self.id))
             .debug_selector(move || selector)
             .track_focus(&within)
             .flex()
@@ -194,4 +194,11 @@ fn against_the_right(
                 .h_full()
                 .child(editor),
         )
+}
+
+pub fn select_focused_text(
+    window: &mut Window,
+    cx: &mut App,
+) {
+    window.dispatch_action(Box::new(SelectAll), cx);
 }

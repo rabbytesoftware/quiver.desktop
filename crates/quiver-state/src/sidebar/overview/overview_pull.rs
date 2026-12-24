@@ -5,7 +5,6 @@ use crate::settings::RemoteControl;
 use super::{ListRest, Overview, PullStep, WheelPhase, WheelSample};
 
 const TRAVEL: f64 = 190.0;
-const NEW_GESTURE_AFTER: Duration = Duration::from_millis(280);
 const DIP_SHARE: f64 = 0.22;
 const DEEPEST_DIP: f64 = 34.0;
 
@@ -27,7 +26,7 @@ impl OverviewPull {
         if !remote.is_on() {
             return PullStep::Rest;
         }
-        if self.starts_with(&sample) {
+        if sample.starts_after(self.last_at) {
             self.travelled = 0.0;
             self.armed = match overview {
                 Overview::Closed => list.is_at_top(),
@@ -44,14 +43,8 @@ impl OverviewPull {
         self.travel(sample.down, overview)
     }
 
-    fn starts_with(
-        &self,
-        sample: &WheelSample,
-    ) -> bool {
-        let rested = self
-            .last_at
-            .is_none_or(|last| sample.at.saturating_sub(last) > NEW_GESTURE_AFTER);
-        sample.phase == WheelPhase::Began || rested
+    pub fn rested(&mut self) {
+        self.travelled = 0.0;
     }
 
     fn travel(
@@ -155,6 +148,22 @@ mod tests {
                 PullStep::Rest,
             ]
         );
+    }
+
+    #[test]
+    fn a_pull_that_rests_starts_over() {
+        let mut pull = OverviewPull::default();
+        let feed = |pull: &mut OverviewPull, at| {
+            pull.feed(
+                sample(100.0, at),
+                AT_TOP,
+                Overview::Closed,
+                RemoteControl::On,
+            )
+        };
+        feed(&mut pull, 0);
+        pull.rested();
+        assert_eq!(feed(&mut pull, 200), PullStep::Dip(22.0));
     }
 
     #[test]

@@ -43,7 +43,6 @@ pub const REMOVE_DESCRIPTION: Key = Key::new("remote.remove.description");
 pub const REMOVE_ACTIVE_WARNING: Key = Key::new("remote.remove.activeWarning");
 pub const REMOVE_CANCEL: Key = Key::new("remote.remove.cancel");
 pub const REMOVE_SUBMIT: Key = Key::new("remote.remove.submit");
-pub const TOAST_CONNECTED: Key = Key::new("remote.toast.connected");
 pub const TOAST_DISCONNECTED: Key = Key::new("remote.toast.disconnected");
 pub const TOAST_ADDED: Key = Key::new("remote.toast.added");
 pub const TOAST_RENAMED: Key = Key::new("remote.toast.renamed");
@@ -52,14 +51,6 @@ pub const TOAST_CONNECT_FAILED: Key = Key::new("remote.toast.connectFailed");
 pub const TOAST_ADD_FAILED: Key = Key::new("remote.toast.addFailed");
 pub const TOAST_RENAME_FAILED: Key = Key::new("remote.toast.renameFailed");
 pub const TOAST_REMOVE_FAILED: Key = Key::new("remote.toast.removeFailed");
-pub const SWITCHER_LABEL: Key = Key::new("remote.switcher.label");
-pub const COMMAND_PLACEHOLDER: Key = Key::new("remote.command.placeholder");
-pub const COMMAND_GROUP_LABEL: Key = Key::new("remote.command.groupLabel");
-pub const COMMAND_CURRENT: Key = Key::new("remote.command.current");
-pub const COMMAND_EMPTY: Key = Key::new("remote.command.empty");
-pub const COMMAND_NAVIGATE: Key = Key::new("remote.command.navigate");
-pub const COMMAND_SELECT: Key = Key::new("remote.command.select");
-pub const COMMAND_CLOSE: Key = Key::new("remote.command.close");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (TITLE, Message::Text("Remote Control")),
@@ -105,7 +96,6 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (REMOVE_ACTIVE_WARNING, Message::Text("This is your current connection — removing it switches you back to Local.")),
     (REMOVE_CANCEL, Message::Text("Cancel")),
     (REMOVE_SUBMIT, Message::Text("Remove")),
-    (TOAST_CONNECTED, Message::Text("Connected to {name}")),
     (TOAST_DISCONNECTED, Message::Text("Couldn't reach {name}")),
     (TOAST_ADDED, Message::Text("Added {name}")),
     (TOAST_RENAMED, Message::Text("Renamed to {name}")),
@@ -114,12 +104,4 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (TOAST_ADD_FAILED, Message::Text("Couldn't add {name}")),
     (TOAST_RENAME_FAILED, Message::Text("Couldn't rename to {name}")),
     (TOAST_REMOVE_FAILED, Message::Text("Couldn't remove {name}")),
-    (SWITCHER_LABEL, Message::Text("Switch connection")),
-    (COMMAND_PLACEHOLDER, Message::Text("Switch connection…")),
-    (COMMAND_GROUP_LABEL, Message::Text("Connections")),
-    (COMMAND_CURRENT, Message::Text("Current")),
-    (COMMAND_EMPTY, Message::Text("No connections match \"{query}\".")),
-    (COMMAND_NAVIGATE, Message::Text("Navigate")),
-    (COMMAND_SELECT, Message::Text("Select")),
-    (COMMAND_CLOSE, Message::Text("Close")),
 ];

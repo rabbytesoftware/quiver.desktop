@@ -34,6 +34,15 @@ impl Pressable {
         cx: &mut App,
     ) -> (Stateful<Div>, Option<Div>) {
         let focus = keyed_focus(&self.id, window, cx);
+        self.apart_through(&focus, window, cx)
+    }
+
+    pub(crate) fn apart_through(
+        self,
+        focus: &FocusHandle,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (Stateful<Div>, Option<Div>) {
         let (key, selector) = (self.id.clone(), self.id.to_string());
         let element = div()
             .id(self.id)
@@ -47,7 +56,7 @@ impl Pressable {
             let revealed = revealed(&key, window, cx);
             self.ring.element().child(revealed)
         });
-        let element = reachable(element, &focus).when_some(self.on_click, |element, act| {
+        let element = reachable(element, focus).when_some(self.on_click, |element, act| {
             element.on_click(move |event, window, cx| act(event, window, cx))
         });
         (element, ring)

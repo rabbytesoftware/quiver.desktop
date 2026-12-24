@@ -490,12 +490,14 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - A look makes no handshakes to find a bad certificate, as a start does: it runs again and again.
 - When the local Core comes back, Quiver enters itself in its catalog again. A remote never gets that. A local Core that
   died isn't started by the watch.
-- A switch says Starting, then which connection is active, then how it went. When the new connection can't be put in
-  place, the old one stays, its status is told again and its watch goes on.
+- A switch says nothing until the new connection is put in place: the old one works until then, and its status is its
+  own. Then it says Starting, which connection is active, and how it went. When the new connection can't be put in
+  place, the old one stays, its status is told again and its watch goes on. A lost host that is connected anew says
+  Starting from the beginning, because there is nothing left to keep.
 - Every start holds `switching`, and no lock on the active connection is held for writing across a long wait: tokio's
-  `RwLock` is fair, so one waiting writer would stop every request. `shutdown` doesn't wait for `switching`, or quitting
-  would wait for a switch to a computer that doesn't answer. It ends the watch first, so the Core that is shut down
-  isn't reported as lost.
+  `RwLock` is fair, so one waiting writer would stop every request. `shutdown` drops what is wished for before it takes
+  `switching`, so quitting never waits for a computer that doesn't answer. It ends the watch before the connection, so
+  the Core that is shut down isn't reported as lost.
 - The ticks are handed in. Tests send them by hand, read how long each wait would have been and wait for nothing.
 - `Ready` is said after the streams were opened, so it can be late. `streams.rs` counts the statuses that came since, and
   a late `Ready` is dropped. That is a count of its own. The generation of the streams doesn't change on `Disconnected`,
@@ -564,3 +566,62 @@ actions before the editor gets them.
 A waiting or loading update does not touch what runs, so Restart stays in the menu of a running arrow until the job
 runs its steps. An arrow that came with another and is not in the library is started and updated like one that is: it
 is installed, so Install is not offered, and Add to library is.
+
+## 2026-12-24 — What an arrow offers
+
+`Offer::of` in `quiver-state` says what an arrow offers now, for its card, its row in the sidebar and its page. A menu
+asks Core for the arrow when it opens and waits at most 2 seconds. Without an answer it is made from the row, which
+knows the state but not the methods, so the menu is shorter and never wrong.
+
+A menu belongs to the host it was opened on. It isn't shown when the host changed while it was read, and a pick after
+that does nothing, because the same arrow can be on both hosts. What is about the sidebar itself, such as hiding it, works
+all the same.
+
+The arrow's page, the large cards on Home and the main button of a card don't ask `Offer` yet. They keep their own rules
+until the new page of an arrow joins.
+
+## 2026-12-24 — Keys while nothing has the focus
+
+GPUI sends a key to what has the focus, or else to the outermost element, which is outside `Root`. So `Root` never heard
+Tab before the first click, or after what had the focus was gone. `menu/bindings.rs` binds Tab and Shift-Tab for that
+case. A binding without a context counts as the deepest one, so it also acts where `Root`'s own would. Both do the same.
+
+In an arrow's own window Tab belongs to the page: there it gives the page the keyboard, whatever of Quiver has the focus.
+When what had the focus is gone, that window takes it back itself, or the key would go to Quiver's buttons.
+
+GPUI takes a window out of its list while it handles a key. A command that asked for its window there got none, so Close
+and Minimise did nothing. `in_active_window` now runs them right after the key.
+
+## 2026-12-24 — The newest wish for a host wins
+
+`ConnectionManager` holds one wish at a time (`manager/wishes.rs`). A switch asks for a host, prepares the connection
+beside the old one and puts it in place at the end. A newer wish drops an older one until then:
+
+- A switch that is dropped answers `Superseded`, which nobody is told. The same host twice is one switch.
+- Going back to the host in place only drops the pending switch. If that host is lost, it is connected anew.
+- Removing the remote that is being switched to drops the switch as well. A new name is taken over at the end.
+- A dropped start is always followed by `teardown`. Dropping the future alone would leave the Core that it started.
+- What a dropped switch learnt about an address is kept: that a server moved to https is saved when it is learnt.
+- A lost local Core is started again in its own connection. A second connection to the same socket would be shut down
+  together with the first one.
+- The first start isn't dropped by a switch, only by quitting. A switch that comes meanwhile waits for it.
+- The streams of the old connection are closed before it is torn down. A reader that saw its Core end would announce a
+  lost stream, and the page would connect again.
+
+## 2026-12-24 — Which host the sidebar shows
+
+`HostCrossing` in `quiver-state` is the only one that knows which host is shown, which one is asked for and which list
+slides. The host rail, the Remote page and a swipe all ask `AppModel::go_to_host`.
+
+- A host is shown when it is chosen, not when it answers, with the folders and arrows saved for it. No state is shown
+  before its Core says one, and nothing in the list can be pressed: a click would act on the host that is still in use.
+- A host that can't be reached is still the one in use, as after a restart. Only a switch that was refused goes back.
+- An answer to an older choice is silent. Success is never announced, because the list is there to see.
+- `HostLists` picks the list: the live one for the host in use, else the saved tree over the saved rows.
+
+## 2026-12-24 — Where a menu opens
+
+A menu opens at the pointer, or under what has the focus when a key asked for it. GPUI gives a key no place, so
+`OpenerBounds` keeps the bounds that were painted last. On macOS and Windows `muda` turns them into a place on the
+screen. On Linux GTK wants pixels of the whole screen divided by its own scale, which is a whole number, while GPUI's
+scale needn't be.

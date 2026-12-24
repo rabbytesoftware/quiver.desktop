@@ -1,3 +1,6 @@
+mod crossing_slide;
+mod crossing_stage;
+mod host_crossing;
 mod host_slide;
 mod host_swipe;
 mod host_tab;
@@ -5,6 +8,8 @@ mod list_rest;
 mod overview_event;
 mod overview_pull;
 mod pull_step;
+mod swipe_step;
+mod switch_answer;
 mod wheel_phase;
 mod wheel_sample;
 
@@ -12,6 +17,9 @@ use crate::connection::ConnectionState;
 use crate::domain::ConnectionStatus;
 use crate::settings::RemoteControl;
 
+pub use crossing_slide::CrossingSlide;
+pub use crossing_stage::CrossingStage;
+pub use host_crossing::HostCrossing;
 pub use host_slide::HostSlide;
 pub use host_swipe::HostSwipe;
 pub use host_tab::HostTab;
@@ -19,8 +27,10 @@ pub use list_rest::ListRest;
 pub use overview_event::OverviewEvent;
 pub use overview_pull::OverviewPull;
 pub use pull_step::PullStep;
+pub use swipe_step::SwipeStep;
+pub use switch_answer::SwitchAnswer;
 pub use wheel_phase::WheelPhase;
-pub use wheel_sample::WheelSample;
+pub use wheel_sample::{WheelSample, WHEEL_RESTS_AFTER};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Overview {
@@ -64,12 +74,17 @@ impl Overview {
 
 pub fn host_tabs(
     connections: &ConnectionState,
+    crossing: &HostCrossing,
     status: ConnectionStatus,
     remote: RemoteControl,
 ) -> Vec<HostTab> {
     if !remote.is_on() {
         return Vec::new();
     }
+    let (shown, status) = match crossing.is_under_way() {
+        true => (crossing.shown(), ConnectionStatus::Starting),
+        false => (connections.active_id.as_str(), status),
+    };
     connections
         .connections
         .iter()
@@ -77,7 +92,7 @@ pub fn host_tabs(
             id: connection.id.clone(),
             name: connection.name.clone(),
             kind: connection.kind,
-            status: (connection.id == connections.active_id).then_some(status),
+            status: (connection.id == shown).then_some(status),
         })
         .collect()
 }
@@ -131,9 +146,12 @@ mod tests {
             kind,
             status,
         };
-        let shown = |remote| host_tabs(&connections, ConnectionStatus::Ready, remote);
+        let mut crossing = HostCrossing::on("lab");
+        let shown = |crossing: &HostCrossing, remote| {
+            host_tabs(&connections, crossing, ConnectionStatus::Ready, remote)
+        };
         assert_eq!(
-            shown(RemoteControl::On),
+            shown(&crossing, RemoteControl::On),
             [
                 tab("local", "Local", ConnectionKind::Local, None),
                 tab(
@@ -144,6 +162,12 @@ mod tests {
                 ),
             ]
         );
-        assert_eq!(shown(RemoteControl::Off), []);
+        assert_eq!(shown(&crossing, RemoteControl::Off), []);
+        assert!(crossing.chosen("local", ConnectionStatus::Ready).is_some());
+        let marked: Vec<_> = shown(&crossing, RemoteControl::On)
+            .into_iter()
+            .map(|tab| tab.status)
+            .collect();
+        assert_eq!(marked, [Some(ConnectionStatus::Starting), None]);
     }
 }

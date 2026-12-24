@@ -1,0 +1,316 @@
+use std::sync::Arc;
+
+use gpui::{Context, Entity};
+use quiver_state::connection::ConnectionState;
+use quiver_state::domain::ConnectionStatus;
+use quiver_state::remote::flows::connect;
+use quiver_state::remote::{toast_for, ConnectionOutcome};
+use quiver_state::sidebar::{HostCrossing, SwitchAnswer};
+use quiver_ui::ToastKind;
+
+use super::AppModel;
+use crate::bridge::{follow_store, spawn_action};
+
+pub(super) fn crossing_on(connections: &ConnectionState) -> HostCrossing {
+    match connections.connections.is_empty() {
+        true => HostCrossing::default(),
+        false => HostCrossing::on(&connections.active_id),
+    }
+}
+
+pub(super) fn follow_connections(
+    model: &Entity<AppModel>,
+    cx: &mut gpui::App,
+) {
+    model.update(cx, |model, cx| {
+        let connections = model.services.connections.clone();
+        follow_store(cx, connections.store(), |model, _| {
+            model.follow_active_host();
+        });
+    });
+}
+
+impl AppModel {
+    pub fn go_to_host(
+        &mut self,
+        host: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(name) = self.name_of_host(host) else {
+            return log::debug!("{host} is no longer among the hosts");
+        };
+        let status = self.services.status.status();
+        let asked = self.crossing.update(|hosts| hosts.chosen(host, status));
+        if let Some(host) = asked {
+            self.connect_to(host, name, cx);
+        }
+    }
+
+    pub fn retry_host(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        if self.services.status.status() != ConnectionStatus::Disconnected {
+            return self.services.arrows.refresh_catalog();
+        }
+        let host = self.crossing.read(|hosts| hosts.shown().to_owned());
+        self.go_to_host(&host, cx);
+    }
+
+    pub fn report_connection(
+        &mut self,
+        outcome: &ConnectionOutcome,
+        name: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let kind = match outcome.has_failed() {
+            true => ToastKind::Error,
+            false => ToastKind::Success,
+        };
+        if let Some(message) = toast_for(&self.translator, outcome, name) {
+            self.show_toast(kind, message, cx);
+        }
+    }
+
+    fn name_of_host(
+        &self,
+        host: &str,
+    ) -> Option<String> {
+        self.services.connections.store().read(|state| {
+            let mut hosts = state.connections.iter();
+            let listed = hosts.find(|listed| listed.id == host)?;
+            Some(listed.name.clone())
+        })
+    }
+
+    fn connect_to(
+        &self,
+        host: String,
+        name: String,
+        cx: &mut Context<Self>,
+    ) {
+        let services = Arc::clone(&self.services);
+        let to = host.clone();
+        let work = async move {
+            let (backend, connections) = (services.backend.as_ref(), &services.connections);
+            connect(backend, connections, &to, || services.status.status()).await
+        };
+        let handle = self.handle().clone();
+        spawn_action(cx, &handle, work, move |model: &mut Self, outcome, cx| {
+            model.connected(&host, &name, &outcome, cx);
+        });
+    }
+
+    fn connected(
+        &mut self,
+        host: &str,
+        name: &str,
+        outcome: &ConnectionOutcome,
+        cx: &mut Context<Self>,
+    ) {
+        let has_arrived = matches!(outcome, ConnectionOutcome::Connected { .. });
+        let answer = self.crossing.update(|hosts| match has_arrived {
+            true => hosts.arrived(host),
+            false => hosts.failed(host),
+        });
+        if answer == SwitchAnswer::Awaited {
+            self.report_connection(outcome, name, cx);
+        }
+        self.follow_active_host();
+    }
+
+    fn follow_active_host(&self) {
+        let connections = self.services.connections.snapshot();
+        if connections.connections.is_empty() {
+            return;
+        }
+        let before = self.crossing.snapshot();
+        let mut after = before.clone();
+        after.moved_to(&connections.active_id);
+        if after != before {
+            self.crossing.set(after);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+    use quiver_state::connection::FakeBackend;
+    use quiver_state::remote::AddressProblem;
+    use quiver_state::sidebar::CrossingStage;
+    use quiver_state::Error;
+    use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
+    use tokio::sync::Mutex;
+
+    use super::*;
+    use crate::views::remote::testing::{app_with_lab, until, LAB, NAS};
+
+    const HERE: &str = "local";
+
+    type Answers = UnboundedSender<Result<(), Error>>;
+
+    fn answered_by_hand(backend: &FakeBackend) -> [Answers; 3] {
+        let (senders, waiting): (Vec<_>, Vec<_>) = (0..3).map(|_| unbounded_channel()).unzip();
+        let waiting: Vec<_> = waiting
+            .into_iter()
+            .map(|answers| Arc::new(Mutex::new(answers)))
+            .collect();
+        backend.answer_switches_with(move |host| {
+            let place = [HERE, LAB, NAS].iter().position(|known| *known == host);
+            let answers = waiting[place.unwrap()].clone();
+            async move { answers.lock().await.recv().await.unwrap() }
+        });
+        senders.try_into().unwrap()
+    }
+
+    fn go(
+        app: &Entity<AppModel>,
+        host: &str,
+        cx: &mut TestAppContext,
+    ) {
+        app.update(cx, |app, cx| app.go_to_host(host, cx));
+    }
+
+    fn told(
+        app: &Entity<AppModel>,
+        cx: &TestAppContext,
+    ) -> (HostCrossing, Option<String>) {
+        app.read_with(cx, |app, _| {
+            let toast = app.toast().map(|(_, message)| message.to_string());
+            (app.crossing.snapshot(), toast)
+        })
+    }
+
+    async fn is_settled(
+        app: &Entity<AppModel>,
+        cx: &TestAppContext,
+    ) {
+        until(app, cx, |crossing| !crossing.is_under_way()).await;
+        app.read_with(cx, |app, _| app.crossing.update(HostCrossing::slid));
+    }
+
+    #[gpui::test]
+    async fn back_while_the_switch_runs_goes_back_and_says_nothing(cx: &mut TestAppContext) {
+        let (app, backend) = app_with_lab(cx);
+        let [here, lab, _] = answered_by_hand(&backend);
+        go(&app, LAB, cx);
+        go(&app, HERE, cx);
+        let shown = told(&app, cx).0;
+        assert_eq!(shown.shown(), HERE);
+        let stage = shown.slide().map(|slide| slide.stage);
+        assert_eq!(stage, Some(CrossingStage::Returning));
+        lab.send(Err(Error::Superseded)).unwrap();
+        here.send(Ok(())).unwrap();
+        is_settled(&app, cx).await;
+        assert_eq!(told(&app, cx), (HostCrossing::on(HERE), None));
+    }
+
+    #[gpui::test]
+    async fn the_last_host_that_was_chosen_wins(cx: &mut TestAppContext) {
+        let (app, backend) = app_with_lab(cx);
+        let [_, lab, nas] = answered_by_hand(&backend);
+        for host in [LAB, NAS, NAS] {
+            go(&app, host, cx);
+        }
+        lab.send(Err(Error::Certificate { host: LAB.into() }))
+            .unwrap();
+        nas.send(Ok(())).unwrap();
+        is_settled(&app, cx).await;
+        cx.run_until_parked();
+        assert_eq!(told(&app, cx), (HostCrossing::on(NAS), None));
+        let asked = |host: &str| backend.call_count(&format!("switch_connection {host}"));
+        assert_eq!((asked(LAB), asked(NAS)), (1, 1));
+    }
+
+    #[gpui::test]
+    async fn a_host_that_does_not_answer_is_still_the_one_in_use(cx: &mut TestAppContext) {
+        let (app, _) = app_with_lab(cx);
+        app.read_with(cx, |app, _| {
+            app.services
+                .status
+                .set_status(ConnectionStatus::Disconnected);
+        });
+        go(&app, LAB, cx);
+        is_settled(&app, cx).await;
+        let said = Some("Couldn't reach Home Lab".to_owned());
+        assert_eq!(told(&app, cx), (HostCrossing::on(LAB), said));
+    }
+
+    #[gpui::test]
+    async fn a_switch_that_is_refused_goes_back(cx: &mut TestAppContext) {
+        let (app, backend) = app_with_lab(cx);
+        for (answer, said) in [
+            (Error::HostRemoved, None),
+            (
+                Error::Certificate { host: LAB.into() },
+                Some("The certificate of lab isn't valid".to_owned()),
+            ),
+        ] {
+            let [_, lab, _] = answered_by_hand(&backend);
+            go(&app, LAB, cx);
+            lab.send(Err(answer)).unwrap();
+            is_settled(&app, cx).await;
+            assert_eq!(told(&app, cx), (HostCrossing::on(HERE), said));
+        }
+    }
+
+    #[gpui::test]
+    async fn a_lost_host_is_asked_again_where_it_is(cx: &mut TestAppContext) {
+        let (app, backend) = app_with_lab(cx);
+        app.update(cx, |app, cx| app.retry_host(cx));
+        assert_eq!(backend.call_count("switch_connection local"), 0);
+        app.update(cx, |app, cx| {
+            app.services
+                .status
+                .set_status(ConnectionStatus::Disconnected);
+            app.retry_host(cx);
+            assert!(app.crossing.read(HostCrossing::is_under_way));
+        });
+        is_settled(&app, cx).await;
+        assert_eq!(backend.call_count("switch_connection local"), 1);
+        let (crossing, said) = told(&app, cx);
+        assert_eq!(crossing, HostCrossing::on(HERE));
+        assert!(said.is_some_and(|said| said.starts_with("Couldn't reach")));
+    }
+
+    #[gpui::test]
+    async fn a_host_that_became_active_elsewhere_is_followed(cx: &mut TestAppContext) {
+        let (app, backend) = app_with_lab(cx);
+        go(&app, "gone", cx);
+        assert_eq!(backend.calls(), Vec::<String>::new());
+        app.read_with(cx, |app, _| {
+            let connections = &app.services.connections;
+            connections.set_from_event(connections.snapshot().connections, LAB);
+        });
+        until(&app, cx, |crossing| crossing.shown() == LAB).await;
+        is_settled(&app, cx).await;
+        assert_eq!(told(&app, cx), (HostCrossing::on(LAB), None));
+    }
+
+    #[gpui::test]
+    fn the_sign_of_a_toast_says_how_it_went(cx: &mut TestAppContext) {
+        use ConnectionOutcome as O;
+        let (app, _) = app_with_lab(cx);
+        let lost = O::Connected {
+            status: ConnectionStatus::Disconnected,
+        };
+        for (outcome, expected) in [
+            (lost, ToastKind::Error),
+            (O::ConnectFailed, ToastKind::Error),
+            (O::Refused(AddressProblem::Unreachable), ToastKind::Error),
+            (O::Added, ToastKind::Success),
+            (O::AddFailed, ToastKind::Error),
+            (O::Renamed, ToastKind::Success),
+            (O::RenameFailed, ToastKind::Error),
+            (O::Removed, ToastKind::Success),
+            (O::RemoveFailed, ToastKind::Error),
+        ] {
+            app.update(cx, |model, cx| {
+                model.report_connection(&outcome, "Home Lab", cx);
+                let message = toast_for(&model.translator, &outcome, "Home Lab").unwrap();
+                assert_eq!(model.toast(), Some((expected, message.into())));
+            });
+        }
+    }
+}

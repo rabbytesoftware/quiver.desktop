@@ -1,4 +1,4 @@
-use crate::arrow_details::ArrowActionKind;
+use crate::arrow_details::banner::Action;
 use crate::shell::SidebarSide;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -13,8 +13,9 @@ pub enum MenuCommand {
     RemoveFolder,
     OpenPage,
     OpenWindow,
-    Run(ArrowActionKind),
-    RunMethod(String),
+    Act(Action),
+    RemoveFromLibrary,
+    Uninstall,
     MoveToTopLevel,
     MoveToFolder(String),
     MoveToNewFolder,

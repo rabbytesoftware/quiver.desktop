@@ -150,8 +150,13 @@ time. Each file is synced before it replaces the last one.
   with its version, and the tile passes it on as it is. Only the page it opens has the bare namespace, because the old
   routes compare bare ones.
 - A new page takes the keyboard from whatever had it, except Search, whose field keeps it.
-- GPUI ends a text in "…" only when its box has a definite width. In a box that shrinks, such as a host's name in the
-  sidebar's top row, `TrackedText` paints the text and shortens it.
+- GPUI ends a text in "…" only when its box has a definite width. In a box that shrinks, `TrackedText` paints the text
+  and shortens it.
+- A hidden sidebar is still drawn, past the edge of the window, so the Tab key reaches it. The focus in it brings it in
+  as a card, as the pointer at the edge does. `AppFrame` gives the order of the keyboard: sidebar, its edge, page.
+- The overview of the hosts is open or closed in `AppModel::overview`, and `quiver-state` decides what turns it and
+  which host a swipe goes to. The sidebar keeps the list of the host it leaves, so both lists are there while they
+  slide. A gesture of the wheel ends when no movement comes for 130 ms, because GPUI doesn't say it on every system.
 
 ## Starting the app
 
@@ -409,7 +414,8 @@ touches a system directly in four places, because each needs a type of wry, muda
 | `placing/` | Size, place, screen and maximized, under `quiver-window` and `quiver-window:<namespace>` |
 | `closing/` | One way to close a window, by the person or by Quiver, and one way out of Quiver |
 | `window_care.rs` | What a window needs while it is open: its place, its blur, and a look at Core when it comes forward |
-| `window_buttons.rs` | macOS: the traffic lights in the middle of a header, 44 px or 46 px high |
+| `window_buttons.rs` | macOS: the traffic lights in the middle of a header, 44 px or 46 px high, and none in full screen |
+| `grip/` | Moving the window by the empty places of the sidebar once the pressed pointer travels, and the double click |
 | `presenting.rs` | Windows: the switch that turns composition off. It is off |
 
 Light or dark is the person's choice, or the system's while Quiver runs: `shell/window_look.rs` follows both, and

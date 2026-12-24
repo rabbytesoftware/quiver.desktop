@@ -1,21 +1,13 @@
-//! The segmented tab control at the top of the page (`settings.tab.<name>`).
-
 use gpui::prelude::*;
-use gpui::{div, px, Context, FontWeight, IntoElement};
+use gpui::{div, px, transparent_black, Context, FontWeight, IntoElement, SharedString};
 use quiver_state::settings::SettingsTab;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::ActiveQuiver;
 
+use crate::model::Route;
 use crate::views::settings::SettingsView;
 
-const TABS_WITH_A_PAGE: [SettingsTab; 4] = [
-    SettingsTab::General,
-    SettingsTab::Appearance,
-    SettingsTab::Engine,
-    SettingsTab::Developer,
-];
-
-pub fn tab_name(tab: SettingsTab) -> &'static str {
+fn tab_name(tab: SettingsTab) -> &'static str {
     match tab {
         SettingsTab::General => "general",
         SettingsTab::Appearance => "appearance",
@@ -30,15 +22,24 @@ pub fn tabs_bar(
     cx: &mut Context<SettingsView>,
 ) -> impl IntoElement {
     let p = cx.quiver().palette;
-    let tabs = TABS_WITH_A_PAGE.into_iter().map(|tab| {
+    let tabs = SettingsTab::ALL.into_iter().map(|tab| {
         let selected = tab == view.tab;
         let label = view.app.read(cx).t(tab.label());
-        let this = cx.entity();
+        let app = view.app.clone();
+        let id = SharedString::from(format!("settings.tab.{}", tab_name(tab)));
+        let selector = id.to_string();
+        let state = match selected {
+            true => "selected",
+            false => "",
+        };
         div()
-            .id(gpui::SharedString::from(format!(
-                "settings-tab-{}",
-                tab_name(tab)
-            )))
+            .id(id.clone())
+            .debug_selector(move || selector)
+            .border_1()
+            .border_color(transparent_black())
+            .tab_index(0)
+            .focus(|tab| tab.border_color(p.tint))
+            .on_any_mouse_down(|_, window, _| window.prevent_default())
             .relative()
             .flex()
             .items_center()
@@ -51,15 +52,11 @@ pub fn tabs_bar(
             .cursor_pointer()
             .when(selected, |d| d.bg(p.foreground).text_color(p.solid))
             .when(!selected, |d| d.text_color(p.muted_foreground))
-            .on_click(move |_, _, cx| this.update(cx, |v, cx| v.set_tab(tab, cx)))
+            .on_click(move |_, _, cx| {
+                app.update(cx, |app, cx| app.replace(Route::Settings { tab }, cx));
+            })
             .child(label.clone())
-            .child(probe(
-                format!("settings.tab.{}", tab_name(tab)),
-                Kind::Tab,
-                label,
-                true,
-                if selected { "selected" } else { "" },
-            ))
+            .child(probe(id, Kind::Tab, label, true, state))
     });
     div()
         .flex_none()

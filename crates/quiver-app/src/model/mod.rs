@@ -4,7 +4,9 @@ mod arrow_dialog;
 mod arrow_opening;
 mod asked_dialog;
 mod feeds;
+mod frame;
 mod history;
+mod hosts;
 mod modals;
 mod named_art;
 mod own_window;
@@ -22,7 +24,7 @@ pub use app_model::AppModel;
 pub use arrow_dialog::ArrowDialog;
 pub use history::History;
 pub use modals::ModalStack;
-pub use preferences::{build_indicator, desktop_channel};
+pub use preferences::{build_indicator, desktop_build};
 pub use route::Route;
 pub use shell_state::{save_shell, save_theme};
 

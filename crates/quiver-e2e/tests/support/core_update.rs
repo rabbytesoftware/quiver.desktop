@@ -1,6 +1,3 @@
-//! What the update_core scenarios share: the offered-version helpers and `Setup`, a clean home with quiver.core v1,
-//! a supervised process running and the app up.
-
 use std::process::Command;
 
 use serde_json::json;
@@ -54,7 +51,7 @@ pub async fn value(
 }
 
 pub async fn open_engine(app: &mut App) {
-    app.click("sidebar.tab.settings").await;
+    app.click("sidebar.settings").await;
     app.click("settings.tab.engine").await;
     app.node("settings.core.actions.row").await;
 }
@@ -69,8 +66,6 @@ pub struct Run<'a> {
 }
 
 impl Run<'_> {
-    /// One daemon, on `tag`, whose binary is at the self path with nothing left beside it; the app and the
-    /// supervised process lived through it.
     pub async fn swapped_to(
         &self,
         tag: &str,
@@ -117,7 +112,6 @@ pub struct Setup {
 }
 
 impl Setup {
-    /// The app on a clean home with quiver.core v1, a supervised process running, and the Engine settings open.
     pub async fn start(name: &str) -> Option<Self> {
         let env = Env::load("update_core")?;
         let home = Home::fresh(&env, name);
@@ -135,7 +129,6 @@ impl Setup {
             daemon_version(&core).await.as_deref(),
             Some(tags[0].as_str())
         );
-        // A supervised process the swaps must not kill.
         let supervised = install(&core, &required("QUIVER_E2E_FIXTURE_NS")).await;
         execute(&core, &supervised).await;
         let running = wait_arrow(&core, &supervised, "running", |a| {
@@ -166,7 +159,6 @@ impl Setup {
         }
     }
 
-    /// Settings > Engine with the update rows loaded; publishes `tag`, checks and waits for it to be offered.
     pub async fn offer(
         &mut self,
         tag: &str,

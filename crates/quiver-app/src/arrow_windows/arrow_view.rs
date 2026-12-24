@@ -2,7 +2,7 @@ use gpui::prelude::*;
 use gpui::{canvas, div, px, AnyView, Bounds, Context, FocusHandle, Pixels, Render, Window};
 use quiver_arrow_host::PageBounds;
 
-use crate::menu::{CloseWindow, ReloadPage, ARROW_WINDOW};
+use crate::menu::{CloseWindow, FocusPage, ReloadPage, ARROW_WINDOW};
 use crate::services::ArrowWindows;
 use crate::window::{close_window, ClosedBy, ARROW_HEADER};
 
@@ -27,6 +27,11 @@ impl ArrowView {
             if window.is_window_active() {
                 view.windows.focus(&view.arrow);
             }
+        })
+        .detach();
+        cx.on_focus_lost(window, |view, window, cx| {
+            let focus = view.focus.clone();
+            window.defer(cx, move |window, _| window.focus(&focus));
         })
         .detach();
         Self {
@@ -63,6 +68,7 @@ impl Render for ArrowView {
             .on_action(
                 cx.listener(|shown, _: &ReloadPage, _, _| shown.windows.reload(&shown.arrow)),
             )
+            .on_action(cx.listener(|shown, _: &FocusPage, _, _| shown.windows.focus(&shown.arrow)))
             .size_full()
             .flex()
             .flex_col()

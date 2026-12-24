@@ -1,11 +1,10 @@
-//! The set of connections: local plus saved remotes, which one is active, and
-//! how to switch between them without wedging the app.
-
 mod active_connection;
 mod deps;
 mod device_id;
+mod listing;
 mod merge;
 mod moved_address;
+mod newest;
 mod remote_changes;
 mod saved_remotes;
 mod sight;
@@ -13,6 +12,9 @@ mod status;
 mod switch;
 #[cfg(test)]
 mod testing;
+mod wanted;
+mod wish;
+mod wishes;
 
 use std::sync::Arc;
 
@@ -29,17 +31,20 @@ use crate::{Error, Result};
 
 pub use active_connection::ActiveConnection;
 pub use deps::ManagerDeps;
-use merge::connections_of;
+use listing::Listing;
 use saved_remotes::SavedRemotes;
 pub use sight::Sight;
 use status::{of_the_clock, Status, TickSource};
+use wishes::Wishes;
 
 const LOCAL: &str = "local";
 
 pub struct ConnectionManager {
     active: Arc<RwLock<Box<dyn QuiverConnection>>>,
     switching: Arc<Mutex<()>>,
+    wishes: Wishes,
     remotes: Arc<SavedRemotes>,
+    listing: Arc<Listing>,
     https_only: Arc<HttpsOnly>,
     status: Status,
     deps: ManagerDeps,
@@ -56,32 +61,39 @@ impl ConnectionManager {
         deps: ManagerDeps,
         ticks: TickSource,
     ) -> Self {
+        let active = Arc::new(RwLock::new(active));
+        let remotes = Arc::new(SavedRemotes::new(Arc::clone(&deps.settings)));
+        let listing = Listing {
+            active: Arc::clone(&active),
+            remotes: Arc::clone(&remotes),
+            events: Arc::clone(&deps.events),
+            telling: Mutex::default(),
+        };
         Self {
-            active: Arc::new(RwLock::new(active)),
+            active,
             switching: Arc::default(),
-            remotes: Arc::new(SavedRemotes::new(Arc::clone(&deps.settings))),
+            wishes: Wishes::default(),
+            remotes,
+            listing: Arc::new(listing),
             https_only: Arc::default(),
             status: Status::new(Arc::clone(&deps.events), ticks, Arc::clone(&deps.is_seen)),
             deps,
         }
     }
 
-    /// The bridge the manager retires on a switch; the app opens its streams on it.
     pub fn bridge(&self) -> &Arc<WsBridgeManager> {
         &self.deps.bridge
     }
 
-    /// Bring the active connection up. Resolves once it is ready or has failed;
-    /// the self-announce (local only) runs in the background after that.
     pub async fn start(&self) {
         self.start_active().await;
     }
 
     async fn start_active(&self) -> Option<JoinHandle<()>> {
-        let _switching = self.switching.lock().await;
+        let _switching = self.wishes.while_open(self.switching.lock()).await?;
         let turn = self.status.begin();
         let active = self.active.read().await;
-        let status = active.start().await;
+        let status = self.wishes.while_open(active.start()).await?;
         self.follow(&**active, turn, status);
         self.announce_on_ready(&**active, status)
     }
@@ -140,12 +152,7 @@ impl ConnectionManager {
     }
 
     pub async fn get_connections(&self) -> ConnectionsState {
-        connections_of(&self.active, &self.remotes).await
-    }
-
-    async fn emit_connection_changed(&self) {
-        let state = self.get_connections().await;
-        self.deps.events.emit_connection_changed(&state);
+        self.listing.state().await
     }
 
     pub async fn transport(&self) -> Arc<dyn Transport> {
@@ -162,6 +169,8 @@ impl ConnectionManager {
     }
 
     pub async fn shutdown(&self) {
+        self.wishes.close();
+        let _switching = self.switching.lock().await;
         self.status.end();
         self.active.read().await.teardown().await;
     }

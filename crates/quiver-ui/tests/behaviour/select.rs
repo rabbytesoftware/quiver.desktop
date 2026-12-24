@@ -3,25 +3,28 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{div, px, App, Context, Modifiers, SharedString, TestAppContext, Window};
-use quiver_ui::{install_menu, MenuLine, PickFn, Select, SelectOption, SystemMenu};
+use quiver_ui::{install_menu, MenuLine, MenuPlace, PickFn, Select, SelectOption, SystemMenu};
 
-use crate::{centre, focus_first, open};
+use crate::{centre, focus_first, open, tap};
 
-type Shown = Rc<RefCell<Vec<Vec<MenuLine>>>>;
+const BORDER: f32 = 1.0;
+
+type Shown = Rc<RefCell<Vec<(MenuPlace, Vec<MenuLine>)>>>;
 
 struct PicksTheLast(Shown);
 
 impl SystemMenu for PicksTheLast {
     fn open(
         &self,
+        place: MenuPlace,
         lines: Vec<MenuLine>,
         on_pick: PickFn,
         window: &mut Window,
         cx: &mut App,
     ) {
         let last = lines.len() - 1;
-        self.0.borrow_mut().push(lines);
-        on_pick(last, window, cx);
+        self.0.borrow_mut().push((place, lines));
+        on_pick(Some(last), window, cx);
     }
 }
 
@@ -78,7 +81,7 @@ fn a_click_opens_the_system_menu_with_the_current_choice_checked(cx: &mut TestAp
         MenuLine::Checked("Alpha".into()),
         MenuLine::Item("Beta".into()),
     ];
-    assert_eq!(*shown.borrow(), vec![lines]);
+    assert_eq!(*shown.borrow(), vec![(MenuPlace::AtPointer, lines)]);
     assert_eq!(host.read_with(cx, |host, _| host.value.clone()), "b");
 }
 
@@ -87,8 +90,12 @@ fn down_opens_the_menu_from_the_keyboard(cx: &mut TestAppContext) {
     let shown = menu(cx);
     let (_host, cx) = open(cx, |_, _| Host::enabled());
     focus_first(cx);
+    let trigger = cx.debug_bounds("sel").unwrap();
+    let inside = trigger.inset(px(BORDER));
     cx.simulate_keystrokes("down");
-    assert_eq!(shown.borrow().len(), 1);
+    tap(cx, "enter");
+    let places: Vec<MenuPlace> = shown.borrow().iter().map(|(place, _)| *place).collect();
+    assert_eq!(places, [inside, trigger].map(MenuPlace::Under));
 }
 
 #[gpui::test]

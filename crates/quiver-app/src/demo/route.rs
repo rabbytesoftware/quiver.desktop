@@ -1,5 +1,6 @@
 use quiver_state::namespace::name_in;
 use quiver_state::search::AppInField;
+use quiver_state::settings::SettingsTab;
 use quiver_state::theme::Scheme;
 
 use crate::model::Route;
@@ -24,13 +25,15 @@ pub fn parse(spec: &str) -> Option<Route> {
         "search" => Route::Search { query: rest.into() },
         "settings" => Route::Settings {
             tab: match rest {
-                "appearance" => quiver_state::settings::SettingsTab::Appearance,
-                "engine" => quiver_state::settings::SettingsTab::Engine,
-                "developer" => quiver_state::settings::SettingsTab::Developer,
-                _ => quiver_state::settings::SettingsTab::General,
+                "appearance" => SettingsTab::Appearance,
+                "engine" => SettingsTab::Engine,
+                "developer" => SettingsTab::Developer,
+                _ => SettingsTab::General,
             },
         },
-        "remote" => Route::Remote,
+        "remote" => Route::Settings {
+            tab: SettingsTab::Remote,
+        },
         "arrow" => Route::arrow(arrow_target(rest).0),
         "arrow-app" => Route::arrow(super::screens::APP_NAMESPACE),
         _ => return None,

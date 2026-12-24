@@ -200,7 +200,8 @@ mod tests {
     use std::rc::Rc;
     use std::sync::Arc;
 
-    use gpui::{Empty, TestAppContext, VisualTestContext};
+    use gpui::prelude::*;
+    use gpui::{div, TestAppContext, VisualTestContext};
     use quiver_arrow_host::{HostToWindow, WindowToHost};
     use quiver_state::persistence::InMemoryKeyValueStore;
     use quiver_theme::gradient::Backing;
@@ -212,6 +213,18 @@ mod tests {
     use crate::menu::{CloseWindow, ReloadPage};
     use crate::services::{ArrowWindows, PageHome, ParentHandle};
     use crate::window::testing::wear;
+
+    struct OneButton;
+
+    impl Render for OneButton {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            _: &mut Context<Self>,
+        ) -> impl IntoElement {
+            div().id("button").tab_index(0)
+        }
+    }
 
     const DOOM: &str = "github.com/id/doom";
     const NAME: &str = "DOOM";
@@ -267,7 +280,7 @@ mod tests {
             let _in_runtime = self.runtime.enter();
             let failed = self.seen.clone();
             cx.update(|cx| {
-                let header = |_: &mut Window, cx: &mut App| cx.new(|_| Empty).into();
+                let header = |_: &mut Window, cx: &mut App| cx.new(|_| OneButton).into();
                 OwnWindows::open(cx, DOOM, NAME, header, move |_| {
                     failed.borrow_mut().push("failed".to_owned());
                 });
@@ -364,6 +377,24 @@ mod tests {
         setup.launcher.told();
         cx.dispatch_action(window, ReloadPage);
         assert!(setup.launcher.told().contains(&HostToWindow::Reload));
+    }
+
+    #[gpui::test]
+    fn tab_belongs_to_the_page_and_not_to_the_buttons_above_it(cx: &mut TestAppContext) {
+        let setup = Setup::new(cx);
+        let window = setup.open(cx);
+        let cx = &mut VisualTestContext::from_window(window, cx);
+        cx.run_until_parked();
+        for keys in ["tab", "shift-tab"] {
+            cx.update(|window, _| window.blur());
+            cx.run_until_parked();
+            let before = cx.update(|window, cx| window.focused(cx));
+            assert!(before.is_some(), "the window keeps the keyboard");
+            setup.launcher.told();
+            cx.simulate_keystrokes(keys);
+            assert_eq!(setup.launcher.told(), [HostToWindow::Focus], "{keys}");
+            assert_eq!(cx.update(|window, cx| window.focused(cx)), before);
+        }
     }
 
     #[gpui::test]

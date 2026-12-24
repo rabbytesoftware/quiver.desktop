@@ -15,6 +15,7 @@ use quiver_ui::{ActiveQuiver, InputState};
 
 use crate::bridge::observe_store;
 use crate::model::AppModel;
+use crate::shell;
 
 pub const DOCK_HEIGHT: f32 = 420.;
 
@@ -136,6 +137,7 @@ impl Render for ConsoleDock {
         let p = cx.quiver().palette;
         let colors = parts::Colors::of(&p);
         self.follow_tail();
+        let (top_left, top_right) = shell::top_corners(self.app.read(cx));
         let height = (window.viewport_size().height * 0.7).min(px(DOCK_HEIGHT));
         div()
             .id("console")
@@ -150,6 +152,8 @@ impl Render for ConsoleDock {
             .border_b_1()
             .border_color(p.line)
             .bg(colors.surface)
+            .rounded_tl(top_left)
+            .rounded_tr(top_right)
             .text_color(colors.foreground)
             .on_key_down(cx.listener(Self::key_down))
             .child(parts::log(self, cx))

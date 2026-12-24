@@ -8,7 +8,6 @@ use gpui::{
     div, point, px, Context, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext,
     Window,
 };
-use quiver_state::arrow_details::ArrowActionKind;
 use quiver_state::arrow_details::RunState;
 use quiver_state::core_api::Method;
 use quiver_state::domain::{
@@ -16,7 +15,6 @@ use quiver_state::domain::{
     Extends, RuntimeUpdate, SurfaceMode, LOCAL_CONNECTION_ID,
 };
 use quiver_state::persistence::ArrowCatalogRecord;
-use quiver_state::sidebar::MenuCommand;
 use quiver_state::tile::{BadgePolicy, Marks};
 use quiver_ui::{install_menu, MenuLine};
 use serde_json::json;
@@ -24,6 +22,7 @@ use serde_json::json;
 use self::keeps_the_menu::KeepsTheMenu;
 use super::*;
 use crate::views::consent::CONSENT_MODAL;
+use crate::views::menus::testing::MenuInHand;
 use crate::views::showing::{click, is_shown, point_at, right_click, show, PicksFromTheMenu};
 use crate::views::starting::testing::{core_app, wait_for, GAME, STOP_GAME};
 
@@ -123,24 +122,6 @@ fn open_on_a_card_asks_for_the_arrows_own_window(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_menu_of_a_card_opens_the_window_or_the_page_when_nothing_answers(cx: &mut TestAppContext) {
-    let (app, _core) = core_app(cx);
-    let card = game(RunState::Running);
-    let open = |cx: &mut App| menu::carry_out(&MenuCommand::OpenWindow, &card, &app, cx);
-    for (answers, route) in [(false, Route::arrow(GAME)), (true, Route::Home)] {
-        app.update(cx, |app, cx| app.navigate(Route::Home, cx));
-        if answers {
-            app.read_with(cx, |app, _| shows_its_interface(app));
-        }
-        cx.update(open);
-        app.read_with(cx, |app, _| {
-            assert_eq!(app.hosting.holds(LOCAL_CONNECTION_ID, GAME), answers);
-            assert_eq!(app.route(), &route);
-        });
-    }
-}
-
-#[gpui::test]
 fn a_card_opens_the_page_of_its_arrow(cx: &mut TestAppContext) {
     let (app, _core) = core_app(cx);
     let (shown, card) = (app.clone(), game(RunState::Ready));
@@ -185,13 +166,23 @@ fn a_carried_card_is_lifted_until_it_is_dropped(cx: &mut TestAppContext) {
 
 #[gpui::test]
 async fn a_pick_in_the_menu_of_a_card_is_carried_out(cx: &mut TestAppContext) {
+    let menu = cx.update(MenuInHand::install);
     let (app, core) = core_app(cx);
-    let card = game(RunState::Ready);
-    cx.update(|cx| menu::carry_out(&MenuCommand::OpenPage, &card, &app, cx));
-    let route = app.read_with(cx, |app, _| app.route().clone());
+    let detail = json!({
+        "namespace": GAME, "name": "Game", "description": "", "state": "running",
+        "user_installed": true, "methods": []
+    });
+    core.route(Method::Get, GAME_DETAIL, detail);
+    let (shown, card) = (app.clone(), game(RunState::Running));
+    let (_, window) = show(cx, |_| OneCard { app: shown, card });
+    right_click(window, CARD);
+    menu.opened().await;
+    menu.pick("Open", window);
+    let route = app.read_with(window, |app, _| app.route().clone());
     assert_eq!(route, Route::arrow("github.com/acme/game"));
-    let stop = MenuCommand::Run(ArrowActionKind::Stop);
-    cx.update(|cx| menu::carry_out(&stop, &card, &app, cx));
+    right_click(window, CARD);
+    menu.opened().await;
+    menu.pick("Stop", window);
     core.wait_call(Method::Post, STOP_GAME).await;
 }
 

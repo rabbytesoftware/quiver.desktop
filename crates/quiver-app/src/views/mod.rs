@@ -13,6 +13,7 @@ pub mod home;
 mod hover_cost;
 pub mod library;
 pub mod measured_banner;
+pub mod menus;
 pub mod recommended;
 pub mod remote;
 pub mod removal;

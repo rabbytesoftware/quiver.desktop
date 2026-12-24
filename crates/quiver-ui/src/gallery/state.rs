@@ -1,4 +1,4 @@
-use gpui::{AppContext, Context, Entity, FocusHandle, SharedString, Window};
+use gpui::{AppContext, Context, Entity, FocusHandle, ScrollHandle, SharedString, Window};
 use quiver_theme::gradient::{Backing, SpaceTheme};
 use quiver_theme::{Mode, Tokens};
 
@@ -23,6 +23,9 @@ pub(super) struct Gallery {
     pub search: Entity<InputState>,
     pub place: usize,
     pub folder_open: bool,
+    pub folder_name: Entity<InputState>,
+    pub tree_scroll: ScrollHandle,
+    pub is_on_nas: bool,
     pub reached: f32,
     pub choice: usize,
     pub picker: Entity<ThemePicker>,
@@ -55,6 +58,9 @@ impl Gallery {
             search: cx.new(|cx| InputState::new(window, cx).placeholder("Search Arrows")),
             place: 0,
             folder_open: true,
+            folder_name: cx.new(|cx| InputState::new(window, cx).default_value("Renamed")),
+            tree_scroll: ScrollHandle::new(),
+            is_on_nas: false,
             reached: 0.45,
             choice: 0,
             picker,

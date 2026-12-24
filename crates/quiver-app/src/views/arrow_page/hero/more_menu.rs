@@ -1,6 +1,6 @@
 use gpui::{App, Context, Entity, Window};
 use quiver_state::i18n::en::arrow_page::page as text;
-use quiver_ui::{open_menu, IconButton, IconName, MenuLine};
+use quiver_ui::{open_menu, IconButton, IconName, MenuLine, MenuPlace};
 
 use crate::views::arrow_page::ArrowPageView;
 use crate::views::banner_controls::BannerControls;
@@ -16,11 +16,12 @@ pub(super) fn more_menu(
     let page = cx.entity();
     controls
         .icon_only(MORE, IconName::DotsThree, label)
-        .on_click(move |_, window, cx| open_more(&page, window, cx))
+        .on_click(move |click, window, cx| open_more(&page, MenuPlace::of(click), window, cx))
 }
 
 fn open_more(
     page: &Entity<ArrowPageView>,
+    place: MenuPlace,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -41,5 +42,5 @@ fn open_more(
         };
         page.update(cx, |view, cx| view.act(action, cx));
     };
-    open_menu(lines, pick, window, cx);
+    open_menu(place, lines, pick, window, cx);
 }

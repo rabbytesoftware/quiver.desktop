@@ -63,7 +63,7 @@ fn the_way_back_goes_to_the_page_before_or_to_discover(cx: &mut TestAppContext) 
     let (_, window) = show(cx, |cx| LibraryView::new(shown, cx));
     for (visited, back_to) in [
         (vec![Route::Library], Route::Home),
-        (vec![Route::Remote, Route::Library], Route::Remote),
+        (vec![Route::Downloads, Route::Library], Route::Downloads),
     ] {
         for page in visited {
             app.update(window, |app, cx| app.navigate(page, cx));

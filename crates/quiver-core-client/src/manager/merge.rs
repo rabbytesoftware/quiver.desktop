@@ -1,5 +1,3 @@
-//! Merging the live active connection with the saved ones into one list.
-
 use tokio::sync::RwLock;
 
 use super::saved_remotes::SavedRemotes;

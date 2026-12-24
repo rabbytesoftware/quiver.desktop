@@ -1,4 +1,9 @@
 pub(crate) mod host_icon;
+pub(crate) mod host_panes;
 pub(crate) mod host_rail;
 pub(crate) mod host_status;
 pub(crate) mod host_tab;
+pub(crate) mod leaving_pane;
+pub(crate) mod overview_opening;
+pub(crate) mod slide_stage;
+pub(crate) mod slide_towards;

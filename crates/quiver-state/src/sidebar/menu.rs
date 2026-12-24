@@ -1,18 +1,19 @@
 mod arrow_menu;
-mod arrow_menu_items;
+mod arrow_now;
 mod menu_command;
 mod menu_item;
 mod menu_label;
 mod menu_line;
+mod row_menu;
 
-use crate::arrow_details::{ArrowActionKind, ArrowFacts};
-use crate::domain::is_quiver_own_component;
+use crate::arrow_details::RunState;
+use crate::domain::{is_quiver_own_component, ArrowEntry};
 use crate::i18n::en::{arrow, sidebar as text};
 use crate::settings::RemoteControl;
 use crate::shell::SidebarSide;
 
 pub use arrow_menu::ArrowMenu;
-pub use arrow_menu_items::{arrow_menu_items, ArrowMenuItem};
+pub use arrow_now::ArrowNow;
 pub use menu_command::MenuCommand;
 pub use menu_item::MenuItem;
 pub use menu_label::MenuLabel;
@@ -61,21 +62,21 @@ pub fn host_menu() -> Vec<MenuLine> {
     ]
 }
 
-pub fn drop_on_page_menu(facts: &ArrowFacts) -> Option<Vec<MenuLine>> {
-    if is_quiver_own_component(&facts.namespace) {
+pub fn drop_on_page_menu(row: &ArrowEntry) -> Option<Vec<MenuLine>> {
+    if is_quiver_own_component(&row.namespace) {
         return None;
     }
     let mut lines = vec![
-        MenuLine::Heading(MenuLabel::Own(facts.name.clone())),
+        MenuLine::Heading(MenuLabel::Own(row.name.clone())),
         MenuLine::named(
             arrow::ACTION_REMOVE_FROM_LIBRARY,
-            MenuCommand::Run(ArrowActionKind::RemoveFromLibrary),
+            MenuCommand::RemoveFromLibrary,
         ),
     ];
-    if facts.state.is_installed() {
+    if RunState::from(row.state).is_installed() {
         lines.push(MenuLine::named(
             text::MENU_UNINSTALL,
-            MenuCommand::Run(ArrowActionKind::Uninstall),
+            MenuCommand::Uninstall,
         ));
     }
     Some(lines)
@@ -84,8 +85,16 @@ pub fn drop_on_page_menu(facts: &ArrowFacts) -> Option<Vec<MenuLine>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrow_details::facts::fixtures::installed;
-    use crate::arrow_details::RunState;
+    use crate::domain::ArrowState;
+    use crate::library::fixtures::plain;
+
+    fn caddy(state: ArrowState) -> ArrowEntry {
+        ArrowEntry {
+            name: "Caddy".into(),
+            state,
+            ..plain("github.com/rabbyte/caddy@stable")
+        }
+    }
 
     fn sidebar_on_the_right(
         command: MenuCommand,
@@ -160,21 +169,18 @@ mod tests {
         let heading = MenuLine::Heading(MenuLabel::Own("Caddy".into()));
         let remove = MenuLine::named(
             arrow::ACTION_REMOVE_FROM_LIBRARY,
-            MenuCommand::Run(ArrowActionKind::RemoveFromLibrary),
+            MenuCommand::RemoveFromLibrary,
         );
-        let uninstall = MenuLine::named(
-            text::MENU_UNINSTALL,
-            MenuCommand::Run(ArrowActionKind::Uninstall),
-        );
+        let uninstall = MenuLine::named(text::MENU_UNINSTALL, MenuCommand::Uninstall);
         let not_installed = vec![heading.clone(), remove.clone()];
         let is_installed = vec![heading, remove, uninstall];
         for (state, expected) in [
-            (RunState::Absent, &not_installed),
-            (RunState::Installing, &not_installed),
-            (RunState::Removed, &not_installed),
-            (RunState::Ready, &is_installed),
+            (ArrowState::Absent, &not_installed),
+            (ArrowState::Installing, &not_installed),
+            (ArrowState::Removed, &not_installed),
+            (ArrowState::Ready, &is_installed),
         ] {
-            let menu = drop_on_page_menu(&installed(state));
+            let menu = drop_on_page_menu(&caddy(state));
             assert_eq!(menu.as_ref(), Some(expected), "{state:?}");
         }
     }
@@ -185,9 +191,9 @@ mod tests {
             "github.com/rabbytesoftware/quiver.desktop@stable",
             "github.com/rabbytesoftware/quiver.core@stable",
         ] {
-            let own = ArrowFacts {
+            let own = ArrowEntry {
                 namespace: namespace.into(),
-                ..installed(RunState::Ready)
+                ..caddy(ArrowState::Ready)
             };
             assert_eq!(drop_on_page_menu(&own), None, "{namespace}");
         }

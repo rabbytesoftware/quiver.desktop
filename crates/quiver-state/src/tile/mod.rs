@@ -18,3 +18,4 @@ pub use model::{
     build_tile, hue_for, initial_of, DrawnArt, TileArt, TileInput, TileKind, TileModel,
 };
 pub use stars::stars_text;
+pub(crate) use working::runs_a_method_at_rest;

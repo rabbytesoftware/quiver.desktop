@@ -105,9 +105,24 @@ pub fn format_time(
     }
 }
 
+pub fn format_month_day_time(ms: i64) -> String {
+    let (_, month, day, hour, minute) = civil(ms);
+    format!("{:02}-{day:02} {hour:02}:{minute:02}", month + 1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_short_moment_is_the_month_the_day_and_the_time() {
+        for (ms, expected) in [
+            (1_791_122_529_000, "10-04 14:02"),
+            (1_767_324_960_000, "01-02 03:36"),
+        ] {
+            assert_eq!(format_month_day_time(ms), expected);
+        }
+    }
 
     #[test]
     fn numbers_use_the_separators_the_reader_expects() {

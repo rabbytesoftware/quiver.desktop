@@ -1,4 +1,5 @@
 use super::{MenuCommand, MenuItem, MenuLabel};
+use crate::arrow_details::banner::Action;
 use crate::i18n::Key;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -15,6 +16,10 @@ impl MenuLine {
         command: MenuCommand,
     ) -> Self {
         Self::labelled(MenuLabel::Text(key), command)
+    }
+
+    pub(super) fn acting(action: Action) -> Self {
+        Self::labelled(MenuLabel::Of(action.clone()), MenuCommand::Act(action))
     }
 
     pub(super) fn labelled(

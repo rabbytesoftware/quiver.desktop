@@ -19,6 +19,8 @@ use crate::style::palette::Palette;
 use crate::style::pressable::{ClickFn, Pressable, DISABLED_OPACITY};
 use crate::surfaces::menus::installed_menu::open_menu;
 use crate::surfaces::menus::menu_line::MenuLine;
+use crate::surfaces::menus::menu_place::MenuPlace;
+use crate::surfaces::menus::opener_bounds::OpenerBounds;
 
 const CARET: f32 = 12.0;
 const BORDER: f32 = 1.0;
@@ -26,7 +28,7 @@ const ART_WASH: f32 = 0.22;
 const ART_LINE: f32 = 0.38;
 
 type ChangeFn = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
-type OpenFn = Rc<dyn Fn(&mut Window, &mut App)>;
+type OpenFn = Rc<dyn Fn(MenuPlace, &mut Window, &mut App)>;
 
 #[derive(IntoElement)]
 pub struct Select {
@@ -128,9 +130,9 @@ impl Select {
     fn opener(&self) -> OpenFn {
         let (lines, options) = (self.lines(), self.options.clone());
         let change = self.on_change.clone();
-        Rc::new(move |window, cx| {
+        Rc::new(move |place, window, cx| {
             let pick = picking(options.clone(), change.clone());
-            open_menu(lines.clone(), pick, window, cx);
+            open_menu(place, lines.clone(), pick, window, cx);
         })
     }
 
@@ -178,7 +180,7 @@ impl RenderOnce for Select {
         let shape = self.look.shape();
         let (label, face, open) = (self.shown(), self.face(&palette), self.opener());
         let hovered = self.hovered(&palette);
-        let caret = caret(shape.caret);
+        let (caret, bounds) = (caret(shape.caret), OpenerBounds::default());
         let pressable = Pressable {
             id: self.id,
             enabled: !self.is_disabled,
@@ -190,7 +192,8 @@ impl RenderOnce for Select {
             .border_color(face.line)
             .text_color(face.text)
             .child(div().flex_1().min_w_0().truncate().child(label))
-            .child(caret);
+            .child(caret)
+            .child(bounds.follow());
         if self.is_disabled {
             return trigger.opacity(DISABLED_OPACITY);
         }
@@ -201,7 +204,7 @@ impl RenderOnce for Select {
                     return;
                 }
                 cx.stop_propagation();
-                open(window, cx);
+                open(bounds.place(), window, cx);
             })
     }
 }
@@ -219,7 +222,7 @@ fn picking(
 }
 
 fn clicking(open: OpenFn) -> ClickFn {
-    Rc::new(move |_, window, cx| open(window, cx))
+    Rc::new(move |click, window, cx| open(MenuPlace::of(click), window, cx))
 }
 
 fn dressed(

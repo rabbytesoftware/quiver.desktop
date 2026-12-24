@@ -1,0 +1,116 @@
+use gpui::prelude::*;
+use gpui::{AnyElement, Context, SharedString};
+use quiver_state::i18n::en::sidebar as keys;
+use quiver_state::i18n::Params;
+use quiver_state::namespace::bare_namespace;
+use quiver_state::sidebar::ArrowRow;
+use quiver_ui::inspect::{probe, Kind};
+use quiver_ui::{RowButton, RowFold, RowLook, TreeRow};
+
+use super::super::menus::MenuSubject;
+use super::super::Sidebar;
+use super::glyph::glyph;
+use super::picture::picture;
+use super::Drawn;
+use crate::model::Route;
+use crate::views::menus::AsksForMenu;
+
+const NAME: &str = "name";
+
+pub(super) fn arrow_rows(
+    drawn: &Drawn<'_>,
+    arrow: &ArrowRow,
+    cx: &Context<Sidebar>,
+) -> Vec<AnyElement> {
+    let row = arrow_row(drawn, arrow, cx).into_any_element();
+    if arrow.extensions.is_empty() {
+        return vec![row];
+    }
+    let extensions = arrow
+        .extensions
+        .iter()
+        .map(|extension| arrow_row(drawn, extension, cx).into_any_element())
+        .collect();
+    let fold = RowFold::new(
+        SharedString::from(format!("sidebar.fold.{}", arrow.entry.namespace)),
+        !arrow.is_folded,
+        arrow.extensions.len(),
+        extensions,
+    );
+    vec![row, fold.into_any_element()]
+}
+
+fn arrow_row(
+    drawn: &Drawn<'_>,
+    arrow: &ArrowRow,
+    cx: &Context<Sidebar>,
+) -> TreeRow {
+    let sidebar = drawn.sidebar;
+    let entry = &arrow.entry;
+    let bare = bare_namespace(&entry.namespace);
+    let is_selected = sidebar.library.open_arrow.as_ref() == Some(&entry.namespace);
+    let subject = MenuSubject::Arrow(entry.namespace.clone());
+    let look = match (is_selected, sidebar.menu_open_on == Some(subject)) {
+        (true, _) => RowLook::Selected,
+        (false, true) => RowLook::Open,
+        (false, false) => RowLook::Plain,
+    };
+    let (note, state) = match is_selected {
+        true => (Some(arrow.second_line().into()), "selected"),
+        false => (None, ""),
+    };
+    let (view, menu_row) = (cx.entity(), arrow.clone());
+    let (app, page) = (sidebar.app.clone(), Route::arrow(&entry.namespace));
+    let row = TreeRow::new(
+        SharedString::from(format!("sidebar.row.{}", entry.namespace)),
+        picture(entry),
+        entry.name.clone(),
+    );
+    let row = row
+        .look(look)
+        .note(note)
+        .dimmed(arrow.is_dim())
+        .still(drawn.is_still)
+        .mark(glyph(arrow, cx))
+        .on_click(move |_, _, cx| app.update(cx, |model, cx| model.navigate(page.clone(), cx)))
+        .on_menu(move |place, window, cx| {
+            let row = menu_row.clone();
+            view.update(cx, |sidebar, cx| {
+                sidebar.open_arrow_menu(row, place, window, cx)
+            });
+        })
+        .child(probe(
+            format!("sidebar.row.{bare}"),
+            Kind::Button,
+            entry.name.clone(),
+            true,
+            state,
+        ));
+    match arrow.extensions.is_empty() {
+        true => row,
+        false => row.trailing(caret(sidebar, arrow, cx)),
+    }
+}
+
+fn caret(
+    sidebar: &Sidebar,
+    arrow: &ArrowRow,
+    cx: &Context<Sidebar>,
+) -> RowButton {
+    let namespace = arrow.entry.namespace.clone();
+    let app = sidebar.app.read(cx);
+    let label = app.translator.t_with(
+        keys::FOLD_EXTENSIONS,
+        &Params::new().with(NAME, arrow.entry.name.clone()),
+    );
+    let view = cx.entity();
+    RowButton::caret(
+        SharedString::from(format!("sidebar.caret.{namespace}")),
+        label,
+        !arrow.is_folded,
+    )
+    .on_click(move |_, _, cx| {
+        let sidebar = view.read(cx);
+        sidebar.edit_library(|tree| tree.toggle_children(&namespace), cx);
+    })
+}

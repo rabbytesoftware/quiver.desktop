@@ -2,17 +2,16 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{Context, Div};
+use quiver_platform::clock::offset_ms;
 use quiver_state::arrow_details::page::SideCard;
-use quiver_state::console::build_info::{
-    describe_core, describe_desktop, format_build, DesktopStamp, FormatOptions,
-};
+use quiver_state::console::build_info::BuildDescriptor;
 use quiver_state::i18n::en::arrow_page::page as text;
 use quiver_state::i18n::Translator;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{Palette, SelectLook};
 
 use super::{mono, row, section};
-use crate::model::AppModel;
+use crate::model::{desktop_build, AppModel};
 use crate::views::arrow_page::versions::VersionPickers;
 use crate::views::arrow_page::ArrowPageView;
 
@@ -49,22 +48,11 @@ pub(super) fn pickers(
 }
 
 fn versions_of(app: &AppModel) -> (String, Option<String>) {
-    let info = app.services.release.build_info();
-    let options = FormatOptions::default();
-    let desktop = describe_desktop(&DesktopStamp {
-        channel: info.channel.clone(),
-        label: info.stamp.label.clone(),
-        commit: info.stamp.commit.clone(),
-        built_at: info
-            .stamp
-            .built_at
-            .and_then(|seconds| i64::try_from(seconds).ok()),
-    });
     let core = app
         .core_versions
-        .read(|versions| describe_core(versions.as_ref()));
-    let core = core.map(|core| format_build(&core, options));
-    (format_build(&desktop, options), core)
+        .read(|versions| versions.as_ref().map(BuildDescriptor::from));
+    let core = core.map(|core| core.words(offset_ms));
+    (desktop_build(&app.services).words(offset_ms), core)
 }
 
 pub(super) fn own(

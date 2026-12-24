@@ -13,7 +13,7 @@ pub(super) fn steps_done(entry: &ArrowEntry) -> Option<f32> {
     })
 }
 
-pub(super) fn runs_a_method_at_rest(entry: &ArrowEntry) -> bool {
+pub(crate) fn runs_a_method_at_rest(entry: &ArrowEntry) -> bool {
     let is_at_rest = matches!(entry.state, ArrowState::Ready | ArrowState::Outdated);
     is_at_rest && entry.active_run.is_some()
 }

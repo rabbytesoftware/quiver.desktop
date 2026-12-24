@@ -12,6 +12,7 @@ mod page_ui;
 mod presence;
 mod quitting;
 mod tone;
+mod window_move;
 
 pub use about_panel::show_about_panel;
 pub use finished_download::announce_finished_download;
@@ -24,3 +25,4 @@ pub use page_ui::{PageUi, WatchingUi};
 pub use presence::{Presence, Returns};
 pub use quitting::end_dialogs_before_quitting;
 pub use tone::wear_menu;
+pub use window_move::move_window;

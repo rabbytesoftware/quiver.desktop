@@ -1,13 +1,13 @@
 mod action;
 mod action_row;
-mod banner_parts;
 mod custom_method;
 #[cfg(test)]
 #[path = "example_game_tests.rs"]
-pub(in crate::arrow_details) mod example_game;
+pub(crate) mod example_game;
 mod job_progress;
 mod main_action;
 mod methods;
+mod offer;
 mod progress;
 mod progress_block;
 mod situation;
@@ -18,6 +18,7 @@ pub use action_row::{action_row, ActionRow};
 pub use custom_method::{available_methods, custom_methods, CustomMethod};
 pub use job_progress::{has_started, job_block};
 pub use main_action::main_action;
+pub use offer::Offer;
 pub use progress::{run_block, share_done};
 pub use progress_block::ProgressBlock;
 pub use situation::Situation;

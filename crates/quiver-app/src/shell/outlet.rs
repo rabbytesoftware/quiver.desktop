@@ -10,7 +10,6 @@ use crate::views::downloads::DownloadsView;
 use crate::views::home::HomeView;
 use crate::views::library::LibraryView;
 use crate::views::recommended::RecommendedView;
-use crate::views::remote::RemoteView;
 use crate::views::search::SearchView;
 use crate::views::settings::SettingsView;
 
@@ -44,7 +43,6 @@ pub(super) fn page_for(
         Route::Collection { id } => cx
             .new(|cx| CollectionView::new(app.clone(), id.clone(), cx))
             .into(),
-        Route::Remote => cx.new(|cx| RemoteView::new(app.clone(), cx)).into(),
-        Route::Settings { tab } => cx.new(|cx| SettingsView::new(app.clone(), *tab, cx)).into(),
+        Route::Settings { .. } => cx.new(|cx| SettingsView::new(app.clone(), cx)).into(),
     }
 }
