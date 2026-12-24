@@ -21,3 +21,9 @@ serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 async-trait.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+futures-util.workspace = true
+libc.workspace = true
+tokio-tungstenite.workspace = true
+x11rb = "0.13"

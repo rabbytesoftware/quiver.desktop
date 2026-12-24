@@ -3,9 +3,13 @@
 //! HOME, not QUIVER_HOME, is what moves: the app dials `$HOME/.quiver/quiver.sock` while core resolves its own
 //! default under QUIVER_HOME, and they agree only while QUIVER_HOME is left at `$HOME/.quiver`.
 
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use super::env::{optional, Env};
+use super::events::folder_events::FolderEvents;
+use super::events::wait::within;
 
 pub struct Home {
     pub root: PathBuf,
@@ -48,6 +52,41 @@ impl Home {
         .expect("seed the preference");
     }
 
+    pub async fn until<T, F, Fut>(
+        &self,
+        what: &str,
+        limit: Duration,
+        check: F,
+    ) -> T
+    where
+        F: FnMut() -> Fut,
+        Fut: Future<Output = Option<T>>,
+    {
+        within(what, limit, self.first(check)).await
+    }
+
+    async fn first<T, F, Fut>(
+        &self,
+        mut check: F,
+    ) -> T
+    where
+        F: FnMut() -> Fut,
+        Fut: Future<Output = Option<T>>,
+    {
+        let quiver = self.quiver();
+        let inside = ["logs", "self"].map(|folder| quiver.join(folder));
+        let mut folders = vec![self.root.clone(), quiver];
+        folders.extend(inside);
+        let changes = FolderEvents::of(folders);
+        loop {
+            changes.watch_what_is_there();
+            if let Some(found) = check().await {
+                return found;
+            }
+            changes.next().await;
+        }
+    }
+
     pub fn quiver(&self) -> PathBuf {
         self.root.join(".quiver")
     }
@@ -66,11 +105,33 @@ impl Home {
         self.quiver().join("logs").join("Quiver.log")
     }
 
-    /// The environment that points an app (or a CLI) at this home.
+    pub fn stand_in(
+        &self,
+        program: &str,
+        script: &str,
+    ) {
+        use std::os::unix::fs::PermissionsExt;
+
+        std::fs::create_dir_all(self.programs()).expect("create a folder for stand-ins");
+        let path = self.programs().join(program);
+        std::fs::write(&path, script).expect("write the stand-in");
+        let may_run = std::fs::Permissions::from_mode(0o755);
+        std::fs::set_permissions(&path, may_run).expect("let the stand-in run");
+    }
+
+    fn programs(&self) -> PathBuf {
+        self.root.join("stand-ins")
+    }
+
     pub fn env(&self) -> Vec<(String, String)> {
+        let path = std::env::var("PATH").unwrap_or_default();
         vec![
             ("HOME".into(), self.root.display().to_string()),
             ("QUIVER_HOME".into(), self.quiver().display().to_string()),
+            (
+                "PATH".into(),
+                format!("{}:{path}", self.programs().display()),
+            ),
         ]
     }
 }

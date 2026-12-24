@@ -1,6 +1,7 @@
 use crate::support::app::App;
 use crate::support::arrows::wait_arrow;
 use crate::support::daemon::Daemon;
+use crate::support::desktop::native_menu::{choose, opened};
 use crate::support::env::Env;
 use crate::support::home::Home;
 use crate::support::lifecycle::register;
@@ -16,42 +17,9 @@ async fn open_menu(
     if let Err(e) = app.bridge.right_click(row).await {
         app.fail(&format!("right-click {row}: {e}")).await;
     }
-    app.signal(&format!("menu.native.open.{nth}")).await;
-    let state = app.bridge.state().await.expect("state.dump");
-    let menu = &state["nativeMenu"];
-    assert_eq!(menu["shown"], nth, "{menu}");
-    assert_eq!(menu["open"], true, "{menu}");
-    let items: Vec<String> = menu["items"]
-        .as_array()
-        .expect("items")
-        .iter()
-        .map(|i| i.as_str().unwrap_or_default().to_owned())
-        .collect();
-    assert_eq!(
-        items.first().map(String::as_str),
-        Some("Open details"),
-        "{items:?}"
-    );
-    assert_eq!(items.get(1).map(String::as_str), Some("-"), "{items:?}");
+    let items = opened(app, nth).await;
+    assert_eq!(items[..2], ["Open details", "-"], "{items:?}");
     items
-}
-
-async fn choose(
-    app: &mut App,
-    items: &[String],
-    label: &str,
-    nth: usize,
-) {
-    let position = items
-        .iter()
-        .filter(|i| *i != "-")
-        .position(|i| i == label)
-        .unwrap_or_else(|| panic!("{label} is not in the menu: {items:?}"));
-    let keys = format!("{} Return", vec!["Down"; position + 1].join(" "));
-    if let Err(e) = app.bridge.os_key(&keys).await {
-        app.fail(&format!("choose {label}: {e}")).await;
-    }
-    app.signal(&format!("menu.native.closed.{nth}")).await;
 }
 
 #[tokio::test]

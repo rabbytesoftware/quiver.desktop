@@ -7,10 +7,10 @@ use crate::support::app::App;
 use crate::support::arrows::{add, check_now, runtime, wait_arrow};
 use crate::support::daemon::Daemon;
 use crate::support::env::{required, Env};
+use crate::support::events::wait::LONG;
 use crate::support::home::Home;
 use crate::support::procs::{alive, daemon_version, kill};
 use crate::support::upstream::Upstream;
-use crate::support::wait::{eventually, LONG};
 use crate::support::NS_CORE;
 
 #[tokio::test]
@@ -61,11 +61,11 @@ async fn a_supervised_process_survives_the_daemon_replacing_itself() {
     })
     .await;
     assert_eq!(runtime(&core, &self_ns, "update").await, 202);
-    eventually(&format!("the daemon to report {new}"), LONG * 2, || async {
+    core.until(&format!("the daemon to report {new}"), LONG * 2, || async {
         (daemon_version(&core).await.as_deref() == Some(new.as_str())).then_some(())
     })
     .await;
-    eventually("the new daemon to answer", LONG, || async {
+    core.until("the new daemon to answer", LONG, || async {
         core.healthy().await.then_some(())
     })
     .await;

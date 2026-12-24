@@ -1,13 +1,17 @@
-//! A direct line to a quiver.core daemon, deliberately NOT through the app: the claim "core really holds the
-//! row" must not be answered by anything inside the window it corroborates. Plain HTTP/1.1 over the daemon's
-//! unix socket, or over loopback TCP for a daemon the test started itself.
-
+use std::future::Future;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpStream, UnixStream};
+use tokio_tungstenite::tungstenite::http::HeaderValue;
+
+use super::events::core_events::CoreEvents;
+use super::events::folder_events::FolderEvents;
+use super::events::wait::within;
+use super::wire::Wire;
 
 #[derive(Clone)]
 pub enum Endpoint {
@@ -102,28 +106,67 @@ impl Daemon {
         path: &str,
         body: Option<Value>,
     ) -> std::io::Result<Reply> {
-        match &self.endpoint {
-            Endpoint::Unix(p) => {
-                exchange(
-                    UnixStream::connect(p).await?,
-                    method,
-                    path,
-                    &self.bearer,
-                    body,
-                )
-                .await
-            }
-            Endpoint::Tcp(port) => {
-                exchange(
-                    TcpStream::connect(("127.0.0.1", *port)).await?,
-                    method,
-                    path,
-                    &self.bearer,
-                    body,
-                )
-                .await
+        exchange(self.connect().await?, method, path, &self.bearer, body).await
+    }
+
+    pub async fn connect(&self) -> std::io::Result<Box<dyn Wire>> {
+        Ok(match &self.endpoint {
+            Endpoint::Unix(socket) => Box::new(UnixStream::connect(socket).await?),
+            Endpoint::Tcp(port) => Box::new(TcpStream::connect(("127.0.0.1", *port)).await?),
+        })
+    }
+
+    pub fn authorization(&self) -> Option<HeaderValue> {
+        let bearer = self.bearer.as_ref()?;
+        HeaderValue::from_str(&format!("Bearer {bearer}")).ok()
+    }
+
+    pub async fn until<T, F, Fut>(
+        &self,
+        what: &str,
+        limit: Duration,
+        check: F,
+    ) -> T
+    where
+        F: FnMut() -> Fut,
+        Fut: Future<Output = Option<T>>,
+    {
+        within(what, limit, self.first(check)).await
+    }
+
+    async fn first<T, F, Fut>(
+        &self,
+        mut check: F,
+    ) -> T
+    where
+        F: FnMut() -> Fut,
+        Fut: Future<Output = Option<T>>,
+    {
+        loop {
+            let mut events = self.events().await;
+            if let Some(found) = found_before_the_end(&mut events, &mut check).await {
+                return found;
             }
         }
+    }
+
+    async fn events(&self) -> CoreEvents {
+        let signs = FolderEvents::of(self.signs_of_life());
+        loop {
+            signs.watch_what_is_there();
+            if let Ok(events) = CoreEvents::of(self).await {
+                return events;
+            }
+            signs.next().await;
+        }
+    }
+
+    fn signs_of_life(&self) -> Vec<PathBuf> {
+        let Endpoint::Unix(socket) = &self.endpoint else {
+            return Vec::new();
+        };
+        let home = socket.parent().expect("the folder of the socket");
+        vec![home.to_owned(), home.join("logs")]
     }
 
     pub async fn healthy(&self) -> bool {
@@ -131,8 +174,26 @@ impl Daemon {
     }
 }
 
-async fn exchange<S: AsyncRead + AsyncWrite + Unpin>(
-    mut stream: S,
+async fn found_before_the_end<T, F, Fut>(
+    events: &mut CoreEvents,
+    check: &mut F,
+) -> Option<T>
+where
+    F: FnMut() -> Fut,
+    Fut: Future<Output = Option<T>>,
+{
+    loop {
+        if let Some(found) = check().await {
+            return Some(found);
+        }
+        if !events.next().await {
+            return None;
+        }
+    }
+}
+
+async fn exchange(
+    mut stream: Box<dyn Wire>,
     method: &str,
     path: &str,
     bearer: &Option<String>,
@@ -150,9 +211,6 @@ async fn exchange<S: AsyncRead + AsyncWrite + Unpin>(
         ));
     }
     head.push_str("\r\n");
-    // One write, head and body together: the daemon may answer (and close) without reading a body it does not need,
-    // and a body that lands after it closed makes the kernel reset the connection, which discards the answer the
-    // client already received ("connection reset by peer" on a request the daemon logged as a 200).
     if let Some(p) = payload {
         head.push_str(&p);
     }

@@ -1,14 +1,16 @@
-//! The app under test, launched with the bridge on a wiped home, and the waits a scenario builds on.
-//! Every wait is on a named signal or on an element appearing/disappearing: nothing here sleeps.
-
 use std::path::PathBuf;
 
 use quiver_e2e::app::AppProcess;
 use quiver_e2e::client::Bridge;
 use quiver_e2e::protocol::Node;
+use quiver_e2e::seen_state::SeenState;
+use serde_json::Value;
 
+use super::desktop::window_manager::close;
 use super::env::Env;
 use super::home::Home;
+
+const MAIN_TITLE: &str = "Quiver";
 
 /// Generous: a cold daemon boot plus the first frames in software rendering.
 pub const WAIT_MS: u64 = 90_000;
@@ -34,6 +36,12 @@ impl App {
             bridge,
             evidence: env.evidence_dir(),
         }
+    }
+
+    pub async fn quit(mut self) {
+        close(MAIN_TITLE);
+        let exit = self.proc.wait_exit().await.expect("the app to exit");
+        assert!(exit.success(), "the app ended with {exit}");
     }
 
     /// The window is up, the daemon answered and the sidebar has settled out of its loading state.
@@ -126,6 +134,27 @@ impl App {
         }
     }
 
+    pub async fn until_state(
+        &mut self,
+        what: &str,
+        holds: impl Fn(&Value) -> bool,
+    ) -> Value {
+        let mut seen = SeenState::default();
+        loop {
+            let newer = self.bridge.wait_state(seen.revision, WAIT_MS).await;
+            seen = match newer {
+                Ok(newer) => newer,
+                Err(e) => {
+                    self.fail(&format!("{what}: {e}; last {}", seen.state))
+                        .await
+                }
+            };
+            if holds(&seen.state) {
+                return seen.state;
+            }
+        }
+    }
+
     pub async fn gone(
         &mut self,
         id: &str,
@@ -184,26 +213,20 @@ impl App {
         }
     }
 
-    /// [`App::type_into`], then enter.
     pub async fn enter_text(
         &mut self,
         id: &str,
         text: &str,
     ) {
         self.type_into(id, text).await;
-        self.bridge.key("enter").await.expect("press enter");
+        self.bridge.os_key("Return").await.expect("press Return");
     }
 
-    /// Saves what the window shows next to the test's results: a green run leaves the screens its assertions were
-    /// made against.
     pub async fn shot(
         &mut self,
         name: &str,
     ) {
         let Some(dir) = &self.evidence else { return };
-        // The bridge reports a frame once it is painted; the window system shows it a moment later (a frame or
-        // two under Xvfb and software Vulkan). Evidence only: no assertion waits on this.
-        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
         if let Ok(png) = self.bridge.screenshot_png().await {
             let _ = std::fs::write(dir.join(format!("{name}.png")), png);
         }

@@ -1,10 +1,9 @@
-use std::time::Duration;
-
 use serde_json::Value;
 
 use super::app::App;
-use super::sandbox::{window_titled, Rect};
-use super::wait::{eventually, SHORT};
+use super::events::wait::{within, SHORT};
+use super::events::x_events::XEvents;
+use super::sandbox::{window_titled, Rect, TitledWindow};
 
 pub const ARROW_CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; \
 style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; \
@@ -13,8 +12,6 @@ frame-src 'none'; form-action 'self'; base-uri 'self'";
 const MAIN: &str = "Quiver";
 const HEADER: i32 = 46;
 const OFF_BY: i32 = 2;
-const READS: usize = 150;
-const BETWEEN_READS: Duration = Duration::from_millis(300);
 
 fn bare(identity: &str) -> String {
     identity.split('@').next().unwrap_or(identity).to_owned()
@@ -37,16 +34,20 @@ fn is_under_the_header(
         && is_near(page.height, window.height - HEADER)
 }
 
-pub async fn dump(app: &mut App) -> Value {
-    let mut dump = app.bridge.state().await.expect("state.dump")["arrowWindows"].clone();
-    for arrow in dump["open"].as_array_mut().into_iter().flatten() {
+fn windows_in(state: &Value) -> Value {
+    let mut windows = state["arrowWindows"].clone();
+    for arrow in windows["open"].as_array_mut().into_iter().flatten() {
         *arrow = bare(arrow.as_str().unwrap_or_default()).into();
     }
-    for exchange in dump["protocol"].as_array_mut().into_iter().flatten() {
+    for exchange in windows["protocol"].as_array_mut().into_iter().flatten() {
         let arrow = bare(exchange["namespace"].as_str().unwrap_or_default());
         exchange["namespace"] = arrow.into();
     }
-    dump
+    windows
+}
+
+pub async fn dump(app: &mut App) -> Value {
+    windows_in(&app.bridge.state().await.expect("state.dump"))
 }
 
 pub async fn open_apps(app: &mut App) -> Vec<String> {
@@ -64,15 +65,8 @@ pub async fn until(
     what: &str,
     holds: impl Fn(&Value) -> bool,
 ) -> Value {
-    let mut last = Value::Null;
-    for _ in 0..READS {
-        last = dump(app).await;
-        if holds(&last) {
-            return last;
-        }
-        tokio::time::sleep(BETWEEN_READS).await;
-    }
-    app.fail(&format!("{what}; arrowWindows: {last}")).await
+    let state = app.until_state(what, |state| holds(&windows_in(state)));
+    windows_in(&state.await)
 }
 
 pub async fn wait_open(
@@ -120,26 +114,39 @@ pub async fn wait_served(
     .await;
 }
 
+fn has_its_page(window: &TitledWindow) -> bool {
+    match window.pages.as_slice() {
+        [page] => is_under_the_header(page, &window.rect),
+        _ => false,
+    }
+}
+
+pub async fn until_shown(
+    title: &str,
+    holds: impl Fn(Option<&TitledWindow>) -> bool,
+) {
+    let mut events = XEvents::of_the_screen();
+    loop {
+        let window = window_titled(title);
+        if holds(window.as_ref()) {
+            return;
+        }
+        let is_new = window.is_some_and(|window| events.watch(window.id));
+        if !is_new {
+            events.next().await;
+        }
+    }
+}
+
 pub async fn wait_window(title: &str) {
-    eventually(
-        &format!("a window titled {title:?} with its page under the header"),
-        SHORT,
-        || async {
-            let window = window_titled(title)?;
-            let [page] = window.pages.as_slice() else {
-                return None;
-            };
-            is_under_the_header(page, &window.rect).then_some(())
-        },
-    )
-    .await;
+    let what = format!("a window titled {title:?} with its page under the header");
+    let shown = until_shown(title, |window| window.is_some_and(has_its_page));
+    within(&what, SHORT, shown).await;
 }
 
 pub async fn wait_no_window(title: &str) {
-    eventually(&format!("no window titled {title:?}"), SHORT, || async {
-        window_titled(title).is_none().then_some(())
-    })
-    .await;
+    let what = format!("no window titled {title:?}");
+    within(&what, SHORT, until_shown(title, |window| window.is_none())).await;
 }
 
 pub fn assert_main_window_has_no_page() {

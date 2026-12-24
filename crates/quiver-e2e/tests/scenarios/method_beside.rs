@@ -1,0 +1,87 @@
+use serde_json::json;
+
+use crate::support::app::App;
+use crate::support::arrows::wait_arrow;
+use crate::support::daemon::{enc, Daemon};
+use crate::support::desktop::native_menu::{choose, opened};
+use crate::support::env::Env;
+use crate::support::events::wait::LONG;
+use crate::support::home::Home;
+use crate::support::lifecycle::{install, runtime_of};
+
+const METHODS: &str = "github.com/rabbytesoftware/e2e-methods";
+const REPORT: &str = "report";
+const REFUSED: u16 = 422;
+
+async fn wait_beside(
+    core: &Daemon,
+    identity: &str,
+    is_running: bool,
+) {
+    let what = format!("a method beside {identity}: {is_running}");
+    core.until(&what, LONG, || async {
+        let runtime = runtime_of(core, identity).await;
+        assert_eq!(runtime["state"], "running", "{runtime}");
+        (runtime["side_run"].is_null() != is_running).then_some(())
+    })
+    .await;
+}
+
+fn answer(
+    home: &Home,
+    text: &str,
+) {
+    let pipe = find_pipe(&home.quiver()).expect("the pipe of the arrow");
+    std::fs::write(pipe, text).expect("answer the method");
+}
+
+fn find_pipe(folder: &std::path::Path) -> Option<std::path::PathBuf> {
+    use std::os::unix::fs::FileTypeExt;
+
+    let entries = std::fs::read_dir(folder).ok()?.flatten();
+    let paths: Vec<_> = entries.map(|entry| entry.path()).collect();
+    let is_pipe = |path: &std::path::PathBuf| {
+        path.symlink_metadata()
+            .is_ok_and(|kind| kind.file_type().is_fifo())
+    };
+    let here = paths.iter().find(|path| is_pipe(path)).cloned();
+    here.or_else(|| paths.iter().find_map(|path| find_pipe(path)))
+}
+
+#[tokio::test]
+async fn a_method_runs_beside_its_arrow_and_a_second_one_is_refused() {
+    let Some(env) = Env::load("method_beside") else {
+        return;
+    };
+    let home = Home::fresh(&env, "method_beside");
+    let mut app = App::launch(&env, &home).await;
+    app.wait_ready().await;
+    let core = Daemon::unix(home.socket());
+    let arrow = install(&core, METHODS).await;
+    app.click(&format!("sidebar.row.{METHODS}")).await;
+    app.click("arrow.action.start").await;
+    app.node("arrow.action.stop").await;
+
+    app.click("arrow.more").await;
+    let items = opened(&mut app, 1).await;
+    choose(&mut app, &items, "backup", 1).await;
+    wait_beside(&core, &arrow, true).await;
+    app.matching(json!({"id": "arrow.progress", "state_contains": "Wait for the answer"}))
+        .await;
+    app.node("arrow.action.stop").await;
+    app.gone("arrow.more").await;
+    app.shot("backup-beside").await;
+
+    let second = core
+        .post(&format!("/v0/runtime/{}/{REPORT}", enc(&arrow)), None)
+        .await
+        .expect("ask for a second method");
+    assert_eq!(second.status, REFUSED, "{}", second.body);
+    assert!(second.body.contains("method_running"), "{}", second.body);
+
+    answer(&home, "done\n");
+    wait_beside(&core, &arrow, false).await;
+    app.gone("arrow.progress").await;
+    app.click("arrow.action.stop").await;
+    wait_arrow(&core, &arrow, "stopped", |arrow| arrow.state == "ready").await;
+}

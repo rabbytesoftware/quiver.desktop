@@ -3,10 +3,13 @@
 //! scenarios: the daemon under test still reaches it over HTTPS by the real hostname and still verifies what it
 //! downloads.
 
+mod gate;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::env::{optional, required};
+use crate::support::env::{optional, required};
+use gate::Gate;
 
 pub struct Upstream {
     state: PathBuf,
@@ -172,6 +175,29 @@ impl Upstream {
         std::fs::create_dir_all(&to).expect("raw tag dir");
         std::fs::copy(from, to.join("ARROW.md")).expect("copy manifest");
         self.tag(repo, tag);
+    }
+
+    pub fn publish_manifest(
+        &self,
+        repo: &str,
+        tag: &str,
+        manifest: &Path,
+    ) {
+        let raw = self.state.join("raw").join(repo).join(tag);
+        std::fs::create_dir_all(&raw).expect("raw tag dir");
+        std::fs::copy(manifest, raw.join("ARROW.md")).expect("copy manifest");
+        self.tag(repo, tag);
+    }
+
+    pub fn hold(
+        &self,
+        repo: &str,
+        tag: &str,
+        asset: &str,
+    ) -> Gate {
+        let release = self.state.join("releases").join(repo).join(tag);
+        assert!(release.join(asset).is_file(), "{repo} {tag} has no {asset}");
+        Gate::before_the_second_half(&release, asset)
     }
 
     /// How many times the stand-in was asked for `request_path` (the request log is one JSON object per line).

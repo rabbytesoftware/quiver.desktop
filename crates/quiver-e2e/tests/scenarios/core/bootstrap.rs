@@ -7,8 +7,8 @@ use crate::support::app::App;
 use crate::support::arrows::{arrow, channels, library, wait_arrow};
 use crate::support::daemon::Daemon;
 use crate::support::env::{optional, Env};
+use crate::support::events::wait::LONG;
 use crate::support::home::Home;
-use crate::support::wait::{eventually, LONG};
 use crate::support::{NS_CORE, NS_DESKTOP};
 
 #[tokio::test]
@@ -32,10 +32,11 @@ async fn a_clean_home_comes_up_self_installed() {
 
     // quiver.core leaves a binary at <QUIVER_HOME>/self/quiver.
     let binary = home.self_binary();
-    let meta = eventually("quiver.core to self-install", LONG, || async {
-        std::fs::metadata(&binary).ok()
-    })
-    .await;
+    let meta = home
+        .until("quiver.core to self-install", LONG, || async {
+            std::fs::metadata(&binary).ok()
+        })
+        .await;
     assert!(
         meta.is_file() && meta.len() > 0,
         "{} is not a non-empty file",

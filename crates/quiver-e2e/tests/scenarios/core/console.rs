@@ -18,8 +18,8 @@ use serde_json::json;
 use crate::support::app::App;
 use crate::support::daemon::Daemon;
 use crate::support::env::Env;
+use crate::support::events::wait::LONG;
 use crate::support::home::Home;
-use crate::support::wait::{eventually, LONG};
 
 const LINE: &str = "console.line.";
 
@@ -72,7 +72,7 @@ async fn audited(
     command: &str,
     code: i64,
 ) {
-    eventually(
+    home.until(
         &format!("the daemon to audit `{command}` at code {code}"),
         LONG,
         || async { (audits(home, command, code) > 0).then_some(()) },
@@ -189,7 +189,7 @@ async fn the_build_indicator_and_the_daemon_console() {
     // --server is accepted and runs on this daemon all the same: honoured, it would dial 127.0.0.1:1 and fail.
     let before = audits(&home, "version", 0);
     run(&mut app, "version --server tcp://127.0.0.1:1").await;
-    eventually(
+    home.until(
         "the daemon to audit the --server run of `version` at code 0",
         LONG,
         || async { (audits(&home, "version", 0) == before + 1).then_some(()) },

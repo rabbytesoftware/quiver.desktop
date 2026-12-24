@@ -1,0 +1,80 @@
+use serde_json::json;
+
+use crate::support::app::App;
+use crate::support::arrows::wait_arrow;
+use crate::support::checks::queue::{wait_done, wait_held, wait_job};
+use crate::support::daemon::Daemon;
+use crate::support::env::Env;
+use crate::support::events::process_end::end_of;
+use crate::support::events::wait::{within, SHORT};
+use crate::support::home::Home;
+use crate::support::lifecycle::register;
+use crate::support::procs::pgrep;
+use crate::support::upstream::Upstream;
+
+const ARROWS: [&str; 3] = [
+    "github.com/rabbytesoftware/e2e-download-1",
+    "github.com/rabbytesoftware/e2e-download-2",
+    "github.com/rabbytesoftware/e2e-download-3",
+];
+const PAYLOAD: &str = "payload.bin";
+
+fn row(arrow: &str) -> String {
+    format!("sidebar.row.{arrow}")
+}
+
+async fn restart_core(core: &Daemon) {
+    let running = pgrep(&["-f", "quiver[^ ]* daemon"]);
+    assert_eq!(running.len(), 1, "{running:?}");
+    let asked = core.post("/v0/system/shutdown", None).await;
+    assert_eq!(asked.expect("ask Core to stop").status, 200);
+    within("Core to stop", SHORT, end_of(running[0])).await;
+}
+
+#[tokio::test]
+async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
+    let Some(env) = Env::load("queue") else {
+        return;
+    };
+    let upstream = Upstream::load();
+    let home = Home::fresh(&env, "queue");
+    let mut app = App::launch(&env, &home).await;
+    app.wait_ready().await;
+    let core = Daemon::unix(home.socket());
+    let mut gates = Vec::new();
+    for arrow in ARROWS {
+        let (_, repo) = arrow.split_once('/').expect("a namespace");
+        gates.push(upstream.hold(repo, "v1", PAYLOAD));
+        register(&core, arrow).await;
+        app.click(&row(arrow)).await;
+        app.click("arrow.action.install").await;
+        app.node("arrow.progress").await;
+    }
+    wait_held(&core, ARROWS[0]).await;
+
+    app.click(&row(ARROWS[0])).await;
+    app.click("arrow.job.pause").await;
+    app.node("arrow.job.resume").await;
+    app.shot("paused").await;
+    app.click(&row(ARROWS[2])).await;
+    app.click("arrow.job.now").await;
+    let first = wait_job(&core, ARROWS[2], "at the front", |job| job["position"] == 0);
+    first.await;
+    let received = wait_held(&core, ARROWS[2]).await;
+    app.matching(json!({"id": "arrow.progress", "label_contains": "Downloading"}))
+        .await;
+    app.shot("last-one-first").await;
+
+    restart_core(&core).await;
+    let again = wait_held(&core, ARROWS[2]).await;
+    assert!(again >= received, "it began again: {again} of {received}");
+    app.node("arrow.progress").await;
+    app.shot("after-the-restart").await;
+
+    let _through: Vec<_> = gates.into_iter().map(|gate| gate.open()).collect();
+    for arrow in ARROWS {
+        wait_done(&core, arrow).await;
+        wait_arrow(&core, arrow, "installed", |arrow| arrow.state == "ready").await;
+    }
+    app.gone("arrow.progress").await;
+}

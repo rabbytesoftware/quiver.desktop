@@ -4,7 +4,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::daemon::{enc, Daemon};
-use super::wait::{eventually, LONG};
+use super::events::wait::LONG;
 
 /// `GET /v0/arrow/:ns` (the fields the scenarios assert on).
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -20,6 +20,12 @@ pub struct ArrowDetail {
     /// The row's own record of what is ahead, set by the version check.
     pub available: Option<Ref>,
     pub active_run: Option<ActiveRun>,
+}
+
+impl ArrowDetail {
+    pub fn pid(&self) -> Option<u32> {
+        self.active_run.as_ref().and_then(|run| run.pid)
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -43,14 +49,13 @@ pub async fn arrow(
     }
 }
 
-/// Re-reads the arrow until `ok` holds; panics with the last detail seen.
 pub async fn wait_arrow(
     d: &Daemon,
     ns: &str,
     what: &str,
     ok: impl Fn(&ArrowDetail) -> bool,
 ) -> ArrowDetail {
-    eventually(&format!("{ns}: {what}"), LONG, || async {
+    d.until(&format!("{ns}: {what}"), LONG, || async {
         arrow(d, ns).await.1.filter(|a| ok(a))
     })
     .await
@@ -139,4 +144,9 @@ pub async fn runtime(
         .await
         .expect("runtime call")
         .status
+}
+
+pub async fn has_a_queue(d: &Daemon) -> bool {
+    let reply = d.get("/v0/download").await.expect("ask for the queue");
+    reply.status == 200
 }
