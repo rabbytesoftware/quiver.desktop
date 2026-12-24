@@ -146,8 +146,8 @@ async fn a_typed_secret_goes_when_the_next_version_says_it_is_none(cx: &mut Test
         keep(model, &[(NIGHTLY, None)]);
     });
     wait_for(&rig.arrow, rig.window, |arrow| {
-        let detail = arrow.detail();
-        detail.is_some_and(|detail| detail.namespace == NIGHTLY)
+        let variables = arrow.detail().map(|detail| detail.variables.as_slice());
+        variables.is_some_and(|all| all.iter().all(|variable| variable.sensitive != Some(true)))
     })
     .await;
     rig.window.run_until_parked();
