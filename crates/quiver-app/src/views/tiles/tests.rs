@@ -138,7 +138,10 @@ async fn a_method_of_the_arrow_runs_from_the_menu_of_its_card(cx: &mut TestAppCo
     let detail = json!({
         "namespace": GAME, "name": "Game", "description": "", "state": "ready",
         "user_installed": true,
-        "methods": [{"name": "backup", "kind": "custom", "available_in": ["ready"]}]
+        "methods": [{
+            "name": "backup", "kind": "custom", "available_in": ["ready"],
+            "consent": {"required": false, "permissions": []}
+        }]
     });
     core.route(Method::Get, GAME_DETAIL, detail);
     core.route_status(Method::Post, BACKUP, 202, None);
