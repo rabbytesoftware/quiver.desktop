@@ -58,12 +58,17 @@ impl AlertInHand {
         told.as_ref().map(|(notice, _)| notice.clone())
     }
 
+    pub(crate) fn take_sight(&self) -> SightFn {
+        let (_, on_sight) = self.told.take().unwrap();
+        on_sight
+    }
+
     pub(crate) fn sight(
         &self,
         sight: AlertSight,
         cx: &mut VisualTestContext,
     ) {
-        let (_, on_sight) = self.told.take().unwrap();
+        let on_sight = self.take_sight();
         cx.update(|window, cx| on_sight(sight, window, cx));
         cx.run_until_parked();
     }

@@ -57,6 +57,9 @@ impl OwnWindows {
         let notice = notice_of(&line, cx);
         let told = arrow.to_owned();
         let on_sight = move |sight, window: &mut Window, cx: &mut App| {
+            if !Self::is_open_in(&told, window, cx) {
+                return;
+            }
             Self::was_told(&told, cx);
             if sight == AlertSight::NotShown {
                 tell_in_main(&line, cx);
@@ -64,6 +67,15 @@ impl OwnWindows {
             Self::tell_next(&told, window, cx);
         };
         tell_in_alert(notice, on_sight, window, cx);
+    }
+
+    fn is_open_in(
+        arrow: &str,
+        window: &Window,
+        cx: &App,
+    ) -> bool {
+        let own = cx.global::<Self>().open.get(arrow);
+        own.is_some_and(|own| own.window == window.window_handle())
     }
 
     fn was_told(
