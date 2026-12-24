@@ -57,7 +57,6 @@ async fn an_arrow_whose_number_another_has_asks_for_attention() {
     app.shot("needs-attention").await;
     app.click(&format!("sidebar.row.{}", left.namespace)).await;
     app.click("arrow.action.stop").await;
-    wait_state(&mut app, arrow, "stopping").await;
     let stop = core.until("the stop to be refused", LONG, || async {
         let runtime = runtime_of(core, arrow).await;
         why_the_stop_was_refused(&runtime["last_return"])

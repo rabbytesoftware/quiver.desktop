@@ -1,3 +1,5 @@
+use serde_json::json;
+
 use crate::support::arrows::wait_arrow;
 use crate::support::checks::queue::wait_job;
 use crate::support::core_update::*;
@@ -91,8 +93,9 @@ async fn a_release_whose_checksum_does_not_match_is_refused_and_nothing_changes(
     s.app.click("settings.core.update").await;
     let (core, identity) = (s.core.clone(), s.identity.clone());
     let refused = wait_job(&core, NS_CORE, "refused", |job| job["stage"] == "failed").await;
-    let reason = refused["failure"].to_string();
-    assert!(reason.contains("checksum"), "{refused}");
+    assert_eq!(refused["failure"]["code"], "checksum_mismatch", "{refused}");
+    let reason = refused["failure"]["message"].as_str().unwrap_or_default();
+    assert!(!reason.is_empty(), "Core gave no reason: {refused}");
     wait_arrow(&core, &identity, "outdated again", |a| {
         a.state == "outdated"
     })
@@ -102,12 +105,12 @@ async fn a_release_whose_checksum_does_not_match_is_refused_and_nothing_changes(
     assert_eq!(sha256(&s.home.self_binary()), binary);
     assert!(leftovers(&s.home).is_empty());
     assert!(alive(s.supervised_pid));
-    let note = s.app.node("settings.core.actions.description").await;
-    assert!(!note.label.is_empty(), "no failure note: {note:?}");
+    let told = json!({"id": "settings.core.actions.description", "label_contains": reason});
+    s.app.matching(told).await;
     s.app.shot("08-settings-wrong-checksum").await;
     s.app.click(&format!("sidebar.row.{NS_CORE}")).await;
-    let notice = s.app.node("arrow.notice").await;
-    assert!(!notice.label.is_empty(), "no reason: {notice:?}");
+    let told = json!({"id": "arrow.notice", "label_contains": reason});
+    s.app.matching(told).await;
     s.app.shot("09-arrow-page-wrong-checksum").await;
 }
 
