@@ -35,6 +35,16 @@ impl HostDownloads {
             .filter(|job| !self.closed_failures.contains(&job.id))
     }
 
+    pub fn was_the_last_to_run(
+        &self,
+        job: &DownloadJob,
+    ) -> bool {
+        let others = self.queue.jobs.iter();
+        !others
+            .filter(|other| other.has_run_its_steps() && other.concerns(&job.namespace))
+            .any(|other| other.finished_at > job.finished_at)
+    }
+
     pub fn is_paused(
         &self,
         job: &DownloadJob,
@@ -84,6 +94,33 @@ mod tests {
         let retried = downloads(vec![again.clone(), failed]);
         assert_eq!(retried.failed_job("a@stable"), None);
         assert_eq!(retried.active_job("a@stable"), Some(&again));
+    }
+
+    #[test]
+    fn a_job_ran_last_until_another_of_its_arrow_ran_later() {
+        let ended = |stage, at: &str| DownloadJob {
+            finished_at: Some(at.into()),
+            ..job(at, stage, "")
+        };
+        let (early, late) = ("2026-12-23T10:00:00Z", "2026-12-23T11:00:00Z");
+        let failed = ended(DownloadStage::Failed, early);
+        let of_another = DownloadJob {
+            namespace: "b@stable".into(),
+            ..ended(DownloadStage::Done, late)
+        };
+        for (other, was_last) in [
+            (ended(DownloadStage::Done, late), false),
+            (ended(DownloadStage::Cancelled, late), true),
+            (job("2", DownloadStage::Installing, late), true),
+            (of_another, true),
+        ] {
+            let downloads = downloads(vec![failed.clone(), other.clone()]);
+            assert_eq!(
+                downloads.was_the_last_to_run(&failed),
+                was_last,
+                "{other:?}"
+            );
+        }
     }
 
     #[test]

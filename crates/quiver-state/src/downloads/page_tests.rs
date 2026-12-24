@@ -3,7 +3,8 @@ use crate::arrow_details::banner::Action;
 use crate::arrow_details::invoke::StartRequest;
 use crate::core_api::fake_examples::{DOWNLOAD_PROGRESS, DOWNLOAD_QUEUE};
 use crate::domain::{
-    example_step, ActiveRun, DownloadFailure, DownloadQueue, DownloadVerb, StepStatus,
+    example_step, ActiveRun, DownloadFailure, DownloadQueue, DownloadVerb, LastReturn, Outcome,
+    StepProgress, StepStatus,
 };
 use crate::downloads::{CardStage, DownloadStore, FinishedResult, JobButton, JobStep, PendingMove};
 use crate::dto::download::{to_download_progress, to_download_queue};
@@ -235,6 +236,56 @@ fn finished_jobs_say_what_they_did_and_cancelled_ones_are_left_out() {
         ]
     );
     assert_eq!(ids(&page), (None, vec![]));
+}
+
+#[test]
+fn a_failed_job_gives_the_reason_its_arrow_gives_until_another_run() {
+    let failed = |id: &str, code: &str, finished_at: &str| DownloadJob {
+        id: id.into(),
+        verb: DownloadVerb::Update,
+        failure: Some(DownloadFailure {
+            code: code.into(),
+            message: "what Core says".into(),
+            detail: None,
+        }),
+        finished_at: Some(finished_at.into()),
+        ..job("game", DownloadStage::Failed, None)
+    };
+    let last = |method: &str| LastReturn {
+        method: method.into(),
+        outcome: Outcome::Failed,
+        steps: vec![StepProgress {
+            error: Some("exit status 1".into()),
+            output: Some("Unpacking\n\u{1b}[31mNo space left\u{1b}[0m\n".into()),
+            ..example_step(0, "Unpacking", StepStatus::Failed)
+        }],
+        ..LastReturn::default()
+    };
+    let reasons = |code: &str, method: &str| -> Vec<String> {
+        let jobs = vec![
+            failed("1", "step_failed", "2026-12-23T10:00:00Z"),
+            failed("2", code, "2026-12-23T11:00:00Z"),
+        ];
+        let row = |_: &str| {
+            Some(ArrowEntry {
+                last_return: Some(last(method)),
+                ..ArrowEntry::default()
+            })
+        };
+        let finished = downloads_page(&with_jobs(jobs), row).finished;
+        let words = finished.into_iter().map(|finished| match finished.result {
+            FinishedResult::Failed { message } => message,
+            other => format!("{other:?}"),
+        });
+        words.collect()
+    };
+    let said = "what Core says";
+    assert_eq!(reasons("step_failed", "_update"), [said, "No space left"]);
+    assert_eq!(
+        reasons("checksum_mismatch", "_update"),
+        ["No space left", said]
+    );
+    assert_eq!(reasons("step_failed", "_execute"), [said, said]);
 }
 
 #[test]

@@ -37,6 +37,7 @@ fn on_one_line(message: &str) -> String {
 mod tests {
     use super::*;
     use crate::domain::{DownloadFailure, DownloadJob, DownloadStage};
+    use crate::downloads::HostDownloads;
 
     const FIVE_MINUTES_LATER: Clock = Clock {
         now_ms: 1_772_721_300_000,
@@ -58,7 +59,7 @@ mod tests {
             }),
             ..DownloadJob::default()
         };
-        FinishedDownload::of(&job, None).expect("a job that has ended")
+        FinishedDownload::of(&job, &HostDownloads::default(), None).expect("a job that has ended")
     }
 
     #[test]

@@ -8,6 +8,7 @@ use super::tile::tile_of;
 use crate::arrow_details::banner::Action;
 use crate::arrow_details::invoke::StartRequest;
 use crate::domain::{ArrowEntry, DownloadJob, DownloadVerb};
+use crate::downloads::HostDownloads;
 use crate::namespace::selector_of;
 use crate::tile::TileInput;
 
@@ -21,10 +22,14 @@ pub struct FinishedDownload {
 impl FinishedDownload {
     pub fn of(
         job: &DownloadJob,
+        downloads: &HostDownloads,
         entry: Option<&ArrowEntry>,
     ) -> Option<Self> {
+        let last = entry
+            .and_then(|entry| entry.last_return.as_ref())
+            .filter(|_| downloads.was_the_last_to_run(job));
         Some(Self {
-            result: FinishedResult::of(job)?,
+            result: FinishedResult::of(job, last)?,
             tile: tile_of(job, entry),
             job: job.clone(),
         })
