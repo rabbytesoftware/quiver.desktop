@@ -85,7 +85,7 @@ pub fn fail_a_step(
     core.route(Method::Get, &detail_path(namespace), detail);
 }
 
-fn know(
+pub fn know(
     core: &FakeCoreApi,
     namespace: &str,
 ) {

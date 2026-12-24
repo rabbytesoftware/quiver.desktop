@@ -156,7 +156,7 @@ mod tests {
     use crate::model::Route;
     use crate::views::consent::{CONFIRM, CONSENT_MODAL};
     use crate::views::settings::core::testing::{
-        core_settings, install_a_build, nightly, stable, update_of, with_two_versions,
+        core_settings, know, nightly, stable, update_of, with_two_versions,
     };
     use crate::views::starting::testing::{core_app, press, wait_for, ModalsOf};
 
@@ -252,7 +252,7 @@ mod tests {
         cx: &mut TestAppContext
     ) {
         let (app, core) = with_two_versions(cx);
-        install_a_build(&core, &nightly(), "a1");
+        know(&core, &nightly());
         core.route_status(Method::Post, &update_of(&nightly()), 202, None);
         app.update(cx, |model, cx| {
             model.services.status.set_status(ConnectionStatus::Ready);
