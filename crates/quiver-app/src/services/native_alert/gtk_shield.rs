@@ -48,7 +48,7 @@ fn hear(
         Ok(clicks) => clicks,
         Err(error) => {
             log::warn!("a click behind an alert isn't heard any more: {error}");
-            drop(hearing.take());
+            hearing.set(None);
             return glib::ControlFlow::Break;
         }
     };

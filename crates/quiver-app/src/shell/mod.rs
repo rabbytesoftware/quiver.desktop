@@ -53,6 +53,8 @@ impl AppShell {
         let sidebar_focus = cx.focus_handle();
         cx.observe(&app, |_, _, cx| cx.notify()).detach();
         cx.observe_global::<DevMock>(|_, cx| cx.notify()).detach();
+        cx.observe_window_activation(window, |shell, window, cx| shell.time_toast(window, cx))
+            .detach();
         cx.observe_window_bounds(window, Self::read_window_buttons)
             .detach();
         Self {

@@ -83,9 +83,10 @@ fn come_forward_until_let_go(
     let dialog = dialog.downgrade();
     glib::MainContext::default().spawn_local(async move {
         while asked.recv().await.is_some() {
-            if let Some(dialog) = dialog.upgrade() {
-                bring_forward(&dialog);
-            }
+            let Some(dialog) = dialog.upgrade() else {
+                return;
+            };
+            bring_forward(&dialog);
         }
         if let Some(dialog) = dialog.upgrade() {
             dialog.close();
@@ -132,7 +133,7 @@ fn show(
         shield_until_it_ends(dialog, parent);
     }
     dialog.show_all();
-    dialog.present();
+    bring_forward(dialog);
 }
 
 fn dialog_for(request: &AlertRequest) -> gtk::MessageDialog {
