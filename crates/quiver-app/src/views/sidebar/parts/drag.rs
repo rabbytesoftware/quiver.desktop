@@ -31,6 +31,7 @@ pub(in crate::views::sidebar) struct Drag {
     pressed_at: Point<Pixels>,
     ended_with: Option<MouseButton>,
     mark: Option<DropMark>,
+    dimmed: Option<Dragged>,
     places: RowPlaces,
     has_new_rows: bool,
     pressed_times: usize,
@@ -49,6 +50,7 @@ impl Drag {
             pressed_at: Point::default(),
             ended_with: None,
             mark: None,
+            dimmed: None,
             places: RowPlaces::default(),
             has_new_rows: false,
             pressed_times: 0,
@@ -60,15 +62,5 @@ impl Drag {
 
     pub fn is_held(&self) -> bool {
         self.held.is_some()
-    }
-
-    fn is_lifted(
-        &self,
-        row: &Dragged,
-    ) -> bool {
-        self.held.as_ref().is_some_and(|held| {
-            let carried = &held.carried;
-            held.is_lifted && !carried.stays_with_its_app && &carried.dragged == row
-        })
     }
 }

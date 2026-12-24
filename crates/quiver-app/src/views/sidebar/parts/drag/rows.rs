@@ -18,7 +18,7 @@ impl Drag {
     ) -> TreeRow {
         let namespace = &arrow.entry.namespace;
         self.marked(row, namespace)
-            .dragged(self.is_lifted(&Dragged::Arrow(namespace.clone())))
+            .dragged(self.dims(&Dragged::Arrow(namespace.clone())))
             .child(
                 self.places
                     .note_row(arrow.drop_target(), arrow.earliest_landing()),
@@ -31,7 +31,7 @@ impl Drag {
         folder: &FolderRow,
     ) -> TreeRow {
         self.marked(row, &folder.id)
-            .dragged(self.is_lifted(&Dragged::Folder(folder.id.clone())))
+            .dragged(self.dims(&Dragged::Folder(folder.id.clone())))
             .child(self.places.note_row(folder.drop_target(), TOP))
     }
 
@@ -43,7 +43,7 @@ impl Drag {
         let (Dragged::Arrow(key) | Dragged::Folder(key)) = holder;
         let is_marked = self.mark == Some(DropMark::AfterFold(key.clone()));
         let line = is_marked.then(|| div().relative().child(DropLine::between_rows()));
-        let fold = fold.dragged(self.is_lifted(holder));
+        let fold = fold.dragged(self.dims(holder));
         div()
             .flex()
             .flex_none()
@@ -80,6 +80,13 @@ impl Drag {
             Some(DropMark::Into(over)) if over == folder => RowLook::Nesting,
             _ => look,
         }
+    }
+
+    fn dims(
+        &self,
+        row: &Dragged,
+    ) -> bool {
+        self.dimmed.as_ref() == Some(row)
     }
 
     fn marked(

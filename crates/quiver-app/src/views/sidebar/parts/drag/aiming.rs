@@ -1,5 +1,5 @@
 use gpui::{px, DragMoveEvent, MouseDownEvent, Pixels, Point, Window};
-use quiver_state::library::placement::{landing_at, Landing};
+use quiver_state::library::placement::{landing_at, Dragged, Landing};
 use quiver_state::sidebar::EdgeScroll;
 
 use super::{Carried, Held};
@@ -70,6 +70,13 @@ impl Sidebar {
         })
     }
 
+    fn row_that_moves(&self) -> Option<Dragged> {
+        let held = self.drag.held.as_ref().filter(|held| held.is_lifted)?;
+        let carried = &held.carried;
+        let is_moved = !carried.stays_with_its_app && carried.host == self.library.host();
+        is_moved.then(|| carried.dragged.clone())
+    }
+
     fn edge_pull(&self) -> f32 {
         let held = self.drag.held.as_ref().filter(|held| held.is_lifted);
         let Some(held) = held.filter(|_| !self.library.is_still) else {
@@ -109,6 +116,7 @@ impl Sidebar {
             let held = self.drag.held.as_ref()?;
             self.library.list.mark_of(&held.carried.dragged, &landing)
         });
+        self.drag.dimmed = self.row_that_moves();
         self.drag.places.forget();
         if !self.drag.is_held() {
             return;
