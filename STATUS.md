@@ -1,17 +1,28 @@
-WORKING the points of both reviews
-2026-12-24T18:45:33Z
+FINISHED 1ac0d210
+2026-12-24T18:51:09Z
 
 # Report
 
-Both pieces are built, on claude/atlantis-sidebar up to 1245df23 (18 commits after e5ae777f).
+Both pieces are built, on claude/atlantis-sidebar up to 1ac0d210 (23 commits after e5ae777f).
 
-## Open, two questions
+## Since 1245df23, by the points of the notes
 
-1. `quiver-app/src/views/sidebar/hosts/host_button.rs:20`: the hosts button rests at 38% in the first launch, but it is
-   drawn only when Remote control is on, as everywhere. In a new data folder that is off, so the button isn't seen there.
-   I'd leave it: otherwise it would go away right after the first launch. Should it be drawn all the same?
-2. `quiver-state/src/arrow_details/invoke/starts_tests/silent_keychain.rs:448`: the unsteady test below is older than this
-   branch. I left it as it is. Should I look into it?
+3. A carried app dims its unfolded extensions. Seen in a picture, from a demo built only for it.
+4. A card of an extension that is listed with its app shows no line and moves nothing. Only the toast comes.
+5. A card finds its row in any capitals, also a card without a version, in all three places. `is_same_arrow` alone
+   wouldn't do: it compares versions, and most cards have none, so `ArrowStore::row_of_card` tries the bare name too.
+6. Rows left on the page are asked about one after the other, whichever kind of question they get.
+7. The wheel can't scroll the list during a drag: it is locked, and a test shows it. A list that moves in another way is
+   accounted for: the pointer is compared with the places as they were drawn, moved by what was scrolled since, and one
+   more frame is asked for. So the line and the drop agree at once.
+8. A place that waits is forgotten when the add is refused, when the arrow is asked for or removed again, and when a read
+   that began after the add doesn't list it. For that the store counts the reads, and an add asks for one more read.
+9. The page ignores a row that was never lifted.
+10. The second press of a double click that moves a little names the folder.
+11. The nested closures are functions of their own.
+
+Points 4 to 10 have tests. Those of 7 to 10 were seen to fail without their fix. While on point 6 I made and caught a
+mistake of my own: a yes after a change of host would have removed the arrow there. It has a test now.
 
 ## Since b78f86a3
 
@@ -28,11 +39,11 @@ Each has a test, except what is only drawn: the look of the landing place and th
 
 ## Checks
 
-| Command | Dragging, ebb7b042 | Both, 1245df23 |
+| Command | Dragging, ebb7b042 | Both, 1ac0d210 |
 | --- | --- | --- |
 | `cargo fmt --all --check` | passed | passed |
 | `cargo clippy --workspace --all-targets -- -D warnings` | passed | passed |
-| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2647 passed, 0 failed, 1 skipped |
+| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2660 passed, 0 failed, 1 skipped |
 | `cargo test --workspace --doc` | passed | 0 passed, 0 failed, 1 skipped |
 | `cargo xtask check-layout`, `check-deps`, `check-ids` | passed | passed |
 | `cargo check --workspace --tests --target x86_64-pc-windows-msvc`, stand-in tools | passed, but not a clean run: its checkout changed meanwhile | passed |
@@ -47,7 +58,8 @@ linking of the Windows build; the whole suite on e5ae777f.
 quiver-state fails now and then (UnderWay in place of Sent). Repeated on e5ae777f: 4 of 120 runs. Here: 3 of 240. I
 changed nothing it uses, and left it.
 
-**Take 1245df23 for dragging too:** the review found faults in dragging that were fixed after ebb7b042.
+**Take 1ac0d210 for dragging too:** the reviews found faults in dragging that were fixed after ebb7b042. Of the last
+commits only the newest was checked. Those before it need it: the change of the store and that of the app belong together.
 
 ## Dragging
 
@@ -87,4 +99,3 @@ At 800 the button of a banner is below the fold, on Discover as on this page. Th
 - Not tried with a real Core, only with the fake one and the demo.
 - Not tried on macOS or Windows. No code behind `cfg(target_os = "macos")` changed, but the drag, the alert and the menu
   of the card need a look on a Mac.
-- A carried app doesn't dim its extensions, only a folder what it holds.
