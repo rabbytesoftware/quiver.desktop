@@ -22,3 +22,16 @@ A change to the protocol. After you wrote FINISHED or QUESTION, stay reachable: 
 
 ## 17:36Z
 The 17:10Z note is wrong, nothing to change for it: `show_host` in `crates/quiver-app/src/views/sidebar/hosts/crossing.rs` calls `stop_drag` on every change of the shown host, so a card and a row on both hosts end their drag too.
+
+## 18:18Z
+From a review of b78f86a3 against the design:
+1. The drop line: "after an open folder" and "after its last child" draw the same indented line (sidebar/list/marking.rs:12-18, :89-92; parts/drag/rows.rs:73). After the folder belongs at the folder's own indent, below its contents. The same for an app whose extensions are unfolded.
+2. The 8 points are measured from the first move event, not from the press (drag/rows.rs:96, aiming.rs:14, held.rs:23). Measure from the mouse-down. A quick flick must never count as a click that opens the page or toggles the folder. Test both.
+3. first_launch/parts/library_slot.rs:39: while a card is over the sidebar, the slot has the look of `RowLook::Nesting`.
+4. A dragged folder dims its contents too, not only its header.
+5. The hosts button is drawn during the first launch at 38% like the other controls, not left out.
+6. A right click during a drag ends it: GPUI ends its own on any button, drag/ending.rs:29 only on the left.
+7. A card that is already in the library, dropped elsewhere in the list, moves the row to where it was dropped, and the toast stays.
+8. Check `is_overtaken_since` (views/starting/removing.rs:53): a row whose namespace is written with other capitals must still be found. Test it.
+9. NOTICE.md for dragging/{edge_scroll,travel}.rs: both files are used here under this repository's licence, GPL-3.0, with permission of their copyright holder. Say that instead of AGPL.
+Every fault that is found gets fixed, with a test, also a rare one. Nothing goes on a list of things known and left, except what the points here say to leave.
