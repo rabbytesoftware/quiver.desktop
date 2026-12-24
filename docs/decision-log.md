@@ -693,3 +693,27 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 - Unfinished: the task dialog on Windows is titled "Warning", because GPUI has no way to say otherwise.
 - A question that lists the extensions which go with an app is a dialog of Quiver's own, because the system's has no
   room for a list.
+
+## 2026-12-24 — What a scenario waits for
+
+A scenario waits for a signal of whoever does the thing, and looks again only when one came. There is no clock in
+between, and a time limit only ends a wait that failed.
+
+- Quiver: `wait.node`, `wait.signal`, and `wait.state` for the state dump. The state has a number that goes up whenever
+  a store, an arrow's window or the log of its pages changes, so nothing is missed between two looks.
+- Core: its own WebSocket channels. A channel that ends means that Core went away. Its socket and its log are files, so
+  the file system tells when it is back.
+- A file: inotify, asked through `libc`. The folder is watched first and looked at after that.
+- A window of the X server: its own events. `xprop -spy` keeps its lines back when it writes to a pipe and says nothing
+  about the page inside a window, so the harness asks the server itself through `x11rb`, which the app has already.
+- The end of a process: its pidfd.
+- Text typed into a field waits for the field to say `[focused]` and for one more frame, because the click that focuses
+  it also places the cursor. Typed at once, the text went in ahead of the click.
+- Return in a text field goes through the window system. GPUI's `dispatch_keystroke` types a line break as well, which a
+  keyboard doesn't do, and it stayed in the text of the console's prompt when the cursor stood before a closing quote.
+- A picture is taken two frames later: a frame is painted before the window system shows it.
+- A request to Core is written in one piece, head and body. Core may answer and close without reading a body it doesn't
+  need, and a body that comes after that resets the connection and loses the answer.
+
+Every window has its own list of what it shows. With one list for all, the next frame of Quiver's window dropped what
+the window of an arrow had reported.
