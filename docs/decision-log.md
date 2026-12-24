@@ -239,5 +239,17 @@ Downloads says "Today 1:24 PM", "Yesterday 9:02 PM", and the date before that. T
 offset comes from `chrono`, which GPUI's component crate already brings, for the moment the job ended and not for now:
 a job from before the clocks changed keeps its hour. Twelve or twenty-four hours is what the system is set to
 (`quiver_platform::clock`): the preferred hour format on macOS, the short time format on Windows, `LC_TIME` on Linux.
-The setting is read when the page opens and when the day changes, not on each draw. Nothing on the page counts, so it
-is drawn again by itself only at midnight.
+The time and the setting are read when the page opens, when a job ends, when the window becomes active (a computer that
+slept may have missed a midnight) and when the day changes, not on each draw. Nothing on the page counts, so it is
+drawn again by itself only at midnight. A system that does not tell its format is logged once and gets twelve hours.
+On Linux the desktop's own setting (`clock-format` of `org.gnome.desktop.interface`) is not read, because nothing in
+the app reads the settings portal yet.
+
+The large card leaves out the "on disk" of the board: it would be the first number of "45.4 MB of 168.0 MB" again.
+
+## 2026-12-24 — A card whose arrow has a job
+
+While a job of its arrow waits, downloads or runs its steps, a card does not offer the same again: Get, Install and
+Update go, from its button and from its menu, and Start goes too while a switch waits. The badge of an arrow that does
+nothing else says the job, in the words of the Downloads page (Waiting, Downloading, Paused, Installing). An arrow that
+runs keeps "Running". `CardJob` in `quiver-state` decides it for every page.
