@@ -696,6 +696,9 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 - Unfinished: the task dialog on Windows is titled "Warning", because GPUI has no way to say otherwise.
 - A question that lists the extensions which go with an app is a dialog of Quiver's own, because the system's has no
   room for a list.
+- A question that has no point any more is withdrawn: `ask_first` gives an `OpenQuestion`, and withdrawing drops the task
+  that waits for the answer. The sheet on macOS and GTK's dialog close with it. Windows has no way to close a task dialog
+  from outside in GPUI, so there it stays, and its answer does nothing.
 - One question is open at a time, in all of Quiver. On Linux the window behind GTK's dialog still takes clicks, so
   `ask_first` drops a question while another one is open. The one that is open ends with its answer, or with the
   window it belonged to.
@@ -742,9 +745,13 @@ the notice and for Downloads. The run has to be one of the job's own method, bec
 is about something else. Core keeps one last return for each arrow, so on Downloads only the last job that ran its steps
 has this reason. An older one says what Core says of the job.
 
-Core sends a last return only when a run ends, not when the stream opens, and the library's list has none. An arrow whose
-install failed may have no row there at all. So for a job that failed at a step and has no live last return,
-`LastReturns` reads it once and keeps it with the downloads, under the job. A live one goes before it.
+Core sends a last return only when a run ends, not when the stream opens, and a frame that was missed never comes again.
+What a row has may then be of an older run, and an arrow whose install failed may have no row at all. So the last return
+is read anew for each job that failed at a step (`LastReturns`), and kept under the job. The notice and Downloads take
+it from there. One that couldn't be read is asked for again when the queue or a row changes.
+
+A program can print a secret. What it printed is shown, and never written to the log: the log has the arrow and the kind
+of failure.
 
 The notice and Downloads leave Core's own sentence out when the program gave a reason: "a step of the arrow failed" says
 nothing more, and the reason has one line.

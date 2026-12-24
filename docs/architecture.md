@@ -254,6 +254,8 @@ A run or an update of Quiver's own row also carries its release, which `OwnRelea
   show nothing until something is typed.
 - An installed app that takes more than one kind of extension shows a tab for each, also when it has none.
 - Settings and Inspect close when the arrow is gone. The page then says that it couldn't be loaded.
+  A question about removing something that was asked in Settings closes with it.
+- The detail is read again when the arrow leaves the library, here or elsewhere.
 
 ### The window of a started arrow
 
@@ -387,8 +389,9 @@ The system can show a question for the keychain and keep it open for minutes. On
 - A run reads the file again after the keychain answered. When its accounts changed meanwhile, it asks for the new ones.
 
 Locks are taken in this order, and none is held while one before it is taken: `seen` of a host's messages, `writing`,
-and last the ones inside a store, the file, the keychain, or the list of secrets being read. None is held while the
-keychain is asked. `seen` is held until a message was followed, so a removal never overtakes the switch before it.
+and last the ones inside a store, the file, the keychain, the counted departures, or the list of secrets being read.
+None is held while the keychain is asked. `writing` is held while the file is written, so the window's thread never
+takes it. A `SettingsStore` gives what it has while it writes. `seen` is held until a message was followed, so a removal never overtakes the switch before it.
 
 ### Hosts without the new routes
 
