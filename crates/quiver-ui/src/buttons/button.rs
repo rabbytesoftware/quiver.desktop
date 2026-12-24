@@ -3,7 +3,7 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use gpui::{
     div, px, AnyElement, App, ClickEvent, Div, ElementId, FontWeight, SharedString, Stateful,
-    StyleRefinement, Window,
+    Window,
 };
 use quiver_theme::Radius;
 
@@ -15,7 +15,6 @@ use crate::spinners::flicker_spinner::FlickerSpinner;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable, DISABLED_OPACITY};
-use crate::style::style_merge;
 use crate::surfaces::tooltips::tip::Tip;
 use crate::surfaces::tooltips::tip_ext::TipExt;
 
@@ -34,7 +33,6 @@ pub struct Button {
     on_click: Option<ClickFn>,
     tooltip: Option<Tip>,
     children: Vec<AnyElement>,
-    style: StyleRefinement,
 }
 
 impl Button {
@@ -48,7 +46,6 @@ impl Button {
             on_click: None,
             tooltip: None,
             children: Vec::new(),
-            style: StyleRefinement::default(),
         }
     }
 
@@ -123,12 +120,6 @@ impl Button {
     }
 }
 
-impl Styled for Button {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
-
 impl ParentElement for Button {
     fn extend(
         &mut self,
@@ -156,16 +147,14 @@ impl RenderOnce for Button {
             ring: FocusRing::around(look.ring, Radius::CONTROL, BORDER),
             on_click: self.on_click,
         };
-        let mut element = dressed(pressable.element(window, cx), look, metrics)
+        dressed(pressable.element(window, cx), look, metrics)
             .when(is_banner, |element| element.w(px(BANNER_WIDTH)))
             .when(self.is_disabled, |element| {
                 element.opacity(DISABLED_OPACITY)
             })
             .when(is_enabled, |element| under_the_pointer(element, look))
             .when_some(self.tooltip, |element, tip| element.tip(tip))
-            .child(content(self.children, spinner));
-        style_merge::apply(element.style(), &self.style);
-        element
+            .child(content(self.children, spinner))
     }
 }
 
