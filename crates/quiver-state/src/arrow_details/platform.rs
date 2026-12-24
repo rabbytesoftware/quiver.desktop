@@ -12,6 +12,22 @@ pub fn os_label(platform: &str) -> &'static str {
     }
 }
 
+const FAMILY_END: char = '/';
+const SEPARATOR: &str = " · ";
+
+pub fn platform_name(platform: &str) -> String {
+    let (os, chip) = platform.split_once(FAMILY_END).unwrap_or((platform, ""));
+    let os = os_family(platform).unwrap_or(os);
+    let chip = match chip {
+        "amd64" => "x86_64",
+        other => other,
+    };
+    match chip.is_empty() {
+        true => os.into(),
+        false => format!("{os}{SEPARATOR}{chip}"),
+    }
+}
+
 /// "darwin/arm64" -> "macOS" (for the "Runs on" line).
 pub fn os_family(platform: &str) -> Option<&'static str> {
     match platform.split('/').next()? {

@@ -176,10 +176,24 @@ fn an_installed_app_groups_them_by_its_own_types_with_only_the_button_they_need(
 }
 
 #[test]
-fn an_app_that_is_not_installed_only_offers_the_search() {
+fn an_app_that_is_not_installed_offers_the_search_and_what_the_library_keeps_for_it() {
+    let kinds = accepts();
+    let kept = [
+        app(NIGHTLY, S::Absent, ""),
+        extension("Dawn", "theme", S::Absent, None),
+    ];
     assert_eq!(
-        extensions_section(&detail(S::Absent), &library()),
-        ExtensionsSection::Search(accepts())
+        extensions_section(&detail(S::Absent), &kept),
+        ExtensionsSection::Search(vec![
+            ExtensionGroup {
+                kind: kinds[0].clone(),
+                rows: vec![ExtensionRow::of(kept[1].clone())],
+            },
+            ExtensionGroup {
+                kind: kinds[1].clone(),
+                rows: vec![],
+            },
+        ])
     );
     assert_eq!(
         extensions_section(&ArrowDetail::default(), &library()),

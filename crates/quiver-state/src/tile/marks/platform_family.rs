@@ -8,6 +8,14 @@ pub enum PlatformFamily {
 impl PlatformFamily {
     pub const ALL: [Self; 3] = [Self::Linux, Self::MacOs, Self::Windows];
 
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Linux => "Linux",
+            Self::MacOs => "macOS",
+            Self::Windows => "Windows",
+        }
+    }
+
     pub fn builds(
         self,
         platform: &str,
