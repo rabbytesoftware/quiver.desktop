@@ -7,6 +7,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use super::PageHome;
 use crate::services::arrow_windows::embedded::asks::Asks;
 use crate::services::arrow_windows::embedded::thread::PageThread;
+use crate::services::arrow_windows::embedded::Places;
 
 #[derive(Clone)]
 pub(in super::super) struct PageWork {
@@ -15,6 +16,7 @@ pub(in super::super) struct PageWork {
     pub home: PageHome,
     pub speaker: PageSpeaker,
     pub events: UnboundedSender<WindowToHost>,
+    pub places: Places,
     pub asks: Asks,
     pub thread: Arc<dyn PageThread>,
 }

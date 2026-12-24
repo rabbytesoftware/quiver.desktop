@@ -1,4 +1,5 @@
 use std::cell::Cell;
+use std::time::Instant;
 
 use quiver_platform::{Colour, Tone};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
@@ -35,7 +36,9 @@ impl NativePage {
         gate: PageGate,
     ) -> Result<Self, String> {
         let loading = gate.clone();
+        let navigation = gate.clone();
         let view = builder
+            .with_navigation_handler(move |link| navigation.stays(link, Instant::now()))
             .with_focused(false)
             .with_background_color(rgba(look.before_it_draws))
             .with_on_page_load_handler(move |event, _| {

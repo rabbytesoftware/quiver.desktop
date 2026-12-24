@@ -1,4 +1,5 @@
 mod keyboard;
+mod navigation;
 mod page_focus;
 
 use std::cell::Cell;
@@ -19,6 +20,7 @@ use crate::services::arrow_windows::embedded::page::PageGate;
 use crate::services::arrow_windows::embedded::parent::ParentHandle;
 use crate::services::gtk_thread;
 use keyboard::Keyboard;
+use navigation::steer;
 
 const KEY_PRESSED: &str = "key-press-event";
 const MESSAGES: &str = "ipc";
@@ -52,6 +54,7 @@ impl NativePage {
             Keyboard::of(&web)
         });
         hear_messages(&web, gate.clone());
+        steer(&web, gate.clone());
         web.connect_close(move |_| gate.has_closed());
         let page = Self {
             view,

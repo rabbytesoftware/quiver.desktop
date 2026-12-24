@@ -5,9 +5,11 @@ pub(super) mod curtain;
 pub(super) mod frame;
 mod gate;
 mod home;
-mod link_pace;
 pub(super) mod look;
+mod pace;
+mod page_downloads;
 mod reply;
+mod started_download;
 mod waiting;
 mod work;
 
@@ -24,6 +26,7 @@ use super::native::NativePage;
 use super::parent::ParentHandle;
 use frame::PageFrame;
 use look::PageLook;
+use page_downloads::{has_ended, PageDownloads};
 use reply::PageReply;
 use waiting::Waiting;
 
@@ -42,8 +45,9 @@ impl Page {
     ) -> Result<Self, String> {
         let waiting = Waiting::default();
         let url = work.url.clone();
+        let downloads = PageDownloads::of(&url, work.places.clone());
         let gate = PageGate::of(work, waiting.clone());
-        let builder = guarded(WebViewBuilder::new(), &gate).with_url(&url);
+        let builder = saving(guarded(WebViewBuilder::new(), &gate), downloads).with_url(&url);
         Ok(Self {
             native: NativePage::open(parent, builder, look, gate)?,
             parent: parent.clone(),
@@ -109,16 +113,28 @@ fn guarded<'a>(
     builder: WebViewBuilder<'a>,
     gate: &PageGate,
 ) -> WebViewBuilder<'a> {
-    let (server, navigation) = (gate.clone(), gate.clone());
-    let (windows, downloads) = (gate.clone(), gate.clone());
+    let (server, windows) = (gate.clone(), gate.clone());
     builder
         .with_asynchronous_custom_protocol(SCHEME.to_owned(), move |_, request, responder| {
             server.serves(request, PageReply::to(responder));
         })
-        .with_navigation_handler(move |link| navigation.stays(link, Instant::now()))
         .with_new_window_req_handler(move |link, _| {
             windows.opens(link, Instant::now());
             NewWindowResponse::Deny
         })
-        .with_download_started_handler(move |_, _| downloads.saves_a_file())
+}
+
+fn saving(
+    builder: WebViewBuilder<'_>,
+    downloads: PageDownloads,
+) -> WebViewBuilder<'_> {
+    let ended = downloads.clone();
+    builder
+        .with_download_started_handler(move |from, to| {
+            let place = downloads.place(from, to, Instant::now());
+            let is_allowed = place.is_some();
+            *to = place.unwrap_or_default();
+            is_allowed
+        })
+        .with_download_completed_handler(move |from, _, _| has_ended(ended.saved(&from)))
 }

@@ -20,6 +20,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use gpui::{App, Window};
+use quiver_platform::downloads::DownloadPlaces;
 use quiver_platform::{DialogWords, PageSpeaker};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
@@ -44,6 +45,7 @@ use thread::UiThread;
 #[cfg(target_os = "linux")]
 const LAST_WAIT: Duration = Duration::from_secs(1);
 
+pub(crate) type Places = Arc<Mutex<Option<DownloadPlaces>>>;
 pub(crate) type ParentSlot = Arc<Mutex<Option<ParentHandle>>>;
 
 pub struct EmbeddedPages {
@@ -51,6 +53,7 @@ pub struct EmbeddedPages {
     next_id: AtomicU64,
     asks: Asks,
     words: Mutex<DialogWords>,
+    places: Places,
     asked: Mutex<Option<UnboundedReceiver<PageAsk>>>,
     #[cfg(target_os = "linux")]
     look: Mutex<PageLook>,
@@ -68,6 +71,7 @@ impl EmbeddedPages {
             next_id: AtomicU64::new(1),
             asks,
             words: Mutex::default(),
+            places: Arc::new(Mutex::new(DownloadPlaces::of_this_person())),
             asked: Mutex::new(Some(asked)),
             #[cfg(target_os = "linux")]
             look: Mutex::default(),
@@ -209,6 +213,7 @@ impl HelperLauncher for EmbeddedPages {
                     .clone(),
             },
             events,
+            places: self.places.clone(),
             asks: self.asks.clone(),
             thread: self.page_thread()?,
         };

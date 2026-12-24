@@ -7,7 +7,7 @@ use quiver_platform::links::{LinkRule, LinkTarget};
 use quiver_platform::PageSpeaker;
 use wry::http::Request;
 
-use super::link_pace::LinkPace;
+use super::pace::Pace;
 use super::reply::PageReply;
 use super::waiting::Waiting;
 use super::{PageHome, PageWork};
@@ -19,7 +19,7 @@ pub(in super::super) struct PageGate {
     rule: LinkRule,
     work: PageWork,
     waiting: Waiting,
-    pace: LinkPace,
+    links: Pace,
 }
 
 impl PageGate {
@@ -31,7 +31,7 @@ impl PageGate {
             rule: LinkRule::of_page(&work.url),
             work,
             waiting,
-            pace: LinkPace::default(),
+            links: Pace::default(),
         }
     }
 
@@ -88,20 +88,22 @@ impl PageGate {
         }
     }
 
-    #[must_use]
-    pub(super) fn saves_a_file(&self) -> bool {
-        log::warn!("an arrow's page asked to save a file, and Quiver saves none");
-        false
-    }
-
     fn leaves_for(
         &self,
         link: String,
         now: Instant,
     ) {
-        if self.pace.allows(now) {
+        if self.links.allows(now) {
             self.asks(PageAsk::OpenLink(link));
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn made_the_file(
+        &self,
+        link: &str,
+    ) -> bool {
+        self.rule.is_own_file(link)
     }
 
     #[cfg(target_os = "macos")]
@@ -192,6 +194,7 @@ mod tests {
                 url: PAGE.to_owned(),
                 home: PageHome::MainWindow,
                 speaker: PageSpeaker::default(),
+                places: Default::default(),
                 events: sent,
                 asks,
                 thread: Arc::new(thread),
@@ -285,11 +288,6 @@ mod tests {
         assert!(!other.gate.stays(link("third"), now));
         assert!(one.asked() == [PageAsk::OpenLink(link("first"))]);
         assert!(other.asked() == [PageAsk::OpenLink(link("third"))]);
-    }
-
-    #[test]
-    fn a_page_saves_no_file() {
-        assert!(!Setup::new().gate.saves_a_file());
     }
 
     #[test]

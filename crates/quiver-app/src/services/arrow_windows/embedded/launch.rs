@@ -64,6 +64,7 @@ mod tests {
             url: "arrow-app://ab.localhost/".to_owned(),
             home: PageHome::MainWindow,
             speaker: PageSpeaker::default(),
+            places: Default::default(),
             events,
             asks: unbounded_channel().0,
             thread: Arc::new(thread),

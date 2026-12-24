@@ -1,4 +1,5 @@
 use std::cell::Cell;
+use std::time::Instant;
 
 use quiver_platform::macos::{HostView, LoadWatch, PageHolder, PageUi, Watching, WatchingUi};
 use quiver_platform::placement::Frame;
@@ -29,7 +30,9 @@ impl NativePage {
             .and_then(PageHolder::inside)
             .ok_or("the window has no view for a page")?;
         let listener = gate.clone();
+        let navigation = gate.clone();
         let view = builder
+            .with_navigation_handler(move |link| navigation.stays(link, Instant::now()))
             .with_ipc_handler(move |message| {
                 listener.hears(&message.uri().to_string(), message.into_body());
             })
