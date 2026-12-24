@@ -21,7 +21,7 @@ impl SavedSettings {
             settings: self.clone(),
             host: host.into(),
             arrow: arrow.into(),
-            departures: hold(&self.writing).departures_of(host, arrow),
+            departures: self.departures.of(host, arrow),
         }
     }
 }
@@ -29,9 +29,9 @@ impl SavedSettings {
 impl Saving {
     pub(super) fn check(
         &self,
-        writing: &Writing,
+        _writing: &Writing,
     ) -> crate::Result<()> {
-        match writing.departures_of(&self.host, &self.arrow) == self.departures {
+        match self.settings.departures.of(&self.host, &self.arrow) == self.departures {
             true => Ok(()),
             false => Err(Error::ArrowGone),
         }
@@ -96,6 +96,17 @@ mod tests {
                 assert_eq!(rig.kept_secrets(), BTreeMap::new());
             }
         }
+    }
+
+    #[test]
+    fn a_save_begins_while_something_else_is_written() {
+        let rig = rig();
+        rig.read(&[GAME, OTHER], &[]);
+        let writing = hold(&rig.saved.writing);
+        let saving = rig.saved.start_saving(HOST, GAME);
+        drop(writing);
+        let answer = rig.wait(saving.save(&port(), "1"));
+        assert_eq!(answer, Ok(SaveOutcome::Saved));
     }
 
     #[test]

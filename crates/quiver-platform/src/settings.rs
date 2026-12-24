@@ -29,6 +29,7 @@ pub const DEVICE_ID_KEY: &str = "device_id";
 pub struct SettingsStore {
     path: PathBuf,
     entries: Mutex<BTreeMap<String, Value>>,
+    writing: Mutex<()>,
 }
 
 impl SettingsStore {
@@ -48,6 +49,7 @@ impl SettingsStore {
         Ok(Self {
             path,
             entries: Mutex::new(entries),
+            writing: Mutex::default(),
         })
     }
 
@@ -56,7 +58,6 @@ impl SettingsStore {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, Value>> {
-        // Behind the lock is a plain map a panic cannot leave half-updated.
         self.entries.lock().unwrap_or_else(|e| e.into_inner())
     }
 
@@ -90,14 +91,15 @@ impl SettingsStore {
         &self,
         change: impl FnOnce(&mut BTreeMap<String, Value>),
     ) -> Result<()> {
-        let mut entries = self.lock();
-        let mut changed = entries.clone();
+        let _writing = self.writing.lock().unwrap_or_else(|e| e.into_inner());
+        let before = self.entries();
+        let mut changed = before.clone();
         change(&mut changed);
-        if changed == *entries {
+        if changed == before {
             return Ok(());
         }
         self.write(&changed)?;
-        *entries = changed;
+        *self.lock() = changed;
         Ok(())
     }
 
@@ -159,6 +161,22 @@ impl SettingsStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_reader_never_waits_for_a_change_that_is_being_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SettingsStore::open(dir.path().join("s.json")).unwrap();
+        store.set("before", &1).unwrap();
+        let mut seen = Vec::new();
+        store
+            .update(|entries| {
+                entries.insert("after".into(), Value::from(2));
+                seen = store.keys();
+            })
+            .unwrap();
+        assert_eq!(seen, ["before"]);
+        assert_eq!(store.keys(), ["after", "before"]);
+    }
 
     #[test]
     fn a_missing_file_is_an_empty_store() {

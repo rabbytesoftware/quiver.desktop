@@ -24,8 +24,8 @@ impl SavedSettings {
         bare: &str,
     ) -> crate::Result<()> {
         let is_version = |arrow: &str| bare_namespace(arrow) == bare;
-        let mut writing = hold(&self.writing);
-        writing.count_departure(host, bare);
+        let writing = hold(&self.writing);
+        self.departures.count(host, bare);
         self.change_if_listed(&writing, host, |saved, unsaved| {
             unsaved.forget(|name| name.host == host && is_version(&name.arrow));
             let (gone, kept) = std::mem::take(&mut saved.arrows)
@@ -45,9 +45,9 @@ impl SavedSettings {
         host: &str,
         gone: &BTreeSet<String>,
     ) {
-        let mut writing = hold(&self.writing);
+        let _writing = hold(&self.writing);
         for arrow in gone {
-            writing.count_departure(host, arrow);
+            self.departures.count(host, arrow);
         }
     }
 

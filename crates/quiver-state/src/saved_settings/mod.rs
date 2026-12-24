@@ -1,4 +1,5 @@
 mod consents;
+mod departures;
 mod file;
 mod keychain;
 mod library;
@@ -29,6 +30,7 @@ pub use saving::Saving;
 pub use sensitive::is_sensitive;
 pub use unsaved_values::UnsavedValues;
 
+use self::departures::Departures;
 use self::keychain::{CleaningQueue, Readings};
 use self::writing::Writing;
 use crate::observable::Store;
@@ -41,6 +43,7 @@ pub struct SavedSettings {
     file: Arc<dyn SettingsFile>,
     secrets: Arc<dyn Secrets>,
     writing: Arc<Mutex<Writing>>,
+    departures: Arc<Departures>,
     unsaved: Store<UnsavedValues>,
     readings: Readings,
     cleaning: CleaningQueue,
@@ -69,6 +72,7 @@ impl SavedSettings {
             file,
             secrets,
             writing: Arc::default(),
+            departures: Arc::default(),
             unsaved: Store::default(),
             readings: Readings::default(),
             cleaning: CleaningQueue::default(),

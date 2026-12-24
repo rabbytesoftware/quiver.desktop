@@ -64,8 +64,8 @@ impl SavedSettings {
         from: &str,
         to: &str,
     ) -> crate::Result<()> {
-        let mut writing = hold(&self.writing);
-        writing.count_departure(host, from);
+        let writing = hold(&self.writing);
+        self.departures.count(host, from);
         self.change_if_listed(&writing, host, |saved, unsaved| {
             rename_version(saved, from, to);
             if !saved.has_values(unsaved, host, from) {
@@ -81,8 +81,8 @@ impl SavedSettings {
         host: &str,
         arrow: &str,
     ) -> crate::Result<()> {
-        let mut writing = hold(&self.writing);
-        writing.count_departure(host, arrow);
+        let writing = hold(&self.writing);
+        self.departures.count(host, arrow);
         self.change_if_listed(&writing, host, |saved, unsaved| {
             unsaved.forget(|name| name.belongs_to(host, arrow));
             saved.library.remove(arrow);
