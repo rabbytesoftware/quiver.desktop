@@ -39,7 +39,6 @@ fn click_selects(cx: &mut TestAppContext) {
 #[gpui::test]
 fn arrows_move_focus_and_enter_selects(cx: &mut TestAppContext) {
     let (host, cx) = open(cx, |_, _| Host { selected: 0 });
-    // Tab lands on the selected tab (the single tab stop); Right skips the disabled tab.
     focus_first(cx);
     cx.simulate_keystrokes("right");
     assert_eq!(

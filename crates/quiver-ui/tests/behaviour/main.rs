@@ -3,8 +3,12 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod button;
+mod measures;
+mod modals;
 mod number_field;
 mod photo;
+mod presses;
+mod search_input;
 mod select;
 mod sidebar;
 mod slider;
@@ -17,7 +21,6 @@ use gpui_component::Root;
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
 
-/// Opens a test window whose root is gpui-component's `Root` around `build`'s view.
 pub fn open<V: gpui::Render + 'static>(
     cx: &mut TestAppContext,
     build: impl FnOnce(&mut gpui::Window, &mut gpui::Context<V>) -> V + 'static,
