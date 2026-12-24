@@ -17,7 +17,7 @@ use quiver_theme::FontFamily;
 use quiver_ui::{ActiveQuiver, Palette};
 
 use self::text_field::TextField;
-use super::rows::{failed_line, first_heading, value, SettingRow};
+use super::rows::{failed_line, first_heading, line_above_rows, SettingRow};
 use crate::bridge::follow_store;
 use crate::views::arrow_page::shown_arrow::ShownArrow;
 
@@ -184,7 +184,7 @@ impl VariablesSection {
     ) -> Option<Div> {
         let detail = self.arrow.read(cx).detail()?;
         let note = tr.t(settings::FROM_NEXT_START);
-        applies_from_next_start(detail.state).then(|| value(note, palette))
+        applies_from_next_start(detail.state).then(|| line_above_rows(note, palette))
     }
 }
 
