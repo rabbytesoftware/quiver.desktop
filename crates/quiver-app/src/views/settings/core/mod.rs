@@ -40,6 +40,10 @@ impl CoreSettings {
         let services = app.read(cx).services.clone();
         follow_store(cx, services.arrows.store(), Self::read_parts);
         follow_store(cx, services.downloads.store(), Self::read_jobs);
+        let closed_runs = services.starts.tries().closed_runs();
+        follow_store(cx, closed_runs, Self::read_jobs);
+        let status = services.status.store();
+        follow_store(cx, status, Self::read_again_once_core_is_back);
         follow_store(cx, services.host.store(), Self::follow_host);
         let mut settings = Self::of_host(app, cx);
         settings.read_parts(cx);

@@ -1,11 +1,11 @@
-use super::{InstalledRow, NewestJob, Release};
+use super::{NewestJob, Release, RowReads};
 use crate::arrow_details::invoke::ActionFailure;
 use crate::domain::{ArrowState, LastReturn};
 
 pub(super) struct UpdateFacts<'a> {
     pub installed: &'a Release,
     pub available: Option<&'a Release>,
-    pub row: Option<&'a InstalledRow>,
+    pub reads: &'a RowReads,
     pub state: ArrowState,
     pub is_checked: bool,
     pub is_update_sent: bool,

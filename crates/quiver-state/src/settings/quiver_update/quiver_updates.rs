@@ -77,7 +77,7 @@ impl QuiverUpdates {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{InstalledRow, Release};
+    use super::super::{ReadRow, Release};
     use super::*;
     use crate::arrow_details::invoke::ActionFailure;
     use crate::domain::{ArrowEntry, ArrowState};
@@ -149,10 +149,11 @@ mod tests {
             let mut updates = both();
             let card = updates.card_mut(Core);
             card.entry.as_mut().unwrap().version = "nightly-latest".into();
-            card.row = Some(InstalledRow {
+            let row = ReadRow {
                 commit: "a1".into(),
-                ..InstalledRow::unread()
-            });
+                ..ReadRow::default()
+            };
+            card.reads.answered(Some(row), None);
             updates.begin_check(Core);
             updates.card_mut(Core).checked(Ok(found.clone()));
             assert_eq!(updates.nothing_new(), wanted, "{found:?}");

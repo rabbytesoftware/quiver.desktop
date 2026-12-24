@@ -5,7 +5,10 @@ fn installed() -> Release {
     Release::named("stable-26.5")
 }
 
-fn facts(installed: &Release) -> UpdateFacts<'_> {
+fn facts<'a>(
+    installed: &'a Release,
+    reads: &'a RowReads,
+) -> UpdateFacts<'a> {
     UpdateFacts {
         installed,
         available: None,
@@ -15,9 +18,23 @@ fn facts(installed: &Release) -> UpdateFacts<'_> {
         is_check_sent: false,
         update_error: None,
         check_error: None,
-        row: None,
+        reads,
         newest_job: &NewestJob::NoneOfTheRow,
         failed_run: None,
+    }
+}
+
+fn read(row: ReadRow) -> RowReads {
+    let mut reads = RowReads::default();
+    reads.answered(Some(row), None);
+    reads
+}
+
+fn failed_update() -> FailedUpdate {
+    FailedUpdate {
+        job: "1".into(),
+        finished_at: None,
+        reason: "wrong checksum".into(),
     }
 }
 
@@ -68,7 +85,7 @@ fn a_release_counts_as_available_only_when_it_is_another_one() {
         let rows = update_rows(&UpdateFacts {
             available: available.map(Release::named).as_ref(),
             is_checked: true,
-            ..facts(&installed())
+            ..facts(&installed(), &RowReads::default())
         });
         let wanted = UpdateRows {
             available: wanted,
@@ -80,14 +97,14 @@ fn a_release_counts_as_available_only_when_it_is_another_one() {
 
 #[test]
 fn nothing_can_be_pressed_while_it_updates() {
-    let installed = installed();
+    let (installed, reads) = (installed(), RowReads::default());
     let running = UpdateFacts {
         state: ArrowState::Updating,
-        ..facts(&installed)
+        ..facts(&installed, &reads)
     };
     let sent = UpdateFacts {
         is_update_sent: true,
-        ..facts(&installed)
+        ..facts(&installed, &reads)
     };
     for facts in [running, sent] {
         let wanted = UpdateRows {
@@ -103,7 +120,7 @@ fn nothing_can_be_pressed_while_it_updates() {
 fn a_check_locks_only_the_check() {
     let rows = update_rows(&UpdateFacts {
         is_check_sent: true,
-        ..facts(&installed())
+        ..facts(&installed(), &RowReads::default())
     });
     let wanted = UpdateRows {
         can_check: false,
@@ -125,7 +142,7 @@ fn retry_repeats_what_failed() {
         let rows = update_rows(&UpdateFacts {
             update_error,
             check_error,
-            ..facts(&installed())
+            ..facts(&installed(), &RowReads::default())
         });
         let wanted = UpdateRows {
             problem: Some("nope".into()),
@@ -145,10 +162,10 @@ fn a_run_that_failed_is_told_once_nothing_else_goes_on() {
         steps,
         ..LastReturn::default()
     };
-    let installed = installed();
+    let (installed, reads) = (installed(), RowReads::default());
     let failed = UpdateFacts {
         failed_run: Some(&run),
-        ..facts(&installed)
+        ..facts(&installed, &reads)
     };
     assert_eq!(update_rows(&failed).problem, Some("exit 1".into()));
     let updating = UpdateFacts {
@@ -169,7 +186,7 @@ fn what_is_available_is_unknown_until_a_check_succeeded() {
         let rows = update_rows(&UpdateFacts {
             is_checked,
             check_error,
-            ..facts(&installed())
+            ..facts(&installed(), &RowReads::default())
         });
         assert_eq!(rows.available, wanted);
     }
@@ -185,48 +202,69 @@ fn the_answer_comes_before_the_job_and_the_job_before_the_last_run() {
         ..LastReturn::default()
     };
     let answer = failure(None);
-    let job = |target: &str| {
-        NewestJob::UpdateFailed(FailedUpdate {
-            job: "1".into(),
-            target: Release::named(target),
-            finished_at: None,
-            reason: "wrong checksum".into(),
-        })
-    };
-    let row = InstalledRow::unread();
+    let job = || NewestJob::UpdateFailed(failed_update());
+    let reads = read(ReadRow::default());
     for (update_error, newest_job, is_update_sent, wanted) in [
-        (Some(&answer), job("stable-26.6"), false, Some("nope")),
-        (None, job("stable-26.6"), false, Some("wrong checksum")),
-        (None, job("stable-26.6"), true, None),
-        (None, job("stable-26.5"), false, None),
+        (Some(&answer), job(), false, Some("nope")),
+        (None, job(), false, Some("wrong checksum")),
+        (None, job(), true, None),
         (None, NewestJob::NothingToTell, false, None),
         (None, NewestJob::NoneOfTheRow, false, Some("exit 1")),
     ] {
         let rows = update_rows(&UpdateFacts {
             update_error,
-            row: Some(&row),
             newest_job: &newest_job,
             is_update_sent,
             failed_run: Some(&run),
-            ..facts(&installed())
+            ..facts(&installed(), &reads)
         });
         assert_eq!(rows.problem.as_deref(), wanted, "{newest_job:?}");
     }
 }
 
 #[test]
-fn a_failed_job_waits_until_the_row_was_read() {
-    let newest_job = NewestJob::UpdateFailed(FailedUpdate {
-        job: "1".into(),
-        target: Release::named("stable-26.6"),
-        finished_at: None,
-        reason: "wrong checksum".into(),
-    });
-    let rows = update_rows(&UpdateFacts {
-        newest_job: &newest_job,
-        ..facts(&installed())
-    });
-    assert_eq!(rows, unchecked());
+fn a_failed_job_is_told_once_the_row_was_asked_and_until_it_was_updated_since() {
+    let at = |commit: &str| ReadRow {
+        commit: commit.into(),
+        ..ReadRow::default()
+    };
+    let told = Some("wrong checksum");
+    for (answers, wanted) in [
+        (vec![], None),
+        (vec![None], told),
+        (vec![Some(at("a1"))], told),
+        (vec![Some(at("a1")), Some(at("a1"))], told),
+        (vec![Some(at("a1")), Some(at("b2"))], None),
+    ] {
+        let (newest_job, mut reads) = (failed_update(), RowReads::default());
+        for answer in answers.clone() {
+            reads.answered(answer, Some(&newest_job));
+        }
+        let rows = update_rows(&UpdateFacts {
+            newest_job: &NewestJob::UpdateFailed(newest_job),
+            ..facts(&installed(), &reads)
+        });
+        assert_eq!(rows.problem.as_deref(), wanted, "{answers:?}");
+    }
+}
+
+#[test]
+fn up_to_date_never_stands_above_an_old_failure() {
+    let reads = read(ReadRow::default());
+    for (newest_job, wanted) in [
+        (NewestJob::NothingToTell, AvailableVersion::UpToDate),
+        (
+            NewestJob::UpdateFailed(failed_update()),
+            AvailableVersion::Unknown,
+        ),
+    ] {
+        let rows = update_rows(&UpdateFacts {
+            newest_job: &newest_job,
+            is_checked: true,
+            ..facts(&installed(), &reads)
+        });
+        assert_eq!(rows.available, wanted, "{newest_job:?}");
+    }
 }
 
 #[test]
@@ -241,7 +279,7 @@ fn a_tag_that_moves_is_ahead_when_its_commit_is_another_one() {
         let rows = update_rows(&UpdateFacts {
             available: Some(&available),
             is_checked: true,
-            ..facts(&installed)
+            ..facts(&installed, &RowReads::default())
         });
         assert_eq!(rows.available, wanted, "{installed:?} {available:?}");
     }

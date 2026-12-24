@@ -31,8 +31,8 @@ pub use log_level::{normalise_level, Level};
 pub use patch_result::PatchResult;
 pub use path::{path_state, PathState, PathStatus, PathStore};
 pub use quiver_update::{
-    AboutLine, AvailableVersion, FailedUpdate, InstalledRow, NewestJob, NothingNew, QuiverPart,
-    QuiverUpdates, Release, UpdateCard, UpdateRows, UpdateStep,
+    AboutLine, AvailableVersion, FailedUpdate, NewestJob, NothingNew, QuiverPart, QuiverUpdates,
+    ReadRow, Release, RowReads, UpdateCard, UpdateRows, UpdateStep,
 };
 pub use rejection::Rejection;
 pub use remote_control::RemoteControl;

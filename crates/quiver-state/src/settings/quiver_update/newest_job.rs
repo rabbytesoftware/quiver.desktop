@@ -16,17 +16,13 @@ impl NewestJob {
     pub fn of(
         entry: &ArrowEntry,
         downloads: &HostDownloads,
-        entries: &[ArrowEntry],
+        name_of: impl Fn(&str) -> Option<String>,
         tr: &Translator,
     ) -> Self {
         let mut jobs = downloads.queue.jobs.iter();
         if !jobs.any(|job| job.concerns(&entry.namespace)) {
             return Self::NoneOfTheRow;
         }
-        let name_of = |namespace: &str| {
-            let row = entries.iter().find(|entry| entry.namespace == namespace);
-            row.map(|entry| entry.name.clone())
-        };
         let failed = failed_job(downloads, &entry.namespace);
         match failed.filter(|job| job.verb == DownloadVerb::Update) {
             Some(job) => {
@@ -47,7 +43,6 @@ impl NewestJob {
 
 #[cfg(test)]
 mod tests {
-    use super::super::Release;
     use super::*;
     use crate::domain::{DownloadFailure, DownloadJob, DownloadStage};
     use crate::library::fixtures::plain;
@@ -83,14 +78,13 @@ mod tests {
         let mut downloads = HostDownloads::default();
         downloads.queue.jobs = jobs;
         downloads.closed_failures = closed.iter().map(|id| (*id).to_owned()).collect();
-        NewestJob::of(&plain(CORE), &downloads, &[], &Translator::default())
+        NewestJob::of(&plain(CORE), &downloads, |_| None, &Translator::default())
     }
 
     fn failed(number: usize) -> NewestJob {
         let job = job(number, Failed);
         NewestJob::UpdateFailed(FailedUpdate {
             job: job.id,
-            target: Release::named(&job.target_ref),
             finished_at: None,
             reason: CHECKSUM.into(),
         })

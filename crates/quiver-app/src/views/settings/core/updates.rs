@@ -3,6 +3,8 @@ use std::rc::Rc;
 use gpui::{App, Context, Entity, WeakEntity};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::{ActionFailure, StartAnswer, StartRequest};
+use quiver_state::arrow_details::tries::ClosedRun;
+use quiver_state::domain::{ConnectionStatus, Outcome};
 use quiver_state::extensions::version_shown;
 use quiver_state::i18n::en::{screens, settings as keys};
 use quiver_state::i18n::{Params, Translator};
@@ -26,27 +28,45 @@ impl CoreSettings {
             let entry = version_shown(&entries, part.namespace())
                 .filter(|_| part.is_updated_by(&self.host))
                 .cloned();
-            if let Some(namespace) = self.updates.card_mut(part).show(entry) {
-                self.read_detail(part, namespace, cx);
+            if self.updates.card_mut(part).show(entry).is_some() {
+                self.read_detail(part, |_, _| {}, cx);
             }
         }
         self.read_jobs(cx);
         cx.notify();
     }
 
-    pub(super) fn read_detail(
-        &self,
-        part: QuiverPart,
-        namespace: String,
+    pub(super) fn read_again_once_core_is_back(
+        &mut self,
         cx: &mut Context<Self>,
     ) {
+        if self.app.read(cx).services.status.status() != ConnectionStatus::Ready {
+            return;
+        }
+        for part in QuiverPart::ALL {
+            self.read_detail(part, |_, _| {}, cx);
+        }
+    }
+
+    pub(super) fn read_detail(
+        &mut self,
+        part: QuiverPart,
+        and_then: impl FnOnce(&mut Self, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let card = self.updates.card_mut(part);
+        let Some(entry) = &card.entry else {
+            return and_then(self, cx);
+        };
+        let (namespace, number) = (entry.namespace.clone(), card.reads.begin());
         let api = self.app.read(cx).services.api.clone();
         self.ask(
             async move { fetch_arrow_detail(api.as_ref(), &namespace).await },
             move |settings, detail, cx| {
-                settings.updates.card_mut(part).read(detail.ok());
+                settings.updates.card_mut(part).read(number, detail.ok());
                 settings.keep_the_run_of_the_job(part, cx);
                 settings.read_jobs(cx);
+                and_then(settings, cx);
             },
             cx,
         );
@@ -80,7 +100,13 @@ impl CoreSettings {
                     ahead.filter(|release| !release.name.is_empty())
                 });
                 let found = found.map_err(|error| ActionFailure::from(&error));
-                settings.checked(part, found, cx);
+                if found != Ok(None) {
+                    return settings.checked(part, found, cx);
+                }
+                let tell = move |settings: &mut Self, cx: &mut Context<Self>| {
+                    settings.checked(part, found, cx);
+                };
+                settings.read_detail(part, tell, cx);
             },
             cx,
         );
@@ -125,7 +151,7 @@ impl CoreSettings {
     ) {
         let card = self.updates.card_mut(part);
         card.begin_update();
-        let failed_before = card.newest_job.failed_update().cloned();
+        let before = card.clone();
         let (app, settings) = (self.app.clone(), cx.weak_entity());
         let model = app.read(cx);
         let (starts, from) = (model.services.starts.clone(), AskedFrom::page_of(model));
@@ -139,9 +165,8 @@ impl CoreSettings {
             };
             let asked = Asked { request, from };
             cx.update(|cx| {
-                if let Some(failed) = failed_before.filter(|_| UpdateCard::has_begun(&answer)) {
-                    let downloads = &app.read(cx).services.downloads;
-                    downloads.close_failure(&asked.request.host, &failed.job);
+                if UpdateCard::has_begun(&answer) {
+                    close_what_failed(&before, &asked.request, app.read(cx));
                 }
                 tell(&app, &settings, part, asked, answer, cx);
             })
@@ -187,6 +212,24 @@ impl CoreSettings {
         self.app.update(cx, |model, cx| {
             starting::answered(model, asked, answer, on_yes, cx);
         });
+    }
+}
+
+fn close_what_failed(
+    before: &UpdateCard,
+    request: &StartRequest,
+    app: &AppModel,
+) {
+    if let Some(failed) = before.newest_job.failed_update() {
+        app.services
+            .downloads
+            .close_failure(&request.host, &failed.job);
+    }
+    let last = before.last_run();
+    if let Some(last) = last.filter(|last| last.outcome == Outcome::Failed) {
+        let run = ClosedRun::of(last);
+        let tries = app.services.starts.tries();
+        tries.close_run(&request.host, &request.namespace, &run);
     }
 }
 

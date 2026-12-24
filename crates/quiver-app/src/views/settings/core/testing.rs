@@ -54,8 +54,21 @@ pub fn want_consent(
         "name": "update", "kind": "lifecycle",
         "consent": {"required": true, "permissions": [internet]},
     }]);
-    let path = format!("/v0/arrow/{}", encode_uri_component(namespace));
-    core.route(Method::Get, &path, detail);
+    core.route(Method::Get, &detail_path(namespace), detail);
+}
+
+pub fn detail_path(namespace: &str) -> String {
+    format!("/v0/arrow/{}", encode_uri_component(namespace))
+}
+
+pub fn install_a_build(
+    core: &FakeCoreApi,
+    namespace: &str,
+    commit: &str,
+) {
+    let mut detail = detail_of(namespace);
+    detail["installed_commit"] = json!(commit);
+    core.route(Method::Get, &detail_path(namespace), detail);
 }
 
 pub fn fail_a_step(
@@ -69,16 +82,14 @@ pub fn fail_a_step(
         "job_id": job, "method": "_update", "outcome": "failed",
         "steps": [{"index": 0, "title": "Swapping", "type": "run", "status": "failed", "error": error}],
     });
-    let path = format!("/v0/arrow/{}", encode_uri_component(namespace));
-    core.route(Method::Get, &path, detail);
+    core.route(Method::Get, &detail_path(namespace), detail);
 }
 
 fn know(
     core: &FakeCoreApi,
     namespace: &str,
 ) {
-    let encoded = encode_uri_component(namespace);
-    let path = format!("/v0/arrow/{encoded}");
+    let path = detail_path(namespace);
     core.route(Method::Get, &path, detail_of(namespace));
     core.route(
         Method::Get,
