@@ -87,3 +87,6 @@ To the last line: feature/atlantis of Core doesn't hold the joined parts yet. Un
 ## 19:35Z
 At d64b9965:
 - docker/e2e/scenarios/run-native.sh `kill_arrow_processes`: `pkill -F` and `pidwait -F` take only the first PID of a pidfile (procps-ng `read_pidfile` reads one number), so of several processes left under $SPEC_HOMES only one is ended and the others stay. Hand them all over as PIDs, and wait for the end of each.
+
+## 19:42Z
+To point 8: claude/atlantis-console mends the wait for the clean exit itself (its point 45). When you merge it, only the rest of 8 is left, and `Env::load` in its scenario takes your form, with `#[ignore]`.
