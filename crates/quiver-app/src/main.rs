@@ -9,9 +9,9 @@ use quiver_app::{app, demo, display, logging, window};
 const DEMO: &str = "--demo";
 
 fn main() -> ExitCode {
-    logging::start();
     display::use_x11();
     window::prepare();
+    logging::start();
     let code = run(std::env::args().any(|arg| arg == DEMO));
     log::logger().flush();
     code

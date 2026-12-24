@@ -157,17 +157,20 @@ The window's thread isn't a thread of the async runtime. `app::run` enters the r
 
 ## The log
 
-`quiver-app/src/logging` is the only logger. `main` starts it before anything else, so every line of `log::` and every
-panic ends up in one file:
+`quiver-app/src/logging` is the only logger. `main` starts it right after it has
+set the environment, which must be done while there is one thread. Every line of `log::` and every panic ends up in one
+file:
 
 | System | File |
 | --- | --- |
 | macOS | `~/Library/Logs/com.rabbytesoftware.quiver/quiver.log` |
 | Windows | `%LOCALAPPDATA%\com.rabbytesoftware.quiver\logs\quiver.log` |
-| Linux | `$XDG_STATE_HOME/com.rabbytesoftware.quiver/quiver.log`, or under `~/.local/state` when it isn't set |
+| Linux | `$XDG_STATE_HOME/com.rabbytesoftware.quiver/quiver.log`, or under `~/.local/state` when it isn't set or is relative |
 
 - A file goes up to 5 MB, then it becomes `quiver.old.log` and replaces the one that had that name. On macOS and Linux
-  only the person's account can read them. On Windows the folder's own rights see to that.
+  only the person's account can read them, and a link or a pipe with that name is left alone: then there is no log. On
+  Windows the folder's own rights see to that.
+- When the file can't be opened at the start, one line on the standard error says so.
 - The crates of Quiver are kept from info up, or from debug up with `QUIVER_LOG=debug`. Other crates only from warning
   up. A line of quiver.core that starts with `[core]` counts as one of Quiver's.
 - `WaitingLines` holds up to 1024 lines for the thread that writes them. When it is full, or when the file can't be
@@ -178,6 +181,8 @@ panic ends up in one file:
 - `logging/cleaning` goes over every text before it is kept: who and what is in an address, the values of names like
   `token` or `password`, tokens, values that an error quotes, and the content of a page. It is a net under the rule and
   not the rule. A line must not name a token, a variable's value, an address as a person typed it, or a page's content.
+- A type that holds one of these doesn't show it in `Debug`: `AddSubmission`, `PairingCode`, `ActiveRun`, `LastReturn`,
+  `SwitchRequestDto`, `FormField`, `RawResponse` and `Headers`. A new one follows them.
 - The E2E bridge hears the same cleaned lines through `e2e_bridge::logged`, which does nothing in a release.
 
 ## Arrows in quiver-state

@@ -23,7 +23,7 @@ fn told(folder: &Path) -> Vec<String> {
 fn what_quiver_says_and_a_panic_are_in_the_file() {
     let home = tempfile::tempdir().unwrap();
     let folder = home.path().join("quiver");
-    install(&folder, Threshold::named(None));
+    install(&folder, Threshold::named(None)).unwrap();
 
     log::info!(target: "quiver_state", "reached https://me:pw@host/x?token=abc");
     log::debug!(target: "quiver_state", "a detail");

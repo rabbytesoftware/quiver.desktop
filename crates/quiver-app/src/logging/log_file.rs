@@ -1,4 +1,4 @@
-use std::fs::{self, File};
+use std::fs::{self, File, Metadata};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -22,6 +22,10 @@ impl LogFile {
         }
     }
 
+    pub fn try_out(&self) -> io::Result<()> {
+        self.open().map(drop)
+    }
+
     pub fn append(
         &self,
         lines: &[String],
@@ -41,18 +45,37 @@ impl LogFile {
         line: &str,
     ) -> io::Result<()> {
         let line = format!("{line}\n");
-        if file.metadata()?.len() + line.len() as u64 > self.largest {
-            *file = self.turn_over()?;
+        let length = line.len() as u64;
+        if !self.has_room(&file.metadata()?, length) {
+            *file = self.next_file(length)?;
         }
         file.write_all(line.as_bytes())
     }
 
-    fn turn_over(&self) -> io::Result<File> {
-        let current = self.folder.join(CURRENT);
-        if fs::rename(&current, self.folder.join(PREVIOUS)).is_err() {
-            File::create(&current)?;
+    fn has_room(
+        &self,
+        file: &Metadata,
+        length: u64,
+    ) -> bool {
+        file.len() + length <= self.largest
+    }
+
+    fn next_file(
+        &self,
+        length: u64,
+    ) -> io::Result<File> {
+        let there = self.open()?;
+        if self.has_room(&there.metadata()?, length) {
+            return Ok(there);
         }
+        drop(there);
+        self.turn_over()?;
         self.open()
+    }
+
+    fn turn_over(&self) -> io::Result<()> {
+        let current = self.folder.join(CURRENT);
+        fs::rename(&current, self.folder.join(PREVIOUS)).or_else(|_| fs::remove_file(&current))
     }
 
     fn open(&self) -> io::Result<File> {
@@ -121,6 +144,19 @@ mod tests {
     }
 
     #[test]
+    fn a_file_that_another_writer_turned_over_is_not_turned_over_again() {
+        let setup = Setup::of(8);
+        setup.append(&["one", "two"]);
+        let mut opened_before = setup.file.open().unwrap();
+        setup.append(&["three"]);
+        setup.file.put(&mut opened_before, "x").unwrap();
+        assert_eq!(
+            setup.both(),
+            (Some("one\ntwo\n".to_owned()), Some("three\nx\n".to_owned()))
+        );
+    }
+
+    #[test]
     fn a_full_file_that_cannot_be_moved_starts_again() {
         let setup = Setup::of(8);
         setup.append(&["one", "two"]);
@@ -132,7 +168,10 @@ mod tests {
     #[test]
     fn a_folder_that_cannot_be_made_keeps_no_line() {
         let setup = Setup::of(LARGEST);
+        assert!(setup.file.try_out().is_ok());
+        fs::remove_dir_all(setup.home.path().join("state")).unwrap();
         fs::write(setup.home.path().join("state"), "a file").unwrap();
+        assert!(setup.file.try_out().is_err());
         assert_eq!(setup.append(&["one", "two"]), 0);
         assert_eq!(setup.both(), (None, None));
     }

@@ -1,25 +1,10 @@
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use super::batch::Batch;
+use super::waiting::Waiting;
+
 const ROOM: usize = 1024;
-
-#[derive(Debug, Default, PartialEq, Eq)]
-pub(super) struct Batch {
-    pub lines: Vec<String>,
-    pub missing: usize,
-}
-
-#[derive(Default)]
-struct Waiting {
-    batch: Batch,
-    being_written: bool,
-}
-
-impl Waiting {
-    fn is_settled(&self) -> bool {
-        self.batch.lines.is_empty() && !self.being_written
-    }
-}
 
 #[derive(Default)]
 pub(super) struct WaitingLines {

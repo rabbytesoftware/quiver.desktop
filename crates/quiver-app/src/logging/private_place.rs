@@ -15,22 +15,41 @@ pub(super) fn make_folder(folder: &Path) -> io::Result<()> {
     builder.create(folder)
 }
 
-#[cfg(unix)]
 pub(super) fn open(file: &Path) -> io::Result<File> {
-    use std::fs::Permissions;
-    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-    let opened = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .mode(FILE_OF_THE_ACCOUNT)
-        .open(file)?;
-    opened.set_permissions(Permissions::from_mode(FILE_OF_THE_ACCOUNT))?;
+    let opened = open_what_is_there(file)?;
+    if !opened.metadata()?.is_file() {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    close_to_others(&opened)?;
     Ok(opened)
 }
 
+#[cfg(unix)]
+fn open_what_is_there(file: &Path) -> io::Result<File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    OpenOptions::new()
+        .create(true)
+        .append(true)
+        .mode(FILE_OF_THE_ACCOUNT)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(file)
+}
+
 #[cfg(not(unix))]
-pub(super) fn open(file: &Path) -> io::Result<File> {
+fn open_what_is_there(file: &Path) -> io::Result<File> {
     OpenOptions::new().create(true).append(true).open(file)
+}
+
+#[cfg(unix)]
+fn close_to_others(file: &File) -> io::Result<()> {
+    use std::fs::Permissions;
+    use std::os::unix::fs::PermissionsExt;
+    file.set_permissions(Permissions::from_mode(FILE_OF_THE_ACCOUNT))
+}
+
+#[cfg(not(unix))]
+fn close_to_others(_: &File) -> io::Result<()> {
+    Ok(())
 }
 
 #[cfg(all(test, unix))]
@@ -64,5 +83,35 @@ mod tests {
         fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
         open(&file).unwrap();
         assert_eq!(rights(&file), 0o600);
+    }
+
+    #[test]
+    fn a_link_to_a_file_is_left_alone() {
+        let home = tempfile::tempdir().unwrap();
+        let (theirs, file) = (home.path().join("theirs"), home.path().join("quiver.log"));
+        fs::write(&theirs, "old").unwrap();
+        fs::set_permissions(&theirs, fs::Permissions::from_mode(0o644)).unwrap();
+        std::os::unix::fs::symlink(&theirs, &file).unwrap();
+        assert!(open(&file).is_err());
+        assert_eq!(rights(&theirs), 0o644);
+    }
+
+    #[test]
+    fn a_pipe_is_left_alone_and_nobody_waits_for_it() {
+        let home = tempfile::tempdir().unwrap();
+        let file = home.path().join("quiver.log");
+        let made = std::process::Command::new("mkfifo")
+            .args(["-m", "644"])
+            .arg(&file)
+            .status();
+        assert!(made.unwrap().success());
+        assert!(open(&file).is_err());
+        let _reader = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&file)
+            .unwrap();
+        assert!(open(&file).is_err());
+        assert_eq!(rights(&file), 0o644);
     }
 }

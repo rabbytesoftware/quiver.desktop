@@ -96,8 +96,8 @@ impl AppPaths {
                     None => need_home()?.join(".cache"),
                 };
                 let state = match &env.xdg_state_home {
-                    Some(p) => p.clone(),
-                    None => need_home()?.join(".local/state"),
+                    Some(p) if p.has_root() => p.clone(),
+                    _ => need_home()?.join(".local/state"),
                 };
                 (
                     share.join(APP_IDENTIFIER),
@@ -285,6 +285,16 @@ mod tests {
         assert_eq!(
             p.log_dir(),
             Path::new("/x/state/com.rabbytesoftware.quiver")
+        );
+    }
+
+    #[test]
+    fn a_state_folder_that_is_relative_is_ignored() {
+        let mut e = env(Os::Linux);
+        e.xdg_state_home = Some("state".into());
+        assert_eq!(
+            AppPaths::from_env(&e).unwrap().log_dir(),
+            Path::new("/home/u/.local/state/com.rabbytesoftware.quiver")
         );
     }
 

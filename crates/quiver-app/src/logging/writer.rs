@@ -4,9 +4,10 @@ use std::time::SystemTime;
 
 use log::Level;
 
+use super::batch::Batch;
 use super::line;
 use super::log_file::LogFile;
-use super::waiting_lines::{Batch, WaitingLines};
+use super::waiting_lines::WaitingLines;
 
 const THREAD: &str = "quiver-log";
 
