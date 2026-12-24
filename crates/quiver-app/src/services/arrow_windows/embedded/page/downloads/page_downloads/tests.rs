@@ -276,7 +276,7 @@ fn a_failure_that_was_held_is_told_when_the_page_closes() {
     setup.ends_without_a_name(false);
     assert_eq!(setup.told(), []);
     drop(CutOff(setup.downloads.clone()));
-    assert_eq!(setup.told(), [not_saved("a.txt")]);
+    assert_eq!(setup.told(), [not_saved("a.txt"), WindowToHost::Gone]);
     assert_eq!(setup.files(), Vec::<String>::new());
     assert_eq!(setup.begin("a.txt", now + SECOND), None);
 }
@@ -295,7 +295,7 @@ fn a_failure_of_one_of_two_with_one_address_is_told_without_a_name() {
     setup.ends_without_a_name(true);
     drop(CutOff(setup.downloads.clone()));
     assert_eq!(setup.files(), ["a (1).txt"]);
-    assert_eq!(setup.told(), []);
+    assert_eq!(setup.told(), [WindowToHost::Gone]);
 }
 
 #[test]

@@ -46,14 +46,16 @@ impl Pages {
         let outcome = match Page::open(work, self.look) {
             Ok(page) => {
                 self.open.insert(id, page);
-                WindowToHost::Ready
+                vec![WindowToHost::Ready]
             }
             Err(error) => {
                 log::error!("could not open the page of {name}: {error}");
-                WindowToHost::Failed
+                vec![WindowToHost::Failed, WindowToHost::Gone]
             }
         };
-        events.send(outcome).ok();
+        for message in outcome {
+            events.send(message).ok();
+        }
     }
 
     fn with_page(
@@ -118,7 +120,8 @@ mod tests {
         };
         let mut pages = Pages::default();
         pages.run(PageJob::Open(Box::new(work)));
-        assert_eq!(heard.try_recv(), Ok(WindowToHost::Failed));
+        let said = [heard.try_recv(), heard.try_recv()];
+        assert_eq!(said, [Ok(WindowToHost::Failed), Ok(WindowToHost::Gone)]);
         assert!(pages.open.is_empty());
     }
 }

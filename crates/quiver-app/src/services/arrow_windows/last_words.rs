@@ -14,12 +14,20 @@ pub(super) struct LastWords {
 impl LastWords {
     pub async fn hear(mut self) {
         while let Some(message) = self.from_page.recv().await {
-            let WindowToHost::NotSaved { name } = message else {
-                continue;
-            };
-            if let Some(inner) = self.inner.upgrade() {
-                inner.not_saved(&self.namespace, name);
+            match message {
+                WindowToHost::NotSaved { name } => self.tell_not_saved(name),
+                WindowToHost::Gone => return,
+                _ => {}
             }
+        }
+    }
+
+    fn tell_not_saved(
+        &self,
+        name: Option<String>,
+    ) {
+        if let Some(inner) = self.inner.upgrade() {
+            inner.not_saved(&self.namespace, name);
         }
     }
 }

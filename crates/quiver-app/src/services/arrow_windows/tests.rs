@@ -336,6 +336,25 @@ async fn what_a_page_asked_for_before_its_window_closed_is_not_answered_after_it
 }
 
 #[tokio::test]
+async fn nothing_is_left_of_windows_that_closed_though_somebody_keeps_their_senders() {
+    let (windows, launcher) = windows();
+    let mut kept = Vec::new();
+    for _ in 0..9 {
+        open(&windows, CHAT).unwrap();
+        kept.push(launcher.take(0).to_host);
+        windows.stop(CHAT);
+    }
+    for sender in &kept {
+        sender.send(WindowToHost::Gone).unwrap();
+    }
+    for sender in &kept {
+        sender.closed().await;
+    }
+    let runtime = tokio::runtime::Handle::current();
+    assert_eq!(runtime.metrics().num_alive_tasks(), 0);
+}
+
+#[tokio::test]
 async fn a_launch_that_fails_leaves_nothing_open() {
     let (windows, launcher) = windows();
     *launcher.fail.lock().unwrap() = true;

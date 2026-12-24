@@ -72,7 +72,7 @@ impl Pump {
             }
             Some(WindowToHost::NotSaved { name }) => self.tell_not_saved(name),
             Some(WindowToHost::Failed) => return Some(self.failed()),
-            Some(WindowToHost::Closed) | None => return Some(self.closed()),
+            Some(WindowToHost::Closed | WindowToHost::Gone) | None => return Some(self.closed()),
         }
         None
     }

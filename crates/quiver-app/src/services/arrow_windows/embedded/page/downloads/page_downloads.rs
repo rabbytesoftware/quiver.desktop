@@ -105,6 +105,10 @@ impl PageDownloads {
         self.let_go(&left);
     }
 
+    pub(super) fn is_gone(&self) {
+        self.events.send(WindowToHost::Gone).ok();
+    }
+
     fn let_go(
         &self,
         ends: &Ends,
