@@ -1,5 +1,5 @@
-WORKING 43 to 48
-2026-12-24T20:29:56Z
+WORKING 43 to 48 done d92cc3d2, checks
+2026-12-24T20:35:11Z
 
 # Report
 
@@ -75,7 +75,15 @@ What was written for 13 (`cb4e350a`) and for the way of 19:07Z (`3ad157bc`) is o
 - 41: `docs/e2e.md` names `collection.unfollow` with `checked`, and the ids of an extension's buttons in an arrow's settings, which had never stood there. No scenario of `crates/quiver-e2e` uses a changed id.
 - 42: the test goes on: Enter twice leaves Settings open, then Escape and Tab lead to Inspect, and nothing was installed.
 
-## Checks on 3f2a1db6
+**After the notes of 20:28Z and 20:29Z** (`d92cc3d2`)
+- 43: the test compares what has the keyboard right after the removal with the rail's own holder.
+- 44: Retry keeps the keyboard when it is scrolled away, because the first row of the tree and the one beside it are always drawn. It stands nowhere else.
+- 45: the place around the window can't know where its control stood. Tab from it goes to the window's first control and Shift+Tab to the last, no longer to the X of a toast. In an arrow's window Tab goes on to Details. Tested both.
+- 46: a press ends with any release of Enter or Space on its control, also with another key held, and when the control loses the keyboard, is disabled, or the window loses the focus. GPUI has no way to hear every release in a window, so a release on something else isn't heard itself; it needs the keyboard to have moved, and that already ends the press.
+- 47: `CardGrid` always draws its first and last card. Tested with two grids and a button before and after them, from far away in both directions, with an empty grid and with one card.
+- 48: the same for the tree of the sidebar. The test that a long library draws only what is near now allows the last card.
+
+## Checks on d92cc3d2
 - `cargo fmt --all --check`: passed
 - `xvfb-run -a cargo test --workspace --no-fail-fast`: 2767 passed, 0 failed, 1 ignored
 - `cargo clippy --workspace --all-targets -- -D warnings`: passed
