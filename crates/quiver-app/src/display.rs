@@ -1,11 +1,54 @@
-//! Which display server the window talks to.
+const WAYLAND_DISPLAY: &str = "WAYLAND_DISPLAY";
+const GDK_BACKEND: &str = "GDK_BACKEND";
+const X11: &str = "x11";
 
-/// Arrow apps are webviews embedded in the main window, and wry can only embed into an X11 window. On a
-/// Wayland session the app therefore runs through XWayland (the way the Tauri app's GTK child views
-/// did). Call it first thing in `main`, before any thread exists.
-pub fn prefer_x11() {
-    #[cfg(target_os = "linux")]
-    if std::env::var_os("DISPLAY").is_some() && std::env::var_os("WAYLAND_DISPLAY").is_some() {
-        std::env::remove_var("WAYLAND_DISPLAY");
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Change {
+    Remove(&'static str),
+    Set(&'static str, &'static str),
+}
+
+const X11_ONLY: [Change; 2] = [
+    Change::Remove(WAYLAND_DISPLAY),
+    Change::Set(GDK_BACKEND, X11),
+];
+
+impl Change {
+    fn apply(self) {
+        match self {
+            Self::Remove(name) => std::env::remove_var(name),
+            Self::Set(name, value) => std::env::set_var(name, value),
+        }
+    }
+}
+
+fn changes_on(system: &str) -> &'static [Change] {
+    match system {
+        "linux" => &X11_ONLY,
+        _ => &[],
+    }
+}
+
+pub fn use_x11() {
+    for change in changes_on(std::env::consts::OS) {
+        change.apply();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_linux_is_moved_to_x11() {
+        assert_eq!(
+            changes_on("linux"),
+            [
+                Change::Remove("WAYLAND_DISPLAY"),
+                Change::Set("GDK_BACKEND", "x11"),
+            ]
+        );
+        assert_eq!(changes_on("macos"), []);
+        assert_eq!(changes_on("windows"), []);
     }
 }

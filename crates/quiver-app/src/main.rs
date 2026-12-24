@@ -10,7 +10,7 @@ use quiver_app::services::AppServices;
 use quiver_app::{app, demo};
 
 fn main() -> ExitCode {
-    quiver_app::display::prefer_x11();
+    quiver_app::display::use_x11();
     quiver_app::window::prepare();
     let demo_mode = std::env::args().any(|arg| arg == "--demo");
     let started = if demo_mode {
