@@ -6,6 +6,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 
+use super::heard::Heard;
 use super::inner::Inner;
 use super::last_words::LastWords;
 use super::recorder::ProtocolLog;
@@ -28,10 +29,14 @@ impl Pump {
     pub async fn run(mut self) {
         let mut answering = JoinSet::new();
         let ended = loop {
-            let ended = tokio::select! {
-                message = self.from_page.recv() => self.hear(message, &mut answering),
-                Some(json) = self.deliveries.recv() => self.deliver(json),
+            let heard = tokio::select! {
+                biased;
                 _ = &mut self.closed => break None,
+                heard = next(&mut self.from_page, &mut self.deliveries) => heard,
+            };
+            let ended = match heard {
+                Heard::FromPage(message) => self.hear(message, &mut answering),
+                Heard::Delivery(json) => self.deliver(json),
             };
             if ended.is_some() {
                 break ended;
@@ -98,10 +103,7 @@ impl Pump {
         name: String,
     ) {
         if let Some(inner) = self.inner.upgrade() {
-            inner.state().emit(WindowEvent::NotSaved {
-                namespace: self.namespace.clone(),
-                name,
-            });
+            inner.not_saved(&self.namespace, name);
         }
     }
 
@@ -115,5 +117,15 @@ impl Pump {
         WindowEvent::Closed {
             namespace: self.namespace.clone(),
         }
+    }
+}
+
+async fn next(
+    from_page: &mut UnboundedReceiver<WindowToHost>,
+    deliveries: &mut UnboundedReceiver<String>,
+) -> Heard {
+    tokio::select! {
+        message = from_page.recv() => Heard::FromPage(message),
+        Some(json) = deliveries.recv() => Heard::Delivery(json),
     }
 }

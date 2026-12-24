@@ -315,6 +315,25 @@ async fn what_a_page_could_not_save_is_told_after_its_window_closed_too() {
 }
 
 #[tokio::test]
+async fn what_a_page_asked_for_before_its_window_closed_is_not_answered_after_it() {
+    let (windows, launcher) = windows();
+    open(&windows, CHAT).unwrap();
+    let mut chat = launcher.take(0);
+    chat.to_host
+        .send(WindowToHost::ProtocolRequest(ProtocolRequest {
+            id: 1,
+            method: "GET".into(),
+            uri: chat.args.url.clone(),
+            headers: Headers::default(),
+            body: Vec::new(),
+        }))
+        .unwrap();
+    windows.stop(CHAT);
+    assert_eq!(chat.from_host.recv().await, Some(HostToWindow::Focus));
+    assert_eq!(chat.from_host.recv().await, None);
+}
+
+#[tokio::test]
 async fn a_launch_that_fails_leaves_nothing_open() {
     let (windows, launcher) = windows();
     *launcher.fail.lock().unwrap() = true;

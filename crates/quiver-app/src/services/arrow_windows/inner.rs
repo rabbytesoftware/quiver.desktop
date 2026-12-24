@@ -20,6 +20,17 @@ impl Inner {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    pub fn not_saved(
+        &self,
+        namespace: &str,
+        name: String,
+    ) {
+        self.state().emit(WindowEvent::NotSaved {
+            namespace: namespace.to_owned(),
+            name,
+        });
+    }
+
     pub fn window_gone(
         &self,
         namespace: &str,
