@@ -3,12 +3,16 @@ use crate::arrow_details::banner::Action;
 use crate::arrow_details::release_variables::{ReleaseFailure, ReleaseResolveErrorKind};
 use crate::consent::ConsentQuestion;
 use crate::domain::{
-    example_steps, DownloadFailure, DownloadJob, DownloadStage, DownloadVerb, StepStatus,
+    example_steps, AvailableVersion, DownloadFailure, DownloadJob, DownloadStage, DownloadVerb,
+    StepStatus,
 };
 use crate::library::fixtures::plain;
 
+mod card_with_queue;
 mod newer_jobs;
 mod older_runs;
+
+use self::card_with_queue::CardWithQueue;
 
 fn failure() -> ActionFailure {
     ActionFailure {
@@ -37,16 +41,6 @@ impl UpdateCard {
     ) {
         let number = self.reads.begin();
         self.read(number, Some(detail));
-    }
-
-    fn hears(
-        &mut self,
-        jobs: Vec<DownloadJob>,
-    ) {
-        let mut downloads = HostDownloads::default();
-        downloads.queue.jobs = jobs;
-        let closed = BTreeSet::new();
-        self.hear(Some(&downloads), &closed, |_| None, &Translator::default());
     }
 }
 
@@ -86,8 +80,8 @@ fn failed_run(job: &str) -> LastReturn {
     }
 }
 
-fn shown_card() -> UpdateCard {
-    let mut card = UpdateCard::default();
+fn shown_card() -> CardWithQueue {
+    let mut card = CardWithQueue::default();
     card.show(entry(ArrowState::Ready, "v1"));
     card
 }
@@ -173,7 +167,6 @@ fn a_check_forgets_what_failed_and_an_update_hides_it() {
     checking.begin_check();
     let sent = UpdateCard {
         is_update_sent: true,
-        click: Some(Click::default()),
         ..failed
     };
     assert_eq!(updating, sent);
@@ -238,31 +231,6 @@ fn a_row_that_could_not_be_read_is_asked_for_again_only_when_it_changes() {
 }
 
 #[test]
-fn a_card_begins_anew_with_another_row_of_the_part() {
-    let mut card = shown_card();
-    card.hears(vec![failed_job(1)]);
-    card.read_anew(detail("a1", Some(failed_run("1"))));
-    card.update_error = Some(failure());
-    let older = card.reads.begin();
-    let other = ArrowEntry {
-        version: "v1".into(),
-        ..plain("github.com/acme/app@v2")
-    };
-    assert_eq!(
-        card.show(Some(other.clone())),
-        Some(other.namespace.clone())
-    );
-    let mut wanted = UpdateCard {
-        reads: card.reads.of_another_visit(),
-        ..UpdateCard::default()
-    };
-    wanted.show(Some(other));
-    assert_eq!(card, wanted);
-    assert!(card.is_for("github.com/acme/app@v2") && !card.is_for(ROW));
-    assert!(card.reads.begin() > older);
-}
-
-#[test]
 fn only_the_newest_read_counts() {
     let mut card = UpdateCard::default();
     let [older, newer] = [(); 2].map(|()| card.reads.begin());
@@ -282,6 +250,33 @@ fn a_row_that_moved_takes_the_errors_and_the_older_offer_along() {
         card.read_anew(detail(commit, None));
         assert_eq!(card.available.is_some(), is_kept, "{commit}");
         assert_eq!(has_errors(&card), is_kept, "{commit}");
+    }
+}
+
+#[test]
+fn what_a_check_found_goes_with_another_version_though_one_commit_made_both() {
+    let newest = || AvailableVersion {
+        reference: "v5".into(),
+        commit: "a1".into(),
+    };
+    for (version, offered, wanted) in [
+        ("v2", None, Some("v3")),
+        ("v4", None, None),
+        ("v4", Some(newest()), Some("v5")),
+    ] {
+        let mut card = UpdateCard::default();
+        card.show(entry(ArrowState::Ready, "v2"));
+        card.read_anew(detail("a1", None));
+        card.checked(Ok(Some(Release::at("v3", "a1"))));
+        card.show(entry(ArrowState::Ready, version));
+        let number = card.reads.begin();
+        card.read(number, None);
+        card.read_anew(ArrowDetail {
+            available: offered,
+            ..detail("a1", None)
+        });
+        let shown = card.available.as_ref().map(|release| release.name.as_str());
+        assert_eq!(shown, wanted, "{version}");
     }
 }
 

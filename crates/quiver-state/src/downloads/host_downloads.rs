@@ -1,12 +1,13 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use super::PendingMove;
+use super::{HeardJobs, PendingMove};
 use crate::console::frames::parse_rfc3339_ms;
 use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage, LastReturn};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HostDownloads {
     pub queue: DownloadQueue,
+    pub heard: HeardJobs,
     pub progress: Option<DownloadProgress>,
     pub moving: Option<PendingMove>,
     pub closed_failures: HashSet<String>,
@@ -28,13 +29,11 @@ impl HostDownloads {
             .find(|job| job.stage.is_active() && job.concerns(namespace))
     }
 
-    fn latest_job(
+    pub fn latest_job(
         &self,
         namespace: &str,
     ) -> Option<&DownloadJob> {
-        let jobs = self.queue.jobs.iter();
-        jobs.filter(|job| job.concerns(namespace))
-            .max_by_key(|job| moment(Some(&job.queued_at)))
+        self.heard.newest(&self.queue.jobs, namespace)
     }
 
     pub fn failed_job(

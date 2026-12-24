@@ -1003,10 +1003,13 @@ one.
 - `demo_services` gives each test a `DemoRuntime`, which ends when GPUI's test context quits. A whole run now has about
   thirty descriptors open at most, so it also fits in the 256 a Mac gives a process.
 - A test that counts what was asked on another thread first waits until it hears of it.
-- GPUI's test dispatcher can lose a wake-up. It sees that nothing is queued and only then says how to wake it, so what
-  another thread queues in between waits for ever, and the test hangs. A worker of the runtime that goes to rest
-  therefore wakes the test itself, through `TestWaker`. `demo_services` learns how, and every app for a test is built
-  with it, so a test has it from its first wait on. Building one is async for that alone.
+- GPUI's test dispatcher can lose a wake-up. In `block_internal` of `executor.rs` it looks for something to run, finds
+  nothing, and only then says whom to wake (`set_unparker`). What another thread queues in between waits for ever, and
+  the test stands still with every thread idle. With that gap held open for 3 ms, 10 of 12 runs of a test of the arrow's
+  dialog stood still. Nothing outside GPUI can close it, but a test that is woken itself doesn't meet it. So a worker of
+  the runtime that goes to rest wakes the test, through `TestWaker`. `demo_services` learns how, and every app for a
+  test is built with it, so a test has it from its first wait on. Building one is async for that alone. The app itself
+  runs on the dispatcher of its system and doesn't have that gap.
 - `wait_for` looks again whenever a worker has come to rest, which is always after what it sent. So it also hears of a
   change in a store, which no entity tells.
 
@@ -1142,23 +1145,34 @@ part in the order of the Tab key and has the focus ring of Quiver's kit.
   after it was read, so it doesn't come back when the queue is cleared.
 - A row that was replaced without a job before Quiver first read it after the failure can't be told from one that wasn't:
   Core stamps the time of installing for an install, not for an update, and a job doesn't name its commit.
-- Two releases are the same when their commits are, whatever their names say, for a tag can be moved. Where a commit isn't
-  known, only names with a number decide: `nightly-latest` is the same name for every build.
-- What Core answers of a row is read when the row changes, when one of its jobs fails, after a check that found nothing and
-  each time Core is back. A read that failed waits for one of these too. Only the answer of the newest read counts, and
-  none of an earlier visit to the same host does. A check that found nothing says so when that answer is there. What a
-  check found goes when the commit changes. Nothing is kept when another row of the part is shown, and what Core answers
-  to an update of the row before is told like an answer that comes after Settings was closed.
+- Whether an update is there mostly goes by Core's rule, for which two releases are the same only when the name and the
+  commit are. So two numbers that differ are two releases, though one commit made both. With the same number, or where
+  one of the names has none, the commits decide: `nightly-latest` is the same name for every build. Without the commits
+  only the numbers can. That differs from Core in one case: "v26.5" and "stable-26.5", or "nightly" and "stable", are one
+  release here when one commit made both, and two for Core. Going from one to the other would install what is there
+  already, so Settings offers no update for it.
+- What Core answers of a row is read when the row changes, when one of its jobs fails, after a check that found nothing
+  and each time Core is back. A read that failed waits for one of these too. Only the answer of the newest read counts,
+  and none of an earlier visit to the same host does. A check that found nothing says so when that answer is there.
+  What a check found goes when the version or the commit changes. When another row of the part is shown, only an update
+  on its way is kept. A failure of it is told in a toast then, and the page of Settings stays.
 - A refused update or check is told until the row updates, has a newer job, another version or another commit. An answer
-  that was lost, so one without a status, isn't told when the job is there; a refusal is. A job is newer only when it
-  was queued later than every one heard before, so an older one that is left when the newest leaves the queue ends
-  nothing and is told no more. A job that had ended before the queue was first read is no newer one.
+  that was lost, so one without a status, isn't told when the job is there; a refusal is.
+- Which job of a row is the newest is kept with the downloads of the host, and the page of an arrow and Settings both ask
+  there. It is told by the order in which Quiver heard of the jobs, for the clock of Core can be set back; its time
+  counts only among jobs that are heard at once. A job that is still going on when the newest has left or ended is the
+  newest again once it ends. One that had ended before is told no more. A job that had ended before the queue was first
+  read is no newer one.
 - While an update is asked for, what failed before is hidden. The job and the last run are closed, on the page of the arrow
   too, once Core has taken the update, and are back when nothing began: after a "no" to the question of consent, or a
   request that didn't arrive. A failure that was closed stays closed when its job has left the queue and the last run
   still tells of it. A last run that names another job than the newest is over. One that names no job
-  is over when it was known before the newest job was heard or before the click, or when the read that brought it was
-  asked before. When nothing can tell, it is shown.
+  is over when the row told of it before the click, or before a newer job was heard. The first hearing of the queue ends
+  no such run, for the row and the queue are read at the same time. When a read was asked says nothing either. When
+  nothing can tell, the run is shown.
+- An update on its way is kept for its row and its host, so it isn't offered again when another row or another host was
+  shown in between. That holds too for one that was allowed while another row or host was shown. With
+  Core away such a yes sends nothing, and a toast says that Core is away.
 - "Updates" in General checks both parts of Quiver at once. Quiver Desktop offers its update only while this computer
   is in use, for Core installs it, and the Core of another host would install it there.
 - What was typed or sent for one Core is dropped when another host is shown.

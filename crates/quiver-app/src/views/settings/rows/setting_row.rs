@@ -113,7 +113,9 @@ impl SettingRow {
         cx: &App,
     ) -> Div {
         let id = format!("{}.description", self.id);
+        let selector = id.clone();
         div()
+            .debug_selector(move || selector)
             .relative()
             .mt(px(DESCRIPTION_GAP))
             .text_size(px(DESCRIPTION))

@@ -1,10 +1,8 @@
-mod click;
 mod read_row;
 
 use super::FailedUpdate;
 use crate::domain::LastReturn;
 
-pub use click::Click;
 pub use read_row::ReadRow;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -13,11 +11,8 @@ pub struct RowReads {
     row: Option<ReadRow>,
     has_failed: bool,
     at_failure: Option<(String, String)>,
-    run_that_is_over: Option<LastReturn>,
-    read_as: u64,
-    click: Option<Click>,
+    over: Vec<LastReturn>,
     newest_job: Option<String>,
-    heard: Option<Click>,
 }
 
 impl RowReads {
@@ -68,28 +63,33 @@ impl RowReads {
         }
         self.end_run_before_a_move(&row);
         self.row = Some(row);
-        self.read_as = self.newest;
         self.end_run_of(failed);
-        self.end_run_before_the_click();
-        self.end_run_before_the_job();
     }
 
-    pub fn click(
-        &self,
-        known: Option<&LastReturn>,
-    ) -> Click {
-        Click {
-            newest_read: self.newest,
-            known_run: known.and_then(|run| run.execution_id.clone()),
+    pub fn after(
+        self,
+        other: &Self,
+    ) -> Self {
+        Self {
+            newest: self.newest.max(other.newest),
+            ..self
         }
     }
 
-    pub fn end_runs_before(
+    pub fn end(
         &mut self,
-        click: Click,
+        run: &LastReturn,
     ) {
-        self.click = Some(click);
-        self.end_run_before_the_click();
+        if !self.has_ended(run) {
+            self.over.push(run.clone());
+        }
+    }
+
+    pub fn end_the_run_without_a_job(&mut self) {
+        let run = self.last_run().filter(|run| run.job_id.is_none());
+        if let Some(run) = run.cloned() {
+            self.end(&run);
+        }
     }
 
     pub fn end_runs_but_that_of(
@@ -97,8 +97,6 @@ impl RowReads {
         job: &str,
     ) {
         self.newest_job = Some(job.to_owned());
-        self.heard = Some(self.click(self.last_run()));
-        self.end_run_before_the_job();
     }
 
     pub fn is_over(
@@ -108,7 +106,18 @@ impl RowReads {
         let names_a_job = run.job_id.is_some();
         let is_of_an_older_job =
             names_a_job && self.newest_job.is_some() && run.job_id != self.newest_job;
-        is_of_an_older_job || self.run_that_is_over.as_ref() == Some(run)
+        is_of_an_older_job || self.has_ended(run)
+    }
+
+    fn has_ended(
+        &self,
+        run: &LastReturn,
+    ) -> bool {
+        let is_same = |over: &LastReturn| {
+            let has_its_id = run.execution_id.is_some() && over.execution_id == run.execution_id;
+            has_its_id || over == run
+        };
+        self.over.iter().any(is_same)
     }
 
     fn last_run(&self) -> Option<&LastReturn> {
@@ -121,26 +130,8 @@ impl RowReads {
     ) {
         let before = self.row.as_ref();
         let left = before.filter(|before| row.has_moved_from(&before.commit));
-        if let Some(run) = left.and_then(|before| before.last_run.as_ref()) {
-            self.run_that_is_over = Some(run.clone());
-        }
-    }
-
-    fn end_run_before_the_click(&mut self) {
-        let (Some(click), Some(run)) = (&self.click, self.last_run()) else {
-            return;
-        };
-        if click.is_after(run, self.read_as) {
-            self.run_that_is_over = Some(run.clone());
-        }
-    }
-
-    fn end_run_before_the_job(&mut self) {
-        let (Some(heard), Some(run)) = (&self.heard, self.last_run()) else {
-            return;
-        };
-        if run.job_id.is_none() && heard.is_after(run, self.read_as) {
-            self.run_that_is_over = Some(run.clone());
+        if let Some(run) = left.and_then(|before| before.last_run.clone()) {
+            self.end(&run);
         }
     }
 
@@ -151,8 +142,9 @@ impl RowReads {
         let Some(failed) = failed.filter(|failed| self.was_updated_since(failed)) else {
             return;
         };
-        if let Some(run) = self.last_run().filter(|run| run.is_of(&failed.job)) {
-            self.run_that_is_over = Some(run.clone());
+        let run = self.last_run().filter(|run| run.is_of(&failed.job));
+        if let Some(run) = run.cloned() {
+            self.end(&run);
         }
     }
 

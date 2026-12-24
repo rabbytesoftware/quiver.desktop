@@ -19,18 +19,14 @@ impl NewestJob {
         name_of: impl Fn(&str) -> Option<String>,
         tr: &Translator,
     ) -> Self {
-        let mut jobs = downloads.queue.jobs.iter();
-        if !jobs.any(|job| job.concerns(&entry.namespace)) {
+        if downloads.latest_job(&entry.namespace).is_none() {
             return Self::NoneOfTheRow;
         }
         let failed = failed_job(downloads, &entry.namespace);
-        match failed.filter(|job| job.verb == DownloadVerb::Update) {
-            Some(job) => {
-                let failed = FailedUpdate::of(job, &entry.name, downloads, name_of, tr);
-                Self::UpdateFailed(failed)
-            }
-            None => Self::NothingToTell,
-        }
+        let update = failed.filter(|job| job.verb == DownloadVerb::Update);
+        update.map_or(Self::NothingToTell, |job| {
+            Self::UpdateFailed(FailedUpdate::of(job, &entry.name, downloads, name_of, tr))
+        })
     }
 
     pub fn failed_update(&self) -> Option<&FailedUpdate> {
@@ -60,7 +56,6 @@ mod tests {
             id: number.to_string(),
             namespace: CORE.into(),
             verb: DownloadVerb::Update,
-            target_ref: "v2".into(),
             stage,
             queued_at: format!("2026-12-24T10:0{number}:00Z"),
             failure: (stage == Failed).then(|| DownloadFailure {
@@ -82,9 +77,8 @@ mod tests {
     }
 
     fn failed(number: usize) -> NewestJob {
-        let job = job(number, Failed);
         NewestJob::UpdateFailed(FailedUpdate {
-            job: job.id,
+            job: number.to_string(),
             finished_at: None,
             reason: CHECKSUM.into(),
         })
@@ -97,13 +91,9 @@ mod tests {
             let jobs = vec![job(2, stage), first()];
             assert_eq!(told(jobs, &[]), NewestJob::NothingToTell, "{stage:?}");
         }
-        let of_another = DownloadJob {
+        let of_another = |stage| DownloadJob {
             namespace: OTHER.into(),
-            ..job(2, Failed)
-        };
-        let done_by_another = DownloadJob {
-            namespace: OTHER.into(),
-            ..job(2, Done)
+            ..job(2, stage)
         };
         let switched = DownloadJob {
             verb: DownloadVerb::Switch,
@@ -111,9 +101,9 @@ mod tests {
         };
         for (jobs, closed, wanted) in [
             (vec![], &[][..], NewestJob::NoneOfTheRow),
-            (vec![of_another], &[], NewestJob::NoneOfTheRow),
+            (vec![of_another(Failed)], &[], NewestJob::NoneOfTheRow),
             (vec![first()], &[], failed(1)),
-            (vec![done_by_another, first()], &[], failed(1)),
+            (vec![of_another(Done), first()], &[], failed(1)),
             (vec![job(2, Failed), first()], &[], failed(2)),
             (vec![first()], &["1"], NewestJob::NothingToTell),
             (vec![switched, first()], &[], NewestJob::NothingToTell),
