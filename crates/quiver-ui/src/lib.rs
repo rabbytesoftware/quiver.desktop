@@ -111,6 +111,7 @@ pub use surfaces::modals::dialog::{
     Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel,
 };
 pub use surfaces::modals::dialog_title::DialogTitle;
+pub use surfaces::modals::open_modals::has_open_modal;
 pub use surfaces::modals::sheet::{
     Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTitle,
 };

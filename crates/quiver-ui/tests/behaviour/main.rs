@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod alerts;
+mod borrowed_keyboard;
 mod button;
 mod dialog_title;
 mod hosts;

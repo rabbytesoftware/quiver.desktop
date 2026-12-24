@@ -16,7 +16,7 @@ use gpui::prelude::*;
 use gpui::{div, px, AnyView, Context, Entity, FocusHandle, MouseButton, Render, Window};
 use quiver_state::sidebar::ResizeDrag;
 use quiver_theme::{FontFamily, TypeScale};
-use quiver_ui::ActiveQuiver;
+use quiver_ui::{has_open_modal, ActiveQuiver};
 
 use crate::model::{AppModel, Route};
 use crate::views::console::ConsoleDock;
@@ -108,14 +108,10 @@ impl AppShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let model = self.app.read(cx);
-        let (shown, has_dialog) = (
-            model.toast_lifetime(),
-            model.modals.views().next().is_some(),
-        );
-        if has_dialog {
-            return self.toast_keyboard.leave_it_to_the_dialog(window, cx);
+        if has_open_modal(window, cx) {
+            return;
         }
+        let shown = self.app.read(cx).toast_lifetime();
         self.toast_keyboard.follow(shown, window, cx);
     }
 

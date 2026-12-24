@@ -1,7 +1,7 @@
 //! Rename and Remove: one question each.
 
 use gpui::prelude::*;
-use gpui::{div, px, App, Context, Entity, Render, Subscription, Window};
+use gpui::{div, px, App, Context, Entity, Focusable as _, Render, Subscription, Window};
 use quiver_state::i18n::en::remote;
 use quiver_state::i18n::Params;
 use quiver_ui::inspect::{probe, Kind};
@@ -72,7 +72,6 @@ impl RenameModal {
         cx: &mut Context<Self>,
     ) -> Self {
         let input = cx.new(|cx| InputState::new(window, cx).default_value(name));
-        input.update(cx, |i, cx| i.focus(window, cx));
         let subscription = cx.subscribe(&input, |this: &mut Self, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::PressEnter { .. }) {
                 this.save(cx);
@@ -115,6 +114,7 @@ impl Render for RenameModal {
         let enabled = !self.input.read(cx).value().trim().is_empty();
         Dialog::new("remote-rename-dialog")
             .open(true)
+            .first_focus(&self.input.focus_handle(cx))
             .on_dismiss(|_, cx| close_modal(cx, RENAME_MODAL))
             .child(DialogHeader::new().child(DialogTitle::new(title)))
             .child(

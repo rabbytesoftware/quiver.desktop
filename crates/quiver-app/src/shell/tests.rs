@@ -95,7 +95,9 @@ fn the_keyboard_goes_back_to_where_it_was_once_no_toast_is_left_to_close(cx: &mu
     }
 }
 
-struct Asking;
+struct Asking {
+    is_drawn: bool,
+}
 
 impl Render for Asking {
     fn render(
@@ -103,7 +105,7 @@ impl Render for Asking {
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> impl IntoElement {
-        Dialog::new("asking").open(true)
+        Dialog::new("asking").open(self.is_drawn)
     }
 }
 
@@ -119,7 +121,7 @@ fn a_dialog_in_between_does_not_change_where_the_keyboard_goes_back_to(cx: &mut 
     cx.run_until_parked();
     reach_the_x(cx);
     app.update(cx, |app, cx| {
-        let asking = cx.new(|_| Asking).into();
+        let asking = cx.new(|_| Asking { is_drawn: true }).into();
         app.open_modal("asking", asking, cx);
     });
     cx.run_until_parked();
@@ -127,6 +129,27 @@ fn a_dialog_in_between_does_not_change_where_the_keyboard_goes_back_to(cx: &mut 
     assert!(in_dialog.is_some() && in_dialog != before);
     app.update(cx, |app, cx| app.close_modal("asking", cx));
     cx.run_until_parked();
+    reach_the_x(cx);
+    tap("enter", cx);
+    assert_eq!(told(&app, cx), None);
+    assert_eq!(cx.update(|window, cx| window.focused(cx)), before);
+}
+
+#[gpui::test]
+fn a_dialog_that_is_not_drawn_yet_does_not_keep_the_keyboard_from_going_back(
+    cx: &mut TestAppContext
+) {
+    let (app, cx) = open(cx);
+    cx.update(|window, _| window.activate_window());
+    app.update(cx, |app, cx| {
+        app.pin_toast(ToastKind::Error, "stays", cx);
+        let asking = cx.new(|_| Asking { is_drawn: false }).into();
+        app.open_modal("asking", asking, cx);
+    });
+    cx.run_until_parked();
+    press("sidebar.search", cx);
+    let before = cx.update(|window, cx| window.focused(cx));
+    assert!(before.is_some());
     reach_the_x(cx);
     tap("enter", cx);
     assert_eq!(told(&app, cx), None);

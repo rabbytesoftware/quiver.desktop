@@ -59,7 +59,6 @@ impl AddModal {
             cx.subscribe_in(&code, window, Self::field_event),
             cx.observe(&remote, |_, _, cx| cx.notify()),
         ];
-        name.update(cx, |input, cx| input.focus(window, cx));
         Self {
             remote,
             form: AddConnectionForm::default(),
@@ -268,6 +267,10 @@ impl Render for AddModal {
             |input: &Entity<InputState>| input.read(cx).focus_handle(cx).is_focused(window);
         let (name_focus, url_focus, code_focus) =
             (focused(&self.name), focused(&self.url), focused(&self.code));
+        let first = match self.form.stage {
+            AddStage::Details => self.name.focus_handle(cx),
+            AddStage::Pairing => self.code.focus_handle(cx),
+        };
         let p = cx.quiver().palette;
         let m = app_model(cx).read(cx);
         let t = |key| m.t(key);
@@ -377,6 +380,7 @@ impl Render for AddModal {
         };
         Dialog::new("remote-add-dialog")
             .open(true)
+            .first_focus(&first)
             .on_dismiss(|_, cx| close_modal(cx, ADD_MODAL))
             .child(
                 DialogHeader::new()
