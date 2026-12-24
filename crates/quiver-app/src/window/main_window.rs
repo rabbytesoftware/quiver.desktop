@@ -123,6 +123,8 @@ fn close_the_others(cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use gpui::{Empty, TestAppContext};
     use quiver_state::i18n::Locale;
 
@@ -159,22 +161,22 @@ mod tests {
 
     #[gpui::test]
     fn quiver_has_not_ended_before_the_files_of_its_pages_are_done(cx: &mut TestAppContext) {
-        const LARGE: usize = 64 << 20;
-        let folder = tempfile::tempdir().unwrap();
-        let [part, file] = ["a.txt.part", "a.txt"].map(|name| folder.path().join(name));
-        let pages = Arc::new(EmbeddedPages::new());
+        let (pages, inbox) = EmbeddedPages::with_files_done_by_hand();
         let mut services = demo_services(cx);
-        Arc::get_mut(&mut services).unwrap().pages = Some(pages.clone());
-        services.shutdown();
+        Arc::get_mut(&mut services).unwrap().pages = Some(Arc::new(pages));
         let main = cx.add_window(|_, _| Empty).into();
         cx.update(|cx| end_with(main, services, cx));
 
-        let kept = file.clone();
-        pages.work_on_files(move || {
-            std::fs::write(&part, vec![0; LARGE]).unwrap();
-            std::fs::rename(part, file).unwrap();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let done = seen.clone();
+        let files = std::thread::spawn(move || {
+            let somebody_waits = inbox.recv().unwrap();
+            done.lock().unwrap().push("the files are done");
+            somebody_waits();
         });
         cx.update(|cx| cx.shutdown());
-        assert!(kept.exists());
+        seen.lock().unwrap().push("Quiver ends");
+        assert_eq!(*seen.lock().unwrap(), ["the files are done", "Quiver ends"]);
+        files.join().unwrap();
     }
 }
