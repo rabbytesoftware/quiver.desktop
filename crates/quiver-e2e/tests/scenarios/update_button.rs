@@ -27,6 +27,10 @@ async fn update_is_offered_for_a_newer_release_and_leaves_the_page_open() {
 
     upstream.publish_repo_tag(REPO, NEWER);
     check_now(&core, &identity).await;
+    wait_arrow(&core, &identity, "outdated", |arrow| {
+        arrow.state == "outdated"
+    })
+    .await;
     app.node(UPDATE).await;
     app.shot("offered").await;
 

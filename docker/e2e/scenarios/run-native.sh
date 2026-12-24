@@ -264,10 +264,11 @@ kill_arrow_processes() {
 	local left pid
 	mapfile -t left < <(grep -lsz "^HOME=$SPEC_HOMES/" /proc/[0-9]*/environ | cut -d/ -f3)
 	[ "${#left[@]}" -gt 0 ] || return 0
-	kill -KILL "${left[@]}" 2>/dev/null
 	for pid in "${left[@]}"; do
 		printf '%s\n' "$pid" >"$RUN_DIR/leaving"
-		pidwait -F "$RUN_DIR/leaving"
+		pkill -KILL -F "$RUN_DIR/leaving"
+		timeout "$SECONDS_TO_LEAVE" pidwait -F "$RUN_DIR/leaving"
+		[ "$?" != 124 ] || record "process $pid did not end"
 	done
 	return 0
 }
@@ -300,7 +301,7 @@ run_test() {
 	case "$name" in *arrow_apps* | *arrow_window*) seed_arrow_apps ;; esac
 	: >"$RESULTS/upstream.log"
 
-	QUIVER_E2E_TEST_NAME="$name" timeout --kill-after=10 "$SECONDS_A_SCENARIO" \
+	QUIVER_E2E_TEST_NAME="$name" timeout --kill-after="$SECONDS_TO_LEAVE" "$SECONDS_A_SCENARIO" \
 		bash -c 'cd "$1" && exec cargo test -p quiver-e2e --test scenarios -- --exact --include-ignored --nocapture "$2"' _ "$DESK_SRC" "$name" \
 		2>&1 | tee "$NATIVE_RESULTS/$safe.log"
 	local code="${PIPESTATUS[0]}"
@@ -311,7 +312,7 @@ run_test() {
 	kill_everything
 	kill_arrow_processes
 
-	[ "$code" != "124" ] || record "test $name: it was not over after $SECONDS_A_SCENARIO seconds"
+	case "$code" in 124 | 137) record "test $name: it was not over after $SECONDS_A_SCENARIO seconds" ;; esac
 	if [ "$code" = "0" ]; then
 		PASSED+=("$name"); record "test $name: PASS"
 	else

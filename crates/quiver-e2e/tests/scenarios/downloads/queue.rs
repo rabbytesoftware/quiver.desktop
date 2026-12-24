@@ -2,6 +2,7 @@ use serde_json::json;
 
 use crate::support::app::App;
 use crate::support::arrows::wait_arrow;
+use crate::support::checks::partial::wait_kept;
 use crate::support::checks::queue::{wait_done, wait_job, wait_paused};
 use crate::support::daemon::Daemon;
 use crate::support::env::Env;
@@ -12,6 +13,7 @@ use crate::support::lifecycle::register;
 use crate::support::procs::pgrep;
 use crate::support::upstream::{Gate, Upstream};
 
+const HALF: u64 = 2_000_000;
 const FROM_THE_HALF: &str = "bytes=2000000-";
 const ARROWS: [&str; 3] = [
     "github.com/rabbytesoftware/e2e-download-1",
@@ -73,6 +75,7 @@ async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
         .await;
     app.shot("last-one-first").await;
 
+    wait_kept(&home, "e2e-download-3", HALF).await;
     restart_core(&mut app, &core).await;
     gates[2].reached().await;
     let asked = upstream.last_range(held);

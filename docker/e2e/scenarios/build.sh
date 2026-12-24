@@ -122,6 +122,7 @@ build_scenarios() {
 # --- quiver.chat -----------------------------------------------------------
 
 build_chat() {
+	rm -rf "$CHAT_DIST"
 	[ -f "$CHAT_CHECKOUT/frontend/out/index.html" ] || {
 		echo "[chat] no checkout with a built interface at $CHAT_CHECKOUT, its scenario will fail"
 		return 0

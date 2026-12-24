@@ -65,6 +65,7 @@ async fn a_channel_is_picked_on_the_page_before_adding_and_in_settings_after() {
         app.find(ON_THE_PAGE).await.is_none(),
         "it is in the library"
     );
+    assert!(app.find("arrow.settings").await.is_none(), "nobody asked");
     app.click("arrow.open-settings").await;
     app.click("arrow.settings.version").await;
     pick_the_other(&mut app, &core, IN_SETTINGS, ADDED, 1).await;

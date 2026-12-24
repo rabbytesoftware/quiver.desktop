@@ -31,6 +31,7 @@ async fn a_page_that_was_scrolled_opens_at_its_top_again() {
     app.shot("scrolled").await;
 
     app.click("sidebar.settings").await;
+    app.route("/settings").await;
     app.node("screen.settings").await;
     app.click(&row).await;
     app.matching(json!({"id": TOP, "y_gt": at - ROUNDED, "y_lt": at + ROUNDED}))
