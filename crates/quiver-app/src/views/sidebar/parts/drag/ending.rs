@@ -42,11 +42,18 @@ fn listen_for_a_lost_release(
         if !phase.capture() || event.pressed_button.is_some() {
             return;
         }
-        if sidebar.read(cx).drag.is_held() {
+        if is_dragging(&sidebar, cx) {
             cx.stop_active_drag(window);
             sidebar.update(cx, Sidebar::end_drag);
         }
     });
+}
+
+fn is_dragging(
+    sidebar: &Entity<Sidebar>,
+    cx: &App,
+) -> bool {
+    sidebar.read(cx).drag.is_held() || CarriedArrow::is_any_lifted(cx)
 }
 
 pub(super) fn escape_listener(cx: &mut Context<Sidebar>) -> Subscription {
@@ -55,8 +62,7 @@ pub(super) fn escape_listener(cx: &mut Context<Sidebar>) -> Subscription {
         let Some(sidebar) = sidebar.upgrade() else {
             return;
         };
-        let is_dragging = sidebar.read(cx).drag.is_held() || CarriedArrow::is_any_lifted(cx);
-        if event.keystroke.key != LEAVES || !is_dragging {
+        if event.keystroke.key != LEAVES || !is_dragging(&sidebar, cx) {
             return;
         }
         cx.stop_active_drag(window);

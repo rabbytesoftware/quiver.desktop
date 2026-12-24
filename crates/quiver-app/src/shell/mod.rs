@@ -12,7 +12,7 @@ mod window_look;
 mod worn;
 
 use gpui::prelude::*;
-use gpui::{div, px, AnyView, Context, Entity, FocusHandle, MouseButton, Render, Window};
+use gpui::{div, px, AnyView, Context, Entity, FocusHandle, MouseButton, Render, Task, Window};
 use quiver_state::sidebar::ResizeDrag;
 use quiver_theme::{FontFamily, TypeScale};
 use quiver_ui::ActiveQuiver;
@@ -39,6 +39,7 @@ pub struct AppShell {
     focused: Option<FocusHandle>,
     page: Option<(Route, AnyView)>,
     resizing: Option<ResizeDrag>,
+    asking: Option<Task<()>>,
 }
 
 impl AppShell {
@@ -66,6 +67,7 @@ impl AppShell {
             focused: None,
             page: None,
             resizing: None,
+            asking: None,
         }
     }
 
@@ -106,7 +108,9 @@ impl AppShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        arrow.leave_on_page(&self.app, window, cx);
+        if let Some(asking) = arrow.leave_on_page(&self.app, window, cx) {
+            self.asking = Some(asking);
+        }
     }
 
     fn page_column(

@@ -100,6 +100,18 @@ impl Removal {
         }
     }
 
+    fn go_if_still_offered(
+        self,
+        asked_about: &ArrowDetail,
+        model: &mut AppModel,
+        cx: &mut Context<AppModel>,
+    ) {
+        if self.is_overtaken_since(asked_about, model) {
+            return log::info!("{} no longer allows its removal", self.arrow);
+        }
+        self.go(model, cx);
+    }
+
     fn tried(&self) -> Tried {
         match self.kind {
             Kind::Uninstall => Tried::Uninstall,
@@ -179,10 +191,7 @@ pub fn ask_and_remove(
     let on = app.clone();
     let go = move |cx: &mut App| {
         on.update(cx, |model, cx| {
-            match removal.is_overtaken_since(&detail, model) {
-                true => log::info!("{} no longer allows its removal", removal.arrow),
-                false => removal.clone().go(model, cx),
-            }
+            removal.clone().go_if_still_offered(&detail, model, cx)
         });
     };
     removal::ask(app, question, go, window, cx);

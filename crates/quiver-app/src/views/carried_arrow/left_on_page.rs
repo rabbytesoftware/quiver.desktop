@@ -1,4 +1,4 @@
-use gpui::{App, Entity, Window};
+use gpui::{App, Entity, Task, Window};
 use quiver_state::domain::ArrowDetail;
 use quiver_state::sidebar::ArrowNow;
 
@@ -13,9 +13,9 @@ impl CarriedArrow {
         app: &Entity<AppModel>,
         window: &Window,
         cx: &App,
-    ) {
+    ) -> Option<Task<()>> {
         if self.came_from != CarriedFrom::Sidebar {
-            return;
+            return None;
         }
         let from = AskedFrom::page_of(app.read(cx));
         let (on, asked) = (
@@ -35,6 +35,6 @@ impl CarriedArrow {
             };
             ask_and_remove(&on, detail, removal, from, window, cx);
         };
-        asked.read_first(ask, window, cx).detach();
+        Some(asked.read_first(ask, window, cx))
     }
 }

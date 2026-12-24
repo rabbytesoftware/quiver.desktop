@@ -1,115 +1,23 @@
-use gpui::{point, px, AppContext, Entity, TestAppContext, VisualTestContext};
-use quiver_state::core_api::{FakeCoreApi, Method};
-use quiver_state::domain::{ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
-use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
+use gpui::{point, px, TestAppContext};
+use quiver_state::core_api::Method;
+use quiver_state::domain::ArrowState;
 use quiver_state::library::tree::{Folder, TreeNode};
-use quiver_ui::ToastKind;
 use quiver_ui::{AlertAnswer, AlertRequest, AlertRole};
 use serde_json::json;
 
-use super::card_beside::{CardBeside, CARD, PAGE};
+use super::card_beside::{CARD, PAGE};
 use super::hand::{at, carry, is_at_rest, let_go};
-use crate::model::AppModel;
+use super::rig::{catalog, Rig};
 use crate::views::alert_in_hand::AlertInHand;
-use crate::views::sidebar::testing::record;
-use crate::views::sidebar::Sidebar;
 use crate::views::starting::testing::{
-    core_app, is_not_installed, wait_for, GAME, GAME_PATH, UNINSTALL_GAME,
+    is_not_installed, wait_for, GAME, GAME_PATH, UNINSTALL_GAME,
 };
-use crate::window::testing::rooted;
 
 const NEW: &str = "github.com/acme/new";
 const NEW_ROW: &str = "github.com/acme/new@stable";
 const NEW_PATH: &str = "/v0/arrow/github.com%2Facme%2Fnew";
 const NEW_MANIFEST: &str = "/v0/arrow/github.com%2Facme%2Fnew/manifest";
-const GAME_IN_THE_LIST: &str = "sidebar.row.github.com/acme/game@stable";
 const FOLDER_ROW: &str = "sidebar.folder.f";
-
-struct Rig<'a> {
-    app: Entity<AppModel>,
-    core: FakeCoreApi,
-    sidebar: Entity<Sidebar>,
-    cx: &'a mut VisualTestContext,
-}
-
-fn catalog(
-    app: &AppModel,
-    rows: &[&str],
-) {
-    let records: Vec<_> = rows.iter().map(|row| record(row, "Game")).collect();
-    let services = &app.services;
-    services.arrows.set_catalog(&records);
-    let (status, arrows) = services.arrows.with_status();
-    services.library.follow(&CatalogUpdate {
-        host: LOCAL_CONNECTION_ID,
-        status,
-        arrows: &arrows,
-        replaced: &[],
-        read: LibraryRead::Complete(&[]),
-    });
-}
-
-impl<'a> Rig<'a> {
-    fn new(
-        arrow: &'static str,
-        name: &'static str,
-        cx: &'a mut TestAppContext,
-    ) -> Self {
-        let (app, core) = core_app(cx);
-        app.update(cx, |app, _| {
-            app.demo = false;
-            app.services.library.enter(LOCAL_CONNECTION_ID);
-            catalog(app, &[GAME]);
-            app.services.library.edit(|tree| tree.add_folder("f", "F"));
-        });
-        let model = app.clone();
-        let (beside, cx) = rooted(cx, move |window, cx| CardBeside {
-            sidebar: cx.new(|cx| Sidebar::new(model.clone(), window, cx)),
-            app: model,
-            arrow,
-            name,
-        });
-        cx.update(|window, _| window.activate_window());
-        cx.run_until_parked();
-        let sidebar = beside.read_with(cx, |beside, _| beside.sidebar.clone());
-        Self {
-            app,
-            core,
-            sidebar,
-            cx,
-        }
-    }
-
-    fn drop_card_at(
-        &mut self,
-        row: &'static str,
-    ) {
-        let (from, to) = (at(CARD, 0.5, self.cx), at(row, 0.5, self.cx));
-        carry(from, to, self.cx);
-        let_go(to, self.cx);
-    }
-
-    fn leave_the_row_on_the_page(&mut self) {
-        let (from, to) = (at(GAME_IN_THE_LIST, 0.5, self.cx), at(PAGE, 0.5, self.cx));
-        carry(from, to, self.cx);
-        let_go(to, self.cx);
-        assert!(is_at_rest(&self.sidebar, self.cx));
-    }
-
-    fn nodes(&self) -> Vec<TreeNode> {
-        self.app.read_with(self.cx, |app, _| {
-            app.services.library.store().snapshot().nodes
-        })
-    }
-
-    fn toast(&self) -> Option<String> {
-        self.app.read_with(self.cx, |app, _| {
-            let (kind, line) = app.toast()?;
-            assert_eq!(kind, ToastKind::Success);
-            Some(line.to_string())
-        })
-    }
-}
 
 fn folder(arrows: &[&str]) -> TreeNode {
     TreeNode::Folder(Folder {
@@ -180,30 +88,6 @@ fn question(
         cancel: "Cancel".into(),
         go: go.to_owned().into(),
         role: AlertRole::Destructive,
-    }
-}
-
-impl Rig<'_> {
-    fn is_ready(&self) {
-        let detail = json!({
-            "namespace": GAME, "name": "Game", "description": "", "tags": null,
-            "state": "ready", "user_installed": true
-        });
-        self.core.route(Method::Get, GAME_PATH, detail);
-        self.turns(ArrowState::Ready);
-    }
-
-    fn turns(
-        &self,
-        state: ArrowState,
-    ) {
-        self.app.read_with(self.cx, |app, _| {
-            app.services.arrows.apply_runtime_update(RuntimeUpdate {
-                namespace: GAME.into(),
-                state,
-                ..RuntimeUpdate::default()
-            });
-        });
     }
 }
 

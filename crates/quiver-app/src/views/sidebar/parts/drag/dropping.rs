@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{App, Context, Div, DragMoveEvent, Window};
+use gpui::{App, Context, Div, DragMoveEvent, Pixels, Point, Window};
 use quiver_state::i18n::en::sidebar as keys;
 use quiver_state::i18n::{Key, Params};
 use quiver_state::library::placement::{AwaitedLanding, Landing};
@@ -42,7 +42,8 @@ impl Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.lets_go_lifted(window) {
+        self.hold_at(window.mouse_position());
+        if !self.is_lifted() {
             return self.edit_library(|tree| tree.toggle_folder(&folder.id), cx);
         }
         self.put_down(Carried::from(folder), cx);
@@ -54,8 +55,8 @@ impl Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let is_lifted = self.lets_go_lifted(window);
-        match (arrow.came_from, is_lifted) {
+        self.hold_at(window.mouse_position());
+        match (arrow.came_from, self.is_lifted()) {
             (CarriedFrom::Page, _) => self.add_card(arrow, cx),
             (CarriedFrom::Sidebar, true) => self.put_down(Carried::from(arrow), cx),
             (CarriedFrom::Sidebar, false) => {
@@ -65,14 +66,17 @@ impl Sidebar {
         }
     }
 
-    fn lets_go_lifted(
+    fn hold_at(
         &mut self,
-        window: &Window,
-    ) -> bool {
-        self.drag.held.as_mut().is_some_and(|held| {
-            held.move_to(window.mouse_position());
-            held.is_lifted
-        })
+        at: Point<Pixels>,
+    ) {
+        if let Some(held) = self.drag.held.as_mut() {
+            held.move_to(at);
+        }
+    }
+
+    fn is_lifted(&self) -> bool {
+        self.drag.held.as_ref().is_some_and(|held| held.is_lifted)
     }
 
     fn put_down(
@@ -148,7 +152,7 @@ impl Sidebar {
         let services = &self.app.read(cx).services;
         self.drag.awaited.retain(|awaited| {
             if awaited.host != host {
-                return false;
+                return true;
             }
             let row = services.arrows.row_named(&awaited.arrow);
             let placed = row.filter(|row| {
