@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use gpui::{App, Global, WindowId};
+use gpui::{App, Context, Global, Subscription, Window, WindowId};
 
 use crate::surfaces::alerts::open_alert::OpenAlert;
 
@@ -14,6 +14,14 @@ pub fn has_an_alert(
     cx: &App,
 ) -> bool {
     alert_of(window, cx).is_some()
+}
+
+pub fn observe_alerts<Observer: 'static>(
+    window: &Window,
+    cx: &mut Context<Observer>,
+    changed: impl FnMut(&mut Observer, &mut Window, &mut Context<Observer>) + 'static,
+) -> Subscription {
+    cx.observe_global_in::<OpenAlerts>(window, changed)
 }
 
 pub(super) fn keep_alert(
