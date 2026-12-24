@@ -110,19 +110,23 @@ fn a_switch_over_a_secret_that_is_being_written_wins() {
 }
 
 #[test]
-fn an_account_is_on_the_list_to_delete_until_its_secret_is_recorded() {
+fn a_new_account_is_only_on_the_list_to_delete_until_its_secret_is_written() {
     let rig = rig();
+    rig.save_token(GAME, "one");
+    rig.clean();
+    let before = rig.saved.read_host(HOST).unwrap();
     let file = rig.file.clone();
     let (tell, told) = mpsc::channel();
     rig.secrets
         .before_next_use(move || tell.send(file.lock().get(HOST).cloned()).unwrap());
-    rig.save_token(GAME, "one");
+    rig.save_token(GAME, "new");
     let during: SavedHost = serde_json::from_value(told.recv().unwrap().unwrap()).unwrap();
     let expected = SavedHost {
         to_delete: [rig.account(HOST, GAME)].into(),
-        ..SavedHost::default()
+        ..before
     };
     assert_eq!(during, expected);
+    rig.clean();
     assert_eq!(rig.saved.read_host(HOST).unwrap().to_delete, [].into());
 }
 

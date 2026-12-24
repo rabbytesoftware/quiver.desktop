@@ -164,10 +164,11 @@ fn a_secret_in_an_account_with_the_name_of_its_arrow_is_still_read_and_replaced(
     rig.secrets.set(&account, "one").unwrap();
     let written_before = json!({
         "arrows": {NIGHTLY: {"values": {"PORT": "1"}, "keychain": {"TOKEN": GAME}}},
-        "to_delete": [],
+        "to_delete": [account],
         "library": [NIGHTLY],
     });
     rig.file.lock().insert(HOST.into(), written_before);
+    rig.clean();
     assert_eq!(rig.held(NIGHTLY), filled("one"));
     rig.save_token(NIGHTLY, "new");
     assert_eq!(rig.held(NIGHTLY), filled("new"));
