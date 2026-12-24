@@ -39,7 +39,7 @@ The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`,
 | `src-tauri/src/release/*`, `build.rs` | `quiver-release` |
 | `src-tauri/src/fdlimit`, window config | `quiver-platform`, `quiver-app/src/window` |
 | `src-tauri/src/menu.rs` | `quiver-app/src/menu`, `quiver-app/src/services/native_menu` |
-| `src-tauri/src/lib.rs` (setup, shutdown) | `quiver-app/src/services/lifecycle.rs`, `main.rs` |
+| `src-tauri/src/lib.rs` (setup, shutdown) | `quiver-app/src/services/lifecycle/`, `main.rs` |
 | `src/lib/core-store/*`, `src/lib/*` data layer | `quiver-state` (`domain`, `dto`, `store`, `listeners`, `queries`, `persistence`) |
 | `src/index.css` tokens | `quiver-theme` |
 | `src/components/ui/*` (Coss) | `quiver-ui` |

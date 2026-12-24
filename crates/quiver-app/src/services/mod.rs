@@ -16,6 +16,7 @@ mod announce;
 mod arrow_host;
 mod arrow_windows;
 mod art;
+mod aside;
 mod backend;
 mod core_api;
 mod error;
