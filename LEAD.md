@@ -52,3 +52,8 @@ Another review of d838a212 is being read; its points may follow. Then FINISHED w
 The second review of d838a212 agrees. Two rare things it saw, to fix with 9 and 10:
 11. shell/mod.rs, follow_toast counts any modal in the stack, drawn or not. SettingsDialog and InspectDialog give an unopened Dialog while their data isn't there, and the page is usable meanwhile: closing the toast by its X then doesn't give the keyboard back. Ask whether a modal is drawn.
 12. After the Sheet of the search inspector closes, the keyboard stays on something that is gone, so keys are dead until a click or Tab. Give it back to where it was when the sheet opened. Check the dialogs for the same, and test one of each.
+
+## 18:44Z
+The design review agrees with 8627d5b5. One small fault is left, please mend it with a test.
+13. quiver-ui/src/surfaces/modals/borrowed_keyboard.rs, `give_back`: when confirming takes away the button that opened the dialog (Remove host in the removed row, Uninstall), the keyboard goes to something that is gone: no ring, Enter does nothing, and Tab starts again at the top of the window. Whoever takes the opener away says where the keyboard goes instead: the next row, or the one before when it was the last, or the Add button when none is left; for an uninstalled app what now stands in the place of its button. Cover every dialog and sheet whose opener can go.
+A rules review is still being read; its points may follow. Then FINISHED with the new hash.
