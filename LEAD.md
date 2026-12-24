@@ -109,3 +109,7 @@ At b23e0fe3:
 ## 21:09Z
 claude/atlantis-console is finished at 39d95c0c: merge it and finish point 8. The whole run that is under way may end first.
 The refused checksum in Settings: claude/atlantis-shell reads the failed job and its reason already (crates/quiver-state/src/settings/quiver_update/), so nothing is to be mended in the app here. Try your scenario on a throwaway merge with it at 726f6419 and say whether it is green. If it isn't, say what Core answered and what the card showed.
+
+## 21:36Z
+At 408badd8:
+- crates/quiver-e2e/tests/scenarios/core/needs_attention.rs: `app.node("arrow.notice")` after the refused stop is gone, so the scenario no longer looks at what the page says then. Put a check of it back, on the words shown. If the page says nothing about the refused stop (crates/quiver-state/src/arrow_details/page/notice/mod.rs gives the lost-track line before the last run is looked at), that is a fault of the app: report it and leave the scenario red for it.
