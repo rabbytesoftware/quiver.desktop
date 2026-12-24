@@ -109,3 +109,6 @@ The next part, once the sidebar's last commits are in and its checks are through
 - `wrapping_box` is the page's.
 - An app window is built through `window_root`, also those that other parts open.
 Then the full checks, the scan for tests that pass on an old frame, a type check for Windows, and STATUS `WORKING joined motion <hash>` with what you decided in the conflicts.
+
+## 20:47Z
+Motion's last commits are in: take claude/atlantis-motion at 89513f4e instead of 6fda2fe6. Only two tests changed. If the merge of 6fda2fe6 has begun, merge the two commits after it.
