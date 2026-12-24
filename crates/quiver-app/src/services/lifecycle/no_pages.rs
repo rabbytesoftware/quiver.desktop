@@ -1,15 +1,13 @@
-use crate::services::arrow_windows::{HelperArgs, HelperLauncher, HelperLink};
+use crate::services::arrow_windows::{PageArgs, PageChannels, PageLauncher};
 use crate::services::{Error, Result};
 
 pub(super) struct NoPages;
 
-impl HelperLauncher for NoPages {
+impl PageLauncher for NoPages {
     fn launch(
         &self,
-        _: &HelperArgs,
-    ) -> Result<HelperLink> {
-        Err(Error::Helper(
-            "there is no window to show the page in".into(),
-        ))
+        _: &PageArgs,
+    ) -> Result<PageChannels> {
+        Err(Error::Page("there is no window to show the page in".into()))
     }
 }

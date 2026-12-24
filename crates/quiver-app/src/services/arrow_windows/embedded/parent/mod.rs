@@ -47,12 +47,6 @@ impl ParentHandle {
         Some(Self::new(Source::View(view), window))
     }
 
-    #[cfg(target_os = "linux")]
-    pub(crate) fn of(window: &Window) -> Option<Self> {
-        let source = Source::BiggestOfThisProcess(std::sync::OnceLock::new());
-        Some(Self::new(source, window))
-    }
-
     #[cfg(windows)]
     pub(crate) fn of(window: &Window) -> Option<Self> {
         let raw = HasWindowHandle::window_handle(window).ok()?.as_raw();
@@ -60,10 +54,16 @@ impl ParentHandle {
     }
 
     #[cfg(test)]
-    pub fn nowhere(window: &Window) -> Self {
-        let raw =
-            raw_window_handle::RawWindowHandle::Web(raw_window_handle::WebWindowHandle::new(0));
-        Self::new(Source::Known(raw), window)
+    pub fn nowhere() -> Self {
+        use gpui::{Empty, WindowId};
+        use raw_window_handle::{RawWindowHandle, WebWindowHandle};
+
+        let raw = RawWindowHandle::Web(WebWindowHandle::new(0));
+        Self {
+            source: Arc::new(Source::Known(raw)),
+            window: gpui::WindowHandle::<Empty>::new(WindowId::from(1)).into(),
+            scale: Arc::new(AtomicU32::new(1_f32.to_bits())),
+        }
     }
 
     fn new(

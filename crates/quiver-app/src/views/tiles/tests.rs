@@ -20,6 +20,8 @@ use serde_json::json;
 
 use self::keeps_the_menu::KeepsTheMenu;
 use super::*;
+use crate::model::ArrowDialog;
+use crate::views::arrow_page::testing::serve;
 use crate::views::consent::CONSENT_MODAL;
 use crate::views::menus::testing::MenuInHand;
 use crate::views::showing::{click, is_shown, point_at, right_click, show, PicksFromTheMenu};
@@ -183,6 +185,28 @@ async fn a_pick_in_the_menu_of_a_card_is_carried_out(cx: &mut TestAppContext) {
     menu.opened().await;
     menu.pick("Stop", window);
     core.wait_call(Method::Post, STOP_GAME).await;
+}
+
+#[gpui::test]
+async fn settings_and_inspect_open_right_away_from_a_card(cx: &mut TestAppContext) {
+    let menu = cx.update(MenuInHand::install);
+    let (app, core) = core_app(cx);
+    serve(&core, GAME, json!({}));
+    let (shown, card) = (app.clone(), game(ArrowState::Ready));
+    let (_, window) = show(cx, |_| OneCard { app: shown, card });
+    for (label, dialog) in [
+        ("Settings…", ArrowDialog::Settings),
+        ("Inspect…", ArrowDialog::Inspect),
+    ] {
+        app.update(window, |app, cx| app.navigate(Route::Home, cx));
+        right_click(window, CARD);
+        menu.opened().await;
+        menu.pick(label, window);
+        app.update(window, |app, _| {
+            assert_eq!(app.route(), &Route::arrow(GAME));
+            assert_eq!(app.take_dialog(GAME), Some(dialog));
+        });
+    }
 }
 
 #[gpui::test]

@@ -44,12 +44,7 @@ pub fn open_main_window(
         plan,
         cx,
         |_, cx| close_the_others(cx),
-        |window, cx| {
-            if let Some(pages) = &services.pages {
-                pages.attach(window);
-            }
-            cx.new(|cx| AppShell::new(app, window, cx))
-        },
+        |window, cx| cx.new(|cx| AppShell::new(app, window, cx)),
     );
     let main = match opened {
         Ok(main) => main,

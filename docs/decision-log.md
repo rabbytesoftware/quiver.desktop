@@ -262,8 +262,8 @@ default action is prevented.
 Supersedes 2026-11-10. From the RFC of the new look:
 
 - Starting an arrow opens its window and closing the window stops the arrow, so what a person sees is what runs.
-- An arrow started from the sidebar or a card is never shown inside Quiver's own window. The code for that stays until
-  the old arrow page is replaced.
+- An arrow is never shown inside Quiver's own window. The code that did it, with the picture that stood in for the page
+  while a menu covered it, is gone.
 - The limit of 4 open apps goes with it. It dropped the least recently used page to save memory, and in this design to
   close a page is to stop its arrow, which Quiver must not do on its own.
 - A restart keeps the window and loads the page again when the new run answers. Closing and opening it would lose its
@@ -589,8 +589,15 @@ that does nothing, because the same arrow can be on both hosts. What is about th
 all the same.
 
 The banner, the large card on Home and the button of a card take their main action from `Offer` as well. A card shows only
-what fits where it is: Get, Start, Stop or Open in a list, and Install or Update on the page of an app. Whether an arrow
-can start is `ArrowDetail::startable`, which a row fills in when Core's detail doesn't say it.
+what fits where it is: Get, Start, Stop or Open in a list, and Install or Update on the page of an app. A card in a
+list says Start while an update waits. An arrow that can't be started and has an update has no button there: the update is
+in its menu and on its page. Whether an arrow can start is `ArrowDetail::startable`, which a row fills in when Core's
+detail doesn't say it.
+
+Before the page is read, a row and a card know what Core's library list says. A newer release is always the state
+`outdated` there: Core sets it when it finds the release and again when a run ends. One thing the list can't say: Core
+lists an arrow when a person added any of its versions, so a version that came as a dependency beside it looks added too.
+Its page offers Add to Library, its row and its card don't.
 
 ## 2026-12-24 — Keys while nothing has the focus
 

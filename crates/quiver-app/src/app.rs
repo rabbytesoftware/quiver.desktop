@@ -75,9 +75,16 @@ fn show_the_route_asked_for(
     model: &Entity<AppModel>,
     cx: &mut App,
 ) {
-    if let Some(route) = route::from_environment() {
-        model.update(cx, |model, cx| model.navigate(route, cx));
-    }
+    let Some(route) = route::from_environment() else {
+        return;
+    };
+    let dialog = route::dialog_from_environment();
+    model.update(cx, |model, cx| {
+        model.navigate(route.clone(), cx);
+        if let Some(arrow) = route.arrow_namespace().filter(|_| dialog.is_some()) {
+            model.open_arrow(arrow, dialog, cx);
+        }
+    });
 }
 
 fn wear_environment(model: &mut AppModel) {

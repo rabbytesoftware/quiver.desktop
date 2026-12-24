@@ -5521,7 +5521,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-trait",
- "base64 0.22.1",
  "embed-resource",
  "futures-util",
  "gdkx11",
@@ -5529,7 +5528,6 @@ dependencies = [
  "gpui-component",
  "gtk",
  "http",
- "image",
  "log",
  "muda",
  "quiver-arrow-host",
@@ -5561,7 +5559,6 @@ name = "quiver-arrow-host"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
  "http",
  "log",
  "serde",

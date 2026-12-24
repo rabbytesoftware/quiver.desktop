@@ -1,7 +1,6 @@
 use super::model::TileInput;
 use super::Interface;
 use crate::arrow_details::banner::Action;
-use crate::domain::ArrowState;
 use crate::i18n::{
     en::{arrow, design},
     Key,
@@ -40,11 +39,13 @@ impl CardButton {
     }
 
     pub(super) fn of(input: &TileInput) -> Option<Self> {
-        let offered = input.offered.as_ref()?;
-        match input.page_of {
-            Some(_) => Self::on_app_page(offered),
-            None => Self::in_a_list(offered, input),
-        }
+        input
+            .offered
+            .iter()
+            .find_map(|offered| match input.page_of {
+                Some(_) => Self::on_app_page(offered),
+                None => Self::in_a_list(offered, input.interface),
+            })
     }
 
     fn on_app_page(offered: &Action) -> Option<Self> {
@@ -56,14 +57,13 @@ impl CardButton {
 
     fn in_a_list(
         offered: &Action,
-        input: &TileInput,
+        interface: Interface,
     ) -> Option<Self> {
-        let is_lost = input.state == Some(ArrowState::Detached);
         match offered {
-            Action::Install => Some(Self::Get),
+            Action::Install | Action::Reinstall => Some(Self::Get),
             Action::Start => Some(Self::Start),
-            Action::Stop if is_lost => Some(Self::Stop),
-            Action::Stop if input.interface == Interface::Window => Some(Self::Open),
+            Action::Stop if interface == Interface::Window => Some(Self::Open),
+            Action::Stop => Some(Self::Stop),
             _ => None,
         }
     }
@@ -72,6 +72,9 @@ impl CardButton {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arrow_details::banner::example_game::{game, PLATFORM};
+    use crate::arrow_details::banner::Offer;
+    use crate::domain::{ArrowDetail, ArrowState};
     use crate::downloads::HostDownloads;
     use CardButton::{Get, Install, Open, Start, Stop, Update};
 
@@ -99,11 +102,11 @@ mod tests {
             (ArrowState::Absent, Some(Get), Some(Install)),
             (ArrowState::Ready, Some(Start), None),
             (ArrowState::Detached, Some(Stop), None),
-            (ArrowState::Running, None, None),
-            (ArrowState::Outdated, None, Some(Update)),
+            (ArrowState::Running, Some(Stop), None),
+            (ArrowState::Outdated, Some(Start), Some(Update)),
             (ArrowState::Installing, None, None),
             (ArrowState::Updating, None, None),
-            (ArrowState::Removed, None, Some(Install)),
+            (ArrowState::Removed, Some(Get), Some(Install)),
         ] {
             let buttons = in_both_places(card(state));
             assert_eq!(buttons, (in_a_list, on_app_page), "{state:?}");
@@ -111,17 +114,50 @@ mod tests {
     }
 
     #[test]
-    fn an_interface_that_answers_is_opened_unless_its_arrow_is_lost() {
-        for (state, expected) in [
-            (ArrowState::Running, Some(Open)),
-            (ArrowState::Detached, Some(Stop)),
-        ] {
-            let with_window = TileInput {
-                interface: Interface::Window,
+    fn a_card_has_a_button_where_the_page_has_one() {
+        let startable = [
+            (ArrowState::Absent, Some(Action::Install), Some(Get)),
+            (ArrowState::Installing, None, None),
+            (ArrowState::Updating, None, None),
+            (ArrowState::Ready, Some(Action::Start), Some(Start)),
+            (ArrowState::Running, Some(Action::Stop), Some(Stop)),
+            (ArrowState::Stopping, None, None),
+            (ArrowState::Draining, None, None),
+            (ArrowState::Detached, Some(Action::Stop), Some(Stop)),
+            (ArrowState::Uninstalling, None, None),
+            (ArrowState::Removed, Some(Action::Reinstall), Some(Get)),
+            (ArrowState::Outdated, Some(Action::Update), Some(Start)),
+        ];
+        let without_execute = [
+            (ArrowState::Absent, Some(Action::Install), Some(Get)),
+            (ArrowState::Ready, None, None),
+            (ArrowState::Removed, Some(Action::Reinstall), Some(Get)),
+            (ArrowState::Outdated, Some(Action::Update), None),
+        ];
+        let cases = startable.into_iter().map(|case| (true, case));
+        let others = without_execute.into_iter().map(|case| (false, case));
+        for (can_start, (state, on_page, on_card)) in cases.chain(others) {
+            let page = ArrowDetail {
+                startable: Some(can_start),
+                ..game(state)
+            };
+            let input = TileInput {
+                can_start,
                 ..card(state)
             };
-            assert_eq!(in_both_places(with_window), (expected, None), "{state:?}");
+            let main = Offer::of(&page, &HostDownloads::default(), PLATFORM).main;
+            let shown = (main, in_both_places(input).0);
+            assert_eq!(shown, (on_page, on_card), "{state:?} {can_start}");
         }
+    }
+
+    #[test]
+    fn an_interface_that_answers_is_opened() {
+        let with_window = TileInput {
+            interface: Interface::Window,
+            ..card(ArrowState::Running)
+        };
+        assert_eq!(in_both_places(with_window), (Some(Open), None));
     }
 
     #[test]

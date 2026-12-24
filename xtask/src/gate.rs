@@ -44,6 +44,10 @@ const STEPS: &[(&str, &[&str])] = &[
         "check-layout",
         &["cargo", "run", "-q", "-p", "xtask", "--", "check-layout"],
     ),
+    (
+        "check-ids",
+        &["cargo", "run", "-q", "-p", "xtask", "--", "check-ids"],
+    ),
 ];
 
 pub fn run() -> Result<()> {

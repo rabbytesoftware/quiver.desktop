@@ -50,7 +50,7 @@ impl ArrowMenu {
             Self::only_open(),
             self.actions(),
             self.extras(),
-            self.adding(),
+            [self.adding(), self.dialogs()].concat(),
         ])
     }
 
@@ -286,7 +286,7 @@ mod tests {
                 placing(&[], &MenuCommand::MoveToTopLevel),
                 dialogs(),
             ]);
-            let card = MenuLine::separated([ArrowMenu::only_open(), actions, own]);
+            let card = MenuLine::separated([ArrowMenu::only_open(), actions, own, dialogs()]);
             assert_eq!(menu.of_row(&library), row, "{case}");
             assert_eq!(menu.of_card(), card, "{case}");
         }
@@ -374,7 +374,7 @@ mod tests {
             let menu = menu_with(arrow, &row, &HostDownloads::default());
             assert_eq!(
                 menu.of_card(),
-                MenuLine::separated([ArrowMenu::only_open(), acting(actions), extras])
+                MenuLine::separated([ArrowMenu::only_open(), acting(actions), extras, dialogs(),])
             );
         }
     }
@@ -392,7 +392,7 @@ mod tests {
         ] {
             assert_eq!(
                 menu(own(arrow)).of_card(),
-                MenuLine::separated([ArrowMenu::only_open(), acting(actions)])
+                MenuLine::separated([ArrowMenu::only_open(), acting(actions), dialogs()])
             );
         }
     }

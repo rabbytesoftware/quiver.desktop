@@ -4,7 +4,7 @@ pub(super) mod chords;
 pub(super) mod curtain;
 pub(super) mod frame;
 mod gate;
-mod home;
+mod hearing;
 pub(super) mod look;
 mod pace;
 mod page_downloads;
@@ -19,7 +19,6 @@ use quiver_arrow_host::{PageBounds, ProtocolResponse, SCHEME};
 use wry::{NewWindowResponse, WebViewBuilder};
 
 pub(super) use gate::PageGate;
-pub use home::PageHome;
 pub(super) use work::PageWork;
 
 use super::native::NativePage;
@@ -40,17 +39,16 @@ pub(super) struct Page {
 impl Page {
     pub fn open(
         work: PageWork,
-        parent: &ParentHandle,
         look: PageLook,
     ) -> Result<Self, String> {
         let waiting = Waiting::default();
-        let url = work.url.clone();
+        let (url, parent) = (work.url.clone(), work.parent.clone());
         let downloads = PageDownloads::of(&url, work.places.clone());
         let gate = PageGate::of(work, waiting.clone());
         let builder = saving(guarded(WebViewBuilder::new(), &gate), downloads).with_url(&url);
         Ok(Self {
-            native: NativePage::open(parent, builder, look, gate)?,
-            parent: parent.clone(),
+            native: NativePage::open(&parent, builder, look, gate)?,
+            parent,
             waiting,
             bounds: None,
         })

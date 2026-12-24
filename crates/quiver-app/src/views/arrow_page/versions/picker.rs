@@ -18,6 +18,16 @@ impl VersionPicker {
         }
     }
 
+    pub(super) fn id_in(
+        self,
+        place: &str,
+    ) -> String {
+        match self {
+            Self::Channel => format!("{place}.channel"),
+            Self::Version => format!("{place}.version"),
+        }
+    }
+
     pub(super) fn id(self) -> &'static str {
         match self {
             Self::Channel => "channel",

@@ -7,10 +7,9 @@ pub(crate) mod testing;
 
 use std::rc::Rc;
 
-use gpui::{App, Context, Entity, Window};
+use gpui::{App, Context, Entity};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::{StartAnswer, StartRequest};
-use quiver_state::arrow_details::removal::Removal;
 
 use crate::bridge::spawn_action;
 use crate::model::AppModel;
@@ -28,17 +27,6 @@ pub fn act(
 ) {
     let host = app.read(cx).services.host.id();
     start(app, StartRequest::new(&host, namespace, action), cx);
-}
-
-pub fn remove(
-    app: &Entity<AppModel>,
-    namespace: &str,
-    removal: Removal,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    let from = AskedFrom::page_of(app.read(cx));
-    remove_from(app, namespace, removal, from, window, cx);
 }
 
 pub fn start(

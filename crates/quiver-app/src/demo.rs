@@ -103,7 +103,7 @@ fn show_library(model: &AppModel) {
     }
     let generated = DemoLibrary::generated(count);
     show(model, &boards.without_spinners().and(generated));
-    let stopped = state_of(screens::APP_NAMESPACE, ArrowState::Ready);
+    let stopped = state_of(screens::RUNNING_APP, ArrowState::Ready);
     model.services.arrows.apply_runtime_update(stopped);
 }
 

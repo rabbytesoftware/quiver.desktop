@@ -1,3 +1,6 @@
+mod unreadable;
+mod unsaved;
+
 use std::time::Duration;
 
 use gpui::{Context, SharedString, Task};

@@ -24,14 +24,15 @@ impl TileInput {
     fn offered_beside(
         &self,
         downloads: &HostDownloads,
-    ) -> Option<Action> {
+    ) -> Vec<Action> {
         if self.kind == TileKind::Collection {
-            return None;
+            return Vec::new();
         }
         let Offer { main, icons, .. } = Offer::of(&self.known(), downloads, NO_PLATFORM);
         main.into_iter()
             .chain(icons)
-            .find(|action| !is_switch(action))
+            .filter(|action| !is_switch(action))
+            .collect()
     }
 
     fn known(&self) -> ArrowDetail {
@@ -66,24 +67,21 @@ mod tests {
         use ArrowState::{Absent, Detached, Outdated, Ready};
         use DownloadStage::{Downloading, Failed, Installing, Queued};
         use DownloadVerb::{Install, Switch, Update};
+        let start = || vec![Action::Start];
+        let stop = || vec![Action::Stop];
+        let update = vec![Action::Update, Action::Start];
         for (state, verb, stage, alone, beside_the_job) in [
-            (Absent, Install, Queued, Action::Install, None),
-            (
-                Outdated,
-                Update,
-                Downloading,
-                Action::Update,
-                Some(Action::Start),
-            ),
-            (Ready, Update, Queued, Action::Start, Some(Action::Start)),
-            (Ready, Switch, Queued, Action::Start, None),
-            (Ready, Update, Installing, Action::Start, None),
-            (Detached, Switch, Queued, Action::Stop, Some(Action::Stop)),
-            (Ready, Switch, Failed, Action::Start, Some(Action::Start)),
+            (Absent, Install, Queued, vec![Action::Install], vec![]),
+            (Outdated, Update, Downloading, update, start()),
+            (Ready, Update, Queued, start(), start()),
+            (Ready, Switch, Queued, start(), vec![]),
+            (Ready, Update, Installing, start(), vec![]),
+            (Detached, Switch, Queued, stop(), stop()),
+            (Ready, Switch, Failed, start(), start()),
         ] {
             let offered = |downloads: &HostDownloads| card(state).with_downloads(downloads).offered;
             let case = format!("{state:?} {verb:?} {stage:?}");
-            assert_eq!(offered(&HostDownloads::default()), Some(alone), "{case}");
+            assert_eq!(offered(&HostDownloads::default()), alone, "{case}");
             assert_eq!(
                 offered(&job(verb, stage, Some(0))),
                 beside_the_job,
@@ -108,7 +106,7 @@ mod tests {
         };
         for input in [working, nothing_to_run, collection] {
             let offered = input.with_downloads(&HostDownloads::default()).offered;
-            assert_eq!(offered, None);
+            assert_eq!(offered, []);
         }
     }
 }

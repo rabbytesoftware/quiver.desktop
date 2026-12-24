@@ -1,6 +1,3 @@
-//! Demo data for Remote, the Arrow-app pane and the console: two saved connections, a running app whose
-//! page answers, and a few console lines.
-
 use quiver_state::console::{CoreVersions, NewEntry, Note, Stream, Tone};
 use quiver_state::domain::{
     local_connection, ActiveRun, ArrowState, ArrowSurface, ConnectionConfig, ConnectionKind,
@@ -9,8 +6,7 @@ use quiver_state::domain::{
 
 use crate::model::AppModel;
 
-/// The namespace the `arrow-app` demo route opens.
-pub const APP_NAMESPACE: &str = "github.com/rabbyte/grafana";
+pub const RUNNING_APP: &str = "github.com/rabbyte/grafana";
 
 fn remote(
     id: &str,
@@ -48,7 +44,7 @@ pub fn seed(model: &AppModel) {
         ..CoreVersions::default()
     }));
     model.services.arrows.apply_runtime_update(RuntimeUpdate {
-        namespace: APP_NAMESPACE.into(),
+        namespace: RUNNING_APP.into(),
         state: ArrowState::Running,
         active_run: Some(ActiveRun {
             method: "run".into(),
@@ -66,7 +62,6 @@ pub fn seed(model: &AppModel) {
     });
 }
 
-/// What the console dock shows in the demo: the old mock daemon's seed log, then a typed command.
 pub fn console_entries() -> Vec<NewEntry> {
     use quiver_state::console::frames::{field_kind, LogField, LogLevel, LogRecord};
     use serde_json::json;

@@ -75,15 +75,6 @@ impl NativePage {
         log_failure("placed", self.view.set_bounds(bounds));
     }
 
-    pub fn show(&self) {
-        log_failure("shown", self.view.set_visible(true));
-    }
-
-    pub fn hide(&self) {
-        log_failure("hidden", self.view.set_visible(false));
-        self.view.focus_parent().ok();
-    }
-
     pub fn wear(
         &self,
         look: PageLook,
@@ -133,16 +124,13 @@ fn hear_chords(
     view: &WebView,
     gate: PageGate,
 ) {
-    let Some(window) = gate.own_window() else {
-        return;
-    };
     let handler = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
         let Some(args) = args else {
             return Ok(());
         };
         if let Some(chord) = pressed_chord(&args)? {
             unsafe { args.SetHandled(true)? };
-            gate.presses(window, chord);
+            gate.presses(chord);
         }
         Ok(())
     }));

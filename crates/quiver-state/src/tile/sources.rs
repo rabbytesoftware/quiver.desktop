@@ -166,7 +166,7 @@ mod tests {
     }
 
     #[test]
-    fn a_card_of_something_behind_offers_the_update_only_on_its_apps_page() {
+    fn a_card_of_something_behind_starts_in_a_list_and_updates_on_its_apps_page() {
         let listed = ListedArrow {
             found: search(true),
             row: Some(ArrowEntry {
@@ -175,7 +175,7 @@ mod tests {
             }),
         };
         for (page_of, button) in [
-            (None, None),
+            (None, Some(CardButton::Start)),
             (
                 Some("github.com/a/app@stable".to_owned()),
                 Some(CardButton::Update),

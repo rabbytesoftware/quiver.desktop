@@ -18,6 +18,7 @@ use crate::views::alert_in_hand::AlertInHand;
 use crate::views::arrow_page::testing::{
     declare, follow, path_of, serve, shown, shown_saving, Rig,
 };
+use crate::views::removal::{CONFIRM, REMOVAL_MODAL};
 use crate::views::starting::testing::{
     press, press_key, wait_for, PicksTheLast, GAME, UNINSTALL_GAME,
 };
@@ -108,6 +109,24 @@ async fn uninstall_closes_the_dialog_and_is_sent(cx: &mut TestAppContext) {
     rig.core.wait_call(Method::Post, UNINSTALL_GAME).await;
 }
 
+fn is_asked(rig: &Rig<'_>) -> bool {
+    rig.app
+        .read_with(rig.window, |model, _| model.modals.is_open(REMOVAL_MODAL))
+}
+
+#[gpui::test]
+async fn cancel_on_the_question_leads_back_to_the_dialog(cx: &mut TestAppContext) {
+    let mut rig = shown(&WITH_MAPS, json!({}), cx).await;
+    turn_to(&mut rig, SettingsSection::General).await;
+    for (answer, stays) in [("removal.cancel", true), (CONFIRM, false)] {
+        press(rig.window, UNINSTALL);
+        assert!(is_asked(&rig), "{answer}");
+        press(rig.window, answer);
+        assert_eq!((is_open(&rig), is_asked(&rig)), (stays, false), "{answer}");
+    }
+    rig.core.wait_call(Method::Post, UNINSTALL_GAME).await;
+}
+
 #[gpui::test]
 async fn an_arrow_that_is_not_installed_leaves_the_library_from_the_dialog(
     cx: &mut TestAppContext
@@ -118,9 +137,13 @@ async fn an_arrow_that_is_not_installed_leaves_the_library_from_the_dialog(
     turn_to(&mut rig, SettingsSection::General).await;
     let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
     press(rig.window, REMOVE);
-    assert!(!is_open(&rig));
+    alert.answer(AlertAnswer::Cancel, rig.window);
+    assert!(is_open(&rig));
+    press(rig.window, REMOVE);
+    assert!(is_open(&rig));
     assert_eq!(rig.core.calls_to(Method::Delete, &path_of(GAME)), 0);
     alert.answer(AlertAnswer::Go, rig.window);
+    assert!(!is_open(&rig));
     rig.core.wait_call(Method::Delete, &path_of(GAME)).await;
 }
 

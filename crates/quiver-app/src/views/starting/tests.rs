@@ -1,5 +1,6 @@
-use gpui::{Empty, TestAppContext};
+use gpui::{Empty, TestAppContext, Window};
 use quiver_state::arrow_app::ArrowWindowsState;
+use quiver_state::arrow_details::removal::Removal;
 use quiver_state::core_api::Method;
 use quiver_state::domain::ConnectionStatus;
 use quiver_ui::ToastKind;
@@ -71,17 +72,19 @@ fn a_start_while_core_is_away_is_told_and_not_kept(cx: &mut TestAppContext) {
     told_at_once_and_not_kept(|app, _, cx| act(app, GAME, Action::Start, cx), cx);
 }
 
+fn leaves(removal: Removal) -> impl FnOnce(&Entity<AppModel>, &mut Window, &mut App) {
+    move |app, window, cx| {
+        let from = AskedFrom::page_of(app.read(cx));
+        remove_from(app, GAME, removal, from, window, cx);
+    }
+}
+
 #[gpui::test]
 fn an_uninstall_while_core_is_away_is_told_and_not_kept(cx: &mut TestAppContext) {
-    let uninstall = Removal::Uninstall;
-    told_at_once_and_not_kept(
-        |app, window, cx| remove(app, GAME, uninstall, window, cx),
-        cx,
-    );
+    told_at_once_and_not_kept(leaves(Removal::Uninstall), cx);
 }
 
 #[gpui::test]
 fn a_removal_while_core_is_away_is_told_and_asks_nothing(cx: &mut TestAppContext) {
-    let leave = Removal::RemoveFromLibrary;
-    told_at_once_and_not_kept(|app, window, cx| remove(app, GAME, leave, window, cx), cx);
+    told_at_once_and_not_kept(leaves(Removal::RemoveFromLibrary), cx);
 }

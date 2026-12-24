@@ -24,8 +24,8 @@ mod tone;
 pub use arrow_host::CoreUpstream;
 pub(crate) use arrow_windows::Arrival;
 pub use arrow_windows::{
-    cover as page_cover, ArrowWindows, EmbeddedPages, HelperArgs, HelperLauncher, HelperLink,
-    PageHome, PageLook, ParentHandle, WindowEvent,
+    ArrowWindows, EmbeddedPages, PageArgs, PageChannels, PageLauncher, PageLook, ParentHandle,
+    WindowEvent,
 };
 pub use art::ArtReader;
 pub use backend::NativeBackend;

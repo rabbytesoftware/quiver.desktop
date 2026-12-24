@@ -5,6 +5,9 @@ use quiver_state::arrow_details::invoke::Starts;
 use quiver_state::arrow_details::removal::Removal as Kind;
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
 use quiver_state::extensions::removal_question;
+use quiver_state::i18n::en::arrow_page::failed_tries::ANOTHER_HOST;
+use quiver_state::i18n::Params;
+use quiver_ui::ToastKind;
 
 use super::answers::{show_failure, tell_when_core_is_away};
 use super::AskedFrom;
@@ -16,6 +19,7 @@ use crate::views::removal;
 struct Removal {
     host: String,
     arrow: String,
+    name: String,
     kind: Kind,
     from: AskedFrom,
 }
@@ -30,6 +34,7 @@ impl Removal {
         Self {
             host: model.services.host.id(),
             arrow: namespace.into(),
+            name: model.services.arrows.name_of(namespace),
             kind,
             from,
         }
@@ -55,12 +60,14 @@ impl Removal {
         model: &mut AppModel,
         cx: &mut Context<AppModel>,
     ) {
+        if model.services.host.id() != self.host {
+            log::warn!("{} is on {}, which is not in use", self.arrow, self.host);
+            return self.tell_another_host(model, cx);
+        }
         if tell_when_core_is_away(model, cx) {
             return;
         }
-        if model.services.host.id() != self.host {
-            return log::warn!("{} is on {}, which is not in use", self.arrow, self.host);
-        }
+        self.from.close_its_dialog(model, cx);
         match self.kind {
             Kind::Uninstall => {
                 let remove = |starts: Starts, host: String, arrow: String| async move {
@@ -82,6 +89,17 @@ impl Removal {
             Kind::Uninstall => Tried::Uninstall,
             Kind::RemoveFromLibrary => Tried::RemoveFromLibrary,
         }
+    }
+
+    fn tell_another_host(
+        &self,
+        model: &mut AppModel,
+        cx: &mut Context<AppModel>,
+    ) {
+        let line = self.tried().failed_line(&self.name, &model.translator);
+        let told = Params::new().with("line", line);
+        let told = model.translator.t_with(ANOTHER_HOST, &told);
+        model.show_toast(ToastKind::Error, told, cx);
     }
 
     fn ended(
@@ -131,10 +149,10 @@ pub fn remove_from(
 mod tests {
     use gpui::{Empty, TestAppContext};
     use quiver_state::core_api::Method;
+    use quiver_state::domain::ConnectionStatus;
 
     use super::*;
     use crate::model::Route;
-    use crate::views::starting::remove;
     use crate::views::starting::testing::{
         core_app, is_not_installed, wait_for, GAME, GAME_PATH, UNINSTALL_GAME,
     };
@@ -143,7 +161,10 @@ mod tests {
     async fn uninstalling_is_sent_for_an_arrow_without_extensions(cx: &mut TestAppContext) {
         let (app, core) = core_app(cx);
         let (_, window) = cx.add_window_view(|_, _| Empty);
-        window.update(|window, cx| remove(&app, GAME, Kind::Uninstall, window, cx));
+        window.update(|window, cx| {
+            let from = AskedFrom::page_of(app.read(cx));
+            remove_from(&app, GAME, Kind::Uninstall, from, window, cx);
+        });
         core.wait_call(Method::Post, UNINSTALL_GAME).await;
     }
 
@@ -169,6 +190,27 @@ mod tests {
                 assert_eq!(failure.as_ref(), Some(&refusal), "{path}");
             });
         }
+    }
+
+    #[gpui::test]
+    fn another_host_is_named_as_the_reason_before_a_core_that_is_away(cx: &mut TestAppContext) {
+        let (app, core) = core_app(cx);
+        app.update(cx, |model, cx| {
+            model
+                .services
+                .status
+                .set_status(ConnectionStatus::Disconnected);
+            let removal = Removal {
+                host: "another".into(),
+                ..Removal::new(model, GAME, Kind::Uninstall, AskedFrom::page_of(model))
+            };
+            let line = Tried::Uninstall.failed_line(&removal.name, &model.translator);
+            let told = Params::new().with("line", line);
+            let told = model.translator.t_with(ANOTHER_HOST, &told);
+            removal.go(model, cx);
+            assert_eq!(model.toast(), Some((ToastKind::Error, told.into())));
+        });
+        assert_eq!(core.calls_to(Method::Post, UNINSTALL_GAME), 0);
     }
 
     #[gpui::test]

@@ -37,14 +37,13 @@ async fn the_pre_playtest_qol_fixes() {
     app.node("screen.arrow").await;
     let readme = app.node("arrow.readme").await;
     assert!(readme.w >= 500., "the README column is {}px wide", readme.w);
-    app.gone("arrow.details").await;
-    let title = app.node("arrow.title").await;
+    let title = app.node("arrow.hero.banner").await;
     app.bridge
-        .scroll("arrow.title", 0.0, 300.0)
+        .scroll("arrow.hero.banner", 0.0, 300.0)
         .await
         .expect("scroll");
     let scrolled = app
-        .matching(json!({"id": "arrow.title", "y_lt": title.y - 20.0}))
+        .matching(json!({"id": "arrow.hero.banner", "y_lt": title.y - 20.0}))
         .await;
     app.shot("01-scrolled").await;
     assert!(scrolled.y < title.y);
@@ -53,7 +52,7 @@ async fn the_pre_playtest_qol_fixes() {
     app.node("screen.settings").await;
     app.click(&format!("sidebar.row.{updatable}")).await;
     let back = app
-        .matching(json!({"id": "arrow.title", "y_gt": title.y - 2.0, "y_lt": title.y + 2.0}))
+        .matching(json!({"id": "arrow.hero.banner", "y_gt": title.y - 2.0, "y_lt": title.y + 2.0}))
         .await;
     app.shot("02-next-screen-at-top").await;
     assert!((back.y - title.y).abs() < 2.0);

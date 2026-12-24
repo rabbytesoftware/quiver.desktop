@@ -14,18 +14,12 @@ pub const STATE_UNINSTALLING: Key = Key::new("arrow.state.uninstalling");
 pub const STATE_REMOVED: Key = Key::new("arrow.state.removed");
 pub const ACTION_ADD_TO_LIBRARY: Key = Key::new("arrow.action.addToLibrary");
 pub const ACTION_INSTALL: Key = Key::new("arrow.action.install");
-pub const ACTION_INSTALLING: Key = Key::new("arrow.action.installing");
 pub const ACTION_REMOVE_FROM_LIBRARY: Key = Key::new("arrow.action.removeFromLibrary");
-pub const MENU_DETAILS: Key = Key::new("arrow.menu.details");
 pub const ACTION_START: Key = Key::new("arrow.action.start");
 pub const ACTION_OPEN: Key = Key::new("arrow.action.open");
-pub const ACTION_UNINSTALL: Key = Key::new("arrow.action.uninstall");
-pub const ACTION_UNINSTALLING: Key = Key::new("arrow.action.uninstalling");
 pub const ACTION_UPDATE: Key = Key::new("arrow.action.update");
 pub const ACTION_UPDATING: Key = Key::new("arrow.action.updating");
 pub const ACTION_STOP: Key = Key::new("arrow.action.stop");
-pub const ACTION_STOPPING: Key = Key::new("arrow.action.stopping");
-pub const ACTION_DRAINING: Key = Key::new("arrow.action.draining");
 pub const ACTION_RESTART: Key = Key::new("arrow.action.restart");
 pub const ACTION_REINSTALL: Key = Key::new("arrow.action.reinstall");
 pub const UPDATE_RETRY: Key = Key::new("arrow.update.retry");
@@ -60,18 +54,12 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (STATE_REMOVED, Message::Text("Removed")),
     (ACTION_ADD_TO_LIBRARY, Message::Text("Add to Library")),
     (ACTION_INSTALL, Message::Text("Install")),
-    (ACTION_INSTALLING, Message::Text("Installing…")),
     (ACTION_REMOVE_FROM_LIBRARY, Message::Text("Remove from Library")),
-    (MENU_DETAILS, Message::Text("Open details")),
     (ACTION_START, Message::Text("Start")),
     (ACTION_OPEN, Message::Text("Open")),
-    (ACTION_UNINSTALL, Message::Text("Uninstall")),
-    (ACTION_UNINSTALLING, Message::Text("Uninstalling…")),
     (ACTION_UPDATE, Message::Text("Update")),
     (ACTION_UPDATING, Message::Text("Updating…")),
     (ACTION_STOP, Message::Text("Stop")),
-    (ACTION_STOPPING, Message::Text("Stopping…")),
-    (ACTION_DRAINING, Message::Text("Draining…")),
     (ACTION_RESTART, Message::Text("Restart")),
     (ACTION_REINSTALL, Message::Text("Reinstall")),
     (UPDATE_RETRY, Message::Text("Try again")),

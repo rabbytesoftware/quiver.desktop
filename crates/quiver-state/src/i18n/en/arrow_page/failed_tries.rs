@@ -12,6 +12,7 @@ pub const RUN: Key = Key::new("tries.failed.run");
 pub const UNINSTALL: Key = Key::new("tries.failed.uninstall");
 pub const REMOVE: Key = Key::new("tries.failed.remove");
 pub const EXTENSION_STAYS: Key = Key::new("tries.failed.extensionStays");
+pub const ANOTHER_HOST: Key = Key::new("tries.failed.anotherHost");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (INSTALL, Message::Text("Couldn't install {name}")),
@@ -31,5 +32,9 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (
         EXTENSION_STAYS,
         Message::Text("{extensions} couldn't be removed"),
+    ),
+    (
+        ANOTHER_HOST,
+        Message::Text("{line}: another host is in use"),
     ),
 ];

@@ -75,14 +75,6 @@ impl NativePage {
         });
     }
 
-    pub fn show(&self) {
-        self.holder.show();
-    }
-
-    pub fn hide(&self) {
-        self.holder.hide();
-    }
-
     pub fn wear(
         &self,
         look: PageLook,

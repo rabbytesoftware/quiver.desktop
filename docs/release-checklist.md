@@ -138,7 +138,7 @@ present, and otherwise ad-hoc signs and says so in the log (it fails open to an 
   that turns signing on), `APPLE_ID`, `APPLE_PASSWORD` (app-specific), `APPLE_TEAM_ID`. With the identity but not
   the last three it signs and skips notarization, which is not enough for this step.
 - Entitlements are `installer/macos/Entitlements.plist` (JIT and unsigned executable memory: needed by the
-  WKWebView of the arrow-app helper, which is signed with the same entitlements).
+  WKWebView that shows an arrow's page inside the app).
 
 Verify the artifact, not the log, on a Mac that never saw this app:
 

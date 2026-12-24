@@ -12,12 +12,12 @@ when it is built with the `e2e-bridge` feature.
 * Release builds never enable the feature: `make build`, the `build-native` action and `cargo xtask package` do not.
   `cargo xtask check-release-artifact <binary>...` fails when a binary contains the strings `QUIVER_E2E_PORT` or
   `quiver_e2e`. CI runs it on the release build (`native-release-artifact` job), `cargo xtask package` runs it on
-  the app and helper before bundling, and `scenarios/build.sh` asserts the opposite for the box's binary.
+  the app before bundling, and `scenarios/build.sh` asserts the opposite for the box's binary.
 
 ## The box (`make test-e2e-box`)
 
 `docker/e2e` is a disposable Linux desktop: Xvfb + openbox on `:1`, Mesa lavapipe (software Vulkan), WebKitGTK
-for the arrow-app helper, ImageMagick/xdotool/scrot, Rust, and Go to build quiver.core. No browser driver, node or
+for the pages of the arrows, ImageMagick/xdotool/scrot, Rust, and Go to build quiver.core. No browser driver, node or
 bun.
 
 ```
@@ -113,10 +113,28 @@ A row that shows a value has it as the label of `<row>.value`.
 | Engine | `settings.engine.{port-start,port-end}`, `settings.engine.{logs-disk,logs-level}`, `settings.engine.channel-select`, `settings.engine.channel.retry`, `settings.engine.path.setup`, `settings.engine.retry`, `settings.core.{installed,available,actions}`, `settings.core.{check,update,retry}` |
 | Developer | `settings.autoregister`, `settings.config.<option>`, `settings.indicator`, `settings.own-components`, `settings.console.open` |
 
+### Ids of an arrow's page
+
+| Part | Ids |
+| --- | --- |
+| The page | `screen.arrow`, `arrow.missing`, `arrow.error.{retry,engine}` |
+| Banner | `arrow.hero.banner` (label: the name), `arrow.action.<action>` (the actions of `home.featured`, and `run` for a custom method), `arrow.progress` (label: what it does, state: the step), `arrow.job.{pause,resume,now,cancel}`, `arrow.preview`, `arrow.preview.steps`, `arrow.preview.configure`, `arrow.more`, `arrow.notice`, `arrow.notice.{action,close}` |
+| Under the banner | `arrow.open-settings`, `arrow.open-inspect`, `arrow.parent`, `arrow.auto-made`, `arrow.link.<link>` |
+| Side card | `arrow.version.{channel,version}` (before the arrow is in the library), `arrow.own-versions`, `arrow.build-match`, `arrow.runs-on`, `arrow.requirements`, `arrow.network`, `arrow.maintainers` |
+| Extensions | `arrow.extensions`, `arrow.extensions.search`, `arrow.extensions.kind.<kind>`, `arrow.extensions.open-in-search`, `arrow.extensions.none` |
+| Settings | `arrow.settings`, `arrow.settings.{general,variables,version,extensions,dependencies}` (state `selected`), `arrow.settings.value.<variable>` (state `value=<value>`, empty for a secret), `arrow.settings.version.{channel,version}`, `arrow.settings.{apply,cancel,close,update,uninstall,remove,ask-again}` |
+| Inspect | `arrow.inspect`, `arrow.inspect.{what-it-does,manifest}` (state `selected`), `arrow.inspect.platform`, `arrow.inspect.close` |
+
+The window of an arrow is not on the bridge. The scenarios see it in `state.dump` (`arrowWindows`) and in the tree of
+X windows, where it has the arrow's name as its title.
+
 ## Bridge protocol
 
 Newline-delimited JSON-RPC 2.0 over TCP, `127.0.0.1:<port>`. The app prints `QUIVER_BRIDGE_PORT=<port>` on stdout
 when it listens (`QUIVER_E2E_PORT=0` picks a free port). Element ids are the stable ids components report.
+A click, a scroll and a screenshot are for the main window; it is brought forward first when another one has the
+keyboard.
+`cargo xtask check-ids` fails when a scenario asks for an id the app never reports.
 Source of truth: `crates/quiver-e2e/src/protocol.rs` and `server.rs`.
 
 | Method | Params | Result |
@@ -171,6 +189,6 @@ home. On Linux without a display run it under `xvfb-run -a` with `ZED_ALLOW_EMUL
 
 | Variable | Values |
 | --- | --- |
-| `QUIVER_DEMO_ROUTE` | `recommended`, `library`, `downloads`, `collections`, `collection:<namespace>`, `search:<query>`, `extensions:<namespace>` (an app's extensions), `settings[:appearance\|engine\|developer]`, `remote`, `arrow-app`, `arrow:<namespace>[:settings\|:methods]` (an unknown namespace is the 404 state, `arrow:error` the load error) |
+| `QUIVER_DEMO_ROUTE` | `recommended`, `library`, `downloads`, `collections`, `collection:<namespace>`, `search:<query>`, `extensions:<namespace>` (an app's extensions), `settings[:appearance\|engine\|developer]`, `remote`, `arrow:<namespace>[:settings\|variables\|inspect]` (with a dialog open; an unknown namespace is the 404 state, `arrow:error` the load error) |
 | `QUIVER_DEMO_THEME` | `light`, `dark`: the Manual theme in that scheme |
 | `QUIVER_DEMO_SIDEBAR` | `left\|right[:<width>]` |

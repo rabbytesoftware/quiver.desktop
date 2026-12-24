@@ -67,10 +67,6 @@ impl Sidebar {
                 self.move_arrow(arrow, &Landing::Into(id.clone()), cx);
                 self.name_folder(&id, window, cx);
             }
-            MenuCommand::ArrowSettings | MenuCommand::Inspect => {
-                let page = Route::arrow(arrow);
-                self.app.update(cx, |app, cx| app.navigate(page, cx));
-            }
             command => log::warn!("an arrow has no {command:?} in its menu"),
         }
     }

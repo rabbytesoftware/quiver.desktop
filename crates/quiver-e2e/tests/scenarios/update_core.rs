@@ -1,18 +1,3 @@
-//! SCENARIO 1 -- quiver.core updates itself through the app: the Update button posts the ordinary `update`
-//! method, core downloads the release, verifies it against the release's checksums.txt and swaps the daemon
-//! process in place. Driven through the real app and the daemon it spawned; releases come from the box's GitHub
-//! stand-in over HTTPS by the real hostnames.
-//!
-//! The old spec walked ONE installation through five releases. Natively each phase is its own test from a clean
-//! home (V1 start), so one failure does not hide the rest:
-//!   * from the arrow page, V1 -> V2        * from Settings > Engine, V1 -> V2
-//!   * a wrong checksum is refused           * a build that never becomes healthy is rolled back
-//!   * closing the window stops the daemon   * a second update after the first swap
-//!
-//! Substituted claims: the old spec read the setting rows' text from the DOM; natively the values are the
-//! `settings.core.{installed,available}.value` ids and the row notes `settings.core.actions.description`.
-//! "Quitting the app" closes the window with wmctrl (the window manager's close button, as before).
-
 use std::process::Command;
 
 use crate::support::lifecycle::runtime_of;
@@ -72,8 +57,6 @@ async fn update_from_settings_swaps_the_daemon_and_settings_shows_the_new_versio
     s.app.shot("06-settings-updating").await;
     s.run().swapped_to(&v2).await;
     value(&mut s.app, "installed", &v2).await;
-    // The "available" row after a swap without leaving Settings is covered by the second-update test below.
-    // No Update offered for the release now running, and the rail names the new build.
     s.app.gone("settings.core.update").await;
     s.app
         .matching(
@@ -83,8 +66,6 @@ async fn update_from_settings_swaps_the_daemon_and_settings_shows_the_new_versio
     s.app.shot("07-settings-after-swap").await;
 }
 
-/// After the first swap the app must not keep the pre-swap runtime state of quiver.core ("updating"): the
-/// socket's reconnect re-reads the list over it, so Settings enables "Check for updates" again.
 #[tokio::test]
 async fn a_second_update_can_be_offered_after_the_first_swap() {
     let Some(mut s) = Setup::start("update_core_twice").await else {
@@ -128,12 +109,12 @@ async fn a_release_whose_checksum_does_not_match_is_refused_and_nothing_changes(
     assert_eq!(sha256(&s.home.self_binary()), binary);
     assert!(leftovers(&s.home).is_empty());
     assert!(alive(s.supervised_pid));
-    // Settings says why: the failed run's own error under "Check for updates", as the old card did.
     let note = s.app.node("settings.core.actions.description").await;
     assert!(!note.label.is_empty(), "no failure note: {note:?}");
     s.app.shot("08-settings-wrong-checksum").await;
     s.app.click(&format!("sidebar.row.{NS_CORE}")).await;
-    s.app.node("arrow.problem").await;
+    let notice = s.app.node("arrow.notice").await;
+    assert!(!notice.label.is_empty(), "no reason: {notice:?}");
     s.app.shot("09-arrow-page-wrong-checksum").await;
 }
 
@@ -193,7 +174,6 @@ async fn closing_the_window_stops_the_daemon_and_leaves_no_quiver_process() {
         .expect("wmctrl")
         .success());
     let exit = s.app.proc.wait_exit().await.expect("the app to exit");
-    // A clean quit, not a panic on the way out (GPUI's X11 close re-entering `quit`).
     assert!(exit.success(), "the app ended with {exit}");
     eventually("the daemon to stop with the app", LONG, || async {
         (daemons().is_empty() && !alive(current[0])).then_some(())
