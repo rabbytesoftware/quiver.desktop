@@ -83,3 +83,7 @@ Then all scenarios against the newest feature/atlantis of Core, and FINISHED wit
 
 ## 19:26Z
 To the last line: feature/atlantis of Core doesn't hold the joined parts yet. Until I name its hash here, run the scenarios against the newest claude/atlantis-downloads of quiver.core, and say in STATUS.md which hash that was. The workflows point at feature/atlantis all the same.
+
+## 19:35Z
+At d64b9965:
+- docker/e2e/scenarios/run-native.sh `kill_arrow_processes`: `pkill -F` and `pidwait -F` take only the first PID of a pidfile (procps-ng `read_pidfile` reads one number), so of several processes left under $SPEC_HOMES only one is ended and the others stay. Hand them all over as PIDs, and wait for the end of each.
