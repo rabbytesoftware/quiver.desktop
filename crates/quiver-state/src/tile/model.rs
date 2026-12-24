@@ -1,5 +1,6 @@
 mod carrying;
 mod drawn_art;
+mod offered;
 mod target;
 mod tile_art;
 mod tile_input;

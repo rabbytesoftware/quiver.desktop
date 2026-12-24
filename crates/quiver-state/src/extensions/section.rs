@@ -1,5 +1,5 @@
 use super::installed::extensions_of;
-use super::{ExtensionGroup, ExtensionRow};
+use super::ExtensionGroup;
 use crate::domain::{AcceptedType, ArrowDetail, ArrowEntry};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -21,12 +21,7 @@ fn group(
     };
     ExtensionGroup {
         kind: kind.clone(),
-        rows: extensions
-            .iter()
-            .filter(is_of_kind)
-            .cloned()
-            .map(ExtensionRow::of)
-            .collect(),
+        rows: extensions.iter().filter(is_of_kind).cloned().collect(),
     }
 }
 

@@ -44,11 +44,13 @@ pub fn as_it_stands(
 ) -> TileInput {
     let services = &app.read(cx).services;
     let host = services.host.id();
-    TileInput {
+    let card = TileInput {
         host_platform: services.host.platform(),
-        job: services.downloads.card_job(&host, &card.namespace),
         ..card
-    }
+    };
+    services
+        .downloads
+        .read(&host, |downloads| card.with_downloads(downloads))
 }
 
 pub fn page_of(card: &TileInput) -> Route {

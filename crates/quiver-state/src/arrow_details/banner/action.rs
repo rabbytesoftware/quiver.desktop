@@ -32,6 +32,14 @@ impl Action {
         }
     }
 
+    pub fn of_a_version(self) -> Option<Self> {
+        match self {
+            Self::Install | Self::Reinstall => Some(Self::Install),
+            Self::Update => Some(Self::Update),
+            _ => None,
+        }
+    }
+
     pub fn id(&self) -> &'static str {
         match self {
             Self::Install => "install",

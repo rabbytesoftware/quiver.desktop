@@ -577,8 +577,9 @@ A menu belongs to the host it was opened on. It isn't shown when the host change
 that does nothing, because the same arrow can be on both hosts. What is about the sidebar itself, such as hiding it, works
 all the same.
 
-The arrow's page, the large cards on Home and the main button of a card don't ask `Offer` yet. They keep their own rules
-until the new page of an arrow joins.
+The banner, the large card on Home and the button of a card take their main action from `Offer` as well. A card shows only
+what fits where it is: Get, Start, Stop or Open in a list, and Install or Update on the page of an app. Whether an arrow
+can start is `ArrowDetail::startable`, which a row fills in when Core's detail doesn't say it.
 
 ## 2026-12-24 — Keys while nothing has the focus
 

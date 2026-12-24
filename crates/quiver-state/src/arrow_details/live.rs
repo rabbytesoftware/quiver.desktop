@@ -14,6 +14,7 @@ pub fn known_by_row(row: &ArrowEntry) -> ArrowDetail {
         active_run: row.active_run.clone(),
         side_run: row.side_run.clone(),
         methods: Some(vec![start]),
+        startable: row.startable,
         ..ArrowDetail::default()
     }
 }

@@ -6,7 +6,8 @@ mod menu_label;
 mod menu_line;
 mod row_menu;
 
-use crate::domain::{is_quiver_own_component, ArrowEntry};
+use crate::arrow_details::removal::{offered_removals, Removal};
+use crate::domain::{ArrowDetail, DownloadJob};
 use crate::i18n::en::{arrow, sidebar as text};
 use crate::settings::RemoteControl;
 use crate::shell::SidebarSide;
@@ -61,39 +62,34 @@ pub fn host_menu() -> Vec<MenuLine> {
     ]
 }
 
-pub fn drop_on_page_menu(row: &ArrowEntry) -> Option<Vec<MenuLine>> {
-    if is_quiver_own_component(&row.namespace) {
-        return None;
-    }
-    let mut lines = vec![
-        MenuLine::Heading(MenuLabel::Own(row.name.clone())),
-        MenuLine::named(
+fn removing(removal: Removal) -> MenuLine {
+    match removal {
+        Removal::Uninstall => MenuLine::named(text::MENU_UNINSTALL, MenuCommand::Uninstall),
+        Removal::RemoveFromLibrary => MenuLine::named(
             arrow::ACTION_REMOVE_FROM_LIBRARY,
             MenuCommand::RemoveFromLibrary,
         ),
-    ];
-    if row.state.is_installed() {
-        lines.push(MenuLine::named(
-            text::MENU_UNINSTALL,
-            MenuCommand::Uninstall,
-        ));
     }
+}
+
+pub fn drop_on_page_menu(
+    detail: &ArrowDetail,
+    job: Option<&DownloadJob>,
+) -> Option<Vec<MenuLine>> {
+    let removals = offered_removals(detail, job);
+    if removals.is_empty() {
+        return None;
+    }
+    let mut lines = vec![MenuLine::Heading(MenuLabel::Own(detail.name.clone()))];
+    lines.extend(removals.into_iter().map(removing));
     Some(lines)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arrow_details::banner::example_game::game;
     use crate::domain::ArrowState;
-    use crate::library::fixtures::plain;
-
-    fn caddy(state: ArrowState) -> ArrowEntry {
-        ArrowEntry {
-            name: "Caddy".into(),
-            state,
-            ..plain("github.com/rabbyte/caddy@stable")
-        }
-    }
 
     fn sidebar_on_the_right(
         command: MenuCommand,
@@ -164,37 +160,19 @@ mod tests {
     }
 
     #[test]
-    fn a_row_dropped_on_the_page_can_leave_the_library_or_be_uninstalled() {
-        let heading = MenuLine::Heading(MenuLabel::Own("Caddy".into()));
+    fn a_row_dropped_on_the_page_offers_what_its_settings_offer() {
+        let heading = || MenuLine::Heading(MenuLabel::Own(game(ArrowState::Ready).name));
         let remove = MenuLine::named(
             arrow::ACTION_REMOVE_FROM_LIBRARY,
             MenuCommand::RemoveFromLibrary,
         );
         let uninstall = MenuLine::named(text::MENU_UNINSTALL, MenuCommand::Uninstall);
-        let not_installed = vec![heading.clone(), remove.clone()];
-        let is_installed = vec![heading, remove, uninstall];
         for (state, expected) in [
-            (ArrowState::Absent, &not_installed),
-            (ArrowState::Installing, &not_installed),
-            (ArrowState::Removed, &not_installed),
-            (ArrowState::Ready, &is_installed),
+            (ArrowState::Absent, Some(vec![heading(), remove])),
+            (ArrowState::Ready, Some(vec![heading(), uninstall])),
+            (ArrowState::Running, None),
         ] {
-            let menu = drop_on_page_menu(&caddy(state));
-            assert_eq!(menu.as_ref(), Some(expected), "{state:?}");
-        }
-    }
-
-    #[test]
-    fn quivers_own_arrows_have_no_menu_when_dropped_on_the_page() {
-        for namespace in [
-            "github.com/rabbytesoftware/quiver.desktop@stable",
-            "github.com/rabbytesoftware/quiver.core@stable",
-        ] {
-            let own = ArrowEntry {
-                namespace: namespace.into(),
-                ..caddy(ArrowState::Ready)
-            };
-            assert_eq!(drop_on_page_menu(&own), None, "{namespace}");
+            assert_eq!(drop_on_page_menu(&game(state), None), expected, "{state:?}");
         }
     }
 }

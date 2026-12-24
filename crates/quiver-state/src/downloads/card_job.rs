@@ -1,5 +1,4 @@
 use super::{CardStage, HostDownloads};
-use crate::arrow_details::banner::Action;
 use crate::domain::DownloadVerb;
 use crate::i18n::Key;
 
@@ -16,17 +15,6 @@ impl CardJob {
 
     pub fn has_started(self) -> bool {
         self.stage.has_started()
-    }
-
-    pub fn allows(
-        self,
-        action: &Action,
-    ) -> bool {
-        match action {
-            Action::Start => !self.has_started() && self.verb != DownloadVerb::Switch,
-            Action::Stop | Action::Restart => !self.has_started(),
-            _ => false,
-        }
     }
 }
 
@@ -47,31 +35,6 @@ impl HostDownloads {
 mod tests {
     use super::*;
     use crate::domain::{DownloadJob, DownloadQueue, DownloadStage};
-
-    #[test]
-    fn a_job_that_waits_leaves_what_runs_the_arrow_and_a_switch_no_start() {
-        use Action::{Install, Reinstall, Restart, Start, Stop, Update};
-        use DownloadVerb::Switch;
-        for (stage, verb, allowed) in [
-            (
-                CardStage::Waiting,
-                DownloadVerb::Update,
-                vec![Restart, Start, Stop],
-            ),
-            (
-                CardStage::Downloading,
-                DownloadVerb::Update,
-                vec![Restart, Start, Stop],
-            ),
-            (CardStage::Paused, Switch, vec![Restart, Stop]),
-            (CardStage::Installing, DownloadVerb::Update, vec![]),
-        ] {
-            let job = CardJob { stage, verb };
-            let mut actions = vec![Install, Reinstall, Update, Restart, Start, Stop];
-            actions.retain(|action| job.allows(action));
-            assert_eq!(actions, allowed, "{job:?}");
-        }
-    }
 
     #[test]
     fn a_card_has_the_job_of_its_arrow_until_the_job_ends() {

@@ -1,8 +1,7 @@
-use super::ExtensionRow;
-use crate::domain::AcceptedType;
+use crate::domain::{AcceptedType, ArrowEntry};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExtensionGroup {
     pub kind: AcceptedType,
-    pub rows: Vec<ExtensionRow>,
+    pub rows: Vec<ArrowEntry>,
 }

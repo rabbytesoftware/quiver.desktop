@@ -38,7 +38,7 @@ impl Offer {
         }
     }
 
-    pub fn without_start(self) -> Self {
+    fn without_start(self) -> Self {
         let starts = |action: &Action| matches!(action, Action::Start | Action::Restart);
         let kept = |actions: Vec<Action>| {
             let kept = actions.into_iter().filter(|action| !starts(action));
@@ -57,13 +57,8 @@ impl Offer {
     }
 
     fn only_versions(self) -> Self {
-        let main = self.main.and_then(|action| match action {
-            Action::Install | Action::Reinstall => Some(Action::Install),
-            Action::Update => Some(Action::Update),
-            _ => None,
-        });
         Self {
-            main,
+            main: self.main.and_then(Action::of_a_version),
             ..Self::default()
         }
     }

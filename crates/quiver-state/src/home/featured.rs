@@ -1,12 +1,12 @@
-use crate::arrow_details::banner::{
-    job_block, main_action, run_block, Action, ProgressBlock, Situation,
-};
+use crate::arrow_details::banner::{action_row, Action, ProgressBlock};
 use crate::arrow_details::live::known_by_row;
-use crate::domain::{is_quiver_own_component, ArrowDetail, DownloadJob};
+use crate::domain::ArrowDetail;
 use crate::downloads::HostDownloads;
 use crate::i18n::Translator;
 use crate::library::ListedArrow;
 use crate::namespace::at_version;
+
+const NO_PLATFORM: &str = "";
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Featured {
@@ -30,78 +30,24 @@ impl Featured {
             };
             return Self {
                 namespace: at_version(&listed.found.namespace, version),
-                ..Self::from_detail(&absent, true, downloads, translator)
+                ..Self::from_detail(&absent, downloads, translator)
             };
         };
-        Self::from_detail(&known_by_row(row), row.can_start(), downloads, translator)
+        Self::from_detail(&known_by_row(row), downloads, translator)
     }
 
     fn from_detail(
         detail: &ArrowDetail,
-        can_start: bool,
         downloads: &HostDownloads,
         translator: &Translator,
     ) -> Self {
-        let namespace = detail.namespace.clone();
-        let job = downloads.active_job(&namespace);
-        let situation = Situation::of(detail, job);
-        let is_own = is_quiver_own_component(&namespace);
-        let can_run = can_start && !is_own;
-        let main = main_action(situation, job.or(downloads.failed_job(&namespace)));
+        let row = action_row(detail, downloads, NO_PLATFORM, translator);
         Self {
-            main: main.and_then(|action| offered(action, is_own, can_run)),
-            beside: beside(situation, detail, job)
-                .and_then(|action| offered(action, is_own, can_run)),
-            block: block(situation, detail, job, downloads, translator),
-            namespace,
+            namespace: detail.namespace.clone(),
+            main: row.main,
+            beside: row.icons.into_iter().chain(row.menu).next(),
+            block: row.block,
         }
-    }
-}
-
-fn offered(
-    action: Action,
-    is_own: bool,
-    can_run: bool,
-) -> Option<Action> {
-    match action {
-        Action::Reinstall if is_own => Some(Action::Install),
-        Action::Start | Action::Restart | Action::Stop => can_run.then_some(action),
-        Action::AddToLibrary => (!is_own).then_some(action),
-        _ => Some(action),
-    }
-}
-
-fn beside(
-    situation: Situation,
-    detail: &ArrowDetail,
-    job: Option<&DownloadJob>,
-) -> Option<Action> {
-    match situation {
-        Situation::NotInstalled if !detail.user_installed && job.is_none() => {
-            Some(Action::AddToLibrary)
-        }
-        Situation::UpdateAvailable => Some(Action::Start),
-        Situation::Running => Some(Action::Restart),
-        _ => None,
-    }
-}
-
-fn block(
-    situation: Situation,
-    detail: &ArrowDetail,
-    job: Option<&DownloadJob>,
-    downloads: &HostDownloads,
-    translator: &Translator,
-) -> Option<ProgressBlock> {
-    let run = detail.active_run.as_ref();
-    match (situation, job) {
-        (Situation::MethodBeside, _) => {
-            let beside = detail.side_run.as_ref();
-            Some(run_block(beside, detail.state, translator))
-        }
-        (_, Some(job)) => Some(job_block(job, downloads, run, translator)),
-        (Situation::Working, None) => Some(run_block(run, detail.state, translator)),
-        _ => None,
     }
 }
 
@@ -109,7 +55,8 @@ fn block(
 mod tests {
     use super::*;
     use crate::domain::{
-        ArrowEntry, ArrowState, DownloadQueue, DownloadStage, DownloadVerb, SearchEntry,
+        ArrowEntry, ArrowState, DownloadJob, DownloadQueue, DownloadStage, DownloadVerb,
+        SearchEntry,
     };
     use crate::library::fixtures::plain;
     use crate::search::relevance::fixtures::entry as found;

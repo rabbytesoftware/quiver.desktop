@@ -71,6 +71,7 @@ fn not_held(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::downloads::HostDownloads;
     use crate::library::fixtures::entry;
     use crate::tile::{build_tile, CardButton, TileBadgeKind};
 
@@ -95,7 +96,7 @@ mod tests {
         let MemberCard::Arrow(card) = MemberCard::of(member, library) else {
             panic!("a member that resolved has a card");
         };
-        let tile = build_tile(&card);
+        let tile = build_tile(&card.with_downloads(&HostDownloads::default()));
         let badge = tile.badge.map(|badge| badge.kind);
         (tile.namespace, tile.version, badge.unwrap(), tile.button)
     }

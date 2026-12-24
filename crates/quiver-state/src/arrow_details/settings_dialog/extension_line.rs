@@ -1,12 +1,14 @@
 use super::SettingsInput;
-use crate::arrow_details::banner::Action;
-use crate::arrow_details::live::with_live;
+use crate::arrow_details::banner::{Action, Offer};
+use crate::arrow_details::live::{known_by_row, with_live};
 use crate::arrow_details::page::refusal_of_a_row;
 use crate::arrow_details::removal::{offered_removals, Removal};
 use crate::arrow_details::state_label;
 use crate::domain::{ArrowDetail, ArrowEntry, ArrowState};
-use crate::extensions::{extensions_of, ExtensionRow};
+use crate::extensions::extensions_of;
 use crate::i18n::{Key, Translator};
+
+const NO_PLATFORM: &str = "";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExtensionLine {
@@ -51,12 +53,12 @@ impl ExtensionLine {
                 refusal,
             };
         }
-        let row = ExtensionRow::of(entry);
+        let offer = Offer::of(&known_by_row(&entry), input.downloads, NO_PLATFORM);
         Self {
-            can_uninstall: can_uninstall(&row.entry),
-            state: state_of(&row.entry),
-            entry: row.entry,
-            button: row.button,
+            button: offer.main.and_then(Action::of_a_version),
+            can_uninstall: can_uninstall(&entry),
+            state: state_of(&entry),
+            entry,
             refusal,
         }
     }

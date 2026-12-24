@@ -1,5 +1,4 @@
 use super::*;
-use crate::arrow_details::banner::Action;
 use crate::arrow_details::removal::Removal;
 use crate::core_api::ApiError;
 use crate::domain::{AcceptedType, ArrowDetail, ArrowEntry, ArrowState, Extends};
@@ -150,8 +149,7 @@ fn an_app_counts_as_installed_when_one_of_its_versions_is() {
 }
 
 #[test]
-fn an_installed_app_groups_them_by_its_own_types_with_only_the_button_they_need() {
-    let row = |entry: ArrowEntry, button| ExtensionRow { entry, button };
+fn an_installed_app_groups_them_by_its_own_types() {
     let kinds = accepts();
     assert_eq!(
         extensions_section(&detail(S::Ready), &library()),
@@ -159,11 +157,8 @@ fn an_installed_app_groups_them_by_its_own_types_with_only_the_button_they_need(
             ExtensionGroup {
                 kind: kinds[0].clone(),
                 rows: vec![
-                    row(
-                        extension("Dawn", "theme", S::Absent, None),
-                        Some(Action::Install)
-                    ),
-                    row(extension("Dusk", "theme", S::Running, Some(NIGHTLY)), None),
+                    extension("Dawn", "theme", S::Absent, None),
+                    extension("Dusk", "theme", S::Running, Some(NIGHTLY)),
                 ],
             },
             ExtensionGroup {
@@ -172,8 +167,6 @@ fn an_installed_app_groups_them_by_its_own_types_with_only_the_button_they_need(
             },
         ])
     );
-    let outdated = extension("Linear", "extension", S::Outdated, Some(STABLE));
-    assert_eq!(ExtensionRow::of(outdated).button, Some(Action::Update));
 }
 
 #[test]

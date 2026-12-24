@@ -35,7 +35,6 @@ fn kept_cards(input: &ShelfInput<'_>) -> Vec<TileInput> {
     let mut entries: Vec<_> = groups
         .filter(|group| input.kind.is_none_or(|kind| kind == group.kind.key))
         .flat_map(|group| &group.rows)
-        .map(|row| &row.entry)
         .collect();
     entries.sort_by_key(|entry| !entry.state.is_installed());
     entries
@@ -145,7 +144,6 @@ impl ExtensionShelf {
 mod tests {
     use super::*;
     use crate::domain::{AcceptedType, ArrowEntry, ArrowState, Extends, SearchEntry};
-    use crate::extensions::ExtensionRow;
     use crate::library::ListedArrow;
     use crate::search::{offered_facets, FacetColumn, ResultsModel, Selection};
 
@@ -164,13 +162,13 @@ mod tests {
     fn row(
         name: &str,
         state: ArrowState,
-    ) -> ExtensionRow {
-        ExtensionRow::of(ArrowEntry {
+    ) -> ArrowEntry {
+        ArrowEntry {
             namespace: format!("github.com/acme/{name}@stable"),
             name: name.into(),
             state,
             ..ArrowEntry::default()
-        })
+        }
     }
 
     fn library() -> ExtensionsSection {

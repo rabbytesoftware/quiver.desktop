@@ -14,7 +14,7 @@ pub(in crate::tile) fn badge_of(card: &TileInput) -> Option<TileBadge> {
         Some(job) if job.has_started() => Some(busy(steps_of(job))),
         _ if card.runs_a_method => Some(busy(TileBadgeKind::Working)),
         Some(job) => Some(still(TileBadgeKind::Job(job))),
-        None => badge_for(state, card.user_installed, card.update_ahead, card.policy),
+        None => badge_for(state, card.user_installed, card.policy),
     }
 }
 
