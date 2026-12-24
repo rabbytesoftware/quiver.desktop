@@ -2,6 +2,8 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("cannot hear when the computer wakes: {0}")]
+    Waking(String),
     #[error("settings file {path}: {source}")]
     Io {
         path: std::path::PathBuf,

@@ -15,6 +15,7 @@ mod page_speaker;
 pub mod paths;
 pub mod placement;
 mod platform_key;
+pub mod presence;
 pub mod secrets;
 pub mod settings;
 mod tone;
