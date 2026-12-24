@@ -1,6 +1,3 @@
-//! The full Collections view that "View all N collections" on Home leads to (port of
-//! `src/features/collections`). The count lives in the tile's status badge.
-
 use crate::domain::CollectionListItem;
 use crate::i18n::{en::design, Translator};
 
