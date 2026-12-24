@@ -1,36 +1,56 @@
-//! The console dock: the daemon's log and a prompt, under the page. One entity for the whole session
-//! (the shell owns it) so what was printed survives closing the dock. The decisions are
-//! `quiver_state::console::ConsoleController`'s; `effects` carries out what it asks for.
-
+mod copying;
+mod drag;
 mod effects;
-mod parts;
+mod keys;
+mod log_list;
+mod opened;
+mod place;
+mod prompt;
+mod row;
+mod selecting;
+mod system_time;
 
 use std::collections::HashMap;
+use std::rc::Rc;
+use std::sync::Arc;
 
 use gpui::prelude::*;
-use gpui::{div, px, Context, Entity, Render, ScrollHandle, Subscription, Task, Window};
-use quiver_state::console::{ConsoleController, ConsoleEffect, TimerKind};
+use gpui::{
+    div, AnyWindowHandle, Context, Entity, Focusable, Pixels, Render, Subscription, Task,
+    WeakFocusHandle, Window,
+};
+use quiver_core_client::console::ConsoleExecManager;
+use quiver_state::console::{ConsoleController, ConsoleEffect, Support, TimerKind};
 use quiver_state::domain::ConnectionStatus;
-use quiver_ui::{ActiveQuiver, InputState};
+use quiver_state::i18n::en::console as words;
+use quiver_ui::{ConsolePanel, DrawnLines, InputState};
 
-use crate::bridge::observe_store;
+use crate::bridge::follow_store;
 use crate::model::AppModel;
 use crate::shell;
+use crate::views::screen_probe;
 
-pub const DOCK_HEIGHT: f32 = 420.;
+use drag::Drag;
+use effects::exec_id;
+use log_list::LogList;
+use system_time::system_time;
 
 pub struct ConsoleDock {
-    pub(super) app: Entity<AppModel>,
-    pub(super) controller: ConsoleController,
-    pub(super) input: Entity<InputState>,
-    pub(super) scroll: ScrollHandle,
-    pub(super) tail_seen: u64,
-    pub(super) entries_seen: usize,
-    exec_manager: std::sync::Arc<quiver_core_client::console::ConsoleExecManager>,
-    pub(super) exec_tasks: HashMap<u64, Task<()>>,
-    pub(super) streams: HashMap<u64, (quiver_state::transport::ws_manager::Subscription, Task<()>)>,
-    pub(super) timers: Vec<(TimerKind, Task<()>)>,
-    _subscriptions: Vec<Subscription>,
+    app: Entity<AppModel>,
+    window: AnyWindowHandle,
+    controller: ConsoleController,
+    input: Entity<InputState>,
+    log: LogList,
+    drawn: DrawnLines,
+    drag: Option<Drag>,
+    pressed: Option<(u64, Pixels)>,
+    running: Arc<ConsoleExecManager>,
+    commands: HashMap<u64, Task<()>>,
+    streams: HashMap<u64, Task<()>>,
+    timers: HashMap<TimerKind, Task<()>>,
+    now_ms: Rc<dyn Fn() -> i64>,
+    keyboard_before: Option<WeakFocusHandle>,
+    _subscriptions: [Subscription; 2],
 }
 
 impl ConsoleDock {
@@ -39,87 +59,138 @@ impl ConsoleDock {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let services = app.read(cx).services.clone();
-        observe_store(cx, services.status.store());
-        observe_store(cx, services.connections.store());
-        let placeholder = app
-            .read(cx)
-            .t(quiver_state::i18n::en::console::PROMPT_PLACEHOLDER);
+        Self::by_the_clock(app, Rc::new(system_time), window, cx)
+    }
+
+    fn by_the_clock(
+        app: Entity<AppModel>,
+        now_ms: Rc<dyn Fn() -> i64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let model = app.read(cx);
+        let (services, is_demo) = (model.services.clone(), model.demo);
+        let placeholder = model.t(words::PROMPT_PLACEHOLDER);
+        follow_store(cx, services.status.store(), Self::sync_connection);
+        follow_store(cx, services.connections.store(), Self::sync_connection);
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
-        let subscriptions = vec![
-            cx.subscribe_in(&input, window, Self::input_event),
-            cx.observe(&app, |this, _, cx| this.model_changed(cx)),
+        let subscriptions = [
+            cx.subscribe_in(&input, window, Self::prompt_changed),
+            cx.observe_in(&app, window, |dock, _, window, cx| {
+                dock.follow_model(window, cx);
+            }),
         ];
         let mut dock = Self {
             app,
+            window: window.window_handle(),
             controller: ConsoleController::default(),
             input,
-            scroll: ScrollHandle::new(),
-            tail_seen: 0,
-            entries_seen: 0,
-            exec_manager: services.console.clone(),
-            exec_tasks: HashMap::new(),
+            log: LogList::new(),
+            drawn: DrawnLines::default(),
+            drag: None,
+            pressed: None,
+            running: services.console.clone(),
+            commands: HashMap::new(),
             streams: HashMap::new(),
-            timers: Vec::new(),
+            timers: HashMap::new(),
+            now_ms,
+            keyboard_before: None,
             _subscriptions: subscriptions,
         };
         dock.sync_connection(cx);
-        if dock.app.read(cx).demo {
-            dock.controller.state.support = quiver_state::console::Support::Supported;
-            dock.controller
-                .state
-                .push(crate::demo::screens::console_entries());
-            if std::env::var_os("QUIVER_DEMO_CONSOLE").is_some() {
-                dock.app.update(cx, |m, cx| m.set_console_open(true, cx));
-            }
+        if is_demo {
+            dock.show_the_demo(cx);
         }
         dock
     }
 
-    /// Pushes the app's idea of "open" and of the connection into the controller.
-    fn model_changed(
+    fn show_the_demo(
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        let open = self.app.read(cx).console_open;
-        if open != self.controller.state.open {
-            let fx = self.controller.set_open(open);
-            self.run_effects(fx, cx);
+        self.controller.state.support = Support::Supported;
+        let entries = crate::demo::console::console_entries();
+        self.controller.state.push(entries);
+        if std::env::var_os("QUIVER_DEMO_CONSOLE").is_some() {
+            self.app
+                .update(cx, |model, cx| model.set_console_open(true, cx));
+        }
+    }
+
+    fn follow_model(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let is_open = self.app.read(cx).console_open;
+        if is_open != self.controller.state.open {
+            self.drag = None;
+            let effects = self.controller.set_open(is_open);
+            self.run_effects(effects, cx);
+            self.move_the_keyboard(window, cx);
         }
         self.sync_connection(cx);
         cx.notify();
     }
 
-    pub(super) fn sync_connection(
+    fn move_the_keyboard(
         &mut self,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (id, ready) = {
-            let services = &self.app.read(cx).services;
-            (
-                services.connections.snapshot().active_id,
-                services.status.status() == ConnectionStatus::Ready,
-            )
-        };
-        let fx = self.controller.sync(&id, ready);
-        self.run_effects(fx, cx);
+        if self.controller.state.open {
+            self.keyboard_before = window.focused(cx).map(|had_it| had_it.downgrade());
+            return self.input.update(cx, |input, cx| input.focus(window, cx));
+        }
+        let before = self
+            .keyboard_before
+            .take()
+            .and_then(|had_it| had_it.upgrade());
+        if !self.input.read(cx).focus_handle(cx).is_focused(window) {
+            return;
+        }
+        match before {
+            Some(had_it) => window.focus(&had_it),
+            None => window.blur(),
+        }
     }
 
-    /// Escape and the header's close button.
-    pub(super) fn close(
+    fn sync_connection(
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        self.app.update(cx, |m, cx| m.set_console_open(false, cx));
+        let services = &self.app.read(cx).services;
+        let host = services.connections.snapshot().active_id;
+        let is_ready = services.status.status() == ConnectionStatus::Ready;
+        if self.controller.state.connection_id.as_ref() != Some(&host) {
+            self.drag = None;
+            self.empty_the_prompt(cx);
+        }
+        let effects = self.controller.sync(&host, is_ready);
+        self.run_effects(effects, cx);
+    }
+
+    fn empty_the_prompt(
+        &self,
+        cx: &mut Context<Self>,
+    ) {
+        let (window, input) = (self.window, self.input.clone());
+        cx.defer(move |cx| {
+            let emptied = window.update(cx, |_, window, cx| {
+                input.update(cx, |input, cx| input.set_value("", window, cx));
+            });
+            if emptied.is_err() {
+                log::debug!("the window closed before the console's prompt was emptied");
+            }
+        });
     }
 }
 
 impl Drop for ConsoleDock {
     fn drop(&mut self) {
-        let fx = self.controller.dispose();
-        for effect in fx {
+        for effect in self.controller.dispose() {
             if let ConsoleEffect::CancelExec { run } = effect {
-                self.exec_manager.cancel(&format!("native-console-{run}"));
+                self.running.cancel(&exec_id(run));
             }
         }
     }
@@ -132,119 +203,16 @@ impl Render for ConsoleDock {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         if !self.controller.state.open {
-            return div().into_any_element();
+            return div();
         }
-        let p = cx.quiver().palette;
-        let colors = parts::Colors::of(&p);
-        self.follow_tail();
-        let (top_left, top_right) = shell::top_corners(self.app.read(cx));
-        let height = (window.viewport_size().height * 0.7).min(px(DOCK_HEIGHT));
-        div()
-            .id("console")
-            .absolute()
-            .occlude()
-            .top(px(self.app.read(cx).titlebar_inset()))
-            .left_0()
-            .right_0()
-            .h(height)
-            .flex()
-            .flex_col()
-            .border_b_1()
-            .border_color(p.line)
-            .bg(colors.surface)
-            .rounded_tl(top_left)
-            .rounded_tr(top_right)
-            .text_color(colors.foreground)
-            .on_key_down(cx.listener(Self::key_down))
-            .child(parts::log(self, cx))
-            .child(parts::prompt(self, window, cx))
-            .child(crate::views::screen_probe("console"))
-            .into_any_element()
+        let corners = shell::page_card_corners(self.app.read(cx));
+        let panel = ConsolePanel::new("console", corners)
+            .child(self.log(cx))
+            .child(self.prompt(window, cx))
+            .child(screen_probe("console"));
+        self.with_keys(div(), cx).absolute().inset_0().child(panel)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::demo::testing::demo_app;
-    use gpui::{point, Modifiers, ScrollDelta, ScrollWheelEvent, TestAppContext, TouchPhase};
-
-    /// A tall scrolling page with the console drawn over its top (as in the shell).
-    struct Harness {
-        dock: Entity<ConsoleDock>,
-        page: ScrollHandle,
-    }
-
-    impl Render for Harness {
-        fn render(
-            &mut self,
-            _: &mut Window,
-            _: &mut Context<Self>,
-        ) -> impl IntoElement {
-            div()
-                .size_full()
-                .relative()
-                .child(
-                    div()
-                        .id("page")
-                        .size_full()
-                        .overflow_y_scroll()
-                        .track_scroll(&self.page)
-                        .child(div().h(px(6000.))),
-                )
-                .child(self.dock.clone())
-        }
-    }
-
-    fn wheel(y: f32) -> ScrollWheelEvent {
-        ScrollWheelEvent {
-            position: point(px(300.), px(y)),
-            delta: ScrollDelta::Pixels(point(px(0.), px(-120.))),
-            modifiers: Modifiers::none(),
-            touch_phase: TouchPhase::Moved,
-        }
-    }
-
-    #[gpui::test]
-    fn the_wheel_over_the_console_does_not_scroll_the_page_behind(cx: &mut TestAppContext) {
-        let app = demo_app(cx);
-        cx.update(|cx| {
-            quiver_ui::install(
-                cx,
-                quiver_theme::Mode::Light,
-                quiver_theme::gradient::Backing::Opaque,
-                &quiver_theme::Tokens::neutral(
-                    quiver_theme::Mode::Light,
-                    quiver_theme::gradient::Backing::Opaque,
-                ),
-            )
-        });
-        let page = ScrollHandle::new();
-        let (view, cx) = cx.add_window_view(|window, cx| Harness {
-            dock: cx.new(|cx| ConsoleDock::new(app.clone(), window, cx)),
-            page: page.clone(),
-        });
-        app.update(cx, |m, cx| m.set_console_open(true, cx));
-        cx.run_until_parked();
-        let dock = view.read_with(cx, |h, _| h.dock.clone());
-        assert!(
-            dock.read_with(cx, |d, _| d.controller.state.open),
-            "the console never opened, so this test would prove nothing"
-        );
-        cx.update(|window, _| window.refresh());
-        cx.run_until_parked();
-
-        cx.simulate_event(wheel(20.));
-        assert_eq!(
-            page.offset().y,
-            px(0.),
-            "the page moved under a wheel over the console"
-        );
-
-        cx.simulate_event(wheel(700.));
-        assert!(
-            page.offset().y < px(0.),
-            "the page does not scroll at all in this harness"
-        );
-    }
-}
+mod tests;

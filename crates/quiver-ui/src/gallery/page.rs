@@ -1,6 +1,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Page {
     Actions,
+    Console,
     Pictures,
     Forms,
     Navigation,
@@ -12,8 +13,9 @@ pub(super) enum Page {
 }
 
 impl Page {
-    pub const ALL: [(Page, &'static str); 9] = [
+    pub const ALL: [(Page, &'static str); 10] = [
         (Page::Actions, "actions"),
+        (Page::Console, "console"),
         (Page::Pictures, "pictures"),
         (Page::Forms, "forms"),
         (Page::Navigation, "navigation"),

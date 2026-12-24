@@ -1,41 +1,37 @@
-//! One running console command: turns its NDJSON frames into entries. A line split across frames is
-//! joined, ANSI escapes are stripped, and an unterminated last line is flushed when the command ends.
-
 use super::entries::{NewEntry, Note, Stream, Tone};
+use super::escapes::{without_escapes, ESCAPE};
 use super::frames::{parse_exec_frame, ExecFrame};
 
-/// Removes `ESC [ <digits ; ?>* <letter>` sequences, and one trailing carriage return.
+const LONGEST_LINE: usize = 1 << 20;
+
 fn clean(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c != '\u{1b}' || chars.peek() != Some(&'[') {
-            out.push(c);
-            continue;
-        }
-        let mut probe = chars.clone();
-        probe.next();
-        while probe
-            .peek()
-            .is_some_and(|p| p.is_ascii_digit() || matches!(p, ';' | '?'))
-        {
-            probe.next();
-        }
-        if probe.peek().is_some_and(char::is_ascii_alphabetic) {
-            probe.next();
-            chars = probe;
-        } else {
-            out.push(c);
-        }
-    }
-    out.strip_suffix('\r').map_or(out.clone(), str::to_owned)
+    last_state(&without_escapes(text)).to_owned()
 }
 
-/// What a frame did to the run.
+fn shows_something(text: &str) -> bool {
+    let shown = without_escapes(text);
+    let before_a_cut_sequence = shown.split(ESCAPE).next();
+    before_a_cut_sequence.is_some_and(|text| !text.is_empty())
+}
+
+fn last_state(line: &str) -> &str {
+    let line = line.trim_end_matches('\r');
+    line.rsplit_once('\r').map_or(line, |(_, last)| last)
+}
+
+fn forget_what_was_rewritten(line: &mut String) {
+    let written = line.trim_end_matches('\r');
+    let Some((_, last)) = written.rsplit_once('\r') else {
+        return;
+    };
+    if shows_something(last) {
+        line.drain(..written.len() - last.len());
+    }
+}
+
 #[derive(Debug, Default, PartialEq)]
 pub struct ExecStep {
     pub entries: Vec<NewEntry>,
-    /// The run is over; the owner stops counting it as running.
     pub ended: bool,
 }
 
@@ -47,33 +43,28 @@ pub struct ExecOutput {
 }
 
 impl ExecOutput {
-    pub fn finished(&self) -> bool {
-        self.finished
-    }
-
     fn lines(
         &mut self,
         stream: Stream,
         data: &str,
     ) -> Vec<NewEntry> {
-        let pending = if stream == Stream::Stdout {
-            &mut self.stdout
-        } else {
-            &mut self.stderr
+        let pending = match stream {
+            Stream::Stdout => &mut self.stdout,
+            Stream::Stderr => &mut self.stderr,
         };
-        let joined = format!("{pending}{data}");
-        let mut parts: Vec<&str> = joined.split('\n').collect();
-        *pending = parts.pop().unwrap_or_default().to_owned();
-        parts
-            .into_iter()
-            .map(|text| NewEntry::Out {
-                stream,
-                text: clean(text),
-            })
-            .collect()
+        let mut lines = Vec::new();
+        for piece in data.split_inclusive('\n') {
+            let line = piece.strip_suffix('\n');
+            pending.push_str(line.unwrap_or(piece));
+            forget_what_was_rewritten(pending);
+            if line.is_some() || pending.len() > LONGEST_LINE {
+                let text = clean(&std::mem::take(pending));
+                lines.push(NewEntry::Out { stream, text });
+            }
+        }
+        lines
     }
 
-    /// An unterminated last line is still output.
     pub fn flush(&mut self) -> Vec<NewEntry> {
         let mut out = Vec::new();
         for (stream, pending) in [
@@ -103,15 +94,8 @@ impl ExecOutput {
             note,
         };
         match parse_exec_frame(text) {
-            ExecFrame::Out { stderr, data } => ExecStep {
-                entries: self.lines(
-                    if stderr {
-                        Stream::Stderr
-                    } else {
-                        Stream::Stdout
-                    },
-                    &data,
-                ),
+            ExecFrame::Out { stream, data } => ExecStep {
+                entries: self.lines(stream, &data),
                 ended: false,
             },
             ExecFrame::Exit { code, error } => {
@@ -139,15 +123,13 @@ impl ExecOutput {
                 }
             }
             ExecFrame::Raw(text) => ExecStep {
-                entries: vec![NewEntry::Raw(text)],
+                entries: vec![NewEntry::Out {
+                    stream: Stream::Stdout,
+                    text,
+                }],
                 ended: false,
             },
         }
-    }
-
-    /// The run was cancelled or its connection left: nothing more is shown.
-    pub fn abandon(&mut self) {
-        self.finished = true;
     }
 }
 
@@ -191,6 +173,67 @@ mod tests {
     }
 
     #[test]
+    fn a_line_that_rewrites_itself_shows_its_last_state() {
+        let mut run = ExecOutput::default();
+        for data in ["10%\r", "20", "%\r30%"] {
+            assert_eq!(run.on_frame(&frame("stdout", data)), ExecStep::default());
+        }
+        assert_eq!(run.stdout, "30%");
+        let step = run.on_frame(&frame("stdout", "\r100%\r\nab\rc\n"));
+        assert_eq!(
+            step.entries,
+            [out(Stream::Stdout, "100%"), out(Stream::Stdout, "c")]
+        );
+    }
+
+    #[test]
+    fn a_colour_that_ends_after_a_rewrite_takes_no_line_away() {
+        for frames in [
+            &["50%\r\u{1b}[0m\n"][..],
+            &["40%\r50%\r", "\u{1b}", "[0m\n"][..],
+            &["40%\r\u{1b}[31m50%\u{1b}[0m\r\n"][..],
+            &["40%\r50%\r\u{1b}(B\u{1b}[m\n"][..],
+            &["40%\r\u{1b}", "(B50%\n"][..],
+        ] {
+            let mut run = ExecOutput::default();
+            let steps = frames
+                .iter()
+                .map(|data| run.on_frame(&frame("stdout", data)));
+            let shown: Vec<NewEntry> = steps.flat_map(|step| step.entries).collect();
+            assert_eq!(shown, [out(Stream::Stdout, "50%")], "{frames:?}");
+        }
+    }
+
+    #[test]
+    fn a_rewrite_that_begins_with_a_sequence_drops_what_stood_there() {
+        let mut run = ExecOutput::default();
+        for (data, held) in [
+            ("40%\r\u{1b}", "40%\r\u{1b}"),
+            ("[K", "40%\r\u{1b}[K"),
+            ("50%", "\u{1b}[K50%"),
+            ("\r\u{1b}[K60%", "\u{1b}[K60%"),
+            ("\r\u{1b}[0m", "\u{1b}[K60%\r\u{1b}[0m"),
+        ] {
+            assert_eq!(run.on_frame(&frame("stdout", data)), ExecStep::default());
+            assert_eq!(run.stdout, held);
+        }
+        assert_eq!(run.flush(), [out(Stream::Stdout, "60%")]);
+    }
+
+    #[test]
+    fn output_without_a_new_line_is_cut_where_a_line_is_too_long() {
+        let mut run = ExecOutput::default();
+        let half = "x".repeat(LONGEST_LINE / 2);
+        for _ in 0..2 {
+            assert_eq!(run.on_frame(&frame("stdout", &half)), ExecStep::default());
+        }
+        let step = run.on_frame(&frame("stdout", "y"));
+        let whole = format!("{half}{half}y");
+        assert_eq!(step.entries, [out(Stream::Stdout, &whole)]);
+        assert_eq!(run.stdout, "");
+    }
+
+    #[test]
     fn stdout_and_stderr_are_kept_apart() {
         let mut run = ExecOutput::default();
         run.on_frame(&frame("stdout", "a"));
@@ -227,7 +270,7 @@ mod tests {
         run.on_frame(&frame("stdout", "tail"));
         let step = run.on_frame(r#"{"type":"exit","code":0,"error":""}"#);
         assert_eq!(step.entries, [out(Stream::Stdout, "tail")]);
-        assert!(step.ended && run.finished());
+        assert!(step.ended);
     }
 
     #[test]
@@ -273,23 +316,16 @@ mod tests {
     }
 
     #[test]
-    fn an_undecodable_frame_is_shown_raw_and_frames_after_the_end_are_ignored() {
+    fn an_undecodable_frame_is_shown_as_it_came_and_frames_after_the_end_are_ignored() {
         let mut run = ExecOutput::default();
         assert_eq!(
             run.on_frame("garbage").entries,
-            [NewEntry::Raw("garbage".into())]
+            [out(Stream::Stdout, "garbage")]
         );
         run.on_frame(r#"{"type":"exit","code":0}"#);
         assert_eq!(
             run.on_frame(&frame("stdout", "late\n")),
             ExecStep::default()
         );
-    }
-
-    #[test]
-    fn an_abandoned_run_shows_nothing_more() {
-        let mut run = ExecOutput::default();
-        run.abandon();
-        assert_eq!(run.on_frame(&frame("stdout", "x\n")), ExecStep::default());
     }
 }

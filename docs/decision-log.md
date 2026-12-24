@@ -743,3 +743,15 @@ every window, also on Wayland, where Quiver runs through XWayland. On other syst
 A page needs the X window that GPUI just opened, and the only way to it is to walk the tree of windows. Windows come and
 go meanwhile. Xlib ends the whole process at the first window that is gone. `ProcessWindows` asks through x11rb, where
 each question has its own answer, and a window that is gone is passed over.
+
+## 2026-12-24 — A stream of Core that went silent
+
+A host that vanishes closes nothing, so its streams looked alive until the socket failed. `WsCoreStream` in
+`quiver-app/src/services/core_api` is behind every stream, the shared ones and the console's, and looks after both.
+
+- After 30 seconds without a frame it asks with a ping, and after 60 without one the stream is lost. These are the times
+  Core itself keeps on the shared streams, so those are rarely asked twice. Core asks nothing on the console's stream.
+- Any frame counts as heard, also Core's own ping and the answer to one.
+- The watch asks `/v0/health` more often and mostly notices first. The minute is for a stream that is lost while the rest
+  of the connection works.
+- The ping has the time left until the minute is over: a socket that takes no more would hold it forever.

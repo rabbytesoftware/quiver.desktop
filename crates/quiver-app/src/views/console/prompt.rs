@@ -1,0 +1,86 @@
+use gpui::prelude::*;
+use gpui::{div, px, AnyElement, Context, Focusable, Window};
+use gpui_component::input::Input;
+use quiver_state::console::Support;
+use quiver_state::i18n::en::console as words;
+use quiver_theme::FontFamily;
+use quiver_ui::inspect::{probe, Kind};
+use quiver_ui::ActiveQuiver;
+
+use super::ConsoleDock;
+
+const HEIGHT: f32 = 42.0;
+const PADDING_LEFT: f32 = 16.0;
+const PADDING_RIGHT: f32 = 12.0;
+const GAP: f32 = 10.0;
+const TEXT: f32 = 12.5;
+const ENTER: &str = "enter";
+
+impl ConsoleDock {
+    pub(super) fn prompt(
+        &self,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let palette = cx.quiver().palette;
+        let is_reconnecting = self.controller.is_reconnecting();
+        let reconnecting = is_reconnecting.then(|| {
+            div()
+                .flex_none()
+                .text_color(palette.muted_foreground)
+                .child(self.app.read(cx).t(words::STREAM_RECONNECTING))
+        });
+        div()
+            .flex_none()
+            .h(px(HEIGHT))
+            .flex()
+            .items_center()
+            .gap(px(GAP))
+            .pl(px(PADDING_LEFT))
+            .pr(px(PADDING_RIGHT))
+            .border_t_1()
+            .border_color(palette.line)
+            .font_family(FontFamily::Mono.family())
+            .text_size(px(TEXT))
+            .text_color(palette.foreground)
+            .child(self.field(window, cx))
+            .children(reconnecting)
+            .into_any_element()
+    }
+
+    fn field(
+        &self,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> impl IntoElement {
+        let is_focused = self.input.read(cx).focus_handle(cx).is_focused(window);
+        let state = match is_focused {
+            true => "[focused]",
+            false => "",
+        };
+        let has_console = self.controller.state.support != Support::Unsupported;
+        let input = Input::new(&self.input)
+            .appearance(false)
+            .bordered(false)
+            .focus_bordered(false)
+            .px_0()
+            .text_size(px(TEXT));
+        let probe = probe("console.input", Kind::Input, "command", has_console, state);
+        div()
+            .debug_selector(|| "console.input".into())
+            .capture_any_mouse_down(cx.listener(|dock, _, _, cx| dock.select_nothing(cx)))
+            .on_key_down(|event, _, cx| {
+                if event.keystroke.key == ENTER {
+                    cx.stop_propagation();
+                }
+            })
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .items_center()
+            .child(input)
+            .child(probe)
+    }
+}

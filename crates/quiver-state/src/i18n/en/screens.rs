@@ -11,9 +11,6 @@ pub const SETTINGS_DESKTOP_UPDATE: Key = Key::new("screens.settings.desktopUpdat
 pub const SETTINGS_CORE_UPDATE: Key = Key::new("screens.settings.coreUpdate");
 pub const SETTINGS_DESKTOP_RESTARTS: Key = Key::new("screens.settings.desktopRestarts");
 pub const SETTINGS_DEVELOPER_NOTE: Key = Key::new("screens.settings.developerNote");
-pub const CONSOLE_CANCEL: Key = Key::new("screens.console.cancel");
-pub const CONSOLE_CLEAR: Key = Key::new("screens.console.clear");
-pub const CONSOLE_RUNNING: Key = Key::new("screens.console.running");
 
 pub(super) const MESSAGES: &[(Key, Message)] = &[
     (
@@ -47,7 +44,4 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
         SETTINGS_DEVELOPER_NOTE,
         Message::Text("Tools for building and debugging Quiver."),
     ),
-    (CONSOLE_CANCEL, Message::Text("Cancel")),
-    (CONSOLE_CLEAR, Message::Text("Clear")),
-    (CONSOLE_RUNNING, Message::Text("Running…")),
 ];

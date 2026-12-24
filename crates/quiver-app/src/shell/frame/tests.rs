@@ -2,7 +2,9 @@ use gpui::{
     point, px, size, Entity, Modifiers, MouseButton, MouseExitEvent, Pixels, Point, TestAppContext,
     VisualTestContext,
 };
+use quiver_state::settings::RemoteControl;
 use quiver_state::shell::{SidebarPresence, SidebarSide};
+use quiver_state::sidebar::OverviewEvent;
 
 use crate::model::{AppModel, Route};
 use crate::shell::testing::{let_it_slide, move_to, open, press, shell_of, tap, HEIGHT, WIDTH};
@@ -158,4 +160,36 @@ fn a_press_on_the_page_and_a_pointer_that_leaves_the_window_send_the_card_away(
         });
         assert_eq!(shell_of(&app, cx).sidebar, expected, "left at {x}");
     }
+}
+
+#[gpui::test]
+fn a_press_in_the_console_is_none_on_the_page(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    hide_and_leave(&app, cx);
+    app.update(cx, |app, cx| app.set_console_open(true, cx));
+    cx.run_until_parked();
+    let page = cx.debug_bounds("page").unwrap();
+    peek(&app, cx);
+    press("console.input", cx);
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Peeking);
+    let on_the_page = page.origin + point(px(600.0), px(300.0));
+    cx.simulate_click(on_the_page, Modifiers::none());
+    assert_eq!(shell_of(&app, cx).sidebar, SidebarPresence::Hidden);
+}
+
+#[gpui::test]
+fn a_press_in_the_console_leaves_the_hosts_open(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx);
+    app.update(cx, |app, cx| {
+        app.remote_control = RemoteControl::On;
+        app.set_console_open(true, cx);
+        app.turn_overview(OverviewEvent::HostButton, cx);
+    });
+    cx.run_until_parked();
+    let is_open = |cx: &VisualTestContext| app.read_with(cx, |app, _| app.overview.is_open());
+    press("console.input", cx);
+    assert!(is_open(cx));
+    let page = cx.debug_bounds("page").unwrap();
+    cx.simulate_click(page.origin + point(px(300.0), px(300.0)), Modifiers::none());
+    assert!(!is_open(cx));
 }

@@ -1,6 +1,10 @@
+#[cfg(unix)]
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use gpui::{Entity, Global, TestAppContext};
+#[cfg(unix)]
+use quiver_core_client::LocalConfig;
 use tempfile::TempDir;
 use tokio::runtime::Runtime;
 
@@ -19,6 +23,14 @@ pub fn demo_services(
     let services = super::services(runtime, folder.0.path()).expect("services");
     cx.update(|cx| cx.set_global(folder));
     services
+}
+
+#[cfg(unix)]
+pub fn local_socket(cx: &TestAppContext) -> PathBuf {
+    let folder = cx.read_global(|folder: &DemoFolder, _| folder.0.path().to_owned());
+    let quiver_core_client::LocalHost::Unix(socket) =
+        LocalConfig::new(folder.to_str(), None).host().clone();
+    socket.into()
 }
 
 pub fn demo_app(cx: &mut TestAppContext) -> Entity<AppModel> {

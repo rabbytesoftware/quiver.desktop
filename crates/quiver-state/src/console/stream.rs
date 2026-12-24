@@ -1,10 +1,3 @@
-//! The live log stream as a state machine with no sockets or clocks: the owner feeds it what the socket
-//! did and carries out what it asks for. It reconnects with backoff from wherever it got to
-//! (`since=<cursor>`), so a blip costs nothing and a long outage is replayed from the daemon's ring.
-//!
-//! It owns no data. What a frame means -- including noticing that the daemon restarted and the cursor no
-//! longer applies -- is the state's business.
-
 use super::entries::StreamState;
 
 pub const LOGS_PATH: &str = "/v0/console/logs";
@@ -18,37 +11,22 @@ pub fn stream_path(cursor: Option<u64>) -> String {
     }
 }
 
-/// What the owner must do.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum StreamAction {
-    /// Open a socket on `path`; report its events with this `attempt` number.
-    Open {
-        path: String,
-        attempt: u64,
-    },
-    /// Close the socket of `attempt` without reporting its close (a close fires `onclose`, which must not
-    /// schedule a reconnect).
-    Close {
-        attempt: u64,
-    },
-    /// Call `on_timer(attempt)` after `ms`.
-    Wait {
-        ms: u64,
-    },
+    Open { path: String, attempt: u64 },
+    Close { attempt: u64 },
+    Wait { ms: u64 },
     CancelWait,
-    /// The state to show.
     State(StreamState),
 }
 
 #[derive(Debug, Default)]
 pub struct LogStream {
     active: bool,
-    /// The attempt whose events count; an event from an older one is ignored.
     generation: u64,
     delay_ms: u64,
     waiting: bool,
     socket_open: bool,
-    /// True once a connection has dropped or been replaced: later attempts are reconnects.
     retrying: bool,
 }
 
@@ -126,7 +104,6 @@ impl LogStream {
         vec![StreamAction::State(StreamState::Live)]
     }
 
-    /// Whether a message from `attempt` should be handed on.
     pub fn accepts(
         &self,
         attempt: u64,
@@ -152,7 +129,6 @@ impl LogStream {
         ]
     }
 
-    /// The backoff elapsed; `cursor` is where the log got to meanwhile.
     pub fn on_timer(
         &mut self,
         cursor: Option<u64>,
