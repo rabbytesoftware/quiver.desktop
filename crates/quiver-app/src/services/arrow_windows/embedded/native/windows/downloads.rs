@@ -45,11 +45,27 @@ fn begin(
     let download = unsafe { args.DownloadOperation() }?;
     let suggested = text(|place| unsafe { args.ResultFilePath(place) })?;
     let address = address_of(&download)?;
-    let Some(written) = downloads.begin(address, Path::new(&suggested), Instant::now()) else {
+    let begun = downloads.begin(address.clone(), Path::new(&suggested), Instant::now());
+    let Some(written) = begun else {
         return unsafe { args.SetCancel(true) };
     };
-    unsafe { args.SetResultFilePath(&HSTRING::from(written.as_path())) }?;
-    let downloads = downloads.clone();
+    follow(args, &download, &written, downloads).inspect_err(|_| {
+        downloads.has_ended(&EndedDownload {
+            from: address,
+            written: Some(written),
+            is_whole: false,
+        });
+    })
+}
+
+fn follow(
+    args: &ICoreWebView2DownloadStartingEventArgs,
+    download: &ICoreWebView2DownloadOperation,
+    written: &Path,
+    downloads: &PageDownloads,
+) -> Result<()> {
+    unsafe { args.SetResultFilePath(&HSTRING::from(written)) }?;
+    let (written, downloads) = (written.to_owned(), downloads.clone());
     let handler = StateChangedEventHandler::create(Box::new(move |download, _| {
         download.map_or(Ok(()), |download| {
             tell_its_end(&download, &written, &downloads)
