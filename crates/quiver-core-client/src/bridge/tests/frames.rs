@@ -147,10 +147,7 @@ fn sending_over_a_connection_whose_writer_has_ended_is_an_error() {
 async fn a_dial_that_fails_leaves_no_connection_behind() {
     let _serialised = crate::FD_TESTS.lock().await;
 
-    let refusing = tokio::net::TcpSocket::new_v4().unwrap();
-    refusing.bind("127.0.0.1:0".parse().unwrap()).unwrap();
-    let address = refusing.local_addr().unwrap();
-    let transport = HttpTransport::new(format!("http://{address}"), None);
+    let transport = HttpTransport::new("http://127.0.0.1:0".to_string(), None);
 
     let manager = WsBridgeManager::new();
     let err = open_bridge(
