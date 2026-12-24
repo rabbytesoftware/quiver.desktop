@@ -1,6 +1,7 @@
 use gpui::{point, px, size, App, Bounds, DisplayId, Pixels, Point, WindowBounds};
 use quiver_platform::placement::{Place, SavedWindow, Screen, Sizes};
 
+use super::super::closing::is_leaving;
 use super::screens::{bounds_of, displays, name_of, screen_of};
 
 const STEP: Pixels = px(24.0);
@@ -47,7 +48,11 @@ impl Opening {
 }
 
 fn corners(cx: &mut App) -> Vec<Point<Pixels>> {
-    cx.windows()
+    let open = cx.windows().into_iter();
+    let staying: Vec<_> = open
+        .filter(|window| !is_leaving(window.window_id(), cx))
+        .collect();
+    staying
         .into_iter()
         .filter_map(|open| open.update(cx, |_, window, _| window.bounds().origin).ok())
         .collect()

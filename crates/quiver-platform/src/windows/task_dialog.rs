@@ -1,17 +1,34 @@
-use windows::core::{w, HSTRING, PCWSTR};
-use windows::Win32::Foundation::HWND;
+use windows::core::{w, HRESULT, HSTRING, PCWSTR};
+use windows::Win32::Foundation::{HWND, LPARAM, S_OK, WPARAM};
 use windows::Win32::UI::Controls::{
-    TaskDialogIndirect, TASKDIALOGCONFIG, TASKDIALOG_BUTTON, TD_WARNING_ICON,
+    TaskDialogIndirect, TASKDIALOGCONFIG, TASKDIALOG_BUTTON, TASKDIALOG_NOTIFICATIONS, TDN_CREATED,
+    TD_WARNING_ICON,
 };
 use windows::Win32::UI::WindowsAndMessaging::{IDCANCEL, IDOK};
 
+use super::QuestionEnd;
 use crate::{Error, Question};
 
 const TITLE: PCWSTR = w!("Quiver");
 
+unsafe extern "system" fn hear(
+    dialog: HWND,
+    told: TASKDIALOG_NOTIFICATIONS,
+    _: WPARAM,
+    _: LPARAM,
+    end: isize,
+) -> HRESULT {
+    if told == TDN_CREATED {
+        let end = unsafe { &*(end as *const QuestionEnd) };
+        end.dialog_is_there(dialog);
+    }
+    S_OK
+}
+
 pub fn ask_over(
     parent: isize,
     question: &Question,
+    end: &QuestionEnd,
 ) -> crate::Result<bool> {
     let [title, message, go, cancel] = [
         &question.title,
@@ -37,11 +54,15 @@ pub fn ask_over(
         cButtons: buttons.len() as u32,
         pButtons: buttons.as_ptr(),
         nDefaultButton: on_return.0,
+        pfCallback: Some(hear),
+        lpCallbackData: std::ptr::from_ref(end) as isize,
         ..Default::default()
     };
     dialog.Anonymous1.pszMainIcon = TD_WARNING_ICON;
     let mut pressed = IDCANCEL.0;
-    unsafe { TaskDialogIndirect(&raw const dialog, Some(&raw mut pressed), None, None) }
-        .map_err(|error| Error::Question(error.to_string()))?;
+    let shown =
+        unsafe { TaskDialogIndirect(&raw const dialog, Some(&raw mut pressed), None, None) };
+    end.dialog_is_gone();
+    shown.map_err(|error| Error::Question(error.to_string()))?;
     Ok(pressed == IDOK.0)
 }

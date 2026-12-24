@@ -2,9 +2,11 @@ use std::sync::Arc;
 
 use gpui::{App, Application, Entity};
 use quiver_state::theme::ThemeMode;
+use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::arrow_windows::{host_arrows, OwnWindows, OwnWindowsDeps};
 use crate::demo::{put_into_folder, route};
+use crate::instance::{come_when_called, Call};
 use crate::model::AppModel;
 use crate::services::motion;
 use crate::services::native_alert::NativeAlert;
@@ -16,6 +18,7 @@ pub fn run(
     services: Arc<AppServices>,
     demo: bool,
     seed: Option<fn(&AppModel)>,
+    calls: Option<UnboundedReceiver<Call>>,
 ) {
     let runtime = services.handle().clone();
     let _in_runtime = runtime.enter();
@@ -31,6 +34,9 @@ pub fn run(
                 seed(model.read(cx));
             }
             launch(&model, cx);
+            if let Some(calls) = calls {
+                come_when_called(calls, cx);
+            }
         });
 }
 
@@ -41,7 +47,7 @@ fn launch(
     crate::fonts::load(cx);
     crate::menu::install(cx);
     quiver_ui::install_menu(cx, NativeMenu);
-    quiver_ui::install_alert(cx, NativeAlert::default());
+    quiver_ui::install_alert(cx, NativeAlert);
     if model.read(cx).demo {
         model.update(cx, |model, _| wear_environment(model));
     }

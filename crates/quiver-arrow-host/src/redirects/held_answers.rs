@@ -1,6 +1,9 @@
 use std::collections::HashMap;
+use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
+
+use tokio::time::sleep;
 
 use super::expiry::Expiry;
 use super::held_answer::HeldAnswer;
@@ -24,7 +27,7 @@ impl HeldAnswers {
             address: address.to_owned(),
             answer,
             since: now,
-            _expiry: self.expiry(),
+            _expiry: self.forgets_after(sleep(HELD_FOR)),
         };
         self.answers().insert(host.to_owned(), held);
     }
@@ -55,10 +58,13 @@ impl HeldAnswers {
             .retain(|_, held| now.saturating_duration_since(held.since) < HELD_FOR);
     }
 
-    fn expiry(&self) -> Expiry {
+    fn forgets_after(
+        &self,
+        time: impl Future<Output = ()> + Send + 'static,
+    ) -> Expiry {
         let answers = Arc::downgrade(&self.0);
         Expiry::by(async move {
-            tokio::time::sleep(HELD_FOR).await;
+            time.await;
             if let Some(answers) = answers.upgrade() {
                 Self(answers).forget_old(Instant::now());
             }
@@ -72,6 +78,8 @@ impl HeldAnswers {
 
 #[cfg(test)]
 mod tests {
+    use tokio::sync::oneshot;
+
     use super::*;
 
     const HOST: &str = "ab.localhost";
@@ -103,5 +111,25 @@ mod tests {
         held.hold(HOST, HOME, answer(), now);
         assert_eq!(held.take(HOST, ASKED, now + HELD_FOR), None);
         assert!(held.answers().is_empty());
+    }
+
+    #[tokio::test]
+    async fn when_the_time_is_over_old_answers_are_forgotten_without_being_asked_for() {
+        let held = HeldAnswers::default();
+        let now = Instant::now();
+        held.hold(HOST, HOME, answer(), now);
+        held.hold(
+            "cd.localhost",
+            HOME,
+            answer(),
+            now.checked_sub(HELD_FOR).unwrap(),
+        );
+        let (over, is_over) = oneshot::channel();
+        let expiry = held.forgets_after(async {
+            is_over.await.unwrap();
+        });
+        over.send(()).unwrap();
+        expiry.ended().await;
+        assert_eq!(held.answers().keys().collect::<Vec<_>>(), [HOST]);
     }
 }

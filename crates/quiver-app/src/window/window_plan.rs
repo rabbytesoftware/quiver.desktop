@@ -1,6 +1,7 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
+use quiver_platform::presence::Comeback;
 use quiver_platform::window::WindowSpec;
 use quiver_theme::gradient::Backing;
 
@@ -14,5 +15,5 @@ pub struct WindowPlan {
     pub memory: WindowMemory,
     pub backing: Backing,
     pub pages: Option<Arc<EmbeddedPages>>,
-    pub on_shown: Rc<dyn Fn()>,
+    pub on_comeback: Rc<dyn Fn(Comeback)>,
 }

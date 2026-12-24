@@ -399,8 +399,10 @@ library tells it in the same way (`model/toasts/unreadable.rs`). These two are p
 them with their X, the second one after the first.
 
 Toasts are shown one at a time (`model/toasts`). A `ToastLifetime` is `Auto`, which ends after 2.6 seconds or when
-another toast is shown, or `Pinned`. An `Auto` one covers a pinned one, which is there again afterwards. When the X
-had the keyboard and goes, `ToastKeyboard` gives the keyboard back to where it was.
+another toast is shown, or `Pinned`. Its time runs only while the main window is the active one. An `Auto` one covers
+a pinned one, which is there again afterwards. A file that a page couldn't save is told in an `Auto` toast too, one
+after the other, and one that was cut short is told again (`model/toasts/unsaved_files.rs`). When the X had the
+keyboard and goes, `ToastKeyboard` gives the keyboard back to where it was.
 
 The clean-up never deletes a secret that a kept copy names, so its account waits on the list until the copy is gone. The
 file, its backup and the kept copies are for the person's own account only.
@@ -552,7 +554,8 @@ window of its own (`quiver-app/src/arrow_windows`). See `docs/arrow-apps.md` and
 | `arrow_windows/` | `OwnWindows`: one window for each arrow, its header, what closing it does, and what a failed page does |
 | `services/arrow_windows/` | The supervisor of the pages: one `Window` record and one pump for each |
 | `services/arrow_windows/embedded/` | Makes the pages. `launch.rs` and `pages.rs` meet through `PageJob` on the page thread |
-| `embedded/page/` | One page. `gate.rs` decides what a page may load, say and ask for, `page_downloads.rs` what it saves |
+| `embedded/page/` | One page. `gate.rs` decides what a page may load, say and ask for, `downloads/` what it saves |
+| `embedded/files_thread.rs` | The one thread on which the files of downloads are touched, `page/downloads/download_desk.rs` posts to it |
 | `embedded/native/` | One file or folder for each system, all with the same functions |
 
 The layers go one way: `services`, then `window`, then `menu`, then `arrow_windows`. `services` knows no window and no
@@ -561,13 +564,19 @@ menu: a page asks through a channel, and a native menu is given its light or dar
 `quiver-platform` holds what touches AppKit, X11 or Win32 and has no GPUI (`macos/`, `linux/`, `windows/`). `quiver-app`
 touches a system directly in six places, because each needs a type of wry, muda or GTK:
 
-- `embedded/parent/x11_lookup.rs`: Xlib, to find the arrow's window among this process's own.
-- `embedded/native/windows.rs`: WebView2, for the shortcuts, for a page that closes itself, to hear a page's
+- `embedded/native/windows/`: WebView2, for the shortcuts, for a page that closes itself, to hear a page's
   messages, and to free the text those calls return (`take_pwstr`).
 - `embedded/native/linux/`: GTK, gdkx11 and WebKitGTK.
 - `services/native_menu/`: the system's menu, through muda or GTK.
 - `services/motion/gtk_motion.rs`: whether GTK animates (`gtk-enable-animations`), read and followed on its thread.
-- `services/native_alert/`: the system's question before something is lost, as a sheet, a GTK dialog or a task dialog.
+- `services/native_alert/`: the system's question before something is lost, and its notice that a page's file wasn't
+  saved, as a sheet, a GTK dialog or a task dialog.
+
+## One Quiver for each data folder
+
+`main.rs` claims the data folder before anything opens a file in it. `quiver-app/src/instance/` holds the lock
+(`quiver-platform::instance`) and hangs a doorbell. A second start rings it, the first window comes forward, and the
+second one ends. Whatever touches the data folder at a start comes after the claim, a log file too.
 
 ## Windows
 
@@ -581,7 +590,7 @@ touches a system directly in six places, because each needs a type of wry, muda 
 | `blur.rs` | macOS: the blur view, in the app's light or dark |
 | `placing/` | Size, place, screen and maximized, under `quiver-window` and `quiver-window:<namespace>` |
 | `closing/` | One way to close a window, by the person or by Quiver, and one way out of Quiver |
-| `window_care.rs` | What a window needs while it is open: its place, its blur, and a look at Core when it comes forward |
+| `window_care.rs` | What a window needs while it is open: its place and its blur. Tells the watch of Core at every report of its bounds or its focus |
 | `window_buttons.rs` | macOS: the traffic lights in the middle of a header, 44 px or 46 px high, and none in full screen |
 | `grip/` | Moving the window by the empty places of the sidebar once the pressed pointer travels, and the double click |
 | `presenting.rs` | Windows: the switch that turns composition off. It is off |

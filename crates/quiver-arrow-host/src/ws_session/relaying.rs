@@ -66,3 +66,88 @@ impl Relaying {
         let _ = self.out.send(to_page(kind, &self.id, more));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::future::pending;
+
+    use async_trait::async_trait;
+    use tokio::sync::mpsc::unbounded_channel;
+
+    use super::*;
+    use crate::{Error, Result};
+
+    struct Broken {
+        is_closed: bool,
+    }
+
+    #[async_trait]
+    impl WsRelay for Broken {
+        async fn send(
+            &mut self,
+            _text: String,
+        ) -> Result<()> {
+            Err(Error::Upstream("broken".into()))
+        }
+
+        async fn recv(&mut self) -> Option<String> {
+            match self.is_closed {
+                true => None,
+                false => pending().await,
+            }
+        }
+
+        async fn close(&mut self) {}
+    }
+
+    async fn told_over(
+        relay: Broken,
+        commands: Vec<ToSocket>,
+    ) -> Vec<Value> {
+        let (out, mut told) = unbounded_channel();
+        let (command, inbox) = unbounded_channel();
+        for each in commands {
+            command.send(each).ok().unwrap();
+        }
+        let relaying = Relaying {
+            id: "a".into(),
+            relay: Box::new(relay),
+            out,
+        };
+        relaying.run(inbox).await;
+        let mut messages = Vec::new();
+        while let Some(line) = told.recv().await {
+            messages.push(serde_json::from_str(&line).unwrap());
+        }
+        messages
+    }
+
+    fn message(
+        kind: &str,
+        more: Value,
+    ) -> Value {
+        serde_json::from_str(&to_page(kind, "a", more)).unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_socket_that_core_closes_is_closed_abnormally_for_the_page() {
+        let told = told_over(Broken { is_closed: true }, Vec::new()).await;
+        let wanted = [
+            message("ws-open", json!({})),
+            message("ws-close", json!({"code": 1006})),
+        ];
+        assert_eq!(told, wanted);
+    }
+
+    #[tokio::test]
+    async fn a_frame_that_cannot_be_sent_is_an_error_and_the_socket_stays() {
+        let commands = vec![ToSocket::Send("lost".into()), ToSocket::Close];
+        let told = told_over(Broken { is_closed: false }, commands).await;
+        let wanted = [
+            message("ws-open", json!({})),
+            message("ws-error", json!({})),
+            message("ws-close", json!({"code": 1000})),
+        ];
+        assert_eq!(told, wanted);
+    }
+}

@@ -16,6 +16,7 @@ keyring.workspace = true
 log.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 url.workspace = true
 
@@ -31,14 +32,14 @@ objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSAccessibility", "NSAlert", "NSAppearance", "NSApplication", "NSButton", "NSControl", "NSEvent", "NSMenu", "NSMenuItem", "NSResponder", "NSTextField", "NSView", "NSWindow", "NSWorkspace", "block2", "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core"] }
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGColor"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDateFormatter", "NSDistributedNotificationCenter", "NSError", "NSFormatter", "NSGeometry", "NSLocale", "NSNotification", "NSOperation", "NSString", "block2", "objc2-core-foundation"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSDateFormatter", "NSDistributedNotificationCenter", "NSEnumerator", "NSError", "NSFormatter", "NSGeometry", "NSLocale", "NSNotification", "NSOperation", "NSString", "NSURL", "NSURLRequest", "NSURLResponse", "block2", "objc2-core-foundation"] }
 objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "CALayer", "objc2-core-foundation", "objc2-core-graphics"] }
-objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-app-kit", "WKFrameInfo", "WKNavigation", "WKNavigationDelegate", "WKUIDelegate", "WKWebView"] }
+objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-app-kit", "WKDownload", "WKDownloadDelegate", "WKFrameInfo", "WKNavigation", "WKNavigationAction", "WKNavigationDelegate", "WKNavigationResponse", "WKUIDelegate", "WKWebView"] }
 raw-window-handle.workspace = true
 window-vibrancy = "0.8"
 
 [target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = ["Win32_Globalization", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_UI_Controls", "Win32_UI_WindowsAndMessaging"] }
+windows = { workspace = true, features = ["Win32_Globalization", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_LibraryLoader", "Win32_System_Pipes", "Win32_System_Power", "Win32_System_Threading", "Win32_UI_Controls", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 tempfile.workspace = true

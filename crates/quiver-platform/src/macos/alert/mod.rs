@@ -1,6 +1,8 @@
+mod notice;
 mod open_sheet;
 
 use std::cell::Cell;
+use std::rc::Rc;
 
 use block2::RcBlock;
 use objc2::rc::Retained;
@@ -12,6 +14,7 @@ use super::tone::appearance_of;
 use super::HostView;
 use crate::{Question, Tone};
 
+pub use notice::Notice;
 pub use open_sheet::OpenSheet;
 
 const ESCAPE: &str = "\u{1b}";
@@ -23,25 +26,49 @@ pub fn ask_over(
     tone: Tone,
     answer: impl FnOnce(bool) + 'static,
 ) -> Option<OpenSheet> {
+    show_over(parent, |main| alert_asking(question, main), tone, answer)
+}
+
+#[must_use]
+pub fn tell_over(
+    parent: &HostView,
+    notice: &Notice,
+    tone: Tone,
+    answer: impl FnOnce(bool) + 'static,
+) -> Option<OpenSheet> {
+    show_over(parent, |main| alert_telling(notice, main), tone, answer)
+}
+
+fn show_over(
+    parent: &HostView,
+    alert: impl FnOnce(MainThreadMarker) -> Retained<NSAlert>,
+    tone: Tone,
+    answer: impl FnOnce(bool) + 'static,
+) -> Option<OpenSheet> {
     let (window, main) = parent.window().zip(MainThreadMarker::new())?;
-    let alert = alert_for(question, main);
-    let sheet = alert.window();
+    let alert = alert(main);
+    let open = OpenSheet {
+        parent: window.clone(),
+        sheet: alert.window(),
+        is_open: Rc::new(Cell::new(true)),
+    };
     objc2_app_kit::NSAppearanceCustomization::setAppearance(
-        &*sheet,
+        &*open.sheet,
         appearance_of(tone).as_deref(),
     );
-    sheet.setPreventsApplicationTerminationWhenModal(false);
-    let answer = Cell::new(Some(answer));
+    open.sheet.setPreventsApplicationTerminationWhenModal(false);
+    let (answer, is_open) = (Cell::new(Some(answer)), Rc::clone(&open.is_open));
     let ended = RcBlock::new(move |response: NSModalResponse| {
+        is_open.set(false);
         if let Some(answer) = answer.take() {
             answer(response == NSAlertFirstButtonReturn);
         }
     });
     alert.beginSheetModalForWindow_completionHandler(&window, Some(&ended));
-    Some(OpenSheet { window, sheet })
+    Some(open)
 }
 
-fn alert_for(
+fn alert_asking(
     question: &Question,
     main: MainThreadMarker,
 ) -> Retained<NSAlert> {
@@ -58,5 +85,16 @@ fn alert_for(
     }
     let cancel = alert.addButtonWithTitle(&NSString::from_str(&question.cancel));
     cancel.setKeyEquivalent(&NSString::from_str(ESCAPE));
+    alert
+}
+
+fn alert_telling(
+    notice: &Notice,
+    main: MainThreadMarker,
+) -> Retained<NSAlert> {
+    let alert = NSAlert::new(main);
+    alert.setMessageText(&NSString::from_str(&notice.line));
+    alert.setAlertStyle(NSAlertStyle::Warning);
+    alert.addButtonWithTitle(&NSString::from_str(&notice.agree));
     alert
 }

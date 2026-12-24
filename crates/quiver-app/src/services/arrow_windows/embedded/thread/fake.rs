@@ -30,6 +30,8 @@ fn name_of(job: &PageJob) -> String {
         PageJob::Destroy(id) => format!("destroy {id}"),
         PageJob::Wear(look) => format!("wear {look:?}"),
         PageJob::Rescale(_, scale) => format!("rescale {scale}"),
+        PageJob::SaveTo(id, download, _) => format!("save {download} of {id}"),
+        PageJob::EndAll => "end all".to_owned(),
         #[cfg(target_os = "linux")]
         PageJob::Settle(_) => "settle".to_owned(),
     }

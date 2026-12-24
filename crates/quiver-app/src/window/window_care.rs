@@ -2,6 +2,7 @@ use std::rc::Rc;
 
 use gpui::{Context, Subscription, Window};
 use quiver_platform::placement::SavedWindow;
+use quiver_platform::presence::Comeback;
 use quiver_ui::{ActiveQuiver as _, QuiverTheme};
 
 use super::blur::blur_behind;
@@ -12,7 +13,7 @@ use crate::services::tone_of;
 pub(super) struct WindowCare {
     memory: WindowMemory,
     place: Option<SavedWindow>,
-    _watching: [Subscription; 2],
+    _watching: [Subscription; 3],
 }
 
 impl WindowCare {
@@ -26,16 +27,22 @@ impl WindowCare {
             memory,
             backing,
             pages,
-            on_shown,
+            on_comeback,
             ..
         } = plan;
         let mut tone = tone_of(cx.quiver().mode);
         blur_behind(window, backing, tone);
         let mut scale = window.scale_factor();
+        let on_focus = on_comeback.clone();
+        let focused = cx.observe_window_activation(window, move |_, window, _| {
+            if window.is_window_active() {
+                on_focus(Comeback::Focused);
+            }
+        });
         let moved = cx.observe_window_bounds(window, move |care, window, cx| {
             let origin = standing.origin(window);
             care.place = after(care.place.take(), origin, window, cx);
-            on_shown();
+            on_comeback(Comeback::InSight);
             if scale == window.scale_factor() {
                 return;
             }
@@ -55,7 +62,7 @@ impl WindowCare {
         Self {
             place: memory.read(),
             memory,
-            _watching: [moved, recoloured],
+            _watching: [focused, moved, recoloured],
         }
     }
 
@@ -68,7 +75,7 @@ impl WindowCare {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
     use std::sync::Arc;
 
     use gpui::{
@@ -105,7 +112,7 @@ mod tests {
             memory: memory.clone(),
             backing: Backing::Opaque,
             pages: None,
-            on_shown: Rc::new(|| {}),
+            on_comeback: Rc::new(|_| {}),
         }
     }
 
@@ -133,13 +140,14 @@ mod tests {
     }
 
     #[gpui::test]
-    fn every_change_of_focus_or_size_says_so_once(cx: &mut TestAppContext) {
+    fn every_change_of_focus_or_size_is_told_and_a_new_focus_by_its_name(cx: &mut TestAppContext) {
+        use Comeback::{Focused, InSight};
         cx.update(|cx| wear(cx, Mode::Light));
         let memory = WindowMemory::of_main(Arc::new(InMemoryKeyValueStore::default()));
-        let times = Rc::new(Cell::new(0));
-        let shown = times.clone();
+        let told = Rc::new(RefCell::new(Vec::new()));
+        let telling = told.clone();
         let plan = WindowPlan {
-            on_shown: Rc::new(move || shown.set(shown.get() + 1)),
+            on_comeback: Rc::new(move |comeback| telling.borrow_mut().push(comeback)),
             ..plan_with(&memory)
         };
         let other = cx.add_window(|_, _| Empty);
@@ -150,19 +158,21 @@ mod tests {
             })
             .unwrap();
         cx.run_until_parked();
-        let mut counts = Vec::new();
-        for forward in [window, other, window] {
+        for (forward, wanted) in [
+            (window, [Focused, InSight].as_slice()),
+            (other, &[InSight]),
+            (window, &[Focused, InSight]),
+        ] {
             forward
                 .update(cx, |_, window, _| window.activate_window())
                 .unwrap();
             cx.run_until_parked();
-            counts.push(times.get());
+            assert_eq!(told.take(), wanted);
         }
-        assert_eq!(counts, [1, 2, 3]);
 
         let visual = VisualTestContext::from_window(window.into(), cx);
         visual.simulate_resize(size(px(1000.0), px(700.0)));
-        assert_eq!(times.get(), 4);
+        assert_eq!(told.take(), [InSight]);
     }
 
     #[gpui::test]

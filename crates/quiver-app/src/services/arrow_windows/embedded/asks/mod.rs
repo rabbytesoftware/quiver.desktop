@@ -1,6 +1,8 @@
 mod page_ask;
+#[cfg(any(test, not(target_os = "macos")))]
+mod pressing;
 
-use gpui::{AnyWindowHandle, App, Keystroke};
+use gpui::App;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 pub(super) use page_ask::PageAsk;
@@ -25,23 +27,9 @@ fn grant(
 ) {
     match ask {
         PageAsk::OpenLink(link) => cx.open_url(&link),
-        PageAsk::Press(window, chord) => press(window, chord, cx),
+        #[cfg(any(test, not(target_os = "macos")))]
+        PageAsk::Press(window, chord) => pressing::press(window, chord, cx),
     }
-}
-
-fn press(
-    window: AnyWindowHandle,
-    chord: &str,
-    cx: &mut App,
-) {
-    let Ok(keystroke) = Keystroke::parse(chord) else {
-        return;
-    };
-    window
-        .update(cx, |_, window, cx| {
-            window.dispatch_keystroke(keystroke, cx);
-        })
-        .ok();
 }
 
 #[cfg(test)]

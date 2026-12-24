@@ -9,6 +9,7 @@ use quiver_theme::gradient::Backing;
 use quiver_theme::Tokens;
 use quiver_ui::{install, QuiverTheme};
 
+use super::closing::quitting::LONGEST_WAIT_FOR_PAGES;
 use super::closing::{close_all_but, forget_closed, quitting, remember_all};
 use super::{open_window, page_look, quit_soon, WindowMemory, WindowPlan, MAIN_HEADER};
 use crate::model::app_model;
@@ -38,12 +39,15 @@ pub fn open_main_window(
         memory: WindowMemory::of_main(services.key_value.clone()),
         backing,
         pages: services.pages.clone(),
-        on_shown: services.on_shown(),
+        on_comeback: services.on_comeback(),
     };
     let opened = open_window(
         plan,
         cx,
-        |_, cx| close_the_others(cx),
+        |_, cx| {
+            close_the_others(cx);
+            None
+        },
         |window, cx| cx.new(|cx| AppShell::new(app, window, cx)),
     );
     let main = match opened {
@@ -59,12 +63,12 @@ pub fn open_main_window(
     Some(main)
 }
 
-pub fn bring_main_forward(cx: &mut App) {
+pub fn bring_main_forward(cx: &mut App) -> bool {
     let Some(&MainWindow(main)) = cx.try_global::<MainWindow>() else {
-        return;
+        return false;
     };
     main.update(cx, |_, window, _| window.activate_window())
-        .ok();
+        .is_ok()
 }
 
 fn dress(
@@ -97,7 +101,18 @@ fn end_with(
         remember_all(cx);
         close_the_others(cx);
         services.shutdown();
+        end_pages(&services);
     });
+}
+
+fn end_pages(services: &AppServices) {
+    let Some(pages) = &services.pages else {
+        return;
+    };
+    pages.end_all();
+    if let Some(gone) = pages.all_gone_and_their_files_done() {
+        quitting::wait_for_pages(gone, LONGEST_WAIT_FOR_PAGES, services.handle());
+    }
 }
 
 fn close_the_others(cx: &mut App) {
@@ -129,11 +144,15 @@ mod tests {
         arrow
             .update(cx, |_, window, _| window.activate_window())
             .unwrap();
-        cx.update(bring_main_forward);
+        assert!(!cx.update(bring_main_forward));
         assert!(cx.update(|cx| cx.active_window()) == Some(arrow));
 
         cx.update(|cx| cx.set_global(MainWindow(main)));
-        cx.update(bring_main_forward);
+        assert!(cx.update(bring_main_forward));
         assert!(cx.update(|cx| cx.active_window()) == Some(main));
+
+        main.update(cx, |_, window, _| window.remove_window())
+            .unwrap();
+        assert!(!cx.update(bring_main_forward));
     }
 }

@@ -78,7 +78,7 @@ impl AppShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.keyboard(window, cx) == KeyboardPlace::InSidebar {
+        if self.keyboard_place(window, cx) == KeyboardPlace::InSidebar {
             window.blur();
         }
         self.app.update(cx, |app, cx| app.page_touched(cx));

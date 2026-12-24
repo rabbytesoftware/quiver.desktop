@@ -6,8 +6,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{Entity, TestAppContext, VisualTestContext};
-use gpui_component::Root;
+use gpui::{Entity, TestAppContext, VisualTestContext, WindowOptions};
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
 
@@ -15,6 +14,8 @@ use self::asking::Asking;
 use self::first_line::FirstLine;
 use self::lower::Lower;
 use super::*;
+use crate::surfaces::alerts::open_alert::OpenAlert;
+use crate::surfaces::alerts::open_alerts::{end_alert, keep_alert};
 use crate::{install_menu, InputState};
 
 const PAGE: usize = 0;
@@ -31,20 +32,24 @@ fn install(cx: &mut TestAppContext) {
 fn asking(cx: &mut TestAppContext) -> (Entity<Asking>, &mut VisualTestContext) {
     let slot = Rc::new(RefCell::new(None));
     let built = slot.clone();
-    let (_, cx) = cx.add_window_view(move |window, cx| {
-        let fields = [(); 4].map(|()| Some(cx.new(|cx| InputState::new(window, cx))));
-        let on_the_page = fields[PAGE].clone().unwrap();
-        on_the_page.update(cx, |field, cx| field.focus(window, cx));
-        let asking = cx.new(|_| Asking {
-            fields,
-            lower: Lower::Closed,
-            begins_at: None,
-            is_upper_open: false,
-            heard: Vec::new(),
-        });
-        built.replace(Some(asking.clone()));
-        Root::new(asking, window, cx)
+    let window = cx.update(|cx| {
+        let root = move |window: &mut Window, cx: &mut App| {
+            let fields = [(); 4].map(|()| Some(cx.new(|cx| InputState::new(window, cx))));
+            let on_the_page = fields[PAGE].clone().unwrap();
+            on_the_page.update(cx, |field, cx| field.focus(window, cx));
+            let asking = cx.new(|_| Asking {
+                fields,
+                lower: Lower::Closed,
+                begins_at: None,
+                is_upper_open: false,
+                heard: Vec::new(),
+            });
+            built.replace(Some(asking.clone()));
+            crate::window_root(asking, window, cx)
+        };
+        cx.open_window(WindowOptions::default(), root).unwrap()
     });
+    let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
     let asking = slot.take().unwrap();
     cx.run_until_parked();
     (asking, cx)
@@ -257,4 +262,55 @@ fn each_window_has_its_own_dialogs(cx: &mut TestAppContext) {
     assert_eq!(known(two), 1);
     two.simulate_input("ab");
     assert_eq!(typed(&second, two), ["", "ab", "", ""]);
+}
+
+#[gpui::test]
+fn no_field_has_the_keyboard_behind_an_alert_and_the_top_one_has_it_afterwards(
+    cx: &mut TestAppContext
+) {
+    install(cx);
+    let (asking, cx) = asking(cx);
+    change(&asking, cx, |asking| asking.lower = Lower::Open);
+    cx.simulate_keystrokes("tab");
+    let focused = |cx: &mut VisualTestContext| {
+        settle(cx);
+        cx.update(|window, cx| window.focused(cx))
+    };
+    let field = |index: usize, cx: &mut VisualTestContext| {
+        asking.update(cx, |asking, cx| asking.focus_of(index, cx))
+    };
+    let window = cx.update(|window, _| window.window_handle().window_id());
+    for (is_upper_open, expected) in [(false, LOWER[1]), (true, UPPER)] {
+        cx.update(|_, cx| keep_alert(window, OpenAlert::default(), cx));
+        change(&asking, cx, |asking| asking.is_upper_open = is_upper_open);
+        assert_eq!(focused(cx), None);
+
+        cx.update(|_, cx| end_alert(window, cx));
+        let expected = field(expected, cx);
+        assert_eq!(focused(cx), expected);
+    }
+}
+
+#[gpui::test]
+fn a_dialog_that_opens_behind_a_question_gives_the_keyboard_back_to_the_page(
+    cx: &mut TestAppContext
+) {
+    install(cx);
+    let (asking, cx) = asking(cx);
+    let window = cx.update(|window, _| window.window_handle().window_id());
+    cx.simulate_input("ab");
+    cx.update(|_, cx| keep_alert(window, OpenAlert::default(), cx));
+    settle(cx);
+    change(&asking, cx, |asking| asking.lower = Lower::Open);
+    cx.simulate_input("cd");
+    assert!(cx.update(|window, cx| window.focused(cx).is_none()));
+    assert_eq!(typed(&asking, cx), ["ab", "", "", ""]);
+
+    cx.update(|_, cx| end_alert(window, cx));
+    settle(cx);
+    cx.simulate_input("ef");
+    assert_eq!(typed(&asking, cx), ["ab", "ef", "", ""]);
+    change(&asking, cx, |asking| asking.lower = Lower::Closed);
+    cx.simulate_input("gh");
+    assert_eq!(typed(&asking, cx), ["abgh", "ef", "", ""]);
 }

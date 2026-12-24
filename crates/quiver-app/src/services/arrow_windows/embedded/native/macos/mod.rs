@@ -1,5 +1,6 @@
+mod downloads;
+
 use std::cell::Cell;
-use std::time::Instant;
 
 use quiver_platform::macos::{HostView, LoadWatch, PageHolder, PageUi, Watching, WatchingUi};
 use quiver_platform::placement::Frame;
@@ -8,14 +9,15 @@ use wry::{WebView, WebViewBuilder, WebViewExtMacOS as _};
 use crate::services::arrow_windows::embedded::page::curtain::Curtain;
 use crate::services::arrow_windows::embedded::page::frame::PageFrame;
 use crate::services::arrow_windows::embedded::page::look::PageLook;
-use crate::services::arrow_windows::embedded::page::PageGate;
+use crate::services::arrow_windows::embedded::page::{DownloadDesk, PageGate};
 use crate::services::arrow_windows::embedded::parent::ParentHandle;
+use downloads::Downloads;
 
 pub(in super::super) struct NativePage {
     view: WebView,
     holder: PageHolder,
     curtain: Cell<Curtain>,
-    _load: Option<Watching>,
+    load: Option<Watching>,
     ui: Option<WatchingUi>,
 }
 
@@ -30,9 +32,7 @@ impl NativePage {
             .and_then(PageHolder::inside)
             .ok_or("the window has no view for a page")?;
         let listener = gate.clone();
-        let navigation = gate.clone();
         let view = builder
-            .with_navigation_handler(move |link| navigation.stays(link, Instant::now()))
             .with_ipc_handler(move |message| {
                 listener.hears(&message.uri().to_string(), message.into_body());
             })
@@ -50,7 +50,7 @@ impl NativePage {
             view,
             holder,
             curtain: Cell::default(),
-            _load: load,
+            load,
             ui,
         };
         page.wear(look);
@@ -59,6 +59,18 @@ impl NativePage {
 
     pub fn web(&self) -> &WebView {
         &self.view
+    }
+
+    pub fn hear_downloads(
+        &self,
+        desk: &DownloadDesk,
+    ) -> Result<(), String> {
+        let load = self
+            .load
+            .as_ref()
+            .ok_or("nobody says when a download begins")?;
+        load.tell_downloads_to(Downloads::at(desk.clone()));
+        Ok(())
     }
 
     pub fn place(

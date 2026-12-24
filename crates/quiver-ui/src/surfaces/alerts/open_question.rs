@@ -1,23 +1,36 @@
-use std::rc::Weak;
+use std::rc::{Rc, Weak};
 
-use gpui::App;
+use gpui::{App, WindowId};
 
-use crate::surfaces::alerts::installed_alert::installed_alert;
+use crate::surfaces::alerts::open_alerts::end_alert;
 
 #[derive(Clone)]
-pub struct OpenQuestion(pub(super) Weak<()>);
+pub struct OpenQuestion {
+    window: WindowId,
+    about: Weak<()>,
+}
 
 impl OpenQuestion {
+    pub(super) fn of(
+        window: WindowId,
+        about: &Rc<()>,
+    ) -> Self {
+        Self {
+            window,
+            about: Rc::downgrade(about),
+        }
+    }
+
     pub fn is_open(&self) -> bool {
-        self.0.strong_count() > 0
+        self.about.strong_count() > 0
     }
 
     pub fn withdraw(
         &self,
-        cx: &App,
+        cx: &mut App,
     ) {
-        if let Some(alert) = installed_alert(cx).filter(|_| self.is_open()) {
-            alert.withdraw();
+        if self.is_open() {
+            end_alert(self.window, cx);
         }
     }
 }

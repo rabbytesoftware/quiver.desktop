@@ -4,7 +4,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use http::{Request, Response};
 
-use super::hints::Hints;
+use super::latest_hints::LatestHints;
 use super::status_keeper::StatusKeeper;
 use crate::transport::{StreamResponse, Transport, WsStream};
 use crate::types::CoreStatus;
@@ -13,7 +13,7 @@ use crate::Result;
 pub(super) struct WatchedTransport {
     pub inner: Arc<dyn Transport>,
     pub keeper: Arc<StatusKeeper>,
-    pub hints: Arc<Hints>,
+    pub hints: Arc<LatestHints>,
 }
 
 impl WatchedTransport {
@@ -23,7 +23,7 @@ impl WatchedTransport {
     ) -> Result<T> {
         let was_ready = self.keeper.status() == CoreStatus::Ready;
         if was_ready != answer.is_ok() {
-            self.hints.doubt();
+            self.hints.get().doubt();
         }
         answer
     }
@@ -75,7 +75,7 @@ mod tests {
     }
 
     fn has_doubt(watched: &WatchedTransport) -> bool {
-        watched.hints.come().now_or_never().is_some()
+        watched.hints.get().come().now_or_never().is_some()
     }
 
     #[tokio::test]
@@ -101,5 +101,13 @@ mod tests {
         assert!(ready.open_ws("/v0/ws").await.is_err() && has_doubt(&ready));
         let lost = over(CoreStatus::Disconnected, &[]);
         assert!(lost.open_ws("/v0/ws").await.is_err() && !has_doubt(&lost));
+    }
+
+    #[tokio::test]
+    async fn a_transport_from_before_a_switch_still_gives_hints_to_the_watch_of_now() {
+        let ready = over(CoreStatus::Ready, &[false]);
+        ready.hints.renew();
+        assert!(ready.request(Request::new(Vec::new())).await.is_err());
+        assert!(has_doubt(&ready));
     }
 }

@@ -16,6 +16,7 @@ use from_page::FromPage;
 use relaying::Relaying;
 use socket::Socket;
 use to_socket::ToSocket;
+
 pub struct WsSession {
     host: String,
     hosts: Arc<ArrowHosts>,
@@ -51,6 +52,7 @@ impl WsSession {
             sockets: HashMap::new(),
         }
     }
+
     pub fn handle(
         &mut self,
         body: &str,
@@ -119,19 +121,30 @@ async fn run_socket(
 mod tests {
     use std::sync::Mutex;
 
+    use tokio::sync::Notify;
+
     use super::*;
     use crate::message::{ArrowRequest, ArrowResponse};
     use crate::upstream::WsRelay;
     use crate::{Error, Result};
     use async_trait::async_trait;
+
     #[derive(Default)]
     struct Echo {
         opened: Mutex<Vec<String>>,
+        one_is_gone: Arc<Notify>,
     }
 
     struct EchoSocket {
+        is_gone: Arc<Notify>,
         queue: std::collections::VecDeque<String>,
-        wake: Option<tokio::sync::Notify>,
+        wake: Option<Notify>,
+    }
+
+    impl Drop for EchoSocket {
+        fn drop(&mut self) {
+            self.is_gone.notify_one();
+        }
     }
 
     #[async_trait]
@@ -174,15 +187,16 @@ mod tests {
             }
             self.opened.lock().unwrap().push(path.to_owned());
             Ok(Box::new(EchoSocket {
+                is_gone: Arc::clone(&self.one_is_gone),
                 queue: Default::default(),
-                wake: Some(tokio::sync::Notify::new()),
+                wake: Some(Notify::new()),
             }))
         }
     }
 
     fn session() -> (WsSession, UnboundedReceiver<String>, Arc<Echo>, String) {
         let hosts = Arc::new(ArrowHosts::new());
-        let host = hosts.register("github.com/user/chat");
+        let host = hosts.register("local", "github.com/user/chat");
         let upstream = Arc::new(Echo::default());
         let (out, rx) = unbounded_channel();
         let session = WsSession::new(host.clone(), hosts, upstream.clone(), out);
@@ -242,14 +256,14 @@ mod tests {
 
     #[tokio::test]
     async fn a_new_document_drops_the_sockets_of_the_old_one_and_noise_is_ignored() {
-        let (mut s, mut rx, _, _) = session();
+        let (mut s, mut rx, upstream, _) = session();
         s.handle("not json");
         s.handle(r#"{"type":"something-else"}"#);
         s.handle(r#"{"type":"ws-open","id":"o","path":"/ws"}"#);
         assert_eq!(next(&mut rx).await["type"], "ws-open");
         s.handle(r#"{"type":"hello"}"#);
         s.handle(r#"{"type":"ws-send","id":"o","data":"late"}"#);
-        tokio::task::yield_now().await;
-        assert!(rx.try_recv().is_err(), "a dropped socket says nothing more");
+        upstream.one_is_gone.notified().await;
+        assert!(rx.try_recv().is_err());
     }
 }

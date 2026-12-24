@@ -73,11 +73,7 @@ async fn a_ready_superseded_by_starting_while_connections_were_in_flight_is_drop
     rig.wait_status(ConnectionStatus::Starting).await;
     parked.answer().await;
     assert_eq!(rig.status.status(), ConnectionStatus::Starting);
-    assert_eq!(
-        rig.api.open_count("/v0/runtime"),
-        1,
-        "only the boot adoption's stream was ever opened"
-    );
+    assert_eq!(rig.api.open_count("/v0/runtime"), 1);
 }
 
 #[tokio::test]

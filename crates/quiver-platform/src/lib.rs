@@ -6,6 +6,7 @@ mod dialog_words;
 pub mod downloads;
 mod error;
 pub mod fdlimit;
+pub mod instance;
 pub mod links;
 #[cfg(target_os = "linux")]
 pub mod linux;

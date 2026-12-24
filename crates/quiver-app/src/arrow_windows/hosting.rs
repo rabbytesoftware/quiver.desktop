@@ -4,7 +4,7 @@ use quiver_state::arrow_details::banner::Action;
 use quiver_state::i18n::en::arrowapp;
 use quiver_state::i18n::Params;
 use quiver_state::observable::Store;
-use quiver_ui::ToastKind;
+use quiver_ui::{AlertNotice, ToastKind};
 
 use super::window_header::WindowHeader;
 use super::OwnWindows;
@@ -71,11 +71,13 @@ fn open(
     arrow: &str,
     cx: &mut App,
 ) {
-    let title = app.read(cx).services.arrows.name_of(arrow);
+    let services = &app.read(cx).services;
+    let (host, title) = (services.host.id(), services.arrows.name_of(arrow));
     let (shown, failing) = (app.clone(), app.clone());
     let (named, failed) = (arrow.to_owned(), arrow.to_owned());
     OwnWindows::open(
         cx,
+        &host,
         arrow,
         &title,
         |_, cx| cx.new(|cx| WindowHeader::new(shown, named, cx)).into(),
@@ -96,6 +98,36 @@ fn window_failed(
         let line = model.translator.t_with(arrowapp::WINDOW_FAILED, &words);
         model.show_toast(ToastKind::Error, line, cx);
     });
+}
+
+pub(super) fn not_saved(
+    app: &Entity<AppModel>,
+    line: &str,
+    cx: &mut App,
+) {
+    app.update(cx, |model, cx| model.show_unsaved_file(line.to_owned(), cx));
+}
+
+pub(super) fn not_saved_notice(
+    app: &Entity<AppModel>,
+    line: &str,
+    cx: &App,
+) -> AlertNotice {
+    let agree = app.read(cx).translator.t(arrowapp::DIALOG_AGREE);
+    AlertNotice {
+        line: line.to_owned().into(),
+        agree: agree.into(),
+    }
+}
+
+pub(super) fn not_saved_line(
+    app: &Entity<AppModel>,
+    file: &str,
+    cx: &App,
+) -> String {
+    let translator = app.read(cx).translator;
+    let words = Params::new().with("name", file.to_owned());
+    translator.t_with(arrowapp::NOT_SAVED, &words)
 }
 
 pub(super) fn closed_by_person(

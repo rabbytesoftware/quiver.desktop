@@ -223,16 +223,15 @@ impl AppServices {
 
     pub fn watch_returns(&self) -> Option<Returns> {
         let manager = self.manager.clone();
-        let watched = self.presence.watch(move |comeback| match comeback {
-            Comeback::Awake => manager.computer_woke(),
-            Comeback::InSight => manager.window_shown(),
-        });
+        let watched = self
+            .presence
+            .watch(move |comeback| tell(&manager, comeback));
         watched.inspect_err(|error| log::warn!("{error}")).ok()
     }
 
-    pub fn on_shown(&self) -> Rc<dyn Fn()> {
+    pub fn on_comeback(&self) -> Rc<dyn Fn(Comeback)> {
         let manager = self.manager.clone();
-        Rc::new(move || manager.window_shown())
+        Rc::new(move |comeback| tell(&manager, comeback))
     }
 
     pub fn handle(&self) -> &Handle {
@@ -257,6 +256,17 @@ impl AppServices {
 
     pub fn shutdown(&self) {
         self.handle.block_on(self.shutdown_async());
+    }
+}
+
+fn tell(
+    manager: &ConnectionManager,
+    comeback: Comeback,
+) {
+    match comeback {
+        Comeback::Awake => manager.computer_woke(),
+        Comeback::InSight => manager.window_shown(),
+        Comeback::Focused => manager.window_focused(),
     }
 }
 

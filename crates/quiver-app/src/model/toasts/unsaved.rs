@@ -54,6 +54,7 @@ mod tests {
             let shown = app.read_with(cx, |app, _| app.toast());
             let line = "Library couldn't be saved";
             assert_eq!(shown, Some((ToastKind::Error, line.into())));
+            app.update(cx, |app, cx| app.toast_is_shown(cx));
             cx.executor().advance_clock(A_TOAST);
             cx.run_until_parked();
             assert_eq!(app.read_with(cx, |app, _| app.toast()), None);

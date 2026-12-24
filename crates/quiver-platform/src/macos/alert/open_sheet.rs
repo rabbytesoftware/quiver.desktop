@@ -1,18 +1,23 @@
-use objc2::rc::Retained;
-use objc2_app_kit::{NSAlertSecondButtonReturn, NSWindow};
+use std::cell::Cell;
+use std::rc::Rc;
 
-#[must_use]
+use objc2::rc::Retained;
+use objc2_app_kit::{NSModalResponseCancel, NSWindow};
+
+#[derive(Debug)]
 pub struct OpenSheet {
-    pub(super) window: Retained<NSWindow>,
+    pub(super) parent: Retained<NSWindow>,
     pub(super) sheet: Retained<NSWindow>,
+    pub(super) is_open: Rc<Cell<bool>>,
 }
 
 impl Drop for OpenSheet {
     fn drop(&mut self) {
-        let is_open = self.window.attachedSheet().as_ref() == Some(&self.sheet);
-        if is_open {
-            self.window
-                .endSheet_returnCode(&self.sheet, NSAlertSecondButtonReturn);
+        if !self.is_open.replace(false) {
+            return;
         }
+        self.parent
+            .endSheet_returnCode(&self.sheet, NSModalResponseCancel);
+        self.sheet.orderOut(None);
     }
 }

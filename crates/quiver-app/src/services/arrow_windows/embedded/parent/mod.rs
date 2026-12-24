@@ -1,16 +1,17 @@
-mod arrival;
 mod source;
-#[cfg(target_os = "linux")]
-mod x11_lookup;
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
-use gpui::{AnyWindowHandle, Window};
+use gpui::{AnyWindowHandle, App, Window};
 use raw_window_handle::{HandleError, HasWindowHandle, WindowHandle};
 
-pub(crate) use arrival::Arrival;
+#[cfg(target_os = "linux")]
+use source::xlib;
 use source::Source;
+
+#[cfg(target_os = "linux")]
+use crate::services::X11Windows;
 
 #[derive(Clone)]
 pub struct ParentHandle {
@@ -41,14 +42,29 @@ impl PartialEq for ParentHandle {
 impl Eq for ParentHandle {}
 
 impl ParentHandle {
+    #[cfg(target_os = "linux")]
+    pub(crate) fn of(
+        window: &Window,
+        cx: &App,
+    ) -> Option<Self> {
+        let id = X11Windows::of(window.window_handle().window_id(), cx)?;
+        Some(Self::new(Source::Known(xlib(id)), window))
+    }
+
     #[cfg(target_os = "macos")]
-    pub(crate) fn of(window: &Window) -> Option<Self> {
+    pub(crate) fn of(
+        window: &Window,
+        _: &App,
+    ) -> Option<Self> {
         let view = quiver_platform::macos::KeptView::of(window)?;
         Some(Self::new(Source::View(view), window))
     }
 
     #[cfg(windows)]
-    pub(crate) fn of(window: &Window) -> Option<Self> {
+    pub(crate) fn of(
+        window: &Window,
+        _: &App,
+    ) -> Option<Self> {
         let raw = HasWindowHandle::window_handle(window).ok()?.as_raw();
         Some(Self::new(Source::Known(raw), window))
     }

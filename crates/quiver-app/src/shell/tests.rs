@@ -1,13 +1,16 @@
+use std::time::Duration;
+
 use gpui::prelude::*;
 use gpui::{
     px, size, Bounds, Context, Entity, Pixels, SharedString, TestAppContext, VisualTestContext,
     Window,
 };
 use quiver_state::settings::SettingsTab;
-use quiver_ui::{Dialog, ToastKind};
+use quiver_ui::{tell_in_alert, AlertNotice, AlertSight, Dialog, ToastKind};
 
 use super::testing::{open, place_around_the_window, press, tap};
 use crate::model::{AppModel, Route};
+use crate::views::alert_in_hand::AlertInHand;
 
 #[gpui::test]
 async fn each_button_of_the_header_and_the_footer_does_its_work(cx: &mut TestAppContext) {
@@ -58,6 +61,26 @@ fn place(
 ) -> Bounds<Pixels> {
     cx.debug_bounds(Box::leak(selector.into_boxed_str()))
         .unwrap()
+}
+
+#[gpui::test]
+async fn a_toast_waits_until_the_window_is_the_active_one(cx: &mut TestAppContext) {
+    const A_TOAST: Duration = Duration::from_millis(2600);
+    let (app, cx) = open(cx).await;
+    app.update(cx, |app, cx| app.show_toast(ToastKind::Error, "unseen", cx));
+    let after_its_time = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.executor().advance_clock(A_TOAST);
+        cx.run_until_parked();
+        app.read_with(cx, |app, _| app.toast())
+    };
+    let unseen = Some((ToastKind::Error, "unseen".into()));
+    assert_eq!(after_its_time(cx), unseen);
+    cx.update(|window, _| window.activate_window());
+    cx.deactivate_window();
+    assert_eq!(after_its_time(cx), unseen);
+    cx.update(|window, _| window.activate_window());
+    assert_eq!(after_its_time(cx), None);
 }
 
 #[gpui::test]
@@ -243,4 +266,47 @@ fn reach_the_x(cx: &mut VisualTestContext) {
         window.focus_prev();
     });
     cx.run_until_parked();
+}
+
+fn tell(cx: &mut VisualTestContext) {
+    let notice = AlertNotice {
+        line: "not saved a.txt".into(),
+        agree: "OK".into(),
+    };
+    cx.update(|window, cx| tell_in_alert(notice, |_, _, _| {}, window, cx));
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+async fn the_x_of_a_toast_that_had_the_keyboard_gives_it_back_after_an_alert_too(
+    cx: &mut TestAppContext
+) {
+    for goes_during_the_alert in [false, true] {
+        let (app, cx) = open(cx).await;
+        let alert = cx.update(|window, cx| {
+            window.activate_window();
+            AlertInHand::install(cx)
+        });
+        press("sidebar.search", cx);
+        let focused = |cx: &mut VisualTestContext| cx.update(|window, cx| window.focused(cx));
+        let before = focused(cx);
+        app.update(cx, |app, cx| app.pin_toast(ToastKind::Error, "stays", cx));
+        cx.run_until_parked();
+        reach_the_x(cx);
+        let the_x = focused(cx);
+        tell(cx);
+        assert_eq!(focused(cx), None);
+        if goes_during_the_alert {
+            app.update(cx, AppModel::close_pinned_toast);
+            cx.run_until_parked();
+        }
+        alert.sight(AlertSight::Seen, cx);
+        if !goes_during_the_alert {
+            assert_eq!(focused(cx), the_x);
+            tap("enter", cx);
+        }
+        assert_eq!(told(&app, cx), None);
+        assert!(before.is_some());
+        assert_eq!(focused(cx), before, "{goes_during_the_alert}");
+    }
 }

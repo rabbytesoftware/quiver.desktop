@@ -66,7 +66,8 @@ it was removed. Arrow apps now render in a wry **child webview** placed over the
   `QUIVER_RELEASE_ASSET_URL`/`QUIVER_RELEASE_CHECKSUM` and the UI drives them over the Core API
   (`quiver-state::arrow_details`, `settings`). Fetching the sidecar Core binary and resolving
   `core-version.local`/channels happen at BUILD time (`scripts/*.mjs`, Makefile); `xtask` takes that over.
-- No deep links, tray, single-instance or window-state persistence exist in the Tauri app: none ported.
+- No deep links, tray, single-instance or window-state persistence exist in the Tauri app: none ported. Later built:
+  the place of a window, and one Quiver for each data folder (2026-12-24).
 - New crate `quiver-e2e` (bridge protocol/server/client/MCP/scenarios) is outside the prescribed layout:
   the bridge's wire types must be shared by the app (feature `e2e-bridge`) and the test driver.
 
@@ -301,9 +302,9 @@ Supersedes 2026-11-10. From the RFC of the new look:
 
 - wry's background colour does nothing on macOS, and a web view is white until it draws. The page lies hidden in a
   view painted with the window's colour. wry reports the start and the end of a load but no failure, so `LoadWatch`
-  stands in front of wry's navigation delegate, passes everything on, and hears failures and a dead web process as
-  well. A limit of 3 seconds covers a load that never ends. On Windows and Linux there is no limit: the web view has
-  the window's colour and is never hidden, and to end the wait would only turn a slow page white.
+  stands in front of wry's navigation delegate, passes on everything but downloads, and hears failures and a dead web
+  process as well. A limit of 3 seconds covers a load that never ends. On Windows and Linux there is no limit: the web
+  view has the window's colour and is never hidden, and to end the wait would only turn a slow page white.
 - `blob:` and `data:` pages are refused: they aren't the arrow's own address, and no arrow is known to need them. The
   RFC allowed them and follows this ruling from draft 22 on.
 - On Windows and Linux Quiver listens for a page's messages itself instead of through wry's `ipc_handler`. wry reads
@@ -332,6 +333,8 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - `macos/load/load_watch.rs`, `page_ui/mod.rs`: wry's delegate is retained as long as ours. The web view holds its delegate
   weakly, so the page keeps ours. The methods have the signatures WebKit declares, and WebKit calls them on the main
   thread. The text a `prompt` answers with outlives the call that hands it over.
+- `macos/page_saving/`: a download holds its delegate weakly, and `LoadWatch` keeps ours as long as the page. WebKit asks
+  for a place once and wants one answer. `PlaceAnswer` gives it once, and answers no when it is dropped.
 - `macos/quitting.rs`: the class is the one of the live delegate, asked on the main thread. `class_addMethod` adds and
   never replaces, so a GPUI that brings the method itself keeps its own, and Quiver says so in the log. The function has
   the signature AppKit declares for `applicationShouldTerminate:`, and `Q@:@` is its encoding on 64-bit systems.
@@ -345,15 +348,28 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - `windows/task_dialog.rs`: the texts, the buttons and the place for the answer outlive the call, which returns only
   when the dialog has closed. The window may have gone by then, and the call says so.
 - `embedded/parent/source.rs`: a raw handle is sent between threads as a number and used on the page thread only. On
-  Linux its page is gone before its window: closing waits up to a second for that. On macOS and Windows the page may
-  go after its window, because closing only queues that. On macOS `KeptView` keeps the view alive until then. On
-  Windows the system destroys a child window with its parent, and what wry then does with the old handle fails and is
-  ignored.
-- `embedded/parent/x11_lookup.rs`: the connection is opened, used and closed by one `Server`, and each list the X server
-  returns is copied and freed at once.
-- `embedded/native/windows.rs`: the calls are WebView2's own COM methods on the thread that made the web view, with
+  Linux its page is gone before its window: the window is hidden at once and removed when the page is told gone. On
+  macOS and Windows the page may go after its window, because closing only queues that. On macOS `KeptView` keeps the
+  view alive until then. On Windows the system destroys a child window with its parent, and what wry then does with the
+  old handle fails and is ignored.
+- GDK ends the process at an X error nobody expects. When a page closed, GTK's last requests could still lie in its
+  buffer when the window was destroyed, and the X server refused them. So Quiver ended now and then with an arrow's
+  window. A page is told gone after GTK's thread has done what was queued before at the same priority or a higher one,
+  and the X server has answered what GTK asked until then. Work of a lower priority may still come later. For that, and
+  for whatever else X refuses, an error trap stays on GTK's display: such an error is a line in the log.
+- When a window closes, Quiver's own thread doesn't wait for GTK's. A GTK thread that hangs leaves a hidden window
+  behind and nothing else.
+- Quitting waits at most 3 seconds for the pages and their files, says so in the log when they aren't done by then,
+  and ends. That happens in the clean-up at the end (`clean_up_first`), after the windows are gone. A task can't do
+  it: on Linux and Windows GPUI ends its loop with the last window, and no task goes on after that. For the same
+  reason the pages of macOS and Windows end there directly and not through their queue.
+- `embedded/native/windows/`: the calls are WebView2's own COM methods on the thread that made the web view, with
   pointers to live local values. The texts they return are the caller's to free, and `take_pwstr` copies and frees
   each once. `GetKeyState` has no precondition.
+- `embedded/native/windows/downloads.rs`: WebView2 is asked to wait (`GetDeferral`), and the deferral is completed in
+  a later job of the same thread, when the files thread has found a place. The arguments, the download and the
+  deferral are counted references, which that job holds. It runs once: with the place, or with a refusal when the page
+  goes first.
 - `services/native_menu/`: the window handle is the one the click came from, and that window is open while its menu is.
 
 ## 2026-12-24 — A page's dialogs, links and redirects can't hold Quiver
@@ -386,14 +402,69 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - The released Quiver saves whatever a page offers, because wry allows every download. To refuse them all would have
   taken something away. Quiver keeps them, but only for the arrow's own files, one a second, so a page can't fill the
   folder in one go.
-- The name a page suggests is only a name. wry joins it to the folder, and an absolute one would replace the folder, so
-  Quiver keeps the last part of it, cleans that and joins it itself.
+- The name a page suggests is only a name. An absolute one would replace the folder, so Quiver keeps the last part of
+  it, cleans that and joins it to the folder itself.
+- A leading dot is taken off that name, so a page can't put a hidden file in Downloads: `.env` is saved as `env`.
+- WebKit gives the name as the page gave it. WebView2 numbers a name that is taken in Downloads before Quiver sees it,
+  so `a.txt` comes as `a (1).txt`. On Windows `page_downloads.rs` takes that number off and Quiver gives its own. The
+  lowest number that is free was given, so it is taken off only when the name without it and every lower number are
+  there. A page that means `a (1).txt` itself, while `a.txt` is there, gets the number in Quiver's place too: the two
+  can't be told apart.
 - A name counts as taken when a file or a link has it, or when a running download was given it. Capital letters don't
-  make a name different, because they don't on macOS and Windows.
-- wry gives no path for a finished download on macOS, and on Linux it says "failed" for every download after the first
-  that failed. So Quiver remembers the place it gave out, and a download counts as finished when its file is there.
-- On Linux a `blob:` download starts as a page load. wry's navigation handler can only allow or refuse one, so Quiver
-  answers WebKitGTK's `decide-policy` itself and turns a page's own `blob:` into a download.
+  make a name different, because they don't on macOS and Windows. A place is free only when the system says "not found".
+  Any other error refuses the download. When a download ends, well or badly, its name is free again. When somebody took
+  `a (1).txt` before that download ended, the file becomes `a (2).txt`.
+- On macOS and Linux a file is written as `<name>.part` beside its place and gets its name when it is whole. So what is
+  cut off, by a closed window, by an error or by a Quiver that is killed, never lies there under its final name. A
+  `.part` stays only after a Quiver that ended without closing its pages. The name is looked at again at the end, and
+  whoever took it meanwhile keeps it. WebView2 does the same by itself, so on Windows it is given the final name.
+- Which download ended is known by its file, not by its address: one `blob:` can be saved twice at once. WebKitGTK and
+  WebView2 name the file. WebKit on macOS names none, but gives the same object at the start and at the end, and
+  `native/macos/downloads.rs` keeps the file of each. So a refused download that comes back as a failed one is never
+  taken for another that runs.
+- A page that closes still says which files it couldn't save, so a closed window's messages are heard until the page
+  says that it is gone. That doesn't wait for a handler which wry may keep. What the engine breaks off because the page
+  closes isn't told.
+- Quiver answers each system's web view about downloads itself. wry looks for a free name on the disk on the thread
+  that draws and wants an answer at once. On Linux it says "failed" for every download after the first one that
+  failed, on macOS it names no file, and on Windows it hides WebView2's own window for downloads (`SetHandled(true)`).
+  When it is given no handler it allows every download. So its own is taken away first (`saving_nothing` in
+  `embedded/page/mod.rs`). On macOS wry only lets a link become a download when it has a handler, so there it has one
+  that refuses, and `LoadWatch` gives each download to Quiver's `PageSaving` before wry can.
+- A Downloads folder on a network that hangs must not hold up a window. So the files are looked at, reserved, renamed
+  and removed on a thread of their own (`FilesThread`), in the order it was asked for. `DownloadDesk` stands between
+  the page's thread and that one. WebKit, WebKitGTK (2.40 and later) and WebView2 all wait for an answer that comes
+  later. A page that goes refuses what still waits, and its half files are removed on that thread too. What ended
+  before the page closed still counts. Quitting waits for that thread too, within its 3 seconds.
+- A person sees a finished file in the system's own way: the Dock on macOS, WebView2's window on Windows, nothing on
+  Linux. A failure is told by the system's own alert on the arrow's window, with the name of the file, because that is
+  where the person looks. Several are told one after the other, and none that has a name twice at once. When the alert
+  can't be shown, a toast in the main window tells it. The alert ends with its window, on macOS before the window
+  closes, because GPUI closes a window without ending its sheet. Toasts then tell what nobody has answered yet, one by
+  one. What a person cancels in WebView2's window is no failure, and neither is what ends with its page.
+- The time of a toast runs only while the main window is the active one, and begins again when it comes back. A window
+  that is hidden draws nothing, and one that is covered may go on drawing, so drawing alone doesn't say that somebody
+  can see it.
+- At most five files wait to be told at a time, and at most five toasts for them. The rest is only logged, so a page
+  that asks for hundreds of files can't bury its window under alerts.
+- A second file within the second is refused and told in the same way. The same address or the same name again isn't
+  told but logged: that is a double click, and the file is being saved. Many pages make a new `blob:` for each click, so
+  the address alone doesn't say it. WebView2 numbers a name that a running download has, and that number is taken off
+  too, before whichever dot it stands. The price: of two different files with one name in one second, or of `a.txt` and
+  `a (1).txt`, the second is only logged.
+- WebView2 offers to resume a download that broke off. Quiver has told its failure and freed its name by then, so it
+  cancels it. One that the person paused stays paused.
+- There is no limit for the size, but a disk with less than 1 GB free counts as full. That is looked at when a download
+  begins. One that fills the disk later fails like any other.
+- Each saved file is marked as coming from the web: `com.apple.quarantine` on macOS, `Zone.Identifier` on Windows. It is
+  done file by file, because `LSFileQuarantineEnabled` would mark every file that Quiver writes. A disk that can't hold
+  the mark keeps the file without it, and that is logged.
+- Windows follows a `.lnk`, `.url`, `.scf`, `.local` or `.library-ms` as soon as somebody looks at its folder or starts a
+  program beside it. They get the ending `.download`, as browsers do. The whole path stays within 260 characters there,
+  and the name gives up its own letters for that, never its ending.
+- On Linux a `blob:` download starts as a page load, and WebKitGTK doesn't say whether the link asks for a download. When
+  the load is allowed, WebKitGTK makes a download of it if the link does. If not, it comes back with an answer to show,
+  and that is refused. So a link to a `blob:` without `download` does nothing, as on macOS.
 - Quiver could fetch a file from the arrow's own address itself where WebKit can't. That isn't built.
 
 ## 2026-12-24 — A remote Core that moved from http to https
@@ -499,13 +570,18 @@ Supersedes 2026-11-10. From the RFC of the new look:
   waits for nobody. `window_care.rs` also tells the watch when the bounds of a window are reported, which gpui does
   when it changes its size and when it gains or loses the focus: on Windows that is how one that was restored without the
   focus is noticed. While a window was seen all along, that costs no look.
+  While the connection isn't Ready, a window that gets the focus asks at once, also one that was in sight all along:
+  whoever comes back to Quiver wants to know.
 - The timer wakes at the next look that is due, not every few seconds, because each wake costs battery.
 - After the computer slept it looks at once. macOS sends a notification, Windows calls back
   (`RegisterSuspendResumeNotification`), and on Linux a `timerfd` is cancelled when the wall clock jumps against the
   running one, which waking does. Without that a look could be up to a minute late: on Linux, macOS and Windows 8 and
   later a timer doesn't count the time asleep. A clock that is set by hand on Linux costs one look too many.
 - What listens to the system belongs to `Returns`, held by `app::run`. When it goes, the observers, the thread and the
-  callback go with it.
+  callback go with it. On Windows a callback can still run while it is unregistered, so what it points at stays
+  for the whole program, and it finds nobody to tell any more.
+- Every turn of the keeper has hints of its own. A wake that came before a switch says nothing about the new connection
+  and pardons none of its misses. One that comes between Starting and the first look of the new watch still does.
 - Sleep is also seen as a gap: more time passed on the wall clock than the computer was awake for, or the timer rang 6
   seconds late. After sleep the first two misses don't count, so the network has about 6 seconds to come back. The third
   and the fourth do, so a Core that is gone shows Disconnected after about 9 seconds, plus the time the looks take. That
@@ -535,6 +611,47 @@ Supersedes 2026-11-10. From the RFC of the new look:
   that a stream ended: only then is the descriptor back, and a reconnect can't overtake it. Its reader ends without the
   peer, because a Core that hangs never closes its end. An entry is taken out only if its generation is still its own,
   because an id can be used again. A WebSocket over https goes through the TLS of the system, with its trust store.
+
+## 2026-12-24 — One Quiver for each data folder
+
+- Quiver keeps its settings and folders in memory and writes whole files. Two of them on one data folder would put each
+  other's old state back. So a second start brings the first one's window forward and ends with success, before it has
+  read or written anything there. That holds for a development build on the same folder too, and on macOS for one that
+  is forced with `open -n`.
+- What counts is the lock on `instance.lock` in the data folder (`File::try_lock` of the standard library). The system
+  frees it when a process ends, however it ends. The file stays and means nothing by itself, so nothing has to be
+  deleted after a crash.
+- The lock is taken in `main.rs` before anything opens a file there. When it can't be tried at all, on a file system
+  without locks or without the right to write, that isn't "another one is running": it is logged and Quiver starts.
+- The doorbell is how the second one reaches the first: a socket on macOS and Linux, a named pipe on Windows, named
+  after a hash of the folder. It knows one word, and that word can only bring the window forward. The answer comes after
+  the window did, so a Quiver that is ending, whose window is gone, gives none.
+- That hash is SHA-256, so `quiver-platform` uses `sha2`. The address has to be the same in two builds of Quiver, and
+  the standard library's hash may change with the version of Rust.
+- Without an answer the second one tries the lock and the bell again for 10 seconds. That covers the start after an
+  update of Quiver itself, while the old one is still ending: the new one gets the lock as soon as it is free. After 10
+  seconds it says that Quiver is already running and doesn't answer, and ends with a failure. On Windows that is a
+  message box, because an app without a console has no other place before it has a window. On macOS and Linux it is a
+  line on the error output, which only a terminal shows.
+- The socket lies in `XDG_RUNTIME_DIR`. Without one it lies in `quiver-<user id>` in the system's folder for temporary
+  files, made for this user alone. A folder there that belongs to somebody else, that others may enter or that is a link
+  isn't used. Then there is no bell, the log says why, and a second start ends with the message. Only the first Quiver
+  makes the folder.
+- Names of pipes are shared by the whole computer, so another user could take the name first. The first Quiver makes its
+  pipe only where nobody else has one of that name, and with rights for this user alone. When the name is taken it has no
+  bell, and that is logged. The second one asks which process is at the other end and whose it is, and believes an answer
+  only from its own user's. A first Quiver that was started as administrator is out of reach for one that wasn't, so the
+  second one ends with the message.
+- Windows lets a program come forward only if the one in front allows it. The second start is in front, so it gives the
+  right to the process at the other end of the pipe.
+- The demo takes no lock: it keeps nothing. The end-to-end tests have data folders of their own and run side by side.
+
+## 2026-12-24 — One origin for each arrow on each host
+
+The label of an arrow's page was a hash of the namespace alone. The same arrow on two hosts had one origin, and what its
+page kept in the browser's storage on one host was there on the other. The label is now a hash of the connection's id and
+the namespace, with a zero byte between them. Nothing is moved: what pages kept under the old label isn't found again. A
+remote that is removed and added anew has another id, so its arrows start with nothing kept.
 
 ## 2026-12-24 — When a download finished
 
@@ -745,6 +862,40 @@ for a window in the corner of the screen, and what the compositor makes of it is
 "Remove {name}?" is asked by the system: a sheet of the window on macOS, GTK's message dialog on Linux, the task dialog
 on Windows. The kit has the request and `ask_first`, the app installs `NativeAlert`, and tests install one that records.
 
+- GPUI 0.2.2 can't say which X11 window is its own: asking for the handle ends Quiver. So on Linux every window's X11 id
+  is looked up once when it opens: the newest of this process, by its number, that has the class GPUI's windows get.
+  `X11Windows` keeps it for the alerts and for an arrow's page. The lookup goes through `x11rb` and not Xlib, whose own
+  answer to a window that closes meanwhile is to end the process. A window whose id isn't found gets an alert that
+  doesn't lie over it.
+- A window asks one question at a time, and the question ends with its window, which means Cancel.
+- GTK's dialog doesn't keep clicks or keys from a window of GPUI, and openbox doesn't either: each click on Remove
+  opened one more alert. So `WindowShield` lays an invisible X11 window over the one behind the alert, an arrow's page
+  too, and it takes the clicks until the alert ends. `AlertGuard` stops every key press and release in a window that has
+  an alert, shortcuts too, and gives the focus back to the dialog when the window is activated. An arrow's page has a
+  window of its own, whose keys GPUI never hears, so a click on the shield gives the focus back too. macOS and Windows
+  do that themselves.
+- When a dialog comes up, it takes the keyboard only if its own window, or the page in it, has it. Else it is shown
+  without the focus (`set_focus_on_map`), so an alert about a download that failed in the background doesn't jump in
+  front of what the person types elsewhere. A plain `present` isn't enough: it sends no time, and openbox, xfwm4 and
+  Metacity then give the focus. xfwm4 gives it to every modal window, so such a dialog isn't modal. The shield keeps
+  its window from the person anyway. A window whose id isn't found can't be asked, so its dialog takes the keyboard.
+  The dialog gets the focus when its window is activated or the shield is clicked, but not from the wheel.
+- Text composed by an input method goes past GPUI's key events straight to the focused field. So nothing in a window
+  holds the focus while it has an alert. `kept_focus.rs` remembers where it was and returns it after the frame that
+  follows the answer, unless the answer moved it. Only then is it known whether the control is still there. If it
+  went, by the answer or while the alert was up, the nearest `TabPlace` that is left takes the focus, as after a
+  dialog. Dialogs inside the window take none until then, and one that opened behind the alert gives it back to where
+  it was before the alert. The X of a pinned toast and the peeking sidebar look away in the same time.
+- The Enter that answers a question must not press the button that asked it. On Linux a tap answers when the key is
+  let go, but one that is held answers after a quarter of a second, and Quiver's window would hear the rest: GPUI
+  doesn't tell a repeated press from a new one under X11. So `AnswerOnRelease` keeps the dialog until every key is let
+  go. On Windows the dialog ends when the key goes down. Quiver's window hears the release alone, or repeated presses
+  that say so (bit 30 of `WM_KEYDOWN`), and neither presses anything (`presses.rs`). macOS marks its repeated presses
+  too.
+- When the last alert of an arrow's window ends and that window is the active one, its page gets the keyboard back. The
+  activation alone doesn't do it: it may come while the alert is still there, as on Windows.
+- Each dialog of GTK has a `WindowGroup` of its own. In the group that all windows share, a modal one takes the clicks
+  and keys of every other arrow's page.
 - Escape, closing it and an alert that can't be shown all mean Cancel. Without an installed alert nothing goes ahead.
 - Return never goes ahead when something is lost. On Linux it means Cancel, and on macOS the button that removes has no
   key. On Windows it means Cancel too.
@@ -755,12 +906,10 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   there: two manifests in the app would not link.
 - A question that lists the extensions which go with an app is a dialog of Quiver's own, because the system's has no
   room for a list.
-- A question that has no point any more is withdrawn: `ask_first` gives an `OpenQuestion`, and withdrawing drops the task
-  that waits for the answer. The sheet on macOS and GTK's dialog close with it. The task dialog on
-  Windows stays, because Quiver has no way to it while it is open, and its answer does nothing.
-- One question is open at a time, in all of Quiver. On Linux the window behind GTK's dialog still takes clicks, so
-  `ask_first` drops a question while another one is open. The one that is open ends with its answer, or with the
-  window it belonged to.
+- A question that has no point any more is withdrawn: `ask_first` gives an `OpenQuestion`, and withdrawing ends the alert
+  that `OpenAlerts` keeps for its window. That closes the sheet on macOS and GTK's dialog, and on Windows
+  `QuestionEnd` presses Cancel in the task dialog, also when that comes up only afterwards. An answer that arrives later
+  belongs to no open question any more, so it neither goes ahead nor ends the alert that the window has by then.
 
 ## 2026-12-24 — A save whose arrow is gone
 

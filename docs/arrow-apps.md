@@ -55,7 +55,7 @@ an arrow's interface: the arrow's page there has its status, Stop and the rest. 
 
 The web view loads `arrow-app://<host>/`, where the host is `<hex>.localhost`. On Windows, wry rewrites that origin to `http://arrow-app.<hex>.localhost/`, and the app accepts both forms. The `.localhost` suffix is what keeps the Windows origin a secure context: a plain `http://arrow-app.<hex>` origin is not one, and pages there lose `crypto.randomUUID`, `crypto.subtle` and the clipboard API.
 
-1. Opening the window registers the arrow's namespace (`ArrowHosts`). The host is the first 32 lowercase hex characters of the SHA-256 of the namespace followed by `.localhost`, so it is DNS-safe and stable between launches. The bare hex label on its own does not resolve.
+1. Opening the window registers the arrow's namespace (`ArrowHosts`). The host is the first 32 lowercase hex characters of a SHA-256 followed by `.localhost`, so it is DNS-safe and stable between launches. The hash is made of the id of the connection and the namespace, so what a page keeps in the browser's storage for an arrow on one host isn't seen by the same arrow on another. The bare hex label on its own does not resolve.
 2. The page requests `arrow-app://<host>/some/path?q=1`. The handler of the `arrow-app` scheme looks the host up. Hosts nobody registered answer 404.
 3. The handler rewrites the request to `/v0/ui/<percent-encoded namespace>/some/path?q=1` and sends it through the active connection (local, SSH or whatever transport is selected). The namespace is encoded as a single path segment.
 4. The response comes back through the same transport and is hardened before it reaches the page.
@@ -117,8 +117,9 @@ An arrow's page is untrusted. Each page is a web view of its own, and nothing of
 - **A page saves only its own files.** That is a download from the arrow's own address or from a `blob:` the page made,
   one a second for each page. The file goes into Downloads under a free name (`a.txt`, then `a (1).txt`), never over
   another file, and Quiver never opens it. Signs that a system would read as a path, a device or a hidden file are
-  taken out of the name. macOS is told that the download finished, so the Dock's stack shows it. Everything else is
-  refused, with a line in the log. `PageDownloads` in `embedded/page/page_downloads.rs` decides.
+  taken out of the name. macOS is told that the download finished, so the Dock's stack shows it, and Windows shows
+  WebView2's own window for downloads. A file that can't be saved is told in an alert on the arrow's window. Everything
+  else is refused, with a line in the log. `PageDownloads` in `embedded/page/downloads/page_downloads.rs` decides.
 - **On macOS and Linux only a `blob:` can be saved.** Neither WKWebView nor WebKitGTK downloads from a custom scheme: the
   download fails before Quiver is asked. An answer sent as an attachment isn't saved there either. A page that wants to
   offer a file on every system fetches it and saves the `blob:`. WebView2 downloads from the arrow's own address too.

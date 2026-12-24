@@ -29,6 +29,8 @@ pub enum Error {
     Blur(String),
     #[error("the keyboard focus: {0}")]
     KeyboardFocus(String),
+    #[error("the X server: {0}")]
+    XServer(String),
     #[error("a question of the system: {0}")]
     Question(String),
     #[error("the window's place: {0}")]

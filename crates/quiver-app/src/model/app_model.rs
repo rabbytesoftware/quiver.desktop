@@ -25,7 +25,6 @@ use super::card_opening::Visit;
 use super::history::History;
 use super::modals::ModalStack;
 use super::route::Route;
-use super::toasts::PassingToast;
 use super::{feeds, first_launch, hosts, shell_state};
 use crate::bridge::follow_store;
 use crate::services::AppServices;
@@ -53,8 +52,10 @@ pub struct AppModel {
     pub landings: AwaitedLandings,
     pub removal_turns: Arc<Semaphore>,
     pub console_open: bool,
-    pub(super) passing_toast: Option<PassingToast>,
+    pub(super) passing_toast: Option<(ToastKind, SharedString)>,
     pub(super) asked_dialog: Option<AskedDialog>,
+    pub(super) unsaved_files: VecDeque<SharedString>,
+    pub(super) end_of_toast: Option<Task<()>>,
     pub(super) pinned_toasts: VecDeque<(ToastKind, SharedString)>,
     pub first_launch: FirstLaunch,
     pub card_pointer: CardPointer,
@@ -111,6 +112,8 @@ impl AppModel {
             console_open: false,
             passing_toast: None,
             asked_dialog: None,
+            unsaved_files: VecDeque::new(),
+            end_of_toast: None,
             pinned_toasts: VecDeque::new(),
             first_launch,
             card_pointer: CardPointer::Away,

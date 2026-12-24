@@ -1,5 +1,6 @@
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui::{AnyWindowHandle, TestAppContext, VisualTestContext};
 use quiver_arrow_host::{HostToWindow, WindowToHost};
@@ -18,6 +19,7 @@ use super::super::OwnWindowsDeps;
 use super::*;
 use crate::model::Route;
 use crate::services::{ArrowWindows, ParentHandle};
+use crate::views::alert_in_hand::AlertInHand;
 use crate::views::consent::{CONFIRM, CONSENT_MODAL};
 use crate::views::starting::testing::{
     core_app, press, wait_for, ModalsOf, GAME, START_GAME, STOP_GAME,
@@ -25,6 +27,8 @@ use crate::views::starting::testing::{
 
 const DETAILS: &str = "arrow-window.github.com/acme/game.details";
 const STOP: &str = "arrow-window.github.com/acme/game.stop";
+
+const A_TOAST: Duration = Duration::from_millis(2600);
 
 struct Setup {
     app: Entity<AppModel>,
@@ -47,7 +51,7 @@ impl Setup {
             services.status.set_status(ConnectionStatus::Ready);
             let deps = OwnWindowsDeps {
                 windows: windows.clone(),
-                expect_window: Rc::new(|| Box::new(|_| Some(ParentHandle::nowhere()))),
+                find_parent: Rc::new(|_, _| Some(ParentHandle::nowhere())),
                 ..OwnWindowsDeps::of(&app, Backing::Opaque, cx)
             };
             OwnWindows::install(deps, cx);
@@ -241,4 +245,32 @@ async fn a_page_that_cannot_be_made_is_told_and_stops_nothing(cx: &mut TestAppCo
         assert_eq!(model.toast(), Some((ToastKind::Error, line.into())));
         assert!(model.hosting.is_empty());
     });
+}
+
+#[gpui::test]
+async fn a_file_a_page_could_not_save_is_told_in_its_window(cx: &mut TestAppContext) {
+    let (setup, _) = Setup::opened(cx).await;
+    let alert = cx.update(AlertInHand::install);
+    let mut events = setup.windows.subscribe();
+    let name = "a.txt".to_owned();
+    setup.launcher.page_says(WindowToHost::NotSaved { name });
+    events.recv().await.unwrap();
+    cx.run_until_parked();
+    assert_eq!(cx.windows().len(), 1);
+    let notice = AlertNotice {
+        line: "Couldn't save a.txt".into(),
+        agree: "OK".into(),
+    };
+    assert_eq!(alert.notice(), Some(notice));
+    assert_eq!(setup.app.read_with(cx, |model, _| model.toast()), None);
+
+    cx.update(|cx| OwnWindows::close(cx, GAME));
+    cx.update(|cx| OwnWindows::not_saved(GAME, "b.txt".to_owned(), cx));
+    for line in ["Couldn't save a.txt", "Couldn't save b.txt"] {
+        let toast = setup.app.read_with(cx, |model, _| model.toast());
+        assert_eq!(toast, Some((ToastKind::Error, line.into())));
+        setup.app.update(cx, |model, cx| model.toast_is_shown(cx));
+        cx.executor().advance_clock(A_TOAST);
+        cx.run_until_parked();
+    }
 }

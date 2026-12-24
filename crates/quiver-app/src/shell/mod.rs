@@ -16,9 +16,10 @@ mod worn;
 use gpui::prelude::*;
 use gpui::{div, px, AnyView, Context, Entity, FocusHandle, MouseButton, Render, Window};
 use quiver_platform::window::MAIN_WINDOW;
+use quiver_state::shell::KeyboardPlace;
 use quiver_state::sidebar::ResizeDrag;
 use quiver_theme::{FontFamily, TypeScale};
-use quiver_ui::{has_open_modal, ActiveQuiver, FlightLayer, KeepsPlace};
+use quiver_ui::{has_open_modal, is_behind_an_alert, ActiveQuiver, FlightLayer, KeepsPlace};
 
 use crate::demo::Scenario;
 use crate::model::{AppModel, Route};
@@ -44,6 +45,7 @@ pub struct AppShell {
     console: Entity<ConsoleDock>,
     sidebar_focus: FocusHandle,
     focused: Option<FocusHandle>,
+    keyboard: KeyboardPlace,
     page: Option<(Route, AnyView)>,
     resizing: Option<ResizeDrag>,
     toast_keyboard: ToastKeyboard,
@@ -62,6 +64,8 @@ impl AppShell {
         let sidebar_focus = cx.focus_handle();
         cx.observe(&app, |_, _, cx| cx.notify()).detach();
         cx.observe_global::<Scenario>(|_, cx| cx.notify()).detach();
+        cx.observe_window_activation(window, |shell, window, cx| shell.time_toast(window, cx))
+            .detach();
         cx.observe_window_bounds(window, Self::read_window_buttons)
             .detach();
         Self {
@@ -72,10 +76,23 @@ impl AppShell {
             console,
             sidebar_focus,
             focused: None,
+            keyboard: KeyboardPlace::Elsewhere,
             page: None,
             resizing: None,
             toast_keyboard: ToastKeyboard::new(cx),
         }
+    }
+
+    fn time_toast(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let is_active = window.is_window_active();
+        self.app.update(cx, |app, cx| match is_active {
+            true => app.toast_is_shown(cx),
+            false => app.toast_is_out_of_sight(),
+        });
     }
 
     fn read_window_buttons(
@@ -125,7 +142,7 @@ impl AppShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if has_open_modal(window, cx) {
+        if has_open_modal(window, cx) || is_behind_an_alert(window, cx) {
             return;
         }
         let shown = self.app.read(cx).toast_lifetime();
@@ -174,6 +191,7 @@ impl Render for AppShell {
         self.follow_toast(window, cx);
         let frame = self.frame(page, window, cx);
         let frame = frame.keeps_place(WHOLE, window, cx).before_every_group();
+        self.time_toast(window, cx);
         let app = self.app.read(cx);
         let root = div()
             .size_full()
