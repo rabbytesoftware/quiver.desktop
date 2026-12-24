@@ -1,5 +1,5 @@
 use crate::support::app::App;
-use crate::support::arrows::{check_now, runtime, wait_arrow};
+use crate::support::arrows::{check_now, wait_arrow};
 use crate::support::checks::queue::wait_done;
 use crate::support::checks::server::state_of;
 use crate::support::daemon::Daemon;
@@ -34,7 +34,9 @@ async fn an_arrow_runs_on_until_its_update_is_downloaded() {
     upstream.publish_repo_tag(REPO, NEXT);
     check_now(&core, &live).await;
     app.click(&format!("sidebar.row.{LIVE}")).await;
-    assert_eq!(runtime(&core, &live, "update").await, 202);
+    app.click("arrow.open-settings").await;
+    app.click("arrow.settings.version").await;
+    app.click("arrow.settings.update").await;
     gate.reached().await;
     assert_eq!(state_of(&core, &live).await, "running");
     assert!(alive(pid), "the update stopped it before its download");

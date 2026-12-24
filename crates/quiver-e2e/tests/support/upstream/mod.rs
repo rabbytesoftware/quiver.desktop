@@ -1,10 +1,12 @@
 mod gate;
+mod release_options;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::support::env::{optional, required};
 pub use gate::Gate;
+pub use release_options::ReleaseOptions;
 
 pub struct Upstream {
     state: PathBuf,
@@ -15,13 +17,6 @@ pub struct Upstream {
 }
 
 const CORE_REPO: &str = "rabbytesoftware/quiver.core";
-
-#[derive(Default, Clone, Copy)]
-pub struct ReleaseOptions<'a> {
-    pub binary_of: Option<&'a str>,
-    pub wrong_checksum: bool,
-    pub unhealthy: bool,
-}
 
 impl Upstream {
     pub fn load() -> Self {

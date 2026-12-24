@@ -85,7 +85,7 @@ async fn a_method_runs_beside_its_arrow_and_a_second_one_is_refused() {
     assert_eq!(second.status, REFUSED, "{}", second.body);
     assert!(second.body.contains("method_running"), "{}", second.body);
 
-    drop(answer(&home, "done\n"));
+    let _answered = answer(&home, "done\n");
     wait_side_run(&core, &arrow, "the method to end", Value::is_null).await;
     app.gone("arrow.progress").await;
     app.click("arrow.action.stop").await;
