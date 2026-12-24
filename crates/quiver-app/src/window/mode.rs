@@ -27,7 +27,6 @@ pub(super) fn follow_system(
         return;
     }
     install(cx, mode);
-    cx.refresh_windows();
 }
 
 #[cfg(test)]

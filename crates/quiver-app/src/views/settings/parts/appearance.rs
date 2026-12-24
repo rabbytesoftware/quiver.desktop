@@ -37,7 +37,6 @@ pub fn set_theme(
         Mode::Light
     };
     quiver_ui::install(cx, mode);
-    window.refresh();
 }
 
 pub fn set_side(
