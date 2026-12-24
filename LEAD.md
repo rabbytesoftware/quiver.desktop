@@ -9,3 +9,8 @@ A change to the protocol. STATUS.md may have more than two lines: after a blank 
 
 ## 17:09Z
 When a stage is checked or done, STATUS.md also holds the results of its checks after the blank line: for each command, how many tests passed, failed and were skipped, or its error; and what wasn't run. This goes for the stage you marked as checked already too, with your next push of the status. No need to run anything again for it.
+
+## 17:11Z
+Two more points, found by the end-to-end tests:
+P14 A failed run says only "run: process exited with non-zero code: 7", which helps nobody. Core sends the last lines the program printed on the failed step (`output`, read into StepProgress.output and used nowhere). quiver-state/src/arrow_details/run_failure.rs: the reason is the last line of `output` that isn't empty, without control and colour codes, and the step's `error` when there is none. The notice stays one line and is cut short as today. The Downloads page gives the same reason for the same failure, from the same function. Tests: output with colours, only empty lines, no output, a carriage return that rewrites its line.
+P15 An installed arrow that runs and has an update offers no Update anywhere (settings_dialog/update_status.rs: can_update is true only when the main button is Update). The button Update in the arrow's Settings is there whenever an update is there and Core would accept it now: also while the arrow runs. Not while a job of this arrow waits or runs, and not while a method runs. The banner stays as it is: Stop is its one main button. The decision belongs in quiver-state, with a table test of every state. Say in STATUS.md which id the button reports, the end-to-end tests ask for it.
