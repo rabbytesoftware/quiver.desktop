@@ -133,7 +133,7 @@ fn show(
         shield_until_it_ends(dialog, parent);
     }
     dialog.show_all();
-    bring_forward(dialog);
+    dialog.present();
 }
 
 fn dialog_for(request: &AlertRequest) -> gtk::MessageDialog {

@@ -1,3 +1,4 @@
+use std::ops::RangeInclusive;
 use std::os::fd::{AsRawFd as _, RawFd};
 
 use x11rb::connection::Connection as _;
@@ -12,6 +13,7 @@ use x11rb::rust_connection::RustConnection;
 use super::x_error::x_error;
 use crate::Result;
 
+const POINTER_BUTTONS: RangeInclusive<u8> = 1..=3;
 const LARGER_THAN_ANY_WINDOW: u16 = i16::MAX as u16;
 
 #[derive(Debug)]
@@ -33,9 +35,16 @@ impl WindowShield {
     pub fn take_clicks(&self) -> Result<usize> {
         let mut clicks = 0;
         while let Some(event) = self.connection.poll_for_event().map_err(x_error)? {
-            clicks += usize::from(matches!(event, Event::ButtonPress(_)));
+            clicks += usize::from(is_a_click(&event));
         }
         Ok(clicks)
+    }
+}
+
+fn is_a_click(event: &Event) -> bool {
+    match event {
+        Event::ButtonPress(press) => POINTER_BUTTONS.contains(&press.detail),
+        _ => false,
     }
 }
 
@@ -97,29 +106,32 @@ mod tests {
     }
 
     #[test]
-    fn a_shield_hears_the_clicks_it_takes() {
+    fn a_shield_hears_the_clicks_it_takes_and_not_the_wheel() {
         let (connection, screen) = RustConnection::connect(None).unwrap();
         let window = open_window(&connection, connection.setup().roots[screen].root);
         let shield = WindowShield::over(window).unwrap();
         let tree = connection.query_tree(window).unwrap().reply().unwrap();
-        let click = ButtonPressEvent {
-            response_type: x11rb::protocol::xproto::BUTTON_PRESS_EVENT,
-            event: tree.children[0],
-            ..ButtonPressEvent::default()
-        };
         assert_eq!(shield.take_clicks().unwrap(), 0);
-        connection
-            .send_event(false, tree.children[0], EventMask::BUTTON_PRESS, click)
-            .unwrap()
-            .check()
-            .unwrap();
+        for button in 1..=7 {
+            let press = ButtonPressEvent {
+                response_type: x11rb::protocol::xproto::BUTTON_PRESS_EVENT,
+                detail: button,
+                event: tree.children[0],
+                ..ButtonPressEvent::default()
+            };
+            connection
+                .send_event(false, tree.children[0], EventMask::BUTTON_PRESS, press)
+                .unwrap()
+                .check()
+                .unwrap();
+        }
         shield
             .connection
             .get_input_focus()
             .unwrap()
             .reply()
             .unwrap();
-        assert_eq!(shield.take_clicks().unwrap(), 1);
+        assert_eq!(shield.take_clicks().unwrap(), 3);
     }
 
     #[test]
