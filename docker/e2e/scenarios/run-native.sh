@@ -116,6 +116,36 @@ seed_baseline() {
 	git_tag rabbytesoftware/e2e-required stable-1.0
 }
 
+# One file of a few megabytes, the same in every release that has it.
+PAYLOAD="$RUN_DIR/payload.bin"
+[ -f "$PAYLOAD" ] || head -c 4000000 /dev/urandom >"$PAYLOAD"
+
+# publish_channel REPO TAG MANIFEST: a release on the stable channel, serving MANIFEST.
+publish_channel() {
+	publish_manifest "rabbytesoftware/$1" "$2" "$3"
+	git_tag "rabbytesoftware/$1" "$2"
+}
+
+# The small arrows of the queue, the ports, the services and the methods.
+seed_small_arrows() {
+	local fixture n
+	for fixture in e2e-live e2e-server; do
+		publish_manifest "rabbytesoftware/$fixture" develop "$E2E_DIR/fixtures/arrows/$fixture/ARROW.md"
+		publish_channel "$fixture" stable-1.0 "$E2E_DIR/fixtures/arrows/$fixture/ARROW.md"
+	done
+	for fixture in e2e-tool e2e-needs-tool e2e-service e2e-needs-service e2e-methods e2e-broken e2e-links; do
+		publish_manifest "rabbytesoftware/$fixture" develop "$E2E_DIR/fixtures/arrows/$fixture/ARROW.md"
+	done
+	for fixture in e2e-tool e2e-needs-tool; do
+		publish_release "rabbytesoftware/$fixture" v1 "$PAYLOAD"
+	done
+	publish_release rabbytesoftware/e2e-live stable-1.1 "$PAYLOAD"
+	for n in 1 2 3; do
+		publish_manifest "rabbytesoftware/e2e-download-$n" develop "$UPSTREAM_STATE/fixtures/e2e-download-$n/ARROW.md"
+		publish_release "rabbytesoftware/e2e-download-$n" v1 "$PAYLOAD"
+	done
+}
+
 # What the arrow-apps tests add: quiver.chat's own ARROW.md, unmodified, with the two linux archives it fetches from
 # the `nightly` release; the echo app and its server; the short app; and the three rendered static apps
 # (fixtures/upstream-up.sh).
@@ -165,6 +195,7 @@ export QUIVER_E2E_CHAT_MANIFEST="$CHAT_CHECKOUT/ARROW.md"
 export QUIVER_E2E_ECHO_NS="github.com/rabbytesoftware/e2e-echo-app"
 export QUIVER_E2E_SHORT_NS="github.com/rabbytesoftware/e2e-short-app"
 export QUIVER_E2E_STATIC_NS="github.com/rabbytesoftware/e2e-static-app-1 github.com/rabbytesoftware/e2e-static-app-2 github.com/rabbytesoftware/e2e-static-app-3 github.com/rabbytesoftware/e2e-static-app-4"
+export QUIVER_E2E_ARROWS="$E2E_DIR/fixtures/arrows"
 export QUIVER_E2E_TCP_PORT=40299
 export CARGO_TARGET_DIR="$CARGO_TARGET"
 
@@ -281,8 +312,9 @@ run_test() {
 	rm -rf "$SPEC_HOMES" "${NATIVE_RESULTS:?}/$safe"
 	mkdir -p "$NATIVE_RESULTS/$safe" "$SPEC_HOMES"
 	seed_baseline
+	seed_small_arrows
 	case "$name" in *generic_outdated_badge*) publish_core_release "$CORE_V2" ;; esac
-	case "$name" in *arrow_apps*) seed_arrow_apps ;; esac
+	case "$name" in *arrow_apps* | *arrow_window*) seed_arrow_apps ;; esac
 	: >"$RESULTS/upstream.log"
 
 	QUIVER_E2E_TEST_NAME="$name" \

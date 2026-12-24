@@ -37,7 +37,9 @@ Endpoints, matched on the Host header:
     GET /{user}/{repo}/releases/download/{tag}/{asset}
     GET /{user}/{repo}/releases/latest/download/{asset}
         Release assets, and GitHub's own "always the newest release" alias
-        for one. Served from state/releases/{user}/{repo}/{tag}/{asset}.
+        for one. An asset answers a Range and has an ETag, so a cut download
+        can go on. A FIFO named .{asset}.gate beside one holds every download
+        at its middle until a scenario opens it (Upstream::hold). Served from state/releases/{user}/{repo}/{tag}/{asset}.
     GET  /{user}/{repo}/info/refs?service=git-upload-pack
     POST /{user}/{repo}/git-upload-pack
         Real git smart-HTTP, delegated to git's own http-backend CGI over
@@ -71,6 +73,8 @@ import threading
 import time
 import urllib.parse
 from pathlib import Path
+
+from held_asset import send_asset
 
 STATE = Path(os.environ.get("UPSTREAM_STATE", "/workspace/run/upstream"))
 LOG_PATH = Path(os.environ.get("UPSTREAM_LOG", "/workspace/results/upstream.log"))
@@ -338,7 +342,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if len(tail) == 3 and tail[0] == "download":
             tag, asset = tail[1], tail[2]
             path = asset_path(user, repo, tag, asset)
-            if self.send_file(path):
+            if send_asset(self, path):
                 log_event(
                     event="asset.served", user=user, repo=repo, tag=tag,
                     asset=asset, bytes=path.stat().st_size,

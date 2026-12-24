@@ -53,7 +53,8 @@ seed_repo rabbytesoftware/quiver.desktop "$DESK_SRC/ARROW.md" develop
 
 # Small arrows the native scenarios (scenarios/run-native.sh) add to the
 # library: one to supervise, one with a required variable.
-for fixture in e2e-supervised e2e-required e2e-slow e2e-form e2e-echo-app e2e-short-app e2e-updatable; do
+for fixture in e2e-supervised e2e-required e2e-slow e2e-form e2e-echo-app e2e-short-app e2e-updatable \
+	e2e-live e2e-tool e2e-needs-tool e2e-server e2e-service e2e-needs-service e2e-methods e2e-broken e2e-links; do
 	seed_repo "rabbytesoftware/$fixture" "$HERE/arrows/$fixture/ARROW.md" develop
 done
 
@@ -63,6 +64,12 @@ for n in 1 2 3 4; do
 	mkdir -p "$STATE/fixtures/e2e-static-app-$n"
 	sed "s/__N__/$n/g" "$HERE/arrows/e2e-static-app/ARROW.md" >"$STATE/fixtures/e2e-static-app-$n/ARROW.md"
 	seed_repo "rabbytesoftware/e2e-static-app-$n" "$STATE/fixtures/e2e-static-app-$n/ARROW.md" develop
+done
+
+for n in 1 2 3; do
+	mkdir -p "$STATE/fixtures/e2e-download-$n"
+	sed "s/__N__/$n/g" "$HERE/arrows/e2e-download/ARROW.md" >"$STATE/fixtures/e2e-download-$n/ARROW.md"
+	seed_repo "rabbytesoftware/e2e-download-$n" "$STATE/fixtures/e2e-download-$n/ARROW.md" develop
 done
 
 # quiver.chat, the first arrow app, when its checkout is mounted.
