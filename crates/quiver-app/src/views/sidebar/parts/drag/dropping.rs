@@ -122,7 +122,8 @@ impl Sidebar {
         cx: &mut Context<Self>,
     ) {
         let held = self.drag.held.as_ref();
-        if !held.is_some_and(|held| self.is_over_the_list(held.at)) {
+        let is_over_the_list = held.is_some_and(|held| self.is_over_the_list(held.at));
+        if arrow.host != self.library.host() || !is_over_the_list {
             return;
         }
         let arrows = &self.app.read(cx).services.arrows;

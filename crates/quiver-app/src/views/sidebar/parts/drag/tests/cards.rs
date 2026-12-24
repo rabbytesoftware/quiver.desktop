@@ -4,6 +4,7 @@ use std::time::Duration;
 use gpui::{point, px, Modifiers, MouseButton, TestAppContext};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::StartRequest;
+use quiver_state::arrow_details::removal::Removal;
 use quiver_state::core_api::{ApiError, ApiResult, Method};
 use quiver_state::domain::{ArrowState, LOCAL_CONNECTION_ID};
 use quiver_state::library::tree::{Folder, TreeNode};
@@ -18,10 +19,10 @@ use crate::model::AppModel;
 use crate::views::alert_in_hand::AlertInHand;
 use crate::views::removal::REMOVAL_MODAL;
 use crate::views::sidebar::testing::record;
-use crate::views::starting::start;
 use crate::views::starting::testing::{
     is_not_installed, wait_for, GAME, GAME_PATH, UNINSTALL_GAME,
 };
+use crate::views::starting::{remove_from, start, AskedFrom};
 
 const ROWS_ARRIVE: Duration = Duration::from_millis(320);
 const NEW: &str = "github.com/acme/new";
@@ -34,6 +35,9 @@ const NEW_PATH: &str = "/v0/arrow/github.com%2Facme%2Fnew";
 const NEW_MANIFEST: &str = "/v0/arrow/github.com%2Facme%2Fnew/manifest";
 const ANOTHER_HOST: &str = "lab";
 const FOLDER_ROW: &str = "sidebar.folder.f";
+const ROW_OF_MAPS: &str = "sidebar.row.github.com/acme/maps@stable";
+const DIMMED_FOLD: &str = "row-fold-dragged";
+const SETTINGS: &str = "arrow.settings";
 
 fn folder(arrows: &[&str]) -> TreeNode {
     TreeNode::Folder(Folder {
@@ -365,4 +369,85 @@ fn a_card_held_over_the_empty_library_lands_at_its_end(cx: &mut TestAppContext) 
     assert_eq!(mark, Some(quiver_state::sidebar::DropMark::AfterTheRows));
     let_go(point(px(-10.0), px(-10.0)), rig.cx);
     assert!(is_at_rest(&rig.sidebar, rig.cx));
+}
+
+#[gpui::test]
+fn a_card_of_a_listed_app_dims_its_unfolded_extensions(cx: &mut TestAppContext) {
+    let mut rig = Rig::new("github.com/acme/game", "Game", cx);
+    rig.lists(&[(GAME, None), (MAPS, Some(GAME))]);
+    assert_eq!(rig.cx.debug_bounds(DIMMED_FOLD), None);
+    carry(at(CARD, 0.5, rig.cx), at(FOLDER_ROW, 0.5, rig.cx), rig.cx);
+    let extension = at(ROW_OF_MAPS, 0.5, rig.cx);
+    let dimmed = rig.cx.debug_bounds(DIMMED_FOLD).unwrap();
+    assert!(dimmed.contains(&extension));
+}
+
+#[gpui::test]
+fn a_card_of_another_host_does_nothing(cx: &mut TestAppContext) {
+    let mut rig = Rig::with_a_card_of(ANOTHER_HOST, "github.com/acme/game", "Game", cx);
+    let before = rig.nodes();
+    rig.drop_card_at(FOLDER_ROW);
+    assert_eq!((rig.toast(), rig.nodes()), (None, before));
+    assert_eq!(rig.core.calls(), Vec::new());
+}
+
+fn is_removed_in_settings(
+    rig: &mut Rig<'_>,
+    arrow: &str,
+) {
+    let app = rig.app.clone();
+    rig.cx.update(|window, cx| {
+        let from = AskedFrom::dialog_of_the_arrow(app.read(cx), SETTINGS);
+        remove_from(&app, arrow, Removal::RemoveFromLibrary, from, window, cx);
+    });
+    rig.cx.run_until_parked();
+}
+
+#[gpui::test]
+async fn a_question_from_settings_waits_for_the_one_of_a_dropped_row(cx: &mut TestAppContext) {
+    let alert = cx.update(AlertInHand::install);
+    let mut rig = Rig::new(NEW, "New", cx);
+    rig.lists(&[(GAME, None), (NEW_ROW, None), (SKINS, Some(NEW_ROW))]);
+    let app = rig.app.clone();
+    rig.leave_on_the_page(ROW_OF_GAME);
+    alert.asked().await;
+    is_removed_in_settings(&mut rig, NEW_ROW);
+    assert!(!app.read_with(rig.cx, |app, _| is_asking_in_a_dialog(app)));
+    alert.answer(AlertAnswer::Cancel, rig.cx);
+    wait_for(&app, rig.cx, is_asking_in_a_dialog).await;
+}
+
+#[gpui::test]
+async fn a_dropped_row_waits_for_the_question_from_settings(cx: &mut TestAppContext) {
+    let alert = cx.update(AlertInHand::install);
+    let mut rig = Rig::new(NEW, "New", cx);
+    rig.lists(&[(GAME, None), (MAPS, Some(GAME)), (NEW_ROW, None)]);
+    let app = rig.app.clone();
+    is_removed_in_settings(&mut rig, NEW_ROW);
+    let asked = |alert: &AlertInHand| alert.question().map(|asked| asked.title.to_string());
+    assert_eq!(asked(&alert).as_deref(), Some("Remove new?"));
+    let read = Arc::new(Notify::new());
+    let answered = read.clone();
+    rig.core.route_fn(Method::Get, GAME_PATH, move |_| {
+        answered.notify_one();
+        async { Err(ApiError::new("not now", 503)) }
+    });
+    rig.leave_on_the_page(ROW_OF_GAME);
+    read.notified().await;
+    rig.cx.run_until_parked();
+    assert!(!app.read_with(rig.cx, |app, _| is_asking_in_a_dialog(app)));
+    alert.answer(AlertAnswer::Cancel, rig.cx);
+    wait_for(&app, rig.cx, is_asking_in_a_dialog).await;
+}
+
+#[gpui::test]
+fn a_question_that_waited_too_long_is_not_asked(cx: &mut TestAppContext) {
+    let alert = cx.update(AlertInHand::install);
+    let mut rig = Rig::new(NEW, "New", cx);
+    rig.lists(&[(GAME, None), (NEW_ROW, None)]);
+    is_removed_in_settings(&mut rig, GAME);
+    is_removed_in_settings(&mut rig, NEW_ROW);
+    rig.lists(&[(GAME, None)]);
+    alert.answer(AlertAnswer::Cancel, rig.cx);
+    assert_eq!(alert.question(), None);
 }

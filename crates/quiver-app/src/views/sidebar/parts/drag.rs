@@ -19,7 +19,7 @@ use quiver_state::sidebar::DropMark;
 use self::held::Held;
 use self::row_places::RowPlaces;
 use super::super::Sidebar;
-use crate::views::carried_arrow::{CarriedFrom, LeftOnPage};
+use crate::views::carried_arrow::LeftOnPage;
 
 pub(in crate::views::sidebar) use self::carried::Carried;
 pub(in crate::views::sidebar) use self::carried_folder::CarriedFolder;
@@ -67,8 +67,8 @@ impl Drag {
         row: &Dragged,
     ) -> bool {
         self.held.as_ref().is_some_and(|held| {
-            let is_a_row = held.carried.came_from == CarriedFrom::Sidebar;
-            held.is_lifted && is_a_row && &held.carried.dragged == row
+            let carried = &held.carried;
+            held.is_lifted && !carried.stays_with_its_app && &carried.dragged == row
         })
     }
 }

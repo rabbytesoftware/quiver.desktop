@@ -3,12 +3,13 @@ use quiver_state::core_api::{FakeCoreApi, Method};
 use quiver_state::domain::{ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
 use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
 use quiver_state::library::tree::TreeNode;
-use quiver_ui::ToastKind;
+use quiver_ui::{ArrowIcon, ToastKind};
 use serde_json::json;
 
 use super::card_beside::{CardBeside, CARD, PAGE};
 use super::hand::{at, carry, is_at_rest, let_go};
 use crate::model::AppModel;
+use crate::views::carried_arrow::CarriedArrow;
 use crate::views::sidebar::testing::record;
 use crate::views::sidebar::Sidebar;
 use crate::views::starting::testing::{core_app, keep, GAME, GAME_PATH};
@@ -46,6 +47,16 @@ impl<'a> Rig<'a> {
         name: &'static str,
         cx: &'a mut TestAppContext,
     ) -> Self {
+        Self::with_a_card_of(LOCAL_CONNECTION_ID, arrow, name, cx)
+    }
+
+    pub fn with_a_card_of(
+        host: &str,
+        arrow: &'static str,
+        name: &'static str,
+        cx: &'a mut TestAppContext,
+    ) -> Self {
+        let carried = CarriedArrow::new(host, arrow, name, ArrowIcon::new("G", 0.0));
         let (app, core) = core_app(cx);
         app.update(cx, |app, _| {
             app.demo = false;
@@ -56,8 +67,7 @@ impl<'a> Rig<'a> {
         let model = app.clone();
         let (beside, cx) = rooted(cx, move |window, cx| CardBeside {
             sidebar: cx.new(|cx| Sidebar::new(model.clone(), window, cx)),
-            arrow,
-            name,
+            carried,
         });
         cx.update(|window, _| window.activate_window());
         cx.run_until_parked();

@@ -49,15 +49,15 @@ impl RenderOnce for RowFold {
     ) -> impl IntoElement {
         let height = self.count as f32 * TreeRow::PITCH;
         let shown = glided(self.id, f32::from(u8::from(self.is_open)), TURN, window, cx);
-        let strength = match self.is_dragged {
-            true => DRAGGED,
-            false => 1.0,
+        let (strength, named) = match self.is_dragged {
+            true => (DRAGGED, "row-fold-dragged"),
+            false => (1.0, "row-fold"),
         };
         if shown <= 0.0 {
             return div();
         }
         div()
-            .debug_selector(|| "row-fold".into())
+            .debug_selector(|| named.into())
             .flex()
             .flex_none()
             .flex_col()

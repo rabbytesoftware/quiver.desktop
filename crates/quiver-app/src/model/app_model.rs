@@ -17,6 +17,7 @@ use quiver_state::sidebar::{HostCrossing, Overview, OverviewEvent};
 use quiver_state::theme::NamedArt;
 use quiver_ui::ToastKind;
 use tokio::runtime::Handle;
+use tokio::sync::Semaphore;
 
 use super::app_handle::AppHandle;
 use super::arrow_opening::AskedDialog;
@@ -27,6 +28,8 @@ use super::toasts::Toast;
 use super::{feeds, first_launch, hosts, shell_state};
 use crate::bridge::follow_store;
 use crate::services::AppServices;
+
+const REMOVALS_ASKED_AT_ONCE: usize = 1;
 
 pub struct AppModel {
     pub services: Arc<AppServices>,
@@ -45,6 +48,7 @@ pub struct AppModel {
     pub crossing: Store<HostCrossing>,
     pub hosting: ArrowWindowsState,
     pub landings: AwaitedLandings,
+    pub removal_turns: Arc<Semaphore>,
     pub console_open: bool,
     pub(super) toast: Option<Toast>,
     pub(super) asked_dialog: Option<AskedDialog>,
@@ -98,6 +102,7 @@ impl AppModel {
             crossing,
             hosting: ArrowWindowsState::default(),
             landings: AwaitedLandings::default(),
+            removal_turns: Arc::new(Semaphore::new(REMOVALS_ASKED_AT_ONCE)),
             console_open: false,
             toast: None,
             asked_dialog: None,

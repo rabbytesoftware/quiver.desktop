@@ -71,6 +71,16 @@ pub fn is_still_offered(
     })
 }
 
+pub fn can_still_go(
+    removal: Removal,
+    row: Option<&ArrowEntry>,
+) -> bool {
+    row.is_some_and(|row| match removal {
+        Removal::Uninstall => row.state.is_installed() && row.state != ArrowState::Uninstalling,
+        Removal::RemoveFromLibrary => true,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -232,6 +242,25 @@ mod tests {
         };
         for shown in [beside, own] {
             assert_eq!(offered_removals(&shown, None), NONE);
+        }
+    }
+
+    #[test]
+    fn what_left_or_is_leaving_can_go_no_more() {
+        use Removal::{RemoveFromLibrary, Uninstall};
+        let row = |state| ArrowEntry {
+            state,
+            ..ArrowEntry::default()
+        };
+        for (removal, row, expected) in [
+            (Uninstall, Some(row(ArrowState::Ready)), true),
+            (Uninstall, Some(row(ArrowState::Uninstalling)), false),
+            (Uninstall, Some(row(ArrowState::Absent)), false),
+            (Uninstall, None, false),
+            (RemoveFromLibrary, Some(row(ArrowState::Absent)), true),
+            (RemoveFromLibrary, None, false),
+        ] {
+            assert_eq!(can_still_go(removal, row.as_ref()), expected, "{row:?}");
         }
     }
 }

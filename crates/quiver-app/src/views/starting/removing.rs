@@ -1,9 +1,8 @@
 use std::future::Future;
-use std::rc::Rc;
 
-use gpui::{App, Context, Entity, Window};
+use gpui::{App, Context, Entity, Task, Window};
 use quiver_state::arrow_details::invoke::Starts;
-use quiver_state::arrow_details::removal::{is_still_offered, Removal as Kind};
+use quiver_state::arrow_details::removal::{can_still_go, is_still_offered, Removal as Kind};
 use quiver_state::arrow_details::tries::{FailedTry, Tried, TryFailure};
 use quiver_state::domain::ArrowDetail;
 use quiver_state::extensions::removal_question;
@@ -15,7 +14,7 @@ use super::answers::{show_failure, tell_when_core_is_away};
 use super::{AskedFrom, RemovalAsked};
 use crate::bridge::spawn_action;
 use crate::model::AppModel;
-use crate::views::removal;
+use crate::views::removal::{self, Asking};
 
 #[derive(Clone)]
 struct Removal {
@@ -56,6 +55,25 @@ impl Removal {
         let downloads = services.downloads.of(&self.host);
         let job = downloads.active_job(listed);
         !is_still_offered(self.kind, asked_about, row.as_ref(), job)
+    }
+
+    fn asking(
+        self,
+        app: Entity<AppModel>,
+        cx: &App,
+    ) -> Option<Asking> {
+        let services = &app.read(cx).services;
+        let row = services.arrows.row_in_any_case(&self.arrow);
+        if services.host.id() != self.host || !can_still_go(self.kind, row.as_ref()) {
+            log::info!("{} can no longer be removed", self.arrow);
+            return None;
+        }
+        let question = removal_question(&services.arrows.entries(), &self.arrow, self.kind);
+        let on_yes = Box::new(move |cx: &mut App| {
+            let removal = self.clone();
+            app.update(cx, |model, cx| removal.go(model, cx));
+        });
+        Some(Asking { question, on_yes })
     }
 
     fn send<W>(
@@ -168,53 +186,59 @@ pub fn remove_from(
     let model = app.read(cx);
     let removal = Removal::new(model, namespace, kind, from);
     let question = removal_question(&model.services.arrows.entries(), namespace, kind);
-    let on = app.clone();
-    let go = move |cx: &mut App| on.update(cx, |model, cx| removal.clone().go(model, cx));
     if !question.is_needed() {
-        return go(cx);
+        return app.update(cx, |model, cx| removal.go(model, cx));
     }
-    removal::ask(app, question, go, window, cx);
+    let on = app.clone();
+    let at_its_turn = move |cx: &mut App| removal.asking(on, cx);
+    removal::ask(app, at_its_turn, window, cx).detach();
 }
 
 pub fn ask_and_remove(
     app: &Entity<AppModel>,
-    asked: RemovalAsked,
+    at_its_turn: impl FnOnce(&App) -> Option<RemovalAsked> + 'static,
     window: &mut Window,
     cx: &mut App,
-) {
+) -> Task<()> {
+    let on = app.clone();
+    let asking = move |cx: &mut App| asking_about(on, at_its_turn(cx)?, cx);
+    removal::ask(app, asking, window, cx)
+}
+
+fn asking_about(
+    app: Entity<AppModel>,
+    asked: RemovalAsked,
+    cx: &mut App,
+) -> Option<Asking> {
     if app.update(cx, tell_when_core_is_away) {
-        return;
+        return None;
     }
     let model = app.read(cx);
     let arrows = &model.services.arrows;
     let Some(row) = arrows.row_in_any_case(&asked.detail.namespace) else {
         let gone = &asked.detail.namespace;
-        return log::warn!("{gone} left the library before it was asked about");
+        log::warn!("{gone} left the library before it was asked about");
+        return None;
     };
     let question = removal_question(&arrows.entries(), &row.namespace, asked.kind);
-    let removal = Removal::new(model, &row.namespace, asked.kind, asked.from.clone());
-    let (on, asked) = (app.clone(), Rc::new(asked));
-    let go = move |cx: &mut App| {
-        on.update(cx, |model, cx| {
-            removal
-                .clone()
-                .go_if_still_offered(&asked.detail, model, cx);
+    let removal = Removal::new(model, &row.namespace, asked.kind, asked.from);
+    let on_yes = Box::new(move |cx: &mut App| {
+        let removal = removal.clone();
+        app.update(cx, |model, cx| {
+            removal.go_if_still_offered(&asked.detail, model, cx);
         });
-    };
-    removal::ask(app, question, go, window, cx);
+    });
+    Some(Asking { question, on_yes })
 }
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
     use gpui::{Empty, TestAppContext};
     use quiver_state::core_api::Method;
     use quiver_state::domain::{ArrowState, ConnectionStatus, LOCAL_CONNECTION_ID};
     use quiver_state::library::placement::{AwaitedLanding, Landing};
     use quiver_state::library::tree::TreeNode;
     use quiver_ui::AlertAnswer;
-    use tokio::sync::Semaphore;
 
     use super::*;
     use crate::model::Route;
@@ -341,9 +365,8 @@ mod tests {
                 detail,
                 kind: Kind::Uninstall,
                 from,
-                turn: Arc::new(Semaphore::new(1)).try_acquire_owned().unwrap(),
             };
-            ask_and_remove(&app, asked, window, cx);
+            ask_and_remove(&app, move |_| Some(asked), window, cx).detach();
         });
         let title = alert.question().map(|asked| asked.title);
         assert_eq!(title, Some("Uninstall game?".into()));

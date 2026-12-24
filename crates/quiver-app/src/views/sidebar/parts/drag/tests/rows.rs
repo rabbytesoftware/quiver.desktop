@@ -18,6 +18,7 @@ const THEME_ROW: &str = "sidebar.row.github.com/acme/dark";
 const OTHER_ROW: &str = "sidebar.row.github.com/acme/other";
 const FOLDER_ROW: &str = "sidebar.folder.folder-1";
 const FIRST_OF_MANY: &str = "sidebar.row.github.com/long/0";
+const DIMMED_FOLD: &str = "row-fold-dragged";
 const LONG: usize = 60;
 const FRAMES_TO_THE_END: usize = 400;
 
@@ -262,4 +263,15 @@ fn near_an_edge_the_list_scrolls_and_the_mark_stays_under_the_pointer(cx: &mut T
     assert_eq!(scrolled(cx).0, px(0.0));
     let_go(top, cx);
     assert!(is_at_rest(&sidebar, cx));
+}
+
+#[gpui::test]
+fn a_carried_app_dims_its_unfolded_extensions(cx: &mut TestAppContext) {
+    let (_, _, cx) = open(cx);
+    assert_eq!(cx.debug_bounds(DIMMED_FOLD), None);
+    carry(at(APP_ROW, 0.5, cx), at(OTHER_ROW, 0.9, cx), cx);
+    let extension = at(THEME_ROW, 0.5, cx);
+    let dimmed = cx.debug_bounds(DIMMED_FOLD).unwrap();
+    assert!(dimmed.contains(&extension));
+    assert!(!dimmed.contains(&at(APP_ROW, 0.5, cx)));
 }
