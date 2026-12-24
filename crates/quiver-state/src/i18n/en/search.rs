@@ -44,9 +44,17 @@ pub const INSPECTOR_SETTINGS: Key = Key::new("search.inspector.settings");
 pub const INSPECTOR_ASKED: Key = Key::new("search.inspector.asked");
 pub const INSPECTOR_RUNNING: Key = Key::new("search.inspector.running");
 pub const INSPECTOR_CLOSE: Key = Key::new("search.inspector.close");
+pub const SHELF_INSTALLED: Key = Key::new("search.shelf.installed");
+pub const ADDONS_COUNT: Key = Key::new("search.addons.count");
+pub const FOR_LABEL: Key = Key::new("search.for.label");
+pub const FOR_PLACEHOLDER: Key = Key::new("search.for.placeholder");
+pub const FOR_PLACEHOLDER_COUNT: Key = Key::new("search.for.placeholderCount");
+pub const FACET_TYPE: Key = Key::new("search.facet.type");
+pub const FACET_TAGS: Key = Key::new("search.facet.tags");
+pub const FACET_SOURCE: Key = Key::new("search.facet.source");
 
 pub(super) const MESSAGES: &[(Key, Message)] = &[
-    (PLACEHOLDER, Message::Text("Search Arrows")),
+    (PLACEHOLDER, Message::Text("Search arrows")),
     (LABEL, Message::Text("Search")),
     (
         RESULTS_COUNT,
@@ -84,7 +92,7 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
     (PROVENANCE_DEPENDENCY, Message::Text("dependency")),
     (PROVENANCE_COLLECTION, Message::Text("collection")),
     (PROVENANCE_SEEN, Message::Text("seen")),
-    (SHELF_VAULT, Message::Text("In your vault")),
+    (SHELF_VAULT, Message::Text("In your library")),
     (SHELF_NETWORK, Message::Text("From the network")),
     (SHELF_SO_FAR, Message::Text("{count} so far")),
     (
@@ -139,4 +147,24 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
         Message::Text("The job carries no providers until the pass ends."),
     ),
     (INSPECTOR_CLOSE, Message::Text("Close")),
+    (SHELF_INSTALLED, Message::Text("Installed")),
+    (
+        ADDONS_COUNT,
+        Message::Plural {
+            one: "{count} addon",
+            other: "{count} addons",
+        },
+    ),
+    (FOR_LABEL, Message::Text("For")),
+    (FOR_PLACEHOLDER, Message::Text("Search apps")),
+    (
+        FOR_PLACEHOLDER_COUNT,
+        Message::Plural {
+            one: "Search {count} app",
+            other: "Search {count} apps",
+        },
+    ),
+    (FACET_TYPE, Message::Text("Type")),
+    (FACET_TAGS, Message::Text("Tags")),
+    (FACET_SOURCE, Message::Text("Source")),
 ];

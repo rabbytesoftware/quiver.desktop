@@ -1,5 +1,5 @@
 //! Search results (`SearchAfter`): "N results", the source line and sort at the top, then the
-//! "In your vault" and "From the network" shelves of the one tile. The query comes from the route (the
+//! "In your library" and "From the network" shelves of the one tile. The query comes from the route (the
 //! sidebar field commits it); the pass itself runs in `quiver_state::store::search_pass`.
 
 mod parts;
@@ -80,6 +80,8 @@ impl Render for SearchView {
         let current = state.query == self.query;
         let model = build_results(&ResultsInput {
             query: &self.query,
+            app_page: None,
+            marks: &state.marks,
             phase: state.phase,
             local: if current { &state.local } else { &[] },
             streamed: if current { &state.streamed } else { &[] },
@@ -112,7 +114,7 @@ impl Render for SearchView {
         } else {
             parts::shelves(self, &model, width, cx).into_any_element()
         };
-        let facets = parts::facet_row(self, &model.answer, cx);
+        let facets = parts::facet_row(self, &model.facets, cx);
         let header = model
             .show_header
             .then(|| parts::header(self, &model, facets, cx));
@@ -152,6 +154,8 @@ mod tests {
             let state = v.session.store.snapshot();
             build_results(&ResultsInput {
                 query: "rust",
+                app_page: None,
+                marks: &state.marks,
                 phase: state.phase,
                 local: &state.local,
                 streamed: &state.streamed,

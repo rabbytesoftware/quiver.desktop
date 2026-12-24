@@ -18,6 +18,13 @@ impl MarksBook {
             .insert(bare_namespace(namespace).to_owned(), marks);
     }
 
+    pub fn merge(
+        &mut self,
+        newer: &Self,
+    ) {
+        self.marks.extend(newer.marks.clone());
+    }
+
     pub fn of(
         &self,
         namespace: &str,

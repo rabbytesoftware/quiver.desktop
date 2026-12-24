@@ -1,5 +1,8 @@
 use crate::domain::{DiscoverySummary, SearchEntry};
+use crate::dto::search::SearchResultDto;
 use crate::observable::Store;
+use crate::search::SearchAsk;
+use crate::tile::{Marks, MarksBook};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SearchPhase {
@@ -19,6 +22,8 @@ pub struct SearchJob {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SearchState {
     pub query: String,
+    pub extends: Option<String>,
+    pub marks: MarksBook,
     pub phase: SearchPhase,
     /// Lane A, ranked.
     pub local: Vec<SearchEntry>,
@@ -45,6 +50,8 @@ impl Default for SearchState {
     fn default() -> Self {
         Self {
             query: String::new(),
+            extends: None,
+            marks: MarksBook::default(),
             phase: SearchPhase::Idle,
             local: vec![],
             streamed: vec![],
@@ -59,10 +66,10 @@ impl Default for SearchState {
 }
 
 impl SearchState {
-    /// Everything but the query and the two messages between components.
     fn clear_results(&mut self) {
         self.phase = SearchPhase::Idle;
         self.local.clear();
+        self.marks = MarksBook::default();
         self.streamed.clear();
         self.job = None;
         self.summary = None;
@@ -100,11 +107,25 @@ impl SearchStore {
 
     pub fn set_query(
         &self,
-        query: &str,
+        ask: impl Into<SearchAsk>,
     ) {
+        let ask = ask.into();
         self.store.update(|s| {
-            s.query = query.to_string();
+            s.query = ask.words;
+            s.extends = ask.extends;
             s.clear_results();
+        });
+    }
+
+    pub fn record_marks(
+        &self,
+        found: &[SearchResultDto],
+    ) {
+        self.store.update_quiet(|s| {
+            for result in found {
+                s.marks
+                    .record(&result.namespace, Marks::of_search_result(result));
+            }
         });
     }
 
@@ -210,13 +231,10 @@ impl SearchStore {
         self.store.update(|s| s.restore_query = None);
     }
 
-    /// The screen went away, so its results go with it: a query and the results attached to it
-    /// belong to one mount, not to the app. Deliberately not `reset` -- `submit_query` is a message
-    /// from the always-mounted field, and dropping it here would swallow an Enter that navigated to
-    /// a fresh screen.
     pub fn clear(&self) {
         self.store.update(|s| {
             s.query.clear();
+            s.extends = None;
             s.clear_results();
         });
     }

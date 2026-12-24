@@ -8,6 +8,7 @@ use tokio::sync::Notify;
 use super::search::{SearchPhase, SearchStore};
 use super::search_pass::{PlatformSource, SearchController, IDLE_BEFORE_PASS, PASS_DEADLINE};
 use crate::core_api::{FakeCoreApi, FakeStreamHandle, Method};
+use crate::search::SearchAsk;
 
 struct Linux;
 
@@ -351,4 +352,57 @@ async fn an_unchanged_query_is_ignored() {
     tokio::time::sleep(IDLE_BEFORE_PASS * 2).await;
     assert_eq!(rig.api.calls_to(Method::Get, LANE_A), 1);
     assert_eq!(rig.api.calls_to(Method::Post, DISCOVER), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_apps_page_asks_core_and_the_network_only_about_that_app() {
+    const SCOPED: &str =
+        "/v0/search?q=server&limit=100&os=linux%2Famd64&extends=github.com%2Fx%2Fapp";
+    let rig = rig();
+    let mut found = result("github.com/a/tool");
+    found["extends"] = json!("github.com/x/app");
+    found["extension_type"] = json!("tool");
+    rig.api.route(Method::Get, SCOPED, json!([found]));
+    rig.controller.set_query(
+        SearchAsk {
+            words: "server".into(),
+            extends: Some("github.com/x/app".into()),
+        },
+        true,
+    );
+    rig.wait_phase(SearchPhase::Discovering).await;
+    let stream = rig.api.wait_stream(STREAM, 0).await;
+    let mut streamed = result("github.com/b/theme");
+    streamed["extends"] = json!("github.com/x/app");
+    streamed["extension_type"] = json!("theme");
+    stream.send_json(streamed);
+    rig.wait_for(|s| s.streamed.len() == 1).await;
+    let state = rig.store.snapshot();
+    let type_of = |namespace: &str| {
+        let marks = state.marks.of(namespace)?;
+        marks.extends.clone().map(|extends| extends.extension_type)
+    };
+    assert_eq!(
+        (
+            state.extends.as_deref(),
+            type_of("github.com/a/tool"),
+            type_of("github.com/b/theme")
+        ),
+        (
+            Some("github.com/x/app"),
+            Some("tool".into()),
+            Some("theme".into())
+        )
+    );
+    let asked: Vec<_> = rig
+        .api
+        .calls()
+        .into_iter()
+        .filter(|call| call.path == DISCOVER)
+        .map(|call| call.body)
+        .collect();
+    assert_eq!(
+        asked,
+        [Some(json!({"q": "server", "extends": "github.com/x/app"}))]
+    );
 }

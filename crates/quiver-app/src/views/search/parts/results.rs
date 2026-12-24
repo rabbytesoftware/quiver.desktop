@@ -1,4 +1,4 @@
-//! The two shelves ("In your vault", "From the network") and the empty state.
+//! The two shelves ("In your library", "From the network") and the empty state.
 
 use gpui::prelude::*;
 use gpui::{div, px, Context, IntoElement};
@@ -75,7 +75,7 @@ pub fn shelves(
 ) -> impl IntoElement {
     let a = view.app.read(cx);
     let (vault, network, so_far) = (
-        a.t(keys::SHELF_VAULT),
+        a.t(model.vault_title),
         a.t(keys::SHELF_NETWORK),
         a.translator.t_with(
             keys::SHELF_SO_FAR,

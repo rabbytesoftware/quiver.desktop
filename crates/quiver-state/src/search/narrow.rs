@@ -1,111 +1,108 @@
-//! Narrowing a result set by host or tag.
-//!
-//! `compatible_os` is deliberately not a facet: the list is a projection of the last compile and
-//! install-time re-resolution is authoritative, so filtering on it would hide arrows that would in fact
-//! install. It is shown on the card and never offered as a control.
+use std::collections::BTreeMap;
 
 use crate::domain::SearchEntry;
-use std::collections::BTreeMap;
+use crate::tile::MarksBook;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum FacetKind {
-    Host,
+    Type,
     Tag,
+    Host,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Facet {
     pub value: String,
+    pub label: String,
     pub count: usize,
+    pub is_chosen: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Selection {
-    pub host: Vec<String>,
+    pub extension_type: Option<String>,
     pub tag: Vec<String>,
+    pub host: Vec<String>,
 }
 
 impl Selection {
-    fn of(
+    pub fn chosen(
         &self,
         kind: FacetKind,
-    ) -> &Vec<String> {
+    ) -> &[String] {
         match kind {
-            FacetKind::Host => &self.host,
+            FacetKind::Type => self.extension_type.as_slice(),
             FacetKind::Tag => &self.tag,
+            FacetKind::Host => &self.host,
         }
+    }
+
+    pub fn has(
+        &self,
+        kind: FacetKind,
+        value: &str,
+    ) -> bool {
+        self.chosen(kind).iter().any(|chosen| chosen == value)
     }
 }
 
 pub fn is_narrowed(selection: &Selection) -> bool {
-    !selection.host.is_empty() || !selection.tag.is_empty()
+    *selection != Selection::default()
 }
 
-/// `github.com/PaperMC/Paper` -> `github.com`.
 pub fn host_of(entry: &SearchEntry) -> &str {
     entry.namespace.split('/').next().unwrap_or("")
 }
 
-fn values_of(
-    entry: &SearchEntry,
+pub(super) fn values_of<'a>(
+    entry: &'a SearchEntry,
     kind: FacetKind,
-) -> Vec<&str> {
+    marks: &'a MarksBook,
+) -> Vec<&'a str> {
     match kind {
-        FacetKind::Host => vec![host_of(entry)],
+        FacetKind::Type => marks
+            .of(&entry.namespace)
+            .and_then(|marks| marks.extends.as_ref())
+            .map(|extends| extends.extension_type.as_str())
+            .into_iter()
+            .collect(),
         FacetKind::Tag => entry.tags.iter().map(String::as_str).collect(),
+        FacetKind::Host => vec![host_of(entry)],
     }
 }
 
-/// Counted off the results themselves, so a facet can never name something the list does not contain.
-/// A tag carried by all but one result is dropped: it is the query restated, and selecting it would
-/// remove a single card while looking like a filter.
-pub fn facets_for(
-    entries: &[SearchEntry],
+pub(super) fn count_values<'a>(
+    entries: &'a [SearchEntry],
     kind: FacetKind,
-    take: usize,
-) -> Vec<Facet> {
-    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut first_seen: Vec<&str> = Vec::new();
-    for entry in entries {
-        for value in values_of(entry, kind) {
-            if !counts.contains_key(value) {
-                first_seen.push(value);
-            }
-            *counts.entry(value).or_default() += 1;
-        }
+    marks: &'a MarksBook,
+) -> BTreeMap<&'a str, usize> {
+    let mut counts = BTreeMap::new();
+    let values = entries
+        .iter()
+        .flat_map(|entry| values_of(entry, kind, marks));
+    for value in values {
+        *counts.entry(value).or_default() += 1;
     }
-    let mut facets: Vec<Facet> = first_seen
-        .into_iter()
-        .map(|value| Facet {
-            value: value.to_owned(),
-            count: counts[value],
-        })
-        .filter(|f| kind == FacetKind::Host || f.count + 2 <= entries.len())
-        .collect();
-    facets.sort_by(|a, b| {
-        b.count
-            .cmp(&a.count)
-            .then_with(|| a.value.to_lowercase().cmp(&b.value.to_lowercase()))
-    });
-    facets.truncate(take);
-    facets
+    counts
 }
 
-/// Selecting inside one facet widens (OR); selecting across facets narrows (AND).
 pub fn apply_selection(
     entries: &[SearchEntry],
     selection: &Selection,
+    marks: &MarksBook,
 ) -> Vec<SearchEntry> {
+    let answers = |entry: &SearchEntry, kind: FacetKind| {
+        let has_chosen = values_of(entry, kind, marks)
+            .iter()
+            .any(|value| selection.has(kind, value));
+        selection.chosen(kind).is_empty() || has_chosen
+    };
     entries
         .iter()
         .filter(|entry| {
-            [FacetKind::Host, FacetKind::Tag].into_iter().all(|kind| {
-                let wanted = selection.of(kind);
-                wanted.is_empty()
-                    || values_of(entry, kind)
-                        .iter()
-                        .any(|v| wanted.iter().any(|w| w == v))
-            })
+            [FacetKind::Type, FacetKind::Tag, FacetKind::Host]
+                .into_iter()
+                .all(|kind| answers(entry, kind))
         })
         .cloned()
         .collect()
@@ -116,15 +113,25 @@ pub fn toggle(
     kind: FacetKind,
     value: &str,
 ) -> Selection {
+    let was_chosen = selection.has(kind, value);
     let mut next = selection.clone();
-    let chosen = match kind {
-        FacetKind::Host => &mut next.host,
-        FacetKind::Tag => &mut next.tag,
-    };
-    if let Some(at) = chosen.iter().position(|v| v == value) {
-        chosen.remove(at);
-    } else {
-        chosen.push(value.to_owned());
+    match kind {
+        FacetKind::Type => {
+            next.extension_type = Some(value.to_owned()).filter(|_| !was_chosen);
+        }
+        FacetKind::Tag => next.tag = flipped(&selection.tag, value),
+        FacetKind::Host => next.host = flipped(&selection.host, value),
+    }
+    next
+}
+
+fn flipped(
+    chosen: &[String],
+    value: &str,
+) -> Vec<String> {
+    let mut next: Vec<String> = chosen.iter().filter(|v| *v != value).cloned().collect();
+    if next.len() == chosen.len() {
+        next.push(value.to_owned());
     }
     next
 }
@@ -133,105 +140,111 @@ pub fn toggle(
 mod tests {
     use super::super::relevance::fixtures::entry;
     use super::*;
+    use crate::tile::{Extends, Marks};
 
-    fn with_tags(
+    fn tagged(
         namespace: &str,
         tags: &[&str],
     ) -> SearchEntry {
         SearchEntry {
-            tags: tags.iter().map(|t| (*t).to_owned()).collect(),
+            tags: tags.iter().map(|tag| (*tag).to_owned()).collect(),
             ..entry(namespace, namespace)
         }
     }
 
     fn entries() -> Vec<SearchEntry> {
         vec![
-            with_tags("github.com/a/one", &["server", "java"]),
-            with_tags("github.com/b/two", &["server", "proxy"]),
-            with_tags("github.com/c/three", &["server"]),
-            with_tags("codeberg.org/d/four", &["proxy"]),
+            tagged("github.com/a/one", &["server", "java"]),
+            tagged("github.com/b/two", &["server", "proxy"]),
+            tagged("codeberg.org/d/four", &["proxy"]),
         ]
     }
 
-    fn facet(
-        value: &str,
-        count: usize,
-    ) -> Facet {
-        Facet {
-            value: value.into(),
-            count,
+    fn marks() -> MarksBook {
+        let mut marks = MarksBook::default();
+        for (namespace, extension_type) in
+            [("github.com/a/one", "theme"), ("github.com/b/two", "tool")]
+        {
+            marks.record(
+                namespace,
+                Marks {
+                    extends: Some(Extends {
+                        namespace: "github.com/x/app".into(),
+                        extension_type: extension_type.into(),
+                    }),
+                    ..Marks::default()
+                },
+            );
+        }
+        marks
+    }
+
+    fn selection(
+        extension_type: Option<&str>,
+        tags: &[&str],
+        hosts: &[&str],
+    ) -> Selection {
+        let owned = |values: &[&str]| values.iter().map(|value| (*value).to_owned()).collect();
+        Selection {
+            extension_type: extension_type.map(str::to_owned),
+            tag: owned(tags),
+            host: owned(hosts),
         }
     }
 
     #[test]
-    fn hosts_are_counted_off_the_results() {
+    fn a_group_widens_and_groups_narrow_each_other() {
+        for (chosen, expected) in [
+            (selection(None, &[], &[]), vec!["one", "two", "four"]),
+            (
+                selection(None, &["java", "proxy"], &[]),
+                vec!["one", "two", "four"],
+            ),
+            (selection(None, &["proxy"], &["github.com"]), vec!["two"]),
+            (selection(None, &["java"], &["codeberg.org"]), vec![]),
+            (selection(Some("theme"), &[], &[]), vec!["one"]),
+            (selection(Some("theme"), &["proxy"], &[]), vec![]),
+        ] {
+            let found = apply_selection(&entries(), &chosen, &marks());
+            let names: Vec<&str> = found
+                .iter()
+                .filter_map(|entry| entry.namespace.rsplit('/').next())
+                .collect();
+            assert_eq!(names, expected, "{chosen:?}");
+        }
+    }
+
+    #[test]
+    fn choosing_twice_leaves_things_as_they_were() {
+        let before = selection(Some("theme"), &["proxy"], &[]);
+        for (kind, value, once) in [
+            (
+                FacetKind::Host,
+                "github.com",
+                selection(Some("theme"), &["proxy"], &["github.com"]),
+            ),
+            (
+                FacetKind::Tag,
+                "java",
+                selection(Some("theme"), &["proxy", "java"], &[]),
+            ),
+        ] {
+            let chosen = toggle(&before, kind, value);
+            assert_eq!(chosen, once);
+            assert_eq!(toggle(&chosen, kind, value), before);
+        }
+    }
+
+    #[test]
+    fn only_one_type_is_chosen_at_a_time() {
+        let theme = selection(Some("theme"), &[], &[]);
         assert_eq!(
-            facets_for(&entries(), FacetKind::Host, 6),
-            [facet("github.com", 3), facet("codeberg.org", 1)]
+            toggle(&theme, FacetKind::Type, "tool"),
+            selection(Some("tool"), &[], &[])
         );
-    }
-
-    #[test]
-    fn a_tag_all_but_one_result_carries_is_the_query_restated() {
-        // `server` is on 3 of 4: selecting it would remove a single card while looking like a filter.
-        let values: Vec<_> = facets_for(&entries(), FacetKind::Tag, 8)
-            .into_iter()
-            .map(|f| f.value)
-            .collect();
-        assert_eq!(values, ["proxy", "java"]);
-    }
-
-    #[test]
-    fn facets_order_by_count_then_alphabetically_and_respect_take() {
         assert_eq!(
-            facets_for(&entries(), FacetKind::Tag, 8),
-            [facet("proxy", 2), facet("java", 1)]
+            toggle(&theme, FacetKind::Type, "theme"),
+            Selection::default()
         );
-        assert_eq!(facets_for(&entries(), FacetKind::Tag, 1).len(), 1);
-    }
-
-    #[test]
-    fn nothing_selected_keeps_everything() {
-        assert_eq!(apply_selection(&entries(), &Selection::default()).len(), 4);
-    }
-
-    #[test]
-    fn inside_one_facet_widens() {
-        let selection = Selection {
-            tag: vec!["java".into(), "proxy".into()],
-            ..Selection::default()
-        };
-        let hosts: Vec<_> = apply_selection(&entries(), &selection)
-            .iter()
-            .map(|e| host_of(e).to_owned())
-            .collect();
-        assert_eq!(hosts, ["github.com", "github.com", "codeberg.org"]);
-    }
-
-    #[test]
-    fn across_facets_narrows_and_can_narrow_to_nothing() {
-        let selection = Selection {
-            host: vec!["github.com".into()],
-            tag: vec!["proxy".into()],
-        };
-        let found = apply_selection(&entries(), &selection);
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].namespace, "github.com/b/two");
-        let nothing = Selection {
-            host: vec!["codeberg.org".into()],
-            tag: vec!["java".into()],
-        };
-        assert!(apply_selection(&entries(), &nothing).is_empty());
-    }
-
-    #[test]
-    fn toggle_adds_then_removes_leaving_the_other_facet_alone() {
-        let on = toggle(&Selection::default(), FacetKind::Host, "github.com");
-        assert_eq!(on.host, ["github.com"]);
-        assert!(on.tag.is_empty());
-        assert!(is_narrowed(&on));
-        let off = toggle(&on, FacetKind::Host, "github.com");
-        assert!(off.host.is_empty());
-        assert!(!is_narrowed(&off));
     }
 }

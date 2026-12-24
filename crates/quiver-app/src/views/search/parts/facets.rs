@@ -3,7 +3,7 @@
 use gpui::prelude::*;
 use gpui::{div, Context, IntoElement};
 use quiver_state::i18n::en::search as keys;
-use quiver_state::search::{is_narrowed, offered_facets, toggle, FacetKind};
+use quiver_state::search::{is_narrowed, toggle, Facet, FacetColumn, FacetKind};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::ActiveQuiver;
 
@@ -12,11 +12,15 @@ use crate::views::search::SearchView;
 
 pub fn facet_row(
     view: &SearchView,
-    answer: &[quiver_state::domain::SearchEntry],
+    offered: &FacetColumn,
     cx: &mut Context<SearchView>,
 ) -> Option<impl IntoElement> {
-    let offered = offered_facets(answer, &view.selection);
-    if offered.is_empty() && !is_narrowed(&view.selection) {
+    let chips: Vec<(FacetKind, Facet)> = offered
+        .groups()
+        .into_iter()
+        .flat_map(|(kind, facets)| facets.iter().map(move |facet| (kind, facet.clone())))
+        .collect();
+    if chips.is_empty() {
         return None;
     }
     let mut row = div()
@@ -26,22 +30,18 @@ pub fn facet_row(
         .items_center()
         .gap(gpui::px(6.))
         .overflow_hidden();
-    for (kind, facet) in offered {
-        let chosen = match kind {
-            FacetKind::Host => view.selection.host.contains(&facet.value),
-            FacetKind::Tag => view.selection.tag.contains(&facet.value),
-        };
-        let kind_id = if kind == FacetKind::Host {
-            "host"
-        } else {
-            "tag"
+    for (kind, facet) in chips {
+        let kind_id = match kind {
+            FacetKind::Type => "type",
+            FacetKind::Tag => "tag",
+            FacetKind::Host => "host",
         };
         let value = facet.value.clone();
         row = row.child(counted_chip(
             format!("search.facet.{kind_id}.{}", facet.value),
-            facet.value.clone(),
+            facet.label.clone(),
             Some(facet.count),
-            chosen,
+            facet.is_chosen,
             cx,
             move |this: &mut SearchView, cx| {
                 this.selection = toggle(&this.selection, kind, &value);

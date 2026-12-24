@@ -6,15 +6,16 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use serde_json::json;
 use tokio::task::AbortHandle;
 
 use super::search::{SearchJob, SearchStore};
-use crate::core_api::{CloseInfo, CoreApi, CoreApiExt, Method, StreamEvent};
+use crate::core_api::{CloseInfo, CoreApi, CoreApiExt, CoreStream, Method, StreamEvent};
 use crate::dto::search::{
-    to_discovery_summary, to_search_entry, DiscoveryJobDto, DiscoveryJobStartedDto, SearchResultDto,
+    to_discovery_summary, to_search_entry, DiscoverRequestDto, DiscoveryJobDto,
+    DiscoveryJobStartedDto, SearchResultDto,
 };
 use crate::namespace::encode_uri_component;
+use crate::search::SearchAsk;
 
 /// Stillness before a provider pass. Measured from the committed query -- spec 2.2.1.
 pub const IDLE_BEFORE_PASS: Duration = Duration::from_millis(600);
@@ -40,7 +41,7 @@ fn is_blank(q: &str) -> bool {
 
 #[derive(Default)]
 struct Control {
-    query: String,
+    ask: SearchAsk,
     idle: Option<AbortHandle>,
     safety: Option<AbortHandle>,
     socket: Option<(u64, AbortHandle)>,
@@ -83,25 +84,17 @@ impl SearchController {
         }
     }
 
-    /// Called with a committed (URL) query -- already debounced by the field. `discover: false`
-    /// when the screen is being restored rather than asked for: Lane A still runs, because the
-    /// vault holds what the last pass found.
     pub fn set_query(
         &self,
-        next: &str,
+        next: impl Into<SearchAsk>,
         discover: bool,
     ) {
-        let query_generation = {
-            let mut c = self.shared.ctl();
-            if c.disposed || c.query.as_str() == next {
-                return;
-            }
-            c.query = next.to_string();
-            c.cancel_all();
-            c.query_generation
+        let next = next.into();
+        let Some(query_generation) = self.shared.take_ask(&next) else {
+            return;
         };
-        self.shared.store.set_query(next);
-        if is_blank(next) {
+        self.shared.store.set_query(next.clone());
+        if is_blank(&next.words) {
             return;
         }
         let shared = self.shared.clone();
@@ -115,7 +108,7 @@ impl SearchController {
     pub fn submit(&self) {
         let generation = {
             let mut c = self.shared.ctl();
-            if c.disposed || is_blank(&c.query) {
+            if c.disposed || is_blank(&c.ask.words) {
                 return;
             }
             c.cancel_pass();
@@ -176,8 +169,21 @@ impl Shared {
         self.control.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn query(&self) -> String {
-        self.ctl().query.clone()
+    fn ask(&self) -> SearchAsk {
+        self.ctl().ask.clone()
+    }
+
+    fn take_ask(
+        &self,
+        next: &SearchAsk,
+    ) -> Option<u64> {
+        let mut control = self.ctl();
+        if control.disposed || control.ask == *next {
+            return None;
+        }
+        control.ask = next.clone();
+        control.cancel_all();
+        Some(control.query_generation)
     }
 
     fn is_current(
@@ -201,23 +207,22 @@ impl Shared {
             .await
     }
 
-    /// Sorting and narrowing (spec 9.6) act on the answer the client is holding, so the answer has
-    /// to be the whole answer. Core defaults `limit` to 25 and caps it at 100; asking for the cap
-    /// makes the set complete for any query that does not match more arrows than exist on the
-    /// machine plus one pass.
     async fn local_path(&self) -> String {
         let os = encode_uri_component(self.platform().await);
-        format!(
-            "/v0/search?q={}&limit={SEARCH_LIMIT}&os={os}",
-            encode_uri_component(&self.query())
-        )
+        let ask = self.ask();
+        let words = encode_uri_component(&ask.words);
+        let extends = ask
+            .extends
+            .map(|app| format!("&extends={}", encode_uri_component(&app)))
+            .unwrap_or_default();
+        format!("/v0/search?q={words}&limit={SEARCH_LIMIT}&os={os}{extends}")
     }
 
     async fn run_local(
         self: Arc<Self>,
         generation: u64,
     ) {
-        if is_blank(&self.query()) {
+        if is_blank(&self.ask().words) {
             return;
         }
         let path = self.local_path().await;
@@ -226,14 +231,15 @@ impl Shared {
             return;
         }
         match result {
-            Ok(dtos) => self
-                .store
-                .set_local(dtos.into_iter().map(to_search_entry).collect()),
+            Ok(found) => {
+                self.store.record_marks(&found);
+                self.store
+                    .set_local(found.into_iter().map(to_search_entry).collect());
+            }
             Err(_) => self.store.set_local_error(),
         }
     }
 
-    /// Streamed results are unranked (spec 3); Lane A now sees the vault the pass just filled.
     async fn requery(
         self: Arc<Self>,
         generation: u64,
@@ -244,9 +250,11 @@ impl Shared {
             return;
         }
         match result {
-            Ok(dtos) => self
-                .store
-                .settle(dtos.into_iter().map(to_search_entry).collect()),
+            Ok(found) => {
+                self.store.record_marks(&found);
+                self.store
+                    .settle(found.into_iter().map(to_search_entry).collect());
+            }
             Err(_) => self.store.settle_failed(),
         }
     }
@@ -255,7 +263,7 @@ impl Shared {
         let (generation, blank) = {
             let mut c = self.ctl();
             c.clear_idle();
-            (c.pass_generation, is_blank(&c.query))
+            (c.pass_generation, is_blank(&c.ask.words))
         };
         if blank {
             return;
@@ -274,22 +282,11 @@ impl Shared {
         self: Arc<Self>,
         generation: u64,
     ) {
-        let query = self.query();
-        if is_blank(&query) {
+        let ask = self.ask();
+        if is_blank(&ask.words) {
             return;
         }
-        let started = self
-            .api
-            .request(
-                Method::Post,
-                "/v0/search/discover",
-                Some(json!({ "q": query })),
-            )
-            .await;
-        let started = started
-            .ok()
-            .and_then(|r| r.data)
-            .and_then(|v| serde_json::from_value::<DiscoveryJobStartedDto>(v).ok());
+        let started = self.ask_the_network(ask).await;
         let Some(started) = started else { return };
         if !self.is_current(generation) {
             return;
@@ -305,6 +302,24 @@ impl Shared {
             return;
         }
         self.connect(generation, path, os, 0);
+    }
+
+    async fn ask_the_network(
+        &self,
+        ask: SearchAsk,
+    ) -> Option<DiscoveryJobStartedDto> {
+        let request = serde_json::to_value(DiscoverRequestDto {
+            q: ask.words,
+            extends: ask.extends,
+            extension_type: None,
+        })
+        .ok()?;
+        let answer = self
+            .api
+            .request(Method::Post, "/v0/search/discover", Some(request))
+            .await
+            .ok()?;
+        serde_json::from_value(answer.data?).ok()
     }
 
     fn connect(
@@ -334,29 +349,41 @@ impl Shared {
         os: String,
         reconnects: u32,
     ) {
-        let mut close = None;
-        match self.api.open_stream(&format!("{path}?os={os}")).await {
-            Err(_) => {}
-            Ok(mut stream) => loop {
-                match stream.next().await {
-                    StreamEvent::Message(text) => {
-                        if !self.is_current(generation) {
-                            continue;
-                        }
-                        // A frame we cannot parse is not worth tearing the pass down for.
-                        if let Ok(dto) = serde_json::from_str::<SearchResultDto>(&text) {
-                            self.store.receive(to_search_entry(dto));
-                        }
-                    }
-                    StreamEvent::Closed(info) => {
-                        close = info;
-                        break;
-                    }
-                }
-            },
-        }
+        let stream = self.api.open_stream(&format!("{path}?os={os}")).await;
+        let close = match stream {
+            Ok(stream) => self.read_until_closed(generation, stream).await,
+            Err(_) => None,
+        };
         self.on_close(generation, id, path, os, reconnects, close)
             .await;
+    }
+
+    async fn read_until_closed(
+        &self,
+        generation: u64,
+        mut stream: Box<dyn CoreStream>,
+    ) -> Option<CloseInfo> {
+        loop {
+            match stream.next().await {
+                StreamEvent::Message(text) => self.receive(generation, &text),
+                StreamEvent::Closed(info) => return info,
+            }
+        }
+    }
+
+    fn receive(
+        &self,
+        generation: u64,
+        text: &str,
+    ) {
+        if !self.is_current(generation) {
+            return;
+        }
+        let Ok(found) = serde_json::from_str::<SearchResultDto>(text) else {
+            return;
+        };
+        self.store.record_marks(std::slice::from_ref(&found));
+        self.store.receive(to_search_entry(found));
     }
 
     async fn on_close(
