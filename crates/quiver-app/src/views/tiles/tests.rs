@@ -133,6 +133,29 @@ fn a_card_opens_the_page_of_its_arrow(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_card_keeps_its_place_when_its_arrow_is_installed(cx: &mut TestAppContext) {
+    let (app, _core) = core_app(cx);
+    let found = TileInput::arrow("github.com/acme/game", "Game");
+    let places = [found, game(ArrowState::Ready)].map(|card| {
+        let shown = app.clone();
+        app.update(cx, |app, cx| app.navigate(Route::Home, cx));
+        let (_, window) = show(cx, |_| OneCard {
+            app: shown,
+            card: card.clone(),
+        });
+        click(window, &format!("page.tile.{}", card.namespace));
+        app.read_with(window, |app, _| {
+            let opened = app.history.opened_card();
+            opened.map(|opened| opened.place.clone())
+        })
+    });
+    assert_eq!(
+        places,
+        [(); 2].map(|()| Some("page.tile.github.com/acme/game".into()))
+    );
+}
+
+#[gpui::test]
 fn a_card_of_the_library_opens_the_version_it_has(cx: &mut TestAppContext) {
     let (app, _core) = core_app(cx);
     let row = ArrowEntry {

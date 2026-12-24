@@ -39,7 +39,7 @@ pub(super) fn card(
     let input = TileInput::from_listed(listed);
     let art = tiles::art(&build_tile(&input));
     let (main, beside) = (featured.main.as_ref(), featured.beside.as_ref());
-    let place = format!("{ID}:{}", input.namespace);
+    let place = format!("{ID}:{}", input.opens);
     let opened = tiles::opened(&input, place.clone(), ArtLook::Banner);
     LargeCard::new(ID, fit, art, surface)
         .perch(app.flight.perch(place))

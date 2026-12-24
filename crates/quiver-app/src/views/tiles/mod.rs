@@ -125,7 +125,7 @@ fn handled(
         .when_some(carried, |tile, carried| {
             tile.on_drag(carried, CarriedArrow::lift)
         });
-    let place = id_on(screen, &card);
+    let place = format!("{screen}.tile.{}", card.opens);
     opening(tile, card, place, app, cx)
 }
 

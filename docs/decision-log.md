@@ -720,6 +720,7 @@ one.
   that place, or with it out of view, ends the flight. So does a press, another page and another size of the window. The
   picture is then where it belongs, because a perch hides it only for a flight that is under way.
 - The time begins with the second frame. The first one builds the page, and one that takes long would eat the beginning.
+- A place is named after what its card opens, which stays the same when the arrow is installed on its page.
 - A place of a large card names its arrow too: another download or another featured arrow may stand there on the way back.
 - The name is on the page while a card is opened, and on the picture while it goes back to a small card. A large card has
   its name in its words.
