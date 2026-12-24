@@ -2,7 +2,7 @@ use serde_json::json;
 
 use crate::support::app::App;
 use crate::support::arrows::wait_arrow;
-use crate::support::checks::queue::{wait_done, wait_held, wait_job};
+use crate::support::checks::queue::{received, wait_done, wait_job};
 use crate::support::daemon::Daemon;
 use crate::support::env::Env;
 use crate::support::events::process_end::end_of;
@@ -50,7 +50,7 @@ async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
         app.click("arrow.action.install").await;
         app.node("arrow.progress").await;
     }
-    wait_held(&core, ARROWS[0]).await;
+    gates[0].reached().await;
 
     app.click(&row(ARROWS[0])).await;
     app.click("arrow.job.pause").await;
@@ -60,14 +60,16 @@ async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
     app.click("arrow.job.now").await;
     let first = wait_job(&core, ARROWS[2], "at the front", |job| job["position"] == 0);
     first.await;
-    let received = wait_held(&core, ARROWS[2]).await;
+    gates[2].reached().await;
+    let before = received(&core, ARROWS[2]).await;
     app.matching(json!({"id": "arrow.progress", "label_contains": "Downloading"}))
         .await;
     app.shot("last-one-first").await;
 
     restart_core(&core).await;
-    let again = wait_held(&core, ARROWS[2]).await;
-    assert!(again >= received, "it began again: {again} of {received}");
+    gates[2].reached().await;
+    let again = received(&core, ARROWS[2]).await;
+    assert!(again >= before, "it began again: {again} of {before}");
     app.node("arrow.progress").await;
     app.shot("after-the-restart").await;
 

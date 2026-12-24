@@ -1,10 +1,3 @@
-//! The status glyph on a sidebar row says what state its arrow is in: busy while a method runs, running,
-//! update available, and needs attention (the supervised process outlived a daemon swap). Driven through the real
-//! daemon; the app is asserted through `sidebar.row.<ns>.glyph`, whose label is the glyph kind.
-//!
-//! Substituted claim: the old app had no such check (the glyph was SVG with no accessible name); natively the
-//! kind is what the view decided, read from the id, not pixels. That the dots are drawn is not asserted.
-
 use serde_json::json;
 
 use crate::support::app::App;
@@ -12,6 +5,8 @@ use crate::support::arrows::{check_now, runtime, wait_arrow};
 use crate::support::core_update::Setup;
 use crate::support::daemon::Daemon;
 use crate::support::env::{required, Env};
+use crate::support::events::process_end::end_of;
+use crate::support::events::wait::{within, SHORT};
 use crate::support::home::Home;
 use crate::support::lifecycle::{execute, install, register};
 use crate::support::upstream::{ReleaseOptions, Upstream};
@@ -39,7 +34,6 @@ async fn sidebar_rows_show_the_glyph_of_their_state() {
     app.wait_ready().await;
     let core = Daemon::unix(home.socket());
 
-    // Busy: the install of the slow arrow sits in its second step for ~20 s.
     let slow = register(&core, SLOW).await;
     app.node(&format!("sidebar.row.{SLOW}")).await;
     assert!(app
@@ -52,12 +46,10 @@ async fn sidebar_rows_show_the_glyph_of_their_state() {
     wait_arrow(&core, &slow, "installed", |a| a.state == "ready").await;
     app.gone(&format!("sidebar.row.{SLOW}.glyph")).await;
 
-    // Running.
     execute(&core, &slow).await;
     glyph(&mut app, SLOW, "running").await;
     app.shot("glyph-running").await;
 
-    // Update available: an ordinary arrow with a newer release ahead.
     let identity = install(&core, &updatable).await;
     upstream.publish_repo_tag("rabbytesoftware/e2e-updatable", "stable-1.1");
     check_now(&core, &identity).await;
@@ -65,14 +57,9 @@ async fn sidebar_rows_show_the_glyph_of_their_state() {
     app.shot("glyph-update-available").await;
 }
 
-/// The daemon replaces itself while the supervised arrow runs, which leaves its process detached; the row must then
-/// say "needs attention".
-///
-/// The reconnect after the swap re-reads the list over the `running` overlay the live frames painted
-/// (`ArrowStore::forget_live_state`), so the glyph follows the daemon's `detached`.
 #[tokio::test]
-async fn a_detached_arrow_after_a_daemon_swap_shows_needs_attention() {
-    let Some(mut s) = Setup::start("glyphs_detached").await else {
+async fn an_arrow_that_ran_through_a_swap_of_core_still_shows_as_running_and_stops() {
+    let Some(mut s) = Setup::start("glyphs_swap").await else {
         return;
     };
     let fixture = required("QUIVER_E2E_FIXTURE_NS");
@@ -82,10 +69,13 @@ async fn a_detached_arrow_after_a_daemon_swap_shows_needs_attention() {
     s.app.click("settings.core.update").await;
     s.run().swapped_to(&v2).await;
     let core = s.core.clone();
-    wait_arrow(&core, &fixture, "detached by the swap", |a| {
-        a.state == "detached"
-    })
-    .await;
-    glyph(&mut s.app, &fixture, "needs-attention").await;
-    s.app.shot("glyph-needs-attention").await;
+    let after = wait_arrow(&core, &fixture, "taken back", |a| a.state == "running").await;
+    assert_eq!(after.pid(), Some(s.supervised_pid));
+    glyph(&mut s.app, &fixture, "running").await;
+    s.app.shot("glyph-after-a-swap").await;
+
+    s.app.click(&format!("sidebar.row.{fixture}")).await;
+    s.app.click("arrow.action.stop").await;
+    within("its process to end", SHORT, end_of(s.supervised_pid)).await;
+    s.app.gone(&format!("sidebar.row.{fixture}.glyph")).await;
 }

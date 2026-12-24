@@ -1,6 +1,6 @@
 use crate::support::app::App;
 use crate::support::arrows::wait_arrow;
-use crate::support::checks::queue::{jobs, wait_done, wait_held};
+use crate::support::checks::queue::{jobs, wait_done};
 use crate::support::daemon::Daemon;
 use crate::support::env::Env;
 use crate::support::home::Home;
@@ -26,7 +26,7 @@ async fn an_arrow_and_what_it_needs_are_one_job_with_one_bar() {
     let arrow = register(&core, ARROW).await;
     app.click(&format!("sidebar.row.{ARROW}")).await;
     app.click("arrow.action.install").await;
-    wait_held(&core, ARROW).await;
+    gate.reached().await;
     let queued = jobs(&core).await;
     assert_eq!(queued.len(), 1, "{queued:?}");
     assert_eq!(queued[0]["total"], SIZE_OF_BOTH, "{queued:?}");

@@ -3,8 +3,6 @@ use serde_json::Value;
 use crate::support::daemon::Daemon;
 use crate::support::events::wait::LONG;
 
-const UP_TO_THE_GATE: u64 = 2_000_000;
-
 pub async fn jobs(core: &Daemon) -> Vec<Value> {
     let reply = core.get("/v0/download").await.expect("read the queue");
     assert_eq!(reply.status, 200, "this Core has no queue: {}", reply.body);
@@ -35,14 +33,14 @@ pub async fn wait_job(
     .await
 }
 
-pub async fn wait_held(
+pub async fn received(
     core: &Daemon,
     namespace: &str,
 ) -> u64 {
-    let job = wait_job(core, namespace, "held at its gate", |job| {
-        job["stage"] == "downloading" && job["received"].as_u64() >= Some(UP_TO_THE_GATE)
-    })
-    .await;
+    let jobs = jobs(core).await;
+    let own = jobs.iter().find(|job| is_of(job, namespace));
+    let job = own.unwrap_or_else(|| panic!("no job of {namespace}: {jobs:?}"));
+    assert_eq!(job["stage"], "downloading", "{job}");
     job["received"].as_u64().unwrap_or_default()
 }
 

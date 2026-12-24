@@ -10,6 +10,8 @@ def gate_of(path):
 
 
 def wait_at(gate):
+    if gate.exists():
+        gate.with_suffix(".reached").touch()
     try:
         os.close(os.open(gate, os.O_RDONLY))
     except FileNotFoundError:

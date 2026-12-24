@@ -1,6 +1,6 @@
 use crate::support::app::App;
 use crate::support::arrows::{check_now, wait_arrow};
-use crate::support::checks::queue::{wait_done, wait_held};
+use crate::support::checks::queue::wait_done;
 use crate::support::checks::server::state_of;
 use crate::support::daemon::Daemon;
 use crate::support::env::Env;
@@ -35,7 +35,7 @@ async fn an_arrow_runs_on_until_its_update_is_downloaded() {
     check_now(&core, &live).await;
     app.click(&format!("sidebar.row.{LIVE}")).await;
     app.click("arrow.action.update").await;
-    wait_held(&core, LIVE).await;
+    gate.reached().await;
     assert_eq!(state_of(&core, &live).await, "running");
     assert!(alive(pid), "the update stopped it before its download");
     app.node("arrow.progress").await;

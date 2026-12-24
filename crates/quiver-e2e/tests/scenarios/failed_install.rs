@@ -15,7 +15,7 @@ const LAST_LINES: [&str; 2] = ["line 300 of the installer", "no compiler was fou
 
 fn printed_by_the_install(home: &Home) -> String {
     let asked = Command::new(home.self_binary())
-        .args(["output", BROKEN, "--method", "install", "--tail", "1000"])
+        .args(["output", BROKEN, "--method", "install"])
         .envs(home.env())
         .output()
         .expect("run quiver output");

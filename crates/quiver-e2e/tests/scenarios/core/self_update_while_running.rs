@@ -1,15 +1,11 @@
-//! SCENARIO 2 -- a process quiver.core supervises is not killed by quiver.core's own self-update, driven through
-//! the real app and a real swap of the daemon process (quiver.core's own swap_test.go proves the same without
-//! the app). Runs in the E2E box: the new release is published to its GitHub stand-in and the daemon resolves it
-//! itself.
-
 use crate::support::app::App;
 use crate::support::arrows::{add, check_now, runtime, wait_arrow};
 use crate::support::daemon::Daemon;
 use crate::support::env::{required, Env};
-use crate::support::events::wait::LONG;
+use crate::support::events::process_end::end_of;
+use crate::support::events::wait::{within, LONG, SHORT};
 use crate::support::home::Home;
-use crate::support::procs::{alive, daemon_version, kill};
+use crate::support::procs::{alive, daemon_version};
 use crate::support::upstream::Upstream;
 use crate::support::NS_CORE;
 
@@ -35,7 +31,6 @@ async fn a_supervised_process_survives_the_daemon_replacing_itself() {
     assert!(self_ns.contains('@'), "{self_ns}");
     assert_eq!(daemon_version(&core).await.as_deref(), Some(old.as_str()));
 
-    // A supervised arrow to protect.
     assert!([200, 201].contains(&add(&core, &fixture).await));
     let fixture_ns = wait_arrow(&core, &fixture, "in the catalog", |_| true)
         .await
@@ -53,7 +48,6 @@ async fn a_supervised_process_survives_the_daemon_replacing_itself() {
     .await;
     let pid = running.active_run.and_then(|r| r.pid).expect("pid");
 
-    // The daemon replaces itself while it runs.
     upstream.publish_core_release(new);
     assert_eq!(check_now(&core, &self_ns).await, 200);
     wait_arrow(&core, &self_ns, &format!("{new} found ahead"), |a| {
@@ -74,18 +68,12 @@ async fn a_supervised_process_survives_the_daemon_replacing_itself() {
     })
     .await;
 
-    // RecordDetached clears Execution, so there is no active_run.pid left in the read model once Detached: ask
-    // the OS about the process, then the read model about its state.
-    let alive_after = alive(pid);
-    if !alive_after {
-        kill(pid);
-    }
-    assert!(alive_after, "supervised pid {pid} died with the old daemon");
-    let after = wait_arrow(&core, &fixture_ns, "still known", |_| true).await;
-    assert_eq!(after.state, "detached");
-    kill(pid);
+    assert!(alive(pid), "supervised pid {pid} died with the old daemon");
+    let after = wait_arrow(&core, &fixture_ns, "taken back", |a| a.state == "running").await;
+    assert_eq!(after.pid(), Some(pid));
+    assert_eq!(runtime(&core, &fixture_ns, "stop").await, 202);
+    within("the supervised process to end", SHORT, end_of(pid)).await;
 
-    // The window is still usable afterwards: same process, sidebar populated, the daemon reconnected.
     assert!(
         app.proc.pid().is_some_and(alive),
         "the app died with the old daemon"
