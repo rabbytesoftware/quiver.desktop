@@ -1,69 +1,60 @@
-use super::reply::Reply;
+use super::hearing::Reply;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Phase {
     #[default]
     Starting,
-    Answering,
+    Migrating,
+    Serving,
     Closing,
 }
 
 impl Phase {
-    pub fn asked_for_health(
+    pub fn after(
         self,
         reply: Reply,
     ) -> Self {
-        match (reply, self) {
-            (Reply::Good, Self::Starting) => Self::Answering,
-            (Reply::Refused, Self::Answering) => Self::Closing,
-            _ => self,
+        match (self, reply) {
+            (Self::Closing, _) | (Self::Migrating | Self::Serving, Reply::Refused) => Self::Closing,
+            (Self::Starting, Reply::Refused) => Self::Starting,
+            (Self::Starting | Self::Migrating, Reply::Silent) => Self::Migrating,
+            (Self::Serving, Reply::Silent) | (_, Reply::Good | Reply::Bad) => Self::Serving,
         }
     }
 
-    pub fn asked_to_stop(
+    pub fn hangs_with(
         self,
         reply: Reply,
-    ) -> Self {
-        match (reply, self) {
-            (Reply::Good, _) | (Reply::Refused, Self::Answering) => Self::Closing,
-            _ => self,
-        }
+    ) -> bool {
+        self == Self::Serving && reply == Reply::Silent
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use Phase::{Answering, Closing, Starting};
+    use Phase::{Closing, Migrating, Serving, Starting};
+
+    const EACH: [Phase; 4] = [Starting, Migrating, Serving, Closing];
 
     #[test]
-    fn a_socket_that_refuses_means_closing_only_after_the_core_had_answered() {
-        for (reply, health, stop) in [
-            (
-                Reply::Good,
-                [Answering, Answering, Closing],
-                [Closing, Closing, Closing],
-            ),
-            (
-                Reply::Refused,
-                [Starting, Closing, Closing],
-                [Starting, Closing, Closing],
-            ),
-            (
-                Reply::Silent,
-                [Starting, Answering, Closing],
-                [Starting, Answering, Closing],
-            ),
-            (
-                Reply::Bad,
-                [Starting, Answering, Closing],
-                [Starting, Answering, Closing],
-            ),
+    fn what_a_core_does_is_told_by_its_answers() {
+        for (reply, after) in [
+            (Reply::Good, [Serving, Serving, Serving, Closing]),
+            (Reply::Bad, [Serving, Serving, Serving, Closing]),
+            (Reply::Silent, [Migrating, Migrating, Serving, Closing]),
+            (Reply::Refused, [Starting, Closing, Closing, Closing]),
         ] {
-            let phases = [Starting, Answering, Closing];
-            let after_health = phases.map(|phase| phase.asked_for_health(reply));
-            let after_stop = phases.map(|phase| phase.asked_to_stop(reply));
-            assert_eq!((after_health, after_stop), (health, stop), "{reply:?}");
+            assert_eq!(EACH.map(|phase| phase.after(reply)), after, "{reply:?}");
+        }
+    }
+
+    #[test]
+    fn only_a_silent_core_that_had_answered_hangs() {
+        let hangs = EACH.map(|phase| phase.hangs_with(Reply::Silent));
+        assert_eq!(hangs, [false, false, true, false]);
+        for reply in [Reply::Good, Reply::Bad, Reply::Refused] {
+            assert!(!Serving.hangs_with(reply), "{reply:?}");
         }
     }
 }

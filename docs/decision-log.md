@@ -602,12 +602,20 @@ that already answered belongs to somebody else.
 
 - No Core is started before the one that is leaving has ended. A Core that shuts down closes its socket first and then
   saves, for almost a minute in the worst case, and two of them would use the same databases. After 60 seconds it is
-  killed. A newer wish or quitting ends the wait and not the Core.
-- One rule tells a Core that closes from one that hangs, for Retry, for a switch and for quitting. A socket that refuses
-  after its Core had answered means that the Core is closing, whoever asked it to: Quiver, its own update or `quiver` on
-  the command line. It is waited for and never killed for that. A socket that connects and stays silent means that it
-  hangs. Only then it is replaced after 25 questions, or killed after 10 seconds at quitting.
-- A Core that never answered yet refuses because it is still starting. It is asked again until it can take the request.
+  killed. The minute runs from the request, whoever waits, and once more from the moment the Core begins to close, for
+  only then it saves. A newer wish or quitting ends the wait and not the Core.
+- One rule, `Phase`, tells a Core that closes from one that hangs, for Retry, for a switch and for quitting. A socket
+  that refuses after its Core had answered means that the Core is closing, whoever asked it to: Quiver, its own update
+  or `quiver` on the command line. It is waited for and never killed for that. A Core that had answered and is silent
+  now hangs. Only then it is replaced after 25 questions, or killed after 10 seconds at quitting.
+- A Core opens its socket before it migrates its databases, and until it serves it is silent. One that never answered
+  is therefore never killed at quitting. The request to stop is left with it, once, and it reads it when it serves.
+  Retry and a switch end it only after the whole minute.
+- A Core that never opened its socket refuses because it is still starting. It is asked again until it can take the
+  request.
+- Every question to the local Core feeds that rule, whoever asks it: `Overheard` is the only way to its socket. A
+  question that is dropped before its answer counts as silence, for a socket that is closed refuses at once. A pipe
+  that is busy on Windows is held by somebody, so it is silent too.
 - Nobody is asked to shut down again after a refusal. Whoever answers then may be somebody else's.
 - Something that answers is never a reason to kill. When ours has ended, whoever answers is adopted.
 - Whether ours still runs is looked at before it is asked to shut down. After a crash, or after its own update, the

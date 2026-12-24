@@ -5,7 +5,7 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::{ChildStderr, ChildStdout};
 use tokio::sync::mpsc;
 
-use super::reply::Reply;
+use super::hearing::Reply;
 use crate::transport::Transport;
 
 const ANSWERS_WITHIN: Duration = Duration::from_secs(2);

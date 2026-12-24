@@ -3,81 +3,82 @@ use std::time::Duration;
 
 use tokio::time::{sleep, timeout};
 
-use super::core_process::CoreProcess;
 use super::core_slot::CoreSlot;
 use super::farewell::Farewell;
+use super::hearing::Reply;
+use super::held_core::HeldCore;
 use super::phase::Phase;
-use super::process::request_shutdown;
-use super::reply::Reply;
+use super::process::{health, request_shutdown};
 use super::LOOK_AGAIN;
 use crate::transport::Transport;
 
-const ENDS_WITHIN: Duration = Duration::from_secs(60);
 const QUITS_WITHIN: Duration = Duration::from_secs(10);
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub(super) struct Leaving {
     core: CoreSlot,
-    farewell: Arc<Mutex<Option<Farewell>>>,
+    transport: Arc<dyn Transport>,
+    farewell: Arc<Mutex<Farewell>>,
     asking: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl Leaving {
+    pub fn of(
+        core: CoreSlot,
+        transport: Arc<dyn Transport>,
+    ) -> Self {
+        Self {
+            core,
+            transport,
+            farewell: Arc::new(Mutex::new(Farewell::begun_now())),
+            asking: Arc::default(),
+        }
+    }
+
     pub fn begin(
         &self,
-        core: Box<dyn CoreProcess>,
-        phase: Phase,
+        core: HeldCore,
     ) {
         self.core.put(core);
-        self.now(Farewell::in_phase(phase));
+        *self.farewell() = Farewell::begun_now();
     }
 
     pub fn kill(&self) {
-        self.now(Farewell::in_phase(Phase::Closing));
         self.core.kill();
+        *self.farewell() = Farewell::begun_now();
     }
 
-    pub async fn ask(
-        &self,
-        transport: &dyn Transport,
-    ) -> Option<Reply> {
+    pub async fn ask(&self) -> Option<Reply> {
         let _asking = self.asking.lock().await;
-        let phase = self.phase_to_ask_in()?;
-        let reply = request_shutdown(transport).await;
-        log::debug!("[local] asked quiver.core to shut down: {reply:?}");
-        if phase.asked_to_stop(reply) != Phase::Closing {
-            return Some(reply);
+        if !self.is_request_due() {
+            return None;
         }
-        log::info!("[local] quiver.core shuts down");
-        self.now(Farewell::in_phase(Phase::Closing));
-        None
+        let reply = request_shutdown(&*self.transport).await;
+        log::debug!("[local] asked quiver.core to shut down: {reply:?}");
+        self.farewell().asked(reply);
+        if reply == Reply::Good {
+            log::info!("[local] quiver.core shuts down");
+            self.core.close();
+        }
+        self.is_request_due().then_some(reply)
     }
 
-    pub async fn finish(
-        &self,
-        transport: &dyn Transport,
-    ) {
-        if let Some(phase) = self.phase_to_ask_in() {
-            self.now(Farewell::in_phase(phase));
-        }
+    pub async fn finish(&self) {
         while self.core.is_running() {
-            self.ask(transport).await;
-            if self.is_overdue() {
-                log::warn!("[local] quiver.core did not end in {ENDS_WITHIN:?} and is killed");
-                self.kill();
+            self.ask().await;
+            if self.core.phase() == Phase::Migrating {
+                health(&*self.transport).await;
             }
+            self.kill_if_overdue();
             sleep(LOOK_AGAIN).await;
         }
     }
 
-    pub async fn quit(
-        &self,
-        transport: &dyn Transport,
-    ) {
+    pub async fn quit(&self) {
         let mut last = Reply::Silent;
         let telling = async {
             while self.core.is_running() {
-                let Some(reply) = self.ask(transport).await else {
+                let Some(reply) = self.ask().await else {
                     return;
                 };
                 last = reply;
@@ -87,31 +88,28 @@ impl Leaving {
         if timeout(QUITS_WITHIN, telling).await.is_ok() {
             return;
         }
-        if last != Reply::Silent {
+        if !self.core.phase().hangs_with(last) {
             return log::warn!("[local] quiver.core is left running, it said {last:?}");
         }
         log::warn!("[local] quiver.core answers no more and is killed");
         self.kill();
     }
 
-    fn phase_to_ask_in(&self) -> Option<Phase> {
-        let phase = self.lock().map(|farewell| farewell.phase);
-        phase.filter(|phase| *phase != Phase::Closing)
+    fn is_request_due(&self) -> bool {
+        let phase = self.core.phase();
+        let mut farewell = self.farewell();
+        farewell.seen_in(phase);
+        farewell.is_request_due(phase)
     }
 
-    fn is_overdue(&self) -> bool {
-        self.lock()
-            .is_some_and(|farewell| farewell.since.elapsed() >= ENDS_WITHIN)
+    fn kill_if_overdue(&self) {
+        if self.farewell().is_overdue() {
+            log::warn!("[local] quiver.core did not end in time and is killed");
+            self.kill();
+        }
     }
 
-    fn now(
-        &self,
-        farewell: Farewell,
-    ) {
-        *self.lock() = Some(farewell);
-    }
-
-    fn lock(&self) -> MutexGuard<'_, Option<Farewell>> {
+    fn farewell(&self) -> MutexGuard<'_, Farewell> {
         self.farewell.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

@@ -2,12 +2,12 @@ mod core_process;
 mod core_program;
 mod core_slot;
 mod farewell;
+mod hearing;
+mod held_core;
 mod home;
 mod leaving;
-mod own_core;
 mod phase;
 mod process;
-mod reply;
 mod running_core;
 mod starts_core;
 
@@ -17,13 +17,15 @@ use std::time::Duration;
 use tokio::time::sleep;
 
 use super::config::LocalConfig;
+use super::host::transport_for;
 use crate::transport::Transport;
 use crate::{Error, Result};
+use core_slot::CoreSlot;
+use hearing::{Overheard, Reply};
+use held_core::HeldCore;
 use leaving::Leaving;
-use own_core::OwnCore;
 use phase::Phase;
 use process::health;
-use reply::Reply;
 use starts_core::StartsCore;
 
 const LOOK_AGAIN: Duration = Duration::from_millis(200);
@@ -32,109 +34,104 @@ const HEALTH_MAX_ATTEMPTS: u32 = 25;
 #[derive(Clone)]
 pub struct SidecarManager {
     program: Arc<dyn StartsCore>,
-    own: OwnCore,
+    transport: Arc<dyn Transport>,
+    own: CoreSlot,
     leaving: Leaving,
 }
 
 impl SidecarManager {
     pub fn new(config: LocalConfig) -> Self {
-        Self::starting(Arc::new(config))
+        let transport = transport_for(&config.host);
+        Self::starting(Arc::new(config), transport)
     }
 
-    fn starting(program: Arc<dyn StartsCore>) -> Self {
+    fn starting(
+        program: Arc<dyn StartsCore>,
+        transport: Arc<dyn Transport>,
+    ) -> Self {
+        let [own, left] = [CoreSlot::default(), CoreSlot::default()];
+        let cores = [own.clone(), left.clone()];
+        let transport: Arc<dyn Transport> = Arc::new(Overheard::by(cores, transport));
         Self {
             program,
-            own: OwnCore::default(),
-            leaving: Leaving::default(),
+            transport: Arc::clone(&transport),
+            own,
+            leaving: Leaving::of(left, transport),
         }
     }
 
-    pub async fn ensure_running(
-        &self,
-        transport: &dyn Transport,
-    ) -> Result<()> {
-        self.leaving.finish(transport).await;
-        if self.own.is_running() && self.is_answered_by_ours(transport).await {
-            return Ok(());
+    pub fn transport(&self) -> Arc<dyn Transport> {
+        Arc::clone(&self.transport)
+    }
+
+    pub async fn ensure_running(&self) -> Result<()> {
+        self.leaving.finish().await;
+        if self.own.is_running() {
+            let heard = self.hear_from_ours().await;
+            if heard == Reply::Good {
+                return Ok(());
+            }
+            self.give_up_ours(heard);
+            self.leaving.finish().await;
         }
-        self.leaving.finish(transport).await;
-        if health(transport).await == Reply::Good {
+        if health(&*self.transport).await == Reply::Good {
             log::info!("[local] a quiver.core already answers, none is started");
             return Ok(());
         }
-        self.own.put(self.program.start()?);
-        self.wait_for_ready(transport).await
+        let core = self.program.start()?;
+        self.own.put(HeldCore::just_started(core));
+        match self.hear_from_ours().await {
+            Reply::Good => Ok(()),
+            _ => Err(Error::Daemon(format!(
+                "quiver.core did not answer in {HEALTH_MAX_ATTEMPTS} tries"
+            ))),
+        }
     }
 
-    async fn is_answered_by_ours(
-        &self,
-        transport: &dyn Transport,
-    ) -> bool {
-        let mut is_hung = true;
+    async fn hear_from_ours(&self) -> Reply {
+        let mut heard = Reply::Silent;
         for _ in 0..HEALTH_MAX_ATTEMPTS {
-            let reply = health(transport).await;
-            self.own.heard(reply);
-            is_hung &= reply == Reply::Silent;
-            if reply == Reply::Good {
-                return true;
+            let reply = health(&*self.transport).await;
+            if reply == Reply::Good || self.own.phase() == Phase::Closing {
+                return reply;
             }
-            if self.own.phase() == Phase::Closing {
-                break;
-            }
+            heard = reply.unless_silent(heard);
             sleep(LOOK_AGAIN).await;
         }
-        self.lets_go();
+        heard
+    }
+
+    fn give_up_ours(
+        &self,
+        heard: Reply,
+    ) {
+        let is_hung = self.own.phase().hangs_with(heard);
+        self.let_go();
         if is_hung {
             log::warn!("[local] our quiver.core answers no more and is killed");
             self.leaving.kill();
         }
-        false
     }
 
-    pub async fn reap(
-        &self,
-        transport: Arc<dyn Transport>,
-    ) {
-        if !self.lets_go() {
+    pub async fn reap(&self) {
+        if !self.own.is_running() {
             return log::debug!("[local] no quiver.core of ours is running");
         }
-        self.leaving.ask(&*transport).await;
+        self.let_go();
+        self.leaving.ask().await;
         let leaving = self.leaving.clone();
-        tokio::spawn(async move { leaving.finish(&*transport).await });
+        tokio::spawn(async move { leaving.finish().await });
     }
 
-    pub async fn quit(
-        &self,
-        transport: &dyn Transport,
-    ) {
-        self.lets_go();
-        self.leaving.quit(transport).await;
+    pub async fn quit(&self) {
+        self.let_go();
+        self.leaving.quit().await;
     }
 
-    fn lets_go(&self) -> bool {
-        let phase = self.own.phase();
-        let Some(core) = self.own.take_if_running() else {
-            return false;
-        };
-        self.leaving.begin(core, phase);
-        true
-    }
-
-    async fn wait_for_ready(
-        &self,
-        transport: &dyn Transport,
-    ) -> Result<()> {
-        for _ in 0..HEALTH_MAX_ATTEMPTS {
-            let reply = health(transport).await;
-            self.own.heard(reply);
-            if reply == Reply::Good {
-                return Ok(());
-            }
-            sleep(LOOK_AGAIN).await;
+    fn let_go(&self) {
+        if let Some(core) = self.own.take_if_running() {
+            self.leaving.begin(core);
         }
-        Err(Error::Daemon(format!(
-            "quiver.core did not answer in {HEALTH_MAX_ATTEMPTS} tries"
-        )))
     }
 }
 

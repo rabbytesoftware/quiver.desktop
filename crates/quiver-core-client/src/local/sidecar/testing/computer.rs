@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use ::http::{Request, Response};
+use tokio::sync::Notify;
 
 use super::{Socket, StandIn};
 use crate::local::sidecar::core_process::CoreProcess;
@@ -16,6 +17,8 @@ pub struct Computer {
     opens: Socket,
     asked_to_stop: AtomicUsize,
     started: AtomicUsize,
+    begun: Notify,
+    asked: Notify,
     ours: Mutex<StandIn>,
 }
 
@@ -24,6 +27,7 @@ impl StartsCore for Computer {
         self.started.fetch_add(1, Ordering::SeqCst);
         *self.ours.lock().unwrap() = StandIn::default();
         self.now(self.opens);
+        self.begun.notify_one();
         Ok(Box::new(self.ours()))
     }
 }
@@ -36,6 +40,7 @@ impl Transport for Computer {
     ) -> crate::Result<Response<Vec<u8>>> {
         if asked.method() == "POST" {
             self.asked_to_stop.fetch_add(1, Ordering::SeqCst);
+            self.asked.notify_one();
         }
         let socket = *self.socket.lock().unwrap();
         match socket {
@@ -60,6 +65,8 @@ impl Computer {
             opens: Socket::Answers,
             asked_to_stop: AtomicUsize::default(),
             started: AtomicUsize::default(),
+            begun: Notify::new(),
+            asked: Notify::new(),
             ours: Mutex::default(),
         }
     }
@@ -71,8 +78,16 @@ impl Computer {
         }
     }
 
+    pub async fn has_begun(&self) {
+        self.begun.notified().await;
+    }
+
+    pub async fn is_asked_to_stop(&self) {
+        self.asked.notified().await;
+    }
+
     pub fn sidecar(self: &Arc<Self>) -> SidecarManager {
-        SidecarManager::starting(self.clone())
+        SidecarManager::starting(self.clone(), self.clone())
     }
 
     pub fn now(

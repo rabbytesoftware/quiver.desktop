@@ -319,9 +319,7 @@ async fn a_core_started_for_a_switch_that_is_dropped_is_asked_to_stop() {
             manager.switch_to("local", local).await
         }
     });
-    while computer.counted() != [1, 0] {
-        tokio::task::yield_now().await;
-    }
+    computer.has_begun().await;
 
     let back = manager.switch_to("a", never_prepared()).await;
 

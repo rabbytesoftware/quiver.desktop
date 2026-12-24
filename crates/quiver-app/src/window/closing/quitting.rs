@@ -20,7 +20,7 @@ fn leave_after(
     cx: &App,
 ) {
     cx.spawn(async move |cx| {
-        end_dialogs();
+        end_dialogs_now();
         cx.update(close_all).ok();
         ending.await;
         cx.update(leave).ok();
@@ -29,22 +29,22 @@ fn leave_after(
 }
 
 #[cfg(target_os = "macos")]
-pub(in super::super) fn end_dialogs_first() {
+pub(in super::super) fn prepare_dialogs_for_quitting() {
     if !quiver_platform::macos::end_dialogs_before_quitting() {
         log::warn!("a page's open dialog stays open when Quiver ends");
     }
 }
 
 #[cfg(not(target_os = "macos"))]
-pub(in super::super) fn end_dialogs_first() {}
+pub(in super::super) fn prepare_dialogs_for_quitting() {}
 
 #[cfg(target_os = "macos")]
-fn end_dialogs() {
+fn end_dialogs_now() {
     quiver_platform::macos::end_every_dialog();
 }
 
 #[cfg(not(target_os = "macos"))]
-fn end_dialogs() {}
+fn end_dialogs_now() {}
 
 pub(in super::super) fn when_closed(
     main: AnyWindowHandle,
