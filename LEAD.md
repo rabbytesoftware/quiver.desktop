@@ -73,3 +73,6 @@ From one review of 3e382953, which agrees with 14 to 21; the other is still bein
 The second review of 3e382953 agrees too, found 22 as well, and adds one; this is all.
 25. quiver-state/src/listeners/last_returns.rs:36-50: a read of the reason that failed because Core was away for a moment isn't tried again after the connection is back when the job and the row come back unchanged, so the program's own reason stays missing. Forget the failed ones on a reconnect. With a test.
 Then FINISHED with the new hash.
+
+## 19:35Z
+26. The owner said yes to one addition in Core: `last_return` carries `job_id` when its run belongs to a job (left out otherwise). It comes on claude/atlantis-downloads of quiver.core. Read it, and take a program's own reason for a failed job only from the run with that job's id, also when Quiver was opened after the failure or another run ended since; if the id is another one or missing, show Core's sentence, as for a job without a reason. The read that is kept under the job's id stays as it is otherwise. Tests: the same id, another id, no id.
