@@ -9,10 +9,9 @@ use quiver_theme::Radius;
 
 use crate::badges::badge::Badge;
 use crate::inspect::{probe, Kind};
-use crate::keyboard::keyboards::control_drawn;
-use crate::keyboard::presses::clicked;
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
+use crate::presses::clicked;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::focus_ring::FocusRing;
@@ -209,7 +208,6 @@ impl RenderOnce for Tile {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let focus = keyed_focus(&self.id, window, cx);
-        control_drawn(&focus, window, cx);
         let hovered = window.use_keyed_state(child_id(&self.id, "hovered"), cx, |_, _| false);
         let is_raised = *hovered.read(cx) || focus.contains_focused(window, cx);
         let lift = lifted(child_id(&self.id, "lift"), is_raised, window, cx);

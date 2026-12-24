@@ -4,7 +4,7 @@ use gpui_component::Root;
 use quiver_theme::gradient::Backing;
 use quiver_theme::{FontFamily, Mode, Radius, Tokens};
 
-use crate::keyboard::presses::forget_a_press_elsewhere;
+use crate::presses::forget_a_press_elsewhere;
 use crate::style::quiver_theme::QuiverTheme;
 use crate::surfaces::modals::tab_keys::bind_tab_keys;
 

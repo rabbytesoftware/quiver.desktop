@@ -1,13 +1,11 @@
 use gpui::prelude::*;
 use gpui::{actions, App, Div, FocusHandle, KeyBinding, Stateful, Window};
 
-use crate::keyboard::steps::{focus_next, focus_previous};
-
 actions!(quiver_modal, [NextControl, PreviousControl]);
 
 const CONTEXT: &str = "QuiverModal";
 
-type Step = fn(&mut Window, &mut App);
+type Step = fn(&mut Window);
 
 pub(crate) fn bind_tab_keys(cx: &mut App) {
     cx.bind_keys([
@@ -25,7 +23,7 @@ fn step_inside(
     let before = window.focused(cx);
     let mut first_outside = None;
     loop {
-        step(window, cx);
+        step(window);
         let reached = window.focused(cx);
         if popup.contains_focused(window, cx) {
             return;
@@ -48,9 +46,9 @@ pub(crate) fn keep_tab_inside(
     popup
         .key_context(CONTEXT)
         .on_action(move |_: &NextControl, window, cx| {
-            step_inside(&next, focus_next, window, cx);
+            step_inside(&next, Window::focus_next, window, cx);
         })
         .on_action(move |_: &PreviousControl, window, cx| {
-            step_inside(&previous, focus_previous, window, cx);
+            step_inside(&previous, Window::focus_prev, window, cx);
         })
 }

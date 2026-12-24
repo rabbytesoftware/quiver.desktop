@@ -7,8 +7,7 @@ use gpui::{
 };
 use quiver_theme::{FontFamily, Radius};
 
-use crate::keyboard::keyboards::control_drawn;
-use crate::keyboard::presses::clicked;
+use crate::presses::clicked;
 use crate::sidebar::rows::drop_line::DropLine;
 use crate::sidebar::rows::row_look::{hover_wash, RowLook};
 use crate::style::active_quiver::ActiveQuiver;
@@ -193,10 +192,6 @@ impl RenderOnce for TreeRow {
             .focus
             .clone()
             .unwrap_or_else(|| keyed_focus(&self.id, window, cx));
-        let can_be_pressed = self.look.is_pressed_to_open() && !self.is_still;
-        if can_be_pressed {
-            control_drawn(&focus, window, cx);
-        }
         let ring = focus.is_focused(window).then(|| {
             let revealed = revealed(&self.id, window, cx);
             let ring = FocusRing::around(palette.tint, Radius::ROW, BORDER);
@@ -236,7 +231,7 @@ impl RenderOnce for TreeRow {
             .when(look.washes_on_hover(), |row| {
                 row.hover(move |style| style.bg(wash))
             })
-            .when(can_be_pressed, |row| {
+            .when(look.is_pressed_to_open() && !self.is_still, |row| {
                 row.cursor_pointer()
                     .track_focus(&focus)
                     .tab_stop(true)

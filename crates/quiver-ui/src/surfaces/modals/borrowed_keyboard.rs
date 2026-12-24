@@ -1,10 +1,8 @@
 use gpui::{App, FocusHandle, Window};
 
-use crate::keyboard::keyboard_place::KeyboardPlace;
-
 #[derive(Default)]
 pub(crate) struct BorrowedKeyboard {
-    came_from: Option<KeyboardPlace>,
+    came_from: Option<FocusHandle>,
     left_at: Option<FocusHandle>,
 }
 
@@ -14,7 +12,7 @@ impl BorrowedKeyboard {
         cx: &App,
     ) -> Self {
         Self {
-            came_from: KeyboardPlace::now(window, cx),
+            came_from: window.focused(cx),
             left_at: None,
         }
     }
@@ -29,13 +27,13 @@ impl BorrowedKeyboard {
     pub(crate) fn give_back(
         self,
         window: &mut Window,
-        cx: &mut App,
+        cx: &App,
     ) {
         if window.focused(cx) != self.left_at {
             return;
         }
         match self.came_from {
-            Some(before) => before.take_the_keyboard(window, cx),
+            Some(before) => window.focus(&before),
             None => window.blur(),
         }
     }

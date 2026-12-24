@@ -68,6 +68,3 @@ impl Render for RemoteView {
             .child(screen_probe("remote"))
     }
 }
-
-#[cfg(test)]
-mod tests;

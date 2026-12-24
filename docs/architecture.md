@@ -175,16 +175,8 @@ finished is removed.
 When the last one closes, `BorrowedKeyboard` gives it back to where it was when the first one opened, unless the person
 has moved it elsewhere meanwhile. So a dialog names its first field with `first_focus` and never takes the focus itself.
 
-The control with the keyboard can go: the row of a removed host, Start once an app runs, a button that is disabled for a
-while. Then nothing moves. Its place holds the keyboard, Enter and Space do nothing there, and a control that is enabled
-again still has it. `quiver-ui/src/keyboard` remembers what was drawn before the control. `focus_next` and
-`focus_previous` look there when the person presses Tab or Shift+Tab, and go on from the nearest one that is left. In a
-dialog the dialog itself holds the place, so Escape still closes it. A new step of a dialog has the keyboard in its first
-field.
-
 A button is pressed by keyboard only when Enter or Space went down on it and not only came up there, so the Enter that
-closes a dialog doesn't press what is behind it. `Pressable`, `TreeRow` and `Tile` go through `clicked` for that. A control
-that is drawn without `Pressable` tells `control_drawn`.
+closes a dialog doesn't press what is behind it. `Pressable`, `TreeRow` and `Tile` go through `clicked` for that.
 
 ## Motion
 

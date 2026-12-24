@@ -5,7 +5,6 @@ use gpui::{div, px, App, Div, ElementId, MouseButton, Pixels, Stateful, StyleRef
 
 use crate::choices::slider_drag::SliderDrag;
 use crate::choices::slider_scale::{travel, SliderScale, THUMB_WIDTH};
-use crate::keyboard::keyboards::control_drawn;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
 use crate::style::focus::{keyed_focus, ring, FocusableExt};
@@ -104,7 +103,6 @@ impl RenderOnce for Slider {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let focus = keyed_focus(&self.id, window, cx);
-        control_drawn(&focus, window, cx);
         let drag =
             window.use_keyed_state(child_id(&self.id, "drag"), cx, |_, _| SliderDrag::default());
         let along = self.scale.fraction(self.value) * travel(drag.read(cx).track);

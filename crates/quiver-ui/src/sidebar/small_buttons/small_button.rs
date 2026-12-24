@@ -4,10 +4,9 @@ use gpui::prelude::*;
 use gpui::{div, px, App, ElementId, FontWeight, MouseButton, SharedString, Window};
 
 use crate::inspect::{probe, Kind};
-use crate::keyboard::keyboards::control_drawn;
-use crate::keyboard::presses::is_a_press;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
+use crate::presses::is_a_press;
 use crate::sidebar::small_buttons::small_button_look::SmallButtonLook;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::keyed_focus;
@@ -81,9 +80,6 @@ impl RenderOnce for SmallButton {
         let palette = cx.quiver().palette;
         let paint = self.look.paint(&palette);
         let focus = keyed_focus(&self.id, window, cx);
-        if !self.is_still {
-            control_drawn(&focus, window, cx);
-        }
         let ring = focus
             .is_focused(window)
             .then(|| FocusRing::around(palette.tint, RADIUS, 0.0).element());

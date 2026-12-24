@@ -1,17 +1,21 @@
 use gpui::prelude::*;
-use gpui::{App, ClickEvent, Div, FocusHandle, KeyDownEvent, Keystroke, Stateful, Window};
+use gpui::{App, ClickEvent, Div, FocusHandle, Global, KeyDownEvent, Keystroke, Stateful};
 
-use crate::keyboard::keyboards::{keyboard_of, keyboard_to_change};
 use crate::style::pressable::ClickFn;
 
 const PRESSING_KEYS: [&str; 2] = ["enter", "space"];
 
+#[derive(Default)]
+struct KeyWentDownOn(Option<FocusHandle>);
+
+impl Global for KeyWentDownOn {}
+
 pub(crate) fn forget_a_press_elsewhere(cx: &mut App) {
     cx.intercept_keystrokes(|_, window, cx| {
         let focused = window.focused(cx);
-        let keyboard = keyboard_to_change(window, cx);
-        if keyboard.key_went_down_on != focused {
-            keyboard.key_went_down_on = None;
+        let went_down_on = cx.default_global::<KeyWentDownOn>();
+        if went_down_on.0 != focused {
+            went_down_on.0 = None;
         }
     })
     .detach();
@@ -34,11 +38,11 @@ pub(crate) fn clicked(
     element
         .on_key_down(move |event, window, cx| {
             if is_a_press(event) && pressed.is_focused(window) {
-                keyboard_to_change(window, cx).key_went_down_on = Some(pressed.clone());
+                cx.set_global(KeyWentDownOn(Some(pressed.clone())));
             }
         })
         .on_click(move |event, window, cx| {
-            if is_whole(event, &released, window, cx) {
+            if is_whole(event, &released, cx) {
                 act(event, window, cx);
             }
         })
@@ -47,14 +51,13 @@ pub(crate) fn clicked(
 fn is_whole(
     event: &ClickEvent,
     released: &FocusHandle,
-    window: &Window,
     cx: &App,
 ) -> bool {
     match event {
         ClickEvent::Mouse(_) => true,
         ClickEvent::Keyboard(_) => {
-            let keyboard = keyboard_of(window, cx);
-            keyboard.and_then(|keyboard| keyboard.key_went_down_on.as_ref()) == Some(released)
+            let went_down_on = cx.try_global::<KeyWentDownOn>();
+            went_down_on.is_some_and(|control| control.0.as_ref() == Some(released))
         }
     }
 }

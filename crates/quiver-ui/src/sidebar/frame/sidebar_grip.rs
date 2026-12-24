@@ -9,7 +9,6 @@ use gpui::{
 use quiver_theme::gradient::SidebarSide;
 
 use crate::inspect::{probe, Kind};
-use crate::keyboard::keyboards::control_drawn;
 use crate::sidebar::frame::frame_sides::from_side;
 use crate::sidebar::frame::sidebar_drag::SidebarDrag;
 use crate::sidebar::frame::sidebar_place::SidebarPlace;
@@ -84,7 +83,6 @@ impl RenderOnce for SidebarGrip {
         cx: &mut App,
     ) -> impl IntoElement {
         let focus = keyed_focus(&self.id, window, cx);
-        control_drawn(&focus, window, cx);
         let line = focus
             .is_focused(window)
             .then(|| self.focus_line().bg(cx.quiver().palette.tint));

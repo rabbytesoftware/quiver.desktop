@@ -14,7 +14,7 @@ use crate::window::testing::wear;
 pub(crate) const LAB: &str = "lab";
 pub(crate) const NAS: &str = "nas";
 
-pub(crate) fn remote(
+fn remote(
     id: &str,
     name: &str,
 ) -> ConnectionConfig {

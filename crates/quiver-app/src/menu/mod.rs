@@ -34,8 +34,8 @@ fn handle_window(cx: &mut App) {
     cx.on_action(|_: &CloseWindow, cx| {
         in_active_window(cx, |window, cx| close_window(window, ClosedBy::Person, cx));
     });
-    cx.on_action(|_: &FocusNext, cx| in_active_window(cx, quiver_ui::focus_next));
-    cx.on_action(|_: &FocusPrevious, cx| in_active_window(cx, quiver_ui::focus_previous));
+    cx.on_action(|_: &FocusNext, cx| in_active_window(cx, |window, _| window.focus_next()));
+    cx.on_action(|_: &FocusPrevious, cx| in_active_window(cx, |window, _| window.focus_prev()));
 }
 
 fn handle_shell(cx: &mut App) {

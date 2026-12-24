@@ -1,8 +1,7 @@
-use gpui::{Entity, TestAppContext, VisualTestContext};
+use gpui::{Entity, TestAppContext};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::page::{NoticeAction, NoticeSource, PageNotice};
 use quiver_state::arrow_details::reading::ReadFailure;
-use quiver_state::arrow_details::settings_dialog::SettingsSection;
 use quiver_state::arrow_details::tries::ClosedRun;
 use quiver_state::core_api::Method;
 use quiver_state::domain::{
@@ -11,7 +10,7 @@ use quiver_state::domain::{
 };
 use quiver_state::extensions::ExtensionsSection;
 use quiver_state::namespace::namespace_segment;
-use quiver_ui::{focus_next, install_menu};
+use quiver_ui::install_menu;
 use serde_json::json;
 
 use super::testing::{only_for_windows, page_of, page_shown, path_of, serve, PageRig};
@@ -19,7 +18,7 @@ use crate::model::{AppModel, ArrowDialog, Route};
 use crate::views::arrow_page::inspect_dialog::INSPECT;
 use crate::views::arrow_page::settings_dialog::SETTINGS;
 use crate::views::starting::testing::{
-    core_app, press, press_key, wait_for, PageAndModals, PicksTheLast, GAME, START_GAME, STOP_GAME,
+    core_app, press, wait_for, PicksTheLast, GAME, START_GAME, STOP_GAME,
 };
 
 const HOST: &str = "local";
@@ -28,28 +27,19 @@ const NOT_KEPT: [(&str, Option<&str>); 0] = [];
 const INFO: &str = "arrow.preview";
 const CONFIGURE: &str = "arrow.preview.configure";
 const JOB: &str = "job-1";
-const PLACE_OF_THE_MAIN_ACTION: usize = 2;
 
 fn turn_to(
     rig: &mut PageRig<'_>,
     state: ArrowState,
 ) {
-    turn(&rig.app, state, rig.window);
-}
-
-fn turn(
-    app: &Entity<AppModel>,
-    state: ArrowState,
-    window: &mut VisualTestContext,
-) {
-    app.read_with(window, |model, _| {
+    rig.app.update(rig.window, |model, _| {
         model.services.arrows.apply_runtime_update(RuntimeUpdate {
             namespace: GAME.into(),
             state,
             ..RuntimeUpdate::default()
         });
     });
-    window.run_until_parked();
+    rig.window.run_until_parked();
 }
 
 fn is_open(
@@ -98,26 +88,6 @@ async fn the_main_action_and_stop_are_sent(cx: &mut TestAppContext) {
     rig.core.wait_call(Method::Post, START_GAME).await;
     turn_to(&mut rig, ArrowState::Running);
     press(rig.window, "arrow.action.stop");
-    rig.core.wait_call(Method::Post, STOP_GAME).await;
-}
-
-#[gpui::test]
-async fn the_button_that_replaced_the_opener_of_a_dialog_is_one_tab_away(cx: &mut TestAppContext) {
-    let rig = page_shown(&ALONE, json!({}), cx).await;
-    let (app, page) = (rig.app.clone(), rig.page.clone());
-    let window = PageAndModals::in_a_window(page.clone(), app.clone(), rig.window);
-    (0..PLACE_OF_THE_MAIN_ACTION).for_each(|_| window.update(focus_next));
-    page.update(window, |page, cx| {
-        page.open_settings(SettingsSection::General, cx);
-    });
-    window.run_until_parked();
-    turn(&app, ArrowState::Running, window);
-    app.update(window, |app, cx| app.close_modal(SETTINGS, cx));
-    window.run_until_parked();
-    press_key(window, "enter");
-    assert_eq!(rig.core.calls_to(Method::Post, STOP_GAME), 0);
-    window.update(focus_next);
-    press_key(window, "enter");
     rig.core.wait_call(Method::Post, STOP_GAME).await;
 }
 
