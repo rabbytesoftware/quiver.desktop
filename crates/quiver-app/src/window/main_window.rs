@@ -167,9 +167,9 @@ mod tests {
     }
 
     #[gpui::test]
-    fn quiver_has_not_ended_before_the_files_of_its_pages_are_done(cx: &mut TestAppContext) {
+    async fn quiver_has_not_ended_before_the_files_of_its_pages_are_done(cx: &mut TestAppContext) {
         let (pages, inbox) = EmbeddedPages::with_files_done_by_hand();
-        let mut services = demo_services(cx);
+        let mut services = demo_services(cx).await;
         Arc::get_mut(&mut services).unwrap().pages = Some(Arc::new(pages));
         cx.update(|cx| clean_up_with(services, cx));
 
