@@ -238,3 +238,18 @@ async fn a_page_that_cannot_be_made_is_told_and_stops_nothing(cx: &mut TestAppCo
         assert!(model.hosting.is_empty());
     });
 }
+
+#[gpui::test]
+async fn a_file_a_page_could_not_save_is_told_and_its_window_stays(cx: &mut TestAppContext) {
+    let (setup, _) = Setup::opened(cx);
+    let mut events = setup.windows.subscribe();
+    let name = "a.txt".to_owned();
+    setup.launcher.page_says(WindowToHost::NotSaved { name });
+    events.recv().await.unwrap();
+    cx.run_until_parked();
+    assert_eq!(cx.windows().len(), 1);
+    setup.app.read_with(cx, |model, _| {
+        let line = "Couldn't save a.txt";
+        assert_eq!(model.toast(), Some((ToastKind::Error, line.into())));
+    });
+}

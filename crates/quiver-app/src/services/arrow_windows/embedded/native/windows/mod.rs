@@ -1,5 +1,6 @@
+mod downloads;
+
 use std::cell::Cell;
-use std::time::Instant;
 
 use quiver_platform::{Colour, Tone};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
@@ -20,8 +21,9 @@ use wry::{Rect, Theme, WebView, WebViewBuilder, WebViewExtWindows as _, RGBA};
 use crate::services::arrow_windows::embedded::page::chords::{chord, Held};
 use crate::services::arrow_windows::embedded::page::frame::PageFrame;
 use crate::services::arrow_windows::embedded::page::look::{PageLook, BLANK_PAGE};
-use crate::services::arrow_windows::embedded::page::PageGate;
+use crate::services::arrow_windows::embedded::page::{PageDownloads, PageGate};
 use crate::services::arrow_windows::embedded::parent::ParentHandle;
+use downloads::hear_downloads;
 
 pub(in super::super) struct NativePage {
     view: WebView,
@@ -36,9 +38,7 @@ impl NativePage {
         gate: PageGate,
     ) -> Result<Self, String> {
         let loading = gate.clone();
-        let navigation = gate.clone();
         let view = builder
-            .with_navigation_handler(move |link| navigation.stays(link, Instant::now()))
             .with_focused(false)
             .with_background_color(rgba(look.before_it_draws))
             .with_on_page_load_handler(move |event, _| {
@@ -61,6 +61,15 @@ impl NativePage {
 
     pub fn web(&self) -> &WebView {
         &self.view
+    }
+
+    pub fn hear_downloads(
+        &self,
+        downloads: &PageDownloads,
+    ) {
+        if let Err(error) = hear_downloads(&self.view, downloads.clone()) {
+            log::warn!("Quiver does not hear the downloads of an arrow's page: {error}");
+        }
     }
 
     pub fn place(

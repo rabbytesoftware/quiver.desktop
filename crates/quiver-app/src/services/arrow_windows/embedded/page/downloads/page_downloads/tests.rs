@@ -1,0 +1,217 @@
+use std::time::Duration;
+
+use quiver_platform::PageSpeaker;
+use tempfile::TempDir;
+use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
+
+use super::*;
+use crate::services::arrow_windows::embedded::parent::ParentHandle;
+use crate::services::arrow_windows::embedded::thread::FakeThread;
+
+const PAGE: &str = "arrow-app://0123abcd.localhost/";
+const FILE: &str = "blob:arrow-app://0123abcd.localhost/7f";
+const SECOND: Duration = Duration::from_secs(1);
+
+struct Setup {
+    folder: TempDir,
+    places: Places,
+    downloads: PageDownloads,
+    events: UnboundedReceiver<WindowToHost>,
+}
+
+impl Setup {
+    fn new() -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let places = DownloadPlaces::inside(folder.path().to_owned());
+        Self::with(folder, Arc::new(Mutex::new(Some(places))))
+    }
+
+    fn with(
+        folder: TempDir,
+        places: Places,
+    ) -> Self {
+        let (sent, events) = unbounded_channel();
+        let work = PageWork {
+            id: 7,
+            url: PAGE.to_owned(),
+            parent: ParentHandle::nowhere(),
+            speaker: PageSpeaker::default(),
+            places: places.clone(),
+            events: sent,
+            asks: unbounded_channel().0,
+            thread: Arc::new(FakeThread::new().0),
+        };
+        Self {
+            folder,
+            places,
+            downloads: PageDownloads::of(&work),
+            events,
+        }
+    }
+
+    fn begin(
+        &self,
+        name: &str,
+        now: Instant,
+    ) -> Option<PathBuf> {
+        let suggested = self.folder.path().join(name);
+        self.downloads.begin(FILE.to_owned(), &suggested, now)
+    }
+
+    fn ends(
+        &self,
+        written: &Path,
+        is_whole: bool,
+    ) {
+        self.downloads.has_ended(&EndedDownload {
+            from: FILE.to_owned(),
+            written: Some(written.to_owned()),
+            is_whole,
+        });
+    }
+
+    fn files(&self) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(self.folder.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort_unstable();
+        names
+    }
+
+    fn told(&mut self) -> Vec<WindowToHost> {
+        std::iter::from_fn(|| self.events.try_recv().ok()).collect()
+    }
+}
+
+fn not_saved(name: &str) -> WindowToHost {
+    WindowToHost::NotSaved {
+        name: name.to_owned(),
+    }
+}
+
+#[test]
+fn a_page_saves_its_own_file_under_a_free_name_in_downloads() {
+    let mut setup = Setup::new();
+    let now = Instant::now();
+    for (number, wanted) in [(0, "a ñ.txt"), (1, "a ñ (1).txt"), (2, "a ñ (2).txt")] {
+        let suggested = Path::new("/somewhere/else/a ñ.txt");
+        let written = setup
+            .downloads
+            .begin(FILE.to_owned(), suggested, now + number * SECOND);
+        let written = written.unwrap();
+        std::fs::write(&written, "text").unwrap();
+        setup.ends(&written, true);
+        assert!(setup.files().contains(&wanted.to_owned()), "{wanted}");
+    }
+    assert_eq!(setup.files().len(), 3);
+    assert_eq!(setup.told(), []);
+}
+
+#[test]
+fn what_is_not_the_page_s_own_or_comes_too_soon_is_not_begun() {
+    let setup = Setup::new();
+    let now = Instant::now();
+    assert!(setup.begin("a.txt", now).is_some());
+    assert_eq!(setup.begin("b.txt", now), None);
+    let web = "https://example.com/c".to_owned();
+    let begun = setup.downloads.begin(web, Path::new("c"), now + SECOND);
+    assert_eq!(begun, None);
+}
+
+#[test]
+fn a_number_wry_gave_is_taken_off_before_quiver_gives_its_own() {
+    let folder = tempfile::tempdir().unwrap();
+    for taken in ["report.v2.pdf", "report (1).v2.pdf", ".env", "a.txt"] {
+        std::fs::write(folder.path().join(taken), "").unwrap();
+    }
+    for (suggested, wanted) in [
+        ("report (2).v2.pdf", "report.v2.pdf"),
+        ("report (3).v2.pdf", "report (3).v2.pdf"),
+        (" (1).env", ".env"),
+        ("a (1).txt", "a.txt"),
+        ("a (01).txt", "a (01).txt"),
+        ("a (x).txt", "a (x).txt"),
+        ("b (1).txt", "b (1).txt"),
+        ("b.txt", "b.txt"),
+    ] {
+        let suggested = folder.path().join(suggested);
+        assert_eq!(without_the_number_of_wry(&suggested), wanted);
+    }
+    let nameless = folder.path().join("inside").with_file_name(" (1)");
+    assert_eq!(without_the_number_of_wry(&nameless), "");
+}
+
+#[test]
+fn a_file_keeps_its_name_and_ending_when_wry_numbered_it() {
+    let setup = Setup::new();
+    std::fs::write(setup.folder.path().join("report.v2.pdf"), "").unwrap();
+    let written = setup.begin("report (1).v2.pdf", Instant::now()).unwrap();
+    std::fs::write(&written, "text").unwrap();
+    setup.ends(&written, true);
+    assert_eq!(setup.files(), ["report.v2 (1).pdf", "report.v2.pdf"]);
+}
+
+#[test]
+fn a_download_that_fails_is_told_and_leaves_nothing_but_its_free_name() {
+    let mut setup = Setup::new();
+    let now = Instant::now();
+    let written = setup.begin("a.txt", now).unwrap();
+    #[cfg(not(windows))]
+    std::fs::write(&written, "half").unwrap();
+    setup.ends(&written, false);
+    setup.ends(&written, true);
+    assert_eq!(setup.files(), Vec::<String>::new());
+    assert_eq!(setup.told(), [not_saved("a.txt")]);
+    assert_eq!(setup.begin("a.txt", now + SECOND), Some(written));
+}
+
+#[test]
+fn a_file_that_is_not_there_is_not_announced_as_finished() {
+    let mut setup = Setup::new();
+    let written = setup.begin("a.txt", Instant::now()).unwrap();
+    setup.ends(&written, true);
+    assert_eq!(setup.told(), [not_saved("a.txt")]);
+}
+
+#[test]
+fn what_is_cut_off_or_given_up_leaves_nothing_and_is_not_told() {
+    let mut setup = Setup::new();
+    let now = Instant::now();
+    let given_up = setup.begin("a.txt", now).unwrap();
+    let cut_off = setup.begin("b.txt", now + SECOND).unwrap();
+    #[cfg(not(windows))]
+    for written in [&given_up, &cut_off] {
+        std::fs::write(written, "half").unwrap();
+    }
+    setup.downloads.was_given_up(&given_up);
+    setup.downloads.cut_off();
+    setup.ends(&cut_off, true);
+    assert_eq!(setup.begin("c.txt", now + 2 * SECOND), None);
+    assert_eq!(setup.files(), Vec::<String>::new());
+    assert_eq!(setup.told(), []);
+}
+
+#[test]
+fn two_pages_never_get_the_same_place() {
+    let one = Setup::new();
+    let other = Setup::with(tempfile::tempdir().unwrap(), one.places.clone());
+    let now = Instant::now();
+    let [first, second] = [&one, &other].map(|page| page.begin("a.txt", now));
+    assert!(first.is_some());
+    assert_ne!(first, second);
+}
+
+#[test]
+fn a_folder_that_is_not_there_or_cannot_be_is_told() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("a file");
+    std::fs::write(&file, "").unwrap();
+    let inside_a_file = DownloadPlaces::inside(file.join("Downloads"));
+    for places in [None, Some(inside_a_file)] {
+        let places = Arc::new(Mutex::new(places));
+        let mut setup = Setup::with(tempfile::tempdir().unwrap(), places);
+        assert_eq!(setup.begin("a\u{202e}.txt", Instant::now()), None);
+        assert_eq!(setup.told(), [not_saved("a_.txt")]);
+    }
+}

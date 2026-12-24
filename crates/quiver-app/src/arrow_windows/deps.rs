@@ -6,11 +6,12 @@ use quiver_platform::presence::Comeback;
 use quiver_state::persistence::KeyValueStore;
 use quiver_theme::gradient::Backing;
 
-use super::hosting::closed_by_person;
+use super::hosting::{closed_by_person, not_saved};
 use crate::model::AppModel;
 use crate::services::{Arrival, ArrowWindows, EmbeddedPages, ParentHandle};
 
 pub type ArrowClosed = Rc<dyn Fn(&str, &mut App)>;
+pub type NotSaved = Rc<dyn Fn(&str, &mut App)>;
 pub type FindParent = Box<dyn FnOnce(&Window) -> Option<ParentHandle>>;
 
 #[derive(Clone)]
@@ -22,6 +23,7 @@ pub struct OwnWindowsDeps {
     pub on_comeback: Rc<dyn Fn(Comeback)>,
     pub expect_window: Rc<dyn Fn() -> FindParent>,
     pub wait_for_page_to_go: Rc<dyn Fn()>,
+    pub not_saved: NotSaved,
     pub closed_by_person: ArrowClosed,
 }
 
@@ -33,6 +35,7 @@ impl OwnWindowsDeps {
     ) -> Self {
         let services = &app.read(cx).services;
         let (closing, waiting) = (app.clone(), services.clone());
+        let telling = app.clone();
         Self {
             windows: services.arrow_windows.clone(),
             pages: services.pages.clone(),
@@ -48,6 +51,7 @@ impl OwnWindowsDeps {
                     waiting.handle().block_on(pages.settled());
                 }
             }),
+            not_saved: Rc::new(move |name, cx| not_saved(&telling, name, cx)),
             closed_by_person: Rc::new(move |arrow, cx| closed_by_person(&closing, arrow, cx)),
         }
     }

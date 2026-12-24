@@ -1,0 +1,88 @@
+use std::path::Path;
+use std::time::Instant;
+
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    ICoreWebView2DownloadOperation, ICoreWebView2DownloadStartingEventArgs, ICoreWebView2_4,
+    COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON, COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_CANCELED,
+    COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_PAUSED, COREWEBVIEW2_DOWNLOAD_STATE,
+    COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED, COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS,
+};
+use webview2_com::{take_pwstr, DownloadStartingEventHandler, StateChangedEventHandler};
+use windows::core::{Interface as _, Result, HSTRING, PWSTR};
+use wry::{WebView, WebViewExtWindows as _};
+
+use crate::services::arrow_windows::embedded::page::{EndedDownload, PageDownloads};
+
+pub(super) fn hear_downloads(
+    view: &WebView,
+    downloads: PageDownloads,
+) -> Result<()> {
+    let handler = DownloadStartingEventHandler::create(Box::new(move |_, args| {
+        args.map_or(Ok(()), |args| begin(&args, &downloads))
+    }));
+    let mut token = 0;
+    unsafe {
+        view.webview()
+            .cast::<ICoreWebView2_4>()?
+            .add_DownloadStarting(&handler, &mut token)
+    }
+}
+
+fn begin(
+    args: &ICoreWebView2DownloadStartingEventArgs,
+    downloads: &PageDownloads,
+) -> Result<()> {
+    let download = unsafe { args.DownloadOperation() }?;
+    let suggested = text(|place| unsafe { args.ResultFilePath(place) })?;
+    let address = address_of(&download)?;
+    let Some(written) = downloads.begin(address, Path::new(&suggested), Instant::now()) else {
+        return unsafe { args.SetCancel(true) };
+    };
+    unsafe { args.SetResultFilePath(&HSTRING::from(written.as_path())) }?;
+    let downloads = downloads.clone();
+    let handler = StateChangedEventHandler::create(Box::new(move |download, _| {
+        download.map_or(Ok(()), |download| {
+            tell_its_end(&download, &written, &downloads)
+        })
+    }));
+    let mut token = 0;
+    unsafe { download.add_StateChanged(&handler, &mut token) }
+}
+
+fn tell_its_end(
+    download: &ICoreWebView2DownloadOperation,
+    written: &Path,
+    downloads: &PageDownloads,
+) -> Result<()> {
+    let mut state = COREWEBVIEW2_DOWNLOAD_STATE::default();
+    let mut reason = COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON::default();
+    unsafe {
+        download.State(&mut state)?;
+        download.InterruptReason(&mut reason)?;
+    }
+    let goes_on = state == COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS
+        || reason == COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_PAUSED;
+    if goes_on {
+        return Ok(());
+    }
+    if reason == COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_CANCELED {
+        downloads.was_given_up(written);
+        return Ok(());
+    }
+    downloads.has_ended(&EndedDownload {
+        from: address_of(download)?,
+        written: Some(written.to_owned()),
+        is_whole: state == COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED,
+    });
+    Ok(())
+}
+
+fn address_of(download: &ICoreWebView2DownloadOperation) -> Result<String> {
+    text(|place| unsafe { download.Uri(place) })
+}
+
+fn text(read: impl FnOnce(*mut PWSTR) -> Result<()>) -> Result<String> {
+    let mut place = PWSTR::null();
+    read(&mut place)?;
+    Ok(take_pwstr(place))
+}

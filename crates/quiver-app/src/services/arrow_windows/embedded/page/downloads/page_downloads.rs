@@ -1,0 +1,186 @@
+use std::io::{self, ErrorKind};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Instant;
+
+use quiver_arrow_host::WindowToHost;
+use quiver_platform::downloads::{DownloadPlace, DownloadPlaces};
+use quiver_platform::links::LinkRule;
+use tokio::sync::mpsc::UnboundedSender;
+
+use super::ended_download::EndedDownload;
+use super::started_download::StartedDownload;
+use super::under_way::UnderWay;
+use crate::services::arrow_windows::embedded::page::pace::Pace;
+use crate::services::arrow_windows::embedded::page::PageWork;
+use crate::services::arrow_windows::embedded::Places;
+
+#[derive(Clone)]
+pub(in crate::services::arrow_windows::embedded) struct PageDownloads {
+    rule: LinkRule,
+    pace: Pace,
+    places: Places,
+    under_way: Arc<Mutex<UnderWay>>,
+    events: UnboundedSender<WindowToHost>,
+}
+
+impl PageDownloads {
+    pub(in super::super) fn of(work: &PageWork) -> Self {
+        Self {
+            rule: LinkRule::of_page(&work.url),
+            pace: Pace::default(),
+            places: work.places.clone(),
+            under_way: Arc::default(),
+            events: work.events.clone(),
+        }
+    }
+
+    pub fn begin(
+        &self,
+        from: String,
+        suggested: &Path,
+        now: Instant,
+    ) -> Option<PathBuf> {
+        if self.under_way().is_over() {
+            return None;
+        }
+        if !self.rule.may_save(&from) || !self.pace.allows(now) {
+            log::warn!("an arrow's page asked for a download Quiver does not make");
+            return None;
+        }
+        let name = without_the_number_of_wry(suggested);
+        match self.with_places(|places| places.promise(&name)) {
+            Ok(place) => {
+                let written = place.written.clone();
+                self.under_way().begin(StartedDownload { from, place });
+                Some(written)
+            }
+            Err(error) => {
+                self.has_failed(DownloadPlaces::file_name(&name), &error);
+                None
+            }
+        }
+    }
+
+    pub fn has_ended(
+        &self,
+        ended: &EndedDownload,
+    ) {
+        let ends = self.under_way().end(ended);
+        if let Some(place) = &ends.whole {
+            self.keep(place);
+        }
+        for place in &ends.failed {
+            self.discard(place);
+            self.has_failed(name_of(place), &ErrorKind::Interrupted.into());
+        }
+    }
+
+    #[cfg(any(test, windows))]
+    pub fn was_given_up(
+        &self,
+        written: &Path,
+    ) {
+        let place = self.under_way().take_file(written);
+        if let Some(place) = place {
+            self.discard(&place);
+        }
+    }
+
+    pub(super) fn cut_off(&self) {
+        let left = self.under_way().stop();
+        for place in &left {
+            self.discard(place);
+        }
+    }
+
+    fn keep(
+        &self,
+        place: &DownloadPlace,
+    ) {
+        match self.with_places(|places| places.keep(place)) {
+            Ok(file) => announce(&file),
+            Err(error) => {
+                self.discard(place);
+                self.has_failed(name_of(place), &error);
+            }
+        }
+    }
+
+    fn discard(
+        &self,
+        place: &DownloadPlace,
+    ) {
+        if let Err(error) = self.with_places(|places| places.discard(place)) {
+            log::warn!("a download that ended early left something behind: {error}");
+        }
+    }
+
+    fn has_failed(
+        &self,
+        name: String,
+        error: &io::Error,
+    ) {
+        log::warn!("a download of an arrow's page failed: {error}");
+        self.events.send(WindowToHost::NotSaved { name }).ok();
+    }
+
+    fn with_places<Answer>(
+        &self,
+        act: impl FnOnce(&mut DownloadPlaces) -> io::Result<Answer>,
+    ) -> io::Result<Answer> {
+        let mut places = self.places.lock().unwrap_or_else(PoisonError::into_inner);
+        let places = places
+            .as_mut()
+            .ok_or_else(|| io::Error::other("there is no folder for downloads"))?;
+        act(places)
+    }
+
+    fn under_way(&self) -> MutexGuard<'_, UnderWay> {
+        self.under_way
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn without_the_number_of_wry(suggested: &Path) -> String {
+    let name = suggested.file_name().unwrap_or_default().to_string_lossy();
+    let (stem, ending) = name
+        .find('.')
+        .map_or((&*name, ""), |dot| name.split_at(dot));
+    let Some((asked, number)) = numbered(stem) else {
+        return name.into_owned();
+    };
+    let is_taken = |name: String| suggested.with_file_name(name).exists();
+    let wry_numbered_it = is_taken(format!("{asked}{ending}"))
+        && (1..number).all(|lower| is_taken(format!("{asked} ({lower}){ending}")));
+    if !wry_numbered_it {
+        return name.into_owned();
+    }
+    format!("{asked}{ending}")
+}
+
+fn numbered(stem: &str) -> Option<(&str, u32)> {
+    let (asked, number) = stem.strip_suffix(')')?.rsplit_once(" (")?;
+    let is_written_as_wry_does = number.starts_with(|digit| ('1'..='9').contains(&digit));
+    if !is_written_as_wry_does {
+        return None;
+    }
+    Some((asked, number.parse().ok()?))
+}
+
+fn name_of(place: &DownloadPlace) -> String {
+    let name = place.file.file_name().unwrap_or_default();
+    name.to_string_lossy().into_owned()
+}
+
+#[cfg(target_os = "macos")]
+fn announce(file: &Path) {
+    quiver_platform::macos::announce_finished_download(file);
+}
+
+#[cfg(not(target_os = "macos"))]
+fn announce(_: &Path) {}
+
+#[cfg(test)]
+mod tests;

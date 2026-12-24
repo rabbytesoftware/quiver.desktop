@@ -34,7 +34,7 @@ impl Pump {
             }
         };
         if let Some(inner) = self.inner.upgrade() {
-            inner.window_gone(self.generation, ended);
+            inner.window_gone(&self.namespace, self.generation, ended);
         }
     }
 
@@ -51,6 +51,7 @@ impl Pump {
             Some(WindowToHost::ProtocolRequest(request)) => {
                 answering.spawn(self.answer(request));
             }
+            Some(WindowToHost::NotSaved { name }) => self.tell_not_saved(name),
             Some(WindowToHost::Failed) => return Some(self.failed()),
             Some(WindowToHost::Closed) | None => return Some(self.closed()),
         }
@@ -75,6 +76,15 @@ impl Pump {
             let response = protocol.answer(request.clone()).await;
             log.record(&namespace, &request, &response);
             to_page.send(HostToWindow::ProtocolResponse(response)).ok();
+        }
+    }
+
+    fn tell_not_saved(
+        &self,
+        name: String,
+    ) {
+        if let Some(inner) = self.inner.upgrade() {
+            inner.state().emit(WindowEvent::NotSaved { name });
         }
     }
 

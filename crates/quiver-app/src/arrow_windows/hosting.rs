@@ -98,6 +98,18 @@ fn window_failed(
     });
 }
 
+pub(super) fn not_saved(
+    app: &Entity<AppModel>,
+    file: &str,
+    cx: &mut App,
+) {
+    app.update(cx, |model, cx| {
+        let words = Params::new().with("name", file.to_owned());
+        let line = model.translator.t_with(arrowapp::NOT_SAVED, &words);
+        model.show_toast(ToastKind::Error, line, cx);
+    });
+}
+
 pub(super) fn closed_by_person(
     app: &Entity<AppModel>,
     arrow: &str,

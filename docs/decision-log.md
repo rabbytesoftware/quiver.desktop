@@ -366,12 +366,39 @@ Supersedes 2026-11-10. From the RFC of the new look:
   folder in one go.
 - The name a page suggests is only a name. wry joins it to the folder, and an absolute one would replace the folder, so
   Quiver keeps the last part of it, cleans that and joins it itself.
+- wry numbers a name that is taken in Downloads before Quiver sees it (macOS and Linux), and puts the number before the
+  first dot: `report.v2.pdf` becomes `report (1).v2.pdf`, and a second `.env` becomes ` (1).env`. `page_downloads.rs`
+  takes that number off and Quiver gives its own, before the last dot. wry gives the lowest number that is free, so the
+  number is taken off only when the name without it and every lower number are there. A page that means `a (1).b.txt`
+  itself, while `a.b.txt` is there, gets the number in Quiver's place too: the two can't be told apart.
 - A name counts as taken when a file or a link has it, or when a running download was given it. Capital letters don't
-  make a name different, because they don't on macOS and Windows.
-- wry gives no path for a finished download on macOS, and on Linux it says "failed" for every download after the first
-  that failed. So Quiver remembers the place it gave out, and a download counts as finished when its file is there.
-- On Linux a `blob:` download starts as a page load. wry's navigation handler can only allow or refuse one, so Quiver
-  answers WebKitGTK's `decide-policy` itself and turns a page's own `blob:` into a download.
+  make a name different, because they don't on macOS and Windows. A place is free only when the system says "not found".
+  Any other error refuses the download. When a download ends, well or badly, its name is free again.
+- On macOS and Linux a file is written as `<name>.part` beside its place and gets its name when it is whole. So what is
+  cut off, by a closed window, by an error or by a Quiver that is killed, never lies there under its final name. A
+  `.part` stays only after a Quiver that ended without closing its pages. The name is looked at again at the end, and
+  whoever took it meanwhile keeps it. WebView2 does the same by itself, so on Windows it is given the final name.
+- Which download ended is known by its file, not by its address: one `blob:` can be saved twice at once. Linux and
+  Windows name the file. wry names none on macOS. There the whole one of several with one address is the longest, because
+  a `blob:` never changes and nothing else can be saved on macOS. A failure of one of several is held back until it is
+  sure which one it was.
+- wry says rightly on macOS whether a download is whole. On Linux it says "failed" for every download after the first one
+  that failed, so Quiver listens to each download itself. On Windows wry hides WebView2's own window for downloads
+  (`SetHandled(true)`) and can't be told not to, so Quiver doesn't use wry's handlers there and answers WebView2 itself.
+- A person sees a finished file in the system's own way: the Dock on macOS, WebView2's window on Windows, nothing on
+  Linux. A failure is a toast on every system, with the name of the file. What a person cancels in WebView2's window is
+  no failure, and neither is what ends with its page.
+- There is no limit for the size, but a disk with less than 1 GB free counts as full. That is looked at when a download
+  begins. One that fills the disk later fails like any other.
+- Each saved file is marked as coming from the web: `com.apple.quarantine` on macOS, `Zone.Identifier` on Windows. It is
+  done file by file, because `LSFileQuarantineEnabled` would mark every file that Quiver writes. A disk that can't hold
+  the mark keeps the file without it, and that is logged.
+- Windows follows a `.lnk`, `.url`, `.scf`, `.local` or `.library-ms` as soon as somebody looks at its folder or starts a
+  program beside it. They get the ending `.download`, as browsers do. The whole path stays within 260 characters there,
+  and the name gives up its own letters for that, never its ending.
+- On Linux a `blob:` download starts as a page load, and WebKitGTK doesn't say whether the link asks for a download. When
+  the load is allowed, WebKitGTK makes a download of it if the link does. If not, it comes back with an answer to show,
+  and that is refused. So a link to a `blob:` without `download` does nothing, as on macOS.
 - Quiver could fetch a file from the arrow's own address itself where WebKit can't. That isn't built.
 
 ## 2026-12-24 — A remote Core that moved from http to https

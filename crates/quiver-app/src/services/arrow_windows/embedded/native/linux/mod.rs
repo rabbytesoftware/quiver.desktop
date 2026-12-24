@@ -1,3 +1,4 @@
+mod downloads;
 mod keyboard;
 mod navigation;
 mod page_focus;
@@ -15,9 +16,10 @@ use wry::{Rect, WebView, WebViewBuilder, WebViewExtUnix as _};
 use crate::services::arrow_windows::embedded::page::chords::{chord, Held};
 use crate::services::arrow_windows::embedded::page::frame::PageFrame;
 use crate::services::arrow_windows::embedded::page::look::{PageLook, BLANK_PAGE};
-use crate::services::arrow_windows::embedded::page::PageGate;
+use crate::services::arrow_windows::embedded::page::{PageDownloads, PageGate};
 use crate::services::arrow_windows::embedded::parent::ParentHandle;
 use crate::services::gtk_thread;
+use downloads::hear_downloads;
 use keyboard::Keyboard;
 use navigation::steer;
 
@@ -64,6 +66,13 @@ impl NativePage {
 
     pub fn web(&self) -> &WebView {
         &self.view
+    }
+
+    pub fn hear_downloads(
+        &self,
+        downloads: &PageDownloads,
+    ) {
+        hear_downloads(&self.view, downloads.clone());
     }
 
     pub fn place(

@@ -1,15 +1,15 @@
+mod choice;
 #[cfg(any(test, not(target_os = "macos")))]
 pub(super) mod chords;
 #[cfg(any(test, target_os = "macos"))]
 pub(super) mod curtain;
+mod downloads;
 pub(super) mod frame;
 mod gate;
 mod hearing;
 pub(super) mod look;
 mod pace;
-mod page_downloads;
 mod reply;
-mod started_download;
 mod waiting;
 mod work;
 
@@ -18,19 +18,22 @@ use std::time::Instant;
 use quiver_arrow_host::{PageBounds, ProtocolResponse, SCHEME};
 use wry::{NewWindowResponse, WebViewBuilder};
 
+pub(super) use choice::Choice;
+pub(super) use downloads::{EndedDownload, PageDownloads};
 pub(super) use gate::PageGate;
 pub(super) use work::PageWork;
 
 use super::native::NativePage;
 use super::parent::ParentHandle;
+use downloads::CutOff;
 use frame::PageFrame;
 use look::PageLook;
-use page_downloads::{has_ended, PageDownloads};
 use reply::PageReply;
 use waiting::Waiting;
 
 pub(super) struct Page {
     native: NativePage,
+    _downloads: CutOff,
     parent: ParentHandle,
     waiting: Waiting,
     bounds: Option<PageBounds>,
@@ -43,11 +46,17 @@ impl Page {
     ) -> Result<Self, String> {
         let waiting = Waiting::default();
         let (url, parent) = (work.url.clone(), work.parent.clone());
-        let downloads = PageDownloads::of(&url, work.places.clone());
+        let downloads = PageDownloads::of(&work);
         let gate = PageGate::of(work, waiting.clone());
-        let builder = saving(guarded(WebViewBuilder::new(), &gate), downloads).with_url(&url);
+        let builder = guarded(WebViewBuilder::new(), &gate);
+        #[cfg(not(windows))]
+        let builder = saving(builder, &downloads);
+        let native = NativePage::open(&parent, builder.with_url(&url), look, gate)?;
+        #[cfg(not(target_os = "macos"))]
+        native.hear_downloads(&downloads);
         Ok(Self {
-            native: NativePage::open(&parent, builder, look, gate)?,
+            native,
+            _downloads: CutOff(downloads),
             parent,
             waiting,
             bounds: None,
@@ -112,6 +121,12 @@ fn guarded<'a>(
     gate: &PageGate,
 ) -> WebViewBuilder<'a> {
     let (server, windows) = (gate.clone(), gate.clone());
+    #[cfg(not(target_os = "linux"))]
+    let navigation = gate.clone();
+    #[cfg(not(target_os = "linux"))]
+    let builder = builder.with_navigation_handler(move |link| {
+        navigation.choice(link, Instant::now()) == Choice::Stay
+    });
     builder
         .with_asynchronous_custom_protocol(SCHEME.to_owned(), move |_, request, responder| {
             server.serves(request, PageReply::to(responder));
@@ -122,17 +137,32 @@ fn guarded<'a>(
         })
 }
 
-fn saving(
+#[cfg(not(windows))]
+fn saving<'a>(
+    builder: WebViewBuilder<'a>,
+    downloads: &PageDownloads,
+) -> WebViewBuilder<'a> {
+    #[cfg(target_os = "macos")]
+    let builder = telling_ends(builder, downloads.clone());
+    let downloads = downloads.clone();
+    builder.with_download_started_handler(move |from, to| {
+        let written = downloads.begin(from, to, Instant::now());
+        let is_allowed = written.is_some();
+        *to = written.unwrap_or_default();
+        is_allowed
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn telling_ends(
     builder: WebViewBuilder<'_>,
     downloads: PageDownloads,
 ) -> WebViewBuilder<'_> {
-    let ended = downloads.clone();
-    builder
-        .with_download_started_handler(move |from, to| {
-            let place = downloads.place(from, to, Instant::now());
-            let is_allowed = place.is_some();
-            *to = place.unwrap_or_default();
-            is_allowed
-        })
-        .with_download_completed_handler(move |from, _, _| has_ended(ended.saved(&from)))
+    builder.with_download_completed_handler(move |from, written, is_whole| {
+        downloads.has_ended(&EndedDownload {
+            from,
+            written,
+            is_whole,
+        });
+    })
 }

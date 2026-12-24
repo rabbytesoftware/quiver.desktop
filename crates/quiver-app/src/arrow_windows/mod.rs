@@ -115,6 +115,10 @@ impl OwnWindows {
         match event {
             WindowEvent::Failed { namespace } => Self::failed(&namespace, cx),
             WindowEvent::Closed { namespace } => Self::closed_itself(&namespace, cx),
+            WindowEvent::NotSaved { name } => {
+                let tell = cx.global::<Self>().deps.not_saved.clone();
+                tell(&name, cx);
+            }
         }
     }
 
@@ -242,7 +246,7 @@ mod tests {
                 .unwrap();
             let (windows, launcher) = fake_windows();
             let seen = Rc::new(RefCell::new(Vec::new()));
-            let (waited, stopped) = (seen.clone(), seen.clone());
+            let (waited, stopped, told) = (seen.clone(), seen.clone(), seen.clone());
             let deps = OwnWindowsDeps {
                 windows: windows.clone(),
                 pages: None,
@@ -252,6 +256,9 @@ mod tests {
                 expect_window: Rc::new(|| Box::new(|_| Some(ParentHandle::nowhere()))),
                 wait_for_page_to_go: Rc::new(move || {
                     waited.borrow_mut().push("page gone".to_owned())
+                }),
+                not_saved: Rc::new(move |name, _| {
+                    told.borrow_mut().push(format!("not saved {name}"))
                 }),
                 closed_by_person: Rc::new(move |arrow, _| {
                     stopped.borrow_mut().push(format!("stop {arrow}"))
@@ -351,6 +358,16 @@ mod tests {
         setup.page_says(WindowToHost::Failed, cx);
         assert_eq!(setup.seen.take(), ["page gone", "failed"]);
         assert!(cx.windows().is_empty());
+    }
+
+    #[gpui::test]
+    fn a_file_that_was_not_saved_is_told_and_the_window_stays(cx: &mut TestAppContext) {
+        let mut setup = Setup::new(cx);
+        setup.open(cx);
+        let name = "a.txt".to_owned();
+        setup.page_says(WindowToHost::NotSaved { name }, cx);
+        assert_eq!(setup.seen.take(), ["not saved a.txt"]);
+        assert_eq!(cx.windows().len(), 1);
     }
 
     #[gpui::test]

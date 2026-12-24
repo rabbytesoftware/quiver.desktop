@@ -8,6 +8,11 @@ impl Expiry {
     pub fn by(end: impl Future<Output = ()> + Send + 'static) -> Self {
         Self(tokio::spawn(end))
     }
+
+    #[cfg(test)]
+    pub async fn ended(mut self) {
+        (&mut self.0).await.unwrap();
+    }
 }
 
 impl Drop for Expiry {

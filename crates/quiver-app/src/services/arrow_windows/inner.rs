@@ -22,10 +22,10 @@ impl Inner {
 
     pub fn window_gone(
         &self,
+        namespace: &str,
         generation: u64,
         event: WindowEvent,
     ) {
-        let (WindowEvent::Closed { namespace } | WindowEvent::Failed { namespace }) = &event;
         let mut state = self.state();
         if state.windows.get(namespace).map(|w| w.generation) != Some(generation) {
             return;

@@ -1,6 +1,6 @@
 use objc2::ffi::class_addMethod;
 use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
-use objc2::{msg_send, sel, MainThreadMarker};
+use objc2::{sel, MainThreadMarker};
 use objc2_app_kit::{NSApplication, NSApplicationTerminateReply};
 
 use super::page_ui::end_every_dialog;
@@ -15,8 +15,8 @@ pub fn end_dialogs_before_quitting() -> bool {
     let Some(delegate) = delegate else {
         return false;
     };
-    let class: &AnyClass = unsafe { msg_send![&*delegate, class] };
-    ask_first(class)
+    let delegate: &AnyObject = (*delegate).as_ref();
+    ask_first(delegate.class())
 }
 
 fn ask_first(class: &AnyClass) -> bool {
@@ -49,7 +49,7 @@ extern "C-unwind" fn should_terminate(
 #[cfg(test)]
 mod tests {
     use objc2::rc::Retained;
-    use objc2::{define_class, AllocAnyThread as _, ClassType as _};
+    use objc2::{define_class, msg_send, AllocAnyThread as _, ClassType as _};
     use objc2_foundation::NSObject;
 
     use super::*;
