@@ -1,6 +1,7 @@
 //! A client for the control bridge, used by scenarios and the MCP server.
 
 use crate::protocol::{Node, Ping, Request, Response, Tree};
+use crate::seen_state::SeenState;
 use crate::{Error, Result};
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -191,6 +192,16 @@ impl Bridge {
 
     pub async fn state(&mut self) -> Result<Value> {
         self.call("state.dump", json!({})).await
+    }
+
+    pub async fn wait_state(
+        &mut self,
+        after: u64,
+        timeout_ms: u64,
+    ) -> Result<SeenState> {
+        let params = json!({ "after": after, "timeout_ms": timeout_ms });
+        let seen = self.call("wait.state", params).await?;
+        Ok(serde_json::from_value(seen)?)
     }
 
     pub async fn logs(

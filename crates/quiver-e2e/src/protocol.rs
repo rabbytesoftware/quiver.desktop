@@ -14,6 +14,7 @@
 //!   that already fired returns at once). Never a sleep.
 //! - `wait.node` `{id, present, timeout_ms}` waits for an element to appear or disappear
 //! - `state.dump` -> arbitrary JSON snapshot of the app state
+//! - `wait.state` `{after, timeout_ms}` -> `{revision, state}`, once the state is newer than `after`
 //! - `logs.recent` `{n}` -> `[String]`
 //! - `window.screenshot` -> `{png_base64}`
 //! - `window.resize` `{width, height}`

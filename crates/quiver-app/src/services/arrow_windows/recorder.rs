@@ -4,6 +4,8 @@ use std::sync::{Mutex, PoisonError};
 use quiver_arrow_host::{ProtocolRequest, ProtocolResponse};
 use serde_json::{json, Value};
 
+use crate::e2e_bridge::state_changed;
+
 const KEEP: usize = 256;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,6 +58,7 @@ impl ProtocolLog {
             entries.pop_front();
         }
         entries.push_back(exchange);
+        state_changed();
     }
 
     pub(super) fn snapshot(&self) -> Value {

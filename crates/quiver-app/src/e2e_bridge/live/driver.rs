@@ -1,24 +1,57 @@
-//! `quiver_e2e::server::Driver` over the live GPUI window.
-
 use super::commands::{Command, Reply};
 use super::{logs, screenshot, StateSnapshot};
 use async_trait::async_trait;
 use quiver_e2e::protocol::{Node, Tree};
 use quiver_e2e::server::Driver;
 use serde_json::Value;
-use tokio::sync::{mpsc::UnboundedSender, oneshot};
+use std::time::Duration;
+use tokio::sync::{mpsc::UnboundedSender, oneshot, watch};
+
+const ANSWER_WITHIN: Duration = Duration::from_secs(5);
+const FRAMES_UNTIL_SHOWN: usize = 2;
 
 pub struct GpuiDriver {
     commands: UnboundedSender<Command>,
     state: StateSnapshot,
+    frames: watch::Receiver<u64>,
+}
+
+fn has_focus(id: &str) -> bool {
+    quiver_ui::inspect::find(id).is_some_and(|node| node.state.contains("[focused]"))
 }
 
 impl GpuiDriver {
     pub fn new(
         commands: UnboundedSender<Command>,
         state: StateSnapshot,
+        frames: watch::Receiver<u64>,
     ) -> Self {
-        Self { commands, state }
+        Self {
+            commands,
+            state,
+            frames,
+        }
+    }
+
+    async fn next_frame(&self) -> Result<(), String> {
+        let frame = self.ask(|reply| Command::NextFrame { reply });
+        tokio::time::timeout(ANSWER_WITHIN, frame)
+            .await
+            .map_err(|_| "the window draws no frames".to_owned())?
+    }
+
+    async fn focus(
+        &self,
+        id: &str,
+    ) -> Result<(), String> {
+        self.click(id, false).await?;
+        let mut frames = self.frames.clone();
+        let focused = frames.wait_for(|_| has_focus(id));
+        tokio::time::timeout(ANSWER_WITHIN, focused)
+            .await
+            .map_err(|_| format!("{id:?} never took the keyboard"))?
+            .map_err(|_| "the app is shutting down".to_owned())?;
+        self.next_frame().await
     }
 
     async fn ask(
@@ -98,8 +131,11 @@ impl Driver for GpuiDriver {
         id: Option<&str>,
         text: &str,
     ) -> Result<(), String> {
-        let (id, text) = (id.map(str::to_string), text.to_string());
-        self.ask(|reply| Command::Type { id, text, reply }).await
+        if let Some(id) = id {
+            self.focus(id).await?;
+        }
+        let text = text.to_string();
+        self.ask(|reply| Command::Type { text, reply }).await
     }
 
     async fn key(
@@ -133,6 +169,9 @@ impl Driver for GpuiDriver {
     }
 
     async fn screenshot_png(&self) -> Result<Vec<u8>, String> {
+        for _ in 0..FRAMES_UNTIL_SHOWN {
+            self.next_frame().await?;
+        }
         tokio::task::spawn_blocking(screenshot::capture_window)
             .await
             .map_err(|e| e.to_string())?
