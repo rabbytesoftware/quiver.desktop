@@ -4,7 +4,6 @@ mod helper_args;
 mod helper_link;
 mod inner;
 mod launcher;
-mod own_window;
 mod pump;
 mod recorder;
 mod state;
@@ -26,7 +25,6 @@ pub use embedded::{EmbeddedPages, PageHome, PageLook, ParentHandle};
 pub use helper_args::HelperArgs;
 pub use helper_link::HelperLink;
 pub use launcher::HelperLauncher;
-pub use own_window::{OwnWindows, OwnWindowsDeps};
 pub use window_event::WindowEvent;
 
 use inner::Inner;

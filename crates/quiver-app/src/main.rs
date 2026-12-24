@@ -1,6 +1,3 @@
-//! Quiver Desktop. `quiver` starts the real app; `quiver --demo` starts it over seeded data and no
-//! daemon (screenshots, design review).
-
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use std::process::ExitCode;
@@ -14,7 +11,6 @@ fn main() -> ExitCode {
     quiver_app::window::prepare();
     let demo_mode = std::env::args().any(|arg| arg == "--demo");
     let started = if demo_mode {
-        // The demo owns its runtime for the whole process: leaked on purpose, the OS reclaims it.
         match tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()

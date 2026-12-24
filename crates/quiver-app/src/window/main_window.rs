@@ -1,0 +1,96 @@
+use std::sync::Arc;
+
+use gpui::{AnyWindowHandle, App, AppContext as _, Global};
+use quiver_platform::window::MAIN_WINDOW;
+use quiver_ui::{install, QuiverTheme};
+
+use super::closing::{close_all_but, forget_closed, quitting, remember_all};
+use super::{mode, page_look};
+use super::{open_window, quit_soon, Backing, WindowMemory, WindowPlan, MAIN_HEADER};
+use crate::model::app_model;
+use crate::services::{termination, AppServices, EmbeddedPages};
+use crate::shell::AppShell;
+
+struct MainWindow(AnyWindowHandle);
+
+impl Global for MainWindow {}
+
+pub fn open_main_window(
+    cx: &mut App,
+    backing: Backing,
+) -> Option<AnyWindowHandle> {
+    let app = app_model(cx);
+    let mode = mode::mode_of(app.read(cx).theme, cx.window_appearance());
+    install(cx, mode);
+    let services = app.read(cx).services.clone();
+    if let Some(pages) = services.pages.clone() {
+        dress(pages, cx);
+    }
+    let plan = WindowPlan {
+        spec: &MAIN_WINDOW,
+        title: MAIN_WINDOW.title.to_owned(),
+        header: MAIN_HEADER,
+        memory: WindowMemory::of_main(services.key_value.clone()),
+        backing,
+        pages: services.pages.clone(),
+    };
+    let cleaned = services.clone();
+    let opened = open_window(
+        plan,
+        cx,
+        move |_, cx| clean_up(&cleaned, cx),
+        |window, cx| {
+            if let Some(pages) = &services.pages {
+                pages.attach(window);
+            }
+            window
+                .observe_window_appearance(|window, cx| mode::follow_system(window, cx))
+                .detach();
+            cx.new(|cx| AppShell::new(app, window, cx))
+        },
+    );
+    let main = match opened {
+        Ok(main) => main,
+        Err(error) => {
+            log::error!("could not open the main window: {error}");
+            cx.quit();
+            return None;
+        }
+    };
+    cx.set_global(MainWindow(main));
+    end_with(main, services, cx);
+    Some(main)
+}
+
+fn dress(
+    pages: Arc<EmbeddedPages>,
+    cx: &mut App,
+) {
+    pages.wear(page_look::look(cx));
+    cx.observe_global::<QuiverTheme>(move |cx| pages.wear(page_look::look(cx)))
+        .detach();
+}
+
+fn end_with(
+    main: AnyWindowHandle,
+    services: Arc<AppServices>,
+    cx: &mut App,
+) {
+    cx.on_window_closed(forget_closed).detach();
+    quitting::when_closed(main, cx, quit_soon);
+    quitting::when_told(termination::asked_to_end(services.handle()), cx, quit_soon);
+    quitting::clean_up_first(cx, move |cx| {
+        remember_all(cx);
+        clean_up(&services, cx);
+    });
+}
+
+fn clean_up(
+    services: &AppServices,
+    cx: &mut App,
+) {
+    if let Some(&MainWindow(main)) = cx.try_global::<MainWindow>() {
+        close_all_but(main, cx);
+    }
+    services.shutdown();
+}

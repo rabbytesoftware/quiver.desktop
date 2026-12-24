@@ -1,12 +1,6 @@
-use super::{Frame, SavedWindow, Screen};
+use super::{Frame, SavedWindow, Screen, Size, Sizes};
 
 const VISIBLE_FRACTION: f64 = 0.25;
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Sizes {
-    pub first: (f64, f64),
-    pub least: (f64, f64),
-}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Place {
@@ -25,7 +19,7 @@ impl Place {
         let Some(saved) = saved.filter(|saved| saved.frame.is_usable()) else {
             return Some(Self::centred(first, sizes.first, sizes));
         };
-        let size = (saved.frame.width, saved.frame.height);
+        let size = saved.frame.size();
         let Some(screen) = screens.iter().find(|screen| screen.name == saved.screen) else {
             return Some(Self {
                 maximized: saved.maximized,
@@ -48,7 +42,7 @@ impl Place {
 
     fn centred(
         screen: &Screen,
-        size: (f64, f64),
+        size: Size,
         sizes: Sizes,
     ) -> Self {
         Self {
@@ -60,14 +54,14 @@ impl Place {
 }
 
 fn fitting(
-    (width, height): (f64, f64),
+    size: Size,
     screen: &Screen,
     sizes: Sizes,
-) -> (f64, f64) {
-    (
-        width.max(sizes.least.0).min(screen.frame.width),
-        height.max(sizes.least.1).min(screen.frame.height),
-    )
+) -> Size {
+    Size {
+        width: size.width.max(sizes.least.width).min(screen.frame.width),
+        height: size.height.max(sizes.least.height).min(screen.frame.height),
+    }
 }
 
 #[cfg(test)]
@@ -75,8 +69,14 @@ mod tests {
     use super::*;
 
     const SIZES: Sizes = Sizes {
-        first: (1200.0, 800.0),
-        least: (800.0, 600.0),
+        first: Size {
+            width: 1200.0,
+            height: 800.0,
+        },
+        least: Size {
+            width: 800.0,
+            height: 600.0,
+        },
     };
 
     const fn frame(

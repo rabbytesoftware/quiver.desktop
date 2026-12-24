@@ -1,19 +1,12 @@
 use serde::{Deserialize, Serialize};
 
-use super::Frame;
+use super::{Frame, SeenWindow};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SavedWindow {
     pub screen: String,
     pub frame: Frame,
     pub maximized: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum SeenWindow {
-    Free(Frame),
-    Maximized(Frame),
-    FullScreen,
 }
 
 impl SavedWindow {

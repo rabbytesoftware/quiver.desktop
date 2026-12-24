@@ -30,9 +30,10 @@ mod settings;
 pub(crate) mod termination;
 
 pub use arrow_host::CoreUpstream;
+pub(crate) use arrow_windows::Arrival;
 pub use arrow_windows::{
     cover as page_cover, ArrowWindows, EmbeddedPages, HelperArgs, HelperLauncher, HelperLink,
-    OwnWindows, OwnWindowsDeps, PageHome, PageLook, ParentHandle, WindowEvent,
+    PageHome, PageLook, ParentHandle, WindowEvent,
 };
 pub use backend::NativeBackend;
 pub use core_api::TransportCoreApi;

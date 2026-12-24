@@ -1,49 +1,34 @@
-use std::sync::Arc;
-
 use gpui::{Context, Subscription, Window};
 use quiver_platform::placement::SavedWindow;
-use quiver_state::persistence::KeyValueStore;
 use quiver_ui::QuiverTheme;
 
-use super::backing::Backing;
 use super::blur::blur_behind;
-use super::memory;
 use super::mode::tone;
-use crate::services::EmbeddedPages;
-
-pub(super) struct Kept {
-    pub store: Arc<dyn KeyValueStore>,
-    pub key: String,
-}
-
-pub(super) struct Upkeep {
-    pub kept: Kept,
-    pub backing: Backing,
-    pub pages: Option<Arc<EmbeddedPages>>,
-}
+use super::placing::after;
+use super::{WindowMemory, WindowPlan};
 
 pub(super) struct WindowCare {
-    kept: Kept,
+    memory: WindowMemory,
     place: Option<SavedWindow>,
     _watching: [Subscription; 2],
 }
 
 impl WindowCare {
     pub fn new(
-        upkeep: Upkeep,
+        plan: WindowPlan,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let Upkeep {
-            kept,
+        let WindowPlan {
+            memory,
             backing,
             pages,
-        } = upkeep;
+            ..
+        } = plan;
         blur_behind(window, backing, tone(cx));
-        let place = memory::read(kept.store.as_ref(), &kept.key);
         let mut scale = window.scale_factor();
         let moved = cx.observe_window_bounds(window, move |care, window, cx| {
-            care.place = memory::after(care.place.take(), window, cx);
+            care.place = after(care.place.take(), window, cx);
             if scale == window.scale_factor() {
                 return;
             }
@@ -56,15 +41,60 @@ impl WindowCare {
             blur_behind(window, backing, tone(cx));
         });
         Self {
-            kept,
-            place,
+            place: memory.read(),
+            memory,
             _watching: [moved, recoloured],
         }
     }
 
     pub fn remember(&self) {
         if let Some(place) = &self.place {
-            memory::write(self.kept.store.as_ref(), &self.kept.key, place);
+            self.memory.write(place);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use gpui::{px, size, AppContext as _, Empty, TestAppContext, VisualTestContext};
+    use quiver_platform::placement::{Frame, SavedWindow};
+    use quiver_platform::window::ARROW_WINDOW;
+    use quiver_state::persistence::InMemoryKeyValueStore;
+    use quiver_theme::Mode;
+
+    use super::*;
+    use crate::window::{Backing, ARROW_HEADER};
+
+    #[gpui::test]
+    fn a_window_remembers_the_size_it_had(cx: &mut TestAppContext) {
+        cx.update(|cx| quiver_ui::install(cx, Mode::Light));
+        let memory = WindowMemory::of_main(Arc::new(InMemoryKeyValueStore::default()));
+        let plan = WindowPlan {
+            spec: &ARROW_WINDOW,
+            title: String::new(),
+            header: ARROW_HEADER,
+            memory: memory.clone(),
+            backing: Backing::Opaque,
+            pages: None,
+        };
+        let window = cx.add_window(|_, _| Empty);
+        let care = window
+            .update(cx, |_, window, cx| {
+                cx.new(|cx| WindowCare::new(plan, window, cx))
+            })
+            .unwrap();
+        let visual = VisualTestContext::from_window(window.into(), cx);
+
+        visual.simulate_resize(size(px(1000.0), px(700.0)));
+        care.read_with(&visual, |care, _| care.remember());
+
+        let SavedWindow {
+            frame: Frame { width, height, .. },
+            maximized,
+            ..
+        } = memory.read().unwrap();
+        assert_eq!((width, height, maximized), (1000.0, 700.0, false));
     }
 }

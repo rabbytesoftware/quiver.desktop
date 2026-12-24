@@ -9,7 +9,7 @@ pub use actions::*;
 pub use bindings::ARROW_WINDOW;
 
 use crate::model::{app_model, navigate, Route};
-use crate::window::{close_window, quit_soon};
+use crate::window::{close_window, quit_soon, ClosedBy};
 
 pub fn install(cx: &mut App) {
     cx.bind_keys(bindings::bindings());
@@ -30,7 +30,9 @@ fn handle_app(cx: &mut App) {
 
 fn handle_window(cx: &mut App) {
     cx.on_action(|_: &Minimize, cx| in_active_window(cx, |window, _| window.minimize_window()));
-    cx.on_action(|_: &CloseWindow, cx| in_active_window(cx, close_window));
+    cx.on_action(|_: &CloseWindow, cx| {
+        in_active_window(cx, |window, cx| close_window(window, ClosedBy::Person, cx));
+    });
 }
 
 fn handle_shell(cx: &mut App) {

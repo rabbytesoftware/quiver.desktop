@@ -4,9 +4,10 @@ use std::sync::Arc;
 
 use gpui::Application;
 
+use crate::arrow_windows::{OwnWindows, OwnWindowsDeps};
 use crate::model::AppModel;
 use crate::services::AppServices;
-use crate::window::{open_main_window, system_backing};
+use crate::window::{backing, open_main_window};
 
 /// Runs the app until the main window closes. `seed` fills the stores after the model exists
 /// (`--demo` uses it); a real run passes `None`.
@@ -51,7 +52,10 @@ pub fn run(
             pages.start(cx);
         }
         cx.activate(true);
-        let _window = open_main_window(cx, system_backing());
+        let backing = backing();
+        let _window = open_main_window(cx, backing);
+        let services = model.read(cx).services.clone();
+        OwnWindows::install(OwnWindowsDeps::of(&services, backing), cx);
         #[cfg(feature = "e2e-bridge")]
         if let Some(window) = _window {
             crate::e2e_bridge::attach(cx, window, &model);

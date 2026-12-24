@@ -3,8 +3,8 @@ use gpui::{canvas, div, px, AnyView, Bounds, Context, FocusHandle, Pixels, Rende
 use quiver_arrow_host::PageBounds;
 
 use crate::menu::{CloseWindow, ReloadPage, ARROW_WINDOW};
-use crate::services::arrow_windows::ArrowWindows;
-use crate::window::{close_window, ARROW_HEADER};
+use crate::services::ArrowWindows;
+use crate::window::{close_window, ClosedBy, ARROW_HEADER};
 
 pub(super) struct ArrowView {
     arrow: String,
@@ -15,7 +15,8 @@ pub(super) struct ArrowView {
 
 impl ArrowView {
     pub fn new(
-        (windows, arrow): (ArrowWindows, String),
+        windows: ArrowWindows,
+        arrow: String,
         header: AnyView,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -56,7 +57,9 @@ impl Render for ArrowView {
         div()
             .track_focus(&self.focus)
             .key_context(ARROW_WINDOW)
-            .on_action(|_: &CloseWindow, window, cx| close_window(window, cx))
+            .on_action(|_: &CloseWindow, window, cx| {
+                close_window(window, ClosedBy::Person, cx);
+            })
             .on_action(
                 cx.listener(|shown, _: &ReloadPage, _, _| shown.windows.reload(&shown.arrow)),
             )

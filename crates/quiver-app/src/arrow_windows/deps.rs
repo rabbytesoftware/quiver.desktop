@@ -6,8 +6,7 @@ use quiver_state::persistence::KeyValueStore;
 use quiver_state::queries::mutations::{Mutations, Variables};
 
 use crate::bridge::spawn_detached;
-use crate::services::arrow_windows::{Arrival, ArrowWindows, EmbeddedPages, ParentHandle};
-use crate::services::AppServices;
+use crate::services::{AppServices, Arrival, ArrowWindows, EmbeddedPages, ParentHandle};
 use crate::window::Backing;
 
 pub type FindParent = Box<dyn FnOnce(&Window) -> Option<ParentHandle>>;

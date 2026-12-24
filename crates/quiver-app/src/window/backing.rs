@@ -1,6 +1,6 @@
 use gpui::WindowBackgroundAppearance;
 
-use super::presenting::Presenting;
+use super::presenting::{presenting, Presenting};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Backing {
@@ -15,7 +15,11 @@ impl Backing {
     }
 }
 
-pub const fn system_backing() -> Backing {
+pub fn backing() -> Backing {
+    backing_under(presenting(), system_backing())
+}
+
+const fn system_backing() -> Backing {
     if cfg!(target_os = "macos") {
         return Backing::Translucent;
     }
@@ -25,7 +29,7 @@ pub const fn system_backing() -> Backing {
     Backing::Opaque
 }
 
-pub(super) fn backing_under(
+fn backing_under(
     presenting: Presenting,
     system: Backing,
 ) -> Backing {
