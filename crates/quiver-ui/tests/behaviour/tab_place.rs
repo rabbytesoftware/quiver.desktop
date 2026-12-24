@@ -143,19 +143,23 @@ fn a_place_that_was_named_keeps_the_keyboard(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_row_that_is_still_drawn_keeps_the_place_without_a_control_to_press(cx: &mut TestAppContext) {
+fn a_disabled_control_beside_never_gets_the_keyboard_by_itself(cx: &mut TestAppContext) {
     for is_page_first in [true, false] {
-        for gone in ["going", "both"] {
-            for (key, next) in [("tab", "last"), ("shift-tab", "first")] {
-                let (host, cx) = on_the_second(is_page_first, cx);
-                host.update(cx, |host, _| host.is_beside_off = true);
-                leave_out(gone, &host, cx);
-                cx.run_until_parked();
-                let has_ring = cx.debug_bounds("beside-focused").is_some();
-                assert_eq!(has_ring, gone == "going", "{gone}");
-                cx.simulate_keystrokes(key);
-                assert_eq!(pressed(&host, cx), Some(next), "{gone} {key}");
-            }
+        for (gone, is_still_off, key, next) in [
+            ("going", false, "tab", "beside"),
+            ("going", false, "shift-tab", "first"),
+            ("going", true, "tab", "last"),
+            ("both", true, "tab", "last"),
+        ] {
+            let (host, cx) = on_the_second(is_page_first, cx);
+            host.update(cx, |host, _| host.is_beside_off = true);
+            leave_out(gone, &host, cx);
+            cx.run_until_parked();
+            host.update(cx, |host, _| host.is_beside_off = is_still_off);
+            leave_out(gone, &host, cx);
+            assert_eq!(pressed(&host, cx), Some("going"), "{gone} {key}");
+            cx.simulate_keystrokes(key);
+            assert_eq!(pressed(&host, cx), Some(next), "{gone} {key}");
         }
     }
 }

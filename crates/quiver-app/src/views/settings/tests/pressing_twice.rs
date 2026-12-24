@@ -5,7 +5,9 @@ use quiver_state::core_api::Method;
 use quiver_state::settings::{QuiverPart, SettingsTab, UpdateRows};
 
 use super::walk::Walk;
-use crate::views::settings::core::testing::{check_of, failure, with_two_versions};
+use crate::views::settings::core::testing::{
+    check_of, failure, stable, update_of, with_two_versions,
+};
 use crate::views::settings::core::CoreSettings;
 use crate::views::settings::testing::CONFIG;
 
@@ -30,7 +32,12 @@ async fn retry_pressed_twice_starts_no_update(cx: &mut TestAppContext) {
         for key in ["enter", "space"] {
             let (app, api) = with_two_versions(cx);
             let check = check_of(CORE);
-            api.route_fn(Method::Patch, &check, |_| pending());
+            for (method, path) in [
+                (Method::Patch, &check),
+                (Method::Post, &update_of(&stable())),
+            ] {
+                api.route_fn(method, path, |_| pending());
+            }
             let mut walk = Walk::of(app, tab, cx);
             know_a_release_and_fail_to_check(&mut walk);
             walk.walk_to(retry, presses);
@@ -61,18 +68,4 @@ fn a_reset_pressed_twice_leaves_the_switch_beside_it_alone(cx: &mut TestAppConte
         walk.tap("tab");
         walk.standing_on("settings.engine.logs-disk");
     }
-}
-
-#[gpui::test]
-fn a_row_keeps_the_keyboard_while_its_only_control_left_is_disabled(cx: &mut TestAppContext) {
-    let mut walk = Walk::on(SettingsTab::Engine, cx);
-    walk.with_core(|core, cx| core.checked(CORE, Err(failure("no answer")), cx));
-    walk.walk_to("settings.core.retry", 11);
-    walk.with_core(|core, cx| {
-        core.updates.begin_check(CORE);
-        cx.notify();
-    });
-    walk.standing_on("settings.core.check");
-    walk.tap("tab");
-    walk.standing_on("settings.engine.path.setup");
 }

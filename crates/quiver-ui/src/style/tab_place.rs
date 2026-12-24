@@ -1,9 +1,6 @@
-pub(crate) mod held_place;
 pub(crate) mod keeps_place;
 
 use gpui::{Context, FocusHandle, FocusOutEvent, Subscription, WeakFocusHandle, Window};
-
-use self::held_place::HeldPlace;
 
 pub(crate) struct TabPlace {
     focus: FocusHandle,
@@ -89,7 +86,6 @@ impl TabPlace {
         let is_free = focused == blurred || is_in_a_wider_place;
         if is_free && self.is_drawn {
             window.focus(&self.focus);
-            HeldPlace::offer(&self.focus, cx);
         }
     }
 }
