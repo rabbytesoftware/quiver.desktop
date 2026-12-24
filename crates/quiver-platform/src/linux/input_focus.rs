@@ -6,14 +6,12 @@ use x11rb::errors::ReplyError;
 use x11rb::protocol::xproto::{
     ChangeWindowAttributesAux, ConnectionExt as _, EventMask, InputFocus as RevertTo,
 };
+use x11rb::protocol::ErrorKind;
 use x11rb::rust_connection::RustConnection;
 use x11rb::{CURRENT_TIME, NONE};
 
 use super::FocusChange;
 use crate::{Error, Result};
-
-const POINTER_ROOT: u32 = 1;
-const NO_WINDOW: [u32; 2] = [NONE, POINTER_ROOT];
 
 #[derive(Debug)]
 pub struct InputFocus {
@@ -49,10 +47,10 @@ impl InputFocus {
             .map_err(failed)?;
         let mut around = held.focus;
         while around != window {
-            if NO_WINDOW.contains(&around) {
-                return Ok(false);
+            match self.parent_of(around)? {
+                Some(parent) => around = parent,
+                None => return Ok(false),
             }
-            around = self.parent_of(around)?;
         }
         Ok(true)
     }
@@ -60,13 +58,13 @@ impl InputFocus {
     fn parent_of(
         &self,
         window: u32,
-    ) -> Result<u32> {
-        self.connection
-            .query_tree(window)
-            .map_err(ReplyError::from)
-            .and_then(Cookie::reply)
-            .map(|tree| tree.parent)
-            .map_err(failed)
+    ) -> Result<Option<u32>> {
+        let asked = self.connection.query_tree(window);
+        match asked.map_err(ReplyError::from).and_then(Cookie::reply) {
+            Ok(tree) => Ok(Some(tree.parent).filter(|parent| *parent != NONE)),
+            Err(ReplyError::X11Error(error)) if error.error_kind == ErrorKind::Window => Ok(None),
+            Err(error) => Err(failed(error)),
+        }
     }
 
     pub fn follow(
@@ -120,5 +118,17 @@ mod tests {
         }
         focus.give_to(NONE).unwrap();
         assert!(!focus.is_inside(window).unwrap());
+    }
+
+    #[test]
+    fn a_window_that_went_while_its_parents_were_asked_for_is_inside_nothing() {
+        let (connection, screen) = RustConnection::connect(None).unwrap();
+        let root = connection.setup().roots[screen].root;
+        let gone = open_window(&connection, root);
+        let focus = InputFocus::connect().unwrap();
+        assert_eq!(focus.parent_of(gone).unwrap(), Some(root));
+        assert_eq!(focus.parent_of(root).unwrap(), None);
+        connection.destroy_window(gone).unwrap().check().unwrap();
+        assert_eq!(focus.parent_of(gone).unwrap(), None);
     }
 }

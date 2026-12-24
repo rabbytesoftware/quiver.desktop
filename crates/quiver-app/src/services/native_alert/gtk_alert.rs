@@ -225,6 +225,8 @@ fn answer_of(response: gtk::ResponseType) -> AlertAnswer {
 
 #[cfg(test)]
 mod tests {
+    use gtk::prelude::{IsA, WidgetExtManual as _};
+
     use super::*;
 
     #[test]
@@ -262,5 +264,40 @@ mod tests {
         assert_eq!(default_of(AlertRole::Accept), gtk::ResponseType::Accept);
         let losing = default_of(AlertRole::Destructive);
         assert_eq!(losing, gtk::ResponseType::Cancel);
+    }
+
+    fn x_window(window: &impl IsA<gtk::Widget>) -> u32 {
+        let window = window.window().and_downcast::<gdkx11::X11Window>().unwrap();
+        window.xid().try_into().unwrap()
+    }
+
+    #[tokio::test]
+    async fn an_alert_takes_the_focus_only_when_its_own_window_has_it() {
+        let (tell, seen) = oneshot::channel();
+        gtk_thread::post(Box::new(move || {
+            let windows = [(); 2].map(|()| gtk::Window::new(gtk::WindowType::Toplevel));
+            for window in &windows {
+                window.show_now();
+                window.display().sync();
+            }
+            let [parent, other] = windows.each_ref().map(x_window);
+            let shown = [other, parent].map(|focused| {
+                let focus = InputFocus::connect().unwrap();
+                focus.give_to(focused).unwrap();
+                let dialog = dialog_saying("Couldn't save a.txt");
+                show(&dialog, Some(parent), oneshot::channel().0);
+                dialog.display().sync();
+                let has_it = focus.is_inside(x_window(&dialog)).unwrap();
+                let look = (dialog.is_modal(), dialog.gets_focus_on_map(), has_it);
+                unsafe { dialog.destroy() };
+                look
+            });
+            for window in &windows {
+                unsafe { window.destroy() };
+            }
+            tell.send(shown).unwrap();
+        }))
+        .unwrap();
+        assert_eq!(seen.await, Ok([(false, false, false), (true, true, true)]));
     }
 }
