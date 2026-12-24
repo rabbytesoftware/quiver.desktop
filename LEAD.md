@@ -44,3 +44,7 @@ The second review of 675be515, on the rules. These join the eleven points; every
 
 ## 18:54Z
 Point 14, second half: `views/console/effects/reads.rs` line 44-48 now logs a failed read of `/v0/console/commands`, but `console/controller.rs` `on_commands` still does nothing with `(CommandsFor::Completion, _)` when the read failed: nothing is said and it is not read again on that connection, so Tab completes nothing (or from the list of the Core before its update) until `help` is run or the connection becomes ready again. Treat it like a failed read of the versions: say it once and read again, with a test.
+
+## 19:05Z
+On 86d32c5d; two reviews of it are being read now, their points may follow.
+26. After a restart of Core the lines of the old process that couldn't be read stay in the log, while its other lines go (quiver-state/src/console/state.rs:144). They go with the rest, as docs/console-spec.md says. With a test.
