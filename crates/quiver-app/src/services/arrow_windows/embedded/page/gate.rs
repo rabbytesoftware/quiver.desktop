@@ -209,8 +209,8 @@ mod tests {
                 false,
                 vec![PageAsk::OpenLink(site.to_owned())],
             ),
-            (format!("blob:{PAGE}7f"), true, vec![]),
-            ("data:text/html,a".to_owned(), true, vec![]),
+            (format!("blob:{PAGE}7f"), false, vec![]),
+            ("data:text/html,a".to_owned(), false, vec![]),
             ("file:///etc/passwd".to_owned(), false, vec![]),
         ] {
             assert_eq!(setup.gate.stays(link.clone()), stays, "{link}");

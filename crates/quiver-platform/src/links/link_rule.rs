@@ -3,7 +3,7 @@ use url::Url;
 use super::address::Address;
 use super::LinkTarget;
 
-const FRAME_SCHEMES: [&str; 3] = ["about", "blob", "data"];
+const FRAME_SCHEME: &str = "about";
 const EXTERNAL_SCHEMES: [&str; 4] = ["http", "https", "mailto", "tel"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,7 +34,7 @@ impl LinkRule {
         if self.own.contains(&Address::of(&url)) {
             return LinkTarget::Page;
         }
-        if FRAME_SCHEMES.contains(&url.scheme()) {
+        if url.scheme() == FRAME_SCHEME {
             return LinkTarget::Frame;
         }
         if EXTERNAL_SCHEMES.contains(&url.scheme()) {
@@ -64,8 +64,8 @@ mod tests {
             ),
             ("about:blank", LinkTarget::Frame),
             ("about:srcdoc", LinkTarget::Frame),
-            ("blob:arrow-app://0123abcd.localhost/7f", LinkTarget::Frame),
-            ("data:text/html,hello", LinkTarget::Frame),
+            ("blob:arrow-app://0123abcd.localhost/7f", LinkTarget::Refuse),
+            ("data:text/html,hello", LinkTarget::Refuse),
             ("https://example.com/", LinkTarget::SystemBrowser),
             ("http://127.0.0.1:7860/", LinkTarget::SystemBrowser),
             ("HTTPS://EXAMPLE.COM", LinkTarget::SystemBrowser),
