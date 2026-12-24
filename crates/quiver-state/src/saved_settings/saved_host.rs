@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use super::{SavedArrow, SecretName};
+use super::{SavedArrow, SecretName, UnsavedValues};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -16,6 +16,16 @@ pub struct SavedHost {
 }
 
 impl SavedHost {
+    pub(super) fn has_values(
+        &self,
+        unsaved: &UnsavedValues,
+        host: &str,
+        arrow: &str,
+    ) -> bool {
+        let in_file = self.arrows.get(arrow).is_some_and(SavedArrow::has_values);
+        in_file || unsaved.has(host, arrow)
+    }
+
     pub(super) fn mark_not_saved(
         &mut self,
         name: &SecretName,

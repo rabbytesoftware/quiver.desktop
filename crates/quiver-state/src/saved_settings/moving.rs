@@ -32,6 +32,22 @@ fn rename_version(
     }
 }
 
+fn carry_marks(
+    saved: &mut SavedHost,
+    from: &str,
+    to: &str,
+) {
+    let Some(left) = saved.arrows.remove(from) else {
+        return;
+    };
+    let there = saved.arrows.entry(to.into()).or_default();
+    let marks = left.not_saved.into_iter();
+    let news: Vec<String> = marks
+        .filter(|variable| !there.has_value_of(variable))
+        .collect();
+    there.not_saved.extend(news);
+}
+
 fn replace_entry(
     saved: &mut SavedHost,
     host: &str,
@@ -55,10 +71,11 @@ impl SavedSettings {
     ) -> crate::Result<()> {
         self.change(host, |saved, unsaved| {
             rename_version(saved, from, to);
-            if saved.arrows.contains_key(from) || unsaved.has(host, from) {
-                replace_entry(saved, host, from, to);
-                unsaved.carry(host, from, to);
+            if !saved.has_values(unsaved, host, from) {
+                return carry_marks(saved, from, to);
             }
+            replace_entry(saved, host, from, to);
+            unsaved.carry(host, from, to);
         })
     }
 
@@ -228,6 +245,23 @@ mod tests {
         rig.fill(NIGHTLY, "two");
         rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
         assert_eq!(rig.held(NIGHTLY), filled("two"));
+    }
+
+    #[test]
+    fn a_version_with_only_a_mark_replaces_nothing_and_gives_the_marks_that_are_news() {
+        let rig = rig();
+        let before = rig.fill_and_allow(NIGHTLY, "two");
+        rig.mark(GAME, &["PORT", "TOKEN", "OLD_KEY"]);
+        rig.saved.move_to(HOST, GAME, NIGHTLY).unwrap();
+        let with_the_news = SavedArrow {
+            not_saved: ["OLD_KEY".into()].into(),
+            ..before
+        };
+        assert_eq!(rig.saved.of(HOST, NIGHTLY), with_the_news);
+        assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+        assert_eq!(rig.held(NIGHTLY), filled("two"));
+        let left = BTreeMap::from([token_of(NIGHTLY, "two")]);
+        assert_eq!(rig.kept_secrets(), left);
     }
 
     #[test]

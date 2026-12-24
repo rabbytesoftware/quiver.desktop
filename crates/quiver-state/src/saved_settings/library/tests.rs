@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::saved_settings::tests::rig::*;
-use crate::saved_settings::{Secrets, SettingsFile};
+use crate::saved_settings::{SavedArrow, Secrets, SettingsFile};
 
 fn finished(
     id: &str,
@@ -331,4 +331,46 @@ fn a_file_without_the_recorded_jobs_still_follows_a_switch() {
     assert_eq!(rig.held(NIGHTLY), filled("one"));
     let left = BTreeMap::from([token_of(NIGHTLY, "one")]);
     assert_eq!(rig.kept_secrets(), left);
+}
+
+#[test]
+fn values_move_to_a_version_that_has_only_a_mark() {
+    let rig = rig();
+    rig.read(&[GAME], &[]);
+    rig.fill(GAME, "one");
+    rig.mark(NIGHTLY, &["TOKEN"]);
+    rig.read(&[NIGHTLY], &[]);
+    assert_eq!(rig.held(NIGHTLY), filled("one"));
+    assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+    assert_eq!(rig.held_versions(), library(&[]));
+    let left = BTreeMap::from([token_of(NIGHTLY, "one")]);
+    assert_eq!(rig.kept_secrets(), left);
+}
+
+#[test]
+fn a_finished_switch_from_a_version_with_only_a_mark_leaves_the_other_as_it_was() {
+    for there_before in [&[GAME] as &[&str], &[GAME, NIGHTLY]] {
+        let rig = rig();
+        rig.read(there_before, &[]);
+        let before = rig.fill_and_allow(NIGHTLY, "two");
+        rig.mark(GAME, &["TOKEN", "OLD_KEY"]);
+        rig.read(&[NIGHTLY], &[finished("1", GAME, NIGHTLY)]);
+        let with_the_news = SavedArrow {
+            not_saved: ["OLD_KEY".into()].into(),
+            ..before
+        };
+        assert_eq!(rig.saved.of(HOST, NIGHTLY), with_the_news);
+        assert_eq!(rig.saved.of(HOST, GAME), SavedArrow::default());
+        let left = BTreeMap::from([token_of(NIGHTLY, "two")]);
+        assert_eq!(rig.kept_secrets(), left);
+    }
+}
+
+#[test]
+fn a_missing_version_with_only_a_mark_is_not_held() {
+    let rig = rig();
+    rig.read(&[GAME, NIGHTLY], &[]);
+    rig.mark(GAME, &["TOKEN"]);
+    rig.read(&[NIGHTLY], &[]);
+    assert_eq!(rig.held_versions(), library(&[]));
 }

@@ -53,8 +53,8 @@ impl SavedSettings {
         host: &str,
         arrow: &str,
     ) -> bool {
-        let in_file = saved.arrows.get(arrow).is_some_and(|kept| !kept.is_empty());
-        in_file || self.unsaved.read(|unsaved| unsaved.has(host, arrow))
+        self.unsaved
+            .read(|unsaved| saved.has_values(unsaved, host, arrow))
     }
 
     fn forget_every_version(
@@ -135,8 +135,7 @@ impl SavedSettings {
         let saved = self.read_host(host)?;
         let is_news = !saved.finished_switches.contains(&job.id);
         let has_left = saved.library.contains(from) && !library.contains(from);
-        let has_values = self.holds(&saved, host, from);
-        if is_news && has_left && has_values && library.contains(to) {
+        if is_news && has_left && library.contains(to) {
             return self.move_to(host, from, to);
         }
         Ok(())

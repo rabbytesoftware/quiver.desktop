@@ -6,8 +6,8 @@ use tokio::runtime::{Builder, Runtime};
 
 use crate::domain::{ArrowVariable, ConsentPermission, DownloadJob, VariableType, INTERNET};
 use crate::saved_settings::{
-    MemorySecrets, MemorySettingsFile, SaveOutcome, SavedSettings, SecretName, SettingsFile,
-    UnsavedValues,
+    MemorySecrets, MemorySettingsFile, SaveOutcome, SavedArrow, SavedSettings, SecretName,
+    SettingsFile, UnsavedValues,
 };
 
 pub(crate) const HOST: &str = "local";
@@ -119,6 +119,31 @@ impl Rig {
     pub(crate) fn clean(&self) {
         self.wait(async { self.saved.clean_up_every_host().await })
             .unwrap();
+    }
+
+    pub(crate) fn mark(
+        &self,
+        arrow: &str,
+        variables: &[&str],
+    ) {
+        let names = variables.iter().map(|variable| secret(arrow, variable));
+        self.saved
+            .change_host(HOST, |saved| {
+                names.for_each(|name| saved.mark_not_saved(&name));
+            })
+            .unwrap();
+    }
+
+    pub(crate) fn fill_and_allow(
+        &self,
+        arrow: &str,
+        password: &str,
+    ) -> SavedArrow {
+        self.fill(arrow, password);
+        self.saved
+            .allow(HOST, arrow, "_execute", &port_permission())
+            .unwrap();
+        self.saved.of(HOST, arrow)
     }
 
     pub(crate) fn protect(&self) {
