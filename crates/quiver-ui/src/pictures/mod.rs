@@ -1,8 +1,13 @@
 pub(crate) mod arrow_icon;
 pub(crate) mod assets;
 pub(crate) mod avatar;
-pub(crate) mod cover;
+pub(crate) mod decode;
 pub(crate) mod dot_pattern;
+pub(crate) mod drawing;
 pub(crate) mod icon;
 pub(crate) mod icon_name;
+pub(crate) mod measured;
 pub(crate) mod photo;
+pub(crate) mod picture_file;
+pub(crate) mod raster;
+pub(crate) mod raster_cache;

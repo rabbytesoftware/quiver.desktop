@@ -13,8 +13,9 @@ workspace = true
 quiver-theme.workspace = true
 gpui.workspace = true
 gpui-component.workspace = true
+futures-util = { workspace = true, features = ["io"] }
 log.workspace = true
-# Cropping a banner to its box (cover.rs); the version GPUI uses.
+resvg.workspace = true
 image = { version = "0.25", default-features = false }
 
 [features]

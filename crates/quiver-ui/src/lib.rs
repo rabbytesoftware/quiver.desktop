@@ -41,6 +41,7 @@ pub use pictures::assets::assets;
 pub use pictures::avatar::Avatar;
 pub use pictures::icon::Icon;
 pub use pictures::icon_name::IconName;
+pub use pictures::measured::measured;
 pub use pictures::photo::Photo;
 pub use progress::dot_bar::DotBar;
 pub use progress::progress_block::ProgressBlock;

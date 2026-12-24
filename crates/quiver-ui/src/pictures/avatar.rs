@@ -2,10 +2,10 @@
 
 use gpui::prelude::*;
 use gpui::{
-    div, img, px, App, ElementId, FontWeight, ImageSource, ObjectFit, SharedString,
-    StyleRefinement, Window,
+    div, px, App, ElementId, FontWeight, ImageSource, SharedString, StyleRefinement, Window,
 };
 
+use crate::pictures::photo::Photo;
 use crate::style::theme::ActiveQuiver;
 
 #[derive(IntoElement)]
@@ -94,22 +94,20 @@ impl RenderOnce for Avatar {
             .flex_none()
             .items_center()
             .justify_center()
-            .overflow_hidden()
+            .relative()
             .size(px(self.size))
             .rounded_full()
             .bg(p.pane)
             .text_size(px(12.))
             .font_weight(FontWeight::MEDIUM);
+        let fallback = fallback_circle(text, muted, fg);
         el = match self.src {
-            Some(src) => el.child(
-                img(src)
-                    .size_full()
-                    .object_fit(ObjectFit::Cover)
-                    .with_fallback(move || {
-                        fallback_circle(text.clone(), muted, fg).into_any_element()
-                    }),
+            Some(source) => el.child(
+                Photo::new(source)
+                    .radius(self.size / 2.0)
+                    .stand_in(fallback),
             ),
-            None => el.child(fallback_circle(text, muted, fg)),
+            None => el.child(fallback),
         };
         crate::style::style_merge::apply(el.style(), &self.style);
         el

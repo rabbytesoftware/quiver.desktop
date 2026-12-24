@@ -1,39 +1,32 @@
-//! `Photo`: a remote image filling its (relatively positioned) parent, with a stand-in drawn only until the image
-//! has loaded. Once it has, the stand-in is not drawn at all (an image with transparent areas must not show it
-//! through), and if the image cannot be loaded the stand-in stays.
-
 use gpui::prelude::*;
+use gpui::{
+    canvas, div, px, AnyElement, App, Bounds, Corners, DevicePixels, ImageSource, Pixels,
+    RenderImage, Resource, Window,
+};
+use std::sync::Arc;
 
-use crate::pictures::cover::cover;
-use gpui::{div, img, AnyElement, App, ImageSource, ImgResourceLoader, ObjectFit, Window};
+use crate::pictures::raster_cache::RasterCache;
 
 #[derive(IntoElement)]
 pub struct Photo {
-    source: ImageSource,
-    fit: ObjectFit,
+    source: Option<Resource>,
     radius: f32,
     stand_in: Option<AnyElement>,
 }
 
 impl Photo {
-    pub fn new(url: impl Into<ImageSource>) -> Self {
+    pub fn new(source: impl Into<ImageSource>) -> Self {
+        let source = match source.into() {
+            ImageSource::Resource(resource) => Some(resource),
+            _ => None,
+        };
         Self {
-            source: url.into(),
-            fit: ObjectFit::Cover,
+            source,
             radius: 0.0,
             stand_in: None,
         }
     }
 
-    pub fn fit(
-        mut self,
-        fit: ObjectFit,
-    ) -> Self {
-        self.fit = fit;
-        self
-    }
-
-    /// Corner radius of the image and of the layer that holds it.
     pub fn radius(
         mut self,
         radius: f32,
@@ -42,8 +35,6 @@ impl Photo {
         self
     }
 
-    /// What shows until the image has loaded (and for good if it fails). It should position itself absolutely
-    /// to fill the same parent as the photo.
     pub fn stand_in(
         mut self,
         stand_in: impl IntoElement,
@@ -53,54 +44,66 @@ impl Photo {
     }
 }
 
-/// Whether the image behind `source` is decoded and ready, as the `img` element will find it.
-fn loaded(
-    source: &ImageSource,
-    window: &mut Window,
-    cx: &mut App,
-) -> bool {
-    match source {
-        ImageSource::Resource(resource) => matches!(
-            window.get_asset::<ImgResourceLoader>(resource, cx),
-            Some(Ok(_))
-        ),
-        ImageSource::Render(_) => true,
-        _ => false,
-    }
-}
-
 impl RenderOnce for Photo {
     fn render(
         self,
-        window: &mut Window,
+        _: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let ready = loaded(&self.source, window, cx);
-        let radius = gpui::px(self.radius);
+        let radius = self.radius;
+        let is_shown = self
+            .source
+            .as_ref()
+            .is_some_and(|source| RasterCache::holds(source, cx));
+        let picture = self.source.map(|source| {
+            canvas(
+                move |bounds, window, cx| {
+                    let scale = window.scale_factor();
+                    let frame = bounds.size.map(|side| on_the_card(side, scale));
+                    RasterCache::picture(&source, frame, window, cx)
+                },
+                move |bounds, picture, window, _| {
+                    let Some(picture) = picture else { return };
+                    paint_exact(picture, bounds, radius, window);
+                },
+            )
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+        });
         div()
             .absolute()
             .top_0()
             .left_0()
             .size_full()
-            .rounded(radius)
-            .when(!ready, |layer| layer.children(self.stand_in))
-            .child(if matches!(self.fit, ObjectFit::Cover) {
-                // Cropped to the box first, or the corners would not round (see `cover`).
-                cover(self.source, self.radius)
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .size_full()
-                    .into_any_element()
-            } else {
-                img(self.source)
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .size_full()
-                    .object_fit(self.fit)
-                    .rounded(radius)
-                    .into_any_element()
-            })
+            .when(!is_shown, |layer| layer.children(self.stand_in))
+            .children(picture)
     }
+}
+
+fn paint_exact(
+    picture: Arc<RenderImage>,
+    bounds: Bounds<Pixels>,
+    radius: f32,
+    window: &mut Window,
+) {
+    let scale = window.scale_factor();
+    let snapped = |place: Pixels| px(on_the_card(place, scale).0 as f32 / scale);
+    let frame = Bounds {
+        origin: bounds.origin.map(snapped),
+        size: bounds.size.map(snapped),
+    };
+    let corners = Corners::all(px(radius)).clamp_radii_for_quad_size(frame.size);
+    let painted = window.paint_image(frame, corners, picture, 0, false);
+    if let Err(error) = painted {
+        log::warn!("a picture could not be painted: {error}");
+    }
+}
+
+fn on_the_card(
+    length: Pixels,
+    scale: f32,
+) -> DevicePixels {
+    DevicePixels((f32::from(length) * scale).round() as i32)
 }

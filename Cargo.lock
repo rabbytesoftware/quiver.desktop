@@ -5617,11 +5617,13 @@ dependencies = [
 name = "quiver-ui"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
  "gpui",
  "gpui-component",
  "image",
  "log",
  "quiver-theme",
+ "resvg",
 ]
 
 [[package]]
