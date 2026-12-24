@@ -22,3 +22,6 @@ The first review of 3c0f6f56: all earlier points are fixed, two rare faults are 
 2. Linux: services/native_alert/gtk_alert.rs:64-81 never closes its dialog when the arrow's window goes, and arrow_windows/telling.rs:29 sends the name on it to the toasts as well. The dialog ends with its window, and a file is told once.
 3. arrow_windows/hosting.rs:111 compares toasts_waiting(), which counts every toast, so with five others waiting a failed save is only logged. Count only the toasts of unsaved files.
 4. Try a real download on WebKitGTK and say in STATUS.md what you saw: that `download.destination()` is the path Quiver gave, that the file is whole, and how the one-button alert looks.
+
+## 18:29Z
+The second review of 3c0f6f56 agrees, and found the same two faults as points 2 and 3. One thing to add to point 2, for macOS: GPUI's window calls `close()` without ending a sheet that is attached to it. End the sheet yourself before the arrow's window closes, so that none is left on the screen.
