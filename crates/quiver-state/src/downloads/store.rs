@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use super::{HostDownloads, PendingMove};
-use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage};
+use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage, LastReturn};
 use crate::observable::Store;
 
 #[derive(Clone, Default)]
@@ -82,6 +82,9 @@ impl DownloadStore {
             let progress = downloads.progress.take();
             downloads.progress = progress.and_then(|progress| progress_after(&queue, progress));
             downloads.moving = None;
+            downloads
+                .last_returns
+                .retain(|id, _| queue.jobs.iter().any(|job| job.id == *id));
             downloads.queue = queue;
         });
     }
@@ -109,6 +112,17 @@ impl DownloadStore {
     ) {
         self.change(host, |downloads| {
             downloads.moving = downloads.moving.take().filter(|moving| moving != refused);
+        });
+    }
+
+    pub fn add_last_return(
+        &self,
+        host: &str,
+        job_id: &str,
+        last: LastReturn,
+    ) {
+        self.change(host, |downloads| {
+            downloads.last_returns.insert(job_id.to_string(), last);
         });
     }
 

@@ -25,9 +25,7 @@ impl FinishedDownload {
         downloads: &HostDownloads,
         entry: Option<&ArrowEntry>,
     ) -> Option<Self> {
-        let last = entry
-            .and_then(|entry| entry.last_return.as_ref())
-            .filter(|_| downloads.was_the_last_to_run(job));
+        let last = downloads.last_return_of(job, entry);
         Some(Self {
             result: FinishedResult::of(job, last)?,
             tile: tile_of(job, entry),

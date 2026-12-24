@@ -275,7 +275,6 @@ impl Inner {
             ),
             last_returns: LastReturns {
                 api: deps.api.clone(),
-                host: deps.host.clone(),
                 arrows: deps.arrows.clone(),
                 downloads: deps.downloads.clone(),
                 connection_id: snapshot.active_id.clone(),

@@ -7,13 +7,11 @@ use crate::core_api::CoreApi;
 use crate::domain::{ArrowEntry, DownloadJob, LastReturn};
 use crate::downloads::DownloadStore;
 use crate::queries::arrow::fetch_last_return;
-use crate::queries::Host;
 use crate::store::ArrowStore;
 use crate::{Error, Result};
 
 pub(super) struct LastReturns {
     pub(super) api: Arc<dyn CoreApi>,
-    pub(super) host: Host,
     pub(super) arrows: ArrowStore,
     pub(super) downloads: DownloadStore,
     pub(super) connection_id: String,
@@ -31,56 +29,52 @@ impl LastReturns {
     fn missing(
         &self,
         asked: &HashSet<String>,
-    ) -> Option<String> {
-        let jobs = self.downloads.of(&self.connection_id).queue.jobs;
-        jobs.iter()
-            .filter(|job| job.has_failed_step())
-            .filter_map(|job| self.row_of(job))
-            .filter(|row| row.last_return.is_none())
-            .map(|row| row.namespace)
-            .find(|namespace| !asked.contains(namespace))
+    ) -> Option<DownloadJob> {
+        let downloads = self.downloads.of(&self.connection_id);
+        let is_missing = |job: &&DownloadJob| {
+            let row = self.row_of(job);
+            downloads.last_return_of(job, row.as_ref()).is_none()
+        };
+        let jobs = downloads.queue.jobs.iter();
+        jobs.filter(|job| job.has_failed_step() && !asked.contains(&job.id))
+            .find(is_missing)
+            .cloned()
     }
 
     async fn read(
         &self,
-        namespace: &str,
+        job: &DownloadJob,
     ) -> Result<Option<LastReturn>> {
         let pinned = self.api.pin().await;
         if pinned.host != self.connection_id {
             return Err(Error::HostChanged);
         }
-        let last = fetch_last_return(pinned.api.as_ref(), namespace).await?;
-        if self.host.id() != self.connection_id {
-            return Err(Error::HostChanged);
-        }
-        Ok(last)
+        let row = self.row_of(job).map(|row| row.namespace);
+        let namespace = row.unwrap_or_else(|| job.namespace.clone());
+        fetch_last_return(pinned.api.as_ref(), &namespace).await
     }
 
     async fn add(
         &self,
-        namespace: &str,
+        job: &DownloadJob,
     ) {
-        match self.read(namespace).await {
-            Ok(Some(last)) => self.arrows.add_last_return(namespace, last),
+        let host = &self.connection_id;
+        match self.read(job).await {
+            Ok(Some(last)) => self.downloads.add_last_return(host, &job.id, last),
             Ok(None) => {}
-            Err(err) => log::warn!("{namespace}: its last run could not be read: {err}"),
+            Err(err) => log::warn!("{}: its last run could not be read: {err}", job.namespace),
         }
     }
 
     async fn follow(self) {
         let mut asked = HashSet::new();
         let mut jobs = self.downloads.store().subscribe();
-        let mut rows = self.arrows.store().subscribe();
         loop {
-            while let Some(namespace) = self.missing(&asked) {
-                self.add(&namespace).await;
-                asked.insert(namespace);
+            while let Some(job) = self.missing(&asked) {
+                self.add(&job).await;
+                asked.insert(job.id);
             }
-            let changed = tokio::select! {
-                changed = jobs.changed() => changed,
-                changed = rows.changed() => changed,
-            };
-            if changed.is_err() {
+            if jobs.changed().await.is_err() {
                 return;
             }
         }
@@ -96,10 +90,9 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::arrow_details::run_failure::reason_of;
     use crate::core_api::{FakeCoreApi, Method};
     use crate::domain::{DownloadFailure, DownloadQueue, DownloadStage, LOCAL_CONNECTION_ID};
-    use crate::persistence::ArrowCatalogRecord;
+    use crate::downloads::{downloads_page, FinishedResult};
 
     const GAME: &str = "github.com/acme/game@stable";
     const GAME_DETAIL: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
@@ -116,7 +109,8 @@ mod tests {
             stage: DownloadStage::Failed,
             failure: Some(DownloadFailure {
                 code: code.into(),
-                ..DownloadFailure::default()
+                message: "what Core says".into(),
+                detail: None,
             }),
             ..DownloadJob::default()
         }
@@ -125,13 +119,11 @@ mod tests {
     fn opened(
         api: &FakeCoreApi,
         jobs: Vec<DownloadJob>,
-    ) -> (ArrowStore, DownloadStore, JoinHandle<()>) {
-        let core: Arc<dyn CoreApi> = Arc::new(api.clone());
-        let (arrows, downloads) = (ArrowStore::default(), DownloadStore::default());
+    ) -> (DownloadStore, JoinHandle<()>) {
+        let downloads = DownloadStore::default();
         let task = LastReturns {
-            host: Host::new(core.clone(), Arc::default()),
-            api: core,
-            arrows: arrows.clone(),
+            api: Arc::new(api.clone()),
+            arrows: ArrowStore::default(),
             downloads: downloads.clone(),
             connection_id: LOCAL_CONNECTION_ID.into(),
         }
@@ -141,18 +133,26 @@ mod tests {
             jobs,
         };
         downloads.set_queue(LOCAL_CONNECTION_ID, queue);
-        arrows.set_catalog(&[GAME, TOOL].map(|namespace| ArrowCatalogRecord {
-            namespace: namespace.into(),
-            ..ArrowCatalogRecord::default()
-        }));
-        (arrows, downloads, task)
+        (downloads, task)
+    }
+
+    fn reasons(downloads: &DownloadStore) -> Vec<String> {
+        let page = downloads_page(&downloads.of(LOCAL_CONNECTION_ID), |_| None);
+        let words = page
+            .finished
+            .into_iter()
+            .map(|finished| match finished.result {
+                FinishedResult::Failed { message } => message,
+                other => format!("{other:?}"),
+            });
+        words.collect()
     }
 
     #[tokio::test]
-    async fn a_run_that_failed_before_quiver_started_is_read_for_its_job_alone() {
+    async fn a_run_that_failed_is_read_for_its_job_also_without_a_row() {
         let api = FakeCoreApi::new();
         let detail = json!({
-            "namespace": GAME, "name": "Game", "description": "", "state": "ready",
+            "namespace": GAME, "name": "Game", "description": "", "state": "absent",
             "last_return": {
                 "method": "_install", "outcome": "failed",
                 "steps": [{
@@ -166,14 +166,18 @@ mod tests {
             failed(TOOL, "checksum_mismatch"),
             failed(GAME, "step_failed"),
         ];
-        let (arrows, _downloads, _task) = opened(&api, jobs);
-        let reason = || arrows.entry(GAME)?.last_return.as_ref().and_then(reason_of);
-        let mut changes = arrows.store().subscribe();
-        while reason().is_none() {
+        let (downloads, _task) = opened(&api, jobs);
+        let mut changes = downloads.store().subscribe();
+        while downloads.of(LOCAL_CONNECTION_ID).last_returns.is_empty() {
             changes.changed().await.unwrap();
         }
-        assert_eq!(reason().as_deref(), Some("No space left on device"));
+        assert_eq!(
+            reasons(&downloads),
+            ["what Core says", "No space left on device"]
+        );
         assert_eq!(api.calls_to(Method::Get, TOOL_DETAIL), 0);
+        downloads.set_queue(LOCAL_CONNECTION_ID, DownloadQueue::default());
+        assert_eq!(downloads.of(LOCAL_CONNECTION_ID).last_returns.len(), 0);
     }
 
     #[tokio::test]
@@ -181,7 +185,7 @@ mod tests {
         let api = FakeCoreApi::new();
         api.route_error(Method::Get, GAME_DETAIL, 500, "not now");
         let jobs = vec![failed(GAME, "step_failed"), failed(TOOL, "step_failed")];
-        let (_arrows, _downloads, _task) = opened(&api, jobs);
+        let (_downloads, _task) = opened(&api, jobs);
         api.wait_call(Method::Get, TOOL_DETAIL).await;
         assert_eq!(api.calls_to(Method::Get, GAME_DETAIL), 1);
     }

@@ -1,7 +1,9 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use super::PendingMove;
-use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage};
+use crate::domain::{
+    ArrowEntry, DownloadJob, DownloadProgress, DownloadQueue, DownloadStage, LastReturn,
+};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HostDownloads {
@@ -9,6 +11,7 @@ pub struct HostDownloads {
     pub progress: Option<DownloadProgress>,
     pub moving: Option<PendingMove>,
     pub closed_failures: HashSet<String>,
+    pub last_returns: HashMap<String, LastReturn>,
 }
 
 impl HostDownloads {
@@ -35,7 +38,7 @@ impl HostDownloads {
             .filter(|job| !self.closed_failures.contains(&job.id))
     }
 
-    pub fn was_the_last_to_run(
+    fn was_the_last_to_run(
         &self,
         job: &DownloadJob,
     ) -> bool {
@@ -43,6 +46,18 @@ impl HostDownloads {
         !others
             .filter(|other| other.has_run_its_steps() && other.concerns(&job.namespace))
             .any(|other| other.finished_at > job.finished_at)
+    }
+
+    pub fn last_return_of<'a>(
+        &'a self,
+        job: &DownloadJob,
+        entry: Option<&'a ArrowEntry>,
+    ) -> Option<&'a LastReturn> {
+        if !self.was_the_last_to_run(job) {
+            return None;
+        }
+        let live = entry.and_then(|entry| entry.last_return.as_ref());
+        live.or_else(|| self.last_returns.get(&job.id))
     }
 
     pub fn is_paused(
@@ -120,6 +135,30 @@ mod tests {
                 was_last,
                 "{other:?}"
             );
+        }
+    }
+
+    #[test]
+    fn a_live_last_return_goes_before_one_that_was_read() {
+        let last = |method: &str| LastReturn {
+            method: method.into(),
+            ..LastReturn::default()
+        };
+        let failed = job("1", DownloadStage::Failed, "");
+        let row = |last_return| ArrowEntry {
+            last_return,
+            ..ArrowEntry::default()
+        };
+        let mut shown = downloads(vec![failed.clone()]);
+        assert_eq!(shown.last_return_of(&failed, None), None);
+        shown.last_returns.insert("1".into(), last("read"));
+        for (entry, expected) in [
+            (None, "read"),
+            (Some(row(None)), "read"),
+            (Some(row(Some(last("live")))), "live"),
+        ] {
+            let found = shown.last_return_of(&failed, entry.as_ref());
+            assert_eq!(found, Some(&last(expected)));
         }
     }
 
