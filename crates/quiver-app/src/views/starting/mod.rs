@@ -1,3 +1,4 @@
+mod adding;
 mod answers;
 mod asked;
 mod asked_from;
@@ -14,6 +15,7 @@ use quiver_state::arrow_details::invoke::{StartAnswer, StartRequest};
 use crate::bridge::spawn_action;
 use crate::model::AppModel;
 
+pub use adding::add_to_library;
 pub use answers::answered;
 pub use asked::Asked;
 pub use asked_from::AskedFrom;

@@ -719,3 +719,19 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 A list that stands still, because Quiver isn't connected to its host yet, counts as an empty place: it moves the window
 and opens the sidebar's menu. "New folder" is off there, in the menu and in the foot. A list without rows shows the
 dashed place of an empty library.
+
+## 2026-12-24 — Dragging in the library
+
+- The row under the pointer is found again for every frame of a drag, from the places the last frame drew. So the mark
+  is right while the list scrolls under a still pointer, and after a row came or went.
+- A drop asks the saved tree once more whether its place is still there. Without one the row stays where it was.
+- Over an extension an arrow lands after the app and all its extensions, because nothing can stand between them.
+- A press that moves less than 8 points is still a click, as in Crowbar. A card has no such limit: it has already
+  travelled from the page.
+- The list scrolls at its edges only while the pointer is over its width.
+- The arrow of a card is in the library only when quiver.core lists it. Until then `AwaitedLanding` keeps the place. If
+  that place is gone by then, the arrow stays at the end, where new ones come.
+- A row dropped on the page opens the system's menu with what the arrow allows. An uninstall that failed allows two
+  things, and a question with one answer couldn't offer both.
+- The way back to a drag that nobody ended is the next move without a pressed button: a release outside the window isn't
+  told on every system.

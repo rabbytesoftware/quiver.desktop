@@ -19,6 +19,7 @@ use quiver_ui::ActiveQuiver;
 
 use crate::demo::Scenario;
 use crate::model::{AppModel, Route};
+use crate::views::carried_arrow::CarriedArrow;
 use crate::views::console::ConsoleDock;
 use crate::views::sidebar::{HostsRail, Sidebar};
 use crate::window::buttons_of;
@@ -99,6 +100,15 @@ impl AppShell {
         view
     }
 
+    fn row_left_on_page(
+        &mut self,
+        arrow: &CarriedArrow,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        arrow.leave_on_page(&self.app, window, cx);
+    }
+
     fn page_column(
         &self,
         page: AnyView,
@@ -114,6 +124,7 @@ impl AppShell {
                     .flex_1()
                     .min_h_0()
                     .pt(px(app.titlebar_inset()))
+                    .on_drop(cx.listener(Self::row_left_on_page))
                     .child(page),
             )
             .children(mock_indicator::mock_indicator(app, cx))

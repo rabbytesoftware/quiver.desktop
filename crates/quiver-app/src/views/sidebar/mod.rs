@@ -4,6 +4,7 @@ mod hosts;
 mod library;
 mod menus;
 mod modes;
+mod parts;
 mod search;
 #[cfg(test)]
 mod testing;
@@ -19,6 +20,7 @@ use quiver_ui::{ActiveQuiver, MenuPlace};
 use self::hosts::Hosts;
 use self::library::Library;
 use self::menus::MenuSubject;
+use self::parts::drag::{end_listener, Drag};
 use self::search::SearchField;
 use self::tree::{FolderNaming, NamedRow};
 use crate::bridge::{follow_store, observe_store};
@@ -39,6 +41,7 @@ pub struct Sidebar {
     menu_open_on: Option<MenuSubject>,
     reading_menu: Option<Task<()>>,
     grip: WindowGrip,
+    drag: Drag,
     _following: Subscription,
 }
 
@@ -72,6 +75,7 @@ impl Sidebar {
             menu_open_on: None,
             reading_menu: None,
             grip: WindowGrip::default(),
+            drag: Drag::new(window, cx),
             _following: following,
         }
     }
@@ -116,12 +120,11 @@ impl Sidebar {
         window: &Window,
         cx: &Context<Self>,
     ) -> Div {
-        div()
-            .relative()
-            .flex_1()
-            .min_h_0()
+        let area = div().relative().flex_1().min_h_0();
+        Self::takes_what_is_dropped(area, cx)
             .child(hosts::panes(self, window, cx))
             .child(hosts::wheel_listener(cx.entity()))
+            .child(end_listener(cx.entity()))
     }
 }
 
@@ -148,6 +151,7 @@ impl Render for Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        self.aim(window);
         let ink = cx.quiver().palette.sidebar_foreground;
         let area = div()
             .size_full()

@@ -51,7 +51,7 @@ pub(super) fn tree(
         .covered(library.is_still.then(|| empty_place(div(), cx)))
         .settled(sidebar.hosts.has_moved);
     list_of(library)
-        .child(rows)
+        .child(sidebar.drag.on_tail(rows))
         .child(probe(LIST, Kind::Other, label, true, ""))
 }
 
@@ -99,9 +99,13 @@ fn empty_slot(
     cx: &Context<Sidebar>,
 ) -> TreeRow {
     let label = drawn.sidebar.app.read(cx).t(home::FIRST_LAUNCH_SLOT);
-    TreeRow::new(EMPTY, Icon::new(IconName::Books), label.clone())
+    let slot = TreeRow::new(EMPTY, Icon::new(IconName::Books), label.clone())
         .look(RowLook::EmptySlot)
-        .child(probe(EMPTY, Kind::Text, label, true, ""))
+        .child(probe(EMPTY, Kind::Text, label, true, ""));
+    match drawn.is_still {
+        true => slot,
+        false => drawn.sidebar.drag.on_empty_slot(slot),
+    }
 }
 
 fn add_rows(

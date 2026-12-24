@@ -84,6 +84,9 @@ impl ArrowAsked {
             platform: &services.host.platform().unwrap_or_default(),
         };
         let lines = lines(&now, model);
+        if lines.is_empty() {
+            return on_close(None, window, cx);
+        }
         let translator = model.translator;
         let place = self.place;
         let on_close = move |picked: Option<MenuCommand>, window: &mut Window, cx: &mut App| {

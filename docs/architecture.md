@@ -154,6 +154,13 @@ has for a host, but only after that was read without an error, so a damaged entr
 time. Each file is synced before it replaces the last one, and its folder after that. A new file that couldn't be
 finished is removed.
 
+### Dragging
+
+`placement` decides where a drop lands and `SidebarList::mark_of` which row shows it. `views/sidebar/parts/drag` finds the
+row under the pointer and ends the drag. What is in the person's hand is a `CarriedArrow`, which says whether it came from
+a page or from the sidebar, or a `CarriedFolder`. A `CarriedJob` of the downloads is neither, so the sidebar doesn't take
+it.
+
 ## Notes for the views
 
 - A card acts on the version it shows. `TileInput::from_listed` and `from_arrow_entry` have the namespace of the row,

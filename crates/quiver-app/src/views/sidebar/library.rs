@@ -77,7 +77,9 @@ impl super::Sidebar {
         &mut self,
         cx: &mut Context<Self>,
     ) {
+        self.land_what_came(cx);
         self.library.read(self.app.read(cx));
+        self.follow_new_rows(cx);
         cx.notify();
     }
 }

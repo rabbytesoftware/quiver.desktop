@@ -86,6 +86,13 @@ fn arrow_row(
             true,
             state,
         ));
+    let row = match drawn.is_still {
+        true => row,
+        false => {
+            let row = sidebar.carry_arrow(row, arrow, picture(entry), cx);
+            sidebar.drag.on_arrow(row, arrow)
+        }
+    };
     match arrow.extensions.is_empty() {
         true => row,
         false => row.trailing(caret(sidebar, arrow, cx)),
