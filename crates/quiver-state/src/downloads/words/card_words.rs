@@ -1,7 +1,21 @@
-use super::line;
-use crate::downloads::{amounts, size_text, DownloadCard};
+use super::{line, CardFacts};
+use crate::downloads::{amounts, size_text, Amounts, DownloadCard};
 use crate::i18n::en::arrow_page::downloads;
 use crate::i18n::{Params, Translator};
+
+fn size_of(
+    amounts: &Amounts,
+    translator: &Translator,
+) -> String {
+    let received = amounts.received.as_str();
+    let Some(total) = amounts.total.as_deref() else {
+        return received.to_owned();
+    };
+    let both = Params::new()
+        .with("received", received)
+        .with("total", total);
+    translator.t_with(downloads::OF_TOTAL, &both)
+}
 
 impl DownloadCard {
     pub fn line(
@@ -14,28 +28,15 @@ impl DownloadCard {
     pub fn facts_text(
         &self,
         translator: &Translator,
-    ) -> Vec<String> {
+    ) -> CardFacts {
         let amounts = amounts(&self.facts, translator);
-        let stage = translator.t(self.stage.label(self.verb));
-        let step = self.step.as_ref().map(|step| step.text(translator));
-        [Some(stage), step, amounts.rate, amounts.time_left]
-            .into_iter()
-            .flatten()
-            .collect()
-    }
-
-    pub fn amount_text(
-        &self,
-        translator: &Translator,
-    ) -> String {
-        let amounts = amounts(&self.facts, translator);
-        let Some(total) = amounts.total else {
-            return amounts.received;
-        };
-        let both = Params::new()
-            .with("received", amounts.received)
-            .with("total", total);
-        translator.t_with(downloads::OF_TOTAL, &both)
+        CardFacts {
+            stage: translator.t(self.stage.label(self.verb)),
+            step: self.step.as_ref().map(|step| step.text(translator)),
+            size: size_of(&amounts, translator),
+            speed: amounts.rate,
+            time_left: amounts.time_left,
+        }
     }
 
     pub fn waiting_text(
@@ -92,30 +93,41 @@ mod tests {
             title: "Unpacking".into(),
         };
         let total = Some(168_000_000);
-        for (card, facts, amount) in [
+        let facts = |stage: &str, size: &str| CardFacts {
+            stage: stage.into(),
+            size: size.into(),
+            ..CardFacts::default()
+        };
+        let of_total = "45.4 MB of 168.0 MB";
+        for (card, facts) in [
             (
                 card(CardStage::Downloading, total, None),
-                vec!["Downloading", "3.2 MB/s", "38 s left"],
-                "45.4 MB of 168.0 MB",
+                CardFacts {
+                    speed: Some("3.2 MB/s".into()),
+                    time_left: Some("38 s left".into()),
+                    ..facts("Downloading", of_total)
+                },
             ),
             (
                 card(CardStage::Downloading, None, None),
-                vec!["Downloading", "3.2 MB/s"],
-                "45.4 MB",
+                CardFacts {
+                    speed: Some("3.2 MB/s".into()),
+                    ..facts("Downloading", "45.4 MB")
+                },
             ),
             (
                 card(CardStage::Paused, total, None),
-                vec!["Paused"],
-                "45.4 MB of 168.0 MB",
+                facts("Paused", of_total),
             ),
             (
                 card(CardStage::Installing, total, Some(step)),
-                vec!["Installing", "2/4 - Unpacking"],
-                "45.4 MB of 168.0 MB",
+                CardFacts {
+                    step: Some("2/4 - Unpacking".into()),
+                    ..facts("Installing", of_total)
+                },
             ),
         ] {
             assert_eq!(card.facts_text(&words), facts);
-            assert_eq!(card.amount_text(&words), amount);
             assert_eq!(card.line(&words), "Install · v2");
         }
     }

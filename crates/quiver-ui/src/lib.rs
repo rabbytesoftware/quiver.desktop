@@ -55,6 +55,7 @@ pub use pictures::icon::Icon;
 pub use pictures::icon_name::IconName;
 pub use pictures::measured::measured;
 pub use pictures::photo::Photo;
+pub use progress::bar_numbers::BarNumbers;
 pub use progress::dot_bar::DotBar;
 pub use progress::progress_block::ProgressBlock;
 pub use sidebar::foot::build_readout::BuildReadout;

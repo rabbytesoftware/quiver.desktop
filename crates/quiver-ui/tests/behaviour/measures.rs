@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Bounds, Context, Pixels, TestAppContext, Window};
-use quiver_ui::{Badge, DropLine, GlyphKind, NoticeRow, ProgressBlock};
+use quiver_ui::{Badge, BarNumbers, DotBar, DropLine, GlyphKind, NoticeRow, ProgressBlock};
 
 use crate::open;
 
@@ -49,6 +49,31 @@ fn the_progress_bar_is_as_long_as_what_is_done(cx: &mut TestAppContext) {
         assert_eq!((block.size.width, bar.size.width), (px(width), px(done)));
         assert_eq!(bar.bottom(), block.bottom());
     }
+}
+
+fn bar(width: f32) -> AnyElement {
+    let numbers = BarNumbers {
+        percent: Some("100%".into()),
+        stage: "Downloading".into(),
+        step: Some("2/4 - Unpacking the files".into()),
+        speed: Some("3.4 MB/s".into()),
+        time_left: Some("39 s left".into()),
+        size: Some("47.2 MB of 176.2 MB".into()),
+    };
+    DotBar::new("bar", width, numbers).into_any_element()
+}
+
+#[gpui::test]
+fn the_percentage_is_as_wide_in_a_narrow_bar(cx: &mut TestAppContext) {
+    let selectors = ["bar", "dot-bar-percent"];
+    let [wide, percent] = bounds_of(cx, || bar(900.0), selectors);
+    let [narrow, still] = bounds_of(cx, || bar(200.0), selectors);
+    assert_eq!(
+        [wide, narrow].map(|bar| bar.size.width),
+        [px(900.0), px(200.0)]
+    );
+    assert_eq!(percent.size, still.size);
+    assert!(percent.size.width > px(0.0));
 }
 
 #[gpui::test]

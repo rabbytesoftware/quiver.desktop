@@ -1,10 +1,10 @@
 use gpui::prelude::*;
-use gpui::{div, point, px, BoxShadow, Context, Div, SharedString, Window};
+use gpui::{div, point, px, App, BoxShadow, Context, Div, Window};
 use quiver_state::downloads::{share_of, CardStage, DownloadCard, DropTarget};
 use quiver_state::i18n::format::format_percent;
 use quiver_state::tile::build_tile;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, DotBar, LargeCard, LargeCardFit};
+use quiver_ui::{ActiveQuiver, BarNumbers, DotBar, LargeCard, LargeCardFit};
 
 use super::banner_buttons::banner_button;
 use crate::views::banner_controls::BannerControls;
@@ -36,7 +36,7 @@ pub(in crate::views::downloads) fn current(
         .on_drag_move(over)
         .on_drop(dropped)
         .child(large_card(view, card, window, cx));
-    div().child(large).child(bar(view, card, cx))
+    div().child(large).child(bar(view, card, window, cx))
 }
 
 fn large_card(
@@ -47,7 +47,7 @@ fn large_card(
 ) -> LargeCard {
     let surface = view.banner.read(cx).surface();
     let app = view.app.read(cx);
-    let fit = LargeCardFit::download(content_width_within(WIDEST, app, window));
+    let fit = LargeCardFit::download(width_of(view, window, cx));
     let controls = BannerControls {
         ink: LargeCard::ink(surface.as_ref()),
         height: fit.control_height,
@@ -69,21 +69,34 @@ fn large_card(
         .children(buttons)
 }
 
+fn width_of(
+    view: &DownloadsView,
+    window: &Window,
+    cx: &App,
+) -> f32 {
+    content_width_within(WIDEST, view.app.read(cx), window)
+}
+
 fn bar(
     view: &DownloadsView,
     card: &DownloadCard,
+    window: &Window,
     cx: &Context<DownloadsView>,
 ) -> Div {
     let translator = view.app.read(cx).translator;
     let facts = card.facts_text(&translator);
-    let amount = card.amount_text(&translator);
-    let said = format!("{} · {amount}", facts.join(" · "));
-    let facts = facts.into_iter().map(SharedString::from).collect();
-    let bar = DotBar::new(PROGRESS, facts, amount).paused(card.stage == CardStage::Paused);
-    let bar = match share_of(card.facts.received, card.facts.total) {
-        Some(share) => bar.progress(share, format_percent(f64::from(share))),
-        None => bar,
+    let reported = probe(PROGRESS, Kind::Other, facts.spoken(), true, "");
+    let reached = share_of(card.facts.received, card.facts.total);
+    let numbers = BarNumbers {
+        percent: reached.map(|share| format_percent(f64::from(share)).into()),
+        stage: facts.stage.into(),
+        step: facts.step.map(Into::into),
+        speed: facts.speed.map(Into::into),
+        time_left: facts.time_left.map(Into::into),
+        size: Some(facts.size.into()),
     };
-    let reported = probe(PROGRESS, Kind::Other, said, true, "");
+    let bar = DotBar::new(PROGRESS, width_of(view, window, cx), numbers)
+        .reached(reached)
+        .paused(card.stage == CardStage::Paused);
     div().relative().child(bar).child(reported)
 }

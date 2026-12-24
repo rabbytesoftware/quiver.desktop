@@ -1,28 +1,24 @@
 use std::ops::Range;
 
 use gpui::prelude::*;
-use gpui::{div, px, white, App, Div, ElementId, FontWeight, Hsla, Rgba, SharedString, Window};
-use quiver_theme::FontFamily;
+use gpui::{div, px, white, App, Div, ElementId, Hsla, Rgba, Window};
 
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
 use crate::pictures::dot_pattern::DotPattern;
+use crate::progress::bar_numbers::BarNumbers;
+use crate::progress::numbers_row::NumbersRow;
 use crate::progress::split::Split;
 use crate::progress::sweep::swept;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::ids::child_id;
 use crate::text::tabular::Tabular;
-use crate::text::tracked_text::TrackedText;
 
 const HEIGHT: f32 = 52.0;
 const DOT_PITCH: f32 = 4.0;
 const DOT_WASH: f32 = 0.2;
 const FILLED_DOT_WASH: f32 = 0.34;
 const PADDING: f32 = 16.0;
-const GAP: f32 = 20.0;
-const TEXT: f32 = 13.0;
-const PERCENT_TEXT: f32 = 24.0;
-const PERCENT_TRACKING: f32 = -0.05 * PERCENT_TEXT;
 const PAUSED_SATURATION: f32 = 0.3;
 const PAUSED_BRIGHTNESS: f32 = 0.78;
 const LUMINANCE: [f32; 3] = [0.213, 0.715, 0.072];
@@ -31,36 +27,32 @@ const PACE: Pace = Pace::spring(500);
 #[derive(IntoElement)]
 pub struct DotBar {
     id: ElementId,
+    width: f32,
     fraction: Option<f32>,
-    percent: Option<SharedString>,
-    facts: Vec<SharedString>,
-    size: SharedString,
+    numbers: BarNumbers,
     is_paused: bool,
 }
 
 impl DotBar {
     pub fn new(
         id: impl Into<ElementId>,
-        facts: Vec<SharedString>,
-        size: impl Into<SharedString>,
+        width: f32,
+        numbers: BarNumbers,
     ) -> Self {
         Self {
             id: id.into(),
+            width,
             fraction: None,
-            percent: None,
-            facts,
-            size: size.into(),
+            numbers,
             is_paused: false,
         }
     }
 
-    pub fn progress(
+    pub fn reached(
         mut self,
-        fraction: f32,
-        percent: impl Into<SharedString>,
+        fraction: Option<f32>,
     ) -> Self {
-        self.fraction = Some(fraction);
-        self.percent = Some(percent.into());
+        self.fraction = fraction;
         self
     }
 
@@ -88,29 +80,11 @@ impl DotBar {
         &self,
         ink: Hsla,
     ) -> Div {
-        let percent = self.percent.clone().map(|percent| {
-            TrackedText::new(percent, PERCENT_TEXT, PERCENT_TEXT, PERCENT_TRACKING, ink)
-                .weight(FontWeight::SEMIBOLD)
-                .family(FontFamily::Display.family())
-        });
-        div()
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full()
-            .flex()
-            .items_center()
-            .gap(px(GAP))
-            .px(px(PADDING))
-            .whitespace_nowrap()
-            .tabular_numbers()
-            .text_size(px(TEXT))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(ink)
-            .children(percent)
-            .children(self.facts.iter().cloned())
-            .child(div().flex_1())
-            .child(self.size.clone())
+        layer().px(px(PADDING)).tabular_numbers().child(NumbersRow {
+            numbers: self.numbers.clone(),
+            room: self.width - 2.0 * PADDING,
+            ink,
+        })
     }
 }
 
@@ -138,7 +112,7 @@ impl RenderOnce for DotBar {
             .debug_selector(move || selector)
             .relative()
             .flex_none()
-            .w_full()
+            .w(px(self.width))
             .h(px(HEIGHT))
             .border_b_1()
             .border_color(palette.line)

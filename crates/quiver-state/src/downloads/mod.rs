@@ -28,3 +28,4 @@ pub use job_step::JobStep;
 pub use page::{current_share, downloads_page, DownloadsPage};
 pub use reorder::{drop_card, DropTarget, PendingMove};
 pub use store::DownloadStore;
+pub use words::CardFacts;
