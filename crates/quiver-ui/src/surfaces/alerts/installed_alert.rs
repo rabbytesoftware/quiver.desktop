@@ -44,8 +44,11 @@ pub fn tell_in_alert(
     window: &mut Window,
     cx: &mut App,
 ) -> OpenNotice {
+    let on_sight = |sight, window: &mut Window, cx: &mut App| {
+        window.defer(cx, move |window, cx| on_sight(sight, window, cx));
+    };
     let Some(alert) = cx.try_global::<InstalledAlert>() else {
-        window.defer(cx, |window, cx| on_sight(AlertSight::NotShown, window, cx));
+        on_sight(AlertSight::NotShown, window, cx);
         return OpenNotice::default();
     };
     let alert = alert.0.clone();

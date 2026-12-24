@@ -86,7 +86,7 @@ fn notice() -> AlertNotice {
 
 fn sight(cx: &mut TestAppContext) -> Option<AlertSight> {
     let sight = Rc::new(Cell::new(None));
-    let had = sight.clone();
+    let (had, early) = (sight.clone(), sight.clone());
     let (_, window) = cx.add_window_view(|_, _| Empty);
     window.update(|window, cx| {
         drop(tell_in_alert(
@@ -95,6 +95,7 @@ fn sight(cx: &mut TestAppContext) -> Option<AlertSight> {
             window,
             cx,
         ));
+        assert_eq!(early.get(), None);
     });
     window.run_until_parked();
     sight.get()

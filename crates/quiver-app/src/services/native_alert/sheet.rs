@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use gpui::{App, AsyncWindowContext, Window};
 use quiver_platform::macos::{ask_over, tell_over, HostView, Notice, OpenSheet, Question};
@@ -37,21 +37,21 @@ pub(super) fn tell(
     cx: &mut App,
 ) -> OpenNotice {
     let open = Rc::new(RefCell::new(None));
-    let shown = Rc::clone(&open);
+    let shown = Rc::downgrade(&open);
     let telling = window.spawn(cx, async move |cx| {
         let sight = sight_of(&notice, &shown, cx).await;
         cx.update(|window, cx| on_sight(sight, window, cx)).ok();
     });
     telling.detach();
-    OpenNotice::ended_by(move || drop(open.take()))
+    OpenNotice::ended_by(move || drop(open))
 }
 
 async fn sight_of(
     notice: &AlertNotice,
-    open: &RefCell<Option<OpenSheet>>,
+    open: &Weak<RefCell<Option<OpenSheet>>>,
     cx: &mut AsyncWindowContext,
 ) -> AlertSight {
-    let Some((parent, tone)) = place_of(cx) else {
+    let Some(((parent, tone), place)) = place_of(cx).zip(open.upgrade()) else {
         return AlertSight::NotShown;
     };
     let (reply, seen) = oneshot::channel();
@@ -65,7 +65,8 @@ async fn sight_of(
     if sheet.is_none() {
         return AlertSight::NotShown;
     }
-    open.replace(sheet);
+    place.replace(sheet);
+    drop(place);
     seen.await.ok();
     AlertSight::Seen
 }

@@ -32,6 +32,7 @@ pub fn ask_over(
     show_over(parent, |main| alert_asking(question, main), tone, answer).is_some()
 }
 
+#[must_use]
 pub fn tell_over(
     parent: &HostView,
     notice: &Notice,
