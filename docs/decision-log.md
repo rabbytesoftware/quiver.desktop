@@ -125,10 +125,11 @@ what lies behind the sidebar and the page, and `WindowPaint` paints it:
   0.4 in dark on a see-through window, the greys 233 and 19 on an opaque one.
 - **Auto** paints the ground of the art's tint at the strength Crowbar gives a picked colour at its default, 0.454, and
   solid on Linux. Grey art paints the blank.
-- **Windows** gets a veil below that. macOS tints its glass for light or dark; GPUI's blur on Windows does not, so dark
-  text could stand on a black wallpaper. `Backing::Untinted` names that glass, and its veil is the ground Crowbar assumes
-  for the mode, at 0.60 in light and 0.35 in dark (`crates/quiver-theme/src/gradient/backdrop/veil.rs`). The ink of a
-  Manual theme is solved over the veil with a black and with a white desktop behind it. macOS keeps Crowbar's values.
+- **Windows** gets a veil below that. macOS tints its glass for light or dark; GPUI's blur on Windows does not, so
+  dark text could stand on a black wallpaper. `Backing::Untinted` names that glass, and its veil is the ground Crowbar
+  assumes for the mode, at 0.60 in light and 0.35 in dark (`crates/quiver-theme/src/gradient/backdrop/veil.rs`). The
+  ink of a Manual theme is solved over the veil with a black and with a white desktop behind it. macOS keeps Crowbar's
+  values.
 
 Lowest contrast on Windows over pure black and pure white, in steps of 0.05 (a veil of 1.00 hides the desktop):
 
@@ -142,10 +143,12 @@ Lowest contrast on Windows over pure black and pure white, in steps of 0.05 (a v
 
 - **Muted text at 0.60 and 0.35** got 1.96:1 in light and 2.28:1 in dark with no colour. So on `Backing::Untinted` the
   sidebar's muted text is a mix that takes 90% of its main text. macOS and Linux keep their muted text.
-- **See-through ink.** Text and icons have solid colours, with one exception the board gives: a tab of the mode bar that is
-  not picked is the sidebar's text at 70% (`.modes button`). It is under the 3:1 of an icon in the worst case on Windows.
-  The sidebar's old tab strip has it too until the mode bar takes its place. The clear button of the search field only has
-  a see-through ground on hover (12% of the text, `.cb:hover`); its icon is solid.
+- **See-through ink.** Text and icons on the sidebar have solid colours, with one exception the board gives: a tab of
+  the mode bar that is not picked is the sidebar's text at 70% (`.modes button`). It is under the 3:1 of an icon in
+  the worst case on Windows. The sidebar's old tab strip has it too until the mode bar takes its place. The clear
+  button of the search field only has a see-through ground on hover (12% of the text, `.cb:hover`); its icon is solid.
+  Off the sidebar, what the board fades is faded as much: a running method's step (60%), a tab's count (70%), the
+  symbol of a parent's badge (55%) and the owner's name on drawn art (80%).
 
 Lowest contrast of those, with no colour and in Auto over 24 hues. `quiver-theme`'s tests hold the Windows values,
 rounded down to a tenth:
@@ -160,8 +163,8 @@ rounded down to a tenth:
   378 looks in light and 230 of 378 in dark have main text under 4.5:1 (lowest 3.42 and 2.16).
 - **Manual at 1.00** still leaves 1 look in light (4.47) and 36 in dark (lowest 3.58) under 4.5:1. All blend three
   colours: one ink cannot read on all of them, and the same is true in Crowbar.
-- `quiver-theme`'s tests hold the first two rows for the pair in use, and muted text. The final pair is chosen on a Windows machine with
-  real wallpapers.
+- `quiver-theme`'s tests hold the first two rows for the pair in use, and muted text. The final pair is chosen on a
+  Windows machine with real wallpapers.
 
 ## 2026-12-23 — What GPUI 0.2.2 makes the component kit do
 
@@ -169,11 +172,12 @@ These used to be comments in `quiver-ui`:
 
 - **Layers.** GPUI aborts the process when a deferred element draws another one, and a dropdown inside a dialog is that.
   `surfaces/layers/` hands a nested layer to the one around it, which draws it after its own content.
-- **Dialog width** is in pixels: a percentage width measured a wrapping description as one line and squeezed the footer out.
+- **Dialog width** is in pixels: a percentage width measured a wrapping description as one line and squeezed the
+  footer out.
 - **Scrolled content** is at least as wide as its viewport, so a page with one tile does not shrink its headers.
 - **Letter spacing** does not exist in GPUI. `text/shaped_text.rs` shapes the line and paints every glyph further along.
-- **Text styles** are merged field by field (`style/style_merge.rs`): GPUI's own refinement replaces the whole style, and a
-  caller's size erased a filled button's colour.
+- **Text styles** are merged field by field (`style/style_merge.rs`): GPUI's own refinement replaces the whole style,
+  and a caller's size erased a filled button's colour.
 
 - **Which glass it is** comes from the window as it was made: `system_backing()` says what the system offers, the code
   that opens the window hands `install` what it got, and everything else reads `QuiverTheme::backing`.
@@ -183,30 +187,32 @@ These used to be comments in `quiver-ui`:
 A page names its art (`NamedArt` in `quiver-state`), and `ArtCache` answers with a colour:
 
 - **Opened**: an arrow's own page. It is also what a page that names nothing shows, until the next arrow is opened.
-- **Shown**: the featured arrow in Discover, the app a search is inside of, a collection, the head of the download queue.
+- **Shown**: the featured arrow in Discover, the app a search is inside of, a collection, the head of the download
+  queue.
 - **Nothing**, before any arrow was opened: the board's resting green.
 
-A collection has the colour of its banner's edge, or the hue of its name when it has no banner or could not be read. While it
-is being read the window keeps the colour it has.
+A collection has the colour of its banner's edge, or the hue of its name when it has no banner or could not be read.
+While it is being read the window keeps the colour it has.
 
 An arrow's page reads its art from its own row in the library until its details arrive. A route that names a version
 takes that version's row and no other.
 
 ## 2026-12-23 — Pictures at the pixels they cover
 
-- A drawing is made at most 4096 pixels long, whatever size it says it has. A bitmap may take 128 MiB while it is decoded;
-  one that needs more is not shown.
+- A drawing is made at most 4096 pixels long, whatever size it says it has. A bitmap may take 128 MiB while it is
+  decoded; one that needs more is not shown.
 - A download stops at 32 MiB. The bytes are counted while they arrive, whatever the header says.
-- The pictures drawn for the screen and the files they came from take at most 128 MiB together. Over that, the ones not
-  used for longest go, also while the window is resized. A file that went is downloaded again when its picture is needed at
-  another size.
-- At most 1024 pictures that failed, and sizes only seen in passing, are remembered. The file of a picture that failed is not
-  kept.
+- The pictures drawn for the screen and the files they came from take at most 128 MiB together. Over that, the ones
+  not used for longest go, also while the window is resized. A file that went is downloaded again when its picture is
+  needed at another size.
+- At most 1024 pictures that failed, and sizes only seen in passing, are remembered. The file of a picture that failed
+  is not kept.
 - A picture that could not be read is not asked for on every frame. It is asked for again when another page is opened.
 
 ## 2026-12-23 — The toast
 
-- It comes in as on the board: it fades in and rises 10 pixels in 0.4 s on the board's spring. The board also grows it from
-  96% of its size. GPUI 0.2.2 cannot scale an element, so that part is left out.
-- There is one toast. A new message takes the place of the one shown, without a second entrance, and gets the whole 2.6 s.
+- It comes in as on the board: it fades in and rises 10 pixels in 0.4 s on the board's spring. The board also grows it
+  from 96% of its size. GPUI 0.2.2 cannot scale an element, so that part is left out.
+- There is one toast. A new message takes the place of the one shown, without a second entrance, and gets the whole
+  2.6 s.
 - It is never wider than the window less 20 pixels on each side. A longer message wraps.
