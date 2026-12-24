@@ -114,3 +114,9 @@ Then FINISHED with the hash.
 26 is good at 75f44a7d; a last short review of it runs.
 27. `silent_keychain::a_start_after_a_stop_...` fails now and then, on the base too. Find the reason: name what the test doesn't wait for, or the fault in the code if it is one, and mend it there. No wait on time, no retry, no longer limit. Show it with 200 runs side by side with the rest of its binary. `settings_dialog::...an_extension_not_made_for_the_host_is_installed_anyway` is mended on claude/atlantis-join; leave that one.
 Then FINISHED with the hash.
+
+## 20:18Z
+The last review of 75f44a7d agrees. Two small things in tests, next to 27, in crates/quiver-app/src/views/starting:
+28. removing/tests.rs, the end of `a_row_at_rest_again_is_asked_about_before_core_has_answered` (283-294): the last assertion can't fail, because the record ended before `released.notify_one()`, and `answered.recv()` is met by any notify of the app. Answer the open question with Go so that a second record exists, let the first answer go, and assert that the second record still stands.
+29. removal_end.rs:15 with removing.rs:200: no test reaches `RemovalEnd::Dropped`. A test of `RemovalEnd::of` for its three outcomes, beside the file.
+Then FINISHED with the hash.
