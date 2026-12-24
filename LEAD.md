@@ -6,3 +6,7 @@ At 93f7d8f9 two folders hold more than 15 source files (`cargo xtask check-layou
 - `crates/quiver-ui/src/tiles/`: 19 (15 before the flight; new: art_look.rs, drawn_look.rs, drawn_mark.rs, flying_art.rs).
 - `crates/quiver-app/src/model/`: 16 (13 before; new: card_flight.rs, opened_card.rs, visit.rs).
 Right: at most 15 in each, by grouping into folders named after what they provide (for example the flight's picture and looks under tiles/, the opened card and visit under model/).
+
+## 17:15Z
+From the review of 094a1d5c, one thing to mend: crates/quiver-app/src/views/collection/following.rs:38-49, set_followed: three closures inside each other (app.update, spawn_action, page.update), so the body and the guard at 41-43 sit on the third level. Give the answer a function of its own, for example with the WeakEntity of the page, the FollowAsked, the answer, the model and the context; the closure of spawn_action only calls it. Two small ones along the way: follow_asked.rs gets tests of its own beside it, and starts/tests/mod.rs:114 backup() no longer notices when a custom method begins to ask for consent; one test keeps noticing it.
+On the flight at 93f7d8f9: tiles/flying_art.rs changes the size of the ghost and of the letters on every frame for art without a banner, which draws large glyphs anew on the window's thread each time. Scale what is drawn once, or let the letters fade instead. And say in STATUS.md what happens with the card's badge and its progress bar during the flight: they must not jump back in at the landing.
