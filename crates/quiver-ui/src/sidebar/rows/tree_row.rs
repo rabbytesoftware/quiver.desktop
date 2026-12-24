@@ -8,6 +8,7 @@ use quiver_theme::{FontFamily, Radius};
 use crate::sidebar::rows::drop_line::DropLine;
 use crate::sidebar::rows::row_look::{hover_wash, RowLook};
 use crate::style::active_quiver::ActiveQuiver;
+use crate::style::cut_short::CutShort;
 use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
@@ -26,7 +27,7 @@ const NOTE_TEXT: f32 = 10.5;
 const NOTE_LINE: f32 = 13.0;
 const LIT: f32 = 1.0;
 const DIMMED: f32 = 0.5;
-const DRAGGED: f32 = 0.4;
+pub(crate) const DRAGGED: f32 = 0.4;
 const CARRIED_WIDTH: f32 = 236.0;
 
 #[derive(IntoElement)]
@@ -41,7 +42,7 @@ pub struct TreeRow {
     trailing: Vec<AnyElement>,
     is_dimmed: bool,
     is_dragged: bool,
-    is_marked: bool,
+    line: Option<DropLine>,
     is_still: bool,
     focus: Option<FocusHandle>,
 }
@@ -67,7 +68,7 @@ impl TreeRow {
             trailing: Vec::new(),
             is_dimmed: false,
             is_dragged: false,
-            is_marked: false,
+            line: None,
             is_still: false,
             focus: None,
         }
@@ -125,7 +126,19 @@ impl TreeRow {
         mut self,
         is_marked: bool,
     ) -> Self {
-        self.is_marked = is_marked;
+        if is_marked {
+            self.line = Some(DropLine::above_a_row());
+        }
+        self
+    }
+
+    pub fn marked_below(
+        mut self,
+        is_marked: bool,
+    ) -> Self {
+        if is_marked {
+            self.line = Some(DropLine::below_a_row());
+        }
         self
     }
 
@@ -230,7 +243,7 @@ impl RenderOnce for TreeRow {
             .child(label(self.title, self.note, look.note_ink(&palette)).opacity(opacity))
             .children(self.mark)
             .when(shows_trailing, |row| row.child(cluster(self.trailing)))
-            .when(self.is_marked, |row| row.child(DropLine::above_a_row()))
+            .children(self.line)
             .children(ring);
         look.dress(row, &palette)
             .when(self.is_dragged, |row| row.opacity(DRAGGED))
@@ -254,7 +267,7 @@ fn label(
 ) -> Div {
     let note = note.map(|note| {
         div()
-            .truncate()
+            .cut_short()
             .font_family(FontFamily::Mono.family())
             .font_weight(FontWeight::NORMAL)
             .text_size(px(NOTE_TEXT))
@@ -267,7 +280,7 @@ fn label(
         .flex_col()
         .flex_1()
         .min_w_0()
-        .child(div().truncate().line_height(px(LINE)).child(title))
+        .child(div().cut_short().line_height(px(LINE)).child(title))
         .children(note)
 }
 

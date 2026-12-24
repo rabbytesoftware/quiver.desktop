@@ -18,6 +18,7 @@ pub mod placement;
 mod platform_key;
 pub mod presence;
 mod private_file;
+mod question;
 pub mod secrets;
 pub mod settings;
 mod tone;
@@ -33,6 +34,7 @@ pub use page_speaker::PageSpeaker;
 pub use paths::{AppPaths, PathEnv, APP_IDENTIFIER};
 pub use platform_key::{go_platform, platform_key};
 pub use private_file::keep_private;
+pub use question::Question;
 pub use secrets::{
     arrow_secret_account, KeyringStore, MemorySecretStore, SecretStore, KEYRING_SERVICE,
 };

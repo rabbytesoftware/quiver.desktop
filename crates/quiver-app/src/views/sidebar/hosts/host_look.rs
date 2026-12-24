@@ -1,7 +1,7 @@
 use quiver_state::domain::{ConnectionKind, ConnectionStatus};
 use quiver_ui::{HostStatus, IconName};
 
-pub(super) fn icon_of(kind: ConnectionKind) -> IconName {
+pub(in crate::views) fn icon_of(kind: ConnectionKind) -> IconName {
     match kind {
         ConnectionKind::Local => IconName::Desktop,
         ConnectionKind::Remote => IconName::Cloud,

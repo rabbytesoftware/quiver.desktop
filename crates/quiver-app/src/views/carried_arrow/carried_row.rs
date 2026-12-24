@@ -1,12 +1,15 @@
 use gpui::prelude::*;
-use gpui::{Context, Window};
-use quiver_ui::{RowLook, TreeRow};
+use gpui::{Context, Pixels, Point, Window};
+use quiver_ui::TreeRow;
 
-use super::CarriedArrow;
+use super::{in_hand, CarriedArrow};
 
 const ROW: &str = "carried-arrow";
 
-pub struct CarriedRow(pub(super) CarriedArrow);
+pub struct CarriedRow {
+    pub(super) arrow: CarriedArrow,
+    pub(super) grabbed_at: Point<Pixels>,
+}
 
 impl Render for CarriedRow {
     fn render(
@@ -14,6 +17,8 @@ impl Render for CarriedRow {
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> impl IntoElement {
-        TreeRow::new(ROW, self.0.icon.clone(), self.0.name.clone()).look(RowLook::Carried)
+        let arrow = &self.arrow;
+        let row = TreeRow::new(ROW, arrow.icon.clone(), arrow.name.clone());
+        in_hand(row, self.grabbed_at)
     }
 }

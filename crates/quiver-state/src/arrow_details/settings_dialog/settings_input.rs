@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use crate::arrow_details::removal::Removal;
 use crate::arrow_details::tries::Tries;
 use crate::domain::{ArrowDetail, ArrowEntry, Usage};
 use crate::downloads::HostDownloads;
@@ -13,4 +14,6 @@ pub struct SettingsInput<'a> {
     pub tries: &'a Tries,
     pub dependents: &'a BTreeMap<String, Vec<String>>,
     pub has_allowed: bool,
+    pub is_leaving: bool,
+    pub removals: &'a BTreeMap<String, Removal>,
 }

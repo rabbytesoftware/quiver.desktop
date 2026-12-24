@@ -2,5 +2,6 @@
 pub enum Socket {
     Answers,
     Refuses,
+    Busy,
     Silent,
 }

@@ -196,6 +196,8 @@ fn lines(
         tries,
         dependents: &dependents,
         has_allowed: false,
+        is_leaving: false,
+        removals: &BTreeMap::new(),
     };
     SettingsModel::of(&input, &Translator::default()).extensions
 }
@@ -360,6 +362,8 @@ fn the_stored_size_shows_until_the_fresh_one_is_read() {
             tries: &Tries::default(),
             dependents: &BTreeMap::new(),
             has_allowed: false,
+            is_leaving: false,
+            removals: &BTreeMap::new(),
         };
         let model = SettingsModel::of(&input, &Translator::default());
         let size = model.info.iter().find(|line| line.label == keys::SIZE);
@@ -435,4 +439,32 @@ fn a_switch_says_what_becomes_what_and_warns_of_older_data() {
             ..same
         }
     );
+}
+
+#[test]
+fn nothing_that_is_being_removed_offers_its_removal() {
+    let theme = theme(S::Ready);
+    let detail = game(S::Ready);
+    let entries = [entry(GAME, "Game", S::Ready), theme.clone()];
+    for (removal, state) in [
+        (Removal::Uninstall, Some(arrow::STATE_UNINSTALLING)),
+        (Removal::RemoveFromLibrary, None),
+    ] {
+        let input = SettingsInput {
+            host: HOST,
+            detail: &detail,
+            fresh_usage: None,
+            entries: &entries,
+            downloads: &HostDownloads::default(),
+            tries: &Tries::default(),
+            dependents: &BTreeMap::new(),
+            has_allowed: false,
+            is_leaving: true,
+            removals: &BTreeMap::from([(theme.namespace.clone(), removal)]),
+        };
+        let model = SettingsModel::of(&input, &Translator::default());
+        assert_eq!(model.management, []);
+        let line = &model.extensions[0];
+        assert_eq!((line.uninstall, line.state), (None, state));
+    }
 }

@@ -25,6 +25,8 @@ const TEXT: f32 = 13.0;
 const PAGE_HEIGHT: f32 = 30.0;
 const PAGE_CORNER: f32 = 9.0;
 const PAGE_TEXT: f32 = 12.5;
+const ICON: f32 = 16.0;
+const PAGE_ICON: f32 = 12.0;
 const WASH: f32 = 0.07;
 const CLEAR_ICON: f32 = 12.0;
 const CLEAR_PADDING: f32 = 6.0;
@@ -39,6 +41,7 @@ pub struct SearchInput {
     path: Vec<PathPart>,
     is_on_page: bool,
     is_tall: bool,
+    still_hint: Option<SharedString>,
     field_probe: Option<SharedString>,
     clear_probe: Option<SharedString>,
     on_clear: Option<ActFn>,
@@ -57,6 +60,7 @@ impl SearchInput {
             path: Vec::new(),
             is_on_page: false,
             is_tall: false,
+            still_hint: None,
             field_probe: None,
             clear_probe: None,
             on_clear: None,
@@ -113,6 +117,14 @@ impl SearchInput {
 
     pub fn tall(mut self) -> Self {
         self.is_tall = true;
+        self
+    }
+
+    pub fn still(
+        mut self,
+        hint: Option<SharedString>,
+    ) -> Self {
+        self.still_hint = hint;
         self
     }
 
@@ -174,28 +186,31 @@ impl RenderOnce for SearchInput {
             .field_probe
             .map(|id| probe(id, Kind::Input, "Search", true, seen(&value, is_focused)));
         let is_low = self.is_on_page && !self.is_tall;
-        let [height, corner, text] = match is_low {
-            true => [PAGE_HEIGHT, PAGE_CORNER, PAGE_TEXT],
-            false => [HEIGHT, Radius::FIELD, TEXT],
+        let [height, corner, text, icon] = match is_low {
+            true => [PAGE_HEIGHT, PAGE_CORNER, PAGE_TEXT, PAGE_ICON],
+            false => [HEIGHT, Radius::FIELD, TEXT, ICON],
         };
         let (ink, quiet) = match self.is_on_page {
             true => (palette.foreground, palette.muted_foreground),
             false => (palette.sidebar_foreground, palette.sidebar_muted_foreground),
         };
+        let hint = self.still_hint.map(|hint| {
+            let hint = div().text_color(quiet).child(hint);
+            hint.into_any_element()
+        });
         let editor = Editor::new(&self.state)
             .appearance(false)
             .bordered(false)
             .focus_bordered(false)
             .px_0()
             .text_size(px(text));
+        let words = hint.unwrap_or_else(|| editor.into_any_element());
         let selector = self.id.to_string();
         one_line(div().id(self.id))
             .debug_selector(move || selector)
             .when_some(leave, |field, leave| {
                 field.capture_action(move |_: &Backspace, window, cx| {
-                    if edited.read(cx).value().is_empty() {
-                        leave(window, cx);
-                    }
+                    leave_when_empty(&edited, &leave, window, cx);
                 })
             })
             .when_some(self.on_escape, |field, escape| {
@@ -214,11 +229,22 @@ impl RenderOnce for SearchInput {
             .text_color(ink)
             .text_size(px(text))
             .font_weight(FontWeight::MEDIUM)
-            .child(Icon::new(IconName::MagnifyingGlass).color(quiet))
+            .child(Icon::new(IconName::MagnifyingGlass).size(icon).color(quiet))
             .children(self.path)
-            .child(div().flex_1().min_w_0().child(editor))
+            .child(div().flex_1().min_w_0().child(words))
             .children(clear)
             .children(field_probe)
+    }
+}
+
+fn leave_when_empty(
+    edited: &Entity<InputState>,
+    leave: &ActFn,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if edited.read(cx).value().is_empty() {
+        leave(window, cx);
     }
 }
 

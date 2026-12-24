@@ -4,7 +4,7 @@ use gpui::{App, Application, Entity};
 use quiver_state::theme::ThemeMode;
 
 use crate::arrow_windows::{host_arrows, OwnWindows, OwnWindowsDeps};
-use crate::demo::route;
+use crate::demo::{put_into_folder, route};
 use crate::model::AppModel;
 use crate::services::native_alert::NativeAlert;
 use crate::services::system_menu::NativeMenu;
@@ -91,6 +91,12 @@ fn wear_environment(model: &mut AppModel) {
     if let Some(scheme) = route::scheme_from_environment() {
         model.theme.choice.mode = ThemeMode::Manual;
         model.theme.choice.manual.scheme = scheme;
+    }
+    if route::asks_for_first_launch() {
+        model.begin_first_launch();
+    }
+    if let Some(name) = route::folder_from_environment() {
+        put_into_folder(model, &name);
     }
     let Some((side, width)) = route::sidebar_from_environment() else {
         return;

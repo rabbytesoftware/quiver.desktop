@@ -73,6 +73,7 @@ impl AppShell {
             cx.listener(Self::take_grip),
             cx.listener(Self::resize_by_key),
         )
+        .still(!self.app.read(cx).first_launch.is_over())
     }
 
     fn page_touched(

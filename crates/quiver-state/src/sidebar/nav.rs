@@ -1,8 +1,4 @@
-mod mode_labels;
-
 use crate::i18n::{en::nav, Key};
-
-pub use mode_labels::ModeLabels;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mode {
@@ -47,6 +43,7 @@ mod tests {
             ("/downloads", Some(Mode::Downloads)),
             ("/recommended", None),
             ("/collections", None),
+            ("/collections/github.com/a/b", None),
             ("/search", None),
             ("/settings", None),
             ("/arrow/github.com/a/b", None),

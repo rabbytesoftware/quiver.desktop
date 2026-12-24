@@ -1,21 +1,31 @@
-use gpui::{App, Entity, WeakEntity};
-use quiver_ui::OpenQuestion;
+use std::cell::RefCell;
+use std::rc::Rc;
 
-use super::{close, RemovalDialog};
+use gpui::{App, Entity};
+
+use super::{close, AskedQuestion};
 use crate::model::AppModel;
 
-#[derive(Clone)]
-pub enum AskedRemoval {
-    Alert(OpenQuestion),
-    Dialog(WeakEntity<RemovalDialog>),
+#[derive(Clone, Default)]
+pub struct AskedRemoval {
+    question: Rc<RefCell<AskedQuestion>>,
 }
 
 impl AskedRemoval {
     pub fn is_open(&self) -> bool {
-        match self {
-            Self::Alert(question) => question.is_open(),
-            Self::Dialog(dialog) => dialog.upgrade().is_some(),
+        match &*self.question.borrow() {
+            AskedQuestion::Waiting => true,
+            AskedQuestion::Alert(question) => question.is_open(),
+            AskedQuestion::Dialog(dialog) => dialog.upgrade().is_some(),
+            AskedQuestion::Over => false,
         }
+    }
+
+    pub(super) fn turn_to(
+        &self,
+        question: AskedQuestion,
+    ) {
+        self.question.replace(question);
     }
 
     pub fn withdraw(
@@ -23,10 +33,10 @@ impl AskedRemoval {
         app: &Entity<AppModel>,
         cx: &mut App,
     ) {
-        match self {
-            Self::Alert(question) => question.withdraw(cx),
-            Self::Dialog(dialog) if dialog.upgrade().is_some() => close(app, cx),
-            Self::Dialog(_) => {}
+        match self.question.replace(AskedQuestion::Over) {
+            AskedQuestion::Alert(question) => question.withdraw(cx),
+            AskedQuestion::Dialog(dialog) if dialog.upgrade().is_some() => close(app, cx),
+            AskedQuestion::Waiting | AskedQuestion::Dialog(_) | AskedQuestion::Over => {}
         }
     }
 }

@@ -54,10 +54,28 @@ impl Shown {
         }
     }
 
+    fn of_first_launch(model: &AppModel) -> Self {
+        let (now, status) = (model.first_launch, ConnectionStatus::Ready);
+        let detail = now.detail(&model.translator);
+        let page = ArrowPage {
+            row: now.action_row(&model.translator),
+            ..page_of(&detail, status, model)
+        };
+        Self {
+            status,
+            page: Some(Rc::new(page)),
+            detail: Some(Rc::new(detail)),
+            failure: None,
+        }
+    }
+
     pub(super) fn of(
         read: &ReadArrow,
         model: &AppModel,
     ) -> Self {
+        if !model.first_launch.is_over() {
+            return Self::of_first_launch(model);
+        }
         let services = &model.services;
         let status = services.status.status();
         let is_of_the_host = read.host == services.host.id();

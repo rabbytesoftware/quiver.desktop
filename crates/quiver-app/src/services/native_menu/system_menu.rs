@@ -58,7 +58,9 @@ fn add(
     line: &MenuLine,
 ) -> Vec<MenuId> {
     match line {
-        MenuLine::Heading(label) => append(menu, &MenuItem::new(shown(label), false, None)),
+        MenuLine::Heading(label) | MenuLine::Off(label) => {
+            append(menu, &MenuItem::new(shown(label), false, None))
+        }
         MenuLine::Item(label) => append(menu, &MenuItem::new(shown(label), true, None)),
         MenuLine::Checked(label) => {
             append(menu, &CheckMenuItem::new(shown(label), true, true, None))

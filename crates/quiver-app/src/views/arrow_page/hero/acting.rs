@@ -1,8 +1,10 @@
-use gpui::App;
+use gpui::{App, Context};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::StartRequest;
 use quiver_state::arrow_details::version::arrow_to_start;
+use quiver_state::first_launch::InstallFrom;
 
+use crate::model::AppModel;
 use crate::views::arrow_page::ArrowPageView;
 use crate::views::starting::{self, AskedFrom};
 
@@ -12,6 +14,12 @@ impl ArrowPageView {
         action: Action,
         cx: &mut App,
     ) {
+        if !self.app.read(cx).first_launch.is_over() {
+            let install = |app: &mut AppModel, cx: &mut Context<AppModel>| {
+                app.install_quiver(InstallFrom::Page, cx);
+            };
+            return self.app.update(cx, install);
+        }
         let arrow = self.arrow.read(cx);
         let Some(detail) = arrow.detail() else {
             return;

@@ -173,6 +173,7 @@ fn looks(cx: &Context<Gallery>) -> AnyElement {
         )
         .child(TreeRow::new("g-row-dragged", arrow_icon(), "Dragged").dragged(true))
         .child(TreeRow::new("g-row-marked", arrow_icon(), "Marked above").marked_above(true))
+        .child(TreeRow::new("g-row-marked-below", arrow_icon(), "Marked below").marked_below(true))
         .into_any_element()
 }
 

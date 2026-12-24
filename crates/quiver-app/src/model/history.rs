@@ -9,8 +9,14 @@ pub struct History {
 
 impl Default for History {
     fn default() -> Self {
+        Self::from(Route::Home)
+    }
+}
+
+impl From<Route> for History {
+    fn from(route: Route) -> Self {
         Self {
-            entries: vec![Route::Home.into()],
+            entries: vec![route.into()],
             index: 0,
         }
     }

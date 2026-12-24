@@ -43,7 +43,7 @@ pub struct SettingsDialog {
     arrow: Entity<ShownArrow>,
     host: String,
     asked: SettingsSection,
-    asked_removal: Option<AskedRemoval>,
+    asked_removals: Vec<AskedRemoval>,
     usage: Option<Usage>,
     dependents: Dependents,
     model: Rc<SettingsModel>,
@@ -113,7 +113,7 @@ impl SettingsDialog {
             arrow,
             host,
             asked: SettingsSection::General,
-            asked_removal: None,
+            asked_removals: Vec::new(),
             usage: None,
             dependents: Dependents::default(),
             model: Rc::default(),
@@ -148,6 +148,9 @@ impl SettingsDialog {
         let Some(detail) = arrow.detail() else {
             return SettingsModel::default();
         };
+        let row = services.arrows.row_of_card(&detail.namespace);
+        let listed = row.as_ref().map_or(&detail.namespace, |row| &row.namespace);
+        let removals = services.arrows.removals_under_way();
         let input = SettingsInput {
             host: &self.host,
             detail,
@@ -156,6 +159,8 @@ impl SettingsDialog {
             downloads: &services.downloads.of(&self.host),
             tries: services.starts.tries(),
             dependents: self.dependents.read(),
+            is_leaving: removals.contains_key(listed),
+            removals: &removals,
             has_allowed: services.saved.has_allowed(&self.host, &detail.namespace),
         };
         SettingsModel::of(&input, &model.translator)
@@ -193,7 +198,7 @@ impl SettingsDialog {
         cx: &mut Context<Self>,
     ) {
         let app = self.arrow.read(cx).app().clone();
-        if let Some(asked) = self.asked_removal.take() {
+        for asked in self.asked_removals.drain(..) {
             asked.withdraw(&app, cx);
         }
         self.variables

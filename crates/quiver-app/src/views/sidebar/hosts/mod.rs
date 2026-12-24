@@ -15,6 +15,7 @@ use gpui::{Context, FocusHandle, Task, Window};
 use quiver_state::sidebar::{CrossingSlide, HostSwipe, OverviewPull};
 
 pub(super) use self::host_button::host_button;
+pub(in crate::views) use self::host_look::icon_of;
 pub(super) use self::panes::panes;
 pub use self::rail::HostsRail;
 pub(super) use self::wheel::wheel_listener;
@@ -33,6 +34,7 @@ pub(super) struct Hosts {
     wheel_rest: Option<Task<()>>,
     sliding: Option<Task<()>>,
     button: FocusHandle,
+    current: FocusHandle,
 }
 
 impl Hosts {
@@ -48,13 +50,21 @@ impl Hosts {
             wheel_rest: None,
             sliding: None,
             button: cx.focus_handle().tab_stop(true),
+            current: cx.focus_handle().tab_stop(true),
         }
+    }
+
+    pub(super) fn is_reached_by_key(
+        &self,
+        window: &Window,
+    ) -> bool {
+        self.current.is_focused(window)
     }
 
     pub(super) fn has_keyboard(
         &self,
         window: &Window,
     ) -> bool {
-        self.button.is_focused(window)
+        self.button.is_focused(window) || self.current.is_focused(window)
     }
 }

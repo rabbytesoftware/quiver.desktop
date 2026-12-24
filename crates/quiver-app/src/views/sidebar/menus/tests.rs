@@ -20,7 +20,7 @@ use crate::views::starting::testing::{GAME, STOP_GAME};
 
 const ANOTHER_HOST: &str = "lab";
 const ROW_BORDER: f32 = 1.0;
-const PRESSES_TO_THE_FIRST_ROW: usize = 5;
+const PRESSES_TO_THE_FIRST_ROW: usize = 6;
 const GAME_DETAIL: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
 
 fn under(row: Option<Bounds<Pixels>>) -> MenuPlace {

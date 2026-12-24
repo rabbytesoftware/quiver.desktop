@@ -86,7 +86,7 @@ fn id_on(
     format!("{screen}.tile.{}", card.namespace)
 }
 
-fn face_of(
+pub fn face_of(
     screen: &str,
     card: &TileInput,
     width: f32,

@@ -1,9 +1,15 @@
+use std::time::Duration;
+
 use super::*;
+use crate::arrow_details::removal::Removal;
 use crate::core_api::fake_examples::ARROW_UPSERTED;
+use crate::core_api::ApiResult;
+use crate::domain::LOCAL_CONNECTION_ID;
 use crate::library::tree::fixtures::{counted, folder, tree};
 use crate::library::tree::{LibraryTree, TreeNode};
 use crate::store::CatalogStatus;
 
+const LONGEST_WAIT: Duration = Duration::from_secs(10);
 const REMOTE: &str = "remote-1";
 const CROWBAR: &str = "github.com/char2cs/crowbar@stable";
 const CROWBAR_NIGHTLY: &str = "github.com/char2cs/crowbar@nightly";
@@ -51,6 +57,70 @@ async fn a_complete_read_fills_the_library_of_the_host_it_came_from() {
     let rig = rig();
     let _l = rig.ready().await;
     wait_library(&rig, &tree(vec![TreeNode::arrow("a@v1")])).await;
+}
+
+async fn wait_answered(rig: &Rig) -> u64 {
+    let answered = rig.wait_arrows(|arrows| {
+        arrows.read_answered_by(LOCAL_CONNECTION_ID) == Some(arrows.reads_begun())
+    });
+    let answered = tokio::time::timeout(LONGEST_WAIT, answered).await;
+    assert_eq!(answered, Ok(()), "a read was never answered");
+    rig.arrows.reads_begun()
+}
+
+#[tokio::test]
+async fn a_read_is_begun_before_it_asks_and_answered_when_it_is_listed() {
+    let rig = rig();
+    let _l = rig.ready().await;
+    let before = wait_answered(&rig).await;
+    let (tell, mut asked) = mpsc::unbounded_channel();
+    let arrows = rig.arrows.clone();
+    rig.api.route_fn(Method::Get, LIST, move |_| {
+        let answered = arrows.read_answered_by(LOCAL_CONNECTION_ID);
+        tell.send((arrows.reads_begun(), answered)).unwrap();
+        async {
+            let data = Some(example_library("v1"));
+            Ok(ApiResult { status: 200, data })
+        }
+    });
+    rig.arrows.refresh_catalog();
+    assert_eq!(asked.recv().await, Some((before + 1, Some(before))));
+    assert_eq!(wait_answered(&rig).await, before + 1);
+}
+
+#[tokio::test]
+async fn a_read_that_failed_answers_nothing() {
+    let rig = rig();
+    let _l = rig.ready().await;
+    let before = wait_answered(&rig).await;
+    rig.api.route_error(Method::Get, LIST, 500, "boom");
+    rig.arrows.refresh_catalog();
+    rig.wait_arrows(|arrows| arrows.catalog() == CatalogStatus::Error)
+        .await;
+    let answered = rig.arrows.read_answered_by(LOCAL_CONNECTION_ID);
+    assert_eq!(
+        (rig.arrows.reads_begun(), answered),
+        (before + 1, Some(before))
+    );
+}
+
+#[tokio::test]
+async fn a_removal_the_row_never_tells_of_ends_with_the_next_read_well_or_not() {
+    for is_answered in [true, false] {
+        let rig = rig();
+        let _l = rig.ready().await;
+        wait_answered(&rig).await;
+        let begun = rig.arrows.begin_removal("a@v1", Removal::RemoveFromLibrary);
+        rig.arrows.removal_accepted(begun.unwrap());
+        if !is_answered {
+            rig.api.route_error(Method::Get, LIST, 500, "boom");
+        }
+        rig.arrows.refresh_catalog();
+        let ended = rig.wait_arrows(|arrows| !arrows.is_being_removed("a@v1"));
+        let ended = tokio::time::timeout(LONGEST_WAIT, ended).await;
+        assert_eq!(ended, Ok(()), "the removal never ended");
+        assert!(rig.arrows.entry("a@v1").is_some());
+    }
 }
 
 #[tokio::test]

@@ -10,6 +10,7 @@ pub(in crate::local::sidecar) enum Reply {
     Good,
     Bad,
     Refused,
+    Busy,
     Silent,
 }
 
@@ -38,17 +39,17 @@ impl Reply {
     pub fn of_error(error: &Error) -> Self {
         match error {
             Error::Connect(_) => Self::Refused,
-            Error::Busy(_) => Self::Silent,
+            Error::Busy(_) => Self::Busy,
             _ => Self::Bad,
         }
     }
 
-    pub fn unless_silent(
+    pub fn heard_or(
         self,
         before: Self,
     ) -> Self {
         match self {
-            Self::Silent => before,
+            Self::Busy | Self::Silent => before,
             heard => heard,
         }
     }
@@ -59,10 +60,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_socket_that_is_held_by_somebody_is_silent_and_not_refused() {
+    fn a_socket_that_is_held_by_somebody_is_busy_and_not_refused() {
         for (error, reply) in [
             (Error::Connect("gone".into()), Reply::Refused),
-            (Error::Busy("held".into()), Reply::Silent),
+            (Error::Busy("held".into()), Reply::Busy),
             (Error::Protocol("cut".into()), Reply::Bad),
         ] {
             assert_eq!(Reply::of_error(&error), reply, "{error:?}");
@@ -70,9 +71,10 @@ mod tests {
     }
 
     #[test]
-    fn silence_does_not_undo_what_was_heard_before() {
-        assert_eq!(Reply::Silent.unless_silent(Reply::Bad), Reply::Bad);
-        assert_eq!(Reply::Good.unless_silent(Reply::Bad), Reply::Good);
-        assert_eq!(Reply::Silent.unless_silent(Reply::Silent), Reply::Silent);
+    fn nobody_there_does_not_undo_what_was_heard_before() {
+        assert_eq!(Reply::Silent.heard_or(Reply::Bad), Reply::Bad);
+        assert_eq!(Reply::Busy.heard_or(Reply::Bad), Reply::Bad);
+        assert_eq!(Reply::Good.heard_or(Reply::Bad), Reply::Good);
+        assert_eq!(Reply::Silent.heard_or(Reply::Silent), Reply::Silent);
     }
 }

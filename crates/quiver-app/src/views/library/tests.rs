@@ -1,8 +1,8 @@
 use gpui::TestAppContext;
 
 use super::*;
-use crate::demo::apply_scenario;
 use crate::demo::testing::fill_library;
+use crate::demo::{apply_scenario, Scenario};
 use crate::views::showing::{app_of_the_boards, click, is_shown, point_at, show};
 
 const RUNNING: &str = "library.tile.github.com/rabbyte/minecraft";
@@ -37,7 +37,7 @@ async fn only_the_cards_of_the_chosen_chip_are_shown(cx: &mut TestAppContext) {
 #[gpui::test]
 async fn an_empty_library_leads_to_the_search(cx: &mut TestAppContext) {
     let app = app_of_the_boards(cx).await;
-    app.read_with(cx, |app, _| apply_scenario(app, "empty"));
+    app.read_with(cx, |app, _| apply_scenario(app, Scenario::Empty));
     let shown = app.clone();
     let (_, window) = show(cx, |cx| LibraryView::new(shown, cx));
     click(window, "library.empty.search");
@@ -49,7 +49,7 @@ async fn an_empty_library_leads_to_the_search(cx: &mut TestAppContext) {
 #[gpui::test]
 async fn a_long_library_builds_only_the_cards_near_the_window(cx: &mut TestAppContext) {
     let app = app_of_the_boards(cx).await;
-    app.read_with(cx, |app, _| apply_scenario(app, "extreme"));
+    app.read_with(cx, |app, _| apply_scenario(app, Scenario::Extreme));
     let (_, window) = show(cx, |cx| LibraryView::new(app, cx));
     let card = |number: usize| format!("library.tile.github.com/generated/arrow-{number:05}");
     let seen = [0, 199].map(|number| is_shown(window, &card(number)));

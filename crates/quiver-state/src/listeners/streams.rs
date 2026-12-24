@@ -190,6 +190,7 @@ impl Inner {
         }
         self.turn.fetch_add(1, Ordering::SeqCst);
         let problem = self.deps.backend.problem();
+        self.deps.arrows.forget_removals();
         self.deps.status.set_problem(problem);
         self.deps.status.set_status(status);
         if status == ConnectionStatus::Starting {

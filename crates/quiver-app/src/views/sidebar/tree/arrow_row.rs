@@ -2,6 +2,7 @@ use gpui::prelude::*;
 use gpui::{AnyElement, Context, SharedString};
 use quiver_state::i18n::en::sidebar as keys;
 use quiver_state::i18n::Params;
+use quiver_state::library::placement::Dragged;
 use quiver_state::namespace::bare_namespace;
 use quiver_state::sidebar::ArrowRow;
 use quiver_ui::inspect::{probe, Kind};
@@ -37,7 +38,15 @@ pub(super) fn arrow_rows(
         arrow.extensions.len(),
         extensions,
     );
-    vec![row, fold.into_any_element()]
+    let fold = match drawn.is_still {
+        true => fold.into_any_element(),
+        false => {
+            let holder = Dragged::Arrow(arrow.entry.namespace.clone());
+            let drag = &drawn.sidebar.drag;
+            drag.on_fold(fold, &holder).into_any_element()
+        }
+    };
+    vec![row, fold]
 }
 
 fn arrow_row(
@@ -86,6 +95,13 @@ fn arrow_row(
             true,
             state,
         ));
+    let row = match drawn.is_still {
+        true => row,
+        false => {
+            let row = sidebar.carry_arrow(row, arrow, picture(entry), cx);
+            sidebar.drag.on_arrow(row, arrow)
+        }
+    };
     match arrow.extensions.is_empty() {
         true => row,
         false => row.trailing(caret(sidebar, arrow, cx)),

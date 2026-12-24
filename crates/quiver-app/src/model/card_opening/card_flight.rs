@@ -47,6 +47,9 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) {
         let page = card.page();
+        if !self.is_open_to(&page) {
+            return;
+        }
         self.turn_overview(arrival_at(&page), cx);
         if *self.route() == page {
             return;

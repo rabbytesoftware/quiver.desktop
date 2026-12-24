@@ -1,11 +1,13 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use gpui::{AnyView, App, AppContext, Context, Entity, SharedString};
+use gpui::{AnyView, App, AppContext, Context, Entity, SharedString, Task};
 use quiver_state::arrow_app::ArrowWindowsState;
 use quiver_state::console::CoreVersions;
 use quiver_state::domain::Home;
+use quiver_state::first_launch::{CardPointer, FirstLaunch};
 use quiver_state::i18n::{Key, Locale, Translator};
+use quiver_state::library::placement::AwaitedLandings;
 use quiver_state::observable::Store;
 use quiver_state::queries::Query;
 use quiver_state::settings::preferences::{load_remote_control, load_show_self_components};
@@ -15,6 +17,7 @@ use quiver_state::sidebar::{HostCrossing, Overview, OverviewEvent};
 use quiver_state::theme::NamedArt;
 use quiver_ui::{Flight, ToastKind};
 use tokio::runtime::Handle;
+use tokio::sync::Semaphore;
 
 use super::app_handle::AppHandle;
 use super::arrow_opening::AskedDialog;
@@ -23,9 +26,11 @@ use super::history::History;
 use super::modals::ModalStack;
 use super::route::Route;
 use super::toasts::Toast;
-use super::{feeds, hosts, shell_state};
+use super::{feeds, first_launch, hosts, shell_state};
 use crate::bridge::follow_store;
 use crate::services::AppServices;
+
+const REMOVALS_ASKED_AT_ONCE: usize = 1;
 
 pub struct AppModel {
     pub services: Arc<AppServices>,
@@ -44,10 +49,15 @@ pub struct AppModel {
     pub overview: Overview,
     pub crossing: Store<HostCrossing>,
     pub hosting: ArrowWindowsState,
+    pub landings: AwaitedLandings,
+    pub removal_turns: Arc<Semaphore>,
     pub console_open: bool,
     pub(super) toast: Option<Toast>,
     pub(super) asked_dialog: Option<AskedDialog>,
     pub(super) waiting_toasts: VecDeque<(ToastKind, SharedString)>,
+    pub first_launch: FirstLaunch,
+    pub card_pointer: CardPointer,
+    pub(super) install_step: Option<Task<()>>,
     pub demo: bool,
 }
 
@@ -56,6 +66,17 @@ impl AppModel {
         services: Arc<AppServices>,
         demo: bool,
     ) -> Self {
+        let first_launch = match demo {
+            true => FirstLaunch::Over,
+            false => FirstLaunch::load(services.key_value.as_ref(), services.data_folder),
+        };
+        let history = match first_launch.is_over() {
+            true => History::default(),
+            false => History::from(Route::FirstLaunch),
+        };
+        if !first_launch.is_over() {
+            first_launch::save_begun(&services);
+        }
         let home = Query::default();
         let core_versions = Store::new(None);
         if !demo {
@@ -69,7 +90,7 @@ impl AppModel {
         Self {
             services,
             translator: Translator::new(Locale::En),
-            history: History::default(),
+            history,
             flight: Flight::default(),
             modals: ModalStack::default(),
             home,
@@ -83,10 +104,15 @@ impl AppModel {
             overview: Overview::Closed,
             crossing,
             hosting: ArrowWindowsState::default(),
+            landings: AwaitedLandings::default(),
+            removal_turns: Arc::new(Semaphore::new(REMOVALS_ASKED_AT_ONCE)),
             console_open: false,
             toast: None,
             asked_dialog: None,
             waiting_toasts: VecDeque::new(),
+            first_launch,
+            card_pointer: CardPointer::Away,
+            install_step: None,
             demo,
         }
     }
@@ -127,6 +153,7 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) {
         self.asked_dialog = None;
+        self.card_pointer = CardPointer::Away;
         self.flight.end();
         self.fly_home(left);
         cx.notify();
@@ -137,6 +164,9 @@ impl AppModel {
         route: Route,
         cx: &mut Context<Self>,
     ) {
+        if !self.is_open_to(&route) {
+            return;
+        }
         self.turn_overview(arrival_at(&route), cx);
         if *self.route() == route {
             return;
@@ -169,6 +199,9 @@ impl AppModel {
         &mut self,
         cx: &mut Context<Self>,
     ) {
+        if !self.first_launch.is_over() {
+            return;
+        }
         self.set_console_open(!self.console_open, cx);
     }
 

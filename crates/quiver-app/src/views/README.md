@@ -18,6 +18,7 @@ views/tiles/                  the arrow card: `tiles::Cards { screen, count, col
 views/grid_page/              what list pages share: the page, the way back, chips, placeholders, a failed read
 views/banner_controls.rs      the buttons that stand on a banner
 views/measured_banner.rs      the colours of a banner, read off the window's thread
+views/first_launch/           the card of the first launch and the library's place beside it
 views/carried_arrow/          an arrow in the person's hand (`CarriedArrow` is the drag's type)
 views/caption.rs              the small capitals over a group
 ```
@@ -96,7 +97,7 @@ The shell draws the stack in opening order (last on top). Opening an id twice re
 
 Every interactive element and every screen reports a stable id with `quiver_ui::inspect::probe(id, Kind,
 label, enabled, state)`, added as the LAST child of the element it describes (the parent must be `relative`).
-Convention `<screen>.<element>[.<key>]`, lower-case, dashes: `sidebar.search`, `sidebar.tab.home`,
+Convention `<screen>.<element>[.<key>]`, lower-case, dashes: `sidebar.search`, `sidebar.mode.library`,
 `sidebar.row.<namespace>`, `home.library.tile.<namespace>`, `tile.<namespace>.start`, `home.popular.browse-all`.
 The ids of the list pages are in `docs/e2e.md`.
 Screens: `views::screen_probe("home")` as the last child of the page root (id `screen.home`). `state` carries

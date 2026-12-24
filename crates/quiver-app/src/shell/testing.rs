@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use gpui::{
-    point, px, size, Entity, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext,
+    point, px, size, App, Entity, KeyUpEvent, Keystroke, Modifiers, TestAppContext,
+    VisualTestContext, Window,
 };
 use quiver_state::shell::ShellSettings;
 use quiver_theme::Mode;
@@ -9,11 +10,26 @@ use quiver_theme::Mode;
 use super::AppShell;
 use crate::demo::testing::demo_app;
 use crate::model::AppModel;
+use crate::views::sidebar::Sidebar;
 use crate::window::testing::{rooted, wear};
 
 pub(super) const WIDTH: f32 = 1200.0;
 pub(super) const HEIGHT: f32 = 800.0;
 const SLIDE: Duration = Duration::from_millis(200);
+
+impl AppShell {
+    pub(crate) fn sidebar(&self) -> Entity<Sidebar> {
+        self.sidebar.clone()
+    }
+
+    pub(crate) fn has_keyboard_in_the_sidebar(
+        &self,
+        window: &Window,
+        cx: &App,
+    ) -> bool {
+        self.sidebar_focus.contains_focused(window, cx)
+    }
+}
 
 pub(super) async fn open(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext) {
     let app = demo_app(cx).await;

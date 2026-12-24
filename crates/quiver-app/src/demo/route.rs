@@ -1,3 +1,4 @@
+use quiver_state::domain::QUIVER_DESKTOP_NAMESPACE;
 use quiver_state::namespace::name_in;
 use quiver_state::search::AppInField;
 use quiver_state::settings::SettingsTab;
@@ -5,6 +6,7 @@ use quiver_state::theme::Scheme;
 
 use crate::model::{ArrowDialog, Route};
 
+const FIRST_LAUNCH: &str = "first-launch";
 const DIALOGS: [(&str, ArrowDialog); 3] = [
     (":settings", ArrowDialog::Settings),
     (":variables", ArrowDialog::Variables),
@@ -14,6 +16,8 @@ const DIALOGS: [(&str, ArrowDialog); 3] = [
 pub fn parse(spec: &str) -> Option<Route> {
     let (kind, rest) = spec.split_once(':').unwrap_or((spec, ""));
     Some(match kind {
+        FIRST_LAUNCH if rest == "arrow" => Route::arrow(QUIVER_DESKTOP_NAMESPACE),
+        FIRST_LAUNCH => Route::FirstLaunch,
         "recommended" => Route::Recommended,
         "library" => Route::Library,
         "downloads" => Route::Downloads,
@@ -67,6 +71,14 @@ pub fn scheme_from_environment() -> Option<Scheme> {
 
 pub fn sidebar_from_environment() -> Option<(quiver_state::shell::SidebarSide, Option<f64>)> {
     parse_sidebar(&std::env::var("QUIVER_DEMO_SIDEBAR").ok()?)
+}
+
+pub fn asks_for_first_launch() -> bool {
+    std::env::var("QUIVER_DEMO_ROUTE").is_ok_and(|spec| spec.starts_with(FIRST_LAUNCH))
+}
+
+pub fn folder_from_environment() -> Option<String> {
+    std::env::var("QUIVER_DEMO_FOLDER").ok()
 }
 
 fn parse_sidebar(spec: &str) -> Option<(quiver_state::shell::SidebarSide, Option<f64>)> {
@@ -124,6 +136,11 @@ mod tests {
             Some(Route::Collection {
                 id: "github.com/a/b".into()
             })
+        );
+        assert_eq!(parse("first-launch"), Some(Route::FirstLaunch));
+        assert_eq!(
+            parse("first-launch:arrow"),
+            Some(Route::arrow(QUIVER_DESKTOP_NAMESPACE))
         );
         assert_eq!(parse("nope"), None);
     }

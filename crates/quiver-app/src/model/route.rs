@@ -5,6 +5,7 @@ use quiver_state::settings::SettingsTab;
 pub enum Route {
     #[default]
     Home,
+    FirstLaunch,
     Recommended,
     Search {
         query: String,
@@ -47,6 +48,7 @@ impl Route {
     pub fn path(&self) -> String {
         match self {
             Self::Home => "/".into(),
+            Self::FirstLaunch => "/first-launch".into(),
             Self::Recommended => "/recommended".into(),
             Self::Search { .. } | Self::Extensions { .. } => "/search".into(),
             Self::Downloads => "/downloads".into(),
@@ -74,6 +76,7 @@ impl Route {
     pub fn screen(&self) -> &'static str {
         match self {
             Self::Home => "home",
+            Self::FirstLaunch => "first-launch",
             Self::Recommended => "recommended",
             Self::Search { .. } | Self::Extensions { .. } => "search",
             Self::Downloads => "downloads",
@@ -110,31 +113,11 @@ impl Route {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use quiver_state::sidebar::{active_destination, Destination};
 
     #[test]
-    fn pages_that_hang_off_home_keep_home_lit() {
-        for route in [
-            Route::Home,
-            Route::Library,
-            Route::Collections,
-            Route::Recommended,
-        ] {
-            assert_eq!(active_destination(&route.path()), Some(Destination::Home));
-        }
-        let remote = Route::Settings {
-            tab: SettingsTab::Remote,
-        };
-        assert_eq!(
-            active_destination(&remote.path()),
-            Some(Destination::Remote)
-        );
-    }
-
-    #[test]
-    fn an_arrow_page_lights_no_tab_but_names_its_arrow() {
+    fn only_an_arrow_page_names_an_arrow() {
         let route = Route::arrow("github.com/a/b");
-        assert_eq!(active_destination(&route.path()), None);
         assert_eq!(route.arrow_namespace(), Some("github.com/a/b"));
+        assert_eq!(Route::Home.arrow_namespace(), None);
     }
 }

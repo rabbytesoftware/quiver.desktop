@@ -19,7 +19,7 @@ pub(super) fn readout(
     if !build_indicator(model).shown() {
         return None;
     }
-    let readout = BuildReadout::new(BUILDS, model.t(keys::CONSOLE));
+    let readout = BuildReadout::new(BUILDS, model.t(keys::CONSOLE)).still(sidebar.is_resting(cx));
     let core = model
         .core_versions
         .read(|core| core.as_ref().map(BuildDescriptor::from));

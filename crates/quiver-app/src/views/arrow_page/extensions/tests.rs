@@ -1,4 +1,4 @@
-use gpui::TestAppContext;
+use gpui::{point, Modifiers, MouseButton, TestAppContext};
 
 use super::*;
 use crate::model::Route;
@@ -7,6 +7,7 @@ use crate::views::starting::testing::press;
 use quiver_state::core_api::FakeCoreApi;
 
 const APP: &str = "github.com/rabbyte/minecraft";
+const FAR: f32 = 40.0;
 
 async fn app_page(cx: &mut TestAppContext) -> PageRig<'_> {
     let app = crate::views::showing::app_of_the_boards(cx).await;
@@ -105,4 +106,19 @@ async fn the_header_goes_on_below_itself_when_the_window_is_narrow(cx: &mut Test
         assert!(kind.right() <= page.right(), "{width}");
         assert_eq!(field.top() < kind.bottom(), is_one_line, "{width}");
     }
+}
+
+#[gpui::test]
+async fn a_card_of_an_extension_is_not_picked_up(cx: &mut TestAppContext) {
+    let mut rig = app_page(cx).await;
+    type_words(&mut rig, "biomes");
+    let card = "arrow.extensions.tile.github.com/blockworks/better-biomes";
+    let from = rig.window.debug_bounds(card).unwrap().center();
+    let to = from + point(px(FAR), px(0.0));
+    rig.window
+        .simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    rig.window
+        .simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+    rig.window.run_until_parked();
+    assert!(!rig.window.update(|_, cx| cx.has_active_drag()));
 }

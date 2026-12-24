@@ -30,6 +30,7 @@ pub struct SidebarGrip {
     on_key: KeyFn,
     side: SidebarSide,
     place: SidebarPlace,
+    is_still: bool,
 }
 
 impl SidebarGrip {
@@ -49,7 +50,16 @@ impl SidebarGrip {
             on_key: Rc::new(on_key),
             side: SidebarSide::Left,
             place: SidebarPlace::default(),
+            is_still: false,
         }
+    }
+
+    pub fn still(
+        mut self,
+        is_still: bool,
+    ) -> Self {
+        self.is_still = is_still;
+        self
     }
 
     pub(crate) fn beside(
@@ -87,14 +97,24 @@ impl RenderOnce for SidebarGrip {
             .is_focused(window)
             .then(|| self.focus_line().bg(cx.quiver().palette.tint));
         let selector = self.id.to_string();
-        let reported = probe(selector.clone(), Kind::Other, self.label, true, "");
+        let reported = probe(
+            selector.clone(),
+            Kind::Other,
+            self.label,
+            !self.is_still,
+            "",
+        );
         let (press, key) = (self.on_press, self.on_key);
-        div()
+        let grip = div()
             .id(self.id)
             .debug_selector(move || selector)
             .relative()
             .size_full()
-            .cursor(CursorStyle::ResizeLeftRight)
+            .child(reported);
+        if self.is_still {
+            return grip;
+        }
+        grip.cursor(CursorStyle::ResizeLeftRight)
             .track_focus(&focus)
             .tab_stop(true)
             .on_mouse_down(MouseButton::Left, move |event, window, cx| {
@@ -107,6 +127,5 @@ impl RenderOnce for SidebarGrip {
                 cx.new(|_| drag)
             })
             .children(line)
-            .child(reported)
     }
 }

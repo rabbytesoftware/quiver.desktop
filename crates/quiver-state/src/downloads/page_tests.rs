@@ -129,6 +129,15 @@ fn the_page_shows_the_download_and_what_waits_after_it() {
 }
 
 #[test]
+fn the_share_stands_at_nothing_before_the_size_is_known_and_is_gone_while_paused() {
+    let mut downloads = with_jobs(vec![job("next", DownloadStage::Downloading, Some(0))]);
+    assert_eq!(current_share(&downloads), Some(0.0));
+    downloads.queue.paused = true;
+    assert_eq!(current_share(&downloads), None);
+    assert_eq!(current_share(&with_jobs(vec![])), None);
+}
+
+#[test]
 fn a_paused_queue_pauses_the_card_at_the_front() {
     let mut paused = example();
     paused.queue.paused = true;

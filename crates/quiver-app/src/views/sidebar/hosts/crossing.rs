@@ -56,6 +56,7 @@ impl Sidebar {
         if self.library.host() == host {
             return;
         }
+        self.stop_drag(cx);
         self.finish_naming(cx);
         self.named_row = None;
         let beside = self.hosts.beside.take();

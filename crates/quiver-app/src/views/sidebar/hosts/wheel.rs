@@ -31,6 +31,9 @@ fn listen(
             if phase != DispatchPhase::Capture || !area.should_handle_scroll(window) {
                 return;
             }
+            if sidebar.read(cx).drag.is_held() {
+                return cx.stop_propagation();
+            }
             let is_taken = sidebar.update(cx, |sidebar, cx| sidebar.take_wheel(event, window, cx));
             if is_taken {
                 cx.stop_propagation();

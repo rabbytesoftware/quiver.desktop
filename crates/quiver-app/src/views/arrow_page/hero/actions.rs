@@ -2,6 +2,7 @@ use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context, Div, SharedString};
 use quiver_state::arrow_details::banner::{Action, ProgressBlock as Progress, StepPreview};
 use quiver_state::arrow_details::page::ArrowPage;
+use quiver_state::first_launch::CardPointer;
 use quiver_state::i18n::en::arrow_page::page as text;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{tooltip, BannerRole, Button, IconButton, IconButtonLook, IconName, ProgressBlock};
@@ -12,6 +13,7 @@ use super::preview::{preview, INFO};
 use crate::views::arrow_page::ArrowPageView;
 use crate::views::banner_controls::{action_icon, BannerControls};
 
+const AROUND_THE_INSTALL: &str = "arrow.first-install";
 const PROGRESS: &str = "arrow.progress";
 const INFO_WIDTH: f32 = 44.0;
 const JOB_GAP: f32 = 10.0;
@@ -112,6 +114,20 @@ fn progress(
     }
 }
 
+fn lighting_the_slot(
+    main: Div,
+    view: &ArrowPageView,
+) -> impl IntoElement {
+    let app = view.app.clone();
+    main.id(AROUND_THE_INSTALL).on_hover(move |is_over, _, cx| {
+        let pointer = match is_over {
+            true => CardPointer::OnInstallButton,
+            false => CardPointer::Away,
+        };
+        app.update(cx, |app, cx| app.point_at_card(pointer, cx));
+    })
+}
+
 pub(super) fn actions(
     view: &ArrowPageView,
     page: &ArrowPage,
@@ -122,7 +138,10 @@ pub(super) fn actions(
     let mut shown: Vec<AnyElement> = Vec::new();
     if let Some(action) = &row.main {
         let main = main(view, action, row.info.as_ref(), controls, cx);
-        shown.push(main.into_any_element());
+        shown.push(match view.app.read(cx).first_launch.is_over() {
+            true => main.into_any_element(),
+            false => lighting_the_slot(main, view).into_any_element(),
+        });
     }
     for action in &row.icons {
         let button = icon(view, action, controls, cx);

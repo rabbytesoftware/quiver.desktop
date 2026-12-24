@@ -1,7 +1,10 @@
+mod answered_read;
 pub mod arrows;
 mod arrows_state;
 mod catalog_status;
 mod live_overlay;
+mod removal_under_way;
+mod removals_under_way;
 pub mod search;
 pub mod search_pass;
 pub mod status;

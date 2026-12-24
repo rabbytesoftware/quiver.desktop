@@ -12,6 +12,6 @@ pub use closed_run::ClosedRun;
 pub use failed_try::FailedTry;
 pub use kept_tries::Tries;
 pub use tried::Tried;
-pub(super) use try_end::TryEnd;
+pub use try_end::TryEnd;
 pub use try_failure::TryFailure;
 pub(super) use turn::Turn;

@@ -61,7 +61,7 @@ impl SettingsDialog {
                     window,
                     cx,
                 );
-                dialog.asked_removal = asked.or(dialog.asked_removal.take());
+                dialog.asked_removals.extend(asked);
             }))
             .into_any_element()
     }

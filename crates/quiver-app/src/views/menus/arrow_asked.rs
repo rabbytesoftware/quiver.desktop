@@ -74,16 +74,8 @@ impl ArrowAsked {
         if !self.is_on_its_host(cx) {
             return on_close(None, window, cx);
         }
+        let lines = self.look_at(read, lines, cx);
         let model = self.app.read(cx);
-        let services = &model.services;
-        let row = services.arrows.row_named(&self.arrow);
-        let now = ArrowNow {
-            read,
-            row: row.as_ref(),
-            downloads: &services.downloads.of(&self.host),
-            platform: &services.host.platform().unwrap_or_default(),
-        };
-        let lines = lines(&now, model);
         let translator = model.translator;
         let place = self.place;
         let on_close = move |picked: Option<MenuCommand>, window: &mut Window, cx: &mut App| {
@@ -93,7 +85,7 @@ impl ArrowAsked {
         show(place, &lines, &translator, on_close, window, cx);
     }
 
-    fn read(
+    pub fn read(
         &self,
         cx: &App,
     ) -> impl Future<Output = Option<ArrowDetail>> {
@@ -124,7 +116,25 @@ impl ArrowAsked {
         async move { reading.await.ok().flatten() }
     }
 
-    fn is_on_its_host(
+    pub fn look_at<T>(
+        &self,
+        read: Option<&ArrowDetail>,
+        look: impl FnOnce(&ArrowNow<'_>, &AppModel) -> T,
+        cx: &App,
+    ) -> T {
+        let model = self.app.read(cx);
+        let services = &model.services;
+        let row = services.arrows.row_named(&self.arrow);
+        let now = ArrowNow {
+            read,
+            row: row.as_ref(),
+            downloads: &services.downloads.of(&self.host),
+            platform: &services.host.platform().unwrap_or_default(),
+        };
+        look(&now, model)
+    }
+
+    pub fn is_on_its_host(
         &self,
         cx: &App,
     ) -> bool {

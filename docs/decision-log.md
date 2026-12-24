@@ -180,10 +180,15 @@ rounded down to a tenth:
 These used to be comments in `quiver-ui`:
 
 - **Layers.** GPUI aborts the process when a deferred element draws another one, and a dropdown inside a dialog is that.
-  `surfaces/layers/` hands a nested layer to the one around it, which draws it after its own content.
+  `surfaces/layers/` hands a nested layer to the one around it, which draws it after its own content. A `Popover` inside
+  a dialog isn't possible yet: a nested layer is drawn without the ids around it, and GPUI panics at that in a debug
+  build.
 - **Dialogs over each other.** Only the one on top has the keyboard, which is the one that was drawn last. When it
   goes, the one below gets the keyboard back at the field where it was. If each open dialog took it, they would take it
-  from each other on every draw without an end.
+  from each other on every draw without an end. When the last one goes, closed or no longer drawn, the keyboard goes
+  back to what had it before the first one opened, unless it has moved on by itself. A dialog names its first
+  field with `first_focus`: one that gives it the keyboard before it is drawn hides who had it, and a debug build says
+  so.
 - **Dialog width** is in pixels: a percentage width measured a wrapping description as one line and squeezed the
   footer out.
 - **Scrolled content** is at least as wide as its viewport, so a page with one tile does not shrink its headers.
@@ -321,6 +326,8 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - `macos/tone.rs`: `wear_menu` needs a pointer to a live `NSMenu`. muda's menu outlives the call.
 - `windows/menu_tone.rs`: entries 135 and 136 of `uxtheme.dll` have no name in the system's headers. tao, the window
   library of Tauri, uses 135 with the same signature. If either is missing, the menus stay as the system has them.
+- `windows/task_dialog.rs`: the texts, the buttons and the place for the answer outlive the call, which returns only
+  when the dialog has closed. The window may have gone by then, and the call says so.
 - `embedded/parent/source.rs`: a raw handle is sent between threads as a number and used on the page thread only. On
   Linux its page is gone before its window: closing waits up to a second for that. On macOS and Windows the page may
   go after its window, because closing only queues that. On macOS `KeptView` keeps the view alive until then. On
@@ -642,15 +649,17 @@ that already answered belongs to somebody else.
 - One rule, `Phase`, tells a Core that closes from one that hangs, for Retry, for a switch and for quitting. A socket
   that refuses after its Core had answered means that the Core is closing, whoever asked it to: Quiver, its own update
   or `quiver` on the command line. It is waited for and never killed for that. A Core that had answered and is silent
-  now hangs. Only then it is replaced after 25 questions, or killed after 10 seconds at quitting.
+  or busy now hangs. Only then it is replaced after 25 questions, or killed after 10 seconds at quitting.
 - A Core opens its socket before it migrates its databases, and until it serves it is silent. One that never answered
   is therefore never killed at quitting. The request to stop is left with it, once, and it reads it when it serves.
   Retry and a switch end it only after the whole minute.
 - A Core that never opened its socket refuses because it is still starting. It is asked again until it can take the
   request.
-- Every question to the local Core feeds that rule, whoever asks it: `Overheard` is the only way to its socket. A
-  question that is dropped before its answer counts as silence, for a socket that is closed refuses at once. A pipe
-  that is busy on Windows is held by somebody, so it is silent too.
+- Every question to the local Core feeds that rule, whoever asks it: `Overheard` is the only way to its socket. An
+  answer counts for the Core that was asked, not for one started since. A question that was dropped says nothing.
+- A socket that is there and takes nobody is busy, not closed: a pipe whose places are all taken on Windows, a full
+  queue on macOS (which refuses) and on Linux (which says that it would block). A Core removes the file of its socket
+  when it closes. A request to stop that met a busy socket was not sent, so it is sent again.
 - Nobody is asked to shut down again after a refusal. Whoever answers then may be somebody else's.
 - Something that answers is never a reason to kill. When ours has ended, whoever answers is adopted.
 - Whether ours still runs is looked at before it is asked to shut down. After a crash, or after its own update, the
@@ -692,13 +701,14 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 
 - Escape, closing it and an alert that can't be shown all mean Cancel. Without an installed alert nothing goes ahead.
 - Return never goes ahead when something is lost. On Linux it means Cancel, and on macOS the button that removes has no
-  key. On Windows GPUI gives Return to the first button, so Cancel stands first there.
-- Unfinished: the task dialog on Windows is titled "Warning", because GPUI has no way to say otherwise.
+  key. On Windows it means Cancel too.
+- The task dialog on Windows is Quiver's own call. GPUI's is titled "Warning" and gives Return to the first button. It
+  waits in the background, because the call returns only with the answer.
 - A question that lists the extensions which go with an app is a dialog of Quiver's own, because the system's has no
   room for a list.
 - A question that has no point any more is withdrawn: `ask_first` gives an `OpenQuestion`, and withdrawing drops the task
-  that waits for the answer. The sheet on macOS and GTK's dialog close with it. Windows has no way to close a task dialog
-  from outside in GPUI, so there it stays, and its answer does nothing.
+  that waits for the answer. The sheet on macOS and GTK's dialog close with it. The task dialog on
+  Windows stays, because Quiver has no way to it while it is open, and its answer does nothing.
 - One question is open at a time, in all of Quiver. On Linux the window behind GTK's dialog still takes clicks, so
   `ask_first` drops a question while another one is open. The one that is open ends with its answer, or with the
   window it belonged to.
@@ -859,3 +869,60 @@ An arrow that came with another has the section Version only while it has an upd
 `SettingsStore` keeps one lock for writing and one for its entries. The entries are only locked to read or to replace
 them, never while the file is written, so the window's thread can always read. A file that isn't a JSON object is an
 error when it is opened, because an empty store in its place would be written over it.
+
+## 2026-12-24 — Settings and the hosts in it
+
+- Turning Remote control off means this computer: Quiver goes back to it, and a host kept from an earlier run is left
+  at the start. The hosts stay saved and are there again when it is turned on.
+- Removing the host in use goes back to this computer, as its question says. Before, the one that was removed stayed
+  on screen as a host that can't be reached.
+- "Switch to" stands beside this computer too. It is the way back for whoever has the sidebar hidden.
+- "Updates" in General checks both parts of Quiver at once. Quiver Desktop offers its update only while this computer
+  is in use, for Core installs it, and the Core of another host would install it there.
+- What was typed or sent for one Core is dropped when another host is shown.
+- The Developer tab is always there. Controls that changed nothing are gone from it.
+
+A list that stands still, because Quiver isn't connected to its host yet, counts as an empty place: it moves the window
+and opens the sidebar's menu. "New folder" is off there, in the menu and in the foot. A list without rows shows the
+dashed place of an empty library.
+
+## 2026-12-24 — Dragging in the library
+
+- The row under the pointer is found again for every frame of a drag, from the places the last frame drew. So the mark
+  is right while the list scrolls under a still pointer, and after a row came or went.
+- A drop asks the saved tree once more whether its place is still there. Without one the row stays where it was.
+- Over an extension an arrow lands after the app and all its extensions, because nothing can stand between them.
+- A press that moves less than 8 points is still a click, as in Crowbar. A card has no such limit: it has already
+  travelled from the page.
+- The list scrolls at its edges only while the pointer is over its width.
+- The arrow of a card is in the library only when quiver.core lists it. Until then `AwaitedLandings` keeps the place. It
+  is forgotten when a read of the library that began after the add doesn't list the arrow, when the arrow is asked for or
+  removed again, when it is listed with its app, and when the place is gone. The arrow then stays at the end, where new ones come.
+- A row dropped on the page is always asked about, also for an uninstall that Settings doesn't ask about, because a drop
+  is easily made by accident. After an uninstall that failed, the question is the uninstall again. A yes counts only
+  while the arrow still allows that removal.
+- The places of the rows are those of the last frame. When the list was scrolled since, the pointer is moved by as much
+  before it is compared with them.
+- A press of another button ends a drag, and the release of that button does nothing, or it would open a menu.
+- A card whose arrow is in the library already moves its row to where it is dropped, and the toast says that it was there.
+- A card of an extension that is in the library moves nothing and shows no line, because the extension stays with its app.
+- Removals are asked about one after the other, whoever asks. The next question comes when the one before is answered or
+  goes away, and is left out when its arrow can't be removed any more or is on its way out already.
+- `ArrowStore` alone knows the removals under way, because it sees every state of a row, also one that lasts a moment. One
+  begins with the yes and ends when the row uninstalls, is gone or tells of an uninstall that failed, when Core refuses,
+  and with the connection. An answer from Core that comes before the row's new state doesn't end it, but the library is
+  read once more then. The end of that read, well or not, is the last end it can have. Settings doesn't offer the removal
+  until then, as while an arrow uninstalls.
+- A card of an app in the library dims its row too, because the drop moves that row.
+- Quiver knows a row whose repository is written in other capitals. The capitals of a version count.
+- The way back to a drag that nobody ended is the next move without a pressed button: a release outside the window isn't
+  told on every system.
+
+## 2026-12-24 — The first launch
+
+- It belongs to a new data folder. An empty or missing one is new, so nobody who has used Quiver before sees it after an
+  update. `quiver.firstLaunchSeen` is `false` from the moment it begins, because the folder isn't empty at the next start.
+- The page of the card is drawn from what Quiver knows itself, not from quiver.core. So no answer can be missing.
+- It is a route of its own. When it ends, the history starts again at Discover, so nothing leads back to it.
+- `AppModel::navigate` opens only the card and its page until then, because a menu command or a key could lead elsewhere.
+- The scenarios of the end-to-end tests start in a home that says it was seen.

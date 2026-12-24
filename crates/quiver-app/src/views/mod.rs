@@ -9,6 +9,7 @@ pub mod collections;
 pub mod consent;
 pub mod console;
 pub mod downloads;
+pub mod first_launch;
 pub mod grid_page;
 pub mod home;
 #[cfg(test)]

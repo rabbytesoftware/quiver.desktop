@@ -1,5 +1,6 @@
 use crate::arrow_details::banner::Offer;
-use crate::arrow_details::live::known_by_row;
+use crate::arrow_details::live::{known_by_row, with_live};
+use crate::arrow_details::removal::{removal_to_ask, Removal};
 use crate::domain::{ArrowDetail, ArrowEntry};
 use crate::downloads::HostDownloads;
 use crate::tile::Interface;
@@ -31,6 +32,12 @@ impl ArrowNow<'_> {
         Offer::of(detail, self.downloads, self.platform)
     }
 
+    pub fn removal_to_ask(&self) -> Option<Removal> {
+        let row = self.row?;
+        let detail = with_live(self.detail()?, Some(row));
+        removal_to_ask(&detail, self.downloads.active_job(&detail.namespace))
+    }
+
     pub fn interface(&self) -> Interface {
         self.row.map(Interface::from).unwrap_or_default()
     }
@@ -41,7 +48,7 @@ mod tests {
     use super::*;
     use crate::arrow_details::banner::example_game::{game, GAME, PLATFORM};
     use crate::arrow_details::banner::Action;
-    use crate::domain::ArrowState;
+    use crate::domain::{ActiveRun, ArrowState};
     use crate::library::fixtures::plain;
 
     fn offered(
@@ -96,6 +103,33 @@ mod tests {
         };
         let methods = ["wipe", "restore", "map"].map(|name| Action::Run(name.into()));
         assert_eq!(offered(Some(&read), &row), methods);
+    }
+
+    #[test]
+    fn a_row_asks_only_for_what_its_live_state_allows() {
+        let row = |state| ArrowEntry {
+            state,
+            ..plain(GAME)
+        };
+        let with_a_run_beside = ArrowEntry {
+            side_run: Some(ActiveRun::default()),
+            ..row(ArrowState::Ready)
+        };
+        for (row, expected) in [
+            (row(ArrowState::Ready), Some(Removal::Uninstall)),
+            (row(ArrowState::Absent), Some(Removal::RemoveFromLibrary)),
+            (row(ArrowState::Running), None),
+            (with_a_run_beside, None),
+        ] {
+            let read = game(ArrowState::Ready);
+            let now = ArrowNow {
+                read: Some(&read),
+                row: Some(&row),
+                downloads: &HostDownloads::default(),
+                platform: PLATFORM,
+            };
+            assert_eq!(now.removal_to_ask(), expected, "{row:?}");
+        }
     }
 
     #[test]

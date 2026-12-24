@@ -5,6 +5,7 @@ mod farewell;
 mod hearing;
 mod held_core;
 mod home;
+mod known_phase;
 mod leaving;
 mod phase;
 mod process;
@@ -34,7 +35,7 @@ const HEALTH_MAX_ATTEMPTS: u32 = 25;
 #[derive(Clone)]
 pub struct SidecarManager {
     program: Arc<dyn StartsCore>,
-    transport: Arc<dyn Transport>,
+    socket: Arc<Overheard>,
     own: CoreSlot,
     leaving: Leaving,
 }
@@ -51,17 +52,17 @@ impl SidecarManager {
     ) -> Self {
         let [own, left] = [CoreSlot::default(), CoreSlot::default()];
         let cores = [own.clone(), left.clone()];
-        let transport: Arc<dyn Transport> = Arc::new(Overheard::by(cores, transport));
+        let socket = Arc::new(Overheard::by(cores, transport));
         Self {
             program,
-            transport: Arc::clone(&transport),
+            socket: Arc::clone(&socket),
             own,
-            leaving: Leaving::of(left, transport),
+            leaving: Leaving::of(left, socket),
         }
     }
 
     pub fn transport(&self) -> Arc<dyn Transport> {
-        Arc::clone(&self.transport)
+        Arc::clone(&self.socket) as Arc<dyn Transport>
     }
 
     pub async fn ensure_running(&self) -> Result<()> {
@@ -74,7 +75,7 @@ impl SidecarManager {
             self.give_up_ours(heard);
             self.leaving.finish().await;
         }
-        if health(&*self.transport).await == Reply::Good {
+        if health(&self.socket).await == Reply::Good {
             log::info!("[local] a quiver.core already answers, none is started");
             return Ok(());
         }
@@ -91,11 +92,11 @@ impl SidecarManager {
     async fn hear_from_ours(&self) -> Reply {
         let mut heard = Reply::Silent;
         for _ in 0..HEALTH_MAX_ATTEMPTS {
-            let reply = health(&*self.transport).await;
+            let reply = health(&self.socket).await;
             if reply == Reply::Good || self.own.phase() == Phase::Closing {
                 return reply;
             }
-            heard = reply.unless_silent(heard);
+            heard = reply.heard_or(heard);
             sleep(LOOK_AGAIN).await;
         }
         heard

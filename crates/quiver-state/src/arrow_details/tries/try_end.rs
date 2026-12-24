@@ -4,7 +4,7 @@ use crate::extensions::RemovalAnswer;
 use crate::Result;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(in crate::arrow_details) enum TryEnd {
+pub enum TryEnd {
     Taken,
     NotTaken,
     Failed(TryFailure),

@@ -14,8 +14,6 @@ pub enum MenuCommand {
     OpenPage,
     OpenWindow,
     Act(Action),
-    RemoveFromLibrary,
-    Uninstall,
     MoveToTopLevel,
     MoveToFolder(String),
     MoveToNewFolder,

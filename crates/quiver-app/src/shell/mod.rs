@@ -18,9 +18,10 @@ use quiver_state::sidebar::ResizeDrag;
 use quiver_theme::{FontFamily, TypeScale};
 use quiver_ui::{ActiveQuiver, FlightLayer};
 
+use crate::demo::Scenario;
 use crate::model::{AppModel, Route};
+use crate::views::carried_arrow::CarriedArrow;
 use crate::views::console::ConsoleDock;
-use crate::views::settings::DevMock;
 use crate::views::sidebar::{HostsRail, Sidebar};
 use crate::window::buttons_of;
 
@@ -53,7 +54,7 @@ impl AppShell {
         let console = cx.new(|cx| ConsoleDock::new(app.clone(), window, cx));
         let sidebar_focus = cx.focus_handle();
         cx.observe(&app, |_, _, cx| cx.notify()).detach();
-        cx.observe_global::<DevMock>(|_, cx| cx.notify()).detach();
+        cx.observe_global::<Scenario>(|_, cx| cx.notify()).detach();
         cx.observe_window_bounds(window, Self::read_window_buttons)
             .detach();
         Self {
@@ -100,6 +101,17 @@ impl AppShell {
         view
     }
 
+    fn row_left_on_page(
+        &mut self,
+        arrow: &CarriedArrow,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.sidebar.update(cx, |sidebar, cx| {
+            sidebar.leave_on_page(arrow, window, cx);
+        });
+    }
+
     fn page_column(
         &self,
         page: AnyView,
@@ -116,6 +128,7 @@ impl AppShell {
                     .flex_1()
                     .min_h_0()
                     .pt(px(app.titlebar_inset()))
+                    .on_drop(cx.listener(Self::row_left_on_page))
                     .child(page)
                     .child(FlightLayer::new(app.flight.clone())),
             )

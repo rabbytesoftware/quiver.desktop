@@ -147,3 +147,22 @@ async fn a_peer_that_closes_before_reading_is_a_protocol_error() {
     assert!(matches!(err, Error::Protocol(_)), "got {err:?}");
     let _ = std::fs::remove_file(&sock);
 }
+
+#[tokio::test]
+async fn a_socket_that_takes_nobody_is_busy_while_it_is_there() {
+    let _serialised = crate::SOCKET_TESTS.lock().await;
+
+    let sock = test_socket("full");
+    let t = UnixTransport::new(sock.to_string_lossy().to_string());
+    drop(UnixListener::bind(&sock).unwrap());
+    let err = t.request(get("/v0/health")).await.unwrap_err();
+    assert!(matches!(err, Error::Busy(_)), "got {err:?}");
+
+    std::fs::remove_file(&sock).unwrap();
+    let err = t.request(get("/v0/health")).await.unwrap_err();
+    assert!(matches!(err, Error::Connect(_)), "got {err:?}");
+
+    let is_full = io::Error::from(io::ErrorKind::WouldBlock);
+    let err = t.failure_of(&is_full);
+    assert!(matches!(err, Error::Busy(_)), "got {err:?}");
+}

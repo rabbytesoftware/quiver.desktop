@@ -1,12 +1,15 @@
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::rc::Rc;
 
 use gpui::{App, VisualTestContext, Window};
 use quiver_ui::{install_alert, AlertAnswer, AlertRequest, AnswerFn, SystemAlert};
+use tokio::sync::Notify;
 
 #[derive(Clone, Default)]
 pub(crate) struct AlertInHand {
-    asked: Rc<RefCell<Option<(AlertRequest, AnswerFn)>>>,
+    asked: Rc<RefCell<VecDeque<(AlertRequest, AnswerFn)>>>,
+    arrived: Rc<Notify>,
 }
 
 impl SystemAlert for AlertInHand {
@@ -17,7 +20,8 @@ impl SystemAlert for AlertInHand {
         _: &mut Window,
         _: &mut App,
     ) {
-        self.asked.replace(Some((request, on_answer)));
+        self.asked.borrow_mut().push_back((request, on_answer));
+        self.arrived.notify_one();
     }
 
     fn withdraw(&self) {
@@ -32,9 +36,15 @@ impl AlertInHand {
         alert
     }
 
+    pub(crate) async fn asked(&self) {
+        while self.asked.borrow().is_empty() {
+            self.arrived.notified().await;
+        }
+    }
+
     pub(crate) fn question(&self) -> Option<AlertRequest> {
         let asked = self.asked.borrow();
-        asked.as_ref().map(|(request, _)| request.clone())
+        asked.front().map(|(request, _)| request.clone())
     }
 
     pub(crate) fn answer(
@@ -42,7 +52,7 @@ impl AlertInHand {
         answer: AlertAnswer,
         cx: &mut VisualTestContext,
     ) {
-        let (_, on_answer) = self.asked.take().unwrap();
+        let (_, on_answer) = self.asked.borrow_mut().pop_front().unwrap();
         cx.update(|window, cx| on_answer(answer, window, cx));
         cx.run_until_parked();
     }

@@ -11,6 +11,7 @@ pub(super) struct Gallery {
     pub mode: Mode,
     pub page: Page,
     pub text: Entity<InputState>,
+    pub code: Entity<InputState>,
     pub is_switched_on: bool,
     pub slider: f32,
     pub latency: Option<f64>,
@@ -45,6 +46,7 @@ impl Gallery {
         Self {
             mode,
             page: Page::from_env(),
+            code: cx.new(|cx| InputState::new(window, cx).default_value("481")),
             text: cx.new(|cx| InputState::new(window, cx).placeholder("Search Arrows")),
             is_switched_on: true,
             slider: 35.0,

@@ -1,5 +1,8 @@
 use crate::arrow_details::banner::{has_started, UNINSTALL};
-use crate::domain::{is_quiver_own_component, ArrowDetail, ArrowState, DownloadJob, Outcome};
+use crate::arrow_details::live::with_live;
+use crate::domain::{
+    is_quiver_own_component, ArrowDetail, ArrowEntry, ArrowState, DownloadJob, Outcome,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Removal {
@@ -46,6 +49,40 @@ pub fn offered_removals(
         | ArrowState::Draining
         | ArrowState::Detached
         | ArrowState::Uninstalling => Vec::new(),
+    }
+}
+
+pub fn removal_to_ask(
+    detail: &ArrowDetail,
+    job: Option<&DownloadJob>,
+) -> Option<Removal> {
+    offered_removals(detail, job).into_iter().next()
+}
+
+pub fn is_still_offered(
+    removal: Removal,
+    asked_about: &ArrowDetail,
+    row: Option<&ArrowEntry>,
+    job: Option<&DownloadJob>,
+) -> bool {
+    row.is_some_and(|row| {
+        let now = with_live(asked_about.clone(), Some(row));
+        offered_removals(&now, job).contains(&removal)
+    })
+}
+
+pub fn can_still_go(
+    removal: Removal,
+    row_when_asked: Option<&ArrowEntry>,
+    row: Option<&ArrowEntry>,
+) -> bool {
+    let Some(row) = row else {
+        return row_when_asked.is_none();
+    };
+    match removal {
+        Removal::Uninstall if row.awaits_state => true,
+        Removal::Uninstall => row.state.is_installed() && row.state != ArrowState::Uninstalling,
+        Removal::RemoveFromLibrary => true,
     }
 }
 
@@ -129,6 +166,37 @@ mod tests {
     }
 
     #[test]
+    fn the_uninstall_is_asked_before_the_library() {
+        let failed = after(S::Ready, "uninstall", Outcome::Failed);
+        for (shown, expected) in [
+            (failed, Some(Removal::Uninstall)),
+            (detail(S::Ready), Some(Removal::Uninstall)),
+            (detail(S::Absent), Some(Removal::RemoveFromLibrary)),
+            (detail(S::Running), None),
+        ] {
+            assert_eq!(removal_to_ask(&shown, None), expected, "{:?}", shown.state);
+        }
+    }
+
+    #[test]
+    fn an_answer_counts_only_while_the_removal_is_offered() {
+        let row = |state| ArrowEntry {
+            namespace: "github.com/acme/game@stable".into(),
+            state,
+            ..ArrowEntry::default()
+        };
+        for (now, expected) in [
+            (Some(row(S::Ready)), true),
+            (Some(row(S::Running)), false),
+            (Some(row(S::Absent)), false),
+            (None, false),
+        ] {
+            let still = is_still_offered(Removal::Uninstall, &detail(S::Ready), now.as_ref(), None);
+            assert_eq!(still, expected, "{now:?}");
+        }
+    }
+
+    #[test]
     fn what_is_not_installed_can_always_leave_the_library() {
         for state in [S::Absent, S::Removed] {
             for (method, outcome) in [
@@ -180,5 +248,32 @@ mod tests {
         for shown in [beside, own] {
             assert_eq!(offered_removals(&shown, None), NONE);
         }
+    }
+
+    #[test]
+    fn what_left_or_is_leaving_can_go_no_more() {
+        use Removal::{RemoveFromLibrary, Uninstall};
+        let row = |state| ArrowEntry {
+            state,
+            ..ArrowEntry::default()
+        };
+        for (removal, row, expected) in [
+            (Uninstall, Some(row(ArrowState::Ready)), true),
+            (Uninstall, Some(row(ArrowState::Uninstalling)), false),
+            (Uninstall, Some(row(ArrowState::Absent)), false),
+            (Uninstall, None, false),
+            (RemoveFromLibrary, Some(row(ArrowState::Absent)), true),
+            (RemoveFromLibrary, None, false),
+        ] {
+            let before = ArrowEntry::default();
+            let can = can_still_go(removal, Some(&before), row.as_ref());
+            assert_eq!(can, expected, "{row:?}");
+        }
+        assert!(can_still_go(Uninstall, None, None), "it never had a row");
+        let unread = ArrowEntry {
+            awaits_state: true,
+            ..row(ArrowState::Absent)
+        };
+        assert!(can_still_go(Uninstall, Some(&unread), Some(&unread)));
     }
 }

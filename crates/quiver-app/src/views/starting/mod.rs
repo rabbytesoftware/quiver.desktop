@@ -1,6 +1,8 @@
+mod adding;
 mod answers;
 mod asked;
 mod asked_from;
+mod removal_asked;
 mod removing;
 #[cfg(test)]
 pub(crate) mod testing;
@@ -14,10 +16,12 @@ use quiver_state::arrow_details::invoke::{StartAnswer, StartRequest};
 use crate::bridge::spawn_action;
 use crate::model::AppModel;
 
+pub use adding::add_to_library;
 pub use answers::answered;
 pub use asked::Asked;
 pub use asked_from::AskedFrom;
-pub use removing::remove_from;
+pub use removal_asked::RemovalAsked;
+pub use removing::{ask_and_remove, remove_from};
 
 pub fn act(
     app: &Entity<AppModel>,
@@ -48,6 +52,7 @@ pub fn start_from(
         if answers::tell_when_core_is_away(model, cx) {
             return;
         }
+        model.landings.forget(&request.host, &request.namespace);
         let entry = model.services.arrows.entry(&request.namespace);
         model.hosting.start_asked(&request, entry.as_ref());
         cx.notify();

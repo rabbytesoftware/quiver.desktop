@@ -1,3 +1,4 @@
+mod data_folder;
 mod no_pages;
 mod services_config;
 
@@ -19,6 +20,7 @@ use quiver_state::connection::{
 };
 use quiver_state::core_api::CoreApi;
 use quiver_state::downloads::DownloadStore;
+use quiver_state::first_launch::DataFolder;
 use quiver_state::library::LibraryStore;
 use quiver_state::listeners::{setup_listeners, ListenerDeps, Listeners};
 use quiver_state::persistence::{EntityCache, KeyValueStore};
@@ -63,6 +65,7 @@ pub struct AppServices {
     pub queries: QueryClient,
     pub cache: Arc<EntityCache>,
     pub key_value: Arc<dyn KeyValueStore>,
+    pub data_folder: DataFolder,
     pub arrow_windows: ArrowWindows,
     pub pages: Option<Arc<EmbeddedPages>>,
     pub release: Arc<dyn ReleaseSource>,
@@ -95,6 +98,7 @@ impl AppServices {
     }
 
     pub async fn build(config: ServicesConfig) -> Self {
+        let data_folder = data_folder::look_into(&config.data_dir);
         let events = Arc::new(ChannelEvents::new());
         let settings = Arc::new(FileSettings::new(&config.data_dir));
         let key_value: Arc<dyn KeyValueStore> =
@@ -203,6 +207,7 @@ impl AppServices {
             queries,
             cache,
             key_value,
+            data_folder,
             arrow_windows,
             pages: config.pages,
             release: config.release,
