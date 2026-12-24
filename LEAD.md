@@ -113,3 +113,7 @@ The refused checksum in Settings: claude/atlantis-shell reads the failed job and
 ## 21:36Z
 At 408badd8:
 - crates/quiver-e2e/tests/scenarios/core/needs_attention.rs: `app.node("arrow.notice")` after the refused stop is gone, so the scenario no longer looks at what the page says then. Put a check of it back, on the words shown. If the page says nothing about the refused stop (crates/quiver-state/src/arrow_details/page/notice/mod.rs gives the lost-track line before the last run is looked at), that is a fault of the app: report it and leave the scenario red for it.
+
+## 21:37Z
+needs_attention.rs: put `arrow.notice` and the picture after the refused Stop back, and have it check that the reason of the refused Stop is told, not only that a line is there: the standing line of a detached arrow is there before the press too. The app doesn't tell it yet; that is being mended in claude/atlantis-join (J39), so the scenario stays red until then. Never take a check out because the app doesn't pass it: say it in STATUS.md, as you did with the others.
+"Core keeps the new version on its row after a rolled-back swap": if it still happens now that each release has a commit of its own, write what Core answered (row before, after the swap, after the way back), its log around both starts, and logs/self-update.log. If it doesn't, say so: then it was the fixture. One more try either way with two releases on the same commit, since a release may be published twice from one commit.
