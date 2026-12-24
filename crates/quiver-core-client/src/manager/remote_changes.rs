@@ -59,15 +59,9 @@ impl ConnectionManager {
         self.remotes.change(|configs| {
             let saved = configs.iter_mut().find(|c| c.id == id);
             let saved = saved.ok_or_else(|| Error::ConnectionNotFound(id.to_string()))?;
-            saved.name.clone_from(&name);
+            saved.name = name;
             Ok(())
         })?;
-        {
-            let mut guard = self.active.write().await;
-            if guard.config().id == id {
-                guard.set_name(name);
-            }
-        }
         self.listing.tell().await;
         Ok(())
     }

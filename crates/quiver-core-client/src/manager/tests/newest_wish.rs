@@ -172,8 +172,9 @@ async fn a_remote_renamed_during_the_switch_to_it_arrives_with_its_new_name() {
     held.go_on.notify_one();
     switching.await.unwrap().unwrap();
 
-    let active = here.manager.active.read().await.config().name.clone();
-    assert_eq!(active, "Lab");
+    let listed = here.manager.get_connections().await;
+    assert_eq!(listed.active_id, "a");
+    assert_eq!(listed.connections[1].name, "Lab");
 }
 
 #[tokio::test]
@@ -205,6 +206,65 @@ async fn closing_quiver_during_its_first_start_ends_what_it_began() {
     manager.shutdown().await;
     assert!(held.is_torn_down());
     starting.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_first_start_that_never_answers_holds_neither_a_switch_nor_a_question() {
+    let held = HeldConnection::new("local");
+    let h = harness(held.boxed(), None);
+    knows(&h.manager, "a");
+    let manager = Arc::new(h.manager);
+    let starting = tokio::spawn({
+        let manager = Arc::clone(&manager);
+        async move { manager.start().await }
+    });
+    held.began.notified().await;
+
+    manager.transport().await;
+    assert_eq!(manager.get_connections().await.active_id, "local");
+    manager.rename_connection("a", "Lab".into()).await.unwrap();
+    let next = StubConnection::boxed_of_kind("a", ConnectionKind::Remote);
+    manager.switch_to("a", async { Ok(next) }).await.unwrap();
+
+    starting.await.unwrap();
+    assert!(held.is_torn_down());
+    let wanted = [
+        "Starting",
+        "local",
+        "Disconnected",
+        "Starting",
+        "a",
+        "Ready",
+    ];
+    assert_eq!(h.events.told(), wanted);
+    manager.start().await;
+    assert_eq!(manager.active_connection().await.id, "a");
+}
+
+#[tokio::test]
+async fn a_lost_remote_that_is_gone_at_the_end_of_its_retry_is_still_lost() {
+    let lost = StubConnection {
+        starts: CoreStatus::Disconnected,
+        ..StubConnection::of_kind("a", ConnectionKind::Remote, Arc::default())
+    };
+    let h = harness(Box::new(lost), None);
+    knows(&h.manager, "a");
+    h.manager.start().await;
+    let manager = Arc::new(h.manager);
+    let held = HeldConnection::new("a");
+    let switching = begin_switch(&manager, &held);
+    held.began.notified().await;
+    let forget = |remotes: &mut Vec<ConnectionConfig>| {
+        remotes.clear();
+        Ok(())
+    };
+    manager.remotes.change(forget).unwrap();
+    held.go_on.notify_one();
+
+    let switched = switching.await.unwrap();
+    assert!(matches!(switched, Err(Error::ConnectionNotFound(id)) if id == "a"));
+    let once = ["Starting", "Disconnected"];
+    assert_eq!(h.events.told(), [once, once].concat());
 }
 
 #[tokio::test]

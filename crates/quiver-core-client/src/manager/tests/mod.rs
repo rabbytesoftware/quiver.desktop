@@ -1,5 +1,4 @@
 use super::device_id::device_id;
-use super::switch::retire_streams_and_teardown;
 use super::testing::{hand_ticks, Announcing, Hand, RecordingEvents};
 use super::*;
 use crate::bridge::FrameSink;
@@ -90,13 +89,6 @@ impl QuiverConnection for StubConnection {
     fn config(&self) -> &ConnectionConfig {
         &self.config
     }
-
-    fn set_name(
-        &mut self,
-        name: String,
-    ) {
-        self.config.name = name;
-    }
 }
 
 struct Harness {
@@ -114,8 +106,9 @@ fn harness(
     let events = Arc::new(RecordingEvents::default());
     let settings = Arc::new(MemorySettingsStore::new());
     let secrets = Arc::new(MemorySecretStore::new());
+    let local = LocalConfig::new(Some("/tmp/quiver-manager-tests"), None);
     let deps = ManagerDeps {
-        local: LocalConfig::new(Some("/tmp/quiver-manager-tests"), None),
+        local: local.clone(),
         settings: settings.clone(),
         secrets: secrets.clone(),
         events: events.clone(),
@@ -125,7 +118,12 @@ fn harness(
     };
     let (hand, source) = hand_ticks();
     Harness {
-        manager: ConnectionManager::with_connection(active, deps, source),
+        manager: ConnectionManager::with_connection(
+            active,
+            LocalConnection::new(local),
+            deps,
+            source,
+        ),
         hand,
         events,
         settings,

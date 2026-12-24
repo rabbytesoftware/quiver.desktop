@@ -1,9 +1,11 @@
-use std::future::Future;
+mod newest;
+mod wanted;
+mod wish;
 
 use tokio::sync::watch::Sender;
 
-use super::newest::Newest;
-use super::wish::Wish;
+use newest::Newest;
+pub(super) use wish::Wish;
 
 #[derive(Default)]
 pub(super) struct Wishes {
@@ -17,6 +19,23 @@ impl Wishes {
     ) -> Wish {
         let mut number = 0;
         self.newest.send_modify(|newest| number = newest.ask(host));
+        self.numbered(number)
+    }
+
+    pub fn first(
+        &self,
+        host: &str,
+    ) -> Option<Wish> {
+        let mut number = None;
+        self.newest
+            .send_modify(|newest| number = newest.first(host));
+        number.map(|number| self.numbered(number))
+    }
+
+    fn numbered(
+        &self,
+        number: u64,
+    ) -> Wish {
         Wish {
             number,
             newest: self.newest.subscribe(),
@@ -40,17 +59,5 @@ impl Wishes {
 
     pub fn close(&self) {
         self.newest.send_modify(Newest::close);
-    }
-
-    pub async fn while_open<T>(
-        &self,
-        work: impl Future<Output = T>,
-    ) -> Option<T> {
-        let mut newest = self.newest.subscribe();
-        tokio::select! {
-            biased;
-            _ = newest.wait_for(Newest::is_closed) => None,
-            done = work => Some(done),
-        }
     }
 }

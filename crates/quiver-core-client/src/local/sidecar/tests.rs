@@ -16,17 +16,10 @@ fn test_host() -> LocalHost {
     return LocalHost::Pipe("quiver-test".into());
 }
 
-/// Answers `/v0/health` however the test needs it answered.
 enum Peer {
-    /// A daemon that is up.
     Healthy,
-    /// Something is listening, but it is not quiver.core — the case the
-    /// fixed local address makes possible, and the reason the decision to
-    /// spawn is taken on a health ANSWER rather than on a bind.
     AStranger,
-    /// Nothing is listening at all.
     Absent,
-    /// Accepts the connection and never answers.
     Hung,
 }
 
@@ -57,45 +50,29 @@ impl Transport for StubTransport {
     }
 }
 
-/// The probe `ensure_running` decides on. A daemon that answers is one the
-/// app must NOT spawn a second copy of — that is the whole of finding D on
-/// Windows, where the second copy used to land on a port of its own and
-/// survive as an orphan.
 #[tokio::test]
 async fn a_daemon_that_answers_health_is_reported_running() {
     assert!(health_ok(&StubTransport(Peer::Healthy)).await);
 }
 
-/// Nothing listening: the app must spawn. This is the case that has to keep
-/// working — a convergence check that reports "already running" when nothing
-/// is would leave the app with no daemon at all.
 #[tokio::test]
 async fn an_unreachable_address_is_not_reported_running() {
     assert!(!health_ok(&StubTransport(Peer::Absent)).await);
 }
 
-/// The fixed local port is a shared name, and an unrelated process can hold
-/// it. It cannot answer `/v0/health`, so the probe must say no — otherwise
-/// the app skips its own spawn and proxies to a stranger, which is the one
-/// outcome worse than not starting.
+#[tokio::test(start_paused = true)]
+async fn a_daemon_that_accepts_and_never_answers_is_not_waited_for() {
+    assert!(!health_ok(&StubTransport(Peer::Hung)).await);
+}
+
 #[tokio::test]
 async fn a_process_that_is_not_quiver_core_is_not_reported_running() {
     assert!(!health_ok(&StubTransport(Peer::AStranger)).await);
 }
 
-// ── Reaping the daemon ───────────────────────────────────────────────────
-
-/// Stands in for a `Child`, which cannot be constructed without a running
-/// process. Nothing about `take_spawned` depends on
-/// what the handle is, which is exactly why it is generic.
 #[derive(Debug, PartialEq)]
 struct FakeChild(u32);
 
-/// The property both callers of `reap` depend on. `ExitRequested` and `Exit`
-/// both arrive on a normal quit, and a switch away from local can be followed
-/// by one of them — so the handle must come out once and then be gone. A
-/// second `kill()` on the same pid is a signal aimed at whatever the OS has
-/// since given that number to.
 #[test]
 fn a_spawned_child_is_taken_exactly_once() {
     let slot = Mutex::new(Some(FakeChild(4242)));
@@ -108,11 +85,6 @@ fn a_spawned_child_is_taken_exactly_once() {
     );
 }
 
-/// `teardown` takes `&self`, so this mutex is shared with every other caller,
-/// and `kill()` consumes the child and blocks on the OS. The lock must
-/// therefore be gone by the time the caller has a child to kill — which is
-/// what returning it achieves, and what "lock, match, kill in the arm" would
-/// not.
 #[test]
 fn the_lock_is_free_once_the_child_is_out_of_it() {
     let slot = Mutex::new(Some(FakeChild(1)));
@@ -124,10 +96,6 @@ fn the_lock_is_free_once_the_child_is_out_of_it() {
     );
 }
 
-/// The ownership rule, through the real type. `ensure_running` adopts a daemon
-/// that is already answering `/v0/health` rather than spawning one, so no
-/// handle is recorded, and reaping must be a quiet no-op that does not even
-/// ask the adopted daemon to shut down.
 #[tokio::test]
 async fn a_daemon_this_app_did_not_spawn_is_left_alone() {
     let manager = SidecarManager::new(LocalConfig {
@@ -155,15 +123,12 @@ async fn a_daemon_that_accepts_shutdown_is_not_killed() {
     assert!(request_shutdown(&StubTransport(Peer::Healthy), TICK).await);
 }
 
-/// Each of these must fall back to killing the remembered pid.
 #[tokio::test]
 async fn a_refused_or_unreachable_or_hung_shutdown_reports_failure() {
     assert!(!request_shutdown(&StubTransport(Peer::AStranger), TICK).await);
     assert!(!request_shutdown(&StubTransport(Peer::Absent), TICK).await);
     assert!(!request_shutdown(&StubTransport(Peer::Hung), TICK).await);
 }
-
-// ── The daemon's own output ──────────────────────────────────────────────
 
 fn described(event: CoreEvent) -> (log::Level, String) {
     describe_event(&event).expect("this event must reach the log")
@@ -178,9 +143,6 @@ fn stdout_from_the_daemon_reaches_the_log_at_debug() {
     assert_eq!(line, "[core] starting quiver daemon on unix://");
 }
 
-/// The case the discarded receiver actually cost. A daemon that cannot bind
-/// says so on stderr and exits; the app then reported only "did not become
-/// ready after 5000ms" and threw the reason away.
 #[test]
 fn stderr_from_the_daemon_reaches_the_log_loudly() {
     let (level, line) = described(CoreEvent::Stderr(
@@ -190,8 +152,6 @@ fn stderr_from_the_daemon_reaches_the_log_loudly() {
     assert!(line.contains("address already in use"), "got {line:?}");
 }
 
-/// Not the daemon failing — the plugin failing to keep reading it. Distinct
-/// enough to be worth its own level: nothing more will arrive on this stream.
 #[test]
 fn a_stream_error_is_logged_as_an_error() {
     let (level, line) = described(CoreEvent::Error("stdout is not utf-8".into()));
@@ -199,9 +159,6 @@ fn a_stream_error_is_logged_as_an_error() {
     assert!(line.contains("stdout is not utf-8"), "got {line:?}");
 }
 
-/// A daemon that has exited leaves the app holding a transport aimed at an
-/// address nothing answers on. The exit code is the whole of the diagnosis,
-/// so it has to be in the line.
 #[test]
 fn a_terminated_daemon_names_its_exit_code_and_signal() {
     let (level, line) = described(CoreEvent::Terminated {
@@ -213,11 +170,6 @@ fn a_terminated_daemon_names_its_exit_code_and_signal() {
     assert!(line.contains("signal: None"), "got {line:?}");
 }
 
-/// The pump has to consume the stream to the end and then stop on its own.
-/// A pump that returned early would stop draining the pipe, and the plugin's
-/// reader threads fill a bounded channel — so the daemon would eventually
-/// block on its own stdout. A pump that never returned would leak a task per
-/// spawn.
 #[tokio::test]
 async fn the_pump_drains_the_stream_and_ends_with_it() {
     let (tx, rx) = tokio::sync::mpsc::channel(4);
@@ -227,8 +179,6 @@ async fn the_pump_drains_the_stream_and_ends_with_it() {
     tx.send(CoreEvent::Stderr(b"two\n".to_vec()))
         .await
         .expect("the pump's channel must accept events");
-    // The daemon is gone and the plugin has closed the channel. Without the
-    // sender dropped this call never returns, which is the point.
     drop(tx);
 
     tokio::time::timeout(Duration::from_secs(5), pump_events(rx))
@@ -236,10 +186,6 @@ async fn the_pump_drains_the_stream_and_ends_with_it() {
         .expect("the pump must end when the daemon's stream closes");
 }
 
-// ── Reading the daemon's streams ─────────────────────────────────────────
-
-/// Each newline ends one event, whatever the chunking, and what the daemon wrote
-/// without a trailing newline before it died is still delivered.
 #[tokio::test]
 async fn a_stream_is_read_line_by_line_and_the_unterminated_tail_is_kept() {
     use tokio::io::AsyncWriteExt;
@@ -267,9 +213,6 @@ async fn a_missing_stream_ends_at_once() {
     assert!(rx.recv().await.is_none());
 }
 
-/// The daemon exits while a child of its own (a supervised arrow) still holds its stdout: the pipe never
-/// reaches EOF, so only an explicit wait collects the exit. Left alone it stays a zombie, which
-/// `kill(pid, 0)` reports as alive.
 #[cfg(unix)]
 #[tokio::test]
 async fn a_daemon_that_exited_is_collected_even_while_its_pipes_stay_open() {

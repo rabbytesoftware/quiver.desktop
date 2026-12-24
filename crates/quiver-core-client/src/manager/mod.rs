@@ -4,7 +4,6 @@ mod device_id;
 mod listing;
 mod merge;
 mod moved_address;
-mod newest;
 mod remote_changes;
 mod saved_remotes;
 mod sight;
@@ -12,8 +11,6 @@ mod status;
 mod switch;
 #[cfg(test)]
 mod testing;
-mod wanted;
-mod wish;
 mod wishes;
 
 use std::sync::Arc;
@@ -40,11 +37,12 @@ use wishes::Wishes;
 const LOCAL: &str = "local";
 
 pub struct ConnectionManager {
-    active: Arc<RwLock<Box<dyn QuiverConnection>>>,
+    active: Arc<RwLock<Arc<dyn QuiverConnection>>>,
     switching: Arc<Mutex<()>>,
     wishes: Wishes,
     remotes: Arc<SavedRemotes>,
     listing: Arc<Listing>,
+    local: LocalConnection,
     https_only: Arc<HttpsOnly>,
     status: Status,
     deps: ManagerDeps,
@@ -53,15 +51,16 @@ pub struct ConnectionManager {
 impl ConnectionManager {
     pub fn new(deps: ManagerDeps) -> Self {
         let local = LocalConnection::new(deps.local.clone());
-        Self::with_connection(Box::new(local), deps, of_the_clock())
+        Self::with_connection(Box::new(local.clone()), local, deps, of_the_clock())
     }
 
     fn with_connection(
         active: Box<dyn QuiverConnection>,
+        local: LocalConnection,
         deps: ManagerDeps,
         ticks: TickSource,
     ) -> Self {
-        let active = Arc::new(RwLock::new(active));
+        let active = Arc::new(RwLock::new(Arc::from(active)));
         let remotes = Arc::new(SavedRemotes::new(Arc::clone(&deps.settings)));
         let listing = Listing {
             active: Arc::clone(&active),
@@ -75,6 +74,7 @@ impl ConnectionManager {
             wishes: Wishes::default(),
             remotes,
             listing: Arc::new(listing),
+            local,
             https_only: Arc::default(),
             status: Status::new(Arc::clone(&deps.events), ticks, Arc::clone(&deps.is_seen)),
             deps,
@@ -90,12 +90,15 @@ impl ConnectionManager {
     }
 
     async fn start_active(&self) -> Option<JoinHandle<()>> {
-        let _switching = self.wishes.while_open(self.switching.lock()).await?;
-        let turn = self.status.begin();
-        let active = self.active.read().await;
-        let status = self.wishes.while_open(active.start()).await?;
-        self.follow(&**active, turn, status);
-        self.announce_on_ready(&**active, status)
+        let active = self.in_place().await;
+        let wish = self.wishes.first(&active.config().id)?;
+        let started = self.start_first(&wish, &*active).await;
+        self.wishes.answered(&wish);
+        started.ok().flatten()
+    }
+
+    async fn in_place(&self) -> Arc<dyn QuiverConnection> {
+        Arc::clone(&*self.active.read().await)
     }
 
     fn follow(
@@ -156,12 +159,11 @@ impl ConnectionManager {
     }
 
     pub async fn transport(&self) -> Arc<dyn Transport> {
-        let active = self.active.read().await;
-        self.status.watched(active.transport())
+        self.status.watched(self.in_place().await.transport())
     }
 
     pub async fn active_connection(&self) -> ActiveConnection {
-        let active = self.active.read().await;
+        let active = self.in_place().await;
         ActiveConnection {
             id: active.config().id.clone(),
             transport: self.status.watched(active.transport()),
@@ -172,7 +174,7 @@ impl ConnectionManager {
         self.wishes.close();
         let _switching = self.switching.lock().await;
         self.status.end();
-        self.active.read().await.teardown().await;
+        self.in_place().await.teardown().await;
     }
 }
 

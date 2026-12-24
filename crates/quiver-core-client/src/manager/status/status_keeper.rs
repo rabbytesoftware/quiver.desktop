@@ -15,6 +15,7 @@ impl StatusKeeper {
         let said = Said {
             turn: 0,
             status: CoreStatus::Disconnected,
+            settled: CoreStatus::Disconnected,
             reason: None,
         };
         Self {
@@ -29,6 +30,10 @@ impl StatusKeeper {
 
     pub fn status(&self) -> CoreStatus {
         self.lock().status
+    }
+
+    pub fn settled(&self) -> CoreStatus {
+        self.lock().settled
     }
 
     pub fn reason(&self) -> Option<Error> {
@@ -53,6 +58,9 @@ impl StatusKeeper {
         }
         let is_new = said.status != status || !are_alike(said.reason.as_ref(), reason.as_ref());
         said.status = status;
+        if status != CoreStatus::Starting {
+            said.settled = status;
+        }
         said.reason = reason;
         if is_new {
             self.events.emit_core_status(status);
@@ -85,6 +93,7 @@ mod tests {
         assert_eq!(keeper.status(), CoreStatus::Ready);
         assert!(keeper.say(new, CoreStatus::Starting, None));
         assert_eq!(events.told(), ["Ready", "Starting"]);
+        assert_eq!(keeper.settled(), CoreStatus::Ready);
     }
 
     #[test]

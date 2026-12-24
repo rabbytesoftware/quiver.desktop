@@ -5,9 +5,9 @@ use tokio::sync::watch::Receiver;
 use super::newest::Newest;
 use crate::{Error, Result};
 
-pub(super) struct Wish {
-    pub number: u64,
-    pub newest: Receiver<Newest>,
+pub(in crate::manager) struct Wish {
+    pub(super) number: u64,
+    pub(super) newest: Receiver<Newest>,
 }
 
 impl Wish {

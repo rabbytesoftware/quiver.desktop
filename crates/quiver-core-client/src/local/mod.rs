@@ -1,5 +1,3 @@
-//! The connection to the quiver.core this app spawns and supervises itself.
-
 mod config;
 mod host;
 mod sidecar;
@@ -16,8 +14,6 @@ use host::transport_for;
 pub use host::LocalHost;
 use sidecar::SidecarManager;
 
-/// The local connection's config as it is before anyone renames it. The
-/// connection list shows this when another connection is active.
 pub(crate) fn default_config() -> ConnectionConfig {
     ConnectionConfig {
         id: "local".into(),
@@ -28,6 +24,7 @@ pub(crate) fn default_config() -> ConnectionConfig {
     }
 }
 
+#[derive(Clone)]
 pub struct LocalConnection {
     config: ConnectionConfig,
     transport: Arc<dyn Transport>,
@@ -59,8 +56,6 @@ impl QuiverConnection for LocalConnection {
         CoreStatus::Ready
     }
 
-    /// Stop the daemon this connection spawned, and only that one. See
-    /// [`SidecarManager::reap`].
     async fn teardown(&self) {
         self.sidecar.reap(self.transport.as_ref()).await;
     }
@@ -71,12 +66,5 @@ impl QuiverConnection for LocalConnection {
 
     fn config(&self) -> &ConnectionConfig {
         &self.config
-    }
-
-    fn set_name(
-        &mut self,
-        name: String,
-    ) {
-        self.config.name = name;
     }
 }
