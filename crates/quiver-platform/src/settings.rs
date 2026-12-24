@@ -33,8 +33,6 @@ pub struct SettingsStore {
 }
 
 impl SettingsStore {
-    /// Opens `path`, which may not exist yet (an empty store). A file that is
-    /// not a JSON object is an error rather than being silently replaced.
     pub fn open(path: impl Into<PathBuf>) -> Result<Self> {
         let path = path.into();
         let entries = match std::fs::read_to_string(&path) {

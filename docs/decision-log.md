@@ -770,3 +770,9 @@ GPUI's test dispatcher looks for work first and registers what wakes it after th
 between is never seen, and the test waits forever. The app has other dispatchers, so it can't happen there.
 `wait_for` therefore doesn't wait for GPUI. `WorkerRest` counts how often a tokio worker comes to rest, which is always
 after what it sent, and the test looks again then. Tokio wakes the test itself, so nothing is lost.
+
+## 2026-12-24 — A settings file while it is written
+
+`SettingsStore` keeps one lock for writing and one for its entries. The entries are only locked to read or to replace
+them, never while the file is written, so the window's thread can always read. A file that isn't a JSON object is an
+error when it is opened, because an empty store in its place would be written over it.
