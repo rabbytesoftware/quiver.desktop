@@ -5,7 +5,7 @@ use gpui::{div, px, AnyElement, Context};
 
 use super::layout::{row, section};
 use super::state::Gallery;
-use crate::theme::ActiveQuiver;
+use crate::style::theme::ActiveQuiver;
 use crate::{
     Avatar, Button, ButtonVariant, Frame, FrameDescription, FrameFooter, FrameHeader, FramePanel,
     FrameTitle, ProgressButton, ScrollArea, WavyLine,

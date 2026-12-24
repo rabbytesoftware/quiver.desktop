@@ -21,7 +21,7 @@ use gpui::{
 };
 use quiver_theme::{FontFamily, Mode, TypeScale};
 
-use crate::theme::{install, window_root, ActiveQuiver};
+use crate::style::theme::{install, window_root, ActiveQuiver};
 use crate::{Button, ButtonSize, ButtonVariant};
 
 impl Render for Gallery {

@@ -1,0 +1,9 @@
+pub(crate) mod avatar;
+pub(crate) mod clipped_disc;
+pub(crate) mod cover;
+pub(crate) mod icon;
+pub(crate) mod icon_paths;
+pub(crate) mod path_cache;
+pub(crate) mod photo;
+pub(crate) mod status_glyph;
+pub(crate) mod svg_path;

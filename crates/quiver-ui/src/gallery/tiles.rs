@@ -5,7 +5,7 @@ use gpui::{div, px, AnyElement, Context};
 
 use super::layout::{row, section};
 use super::state::Gallery;
-use crate::tile_art::TileArtKind;
+use crate::tiles::tile_art::TileArtKind;
 use crate::{
     CardArt, PageHeader, SearchInput, SectionHeader, Tile, TileBadge, TileSize, TileStart,
     TileStatus,
