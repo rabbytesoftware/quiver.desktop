@@ -70,10 +70,14 @@ fn end_dialogs_now() {}
 pub(in super::super) fn when_closed(
     main: AnyWindowHandle,
     cx: &App,
-    quit: impl Fn(&mut App) + 'static,
+    quit: impl FnOnce(&mut App) + 'static,
 ) {
+    let mut quit = Some(quit);
     cx.on_window_closed(move |cx| {
-        if !cx.windows().contains(&main) {
+        if cx.windows().contains(&main) {
+            return;
+        }
+        if let Some(quit) = quit.take() {
             quit(cx);
         }
     })
@@ -116,7 +120,9 @@ mod tests {
     use super::*;
 
     #[gpui::test]
-    fn closing_the_main_window_quits_though_an_arrow_s_window_is_open(cx: &mut TestAppContext) {
+    fn closing_the_main_window_quits_once_though_an_arrow_s_window_is_open(
+        cx: &mut TestAppContext
+    ) {
         let main = cx.add_window(|_, _| Empty).into();
         let arrow = cx.add_window(|_, _| Empty);
         let other = cx.add_window(|_, _| Empty);
@@ -135,6 +141,11 @@ mod tests {
             .unwrap();
         assert_eq!(quits.get(), 1);
         assert!(other.update(cx, |_, _, _| ()).is_ok());
+
+        other
+            .update(cx, |_, window, _| window.remove_window())
+            .unwrap();
+        assert_eq!(quits.get(), 1);
     }
 
     #[gpui::test]
