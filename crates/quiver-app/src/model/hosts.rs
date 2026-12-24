@@ -7,6 +7,7 @@ use quiver_state::remote::flows::connect;
 use quiver_state::remote::{toast_for, ConnectionOutcome};
 use quiver_state::sidebar::{HostAsk, HostCrossing, SwitchAnswer};
 use quiver_ui::ToastKind;
+use tokio::sync::oneshot;
 
 use super::AppModel;
 use crate::bridge::{follow_store, spawn_action};
@@ -84,16 +85,23 @@ impl AppModel {
     }
 
     fn connect_to(
-        &self,
+        &mut self,
         ask: HostAsk,
         name: String,
         cx: &mut Context<Self>,
     ) {
         let services = Arc::clone(&self.services);
         let to = ask.host.clone();
+        let (tell, is_asked) = oneshot::channel::<()>();
+        let before = self.host_asked.replace(is_asked);
         let work = async move {
+            if let Some(before) = before {
+                before.await.ok();
+            }
             let (backend, connections) = (services.backend.as_ref(), &services.connections);
-            connect(backend, connections, &to, || services.status.status()).await
+            let connecting = connect(backend, connections, &to, || services.status.status());
+            let telling = async move { tell.send(()).ok() };
+            tokio::join!(biased; connecting, telling).0
         };
         let handle = self.handle().clone();
         spawn_action(cx, &handle, work, move |model: &mut Self, outcome, cx| {
@@ -137,7 +145,7 @@ mod tests {
     use quiver_state::sidebar::CrossingStage;
     use quiver_state::Error;
     use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
-    use tokio::sync::{oneshot, Mutex};
+    use tokio::sync::Mutex;
 
     use super::*;
     use crate::views::remote::testing::{app_with_lab, until, LAB, NAS};
