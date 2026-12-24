@@ -254,7 +254,9 @@ A run or an update of Quiver's own row also carries its release, which `OwnRelea
   show nothing until something is typed.
 - An installed app that takes more than one kind of extension shows a tab for each, also when it has none.
 - Settings and Inspect close when the arrow is gone. The page then says that it couldn't be loaded.
-  A question about removing something that was asked in Settings closes with it.
+- Settings also close when the arrow leaves the library, although Core still shows a preview of it, and when no section is
+  left. What was typed goes, and nothing is saved for it any more. A question about removing an arrow ends when that arrow
+  leaves the library, wherever it was asked.
 - The detail is read again when the arrow leaves the library, here or elsewhere.
 
 ### The window of a started arrow

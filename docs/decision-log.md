@@ -748,7 +748,9 @@ has this reason. An older one says what Core says of the job.
 Core sends a last return only when a run ends, not when the stream opens, and a frame that was missed never comes again.
 What a row has may then be of an older run, and an arrow whose install failed may have no row at all. So the last return
 is read anew for each job that failed at a step (`LastReturns`), and kept under the job. The notice and Downloads take
-it from there. One that couldn't be read is asked for again when the queue or a row changes.
+it from there. One that couldn't be read is asked for again when its job or the row of its arrow changes.
+
+An arrow that has left the library already is no failure of its removal, so a late yes ends without a word.
 
 A program can print a secret. What it printed is shown, and never written to the log: the log has the arrow and the kind
 of failure.
