@@ -15,15 +15,6 @@ pub fn warning_key(code: &str) -> Option<Key> {
     })
 }
 
-pub fn confidence_key(confidence: &str) -> Option<Key> {
-    Some(match confidence {
-        "high" => arrow::INFERRED_CONFIDENCE_HIGH,
-        "medium" => arrow::INFERRED_CONFIDENCE_MEDIUM,
-        "low" => arrow::INFERRED_CONFIDENCE_LOW,
-        _ => return None,
-    })
-}
-
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BuildMatch {
     pub level: Option<InferenceConfidence>,
@@ -63,8 +54,6 @@ mod tests {
     fn known_codes_map_and_unknown_ones_do_not() {
         assert!(warning_key("assumed_arch").is_some());
         assert!(warning_key("toString").is_none());
-        assert!(confidence_key("medium").is_some());
-        assert!(confidence_key("certain").is_none());
     }
 
     #[test]

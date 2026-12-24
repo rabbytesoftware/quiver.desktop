@@ -1,6 +1,4 @@
 use super::{RevealFacts, TileKind};
-use crate::arrow_details::actions::launch_label;
-use crate::arrow_details::facts::LifecycleFacts;
 use crate::arrow_details::RunState;
 use crate::i18n::Key;
 use crate::tile::{BadgePolicy, Interface, Marks};
@@ -28,16 +26,6 @@ pub struct TileInput {
 }
 
 impl TileInput {
-    pub fn with_lifecycle(
-        mut self,
-        lifecycle: Option<&LifecycleFacts>,
-    ) -> Self {
-        self.start_label = lifecycle
-            .filter(|l| !l.execute.is_empty())
-            .map(|l| launch_label(Some(l)));
-        self
-    }
-
     pub fn arrow(
         namespace: &str,
         name: &str,

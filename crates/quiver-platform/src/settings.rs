@@ -21,8 +21,6 @@ pub const CONNECTIONS_FILE: &str = "connections.json";
 pub const DEVICE_FILE: &str = "device.json";
 pub const LIBRARY_FILE: &str = "library.json";
 pub const ARROW_SETTINGS_FILE: &str = "arrow-settings.json";
-/// Key of the saved remote connections inside [`CONNECTIONS_FILE`].
-pub const CONNECTIONS_KEY: &str = "connections";
 /// Key of this installation's pairing id inside [`DEVICE_FILE`].
 pub const DEVICE_ID_KEY: &str = "device_id";
 

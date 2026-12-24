@@ -54,16 +54,6 @@ pub fn grid_items(arrows: &[CollectionArrow]) -> Vec<GridItem> {
         .collect()
 }
 
-/// The exact routes that were asked for (`github.com/rabbyte/ark-survival@v3.1.0`), not the bare package
-/// path: `to_collection_arrow` already split the version off every member, resolved or not.
-pub fn unresolved_routes(arrows: &[CollectionArrow]) -> Vec<String> {
-    arrows
-        .iter()
-        .filter(|a| !a.resolved)
-        .map(collection_arrow_route)
-        .collect()
-}
-
 #[derive(Clone, PartialEq, Debug)]
 pub struct FollowButton {
     pub label: Key,
@@ -144,19 +134,6 @@ mod tests {
         assert_eq!(
             display_name(&member("github.com/x/ark", None, true, Some(""))),
             "ark"
-        );
-    }
-
-    #[test]
-    fn unresolved_routes_keep_the_version_that_was_asked_for() {
-        let arrows = [
-            member("github.com/x/ark", Some("v3.1.0"), false, None),
-            member("github.com/x/ok", None, true, Some("Ok")),
-            member("github.com/x/bare", None, false, None),
-        ];
-        assert_eq!(
-            unresolved_routes(&arrows),
-            ["github.com/x/ark@v3.1.0", "github.com/x/bare"]
         );
     }
 

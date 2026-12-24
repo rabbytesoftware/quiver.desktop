@@ -137,19 +137,8 @@ fn badge(input: &TileInput) -> Option<TileBadge> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrow_details::facts::{LifecycleFacts, StepSpec};
     use crate::domain::Extends;
     use crate::tile::{BadgePolicy, Marks};
-
-    fn lifecycle_with_execute() -> LifecycleFacts {
-        LifecycleFacts {
-            execute: vec![StepSpec {
-                step_type: "run".into(),
-                ..StepSpec::default()
-            }],
-            ..LifecycleFacts::default()
-        }
-    }
 
     fn installed(state: RunState) -> TileInput {
         TileInput {
@@ -234,20 +223,11 @@ mod tests {
                 label: arrow::ACTION_START
             })
         );
-        let no_execute =
-            installed(RunState::Ready).with_lifecycle(Some(&LifecycleFacts::default()));
-        assert_eq!(build_tile(&no_execute).hover_action, None);
-    }
-
-    #[test]
-    fn open_replaces_start_for_an_arrow_that_launches_its_app() {
-        let mut lifecycle = lifecycle_with_execute();
-        lifecycle.execute[0].command = Some("${ARROW_APP}".into());
-        let input = installed(RunState::Ready).with_lifecycle(Some(&lifecycle));
-        assert_eq!(
-            build_tile(&input).hover_action.unwrap().label,
-            arrow::ACTION_OPEN
-        );
+        let nothing_to_run = TileInput {
+            start_label: None,
+            ..installed(RunState::Ready)
+        };
+        assert_eq!(build_tile(&nothing_to_run).hover_action, None);
     }
 
     #[test]

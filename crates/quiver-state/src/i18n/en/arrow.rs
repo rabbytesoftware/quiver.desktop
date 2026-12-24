@@ -76,9 +76,6 @@ pub const STEP_TYPE_EXPOSE: Key = Key::new("arrow.step.type.expose");
 pub const STEP_TYPE_UNEXPOSE: Key = Key::new("arrow.step.type.unexpose");
 pub const INFERRED_CONFIDENCE: Key = Key::new("arrow.inferred.confidence");
 pub const INFERRED_WARNINGS: Key = Key::new("arrow.inferred.warnings");
-pub const INFERRED_CONFIDENCE_HIGH: Key = Key::new("arrow.inferred.confidence.high");
-pub const INFERRED_CONFIDENCE_MEDIUM: Key = Key::new("arrow.inferred.confidence.medium");
-pub const INFERRED_CONFIDENCE_LOW: Key = Key::new("arrow.inferred.confidence.low");
 pub const INFERRED_WARNING_ASSUMED_ARCH: Key = Key::new("arrow.inferred.warning.assumed_arch");
 pub const INFERRED_WARNING_EMULATED: Key = Key::new("arrow.inferred.warning.emulated");
 pub const INFERRED_WARNING_WINDOWS_EXE_UNVERIFIED: Key =
@@ -226,9 +223,6 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
     (STEP_TYPE_UNEXPOSE, Message::Text("unexpose")),
     (INFERRED_CONFIDENCE, Message::Text("Confidence: {confidence}")),
     (INFERRED_WARNINGS, Message::Text("Things to check")),
-    (INFERRED_CONFIDENCE_HIGH, Message::Text("high")),
-    (INFERRED_CONFIDENCE_MEDIUM, Message::Text("medium")),
-    (INFERRED_CONFIDENCE_LOW, Message::Text("low")),
     (INFERRED_WARNING_ASSUMED_ARCH, Message::Text("The CPU architecture was assumed, not stated by the release.")),
     (INFERRED_WARNING_EMULATED, Message::Text("This build runs through emulation on your platform.")),
     (INFERRED_WARNING_WINDOWS_EXE_UNVERIFIED, Message::Text("The Windows executable could not be verified.")),
