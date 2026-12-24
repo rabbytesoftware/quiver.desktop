@@ -23,3 +23,7 @@ J14. quiver-ui/src/motion/flights/landing.rs:10 accepts a card that is only part
 J15. Downloads: the places are named after the job (`downloads.tile.{job_id}`, `downloads.current:{namespace}`), so when the job moves between current, queue and finished while its page is open, the flight home finds nothing. Name a place after the arrow it opens, as docs/decision-log.md says. When two cards of one page open the same arrow, one of them is the place.
 J16. flight_way.rs:24: the curve of the flight is cubic-bezier(.2,.8,.2,1), not the sidebar's. This replaces what I wrote before.
 Both reviews are now in: J6 to J16. Then say so in STATUS.md with the hash and wait for the parts.
+
+## 18:59Z
+J17. For J8: the same hang is in views/remote/testing.rs `until`, model/hosts.rs and views/menus/arrow_asked.rs, and `the_last_host_that_was_chosen_wins` failed twice on claude/atlantis-page. Find its reason; when it isn't the lost wake-up, mend that one too.
+J18, for the day page and windows are both merged: they both change `SystemAlert`, `ask_first` and gtk_alert.rs; keep the way of windows (alert_parents.rs, no question to GPUI for an X11 handle). A question gets an end there: use it so that the question of Uninstall ends when Settings of the arrow closes, also when Settings was closed by hand first, on all three systems, and counts as not confirmed (page point 6).
