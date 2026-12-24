@@ -5,7 +5,7 @@ use quiver_state::connection::ConnectionState;
 use quiver_state::domain::ConnectionStatus;
 use quiver_state::remote::flows::connect;
 use quiver_state::remote::{toast_for, ConnectionOutcome};
-use quiver_state::sidebar::{HostCrossing, SwitchAnswer};
+use quiver_state::sidebar::{HostAsk, HostCrossing, SwitchAnswer};
 use quiver_ui::ToastKind;
 
 use super::AppModel;
@@ -41,8 +41,8 @@ impl AppModel {
         };
         let status = self.services.status.status();
         let asked = self.crossing.update(|hosts| hosts.chosen(host, status));
-        if let Some(host) = asked {
-            self.connect_to(host, name, cx);
+        if let Some(ask) = asked {
+            self.connect_to(ask, name, cx);
         }
     }
 
@@ -85,34 +85,30 @@ impl AppModel {
 
     fn connect_to(
         &self,
-        host: String,
+        ask: HostAsk,
         name: String,
         cx: &mut Context<Self>,
     ) {
         let services = Arc::clone(&self.services);
-        let to = host.clone();
+        let to = ask.host.clone();
         let work = async move {
             let (backend, connections) = (services.backend.as_ref(), &services.connections);
             connect(backend, connections, &to, || services.status.status()).await
         };
         let handle = self.handle().clone();
         spawn_action(cx, &handle, work, move |model: &mut Self, outcome, cx| {
-            model.connected(&host, &name, &outcome, cx);
+            model.connected(&ask, &name, &outcome, cx);
         });
     }
 
     fn connected(
         &mut self,
-        host: &str,
+        ask: &HostAsk,
         name: &str,
         outcome: &ConnectionOutcome,
         cx: &mut Context<Self>,
     ) {
-        let has_arrived = matches!(outcome, ConnectionOutcome::Connected { .. });
-        let answer = self.crossing.update(|hosts| match has_arrived {
-            true => hosts.arrived(host),
-            false => hosts.failed(host),
-        });
+        let answer = self.crossing.update(|hosts| hosts.answered(ask, outcome));
         if answer == SwitchAnswer::Awaited {
             self.report_connection(outcome, name, cx);
         }
@@ -141,7 +137,7 @@ mod tests {
     use quiver_state::sidebar::CrossingStage;
     use quiver_state::Error;
     use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
-    use tokio::sync::Mutex;
+    use tokio::sync::{oneshot, Mutex};
 
     use super::*;
     use crate::views::remote::testing::{app_with_lab, until, LAB, NAS};
@@ -175,10 +171,10 @@ mod tests {
     fn told(
         app: &Entity<AppModel>,
         cx: &TestAppContext,
-    ) -> (HostCrossing, Option<String>) {
+    ) -> (String, Option<String>) {
         app.read_with(cx, |app, _| {
             let toast = app.toast().map(|(_, message)| message.to_string());
-            (app.crossing.snapshot(), toast)
+            (app.crossing.read(|hosts| hosts.shown().to_owned()), toast)
         })
     }
 
@@ -196,14 +192,41 @@ mod tests {
         let [here, lab, _] = answered_by_hand(&backend);
         go(&app, LAB, cx);
         go(&app, HERE, cx);
-        let shown = told(&app, cx).0;
+        let shown = app.read_with(cx, |app, _| app.crossing.snapshot());
         assert_eq!(shown.shown(), HERE);
         let stage = shown.slide().map(|slide| slide.stage);
         assert_eq!(stage, Some(CrossingStage::Returning));
         lab.send(Err(Error::Superseded)).unwrap();
         here.send(Ok(())).unwrap();
         is_settled(&app, cx).await;
-        assert_eq!(told(&app, cx), (HostCrossing::on(HERE), None));
+        assert_eq!(told(&app, cx), (HERE.into(), None));
+    }
+
+    #[gpui::test]
+    async fn an_answer_to_the_first_press_that_comes_last_undoes_nothing(cx: &mut TestAppContext) {
+        let (app, backend) = app_with_lab(cx);
+        let (tell, mut asked) = unbounded_channel();
+        backend.answer_switches_with(move |_| {
+            let (answer, waits) = oneshot::channel();
+            tell.send(answer).unwrap();
+            async move { waits.await.unwrap() }
+        });
+        let mut presses = Vec::new();
+        for host in [LAB, HERE, LAB] {
+            go(&app, host, cx);
+            presses.push(asked.recv().await.unwrap());
+        }
+        let last = presses.pop().unwrap();
+        let mut changes = app.read_with(cx, |app, _| app.crossing.subscribe());
+        for older in presses.into_iter().rev() {
+            older.send(Err(Error::Superseded)).unwrap();
+            changes.changed().await.unwrap();
+            let shown = app.read_with(cx, |app, _| app.crossing.snapshot());
+            assert_eq!((shown.shown(), shown.is_under_way()), (LAB, true));
+        }
+        last.send(Ok(())).unwrap();
+        is_settled(&app, cx).await;
+        assert_eq!(told(&app, cx), (LAB.into(), None));
     }
 
     #[gpui::test]
@@ -218,7 +241,7 @@ mod tests {
         nas.send(Ok(())).unwrap();
         is_settled(&app, cx).await;
         cx.run_until_parked();
-        assert_eq!(told(&app, cx), (HostCrossing::on(NAS), None));
+        assert_eq!(told(&app, cx), (NAS.into(), None));
         let asked = |host: &str| backend.call_count(&format!("switch_connection {host}"));
         assert_eq!((asked(LAB), asked(NAS)), (1, 1));
     }
@@ -234,7 +257,7 @@ mod tests {
         go(&app, LAB, cx);
         is_settled(&app, cx).await;
         let said = Some("Couldn't reach Home Lab".to_owned());
-        assert_eq!(told(&app, cx), (HostCrossing::on(LAB), said));
+        assert_eq!(told(&app, cx), (LAB.into(), said));
     }
 
     #[gpui::test]
@@ -251,7 +274,7 @@ mod tests {
             go(&app, LAB, cx);
             lab.send(Err(answer)).unwrap();
             is_settled(&app, cx).await;
-            assert_eq!(told(&app, cx), (HostCrossing::on(HERE), said));
+            assert_eq!(told(&app, cx), (HERE.into(), said));
         }
     }
 
@@ -269,8 +292,8 @@ mod tests {
         });
         is_settled(&app, cx).await;
         assert_eq!(backend.call_count("switch_connection local"), 1);
-        let (crossing, said) = told(&app, cx);
-        assert_eq!(crossing, HostCrossing::on(HERE));
+        let (shown, said) = told(&app, cx);
+        assert_eq!(shown, HERE);
         assert!(said.is_some_and(|said| said.starts_with("Couldn't reach")));
     }
 
@@ -285,7 +308,7 @@ mod tests {
         });
         until(&app, cx, |crossing| crossing.shown() == LAB).await;
         is_settled(&app, cx).await;
-        assert_eq!(told(&app, cx), (HostCrossing::on(LAB), None));
+        assert_eq!(told(&app, cx), (LAB.into(), None));
     }
 
     #[gpui::test]
