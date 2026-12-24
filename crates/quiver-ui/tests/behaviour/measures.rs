@@ -52,6 +52,21 @@ fn the_progress_bar_is_as_long_as_what_is_done(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_verb_without_a_step_stands_alone_in_the_middle(cx: &mut TestAppContext) {
+    let alone = || ProgressBlock::new("Working", "", 0.0).into_any_element();
+    let [block, verb] = bounds_of(cx, alone, ["progress-block", "progress-verb"]);
+    assert_eq!(verb.center(), block.center());
+    let stepped = || ProgressBlock::new("Working", "Unpacking", 0.0).into_any_element();
+    let both = ["progress-block", "progress-verb", "progress-step"];
+    let [block, verb, step] = bounds_of(cx, stepped, both);
+    assert_eq!(
+        (verb.left(), step.left()),
+        (block.left() + px(16.0), verb.left())
+    );
+    assert_eq!(verb.bottom(), step.top());
+}
+
+#[gpui::test]
 fn the_drop_line_stands_between_rows_and_in_the_tail(cx: &mut TestAppContext) {
     let above = || row(DropLine::above_a_row());
     let tail = || row(DropLine::after_the_last_row());

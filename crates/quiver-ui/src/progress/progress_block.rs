@@ -99,12 +99,18 @@ impl RenderOnce for ProgressBlock {
     ) -> impl IntoElement {
         let tone = ButtonTone::Banner(BannerRole::Main, self.ink);
         let face = tone.look(&cx.quiver().palette).rest;
-        let step = div()
-            .truncate()
-            .text_size(px(STEP_TEXT))
-            .opacity(STEP_OPACITY)
-            .child(self.step);
+        let is_one_line = self.step.is_empty();
+        let step = (!is_one_line).then(|| {
+            div()
+                .debug_selector(|| "progress-step".into())
+                .truncate()
+                .text_size(px(STEP_TEXT))
+                .opacity(STEP_OPACITY)
+                .child(self.step)
+        });
         let verb = div()
+            .debug_selector(|| "progress-verb".into())
+            .max_w_full()
             .truncate()
             .font_weight(FontWeight::SEMIBOLD)
             .child(self.verb);
@@ -129,6 +135,7 @@ impl RenderOnce for ProgressBlock {
             .flex_none()
             .flex_col()
             .justify_center()
+            .when(is_one_line, |block| block.items_center())
             .overflow_hidden()
             .w(px(self.width))
             .h(px(self.height))
@@ -139,7 +146,7 @@ impl RenderOnce for ProgressBlock {
             .text_size(px(TEXT))
             .line_height(relative(LINE))
             .child(verb)
-            .child(step)
+            .children(step)
             .child(bar)
             .children(self.children);
         match self.tooltip {
