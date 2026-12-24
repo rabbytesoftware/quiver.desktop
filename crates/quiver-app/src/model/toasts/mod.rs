@@ -64,7 +64,7 @@ impl AppModel {
         self.show_and_then(kind, message.into(), |_| {}, cx);
     }
 
-    pub(super) fn show_toast_in_turn(
+    pub fn show_toast_in_turn(
         &mut self,
         kind: ToastKind,
         message: String,

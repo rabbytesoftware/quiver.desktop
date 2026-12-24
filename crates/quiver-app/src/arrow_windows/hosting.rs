@@ -107,7 +107,7 @@ pub(super) fn not_saved(
 ) {
     app.update(cx, |model, cx| {
         let line = not_saved_line(model, file);
-        model.show_toast(ToastKind::Error, line, cx);
+        model.show_toast_in_turn(ToastKind::Error, line, cx);
     });
 }
 

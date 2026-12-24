@@ -31,7 +31,7 @@ impl OwnWindows {
         cx: &mut App,
     ) -> Option<OwnWindow> {
         let own = cx.global_mut::<Self>().open.remove(arrow)?;
-        for name in own.unsaved.waiting() {
+        for name in own.unsaved.untold() {
             tell_in_main(name, cx);
         }
         Some(own)

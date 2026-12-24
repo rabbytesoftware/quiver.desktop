@@ -21,8 +21,8 @@ impl UnsavedFiles {
         self.0.pop_front()
     }
 
-    pub fn waiting(&self) -> impl Iterator<Item = &str> {
-        self.0.iter().skip(1).map(String::as_str)
+    pub fn untold(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(String::as_str)
     }
 }
 
@@ -38,10 +38,10 @@ mod tests {
             unsaved.add(name.to_owned());
         }
         assert_eq!(unsaved.told_now(), Some("a"));
-        assert_eq!(unsaved.waiting().collect::<Vec<_>>(), ["b", "c"]);
+        assert_eq!(unsaved.untold().collect::<Vec<_>>(), ["a", "b", "c"]);
         assert_eq!(unsaved.take_told().as_deref(), Some("a"));
         assert_eq!(unsaved.told_now(), Some("b"));
         unsaved.add("a".to_owned());
-        assert_eq!(unsaved.waiting().collect::<Vec<_>>(), ["c", "a"]);
+        assert_eq!(unsaved.untold().collect::<Vec<_>>(), ["b", "c", "a"]);
     }
 }

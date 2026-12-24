@@ -419,7 +419,9 @@ mod tests {
     }
 
     #[gpui::test]
-    fn what_waits_when_the_window_goes_is_told_in_the_main_window(cx: &mut TestAppContext) {
+    fn what_nobody_has_seen_when_the_window_goes_is_told_in_the_main_window(
+        cx: &mut TestAppContext
+    ) {
         let mut setup = Setup::new(cx);
         let alert = cx.update(AlertInHand::install);
         setup.open(cx);
@@ -428,7 +430,8 @@ mod tests {
         }
         assert_eq!(alert.notice(), Some(notice("a.txt")));
         cx.update(|cx| OwnWindows::close(cx, DOOM));
-        assert_eq!(setup.seen.take(), ["not saved b.txt", "page gone"]);
+        let told = ["not saved a.txt", "not saved b.txt", "page gone"];
+        assert_eq!(setup.seen.take(), told);
 
         cx.update(|cx| OwnWindows::not_saved(DOOM, "c.txt".to_owned(), cx));
         assert_eq!(setup.seen.take(), ["not saved c.txt"]);

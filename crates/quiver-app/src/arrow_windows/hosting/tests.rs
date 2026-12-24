@@ -1,5 +1,6 @@
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui::{AnyWindowHandle, TestAppContext, VisualTestContext};
 use quiver_arrow_host::{HostToWindow, WindowToHost};
@@ -24,6 +25,8 @@ use crate::views::consent::{CONFIRM, CONSENT_MODAL};
 use crate::views::starting::testing::{
     core_app, press, wait_for, ModalsOf, GAME, START_GAME, STOP_GAME,
 };
+
+const A_TOAST: Duration = Duration::from_millis(2600);
 
 struct Setup {
     app: Entity<AppModel>,
@@ -260,7 +263,10 @@ async fn a_file_a_page_could_not_save_is_told_in_its_window(cx: &mut TestAppCont
     cx.update(|cx| OwnWindows::close(cx, GAME));
     let name = "b.txt".to_owned();
     cx.update(|cx| OwnWindows::not_saved(GAME, name, cx));
-    let toast = setup.app.read_with(cx, |model, _| model.toast());
-    let line = "Couldn't save b.txt".into();
-    assert_eq!(toast, Some((ToastKind::Error, line)));
+    for line in ["Couldn't save a.txt", "Couldn't save b.txt"] {
+        let toast = setup.app.read_with(cx, |model, _| model.toast());
+        assert_eq!(toast, Some((ToastKind::Error, line.into())));
+        cx.executor().advance_clock(A_TOAST);
+        cx.run_until_parked();
+    }
 }

@@ -393,9 +393,9 @@ Supersedes 2026-11-10. From the RFC of the new look:
   (`SetHandled(true)`) and can't be told not to, so Quiver doesn't use wry's handlers there and answers WebView2 itself.
 - A person sees a finished file in the system's own way: the Dock on macOS, WebView2's window on Windows, nothing on
   Linux. A failure is told by the system's own alert on the arrow's window, with the name of the file, because that is
-  where the person looks. Several are told one after the other, and none twice at once. When the window is gone or the
-  alert can't be shown, it is a toast in the main window. What a person cancels in WebView2's window is no failure, and
-  neither is what ends with its page.
+  where the person looks. Several are told one after the other, and none twice at once. When the alert can't be shown, a
+  toast in the main window tells it. When the window goes, toasts tell what nobody has answered yet, one by one. What a
+  person cancels in WebView2's window is no failure, and neither is what ends with its page.
 - A second file within the second is refused and told in the same way. The same address again isn't: that is a double
   click, and the file is being saved.
 - WebView2 offers to resume a download that broke off. Quiver has told its failure and freed its name by then, so it
