@@ -156,6 +156,7 @@ impl TileArt {
         let owner = (!self.owner.is_empty()).then(|| art_text::owner(&self.owner));
         let line = self.source.clone().map(art_text::source).or(owner);
         div()
+            .debug_selector(|| "tile-drawn-title".into())
             .absolute()
             .left(px(MARGIN))
             .right(px(MARGIN))
@@ -173,6 +174,7 @@ impl TileArt {
             None => (SHADE, 1.0),
         };
         div()
+            .debug_selector(|| "tile-banner-title".into())
             .absolute()
             .left_0()
             .right_0()
