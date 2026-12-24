@@ -33,7 +33,7 @@ impl CoreSettings {
     ) {
         let (host, row) = (&request.host, &request.namespace);
         let is_showing = self.updates.is_showing(part, host, row);
-        let shown = Some(self.updates.card(part)).filter(|_| is_showing);
+        let shown = is_showing.then_some(self.updates.card(part));
         let before = shown.cloned().unwrap_or_default();
         self.updates.begin_update(part, host, row);
         let (app, settings) = (self.app.clone(), cx.weak_entity());
@@ -223,10 +223,9 @@ mod tests {
         let host = app.read_with(cx, |app, _| app.services.host.clone());
         host.enter("lab");
         wait_for(&settings, cx, |settings| settings.host == "lab").await;
-        let begin = |settings: &mut CoreSettings| {
+        settings.update(cx, |settings, _| {
             settings.updates.begin_update(CORE, "lab", &stable());
-        };
-        settings.update(cx, |settings, _| begin(settings));
+        });
         let shown = settings.downgrade();
         cx.update(|cx| tell(&app, &shown, CORE, asked(), Ok(StartAnswer::UpToDate), cx));
         settings.read_with(cx, |settings, _| {
