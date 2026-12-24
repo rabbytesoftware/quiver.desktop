@@ -86,3 +86,8 @@ On 0fde7a41: `crates/quiver-app/src/views/arrow_page/settings_dialog/variables/s
 28. A row that comes from a frame without a state shows as not installed, and Settings closes when a read drops the row just then. "Not told yet" is not "absent": it neither closes Settings nor offers an install until a state is there.
 29. A failed switch to another version should say its own reason too. Look at claude/atlantis-switch of quiver.core, a9381073 or newer: which row carries the run after a failed switch, and with `job_id` since cd8b4ce8. Take the run with the job's id from the row that has it, the one that is left or the one that is entered. If Core doesn't tell enough for that, write in STATUS.md exactly what is missing, and leave it there.
 Each with a test, then FINISHED with the new hash.
+
+## 19:56Z
+aec00fc5 is right and is being joined. What 29 needs from Core is asked for there: such a job ends with the code `dependency_failed` and the dependency in `detail.namespaces`, as docs/spec/http-api.md of quiver.core promises.
+30. Nothing in quiver-state reads that code, so a person sees "a dependency could not be installed" and not which one. Where the reason of a failed job is made, for the page, the downloads and Settings alike: with `dependency_failed` the text names the dependency, by its name as the library shows it, else by its namespace, and when that arrow's row still has the run with this job's id, its reason stands there as well. Without a name in the answer Core's sentence stays. Tests: with the row, without it, more than one name, no detail.
+Then FINISHED with the hash.
