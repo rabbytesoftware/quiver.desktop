@@ -1,4 +1,3 @@
-/// `1234.5` -> `1,234.5` (grouping, at most 3 fraction digits like `Intl.NumberFormat`).
 pub fn format_number(value: f64) -> String {
     if !value.is_finite() {
         return if value.is_nan() {
@@ -22,7 +21,6 @@ pub fn format_number(value: f64) -> String {
     }
 }
 
-/// Fixed number of fraction digits (`Intl` `minimumFractionDigits`).
 pub fn format_number_fixed(
     value: f64,
     fraction_digits: usize,
@@ -48,7 +46,6 @@ fn group_thousands(digits: &str) -> String {
     out
 }
 
-/// Takes a fraction: `0.4` -> `40%` (and `40` -> `4,000%`, as `Intl` does).
 pub fn format_percent(fraction: f64) -> String {
     format!("{}%", format_number((fraction * 100.0).round()))
 }
@@ -68,7 +65,6 @@ const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-/// Civil date (UTC) from epoch milliseconds, via Howard Hinnant's days-to-civil algorithm.
 fn civil(ms: i64) -> (i64, usize, i64, i64, i64) {
     let secs = ms.div_euclid(1000);
     let days = secs.div_euclid(86_400);
@@ -85,7 +81,6 @@ fn civil(ms: i64) -> (i64, usize, i64, i64, i64) {
     (year, (month - 1) as usize, day, rem / 3600, rem % 3600 / 60)
 }
 
-/// `Mar 5, 2026` (UTC).
 pub fn format_date(ms: i64) -> String {
     let (year, month, day, _, _) = civil(ms);
     format!("{} {day}, {year}", MONTHS[month])

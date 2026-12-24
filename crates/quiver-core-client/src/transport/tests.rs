@@ -12,8 +12,6 @@ fn protocol_errors_name_the_cause() {
     assert_eq!(e.to_string(), "protocol error: bad status line");
 }
 
-/// A transport that can only answer whole: it implements `request` and `open_ws`
-/// and relies on the trait's default `request_stream`.
 struct Whole(Result<(u16, Vec<u8>), &'static str>);
 
 #[async_trait]
