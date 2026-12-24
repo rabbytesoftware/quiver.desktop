@@ -8,7 +8,6 @@ use crate::csp::ARROW_CSP;
 use crate::upstream::WsRelay;
 use crate::{Error, Result};
 
-/// Answers every request with `reply` and remembers what it was asked.
 struct Stub {
     reply: ArrowResponse,
     seen: Mutex<Vec<ArrowRequest>>,
@@ -160,8 +159,6 @@ async fn windows_style_host_resolves() {
     assert_eq!(stub.calls(), 1);
 }
 
-/// The exact form wry produces on Windows for a registered host resolves,
-/// and the bare label (the old, non-secure-context form) no longer does.
 #[tokio::test]
 async fn windows_localhost_form_resolves_and_the_bare_label_does_not() {
     let (hosts, _) = setup();
@@ -185,9 +182,6 @@ async fn windows_localhost_form_resolves_and_the_bare_label_does_not() {
     }
 }
 
-/// The page must not be able to ride the user's credentials or leak its
-/// origin to the daemon, and bodies must arrive uncompressed so the shim
-/// can be injected.
 #[tokio::test]
 async fn strips_credentials_and_forces_identity_encoding() {
     let (hosts, host) = setup();
@@ -400,7 +394,7 @@ impl ArrowUpstream for Site {
 
 fn page_load(uri: String) -> ArrowRequest {
     let mut req = request(&uri);
-    req.headers.set("accept", "text/html");
+    req.headers.set("upgrade-insecure-requests", "1");
     req
 }
 

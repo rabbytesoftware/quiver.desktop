@@ -15,16 +15,14 @@ pub(crate) const MOST_REDIRECTS: usize = 10;
 const KEEPS_THE_REQUEST: [u16; 2] = [307, 308];
 const ABOUT_THE_BODY: [&str; 2] = ["content-type", "content-length"];
 const NAVIGATION: &str = "navigate";
-const PAGE: &str = "text/html";
+const MARKS_A_PAGE_LOAD: (&str, &str) = ("upgrade-insecure-requests", "1");
 
 pub(crate) fn loads_page(request: &ArrowRequest) -> bool {
     if let Some(mode) = request.headers.get("sec-fetch-mode") {
         return mode.eq_ignore_ascii_case(NAVIGATION);
     }
-    request
-        .headers
-        .get("accept")
-        .is_some_and(|accept| accept.trim_start().starts_with(PAGE))
+    let (name, value) = MARKS_A_PAGE_LOAD;
+    request.headers.get(name) == Some(value)
 }
 
 pub(crate) fn is_same_page(
@@ -79,8 +77,9 @@ mod tests {
                 vec![("Sec-Fetch-Mode", "navigate"), ("Accept", "*/*")],
                 true,
             ),
-            (vec![("Sec-Fetch-Mode", "cors"), ("Accept", PAGE)], false),
-            (vec![("Accept", "text/html,application/xml;q=0.9")], true),
+            (vec![("Sec-Fetch-Mode", "cors"), MARKS_A_PAGE_LOAD], false),
+            (vec![MARKS_A_PAGE_LOAD], true),
+            (vec![("Accept", "text/html")], false),
             (vec![("Accept", "*/*")], false),
             (vec![], false),
         ] {
