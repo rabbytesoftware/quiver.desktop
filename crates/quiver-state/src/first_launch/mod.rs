@@ -1,6 +1,8 @@
 mod card_pointer;
+mod data_folder;
 mod install_from;
 mod library_slot;
+mod quiver;
 
 use std::time::Duration;
 
@@ -10,6 +12,7 @@ use crate::persistence::KeyValueStore;
 use crate::tile::TileInput;
 
 pub use card_pointer::CardPointer;
+pub use data_folder::DataFolder;
 pub use install_from::InstallFrom;
 pub use library_slot::LibrarySlot;
 
@@ -22,6 +25,7 @@ pub const INSTALL_STEPS: [Key; 4] = [
 
 const SEEN_KEY: &str = "quiver.firstLaunchSeen";
 const SEEN: &str = "true";
+const BEGUN: &str = "false";
 const STEP_TIME: Duration = Duration::from_millis(750);
 const LAST_LOOK: Duration = Duration::from_millis(150);
 
@@ -33,11 +37,23 @@ pub enum FirstLaunch {
 }
 
 impl FirstLaunch {
-    pub fn load(store: &dyn KeyValueStore) -> Self {
-        match store.get(SEEN_KEY) {
-            Ok(Some(seen)) if seen == SEEN => Self::Over,
-            _ => Self::Waiting,
+    pub fn load(
+        store: &dyn KeyValueStore,
+        folder: DataFolder,
+    ) -> Self {
+        match (store.get(SEEN_KEY), folder) {
+            (Ok(Some(seen)), _) if seen != SEEN => Self::Waiting,
+            (Ok(None), DataFolder::New) => Self::Waiting,
+            (Ok(_), _) => Self::Over,
+            (Err(error), _) => {
+                log::warn!("whether Quiver was opened before cannot be read: {error}");
+                Self::Over
+            }
         }
+    }
+
+    pub fn save_begun(store: &dyn KeyValueStore) -> Result<(), String> {
+        store.set(SEEN_KEY, BEGUN)
     }
 
     pub fn save_seen(store: &dyn KeyValueStore) -> Result<(), String> {
@@ -119,9 +135,13 @@ mod tests {
     #[test]
     fn it_shows_once() {
         let store = InMemoryKeyValueStore::new();
-        assert_eq!(FirstLaunch::load(&store), FirstLaunch::Waiting);
+        let in_folder = |folder| FirstLaunch::load(&store, folder);
+        assert_eq!(in_folder(DataFolder::New), FirstLaunch::Waiting);
+        assert_eq!(in_folder(DataFolder::InUse), FirstLaunch::Over);
+        FirstLaunch::save_begun(&store).unwrap();
+        assert_eq!(in_folder(DataFolder::InUse), FirstLaunch::Waiting);
         FirstLaunch::save_seen(&store).unwrap();
-        assert_eq!(FirstLaunch::load(&store), FirstLaunch::Over);
+        assert_eq!(in_folder(DataFolder::InUse), FirstLaunch::Over);
     }
 
     #[test]
