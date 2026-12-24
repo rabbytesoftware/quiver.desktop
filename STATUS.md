@@ -1,5 +1,5 @@
-WORKING 23 to 31 done 788ea58f, checks and a reading
-2026-12-24T20:02:37Z
+WORKING last checks of a3a072dd
+2026-12-24T20:07:51Z
 
 # Report
 
@@ -41,13 +41,21 @@ WORKING 23 to 31 done 788ea58f, checks and a reading
 
 **After the note of 19:00Z** (`282957e6`): `Page` and `Rows` of the keyboard tests have a file each. Nothing else changed.
 
-**After the notes of 19:06Z to 19:17Z** (in work)
-- 16 (`77a48beb`): a click by keyboard counts only when Enter or Space went down on the same control, in `Pressable`, `TreeRow` and `Tile`. `SmallButton` acts when the key goes down and no longer on a key that is only held. The sidebar had a mend of its own for this in its folder rows; it is gone. On X11 GPUI doesn't say that a key is held, so there a held Enter still counts as new presses.
-- 22 (`77a48beb`): `quiver-ui/src/keyboard`, its `control_drawn` calls and its tests are out. Until 23 is done, the keyboard of a dialog whose opener went stays on what is gone, as at `8627d5b5`.
-- A card's button whose word changes (Start, Stop) is another control for the keyboard, so Enter on Start's place doesn't stop.
-- 23, 24, 25, 26: wait for claude/atlantis-shell to finish. Nothing speaks against them.
+**After the notes of 19:06Z to 19:21Z**
+What was written for 13 (`cb4e350a`) and for the way of 19:07Z (`3ad157bc`) is out again; the places of claude/atlantis-shell are the only owner.
+- 16 (`77a48beb`): a click by keyboard counts only when Enter or Space went down on the same control (`presses.rs`, used by `Pressable`, `TreeRow`, `Tile`). `SmallButton` acts when the key goes down, and not on a key that is only held. The mend the folder rows of the sidebar had of their own is gone. On X11 GPUI doesn't say that a key is held, so a held Enter still counts as new presses there.
+- 22 (`77a48beb`): `quiver-ui/src/keyboard` and its calls are out.
+- 23 (`5bda7778`): 654ac610 is merged (not 86501cee, which came later). `ModalsInWindow` remembers the opener and the places around it (`CameFrom`); `borrowed_keyboard.rs` and `modal_stay.rs` are gone. **One difference:** it still blurs in one case, when nothing had the keyboard before the dialog. Without that the keyboard stays on a field of the closed dialog, and opening it again trips the check that a dialog doesn't take the keyboard itself.
+- 24 (`5bda7778`): places are the picture of a card with its buttons, the buttons of a large card, the buttons in a sidebar row, `RowTree`, `ScrollArea`, a dialog or sheet itself, and the shell's page around them all. The rows and the body of Settings name themselves, as before.
+- 25, 26 (`5bda7778`): the toast uses `CameFrom` too; a row removed after the system's question leaves the keyboard to its list.
+- 27, 28 (`788ea58f`): a place is now a thin node around its container and tracks nothing on it, so a control keeps its handle and a click on empty space goes to what is around.
+- 29 (`788ea58f`): tested with the dialog inside the page and outside every place.
+- 30 (`788ea58f`): `RowTree` and `CardGrid` also draw the row or card with the keyboard when it is out of view. Tested with a long list and a long grid, scrolled away and back. `CardGrid` has an id for it.
+- 31 (`788ea58f`): in an arrow's settings the button of an extension has an id for each action. The cards, those of Downloads and the notice on the arrow's page keep their id, because the end-to-end tests use it; their focus goes by their label. `collection.follow` still turns from Follow to Unfollow with the same id; it wasn't on the list.
+- In the merge: the line "its answer was ..." in `settings/core/calls.rs` printed Core's words into the log. It now says only whether the change was refused.
+- Tests, each with Enter twice and then Tab: a sidebar row, Remove host in the middle, last and only, Start that became Stop, a card, a dialog over a dialog, a toast over a button that has gone, a dialog whose opener goes before it is drawn. After an uninstall the opener, Settings, is still there, so it has the keyboard again and Install isn't pressed.
 
-## Checks on 282957e6
+## Checks on 788ea58f
 - `cargo fmt --all --check`: passed
 - `xvfb-run -a cargo test --workspace --no-fail-fast`: 2626 passed, 0 failed, 2 ignored
 - `cargo clippy --workspace --all-targets -- -D warnings`: passed
