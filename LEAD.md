@@ -63,3 +63,20 @@ On b6c4d3b6: well found. claude/atlantis-join takes the mend and its test over, 
 ## 19:05Z
 3. Found by the console session: `enter_text` of the harness can put a line break inside the text it types (1 run in 5 failed with three runs at once); only the console scenario works around it. Find the reason and mend it in the harness for every scenario; the workaround goes when both are merged.
 Name the newest hash in the first line of STATUS.md when you are done; it still says 38702c96.
+
+## 19:26Z
+From the review of 12c9769e. The crash when an arrow's window closes is with claude/atlantis-windows; Core's Stop on a detached arrow is mended on claude/atlantis-output.
+4. ci.yml and e2e.yml build quiver.core `develop`, which has no queue of downloads and no consent, so both would be red. Point both at the branch `feature/atlantis` of quiver.core, named in one place; it goes back to `develop` when Core is merged there.
+5. scenarios/arrow_page.rs:84 picks no version, and :98-99 is satisfied by an empty `value=`. Pick another channel on the page and in Settings, wait for exactly that value and compare it with Core.
+6. scenarios/core/auto_register.rs:125-167: "the remote was not told" is asserted right after `connection.ready`, so a later registration is missed. Wait for a signal that the announcing after the connection is over or was left out.
+7. e2e.yml has no "Make the results readable" step, so its upload fails as root's files. Take it over from ci.yml, once for both.
+8. scenarios/core/console.rs:131-137 asserts that a clean exit says nothing before anything shows that the exit reached the app; :86 leaves the check out without a version; :39, :217 and :221 hide an unreadable log. claude/atlantis-console rewrites this file, so mend it on top of its version: merge claude/atlantis-console when it is FINISHED with a hash newer than 86d32c5d, together with its ws_manager/.
+9. scenarios/apps/page_links.rs:37-39: nothing shows that the click on the unknown link arrived. Let the page fetch a path on each click and wait for it.
+10. Waits without an end: scenarios/core/update_core.rs:173, support/sandbox.rs:75, and no limit for one scenario in run-native.sh:295. An end is a limit that fails with a name, not a pause.
+11. update_core.rs:168-169: `wmctrl -c Quiver` takes any title with Quiver in it. Use the harness's own `close`.
+12. quiver.chat is taken from a moving `main` and built with `npm install`: name a commit in one place, and `npm ci`.
+13. auto_register.rs:46-48: a bad QUIVER_E2E_TCP_PORT is replaced without a word. Require it.
+14. scenarios/qol.rs: `the_pre_playtest_qol_fixes` doesn't say what it tests. One scenario for each thing it looks at, named after it.
+15. When the test process is killed, a shell that waits at a gate stays until the container ends. End it with the others.
+16. The check of quiver-app for x86_64-pc-windows-msvc is still not in the report: run it.
+Then all scenarios against the newest feature/atlantis of Core, and FINISHED with the hash.
