@@ -15,6 +15,11 @@ fn is_moving(
     job.switch_to.is_some() && job.namespace == arrow && !has_ended
 }
 
+fn finished_switch(job: &DownloadJob) -> Option<(&str, &str)> {
+    let to = job.switch_to.as_deref()?;
+    (job.stage == DownloadStage::Done).then_some((job.namespace.as_str(), to))
+}
+
 fn versions_of(
     arrows: &BTreeSet<String>,
     bare: &str,
@@ -38,7 +43,7 @@ fn the_only(arrows: &BTreeSet<String>) -> Option<&String> {
 }
 
 impl SavedSettings {
-    fn holds(
+    pub(super) fn holds(
         &self,
         saved: &SavedHost,
         host: &str,
@@ -116,12 +121,31 @@ impl SavedSettings {
         }
     }
 
-    pub fn keep_library(
+    fn follow_finished(
+        &self,
+        host: &str,
+        library: &BTreeSet<String>,
+        job: &DownloadJob,
+    ) -> crate::Result<()> {
+        let Some((from, to)) = finished_switch(job) else {
+            return Ok(());
+        };
+        let saved = self.read_host(host)?;
+        let is_news = !saved.finished_switches.contains(&job.id);
+        let has_left = saved.library.contains(from) && !library.contains(from);
+        let has_values = self.holds(&saved, host, from);
+        if is_news && has_left && has_values && library.contains(to) {
+            return self.move_to(host, from, to);
+        }
+        Ok(())
+    }
+
+    fn follow_missing(
         &self,
         host: &str,
         library: &BTreeSet<String>,
         jobs: &[DownloadJob],
-    ) -> crate::Result<()> {
+    ) -> crate::Result<BTreeSet<String>> {
         let saved = self.read_host(host)?;
         let is_on_its_way = |arrow: &&String| jobs.iter().any(|job| is_moving(job, arrow));
         let missing = &saved.library - library;
@@ -134,9 +158,24 @@ impl SavedSettings {
             let beside = &versions_of(&missing, bare) - &waiting;
             self.hold_what_has_values(host, &beside)?;
         }
+        Ok(waiting)
+    }
+
+    pub fn keep_library(
+        &self,
+        host: &str,
+        library: &BTreeSet<String>,
+        jobs: &[DownloadJob],
+    ) -> crate::Result<()> {
+        for job in jobs {
+            self.follow_finished(host, library, job)?;
+        }
+        let waiting = self.follow_missing(host, library, jobs)?;
+        let finished = jobs.iter().filter(|job| finished_switch(job).is_some());
         self.change_host(host, |saved| {
             saved.held = &saved.held - library;
             saved.library = library | &waiting;
+            saved.finished_switches = finished.map(|job| job.id.clone()).collect();
         })
     }
 }

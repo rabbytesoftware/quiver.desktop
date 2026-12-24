@@ -2,15 +2,15 @@ use std::collections::BTreeSet;
 
 use super::*;
 
-const BETA: &str = "game@beta";
+pub(super) const BETA: &str = "game@beta";
 const OTHER: &str = "other@stable";
 
-fn library(arrows: &[&str]) -> BTreeSet<String> {
+pub(super) fn library(arrows: &[&str]) -> BTreeSet<String> {
     arrows.iter().map(ToString::to_string).collect()
 }
 
 impl Rig {
-    fn fill(
+    pub(super) fn fill(
         &self,
         arrow: &str,
         password: &str,
@@ -19,7 +19,7 @@ impl Rig {
         self.saved.save(HOST, arrow, &token(), password).unwrap();
     }
 
-    fn read(
+    pub(super) fn read(
         &self,
         arrows: &[&str],
         jobs: &[DownloadJob],
@@ -30,23 +30,23 @@ impl Rig {
         self.saved.settle(HOST);
     }
 
-    fn held(
+    pub(super) fn held(
         &self,
         arrow: &str,
     ) -> BTreeMap<String, String> {
         self.for_run(arrow, &[port(), token()]).unwrap()
     }
 
-    fn known(&self) -> BTreeSet<String> {
+    pub(super) fn known(&self) -> BTreeSet<String> {
         self.saved.read_host(HOST).unwrap().library
     }
 
-    fn held_versions(&self) -> BTreeSet<String> {
+    pub(super) fn held_versions(&self) -> BTreeSet<String> {
         self.saved.read_host(HOST).unwrap().held
     }
 }
 
-fn filled(password: &str) -> BTreeMap<String, String> {
+pub(super) fn filled(password: &str) -> BTreeMap<String, String> {
     values(&[("PORT", "1"), ("TOKEN", password)])
 }
 

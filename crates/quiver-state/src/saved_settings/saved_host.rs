@@ -11,6 +11,7 @@ pub struct SavedHost {
     pub to_delete: BTreeSet<SecretName>,
     pub library: BTreeSet<String>,
     pub held: BTreeSet<String>,
+    pub finished_switches: BTreeSet<String>,
 }
 
 impl SavedHost {
