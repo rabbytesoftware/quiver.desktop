@@ -13,8 +13,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 #[cfg(target_os = "linux")]
 use std::sync::OnceLock;
 use std::sync::{Arc, Mutex, PoisonError};
-#[cfg(target_os = "linux")]
-use std::time::Duration;
 
 use gpui::{App, Window};
 use quiver_platform::downloads::DownloadPlaces;
@@ -36,9 +34,6 @@ use thread::GtkThread;
 use thread::PageThread;
 #[cfg(not(target_os = "linux"))]
 use thread::UiThread;
-
-#[cfg(target_os = "linux")]
-const LAST_WAIT: Duration = Duration::from_secs(1);
 
 pub(crate) type Places = Arc<Mutex<Option<DownloadPlaces>>>;
 
@@ -122,7 +117,7 @@ impl EmbeddedPages {
     pub async fn settled(&self) {
         let (done, waited) = tokio::sync::oneshot::channel();
         self.post_if_started(PageJob::Settle(done));
-        tokio::time::timeout(LAST_WAIT, waited).await.ok();
+        waited.await.ok();
     }
 
     #[cfg(not(target_os = "linux"))]

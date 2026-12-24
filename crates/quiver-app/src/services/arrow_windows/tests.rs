@@ -262,13 +262,13 @@ async fn a_page_that_ends_is_forgotten_and_told_and_another_can_open() {
         let (windows, launcher) = windows();
         let mut events = windows.subscribe();
         open(&windows, CHAT).unwrap();
-        let chat = launcher.take(0);
+        let mut chat = launcher.take(0);
         if let Some(ends) = ends {
             chat.to_host.send(ends).unwrap();
         }
         drop(chat.to_host);
         assert_eq!(events.recv().await, Some(told));
-        chat.killed.await.unwrap();
+        assert_eq!(chat.killed.try_recv(), Ok(()));
         assert_eq!(open_now(&windows), serde_json::json!([]));
         open(&windows, CHAT).unwrap();
         assert_eq!(launcher.count(), 1);

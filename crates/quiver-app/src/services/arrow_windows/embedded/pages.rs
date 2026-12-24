@@ -6,6 +6,8 @@ use quiver_arrow_host::WindowToHost;
 use super::page::look::PageLook;
 use super::page::{Page, PageWork};
 use super::page_job::PageJob;
+#[cfg(target_os = "linux")]
+use crate::services::gtk_thread;
 
 #[derive(Default)]
 pub(crate) struct Pages {
@@ -31,9 +33,9 @@ impl Pages {
             PageJob::Wear(look) => self.wear(look),
             PageJob::Rescale(window, scale) => self.rescale(window, scale),
             #[cfg(target_os = "linux")]
-            PageJob::Settle(done) => {
+            PageJob::Settle(done) => gtk_thread::when_at_rest(move || {
                 done.send(()).ok();
-            }
+            }),
         }
     }
 

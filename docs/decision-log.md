@@ -323,10 +323,14 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - `windows/menu_tone.rs`: entries 135 and 136 of `uxtheme.dll` have no name in the system's headers. tao, the window
   library of Tauri, uses 135 with the same signature. If either is missing, the menus stay as the system has them.
 - `embedded/parent/source.rs`: a raw handle is sent between threads as a number and used on the page thread only. On
-  Linux its page is gone before its window: closing waits up to a second for that. On macOS and Windows the page may
-  go after its window, because closing only queues that. On macOS `KeptView` keeps the view alive until then. On
-  Windows the system destroys a child window with its parent, and what wry then does with the old handle fails and is
-  ignored.
+  Linux its page is gone before its window: closing waits until the GTK thread is at rest and the X server has answered
+  everything GTK asked. On macOS and Windows the page may go after its window, because closing only queues that. On
+  macOS `KeptView` keeps the view alive until then. On Windows the system destroys a child window with its parent, and
+  what wry then does with the old handle fails and is ignored.
+- GDK ends the process at an X error nobody expects. When a page closed, GTK's last requests could still lie in its
+  buffer when the window was destroyed, and the X server refused them. So Quiver ended now and then with an arrow's
+  window. The wait above rules that order out, and an error trap that stays on GTK's display turns any other such error
+  into a line in the log.
 - `embedded/native/windows.rs`: the calls are WebView2's own COM methods on the thread that made the web view, with
   pointers to live local values. The texts they return are the caller's to free, and `take_pwstr` copies and frees
   each once. `GetKeyState` has no precondition.
