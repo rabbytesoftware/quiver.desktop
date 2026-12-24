@@ -1,9 +1,11 @@
 use indexmap::IndexMap;
 use serde::Deserialize;
 
+pub use super::arrow_event::ArrowEventDto;
 use super::extension::{AcceptedTypeDto, ExtendsDto};
 use super::manifest::{to_arrow_dependencies, to_targets, ArrowDependencyDto, ArrowManifestDto};
 use super::methods::MethodDto;
+pub use super::platform_inference::PlatformInferenceDto;
 use super::runtime::{to_active_run, ActiveRunDto};
 use super::search::MediaDto;
 use super::usage::UsageDto;
@@ -14,14 +16,7 @@ use crate::domain::{
 use crate::namespace::selector_of;
 use crate::persistence::ArrowCatalogRecord;
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct PlatformInferenceDto {
-    pub confidence: String,
-    #[serde(default)]
-    pub warnings: Option<Vec<String>>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 pub struct InferenceDto {
     #[serde(default)]
     pub generator: Option<String>,
@@ -38,7 +33,7 @@ pub struct InferenceDto {
 /// One catalog row of an arrow. `ref` is the identity selector the row is filed under (`stable`,
 /// `v1.*`, `v1.2.0`, a commit) and never changes; `resolved_ref` is the ref it resolved to, empty
 /// until it resolved one. Absent altogether on an older core, which reads the same as unresolved.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct InstalledVersionDto {
     #[serde(rename = "ref")]
     pub reference: String,
@@ -53,7 +48,7 @@ pub struct InstalledVersionDto {
     pub last_used_at: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct ArrowListResponseItemDto {
     pub namespace: String,
     pub name: String,
@@ -88,21 +83,11 @@ pub struct ArrowListResponseItemDto {
     pub host_confidence: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct ArrowEventDto {
-    pub event: String,
-    pub namespace: String,
-    #[serde(default)]
-    pub replaces: Option<String>,
-    #[serde(default)]
-    pub stars: Option<u64>,
-}
-
 /// `GET /v0/arrow/:ns`. `namespace` is the catalog identity, `bare@selector`, always -- an
 /// uncatalogued refless read is resolved live and reported under the repository's default channel.
 /// The row-state fields are optional because an older core sends none of them; the mapper reads
 /// that as a pin with nothing resolved.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct ArrowDetailDto {
     pub namespace: String,
     pub name: String,

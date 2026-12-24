@@ -94,11 +94,18 @@ mod tests {
     fn crowbar() -> Marks {
         Marks {
             extends: None,
-            accepts: vec![AcceptedType {
-                key: "theme".into(),
-                label: "Theme".into(),
-                plural: "Themes".into(),
-            }],
+            accepts: vec![
+                AcceptedType {
+                    key: "extension".into(),
+                    label: "Extension".into(),
+                    plural: "Extensions".into(),
+                },
+                AcceptedType {
+                    key: "theme".into(),
+                    label: "Theme".into(),
+                    plural: "Themes".into(),
+                },
+            ],
             compatible_os: vec!["darwin/arm64".into(), "linux/amd64".into()],
             stars: Some(1240),
             level: None,

@@ -129,11 +129,18 @@ mod tests {
             read,
             [
                 LibraryArrow {
-                    accepts: vec![AcceptedType {
-                        key: "theme".into(),
-                        label: "Theme".into(),
-                        plural: "Themes".into(),
-                    }],
+                    accepts: vec![
+                        AcceptedType {
+                            key: "extension".into(),
+                            label: "Extension".into(),
+                            plural: "Extensions".into(),
+                        },
+                        AcceptedType {
+                            key: "theme".into(),
+                            label: "Theme".into(),
+                            plural: "Themes".into(),
+                        }
+                    ],
                     ..plain("github.com/char2cs/crowbar")
                 },
                 LibraryArrow {

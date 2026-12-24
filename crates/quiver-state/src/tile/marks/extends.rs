@@ -9,7 +9,7 @@ pub struct Extends {
 impl Extends {
     pub fn read(extends: Option<&ExtendsDto>) -> Option<Self> {
         extends.map(|extends| Self {
-            namespace: extends.parent.clone(),
+            namespace: extends.namespace.clone(),
             extension_type: extends.extension_type.clone(),
         })
     }

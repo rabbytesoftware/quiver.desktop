@@ -61,8 +61,14 @@ search, settings, shell, sidebar.
 ### Contract examples
 
 `crates/quiver-state/tests/fixtures/contract/` holds quiver.core's example of every body and live message, byte for
-byte, and `source.txt` names the commit they come from. `tests/contract.rs` reads each one, and fails for a file it
-has no reader for. The examples change in quiver.core first and are then copied again.
+byte, and `source.txt` names the commit they come from. The examples change in quiver.core first and are then copied
+again.
+
+`tests/contract.rs` has one check for each file, in `tests/contract/`. It fails when the files and the checks aren't
+the same set, and runs every check on its file. A check decodes the example and compares it with a whole expected
+value. Fields that Desktop's types don't have are ignored. What an arrow prints has no type in Desktop, so those three
+are compared as JSON. Requests are compared the other way: what Desktop sends must be the example.
+
 `FakeCoreApi::with_examples` answers with the same files.
 
 ## Arrow apps
