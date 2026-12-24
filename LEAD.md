@@ -98,3 +98,11 @@ From the review of the code at 332afb25; with 24 to 28 this is all of it. Before
 31. quiver-platform/src/macos/page_saving/place_answer.rs: test without a window that it answers exactly once, and null when it is dropped, with a block that counts.
 32. quiver-platform/src/linux/hiding.rs:9-16: a window that is minimised is unmapped already, so `UnmapWindow` alone doesn't withdraw it and its entry stays in the taskbar. Send the `UnmapNotify` to the root as ICCCM 4.1.4 asks. Test under Xvfb that it is sent.
 33. docs/decision-log.md, the list of unsafe code: the deferral on Windows is completed in a later job; say so.
+
+## 21:42Z
+198a9091 is agreed by both reviews and goes to the joining. Rare ones, on top, in small commits. Paths under crates/quiver-app/src/.
+34. macOS, quit from the Dock or at logout: `clean_up_first` (window/main_window.rs:99-116) runs while the main window is on screen, so it looks frozen for the shutdown of the local Core and up to 3 seconds more for the files. Take the windows off the screen first, as the menu's Quit does.
+35. services/native_alert/answer_on_release.rs: a click with the mouse doesn't wait for any key, only an answer given by a key waits for that key. So a click with Shift or Ctrl held counts at once, and a release that a global shortcut swallowed blocks nothing.
+36. The wiring has no test: without `end_pages(&services)` (window/main_window.rs:104) everything stays green, and so it does without `connect_key_press_event` or `connect_focus_out_event` (services/native_alert/gtk_alert.rs:142-175). One test each that fails then; the keys can be sent to the dialog under Xvfb.
+37. window/closing/quitting.rs:186: `display::use_x11()` changes the environment while other tests read it. Set it before any thread begins, or give that test a process of its own.
+Then the full checks and FINISHED with the hash.
