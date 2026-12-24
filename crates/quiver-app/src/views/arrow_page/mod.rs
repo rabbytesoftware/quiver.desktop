@@ -128,7 +128,7 @@ impl ArrowPageView {
         match page.extensions {
             ExtensionsSection::Nothing => top.child(columns),
             ExtensionsSection::Installed(_) => top.child(extensions).child(columns),
-            ExtensionsSection::Search(_) => top.child(columns).child(extensions),
+            ExtensionsSection::Search => top.child(columns).child(extensions),
         }
     }
 }

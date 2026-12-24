@@ -31,13 +31,6 @@ pub fn field_kind(variable: &ArrowVariable) -> FieldKind {
     }
 }
 
-pub fn initial_values(variables: &[ArrowVariable]) -> BTreeMap<String, String> {
-    variables
-        .iter()
-        .filter_map(|v| v.default.clone().map(|d| (v.name.clone(), d)))
-        .collect()
-}
-
 pub fn shown_value(
     variable: &ArrowVariable,
     values: &BTreeMap<String, String>,
@@ -153,11 +146,10 @@ mod tests {
     }
 
     #[test]
-    fn only_declared_defaults_seed_the_form() {
+    fn a_field_shows_its_default_until_a_value_is_saved() {
         let mut with_default = var("port", VariableType::Number);
         with_default.default = Some("25565".into());
-        let values = initial_values(&[with_default.clone(), var("motd", VariableType::String)]);
-        assert_eq!(values.len(), 1);
+        let values = BTreeMap::new();
         assert_eq!(shown_value(&with_default, &values), "25565");
         assert_eq!(shown_value(&var("motd", VariableType::String), &values), "");
     }

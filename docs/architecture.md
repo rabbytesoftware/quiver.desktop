@@ -166,6 +166,12 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | Module | What it decides |
 | --- | --- |
 | `arrow_details/banner` | The main button, the icon buttons, the menu and the progress block, from the state and the job |
+| `arrow_details/page` | Everything on the page of an arrow, from its detail, the library and the queue |
+| `arrow_details/page/notice` | The one line of the banner about what went wrong, and what closing it closes |
+| `arrow_details/settings_dialog` | The sections of an arrow's Settings and their rows |
+| `arrow_details/removal` | Whether an arrow is uninstalled or leaves the library, or neither |
+| `arrow_details/inspect` | The steps of each method, as the manifest declares them for a platform |
+| `arrow_details/reading` | Which version a page shows, and its detail as Core sends it |
 | `arrow_details/invoke` | Every start of a method |
 | `arrow_details/tries` | What a person asked for, whether it is under way, and why it failed |
 | `arrow_details/version` | Channels, when Switch is offered, and the release of Quiver's own row |
@@ -177,7 +183,8 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | `version_switch` | Which version of an arrow replaced which |
 | `arrow_app/hosting` | When an arrow's window opens, comes forward, loads its page again and closes |
 
-`arrow_details/old_page` and `arrow_app/old_pane.rs` serve the views from before this design. They go away with them.
+`arrow_details/old_page/actions.rs` says what the menus of the sidebar and of the cards offer. It goes away when they
+take that from the banner's decision.
 
 ### Starting a method
 

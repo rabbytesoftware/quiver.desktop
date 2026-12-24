@@ -9,7 +9,6 @@ pub const SETTINGS: Key = Key::new("arrowPage.settings");
 pub const INSPECT: Key = Key::new("arrowPage.inspect");
 pub const AUTO_MADE: Key = Key::new("arrowPage.autoMade");
 pub const AUTO_MADE_BY: Key = Key::new("arrowPage.autoMadeBy");
-pub const ABOUT: Key = Key::new("arrowPage.about");
 pub const REQUIREMENTS: Key = Key::new("arrowPage.requirements");
 pub const CPU: Key = Key::new("arrowPage.cpu");
 pub const MEMORY: Key = Key::new("arrowPage.memory");
@@ -55,7 +54,6 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
         AUTO_MADE_BY,
         Message::Text("Auto-made by Quiver from this repository's releases."),
     ),
-    (ABOUT, Message::Text("About {name}")),
     (REQUIREMENTS, Message::Text("Requirements")),
     (CPU, Message::Text("CPU")),
     (MEMORY, Message::Text("Memory")),

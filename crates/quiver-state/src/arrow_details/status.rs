@@ -1,10 +1,5 @@
-//! Runtime state of an arrow and what the UI shows for it (badge label, status glyph, problem chip).
-//! Port of `lib/status.ts`, with the glyph vocabulary of the new design.
-
 use crate::domain::Outcome;
 use crate::i18n::{en::arrow, en::design, Key};
-
-/// quiver.core's runtime state of an arrow row.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum RunState {
     #[default]
@@ -41,24 +36,6 @@ impl From<crate::domain::ArrowState> for RunState {
 }
 
 impl RunState {
-    /// Parses the wire value; anything unknown reads as `Absent` (the old `default:` branch).
-    pub fn parse(value: &str) -> Self {
-        match value {
-            "installing" => Self::Installing,
-            "updating" => Self::Updating,
-            "ready" => Self::Ready,
-            "running" => Self::Running,
-            "stopping" => Self::Stopping,
-            "draining" => Self::Draining,
-            "detached" => Self::Detached,
-            "uninstalling" => Self::Uninstalling,
-            "removed" => Self::Removed,
-            "outdated" => Self::Outdated,
-            _ => Self::Absent,
-        }
-    }
-
-    /// A lifecycle action is in flight (installing, updating, stopping, draining, uninstalling).
     pub fn is_busy(self) -> bool {
         matches!(
             self,
@@ -74,21 +51,13 @@ impl RunState {
         !matches!(self, Self::Absent | Self::Installing | Self::Removed)
     }
 }
-
-/// The signal icon next to a status, in the new design.
-///
-/// Busy is the FlickerSpinner, Running the 3x3 dotted square fading along the diagonal;
-/// NeedsAttention and UpdateAvailable keep dotted glyphs. A `detached` process is a
-/// NeedsAttention (the runtime lost track of it), so it has no glyph of its own.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum StatusGlyph {
     Busy,
     Running,
     NeedsAttention,
     UpdateAvailable,
-    /// Installed and at rest.
     Ready,
-    /// Not in the library, or not installed/removed: nothing to signal.
     Inactive,
 }
 
@@ -118,17 +87,11 @@ impl StatusGlyph {
         }
     }
 }
-
-/// The header's status badge: a translated label and its glyph.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ArrowStatus {
     pub label: Key,
     pub glyph: StatusGlyph,
 }
-
-/// "Discovered" (browsed, never added) is not a runtime state, it is `user_installed == false`.
-/// A ready row with something `available` reads as "Update available" even before the runtime's own
-/// `outdated` state catches up. Every other state maps 1:1.
 pub fn compute_status(
     state: RunState,
     user_installed: bool,
@@ -156,16 +119,10 @@ pub fn compute_status(
     };
     ArrowStatus { label, glyph }
 }
-
-/// A "problem" chip: a failed run or a detached process.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ArrowProblem {
     Detached,
-    /// `detail` is the failed step's own error text from core (technical wire text, shown verbatim);
-    /// absent, the caller shows a generic message.
-    Failed {
-        detail: Option<String>,
-    },
+    Failed { detail: Option<String> },
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -255,12 +212,6 @@ mod tests {
             label(RunState::Detached, true, false),
             design::STATUS_NEEDS_ATTENTION
         );
-    }
-
-    #[test]
-    fn unknown_wire_states_read_as_absent() {
-        assert_eq!(RunState::parse("ready"), RunState::Ready);
-        assert_eq!(RunState::parse("something-new"), RunState::Absent);
     }
 
     #[test]

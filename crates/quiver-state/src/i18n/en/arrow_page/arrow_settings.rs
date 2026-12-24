@@ -42,7 +42,6 @@ pub const REMOVAL_TITLE: Key = Key::new("arrowDialog.removalTitle");
 pub const REMOVAL_EXTENSIONS: Key = Key::new("arrowDialog.removalExtensions");
 pub const LEAVING_TITLE: Key = Key::new("arrowDialog.leavingTitle");
 pub const LEAVING_EXTENSIONS: Key = Key::new("arrowDialog.leavingExtensions");
-pub const STAYS: Key = Key::new("arrowDialog.stays");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (GENERAL, Message::Text("General")),
@@ -111,5 +110,4 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
         REMOVAL_EXTENSIONS,
         Message::Text("{extensions} will be uninstalled with it."),
     ),
-    (STAYS, Message::Text("{extensions} couldn't be removed")),
 ];

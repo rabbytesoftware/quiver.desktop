@@ -7,7 +7,7 @@ use crate::domain::{AcceptedType, ArrowDetail, ArrowEntry};
 pub enum ExtensionsSection {
     Nothing,
     Installed(Vec<ExtensionGroup>),
-    Search(Vec<ExtensionGroup>),
+    Search,
 }
 
 fn group(
@@ -38,14 +38,10 @@ pub fn extensions_section(
     if detail.accepts.is_empty() {
         return ExtensionsSection::Nothing;
     }
-    let extensions = extensions_of(entries, &detail.namespace);
-    let groups = detail
-        .accepts
-        .iter()
-        .map(|kind| group(kind, &extensions))
-        .collect();
-    match RunState::from(detail.state).is_installed() {
-        true => ExtensionsSection::Installed(groups),
-        false => ExtensionsSection::Search(groups),
+    if !RunState::from(detail.state).is_installed() {
+        return ExtensionsSection::Search;
     }
+    let extensions = extensions_of(entries, &detail.namespace);
+    let groups = detail.accepts.iter().map(|kind| group(kind, &extensions));
+    ExtensionsSection::Installed(groups.collect())
 }

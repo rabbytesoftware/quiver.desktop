@@ -257,11 +257,7 @@ fn once_the_steps_start_the_job_takes_the_place_of_every_button() {
 }
 
 #[test]
-fn a_failed_job_says_why_and_the_main_button_asks_for_the_same_again() {
-    let failure = Some(JobFailure {
-        job_id: "j".into(),
-        message: "a step of the arrow failed".into(),
-    });
+fn after_a_failed_job_the_main_button_asks_for_the_same_again() {
     let switch = Action::Switch {
         to: "nightly".into(),
     };
@@ -287,10 +283,7 @@ fn a_failed_job_says_why_and_the_main_button_asks_for_the_same_again() {
     ] {
         let mut downloads = job(verb, DownloadStage::Failed, None);
         let shown = row_with(&detail, &downloads);
-        assert_eq!(
-            (&shown.main, &shown.icons, &shown.failure),
-            (&Some(main), &icons, &failure)
-        );
+        assert_eq!((shown.main, shown.icons), (Some(main), icons));
         downloads.closed_failures.insert("j".into());
         assert_eq!(row_with(&detail, &downloads), row(&detail));
     }

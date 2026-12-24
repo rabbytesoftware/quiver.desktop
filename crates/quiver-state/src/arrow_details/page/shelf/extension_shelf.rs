@@ -27,7 +27,7 @@ fn has_words(input: &ShelfInput<'_>) -> bool {
 fn kept<'a>(input: &ShelfInput<'a>) -> &'a [ExtensionGroup] {
     match input.section {
         ExtensionsSection::Installed(groups) => groups,
-        ExtensionsSection::Nothing | ExtensionsSection::Search(_) => &[],
+        ExtensionsSection::Nothing | ExtensionsSection::Search => &[],
     }
 }
 
@@ -258,7 +258,7 @@ mod tests {
     #[test]
     fn typing_shows_the_first_that_were_found_and_leads_on() {
         let found = found(&["a", "b", "c", "d"]);
-        let search = ExtensionsSection::Search(Vec::new());
+        let search = ExtensionsSection::Search;
         for section in [&library(), &search] {
             let typed = shelf(section, "lint", None, &found);
             assert_eq!(names(&typed), ["a", "b", "c"]);
@@ -269,7 +269,7 @@ mod tests {
 
     #[test]
     fn an_app_that_is_not_installed_lists_nothing_until_something_is_typed() {
-        let search = ExtensionsSection::Search(Vec::new());
+        let search = ExtensionsSection::Search;
         let shown = shelf(&search, "", None, &found(&["a"]));
         assert_eq!(
             shown,

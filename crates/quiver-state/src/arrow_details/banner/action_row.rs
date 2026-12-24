@@ -1,7 +1,7 @@
 use super::banner_parts::BannerParts;
 use super::main_action::main_action;
 use super::methods::has_execute;
-use super::{Action, JobFailure, ProgressBlock, Situation, StepPreview};
+use super::{Action, ProgressBlock, Situation, StepPreview};
 use crate::domain::{is_quiver_own_component, ArrowDetail};
 use crate::downloads::HostDownloads;
 use crate::i18n::Translator;
@@ -13,7 +13,6 @@ pub struct ActionRow {
     pub icons: Vec<Action>,
     pub menu: Vec<Action>,
     pub block: Option<ProgressBlock>,
-    pub failure: Option<JobFailure>,
 }
 
 fn only_versions(row: ActionRow) -> ActionRow {
@@ -27,7 +26,6 @@ fn only_versions(row: ActionRow) -> ActionRow {
         info: row.info.filter(|_| main.is_some()),
         main,
         block: row.block,
-        failure: row.failure,
         ..ActionRow::default()
     }
 }
@@ -56,7 +54,6 @@ pub fn action_row(
         icons: banner.icons(main.as_ref()),
         menu: banner.menu(),
         block: banner.block(downloads, tr),
-        failure: failed.map(JobFailure::of),
         main,
     };
     match is_quiver_own_component(&detail.namespace) {
