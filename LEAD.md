@@ -64,3 +64,9 @@ Both reviews are now in: points 6 to 9 and the split of fields_in_view.rs. Then 
 
 ## 18:51Z
 2ff190bf is marked FINISHED, but points 6 to 9 (both 18:50 entries above) are not in it. Set STATUS to WORKING, do them, then FINISHED with the new hash.
+
+## 18:59Z
+From a last look at a8e2fcf3; points 6 to 9 are fixed, one fault came with them.
+10. quiver-ui/src/style/tab_place.rs:44-61, `take_from`, with views/settings/engine/updates.rs:125-128 and general.rs `part_row`: Enter on Retry takes the button away while the other control of the row is disabled. The row is still drawn but has no stop, so the page takes the keyboard and scrolls to its top; on General the Language select gets it, and the next Enter opens its menu. A row that is still drawn keeps the place: a disabled control of it holds the keyboard, as in point 4, and Tab goes on from there. Test a row whose only control left is disabled.
+11. tab_place.rs:18: a control that goes while Quiver's window is in the background loses the place, because GPUI tells no focus-out then. Look for a lost place when the window becomes active again. Test it with a window that isn't active.
+Then FINISHED with the new hash.
