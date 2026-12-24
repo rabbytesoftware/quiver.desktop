@@ -5,7 +5,8 @@ use quiver_platform::{Result, SettingsStore};
 use quiver_state::persistence::original_name;
 use serde_json::Value;
 
-use super::aside::{files_set_aside, is_broken, open_or_set_aside, set_key_aside};
+use super::aside::{files_set_aside, open_or_set_aside, set_key_aside};
+use super::found::Found;
 
 const BACKUP: &str = "backup.json";
 
@@ -46,16 +47,15 @@ fn renew(
 
 impl BackedUpFile {
     pub(super) fn open(path: &Path) -> std::result::Result<Self, String> {
-        let was_unreadable = is_broken(path);
-        let is_readable = path.exists() && !was_unreadable;
-        let file = open_or_set_aside(path)?;
+        let (file, found) = open_or_set_aside(path)?;
         let backup = open_or_set_aside(&backup_of(path));
-        if is_readable {
-            return Ok(Self::beside(file, backup));
+        if found == Found::Readable {
+            return Ok(Self::beside(file, backup.map(|(backup, _)| backup)));
         }
-        let restored = Self::restored(file, backup?).map_err(|err| err.to_string())?;
+        let (backup, _) = backup?;
+        let restored = Self::restored(file, backup).map_err(|err| err.to_string())?;
         Ok(Self {
-            was_unreadable,
+            was_unreadable: found == Found::Damaged,
             ..restored
         })
     }
@@ -317,6 +317,22 @@ mod tests {
         assert_eq!(rig.read("s.json"), json!({"local.unreadable-1": 1}));
         rig.open().unwrap();
         assert_eq!(rig.read("s.backup.json"), json!({}));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_damaged_file_that_nobody_may_read_leaves_its_backup_as_it_is() {
+        use std::os::unix::fs::PermissionsExt;
+        let rig = Rig::with_one_host();
+        std::fs::write(rig.path("s.json"), "nope").unwrap();
+        let for_nobody = std::fs::Permissions::from_mode(0o000);
+        std::fs::set_permissions(rig.path("s.json"), for_nobody).unwrap();
+        assert!(rig.open().unwrap().was_unreadable());
+        for name in ["s.json", "s.backup.json"] {
+            assert_eq!(rig.read(name), json!({HOST: 1}), "{name}");
+        }
+        let kept = std::fs::read(rig.path("s.json.unreadable-1")).unwrap();
+        assert_eq!(kept, b"nope");
     }
 
     #[cfg(unix)]

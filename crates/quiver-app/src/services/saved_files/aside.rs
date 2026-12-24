@@ -6,13 +6,22 @@ use quiver_platform::{keep_private, SettingsStore};
 use quiver_state::persistence::{aside_name, original_name};
 use serde_json::Value;
 
+use super::found::Found;
+
 const UTF16_FILLER: u8 = 0;
 
-pub(super) fn is_broken(path: &Path) -> bool {
-    std::fs::read(path).is_ok_and(|bytes| {
-        let read: Result<BTreeMap<String, Value>, _> = serde_json::from_slice(&bytes);
-        read.is_err()
-    })
+fn is_damaged(bytes: &[u8]) -> bool {
+    let read: Result<BTreeMap<String, Value>, _> = serde_json::from_slice(bytes);
+    read.is_err()
+}
+
+fn find(path: &Path) -> io::Result<Found> {
+    match std::fs::read(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Found::Nothing),
+        Err(error) => Err(error),
+        Ok(bytes) if is_damaged(&bytes) => Ok(Found::Damaged),
+        Ok(_) => Ok(Found::Readable),
+    }
 }
 
 fn name_of(path: &Path) -> String {
@@ -35,12 +44,14 @@ fn keep_from_others(path: &Path) {
     }
 }
 
-pub(super) fn open_or_set_aside(path: &Path) -> Result<SettingsStore, String> {
+pub(super) fn open_or_set_aside(path: &Path) -> Result<(SettingsStore, Found), String> {
     keep_from_others(path);
-    if is_broken(path) {
+    let found = find(path).map_err(|err| format!("{}: {err}", path.display()))?;
+    if found == Found::Damaged {
         set_file_aside(path).map_err(|err| err.to_string())?;
     }
-    SettingsStore::open(path).map_err(|err| err.to_string())
+    let store = SettingsStore::open(path).map_err(|err| err.to_string())?;
+    Ok((store, found))
 }
 
 pub(super) fn set_key_aside(
