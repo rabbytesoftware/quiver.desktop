@@ -4,6 +4,7 @@ use tokio::sync::oneshot;
 
 use super::*;
 use crate::arrow_details::tries::{FailedTry, Tried, TryFailure};
+use crate::queries::keys::arrow_detail_key;
 
 fn refuse(
     rig: &Rig,
@@ -99,8 +100,11 @@ async fn an_arrow_leaves_the_library_of_its_host_only() {
     let rig = rig();
     rig.is_not_installed();
     rig.api.route_status(Method::Delete, PATH, 204, None);
+    let key = arrow_detail_key(GAME);
+    let before = rig.starts.queries.epoch(&key);
     let removed = rig.starts.remove_from_library(LOCAL_CONNECTION_ID, GAME);
     assert_eq!(removed.await, Ok(()));
+    assert_eq!(rig.starts.queries.epoch(&key), before + 1);
     let elsewhere = rig.starts.remove_from_library("another", GAME);
     assert_eq!(elsewhere.await, Err(Error::HostChanged));
     assert_eq!(rig.api.calls_to(Method::Delete, PATH), 1);

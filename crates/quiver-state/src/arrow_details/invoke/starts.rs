@@ -167,7 +167,9 @@ impl Starts {
         self.still_on(host)?;
         Mutations::new(api, self.queries.clone())
             .remove_arrow(namespace)
-            .await
+            .await?;
+        self.queries.invalidate(&arrow_detail_prefix());
+        Ok(())
     }
 
     pub async fn remove_from_library(
