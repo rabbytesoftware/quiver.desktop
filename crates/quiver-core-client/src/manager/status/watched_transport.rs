@@ -66,7 +66,7 @@ mod tests {
         answers: &[bool],
     ) -> WatchedTransport {
         let keeper = StatusKeeper::new(Arc::new(RecordingEvents::default()));
-        keeper.say(keeper.next_turn(), status);
+        keeper.say(keeper.next_turn(), status, None);
         WatchedTransport {
             inner: Arc::new(Scripted::answering(answers)),
             keeper: Arc::new(keeper),

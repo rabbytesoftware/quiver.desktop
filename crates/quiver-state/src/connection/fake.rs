@@ -7,6 +7,7 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
 use super::{Backend, ConnectionsSnapshot};
 use crate::domain::{local_connection, ConnectionConfig, ConnectionStatus, LOCAL_CONNECTION_ID};
+use crate::remote::AddressProblem;
 use crate::{Error, Result};
 
 type SnapshotFuture = Pin<Box<dyn Future<Output = Result<ConnectionsSnapshot>> + Send>>;
@@ -18,6 +19,7 @@ struct Inner {
     changed: Vec<UnboundedSender<ConnectionsSnapshot>>,
     calls: Vec<String>,
     refused_host: Option<String>,
+    problem: Option<AddressProblem>,
 }
 
 /// In-memory [`Backend`] for tests: a canned connection list, hand-emitted events, a call log.
@@ -46,6 +48,7 @@ impl FakeBackend {
                 changed: vec![],
                 calls: vec![],
                 refused_host: None,
+                problem: None,
             }),
         };
         fake.set_connections(snapshot);
@@ -61,6 +64,13 @@ impl FakeBackend {
         host: &str,
     ) {
         self.lock().refused_host = Some(host.to_owned());
+    }
+
+    pub fn set_problem(
+        &self,
+        problem: AddressProblem,
+    ) {
+        self.lock().problem = Some(problem);
     }
 
     fn trusted(&self) -> Result<()> {
@@ -149,6 +159,10 @@ impl Backend for FakeBackend {
         let (tx, rx) = unbounded_channel();
         self.lock().status.push(tx);
         rx
+    }
+
+    fn problem(&self) -> Option<AddressProblem> {
+        self.lock().problem.clone()
     }
 
     fn on_connections_changed(&self) -> UnboundedReceiver<ConnectionsSnapshot> {

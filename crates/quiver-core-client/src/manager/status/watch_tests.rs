@@ -1,16 +1,15 @@
-use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
+use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 use tokio::task::JoinHandle;
 
 use super::*;
-use crate::manager::status::Tick;
-use crate::manager::testing::{hand_ticks, Announcing, RecordingEvents, Scripted};
+use crate::manager::testing::{hand_ticks, Announcing, Hand, RecordingEvents, Scripted, Tick};
 
 struct Watched {
     events: Arc<RecordingEvents>,
     keeper: Arc<StatusKeeper>,
     core: Arc<Scripted>,
     doubt: Arc<Notify>,
-    ticks: UnboundedSender<Tick>,
+    hand: Hand,
     announced: UnboundedReceiver<Arc<dyn Transport>>,
     watch: JoinHandle<()>,
 }
@@ -20,14 +19,26 @@ impl Watched {
         status: CoreStatus,
         answers: &[bool],
     ) -> Self {
+        Self::seen_or_not(status, answers, true)
+    }
+
+    fn out_of_sight(answers: &[bool]) -> Self {
+        Self::seen_or_not(CoreStatus::Ready, answers, false)
+    }
+
+    fn seen_or_not(
+        status: CoreStatus,
+        answers: &[bool],
+        is_seen: bool,
+    ) -> Self {
         let events = Arc::new(RecordingEvents::default());
         let keeper = Arc::new(StatusKeeper::new(events.clone()));
         let turn = keeper.next_turn();
-        keeper.say(turn, CoreStatus::Starting);
-        keeper.say(turn, status);
+        keeper.say(turn, CoreStatus::Starting, None);
+        keeper.say(turn, status, None);
         let core = Arc::new(Scripted::answering(answers));
         let doubt = Arc::<Notify>::default();
-        let (ticks, source) = hand_ticks();
+        let (hand, source) = hand_ticks();
         let (announce, announced) = unbounded_channel();
         let watch = Watch {
             transport: core.clone(),
@@ -36,6 +47,7 @@ impl Watched {
             turn,
             doubt: Arc::clone(&doubt),
             ticks: source,
+            sight: Arc::new(move || is_seen),
         };
         Self {
             watch: tokio::spawn(watch.follow(status)),
@@ -43,77 +55,89 @@ impl Watched {
             keeper,
             core,
             doubt,
-            ticks,
+            hand,
             announced,
         }
     }
 
-    fn tick(
-        &self,
-        times: usize,
-    ) {
-        (0..times).for_each(|_| self.ticks.send(Tick::Usual).unwrap());
-    }
-
-    async fn told_until_the_ticks_end(self) -> (Vec<String>, usize) {
-        drop(self.ticks);
+    async fn told_until_the_ticks_end(self) -> (Vec<String>, Vec<u64>) {
+        drop(self.hand.ticks);
         self.watch.await.unwrap();
-        (self.events.told(), self.core.left())
+        assert_eq!(self.core.left(), 0);
+        let waits = self.hand.waits.lock().unwrap().clone();
+        (self.events.told(), waits)
     }
 }
 
 #[tokio::test]
 async fn the_status_follows_a_core_that_goes_and_comes_back() {
     use CoreStatus::{Disconnected, Ready};
-    for (status, ticks, answers, wanted) in [
+    for (status, answers, wanted, waits) in [
         (
             Ready,
-            5,
             [true].as_slice(),
             ["Starting", "Ready"].as_slice(),
+            [15, 15].as_slice(),
         ),
-        (Ready, 5 + 1, &[false, true], &["Starting", "Ready"]),
+        (Ready, &[false, true], &["Starting", "Ready"], &[15, 3, 15]),
         (
             Ready,
-            5 + 1,
-            &[false, false],
-            &["Starting", "Ready", "Disconnected"],
-        ),
-        (
-            Ready,
-            5 + 1 + 1,
             &[false, false, true],
             &["Starting", "Ready", "Disconnected", "Ready"],
+            &[15, 3, 3, 15],
         ),
         (
             Disconnected,
-            1,
-            &[true],
-            &["Starting", "Disconnected", "Ready"],
-        ),
-        (
-            Disconnected,
-            1 + 2 + 4,
             &[false, false, false],
-            &["Starting", "Disconnected"],
+            &["Starting", "Disconnected", "Disconnected"],
+            &[3, 6, 12, 24],
         ),
     ] {
         let watched = Watched::after(status, answers);
-        watched.tick(ticks);
-        let (told, left) = watched.told_until_the_ticks_end().await;
+        watched.hand.tick(&vec![Tick::Usual; answers.len()]);
+        let (told, waited) = watched.told_until_the_ticks_end().await;
         assert_eq!(told, wanted);
-        assert_eq!(left, 0);
+        assert_eq!(waited, waits);
     }
+}
+
+#[tokio::test]
+async fn a_computer_that_slept_before_or_during_a_look_has_time_to_find_its_network() {
+    for first in [Tick::AfterSleep, Tick::BeforeSleep] {
+        let watched = Watched::after(CoreStatus::Ready, &[false, false, false, true]);
+        watched
+            .hand
+            .tick(&[first, Tick::Usual, Tick::Usual, Tick::Usual]);
+        let (told, waits) = watched.told_until_the_ticks_end().await;
+        assert_eq!(told, ["Starting", "Ready"], "{first:?}");
+        assert_eq!(waits, [15, 3, 3, 3, 15]);
+    }
+}
+
+#[tokio::test]
+async fn a_core_that_died_is_lost_even_if_every_tick_is_late() {
+    let watched = Watched::after(CoreStatus::Ready, &[false; 4]);
+    watched.hand.tick(&[Tick::AfterSleep; 4]);
+    let (told, _) = watched.told_until_the_ticks_end().await;
+    assert_eq!(told, ["Starting", "Ready", "Disconnected"]);
+}
+
+#[tokio::test]
+async fn out_of_sight_a_minute_passes_between_two_looks() {
+    let watched = Watched::out_of_sight(&[true]);
+    watched.hand.tick(&[Tick::Usual]);
+    let (_, waits) = watched.told_until_the_ticks_end().await;
+    assert_eq!(waits, [60, 60]);
 }
 
 #[tokio::test]
 async fn a_core_that_comes_back_is_told_of_quiver_again() {
     let mut watched = Watched::after(CoreStatus::Disconnected, &[true, true]);
-    watched.tick(1 + 5);
+    watched.hand.tick(&[Tick::Usual; 2]);
     let announced = watched.announced.recv().await.unwrap();
     let core: Arc<dyn Transport> = watched.core.clone();
     assert!(Arc::ptr_eq(&announced, &core));
-    drop(watched.ticks);
+    drop(watched.hand);
     watched.watch.await.unwrap();
     assert!(watched.announced.recv().await.is_none());
 }
@@ -132,18 +156,18 @@ async fn requests_that_fail_together_are_one_miss() {
     watched.doubt.notify_one();
     watched.core.asked.notified().await;
     watched.doubt.notify_one();
-    watched.tick(1);
+    watched.hand.tick(&[Tick::Usual]);
     watched.core.asked.notified().await;
     assert!(watched.doubt.notified().now_or_never().is_none());
-    let (told, left) = watched.told_until_the_ticks_end().await;
-    assert_eq!((told.len(), left), (3, 0));
+    let (told, _) = watched.told_until_the_ticks_end().await;
+    assert_eq!(told, ["Starting", "Ready", "Disconnected"]);
 }
 
 #[tokio::test]
 async fn a_watch_whose_turn_is_over_says_nothing_and_ends() {
     let watched = Watched::after(CoreStatus::Disconnected, &[true]);
     watched.keeper.next_turn();
-    watched.tick(1);
+    watched.hand.tick(&[Tick::Usual]);
     watched.watch.await.unwrap();
     assert_eq!(watched.events.told(), ["Starting", "Disconnected"]);
 }

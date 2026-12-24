@@ -1,15 +1,19 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use futures_util::FutureExt as _;
 use tokio::sync::Notify;
 
 use super::standing::Standing;
 use super::status_keeper::StatusKeeper;
-use super::TickSource;
-use crate::remote::is_well;
+use super::{TickSource, Ticks};
+use crate::manager::Sight;
+use crate::remote::look;
 use crate::self_announce::SelfAnnounce;
 use crate::transport::Transport;
 use crate::types::CoreStatus;
+
+const LONGEST_LOOK: Duration = Duration::from_secs(10);
 
 pub(super) struct Watch {
     pub transport: Arc<dyn Transport>,
@@ -18,6 +22,7 @@ pub(super) struct Watch {
     pub turn: u64,
     pub doubt: Arc<Notify>,
     pub ticks: TickSource,
+    pub sight: Sight,
 }
 
 impl Watch {
@@ -26,12 +31,22 @@ impl Watch {
         status: CoreStatus,
     ) {
         let mut standing = Standing::after(status);
-        while self.has_a_reason_to_look(&mut standing).await {
+        let mut ticks = (self.ticks)();
+        while self
+            .has_a_reason_to_look(&mut standing, ticks.as_mut())
+            .await
+        {
             let before = standing.status();
             self.drop_older_hints();
-            standing.has_seen(is_well(self.transport.as_ref()).await);
+            ticks.begin(LONGEST_LOOK);
+            let looked = look(self.transport.as_ref()).await;
+            if ticks.has_slept() {
+                standing.has_slept();
+            }
+            standing.has_seen(looked.is_ok());
             let now = standing.status();
-            if !self.keeper.say(self.turn, now) {
+            let reason = looked.err().filter(|_| now == CoreStatus::Disconnected);
+            if !self.keeper.say(self.turn, now, reason) {
                 return;
             }
             if (before, now) == (CoreStatus::Disconnected, CoreStatus::Ready) {
@@ -43,21 +58,18 @@ impl Watch {
     async fn has_a_reason_to_look(
         &self,
         standing: &mut Standing,
+        ticks: &mut dyn Ticks,
     ) -> bool {
-        let mut ticks = (self.ticks)();
-        loop {
-            let takes_a_hint = standing.takes_a_hint();
-            let tick = tokio::select! {
-                () = self.doubt.notified(), if takes_a_hint => return true,
-                tick = ticks.next() => tick,
-            };
-            let Some(tick) = tick else {
-                return false;
-            };
-            if standing.is_due(tick) {
-                return true;
-            }
+        let wait = standing.wait((self.sight)());
+        let reason = tokio::select! {
+            () = self.doubt.notified(), if standing.takes_a_hint() => Some(()),
+            waited = ticks.wait(wait) => waited,
+        };
+        match ticks.has_slept() {
+            true => standing.has_slept(),
+            false => standing.was_awake(),
         }
+        reason.is_some()
     }
 
     fn drop_older_hints(&self) {

@@ -24,9 +24,8 @@ pub async fn probe_health(transport: &dyn Transport) -> Result<()> {
     probe_within(transport, HEALTH_TIMEOUT).await
 }
 
-pub(crate) async fn is_well(transport: &dyn Transport) -> bool {
-    let answer = answer_within(transport, HEALTH_TIMEOUT).await;
-    answer.is_ok_and(|answer| answer.status().is_success())
+pub(crate) async fn look(transport: &dyn Transport) -> Result<()> {
+    healthy(&answer_within(transport, HEALTH_TIMEOUT).await?)
 }
 
 pub(super) async fn probe_within(

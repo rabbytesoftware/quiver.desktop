@@ -1,47 +1,62 @@
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use async_trait::async_trait;
-use tokio::time::{interval_at, Instant, Interval};
 
-use super::{Tick, TickSource, Ticks};
+use super::{TickSource, Ticks};
 
-const EVERY: Duration = Duration::from_secs(3);
-const NEVER_AWAKE_FOR: Duration = Duration::from_secs(9);
+const NEVER_LATE_BY: Duration = Duration::from_secs(6);
 
 struct Clock {
-    interval: Interval,
-    last: SystemTime,
+    allowed: Duration,
+    began: Instant,
+    began_at: SystemTime,
+}
+
+impl Clock {
+    fn beginning(allowed: Duration) -> Self {
+        Self {
+            allowed,
+            began: Instant::now(),
+            began_at: SystemTime::now(),
+        }
+    }
 }
 
 pub(in crate::manager) fn of_the_clock() -> TickSource {
-    Arc::new(|| {
-        Box::new(Clock {
-            interval: interval_at(Instant::now() + EVERY, EVERY),
-            last: SystemTime::now(),
-        })
-    })
+    Arc::new(|| Box::new(Clock::beginning(Duration::ZERO)))
 }
 
 #[async_trait]
 impl Ticks for Clock {
-    async fn next(&mut self) -> Option<Tick> {
-        self.interval.tick().await;
-        let now = SystemTime::now();
-        let tick = tick_between(self.last, now);
-        self.last = now;
-        Some(tick)
+    async fn wait(
+        &mut self,
+        how_long: Duration,
+    ) -> Option<()> {
+        self.begin(how_long);
+        tokio::time::sleep(how_long).await;
+        Some(())
+    }
+
+    fn begin(
+        &mut self,
+        allowed: Duration,
+    ) {
+        *self = Self::beginning(allowed);
+    }
+
+    fn has_slept(&self) -> bool {
+        let passed = self.began_at.elapsed().unwrap_or_default();
+        leaves_a_gap(passed, self.began.elapsed(), self.allowed)
     }
 }
 
-fn tick_between(
-    last: SystemTime,
-    now: SystemTime,
-) -> Tick {
-    match now.duration_since(last) {
-        Ok(gap) if gap >= NEVER_AWAKE_FOR => Tick::AfterSleep,
-        _ => Tick::Usual,
-    }
+fn leaves_a_gap(
+    passed: Duration,
+    awake: Duration,
+    allowed: Duration,
+) -> bool {
+    passed.saturating_sub(awake.min(allowed)) >= NEVER_LATE_BY
 }
 
 #[cfg(test)]
@@ -50,14 +65,25 @@ mod tests {
 
     #[test]
     fn only_a_gap_no_computer_that_is_awake_leaves_is_sleep() {
-        let last = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000);
-        for (now, wanted) in [
-            (last + EVERY, Tick::Usual),
-            (last + NEVER_AWAKE_FOR, Tick::AfterSleep),
-            (last + Duration::from_secs(3_600), Tick::AfterSleep),
-            (last - Duration::from_secs(500), Tick::Usual),
+        let secs = Duration::from_secs;
+        for (passed, awake, allowed, wanted) in [
+            (15, 15, 15, false),
+            (20, 20, 15, false),
+            (21, 21, 15, true),
+            (3_600, 15, 15, true),
+            (3_600, 4, 15, true),
+            (9, 4, 15, false),
+            (0, 15, 15, false),
         ] {
-            assert_eq!(tick_between(last, now), wanted);
+            let has_slept = leaves_a_gap(secs(passed), secs(awake), secs(allowed));
+            assert_eq!(has_slept, wanted, "{passed} {awake} {allowed}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_wait_of_no_time_ends_and_leaves_no_gap() {
+        let mut clock = of_the_clock()();
+        assert_eq!(clock.wait(Duration::ZERO).await, Some(()));
+        assert!(!clock.has_slept());
     }
 }

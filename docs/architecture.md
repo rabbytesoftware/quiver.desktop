@@ -325,6 +325,7 @@ connection, and the part isn't shown. A 404 with a `code` is about the arrow or 
   the second message, so it never names a host that is no longer active, even when the new one doesn't answer.
 - The connection manager doesn't hold its lock while it dials: a reader would wait behind the switch. One switch runs at
   a time, and one that fails to prepare changes nothing.
+- A connection is watched while it is active (`manager/status/`), and `Backend::problem` says why it is lost.
 - The streams are open before the status says ready, because quiver.core doesn't repeat what it sent before.
 - `CatalogStatus::Ready` means that the whole library was read from the active host. A live message only changes rows:
   after a failed read the status stays `Error` until a read succeeds.
@@ -393,6 +394,7 @@ touches a system directly in four places, because each needs a type of wry, muda
 | `blur.rs` | macOS: the blur view, in the app's light or dark |
 | `placing/` | Size, place, screen and maximized, under `quiver-window` and `quiver-window:<namespace>` |
 | `closing/` | One way to close a window, by the person or by Quiver, and one way out of Quiver |
+| `window_care.rs` | What a window needs while it is open: its place, its blur, and a look at Core when it comes forward |
 | `window_buttons.rs` | macOS: the traffic lights in the middle of a header, 44 px or 46 px high |
 | `presenting.rs` | Windows: the switch that turns composition off. It is off |
 

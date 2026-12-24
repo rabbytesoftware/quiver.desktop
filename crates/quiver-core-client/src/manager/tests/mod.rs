@@ -1,7 +1,6 @@
 use super::device_id::device_id;
-use super::status::Tick;
 use super::switch::retire_streams_and_teardown;
-use super::testing::{hand_ticks, Announcing, RecordingEvents};
+use super::testing::{hand_ticks, Announcing, Hand, RecordingEvents};
 use super::*;
 use crate::bridge::FrameSink;
 use crate::local::LocalConfig;
@@ -11,7 +10,6 @@ use crate::types::{ConnectionConfig, ConnectionKind};
 use crate::Error;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use tokio::sync::mpsc::UnboundedSender;
 
 mod announce;
 mod crud;
@@ -110,7 +108,7 @@ struct Harness {
     events: Arc<RecordingEvents>,
     settings: Arc<MemorySettingsStore>,
     secrets: Arc<MemorySecretStore>,
-    ticks: UnboundedSender<Tick>,
+    hand: Hand,
 }
 
 fn harness(
@@ -127,11 +125,12 @@ fn harness(
         events: events.clone(),
         bridge: Arc::new(WsBridgeManager::new()),
         self_announce,
+        is_seen: Arc::new(|| true),
     };
-    let (ticks, source) = hand_ticks();
+    let (hand, source) = hand_ticks();
     Harness {
         manager: ConnectionManager::with_connection(active, deps, source),
-        ticks,
+        hand,
         events,
         settings,
         secrets,

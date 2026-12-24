@@ -2,7 +2,7 @@ use futures_util::future::join_all;
 use tokio::sync::oneshot;
 
 use super::*;
-use crate::remote::is_well;
+use crate::remote::look;
 use crate::remote::testing::{ok, redirect, Book, DownOrUp, Seen, TwoWayCore};
 use crate::transport::http::test_authority::{TestAuthority, KNOWN};
 
@@ -223,7 +223,8 @@ async fn a_core_that_moved_is_not_asked_over_http_again_while_https_does_not_ans
             asking.ask().await,
             Err(Error::OnlyOverHttps { .. })
         ));
-        assert!(!is_well(&asking.transport).await);
+        let looked = look(&asking.transport).await;
+        assert!(matches!(looked, Err(Error::OnlyOverHttps { .. })));
     }
     let wanted = [health("http"), versions(), with_token("http")];
     assert_eq!(asking.computer.seen(), wanted);
@@ -299,11 +300,11 @@ async fn a_core_that_redirects_elsewhere_gets_one_token_over_http_and_is_not_wel
     let core = TwoWayCore::start(&KNOWN, elsewhere_over_https).await;
     let book = Arc::new(Book::default());
     let transport = SettlingTransport::new(core.address("http"), "secret".into(), book);
-    assert!(is_well(&transport).await);
+    look(&transport).await.unwrap();
     for _ in 0..3 {
         let refused = transport.request(arrows("GET")).await;
         assert!(matches!(refused, Err(Error::OnlyOverHttps { .. })));
-        assert!(!is_well(&transport).await);
+        assert!(look(&transport).await.is_err());
     }
     let seen = core.seen();
     let with_a_token = seen.iter().filter(|seen| seen.has("bearer secret"));

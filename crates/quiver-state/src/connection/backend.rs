@@ -2,6 +2,7 @@ use async_trait::async_trait;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::domain::{ConnectionConfig, ConnectionStatus};
+use crate::remote::AddressProblem;
 use crate::store::search_pass::PlatformSource;
 use crate::Result;
 
@@ -16,6 +17,8 @@ pub trait Backend: Send + Sync {
     async fn get_connections(&self) -> Result<ConnectionsSnapshot>;
 
     fn on_core_status(&self) -> UnboundedReceiver<ConnectionStatus>;
+
+    fn problem(&self) -> Option<AddressProblem>;
 
     fn on_connections_changed(&self) -> UnboundedReceiver<ConnectionsSnapshot>;
 

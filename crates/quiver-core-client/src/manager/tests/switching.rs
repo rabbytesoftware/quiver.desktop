@@ -1,9 +1,10 @@
 use super::*;
 use crate::bridge::open_bridge;
-use crate::manager::testing::Scripted;
+use crate::manager::testing::{Scripted, Tick};
 use http::Request;
 use std::time::Duration;
 use tokio::net::TcpListener;
+use tokio::sync::mpsc;
 
 #[tokio::test]
 async fn a_switch_retires_the_outgoing_connections_streams() {
@@ -173,24 +174,50 @@ async fn a_switch_tells_who_is_active_before_it_tells_how_it_went() {
 }
 
 #[tokio::test]
-async fn a_connection_that_is_lost_and_comes_back_says_so_by_itself() {
-    for (id, kind) in [
-        ("local", ConnectionKind::Local),
-        ("remote-1", ConnectionKind::Remote),
+async fn a_connection_that_comes_back_says_so_and_only_a_local_one_is_announced_again() {
+    for (id, kind, announced_again) in [
+        ("local", ConnectionKind::Local, 1),
+        ("remote-1", ConnectionKind::Remote, 0),
     ] {
         let core = Arc::new(Scripted::answering(&[false, false, false, true]));
         let mut connection = StubConnection::of_kind(id, kind, Arc::default());
         connection.transport = core.clone();
-        let h = harness(Box::new(connection), None);
-        h.manager.start().await;
+        let (announce, mut announced) = mpsc::unbounded_channel();
+        let h = harness(Box::new(connection), Some(Arc::new(Announcing(announce))));
+        if let Some(announcing) = h.manager.start_active().await {
+            announcing.await.unwrap();
+            announced.recv().await.unwrap();
+        }
         let asked = h.manager.transport().await;
         assert!(asked.request(Request::new(Vec::new())).await.is_err());
         core.asked.notified().await;
         core.asked.notified().await;
-        (0..2).for_each(|_| h.ticks.send(Tick::Usual).unwrap());
+        h.hand.tick(&[Tick::Usual; 2]);
         let told = h.events.told_all(4).await;
         assert_eq!(told, ["Starting", "Ready", "Disconnected", "Ready"], "{id}");
+        drop(h);
+        let mut again = 0;
+        while announced.recv().await.is_some() {
+            again += 1;
+        }
+        assert_eq!(again, announced_again, "{id}");
     }
+}
+
+#[tokio::test]
+async fn a_window_that_shows_asks_at_once_and_a_lost_connection_says_why() {
+    let core = Arc::new(Scripted::answering(&[false, false]));
+    let mut connection = StubConnection::new("local", Arc::default());
+    connection.transport = core.clone();
+    let h = harness(Box::new(connection), None);
+    h.manager.start().await;
+    h.manager.look_now();
+    core.asked.notified().await;
+    assert!(h.manager.reason_it_is_lost().is_none());
+    h.hand.tick(&[Tick::Usual]);
+    h.events.told_all(3).await;
+    let reason = h.manager.reason_it_is_lost();
+    assert!(matches!(reason, Some(Error::Connect(_))), "{reason:?}");
 }
 
 #[tokio::test]

@@ -1,6 +1,7 @@
 mod no_pages;
 mod services_config;
 
+use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use quiver_arrow_host::ArrowHosts;
@@ -10,7 +11,7 @@ use quiver_core_client::self_announce::LocalSelfAnnounce;
 use quiver_core_client::{
     ConnectionManager, ManagerDeps, MissingRoutes, SelfAnnounce, SelfAnnounceConfig,
 };
-use quiver_platform::{fdlimit, LIBRARY_FILE};
+use quiver_platform::{fdlimit, presence, LIBRARY_FILE};
 use quiver_state::arrow_details::invoke::{KeychainLimits, Starts};
 use quiver_state::connection::{
     setup_connection_listeners, Backend, ConnectionListeners, ConnectionStore,
@@ -88,6 +89,7 @@ impl AppServices {
             .runtime
             .lock()
             .unwrap_or_else(PoisonError::into_inner) = Some(runtime);
+        services.look_on_return();
         Ok(services)
     }
 
@@ -122,6 +124,7 @@ impl AppServices {
             events: events.clone(),
             bridge: Arc::new(WsBridgeManager::new()),
             self_announce: Some(announce),
+            is_seen: Arc::new(presence::is_seen),
         }));
         let api: Arc<dyn CoreApi> = Arc::new(TransportCoreApi::new(manager.clone()));
         let backend: Arc<dyn Backend> = Arc::new(NativeBackend::new(
@@ -204,6 +207,23 @@ impl AppServices {
             listeners: Mutex::new(Some((listeners, connection_listeners))),
             runtime: Mutex::new(None),
         }
+    }
+
+    fn look_on_return(&self) {
+        let manager = Arc::downgrade(&self.manager);
+        let look = move || {
+            if let Some(manager) = manager.upgrade() {
+                manager.look_now();
+            }
+        };
+        if let Err(error) = presence::on_return(look) {
+            log::warn!("{error}");
+        }
+    }
+
+    pub fn on_shown(&self) -> Rc<dyn Fn()> {
+        let manager = self.manager.clone();
+        Rc::new(move || manager.look_now())
     }
 
     pub fn handle(&self) -> &Handle {

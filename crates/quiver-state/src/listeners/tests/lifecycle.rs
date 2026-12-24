@@ -15,37 +15,52 @@ async fn starting_clears_the_projection_and_closes_both_streams() {
     wait_dropped(&runtime).await;
 }
 
-#[tokio::test]
-async fn a_ready_superseded_by_starting_while_connections_were_in_flight_is_dropped() {
-    let rig = rig();
-    let _l = rig.setup(None, true).await;
-    // The boot adoption opens its stream on a spawned task: wait for it, so the test does not race it.
-    rig.api.wait_stream("/v0/runtime", 0).await;
-    rig.backend.emit_status(ConnectionStatus::Starting);
-    rig.wait_status(ConnectionStatus::Starting).await;
-    let parked = Arc::new(Notify::new());
-    let release = Arc::new(Notify::new());
-    let (p, r) = (parked.clone(), release.clone());
+struct Parked {
+    reached: Arc<Notify>,
+    release: Arc<Notify>,
+}
+
+fn park_the_connections_of(rig: &Rig) -> Parked {
+    let parked = Parked {
+        reached: Arc::new(Notify::new()),
+        release: Arc::new(Notify::new()),
+    };
+    let (reached, release) = (parked.reached.clone(), parked.release.clone());
     rig.backend.set_get_connections(move || {
-        let (p, r) = (p.clone(), r.clone());
+        let (reached, release) = (reached.clone(), release.clone());
         async move {
-            p.notify_one();
-            r.notified().await;
+            reached.notify_one();
+            release.notified().await;
             Ok(ConnectionsSnapshot {
                 connections: vec![local_connection()],
                 active_id: "local".into(),
             })
         }
     });
-    rig.backend.emit_status(ConnectionStatus::Ready);
-    parked.notified().await;
-    rig.backend.emit_status(ConnectionStatus::Starting);
-    rig.wait_status(ConnectionStatus::Starting).await;
-    release.notify_waiters();
-    release.notify_one();
+    parked
+}
+
+async fn let_the_tasks_run() {
     for _ in 0..30 {
         tokio::task::yield_now().await;
     }
+}
+
+#[tokio::test]
+async fn a_ready_superseded_by_starting_while_connections_were_in_flight_is_dropped() {
+    let rig = rig();
+    let _l = rig.setup(None, true).await;
+    rig.api.wait_stream("/v0/runtime", 0).await;
+    rig.backend.emit_status(ConnectionStatus::Starting);
+    rig.wait_status(ConnectionStatus::Starting).await;
+    let parked = park_the_connections_of(&rig);
+    rig.backend.emit_status(ConnectionStatus::Ready);
+    parked.reached.notified().await;
+    rig.backend.emit_status(ConnectionStatus::Starting);
+    rig.wait_status(ConnectionStatus::Starting).await;
+    let_the_tasks_run().await;
+    parked.release.notify_one();
+    let_the_tasks_run().await;
     assert_eq!(rig.status.status(), ConnectionStatus::Starting);
     assert_eq!(
         rig.api.open_count("/v0/runtime"),
@@ -55,11 +70,28 @@ async fn a_ready_superseded_by_starting_while_connections_were_in_flight_is_drop
 }
 
 #[tokio::test]
-async fn a_disconnected_status_only_updates_the_status() {
+async fn a_ready_that_is_late_does_not_hide_that_the_connection_was_lost() {
     let rig = rig();
     let _l = rig.ready().await;
+    let parked = park_the_connections_of(&rig);
+    rig.backend.emit_status(ConnectionStatus::Ready);
+    parked.reached.notified().await;
     rig.backend.emit_status(ConnectionStatus::Disconnected);
     rig.wait_status(ConnectionStatus::Disconnected).await;
+    parked.release.notify_one();
+    let_the_tasks_run().await;
+    assert_eq!(rig.status.status(), ConnectionStatus::Disconnected);
+}
+
+#[tokio::test]
+async fn a_disconnected_status_says_why_and_keeps_the_arrows() {
+    let rig = rig();
+    let _l = rig.ready().await;
+    let problem = AddressProblem::OnlyOverHttps { host: "h".into() };
+    rig.backend.set_problem(problem.clone());
+    rig.backend.emit_status(ConnectionStatus::Disconnected);
+    rig.wait_status(ConnectionStatus::Disconnected).await;
+    assert_eq!(rig.status.problem(), Some(problem));
     assert_eq!(rig.arrows.entries().len(), 1);
 }
 

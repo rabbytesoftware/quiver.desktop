@@ -10,7 +10,7 @@ use crate::services::tone_of;
 pub(super) struct WindowCare {
     memory: WindowMemory,
     place: Option<SavedWindow>,
-    _watching: [Subscription; 2],
+    _watching: [Subscription; 3],
 }
 
 impl WindowCare {
@@ -23,6 +23,7 @@ impl WindowCare {
             memory,
             backing,
             pages,
+            on_shown,
             ..
         } = plan;
         let mut tone = tone_of(cx.quiver().mode);
@@ -46,10 +47,15 @@ impl WindowCare {
             tone = tone_of(cx.quiver().mode);
             blur_behind(window, backing, tone);
         });
+        let shown = cx.observe_window_activation(window, move |_, window, _| {
+            if window.is_window_active() {
+                on_shown();
+            }
+        });
         Self {
             place: memory.read(),
             memory,
-            _watching: [moved, recoloured],
+            _watching: [moved, recoloured, shown],
         }
     }
 
@@ -100,6 +106,7 @@ mod tests {
             memory: memory.clone(),
             backing: Backing::Opaque,
             pages: None,
+            on_shown: Rc::new(|| {}),
         }
     }
 
@@ -122,6 +129,37 @@ mod tests {
         cx.run_until_parked();
 
         assert_eq!(times.get(), before + 1);
+    }
+
+    #[gpui::test]
+    fn a_window_that_comes_forward_says_so_and_one_that_goes_back_does_not(
+        cx: &mut TestAppContext
+    ) {
+        cx.update(|cx| wear(cx, Mode::Light));
+        let memory = WindowMemory::of_main(Arc::new(InMemoryKeyValueStore::default()));
+        let times = Rc::new(Cell::new(0));
+        let shown = times.clone();
+        let plan = WindowPlan {
+            on_shown: Rc::new(move || shown.set(shown.get() + 1)),
+            ..plan_with(&memory)
+        };
+        let other = cx.add_window(|_, _| Empty);
+        let window = cx.add_window(|_, _| Empty);
+        let _care = window
+            .update(cx, |_, window, cx| {
+                cx.new(|cx| WindowCare::new(plan, window, cx))
+            })
+            .unwrap();
+        cx.run_until_parked();
+        let mut counts = Vec::new();
+        for forward in [window, other, window] {
+            forward
+                .update(cx, |_, window, _| window.activate_window())
+                .unwrap();
+            cx.run_until_parked();
+            counts.push(times.get());
+        }
+        assert_eq!(counts, [1, 1, 2]);
     }
 
     #[gpui::test]

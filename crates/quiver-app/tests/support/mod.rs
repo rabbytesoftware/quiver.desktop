@@ -266,6 +266,7 @@ impl LocalSetup {
             events: events.clone(),
             bridge: Arc::new(WsBridgeManager::new()),
             self_announce: None,
+            is_seen: Arc::new(|| true),
         });
         (Arc::new(manager), events)
     }

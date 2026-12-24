@@ -30,7 +30,7 @@ pub use new_route::NewRoute;
 pub(crate) use pairing::pair;
 pub use pairing::redeem_pairing_code;
 pub use probe::probe_health;
-pub(crate) use probe::{check_remote_health, is_well};
+pub(crate) use probe::{check_remote_health, look};
 use settling_transport::SettlingTransport;
 use version::negotiate_version;
 

@@ -8,6 +8,7 @@ mod merge;
 mod moved_address;
 mod remote_changes;
 mod saved_remotes;
+mod sight;
 mod status;
 mod switch;
 #[cfg(test)]
@@ -24,11 +25,13 @@ use crate::remote::HttpsOnly;
 use crate::self_announce::SelfAnnounce;
 use crate::transport::Transport;
 use crate::types::{should_announce_self, ConnectionsState, CoreStatus, QuiverConnection};
+use crate::Error;
 
 pub use active_connection::ActiveConnection;
 pub use deps::ManagerDeps;
 use merge::connections_of;
 use saved_remotes::SavedRemotes;
+pub use sight::Sight;
 use status::{of_the_clock, Status, TickSource};
 
 const LOCAL: &str = "local";
@@ -58,7 +61,7 @@ impl ConnectionManager {
             switching: Arc::default(),
             remotes: Arc::new(SavedRemotes::new(Arc::clone(&deps.settings))),
             https_only: Arc::default(),
-            status: Status::new(Arc::clone(&deps.events), ticks),
+            status: Status::new(Arc::clone(&deps.events), ticks, Arc::clone(&deps.is_seen)),
             deps,
         }
     }
@@ -115,6 +118,14 @@ impl ConnectionManager {
         let hook = self.announcer_of(connection)?;
         let transport = connection.transport();
         Some(tokio::spawn(async move { hook.announce(transport).await }))
+    }
+
+    pub fn look_now(&self) {
+        self.status.look_now();
+    }
+
+    pub fn reason_it_is_lost(&self) -> Option<Error> {
+        self.status.reason()
     }
 
     pub async fn get_connections(&self) -> ConnectionsState {

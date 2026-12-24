@@ -2,4 +2,5 @@
 pub(in crate::manager) enum Tick {
     Usual,
     AfterSleep,
+    BeforeSleep,
 }

@@ -6,6 +6,7 @@ use async_trait::async_trait;
 use quiver_core_client::ConnectionManager;
 use quiver_state::connection::{Backend, ConnectionsSnapshot};
 use quiver_state::domain::{ConnectionConfig, ConnectionStatus};
+use quiver_state::remote::AddressProblem;
 use quiver_state::{Error, Result};
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -49,6 +50,11 @@ impl Backend for NativeBackend {
 
     fn on_core_status(&self) -> UnboundedReceiver<ConnectionStatus> {
         self.events.subscribe_status()
+    }
+
+    fn problem(&self) -> Option<AddressProblem> {
+        let error = backend_error(self.manager.reason_it_is_lost()?);
+        Some(AddressProblem::from(error)).filter(|problem| *problem != AddressProblem::Unreachable)
     }
 
     fn on_connections_changed(&self) -> UnboundedReceiver<ConnectionsSnapshot> {

@@ -458,9 +458,20 @@ Supersedes 2026-11-10. From the RFC of the new look:
   Requests that fail together are one miss: a look answers every hint that came before it.
 - While it is lost it asks after 3 seconds, then after 6, 12, 24 and every 30. What a person does goes out as a request
   of its own at once, and if that is answered the watch looks at once too.
-- After the computer slept it looks at once and starts the waits anew, because the network is often back a little later.
-  Sleep is seen as a gap of the wall clock between two ticks of 3 seconds, so up to 3 seconds after waking. No system
-  has to tell Quiver, and it is the same on all three. A clock set forward costs one look too many.
+- While no window can be seen it asks once a minute, and at once when a window comes forward. Only a first miss is still
+  followed by a second look after 3 seconds. `quiver_platform::presence` says what can be seen: macOS by the occlusion of
+  the app, Windows and X11 by which windows are minimised. Where the system doesn't say, a window counts as seen.
+- The timer wakes at the next look that is due, not every few seconds, because each wake costs battery.
+- After the computer slept it looks at once: macOS sends a notification, and on Linux a `timerfd` is cancelled when the
+  wall clock jumps against the running one, which waking does. Windows needs neither. Its timers count the time asleep,
+  so the look is overdue when it wakes. A clock that is set by hand on Linux costs one look too many.
+- Sleep is also seen as a gap: more time passed on the wall clock than the computer was awake for, or the timer rang 6
+  seconds late. Then the first two misses don't count, so the network has about 6 seconds to come back before the label
+  can change. That is granted once, until Core answers again. macOS holds back the timers of an app in the background,
+  and a busy computer is late too, so a pardon for every late timer would hide a Core that is gone. For a lost
+  connection a gap starts the waits anew.
+- `Disconnected` carries its reason. The keeper holds the error of the last look, and `Backend::problem` hands on the
+  ones that have words of their own. The remote's row shows it. Another reason is told like another status.
 - A look makes no handshakes to find a bad certificate, as a start does: it runs again and again.
 - When the local Core comes back, Quiver enters itself in its catalog again. A remote never gets that. A local Core that
   died isn't started by the watch.
@@ -470,7 +481,12 @@ Supersedes 2026-11-10. From the RFC of the new look:
   `RwLock` is fair, so one waiting writer would stop every request. `shutdown` doesn't wait for `switching`, or quitting
   would wait for a switch to a computer that doesn't answer. It ends the watch first, so the Core that is shut down
   isn't reported as lost.
-- The ticks are handed in. Tests send them by hand and wait for nothing.
+- The ticks are handed in. Tests send them by hand, read how long each wait would have been and wait for nothing.
+- `Ready` is said after the streams were opened, so it can be late. `streams.rs` counts the statuses that came since, and
+  a late `Ready` is dropped. That is a count of its own. The generation of the streams doesn't change on `Disconnected`,
+  because the list of arrows reports a failed read by it, and would stay on loading.
+- A WebSocket's entry is made before its reader starts. The reader takes the entry out when the stream ends. Core can end
+  it at once, and a reader that came first would find nothing to take out, so a dead entry would stay.
 - What the comments of the changed functions said, and still holds. `open_bridge` waits for its writer before it says
   that a stream ended: only then is the descriptor back, and a reconnect can't overtake it. Its reader ends without the
   peer, because a Core that hangs never closes its end. An entry is taken out only if its generation is still its own,

@@ -2,7 +2,6 @@ mod clock;
 mod said;
 mod standing;
 mod status_keeper;
-mod tick;
 mod ticks;
 mod watch;
 mod watched_transport;
@@ -12,12 +11,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 use tokio::sync::Notify;
 use tokio::task::JoinSet;
 
+use super::Sight;
 use crate::self_announce::SelfAnnounce;
 use crate::transport::Transport;
 use crate::types::{CoreStatus, EventSink};
+use crate::Error;
 pub(super) use clock::of_the_clock;
 use status_keeper::StatusKeeper;
-pub(super) use tick::Tick;
 pub(super) use ticks::{TickSource, Ticks};
 use watch::Watch;
 use watched_transport::WatchedTransport;
@@ -26,6 +26,7 @@ pub(super) struct Status {
     keeper: Arc<StatusKeeper>,
     doubt: Arc<Notify>,
     ticks: TickSource,
+    sight: Sight,
     watch: Mutex<JoinSet<()>>,
 }
 
@@ -33,11 +34,13 @@ impl Status {
     pub fn new(
         events: Arc<dyn EventSink>,
         ticks: TickSource,
+        sight: Sight,
     ) -> Self {
         Self {
             keeper: Arc::new(StatusKeeper::new(events)),
             doubt: Arc::default(),
             ticks,
+            sight,
             watch: Mutex::default(),
         }
     }
@@ -46,9 +49,17 @@ impl Status {
         self.keeper.status()
     }
 
+    pub fn reason(&self) -> Option<Error> {
+        self.keeper.reason()
+    }
+
+    pub fn look_now(&self) {
+        self.doubt.notify_one();
+    }
+
     pub fn begin(&self) -> u64 {
         let turn = self.keeper.next_turn();
-        self.keeper.say(turn, CoreStatus::Starting);
+        self.keeper.say(turn, CoreStatus::Starting, None);
         turn
     }
 
@@ -59,7 +70,7 @@ impl Status {
         transport: Arc<dyn Transport>,
         announce: Option<Arc<dyn SelfAnnounce>>,
     ) {
-        if !self.keeper.say(turn, status) {
+        if !self.keeper.say(turn, status, None) {
             return;
         }
         let watch = Watch {
@@ -69,6 +80,7 @@ impl Status {
             turn,
             doubt: Arc::clone(&self.doubt),
             ticks: Arc::clone(&self.ticks),
+            sight: Arc::clone(&self.sight),
         };
         let mut only = JoinSet::new();
         only.spawn(watch.follow(status));
@@ -112,7 +124,7 @@ mod tests {
     async fn nothing_is_told_or_watched_after_the_end() {
         let events = Arc::new(RecordingEvents::default());
         let (_ticks, source) = hand_ticks();
-        let status = Status::new(events.clone(), source);
+        let status = Status::new(events.clone(), source, Arc::new(|| true));
         let core: Arc<dyn Transport> = Arc::new(Scripted::answering(&[]));
         let turn = status.begin();
         status.follow(turn, CoreStatus::Ready, Arc::clone(&core), None);
