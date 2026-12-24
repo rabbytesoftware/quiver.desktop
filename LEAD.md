@@ -50,3 +50,9 @@ At 3d13306f, the commit does not hold together:
 - It deletes crates/quiver-app/src/services/arrow_windows/embedded/parent/x11_lookup.rs while parent/mod.rs:4 still declares `mod x11_lookup;`, and deletes crates/quiver-e2e/tests/support/daemon.rs while support/mod.rs:6 still declares `pub mod daemon;`. Neither has its new file in the commit (untracked files left out?).
 - It deletes docker/e2e/scenarios/run-all.sh and scenario-1-core-self-update.sh, which docs/e2e.md:27 and :62, docker/e2e/README.md:14 and docker-compose.yml:3 still name.
 - It changes crates/quiver-state/src/transport/ws_manager.rs, which the 18:35Z note says to leave as it was at 38702c96.
+
+## 18:59Z
+On 444db463:
+1. 790cad62 (the banner that wraps one word on each line, in quiver-ui) is mended already on claude/atlantis-page and claude/atlantis-join with `wrapping_box`: take your change out, and keep only a scenario that would catch it.
+2. crates/quiver-state/src/transport/ws_manager.rs is still changed here: put the file back as it was; claude/atlantis-console has it.
+In general: when a scenario finds a fault in the app that isn't in one of your points, write it in STATUS.md with file, line and how to see it, and leave the mending to me.
