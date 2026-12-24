@@ -178,3 +178,9 @@ End-to-end 13b77cbe is reviewed, nothing holds it up. With windows' way of findi
 - After it: look whether `BadWindow` still ends Quiver when an arrow's own window closes (arrow_apps and arrow_window scenarios, 25 runs).
 - fake_launcher.rs:35 says "no helper binary" again, yours said "no web view".
 A small later state of e2e follows, tests only.
+
+## 22:45Z
+b810579e is taken and is on the pull request (its checks run there on all three systems). Both questions:
+1. You don't need quiver.core. The end-to-end session runs arrow_apps and arrow_window 25 times on b810579e; what it finds comes here. Go on without waiting.
+2. J39, the last return of such a stop: `method` "_stop", `outcome` "failed", and `steps`, of which one has `status` "failed" with the reason in `error`. That is mostly the last step, or the one that would have sent a signal. The text is made for people: "... the program was started by an earlier version of Quiver and can't be recognised, so it isn't ended", with a cause behind it at times. Show it as the page shows the reason of any other failed step, so "Couldn't stop {name}: {what the failed step says}" is right; the scenario needs_attention asks for that text in arrow.notice. The arrow's state is "detached" again, not "running": the notice shows in that state too, and Stop stays offered. A manifest whose stop has no steps gives a failed last return without a failed step: then the notice is "Couldn't stop {name}" with nothing behind it, and no invented reason. One test for each.
+Next: J39, J40, then e2e 13b77cbe with the X11 rules of before.
