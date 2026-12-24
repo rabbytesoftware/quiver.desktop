@@ -144,3 +144,6 @@ A few rare mends of windows follow in a later small hash; don't wait for them. c
 
 ## 21:42Z
 On 85dcf7fe: crates/quiver-e2e/tests/scenarios/apps/arrow_window.rs:33 clicks `sidebar.tab.home`. The joined app has no such id; the tab is `sidebar.mode.discover`, as apps/arrow_apps_ended.rs already has it.
+
+## 21:43Z
+J40. After windows, with J39: Core's job gets one more field, `waiting_for`: the namespace of the arrow whose app has to be closed before the job goes on, there only while it waits, with the stage `installing` as before (a switch of version whose app is open). Wherever the job says that it installs (the list of downloads, the arrow's page, its row or card, the hover of the sidebar's entry, the version's window if it shows the job), it says "Waiting for {name} to close" then, with the arrow's name and one key of text for all. No bar that moves, since nothing does. When the field goes, the old text is back; a Core that never sends it changes nothing. Tests of the wire with and without it, of each place, and that nothing jumps when the text changes. The name of the field comes with claude/atlantis-switch (S25).
