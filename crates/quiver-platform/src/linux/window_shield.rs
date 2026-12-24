@@ -1,13 +1,16 @@
-use std::error::Error;
 use std::os::fd::{AsRawFd as _, RawFd};
 
 use x11rb::connection::Connection as _;
-use x11rb::errors::ConnectionError;
+use x11rb::cookie::VoidCookie;
+use x11rb::errors::ReplyError;
 use x11rb::protocol::xproto::{
     ConnectionExt as _, CreateWindowAux, EventMask, Window, WindowClass,
 };
 use x11rb::protocol::Event;
 use x11rb::rust_connection::RustConnection;
+
+use super::x_error::x_error;
+use crate::Result;
 
 const LARGER_THAN_ANY_WINDOW: u16 = i16::MAX as u16;
 
@@ -17,8 +20,8 @@ pub struct WindowShield {
 }
 
 impl WindowShield {
-    pub fn over(window: u32) -> Result<Self, Box<dyn Error>> {
-        let (connection, _) = RustConnection::connect(None)?;
+    pub fn over(window: u32) -> Result<Self> {
+        let (connection, _) = RustConnection::connect(None).map_err(x_error)?;
         cover(&connection, window)?;
         Ok(Self { connection })
     }
@@ -27,9 +30,9 @@ impl WindowShield {
         self.connection.stream().as_raw_fd()
     }
 
-    pub fn take_clicks(&self) -> Result<usize, ConnectionError> {
+    pub fn take_clicks(&self) -> Result<usize> {
         let mut clicks = 0;
-        while let Some(event) = self.connection.poll_for_event()? {
+        while let Some(event) = self.connection.poll_for_event().map_err(x_error)? {
             clicks += usize::from(matches!(event, Event::ButtonPress(_)));
         }
         Ok(clicks)
@@ -39,8 +42,8 @@ impl WindowShield {
 fn cover(
     connection: &RustConnection,
     window: Window,
-) -> Result<Window, Box<dyn Error>> {
-    let shield = connection.generate_id()?;
+) -> Result<Window> {
+    let shield = connection.generate_id().map_err(x_error)?;
     let kept = EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE | EventMask::POINTER_MOTION;
     let look = CreateWindowAux::new()
         .do_not_propogate_mask(kept)
@@ -59,9 +62,15 @@ fn cover(
             WindowClass::INPUT_ONLY,
             0,
             &look,
-        )?
-        .check()?;
-    connection.map_window(shield)?.check()?;
+        )
+        .map_err(ReplyError::from)
+        .and_then(VoidCookie::check)
+        .map_err(x_error)?;
+    connection
+        .map_window(shield)
+        .map_err(ReplyError::from)
+        .and_then(VoidCookie::check)
+        .map_err(x_error)?;
     Ok(shield)
 }
 

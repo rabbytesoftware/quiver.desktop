@@ -28,8 +28,8 @@ pub fn post(job: GtkJob) -> Result<(), String> {
 
 pub fn when_at_rest(then: impl FnOnce() + 'static) {
     let then = Cell::new(Some(then));
-    glib::idle_add_local_full(glib::Priority::HIGH_IDLE, move || {
-        wait_for_the_x_server();
+    glib::idle_add_local_full(glib::Priority::DEFAULT, move || {
+        hear_the_x_server();
         if let Some(then) = then.take() {
             then();
         }
@@ -37,7 +37,7 @@ pub fn when_at_rest(then: impl FnOnce() + 'static) {
     });
 }
 
-fn wait_for_the_x_server() {
+fn hear_the_x_server() {
     let Some(display) = x11_display() else {
         return;
     };
@@ -78,6 +78,7 @@ fn start() -> Result<Mutex<glib::Sender<GtkJob>>, String> {
             let (tx, rx) = glib::MainContext::channel::<GtkJob>(glib::Priority::DEFAULT);
             rx.attach(None, move |job| {
                 job();
+                hear_the_x_server();
                 glib::ControlFlow::Continue
             });
             let _ = ready_tx.send(Ok(tx));
@@ -99,11 +100,11 @@ mod tests {
         let (said, mut heard) = unbounded_channel();
         post(Box::new(move || {
             let (first, last) = (said.clone(), said);
-            when_at_rest(move || last.send("at rest").unwrap());
             glib::idle_add_local_full(glib::Priority::DEFAULT, move || {
                 first.send("closed").unwrap();
                 glib::ControlFlow::Break
             });
+            when_at_rest(move || last.send("at rest").unwrap());
         }))
         .unwrap();
         assert_eq!(heard.recv().await, Some("closed"));

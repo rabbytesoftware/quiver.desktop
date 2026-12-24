@@ -6,6 +6,7 @@ mod presence;
 #[cfg(test)]
 mod testing;
 mod window_shield;
+mod x_error;
 mod x_server;
 
 pub use focus_change::FocusChange;

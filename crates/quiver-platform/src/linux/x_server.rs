@@ -1,5 +1,3 @@
-use std::error::Error;
-
 use x11rb::connection::Connection as _;
 use x11rb::cookie::Cookie;
 use x11rb::errors::{ConnectionError, ReplyError};
@@ -8,7 +6,8 @@ use x11rb::protocol::ErrorKind;
 use x11rb::rust_connection::RustConnection;
 use x11rb::x11_utils::TryParse;
 
-use crate::APP_IDENTIFIER;
+use super::x_error::x_error;
+use crate::{Result, APP_IDENTIFIER};
 
 const MAX_DEPTH: u8 = 4;
 const END_OF_A_NAME: u8 = 0;
@@ -23,14 +22,18 @@ pub(super) struct XServer {
 }
 
 impl XServer {
-    pub fn connect(pid: u32) -> Result<Self, Box<dyn Error>> {
-        let (connection, screen) = RustConnection::connect(None)?;
+    pub fn connect(pid: u32) -> Result<Self> {
+        let (connection, screen) = RustConnection::connect(None).map_err(x_error)?;
         let root = connection.setup().roots[screen].root;
-        let pid_atom = connection.intern_atom(false, b"_NET_WM_PID")?.reply()?.atom;
+        let named = connection
+            .intern_atom(false, b"_NET_WM_PID")
+            .map_err(ReplyError::from)
+            .and_then(Cookie::reply)
+            .map_err(x_error)?;
         Ok(Self {
             connection,
             root,
-            pid_atom,
+            pid_atom: named.atom,
             pid,
         })
     }
@@ -102,7 +105,7 @@ impl XServer {
 }
 
 fn answer_of<Answer: TryParse>(
-    asked: Result<Cookie<'_, RustConnection, Answer>, ConnectionError>
+    asked: std::result::Result<Cookie<'_, RustConnection, Answer>, ConnectionError>
 ) -> Option<Answer> {
     match asked.map_err(ReplyError::from).and_then(Cookie::reply) {
         Ok(answer) => Some(answer),

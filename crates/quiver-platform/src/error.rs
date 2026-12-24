@@ -27,6 +27,8 @@ pub enum Error {
     Blur(String),
     #[error("the keyboard focus: {0}")]
     KeyboardFocus(String),
+    #[error("the X server: {0}")]
+    XServer(String),
     #[error("no home directory could be determined for this user")]
     NoHome,
 }

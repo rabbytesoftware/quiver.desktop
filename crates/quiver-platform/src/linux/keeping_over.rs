@@ -1,25 +1,34 @@
-use std::error::Error;
-
+use x11rb::cookie::{Cookie, VoidCookie};
+use x11rb::errors::ReplyError;
 use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _, PropMode};
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
+use super::x_error::x_error;
+use crate::Result;
+
 pub fn keep_over(
     window: u32,
     parent: u32,
-) -> Result<(), Box<dyn Error>> {
-    let (connection, _) = RustConnection::connect(None)?;
-    connection.get_window_attributes(parent)?.reply()?;
+) -> Result<()> {
+    let (connection, _) = RustConnection::connect(None).map_err(x_error)?;
+    connection
+        .get_window_attributes(parent)
+        .map_err(ReplyError::from)
+        .and_then(Cookie::reply)
+        .map_err(x_error)?;
+    let property = AtomEnum::WM_TRANSIENT_FOR;
     connection
         .change_property32(
             PropMode::REPLACE,
             window,
-            AtomEnum::WM_TRANSIENT_FOR,
+            property,
             AtomEnum::WINDOW,
             &[parent],
-        )?
-        .check()?;
-    Ok(())
+        )
+        .map_err(ReplyError::from)
+        .and_then(VoidCookie::check)
+        .map_err(x_error)
 }
 
 #[cfg(test)]
