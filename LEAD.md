@@ -41,3 +41,6 @@ The second review of 675be515, on the rules. These join the eleven points; every
 23. console/frames/timestamp.rs:12, :67: checked arithmetic, and the written text when it overflows.
 24. demo/console.rs:94 compares only the length: compare the values.
 25. The end-to-end scenario: claude/atlantis-e2e has moved console.rs to scenarios/core/ and off the polling helper. Write yours on top of that file, with its waits on signals.
+
+## 18:54Z
+Point 14, second half: `views/console/effects/reads.rs` line 44-48 now logs a failed read of `/v0/console/commands`, but `console/controller.rs` `on_commands` still does nothing with `(CommandsFor::Completion, _)` when the read failed: nothing is said and it is not read again on that connection, so Tab completes nothing (or from the list of the Core before its update) until `help` is run or the connection becomes ready again. Treat it like a failed read of the versions: say it once and read again, with a test.
