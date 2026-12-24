@@ -537,3 +537,9 @@ refuses a start while anything runs. A method beside a running arrow leaves Open
 A page asks `AppModel` for the window and `arrow_windows` opens it, as after a start. A page that called `arrow_windows`
 itself would close a circle: the windows are built out of the views. So `ArrowWindowsState` keeps what was asked until
 the next look, which follows at once.
+
+## 2026-12-24 — A start refused with `no_app`
+
+Core refuses to start an arrow that placed no app with 422 `no_app`. It is told like every other refusal. The library is
+read again as well, because a card that still had Start was drawn from an older answer, and the new one has
+`startable: false`.

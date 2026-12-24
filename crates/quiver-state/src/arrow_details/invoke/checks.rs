@@ -8,6 +8,7 @@ use crate::queries::arrow::fetch_arrow_detail;
 use crate::Error;
 
 const PARENT_MISSING: &str = "extension_parent_missing";
+const NO_APP: &str = "no_app";
 
 pub(super) fn adds_to_library(action: &Action) -> bool {
     matches!(
@@ -20,8 +21,15 @@ fn installs(action: &Action) -> bool {
     matches!(action, Action::Install | Action::Reinstall)
 }
 
-fn is_parent_missing(err: &Error) -> bool {
-    matches!(err, Error::Api(refused) if refused.code.as_deref() == Some(PARENT_MISSING))
+fn is_refused_with(
+    err: &Error,
+    code: &str,
+) -> bool {
+    matches!(err, Error::Api(refused) if refused.code.as_deref() == Some(code))
+}
+
+pub(super) fn has_no_app(err: &Error) -> bool {
+    is_refused_with(err, NO_APP)
 }
 
 pub(super) fn parent_to_open(
@@ -29,7 +37,7 @@ pub(super) fn parent_to_open(
     detail: &ArrowDetail,
 ) -> Option<StartAnswer> {
     let extends = detail.extends.as_ref()?;
-    is_parent_missing(err).then(|| StartAnswer::OpenParent(extends.namespace.clone()))
+    is_refused_with(err, PARENT_MISSING).then(|| StartAnswer::OpenParent(extends.namespace.clone()))
 }
 
 impl Attempt<'_> {
