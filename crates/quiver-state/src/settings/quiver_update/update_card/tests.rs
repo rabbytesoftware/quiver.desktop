@@ -3,7 +3,8 @@ use crate::arrow_details::banner::Action;
 use crate::arrow_details::release_variables::{ReleaseFailure, ReleaseResolveErrorKind};
 use crate::consent::ConsentQuestion;
 use crate::domain::{
-    example_steps, DownloadFailure, DownloadJob, DownloadStage, DownloadVerb, StepStatus,
+    example_steps, AvailableVersion, DownloadFailure, DownloadJob, DownloadStage, DownloadVerb,
+    StepStatus,
 };
 use crate::library::fixtures::plain;
 
@@ -249,6 +250,33 @@ fn a_row_that_moved_takes_the_errors_and_the_older_offer_along() {
         card.read_anew(detail(commit, None));
         assert_eq!(card.available.is_some(), is_kept, "{commit}");
         assert_eq!(has_errors(&card), is_kept, "{commit}");
+    }
+}
+
+#[test]
+fn what_a_check_found_goes_with_another_version_though_one_commit_made_both() {
+    let newest = || AvailableVersion {
+        reference: "v5".into(),
+        commit: "a1".into(),
+    };
+    for (version, offered, wanted) in [
+        ("v2", None, Some("v3")),
+        ("v4", None, None),
+        ("v4", Some(newest()), Some("v5")),
+    ] {
+        let mut card = UpdateCard::default();
+        card.show(entry(ArrowState::Ready, "v2"));
+        card.read_anew(detail("a1", None));
+        card.checked(Ok(Some(Release::at("v3", "a1"))));
+        card.show(entry(ArrowState::Ready, version));
+        let number = card.reads.begin();
+        card.read(number, None);
+        card.read_anew(ArrowDetail {
+            available: offered,
+            ..detail("a1", None)
+        });
+        let shown = card.available.as_ref().map(|release| release.name.as_str());
+        assert_eq!(shown, wanted, "{version}");
     }
 }
 

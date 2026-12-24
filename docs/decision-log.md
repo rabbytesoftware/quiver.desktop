@@ -790,11 +790,11 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
   the commit are. So two numbers that differ are two releases, though one commit made both. With the same number, or
   where one of the names has none, the commits decide: `nightly-latest` is the same name for every build. Without the
   commits only the numbers can.
-- What Core answers of a row is read when the row changes, when one of its jobs fails, after a check that found nothing and
-  each time Core is back. A read that failed waits for one of these too. Only the answer of the newest read counts, and
-  none of an earlier visit to the same host does. A check that found nothing says so when that answer is there. What a
-  check found goes when the commit changes. When another row of the part is shown, only an update on its way is kept.
-  A failure of it is told in a toast then, and the page of Settings stays.
+- What Core answers of a row is read when the row changes, when one of its jobs fails, after a check that found nothing
+  and each time Core is back. A read that failed waits for one of these too. Only the answer of the newest read counts,
+  and none of an earlier visit to the same host does. A check that found nothing says so when that answer is there.
+  What a check found goes when the version or the commit changes. When another row of the part is shown, only an update
+  on its way is kept. A failure of it is told in a toast then, and the page of Settings stays.
 - A refused update or check is told until the row updates, has a newer job, another version or another commit. An answer
   that was lost, so one without a status, isn't told when the job is there; a refusal is.
 - Which job of a row is the newest is kept with the downloads of the host, and the page of an arrow and Settings both ask

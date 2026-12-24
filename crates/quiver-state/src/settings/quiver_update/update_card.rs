@@ -26,6 +26,7 @@ pub struct UpdateCard {
     is_run_closed: bool,
     read_for: Option<(ArrowState, String)>,
     seen_version: String,
+    is_offer_older: bool,
     has_found_nothing: bool,
     was_queue_read: bool,
     has_job_since_click: bool,
@@ -94,6 +95,7 @@ impl UpdateCard {
         if !entry.version.is_empty() {
             self.seen_version = entry.version.clone();
         }
+        self.is_offer_older |= has_another_version;
         if is_updating || has_another_version {
             self.forget_errors();
         }
@@ -163,7 +165,10 @@ impl UpdateCard {
             .is_some_and(|row| before.is_some_and(|commit| row.has_moved_from(&commit)));
         if has_moved {
             self.forget_errors();
-            self.available = row.as_ref().and_then(|row| row.available.clone());
+        }
+        if let Some(row) = row.as_ref().filter(|_| has_moved || self.is_offer_older) {
+            self.available = row.available.clone();
+            self.is_offer_older = false;
         }
         self.reads.answered(row, self.newest_job.failed_update());
     }
@@ -202,6 +207,7 @@ impl UpdateCard {
         match found {
             Ok(available) => {
                 self.available = available;
+                self.is_offer_older = false;
                 self.is_checked = true;
             }
             Err(failure) => self.check_error = Some(failure),
