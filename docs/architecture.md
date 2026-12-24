@@ -107,8 +107,8 @@ A run or an update of Quiver's own row also carries its release, which `OwnRelea
 Ordinary values and answers are in `arrow-settings.json`. A sensitive value is only in the system's keychain, and the
 file says that there is one. A value the keychain refuses is kept in memory for the next run.
 
-The file also has the library as Desktop last read it. A complete read from that host, together with its download
-queue, says what happened to an arrow that was in it and is missing now:
+The file also has the library as Desktop last read it. A complete read from that host, together with its download queue,
+says what happened to an arrow that was in it and is missing now:
 
 - A job is switching it: it stays in the saved library until the job has ended.
 - A finished job switched it, and the version it went to is there: its values move. They replace everything that version
@@ -136,19 +136,20 @@ belongs to which arrow. So a switch or a removal only changes the file, at once,
    replaces goes on the list.
 
 A value that was switched to another version meanwhile goes with it. One that was cleared, removed or replaced meanwhile
-stays on the list, and saving it answers `Overtaken`. So does one that was being written when Quiver closed. When the keychain refuses a value, the value
-stays in memory until a run that carried it was accepted, and the old one goes.
+stays on the list, and saving it answers `Overtaken`. So does one that was being written when Quiver closed. When the
+keychain refuses a value, the value stays in memory until a run that carried it was accepted, and the old one goes.
 
-While a new value isn't in the keychain, the file has its variable under `not_saved`, never the value. When Quiver closes
-before the keychain has it, the field says at the next start that the value wasn't saved. An older value stays until
-then, and saving or clearing the field takes the mark off.
+While a new value isn't in the keychain, the file has its variable under `not_saved`, never the value. When Quiver
+closes before the keychain has it, the field says at the next start that the value wasn't saved. An older value stays
+until then, and saving or clearing the field takes the mark off.
 
 A value can become sensitive with a new version of the arrow. The next run moves it to the keychain, in a task of its
 own. It stays in the file until the keychain has it, so it isn't lost when the keychain refuses it.
 
 The clean-up deletes the accounts on the list after every change and at every connect, one after the other in the
-background. It skips an account that an arrow uses or that is being written. One that fails waits for the next time and
-stops no other. An account may also have only the name of an arrow, without the random part. It is read like any other.
+background. It skips an account that an arrow uses or that is being written or deleted. One that fails waits for the
+next time and stops no other. One that isn't answered for 60 seconds is left behind, and the next one follows. An
+account may also have only the name of an arrow, without the random part. It is read like any other.
 
 Removing a connection deletes its values, answers and secrets, also those in memory:
 
@@ -170,8 +171,8 @@ The system can show a question for the keychain and keep it open for minutes. On
 - Stop and Uninstall wait at most 3 seconds, and are then sent without the secrets that didn't come. A restart stops the
   arrow in the same way, and starts it when the secrets are there. When the keychain refuses at once, a restart says so
   and stops nothing.
-- A run waits at most 60 seconds, says that the keychain didn't answer, and is never sent later. `KeychainLimits` has both
-  times.
+- A run waits at most 60 seconds, says that the keychain didn't answer, and is never sent later. `KeychainLimits` has
+  both times.
 - A restart that stopped slowly still has 3 seconds to read a secret that came meanwhile. A Stop or an Uninstall during
   the restart cancels its start. Another method doesn't, unless the start is waiting for a secret.
 - The same click on an arrow, while the first is under way, gets the answer of the first. That goes for Uninstall too.

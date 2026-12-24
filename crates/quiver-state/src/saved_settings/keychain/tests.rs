@@ -1,12 +1,14 @@
 use std::collections::BTreeMap;
-use std::sync::mpsc;
+use std::sync::{mpsc, Arc};
 
 use tokio::sync::oneshot;
 
+use super::cleaning::LONGEST_DELETION;
 use crate::domain::VariableType;
 use crate::saved_settings::tests::rig::*;
 use crate::saved_settings::{
-    SaveOutcome, SavedArrow, SavedHost, SavedSettings, Secrets, UnsavedValues, NOTHING,
+    MemorySecrets, MemorySettingsFile, SaveOutcome, SavedArrow, SavedHost, SavedSettings, Secrets,
+    UnsavedValues, NOTHING,
 };
 use crate::Error;
 
@@ -144,7 +146,7 @@ fn a_clean_up_leaves_an_account_alone_while_it_is_written() {
     let (tell, told) = mpsc::channel();
     rig.secrets.before_next_use(move || {
         saved.forget(HOST, GAME).unwrap();
-        saved.delete_unused(HOST);
+        tokio::runtime::Handle::current().block_on(saved.delete_unused(HOST));
         let listed = saved.read_host(HOST).unwrap().to_delete;
         tell.send(listed.len()).unwrap();
     });
@@ -303,4 +305,35 @@ fn a_silent_deletion_does_not_hold_up_a_value_that_became_sensitive() {
     });
     let kept = BTreeMap::from([token_of(GAME, "one")]);
     assert_eq!(rig.kept_secrets(), kept);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_deletion_that_is_never_answered_stops_none_behind_it() {
+    let (file, secrets) = (MemorySettingsFile::default(), MemorySecrets::default());
+    let accounts = [GAME, NIGHTLY, OTHER].map(|arrow| secret(arrow, "TOKEN"));
+    for account in &accounts {
+        secrets.set(account, "one").unwrap();
+    }
+    let listed = SavedHost {
+        to_delete: accounts.into(),
+        ..SavedHost::default()
+    };
+    let listed = serde_json::to_value(listed).unwrap();
+    file.lock().insert(HOST.into(), listed);
+    let saved = SavedSettings::new(Arc::new(file), Arc::new(secrets.clone()));
+    let (open, is_open) = oneshot::channel();
+    let (answer, answered) = mpsc::channel::<()>();
+    secrets.before_next_use(move || {
+        open.send(()).unwrap();
+        answered.recv().ok();
+    });
+    let after_the_start = saved.clean_up_every_host();
+    is_open.await.unwrap();
+    let after_a_change = saved.clean_up(HOST);
+    tokio::time::advance(LONGEST_DELETION).await;
+    after_the_start.await.unwrap();
+    after_a_change.await.unwrap();
+    let left = BTreeMap::from([token_of(NIGHTLY, "one")]);
+    assert_eq!(secrets.all(), left);
+    answer.send(()).unwrap();
 }

@@ -1,51 +1,32 @@
 use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 use tokio::sync::oneshot;
+use tokio::time::timeout;
 
+use super::clean_up::CleanUp;
 use super::{refused, SecretName};
 use crate::saved_settings::{hold, SavedSettings};
+use crate::Error;
 
-type Work = Box<dyn FnOnce() + Send>;
+pub(super) const LONGEST_DELETION: Duration = Duration::from_secs(60);
 
-pub(in crate::saved_settings) type CleaningQueue = Arc<OnceLock<UnboundedSender<Work>>>;
+pub(in crate::saved_settings) type CleaningQueue = Arc<OnceLock<UnboundedSender<CleanUp>>>;
 
-async fn run(mut queue: UnboundedReceiver<Work>) {
-    while let Some(work) = queue.recv().await {
-        if let Err(err) = tokio::task::spawn_blocking(work).await {
-            log::error!("saved settings: {err}");
-        }
+async fn run(mut queue: UnboundedReceiver<CleanUp>) {
+    while let Some(clean_up) = queue.recv().await {
+        clean_up.run().await;
     }
 }
 
-fn start() -> UnboundedSender<Work> {
+fn start() -> UnboundedSender<CleanUp> {
     let (add, queue) = unbounded_channel();
     tokio::spawn(run(queue));
     add
 }
 
 impl SavedSettings {
-    fn in_background(
-        &self,
-        work: impl FnOnce(&Self) + Send + 'static,
-    ) -> oneshot::Receiver<()> {
-        let (done, wait_done) = oneshot::channel();
-        let saved = self.clone();
-        let work = move || {
-            work(&saved);
-            done.send(()).ok();
-        };
-        if self
-            .cleaning
-            .get_or_init(start)
-            .send(Box::new(work))
-            .is_err()
-        {
-            log::warn!("saved settings: the clean-up waits for the next start");
-        }
-        wait_done
-    }
-
     fn unused_accounts(
         &self,
         host: &str,
@@ -62,15 +43,29 @@ impl SavedSettings {
         &self,
         account: &SecretName,
     ) -> crate::Result<()> {
-        self.secrets
-            .delete(account)
-            .map_err(|message| refused(account, message))?;
-        self.apply(&hold(&self.writing), &account.host, |saved, _| {
+        let deleted = self.secrets.delete(account);
+        let mut writing = hold(&self.writing);
+        writing.accounts_in_use.remove(account);
+        deleted.map_err(|message| refused(account, message))?;
+        self.apply(&writing, &account.host, |saved, _| {
             saved.to_delete.remove(account);
         })
     }
 
-    pub(super) fn delete_unused(
+    async fn delete_in_time(
+        &self,
+        account: SecretName,
+    ) -> crate::Result<()> {
+        hold(&self.writing).accounts_in_use.insert(account.clone());
+        let (saved, asked) = (self.clone(), account.clone());
+        let deleting = tokio::task::spawn_blocking(move || saved.delete_account(&asked));
+        match timeout(LONGEST_DELETION, deleting).await {
+            Ok(ended) => ended.unwrap_or_else(|err| Err(Error::Backend(err.to_string()))),
+            Err(_) => Err(refused(&account, "the keychain did not answer".into())),
+        }
+    }
+
+    pub(super) async fn delete_unused(
         &self,
         host: &str,
     ) {
@@ -79,24 +74,37 @@ impl SavedSettings {
             Vec::new()
         });
         for account in accounts {
-            if let Err(err) = self.delete_account(&account) {
+            if let Err(err) = self.delete_in_time(account).await {
                 log::warn!("saved settings: a secret waits to be deleted: {err}");
             }
         }
+    }
+
+    fn clean_up_hosts(
+        &self,
+        hosts: Vec<String>,
+    ) -> oneshot::Receiver<()> {
+        let (done, wait_done) = oneshot::channel();
+        let saved = self.clone();
+        let clean_up = CleanUp { saved, hosts, done };
+        if self.cleaning.get_or_init(start).send(clean_up).is_err() {
+            log::warn!("saved settings: the clean-up waits for the next start");
+        }
+        wait_done
     }
 
     pub fn clean_up(
         &self,
         host: &str,
     ) -> oneshot::Receiver<()> {
-        let host = host.to_string();
-        self.in_background(move |saved| saved.delete_unused(&host))
+        self.clean_up_hosts(vec![host.into()])
     }
 
     pub fn clean_up_every_host(&self) -> oneshot::Receiver<()> {
-        self.in_background(|saved| match saved.file.hosts() {
-            Ok(hosts) => hosts.iter().for_each(|host| saved.delete_unused(host)),
-            Err(err) => log::warn!("saved settings: {err}"),
-        })
+        let hosts = self.file.hosts().unwrap_or_else(|err| {
+            log::warn!("saved settings: {err}");
+            Vec::new()
+        });
+        self.clean_up_hosts(hosts)
     }
 }
