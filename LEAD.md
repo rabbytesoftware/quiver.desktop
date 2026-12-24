@@ -80,3 +80,8 @@ Put both in the decision log. Then FINISHED with the new hash.
 ## 19:08Z
 To 12, simpler and stricter: when a control goes, the row itself always holds the keyboard, also when a disabled control is left in it, since that one could become enabled under the person's finger. So `focus_next` in `pass_on` goes, and `HeldPlace` with it if nothing else needs it. A control that is only disabled keeps the keyboard, as now.
 claude/atlantis-motion merges your final hash and uses tab_place.rs for the whole app, so keep it free of anything that only Settings knows.
+
+## 19:43Z
+On 654ac610, found by an end-to-end scenario against a Core that has the queue of downloads.
+14. Settings doesn't say why an update of Core was refused. With a wrong checksum Core lets the job fail before any run, and quiver-state/src/settings/quiver_update knows only `update_error` and `failed_run`, so nothing is shown and Update is simply offered again. The reason of the failed job belongs to `UpdateFacts` too, read from the same place the page of an arrow reads it, with the same words. The order: the answer to the request, then the job of this row, then the last run. It goes when a new update begins, when one succeeds, and with a change of host, and an older failure doesn't come back after a restart of Quiver when the row was updated since. A job that a person cancelled is no failure.
+Tests for each of these, and for a job of another arrow. Then FINISHED with the new hash; claude/atlantis-motion merges 654ac610 now and takes this one after it.
