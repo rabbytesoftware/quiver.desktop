@@ -1,58 +1,25 @@
-//! The WebSocket relay of one arrow page. The shim in the page replaces `WebSocket` and posts what the
-//! page does as JSON (`ws-open`, `ws-send`, `ws-close`); this turns each into the daemon socket it stands
-//! for and posts the daemon's side back (`ws-open`, `ws-message`, `ws-error`, `ws-close`).
-//!
-//! The page's host is fixed when the session is made, never read from the message, and the daemon path is
-//! built by [`crate::ws_target`], so a page can only reach its own arrow's surface.
+mod from_page;
+mod relaying;
+mod socket;
+mod to_socket;
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use serde::Deserialize;
 use serde_json::json;
-use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
-use tokio::task::JoinHandle;
+use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
 use crate::hosts::ArrowHosts;
-use crate::upstream::{ArrowUpstream, WsRelay};
+use crate::upstream::ArrowUpstream;
 use crate::ws::ws_target;
-
-/// What the shim posts. `__arrowShim` marks messages that are the shim's.
-#[derive(Debug, Deserialize)]
-#[serde(tag = "type")]
-enum FromPage {
-    #[serde(rename = "hello")]
-    Hello,
-    #[serde(rename = "ws-open")]
-    Open { id: String, path: String },
-    #[serde(rename = "ws-send")]
-    Send { id: String, data: String },
-    #[serde(rename = "ws-close")]
-    Close { id: String },
-}
-
-enum ToSocket {
-    Send(String),
-    Close,
-}
-
-struct Socket {
-    commands: UnboundedSender<ToSocket>,
-    task: JoinHandle<()>,
-}
-
-impl Drop for Socket {
-    fn drop(&mut self) {
-        self.task.abort();
-    }
-}
-
-/// One page's sockets. Dropping it closes every one of them.
+use from_page::FromPage;
+use relaying::Relaying;
+use socket::Socket;
+use to_socket::ToSocket;
 pub struct WsSession {
     host: String,
     hosts: Arc<ArrowHosts>,
     upstream: Arc<dyn ArrowUpstream>,
-    /// JSON for the shim, one message per item.
     out: UnboundedSender<String>,
     sockets: HashMap<String, Socket>,
 }
@@ -84,8 +51,6 @@ impl WsSession {
             sockets: HashMap::new(),
         }
     }
-
-    /// Handles one message the page posted. Anything that is not the shim's is ignored.
     pub fn handle(
         &mut self,
         body: &str,
@@ -94,7 +59,6 @@ impl WsSession {
             return;
         };
         match message {
-            // A new document in the page: whatever the previous one left open is orphaned.
             FromPage::Hello => self.sockets.clear(),
             FromPage::Open { id, path } => self.open(id, &path),
             FromPage::Send { id, data } => {
@@ -138,43 +102,16 @@ async fn run_socket(
     upstream: Arc<dyn ArrowUpstream>,
     target: String,
     id: String,
-    mut inbox: tokio::sync::mpsc::UnboundedReceiver<ToSocket>,
+    inbox: UnboundedReceiver<ToSocket>,
     out: UnboundedSender<String>,
 ) {
-    let mut relay: Box<dyn WsRelay> = match upstream.open_ws(&target).await {
-        Ok(relay) => relay,
-        Err(e) => {
+    match upstream.open_ws(&target).await {
+        Ok(relay) => Relaying { id, relay, out }.run(inbox).await,
+        Err(error) => {
             let path = target.split('?').next().unwrap_or_default();
-            log::debug!("arrow websocket {path}: {e}");
+            log::debug!("arrow websocket {path}: {error}");
             let _ = out.send(to_page("ws-error", &id, json!({})));
             let _ = out.send(to_page("ws-close", &id, json!({"code": 1006})));
-            return;
-        }
-    };
-    let _ = out.send(to_page("ws-open", &id, json!({})));
-    loop {
-        tokio::select! {
-            frame = relay.recv() => match frame {
-                Some(text) => {
-                    let _ = out.send(to_page("ws-message", &id, json!({"data": text})));
-                }
-                None => {
-                    let _ = out.send(to_page("ws-close", &id, json!({"code": 1006})));
-                    return;
-                }
-            },
-            command = inbox.recv() => match command {
-                Some(ToSocket::Send(text)) => {
-                    if relay.send(text).await.is_err() {
-                        let _ = out.send(to_page("ws-error", &id, json!({})));
-                    }
-                }
-                Some(ToSocket::Close) | None => {
-                    relay.close().await;
-                    let _ = out.send(to_page("ws-close", &id, json!({"code": 1000})));
-                    return;
-                }
-            },
         }
     }
 }
@@ -183,14 +120,11 @@ async fn run_socket(
 mod tests {
     use std::sync::Mutex;
 
-    use async_trait::async_trait;
-    use tokio::sync::mpsc::UnboundedReceiver;
-
     use super::*;
     use crate::message::{ArrowRequest, ArrowResponse};
+    use crate::upstream::WsRelay;
     use crate::{Error, Result};
-
-    /// An upstream whose sockets echo what is sent, and remember the path they were opened on.
+    use async_trait::async_trait;
     #[derive(Default)]
     struct Echo {
         opened: Mutex<Vec<String>>,
