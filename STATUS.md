@@ -1,10 +1,22 @@
-WORKING points 28 and 29
-2026-12-24T20:20:46Z
+FINISHED 4f331935
+2026-12-24T20:34:07Z
 
 # Report
 
-Both pieces are built, on claude/atlantis-sidebar up to 75f44a7d (33 commits after e5ae777f).
-Points 12 to 26 are closed.
+Both pieces are built, on claude/atlantis-sidebar up to 4f331935 (35 commits after e5ae777f).
+Points 12 to 29 are closed. The last three touch only tests.
+
+## Since 75f44a7d, points 27 to 29
+
+27. The fault was in the test. It clicked the third time without waiting until the first start had given up. The stop
+    before it ends without a pause when its time limit of zero is over at once, and then the first start gets no turn. The
+    third click joins it, which is right: `a_run_that_waits_goes_on_after_a_quick_stop_and_the_same_click_again` asks for
+    just that. The test now polls the first start itself and asserts that it was replaced, so nothing is waited for.
+    The whole binary, 8 at a time: 7 of 200 runs failed before; with one yield before the third click 0 of 200; mended 0
+    of 200, and 0 of 200 with 16 at a time. It fails when a start no longer gives up.
+28. The question is answered with Go, so a second removal is recorded and its own answer never comes. The late first answer
+    is told by the read it asks for, and the second record still stands. It fails when an answer ends every record.
+29. `RemovalEnd::of` has a test of its three outcomes, beside the type.
 
 ## Since cdade7e0, point 26
 
@@ -103,24 +115,28 @@ Each has a test, except what is only drawn: the look of the landing place and th
 
 ## Checks
 
-| Command | Dragging, ebb7b042 | Both, 75f44a7d |
+| Command | Dragging, ebb7b042 | Both, 4f331935 |
 | --- | --- | --- |
 | `cargo fmt --all --check` | passed | passed |
 | `cargo clippy --workspace --all-targets -- -D warnings` | passed | passed |
-| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2691 passed, 0 failed, 1 skipped |
+| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2692 passed, 0 failed, 1 skipped, in two steps, see below |
 | `cargo test --workspace --doc` | passed | 0 passed, 0 failed, 1 skipped |
 | `cargo xtask check-layout`, `check-deps`, `check-ids` | passed | passed |
 | `cargo check --workspace --tests --target x86_64-pc-windows-msvc`, stand-in tools | passed, but not a clean run: its checkout changed meanwhile | passed |
 
-The one that failed on ebb7b042 is the first unsteady test below. The skipped ones were skipped before.
+The one that failed on ebb7b042 is the keychain test of point 27. The skipped ones were skipped before.
 
 Not run: `cargo test --workspace --no-fail-fast` as one command (the binaries were started side by side instead); the
 end-to-end scenarios, whose 24 tests in the count above skip themselves without their box; anything on macOS; the
 linking of the Windows build; the whole suite on e5ae777f.
 
-**An unsteady test of the base:** `silent_keychain::a_start_after_a_stop_is_not_lost_with_the_start_before_it` in
-quiver-state fails now and then (UnderWay in place of Sent). Repeated on e5ae777f: 4 of 120 runs. Here: 3 of 240, and once in the run on e71cdc1c. I
-changed nothing it uses, and left it.
+**A test that hung on 4f331935:** `inspect_dialog::tests::the_manifest_is_read_when_it_is_first_looked_at` never ended in
+the run of all tests, so the binary of quiver-app was ended after ten minutes. The 20 others passed, with 2199 tests. The
+same binary was then run twice more, whole: 493 passed, 0 failed, 1 skipped, both times. By itself the test hung in 1 of
+240 runs. Its files are those of e5ae777f, but I didn't measure it there. It looks like the wake-up GPUI's test dispatcher
+can lose, which claude/atlantis-join mends for every test of the app, so I left it.
+
+**The unsteady keychain test of the base** is the one of point 27. It failed 4 of 120 runs on e5ae777f, and is mended.
 
 **Another one, in the arrow's Settings:** `settings_dialog::tests::an_extension_not_made_for_the_host_is_installed_anyway`
 sometimes never ends: 1 of 400 runs on e5ae777f, 0 of 600 here by itself. In the run of all tests on b86a3ee0 it hung, so
@@ -128,7 +144,7 @@ the binary of quiver-app was ended after its ten minutes. The 20 others passed t
 then run again twice, whole: 479 passed, 0 failed, 1 skipped, both times. I left the test as it is. Its waits have no
 time limit, so on a build server it would hold up the whole run.
 
-**Take 75f44a7d for dragging too:** the reviews found faults in dragging that were fixed after ebb7b042. Of the last
+**Take 4f331935 for dragging too:** the reviews found faults in dragging that were fixed after ebb7b042. Of the last
 commits only the newest was checked. Those before it need it: the change of the store and that of the app belong together.
 
 ## Dragging
