@@ -1,10 +1,27 @@
-WORKING points 19 to 22
-2026-12-24T19:39:59Z
+FINISHED 476339eb
+2026-12-24T19:46:59Z
 
 # Report
 
-Both pieces are built, on claude/atlantis-sidebar up to e71cdc1c (27 commits after e5ae777f).
-Points 12 to 18 are closed.
+Both pieces are built, on claude/atlantis-sidebar up to 476339eb (29 commits after e5ae777f).
+Points 12 to 22 are closed.
+
+## Since e71cdc1c, by the points of the notes
+
+19. A removal looks its row up with `row_of_card`, in all places, and goes on with the namespace of that row. An arrow
+    that never had a row is asked about by its name. One whose row went away while its question waited isn't asked about.
+    A refusal opens the page of the row, not the one with the other spelling.
+20. In both tests the second question is now handed to `ask_and_remove` directly, as a dropped row does it after its
+    detail is read. So it has reached `removal::ask` before anything is asserted, and there is nothing to wait for. The
+    way from the drop to that call is covered by the tests that leave rows on the page.
+21. Only a row that a drop would move dims. Between two hosts that is none.
+22. `RemovalsUnderWay` in quiver-state holds what was said yes to until Core answers. A waiting question for such an arrow
+    is left out, whether it came from Settings or a drop. The app asks it beside `can_still_go`, which stays a rule about
+    the row alone. An answer isn't the end of the uninstall itself: between it and the row's new state a question can
+    still come.
+
+The tests of 19, 21 and 22 fail without their fix, and those of 20 fail without the turn. The one with other capitals
+doesn't fail with a line but never ends, because it waits for a call that never comes.
 
 ## Since b86a3ee0, by the points of the notes
 
@@ -61,17 +78,16 @@ Each has a test, except what is only drawn: the look of the landing place and th
 
 ## Checks
 
-| Command | Dragging, ebb7b042 | Both, e71cdc1c |
+| Command | Dragging, ebb7b042 | Both, 476339eb |
 | --- | --- | --- |
 | `cargo fmt --all --check` | passed | passed |
 | `cargo clippy --workspace --all-targets -- -D warnings` | passed | passed |
-| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2672 passed, 1 failed, 1 skipped |
+| `cargo test --workspace --no-run`, then each of the 21 binaries under its own Xvfb, 4 at a time | 2625 passed, 1 failed, 1 skipped | 2677 passed, 0 failed, 1 skipped |
 | `cargo test --workspace --doc` | passed | 0 passed, 0 failed, 1 skipped |
 | `cargo xtask check-layout`, `check-deps`, `check-ids` | passed | passed |
 | `cargo check --workspace --tests --target x86_64-pc-windows-msvc`, stand-in tools | passed, but not a clean run: its checkout changed meanwhile | passed |
 
-The one that failed, on both, is the first unsteady test below. On e71cdc1c the binary of quiver-state was run three more
-times, whole: 1188 passed, 0 failed, each time. The skipped ones were skipped before.
+The one that failed on ebb7b042 is the first unsteady test below. The skipped ones were skipped before.
 
 Not run: `cargo test --workspace --no-fail-fast` as one command (the binaries were started side by side instead); the
 end-to-end scenarios, whose 24 tests in the count above skip themselves without their box; anything on macOS; the
@@ -87,7 +103,7 @@ the binary of quiver-app was ended after its ten minutes. The 20 others passed t
 then run again twice, whole: 479 passed, 0 failed, 1 skipped, both times. I left the test as it is. Its waits have no
 time limit, so on a build server it would hold up the whole run.
 
-**Take e71cdc1c for dragging too:** the reviews found faults in dragging that were fixed after ebb7b042. Of the last
+**Take 476339eb for dragging too:** the reviews found faults in dragging that were fixed after ebb7b042. Of the last
 commits only the newest was checked. Those before it need it: the change of the store and that of the app belong together.
 
 ## Dragging
