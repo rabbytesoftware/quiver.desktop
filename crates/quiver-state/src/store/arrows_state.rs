@@ -4,7 +4,7 @@ use indexmap::IndexMap;
 
 use super::catalog_status::CatalogStatus;
 use super::live_overlay::{patch_overlay, resolve_overlay, to_entry};
-use crate::domain::{ArrowEntry, ArrowState, RuntimeUpdate};
+use crate::domain::{ArrowEntry, ArrowState, LastReturn, RuntimeUpdate};
 use crate::persistence::ArrowCatalogRecord;
 
 const MAX_PENDING_RUNTIME: usize = 256;
@@ -150,6 +150,25 @@ impl ArrowsState {
         let resolved = resolve_overlay(existing, &update);
         self.live_namespaces.insert(update.namespace);
         self.lay_over(resolved);
+    }
+
+    pub(super) fn add_last_return(
+        &mut self,
+        namespace: &str,
+        last: LastReturn,
+    ) {
+        let entry = self.arrows.get(namespace);
+        let Some(existing) = entry.filter(|entry| entry.last_return.is_none()) else {
+            return;
+        };
+        self.lay_over(RuntimeUpdate {
+            namespace: namespace.to_owned(),
+            state: existing.state,
+            active_run: existing.active_run.clone(),
+            last_return: Some(last),
+            side_run: existing.side_run.clone(),
+            last_side_return: existing.last_side_return.clone(),
+        });
     }
 
     pub(super) fn seed_initial_state(

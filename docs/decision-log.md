@@ -742,6 +742,9 @@ the notice and for Downloads. The run has to be one of the job's own method, bec
 is about something else. Core keeps one last return for each arrow, so on Downloads only the last job that ran its steps
 has this reason. An older one says what Core says of the job.
 
+Core sends a last return only when a run ends, not when the stream opens, and the library's list has none. After a start
+of Quiver the last returns of the arrows whose job failed at a step are read once for each connection (`LastReturns`).
+
 ## 2026-12-24 — An update beside a run
 
 Core takes an update of an arrow that is ready, outdated or running, and stops it itself before the steps. The banner has

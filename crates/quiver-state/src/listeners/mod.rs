@@ -8,6 +8,7 @@ mod catalog_stream;
 mod download_stream;
 mod followed_downloads;
 mod host_link;
+mod last_returns;
 mod library_keeper;
 mod queue_asker;
 mod runtime_stream;
