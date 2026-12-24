@@ -1,5 +1,5 @@
-WORKING 32 to 39 done f0684f2e, checks
-2026-12-24T20:17:30Z
+WORKING 32 to 40 done 5f001728, checks
+2026-12-24T20:21:08Z
 
 # Report
 
@@ -66,7 +66,12 @@ What was written for 13 (`cb4e350a`) and for the way of 19:07Z (`3ad157bc`) is o
 - 39: `has_one` is gone since `a3a072dd`; `is_drawn_in` is `record_drawing`.
 - Looked through quiver-app for controls without a place. Found: the edge of the sidebar that is dragged, everything of the sidebar that goes when it is hidden, and Details and Stop in an arrow's own window. There is now a place around the whole main window, and one in the header of an arrow's window. Outside of every place stands only the X of a pinned toast, whose keyboard `ToastKeyboard` gives back, and a dialog, which is a place itself.
 
-## Checks on a3a072dd
+**After the notes of 20:11Z** (`5f001728`)
+- 32: tested with stand-ins for the system: a question, a menu and a `Select` opened with Enter and answered with Enter, and a question opened with the mouse after another control was pressed by keyboard.
+- 40: `CardGrid` and the rows of the sidebar draw what has the keyboard with the ones before and after it, in the order of the list. Tested with the list scrolled away below and above, then Tab and Shift+Tab. No other list keeps its holder.
+- The decision log says why a second Enter presses the opener again, and what a held Enter does on X11.
+
+## Checks on 5f001728
 - `cargo fmt --all --check`: passed
 - `xvfb-run -a cargo test --workspace --no-fail-fast`: 2759 passed, 0 failed, 1 ignored
 - `cargo clippy --workspace --all-targets -- -D warnings`: passed
