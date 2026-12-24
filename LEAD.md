@@ -132,3 +132,11 @@ From the review of 726f6419: 24 to 34 do what was asked, and these rare ones are
 41. The test for 24 (quiver-app/src/views/settings/core/failed_jobs.rs, `a_row_that_could_not_be_read_is_read_once_core_is_back`) hangs without its mend. Assert that a read was asked before waiting for its answer (`begin` before, `is_newest` after).
 What a row that was replaced by hand needs comes from Core: an adoption that records another version stamps `installed_at`, which you compare already.
 Then the full checks and FINISHED with the hash.
+
+## 21:31Z
+0be02c42 is agreed and goes to the joining. Four rare ones came out of its last reading; mend them on top, in small commits. Paths under crates/quiver-state/src/settings/quiver_update/.
+42. update_card.rs, `hear` and `is_an_older_one`: the mark trusts Core's clock. When that is set back while Settings is open, or a later-queued job leaves before an earlier one fails, a failed update shows nothing. Do without the clock: a job is newer when its id wasn't heard before. At the first hearing all are heard at once, and only there the parsed time says which is the newest. The mark goes then, if nothing else needs it. The tests of 35 stay true as they are, one is added with a clock that goes back, one with two jobs of a row.
+43. row_reads/click.rs, `is_after`: a read that was asked before the click can be answered after the new update has failed already, on a Core without a queue, and that run is then marked as over. Such a read tells nothing about age: show it.
+44. row_reads.rs, `end_runs_but_that_of` at the first hearing: `read_parts` asks for the row before `read_jobs` hears the queue, so the order says nothing. A queue kept from a Core that has none any more must not count at all: say in a test that the store drops it, or mend that.
+45. update_card.rs, `show`: a fresh card forgets that an update was sent, so A, B, A while the answer is on its way offers Update a second time. What is on its way is kept by row.
+Then the full checks and FINISHED with the hash.
