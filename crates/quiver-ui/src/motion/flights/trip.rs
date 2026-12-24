@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use gpui::{AnyElement, Bounds, IntoElement, Pixels, SharedString, Size};
 
-use crate::motion::flight::flight_way::FlightWay;
+use crate::motion::flights::flight_way::FlightWay;
 
 pub(super) type DrawFn = Rc<dyn Fn(f32, Size<Pixels>) -> AnyElement>;
 

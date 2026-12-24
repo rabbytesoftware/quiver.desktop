@@ -1,7 +1,7 @@
 use gpui::{AnyElement, IntoElement, SharedString};
 
-use crate::motion::flight::flight::Flight;
-use crate::motion::flight::perched::Perched;
+use crate::motion::flights::flight::Flight;
+use crate::motion::flights::perched::Perched;
 
 #[derive(Clone)]
 pub struct Perch {

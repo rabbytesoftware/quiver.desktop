@@ -47,7 +47,7 @@ impl Photo {
         self
     }
 
-    pub(crate) fn as_decoded(mut self) -> Self {
+    pub(crate) fn only_moved(mut self) -> Self {
         self.raster = |source, _, _, cx| RasterCache::latest(source, cx);
         self
     }

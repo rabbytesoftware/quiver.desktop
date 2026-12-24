@@ -10,7 +10,7 @@ use quiver_theme::FontFamily;
 
 use crate::buttons::round_button::RoundButton;
 use crate::inspect::{probe, Kind};
-use crate::motion::flight::perch::{perched, Perch};
+use crate::motion::flights::perch::{perched, Perch};
 use crate::pictures::arrow_icon::ArrowIcon;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;

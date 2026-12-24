@@ -1,6 +1,6 @@
 use gpui::{Bounds, Pixels};
 
-use crate::motion::flight::trip::DrawFn;
+use crate::motion::flights::trip::DrawFn;
 
 pub(super) struct Aloft {
     pub bounds: Bounds<Pixels>,

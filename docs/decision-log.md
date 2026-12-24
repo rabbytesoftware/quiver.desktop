@@ -723,7 +723,7 @@ one.
 - The name is on the page while a card is opened, and on the picture while it goes back to a small card. A large card has
   its name in its words.
 - A drawn picture looks different on a card and on a banner, so it changes from one to the other on its way. A photo is
-  only scaled: `Photo::as_decoded` takes the last raster and never asks for the sizes in between. The banner asks for its
+  only scaled: `Photo::only_moved` takes the last raster and never asks for the sizes in between. The banner asks for its
   own size meanwhile.
 - `History` keeps the card a page was opened from. The page draws its banner, name and description until the arrow is
   read. Without that the picture would land on nothing.

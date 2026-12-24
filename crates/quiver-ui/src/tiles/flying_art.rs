@@ -59,7 +59,7 @@ impl FlyingArt {
             Some(url) => square.child(
                 Photo::new(url)
                     .radius(mark.radius)
-                    .as_decoded()
+                    .only_moved()
                     .stand_in(drawn),
             ),
             None => square.child(drawn),
@@ -98,7 +98,7 @@ impl RenderOnce for FlyingArt {
         let banner = large_art::look(&self.art, tone, self.size);
         let drawn = self.drawn(&card.towards(banner, self.share));
         let picture = match self.art.banner {
-            Some(url) => filling().child(Photo::new(url).as_decoded().stand_in(drawn)),
+            Some(url) => filling().child(Photo::new(url).only_moved().stand_in(drawn)),
             None => drawn,
         };
         div()

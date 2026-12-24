@@ -7,7 +7,7 @@ use quiver_theme::Radius;
 
 use crate::badges::badge::Badge;
 use crate::inspect::{probe, Kind};
-use crate::motion::flight::perch::{perched, Perch};
+use crate::motion::flights::perch::{perched, Perch};
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
 use crate::style::active_quiver::ActiveQuiver;

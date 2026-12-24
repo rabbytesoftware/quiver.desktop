@@ -3,7 +3,7 @@ use gpui::{
     InspectorElementId, IntoElement, LayoutId, Pixels, Position, Style, Window,
 };
 
-use crate::motion::flight::flight::Flight;
+use crate::motion::flights::flight::Flight;
 
 pub struct FlightLayer {
     flight: Flight,

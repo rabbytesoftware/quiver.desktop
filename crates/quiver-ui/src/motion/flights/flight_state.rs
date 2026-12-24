@@ -3,10 +3,10 @@ use std::time::Instant;
 
 use gpui::{Bounds, Pixels, SharedString, Size};
 
-use crate::motion::flight::aloft::Aloft;
-use crate::motion::flight::landing::Landing;
-use crate::motion::flight::trip::Trip;
-use crate::motion::flight::under_way::UnderWay;
+use crate::motion::flights::aloft::Aloft;
+use crate::motion::flights::landing::Landing;
+use crate::motion::flights::trip::Trip;
+use crate::motion::flights::under_way::UnderWay;
 
 #[derive(Default)]
 pub(super) struct FlightState {
@@ -81,7 +81,7 @@ mod tests {
     use gpui::{div, point, px, size};
 
     use super::*;
-    use crate::motion::flight::flight_way::FlightWay;
+    use crate::motion::flights::flight_way::FlightWay;
 
     const CARD: Bounds<Pixels> = bounds(20.0, 400.0, 200.0);
     const BANNER: Bounds<Pixels> = bounds(420.0, 100.0, 600.0);

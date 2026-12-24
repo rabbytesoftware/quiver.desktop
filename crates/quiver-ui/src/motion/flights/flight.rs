@@ -3,11 +3,11 @@ use std::rc::Rc;
 
 use gpui::{App, Bounds, Pixels, SharedString, Window};
 
-use crate::motion::flight::aloft::Aloft;
-use crate::motion::flight::flight_state::FlightState;
-use crate::motion::flight::landing::Landing;
-use crate::motion::flight::perch::Perch;
-use crate::motion::flight::trip::Trip;
+use crate::motion::flights::aloft::Aloft;
+use crate::motion::flights::flight_state::FlightState;
+use crate::motion::flights::landing::Landing;
+use crate::motion::flights::perch::Perch;
+use crate::motion::flights::trip::Trip;
 
 #[derive(Clone, Default)]
 pub struct Flight(Rc<RefCell<FlightState>>);

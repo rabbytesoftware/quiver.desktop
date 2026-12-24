@@ -3,8 +3,8 @@ use gpui::{
     LayoutId, Pixels, Window,
 };
 
-use crate::motion::flight::landing::Landing;
-use crate::motion::flight::perch::Perch;
+use crate::motion::flights::landing::Landing;
+use crate::motion::flights::perch::Perch;
 
 pub(crate) struct Perched {
     pub(super) perch: Perch,
