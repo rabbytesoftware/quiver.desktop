@@ -1,39 +1,35 @@
-WORKING checks and a review of the points of 18:26Z to 18:29Z
-2026-12-24T18:38Z
+FINISHED 81bee050
+2026-12-24T18:46Z
 
 No open questions.
 
 # Report
 
-Points, on top of e79fda6e:
-- R1 done. Each refusal while the same address runs excuses one failure without a file name. It is forgotten when nothing of that address runs any more. With two refusals, two failures are excused. Tests: reported, not reported, a real failure after a refusal, two refusals, and a refusal while nothing runs.
-- R2 done, type-checked only. After an interruption that isn't a pause, Quiver tells the failure, stops listening to that download and cancels it, so the late "cancelled" can't touch another file of that name.
-- R3 done. The native alert has a second form with one button, "OK", a text that existed. Files are told one after the other, a name that is waiting isn't added twice, and at most five wait (MOST_AT_ONCE); the rest is logged. When the alert can't be shown, or the window goes before it was answered, the main window's toasts tell it, one by one, at most five of them (MOST_TOASTS_WAITING). So the window's own queue ends with the window.
-- R4 done. PrivateFolder::make makes the folder and returns the error, hang calls it, and the address returns its own reason.
-- R5 done. choice answers, acts_on opens the browser or logs.
-- R6 done. a (1).txt that was taken becomes a (2).txt.
-- R7 done, tried on WebKitGTK 2.52 with a small program: a refused download is recognised and logs nothing more, a real failure still logs its reason.
-- R8 done. Also tests/second_start.rs, which left a socket too. No quiver folder is in the temp folder after a whole run.
-- R9 done. R10 done: a second file within the second is told, unless it has the address or the name of the first. Then it is only logged.
-- The feature NSEnumerator is named in quiver-platform's Cargo.toml.
+Points of 18:26Z to 18:29Z:
+- under_way.rs: a failure that is held is told by a toast when the page closes. A closed window's page is still heard for that until it is gone (last_words.rs); nothing else it asked for is acted on. What the engine breaks off because the page closes isn't told. A second save of the same address doesn't wait: each further failure is told at once with a name that wasn't told yet. Tested as a page whose engine reports no refusals. The price if WebKit does report them is in the decision log.
+- The alert ends with its window: OpenNotice, let go before the window closes, closes the GTK dialog and ends the sheet on macOS. The task dialog on Windows is owned by the window and should go with it (not seen). An alert that nobody answered is then told once by a toast.
+- Only the toasts of unsaved files count for their limit of five.
+- Tried on WebKitGTK 2.52 under Xvfb with openbox, with the real arrow window and page: download.destination() was the path Quiver gave, .../whole ñ.txt.part, then the file had its name and all 5,000,000 bytes, compared with what the page made. The alert is GTK's: a warning sign, "Couldn't save other.txt", one button "OK" over the whole width, in the middle of the arrow's window and above it, with an empty title bar. When the window closed, the alert went and two toasts followed, one after the other.
 
-Checks on 3c0f6f56, all exit 0:
+Found by that try, older than this branch's last points, and fixed:
+- Any system alert ended Quiver on Linux, also "Remove ...?": GPUI 0.2.2 has no window handle on X11 (unimplemented!). Each window's X11 id is now looked up when it opens (alert_parents.rs). The question before a removal was seen working again.
+- That lookup used Xlib, which ends the process when another program's window closes at the wrong moment. It uses x11rb now (quiver-platform/src/linux/windows_of_process.rs); quiver-app no longer names x11-dl.
+
+Earlier points R1 to R10 are done as reported before. The same name or address within the second is the same file and only logged. At most five files wait for an alert (MOST_AT_ONCE).
+
+Checks on 81bee050, all exit 0:
 - cargo fmt --all --check
-- cargo test --workspace --no-fail-fast: 2611 passed, 0 failed, 2 ignored (as before)
+- cargo test --workspace --no-fail-fast: 2622 passed, 0 failed, 2 ignored (as before)
 - cargo clippy --workspace --all-targets -- -D warnings
 - cargo xtask check-layout, check-deps, check-ids
 - clippy with all targets for x86_64-pc-windows-msvc, quiver-app and quiver-platform, with stand-in C tools: type-checked, never run
 - clippy with all targets for aarch64-apple-darwin, quiver-platform alone: type-checked, never run
 
-Two reviews: one read b3052070, one read what came after it up to 2db58c33. Fixed from them: notices that got lost with the window, toasts that replaced each other, WebView2's number before a later dot, and a toast limit that could push out other messages. The last commit, 3c0f6f56, has the fixes from the second review and wasn't reviewed again.
+Reviews: the last one read up to bd297b89 and found four minor points. All are fixed in the last two commits, which were not reviewed again.
 
-Changed macOS code: quiver-platform/src/macos/alert/ (mod.rs, notice.rs), macos/mod.rs, instance/ (Unix); quiver-app services/native_alert/sheet.rs and the navigation handler in embedded/page/mod.rs. The last two were not compiled for macOS here.
+Changed macOS code: quiver-platform/src/macos/alert/ (mod.rs, notice.rs, open_sheet.rs), macos/mod.rs, instance/; quiver-app services/native_alert/sheet.rs and the navigation handler in embedded/page/mod.rs. The last two were not compiled for macOS here.
 Changed Windows code: embedded/native/windows/downloads.rs, services/native_alert/task_dialog.rs, the same navigation handler.
 
-The price of the rule for names: of two different files with one name in one second, or of a.txt and a (1).txt, the second is only logged. It is in the decision log.
-
-Not certain:
-- Windows: where WebView2 puts its number in a name with several dots was not seen. The number is found before every dot.
-- macOS: if WebKit doesn't report refusals, a real failure after one is only cleaned up when the page closes, and isn't told. When the person saves the same address again meanwhile and that fails too, both wait for the close.
-- The one-button alert was only tested with a stand-in, never seen on a screen on any of the three systems.
-- Windows: whether WebView2's window offers nothing to resume after the cancel.
+To see on real machines:
+- macOS: that quiver-app compiles; the sheet, also when it ends while a sheet of the page is open; whether WebKit reports refused downloads.
+- Windows: the task dialog and that it goes with its window; that a cancelled download can't be resumed; where WebView2 puts its number in a name with several dots (it is found before every dot).
