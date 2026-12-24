@@ -110,11 +110,10 @@ mod tests {
             press(tab, cx);
             assert_eq!(app.read_with(cx, |app, _| app.route().clone()), page);
         }
-        assert!(is_any_lit(cx));
     }
 
     #[gpui::test]
-    async fn the_page_of_a_collection_lights_none(cx: &mut TestAppContext) {
+    async fn only_the_page_of_a_tab_lights_it(cx: &mut TestAppContext) {
         let app = demo_app(cx).await;
         cx.update(|cx| wear(cx, Mode::Light));
         app.update(cx, |app, cx| {
@@ -124,5 +123,7 @@ mod tests {
         let (_, cx) = shown(&app, cx);
         assert!(cx.debug_bounds("sidebar.mode.discover").is_some());
         assert!(!is_any_lit(cx));
+        press("sidebar.mode.library", cx);
+        assert!(is_any_lit(cx));
     }
 }
