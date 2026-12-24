@@ -146,7 +146,7 @@ fn tell(
     let (host, row) = (&asked.request.host, &asked.request.namespace);
     settings.update(cx, |settings, _| settings.updates.answer_came(host, row));
     if !settings.read(cx).updates.is_showing(part, host, row) {
-        let from = asked.from.clone();
+        let from = AskedFrom::Nowhere;
         return finish(Asked { from, ..asked }, answer, cx);
     }
     settings.update(cx, |settings, cx| {
@@ -317,7 +317,8 @@ mod tests {
         let (_, window) = cx.add_window_view(move |_, _| ModalsOf(shown));
         window.run_until_parked();
         press(window, CONFIRM);
-        wait_for(&app, window, |model| model.toast().is_some()).await;
+        let is_told = |model: &AppModel| model.toast().is_some() || model.route() != &engine_page();
+        wait_for(&app, window, is_told).await;
         (app, core, settings)
     }
 
