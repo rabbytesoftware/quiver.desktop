@@ -326,6 +326,8 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - `macos/tone.rs`: `wear_menu` needs a pointer to a live `NSMenu`. muda's menu outlives the call.
 - `windows/menu_tone.rs`: entries 135 and 136 of `uxtheme.dll` have no name in the system's headers. tao, the window
   library of Tauri, uses 135 with the same signature. If either is missing, the menus stay as the system has them.
+- `windows/task_dialog.rs`: the texts, the buttons and the place for the answer outlive the call, which returns only
+  when the dialog has closed. The window may have gone by then, and the call says so.
 - `embedded/parent/source.rs`: a raw handle is sent between threads as a number and used on the page thread only. On
   Linux its page is gone before its window: closing waits up to a second for that. On macOS and Windows the page may
   go after its window, because closing only queues that. On macOS `KeptView` keeps the view alive until then. On
@@ -689,8 +691,9 @@ on Windows. The kit has the request and `ask_first`, the app installs `NativeAle
 
 - Escape, closing it and an alert that can't be shown all mean Cancel. Without an installed alert nothing goes ahead.
 - Return never goes ahead when something is lost. On Linux it means Cancel, and on macOS the button that removes has no
-  key. On Windows GPUI gives Return to the first button, so Cancel stands first there.
-- Unfinished: the task dialog on Windows is titled "Warning", because GPUI has no way to say otherwise.
+  key. On Windows it means Cancel too.
+- The task dialog on Windows is Quiver's own call. GPUI's is titled "Warning" and gives Return to the first button. It
+  waits in the background, because the call returns only with the answer.
 - A question that lists the extensions which go with an app is a dialog of Quiver's own, because the system's has no
   room for a list.
 

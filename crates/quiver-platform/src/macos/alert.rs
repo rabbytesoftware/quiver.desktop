@@ -1,5 +1,3 @@
-mod question;
-
 use std::cell::Cell;
 
 use block2::RcBlock;
@@ -10,9 +8,7 @@ use objc2_foundation::NSString;
 
 use super::tone::appearance_of;
 use super::HostView;
-use crate::Tone;
-
-pub use question::Question;
+use crate::{Question, Tone};
 
 const ESCAPE: &str = "\u{1b}";
 const NO_KEY: &str = "";
