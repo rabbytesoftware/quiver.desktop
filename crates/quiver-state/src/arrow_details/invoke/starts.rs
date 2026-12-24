@@ -186,5 +186,4 @@ impl Starts {
 }
 
 #[cfg(test)]
-#[path = "starts_tests/mod.rs"]
 mod tests;
