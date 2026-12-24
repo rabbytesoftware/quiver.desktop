@@ -23,6 +23,15 @@ impl Pressable {
         window: &mut Window,
         cx: &mut App,
     ) -> Stateful<Div> {
+        let (element, ring) = self.apart(window, cx);
+        element.children(ring)
+    }
+
+    pub(crate) fn apart(
+        self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (Stateful<Div>, Option<Div>) {
         let focus = keyed_focus(&self.id, window, cx);
         let selector = self.id.to_string();
         let element = div()
@@ -31,14 +40,13 @@ impl Pressable {
             .relative()
             .flex_none();
         if !self.enabled {
-            return element;
+            return (element, None);
         }
-        let is_focused = focus.is_focused(window);
-        reachable(element, &focus)
-            .when(is_focused, |element| element.child(self.ring.element()))
-            .when_some(self.on_click, |element, act| {
-                element.on_click(move |event, window, cx| act(event, window, cx))
-            })
+        let ring = focus.is_focused(window).then(|| self.ring.element());
+        let element = reachable(element, &focus).when_some(self.on_click, |element, act| {
+            element.on_click(move |event, window, cx| act(event, window, cx))
+        });
+        (element, ring)
     }
 }
 

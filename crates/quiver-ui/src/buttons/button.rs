@@ -2,8 +2,8 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, AnyElement, App, ClickEvent, Div, ElementId, FontWeight, SharedString, Stateful,
-    Window,
+    div, px, AnyElement, App, ClickEvent, Corners, Div, Edges, ElementId, FontWeight, SharedString,
+    Stateful, Window,
 };
 use quiver_theme::Radius;
 
@@ -11,6 +11,7 @@ use crate::buttons::button_look::ButtonLook;
 use crate::buttons::button_metrics::ButtonMetrics;
 use crate::buttons::button_size::ButtonSize;
 use crate::buttons::button_tone::ButtonTone;
+use crate::buttons::plate::Plate;
 use crate::spinners::flicker_spinner::FlickerSpinner;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
@@ -147,12 +148,20 @@ impl RenderOnce for Button {
             ring: FocusRing::around(look.ring, Radius::CONTROL, BORDER),
             on_click: self.on_click,
         };
-        dressed(pressable.element(window, cx), look, metrics)
+        let (element, ring) = pressable.apart(window, cx);
+        let plate = Plate {
+            rest: look.rest,
+            hover: look.hover,
+            corners: Corners::all(px(Radius::CONTROL)),
+            border: Edges::all(px(BORDER)),
+            is_enabled,
+            children: ring.map(Div::into_any_element).into_iter().collect(),
+        };
+        dressed(plate.under(element), look, metrics)
             .when(is_banner, |element| element.w(px(BANNER_WIDTH)))
             .when(self.is_disabled, |element| {
                 element.opacity(DISABLED_OPACITY)
             })
-            .when(is_enabled, |element| under_the_pointer(element, look))
             .when_some(self.tooltip, |element, tip| element.tip(tip))
             .child(content(self.children, spinner))
     }
@@ -169,27 +178,11 @@ fn dressed(
         .justify_center()
         .gap(px(GAP))
         .h(px(metrics.height))
-        .px(px(metrics.padding - BORDER))
-        .rounded(px(Radius::CONTROL))
-        .border_1()
-        .border_color(look.rest.line)
-        .bg(look.rest.background)
+        .px(px(metrics.padding))
         .text_color(look.rest.text)
         .text_size(px(metrics.text))
         .font_weight(FontWeight::SEMIBOLD)
         .whitespace_nowrap()
-}
-
-fn under_the_pointer(
-    element: Stateful<Div>,
-    look: ButtonLook,
-) -> Stateful<Div> {
-    element.hover(move |style| {
-        style
-            .bg(look.hover.background)
-            .text_color(look.hover.text)
-            .border_color(look.hover.line)
-    })
 }
 
 fn content(

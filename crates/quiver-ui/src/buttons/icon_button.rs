@@ -1,12 +1,12 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{
-    div, px, AnyElement, App, ClickEvent, Corners, Div, ElementId, Pixels, Stateful, Window,
-};
+use gpui::{div, px, AnyElement, App, ClickEvent, Corners, Div, Edges, ElementId, Pixels, Window};
 
 use crate::buttons::banner_role::BannerRole;
+use crate::buttons::face::Face;
 use crate::buttons::icon_button_look::IconButtonLook;
+use crate::buttons::plate::Plate;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
@@ -96,6 +96,13 @@ impl IconButton {
         self
     }
 
+    fn attached_role(&self) -> Option<BannerRole> {
+        match self.look {
+            IconButtonLook::Banner(role, _) if self.is_attached => Some(role),
+            _ => None,
+        }
+    }
+
     fn corners(
         &self,
         radius: f32,
@@ -128,60 +135,73 @@ impl RenderOnce for IconButton {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let shape = self.look.shape();
+        let (shape, corners) = (self.look.shape(), self.corners(self.look.shape().radius));
+        let attached = self.attached_role();
         let (rest, hover) = self.look.faces(&palette);
-        let corners = self.corners(shape.radius);
+        let background = match self.is_selected {
+            true => palette.soft_strong,
+            false => rest.background,
+        };
         let pressable = Pressable {
             id: self.id,
             enabled: !self.is_disabled,
             ring: FocusRing::around(palette.tint, shape.radius, shape.border),
             on_click: self.on_click,
         };
-        let element = pressable
-            .element(window, cx)
+        let (element, ring) = pressable.apart(window, cx);
+        let plate = Plate {
+            rest: Face { background, ..rest },
+            hover,
+            corners,
+            border: borders(px(shape.border), attached),
+            is_enabled: !self.is_disabled,
+            children: ring
+                .into_iter()
+                .chain(seam(attached))
+                .map(Div::into_any_element)
+                .collect(),
+        };
+        let element = element
             .flex()
             .items_center()
             .justify_center()
             .size(px(shape.side))
-            .rounded_tl(corners.top_left)
-            .rounded_bl(corners.bottom_left)
-            .rounded_tr(corners.top_right)
-            .rounded_br(corners.bottom_right)
-            .border(px(shape.border))
-            .border_color(rest.line)
-            .bg(rest.background)
             .text_color(rest.text)
-            .when(self.is_selected, |element| element.bg(palette.soft_strong))
-            .when(self.is_disabled, |element| element.opacity(OFF_OPACITY))
-            .when(!self.is_disabled, |element| {
-                element.hover(move |style| style.bg(hover.background).text_color(hover.text))
-            })
+            .when(self.is_disabled, |element| element.opacity(OFF_OPACITY));
+        let element = match self.look {
+            IconButtonLook::Banner(..) => plate.under(element),
+            IconButtonLook::Corner => plate.on(element).shadow(elevation::corner_action()),
+            IconButtonLook::Header | IconButtonLook::Dialog => plate.on(element),
+        };
+        element
             .child(Icon::new(self.icon).size(shape.icon))
-            .children(self.children);
-        worn_by(self.look, self.is_attached, element)
+            .children(self.children)
             .when_some(self.tooltip, |element, tip| element.tip(tip))
     }
 }
 
-fn worn_by(
-    look: IconButtonLook,
-    is_attached: bool,
-    element: Stateful<Div>,
-) -> Stateful<Div> {
-    match look {
-        IconButtonLook::Corner => element.shadow(elevation::corner_action()),
-        IconButtonLook::Banner(BannerRole::Stop, _) if is_attached => element.border_l_0(),
-        IconButtonLook::Banner(..) if is_attached => element.child(seam()),
-        _ => element,
+fn borders(
+    width: Pixels,
+    attached: Option<BannerRole>,
+) -> Edges<Pixels> {
+    let all = Edges::all(width);
+    match attached {
+        Some(BannerRole::Stop) => Edges {
+            left: px(0.0),
+            ..all
+        },
+        _ => all,
     }
 }
 
-fn seam() -> Div {
-    div()
+fn seam(attached: Option<BannerRole>) -> Option<Div> {
+    let role = attached?;
+    let seam = div()
         .absolute()
         .left_0()
         .top_0()
         .bottom_0()
         .w(SEAM)
-        .bg(gpui::black().opacity(SEAM_OPACITY))
+        .bg(gpui::black().opacity(SEAM_OPACITY));
+    (role != BannerRole::Stop).then_some(seam)
 }

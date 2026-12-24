@@ -26,7 +26,7 @@ pub fn keyed_container_focus(
 
 pub trait FocusableExt: InteractiveElement + Sized {
     fn no_pointer_focus(self) -> Self {
-        self.capture_any_mouse_down(|_, window, _| window.prevent_default())
+        self.on_any_mouse_down(|_, window, _| window.prevent_default())
     }
 }
 

@@ -8,3 +8,4 @@ pub(crate) mod face;
 pub(crate) mod icon_button;
 pub(crate) mod icon_button_look;
 pub(crate) mod icon_button_shape;
+pub(crate) mod plate;

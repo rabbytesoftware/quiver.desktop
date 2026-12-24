@@ -216,3 +216,14 @@ takes that version's row and no other.
 - There is one toast. A new message takes the place of the one shown, without a second entrance, and gets the whole
   2.6 s.
 - It is never wider than the window less 20 pixels on each side. A longer message wraps.
+
+## 2026-12-23 — A button held down
+
+The board shrinks a button to 97% while it is pressed (`.btn:active`). GPUI 0.2.2 cannot scale an element, so a
+button's fill, border and focus ring are an absolute layer behind its label (`buttons/plate.rs`), and holding the
+button down moves that layer 1.5% in from each side. The label and the space the button takes stay as they are, and
+the change is not animated. The icon buttons of a banner are the same button on the board and do the same. Every other
+control, and the running method's progress in the banner, does not.
+
+`no_pointer_focus` now stops the focus after the press is heard: GPUI does not mark an element as pressed once a click's
+default action is prevented.
