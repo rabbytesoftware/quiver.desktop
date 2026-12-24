@@ -99,6 +99,22 @@ pub fn rows() -> Vec<Row> {
             None,
         ),
         row(
+            "Rust Dedicated Server",
+            "rust-dedicated",
+            "v2588.0",
+            Ready,
+            "Dedicated server for Rust, with Oxide mod support.",
+            None,
+        ),
+        row(
+            "Satisfactory Server",
+            "satisfactory",
+            "v1.0.1",
+            Ready,
+            "Dedicated server for Satisfactory.",
+            None,
+        ),
+        row(
             "Syncthing",
             "syncthing",
             "v1.28.1",
