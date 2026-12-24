@@ -385,9 +385,8 @@ Supersedes 2026-11-10. From the RFC of the new look:
   sent. When a remote is added, that ends it. A saved remote is switched to all the same and shows as disconnected, as
   one saved with https does.
 - Settling belongs to the transport of a saved `http` remote (`remote/settling_transport.rs`). Every request waits for
-  it, requests that come together share one try, and the next request after a failed try starts another. So the streams
-  that reconnect by themselves bring the connection back, and none of their tries carries a token before the address is
-  settled. An https address is never asked over http again.
+  it, requests that come together share one try, and the next request after a failed try starts another. So every look at
+  a remote that is down settles its address on the way, and none of them carries a token before that. An https address is never asked over http again.
 - A Core can begin to redirect while Quiver is connected, and a proxy can redirect only some paths. The request that
   meets the redirect has carried its token over http, and nothing can take that back. `HttpTransport` refuses the
   answer with `Error::Moved`, for whole answers, streams and WebSocket upgrades. From then on that connection asks only
@@ -435,3 +434,34 @@ Supersedes 2026-11-10. From the RFC of the new look:
   logged at debug, because Core keeps a log of its own; its error output stays a warning, because the reason of a failed
   start comes out there.
 - A pairing code is redeemed without a token. There is none yet: the answer to the code is where the token comes from.
+
+## 2026-12-24 — The status of a connection follows the truth
+
+- "Disconnected" used to stay until a person pressed Retry: only a start said how a connection was, and the streams are
+  opened on `Ready` alone. Now every connection is watched, local or remote, http or https. The label and the streams
+  come back when Core does.
+- `StatusKeeper` in `quiver-core-client/src/manager` is the only one that tells a status. A start or a switch takes a
+  turn, and only the holder of the last turn is heard. So a watch, a start or a switch that is late can't overwrite
+  what came after it. A status is told once, not at every look.
+- `Watch` asks `/v0/health`. While the connection works it asks every 15 seconds and at once when a request, a stream or
+  a WebSocket fails. Two misses in a row make it lost, 3 seconds apart, so one failed answer doesn't blink the label.
+  Requests that fail together are one miss: a look answers every hint that came before it.
+- While it is lost it asks after 3 seconds, then after 6, 12, 24 and every 30. What a person does goes out as a request
+  of its own at once, and if that is answered the watch looks at once too.
+- After the computer slept it looks at once and starts the waits anew, because the network is often back a little later.
+  Sleep is seen as a gap of the wall clock between two ticks of 3 seconds, so up to 3 seconds after waking. No system
+  has to tell Quiver, and it is the same on all three. A clock set forward costs one look too many.
+- A look makes no handshakes to find a bad certificate, as a start does: it runs again and again.
+- When the local Core comes back, Quiver enters itself in its catalog again. A remote never gets that. A local Core that
+  died isn't started by the watch.
+- A switch says Starting, then which connection is active, then how it went. When the new connection can't be put in
+  place, the old one stays, its status is told again and its watch goes on.
+- Every start holds `switching`, and no lock on the active connection is held for writing across a long wait: tokio's
+  `RwLock` is fair, so one waiting writer would stop every request. `shutdown` doesn't wait for `switching`, or quitting
+  would wait for a switch to a computer that doesn't answer. It ends the watch first, so the Core that is shut down
+  isn't reported as lost.
+- The ticks are handed in. Tests send them by hand and wait for nothing.
+- What the comments of the changed functions said, and still holds. `open_bridge` waits for its writer before it says
+  that a stream ended: only then is the descriptor back, and a reconnect can't overtake it. Its reader ends without the
+  peer, because a Core that hangs never closes its end. An entry is taken out only if its generation is still its own,
+  because an id can be used again. A WebSocket over https goes through the TLS of the system, with its trust store.

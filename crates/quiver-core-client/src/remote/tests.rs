@@ -126,7 +126,7 @@ async fn an_unreachable_peer_is_an_error() {
 #[tokio::test]
 async fn a_stalled_peer_ends_at_the_health_deadline_rather_than_never() {
     let answer = probe_within(&StubTransport::stalls(), Duration::ZERO).await;
-    let wanted = "health check timed out after 0ms";
+    let wanted = "health check failed: timed out after 0ms";
     assert_eq!(answer.unwrap_err().to_string(), wanted);
 }
 

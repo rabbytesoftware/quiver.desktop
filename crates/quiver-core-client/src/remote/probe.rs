@@ -24,19 +24,30 @@ pub async fn probe_health(transport: &dyn Transport) -> Result<()> {
     probe_within(transport, HEALTH_TIMEOUT).await
 }
 
+pub(crate) async fn is_well(transport: &dyn Transport) -> bool {
+    let answer = answer_within(transport, HEALTH_TIMEOUT).await;
+    answer.is_ok_and(|answer| answer.status().is_success())
+}
+
 pub(super) async fn probe_within(
     transport: &dyn Transport,
     limit: Duration,
 ) -> Result<()> {
-    let answer = timeout(limit, transport.request(health_request()?)).await;
-    let answer = answer.map_err(|_| {
-        let waited = limit.as_millis();
-        Error::Health(format!("health check timed out after {waited}ms"))
-    })?;
-    match answer {
+    match answer_within(transport, limit).await {
         Ok(answer) => healthy(&answer),
         Err(error) => Err(unhealthy(named(error).await)),
     }
+}
+
+async fn answer_within(
+    transport: &dyn Transport,
+    limit: Duration,
+) -> Result<Response<Vec<u8>>> {
+    let answer = timeout(limit, transport.request(health_request()?)).await;
+    answer.unwrap_or_else(|_| {
+        let waited = limit.as_millis();
+        Err(Error::Health(format!("timed out after {waited}ms")))
+    })
 }
 
 fn healthy(answer: &Response<Vec<u8>>) -> Result<()> {

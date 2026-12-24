@@ -18,7 +18,7 @@ use async_trait::async_trait;
 
 use crate::transport::http::{is_https, HttpTransport};
 use crate::transport::Transport;
-use crate::types::{ConnectionConfig, ConnectionKind, CoreStatus, EventSink, QuiverConnection};
+use crate::types::{ConnectionConfig, ConnectionKind, CoreStatus, QuiverConnection};
 use crate::Result;
 
 pub(crate) use address::checked_address;
@@ -26,6 +26,7 @@ pub use address_book::AddressBook;
 pub use missing_routes::MissingRoutes;
 pub use new_route::NewRoute;
 pub use pairing::redeem_pairing_code;
+pub(crate) use probe::is_well;
 pub use probe::{check_remote_health, probe_health};
 use settling_transport::SettlingTransport;
 use version::negotiate_version;
@@ -69,29 +70,15 @@ fn transport_to(
 
 #[async_trait]
 impl QuiverConnection for RemoteConnection {
-    async fn start(
-        &self,
-        events: &dyn EventSink,
-    ) -> CoreStatus {
-        log::info!(
-            "[remote] {} starts, api: {}",
-            self.config.id,
-            self.config.api_version
-        );
-        events.emit_core_status(CoreStatus::Starting);
-
-        match probe_health(self.transport.as_ref()).await {
-            Ok(()) => {
-                log::info!("[remote] reachable — emitting core://status: ready");
-                events.emit_core_status(CoreStatus::Ready);
-                CoreStatus::Ready
-            }
-            Err(e) => {
-                log::error!("[remote] {e}");
-                events.emit_core_status(CoreStatus::Disconnected);
-                CoreStatus::Disconnected
-            }
+    async fn start(&self) -> CoreStatus {
+        let (id, api) = (&self.config.id, &self.config.api_version);
+        log::info!("[remote] {id} starts, api: {api}");
+        if let Err(error) = probe_health(self.transport.as_ref()).await {
+            log::error!("[remote] {id}: {error}");
+            return CoreStatus::Disconnected;
         }
+        log::info!("[remote] {id} is ready");
+        CoreStatus::Ready
     }
 
     /// Nothing to tear down, and that is a statement about this connection rather

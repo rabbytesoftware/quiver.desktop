@@ -1,3 +1,5 @@
+use super::status::Tick;
+use super::testing::{hand_ticks, Announcing, RecordingEvents};
 use super::*;
 use crate::bridge::FrameSink;
 use crate::stores::{MemorySecretStore, MemorySettingsStore};
@@ -5,20 +7,17 @@ use crate::transport::http::HttpTransport;
 use crate::types::ConnectionKind;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use tokio::sync::Notify;
+use tokio::sync::mpsc::UnboundedSender;
 
 mod announce;
 mod crud;
 mod switching;
 
-/// Stands in for a connection either side of a switch. The one thing a real
-/// one does that these tests do not exercise is `start` against a daemon, and
-/// `switch_to` takes that half as a future precisely so it does not have to
-/// be reached here. `start` reports `Ready`.
 struct StubConnection {
     config: ConnectionConfig,
     torn_down: Arc<AtomicBool>,
     transport: Arc<dyn Transport>,
+    starts: CoreStatus,
 }
 
 impl StubConnection {
@@ -49,6 +48,7 @@ impl StubConnection {
             },
             torn_down,
             transport: Arc::new(HttpTransport::new("http://127.0.0.1:1", None)),
+            starts: CoreStatus::Ready,
         }
     }
 
@@ -57,6 +57,14 @@ impl StubConnection {
         torn_down: Arc<AtomicBool>,
     ) -> Box<dyn QuiverConnection> {
         Box::new(Self::new(id, torn_down))
+    }
+
+    fn boxed_that_starts(starts: CoreStatus) -> Box<dyn QuiverConnection> {
+        let connection = Self::new("local", Arc::default());
+        Box::new(Self {
+            starts,
+            ..connection
+        })
     }
 
     fn boxed_of_kind(
@@ -69,11 +77,8 @@ impl StubConnection {
 
 #[async_trait::async_trait]
 impl QuiverConnection for StubConnection {
-    async fn start(
-        &self,
-        _events: &dyn EventSink,
-    ) -> CoreStatus {
-        CoreStatus::Ready
+    async fn start(&self) -> CoreStatus {
+        self.starts
     }
 
     async fn teardown(&self) {
@@ -96,37 +101,12 @@ impl QuiverConnection for StubConnection {
     }
 }
 
-#[derive(Default)]
-struct RecordingEvents {
-    changed: Notify,
-    changes: Mutex<Vec<ConnectionsState>>,
-    told: Mutex<Vec<String>>,
-}
-
-impl EventSink for RecordingEvents {
-    fn emit_core_status(
-        &self,
-        status: CoreStatus,
-    ) {
-        self.told.lock().unwrap().push(format!("{status:?}"));
-    }
-
-    fn emit_connection_changed(
-        &self,
-        state: &ConnectionsState,
-    ) {
-        self.changes.lock().unwrap().push(state.clone());
-        self.told.lock().unwrap().push(state.active_id.clone());
-        self.changed.notify_one();
-    }
-}
-
-/// What a test needs to look at after driving a manager.
 struct Harness {
     manager: ConnectionManager,
     events: Arc<RecordingEvents>,
     settings: Arc<MemorySettingsStore>,
     secrets: Arc<MemorySecretStore>,
+    ticks: UnboundedSender<Tick>,
 }
 
 fn harness(
@@ -144,8 +124,10 @@ fn harness(
         bridge: Arc::new(WsBridgeManager::new()),
         self_announce,
     };
+    let (ticks, source) = hand_ticks();
     Harness {
-        manager: ConnectionManager::with_connection(active, deps),
+        manager: ConnectionManager::with_connection(active, deps, source),
+        ticks,
         events,
         settings,
         secrets,
@@ -157,6 +139,18 @@ fn harness(
 /// `LocalConnection` instead.
 fn manager_with(active: Box<dyn QuiverConnection>) -> ConnectionManager {
     harness(active, None).manager
+}
+
+fn knows(
+    manager: &ConnectionManager,
+    id: &str,
+) {
+    let known = StubConnection::of_kind(id, ConnectionKind::Remote, Arc::default());
+    let save = |remotes: &mut Vec<ConnectionConfig>| {
+        remotes.push(known.config);
+        Ok(())
+    };
+    manager.remotes.change(save).unwrap();
 }
 
 async fn active_id(m: &ConnectionManager) -> String {

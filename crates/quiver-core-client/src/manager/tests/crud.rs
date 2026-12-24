@@ -303,6 +303,7 @@ async fn a_remote_removed_while_a_switch_to_it_settles_is_not_installed() {
     let switched = switching.await.unwrap().unwrap_err().to_string();
     assert_eq!(switched, "connection lab not found");
     assert_eq!(active_id(&h.manager).await, "local");
+    assert_eq!(h.events.told(), ["local", "Starting", "Disconnected"]);
 }
 
 #[tokio::test]
