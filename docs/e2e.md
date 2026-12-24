@@ -12,12 +12,12 @@ when it is built with the `e2e-bridge` feature.
 * Release builds never enable the feature: `make build`, the `build-native` action and `cargo xtask package` do not.
   `cargo xtask check-release-artifact <binary>...` fails when a binary contains the strings `QUIVER_E2E_PORT` or
   `quiver_e2e`. CI runs it on the release build (`native-release-artifact` job), `cargo xtask package` runs it on
-  the app and helper before bundling, and `scenarios/build.sh` asserts the opposite for the box's binary.
+  the app before bundling, and `scenarios/build.sh` asserts the opposite for the box's binary.
 
 ## The box (`make test-e2e-box`)
 
 `docker/e2e` is a disposable Linux desktop: Xvfb + openbox on `:1`, Mesa lavapipe (software Vulkan), WebKitGTK
-for the arrow-app helper, ImageMagick/xdotool/scrot, Rust, and Go to build quiver.core. No browser driver, node or
+for the pages of the arrows, ImageMagick/xdotool/scrot, Rust, and Go to build quiver.core. No browser driver, node or
 bun.
 
 ```
@@ -120,6 +120,7 @@ Newline-delimited JSON-RPC 2.0 over TCP, `127.0.0.1:<port>`. The app prints `QUI
 when it listens (`QUIVER_E2E_PORT=0` picks a free port). Element ids are the stable ids components report.
 A click, a scroll and a screenshot are for the main window; it is brought forward first when another one has the
 keyboard.
+`cargo xtask check-ids` fails when a scenario asks for an id the app never reports.
 Source of truth: `crates/quiver-e2e/src/protocol.rs` and `server.rs`.
 
 | Method | Params | Result |

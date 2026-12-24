@@ -16,7 +16,7 @@ quiver-state      (stores, queries, listeners, feature view-models, i18n)       
 quiver-ui         (GPUI component kit + gallery)                                       -> theme, gpui
 quiver-e2e        (debug control bridge protocol/server/client/MCP)                    -> no app crates
 quiver-app        (views, services glue, binaries)                                     -> everything above
-xtask             (check-deps, check-layout, gate)
+xtask             (check-deps, check-layout, check-ids, gate)
 ```
 
 The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`, `state`) may not depend on
