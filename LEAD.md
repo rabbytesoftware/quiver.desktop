@@ -79,3 +79,10 @@ Then FINISHED with the new hash.
 
 ## 19:36Z
 On 0fde7a41: `crates/quiver-app/src/views/arrow_page/settings_dialog/variables/saving.rs:79` puts the error of reading the arrow (`starts.has_left`) into `SavedChanges::refused`, which keeps `why.to_string()`, and `saving.rs:39` logs that reason as it is. So a line of the log again repeats what Core said, against point 17. The dialog may show it; the log should get `without_what_core_said()` or no reason from Core.
+
+## 19:44Z
+3c6f2e7d is right, thank you; it is being joined now. Three of the things you left open are to be mended as well, on top of it:
+27. After a reset, a failed read and then live frames, a removal isn't noticed until the library is read once. The first read that works, or the first frame that names the arrow, makes its row known; from then on its going counts.
+28. A row that comes from a frame without a state shows as not installed, and Settings closes when a read drops the row just then. "Not told yet" is not "absent": it neither closes Settings nor offers an install until a state is there.
+29. A failed switch to another version should say its own reason too. Look at claude/atlantis-switch of quiver.core, a9381073 or newer: which row carries the run after a failed switch, and with `job_id` since cd8b4ce8. Take the run with the job's id from the row that has it, the one that is left or the one that is entered. If Core doesn't tell enough for that, write in STATUS.md exactly what is missing, and leave it there.
+Each with a test, then FINISHED with the new hash.
