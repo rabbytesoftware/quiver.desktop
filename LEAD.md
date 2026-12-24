@@ -68,3 +68,8 @@ From one review of 3e382953, which agrees with 14 to 21; the other is still bein
 22. quiver-state/src/arrow_details/reading/identity.rs:48, `is_out_of_the_library` counts only `Ready`. After a failed read the status stays `Error` while the rows are kept and `removed` still takes rows away, so a removal elsewhere isn't noticed and a Save is accepted. Every status but `Loading` counts as known.
 23. views/starting/removing.rs, `withdraw_when_it_leaves` gives up for good when the library hasn't been read yet, so a question asked that early stays. Keep watching, remember that the arrow was there once it shows up, and end the question when it goes. `VariablesSection` has the same gap: `was_in_library` is set only when the shown arrow or its saved values change, not when the rows do (variables/mod.rs, `read_again`). One owner for this memory, for all three.
 24. A dependency that was installed in this session has a row only from a live frame. Any later read of the library asks for `user_installed=true`, and `apply_seed` takes the row away, so Settings closes, typed values go and its question ends, though it is still installed. It hasn't left while its detail says that it is installed. Test it with a reconnect.
+
+## 19:21Z
+The second review of 3e382953 agrees too, found 22 as well, and adds one; this is all.
+25. quiver-state/src/listeners/last_returns.rs:36-50: a read of the reason that failed because Core was away for a moment isn't tried again after the connection is back when the job and the row come back unchanged, so the program's own reason stays missing. Forget the failed ones on a reconnect. With a test.
+Then FINISHED with the new hash.
