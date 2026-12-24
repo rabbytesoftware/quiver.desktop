@@ -60,7 +60,7 @@ impl Tries {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub fn begin(
+    pub(in crate::arrow_details) fn begin(
         &self,
         host: &str,
         arrow: &str,
