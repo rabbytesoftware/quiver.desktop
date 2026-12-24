@@ -1,6 +1,6 @@
 use gpui::{point, px, TestAppContext};
 use quiver_state::core_api::Method;
-use quiver_state::domain::ArrowState;
+use quiver_state::domain::{ArrowState, LOCAL_CONNECTION_ID};
 use quiver_state::library::tree::{Folder, TreeNode};
 use quiver_ui::{AlertAnswer, AlertRequest, AlertRole};
 use serde_json::json;
@@ -17,6 +17,7 @@ const NEW: &str = "github.com/acme/new";
 const NEW_ROW: &str = "github.com/acme/new@stable";
 const NEW_PATH: &str = "/v0/arrow/github.com%2Facme%2Fnew";
 const NEW_MANIFEST: &str = "/v0/arrow/github.com%2Facme%2Fnew/manifest";
+const ANOTHER_HOST: &str = "lab";
 const FOLDER_ROW: &str = "sidebar.folder.f";
 
 fn folder(arrows: &[&str]) -> TreeNode {
@@ -48,8 +49,17 @@ async fn a_card_adds_its_arrow_where_it_is_dropped(cx: &mut TestAppContext) {
     wait_for(&app, rig.cx, |app| app.toast().is_some()).await;
     assert_eq!(rig.toast().as_deref(), Some("Added New to your Library."));
     assert_eq!(rig.nodes(), [folder(&[]), TreeNode::arrow(GAME)]);
-    rig.app
-        .read_with(rig.cx, |app, _| catalog(app, &[GAME, NEW_ROW]));
+    rig.app.read_with(rig.cx, |app, _| {
+        app.services.library.enter(ANOTHER_HOST);
+        catalog(app, &[NEW_ROW]);
+        let library = &app.services.library;
+        library.edit(|tree| tree.nodes.push(TreeNode::arrow(NEW_ROW)));
+    });
+    rig.cx.run_until_parked();
+    rig.app.read_with(rig.cx, |app, _| {
+        app.services.library.enter(LOCAL_CONNECTION_ID);
+        catalog(app, &[GAME, NEW_ROW]);
+    });
     rig.cx.run_until_parked();
     assert_eq!(rig.nodes(), [folder(&[NEW_ROW]), TreeNode::arrow(GAME)]);
 }

@@ -151,7 +151,7 @@ impl Sidebar {
         let host = self.library.host().to_owned();
         let services = &self.app.read(cx).services;
         self.drag.awaited.retain(|awaited| {
-            if awaited.host != host {
+            if awaited.host != host || !services.library.is_of(&host) {
                 return true;
             }
             let row = services.arrows.row_named(&awaited.arrow);
