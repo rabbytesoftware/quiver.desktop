@@ -14,6 +14,8 @@ mod preferences;
 mod route;
 mod shell_state;
 mod toast;
+mod unreadable;
+mod unsaved;
 
 use gpui::{AnyView, App, Entity, SharedString};
 use tokio::runtime::Handle;

@@ -18,4 +18,18 @@ pub trait SettingsFile: Send + Sync {
         &self,
         host: &str,
     ) -> Result<(), String>;
+
+    fn keep_spare(
+        &self,
+        host: &str,
+    ) -> Result<(), String>;
+
+    fn set_aside(
+        &self,
+        host: &str,
+    ) -> Result<String, String>;
+
+    fn kept_copies(&self) -> Result<Vec<String>, String>;
+
+    fn was_unreadable(&self) -> bool;
 }

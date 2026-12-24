@@ -1,0 +1,46 @@
+{
+  "local": {
+    "arrows": {
+      "github.com/acme/game@stable": {
+        "accounts": {
+          "TOKEN": "github.com/acme/game@stable#5b0c7a6e-3f1d-4a53-9a57-0b0f6b3c1c11"
+        },
+        "allowed": {
+          "_execute": [
+            {
+              "arrow": "github.com/acme/game",
+              "ports": [
+                "GAME_PORT"
+              ],
+              "type": "internet"
+            }
+          ]
+        },
+        "not_saved": [
+          "ADMIN_PASSWORD"
+        ],
+        "switched": true,
+        "values": {
+          "GAME_PORT": "25565"
+        }
+      }
+    },
+    "being_removed": false,
+    "finished_switches": [
+      "job-1"
+    ],
+    "held": [
+      "github.com/acme/game@beta"
+    ],
+    "library": [
+      "github.com/acme/game@stable"
+    ],
+    "to_delete": [
+      {
+        "arrow": "github.com/acme/game@stable#0d7e4a52-8c7b-4d0e-8f43-2f2f5f2d7b22",
+        "host": "local",
+        "variable": "TOKEN"
+      }
+    ]
+  }
+}

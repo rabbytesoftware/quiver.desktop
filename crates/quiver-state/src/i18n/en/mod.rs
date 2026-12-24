@@ -3,6 +3,7 @@ use crate::i18n::message::{Key, Message};
 pub mod arrow_page;
 pub mod design;
 mod discover;
+pub mod library;
 pub mod locale_meta;
 pub mod screens;
 mod settings_page;
@@ -27,6 +28,7 @@ const GROUPS: &[&[(Key, Message)]] = &[
     design::MESSAGES,
     mock::MESSAGES,
     home::MESSAGES,
+    library::MESSAGES,
     recommended::MESSAGES,
     remote::MESSAGES,
     screens::MESSAGES,

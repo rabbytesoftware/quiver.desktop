@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 use gpui::{AnyView, App, AppContext, Context, Entity, SharedString};
@@ -12,6 +13,7 @@ use quiver_state::settings::RemoteControl;
 use quiver_state::shell::{ShellSettings, WindowButtons, WindowTheme};
 use quiver_state::sidebar::{HostCrossing, Overview, OverviewEvent};
 use quiver_state::theme::NamedArt;
+use quiver_ui::ToastKind;
 use tokio::runtime::Handle;
 
 use super::app_handle::AppHandle;
@@ -43,6 +45,7 @@ pub struct AppModel {
     pub console_open: bool,
     pub(super) toast: Option<Toast>,
     pub(super) asked_dialog: Option<AskedDialog>,
+    pub(super) waiting_toasts: VecDeque<(ToastKind, SharedString)>,
     pub demo: bool,
 }
 
@@ -80,6 +83,7 @@ impl AppModel {
             console_open: false,
             toast: None,
             asked_dialog: None,
+            waiting_toasts: VecDeque::new(),
             demo,
         }
     }

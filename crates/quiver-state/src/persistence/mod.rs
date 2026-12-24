@@ -12,7 +12,7 @@ pub mod schemas;
 mod stream_options;
 pub mod version;
 
-pub use aside_name::aside_name;
+pub use aside_name::{aside_name, original_name};
 pub use entity_cache::EntityCache;
 pub use key_value::{InMemoryKeyValueStore, KeyValueStore};
 pub use recoverable_store::RecoverableStore;

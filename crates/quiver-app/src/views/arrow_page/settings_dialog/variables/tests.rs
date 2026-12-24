@@ -206,6 +206,28 @@ impl SettingsFile for FullDisk {
     ) -> Result<(), String> {
         self.0.remove(host)
     }
+
+    fn keep_spare(
+        &self,
+        host: &str,
+    ) -> Result<(), String> {
+        self.0.keep_spare(host)
+    }
+
+    fn set_aside(
+        &self,
+        host: &str,
+    ) -> Result<String, String> {
+        self.0.set_aside(host)
+    }
+
+    fn kept_copies(&self) -> Result<Vec<String>, String> {
+        self.0.kept_copies()
+    }
+
+    fn was_unreadable(&self) -> bool {
+        self.0.was_unreadable()
+    }
 }
 
 #[gpui::test]
