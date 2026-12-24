@@ -14,6 +14,8 @@ actions!(
         GoForward,
         OpenSettings,
         ToggleConsole,
+        FocusNext,
+        FocusPrevious,
         ReloadPage,
         Cut,
         Copy,

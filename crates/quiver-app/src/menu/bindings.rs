@@ -1,8 +1,8 @@
 use gpui::{KeyBinding, NoAction};
 
 use super::actions::{
-    CloseWindow, Copy, Cut, GoBack, GoForward, OpenSettings, Paste, Quit, ReloadPage, SelectAll,
-    ToggleConsole,
+    CloseWindow, Copy, Cut, FocusNext, FocusPrevious, GoBack, GoForward, OpenSettings, Paste, Quit,
+    ReloadPage, SelectAll, ToggleConsole,
 };
 
 pub const ARROW_WINDOW: &str = "ArrowWindow";
@@ -31,6 +31,8 @@ fn shell() -> Vec<KeyBinding> {
         KeyBinding::new("alt-right", GoForward, None),
         KeyBinding::new("secondary-,", OpenSettings, None),
         KeyBinding::new("secondary-`", ToggleConsole, None),
+        KeyBinding::new("tab", FocusNext, None),
+        KeyBinding::new("shift-tab", FocusPrevious, None),
     ]
 }
 

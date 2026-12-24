@@ -34,6 +34,8 @@ fn handle_window(cx: &mut App) {
     cx.on_action(|_: &CloseWindow, cx| {
         in_active_window(cx, |window, cx| close_window(window, ClosedBy::Person, cx));
     });
+    cx.on_action(|_: &FocusNext, cx| in_active_window(cx, |window, _| window.focus_next()));
+    cx.on_action(|_: &FocusPrevious, cx| in_active_window(cx, |window, _| window.focus_prev()));
 }
 
 fn handle_shell(cx: &mut App) {
@@ -61,10 +63,58 @@ fn show_about() {}
 
 fn in_active_window(
     cx: &mut App,
-    act: impl FnOnce(&mut Window, &mut App),
+    act: impl FnOnce(&mut Window, &mut App) + 'static,
 ) {
     let Some(window) = cx.active_window() else {
         return;
     };
-    window.update(cx, |_, window, cx| act(window, cx)).ok();
+    cx.defer(move |cx| {
+        if window.update(cx, |_, window, cx| act(window, cx)).is_err() {
+            log::debug!("the window of a command closed before it ran");
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::prelude::*;
+    use gpui::{div, TestAppContext};
+    use quiver_theme::Mode;
+
+    use super::*;
+    use crate::window::testing::{rooted, wear};
+
+    struct TwoStops;
+
+    impl Render for TwoStops {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            _: &mut Context<Self>,
+        ) -> impl IntoElement {
+            div()
+                .child(div().id("first").tab_index(0))
+                .child(div().id("last").tab_index(0))
+        }
+    }
+
+    #[gpui::test]
+    fn tab_reaches_a_window_in_which_nothing_has_the_focus(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            wear(cx, Mode::Light);
+            install(cx);
+        });
+        let (_, cx) = rooted(cx, |_, _| TwoStops);
+        cx.update(|window, _| window.activate_window());
+        let mut after = |key: &str| {
+            cx.update(|window, _| window.blur());
+            cx.run_until_parked();
+            cx.simulate_keystrokes(key);
+            cx.run_until_parked();
+            cx.update(|window, cx| window.focused(cx))
+        };
+        let (first, last) = (after("tab"), after("shift-tab"));
+        assert!(first.is_some() && last.is_some());
+        assert_ne!(first, last);
+    }
 }
