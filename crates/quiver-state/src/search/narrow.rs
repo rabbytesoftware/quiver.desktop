@@ -111,7 +111,7 @@ pub fn toggle(
     let mut next = selection.clone();
     match kind {
         FacetKind::Type => {
-            next.extension_type = Some(value.to_owned()).filter(|_| !was_chosen);
+            next.extension_type = (!was_chosen).then(|| value.to_owned());
         }
         FacetKind::Tag => next.tag = flipped(&selection.tag, value),
         FacetKind::Host => next.host = flipped(&selection.host, value),
