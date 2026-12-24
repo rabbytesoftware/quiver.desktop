@@ -7,7 +7,6 @@ pub const MORE: Key = Key::new("arrowPage.more");
 pub const EXTENSION_FOR: Key = Key::new("arrowPage.extensionFor");
 pub const SETTINGS: Key = Key::new("arrowPage.settings");
 pub const INSPECT: Key = Key::new("arrowPage.inspect");
-pub const OPEN_WINDOW: Key = Key::new("arrowPage.openWindow");
 pub const AUTO_MADE: Key = Key::new("arrowPage.autoMade");
 pub const AUTO_MADE_BY: Key = Key::new("arrowPage.autoMadeBy");
 pub const ABOUT: Key = Key::new("arrowPage.about");
@@ -41,6 +40,8 @@ pub const LOST_TRACK: Key = Key::new("arrowPage.lostTrack");
 pub const OTHER_PLATFORM: Key = Key::new("arrowPage.otherPlatform");
 pub const SEARCH_EXTENSIONS: Key = Key::new("arrowPage.searchExtensions");
 pub const NO_EXTENSION: Key = Key::new("arrowPage.noExtension");
+pub const EVERY_KIND: Key = Key::new("arrowPage.everyKind");
+pub const OPEN_IN_SEARCH: Key = Key::new("arrowPage.openInSearch");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (PREVIEW, Message::Text("What runs when you choose this")),
@@ -50,7 +51,6 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (EXTENSION_FOR, Message::Text("Extension for {app}")),
     (SETTINGS, Message::Text("Settings")),
     (INSPECT, Message::Text("Inspect")),
-    (OPEN_WINDOW, Message::Text("Open in its own window")),
     (AUTO_MADE, Message::Text("Auto-made")),
     (
         AUTO_MADE_BY,
@@ -96,4 +96,6 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
         NO_EXTENSION,
         Message::Text("Nothing matches that combination."),
     ),
+    (EVERY_KIND, Message::Text("All")),
+    (OPEN_IN_SEARCH, Message::Text("Open in search")),
 ];
