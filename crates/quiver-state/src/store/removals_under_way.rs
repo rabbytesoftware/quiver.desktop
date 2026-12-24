@@ -100,3 +100,6 @@ impl RemovalsUnderWay {
         self.waiting.clear();
     }
 }
+
+#[cfg(test)]
+mod tests;
