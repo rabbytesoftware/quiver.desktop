@@ -2,13 +2,13 @@ use quiver_state::domain::{ArrowDetail, ArrowEntry, AvailableVersion};
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::settings::QuiverPart;
 
-use super::arrow::detail;
 use super::CoreAnswer;
+use crate::demo::arrow::detail;
 
 const INSTALLED: &str = "stable-26.12";
 const AHEAD: &str = "stable-27.1";
 
-pub fn records(answer: CoreAnswer) -> Vec<ArrowCatalogRecord> {
+pub fn own_rows(answer: CoreAnswer) -> Vec<ArrowCatalogRecord> {
     if !matches!(answer, CoreAnswer::Current | CoreAnswer::Outdated) {
         return Vec::new();
     }
@@ -29,7 +29,7 @@ fn record(part: QuiverPart) -> ArrowCatalogRecord {
     }
 }
 
-pub fn read(
+pub fn read_own(
     entry: &ArrowEntry,
     answer: CoreAnswer,
 ) -> Option<ArrowDetail> {

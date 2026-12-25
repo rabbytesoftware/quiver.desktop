@@ -1,7 +1,7 @@
 use quiver_state::settings::{ConfigView, EngineState};
 use serde_json::json;
 
-use super::settings::config;
+use super::config;
 
 const CORE_ANSWER: &str = "QUIVER_DEMO_CORE";
 const NO_ANSWER: &str = "Quiver Core didn't answer in time";
