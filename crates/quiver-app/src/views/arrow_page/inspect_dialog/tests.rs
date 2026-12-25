@@ -71,9 +71,9 @@ async fn the_header_the_tabs_and_the_steps_stand_where_they_are_designed(cx: &mu
 #[gpui::test]
 async fn the_platforms_stand_under_the_name_where_they_are_designed(cx: &mut TestAppContext) {
     let rows: [Rows; 3] = [
-        ("art-header.source", [58.0, 30.8]),
-        ("art-header.name", [96.4, 36.0]),
-        ("arrow.inspect.platform", [144.4, 28.0]),
+        ("art-header.source", [58.0, 46.2]),
+        ("art-header.name", [110.2, 36.0]),
+        ("arrow.inspect.platform", [158.2, 28.0]),
     ];
     let arrow = "github.com/rabbyte/a-very-long-repository-name-for-one-arrow";
     let mut open = OpenApp::on_a_dialog(arrow, ArrowDialog::Inspect, cx).await;
