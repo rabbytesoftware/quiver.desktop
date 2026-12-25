@@ -195,3 +195,8 @@ Two more on the large card of Downloads, seen on Windows with real data; look wh
 ## 03:19Z
 The large card, stacked (window 1000, content 618 wide): it is 506 high, the design has 484.9 (picture 309, text 175.9). At 1002 and 898 wide it is right. The lists part's placeholder test (`large_card_fit.rs`) says 506 to fit the card as it is now; it follows when both are merged.
 Push what you have by now, even unfinished, with pictures of the arrow page (light, dark, 1384/1000/800) as soon as the banner is done, so that it can be looked at while you go on.
+
+## 03:24Z
+At 94ed4dbc, two things from the merge of cca4a071:
+- crates/quiver-app/src/demo/ now has 16 `.rs` files; the limit is 15 (cca4a071 has 15). Group some of them.
+- demo/art.rs from the merged branch is gone and demo/pictures.rs stands in its place, with another meaning for QUIVER_DEMO_PICTURES: there the address serves `icon.png` and `banner.png`, worn by every row, collection and result that has a banner; here it serves `<slug>-*.svg` for four slugs only, so the merged part's way no longer works. Keep that behaviour (both in one file is fine).
