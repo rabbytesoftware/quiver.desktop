@@ -331,3 +331,7 @@ J67. After a switch the open arrow is no longer marked in the sidebar: the page 
 J68. Search shows arrows under "In your library" that aren't in the library (they come from Core's local lane, which knows more than the library). The section is decided by the rows of the library, by namespace; everything else is "From the network".
 J69. alert, confirm and prompt of an arrow's page are headed "arrow-app.<id>.localhost says" on Windows: they carry the arrow's name. WebView2 lets the app answer them itself (ScriptDialogOpening, with its own dialogs off); use the app's native dialog as elsewhere, and keep that endless alerts can't hold the window open. If macOS and Linux show the address too, there as well.
 J70. The reason of a failed job is cut off on the arrow's page and in Downloads: it can be read whole, wrapped where there is room, else in its tooltip.
+
+## 03:45Z
+J65: two more are ready. Merge now, in this order: claude/atlantis-look-lists effbe1f2, claude/atlantis-look-page d4654144. Small commits follow on both (a title over the icon on narrow cards, a word broken in a large card's title, the pointer over a link); I name them later, don't wait. look-settings comes next.
+Where both changed the same card, bounds measured by the tests decide; no test goes.
