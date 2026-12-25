@@ -6,7 +6,7 @@ use serde_json::json;
 use super::*;
 use crate::model::ArrowDialog;
 use crate::views::arrow_page::testing::{path_of, shown, Rig};
-use crate::views::places::{OpenApp, Place, Rows};
+use crate::views::open_app::{OpenApp, Place, Rows};
 use crate::views::starting::testing::{press, wait_for, PicksTheLast, GAME};
 
 async fn inspecting(cx: &mut TestAppContext) -> (Rig<'_>, Entity<InspectDialog>) {

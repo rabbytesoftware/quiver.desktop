@@ -1,7 +1,7 @@
 use gpui::TestAppContext;
 
 use crate::model::ArrowDialog;
-use crate::views::places::{OpenApp, Place};
+use crate::views::open_app::{OpenApp, Place};
 use crate::views::showing::click;
 
 const ARROW: &str = "github.com/rabbyte/minecraft";
