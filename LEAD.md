@@ -190,3 +190,8 @@ Seen on Windows: on narrow cards the title lies over the icon (Downloads at a wi
 ## 03:45Z
 effbe1f2 is being merged. "No downloads" before the queue is read: right, nothing until it is known.
 Left: the note before this one (title over the icon on narrow cards). As a new commit on top, then `CHECKED <hash>`.
+
+## 03:49Z
+STOP. All work ends for tonight. This stands above every note before it.
+Start nothing new: no further point, no merge, no test round. End the runs that are going. Commit what is there and push it to your own branch as it is (unfinished work as a commit that says so in its subject), so that nothing is lost with the machine.
+Then write STATUS.md: line 1 `STOPPED <hash>`, below it what is done, what is half done and where, what is untested. Push it, stop waiting for notes, and end the session.
