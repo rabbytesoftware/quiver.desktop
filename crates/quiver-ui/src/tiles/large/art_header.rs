@@ -219,4 +219,41 @@ mod tests {
         window.simulate_click(cross.center(), Modifiers::none());
         assert_eq!(closed.get(), 1);
     }
+
+    struct Inspecting;
+
+    impl Render for Inspecting {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            _: &mut Context<Self>,
+        ) -> impl IntoElement {
+            const ABOVE_THE_CONTROL: f32 = 6.0;
+            let art = TileArt::new("Minecraft Server", "rabbyte", "M", 255.0);
+            let control = div()
+                .debug_selector(|| "control".into())
+                .mt(px(ABOVE_THE_CONTROL))
+                .h(px(28.0));
+            let header = ArtHeader::new(300.0, art, None)
+                .source("github.com/rabbyte/minecraft-with-a-long-name@v1.21.4")
+                .child(control);
+            div().w(px(700.0)).child(header)
+        }
+    }
+
+    #[gpui::test]
+    fn the_name_has_as_much_room_above_it_as_there_is_below_the_control(cx: &mut TestAppContext) {
+        let (mode, backing) = (Mode::Light, Backing::Opaque);
+        cx.update(|cx| crate::install(cx, mode, backing, &Tokens::neutral(mode, backing)));
+        let (_, window) = cx.add_window_view(|_, _| Inspecting);
+        let mut row = |part| {
+            let bounds = window.debug_bounds(part).unwrap();
+            [bounds.origin.y, bounds.size.height].map(f32::from)
+        };
+        let found = ["art-header.source", "art-header.name", "control"].map(&mut row);
+        let wanted = [[14.0, 30.8], [52.4, 36.0], [100.4, 28.0]];
+        for (found, wanted) in found.iter().flatten().zip(wanted.iter().flatten()) {
+            assert!((found - wanted).abs() <= 0.5, "{found} for {wanted}");
+        }
+    }
 }
