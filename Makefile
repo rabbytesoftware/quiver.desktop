@@ -1,5 +1,3 @@
-# Native Quiver Desktop (GPUI, Rust workspace). The Tauri/bun Makefile is kept as Makefile.tauri until the
-# final cleanup commit removes it.
 .PHONY: help dev dev-local build test play-box play-box-online gate fmt clippy check-ids fetch-sidecar fetch-sidecar-local package \
 	test-e2e-box check-release clean
 
@@ -20,7 +18,7 @@ SIDECAR := target/sidecar/$(TARGET_TRIPLE)/quiver$(EXE_SUFFIX)
 VERSION ?= 0.1.0
 
 help:
-	@echo "Quiver Desktop (native) - Makefile commands"
+	@echo "Quiver Desktop - Makefile commands"
 	@echo ""
 	@echo "  make dev                - run the app against a real quiver.core (fetches the sidecar once)"
 	@echo "  make dev-local          - run the app against a sibling quiver.core checkout (QUIVER_CORE_DEV_PATH)"

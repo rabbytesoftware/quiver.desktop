@@ -5,7 +5,7 @@
 ;
 ; The redistributable is embedded so installs work offline. QUIVER_VCREDIST_PATH
 ; must point at a vc_redist.x64.exe when the installer is compiled (CI fetches
-; and verifies it in .github/actions/build-tauri). The build fails otherwise,
+; and verifies it in .github/actions/build-native). The build fails otherwise,
 ; rather than shipping an installer that cannot bring the runtime along.
 
 !define VCRUNTIME_REGKEY "SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64"

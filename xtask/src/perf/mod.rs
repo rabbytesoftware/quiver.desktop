@@ -1,7 +1,7 @@
-//! `cargo xtask perf`: native vs old Tauri performance, measured in the perf box
+//! `cargo xtask perf`: performance, measured in the perf box
 //! (`scripts/perf-box.sh cargo xtask perf <task>`: Xvfb + openbox + software rendering). See docs/performance.md.
 //!
-//! * `build [core|native|tauri|all]`: quiver.core, the two native builds, the Tauri release binary.
+//! * `build [core|native|all]`: quiver.core and the two builds of the app.
 //! * `startup [--runs N] [--idle S] [--demo] [variant...]`: cold starts, RSS, idle CPU and wake-ups.
 //! * `scroll`: the long-list and big-README scenarios of the demo.
 //! * `all`: every measurement, JSON into docker/native/evidence/perf/.
@@ -12,7 +12,7 @@ use std::process::Command;
 
 const DIR: &str = "xtask/src/perf";
 const OUT: &str = "docker/native/evidence/perf";
-const VARIANTS: [&str; 3] = ["native-release", "native-bridge", "tauri"];
+const VARIANTS: [&str; 2] = ["native-release", "native-bridge"];
 
 fn sh(
     script: &str,
@@ -31,6 +31,7 @@ fn sh(
 
 fn measure(args: &[&str]) -> Result<()> {
     let status = Command::new("python3")
+        .arg("-B")
         .arg(format!("{DIR}/measure.py"))
         .args(args)
         .status()
@@ -45,13 +46,11 @@ fn build(what: &str) -> Result<()> {
     match what {
         "core" => sh("build-core.sh", &[]),
         "native" => sh("build-native.sh", &[]),
-        "tauri" => sh("build-tauri.sh", &[]),
         "all" => {
             build("core")?;
-            build("native")?;
-            build("tauri")
+            build("native")
         }
-        other => bail!("unknown build target `{other}`: core, native, tauri, all"),
+        other => bail!("unknown build target `{other}`: core, native, all"),
     }
 }
 
@@ -71,9 +70,6 @@ fn startup(rest: &[String]) -> Result<()> {
     }
     let demo = flags.contains(&"--demo");
     for variant in variants {
-        if demo && variant == "tauri" {
-            continue;
-        }
         let out = format!(
             "{OUT}/startup-{variant}{}.json",
             if demo { "-demo" } else { "" }

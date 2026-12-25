@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run a command inside the native dev container with what the perf tooling adds on top of scripts/box.sh:
-# a checkout of quiver.core (QUIVER_CORE_DEV_PATH, default: the sibling checkout), a build volume for the old
-# Tauri app / bun / Go caches, and the webkit sandbox switched off (it cannot start under docker's seccomp).
+# a checkout of quiver.core (QUIVER_CORE_DEV_PATH, default: the sibling checkout), a build volume with the
+# Go caches, and the webkit sandbox switched off (it cannot start under docker's seccomp).
 #   scripts/perf-box.sh cargo xtask perf build
 #   scripts/perf-box.sh cargo xtask perf run --runs 5
 set -euo pipefail

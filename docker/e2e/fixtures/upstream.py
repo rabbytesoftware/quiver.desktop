@@ -50,7 +50,7 @@ Endpoints, matched on the Host header:
     GET /repos/{user}/{repo}/releases/latest
     GET /repos/{user}/{repo}/releases/tags/{tag}
         The releases API shape install.sh selects assets from. The app's own
-        resolver (src-tauri/src/release/mod.rs) does NOT read it: it reads
+        resolver (crates/quiver-release) does NOT read it: it reads
         the release page below, and scenario 3 asserts it never asks this.
         Pretty-printed, with a nested uploader object and a real per-asset
         "digest", because that is what api.github.com sends.

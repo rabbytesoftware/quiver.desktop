@@ -15,7 +15,7 @@ def app_env(home, extra=None):
         "HOME": home,
         "QUIVER_HOME": os.path.join(home, ".quiver"),
         "DISPLAY": DISPLAY,
-        # lavapipe (software Vulkan) for GPUI; the same three switches the old e2e box exported for WebKitGTK.
+        # lavapipe (software Vulkan) for GPUI and software rendering for WebKitGTK.
         "ZED_ALLOW_EMULATED_GPU": "1",
         "VK_ICD_FILENAMES": "/usr/share/vulkan/icd.d/lvp_icd.json",
         "WEBKIT_DISABLE_COMPOSITING_MODE": "1",

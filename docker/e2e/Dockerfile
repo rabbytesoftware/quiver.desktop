@@ -1,6 +1,6 @@
 # E2E verification box for the native (GPUI) app: a disposable Linux desktop (Xvfb + openbox + Mesa lavapipe
 # software Vulkan, with a VNC/noVNC view for humans), the Rust toolchain to build the app with its debug-only
-# e2e bridge, and Go to build quiver.core versions from source. No browser driver, no node/bun: the scenarios
+# e2e bridge, and Go to build quiver.core versions from source. No browser driver and no node: the scenarios
 # are Rust tests (`cargo test -p quiver-e2e --test scenarios`) that drive the app over its bridge.
 #
 # System libraries are those of docker/native/Dockerfile (the dev container that proved GPUI renders here);

@@ -12,7 +12,6 @@ import x11
 VARIANTS = {
     "native-release": {"dir": "/perf/native/release", "bridge": False},
     "native-bridge": {"dir": "/perf/native/bridge", "bridge": True},
-    "tauri": {"dir": "/perf/tauri", "bridge": False},
     # Builds from before the idle-repaint fix (Query::run), kept on the box that measured the fix for the before/after.
     "native-release-before": {"dir": "/perf/native-before/release", "bridge": False},
     "native-bridge-before": {"dir": "/perf/native-before/bridge", "bridge": True},

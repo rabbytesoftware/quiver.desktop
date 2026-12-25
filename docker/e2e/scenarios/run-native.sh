@@ -157,7 +157,6 @@ seed_arrow_apps() {
 }
 
 # --- the environment the tests read ------------------------------------------
-# The SAME names run-wdio.sh exported to the WebDriver specs.
 
 export QUIVER_E2E_APP_BINARY="$APP_DIR/quiverdesktop"
 export QUIVER_E2E_TMP="$SPEC_HOMES"

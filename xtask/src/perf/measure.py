@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Performance measurements of the Quiver Desktop apps inside the perf box (Xvfb + openbox + software rendering).
 
-  measure.py startup --variant native-release|native-bridge|tauri [--runs 5] [--idle 30] [--demo] [--out file.json]
+  measure.py startup --variant native-release|native-bridge [--runs 5] [--idle 30] [--demo] [--out file.json]
   measure.py scroll  --scenario sidebar|library|readme --count N [--steps 60] [--out file.json]
 
 Nothing here is a test: it is a measurement script, so it sleeps for fixed windows on purpose (settle time, the idle CPU window).

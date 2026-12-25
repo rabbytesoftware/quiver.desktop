@@ -65,7 +65,7 @@ pub fn check_dependency_direction() -> Result<()> {
                 ));
             }
             if *dep == "tauri" || dep.starts_with("tauri-") {
-                violations.push(format!("{name} depends on `{dep}` (Tauri is gone)"));
+                violations.push(format!("{name} depends on `{dep}` (the app is built on GPUI)"));
             }
             if let Some((_, allowed)) = ALLOWED_INTERNAL.iter().find(|(n, _)| *n == name) {
                 if dep.starts_with("quiver-") && !allowed.contains(dep) {
