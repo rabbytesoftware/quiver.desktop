@@ -1,20 +1,33 @@
-WORKING full round on 24bc59e6
-2026-12-25 23:06Z
+CHECKED 4036b3e2
+2026-12-25 23:12Z
 
 No open questions.
 
-## In work: J66 to J70 with Linux, the full round is running on 24bc59e6
+## CHECKED 4036b3e2: look-lists, look-settings, J66 to J70
 
-- look-lists 87abd8c1 (b7288e18, no conflict) and look-settings 8c637cb0 (cd07a014, conflicts in caption.rs, scroll_thumb.rs and decision-log.md) are joined.
-- Two tests that came with these branches are corrected in their expected values: a queue that was heard is known (`is_known`, look-lists), and the Inspect of an arrow whose address is three lines long. The second one fails on 8c637cb0 alone too: its last commit made the version's name longer.
-- J66: a test presses "Try again" on an arrow's page, the library and Discover, and each connects to the host again.
-- J67: the mark in the sidebar goes by the same function as the page (`identity_of`). Folder and place were right already; the test holds all three and the console, which belongs to the host and not to an arrow.
+- fmt, check-layout, check-deps, check-ids: ok. clippy of the workspace and of quiver-app with e2e-bridge: no warnings. Rust 1.101.0.
+- Tests of the workspace: 3427 passed, 0 failed, 48 ignored.
+- Windows: clippy of quiver-app with e2e-bridge and of quiver-platform, tests included, with stand-ins for the C and resource compilers; nothing linked. macOS: clippy of quiver-platform.
+- cargo deny, audit and machete end without an error; no exception was added.
+- **Not run: the E2E box.** It builds Core from the source of quiver.core, which isn't here. So the box has seen neither J69 on Linux nor `core/bootstrap.rs`.
+- **Not tried on a real system**: the page's dialogs in a real WebView2, anything of this on macOS.
+
+**The merges**
+- look-lists 87abd8c1 (b7288e18): no conflict.
+- look-settings 8c637cb0 (cd07a014): caption.rs keeps the captions of both sides. scroll_thumb.rs goes by `PointerGlide`, which already forgets a pointer that left the window, as look-settings wants. decision-log.md has both.
+- Two tests of these branches have new expected values. A queue that was heard is known (`is_known`, look-lists). The Inspect of an arrow with a long address measures three lines; that test fails on 8c637cb0 alone too, whose last commit made the version's name longer.
+
+**The points**
+- J66: a test presses "Try again" on an arrow's page, the library and Discover; each connects to the host again.
+- J67: the mark in the sidebar goes by the page's own function (`identity_of`). Folder and place were right already. One test holds the three and the open console, which belongs to the host and not to an arrow. Seen beside it and left: the way back to a page of the old version shows the last part of its address instead of the arrow's name (`grid_page/back_link.rs`).
 - J68: only a row of the library puts an arrow under "In your library".
-- J69, Windows (fc8da3f3): alert and confirm are task dialogs, prompt is a dialog of the system from a template, because a task dialog has no field. The name stands in the title bar. Built for windows-gnu and looked at under Wine: texts wrap, and what is typed comes back. Not tried in a real WebView2.
-- J69, Linux (24bc59e6): a GTK dialog, shown by the code of Quiver's own alerts. Tests with a real WebKitGTK page: alert, confirm, prompt, ten alerts in a row (three are shown), and a page whose window goes. **Not run in the E2E box**: it builds Core, whose source isn't here.
-- On both, `beforeunload` is accepted at once, as on macOS. The rules all three share are in `quiver-platform/src/page_dialogs`; macOS only had its imports and that one type changed.
-- J70: the reason takes two rows on the arrow's page, the room of the description it stands for, and is whole in its tooltip. The card in Downloads had two rows and the tooltip already; a test holds it.
-- On 24bc59e6 so far: deny, audit and machete green. A separate reader is at it.
+- J69, Windows: alert and confirm are task dialogs. A task dialog has no field, so prompt is a dialog of the system from a template. The name is in the title bar. Built for windows-gnu and looked at under Wine: texts wrap, what is typed comes back.
+- J69, Linux: a GTK dialog, shown by the code of Quiver's own alerts. Tests with a real WebKitGTK page: alert, confirm, prompt, ten alerts in a row (three are shown), a page whose window goes.
+- J69, both: `beforeunload` is accepted at once, as on macOS. What the three share is in `quiver-platform/src/page_dialogs`; on macOS only the imports and that one type changed.
+- J70: the reason takes two rows on the arrow's page, the room of the description, and is whole in its tooltip. The card in Downloads had both already; a test holds it.
+- A separate reader went over these commits and the settled conflicts. Mended: the build on macOS, a long word cut off in the Windows prompt, positions without names, a failure that wasn't logged. Left: `DialogTurns::take` changes and answers at once, like `DialogPace::allows` before it.
+
+**Next**: look-page, then cleanup, when LEAD.md names their last hashes. Seen so far: a28acdc4 and 4b7c4c04.
 
 ## STOPPED at f34af5ba
 
