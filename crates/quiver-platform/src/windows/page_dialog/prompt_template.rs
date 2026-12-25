@@ -39,8 +39,13 @@ impl PromptTemplate {
             [173, 45, 50, 14],
         );
         fill_a_double_word(&mut words);
-        let pairs = words.chunks_exact(2);
-        Self(pairs.map(|pair| double_word(pair[0], pair[1])).collect())
+        let (pairs, _) = words.as_chunks::<2>();
+        Self(
+            pairs
+                .iter()
+                .map(|[low, high]| double_word(*low, *high))
+                .collect(),
+        )
     }
 
     pub fn start(&self) -> *const DLGTEMPLATE {
