@@ -123,7 +123,7 @@ Zen Browser 1.24.3b. Quiver takes that working code with its tests instead of wr
   `crates/quiver-ui/src/theme_picker/` (the four Manual controls). Our own code goes in
   those folders only where it changes theirs (the Windows veil does), and code taken from them never leaves them.
 - **Kept close to its source.** The names and the split into files are Crowbar's, so a fix there can be carried here.
-- `deny.toml` already allowed MPL-2.0; the two crates now say `MIT AND MPL-2.0`.
+- `deny.toml` allows both. The workspace says `GPL-3.0-only` and the two crates `GPL-3.0-only AND MPL-2.0`.
 - `quiver-theme` is built optimised in the dev profile: it works through every pixel of a picture.
 
 ## 2026-12-23 — What is painted behind the window

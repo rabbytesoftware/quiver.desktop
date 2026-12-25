@@ -62,7 +62,7 @@ The crates below `quiver-ui` never depend on `gpui`; `cargo xtask check-deps` en
 
 ## License
 
-Quiver is licensed under the [GPL-3.0](LICENSE).
+Quiver is licensed under the [GPL-3.0](LICENSE). The theme code ported from Zen Browser, in [`crates/quiver-theme/src/gradient`](crates/quiver-theme/src/gradient) and [`crates/quiver-ui/src/theme_picker`](crates/quiver-ui/src/theme_picker), stays under the [Mozilla Public License 2.0](crates/quiver-theme/src/gradient/LICENSE).
 
 ---
 

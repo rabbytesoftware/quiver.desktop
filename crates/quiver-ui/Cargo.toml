@@ -3,7 +3,7 @@ name = "quiver-ui"
 description = "GPUI components in folders by subject, plus the gallery."
 version.workspace = true
 edition.workspace = true
-license = "MIT AND MPL-2.0"
+license = "GPL-3.0-only AND MPL-2.0"
 publish.workspace = true
 
 [lints]
