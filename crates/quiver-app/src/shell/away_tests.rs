@@ -3,8 +3,9 @@ use gpui::{Entity, Modifiers, ScrollDelta, ScrollWheelEvent, TestAppContext, Vis
 use quiver_state::domain::ConnectionStatus::{self, Disconnected, Ready, Starting};
 use quiver_state::settings::SettingsTab;
 
-use super::testing::{open, press};
+use super::testing::{open, open_with, press};
 use crate::model::{AppModel, Route};
+use crate::views::remote::testing::{app_with_lab, until};
 
 const DOWN: f32 = 300.0;
 
@@ -109,4 +110,23 @@ async fn the_page_without_a_core_leads_to_the_engine_and_back(cx: &mut TestAppCo
     cx.run_until_parked();
     press("library.back", cx);
     assert_eq!(route(cx), Route::Home);
+}
+
+#[gpui::test]
+async fn try_again_connects_to_the_host_again_from_every_page(cx: &mut TestAppContext) {
+    let (app, backend) = app_with_lab(cx).await;
+    let (app, cx) = open_with(app, cx);
+    let pages = [
+        (Route::arrow("github.com/a/b"), "arrow.error.retry"),
+        (Route::Library, "library.error.retry"),
+        (Route::Home, "home.error.retry"),
+    ];
+    for (before, (route, button)) in pages.into_iter().enumerate() {
+        go_to(route, &app, cx);
+        is(Disconnected, &app, cx);
+        press(button, cx);
+        until(&app, cx, |crossing| !crossing.is_under_way()).await;
+        let asked = backend.call_count("switch_connection local");
+        assert_eq!(asked, before + 1, "{button}");
+    }
 }
