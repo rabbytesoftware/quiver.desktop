@@ -183,3 +183,6 @@ d7c04b67 is right so far. `Skeleton::square()`: add it yourself in quiver-ui, th
 
 ## 03:38Z
 9a443f39 is right: Discover, Library, Search, Collections, Downloads, loading, dark and the narrow widths. The large card's gaps and heights come from the page branch. One thing left: Search at 800, "12 results" and the sort words under it touch; 8 px between the two lines when they wrap. Then the full round and `CHECKED <hash>`.
+
+## 03:44Z
+Seen on Windows: on narrow cards the title lies over the icon (Downloads at a window of 998, Search at 998 and 1202; a card about 190 wide, drawn, with icon, owner line and badge). Icon, title and owner never overlap, down to the narrowest card there is; the boards' smallest drawn card has the same order. Test the bounds at the narrowest width of every grid. With it the round and `CHECKED <hash>`.
