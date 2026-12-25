@@ -141,3 +141,6 @@ The script that takes the pictures is a tool for this work and doesn't go into t
 From a clean start on Windows, belongs to your placeholders and shelves on Discover:
 a) Seen once: Core had 8 and 6 arrows in its two shelves, and the open window still showed Discover without them 15 s later. Find why the page doesn't hear of it (the event of a refreshed home, a lost event while the connection was coming up, a read that answered 503 in the first seconds) and mend it with a test: a shelf that is filled later always appears by itself.
 b) A clean home answers /v0/home with 503 for the first seconds, then with shelves that have no `refreshed_at`: placeholders are right until each shelf is stamped, each shelf by itself. A shelf that comes back empty goes, without a jump of what is below it while someone looks at it.
+
+## 02:39Z
+Pictures: most demo arrows have no banner, so a card with a banner, a cover with a gradient, a light title on a picture can't be compared. For the pictures only, on your -pictures branch and never on the code branch, give the demo five or six arrows a banner and an icon: drawings of your own (a flat dark one, a light one, a busy one, one without its own icon), no product's logo. Name the files in STATUS, the other three use them too.
