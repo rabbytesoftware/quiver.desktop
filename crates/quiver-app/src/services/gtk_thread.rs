@@ -6,6 +6,7 @@ use gtk::glib::prelude::Cast as _;
 use gtk::prelude::GtkSettingsExt as _;
 use quiver_platform::Tone;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
+use tokio::sync::oneshot;
 
 pub type GtkJob = Box<dyn FnOnce() + Send>;
 
@@ -25,11 +26,17 @@ pub fn post(job: GtkJob) -> Result<(), String> {
 }
 
 pub fn after_what_was_queued(then: impl FnOnce() + 'static) {
-    let then = Cell::new(Some(then));
-    glib::idle_add_local_full(glib::Priority::DEFAULT, move || {
+    on_the_next_turn(move || {
         hear_the_x_server();
-        if let Some(then) = then.take() {
-            then();
+        then();
+    });
+}
+
+fn on_the_next_turn(work: impl FnOnce() + 'static) {
+    let work = Cell::new(Some(work));
+    glib::idle_add_local_full(glib::Priority::DEFAULT, move || {
+        if let Some(work) = work.take() {
+            work();
         }
         glib::ControlFlow::Break
     });
@@ -64,9 +71,18 @@ pub fn wear(tone: Tone) {
 
 async fn work_on(mut jobs: UnboundedReceiver<GtkJob>) {
     while let Some(job) = jobs.recv().await {
+        outside_of_this_future(job).await;
+    }
+}
+
+async fn outside_of_this_future(job: GtkJob) {
+    let (finished, is_finished) = oneshot::channel();
+    on_the_next_turn(move || {
         job();
         hear_the_x_server();
-    }
+        finished.send(()).ok();
+    });
+    is_finished.await.ok();
 }
 
 fn start() -> Result<UnboundedSender<GtkJob>, String> {
@@ -91,6 +107,24 @@ fn start() -> Result<UnboundedSender<GtkJob>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_job_may_turn_the_loop_itself_and_no_other_job_starts_meanwhile() {
+        let (said, mut heard) = unbounded_channel();
+        let next = said.clone();
+        post(Box::new(move || {
+            post(Box::new(move || next.send("next job").unwrap())).unwrap();
+            let context = glib::MainContext::default();
+            let in_a_future = said.clone();
+            context.spawn_local(async move { in_a_future.send("future").unwrap() });
+            while context.iteration(false) {}
+            said.send("job").unwrap();
+        }))
+        .unwrap();
+        for wanted in ["future", "job", "next job"] {
+            assert_eq!(heard.recv().await, Some(wanted));
+        }
+    }
 
     #[tokio::test]
     async fn what_was_queued_comes_first_and_work_of_a_lower_priority_is_not_waited_for() {
