@@ -22,17 +22,24 @@ fn item(
         tags: tags.iter().map(|t| (*t).into()).collect(),
         followed: true,
         arrow_count: count,
+        media: CollectionMedia::default(),
     }
 }
 
 fn game_servers() -> CollectionListItem {
-    item(
-        GAME_SERVERS,
-        "Game Servers",
-        "Everything needed to host a weekend with friends.",
-        &["gaming", "self-hosted"],
-        4,
-    )
+    CollectionListItem {
+        media: CollectionMedia {
+            icon: pictures::icon(),
+            banner: Some(pictures::banner()),
+        },
+        ..item(
+            GAME_SERVERS,
+            "Game Servers",
+            "Everything needed to host a weekend with friends.",
+            &["gaming", "self-hosted"],
+            4,
+        )
+    }
 }
 
 fn followed() -> Vec<CollectionListItem> {
@@ -106,10 +113,7 @@ pub fn seed_detail(
     let detail = CollectionDetail {
         url: Some(format!("https://{}", item.namespace)),
         maintainers: vec!["rabbyte".into()],
-        media: CollectionMedia {
-            icon: pictures::icon(),
-            banner: Some(pictures::banner()),
-        },
+        media: item.media.clone(),
         arrows,
         item,
     };

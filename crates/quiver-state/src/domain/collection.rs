@@ -23,6 +23,7 @@ pub struct CollectionListItem {
     pub tags: Vec<String>,
     pub followed: bool,
     pub arrow_count: usize,
+    pub media: CollectionMedia,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
