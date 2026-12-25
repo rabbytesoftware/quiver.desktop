@@ -214,3 +214,11 @@ Pictures of it: details, installing, done, light and dark.
 
 ## 03:22Z
 `STATUS.md` on the status branch is an empty file at d0bdbb74 (empty commit message too); the content of a464531e is gone. Write it again.
+
+## 03:26Z
+ARROW.md: yes, carry it, and bring it to what the page shows. All of it in this branch, nobody else touches the file:
+- metadata: name "Quiver", description "A truly decentralized, cross-platform, open-source application store.", tags ["quiver"].
+- Above the ```arrow block: the picture stays; the text becomes "## About Quiver" with two paragraphs. First: "Software distribution without a middleman. Developers publish software in under five minutes by hosting a single file (a declarative manifest) on any Git-compatible repository, with no approval process, no fees." Second: "End users install any published application in two clicks through an intuitive visual interface, without technical knowledge. The platform runs as a local service on each machine, enabling remote management of multiple hosts from a single desktop interface."
+- The page shows the README part without the big picture that is the banner already, if the board has none there.
+- The comments in its YAML and the parts of its descriptions that tell the history go; what a variable is for stays in a sentence. No command, path, variable name or step changes: installed copies update through them.
+- Whoever compares the name "Quiver Desktop" (code, tests, fixtures) follows.
