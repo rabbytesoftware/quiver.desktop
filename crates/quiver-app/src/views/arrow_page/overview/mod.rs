@@ -1,4 +1,6 @@
 mod readme;
+mod readme_list;
+mod readme_text;
 mod requirements;
 
 use gpui::prelude::*;

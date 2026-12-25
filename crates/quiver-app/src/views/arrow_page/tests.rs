@@ -1,4 +1,5 @@
 mod failed_read;
+mod readme;
 mod waiting_job;
 mod where_the_keyboard_goes;
 

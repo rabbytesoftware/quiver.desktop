@@ -33,6 +33,7 @@ use crate::model::AppModel;
 use crate::views::grid_page::{back_link, content_width, failed_read, page, placeholders};
 
 const SCREEN: &str = "arrow";
+const COLUMNS: &str = "arrow.columns";
 const HERO_ABOVE: f32 = 14.0;
 const COLUMNS_ABOVE: f32 = 34.0;
 const COLUMNS_GAP: f32 = 44.0;
@@ -105,7 +106,11 @@ impl ArrowPageView {
         let is_stacked = width <= STACKED_UNTIL;
         let overview = overview::overview(self, page, window, cx);
         let side = side_card::side_card(self, &page.side, cx);
-        let row = div().flex().mt(px(COLUMNS_ABOVE)).gap(px(COLUMNS_GAP));
+        let row = div()
+            .debug_selector(|| COLUMNS.into())
+            .flex()
+            .mt(px(COLUMNS_ABOVE))
+            .gap(px(COLUMNS_GAP));
         if is_stacked {
             return row
                 .flex_col()

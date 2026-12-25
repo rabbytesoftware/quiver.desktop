@@ -138,7 +138,7 @@ pub fn serve(
     }
 }
 
-async fn app_with(
+pub async fn app_with(
     saved: SavedSettings,
     rows: &[(&str, Option<&str>)],
     extra: Value,
