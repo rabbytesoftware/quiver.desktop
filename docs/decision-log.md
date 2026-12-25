@@ -1395,3 +1395,9 @@ them. The library on the disk isn't touched.
 A press on an element ends its tooltip, by the pointer or by Enter and Space, and the pointer has to leave the element
 before another one begins. Else a small move of the hand brings it back over what the press opened. A button that opens
 a panel of our own says so with `not_while_open`. The menus are the system's and take the pointer while they are open.
+
+## 2026-12-25 — A button held down no longer moves
+
+This takes back the entry of 2026-12-23. The board shrinks a pressed button together with its label. GPUI 0.2.2 can only
+move the plate behind the label, which looks like a different effect, so nothing shrinks. Hover glides in and out
+(`motion/pointer_glide.rs`), and a control that is disabled forgets where the pointer was.

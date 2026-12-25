@@ -32,6 +32,7 @@ fn framed(
 ) -> AnyElement {
     div()
         .relative()
+        .min_w_0()
         .child(control)
         .child(reported(field, kind))
         .into_any_element()

@@ -175,8 +175,8 @@ impl Render for RemovalDialog {
             .flex_col()
             .gap(px(BETWEEN_LINES))
             .text_color(cx.quiver().palette.muted_foreground)
-            .children(deletes)
-            .child(extensions);
+            .children(deletes.map(quiver_ui::words))
+            .child(quiver_ui::words(extensions));
         let app = self.app.clone();
         Dialog::new(REMOVAL_MODAL)
             .open(true)

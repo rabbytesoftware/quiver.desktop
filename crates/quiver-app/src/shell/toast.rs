@@ -62,6 +62,7 @@ mod tests {
     use super::*;
 
     const WINDOW: f32 = 320.0;
+    const HALF_A_LINE: Pixels = px(0.5);
 
     struct Host {
         message: SharedString,
@@ -103,7 +104,8 @@ mod tests {
         let short = at_rest("Brave is installed.", cx);
         let long = at_rest(&"Home Lab could not be reached. ".repeat(6), cx);
         let corner = point(px(WINDOW - Toast::MARGIN), px(WINDOW - Toast::MARGIN));
-        assert_eq!([short.bottom_right(), long.bottom_right()], [corner; 2]);
+        assert_eq!(short.bottom_right(), corner + point(px(0.0), HALF_A_LINE));
+        assert_eq!(long.bottom_right(), corner);
         assert_eq!(long.left(), px(Toast::MARGIN));
         assert!(short.left() > long.left(), "{short:?}");
         assert!(long.size.height > short.size.height * 2.0, "{long:?}");

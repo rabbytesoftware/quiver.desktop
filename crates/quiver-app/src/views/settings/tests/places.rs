@@ -3,7 +3,7 @@ use quiver_state::settings::{RemoteControl, SettingsTab};
 use quiver_state::theme::ThemeMode;
 
 use crate::model::{AppModel, Route};
-use crate::views::places::{OpenApp, Place, Rows, DESIGNED};
+use crate::views::open_app::{OpenApp, Place, Rows, DESIGNED};
 
 const COLUMN: [Place; 10] = [
     ("settings.search", [338.0, 96.0, 190.0, 30.0]),

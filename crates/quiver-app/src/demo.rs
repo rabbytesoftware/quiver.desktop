@@ -3,7 +3,6 @@ mod art;
 pub mod collections;
 mod condition;
 pub mod console;
-mod core_answer;
 pub mod downloads;
 mod extensions;
 mod library;
@@ -29,7 +28,6 @@ use quiver_state::library::placement::{Dragged, Landing};
 use quiver_state::library::tree::TreeNode;
 
 pub use self::condition::Condition;
-pub use self::core_answer::CoreAnswer;
 use self::library::{generated_count, DemoLibrary};
 pub use self::opening::Opening;
 pub use self::scenario::Scenario;
@@ -112,7 +110,8 @@ fn show_library(model: &AppModel) {
     let count = generated_count();
     let boards = DemoLibrary::of_the_boards().and(DemoLibrary::of_extensions());
     if count == 0 {
-        return show(model, &boards);
+        let own = settings::own_rows(settings::CoreAnswer::from_environment());
+        return show(model, &boards.and(DemoLibrary::at_rest(own)));
     }
     let generated = DemoLibrary::generated(count);
     show(model, &boards.without_spinners().and(generated));

@@ -102,6 +102,7 @@ impl RenderOnce for ScrollArea {
         let mut area = div()
             .relative()
             .size_full()
+            .min_w_0()
             .min_h_0()
             .debug_selector(move || selector)
             .child(over.watcher())

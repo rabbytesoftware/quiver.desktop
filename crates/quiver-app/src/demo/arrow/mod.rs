@@ -433,6 +433,7 @@ pub fn detail(entry: &ArrowEntry) -> ArrowDetail {
         Some("caddy") => arrows::caddy(entry),
         Some("grafana") => arrows::grafana(entry),
         Some("nats") => arrows::nats(entry),
+        Some("a-very-long-repository-name-for-one-arrow") => arrows::on_every_system(entry),
         _ => standard(entry),
     }
 }

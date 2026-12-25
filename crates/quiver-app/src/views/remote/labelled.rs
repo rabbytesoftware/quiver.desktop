@@ -3,7 +3,7 @@ use gpui::{div, px, App, Div, Entity, Focusable, Window};
 use quiver_ui::inspect::Kind;
 use quiver_ui::InputState;
 
-use crate::views::caption::caption;
+use crate::views::caption::field_caption;
 use crate::views::settings::rows::reported;
 
 const GAP: f32 = 4.0;
@@ -25,6 +25,6 @@ pub(super) fn labelled(
         .flex()
         .flex_col()
         .gap(px(GAP))
-        .child(caption(&label, cx))
+        .child(field_caption(&label, cx))
         .child(reported(control, id, Kind::Input, label, said))
 }

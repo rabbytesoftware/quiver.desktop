@@ -20,7 +20,7 @@ mod list_places;
 pub mod measured_banner;
 pub mod menus;
 #[cfg(test)]
-pub mod places;
+pub mod open_app;
 pub mod recommended;
 pub mod remote;
 pub mod removal;

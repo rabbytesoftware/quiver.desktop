@@ -139,6 +139,16 @@ pub(super) fn valheim(entry: &ArrowEntry) -> ArrowDetail {
         )],
     );
     d.netbridge = vec![port("game", PortProtocol::Udp, 2456, true)];
+    d.channels = vec![
+        ArrowChannel {
+            name: "stable".into(),
+            kind: ChannelKind::Ordered,
+            latest: "v0.218.15".into(),
+            count: Some(2),
+            members: Some(vec!["v0.218.15".into(), "v0.217.46".into()]),
+        },
+        moving("last_version_before_the_ashlands_with_crossplay_and_every_mod"),
+    ];
     d.variables = vec![
         variable(
             "WORLD_NAME",
@@ -269,4 +279,64 @@ pub(super) fn nats(entry: &ArrowEntry) -> ArrowDetail {
     d.active_run = Some(active("stop", None, &stop_steps(), &[Completed, Running]));
     d.dependents = vec!["github.com/rabbyte/minecraft@v1.21.4".into()];
     d
+}
+
+pub(super) fn on_every_system(entry: &ArrowEntry) -> ArrowDetail {
+    let systems = ["linux/amd64", "darwin/arm64", "windows/amd64"];
+    let targets = systems.map(|system| target(system, (2., 4., 10.), default_methods()));
+    let mut d = generic(entry, targets.into());
+    d.variables = long_variables();
+    d.channels = vec![moving("every-version-that-has-been-tested-on-all-systems")];
+    d.selector = d.channels[0].name.clone();
+    d.selector_kind = SelectorKind::Channel;
+    d.resolved_ref = d.channels[0].latest.clone();
+    d.dependencies = vec![ArrowDependency {
+        namespace:
+            "github.com/rabbyte/a-tool-that-unpacks-everything-this-one-arrow-ever-needs@stable"
+                .into(),
+        dep_type: DependencyType::Tool,
+    }];
+    d.dependents = vec![
+        "github.com/rabbyte/another-very-long-repository-name-that-needs-this-one@v1.0.0".into(),
+    ];
+    d
+}
+
+fn moving(name: &str) -> ArrowChannel {
+    ArrowChannel {
+        name: name.into(),
+        kind: ChannelKind::Pointer,
+        latest: format!("{name}-2026.12.23"),
+        count: None,
+        members: None,
+    }
+}
+
+fn long_variables() -> Vec<ArrowVariable> {
+    let mut channel = variable(
+        "RELEASE_CHANNEL",
+        "Which versions are offered, and how long each of them is kept after a newer one is out",
+        VariableType::Select,
+        Some("every version, also the ones that are built each night"),
+    );
+    channel.values = channel.default.clone().map(|only| vec![only]);
+    vec![
+        variable(
+            "FOLDER_FOR_EVERYTHING_THAT_IS_DOWNLOADED",
+            "The folder that takes every file this arrow downloads, unpacks or builds, on any of the systems it runs on",
+            VariableType::String,
+            Some("/srv/quiver/arrows/github.com/rabbyte/a-very-long-repository-name-for-one-arrow/downloads"),
+        ),
+        channel,
+        variable(
+            "SECONDS_BEFORE_A_REQUEST_IS_GIVEN_UP",
+            "How long a request waits for an answer before it is given up and asked again on the next mirror",
+            VariableType::Number,
+            Some("86400"),
+        ),
+        secret(
+            "ACCESS_TOKEN",
+            "Read with every request, and never written into a log, a manifest or anything else that others could see",
+        ),
+    ]
 }

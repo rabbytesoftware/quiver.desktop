@@ -11,6 +11,7 @@ use crate::style::palette::Palette;
 use crate::surfaces::edge::Edge;
 use crate::surfaces::tooltips::tip_place::TipPlace;
 use crate::surfaces::tooltips::tooltip_origin::tooltip_origin;
+use crate::text::words::words;
 
 const MAX_WIDTH: f32 = 260.0;
 const TEXT: f32 = 12.5;
@@ -54,7 +55,7 @@ fn popup(
         .font_weight(FontWeight::MEDIUM)
         .text_size(px(TEXT))
         .line_height(px(LINE))
-        .child(text)
+        .child(words(text))
 }
 
 fn placed(

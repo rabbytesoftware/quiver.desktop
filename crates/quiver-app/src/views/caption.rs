@@ -4,6 +4,7 @@ use quiver_ui::{ActiveQuiver, TrackedText};
 
 const TEXT: f32 = 10.0;
 const LINE: f32 = 13.0;
+const FIELD_LINE: f32 = 12.0;
 const TRACKING: f32 = 0.09 * TEXT;
 
 pub fn caption(
@@ -11,6 +12,13 @@ pub fn caption(
     cx: &App,
 ) -> TrackedText {
     caption_in_line(words, LINE, cx)
+}
+
+pub fn field_caption(
+    words: &str,
+    cx: &App,
+) -> TrackedText {
+    caption_in_line(words, FIELD_LINE, cx)
 }
 
 pub fn caption_in_line(

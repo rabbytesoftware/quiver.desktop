@@ -4,15 +4,16 @@ use std::sync::Arc;
 use crate::motion::moment::Moment;
 use crate::pictures::icon_name::IconName;
 use gpui::{
-    canvas, div, point, px, BoxShadow, Context, Div, IntoElement, ParentElement, RenderImage,
-    SharedString, Stateful, Styled, Window,
+    canvas, div, px, Context, Div, IntoElement, ParentElement, RenderImage, SharedString, Stateful,
+    Styled, Window,
 };
 use quiver_theme::gradient::{pages, Preset};
 
+use crate::style::elevation;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::Pressable;
 use crate::theme_picker::controls::picker_button::PickerButton;
-use crate::theme_picker::look::{color_of, Look, CARET_SIDE, FIELD_SIDE, SWATCH_SHADOW};
+use crate::theme_picker::look::{color_of, Look, CARET_SIDE, FIELD_SIDE};
 use crate::theme_picker::picker::ThemePicker;
 use crate::theme_picker::raster::blit;
 use crate::theme_picker::swatch_page::page_turn::PageTurn;
@@ -20,7 +21,6 @@ use crate::theme_picker::swatch_page::page_turn::PageTurn;
 const SWATCH: f32 = 26.0;
 const PAGE_MARGIN: f32 = 10.0;
 const RING_INSIDE: f32 = -1.0;
-const HAIRLINE: f32 = 0.5;
 const SHADOW_ROOM: f32 = 2.0;
 const PAGE_WIDTH: f32 = FIELD_SIDE - 2.0 * (CARET_SIDE + PAGE_MARGIN);
 
@@ -122,20 +122,11 @@ fn swatch(
         .element(window, cx)
         .size(px(SWATCH))
         .rounded_full()
-        .shadow(vec![hairline(look)]);
+        .shadow(elevation::swatch());
     let face = flat
         .into_iter()
         .fold(face, |face, &color| face.bg(color_of(color)));
     face.children(art.map(glows))
-}
-
-fn hairline(look: &Look) -> BoxShadow {
-    BoxShadow {
-        color: look.tone(SWATCH_SHADOW).into(),
-        offset: point(px(0.0), px(0.0)),
-        blur_radius: px(1.0),
-        spread_radius: px(HAIRLINE),
-    }
 }
 
 fn glows(image: Arc<RenderImage>) -> impl IntoElement {

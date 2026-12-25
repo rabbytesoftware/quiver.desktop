@@ -5,6 +5,8 @@ use gpui::{px, App, ClickEvent, Div, SharedString, Stateful, Window};
 use quiver_theme::Radius;
 
 use crate::inspect::{probe, Kind};
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::focus_ring::FocusRing;
@@ -90,19 +92,21 @@ impl RenderOnce for PickerButton {
     ) -> impl IntoElement {
         let look = Look::of(cx);
         let is_ready = self.state == ButtonState::Ready;
+        let id = self.selector.into();
+        let over = is_ready.then(|| PointerGlide::over(&id, Pace::CONTROL_HOVER, window, cx));
         let pressable = Pressable {
-            id: self.selector.into(),
+            id,
             enabled: is_ready,
             ring: FocusRing::around(look.palette().tint, Radius::POPOVER, 0.0),
             on_click: self.press.clone(),
         };
         let button = pressable.element(window, cx).occlude();
         let button = self.dressed(button, &look);
-        if !is_ready {
+        let Some(over) = over else {
             return button.opacity(DISABLED_OPACITY).cursor_not_allowed();
-        }
-        let hover = look.tone(HOVER_FILL);
-        button.hover(move |style| style.bg(hover))
+        };
+        let wash = over.wash(look.tone(HOVER_FILL).into());
+        button.bg(wash).child(over.watcher())
     }
 }
 

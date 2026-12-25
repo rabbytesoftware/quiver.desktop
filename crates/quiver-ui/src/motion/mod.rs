@@ -1,5 +1,5 @@
 pub(crate) mod cubic_bezier;
-mod eased_color;
+pub(crate) mod eased_color;
 pub(crate) mod easing;
 pub(crate) mod flights;
 pub(crate) mod glide;

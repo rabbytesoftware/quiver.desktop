@@ -8,6 +8,7 @@ use crate::fields::input_look::InputLook;
 use crate::fields::one_line::one_line;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::palette::Palette;
+use crate::text::words::words;
 
 const SLOT: f32 = 32.0;
 const GAP: f32 = 8.0;
@@ -52,7 +53,7 @@ impl CodeField {
                 slots.push(dash(&palette));
             }
             let slot = slot(next == Some(at), &palette);
-            slots.push(slot.children(digits.get(at).map(char::to_string)));
+            slots.push(slot.children(digits.get(at).map(|digit| words(digit.to_string()))));
         }
         slots
     }
