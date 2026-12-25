@@ -37,6 +37,7 @@ const TITLE_TRACKING: f32 = -0.045;
 const TITLE_ICON: f32 = 1.05;
 const TITLE_ICON_RADIUS: f32 = 0.2;
 const TITLE_ICON_GAP: f32 = 0.3;
+const TITLE_ICON_BELOW: f32 = 0.06;
 const DESCRIPTION_LINE: f32 = 1.45;
 const DESCRIPTION_LINES: usize = 2;
 const DESCRIPTION_WIDTH: f32 = 400.0;
@@ -174,6 +175,7 @@ impl LargeCard {
             .flex()
             .items_center()
             .gap(px(TITLE_ICON_GAP * size))
+            .when(icon.is_some(), |row| row.pb(px(TITLE_ICON_BELOW * size)))
             .children(icon)
             .child(marked(&self.id, "name").child(name))
     }

@@ -30,6 +30,7 @@ pub(super) fn network(
         .collect();
     let label = tr.t(text::NETWORK);
     let shown = section_of_rows(text::NETWORK, tr, cx)
+        .debug_selector(|| NETWORK.into())
         .relative()
         .children(rows)
         .child(probe(NETWORK, Kind::Text, label, true, spoken.join(", ")));

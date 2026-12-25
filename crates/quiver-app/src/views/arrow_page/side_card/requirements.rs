@@ -35,6 +35,7 @@ pub(super) fn requirements(
         .collect();
     let label = tr.t(text::REQUIREMENTS);
     let shown = section_of_rows(text::REQUIREMENTS, tr, cx)
+        .debug_selector(|| REQUIREMENTS.into())
         .relative()
         .children(rows)
         .child(probe(

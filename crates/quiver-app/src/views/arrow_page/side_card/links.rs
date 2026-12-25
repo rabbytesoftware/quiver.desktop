@@ -7,7 +7,9 @@ use quiver_ui::{ActiveQuiver, WordButton};
 
 use super::section;
 
+const LINKS: &str = "arrow.links";
 const LINK_TEXT: f32 = 12.0;
+const ABOVE: f32 = 2.0;
 const BETWEEN: f32 = 6.0;
 const UNDERLINE: f32 = 1.0;
 
@@ -43,7 +45,11 @@ pub(super) fn links(
         .flex()
         .flex_col()
         .items_start()
+        .pt(px(ABOVE))
         .gap(px(BETWEEN))
         .children(links);
-    Some(section(text::LINKS, tr, cx).child(column))
+    let shown = section(text::LINKS, tr, cx)
+        .debug_selector(|| LINKS.into())
+        .child(column);
+    Some(shown)
 }
