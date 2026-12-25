@@ -200,3 +200,10 @@ Push what you have by now, even unfinished, with pictures of the arrow page (lig
 At 94ed4dbc, two things from the merge of cca4a071:
 - crates/quiver-app/src/demo/ now has 16 `.rs` files; the limit is 15 (cca4a071 has 15). Group some of them.
 - demo/art.rs from the merged branch is gone and demo/pictures.rs stands in its place, with another meaning for QUIVER_DEMO_PICTURES: there the address serves `icon.png` and `banner.png`, worn by every row, collection and result that has a banner; here it serves `<slug>-*.svg` for four slugs only, so the merged part's way no longer works. Keep that behaviour (both in one file is fine).
+
+## 03:26Z
+8e0f34da reads well. Your points:
+- Code in a line: do it now, it is in nearly every README. JetBrains Mono 12 on `soft_strong`, padding 1/4, in an own element for the text of a paragraph that lays out pieces of different font and size on one baseline, wraps between and inside them, and keeps selecting and copying across them as it is now. Links in it stay links.
+- Blender flat: right. The stacked card with two lines of description, 506: right. 14 below in the strip, Inspect 88, Settings 114, the numbers in Downloads, no link with three or fewer: right.
+- demo/ holds 16 files, 15 are allowed. The shell branch gives demo pictures as SVG of its own; keep yours with real pictures on the pictures branch only.
+- Now the pictures, before anything else: arrow page idle, running, installing, updating, with extensions, unresolved, panel open, step preview open, README with lists, code and a table, collection, Downloads; light and dark in the automatic theme at 1384, the first three also at 1000 and 800.
