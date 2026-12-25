@@ -245,3 +245,7 @@ The state with J43 to J47 is the next one for the pull request: the usual checks
 ## 00:59Z
 - Your question about core_options.rs: yes, J46 says so already, the two rows and their four texts go.
 - J48. No badge lies over the icon of its card, or is cut at the card's edge. On a card a job that waits for an app to close has one short word, the one a waiting job has on a card anyway; the whole sentence with the name stands on the arrow's page and in Downloads, where it fits. Then look at every other badge of a card at the smallest size of a card: its words don't reach the icon, whatever the state. A test on the painted bounds for each badge that has words, and pictures of the library at 1200 and 800.
+
+## 01:16Z
+At 082185ea, a queued job that waits for an app (not the current one) has its sentence under its card: views/downloads/parts/queue.rs:119 → parts/job_tile.rs:37 `.caption(facts)`. That caption is `TrackedText::max_lines(2)` (quiver-ui/src/tiles/tile_caption.rs), which cuts at the end, so with a long app name " to close" is lost, and there is no tooltip. page_tests.rs checks only the string.
+Right: there too the name is cut and " to close" stays (as on the arrow's page and in the current job's bar), with a test on what is painted for a long name.
