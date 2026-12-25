@@ -22,13 +22,7 @@ pub fn space_of(
     let server = Asked {
         connection: &connection,
     };
-    let areas = server.numbers(screen.root, "_NET_WORKAREA")?;
-    let desktop = server.numbers(screen.root, "_NET_CURRENT_DESKTOP")?;
-    let desktop = desktop.first().copied().unwrap_or_default();
-    Ok(Space {
-        work_area: area_of(&areas, desktop, scale),
-        around: widest(&server.frames_of_others(screen.root)?, scale),
-    })
+    server.space_told_on(screen.root, scale)
 }
 
 struct Asked<'a> {
@@ -36,6 +30,20 @@ struct Asked<'a> {
 }
 
 impl Asked<'_> {
+    fn space_told_on(
+        &self,
+        root: Window,
+        scale: f64,
+    ) -> Result<Space> {
+        let areas = self.numbers(root, "_NET_WORKAREA")?;
+        let desktop = self.numbers(root, "_NET_CURRENT_DESKTOP")?;
+        let desktop = desktop.first().copied().unwrap_or_default();
+        Ok(Space {
+            work_area: area_of(&areas, desktop, scale),
+            around: widest(&self.frames_of_others(root)?, scale),
+        })
+    }
+
     fn numbers(
         &self,
         window: Window,
@@ -112,30 +120,59 @@ mod tests {
     use x11rb::wrapper::ConnectionExt as _;
 
     use super::*;
+    use crate::linux::testing::open_window;
 
-    #[test]
-    fn what_the_window_manager_says_of_the_screen_is_read() {
-        let (connection, screen) = RustConnection::connect(None).unwrap();
-        let screen = &connection.setup().roots[screen];
-        let named = connection.intern_atom(false, b"_NET_WORKAREA").unwrap();
+    fn write(
+        connection: &RustConnection,
+        window: Window,
+        property: &str,
+        numbers: &[u32],
+    ) {
+        let named = connection.intern_atom(false, property.as_bytes()).unwrap();
         let property = named.reply().unwrap().atom;
         let (replace, kind) = (PropMode::REPLACE, AtomEnum::CARDINAL);
-        let set =
-            connection.change_property32(replace, screen.root, property, kind, &[0, 20, 600, 400]);
-        set.unwrap().check().unwrap();
-        let whole = Frame {
-            x: 0.0,
-            y: 0.0,
-            width: f64::from(screen.width_in_pixels) / 2.0,
-            height: f64::from(screen.height_in_pixels) / 2.0,
+        let written = connection.change_property32(replace, window, property, kind, numbers);
+        written.unwrap().check().unwrap();
+    }
+
+    #[test]
+    fn what_the_window_manager_says_is_read_from_the_window_it_says_it_on() {
+        let (connection, screen) = RustConnection::connect(None).unwrap();
+        let root = connection.setup().roots[screen].root;
+        let desktop = open_window(&connection, root);
+        let shown = open_window(&connection, desktop);
+        let server = Asked {
+            connection: &connection,
         };
-        let wanted = Frame {
-            x: 0.0,
-            y: 10.0,
-            width: 300.0,
-            height: 200.0,
+        let nothing_said = server.space_told_on(desktop, 2.0).unwrap();
+        assert_eq!(nothing_said, Space::default());
+
+        write(&connection, shown, "_NET_FRAME_EXTENTS", &[2, 2, 40, 10]);
+        for (property, numbers) in [
+            (
+                "_NET_WORKAREA",
+                [0, 0, 600, 440, 0, 20, 600, 400].as_slice(),
+            ),
+            ("_NET_CURRENT_DESKTOP", &[1]),
+            ("_NET_CLIENT_LIST", &[shown]),
+        ] {
+            write(&connection, desktop, property, numbers);
+        }
+        let wanted = Space {
+            work_area: Some(Frame {
+                x: 0.0,
+                y: 10.0,
+                width: 300.0,
+                height: 200.0,
+            }),
+            around: Edges {
+                left: 1.0,
+                top: 20.0,
+                right: 1.0,
+                bottom: 5.0,
+            },
         };
-        assert_eq!(space_of(0, whole).unwrap().work_area, Some(wanted));
+        assert_eq!(server.space_told_on(desktop, 2.0).unwrap(), wanted);
     }
 
     #[test]
