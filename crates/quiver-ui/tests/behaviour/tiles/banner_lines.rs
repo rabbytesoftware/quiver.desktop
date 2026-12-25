@@ -103,7 +103,14 @@ fn every_line_of_a_banner_stands_where_it_is_designed(cx: &mut TestAppContext) {
         address,
         ..PAGE
     };
+    let stacked = Shown {
+        width: 618.0,
+        address: ONE_LINE,
+        description: ONE_LINE,
+        ..PAGE
+    };
     for (shown, expected) in [
+        (stacked, vec![("card", 0.0, 484.9)]),
         (
             PAGE,
             vec![
