@@ -60,7 +60,13 @@ mod tests {
     #[test]
     fn a_colour_goes_straight_to_the_other_one() {
         let grey = between(black(), white(), 0.5);
-        assert!(is_near(grey, rgb(0x0080_8080)), "{grey:?}");
+        let wanted = Rgba {
+            r: 0.5,
+            g: 0.5,
+            b: 0.5,
+            a: 1.0,
+        };
+        assert!(is_near(grey, wanted), "{grey:?}");
         assert_eq!(between(black(), white(), 0.0), black());
         assert_eq!(between(black(), white(), 1.0), white());
     }

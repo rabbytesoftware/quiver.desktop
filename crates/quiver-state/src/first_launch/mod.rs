@@ -234,6 +234,8 @@ mod tests {
             TileInput {
                 description:
                     "A truly decentralized, cross-platform, open-source application store.".into(),
+                banner: Some(QUIVER_BANNER.into()),
+                icon: Some(QUIVER_ICON.into()),
                 ..TileInput::arrow("github.com/rabbytesoftware/quiver.desktop", "Quiver")
             }
         );
