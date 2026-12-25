@@ -1,7 +1,27 @@
-WORKING joined look-shell 368ba157; f34af5ba is ready to be read
+STOPPED f34af5ba
 2026-12-25 03:50Z
 
 
+
+
+## STOPPED at f34af5ba
+
+**Done, committed and pushed**
+- J52 to J62, with a full round on 4b361fbf.
+- look-shell 99f7732e joined in 368ba157, with a full round but `cargo deny` and `cargo audit`.
+- J63 and J64 in f34af5ba: 3385 passed, 0 failed, 48 ignored; fmt, clippy, layout, deps, ids and Windows with stand-ins green. Not run on it: deny, audit, machete, clippy with e2e-bridge on Linux, macOS quiver-platform.
+
+**Half done**: nothing. There is no work that isn't in a commit.
+
+**Not begun**
+- J66, except that "Try again" on the disconnected page already goes the way of the sidebar's Retry (`AppModel::retry_host`), from the one place of J64. No test presses it.
+- J67, J68, J69, J70.
+- The merges of look-lists effbe1f2, look-page d4654144 and look-settings, and the full round after them.
+
+**Untested**
+- The E2E box, with `core/bootstrap.rs` and the new ARROW.md, and an old self-installed Core beside a newer bundled one (J52). It needs the source of Core.
+- On real Windows: Alt+Space (J55), J63, J64 and what look-shell brought for Windows. On real macOS: everything since the join began.
+- No separate reader has seen J52 to J64 and the merge of look-shell but the lead, who read up to f35a93f7.
 
 ## look-shell 99f7732e joined (368ba157), J63 and J64 (f34af5ba)
 
