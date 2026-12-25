@@ -13,11 +13,11 @@ const PICTURE: &str = "![";
 const LONGEST: usize = 4096;
 
 pub(super) fn pieces_with_code(source: &str) -> Option<Vec<InlinePiece>> {
-    let source = source.trim();
-    if source.contains(['\n', '\r']) || source.contains(PICTURE) || source.len() > LONGEST {
+    let has_control = source.contains(char::is_control);
+    if has_control || source.contains(PICTURE) || source.len() > LONGEST {
         return None;
     }
-    let pieces = reading::read(source, &InlineStyle::default())?;
+    let pieces = reading::read(source.trim(), &InlineStyle::default())?;
     let has_code = pieces.iter().any(|piece| piece.style.is_code);
     has_code.then_some(pieces)
 }

@@ -61,6 +61,8 @@ fn what_is_not_read_here_is_left_to_the_markdown_element() {
         "`x` ~~a~~",
         r"`x` \*a",
         "`x`\ny",
+        "\t`x`",
+        "[a](b\tc) `x`",
         "one ` alone ``x``",
         "2 * 3 `x`",
         "`x` (*nix) and (*BSD)",
