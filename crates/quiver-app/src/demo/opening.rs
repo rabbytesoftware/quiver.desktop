@@ -20,7 +20,7 @@ const FAILURE: &str = "Home Lab could not be reached.";
 const UNREADABLE: &str = "Quiver couldn't read what it saved, and began anew.";
 const EXTENSIONS: [&str; 2] = ["Pixelmon Assets", "World Edit"];
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum Opening {
     Consent(String),
     Removal(String),

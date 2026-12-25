@@ -261,4 +261,6 @@ home. On Linux without a display run it under `xvfb-run -a` with `ZED_ALLOW_EMUL
 | `QUIVER_DEMO_HOSTS` | any value: remote control is on, with a second host |
 | `QUIVER_DEMO_EXTENSIONS` | any value: the library has the extensions of Minecraft Server |
 | `QUIVER_DEMO_PICTURES` | An address that serves `icon.png` and `banner.png`: Minecraft Server wears them |
+| `QUIVER_DEMO_CORE` | What Settings read of Quiver Core: `current` or `outdated` (Quiver's own two arrows are installed, without or with an update), `changed`, `failed`, `waiting` |
+| `QUIVER_DEMO_OPEN` | `consent:<namespace>`, `removal:<namespace>`, `window:<namespace>` (the arrow's own window), `toast`, `toast-failed`, `toast-pinned`: what is open at the start |
 | `QUIVER_DEMO_CONSOLE` | any value: the console is open |

@@ -1,4 +1,4 @@
-use quiver_state::domain::{ArrowDetail, ArrowEntry, AvailableVersion};
+use quiver_state::domain::{ArrowDetail, ArrowEntry, AvailableVersion, LOCAL_CONNECTION_ID};
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::settings::QuiverPart;
 
@@ -21,7 +21,7 @@ fn record(part: QuiverPart) -> ArrowCatalogRecord {
         QuiverPart::Core => "Quiver Core",
     };
     ArrowCatalogRecord {
-        connection_id: "local".into(),
+        connection_id: LOCAL_CONNECTION_ID.into(),
         namespace: part.namespace().into(),
         name: name.into(),
         version: INSTALLED.into(),

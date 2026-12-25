@@ -1,6 +1,6 @@
 use gpui::Context;
 use quiver_state::arrow_details::invoke::ActionFailure;
-use quiver_state::domain::{ArrowDetail, ConnectionStatus};
+use quiver_state::domain::{ArrowDetail, ArrowEntry, ConnectionStatus};
 use quiver_state::extensions::version_shown;
 use quiver_state::i18n::en::{screens, settings as keys};
 use quiver_state::i18n::{Params, Translator};
@@ -52,19 +52,30 @@ impl CoreSettings {
         let Some(entry) = &card.entry else {
             return self.tell_nothing_found(part, cx);
         };
-        let (namespace, number) = (entry.namespace.clone(), card.reads.begin());
-        let of_the_demo = read_own(entry, CoreAnswer::from_environment());
-        if let Some(detail) = of_the_demo.filter(|_| self.app.read(cx).demo) {
+        let entry = entry.clone();
+        let number = card.reads.begin();
+        if let Some(detail) = self.of_the_demo(&entry, cx) {
             let ahead = detail.available.clone().map(Release::from);
             self.row_answered(part, number, Ok(detail), cx);
             return self.updates.card_mut(part).checked(Ok(ahead));
         }
         let api = self.app.read(cx).services.api.clone();
         self.ask(
-            async move { fetch_arrow_detail(api.as_ref(), &namespace).await },
+            async move { fetch_arrow_detail(api.as_ref(), &entry.namespace).await },
             move |settings, detail, cx| settings.row_answered(part, number, detail, cx),
             cx,
         );
+    }
+
+    fn of_the_demo(
+        &self,
+        entry: &ArrowEntry,
+        cx: &Context<Self>,
+    ) -> Option<ArrowDetail> {
+        if !self.app.read(cx).demo {
+            return None;
+        }
+        read_own(entry, CoreAnswer::from_environment())
     }
 
     pub(super) fn row_answered(

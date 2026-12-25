@@ -6,7 +6,7 @@ use super::config;
 const CORE_ANSWER: &str = "QUIVER_DEMO_CORE";
 const NO_ANSWER: &str = "Quiver Core didn't answer in time";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy)]
 pub enum CoreAnswer {
     Usual,
     Current,
