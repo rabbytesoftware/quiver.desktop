@@ -130,3 +130,6 @@ Colours for hue 275, light: `foreground` oklch(0.2 0.0237 275), `muted_foregroun
 - Entry 12 has its cause: taffy 0.9.0 (src/compute/flexbox.rs, where auto margins on the main axis are resolved) leaves `gap` out as soon as one child has an auto margin and there is room left. In `quiver-ui/src/tiles/large/art_header.rs:134` and `quiver-app/src/views/remote/connection_row.rs:147`: never `gap` beside an auto margin, but margins on the children. Both files are yours. Look for the same pair in every other file of your area.
 - `choices/tabs.rs`: the count beside a tab's word stands on the word's baseline. `choices/chip.rs`: the icon is 12.
 - `outline()` also draws the 2px ring of the drop place in Downloads and the edge of the side panel of an arrow's page; the new line serves all of them.
+
+## 02:35Z
+The script that takes the pictures is a tool for this work and doesn't go into the pull request: it lives on your -pictures branch, not on the code branch (this replaces what was said before). If it is in a commit of the code branch already, take it out with a new commit. States added to the demo data stay in the code, under all rules. Where the script waits for the app, let the bridge say when it is ready (wait.signal, a tree that no longer changes), not a fixed time.
