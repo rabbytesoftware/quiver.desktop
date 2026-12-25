@@ -1,9 +1,19 @@
-WORKING the round on 87abd8c1: narrow cards and Downloads before its queue
-2026-12-25T03:49:10Z
+STOPPED 87abd8c1
+2026-12-25T03:51:06Z
 
-## Open questions
+Everything is committed and pushed. Two commits lie on top of effbe1f2, the last one that passed the whole check:
 
-- Downloads says "No downloads" while the queue hasn't been read yet (`crates/quiver-app/src/views/downloads/parts/empty.rs`). The list doesn't name it. I'd show nothing there until the queue is known.
+- `8251dcf0`, 03:44Z, narrow cards: written and tested on its own. Icon, name and owner never overlap at any width. First the gap gives way (7 to 2), then the title shrinks (24 to 16), then the drawn icon goes, then the owner line; a card of 190 keeps all three with a gap of 6. Under the pointer the address has one row where two don't fit. `quiver-ui/src/tiles/art/foot_fit.rs` decides it. Tests: every width from 0 to 399, four widths of a card at rest and under the pointer, eight grids at windows of 800, 842, 998 and 1202.
+- `87abd8c1`, 03:45Z, Downloads says "No downloads" only once the queue is known: written, with a test.
+
+## Checks on 87abd8c1
+
+- fmt, clippy over the workspace, check-layout, check-deps, check-ids: clean.
+- Tests of what the two commits touch passed (downloads, places, cards).
+- NOT done: the whole workspace's tests were ended before they finished, and no picture was taken of either commit. Nobody has looked at a narrow card enlarged since the change. The steps at which a narrow card gives something up are mine, the list has no values for them.
+- During a flight to a card narrower than about 166 the drawn icon is still painted and goes when it lands.
+
+Nothing is half written.
 
 ## For page
 
@@ -14,7 +24,7 @@ WORKING the round on 87abd8c1: narrow cards and Downloads before its queue
 
 - `Skeleton::square()` is here, as asked at 03:18Z; the arrow page's banner uses it. `hero` of `views/arrow_page/skeleton.rs` is used by Discover and a collection too, only its visibility changed.
 
-## Checks, all on effbe1f2
+## The last whole check, on effbe1f2
 
 - `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`: clean.
 - `cargo test --workspace --no-fail-fast`: 3359 passed, 0 failed, 48 ignored.
