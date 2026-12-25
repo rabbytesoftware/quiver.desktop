@@ -12,17 +12,22 @@ use crate::fields::one_line::one_line;
 use crate::fields::path_part::PathPart;
 use crate::fields::shown_in_focus::shown_in_focus;
 use crate::inspect::{probe, Kind};
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::ids::child_id;
 use crate::style::palette::Palette;
+use crate::text::cut_text::CutText;
 
 const HEIGHT: f32 = 34.0;
 const NO_BORDER: f32 = 0.0;
 const LEFT: f32 = 10.0;
 const RIGHT: f32 = 5.0;
 const GAP: f32 = 8.0;
+const WORDS_PADDING: f32 = 2.0;
+const PAGE_HINT_OPACITY: f32 = 0.9;
 const TEXT: f32 = 13.0;
 const PAGE_HEIGHT: f32 = 30.0;
 const PAGE_CORNER: f32 = 9.0;
@@ -143,6 +148,8 @@ impl SearchInput {
     fn clear_button(
         &self,
         palette: &Palette,
+        window: &mut Window,
+        cx: &mut App,
     ) -> Stateful<Div> {
         let clear = self.clears();
         let (wash, ink) = (
@@ -150,6 +157,7 @@ impl SearchInput {
             palette.sidebar_foreground,
         );
         let id = child_id(&self.id, "clear");
+        let over = PointerGlide::over(&id, Pace::ROW_HOVER, window, cx);
         let selector = id.to_string();
         div()
             .id(id)
@@ -158,9 +166,10 @@ impl SearchInput {
             .flex_none()
             .p(px(CLEAR_PADDING))
             .rounded(px(Radius::ROW))
-            .text_color(palette.sidebar_muted_foreground)
+            .text_color(over.color(palette.sidebar_muted_foreground, ink))
+            .bg(over.wash(wash))
             .cursor_pointer()
-            .hover(move |style| style.bg(wash).text_color(ink))
+            .child(over.watcher())
             .on_click(move |_, window, cx| clear(window, cx))
             .child(Icon::new(IconName::X).size(CLEAR_ICON))
             .children(
@@ -183,7 +192,7 @@ impl RenderOnce for SearchInput {
         let value = state.value();
         let is_focused = state.focus_handle(cx).is_focused(window);
         let is_bare = value.is_empty() && self.path.is_empty();
-        let clear = (!is_bare).then(|| self.clear_button(&palette));
+        let clear = (!is_bare).then(|| self.clear_button(&palette, window, cx));
         let (edited, leave) = (self.state.clone(), self.on_backspace_when_empty);
         let field_probe = self
             .field_probe
@@ -197,8 +206,12 @@ impl RenderOnce for SearchInput {
             true => (palette.foreground, palette.muted_foreground),
             false => (palette.sidebar_foreground, palette.sidebar_muted_foreground),
         };
+        let hint_opacity = match self.is_on_page && value.is_empty() {
+            true => PAGE_HINT_OPACITY,
+            false => 1.0,
+        };
         let hint = self.still_hint.map(|hint| {
-            let hint = div().text_color(quiet).child(hint);
+            let hint = div().text_color(quiet).child(CutText::new(hint));
             hint.into_any_element()
         });
         let editor = Editor::new(&self.state)
@@ -234,7 +247,14 @@ impl RenderOnce for SearchInput {
             .font_weight(FontWeight::MEDIUM)
             .child(Icon::new(IconName::MagnifyingGlass).size(icon).color(quiet))
             .children(self.path)
-            .child(div().flex_1().min_w_0().child(words))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .px(px(WORDS_PADDING))
+                    .opacity(hint_opacity)
+                    .child(words),
+            )
             .children(clear)
             .children(shown)
             .children(field_probe)

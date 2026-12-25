@@ -15,8 +15,6 @@ const DOT_BOTTOM: f32 = -1.0;
 pub struct HostIcon {
     icon: IconName,
     status: HostStatus,
-    size: f32,
-    dot: f32,
 }
 
 impl HostIcon {
@@ -24,22 +22,7 @@ impl HostIcon {
         icon: IconName,
         status: HostStatus,
     ) -> Self {
-        Self {
-            icon,
-            status,
-            size: SIZE,
-            dot: DOT,
-        }
-    }
-
-    pub(crate) fn sized(
-        mut self,
-        size: f32,
-        dot: f32,
-    ) -> Self {
-        self.size = size;
-        self.dot = dot;
-        self
+        Self { icon, status }
     }
 }
 
@@ -53,14 +36,14 @@ impl RenderOnce for HostIcon {
             .absolute()
             .right(px(DOT_RIGHT))
             .bottom(px(DOT_BOTTOM))
-            .size(px(self.dot))
+            .size(px(DOT))
             .rounded_full()
             .bg(self.status.color(&cx.quiver().palette));
         div()
             .relative()
             .flex_none()
-            .size(px(self.size))
-            .child(Icon::new(self.icon).size(self.size))
+            .size(px(SIZE))
+            .child(Icon::new(self.icon).size(SIZE))
             .child(dot)
     }
 }

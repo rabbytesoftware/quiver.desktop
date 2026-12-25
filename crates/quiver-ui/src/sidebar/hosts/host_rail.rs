@@ -9,6 +9,7 @@ use quiver_theme::gradient::SidebarSide;
 
 use crate::pictures::icon_name::IconName;
 use crate::sidebar::foot::foot_button::FootButton;
+use crate::sidebar::frame::frame_sides::from_side;
 use crate::sidebar::hosts::host_tab::HostTab;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::ids::child_id;
@@ -17,13 +18,15 @@ use crate::style::tab_place::keeps_place::KeepsPlace;
 
 const WIDTH: f32 = 110.0;
 const TOP: f32 = 44.0;
+const BETWEEN_TABS: f32 = 3.0;
 const FOOT: f32 = 48.0;
 const FOOT_PADDING: f32 = 8.0;
 const BACK_ICON: f32 = 16.0;
 const BACK_GAP: f32 = 6.0;
 const EDGE_LIGHT: f32 = 0.08;
 const SHADOW_REACH: f32 = 9.0;
-const SHADOW_BLUR: f32 = 17.0;
+const SHADOW_SIGMA: f32 = 8.5;
+const SHADOW_WIDTH: f32 = 40.0;
 const SHADOW_OPACITY: f32 = 0.04;
 
 #[derive(IntoElement)]
@@ -70,9 +73,9 @@ impl RenderOnce for HostRail {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let ink = palette.sidebar_foreground;
-        let (angle, reach) = match self.side {
-            SidebarSide::Left => (90.0, SHADOW_REACH),
-            SidebarSide::Right => (270.0, -SHADOW_REACH),
+        let angle = match self.side {
+            SidebarSide::Left => 90.0,
+            SidebarSide::Right => 270.0,
         };
         let on_back = self.on_back;
         let back = FootButton::new(
@@ -90,12 +93,7 @@ impl RenderOnce for HostRail {
             .h_full()
             .pt(px(TOP))
             .text_color(ink)
-            .shadow(vec![BoxShadow {
-                color: black().opacity(SHADOW_OPACITY),
-                offset: point(px(reach), px(0.0)),
-                blur_radius: px(SHADOW_BLUR),
-                spread_radius: px(0.0),
-            }])
+            .child(shadow_beside(self.side))
             .child(edge_light(angle))
             .child(
                 div()
@@ -104,6 +102,8 @@ impl RenderOnce for HostRail {
                     .flex_col()
                     .flex_1()
                     .min_h_0()
+                    .gap(px(BETWEEN_TABS))
+                    .py(px(BETWEEN_TABS))
                     .overflow_y_scroll()
                     .children(self.tabs),
             )
@@ -118,6 +118,32 @@ impl RenderOnce for HostRail {
             )
             .keeps_place(self.id, window, cx)
     }
+}
+
+fn shadow_beside(side: SidebarSide) -> Div {
+    let reach = match side {
+        SidebarSide::Left => SHADOW_REACH,
+        SidebarSide::Right => -SHADOW_REACH,
+    };
+    let rail = div()
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .w(px(WIDTH))
+        .shadow(vec![BoxShadow {
+            color: black().opacity(SHADOW_OPACITY),
+            offset: point(px(reach), px(0.0)),
+            blur_radius: px(SHADOW_SIGMA),
+            spread_radius: px(0.0),
+        }]);
+    let outside = div()
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .w(px(SHADOW_WIDTH))
+        .overflow_hidden()
+        .child(from_side(rail, side, -WIDTH));
+    from_side(outside, side, WIDTH)
 }
 
 fn edge_light(angle: f32) -> Div {

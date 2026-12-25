@@ -10,7 +10,7 @@ use crate::motion::pace::Pace;
 
 const TURN: Pace = Pace {
     span: Duration::from_millis(300),
-    curve: Easing::Bezier(CubicBezier::new(0.3, 0.7, 0.2, 1.0)),
+    curve: Easing::Bezier(CubicBezier::new(0.2, 0.8, 0.2, 1.0)),
 };
 const START: f32 = 0.0;
 const END: f32 = 1.0;

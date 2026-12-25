@@ -7,6 +7,8 @@ use gpui::{
 };
 use quiver_theme::{FontFamily, Radius};
 
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::presses::{clicked, forget_a_press_on};
 use crate::sidebar::rows::drop_line::DropLine;
 use crate::sidebar::rows::row_look::{hover_wash, RowLook};
@@ -217,13 +219,14 @@ impl RenderOnce for TreeRow {
         if !focus.is_focused(window) {
             forget_a_press_on(&focus, cx);
         }
-        let hovered = window.use_keyed_state(child_id(&self.id, "hovered"), cx, |_, _| false);
-        let is_reached = *hovered.read(cx) || focus.contains_focused(window, cx);
+        let over = PointerGlide::over(&self.id, Pace::ROW_HOVER, window, cx);
+        let is_reached = over.is_there(cx) || focus.contains_focused(window, cx);
         let shows_trailing = self.shows_trailing_at_rest() || is_reached;
         let trailing = shows_trailing.then(|| {
             cluster(self.trailing).keeps_place(child_id(&self.id, "trailing"), window, cx)
         });
         let (look, wash) = (self.look, hover_wash(&palette));
+        let [of_picture, of_name] = ["picture", "name"].map(|part| format!("{}.{part}", self.id));
         let opacity = match self.is_dimmed {
             true => DIMMED,
             false => LIT,
@@ -238,22 +241,15 @@ impl RenderOnce for TreeRow {
             .h(px(HEIGHT))
             .mx(px(ROW_MARGIN_X))
             .my(px(ROW_MARGIN_Y))
-            .px(px(PADDING - BORDER))
+            .px(px(PADDING))
             .rounded(px(Radius::ROW))
             .border_1()
             .border_color(transparent_black())
             .text_size(px(TEXT))
             .font_weight(FontWeight::MEDIUM)
             .text_color(look.ink(&palette))
-            .on_hover(move |is_over, _, cx| {
-                hovered.update(cx, |hovered, cx| {
-                    *hovered = *is_over;
-                    cx.notify();
-                });
-            })
-            .when(look.washes_on_hover(), |row| {
-                row.hover(move |style| style.bg(wash))
-            })
+            .child(over.watcher())
+            .when(look.washes_on_hover(), |row| row.bg(over.wash(wash)))
             .when(look.is_pressed_to_open() && !self.is_still, |row| {
                 row.cursor_pointer()
                     .track_focus(&focus)
@@ -264,12 +260,21 @@ impl RenderOnce for TreeRow {
             .when(look == RowLook::Carried, |row| {
                 row.w(px(CARRIED_WIDTH)).m_0()
             })
-            .child(picture(self.picture).opacity(opacity))
-            .child(label(self.title, self.note, look.note_ink(&palette)).opacity(opacity))
+            .child(
+                picture(self.picture)
+                    .debug_selector(move || of_picture)
+                    .opacity(opacity),
+            )
+            .child(
+                label(self.title, self.note, look.note_ink(&palette))
+                    .debug_selector(move || of_name)
+                    .opacity(opacity),
+            )
             .children(self.mark)
             .children(trailing)
             .children(self.line)
-            .children(ring);
+            .children(ring)
+            .children(look.outline(&palette));
         look.dress(row, &palette)
             .when(self.is_dragged, |row| row.opacity(DRAGGED))
     }
