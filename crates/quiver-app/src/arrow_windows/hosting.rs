@@ -59,14 +59,14 @@ fn carry_out(
     cx: &mut App,
 ) {
     match command {
-        WindowCommand::Open(arrow) => open(app, &arrow, cx),
+        WindowCommand::Open(arrow) => open_window_of(app, &arrow, cx),
         WindowCommand::BringForward(arrow) => drop(OwnWindows::bring_forward(cx, &arrow)),
         WindowCommand::Reload(arrow) => OwnWindows::reload(cx, &arrow),
         WindowCommand::Close(arrow) => OwnWindows::close(cx, &arrow),
     }
 }
 
-fn open(
+pub fn open_window_of(
     app: &Entity<AppModel>,
     arrow: &str,
     cx: &mut App,

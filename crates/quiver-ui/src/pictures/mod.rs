@@ -12,3 +12,4 @@ pub(crate) mod measured;
 pub(crate) mod photo;
 pub(crate) mod picture_file;
 pub(crate) mod rasters;
+pub(crate) mod shipped_picture;

@@ -1,8 +1,11 @@
 use gpui::prelude::*;
 use gpui::{
-    px, size, App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId, InspectorElementId,
-    LayoutId, Pixels, ShapedLine, SharedString, Style, TextStyle, Window,
+    point, px, size, App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId,
+    InspectorElementId, LayoutId, Pixels, ShapedLine, SharedString, Style, TextStyle, Window,
 };
+
+use crate::text::baseline::shift_to_its_baseline;
+use crate::text::digit_runs::runs_of;
 
 const ELLIPSIS: &str = "…";
 
@@ -76,11 +79,11 @@ fn shaped(
         true => text.replace('\n', " ").into(),
         false => text,
     };
-    let run = style.to_run(text.len());
+    let runs = runs_of(&text, style);
     let font_size = style.font_size.to_pixels(window.rem_size());
     window
         .text_system()
-        .shape_line(text, font_size, &[run], None)
+        .shape_line(text, font_size, &runs, None)
 }
 
 fn cut_to(
@@ -174,7 +177,9 @@ impl Element for CutText {
         cx: &mut App,
     ) {
         let height = line_height(look, window);
-        if let Err(error) = line.paint(bounds.origin, height, window, cx) {
+        let shift = shift_to_its_baseline(line, height, bounds.top(), window);
+        let origin = bounds.origin + point(px(0.0), shift);
+        if let Err(error) = line.paint(origin, height, window, cx) {
             log::warn!("a line of text could not be drawn: {error}");
         }
     }

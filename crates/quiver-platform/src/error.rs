@@ -6,6 +6,10 @@ pub enum Error {
     Waking(String),
     #[error("cannot hear how much motion is wanted: {0}")]
     Motion(String),
+    #[error("cannot hear whether Windows draws its blur: {0}")]
+    Glass(String),
+    #[error("cannot keep a window unseen until its first picture: {0}")]
+    Cloak(String),
     #[error("settings file {path}: {source}")]
     Io {
         path: std::path::PathBuf,

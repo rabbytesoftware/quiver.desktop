@@ -1,6 +1,9 @@
 use gpui::prelude::*;
-use gpui::{canvas, div, px, AnyView, App, Bounds, Context, FocusHandle, Pixels, Render, Window};
+use gpui::{
+    canvas, div, px, relative, AnyView, App, Bounds, Context, FocusHandle, Pixels, Render, Window,
+};
 use quiver_arrow_host::PageBounds;
+use quiver_theme::TypeScale;
 use quiver_ui::{has_an_alert, is_behind_an_alert, observe_alerts};
 
 use crate::menu::{CloseWindow, FocusPage, ReloadPage, ARROW_WINDOW};
@@ -101,6 +104,7 @@ impl Render for ArrowView {
             )
             .on_action(cx.listener(|shown, _: &FocusPage, _, _| shown.windows.focus(&shown.arrow)))
             .size_full()
+            .line_height(relative(TypeScale::LINE))
             .flex()
             .flex_col()
             .child(

@@ -1,5 +1,7 @@
-use quiver_state::domain::{AcceptedType, Extends, SearchEntry};
+use quiver_state::domain::{AcceptedType, Extends, SearchEntry, LOCAL_CONNECTION_ID};
+use quiver_state::persistence::ArrowCatalogRecord;
 
+const INSTALLED: &str = "QUIVER_DEMO_EXTENSIONS";
 pub const APP: &str = "github.com/rabbyte/minecraft";
 const MOD: &str = "mod";
 const WORLD: &str = "world";
@@ -54,4 +56,25 @@ pub fn pool() -> Vec<SearchEntry> {
         ),
         extension("sky-islands", "Sky Islands", "", WORLD, 0),
     ]
+}
+
+pub fn installed() -> Vec<ArrowCatalogRecord> {
+    if std::env::var_os(INSTALLED).is_none() {
+        return Vec::new();
+    }
+    let found = pool().into_iter();
+    found.map(record_of).collect()
+}
+
+fn record_of(found: SearchEntry) -> ArrowCatalogRecord {
+    ArrowCatalogRecord {
+        connection_id: LOCAL_CONNECTION_ID.into(),
+        namespace: found.namespace,
+        name: found.name,
+        description: found.description,
+        version: found.versions.last().cloned().unwrap_or_default(),
+        extends: found.extends,
+        parent: Some(APP.into()),
+        ..ArrowCatalogRecord::default()
+    }
 }

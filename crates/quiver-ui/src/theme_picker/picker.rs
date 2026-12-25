@@ -19,6 +19,7 @@ const COLUMN_GAP: f32 = 24.0;
 const PADDING_Y: f32 = 14.0;
 const BLOCK_GAP: f32 = 18.0;
 const LABEL_GAP: f32 = 8.0;
+const LABEL_LINE: f32 = 16.0;
 const LABEL_TEXT: f32 = 13.0;
 
 pub struct ThemePicker {
@@ -119,7 +120,8 @@ fn block(
 ) -> Div {
     let label = div()
         .text_size(px(LABEL_TEXT))
-        .font_weight(FontWeight::MEDIUM)
+        .line_height(px(LABEL_LINE))
+        .font_weight(FontWeight::SEMIBOLD)
         .child(label);
     div()
         .flex()

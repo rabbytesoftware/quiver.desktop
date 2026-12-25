@@ -22,7 +22,7 @@ const FOLD: Duration = Duration::from_millis(180);
 pub(super) const OLD_FOLDER: &str = "Work";
 pub(super) const FOLDER: &str = "folder-1";
 
-pub(super) fn record(
+pub(crate) fn record(
     namespace: &str,
     name: &str,
 ) -> ArrowCatalogRecord {

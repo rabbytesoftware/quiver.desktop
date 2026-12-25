@@ -140,7 +140,7 @@ impl Render for HostsRail {
             }
             app.update(cx, |app, cx| app.turn_overview(OverviewEvent::Back, cx));
         };
-        let rail = HostRail::new(RAIL, side, model.t(nav::BACK), back).tabs(tabs);
+        let rail = HostRail::new(RAIL, side, model.t(nav::LEAVE_HOSTS), back).tabs(tabs);
         div()
             .relative()
             .h_full()

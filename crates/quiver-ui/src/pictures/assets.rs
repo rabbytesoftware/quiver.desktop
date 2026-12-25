@@ -4,6 +4,7 @@ use gpui::{AssetSource, Result, SharedString};
 
 use crate::pictures::dot_pattern::DotPattern;
 use crate::pictures::icon_name::IconName;
+use crate::pictures::shipped_picture::ShippedPicture;
 use crate::spinners::dot_mask;
 
 pub fn assets() -> impl AssetSource {
@@ -25,6 +26,12 @@ impl AssetSource for Assets {
             .find(|pattern| pattern.path() == path);
         if let Some(pattern) = pattern {
             return Ok(Some(Cow::Borrowed(pattern.bytes())));
+        }
+        let shipped = ShippedPicture::ALL
+            .iter()
+            .find(|picture| picture.path() == path);
+        if let Some(picture) = shipped {
+            return Ok(Some(Cow::Borrowed(picture.bytes())));
         }
         let found = IconName::ALL.iter().find(|name| name.path() == path);
         Ok(found.map(|name| Cow::Borrowed(name.bytes())))
@@ -59,6 +66,9 @@ mod tests {
         assert!(DotPattern::ALL
             .iter()
             .all(|pattern| is_served(pattern.path())));
+        assert!(ShippedPicture::ALL
+            .iter()
+            .all(|picture| is_served(picture.path())));
         assert!(!is_served("icons/regular/nope.svg"));
         assert!(!is_served("dots/nope.svg"));
     }

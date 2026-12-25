@@ -165,7 +165,8 @@ it.
 
 `FirstLaunch` has its stages, their times and what the library's place in the sidebar shows. `AppModel` turns it
 (`model/first_launch.rs`), `views/first_launch` draws the card and that place, and `sidebar/parts/first_launch.rs` the
-resting controls. Until it is over the page of an arrow reads nothing: `Shown::of` takes Quiver's own.
+resting controls. Until it is over the page of an arrow reads nothing from Core and has no way back: `Shown::of` takes
+Quiver's own, which `OwnArrow` reads from the `ARROW.md` that is built into the app.
 
 ## Notes for the views
 
@@ -226,7 +227,8 @@ Everything that moves goes through `quiver-ui/src/motion`, and no view asks by i
 - `glided`, `followed` and `entered` make the moment themselves. What the fingers hold follows them either way.
 - `Repeated` names what repeats and says which of it is essential: the spinner (`Spinner`) and the bar without a number
   (`UnknownProgress`) keep their steps, because they are the only sign that work goes on. The dots of a running arrow
-  (`RunningDots`) stand on their first frame. `repeating` and `SpinnerClock` ask it.
+  (`RunningDots`) stand on their first frame, and a placeholder (`Skeleton`) has no band of light. `repeating` and `SpinnerClock` ask it.
+- A `PointerGlide` eases what the pointer does to a control, in and out. Its `watcher` is a child of that control.
 - `HostPanes::slides_for` says how long a list that leaves is waited for.
 - A progress with a number shows each new number at once.
 - A card doesn't fly into its page nor back (`motion/flights`).

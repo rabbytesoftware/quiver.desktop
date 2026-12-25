@@ -313,6 +313,7 @@ impl Render for SettingsDialog {
         let header = dialog_header(CLOSE, ART_WIDTH, &self.arrow, close, cx);
         Dialog::new(SETTINGS)
             .open(true)
+            .at_once()
             .width(WIDTH)
             .h(px(HEIGHT))
             .show_close(false)
@@ -326,6 +327,8 @@ impl Render for SettingsDialog {
 
 #[cfg(test)]
 mod leaving_tests;
+#[cfg(test)]
+mod places;
 #[cfg(test)]
 mod testing;
 #[cfg(test)]

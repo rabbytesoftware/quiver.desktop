@@ -7,12 +7,15 @@ use quiver_theme::Radius;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
 use crate::style::ids::child_id;
+use crate::style::palette::Palette;
 use crate::style::parts::part;
 use crate::style::style_merge;
+use crate::surfaces::edge::Edge;
 use crate::surfaces::layers::level_edge::LevelEdge;
 use crate::surfaces::modals::close_button::{close_button, in_the_corner};
 use crate::surfaces::modals::dismissal::Dismissal;
-use crate::surfaces::modals::modal_layer::{faded_in, popup_focus, ModalLayer};
+use crate::surfaces::modals::entrance::Entrance;
+use crate::surfaces::modals::modal_layer::{popup_focus, ModalLayer};
 use crate::surfaces::modals::sheet_side::SheetSide;
 use crate::surfaces::modals::sheet_variant::SheetVariant;
 use crate::surfaces::modals::tab_keys::keep_tab_inside;
@@ -21,6 +24,7 @@ const WIDTH: f32 = 448.0;
 const ROOM_BESIDE: f32 = 48.0;
 const CLOSE: f32 = 8.0;
 const INSET: f32 = 16.0;
+const BORDER: f32 = 1.0;
 const PART_PADDING: f32 = 24.0;
 const PART_GAP: f32 = 8.0;
 const TITLE_TEXT: f32 = 20.0;
@@ -121,7 +125,6 @@ impl RenderOnce for Sheet {
         }
         let palette = cx.quiver().palette;
         let focus = popup_focus(&self.id, window, cx);
-        let shown = faded_in(&self.id, window, cx);
         let is_inset = self.variant == SheetVariant::Inset;
         let width = (f32::from(window.viewport_size().width) - ROOM_BESIDE).min(WIDTH);
         let key = self.id.to_string();
@@ -139,16 +142,16 @@ impl RenderOnce for Sheet {
             .bg(palette.card)
             .text_color(palette.foreground)
             .border_color(palette.line)
-            .shadow(elevation::dialog(palette.line))
+            .shadow(elevation::dialog())
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .opacity(shown)
             .on_key_down(self.dismissal.on_escape());
         let mut popup = self
             .side
             .sized(popup, width)
             .when(is_inset, |popup| {
-                popup.rounded(px(Radius::POPOVER)).border_1()
+                popup.rounded(px(Radius::POPOVER)).border(px(BORDER))
             })
+            .child(edge(self.variant, &palette))
             .children(LevelEdge::around(self.children))
             .children(close);
         style_merge::apply(popup.style(), &self.style);
@@ -160,11 +163,22 @@ impl RenderOnce for Sheet {
             id: self.id,
             placement: self.side.placement(),
             inset,
+            entrance: Entrance::Fading,
             popup: popup.into_any_element(),
             dismissal: self.dismissal,
             first: None,
         };
         layer.into_element(window, cx)
+    }
+}
+
+fn edge(
+    variant: SheetVariant,
+    palette: &Palette,
+) -> Edge {
+    match variant {
+        SheetVariant::Default => Edge::around(palette.line, 0.0),
+        SheetVariant::Inset => Edge::around(palette.line, Radius::POPOVER).outside_a_border(BORDER),
     }
 }
 

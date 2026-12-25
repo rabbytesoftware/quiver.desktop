@@ -14,12 +14,13 @@ use std::collections::HashMap;
 
 use gpui::{AnyView, AnyWindowHandle, App, AppContext as _, Global, Window};
 use quiver_platform::window::ARROW_WINDOW;
+use quiver_ui::ActiveQuiver as _;
 
 use crate::services::{Error, PagesGone, WindowEvent};
 use crate::window::{close_window, open_window, ClosedBy, WindowMemory, WindowPlan, ARROW_HEADER};
 use arrow_view::ArrowView;
 pub use deps::{FindParent, OwnWindowsDeps};
-pub use hosting::host_arrows;
+pub use hosting::{host_arrows, open_window_of};
 use own_window::OwnWindow;
 use unsaved_files::UnsavedFiles;
 
@@ -186,7 +187,7 @@ fn open_for(
         title: title.to_owned(),
         header: ARROW_HEADER,
         memory: WindowMemory::of_arrow(deps.store.clone(), arrow),
-        backing: deps.backing,
+        backing: cx.quiver().backing,
         pages: deps.pages.clone(),
         on_comeback: deps.on_comeback.clone(),
     };

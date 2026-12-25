@@ -6,9 +6,10 @@ use gpui::{
 };
 use quiver_theme::Radius;
 
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
-use crate::sidebar::hosts::host_icon::HostIcon;
 use crate::sidebar::hosts::host_status::HostStatus;
 use crate::sidebar::rows::row_look::hover_wash;
 use crate::style::active_quiver::ActiveQuiver;
@@ -18,14 +19,12 @@ use crate::style::pressable::{ClickFn, Pressable};
 use crate::text::cut_text::CutText;
 
 const MARGIN_X: f32 = 8.0;
-const MARGIN_Y: f32 = 3.0;
 const PADDING_Y: f32 = 11.0;
 const GAP: f32 = 4.0;
 const TEXT: f32 = 12.0;
 const LINE: f32 = 16.0;
 const NAME_PADDING: f32 = 4.0;
 const ICON: f32 = 23.0;
-const DOT: f32 = 7.0;
 const SELECTED_WASH: f32 = 0.1;
 const OFFLINE_OPACITY: f32 = 0.55;
 
@@ -109,13 +108,12 @@ impl RenderOnce for HostTab {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let (ink, wash) = (palette.sidebar_foreground, hover_wash(&palette));
-        let is_offline = self.status == Some(HostStatus::Offline);
-        let icon = match self.status {
-            Some(status) => HostIcon::new(self.icon, status)
-                .sized(ICON, DOT)
-                .into_any_element(),
-            None => Icon::new(self.icon).size(ICON).into_any_element(),
+        let over = PointerGlide::over(&self.id, Pace::ROW_HOVER, window, cx);
+        let rest = match self.is_selected {
+            true => ink.opacity(SELECTED_WASH),
+            false => ink.opacity(0.0),
         };
+        let is_offline = self.status == Some(HostStatus::Offline);
         let own_focus = || keyed_focus(&self.id, window, cx);
         let focus = self.focus.clone().unwrap_or_else(own_focus);
         let tab = Pressable {
@@ -131,17 +129,16 @@ impl RenderOnce for HostTab {
             .items_center()
             .gap(px(GAP))
             .mx(px(MARGIN_X))
-            .my(px(MARGIN_Y))
             .py(px(PADDING_Y))
             .rounded(px(Radius::ROW))
             .text_color(ink)
             .text_size(px(TEXT))
             .line_height(px(LINE))
             .font_weight(FontWeight::SEMIBOLD)
-            .hover(move |style| style.bg(wash))
-            .when(self.is_selected, |tab| tab.bg(ink.opacity(SELECTED_WASH)))
+            .bg(over.color(rest, wash))
+            .child(over.watcher())
             .when(is_offline, |tab| tab.opacity(OFFLINE_OPACITY))
-            .child(icon)
+            .child(Icon::new(self.icon).size(ICON))
             .child(
                 div()
                     .max_w_full()

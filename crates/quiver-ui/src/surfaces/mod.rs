@@ -1,4 +1,5 @@
 pub(crate) mod alerts;
+pub(crate) mod edge;
 pub(crate) mod layers;
 pub(crate) mod menus;
 pub(crate) mod modals;

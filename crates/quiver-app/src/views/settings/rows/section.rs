@@ -40,6 +40,7 @@ impl RenderOnce for SettingSection {
         cx: &mut App,
     ) -> impl IntoElement {
         let ink = cx.quiver().palette.foreground;
+        let selector = format!("{}.heading", self.title);
         let heading = TrackedText::new(self.title, TEXT, LINE, TRACKING, ink)
             .family(FontFamily::Display.family())
             .weight(FontWeight::SEMIBOLD);
@@ -47,7 +48,12 @@ impl RenderOnce for SettingSection {
             .mb(px(GAP_BELOW))
             .flex()
             .flex_col()
-            .child(div().pb(px(HEADING_GAP)).child(heading))
+            .child(
+                div()
+                    .debug_selector(move || selector)
+                    .pb(px(HEADING_GAP))
+                    .child(heading),
+            )
             .children(self.rows)
     }
 }

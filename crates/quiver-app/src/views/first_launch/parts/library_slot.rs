@@ -37,7 +37,10 @@ pub fn library_slot(
         LibrarySlot::Outline => outline(model, RowLook::EmptySlot, "outline"),
         LibrarySlot::DarkOutline => outline(model, RowLook::LitSlot, "dark"),
         LibrarySlot::LandingRow => row(model, "landing").look(RowLook::Nesting),
-        LibrarySlot::Row => row(model, "busy").mark(Some(StatusGlyph::new(GLYPH, GlyphKind::Busy))),
+        LibrarySlot::Row => row(model, "busy")
+            .look(RowLook::Selected)
+            .note(Some(first_launch::second_line(&model.translator).into()))
+            .mark(Some(StatusGlyph::new(GLYPH, GlyphKind::Busy))),
     }
 }
 

@@ -1,11 +1,18 @@
 use std::ops::Range;
+use std::sync::Arc;
 
-use gpui::{point, px, FontId, Pixels, Point, ShapedGlyph, SharedString, Window};
+use gpui::{
+    point, px, FontFeatures, FontId, Pixels, Point, ShapedGlyph, SharedString, TextRun, Window,
+};
 
+use crate::text::baseline::{baseline_of, down_to_the_nearest_pixel};
+use crate::text::digit_runs::runs_of;
 use crate::text::text_look::TextLook;
 use crate::text::text_row::TextRow;
 
 const ELLIPSIS: &str = "…";
+const LIGATURES: [&str; 2] = ["liga", "clig"];
+const OFF: u32 = 0;
 
 pub(super) struct ShapedText {
     glyphs: Vec<(FontId, ShapedGlyph)>,
@@ -14,16 +21,25 @@ pub(super) struct ShapedText {
     baseline: Pixels,
 }
 
+fn apart(mut run: TextRun) -> TextRun {
+    let features = LIGATURES.map(|feature| (feature.to_owned(), OFF));
+    run.font.features = FontFeatures(Arc::new(features.into()));
+    run
+}
+
 impl ShapedText {
     pub(super) fn of(
         text: SharedString,
         look: &TextLook,
         window: &Window,
     ) -> Self {
-        let run = look.style.to_run(text.len());
+        let runs = match look.tracking == px(0.0) {
+            true => runs_of(&text, &look.style),
+            false => vec![apart(look.style.to_run(text.len()))],
+        };
         let line = window
             .text_system()
-            .shape_line(text.clone(), look.size, &[run], None);
+            .shape_line(text.clone(), look.size, &runs, None);
         let glyphs: Vec<_> = line
             .runs
             .iter()
@@ -40,12 +56,11 @@ impl ShapedText {
             rest.is_some_and(|rest| rest.starts_with(' '))
         };
         let spaces = glyphs.iter().map(|(_, glyph)| is_space(glyph)).collect();
-        let above = (look.line_height - line.ascent - line.descent) / 2.0;
         Self {
             glyphs,
             advance,
             spaces,
-            baseline: above + line.ascent,
+            baseline: baseline_of(&line, look.line_height),
         }
     }
 
@@ -114,12 +129,14 @@ impl ShapedText {
         window: &mut Window,
     ) {
         let start = corner.x - self.advance[span.start];
+        let baseline = corner.y + self.baseline;
+        let baseline = baseline + down_to_the_nearest_pixel(baseline, window);
         for index in span {
             let (font, glyph) = &self.glyphs[index];
             if glyph.is_emoji {
                 continue;
             }
-            let place = point(start + self.advance[index], corner.y + self.baseline);
+            let place = point(start + self.advance[index], baseline);
             window
                 .paint_glyph(place, *font, glyph.id, look.size, look.style.color)
                 .ok();

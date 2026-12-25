@@ -2,12 +2,18 @@ mod card_pointer;
 mod data_folder;
 mod install_from;
 mod library_slot;
+mod manifest_line;
+mod manifest_lines;
+mod own_arrow;
 mod quiver;
+mod quiver_art;
+mod unquoted;
 
 use std::time::Duration;
 
 use crate::domain::QUIVER_DESKTOP_NAMESPACE;
 use crate::i18n::{en::home as text, Key, Translator};
+use crate::namespace::name_in;
 use crate::persistence::KeyValueStore;
 use crate::tile::TileInput;
 
@@ -15,6 +21,7 @@ pub use card_pointer::CardPointer;
 pub use data_folder::DataFolder;
 pub use install_from::InstallFrom;
 pub use library_slot::LibrarySlot;
+pub use quiver_art::{quiver_art, QUIVER_BANNER, QUIVER_ICON};
 
 pub const INSTALL_STEPS: [Key; 4] = [
     text::FIRST_LAUNCH_FETCH,
@@ -114,9 +121,16 @@ impl FirstLaunch {
     }
 }
 
+pub fn second_line(translator: &Translator) -> String {
+    let version = translator.t(text::FIRST_LAUNCH_VERSION);
+    format!("{} · {version}", name_in(QUIVER_DESKTOP_NAMESPACE))
+}
+
 pub fn card(translator: &Translator) -> TileInput {
     TileInput {
         description: translator.t(text::FIRST_LAUNCH_ABOUT),
+        banner: Some(QUIVER_BANNER.into()),
+        icon: Some(QUIVER_ICON.into()),
         ..TileInput::arrow(
             QUIVER_DESKTOP_NAMESPACE,
             &translator.t(text::FIRST_LAUNCH_NAME),
@@ -224,6 +238,8 @@ mod tests {
             TileInput {
                 description:
                     "A truly decentralized, cross-platform, open-source application store.".into(),
+                banner: Some(QUIVER_BANNER.into()),
+                icon: Some(QUIVER_ICON.into()),
                 ..TileInput::arrow("github.com/rabbytesoftware/quiver.desktop", "Quiver")
             }
         );

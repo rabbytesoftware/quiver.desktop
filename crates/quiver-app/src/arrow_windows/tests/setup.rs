@@ -5,7 +5,6 @@ use std::sync::Arc;
 use gpui::TestAppContext;
 use quiver_arrow_host::WindowToHost;
 use quiver_state::persistence::InMemoryKeyValueStore;
-use quiver_theme::gradient::Backing;
 use quiver_theme::Mode;
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -39,7 +38,6 @@ impl Setup {
             windows: windows.clone(),
             pages: None,
             store: Arc::new(InMemoryKeyValueStore::default()),
-            backing: Backing::Opaque,
             on_comeback: Rc::new(|_| {}),
             find_parent: Rc::new(|_, _| Some(ParentHandle::nowhere())),
             page_gone: Rc::new(move || {

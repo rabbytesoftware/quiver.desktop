@@ -23,7 +23,7 @@ impl PlatformFamily {
         platform.split('/').next() == Some(self.wire_name())
     }
 
-    fn wire_name(self) -> &'static str {
+    pub(crate) fn wire_name(self) -> &'static str {
         match self {
             Self::Linux => "linux",
             Self::MacOs => "darwin",

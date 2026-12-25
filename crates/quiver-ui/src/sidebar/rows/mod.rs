@@ -1,3 +1,4 @@
+mod dashed_outline;
 pub(crate) mod drop_line;
 pub(crate) mod notice_row;
 pub(crate) mod row_button;

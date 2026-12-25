@@ -1,3 +1,5 @@
+mod cloak;
+mod glass;
 mod menu_tone;
 mod motion;
 mod notice;
@@ -11,6 +13,8 @@ mod task_dialog;
 mod user_of_process;
 mod window_menu;
 
+pub use cloak::Cloak;
+pub use glass::{glass_now, GlassWatch};
 pub use menu_tone::wear_menus;
 pub use motion::MotionWatch;
 pub use notice::show_error;

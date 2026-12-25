@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
-use gpui::{App, Application, Entity, Window};
+use gpui::{AnyWindowHandle, App, Application, Entity, Window};
 use quiver_platform::placement::space_of;
+use quiver_state::settings::RemoteControl;
 use quiver_state::theme::ThemeMode;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::arrow_windows::{host_arrows, OwnWindows, OwnWindowsDeps};
-use crate::demo::{put_into_folder, route};
+use crate::demo::{put_into_folder, route, Opening};
 use crate::instance::{come_when_called, Call};
 use crate::model::AppModel;
 use crate::services::motion;
@@ -14,7 +15,9 @@ use crate::services::native_alert::NativeAlert;
 use crate::services::system_menu::NativeMenu;
 use crate::services::AppServices;
 use crate::shell::PointerWatch;
-use crate::window::{backing, open_main_window, open_the_window_menu_by_key, ScreenSpaces};
+#[cfg(windows)]
+use crate::window::follow_the_glass;
+use crate::window::{open_main_window, open_the_window_menu_by_key, Behind, ScreenSpaces};
 
 pub fn run(
     services: Arc<AppServices>,
@@ -62,28 +65,42 @@ fn launch(
         pages.start(cx);
     }
     motion::follow_the_system(cx);
+    #[cfg(windows)]
+    follow_the_glass(cx);
     cx.activate(true);
-    open_windows(model, cx);
+    let main = open_windows(model, cx);
     if model.read(cx).demo {
         show_the_route_asked_for(model, cx);
+        show_what_is_asked_for(model, main, cx);
     }
 }
 
 fn open_windows(
     model: &Entity<AppModel>,
     cx: &mut App,
-) {
-    let backing = backing();
-    let _window = open_main_window(cx, backing);
-    OwnWindows::install(OwnWindowsDeps::of(model, backing, cx), cx);
+) -> Option<AnyWindowHandle> {
+    let backing = Behind::install(cx);
+    let main = open_main_window(cx, backing);
+    OwnWindows::install(OwnWindowsDeps::of(model, cx), cx);
     host_arrows(model, cx);
     model.update(cx, |model, cx| {
         model.tell_what_was_unreadable(cx);
         model.tell_every_unsaved_edit(cx);
     });
     #[cfg(feature = "e2e-bridge")]
-    if let Some(window) = _window {
+    if let Some(window) = main {
         crate::e2e_bridge::attach(cx, window, model);
+    }
+    main
+}
+
+fn show_what_is_asked_for(
+    model: &Entity<AppModel>,
+    main: Option<AnyWindowHandle>,
+    cx: &mut App,
+) {
+    if let Some((opening, main)) = Opening::from_environment().zip(main) {
+        opening.show(model, main, cx);
     }
 }
 
@@ -110,6 +127,9 @@ fn wear_environment(model: &mut AppModel) {
     }
     if route::asks_for_first_launch() {
         model.begin_first_launch();
+    }
+    if route::asks_for_hosts() {
+        model.remote_control = RemoteControl::On;
     }
     if let Some(name) = route::folder_from_environment() {
         put_into_folder(model, &name);

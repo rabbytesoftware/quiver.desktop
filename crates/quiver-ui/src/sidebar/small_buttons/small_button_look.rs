@@ -1,3 +1,5 @@
+use gpui::transparent_black;
+
 use crate::sidebar::small_buttons::small_button_paint::SmallButtonPaint;
 use crate::style::palette::Palette;
 
@@ -19,14 +21,14 @@ impl SmallButtonLook {
         match self {
             Self::Quiet => SmallButtonPaint {
                 ink: palette.sidebar_foreground,
-                fill: None,
+                fill: transparent_black(),
                 hover: palette.sidebar_soft_strong,
                 text: 12.0,
                 weight: 400.0,
             },
             Self::Danger => SmallButtonPaint {
                 ink: palette.destructive,
-                fill: Some(palette.destructive.opacity(DANGER_WASH)),
+                fill: palette.destructive.opacity(DANGER_WASH),
                 hover: palette.destructive.opacity(DANGER_HOVER),
                 text: 11.0,
                 weight: 600.0,

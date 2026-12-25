@@ -1,4 +1,10 @@
+#[cfg(windows)]
+mod win32_window;
+
 use gpui::{App, Keystroke, Modifiers, Window};
+
+#[cfg(windows)]
+pub use self::win32_window::win32_window;
 
 const OPENS_IT: &str = "space";
 
@@ -17,7 +23,7 @@ fn asks_for_the_window_menu(keystroke: &Keystroke) -> bool {
 
 #[cfg(windows)]
 fn open_window_menu(window: &Window) {
-    let Some(handle) = super::win32_window(window) else {
+    let Some(handle) = win32_window(window) else {
         return;
     };
     if let Err(error) = quiver_platform::windows::open_window_menu(handle) {

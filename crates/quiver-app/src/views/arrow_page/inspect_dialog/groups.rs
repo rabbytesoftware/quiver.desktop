@@ -76,7 +76,9 @@ fn step(
             .text_color(palette.muted_foreground)
             .child(line)
     });
+    let selector = format!("{}.step", row.title);
     div()
+        .debug_selector(move || selector)
         .flex()
         .gap(px(ROW_GAP))
         .py(px(ROW_PADDING))
@@ -89,6 +91,7 @@ fn group(
     tr: &Translator,
     palette: &Palette,
 ) -> Div {
+    let selector = format!("{}.group", group.title);
     let title = TrackedText::new(
         group.title.clone(),
         TITLE,
@@ -121,7 +124,7 @@ fn group(
                 .items_baseline()
                 .gap(px(TITLE_GAP))
                 .mb(px(TITLE_BELOW))
-                .child(title)
+                .child(div().debug_selector(move || selector).child(title))
                 .children(extra),
         )
         .children(available)

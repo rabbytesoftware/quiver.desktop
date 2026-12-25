@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use quiver_platform::platform_key;
 use quiver_state::arrow_details::live::with_live;
 use quiver_state::arrow_details::page::{ArrowPage, PageInput};
 use quiver_state::arrow_details::reading::{ReadArrow, ReadFailure};
@@ -17,6 +18,7 @@ pub(super) struct Shown {
 
 fn page_of(
     detail: &ArrowDetail,
+    platform: &str,
     status: ConnectionStatus,
     model: &AppModel,
 ) -> ArrowPage {
@@ -28,7 +30,7 @@ fn page_of(
             detail,
             entries: &services.arrows.entries(),
             downloads: &services.downloads.of(&host),
-            platform: &services.host.platform().unwrap_or_default(),
+            platform,
             status,
             failed_try: tries.failed(&host, &detail.namespace).as_ref(),
             closed_runs: &tries.closed_runs_of(&host, &detail.namespace),
@@ -57,9 +59,11 @@ impl Shown {
     fn of_first_launch(model: &AppModel) -> Self {
         let (now, status) = (model.first_launch, ConnectionStatus::Ready);
         let detail = now.detail(&model.translator);
+        let read = page_of(&detail, &platform_key(), status, model);
         let page = ArrowPage {
             row: now.action_row(&model.translator),
-            ..page_of(&detail, status, model)
+            meta: now.meta_row(read.meta),
+            ..read
         };
         Self {
             status,
@@ -88,9 +92,10 @@ impl Shown {
         };
         let entry = services.arrows.entry(&detail.namespace);
         let detail = with_live(detail, entry.as_ref());
+        let platform = services.host.platform().unwrap_or_default();
         Self {
             status,
-            page: Some(Rc::new(page_of(&detail, status, model))),
+            page: Some(Rc::new(page_of(&detail, &platform, status, model))),
             detail: Some(Rc::new(detail)),
             failure: None,
         }

@@ -10,6 +10,7 @@ use crate::motion::cubic_bezier::CubicBezier;
 use crate::motion::easing::Easing;
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::sidebar::modes::mode_tab::ModeTab;
 use crate::style::active_quiver::ActiveQuiver;
@@ -19,6 +20,8 @@ use crate::style::ids::child_id;
 use crate::style::palette::Palette;
 use crate::style::pressable::Pressable;
 use crate::style::quiver_theme::QuiverTheme;
+use crate::surfaces::edge::Edge;
+use crate::text::cut_text::CutText;
 
 const HEIGHT: f32 = 34.0;
 const INSET: f32 = 2.0;
@@ -105,7 +108,8 @@ impl ModeBar {
             .rounded(px(Radius::ROW))
             .bg(quiver.palette.sidebar_tab)
             .when(!quiver.is_dark(), |pill| {
-                pill.shadow(elevation::pill(quiver.palette.sidebar_line))
+                pill.shadow(elevation::pill())
+                    .child(Edge::hairline(quiver.palette.sidebar_line, Radius::ROW))
             })
     }
 }
@@ -120,7 +124,7 @@ impl RenderOnce for ModeBar {
         let palette = quiver.palette;
         let pill = self.selected.map(|index| self.pill(index, window, cx));
         let (selected, width) = (self.selected, self.width);
-        let hover = (!self.is_still).then_some(palette.sidebar_muted_foreground);
+        let resting = palette.sidebar_foreground.opacity(Tokens::RESTING_TAB_INK);
         let tabs: Vec<_> = self
             .tabs
             .into_iter()
@@ -128,17 +132,21 @@ impl RenderOnce for ModeBar {
             .map(|(index, tab)| {
                 let pick = self.on_pick.clone();
                 let is_selected = selected == Some(index);
-                let id = tab.probe.clone().into();
+                let id: ElementId = tab.probe.clone().into();
+                let over = PointerGlide::over(&id, Pace::CONTROL_HOVER, window, cx);
                 let base = Pressable {
                     id,
                     enabled: !self.is_still,
                     ring: FocusRing::around(palette.tint, Radius::ROW, 0.0),
                     on_click: Some(Rc::new(move |_, window, cx| pick(index, window, cx))),
                 };
+                let ink = match (is_selected, self.is_still) {
+                    (true, _) => palette.sidebar_tab_foreground,
+                    (false, true) => resting,
+                    (false, false) => over.color(resting, palette.sidebar_muted_foreground),
+                };
                 let face = tab_face(base.element(window, cx), tab, is_selected, width, &palette);
-                face.when_some(hover.filter(|_| !is_selected), |face, ink| {
-                    face.hover(move |style| style.text_color(ink))
-                })
+                face.text_color(ink).child(over.watcher())
             })
             .collect();
         div()
@@ -163,12 +171,9 @@ fn tab_face(
     palette: &Palette,
 ) -> Stateful<Div> {
     let is_labelled = is_labelled(is_selected, width);
-    let (icon, ink) = match is_selected {
-        true => (tab.selected_icon, palette.sidebar_tab_foreground),
-        false => (
-            tab.icon,
-            palette.sidebar_foreground.opacity(Tokens::RESTING_TAB_INK),
-        ),
+    let icon = match is_selected {
+        true => tab.selected_icon,
+        false => tab.icon,
     };
     let size = match is_labelled {
         true => LARGE_ICON,
@@ -189,9 +194,10 @@ fn tab_face(
         .text_size(px(TEXT))
         .font_weight(FontWeight::MEDIUM)
         .whitespace_nowrap()
-        .text_color(ink)
         .child(Icon::new(icon).size(size))
-        .when(is_labelled, |face| face.child(tab.label.clone()))
+        .when(is_labelled, |face| {
+            face.child(CutText::new(tab.label.clone()))
+        })
         .children(tab.progress.map(|fraction| bar(fraction, palette)))
         .child(probe(tab.probe, Kind::Tab, tab.label, true, state))
 }

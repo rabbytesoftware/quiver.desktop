@@ -1,9 +1,13 @@
 pub mod arrow;
+mod art;
 pub mod collections;
+mod condition;
 pub mod console;
+mod core_answer;
 pub mod downloads;
 mod extensions;
 mod library;
+mod opening;
 mod popular;
 pub mod route;
 mod scenario;
@@ -24,7 +28,10 @@ use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
 use quiver_state::library::placement::{Dragged, Landing};
 use quiver_state::library::tree::TreeNode;
 
+pub use self::condition::Condition;
+pub use self::core_answer::CoreAnswer;
 use self::library::{generated_count, DemoLibrary};
+pub use self::opening::Opening;
 pub use self::scenario::Scenario;
 use crate::model::AppModel;
 use crate::services::{AppServices, KeyringSecrets, NativeReleaseSource, ServicesConfig};
@@ -103,7 +110,7 @@ pub fn apply_scenario(
 
 fn show_library(model: &AppModel) {
     let count = generated_count();
-    let boards = DemoLibrary::of_the_boards();
+    let boards = DemoLibrary::of_the_boards().and(DemoLibrary::of_extensions());
     if count == 0 {
         return show(model, &boards);
     }
@@ -141,6 +148,10 @@ fn arrow_in(node: &TreeNode) -> Option<Dragged> {
 
 pub fn seed(model: &AppModel) {
     screens::seed(model);
+    if let Some(condition) = Condition::from_environment() {
+        condition.show(model);
+        return follow_library(model);
+    }
     show_library(model);
     downloads::seed(model);
     follow_library(model);

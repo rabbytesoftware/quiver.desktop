@@ -1,9 +1,11 @@
 use gpui::prelude::*;
 use gpui::{
-    canvas, div, relative, AnyElement, App, Axis, Div, ElementId, Entity, ScrollHandle,
-    SharedString, Stateful, StyleRefinement, Window,
+    canvas, div, relative, AnyElement, App, Axis, Div, ElementId, Entity, ScrollHandle, Stateful,
+    StyleRefinement, Window,
 };
 
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::style::ids::child_id;
 use crate::style::reveal::revealing;
 use crate::style::style_merge;
@@ -65,10 +67,11 @@ impl RenderOnce for ScrollArea {
             .clone();
         let drag =
             window.use_keyed_state(child_id(&self.id, "drag"), cx, |_, _| ScrollDrag::default());
-        let group = SharedString::from(format!("scroll-{}", self.id));
+        let over = PointerGlide::over(&self.id, Pace::ROW_HOVER, window, cx);
+        let is_shown = over.is_there(cx);
         let thumb = |axis| ScrollThumb {
             area: self.id.clone(),
-            group: group.clone(),
+            is_shown,
             axis,
             handle: handle.clone(),
             drag: drag.clone(),
@@ -89,8 +92,8 @@ impl RenderOnce for ScrollArea {
             .relative()
             .size_full()
             .min_h_0()
-            .group(group)
             .debug_selector(move || selector)
+            .child(over.watcher())
             .child(before)
             .child(viewport)
             .child(after)
