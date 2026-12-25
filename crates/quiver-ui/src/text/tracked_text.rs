@@ -16,6 +16,7 @@ pub struct TrackedText {
     family: Option<SharedString>,
     wrap: bool,
     max_lines: Option<usize>,
+    breaks_after: Option<char>,
 }
 
 impl TrackedText {
@@ -36,6 +37,7 @@ impl TrackedText {
             family: None,
             wrap: false,
             max_lines: None,
+            breaks_after: None,
         }
     }
 
@@ -55,6 +57,7 @@ impl TrackedText {
             family: None,
             wrap: false,
             max_lines: None,
+            breaks_after: None,
         }
     }
 
@@ -74,8 +77,24 @@ impl TrackedText {
         self
     }
 
+    pub fn line(
+        mut self,
+        height: f32,
+    ) -> Self {
+        self.line_height = height;
+        self
+    }
+
     pub fn wrap(mut self) -> Self {
         self.wrap = true;
+        self
+    }
+
+    pub(crate) fn breaking_after(
+        mut self,
+        mark: char,
+    ) -> Self {
+        self.breaks_after = Some(mark);
         self
     }
 
@@ -112,6 +131,7 @@ impl TrackedText {
             size: px(self.size),
             line_height: px(self.line_height),
             tracking: px(self.tracking),
+            breaks_after: self.breaks_after,
         }
     }
 

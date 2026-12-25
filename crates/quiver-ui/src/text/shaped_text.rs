@@ -11,6 +11,7 @@ pub(super) struct ShapedText {
     glyphs: Vec<(FontId, ShapedGlyph)>,
     advance: Vec<Pixels>,
     spaces: Vec<bool>,
+    word_ends: Vec<bool>,
     baseline: Pixels,
 }
 
@@ -35,16 +36,20 @@ impl ShapedText {
             .enumerate()
             .map(|(index, place)| place + look.tracking * index as f32)
             .collect();
-        let is_space = |glyph: &ShapedGlyph| {
+        let shows = |glyph: &ShapedGlyph, mark: char| {
             let rest = text.get(glyph.index..);
-            rest.is_some_and(|rest| rest.starts_with(' '))
+            rest.is_some_and(|rest| rest.starts_with(mark))
         };
-        let spaces = glyphs.iter().map(|(_, glyph)| is_space(glyph)).collect();
+        let ends_a_word =
+            |glyph: &ShapedGlyph| look.breaks_after.is_some_and(|mark| shows(glyph, mark));
+        let spaces = glyphs.iter().map(|(_, glyph)| shows(glyph, ' ')).collect();
+        let word_ends = glyphs.iter().map(|(_, glyph)| ends_a_word(glyph)).collect();
         let above = (look.line_height - line.ascent - line.descent) / 2.0;
         Self {
             glyphs,
             advance,
             spaces,
+            word_ends,
             baseline: above + line.ascent,
         }
     }
@@ -161,12 +166,21 @@ impl ShapedText {
         let mut words = Vec::new();
         let mut read = 0;
         while let Some(start) = (read..count).find(|index| !self.spaces[*index]) {
-            read = (start..count)
-                .find(|index| self.spaces[*index])
-                .unwrap_or(count);
+            read = self.end_of_word(start);
             words.push(start..read);
         }
         words
+    }
+
+    fn end_of_word(
+        &self,
+        start: usize,
+    ) -> usize {
+        let count = self.spaces.len();
+        let space = (start..count).find(|index| self.spaces[*index]);
+        let mark = (start..count).find(|index| self.word_ends[*index]);
+        let after_the_mark = mark.map_or(count, |index| index + 1);
+        space.unwrap_or(count).min(after_the_mark)
     }
 
     fn pieces(
