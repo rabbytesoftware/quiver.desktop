@@ -87,6 +87,7 @@ impl DownloadStore {
                 .retain(|id, _| queue.jobs.iter().any(|job| job.id == *id));
             downloads.heard.hear(&queue.jobs);
             downloads.queue = queue;
+            downloads.is_known = true;
         });
     }
 
@@ -179,6 +180,7 @@ mod tests {
         assert_eq!(
             store.of(HOST),
             HostDownloads {
+                is_known: true,
                 queue: queue(1),
                 heard,
                 ..HostDownloads::default()

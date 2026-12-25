@@ -7,6 +7,7 @@ use crate::theme::{NamedArt, PageArt};
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DownloadsPage {
+    pub is_known: bool,
     pub current: Option<DownloadCard>,
     pub waiting: Vec<DownloadCard>,
     pub finished: Vec<FinishedDownload>,
@@ -14,7 +15,8 @@ pub struct DownloadsPage {
 
 impl DownloadsPage {
     pub fn is_empty(&self) -> bool {
-        self.current.is_none() && self.waiting.is_empty() && self.finished.is_empty()
+        let has_cards = self.current.is_some() || !self.waiting.is_empty();
+        self.is_known && !has_cards && self.finished.is_empty()
     }
 
     pub fn art(&self) -> NamedArt {
@@ -65,6 +67,7 @@ pub fn downloads_page(
         .filter(|job| job.stage == DownloadStage::Installing);
     let waiting = arrange(jobs, downloads.moving.as_ref());
     DownloadsPage {
+        is_known: downloads.is_known,
         current: current.map(card),
         waiting: installing
             .chain(waiting)
