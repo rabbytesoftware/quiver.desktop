@@ -101,12 +101,16 @@ def scenes():
             yield f"{page}.{theme}", lit, shots
             for act in acts.keys() - pointed.keys():
                 yield f"{page}.{theme}", lit, [(act, size, acts[act])]
+    for page, env, _ in pages():
+        for theme in ("auto-light", "auto-dark"):
+            lit = {"QUIVER_DEMO_ROUTE": page, **env, "QUIVER_DEMO_THEME": theme}
+            yield f"{page}.{theme}", lit, [("whole", WHOLE, [])]
     staged = ["home", "library", "recommended", "collections", "collection", "search", "downloads"]
     routes = {page: env.get("QUIVER_DEMO_ROUTE", page) for page, env, _ in pages()}
     for page in staged:
-        for stage in ("loading", "failed", "disconnected", "empty"):
+        for stage in ("loading", "failed", "unreachable", "empty"):
             for theme in ("light", "dark"):
-                env = {"QUIVER_DEMO_ROUTE": routes[page], "QUIVER_DEMO_THEME": theme, "QUIVER_DEMO_STAGE": stage}
+                env = {"QUIVER_DEMO_ROUTE": routes[page], "QUIVER_DEMO_THEME": theme, "QUIVER_DEMO_STATE": stage}
                 yield f"{page}.{theme}", env, [(stage, DESIGN, [])]
 
 
@@ -166,6 +170,7 @@ def take(scene, display, pictures, folder):
             "XDG_STATE_HOME": f"{home}/state",
             "QUIVER_E2E_PORT": "0",
             "QUIVER_DEMO_PICTURES": pictures,
+            "QUIVER_DEMO_STRIP": "none",
             "ZED_ALLOW_EMULATED_GPU": "1",
             "VK_ICD_FILENAMES": "/usr/share/vulkan/icd.d/lvp_icd.json",
             **wanted,
