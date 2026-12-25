@@ -1,13 +1,22 @@
-WORKING first launch page
-2026-12-25 03:24 UTC
+WORKING full check of 963693de
+2026-12-25 03:30 UTC
 
-## Open
-- ARROW.md names no tags, and its heading is "Quiver", not "About Quiver". Which tag, and shall the file be changed (heading "## About Quiver", a `tags:` line)? Until told, the page shows what the file says: no tag, heading "Quiver".
+No open questions.
 
-## Note of 03:18Z, being done
-- It is the second case: the app itself has no data then. `FirstLaunch::detail()` fills only name, description, state and pictures, and nothing is read from Core during the first launch. The app will carry its ARROW.md and read it from there.
+## Notes of 03:18Z and 03:26Z, in 6da6abc1 and 963693de
+- It was the second case: the app itself had no data. `FirstLaunch::detail()` filled only name, description, state and pictures, and nothing is read from Core during the first launch. ARROW.md is now built into the app and read from there (`first_launch/own_arrow.rs`).
+- No way back; the banner is at (338,44), 1002 wide, side card x 1000 w 340 (test). The rest moved up with it.
+- Tag "quiver", Settings, "About Quiver" with its two paragraphs, Requirements; side card: Version, Maintainers, Requirements, Runs on, Links. "Requirements" is in the side card too, as on every page of an arrow. Inspect is left out: there is nothing of Core to inspect yet.
+- Address `...quiver.desktop@latest`; the block reads "2/4 - Verify checksum" with its bar. It is still 224 wide here, 180 comes with "page".
+- ARROW.md: as written in the note. A YAML parser compared old and new: apart from name, description, tags and the descriptions of the variables both are equal. The heading "# Quiver" and the line below the picture went, as part of the text.
+- The page during the first launch leaves the picture out. After the install the README comes from Core, with the picture.
+- The name "Quiver" is in the scenario `core/bootstrap.rs` (needs the box, only type-checked here). The recorded answers of Core in `tests/fixtures/real` still say "Quiver Desktop": they are recordings, so I didn't write into them.
+- Pictures: `after/963693de` on the pictures branch (4bb50d86): first-launch-page (also 800 to 1920), -settings, -installing, -done, light and dark.
 
-## Checks, all on cfcfe2ea
+## For settings
+- Settings of Quiver, Variables: the four fields stick out of the dialog on the right by about 170 px (first-launch-settings-light). The content column of the dialog has `flex_1` without `min_w_0` (`arrow_page/settings_dialog/mod.rs:307`), which is probably the reason: a long default value makes it as wide as its text. Not changed here.
+
+## Checks before that, all on cfcfe2ea
 - `cargo fmt --all --check`: clean. `cargo clippy --workspace --all-targets -- -D warnings` with the bridge: clean.
 - `cargo test --workspace --no-fail-fast`: 3351 passed, 0 failed, 48 ignored (the scenarios of the box and one more, which don't run here).
 - `check-layout`, `check-deps`, `check-ids`: ok.
