@@ -1,7 +1,7 @@
 pub(super) const ROW_GAP: f32 = 22.0;
 
 #[derive(Debug, PartialEq)]
-pub(super) struct CardRows {
+pub struct CardRows {
     columns: usize,
     heights: Vec<f32>,
     tops: Vec<f32>,
