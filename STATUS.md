@@ -1,15 +1,36 @@
-WORKING the findings of the two reviewers and the notes of 03:19Z and 03:34Z, checks on f58f685f
-2026-12-25T03:41:51Z
+STOPPED 8c637cb0
+2026-12-25T03:50:52Z
 controls 11f0d95d; base cca4a071 is merged in
 
-On c1588d61: the workspace's tests 3341 passed, 0 failed, 48 ignored (the scenarios of the box and one measurement); clippy -D warnings
-over all targets, fmt, check-layout, check-deps and check-ids clean. Clippy with the bridge was clean one commit earlier.
-Pictures: after/c1588d61 at a19366fc, automatic theme, light and dark, 1384 and 800, 1000, 1280, 1920 wide.
-Two readers who wrote nothing are at it now (rules; list against pictures). What they find comes on top.
+Nothing is half done. The last commit, 8c637cb0, had only its own tests: the 6 of settings_dialog::places passed.
+Not run on 8c637cb0: the workspace's tests, clippy, fmt --check, check-layout, check-deps, check-ids, the dark pictures of what it changes.
+
+The last commit with every check is f58f685f: 3343 passed, 0 failed, 48 ignored, three times in a row; clippy -D warnings over all targets and
+with the bridge, fmt, check-layout, check-deps, check-ids clean.
+One commit before it, 98fb38a3, one run ended without a result for quiver-app: settings::core::failed_jobs::tests::
+a_dependency_that_failed_is_told_with_the_reason_its_own_run_gives ran until the limit of 280 s. It did not come back in 3 whole runs and 32 runs
+of its module under load. The cause isn't known.
+
+Pictures at 77560f16: after/f58f685f whole set, light and dark; after/8c637cb0 only the tabs of an arrow's settings with long texts, light.
+
+## The two readers
+- Rules: a select or picker button that is disabled forgets the pointer; the demo's own parts are asked for only in the demo; a toast's corner is
+  compared exactly; `open_app.rs` is named after its type; unused derives gone; both variables of the demo are in docs/e2e.md. That nothing
+  shrinks when pressed is your 03:07 note; the decision log says so now.
+- List against pictures: one difference, the text in fields of 32, see 03:19 1.
+
+## Notes since c1588d61
+- 03:19 1: done. "20": ink 327 to 337, middle 332, box 316 to 348. gpui paints a layer without the text style around it, so in every dialog the
+  line height was 1.618 instead of 1.4; `LayerContent` carries the style now, for layers inside layers too. All fields are one: Engine's ink 145
+  to 155 (one lower than before, middle 150 of 132 to 168), remote dialog baseline 263 (was 264).
+- 03:19 2: done, the box begins at x 312 (padding 18). 03:19 3: done, `elevation::swatch`.
+- 03:34: done. The scroll area has `min_w_0` on this branch since 4603dd36, cca4a071 hasn't. Tested with a long arrow at 1384 and 800; without it
+  the test reads a right edge of 1274 instead of 1074.
+- 03:44: done in 8c637cb0. General, Variables, Version with another version picked, Dependencies looked at 1384 and 800; Extensions only by test,
+  Dependencies only by picture. A long value wraps, a long menu is cut.
 
 ## Open questions
-1. Placeholder grey: 118 in the light flat theme with 0.8 of the muted ink, the list says 117. No round opacity gives 117.
-2. swatch_row.rs: the hairline of a swatch is a shadow with blur 1, written by hand; it doesn't go through the halved blur. Left as it is.
+1. rows.rs: the label of a row keeps at least a third of it when a value or menu is very long. The third is my choice, the design has no number.
 
 ## Report
 - 1 to 5: done. A line outside the box is `Edge`, a quad (dialogs, popovers, tooltips, toasts, cards, rows, pills, the ring of Downloads, the
