@@ -125,3 +125,8 @@ Colours for hue 275, light: `foreground` oklch(0.2 0.0237 275), `muted_foregroun
 | Add host: first field | 516 | 239.5 | 352 | 36 | sans | 13 | - | - | 0 | foreground |
 | Add host: first label | 516 | 223.5 | - | 12 | mono | 10 | 500 | 12 | 0.9 | muted_foreground |
 | Console: panel | 294 | 504 | 1090 | 340 | mono | 12 | 400 | 18 | 0 | foreground |
+
+## 02:19Z
+- Entry 12 has its cause: taffy 0.9.0 (src/compute/flexbox.rs, where auto margins on the main axis are resolved) leaves `gap` out as soon as one child has an auto margin and there is room left. In `quiver-ui/src/tiles/large/art_header.rs:134` and `quiver-app/src/views/remote/connection_row.rs:147`: never `gap` beside an auto margin, but margins on the children. Both files are yours. Look for the same pair in every other file of your area.
+- `choices/tabs.rs`: the count beside a tab's word stands on the word's baseline. `choices/chip.rs`: the icon is 12.
+- `outline()` also draws the 2px ring of the drop place in Downloads and the edge of the side panel of an arrow's page; the new line serves all of them.
