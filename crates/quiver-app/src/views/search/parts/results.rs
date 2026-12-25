@@ -40,15 +40,22 @@ pub(in crate::views::search) fn results(
     });
     let has_network = !model.network.is_empty() || model.is_asking;
     let network = has_network.then(|| {
-        let waiting = model.is_asking.then(|| match model.network.is_empty() {
-            true => placeholders(SCREEN, PLACEHOLDERS, COLUMNS),
-            false => placeholders(SCREEN, COLUMNS, COLUMNS).mt(px(CardGrid::ROW_GAP)),
-        });
         labelled("search.shelf.network", text::SHELF_NETWORK, view, cx)
             .child(cards(view, model.network.len(), |results| &results.network))
-            .children(waiting)
+            .children(awaited(model))
     });
     div().children(vault).children(network)
+}
+
+fn awaited(model: &ResultsModel) -> Option<Div> {
+    if !model.is_asking {
+        return None;
+    }
+    if model.network.is_empty() {
+        return Some(placeholders(SCREEN, PLACEHOLDERS, COLUMNS));
+    }
+    let next_row = placeholders(SCREEN, COLUMNS, COLUMNS);
+    Some(next_row.mt(px(CardGrid::ROW_GAP)))
 }
 
 fn cards(

@@ -66,7 +66,8 @@ impl<T: Clone + PartialEq> Query<T> {
             true => self.state.update(start),
             false => self.state.update_quiet(start),
         }
-        if self.settle(&before, fetch.await) || is_first {
+        self.settle(fetch.await);
+        if is_first || self.differs_from(&before) {
             self.state.notify();
         }
     }
@@ -78,24 +79,30 @@ impl<T: Clone + PartialEq> Query<T> {
         F: Future<Output = crate::Result<T>>,
     {
         let before = self.state.snapshot();
-        if self.settle(&before, fetch.await) {
+        self.settle(fetch.await);
+        if self.differs_from(&before) {
             self.state.notify();
         }
     }
 
     fn settle(
         &self,
-        before: &QueryState<T>,
         result: crate::Result<T>,
-    ) -> bool {
+    ) {
         self.state.update_quiet(|read| {
             read.loading = false;
             match result {
                 Ok(data) => (read.data, read.error) = (Some(data), None),
                 Err(error) => read.error = Some(error.to_string()),
             }
-            read != before
-        })
+        });
+    }
+
+    fn differs_from(
+        &self,
+        before: &QueryState<T>,
+    ) -> bool {
+        self.state.read(|read| read != before)
     }
 }
 

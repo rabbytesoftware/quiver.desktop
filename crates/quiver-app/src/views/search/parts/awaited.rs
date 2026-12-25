@@ -1,11 +1,9 @@
 use gpui::prelude::*;
 use gpui::{div, px, relative, Div};
-use quiver_ui::Skeleton;
+use quiver_ui::{FilterRow, Skeleton};
 
 const COUNT_WIDTH: f32 = 72.0;
 const BAR: f32 = 12.0;
-const ROW: f32 = 30.0;
-const ROW_PADDING: f32 = 8.0;
 const ROW_SHARES: [f32; 3] = [0.7, 0.5, 0.6];
 
 pub(super) fn count() -> Skeleton {
@@ -14,7 +12,11 @@ pub(super) fn count() -> Skeleton {
 
 pub(super) fn rows() -> Div {
     let bars = ROW_SHARES.map(|share| {
-        let row = div().flex().items_center().h(px(ROW)).px(px(ROW_PADDING));
+        let row = div()
+            .flex()
+            .items_center()
+            .h(px(FilterRow::HEIGHT))
+            .px(px(FilterRow::PADDING));
         row.child(Skeleton::new(relative(share), px(BAR)))
     });
     div()

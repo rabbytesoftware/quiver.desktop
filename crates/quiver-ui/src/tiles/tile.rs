@@ -26,7 +26,7 @@ use crate::tiles::caption_words::CaptionWords;
 use crate::tiles::flying::flying_art::FlyingArt;
 use crate::tiles::tile_action::TileAction;
 use crate::tiles::tile_art::{TileArt, AFTER_THE_MARK};
-use crate::tiles::tile_caption::TileCaption;
+use crate::tiles::tile_caption::{TileCaption, LINE as CAPTION_LINE, TOP as CAPTION_ABOVE};
 use crate::tiles::tile_lift::lifted;
 use crate::tiles::tile_strip::{TileStrip, HEIGHT as STRIP};
 
@@ -180,6 +180,9 @@ impl Tile {
         self.on_click = Some(Rc::new(act));
         self
     }
+
+    pub const CAPTION_ABOVE: f32 = CAPTION_ABOVE;
+    pub const CAPTION_LINE: f32 = CAPTION_LINE;
 
     pub fn height(width: f32) -> f32 {
         width / 2.0 + TileCaption::HEIGHT
