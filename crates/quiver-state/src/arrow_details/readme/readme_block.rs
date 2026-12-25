@@ -1,4 +1,5 @@
 use super::fence::Fence;
+use super::list_item::indent_of;
 use super::{BlockKind, ItemMark, ListItem};
 
 const LARGEST_IN_BLOCKS: usize = 48 * 1024;
@@ -7,6 +8,8 @@ const TABLE: char = '|';
 const HARD_BREAKS: [&str; 2] = ["  ", "\\"];
 const STARTS: [&str; 6] = ["#", ">", "|", "```", "~~~", "<"];
 const DEEPEST_HEADING: usize = 6;
+const INDENTED_CODE: usize = 4;
+const FIRST: usize = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReadmeBlock {
@@ -15,7 +18,16 @@ pub struct ReadmeBlock {
 }
 
 fn starts_an_item(line: &str) -> bool {
-    ItemMark::read(line.trim_start()).is_some()
+    ItemMark::read(&line[indent_of(line)..]).is_some()
+}
+
+fn starts_a_list(line: &str) -> bool {
+    let is_a_first = |mark| !matches!(mark, ItemMark::Number(number) if number != FIRST);
+    ItemMark::read(line).is_some_and(|(mark, _)| is_a_first(mark))
+}
+
+fn is_a_list(text: &str) -> bool {
+    indent_of(text) < INDENTED_CODE && starts_an_item(text)
 }
 
 fn level_of(line: &str) -> Option<usize> {
@@ -25,6 +37,10 @@ fn level_of(line: &str) -> Option<usize> {
     is_heading.then_some(level)
 }
 
+fn is_after_a_heading(block: &[&str]) -> bool {
+    block.first().is_some_and(|first| level_of(first).is_some())
+}
+
 fn stands_apart(
     line: &str,
     block: &[&str],
@@ -32,9 +48,7 @@ fn stands_apart(
     let Some(first) = block.first() else {
         return false;
     };
-    let is_after_a_heading = level_of(first).is_some();
-    let starts_a_list = starts_an_item(line) && !starts_an_item(first);
-    is_after_a_heading || level_of(line).is_some() || starts_a_list
+    level_of(line).is_some() || (starts_a_list(line) && !starts_an_item(first))
 }
 
 fn starts_something(line: &str) -> bool {
@@ -77,6 +91,7 @@ fn blocks(lines: &[String]) -> Vec<String> {
             continue;
         }
         match blocks.last_mut() {
+            Some(block) if is_after_a_heading(block) => blocks.push(vec![line]),
             Some(block) if is_code || !stands_apart(line, block) => block.push(line),
             _ => blocks.push(vec![line]),
         }
@@ -89,24 +104,20 @@ impl ReadmeBlock {
     fn new(text: String) -> Self {
         let kind = match level_of(&text) {
             Some(level) => BlockKind::Heading(level),
-            None if starts_an_item(&text) => BlockKind::List(ListItem::all_of(&text)),
+            None if is_a_list(&text) => BlockKind::List(ListItem::all_of(&text)),
             None if text.starts_with(TABLE) => BlockKind::Table,
             None => BlockKind::Text,
         };
         Self { text, kind }
     }
 
-    fn whole(text: String) -> Self {
-        Self {
-            text,
-            kind: BlockKind::Whole,
-        }
-    }
-
     pub fn all_of(source: &str) -> Vec<Self> {
         let lines = reflowed(source);
         if source.len() > LARGEST_IN_BLOCKS {
-            return vec![Self::whole(lines.join("\n"))];
+            return vec![Self {
+                text: lines.join("\n"),
+                kind: BlockKind::Text,
+            }];
         }
         blocks(&lines).into_iter().map(Self::new).collect()
     }
@@ -141,6 +152,16 @@ mod tests {
             ("hard  \nbreak\\\nhere", vec!["hard  \nbreak\\\nhere"]),
             ("1. one\n2. two\nmore", vec!["1. one\n2. two more"]),
             (" \n\n", vec![]),
+            (
+                "## Install\n```sh\n# run\nnpm i\n```",
+                vec!["## Install", "```sh\n# run\nnpm i\n```"],
+            ),
+            (
+                "released in\n2024. It was big",
+                vec!["released in\n2024. It was big"],
+            ),
+            ("text\n1. one", vec!["text", "1. one"]),
+            ("text\n\n* * *", vec!["text", "* * *"]),
         ] {
             assert_eq!(texts(source), expected, "{source}");
         }
@@ -148,7 +169,7 @@ mod tests {
 
     #[test]
     fn a_block_knows_what_it_is() {
-        let source = "# One\ntext\n### Three\n#tag\n\n- item\n\n| a |\n| - |";
+        let source = "# One\ntext\n### Three\n#tag\n\n- item\n\n| a |\n| - |\n\n    - code";
         let kinds: Vec<BlockKind> = ReadmeBlock::all_of(source)
             .into_iter()
             .map(|block| block.kind)
@@ -162,6 +183,7 @@ mod tests {
                 BlockKind::Text,
                 BlockKind::List(ListItem::all_of("- item")),
                 BlockKind::Table,
+                BlockKind::Text,
             ]
         );
     }

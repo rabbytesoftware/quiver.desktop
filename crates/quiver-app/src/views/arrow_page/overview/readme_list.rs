@@ -34,7 +34,7 @@ fn beside_the_words(
                 .whitespace_nowrap()
                 .text_size(px(TEXT))
                 .line_height(px(LINE))
-                .child(SharedString::from(number.clone()));
+                .child(SharedString::from(format!("{number}.")));
             Some(place.pr(px(NUMBER_BEFORE_THE_WORDS)).child(number))
         }
         ItemMark::Box => None,

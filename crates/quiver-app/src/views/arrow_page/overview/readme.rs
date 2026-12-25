@@ -36,7 +36,6 @@ fn drawn(
     let place = format!("{README}.{index}");
     match &block.kind {
         BlockKind::Text => text.words(place, &block.text).into_any_element(),
-        BlockKind::Whole => text.whole(place, &block.text).into_any_element(),
         BlockKind::Table => text.table(place, &block.text).into_any_element(),
         BlockKind::Heading(level) => text.heading(place, *level, &block.text).into_any_element(),
         BlockKind::List(items) => list(&place, items, text).into_any_element(),

@@ -96,6 +96,7 @@ impl Extensions {
                 let words = field.read(cx).value().trim().to_owned();
                 self.look_for(words, cx);
             }
+            InputEvent::PressEnter { .. } if self.words.is_empty() => {}
             InputEvent::PressEnter { .. } => self.open_in_search(cx),
             InputEvent::Focus | InputEvent::Blur => {}
         }

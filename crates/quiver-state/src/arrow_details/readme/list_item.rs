@@ -8,17 +8,38 @@ pub struct ListItem {
     pub text: String,
 }
 
-fn indent_of(line: &str) -> usize {
-    line.len() - line.trim_start().len()
+pub(super) fn indent_of(line: &str) -> usize {
+    line.len() - line.trim_start_matches([' ', '\t']).len()
 }
 
-fn depth_at(
+fn enter(
+    outer: &mut Vec<Level>,
     indent: usize,
-    outer: &mut Vec<usize>,
-) -> usize {
-    outer.retain(|known| *known < indent);
-    outer.push(indent);
-    outer.len() - 1
+) {
+    outer.retain(|level| level.indent <= indent);
+    if outer.last().is_none_or(|level| level.indent < indent) {
+        outer.push(Level {
+            indent,
+            last_number: None,
+        });
+    }
+}
+
+struct Level {
+    indent: usize,
+    last_number: Option<usize>,
+}
+
+impl Level {
+    fn count(
+        &mut self,
+        mark: &ItemMark,
+    ) {
+        self.last_number = match mark {
+            ItemMark::Number(written) => Some(self.last_number.map_or(*written, |last| last + 1)),
+            ItemMark::Bullet | ItemMark::Box => None,
+        };
+    }
 }
 
 impl ListItem {
@@ -29,29 +50,37 @@ impl ListItem {
             let is_code = fence.holds(line);
             let indent = indent_of(line);
             let marked = ItemMark::read(&line[indent..]).filter(|_| !is_code);
-            match (marked, items.last_mut()) {
-                (Some((mark, words)), _) => items.push(Self {
-                    depth: depth_at(indent, &mut outer),
-                    mark,
-                    text: words.into(),
-                }),
-                (None, Some(item)) => item.go_on(line, outer.last().copied()),
-                (None, None) => {}
+            let Some((mark, words)) = marked else {
+                go_on(&mut items, line, outer.last());
+                continue;
+            };
+            enter(&mut outer, indent);
+            if let Some(level) = outer.last_mut() {
+                level.count(&mark);
             }
+            let number = outer.last().and_then(|level| level.last_number);
+            items.push(Self {
+                depth: outer.len() - 1,
+                mark: number.map_or(mark, ItemMark::Number),
+                text: words.into(),
+            });
         }
         items
     }
+}
 
-    fn go_on(
-        &mut self,
-        line: &str,
-        indent: Option<usize>,
-    ) {
-        const UNDER_THE_WORDS: usize = 2;
-        let most = indent.unwrap_or_default() + UNDER_THE_WORDS;
-        self.text.push('\n');
-        self.text.push_str(&line[indent_of(line).min(most)..]);
-    }
+fn go_on(
+    items: &mut [ListItem],
+    line: &str,
+    level: Option<&Level>,
+) {
+    const UNDER_THE_WORDS: usize = 2;
+    let (Some(item), Some(level)) = (items.last_mut(), level) else {
+        return;
+    };
+    let most = level.indent + UNDER_THE_WORDS;
+    item.text.push('\n');
+    item.text.push_str(&line[indent_of(line).min(most)..]);
 }
 
 #[cfg(test)]
@@ -65,16 +94,40 @@ mod tests {
             mark,
             text: text.into(),
         };
-        let number = |number: &str| ItemMark::Number(number.into());
         let block = "- one\n  ```\n  - code\n  ```\n  - deeper\n    1. deepest\n- two";
         assert_eq!(
             ListItem::all_of(block),
             [
                 item(0, ItemMark::Bullet, "one\n```\n- code\n```"),
                 item(1, ItemMark::Bullet, "deeper"),
-                item(2, number("1."), "deepest"),
+                item(2, ItemMark::Number(1), "deepest"),
                 item(0, ItemMark::Bullet, "two"),
             ]
         );
+    }
+
+    #[test]
+    fn numbers_go_on_from_the_first_whatever_is_written() {
+        let marks = |block: &str| -> Vec<ItemMark> {
+            let items = ListItem::all_of(block).into_iter();
+            items.map(|item| item.mark).collect()
+        };
+        let numbers = |numbers: &[usize]| -> Vec<ItemMark> {
+            numbers.iter().copied().map(ItemMark::Number).collect()
+        };
+        assert_eq!(marks("1. a\n1. b\n1. c"), numbers(&[1, 2, 3]));
+        assert_eq!(marks("4. a\n4. b"), numbers(&[4, 5]));
+        let nested = "1. a\n   1. b\n   1. c\n1. d\n   1. e";
+        assert_eq!(marks(nested), numbers(&[1, 1, 2, 2, 1]));
+    }
+
+    #[test]
+    fn wide_spaces_belong_to_the_words() {
+        for (block, text) in [
+            ("- a  \n \u{a0}x", "a  \n\u{a0}x"),
+            ("- a\n  ```\n\u{3000}x\n  ```", "a\n```\n\u{3000}x\n```"),
+        ] {
+            assert_eq!(ListItem::all_of(block)[0].text, text);
+        }
     }
 }

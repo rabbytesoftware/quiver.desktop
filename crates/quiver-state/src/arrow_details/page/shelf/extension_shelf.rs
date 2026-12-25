@@ -64,6 +64,11 @@ fn count_of(
         .map_or(0, |group| group.rows.len())
 }
 
+fn count_of_all(input: &ShelfInput<'_>) -> usize {
+    let kinds = input.accepts.iter();
+    kinds.map(|kind| count_of(input, &kind.key)).sum()
+}
+
 fn tabs(
     input: &ShelfInput<'_>,
     tr: &Translator,
@@ -133,7 +138,7 @@ impl ExtensionShelf {
         Self {
             placeholder: tr.t_with(page::SEARCH_EXTENSIONS, &search),
             line: said_of_nothing(input).filter(|_| cards.is_empty()),
-            link: link_to_all(cards.len(), &title, tr),
+            link: link_to_all(count_of_all(input).max(cards.len()), &title, tr),
             cards: cards
                 .into_iter()
                 .take(MOST_SHOWN)
@@ -292,8 +297,8 @@ mod tests {
         let nothing = ResultsModel::default();
         for (kind, shown, link) in [
             (None, 3, Some("All 5 extensions")),
-            (Some("theme"), 3, Some("All 4 extensions")),
-            (Some("tool"), 1, None),
+            (Some("theme"), 3, Some("All 5 extensions")),
+            (Some("tool"), 1, Some("All 5 extensions")),
         ] {
             let shelf = shelf(&section, "", kind, &nothing);
             assert_eq!(

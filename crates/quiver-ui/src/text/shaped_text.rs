@@ -190,10 +190,8 @@ impl ShapedText {
         start: usize,
     ) -> usize {
         let count = self.spaces.len();
-        let space = (start..count).find(|index| self.spaces[*index]);
-        let mark = (start..count).find(|index| self.word_ends[*index]);
-        let after_the_mark = mark.map_or(count, |index| index + 1);
-        space.unwrap_or(count).min(after_the_mark)
+        let last = (start..count).find(|index| self.spaces[*index] || self.word_ends[*index]);
+        last.map_or(count, |index| index + usize::from(self.word_ends[index]))
     }
 
     fn pieces(

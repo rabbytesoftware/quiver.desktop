@@ -85,7 +85,8 @@ impl ArrowPageView {
         cx: &mut Context<Self>,
     ) {
         let page = self.arrow.read(cx).page();
-        let has_preview = page.is_some_and(|page| page.row.info.is_some());
+        let has_preview =
+            page.is_some_and(|page| page.row.info.is_some() && page.row.block.is_none());
         self.readme
             .follow(page.and_then(|page| page.readme.as_deref()));
         if !has_preview {

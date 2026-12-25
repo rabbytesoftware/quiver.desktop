@@ -49,6 +49,7 @@ fn code_block() -> StyleRefinement {
 fn style() -> TextViewStyle {
     TextViewStyle::default()
         .paragraph_gap(rems(0.0))
+        .heading_font_size(|level, _| heading_size(usize::from(level)))
         .code_block(code_block())
 }
 
@@ -81,15 +82,6 @@ impl ReadmeText<'_> {
         source: &str,
     ) -> TextView {
         self.drawn(place, source.to_owned(), style())
-    }
-
-    pub fn whole(
-        &mut self,
-        place: String,
-        source: &str,
-    ) -> TextView {
-        let sizes = style().heading_font_size(|level, _| heading_size(usize::from(level)));
-        self.drawn(place, source.to_owned(), sizes)
     }
 
     pub fn heading(

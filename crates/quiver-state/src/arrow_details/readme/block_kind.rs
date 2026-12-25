@@ -6,5 +6,4 @@ pub enum BlockKind {
     Heading(usize),
     List(Vec<ListItem>),
     Table,
-    Whole,
 }

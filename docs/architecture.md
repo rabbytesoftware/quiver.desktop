@@ -351,8 +351,9 @@ A run or an update of Quiver's own row also carries its release, which `OwnRelea
 - The side card stands beside the overview, and under it when the page is 760 px wide or less. An overview with neither
   a README nor requirements is left out.
 - The extensions of an installed app stand above the overview. Those of an app that isn't installed stand under it, and
-  show nothing until something is typed.
-- An installed app that takes more than one kind of extension shows a tab for each, also when it has none.
+  show no card until something is typed.
+- An app that takes more than one kind of extension shows a tab for each, also when it has none. At most three cards
+  stand there; with more, a link under them says how many there are and opens the search in the app.
 - Settings and Inspect close when the arrow is gone. The page then says that it couldn't be loaded.
 - Settings also close when the arrow leaves the library, although Core still shows a preview of it, and when no section is
   left. What was typed goes, and nothing is saved for it any more. A question about removing an arrow ends when that arrow
