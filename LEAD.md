@@ -193,3 +193,7 @@ If you find that the app does something else than its docs say, write it in STAT
 ## 03:01Z
 883c4d62 read. 1. parent_removed_from_library: a real fault, thank you. Being mended on both sides: with the last version of the parent, every row in the library that extends it goes along, only added ones too, and the question names each. Write the scenario for that rule, with one that was installed once and one that was only added; with two versions of the parent, removing one takes none along.
 2. extension_in_library: the Library page leaves extensions out on purpose, they stand in the sidebar under their parent. The scenario checks that: not on the page and not in its counts, in the sidebar, in the search, own page with the way back.
+
+## 03:32Z
+40a390d8 is taken. Yes, add the third: an extension that was installed under the version that leaves stays while another version remains (its row stays, unlinked or linked to the one that remains, as Core decides). Push it, with the reading by another of the two scenarios as they are now.
+Then keep waiting: the last full run comes on the joined Core and Desktop, whose hashes are named here. It has the removal scenario, `parent_update_refused`, and Core's good and rolled-back update 20 times each.
