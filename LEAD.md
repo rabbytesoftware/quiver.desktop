@@ -133,3 +133,9 @@ Colours for hue 275, light: `foreground` oklch(0.2 0.0237 275), `muted_foregroun
 
 ## 02:35Z
 The script that takes the pictures is a tool for this work and doesn't go into the pull request: it lives on your -pictures branch, not on the code branch (this replaces what was said before). If it is in a commit of the code branch already, take it out with a new commit. States added to the demo data stay in the code, under all rules. Where the script waits for the app, let the bridge say when it is ready (wait.signal, a tree that no longer changes), not a fixed time.
+
+## 02:36Z
+One more for your part, the bold titles on Windows. Cause proven there: crates/quiver-app/assets/fonts/SpaceGrotesk-SemiBold.ttf has a STAT table without a weight value, so DirectWrite takes the file for "Regular, weight 1" and answers a request for 600 with the Bold file. Medium and Bold have their value (500, 700); Inter SemiBold has no STAT table and is found.
+1. Look first whether the font's own project (github.com/floriankarsten/space-grotesk, the static TTFs of its releases or of its fonts folder) has a SemiBold whose STAT says 600. If so, that file, unchanged, and the Medium and Bold of the same release if the version differs.
+2. If not: the file we have, with only the STAT entry mended to 600; outlines, metrics and names stay. SpaceGrotesk-OFL.txt stays beside it and says in one line what was changed (the licence allows it, it reserves no font name).
+A test in quiver-app reads the shipped files and checks that each one's OS/2 weight and STAT weight, if it has one, are the same and are the weight the app asks for. Say in STATUS which of the two it was, with the source and its hash.
