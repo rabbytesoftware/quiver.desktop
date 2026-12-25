@@ -174,3 +174,6 @@ The large card's title, its gap and its icon come from the page part.
 
 ## 03:04Z
 Point 4 of the last note ("on disk" in the progress line) is taken back: `received` is the bytes on the disk and stands on the right already. Nothing to do there.
+
+## 03:07Z
+`base cca4a071` (claude/atlantis-look-shell) is out: controls and placeholders in one state. Merge it now; it is the only common ground, no other hash of the other parts. In it `PointerGlide::held`, `.share()` and `Pace::PRESS` are gone, nothing shrinks when pressed. After the merge: clippy, the workspace's tests, new pictures in the automatic theme, light and dark, at 1384, 1000 and 800 wide. Then `CHECKED <hash>`.
