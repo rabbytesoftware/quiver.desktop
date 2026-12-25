@@ -120,7 +120,9 @@ mod tests {
         let mine = held("github.com/a/rust-one", "rust one");
         let new = network("github.com/c/rust-two", "rust two");
         let asked = summary(&[true, false]);
+        let library = [plain("github.com/a/rust-one@stable")];
         let input = ResultsInput {
+            library: &library,
             local: std::slice::from_ref(&mine),
             streamed: std::slice::from_ref(&new),
             summary: Some(&asked),
@@ -131,7 +133,10 @@ mod tests {
             build_results(&input),
             ResultsModel {
                 count: 2,
-                vault: vec![without_row(&mine)],
+                vault: vec![ListedArrow {
+                    found: mine,
+                    row: Some(library[0].clone()),
+                }],
                 network: vec![without_row(&new)],
                 source_line: Some(SourceLine {
                     sources: 2,

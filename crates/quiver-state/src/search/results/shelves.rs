@@ -22,7 +22,7 @@ impl Shelves {
                 .partition(|listed| listed.found.installed),
             None => shown
                 .map(|found| ListedArrow::of(found, input.library))
-                .partition(|listed| listed.row.is_some() || listed.found.installed),
+                .partition(|listed| listed.row.is_some()),
         };
         Self { vault, network }
     }
@@ -55,9 +55,9 @@ mod tests {
     }
 
     #[test]
-    fn what_the_person_has_goes_to_the_vault_with_its_row() {
+    fn only_what_has_a_row_in_the_library_goes_to_the_vault() {
         let library = [plain("github.com/b/kept@stable")];
-        let installed = held("github.com/a/installed", "installed");
+        let elsewhere = held("github.com/a/elsewhere", "elsewhere");
         let curated = SearchEntry {
             provenance: Some(SearchProvenance::Collection),
             ..network("github.com/a/curated", "curated")
@@ -72,7 +72,7 @@ mod tests {
             Shelves::of(
                 &input,
                 vec![
-                    installed.clone(),
+                    elsewhere.clone(),
                     curated.clone(),
                     kept.clone(),
                     new.clone()
@@ -80,8 +80,12 @@ mod tests {
                 &[]
             ),
             Shelves {
-                vault: vec![without_row(installed), with_row(kept, &library[0])],
-                network: vec![without_row(curated), without_row(new)],
+                vault: vec![with_row(kept, &library[0])],
+                network: vec![
+                    without_row(elsewhere),
+                    without_row(curated),
+                    without_row(new)
+                ],
             }
         );
     }
