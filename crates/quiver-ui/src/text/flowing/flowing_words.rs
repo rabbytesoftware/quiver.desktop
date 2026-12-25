@@ -86,55 +86,67 @@ impl FlowingWords {
         }
     }
 
-    fn listen(
+    fn mark_from_a_press(
         &self,
         text: Rc<LaidText>,
         bounds: Bounds<Pixels>,
-        hitbox: &Hitbox,
+        whole: Hitbox,
         window: &mut Window,
-        cx: &App,
     ) {
-        let view = window.current_view();
-        let (is_held, has_marked) = {
-            let marked = self.marked.read(cx);
-            (marked.is_held, !marked.span().is_empty())
-        };
-        let (marked, words, over) = (self.marked.clone(), text.clone(), hitbox.clone());
+        let (view, marked) = (window.current_view(), self.marked.clone());
         window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
             if !phase.bubble() || event.button != MouseButton::Left {
                 return;
             }
-            let at = words.index_at(event.position - bounds.origin);
-            let is_over = over.is_hovered(window);
-            marked.update(cx, |marked, _| match is_over {
-                true => marked.begin(at),
-                false => marked.clear(),
-            });
-            if is_over || has_marked {
+            if whole.is_hovered(window) {
+                let at = text.index_at(event.position - bounds.origin);
+                marked.update(cx, |marked, _| marked.begin(at));
+                return cx.notify(view);
+            }
+            if !marked.read(cx).is_idle() {
+                marked.update(cx, |marked, _| marked.clear());
                 cx.notify(view);
             }
         });
-        if !is_held {
-            return;
-        }
-        let (marked, words) = (self.marked.clone(), text.clone());
+    }
+
+    fn mark_to_the_pointer(
+        &self,
+        text: Rc<LaidText>,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+    ) {
+        let (view, marked) = (window.current_view(), self.marked.clone());
         window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-            if !phase.bubble() {
+            let is_pressed = event.pressed_button == Some(MouseButton::Left);
+            if !phase.bubble() || !is_pressed || !marked.read(cx).is_held {
                 return;
             }
-            let at = words.index_at(event.position - bounds.origin);
+            let at = text.index_at(event.position - bounds.origin);
+            if marked.read(cx).has_reached(at) {
+                return;
+            }
             marked.update(cx, |marked, _| marked.reach(at));
             cx.notify(view);
         });
-        let marked = self.marked.clone();
+    }
+
+    fn let_go_or_open(
+        &self,
+        text: Rc<LaidText>,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+    ) {
+        let (view, marked) = (window.current_view(), self.marked.clone());
         window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
-            if !phase.bubble() {
+            let is_left = event.button == MouseButton::Left;
+            if !phase.bubble() || !is_left || !marked.read(cx).is_held {
                 return;
             }
             marked.update(cx, |marked, _| marked.let_go());
             cx.notify(view);
             let link = text.link_at(event.position - bounds.origin);
-            if let Some(link) = link.filter(|_| !has_marked) {
+            if let Some(link) = link.filter(|_| marked.read(cx).is_idle()) {
                 cx.stop_propagation();
                 cx.open_url(&link);
             }
@@ -229,6 +241,8 @@ impl Element for FlowingWords {
         for link in links {
             window.set_cursor_style(CursorStyle::PointingHand, link);
         }
-        self.listen(text.clone(), bounds, whole, window, cx);
+        self.mark_from_a_press(text.clone(), bounds, whole.clone(), window);
+        self.mark_to_the_pointer(text.clone(), bounds, window);
+        self.let_go_or_open(text.clone(), bounds, window);
     }
 }

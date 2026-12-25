@@ -69,14 +69,16 @@ impl Shaping<'_> {
         let text = SharedString::from(text.to_owned());
         let run = self.run(piece, text.len());
         let system = self.window.text_system();
-        let room = |is_at_the_end: bool| match piece.is_code && is_at_the_end {
+        let beside = match piece.is_code {
             true => BESIDE_CODE,
             false => px(0.0),
         };
+        let starts_it = part.start == whole.start;
+        let ends_it = part.end == whole.end;
         Fragment {
             line: system.shape_line(text, size, &[run], None),
-            before: room(part.start == whole.start),
-            after: room(part.end == whole.end),
+            before: starts_it.then_some(beside).unwrap_or_default(),
+            after: ends_it.then_some(beside).unwrap_or_default(),
             span: part,
             left,
             is_code: piece.is_code,

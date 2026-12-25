@@ -1,7 +1,9 @@
+use super::rule::is_a_rule;
+
 const BULLETS: [&str; 3] = ["- ", "* ", "+ "];
 const BOXES: [&str; 3] = ["[ ] ", "[x] ", "[X] "];
 const NUMBER_ENDS: [char; 2] = ['.', ')'];
-const RULES: [char; 2] = ['-', '*'];
+const MOST_DIGITS: usize = 9;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ItemMark {
@@ -27,18 +29,11 @@ impl ItemMark {
     }
 }
 
-fn is_a_rule(line: &str) -> bool {
-    const LEAST: usize = 3;
-    RULES.iter().any(|mark| {
-        let marks = line.chars().filter(|letter| !letter.is_whitespace());
-        marks.clone().count() >= LEAST && marks.clone().all(|letter| letter == *mark)
-    })
-}
-
 fn numbered(line: &str) -> Option<(ItemMark, &str)> {
     let (mark, words) = line.split_once(' ')?;
     let number = mark.strip_suffix(NUMBER_ENDS)?;
-    let is_number = number.bytes().all(|digit| digit.is_ascii_digit());
+    let is_number =
+        number.len() <= MOST_DIGITS && number.bytes().all(|digit| digit.is_ascii_digit());
     let number = number.parse().ok().filter(|_| is_number)?;
     Some((ItemMark::Number(number), words))
 }
@@ -60,6 +55,7 @@ mod tests {
             ("- - -", None),
             ("* * *", None),
             ("+5. more", None),
+            ("1234567890. more", None),
             ("**bold** word", None),
             ("3.5 cores", None),
             (". dot", None),

@@ -138,15 +138,16 @@ fn rows_of(
             reached = px(0.0);
         }
         if needed > room {
-            cut_into(&mut rows, text, &word, shaping, room);
+            cut_into(&mut rows, text, &written(text, &word), shaping, room);
         }
-        if let Some(row) = rows.last_mut() {
-            reached = match row.start > word.start {
-                true => shaping.width_of(&(row.start..word.end)),
-                false => reached + shaping.width_of(&word),
-            };
-            row.end = word.end;
+        let Some(row) = rows.last_mut() else {
+            continue;
+        };
+        reached += shaping.width_of(&word);
+        if row.start > word.start {
+            reached = shaping.width_of(&(row.start..word.end));
         }
+        row.end = word.end;
     }
     rows.iter().map(|row| written(text, row)).collect()
 }
@@ -183,6 +184,17 @@ mod tests {
     use crate::text::flowing::flowing_look::FlowingLook;
     use crate::text::flowing::flowing_piece::FlowingPiece;
 
+    fn look() -> FlowingLook {
+        FlowingLook {
+            size: px(14.0),
+            line_height: px(22.0),
+            ink: black(),
+            code_family: "JetBrains Mono".into(),
+            code_size: px(12.0),
+            code_ground: black(),
+        }
+    }
+
     fn piece(
         text: &str,
         link: Option<&str>,
@@ -200,14 +212,7 @@ mod tests {
     #[gpui::test]
     fn a_link_has_a_place_on_every_row_it_is_written_on(cx: &mut TestAppContext) {
         let window = cx.add_empty_window();
-        let look = FlowingLook {
-            size: px(14.0),
-            line_height: px(22.0),
-            ink: black(),
-            code_family: "JetBrains Mono".into(),
-            code_size: px(12.0),
-            code_ground: black(),
-        };
+        let look = look();
         let pieces = [
             piece("See ", None),
             piece("the long guide", Some("a")),
@@ -230,6 +235,29 @@ mod tests {
                 let beside = point(place.right() + px(1.0), place.center().y);
                 assert_eq!(text.link_at(beside), None);
             }
+        }
+    }
+
+    #[gpui::test]
+    fn no_letter_is_lost_and_no_row_is_empty_at_any_width(cx: &mut TestAppContext) {
+        let window = cx.add_empty_window();
+        let (look, pieces) = (look(), [piece("see aaaaaaaaaaaaaaaaaaaa end", None)]);
+        for room in 8..240 {
+            let rows = window.update(|window, _| {
+                let shaping = Shaping {
+                    pieces: &pieces,
+                    look: &look,
+                    style: window.text_style(),
+                    window,
+                };
+                rows_of(&shaping.text(), &shaping, Some(px(room as f32)))
+            });
+            let text = pieces[0].text.as_ref();
+            let written: String = rows.iter().map(|row| &text[row.clone()]).collect();
+            assert_eq!(written.replace(' ', ""), text.replace(' ', ""), "{room}");
+            let is_clean =
+                |row: &Range<usize>| !row.is_empty() && !text[row.clone()].starts_with(' ');
+            assert!(rows.iter().all(is_clean), "{room}: {rows:?}");
         }
     }
 }

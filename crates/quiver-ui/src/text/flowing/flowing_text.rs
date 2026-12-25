@@ -52,6 +52,7 @@ impl RenderOnce for FlowingText {
         cx: &mut App,
     ) -> impl IntoElement {
         let marked = window.use_keyed_state(self.id.clone(), cx, |_, cx| MarkedSpan::new(cx));
+        marked.update(cx, |marked, _| marked.follow(&self.pieces));
         let focus = marked.read(cx).focus.clone();
         let selector = self.id.to_string();
         let words = FlowingWords {

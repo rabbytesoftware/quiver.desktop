@@ -33,6 +33,16 @@ fn a_line_is_read_piece_by_piece() {
         ),
         ("**a *b* `c`**", "b[a ]bi[b]b[ ]bc[c]"),
         ("`x` *a **b*", "c[x][ ]i[a **b]"),
+        (
+            "Works on (*nix) and (*BSD) with `sh`",
+            "[Works on (*nix) and (*BSD) with ]c[sh]",
+        ),
+        (
+            "Needs (~5GB) or (~6GB) in `/data`",
+            "[Needs (~5GB) or (~6GB) in ]c[/data]",
+        ),
+        ("`x` ~~~y~~~", "c[x][ ~~~y~~~]"),
+        ("  `x` y", "c[x][ y]"),
         ("snake_case_name `x`", "[snake_case_name ]c[x]"),
         ("2 * 3 `x`", "[2 * 3 ]c[x]"),
         ("`a*b` and *c*", "c[a*b][ and ]i[c]"),
@@ -66,6 +76,12 @@ fn what_is_not_read_here_is_left_to_the_markdown_element() {
         "`x` [a](b \"title\")",
         "`x` **a b*",
         "`x`\ny",
+        "`c` *a *b*",
+        "`c` (https://en.wikipedia.org/wiki/A_(b))",
+        "`c` https://a.b/c\"",
+        "`c` xhttps://a.b",
+        "`c` HTTPS://A.B",
+        "`x` [a [b](u) c](v)",
     ] {
         assert_eq!(said(source), None, "{source}");
     }

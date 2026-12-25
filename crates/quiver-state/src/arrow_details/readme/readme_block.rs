@@ -1,6 +1,7 @@
 use super::fence::Fence;
 use super::inline::pieces_with_code;
 use super::list_item::indent_of;
+use super::rule::is_a_rule;
 use super::{BlockKind, InlinePiece, ItemMark, ListItem};
 
 const LARGEST_IN_BLOCKS: usize = 48 * 1024;
@@ -62,12 +63,16 @@ fn stands_apart(
 
 fn starts_something(line: &str) -> bool {
     let line = line.trim_start();
-    line.is_empty() || STARTS.iter().any(|start| line.starts_with(start)) || starts_an_item(line)
+    line.is_empty()
+        || is_a_rule(line)
+        || STARTS.iter().any(|start| line.starts_with(start))
+        || starts_an_item(line)
 }
 
 fn ends_something(line: &str) -> bool {
     let start = line.trim_start();
     start.is_empty()
+        || is_a_rule(start)
         || start.starts_with([HEADING, TABLE])
         || HARD_BREAKS.iter().any(|end| line.ends_with(end))
 }
@@ -90,7 +95,7 @@ fn reflowed(source: &str) -> Vec<String> {
     lines
 }
 
-fn blocks(lines: &[String]) -> Vec<String> {
+fn blocks_of(lines: &[String]) -> Vec<String> {
     let mut fence = Fence::default();
     let mut blocks: Vec<Vec<&str>> = vec![Vec::new()];
     for line in lines {
@@ -120,6 +125,20 @@ impl ReadmeBlock {
         Self { text, kind }
     }
 
+    fn going_on_after(
+        mut self,
+        before: Option<&Self>,
+    ) -> Self {
+        let last = match before.map(|before| &before.kind) {
+            Some(BlockKind::List(items)) => ListItem::last_number(items),
+            _ => None,
+        };
+        if let (Some(last), BlockKind::List(items)) = (last, &mut self.kind) {
+            ListItem::number_after(items, last);
+        }
+        self
+    }
+
     pub fn all_of(source: &str) -> Vec<Self> {
         let lines = reflowed(source);
         if source.len() > LARGEST_IN_BLOCKS {
@@ -128,7 +147,12 @@ impl ReadmeBlock {
                 kind: BlockKind::Text,
             }];
         }
-        blocks(&lines).into_iter().map(Self::new).collect()
+        let mut blocks: Vec<Self> = Vec::new();
+        for text in blocks_of(&lines) {
+            let block = Self::new(text).going_on_after(blocks.last());
+            blocks.push(block);
+        }
+        blocks
     }
 }
 
@@ -170,6 +194,7 @@ mod tests {
                 vec!["released in\n2024. It was big"],
             ),
             ("text\n1. one", vec!["text", "1. one"]),
+            ("text `x`\n* * *\nmore", vec!["text `x`\n* * *\nmore"]),
             ("text\n\n* * *", vec!["text", "* * *"]),
         ] {
             assert_eq!(texts(source), expected, "{source}");
@@ -195,6 +220,22 @@ mod tests {
                 BlockKind::Text,
             ]
         );
+    }
+
+    #[test]
+    fn a_numbered_list_goes_on_over_an_empty_line() {
+        let marks = |source: &str| -> Vec<ItemMark> {
+            let blocks = ReadmeBlock::all_of(source).into_iter();
+            let items = blocks.flat_map(|block| match block.kind {
+                BlockKind::List(items) => items,
+                _ => Vec::new(),
+            });
+            items.map(|item| item.mark).collect()
+        };
+        let numbers = [1, 2, 3].map(ItemMark::Number);
+        assert_eq!(marks("1. a\n\n1. b\n\n1. c"), numbers);
+        assert_eq!(marks("1. a\n2. b\n\n3. c"), numbers);
+        assert_eq!(marks("1. a\n\ntext\n\n1. b"), [1, 1].map(ItemMark::Number));
     }
 
     #[test]

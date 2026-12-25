@@ -5,6 +5,7 @@ mod item_mark;
 mod list_item;
 mod list_level;
 mod readme_block;
+mod rule;
 
 pub use block_kind::BlockKind;
 pub use inline::{InlinePiece, InlineStyle};

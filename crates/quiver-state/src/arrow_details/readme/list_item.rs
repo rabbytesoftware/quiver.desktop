@@ -59,6 +59,28 @@ impl ListItem {
         items
     }
 
+    pub(super) fn last_number(items: &[Self]) -> Option<usize> {
+        let last = items.iter().rfind(|item| item.depth == 0)?;
+        match last.mark {
+            ItemMark::Number(number) => Some(number),
+            ItemMark::Bullet | ItemMark::Box => None,
+        }
+    }
+
+    pub(super) fn number_after(
+        items: &mut [Self],
+        last: usize,
+    ) {
+        let numbered = items.iter_mut().filter(|item| item.depth == 0);
+        let numbers = numbered.filter_map(|item| match &mut item.mark {
+            ItemMark::Number(number) => Some(number),
+            ItemMark::Bullet | ItemMark::Box => None,
+        });
+        for (number, next) in numbers.zip(last + 1..) {
+            *number = next;
+        }
+    }
+
     fn words_with_code(&self) -> Option<Vec<InlinePiece>> {
         let is_a_line_of_words = self.mark != ItemMark::Box && is_a_paragraph(&self.text);
         is_a_line_of_words.then(|| pieces_with_code(&self.text))?

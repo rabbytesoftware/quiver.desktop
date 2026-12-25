@@ -2,8 +2,9 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    black, div, point, px, Bounds, Context, FontStyle, FontWeight, Modifiers, MouseButton, Pixels,
-    Point, TestAppContext, VisualTestContext, Window,
+    black, div, point, px, Bounds, Context, FontStyle, FontWeight, Modifiers, MouseButton,
+    MouseDownEvent, MouseUpEvent, Pixels, PlatformInput, Point, TestAppContext, VisualTestContext,
+    Window,
 };
 use quiver_ui::{FlowingLook, FlowingPiece, FlowingText};
 
@@ -152,4 +153,16 @@ fn a_link_opens_on_a_click_and_not_after_a_drag(cx: &mut TestAppContext) {
     window.simulate_click(point(px(5.0), px(5.0)), Modifiers::none());
     window.simulate_click(start, Modifiers::none());
     assert_eq!(window.opened_url().as_deref(), Some(ADDRESS));
+}
+
+#[gpui::test]
+fn only_a_held_button_marks(cx: &mut TestAppContext) {
+    let (bounds, window) = page(&[plain("Set "), code("MOTD")], 600.0, cx);
+    let start = bounds.origin + point(px(0.0), px(LINE / 2.0));
+    let end = start + point(px(40.0), px(0.0));
+    window.simulate_mouse_down(start, MouseButton::Left, Modifiers::none());
+    window.simulate_mouse_move(end, None, Modifiers::none());
+    assert_eq!(copied(window), None);
+    window.simulate_mouse_move(end, MouseButton::Left, Modifiers::none());
+    assert!(copied(window).is_some());
 }
