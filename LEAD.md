@@ -228,3 +228,8 @@ d4654144 is compared and right, and is being merged. Three small ones on top:
 2. list_item.rs holds two types; one a file.
 3. The pointer over a link in a text changes only with the next repaint (flowing_words.rs:116, :218); it changes on the move.
 Then `CHECKED <hash>`.
+
+## 03:49Z
+STOP. All work ends for tonight. This stands above every note before it.
+Start nothing new: no further point, no merge, no test round. End the runs that are going. Commit what is there and push it to your own branch as it is (unfinished work as a commit that says so in its subject), so that nothing is lost with the machine.
+Then write STATUS.md: line 1 `STOPPED <hash>`, below it what is done, what is half done and where, what is untested. Push it, stop waiting for notes, and end the session.
