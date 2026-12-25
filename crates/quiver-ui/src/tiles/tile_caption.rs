@@ -1,19 +1,20 @@
 use gpui::prelude::*;
 use gpui::{black, div, px, App, ElementId, FontWeight, Hsla, SharedString, Window};
 
+use quiver_theme::FontFamily;
+
 use crate::style::active_quiver::ActiveQuiver;
 use crate::surfaces::tooltips::tip::tooltip;
 use crate::surfaces::tooltips::tip_ext::TipExt;
-use crate::text::tabular::Tabular;
 use crate::text::tracked_text::TrackedText;
 use crate::tiles::caption_words::CaptionWords;
 
 const ELLIPSIS: &str = "…";
-const TOP: f32 = 9.0;
+pub(super) const TOP: f32 = 9.0;
 const TEXT: f32 = 12.0;
-const LINE: f32 = 1.35 * TEXT;
+pub(super) const LINE: f32 = 1.35 * TEXT;
 const LINES: usize = 2;
-const HEIGHT: f32 = 32.0;
+const LEAST_WORDS: f32 = 32.0;
 const GAP: f32 = 3.0;
 
 #[derive(IntoElement)]
@@ -37,15 +38,24 @@ impl TileCaption {
             Some(_) => LINE + GAP + text,
             None => text,
         };
-        TOP + whole.max(HEIGHT)
+        TOP + whole.max(LEAST_WORDS)
     }
+}
+
+fn line(
+    text: SharedString,
+    ink: Hsla,
+) -> TrackedText {
+    TrackedText::new(text, TEXT, LINE, 0.0, ink)
+        .family(FontFamily::Sans.family())
+        .tabular()
 }
 
 fn lines(
     text: SharedString,
     ink: Hsla,
 ) -> TrackedText {
-    TrackedText::new(text, TEXT, LINE, 0.0, ink).max_lines(LINES)
+    line(text, ink).max_lines(LINES)
 }
 
 fn cut_before(
@@ -69,10 +79,9 @@ impl RenderOnce for TileCaption {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let words = self.words;
-        let heading = words.heading.map(|heading| {
-            TrackedText::new(heading, TEXT, LINE, 0.0, palette.foreground)
-                .weight(FontWeight::SEMIBOLD)
-        });
+        let heading = words
+            .heading
+            .map(|heading| line(heading, palette.foreground).weight(FontWeight::SEMIBOLD));
         let whole = lines(words.text.clone(), palette.muted_foreground);
         let is_cut = |text: &TrackedText| text.is_cut_at(self.width, window);
         let has_more = words.is_whole_in_a_tooltip && is_cut(&whole);
@@ -94,11 +103,10 @@ impl RenderOnce for TileCaption {
             .child(text);
         div()
             .mt(px(TOP))
-            .min_h(px(HEIGHT))
+            .min_h(px(LEAST_WORDS))
             .flex()
             .flex_col()
             .gap(px(GAP))
-            .tabular_numbers()
             .children(heading)
             .child(text)
     }
