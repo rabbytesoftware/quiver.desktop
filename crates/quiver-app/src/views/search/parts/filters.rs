@@ -6,11 +6,12 @@ use quiver_state::search::{is_narrowed, toggle, Facet, FacetKind, Selection};
 use quiver_ui::{ActiveQuiver, FilterRow, WordButton};
 
 use super::for_apps::for_apps;
-use crate::views::caption::caption;
+use crate::views::caption::caption_in_line;
 use crate::views::search::SearchView;
 
 const GROUP_ABOVE: f32 = 22.0;
 const ROWS_ABOVE: f32 = 6.0;
+const CAPTION_LINE: f32 = 13.0;
 const NOTHING_TEXT: f32 = 12.5;
 const NOTHING_PADDING: f32 = 8.0;
 const CLEAR_TOP: f32 = -2.0;
@@ -48,7 +49,11 @@ fn group(
     div()
         .flex()
         .flex_col()
-        .child(div().mb(px(ROWS_ABOVE)).child(caption(&title, cx)))
+        .child(
+            div()
+                .mb(px(ROWS_ABOVE))
+                .child(caption_in_line(&title, CAPTION_LINE, cx)),
+        )
 }
 
 fn facet_group(

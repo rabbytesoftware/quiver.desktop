@@ -3,7 +3,6 @@ use crate::i18n::message::{Key, Message};
 pub const PLACEHOLDER: Key = Key::new("search.placeholder");
 pub const LABEL: Key = Key::new("search.label");
 pub const RESULTS_COUNT: Key = Key::new("search.results.count");
-pub const RESULTS_SEARCHING: Key = Key::new("search.results.searching");
 pub const RESULTS_PASS_FAILED: Key = Key::new("search.results.passFailed");
 pub const RESULTS_RETRY: Key = Key::new("search.results.retry");
 pub const RESULTS_INSPECT: Key = Key::new("search.results.inspect");
@@ -51,7 +50,6 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
             other: "{count} results",
         },
     ),
-    (RESULTS_SEARCHING, Message::Text("Searching the network…")),
     (
         RESULTS_PASS_FAILED,
         Message::Text("The network search did not finish."),

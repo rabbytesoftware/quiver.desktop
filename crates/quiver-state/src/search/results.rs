@@ -35,7 +35,6 @@ pub fn build_results(input: &ResultsInput<'_>) -> ResultsModel {
         network,
         discovering,
         narrowed_to_nothing: count == 0 && !answer.is_empty(),
-        searching: discovering,
         pass_failed: input.pass_failed,
         sortable: is_settled(input),
         source_line: input.summary.map(SourceLine::of),
@@ -101,7 +100,6 @@ mod tests {
             network: vec![],
             discovering: false,
             narrowed_to_nothing: false,
-            searching: false,
             pass_failed: false,
             sortable: true,
             source_line: None,
@@ -204,7 +202,6 @@ mod tests {
                 ResultsModel {
                     sortable,
                     discovering,
-                    searching: discovering,
                     pass_failed: true,
                     ..nothing_found()
                 },

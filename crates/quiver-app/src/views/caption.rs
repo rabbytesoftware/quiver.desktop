@@ -10,8 +10,16 @@ pub fn caption(
     words: &str,
     cx: &App,
 ) -> TrackedText {
+    caption_in_line(words, LINE, cx)
+}
+
+pub fn caption_in_line(
+    words: &str,
+    line: f32,
+    cx: &App,
+) -> TrackedText {
     let ink = cx.quiver().palette.muted_foreground;
-    TrackedText::new(words.to_uppercase(), TEXT, LINE, TRACKING, ink)
+    TrackedText::new(words.to_uppercase(), TEXT, line, TRACKING, ink)
         .weight(FontWeight::MEDIUM)
         .family(FontFamily::Mono.family())
 }

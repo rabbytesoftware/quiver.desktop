@@ -5,10 +5,11 @@ use quiver_state::search::{SortKey, SORT_KEYS};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, WordButton};
 
-use crate::views::caption::caption;
+use crate::views::caption::caption_in_line;
 use crate::views::search::SearchView;
 
 const HEIGHT: f32 = 24.0;
+const COUNT_LINE: f32 = 12.0;
 const GAP: f32 = 12.0;
 const STATUS_TEXT: f32 = 12.0;
 const SOURCES_ABOVE: f32 = 26.0;
@@ -20,35 +21,37 @@ pub(in crate::views::search) fn top(
     let model = &view.results;
     let app = view.app.read(cx);
     let count = app.translator.t_count(model.count_label, model.count);
-    let status = match (model.pass_failed, model.searching) {
-        (true, _) => Some(app.t(text::RESULTS_PASS_FAILED)),
-        (false, true) => Some(app.t(text::RESULTS_SEARCHING)),
-        (false, false) => None,
-    };
-    let status = status.map(|words| {
+    let failure = model.pass_failed.then(|| {
         div()
             .text_size(px(STATUS_TEXT))
             .text_color(cx.quiver().palette.muted_foreground)
-            .child(words)
+            .child(app.t(text::RESULTS_PASS_FAILED))
     });
-    let sorts = model.sortable.then(|| {
-        div()
-            .flex()
-            .flex_none()
-            .ml_auto()
-            .gap(px(GAP))
-            .children(SORT_KEYS.map(|key| sort_button(view, key, cx)))
-    });
+    let said = div()
+        .flex()
+        .items_center()
+        .gap(px(GAP))
+        .child(
+            div()
+                .flex_none()
+                .child(caption_in_line(&count, COUNT_LINE, cx)),
+        )
+        .children(failure);
+    let sorts = div()
+        .flex()
+        .flex_none()
+        .gap(px(GAP))
+        .children(SORT_KEYS.map(|key| sort_button(view, key, cx)));
     div()
         .relative()
         .flex()
         .flex_wrap()
         .items_center()
+        .justify_between()
         .gap_x(px(GAP))
         .min_h(px(HEIGHT))
-        .child(div().flex_none().child(caption(&count, cx)))
-        .children(status)
-        .children(sorts)
+        .child(said)
+        .child(sorts)
         .child(probe("search.count", Kind::Text, count, true, ""))
 }
 
