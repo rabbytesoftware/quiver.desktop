@@ -264,3 +264,7 @@ Right: a test of its own on the painted card of a waiting queued job in Download
 
 ## 01:37Z
 - J49: you are right, `make gate` stays as it is; the Windows job of CI is the place for that check.
+
+## 01:46Z
+From the first start on a real Windows 11 (screen 1280 x 800, taskbar 48 px, scale 1):
+- J50. The first window is fitted to the whole screen (placement/place.rs `centred` and `fitting`, screens.rs `screen_of` uses `display.bounds()`): 1200 x 800 of content plus the system's title bar opens with the title bar above the top edge, where nobody can reach it, and with its foot under the taskbar. Fit and centre in the work area of the screen, less the frame the system draws around the window: Windows from the monitor's work area and the window's frame, macOS from the visible frame, Linux from _NET_WORKAREA where there is one. The same for a saved place that comes back after the screen, its scale or the taskbar changed: the title bar is always reachable. Never smaller than 800 x 600; on a screen that is smaller than that, the title bar wins. Decide in quiver-platform with tests over tables (screen, work area, frame, wanted size), the calls of each system at one place.
