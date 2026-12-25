@@ -17,6 +17,7 @@ use crate::surfaces::scrolling::scroll_thumb::ScrollThumb;
 pub struct ScrollArea {
     id: ElementId,
     is_horizontal: bool,
+    handle: Option<ScrollHandle>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
 }
@@ -26,9 +27,18 @@ impl ScrollArea {
         Self {
             id: id.into(),
             is_horizontal: false,
+            handle: None,
             children: Vec::new(),
             style: StyleRefinement::default(),
         }
+    }
+
+    pub fn tracked(
+        mut self,
+        handle: &ScrollHandle,
+    ) -> Self {
+        self.handle = Some(handle.clone());
+        self
     }
 
     pub fn horizontal(
@@ -61,10 +71,11 @@ impl RenderOnce for ScrollArea {
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let handle = window
+        let kept = window
             .use_keyed_state(child_id(&self.id, "handle"), cx, |_, _| ScrollHandle::new())
             .read(cx)
             .clone();
+        let handle = self.handle.unwrap_or(kept);
         let drag =
             window.use_keyed_state(child_id(&self.id, "drag"), cx, |_, _| ScrollDrag::default());
         let over = PointerGlide::over(&self.id, Pace::ROW_HOVER, window, cx);

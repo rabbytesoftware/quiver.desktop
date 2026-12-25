@@ -12,7 +12,7 @@ use crate::arrow_details::tries::{ClosedRun, FailedTry, Tried, TryFailure};
 use crate::arrow_details::variable_form::FieldError;
 use crate::domain::{
     example_step, AcceptedType, ArrowDetail, ArrowEntry, ArrowOrigin, ArrowRequirement, ArrowState,
-    ConnectionStatus, DownloadStage, DownloadVerb, Extends, LastReturn, Outcome, StepStatus,
+    DownloadStage, DownloadVerb, Extends, LastReturn, Outcome, StepStatus,
 };
 use crate::downloads::HostDownloads;
 use crate::i18n::en::arrow_page::page;
@@ -46,7 +46,6 @@ fn input<'a>(
         entries: &[],
         downloads,
         platform: PLATFORM,
-        status: ConnectionStatus::Ready,
         failed_try: None,
         closed_runs: &NONE_CLOSED,
     }
@@ -305,28 +304,6 @@ fn no_failure_from_before_shows_while_a_job_is_under_way() {
     let waiting = job(DownloadVerb::Update, DownloadStage::Queued, Some(0));
     downloads.queue.jobs.extend(waiting.queue.jobs);
     assert_eq!(page_of(&input(&detail, &downloads)).notice, None);
-}
-
-#[test]
-fn a_core_that_is_away_is_said_first_and_cannot_be_closed_away() {
-    let detail = ArrowDetail {
-        last_return: Some(failed("_execute", None)),
-        ..game(S::Ready)
-    };
-    let downloads = HostDownloads::default();
-    for (status, is_away) in [
-        (ConnectionStatus::Disconnected, true),
-        (ConnectionStatus::Starting, false),
-    ] {
-        let notice = page_of(&PageInput {
-            status,
-            ..input(&detail, &downloads)
-        })
-        .notice
-        .unwrap();
-        assert_eq!(notice.source == NoticeSource::CoreAway, is_away);
-        assert_eq!(notice.can_be_closed(), !is_away);
-    }
 }
 
 #[test]

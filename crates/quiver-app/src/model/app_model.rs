@@ -1,10 +1,10 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use gpui::{AnyView, App, AppContext, Context, Entity, SharedString, Task};
+use gpui::{AnyView, App, AppContext, Context, Entity, ScrollHandle, SharedString, Task};
 use quiver_state::arrow_app::ArrowWindowsState;
 use quiver_state::console::CoreVersions;
-use quiver_state::domain::Home;
+use quiver_state::domain::{ConnectionStatus, Home};
 use quiver_state::first_launch::{CardPointer, FirstLaunch};
 use quiver_state::i18n::{Key, Locale, Translator};
 use quiver_state::library::placement::AwaitedLandings;
@@ -36,6 +36,7 @@ pub struct AppModel {
     pub translator: Translator,
     pub history: History,
     pub flight: Flight,
+    pub page_scroll: ScrollHandle,
     pub modals: ModalStack,
     pub home: Query<Home>,
     pub core_versions: Store<Option<CoreVersions>>,
@@ -94,6 +95,7 @@ impl AppModel {
             translator: Translator::new(Locale::En),
             history,
             flight: Flight::default(),
+            page_scroll: ScrollHandle::new(),
             modals: ModalStack::default(),
             home,
             core_versions,
@@ -139,6 +141,12 @@ impl AppModel {
 
     pub fn route(&self) -> &Route {
         self.history.current()
+    }
+
+    pub fn is_core_missing_on_the_page(&self) -> bool {
+        self.first_launch.is_over()
+            && self.route().shows_what_core_has()
+            && self.services.status.status() == ConnectionStatus::Disconnected
     }
 
     pub fn t(

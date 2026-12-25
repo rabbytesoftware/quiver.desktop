@@ -1378,3 +1378,20 @@ pixels. An SVG that names a file or holds another SVG gets nothing for it, so an
 
 Back, forward, Settings and the console act on the page, so they do nothing while a dialog is in front of it. Closing the
 window and quitting act on the window with everything in it and stay. Behind a question of the system no key acts at all.
+
+## 2026-12-25 — A page while Core is away
+
+`AppModel::is_core_missing_on_the_page` is the one place that decides it: the connection is `Disconnected` and the page
+shows what Core has, which is every page but Settings and the first launch. The shell then draws the disconnected page
+in the place of the page. The page itself stays alive behind it, and its scroll position lies in the model, because GPUI
+forgets the state of an element that isn't drawn. So it comes back as it was. A short break never says `Disconnected`
+and changes nothing. A page that failed while Core is there says so itself.
+
+The sidebar has the notice and no rows meanwhile. What was known of them may be wrong, and nothing can be done with
+them. The library on the disk isn't touched.
+
+## 2026-12-25 — When a tooltip ends
+
+A press on an element ends its tooltip, by the pointer or by Enter and Space, and the pointer has to leave the element
+before another one begins. Else a small move of the hand brings it back over what the press opened. A button that opens
+a panel of our own says so with `not_while_open`. The menus are the system's and take the pointer while they are open.

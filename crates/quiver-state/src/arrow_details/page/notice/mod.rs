@@ -19,12 +19,9 @@ use self::of_try::of_try;
 use super::PageInput;
 use crate::arrow_details::banner::EXECUTE;
 use crate::arrow_details::tries::FailedTry;
-use crate::domain::{
-    ActiveRun, ArrowDetail, ArrowEntry, ArrowState, ConnectionStatus, DownloadJob,
-};
+use crate::domain::{ActiveRun, ArrowDetail, ArrowEntry, ArrowState, DownloadJob};
 use crate::downloads::HostDownloads;
 use crate::i18n::en::arrow_page::page;
-use crate::i18n::en::sidebar;
 use crate::i18n::{Key, Translator};
 
 fn is_the_run(run: &ActiveRun) -> bool {
@@ -77,10 +74,6 @@ pub(super) fn notice(
 ) -> Option<PageNotice> {
     let (detail, downloads) = (input.detail, input.downloads);
     let about = About::page(detail, input.entries);
-    if input.status == ConnectionStatus::Disconnected {
-        let line = sidebar::ARROWS_ERROR_TITLE;
-        return Some(standing(line, NoticeSource::CoreAway, tr));
-    }
     if let Some(failed) = input.failed_try {
         return Some(of_try(failed, &about, tr));
     }

@@ -45,7 +45,27 @@ pub fn page_no_wider_than(
     body: impl IntoElement,
     cx: &App,
 ) -> impl IntoElement {
-    let app = app.read(cx);
+    let area = ScrollArea::new(SharedString::from(format!("{screen}.scroll")));
+    let area = area.tracked(&app.read(cx).page_scroll);
+    framed(widest, screen, app.read(cx), area, body)
+}
+
+pub(super) fn page_in_place_of(
+    screen: &'static str,
+    app: &AppModel,
+    body: impl IntoElement,
+) -> impl IntoElement {
+    let area = ScrollArea::new(SharedString::from(format!("{screen}.away")));
+    framed(WIDEST, screen, app, area, body)
+}
+
+fn framed(
+    widest: f32,
+    screen: &'static str,
+    app: &AppModel,
+    area: ScrollArea,
+    body: impl IntoElement,
+) -> impl IntoElement {
     let is_docked = app.shell.sidebar.is_docked();
     let is_beside_buttons = is_docked && app.shell.sidebar_side == SidebarSide::Left;
     let top = match is_beside_buttons {
@@ -64,6 +84,6 @@ pub fn page_no_wider_than(
         .id(screen)
         .relative()
         .size_full()
-        .child(ScrollArea::new(SharedString::from(format!("{screen}.scroll"))).child(sheet))
+        .child(area.child(sheet))
         .child(screen_probe(screen))
 }

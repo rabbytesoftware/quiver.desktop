@@ -1,8 +1,10 @@
 mod back_link;
+mod disconnected;
 mod failed;
 mod feed;
 mod layout;
 mod reading;
+mod reported_button;
 mod states;
 mod tag_chips;
 
@@ -13,6 +15,7 @@ use quiver_ui::PageHeader;
 use crate::model::AppModel;
 
 pub use back_link::back_link;
+pub use disconnected::disconnected;
 pub use failed::{failed, failed_read};
 pub use feed::{start_feed, Feed};
 pub use layout::{content_width, content_width_within, page, page_no_wider_than};
