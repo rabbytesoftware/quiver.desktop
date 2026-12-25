@@ -151,3 +151,6 @@ own-window.png is black in both themes: take it again.
 
 ## 02:46Z
 - Space Grotesk SemiBold (`1f2cc67c`): the report says the releases of the font project were not looked at, only `master`. Look at the static TTFs of its releases too before the patched file stays. If a SemiBold with a STAT weight of 600 is there, take that file unchanged (with Medium and Bold of the same release if the version differs); if not, say so in the status.
+
+## 02:46Z
+Correction to the note about inspect-manifest: the tab shows the manifest as plain text in the mono face, as your list and the code have it: no line numbers, no colours.
