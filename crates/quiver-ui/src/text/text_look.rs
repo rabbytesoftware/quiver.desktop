@@ -6,4 +6,5 @@ pub(super) struct TextLook {
     pub line_height: Pixels,
     pub tracking: Pixels,
     pub breaks_after: Option<char>,
+    pub keeps_words: bool,
 }

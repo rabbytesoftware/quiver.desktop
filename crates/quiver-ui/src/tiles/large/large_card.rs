@@ -166,6 +166,7 @@ impl LargeCard {
         let name = TrackedText::new(self.art.name.clone(), size, line, tracking, ink)
             .weight(FontWeight::SEMIBOLD)
             .family(FontFamily::Display.family())
+            .keeping_words()
             .wrap();
         let icon = self.icon.clone().map(|icon| {
             icon.size(TITLE_ICON * size)

@@ -194,3 +194,32 @@ fn a_title_takes_the_room_there_is_and_pushes_down_what_follows(cx: &mut TestApp
         );
     }
 }
+
+#[gpui::test]
+fn a_title_never_breaks_inside_a_word_at_any_width(cx: &mut TestAppContext) {
+    let fits: [fn(f32) -> LargeCardFit; 2] = [LargeCardFit::page, LargeCardFit::download];
+    let widths = (0..96).map(|step| 330.0 + 8.7 * step as f32);
+    let names = [
+        ("Caddy", 1.0),
+        ("Unforeseeableconsequences-of-one-word", 1.0),
+    ];
+    for (width, fit) in widths.flat_map(|width| fits.map(|fit| (width, fit))) {
+        for (name, rows) in names {
+            let shown = Shown {
+                name,
+                width,
+                fit,
+                has_icon: true,
+                ..PAGE
+            };
+            let (_, window) = open(cx, move |_, _| shown);
+            let mut bounds = |part| window.debug_bounds(part).unwrap();
+            let [title, line, card] = ["card.name", "card.description", "card"].map(&mut bounds);
+            let row = 0.95 * fit(width).title;
+            let height = f32::from(title.size.height);
+            assert!((height - rows * row).abs() < NEAR, "{name} at {width}");
+            assert!(line.top() >= title.bottom(), "{name} at {width}");
+            assert!(title.right() <= card.right(), "{name} at {width}");
+        }
+    }
+}

@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use gpui::prelude::*;
 use gpui::{
     div, point, px, size, App, AvailableSpace, Bounds, Div, Element, ElementId, GlobalElementId,
@@ -24,9 +26,13 @@ impl WrappedText {
         let spans = shaped.rows(Some(width));
         let most = self.0.most_rows(spans.len());
         let is_cut = most < spans.len();
-        let mut rows: Vec<_> = spans.into_iter().take(most).map(TextRow::whole).collect();
+        let room = width - ShapedText::ellipsis(look, window).width();
+        let within = |span: Range<usize>| match shaped.width_of(&span) > width {
+            true => shaped.cut_from(span.start, room),
+            false => TextRow::whole(span),
+        };
+        let mut rows: Vec<_> = spans.into_iter().take(most).map(within).collect();
         if let Some(last) = rows.last_mut().filter(|_| is_cut) {
-            let room = width - ShapedText::ellipsis(look, window).width();
             *last = shaped.cut_from(last.span.start, room);
         }
         rows

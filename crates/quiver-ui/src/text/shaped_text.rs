@@ -16,6 +16,7 @@ pub(super) struct ShapedText {
     advance: Vec<Pixels>,
     spaces: Vec<bool>,
     word_ends: Vec<bool>,
+    keeps_words: bool,
     baseline: Pixels,
 }
 
@@ -61,6 +62,7 @@ impl ShapedText {
             advance,
             spaces,
             word_ends,
+            keeps_words: look.keeps_words,
             baseline: baseline_of(&line, look.line_height),
         }
     }
@@ -199,7 +201,8 @@ impl ShapedText {
         word: Range<usize>,
         width: Option<Pixels>,
     ) -> Vec<Range<usize>> {
-        let Some(width) = width.filter(|width| self.width_of(&word) > *width) else {
+        let is_too_wide = |width: &Pixels| !self.keeps_words && self.width_of(&word) > *width;
+        let Some(width) = width.filter(is_too_wide) else {
             return vec![word];
         };
         let mut pieces = Vec::new();

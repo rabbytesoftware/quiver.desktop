@@ -17,6 +17,7 @@ pub struct TrackedText {
     wrap: bool,
     max_lines: Option<usize>,
     breaks_after: Option<char>,
+    keeps_words: bool,
 }
 
 impl TrackedText {
@@ -38,6 +39,7 @@ impl TrackedText {
             wrap: false,
             max_lines: None,
             breaks_after: None,
+            keeps_words: false,
         }
     }
 
@@ -58,6 +60,7 @@ impl TrackedText {
             wrap: false,
             max_lines: None,
             breaks_after: None,
+            keeps_words: false,
         }
     }
 
@@ -87,6 +90,11 @@ impl TrackedText {
 
     pub fn wrap(mut self) -> Self {
         self.wrap = true;
+        self
+    }
+
+    pub(crate) fn keeping_words(mut self) -> Self {
+        self.keeps_words = true;
         self
     }
 
@@ -132,6 +140,7 @@ impl TrackedText {
             line_height: px(self.line_height),
             tracking: px(self.tracking),
             breaks_after: self.breaks_after,
+            keeps_words: self.keeps_words,
         }
     }
 
