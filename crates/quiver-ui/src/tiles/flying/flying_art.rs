@@ -16,7 +16,7 @@ pub(crate) struct FlyingArt {
     art: TileArt,
     share: f32,
     size: Size<Pixels>,
-    named: Option<Div>,
+    is_named: bool,
 }
 
 impl FlyingArt {
@@ -27,12 +27,11 @@ impl FlyingArt {
         size: Size<Pixels>,
     ) -> Self {
         let [from, to] = looks.map(ArtLook::share_of_banner);
-        let named = (looks[1] == ArtLook::Card).then(|| art.named());
         Self {
             share: from + (to - from) * share,
             art,
             size,
-            named,
+            is_named: looks[1] == ArtLook::Card,
         }
     }
 
@@ -76,12 +75,13 @@ impl RenderOnce for FlyingArt {
             Some(banner) => filling().child(banner.only_moved().stand_in(drawn)),
             None => drawn,
         };
+        let named = self.is_named.then(|| self.art.named(cx)).flatten();
         div()
             .debug_selector(|| "flying-art".into())
             .relative()
             .size_full()
             .child(picture)
-            .children(self.named)
+            .children(named)
     }
 }
 
@@ -100,7 +100,7 @@ mod tests {
         ] {
             let art = TileArt::new("PostgreSQL", "rabbyte", "P", 255.0);
             let flying = FlyingArt::new(art, looks, 0.5, size(px(400.0), px(200.0)));
-            assert_eq!(flying.named.is_some(), is_named, "{looks:?}");
+            assert_eq!(flying.is_named, is_named, "{looks:?}");
         }
     }
 

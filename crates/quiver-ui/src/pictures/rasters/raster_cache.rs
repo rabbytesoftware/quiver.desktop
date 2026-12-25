@@ -27,6 +27,14 @@ impl RasterCache {
         cx.default_global::<Self>().latest.contains_key(source)
     }
 
+    pub(crate) fn has_failed(
+        source: &Resource,
+        cx: &mut App,
+    ) -> bool {
+        let mut states = cx.default_global::<Self>().states.iter();
+        states.any(|((of, _), state)| of == source && matches!(state, RasterState::Failed))
+    }
+
     pub(crate) fn latest(
         source: &Resource,
         cx: &mut App,
@@ -57,6 +65,9 @@ impl RasterCache {
             _ => {}
         }
         let Some(image) = load(&key, window, cx) else {
+            if Self::has_failed(source, cx) {
+                draw_again(window, cx);
+            }
             return earlier;
         };
         if earlier.is_none() {

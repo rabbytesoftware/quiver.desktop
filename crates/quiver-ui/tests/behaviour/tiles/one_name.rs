@@ -91,18 +91,21 @@ fn is_there<const N: usize>(
 }
 
 #[gpui::test]
-fn a_card_has_one_name_while_its_banner_loads_when_it_fails_and_when_it_is_there(
-    cx: &mut TestAppContext
-) {
-    const NAMES: [&str; 2] = ["tile-drawn-title", "tile-banner-title"];
+fn a_card_wears_the_name_of_its_look_and_none_while_its_banner_loads(cx: &mut TestAppContext) {
+    const PARTS: [&str; 4] = [
+        "tile-drawn",
+        "tile-drawn-title",
+        "tile-banner-title",
+        "tile-awaited",
+    ];
     serve_pictures(cx);
     for (banner, expected) in [
-        (None, [true, false]),
-        (Some(LOADING), [false, true]),
-        (Some(FAILING), [false, true]),
-        (Some(THERE), [false, true]),
+        (None, [true, true, false, false]),
+        (Some(LOADING), [false, false, false, true]),
+        (Some(FAILING), [true, true, false, false]),
+        (Some(THERE), [false, false, true, false]),
     ] {
-        assert_eq!(is_there(NAMES, banner, CARD, cx), expected, "{banner:?}");
+        assert_eq!(is_there(PARTS, banner, CARD, cx), expected, "{banner:?}");
     }
 }
 

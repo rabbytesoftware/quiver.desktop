@@ -5,6 +5,7 @@ use gpui::{
 };
 use std::sync::Arc;
 
+use crate::pictures::picture_progress::PictureProgress;
 use crate::pictures::rasters::raster_cache::RasterCache;
 
 type RasterFn =
@@ -38,6 +39,20 @@ impl Photo {
     ) -> bool {
         let source = self.source.as_ref();
         source.is_some_and(|source| RasterCache::holds(source, cx))
+    }
+
+    pub(crate) fn progress(
+        &self,
+        cx: &mut App,
+    ) -> PictureProgress {
+        if self.is_loaded(cx) {
+            return PictureProgress::Shown;
+        }
+        let source = self.source.as_ref();
+        match source.is_none_or(|source| RasterCache::has_failed(source, cx)) {
+            true => PictureProgress::Failed,
+            false => PictureProgress::Loading,
+        }
     }
 
     pub fn radius(

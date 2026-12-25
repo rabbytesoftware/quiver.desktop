@@ -8,8 +8,9 @@ use quiver_theme::{Mode, Oklch, Radius};
 use crate::pictures::arrow_icon::ArrowIcon;
 use crate::pictures::dot_pattern::DotPattern;
 use crate::pictures::photo::Photo;
+use crate::pictures::picture_progress::PictureProgress;
 use crate::style::active_quiver::ActiveQuiver;
-use crate::style::palette::hsla;
+use crate::style::palette::{hsla, Palette};
 use crate::tiles::art::art_text;
 use crate::tiles::art::drawn_look::DrawnLook;
 use crate::tiles::art::drawn_mark::DrawnMark;
@@ -209,10 +210,22 @@ impl TileArt {
             .children(self.source.clone().map(art_text::source))
     }
 
-    pub(crate) fn named(&self) -> Div {
-        match self.banner {
-            Some(_) => self.banner_title(),
-            None => self.foot(),
+    fn banner_progress(
+        &self,
+        cx: &mut App,
+    ) -> PictureProgress {
+        self.banner_photo()
+            .map_or(PictureProgress::Failed, |banner| banner.progress(cx))
+    }
+
+    pub(crate) fn named(
+        &self,
+        cx: &mut App,
+    ) -> Option<Div> {
+        match self.banner_progress(cx) {
+            PictureProgress::Loading => None,
+            PictureProgress::Shown => Some(self.banner_title()),
+            PictureProgress::Failed => Some(self.foot()),
         }
     }
 }
@@ -223,11 +236,20 @@ impl RenderOnce for TileArt {
         _: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let (drawn, named) = (self.drawn(cx.quiver().mode), self.named());
-        let picture = match self.banner_photo() {
-            Some(banner) => filling().child(banner.stand_in(drawn)),
-            None => drawn,
+        let named = self.named(cx);
+        let picture = match self.banner_progress(cx) {
+            PictureProgress::Failed => self.drawn(cx.quiver().mode),
+            PictureProgress::Loading => awaited(&cx.quiver().palette).children(self.banner_photo()),
+            PictureProgress::Shown => filling().children(self.banner_photo()),
         };
-        picture.child(named)
+        picture.children(named)
     }
+}
+
+fn awaited(palette: &Palette) -> Div {
+    let block = filling().bg(palette.soft_strong);
+    filling()
+        .debug_selector(|| "tile-awaited".into())
+        .bg(palette.pane)
+        .child(block)
 }
