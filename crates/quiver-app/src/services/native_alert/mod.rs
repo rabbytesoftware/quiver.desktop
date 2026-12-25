@@ -17,6 +17,8 @@ use quiver_ui::{
 };
 
 #[cfg(target_os = "linux")]
+pub(super) use gtk_alert::{add_button, dialog_saying, show_over};
+#[cfg(target_os = "linux")]
 use gtk_alert::{ask, tell};
 #[cfg(target_os = "macos")]
 use sheet::{ask, tell};

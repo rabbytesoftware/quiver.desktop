@@ -1,10 +1,8 @@
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Instant;
 
-use quiver_platform::page_dialogs::{
-    DialogAnswer, DialogPace, DialogTurn, PageDialog, PageDialogKind,
-};
+use quiver_platform::page_dialogs::{DialogAnswer, DialogTurns, PageDialog, PageDialogKind};
 use quiver_platform::windows::{show_page_dialog, QuestionEnd};
 use quiver_platform::PageSpeaker;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
@@ -27,8 +25,7 @@ pub(super) struct Dialogs {
     speaker: PageSpeaker,
     parent: isize,
     gate: PageGate,
-    pace: RefCell<DialogPace>,
-    turn: Cell<DialogTurn>,
+    turns: DialogTurns,
     open: RefCell<Option<Answer>>,
     end: RefCell<QuestionEnd>,
 }
@@ -43,8 +40,7 @@ impl Dialogs {
             speaker: gate.speaker(),
             parent,
             gate,
-            pace: RefCell::default(),
-            turn: Cell::default(),
+            turns: DialogTurns::default(),
             open: RefCell::default(),
             end: RefCell::default(),
         });
@@ -72,12 +68,11 @@ impl Dialogs {
             return;
         };
         answer.give(given);
-        self.pace.borrow_mut().answered(Instant::now());
-        self.turn.set(self.turn.get().given_back());
+        self.turns.give_back(Instant::now());
     }
 
     pub fn end(&self) {
-        self.turn.set(DialogTurn::Over);
+        self.turns.end();
         self.end.borrow().end();
         drop(self.open.take());
     }
@@ -91,16 +86,17 @@ impl Dialogs {
         if kind == COREWEBVIEW2_SCRIPT_DIALOG_KIND_BEFOREUNLOAD {
             return unsafe { args.Accept() };
         }
-        if !self.turn.get().is_free() || !self.pace.borrow_mut().allows(Instant::now()) {
-            return Ok(());
-        }
         let said = text(|place| unsafe { args.Message(place) })?;
         let dialog = PageDialog::of(&self.speaker, kind_of(kind, &args)?, &said);
-        let deferral = unsafe { args.GetDeferral() }?;
+        if !self.turns.take(Instant::now()) {
+            return Ok(());
+        }
+        let deferral = unsafe { args.GetDeferral() }.inspect_err(|_| {
+            self.turns.give_back(Instant::now());
+        })?;
         self.open.replace(Some(DialogAnswer::to(move |given| {
             go_on(given, &args, &deferral)
         })));
-        self.turn.set(DialogTurn::Taken);
         self.show(dialog);
         Ok(())
     }

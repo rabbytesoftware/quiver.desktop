@@ -2,7 +2,6 @@ use std::time::Instant;
 
 use quiver_arrow_host::{ProtocolRequest, WindowToHost};
 use quiver_platform::links::{LinkRule, LinkTarget};
-#[cfg(not(target_os = "linux"))]
 use quiver_platform::PageSpeaker;
 use wry::http::Request;
 
@@ -120,7 +119,6 @@ impl PageGate {
         self.rule.is_own_file(link)
     }
 
-    #[cfg(not(target_os = "linux"))]
     pub fn speaker(&self) -> PageSpeaker {
         self.work.speaker.clone()
     }
@@ -178,7 +176,6 @@ mod tests {
     use std::sync::Arc;
 
     use quiver_arrow_host::Headers;
-    use quiver_platform::PageSpeaker;
     use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
     use super::*;

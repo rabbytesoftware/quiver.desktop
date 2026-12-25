@@ -38,12 +38,12 @@ an arrow's interface: the arrow's page there has its status, Stop and the rest. 
   refused, `blob:` and `data:` too. `quiver-platform::links` has the rule and `embedded/page/gate.rs` applies it.
 - **Dialogs.** `alert`, `confirm` and `prompt` show the system's own dialog. On macOS it is a sheet on the arrow's
   window (`quiver-platform`, `macos/page_ui/`) with the arrow's name as its headline, on Windows a dialog over it
-  (`windows/page_dialog/`) with the name in its title bar. The page's text stands under the name, cut at 12 lines or 600
+  (`windows/page_dialog/`) with the name in its title bar, and on Linux a GTK dialog over it
+  (`embedded/native/linux/dialogs/`) with the name as its headline. The page's text stands under the name, cut at 12 lines or 600
   characters. A dialog that goes away with its window, or because Quiver quits, counts as cancelled. After 3 in a row a
   page gets no more of them: they are answered no at once until it has asked for nothing for a second. In a row means
   within a second of the last answer. A page that asks whether it may be left (`beforeunload`) is left without a
-  question. On Linux the web engine shows its own dialogs, headed by the page's address, and has its own rule for a page
-  that asks for ever, which hasn't been tried.
+  question.
 - **Before the page draws.** The window's own colour shows. On macOS the web view stays hidden until its page has
   finished or failed, and never longer than 3 seconds. On Windows and Linux the web view has that colour until it has
   finished, however long that takes. After that a page without a background is white, as in a browser.

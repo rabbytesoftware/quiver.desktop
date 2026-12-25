@@ -1402,16 +1402,20 @@ This takes back the entry of 2026-12-23. The board shrinks a pressed button toge
 move the plate behind the label, which looks like a different effect, so nothing shrinks. Hover glides in and out
 (`motion/pointer_glide.rs`), and a control that is disabled forgets where the pointer was.
 
-## 2026-12-25 — The dialogs of a page on Windows
+## 2026-12-25 — The dialogs of a page on Windows and Linux
 
-WebView2 heads `alert`, `confirm` and `prompt` with "arrow-app.<id>.localhost says" and lets nobody change it. So its own
-dialogs are off (`AreDefaultScriptDialogsEnabled`) and Quiver answers `ScriptDialogOpening`.
+WebView2 heads `alert`, `confirm` and `prompt` with "arrow-app.<id>.localhost says", WebKitGTK with the page's
+address, and neither lets anybody change it. So Quiver answers `ScriptDialogOpening` of the one, whose own dialogs are
+off (`AreDefaultScriptDialogsEnabled`), and `script-dialog` of the other.
 
-- The rules are those of macOS and are shared (`quiver-platform/src/page_dialogs`): the name, the cut text, one dialog at
-  a time, and none after 3 in a row, so a page that asks for ever can't keep its window from being closed.
-- `alert` and `confirm` are task dialogs, as Quiver's own questions are. A task dialog has no field, so `prompt` is a
-  dialog of the system from a template in memory, which is made as high as its text.
+- The rules are those of macOS and are shared (`quiver-platform/src/page_dialogs`): the name, the cut text, one dialog
+  at a time, and none after 3 in a row, so a page that asks for ever can't keep its window from being closed.
+- On Windows `alert` and `confirm` are task dialogs, as Quiver's own questions are. A task dialog has no field, so
+  `prompt` is a dialog of the system from a template in memory, which is made as high as its text.
 - Such a dialog returns only with its answer. It waits on a thread of its own, and the page's deferral stays on the
   window's thread. A page that goes ends its dialog with `QuestionEnd`, and the answer is no.
+- On Linux the dialog is shown as Quiver's own alerts are (`native_alert`, `show_over`): it lies over its window,
+  clicks behind it do nothing, and an answer by a key waits until the key is let go. WebKitGTK waits as long as Quiver
+  keeps its `ScriptDialog`, and a page that goes is answered no first.
 - With the engine's dialogs off, `beforeunload` comes to Quiver as well. It is accepted at once, which is what WebKit
   does on macOS when nobody asks.

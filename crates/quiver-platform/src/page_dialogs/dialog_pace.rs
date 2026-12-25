@@ -4,7 +4,7 @@ const MOST_IN_A_ROW: u8 = 3;
 const LULL: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Default)]
-pub struct DialogPace {
+pub(super) struct DialogPace {
     in_a_row: u8,
     last_answer: Option<Instant>,
 }

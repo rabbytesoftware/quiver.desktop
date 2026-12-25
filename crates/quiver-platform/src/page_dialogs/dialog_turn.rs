@@ -1,5 +1,5 @@
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum DialogTurn {
+pub(super) enum DialogTurn {
     #[default]
     Free,
     Taken,
