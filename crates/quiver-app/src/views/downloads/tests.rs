@@ -1,3 +1,4 @@
+mod failed_jobs;
 mod waiting_jobs;
 
 use std::cell::Cell;
