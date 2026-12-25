@@ -1,14 +1,16 @@
-WORKING full round on 02e130c1
-2026-12-25 23:16Z
+CHECKED 02e130c1
+2026-12-25 23:17Z
 
 No open questions.
 
-## In work: the three small points of 23:13Z, full round running on 02e130c1
+## CHECKED 02e130c1: the three small points of 23:13Z
 
+- Tests of the workspace: 3428 passed, 0 failed, 48 ignored. fmt, check-layout, check-deps, check-ids, clippy with and without the bridge, machete: green. Windows (stand-ins, nothing linked) and macOS (quiver-platform): clippy without a warning.
+- cargo deny and audit were green on 4036b3e2; Cargo.lock, deny.toml and the manifests haven't changed since.
+- Not run: the E2E box, as before.
 - The way back to a version that was switched has the arrow's name and icon: it goes by `identity_of`, as the page and the sidebar do. With a test.
 - `DialogTurns`: `hear_a_question` and `take` change, `may_ask` answers. `DialogPace` is split in the same way. The behaviour is the same and its tests keep their values.
 - `quiver-ui/src/pictures`: decode, drawing and embedded, which turn the bytes of a file into a picture, are in `decoding/`. 14 files are left beside it.
-- So far on 02e130c1: the tests of quiver-platform, quiver-ui and quiver-app (1356 passed), check-layout, clippy for Windows and for macOS (quiver-platform).
 - Next: look-page and cleanup, when LEAD.md names their hashes. a28acdc4 isn't merged.
 
 ## CHECKED 4036b3e2: look-lists, look-settings, J66 to J70
