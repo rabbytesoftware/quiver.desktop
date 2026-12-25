@@ -253,7 +253,12 @@ home. On Linux without a display run it under `xvfb-run -a` with `ZED_ALLOW_EMUL
 | Variable | Values |
 | --- | --- |
 | `QUIVER_DEMO_ROUTE` | `first-launch` (its card), `first-launch:arrow` (the page of that card), `recommended`, `library`, `downloads`, `collections`, `collection:<namespace>`, `search:<query>`, `extensions:<namespace>` (an app's extensions), `settings[:appearance\|engine\|developer]`, `remote`, `arrow:<namespace>[:settings\|variables\|inspect]` (`settings` opens Settings at General, `variables` at its variables, `inspect` opens Inspect; an unknown namespace is the 404 state) |
-| `QUIVER_DEMO_THEME` | `light`, `dark`: the Manual theme in that scheme |
+| `QUIVER_DEMO_THEME` | `light`, `dark`: the Manual theme in that scheme. `auto-light`, `auto-dark`: the Auto theme on a system in that mode |
 | `QUIVER_DEMO_SIDEBAR` | `left\|right[:<width>]` |
 | `QUIVER_DEMO_FOLDER` | The name of a folder of the library, which gets its first three arrows |
+| `QUIVER_DEMO_STATE` | `empty`, `loading`, `failed`, `unreachable`: what every page and the sidebar have read |
+| `QUIVER_DEMO_STRIP` | `none`: the strip that says it is a demo is left out |
+| `QUIVER_DEMO_HOSTS` | any value: remote control is on, with a second host |
+| `QUIVER_DEMO_EXTENSIONS` | any value: the library has the extensions of Minecraft Server |
+| `QUIVER_DEMO_PICTURES` | An address that serves `icon.png` and `banner.png`: Minecraft Server wears them |
 | `QUIVER_DEMO_CONSOLE` | any value: the console is open |

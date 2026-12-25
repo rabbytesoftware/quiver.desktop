@@ -1,10 +1,9 @@
-//! Demo data for Collections and Collection (the boards' "Game Servers" with a member that did not
-//! resolve). Seeded straight into the views' queries: the demo has no daemon to fetch from.
-
 use quiver_state::domain::{
     CollectionArrow, CollectionDetail, CollectionListItem, CollectionMedia,
 };
 use quiver_state::queries::Query;
+
+use super::{art, Condition};
 
 const GAME_SERVERS: &str = "github.com/rabbyte/game-servers";
 
@@ -49,6 +48,9 @@ fn followed() -> Vec<CollectionListItem> {
 }
 
 pub fn seed_followed(query: &Query<Vec<CollectionListItem>>) {
+    if let Some(condition) = Condition::from_environment() {
+        return condition.read_as(query, Some(Vec::new()));
+    }
     query.store().update(|s| s.data = Some(followed()));
 }
 
@@ -74,6 +76,9 @@ pub fn seed_detail(
     query: &Query<CollectionDetail>,
     id: &str,
 ) {
+    if let Some(condition) = Condition::from_environment() {
+        return condition.read_as(query, None);
+    }
     let item = followed()
         .into_iter()
         .find(|c| c.namespace == id)
@@ -104,7 +109,7 @@ pub fn seed_detail(
         maintainers: vec!["rabbyte".into()],
         media: CollectionMedia {
             icon: None,
-            banner: Some("demo".into()),
+            banner: Some(art::banner()),
         },
         arrows,
         item,

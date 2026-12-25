@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use gpui::{App, Application, Entity, Window};
 use quiver_platform::placement::space_of;
+use quiver_state::settings::RemoteControl;
 use quiver_state::theme::ThemeMode;
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -14,7 +15,9 @@ use crate::services::native_alert::NativeAlert;
 use crate::services::system_menu::NativeMenu;
 use crate::services::AppServices;
 use crate::shell::PointerWatch;
-use crate::window::{backing, open_main_window, ScreenSpaces};
+#[cfg(windows)]
+use crate::window::follow_the_glass;
+use crate::window::{open_main_window, Behind, ScreenSpaces};
 
 pub fn run(
     services: Arc<AppServices>,
@@ -61,6 +64,8 @@ fn launch(
         pages.start(cx);
     }
     motion::follow_the_system(cx);
+    #[cfg(windows)]
+    follow_the_glass(cx);
     cx.activate(true);
     open_windows(model, cx);
     if model.read(cx).demo {
@@ -72,9 +77,9 @@ fn open_windows(
     model: &Entity<AppModel>,
     cx: &mut App,
 ) {
-    let backing = backing();
+    let backing = Behind::install(cx);
     let _window = open_main_window(cx, backing);
-    OwnWindows::install(OwnWindowsDeps::of(model, backing, cx), cx);
+    OwnWindows::install(OwnWindowsDeps::of(model, cx), cx);
     host_arrows(model, cx);
     model.update(cx, |model, cx| {
         model.tell_what_was_unreadable(cx);
@@ -109,6 +114,9 @@ fn wear_environment(model: &mut AppModel) {
     }
     if route::asks_for_first_launch() {
         model.begin_first_launch();
+    }
+    if route::asks_for_hosts() {
+        model.remote_control = RemoteControl::On;
     }
     if let Some(name) = route::folder_from_environment() {
         put_into_folder(model, &name);
