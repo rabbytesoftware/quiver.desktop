@@ -7,12 +7,10 @@ pub use path_status::PathStatus;
 pub use path_store::PathStore;
 
 pub fn path_state(status: &PathStatus) -> PathState {
-    if status.on_path {
-        PathState::Ready
-    } else if status.configured {
-        PathState::Restart
-    } else {
-        PathState::Setup
+    match (status.on_path, status.configured) {
+        (true, _) => PathState::Ready,
+        (false, true) => PathState::Restart,
+        (false, false) => PathState::Setup,
     }
 }
 

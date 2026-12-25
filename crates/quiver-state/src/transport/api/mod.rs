@@ -7,6 +7,7 @@ mod tokio_sleeper;
 use serde_json::Value;
 
 use super::envelope::{refusal, Envelope};
+use super::http_status::{ACCEPTED, NO_CONTENT};
 use crate::core_api::{ApiError, ApiResult, Method};
 
 pub use raw_fetch::RawFetch;
@@ -14,9 +15,6 @@ pub use raw_response::RawResponse;
 pub use retry_config::RetryConfig;
 pub use sleeper::Sleeper;
 pub use tokio_sleeper::TokioSleeper;
-
-const ACCEPTED: u16 = 202;
-const NO_CONTENT: u16 = 204;
 
 pub async fn api_request(
     raw: &dyn RawFetch,

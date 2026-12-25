@@ -6,6 +6,8 @@ use gpui::http_client::{self, AsyncBody, HttpClient, Request, Response, Url};
 use tokio::runtime::Handle;
 
 const MAX_BYTES: usize = 32 * 1024 * 1024;
+const CONNECT_WITHIN: Duration = Duration::from_secs(15);
+const ANSWER_WITHIN: Duration = Duration::from_secs(60);
 
 pub struct ReqwestHttp {
     client: reqwest::Client,
@@ -18,10 +20,13 @@ impl ReqwestHttp {
         let agent = concat!("quiver.desktop/", env!("CARGO_PKG_VERSION"));
         let client = reqwest::Client::builder()
             .user_agent(agent)
-            .connect_timeout(Duration::from_secs(15))
-            .timeout(Duration::from_secs(60))
+            .connect_timeout(CONNECT_WITHIN)
+            .timeout(ANSWER_WITHIN)
             .build()
-            .unwrap_or_default();
+            .unwrap_or_else(|error| {
+                log::error!("the pictures are fetched without time limits: {error}");
+                reqwest::Client::default()
+            });
         Arc::new(Self {
             client,
             handle,
@@ -110,35 +115,6 @@ mod tests {
             .uri("http://127.0.0.1:9/")
             .body(AsyncBody::from(()))
             .unwrap();
-        let result = futures_util::FutureExt::now_or_never(client.send(request));
-        assert!(result.is_none() || matches!(result, Some(Err(_))));
-        let result = std::thread::spawn({
-            let client = ReqwestHttp::new(runtime.handle().clone());
-            move || {
-                futures_executor_block_on(
-                    client.send(
-                        Request::builder()
-                            .uri("http://127.0.0.1:9/")
-                            .body(AsyncBody::from(()))
-                            .unwrap(),
-                    ),
-                )
-            }
-        })
-        .join()
-        .unwrap();
-        assert!(result.is_err());
-    }
-
-    fn futures_executor_block_on<F: std::future::Future>(future: F) -> F::Output {
-        let mut future = std::pin::pin!(future);
-        let waker = std::task::Waker::noop();
-        let mut cx = std::task::Context::from_waker(waker);
-        loop {
-            if let std::task::Poll::Ready(out) = future.as_mut().poll(&mut cx) {
-                return out;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        assert!(runtime.block_on(client.send(request)).is_err());
     }
 }

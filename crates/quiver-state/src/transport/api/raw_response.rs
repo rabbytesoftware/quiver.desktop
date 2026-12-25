@@ -1,3 +1,4 @@
+use crate::transport::http_status::{BAD_GATEWAY, GATEWAY_TIMEOUT};
 use std::fmt;
 
 use crate::hidden::Hidden;
@@ -36,6 +37,6 @@ impl RawResponse {
     }
 
     pub(super) fn may_be_tried_again(&self) -> bool {
-        (self.status == 502 || self.status == 504) && self.unanswered
+        matches!(self.status, BAD_GATEWAY | GATEWAY_TIMEOUT) && self.unanswered
     }
 }

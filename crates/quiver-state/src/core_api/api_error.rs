@@ -1,3 +1,4 @@
+use crate::transport::http_status::NOT_FOUND;
 use serde_json::Value;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -46,6 +47,6 @@ impl ApiError {
     }
 
     pub fn is_not_found(&self) -> bool {
-        self.status == 404
+        self.status == NOT_FOUND
     }
 }

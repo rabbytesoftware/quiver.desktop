@@ -14,9 +14,11 @@ pub fn spawn_action<V, R>(
 {
     let join = handle.spawn(work);
     cx.spawn(async move |view, cx| {
-        if let Ok(result) = join.await {
-            view.update(cx, |view, cx| done(view, result, cx)).ok();
-        }
+        let result = match join.await {
+            Ok(result) => result,
+            Err(error) => return log::error!("an action of a view did not finish: {error}"),
+        };
+        view.update(cx, |view, cx| done(view, result, cx)).ok();
     })
     .detach();
 }

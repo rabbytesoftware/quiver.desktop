@@ -1,5 +1,6 @@
 use super::PathStatus;
 use crate::arrow_details::invoke::ActionFailure;
+use crate::transport::http_status::NOT_FOUND;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PathStore {
@@ -39,7 +40,7 @@ impl PathStore {
         self.loading = false;
         match result {
             Ok(status) => self.status = Some(status),
-            Err(failure) if failure.status == Some(404) => self.unavailable = true,
+            Err(failure) if failure.status == Some(NOT_FOUND) => self.unavailable = true,
             Err(failure) => self.error = Some(failure.message),
         }
     }

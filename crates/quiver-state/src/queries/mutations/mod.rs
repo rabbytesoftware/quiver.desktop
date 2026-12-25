@@ -12,6 +12,7 @@ use super::keys::collection_key;
 use crate::core_api::{ApiResult, CoreApi, CoreApiExt, Method};
 use crate::domain::CollectionDetail;
 use crate::namespace::namespace_segment;
+use crate::transport::http_status::ACCEPTED;
 use crate::Result;
 
 pub use recheck_result::RecheckResult;
@@ -79,11 +80,10 @@ impl Mutations {
         variables: &Variables,
     ) -> Result<UpdateOutcome> {
         let result = self.runtime_request(namespace, "update", variables).await?;
-        Ok(if result.status == 202 {
-            UpdateOutcome::Started
-        } else {
-            UpdateOutcome::Current
-        })
+        if result.status == ACCEPTED {
+            return Ok(UpdateOutcome::Started);
+        }
+        Ok(UpdateOutcome::Current)
     }
 
     pub async fn execute_arrow(
@@ -142,29 +142,26 @@ impl Mutations {
         &self,
         namespace: &str,
     ) -> Result<()> {
-        self.set_collection_followed(Method::Post, true, namespace)
-            .await
+        self.change_followed(Method::Post, namespace).await
     }
 
     pub async fn unfollow_collection(
         &self,
         namespace: &str,
     ) -> Result<()> {
-        self.set_collection_followed(Method::Delete, false, namespace)
-            .await
+        self.change_followed(Method::Delete, namespace).await
     }
 
-    async fn set_collection_followed(
+    async fn change_followed(
         &self,
         method: Method,
-        followed: bool,
         namespace: &str,
     ) -> Result<()> {
         let key = collection_key(namespace);
         let previous: Option<CollectionDetail> = self.queries.get_data(&key);
         if let Some(prev) = &previous {
             let mut flipped = prev.clone();
-            flipped.item.followed = followed;
+            flipped.item.followed = method == Method::Post;
             self.queries.set_data(&key, &flipped);
         }
         let path = format!("{}/follow", collection_path(namespace));

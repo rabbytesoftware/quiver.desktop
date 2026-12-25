@@ -1,3 +1,4 @@
+use serde_json::{json, Value};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::persistence::KeyValueStore;
@@ -61,10 +62,9 @@ impl AnnouncedRows {
         &self,
         ids: &[String],
     ) {
-        if let Ok(raw) = serde_json::to_string(ids) {
-            if let Err(err) = self.store.set(&self.key, &raw) {
-                log::debug!("core-store: announced rows not saved: {err}");
-            }
+        let raw = json!(ids).to_string();
+        if let Err(err) = self.store.set(&self.key, &raw) {
+            log::debug!("core-store: announced rows not saved: {err}");
         }
     }
 }
@@ -73,16 +73,15 @@ fn read(
     store: &dyn KeyValueStore,
     key: &str,
 ) -> Vec<String> {
-    let Ok(Some(raw)) = store.get(key) else {
+    let kept = store.get(key).unwrap_or_else(|err| {
+        log::debug!("core-store: announced rows not read: {err}");
+        None
+    });
+    let Some(Ok(Value::Array(items))) = kept.map(|raw| serde_json::from_str(&raw)) else {
         return vec![];
     };
-    match serde_json::from_str::<serde_json::Value>(&raw) {
-        Ok(serde_json::Value::Array(items)) => items
-            .into_iter()
-            .filter_map(|i| i.as_str().map(str::to_string))
-            .collect(),
-        _ => vec![],
-    }
+    let identities = items.iter().filter_map(Value::as_str);
+    identities.map(str::to_owned).collect()
 }
 
 #[cfg(test)]

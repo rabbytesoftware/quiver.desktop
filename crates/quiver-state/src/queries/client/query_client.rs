@@ -49,10 +49,12 @@ impl QueryClient {
         key: &[String],
         value: &T,
     ) {
-        if let Ok(value) = serde_json::to_value(value) {
-            self.lock().data.insert(key.to_vec(), value);
-            self.revision.update(|r| *r += 1);
-        }
+        let value = match serde_json::to_value(value) {
+            Ok(value) => value,
+            Err(err) => return log::error!("an answer could not be kept: {err}"),
+        };
+        self.lock().data.insert(key.to_vec(), value);
+        self.revision.update(|r| *r += 1);
     }
 
     pub fn get_data<T: DeserializeOwned>(

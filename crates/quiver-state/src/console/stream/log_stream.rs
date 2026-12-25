@@ -118,10 +118,9 @@ impl LogStream {
         cursor: Option<u64>,
     ) -> Vec<StreamAction> {
         self.waiting = false;
-        if self.active {
-            self.connect(cursor)
-        } else {
-            vec![]
+        if !self.active {
+            return vec![];
         }
+        self.connect(cursor)
     }
 }

@@ -133,7 +133,11 @@ impl Shared {
     ) {
         let close = match self.api.open_stream(&opening.address()).await {
             Ok(stream) => self.read_until_closed(opening.generation, stream).await,
-            Err(_) => None,
+            Err(err) => {
+                let reason = err.without_what_core_said();
+                log::debug!("the search could not be followed: {reason}");
+                None
+            }
         };
         match self.leave(id, &opening, close.as_ref()) {
             AfterClose::Ignore => {}
@@ -183,8 +187,12 @@ impl Shared {
         if !self.is_current(opening.generation) {
             return;
         }
-        if let Ok(job) = job {
-            self.store.end_pass(to_discovery_summary(job));
+        match job {
+            Ok(job) => self.store.end_pass(to_discovery_summary(job)),
+            Err(err) => {
+                let reason = err.without_what_core_said();
+                log::debug!("the end of the search could not be read: {reason}");
+            }
         }
         tokio::spawn(self.requery(opening.generation));
     }

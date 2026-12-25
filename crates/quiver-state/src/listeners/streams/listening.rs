@@ -74,14 +74,7 @@ impl Listening {
         if status == ConnectionStatus::Ready {
             let (generation, turn) = (self.generation(), self.turn());
             self.spawn_announce();
-            let this = self.clone();
-            tokio::spawn(async move {
-                if let Err(err) = this.begin_streams(generation).await {
-                    log::error!("core-store: could not start the streams: {err}");
-                    return;
-                }
-                this.set_ready_if_current(turn);
-            });
+            tokio::spawn(self.clone().get_ready(generation, turn));
             return;
         }
         self.turn.fetch_add(1, Ordering::SeqCst);
@@ -94,6 +87,18 @@ impl Listening {
             self.stop_streams();
             self.deps.arrows.reset();
         }
+    }
+
+    async fn get_ready(
+        self: Arc<Self>,
+        generation: u64,
+        turn: u64,
+    ) {
+        if let Err(err) = self.begin_streams(generation).await {
+            log::error!("core-store: could not start the streams: {err}");
+            return;
+        }
+        self.set_ready_if_current(turn);
     }
 
     fn set_ready_if_current(

@@ -5,6 +5,9 @@ use super::{Sleeper, TokioSleeper};
 use crate::core_api::Method;
 
 const MAX_DOUBLINGS: u32 = 20;
+const ATTEMPTS: u32 = 8;
+const FIRST_WAIT: Duration = Duration::from_millis(100);
+const LONGEST_WAIT: Duration = Duration::from_secs(1);
 
 #[derive(Clone)]
 pub struct RetryConfig {
@@ -39,9 +42,9 @@ impl RetryConfig {
 impl Default for RetryConfig {
     fn default() -> Self {
         Self {
-            attempts: 8,
-            base_delay: Duration::from_millis(100),
-            max_delay: Duration::from_millis(1000),
+            attempts: ATTEMPTS,
+            base_delay: FIRST_WAIT,
+            max_delay: LONGEST_WAIT,
             sleeper: Arc::new(TokioSleeper),
         }
     }

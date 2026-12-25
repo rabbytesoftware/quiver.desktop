@@ -4,12 +4,14 @@ mod target_kind;
 pub use namespace_target::NamespaceTarget;
 pub use target_kind::TargetKind;
 
+const LEAST_PARTS: usize = 3;
+
 pub fn looks_like_namespace(input: &str) -> bool {
     let input = input.trim();
     if input.is_empty() || input.chars().any(char::is_whitespace) {
         return false;
     }
-    input.split('/').filter(|part| !part.is_empty()).count() >= 3
+    input.split('/').filter(|part| !part.is_empty()).count() >= LEAST_PARTS
         && !input.starts_with('/')
         && !input.ends_with('/')
         && !input.contains("//")
@@ -24,20 +26,13 @@ pub fn pick_target(
     is_collection: bool,
     is_arrow: bool,
 ) -> Option<NamespaceTarget> {
+    let kind = match (is_collection, is_arrow) {
+        (true, _) => TargetKind::Collection,
+        (false, true) => TargetKind::Arrow,
+        (false, false) => return None,
+    };
     let namespace = namespace.trim().to_owned();
-    if is_collection {
-        Some(NamespaceTarget {
-            kind: TargetKind::Collection,
-            namespace,
-        })
-    } else if is_arrow {
-        Some(NamespaceTarget {
-            kind: TargetKind::Arrow,
-            namespace,
-        })
-    } else {
-        None
-    }
+    Some(NamespaceTarget { kind, namespace })
 }
 
 #[cfg(test)]

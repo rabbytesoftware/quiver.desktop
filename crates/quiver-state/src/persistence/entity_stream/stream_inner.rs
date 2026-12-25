@@ -62,28 +62,40 @@ impl StreamInner {
         if self.is_disposed() {
             return;
         }
-        {
-            let mut state = self.reseed.lock().unwrap_or_else(PoisonError::into_inner);
-            if state.pending {
-                state.again = true;
+        if self.reseed().is_the_first() {
+            self.runtime.spawn(self.clone().seed_until_nobody_asks());
+        }
+    }
+
+    fn reseed(&self) -> MutexGuard<'_, Reseed> {
+        self.reseed.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    async fn seed_until_nobody_asks(self: Arc<Self>) {
+        loop {
+            let _ = self.run_seed().await;
+            let is_asked_again = self.reseed().take_the_next();
+            if !is_asked_again {
                 return;
             }
-            state.pending = true;
-        }
-        let this = self.clone();
-        self.runtime.spawn(async move {
-            loop {
-                let _ = this.run_seed().await;
-                let mut state = this.reseed.lock().unwrap_or_else(PoisonError::into_inner);
-                state.pending = false;
-                if !state.again || this.is_disposed() {
-                    state.again = false;
-                    return;
-                }
-                state.again = false;
-                state.pending = true;
+            if self.is_disposed() {
+                return self.reseed().stop();
             }
-        });
+        }
+    }
+
+    pub(super) async fn take(
+        &self,
+        cmd: Cmd,
+    ) {
+        match cmd {
+            Cmd::Stop => {}
+            Cmd::Frame(frame) => self.take_frame(&frame),
+            Cmd::Seed { generation, done } => {
+                self.take_seed(generation).await;
+                let _ = done.send(());
+            }
+        }
     }
 
     fn tell(
@@ -98,7 +110,7 @@ impl StreamInner {
         }
     }
 
-    pub(super) fn take_frame(
+    fn take_frame(
         &self,
         frame: &Value,
     ) {
@@ -123,7 +135,7 @@ impl StreamInner {
         }
     }
 
-    pub(super) async fn take_seed(
+    async fn take_seed(
         &self,
         generation: u64,
     ) {

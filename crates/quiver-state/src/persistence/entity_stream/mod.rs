@@ -57,13 +57,9 @@ async fn worker(
     mut rx: mpsc::UnboundedReceiver<Cmd>,
 ) {
     while let Some(cmd) = rx.recv().await {
-        match cmd {
-            Cmd::Stop => return,
-            Cmd::Frame(frame) => inner.take_frame(&frame),
-            Cmd::Seed { generation, done } => {
-                inner.take_seed(generation).await;
-                let _ = done.send(());
-            }
+        if matches!(cmd, Cmd::Stop) {
+            return;
         }
+        inner.take(cmd).await;
     }
 }

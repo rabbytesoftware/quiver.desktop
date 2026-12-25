@@ -78,17 +78,24 @@ pub async fn fetch_dependents_of(
     api: &dyn CoreApi,
     arrows: Vec<String>,
 ) -> BTreeMap<String, Vec<String>> {
-    let reads = arrows.into_iter().map(|arrow| async move {
-        match fetch_dependents(api, &arrow).await {
-            Ok(dependents) => Some((arrow, dependents)),
-            Err(err) => {
-                let reason = err.without_what_core_said();
-                log::warn!("{arrow}: what needs it could not be read: {reason}");
-                None
-            }
-        }
-    });
+    let reads = arrows
+        .into_iter()
+        .map(|arrow| readable_dependents(api, arrow));
     join_all(reads).await.into_iter().flatten().collect()
+}
+
+async fn readable_dependents(
+    api: &dyn CoreApi,
+    arrow: String,
+) -> Option<(String, Vec<String>)> {
+    match fetch_dependents(api, &arrow).await {
+        Ok(dependents) => Some((arrow, dependents)),
+        Err(err) => {
+            let reason = err.without_what_core_said();
+            log::warn!("{arrow}: what needs it could not be read: {reason}");
+            None
+        }
+    }
 }
 
 pub async fn fetch_last_return(

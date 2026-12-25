@@ -12,6 +12,7 @@ use quiver_state::core_api::{ApiError, ApiResult, CoreApi, CoreStream, Method, P
 use quiver_state::transport::api::{
     api_request, core_is_reachable, RawFetch, RawResponse, RetryConfig,
 };
+use quiver_state::transport::http_status::{BAD_GATEWAY, GATEWAY_TIMEOUT};
 use serde_json::Value;
 
 use self::route::Route;
@@ -106,8 +107,11 @@ impl RawFetch for TransportCoreApi {
                 unanswered: false,
                 body: String::from_utf8_lossy(resp.body()).into_owned(),
             }),
-            Ok(Err(e)) => Ok(unanswered(502, format!("quiver proxy: {e}"))),
-            Err(_) => Ok(unanswered(504, "quiver.core did not answer in time".into())),
+            Ok(Err(e)) => Ok(unanswered(BAD_GATEWAY, format!("quiver proxy: {e}"))),
+            Err(_) => Ok(unanswered(
+                GATEWAY_TIMEOUT,
+                "quiver.core did not answer in time".into(),
+            )),
         }
     }
 }
