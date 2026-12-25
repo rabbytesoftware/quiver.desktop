@@ -1,14 +1,20 @@
-WORKING full round on a762d9bd
-2026-12-25 22:58Z
+WORKING full round on 24bc59e6
+2026-12-25 23:06Z
 
 No open questions.
 
-## In work: J66 to J70, checked next at a762d9bd
+## In work: J66 to J70 with Linux, the full round is running on 24bc59e6
 
 - look-lists 87abd8c1 (b7288e18, no conflict) and look-settings 8c637cb0 (cd07a014, conflicts in caption.rs, scroll_thumb.rs and decision-log.md) are joined.
-- Two tests came red with these branches and are corrected in their expected values: a queue that was heard is known (`is_known`, look-lists), and the Inspect of an arrow whose address the last commit of look-settings had made three lines long.
-- J66 to J70: the tests of quiver-state, quiver-ui, quiver-platform and quiver-app passed but for the second of those two. Windows clippy with the bridge: clean, with stand-ins.
-- Next: the full round, then J69 on Linux as LEAD.md of 22:52Z asks.
+- Two tests that came with these branches are corrected in their expected values: a queue that was heard is known (`is_known`, look-lists), and the Inspect of an arrow whose address is three lines long. The second one fails on 8c637cb0 alone too: its last commit made the version's name longer.
+- J66: a test presses "Try again" on an arrow's page, the library and Discover, and each connects to the host again.
+- J67: the mark in the sidebar goes by the same function as the page (`identity_of`). Folder and place were right already; the test holds all three and the console, which belongs to the host and not to an arrow.
+- J68: only a row of the library puts an arrow under "In your library".
+- J69, Windows (fc8da3f3): alert and confirm are task dialogs, prompt is a dialog of the system from a template, because a task dialog has no field. The name stands in the title bar. Built for windows-gnu and looked at under Wine: texts wrap, and what is typed comes back. Not tried in a real WebView2.
+- J69, Linux (24bc59e6): a GTK dialog, shown by the code of Quiver's own alerts. Tests with a real WebKitGTK page: alert, confirm, prompt, ten alerts in a row (three are shown), and a page whose window goes. **Not run in the E2E box**: it builds Core, whose source isn't here.
+- On both, `beforeunload` is accepted at once, as on macOS. The rules all three share are in `quiver-platform/src/page_dialogs`; macOS only had its imports and that one type changed.
+- J70: the reason takes two rows on the arrow's page, the room of the description it stands for, and is whole in its tooltip. The card in Downloads had two rows and the tooltip already; a test holds it.
+- On 24bc59e6 so far: deny, audit and machete green. A separate reader is at it.
 
 ## STOPPED at f34af5ba
 
