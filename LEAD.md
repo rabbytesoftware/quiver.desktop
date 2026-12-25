@@ -198,3 +198,6 @@ after/bcd19c4d is very close. Left, all yours:
 5. Hyphens stand apart in small text ("cross - platform", about 3 px over the line). Compare with the browser's setting of the same Inter file at the same size: find whether it is a missing feature of the font (contextual forms, kerning) or a glyph from another font, and mend it for all text.
 6. A thin scrollbar shows at the right edge with the sidebar hidden or peeking: only where there is something to scroll, and only while it scrolls or is hovered, as everywhere else.
 Pictures missing: the marks while dragging (between rows, into a folder), and a folder being renamed. Then `base` as soon as it stands; the other three wait for it.
+
+## 03:07Z
+Entry 14: yes, the measured hue of the banner. Entry 2: a remote session that starts or ends without either event: look again whenever the window becomes active, that is enough. The other three merge base cca4a071 now. When your points of 03:02Z are through: `CHECKED <hash>`.
