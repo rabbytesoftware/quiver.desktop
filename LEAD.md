@@ -305,3 +305,9 @@ The rule: both are asked, and the self-installed one runs when both numbers are 
 ## 03:01Z
 J60. Removing a parent from the library takes its extensions along without naming them: quiver-state/src/extensions/removal.rs, goes_with, looks at `parent`, which Core sends only while an extension is installed. The rule, the same as Core's from now on: when the last version of the parent in the library is removed, every library row whose `extends` is that parent goes along and the question names it; when another version of the parent stays, none that isn't installed goes and none is named. Uninstall stays as it is. The sidebar's children and this question read the rows by one function, not two.
 The Library page leaves extensions out on purpose; nothing to change there.
+
+## 03:06Z
+f35a93f7 is read; J52 to J60 are right as far as reading goes. Two left:
+J61. self_announce/flow.rs, row_to_keep: a row that Quiver recorded itself follows the build. When the only rows there are recorded ones and none is the wanted one, the wanted one is added and adopted, and the recorded ones go, as forget_earlier_announces does it now. A row that isn't recorded is the person's and stays on its channel (a switch gives the row a new name, so it counts as the person's; test that too). Else a stable build put over a nightly one offers the wrong update until somebody switches. The entry in the decision log says it that way.
+J62. 77fbee26 (a list without rows, `null`) needs its test.
+Then the full round on one hash: fmt, clippy both ways, the three check scripts, deny and audit (resvg's raster-images brings second versions of gif and zune: name what deny says, no exception without asking), xwin check, the workspace's tests, the E2E box. `CHECKED <hash>` in STATUS. The four look branches come right after it.
