@@ -155,7 +155,7 @@ impl RenderOnce for BannerNotice {
 mod tests {
     use std::cell::RefCell;
 
-    use gpui::{white, Context, Modifiers, TestAppContext, VisualTestContext};
+    use gpui::{white, Context, Modifiers, Pixels, TestAppContext, VisualTestContext};
     use quiver_theme::gradient::Backing;
     use quiver_theme::{Mode, Tokens};
 
@@ -168,6 +168,12 @@ mod tests {
     const LONGER: &str = "Couldn't install Factorio Headless: factorio.tar.gz: No space left on \
         device, and what was already there could not be taken away again either";
     const NARROW: f32 = 300.0;
+    const SCALE: f32 = 2.0;
+
+    fn high(rows: usize) -> Pixels {
+        let height = LINE * SIZE * rows as f32;
+        px((height * SCALE).round() / SCALE)
+    }
 
     struct Shown {
         line: &'static str,
@@ -214,9 +220,10 @@ mod tests {
             (size("notice.line").height, buttons)
         };
         let (row, buttons) = sizes("It failed");
-        let most = row * DESCRIPTION_LINES as f32;
-        assert_eq!(sizes(LONG), (most, buttons));
-        assert_eq!(sizes(LONGER), (most, buttons));
+        assert_eq!(row, high(1));
+        for line in [LONG, LONGER] {
+            assert_eq!(sizes(line), (high(DESCRIPTION_LINES), buttons), "{line}");
+        }
     }
 
     #[gpui::test]
