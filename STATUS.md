@@ -1,5 +1,16 @@
-WORKING merging claude/atlantis-join 4036b3e2
-2026-12-25T23:14:17Z
+WORKING the whole set of pictures of 6898786a
+2026-12-25T23:28:30Z
+
+## After the note of 23:13Z
+1. **Merged** 4036b3e2 as 1c3d6edb. Eight files in conflict; every test that is gone was taken away by one of the two parents with its code. One expectation of large_card_fit.rs is now 280.5 and not 280.6: the picture is rounded to 561, as the design has it.
+2. **Mended:** spaces before a word wider than the page give no empty row (80912581). A press and a release up to 4 px apart open the link under the press; what was marked meanwhile goes. 14 px mark and open nothing (701c0661).
+3. **The section Extensions** isn't drawn when the library has been read, there are none, nothing is typed and no kind is chosen (6898786a). Until the library is read it stays as it was. So an installed app without extensions has no field to search them on its page any more; the search of the app is still there.
+
+## Checks of 6898786a
+Workspace tests 3452 passed, 0 failed, 48 ignored (the scenarios of the box); clippy, fmt clean. The xtask checks and the pictures come next.
+A second reader found the merge clean. Left: a line that starts with several spaces, in a room where only the word fits, breaks that word.
+
+---
 
 ## Open questions
 None. Point 4 (the whole set of claude/atlantis-join) waits: LEAD.md names no hash of it yet.
