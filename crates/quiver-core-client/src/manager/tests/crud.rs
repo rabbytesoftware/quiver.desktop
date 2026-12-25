@@ -1,11 +1,15 @@
-use super::*;
-use crate::remote::testing::{moved_to_https, ok, DownOrUp, Seen, TwoWayCore};
-use crate::transport::http::test_authority::{TestAuthority, KNOWN};
+use std::sync::atomic::AtomicBool;
 use std::sync::Mutex;
+
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::block_in_place;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use super::*;
+use crate::remote::testing::{moved_to_https, ok, DownOrUp, Seen, TwoWayCore};
+use crate::transport::http::test_authority::{TestAuthority, KNOWN};
+use crate::Error;
 
 fn remote(
     id: &str,

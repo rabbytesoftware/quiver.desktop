@@ -1,26 +1,13 @@
 use ::http::{Request, Response};
-use serde::Deserialize;
+use serde::Deserialize as _;
+use serde_json::Value;
 
 use crate::transport::http::named;
 use crate::transport::Transport;
 use crate::{Error, Result};
 
 const KNOWN: [&str; 1] = ["v0"];
-
-#[derive(Deserialize)]
-struct VersionApi {
-    supported: Vec<String>,
-}
-
-#[derive(Deserialize)]
-struct VersionData {
-    api: VersionApi,
-}
-
-#[derive(Deserialize)]
-struct VersionEnvelope {
-    data: Option<VersionData>,
-}
+const SUPPORTED: &str = "/data/api/supported";
 
 pub(super) async fn negotiate_version(transport: &dyn Transport) -> Result<String> {
     let request = Request::builder()
@@ -51,6 +38,6 @@ fn supported_by(answer: &Response<Vec<u8>>) -> Option<Vec<String>> {
     if !answer.status().is_success() {
         return None;
     }
-    let envelope: VersionEnvelope = serde_json::from_slice(answer.body()).ok()?;
-    Some(envelope.data?.api.supported)
+    let envelope: Value = serde_json::from_slice(answer.body()).ok()?;
+    Vec::deserialize(envelope.pointer(SUPPORTED)?).ok()
 }

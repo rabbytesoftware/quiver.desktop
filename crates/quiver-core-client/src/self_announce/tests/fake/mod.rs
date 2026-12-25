@@ -1,3 +1,6 @@
+mod failure;
+mod row;
+
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -7,16 +10,9 @@ use http::{Request, Response};
 use super::{enc, LIST, NS};
 use crate::transport::{Transport, WsStream};
 use crate::Error;
+use row::Row;
 
-pub(super) enum Failure {
-    Status(u16),
-    Down,
-}
-
-pub(super) struct Row {
-    pub(super) reference: String,
-    pub(super) resolved: String,
-}
+pub(super) use failure::Failure;
 
 pub(super) struct Daemon {
     rows: Vec<Row>,

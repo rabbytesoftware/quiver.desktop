@@ -1,49 +1,16 @@
-use super::process::{describe_event, pump_events, read_stream, CoreEvent};
-use super::*;
-use crate::transport::WsStream;
-use crate::Error;
-use ::http::{Request, Response};
-use std::result::Result;
-use std::time::Duration;
-
 mod one_core_at_a_time;
+mod peer;
 mod starting_core;
+mod stub_transport;
 mod waiting;
 mod whose_core;
 
-enum Peer {
-    Healthy,
-    AStranger,
-    Absent,
-    Hung,
-}
+use std::time::Duration;
 
-struct StubTransport(Peer);
-
-#[async_trait::async_trait]
-impl Transport for StubTransport {
-    async fn request(
-        &self,
-        _req: Request<Vec<u8>>,
-    ) -> Result<Response<Vec<u8>>, Error> {
-        match self.0 {
-            Peer::Healthy => Ok(Response::builder()
-                .status(200)
-                .body(br#"{"status":"ok"}"#.to_vec())
-                .unwrap()),
-            Peer::AStranger => Ok(Response::builder().status(404).body(Vec::new()).unwrap()),
-            Peer::Absent => Err(Error::Connect("connection refused".into())),
-            Peer::Hung => std::future::pending().await,
-        }
-    }
-
-    async fn open_ws(
-        &self,
-        _path: &str,
-    ) -> Result<WsStream, Error> {
-        unreachable!("the health probe never opens a WebSocket")
-    }
-}
+use super::process::{describe_event, pump_events, read_stream, CoreEvent};
+use super::*;
+use peer::Peer;
+use stub_transport::StubTransport;
 
 #[tokio::test(start_paused = true)]
 async fn what_a_core_says_is_told_from_a_refusal_and_from_silence() {

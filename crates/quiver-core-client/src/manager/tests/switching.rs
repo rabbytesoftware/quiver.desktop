@@ -1,8 +1,12 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use http::Request;
+use tokio::sync::mpsc;
+
 use super::*;
 use crate::manager::testing::{Scripted, Tick};
-use http::Request;
-use std::time::Duration;
-use tokio::sync::mpsc;
+use crate::Error;
 
 #[tokio::test]
 async fn a_switch_that_never_finishes_preparing_still_leaves_the_app_readable() {

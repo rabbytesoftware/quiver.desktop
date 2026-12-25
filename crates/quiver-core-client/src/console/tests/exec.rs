@@ -1,4 +1,9 @@
+use async_trait::async_trait;
+use http::Request;
+use http::Response;
+
 use super::*;
+use crate::transport::{Transport, WsStream};
 
 #[tokio::test]
 async fn frames_are_forwarded_verbatim_and_the_request_is_the_contract() {

@@ -1,4 +1,10 @@
+mod dead;
+mod endless;
+
 use super::*;
+use crate::transport::Transport;
+use dead::Dead;
+use endless::Endless;
 
 #[tokio::test]
 async fn cancel_aborts_the_run_and_forgets_it() {
@@ -100,39 +106,6 @@ async fn start_runs_the_command_streams_its_frames_and_forgets_the_run() {
     assert!(frames[0].contains("exit"));
 }
 
-struct Endless;
-
-#[async_trait]
-impl Transport for Endless {
-    async fn request(
-        &self,
-        _r: Request<Vec<u8>>,
-    ) -> Result<Response<Vec<u8>>, Error> {
-        unreachable!()
-    }
-    async fn open_ws(
-        &self,
-        _p: &str,
-    ) -> Result<WsStream, Error> {
-        unreachable!()
-    }
-    async fn request_stream(
-        &self,
-        _r: Request<Vec<u8>>,
-        _d: Duration,
-    ) -> Result<StreamResponse, Error> {
-        let (tx, rx) = mpsc::channel(1);
-        tokio::spawn(async move {
-            let _tx = tx;
-            std::future::pending::<()>().await;
-        });
-        Ok(StreamResponse {
-            status: 200,
-            chunks: rx,
-        })
-    }
-}
-
 #[tokio::test]
 async fn start_registers_a_running_command_so_it_can_be_cancelled() {
     let m = ConsoleExecManager::new();
@@ -184,22 +157,6 @@ async fn start_replaces_a_run_that_reuses_its_id() {
 
 #[tokio::test]
 async fn start_reports_an_unreachable_daemon_and_leaves_nothing_behind() {
-    struct Dead;
-    #[async_trait]
-    impl Transport for Dead {
-        async fn request(
-            &self,
-            _r: Request<Vec<u8>>,
-        ) -> Result<Response<Vec<u8>>, Error> {
-            Err(Error::Connect("no socket".into()))
-        }
-        async fn open_ws(
-            &self,
-            _p: &str,
-        ) -> Result<WsStream, Error> {
-            Err(Error::Connect("no socket".into()))
-        }
-    }
     let m = ConsoleExecManager::new();
     let (sink, seen) = sink();
     let run = m.start(

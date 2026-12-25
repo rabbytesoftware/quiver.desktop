@@ -1,75 +1,17 @@
+mod capturing_transport;
+mod stub_mode;
+mod stub_transport;
+
+use std::time::Duration;
+
 use super::probe::probe_within;
 use super::testing::{ok, TwoWayCore};
 use super::*;
 use crate::transport::http::test_authority::TestAuthority;
-use crate::transport::WsStream;
 use crate::Error;
-use ::http::{Request, Response};
-use std::result::Result;
-use std::time::Duration;
-
-enum StubMode {
-    Status(u16, String),
-    Unreachable,
-    BadCertificate(u16),
-    Stalls,
-}
-
-struct StubTransport {
-    mode: StubMode,
-}
-
-impl StubTransport {
-    fn ok(body: &str) -> Self {
-        Self {
-            mode: StubMode::Status(200, body.into()),
-        }
-    }
-    fn not_found() -> Self {
-        Self {
-            mode: StubMode::Status(404, "".into()),
-        }
-    }
-    fn unreachable() -> Self {
-        Self {
-            mode: StubMode::Unreachable,
-        }
-    }
-    fn stalls() -> Self {
-        Self {
-            mode: StubMode::Stalls,
-        }
-    }
-}
-
-#[async_trait]
-impl Transport for StubTransport {
-    async fn request(
-        &self,
-        _req: Request<Vec<u8>>,
-    ) -> Result<Response<Vec<u8>>, Error> {
-        match &self.mode {
-            StubMode::Status(status, body) => Response::builder()
-                .status(*status)
-                .body(body.clone().into_bytes())
-                .map_err(|e| Error::Protocol(e.to_string())),
-            StubMode::Unreachable => Err(Error::Connect("connection refused".into())),
-            StubMode::BadCertificate(port) => Err(Error::Tls {
-                host: "127.0.0.1".into(),
-                port: *port,
-                reason: "refused".into(),
-            }),
-            StubMode::Stalls => std::future::pending().await,
-        }
-    }
-
-    async fn open_ws(
-        &self,
-        _path: &str,
-    ) -> Result<WsStream, Error> {
-        Err(Error::Protocol("not supported by StubTransport".into()))
-    }
-}
+use capturing_transport::CapturingTransport;
+use stub_mode::StubMode;
+use stub_transport::StubTransport;
 
 #[tokio::test]
 async fn negotiate_version_picks_supported() {
@@ -181,41 +123,6 @@ async fn redeem_pairing_code_fails_when_the_response_carries_no_token() {
     .await
     .unwrap_err();
     assert!(!err.to_string().is_empty());
-}
-
-struct CapturingTransport {
-    captured: std::sync::Mutex<Option<Request<Vec<u8>>>>,
-}
-
-impl CapturingTransport {
-    fn new() -> Self {
-        Self {
-            captured: std::sync::Mutex::new(None),
-        }
-    }
-}
-
-#[async_trait]
-impl Transport for CapturingTransport {
-    async fn request(
-        &self,
-        req: Request<Vec<u8>>,
-    ) -> Result<Response<Vec<u8>>, Error> {
-        *self.captured.lock().unwrap() = Some(req);
-        Response::builder()
-            .status(201)
-            .body(br#"{"success":true,"data":{"token":"tok"}}"#.to_vec())
-            .map_err(|e| Error::Protocol(e.to_string()))
-    }
-
-    async fn open_ws(
-        &self,
-        _path: &str,
-    ) -> Result<WsStream, Error> {
-        Err(Error::Protocol(
-            "not supported by CapturingTransport".into(),
-        ))
-    }
 }
 
 #[tokio::test]

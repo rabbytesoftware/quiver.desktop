@@ -1,44 +1,26 @@
+mod announce_outcome;
+mod arrow_item;
+mod arrow_version;
+mod channel;
+mod channel_list;
+
 use std::collections::HashMap;
 
 use futures_util::future::join_all;
-use serde::Deserialize;
 
 use super::api::{call, fetch};
 use super::namespace::{namespace_segment, with_selector};
 use super::{AnnouncedRows, SelfAnnounceConfig, QUIVER_DESKTOP_NAMESPACE};
 use crate::transport::Transport;
 use crate::{answered, Error};
+use arrow_item::ArrowItem;
+use arrow_version::ArrowVersion;
+use channel::Channel;
+use channel_list::ChannelList;
+
+pub use announce_outcome::AnnounceOutcome;
 
 const STABLE_CHANNEL: &str = "stable";
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct AnnounceOutcome {
-    pub adopted: bool,
-}
-
-#[derive(Deserialize)]
-struct ChannelList {
-    channels: Vec<Channel>,
-}
-
-#[derive(Deserialize)]
-struct Channel {
-    name: String,
-}
-
-#[derive(Deserialize)]
-struct ArrowItem {
-    namespace: String,
-    #[serde(default)]
-    versions: Vec<ArrowVersion>,
-}
-
-#[derive(Deserialize)]
-struct ArrowVersion {
-    #[serde(rename = "ref")]
-    reference: String,
-    resolved_ref: Option<String>,
-}
 
 pub async fn announce_self(
     transport: &dyn Transport,

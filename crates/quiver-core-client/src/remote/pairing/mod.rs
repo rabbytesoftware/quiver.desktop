@@ -1,9 +1,14 @@
-use serde::{Deserialize, Serialize};
+mod redeem_envelope;
+mod session_token;
+
+use serde_json::json;
 
 use super::{checked_address, HttpsOnly};
 use crate::transport::http::{named, HttpTransport};
 use crate::transport::Transport;
 use crate::{malformed, Error, Result};
+use redeem_envelope::RedeemEnvelope;
+use session_token::SessionToken;
 
 pub(crate) async fn pair(
     address: &str,
@@ -31,33 +36,12 @@ pub async fn redeem_pairing_code(
     device_id: &str,
     label: &str,
 ) -> Result<String> {
-    #[derive(Serialize)]
-    struct RedeemRequest<'a> {
-        code: &'a str,
-        device_id: &'a str,
-        label: &'a str,
-    }
-    #[derive(Deserialize)]
-    struct SessionTokenDTO {
-        token: String,
-    }
-    #[derive(Deserialize)]
-    struct RedeemEnvelope {
-        data: Option<SessionTokenDTO>,
-    }
-
-    let body = serde_json::to_vec(&RedeemRequest {
-        code,
-        device_id,
-        label,
-    })
-    .map_err(|e| Error::Pairing(format!("pairing: build request: {e}")))?;
-
+    let asked = json!({"code": code, "device_id": device_id, "label": label});
     let req = ::http::Request::builder()
         .method("POST")
         .uri("quiver://localhost/v0/auth/pairing/redeem")
         .header("content-type", "application/json")
-        .body(body)
+        .body(asked.to_string().into_bytes())
         .map_err(|e| Error::Pairing(format!("pairing: build request: {e}")))?;
 
     let resp = match transport.request(req).await {
