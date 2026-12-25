@@ -1,5 +1,19 @@
-WORKING joined shell fa2df0f5 and e2e 5029e48b
-2026-12-25 00:12Z
+WORKING points after the join, checks of 2bdf0156
+2026-12-25 00:58Z
+
+## Open questions
+- crates/quiver-state/src/settings/core_options.rs:73-86: the rows "Retry manifests of followed collections" and "Retries" are still in the table of Core's options. They only show on a Core that reports `arrows.auto_retry`, so on a newer one they are gone by themselves. J44 names only the demo data and tests, so they stay for now. I'd take them out with their four texts, since nothing reads the setting any more.
+
+## The points after the join (2bdf0156; its full checks are running)
+
+- libc (eb77a513): the vendor folder and the patch are gone, xattr 0.2.3 comes from crates.io, libc is held at `=0.2.189`, the newest that still has `ENOATTR` (0.2.190 is the first without). No crate in Cargo.lock asks for a newer one, so no other version moved. `cargo deny check` ok, `cargo machete` ok, `cargo audit` passes with 27 allowed warnings, as many as before, none for libc or xattr. Nothing else named the folder.
+- J45 (b8bad400): the workspace says `GPL-3.0-only`, quiver-theme and quiver-ui `GPL-3.0-only AND MPL-2.0`; deny.toml allowed both already and needs no change. The README names the two folders and their license. Looked for more of the port outside them: the pictures of the textures are only in `gradient/texture/images`, and no test, example or other file of the two commits that brought the port in lies elsewhere without being Quiver's own. `CubicBezier::ZEN` in quiver-ui/src/motion is four numbers of a curve, not a ported file. I can't compare with the source itself from here.
+- `quiver-state/src/downloads` has 15 source files again: `heard_jobs.rs` is `heard_jobs/mod.rs` (b374decd). No other folder has more than 15.
+- J44 (434f13ae): the demo data, the developer page's tests, the walk with Tab and dto/config.rs don't name `arrows.auto_retry` any more. The scenario core_settings.rs changes `search.per_provider_limit` and the switch "Register arrows" (`manifold.fletcher.enabled`), and scrolls to the number, so that its row is in the window with the rows of an older Core above it too. The scenario was compiled, not run: there is no Core here.
+- A Core that can't switch (f276268b): the button went already, the sentence didn't say why ("Couldn't switch Game: 404 page not found"). Now: "Couldn't switch Game: Quiver Core on this host is too old". `Host::ask` answers `Error::OldCore` for every route the host doesn't know, so pause, resume and the like say it too. Test through the dialog of Settings: the sentence, and that the choice of a version is gone.
+- J43 (2bdf0156): the block of a wait takes the room up to the next button, at most what its sentence needs. When the name can't fit, the name is cut and " to close" stays: "Waiting for A Very Long Name ... to close". The same rule holds in the bar of Downloads and in the badges of the cards, which have too little room for most names. Tests on the bounds at 1200 and 800, in the kit, on the page and in Downloads. Looked at pictures of the app at 1200 and 800: the arrow's page with a short and a long name, Downloads, the library.
+- The other sentences of that block, at 1200 and 800 (its width is the same at both): the stages and verbs fit. The title of a step comes from Core and is cut after about 24 letters, its whole text is in the tooltip. The name of an arrow's own method is cut from about 18 letters. A failure isn't said in the block but in the line above it, and no wait for the network is said there. Left as they are: a block that grew with each step would jump.
+- Seen beside it and left: the long badge of a wait lies over the arrow's icon on its card.
 
 ## Settings 4a5ba4cf (fa2df0f5) and end-to-end ec5c99fc (5029e48b)
 
@@ -23,9 +37,6 @@ The state for CI is d8d87164. Full checks there with Rust 1.101.0: fmt, check-la
 - J39: a stop that failed goes before the standing line of a lost process and gives way to it when it is closed; without a failed step it gives no reason. Tests in `page/tests/lost_process.rs`, for a row that is running too.
 - J40: `waiting_for`, one key of text (`downloads.waitingFor`) for the Downloads page, the arrow's page, its card, and an extension in Settings. The row in the sidebar has no words about a job, and an arrow's own window shows the state of the arrow and not its job, so nothing changed there. A long badge is cut at the edge of its card. Bounds are tested on the page and in Downloads. J43 changes the block of the page.
 - End-to-end 13b77cbe, merge 01334556: windows' way of finding a window on X11 stays. `parent/arrival.rs`, `process_windows.rs`, `Error::ProcessWindows` and their entry in the decision log are gone.
-
-## Open questions
-None.
 
 ## The windows of arrows (198a9091, 3c25c252, 400fcb7c), with J18, J41 and J42
 
