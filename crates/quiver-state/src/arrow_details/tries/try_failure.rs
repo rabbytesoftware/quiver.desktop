@@ -1,12 +1,18 @@
 use crate::arrow_details::invoke::StartAnswer;
+use crate::arrow_details::not_accepted::Refusal;
 use crate::arrow_details::release_variables::ReleaseFailure;
 use crate::arrow_details::variable_form::FieldError;
+use crate::core_api::ApiError;
 use crate::extensions::RemovalAnswer;
 use crate::{Error, Result};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TryFailure {
     Refused(String),
+    NotAccepted {
+        refusal: Refusal,
+        message: String,
+    },
     ExtensionStays {
         extensions: Vec<String>,
         message: String,
@@ -20,6 +26,7 @@ impl TryFailure {
     pub fn kind(&self) -> &'static str {
         match self {
             Self::Refused(_) => "refused",
+            Self::NotAccepted { .. } => "an extension doesn't fit",
             Self::ExtensionStays { .. } => "an extension stays",
             Self::OtherPlatform(_) => "not for this platform",
             Self::FixValues(_) => "values that don't fit",
@@ -27,9 +34,19 @@ impl TryFailure {
         }
     }
 
+    fn refused_by_core(refused: &ApiError) -> Self {
+        let message = refused.message.clone();
+        let code = refused.code.as_deref().unwrap_or_default();
+        match Refusal::of(code, refused.detail.as_deref()) {
+            Some(refusal) => Self::NotAccepted { refusal, message },
+            None => Self::Refused(message),
+        }
+    }
+
     fn of_error(err: &Error) -> Option<Self> {
         match err {
             Error::HostChanged | Error::Replaced { .. } => None,
+            Error::Api(refused) => Some(Self::refused_by_core(refused)),
             err => Some(Self::Refused(err.to_string())),
         }
     }
@@ -81,7 +98,6 @@ mod tests {
     use crate::arrow_details::banner::Action;
     use crate::arrow_details::release_variables::ReleaseResolveErrorKind;
     use crate::consent::ConsentQuestion;
-    use crate::core_api::ApiError;
 
     fn refused() -> Error {
         Error::Api(ApiError::new("a service cannot start", 422))
@@ -176,6 +192,13 @@ mod tests {
                 extensions: vec![said()],
                 message: said(),
             },
+            TryFailure::NotAccepted {
+                refusal: Refusal {
+                    extensions: vec![said()],
+                    problems: vec![said()],
+                },
+                message: said(),
+            },
             TryFailure::OtherPlatform(said()),
             TryFailure::FixValues(vec![(said(), FieldError::NotANumber)]),
             TryFailure::ReleaseFailed(ReleaseFailure {
@@ -187,6 +210,7 @@ mod tests {
         let expected = [
             "refused",
             "an extension stays",
+            "an extension doesn't fit",
             "not for this platform",
             "values that don't fit",
             "no release",

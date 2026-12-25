@@ -1,6 +1,6 @@
 use std::cmp::Reverse;
 
-use crate::domain::{ArrowDetail, ArrowEntry};
+use crate::domain::{ArrowDetail, ArrowEntry, Extends};
 use crate::namespace::bare_namespace;
 
 fn is_installed(entry: &ArrowEntry) -> bool {
@@ -14,6 +14,13 @@ fn versions_of<'a>(
     entries
         .iter()
         .filter(move |entry| bare_namespace(&entry.namespace) == app)
+}
+
+pub fn parent_of<'a>(
+    recorded: Option<&'a str>,
+    extends: Option<&'a Extends>,
+) -> Option<&'a str> {
+    recorded.or_else(|| extends.map(|extends| extends.namespace.as_str()))
 }
 
 pub fn version_shown<'a>(

@@ -1,10 +1,11 @@
+use super::about::About;
 use super::said::Said;
 use super::{NoticeSource, PageNotice};
 use crate::arrow_details::banner::Action;
 use crate::arrow_details::job_failure::JobReason;
 use crate::arrow_details::run_failure::run_that_broke;
 use crate::arrow_details::tries::{ClosedRun, Tried};
-use crate::domain::{ArrowEntry, DownloadJob, DownloadVerb};
+use crate::domain::{DownloadJob, DownloadVerb};
 use crate::downloads::HostDownloads;
 use crate::i18n::Translator;
 use crate::namespace::selector_of;
@@ -22,18 +23,14 @@ fn tried(job: &DownloadJob) -> Tried {
 
 pub(super) fn of_job(
     job: &DownloadJob,
-    name: &str,
+    about: &About<'_>,
     downloads: &HostDownloads,
-    entries: &[ArrowEntry],
     tr: &Translator,
 ) -> PageNotice {
     let last = run_that_broke(job, downloads.last_return_of(job));
-    let name_of = |namespace: &str| {
-        let row = entries.iter().find(|entry| entry.namespace == namespace);
-        row.map(|entry| entry.name.clone())
-    };
-    let reason = JobReason::of(job, downloads, name_of).text(tr);
-    let said = Said::of_a_try(&tried(job), name, tr).because(Some(&reason), tr);
+    let name_of = |namespace: &str| about.name_of(namespace);
+    let reason = JobReason::of(job, downloads, about.parent, name_of).text(tr);
+    let said = Said::of_a_try(&tried(job), about.name, tr).because(Some(&reason), tr);
     PageNotice {
         line: said.line,
         short: said.short,

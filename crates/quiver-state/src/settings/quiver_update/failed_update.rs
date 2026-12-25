@@ -20,7 +20,7 @@ impl FailedUpdate {
         name_of: impl Fn(&str) -> Option<String>,
         tr: &Translator,
     ) -> Self {
-        let reason = JobReason::of(job, downloads, name_of).text(tr);
+        let reason = JobReason::of(job, downloads, None, name_of).text(tr);
         let failed_line = || tr.t_with(failed_tries::UPDATE, &Params::new().with("name", name));
         Self {
             job: job.id.clone(),

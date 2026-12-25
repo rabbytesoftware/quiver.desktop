@@ -1,3 +1,5 @@
+use serde_json::json;
+
 use super::*;
 use crate::arrow_details::banner::Action;
 use crate::arrow_details::invoke::StartRequest;
@@ -403,5 +405,43 @@ fn a_job_that_waits_for_an_app_to_close_says_so_wherever_it_stands() {
         assert_eq!(page.places(&words), [place]);
         let under_the_card = page.waiting[0].waiting_text(&words);
         assert_eq!(under_the_card == stage, waiting_for.is_some());
+    }
+}
+
+#[test]
+fn a_finished_job_that_an_extension_stopped_names_it_or_its_parent() {
+    const THEME: &str = "github.com/acme/plain-theme@stable";
+    const PARENT: &str = "github.com/acme/parent@stable";
+    let library = |namespace: &str| {
+        let (name, parent) = match namespace {
+            THEME => ("Plain Theme", Some(PARENT.to_owned())),
+            PARENT => ("Parent", None),
+            _ => return None,
+        };
+        Some(ArrowEntry {
+            namespace: namespace.into(),
+            name: name.into(),
+            parent,
+            ..ArrowEntry::default()
+        })
+    };
+    for (namespace, said) in [
+        (PARENT, "Plain Theme would no longer fit"),
+        (THEME, "Parent doesn't accept it: no folder"),
+    ] {
+        let failed = DownloadJob {
+            namespace: namespace.into(),
+            failure: Some(DownloadFailure {
+                code: "extension_not_accepted".into(),
+                message: "the arrow this extends does not accept it".into(),
+                detail: Some(json!({"namespaces": [THEME], "problems": ["no folder"]})),
+            }),
+            ..job("1", DownloadStage::Failed, None)
+        };
+        let page = downloads_page(&with_jobs(vec![failed]), library);
+        let FinishedResult::Failed(reason) = &page.finished[0].result else {
+            panic!("{namespace}: no failure");
+        };
+        assert_eq!(reason.text(&Translator::default()), said);
     }
 }

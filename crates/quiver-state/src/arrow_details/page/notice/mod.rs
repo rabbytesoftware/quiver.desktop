@@ -1,3 +1,4 @@
+mod about;
 mod because;
 mod notice_action;
 mod notice_source;
@@ -11,6 +12,7 @@ pub use notice_action::NoticeAction;
 pub use notice_source::NoticeSource;
 pub use page_notice::PageNotice;
 
+use self::about::About;
 use self::of_job::of_job;
 use self::of_run::{of_main_run, of_run};
 use self::of_try::of_try;
@@ -63,10 +65,10 @@ pub(in crate::arrow_details) fn notice_of_a_row(
     tr: &Translator,
 ) -> Option<PageNotice> {
     if let Some(failed) = failed {
-        return Some(of_try(failed, &entry.name, tr));
+        return Some(of_try(failed, &About::row(entry, entries), tr));
     }
     let job = failed_job(downloads, &entry.namespace)?;
-    Some(of_job(job, &entry.name, downloads, entries, tr))
+    Some(of_job(job, &About::row(entry, entries), downloads, tr))
 }
 
 pub(super) fn notice(
@@ -74,15 +76,16 @@ pub(super) fn notice(
     tr: &Translator,
 ) -> Option<PageNotice> {
     let (detail, downloads) = (input.detail, input.downloads);
+    let about = About::page(detail, input.entries);
     if input.status == ConnectionStatus::Disconnected {
         let line = sidebar::ARROWS_ERROR_TITLE;
         return Some(standing(line, NoticeSource::CoreAway, tr));
     }
     if let Some(failed) = input.failed_try {
-        return Some(of_try(failed, &detail.name, tr));
+        return Some(of_try(failed, &about, tr));
     }
     if let Some(job) = failed_job(downloads, &detail.namespace) {
-        return Some(of_job(job, &detail.name, downloads, input.entries, tr));
+        return Some(of_job(job, &about, downloads, tr));
     }
     if has_lost_track(detail) {
         let lost = || standing(page::LOST_TRACK, NoticeSource::LostTrack, tr);
