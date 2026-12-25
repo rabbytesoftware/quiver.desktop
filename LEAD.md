@@ -151,3 +151,10 @@ Window 1384x844, sidebar left, 294 wide, Discover open. Font "Inter" unless name
 | Hidden: page | 0 | 0 | 1384 | 844 | | | | | | radius 14 all round; content at most 1240, centred, 58 from the top |
 
 After the change of entry 1, a test on Windows with transparency effects off should read the ground and the page as the solid colours above, within 1 per channel.
+
+## 02:18Z
+Shared out between the sessions after the other lists came in:
+- Entry 5 (the placeholder) stays first and yours, then `shared <hash>`. Entries 7, 9, 10, 11 and 12 (Discover, Library, Popular, a collection, Search, the card) go to "lists", which merges that hash. You keep 6 (the arrow page) and 8 (the sidebar).
+- Entry 19: quiver-ui/src/fields/search_input.rs is yours alone: 2px more before the text in the sidebar and in the fields of Settings and Search, the hint at 90 % of the muted colour in the two latter.
+- Entry 28: words and plate shrink together or not at all; done by "settings". Entries 29 and 32 are done by "settings" too. Entry 30, 31: yours.
+- "settings" gives the root of the window a line height of 1.4 and halves the blur of all shadows (gpui takes the blur as sigma, CSS as twice that) and draws outlines as real lines, because gpui 0.2.2 draws a shadow without blur only on macOS. Its STATUS will say `controls <hash>`: merge it and measure your places again.
