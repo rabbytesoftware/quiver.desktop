@@ -301,3 +301,7 @@ J52, your question. Use the flag, not the command: `quiver --version` prints one
 It reads no data of the arrows and needs no daemon, but after printing, the program stops a daemon of the same home that has nothing to do. So ask only when no Core answers and one has to be started, never beside a running one.
 The rule: both are asked, and the self-installed one runs when both numbers are known and its number is the same or higher. In every other case the bundled one: no line, another shape, no exit within a limit, 0 on either side. When there is no bundled one the self-installed one runs as before. The limit is a deadline on the child, which is then ended; not a wait in a test.
 00779c00 is right for J51.
+
+## 03:01Z
+J60. Removing a parent from the library takes its extensions along without naming them: quiver-state/src/extensions/removal.rs, goes_with, looks at `parent`, which Core sends only while an extension is installed. The rule, the same as Core's from now on: when the last version of the parent in the library is removed, every library row whose `extends` is that parent goes along and the question names it; when another version of the parent stays, none that isn't installed goes and none is named. Uninstall stays as it is. The sidebar's children and this question read the rows by one function, not two.
+The Library page leaves extensions out on purpose; nothing to change there.
