@@ -1,11 +1,10 @@
 use quiver_state::domain::{DiscoveryProvider, DiscoverySummary, SearchEntry};
+use quiver_state::namespace::name_in;
 use quiver_state::search::{matches_query, SearchAsk};
 use quiver_state::store::{SearchJob, SearchStore};
 
 use super::stage::Stage;
 use super::{extensions, pictures};
-
-const PICTURED: &str = "github.com/rabbyte/minecraft";
 
 fn entry(
     namespace: &str,
@@ -15,14 +14,13 @@ fn entry(
     held: bool,
     stars: u64,
 ) -> SearchEntry {
-    let is_pictured = namespace == PICTURED;
     SearchEntry {
         namespace: namespace.into(),
         name: name.into(),
         description: description.into(),
         tags: tags.iter().map(|t| (*t).into()).collect(),
-        icon: is_pictured.then(pictures::icon).flatten(),
-        banner: is_pictured.then(pictures::banner),
+        icon: pictures::icon_of(name_in(namespace)),
+        banner: pictures::banner_of(name_in(namespace)),
         versions: vec!["v1".into()],
         compatible_os: vec![],
         provenance: None,

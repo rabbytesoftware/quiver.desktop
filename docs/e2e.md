@@ -258,4 +258,4 @@ home. On Linux without a display run it under `xvfb-run -a` with `ZED_ALLOW_EMUL
 | `QUIVER_DEMO_FOLDER` | The name of a folder of the library, which gets its first three arrows |
 | `QUIVER_DEMO_CONSOLE` | any value: the console is open |
 | `QUIVER_DEMO_STAGE` | `filled` (as without it), `loading`, `failed`, `disconnected`, `empty`: what every read of the lists answers |
-| `QUIVER_DEMO_PICTURES` | An address such as `http://127.0.0.1:8000` that serves the two drawings of `docs`, `quiver-banner.svg` and `quiver-icon.svg`, for the arrow and the collection with pictures. Without it their banner never loads |
+| `QUIVER_DEMO_PICTURES` | An address such as `http://127.0.0.1:8000` that serves `<name>-banner.svg` and `<name>-icon.svg` for the arrow and the collection with pictures, `minecraft` and `game-servers`. Without it their banner never loads |

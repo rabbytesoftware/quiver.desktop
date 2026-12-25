@@ -1,5 +1,7 @@
 use quiver_state::domain::{Home, HomeShelf, SearchEntry};
 
+use super::pictures;
+
 fn popular(
     publisher: &str,
     slug: &str,
@@ -11,6 +13,8 @@ fn popular(
         namespace: format!("github.com/{publisher}/{slug}"),
         name: name.into(),
         description: description.into(),
+        icon: pictures::icon_of(slug),
+        banner: pictures::banner_of(slug),
         tags: tags.iter().map(|tag| (*tag).into()).collect(),
         versions: vec!["v1".into()],
         known: true,
@@ -119,7 +123,7 @@ pub fn home() -> Home {
     let shelf = HomeShelf {
         id: "popular".into(),
         title: "Popular".into(),
-        refreshed_at: None,
+        refreshed_at: Some("2026-12-25T00:00:00Z".into()),
         arrows: arrows(),
     };
     Home {

@@ -1,6 +1,7 @@
 use quiver_state::domain::{
     CollectionArrow, CollectionDetail, CollectionListItem, CollectionMedia,
 };
+use quiver_state::namespace::name_in;
 use quiver_state::queries::Query;
 
 use super::pictures;
@@ -29,8 +30,8 @@ fn item(
 fn game_servers() -> CollectionListItem {
     CollectionListItem {
         media: CollectionMedia {
-            icon: pictures::icon(),
-            banner: Some(pictures::banner()),
+            icon: pictures::icon_of(name_in(GAME_SERVERS)),
+            banner: pictures::banner_of(name_in(GAME_SERVERS)),
         },
         ..item(
             GAME_SERVERS,

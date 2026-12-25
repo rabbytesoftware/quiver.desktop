@@ -1,15 +1,22 @@
 const PICTURES: &str = "QUIVER_DEMO_PICTURES";
 const NOT_THERE: &str = "demo";
+const WITH_A_BANNER: [&str; 2] = ["minecraft", "game-servers"];
+const WITH_AN_ICON: [&str; 2] = ["minecraft", "game-servers"];
 
-pub fn banner() -> String {
-    served("quiver-banner.svg").unwrap_or_else(|| NOT_THERE.into())
+pub fn banner_of(slug: &str) -> Option<String> {
+    let is_pictured = WITH_A_BANNER.contains(&slug);
+    is_pictured.then(|| served(slug, "banner").unwrap_or_else(|| NOT_THERE.into()))
 }
 
-pub fn icon() -> Option<String> {
-    served("quiver-icon.svg")
+pub fn icon_of(slug: &str) -> Option<String> {
+    let is_pictured = WITH_AN_ICON.contains(&slug);
+    is_pictured.then(|| served(slug, "icon"))?
 }
 
-fn served(file: &str) -> Option<String> {
-    let folder = std::env::var(PICTURES).ok()?;
-    Some(format!("{folder}/{file}"))
+fn served(
+    slug: &str,
+    part: &str,
+) -> Option<String> {
+    let address = std::env::var(PICTURES).ok()?;
+    Some(format!("{address}/{slug}-{part}.svg"))
 }
