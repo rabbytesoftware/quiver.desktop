@@ -10,7 +10,7 @@ use quiver_ui::{on_its_baseline, ActiveQuiver};
 use super::ConsoleDock;
 
 const HEIGHT: f32 = 42.0;
-const PADDING_LEFT: f32 = 18.5;
+const PADDING_LEFT: f32 = 18.0;
 const PADDING_RIGHT: f32 = 12.0;
 const GAP: f32 = 10.0;
 const TEXT: f32 = 12.5;
