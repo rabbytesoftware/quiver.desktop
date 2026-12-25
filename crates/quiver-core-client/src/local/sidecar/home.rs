@@ -2,11 +2,6 @@
 
 use std::path::{Path, PathBuf};
 
-/// Looks for a self-installed quiver.core at its stable, version-independent
-/// install path (`{quiver_home}/self/` — see quiver.core's Task 1.8, not the
-/// per-`@ref` `namespaces/` tree ordinary arrows use). Returns `None` when
-/// nothing is installed there yet, in which case the caller falls back to
-/// the bundled bootstrap sidecar.
 pub(super) fn resolve_binary_path(quiver_home: &Path) -> Option<PathBuf> {
     let bin_name = if cfg!(windows) {
         "quiver.exe"
