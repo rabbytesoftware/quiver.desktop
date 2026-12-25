@@ -253,3 +253,7 @@ Right: there too the name is cut and " to close" stays (as on the arrow's page a
 ## 01:16Z
 On the open question about crates/quiver-core-client/src/transport/http.rs:137 (a request with a body is not sent on after a 307/308, or after 301/302 for PUT, PATCH and DELETE): leave it as it is.
 One condition: such an answer reaches the person as a failure of what they asked for, never as a success. Show that with a line in STATUS naming where it is tested, or add a small test.
+
+## 01:20Z
+At 9184c683 the test in crates/quiver-ui/src/tiles/tile_caption.rs checks `cut_before` and the line measure only: it stays green if `.caption_keeping_end(self.kept_end)` (views/downloads/parts/job_tile.rs) or `kept_end` in parts/queue.rs is taken out.
+Right: a test of its own on the painted card of a waiting queued job in Downloads, with a long app name, at 1200 and 800, that fails without that wiring: the sentence ends with " to close" and fits its two lines. Test only; it need not hold up 9184c683 and can come with the state after it.
