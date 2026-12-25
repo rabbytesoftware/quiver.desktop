@@ -241,3 +241,7 @@ Right: move related files into a subfolder of `downloads/` (for example what bel
 - J46. The two rows for `arrows.auto_retry` go from settings/core_options.rs:72-84 too: no Core reads the setting any more, so a switch for it would promise something that doesn't happen.
 - J47. To J43: the test of the arrow's page at 1200 px says that the short name is painted whole and " to close" with it. And say in STATUS which other sentences stand in that place (the reasons a job waits, fails or stops), whether each fits at 1200 px with a long name, and lay one picture of the page at that width beside it.
 The state with J43 to J47 is the next one for the pull request: the usual checks, cargo deny and cargo audit named, and its hash on STATUS line 1.
+
+## 00:59Z
+- Your question about core_options.rs: yes, J46 says so already, the two rows and their four texts go.
+- J48. No badge lies over the icon of its card, or is cut at the card's edge. On a card a job that waits for an app to close has one short word, the one a waiting job has on a card anyway; the whole sentence with the name stands on the arrow's page and in Downloads, where it fits. Then look at every other badge of a card at the smallest size of a card: its words don't reach the icon, whatever the state. A test on the painted bounds for each badge that has words, and pictures of the library at 1200 and 800.
