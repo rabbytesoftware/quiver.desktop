@@ -167,3 +167,14 @@ Plain strings still sit up to 1 px high, that part is yours: the baseline of eve
 
 ## 02:55Z
 11f0d95d (controls) and 5b63ea81 (placeholders) conflict in four files. The shell part makes that one merge and names it `base <hash>` in claude/atlantis-look-shell-status. Take that hash instead of merging the two yourself; go on with your own entries until it is there. If you have merged them already, take theirs at those four files.
+
+## 03:03Z
+after/05e73dff is very close; what is left:
+1. Placeholder text in fields: 117 grey in the light flat theme (the remote fields and the console's prompt are 85).
+2. Add host: 258 high, top at 154.5, the URL field at 299.5.
+3. Number fields in Engine: text ends 12 px from the right edge.
+4. The console's prompt text starts at 312.5.
+5. Variables: the line "Used from the next start" goes, with its text key and `applies_from_next_start` if nothing else uses it. The board has no such line; the rows start where it has them.
+6. Inspect: no scrollbar at rest. The same rule everywhere: only while scrolling or hovered.
+7. The strength wave shows a thin seam at every crest: one path, not pieces that touch.
+Pictures missing, take them in the automatic theme too, light and dark: the manual theme with chosen colours, the step with the code when a host is added, removing a host, Engine > Updates with "Installed version" and "Available version" (the demo needs Quiver's own two arrows for that, once up to date and once with an update).
