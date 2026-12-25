@@ -68,15 +68,17 @@ impl Shaping<'_> {
         let run = self.run(piece, text.len());
         let system = self.window.text_system();
         let beside = match piece.is_code {
+            true => [part.start == whole.start, part.end == whole.end],
+            false => [false, false],
+        };
+        let [before, after] = beside.map(|is_an_end| match is_an_end {
             true => BESIDE_CODE,
             false => px(0.0),
-        };
-        let starts_it = part.start == whole.start;
-        let ends_it = part.end == whole.end;
+        });
         Fragment {
             line: system.shape_line(text, size, &[run], None),
-            before: starts_it.then_some(beside).unwrap_or_default(),
-            after: ends_it.then_some(beside).unwrap_or_default(),
+            before,
+            after,
             span: part,
             left,
             is_code: piece.is_code,
