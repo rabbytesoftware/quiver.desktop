@@ -1,8 +1,14 @@
-WORKING full check of 99f7732e
-2026-12-25 03:34 UTC
+CHECKED 99f7732e
+2026-12-25 03:36 UTC
 
-## Open, blocks nothing
-- Before the install the row with the tag is 20 high, because Settings (28) isn't in it. When the install starts, everything below moves down by 8 px. I'd keep the row 28 high in both; say if the design does so.
+No open questions. The row of tags stays as it is (note of 03:34Z).
+
+## Checks, all on 99f7732e
+- `cargo fmt --all --check`: clean. Clippy, workspace, all targets, with the bridge, `-D warnings`: clean.
+- `cargo test --workspace --no-fail-fast`: 3358 passed, 0 failed, 48 ignored (the scenarios of the box and one more, which don't run here; `core/bootstrap.rs` with its new name is among them).
+- `check-layout`, `check-deps`, `check-ids`: ok.
+- The Windows type-check and the two readers were on cfcfe2ea; not repeated for the three commits since.
+- Not proven against a real Core: that it reads the new ARROW.md. Its recorded answers show `tags` in the metadata of other arrows.
 
 ## Note of 03:31Z, in 99f7732e
 - Settings comes with the install, without a number. I read "there" as Quiver's own page, also after the install: it never says a number, every other arrow does (test).
