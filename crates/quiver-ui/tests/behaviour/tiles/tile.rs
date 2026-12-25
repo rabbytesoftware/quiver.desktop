@@ -123,24 +123,25 @@ impl Render for Badged {
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> impl IntoElement {
-        let around = div().debug_selector(|| "badge".into()).absolute().inset_0();
         let art = TileArt::new("DOOM", "id", "D", 20.0);
-        let badge = Badge::new(self.0).child(around);
+        let badge = Badge::new(self.0);
         let tile = Tile::new("tile", "github.com/x/doom", WIDTH, art).badge(Some(badge));
         div().p(px(40.)).child(tile)
     }
 }
 
 #[gpui::test]
-fn a_long_badge_is_cut_and_stands_in_the_corner_like_a_short_one(cx: &mut TestAppContext) {
+fn a_long_badge_is_cut_before_the_icon_and_stands_in_the_corner_like_a_short_one(
+    cx: &mut TestAppContext
+) {
     const LONG: &str = "Waiting for An Application With Quite A Long Name Indeed to close";
     let [short, long] = ["Running", LONG].map(|label| {
         let (_, cx) = open(cx, move |_, _| Badged(label));
-        let tile = cx.debug_bounds("tile").unwrap();
-        (cx.debug_bounds("badge").unwrap(), tile)
+        ["badge", "drawn-mark"].map(|part| cx.debug_bounds(part).unwrap())
     });
-    assert_eq!(short.0.top_right(), long.0.top_right());
-    assert_eq!(short.0.size.height, long.0.size.height);
-    assert!(long.0.left() > long.1.left());
-    assert!(short.0.size.width < px(WIDTH / 2.0));
+    let ([short, _], [long, mark]) = (short, long);
+    assert_eq!(short.top_right(), long.top_right());
+    assert_eq!(short.size.height, long.size.height);
+    assert_eq!(long.left(), mark.right() + px(6.0));
+    assert!(short.size.width < px(WIDTH / 2.0));
 }

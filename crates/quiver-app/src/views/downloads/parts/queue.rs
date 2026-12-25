@@ -114,7 +114,7 @@ fn tile(
     let shown = JobTile {
         job_id: card.job_id.clone(),
         card: card.tile.clone(),
-        badge: Badge::new(place).keeping_end(card.job.kept_end(&model.translator)),
+        badge: Badge::new(place),
         line: card.line(&model.translator),
         facts: card.waiting_text(&model.translator),
     };

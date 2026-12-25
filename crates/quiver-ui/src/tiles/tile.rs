@@ -25,7 +25,7 @@ use crate::style::tab_place::keyboard_holder::note_the_holder;
 use crate::tiles::caption_words::CaptionWords;
 use crate::tiles::flying::flying_art::FlyingArt;
 use crate::tiles::tile_action::TileAction;
-use crate::tiles::tile_art::TileArt;
+use crate::tiles::tile_art::{TileArt, AFTER_THE_MARK};
 use crate::tiles::tile_caption::TileCaption;
 use crate::tiles::tile_lift::lifted;
 use crate::tiles::tile_strip::{TileStrip, HEIGHT as STRIP};
@@ -304,7 +304,7 @@ fn overlay(
         .left_0()
         .top_0()
         .size_full()
-        .children(badge.map(|badge| corner().left(px(CORNER)).justify_end().child(badge)))
+        .children(badge.map(|badge| corner().left(px(AFTER_THE_MARK)).justify_end().child(badge)))
         .children(bar);
     Some(overlay)
 }

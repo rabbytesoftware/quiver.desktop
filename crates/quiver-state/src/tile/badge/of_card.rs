@@ -173,6 +173,6 @@ mod tests {
         let running = badge_of(&card(ArrowState::Running, Some(job)));
         assert_eq!(running, badge_of(&card(ArrowState::Running, None)));
         let said = waiting.text(&Translator::default());
-        assert_eq!(said, "Waiting for Game to close");
+        assert_eq!(said, "Waiting");
     }
 }

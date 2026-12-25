@@ -35,9 +35,7 @@ pub(super) fn badge(
     let label = shown.text(&app.translator);
     let id = format!("tile.{page}.badge");
     let reported = probe(id.clone(), Kind::Other, label.clone(), true, "");
-    let badge = Badge::new(label)
-        .keeping_end(shown.kept_end(&app.translator))
-        .child(reported);
+    let badge = Badge::new(label).child(reported);
     let Some(glyph) = glyph(&shown.kind) else {
         return Some(badge);
     };

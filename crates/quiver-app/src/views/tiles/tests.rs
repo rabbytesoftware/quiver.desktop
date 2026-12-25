@@ -1,3 +1,4 @@
+mod badges;
 mod keeps_the_menu;
 
 use std::cell::RefCell;

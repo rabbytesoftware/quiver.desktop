@@ -24,19 +24,9 @@ impl TileBadge {
             TileBadgeKind::Update => design::TILE_UPDATE,
             TileBadgeKind::Installed => design::TILE_INSTALLED,
             TileBadgeKind::NotInstalled => design::TILE_NOT_INSTALLED,
-            TileBadgeKind::Job(job) => return job.text(tr),
+            TileBadgeKind::Job(job) => return job.short_text(tr),
             TileBadgeKind::Custom(text) => return text.clone(),
         };
         tr.t(label)
-    }
-
-    pub fn kept_end(
-        &self,
-        tr: &Translator,
-    ) -> Option<String> {
-        match &self.kind {
-            TileBadgeKind::Job(job) => job.kept_end(tr),
-            _ => None,
-        }
     }
 }

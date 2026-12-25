@@ -37,6 +37,17 @@ impl CardJob {
         }
     }
 
+    pub fn short_text(
+        &self,
+        tr: &Translator,
+    ) -> String {
+        let stage = match self.waits_for {
+            Some(_) => CardStage::Waiting,
+            None => self.stage,
+        };
+        tr.t(stage.label(self.verb))
+    }
+
     pub fn kept_end(
         &self,
         tr: &Translator,
@@ -121,20 +132,33 @@ mod tests {
                 CardJob::of(&job, false, |_| "Game".into()),
                 Translator::default(),
             );
-            (job.text(&tr), job.kept_end(&tr))
+            (job.text(&tr), job.short_text(&tr), job.kept_end(&tr))
         };
         let game = Some("github.com/a/b@v1");
-        for (stage, waiting_for, expected, end) in [
+        for (stage, waiting_for, expected, short, end) in [
             (
                 DownloadStage::Installing,
                 game,
                 "Waiting for Game to close",
+                "Waiting",
                 Some(" to close"),
             ),
-            (DownloadStage::Installing, None, "Switching", None),
-            (DownloadStage::Downloading, game, "Downloading", None),
+            (
+                DownloadStage::Installing,
+                None,
+                "Switching",
+                "Switching",
+                None,
+            ),
+            (
+                DownloadStage::Downloading,
+                game,
+                "Downloading",
+                "Downloading",
+                None,
+            ),
         ] {
-            let said = (expected.to_owned(), end.map(Into::into));
+            let said = (expected.into(), short.into(), end.map(Into::into));
             assert_eq!(text(stage, waiting_for), said);
         }
     }

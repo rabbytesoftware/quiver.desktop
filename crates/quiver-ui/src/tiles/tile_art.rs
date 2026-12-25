@@ -22,10 +22,13 @@ pub(crate) const GHOST_OPACITY: f32 = 0.1;
 const GHOST_RIGHT: f32 = -0.02;
 const GHOST_BOTTOM: f32 = -0.18;
 const MARGIN: f32 = 14.0;
+const MARK_SIDE: f32 = 28.0;
+const BESIDE_THE_MARK: f32 = 6.0;
+pub(crate) const AFTER_THE_MARK: f32 = MARGIN + MARK_SIDE + BESIDE_THE_MARK;
 const MARK: DrawnMark = DrawnMark {
     left: MARGIN,
     top: MARGIN,
-    side: 28.0,
+    side: MARK_SIDE,
     radius: Radius::BADGE,
     text: 14.0,
     tracking: 0.0,

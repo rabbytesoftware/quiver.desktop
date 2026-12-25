@@ -44,6 +44,9 @@ impl DownloadCard {
         &self,
         translator: &Translator,
     ) -> String {
+        if self.job.waits_for.is_some() {
+            return self.job.text(translator);
+        }
         let step = self.step.as_ref().map(|step| step.text(translator));
         step.or_else(|| self.facts.total.map(size_text))
             .unwrap_or_default()

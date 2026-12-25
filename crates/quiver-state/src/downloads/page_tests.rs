@@ -380,16 +380,28 @@ fn a_job_that_waits_for_an_app_to_close_says_so_wherever_it_stands() {
         ..job(id, DownloadStage::Installing, None)
     };
     let words = Translator::default();
-    for (waiting_for, stage, reach) in [
-        (Some(CROWBAR), "Waiting for Crowbar to close", Some(1.0)),
-        (Some(BLENDER), "Waiting for blender to close", Some(1.0)),
-        (None, "Switching", None),
+    for (waiting_for, stage, place, reach) in [
+        (
+            Some(CROWBAR),
+            "Waiting for Crowbar to close",
+            "Waiting",
+            Some(1.0),
+        ),
+        (
+            Some(BLENDER),
+            "Waiting for blender to close",
+            "Waiting",
+            Some(1.0),
+        ),
+        (None, "Switching", "Switching", None),
     ] {
         let jobs = vec![job("now", waiting_for), job("then", waiting_for)];
         let page = downloads_page(&with_jobs(jobs), row);
         let current = page.current.as_ref().unwrap();
         assert_eq!(current.facts_text(&words).stage, stage);
         assert_eq!(current.reach(), reach);
-        assert_eq!(page.places(&words), [stage]);
+        assert_eq!(page.places(&words), [place]);
+        let under_the_card = page.waiting[0].waiting_text(&words);
+        assert_eq!(under_the_card == stage, waiting_for.is_some());
     }
 }

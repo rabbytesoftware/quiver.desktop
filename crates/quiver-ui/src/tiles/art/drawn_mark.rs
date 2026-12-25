@@ -53,7 +53,10 @@ impl DrawnMark {
         icon: Option<Photo>,
     ) -> Div {
         let square = self.square(art, icon);
-        square.left(px(self.left)).top(px(self.top))
+        square
+            .debug_selector(|| "drawn-mark".into())
+            .left(px(self.left))
+            .top(px(self.top))
     }
 
     pub fn towards(
