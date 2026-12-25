@@ -1,16 +1,12 @@
-use std::collections::HashSet;
-use std::sync::{Arc, Mutex};
-use tokio::sync::Notify;
+mod fired;
+
+use std::sync::Arc;
+
+use fired::Fired;
 
 #[derive(Clone, Default)]
 pub struct Signals {
-    inner: Arc<Inner>,
-}
-
-#[derive(Default)]
-struct Inner {
-    fired: Mutex<HashSet<String>>,
-    changed: Notify,
+    fired: Arc<Fired>,
 }
 
 impl Signals {
@@ -18,18 +14,18 @@ impl Signals {
         &self,
         name: &str,
     ) {
-        if let Ok(mut fired) = self.inner.fired.lock() {
+        if let Ok(mut fired) = self.fired.names.lock() {
             fired.insert(name.to_string());
         }
-        self.inner.changed.notify_waiters();
+        self.fired.changed.notify_waiters();
     }
 
     pub fn has(
         &self,
         name: &str,
     ) -> bool {
-        self.inner
-            .fired
+        self.fired
+            .names
             .lock()
             .map(|f| f.contains(name))
             .unwrap_or(false)
@@ -40,7 +36,7 @@ impl Signals {
         name: &str,
     ) {
         loop {
-            let notified = self.inner.changed.notified();
+            let notified = self.fired.changed.notified();
             tokio::pin!(notified);
             notified.as_mut().enable();
             if self.has(name) {

@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 
+use super::WsRelay;
 use crate::message::{ArrowRequest, ArrowResponse};
 use crate::Result;
 
@@ -14,14 +15,4 @@ pub trait ArrowUpstream: Send + Sync {
         &self,
         path: &str,
     ) -> Result<Box<dyn WsRelay>>;
-}
-
-#[async_trait]
-pub trait WsRelay: Send {
-    async fn send(
-        &mut self,
-        text: String,
-    ) -> Result<()>;
-    async fn recv(&mut self) -> Option<String>;
-    async fn close(&mut self);
 }

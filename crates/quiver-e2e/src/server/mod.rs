@@ -1,91 +1,23 @@
-use crate::protocol::{Node, Ping, Request, Response, Tree, PORT_LINE_PREFIX};
-use crate::seen_state::SeenState;
-use crate::signals::Signals;
-use crate::{Error, Result};
-use async_trait::async_trait;
-use serde_json::{json, Value};
+mod bridge_handles;
+mod driver;
+mod node_filter;
+
 use std::sync::Arc;
 use std::time::Duration;
+
+use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::watch;
 
-#[async_trait]
-pub trait Driver: Send + Sync + 'static {
-    async fn tree(&self) -> Tree;
-    async fn click(
-        &self,
-        id: &str,
-        double: bool,
-    ) -> std::result::Result<(), String>;
-    async fn hover(
-        &self,
-        id: &str,
-    ) -> std::result::Result<(), String>;
-    async fn right_click(
-        &self,
-        id: &str,
-    ) -> std::result::Result<(), String> {
-        Err(format!(
-            "right-click on {id} is not supported by this driver"
-        ))
-    }
-    async fn os_key(
-        &self,
-        keys: &str,
-    ) -> std::result::Result<(), String> {
-        Err(format!("OS keys {keys:?} are not supported by this driver"))
-    }
-    async fn type_text(
-        &self,
-        id: Option<&str>,
-        text: &str,
-    ) -> std::result::Result<(), String>;
-    async fn key(
-        &self,
-        keys: &str,
-    ) -> std::result::Result<(), String>;
-    async fn scroll(
-        &self,
-        id: &str,
-        dx: f32,
-        dy: f32,
-    ) -> std::result::Result<(), String>;
-    async fn state(&self) -> Value;
-    async fn logs(
-        &self,
-        n: usize,
-    ) -> Vec<String>;
-    async fn screenshot_png(&self) -> std::result::Result<Vec<u8>, String>;
-    async fn resize(
-        &self,
-        width: f32,
-        height: f32,
-    ) -> std::result::Result<(), String>;
-}
+use crate::protocol::{Node, Ping, Request, Response, PORT_LINE_PREFIX};
+use crate::seen_state::SeenState;
+use crate::{Error, Result};
+use node_filter::NodeFilter;
 
-#[derive(Clone)]
-pub struct BridgeHandles {
-    pub signals: Signals,
-    pub frames: watch::Sender<u64>,
-    pub states: watch::Sender<u64>,
-}
+pub use bridge_handles::BridgeHandles;
+pub use driver::Driver;
 
-impl BridgeHandles {
-    pub fn new() -> Self {
-        Self {
-            signals: Signals::default(),
-            frames: watch::channel(0).0,
-            states: watch::channel(1).0,
-        }
-    }
-}
-
-impl Default for BridgeHandles {
-    fn default() -> Self {
-        Self::new()
-    }
-}
+type RpcResult = std::result::Result<Value, (i64, String)>;
 
 pub async fn serve<D: Driver>(
     port: u16,
@@ -128,8 +60,6 @@ async fn connection<D: Driver>(
         }
     }
 }
-
-type RpcResult = std::result::Result<Value, (i64, String)>;
 
 fn app_err(e: String) -> (i64, String) {
     (-32000, e)
@@ -223,53 +153,6 @@ async fn dispatch<D: Driver>(
     }
 }
 
-struct NodeFilter {
-    id: Option<String>,
-    prefix: Option<String>,
-    label_contains: Option<String>,
-    state_contains: Option<String>,
-    y_lt: Option<f32>,
-    y_gt: Option<f32>,
-    enabled: Option<bool>,
-}
-
-impl NodeFilter {
-    fn from_params(p: &Value) -> Self {
-        let text = |k: &str| p[k].as_str().map(String::from);
-        Self {
-            id: text("id"),
-            prefix: text("prefix"),
-            label_contains: text("label_contains"),
-            state_contains: text("state_contains"),
-            y_lt: p["y_lt"].as_f64().map(|v| v as f32),
-            y_gt: p["y_gt"].as_f64().map(|v| v as f32),
-            enabled: p["enabled"].as_bool(),
-        }
-    }
-
-    fn matches(
-        &self,
-        n: &Node,
-    ) -> bool {
-        self.id.as_ref().is_none_or(|id| &n.id == id)
-            && self
-                .prefix
-                .as_ref()
-                .is_none_or(|p| n.id.starts_with(p.as_str()))
-            && self
-                .label_contains
-                .as_ref()
-                .is_none_or(|t| n.label.contains(t.as_str()))
-            && self
-                .state_contains
-                .as_ref()
-                .is_none_or(|t| n.state.contains(t.as_str()))
-            && self.y_lt.is_none_or(|y| n.y < y)
-            && self.y_gt.is_none_or(|y| n.y > y)
-            && self.enabled.is_none_or(|e| n.enabled == e)
-    }
-}
-
 async fn wait_node<D: Driver>(
     d: &D,
     h: &BridgeHandles,
@@ -309,8 +192,11 @@ impl From<Error> for std::io::Error {
 
 #[cfg(test)]
 mod tests {
+    use async_trait::async_trait;
+
     use super::*;
     use crate::client::Bridge;
+    use crate::protocol::Tree;
 
     struct Fake;
 

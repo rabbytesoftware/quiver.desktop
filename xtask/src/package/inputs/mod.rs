@@ -1,7 +1,13 @@
+mod piece;
+
+use std::path::{Path, PathBuf};
+
+use anyhow::{bail, Context, Result};
+
 use crate::release_artifact;
 use crate::target::{exe_suffix, host_triple};
-use anyhow::{bail, Context, Result};
-use std::path::{Path, PathBuf};
+
+pub use piece::Piece;
 
 pub const PRODUCT: &str = "Quiver";
 pub const IDENTIFIER: &str = "com.rabbytesoftware.quiver";
@@ -16,12 +22,6 @@ pub struct Inputs {
     pub bin_dir: PathBuf,
     pub sidecar: PathBuf,
     pub out: PathBuf,
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub struct Piece {
-    pub source: PathBuf,
-    pub installed_as: String,
 }
 
 impl Inputs {
@@ -108,8 +108,9 @@ pub fn copy_pieces(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::fs;
+
+    use super::*;
 
     fn inputs(dir: &Path) -> Inputs {
         Inputs {
