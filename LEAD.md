@@ -171,3 +171,8 @@ At e2f12892:
 ## 01:58Z
 For the scenario of Core's own update, beside the rolled-back one: a good update of Core as an arrow. After the swap and the restart the job reads as done, not as `interrupted`, and the row names the new version. By reading, the end of the run could be missed when Core is shut down before it is recorded; repeat it 20 times. If it is missed once, say so in STATUS at once with the log of Core.
 Core to test against: feature/atlantis, now ec65c96d (the startup split into parts, one copy of a helper gone; no change in what it does).
+
+## 02:00Z
+At 64b2df35, two checks were taken out:
+- crates/quiver-e2e/tests/scenarios/extensions/extension_found.rs: the assert that the map, which doesn't fit the search, isn't shown. Put it back as a wait that can fail (`gone`, after the match is on the screen).
+- crates/quiver-e2e/tests/scenarios/core/update_core.rs: after the rollback, Settings is no longer asked to offer the update again (`settings.core.check`, "available" v2, `settings.core.update` enabled). Keep the page's button and put Settings back. If Settings doesn't offer it, that is a fault: leave it red and name it in STATUS.md.
