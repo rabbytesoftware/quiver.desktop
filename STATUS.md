@@ -1,20 +1,22 @@
-WORKING the rule for a parent that leaves the library
-2026-12-25T03:17:17Z
+FINISHED 40a390d8
+2026-12-25T03:30:29Z
 
-Core de393190 (claude/atlantis-ext-lifecycle), Desktop 9184c683 with the two ids of ccbb6712.
+Core de393190 (claude/atlantis-ext-lifecycle), Desktop 9184c683 with the two ids of ccbb6712. Ten runs each.
 
-## 1. Fault: a parent takes an extension out of the library without a word
-A parent and its extension are installed, then both uninstalled, then the parent is removed from the library. The question says only "Remove E2E Parent? Its files and saved settings will be deleted.", and a Yes takes E2E Plain Theme out of the library as well. The words for it exist: "{extensions} will be removed with it."
+| Scenario | What it shows | Passed |
+|---|---|---|
+| `parent_removed_from_library::the_last_version…` | as long as they are installed, Remove isn't offered and Core refuses it with `arrow_installed`; after the uninstall the question names both extensions, the one that was installed and the one that was only added, and all three leave | 0 of 10, waits for the mend |
+| `parent_removed_from_library::one_of_two_versions…` | one of two versions leaves; the other and the extension, that was only added, stay | 10 of 10 |
+| `extension_in_library::an_extension_stands_under…` | in the sidebar under its parent with nothing between, found by the search, its own page, the badge and the way back lead to the parent | 10 of 10 |
+| `extension_in_library::the_page_of_the_library…` | not among the cards of the Library page and not in the number of All | 10 of 10 |
 
-Two halves that don't fit:
-- Desktop, `quiver-state/src/extensions/removal.rs:21` (`goes_with`), looks for rows whose `parent` is the arrow.
-- Core sends `parent` only while the extension is installed (http-api.md, `GET /arrow`), but keeps the link until the row leaves the library (`graph/links.go`, usecases.md 2.4), and `DELETE /arrow` goes by the link.
+**What is red, and why.** The question is the system's, "Remove E2E Parent? Its files and saved settings will be deleted.", and names no extension. A Yes takes the one that was installed once along and leaves the one that was only added. Desktop looks for rows whose `parent` is the arrow (`quiver-state/src/extensions/removal.rs:21`), Core sends `parent` only for an installed extension but goes by its link when it removes (`usecases/internal/rowremoval/rowremoval.go:209`, `graph/links.go:50`).
 
-So after the uninstall Desktop can't know what will go. Either Core sends `parent` as long as the link is there, or Desktop names every extension of that arrow that Core would take. Red: `parent_removed_from_library::an_installed_parent_leaves_only_after…`. The first half of it holds: as long as both are installed Remove isn't offered, and Core refuses it with `arrow_installed`.
+**Two versions.** The scenario has an extension that was only added. One that was installed in the version that leaves isn't tried: today its link would take it along with that version. With the new rule it should stay as long as another version is there. Say if you want that as a scenario too.
 
-**An extension that was never installed stays**, when its parent leaves, and the question rightly doesn't name it. In the sidebar both cases look the same beforehand: the extension stands under its parent. http-api.md says "The rows of its extensions go with it" without this difference. Green: `parent_removed_from_library::a_parent_leaves_the_library_alone…`.
+**The only search field** is the one in the sidebar, the Library page has none.
 
-## 2. An extension in the library
-- **Sidebar, search, its page: as you describe it.** It stands under its parent with nothing in between, the search finds it, a click opens its own page, and both the badge and the way back lead to the parent. Green: `extension_in_library::an_extension_stands_under_its_parent…`.
-- **The Library page doesn't show it.** `quiver-state/src/library/library_model.rs:22` leaves every extension out, and a unit test there expects that. The docs don't say it. Red: `extension_in_library::an_installed_extension_stands_in_the_list…`. If only the sidebar is meant, say so, and the scenario asks that the page doesn't list it.
-- **The Library page has no search field**, only the chips All, Running and Updates. I used the one in the sidebar.
+Also red until their mends are in: `parent_update_refused` (both), and now and then `an_update_that_went_well…`.
+
+## Checks on 40a390d8
+fmt, clippy (also with `e2e-bridge`), `check-layout`, `check-deps`, `check-ids`: ok. Tests of the workspace: 3297 passed, 0 failed, 61 ignored. The app's own code is that of ccbb6712, so the Windows check stands. A reader who wrote nothing read up to 883c4d62; the two scenarios as they are now were not read by another.
