@@ -1,5 +1,5 @@
-WORKING CHECKED 8e0f34da
-2026-12-25T03:24:30Z
+WORKING code in a line of the README; pictures 1b9c4e8b, after/8e0f34da
+2026-12-25T03:28:12Z
 
 ## Open questions and contradictions
 - Entry 6, code in a line: the ground is `soft_strong`, but GPUI's runs of one text share one size and the Markdown element sets no family for them, so it stays Inter 14 without the 1/4 padding (`overview/readme_text.rs`). JetBrains Mono 12 needs an own element for inline text with its own selection. I would leave it for a change of its own.
@@ -9,6 +9,10 @@ WORKING CHECKED 8e0f34da
 - Downloads: the three numbers of the table (icon 175.1, description 216.8, button 284.2) fit an address of two lines and a title row 0.06em taller than its icon. Taken so.
 - Inspect is 88 wide and Settings with a number 114; the 103.1 and 107.9 of the table hold the empty room that isn't to be copied.
 - Entry 20: with three or fewer found there is no link any more; Enter in the field still opens the search.
+
+## Pictures
+In after/8e0f34da of the -pictures branch, automatic theme, each with -light and -dark, plain names are 1384 wide, -1000 and -800 the narrow ones:
+idle `arrow-absent`, `arrow-ready`; running `arrow-stoppable`; installing `arrow-installing`; updating `arrow-updating`; extensions `arrow-extensions`; panel and steps `arrow-absent`, `arrow-absent-preview`; README with lists, code and a table `arrow-absent-…-scrolled`; unresolved and collection `collection`; Downloads `downloads`.
 
 ## Report
 | entry | state | measured |
