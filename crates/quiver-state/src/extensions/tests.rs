@@ -217,17 +217,27 @@ fn uninstalling_an_app_names_the_extensions_that_go_with_it() {
 }
 
 #[test]
-fn leaving_the_library_names_every_extension_kept_there() {
-    let entries = [
+fn the_last_version_of_an_app_takes_every_extension_of_it_out_of_the_library() {
+    let named = |entries: &[ArrowEntry], namespace, removal| {
+        removal_question(entries, namespace, removal).extensions
+    };
+    let kept = [
         app(STABLE, S::Absent, ""),
-        ArrowEntry {
-            parent: Some(STABLE.into()),
-            ..app(LINEAR, S::Absent, "")
-        },
+        extension("Dawn", "theme", S::Absent, None),
+        extension("Jira", "extension", S::Absent, Some(NIGHTLY)),
+        app("github.com/acme/other@stable", S::Ready, ""),
     ];
-    let count = |removal| removal_question(&entries, STABLE, removal).extensions.len();
-    assert_eq!(count(Removal::Uninstall), 0);
-    assert_eq!(count(Removal::RemoveFromLibrary), 1);
+    assert_eq!(
+        named(&kept, STABLE, Removal::RemoveFromLibrary),
+        ["Dawn", "Jira"]
+    );
+    assert_eq!(named(&kept, STABLE, Removal::Uninstall), [""; 0]);
+
+    let another_stays = library();
+    assert_eq!(
+        named(&another_stays, NIGHTLY, Removal::RemoveFromLibrary),
+        ["Dusk"]
+    );
 }
 
 #[test]

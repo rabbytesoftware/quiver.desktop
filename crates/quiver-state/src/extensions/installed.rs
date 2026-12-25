@@ -43,6 +43,13 @@ pub fn has_installed_version(
     versions_of(entries, app).any(is_installed)
 }
 
+pub(super) fn has_another_version(
+    entries: &[ArrowEntry],
+    namespace: &str,
+) -> bool {
+    versions_of(entries, bare_namespace(namespace)).any(|entry| entry.namespace != namespace)
+}
+
 pub fn row_of<'a>(
     entries: &'a [ArrowEntry],
     extension: &'a ArrowEntry,
